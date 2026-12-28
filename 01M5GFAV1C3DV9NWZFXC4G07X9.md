@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T02:34:14Z
+updated-at: 2026-12-28T02:34:16Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -109,3 +109,4 @@ hunt-verdict: "fail: bughunt done at 1f9e4ae9f, 8 change, 3 of them blockers, 0 
 - **2026-12-28 02:34 · Berk** — bughunt: change: core/lane/boardtypes.go:357-364 - class: replacing a board directory (overwrite) takes no lock, unlike createBoardDir, so of several forced writes to one destination some fail with a raw rename error; reached by boards publish --force and, by reading, boards adopt --force; example: two 'boards publish p1 --force' at once, one exits 2 with 'rename ... directory not empty' although --force was given; the published board stayed whole; ran: 8 parallel 'jaira boards publish p1 --force', 12 rounds (7 of 96 exit 2)
 - **2026-12-28 02:34 · Berk** — bughunt: change: internal/cli/boards.go:150 - class: every error of CreateBoardWithLanes other than ErrBoardExists is reported as a wrong lane, also a failed write and, by reading, a lock timeout; example: .jaira/boards/ro not writable: 'boards create ro --lanes backlog,done --json' gives reason unknown_lane, exit 2, for 'permission denied', while the same create without --lanes gives reason error, exit 1; ran: both commands
 - **2026-12-28 02:34 · Berk** — hunt report: 3 findings, all change (1 blocker), as notes on 4G07X9 | read whole: internal/tui/lanes.go; read as a diff since 1f9e4ae9f: core/lane/boardshare.go, core/lane/boardtypes.go, internal/cli/boards.go, internal/tui/newboard.go, docs/COMMANDS.md | not read whole although new to the list: internal/tui/model.go (2883 lines; only the ticket's lines and the key dispatch down to the lane screen); of the changed test files only the test names; the TUI form was read, not run; no Windows or macOS run
+- **2026-12-28 02:34 · Berk** — bughunt: done at e6b5b21e7 - 3 findings (3 change, 0 pre-existing) in 6 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/lane/boardshare.go core/lane/boardshare_test.go core/lane/boardtypes.go core/release/notes/4G07X9.md docs/COMMANDS.md internal/cli/boards.go internal/cli/boards_test.go internal/tui/lanes.go internal/tui/model.go internal/tui/newboard.go internal/tui/newboard_test.go
