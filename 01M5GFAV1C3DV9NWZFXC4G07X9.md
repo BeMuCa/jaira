@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T03:50:04Z
+updated-at: 2026-12-28T03:50:09Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -158,3 +158,4 @@ review-verdict-gaps: |-
 - **2026-12-28 03:49 · Berk** — bughunt: change: core/lane/boardtypes.go:300-303 (PickableLanes, edge) - class: a lane without an anchor is placed before the first terminal lane of the whole offer, also one that is not on the board and not ticked; example: board backlog,in-progress,qa,fertig (fertig terminal) plus catalogue lane script: ticking script gives in-progress,script,qa,fertig, jaira lanes add gives in-progress,qa,script,fertig; ran: go test -overlay comparing old and new placement and Add
 - **2026-12-28 03:50 · Berk** — bughunt: change: core/lane/boardtypes.go:236 and 255-262 (edge) - class: a broken lane file named differently from its id is still replaced by the built-in lane without a word when laneIDLine cannot read the id; examples: mine.md with "id : review" or a quoted id key and max-rounds: zero, or mine.md with mode 000: boards create --lanes backlog,review,done exits 0 with the built-in Review; ran: scratch binary, quoted key through go test -overlay
 - **2026-12-28 03:50 · Berk** — bughunt: change: core/lane/boardtypes.go:256 and 266-267, core/lane/boardshare.go:76-81 (edge) - class: every file missing from the loaded set counts as broken, and its file name counts as an id; examples: a lane another session added while the lane settings screen is open is refused as "could not be loaded" with an empty reason; a broken critique.md with id my-crit blocks picking the built-in critique; nothing is written; ran: go test -overlay with a stale set, scratch binary for my-crit
+- **2026-12-28 03:50 · Berk** — bughunt: done at 03de7f337 - 3 findings (3 change, 0 pre-existing) in 3 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/lane/boardshare.go core/lane/boardshare_test.go core/lane/boardtypes.go core/release/notes/4G07X9.md docs/COMMANDS.md internal/cli/boards.go internal/cli/boards_test.go internal/tui/lanes.go internal/tui/model.go internal/tui/newboard.go internal/tui/newboard_test.go
