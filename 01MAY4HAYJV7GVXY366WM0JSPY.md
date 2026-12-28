@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T10:53:28Z
-updated-at: 2026-12-28T11:27:29Z
+updated-at: 2026-12-28T11:27:32Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -40,7 +40,8 @@ claimed-at: 2026-12-28T10:54:43Z
   proof: bench/GRADING.md (points, 'The judges', 'When a board is better than the baseline'), bench/harness/judging.md
 - [x] One results table with a row per run: arm, exact models and lanes, grade per category, tokens, cost, minutes, and exploratory or confirmed; the grade of every row can be recomputed from files in bench/results
   proof: bench/RESULTS.md, written by 'harness/report.py all --md RESULTS.md' from bench/results; the two judged runs give 94.2 and 91.6, runs without judges show '-'
-- [ ] No path, account or name of one computer is in bench/: every path comes from the clone or a documented variable; no transcript, no employer or client name, no email address
+- [x] No path, account or name of one computer is in bench/: every path comes from the clone or a documented variable; no transcript, no employer or client name, no email address
+  proof: bench/harness/env.sh holds every program path; scan of the staged diff for names, domains, host name and home paths: no hit; bench/.gitignore keeps runs/ and transcripts out
 - [ ] From a fresh clone in another directory the documented commands run the hidden checks on the reference solution with all checks passed, and one tiny set runs through the sandbox to a result
 
 ## Options
