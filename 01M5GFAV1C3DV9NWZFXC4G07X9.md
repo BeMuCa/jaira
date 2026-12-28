@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T02:28:47Z
+updated-at: 2026-12-28T02:28:49Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -95,3 +95,4 @@ executed-by: opus-5-6
 - **2026-12-28 02:28 · Berk** — bughunt: change: core/lane/boardtypes.go:293 (writeBoardDir) with newBoardDir:276 - class: files left in a lanes directory that has no *.md are taken over by the new board; nil newTickets writes nothing and does not remove an old new-tickets file. Example: .jaira/boards/st/lanes/ holds only new-tickets "todo: goal"; "boards create st --lanes backlog,done" exits 0 and keeps that rule, for a lane the board does not have. ran: exactly that
 - **2026-12-28 02:28 · Berk** — bughunt: change: internal/cli/boards.go:302 (boards adopt) - class: every ErrBoardExists gets the hint "use --force to overwrite", also the refusal of a shipped type name, which --force never lifts. Example: adopt of a published board named code says use --force; with --force the same message, exit 3. ran: both
 - **2026-12-28 02:28 · Berk** — bughunt: change: internal/cli/boards.go:132 - class: --lanes is tested by its value, not by whether it was given, so an empty value counts as absent. Example: boards create em --lanes "" (an unset shell variable) builds the full code board and exits 0 instead of refusing. ran: exactly that
+- **2026-12-28 02:28 · Berk** — hunt report: 8 findings, all change, 3 of them blockers, 0 pre-existing, all notes on 4G07X9 | read whole: core/lane/boardshare.go, core/lane/boardtypes.go, core/lane/boards.go, internal/cli/boards.go, internal/tui/newboard.go; read only as a diff plus the called functions: internal/tui/lanes.go, internal/tui/model.go; test files not read | not checked: Windows; the two large TUI files as a whole and the tests, so they are left out of the files list below and a next hunt reads them. The hunter saw the ticket story (jaira show ran before the role text was read), so this was not a fully blind hunt; every finding was reproduced by running it
