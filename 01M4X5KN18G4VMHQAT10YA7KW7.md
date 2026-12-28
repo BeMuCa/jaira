@@ -20,10 +20,10 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-12-28T02:48:05Z
+updated-at: 2026-12-28T02:48:08Z
 updated-by: Berk
-claimed-by: worker-ya7kw7
-claimed-at: 2026-11-30T02:41:57Z
+claimed-by: merge-ya7kw7
+claimed-at: 2026-12-28T02:48:08Z
 outcome-what: "Round 6 (review fix-now): Store.Senders names a resolved sender by its handle, so one sender has one name whatever the note spelt. Rounds 1-5 unchanged."
 outcome-why: "Review: a hand-typed note naming the sender by full id listed as from=<full id> beside the command's from=<handle>, so a gate grouping by from would count one sender twice."
 outcome-resolves: "DoD 1-7; review fix-now edge closed. Checked: full id, lower case, handle all list under the handle; an unresolved sender keeps its spelling (known=false)."
