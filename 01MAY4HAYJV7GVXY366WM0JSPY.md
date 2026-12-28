@@ -1,7 +1,7 @@
 ---
 id: 01MAY4HAYJV7GVXY366WM0JSPY
 title: "Der Board-Benchmark liegt im Repo unter bench/, mit Anleitung, Bewertungsliste und Ergebnissen, und ein Kollege kann ihn starten"
-status: review
+status: in-progress
 ready: true
 creator: Berk
 goal: "Ein Kollege klont das Repo, liest bench/README.md und faehrt damit einen eigenen Arm (ein Board) gegen die Baseline, ohne jemanden zu fragen."
@@ -44,10 +44,10 @@ review-gaps: |-
   note: limit: the held-back set SH is not in the repository, so a colleague can explore boards on SD2 but only the maintainer can confirm one; README section 1 says so
 test-verdict: "pass: go build, go vet, wintrap and the shipped-version test rc=0; go test -p 2 ./... rc=0 at the first commit, no Go file changed since; DoD 1-6 verified in the tree and from a fresh clone; reference 234/234 and 15/15 on the final harness; stop, kill, hang, two queues and wrong queue lines run with a stand-in for claude. Not run: a real model on the final harness (the one allowed TINY run was at c1bbb73ec), real judges, another computer"
 hunt-verdict: "pass: bughunt done at f1b4b7726, 3 change, none a blocker (SIGHUP under nohup, a damaged arm.env or agent-limit, stops counted as crashes in two rare places), left as notes"
-round: 3
-back-from: testing
+round: 4
+back-from: review
 back-by: lane
-back-count: 2
+back-count: 1
 review-verdict: "accept: all six criteria hold, checked in a fresh clone; no blocker; eight small edges go back once as fix-now"
 review-round: 3
 review-verdict-gaps: |-
@@ -144,3 +144,4 @@ review-check: "1. cd ~/git/.worktrees/jAIra-m0jspy/bench && harness/seed-cache.s
 - **2026-12-28 13:20 · Berk** — waiting: fresh review (new agent) since 14:20
 - **2026-12-28 13:35 · Berk** — review: done at f1b4b7726
 - **2026-12-28 13:35 · Berk** — review: fix-now: 1 cover /run in sandbox.sh and testbox.sh, keep resolv.conf; 2 show gave-up and land-failed in RESULTS.md and brief.py; 3 brief.py without added tests; 4 pipefail in seed-cache.sh; 5 SIGHUP under nohup; 6 AGENTS and agent-limit that cannot be parsed, list(run); 7 state.py: stops before a session id; 8 cell.sh: rc=130 is a stop. Details in review-gaps
+- **2026-12-28 13:35 · Berk** — worked: review on opus-5-6 medium (by jaira move)
