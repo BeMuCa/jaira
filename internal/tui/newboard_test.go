@@ -156,3 +156,24 @@ func TestBoardFormTakesARepairedLane(t *testing.T) {
 		t.Errorf("review.md of the new board = %q, %v (form: %q)", b, err, f.err)
 	}
 }
+
+// A lane of the board's own that is gone when enter is pressed is refused:
+// the built-in lane of its id is not what the form showed.
+func TestBoardFormRefusesALaneThatIsGone(t *testing.T) {
+	t.Setenv("JAIRA_HOME", t.TempDir())
+	m := newTestModel(t, 120, 40)
+	m.mode, m.laneScreen = modeLanes, newLaneScreen(m.store, m.lanes)
+	press(m, "B")
+	f := m.laneScreen.form
+	f.name, f.desc, f.field = "x", "d", formLanes
+	if err := os.Remove(filepath.Join(lane.ProjectLanesDir(m.store.Root), "review.md")); err != nil {
+		t.Fatal(err)
+	}
+	press(m, "enter")
+	if m.laneScreen.form == nil || !strings.Contains(f.err, `"review" is no longer on today's board`) {
+		t.Errorf("form says %q, want a refusal naming review", f.err)
+	}
+	if _, err := os.Stat(filepath.Join(m.store.Root, ".jaira", "boards", "x")); err == nil {
+		t.Error("the refused board was written")
+	}
+}

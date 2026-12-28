@@ -152,6 +152,13 @@ func (ls *laneScreen) createBoard() {
 		f.err = err.Error()
 		return
 	}
+	for _, id := range ids {
+		_, shown := ls.set.Get(id)
+		if _, ok := set.Get(id); shown && !ok {
+			f.err = fmt.Sprintf("lane %q is no longer on today's board; esc and open the form again", id)
+			return
+		}
+	}
 	if _, err := lane.CreateBoardWithLanes(ls.store.Root, name, set, ids, f.desc); err != nil {
 		f.err = err.Error()
 		return
