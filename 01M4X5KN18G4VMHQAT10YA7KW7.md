@@ -20,7 +20,7 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-12-28T05:22:13Z
+updated-at: 2026-12-28T05:22:17Z
 updated-by: Berk
 claimed-by: merge-ya7kw7
 claimed-at: 2026-12-28T04:47:25Z
@@ -34,7 +34,7 @@ back-by: lane
 back-count: 1
 review-gaps: none
 test-verdict: "pass: at 7aaae6689 gofmt and vet clean, handover, tell, two-clone, command and doc tests in internal/cli ok; union, old time value and same-text tests ok since 781ff8ea1; full race suite runs at 7aaae6689"
-hunt-verdict: "pass: bughunt done at 2451433ee, 0 blockers from this change; one edge (older builds as merge driver park two handovers-seen lists) and one older data loss on master filed as AEZAPJ"
+hunt-verdict: "pass: bughunt done at 7aaae6689, 0 blockers from this change; one edge (older builds as merge driver park two handovers-seen lists) and one older data loss on master filed as AEZAPJ"
 review-verdict: "send-back: DoD 7 - a receiver only on its ref is written to instead of refused, against the wording of the ticked item. No other blocker: the late-handover fix (DoD 8) holds in a two-clone run with the built binary. Rewording item 7 and its proof is enough if the new behaviour is wanted."
 review-round: 10
 review-verdict-gaps: |-
