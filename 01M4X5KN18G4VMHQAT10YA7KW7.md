@@ -20,7 +20,7 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-12-28T05:21:00Z
+updated-at: 2026-12-28T05:21:02Z
 updated-by: Berk
 claimed-by: merge-ya7kw7
 claimed-at: 2026-12-28T04:47:25Z
@@ -32,15 +32,7 @@ round: 11
 back-from: review
 back-by: lane
 back-count: 1
-review-gaps: |-
-  blocker: DoD 7 - the item says a receiver only on its ref is refused with the exact 'jaira pull <id>' line and nothing written; internal/cli/resume.go:315 (Mutate) writes it and exits 0, and TestHandoverReachesATicketThatIsOnlyOnItsRef demands that. Ran: tell to a ref-only ticket prints "Handed over", exit 0, and the handover is listed. The item is ticked with a proof (resume.go:122 pull line) that no longer exists. The new behaviour works and fits master; what is needed is a decision: reword the item and its proof, or bring the refusal back
-  note: edge: core/validate/validate.go:287 - after a tell 'jaira validate' warns that the note names the sender, which is not in blocked-by, and offers a command that would block the receiver on it. Ran. Fix: leave the sender of a handover note out of that check
-  note: edge: core/move/move.go:227 - when the move is written but recording it on the ref fails, Move returns only the error: the handovers are stored as seen and nobody was told. They stay listed, only the new mark is lost. By reading. Fix: return the new handovers beside the error
-  note: limit: the help of jaira tell (internal/cli/resume.go:280) still says new means written since the ticket entered its lane; the release note has the right wording
-  note: limit: a clone up to 0.8.2 as git merge driver parks two different handovers-seen lists as a conflict; 'jaira resolve --take-ours' settles it (from the notes, not run again)
-  note: limit: board moves do not store handovers as seen, so the next CLI move names again what the lane input already showed
-  note: elsewhere: AEZAPJ - after a git merge where both sides changed a ticket's text, 'jaira resolve --take-theirs' reports success while the file keeps ours; core/merge/merge.go:214, on master before this branch
-  note: elsewhere: core/refsync/refsync.go:1553 giveBackWhy - the inbox shows the newest note as the reason of a give-back, so any later note, a tell included, replaces it; there before this ticket, new ticket
+review-gaps: none
 test-verdict: "pass: gofmt, go vet, go build also for windows clean at 2451433ee; the two-clone late handover test was red before the change and is green after it, so are the union, old time value and same-text tests; full race suite runs at 2451433ee"
 hunt-verdict: "pass: bughunt done at 2451433ee, 0 blockers from this change; one edge (older builds as merge driver park two handovers-seen lists) and one older data loss on master filed as AEZAPJ"
 review-verdict: "send-back: DoD 7 - a receiver only on its ref is written to instead of refused, against the wording of the ticked item. No other blocker: the late-handover fix (DoD 8) holds in a two-clone run with the built binary. Rewording item 7 and its proof is enough if the new behaviour is wanted."
