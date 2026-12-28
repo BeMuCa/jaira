@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -60,7 +61,7 @@ func (y *Syncer) Lift(trees []string, dry bool) ([]Lifted, error) {
 	if err != nil {
 		return nil, err
 	}
-	l := lifting{Syncer: y, dry: dry, filed: map[string]string{}, off: map[string]bool{}, ahead: map[string]foresight{}}
+	l := lifting{Syncer: y, dry: dry, filed: map[string]string{}, off: map[string]bool{}, ahead: map[string][]byte{}}
 	hashes := map[string]string{}
 	for id, s := range states {
 		hashes[id] = s.Newest()
@@ -156,15 +157,10 @@ type lifting struct {
 	off     map[string]bool
 	offRead bool
 	// ahead is where a dry run would have brought a ticket by now.
-	ahead map[string]foresight
+	ahead map[string][]byte
 	// branchesAsked says that the remote's branches were asked for, and what came of it.
 	branchesAsked bool
 	branchErr     error
-}
-
-type foresight struct {
-	state []byte
-	noted bool // a note of this run stands on it, so no file was made from it
 }
 
 // file lifts one file, nil when the ref has all of it.
@@ -203,14 +199,14 @@ func (l *lifting) once(o *Syncer, id, path string, raw, content []byte) (*Lifted
 			return &Lifted{Action: LiftOff, Why: why}, err
 		}
 		if l.dry {
-			l.ahead[id] = foresight{state: content}
+			l.ahead[id] = content
 		} else {
 			l.judged.Store(id, judgement{refs.Confirmed, refs})
 			err = l.recordRef(id, content)
 		}
 		return &Lifted{Action: LiftCreated}, err
 	}
-	ref, lease := ahead.state, refs.Confirmed
+	ref, lease := ahead, refs.Confirmed
 	if !none {
 		if l.Repo.HadAt(tip, content) || len(content) != len(raw) && l.Repo.HadAt(tip, raw) {
 			return nil, nil
@@ -235,30 +231,29 @@ func (l *lifting) once(o *Syncer, id, path string, raw, content []byte) (*Lifted
 	if ticketOf(id, ref) == nil {
 		return &Lifted{Action: LiftLeft, Why: "its ref does not hold a ticket"}, nil
 	}
-	if stampless(content) == stampless(withoutNotes(ref, content)) {
-		return nil, nil
-	}
 	takes, err := l.takes(o, id, path, ref, content)
 	if err != nil {
 		return nil, err
 	}
-	out := &Lifted{Action: LiftNoted}
-	if takes && !ahead.noted {
-		out.Action = LiftTaken
+	out, a, b := &Lifted{Action: LiftTaken}, ref, content
+	if !takes {
+		out.Action, a, b = LiftNoted, withoutNotes(ref), withoutNotes(content)
 	}
-	if l.dry {
-		if out.Action == LiftTaken {
-			ref = content
+	if stampless(a) == stampless(b) {
+		return nil, nil
+	}
+	if !l.dry {
+		if out.Kept, err = l.Box.Keep(id, raw); err != nil {
+			return nil, err
 		}
-		l.ahead[id] = foresight{ref, true}
-		return out, nil
 	}
-	if out.Kept, err = l.Box.Keep(id, raw); err != nil {
-		return nil, err
-	}
-	now, err := noted(ref, content, out.Action == LiftTaken, filepath.Base(o.Store.Root), out.Kept, l.Actor)
+	now, err := noted(ref, content, takes, filepath.Base(o.Store.Root), out.Kept, l.Actor)
 	if err != nil {
 		return nil, err
+	}
+	if l.dry {
+		l.ahead[id] = now
+		return out, nil
 	}
 	beside, err := l.Repo.Beside(id, content)
 	if err != nil {
@@ -291,15 +286,15 @@ const notedHead = "jaira update found a ticket file in the checkout "
 // differ. So nothing update does to a ticket goes without a word, whatever it took for
 // the newer side.
 func noted(ref, file []byte, taken bool, checkout, kept, actor string) ([]byte, error) {
-	now, was := file, ref
+	now, was, is := file, ref, file
 	head := " and took it over.\n"
 	legend := "  '-' is what stood here before, '+' came with the file:"
 	if !taken {
-		now, was = ref, withoutNotes(ref, file)
+		now, was, is = ref, withoutNotes(ref), withoutNotes(file)
 		head = " that says something else, and left this ticket as it is.\n"
 		legend = "  '-' is only here, '+' only in the file:"
 	}
-	diff, err := gitrepo.TextDiff("ticket.md", was, file)
+	diff, err := gitrepo.TextDiff("ticket.md", was, is)
 	if err != nil {
 		return nil, err
 	}
@@ -323,21 +318,20 @@ func noted(ref, file []byte, taken bool, checkout, kept, actor string) ([]byte, 
 	return d.Bytes(), nil
 }
 
-// withoutNotes is ref without the notes update wrote for files other than this one.
-// They are no difference to show: each note would have all those before it, and double
-// the ticket.
-func withoutNotes(ref, file []byte) []byte {
-	d, err := ticket.ParseDoc(ref)
-	if err != nil {
-		return ref
+// ownNote is a note as noted writes it, and nothing somebody typed below it.
+var ownNote = regexp.MustCompile(`(?m)^- \*\*.*\*\* — ` + notedHead + `.*\n  A copy of the file: .*\n  '-' .*\n(?:  >.*(?:\n|\z))+`)
+
+// withoutNotes is a state as it was before noted wrote on it, for comparing two. Its
+// notes are no difference to show: each would have all those before it, and double the
+// ticket. AppendNote also changes the blank lines around a note, so each state gets one
+// first, and two that differ in no more come out the same.
+func withoutNotes(content []byte) []byte {
+	d, err := ticket.ParseDoc(content)
+	if err != nil || ticket.AppendNote(d, notedHead+"\n  A copy of the file: \n  '-' \n  >", time.Now(), "jaira") != nil {
+		return content
 	}
-	s := string(ref)
-	for _, n := range ticket.Notes(d.Body()) {
-		if strings.HasPrefix(n.Text, notedHead) && !strings.Contains(string(file), n.Raw) {
-			s = strings.Replace(s, n.Raw+"\n", "", 1)
-		}
-	}
-	return []byte(s)
+	d.SetBody(ownNote.ReplaceAllString(d.Body(), ""))
+	return d.Bytes()
 }
 
 // stampless is a state without who wrote it last and when.

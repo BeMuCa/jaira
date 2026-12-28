@@ -292,6 +292,76 @@ func TestUpdateReplacesNothingWithoutAWord(t *testing.T) {
 	wantAll(t, "the ref", refState(t, clone, id), "\ntyped line", "gained since", "  > +typed there")
 }
 
+// Two files that say the same are one change, whenever each was written: the second
+// gets no note, and the dry run does not name it either.
+func TestUpdateNotesNoFileThatDiffersOnlyInItsStamp(t *testing.T) {
+	clone, h, id, file := liftBoard(t)
+	if strings.Contains(refState(t, clone, id), "** — ") {
+		t.Fatal("the ticket has a note, so nothing trims the blank line under Progress")
+	}
+	tree := filepath.Join(t.TempDir(), "tree")
+	gitRun(t, clone, "worktree", "add", "--quiet", "-b", "tree", tree)
+	for i, f := range []string{file, ticketFiles(t, tree)[0]} {
+		edit(t, f, func(s string) string {
+			s = set("updated-at", time.Now().UTC().Add(time.Duration(i+1)*time.Hour).Format(time.RFC3339))(s)
+			return set("goal", "typed in both")(s)
+		})
+	}
+	for _, args := range [][]string{{"--dry-run"}, nil} {
+		out := update(t, clone, args...)
+		if strings.Count(out, "the file of "+h) != 1 || strings.Contains(out, h+" as it is") {
+			t.Errorf("update %v does not name one file:\n%s", args, out)
+		}
+	}
+	if n := strings.Count(refState(t, clone, id), "jaira update found a ticket file"); n != 1 {
+		t.Errorf("%d notes, want 1:\n%s", n, refState(t, clone, id))
+	}
+}
+
+// What somebody typed below a note of update is theirs, and the next note shows it. The
+// note above it is on the ticket already, and is no line of the file alone.
+func TestUpdateShowsWhatWasTypedBelowItsNote(t *testing.T) {
+	clone, h, id, file := liftBoard(t)
+	edit(t, file, set("goal", "first goal"))
+	update(t, clone)
+	mustCLI(t, clone, "export", h)
+	noted, _ := os.ReadFile(file)
+	gitRun(t, clone, "commit", "--quiet", "-am", "with the note")
+	edit(t, file, func(s string) string { return s + "HAND TEXT\n" })
+	wantAll(t, "update", update(t, clone), "Took over the file of "+h)
+	mustCLI(t, clone, "note", h, "moved on")
+	if err := os.WriteFile(file, []byte(set("goal", "second goal")(string(noted))), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	wantAll(t, "update", update(t, clone), "Left "+h+" as it is")
+	ref := refState(t, clone, id)
+	last := ref[strings.LastIndex(ref, "jaira update found a ticket file"):]
+	wantAll(t, "the last note", last, "  > -HAND TEXT", "  > +goal: second goal")
+	if strings.Contains(last, "  > +- **") {
+		t.Errorf("it lists a note the ref has as only in the file:\n%s", last)
+	}
+}
+
+// A note of update deleted by hand from a file made from the ref's state goes from the
+// ticket too, and the new note has it.
+func TestUpdateTakesTheRemovalOfItsOwnNote(t *testing.T) {
+	clone, h, id, file := liftBoard(t)
+	before, _ := os.ReadFile(file)
+	edit(t, file, set("goal", "first goal"))
+	update(t, clone)
+	mustCLI(t, clone, "export", h)
+	gitRun(t, clone, "commit", "--quiet", "-am", "with the note")
+	edit(t, file, func(s string) string {
+		at := strings.Index(s, "- **")
+		if at < 0 || strings.Contains(string(before), "- **") {
+			t.Fatalf("not one note:\n%s", s)
+		}
+		return s[:at]
+	})
+	wantAll(t, "update", update(t, clone), "Took over the file of "+h)
+	wantAll(t, "the ref", refState(t, clone, id), "  > -- **", "  > -  A copy of the file: ")
+}
+
 // The newest file makes the ref, whichever checkout it lies in.
 func TestUpdatePutsTheNewestFileOnTheRef(t *testing.T) {
 	clone, _, _, file := liftBoard(t)
