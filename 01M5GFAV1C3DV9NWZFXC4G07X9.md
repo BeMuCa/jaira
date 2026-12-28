@@ -1,7 +1,7 @@
 ---
 id: 01M5GFAV1C3DV9NWZFXC4G07X9
 title: "Boards wie Lanes behandeln: von Hand anlegen, Lanes waehlen, beschreiben, teilen und global speichern"
-status: in-progress
+status: critique
 ready: true
 creator: berkc
 assignee: berkc
@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T11:20:44Z
+updated-at: 2026-12-28T11:20:45Z
 updated-by: Berk
 claimed-by: H96YNB-3769517
 claimed-at: 2026-12-28T10:55:11Z
@@ -244,3 +244,4 @@ stop-after-fix: "true"
 - **2026-12-28 11:19 · Berk** — bughunt: done at 88f2328ea - 1 finding (1 change, 0 pre-existing) in 3 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/lane/boardshare.go core/lane/boardshare_test.go core/lane/boardtypes.go core/lane/defaultboard.go core/lane/links.go core/lane/links_test.go core/lane/share.go core/release/notes/4G07X9.md docs/COMMANDS.md internal/cli/boards.go internal/cli/boards_test.go internal/tui/lanes.go internal/tui/model.go internal/tui/newboard.go internal/tui/newboard_test.go
 - **2026-12-28 11:20 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-28 11:20 · Berk** — Hunt finding closed: boards create --lanes now prints the warnings of the board it loads, so the first set-up of a repository without lanes is said; help and docs/COMMANDS.md name it. Kept: Load is on purpose the one read that writes (core/lane/lane.go), a second loader only for this flag would be a second rule. stop-after-fix set by the worker: 10 lines of code, no lock, no parser.
+- **2026-12-28 11:20 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
