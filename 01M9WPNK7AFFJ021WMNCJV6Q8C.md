@@ -24,7 +24,7 @@ related: []
 follows: 01M9RRWJ76YQMT7AQRXYT00F1K
 commits: []
 created-at: 2026-12-15T11:16:12Z
-updated-at: 2026-12-28T01:11:03Z
+updated-at: 2026-12-28T01:11:05Z
 updated-by: Berk
 ---
 
@@ -36,6 +36,7 @@ updated-by: Berk
 - [ ] Eine Schleife von der gewählten Lane zu einer früheren lässt sich setzen und entfernen; die Lane-Datei trägt sie (Test)
 - [ ] Eine Join-Verbindung zu einem anderen Board lässt sich setzen, sobald VBYDNG gebaut ist (Test)
 - [ ] Release-Note in core/release/notes/<ID>.md
+- [ ] Im Anpassen lassen sich Tier, Modell und Agentenzahl aendern; s schreibt alles auf einmal in die Lane-Dateien, esc schreibt nichts; Test
 
 ## Options
 
