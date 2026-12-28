@@ -388,11 +388,13 @@ func TestUpdateLiftsTheFilesOfEveryWorktree(t *testing.T) {
 			flushRefs()
 			edit(t, file, func(s string) string { return set("goal", "goal of the main checkout")(s) })
 			edit(t, ticketFiles(t, tree)[0], func(s string) string { return set("goal", "goal of the worktree")(s) + "typed there\n" })
+			_, noRef := strange(t, tree, ticketFiles(t, tree)[0])
 			update(t, clone)
+			remoteTicket(t, clone, noRef)
 			wantAll(t, "the ref", refState(t, clone, id), "goal of the main checkout", "goal of the worktree", "typed there", "on the ref")
 			remoteTicket(t, clone, id)
 			for _, dir := range []string{tree, clone} {
-				if out := update(t, dir); strings.Contains(out, ticket.Handle(id)) {
+				if out := update(t, dir); strings.Contains(out, ticket.Handle(id)) || strings.Contains(out, ticket.Handle(noRef)) {
 					t.Errorf("another update in %s:\n%s", dir, out)
 				}
 			}

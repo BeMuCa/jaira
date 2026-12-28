@@ -26,7 +26,7 @@ related: []
 follows: 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T19:42:30Z
-updated-at: 2026-12-28T09:34:43Z
+updated-at: 2026-12-28T10:48:36Z
 assignee: alex
 assigned-by: alex
 updated-by: alex
@@ -39,13 +39,20 @@ executed-by: opus-5-6 medium
 
 ## Definition of Done
 
-- [ ] Eine Datei, die neuer oder anders ist als ihr Ref, wird zusammengefuehrt; danach steht jede Aenderung aus Datei und Ref auf dem Ref; ein Test je Fall aus dem Kontext
-- [ ] Vor jeder Zusammenfuehrung bleibt eine Kopie der Datei, und update nennt ihren Pfad
-- [ ] Ein gelandetes oder abgelegtes Ticket kommt durch update nicht zurueck aufs Board; Test
-- [ ] Zweimal update hintereinander aendert beim zweiten Mal nichts; --dry-run zeigt, was passieren wuerde, und schreibt nichts; Test
-- [ ] Kommt im selben Release wie CFN1YW
+- [x] Eine Datei, die neuer oder anders ist als ihr Ref, wird zusammengefuehrt; danach steht jede Aenderung aus Datei und Ref auf dem Ref; ein Test je Fall aus dem Kontext
+  proof: core/refsync/lift.go Lift; internal/cli/updatelift_test.go:88 TestUpdateLiftsWhatOnlyTheFileHolds, :179 TestUpdateLeavesACopyOfTheRefAlone (earlier state), :206 TestUpdateGivesATicketWithoutARefOne (no ref), :334 TestUpdateSendsWhatWaitsFirst (outbox); core/merge/body_test.go TestBodyDropsNoLineOfEitherSide
+- [x] Vor jeder Zusammenfuehrung bleibt eine Kopie der Datei, und update nennt ihren Pfad
+  proof: core/refsync/lift.go once: Box.Keep before recordRef; internal/cli/updatelift_test.go:88 compares the copy with the file and finds its path in the output
+- [x] Ein gelandetes oder abgelegtes Ticket kommt durch update nicht zurueck aufs Board; Test
+  proof: internal/cli/updatelift_test.go:226 TestUpdateBringsNoTicketBack (filed, deleted, landed, only a snapshot knows it), :318 TestUpdateKeepsAFiledTicketInItsLane
+- [x] Zweimal update hintereinander aendert beim zweiten Mal nichts; --dry-run zeigt, was passieren wuerde, und schreibt nichts; Test
+  proof: internal/cli/updatelift_test.go:88: for-each-ref equal after --dry-run and after the second update, no further copy
+- [x] Kommt im selben Release wie CFN1YW
+  proof: the branch stands on feat/cfn1yw (c74c29a69 is an ancestor); both notes lie unreleased in core/release/notes/
 - [ ] go test fuer die beruehrten Pakete gruen, mit -race; Release-Notiz unter core/release/notes/<ID>.md
-- [ ] update sieht die Dateien aller Worktrees des Klons, auch auf einem Board im Unterordner; Test
+- [x] update sieht die Dateien aller Worktrees des Klons, auch auf einem Board im Unterordner; Test
+  proof: internal/cli/updatelift_test.go:368 TestUpdateLiftsTheFilesOfEveryWorktree, for a board at the top and in sub
+- [ ] Nach dem Einmischen von 3VFAH9: jaira restore eines abgelehnten Tickets wartet nicht auf die eigene Sperre (unrejectRef nimmt keine eigene); Test
 
 ## Options
 
@@ -70,3 +77,8 @@ executed-by: opus-5-6 medium
 - **2026-12-28 09:13 · alex** — Dry run of the new update on this repository (31 tickets on master, 20 checkouts): 7 s, nothing written. It would put 15 backlog tickets of September on refs; checked four of them: they lie on upstream/master in tickets/, were never filed, and simply predate the refs - creating a ref is right. 18 files of filed tickets are left alone; they are now named in one line instead of one each.
 - **2026-12-28 09:14 · alex** — waiting: go test core/{merge,gitref,refsync} and internal/cli TestUpdate* (own background run) since 09:14
 - **2026-12-28 09:34 · alex** — waiting: go test -race of core/{merge,gitref,refsync,outbox} and internal/cli Update* (own background run, queue is long) since 09:34
+- **2026-12-28 10:05 · alex** — Base of the merge, final: the state with the file's own stamp (a change by hand leaves it); else, from the state committed at HEAD on, the likest one no later than the file, the older of two equals. Dead ends: counting differing lines took the state before an item existed; weighing a missing field above a changed one took too new a state and the file silently wrote over the ref's goal. So a base found by likeness also puts every value the file replaces into the note.
+waiting: go test -race of core/refsync and internal/cli TestUpdate* (own background run) since 10:05
+- **2026-12-28 10:23 · alex** — Teamlead: no -race run of internal/cli here, the pull request's CI does it. go test -race of core/merge, gitref, outbox, refsync was green (refsync 951 s), before the last change of lift.go.
+waiting: go test internal/cli TestUpdate* without -race (own background run) since 10:23
+- **2026-12-28 10:48 · alex** — Teamlead 2026-12-28, still to do on this branch: once 3VFAH9 is on master, merge master here. git shows no conflict, but RestoreFrom then holds the ticket lock while unrejectRef (from CFN1YW) takes LockTicket itself: 'jaira restore' would wait 60 s on its own lock. Let unrejectRef run without a lock of its own and add a test that restores a rejected ticket.

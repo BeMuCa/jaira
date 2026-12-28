@@ -140,9 +140,9 @@ type lifting struct {
 	// off are the handles the journal saw leave the board, read once.
 	off     map[string]bool
 	offRead bool
-	// fetched says that the remote's branches were asked for, and what came of it.
-	fetched   bool
-	fetchedAs error
+	// branchesAsked says that the remote's branches were asked for, and what came of it.
+	branchesAsked bool
+	branchErr     error
 }
 
 // file lifts one file, nil when the ref has all of it.
@@ -473,11 +473,11 @@ func (l *lifting) takenOff(id string, refs gitref.Local) (string, error) {
 		return why, err
 	}
 	// Nothing here says so, but the branches here may be old.
-	if !l.fetched {
-		l.fetched, l.fetchedAs = true, l.Repo.FetchBranches()
+	if !l.branchesAsked {
+		l.branchesAsked, l.branchErr = true, l.Repo.FetchBranches()
 	}
-	if l.fetchedAs != nil {
-		return "", l.fetchedAs
+	if l.branchErr != nil {
+		return "", l.branchErr
 	}
 	return l.Repo.TakenOff(id)
 }
