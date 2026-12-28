@@ -20,10 +20,10 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T11:36:54Z
+updated-at: 2026-12-28T11:37:21Z
 updated-by: Berk
-claimed-by: H96YNB-3769517
-claimed-at: 2026-12-28T10:55:11Z
+claimed-by: H96YNB-231370
+claimed-at: 2026-12-28T11:37:21Z
 outcome-what: "New: boards create --catalogue-only and the row 'save in' in the B form create a board in ~/.jaira/boards alone. As before: a personal catalogue, boards create --lanes, publish/shared/adopt, the B form; copies are written beside their place and swapped in whole, and refuse symbolic links and lanes that do not load."
 outcome-why: "Berk: as with lanes, a person decides whether a board stays in their own jaira, goes onto a repository or is shared; create always wrote both places."
 outcome-resolves: "DoD 1-11, proofs on the items. For item 11 checked: six creates of one name at once (one wins, five exit 3), no home directory, a link at the target, a shipped name; the board writes no repository file, and where --lanes sets up a repository without lanes, that is said."
