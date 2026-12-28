@@ -1,7 +1,7 @@
 ---
 id: 01MAXB75VG8DCB390BW93VFAH9
 title: "Reste an der Ticket-Sperre: fremde Sperre geloescht, zurueckgestellte Uhr, Restore ohne Sperre"
-status: critique
+status: testing
 ready: true
 creator: alex
 assignee: alex
@@ -21,7 +21,7 @@ related:
   - 01MASY0ABFWQ2FWCFGXXJ1ZPNG
 commits: []
 created-at: 2026-12-28T03:31:01Z
-updated-at: 2026-12-28T09:50:18Z
+updated-at: 2026-12-28T09:52:57Z
 updated-by: alex
 claimed-by: NVV6MG-3135728
 claimed-at: 2026-12-28T09:19:28Z
@@ -29,6 +29,8 @@ outcome-what: "Die Sperrdatei traegt ein Token: Auffrischen und Freigeben fassen
 outcome-why: Nach Einfrieren oder Uhrsprung konnten zwei Prozesse zugleich schreiben oder eine tote Sperre blieb liegen; Restore lief neben Schreibern.
 outcome-resolves: "Alle vier Funde aus TJS93Y. Geprueft: Nebenlaeufigkeit (lebender Halter nach Uhrsprung), Fehlerwege (Token nicht schreibbar: Sperre wird entfernt und der Fehler gemeldet), Eingaben (ID kein ULID, Datei umbenannt), Rechte (ID aus der Datei wird nur als gueltige ULID Teil des Pfads)."
 executed-by: opus-5-6 medium
+review-summary: none
+review-gaps: "lockID liest die ID jetzt ueber das vorhandene idOf statt selbst; sonst nichts zu entfernen. bgrun.Hold (Betriebssystem-Sperre) bewusst nicht uebernommen: aeltere jaira kennen nur die Sperrdatei."
 ---
 
 # Reste an der Ticket-Sperre: fremde Sperre geloescht, zurueckgestellte Uhr, Restore ohne Sperre
@@ -67,3 +69,5 @@ executed-by: opus-5-6 medium
 - **2026-12-28 09:35 · alex** — ACHTUNG beim Zusammenfuehren mit feat/cfn1yw: dort ruft RestoreFrom s.unrejectRef(id), und das nimmt LockTicket selbst. RestoreFrom haelt die Sperre hier schon - beides zusammen wartet 60 s auf sich selbst und verschluckt den Fehler. unrejectRef muss dann ohne eigene Sperre laufen. git meldet dafuer womoeglich keinen Konflikt.
 - **2026-12-28 09:36 · alex** — waiting: go test ./internal/cli (Restore, Archive, Logbook, Reject, Lock) in der heavy-Schlange since 09:36
 - **2026-12-28 09:50 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 09:50 · alex** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 09:52 · alex** — worked: optimize on opus-5-6 medium (by jaira move)

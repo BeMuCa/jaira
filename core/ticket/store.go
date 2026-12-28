@@ -2169,10 +2169,8 @@ func (s *Store) lock(id string) (func(), error) {
 // which is what a tree without the file locks. The file may be named otherwise.
 // One that declares no usable id is locked under its name.
 func (s *Store) lockID(path string) string {
-	if d, err := s.readHeader(path); err == nil {
-		if v, _, err := d.Scalar(FieldID); err == nil && ValidID(NormalizeIDPrefix(v)) {
-			return NormalizeIDPrefix(v)
-		}
+	if id, err := s.idOf(path); err == nil && ValidID(id) {
+		return id
 	}
 	return IDFromFilename(filepath.Base(path))
 }
