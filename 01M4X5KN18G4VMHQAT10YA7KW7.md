@@ -20,7 +20,7 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-12-28T05:02:59Z
+updated-at: 2026-12-28T05:03:02Z
 updated-by: Berk
 claimed-by: merge-ya7kw7
 claimed-at: 2026-12-28T04:47:25Z
@@ -169,3 +169,4 @@ Nicht gebaut: kein Link-Zwang zwischen from und to, keine Notiz auf dem Sender, 
 - **2026-12-28 04:52 · Berk** — hunt report: 1 finding (1 change, blocker), note on YA7KW7 | read as a diff since 8502a226d: the merge resolution and this branch's diff against a4585cead, plus the new store and refsync write path it now runs through; no module read whole. HEAD was amended during the hunt from a537b831c to f06e538a9; the only difference is the two reap.sh lines in shipped.sha256, which were in the worktree and were read | held when tried: 20 parallel tells beside 5 moves on a ref-only receiver (all 20 kept, exit 0), a file behind its ref, rejected and unknown receiver, self, outbox not writable (exit 1, ref unchanged). Not checked: Windows, the TUI and web moves, a board without a remote, a sender clock that runs behind (follows from the code, not run), whether the blocker was already reachable at 8502a226d, the merge with today's origin/master 86cdd4ed0 (brings one more line for shipped.sha256), the full test suite
 - **2026-12-28 04:52 · Berk** — bughunt: done at f06e538a9 - 1 finding (1 change, 0 pre-existing) in 5 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/move/handover_test.go core/move/move.go core/release/notes/YA7KW7.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/shipped/shipped.sha256 core/ticket/handover.go core/ticket/handover_test.go docs/COMMANDS.md internal/cli/flow.go internal/cli/handover_test.go internal/cli/resume.go internal/cli/root.go internal/cli/tell_test.go
 - **2026-12-28 05:02 · Berk** — handovers-seen is now a list of handover ids, not the time of the last move. The id is a hash of the entry (time, author, sender, text), plus -2, -3 for the same words in the same minute, so the note needs no new field. core/merge unions it like tags; an old time value beside a list did make a conflict in that union (3 cases in TestHandoversSeenUnites were red), so this field skips the 'is it a list' guard and nothing else is special.
+- **2026-12-28 05:03 · Berk** — limit: a clone on 0.8.2 does not know the union. Tried with a v0.8.2 build in throwaway clones: on the ref route it refuses its own version, keeps it whole under outbox/refused, and goes on syncing; git's merge driver exits 1, records merge-conflicts: handovers-seen with the other side in conflict-theirs-handovers-seen, and the ticket stays readable. Nothing is lost.
