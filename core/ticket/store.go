@@ -65,18 +65,18 @@ const (
 	// ticket count.
 	frontmatterProbe = 16 << 10
 
-	// A waiter gives up after lockTimeout without the lock changing hands, and
-	// after lockMaxWait in any case.
+	// A waiter gives up after lockTimeout without a sign of life at the lock, a
+	// new holder or a renewal by the one there is, and after lockMaxWait in any
+	// case. Forty writers on a busy Windows need over 10s, and one of them can
+	// spend 5s in a single write (TJS93Y).
 	lockTimeout = 5 * time.Second
 	lockMaxWait = 60 * time.Second
 	lockStale   = 30 * time.Second
 
-	// A holder renews its lock file every lockBeat, so that a lock held for long,
-	// by one that waits for a second lock inside it, is not taken for a dead
-	// one's. lockBeat is longer than lockTimeout: a waiter takes a renewal for a
-	// new holder, and would never report a stuck one otherwise. After lockHold it
-	// stops, and a holder that hangs loses the lock.
-	lockBeat = 10 * time.Second
+	// A holder renews its lock file every lockBeat, so that neither a waiter nor
+	// breakStale takes one that is slow, or waits for a second lock inside this
+	// one, for dead. After lockHold it stops: one that hangs loses the lock.
+	lockBeat = time.Second
 	lockHold = 5 * time.Minute
 
 	// lockYield is how long a waiter waits before newcomers stand back for it,
@@ -2091,7 +2091,7 @@ func lockFile(path string) (func(), error) {
 	if markFresh(mark) {
 		time.Sleep(lockYield)
 	}
-	progress := time.Now() // when the lock was last seen to change hands
+	progress := time.Now() // when the lock last showed a sign of life
 	var holder time.Time
 	backoff := 2 * time.Millisecond
 

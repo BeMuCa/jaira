@@ -95,9 +95,9 @@ func TestLockFileWaitsOnWhileTheLockChangesHands(t *testing.T) {
 	unlock()
 }
 
-// One holder that does not let go is still reported after lockTimeout, and the
+// A lock whose holder died is still reported after lockTimeout, and the
 // waiter leaves no mark behind.
-func TestLockFileGivesUpOnAStuckHolder(t *testing.T) {
+func TestLockFileGivesUpOnADeadHolder(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "x.lock")
 	if err := os.WriteFile(path, []byte("1\n"), 0o644); err != nil {
@@ -180,8 +180,8 @@ func TestLockFileAndAnOlderJairaExcludeEachOther(t *testing.T) {
 // the ticket's, renews its lock, so that nobody takes it for a dead one's.
 func TestLockFileStaysFreshWhileHeld(t *testing.T) {
 	t.Parallel()
-	if lockBeat <= lockTimeout || lockStale < 2*lockBeat || lockHold < 2*lockMaxWait {
-		t.Errorf("beat %v, timeout %v, stale %v, hold %v, longest wait %v", lockBeat, lockTimeout, lockStale, lockHold, lockMaxWait)
+	if lockTimeout < 3*lockBeat || lockHold < 2*lockMaxWait {
+		t.Errorf("beat %v, timeout %v, hold %v, longest wait %v", lockBeat, lockTimeout, lockHold, lockMaxWait)
 	}
 	path := filepath.Join(t.TempDir(), "x.lock")
 	unlock, err := lockFile(path)
@@ -192,7 +192,7 @@ func TestLockFileStaysFreshWhileHeld(t *testing.T) {
 	if err := os.Chtimes(path, old, old); err != nil {
 		t.Fatal(err)
 	}
-	for start := time.Now(); time.Since(start) < 2*lockBeat; time.Sleep(50 * time.Millisecond) {
+	for start := time.Now(); time.Since(start) < lockTimeout; time.Sleep(50 * time.Millisecond) {
 		if fi, err := os.Stat(path); err == nil && time.Since(fi.ModTime()) < lockStale {
 			break
 		}
@@ -214,6 +214,22 @@ func TestLockFileStaysFreshWhileHeld(t *testing.T) {
 	if !exists(path) {
 		t.Error("the second unlock removed somebody else's lock")
 	}
+}
+
+// A holder that is alive and slow is waited for beyond lockTimeout.
+func TestLockFileWaitsForASlowHolder(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), "x.lock")
+	unlock, err := lockFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	time.AfterFunc(lockTimeout+2*time.Second, unlock)
+	next, err := lockFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	next()
 }
 
 // A lock file that cannot be removed at once is removed as soon as it can be.

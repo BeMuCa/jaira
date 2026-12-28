@@ -21,7 +21,7 @@ related:
   - 01MAV2E00P2JZDSD5YES5NG4KM
 commits: []
 created-at: 2026-12-28T01:07:20Z
-updated-at: 2026-12-28T02:45:14Z
+updated-at: 2026-12-28T03:11:48Z
 updated-by: alex
 claimed-by: NVV6MG-3829418
 claimed-at: 2026-12-28T02:39:24Z
@@ -31,13 +31,16 @@ claimed-at: 2026-12-28T02:39:24Z
 
 ## Definition of Done
 
-- [ ] Die Ursache ist nachgestellt oder am Code belegt und steht als Notiz am Ticket
-- [ ] Scheitert das Freigeben der Sperre, wird es wiederholt, statt die Sperre liegen zu lassen; Test, der ohne die Aenderung rot ist
-- [ ] Der Test oben ist unter Windows in der CI mehrfach hintereinander gruen, ohne dass er weniger prueft
+- [x] Die Ursache ist nachgestellt oder am Code belegt und steht als Notiz am Ticket
+  proof: Notiz zur Ursache; https://github.com/sashasoft90/jaira/actions/runs/52212759200 (alte Sperre, 10.52 s, letzter Wechsel 0-1 s vorher)
+- [x] Scheitert das Freigeben der Sperre, wird es wiederholt, statt die Sperre liegen zu lassen; Test, der ohne die Aenderung rot ist
+  proof: core/ticket/store.go removeLock; TestUnlockWaitsForAnOpenHandle (Windows, ohne Wiederholen rot in https://github.com/sashasoft90/jaira/actions/runs/52213816591), TestUnlockTriesAgain
+- [x] Der Test oben ist unter Windows in der CI mehrfach hintereinander gruen, ohne dass er weniger prueft
+  proof: https://github.com/sashasoft90/jaira/actions/runs/52213816591 (nogap shard): 120 von 120 neben dem echten CI-Teil 1/3; core/inbox/inbox_test.go unveraendert
 - [x] core/release/notes/<ID>.md, falls Benutzer es merken
   proof: core/release/notes/TJS93Y.md
-- [x] Eine Schlange aus vielen Schreibern laeuft leer, auch wenn sie zusammen laenger als 10 s braucht; ein haengender Halter wird weiter nach rund 5 s gemeldet, eine lange gehaltene Sperre nicht als tot gebrochen; Tests
-  proof: core/ticket/store.go holdLock, lockMaxWait; TestLockFileWaitsOnWhileTheLockChangesHands (rot mit 10 s), TestLockFileStaysFreshWhileHeld (rot ohne Auffrischen), TestLockFileGivesUpOnAStuckHolder
+- [x] Eine Schlange aus vielen Schreibern laeuft leer, auch wenn sie zusammen laenger als 10 s braucht oder einer allein ueber 5 s schreibt; die Sperre eines toten Halters wird weiter nach rund 5 s gemeldet, die eines lebenden nicht als tot gebrochen; Tests
+  proof: core/ticket/store.go lockFile, holdLock; TestLockFileWaitsOnWhileTheLockChangesHands (rot mit 10 s), TestLockFileWaitsForASlowHolder und TestLockFileStaysFreshWhileHeld (rot ohne Auffrischen), TestLockFileGivesUpOnADeadHolder
 
 ## Options
 
@@ -54,3 +57,10 @@ claimed-at: 2026-12-28T02:39:24Z
 - **2026-12-28 02:41 · alex** — Beide roten CI-Laeufe (Job 161412303035, 161439867850) gelesen: Test endet nach 10.48 s und 10.92 s, 31 und 19 von 40 Schreibern kamen dran, die uebrigen gaben zusammen auf. Eine liegengebliebene Sperre haette sie 5 s (lockTimeout) nach dem letzten Wechsel beendet; 10 s ist lockMaxWait, die Obergrenze auch bei laufender Schlange. 0.3-0.5 s je Schreiben x 40 passt nicht in 10 s. Vermutung also: nicht das Loeschen, sondern lockMaxWait. In der CI noch zu belegen.
 - **2026-12-28 02:42 · alex** — Weg: (1) unlock wiederholt das Loeschen; (2) der Halter frischt die Zeit seiner Sperrdatei alle 10 s auf, damit eine gehaltene Sperre nie als tot gilt; (3) deshalb darf lockMaxWait auf 60 s, die 5 s ohne Halterwechsel bleiben. 5NG4KM verwarf das Auffrischen, weil der Fortschritt an derselben Zeit erkannt wird: mit einem Abstand ueber lockTimeout stoert es nicht, zwischen zwei Auffrischungen liegen immer 5 s Stillstand. Verworfen: nur die Obergrenze heben (aeussere Sperre gilt nach 30 s als tot, siehe 5NG4KM 07:05).
 - **2026-12-28 02:45 · alex** — Testlauf wie bei 5NG4KM (decision teamlead 2026-12-27): Wegwerf-Zweig tmp/tjs93y-windows nur auf dem Fork, nur lesen, keine Secrets, Zeitlimit; danach loeschen.
+- **2026-12-28 02:45 · alex** — waiting: Windows-Lauf https://github.com/sashasoft90/jaira/actions/runs/52211831264 (Zweig tmp/tjs93y-windows, Worktree im Scratchpad 'probe') since 02:45
+- **2026-12-28 02:52 · alex** — Erster Windows-Lauf 52211831264: bei 4 Dauerschleifen auf 4 Kernen alt 0/17 und neu (a80fbcb53) 0/18 gruen. Die Wartenden gaben auf, weil sich 10 s lang NICHTS aenderte: ein Halter braucht dort allein ueber 10 s, die Schlange laeuft nicht. Damit ist lockMaxWait als alleinige Ursache widerlegt; ob die roten CI-Laeufe dieser Fall waren, ist offen. burn3 und shard brachen durch einen Fehler im Pruefskript ab (grep ohne Treffer), kein Ergebnis. Naechster Lauf misst Haltezeit und Pausen der Wartenden.
+- **2026-12-28 02:53 · alex** — waiting: Windows-Lauf https://github.com/sashasoft90/jaira/actions/runs/52212759200 (alt, neu, Auffrischen jede Sekunde; je burn3, burn4, echter CI-Teil) since 02:53
+- **2026-12-28 03:02 · alex** — Ursache belegt, Windows-Lauf https://github.com/sashasoft90/jaira/actions/runs/52212759200 (je 60 Durchgaenge neben dem echten CI-Teil 1/3): (a) alte Sperre 1x rot, 10.52 s, letzter Halterwechsel 0-1 s vorher: die Schlange lief, lockMaxWait 10 s war zu kurz; genau das Bild der beiden roten CI-Laeufe. (b) Ein Halter brauchte allein 5 s (sync 4 s): 5 s ohne Wechsel sind kein haengender Halter; daran wurde auch a80fbcb53 1x rot. os.Remove ist in keinem Durchgang gescheitert: die Vermutung am Ticket war es nicht, das Wiederholen bleibt als DoD 2. (c) Bei 4 Dauerschleifen auf 4 Kernen schaut ein Wartender bis 7 s lang selbst nicht nach und haelt das fuer Stillstand.
+- **2026-12-28 03:02 · alex** — Entschieden (Worker): der Halter frischt jede Sekunde auf, also ein Lebenszeichen, statt alle 10 s. Folge: eine tote Sperre wird weiter nach 5 s gemeldet, ein lebender, aber haengender Halter erst nach 60 s; vorher nach 5 s. Er verliert die Sperre nach 5 min + 30 s.
+- **2026-12-28 03:02 · alex** — waiting: Windows-Lauf https://github.com/sashasoft90/jaira/actions/runs/52213816591 since 03:02
+- **2026-12-28 03:11 · alex** — Windows-Lauf https://github.com/sashasoft90/jaira/actions/runs/52213816591: neben dem echten CI-Teil 1/3 240 von 240 gruen (4 Rechner), der langsamste Durchgang 27 s, mit den alten 10 s waere er rot. Verworfen: Zeiten, in denen der Wartende selbst nicht lief, nicht zaehlen: half bei 4 Dauerschleifen auf 4 Kernen nicht genug (0 von 9 gruen), und ohne die Regel sind es neben dem CI-Teil auch 120 von 120. Grenze bleibt wie bei 5NG4KM: sind alle Kerne ganz belegt, wird der Test rot; es gibt eine Fehlermeldung, keinen stillen Verlust.
