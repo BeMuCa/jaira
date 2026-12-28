@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T13:12:31Z
-updated-at: 2026-12-28T01:13:48Z
+updated-at: 2026-12-28T01:13:50Z
 updated-by: Berk
 claimed-by: fix-0EJH1J
 claimed-at: 2026-12-28T01:11:36Z
@@ -106,3 +106,4 @@ review-check: "1. tmux new -s ag -x 80 -y 24  2. cd /home/berk/jaira-reports/tes
 - **2026-12-28 01:11 · Berk** — critique: 9e7d49ec only (lane column); earlier parts stand on the notes up to 4c727aa8. The lookup reuses ticketByID and lanesOfBoard, so the name comes from the ticket's own board. Under 50 lines, critique and optimize read in one pass.
 - **2026-12-28 01:13 · Berk** — testing: note: edge: at 80 columns the lane column takes the room the model had: with long session ids or lane names the model is cut to a few letters (worker-alpha-longer + Implementing shows 'cla…'; three nested levels show 'c…'). At 120 columns it fits. Which column gives way is a design choice.
 - **2026-12-28 01:13 · Berk** — bughunt: done at 048e85b5 - 0 findings (0 change, 0 pre-existing) in 1 module, follow-up hunt over 4c727aa8..048e85b5, by the lane's own agent, no second one started; concurrency, error paths, input, permissions checked; tried: lane missing from its board, wide characters in the lane, widths 50-120, truncated row (no colour runs into the border); files: internal/tui/agents.go internal/tui/agents_test.go core/release/notes/0EJH1J.md
+- **2026-12-28 01:13 · Berk** — review: done at 048e85b5
