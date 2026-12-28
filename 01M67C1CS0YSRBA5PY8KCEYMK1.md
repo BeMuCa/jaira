@@ -20,7 +20,7 @@ related:
   - 01M5GFB5KWABVZVWWDVNP5ABVR
 commits: []
 created-at: 2026-10-30T21:39:15Z
-updated-at: 2026-12-28T03:49:16Z
+updated-at: 2026-12-28T03:49:19Z
 updated-by: Berk
 claimed-by: merge-ceymk1
 claimed-at: 2026-12-28T02:58:52Z
@@ -83,7 +83,7 @@ executed-by: opus-5-6
 - [x] Prompts englisch; research sucht auch in .jaira/logbook und den eigenen Repos; Release-Note
   proof: core/lane/boardtypes/project-idea/research.md ('.jaira/logbook/', 'jaira projects'); core/release/notes/CEYMK1.md
 - [x] An agent cannot move an idea into done: it passes signoff, which only a person leaves forward; Test (decision teamlead 2026-11-30)
-  proof: core/gate/gate.go:459 refuses an agent's forward move over a requires-human-exit lane; TestAgentCannotStepOverAHumanExitLane (cut, human, signoff -> done refused; Interactive signoff -> done passes; default board review->done refused, parking not); TestProjectIdeaRunsToSignoffWithoutCommits
+  proof: core/gate/gate.go CheckAdvance and parkedFrom; TestAgentCannotStepOverAHumanExitLane, TestAgentCannotStepOverAHumanExitLaneByParking, TestProjectIdeaRunsToSignoffWithoutCommits (board=default round trip)
 
 ## Options
 
