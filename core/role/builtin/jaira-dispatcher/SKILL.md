@@ -281,6 +281,14 @@ in-progress and repeats until it has nothing left to say. Run it to silence. Do
 not shortcut it because the worker sounded confident: the loop ending is the
 evidence, its tone is not.
 
+**A ticket on the short path** (`short_path: bugfix` in `jaira show <id> --json`)
+has fewer lanes: `next_lane` goes past what `not_checked` names, and where that
+names the bug hunt you start none. Read the lane off the board after every
+move: a change that grew too big, or a review that found a blocker, puts the
+ticket back on the full path (`left_short_path` in the move's `--json`), and it
+may be in another lane than the one named. Carry on from there, and never set
+the short path again.
+
 ### The bug hunt runs inside testing
 
 The `testing` lane starts the bug hunt itself — a background agent beside its
@@ -294,7 +302,8 @@ all, as on a board fresh from `jaira init`, or an older one not yet updated —
 still gets its hunt, from you. Read it off the ticket's own board:
 `jaira show <id> --for-lane testing --json` lists the lane's outputs under
 `produces`; no `hunt-verdict` there, or exit 2 with `no_such_lane`, means the
-hunt is yours. Then, when the ticket changed
+hunt is yours. Then, when `not_checked` does
+not name the bug hunt, the ticket changed
 code (anything outside `.jaira/`) and the next lane is the fresh one, or a
 lane a person owns, start one more agent before you move it there, with the id
 and nothing else:

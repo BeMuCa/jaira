@@ -4556,6 +4556,7 @@ export const register: Register = (on, options) => {
     const tick = (key: string, ok: boolean | undefined) =>
       ok === undefined ? <Text key={key} dimColor>?</Text> : <Text key={key} color={ok ? 'success' : 'error'}>{ok ? '✓' : '✗'}</Text>
     const marks = (w: Waiting, hunt: Hunt | undefined) => [
+      ...(w.shortPath !== undefined ? [<Text key="short" color="warning" bold>{w.shortPath.name}</Text>, SEP] : []),
       `${t.markDod} `, tick('dod', w.dodComplete),
       `${SEP}${t.markHunt} `, hunt === 'skipped' ? <Text key="hunt" dimColor>–</Text> : tick('hunt', hunt === 'ok' ? true : hunt === 'fail' ? false : undefined),
       ...(w.verdict !== ''
@@ -4760,6 +4761,7 @@ export const register: Register = (on, options) => {
           <Text bold color={LIGHT_COLOUR[light.color]}>● {t.light[light.color]}</Text>
           : {first === undefined ? t.lightAccept : tr(t.lightReason(first))}{light.reasons.length > 1 ? t.lightMore(light.reasons.length - 1) : ''}
         </Text>
+        {w.shortPath !== undefined ? <Text key="short-path" wrap="wrap"><Text bold color="warning">{t.notChecked(w.shortPath.name, w.shortPath.notChecked)}</Text>{` · ${t.shortPathWhy} ${tr(w.shortPath.why)}`}</Text> : null}
         <Text key="title" bold wrap="wrap">{tr(story_?.title || w.title)}</Text>
         {/* PYR4JK: the question the ticket waits on comes first - it is what
             the person is here for. One that no longer holds the work up stays

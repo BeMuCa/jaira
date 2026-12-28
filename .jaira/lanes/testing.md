@@ -8,6 +8,7 @@ agentic: true
 model-tier: cheap
 rejects-to: in-progress
 max-rounds: 3
+bugfix-skips: hunt-verdict
 input-requires: [goal, definition-of-done, outcome-what, outcome-resolves, diff]
 output-produces: [test-verdict, hunt-verdict]
 creator: BeMuCa
@@ -39,6 +40,14 @@ change touches locking or a parser (file locks, reading a file format,
 parsing command output): there the hunt runs, opt-out or not, because a
 small fix in either is where a new defect hides. Off — the default
 — the hunt runs every round, over the diff since the last one.
+
+**And except on the short path.** `short_path: bugfix` in the payload, and
+`hunt-verdict` missing from its `produces`: start no hunt and write no
+`hunt-verdict`. In its place check `red-test`: the test it names exists and
+covers the fault the goal names, and it fails without the change. Try that in
+a copy, never in this worktree: `git worktree add --detach <new folder> HEAD`,
+bring the test over, take the fix out there, run the test, remove the folder.
+A test that stays green without the fix is a finding.
 
 It changes nothing and moves nothing; it leaves one `bughunt:` note per
 verified finding and a closing `bughunt: done at <commit>` line. Do not wait for

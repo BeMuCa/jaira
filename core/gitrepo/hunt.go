@@ -20,7 +20,8 @@ import (
 //     committed — git cannot tell whether the hunt saw that change; also
 //     when git cannot answer at all. Never drawn red: no clock is read
 //   - skipped: the ticket sets stop-after-fix, so a fix round runs its tests
-//     and no hunt — a hunt that no longer covers the code, or none at all,
+//     and no hunt, or it is on a short path that runs none — a hunt that no
+//     longer covers the code, or none at all,
 //     is the choice the ticket made, not a fault
 type Hunt struct {
 	At    string `json:"at"`
@@ -41,10 +42,12 @@ const (
 var huntDone = regexp.MustCompile(`^bughunt: done at ([0-9a-f]{7,40})\b`)
 
 // LastHunt reads the newest hunt off the notes, nil when none finished and
-// the ticket does not set stop-after-fix.
-func (r *Repo) LastHunt(t *ticket.Ticket) *Hunt {
+// the ticket may not go without one: it does not set stop-after-fix, and
+// leftOut, the board's word that its short path runs no hunt
+// (lane.Set.HuntLeftOut), is false.
+func (r *Repo) LastHunt(t *ticket.Ticket, leftOut bool) *Hunt {
 	h := r.newestHunt(t)
-	if t.StopAfterFix && (h == nil || h.State == HuntFail) {
+	if (t.StopAfterFix || leftOut) && (h == nil || h.State == HuntFail) {
 		if h == nil {
 			h = &Hunt{}
 		}
@@ -105,7 +108,7 @@ func (r *Repo) HuntCheck(t *ticket.Ticket) HuntReport {
 	}
 	rep := HuntReport{CodeChanged: true}
 	rep.Head, _ = r.HeadSHA()
-	if h := r.LastHunt(t); h != nil {
+	if h := r.LastHunt(t, false); h != nil {
 		rep.State, rep.At = h.State, h.At
 	}
 	return rep

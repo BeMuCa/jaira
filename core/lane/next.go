@@ -60,12 +60,12 @@ func (s *Set) Ahead(t *ticket.Ticket) []*Lane {
 // not a parking lane, not a question-only checkpoint, and not a lane whose
 // option the ticket leaves unticked. It is the rule Next applies, so that
 // anything else asking "would this ticket have gone through here" gives the
-// same answer.
+// same answer. A ticket on the short path walks past what its board leaves out.
 func (l *Lane) OnPath(t *ticket.Ticket) bool {
-	if l.RequiresBlockedReason || l.RequiresQuestion {
+	if l.RequiresBlockedReason || l.RequiresQuestion || l.LeftOut(t) {
 		return false
 	}
-	return l.RequiresOption == "" || t.OptionSet(l.RequiresOption)
+	return l.chosen(t)
 }
 
 // UnchosenAhead lists the optional lanes ahead of this ticket that its Options
@@ -88,7 +88,7 @@ func (s *Set) UnchosenAhead(t *ticket.Ticket) []*Lane {
 		if l.Terminal {
 			break
 		}
-		if l.RequiresOption != "" && !t.OptionSet(l.RequiresOption) {
+		if l.RequiresOption != "" && !t.OptionSet(l.RequiresOption) && !l.LeftOut(t) {
 			out = append(out, l)
 		}
 	}

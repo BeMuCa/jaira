@@ -345,6 +345,42 @@ A ticket already on the wrong board moves across with `jaira set <id>
 board=<name>`. The dispatcher you start on it needs nothing more from you: it
 reads the board off the ticket.
 
+## A small fix may take the short path
+
+Every lane costs the same on three lines as on three hundred. For a small bug
+fix you may decide to take the risk, per ticket, when you create it or before
+its worker starts:
+
+```bash
+jaira create "<title>" ... --short-path bugfix --short-path-why "<why the risk is acceptable>"
+jaira set <id> short-path=bugfix short-path-why="<why the risk is acceptable>"
+```
+
+It leaves out what the board's lane files name under `bugfix-skips`: planning,
+critique, optimize and the bug hunt on the shipped lanes. A test that fails
+without the change, the review by a fresh agent, the definition of done and
+sign-off stay.
+
+**Take it only when all of these hold:** it repairs one fault whose cause is
+known; it will stay under the board's limit (100 lines without tests and
+generated files, or `max-lines` in `.jaira/bugfix`); a test can show the fault.
+
+**Never take it** when the change touches ticket data, refs, locks, keys or
+permissions, or changes behaviour people are used to. A small diff is no
+argument there: 1YAR2C changed a few lines of one script and broke Ctrl-C on
+macOS. `.jaira/bugfix` can name the paths of this repository where jaira itself
+refuses it (`never: <path>`). In doubt, the full path.
+
+**Choose the model in the same step.** Both answer one question, how big and
+how far-reaching the ticket is. Small enough for the short path is also small
+enough for a cheap worker model; a ticket that needs a strong one is no
+short-path ticket. The review keeps the model the board gives it.
+
+The reason is read by the person at sign-off, so write what makes the risk
+small ("one wrong word in a help text, covered by a test"), not that the ticket
+is small. jaira takes a ticket off the path when it outgrows it or the review
+finds a blocker, and notes why. Do not put it back on.
+
 ## Delegate the loop, never run it
 
 One dispatcher per ticket. Hand it the id and nothing else — the dispatcher
@@ -525,6 +561,10 @@ jaira worker stop <ticket-id> --on <computer>
   listen` are the person's, on that computer: name the command, never run it.
 
 ## No code reaches signoff without a bug hunt
+
+One exception, and it is written on the ticket: `not_checked` in `jaira show
+<id> --json` names the bug hunt, because the ticket is on the short path. Start
+none then, and tell the person what was not checked.
 
 Before a ticket that changed code goes to its review and on to a person, a
 fresh agent hunts for defects in the modules it touches —

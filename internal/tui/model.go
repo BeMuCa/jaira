@@ -41,6 +41,7 @@ import (
 	"github.com/BeMuCa/jaira/core/road"
 	"github.com/BeMuCa/jaira/core/session"
 	"github.com/BeMuCa/jaira/core/settings"
+	"github.com/BeMuCa/jaira/core/shortpath"
 	"github.com/BeMuCa/jaira/core/tag"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
@@ -2474,6 +2475,10 @@ func (m *Model) gateEnv() gate.Env {
 		Hunt: func(t *ticket.Ticket) gate.HuntReport {
 			return gate.HuntReport(repo.HuntCheck(t))
 		},
+		// Asks git only for a ticket on the short path that is moved on.
+		Outgrown: func(t *ticket.Ticket) (string, error) {
+			return shortpath.Outgrown(m.store.Root, m.store.WorkTree(), t, true)
+		},
 	}
 }
 
@@ -2640,6 +2645,11 @@ func (m *Model) moveTo(id string, target *lane.Lane, why string) {
 		return
 	}
 	trimMsg := settleMessage(res.Trimmed, res.Kept, res.Filed, res.Holds, target.ID)
+	if res.LeftShortPath != "" {
+		left := fmt.Sprintf("%s left the short path: %s.\nIt is in %s, and every lane counts again.",
+			ticket.Handle(full.ID), res.LeftShortPath, res.Ticket.Status)
+		trimMsg = strings.TrimSpace(left + "\n\n" + trimMsg)
+	}
 	trimErr := res.SettleErr
 	m.finishMove(full.ID)
 	if m.mode == modeMessage {

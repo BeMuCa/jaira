@@ -34,6 +34,7 @@
     <span class="text-xl font-semibold"><b class="font-mono">{card.id}</b> · {roundText(card.round)}</span>
     {#if card.lastBack}<span class={['text-back', !open && 'truncate']}>↩ {LAST_BACK} {card.lastBack}</span>{/if}
     <span class="font-semibold"><span class="text-(--tone)" aria-hidden="true">●</span> {lightText(card.light, tr)}</span>
+    {#if card.shortPath}<span class="text-look font-semibold">{card.shortPath.left}</span>{/if}
     <span class="text-lg leading-snug font-semibold md:text-base">{tr(card.title)}</span>
     <span class="text-muted-foreground flex flex-wrap gap-x-3 text-sm">
       <span>{card.lane}{card.board ? ` (${card.board})` : ''}</span>
@@ -65,6 +66,7 @@
       {#if card.what}<p><b class="text-good">Done:</b> {tr(card.what)}</p>{/if}
       {#if card.why}<p><b class="text-look">Why:</b> {tr(card.why)}</p>{/if}
       {#if card.question && !card.isAsking}<p class="text-look">? {card.question}</p>{/if}
+      {#if card.shortPath}<p><b class="text-look">Why the short path:</b> {tr(card.shortPath.why)}</p>{/if}
       <p class="text-muted-foreground">{card.hunt} · review: {card.verdict || 'none yet'}</p>
       {#if card.notesLost}<p class="text-muted-foreground">The notes of that review were not kept: a later lane rewrote them.</p>{/if}
       {#if card.notes.length > 0 && !decide}

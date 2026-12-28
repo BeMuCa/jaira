@@ -69,6 +69,9 @@ export type Waiting = {
   // The round the verdict was written in, when the ticket has moved on a
   // round since; undefined while the verdict is this round's.
   reviewedIn?: number
+  // The short path the ticket is on (short-path: bugfix), why somebody took
+  // it, and what nobody checked on it; undefined on the full path.
+  shortPath?: { name: string; why: string; notChecked: string[] }
 }
 
 export type Counts = { worker: number; review: number; person: number }
@@ -104,6 +107,9 @@ type Ticket = {
   // absent: unknown, a verdict from before jaira counted rounds).
   round?: number
   review_round?: number
+  short_path?: string
+  short_path_why?: string
+  not_checked?: string[]
   updated_at?: string
   // The tickets it waits for, by id or handle.
   blocked_by?: string[]
@@ -354,6 +360,7 @@ export function snapshotOf(
       findingsKnown: verdict === '' || sameRound(t) || reviewGaps(t) !== undefined,
       gaps: verdict === '' ? '' : reviewGaps(t) ?? '',
       ...(sameRound(t) ? {} : { reviewedIn: t.review_round }),
+      ...(t.short_path ? { shortPath: { name: t.short_path, why: oneLine(t.short_path_why), notChecked: t.not_checked ?? [] } } : {}),
     })
   }
   const ids = tickets.map(t => t.handle)
