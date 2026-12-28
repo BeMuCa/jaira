@@ -20,7 +20,8 @@ related: []
 follows: 01M9RRWJ76YQMT7AQRXYT00F1K
 commits: []
 created-at: 2026-12-15T11:16:12Z
-updated-at: 2026-12-15T11:16:12Z
+updated-at: 2026-12-28T01:10:55Z
+updated-by: Berk
 ---
 
 # Graph-Ansicht als Einstellungsseite: Lanes anlegen und verbinden
