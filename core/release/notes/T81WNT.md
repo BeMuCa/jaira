@@ -2,4 +2,4 @@
 - Read the new kind `mentioned` in `jaira inbox --json` where a script tells the kinds apart.
 - Open the conversation with a person a message names: `@Name` is coloured in Comms, and `m` on the message opens it; in `jaira web`, click it. The person named is not told and never gets the text: a message goes to the one it is written to.
 - Type `@` while writing a message in Comms to choose a person, a milestone or a ticket from a list: the arrows pick, enter or tab takes, esc closes the list.
-- Write `## ` headings in a `jaira note` freely: they are indented by two spaces now, so the note stays whole and the next one no longer lands in its middle.
+- Write `## ` headings and paste other notes in a `jaira note` freely: such lines are indented by two spaces now, so the note stays whole and the next one no longer lands in its middle.

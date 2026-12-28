@@ -80,6 +80,7 @@ func TestTheTextOfANoteIsReadAsTyped(t *testing.T) {
 	graceWithAlias(t, ada, grace)
 	fetched(t, grace)
 	noted(t, ada, id, "ada", "```\nping @grace\n```", time.Now())
+	noted(t, ada, id, "ada", "```\n@grace\n- **2026-12-27 07:32 · bob** — @grace look\n```", time.Now())
 	if got := fetched(t, grace); len(got) != 0 {
 		t.Fatalf("code recorded %+v", got)
 	}

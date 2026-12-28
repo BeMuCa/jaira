@@ -23,7 +23,7 @@ related:
   - 01MAWXY73RWAJD8WH1M33RYR2E
 commits: []
 created-at: 2026-12-27T23:42:35Z
-updated-at: 2026-12-28T07:42:25Z
+updated-at: 2026-12-28T08:17:00Z
 updated-by: alex
 claimed-by: NVV6MG-3990300
 claimed-at: 2026-12-28T06:18:19Z
@@ -32,13 +32,13 @@ outcome-what: "@Name in einer Ticket-Notiz gibt der Person beim naechsten Fetch 
 outcome-why: "Der Genannte erkennt sich selbst beim Fetch: kein neuer Ref, kein Text an Dritte. Verglichen wird mit dem zuletzt gesehenen Stand des Tickets, darum bleiben alte Notizen still. Geprueft: Nebenlaeufigkeit (Schluessel aus der Notiz, Schreiben unter der Inbox-Sperre), Fehlerpfade (People-Liste oder alter Stand nicht lesbar), ungewoehnliche Eingaben (Leerzeichen, CRLF, offene Code-Bloecke, Adressen, URLs), Rechte (im Web oeffnet nur eine gelistete Person eine Unterhaltung)."
 outcome-resolves: "Wer mit @Name genannt wird, sieht es in Comms, jaira inbox und jaira web und springt zum Ticket."
 review-summary: "none"
-round: 6
+round: 7
 back-from: testing
 back-by: lane
-back-count: 1
-review-gaps: "Runde 5 nach Teamlead-Entscheidung: goldmark, maxParsed und der Eintrag in docs/STACK.md sind weg, go.mod wie vorher. Code erkennt eine lineare Zeilenregel (withoutCode in mention.go). codeless und personAt in text.ts wiederholen sie, weil die Seite den Text selbst schneidet."
-test-verdict: "pass: Runde 5: Tests zu core/inbox, core/refsync, internal/tui, internal/cli, core/release, wintrap, role RC=0; Web build, check und Tests RC=0. DoD 1-6 im Baum geprueft. Mit dem Binary an zwei Klonen: @Alias gibt eine Zeile, erneutes Lesen keine zweite; zwei gleichzeitige Notizen kommen beide an; Adresse, Unbekannte und eigener Name still; ohne Remote endet jaira inbox mit 1 und die Erwaehnung kommt nach. Offen: ganze Suite nicht gelaufen."
-hunt-verdict: "fail: bughunt done at 9e15a26a8, 3 change (1 Blocker: Notiz, die mit einem Code-Zaun beginnt)"
+back-count: 2
+review-gaps: "Runde 6: nichts zu entfernen; noteBreak benutzt das Muster von noteStart. codeless und personAt in text.ts wiederholen die Go-Regeln, weil die Seite den Text selbst schneidet."
+test-verdict: "pass: Runde 6: core/ticket, core/move, core/gitrepo, core/release, wintrap, role ganz und die betroffenen Tests in core/inbox, core/refsync, internal/tui, internal/cli RC=0; Web build, check, Tests RC=0. DoD 1-6 im Baum geprueft. Mit dem Binary an zwei Klonen (Runde 5): eine Zeile je Nennung, zwei gleichzeitige Notizen kommen beide an, ohne Remote endet jaira inbox mit 1 und die Erwaehnung kommt nach. Offen: ganze Suite nicht gelaufen."
+hunt-verdict: "fail: bughunt done at 9067e384d, 2 change (1 Blocker: eingefuegter Notizkopf zerteilt eine Notiz)"
 ---
 
 # @Name in einer Ticket-Notiz oder Nachricht benachrichtigt die Person
@@ -126,3 +126,12 @@ hunt-verdict: "fail: bughunt done at 9e15a26a8, 3 change (1 Blocker: Notiz, die 
 - **2026-12-28 07:41 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-28 07:42 · alex** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-28 07:42 · alex** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 07:42 · alex** — waiting: fifth bug hunt (Agent bughunt T81WNT) since 07:42
+- **2026-12-28 08:03 · alex** — bughunt: change: blocker: core/refsync/mentions.go:48 - class: a note whose text has a line in the shape of a note heading ("- **2026-12-27 07:32 · bob** — ", as jaira show prints it) is split there by ticket.Notes (core/ticket/body.go:134, AppendNote does not indent such a line as it does "## "), so each part is read for names without the code fence around it; example: jaira note with a fence around a pasted note "- **2026-12-27 07:32 · bob** — `@grace` please look" gives grace one entry, from="bob" although ada wrote it; a fenced "ping `@grace`" before such a pasted line gives one entry from ada. The same fence without the pasted heading gives 0. An @ in code must do nothing; this is not a CommonMark difference, both fence lines are there. The splitter is older, the read for names that reaches it is of this ticket; ran: go test ./core/refsync -run TestZZProbe (scratch test over twoSides/noted/fetched: 0, 1 and 1 entries, expected 0, 0, 0)
+- **2026-12-28 08:03 · alex** — bughunt: change: core/web/ui/src/pages/messages/model/text.ts:28 - class: an @ in a URL is a person on the web page and none in Go (peopleAts in core/inbox/mention.go:116 skips it, personAt has no such check), when the same message names that person elsewhere too; example: "https://x.com/`@alex` and `@alex`" makes both a link to the chat, Go only the second. Only what is shown, nobody is told; ran: piecesOf against inbox.PeopleSpans on 60000 random texts (every difference holds "://", 2571 of them; 0 without)
+- **2026-12-28 08:11 · alex** — hunt report: 2 findings, both change, 1 of them a blocker, as notes on T81WNT | read as a diff since 9e15a26a8 with the code around it: core/inbox, core/refsync/mentions.go, core/web/ui (committed dist equals a fresh build), go.mod, docs, release note; no new source file to read whole | not checked: the whole internal/tui suite, it hit go's 10-minute limit on a loaded machine (one go test ./core/inbox ./internal/tui run); its tests on mentions, suggestions and chat pass alone (48 s), and this round changed nothing in that package
+- **2026-12-28 08:11 · alex** — bughunt: done at 9067e384d - 2 findings (2 change, 1 of them a blocker, 0 pre-existing) in 3 modules, follow-up hunt; concurrency, error paths, input, permissions checked; core/refsync/refsync.go and internal/tui/model.go were read only in part and are left out here; files: core/inbox/inbox.go core/inbox/look.go core/inbox/mention.go core/inbox/mention_test.go core/refsync/mentions.go core/refsync/mentions_test.go core/release/notes/T81WNT.md core/ticket/body.go core/web/messages.go core/web/ui/src/entities/message/model/types.ts core/web/ui/src/pages/messages/model/messages.test.ts core/web/ui/src/pages/messages/model/text.ts core/web/ui/src/pages/messages/ui/ChatView.svelte core/web/ui/src/pages/messages/ui/MessagesPage.svelte docs/COMMANDS.md docs/STACK.md go.mod go.sum internal/cli/inbox.go internal/cli/web_messages.go internal/cli/web_messages_test.go internal/tui/chatmention.go internal/tui/chatmention_test.go internal/tui/inbox.go
+- **2026-12-28 08:12 · alex** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-28 08:16 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 08:16 · alex** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 08:16 · alex** — worked: optimize on opus-5-6 medium (by jaira move)
