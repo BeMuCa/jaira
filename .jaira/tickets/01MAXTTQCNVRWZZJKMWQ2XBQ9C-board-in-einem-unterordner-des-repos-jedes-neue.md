@@ -22,14 +22,22 @@ related:
   - 01MASY05X6P152ZGE0N8MHERA9
 commits: []
 created-at: 2026-12-28T08:03:50Z
-updated-at: 2026-12-28T08:20:00Z
+updated-at: 2026-12-28T08:25:16Z
 updated-by: alex
 claimed-by: NVV6MG-1817859
 claimed-at: 2026-12-28T08:04:43Z
-outcome-what: "IsDeletion (core/gitref/local.go) verlangt einen leeren Baum als Beleg (cat-file -s <commit>^{tree} == 0); ReadMilestone, ReadMilestoneFileAt und LsTree lesen mit --full-tree."
+outcome-what: "IsDeletion (core/gitref/local.go) verlangt einen leeren Baum als Beleg (cat-file -s <commit>^{tree} == 0); ReadMilestone, ReadMilestoneFileAt und LsTree lesen mit --full-tree. Runde 2: das Rezept der Release-Notiz nimmt den Remote, den jaira whoami nennt."
 outcome-why: "git ls-tree zeigt in einem Unterordner nur Pfade darunter, also nichts; jeder Stand galt als Loeschung und der Ref wurde auf dem Remote geloescht."
-outcome-resolves: "DoD 1-6: Tests je Weg, rot ohne die Aenderung; Milestones und Epics; Durchsicht als Notiz; Unlesbares ist keine Loeschung; Wiederherstellung ausprobiert und in der Release-Notiz. Geprueft: Nebenlaeufigkeit (nichts geaendert), Fehlerwege (Lesefehler = keine Loeschung), ungewoehnliche Eingaben (fehlender Baum/Commit), Rechte (nichts geaendert)."
+outcome-resolves: "DoD 1-6, siehe Belege; Bughunt-Fund zum Remote im Rezept behoben."
 executed-by: opus-5-6 medium
+review-summary: none
+review-gaps: none
+stop-after-fix: "true"
+hunt-verdict: "fail: Rezept in core/release/notes/2XBQ9C.md nennt origin statt des Remotes des Boards"
+round: 2
+back-from: testing
+back-by: lane
+back-count: 1
 ---
 
 # Board in einem Unterordner des Repos: jedes neue oder geaenderte Ticket wird als geloescht gelesen und auf dem Remote geloescht
@@ -69,3 +77,14 @@ core/refsync ruft git nie selbst, alles geht ueber gitref.Repo.
 - **2026-12-28 08:11 · alex** — waiting: neue Tests in der heavy-Warteschlange (go test Subfolder|EmptyTree, gruen und mit altem Code rot) since 08:11
 - **2026-12-28 08:17 · alex** — Teamlead 2026-12-28: kleine Laeufe dieses Tickets (auch Bughunt und Review) direkt ohne heavy, GOMAXPROCS=2 go test -p 1, einer nach dem anderen, kein -race; die ganze Suite laeuft in der CI des Pull Requests.
 - **2026-12-28 08:20 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 08:20 · alex** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 08:20 · alex** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 08:21 · alex** — waiting: Tests der Pakete und Bughunt (Agent) since 08:21
+- **2026-12-28 08:23 · alex** — bughunt: change: core/release/notes/2XBQ9C.md:2 - class: boards whose refs live on a remote other than origin (git config jaira.remote or the machine setting), the recovery line pushes to "origin" by name; example: jaira.remote=upstream, origin is the fork: "git push origin <commit>:refs/jaira/tickets/<id>" succeeds, "jaira fetch" then says "no tickets on refs yet" and the ticket stays lost until the same push goes to upstream; an edge, not a blocker: the commit is still there; ran: the recipe on a scratch repo with origin+upstream, push origin (exit 0, list empty), push upstream (ticket back)
+- **2026-12-28 08:23 · alex** — bughunt: pre-existing: core/gitref/gitref.go:1179 - class: Landed takes any commit that ever touched the logbook or archive path for "is filed there", also the one that took the file out again, so a restored ticket counts as landed for good and core/snapshot/snapshot.go reap deletes its ref here and on the remote at every snapshot; example: logbook, push to master, jaira restore, push to master, jaira snapshot -> "landed and cleared from the refs: 9Z696E" while the ticket is on the board, git ls-remote shows no ref; from then on writes are not shared until somebody writes the ref again; blame: fe864ec705 (before the ticket), at the top of a repository too; ran: that sequence in a scratch repo
+- **2026-12-28 08:23 · alex** — bughunt: pre-existing: core/snapshot/snapshot.go:152 - class: the snapshot branch is gone on the remote but still local: "couldn't find remote ref" is let through and the stale local branch is used as the lease, so the push is refused every time and nothing repairs it; example: git push origin :refs/heads/jaira/board, a ticket changes, jaira snapshot -> "the ticket moved since it was read: ... (stale info)" exit 1, again on every run, so no backup and no clearing of refs from this clone, unseen in the background run; blame: fe864ec705 (before the ticket); ran: jaira snapshot twice (exit 1, exit 1)
+- **2026-12-28 08:23 · alex** — hunt report: 3 findings (1 change, an edge; 2 pre-existing), all notes on 2XBQ9C | read whole: core/gitref/gitref.go, core/gitref/local.go, core/snapshot/snapshot.go, the two new subfolder tests and the release note; core/refsync only at the callers of IsDeletion and the milestone readers; internal/cli only its new test file, not the package; the other tests of core/gitref and core/snapshot were run, not read | not checked: Windows, partial or SHA-256 clones, two writers in parallel (read only, not run). The hunter saw the ticket story by mistake (jaira show ran before the role was loaded), so this hunt was not blind
+- **2026-12-28 08:23 · alex** — bughunt: done at 5d30b3aeb - 3 findings (1 change, 2 pre-existing) in 3 modules, first hunt; concurrency, error paths, input, permissions checked; files: core/gitref/gitref.go core/gitref/local.go core/gitref/subfolder_test.go core/release/notes/2XBQ9C.md core/snapshot/snapshot_test.go internal/cli/subfolder_test.go
+- **2026-12-28 08:24 · alex** — testing: aeltere Funde des Bughunts als CPBWXE (Landed/reap) und NHE8HV (Snapshot-Branch weg) abgelegt. Der change-Fund (Rezept nennt origin) ist kein Blocker, geht aber sofort zurueck: mit dem falschen Remote bliebe das Ticket verloren. stop-after-fix=true von mir gesetzt: eine Zeile Release-Notiz, kein Code.
+- **2026-12-28 08:25 · alex** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-28 08:25 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
