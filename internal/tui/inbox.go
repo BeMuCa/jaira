@@ -455,6 +455,9 @@ func (m *Model) chatSent(msg chatSentMsg) {
 	if msg.sent.Published {
 		m.chatStatus += "; " + inbox.KeyPublished
 	}
+	if msg.sent.NoCopy != "" {
+		m.chatStatus += "; your other computers cannot read it: see 'your name on the people list' in Comms"
+	}
 	if msg.err == nil {
 		m.loadChat()
 	}

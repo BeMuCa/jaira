@@ -29,7 +29,7 @@ server, so who may send one, and what it may say, is the whole question.
    writer each. Lines are encrypted to the recipient and signed, under a signature domain of their
    own: a chat message is never a command, and a command to one computer is none to another.
 2. **Two hand-made decisions on the target.** The sender's key must be confirmed as the same
-   person's (`jaira people trust`), and allowed for this clone (`jaira worker allow`, at a terminal
+   person's (`jaira people trust --own`), and allowed for this clone (`jaira worker allow`, at a terminal
    only). Both are read again for each command, also for one that waited.
 3. **Four commands**: start, stop, status, answer. Fields are checked strictly; an unknown command or
    field is refused. No field reaches a shell. An answer goes onto the ticket as a note, and into the
