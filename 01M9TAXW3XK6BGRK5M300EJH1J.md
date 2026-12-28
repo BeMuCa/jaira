@@ -23,10 +23,10 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T13:12:31Z
-updated-at: 2026-12-28T01:08:50Z
+updated-at: 2026-12-28T01:11:36Z
 updated-by: Berk
-claimed-by: fix-0EJH1J-review
-claimed-at: 2026-12-15T12:57:41Z
+claimed-by: fix-0EJH1J
+claimed-at: 2026-12-28T01:11:36Z
 outcome-what: Active Agents hat eine Spalte lane zwischen ticket und board.
 outcome-why: "Berk 28.12.: man soll sehen, in welcher Lane ein Worker steht. Name aus dem Board des Tickets, bei einer fehlenden Lane deren id, ohne Ticket ein Strich."
 outcome-resolves: "DoD 7"
