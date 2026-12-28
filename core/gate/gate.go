@@ -223,6 +223,19 @@ type HuntReport struct {
 	Head        string
 }
 
+// parkedFrom is the lane a ticket in a parking lane was parked from; nil when
+// t is not parked, or records no working lane of this board.
+func parkedFrom(lanes *lane.Set, t *ticket.Ticket) *lane.Lane {
+	if cur, ok := lanes.Get(t.Status); !ok || !cur.RequiresBlockedReason {
+		return nil
+	}
+	pf, ok := lanes.Get(docScalar(t, ticket.FieldParkedFrom))
+	if !ok || pf.RequiresBlockedReason {
+		return nil
+	}
+	return pf
+}
+
 // CheckAdvance decides whether t may move to req.To.
 func CheckAdvance(env Env, t *ticket.Ticket, req Request) Violations {
 	var vs Violations
@@ -480,9 +493,18 @@ func CheckAdvance(env Env, t *ticket.Ticket, req Request) Violations {
 
 	// Stepping over that lane would be the same acceptance without the step:
 	// an agent moving an idea from cut straight to done decides go or no-go on
-	// its own. Parking passes everything by and decides nothing.
-	if from >= 0 && to > from && !req.Interactive && !parking {
-		for _, l := range env.Lanes.Lanes[from+1 : to] {
+	// its own. Parking passes everything by and decides nothing, so the way
+	// out of a parking lane is judged from the lane the ticket was parked from,
+	// that lane included; where none is known, from the front of the board.
+	first := from + 1
+	if cur, ok := env.Lanes.Get(t.Status); ok && cur.RequiresBlockedReason {
+		first = 0
+		if pf := parkedFrom(env.Lanes, t); pf != nil {
+			first = env.Lanes.Index(pf.ID)
+		}
+	}
+	if to > first && !req.Interactive && !parking {
+		for _, l := range env.Lanes.Lanes[first:to] {
 			if l.RequiresHumanExit && !skipped(l, t) {
 				vs = append(vs, Violation{
 					Code: CodeNeedsHuman,
@@ -584,8 +606,8 @@ func CheckAdvance(env Env, t *ticket.Ticket, req Request) Violations {
 	// A parked ticket goes back to work from the lane it parked from, so the
 	// move out of the parking lane is judged against that lane's receipt: else
 	// send -> blocked -> human leaves the send unrecorded.
-	if cur, ok := env.Lanes.Get(t.Status); ok && cur.RequiresBlockedReason && !parking {
-		if pf, ok := env.Lanes.Get(docScalar(t, ticket.FieldParkedFrom)); ok && to > env.Lanes.Index(pf.ID) && pf.ReceiptRequired && !skipped(pf, t) && !HasReceipt(t, pf.ID) {
+	if !parking {
+		if pf := parkedFrom(env.Lanes, t); pf != nil && to > env.Lanes.Index(pf.ID) && pf.ReceiptRequired && !skipped(pf, t) && !HasReceipt(t, pf.ID) {
 			vs = append(vs, Violation{
 				Code:    CodeNeedsReceipt,
 				Field:   ReceiptField(pf.ID),

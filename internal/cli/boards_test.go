@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -408,6 +409,16 @@ func TestProjectIdeaRunsToSignoffWithoutCommits(t *testing.T) {
 		if _, err := runCLI(t, dir, "move", h, "--to", "done", "--what", "no-go", "--why", "exists", "--resolves", "a"); err == nil {
 			t.Fatalf("value=%v: an agent moved the idea from cut past signoff into done", value)
 		}
+		// Nor by way of the default board, which has a parking lane.
+		step("set", h, "board=default")
+		step("move", h, "--to", "blocked", "--reason", "w")
+		out, err := runCLI(t, dir, "move", h, "--to", "done", "--what", "no-go", "--why", "exists", "--resolves", "a", "--commits", "abc1234", "--dry-run")
+		var coded *codedError
+		if !errors.As(err, &coded) || coded.code != ExitValidation || !strings.Contains(err.Error(), "human checkpoint on the way") {
+			t.Fatalf("value=%v: blocked -> done on the default board: %v\n%s", value, err, out)
+		}
+		step("set", h, "board=ideas")
+		step("move", h, "--to", "cut")
 		step("move", h, "--to", "signoff", "--what", "no-go", "--why", "exists", "--resolves", "a")
 		if _, err := runCLI(t, dir, "move", h, "--to", "done"); err == nil {
 			t.Fatalf("value=%v: an agent moved the idea on out of signoff", value)

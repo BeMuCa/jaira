@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/BeMuCa/jaira/core/lane"
+	"github.com/BeMuCa/jaira/core/ticket"
 )
 
 // Sending work back from the sign-off lane decides nothing: it is the opposite
@@ -95,5 +96,49 @@ func TestAgentCannotStepOverAHumanExitLane(t *testing.T) {
 	}
 	if vs := CheckAdvance(def, tk, Request{To: "blocked", Reason: "r"}); findViolation(vs, CodeNeedsHuman) != nil {
 		t.Errorf("parking from review was refused as stepping over signoff: %v", vs)
+	}
+}
+
+// Parking is no way around the checkpoint: a move out of a parking lane is
+// judged from the lane the ticket was parked from, that lane included. A
+// ticket parked before jaira recorded that lane, or one whose recorded lane
+// is not on this board, is judged from the front of the board.
+func TestAgentCannotStepOverAHumanExitLaneByParking(t *testing.T) {
+	env := testEnv(t)
+	for _, c := range []struct {
+		parkedFrom, to string
+		refused        bool
+	}{
+		{"signoff", "done", true},
+		{"in-progress", "done", true},
+		{"backlog", "done", true}, // where 'jaira set <id> board=default' puts an idea
+		{"", "done", true},
+		{"cut", "done", true},
+		{"blocked", "done", true},
+		{"signoff", "signoff", false},
+		{"in-progress", "in-progress", false},
+		{"in-progress", "signoff", false},
+		{"review", "todo", false},
+		{"", "in-progress", false},
+	} {
+		line := ""
+		if c.parkedFrom != "" {
+			line = "parked-from: " + c.parkedFrom + "\n"
+		}
+		doc, err := ticket.ParseDoc([]byte("---\nid: 01KZTT3XZ2YQBX93TTSR7BVRCT\ntitle: t\nstatus: blocked\nassignee: a\nblocked-reason: x\n" + line + "---\n"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		tk, err := ticket.Decode(doc, "ticket.md")
+		if err != nil {
+			t.Fatal(err)
+		}
+		vs := CheckAdvance(env, tk, Request{To: c.to})
+		if got := findViolation(vs, CodeNeedsHuman) != nil; got != c.refused {
+			t.Errorf("parked from %q, blocked -> %s: refused %v, want %v: %v", c.parkedFrom, c.to, got, c.refused, vs)
+		}
+		if vs := CheckAdvance(env, tk, Request{To: c.to, Interactive: true}); findViolation(vs, CodeNeedsHuman) != nil {
+			t.Errorf("parked from %q, blocked -> %s: a person was refused: %v", c.parkedFrom, c.to, vs)
+		}
 	}
 }
