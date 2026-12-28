@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/BeMuCa/jaira/core/inbox"
 	"github.com/BeMuCa/jaira/core/question"
@@ -139,26 +140,28 @@ func TestAQuestionWhoseTicketLeftItsLaneIsSettled(t *testing.T) {
 		return jsonCLI(t, ada, "show", id)["status"].(string)
 	}
 	ask := func(thread, text, id, lane string) {
-		fileQuestion(t, project, thread, text, map[string]any{"ticket": id[len(id)-6:], "lane": lane})
+		fileQuestion(t, project, thread, text, map[string]any{"asked": time.Now().UTC(), "ticket": id[len(id)-6:], "lane": lane})
 	}
 	ask("one", "Moves?", id, lane(id))
 	ask("two", "Stays?", other, lane(other))
 	ask("three", "No lane written?", id, "")
 	ask("four", "Of a ticket nobody knows?", "ZZZZZZ", "todo")
-	if got := openEverywhere(t, ada, src); len(got) != 4 {
+	// The ticket went on in another checkout, and the copy here is from before.
+	fileQuestion(t, project, "five", "Asked elsewhere?", map[string]any{"asked": time.Now().UTC().Add(time.Hour), "ticket": id[len(id)-6:], "lane": "human"})
+	if got := openEverywhere(t, ada, src); len(got) != 5 {
 		t.Fatalf("before: %q", got)
 	}
 	if out, err := runAndSend(t, ada, "move", id, "--to", "todo"); err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
-	if got := openEverywhere(t, ada, src); !slices.Equal(got, []string{"No lane written?", "Of a ticket nobody knows?", "Stays?"}) {
+	if got := openEverywhere(t, ada, src); !slices.Equal(got, []string{"Asked elsewhere?", "No lane written?", "Of a ticket nobody knows?", "Stays?"}) {
 		t.Errorf("after the move: %q", got)
 	}
 	// Off the board is out of its lane too.
 	if out, err := runAndSend(t, ada, "reject", other, "--why", "no", "--force"); err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
-	if got := openEverywhere(t, ada, src); !slices.Equal(got, []string{"No lane written?", "Of a ticket nobody knows?"}) {
+	if got := openEverywhere(t, ada, src); !slices.Equal(got, []string{"Asked elsewhere?", "No lane written?", "Of a ticket nobody knows?"}) {
 		t.Errorf("after the reject: %q", got)
 	}
 }

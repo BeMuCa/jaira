@@ -197,7 +197,7 @@ func (r *Reader) Open() ([]Question, error) {
 // waited in since: the move was the answer. The cockpit settles them too (moved
 // in its threads.ts), but only while one is open. all are the tickets of the
 // board in s; one that is in none of its places is not known, and its question
-// stays.
+// stays, as does one whose ticket was not written since.
 func Current(s *ticket.Store, all []*ticket.Ticket, asked []Question) []Question {
 	var gone map[string]bool
 	return slices.DeleteFunc(slices.Clone(asked), func(q Question) bool {
@@ -212,7 +212,9 @@ func Current(s *ticket.Store, all []*ticket.Ticket, asked []Question) []Question
 			}
 		}
 		if now != nil {
-			return now.Status != q.Lane
+			// A copy last written before the question says nothing of what came after:
+			// the ticket may be worked in another checkout. Tickets keep whole seconds.
+			return now.Status != q.Lane && !now.UpdatedAt.Before(q.Asked.Truncate(time.Second))
 		}
 		if gone == nil {
 			gone = map[string]bool{}

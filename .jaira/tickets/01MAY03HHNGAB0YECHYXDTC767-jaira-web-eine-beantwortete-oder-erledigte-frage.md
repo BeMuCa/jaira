@@ -1,7 +1,7 @@
 ---
 id: 01MAY03HHNGAB0YECHYXDTC767
 title: "jaira web: eine beantwortete oder erledigte Frage verschwindet, und man kann eine Frage selbst schliessen"
-status: testing
+status: critique
 ready: true
 creator: alex
 assignee: alex
@@ -22,7 +22,7 @@ related:
   - 01M6H737KDSDZK78K4KRPB664F
 commits: []
 created-at: 2026-12-28T09:36:02Z
-updated-at: 2026-12-28T11:11:59Z
+updated-at: 2026-12-28T11:23:38Z
 updated-by: alex
 claimed-by: NVV6MG-89731
 claimed-at: 2026-12-28T10:09:42Z
@@ -31,11 +31,13 @@ outcome-what: "jaira web closes chat questions without an answer, one by one or 
 outcome-why: "Only a running cockpit settled a question's file, so answered or abandoned questions stayed in the browser for days."
 outcome-resolves: "All six items, each with its test. Checked: concurrency (parallel Close under the answers lock, tested), error paths (partial failure names each question left), unusual input (reworded, unreadable, already answered, foreign file names), permissions (own user on loopback, signature elsewhere, only files on the project's own list are written)."
 review-summary: none
-round: 2
-back-from: critique
+round: 3
+back-from: testing
 back-by: lane
 back-count: 1
 review-gaps: "dropped the unused export of the Closed type. Left: the close() of the pages Waiting and Messages stay two (one hides what the cockpit still lists and signs always, the other reloads its list); Close and Give share answerTo and the lock but keep their own checks (Give refuses a settled question, Close counts it)"
+hunt-verdict: "fail: a stale ticket copy hides an open question; with no session running at all an ended asker reads as unknown"
+test-verdict: "pass so far for the gates that finished; the round goes back for the hunt's findings"
 ---
 
 # jaira web: eine beantwortete oder erledigte Frage verschwindet, und man kann eine Frage selbst schliessen
@@ -49,7 +51,7 @@ review-gaps: "dropped the unused export of the Closed type. Left: the close() of
 - [x] Eine Frage zu einem Ticket, das seit der Frage die Lane verlassen hat, in der es wartete, gilt als erledigt; Test
   proof: TestAQuestionWhoseTicketLeftItsLaneIsSettled; board.test.ts 'the record says the lane of a ticket'
 - [x] Eine Frage, deren Session nicht mehr laeuft, ist als solche gekennzeichnet, damit man sieht, dass niemand mehr auf die Antwort wartet; Test
-  proof: TestThePageSaysWhetherAnybodyWaitsForTheAnswer, TestAgentRunning
+  proof: TestThePageSaysWhetherAnybodyWaitsForTheAnswer, TestRunningAgents
 - [x] Ueber --allow-host nur mit entsperrtem Geraet und unterschrieben, wie das Antworten; Test
   proof: TestMessagesAreForThePersonAlone (close: unsigned 403, signed 200), TestAnUnlockedDeviceReadsTheMessages (/api/questions)
 - [x] core/release/notes/<ID>.md
@@ -77,3 +79,12 @@ review-gaps: "dropped the unused export of the Closed type. Left: the close() of
 - **2026-12-28 11:10 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-28 11:11 · alex** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-28 11:11 · alex** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 11:12 · alex** — waiting: bug hunter and tests since 11:12
+- **2026-12-28 11:15 · alex** — bughunt: change: blocker: core/question/question.go:232 (Current: now.Status != q.Lane) - class: the ticket copy this checkout reads is OLDER than the question, and any lane other than the recorded one counts as 'left it since'; nothing compares the ticket's time with q.Asked. Hits every board without a usable remote whose ticket moved in a worktree, through all callers: web_summary.go asked(), web_messages.go mailboard(), inbox.go waiting(), tui/inboxanswer.go chatQuestions(). example: main checkout still says in-progress, the worktree moved the ticket to human, the cockpit records lane human: the open question is missing in the main checkout, no error, and shown in the worktree; before this change it was listed in both. With a remote the ref's state is read and it is shown. ran: probe repo without remote, 'jaira inbox' in both checkouts (main: 'Nothing waiting for you.', exit 0; worktree: question listed)
+- **2026-12-28 11:15 · alex** — bughunt: change: blocker: core/session/agent.go:36 (running stays nil without a session file) - class: no Claude Code session runs at all, and clean exits removed their files (on this machine every file left belongs to a live pid); an existing but empty sessions directory is treated like no Claude Code. example: the last session ends, then every question on Waiting and Messages says 'It is not known which session asked, or whether it still runs' instead of 'The session that asked has ended', though asked_by is on record. Unmet definition-of-done item 4 in that state. ran: RunningAgents() with an empty ~/.claude/sessions (nil), closableQuestion maps nil to unknown (read)
+- **2026-12-28 11:15 · alex** — bughunt: change: core/session/agent.go:40 - class: a session file left by a killed session or a reboot whose pid now belongs to another process; only the pid is checked, though the file carries procStart and ClaimProcessAlive guards the same case by process name. example: {"sessionId":"x","pid":1} counts x as running, so its question gets no 'has ended' note. Edge. ran: RunningAgents() with that file (map[x:true])
+- **2026-12-28 11:15 · alex** — hunt report: 3 findings, 3 change (2 blockers, 1 edge), 0 pre-existing, notes on DTC767 | read whole: core/question/question.go, core/session/agent.go, core/web/questions.go and phone.go, internal/cli/web_questions.go, web_messages.go, web_summary.go, internal/tui/inboxanswer.go, features/close-questions, WaitingPage, QuestionCard, MessagesPage, NoticeList; read in part, around the change and its call paths: asks.ts, threads.ts, register.tsx, core/web/web.go, messages.go, summary.go, internal/cli/inbox.go, tests, docs; dist only listed | not checked: no live cockpit and no browser was run, so the cockpit taking a closed entry and the pages are judged by reading; no test suite was run. The hunter saw the ticket's story (one jaira show at the start), so this was not a fully blind hunt
+- **2026-12-28 11:15 · alex** — bughunt: done at 03b513155 - 3 findings (3 change, 0 pre-existing) in 7 modules, first hunt; concurrency, error paths, input, permissions checked; files: core/mod/builtin/jaira-cockpit/hooks/asks.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/threads.ts core/mod/builtin/jaira-cockpit/tests/asks.test.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/question/question.go core/question/question_test.go core/release/notes/DTC767.md core/session/agent.go core/session/agent_test.go core/shipped/shipped.sha256 core/web/messages.go core/web/messages_test.go core/web/phone.go core/web/questions.go core/web/summary.go core/web/ui/dist/assets/index-DnoSEDee.css core/web/ui/dist/assets/index-_E7PbmQZ.js core/web/ui/dist/assets/index-eD06cyKf.css core/web/ui/dist/assets/index-xzdJoT48.js core/web/ui/dist/index.html core/web/ui/src/entities/message/model/types.ts core/web/ui/src/entities/phone/api/change.ts core/web/ui/src/features/close-questions/api/questions.ts core/web/ui/src/features/close-questions/index.ts core/web/ui/src/features/close-questions/model/close.test.ts core/web/ui/src/features/close-questions/model/close.ts core/web/ui/src/features/close-questions/ui/AskerNote.svelte core/web/ui/src/features/close-questions/ui/CloseSeveral.svelte core/web/ui/src/pages/messages/ui/MessagesPage.svelte core/web/ui/src/pages/messages/ui/NoticeList.svelte core/web/ui/src/pages/waiting/model/question.test.ts core/web/ui/src/pages/waiting/model/question.ts core/web/ui/src/pages/waiting/ui/QuestionCard.svelte core/web/ui/src/pages/waiting/ui/WaitingPage.svelte core/web/web.go core/web/web_test.go docs/COMMANDS.md docs/PHONE.md internal/cli/inbox.go internal/cli/web_messages.go internal/cli/web_questions.go internal/cli/web_questions_test.go internal/cli/web_summary.go internal/tui/inboxanswer.go
+- **2026-12-28 11:17 · alex** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-28 11:18 · alex** — fixed the hunt's three: Current compares the ticket's last write with the time asked (older copy = not known, question stays); an existing empty sessions/ means every session ended; procStart guards a reused pid. waiting: internal/cli tests (own run) since 11:18
+- **2026-12-28 11:23 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
