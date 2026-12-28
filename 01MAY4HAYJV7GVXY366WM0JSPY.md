@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T10:53:28Z
-updated-at: 2026-12-28T13:20:31Z
+updated-at: 2026-12-28T13:20:51Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -32,8 +32,8 @@ outcome-resolves: "DoD 1 to 6, each with its proof; checked from a fresh clone. 
 executed-by: opus-5-6 medium
 review-summary: none
 review-gaps: "Round 3 read the fixes of the second hunt: nothing repeated or unused; the lock per cell stays beside the lock per queue, because cell.sh can be started by hand"
-test-verdict: "fail: a hanging run drops out of the table, a queue can end without its agents (see the hunt)"
-hunt-verdict: "fail: bughunt done at 8b7a4d9d5, 8 change, 2 blockers"
+test-verdict: "pass: go build, go vet, wintrap and the shipped-version test rc=0; go test -p 2 ./... rc=0 at the first commit, no Go file changed since; DoD 1-6 verified in the tree and from a fresh clone; reference 234/234 and 15/15 on the final harness; stop, kill, hang, two queues and wrong queue lines run with a stand-in for claude. Not run: a real model on the final harness (the one allowed TINY run was at c1bbb73ec), real judges, another computer"
+hunt-verdict: "pass: bughunt done at f1b4b7726, 3 change, none a blocker (SIGHUP under nohup, a damaged arm.env or agent-limit, stops counted as crashes in two rare places), left as notes"
 round: 3
 back-from: testing
 back-by: lane
