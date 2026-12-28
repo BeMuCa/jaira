@@ -40,6 +40,33 @@ func TestAgentsWindowOpensOnAAndClosesOnEsc(t *testing.T) {
 	}
 }
 
+// The lane is the one the ticket is in, by the name its own board gives it.
+func TestAgentRowShowsTheLane(t *testing.T) {
+	m := newTestModel(t, 150, 32)
+	tk := m.tickets[1]
+	tk.Status = "in-progress"
+	l, ok := m.lanes.Get("in-progress")
+	if !ok {
+		t.Fatal("no in-progress lane on the test board")
+	}
+	m.workers = []session.Worker{
+		{Session: session.Session{ID: "on-it", TicketID: tk.ID, UpdatedAt: nowStamp()}},
+		{Session: session.Session{ID: "no-ticket", UpdatedAt: nowStamp()}},
+	}
+	out := stripANSI(m.renderAgents())
+	if line := agentLine(t, out, "on-it"); !strings.Contains(line, l.Name) {
+		t.Errorf("row %q lacks the lane %q", line, l.Name)
+	}
+	if line := agentLine(t, out, "no-ticket"); strings.Count(line, "-") != 4 { // the id's own, then ticket, lane, board
+		t.Errorf("row %q: want a dash for ticket, lane and board", line)
+	}
+	// A lane its board no longer has is named by its id rather than left out.
+	tk.Status = "gone-lane"
+	if line := agentLine(t, stripANSI(m.renderAgents()), "on-it"); !strings.Contains(line, "gone-lane") {
+		t.Errorf("row %q lacks the id of the missing lane", line)
+	}
+}
+
 // A row names the ticket handle, the session id, the board of the ticket and
 // the model.
 func TestAgentRowShowsHandleSessionBoardAndModel(t *testing.T) {

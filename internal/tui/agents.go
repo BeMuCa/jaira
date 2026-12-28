@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 
+	"charm.land/lipgloss/v2"
+
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/session"
 	"github.com/BeMuCa/jaira/core/ticket"
@@ -142,7 +144,7 @@ func agentRows(ws []session.Worker) []agentRow {
 
 // renderAgents is the Active Agents window: every session of every working
 // tree of this repository, in its hierarchy, with the ticket it is on, its
-// session id, the board of that ticket and its model.
+// session id, the lane and board of that ticket and its model.
 func (m *Model) renderAgents() string {
 	var b strings.Builder
 	b.WriteString(styLaneTitle.Render("Active Agents") + "\n")
@@ -154,14 +156,20 @@ func (m *Model) renderAgents() string {
 	if len(rows) == 0 {
 		b.WriteString(styMeta.Render("No agent has checkpointed in any working tree of this repository.") + "\n")
 	}
-	type cells struct{ id, role, handle, board, model string }
+	type cells struct{ id, role, handle, lane, board, model string }
 	cs := make([]cells, len(rows))
-	wID, wRole, wHandle, wBoard := len("session"), len("role"), len("ticket"), len("board")
+	wID, wRole, wHandle, wLane, wBoard := len("session"), len("role"), len("ticket"), len("lane"), len("board")
 	for i, r := range rows {
-		c := cells{id: strings.Repeat("  ", r.depth) + r.w.ID, role: r.w.Role, handle: "-", board: "-", model: r.w.Model}
+		c := cells{id: strings.Repeat("  ", r.depth) + r.w.ID, role: r.w.Role, handle: "-", lane: "-", board: "-", model: r.w.Model}
 		if r.w.TicketID != "" {
 			c.handle = ticket.Handle(r.w.TicketID)
 			if t := m.ticketByID(r.w.TicketID); t != nil {
+				c.lane = t.Status
+				if set := m.lanesOfBoard(lane.BoardOf(t)); set != nil {
+					if l, ok := set.Get(t.Status); ok {
+						c.lane = l.Name
+					}
+				}
 				c.board = lane.BoardOf(t)
 				if c.board == "" {
 					c.board = lane.DefaultBoardName
@@ -171,9 +179,10 @@ func (m *Model) renderAgents() string {
 		cs[i] = c
 		wID, wRole = max(wID, len(c.id)), max(wRole, len(c.role))
 		wHandle, wBoard = max(wHandle, len(c.handle)), max(wBoard, len(c.board))
+		wLane = max(wLane, lipgloss.Width(c.lane))
 	}
 	if len(rows) > 0 {
-		head := fmt.Sprintf("  %-*s  %-*s  %-*s  %-*s  %s", wID, "session", wRole, "role", wHandle, "ticket", wBoard, "board", "model")
+		head := fmt.Sprintf("  %-*s  %-*s  %-*s  %-*s  %-*s  %s", wID, "session", wRole, "role", wHandle, "ticket", wLane, "lane", wBoard, "board", "model")
 		b.WriteString(styMeta.Render(truncate(head, width)) + "\n")
 	}
 	// The hint line is the last thing a reader may lose: rows past the
@@ -185,8 +194,8 @@ func (m *Model) renderAgents() string {
 			break
 		}
 		c := cs[i]
-		line := fmt.Sprintf("%s %-*s  %-*s  %s  %-*s  %s", m.agentStateOf(r.w.Session).ball(), wID, c.id, wRole, c.role,
-			styHandle.Render(fmt.Sprintf("%-*s", wHandle, c.handle)), wBoard, c.board, styAgentic.Render(c.model))
+		line := fmt.Sprintf("%s %-*s  %-*s  %s  %s  %-*s  %s", m.agentStateOf(r.w.Session).ball(), wID, c.id, wRole, c.role,
+			styHandle.Render(fmt.Sprintf("%-*s", wHandle, c.handle)), c.lane+strings.Repeat(" ", wLane-lipgloss.Width(c.lane)), wBoard, c.board, styAgentic.Render(c.model))
 		b.WriteString(truncate(line, width) + "\n")
 	}
 	for _, l := range wrapHints([]string{"esc close", "A close"}, width) {
