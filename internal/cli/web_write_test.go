@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -175,6 +176,53 @@ func TestThePageKeepsTheRuleForNewTickets(t *testing.T) {
 	webGet(t, h, "/api/tickets/"+c.ID, &d)
 	if f.Lane != "todo" || d.Lane != "todo" {
 		t.Errorf("the form says %q, the ticket is in %q; the board takes new ones in todo only", f.Lane, d.Lane)
+	}
+}
+
+// The form names the lane of the board it is asked for, and the ticket goes
+// there; with none named, where the board's template says.
+func TestThePageCreatesOnTheChosenBoard(t *testing.T) {
+	ada, _ := twoBoards(t)
+	bugsLanes(t, filepath.Join(ada, ".jaira", "boards", "bugs", "lanes"))
+	_, h := pageOn(t, ada)
+	template := filepath.Join(ada, ".jaira", "template.md")
+	for _, c := range []struct{ template, board, wantBoard, wantLane string }{
+		{"", "", "", "backlog"},
+		{"", "default", "", "backlog"},
+		{"", "bugs", "bugs", "found"},
+		{"bugs", "", "bugs", "found"},
+		{"bugs", "default", "", "backlog"},
+	} {
+		if c.template != "" {
+			if err := os.WriteFile(template, []byte("---\nboard: "+c.template+"\n---\n\n## Definition of Done\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		var f web.Form
+		webGet(t, h, "/api/form?board="+c.board, &f)
+		made := createOn(t, h, strings.TrimSuffix(wholeTicket, "}")+`,"board":"`+c.board+`"}`)
+		var open web.OpenTickets
+		webGet(t, h, "/api/tickets", &open)
+		i := slices.IndexFunc(open.Tickets, func(x web.Ticket) bool { return x.ID == made.ID })
+		if i < 0 {
+			t.Fatalf("%+v: not on the page", c)
+		}
+		if got := open.Tickets[i]; f.Lane != c.wantLane || got.Lane != c.wantLane || got.Board != c.wantBoard {
+			t.Errorf("%+v: the form says %q, the ticket is in %q on %q", c, f.Lane, got.Lane, got.Board)
+		}
+	}
+
+	files := len(ticketFiles(t, ada))
+	for _, board := range []string{"gone", "No Board"} {
+		if w := webDo(t, h, "GET", "/api/form?board="+url.QueryEscape(board), ""); w.Code != 400 {
+			t.Errorf("form of %q: %d %s", board, w.Code, w.Body)
+		}
+		if w := webDo(t, h, "POST", "/api/tickets", strings.TrimSuffix(wholeTicket, "}")+`,"board":"`+board+`"}`); w.Code != 400 {
+			t.Errorf("ticket on %q: %d %s", board, w.Code, w.Body)
+		}
+	}
+	if now := len(ticketFiles(t, ada)); now != files {
+		t.Errorf("%d ticket files, %d before: a refused one was written", now, files)
 	}
 }
 

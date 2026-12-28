@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"os"
@@ -360,18 +361,25 @@ func (w *webSource) Ticket(id string) (web.TicketDetail, error) {
 	return d, nil
 }
 
-// Lanes is the board's lanes in its order, each with the kind the page
-// colours it by.
-func (w *webSource) Lanes() ([]web.Lane, error) {
+// Boards is every board 'jaira boards' lists, each with its lanes in its order
+// and the kind the page colours a lane by.
+func (w *webSource) Boards() ([]web.Board, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	set, err := lane.Load(w.s.Root)
-	if err != nil {
-		return nil, err
-	}
-	var out []web.Lane
-	for _, l := range set.Lanes {
-		out = append(out, web.Lane{ID: l.ID, Name: l.Name, Kind: laneKind(l)})
+	var out []web.Board
+	for _, name := range lane.AllBoards(w.s.Root) {
+		set, err := lane.LoadBoard(w.s.Root, name)
+		if errors.Is(err, lane.ErrNoSuchBoard) {
+			continue // gone since it was listed
+		}
+		if err != nil {
+			return nil, err
+		}
+		b := web.Board{Name: cmp.Or(name, lane.DefaultBoardName)}
+		for _, l := range set.Lanes {
+			b.Lanes = append(b.Lanes, web.Lane{ID: l.ID, Name: l.Name, Kind: laneKind(l)})
+		}
+		out = append(out, b)
 	}
 	return out, nil
 }

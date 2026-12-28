@@ -56,12 +56,21 @@ board opened meanwhile, by 'jaira init', 'jaira board' or 'jaira projects add',
 appears within a minute, without a restart. The project stands in the address
 as ?project=<key>, so a reload or a shared link opens the same one.
 
+In a project with more than one board (see 'jaira boards') the page Board has a
+choice beside the project: "All boards", or one of them by name, "default" for
+today's. One board shows only its own tickets, in its own lanes and their order,
+under Epics as well, and "New ticket" writes the ticket there. An epic belongs to
+the project: every epic stays listed and its progress counts all its tickets.
+The choice stands in the address as ?board=<name>; a board that is not there any
+more shows all of them. A project with one board has no such choice. Waiting and
+Overview always cover every board.
+
 Board has three tabs on top. "All tickets" shows every open ticket of the project
 once, in an epic or not, in a column per lane in the board's order; it only
 reads. A lane with no open ticket is a narrow column, finished tickets are not
 shown, and a ticket in a lane the board does not have stands in a column of its
-own at the end, marked "?". Tickets of the other boards of the repository are
-there too, each card naming its board. A ticket file that cannot be read is
+own at the end, marked "?". With "All boards" the tickets of the other boards
+are there too, each card naming its board. A ticket file that cannot be read is
 named above the lanes. Click a card to read the ticket. On a phone one lane
 fills the screen: swipe sideways for the next, or tap a lane in the row above,
 which gives each lane that holds tickets with their number. "List" above the
