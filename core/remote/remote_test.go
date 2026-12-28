@@ -193,7 +193,7 @@ func self(t *testing.T, n *Node) string {
 func know(t *testing.T, a, b *Node) {
 	t.Helper()
 	must(t, a.Repo.Fetch())
-	_, err := a.Box.Confirm(a.Box.Me[0], self(t, b))
+	_, err := a.Box.Confirm(a.Box.Me[0], self(t, b), true, nil)
 	must(t, err)
 }
 

@@ -11,6 +11,7 @@ import (
 	coreidentity "github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/inbox"
 	"github.com/BeMuCa/jaira/core/people"
+	"github.com/BeMuCa/jaira/core/remote"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -55,7 +56,7 @@ once, so it needs the board's remote; two people writing at once both arrive.`,
 			return printPeople(cmd, l, active)
 		},
 	}
-	cmd.AddCommand(newPeopleAliasCmd(), newPeopleUnaliasCmd(), newPeopleRenameCmd(), newPeopleTrustCmd())
+	cmd.AddCommand(newPeopleAliasCmd(), newPeopleUnaliasCmd(), newPeopleRenameCmd(), newPeopleTrustCmd(), newPeopleDistrustCmd())
 	return cmd
 }
 
@@ -196,7 +197,8 @@ func ticketsUnder(l *people.List, names []string) (map[string]int, error) {
 }
 
 func newPeopleTrustCmd() *cobra.Command {
-	return &cobra.Command{
+	var own bool
+	cmd := &cobra.Command{
 		Use:   "trust <name> [<fingerprint>]",
 		Short: "List a person's message keys, or confirm a new one",
 		Long: `Without a fingerprint, lists the message keys on <name>'s line of the people
@@ -212,9 +214,15 @@ and the key counts once it is confirmed for that name too. From then on it count
 for every name on the line, and those names lose the keys that are not on it.
 
 Under your own name no other computer's key counts by itself, not even the first
-one. For another computer of your own, run this on the computer you already used:
-it signs the new key as well, so nobody else has to confirm it. On the new one,
-run it once for the key of the old one.`,
+one. For another computer of your own, run this with --own on the computer you
+already used: it signs the new key as well, so nobody else has to confirm it. On the
+new one, run it once, with --own too, for the key of the old one.
+
+Without --own a key is only ever confirmed as somebody else's, and one on your own
+line is refused with exit 3; so is --own for a line that is not yours, and the key of
+a computer of yours for somebody else. Yours is the
+line called by a name this computer holds itself: the one you chose with 'jaira
+whoami --set', git's, or one in ~/.jaira/identity. Its other names do not count.`,
 		Args: cobra.RangeArgs(1, 2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if _, err := peopleRepo(); err != nil {
@@ -232,6 +240,9 @@ run it once for the key of the old one.`,
 			name := shownName(args[0])
 			w := cmd.OutOrStdout()
 			if len(args) == 1 {
+				if own {
+					return fail(ExitUsage, "usage", "--own needs the fingerprint of the key")
+				}
 				keys, err := box.Keys(name)
 				if err != nil {
 					return fail(ExitError, "error", "%v", err)
@@ -254,8 +265,26 @@ run it once for the key of the old one.`,
 				}
 				return nil
 			}
-			done, err := box.Confirm(args[0], args[1])
+			done, err := box.Confirm(args[0], args[1], own, func(person string) {
+				switch {
+				case g.jsonOut:
+				case own:
+					fmt.Fprintf(w, "Confirming key %s as ANOTHER COMPUTER OF YOUR OWN, on your line %s.\n", args[1], inbox.Written(person))
+				default:
+					fmt.Fprintf(w, "Confirming key %s as a key of ANOTHER PERSON: %s.\n", args[1], inbox.Written(person))
+				}
+			})
 			switch {
+			case errors.Is(err, inbox.ErrOwnLine):
+				return fail(ExitValidation, "own_line", "%v; nothing was confirmed. If the key is of another computer of yours, run: %s. "+
+					"If not, do not confirm it: somebody put it, or your name, there ('jaira people' shows the names, 'jaira people unalias' takes one off)", err, inbox.TrustOwnCommand(args[0], args[1]))
+			case errors.Is(err, inbox.ErrOwnKey):
+				return fail(ExitValidation, "own_key", "%v; nothing was confirmed for another person. If the line is yours too, %s. If the key is of no computer of yours, say so first: jaira people distrust <fingerprint>", err, tellName())
+			case errors.Is(err, inbox.ErrThisComputer):
+				return fail(ExitValidation, "this_computer", "%v; nothing was confirmed for another person. If the line is yours too, %s", err, tellName())
+			case errors.Is(err, inbox.ErrNotOwnLine):
+				return fail(ExitValidation, "not_own_line", "%v; nothing was confirmed. For another person's key leave --own out. "+
+					"If the line is yours, %s", err, tellName())
 			case errors.Is(err, people.ErrUnknown):
 				return fail(ExitNotFound, "no_such_person", "%v - 'jaira people' lists them", err)
 			case errors.Is(err, inbox.ErrNoSuchKey):
@@ -266,7 +295,7 @@ run it once for the key of the old one.`,
 				return fail(ExitError, "error", "the key counts here now, but the signature that tells the others did not go out: %v - run it again", err)
 			}
 			if g.jsonOut {
-				return emit(w, map[string]any{"person": name, "fingerprint": args[1], "confirmed": len(done.Against) == 0, "signed": done.Signed, "against": done.Against})
+				return emit(w, map[string]any{"person": name, "fingerprint": args[1], "confirmed": len(done.Against) == 0, "own": own, "signed": done.Signed, "against": done.Against})
 			}
 			if len(done.Against) > 0 {
 				var against []string
@@ -281,6 +310,70 @@ run it once for the key of the old one.`,
 			fmt.Fprintf(w, "Key %s of %s counts now.\n", args[1], inbox.Clean(args[0]))
 			if done.Signed {
 				fmt.Fprintln(w, "This computer signed it, so nobody else has to confirm it.")
+			}
+			return nil
+		},
+	}
+	cmd.Flags().BoolVar(&own, "own", false, "the key is of another computer of your own: this one signs it")
+	return cmd
+}
+
+// tellName is how a person makes this computer hold the name of a line of theirs.
+func tellName() string {
+	how := "tell this computer the name of the line: jaira whoami --set <name>, or add it to ~/.jaira/identity"
+	if coreidentity.ByEnv() {
+		return "unset JAIRA_USER, which hides your other names, and " + how
+	}
+	return how
+}
+
+func newPeopleDistrustCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "distrust <fingerprint>",
+		Short: "Say that a key is of no computer of yours",
+		Long: `Takes a key out of the ones that count as your own computers': here, off your
+line of the people list, and out of 'jaira worker allow'. No signature brings it
+back; only 'jaira people trust --own' does.
+
+Run it on each of your computers, and in each clone, where the key counts: each
+keeps its own record. Somebody else's key on their own line is left alone. A key
+that is not among yours is refused with exit 5, this computer's with exit 3.`,
+		Args: cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if _, err := peopleRepo(); err != nil {
+				return err
+			}
+			box := refs.Mail()
+			if box == nil {
+				return fail(ExitError, "no_home", "there is no home directory to keep message keys in")
+			}
+			if err := refs.Repo.Fetch(); err != nil && !errors.Is(err, gitref.ErrOffline) && !errors.Is(err, gitref.ErrNoRepo) {
+				return fail(ExitError, "error", "%v", err)
+			}
+			peopleCache = nil
+			off, left, err := box.Disown(args[0])
+			if err == nil || errors.Is(err, inbox.ErrNotSigned) {
+				if _, err := refs.Remote().Allow(args[0], false); err != nil && !errors.Is(err, remote.ErrNoPeer) {
+					return fail(ExitError, "error", "the key counts as yours no more, but it may still start workers here: %v - run it again", err)
+				}
+			}
+			switch {
+			case errors.Is(err, inbox.ErrThisComputer):
+				return fail(ExitValidation, "this_computer", "%v", err)
+			case errors.Is(err, inbox.ErrNoSuchKey):
+				return fail(ExitNotFound, "no_such_key", "%v - 'jaira people trust <your name>' lists them", err)
+			case errors.Is(err, inbox.ErrNotSigned):
+				return fail(ExitError, "error", "the key counts as yours no more here, but it is still on the people list: %v - run it again", err)
+			case err != nil:
+				return fail(ExitError, "error", "%v", err)
+			}
+			w := cmd.OutOrStdout()
+			if g.jsonOut {
+				return emit(w, map[string]any{"fingerprint": args[0], "off_the_list": off, "still_on": strOrEmpty(left)})
+			}
+			fmt.Fprintf(w, "Key %s is no computer of yours any more, here. Run the same on your other computers and clones.\n", args[0])
+			for _, name := range left {
+				fmt.Fprintf(w, "It still stands on the line of %s. If that line is yours, %s, and run this again; if not, it is theirs.\n", inbox.Written(name), tellName())
 			}
 			return nil
 		},

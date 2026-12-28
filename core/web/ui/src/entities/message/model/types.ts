@@ -18,9 +18,17 @@ export interface Notice {
   text?: string;
   // What a question of a chat offers to answer.
   options?: string[];
+  // What closing that question takes.
+  chat?: ChatQuestion;
   // Who wrote it, a Person's id, where it is a message.
   person?: string;
 }
+// A question of a chat as it was read: its record and its text, word for word.
+export interface SeenQuestion { file: string; text: string }
+// asker: whether the session that asked still runs; absent when it does.
+export interface ChatQuestion extends SeenQuestion { asker?: 'gone' | 'unknown' }
+// question: its first line.
+export interface OpenQuestion extends ChatQuestion { ticket?: string; question: string; asked?: string }
 export const CHAT_QUESTION = 'chat_question';
 
 // was: the ids of their other names.

@@ -184,19 +184,29 @@ export function openLine(asks: readonly Ask[], dir: string): string {
   return `open questions to the person (whole in ${dir}): ${named.join('; ')}${asks.length > TOLD ? `; +${asks.length - TOLD} more` : ''}`
 }
 
+// How the name of its file starts and ends; between them is the repository's.
+function nameOf(a: Pick<Ask, 'thread' | 'ticket' | 'askedAt' | 'answeredAt'>): [string, string] {
+  const iso = new Date(a.askedAt ?? a.answeredAt ?? 0).toISOString()
+  return [`${iso.slice(0, 7)}/${iso.replace(/[-:.]/g, '')}-`, `-${a.thread || a.ticket}.json`]
+}
+// Whether the file, one of this project's, is the question's.
+export function isKeptIn(a: Pick<Ask, 'thread' | 'ticket' | 'askedAt'>, file: string): boolean {
+  const [start, end] = nameOf(a)
+  return file.startsWith(start) && file.endsWith(end)
+}
+
 // The file one question is kept in, and what it holds: written when it is
 // asked and again when it is settled. A file each, so that two sessions never
 // write the same one; one key per line, so that grep reads a month of them.
 export function recordOf(a: Ask, project: string): { path: string; text: string } {
-  const at = a.askedAt ?? a.answeredAt ?? 0
-  const iso = new Date(at).toISOString()
+  const [start, end] = nameOf(a)
   const repo = (project.split('/').at(-1) ?? '').replace(/[^\w.-]/g, '_')
   const recommended = recommendedOf(a.options) ?? null
   const answer = a.answer ?? null
   return {
-    path: `${iso.slice(0, 7)}/${iso.replace(/[-:.]/g, '')}-${repo}-${a.thread || a.ticket}.json`,
+    path: `${start}${repo}${end}`,
     text: `${JSON.stringify({
-      asked: a.askedAt === undefined ? null : iso,
+      asked: a.askedAt === undefined ? null : new Date(a.askedAt).toISOString(),
       project,
       ticket: a.ticket ?? null,
       title: a.title,
@@ -210,21 +220,25 @@ export function recordOf(a: Ask, project: string): { path: string; text: string 
       waited_min: a.askedAt === undefined || a.answeredAt === undefined ? null : Math.round((a.answeredAt - a.askedAt) / 60_000),
       settled: a.settled ?? null,
       asked_by: a.askedBy ?? null,
+      // The lane its ticket stood in when it was asked; jaira counts the question as
+      // settled once the ticket left it (Current in core/question).
+      lane: a.lane ?? null,
     }, null, 2)}\n`,
   }
 }
 
 // An answer the person gave on the board, in Comms (BDA5BZ), as jaira keeps it
 // in ~/.jaira/questions/answers.json until a cockpit takes it (Answer in core/question).
-// question and options: the record as they saw it.
-export type BoardAnswer = { file: string; project: string; question: string; options: string[]; answer: string; at: string }
+// question and options: the record as they saw it. closed: they closed it without
+// an answer in jaira web (DTC767); answer is '' then.
+export type BoardAnswer = { file: string; project: string; question: string; options: string[]; answer: string; closed?: boolean; at: string }
 
 // The answers to questions of this project; none where the text is not that.
 export function boardAnswersIn(text: string, project: string): BoardAnswer[] {
   try {
     const all = JSON.parse(text) as Partial<BoardAnswer>[] | null
     return (Array.isArray(all) ? all : []).filter((a): a is BoardAnswer =>
-      a?.project === project && typeof a.file === 'string' && typeof a.question === 'string' && Array.isArray(a.options) && typeof a.answer === 'string' && a.answer.trim() !== '')
+      a?.project === project && typeof a.file === 'string' && typeof a.question === 'string' && Array.isArray(a.options) && typeof a.answer === 'string' && (a.closed === true || a.answer.trim() !== ''))
   } catch {
     return []
   }
@@ -243,7 +257,7 @@ export function readsAs(a: Ask, b: BoardAnswer): boolean {
 // is settled, reads differently or is no such record.
 export function askOfRecord(text: string, b: BoardAnswer): Ask | undefined {
   try {
-    const r = JSON.parse(text) as { asked?: string | null; ticket?: string | null; title: string; question?: unknown; answered?: unknown; settled?: unknown; asked_by?: string | null }
+    const r = JSON.parse(text) as { asked?: string | null; ticket?: string | null; title: string; question?: unknown; answered?: unknown; settled?: unknown; asked_by?: string | null; lane?: string | null }
     if (r.answered != null || r.settled != null || r.question !== b.question) return undefined
     const [question, ...body] = b.question.split('\n')
     const a: Ask = {
@@ -251,6 +265,7 @@ export function askOfRecord(text: string, b: BoardAnswer): Ask | undefined {
       ...(r.ticket == null ? {} : { ticket: r.ticket }), ...(body.length > 0 ? { body: body.join('\n') } : {}),
       // Absent in a record from before BDA5BZ.
       ...(r.asked_by == null ? {} : { askedBy: r.asked_by }),
+      ...(r.lane == null ? {} : { lane: r.lane }),
     }
     return isRecordedAt(a, b) ? a : undefined
   } catch {
