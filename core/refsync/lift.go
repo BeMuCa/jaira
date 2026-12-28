@@ -216,7 +216,11 @@ func (l *lifting) once(o *Syncer, id, path string, raw, content []byte) (*Lifted
 		return nil, err
 	}
 	if base == nil && string(head) == string(content) {
-		return nil, nil // a state from before the ticket had a ref, and git has it
+		// From before the ticket had a ref, or from a branch the ref knows nothing of.
+		before, err := (&gitref.Repo{Dir: o.Store.Root}).Forerun(id, filepath.ToSlash(rel), tip)
+		if err != nil || before {
+			return nil, err
+		}
 	}
 	merged, beside, err := l.bring(id, o.Store.Root, base, sure, ref, content)
 	if err != nil || merged == nil {
@@ -341,71 +345,92 @@ func (l *lifting) bring(id, root string, base []byte, sure bool, ref, file []byt
 			return nil, nil, err
 		}
 	}
-	rd, fd, d := docs[1], docs[2], docs[3]
-	// A conflict is parked in keys of the ticket, one per field. The file of a second
-	// worktree would write over them, so the note below has it instead.
-	keys := slices.Clone(res.Contested)
-	put := func(key string) error {
-		if e := rd.Entry(key); e != "" {
+	bd, rd, fd, d := docs[0], docs[1], docs[2], docs[3]
+	known := bd
+	if !sure {
+		known = nil
+	}
+	put := func(key string, from *ticket.Doc) error {
+		if e := from.Entry(key); e != "" {
 			return d.SetEntry(key, e)
 		}
 		return d.Remove(key)
 	}
-	for _, c := range res.Conflicts {
-		if c.Field == "body" {
-			continue
-		}
-		keys = append(keys, c.Field)
-		if err := put("conflict-theirs-" + c.Field); err != nil {
-			return nil, nil, err
-		}
+	// What a merge by git left open is one thing, a list and a key per field, and
+	// stands as one side has it. The merge above opened conflicts of its own; for
+	// those the note below has the value, or the file of a second worktree would write
+	// over it.
+	open := rd
+	if parked(rd) == parked(bd) {
+		open = fd
 	}
-	if len(res.Conflicts) > 0 {
-		if err := put(merge.FieldConflicts); err != nil {
-			return nil, nil, err
-		}
-	}
-	if base != nil && !sure {
-		// The base may be too new, and a value the file replaces somebody else's.
-		for _, key := range rd.Keys() {
-			v, ok, err := rd.Scalar(key)
-			if ok && err == nil && v != "" && rd.Entry(key) != d.Entry(key) && key != ticket.FieldUpdatedAt && key != ticket.FieldUpdatedBy {
-				keys = append(keys, key)
+	for _, key := range slices.Concat(d.Keys(), open.Keys()) {
+		if isParked(key) {
+			if err := put(key, open); err != nil {
+				return nil, nil, err
 			}
 		}
 	}
-	if l.filed[id] != "" && d.Entry(ticket.FieldStatus) != rd.Entry(ticket.FieldStatus) {
+	if l.filed[id] != "" {
 		// It is off the board, and no file left behind puts it back.
-		if err := put(ticket.FieldStatus); err != nil {
+		if err := put(ticket.FieldStatus, rd); err != nil {
 			return nil, nil, err
 		}
-		keys = append(keys, ticket.FieldStatus)
 	}
+	// Whatever a side had and the result has not goes into the note, unless the other
+	// side is known to have changed it on purpose: it was in the base. A base found by
+	// likeness may be too new, and then what it has is no proof that the file knew it.
 	var lines []string
-	for _, key := range slices.Compact(slices.Sorted(slices.Values(keys))) {
-		beside = append(beside, key)
+	for _, key := range slices.Compact(slices.Sorted(slices.Values(append(rd.Keys(), fd.Keys()...)))) {
+		if key == ticket.FieldUpdatedAt || key == ticket.FieldUpdatedBy || key == merge.FieldConflicts {
+			continue
+		}
 		for _, side := range []struct {
 			name string
 			doc  *ticket.Doc
-		}{{"file", fd}, {"ref", rd}} {
-			if e := strings.TrimRight(side.doc.Entry(key), "\n"); e != strings.TrimRight(d.Entry(key), "\n") {
+			base *ticket.Doc
+		}{{"file", fd, bd}, {"ref", rd, known}} {
+			if lacks(key, side.doc, d, side.base) {
 				lines = append(lines, "in the "+side.name+":")
-				lines = append(lines, strings.Split(e, "\n")...)
+				lines = append(lines, strings.Split(strings.TrimRight(side.doc.Entry(key), "\n"), "\n")...)
+				if !slices.Contains(beside, key) {
+					beside = append(beside, key)
+				}
 			}
 		}
 	}
+	// A comment belongs to no field, and the merge keeps the ref's.
+	var remarks []string
+	for _, r := range strings.Split(fd.Frontmatter(), "\n") {
+		if strings.HasPrefix(strings.TrimSpace(r), "#") && !slices.Contains(slices.Concat(lines, strings.Split(d.Frontmatter()+"\n"+frontmatter(bd), "\n")), r) {
+			remarks = append(remarks, r)
+		}
+	}
+	if len(remarks) > 0 {
+		beside = append(beside, "comments")
+		lines = append(append(lines, "in the file:"), remarks...)
+	}
 	bodyBase := ""
-	if docs[0] != nil {
-		bodyBase = docs[0].Body()
+	if bd != nil {
+		bodyBase = bd.Body()
 	}
 	body, lost := merge.Body(bodyBase, rd.Body(), fd.Body())
 	d.SetBody(body)
 	if len(lost) > 0 {
-		beside = append(beside, "text")
 		lines = append(append(lines, "in the text of the file:"), lost...)
 	}
+	var gone []string
+	if known == nil {
+		gone = merge.Gone(rd.Body(), body)
+	}
+	if len(gone) > 0 {
+		lines = append(append(lines, "in the text of the ref:"), gone...)
+	}
+	if len(lost)+len(gone) > 0 {
+		beside = append(beside, "text")
+	}
 	for _, key := range []string{ticket.FieldUpdatedAt, ticket.FieldUpdatedBy} {
-		if err := put(key); err != nil {
+		if err := put(key, rd); err != nil {
 			return nil, nil, err
 		}
 	}
@@ -428,6 +453,59 @@ func (l *lifting) bring(id, root string, base []byte, sure bool, ref, file []byt
 		return nil, nil, err
 	}
 	return d.Bytes(), beside, nil
+}
+
+// isParked says that a key holds what a merge by git could not decide.
+func isParked(key string) bool {
+	return key == merge.FieldConflicts || strings.HasPrefix(key, "conflict-theirs-")
+}
+
+func parked(d *ticket.Doc) string {
+	var b strings.Builder
+	if d != nil {
+		for _, key := range slices.Sorted(slices.Values(d.Keys())) {
+			if isParked(key) {
+				b.WriteString(d.Entry(key) + "\n")
+			}
+		}
+	}
+	return b.String()
+}
+
+func frontmatter(d *ticket.Doc) string {
+	if d == nil {
+		return ""
+	}
+	return d.Frontmatter()
+}
+
+// lacks reports whether merged is without what side has under key, a value or any
+// item of a list. What base has as well does not count; base may be nil.
+func lacks(key string, side, merged, base *ticket.Doc) bool {
+	entry := func(d *ticket.Doc) string {
+		if d == nil {
+			return ""
+		}
+		return strings.TrimRight(d.Entry(key), "\n")
+	}
+	e := entry(side)
+	if e == "" || e == entry(merged) || e == entry(base) {
+		return false
+	}
+	if v, ok, err := side.Scalar(key); ok && err == nil && v == "" {
+		return false
+	}
+	items, err := side.List(key)
+	has, err2 := merged.List(key)
+	if err != nil || err2 != nil {
+		return true
+	}
+	if base != nil {
+		if b, err := base.List(key); err == nil {
+			has = append(has, b...)
+		}
+	}
+	return slices.ContainsFunc(items, func(i string) bool { return !slices.Contains(has, i) })
 }
 
 // takenOff says why a ticket without a ref must not get one: something shows that it
@@ -477,7 +555,8 @@ func (l *lifting) takenOff(id string, refs gitref.Local) (string, error) {
 		l.branchesAsked, l.branchErr = true, l.Repo.FetchBranches()
 	}
 	if l.branchErr != nil {
-		return "", l.branchErr
+		// Not as ErrOffline: that says of Lift that it looked at nothing.
+		return "", fmt.Errorf("whether it left the board is not known, the remote's branches could not be fetched: %v", l.branchErr)
 	}
 	return l.Repo.TakenOff(id)
 }

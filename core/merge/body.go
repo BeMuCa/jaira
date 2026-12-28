@@ -67,6 +67,27 @@ func Body(base, ours, theirs string) (merged string, lost []string) {
 	return strings.Join(out, "\n"), m.lost
 }
 
+// Gone are the lines of a body that a merge of it no longer has. An item that is
+// there with a tick it did not have is not gone.
+func Gone(body, merged string) (gone []string) {
+	left, items := map[string]int{}, map[string]bool{}
+	for _, l := range strings.Split(merged, "\n") {
+		left[l]++
+		if key, _ := ItemOf(l); key != "" {
+			items[key] = true
+		}
+	}
+	for _, l := range strings.Split(body, "\n") {
+		if left[l]--; left[l] >= 0 || strings.TrimSpace(l) == "" {
+			continue
+		}
+		if key, open := ItemOf(l); !open || !items[key] {
+			gone = append(gone, l)
+		}
+	}
+	return gone
+}
+
 type bodyMerge struct {
 	base, ours []string
 	inOurs     []int            // where a line of base is in ours, -1 when it is not
@@ -149,14 +170,14 @@ func (m *bodyMerge) change(from, to int, now []string) {
 	for _, bl := range blocks(now) {
 		key, open := ItemOf(bl[0])
 		switch {
-		case holds(here, bl):
+		case holds(here, bl), strings.TrimSpace(strings.Join(bl, "")) == "":
 		case key != "" && m.items[key]:
 			if !open || len(bl) > 1 {
 				m.lost = append(m.lost, bl...)
 			}
 		case len(was) == 0 || untouched || key != "" || isNote(bl[0]):
 			m.add[end] = append(m.add[end], bl...)
-		case strings.TrimSpace(strings.Join(bl, "")) != "":
+		default:
 			m.lost = append(m.lost, bl...)
 		}
 	}

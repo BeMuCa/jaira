@@ -56,3 +56,24 @@ func TestBodyDropsNoLineOfEitherSide(t *testing.T) {
 		})
 	}
 }
+
+func TestGone(t *testing.T) {
+	body := "text\n\n- [ ] a\n- [x] b\n- [ ] c\n  proof: p\ntext\n"
+	merged := "text\n- [x] a\n- [ ] b\n"
+	want := []string{"- [x] b", "- [ ] c", "  proof: p", "text"}
+	if got := Gone(body, merged); !slices.Equal(got, want) {
+		t.Errorf("got %q", got)
+	}
+	if got := Gone(body, body+"more\n"); len(got) != 0 {
+		t.Errorf("got %q", got)
+	}
+}
+
+func TestBodyTakesNoBlankLineAlone(t *testing.T) {
+	ours := "# T\n\n## Progress\n\n- **2026-11-04 21:29 · a** — n\n"
+	for _, base := range []string{"", "# T\n\n## Progress\n"} {
+		if got, lost := Body(base, ours, "# T\n\n## Progress\n\n\n"); got != ours || len(lost) != 0 {
+			t.Errorf("base %q: %q, lost %q", base, got, lost)
+		}
+	}
+}

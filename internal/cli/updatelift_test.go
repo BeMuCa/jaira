@@ -115,6 +115,19 @@ func TestUpdateLiftsWhatOnlyTheFileHolds(t *testing.T) {
 				return later(set("goal", "file goal")(strings.Replace(s, "- [ ] first", "- [x] first", 1)))
 			},
 			[]string{"ref goal", "file goal", "- [x] first"}, nil},
+		{"a git merge left a field open in it", [][]string{{"note", "", "on the ref"}},
+			func(s string) string {
+				return set("merge-conflicts", "[goal]")(set("conflict-theirs-goal", "parked goal")(s))
+			},
+			[]string{"conflict-theirs-goal: parked goal", "merge-conflicts: [goal]", "on the ref"}, []string{"what does not stand"}},
+		{"a git merge left a field open in it, and the ref has yet another value", [][]string{{"set", "", "goal=ref goal"}},
+			func(s string) string {
+				return later(set("goal", "file goal")(set("merge-conflicts", "[goal]")(set("conflict-theirs-goal", "parked goal")(s))))
+			},
+			[]string{"ref goal", "file goal", "parked goal"}, nil},
+		{"with a remark in the frontmatter", [][]string{{"note", "", "on the ref"}},
+			func(s string) string { return strings.Replace(s, "\n---\n", "\n# a remark by hand\n---\n", 1) },
+			[]string{"# a remark by hand", "on the ref"}, nil},
 		{"with the line endings of Windows", [][]string{{"note", "", "on the ref"}},
 			func(s string) string { return strings.ReplaceAll(s+"typed line\n", "\n", "\r\n") },
 			[]string{"typed line", "on the ref"}, []string{"\r"}},
@@ -173,6 +186,67 @@ func TestUpdateLiftsWhatOnlyTheFileHolds(t *testing.T) {
 				t.Error("the lifted file was kept once more")
 			}
 		})
+	}
+}
+
+// The state most like the file is one its writer never saw: what that one added must
+// not go as if the file had taken it back.
+func TestUpdateNamesWhatAWrongBaseWouldTakeAway(t *testing.T) {
+	clone, h, id, file := liftBoard(t)
+	update(t, clone) // sends what waits
+	time.Sleep(nextSecond)
+	bare := strings.TrimSpace(gitOut(t, clone, "remote", "get-url", "origin"))
+	stamp := func(d time.Duration) func(string) string {
+		return set("updated-at", time.Now().UTC().Add(d).Format(time.RFC3339))
+	}
+	same := func(s string) string {
+		for _, key := range []string{"goal", "context", "assignee", "mode", "outcome-what", "outcome-why", "outcome-resolves", "review-summary", "review-gaps"} {
+			s = set(key, "one "+key)(s)
+		}
+		return s
+	}
+	secondWriter(t, bare, t.TempDir(), id, stamp(0)(set("tags", "[urgent]")(set("related", "["+id+"]")(same(
+		strings.Replace(remoteTicketFile(t, bare, id), "- [ ] second", "- [ ] second, reworded", 1)))))+"a line of hers\n")
+	if !strings.Contains(remoteTicketFile(t, bare, id), "second, reworded") {
+		t.Fatal("the teammate's write lacks the new wording")
+	}
+	edit(t, file, func(s string) string { return stamp(time.Minute)(same(s)) })
+	wantAll(t, "update", update(t, clone), "Merged into "+h)
+	wantAll(t, "the ref", refState(t, clone, id), "urgent", "related: ["+id, "second, reworded", "a line of hers", "one goal")
+}
+
+// A committed file may be an old state of the ticket or one of a branch of its own.
+func TestUpdateTellsAnOldFileFromAnotherBranchs(t *testing.T) {
+	clone, _, _, file := liftBoard(t)
+	path, id := strange(t, clone, file)
+	commit := func(dir string) {
+		gitRun(t, dir, "add", ".jaira/tickets")
+		gitRun(t, dir, "commit", "--quiet", "-m", "the file")
+	}
+	at := func(d time.Duration, line string) func(string) string {
+		return func(s string) string {
+			return set("updated-at", time.Now().UTC().Add(d).Format(time.RFC3339))(s) + line + "\n"
+		}
+	}
+	edit(t, path, at(-3*time.Hour, "in every branch"))
+	commit(clone)
+	trees := map[string]string{}
+	for _, name := range []string{"old", "own"} {
+		trees[name] = filepath.Join(t.TempDir(), name)
+		gitRun(t, clone, "worktree", "add", "--quiet", "-b", name, trees[name])
+	}
+	edit(t, filepath.Join(trees["own"], ".jaira", "tickets", filepath.Base(path)), at(-2*time.Hour, "written on the other branch"))
+	commit(trees["own"])
+	edit(t, path, at(-time.Hour, "written here"))
+	commit(clone)
+	out := update(t, clone)
+	wantAll(t, "update", out, "Put "+ticket.Handle(id)+" on a ref", "Merged into "+ticket.Handle(id))
+	if n := strings.Count(out, "Merged into"); n != 1 {
+		t.Errorf("%d files were merged:\n%s", n, out)
+	}
+	wantAll(t, "the ref", refState(t, clone, id), "in every branch", "written here", "written on the other branch")
+	if out := update(t, clone); strings.Contains(out, ticket.Handle(id)) {
+		t.Errorf("the second update:\n%s", out)
 	}
 }
 
