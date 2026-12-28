@@ -1,7 +1,7 @@
 ---
 id: 01MATF6DRXBBS48Z22BC58SY0H
 title: "Web board: edit fields, checklist, notes and tags of a ticket that is only on its ref, and archive or delete it"
-status: testing
+status: critique
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -31,23 +31,23 @@ commits:
   - bb19d69513c486a34bdb9c9970838bb1ade3eafa
   - 16de8a20446615d9a2b29baae0b2d553bff6f691
 created-at: 2026-12-27T00:42:47Z
-updated-at: 2026-12-28T04:15:52.001Z
+updated-at: 2026-12-28T05:30:35.001Z
 updated-by: Kinan
-claimed-by: DZQ75T-1212714
-claimed-at: 2026-12-28T03:47:52Z
+claimed-by: DZQ75T-2787946
+claimed-at: 2026-12-28T04:30:21Z
 outcome-what: "The web board edits fields, checklist, notes and tags of a ticket with no current file here, and archives, files away and deletes it, all on its ref. No answer of the page sends the person to jaira pull. Archive, File away and Delete need the version shown. A refusal for missing commits names Move anyway. An old file or filed copy written to while the action runs is kept and the page says so. File away with an open after-done step says to tick it in the panel. Restore of a card whose filed copy was renamed by hand says it is not filed away."
 outcome-why: "A ticket that is only on its ref was read only in the web board."
-outcome-resolves: "All 15 DoD items as proven before. Fresh review: both fix-now notes and the small edge fixed, each with a test seen failing first: refsync TestRemoveKeepsAnOldFileWrittenDuringThePush and TestDropCopyKeepsACopyWrittenMeanwhile; cli TestWebDeleteKeepsAnOldFileWrittenDuringThePush, TestWebFilesATicketWithoutACurrentFile (open after-done step), TestWebRestoreOfAHandNamedCopy."
+outcome-resolves: "All 15 DoD items as proven before. Testing's regression fixed: Restore of a card with no filed copy to restore answers 404 again (ref only, hand-named copy), a card still on the board keeps 409; TestWebListsATicketRejectedOnItsRef, TestWebRestoreOfAHandNamedCopy and TestWebFilesAndRemovesATicket pass."
 review-summary: "none"
-round: 5
-back-from: review
+round: 6
+back-from: testing
 back-by: lane
 back-count: 1
 review-gaps: |-
   optimize round 3, judged only efd54bad9. Removed: the hand-built git wrapper in TestDropCopyKeepsACopyWrittenMeanwhile (now wrapGit from flushrace_test.go). Corrected: the comment above the after_done_open case in internal/cli/web_words.go; the kept-file text says 'differs from the copy' instead of 'holds more than the copy'. Left: every check, copy and re-read before a delete, also the empty-path check in both Restore functions. The two fix-now notes and the Restore edge of the review are fixed in efd54bad9.
   note: elsewhere: core/web/web.go:558 (ErrConflict) - refusals end in ": does not apply", and a changed ticket says "read it again" although the page has already done so. The words are older and stand on every 409 of the page; this ticket only adds Archive, File away and Delete to the places where the changed-ticket one shows. New ticket
-test-verdict: "pass: npm test, build (dist unchanged), e2e 305/305 tests (only red: ENOTEMPTY in temp-dir cleanup, known), Go core/edit refsync gitrepo move web phone release wintrap, shipped-version and all of internal/cli green, core/ticket only the known TestDecodeParsesOnceAndMatchesBefore; by hand in Chromium on scratch boards with a remote and second clone, ref and behind: edits, teammate write refused with typed text kept, stale/offline/denied archive and delete write nothing, restore offline, after ref deleted, of a git-tracked and of a hand-named old file keep the text, Accept without handle lands via drag and Move anyway; 2 edge notes"
-hunt-verdict: "pass: bughunt done at 150e3925b, 0 change, 0 pre-existing"
+test-verdict: "fail: at 33af9ffd9 internal/cli TestWebListsATicketRejectedOnItsRef is red (restore answers 409, test wants 404; from efd54bad9); 880 other internal/cli tests, refsync/edit/web/release/wintrap/shipped-version and 22 e2e green; browser checks as expected"
+hunt-verdict: "pass: bughunt done at 33af9ffd9, 0 change, 1 pre-existing (lane File away shows the 'jaira dod' command for open after-done steps, core/ticket/trim.go:251; left as note for the person)"
 review-verdict: "accept: the definition of done is met and no blocker was found; two small edges are closed before the merge (text written into an old file during a delete, a File away refusal that names a command which fails)"
 review-round: 4
 review-verdict-gaps: |-
@@ -231,3 +231,10 @@ Optimize was not done in the same pass: the lane allows that under 50 changed li
 - For optimize: internal/cli/web_words.go:126 says "Only filing a card without a current file refuses with this". Logbook on a current file gives the same reason and gets the same words. The words are right for both, the comment is not.
 - Green: core/refsync Remove|DropCopy|FileCopy, internal/cli TestWebRestore|TestWebDelete|TestWebFil, wintrap, shipped-version. Not run: npm test, e2e, the rest of the Go suite.
 - **2026-12-28 04:15 · Kinan** — optimize round 3: safety code unchanged. The rewritten DropCopy test still fails when the re-read is taken out (tried with a go build overlay). Green: core/refsync 218, core/edit 18, wintrap 6, shipped-version 1, internal/cli 17 (TestWebRestore|Delete|Fil|Refusal|NoAnswer), go vet of core/refsync and internal/cli. Not run: npm test and e2e (no page change), the rest of the Go suite.
+- **2026-12-28 04:17 · Kinan** — bughunt: pre-existing: core/ticket/trim.go:251 (also :266) - class: a core refusal reaches the web page in the command's words, bypassing pageErr; example: File away for a whole lane in jaira web, one ticket with an open after-done step: the dialog's 'Kept on the board' line says "tick each with 'jaira dod <ID> <n> --after-done --done'" (internal/cli/web_logbook.go FileAway copies res.Kept unworded; only single-card filing goes through web_words.go pageErr); blame: a448c35b3 (FileAway, JSB4P0) and 7963197ef (the text), both older than this ticket; read
+- **2026-12-28 04:17 · Kinan** — hunt report: 1 finding, 0 change, 1 pre-existing, noted on 58SY0H | follow-up hunt: diff 150e3925b..33af9ffd9 read, with core/refsync/remove.go, internal/cli/web_late.go and web_logbook.go read whole and their callers read in parts | not checked: no tests or scratch run this round; the other files the ticket's commits touch and the last closing line did not name were not read whole (scope set to the diff by the launcher)
+- **2026-12-28 04:17 · Kinan** — bughunt: done at 33af9ffd9 - 1 findings (0 change, 1 pre-existing) in 5 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/refsync/remove.go core/edit/file.go core/edit/write.go core/edit/checklist.go core/edit/tags.go core/edit/assign.go core/edit/set.go internal/cli/web_write.go internal/cli/web_late.go internal/cli/web_logbook.go core/web/ui/src/features/edit-ticket/model/drafts.ts core/web/ui/src/features/edit-ticket/model/actions.svelte.ts core/web/ui/src/features/edit-ticket/model/places.ts core/web/ui/src/features/edit-ticket/api/write.ts
+- **2026-12-28 04:29 · Kinan** — testing: class: the empty-path refusal efd54bad9 added to Restore (core/edit/file.go:215) changed the web answer for every ticket with only a ref, not just a hand-named copy, and the test over the neighbour was not run; example: internal/cli TestWebListsATicketRejectedOnItsRef, verbatim "web_logbook_test.go:128: POST /01MAXE348YQD4H1D3HWAJMSTGQ/restore {} = 409 map[error:JMSTGQ is not filed away: does not apply]; want 404"; fix: decide the status for Restore of a ticket rejected on its ref: keep 409 and update web_logbook_test.go:128 (also assert the words, and that the ref and tickets/ are untouched), or keep 404 for that case in Restore; then run all of ^TestWeb, not only TestWeb(Restore|Delete|Fil...).
+- **2026-12-28 04:29 · Kinan** — testing: note: at 33af9ffd9, real browser: a line written into the old file while Archive pushes is taken into the replaced/ copy (copy is made after the push), the old file leaves and the page names the copy; nothing lost. "The file stays" happens only for Delete (copy made before the push). Delete race, after-done text then filing, hand-named Restore (ref-only and file card), Restore under normal name, Delete with remote gone: all as expected.
+- **2026-12-28 04:39 · Kinan** — in-progress after testing: the Restore guard (core/edit/file.go) now answers not found (404), as before efd54bad9 for a ticket only on its ref, and also for a hand-renamed copy; text stays 'is not filed away'. No release note: a released build answered 404 too. No page change: the page shows the error text whatever the status. Test run waits for the heavy lock.
+- **2026-12-28 05:30 · Kinan** — Restore guard: 404 only for a card with no board file and no filed copy under its name (ref only, hand-named copy too). A card still on the board keeps 409: the older TestWebFilesAndRemovesATicket (web_write_test.go:277) expects it, and 404 for both broke it. Page shows the text '<ID> is not filed away: not found' beside Restore and in the Undo toast ('Not restored: <ID> (...)'), whatever the status. Green: ^TestWeb all, core/edit, refsync, web, wintrap, shipped-version, go vet.

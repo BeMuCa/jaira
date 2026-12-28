@@ -163,7 +163,7 @@ func TestWebRestoreOfAHandNamedCopy(t *testing.T) {
 		t.Fatal(err)
 	}
 	code, ans := d.b.call("POST", "/"+d.id+"/restore", ``)
-	if code != 409 || !strings.Contains(fmt.Sprint(ans["error"]), "is not filed away") {
+	if code != 404 || !strings.Contains(fmt.Sprint(ans["error"]), "is not filed away") {
 		t.Errorf("%d %v", code, ans)
 	}
 	if _, err := os.Stat(hand); err != nil || len(ticketFiles(t, d.ada)) != 0 {

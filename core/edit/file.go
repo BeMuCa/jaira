@@ -213,7 +213,11 @@ func Restore(s *ticket.Store, id string) (*ticket.Ticket, error) {
 	// path is empty for a ticket only on its ref, as for one with no filed
 	// copy under its name.
 	if path == "" || s.FiledAwayIDs()[t.ID] != path {
-		return nil, refuse(Invalid, "not_archived", "%s is not filed away", ticket.Handle(t.ID))
+		kind := Invalid // still on the board: restore does not apply
+		if path == "" {
+			kind = NotFound // there is no filed copy to restore
+		}
+		return nil, refuse(kind, "not_archived", "%s is not filed away", ticket.Handle(t.ID))
 	}
 	unlock, err := s.Lock(milestone.LockName)
 	if err != nil {
