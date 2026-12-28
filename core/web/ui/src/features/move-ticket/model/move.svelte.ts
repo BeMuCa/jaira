@@ -1,19 +1,20 @@
 import type { BoardData, BoardTicket } from '@/entities/board';
-import { handleOf, panel } from '@/entities/ticket';
+import { fetchFull, handleOf, panel } from '@/entities/ticket';
 import { say } from '@/shared/lib/toast.svelte';
 import { noted, pushFailure } from '@/shared/lib/push';
 import { postMove } from '../api/move';
-import { merge, movedText, retries, split, worthTelling, type Group, type MoveResult, type Pendings, type Values } from './moves';
-import { draggable, lanesOf, questionsOf } from './select';
+import { merge, movedText, reread, rereads, retries, split, worthTelling, type Group, type MoveResult, type Pendings, type Values } from './moves';
+import { draggable, lanesOf, questionsOf, versionsOf } from './select';
 
 // What one move still has to say, and what it was asked for so far.
 export interface Dialog {
   to: string;
   lane: string;
-  // The lane each ticket was shown in, and the question it showed; a retry
-  // names both again.
+  // The lane each ticket was shown in, the question it showed and, without a
+  // current file, its version; a retry names them again.
   from: Record<string, string>;
   shown: Record<string, string>;
+  version: Record<string, string>;
   // Answered for a repo or board no longer on screen: to read, not to act on.
   stale: boolean;
   // Shown to the person since its last answer.
@@ -38,8 +39,9 @@ export const move = $state({
   dialogs: [] as Dialog[],
   // The cards the lane picker is open for, each with its lane when m was pressed.
   picking: null as Record<string, string> | null,
-  // What the cards picked or dragged asked at that moment.
+  // What the cards picked or dragged asked at that moment, and their versions.
   shown: {} as Record<string, string>,
+  version: {} as Record<string, string>,
 });
 
 interface Board {
@@ -69,7 +71,11 @@ export function scope(next: Board) {
 
 type Tickets = Record<string, BoardTicket[]>;
 
-const look = (tickets: Tickets, ids: string[]) => (move.shown = questionsOf(tickets, ids, panel.ticket ?? undefined));
+function look(tickets: Tickets, ids: string[]) {
+  const open = panel.ticket ?? undefined;
+  move.shown = questionsOf(tickets, ids, open);
+  move.version = versionsOf(tickets, ids, open);
+}
 
 export function openPicker(tickets: Tickets, ids: string[]) {
   look(tickets, ids);
@@ -104,7 +110,7 @@ export async function moveTo(data: BoardData, from: Record<string, string>, to: 
   for (const t of Object.values(data.tickets).flat()) if (t.id in from) names[t.id] = `${t.handle} ${t.title}`;
   // Those left out are answered already, so the dialog opens and names them.
   const results = left.map((id) => ({ id, moved: false, error: why }));
-  const d: Dialog = $state({ to, lane: lane.name, from, shown: { ...move.shown }, stale: false, seen: false, names, results, asked: {}, values: {}, pushError: '', failed: '', busy: false });
+  const d: Dialog = $state({ to, lane: lane.name, from, shown: { ...move.shown }, version: { ...move.version }, stale: false, seen: false, names, results, asked: {}, values: {}, pushError: '', failed: '', busy: false });
   await send(d, [{ ids: going, body: {} }]);
 }
 
@@ -129,7 +135,7 @@ async function send(d: Dialog, groups: Group[]) {
   for (const g of groups) {
     let results: MoveResult[];
     try {
-      const answer = await noted(repo, () => postMove(repo, { ...g.body, ids: g.ids, to: d.to, from: Object.fromEntries(g.ids.map((id) => [id, d.from[id]])), shown: Object.fromEntries(g.ids.map((id) => [id, d.shown[id]])) }));
+      const answer = await noted(repo, () => postMove(repo, { ...g.body, ids: g.ids, to: d.to, from: Object.fromEntries(g.ids.map((id) => [id, d.from[id]])), shown: Object.fromEntries(g.ids.map((id) => [id, d.shown[id]])), version: Object.fromEntries(g.ids.flatMap((id) => (d.version[id] ? [[id, d.version[id]]] : []))) }));
       results = answer.results;
       d.pushError = pushFailure(answer) || d.pushError;
     } catch (e) {
@@ -151,6 +157,14 @@ async function send(d: Dialog, groups: Group[]) {
       else d.results[i] = merge(d.results[i], r);
     }
   }
+  // Before the buttons are back, so the next press names what is there now.
+  await Promise.all(rereads(answered).map((id) => fetchFull(repo, id).then((t) => {
+    const version = t['on-ref-only'] || t['behind-ref'] ? t.version : undefined;
+    const i = d.results.findIndex((r) => r.id === id);
+    d.results[i] = reread(d.results[i], d.version[id], version);
+    if (version) d.version[id] = version;
+    else delete d.version[id];
+  }, () => {})));
   d.busy = false;
   d.stale = gen !== generation;
   d.seen = false;

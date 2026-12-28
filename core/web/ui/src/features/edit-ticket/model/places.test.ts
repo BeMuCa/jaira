@@ -16,8 +16,8 @@ const places = {
 test('each place says so and offers only what the API takes there', () => {
   const yes: Record<string, Action[]> = {
     board: ['fields', 'assignee', 'items', 'add-item', 'note', 'tags', 'claim', 'reject', 'delete', 'move'],
-    ref: ['assignee', 'note', 'move', 'reject', 'follow-up', 'milestones'],
-    behind: ['assignee', 'note', 'move', 'reject', 'epics'],
+    ref: ['assignee', 'note', 'move', 'claim', 'reject', 'follow-up', 'milestones'],
+    behind: ['assignee', 'note', 'move', 'claim', 'reject', 'epics'],
     logbook: ['restore'],
     archive: ['restore'],
     'unknown-lane': ['note', 'claim', 'reject', 'archive', 'delete'],

@@ -25,7 +25,7 @@ var writesFile = regexp.MustCompile(`'jaira (dod|set|receipt) `)
 // pageAt is what the words depend on beside the ticket.
 type pageAt struct {
 	// onRef: no current file here, so the page cannot tick the checklists or
-	// move the card.
+	// edit the fields; it still moves the card and sets the assignee.
 	onRef bool
 	// theirs: only on its ref and somebody else's, so a pull needs --steal.
 	theirs bool
@@ -43,15 +43,11 @@ func pageWords(vs gate.Violations, lanes *lane.Set, t *ticket.Ticket, at pageAt)
 	h := ticket.Handle(t.ID)
 	from, ok := lanes.Get(t.Status)
 	signoff := ok && from.RequiresHumanExit
-	// Such a card cannot be dragged: it has to be pulled first.
-	pull, force := "'jaira pull "+h, pageForce
+	pull := "'jaira pull " + h
 	if at.theirs {
 		pull += " --steal"
 	}
 	pull += "'"
-	if onRef {
-		force = pull + ", then " + pageForce
-	}
 	out := slices.Clone(vs)
 	for i, v := range out {
 		// swap replaces the message from marker on.
@@ -62,17 +58,17 @@ func pageWords(vs gate.Violations, lanes *lane.Set, t *ticket.Ticket, at pageAt)
 		}
 		switch v.Code {
 		case gate.CodeNotOwner:
-			swap(" — ask them", " — ask them, set the assignee in the panel, or "+force)
+			swap(" — ask them", " — ask them, set the assignee in the panel, or "+pageForce)
 		case gate.CodeStepNotChosen:
 			if !onRef {
 				swap(". Skip to the next step", ". Skip to the next step, or tick the option in the panel")
 			}
 		case gate.CodeNeedsReason:
+			field := ", or set waiting-on in the panel"
 			if onRef {
-				swap(": pass --reason", ": "+pull+", then drag the card there and give the reason")
-			} else {
-				swap(": pass --reason", ": give the reason when you move it, or set waiting-on in the panel")
+				field = ""
 			}
+			swap(": pass --reason", ": give the reason when you move it"+field)
 		case gate.CodeNeedsCommits:
 			head, branches, elsewhere := strings.Cut(v.Message, ". Commits naming ")
 			head, _, cut := strings.Cut(head, " yet. ")
@@ -109,27 +105,27 @@ func pageWords(vs gate.Violations, lanes *lane.Set, t *ticket.Ticket, at pageAt)
 				swap(". Satisfy it", ". Tick it in the panel once it is met")
 			}
 			if onRef {
-				// The panel of such a ticket is read-only.
-				swap(", or pass --force", fmt.Sprintf(" ('jaira dod %s --add <criterion>'), or %s", h, force))
+				// The checklists of such a ticket are read-only.
+				swap(", or pass --force", fmt.Sprintf(" ('jaira dod %s --add <criterion>'), or %s", h, pageForce))
 			} else {
-				swap(". Add one to the body", ". Add one in the panel, or "+force)
+				swap(". Add one to the body", ". Add one in the panel, or "+pageForce)
 			}
 		case gate.CodePlanIncomplete:
 			if !onRef {
 				swap(". Do that work", ". Do that work and tick the step in the panel")
 			}
 		case gate.CodeVerdictSendBack:
-			swap("pass --force", force)
+			swap("pass --force", pageForce)
 		case gate.CodeNeedsBughunt, gate.CodeHuntUncommitted:
 			const or = " — or, as the person deciding, "
 			switch {
 			case at.owed == nil:
 			case len(at.owed.Revs) > 0:
-				swap(or, ". The work without a hunt is on a remote branch: if it is hunted here, push the hunted branch, then press again"+or+force)
+				swap(or, ". The work without a hunt is on a remote branch: if it is hunted here, push the hunted branch, then press again"+or+pageForce)
 			case at.owed.Dir != at.served:
-				swap(or, ". The work without a hunt is in "+at.owed.Dir+or+force)
+				swap(or, ". The work without a hunt is in "+at.owed.Dir+or+pageForce)
 			}
-			swap("pass --force", force)
+			swap("pass --force", pageForce)
 		}
 		if onRef {
 			// These write a current file only, and refuse without one.

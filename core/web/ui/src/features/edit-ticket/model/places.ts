@@ -32,7 +32,7 @@ export const signsOff = (t: Waits) => t.panel.waiting === 'sign-off' && !!t.pane
 const over = (t: Waits) => t.panel.lanes.some((l) => l.id === t.status && l.kind === 'terminal');
 export const asks = (t: Waits) => t.panel.waiting !== 'sign-off' && !!t.question.trim() && takes(t, 'move') && !over(t);
 
-const ON_REF = 'You can decide here (accept, give back, answer), add a note and set the assignee; everything else is read only.';
+const ON_REF = 'You can move and claim it here, decide (accept, give back, answer), add a note and set the assignee; everything else is read only.';
 
 // What cannot be edited here, and what still can; '' where all can.
 export function readOnly(t: Placed): string {

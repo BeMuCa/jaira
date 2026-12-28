@@ -134,8 +134,8 @@ type MoveInput struct {
 	Confirm []Confirm `json:"confirm"`
 	// Version is the ticket's version the page showed; another one by the time
 	// of the write is refused and nothing is written. A ticket with no current
-	// file here is refused without one, so a bulk move, which takes none, moves
-	// no such ticket. Otherwise empty is not checked.
+	// file here is refused without one; a bulk move names one per such ticket.
+	// Otherwise empty is not checked.
 	Version string `json:"version"`
 }
 
@@ -171,9 +171,9 @@ func (e *MoveRefusal) Error() string {
 
 func (e *MoveRefusal) Is(target error) bool { return target == ErrConflict }
 
-// Noted is what a note's write did to the ticket's version. From is the one the
-// note was applied to: a write on a ref fetches first, so it may be one the
-// page never read.
+// Noted is what the write of a note, claim or release did to the ticket's
+// version. From is the one it was applied to: a write on a ref fetches first,
+// so it may be one the page never read.
 type Noted struct {
 	From string `json:"from"`
 	To   string `json:"to"`
@@ -195,7 +195,7 @@ type MoveNotes struct {
 	Recorded
 	// Wrote, when set, is the answer's ticket in place of a read after do.
 	Wrote Written `json:"-"`
-	// Noted is set by a landed note.
+	// Noted is set by a landed note, claim or release.
 	Noted *Noted `json:"-"`
 }
 
@@ -317,8 +317,8 @@ type Writer interface {
 	// Claim and Release are 'jaira claim' and 'jaira claim --release' for
 	// the web session; they are not 'jaira release', which gives the ticket
 	// back to its ref.
-	Claim(id string) error
-	Release(id string) error
+	Claim(id string) (*Noted, error)
+	Release(id string) (*Noted, error)
 	Reject(id string, r Reject) error
 	Archive(id string) error
 	Restore(id string) error
@@ -329,9 +329,11 @@ type Writer interface {
 	Move(id string, in MoveInput) (MoveNotes, error)
 	// MoveMany moves each ticket on its own gates, one result per distinct id
 	// in the order given; one refusal never stops the others. from is
-	// MoveInput.From per ticket, keyed by any spelling of its id; in.From is not
-	// read. A key that names none of ids is ErrInvalid and nothing moves.
-	MoveMany(ids []string, in MoveInput, from, shown map[string]string) ([]MoveResult, error)
+	// MoveInput.From per ticket, keyed by any spelling of its id, shown and
+	// version MoveInput.Shown and Version likewise; in.From, in.Shown and
+	// in.Version are not read. A key that names none of ids is ErrInvalid and
+	// nothing moves.
+	MoveMany(ids []string, in MoveInput, from, shown, version map[string]string) ([]MoveResult, error)
 	// Delete removes the file for good; confirm must be the ticket's handle.
 	Delete(id, confirm, from string) error
 }
@@ -454,11 +456,13 @@ func (h *Hub) writeRoutes(mux *http.ServeMux) {
 		return id, notes, err
 	}))
 	mux.HandleFunc("POST "+t+"/move", h.moveMany)
-	mux.HandleFunc("POST "+t+"/{id}/claim", h.writes(func(hd *Handle, _ http.ResponseWriter, _ *http.Request, id string) (string, error) {
-		return id, hd.Writer.Claim(id)
+	mux.HandleFunc("POST "+t+"/{id}/claim", h.writesWith(func(hd *Handle, _ http.ResponseWriter, _ *http.Request, id string) (string, MoveNotes, error) {
+		noted, err := hd.Writer.Claim(id)
+		return id, MoveNotes{Noted: noted}, err
 	}))
-	mux.HandleFunc("POST "+t+"/{id}/release", h.writes(func(hd *Handle, _ http.ResponseWriter, _ *http.Request, id string) (string, error) {
-		return id, hd.Writer.Release(id)
+	mux.HandleFunc("POST "+t+"/{id}/release", h.writesWith(func(hd *Handle, _ http.ResponseWriter, _ *http.Request, id string) (string, MoveNotes, error) {
+		noted, err := hd.Writer.Release(id)
+		return id, MoveNotes{Noted: noted}, err
 	}))
 	mux.HandleFunc("POST "+t+"/{id}/reject", h.writes(func(hd *Handle, w http.ResponseWriter, r *http.Request, id string) (string, error) {
 		var b Reject
@@ -588,9 +592,10 @@ func (h *Hub) moveMany(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		IDs []string `json:"ids"`
 		MoveInput
-		// Shadow MoveInput's: one lane and one question per ticket.
-		From  map[string]string `json:"from"`
-		Shown map[string]string `json:"shown"`
+		// Shadow MoveInput's: one lane, question and version per ticket.
+		From    map[string]string `json:"from"`
+		Shown   map[string]string `json:"shown"`
+		Version map[string]string `json:"version"`
 	}
 	err := need(w, r, &in, `{"ids": ["<ticket>"], "to": "<lane>", "from": {"<ticket>": "<lane>"}, "force": false, ...}`)
 	if err == nil && len(in.IDs) == 0 {
@@ -600,7 +605,7 @@ func (h *Hub) moveMany(w http.ResponseWriter, r *http.Request) {
 		writeError(w, statusOf(err), err)
 		return
 	}
-	results, err := hd.Writer.MoveMany(in.IDs, in.MoveInput, in.From, in.Shown)
+	results, err := hd.Writer.MoveMany(in.IDs, in.MoveInput, in.From, in.Shown, in.Version)
 	if err != nil {
 		writeError(w, statusOf(err), err)
 		return

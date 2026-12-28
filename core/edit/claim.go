@@ -38,23 +38,63 @@ func Claim(s *ticket.Store, id, sessionID string, steal bool, now time.Time) (*C
 			"%s is rejected (%s by %s: %s) and off the board; to work it after all, %s",
 			h, t.Rejected.Kind, t.Rejected.By, t.Rejected.Why, way)
 	}
-	if holder, active := session.ClaimActive(t, sessionID); active && !steal {
-		return nil, refuse(Invalid, "claimed",
-			"%s is claimed by %s (%s ago); pass --steal to take it anyway",
-			ticket.Handle(t.ID), holder, Rough(time.Since(t.ClaimedAt)))
+	if err := claimable(t, sessionID, steal); err != nil {
+		return nil, err
 	}
 	res := &ClaimResult{Now: now}
 	res.Holder, res.Since, res.Stale = session.StaleClaim(t, sessionID)
-	res.Ticket, err = s.Mutate(t.ID, func(t *ticket.Ticket) error {
-		if err := t.Doc().SetScalar(ticket.FieldClaimedBy, sessionID); err != nil {
-			return err
-		}
-		return t.Doc().SetRaw(ticket.FieldClaimedAt, ticket.FormatTime(now))
-	})
+	res.Ticket, err = s.Mutate(t.ID, ClaimChange(sessionID, steal, now))
 	if err != nil {
 		return nil, err
 	}
 	return res, nil
+}
+
+// claimable refuses a claim over another session's live one.
+func claimable(t *ticket.Ticket, sessionID string, steal bool) error {
+	if holder, active := session.ClaimActive(t, sessionID); active && !steal {
+		return refuse(Invalid, "claimed",
+			"%s is claimed by %s (%s ago); pass --steal to take it anyway",
+			ticket.Handle(t.ID), holder, Rough(time.Since(t.ClaimedAt)))
+	}
+	return nil
+}
+
+// ClaimChange is a claim as a change a write runs, so that it is judged on the
+// ticket that is written (as NoteChange).
+func ClaimChange(sessionID string, steal bool, now time.Time) func(*ticket.Ticket) error {
+	return func(t *ticket.Ticket) error {
+		if err := claimable(t, sessionID, steal); err != nil {
+			return err
+		}
+		if err := t.Doc().SetScalar(ticket.FieldClaimedBy, sessionID); err != nil {
+			return err
+		}
+		return t.Doc().SetRaw(ticket.FieldClaimedAt, ticket.FormatTime(now))
+	}
+}
+
+// releasable refuses to give up another session's live claim.
+func releasable(t *ticket.Ticket, sessionID string) error {
+	if holder, active := session.ClaimActive(t, sessionID); active {
+		return refuse(Invalid, "claimed",
+			"%s is claimed by %s and the claim is still live (renewed %s ago); only an expired claim may be released by someone else",
+			ticket.Handle(t.ID), holder, Rough(time.Since(t.ClaimedAt)))
+	}
+	return nil
+}
+
+// ReleaseChange is ClaimChange for giving a claim up.
+func ReleaseChange(sessionID string) func(*ticket.Ticket) error {
+	return func(t *ticket.Ticket) error {
+		if err := releasable(t, sessionID); err != nil {
+			return err
+		}
+		if err := t.Doc().SetScalar(ticket.FieldClaimedBy, ""); err != nil {
+			return err
+		}
+		return t.Doc().SetScalar(ticket.FieldClaimedAt, "")
+	}
 }
 
 // ReleaseClaim gives a claim up: your own at any time, somebody else's only
@@ -65,17 +105,10 @@ func ReleaseClaim(s *ticket.Store, id, sessionID string) (*ticket.Ticket, error)
 	if err != nil {
 		return nil, err
 	}
-	if holder, active := session.ClaimActive(t, sessionID); active {
-		return nil, refuse(Invalid, "claimed",
-			"%s is claimed by %s and the claim is still live (renewed %s ago); only an expired claim may be released by someone else",
-			ticket.Handle(t.ID), holder, Rough(time.Since(t.ClaimedAt)))
+	if err := releasable(t, sessionID); err != nil {
+		return nil, err
 	}
-	return s.Mutate(t.ID, func(t *ticket.Ticket) error {
-		if err := t.Doc().SetScalar(ticket.FieldClaimedBy, ""); err != nil {
-			return err
-		}
-		return t.Doc().SetScalar(ticket.FieldClaimedAt, "")
-	})
+	return s.Mutate(t.ID, ReleaseChange(sessionID))
 }
 
 // Rough is a duration the way a message says it: moments, minutes or hours.

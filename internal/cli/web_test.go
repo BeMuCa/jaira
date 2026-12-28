@@ -682,3 +682,45 @@ func TestWebWritesUnderTheNameThePeopleListGivesNow(t *testing.T) {
 		t.Errorf("the epic's ref commit is authored by %q, want Ada Lovelace", author)
 	}
 }
+
+// A card without a current file carries the version a move of it names.
+func TestWebCardOnARefCarriesItsVersion(t *testing.T) {
+	for _, place := range []string{"ref", "behind", "file"} {
+		t.Run(place, func(t *testing.T) {
+			d := newDecidable(t, place, "in-progress", "ada", false)
+			var board web.Board
+			webGet(t, d.b.h, strings.TrimSuffix(d.b.base, "/tickets")+"/board", &board)
+			want := any(nil)
+			if place != "file" {
+				want = d.shown()["version"]
+			}
+			if cards := board.Tickets["in-progress"]; len(cards) != 1 || cards[0]["version"] != want {
+				t.Errorf("cards %v; want version %v", cards, want)
+			}
+		})
+	}
+}
+
+// A hand edit somebody sent changes the ref under the updated-at it had.
+func TestWebScanSeesAHandEditOnARef(t *testing.T) {
+	d := newDecidable(t, "ref", "in-progress", "ada", false)
+	w := webSrc(t, d.ada)
+	before, err := w.Scan()
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, lease, err := w.y.Repo.Read(d.id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.y.Repo.Write(d.id, append(raw, "by hand\n"...), lease); err != nil {
+		t.Fatal(err)
+	}
+	after, err := w.Scan()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after.Fingerprint == before.Fingerprint {
+		t.Error("the edit went unseen")
+	}
+}

@@ -35,6 +35,8 @@ export interface MoveInput {
   from: Record<string, string>;
   // The question each card showed then, '' for none.
   shown: Record<string, string>;
+  // The version each card without a current file showed.
+  version: Record<string, string>;
   force?: boolean;
   [field: string]: unknown;
 }
@@ -139,6 +141,11 @@ export function retries(
   return [...groups.values()];
 }
 
+// A refusal kept over a re-read that found another version lists the rules of a
+// ticket that is gone: no override of it, the next press lists them anew.
+export const reread = (r: MoveResult, before?: string, now?: string): MoveResult =>
+  before === now || !r.refusal ? r : { ...r, refusal: { ...r.refusal, force_allowed: false } };
+
 export const worthTelling = (results: MoveResult[], pushError = '') =>
   !!pushError || results.some((r) => r.refusal || r.error || r.trim_error || r.fetch_error || r.not_queued);
 
@@ -165,3 +172,7 @@ export function movedText(results: MoveResult[], lane: string, name: (id: string
   if (moved.length) return `${what} moved to ${lane}`;
   return `${what} ${list.length === 1 ? 'is' : 'are'} already in ${lane}`;
 }
+
+// The refusals a newer read gets past: the ticket was written since, or lost
+// its current file. A gate refusal wrote nothing and keeps the version.
+export const rereads = (results: MoveResult[]) => results.filter((r) => r.status === 409 && !r.elsewhere && !r.refusal).map((r) => r.id);

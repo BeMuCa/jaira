@@ -332,9 +332,9 @@ test('a retry whose request fails as a whole keeps the field, its text, Retry an
 });
 
 // A teammate wrote the ticket and this clone fetched: the file is older than
-// its ref. The note is nowhere but in the dialog. The retry is the bulk route,
-// which names no version, so it writes no such ticket.
-test('a retry on a file older than its ref keeps the note until the pull', async (t) => {
+// its ref. The note is nowhere but in the dialog. The drag saw a current file
+// and named no version, so the first retry is refused and the next one lands.
+test('a retry on a file older than its ref keeps the note and lands on the next press', async (t) => {
   const bare = join(root, 'origin.git');
   run('git', 'init', '-q', '--bare', bare);
   run('git', 'remote', 'add', 'origin', bare);
@@ -354,10 +354,11 @@ test('a retry on a file older than its ref keeps the note until the pull', async
   await button('Move it').click();
   await dialog().getByText('read it again').waitFor();
   assert.equal(await note.inputValue(), 'a long note');
-  jaira('pull', id);
+  const old = readFileSync(file(id), 'utf8');
   await button('Move it').click();
   await onDisk(id, 'todo');
-  assert.match(readFileSync(file(id), 'utf8'), /a long note/);
+  assert.match(run('git', 'show', `refs/jaira/tickets/${id}:${id}.md`), /a long note/);
+  assert.equal(readFileSync(file(id), 'utf8'), old);
 });
 
 test('in a bulk retry one ticket is rejected for its text while the other moves', async () => {
@@ -5417,7 +5418,7 @@ test('File away stays on the thin last lane when Needs me hides all its cards', 
   await page.keyboard.press('h');
 });
 
-test('a card says pull, read-only and unsent, and leaves the panel its other facts', async () => {
+test('a card says old file, on ref and unsent, and leaves the panel its other facts', async () => {
   await home();
   const id = ticket('facts on a card');
   await page.route('**/api/repos/*/board?*', async (r) => {
@@ -5429,9 +5430,8 @@ test('a card says pull, read-only and unsent, and leaves the panel its other fac
     await r.fulfill({ response: res, json: { ...json, unsent: [id] } });
   });
   await page.reload();
-  for (const badge of ['Pull', 'Read-only', 'Unsent']) await card(id).getByText(badge, { exact: true }).waitFor();
+  for (const badge of ['Old file', 'On ref', 'Unsent']) await card(id).getByText(badge, { exact: true }).waitFor();
   assert.doesNotMatch(await card(id).innerText(), /somebody|some-model|some-epic|Plan \d|✓/);
-  assert.equal(await card(id).getAttribute('draggable'), 'false');
 });
 
 test('nothing was asked of any other host', () => assert.deepEqual([...hosts], ['127.0.0.1']));
@@ -6337,8 +6337,8 @@ async function decidingBoard(t: TestContext) {
     await openPanel(id);
     assert.equal(await panel().getByText('jaira pull').count(), 0);
   };
-  // Another clone writes a note on the ticket and sends it.
-  const teammate = (id: string, note: string) => {
+  // Another clone writes text on the ticket, as a note unless told, and sends it.
+  const teammate = (id: string, text: string, write = ['note', id]) => {
     const other = join(root, `other-${++remotes}`);
     // A home of its own, or the server lists the clone as a repository.
     const theirs = { ...env, HOME: `${other}-home`, JAIRA_HOME: join(`${other}-home`, '.jaira') };
@@ -6350,11 +6350,97 @@ async function decidingBoard(t: TestContext) {
     there(bin, 'init');
     there(bin, 'fetch');
     there(bin, 'pull', id);
-    there(bin, 'note', id, note);
+    there(bin, ...write, text);
   };
   return { lies, open, teammate, bare };
 }
 let remotes = 0;
+
+test('a card on its ref or behind it is dragged, moved, bulk moved and claimed like any other', async (t) => {
+  const b = await decidingBoard(t);
+  const make = (place: 'ref' | 'behind' | 'file', title: string) => {
+    const id = ticket(title, 'backlog');
+    jaira('pull', id);
+    const path = file(id);
+    const before = readFileSync(path, 'utf8').replace(/^updated-at: .*\n/m, '').replace(/\n---\n/, '\nupdated-at: 2000-01-01T00:00:00Z\n---\n');
+    jaira('move', id, '--to', 'todo');
+    if (place === 'ref') rmSync(path);
+    else if (place === 'behind') writeFileSync(path, before);
+    const held = () => readdirSync(join(repo, '.jaira', 'tickets')).filter((f) => f.startsWith(id)).map((f) => readFileSync(join(repo, '.jaira', 'tickets', f), 'utf8'));
+    const was = held();
+    return { id, untouched: () => assert.deepEqual(held(), was, `${place}: the file here changed`) };
+  };
+  const onRef = make('ref', 'dragged on its ref');
+  const behind = make('behind', 'picked behind');
+  const changed = make('ref', 'changed meanwhile');
+  const plain = make('file', 'plain beside them');
+  await b.open(onRef.id);
+
+  // The panel: Claim, Release and Move.
+  await panel().getByRole('button', { name: 'Claim', exact: true }).click();
+  const claimed = () => run('git', 'show', `refs/jaira/tickets/${onRef.id}:${onRef.id}.md`).includes('web:e2e');
+  await until(claimed, 'never claimed');
+  await panel().getByRole('button', { name: 'Release', exact: true }).click();
+  await until(() => !claimed(), 'never released');
+  await panel().getByRole('button', { name: /^Move/ }).click();
+  await picker().getByRole('button', { name: 'Backlog', exact: true }).click();
+  await onDisk(onRef.id, 'backlog');
+  await page.keyboard.press('Escape');
+
+  await drag(onRef.id, 'todo');
+  await onDisk(onRef.id, 'todo');
+  await inLane(behind.id, 'todo');
+  await card(behind.id).getByRole('button').focus();
+  await page.keyboard.press('m');
+  await picker().getByRole('button', { name: 'Backlog', exact: true }).click();
+  await onDisk(behind.id, 'backlog');
+
+  // Another clone writes one of the cards while it is in the air.
+  for (const id of [onRef.id, changed.id, plain.id]) await pick(id);
+  await hold(changed.id, 'backlog');
+  b.teammate(changed.id, 'from elsewhere');
+  await page.mouse.up();
+  await dialog().getByText('read it again').waitFor();
+  await onDisk(onRef.id, 'backlog');
+  await onDisk(plain.id, 'backlog');
+  assert.equal(show(changed.id).status, 'todo');
+  await page.reload();
+  await drag(changed.id, 'backlog');
+  await onDisk(changed.id, 'backlog');
+  for (const c of [onRef, behind, changed]) c.untouched();
+});
+
+// The refusals on screen are of the ticket before another clone wrote it: no
+// override until the rules of what is there now have been listed.
+for (const bulk of [false, true]) test(`after "changed since" no override before the new rules are listed${bulk ? ', in a bulk move' : ''}`, async (t) => {
+  const b = await decidingBoard(t);
+  const changed = b.lies('ref', `ruled meanwhile ${bulk}`, 'signoff', { open: ['second'] });
+  const other = bulk ? b.lies('ref', 'ruled beside it', 'signoff', { open: ['second'] }) : null;
+  await b.open(changed.id);
+  await page.keyboard.press('Escape');
+  if (other) for (const id of [other.id, changed.id]) await pick(id);
+  await drag(changed.id, 'done');
+  await button('Move anyway').waitFor();
+
+  b.teammate(changed.id, 'added elsewhere', ['dod', changed.id, '--add']);
+  await button('Move anyway').click();
+  await override().click();
+  await dialog().getByText('read it again').waitFor();
+  // The card beside it was not written meanwhile: it is forced as asked.
+  if (other) await onDisk(other.id, 'done');
+  await until(() => button('Move it').isEnabled(), 'Move it never came back');
+  assert.equal(await button('Move anyway').count(), 0);
+  await page.keyboard.press('f');
+  assert.equal(await override().count(), 0);
+  assert.equal(show(changed.id).status, 'signoff');
+
+  await button('Move it').click();
+  await dialog().getByText('added elsewhere').waitFor();
+  await button('Move anyway').click();
+  await override().click();
+  await onDisk(changed.id, 'done');
+  changed.untouched();
+});
 
 for (const place of ['ref', 'behind'] as const) {
   test(`accept, give back and answer a ticket that lies ${place}`, async (t) => {

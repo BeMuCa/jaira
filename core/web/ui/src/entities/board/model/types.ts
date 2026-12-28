@@ -49,6 +49,8 @@ export interface BoardTicket {
   ready?: boolean;
   'on-ref-only'?: boolean;
   'behind-ref'?: boolean;
+  // Set on a card without a current file: a move of it names it.
+  version?: string;
   card?: CardInfo;
   // The day a logbook card was filed, 'YYYY-MM-DD'.
   filed?: string;

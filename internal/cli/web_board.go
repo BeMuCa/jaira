@@ -194,6 +194,11 @@ func (w *webSource) Board(name, q string) (*web.Board, error) {
 		j := ticketJSONAs(t, set, who)
 		j["card"] = flags(t)
 		j["epics"] = epicsOf(epics, t.ID)
+		// What a move of such a card names: it is written on its ref, and only
+		// on the state the card shows.
+		if t.ReadOnly || t.BehindRef {
+			j["version"] = t.Version()
+		}
 		b.Tickets[t.Status] = append(b.Tickets[t.Status], j)
 	}
 	b.ToFile = lane.ReadyToFile(set, mine)
@@ -314,7 +319,13 @@ func (w *webSource) Scan() (web.Scanned, error) {
 	}
 	h := sha256.New()
 	for _, t := range all {
-		fmt.Fprintf(h, "%s|%s|%s|%s|%t|%t\n", t.ID, t.Board, t.Status, ticket.FormatStamp(t.UpdatedAt), t.ReadOnly, t.BehindRef)
+		version := ""
+		// The card of a ticket on its ref carries the version, which a hand edit
+		// somebody sent changes while updated_at stays.
+		if t.ReadOnly || t.BehindRef {
+			version = t.Version()
+		}
+		fmt.Fprintf(h, "%s|%s|%s|%s|%t|%t|%s\n", t.ID, t.Board, t.Status, ticket.FormatStamp(t.UpdatedAt), t.ReadOnly, t.BehindRef, version)
 	}
 	// What the clock and a process decide, which no file announces: an agent's
 	// ring going out, and the day a logbook card leaves its window.

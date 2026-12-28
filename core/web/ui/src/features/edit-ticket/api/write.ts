@@ -10,11 +10,13 @@ export type Answer = FullTicket & Recorded & { push_error?: string; not_queued?:
 const ticketPath = (repo: string, id: string, path: string) => repoApi(repo, `/tickets/${encodeURIComponent(id)}${path}`);
 
 // The writes that change a ticket a decision can still be taken on.
-const EDITS = /^\/(dod|tags|claim|release)\b/;
+const EDITS = /^\/(dod|tags)\b/;
+// The writes that answer what they were applied to: on a ref they fetch first.
+const NOTED = /^\/(notes|claim|release)$/;
 
 export async function send(repo: string, id: string, method: string, path: string, body?: unknown) {
-  // A note fetches before it writes on a ref, so only its answer knows what it
-  // was applied to (noted). A milestone write leaves the ticket as it is.
+  // A note, claim or release fetches before it writes on a ref, so only its
+  // answer knows what it was applied to (noted). A milestone write leaves the ticket as it is.
   // shortcut: the other writes that name no version change a current file only
   // and are preceded by a read, so another writer's change in the milliseconds
   // between passes as ours; answer them as a note is if that bites.
@@ -22,7 +24,7 @@ export async function send(repo: string, id: string, method: string, path: strin
     ?? (EDITS.test(path) ? await fetchFull(repo, id).then((t) => t.version, () => undefined) : undefined);
   const t = await noted(repo, () => request<Answer>(ticketPath(repo, id, path), { method, body: body === undefined ? undefined : JSON.stringify(body) }),
     path === '/milestones' ? id : undefined);
-  const step = path === '/notes' ? t.noted : before && t.version ? { from: before, to: t.version } : undefined;
+  const step = NOTED.test(path) ? t.noted : before && t.version ? { from: before, to: t.version } : undefined;
   if (step && t.id === id) wrote(repo, id, step.from, step.to);
   return t;
 }

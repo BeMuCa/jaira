@@ -381,7 +381,7 @@ func TestWebAcceptTakesConfirmOnlyWithAVersionAndNoBulk(t *testing.T) {
 	if d.held() != before {
 		t.Error("something was written")
 	}
-	if _, err := webSrc(t, d.ada).MoveMany([]string{d.id}, web.MoveInput{To: "done", Confirm: []web.Confirm{{N: 2}}}, nil, nil); err == nil {
+	if _, err := webSrc(t, d.ada).MoveMany([]string{d.id}, web.MoveInput{To: "done", Confirm: []web.Confirm{{N: 2}}}, nil, nil, nil); err == nil {
 		t.Error("a bulk move took a confirm")
 	}
 }
@@ -413,9 +413,10 @@ func codeSays(vs gate.Violations, code string) string {
 	return ""
 }
 
-// A card of a ticket with no current file here cannot be dragged, so no refusal
-// sends the person to drag it, or to the panel's fields, without a pull first.
-func TestWebRefusalsOfACardThatCannotBeDragged(t *testing.T) {
+// A card of a ticket with no current file here is dragged like any other: a
+// refusal names the drag as it is, and a pull only before a command that writes
+// the file.
+func TestWebRefusalsOfACardWithoutACurrentFile(t *testing.T) {
 	tk := &ticket.Ticket{ID: "01M7WWZWSDHK37DGGHJFDF0YD6", Status: "in-progress"}
 	const or = " — or, as the person deciding, pass --force"
 	in := gate.Violations{
@@ -425,16 +426,22 @@ func TestWebRefusalsOfACardThatCannotBeDragged(t *testing.T) {
 		{Code: gate.CodeVerdictSendBack, Message: "x" + or},
 		{Code: gate.CodeNeedsBughunt, Message: "x" + or},
 		{Code: gate.CodeHuntUncommitted, Message: "x" + or},
+		{Code: gate.CodeStepNotChosen, Message: "tick the option with 'jaira dod DF0YD6 --option x'"},
 	}
 	for theirs, pull := range map[bool]string{false: "'jaira pull DF0YD6'", true: "'jaira pull DF0YD6 --steal'"} {
 		for _, owed := range []*gitrepo.Repo{nil, {Dir: "/x", Revs: []string{"--remotes"}}, {Dir: "/trees/own"}} {
 			for _, v := range pageWords(in, &lane.Set{}, tk, pageAt{onRef: true, theirs: theirs, served: "/x", owed: owed}) {
-				if !strings.Contains(v.Message, pull+", then drag the card there") {
-					t.Errorf("%s: %s", v.Code, v.Message)
+				want, pulls := "drag the card there and press Move anyway", 0
+				switch v.Code {
+				case gate.CodeNeedsReason:
+					want = "give the reason when you move it"
+				case gate.CodeNeedsSignal:
+					want, pulls = pull+", then 'jaira dod DF0YD6 --add <criterion>'), or drag the card there and press Move anyway", 1
+				case gate.CodeStepNotChosen:
+					want, pulls = pull+", then 'jaira dod DF0YD6 --option x'", 1
 				}
-				// Nothing but that names a drag, or a field the read-only panel lacks.
-				rest := strings.ReplaceAll(v.Message, pull+", then drag the card there", "")
-				if regexp.MustCompile(`drag|waiting-on|Add one in the panel|--force|--reason`).MatchString(rest) {
+				if !strings.Contains(v.Message, want) || strings.Count(v.Message, "jaira pull") != pulls ||
+					regexp.MustCompile(`waiting-on|Add one in the panel|--force|--reason`).MatchString(v.Message) {
 					t.Errorf("%s: %s", v.Code, v.Message)
 				}
 			}
@@ -442,25 +449,41 @@ func TestWebRefusalsOfACardThatCannotBeDragged(t *testing.T) {
 	}
 }
 
-// The steps those words name do work. A ticket only on its ref that somebody
-// else holds takes --steal; a file older than the ref is brought up to it by a
-// plain pull. Then the card can be moved with force.
-func TestWebRefusalStepsWorkOnACardThatCannotBeDragged(t *testing.T) {
+// A blocked card on its ref takes the reason with the move, as the words say.
+func TestWebRefusedCardWithoutACurrentFileTakesTheReason(t *testing.T) {
+	d := newDecidable(t, "ref", "in-progress", "ada", false)
+	press := func(more string) (int, map[string]any) {
+		return d.b.call("POST", "/"+d.id+"/move", `{"to":"blocked","from":"in-progress","version":`+quote(d.shown()["version"].(string))+more+`}`)
+	}
+	code, ans := press("")
+	if said := fmt.Sprint(ans["refused"]); code != 409 || !strings.Contains(said, "give the reason when you move it") || strings.Contains(said, "jaira pull") {
+		t.Fatalf("%d %s", code, said)
+	}
+	if code, ans = press(`,"reason":"a key"`); code != 200 {
+		t.Fatalf("%d %v", code, ans)
+	}
+	d.untouched()
+}
+
+// What a refusal still names a pull for does need one, and works after it: a
+// ticket only on its ref that somebody else holds takes --steal, a file older
+// than the ref a plain pull.
+func TestWebRefusalPullStepsWork(t *testing.T) {
 	for place, steps := range map[string][]string{"ref": {"pull", "--steal"}, "behind": {"pull"}} {
 		t.Run(place, func(t *testing.T) {
 			d := newDecidable(t, place, "signoff", "grace", false)
+			add := []string{"dod", d.id, "--add", "another"}
+			if out, err := runAndSend(t, d.ada, add...); err == nil {
+				t.Fatalf("dod without a pull: %s", out)
+			}
 			if out, err := runAndSend(t, d.ada, "pull", d.id); (err == nil) != (place == "behind") {
 				t.Fatalf("plain pull: %v\n%s", err, out)
 			}
-			if out, err := runAndSend(t, d.ada, append(steps, d.id)...); err != nil {
-				t.Fatalf("%v: %v\n%s", steps, err, out)
+			for _, args := range [][]string{append(steps, d.id), add} {
+				if out, err := runAndSend(t, d.ada, args...); err != nil {
+					t.Fatalf("%v: %v\n%s", args, err, out)
+				}
 			}
-			got := d.shown()
-			if got["on-ref-only"] != false || got["behind-ref"] != false {
-				t.Fatalf("still not draggable: %v %v", got["on-ref-only"], got["behind-ref"])
-			}
-			d.b.want(200, "POST", "/"+d.id+"/move",
-				`{"to":"done","from":"signoff","shown":"","force":true,"version":`+quote(got["version"].(string))+`}`)
 		})
 	}
 }
