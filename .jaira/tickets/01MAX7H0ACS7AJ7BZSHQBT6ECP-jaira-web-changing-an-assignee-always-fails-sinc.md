@@ -1,7 +1,7 @@
 ---
 id: 01MAX7H0ACS7AJ7BZSHQBT6ECP
 title: "jaira web: changing an assignee always fails since boards can be chosen"
-status: critique
+status: testing
 ready: true
 creator: alex
 goal: "The assignee of a ticket can be changed in 'jaira web' again, on the computer and on an unlocked device."
@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T02:26:29Z
-updated-at: 2026-12-28T02:36:29Z
+updated-at: 2026-12-28T02:38:06Z
 assignee: alex
 assigned-by: alex
 updated-by: alex
@@ -27,6 +27,8 @@ outcome-what: AssigneeSelect asks GET /api/form for board default instead of und
 outcome-why: "since R20N86 fetchForm needs a board and this caller gave none, so the field showed an error; the build reads no types, so nothing noticed"
 outcome-resolves: "DoD 1: seen in a browser on two boards; DoD 2: the check exits 1 on the old call; DoD 3: note written. Checked: error paths (check fails when svelte-check does not finish), unusual input (second board), permissions (locked device reads without error), concurrency: nothing new"
 executed-by: opus-5-6 medium
+review-summary: none
+review-gaps: "check.mjs: one command string instead of an argument list through a shell, dropped a guard for a state that cannot occur. Searched for a second caller without a board and for another type check: none. Left alone: the type errors in core/mod"
 ---
 
 # jaira web: changing an assignee always fails since boards can be chosen
@@ -59,3 +61,5 @@ executed-by: opus-5-6 medium
 - **2026-12-28 02:36 · alex** — Why 'default' and not the ticket's board or '': the field reads only the people, which are the same on every board; '' goes through the ticket template and a ticket's own board may be gone, both can answer 400. svelte-check cannot leave imported files out, and core/mod has 9 type errors of its own under this tsconfig (one real-looking: texts.ts:328 has a key twice), so check.mjs drops what it finds there. vite.config.ts left the tsconfig: it needs @types/node.
 - **2026-12-28 02:36 · alex** — Not tested: the write from an unlocked device. 'jaira web device add' refuses an agent's shell on purpose, so no device was registered. Seen: the locked page through --allow-host gets the form (200) and shows no error. The device uses the same component and the same call.
 - **2026-12-28 02:36 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 02:36 · alex** — worked: critique on critique opus-5-6 medium (by jaira move)
+- **2026-12-28 02:38 · alex** — worked: optimize on opus-5-6 medium (by jaira move)
