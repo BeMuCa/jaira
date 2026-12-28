@@ -20,7 +20,7 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-12-28T05:19:27Z
+updated-at: 2026-12-28T05:19:31Z
 updated-by: Berk
 claimed-by: merge-ya7kw7
 claimed-at: 2026-12-28T04:47:25Z
@@ -84,7 +84,7 @@ given-back: 0 before round 8
 - [x] Every move that stamps handovers-seen tells whoever drives it: CLI on stderr and in move --json (new_handovers); TUI moves do not stamp; Test
   proof: core/move/move.go:189 ShowHandovers; internal/cli/flow.go:263 new_handovers; tests TestMoveStampsHandoversSeenOnlyWhereTheyAreShown, TestHandoverReachesTheReceiversLaneAndAChangeIsSeen
 - [x] A handover is never dropped for its sender: on disk, filed away or only on its ref it is known; deleted, unreadable or a forged id it stays listed with known=false and a visible 'unverified'; only a self-handover is left out; a receiver only on its ref is written to there, as every write is since J1ZPNG; what a reader gets of any handover, hand-written ones included, is one line with no control character, no bidi embedding/override/isolate control and no leading BOM in its text or author (move stderr, both lane-input forms), while other format characters (emoji ZWJ, soft hyphen) stay; parametrised Test
-  proof: core/ticket/handover.go:93 134 Handovers cleans text and author via :61 HandoverLine; :116 Store.Senders; internal/cli/flow.go:932 unverified; internal/cli/resume.go:122 pull line; tests TestHandoverReadersGetNoControlOrBidiCharacters, TestHandoverKeepsOrdinaryFormatCharacters, TestSendersMarksButNeverDrops, TestHandoverLineDropsALeadingBOM; remote scratch board
+  proof: core/ticket/handover.go Handovers cleans text and author via HandoverLine, Store.Senders; internal/cli/flow.go unverified; internal/cli/resume.go newTellCmd writes through Mutate; tests TestHandoverReachesATicketThatIsOnlyOnItsRef, TestHandoverReadersGetNoControlOrBidiCharacters, TestHandoverKeepsOrdinaryFormatCharacters, TestSendersMarksButNeverDrops, TestHandoverLineDropsALeadingBOM
 - [x] A handover that reaches the ticket after a move, whatever its time, counts as new; what a move had in front of it does not. Two clones' handovers-seen lists merge as a union; an old time value means all new, no error
   proof: TestHandoverThatArrivesAfterAMoveIsNew, TestTwoClonesMovingOneReceiverKeepBothSeen (internal/cli/tell_test.go); TestStampHandoversSeenGoesByHandover (core/ticket); TestHandoversSeenUnites (core/merge)
 
