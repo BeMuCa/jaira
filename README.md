@@ -233,6 +233,10 @@ lanes and lists what changed since the version that last ran there. Commit
 that section along with your next change, or leave it — it is only the agents'
 copy of the rules.
 
+It also merges into the tickets what only a ticket file holds — a change typed
+into it, or written by an older jaira — in every worktree of the clone. Each such
+file is copied first, and the copy is named.
+
 That is all a plain `jaira update` writes. Right after the jaira-section line it
 prints a line for each part that is behind — roles, lanes — naming the switch
 that brings it up:

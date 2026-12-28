@@ -84,8 +84,8 @@ func (y *Syncer) writeLocal(id string, content []byte, was gitref.Local, known b
 }
 
 // putLocal is writeLocal that says gitref.ErrMoved when somebody else wrote first.
-func (y *Syncer) putLocal(id string, content []byte, was gitref.Local, known bool) error {
-	_, err := y.Repo.WriteLocal(id, content, was, baseOf(was, known))
+func (y *Syncer) putLocal(id string, content []byte, was gitref.Local, known bool, beside ...string) error {
+	_, err := y.Repo.WriteLocal(id, content, was, baseOf(was, known), beside...)
 	if !errors.Is(err, gitref.ErrMoved) {
 		return err
 	}
@@ -95,7 +95,7 @@ func (y *Syncer) putLocal(id string, content []byte, was gitref.Local, known boo
 	}
 	if on := was.Newest(); now.Tip == "" && y.Repo.Contains(now.Confirmed, on) {
 		// What this write was made on has been sent in the meantime.
-		_, err = y.Repo.WriteLocal(id, content, gitref.Local{Confirmed: on, Base: now.Base}, on)
+		_, err = y.Repo.WriteLocal(id, content, gitref.Local{Confirmed: on, Base: now.Base}, on, beside...)
 	}
 	return err
 }

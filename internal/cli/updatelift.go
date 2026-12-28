@@ -1,0 +1,91 @@
+package cli
+
+import (
+	"errors"
+	"fmt"
+	"strings"
+
+	"github.com/BeMuCa/jaira/core/gitref"
+	"github.com/BeMuCa/jaira/core/refsync"
+	"github.com/BeMuCa/jaira/core/ticket"
+)
+
+// ticketLift is what 'jaira update' did with the ticket files of every checkout of
+// this clone, or would do.
+type ticketLift struct {
+	files []refsync.Lifted
+	// offline says the remote was not reached, so nothing was looked at.
+	offline bool
+	err     error
+}
+
+// liftTickets brings what only a ticket file holds onto the ticket's ref. What
+// waits to be sent goes out first: a file is judged against what became of it.
+func liftTickets(s *ticket.Store, dry bool) (l ticketLift) {
+	if refs.Usable() != nil {
+		return l
+	}
+	if !dry {
+		reports, others, err := refs.FlushAll()
+		printReports(reports)
+		warnOtherTrees(others)
+		if err != nil {
+			l.err = err
+			return l
+		}
+	}
+	var roots []string
+	for _, w := range worktrees(s.Root) {
+		roots = append(roots, w.dir)
+	}
+	l.files, l.err = refs.Lift(roots, dry)
+	if errors.Is(l.err, gitref.ErrOffline) {
+		l.offline, l.err = true, nil
+	}
+	return l
+}
+
+// failure is what the command ends with when a file could not be brought in.
+func (l ticketLift) failure() error {
+	if l.err == nil {
+		return nil
+	}
+	return fail(ExitError, "tickets_failed", "not every ticket file could be compared with its ref, and those are unchanged: %v", l.err)
+}
+
+func (l ticketLift) json(m map[string]any) map[string]any {
+	if l.files == nil {
+		l.files = []refsync.Lifted{}
+	}
+	m["tickets"] = l.files
+	if l.offline {
+		m["tickets_offline"] = true
+	}
+	return m
+}
+
+func (l ticketLift) lines(dry bool) string {
+	var b strings.Builder
+	for _, f := range l.files {
+		h := ticket.Handle(f.ID)
+		switch {
+		case f.Action == refsync.LiftCreated && dry:
+			fmt.Fprintf(&b, "Would put %s on a ref, it has none: %s\n", h, f.Path)
+		case f.Action == refsync.LiftCreated:
+			fmt.Fprintf(&b, "Put %s on a ref, it had none: %s\n", h, f.Path)
+		case f.Action == refsync.LiftLeft:
+			fmt.Fprintf(&b, "Left %s alone, %s: %s\n", h, f.Why, f.Path)
+		case dry:
+			fmt.Fprintf(&b, "Would merge into %s what only its file has: %s\n", h, f.Path)
+		default:
+			fmt.Fprintf(&b, "Merged into %s what only its file had: %s\n  a copy of the file is kept in %s\n", h, f.Path, f.Kept)
+		}
+		if len(f.Beside) > 0 {
+			fmt.Fprintf(&b, "  changed in the file and on the ref: %s; a note on the ticket has the value that does not stand\n", strings.Join(f.Beside, ", "))
+		}
+	}
+	if l.offline {
+		b.WriteString("The ticket files were not compared with their refs: the remote was not reached. Run 'jaira update' again once it is.\n")
+	}
+	return b.String()
+}

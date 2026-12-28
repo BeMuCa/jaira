@@ -1187,6 +1187,61 @@ func (r *Repo) Landed(id string, branches []string) string {
 	return ""
 }
 
+// TakenOff says how git's history shows that a ticket without a ref once left the
+// board, "" when it does not: filed away on any branch, in a snapshot of the board,
+// which holds nothing but tickets that had a ref, or its file removed by a commit.
+func (r *Repo) TakenOff(id string) (string, error) {
+	log := func(args ...string) ([]string, error) {
+		out, err := r.value(append([]string{"log", "--format=%H", "--no-renames", "--branches", "--remotes"}, args...)...)
+		return strings.Fields(out), err
+	}
+	filed, err := log("-1", "--", ".jaira/logbook/*/"+id+"*", ".jaira/archive/"+id+"*")
+	if err != nil {
+		return "", err
+	}
+	if len(filed) > 0 {
+		return "filed away in commit " + filed[0][:10], nil
+	}
+	snap, err := log("-1", "--", ":(top)board/"+id+".md") // snapshot.Dir
+	if err != nil {
+		return "", err
+	}
+	if len(snap) > 0 {
+		return "it had a ref, as the board's snapshot shows, and has none now", nil
+	}
+	removed, err := log("--diff-filter=D", "--", ".jaira/tickets/"+id+"*")
+	if err != nil {
+		return "", err
+	}
+	for _, c := range removed {
+		// A new title gives the file a new name in the same commit.
+		out, err := r.value("ls-tree", "-r", "--name-only", c, "--", ".jaira/tickets/")
+		if err != nil {
+			return "", err
+		}
+		if !strings.Contains(out, id) {
+			return "its file was removed in commit " + c[:10], nil
+		}
+	}
+	return "", nil
+}
+
+// FetchBranches brings the remote's branches up to date here, as 'git fetch' does.
+func (r *Repo) FetchBranches() error {
+	_, errb, err := r.run("", "fetch", "--quiet", r.remote(), "+refs/heads/*:refs/remotes/"+r.remote()+"/*")
+	if err != nil && !errors.Is(err, ErrNoGit) {
+		return classify(errb, err)
+	}
+	return err
+}
+
+// Committed reports whether the commit checked out here holds exactly this content
+// at path, seen from Dir.
+func (r *Repo) Committed(path string, content []byte) bool {
+	want, _, err := r.run(string(content), "hash-object", "--stdin")
+	return err == nil && strings.TrimSpace(want) == r.Rev("HEAD:./"+path)
+}
+
 // fetchTries bounds how often a fetch that met another one is redone.
 const fetchTries = 5
 

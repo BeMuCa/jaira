@@ -200,6 +200,14 @@ On a board shared by an older jaira, whose .gitignore still keeps the lane files
 out of git, it says so and names 'jaira share', which publishes them. Where the
 lanes are committed, it names the lane files here that are not.
 
+A ticket lives on its git ref, and the file under .jaira/tickets/ is a copy.
+update looks at the ticket files of every checkout of this clone and merges what
+only a file holds - a change made by hand, or by an older jaira - into the
+ticket on its ref, field by field. It keeps a copy of the file first and names
+it. Where both had changed the same thing, a note on the ticket has the value
+that does not stand. A ticket that has no ref gets one, unless something shows
+that it was filed away or deleted: then update names it and leaves it alone.
+
 --roles brings the roles, the cockpit mod and the jaira skill up to date in every
 skills directory that already holds the roles: this repository's and your
 personal one. Outside a board it does the personal one only. --lanes replaces
@@ -209,9 +217,8 @@ rewrites the jaira section where it stands, unless it was given --dry-run.
 A file you edited — one that is no version jaira ever shipped — is never
 replaced: it is named, and the command exits 3. An edited lane is named only
 when jaira ships a newer version than the one it was made from, with the
-'jaira lanes diff' that shows what is new. Without --roles or --lanes only
-the jaira section is written, as before, and it says when roles or lanes are
-behind.
+'jaira lanes diff' that shows what is new. Without --roles or --lanes
+neither is written, and it says when roles or lanes are behind.
 
 --dry-run says what would be written and what would be left alone, and writes
 nothing — not even the version stamp. With --lanes the preview of the jaira
@@ -296,6 +303,12 @@ installed.`,
 			}
 			msTracked := milestonesTracked(s.Root)
 			lanesHidden, lanesExtra := lanesStillIgnored(s), uncommittedLanes(s)
+			lifted := liftTickets(s, setup.dry)
+			defer func() {
+				if err == nil {
+					err = lifted.failure()
+				}
+			}()
 			// Stamp last: if the note had failed, the board would not actually
 			// be prepared by this version, and must not claim to be.
 			if !setup.dry {
@@ -306,7 +319,7 @@ installed.`,
 
 			w := cmd.OutOrStdout()
 			if g.jsonOut {
-				return emit(w, setup.json(map[string]any{
+				return emit(w, setup.json(lifted.json(map[string]any{
 					"root": s.Root, "version": release.Current, "previous": previous,
 					"agent_notes":  notesWritten,
 					"ignore_moved": ignore.moved, "ignore_added": ignore.added, "ignore_unknown": ignore.unknown,
@@ -314,7 +327,7 @@ installed.`,
 					"milestones_ignored":   msIgnored, "milestones_tracked": msTracked,
 					"lanes_ignored": lanesHidden, "lanes_uncommitted": lanesExtra,
 					"notes": entriesJSON(notes),
-				}))
+				})))
 			}
 
 			if setup.lanes {
@@ -330,6 +343,7 @@ installed.`,
 				fmt.Fprint(w, ignore.line(s.Root, true))
 				fmt.Fprint(w, milestonesLine(msIgnored, msTracked, true))
 				fmt.Fprint(w, lanesIgnoredLine(lanesHidden)+uncommittedLanesLine(lanesExtra))
+				fmt.Fprint(w, lifted.lines(true))
 				fmt.Fprint(w, hintLines(s.Root, setup.roles, setup.lanes))
 				fmt.Fprintln(w, "nothing was written (--dry-run)")
 				return nil
@@ -344,6 +358,7 @@ installed.`,
 			fmt.Fprint(w, ignore.line(s.Root, false))
 			fmt.Fprint(w, milestonesLine(msIgnored, msTracked, false))
 			fmt.Fprint(w, lanesIgnoredLine(lanesHidden)+uncommittedLanesLine(lanesExtra))
+			fmt.Fprint(w, lifted.lines(false))
 			fmt.Fprint(w, hintLines(s.Root, setup.roles, setup.lanes))
 			if len(notes) == 0 {
 				fmt.Fprintf(w, "\nNothing has changed since the version that last set this board up.\n")

@@ -281,7 +281,11 @@ func (y *Syncer) record(id string, content []byte, filed bool) error {
 // The ref comes first and has to take the write: there is no file that would hold
 // it. A process that dies before the queue entry is there loses nothing, a state
 // without one is sent as well (sendOrphans).
-func (y *Syncer) RecordRef(id string, content []byte) error {
+func (y *Syncer) RecordRef(id string, content []byte) error { return y.recordRef(id, content) }
+
+// recordRef is RecordRef; beside are the states content was made from beside the
+// ref's own.
+func (y *Syncer) recordRef(id string, content []byte, beside ...string) error {
 	content = toLF(content)
 	j, err := y.judge(id)
 	if err != nil {
@@ -289,7 +293,7 @@ func (y *Syncer) RecordRef(id string, content []byte) error {
 	}
 	e, waits := y.Box.Pending(id)
 	known := !waits || e.Lease == ""
-	if err := y.putLocal(id, content, j.refs, known); errors.Is(err, gitref.ErrMoved) {
+	if err := y.putLocal(id, content, j.refs, known, beside...); errors.Is(err, gitref.ErrMoved) {
 		return ticket.ErrMoved
 	} else if err != nil {
 		return err
