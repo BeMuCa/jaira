@@ -3,11 +3,13 @@
   import { boardIn } from '@/entities/board';
   import { fetchProjects, projectIn, withProject, type Project, type Projects } from '@/entities/project';
   import { fetchUnread } from '@/entities/message';
+  import { goLive, live, onChange } from '@/entities/sync';
   import { ChooseName } from '@/features/choose-name';
   import { MessagesPage } from '@/pages/messages';
   import { ReviewPage } from '@/pages/review';
   import { WaitingPage } from '@/pages/waiting';
   import { useProject } from '@/shared/api';
+  import { clock } from '@/shared/lib';
   import { Frame, pageOf, type Counted } from '@/widgets/frame';
 
   const REFRESH_MS = 60_000;
@@ -35,13 +37,17 @@
 
   const current = $derived(known?.projects.find((p) => p.key === key));
 
+  let loads = 0;
   async function load() {
+    const n = ++loads;
     try {
-      known = await fetchProjects();
+      const got = await fetchProjects();
+      if (n !== loads) return;
+      known = got;
       if (counted && Date.now() - counted.at > COUNTED_MS) counted = undefined;
       error = '';
     } catch (e) {
-      error = (e as Error).message;
+      if (n === loads) error = (e as Error).message;
       return;
     }
     if (key === '' && known.start !== '') {
@@ -57,10 +63,14 @@
     if (shown && page !== 'messages') unread = await fetchUnread().then((u) => u.unread, () => undefined);
   }
 
+  onChange(load);
+  $effect(() => { if (shown) return goLive(); });
+
   onMount(() => {
     void load();
-    const t = setInterval(load, REFRESH_MS);
-    const back = () => { if (document.visibilityState === 'visible') void load(); };
+    // Once a project is shown, its connection says when to read.
+    const back = () => { if (!shown && document.visibilityState === 'visible') void load(); };
+    const t = setInterval(back, REFRESH_MS);
     const go = () => { page = pageOf(location.pathname, location.hash); };
     document.addEventListener('visibilitychange', back);
     addEventListener('hashchange', go);
@@ -83,6 +93,12 @@
     <p class="text-destructive mb-3" role="alert">{current.name} cannot be opened: {current.error}</p>
   {:else if known && key !== '' && !current}
     <p class="text-destructive mb-3" role="alert">jaira does not know the project {key} on this computer (any more). Choose another one, or run <code>jaira board</code> in its folder.</p>
+  {/if}
+  <!-- Not where the list above says why there is no answer. -->
+  {#if live.lostSince && current && !current.error}
+    <p class="border-destructive text-destructive bg-background sticky top-16 z-10 mb-3 rounded-lg border px-3 py-2 md:top-2" role="alert">
+      Offline: jaira web has not answered since {clock(live.lostSince)}. Is the command still running? What you see may be out of date; it is read again as soon as jaira web answers.
+    </p>
   {/if}
 
   <!-- 'jaira web' answers both addresses with this one build. -->
