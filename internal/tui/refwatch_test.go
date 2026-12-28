@@ -61,6 +61,14 @@ func watchedBoard(t *testing.T, initArgs ...string) (m *Model, main *ticket.Stor
 	return m, main
 }
 
+// needsReftable skips the test where git does not know that ref format yet.
+func needsReftable(t *testing.T) {
+	t.Helper()
+	if out, err := exec.Command("git", "init", "--quiet", "--ref-format=reftable", t.TempDir()).CombinedOutput(); err != nil {
+		t.Skipf("this git has no reftable: %s", out)
+	}
+}
+
 // workerMoves is a worker's move in the main working tree.
 func workerMoves(t *testing.T, s *ticket.Store, status string) {
 	t.Helper()
@@ -114,9 +122,7 @@ func TestRefMoveInAnotherWorktreeShowsByEvent(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			if len(c.init) > 0 {
-				if out, err := exec.Command("git", append([]string{"init", "--quiet"}, append(c.init, t.TempDir())...)...).CombinedOutput(); err != nil {
-					t.Skipf("this git has no such format: %s", out)
-				}
+				needsReftable(t)
 			}
 			m, main := watchedBoard(t, c.init...)
 			m.startWatching()
@@ -145,7 +151,16 @@ func TestRefMoveInAnotherWorktreeShowsByEvent(t *testing.T) {
 // What moves a branch or this checkout's HEAD is an event too: the open ticket's
 // diff and commit list come from there.
 func TestBranchAndHeadAreEvents(t *testing.T) {
-	m, main := watchedBoard(t)
+	t.Run("files", func(t *testing.T) { branchAndHeadAreEvents(t) })
+	t.Run("reftable", func(t *testing.T) {
+		needsReftable(t)
+		branchAndHeadAreEvents(t, "--ref-format=reftable")
+	})
+}
+
+func branchAndHeadAreEvents(t *testing.T, initArgs ...string) {
+	t.Helper()
+	m, main := watchedBoard(t, initArgs...)
 	run(t, m.store.Root, "git", "branch", "other")
 	m.startWatching()
 	if m.closer == nil {

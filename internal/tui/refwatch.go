@@ -41,6 +41,7 @@ func watchRefs(w *fsnotify.Watcher, common, own string) *refWatcher {
 	_ = w.Add(common)
 	if own != "" {
 		_ = w.Add(own)
+		r.add(filepath.Join(own, "reftable")) // a linked worktree's HEAD in that format
 	}
 	r.add(filepath.Join(common, "refs"))
 	r.add(filepath.Join(common, "reftable")) // where git keeps refs in that format
