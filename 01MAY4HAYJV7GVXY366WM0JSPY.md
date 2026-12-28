@@ -20,7 +20,10 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T10:53:28Z
-updated-at: 2026-12-28T10:53:28Z
+updated-at: 2026-12-28T10:53:49Z
+assignee: Berk
+assigned-by: Berk
+updated-by: Berk
 ---
 
 # Der Board-Benchmark liegt im Repo unter bench/, mit Anleitung, Bewertungsliste und Ergebnissen, und ein Kollege kann ihn starten
