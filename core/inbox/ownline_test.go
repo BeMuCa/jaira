@@ -80,6 +80,9 @@ func TestAnOwnComputerTakesTheSwitchAndTheOwnLine(t *testing.T) {
 			l.People = slices.DeleteFunc(l.People, func(p people.Person) bool { return p.Name == "grace" })
 			l.Find("eve").Aliases = []string{"grace"}
 		}, []string{"eve", "grace"}, "eve", true, nil, ErrNotOwnLine},
+		{"with her name, after hers had eve's, known without a key", func(l *people.List) {
+			l.People = []people.Person{{Name: "eve", Aliases: []string{"grace"}}}
+		}, []string{"eve", "grace"}, "eve", true, nil, ErrNotOwnLine},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			b := newMemBoard(t)
@@ -94,11 +97,40 @@ func TestAnOwnComputerTakesTheSwitchAndTheOwnLine(t *testing.T) {
 			if c.met {
 				receive(t, grace)
 			}
+			if strings.Contains(c.name, "after hers had eve's") {
+				grace.Me = []string{"grace", "eve"}
+				editList(t, grace, func(l *people.List) {
+					l.People = slices.DeleteFunc(l.People, func(p people.Person) bool { return p.Name == "eve" })
+					l.Find("grace").Aliases = []string{"eve"}
+				})
+				publish(t, grace)
+				receive(t, grace)
+				// Nor does the key of another computer of hers, or taking it back, make the name hers.
+				second := b.computer("second", "grace")
+				publish(t, second)
+				fetch(t, grace)
+				fp := fingerprintOf(t, second)
+				for _, name := range []string{"grace", "eve"} {
+					if done, err := grace.Confirm(name, fp, true, nil); err != nil || len(done.Against) != 0 {
+						t.Fatalf("confirm for %s: %+v, %v", name, done, err)
+					}
+				}
+				if _, others, err := grace.MyKeys(); err != nil || len(others) != 1 {
+					t.Fatalf("her other computers: %v, %v; want one", others, err)
+				}
+				if _, err := grace.Disown(fp); err != nil {
+					t.Fatal(err)
+				}
+			}
 			editList(t, grace, c.edit)
 			grace.Me = c.me
 			for range 2 { // her key goes onto the line the list calls hers, and is read there
 				publish(t, grace)
-				receive(t, grace)
+				for _, e := range receive(t, grace) {
+					if strings.Contains(e.Text, fingerprintOf(t, grace)) {
+						t.Errorf("told of this computer's own key: %+v", e)
+					}
+				}
 			}
 			next := b.computer("next", c.line)
 			publish(t, next)

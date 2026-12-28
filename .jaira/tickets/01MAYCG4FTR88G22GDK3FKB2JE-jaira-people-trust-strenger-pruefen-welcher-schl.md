@@ -17,7 +17,7 @@ related:
   - 01MAS4JM1N0HVYHB4WJKSA3BER
 commits: []
 created-at: 2026-12-28T13:12:38Z
-updated-at: 2026-12-28T14:03:31Z
+updated-at: 2026-12-28T14:17:57Z
 claimed-by: NVV6MG-3648188
 claimed-at: 2026-12-28T13:58:05Z
 updated-by: alex
@@ -25,23 +25,23 @@ outcome-what: "jaira people trust hat den Schalter --own fuer einen weiteren eig
 outcome-why: "Als eigenen Computer bestaetigt jaira nur, was die Person ausdruecklich so nennt."
 outcome-resolves: "Alle fuenf Punkte. Geprueft: gleichzeitige Schreiber (Verzeichnis unter Sperre), Fehlerwege (Ablehnung vor jedem Schreiben, Eintrag vor dem Verzeichnis), ungewoehnliche Namen, Rechte."
 executed-by: opus-5-6 medium
-review-summary: "Volles Review bei d4e97a450. 'jaira people trust' nimmt einen Schluessel nur noch mit --own als den eines weiteren eigenen Computers auf und unterschreibt nur dann; Schalter und Zeile muessen zusammenpassen, sonst Exit 3 und nichts wird gemerkt. Welche Zeile die eigene ist, bestimmen die Namen, die dieser Computer selbst haelt. Vor der Unterschrift steht, wen man bestaetigt. Schon geltende eigene Schluessel stehen einmal in der Inbox; neu nimmt 'jaira people distrust <fingerprint>' einen davon wieder heraus."
+review-summary: "Delta-Review ab d4e97a450. Der Schluessel dieses Computers wird nur noch auf der eigenen Zeile bei deren Namen gemerkt (publishKey, keysOf); damit bleibt die Entscheidung ueber die eigene Zeile nach dem Veroeffentlichen dieselbe, wenn die Liste einmal geaendert wurde. Der Test veroeffentlicht und liest dafuer in jedem Fall zweimal. people distrust nennt bei einem Fehler wieder die Ursache."
 review-gaps: |-
-  blocker: DoD 2 - core/inbox/trust.go:599 (publishKey): die Entscheidung, ob eine Zeile die eigene ist, muss nach dem Veroeffentlichen des eigenen Schluessels dieselbe bleiben wie davor; Test dafuer fehlt
+  blocker: DoD 2 - core/inbox/trust.go:246, :276-280 und :602 (accept, confirmOwn, publishKey): ein Name, den dieser Klon als fremd ohne Schluessel kennt, muss das auch bleiben, wenn die Liste ihn mehrmals aendert; Test mit zwei Aenderungen nacheinander fehlt
+  note: edge: core/inbox/trust.go:237 (keysOf) und box.go:291: der Schluessel dieses Computers auf einer Zeile, die nicht als eigene gilt, wird im Eingang als neuer Schluessel einer anderen Person gemeldet; ihn dort auslassen, mit Test
   note: edge: core/inbox/trust.go:284 (disown): distrust soll auch die Schluessel nennen, die mit dem herausgenommenen zusammenhaengen
-  note: edge: fix-now: internal/cli/people.go:352: errors.Unwrap liefert bei zwei %w nil, die Meldung zeigt <nil> statt der Ursache; err selbst ausgeben, mit Test
-test-verdict: "pass: at d4e97a450 the affected tests are green (RC=0): core/inbox, remote, identity, people, release, wintrap, remote-worker and shipped-version tests of core/role, message and key tests of core/refsync and internal/tui, 126 tests of internal/cli; go vet clean. DoD 1-5 verified. All three hunt findings fixed, each with a test. Whole suite not run yet, left to CI."
-hunt-verdict: "pass: bughunt done at ce833c375, 3 change, all fixed in d4e97a450 with tests; no second hunt over the fix, decided by the teamlead - the fresh review reads it"
-round: 3
+test-verdict: "pass: at 7e5d2fc53 affected tests green (RC=0): core/inbox, remote, wintrap, remote-worker and shipped-version tests of core/role, message and key tests of core/refsync and internal/tui, 126 tests of internal/cli; go vet clean on the changed packages; the test for the review's blocker fails on the code before it. DoD 1-5 verified. Whole suite not run yet, left to CI."
+hunt-verdict: "pass: bughunt done at ce833c375, 3 change, all fixed with tests; no further hunt, decided by the teamlead - the fresh review reads the fixes"
+round: 4
 back-from: review
 back-by: lane
-back-count: 1
-review-verdict: "send-back: DoD 2 - die Entscheidung ueber die eigene Zeile bleibt nach dem Veroeffentlichen des eigenen Schluessels nicht stabil (core/inbox/trust.go:599)"
-review-round: 2
+back-count: 2
+review-verdict: "send-back: DoD 2 - was dieser Klon ueber einen fremden Namen weiss, bleibt bei mehreren Aenderungen der Liste nicht erhalten (core/inbox/trust.go:246, :276-280, :602)"
+review-round: 3
 review-verdict-gaps: |-
-  blocker: DoD 2 - core/inbox/trust.go:599 (publishKey): die Entscheidung, ob eine Zeile die eigene ist, muss nach dem Veroeffentlichen des eigenen Schluessels dieselbe bleiben wie davor; Test dafuer fehlt
+  blocker: DoD 2 - core/inbox/trust.go:246, :276-280 und :602 (accept, confirmOwn, publishKey): ein Name, den dieser Klon als fremd ohne Schluessel kennt, muss das auch bleiben, wenn die Liste ihn mehrmals aendert; Test mit zwei Aenderungen nacheinander fehlt
+  note: edge: core/inbox/trust.go:237 (keysOf) und box.go:291: der Schluessel dieses Computers auf einer Zeile, die nicht als eigene gilt, wird im Eingang als neuer Schluessel einer anderen Person gemeldet; ihn dort auslassen, mit Test
   note: edge: core/inbox/trust.go:284 (disown): distrust soll auch die Schluessel nennen, die mit dem herausgenommenen zusammenhaengen
-  note: edge: fix-now: internal/cli/people.go:352: errors.Unwrap liefert bei zwei %w nil, die Meldung zeigt <nil> statt der Ursache; err selbst ausgeben, mit Test
 review-check: "1. cd ~/projects/.worktrees/jaira-fkb2je && go run ./cmd/jaira people trust <dein Name> - deine Schluessel erscheinen, einer mit 'this computer'  2. go run ./cmd/jaira people trust <dein Name> <Fingerprint dieses Computers> - abgelehnt mit Exit 3, die Meldung nennt den Befehl mit --own  3. go run ./cmd/jaira people trust --own <Name eines Kollegen> <sein Fingerprint> - abgelehnt mit Exit 3, nichts bestaetigt  4. go run ./cmd/jaira people distrust <Fingerprint dieses Computers> - abgelehnt mit Exit 3  5. go run ./cmd/jaira inbox - gelten schon andere Computer als deine, stehen ihre Fingerprints dort genau einmal"
 ---
 
@@ -95,3 +95,13 @@ review-check: "1. cd ~/projects/.worktrees/jaira-fkb2je && go run ./cmd/jaira pe
 - **2026-12-28 13:59 · alex** — waiting: affected tests after the review fix, in the queue since 13:59
 - **2026-12-28 14:03 · alex** — Runde nach dem Review: Blocker geschlossen (publishKey und keysOf merken den eigenen Schluessel nur auf der eigenen Zeile), Test liest nach dem Veroeffentlichen zweimal; Meldung in people distrust nennt die Ursache. Die Edge zu trust.go disown bleibt eine Notiz, kein Blocker.
 - **2026-12-28 14:03 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 14:03 · alex** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 14:04 · alex** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 14:04 · alex** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-28 14:04 · alex** — waiting: fresh review of the fix (subagent) since 14:04
+- **2026-12-28 14:07 · alex** — review: done at 7e5d2fc53
+- **2026-12-28 14:07 · alex** — review: blocker: DoD 2 - core/inbox/trust.go:246, :276-280 und :602 (accept, confirmOwn, publishKey): ein Name, den dieser Klon als fremd ohne Schluessel kennt, muss das auch bleiben, wenn die Liste ihn mehrmals aendert; Test mit zwei Aenderungen nacheinander fehlt. Einzelheiten: ~/.cache/jaira-security/FKB2JE-review2.md (lokal)
+- **2026-12-28 14:07 · alex** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-28 14:08 · alex** — waiting: affected tests after the second review fix, in the queue since 14:08
+- **2026-12-28 14:17 · alex** — Zweite Runde nach dem Review: Regel jetzt an der einen Stelle, durch die jedes Merken geht (known.confirm): ein eigener Schluessel geht nie auf einen Namen, der als fremd ohne Schluessel gemerkt ist. Der eigene Schluessel wird auf fremder Zeile nicht mehr als neuer gemeldet. Beide Faelle in der Testtabelle. trust.go disown bleibt Notiz.
+- **2026-12-28 14:17 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)

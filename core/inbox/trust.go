@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 
@@ -38,6 +39,8 @@ type known struct {
 	// becomes one by a signature; only confirmOwn takes that back.
 	refused []string
 	own     string // the word of this computer's key, "" when it has none
+	// held is Box.held, asked once; nil is no name.
+	held func() []string
 }
 
 // knownFile is the record as it is stored.
@@ -75,11 +78,24 @@ func (k *known) counts(p *people.Person, key Key) bool {
 		slices.ContainsFunc(namesOf(p), func(n string) bool { return slices.Contains(k.keys[n], key.Word) })
 }
 
-// confirm makes key one of the keys of name, and of no other name.
+// confirm makes key one of the keys of name, and of no other name. A key of the user's
+// computers never goes to a name known as somebody else's without a key: that is what
+// owned knows them by, and which names stand on the user's line is up to the list. The
+// key counts there all the same.
 func (k *known) confirm(name string, key Key) {
-	if n := lower(name); !slices.Contains(k.keys[n], key.Word) {
+	n := lower(name)
+	if !slices.Contains(k.keys[n], key.Word) && !(len(k.keys[n]) == 0 && k.isOwn(key.Word) && k.others(n)) {
 		k.keys[n] = append(k.keys[n], key.Word)
 	}
+}
+
+// others says whether the record knows name, as lower gives it, as somebody else's: with
+// a key that is not one of the user's computers', or without any. A name this computer
+// holds itself is not.
+func (k *known) others(name string) bool {
+	words, met := k.keys[name]
+	return met && (len(words) == 0 || slices.ContainsFunc(words, func(w string) bool { return !k.isOwn(w) })) &&
+		(k.held == nil || !slices.Contains(k.held(), name))
 }
 
 // accept makes a key that counts for p one of every name's.
@@ -253,7 +269,8 @@ func (k *known) keysOf(p *people.Person, mine bool) (good, fresh []Key) {
 	if i := slices.IndexFunc(fresh, func(key Key) bool { return mine && key.Word == k.own }); i >= 0 {
 		good, fresh = append(good, fresh[i]), slices.Delete(fresh, i, i+1)
 	}
-	return good, fresh
+	// On another line it is no new key of theirs.
+	return good, slices.DeleteFunc(fresh, func(key Key) bool { return key.Word == k.own })
 }
 
 // isOwn says whether the key with this word is of a computer of this user.
@@ -290,6 +307,9 @@ func (k *known) disown(word string, names []string) {
 		k.refused = append(k.refused, word)
 	}
 	for _, n := range names {
+		if !slices.Contains(k.keys[n], word) {
+			continue
+		}
 		if k.keys[n] = without(k.keys[n], word); len(k.keys[n]) == 0 {
 			delete(k.keys, n) // an empty one would say that the name is somebody else's
 		}
@@ -313,7 +333,7 @@ func (b *Box) withKnown(fn func(k *known) error) error {
 		return err
 	}
 	defer unlock()
-	k := &known{keys: map[string][]string{}}
+	k := &known{keys: map[string][]string{}, held: sync.OnceValue(b.held)}
 	raw, err := ticket.ReadAtomic(path)
 	if err == nil {
 		var f knownFile
@@ -369,16 +389,12 @@ func (b *Box) owned(l *people.List, k *known, p *people.Person) bool {
 	if !b.isMe(l, p.Name) {
 		return false
 	}
-	held := b.held()
+	held := k.held()
 	if slices.Contains(held, lower(p.Name)) {
 		return true
 	}
 	return slices.ContainsFunc(held, func(n string) bool { return l.Find(n) == p }) &&
-		!slices.ContainsFunc(namesOf(standing(l, p)), func(n string) bool {
-			words, met := k.keys[n]
-			return met && !slices.Contains(held, n) &&
-				(len(words) == 0 || slices.ContainsFunc(words, func(w string) bool { return !k.isOwn(w) }))
-		})
+		!slices.ContainsFunc(namesOf(standing(l, p)), k.others)
 }
 
 // held is Held, or Me without it, as lower gives them.
@@ -635,6 +651,12 @@ func (b *Box) Keys(name string) ([]PersonKey, error) {
 	for _, k := range fresh {
 		out = append(out, PersonKey{k.Fingerprint(), false, false})
 	}
+	// This computer's key on a line that is not its user's counts for nobody there.
+	if p := l.Find(name); p != nil && slices.Contains(p.Keys, own) && !slices.ContainsFunc(out, func(k PersonKey) bool { return k.Here }) {
+		if k, ok := parseKey(own); ok {
+			out = append(out, PersonKey{k.Fingerprint(), false, true})
+		}
+	}
 	return out, nil
 }
 
@@ -718,11 +740,11 @@ func (b *Box) Confirm(name, fingerprint string, own bool, before func(person str
 	if err := b.withKnown(func(k *known) error {
 		p := standing(l, p)
 		if own {
+			k.confirmOwn(p, key) // first: confirm asks whose key it is
 			k.confirm(name, key)
 			if looks(p.Name) {
 				k.confirm(p.Name, key)
 			}
-			k.confirmOwn(p, key)
 			done.Against = k.against(p, key)
 		} else {
 			// The names that look like the one typed are all meant, the shown one last.
@@ -786,7 +808,7 @@ func (b *Box) Disown(fingerprint string) (bool, error) {
 	lines := map[string]bool{}
 	if err := b.withKnown(func(k *known) error {
 		words := slices.Concat(k.mine, k.refused)
-		names := b.held()
+		names := slices.Clone(k.held())
 		for i := range l.People {
 			if p := &l.People[i]; b.owned(l, k, p) {
 				words = append(words, p.Keys...)
