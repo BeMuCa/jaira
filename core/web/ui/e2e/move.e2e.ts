@@ -6337,8 +6337,8 @@ async function decidingBoard(t: TestContext) {
     await openPanel(id);
     assert.equal(await panel().getByText('jaira pull').count(), 0);
   };
-  // Another clone writes a note on the ticket, or runs cmd, and sends it.
-  const teammate = (id: string, note: string, cmd = ['note', id, note]) => {
+  // Another clone writes text on the ticket, as a note unless told, and sends it.
+  const teammate = (id: string, text: string, write = ['note', id]) => {
     const other = join(root, `other-${++remotes}`);
     // A home of its own, or the server lists the clone as a repository.
     const theirs = { ...env, HOME: `${other}-home`, JAIRA_HOME: join(`${other}-home`, '.jaira') };
@@ -6350,7 +6350,7 @@ async function decidingBoard(t: TestContext) {
     there(bin, 'init');
     there(bin, 'fetch');
     there(bin, 'pull', id);
-    there(bin, ...cmd);
+    there(bin, ...write, text);
   };
   return { lies, open, teammate, bare };
 }
@@ -6422,7 +6422,7 @@ for (const bulk of [false, true]) test(`after "changed since" no override before
   await drag(changed.id, 'done');
   await button('Move anyway').waitFor();
 
-  b.teammate(changed.id, '', ['dod', changed.id, '--add', 'added elsewhere']);
+  b.teammate(changed.id, 'added elsewhere', ['dod', changed.id, '--add']);
   await button('Move anyway').click();
   await override().click();
   await dialog().getByText('read it again').waitFor();

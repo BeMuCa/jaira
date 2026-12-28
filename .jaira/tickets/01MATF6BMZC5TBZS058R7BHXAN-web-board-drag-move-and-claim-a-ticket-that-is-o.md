@@ -1,7 +1,7 @@
 ---
 id: 01MATF6BMZC5TBZS058R7BHXAN
 title: "Web board: drag, move and claim a ticket that is only on its ref"
-status: critique
+status: testing
 ready: true
 creator: Kinan
 assignee: "Kinan"
@@ -19,21 +19,21 @@ related: []
 follows: 01MATF134C8BDF9YPMRZ6WAKAA
 commits: []
 created-at: 2026-12-27T00:42:45Z
-updated-at: 2026-12-28T01:31:20Z
+updated-at: 2026-12-28T01:42:38.001Z
 updated-by: Kinan
-claimed-by: DZQ75T-1754144
-claimed-at: 2026-12-28T01:22:28Z
+claimed-by: DZQ75T-1953617
+claimed-at: 2026-12-28T01:32:54Z
 assigned-by: Kinan
 outcome-what: "A web board card with no current file here is dragged, moved (also in bulk) and claimed like any other; written on its ref. POST tickets/move takes version {id: version}; claim and release answer noted; badges read 'On ref' and 'Old file'; refsync reads refs through one readTicket with the id check. Refusals on such a card name the drag and the panel directly; 'jaira pull' only before a command that writes the file."
 outcome-why: "Kinan does not use a terminal, so every panel action must work without 'jaira pull'."
 outcome-resolves: "Drag, picker, panel Move, bulk, Claim and Release take ref-only and behind cards with the gates of a file, claim a card of nobody when it is taken up, keep the assignee on a decision, and write nothing on a half failure. A refused card is forced or given its reason on the page as the refusal says (TestWebRefusedCardWithoutACurrentFileIsForced, ...TakesTheReason). Checked: concurrency, error paths, unusual input, permissions."
-review-summary: "A card that is only on its ref, or whose file here is older than its ref, is no longer locked on the web board. Dragging, the lane picker, a bulk move, Claim and Release now fetch once, check the ticket as it is on the remote, and push the change to its ref; no file appears in the checkout and an old one stays byte for byte. Each such card sends the version the page showed, so a card somebody changed meanwhile is refused alone and nothing is written. Taking up a card of nobody claims it for the person on the page, a decision out of a person's lane keeps the assignee. After an unreachable remote the rest of a bulk move is answered without asking again. Claim and release are judged inside the write. Pull, release, rewrite and reject share one read that refuses a ref carrying another ticket or none. The refusal texts now tell a person to drag such a card; a pull is named only before a command that writes the file. The merges with 2YEXWV and B39BDQ join cleanly: the move and write code of this ticket is unchanged by them except one line that knows whose card it is, and the built page equals a fresh build of the merged sources."
+review-summary: "none"
 round: 4
 back-from: review
 back-by: lane
 back-count: 1
 review-gaps: |-
-  note: edge: fix-now: core/web/ui/src/features/move-ticket/model/move.svelte.ts:160-164 - after "read it again" the page takes the new version by itself but keeps the old refusals, so the next Move anyway overrides a rule the dialog never listed (seen in a browser: "overrides 5 refusals", a sixth, a criterion somebody added meanwhile, was overridden too, and the toast only said moved). The dialog keeping old refusals is from 8BKBNK; this ticket made it reachable for cards on their ref and added the re-read that gets past the version check. Against DoD 13. Fix: where the re-read finds another version, set force_allowed of that kept refusal to false, so only Move it is left, which asks the rules again and lists them; the typed text stays (DoD 8). Add one test
+  optimize round 4 (only 21376b6b7): e2e helper teammate() takes text and the command that writes it, instead of a note its new caller passed empty. Page code left as it is: reread() has no counterpart in the page, merge() works on an answer and not on a re-read version; the dist is unchanged. The review's fix-now is done in 21376b6b7. Still open from the review:
   note: elsewhere: core/web/ui/src/widgets/board/ui/Board.svelte:105-109 (drag from 8BKBNK) - a live refresh is held only from the start of the drag; one that shifts the cards before that, even with the button already down, makes the browser take the card now under the pointer. A person can meet it too, in the moment before the card lifts; the lifted card and the drag image are then the card that moves, so it can be seen and dropped back. During the drag nothing refreshes. It explains how the failed e2e run could happen, not that it did. New ticket if wanted
   note: elsewhere: core/web/ui/src/features/move-ticket/model/select.ts:52-54 - Move anyway on a card with a current file names no version, so it overrides whatever holds at that moment without any "changed since"; there before this change, a design choice for a new ticket
   note: elsewhere: the commits refusal can name jaira/board, the hidden snapshot branch, as a branch to push ("Commits naming ... sit on jaira/board"); the hint comes from the gate and the words from 2YEXWV, new ticket
@@ -151,3 +151,5 @@ Let stand: with no checklist at all the text names pull and 'jaira dod --add' be
 - **2026-12-28 01:21 · Kinan** — review: done at 45ce76f76
 - **2026-12-28 01:21 · Kinan** — review: fix-now: move.svelte.ts:160-164 - after 'read it again' the next Move anyway overrides a rule the dialog never listed. Where the re-read in send() finds another version, set force_allowed of the kept refusal to false: only Move it is left, it asks the gates again and lists the rules as they are now. merge() and its table test in moves.test.ts can stay (the 409 row there expects Force to stay). Know: Move it is off while an asked field is empty; then the person leaves it and drags again, which DoD 13 prefers. Typed text must stay (DoD 8). Test: refused card on its ref, a criterion added from another clone, Move anyway, then no Move anyway is offered and Move it lists the new criterion. Rebuild dist.
 - **2026-12-28 01:31 · Kinan** — in-progress round 4, the review's fix-now: a kept refusal loses force_allowed when the re-read after a 409 finds another version (moves.ts reread). e2e single and bulk seen failing without the fix (Move anyway still offered). In a bulk move only the card written meanwhile loses the override; the others are forced as asked. DoD 8 holds: Move it keeps the text and lands on what the board shows then. Ran: npm test 547, move.e2e.ts filtered 103; the full move e2e file not run, no Go test (no Go change).
+- **2026-12-28 01:32 · Kinan** — critique, round 4: nothing to change. Judged only 21376b6b7 (the fix since 45ce76f76); the merge 609b5d69a changed two other tickets' files and nothing else. Traced: a re-read that fails keeps the old version, so the next Move anyway is refused 409 again; closing drops the refusals and a new drag asks the gates; a live refresh does not touch the dialog; in a bulk move each card loses its override alone. No dead end: Move it brings fresh refusals and with them Move anyway; with an asked field empty, leave and drag again (accepted in the review's fix-now note). Ran moves.test.ts (13) and the two new e2e tests, green. Optimize not done here: the fix is 86+31 lines outside .jaira, over the 50-line limit.
+- **2026-12-28 01:42 · Kinan** — optimize, round 4: only the e2e helper changed, no page code. Ran: npm test 547, move.e2e.ts filtered 16, build leaves dist unchanged, wintrap and the shipped-version test. Not run: the full move e2e file.
