@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"path"
 	"runtime"
 	"strings"
 	"testing"
@@ -38,7 +39,7 @@ func fakeGitHub(t *testing.T) {
 			return 200, []byte(`{"tag_name":"` + tag + `"}`)
 		case strings.HasSuffix(p, "/checksums.txt"):
 			return 200, fmt.Appendf(nil, "%s  %s\n", selfSHA256Hex(archive), asset)
-		case strings.HasSuffix(p, "/"+asset):
+		case path.Base(p) == asset:
 			return 200, archive
 		case strings.HasSuffix(p, "/contents/lanes"):
 			return 200, []byte(`[{"name":"critique.md","path":"lanes/critique.md","type":"file","download_url":"https://raw.invalid/critique.md"}]`)
