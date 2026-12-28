@@ -1,7 +1,7 @@
 ---
 id: 01M4X5KN18G4VMHQAT10YA7KW7
 title: "Eine Bitte ueber zwei Boards wird zu zwei verlinkten Tickets mit festem Beruehrungspunkt, und ihre Agenten tauschen sich aus"
-status: signoff
+status: in-progress
 ready: true
 creator: BeMuCa
 assignee: Berk
@@ -20,7 +20,7 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-12-28T04:47:21Z
+updated-at: 2026-12-28T04:47:22Z
 updated-by: Berk
 claimed-by: merge-ya7kw7
 claimed-at: 2026-12-28T02:48:08Z
@@ -28,7 +28,7 @@ outcome-what: "A ticket can hand another what it needs: 'jaira tell <from> --to 
 outcome-why: "A request over two boards was one ticket or two loose ones without an agreed interface. Renamed because 0.7.2 shipped another 'jaira handover', which gives a ticket to a person."
 outcome-resolves: "DoD 1-7, proofs on the items. Checked after the merge: concurrency (Mutate lock, unchanged), error paths and unusual input (tests), permissions (a hand-typed sender is marked unverified)."
 review-summary: "Full review of the whole ticket at 8502a226d against origin/master, not a delta. What shipped: a new command 'jaira tell <from> --to <id> \"<text>\"' (or --ticket <id>) writes one progress note 'handover from <HANDLE>: ...' onto the receiving ticket, under the ticket's lock. 'jaira show <id> --for-lane <lane>' reads those notes back as 'handovers' and marks the ones dated at or after the new field handovers-seen as new. Every 'jaira move' names the new ones on stderr and in --json (new_handovers) and stamps handovers-seen; a move made in the board does not stamp. So a worker whose counterpart changes an endpoint mid-lane sees it in the lane input, and again on leaving the lane. Text and author are reduced to one line without control or bidi control characters, on writing and on reading, so a handover cannot forge a second note or heading. A sender this checkout cannot find stays listed as unverified. The teamlead skill gained a section on splitting a request over two boards into two linked tickets with the touch point on both; the worker skill says to read new handovers."
-round: 8
+round: 9
 back-from: signoff
 back-by: person
 back-count: 1
