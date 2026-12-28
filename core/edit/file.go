@@ -158,14 +158,8 @@ func Delete(s *ticket.Store, id string, force bool, ask func(*ticket.Ticket) str
 	if t, err = s.Load(id); err != nil {
 		return nil, "", err
 	}
-	handle := ticket.Handle(t.ID)
-	refs, err := Referencing(s, t.ID)
-	if err != nil {
+	if err := unreferenced(s, t, force); err != nil {
 		return nil, "", err
-	}
-	if len(refs) > 0 && !force {
-		return nil, "", refuse(Invalid, "referenced",
-			"%s is still referenced by %s; delete or repair those first", handle, strings.Join(refs, ", "))
 	}
 	if !force {
 		if err := confirmHandle(t, ask(t)); err != nil {
@@ -174,6 +168,19 @@ func Delete(s *ticket.Store, id string, force bool, ask func(*ticket.Ticket) str
 	}
 	path, err = s.Delete(t.ID, check)
 	return t, path, err
+}
+
+// unreferenced refuses a delete of a ticket others point at, unless forced.
+func unreferenced(s *ticket.Store, t *ticket.Ticket, force bool) error {
+	refs, err := Referencing(s, t.ID)
+	if err != nil {
+		return err
+	}
+	if len(refs) > 0 && !force {
+		return refuse(Invalid, "referenced",
+			"%s is still referenced by %s; delete or repair those first", ticket.Handle(t.ID), strings.Join(refs, ", "))
+	}
+	return nil
 }
 
 // confirmHandle checks what was typed back against the ticket's handle.
@@ -642,12 +649,8 @@ func DeleteAnywhere(s *ticket.Store, y *refsync.Syncer, id, confirm string, chec
 		}
 		// Asked after the fetch, which may have brought a ticket that points
 		// here.
-		refs, err := Referencing(s, t.ID)
-		if err != nil {
+		if err := unreferenced(s, t, false); err != nil {
 			return err
-		}
-		if len(refs) > 0 {
-			return refuse(Invalid, "referenced", "%s is still referenced by %s; delete or repair those first", ticket.Handle(t.ID), strings.Join(refs, ", "))
 		}
 		if err := confirmHandle(t, confirm); err != nil {
 			return err

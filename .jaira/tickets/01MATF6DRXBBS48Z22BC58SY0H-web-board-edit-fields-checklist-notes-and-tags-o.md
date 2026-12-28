@@ -1,7 +1,7 @@
 ---
 id: 01MATF6DRXBBS48Z22BC58SY0H
 title: "Web board: edit fields, checklist, notes and tags of a ticket that is only on its ref, and archive or delete it"
-status: critique
+status: testing
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -31,24 +31,19 @@ commits:
   - bb19d69513c486a34bdb9c9970838bb1ade3eafa
   - 16de8a20446615d9a2b29baae0b2d553bff6f691
 created-at: 2026-12-27T00:42:47Z
-updated-at: 2026-12-28T01:09:42.001Z
+updated-at: 2026-12-28T01:25:21.001Z
 updated-by: Kinan
-claimed-by: DZQ75T-4010758
-claimed-at: 2026-12-28T00:21:11Z
+claimed-by: DZQ75T-1387236
+claimed-at: 2026-12-28T01:12:41Z
 outcome-what: "The web board edits fields, checklist, notes and tags of a ticket with no current file here, and archives, files away and deletes it, all on its ref. No answer of the page sends the person to jaira pull. Archive, File away and Delete need the version shown. Round 2: Undo keeps the filed copy as a ticket file whenever in doubt (fetch failed, or git tracks the copy), an old file is found by the id inside it, a file that became current is not removed, a filed ticket whose old file stays is reported as filed, and a move held by a receipt names Move anyway."
 outcome-why: "Such a card was read only on the web board, so the person had to go to a terminal for it."
 outcome-resolves: "All 15 DoD items, each with its proof. Critique round 1: all six findings fixed, each with a test that failed first. Checked: concurrency (file read under the ticket lock in FileCopy), error paths (fetch failure, git not answering, old file not removable), unusual input (hand-named file, staged and committed copy), permissions (unchanged). The max_rounds text of finding 6 cannot reach the page, so it is unchanged."
-review-summary: |-
-  core/refsync/remove.go:205 DropCopy deletes the filed copy on a failed fetch; return false and move it to tickets/ instead
-  core/refsync/remove.go:223 DropCopy deletes a copy git tracks, the snapshot run then takes the ref down; drop only an untracked copy
-  core/refsync/remove.go:99,148 find the old file by its name; let oldFile use y.Store.Load(id), or a hand-named file survives a delete as a card
-  core/refsync/remove.go:148 FileCopy removes a file that became current; use y.oldFile under the lock as Remove does
-  core/edit/file.go:616 says 'not archived' when the copy was filed and only the old file stayed; use dst to tell the two apart
-  internal/cli/web_words.go pageWords names 'jaira receipt' and 'jaira set back-count=0' for a ticket on its ref, where both refuse; say in which checkout to run them
+review-summary: none
 round: 2
 back-from: critique
 back-by: lane
 back-count: 1
+review-gaps: "Removed: edit.Patch, ItemEdit.IfVersion and three unused parts of edit.Assign (ifVersion, nil was, two results), all without a caller since the page writes through edit.Write. Folded: the fetch preamble and the refused-push block of Remove and Rewrite (fetchUnqueued, pushRefused), the 'still referenced' refusal of Delete and DeleteAnywhere (unreferenced), the symlink removal of Store.Delete and dropOld (ticket.RemoveFile), test helpers in web_ref_file_test.go and web_ref_edit_test.go. DropCopy asks git before it fetches, so Undo of a committed copy needs no network. Comment of TestWebRestoreAfterArchive moved back to it. Left: Reject's own preamble (one plain fetch, other results), the .jaira search in FileCopy (the logbook can lie in another worktree than Store.Root), the double lane check in Set, Checklist, AddItems and Tag (keeps which refusal comes first), both rejection checks before an Undo, the equal rows in places.json."
 ---
 
 # Web board: edit fields, checklist, notes and tags of a ticket that is only on its ref, and archive or delete it
@@ -165,3 +160,18 @@ Let stand:
 6, half not changed: the back-count=0 (max_rounds) text cannot reach the page. core/gate refuses it only when neither Interactive nor ByPerson, and web_move.go sets one of the two on every move.
 Walk through the deletes (remove.go, edit/file.go): dropOld runs only after the old file's copy is in replaced/ (FileCopy: after the filed copy too); writeNew removes only the file it made with O_EXCL; Remove deletes the ref leased on what was read, after both copies; DropCopy only after a successful fetch, untracked copy, ref that has or had the text; Delete is the handle-typed delete of a current file as before.
 Seen, left alone: refsync.go still finds a file by its name in localPath (release removal, TakeRefused). Web Delete whose old file cannot be removed answers the error and loses the kept-copy hint. gofmt -l lists internal/cli/web_ref_edit_test.go from an earlier commit of this ticket; CI runs no gofmt.
+- **2026-12-28 01:12 · Kinan** — critique round 2, judged 179138ac3..29168a4b3 by reading; no Go test was run. All six findings of round 1 are answered; no new finding.
+Every delete, and the copy that is certain at that moment:
+- Remove (core/refsync/remove.go): the ref goes under the lease of the text that was read, after that text and the old file are in replaced/. Offline, denied, lost race: returns before any delete. A push that landed but reported an error, or a crash after it: both copies exist and the old file still stands.
+- FileCopy: the old file goes after its copy in replaced/ and after the filed copy; the ref stays. A crash between the steps leaves one file too many, never one too few.
+- DropCopy: only after a fetch that succeeded (it prunes, so a ref deleted by a teammate is gone here too), only for a copy git does not track, only while the ref has or had that text. Tried git ls-files --others in a scratch repository: names an ignored file, nothing for a staged or committed one.
+- writeNew removes only the file it made itself (O_EXCL).
+oldFile by the id inside the file: right for edits and Reject too. A hand-named current file is now refused instead of being bypassed, a hand-named old one counts as behind. An unreadable file still refuses.
+Left open by the worker, decided:
+- web Delete without the kept-copy hint when the old file cannot be removed: no finding. The answer is true (ref deleted, old file not removed, with its path), and the old file with its unsent text still stands and is shown as the card.
+- localPath by name in Release and TakeRefused: older than this ticket (same lines at 16de8a204), not touched by it. For a hand-named file Release leaves the file, and TakeRefused clears the refusal mark without refreshing the file. Worth a ticket of its own.
+- back-count=0 cannot reach the page: confirmed. The only gate call behind the page is core/move/move.go:343, and web_move.go sets Interactive or ByPerson on every request; gate.go:489 asks for neither.
+For optimize, no findings: remove.go DropCopy fetches before it asks git whether the copy is tracked; the other order saves the network trip for every committed copy. internal/cli/web_ref_file_test.go:397: the comment of TestWebRestoreAfterArchive now stands above TestWebFilingNamesAnOldFileItCannotRemove.
+- **2026-12-28 01:25 · Kinan** — optimize: no check, copy or re-read before a delete was removed; in DropCopy only the order changed, both still have to pass before the file goes. Go tests: core/edit, core/refsync, wintrap, the role check and the matching internal/cli tests are green.
+Red and not from this ticket: core/ticket TestDecodeParsesOnceAndMatchesBefore. It decodes every ticket file of this repository with an old copy of Decode (decodeBefore in core/ticket/decode_once_test.go) that does not read assigned-by, and the ticket file of 7BHXAN has that field. The test and that file are the same at 16de8a204. It will turn a whole-suite run red until decodeBefore reads assigned-by.
+Not run: npm test and e2e (no page change).

@@ -125,7 +125,7 @@ func (w *webSource) PatchTicket(id string, p web.TicketPatch) (web.Written, erro
 // trip of a ref-only ticket, as Reject does.
 func (w *webSource) SetAssignee(id, assignee, was string) error {
 	defer w.begin()()
-	_, _, err := edit.Assign(w.s, w.y, coreidentity.People(w.root), id, assignee, &was, "")
+	err := edit.Assign(w.s, w.y, coreidentity.People(w.root), id, assignee, was)
 	if t, lerr := w.s.Load(id); lerr == nil && err != nil {
 		err = pageErr(t, err)
 	}

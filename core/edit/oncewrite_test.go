@@ -24,7 +24,10 @@ func TestEditsWriteTheTicketOnce(t *testing.T) {
 			return err
 		}, "new goal"},
 		{"patch body", func(s *ticket.Store, id string) error {
-			_, err := Patch(s, nil, id, nil, &body, "", false)
+			change, err := PatchChange(s, nil, nil, &body)
+			if err == nil {
+				_, err = s.Mutate(id, change)
+			}
 			return err
 		}, "new text"},
 		{"checklist", func(s *ticket.Store, id string) error {

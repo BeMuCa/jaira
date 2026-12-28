@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -55,26 +56,31 @@ func (d *decidable) standing() bool {
 	return gitOut(d.t, d.bare, "for-each-ref", gitref.RefName(d.id)) != ""
 }
 
+// kept are the texts in replaced/.
+func (d *decidable) kept() []string {
+	d.t.Helper()
+	s, err := ticket.At(d.ada)
+	if err != nil {
+		d.t.Fatal(err)
+	}
+	files, _ := filepath.Glob(filepath.Join(s.StateDir(), "replaced", d.id+"-*.md"))
+	var out []string
+	for _, f := range files {
+		b, _ := os.ReadFile(f)
+		out = append(out, string(b))
+	}
+	return out
+}
+
 // gone says the old file left tickets/ and a copy of it lies in replaced/.
 func (d *decidable) gone() {
 	d.t.Helper()
 	if files := ticketFiles(d.t, d.ada); len(files) != 0 {
 		d.t.Errorf("ticket files %v", files)
 	}
-	if d.path == "" {
-		return
+	if kept := d.kept(); d.path != "" && !slices.Contains(kept, string(d.old)) {
+		d.t.Errorf("no copy of the old file among %q", kept)
 	}
-	s, err := ticket.At(d.ada)
-	if err != nil {
-		d.t.Fatal(err)
-	}
-	kept, _ := filepath.Glob(filepath.Join(s.StateDir(), "replaced", d.id+"-*.md"))
-	for _, k := range kept {
-		if b, _ := os.ReadFile(k); bytes.Equal(b, d.old) {
-			return
-		}
-	}
-	d.t.Errorf("no copy of the old file among %v", kept)
 }
 
 func TestWebFilesATicketWithoutACurrentFile(t *testing.T) {
@@ -155,18 +161,8 @@ func TestWebDeletesATicketWithoutACurrentFile(t *testing.T) {
 			if d.standing() || len(d.filed()) != 0 {
 				t.Errorf("ref standing %v, filed %v", d.standing(), d.filed())
 			}
-			s, err := ticket.At(d.ada)
-			if err != nil {
-				t.Fatal(err)
-			}
-			kept, _ := filepath.Glob(filepath.Join(s.StateDir(), "replaced", d.id+"-*.md"))
-			found := false
-			for _, k := range kept {
-				b, _ := os.ReadFile(k)
-				found = found || strings.TrimSpace(string(b)) == last
-			}
-			if !found {
-				t.Errorf("no copy of the last text among %v", kept)
+			if kept := d.kept(); !slices.ContainsFunc(kept, func(k string) bool { return strings.TrimSpace(k) == last }) {
+				t.Errorf("no copy of the last text among %q", kept)
 			}
 			d.b.want(404, "GET", "/"+d.id, ``)
 		})
@@ -394,7 +390,6 @@ func TestWebInputsOnARefAsOnAFile(t *testing.T) {
 	}
 }
 
-// Undo of an Archive leaves no ticket file where there was none.
 // Filed, but the old file stays: the answer says so, names the file and keeps
 // the hint where its unsent text lies.
 func TestWebFilingNamesAnOldFileItCannotRemove(t *testing.T) {
@@ -455,6 +450,7 @@ func TestWebRefMoveHeldByAReceiptNamesThePage(t *testing.T) {
 	d.untouched()
 }
 
+// Undo of an Archive leaves no ticket file where there was none.
 func TestWebRestoreAfterArchive(t *testing.T) {
 	for _, c := range []struct {
 		name, place string
@@ -577,9 +573,7 @@ func TestWebNoAnswerNamesJairaPull(t *testing.T) {
 			gitRun(t, d.ada, "fetch", "--quiet", "origin", "+"+ref+":"+ref)
 			return d
 		},
-		"lost the race": func(t *testing.T) *decidable {
-			return lostRace(t)
-		},
+		"lost the race": lostRace,
 		"rejected": func(t *testing.T) *decidable {
 			d := newDecidable(t, "ref", "done", "ada", true)
 			if out, err := runAndSend(t, d.grace, "reject", d.id, "--why", "no", "--force"); err != nil {

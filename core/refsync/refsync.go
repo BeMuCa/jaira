@@ -2776,16 +2776,7 @@ func (y *Syncer) oldFile(id string) (string, error) {
 // when change refuses or the push does: gitref.ErrRaceLost says somebody else
 // wrote the ref in between, any other error that the remote did not take it.
 func (y *Syncer) Rewrite(id string, change func(*ticket.Ticket) error) (*ticket.Ticket, error) {
-	if y == nil || y.Store == nil {
-		return nil, errors.New("refsync: no board here")
-	}
-	if err := y.Usable(); err != nil {
-		return nil, err
-	}
-	if _, ok := y.Pending(id); ok {
-		return nil, fmt.Errorf("%w: send it first ('jaira fetch' sends what is queued)", ErrUnsent)
-	}
-	if err := y.fetch(); err != nil {
+	if err := y.fetchUnqueued(id); err != nil {
 		return nil, err
 	}
 	path, err := y.oldFile(id)
@@ -2804,14 +2795,7 @@ func (y *Syncer) Rewrite(id string, change func(*ticket.Ticket) error) (*ticket.
 		return nil, err
 	}
 	if _, err := y.Repo.Write(id, d.Bytes(), lease); err != nil {
-		if errors.Is(err, gitref.ErrRaceLost) {
-			// A server's own refusal looks like a lost race until the ref is
-			// read again.
-			if _, _, rerr := (sender{y.Repo, y}).refused(id, lease, err); rerr != nil {
-				return nil, rerr
-			}
-		}
-		return nil, err
+		return nil, y.pushRefused(id, lease, err)
 	}
 	out, err := ticket.Decode(d, path)
 	if err != nil {
@@ -2819,6 +2803,32 @@ func (y *Syncer) Rewrite(id string, change func(*ticket.Ticket) error) (*ticket.
 	}
 	out.ReadOnly, out.BehindRef = path == "", path != ""
 	return out, nil
+}
+
+// fetchUnqueued fetches before a write straight on ticket id's ref; one still
+// queued here is refused.
+func (y *Syncer) fetchUnqueued(id string) error {
+	if y == nil || y.Store == nil {
+		return errors.New("refsync: no board here")
+	}
+	if err := y.Usable(); err != nil {
+		return err
+	}
+	if _, ok := y.Pending(id); ok {
+		return fmt.Errorf("%w: send it first ('jaira fetch' sends what is queued)", ErrUnsent)
+	}
+	return y.fetch()
+}
+
+// pushRefused is what a push refused with err means: a server's own refusal
+// looks like a lost race until the ref is read again.
+func (y *Syncer) pushRefused(id, lease string, err error) error {
+	if errors.Is(err, gitref.ErrRaceLost) {
+		if _, _, rerr := (sender{y.Repo, y}).refused(id, lease, err); rerr != nil {
+			return rerr
+		}
+	}
+	return err
 }
 
 // ErrFileCurrent means Rewrite met a file that is not older than the ref: it

@@ -47,21 +47,14 @@ func (y *Syncer) keepOld(id, path string, ref []byte, sha string) (OldFile, erro
 	return out, err
 }
 
-// dropOld removes an old file whose copy is kept, as Store.Delete removes one:
-// a symlink and what it points at. A refusal recorded for it goes with it.
+// dropOld removes an old file whose copy is kept. A refusal recorded for it
+// goes with it.
 func (y *Syncer) dropOld(id string, old OldFile) error {
 	if old.Path == "" {
 		return nil
 	}
-	real, err := filepath.EvalSymlinks(old.Path)
-	if err != nil {
-		real = old.Path
-	}
-	if err := os.Remove(real); err != nil {
+	if err := ticket.RemoveFile(old.Path); err != nil {
 		return err
-	}
-	if real != old.Path {
-		os.Remove(old.Path)
 	}
 	return y.Box.ClearRefused(id)
 }
@@ -80,16 +73,7 @@ type Removed struct {
 // asked of the ticket as it is on the ref, and the ref is deleted only while it
 // still is that one. A refusal removes nothing.
 func (y *Syncer) Remove(id string, check func(*ticket.Ticket) error) (*Removed, error) {
-	if y == nil || y.Store == nil {
-		return nil, errors.New("refsync: no board here")
-	}
-	if err := y.Usable(); err != nil {
-		return nil, err
-	}
-	if _, ok := y.Pending(id); ok {
-		return nil, fmt.Errorf("%w: send it first ('jaira fetch' sends what is queued)", ErrUnsent)
-	}
-	if err := y.fetch(); err != nil {
+	if err := y.fetchUnqueued(id); err != nil {
 		return nil, err
 	}
 	unlock, err := y.Store.Lock(id)
@@ -120,14 +104,7 @@ func (y *Syncer) Remove(id string, check func(*ticket.Ticket) error) (*Removed, 
 		return nil, err
 	}
 	if err := y.Repo.Delete(id, lease); err != nil {
-		if errors.Is(err, gitref.ErrRaceLost) {
-			// A server's own refusal looks like a lost race until the ref is
-			// read again.
-			if _, _, rerr := (sender{y.Repo, y}).refused(id, lease, err); rerr != nil {
-				return nil, rerr
-			}
-		}
-		return nil, err
+		return nil, y.pushRefused(id, lease, err)
 	}
 	y.ForgetDeparted(id)
 	if err := y.dropOld(id, out.Old); err != nil {
@@ -206,13 +183,13 @@ func (y *Syncer) DropCopy(id, path string) (bool, error) {
 	if y == nil || y.Usable() != nil {
 		return false, nil
 	}
-	// The local ref alone proves nothing: it may be gone on the remote.
-	if err := y.fetch(); err != nil {
-		return false, nil
-	}
 	// A copy git tracks may be merged, and the snapshot run then takes the ref
 	// down: it has to come back as a file.
 	if !(&gitrepo.Repo{Dir: filepath.Dir(path)}).NotTracked(filepath.Base(path)) {
+		return false, nil
+	}
+	// The local ref alone proves nothing: it may be gone on the remote.
+	if err := y.fetch(); err != nil {
 		return false, nil
 	}
 	unlock, err := y.Store.Lock(id)

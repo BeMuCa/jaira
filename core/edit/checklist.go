@@ -15,9 +15,6 @@ type ItemEdit struct {
 	State *ticket.State
 	Text  string
 	Proof string
-	// IfVersion is the ticket's Version the caller read the item numbers from;
-	// non-empty, a ticket written since is refused as Patch refuses it.
-	IfVersion string
 }
 
 // Checklist edits item n (1-based, as 'jaira show' numbers them) of a section.
@@ -36,16 +33,10 @@ func Checklist(s *ticket.Store, id string, sec ticket.Section, n int, e ItemEdit
 	if _, err := Writable(s, cur); err != nil {
 		return nil, err
 	}
-	return s.Mutate(cur.ID, func(t *ticket.Ticket) error {
-		if err := CheckVersion(t, e.IfVersion); err != nil {
-			return err
-		}
-		return change(t)
-	})
+	return s.Mutate(cur.ID, change)
 }
 
-// ChecklistChange is Checklist's write (as PatchChange); e.IfVersion is the
-// caller's to check.
+// ChecklistChange is Checklist's write (as PatchChange).
 func ChecklistChange(s *ticket.Store, sec ticket.Section, n int, e ItemEdit) (func(*ticket.Ticket) error, error) {
 	text, err := CleanLine("the item text", e.Text)
 	if err != nil {

@@ -67,16 +67,8 @@ type SetResult struct {
 // keeps what is there: a scalar gains the new value on its own line, a list
 // gains the new items at its end.
 func Set(s *ticket.Store, who *people.List, id string, as []Assignment, appendVal bool) (*SetResult, error) {
-	return Patch(s, who, id, as, nil, "", appendVal)
-}
-
-// Patch is Set that can replace the body in the same write: fields and body
-// land together or not at all. A non-empty ifVersion is the ticket's Version
-// the caller read; a ticket written since is refused as stale instead of
-// overwritten, checked under the same lock as the write.
-func Patch(s *ticket.Store, who *people.List, id string, as []Assignment, body *string, ifVersion string, appendVal bool) (*SetResult, error) {
 	landed := ""
-	change, err := patchChange(s, who, as, body, appendVal, &landed)
+	change, err := patchChange(s, who, as, nil, appendVal, &landed)
 	if err != nil {
 		return nil, err
 	}
@@ -90,20 +82,16 @@ func Patch(s *ticket.Store, who *people.List, id string, as []Assignment, body *
 			return nil, err
 		}
 	}
-	t, err := s.Mutate(id, func(t *ticket.Ticket) error {
-		if err := CheckVersion(t, ifVersion); err != nil {
-			return err
-		}
-		return change(t)
-	})
+	t, err := s.Mutate(id, change)
 	if err != nil {
 		return nil, err
 	}
 	return &SetResult{Ticket: t, Before: cur, Landed: landed}, nil
 }
 
-// PatchChange is Patch's write, for a caller that makes it elsewhere than in
-// the file (Write), which also checks the version.
+// PatchChange is Set's write, for a caller that makes it elsewhere than in the
+// file (Write). It can replace the body in the same write: fields and body land
+// together or not at all.
 func PatchChange(s *ticket.Store, who *people.List, as []Assignment, body *string) (func(*ticket.Ticket) error, error) {
 	return patchChange(s, who, as, body, false, new(string))
 }

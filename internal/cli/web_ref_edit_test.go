@@ -40,14 +40,10 @@ func pageEdits() []pageEdit {
 	}
 	item := func(name, part, send, want string) pageEdit {
 		return pageEdit{name, "PATCH", "/dod/1",
-			func(v string) string { return `{"section":"dod",` + quote(part) + `:` + quote(send) + `,"version":` + quote(v) + `}` },
-			func(t map[string]any) string {
-				key := part
-				if part == "state" {
-					key = "state"
-				}
-				return itemsShown(t, "dod", key)
-			}, want}
+			func(v string) string {
+				return `{"section":"dod",` + quote(part) + `:` + quote(send) + `,"version":` + quote(v) + `}`
+			},
+			func(t map[string]any) string { return itemsShown(t, "dod", part) }, want}
 	}
 	add := func(section, want string) pageEdit {
 		return pageEdit{"new " + section + " item", "POST", "/dod",
@@ -153,7 +149,9 @@ func (d *decidable) teammate(assignment string) {
 
 func TestWebEditThatCannotBeWrittenWritesNothing(t *testing.T) {
 	writes := map[string]func(version string) (method, path, body string){
-		"field": func(v string) (string, string, string) { return "PATCH", "", `{"goal":"mine","version":` + quote(v) + `}` },
+		"field": func(v string) (string, string, string) {
+			return "PATCH", "", `{"goal":"mine","version":` + quote(v) + `}`
+		},
 		"item": func(v string) (string, string, string) {
 			return "PATCH", "/dod/1", `{"section":"dod","state":"todo","version":` + quote(v) + `}`
 		},
@@ -171,7 +169,7 @@ func TestWebEditThatCannotBeWrittenWritesNothing(t *testing.T) {
 		}{
 			{"offline", 500, "nothing was written", nil, func(d *decidable) { gitRun(d.t, d.ada, "remote", "set-url", "origin", d.bare+"-gone") }},
 			{"push denied", 409, "you may only read here", nil, func(d *decidable) { denyPushes(d.t, d.ada) }},
-			{"lost race", 409, "press again", nil, func(d *decidable) { raceOnPush(d) }},
+			{"lost race", 409, "press again", nil, raceOnPush},
 			{"other version", 409, "read it again", []string{"field", "item"}, func(d *decidable) { d.teammate("context=theirs") }},
 			{"ref gone", 404, "no longer on the remote", nil, func(d *decidable) { gitRun(d.t, d.bare, "update-ref", "-d", gitref.RefName(d.id)) }},
 			{"rejected", 409, "rejected", nil, func(d *decidable) {
