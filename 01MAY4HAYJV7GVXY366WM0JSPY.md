@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T10:53:28Z
-updated-at: 2026-12-28T12:57:30Z
+updated-at: 2026-12-28T12:57:33Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -101,3 +101,4 @@ back-count: 1
 - **2026-12-28 12:57 · Berk** — bughunt: change: bench/harness/series.py:23 - class: names and fields that a later step cannot take apart pass the check that is meant to speak before anything is paid for. Examples: 'A0 SD2 my__run' (collect.py:9 splits at __ and raises ValueError after the paid run); 'judge SD2 e1 A0__SD2__1 B4__SD2__1' with a|b forgotten (a run is taken as the order, one run is judged, and report.py:16 then raises ValueError for every table); 'A0 TINY 7 x' (same folder as 'A0 TINY 7'). ran: series.py <queue> --dry calls all three open without a word; report.py all with such a judge folder: ValueError
 - **2026-12-28 12:57 · Berk** — bughunt: change: bench/harness/hidden.sh:10 - class: the old result is removed before the new one exists. Example: checking a run again as GRADING.md says, and it is cut off or stopped: hidden.json is gone, summary.json still there, and report.py:22 and brief.py stop with FileNotFoundError, report.py all for the whole table. ran: report.py all with one hidden.json missing: FileNotFoundError
 - **2026-12-28 12:57 · Berk** — bughunt: change: bench/harness/cell.sh:24 - class: a stop by a person counts as a crash. A process ended by Ctrl-C is 'cut' in state.py, and after 6 of them the run is closed as gave-up, collected with half its code and listed like a finished one; README says the same command goes on later. Example: a run stopped 7 times. ran: cell.sh with a stand-in agent, killed as the queue does it: 'after 7 stops: finished = gave-up', the row stands in the table with nothing but the cost sign
+- **2026-12-28 12:57 · Berk** — bughunt: change: bench/harness/sandbox.sh:14 - class: only the names on the list (projects skills agents commands plugins rules CLAUDE.md settings.json) are covered; any other name that is not in the login folder yet can be created in the real one by a run and stays there. Examples: hooks/, output-styles/. ran: stand-in agent writes ~/.claude/output-styles/x.md and ~/.claude/hooks/h.sh; both lie in the stand-in login folder after the run
