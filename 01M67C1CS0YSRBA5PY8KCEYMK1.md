@@ -20,7 +20,7 @@ related:
   - 01M5GFB5KWABVZVWWDVNP5ABVR
 commits: []
 created-at: 2026-10-30T21:39:15Z
-updated-at: 2026-12-28T03:24:58Z
+updated-at: 2026-12-28T03:25:01Z
 updated-by: Berk
 claimed-by: merge-ceymk1
 claimed-at: 2026-12-28T02:58:52Z
@@ -30,7 +30,7 @@ outcome-resolves: "Every item, proofs on the items; merge tried on a scratch boa
 review-summary: "none"
 review-gaps: none
 test-verdict: "pass (round 2, at 8a7f3b93e): go build ./..., gofmt, go vet core/gate core/lane internal/cli; full package tests core/move, core/gate, core/lane, internal/tui, internal/cli all ok (no -race; suite before PR is the teamlead's). New tests TestBoardTypesRankEveryLaneOnce and TestAgentCannotStepOverAHumanExitLane each fail with their fix reverted (checked). Scratch board repo3 (HOME/JAIRA_HOME under bin-ceymk1, no remote): ideas board lists ...human -> signoff -> done; one idea with value on (next after research: value), one unticked (next: cut); both: cut->done exit 3 'human checkpoint on the way to done', cut->signoff ok, signoff->done exit 3; git log 1 commit (init); update --lanes: 0 updated, 13 unchanged, 0 skipped. Not verified: a person's TUI acceptance signoff->done on that board (gate-level only, Interactive=true in the test); the TUI new-ticket dialog with value pre-ticked. hunt-verdict and review fields untouched."
-hunt-verdict: "pass: bughunt done at 8a7f3b93e, 0 change blockers, 2 change edges (park-and-return steps over signoff on the default board; a person's TUI/terminal move past signoff refused too), notes for the person"
+hunt-verdict: "pass: bughunt done at d6f4944f0, 3 change findings. The hunter marks one a blocker: parking and then done steps over signoff on the shipped board; left open because the step-over rule is Berk's decision (see note). 2 edges: a finished idea reads 'pull request ready' in the inbox, a ticket template without Options leaves value unticked"
 review-verdict: "accept: every definition-of-done item holds at 8a7f3b93e (TestProjectIdeaType, TestBoardTypesRankEveryLaneOnce, TestProjectIdeaRunsToSignoffWithoutCommits, TestAgentCannotStepOverAHumanExitLane pass; scratch walk confirms); the open decision is the board-wide step-over rule, for the person"
 review-round: 2
 review-verdict-gaps: |-
