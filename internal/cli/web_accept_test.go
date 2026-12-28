@@ -555,29 +555,6 @@ func TestWebRefusedCardWithoutACurrentFileTakesTheReason(t *testing.T) {
 	d.untouched()
 }
 
-// What a refusal still names a pull for does need one, and works after it: a
-// ticket only on its ref that somebody else holds takes --steal, a file older
-// than the ref a plain pull.
-func TestWebRefusalPullStepsWork(t *testing.T) {
-	for place, steps := range map[string][]string{"ref": {"pull", "--steal"}, "behind": {"pull"}} {
-		t.Run(place, func(t *testing.T) {
-			d := newDecidable(t, place, "signoff", "grace", false)
-			add := []string{"dod", d.id, "--add", "another"}
-			if out, err := runAndSend(t, d.ada, add...); err == nil {
-				t.Fatalf("dod without a pull: %s", out)
-			}
-			if out, err := runAndSend(t, d.ada, "pull", d.id); (err == nil) != (place == "behind") {
-				t.Fatalf("plain pull: %v\n%s", err, out)
-			}
-			for _, args := range [][]string{append(steps, d.id), add} {
-				if out, err := runAndSend(t, d.ada, args...); err != nil {
-					t.Fatalf("%v: %v\n%s", args, err, out)
-				}
-			}
-		})
-	}
-}
-
 // Every refusal of a move says what the page can do. A new gate code needs a row.
 func TestWebRefusalsNameThePage(t *testing.T) {
 	ada, _ := twoBoards(t)

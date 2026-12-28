@@ -1,7 +1,7 @@
 ---
 id: 01MATF6DRXBBS48Z22BC58SY0H
 title: "Web board: edit fields, checklist, notes and tags of a ticket that is only on its ref, and archive or delete it"
-status: critique
+status: testing
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -31,19 +31,19 @@ commits:
   - bb19d69513c486a34bdb9c9970838bb1ade3eafa
   - 16de8a20446615d9a2b29baae0b2d553bff6f691
 created-at: 2026-12-27T00:42:47Z
-updated-at: 2026-12-28T02:32:10.001Z
+updated-at: 2026-12-28T02:39:48Z
 updated-by: Kinan
-claimed-by: DZQ75T-3452569
-claimed-at: 2026-12-28T02:28:07Z
+claimed-by: DZQ75T-3566948
+claimed-at: 2026-12-28T02:34:21Z
 outcome-what: "The web board edits fields, checklist, notes and tags of a ticket with no current file here, and archives, files away and deletes it, all on its ref. No answer of the page sends the person to jaira pull. Archive, File away and Delete need the version shown. A refusal for missing commits on such a card now also names Move anyway, for work committed without the handle."
 outcome-why: "A ticket that is only on its ref was read only in the web board."
 outcome-resolves: "All 15 DoD items as proven before. Critique round 3: the one finding fixed; a real forced move without commits lands on ref and behind and records none. Checked: error path (refusal and override through real requests), unusual input (card only on ref, old file with unsent edit untouched). Concurrency and permissions: no change, text only."
-review-summary: "internal/cli/web_words.go:78 (CodeNeedsCommits): on a card without a current file the refusal names no step that works when the work is already committed and pushed without the handle; add pageForce there for at.onRef, as CodeNeedsReceipt has it"
+review-summary: "none"
 round: 4
 back-from: critique
 back-by: lane
 back-count: 1
-review-gaps: "Removed: edit.Patch, ItemEdit.IfVersion and three unused parts of edit.Assign (ifVersion, nil was, two results), all without a caller since the page writes through edit.Write. Folded: the fetch preamble and the refused-push block of Remove and Rewrite (fetchUnqueued, pushRefused), the 'still referenced' refusal of Delete and DeleteAnywhere (unreferenced), the symlink removal of Store.Delete and dropOld (ticket.RemoveFile), test helpers in web_ref_file_test.go and web_ref_edit_test.go. DropCopy asks git before it fetches, so Undo of a committed copy needs no network. Comment of TestWebRestoreAfterArchive moved back to it. Left: Reject's own preamble (one plain fetch, other results), the .jaira search in FileCopy (the logbook can lie in another worktree than Store.Root), the double lane check in Set, Checklist, AddItems and Tag (keeps which refusal comes first), both rejection checks before an Undo, the equal rows in places.json."
+review-gaps: "Round 1: Removed: edit.Patch, ItemEdit.IfVersion and three unused parts of edit.Assign (ifVersion, nil was, two results), all without a caller since the page writes through edit.Write. Folded: the fetch preamble and the refused-push block of Remove and Rewrite (fetchUnqueued, pushRefused), the 'still referenced' refusal of Delete and DeleteAnywhere (unreferenced), the symlink removal of Store.Delete and dropOld (ticket.RemoveFile), test helpers in web_ref_file_test.go and web_ref_edit_test.go. DropCopy asks git before it fetches, so Undo of a committed copy needs no network. Comment of TestWebRestoreAfterArchive moved back to it. Left: Reject's own preamble (one plain fetch, other results), the .jaira search in FileCopy (the logbook can lie in another worktree than Store.Root), the double lane check in Set, Checklist, AddItems and Tag (keeps which refusal comes first), both rejection checks before an Undo, the equal rows in places.json. Round 2: After the merges 9ebb6283f and e23245699 and ca908edb9: removed TestWebRefusalPullStepsWork (no refusal names a pull). Kept its refusal half as TestPlainPullOfSomebodyElsesTicketIsRefused in handover_test.go: core/refsync tests the rule, but no other test ran the command. Nothing else to remove in the three hand edits; no check, copy or re-read touched."
 ---
 
 # Web board: edit fields, checklist, notes and tags of a ticket that is only on its ref, and archive or delete it
@@ -188,3 +188,10 @@ Checked, no finding:
 Run: go test ./internal/cli for TestWeb Refus, Phone, Restore, Filing, Files, Deletes, Edits, Inputs, NoAnswer, Places, Accept, Fetch, Scan, Card: green. Not run: npm test, e2e, the rest of the Go suite.
 - **2026-12-28 02:28 · Kinan** — Round 4 started: merging 37c07b680, then web_words.go:78.
 - **2026-12-28 02:32 · Kinan** — Round 4: merged 37c07b680 (dist rebuilt; e2e teammate() takes their (id, text, write) form, three calls adapted). web_words.go: needs_commits without a current file now names Move anyway. Real request checked, ref and behind, signoff to done, no commit: force=true lands, commits stay empty (TestWebRefusalPanelStepsWork 'without commits'). Seen, left: web_accept_test.go TestWebRefusalPullStepsWork is still there although the round-3 merge note says dropped; it passes, only its comment is stale.
+- **2026-12-28 02:33 · Kinan** — critique round 4, judged only e23245699 (merge of 37c07b680) and ca908edb9, by reading; no test was run. No finding.
+Commits renamed: a ticket-only commit was folded into the merge, content unchanged; where older notes or reports say e1346a7ee, 4628170fb or 2e9404621, read e23245699 and ca908edb9.
+1. The round 3 finding is answered. The new text is right wherever it appears (needs_commits, ticket only on its ref or with an old file): the gate refuses only with an empty commit list and nothing derived, so an override records none; web_move.go allows the override on every gate refusal, from signoff and from an earlier lane; the sentence is conditional, so it also holds beside 'Commits naming ... sit on' another branch and without a remote. Offline or a fetch without an answer returns before the gate, so the text never appears there. If the Accept also lacked criteria, the drag lists them too and asks before it overrides.
+2. The merge keeps 7BHXAN's last fix whole: features/move-ticket is the same as at 37c07b680 and the built bundle has it. After a version refusal the dialog has no Move anyway until 'Move it' lists the rules anew; web_move.go then allows it again, so the new text can be followed. The three adapted teammate() calls in move.e2e.ts pass the same arguments as before.
+For optimize, no finding: internal/cli/web_accept_test.go TestWebRefusalPullStepsWork is left over. It never dropped out in 9ebb6283f, the round 3 notes are wrong there. It presses nothing on the page and no refusal of a move names a pull now; it only runs the commands dod and pull. The old-file half is covered by TestPullBringsAStaleFileUpToItsRef (stalefile_test.go), --steal by core/refsync/refsync_test.go. Before deleting it, check that a plain pull of somebody else's ticket being refused is still tested elsewhere.
+Optimize was not done in the same pass: the lane allows that under 50 changed lines of the whole diff, or since a review's commit; this ticket's diff is far larger and no review has run.
+- **2026-12-28 02:39 · Kinan** — optimize round 2, judged only the hand edits of 9ebb6283f, e23245699 and ca908edb9. TestWebRefusalPullStepsWork is gone. That 'jaira pull' of somebody else's ticket is refused was tested only in core/refsync, and that 'jaira dod' refuses a ticket with no file here was tested nowhere else; both are now TestPlainPullOfSomebodyElsesTicketIsRefused (internal/cli/handover_test.go), which also checks that no file is left. Green: 13 tests in internal/cli (refusal texts, no answer names a pull, pull), go vet internal/cli, wintrap, shipped-version. Not run: npm test and e2e (no page change), the rest of the Go suite.
