@@ -1,7 +1,7 @@
 ---
 id: 01M5GFAV1C3DV9NWZFXC4G07X9
 title: "Boards wie Lanes behandeln: von Hand anlegen, Lanes waehlen, beschreiben, teilen und global speichern"
-status: in-progress
+status: critique
 ready: true
 creator: berkc
 assignee: berkc
@@ -223,3 +223,4 @@ given-back: 0 before round 14
 - **2026-12-28 05:35 · Berk** — hunt report: 3 findings, 2 change (both edges, no blocker) and 1 pre-existing that loses data, as notes on 4G07X9; the older finding on lanes written through a link (share.go) no longer reproduces | read as a diff since e25234039: core/lane/links.go, links_test.go, share.go, defaultboard.go, release note; callers read: lanes add/use/publish/adopt, market adopt, lane settings screen, first set-up, legacy migration | works: linked ~/.jaira/lanes, linked home, linked .jaira of the repository, no HOME for publish; not checked: 'lanes market adopt' was read, not run (network), the settings screen beyond adopt was read only, real macOS and Windows; tests of core/lane matching Link|Copy|Drift pass
 - **2026-12-28 05:36 · Berk** — bughunt: done at d3deabfbd - 3 findings (2 change, 1 pre-existing) in 1 module, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/lane/boardshare.go core/lane/boardshare_test.go core/lane/boardtypes.go core/lane/defaultboard.go core/lane/links.go core/lane/links_test.go core/lane/share.go core/release/notes/4G07X9.md docs/COMMANDS.md internal/cli/boards.go internal/cli/boards_test.go internal/tui/lanes.go internal/tui/model.go internal/tui/newboard.go internal/tui/newboard_test.go
 - **2026-12-28 05:37 · Berk** — elsewhere: a board's own order, description and corrections are written through a link, which can overwrite a file outside the repository. Older than this ticket and on master; filed on DD66WZ with the steps. The release note is corrected: the command is 'lanes use', and the first set-up refuses linked lane files, not a linked order.
+- **2026-12-28 05:37 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
