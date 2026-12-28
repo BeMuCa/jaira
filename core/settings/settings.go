@@ -479,14 +479,19 @@ func ReleaseFor(root string) (owner, source string) {
 	return ReleaseWorker, "the default"
 }
 
-// The two values of the board's tests file.
+// The three values of the board's tests file.
 const (
 	TestsAll      = "all"
 	TestsAffected = "affected"
+	TestsCI       = "ci"
 )
 
 // TestsChoices are the values the settings screen steps through.
-var TestsChoices = []string{TestsAll, TestsAffected}
+var TestsChoices = []string{TestsAll, TestsAffected, TestsCI}
+
+// TestsLimitDefault is how long one package's tests may take on the machine of
+// whoever works a ticket under TestsCI, where the file names no other time.
+const TestsLimitDefault = "5m"
 
 // testsHeader is written above the value, for whoever opens the file.
 const testsHeader = `# Which tests the lanes of this board run, for everybody working it: one line.
@@ -495,6 +500,10 @@ const testsHeader = `# Which tests the lanes of this board run, for everybody wo
 #             before a person accepts the last ticket and before the pull
 #             request. .jaira/tests-always names quick checks over the whole
 #             repository that every ticket runs too, one command per line
+#   ci        like affected, but the whole suite runs only in the CI of the pull
+#             request, and a package that alone takes longer than 5m is left to
+#             it too; "ci 10m" sets another time. Without a CI for pull requests
+#             affected applies
 `
 
 // BoardTestsPath is where the board at root says which tests its lanes run:
@@ -503,11 +512,38 @@ func BoardTestsPath(root string) string {
 	return filepath.Join(root, ticket.DirName, "tests")
 }
 
-// TestsFor returns TestsAffected when the board at root names it, and TestsAll
-// otherwise, with where it came from. All is the default because it is what
-// ran before there was a choice, and because a typo must never be what leaves
-// tests out. invalid is set when the file is there but cannot be read or names
-// neither value; source then says so.
+// TestsIn reads the content of a .jaira/tests file: the mode, and under TestsCI
+// the time limit written behind it, else TestsLimitDefault. ok is false for
+// anything but a known mode, and mode is then TestsAll: a typo must never be
+// what leaves tests out.
+func TestsIn(content string) (mode, limit string, ok bool) {
+	switch f := strings.Fields(firstLine(content)); {
+	case len(f) == 1 && (f[0] == TestsAll || f[0] == TestsAffected):
+		return f[0], "", true
+	case len(f) == 1 && f[0] == TestsCI:
+		return TestsCI, TestsLimitDefault, true
+	case len(f) == 2 && f[0] == TestsCI:
+		if d, err := time.ParseDuration(f[1]); err == nil && d > 0 {
+			return TestsCI, f[1], true
+		}
+	}
+	return TestsAll, "", false
+}
+
+// BoardTests is what the board's file asks for, and TestsFor what applies:
+// they differ under TestsCI in a repository without a CI for pull requests.
+func BoardTests(root string) (mode, limit string) {
+	b, _ := os.ReadFile(BoardTestsPath(root))
+	mode, limit, _ = TestsIn(string(b))
+	return mode, limit
+}
+
+// TestsFor returns the mode the board at root names, and TestsAll otherwise,
+// with where it came from. All is the default because it is what ran before
+// there was a choice. TestsCI without a CI for pull requests is TestsAffected:
+// nobody would run the whole suite otherwise. invalid is set when the file is
+// there but cannot be read, names no mode or asks for a CI that is not there;
+// source then says so.
 func TestsFor(root string) (mode, source string, invalid bool) {
 	if root == "" {
 		return TestsAll, "the default", false
@@ -519,23 +555,37 @@ func TestsFor(root string) (mode, source string, invalid bool) {
 	if err != nil {
 		return TestsAll, fmt.Sprintf("the default — .jaira/tests cannot be read: %v", err), true
 	}
-	switch w := firstLine(string(b)); w {
-	case TestsAll, TestsAffected:
-		source = "from .jaira/tests, shared with the board"
-		if _, err := TestsAlways(root); err != nil && w == TestsAffected {
-			return w, fmt.Sprintf("%s; .jaira/tests-always cannot be read: %v", source, err), true
+	mode, limit, ok := TestsIn(string(b))
+	if !ok {
+		w := firstLine(string(b))
+		if w == "" {
+			return TestsAll, "the default — .jaira/tests is there but says nothing", true
 		}
-		return w, source, false
-	case "":
-		return TestsAll, "the default — .jaira/tests is there but says nothing", true
-	default:
-		return TestsAll, fmt.Sprintf("the default — .jaira/tests says %q, which is neither all nor affected", w), true
+		return TestsAll, fmt.Sprintf("the default — .jaira/tests says %q, which is neither all, affected, ci nor ci with a time such as 10m", w), true
 	}
+	source = "from .jaira/tests, shared with the board"
+	if mode == TestsCI {
+		switch {
+		case board.PRModeFor(root) == PRNone:
+			mode, invalid = TestsAffected, true
+			source = ".jaira/tests says ci, but .jaira/pr says none: without pull requests no CI runs before the work lands, so affected applies"
+		case !checkoutHasPullRequestCI(root):
+			mode, invalid = TestsAffected, true
+			source = ".jaira/tests says ci, but this repository has no CI for pull requests (no workflow in " + workflowsDir +
+				" that runs on pull_request, no " + gitlabCI + "), so affected applies"
+		default:
+			source += "; at most " + limit + " per package here"
+		}
+	}
+	if _, err := TestsAlways(root); err != nil && mode != TestsAll {
+		return mode, fmt.Sprintf("%s; .jaira/tests-always cannot be read: %v", source, err), true
+	}
+	return mode, source, invalid
 }
 
 // BoardTestsAlwaysPath is where the board at root names the quick checks over
-// the whole repository that run in every ticket under TestsAffected: one
-// command per line, blank lines and # comments left out.
+// the whole repository that run in every ticket under TestsAffected and
+// TestsCI: one command per line, blank lines and # comments left out.
 func BoardTestsAlwaysPath(root string) string {
 	return filepath.Join(root, ticket.DirName, "tests-always")
 }
@@ -560,8 +610,8 @@ func TestsAlways(root string) ([]string, error) {
 }
 
 // SetBoardTests writes the board's choice; TestsAll removes the file, because
-// that is what a board without one does.
-func SetBoardTests(root, mode string) error {
+// that is what a board without one does. limit is TestsCI's, "" for the default.
+func SetBoardTests(root, mode, limit string) error {
 	path := BoardTestsPath(root)
 	if mode == TestsAll {
 		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
@@ -569,20 +619,33 @@ func SetBoardTests(root, mode string) error {
 		}
 		return nil
 	}
-	return ticket.WriteAtomic(path, []byte(testsHeader+mode+"\n"))
+	return ticket.WriteAtomic(path, []byte(testsHeader+strings.TrimSpace(mode+" "+limit)+"\n"))
 }
+
+// TestsCIProof is the proof on a definition-of-done item that asks for the
+// whole suite under TestsCI, and what signoff shows in place of a test result.
+const TestsCIProof = "whole suite: runs in CI"
 
 // TestsRule is what a mode asks of whoever works a ticket. The one wording:
 // 'jaira show --for-lane' and 'jaira roles list' hand it out and the lane and
 // role prompts point at it, so a board with a testing lane of its own is told
-// the same. always is what TestsAlways names.
-func TestsRule(mode string, always []string) string {
-	if mode == TestsAffected {
+// the same. always is what TestsAlways names, limit TestsCI's time per package.
+func TestsRule(mode string, always []string, limit string) string {
+	if mode != TestsAll {
 		also := ""
 		if len(always) > 0 {
 			also = "Run these too in every round, whatever the ticket changes: `" + strings.Join(always, "`; `") + "`. "
 		}
-		return "run only the tests that cover what this ticket changes, never the whole suite, in every round. " + also +
+		only := "run only the tests that cover what this ticket changes, never the whole suite, in every round. " + also
+		if mode == TestsCI {
+			return only +
+				"Start each package, or test file where the runner goes by file, with a time limit of " + limit + ": one that alone takes longer is the CI's. " +
+				"Stop it there, run only its tests of the change by name, and name it in the verdict; stopped is not failed. " +
+				"The whole suite runs only in the CI of the pull request: no lane and no role starts it here, and nobody waits for it before signoff or before the pull request. " +
+				"A definition-of-done item that asks for the whole suite is ticked with the proof \"" + TestsCIProof + "\"; " +
+				"what holds it is the merge, which waits until that CI is green for the last commit."
+		}
+		return only +
 			"The whole suite runs once, over the last state of the branch (of a stack: its top branch), " +
 			"before a person accepts the last ticket on it and before the pull request; " +
 			"jaira-role-pr runs it, or the teamlead, never the worker of a ticket. " +

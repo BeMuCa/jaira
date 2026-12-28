@@ -145,6 +145,19 @@ func (r *Repo) FileAt(rev, path string) string {
 	return out
 }
 
+// FilesAt names the files directly in dir, relative to Dir, as the commit rev
+// holds them; none when rev holds no such directory. rev as for FileAt.
+func (r *Repo) FilesAt(rev, dir string) []string {
+	if rev == "" || strings.HasPrefix(rev, "-") {
+		return nil
+	}
+	out, err := r.run("ls-tree", "-z", "--name-only", rev+":./"+filepath.ToSlash(dir))
+	if err != nil {
+		return nil
+	}
+	return strings.FieldsFunc(out, func(c rune) bool { return c == 0 })
+}
+
 // HandlesInSubjects reads the handles out of a list of subjects, one per line.
 func HandlesInSubjects(subjects string) []string {
 	var out []string

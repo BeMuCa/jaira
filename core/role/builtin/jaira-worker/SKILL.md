@@ -310,6 +310,13 @@ in testing and not before a push. An item that asks for it stays open; your
 report says `whole suite: not run yet` in its "what is open" part, and you call
 nothing finished.
 
+Under `tests: ci` you never start it either, and never wait for it: it runs in
+the CI of the pull request, and the merge waits for that. A package that alone
+takes longer than the limit in `tests_rule` is the CI's too: stop it there and
+name it. An item that asks for the whole suite is ticked with the proof
+`whole suite: runs in CI`, and your report says the same words. This holds for
+the gates of "Before you push" as well.
+
 ### Before you push
 
 Run the project's own gates locally before every push — the checks its CI runs

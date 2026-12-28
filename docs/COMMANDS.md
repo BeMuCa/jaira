@@ -260,6 +260,7 @@ field per ticket.
 | `jaira hook print` | print a Claude Code Stop-hook snippet for `~/.claude/settings.json` that refuses to end a session while an agentic lane still has work waiting. Opt-in: nothing is installed, and the hook lets the session end when it cannot read a board |
 | `jaira roles list` | the agent role prompts built into this binary — a teamlead, a dispatcher who carries one ticket lane by lane, and the agents they hand lanes to — and which one a teamlead starts for a whole ticket: `"dispatch"` in `~/.jaira/settings.json`, `worker` (the default, jaira-worker, one agent through every lane) or `lanes` (jaira-dispatcher, one new agent per lane). Also the model the cockpit's chats start on. `--json`: `roles`, `dispatch`, `dispatch_role`, `chat_model`, `chat_model_source`, `worker_model` and its like ("Which model the agents start on" below), `tests`, `tests_rule`, `tests_source` (see below), `workers`, and more (`--help`). `workers` is the limit `"max-workers"` in `~/.jaira/settings.json` sets: how many tickets may have an agent open on this machine at once, over all repositories (`max`, 0 without a limit; `refused`, what is wrong with the entry; `dir`). Tabs opened before the limit was set count too, in every repository a worker was started in with this version. At the limit `spawn.sh` starts nothing, exits 3 and names who holds the places; `run-lane.sh` exits 6 |
 | `jaira roles forge` | which forge `origin` is on, `github` or `gitlab`, and the address `gh` or `glab` is given for it; `git config jaira.forge` wins, a host alias of `~/.ssh/config` is looked up with `ssh -G`; `--default <forge>` answers where neither names one, else exit 3. `reap.sh`, `land.sh`, the cockpit and `jaira-role-pr` all ask it |
+| `jaira roles tests [all\|affected\|ci]` | show or set which tests the lanes of this board run (`.jaira/tests`, see below); `--limit 10m` with `ci`: how long the tests of one package may take here. `--json`: `tests`, `tests_set`, `tests_rule`, `tests_source` |
 | `jaira roles install --project\|--global\|--into <dir>` | write every role as `<skills>/<role-id>/SKILL.md`, with any files it ships beside its prompt, and the jaira-cockpit mod as `<skills>/jaira-cockpit/`: `--project` into `.claude/skills` in this repository, `--global` into `~/.claude/skills`, `--into` a skills directory of your choice. A file you have edited is left as it is and reported, and the command exits 3; `--force` replaces it. A file identical to the built-in one is reported unchanged |
 
 ### Which tests the lanes run
@@ -276,8 +277,23 @@ field per ticket.
   runs it. Until that run or
   CI is green nothing counts as finished, and a definition-of-done item that asks
   for the whole suite stays open.
+- `ci`: the tests of `affected`, but the whole suite runs only in the CI of the
+  pull request; no lane and no role starts it or waits for it. A package that
+  alone takes longer than 5 minutes is left to the CI too; `ci 10m` sets another
+  time. A definition-of-done item that asks for the whole suite is ticked with
+  the proof `whole suite: runs in CI`. What holds it is the merge: `jaira roles
+  pr-gate --merge <base>`, and `land.sh` with it, refuse until the CI is green
+  for the commit checked out, and name the red jobs and tests (reasons `ci_red`,
+  `ci_running`, `ci_none`, `ci_other_commit`, `ci_no_pull_request`). A merge a
+  person clicks on GitHub or GitLab is theirs: only branch protection there holds it.
 
-`S` on the board, then "Tests in the lanes", switches it. `jaira show <id>
+`ci` needs a CI for pull requests: a workflow in `.github/workflows` that runs on
+`pull_request`, or a `.gitlab-ci.yml`. Without one, or where `.jaira/pr` says
+`none`, `affected` applies; `tests_source` and `jaira validate` say so. A jaira
+older than this mode reads `ci` as `all`.
+
+`jaira roles tests <mode>` sets it, and so does `S` on the board, then "Tests in
+the lanes". `jaira show <id>
 --for-lane <lane> --json` and `jaira roles list --json` carry it as `tests`, the
 rule in words as `tests_rule`, and where it came from as `tests_source`. Any other
 value counts as `all`; `tests_source` names it, and `jaira validate` warns.

@@ -31,6 +31,8 @@ func TestLandMergesOnlyWhereTheBoardLetsIt(t *testing.T) {
 		genFails  bool   // the generator exits 1
 		ahead     bool   // somebody else pushed to origin's branch
 		ghRefuses bool   // gh pr merge fails
+		ci        string // .jaira/tests says ci, and this is the CI state gh names; "" leaves the file out
+		stale     bool   // the pull request still shows an older head
 		narrow    bool   // origin's fetch refspec covers neither master nor the branch
 		wantExit  int
 		wantOut   string
@@ -51,6 +53,11 @@ func TestLandMergesOnlyWhereTheBoardLetsIt(t *testing.T) {
 		{name: "gh refuses the merge", land: "agent", status: "done", ghRefuses: true, wantExit: 1, wantOut: "gh pr merge 7 --repo o/r --merge", wantPush: true},
 		{name: "narrow fetch refspec", land: "agent", status: "done", narrow: true, wantExit: 0, wantOut: "merged", wantMerge: true, wantPush: true},
 		{name: "narrow fetch refspec, origin ahead", land: "agent", status: "done", narrow: true, ahead: true, wantExit: 2, wantOut: "git pull origin"},
+		{name: "tests ci, green", land: "agent", status: "done", ci: "SUCCESS", wantExit: 0, wantOut: "merged", wantMerge: true, wantPush: true},
+		{name: "tests ci, green, a person merges", status: "done", ci: "SUCCESS", wantExit: 3, wantOut: "--merge --match-head-commit ", wantPush: true},
+		{name: "tests ci, red", land: "agent", status: "done", ci: "FAILURE", red: true, wantExit: 1, wantOut: "unit: TestExport", wantPush: true},
+		{name: "tests ci, red, a person merges", status: "done", ci: "FAILURE", red: true, wantExit: 1, wantOut: "unit: TestExport", wantPush: true},
+		{name: "tests ci, green for an older commit", land: "agent", status: "done", ci: "SUCCESS", stale: true, wantExit: 1, wantOut: "wait for its CI", wantPush: true},
 		{name: "uncommitted change", land: "agent", status: "done", dirty: true, wantExit: 2, wantOut: "uncommitted"},
 	}
 	for _, c := range cases {
@@ -59,6 +66,9 @@ func TestLandMergesOnlyWhereTheBoardLetsIt(t *testing.T) {
 			r.narrow = c.narrow
 			if c.genFails {
 				r.regenerate(t, "gen.txt: exit 1")
+			}
+			if c.ci != "" {
+				r.testsCI(t, c.ci, c.stale)
 			}
 			h := r.ticket(t, c.status)
 			wt := r.clone(t, h)
@@ -131,10 +141,10 @@ func TestLandMergesOnlyWhereTheBoardLetsIt(t *testing.T) {
 }
 
 type landRig struct {
-	tmp, origin, skills, merged, checksFail, boardDir string
-	narrow                                            bool
-	env                                               []string
-	at                                                time.Time
+	tmp, origin, skills, merged, checksFail, ci, boardDir string
+	narrow                                                bool
+	env                                                   []string
+	at                                                    time.Time
 }
 
 func newLandRig(t *testing.T, land string, regen bool) *landRig {
@@ -153,6 +163,7 @@ func newLandRig(t *testing.T, land string, regen bool) *landRig {
 		skills:     filepath.Join(tmp, "skills"),
 		merged:     filepath.Join(tmp, "merged"),
 		checksFail: filepath.Join(tmp, "checks-fail"),
+		ci:         filepath.Join(tmp, "ci"),
 		at:         time.Now(),
 	}
 	if _, err := install(r.skills, false, true, false); err != nil {
@@ -169,6 +180,13 @@ case "$*" in
     [ -e "` + r.checksFail + `.merge" ] && { echo "Pull request is not mergeable" >&2; exit 1; }
     [ "${8:-}" = "$(git rev-parse HEAD)" ] || { echo "head moved" >&2; exit 1; }
     echo "$*" >> "` + r.merged + `" ;;
+  "repo view ` + r.origin + ` --json nameWithOwner,parent") echo '{"nameWithOwner":"o/r"}' ;;
+  "api graphql "*)
+    read -r state sha < "` + r.ci + `"
+    [ "$sha" = head ] && sha="$(git rev-parse HEAD)"
+    echo "{\"data\":{\"viewer\":{\"login\":\"me\"},\"repository\":{\"pullRequests\":{\"nodes\":[{\"number\":7,\"state\":\"OPEN\",\"headRepository\":{\"nameWithOwner\":\"o/r\"},\"head\":{\"nodes\":[{\"commit\":{\"oid\":\"$sha\",\"statusCheckRollup\":{\"state\":\"$state\"}}}]}}]}}}}" ;;
+  "api repos/o/r/commits/"*"/check-runs"*) echo '{"check_runs":[{"id":5,"name":"unit","conclusion":"failure"}]}' ;;
+  "api repos/o/r/actions/jobs/5/logs") echo '--- FAIL: TestExport (0.01s)' ;;
   *) exit 1 ;;
 esac
 `
@@ -286,6 +304,23 @@ func (r *landRig) regenerate(t *testing.T, body string) {
 	r.git(t, seed, "add", "-f", ".jaira/land-regenerate")
 	r.git(t, seed, "commit", "-qm", "chore: generator")
 	r.git(t, seed, "push", "-q", "origin", "master")
+}
+
+// testsCI puts .jaira/tests ci and a workflow for pull requests on master, and
+// has gh name state for the pull request's head — with stale, for another one.
+func (r *landRig) testsCI(t *testing.T, state string, stale bool) {
+	t.Helper()
+	seed := filepath.Join(r.tmp, "seed")
+	r.write(t, filepath.Join(seed, ".jaira", "tests"), "ci\n")
+	r.write(t, filepath.Join(seed, ".github", "workflows", "ci.yml"), "on: pull_request\n")
+	r.git(t, seed, "add", "-f", ".jaira/tests", ".github")
+	r.git(t, seed, "commit", "-qm", "chore: tests in CI")
+	r.git(t, seed, "push", "-q", "origin", "master")
+	sha := "head"
+	if stale {
+		sha = "0123456789012345678901234567890123456789"
+	}
+	r.write(t, r.ci, state+" "+sha+"\n")
 }
 
 func (r *landRig) deleteOnMaster(t *testing.T, name string) {

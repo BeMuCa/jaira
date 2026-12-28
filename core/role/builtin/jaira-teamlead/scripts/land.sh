@@ -22,7 +22,9 @@ GitHub only: gh does the asking, the waiting and the merging.
      naming the ticket: chore(<ID>): merge <base>, regenerate ... — or
      chore(<ID>): regenerate ... where the branch held the base already.
   3. Pushes to origin and waits for the pull request's checks (gh pr checks
-     --watch). A red check stops (exit 1).
+     --watch). A red check stops (exit 1). Where .jaira/tests in the base says
+     ci, the gate of step 4 also refuses (exit 1) unless the CI is green for
+     exactly the commit pushed, and names the red jobs and tests.
   4. Asks 'jaira roles pr-gate --merge <base>': .jaira/land in the base says
      agent and every ticket on the branch is in done. Yes: gh pr merge
      --merge, then reap.sh closes the ticket's tabs and worktree. No: prints
@@ -161,18 +163,30 @@ if [ "$(git rev-parse HEAD)" != "$origintip" ]; then
   fi
   sleep "${JAIRA_LAND_SETTLE:-30}"
 fi
-if ! gh pr checks "$pr" --repo "$repo" --watch --interval 30 >/dev/null; then
-  die 1 "#$pr: CI is not green — $(gh pr checks "$pr" --repo "$repo" 2>/dev/null | awk -F'\t' '$2!="pass"&&$2!="skipping"{printf "%s=%s ", $1, $2}')"
-fi
+green=1
+gh pr checks "$pr" --repo "$repo" --watch --interval 30 >/dev/null || green=0
 
+# Asked on red as well: under .jaira/tests ci the gate names the failed tests.
 set +e
-why="$(jaira roles pr-gate --merge "$base" 2>&1)"
+answer="$(jaira --json roles pr-gate --merge "$base" 2>&1)"
 gate=$?
 set -e
+# The JSON alone: a notice on stderr before it would hide the reason.
+json="$(sed -n '/^{/,$p' <<<"$answer")"
+reason="$(jaira json get error.reason --default "" <<<"$json" 2>/dev/null || true)"
+why="$(jaira json get error.message --default "" <<<"$json" 2>/dev/null || true)"
+[ -n "$why" ] || why="$answer"
+case "$reason" in ci_*) die 1 "#$pr: not merged — $why" ;; esac
+if [ "$green" = 0 ]; then
+  die 1 "#$pr: CI is not green — $(gh pr checks "$pr" --repo "$repo" 2>/dev/null | awk -F'\t' '$2!="pass"&&$2!="skipping"{printf "%s=%s ", $1, $2}')"
+fi
 case "$gate" in
   0) ;;
-  3) echo "land: #$pr is up to date with $base and green, but a person merges it — ${why#jaira: }"
-     echo "$mergeline"
+  3) # Not signed in, or no gh: under ci the gate could not ask, and a merge
+     # line would hand out a merge nobody checked.
+     case "$reason" in no_forge|no_tool|not_signed_in) die 2 "pr-gate --merge did not answer: $why" ;; esac
+     echo "land: #$pr is up to date with $base and green, but a person merges it — $why"
+     echo "$mergeline --match-head-commit $(git rev-parse HEAD)"
      exit 3 ;;
   *) die 2 "pr-gate --merge did not answer: $why" ;;
 esac

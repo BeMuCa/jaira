@@ -743,6 +743,9 @@ func TestTestsForReadsTheBoardAndNamesAWrongValue(t *testing.T) {
 		{"Affected\n", settings.TestsAll, `says "Affected"`, true},
 		{"# only a comment\n", settings.TestsAll, "says nothing", true},
 		{"", settings.TestsAll, "says nothing", true},
+		{"ci soon\n", settings.TestsAll, `says "ci soon"`, true},
+		{"ci -5m\n", settings.TestsAll, `says "ci -5m"`, true},
+		{"ci\n", settings.TestsAffected, "no CI for pull requests", true},
 	} {
 		if err := os.WriteFile(settings.BoardTestsPath(root), []byte(c.in), 0o644); err != nil {
 			t.Fatal(err)
@@ -751,13 +754,13 @@ func TestTestsForReadsTheBoardAndNamesAWrongValue(t *testing.T) {
 			t.Errorf(".jaira/tests %q: %q (%s) invalid=%v, want %q (%s) %v", c.in, got, src, invalid, c.want, c.source, c.invalid)
 		}
 	}
-	if err := settings.SetBoardTests(root, settings.TestsAffected); err != nil {
+	if err := settings.SetBoardTests(root, settings.TestsAffected, ""); err != nil {
 		t.Fatal(err)
 	}
 	if got, _, _ := settings.TestsFor(root); got != settings.TestsAffected {
 		t.Errorf("after SetBoardTests affected: %q", got)
 	}
-	if err := settings.SetBoardTests(root, settings.TestsAll); err != nil {
+	if err := settings.SetBoardTests(root, settings.TestsAll, ""); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(settings.BoardTestsPath(root)); !os.IsNotExist(err) {
@@ -775,15 +778,79 @@ func TestTestsForReadsTheBoardAndNamesAWrongValue(t *testing.T) {
 // Under affected somebody has to run what the lanes leave out: the rule says
 // who, when and over what, and what stays open until then.
 func TestTestsRuleSaysWhoRunsTheWholeSuite(t *testing.T) {
-	rule := settings.TestsRule(settings.TestsAffected, nil)
+	rule := settings.TestsRule(settings.TestsAffected, nil, "")
 	for _, want := range []string{"never the whole suite", "once, over the last state of the branch", "top branch",
 		"before a person accepts the last ticket", "before the pull request", "jaira-role-pr", "CI run", "nobody reports the work as finished", "stays open"} {
 		if !strings.Contains(rule, want) {
 			t.Errorf("the affected rule does not say %q: %s", want, rule)
 		}
 	}
-	if all := settings.TestsRule(settings.TestsAll, nil); !strings.Contains(all, "whole suite in the first round") {
+	if all := settings.TestsRule(settings.TestsAll, nil, ""); !strings.Contains(all, "whole suite in the first round") {
 		t.Errorf("the all rule: %s", all)
+	}
+}
+
+// ci applies only where a CI tests pull requests; elsewhere affected does, and
+// the source says why, because nobody would run the whole suite otherwise.
+func TestTestsCINeedsACIForPullRequests(t *testing.T) {
+	const always = "on:\n  pull_request:\n    paths-ignore: [docs/**]\n  push:\n"
+	for _, c := range []struct {
+		name, file, body, pr string
+		want                 bool
+	}{
+		{"map", ".github/workflows/ci.yaml", always, "", true},
+		{"string", ".github/workflows/my ci.yml", "on: pull_request\n", "", true},
+		{"list", ".github/workflows/ci.yml", "on: [push, pull_request]\n", "", true},
+		{"types with synchronize", ".github/workflows/ci.yml", "on:\n  pull_request:\n    types: [opened, synchronize]\n", "", true},
+		{"gitlab", ".gitlab-ci.yml", "test:\n  script: make test\n", "", true},
+		{"only on closed", ".github/workflows/tag.yml", "on:\n  pull_request:\n    types: [closed]\n", "", false},
+		{"only on push", ".github/workflows/ci.yml", "on: push\njobs: {pull_request: {}}\n", "", false},
+		{"not a workflow", ".github/workflows/README.md", "on: pull_request\n", "", false},
+		{"broken", ".github/workflows/ci.yml", "on: [pull_request\n", "", false},
+		{"no pull requests on this board", ".github/workflows/ci.yml", always, "none\n", false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			// The board in a subfolder: the CI is the repository's.
+			top := t.TempDir()
+			root := filepath.Join(top, "app")
+			write := func(path, body string) {
+				t.Helper()
+				if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			write(filepath.Join(top, ".git", "HEAD"), "ref: refs/heads/x\n")
+			write(filepath.Join(top, filepath.FromSlash(c.file)), c.body)
+			write(settings.BoardTestsPath(root), "ci 10m\n")
+			if c.pr != "" {
+				write(settings.BoardPRPath(root), c.pr)
+			}
+			mode, source, invalid := settings.TestsFor(root)
+			if c.want && (mode != settings.TestsCI || invalid || !strings.Contains(source, "10m")) {
+				t.Errorf("%q (%s) invalid=%v, want ci with 10m", mode, source, invalid)
+			}
+			if !c.want && (mode != settings.TestsAffected || !invalid || !strings.Contains(source, "says ci, but")) {
+				t.Errorf("%q (%s) invalid=%v, want affected and why", mode, source, invalid)
+			}
+			if set, limit := settings.BoardTests(root); set != settings.TestsCI || limit != "10m" {
+				t.Errorf("BoardTests = %q %q", set, limit)
+			}
+		})
+	}
+}
+
+// Under ci nobody runs the whole suite here: the rule says so, names the time
+// a package may take, and how an item that asks for the suite is closed.
+func TestTestsRuleLeavesTheWholeSuiteToTheCI(t *testing.T) {
+	rule := settings.TestsRule(settings.TestsCI, []string{"make scan"}, "10m")
+	for _, want := range []string{"never the whole suite", "`make scan`", "time limit of 10m", "only in the CI of the pull request",
+		"nobody waits for it before signoff", "\"whole suite: runs in CI\"", "green for the last commit"} {
+		if !strings.Contains(rule, want) {
+			t.Errorf("the ci rule does not say %q: %s", want, rule)
+		}
 	}
 }
 
@@ -794,7 +861,7 @@ func TestTestsAlwaysAreInTheAffectedRule(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(root, ".jaira"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := settings.SetBoardTests(root, settings.TestsAffected); err != nil {
+	if err := settings.SetBoardTests(root, settings.TestsAffected, ""); err != nil {
 		t.Fatal(err)
 	}
 	if cmds, err := settings.TestsAlways(root); err != nil || len(cmds) != 0 {
@@ -808,7 +875,7 @@ func TestTestsAlwaysAreInTheAffectedRule(t *testing.T) {
 	if err != nil || len(cmds) != 2 || cmds[0] != "go vet ./..." || cmds[1] != "make scan # all" {
 		t.Fatalf("commands: %q, %v", cmds, err)
 	}
-	if rule := settings.TestsRule(settings.TestsAffected, cmds); !strings.Contains(rule, "every round, whatever the ticket changes: `go vet ./...`; `make scan # all`.") {
+	if rule := settings.TestsRule(settings.TestsAffected, cmds, ""); !strings.Contains(rule, "every round, whatever the ticket changes: `go vet ./...`; `make scan # all`.") {
 		t.Errorf("the rule does not name them: %s", rule)
 	}
 	if err := os.Remove(path); err != nil {
