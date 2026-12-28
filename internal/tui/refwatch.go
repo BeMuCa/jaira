@@ -15,8 +15,8 @@ import (
 // before the 30th second asks, so a change shows after 30 seconds at the latest.
 const refReadEvery = 30*time.Second - tickEvery
 
-// refWatcher tells from file events that a ref of the clone moved, whichever
-// working tree or program moved it.
+// refWatcher tells from file events that a ref of the clone or the HEAD of this
+// working tree moved, whichever program moved it.
 //
 // All of refs/ is watched and not only jaira's own part: the diff and the commit
 // list of the open ticket come from the branches. Watching the folders alone is
@@ -27,16 +27,21 @@ const refReadEvery = 30*time.Second - tickEvery
 type refWatcher struct {
 	w      *fsnotify.Watcher
 	common string // the .git folder every working tree of the clone shares
+	own    string // the git folder of this working tree, where its HEAD is
 }
 
-// watchRefs subscribes to the refs under the shared .git folder. A folder that
+// watchRefs subscribes to the refs under the shared .git folder and to the HEAD
+// in the working tree's own: the open ticket's commits are looked up from it. A folder that
 // cannot be watched is left out: refReadEvery covers it.
-func watchRefs(w *fsnotify.Watcher, common string) *refWatcher {
-	r := &refWatcher{w: w, common: common}
+func watchRefs(w *fsnotify.Watcher, common, own string) *refWatcher {
+	r := &refWatcher{w: w, common: common, own: own}
 	if common == "" {
 		return r
 	}
 	_ = w.Add(common)
+	if own != "" {
+		_ = w.Add(own)
+	}
 	r.add(filepath.Join(common, "refs"))
 	r.add(filepath.Join(common, "reftable")) // where git keeps refs in that format
 	return r
@@ -57,15 +62,15 @@ func (r *refWatcher) add(dir string) {
 }
 
 // moved reports whether ev may have moved a ref, and watches a folder that is
-// new. Most of what happens in .git itself (index, HEAD, FETCH_HEAD) is no ref,
+// new. Most of what happens in .git itself (index, FETCH_HEAD) is no ref,
 // and a lock file is one that is still being written.
 func (r *refWatcher) moved(ev fsnotify.Event) bool {
 	if r.common == "" || ev.Op == fsnotify.Chmod || strings.HasSuffix(ev.Name, ".lock") {
 		return false
 	}
-	if filepath.Dir(ev.Name) == r.common {
+	if dir := filepath.Dir(ev.Name); dir == r.common || dir == r.own {
 		switch filepath.Base(ev.Name) {
-		case "packed-refs", "refs", "reftable":
+		case "HEAD", "packed-refs", "refs", "reftable":
 		default:
 			return false
 		}

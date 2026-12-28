@@ -26,15 +26,27 @@ blocked-by:
 related:
   - 01M8Q9EWPG7A45QT1PB4FWEF0J
 follows: 01M5GFB0CEC5NVDXHQWSAMJB8G
-commits: []
+commits:
+  - b9986d6dd9dac9a389589dbb63b361ee2b6e7c5e
 created-at: 2026-12-26T19:42:40Z
-updated-at: 2026-12-28T08:22:07Z
+updated-at: 2026-12-28T08:35:24Z
 assignee: alex
 assigned-by: alex
 updated-by: alex
 claimed-by: NVV6MG-1261581
 claimed-at: 2026-12-28T07:35:11Z
 executed-by: opus-5-6 medium
+outcome-what: "The board keeps one reading of the ticket refs (refsync.Refs) and lists from it on every 2s tick; it reads git again when a watcher on the shared .git (refs/ tree, packed-refs, reftable) reports a change, on its own writes and fetches, and after 30s at the latest."
+outcome-why: "Every tick started 5-6 git processes, and a move made in another worktree showed only at the next tick."
+outcome-resolves: "DoD 1+2: TestRefMoveInAnotherWorktreeShowsByEvent; 3: TestRefMoveShowsWithoutEvents; 4: 108 -> 2 git processes in 40s; 5: -race green. Checked: concurrency (Refs is immutable, writes never read it), error paths (failed read keeps the last state and retries), unusual input (reftable, new branch folders), permissions (nothing new trusted). Not tried: Windows, macOS, WSL /mnt/c."
+review-summary: none
+review-gaps: "none: NewestHashes (gitref) lost its last caller and was removed with the change; only the board uses fsnotify, so there is no second watcher; Syncer.RepoState keeps its own once because the CLI's store has no cache"
+test-verdict: "pass: go test -race green (internal/tui, core/ticket, core/gitref, core/refsync), wintrap and shipped-version checks green; DoD 1-5 verified in the tree; real board in a terminal: a write in another worktree shows after 0.2-0.5s, also twice after pack-refs and after gc, two parallel writers both land; idle 114 -> 2 git processes in 40s, 0 without a repository; a failing git keeps the last cards (TestIdleTickStartsNoGit). Not tried: Windows, macOS, WSL /mnt/c"
+hunt-verdict: "fail: a failed CommonGitDir is remembered while the board is open, so its inbox state goes to another folder than the CLI's; two edges ride along (HEAD, roads)"
+round: 2
+back-from: testing
+back-by: lane
+back-count: 1
 ---
 
 # Das Board zeigt eine Ref-Aenderung sofort per Ereignis statt ueber den 2-Sekunden-Takt
@@ -50,7 +62,7 @@ executed-by: opus-5-6 medium
 - [x] Die Zahl der git-Prozesse im Leerlauf ist vorher und nachher gemessen und steht am Ticket
   proof: note 'measured idle': 108 -> 2 git processes in 40s; TestIdleTickStartsNoGit
 - [x] go test fuer die beruehrten Pakete gruen, mit -race; Release-Notiz unter core/release/notes/<ID>.md
-  proof: go test -race green: internal/tui, core/ticket, core/gitref, core/refsync; core/release/notes/M822AE.md
+  proof: go test -race green: internal/tui, core/ticket, core/gitref, core/refsync, core/project; core/release/notes/M822AE.md
 
 ## Options
 
@@ -68,3 +80,17 @@ executed-by: opus-5-6 medium
 - **2026-12-28 07:51 · alex** — measured idle, isolated clone, 12 tickets (11 ref-only, 1 as a file), both builds side by side, 40s after a 10s warm-up, git counted by a wrapper on PATH: before (0b17fc79c) 108 git processes = 6 per tick (54 for-each-ref objectname, 36 rev-parse, 18 for-each-ref refname); after 2 (the 30s net). Not counted: the fetch from the remote on its own timer.
 - **2026-12-28 07:54 · alex** — dead end: a test with one move after pack-refs passes even when new folders are never watched, because the parent's CREATE event covers the first move; the test makes two moves per packing for that reason (checked by switching the re-watch off: it then fails)
 - **2026-12-28 07:54 · alex** — waiting: go test -race of internal/tui, core/ticket, core/gitref, core/refsync (jaira queue, suite) since 07:54
+- **2026-12-28 08:22 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 08:22 · alex** — critique: read the diff as a whole. Let stand: Refs as a value beside Syncer (a flag on the Syncer would let a write be judged by an old reading); the 2s file tick (needed where no file events come); session-file events also read git, as every tick did before
+- **2026-12-28 08:22 · alex** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 08:22 · alex** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 08:22 · alex** — waiting: bug hunt (background agent) since 08:22
+- **2026-12-28 08:28 · alex** — measured again on the committed build, side by side on two copies: 114 -> 2 git processes in 40s. Live latency 0.2-0.5s including the command itself.
+- **2026-12-28 08:32 · alex** — bughunt: change: internal/tui/refwatch.go:67 - class: a change of HEAD that moves no ref under refs/ (git checkout of an existing branch, a commit on a detached HEAD, steps of a rebase) is filtered out as 'no ref', and the HEAD of a linked worktree (.git/worktrees/<name>/HEAD) is not watched at all, but diff and commit list of the open ticket fall back to the commits on this checkout (diffpane.go:348, signoff.go:125); example: checkout of a branch with a commit naming the ticket gives no event, and after the next tick the pane still says 'No diff yet', only a reload shows the commit: up to 30 s old instead of 2 s, unless the checkout also touches ticket files; edge, heals itself; ran: scratch test, checkout in the board's linked worktree, waited 2 s, tick, reload
+- **2026-12-28 08:32 · alex** — bughunt: change: core/ticket/cache.go:25, core/ticket/store.go:1253 - class: a failed answer is remembered like a good one: CommonGitDir returns '' for 'git failed' too, and commonOnce keeps that for as long as the board is open; example: git fails on the first asking (or the board is opened before 'git init'), then works again: RepoStateDir stays on state/<tree> while the CLI uses repo/<clone>, so inbox acks and read marks of this board go to another folder than the CLI's, and startWatching gets no refs to watch; before the change the next call asked again; edge, needs a git failure at that one call; ran: scratch test with a failing git on PATH for the first call (board state/main-066d104f, CLI repo/main-e6111e71)
+- **2026-12-28 08:32 · alex** — bughunt: change: internal/tui/model.go:574-584 - class: a failed read of the roads counts as a done one: only a failed ReadRefs resets refsAt, so roads are emptied and not asked for again at the next tick; example: for-each-ref on refs/jaira/roads fails once, all roads leave the Milestone Roadmap until the next ref event or up to 30 s, before the change the next 2 s tick brought them back; same for a single road that cannot be read, which road.LoadAll skips without an error (core/road/road.go:314); edge, heals itself; ran: scratch test with a git that fails only for roads (1 road, then 0, refsAt not zero, next tick 0)
+- **2026-12-28 08:32 · alex** — hunt report: 3 findings, all change, none a blocker, as notes here | read whole: refwatch.go, refwatch_test.go, tui/refs.go, refsync/refs.go, refsync/local.go, gitref/local.go, ticket/cache.go; NOT read whole: model.go, refsync.go, store.go - only the diff and the functions around it and their callers | the hunter ran 'jaira show' in full before reading the role, so it had seen goal, outcome and notes: not a fully fresh look; held: 40 rounds of ref writes against parallel pack-refs lost no later event; not checked: macOS (kqueue opens a descriptor per file in a watched folder), Windows, WSL /mnt/c, an event-queue overflow or inotify limit (errors are dropped, the 30 s net is then all there is), -race
+- **2026-12-28 08:32 · alex** — bughunt: done at b9986d6dd - 3 findings (3 change, 0 pre-existing) in 5 modules, first hunt; concurrency, error paths, input, permissions checked; files: README.md core/gitref/local.go core/refsync/local.go core/refsync/refs.go core/refsync/refsync.go core/release/notes/M822AE.md core/ticket/cache.go core/ticket/store.go internal/tui/model.go internal/tui/refs.go internal/tui/refwatch.go internal/tui/refwatch_test.go
+- **2026-12-28 08:33 · alex** — testing: class: an answer of git that failed is kept as if it were one (CommonGitDir memo, roads) - fix at the memo and at refsAt, not per caller; riding along: HEAD of the checkout is an event too, and a lost event (queue overflow) counts as a change
+- **2026-12-28 08:33 · alex** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-28 08:35 · alex** — waiting: go test -race of internal/tui, core/ticket, core/project after the fix (jaira queue, suite) since 08:35

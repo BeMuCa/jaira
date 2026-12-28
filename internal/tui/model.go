@@ -27,6 +27,7 @@ import (
 
 	"github.com/BeMuCa/jaira/core/gate"
 	"github.com/BeMuCa/jaira/core/gitrepo"
+	"github.com/BeMuCa/jaira/core/gitwt"
 	"github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/inbox"
 	"github.com/BeMuCa/jaira/core/lane"
@@ -515,7 +516,7 @@ func (m *Model) switchBoard(root string) tea.Cmd {
 	// Mutations from the board record who made them, the same as the CLI's.
 	m.refreshPeople()
 	m.refSync = newSyncer(s, m.me)
-	m.refs = nil // of the board left behind
+	m.refs, m.roads = nil, nil // of the board left behind
 	m.refSync.Kept = m.keptFile
 	s.Recorder = m.refSync
 	s.EnableCache()
@@ -571,13 +572,14 @@ func (m *Model) reload() error {
 		// board: the last reading stays, and the next tick asks again.
 		m.refsAt = time.Time{}
 	}
-	m.roads = nil
 	if m.refSync != nil {
 		roads, err := road.LoadAll(m.refSync)
 		switch {
 		case errors.Is(err, road.ErrNoRefs):
+			m.roads = nil
 		case err != nil:
 			m.flash("roads could not be read: " + err.Error())
+			m.refsAt = time.Time{}
 		default:
 			m.roads = roads
 		}
@@ -1122,7 +1124,7 @@ func (m *Model) startWatching() {
 	for _, d := range dirs {
 		_ = w.Add(d)
 	}
-	refs := watchRefs(w, m.store.CommonGitDir())
+	refs := watchRefs(w, m.store.CommonGitDir(), gitwt.Dir(m.store.WorkTree()))
 	// A ref that moved between the first read and these watches has no event.
 	m.refsAt = time.Time{}
 	m.closer = func() { _ = w.Close() }
@@ -1167,6 +1169,11 @@ func (m *Model) startWatching() {
 				if !ok {
 					return
 				}
+				// Events were lost, and nobody knows of which files.
+				if len(pending) == 0 {
+					debounce.Reset(200 * time.Millisecond)
+				}
+				pending[""] = struct{}{}
 			}
 		}
 	}()

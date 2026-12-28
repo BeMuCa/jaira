@@ -4,11 +4,13 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/BeMuCa/jaira/core/refsync"
+	"github.com/BeMuCa/jaira/core/road"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -140,26 +142,82 @@ func TestRefMoveInAnotherWorktreeShowsByEvent(t *testing.T) {
 	}
 }
 
-// A commit in another working tree is an event too: the open ticket's diff and
-// commit list come from the branches.
-func TestCommitOnABranchIsAnEvent(t *testing.T) {
+// What moves a branch or this checkout's HEAD is an event too: the open ticket's
+// diff and commit list come from there.
+func TestBranchAndHeadAreEvents(t *testing.T) {
 	m, main := watchedBoard(t)
+	run(t, m.store.Root, "git", "branch", "other")
 	m.startWatching()
 	if m.closer == nil {
 		t.Skip("no file watcher on this platform")
 	}
-	drain(m)
-	m.diffFor, m.derivedFor = sharedID, sharedID
-	run(t, main.Root, "git", "checkout", "--quiet", "-b", "feat/new/folder")
-	run(t, main.Root, "git", "commit", "--quiet", "--allow-empty", "-m", "work")
-	select {
-	case paths := <-m.watch:
-		m.Update(changeMsg{paths: paths})
-	case <-time.After(30 * time.Second):
-		t.Fatal("no event for a commit")
+	for _, c := range []struct {
+		name, dir string
+		git       []string
+	}{
+		{"a branch in a new folder, elsewhere", main.Root, []string{"checkout", "--quiet", "-b", "feat/new/folder"}},
+		{"a commit on it", main.Root, []string{"commit", "--quiet", "--allow-empty", "-m", "work"}},
+		{"another branch here", m.store.Root, []string{"checkout", "--quiet", "other"}},
+		{"a detached HEAD here", m.store.Root, []string{"checkout", "--quiet", "--detach"}},
+		{"a commit on that", m.store.Root, []string{"commit", "--quiet", "--allow-empty", "-m", "work"}},
+	} {
+		drain(m)
+		m.diffFor, m.derivedFor = sharedID, sharedID
+		run(t, c.dir, "git", c.git...)
+		select {
+		case paths := <-m.watch:
+			m.Update(changeMsg{paths: paths})
+		case <-time.After(30 * time.Second):
+			t.Fatalf("%s: no event", c.name)
+		}
+		if m.diffFor != "" || m.derivedFor != "" {
+			t.Errorf("%s: the open ticket's diff and commits were not asked for again", c.name)
+		}
 	}
-	if m.diffFor != "" || m.derivedFor != "" {
-		t.Error("the open ticket's diff and commits were not asked for again")
+}
+
+// A git that failed gave no answer: the board asks again at the next tick, for
+// the roads as for the refs, and shows what it had until then.
+func TestFailedGitIsAskedAgain(t *testing.T) {
+	m, main := watchedBoard(t)
+	real, err := exec.LookPath("git")
+	if err != nil {
+		t.Skip("git is not on PATH")
+	}
+	bin := t.TempDir()
+	fail := func(pattern string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(bin, "git"), []byte("#!/bin/sh\ncase \"$*\" in "+pattern+") exit 1;; esac\nexec '"+real+"' \"$@\"\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if runtime.GOOS == "windows" {
+		t.Skip("the fake git is a shell script")
+	}
+	path := os.Getenv("PATH")
+
+	m.roads = []*road.Road{{Name: "kept"}}
+	fail("*refs/jaira/roads*")
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+path)
+	if err := m.reload(); err != nil {
+		t.Fatal(err)
+	}
+	if len(m.roads) != 1 || !m.refsAt.IsZero() {
+		t.Errorf("roads that could not be read: %d shown, asked again at the next tick: %v", len(m.roads), m.refsAt.IsZero())
+	}
+
+	s, err := ticket.At(main.Root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.EnableCache()
+	fail("*--git-common-dir*")
+	if got := s.CommonGitDir(); got != "" {
+		t.Fatalf("the fake git answered %q", got)
+	}
+	t.Setenv("PATH", path)
+	if got, want := s.RepoStateDir(), main.RepoStateDir(); got != want {
+		t.Errorf("after one failure the board keeps its state in %s, the CLI in %s", got, want)
 	}
 }
 

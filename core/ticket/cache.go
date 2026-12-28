@@ -21,10 +21,10 @@ type headerCache struct {
 	m         map[string]*cacheEntry
 	fileReads int64 // files actually read, for tests
 
-	// common is CommonGitDir's answer: a board needs it on every listing, and
-	// each asking is a git process.
-	commonOnce sync.Once
-	common     string
+	// common is CommonGitDir's answer once it had one: a board needs it on every
+	// listing, and each asking is a git process. No answer is not kept: git may
+	// have failed, and the CLI beside the board would use another folder.
+	common string
 }
 
 type cacheEntry struct {

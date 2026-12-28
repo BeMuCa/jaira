@@ -1244,13 +1244,17 @@ func (s *Store) RepoStateDir() string {
 	return filepath.Join(home, "repo", stateKey(common))
 }
 
-// CommonGitDir is CommonGitDir for this store's root, asked of git once when
-// EnableCache was called.
+// CommonGitDir is CommonGitDir for this store's root, asked of git until it
+// has answered once when EnableCache was called.
 func (s *Store) CommonGitDir() string {
 	if s.cache == nil {
 		return CommonGitDir(s.Root)
 	}
-	s.cache.commonOnce.Do(func() { s.cache.common = CommonGitDir(s.Root) })
+	s.cache.mu.Lock()
+	defer s.cache.mu.Unlock()
+	if s.cache.common == "" {
+		s.cache.common = CommonGitDir(s.Root)
+	}
 	return s.cache.common
 }
 
