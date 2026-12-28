@@ -210,8 +210,14 @@ func Restore(s *ticket.Store, id string) (*ticket.Ticket, error) {
 	if err != nil {
 		return nil, err
 	}
-	if s.FiledAwayIDs()[t.ID] != path {
-		return nil, refuse(Invalid, "not_archived", "%s is not filed away", ticket.Handle(t.ID))
+	// path is empty for a ticket only on its ref, as for one with no filed
+	// copy under its name.
+	if path == "" || s.FiledAwayIDs()[t.ID] != path {
+		kind := Invalid // still on the board: restore does not apply
+		if path == "" {
+			kind = NotFound // there is no filed copy to restore
+		}
+		return nil, refuse(kind, "not_archived", "%s is not filed away", ticket.Handle(t.ID))
 	}
 	unlock, err := s.Lock(milestone.LockName)
 	if err != nil {
@@ -663,7 +669,7 @@ func DeleteAnywhere(s *ticket.Store, y *refsync.Syncer, id, confirm string, chec
 // RestoreAnywhere is Restore for the web page: a filed copy made off a ref
 // alone is removed instead of moved, so that undoing leaves no ticket file.
 func RestoreAnywhere(s *ticket.Store, y *refsync.Syncer, id string) error {
-	if t, path, err := s.LoadAnywhere(id); err == nil && s.FiledAwayIDs()[t.ID] == path && t.Rejected.Kind == "" {
+	if t, path, err := s.LoadAnywhere(id); err == nil && path != "" && s.FiledAwayIDs()[t.ID] == path && t.Rejected.Kind == "" {
 		if dropped, err := y.DropCopy(t.ID, path); err != nil || dropped {
 			return err
 		}

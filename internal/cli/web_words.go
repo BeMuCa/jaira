@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/BeMuCa/jaira/core/edit"
 	"github.com/BeMuCa/jaira/core/gate"
 	"github.com/BeMuCa/jaira/core/gitrepo"
 	"github.com/BeMuCa/jaira/core/lane"
@@ -121,7 +122,13 @@ func pageWords(vs gate.Violations, lanes *lane.Set, t *ticket.Ticket, at pageAt)
 // command's words for it name a pull or a restore.
 func pageErr(t *ticket.Ticket, err error) error {
 	h := ticket.Handle(t.ID)
+	var r *edit.Refusal
 	switch {
+	// The panel ticks on every card; 'jaira dod' refuses one without a current
+	// file.
+	case errors.As(err, &r) && r.Reason == "after_done_open":
+		head, _, _ := strings.Cut(r.Message, " — tick each")
+		return &edit.Refusal{Reason: r.Reason, Kind: r.Kind, Message: head + " — tick each step in the panel"}
 	case errors.Is(err, ticket.ErrStale), errors.Is(err, ticket.ErrOnRefOnly):
 		return fmt.Errorf("%s changed on the remote meanwhile; nothing was written — press again: %w", h, ticket.ErrStale)
 	case errors.Is(err, ticket.ErrLeftBehind):
