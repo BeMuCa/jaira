@@ -64,10 +64,10 @@ func apiBase() string {
 	if err != nil {
 		return base
 	}
-	// An @ in the query may be the end of a password with an unescaped ? in
+	// An @ or %40 in the query may be the end of a password with an unescaped ? in
 	// it. Re-encoding can drop that part whole, and ShownAddress would then
 	// show the rest, so such a query is only appended to.
-	if strings.Contains(u.RawQuery, "@") {
+	if strings.Contains(u.RawQuery, "@") || strings.Contains(u.RawQuery, "%40") {
 		u.RawQuery += "&ref=" + url.QueryEscape(ref)
 		return u.String()
 	}
