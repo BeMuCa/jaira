@@ -1,7 +1,7 @@
 ---
 id: 01M67C1CS0YSRBA5PY8KCEYMK1
 title: "Ein Board-Typ 'Projektidee': Idee rein, aehnliche Ideen recherchieren, Nutzen pruefen (abwaehlbar), weitere Schritte"
-status: signoff
+status: done
 ready: true
 creator: berkc
 assignee: Berk
@@ -18,9 +18,16 @@ blocked-by: []
 related:
   - 01M5659DPY9FK72XVMZFY2C9QN
   - 01M5GFB5KWABVZVWWDVNP5ABVR
-commits: []
+commits:
+  - 97d029035a0fb53ab3edc6e7c09d5820ad3d3636
+  - cc497726e1579e85dcdbd5645c81d979e02ae610
+  - 8a7f3b93e519344a66eb0ad73f051b36ae162ddf
+  - 9b5c96c228ac1cbaeec660b46ae161fbcb67412a
+  - 1946cfe4200d99035d3528103b2926d88634a714
+  - d6f4944f0ce255a5c80f508e4eed967e42e350a1
+  - 4acf67debc5033127a5976803b3f1aa1a91c76e9
 created-at: 2026-10-30T21:39:15Z
-updated-at: 2026-12-28T10:53:04Z
+updated-at: 2026-12-28T10:53:06Z
 updated-by: Berk
 claimed-by: merge-ceymk1
 claimed-at: 2026-12-28T02:58:52Z
