@@ -48,7 +48,10 @@ related:
   - 01M8N517284M0V6Z1YY8DEGZ5T
 commits: []
 created-at: 2026-12-28T02:19:51Z
-updated-at: 2026-12-28T02:19:51Z
+updated-at: 2026-12-28T02:20:08Z
+assignee: Berk
+assigned-by: Berk
+updated-by: Berk
 ---
 
 # Software-Fabrik: welche Boards mit welchen Lanes wir neben dem Bau-Board brauchen
