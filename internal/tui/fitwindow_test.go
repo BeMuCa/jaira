@@ -70,7 +70,7 @@ func TestEveryScreenFitsTheTerminal(t *testing.T) {
 			{"lane focus", func(m *Model, open *ticket.Ticket) { m.mode, m.detail = modeLaneFocus, nil }},
 			{"compact", func(m *Model, open *ticket.Ticket) { m.mode, m.detail = modePipeline, nil }},
 			{"projects", func(m *Model, open *ticket.Ticket) { m.mode, m.detail = modeProjects, nil }},
-			{"move", func(m *Model, open *ticket.Ticket) { m.mode, m.detail = modeMove, nil }},
+			{"move", func(m *Model, open *ticket.Ticket) { m.mode, m.detail = modeBoard, nil; m.openMove() }},
 			{"filter", func(m *Model, open *ticket.Ticket) {
 				m.mode, m.input = modeFilter, "a very long filter string that keeps going and going and going"
 			}},

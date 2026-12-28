@@ -290,6 +290,9 @@ func (w *webSource) SendMessage(o web.Outgoing) (web.SentMessage, error) {
 	} else if sent.Published {
 		out.Warning = "Sent; " + inbox.KeyPublished
 	}
+	if sent.NoCopy != "" {
+		out.Warning = strings.TrimSpace(cmp.Or(out.Warning, "Sent.") + " " + sent.NoCopy)
+	}
 	return out, nil
 }
 

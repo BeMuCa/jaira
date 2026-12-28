@@ -313,6 +313,63 @@ func TestPeopleTrustListsKeysAndRefusesAnUnknownOne(t *testing.T) {
 	}
 }
 
+// 'jaira people trust' says whether it confirms another person or an own computer, and
+// refuses what does not fit the line.
+func TestPeopleTrustSaysWhomItConfirms(t *testing.T) {
+	ada, _ := writers(t)
+	print := func(name string) string {
+		keys := jsonOf(t, on(t, ada), "people", "trust", name)["keys"].([]any)
+		return keys[0].(map[string]any)["fingerprint"].(string)
+	}
+	mine, theirs := print("ada"), print("grace")
+	for _, c := range []struct {
+		args []string
+		exit int
+		says string
+	}{
+		{[]string{"grace", theirs}, 0, "as a key of ANOTHER PERSON: grace."},
+		{[]string{"--own", "grace", theirs}, ExitValidation, ""},
+		{[]string{"ada", mine}, ExitValidation, ""},
+		{[]string{"--own", "ada", mine}, 0, "as ANOTHER COMPUTER OF YOUR OWN, on your line ada."},
+		{[]string{"--own", "ada"}, ExitUsage, ""},
+	} {
+		out, err := runCLI(t, on(t, ada), append([]string{"people", "trust"}, c.args...)...)
+		if exitCode(err) != c.exit || !strings.Contains(out, c.says) || c.exit != 0 && strings.Contains(out, "Confirming") {
+			t.Errorf("trust %v: exit %d, want %d\n%s", c.args, exitCode(err), c.exit, out)
+		}
+	}
+}
+
+// The list calls her line by another name than this computer holds: the inbox names the
+// command, and once it ran the word is gone.
+func TestInboxNamesTheCommandForALineUnderAnotherName(t *testing.T) {
+	ada, _ := writers(t)
+	if out, err := runAndSend(t, on(t, ada), "people", "rename", "ada", "lovelace"); err != nil {
+		t.Fatalf("rename: %v\n%s", err, out)
+	}
+	const command = "jaira whoami --set 'lovelace'"
+	if out, err := runAndSend(t, on(t, ada), "inbox"); err != nil || !strings.Contains(out, command) {
+		t.Fatalf("inbox: %v, want it to name %s\n%s", err, command, out)
+	}
+	if out, err := runCLI(t, on(t, ada), "whoami", "--set", "lovelace"); err != nil {
+		t.Fatalf("whoami --set: %v\n%s", err, out)
+	}
+	if out, err := runAndSend(t, on(t, ada), "inbox"); err != nil || strings.Contains(out, command) {
+		t.Errorf("inbox after the command: %v\n%s", err, out)
+	}
+}
+
+func TestPeopleDistrustRefusesWhatIsNotAComputerOfYours(t *testing.T) {
+	ada, _ := writers(t)
+	for name, want := range map[string]int{"ada": ExitValidation, "grace": ExitNotFound} {
+		keys := jsonOf(t, on(t, ada), "people", "trust", name)["keys"].([]any)
+		fp := keys[0].(map[string]any)["fingerprint"].(string)
+		if out, err := runCLI(t, on(t, ada), "people", "distrust", fp); exitCode(err) != want {
+			t.Errorf("distrust %s: exit %d, want %d\n%s", name, exitCode(err), want, out)
+		}
+	}
+}
+
 func TestMsgRefusesEmptyTextAndWritesNothing(t *testing.T) {
 	t.Setenv("JAIRA_USER", "")
 	ada, grace := twoBoards(t)
