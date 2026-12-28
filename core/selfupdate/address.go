@@ -43,8 +43,8 @@ func trusted(u *url.URL) bool {
 // ShownAddress is the only way an address reaches a message: scheme, host and
 // path, without user info, query and fragment. An @ left after the host means
 // a password with an unescaped / # or ? was read as host and path, so nothing
-// of such an address is shown. In the query it also counts as %40, which is
-// what re-encoding makes of it.
+// of such an address is shown. In the query a %40 counts too: it is how a
+// person types an @ there.
 func ShownAddress(raw string) string {
 	u, err := url.Parse(raw)
 	if err != nil || u.Host == "" || strings.Contains(u.Path+u.RawQuery+u.Fragment, "@") || strings.Contains(u.RawQuery, "%40") {
