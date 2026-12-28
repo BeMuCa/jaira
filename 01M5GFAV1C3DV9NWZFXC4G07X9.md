@@ -20,14 +20,14 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T03:26:43Z
+updated-at: 2026-12-28T03:36:27Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
 outcome-what: "Boards get a personal catalogue ~/.jaira/boards, boards create --lanes, publish/shared/adopt, and B in the lane settings opens a create form. After the merge of origin/master: copies carry a board's new-tickets file, every board directory is written beside its place and swapped in whole with leftover files and their modes kept, creates run under the store lock, a board with a lane that does not load or that its order does not name is not copied, picked lanes stand where 'lanes add' puts them, the form fits windows from 30x8 up with any refusal."
 outcome-why: "Boards could only be made by hand in one repo; Berk wants them handled like lanes. The hunts and the review after the merge found ways to lose a board or half of one."
 outcome-resolves: "DoD 1-9, proofs on the items. Checked: concurrency, error paths, unusual input, permissions; tests named on the items."
-review-summary: "none"
+review-summary: "Full review of the whole ticket at 5d2279a41. Boards now travel like lanes. 'jaira boards create' takes --lanes a,b as well as --type, and saves the new board into the personal catalogue ~/.jaira/boards, which 'boards types' lists and '--type' builds from in every repository. 'boards publish' copies a board to .jaira/shared/<you>/boards/<name>, 'boards shared' lists those, 'boards adopt' takes one into the catalogue. B on the lane settings screen opens a form with name, description and a lane checklist that does the same as create --lanes. Every copy goes through one function that writes the board beside its destination and renames it into place, and carries the new-tickets file along. Creating runs under a lock, so one of several parallel creates wins."
 review-gaps: none
 test-verdict: "pass: at 5d2279a41 gofmt, vet, build (also GOOS=windows) clean; core/lane and internal/wintrap ok; internal/tui Board tests ok at c52ba8a13. Built binary at earlier commits of this round in scratch repos: create --lanes, --type from the catalogue, publish/shared/adopt, refusals, parallel creates (one 0, one 3); B form driven in tmux at 80x24. Full race suite runs before the push."
 review-verdict: "send-back: DoD 9 - at 40x10 and smaller the create form loses its key hints, at 30x8 the refusal too, though the item says any window size; the other eight items hold in code, tests and by hand"
