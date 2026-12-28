@@ -1,7 +1,7 @@
 ---
 id: 01M5GFAV1C3DV9NWZFXC4G07X9
 title: "Boards wie Lanes behandeln: von Hand anlegen, Lanes waehlen, beschreiben, teilen und global speichern"
-status: in-progress
+status: critique
 ready: true
 creator: berkc
 assignee: berkc
@@ -171,3 +171,4 @@ review-verdict-gaps: |-
 - **2026-12-28 04:08 · Berk** — hunt report: 1 finding, 1 change (blocker, narrow timing), noted on 4G07X9 | read as a diff since 683e51e49: core/lane/boardtypes.go, core/lane/boardshare_test.go, internal/tui/newboard.go, internal/tui/newboard_test.go; read whole: none | not checked: Windows, a real terminal (form driven through the model in a test), the race suite. Not a finding, seen on the way: a duplicate lane file or a README.md in .jaira/lanes now also stops every lane from outside the board (exit 2, names the file); the code comment says any file that does not load does so
 - **2026-12-28 04:08 · Berk** — bughunt: done at 10546262b - 1 finding (1 change, 0 pre-existing) in 2 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/lane/boardshare.go core/lane/boardshare_test.go core/lane/boardtypes.go core/release/notes/4G07X9.md docs/COMMANDS.md internal/cli/boards.go internal/cli/boards_test.go internal/tui/lanes.go internal/tui/model.go internal/tui/newboard.go internal/tui/newboard_test.go
 - **2026-12-28 04:09 · Berk** — Answer to the hunt at 10546262b: a ticked lane that was on the board when the form opened and is gone at enter is refused by name; test TestBoardFormRefusesALaneThatIsGone.
+- **2026-12-28 04:09 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
