@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T05:25:44Z
+updated-at: 2026-12-28T05:25:47Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -208,3 +208,4 @@ given-back: 0 before round 14
 - **2026-12-28 05:07 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
 - **2026-12-28 05:11 · Berk** — elsewhere: 'jaira lanes publish' without --force writes through a dangling link and creates the file outside the repository (core/lane/share.go copyLane; Adopt and RefreshDrift write the same way, read but not run). Older than this ticket (0a15748b6). Belongs to DD66WZ, which could not be amended here: the installed jaira does not write a ticket that is only on its ref.
 - **2026-12-28 05:25 · Berk** — bughunt: change: core/lane/links.go:16 (noLinks) - class: the link itself is looked at through the path as typed, the directories above it through the cleaned path, so a '..' behind a link is resolved differently by the two and the link drops out of the check; example: .jaira/shared/filmlink links outside, 'jaira lanes adopt .jaira/shared/filmlink/../../review.md' exits 0 and copies the lane from outside into the personal catalogue. Edge: jaira never prints such a path, a person has to type it, only a file that parses as a lane is copied, and nothing is lost; ran: that command. filmlink/, filmlink/. and a shell standing inside the link are refused
+- **2026-12-28 05:25 · Berk** — bughunt: change: core/lane/links.go:47 (noLinkedDirs) - class: the outermost directory named .jaira counts, also when it is not the repository's own, so links between it and the repository are refused although no colleague made them; example: ~/.jaira/src/work is the owner's link and the repository lies in ~/.jaira/src/work/r: 'jaira boards create --lanes' and 'jaira lanes publish' exit 1 there. Edge: rare place for a checkout, the refusal names the link, nothing lost or leaked; ran: both commands
