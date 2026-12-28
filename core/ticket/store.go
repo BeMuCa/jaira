@@ -65,13 +65,19 @@ const (
 	// ticket count.
 	frontmatterProbe = 16 << 10
 
-	// A waiter gives up after lockTimeout without the lock changing hands, and
-	// after lockMaxWait in any case. Mutate waits for two more locks, the
-	// outbox's and the journal's, while it holds the ticket's: both waits have
-	// to end well before lockStale, or the ticket's lock is broken under it.
+	// A waiter gives up after lockTimeout without a sign of life at the lock, a
+	// new holder or a renewal by the one there is, and after lockMaxWait in any
+	// case. Forty writers on a busy Windows need over 10s, and one of them can
+	// spend 5s in a single write (TJS93Y).
 	lockTimeout = 5 * time.Second
-	lockMaxWait = 10 * time.Second
+	lockMaxWait = 60 * time.Second
 	lockStale   = 30 * time.Second
+
+	// A holder renews its lock file every lockBeat, so that neither a waiter nor
+	// breakStale takes one that is slow, or waits for a second lock inside this
+	// one, for dead. After lockHold it stops: one that hangs loses the lock.
+	lockBeat = time.Second
+	lockHold = 5 * time.Minute
 
 	// lockYield is how long a waiter waits before newcomers stand back for it,
 	// and how long one stands back. lockMark is how long its mark counts, and
@@ -2213,7 +2219,7 @@ func lockFile(path string) (func(), error) {
 	if markFresh(mark) {
 		time.Sleep(lockYield)
 	}
-	progress := time.Now() // when the lock was last seen to change hands
+	progress := time.Now() // when the lock last showed a sign of life
 	var holder time.Time
 	backoff := 2 * time.Millisecond
 
@@ -2230,7 +2236,7 @@ func lockFile(path string) (func(), error) {
 			if err == nil {
 				fmt.Fprintf(f, "%d\n", os.Getpid())
 				f.Close()
-				return func() { os.Remove(path) }, nil
+				return holdLock(path), nil
 			}
 		}
 		// On Windows a lock file the previous holder has just removed stays
@@ -2258,6 +2264,46 @@ func lockFile(path string) (func(), error) {
 		// Random, so that no waiter keeps missing the same gap.
 		time.Sleep(backoff/2 + rand.N(backoff))
 		backoff = min(2*backoff, lockPoll)
+	}
+}
+
+// holdLock keeps the lock file at path fresh until the returned function
+// removes it.
+func holdLock(path string) (unlock func()) {
+	stop := make(chan struct{})
+	var beat sync.WaitGroup
+	beat.Go(func() {
+		tick := time.NewTicker(lockBeat)
+		defer tick.Stop()
+		end := time.After(lockHold)
+		for {
+			select {
+			case <-stop:
+				return
+			case <-end:
+				return
+			case <-tick.C:
+				now := time.Now()
+				os.Chtimes(path, now, now)
+			}
+		}
+	})
+	return sync.OnceFunc(func() {
+		close(stop)
+		beat.Wait() // on Windows a renewal has the file open, and it could not be removed
+		removeLock(path)
+	})
+}
+
+// removeLock removes a lock file. On Windows that fails while another process,
+// a virus scanner or a backup, has the file open, and a lock left behind keeps
+// everybody out until it is stale. So it is tried again for up to lockTimeout.
+func removeLock(path string) {
+	for start := time.Now(); ; time.Sleep(10 * time.Millisecond) {
+		err := os.Remove(path)
+		if err == nil || os.IsNotExist(err) || time.Since(start) > lockTimeout {
+			return
+		}
 	}
 }
 
@@ -2302,7 +2348,7 @@ func breakStale(path string) bool {
 		return false
 	}
 	g.Close()
-	defer os.Remove(guard)
+	defer removeLock(guard)
 	if fi, err := os.Stat(path); err != nil || time.Since(fi.ModTime()) <= lockStale {
 		return false
 	}
