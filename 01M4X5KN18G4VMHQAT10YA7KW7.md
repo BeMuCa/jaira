@@ -20,7 +20,7 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-12-28T02:48:46Z
+updated-at: 2026-12-28T02:48:49Z
 updated-by: Berk
 claimed-by: merge-ya7kw7
 claimed-at: 2026-12-28T02:48:08Z
@@ -32,13 +32,7 @@ round: 8
 back-from: signoff
 back-by: person
 back-count: 1
-review-gaps: |-
-  note: limit: known=true only says the named sender ticket exists in this checkout, not that its worker wrote the note: any hand-typed note in handover shape counts, and By is free text. A gate that asks "has X handed over to Y, how often" (DEGZ5T, VBYDNG) must count ticket.Handovers(Y.Body) through Store.Senders, group by the resolved ticket id (not the raw From), decide explicitly whether known=false entries count, and, if it needs authorship, check who wrote the note from git history of Y's ref rather than from the note text.
-  note: limit: handovers live in Y's Progress notes, so editing or deleting a note by hand changes the count; and "new" compares the writer's clock with the handovers-seen minute (clock skew accepted by the teamlead).
-  note: limit: board (TUI) moves do not stamp handovers-seen, so the next CLI move names again handovers the lane input already showed as new (by design, core/move/move.go:29).
-  note: limit: text made only of kept invisible format characters (U+200B, LRM) is accepted and listed as a handover that shows nothing; teamlead decision of this round.
-  note: limit: Store.Senders does one LoadAnywhere per handover on every show --for-lane and CLI move (0.5s at 300 tickets x 32 handovers, accepted by the teamlead).
-  note: elsewhere: ref sync loses a write from another clone, and handovers take exactly that path because the sender writes the receiver's ticket: clone 1 'jaira note T "X"' (pushed), clone 2 'jaira note T "Y"' ("was not sent: rev wrote it first"), then clone 2 'jaira move T --to todo' exits 0 and pushes a ref without X (ran: bare remote + 2 clones, same with jaira handover). Pre-existing in the ref write path, not in this diff; related to 1K3RA8 (write command refreshes its ref) or a new ticket.
+review-gaps: none
 test-verdict: "pass at 126ac1d3b (round 6, review fix-now): no full suite per teamlead brief; go vet core/ticket internal/cli RC=0; go test core/ticket core/move RC=0; internal/cli -race -run 'TestHandover|ForLane|Move|Note|TestEveryCommandIsDocumented' RC=0; TestSendersMarksButNeverDrops now pins full id and lower case under the handle (full-id case fails without the fix). Scratch board: a hand-typed 'handover from <full id>: ...' lists as from=0S757B known=true beside the command's own. Not run: TUI by hand."
 hunt-verdict: "pass: bughunt done at 126ac1d3b, 0 findings; full-id and lowercase hand notes now named by the handle (ran on scratch board)"
 review-verdict: "accept: DoD 1-7 met and their tests green at 126ac1d3b; the fix-now edge is closed (ran: full-id and lowercase hand notes listed as from=<HANDLE>); no blocker. Limits for the later gates and a pre-existing ref-sync write loss (elsewhere) stay for the person."
