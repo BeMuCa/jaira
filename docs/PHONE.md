@@ -142,10 +142,10 @@ page over Tailscale and was registered.
 on a locked page too. Once unlocked it has two tabs. No cockpit has to be open.
 
 - **Notifications**: the same entries in the same order as `i` in `jaira board`,
-  and before them the open questions of your chats. Tap one to open its ticket or
-  its conversation, or to unfold it. The check mark takes it off the list here and in
+  the open questions of your chats first. Tap one to open its ticket or its
+  conversation, or to unfold it. The check mark takes it off the list here and in
   `jaira board`. A question of a chat stays open all the same: answer it under
-  **Waiting**.
+  **Waiting**, or in `jaira board`.
 - **Chat**: the people of the project with their unread messages. Tap one to read
   and write; the messages are then read, in `jaira board` too. **Send** goes the way of
   `jaira msg`: encrypted, from the person `jaira web` runs as.

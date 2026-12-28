@@ -32,6 +32,29 @@ func Top(dir string) string {
 	}
 }
 
+// Dir is the git directory of the working tree dir sits in, where its own HEAD
+// is: the .git folder of a main checkout, the private one of a linked worktree
+// or a submodule. It is "" when there is no repository.
+func Dir(dir string) string {
+	top := Top(dir)
+	if top == "" {
+		return ""
+	}
+	git := filepath.Join(top, ".git")
+	if fi, err := os.Stat(git); err == nil && fi.IsDir() {
+		return git
+	}
+	b, err := os.ReadFile(git)
+	if err != nil {
+		return ""
+	}
+	gitdir, ok := strings.CutPrefix(strings.TrimSpace(firstLine(b)), "gitdir:")
+	if !ok {
+		return ""
+	}
+	return absUnder(top, strings.TrimSpace(gitdir))
+}
+
 // MainCheckout is the place in the repository's main checkout that dir, inside
 // a linked worktree, stands for: the same path relative to the working tree's
 // top. It is "" for anything else - a main checkout, a submodule, no
@@ -39,22 +62,13 @@ func Top(dir string) string {
 // repository, which has no main checkout. Whether anything exists there is the
 // caller's question.
 func MainCheckout(dir string) string {
-	top := Top(dir)
-	if top == "" {
+	top, gitdir := Top(dir), Dir(dir)
+	if gitdir == "" {
 		return ""
 	}
-	b, err := os.ReadFile(filepath.Join(top, ".git"))
-	if err != nil {
-		return "" // a directory: this is a main checkout
-	}
-	gitdir, ok := strings.CutPrefix(strings.TrimSpace(firstLine(b)), "gitdir:")
-	if !ok {
-		return ""
-	}
-	gitdir = absUnder(top, strings.TrimSpace(gitdir))
 	c, err := os.ReadFile(filepath.Join(gitdir, "commondir"))
 	if err != nil {
-		return "" // a submodule, or a worktree whose git directory is gone
+		return "" // a main checkout, a submodule, or a worktree whose git directory is gone
 	}
 	common := absUnder(gitdir, strings.TrimSpace(firstLine(c)))
 	if filepath.Base(common) != ".git" {

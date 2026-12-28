@@ -71,7 +71,7 @@ type Talk struct {
 	Blocked string `json:"blocked,omitzero"`
 }
 
-// TalkLine is one message. Refs are the tickets and milestones it names with @.
+// TalkLine is one message. Refs are the tickets, milestones and people it names with @.
 type TalkLine struct {
 	Out   bool        `json:"out"`
 	From  string      `json:"from"`

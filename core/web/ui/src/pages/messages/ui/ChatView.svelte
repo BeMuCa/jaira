@@ -63,7 +63,7 @@
         {#if talk.blocked}<p class="border-look rounded-lg border px-3 py-2" role="status">{talk.blocked}</p>{/if}
         <form class="grid gap-2" onsubmit={(e) => { e.preventDefault(); onsend(); }}>
           <label class="sr-only" for="{id}-text">Message to {other?.name}</label>
-          <Textarea id="{id}-text" rows={3} value={typed} disabled={isSending} placeholder="Message to {other?.name}. @ and a ticket or milestone links it." oninput={(e) => ontype(e.currentTarget.value)} onkeydown={key} />
+          <Textarea id="{id}-text" rows={3} value={typed} disabled={isSending} placeholder="Message to {other?.name}. @ and a ticket, milestone or person links it." oninput={(e) => ontype(e.currentTarget.value)} onkeydown={key} />
           <div class="flex flex-wrap items-center gap-3">
             <Button type="submit" disabled={isSending || !!talk.blocked || typed.trim() === ''}>{isSending ? 'Sending…' : 'Send'}</Button>
             <span class="text-muted-foreground text-sm">Encrypted for {other?.name} and you</span>

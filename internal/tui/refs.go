@@ -64,10 +64,11 @@ func newSyncer(s *ticket.Store, me string) *refsync.Syncer {
 // refMarks is the local, network-free half: which tickets hold a write that has
 // not reached the remote.
 //
-// It reads the outbox, which is files already on disk, because this runs inside
-// reload on the two-second timer and nothing on that path may wait for a
-// remote. Tickets that live only on a ref need no counting here: the store
-// hands them to List like any other ticket, so they are cards.
+// It reads the outbox, which is files already on disk, and the refs as the board
+// last read them, because this runs on the two-second timer and nothing on that
+// path may wait for a remote or start git. Tickets that live only on a ref need
+// no counting here: the store hands them to List like any other ticket, so they
+// are cards.
 func (m *Model) refMarks() {
 	m.unsent = map[string]bool{}
 	m.refused = ""
@@ -77,9 +78,13 @@ func (m *Model) refMarks() {
 	if entries, err := m.refSync.Box.List(); err == nil {
 		for _, e := range entries {
 			m.unsent[e.ID] = true
+			if e.Kind == outbox.KindRoad {
+				// Until it is sent no ref says so, and no event will.
+				m.refsAt = time.Time{}
+			}
 		}
 	}
-	for _, id := range m.refSync.Unsent() { // written in another working tree
+	for _, id := range m.refs.Unsent() { // written in another working tree
 		m.unsent[id] = true
 	}
 	m.refused = refusedLine(m.refSync.LostRaces())

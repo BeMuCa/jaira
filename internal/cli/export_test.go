@@ -528,6 +528,8 @@ func TestARestoredRejectionIsOffTheRef(t *testing.T) {
 	if len(files) != 1 {
 		t.Fatalf("archived: %v", files)
 	}
+	// Restore holds the ticket's lock: a write of the ref that waited for the same
+	// lock would give up, and leave the rejection there.
 	mustCLI(t, clone, "restore", filepath.Base(files[0]))
 	b, _, err := (&gitref.Repo{Dir: clone}).ReadNewest(id)
 	if err != nil || strings.Contains(string(b), "rejected-kind") {

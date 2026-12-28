@@ -217,7 +217,7 @@
       </Tabs.Content>
       <Tabs.Content tabindex={-1} value="chat" class="text-[length:inherit]">
         <ChatView people={data.people} person={place.person} {talk} {typed} isSending={!!sending[place.person]} outcome={outcome[place.person]}
-          onchoose={(id) => go('chat', id)} ontype={type} onsend={send} onref={(r: Ref) => show(r)} />
+          onchoose={(id) => go('chat', id)} ontype={type} onsend={send} onref={(r: Ref) => (r.person ? go('chat', r.person) : void show(r))} />
       </Tabs.Content>
     </Tabs.Root>
   {:else if !error}<p class="text-muted-foreground px-4 py-12 text-center">Loading…</p>{/if}

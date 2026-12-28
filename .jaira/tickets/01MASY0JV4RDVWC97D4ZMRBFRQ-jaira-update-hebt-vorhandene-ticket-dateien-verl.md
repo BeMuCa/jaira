@@ -1,7 +1,7 @@
 ---
 id: 01MASY0JV4RDVWC97D4ZMRBFRQ
 title: jaira update hebt vorhandene Ticket-Dateien verlustfrei auf ihren Ref
-status: in-progress
+status: optimize
 ready: true
 creator: Sascha
 goal: "Wer sein Board aktualisiert, verliert keine Aenderung, die nur in einer Ticket-Datei steht."
@@ -26,13 +26,18 @@ related: []
 follows: 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T19:42:30Z
-updated-at: 2026-12-28T10:48:36Z
+updated-at: 2026-12-28T12:38:58Z
 assignee: alex
 assigned-by: alex
 updated-by: alex
 claimed-by: NVV6MG-2733976
 claimed-at: 2026-12-28T08:56:20Z
 executed-by: opus-5-6 medium
+outcome-what: "jaira update compares every ticket file of every worktree of the clone with its ref and merges what only the file has into the ticket (core/refsync/lift.go, core/merge/body.go, internal/cli/updatelift.go)"
+outcome-why: since CFN1YW the file is a copy of the ref; changes an older jaira or a hand left in it would be overwritten by the next export
+outcome-resolves: "each case of the context has a test in internal/cli/updatelift_test.go; a copy is kept and named; filed or deleted tickets stay off the board; the second update writes nothing. Checked by myself: two writers (ticket lock, retry when the ref moved), error paths (one bad file does not stop the others, no network lifts nothing), unusual input (CRLF, unreadable file, subfolder board), permissions (links out of .jaira are refused). Open: item 8, after 3VFAH9 is on master"
+review-summary: none
+review-gaps: "reuses internal/cli worktrees(), Box.Keep, recordRef, Chains, lockTicket; renamed two fields that shadowed the syncer's; left board.worktrees and cli worktrees as the two there were before; nothing dead: AtHead, Beside, TakenOff, FetchBranches each have one caller in lift.go because git calls live in core/gitref"
 ---
 
 # jaira update hebt vorhandene Ticket-Dateien verlustfrei auf ihren Ref
@@ -82,3 +87,10 @@ waiting: go test -race of core/refsync and internal/cli TestUpdate* (own backgro
 - **2026-12-28 10:23 · alex** — Teamlead: no -race run of internal/cli here, the pull request's CI does it. go test -race of core/merge, gitref, outbox, refsync was green (refsync 951 s), before the last change of lift.go.
 waiting: go test internal/cli TestUpdate* without -race (own background run) since 10:23
 - **2026-12-28 10:48 · alex** — Teamlead 2026-12-28, still to do on this branch: once 3VFAH9 is on master, merge master here. git shows no conflict, but RestoreFrom then holds the ticket lock while unrejectRef (from CFN1YW) takes LockTicket itself: 'jaira restore' would wait 60 s on its own lock. Let unrejectRef run without a lock of its own and add a test that restores a rejected ticket.
+- **2026-12-28 11:00 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 11:00 · alex** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 11:01 · alex** — waiting: 3VFAH9 on upstream/master (PR 388, CI running) since 11:01; then merge, item 8, testing with the hunt
+- **2026-12-28 12:20 · alex** — waiting: small tests after merging master with 3VFAH9 (own background run) since 12:20
+- **2026-12-28 12:30 · alex** — waiting: the red run of TestARestoredRejectionIsOffTheRef, 8 of 8 places taken (own background run) since 12:20. Until it ends core/ticket/store.go carries the old lock in unrejectRef on purpose; the run puts the fixed file back itself. The merge of upstream/master is not committed yet.
+- **2026-12-28 12:38 · alex** — unrejectRef no longer locks: RestoreFrom holds the lock, both under the declared id. TestARestoredRejectionIsOffTheRef with the old lock put back: red after 64 s, the rejection stayed on the ref.
+waiting: small tests after the merge (own background run) since 12:38
