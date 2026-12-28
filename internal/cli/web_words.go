@@ -124,8 +124,8 @@ func pageErr(t *ticket.Ticket, err error) error {
 	h := ticket.Handle(t.ID)
 	var r *edit.Refusal
 	switch {
-	// Only filing a card without a current file refuses with this: 'jaira dod'
-	// refuses there, the panel ticks.
+	// The panel ticks on every card; 'jaira dod' refuses one without a current
+	// file.
 	case errors.As(err, &r) && r.Reason == "after_done_open":
 		head, _, _ := strings.Cut(r.Message, " — tick each")
 		return &edit.Refusal{Reason: r.Reason, Kind: r.Kind, Message: head + " — tick each step in the panel"}

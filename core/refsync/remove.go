@@ -64,7 +64,7 @@ func (y *Syncer) dropOld(id string, old OldFile) error {
 		return err
 	}
 	if !bytes.Equal(have, kept) {
-		return fmt.Errorf("%s was written to meanwhile and holds more than the copy in %s, so it is kept", old.Path, old.Kept)
+		return fmt.Errorf("%s was written to meanwhile and differs from the copy in %s, so it is kept", old.Path, old.Kept)
 	}
 	if err := ticket.RemoveFile(old.Path); err != nil {
 		return err

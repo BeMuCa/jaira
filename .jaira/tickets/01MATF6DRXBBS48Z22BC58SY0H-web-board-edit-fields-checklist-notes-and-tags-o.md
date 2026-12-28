@@ -1,7 +1,7 @@
 ---
 id: 01MATF6DRXBBS48Z22BC58SY0H
 title: "Web board: edit fields, checklist, notes and tags of a ticket that is only on its ref, and archive or delete it"
-status: critique
+status: testing
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -31,22 +31,20 @@ commits:
   - bb19d69513c486a34bdb9c9970838bb1ade3eafa
   - 16de8a20446615d9a2b29baae0b2d553bff6f691
 created-at: 2026-12-27T00:42:47Z
-updated-at: 2026-12-28T03:40:33Z
+updated-at: 2026-12-28T04:15:52.001Z
 updated-by: Kinan
-claimed-by: DZQ75T-620335
-claimed-at: 2026-12-28T03:29:04Z
+claimed-by: DZQ75T-1212714
+claimed-at: 2026-12-28T03:47:52Z
 outcome-what: "The web board edits fields, checklist, notes and tags of a ticket with no current file here, and archives, files away and deletes it, all on its ref. No answer of the page sends the person to jaira pull. Archive, File away and Delete need the version shown. A refusal for missing commits names Move anyway. An old file or filed copy written to while the action runs is kept and the page says so. File away with an open after-done step says to tick it in the panel. Restore of a card whose filed copy was renamed by hand says it is not filed away."
 outcome-why: "A ticket that is only on its ref was read only in the web board."
 outcome-resolves: "All 15 DoD items as proven before. Fresh review: both fix-now notes and the small edge fixed, each with a test seen failing first: refsync TestRemoveKeepsAnOldFileWrittenDuringThePush and TestDropCopyKeepsACopyWrittenMeanwhile; cli TestWebDeleteKeepsAnOldFileWrittenDuringThePush, TestWebFilesATicketWithoutACurrentFile (open after-done step), TestWebRestoreOfAHandNamedCopy."
-review-summary: "On the web board a ticket without a current file in the checkout (only on its ref, or with an older file) now takes every action of the panel. Edits of fields, checklist items, notes and tags go straight to the ref: fetch, check the version the person saw, push only if the ref is still that one; no file appears and an old one stays as it is. Archive and File away first add the commits on the ref, then write the same text as a new file into .jaira/archive or .jaira/logbook. Delete removes the ref. Where an old file leaves .jaira/tickets, and before a ref is deleted, a copy goes into the state folder replaced/. Restore removes the filed copy instead of making a ticket file, but only after a successful fetch and only for a copy git does not track; in doubt it moves the file back. No text of the page names jaira pull any more."
+review-summary: "none"
 round: 5
 back-from: review
 back-by: lane
 back-count: 1
 review-gaps: |-
-  note: edge: fix-now: core/refsync/remove.go:103-110 (Remove, dropOld) - text lost: the old file is copied to replaced/ before the push that deletes the ref and removed after it without another look. A line written into that file while the push runs is in no place afterwards; reproduced with a pre-push hook that appends a line: Delete answers 200, the line is gone from the checkout and from replaced/. Class: check before a network trip, delete after it. Fix: in dropOld read the file again and, when it differs from the kept copy, keep it once more before removing it; that covers FileCopy too. Test: a write into the old file during the push is found in replaced/
-  note: edge: fix-now: core/edit/file.go:540 with internal/cli/web_words.go:122 (pageErr) - File away of a ticket on its ref in the last lane with an open after-done step says "tick each with 'jaira dod <id> <n> --after-done --done'". That command refuses there with "on its ref and not on your disk; pull it first"; ticking the step in the panel works and File away then lands (both tried). Class: a refusal names a step that fails for a ticket without a current file; new on the page for such tickets. Fix: the page's wording for this refusal says to tick the step in the panel under After done. TestWebNoAnswerNamesJairaPull does not see it, because the text itself names no pull
-  note: edge: core/edit/file.go:665 (RestoreAnywhere) - a filed copy renamed by hand, then Undo in the message or the restore route: 500 "open : no such file or directory" when the folder the server was started in has untracked files, else the older 404 with the name ".". Nothing is lost. The panel of such a card offers no Restore, so only an Undo pressed after the rename shows it. Fix: refuse when the path is empty
+  optimize round 3, judged only efd54bad9. Removed: the hand-built git wrapper in TestDropCopyKeepsACopyWrittenMeanwhile (now wrapGit from flushrace_test.go). Corrected: the comment above the after_done_open case in internal/cli/web_words.go; the kept-file text says 'differs from the copy' instead of 'holds more than the copy'. Left: every check, copy and re-read before a delete, also the empty-path check in both Restore functions. The two fix-now notes and the Restore edge of the review are fixed in efd54bad9.
   note: elsewhere: core/web/web.go:558 (ErrConflict) - refusals end in ": does not apply", and a changed ticket says "read it again" although the page has already done so. The words are older and stand on every 409 of the page; this ticket only adds Archive, File away and Delete to the places where the changed-ticket one shows. New ticket
 test-verdict: "pass: npm test, build (dist unchanged), e2e 305/305 tests (only red: ENOTEMPTY in temp-dir cleanup, known), Go core/edit refsync gitrepo move web phone release wintrap, shipped-version and all of internal/cli green, core/ticket only the known TestDecodeParsesOnceAndMatchesBefore; by hand in Chromium on scratch boards with a remote and second clone, ref and behind: edits, teammate write refused with typed text kept, stale/offline/denied archive and delete write nothing, restore offline, after ref deleted, of a git-tracked and of a hand-named old file keep the text, Accept without handle lands via drag and Move anyway; 2 edge notes"
 hunt-verdict: "pass: bughunt done at 150e3925b, 0 change, 0 pre-existing"
@@ -223,3 +221,13 @@ Optimize was not done in the same pass: the lane allows that under 50 changed li
 - **2026-12-28 03:28 · Kinan** — review: fix-now: 1. core/refsync/remove.go:103-110: a line written into the old file while the push of a Delete runs is lost; read the file again in dropOld and keep it when it differs from the copy. 2. internal/cli/web_words.go:122 (pageErr) for core/edit/file.go:540: File away with an open after-done step names 'jaira dod', which refuses for a ticket without a current file; say to tick it in the panel. Each needs a test that fails first. The Restore edge in review-gaps (core/edit/file.go:665, empty path) is one line and can go along.
 - **2026-12-28 03:28 · Kinan** — worked: review on opus-5-6 (by jaira move)
 - **2026-12-28 03:40 · Kinan** — in-progress, after the fresh review: fixed the two fix-now notes and the hand-named Restore edge. dropOld (Remove, FileCopy) and DropCopy now re-read right before removing; a changed file stays (Delete answers an error naming file and copy, filing warns). Restore refuses an empty path, in Restore and RestoreAnywhere. Each new test failed first. A write between that last read and the remove is still possible (microseconds); Store.Delete/RemoveFile for a current file is unchanged, outside remove.go and edit/file.go. No page change, so no npm/e2e.
+- **2026-12-28 03:47 · Kinan** — critique round 5, judged only efd54bad9. No finding: both fix-now notes and the Restore edge are answered. optimize not done in the same pass: the lane counts tests too, and the fix is 123 lines outside .jaira.
+- Re-read before the remove: Remove and FileCopy both go through dropOld, DropCopy re-reads itself. No other removal in this ticket follows a push or a git question.
+- Delete with a file written meanwhile: an error, and true: the ref is deleted, the old file is kept, both paths named. The dialog stays open and the file is the card then; a second Delete takes the plain file way. Archive and File away stand and warn; the file is a copy left behind.
+- "holds more than the copy" is also said when the file holds less. Wording only, nothing is lost.
+- Restore: an empty path is refused in both functions; without the check in RestoreAnywhere, DropCopy would be asked about "". A copy under its normal name still restores (TestWebRestoreAfterArchive).
+- Store.Delete, current file: a write between its read and its remove can be lost, without a copy. No push or fetch lies between, only local git questions. Same order before this ticket (compared with 16de8a204), so not a finding here.
+- Seen, older than this ticket: 'jaira release' (core/refsync/refsync.go, Release) removes the file after its push without reading it again and without a copy.
+- For optimize: internal/cli/web_words.go:126 says "Only filing a card without a current file refuses with this". Logbook on a current file gives the same reason and gets the same words. The words are right for both, the comment is not.
+- Green: core/refsync Remove|DropCopy|FileCopy, internal/cli TestWebRestore|TestWebDelete|TestWebFil, wintrap, shipped-version. Not run: npm test, e2e, the rest of the Go suite.
+- **2026-12-28 04:15 · Kinan** — optimize round 3: safety code unchanged. The rewritten DropCopy test still fails when the re-read is taken out (tried with a go build overlay). Green: core/refsync 218, core/edit 18, wintrap 6, shipped-version 1, internal/cli 17 (TestWebRestore|Delete|Fil|Refusal|NoAnswer), go vet of core/refsync and internal/cli. Not run: npm test and e2e (no page change), the rest of the Go suite.

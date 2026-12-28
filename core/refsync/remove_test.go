@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -275,17 +274,12 @@ func TestDropCopyKeepsACopyWrittenMeanwhile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	real, err := exec.LookPath("git")
-	if err != nil {
-		t.Fatal(err)
-	}
-	bin := t.TempDir()
+	t.Setenv("COPY", dst)
 	// Once, at the question whether the ref had these bytes.
-	shim := "#!/bin/sh\ncase \"$*\" in *'rev-list --objects'*) [ -e '" + bin + "/done' ] || { : > '" + bin + "/done'; echo 'late line' >> '" + dst + "'; };; esac\nexec '" + real + "' \"$@\"\n"
-	if err := os.WriteFile(filepath.Join(bin, "git"), []byte(shim), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	wrapGit(t, `#!/bin/sh
+case "$*" in *'rev-list --objects'*) [ -e "$H/done" ] || { : >"$H/done"; echo 'late line' >>"$COPY"; };; esac
+exec "$REAL" "$@"
+`)
 	dropped, err := ada.syncer.DropCopy(id, dst)
 	if dropped || err != nil {
 		t.Errorf("DropCopy = %v, %v", dropped, err)
