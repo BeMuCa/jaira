@@ -1025,31 +1025,28 @@ func TestHerdrHcTabListSaysWhichTerminalDidNotAnswer(t *testing.T) {
 	script := filepath.Join(dir, "jaira-dispatcher", "scripts", "herdr-hc.sh")
 	for _, c := range []struct {
 		name, live, mute, gone, hang string
-		lsHangs, slowKill            bool
+		lsHangs                      bool
 		listed                       []string // tab ids on stdout, in order
 	}{
-		{"all answer", "t1 t2", "", "", "", false, false, []string{"t1", "t2"}},
-		{"none live", "", "", "", "", false, false, nil},
-		{"one mute", "t1 t2 t3", "t2", "", "", false, false, []string{"t1", "t3"}},
-		{"first mute", "t1 t2", "t1", "", "", false, false, []string{"t2"}},
-		{"all mute", "t1 t2", "t1 t2", "", "", false, false, nil},
-		{"removed since ls", "t1 t2", "", "t2", "", false, false, []string{"t1"}},
-		{"removed and mute", "t1 t2 t3", "t3", "t1", "", false, false, []string{"t2"}},
+		{"all answer", "t1 t2", "", "", "", false, []string{"t1", "t2"}},
+		{"none live", "", "", "", "", false, nil},
+		{"one mute", "t1 t2 t3", "t2", "", "", false, []string{"t1", "t3"}},
+		{"first mute", "t1 t2", "t1", "", "", false, []string{"t2"}},
+		{"all mute", "t1 t2", "t1 t2", "", "", false, nil},
+		{"removed since ls", "t1 t2", "", "t2", "", false, []string{"t1"}},
+		{"removed and mute", "t1 t2 t3", "t3", "t1", "", false, []string{"t2"}},
 		// QNB5S4: an hc get that never returns counts as mute once
 		// JAIRA_HC_TIMEOUT runs out; it hung the list and every caller before.
 		// What the budget leaves after a hang decides whether the terminals
 		// after it are still asked: each one either lands in the list or is
 		// named as mute. Every caller drops a list that exits 3 anyway.
-		{"one hangs", "t1 t2 t3", "", "", "t2", false, false, []string{"t1", "t3"}},
-		{"all hang", "t1 t2", "", "", "t1 t2", false, false, nil},
-		{"hangs and mute", "t1 t2 t3", "t1", "", "t3", false, false, []string{"t2"}},
+		{"one hangs", "t1 t2 t3", "", "", "t2", false, []string{"t1", "t3"}},
+		{"all hang", "t1 t2", "", "", "t1 t2", false, nil},
+		{"hangs and mute", "t1 t2 t3", "t1", "", "t3", false, []string{"t2"}},
 		// The budget is the whole list's: five mute terminals at a deadline
 		// each took the cockpit's 15 s again.
-		{"five hang", "t1 t2 t3 t4 t5 t6", "", "", "t1 t2 t3 t4 t5", false, false, []string{"t6"}},
-		{"ls hangs", "t1", "", "", "", true, false, nil},
-		// QM2BFC: on a full machine the watchdog was ended between its KILL and
-		// its message, and the call failed with 137 and not a word.
-		{"ls hangs, full machine", "t1", "", "", "", true, true, nil},
+		{"five hang", "t1 t2 t3 t4 t5 t6", "", "", "t1 t2 t3 t4 t5", false, []string{"t6"}},
+		{"ls hangs", "t1", "", "", "", true, nil},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			bin := t.TempDir()
@@ -1079,16 +1076,13 @@ fi
 			}
 			cmd := exec.Command(bash, script, "tab", "list")
 			cmd.Env = append(os.Environ(), "HC_TERMINAL_ID=", "HC_BIN=", "JAIRA_HC_TIMEOUT="+timeout, "PATH="+bin+string(os.PathListSeparator)+path)
-			if c.slowKill {
-				// Bash reads BASH_ENV first: a pause after the KILL is the
-				// moment in which the script sees hc end.
+			if c.lsHangs {
+				// QM2BFC: on a full machine the script ended its watchdog between
+				// the KILL and the message, and failed with 137 and not a word.
+				// The pause makes that moment long; bash reads BASH_ENV first.
 				env := filepath.Join(bin, "slow-kill.sh")
-				if err := os.WriteFile(env, []byte(`kill() {
-  local rc=0; builtin kill "$@" || rc=$?
-  if [ "$1" = -KILL ]; then sleep 1; fi
-  return "$rc"
-}
-`), 0o644); err != nil {
+				slow := `kill() { builtin kill "$@" || return; [ "$1" != -KILL ] || sleep 1; }`
+				if err := os.WriteFile(env, []byte(slow+"\n"), 0o644); err != nil {
 					t.Fatal(err)
 				}
 				cmd.Env = append(cmd.Env, "BASH_ENV="+env)
