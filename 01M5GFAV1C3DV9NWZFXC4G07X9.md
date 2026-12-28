@@ -1,7 +1,7 @@
 ---
 id: 01M5GFAV1C3DV9NWZFXC4G07X9
 title: "Boards wie Lanes behandeln: von Hand anlegen, Lanes waehlen, beschreiben, teilen und global speichern"
-status: in-progress
+status: critique
 ready: true
 creator: berkc
 assignee: berkc
@@ -141,3 +141,4 @@ review-verdict-gaps: |-
 - **2026-12-28 02:50 · Berk** — review: done at 07b2fa410
 - **2026-12-28 02:50 · Berk** — review: blocker: DoD 9 - the create form drops its key hints at 40x10 and part of the refusal at 30x8 (internal/tui/newboard.go:169-201); shed header rows before the footer and test a small size with a long refusal
 - **2026-12-28 02:53 · Berk** — Answer to the review at 07b2fa410: form head shrinks before refusal and hints (tested down to 30x8; DoD 9 names that size now instead of 'any'), leftover files keep their mode, a lane file missing from order is refused by name. Left for the person: a symlinked lanes directory, a board without a terminal lane, the bracket-path glob (whole repo, before this ticket).
+- **2026-12-28 02:53 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
