@@ -614,7 +614,11 @@ func fileRef(s *ticket.Store, y *refsync.Syncer, id, doing, dir string, derive f
 	if err != nil {
 		return nil, err
 	}
-	_, old, err := y.FileCopy(t, dir)
+	dst, old, err := y.FileCopy(t, dir)
+	if err != nil && dst != "" {
+		return &FiledRef{Ticket: t, Old: old}, refuse(Failed, "old_file_left",
+			"%s is %s, but its old file %s is still there: remove it by hand (%v).", h, doing, old.Path, errors.Unwrap(err))
+	}
 	if err != nil {
 		return nil, refuse(Failed, "not_filed", "%s is not %s: %v\n  it stays on the board; only its list of commits on the ref is newer", h, doing, err)
 	}

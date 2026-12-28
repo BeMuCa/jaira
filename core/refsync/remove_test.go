@@ -14,6 +14,7 @@ import (
 
 // refPlace is a ticket ada has no current file of: "ref" none at all, "behind"
 // an older one holding a hand edit the ref never had, which is returned.
+// "hand-named" is that old file under a name a person gave it.
 func refPlace(t *testing.T, place string) (ada side, remote, id, path string, old []byte) {
 	t.Helper()
 	ada, _, remote = twoSides(t)
@@ -25,10 +26,17 @@ func refPlace(t *testing.T, place string) (ada side, remote, id, path string, ol
 		return ada, remote, id, "", nil
 	}
 	old = []byte(olderStamp(string(f.Doc().Bytes())) + "my hand edit\n")
-	if err := os.WriteFile(f.Path, old, 0o644); err != nil {
+	path = f.Path
+	if place == "hand-named" {
+		if err := os.Remove(path); err != nil {
+			t.Fatal(err)
+		}
+		path = filepath.Join(filepath.Dir(path), "gone-soon.md")
+	}
+	if err := os.WriteFile(path, old, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	return ada, remote, id, f.Path, old
+	return ada, remote, id, path, old
 }
 
 func refText(t *testing.T, remote, id string) []byte {
@@ -50,7 +58,7 @@ func yes(*ticket.Ticket) error { return nil }
 
 func TestRemoveTakesTheRefThatWasRead(t *testing.T) {
 	refused := errors.New("not this one")
-	for _, place := range []string{"ref", "behind"} {
+	for _, place := range []string{"ref", "behind", "hand-named"} {
 		t.Run(place, func(t *testing.T) {
 			ada, remote, id, path, old := refPlace(t, place)
 			content, _, err := ada.syncer.Repo.Read(id)
@@ -162,8 +170,8 @@ func TestRemoveTakesTheRefThatWasRead(t *testing.T) {
 }
 
 func TestFileCopyKeepsTheOldFileAside(t *testing.T) {
-	for _, place := range []string{"ref", "behind"} {
-		for _, c := range []string{"filed", "name taken", "symlinked folder"} {
+	for _, place := range []string{"ref", "behind", "hand-named"} {
+		for _, c := range []string{"filed", "name taken", "symlinked folder", "became current"} {
 			t.Run(place+"/"+c, func(t *testing.T) {
 				ada, remote, id, path, old := refPlace(t, place)
 				tk, err := ada.syncer.Rewrite(id, func(tk *ticket.Ticket) error {
@@ -176,6 +184,18 @@ func TestFileCopyKeepsTheOldFileAside(t *testing.T) {
 				dir := ada.store.ArchiveDir()
 				taken := filepath.Join(dir, ticket.Filename(id, tk.Title))
 				switch c {
+				case "became current":
+					// What a pull by another session leaves here.
+					if path == "" {
+						path = filepath.Join(ada.store.TicketsDir(), ticket.Filename(id, tk.Title))
+					}
+					old = ref
+					if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+						t.Fatal(err)
+					}
+					if err := os.WriteFile(path, old, 0o644); err != nil {
+						t.Fatal(err)
+					}
 				case "name taken":
 					if err := os.MkdirAll(dir, 0o755); err != nil {
 						t.Fatal(err)
@@ -196,6 +216,9 @@ func TestFileCopyKeepsTheOldFileAside(t *testing.T) {
 				if c != "filed" {
 					if err == nil {
 						t.Fatal("filed all the same")
+					}
+					if c == "became current" && (!errors.Is(err, refsync.ErrFileCurrent) || dst != "") {
+						t.Errorf("FileCopy = %q, %v", dst, err)
 					}
 					if path != "" {
 						holds(t, path, old)

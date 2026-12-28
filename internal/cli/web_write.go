@@ -405,14 +405,19 @@ func (w *webSource) Archive(id string, f web.Filing) error {
 
 // filed is what an Archive or File away answers.
 func (w *webSource) filed(id string, res *edit.FiledRef, err error) error {
+	if res != nil && res.Ticket != nil {
+		w.leftOld(res.Ticket.ID, res.Old)
+		// Filed all the same: a warning on a write that stands, not a refusal.
+		if err != nil {
+			w.late.warn(res.Ticket.ID, err.Error())
+			err = nil
+		}
+	}
 	if err != nil {
 		if t, lerr := w.s.Load(id); lerr == nil {
 			err = pageErr(t, err)
 		}
 		return w.saved(webErr(err))
-	}
-	if res.Ticket != nil {
-		w.leftOld(res.Ticket.ID, res.Old)
 	}
 	return w.saved(nil)
 }

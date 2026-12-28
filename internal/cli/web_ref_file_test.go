@@ -7,12 +7,14 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/BeMuCa/jaira/core/gitref"
 	"github.com/BeMuCa/jaira/core/ticket"
+	"github.com/BeMuCa/jaira/core/web"
 )
 
 // filing is one press of Archive, File away or Delete: what the page sends,
@@ -393,10 +395,71 @@ func TestWebInputsOnARefAsOnAFile(t *testing.T) {
 }
 
 // Undo of an Archive leaves no ticket file where there was none.
+// Filed, but the old file stays: the answer says so, names the file and keeps
+// the hint where its unsent text lies.
+func TestWebFilingNamesAnOldFileItCannotRemove(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("needs a folder that refuses a removal")
+	}
+	for _, f := range filings[:2] {
+		t.Run(f.name, func(t *testing.T) {
+			d := newDecidable(t, "behind", f.lane, "grace", true)
+			dir := filepath.Dir(d.path)
+			if err := os.Chmod(dir, 0o555); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = os.Chmod(dir, 0o755) })
+			code, ans := f.press(d)
+			said := fmt.Sprint(ans["not_queued"])
+			if code != 200 || len(d.filed()) != 1 {
+				t.Fatalf("%d %v, filed %v", code, ans, d.filed())
+			}
+			for _, want := range []string{"is " + map[string]string{"archive": "archived", "file away": "filed away"}[f.name], "by hand", d.path, "replaced"} {
+				if !strings.Contains(said, want) {
+					t.Errorf("want %q in %q", want, said)
+				}
+			}
+			if strings.Contains(said, "is not ") {
+				t.Error(said)
+			}
+		})
+	}
+}
+
+// A receipt is written on a file, so for a ticket on its ref the refusal names
+// what the page can do, and that works.
+func TestWebRefMoveHeldByAReceiptNamesThePage(t *testing.T) {
+	d := newDecidable(t, "ref", "in-progress", "grace", true)
+	src, err := newWebSource(d.ada)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := src.LaneFile("in-progress")
+	if err != nil {
+		t.Fatal(err)
+	}
+	content := strings.Replace(f.Content, "---\n", "---\nreceipt: required\n", 1)
+	if _, err := src.SaveLaneFile("in-progress", web.LaneFileSave{Content: content, Version: f.Version}); err != nil {
+		t.Fatal(err)
+	}
+	move := func(force bool) (int, map[string]any) {
+		return d.b.call("POST", "/"+d.id+"/move", fmt.Sprintf(`{"to":"review","from":"in-progress","force":%t,"version":%s}`, force, quote(d.shown()["version"].(string))))
+	}
+	code, ans := move(false)
+	if said := fmt.Sprint(ans); code != 409 || !strings.Contains(said, "receipt") || strings.Contains(said, "jaira ") || !strings.Contains(said, "Move anyway") {
+		t.Fatalf("%d %v", code, ans)
+	}
+	if code, ans := move(true); code != 200 {
+		t.Fatalf("%d %v", code, ans)
+	}
+	d.untouched()
+}
+
 func TestWebRestoreAfterArchive(t *testing.T) {
 	for _, c := range []struct {
 		name, place string
 		file        bool
+		reaped      bool
 		meanwhile   func(d *decidable)
 	}{
 		{name: "ref only", place: "ref"},
@@ -413,6 +476,23 @@ func TestWebRestoreAfterArchive(t *testing.T) {
 			gitRun(d.t, d.bare, "update-ref", "-d", gitref.RefName(d.id))
 			gitRun(d.t, d.ada, "update-ref", "-d", gitref.RefName(d.id))
 		}},
+		// A copy git tracks is somebody's record: merged, the snapshot run
+		// takes the ref down, and the restored file is all that is left.
+		{name: "committed copy", place: "ref", file: true, reaped: true, meanwhile: func(d *decidable) {
+			gitRun(d.t, d.ada, "add", "-f", d.filed()[0])
+			gitRun(d.t, d.ada, "commit", "--quiet", "-m", "file away")
+		}},
+		{name: "staged copy", place: "behind", file: true, meanwhile: func(d *decidable) {
+			gitRun(d.t, d.ada, "add", "-f", d.filed()[0])
+		}},
+		// Without a fetch the ref here may be one the remote no longer has.
+		{name: "offline, deleted by a teammate", place: "ref", file: true, meanwhile: func(d *decidable) {
+			gitRun(d.t, d.bare, "update-ref", "-d", gitref.RefName(d.id))
+			gitRun(d.t, d.ada, "remote", "set-url", "origin", d.bare+"-gone")
+		}},
+		{name: "fetch fails otherwise", place: "ref", file: true, meanwhile: func(d *decidable) {
+			gitRun(d.t, d.ada, "remote", "set-url", "origin", "nosuch://remote")
+		}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			d := newDecidable(t, c.place, "in-progress", "grace", false)
@@ -428,6 +508,10 @@ func TestWebRestoreAfterArchive(t *testing.T) {
 			}
 			if left := d.filed(); len(left) != 0 {
 				t.Errorf("still filed: %v", left)
+			}
+			if c.reaped {
+				gitRun(t, d.bare, "update-ref", "-d", gitref.RefName(d.id))
+				gitRun(t, d.ada, "update-ref", "-d", gitref.RefName(d.id))
 			}
 			if got := d.shown(); got["title"] != "Decide me" || got["status"] != "in-progress" {
 				t.Errorf("card: %v %v", got["title"], got["status"])

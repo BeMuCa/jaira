@@ -2740,15 +2740,21 @@ func (y *Syncer) Release(id string, force bool) (*Released, error) {
 	return out, nil
 }
 
-// oldFile is the path of ticket id's file here, "" without one. A file that is
+// oldFile is the path of ticket id's file here, "" without one. The file is the
+// one that declares the id, as the store finds it, whatever its name. One that is
 // not older than its ref is ErrFileCurrent: it is written through the store.
 // Asked after a fetch, which may be what made the file old.
 func (y *Syncer) oldFile(id string) (string, error) {
-	path, here := y.localPath(id)
-	if !here {
+	file, err := y.Store.Load(id)
+	if errors.Is(err, ticket.ErrNotFound) || err == nil && file.ReadOnly {
+		// A file named for the ticket that does not read still refuses.
+		if path, here := y.localPath(id); here {
+			if _, err := ticket.LoadFile(path); err != nil {
+				return "", err
+			}
+		}
 		return "", nil
 	}
-	file, err := ticket.LoadFile(path)
 	if err != nil {
 		return "", err
 	}
@@ -2756,7 +2762,7 @@ func (y *Syncer) oldFile(id string) (string, error) {
 	if ref, content, sha := y.refTicket(id); ref != nil && !y.isStale(file, ref, content, sha) {
 		return "", fmt.Errorf("%w: %s", ErrFileCurrent, ticket.Handle(id))
 	}
-	return path, nil
+	return file.Path, nil
 }
 
 // Rewrite applies change to a ticket on its ref: what ticket.Store's Mutate is

@@ -20,7 +20,7 @@ const pageForce = "drag the card there and press Move anyway"
 
 // pageAt is what the words depend on beside the ticket.
 type pageAt struct {
-	// onRef: no current file here, so 'jaira set' cannot record a commit.
+	// onRef: no current file here, so 'jaira set' and 'jaira receipt' refuse.
 	onRef bool
 	// noRemote: there is nowhere to push a branch.
 	noRemote bool
@@ -80,6 +80,13 @@ func pageWords(vs gate.Violations, lanes *lane.Set, t *ticket.Ticket, at pageAt)
 				msg += ". Commits naming " + named + ": " + bring(other) + ", then press again"
 			}
 			out[i].Message = msg
+		case gate.CodeNeedsReceipt:
+			// 'jaira receipt' writes a file, so it refuses without a current one.
+			if at.onRef {
+				for _, how := range []string{": once its script has run", ": move it back to"} {
+					swap(how, ": once its script has run, "+pageForce)
+				}
+			}
 		case gate.CodeNeedsSignal:
 			switch {
 			// A criterion: the accept dialog or the panel's checklist ticks it.

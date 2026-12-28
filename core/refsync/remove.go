@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/BeMuCa/jaira/core/gitref"
+	"github.com/BeMuCa/jaira/core/gitrepo"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -145,7 +146,11 @@ func (y *Syncer) FileCopy(t *ticket.Ticket, dir string) (dst string, old OldFile
 		return "", old, err
 	}
 	defer unlock()
-	path, _ := y.localPath(t.ID)
+	// Under the lock: a pull since the write may have made the file current.
+	path, err := y.oldFile(t.ID)
+	if err != nil {
+		return "", old, err
+	}
 	sha, err := y.Repo.SHA(t.ID)
 	if err != nil {
 		return "", old, err
@@ -196,14 +201,19 @@ func writeNew(path string, content []byte) error {
 // DropCopy removes the filed copy at path where it was made off the ref alone:
 // it says what the ref says or said and never was a file of this checkout, so
 // restoring it needs no ticket file. false leaves it for the caller to move
-// back: without a ref it is the only copy.
+// back, and every doubt is false: one file too many beats a lost ticket.
 func (y *Syncer) DropCopy(id, path string) (bool, error) {
 	if y == nil || y.Usable() != nil {
 		return false, nil
 	}
-	// Best effort, as a pull: offline, the local ref is what is known.
-	if err := y.fetch(); err != nil && !isOffline(err) && !errors.Is(err, gitref.ErrNoRepo) {
-		return false, err
+	// The local ref alone proves nothing: it may be gone on the remote.
+	if err := y.fetch(); err != nil {
+		return false, nil
+	}
+	// A copy git tracks may be merged, and the snapshot run then takes the ref
+	// down: it has to come back as a file.
+	if !(&gitrepo.Repo{Dir: filepath.Dir(path)}).NotTracked(filepath.Base(path)) {
+		return false, nil
 	}
 	unlock, err := y.Store.Lock(id)
 	if err != nil {
