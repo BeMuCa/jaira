@@ -332,7 +332,11 @@ func TestNoOrderOfEditsMakesAForeignNameOwn(t *testing.T) {
 				case 1:
 					k.confirmOwn(p, key)
 				case 2:
+					before := slices.Clone(k.keys[eve])
 					k.disown(key.Word, namesOf(p))
+					if !slices.Equal(before, k.keys[eve]) || slices.Contains(k.keys[lower("grace")], key.Word) {
+						t.Fatalf("story %d: disowned %s: eve had %q, record %q", story, key.Fingerprint(), before, k.keys)
+					}
 				}
 			}
 			if slices.ContainsFunc(l.People, func(p people.Person) bool { return p.Name == "eve" && b.owned(l, k, l.Find("eve")) }) {

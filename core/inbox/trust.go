@@ -309,15 +309,15 @@ func (k *known) confirmOwn(p *people.Person, key Key) {
 	}
 }
 
-// disown takes the key with this word out of the user's own computers' and off the
-// given names of theirs.
+// disown takes the key with this word out of the user's own computers' and off those of
+// the given names that are not somebody else's: what is known of those stays.
 func (k *known) disown(word string, names []string) {
 	k.mine, k.shown = without(k.mine, word), without(k.shown, word)
 	if !slices.Contains(k.refused, word) {
 		k.refused = append(k.refused, word)
 	}
 	for _, n := range names {
-		if words, met := k.keys[n]; met {
+		if words, met := k.keys[n]; met && !k.others(n) {
 			k.keys[n] = without(words, word)
 		}
 	}
