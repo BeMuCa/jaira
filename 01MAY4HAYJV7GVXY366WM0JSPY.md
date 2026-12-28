@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T10:53:28Z
-updated-at: 2026-12-28T11:27:18Z
+updated-at: 2026-12-28T11:27:24Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -36,7 +36,8 @@ claimed-at: 2026-12-28T10:54:43Z
   proof: bench/go.mod; go list ./... names no bench package; go build and go vet ./... exit 0; internal/wintrap TestRepositoryIsClean passes with bench/runs filled (nested modules skipped in wintrap_scan_test.go)
 - [x] bench/README.md (English) explains in this order: what toolshed is and the features per category; what a run is; what an agent sees and does not see in the sandbox; prerequisites; the exact commands from a clone to a graded comparison; how to add a board as an arm; what a run costs in money and time
   proof: bench/README.md sections 1 to 7 in that order
-- [ ] The grading list stands in the docs with every part and its points (hidden tests 40, function 20, defects 10, S1-S5 10, E1-E4 10, T1-T5 8, docs 2), the judges' instructions and the rule for 'better than the baseline'
+- [x] The grading list stands in the docs with every part and its points (hidden tests 40, function 20, defects 10, S1-S5 10, E1-E4 10, T1-T5 8, docs 2), the judges' instructions and the rule for 'better than the baseline'
+  proof: bench/GRADING.md (points, 'The judges', 'When a board is better than the baseline'), bench/harness/judging.md
 - [ ] One results table with a row per run: arm, exact models and lanes, grade per category, tokens, cost, minutes, and exploratory or confirmed; the grade of every row can be recomputed from files in bench/results
 - [ ] No path, account or name of one computer is in bench/: every path comes from the clone or a documented variable; no transcript, no employer or client name, no email address
 - [ ] From a fresh clone in another directory the documented commands run the hidden checks on the reference solution with all checks passed, and one tiny set runs through the sandbox to a result
