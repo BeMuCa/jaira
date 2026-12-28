@@ -583,6 +583,14 @@ func TestsFor(root string) (mode, source string, invalid bool) {
 	return mode, source, invalid
 }
 
+// TestsHere is TestsFor with the rule that mode asks for on the board at root.
+func TestsHere(root string) (mode, source, rule string) {
+	mode, source, _ = TestsFor(root)
+	always, _ := TestsAlways(root) // an error is in source
+	_, limit := BoardTests(root)
+	return mode, source, TestsRule(mode, always, limit)
+}
+
 // BoardTestsAlwaysPath is where the board at root names the quick checks over
 // the whole repository that run in every ticket under TestsAffected and
 // TestsCI: one command per line, blank lines and # comments left out.

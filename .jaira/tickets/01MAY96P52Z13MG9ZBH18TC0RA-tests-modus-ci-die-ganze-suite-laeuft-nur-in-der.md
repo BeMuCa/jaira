@@ -1,7 +1,7 @@
 ---
 id: 01MAY96P52Z13MG9ZBH18TC0RA
 title: "Tests-Modus 'ci': die ganze Suite laeuft nur in der CI des Pull Requests"
-status: critique
+status: testing
 ready: true
 creator: alex
 assignee: Sascha
@@ -20,7 +20,7 @@ related:
   - 01MAY8X26VZYCYV52FXF52P4MZ
 commits: []
 created-at: 2026-12-28T12:15:02Z
-updated-at: 2026-12-28T19:21:43Z
+updated-at: 2026-12-28T19:22:38Z
 updated-by: Sascha
 claimed-by: NX2CFP-15785
 claimed-at: 2026-12-28T19:14:50Z
@@ -28,6 +28,8 @@ executed-by: opus-5-6 medium
 outcome-what: "New value 'ci' for .jaira/tests ('ci 10m' sets the time per package), set with 'jaira roles tests' or the settings screen; roles and lanes run only the tests of the change; 'jaira roles pr-gate --merge' and land.sh refuse until the pull request's CI is green for the checked-out commit and name the red tests"
 outcome-why: The whole suite ran here and again in the CI; workers and reviewers waited up to 50 minutes in the queue for a run the CI makes anyway
 outcome-resolves: "A board with a CI leaves the whole suite to it, and only the tests of the change run on the own machine"
+review-summary: none
+review-gaps: "folded the three copies of 'mode, tests-always, limit, rule' (show --for-lane, roles list, roles tests) into settings.TestsHere; left: the settings screen writes 'ci' without the time, so stepping round resets a 'ci 10m' to 5m"
 ---
 
 # Tests-Modus 'ci': die ganze Suite laeuft nur in der CI des Pull Requests
@@ -62,3 +64,5 @@ outcome-resolves: "A board with a CI leaves the whole suite to it, and only the 
 - **2026-12-28 19:14 · Sascha** — parent session: ticket
 - **2026-12-28 19:16 · Sascha** — decisions the ticket left open, settled by the worker (say so if one is wrong): (1) the time limit rides in the same line: 'ci' or 'ci 10m', default 5m - one file, no second setting. (2) command: 'jaira roles tests [all|affected|ci] [--limit 10m]', beside 'roles list', which already shows it. (3) 'has CI for pull requests' = a workflow under .github/workflows triggered by pull_request(_target) incl. synchronize (types: [closed] alone is none), or a .gitlab-ci.yml; without one, or with .jaira/pr none (no pull request at all), affected applies and roles list, the lane payload, validate and the settings row say why. (4) a DoD item asking for the whole suite is TICKED under ci with the proof 'whole suite: runs in CI', because otherwise done needs --force while the CI only starts with the pull request; the merge gate is what holds it. (5) the merge gate is 'jaira roles pr-gate --merge': .jaira/tests read as the base holds it, CI of the pull request green and its head == HEAD. A person merging on the forge by hand is not held by jaira.
 - **2026-12-28 19:21 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 19:22 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 19:22 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)

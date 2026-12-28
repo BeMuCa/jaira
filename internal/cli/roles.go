@@ -133,9 +133,7 @@ source says so. Without any base the disk is read, and the source says that.`,
 			chat, chatSource := cur.ChatModelFor(root)
 			py, pySource := cur.PythonCommand()
 			release, releaseSource := settings.ReleaseFor(root)
-			tests, testsSource, _ := settings.TestsFor(root)
-			always, _ := settings.TestsAlways(root) // an error is in testsSource
-			_, testsLimit := settings.BoardTests(root)
+			tests, testsSource, testsRule := settings.TestsHere(root)
 			checkout := cmp.Or(gitwt.MainCheckout(root), root)
 			machine, clone, maxWorkers, serverWhy := cur.ServerFor(cmp.Or(gitwt.Top(checkout), checkout))
 			pr, prSource, reviewer, prWhen, prWhenSource, err := boardArrival(root, base)
@@ -156,7 +154,7 @@ source says so. Without any base the disk is read, and the source says that.`,
 					"chat_model": chat, "chat_model_source": chatSource,
 					"python": py, "python_source": pySource,
 					"release": release, "release_source": releaseSource,
-					"tests": tests, "tests_source": testsSource, "tests_rule": settings.TestsRule(tests, always, testsLimit),
+					"tests": tests, "tests_source": testsSource, "tests_rule": testsRule,
 					"pr": pr, "pr_source": prSource, "pr_reviewer": reviewer,
 					"pr_when": prWhen, "pr_when_source": prWhenSource,
 					"server": map[string]any{

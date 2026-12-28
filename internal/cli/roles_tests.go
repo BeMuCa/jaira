@@ -55,10 +55,8 @@ tests_rule and tests_source.`,
 					return err
 				}
 			}
-			set, setLimit := settings.BoardTests(s.Root)
-			mode, source, _ := settings.TestsFor(s.Root)
-			always, _ := settings.TestsAlways(s.Root) // an error is in source
-			rule := settings.TestsRule(mode, always, setLimit)
+			set, _ := settings.BoardTests(s.Root)
+			mode, source, rule := settings.TestsHere(s.Root)
 			w := cmd.OutOrStdout()
 			if g.jsonOut {
 				return emit(w, map[string]any{"tests": mode, "tests_set": set, "tests_rule": rule, "tests_source": source})
