@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"runtime"
 	"strings"
 	"testing"
@@ -108,6 +109,113 @@ func TestOtherCommandsStayQuietAboutASkippedOverride(t *testing.T) {
 		stdout, stderr := runSplit(t, dir, args...)
 		if strings.Contains(stdout+stderr, "is set but not used") {
 			t.Errorf("%v: %s%s", args, stdout, stderr)
+		}
+	}
+}
+
+// privateMirror is a release and lane mirror over https that answers only a
+// request carrying us3r:s3cr. It returns its address with that user part.
+func privateMirror(t *testing.T, status int) string {
+	t.Helper()
+	const tag = "v9.9.9"
+	asset := selfupdate.AssetName("9.9.9", runtime.GOOS, runtime.GOARCH)
+	archive := selfArchiveContent(t, "new-bytes")
+	var srv *httptest.Server
+	srv = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		user, pw, _ := r.BasicAuth()
+		switch p := r.URL.Path; {
+		case p == "/raw.md":
+			fmt.Fprint(w, "---\nid: critique\nname: Critique\nafter: in-progress\nprecedence: 45\nagentic: true\nmodel-tier: strong\ndescription: Judges.\n---\n# Prompt\n\nCriticise.\n")
+		case user != "us3r" || pw != "s3cr":
+			w.WriteHeader(http.StatusUnauthorized)
+		case status != 200:
+			w.WriteHeader(status)
+		case p == "/releases/latest":
+			fmt.Fprintf(w, `{"tag_name":%q}`, tag)
+		case p == "/"+tag+"/checksums.txt":
+			fmt.Fprintf(w, "%s  %s\n", selfSHA256Hex(archive), asset)
+		case p == "/"+tag+"/"+asset:
+			w.Write(archive)
+		case p == "/lanes":
+			fmt.Fprintf(w, `[{"name":"critique.md","path":"lanes/critique.md","type":"file","download_url":"%s/raw.md"}]`, srv.URL)
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	prev := http.DefaultTransport
+	t.Cleanup(func() { http.DefaultTransport = prev })
+	http.DefaultTransport = srv.Client().Transport
+	return strings.Replace(srv.URL, "://", "://us3r:s3cr@", 1)
+}
+
+func TestOverrideWarningsHideThePassword(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		args []string
+	}{
+		{"JAIRA_RELEASE_API", []string{"self", "upgrade", "--check"}},
+		{"JAIRA_RELEASE_API", []string{"self", "upgrade"}},
+		{"JAIRA_RELEASE_DOWNLOADS", []string{"self", "upgrade", "--check"}},
+		{"JAIRA_RELEASE_DOWNLOADS", []string{"self", "upgrade"}},
+		{"JAIRA_MARKET_API", []string{"lanes", "market"}},
+		{"JAIRA_MARKET_API", []string{"lanes", "market", "--json"}},
+		{"JAIRA_MARKET_API", []string{"lanes", "market", "adopt", "critique"}},
+		{"JAIRA_MARKET_API", []string{"lanes", "market", "adopt", "critique", "--json"}},
+	} {
+		setCurrent(t, "1.0.0")
+		t.Setenv("JAIRA_HOME", t.TempDir())
+		mirror := privateMirror(t, 200)
+		// The other release variable points there too, so nothing leaves the machine.
+		t.Setenv("JAIRA_RELEASE_API", mirror)
+		t.Setenv("JAIRA_RELEASE_DOWNLOADS", mirror)
+		t.Setenv("JAIRA_MARKET_API", mirror+"/lanes")
+		selfUpgradeTarget(t)
+		stdout, stderr := runSplit(t, t.TempDir(), tc.args...)
+		out := stdout + stderr
+		if !strings.Contains(out, tc.name+"="+strings.Replace(mirror, "us3r:s3cr@", "", 1)) {
+			t.Errorf("%v: %s is not named with its host:\n%s", tc.args, tc.name, out)
+		}
+		if strings.Contains(out, "us3r") || strings.Contains(out, "s3cr") {
+			t.Errorf("%v shows the password:\n%s", tc.args, out)
+		}
+	}
+}
+
+func TestOverrideErrorsHideThePassword(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		status int
+		mirror string // empty: the private mirror
+		args   []string
+	}{
+		{name: "401 on self upgrade", status: 401, args: []string{"self", "upgrade", "--check"}},
+		{name: "401 on the market", status: 401, args: []string{"lanes", "market"}},
+		{name: "refused connection", mirror: "https://us3r:s3cr@127.0.0.1:1", args: []string{"self", "upgrade", "--check"}},
+		{name: "refused connection on the market", mirror: "https://us3r:s3cr@127.0.0.1:1", args: []string{"lanes", "market", "adopt", "critique"}},
+		{name: "a version that does not parse", status: 200, args: []string{"self", "upgrade", "--version", "1%zz"}},
+	} {
+		setCurrent(t, "1.0.0")
+		t.Setenv("JAIRA_HOME", t.TempDir())
+		mirror := tc.mirror
+		if mirror == "" {
+			mirror = privateMirror(t, tc.status)
+		}
+		t.Setenv("JAIRA_RELEASE_API", mirror)
+		t.Setenv("JAIRA_RELEASE_DOWNLOADS", mirror)
+		t.Setenv("JAIRA_MARKET_API", mirror+"/lanes")
+		selfUpgradeTarget(t)
+		root := newRoot("test")
+		var out bytes.Buffer
+		root.SetOut(&out)
+		root.SetErr(&out)
+		root.SetArgs(append([]string{"-C", t.TempDir()}, tc.args...))
+		err := root.Execute()
+		if err == nil {
+			t.Fatalf("%s: no error:\n%s", tc.name, out.String())
+		}
+		if all := out.String() + err.Error(); strings.Contains(all, "us3r") || strings.Contains(all, "s3cr") {
+			t.Errorf("%s shows the password:\n%s", tc.name, all)
 		}
 	}
 }

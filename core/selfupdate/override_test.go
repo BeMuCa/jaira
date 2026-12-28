@@ -48,17 +48,37 @@ func TestReleaseHostOverrideRefusesCleartextAndOddSchemes(t *testing.T) {
 // https is honoured, and so is loopback http — the test suite serves a whole
 // release from an httptest.Server rather than reaching the network.
 func TestReleaseHostOverrideHonoursHTTPSAndLoopback(t *testing.T) {
-	for _, v := range []string{
-		"https://mirror.example.com", "https://user:pw@mirror.example.com/dl", "HTTPS://mirror.example.com",
-		"http://127.0.0.1", "http://127.0.0.1:54321", "http://localhost", "http://localhost:8080/x",
-		"http://[::1]", "http://[::1]:8080/x", "HTTP://localhost",
+	for v, shown := range map[string]string{
+		"https://mirror.example.com":            "https://mirror.example.com",
+		"https://user:pw@mirror.example.com/dl": "https://mirror.example.com/dl",
+		"HTTPS://mirror.example.com":            "https://mirror.example.com",
+		"http://127.0.0.1":                      "http://127.0.0.1",
+		"http://127.0.0.1:54321":                "http://127.0.0.1:54321",
+		"http://localhost":                      "http://localhost",
+		"http://localhost:8080/x":               "http://localhost:8080/x",
+		"http://[::1]":                          "http://[::1]",
+		"http://[::1]:8080/x":                   "http://[::1]:8080/x",
+		"HTTP://localhost":                      "http://localhost",
 	} {
 		t.Setenv("JAIRA_RELEASE_DOWNLOADS", v)
 		if got := downloadBase(); got != v {
 			t.Errorf("downloadBase() = %q, want %q", got, v)
 		}
-		if o := Overridden(); len(o) != 1 || !strings.Contains(o[0], v) {
-			t.Errorf("Overridden() = %v, want it to name %q", o, v)
+		want := "JAIRA_RELEASE_DOWNLOADS=" + shown
+		if o := Overridden(); len(o) != 1 || o[0] != want {
+			t.Errorf("Overridden() = %v, want %q", o, want)
+		}
+	}
+}
+
+// Whatever form the user part takes, the override line does not show it.
+func TestOverriddenHidesTheUserInfo(t *testing.T) {
+	for _, info := range secretInfos {
+		v := "https://" + info + "@mirror.invalid/dl?sig=s3cr"
+		t.Setenv("JAIRA_RELEASE_API", v)
+		t.Setenv("JAIRA_RELEASE_DOWNLOADS", v)
+		for _, line := range append(Overridden(), Skipped()...) {
+			noSecret(t, line)
 		}
 	}
 }

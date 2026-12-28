@@ -84,7 +84,7 @@ func pinnedRef() string {
 // installing a prompt that host served.
 func Overridden() string {
 	if v := selfupdate.OverrideOf("JAIRA_MARKET_API"); v != "" {
-		return "JAIRA_MARKET_API=" + v
+		return "JAIRA_MARKET_API=" + selfupdate.ShownAddress(v)
 	}
 	return ""
 }

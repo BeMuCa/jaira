@@ -305,3 +305,19 @@ func TestMarketSkippedOverrideIsNamed(t *testing.T) {
 		t.Errorf("Skipped() = %q, want nothing for an unset variable", got)
 	}
 }
+
+// TestMarketOverriddenHidesTheUserInfo: the note names the host, never the user
+// part or the query.
+func TestMarketOverriddenHidesTheUserInfo(t *testing.T) {
+	for _, info := range []string{"us3r", "us3r:s3cr", "us3r:s3%40cr", "us3r:s3cr@x", "us3r:12/s3cr", "us3r:12#s3cr", "us3r:12?s3cr", "us3r:s3cr:x"} {
+		t.Setenv("JAIRA_MARKET_API", "https://"+info+"@mirror.invalid/lanes?sig=s3cr")
+		got := Overridden() + Skipped()
+		if got == "" || strings.Contains(got, "us3r") || strings.Contains(got, "s3") {
+			t.Errorf("%q: line = %q", info, got)
+		}
+	}
+	t.Setenv("JAIRA_MARKET_API", "https://us3r:s3cr@mirror.invalid/lanes")
+	if got := Overridden(); got != "JAIRA_MARKET_API=https://mirror.invalid/lanes" {
+		t.Errorf("Overridden() = %q, want the host and path", got)
+	}
+}
