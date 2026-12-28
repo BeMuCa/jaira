@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T10:53:28Z
-updated-at: 2026-12-28T11:20:14Z
+updated-at: 2026-12-28T11:51:57Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -32,12 +32,18 @@ claimed-at: 2026-12-28T10:54:43Z
 
 ## Definition of Done
 
-- [ ] bench/ enthaelt Startprojekt, Aufgaben SD und SD2, Pruefungen, Referenzen, Arme und Harness; bench/ ist ein eigenes Go-Modul, sodass go build, go vet und go test ./... des Repos unveraendert laufen
-- [ ] bench/README.md (English) explains in this order: what toolshed is and the features per category; what a run is; what an agent sees and does not see in the sandbox; prerequisites; the exact commands from a clone to a graded comparison; how to add a board as an arm; what a run costs in money and time
-- [ ] The grading list stands in the docs with every part and its points (hidden tests 40, function 20, defects 10, S1-S5 10, E1-E4 10, T1-T5 8, docs 2), the judges' instructions and the rule for 'better than the baseline'
-- [ ] One results table with a row per run: arm, exact models and lanes, grade per category, tokens, cost, minutes, and exploratory or confirmed; the grade of every row can be recomputed from files in bench/results
-- [ ] No path, account or name of one computer is in bench/: every path comes from the clone or a documented variable; no transcript, no employer or client name, no email address
-- [ ] From a fresh clone in another directory the documented commands run the hidden checks on the reference solution with all checks passed, and one tiny set runs through the sandbox to a result
+- [x] bench/ enthaelt Startprojekt, Aufgaben SD und SD2, Pruefungen, Referenzen, Arme und Harness; bench/ ist ein eigenes Go-Modul, sodass go build, go vet und go test ./... des Repos unveraendert laufen
+  proof: bench/go.mod; go list ./... names no bench package; go build and go vet ./... exit 0; internal/wintrap TestRepositoryIsClean passes with bench/runs filled (nested modules skipped in wintrap_scan_test.go)
+- [x] bench/README.md (English) explains in this order: what toolshed is and the features per category; what a run is; what an agent sees and does not see in the sandbox; prerequisites; the exact commands from a clone to a graded comparison; how to add a board as an arm; what a run costs in money and time
+  proof: bench/README.md sections 1 to 7 in that order
+- [x] The grading list stands in the docs with every part and its points (hidden tests 40, function 20, defects 10, S1-S5 10, E1-E4 10, T1-T5 8, docs 2), the judges' instructions and the rule for 'better than the baseline'
+  proof: bench/GRADING.md (points, 'The judges', 'When a board is better than the baseline'), bench/harness/judging.md
+- [x] One results table with a row per run: arm, exact models and lanes, grade per category, tokens, cost, minutes, and exploratory or confirmed; the grade of every row can be recomputed from files in bench/results
+  proof: bench/RESULTS.md, written by 'harness/report.py all --md RESULTS.md' from bench/results; the two judged runs give 94.2 and 91.6, runs without judges show '-'
+- [x] No path, account or name of one computer is in bench/: every path comes from the clone or a documented variable; no transcript, no employer or client name, no email address
+  proof: bench/harness/env.sh holds every program path; scan of the staged diff for names, domains, host name and home paths: no hit; bench/.gitignore keeps runs/ and transcripts out
+- [x] From a fresh clone in another directory the documented commands run the hidden checks on the reference solution with all checks passed, and one tiny set runs through the sandbox to a result
+  proof: fresh clone of c1bbb73ec in another directory: README section 5 commands gave 15 of 15 and 234 of 234 on the reference SD2; 'harness/series.py runs/try.txt' with B4 TINY try1 (Opus 5.6 high) finished ok, 2 tickets to signoff, 13.8 min, 7.39 $
 
 ## Options
 
@@ -50,3 +56,5 @@ claimed-at: 2026-12-28T10:54:43Z
 
 ## Progress
 - **2026-12-28 11:20 · Berk** — decision (worker 2026-12-28): the two calibration runs A0__SD__p1 and A0__SD2__p1 are checked again with the frozen checks, because the stored hidden.json came from before a wrong check (T2 verify) was corrected; code = base2 + their diff.patch. harness/judging.md stays word for word, its three German keys included, so that new grades stay comparable. commit.sh is left out: it committed results by itself and used a private denylist in .git. lanes-from-shipped.py is left out: nothing calls it. The wintrap scan skips folders with their own go.mod: a finished run leaves Go files in bench/runs and would otherwise turn that test red for a colleague.
+- **2026-12-28 11:27 · Berk** — waiting: hidden checks on the reference and one TINY run (arm B4) from a fresh clone, background job of this worker, since 12:27
+- **2026-12-28 11:51 · Berk** — Found by the fresh clone and closed: harness/lanes.py was not executable; proxy.golang.org still resolved over IPv6 inside the sandbox; the sandbox left an empty folder per start in /dev/shm; hidden.sh hid a missing Go toolchain in its log; BASE and CACHE from a user's shell would have silently changed the start project (option removed). The judge path was run with a stand-in for claude, not with a model. The real TINY run is not in the results, its name try1 is the README's example and a job with a result is skipped.

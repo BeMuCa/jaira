@@ -34,7 +34,7 @@ the judges hold the agents to them.
 | `SD` | 1 to 6 | a shorter set; the baseline is close to the ceiling |
 | `SD2` | all 12 | comparing boards |
 
-A further set is held back and is not in this repository, because everything here
+A further set, `SH`, is held back and is not in this repository, because everything here
 is public and could be known to a later model. It is used once, to confirm a
 board that did well on SD2. The maintainer has it.
 
@@ -67,6 +67,11 @@ adds up tokens, cost and time. Then blind judges grade the code.
 | Go, git and the programs of the system | your `/tmp`, `/mnt`, other processes, the real host name |
 | the `claude` binary and your Claude login | GitHub and the Go module proxy: their names lead nowhere |
 | on a board: the `jaira` binary and its shipped roles | web search and web fetch: switched off |
+
+Your login name stays visible in `/etc/passwd`. So do the names of the files in your
+`~/.claude`, but those files and folders are
+empty. Two kinds are passed through besides the login: `policy-limits*` and
+`remote-settings*`, which an organisation may set for its accounts.
 
 It keeps runs fair; it is **not** a wall against a hostile program. The network is
 open, because Claude needs it, and the agent could read the login file. Only run
@@ -156,6 +161,10 @@ An arm is a folder `arms/<name>/`:
 | `models` | becomes `.jaira/models`: the model of the worker, the strong and the cheap lanes |
 | `lanes/` | optional: lane files that replace shipped ones or add new ones; with a new lane also `order` |
 
+The lane files in `B2` and `B3` are the ones shipped with jaira 0.8.1, with one or two
+lines added. `summary.json` records the versions of jaira, Claude Code and Go of every
+run. Compare only runs made with the same ones.
+
 Copy the arm closest to yours, change it, and try it on `TINY` first. Do not change an
 arm that has results; give the new version a new name.
 
@@ -176,7 +185,7 @@ List prices, measured with Opus 5.6 high in December 2026.
 | Step | Cost | Time |
 |---|---|---|
 | Setup and hidden checks on the reference | nothing | about 5 minutes |
-| `TINY` with a board | 8 to 9 $ | 12 to 14 minutes |
+| `TINY` with a board | 7 to 9 $ | 12 to 14 minutes |
 | `SD2`, baseline | 15 to 16 $ | 42 to 50 minutes |
 | `SD2`, small board `B4` | about 140 $, estimated from the first four of twelve tickets (45.54 $) | about 6 hours, estimated the same way |
 | One judge, one `SD2` result | about 4 $; more for a group of two | 7 to 8 minutes |

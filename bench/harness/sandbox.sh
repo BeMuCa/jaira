@@ -21,7 +21,8 @@ for p in $C/* $C/.[!.]*; do n=$(basename $p)
   case $n in .credentials.json*|policy-limits*|remote-settings*) continue;; projects|skills) mount --bind $R/claude-$n $S/claude/$n; continue;; settings.json) mount --bind $S/json $S/claude/$n; continue;; esac
   if [ -d $p ]; then mkdir -p $S/mask/$n; mount --bind $S/mask/$n $S/claude/$n; elif [ -f $p ]; then cp $S/empty $S/none/$n; mount --bind $S/none/$n $S/claude/$n; fi
 done
-sed "\$a 127.0.0.1 github.com www.github.com api.github.com raw.githubusercontent.com codeload.github.com gist.github.com objects.githubusercontent.com proxy.golang.org" /etc/hosts > $S/hosts
+N0="github.com www.github.com api.github.com raw.githubusercontent.com codeload.github.com gist.github.com objects.githubusercontent.com proxy.golang.org"
+{ cat /etc/hosts; echo "127.0.0.1 $N0"; echo "::1 $N0"; } > $S/hosts
 sed -i "s/$(cat /etc/hostname)/sandbox/g" $S/hosts; mount --bind $S/hosts /etc/hosts; echo sandbox > $S/hn; mount --bind $S/hn /etc/hostname
 mount -t tmpfs tmpfs /home; mkdir -p $N; mount --bind $S/home $N; mkdir -p $N/.claude $N/.local/bin $N/.local/share/claude/versions $N/sdk/go
 mount --rbind $S/claude $N/.claude; mount --bind $S/cver $N/.local/share/claude/versions; mount --bind $S/go $N/sdk/go; mount -o remount,bind,ro $N/sdk/go
@@ -29,7 +30,7 @@ ln -sfn $N/.local/share/claude/versions/$V $N/.local/bin/claude
 rm -f $N/.local/bin/jaira; [ -e $S/jaira ] && cp $S/jaira $N/.local/bin/jaira
 cp /etc/resolv.conf $S/resolv; mount -t tmpfs tmpfs /mnt; mkdir -p /mnt/wsl; cp $S/resolv /mnt/wsl/resolv.conf; mount -t tmpfs tmpfs /tmp; chmod 1777 /tmp
 for d in /srv /media /opt /root; do [ -d $d ] && mount -t tmpfs tmpfs $d; done
-umount -l $S; mount -t tmpfs tmpfs /dev/shm
+umount -l $S; rmdir $S || true; mount -t tmpfs tmpfs /dev/shm
 [ ! -e $BENCH_ROOT/hidden ] || { echo "the hidden checks would be visible in the sandbox: put the clone below /home, /root, /opt, /srv, /mnt, /media or /tmp" >&2; exit 1; }
 cd $N/toolshed 2>/dev/null || cd $N
 exec env -i HOME=$N USER=dev LOGNAME=dev LANG=C.UTF-8 TERM=dumb SHELL=/bin/bash PATH=$N/.local/bin:$N/sdk/go/bin:/usr/local/bin:/usr/bin:/bin TZ=Europe/Berlin \

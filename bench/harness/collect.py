@@ -7,7 +7,7 @@ from datetime import datetime
 H=os.path.dirname(os.path.realpath(__file__)); ROOT=os.path.dirname(H)
 R=os.path.realpath(sys.argv[1]); cell=os.path.basename(R); O=sys.argv[2] if len(sys.argv)>2 else f'{ROOT}/results/{cell}'
 arm,task,n=cell.split('__'); os.makedirs(O,exist_ok=True)
-_b=f"{ROOT}/tasks/{cell.split('__')[1]}/base"; BASE=os.environ.get('BASE',ROOT+'/'+open(_b).read().strip()); SKIP=('.git','.jaira','.claude','.agents','CLAUDE.md','AGENTS.md','.gitattributes')
+BASE=ROOT+'/'+open(f'{ROOT}/tasks/{task}/base').read().strip(); SKIP=('.git','.jaira','.claude','.agents','CLAUDE.md','AGENTS.md','.gitattributes')
 def jl(p):
     for l in open(p,errors='ignore'):
         try: yield json.loads(l)

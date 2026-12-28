@@ -14,7 +14,7 @@ if not os.path.exists(R+'/prepared'):
     shutil.rmtree(R,ignore_errors=True); D=R+'/home/blind'; os.makedirs(D); os.makedirs(O,exist_ok=True)
     shutil.copy(f'{ROOT}/tasks/{task}/task.md',D+'/TASK.md')
     SK=shutil.ignore_patterns('.git','.jaira','.claude','.agents','CLAUDE.md','AGENTS.md','.gitattributes')
-    shutil.copytree(os.environ.get('BASE',ROOT+'/'+open(f'{ROOT}/tasks/{task}/base').read().strip()),D+'/base',ignore=SK); m={}; scrub={}
+    shutil.copytree(ROOT+'/'+open(f'{ROOT}/tasks/{task}/base').read().strip(),D+'/base',ignore=SK); m={}; scrub={}
     for i,c in enumerate(cells,1):
         v=f'v{i}'; m[v]=c; shutil.copytree(f'{ROOT}/runs/{c}/final',f'{D}/{v}',ignore=SK)
         sj=json.load(open(f'{ROOT}/runs/{c}/start.json')); tids=sj.get('ids') or ([sj['id']] if sj.get('id') else []); hits=[]
