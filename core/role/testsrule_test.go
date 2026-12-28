@@ -29,6 +29,20 @@ func TestPromptsFollowTheBoardsTestsRule(t *testing.T) {
 			}
 		}
 	}
+	// Under ci none of them starts the whole suite or waits for it.
+	for id, want := range map[string]string{
+		"jaira-worker": "never start it either, and never wait", "jaira-dispatcher": "nobody starts the whole suite here",
+		"jaira-role-tester": "never the whole suite, asked for or not", "jaira-teamlead": "nobody runs it here",
+		"jaira-role-signoff": "reads `whole suite: runs in CI`", "jaira-role-pr": "never run the full suite",
+	} {
+		body, err := File(id, "SKILL.md")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, ci, ok := strings.Cut(string(body), "Under `tests: ci`"); !ok || !strings.Contains(ci, want) {
+			t.Errorf("%s does not say %q under tests: ci", id, want)
+		}
+	}
 	builtins, err := lane.Builtins()
 	if err != nil {
 		t.Fatal(err)
@@ -38,6 +52,9 @@ func TestPromptsFollowTheBoardsTestsRule(t *testing.T) {
 		if w := want[l.ID]; w != "" {
 			if !strings.Contains(l.Prompt, w) {
 				t.Errorf("lane %s does not say %q", l.ID, w)
+			}
+			if !strings.Contains(l.Prompt, "`tests: ci`") {
+				t.Errorf("lane %s does not say what holds under tests: ci", l.ID)
 			}
 			delete(want, l.ID)
 		}

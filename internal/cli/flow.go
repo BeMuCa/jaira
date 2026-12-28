@@ -839,9 +839,7 @@ func showForLane(cmd *cobra.Command, s *ticket.Store, env gate.Env, t *ticket.Ti
 
 	run := laneRunFor(s.Root, t, l)
 	missing = append(missing, run.missing...)
-	tests, testsSource, _ := settings.TestsFor(s.Root)
-	always, _ := settings.TestsAlways(s.Root) // an error is in testsSource
-	testsRule := settings.TestsRule(tests, always)
+	tests, testsSource, testsRule := settings.TestsHere(s.Root)
 	// The model a tier runs on is the board's or the machine's setting, not
 	// the ticket's, so it is read here and carried beside the tier. A lane with
 	// no tier has no model to carry.

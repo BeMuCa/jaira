@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 )
 
 // Replace installs bin at target.
@@ -41,19 +42,21 @@ func Replace(target string, bin []byte) error {
 // starts, so this is where those leftovers actually get to die. Removal
 // errors are ignored — a still-locked file simply gets swept next time.
 //
-// It takes the target rather than its directory so the pattern can be anchored
+// It takes the target rather than its directory so the search can be anchored
 // to jaira's own name. Renaming the running image aside as .old-<pid> is the
 // standard way this is done on Windows, so a shared bin directory can hold
 // another self-updating tool's backup — and an unanchored "*.old-*" would
 // delete it.
 func Sweep(target string) int {
-	matches, err := filepath.Glob(target + ".old-*")
+	// Listed, not searched by pattern: a [ in the path would match nothing.
+	dir, name := filepath.Split(target)
+	entries, err := os.ReadDir(filepath.Clean(dir))
 	if err != nil {
 		return 0
 	}
 	n := 0
-	for _, m := range matches {
-		if os.Remove(m) == nil {
+	for _, e := range entries {
+		if strings.HasPrefix(e.Name(), name+".old-") && os.Remove(filepath.Join(dir, e.Name())) == nil {
 			n++
 		}
 	}
