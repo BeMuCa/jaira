@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T05:35:52Z
+updated-at: 2026-12-28T05:35:54Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -218,3 +218,4 @@ given-back: 0 before round 14
 - **2026-12-28 05:33 · Berk** — Back from review: DoD 10 held for what a copy reads, not for where a single lane is written. lanes add, publish, adopt, a refresh from the catalogue and the first set-up now refuse a link there too, file or directory, before anything is written (noLinkTarget in core/lane/links.go). TestALaneIsNotWrittenThroughALink: 16 cases red before, green after. limit: a repository whose .jaira/lanes is a link to an empty directory cannot be set up until the link is gone; the message names it. A linked .jaira itself still works.
 - **2026-12-28 05:34 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
 - **2026-12-28 05:35 · Berk** — bughunt: change: internal/tui/lanes.go:782 (laneScreen.adopt) - class: every error of the first 'a' press is shown as a name collision, and since this ticket Adopt also fails for links at the source or the destination; example: .jaira/shared/sam is a link, the catalogue has no hitl, pressing a says 'hitl already exists in your catalogue; press a again to overwrite'; the second press names the link and copies nothing. The message line is older, the input that reaches it is new. Edge: wrong message, nothing lost or leaked; ran: overlay test calling adopt twice
+- **2026-12-28 05:35 · Berk** — bughunt: change: core/release/notes/4G07X9.md:6 - class: the note names a command that does not exist; example: 'jaira lanes export' is no subcommand, the one that copies onto the board is 'jaira lanes use', which refuses links as well and is not named. The same line says the first set-up refuses an 'order' or 'description' that is a link; it does so for a source, not for the board's own (see the pre-existing finding). Edge, text only; ran: jaira lanes --help
