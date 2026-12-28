@@ -20,7 +20,7 @@ related:
   - 01M5GFB5KWABVZVWWDVNP5ABVR
 commits: []
 created-at: 2026-10-30T21:39:15Z
-updated-at: 2026-12-28T03:59:25Z
+updated-at: 2026-12-28T03:59:28Z
 updated-by: Berk
 claimed-by: merge-ceymk1
 claimed-at: 2026-12-28T02:58:52Z
@@ -28,7 +28,19 @@ outcome-what: "Board type project-idea (ideas, sharpen, research, value, cut, hu
 outcome-why: "Ideas need their own route to a go/no-go a person takes; the shipped done lane asks for commits an idea never has."
 outcome-resolves: "Every item, proofs on the items; merge tried on a scratch board. Checked: concurrency (create writes file by file as on master; 4G07X9 makes it atomic), error paths, unusual input, permissions (the gate rule, unchanged)."
 review-summary: "Full review at 4acf67deb (90 changed lines since the last review, too many for a delta). 'jaira boards create <name> --type project-idea' now builds a board for ideas: ideas, sharpen, research, value, cut, human, signoff, done. human and signoff are the shipped lanes; done is the shipped lane without the demand for commits, because an idea has none. A new plain-text file 'options' in a board's lanes directory names the Options a new ticket starts ticked; the type uses it to switch the value check on, and one command switches it off per ticket. 'jaira update --lanes' leaves the type's own done lane alone. The gate has a new rule for every board: a move that is not the accept key cannot step over a lane only a person leaves. Since the last review the rule also holds on the way out of a parking lane: it counts from the lane the ticket was parked from, that lane included, or from the front of the board when none is known. So blocked -> done is refused, and the detour over the default board that the last review found is closed; going back to work and on to signoff still works. A person accepts the idea in signoff and it lands in done without a commit."
-review-gaps: none
+review-gaps: |-
+  note: edge: internal/cli/setfields.go:60 - jaira set refuses status and approved but not parked-from, which the gate now trusts (core/gate/gate.go:232). Ran: a ticket parked from backlog, 'jaira set <id> parked-from=done', then move --to done would be allowed without a person or --force. No blocker: it takes forging a field jaira writes itself, no ordinary move leaves that value. Fix: refuse parked-from in jaira set, as approved is
+  note: edge: internal/cli/setfields.go:102 - set board= keeps the lane when the new board has one of that name, and no gate looks at it. In a repository whose default board has no signoff an agent runs set board=default, move --to done, set board=ideas, and the idea is in done on the ideas board; ran, no --force. With the shipped lanes the route is refused. Fix: a board change into a terminal lane behind a lane only a person leaves is refused or lands in the first lane - a new rule, so a choice
+  note: edge: core/inbox/derive.go:92 announces an idea in done as "pull request ready", and internal/cli/logbook.go:340 asks for its commits by hand, although this board's done asks for none; ran the inbox. Fix: both skip a ticket whose terminal lane has no requires-commits
+  note: edge: internal/cli/create.go:212 - with a .jaira/template.md the body comes from the template and the board's options file is not applied, so value is not ticked and is skipped, while the release note says every new ticket starts with it ticked; ran. Fix: add the resolved Options to a template body that has none, or say it in the note
+  note: edge: core/lane/defaultboard.go:190 - a name in a board's options file that no lane requires is dropped without a word: with "vlaue" the value check starts unticked and jaira lanes --board says nothing; ran. Fix: warn in LoadBoard, as Validate does for the per-user default board
+  note: limit: which boards the step-over rule in core/gate/gate.go:494 covers is Berk's decision. As built it covers every board and also a person who types jaira move at a terminal or uses the m key in the board; the refusal then still says "an agent". The accept key and --force pass
+  note: limit: DoD 2 names the lanes without signoff; the order has it before done by the decision of 2026-11-30
+  note: limit: isTypeLane (core/lane/boardtypes.go:182) knows only this release's type lanes; once a type lane changes, boards made from the old one read as edited
+  note: limit: the options file acts on tickets created on the board; one moved there with set board= keeps its Options
+  note: elsewhere: core/lane/order.go:385 counts the tickets of every board, so 'jaira lanes remove signoff' on the default board is refused because of an idea in signoff on another board; there before this change - new ticket
+  note: elsewhere: core/validate/validate.go:342 says "cannot leave the backlog yet" on a board without a backlog - new ticket
+  note: elsewhere: jaira lanes show has no --board - new ticket
 test-verdict: "pass: at 4acf67deb gofmt, vet clean; core/gate, core/move, core/release, core/lane, internal/wintrap ok; internal/cli ProjectIdea ok, red without the gate change; TestAgentCannotStepOverAHumanExitLaneByParking red without it for all six refused cases. Built binary in a scratch repo: blocked -> done exit 3, -> signoff, -> in-progress, -> todo allowed, --force allowed. Full race suite runs before the push."
 hunt-verdict: "pass: bughunt done at 4acf67deb, 1 change edge: 'jaira set <id> parked-from=done' forges the way round the gate; left, closing it is a second place (internal/cli/setfields.go) outside the agreed scope"
 review-verdict: "send-back: DoD 6 - an agent can take an idea into done past signoff by way of blocked on the default board (core/gate/gate.go:484); the other five items hold"
