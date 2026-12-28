@@ -36,17 +36,16 @@ line; never count the rounds yourself:
   `first` is the whole change, once. `fix` is only the correction and what it
   touches. `closing` is the whole change once more, because a hunt found a
   blocker: the readings after it saw only corrections.
-- **`nothing`** — the change is read, or touches nothing outside `.jaira/`: start
-  none and say so in `hunt-verdict`.
+- **`nothing`** — the change is read: start none and say so in `hunt-verdict`.
 - **`blocker`** — the last reading found a blocker and nothing was corrected:
   send the ticket back, or write down why it is none, as a note
   `decision (<who> <date>): hunt: ...`, and ask again.
-- **`commit`** — code of the change is not committed, and only commits are read:
-  commit it and ask again. None of the files it lists belongs to the ticket:
-  treat it as `nothing`.
-- **`missing`** — no commit of the ticket is here. Go to its branch, or to the
-  repository that holds its code, and ask there. It is `nothing` only for a
-  ticket that changed no file.
+- **`commit`** — a file of the change is edited and not committed, and only
+  commits are read: commit it and ask again.
+- **`missing`** — no commit here changes code for this ticket. Commit it, or go
+  to its branch or to the repository that holds its code, and ask there. Only a
+  ticket whose change touches nothing outside `.jaira/`, anywhere, passes
+  without a hunt: say so in `hunt-verdict`.
 - **`limit`** — blockers are still found after four readings. Start none and
   correct nothing more: ask as "The limit" below says.
 
@@ -145,7 +144,8 @@ Then write `hunt-verdict`:
 
 Then ask `jaira hunt <handle>` again. A clean check of a correction can make the
 closing hunt due: start it now, in this round, and wait for it. Pass only when
-it says `nothing`, or `fix` on a ticket that opts out. The first hunt and the
+it says `nothing`, `fix` on a ticket that opts out, or `missing` on one that
+changed no code. The first hunt and the
 checked corrections after it cover the last commit together; a correction
 nobody read does not pass. Both
 fields are owed: the gate refuses the move out of this lane while either is

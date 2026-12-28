@@ -57,7 +57,7 @@ var (
 	// MaxHuntReads, unless the agent that carries the ticket signed it: the
 	// limit is there so that somebody else looks.
 	decision        = regexp.MustCompile(`(?i)^decision\s*\(([^)]+)\)\s*:\s*hunt:`)
-	decisionByAgent = regexp.MustCompile(`(?i)\b(worker|dispatcher|agent|hunter)\b`)
+	decisionByAgent = regexp.MustCompile(`(?i)^\s*(jaira[-_ ])?(role[-_ ])?(worker|dispatcher|agent|bughunt)`)
 )
 
 // MaxHuntReads is how often agents read a ticket's change before a blocker in
@@ -107,9 +107,9 @@ const (
 	ReadFirst   = "first"   // the whole change, never read before
 	ReadFix     = "fix"     // what changed since the last reading
 	ReadClosing = "closing" // the whole change once more, after a blocker
-	ReadNothing = "nothing" // the change is read, or holds no code
-	ReadCommit  = "commit"  // code of the change is not committed yet
-	ReadMissing = "missing" // this checkout has no commit of the ticket
+	ReadNothing = "nothing" // the change is read
+	ReadCommit  = "commit"  // a file of the change is edited and not committed
+	ReadMissing = "missing" // no code of the ticket is in this checkout
 	ReadBlocked = "blocker" // read, and its blocker is not corrected yet
 	ReadLimit   = "limit"   // the teamlead or a person decides first
 )
@@ -200,12 +200,8 @@ func (r *Repo) HuntPlan(t *ticket.Ticket) (Plan, error) {
 	}
 	due := log.found && !log.closed
 	switch {
-	case len(all) == 0 && len(uncommitted) > 0:
-		p.Read = ReadCommit
-	case len(commits) == 0:
-		p.Read = ReadMissing
 	case len(all) == 0:
-		p.Read = ReadNothing
+		p.Read = ReadMissing // never "nothing": the code may be elsewhere
 	case log.overdue && log.reads >= MaxHuntReads:
 		p.Read = ReadLimit
 	case edited:

@@ -43,12 +43,13 @@ read is one of:
             change once more
   blocker   the last reading found a blocker that is not corrected yet
   limit     blockers are still found after ` + fmt.Sprint(gitrepo.MaxHuntReads) + ` readings: the teamlead or a person
-            decides first, with a note 'decision (<who> <date>): ...'
-  commit    code of the change is not committed, and only commits are read:
-            commit it first
-  missing   no commit of the ticket is in this checkout: it is on another
-            branch or in another repository, or nothing was changed yet
-  nothing   everything is read, or the change holds no code
+            decides first, with a note 'decision (<who> <date>): hunt: ...'
+  commit    a file of the change is edited and not committed, and only commits
+            are read: commit it first
+  missing   no commit of the ticket in this checkout changes code: it is not
+            committed, on another branch or in another repository, or the ticket
+            changes none
+  nothing   everything is read
 
 Files changed and not committed are listed apart: no reading covers them.`,
 		Args: exactArgs(1),

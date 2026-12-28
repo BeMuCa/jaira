@@ -31,7 +31,7 @@ func TestHuntShowsTheChangeAndNotTheTicket(t *testing.T) {
 		t.Fatalf("%v\n%s", err, out)
 	}
 	h := made.ID[len(made.ID)-6:]
-	run("add", ".jaira") // the lanes the first create wrote
+	run("add", ".jaira/lanes") // the lanes the first create wrote
 	run("commit", "-q", "-m", "chore: board")
 	if out, err := runCLI(t, dir, "note", h, "SECRETNOTE"); err != nil {
 		t.Fatalf("note: %v\n%s", err, out)

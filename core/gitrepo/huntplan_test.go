@@ -49,10 +49,11 @@ func TestHuntPlan(t *testing.T) {
 			first, blocked, fix, blocked, fix, blocked, fix,
 			{notes: []string{blocker, done}, want: ReadLimit},
 			{notes: []string{"decision (teamlead 2026-12-28): the button is blue"}, want: ReadLimit},
-			{notes: []string{"decision (jaira-worker 2026-12-28): hunt: once more"}, want: ReadLimit},
+			{notes: []string{"decision (jaira-worker 2026-12-28): hunt: once more", "decision (worker2 2026-12-28): hunt: once more"}, want: ReadLimit},
 			{commit: "a.go", want: ReadLimit},
 			{notes: []string{"decision (teamlead 2026-12-28): hunt: this fix"}, want: ReadFix, diff: []string{"a.go"}},
-			{notes: []string{blocker, done}, want: ReadLimit}}},
+			{notes: []string{blocker, done}, want: ReadLimit},
+			{notes: []string{"decision (James Hunter 2026-12-28): hunt: a known limit"}, want: ReadClosing, whole: []string{"a.go"}}}},
 		"the fourth reading is clean: the closing hunt is not lost to the limit": {steps: []step{
 			first, blocked, fix, blocked, fix, blocked, fix, closingDue, {notes: []string{closing}, want: ReadNothing}}},
 		"a blocker left as a known limit": {steps: []step{
@@ -148,7 +149,7 @@ func TestHuntPlanUncommitted(t *testing.T) {
 	fixtureCommit(t, dir, map[string]string{"other.go": "o"}, "start", at)
 	plan(ReadMissing, nil)
 	write(t, dir, "scratch.txt", "s")
-	plan(ReadCommit, []string{"scratch.txt"})
+	plan(ReadMissing, []string{"scratch.txt"})
 	head := fixtureCommit(t, dir, map[string]string{"a.go": "a"}, "feat(ESGK5H): a", at)
 	write(t, dir, "scratch.txt", "s2")
 	if p := plan(ReadFirst, []string{"scratch.txt"}); !slices.Equal(p.Files, []string{"a.go"}) {

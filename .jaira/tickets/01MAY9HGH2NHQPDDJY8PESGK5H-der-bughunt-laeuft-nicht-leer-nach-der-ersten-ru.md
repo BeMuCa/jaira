@@ -20,7 +20,7 @@ related:
   - 01MAY8X26VZYCYV52FXF52P4MZ
 commits: []
 created-at: 2026-12-28T12:20:57Z
-updated-at: 2026-12-28T21:16:14Z
+updated-at: 2026-12-28T21:42:15Z
 updated-by: Sascha
 claimed-by: NVV6MG-256857
 claimed-at: 2026-12-28T19:48:06Z
@@ -30,13 +30,13 @@ outcome-why: Bisher begann jede Korrektur eine neue ganze Runde; 127 von 204 Tic
 outcome-resolves: "Nach dem Beheben der Funde wird nur noch die Korrektur gelesen, dann kommt das Ticket weiter."
 executed-by: opus-5-6 medium
 review-summary: none
-review-gaps: "none: codeIn is split out of anyCode instead of copied, readHunts serves both the plan and the gate; nothing in the diff is uncalled"
+review-gaps: "none: codeOf replaces the file listing HuntCheck had of its own; the plan's own grep is gone"
 test-verdict: "pass: go test core/lane, core/shipped, core/gate, core/move, core/gitrepo, core/role (zwei Haelften) und internal/cli (Hunt, Documented, Brief, Loop, Note) gruen; shipped-history --check und check-ticket-commits gruen; vet gruen; 'jaira hunt' an ESGK5H, PX0WQ0 und sechs alten Tickets gelaufen; ganze Suite: not run yet"
-hunt-verdict: "fail: bughunt done at 5c3c10146, 2 blockers (see the bughunt: notes on ESGK5H)"
-round: 2
+hunt-verdict: "fail: bughunt done at d0f2f4597, 1 blocker (see ESGK5H)"
+round: 3
 back-from: testing
 back-by: lane
-back-count: 1
+back-count: 2
 ---
 
 # Der Bughunt laeuft nicht leer: nach der ersten Runde nur noch die Korrektur pruefen
@@ -130,3 +130,14 @@ Der Jaeger fuer Rechte und Geheimnisse gehoert zur Abschlussjagd; ob die Aenderu
 - **2026-12-28 21:02 · Sascha** — Korrektur nach Jagd 1: HuntPlan nimmt dieselben Commits wie das Gate (CommitsForTicket) und nur Committetes; Ungecommittetes wird genannt, nicht gelesen. Eine decision loest Blocker und Grenze nur mit 'decision (<wer> <Datum>): hunt: ...'. Dazu 'missing' statt 'nothing' ohne Commit und :(top) im git diff. Bewusst nicht: das Gate liest offene Blocker weiter nicht (hunt-verdict sagt fail). pre-existing, fuer die Person: eine nach der Jagd committete neue Datei laesst bughunt auf ok; 'jaira hunt' nennt sie.
 - **2026-12-28 21:05 · Sascha** — waiting: go test core/gitrepo und go build nach der Korrektur (eigene Laeufe) since 21:05
 - **2026-12-28 21:16 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 21:16 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 21:16 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 21:17 · Sascha** — waiting: Bughunter (Subagent, Pruefung der Korrektur) und Tests core/lane, core/shipped, core/role ohne Reap, core/gate, internal/cli since 21:17
+- **2026-12-28 21:23 · Sascha** — bughunt: change: blocker: core/gitrepo/hunt.go:203 - class: a ticket whose code is in another branch or repository is reported as something the lane passes without a hunt; example 1: no commit of the ticket is here and one unrelated untracked file (scratch.txt) lies in the checkout - read is `commit` instead of `missing`, and core/lane/builtin/27-testing.md:45 says of `commit` "None of the files it lists belongs to the ticket: treat it as `nothing`", so the unread code passes; the case len(commits) == 0 at line 205 is reached only in a clean tree; example 2, same class, hunt.go:207: the only commit here carries the ticket file alone, the code commit is on feat/y - read is `nothing`, never `missing`; huntplan_test.go asserts example 1 as wanted (plan(ReadCommit, scratch.txt) before any commit of the ticket); the signoff gate does not catch it, HuntCheck sees no code here; ran: scratch repository, jaira hunt <id> on main: clean tree `missing`, with scratch.txt `commit`, jaira move <id> --to signoff --dry-run allowed (exit 0), on the code branch `first`
+- **2026-12-28 21:23 · Sascha** — bughunt: change: internal/cli/hunt.go:46 - class: text that names the decision note in the form jaira no longer reads; example: jaira hunt --help says at limit to write 'decision (<who> <date>): ...', but only 'decision (<who> <date>): hunt: ...' counts since hunt.go:59, so the note is ignored without a word and read stays limit; the lane, the teamlead role and the release note have the new form, this help is the one place left; ran: four blocker readings, then the note as the help words it: limit; with hunt: in it: closing
+- **2026-12-28 21:23 · Sascha** — bughunt: change: core/gitrepo/hunt.go:60 - class: the signature is judged by whole words anywhere in it, so it misses agents and hits people; example: "decision (worker2 2026-12-28): hunt: x" and "decision (jaira_worker 2026-12-28): hunt: x" lift the limit an agent must not lift (digit and underscore are word characters, \b does not match), while "decision (James Hunter 2026-12-28): hunt: x" from a person is ignored and read stays limit; ran: each note after four blocker readings, jaira hunt <id>: closing, closing, limit
+- **2026-12-28 21:29 · Sascha** — hunt report: 3 findings, all change, 1 blocker, notes on ESGK5H | read whole: core/shipped/lanes/testing.137c29b644e72cde.md.gz, core/gitrepo/hunt.go, internal/cli/hunt.go; read as a diff since 5c3c10146: the other files of the correction | not checked: go test ./core/gitrepo -run Hunt, it waited for the machine's queue and was stopped without a result. Frame: the session start showed the hunter the ticket's file name and commit subjects before the skill was read
+- **2026-12-28 21:29 · Sascha** — bughunt: done at d0f2f4597 - fix check, 3 findings (3 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: .jaira/lanes/in-progress.md .jaira/lanes/pre-process.md .jaira/lanes/testing.md README.md core/gate/bughunt_test.go core/gate/gate.go core/gitrepo/git.go core/gitrepo/hunt.go core/gitrepo/huntplan_test.go core/lane/builtin/15-pre-process.md core/lane/builtin/20-in-progress.md core/lane/builtin/27-testing.md core/release/notes/ESGK5H.md core/release/notes/PX0WQ0.md core/role/builtin/jaira-dispatcher/SKILL.md core/role/builtin/jaira-role-acceptance/SKILL.md core/role/builtin/jaira-role-bughunt/SKILL.md core/role/builtin/jaira-role-signoff/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/shipped/lanes/in-progress.cbcb1a094e1c9855.md.gz core/shipped/lanes/pre-process.9f28ce0bf2dd1bd5.md.gz core/shipped/lanes/testing.137c29b644e72cde.md.gz core/shipped/lanes/testing.c4cd9cfe4ba2c2e0.md.gz core/shipped/shipped.sha256 docs/COMMANDS.md internal/cli/hunt.go internal/cli/hunt_test.go internal/cli/root.go internal/cli/tickets.go
+- **2026-12-28 21:30 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-28 21:30 · Sascha** — Korrektur nach Lesung 2: ohne Code des Tickets hier heisst es immer 'missing', nie 'commit' oder 'nothing'; Unterschrift nach dem ersten Wort; Hilfetext. waiting: Tests core/gitrepo, core/lane, core/shipped, internal/cli, core/role since 21:30
+- **2026-12-28 21:42 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)

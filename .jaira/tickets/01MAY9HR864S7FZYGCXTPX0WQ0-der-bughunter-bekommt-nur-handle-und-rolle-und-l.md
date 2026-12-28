@@ -14,7 +14,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T12:21:05Z
-updated-at: 2026-12-28T21:16:18Z
+updated-at: 2026-12-28T21:42:20Z
 updated-by: Sascha
 claimed-by: NVV6MG-327740
 claimed-at: 2026-12-28T19:53:08Z
@@ -23,13 +23,13 @@ outcome-why: "Der Jaeger las oft das ganze Ticket, bevor seine Rolle es ihm verb
 outcome-resolves: Der Jaeger beginnt am Code und kennt die Absicht der Aenderung nicht.
 executed-by: opus-5-6 medium
 review-summary: none
-review-gaps: "none: codeIn is split out of anyCode instead of copied, readHunts serves both the plan and the gate; nothing in the diff is uncalled"
+review-gaps: "none: codeOf replaces the file listing HuntCheck had of its own; the plan's own grep is gone"
 test-verdict: "pass: go test core/lane, core/shipped, core/gate, core/move, core/gitrepo, core/role (zwei Haelften) und internal/cli (Hunt, Documented, Brief, Loop, Note) gruen; shipped-history --check und check-ticket-commits gruen; vet gruen; 'jaira hunt' an ESGK5H, PX0WQ0 und sechs alten Tickets gelaufen; ganze Suite: not run yet"
-hunt-verdict: "fail: bughunt done at 5c3c10146, 2 blockers (see the bughunt: notes on ESGK5H)"
-round: 2
+hunt-verdict: "fail: bughunt done at d0f2f4597, 1 blocker (see ESGK5H)"
+round: 3
 back-from: testing
 back-by: lane
-back-count: 1
+back-count: 2
 ---
 
 # Der Bughunter bekommt nur Handle und Rolle und liest das Ticket nicht vorher
@@ -58,3 +58,7 @@ back-count: 1
 - **2026-12-28 20:47 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-28 21:02 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-28 21:16 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 21:17 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 21:17 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 21:30 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-28 21:42 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
