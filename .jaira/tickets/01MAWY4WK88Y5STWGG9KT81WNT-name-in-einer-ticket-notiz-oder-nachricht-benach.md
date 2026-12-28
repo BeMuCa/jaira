@@ -1,7 +1,7 @@
 ---
 id: 01MAWY4WK88Y5STWGG9KT81WNT
 title: "@Name in einer Ticket-Notiz oder Nachricht benachrichtigt die Person"
-status: review
+status: done
 ready: true
 creator: alex
 assignee: alex
@@ -21,9 +21,18 @@ related:
   - 01M8MATJVWTNTWS8075FVX6N7V
   - 01MAWXXZJE43GEMB8F5XBDA5BZ
   - 01MAWXY73RWAJD8WH1M33RYR2E
-commits: []
+commits:
+  - 9e189bcbfac93f5338a2a2bea71f06c9f38eacc6
+  - 639dfbeab107fa847bfdb8ace240351ac7ae03c5
+  - 10b728d74ee8e3db936f9209b4b0bdda0d93324d
+  - fc643a1ce23e062ec5f9ee0f1b94c9b183a93789
+  - 9e15a26a8a27bdabcd8fa8b92b841db647ef8952
+  - 9067e384dfecd8381e04f8612b15a0921a3d4dd8
+  - 210168c3491a041c1cb28ed61a07d280fca8b223
+  - baae971f37c07cb5b16e2784b399533b8de57980
+  - dbf5b315656eb37858408ae879da2ca77e3302bc
 created-at: 2026-12-27T23:42:35Z
-updated-at: 2026-12-28T08:59:17Z
+updated-at: 2026-12-28T10:19:06Z
 updated-by: alex
 claimed-by: NVV6MG-2326655
 claimed-at: 2026-12-28T08:32:52Z
@@ -31,23 +40,26 @@ executed-by: opus-5-6 medium
 outcome-what: "@Name in einer Ticket-Notiz gibt der Person beim naechsten Fetch genau einen Eintrag (Kind mentioned, Abschnitt MENTIONS), der das Ticket oeffnet. In einer Nachricht ist @Name farbig und m (im Web ein Klick) oeffnet die Unterhaltung. Beim Tippen schlaegt der Chat im Terminal nach @ Personen, Milestones und Tickets vor."
 outcome-why: "Der Genannte erkennt sich selbst beim Fetch: kein neuer Ref, kein Text an Dritte. Verglichen wird mit dem zuletzt gesehenen Stand des Tickets, darum bleiben alte Notizen still. Geprueft: Nebenlaeufigkeit (Schluessel aus der Notiz, Schreiben unter der Inbox-Sperre), Fehlerpfade (People-Liste oder alter Stand nicht lesbar), ungewoehnliche Eingaben (Leerzeichen, CRLF, offene Code-Bloecke, Adressen, URLs), Rechte (im Web oeffnet nur eine gelistete Person eine Unterhaltung)."
 outcome-resolves: "Wer mit @Name genannt wird, sieht es in Comms, jaira inbox und jaira web und springt zum Ticket."
-review-summary: "none"
+review-summary: "Delta review from 210168c34: four lines in the web page's text.ts, one test and the rebuilt page. The page now blanks every @ inside a URL in one walk before it looks for names, instead of testing the text again at every @. The message that held the Messages page up for 5.3 s is cut in 30 ms, and a name in a URL still names nobody while the same name after it does. As a whole the ticket ships: @Name in a ticket note gives the person one entry in Comms and jaira inbox that opens the ticket; in a message the name is coloured and opens the chat with that person; typing @ in the terminal chat suggests people, milestones and tickets."
 round: 8
 back-from: review
 back-by: lane
 back-count: 1
-review-gaps: none
+review-gaps: |-
+  note: limit: the list after a typed @ is in the terminal chat only; the message field of jaira web has none, and the release note names Comms alone
+  note: limit: a note on a ticket this computer never saw stays silent when it is dated before the first fetch with this version; the release note says so
+  note: limit: "@name--word" without a space names nobody, because it looks the same as a longer name
 test-verdict: "pass: Runde 8, nur text.ts geaendert: Web build, check, Tests RC=0 (eine Nachricht aus 660 '://' und 2000 '@' in 31 ms), core/web, wintrap, role RC=0. DoD 1-6 unveraendert erfuellt. Offen: ganze Suite nicht gelaufen."
 hunt-verdict: "pass: stop-after-fix, no hunt in round 8"
-review-verdict: "accept: every definition-of-done item is met and no blocker found; one small fix-now edge in the web page goes back first. The whole suite was not run here, only the tests of the touched packages (green)"
-review-round: 7
+review-verdict: "accept: the one fix-now edge of the last review is closed and nothing new was found in the delta; the whole suite was not run here and is still due before acceptance"
+review-round: 8
 review-check: "1. cd ~/projects/.worktrees/jaira-t81wnt && JAIRA_USER=tester go run ./cmd/jaira note T81WNT \"@alex please look\" && go run ./cmd/jaira inbox  2. the list has one line \"T81WNT  you are mentioned by tester\" with the text of the note  3. run go run ./cmd/jaira in the same folder and press i: the entry stands under MENTIONS, and enter on it opens ticket T81WNT  4. go back, open the Chat tab, start a message to somebody and type @: a list of people, milestones and tickets appears, and enter puts the chosen name into the line without sending  5. finish the message with the name of a third person and send it: the name is coloured in the conversation  6. select that message and press m: the conversation with the named person opens, and your message is not in it"
 review-verdict-gaps: |-
-  note: edge: fix-now: core/web/ui/src/pages/messages/model/text.ts:28 - the URL test /:\/\/\S*$/ scans the text again before every @, so a message of about 4000 characters made of "://" and "@" holds the Messages page up for 5.3 s (measured; an ordinary message takes 5 ms); fix: find the @ inside URLs in one walk over the text, as peopleAts in core/inbox/mention.go does, and rebuild ui/dist
   note: limit: the list after a typed @ is in the terminal chat only; the message field of jaira web has none, and the release note names Comms alone
   note: limit: a note on a ticket this computer never saw stays silent when it is dated before the first fetch with this version; the release note says so
   note: limit: "@name--word" without a space names nobody, because it looks the same as a longer name
 stop-after-fix: "true"
+given-back: 0 before round 8
 ---
 
 # @Name in einer Ticket-Notiz oder Nachricht benachrichtigt die Person
@@ -159,3 +171,10 @@ stop-after-fix: "true"
 - **2026-12-28 08:58 · alex** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-28 08:59 · alex** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-28 08:59 · alex** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-28 08:59 · alex** — waiting: review (lane agent in its own tab) since 08:59
+- **2026-12-28 09:16 · alex** — review: tests at baae971f3 green: internal/wintrap, core/inbox, core/ticket, core/web whole; core/refsync by Mention|Note; core/role TestEveryInstalledFileIsAShippedVersion; messages.test.ts 10 of 10. A fresh npm run build gives the committed ui/dist. Not run: the whole suite, internal/tui and internal/cli (no Go code changed since 210168c34, where their tests for this ticket were green).
+- **2026-12-28 09:16 · alex** — review: done at baae971f3
+- **2026-12-28 09:16 · alex** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-28 09:18 · alex** — report: @Name in einer Notiz gibt der Person einen Eintrag in Comms, jaira inbox und jaira web; in Nachrichten farbig und oeffnet den Chat; Vorschlaege nach @ im Terminal-Chat; Code-Erkennung ist jetzt eine einfache Zeilenregel, goldmark ist raus | signoff, context 351k of 1000k, cache warm 60 min nach der letzten Antwort | offen: whole suite: not run yet; Branch nicht gepusht; Abnahme durch eine Person: https://claude.ai/artifact/UqKKM1CjM6BTgNYZA4NtK4 (Demo-Board in ~/.claude/acceptance/jaira/feat-t81wnt/demo, danach loeschbar); jaira 0.8.2 ist da (hier 0.8.1), nicht aktualisiert
+- **2026-12-28 10:18 · alex** — Alex 2026-12-28 09:34 im Chat auf die Liste der wartenden Tickets (darunter T81WNT): 'Я принимаю'.
+- **2026-12-28 10:18 · alex** — Accepted from signoff: Alex 2026-12-26 im Chat: 'можешь все принять и сделать следующий релиз'. Vom Teamlead ausgefuehrt, mit --force.
