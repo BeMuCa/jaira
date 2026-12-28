@@ -1,7 +1,7 @@
 ---
 id: 01M67C1AJERNF8P9985F1Z6MRY
 title: "Settings bekommt eine Seite Boards: Liste wie im b-Fenster, Zweck, Lane-Ansicht mit Prompts, und Board anlegen mit Lane-Schnellauswahl"
-status: human
+status: todo
 ready: true
 creator: berkc
 assignee: Berk
@@ -29,6 +29,10 @@ updated-by: Berk
 claimed-by: worker-1z6mry
 claimed-at: 2026-11-30T04:00:39Z
 question: ""
+round: 2
+back-from: human
+back-by: person
+back-count: 1
 ---
 
 # Settings bekommt eine Seite Boards: Liste wie im b-Fenster, Zweck, Lane-Ansicht mit Prompts, und Board anlegen mit Lane-Schnellauswahl
