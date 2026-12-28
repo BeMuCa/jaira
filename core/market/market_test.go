@@ -219,3 +219,76 @@ func TestBlankVersionStillReadsAsASentence(t *testing.T) {
 		t.Errorf("the sentence must say there is no version to name: %q", u)
 	}
 }
+
+// TestListRefusesARedirectToPlainHTTP: the lane host follows the release host's
+// redirect rule.
+func TestListRefusesARedirectToPlainHTTP(t *testing.T) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "http://mirror.invalid/x", http.StatusFound)
+	}))
+	t.Cleanup(srv.Close)
+	t.Setenv("JAIRA_MARKET_API", srv.URL+"/contents/lanes")
+	c := New()
+	c.HTTP.Transport = srv.Client().Transport
+	_, _, err := c.List(context.Background())
+	if err == nil || !strings.Contains(err.Error(), "refused to go from ") || !strings.Contains(err.Error(), "to http://mirror.invalid/x") {
+		t.Fatalf("err = %v, want a refusal naming the target", err)
+	}
+}
+
+// TestListSkipsAPlainHTTPDownloadAddress: a download_url is no redirect, so it
+// is checked on its own. The bad file is a warning, the rest is listed.
+func TestListSkipsAPlainHTTPDownloadAddress(t *testing.T) {
+	var srv *httptest.Server
+	srv = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/contents/lanes" {
+			_, _ = w.Write([]byte(critique))
+			return
+		}
+		var items []map[string]any
+		for name, addr := range map[string]string{
+			"good.md":   srv.URL + "/raw/good.md",
+			"plain.md":  "http://us3r:s3cr@mirror.invalid/plain.md",
+			"local.md":  strings.Replace(srv.URL, "https:", "http:", 1) + "/raw/local.md",
+			"broken.md": "https://us3r:s3cr@mirror.invalid/%zz",
+		} {
+			items = append(items, map[string]any{"name": name, "path": "lanes/" + name, "type": "file", "download_url": addr})
+		}
+		_ = json.NewEncoder(w).Encode(items)
+	}))
+	t.Cleanup(srv.Close)
+	t.Setenv("JAIRA_MARKET_API", srv.URL+"/contents/lanes")
+	c := New()
+	c.HTTP.Transport = srv.Client().Transport
+	entries, warnings, err := c.List(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || entries[0].Path != "lanes/good.md" || len(warnings) != 3 {
+		t.Fatalf("entries = %+v, warnings = %v", entries, warnings)
+	}
+	if all := strings.Join(warnings, "\n"); strings.Contains(all, "us3r") || strings.Contains(all, "s3cr") {
+		t.Errorf("warnings show the secret: %s", all)
+	}
+}
+
+// TestListStatusErrorHidesSecrets: a host that answers with an error status is
+// named without the user part of its address.
+func TestListStatusErrorHidesSecrets(t *testing.T) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusForbidden)
+	}))
+	t.Cleanup(srv.Close)
+	for _, info := range []string{"us3r", "us3r:s3cr", "us3r:s3%40cr"} {
+		t.Setenv("JAIRA_MARKET_API", strings.Replace(srv.URL, "://", "://"+info+"@", 1)+"/contents/lanes?t=s3cr")
+		c := New()
+		c.HTTP.Transport = srv.Client().Transport
+		_, _, err := c.List(context.Background())
+		if err == nil || !strings.Contains(err.Error(), "HTTP 403") {
+			t.Fatalf("err = %v, want the status", err)
+		}
+		if strings.Contains(err.Error(), "us3r") || strings.Contains(err.Error(), "s3") {
+			t.Errorf("err shows the secret: %v", err)
+		}
+	}
+}
