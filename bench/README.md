@@ -87,7 +87,7 @@ The hidden checks run in `harness/testbox.sh`: no network, no login, no home.
 
 - Linux or WSL2 that allows user namespaces. `unshare -Ur true` must print nothing.
   Newer Ubuntu versions may forbid it (`kernel.apparmor_restrict_unprivileged_userns`).
-- Go 1.26, `git`, `python3`, `patch`
+- Go 1.26, `gcc` (for `go test -race`), `git`, `python3`, `patch`
 - for runs: `claude`, installed with the native installer and logged in, and `jaira`
 - about 3 GB of free memory for one run; the queue wants 20 GB of free disk
 - a clone below `/home`, `/root`, `/opt`, `/srv`, `/mnt`, `/media` or `/tmp`, without
