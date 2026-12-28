@@ -1,11 +1,11 @@
 ---
 id: 01M9WPNK7AFFJ021WMNCJV6Q8C
-title: "Graph-Ansicht als Einstellungsseite: Lanes anlegen und verbinden"
+title: "Graph: G zeigt nur, a schaltet das Anpassen ein, s speichert"
 status: backlog
 ready: true
 creator: Berk
 assignee: Berk
-goal: "In der Graph-Ansicht (G) kann man neben Tier und Agentenzahl auch Lanes hinzufügen und Lanes verbinden: Schleifen (z.B. optimize -> implementing) und Join-Lanes zu anderen Boards; geschrieben wird in die Lane-Dateien unter .jaira/lanes"
+goal: "Der Graph ist zuerst eine reine Ansicht; erst nach a lassen sich Modell, Tier, Anbieter, Agentenzahl, Schleifen und Lanes aendern, und erst s schreibt."
 context: |-
   Auslöser (Berk 15.12.2026 beim Ansehen von T00F1K): 'Macht es überhaupt Sinn die Tickets anzuzeigen, man sieht ja nicht mal ob sie aktiv laufen. Stattdessen könnten wir das wie eine Settingsseite nutzen und neben agent und tier Änderung auch lanes adden, und die lanes verbinden (zb join lanes zu anderen boards, oder schleifen verbinden wie optimize zu implementing bei uns.)'
   Heute (Branch feat/T00F1K-graph): der Graph kann Tier und Agentenzahl einer Lane ändern und schreibt das in .jaira/lanes/<lane>.md (Bestätigungszeile 'Pre-process: tier cheap, 1 agent(s), written to .jaira/lanes/pre-process.md').
@@ -20,7 +20,7 @@ related: []
 follows: 01M9RRWJ76YQMT7AQRXYT00F1K
 commits: []
 created-at: 2026-12-15T11:16:12Z
-updated-at: 2026-12-28T01:10:55Z
+updated-at: 2026-12-28T01:10:57Z
 updated-by: Berk
 ---
 
