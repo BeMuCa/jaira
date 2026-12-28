@@ -16,6 +16,12 @@ context: |-
   - ob jaira die API selbst ruft oder nur sagt, welcher Agent/CLI die Lane faehrt (jaira hat keinen Runner; heute faehrt eine Claude-Session die Lane)
   - wie 'optimize auf zwei Anbietern' zu FSPJP9 (agents: N) passt
   Verwandt: CXH98W (Modell fuer Orchestrator/Worker in den Settings), 5N5T89 und HT600Q (Modell pro Lane), Q9F9W4 (Installer erkennt den Coding-Agenten).
+  Stand 28.12.2026, dieses Ticket ist jetzt der erste kleine Schnitt des Milestones andere-ki-anbieter:
+  - Heute läuft jede Lane auf Claude. `show --for-lane --json` liefert schon alles, was ein anderes Modell braucht. Codex kann nur lesend laufen und JSON nach Vorgabe liefern.
+  - Berk am 28.12.2026: Ueberall, wo man ein Modell waehlt, soll man auch den Anbieter waehlen koennen, auch pro parallelem Agenten und durch die Agenten-Session.
+  - Bauweg im Bericht: ein Anbieter ist ein Eintrag auf dem Rechner (Tool, Modelle, Name des Schluessels). jaira startet das Tool und ruft selbst keine KI-API. Zuerst 'antworten' (Tool liest nur, jaira schreibt), spaeter 'arbeiten'.
+  - Berk hat den Bauweg noch NICHT bestaetigt. Vor dem Bau seine Antwort abwarten.
+  - Einzelheiten, Befehle je Tool und Quellen: ~/jaira-reports/jaira/2026-12-28/providers.md, Abschnitt "Ticket 1". Die Aufrufe fremder Tools stammen aus deren Doku und liefen hier noch nie.
 definition-of-done: "Brainstorm hat entschieden, ob jaira die Anbieter-API selbst ruft oder einen fremden Agenten/CLI startet, und das am Ticket begruendet"
 tags:
   - lanes
@@ -27,7 +33,7 @@ related:
   - 01M6EYADS6Z2KGYE03T8Q9F9W4
 commits: []
 created-at: 2026-11-30T11:45:02Z
-updated-at: 2026-12-28T01:15:52Z
+updated-at: 2026-12-28T01:15:54Z
 updated-by: Berk
 ---
 
