@@ -308,6 +308,9 @@ func projectRoots(start string) []string {
 // newWebHub serves the projects jaira knows and the one at start, which may be
 // one the list leaves out: a board in the temporary directory.
 func newWebHub(start, allowHost string, logger *log.Logger) *web.Hub {
+	if start != "" {
+		start = project.Board(start) // as the list spells it, or the project is there twice
+	}
 	roots := func() []string { return projectRoots(start) }
 	all := &overview{} // without a fetch: the hub fetches every project itself
 	return &web.Hub{

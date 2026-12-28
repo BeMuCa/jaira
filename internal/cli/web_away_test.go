@@ -5,6 +5,8 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -117,5 +119,39 @@ func TestThroughTheProxyOnlyAnUnlockedDeviceSeesAndSetsIt(t *testing.T) {
 		if state != "away" {
 			t.Errorf("%s is %s", name, state)
 		}
+	}
+}
+
+// The folder jaira runs in may be spelled another way than on the project list: here
+// through a link, on Windows with a short name.
+func TestAProjectReachedThroughALinkIsOneProject(t *testing.T) {
+	base := webHome(t)
+	ada, link := soloBoard(t, base, "ada"), filepath.Join(base, "link")
+	if err := os.Symlink(ada, link); err != nil {
+		t.Skipf("no links here: %v", err)
+	}
+	mustCLI(t, ada, "projects", "add", ada)
+	srv := httptest.NewServer(testWebHub(t, link))
+	defer srv.Close()
+	page := func() map[string]string {
+		t.Helper()
+		got, err := http.Get(srv.URL + pathOf(ada) + "/api/away")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer got.Body.Close()
+		w := httptest.NewRecorder()
+		w.WriteHeader(got.StatusCode)
+		_, _ = io.Copy(w, got.Body)
+		return awayStates(t, w)
+	}
+
+	mustCLI(t, link, "away")
+	if got := page(); len(got) != 1 || got["ada"] != "away" {
+		t.Errorf("away through the link: %v", got)
+	}
+	mustCLI(t, ada, "back")
+	if got := readAway(t, link); got.State != away.Here {
+		t.Errorf("back in the folder itself: %+v", got)
 	}
 }
