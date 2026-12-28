@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T02:42:15Z
+updated-at: 2026-12-28T02:42:20Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -118,3 +118,4 @@ hunt-verdict: "fail: bughunt done at ca1d5542a, 1 change (placeInto is not all o
 - **2026-12-28 02:40 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
 - **2026-12-28 02:42 · Berk** — bughunt: change: core/lane/boardtypes.go:391-406 (placeInto) - class: what somebody left in a lanes directory without a lane file is made anew instead of kept as it was. Examples: a leftover file with mode 0600 is 0644 after "boards create a --lanes backlog,done", a 0755 script loses its executable bit (os.WriteFile with 0o644, line 402); .jaira/boards/b/lanes that is a symlink to a directory is replaced by a real directory, exit 0 and no word about it (the directory it pointed to stays untouched), while a symlink inside the directory is refused. No content is lost, so not a blocker; ran: both creates, ls -la before and after
 - **2026-12-28 02:42 · Berk** — bughunt: pre-existing: core/lane/boards.go:119 (hasLaneFiles), same pattern core/lane/lane.go:844 (readLaneDir) and lane.go:633 - class: filepath.Glob gets the repository path as part of the pattern and its error or empty result is ignored, so in a path with [ no lane file is found. Example: in a repository r[1]x a second "boards create q" with another description exits 0 and overwrites order and description of board q instead of refusing; "jaira boards" does not list q and today's board loads without lanes. The new code globs the same way (boardshare.go:69 and :136), so there "boards publish default" exits 0 with a board without lanes and "boards shared" lists nothing; blame: 247cffb27 and 743737f7a (before the ticket); ran: the same two creates with the released jaira 0.8.1, both exit 0, second description stays
+- **2026-12-28 02:42 · Berk** — hunt report: 2 findings (1 change, no blocker; 1 pre-existing), as notes on 4G07X9 | read whole: none, no new file; read as a diff since ca1d5542a: core/lane/boardtypes.go, core/lane/boardshare_test.go, with the functions around them; run: leftover files, subdirectory, symlink, unwritable directory, unreadable file, write limit, 4 parallel creates on 10 leftover directories (one wins each time, nothing left behind) | not checked: Windows and macOS; a process killed between the two renames of placeOver; no test was run. The hunter saw the ticket story (jaira show ran together with loading the role), so this was not a fully blind hunt
