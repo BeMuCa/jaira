@@ -146,22 +146,20 @@ func TestAQuestionWhoseTicketLeftItsLaneIsSettled(t *testing.T) {
 	ask("two", "Stays?", other, lane(other))
 	ask("three", "No lane written?", id, "")
 	ask("four", "Of a ticket nobody knows?", "ZZZZZZ", "todo")
-	// The ticket went on in another checkout, and the copy here is from before.
-	fileQuestion(t, project, "five", "Asked elsewhere?", map[string]any{"asked": time.Now().UTC().Add(time.Hour), "ticket": id[len(id)-6:], "lane": "human"})
-	if got := openEverywhere(t, ada, src); len(got) != 5 {
+	if got := openEverywhere(t, ada, src); len(got) != 4 {
 		t.Fatalf("before: %q", got)
 	}
 	if out, err := runAndSend(t, ada, "move", id, "--to", "todo"); err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
-	if got := openEverywhere(t, ada, src); !slices.Equal(got, []string{"Asked elsewhere?", "No lane written?", "Of a ticket nobody knows?", "Stays?"}) {
+	if got := openEverywhere(t, ada, src); !slices.Equal(got, []string{"No lane written?", "Of a ticket nobody knows?", "Stays?"}) {
 		t.Errorf("after the move: %q", got)
 	}
 	// Off the board is out of its lane too.
 	if out, err := runAndSend(t, ada, "reject", other, "--why", "no", "--force"); err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
-	if got := openEverywhere(t, ada, src); !slices.Equal(got, []string{"Asked elsewhere?", "No lane written?", "Of a ticket nobody knows?"}) {
+	if got := openEverywhere(t, ada, src); !slices.Equal(got, []string{"No lane written?", "Of a ticket nobody knows?"}) {
 		t.Errorf("after the reject: %q", got)
 	}
 }
@@ -175,6 +173,13 @@ func TestThePageSaysWhetherAnybodyWaitsForTheAnswer(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(claude, "sessions", "1.json"), []byte(fmt.Sprintf(`{"sessionId":"runs","pid":%d}`, os.Getpid())), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ended := filepath.Join(claude, "projects", "-here", "ended.jsonl")
+	if err := os.MkdirAll(filepath.Dir(ended), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(ended, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	project := question.Project(src.s.Root)
@@ -200,4 +205,39 @@ func TestThePageSaysWhetherAnybodyWaitsForTheAnswer(t *testing.T) {
 			t.Errorf("Waiting: %s: %q", q.Question, q.Asker)
 		}
 	}
+}
+
+// Without a remote each checkout has a copy of the ticket of its own, and only a
+// move says that its lane was left.
+func TestABehindCopyOfATicketSettlesNoQuestion(t *testing.T) {
+	t.Setenv("JAIRA_USER", "ada")
+	main := repoWithCommit(t)
+	if out, err := runCLI(t, main, "init"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	id := createTicket(t, main, "Goes on elsewhere", "--assignee", "ada")
+	gitRun(t, main, "add", "-A", "-f", ".jaira")
+	gitRun(t, main, "commit", "--quiet", "-m", "board")
+	tree := filepath.Join(t.TempDir(), "tree")
+	gitRun(t, main, "worktree", "add", "--quiet", "-b", "x", tree)
+	run := func(dir string, args ...string) {
+		t.Helper()
+		if out, err := runCLI(t, dir, args...); err != nil {
+			t.Fatalf("%v: %v\n%s", args, err, out)
+		}
+	}
+	run(tree, "move", id, "--to", "todo", "--force")
+	fileQuestion(t, question.Project(main), "one", "Open?", map[string]any{"asked": time.Now().UTC(), "ticket": id[len(id)-6:], "lane": "todo"})
+	src, _ := pageOn(t, main)
+	is := func(when string, want ...string) {
+		t.Helper()
+		if got := openEverywhere(t, main, src); !slices.Equal(got, want) {
+			t.Errorf("%s: %q, want %q", when, got, want)
+		}
+	}
+	is("behind", "Open?")
+	run(main, "note", id, "a write that is no move")
+	is("written since", "Open?")
+	run(tree, "move", id, "--to", "backlog", "--force")
+	is("left there")
 }

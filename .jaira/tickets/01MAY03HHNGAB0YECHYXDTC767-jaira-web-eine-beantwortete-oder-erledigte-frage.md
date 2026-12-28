@@ -22,7 +22,7 @@ related:
   - 01M6H737KDSDZK78K4KRPB664F
 commits: []
 created-at: 2026-12-28T09:36:02Z
-updated-at: 2026-12-28T11:23:38Z
+updated-at: 2026-12-28T11:29:17Z
 updated-by: alex
 claimed-by: NVV6MG-89731
 claimed-at: 2026-12-28T10:09:42Z
@@ -31,13 +31,13 @@ outcome-what: "jaira web closes chat questions without an answer, one by one or 
 outcome-why: "Only a running cockpit settled a question's file, so answered or abandoned questions stayed in the browser for days."
 outcome-resolves: "All six items, each with its test. Checked: concurrency (parallel Close under the answers lock, tested), error paths (partial failure names each question left), unusual input (reworded, unreadable, already answered, foreign file names), permissions (own user on loopback, signature elsewhere, only files on the project's own list are written)."
 review-summary: none
-round: 3
+round: 4
 back-from: testing
 back-by: lane
-back-count: 1
-review-gaps: "dropped the unused export of the Closed type. Left: the close() of the pages Waiting and Messages stay two (one hides what the cockpit still lists and signs always, the other reloads its list); Close and Give share answerTo and the lock but keep their own checks (Give refuses a settled question, Close counts it)"
-hunt-verdict: "fail: a stale ticket copy hides an open question; with no session running at all an ended asker reads as unknown"
-test-verdict: "pass so far for the gates that finished; the round goes back for the hunt's findings"
+back-count: 2
+review-gaps: "round 3 (fix after the hunt): nothing removed. isReused reads field 22 of /proc/<pid>/stat as core/queue/load_linux.go:32 reads the CPU ticks; left apart: private to another package, other fields, Linux build only. From round 2: dropped the unused export of the Closed type; the close() of Waiting and Messages stay two; Close and Give share answerTo and the lock but keep their own checks"
+hunt-verdict: "fail: hunt at 14380ec3a, 2 blockers: a write that is no move hides an open question on a board without a remote; a session under another CLAUDE_CONFIG_DIR reads as ended"
+test-verdict: "pass: at 14380ec3a internal/cli (questions, inbox, messages, proxy, summary, waiting), core/question and core/session with -race, internal/wintrap and the shipped-files test green, each exit 0; core/web, core/inbox and the page's 188 tests green in the round before and untouched since. DoD 1-6 checked against the tests they name. Seen: scratch board without a remote, ticket moved in a worktree: the question shows in both checkouts, and is gone in the worktree once the ticket leaves the lane; one and several closed in a real browser in round 1. Failure path: a reworded or foreign question is refused by name and the rest closed. Two writers: TestClosingAtOnceLosesNothing. Not run: the whole suite (tests: affected)"
 ---
 
 # jaira web: eine beantwortete oder erledigte Frage verschwindet, und man kann eine Frage selbst schliessen
@@ -49,9 +49,9 @@ test-verdict: "pass so far for the gates that finished; the round goes back for 
 - [x] Mehrere Fragen lassen sich auf einmal schliessen, z.B. alle, die aelter als ein Tag sind, mit Rueckfrage; Test
   proof: TestClosingSeveralClosesWhatItCanAndNamesTheRest; close.test.ts 'ticked beforehand are the questions older than a day'; dialog features/close-questions/ui/CloseSeveral.svelte
 - [x] Eine Frage zu einem Ticket, das seit der Frage die Lane verlassen hat, in der es wartete, gilt als erledigt; Test
-  proof: TestAQuestionWhoseTicketLeftItsLaneIsSettled; board.test.ts 'the record says the lane of a ticket'
+  proof: TestAQuestionWhoseTicketLeftItsLaneIsSettled (refs), TestABehindCopyOfATicketSettlesNoQuestion (no remote, two checkouts); board.test.ts 'the record says the lane of a ticket'
 - [x] Eine Frage, deren Session nicht mehr laeuft, ist als solche gekennzeichnet, damit man sieht, dass niemand mehr auf die Antwort wartet; Test
-  proof: TestThePageSaysWhetherAnybodyWaitsForTheAnswer, TestRunningAgents
+  proof: TestThePageSaysWhetherAnybodyWaitsForTheAnswer, TestAgentsRunning
 - [x] Ueber --allow-host nur mit entsperrtem Geraet und unterschrieben, wie das Antworten; Test
   proof: TestMessagesAreForThePersonAlone (close: unsigned 403, signed 200), TestAnUnlockedDeviceReadsTheMessages (/api/questions)
 - [x] core/release/notes/<ID>.md
@@ -88,3 +88,14 @@ test-verdict: "pass so far for the gates that finished; the round goes back for 
 - **2026-12-28 11:17 · alex** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-28 11:18 · alex** — fixed the hunt's three: Current compares the ticket's last write with the time asked (older copy = not known, question stays); an existing empty sessions/ means every session ended; procStart guards a reused pid. waiting: internal/cli tests (own run) since 11:18
 - **2026-12-28 11:23 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 11:24 · alex** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 11:24 · alex** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 11:24 · alex** — waiting: second bug hunter and tests of the fix since 11:24
+- **2026-12-28 11:25 · alex** — bughunt: change: blocker: core/question/question.go:217 (now.UpdatedAt.Before(q.Asked)) - class: the ticket copy this checkout reads is BEHIND in its lane but was written after the question, by anything that is no move (note, set, tag, dod); updated-at proves a write, not that the lane was left since. Board without a usable remote only; reaches web, Messages, jaira inbox and Comms through every caller of Current. example: main checkout says backlog, the worktree moved the ticket to human, the question is asked with lane human; 'jaira note' in the main checkout then makes the open question vanish there without a word, while the worktree still lists it. ran: probe repo without remote, jaira inbox in both checkouts before and after the note (main: listed, then 'Nothing waiting for you.', exit 0)
+- **2026-12-28 11:26 · alex** — bughunt: change: blocker: core/session/agent.go:27-34 - class: the asking session keeps its files under a CLAUDE_CONFIG_DIR that jaira web was not started with, while ~/.claude/sessions exists; since 14380ec3a an empty one is enough to count as known (before: only one with a readable file in it). A running session is then marked 'has ended' instead of 'not known', which invites closing a question somebody waits on. Needs a second config directory; this machine has only ~/.claude. example: ~/.claude/sessions empty, live session in other/sessions. ran: scratch test of RunningAgents (without the variable: known=true live=false; with it: live=true); the page's text itself read, not run
+- **2026-12-28 11:26 · alex** — bughunt: change: core/question/question.go:217 - class: the lane was left after the question, but updated-at is older than asked: status edited by hand in the file, or (read, not run) moved on a machine whose clock is behind. The question stays open until the next write or until a running cockpit settles it; before 14380ec3a it was settled. Edge, errs to the safe side. example: status backlog -> todo by hand, question with lane backlog still listed. ran: probe repo, sed on the ticket file, jaira inbox
+- **2026-12-28 11:26 · alex** — hunt report: 3 findings, 3 change (2 blockers, 1 edge), 0 pre-existing, notes on DTC767 | follow-up hunt: read as a diff since 03b513155 with the code around it: core/question/question.go, core/session/agent.go and both tests; no file new to the change | not checked: no browser, no live cockpit, no macOS or Windows; whether Claude Code writes its session files atomically (one half-written now reads as 'ended' for one look, also when it is the only one); no test suite run. procStart was compared with /proc on 3 live sessions and matches. The hunter ran a full 'jaira show' before reading its rules and saw the ticket's story and the last hunt's notes: not a blind hunt
+- **2026-12-28 11:26 · alex** — bughunt: done at 14380ec3a - 3 findings (3 change, 0 pre-existing) in 2 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/mod/builtin/jaira-cockpit/hooks/asks.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/threads.ts core/mod/builtin/jaira-cockpit/tests/asks.test.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/question/question.go core/question/question_test.go core/release/notes/DTC767.md core/session/agent.go core/session/agent_test.go core/shipped/shipped.sha256 core/web/messages.go core/web/messages_test.go core/web/phone.go core/web/questions.go core/web/summary.go core/web/ui/dist/assets/index-DnoSEDee.css core/web/ui/dist/assets/index-_E7PbmQZ.js core/web/ui/dist/assets/index-eD06cyKf.css core/web/ui/dist/assets/index-xzdJoT48.js core/web/ui/dist/index.html core/web/ui/src/entities/message/model/types.ts core/web/ui/src/entities/phone/api/change.ts core/web/ui/src/features/close-questions/api/questions.ts core/web/ui/src/features/close-questions/index.ts core/web/ui/src/features/close-questions/model/close.test.ts core/web/ui/src/features/close-questions/model/close.ts core/web/ui/src/features/close-questions/ui/AskerNote.svelte core/web/ui/src/features/close-questions/ui/CloseSeveral.svelte core/web/ui/src/pages/messages/ui/MessagesPage.svelte core/web/ui/src/pages/messages/ui/NoticeList.svelte core/web/ui/src/pages/waiting/model/question.test.ts core/web/ui/src/pages/waiting/model/question.ts core/web/ui/src/pages/waiting/ui/QuestionCard.svelte core/web/ui/src/pages/waiting/ui/WaitingPage.svelte core/web/web.go core/web/web_test.go docs/COMMANDS.md docs/PHONE.md internal/cli/inbox.go internal/cli/web_messages.go internal/cli/web_questions.go internal/cli/web_questions_test.go internal/cli/web_summary.go internal/tui/inboxanswer.go
+- **2026-12-28 11:28 · alex** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-28 11:29 · alex** — fixed at the cause, the updated-at comparison is gone again. Lane left: with refs the ticket's lane is everybody's and is compared; without a remote only a lane move in the journal (shared by all worktrees) since the question counts. Limit, kept on purpose: status edited by hand in the file on a board without a remote settles nothing, the question stays until closed. Session ended: said only for one whose conversation file lies in a Claude Code directory that was read, else 'not known'; Claude Code deletes old conversations (30 days by default), such a question then says 'not known'.
+- **2026-12-28 11:29 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)

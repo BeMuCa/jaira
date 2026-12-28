@@ -17,9 +17,11 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/BeMuCa/jaira/core/gitwt"
+	"github.com/BeMuCa/jaira/core/journal"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -197,9 +199,34 @@ func (r *Reader) Open() ([]Question, error) {
 // waited in since: the move was the answer. The cockpit settles them too (moved
 // in its threads.ts), but only while one is open. all are the tickets of the
 // board in s; one that is in none of its places is not known, and its question
-// stays, as does one whose ticket was not written since.
+// stays.
+//
+// Where tickets travel on refs, their lane is everybody's. Without them each
+// checkout has a copy of its own, which may be behind: there only a move in the
+// journal, which all checkouts share, says that the lane was left.
 func Current(s *ticket.Store, all []*ticket.Ticket, asked []Question) []Question {
-	var gone map[string]bool
+	refs, ok := s.Recorder.(interface{ Usable() error })
+	isShared := ok && refs.Usable() == nil
+	// Read only for a question that needs them: this runs with every look.
+	gone := sync.OnceValue(func() map[string]bool {
+		out := map[string]bool{}
+		for id := range s.FiledAwayIDs() {
+			out[ticket.Handle(id)] = true
+		}
+		for _, t := range s.RejectedOffBoard() {
+			out[ticket.Handle(t.ID)] = true
+		}
+		return out
+	})
+	lines := sync.OnceValue(func() []journal.Entry {
+		j, err := journal.Of(s)
+		if err != nil {
+			return nil
+		}
+		// Unread, nothing is known to have moved.
+		all, _ := j.All()
+		return all
+	})
 	return slices.DeleteFunc(slices.Clone(asked), func(q Question) bool {
 		if q.IsAnswered || q.Ticket == "" || q.Lane == "" {
 			return false
@@ -211,21 +238,17 @@ func Current(s *ticket.Store, all []*ticket.Ticket, asked []Question) []Question
 				now = t
 			}
 		}
-		if now != nil {
-			// A copy last written before the question says nothing of what came after:
-			// the ticket may be worked in another checkout. Tickets keep whole seconds.
-			return now.Status != q.Lane && !now.UpdatedAt.Before(q.Asked.Truncate(time.Second))
+		switch {
+		case now == nil:
+			return gone()[strings.ToUpper(q.Ticket)]
+		case isShared:
+			return now.Status != q.Lane
 		}
-		if gone == nil {
-			gone = map[string]bool{}
-			for id := range s.FiledAwayIDs() {
-				gone[ticket.Handle(id)] = true
-			}
-			for _, t := range s.RejectedOffBoard() {
-				gone[ticket.Handle(t.ID)] = true
-			}
-		}
-		return gone[strings.ToUpper(q.Ticket)]
+		return slices.ContainsFunc(lines(), func(e journal.Entry) bool {
+			// A line keeps whole seconds.
+			return e.Kind == journal.Lane && e.From == q.Lane && !e.At.Before(q.Asked.Truncate(time.Second)) &&
+				slices.ContainsFunc(e.Tickets, func(h string) bool { return strings.EqualFold(h, q.Ticket) })
+		})
 	})
 }
 

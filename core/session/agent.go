@@ -9,29 +9,31 @@ import (
 	"strings"
 )
 
-// RunningAgents are the ids of the Claude Code sessions that run on this machine:
-// Claude Code keeps a file for each and removes it at the end. nil where it has no
-// directory for them, and nothing is known.
-func RunningAgents() map[string]bool {
-	var running map[string]bool
+// Agents are the Claude Code sessions of this machine, as its files tell them.
+type Agents struct {
+	dirs    []string // of Claude Code, those that say which sessions run
+	running map[string]bool
+}
+
+// ReadAgents reads which sessions run: Claude Code keeps a file for each and
+// removes it at the end.
+func ReadAgents() Agents {
+	a := Agents{running: map[string]bool{}}
 	dirs := []string{os.Getenv("CLAUDE_CONFIG_DIR")}
 	if home, err := os.UserHomeDir(); err == nil {
 		dirs = append(dirs, filepath.Join(home, ".claude"))
 	}
-	// A container may share the directory: its process ids mean nothing out here.
+	// A pid from another container says nothing here: such a session counts as running.
 	here, _ := os.Readlink("/proc/self/ns/pid")
 	for _, dir := range dirs {
 		if dir == "" {
 			continue
 		}
-		dir = filepath.Join(dir, "sessions")
-		files, err := os.ReadDir(dir)
+		files, err := os.ReadDir(filepath.Join(dir, "sessions"))
 		if err != nil {
 			continue
 		}
-		if running == nil {
-			running = map[string]bool{}
-		}
+		a.dirs = append(a.dirs, dir)
 		for _, f := range files {
 			if filepath.Ext(f.Name()) != ".json" {
 				continue
@@ -42,17 +44,38 @@ func RunningAgents() map[string]bool {
 				Domain string `json:"pidDomain"`
 				Start  string `json:"procStart"`
 			}
-			b, err := os.ReadFile(filepath.Join(dir, f.Name()))
+			b, err := os.ReadFile(filepath.Join(dir, "sessions", f.Name()))
 			if err != nil || json.Unmarshal(b, &s) != nil {
 				continue
 			}
 			isElsewhere := here != "" && s.Domain != "" && !strings.HasSuffix(s.Domain, here)
 			if isElsewhere || s.PID > 0 && processRunning(s.PID) && !isReused(s.PID, s.Start) {
-				running[s.ID] = true
+				a.running[s.ID] = true
 			}
 		}
 	}
-	return running
+	return a
+}
+
+// Running says whether the session with this id runs. isKnown is false for one
+// that left no conversation in the directories read: it may run with another
+// CLAUDE_CONFIG_DIR.
+func (a Agents) Running(id string) (isRunning, isKnown bool) {
+	if a.running[id] {
+		return true, true
+	}
+	if id == "" || filepath.Base(id) != id {
+		return false, false
+	}
+	for _, dir := range a.dirs {
+		projects, _ := os.ReadDir(filepath.Join(dir, "projects"))
+		for _, p := range projects {
+			if _, err := os.Stat(filepath.Join(dir, "projects", p.Name(), id+".jsonl")); err == nil {
+				return false, true
+			}
+		}
+	}
+	return false, false
 }
 
 // isReused says that the process with this id is another one than the one that
