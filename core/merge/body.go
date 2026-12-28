@@ -27,7 +27,7 @@ func Body(base, ours, theirs string) (merged string, lost []string) {
 	m := bodyMerge{base: b, ours: o, inOurs: match(b, o), gone: map[int]bool{}, add: map[int][]string{}, items: map[string]bool{}}
 	at := map[string]int{}
 	for i, l := range o {
-		if key, _ := itemOf(l); key != "" {
+		if key, _ := ItemOf(l); key != "" {
 			m.items[key] = true
 			at[key] = i
 		}
@@ -36,7 +36,7 @@ func Body(base, ours, theirs string) (merged string, lost []string) {
 	m.near = slices.Clone(m.inOurs)
 	for i, l := range b {
 		// An item ours has ticked is still where that item is.
-		if key, _ := itemOf(l); key != "" && m.near[i] < 0 {
+		if key, _ := ItemOf(l); key != "" && m.near[i] < 0 {
 			next := slices.IndexFunc(m.inOurs[i:], func(n int) bool { return n >= 0 })
 			if n, ok := at[key]; ok && n > last && (next < 0 || n < m.inOurs[i+next]) {
 				m.near[i] = n
@@ -82,11 +82,11 @@ type bodyMerge struct {
 // different ones.
 func (m *bodyMerge) hunk(from, to int, now []string) {
 	for i := from; i < to; i++ {
-		key, _ := itemOf(m.base[i])
+		key, _ := ItemOf(m.base[i])
 		if key == "" {
 			continue
 		}
-		at := slices.IndexFunc(now, func(l string) bool { k, _ := itemOf(l); return k == key })
+		at := slices.IndexFunc(now, func(l string) bool { k, _ := ItemOf(l); return k == key })
 		if at < 0 {
 			continue
 		}
@@ -147,7 +147,7 @@ func (m *bodyMerge) change(from, to int, now []string) {
 		}
 	}
 	for _, bl := range blocks(now) {
-		key, open := itemOf(bl[0])
+		key, open := ItemOf(bl[0])
 		switch {
 		case holds(here, bl):
 		case key != "" && m.items[key]:
@@ -164,8 +164,8 @@ func (m *bodyMerge) change(from, to int, now []string) {
 
 // unticks says that a change takes nothing but a tick or its proof away.
 func unticks(was, now []string) bool {
-	key, open := itemOf(was[0])
-	nowKey, nowOpen := itemOf(now[0])
+	key, open := ItemOf(was[0])
+	nowKey, nowOpen := ItemOf(now[0])
 	return key != "" && key == nowKey && !open && nowOpen
 }
 
@@ -176,9 +176,9 @@ var (
 
 func isNote(line string) bool { return noteHead.MatchString(line) }
 
-// itemOf is the text of a checklist item, "" for any other line, and whether its
+// ItemOf is the text of a checklist item, "" for any other line, and whether its
 // box is empty.
-func itemOf(line string) (text string, open bool) {
+func ItemOf(line string) (text string, open bool) {
 	f := item.FindStringSubmatch(line)
 	if f == nil {
 		return "", false
@@ -194,7 +194,7 @@ func isContinued(line string) bool {
 // blocks cuts lines before every item and every note.
 func blocks(lines []string) (out [][]string) {
 	for i, l := range lines {
-		if key, _ := itemOf(l); i == 0 || key != "" || isNote(l) {
+		if key, _ := ItemOf(l); i == 0 || key != "" || isNote(l) {
 			out = append(out, nil)
 		}
 		out[len(out)-1] = append(out[len(out)-1], l)

@@ -21,7 +21,8 @@ import (
 const (
 	LiftMerged  = "merged"  // the ref took over what only the file had
 	LiftCreated = "created" // the file is the ticket's first state on a ref
-	LiftLeft    = "left"    // nothing was done, Why says why
+	LiftOff     = "off"     // the ticket left the board, Why says how; nothing was done
+	LiftLeft    = "left"    // nothing could be done, Why says why
 )
 
 // Lifted is one ticket file whose content its ref never had.
@@ -175,7 +176,7 @@ func (l *lifting) once(o *Syncer, id, path string, raw, content []byte) (*Lifted
 	if refs.Gone() || tip == "" || l.Repo.IsDeletion(tip) {
 		why, err := l.takenOff(id, refs)
 		if err != nil || why != "" {
-			return &Lifted{Action: LiftLeft, Why: why}, err
+			return &Lifted{Action: LiftOff, Why: why}, err
 		}
 		if !l.dry {
 			l.judged.Store(id, judgement{refs.Confirmed, refs})
@@ -243,37 +244,62 @@ func (l *lifting) ancestor(id, tip string, file []byte) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	at := ticketOf(id, file).UpdatedAt
+	of := ticketOf(id, file)
 	var best []byte
 	least := 0
 	for _, state := range chains[id] {
 		t := ticketOf(id, state)
-		if t == nil || t.UpdatedAt.After(at) {
+		if t == nil || t.UpdatedAt.After(of.UpdatedAt) {
 			continue
 		}
-		if d := linesApart(state, file); best == nil || d < least {
+		if d := apart(t.Doc(), of.Doc()); best == nil || d < least {
 			best, least = state, d
 		}
 	}
 	return best, nil
 }
 
-// linesApart counts the lines only one of two ticket files has, but for the stamp
-// every write changes.
-func linesApart(a, b []byte) (n int) {
-	count := map[string]int{}
-	add := func(file []byte, by int) {
-		for line := range strings.Lines(string(file)) {
-			key, _, _ := strings.Cut(line, ":")
-			if key != ticket.FieldUpdatedAt && key != ticket.FieldUpdatedBy {
-				count[strings.TrimRight(line, "\n")] += by
+// apart is how far two states of a ticket are from each other. A field or a checklist
+// item both have, with another value, counts less than one only one of them has:
+// otherwise the state before it was there would seem the nearer one.
+func apart(a, b *ticket.Doc) (n int) {
+	parts := func(d *ticket.Doc) (named map[string]string, lines map[string]int) {
+		named, lines = map[string]string{}, map[string]int{}
+		for _, k := range d.Keys() {
+			if k != ticket.FieldUpdatedAt && k != ticket.FieldUpdatedBy { // every write changes them
+				named[k] = d.Entry(k)
 			}
 		}
+		for _, l := range strings.Split(d.Body(), "\n") {
+			if text, _ := merge.ItemOf(l); text != "" {
+				named["- "+text] = l
+			} else {
+				lines[l]++
+			}
+		}
+		return named, lines
 	}
-	add(a, 1)
-	add(b, -1)
-	for _, c := range count {
-		n += max(c, -c)
+	an, al := parts(a)
+	bn, bl := parts(b)
+	for k, v := range an {
+		if w, ok := bn[k]; !ok {
+			n += 2
+		} else if v != w {
+			n++
+		}
+	}
+	for k := range bn {
+		if _, ok := an[k]; !ok {
+			n += 2
+		}
+	}
+	for l, c := range al {
+		n += 2 * max(c-bl[l], bl[l]-c)
+	}
+	for l, c := range bl {
+		if al[l] == 0 {
+			n += 2 * c
+		}
 	}
 	return n
 }

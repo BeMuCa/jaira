@@ -3,6 +3,7 @@ package cli
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/BeMuCa/jaira/core/gitref"
@@ -66,6 +67,7 @@ func (l ticketLift) json(m map[string]any) map[string]any {
 
 func (l ticketLift) lines(dry bool) string {
 	var b strings.Builder
+	var off []string
 	for _, f := range l.files {
 		h := ticket.Handle(f.ID)
 		switch {
@@ -73,6 +75,10 @@ func (l ticketLift) lines(dry bool) string {
 			fmt.Fprintf(&b, "Would put %s on a ref, it has none: %s\n", h, f.Path)
 		case f.Action == refsync.LiftCreated:
 			fmt.Fprintf(&b, "Put %s on a ref, it had none: %s\n", h, f.Path)
+		case f.Action == refsync.LiftOff:
+			if !slices.Contains(off, h) {
+				off = append(off, h)
+			}
 		case f.Action == refsync.LiftLeft:
 			fmt.Fprintf(&b, "Left %s alone, %s: %s\n", h, f.Why, f.Path)
 		case dry:
@@ -83,6 +89,9 @@ func (l ticketLift) lines(dry bool) string {
 		if len(f.Beside) > 0 {
 			fmt.Fprintf(&b, "  changed in the file and on the ref: %s; a note on the ticket has the value that does not stand\n", strings.Join(f.Beside, ", "))
 		}
+	}
+	if len(off) > 0 {
+		fmt.Fprintf(&b, "Left alone, filed away or deleted although a file is still here: %s\n  'jaira update --json' says how and where; any command that changes one, like 'jaira note', puts a deleted one back\n", strings.Join(off, ", "))
 	}
 	if l.offline {
 		b.WriteString("The ticket files were not compared with their refs: the remote was not reached. Run 'jaira update' again once it is.\n")

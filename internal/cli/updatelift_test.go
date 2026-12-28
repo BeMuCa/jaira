@@ -296,7 +296,7 @@ func TestUpdateBringsNoTicketBack(t *testing.T) {
 				t.Fatal("no file left to test with")
 			}
 			for range 2 {
-				wantAll(t, "update", update(t, dir), "Left "+h+" alone")
+				wantAll(t, "update", update(t, dir), "Left alone, filed away or deleted although a file is still here: "+h+"\n")
 			}
 			if r := gitOut(t, dir, "ls-remote", "origin", "refs/jaira/tickets/*"); r != "" {
 				t.Errorf("the ticket is back: %s", r)
@@ -361,19 +361,44 @@ func TestUpdateSendsWhatWaitsFirst(t *testing.T) {
 }
 
 func TestUpdateLiftsTheFilesOfEveryWorktree(t *testing.T) {
-	clone, h, id, file := liftBoard(t)
-	tree := filepath.Join(t.TempDir(), "other")
-	gitRun(t, clone, "worktree", "add", "--quiet", "-b", "other", tree)
-	mustCLI(t, clone, "note", h, "on the ref")
-	flushRefs()
-	edit(t, file, func(s string) string { return set("goal", "goal of the main checkout")(s) })
-	edit(t, ticketFiles(t, tree)[0], func(s string) string { return set("goal", "goal of the worktree")(s) + "typed there\n" })
-	update(t, clone)
-	wantAll(t, "the ref", refState(t, clone, id), "goal of the main checkout", "goal of the worktree", "typed there", "on the ref")
-	for _, dir := range []string{tree, clone} {
-		if out := update(t, dir); strings.Contains(out, h) {
-			t.Errorf("another update in %s:\n%s", dir, out)
-		}
+	for _, sub := range []string{"", "sub"} {
+		t.Run("board in "+sub, func(t *testing.T) {
+			clone, _, id, file := liftBoard(t)
+			if sub != "" {
+				t.Setenv("JAIRA_NO_FETCH", "1")
+				clone = subfolderBoard(t)
+				mustCLI(t, clone, "create", "in a subfolder")
+				flushRefs()
+				id = onlyRefID(t, clone)
+				mustCLI(t, clone, "share")
+				mustCLI(t, clone, "export", id)
+				gitRun(t, clone, "add", "-A", ":/")
+				gitRun(t, clone, "commit", "--quiet", "-m", "board")
+				file = ticketFiles(t, clone)[0]
+			}
+			top := filepath.Join(t.TempDir(), "other")
+			gitRun(t, clone, "worktree", "add", "--quiet", "-b", "other", top)
+			tree := filepath.Join(top, sub)
+			mustCLI(t, clone, "note", id, "on the ref")
+			flushRefs()
+			edit(t, file, func(s string) string { return set("goal", "goal of the main checkout")(s) })
+			edit(t, ticketFiles(t, tree)[0], func(s string) string { return set("goal", "goal of the worktree")(s) + "typed there\n" })
+			update(t, clone)
+			wantAll(t, "the ref", refState(t, clone, id), "goal of the main checkout", "goal of the worktree", "typed there", "on the ref")
+			remoteTicket(t, clone, id)
+			for _, dir := range []string{tree, clone} {
+				if out := update(t, dir); strings.Contains(out, ticket.Handle(id)) {
+					t.Errorf("another update in %s:\n%s", dir, out)
+				}
+			}
+			// Gone from its ref, with nothing but git to tell: the way through the
+			// history has to start in the board's folder.
+			gitRun(t, clone, "rm", "--quiet", "-f", file)
+			gitRun(t, clone, "commit", "--quiet", "-m", "deleted")
+			if why, err := (&gitref.Repo{Dir: clone}).TakenOff(id); err != nil || !strings.Contains(why, "removed in commit") {
+				t.Errorf("taken off: %q (%v)", why, err)
+			}
+		})
 	}
 }
 
