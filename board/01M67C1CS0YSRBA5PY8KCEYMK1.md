@@ -1,7 +1,7 @@
 ---
 id: 01M67C1CS0YSRBA5PY8KCEYMK1
 title: "Ein Board-Typ 'Projektidee': Idee rein, aehnliche Ideen recherchieren, Nutzen pruefen (abwaehlbar), weitere Schritte"
-status: signoff
+status: done
 ready: true
 creator: berkc
 assignee: Berk
@@ -18,9 +18,16 @@ blocked-by: []
 related:
   - 01M5659DPY9FK72XVMZFY2C9QN
   - 01M5GFB5KWABVZVWWDVNP5ABVR
-commits: []
+commits:
+  - 97d029035a0fb53ab3edc6e7c09d5820ad3d3636
+  - cc497726e1579e85dcdbd5645c81d979e02ae610
+  - 8a7f3b93e519344a66eb0ad73f051b36ae162ddf
+  - 9b5c96c228ac1cbaeec660b46ae161fbcb67412a
+  - 1946cfe4200d99035d3528103b2926d88634a714
+  - d6f4944f0ce255a5c80f508e4eed967e42e350a1
+  - 4acf67debc5033127a5976803b3f1aa1a91c76e9
 created-at: 2026-10-30T21:39:15Z
-updated-at: 2026-12-28T03:59:41Z
+updated-at: 2026-12-28T10:53:06Z
 updated-by: Berk
 claimed-by: merge-ceymk1
 claimed-at: 2026-12-28T02:58:52Z
@@ -257,3 +264,4 @@ Offene Fragen an berkc:
 - **2026-12-28 03:53 · Berk** — hunt report: 1 finding, 1 change (edge, no blocker), noted on CEYMK1 | read whole: none; read as a diff since d6f4944f0: core/gate/gate.go core/gate/humanexit_test.go core/release/notes/CEYMK1.md internal/cli/boards_test.go, with CheckAdvance, move.go and setfields.go around them; the other 17 listed files are unchanged since | not checked: the TUI, cockpit and web by hand (only the callers read), a merge of two versions of a parked ticket, custom boards with a parking lane in the middle or a person's lane before the work (read, not run), no full suite
 - **2026-12-28 03:53 · Berk** — bughunt: done at 4acf67deb - 1 finding (1 change, 0 pre-existing) in 2 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/gate/gate.go core/gate/humanexit_test.go core/lane/boards.go core/lane/boardtypes.go core/lane/boardtypes/project-idea/cut.md core/lane/boardtypes/project-idea/description core/lane/boardtypes/project-idea/done.md core/lane/boardtypes/project-idea/ideas.md core/lane/boardtypes/project-idea/options core/lane/boardtypes/project-idea/order core/lane/boardtypes/project-idea/research.md core/lane/boardtypes/project-idea/sharpen.md core/lane/boardtypes/project-idea/value.md core/lane/boardtypes_test.go core/lane/defaultboard.go core/lane/lane.go core/lane/refresh.go core/release/notes/CEYMK1.md docs/COMMANDS.md internal/cli/boards_test.go internal/cli/commitsfrom_test.go
 - **2026-12-28 03:59 · Berk** — review: done at 4acf67deb
+- **2026-12-28 10:52 · Berk** — accepted by Berk in the chat, 2026-12-28, verbatim: 'CEYMK1: Frage 1: Die regel ist doch lane spezifisch, wenn wir eine human review lane haben dann soll nur ein human das ticket da rausbewegen koennen. Das sollte aber schon in der definition der human review lane stehen oder nicht? Frage 2: Ja ich wuerds annehmen.' The rule is lane-specific already: it reads requires-human-exit from the lane file (core/lane/builtin/45-signoff.md:8).

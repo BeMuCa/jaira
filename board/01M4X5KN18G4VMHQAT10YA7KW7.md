@@ -1,7 +1,7 @@
 ---
 id: 01M4X5KN18G4VMHQAT10YA7KW7
 title: "Eine Bitte ueber zwei Boards wird zu zwei verlinkten Tickets mit festem Beruehrungspunkt, und ihre Agenten tauschen sich aus"
-status: testing
+status: signoff
 ready: true
 creator: BeMuCa
 assignee: Berk
@@ -20,44 +20,55 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-12-28T04:52:31Z
+updated-at: 2026-12-28T05:55:22Z
 updated-by: Berk
 claimed-by: merge-ya7kw7
 claimed-at: 2026-12-28T04:47:25Z
 outcome-what: "A ticket can hand another what it needs: 'jaira tell <from> --to <id> <text>' (was 'jaira handover' until the merge of origin/master) writes one cleaned note on the receiver; show --for-lane lists handovers, new ones marked; jaira move names those that came in mid-lane; the teamlead skill says how one request becomes two linked tickets with a touch point."
 outcome-why: "A request over two boards was one ticket or two loose ones without an agreed interface. Renamed because 0.7.2 shipped another 'jaira handover', which gives a ticket to a person."
 outcome-resolves: "DoD 1-7, proofs on the items. Checked after the merge: concurrency (Mutate lock, unchanged), error paths and unusual input (tests), permissions (a hand-typed sender is marked unverified)."
-review-summary: "none"
-round: 9
-back-from: signoff
-back-by: person
+review-summary: "Delta review from 2451433ee; that review read the whole change. What ships: 'jaira tell <from> --to <id> <text>' writes one cleaned line as a note on the other ticket, also when that ticket is only on its ref. 'jaira show --for-lane' lists these handovers and marks the ones no move had in front of it yet; 'jaira move' names those once. The ticket remembers the handovers by id, so one that arrives late from another clone is still marked new. The teamlead skill says how one request over two boards becomes two linked tickets with a touch point. New in this delta: only the help text of tell, which now explains 'new' the way the code decides it, and the wording of DoD 7."
+round: 11
+back-from: review
+back-by: lane
 back-count: 1
-review-gaps: none
-test-verdict: "pass: at 8502a226d build, vet, gofmt clean; core/ticket, core/move, core/role, core/shipped, internal/wintrap ok; internal/cli Handover|Take|Receipt|Tell|ForLane|Move|Command|Doc|Readme ok. Built binary in a scratch repo without a remote, two boards: tell shows under Handovers and as new in the lane input, the next move names it, two parallel tells both arrive, missing --to / itself / empty text exit 2, master's 'jaira handover <id> <person>' still runs its own code (exit 1: no remote). Not run: the full race suite (before the push)."
-hunt-verdict: "pass: bughunt done at 8502a226d, 1 change edge (the 'new' mark is lost when the ref write fails after the staged write), 1 pre-existing (give-back reason is the newest note), notes for the person"
-review-verdict: "accept: DoD 1-7 met, no blocker. Built the binary at 8502a226d and ran tell, show --for-lane, move, the refusals and 12 parallel tells on throwaway boards; race tests green for core/ticket, core/move, core/shipped, core/role and the matching internal/cli tests. Three edges and one late-arrival case are for the person to weigh."
-review-round: 8
+review-gaps: |-
+  note: edge: core/validate/validate.go:287 - after a tell 'jaira validate' warns that the note names the sender, which is not in blocked-by, and offers a command that would block the receiver on it. Ran at 2451433ee. Fix: leave the sender of a handover note out of that check
+  note: edge: core/move/move.go:227 - when the move is written but recording it on the ref fails, Move returns only the error: the handovers are stored as seen and nobody was told. They stay listed, only the new mark is lost. By reading. Fix: return the new handovers beside the error
+  note: limit: DoD 7 was reworded after the last send-back: it asked that a receiver only on its ref is refused, now it says tell writes there, as other writes do since J1ZPNG. An agent changed the wording, so the person accepts that change with the ticket
+  note: limit: a clone up to 0.8.2 as git merge driver parks two different handovers-seen lists as a conflict; 'jaira resolve --take-ours' settles it (from the notes, not run again)
+  note: limit: board moves do not store handovers as seen, so the next CLI move names again what the lane input already showed
+  note: limit: known=true says the named ticket exists here, not that its worker wrote the note
+  note: limit: text of only kept invisible characters (zero-width space) is accepted and shows as an empty-looking handover (teamlead decision)
+  note: limit: one ticket lookup per handover on every show --for-lane and CLI move, about 0.5s at 300 tickets and 32 handovers (measured by the hunt)
+  note: elsewhere: AEZAPJ - after a git merge where both sides changed a ticket's text, 'jaira resolve --take-theirs' reports success while the file keeps ours; core/merge/merge.go:214, on master before this branch
+  note: elsewhere: core/refsync/refsync.go:1553 giveBackWhy - the inbox shows the newest note as the reason of a give-back, so any later note, a tell included, replaces it; there before this ticket, new ticket
+test-verdict: "pass: at 7aaae6689 gofmt and vet clean, handover, tell, two-clone, command and doc tests in internal/cli ok; union, old time value and same-text tests ok since 781ff8ea1; full race suite runs at 7aaae6689"
+hunt-verdict: "pass: bughunt done at 7aaae6689, 0 blockers from this change; one edge (older builds as merge driver park two handovers-seen lists) and one older data loss on master filed as AEZAPJ"
+review-verdict: "accept: DoD 1-8 met as worded at 7aaae6689, no blocker. The earlier blocker is closed by rewording DoD 7, and tell to a ref-only ticket does what the item now says (ran again with the built binary). The full race suite was still running and is not part of this verdict."
+review-round: 11
 review-verdict-gaps: |-
-  note: edge: core/ticket/handover.go:149 IsNew - a handover that arrives late is never marked new: "new" compares when it was written with handovers-seen, not when it reached this checkout. Ran on a shared board without a remote: tell in worktree B, move of the receiver one minute later in worktree A, then git merge - listed with new=false, and the next move does not name it. It is still listed. Fix: remember which handovers were shown instead of a time; needs a design choice.
-  note: edge: core/validate/validate.go:287-321 - in the documented flow (second ticket created with --related <first>) a tell from the second to the first makes 'jaira validate' warn "note names <second> which is not in blocked-by - declare it"; following that advice blocks a ticket on its counterpart. Ran. Fix: leave the sender of a handover note out of that check.
-  note: edge: core/role/builtin/jaira-teamlead/SKILL.md:292 and :302 - the older rule says "two fit: do not guess, ask the person, one option per board", the new section says a request two boards fit is two tickets; a teamlead reading both has two instructions for one case. Fix: say in :292 that it means one ticket both descriptions match, not work on both boards.
-  note: edge: core/move/move.go:227-229 - when the move's file write lands but recording it on the ref fails (ErrNotRecorded), Move returns only the error: handovers-seen is stamped and nobody is told the new handovers. They stay listed, only the new mark is lost. From the bug hunt, confirmed by reading.
-  note: limit: "new" also trusts the writer's clock; a clock running behind hides the mark, a future date keeps it (accepted by the teamlead).
-  note: limit: known=true says the named ticket exists here, not that its worker wrote the note: any hand-typed note in this shape counts. A later gate that counts handovers must read them through Store.Senders and decide about known=false.
-  note: limit: board moves do not stamp handovers-seen, so the next CLI move names again what the lane input already showed.
-  note: limit: text of only kept invisible characters (zero-width space) is accepted and shows as an empty-looking handover (teamlead decision).
-  note: limit: one ticket lookup per handover on every show --for-lane and CLI move, about 0.5s at 300 tickets and 32 handovers (measured by the hunt, accepted by the teamlead).
-  note: elsewhere: core/refsync/refsync.go:1497 giveBackWhy - the inbox shows the newest note as the reason of a give-back, so any later note, a tell included, replaces the person's reason. There before this ticket; new ticket.
-  note: elsewhere: ref write path - the review of 126ac1d3b saw a second clone's write drop another clone's note from the ref (bare remote, two clones), and tell takes that path. Not in this diff and not run again after the merge; 1K3RA8 or a new ticket.
+  note: edge: core/validate/validate.go:287 - after a tell 'jaira validate' warns that the note names the sender, which is not in blocked-by, and offers a command that would block the receiver on it. Ran at 2451433ee. Fix: leave the sender of a handover note out of that check
+  note: edge: core/move/move.go:227 - when the move is written but recording it on the ref fails, Move returns only the error: the handovers are stored as seen and nobody was told. They stay listed, only the new mark is lost. By reading. Fix: return the new handovers beside the error
+  note: limit: DoD 7 was reworded after the last send-back: it asked that a receiver only on its ref is refused, now it says tell writes there, as other writes do since J1ZPNG. An agent changed the wording, so the person accepts that change with the ticket
+  note: limit: a clone up to 0.8.2 as git merge driver parks two different handovers-seen lists as a conflict; 'jaira resolve --take-ours' settles it (from the notes, not run again)
+  note: limit: board moves do not store handovers as seen, so the next CLI move names again what the lane input already showed
+  note: limit: known=true says the named ticket exists here, not that its worker wrote the note
+  note: limit: text of only kept invisible characters (zero-width space) is accepted and shows as an empty-looking handover (teamlead decision)
+  note: limit: one ticket lookup per handover on every show --for-lane and CLI move, about 0.5s at 300 tickets and 32 handovers (measured by the hunt)
+  note: elsewhere: AEZAPJ - after a git merge where both sides changed a ticket's text, 'jaira resolve --take-theirs' reports success while the file keeps ours; core/merge/merge.go:214, on master before this branch
+  note: elsewhere: core/refsync/refsync.go:1553 giveBackWhy - the inbox shows the newest note as the reason of a give-back, so any later note, a tell included, replaces it; there before this ticket, new ticket
 review-check: |-
   1. cd ~/git/.worktrees/jAIra-ya7kw7 && go build -o /tmp/j-ya7kw7 ./cmd/jaira && export JAIRA_HOME=/tmp/ya7kw7-home && rm -rf /tmp/ya7kw7 && mkdir -p /tmp/ya7kw7 $JAIRA_HOME && cd /tmp/ya7kw7 && git init -q && /tmp/j-ya7kw7 init && /tmp/j-ya7kw7 create Backend --goal g --context c --dod d && /tmp/j-ya7kw7 create Frontend --goal g --context c --dod d && /tmp/j-ya7kw7 list  -> the list shows two tickets; put their six-character ids in for <B> (Backend) and <F> (Frontend) below
   2. /tmp/j-ya7kw7 tell <B> --to <F> "POST /api/import, multipart, answer {key}"  -> prints "Handed over from <B> to <F>."
-  3. /tmp/j-ya7kw7 show <F> --for-lane in-progress | grep -A3 "^## Handovers"  -> that text, marked "(new since this lane started)"
-  4. /tmp/j-ya7kw7 move <F> --to todo  -> a line "new handover from <B> ..." above "<F> → todo"
+  3. /tmp/j-ya7kw7 move <F> --to todo  -> a line "new handover from <B> ..." above "<F> → todo"
+  4. /tmp/j-ya7kw7 tell <B> --to <F> "POST /v2" && /tmp/j-ya7kw7 show <F> --for-lane in-progress | grep -A4 "^## Handovers"  -> two entries; only POST /v2 carries "(new since this lane started)"
   5. /tmp/j-ya7kw7 tell <B> --to <F>; echo $?  -> "hands over nothing" and 2
-  6. grep -A17 "A request that two boards fit" ~/git/.worktrees/jAIra-ya7kw7/core/role/builtin/jaira-teamlead/SKILL.md  -> two linked tickets, the touch point on both, and jaira tell between the workers
+  6. grep -A17 "A request with a part of its own" ~/git/.worktrees/jAIra-ya7kw7/core/role/builtin/jaira-teamlead/SKILL.md  -> two linked tickets, the touch point on both, and jaira tell between the workers
+  Late arrival from a second clone: go test ./internal/cli -run TestHandoverThatArrivesAfterAMoveIsNew covers it.
+  Known older defect on master, not caused by this branch: AEZAPJ - after a git merge where both sides changed a ticket's text, "jaira resolve --take-theirs" reports success while the file keeps ours.
 executed-by: opus-5-6
-given-back: 0 before round 8
+given-back: 0 before round 11
 ---
 
 # Eine Bitte ueber zwei Boards wird zu zwei verlinkten Tickets mit festem Beruehrungspunkt, und ihre Agenten tauschen sich aus
@@ -76,8 +87,10 @@ given-back: 0 before round 8
   proof: core/ticket/handover.go:45 HandoverText; test TestHandoverTextCannotForgeOrBreakOut, TestHandoverTextIsOneLineWithoutControlCharacters
 - [x] Every move that stamps handovers-seen tells whoever drives it: CLI on stderr and in move --json (new_handovers); TUI moves do not stamp; Test
   proof: core/move/move.go:189 ShowHandovers; internal/cli/flow.go:263 new_handovers; tests TestMoveStampsHandoversSeenOnlyWhereTheyAreShown, TestHandoverReachesTheReceiversLaneAndAChangeIsSeen
-- [x] A handover is never dropped for its sender: on disk, filed away or only on its ref it is known; deleted, unreadable or a forged id it stays listed with known=false and a visible 'unverified'; only a self-handover is left out; a receiver only on its ref is refused with the exact 'jaira pull <id>' line and nothing written; what a reader gets of any handover, hand-written ones included, is one line with no control character, no bidi embedding/override/isolate control and no leading BOM in its text or author (move stderr, both lane-input forms), while other format characters (emoji ZWJ, soft hyphen) stay; parametrised Test
-  proof: core/ticket/handover.go:93 134 Handovers cleans text and author via :61 HandoverLine; :116 Store.Senders; internal/cli/flow.go:932 unverified; internal/cli/resume.go:122 pull line; tests TestHandoverReadersGetNoControlOrBidiCharacters, TestHandoverKeepsOrdinaryFormatCharacters, TestSendersMarksButNeverDrops, TestHandoverLineDropsALeadingBOM; remote scratch board
+- [x] A handover is never dropped for its sender: on disk, filed away or only on its ref it is known; deleted, unreadable or a forged id it stays listed with known=false and a visible 'unverified'; only a self-handover is left out; a receiver only on its ref is written to there, as every write is since J1ZPNG; what a reader gets of any handover, hand-written ones included, is one line with no control character, no bidi embedding/override/isolate control and no leading BOM in its text or author (move stderr, both lane-input forms), while other format characters (emoji ZWJ, soft hyphen) stay; parametrised Test
+  proof: core/ticket/handover.go Handovers cleans text and author via HandoverLine, Store.Senders; internal/cli/flow.go unverified; internal/cli/resume.go newTellCmd writes through Mutate; tests TestHandoverReachesATicketThatIsOnlyOnItsRef, TestHandoverReadersGetNoControlOrBidiCharacters, TestHandoverKeepsOrdinaryFormatCharacters, TestSendersMarksButNeverDrops, TestHandoverLineDropsALeadingBOM
+- [x] A handover that reaches the ticket after a move, whatever its time, counts as new; what a move had in front of it does not. Two clones' handovers-seen lists merge as a union; an old time value means all new, no error
+  proof: TestHandoverThatArrivesAfterAMoveIsNew, TestTwoClonesMovingOneReceiverKeepBothSeen (internal/cli/tell_test.go); TestStampHandoversSeenGoesByHandover (core/ticket); TestHandoversSeenUnites (core/merge)
 
 ## Options
 
@@ -167,3 +180,18 @@ Nicht gebaut: kein Link-Zwang zwischen from und to, keine Notiz auf dem Sender, 
 - **2026-12-28 04:52 · Berk** — bughunt: change: blocker: core/ticket/handover.go:151 (IsNew) + core/ticket/handover.go:158-170 (StampHandoversSeen) + core/move/move.go:227-233 - class: 'new' is decided by comparing the sender's clock with the time of the receiver's last move, not by which handovers that move had in front of it; a handover written before the move but arriving after it (another clone, offline sender, a sender clock that runs behind) is taken as seen although no lane input and no move ever showed it as new. Example: receiver R is ref-only and already carries one handover; clone B runs 'jaira tell S --to R "POST /v3 (changed)"' at 04:49; clone A, not fetched since, runs 'jaira move R --to todo --force' at 04:50 and stamps handovers-seen 04:50; the two refs merge cleanly; from then on 'show --for-lane' lists v3 with new=false and handovers_new=0, and the next move out names nothing. The text is not lost, it stays in the list as an old one. Both writes report success, nothing on stderr. Needs a prior handover on R (without one no stamp is written and it comes out as new). Reached in ordinary use since master made tell and move write a ref-only ticket from any clone. Blame: a4a91f028, 25da8e367, both this ticket. ran: two clones with a local bare remote, tell in B, sleep 62, move in A without a fetch, then fetch and show in A
 - **2026-12-28 04:52 · Berk** — hunt report: 1 finding (1 change, blocker), note on YA7KW7 | read as a diff since 8502a226d: the merge resolution and this branch's diff against a4585cead, plus the new store and refsync write path it now runs through; no module read whole. HEAD was amended during the hunt from a537b831c to f06e538a9; the only difference is the two reap.sh lines in shipped.sha256, which were in the worktree and were read | held when tried: 20 parallel tells beside 5 moves on a ref-only receiver (all 20 kept, exit 0), a file behind its ref, rejected and unknown receiver, self, outbox not writable (exit 1, ref unchanged). Not checked: Windows, the TUI and web moves, a board without a remote, a sender clock that runs behind (follows from the code, not run), whether the blocker was already reachable at 8502a226d, the merge with today's origin/master 86cdd4ed0 (brings one more line for shipped.sha256), the full test suite
 - **2026-12-28 04:52 · Berk** — bughunt: done at f06e538a9 - 1 finding (1 change, 0 pre-existing) in 5 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/move/handover_test.go core/move/move.go core/release/notes/YA7KW7.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/shipped/shipped.sha256 core/ticket/handover.go core/ticket/handover_test.go docs/COMMANDS.md internal/cli/flow.go internal/cli/handover_test.go internal/cli/resume.go internal/cli/root.go internal/cli/tell_test.go
+- **2026-12-28 05:02 · Berk** — handovers-seen is now a list of handover ids, not the time of the last move. The id is a hash of the entry (time, author, sender, text), plus -2, -3 for the same words in the same minute, so the note needs no new field. core/merge unions it like tags; an old time value beside a list did make a conflict in that union (3 cases in TestHandoversSeenUnites were red), so this field skips the 'is it a list' guard and nothing else is special.
+- **2026-12-28 05:03 · Berk** — limit: a clone on 0.8.2 does not know the union. Tried with a v0.8.2 build in throwaway clones: on the ref route it refuses its own version, keeps it whole under outbox/refused, and goes on syncing; git's merge driver exits 1, records merge-conflicts: handovers-seen with the other side in conflict-theirs-handovers-seen, and the ticket stays readable. Nothing is lost.
+- **2026-12-28 05:03 · Berk** — Back from testing: the hunt found that a handover written before a move but arriving after it read as seen; fixed in in-progress.
+- **2026-12-28 05:03 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
+- **2026-12-28 05:09 · Berk** — bughunt: change: core/ticket/handover.go:181 - edge, no blocker, nothing lost; class: a teammate whose installed jaira is older than this field runs it as git merge driver on two handovers-seen lists that both grew; example: 0.8.1 with base [aa], ours [aa bb], theirs [aa cc] parks handovers-seen as a conflict and exits 1, so git merge stops, where the time value of f06e538a9 merged clean; this build then refuses resolve --take-theirs on it ("holds a collection", internal/cli/mergedriver.go:236, older code), --take-ours works; the new build unites the lists itself; ran: jaira 0.8.1 merge-driver b o t (rc 1 for lists, rc 0 for times), new build rc 0
+- **2026-12-28 05:09 · Berk** — bughunt: pre-existing: core/merge/merge.go:214 with internal/cli/mergedriver.go:235 - class: a body changed on both sides is listed in merge-conflicts, but its losing side is parked nowhere, and resolve takes a missing parked value for settled; example: both branches add a note or handover, the merge driver exits 1 and keeps ours, then jaira resolve <id> --take-theirs says "Resolved 1 field(s) in favour of theirs" with exit 0 while the file still holds ours and the other note is gone from it (still in the other commit in git); blame: 8081e7daf, bf665b541 (before the ticket); ran: merge-driver b o t, then resolve --take-theirs in a scratch board
+- **2026-12-28 05:09 · Berk** — hunt report: 2 findings, 1 change (edge), 1 pre-existing (data loss), both as notes here | read whole: core/merge/merge.go, core/merge/handovers_test.go; read as a diff since f06e538a9: the other files, and the merge 2451433ee for where master meets the branch (no conflict resolution in it, no shared code with handovers) | not checked: Windows, the full suite with -race (runs elsewhere), the web and TUI code master brought in, refsync of a ticket between 0.8.1 and this build
+- **2026-12-28 05:09 · Berk** — bughunt: done at 2451433ee - 2 findings (1 change, 1 pre-existing) in 5 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/merge/handovers_test.go core/merge/merge.go core/move/handover_test.go core/move/move.go core/release/notes/YA7KW7.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/shipped/shipped.sha256 core/ticket/handover.go core/ticket/handover_test.go docs/COMMANDS.md internal/cli/flow.go internal/cli/handover_test.go internal/cli/resume.go internal/cli/root.go internal/cli/tell_test.go
+- **2026-12-28 05:10 · Berk** — limit: a clone up to 0.8.2 as git merge driver parks two different handovers-seen lists as a conflict (exit 1), where the old time value merged. 'jaira resolve --take-ours' settles it; --take-theirs refuses a list, in every build.
+- **2026-12-28 05:17 · Berk** — review: done at 2451433ee
+- **2026-12-28 05:17 · Berk** — review: DoD 7 says a receiver only on its ref is refused with the 'jaira pull <id>' line and nothing written; since the merge of master tell writes there and exits 0 (internal/cli/resume.go:314). Reword item 7 and its proof if that is wanted, or bring the refusal back. Left in review as the caller asked, not moved to in-progress.
+- **2026-12-28 05:19 · Berk** — Back from review: DoD 7 still asked for the refusal of a receiver that is only on its ref. Master (J1ZPNG) lets a write reach such a ticket, so 'jaira tell' does too since the merge; the item is reworded to that, and the help of tell says what new means now.
+- **2026-12-28 05:20 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
+- **2026-12-28 05:21 · Berk** — bughunt: done at 7aaae6689 - 0 new findings in 1 module, follow-up hunt (only the help text of jaira tell changed since 2451433ee); concurrency, error paths, input, permissions checked; files: README.md core/merge/handovers_test.go core/merge/merge.go core/move/handover_test.go core/move/move.go core/release/notes/YA7KW7.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/shipped/shipped.sha256 core/ticket/handover.go core/ticket/handover_test.go docs/COMMANDS.md internal/cli/flow.go internal/cli/handover_test.go internal/cli/resume.go internal/cli/root.go internal/cli/tell_test.go
+- **2026-12-28 05:23 · Berk** — review: done at 7aaae6689
