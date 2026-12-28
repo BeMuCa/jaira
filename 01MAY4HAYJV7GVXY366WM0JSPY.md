@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T10:53:28Z
-updated-at: 2026-12-28T13:12:28Z
+updated-at: 2026-12-28T13:12:30Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -31,7 +31,7 @@ outcome-why: "The benchmark lay on one computer without a remote, so no colleagu
 outcome-resolves: "DoD 1 to 6, each with its proof; checked from a fresh clone. The 21 findings of two hunts are closed. Checked: concurrency (two queues, a step left behind), error paths (stop, kill, hang, output gone, missing programs), unusual input (queue lines, names with spaces, links), permissions (what the login folder exposes)."
 executed-by: opus-5-6 medium
 review-summary: none
-review-gaps: "Round 2 read the hunt's fixes: brief.py lost its second place to look for hidden.json, an rm the sandbox did not need is gone; nothing else to remove. Left: the check counting stands in collect.py, report.py and brief.py, one line each, because the scripts share no module"
+review-gaps: "Round 3 read the fixes of the second hunt: nothing repeated or unused; the lock per cell stays beside the lock per queue, because cell.sh can be started by hand"
 test-verdict: "fail: a hanging run drops out of the table, a queue can end without its agents (see the hunt)"
 hunt-verdict: "fail: bughunt done at 8b7a4d9d5, 8 change, 2 blockers"
 round: 3
