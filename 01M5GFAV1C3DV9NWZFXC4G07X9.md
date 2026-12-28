@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T04:20:14Z
+updated-at: 2026-12-28T04:20:18Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -185,3 +185,4 @@ review-verdict-gaps: |-
 - **2026-12-28 04:18 · Berk** — Answer to the review at a73905411: without a home directory the failed catalogue save is named (stderr and catalogue_error); adopt refuses two files for one lane id; the form's refusal names a way out that works and the fault of a file that stopped loading. Tests: TestSaveToCatalogueWithoutAHome, TestAdoptRefusesTwoFilesForOneLane. Left as notes: at 80x24 the 'board created' line of the lane settings is below the window, a lanes directory deleted while the form is open, two failed renames in a row.
 - **2026-12-28 04:18 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
 - **2026-12-28 04:20 · Berk** — bughunt: change: blocker: internal/tui/newboard.go:49 (with :150 and :155-164) - class: the form is built from the board on screen (model.go:1762 passes m.lanes, the lanes of m.boardName) but checked and written from today's board (lane.Load), so with any board but today's open the two disagree; example 1, wrong result without a word: board docs has its own lane review named DocsReview, the form ticks and shows DocsReview, enter reports 'board x created' and writes today's Review into boards/x/lanes/review.md and into the catalogue; example 2: board docs has a lane script today's board does not have, the form ticks it and refuses it with 'no longer on today's board; untick it, or leave the lane settings and come back', and coming back gives the same refusal again, so the new advice never helps; the ticks and the lane order are that board's too, not today's as the comment on boardForm says; ran: go test -overlay probe through the real keys (showBoard docs, S, Lanes, B, enter), both examples seen
+- **2026-12-28 04:20 · Berk** — hunt report: 1 finding, 1 change (blocker), noted on 4G07X9 | read as a diff since a73905411: core/lane/boardshare.go, core/lane/boardtypes.go, internal/tui/newboard.go and boardshare_test.go, with their callers; no module read whole | not checked: Windows and macOS, the full test suite (runs elsewhere), a catalogue directory that cannot be written
