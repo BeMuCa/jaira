@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T10:53:28Z
-updated-at: 2026-12-28T14:06:03Z
+updated-at: 2026-12-28T14:06:25Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -30,7 +30,7 @@ outcome-what: "bench/ holds the board benchmark: start project, sets TINY, SD an
 outcome-why: "The benchmark lay on one computer without a remote, so no colleague could run or compare a board."
 outcome-resolves: "DoD 1 to 6, each with its proof; checked from a fresh clone. The findings of three hunts and the eight fix-now edges of the review are closed. Checked: concurrency (two queues, a step left behind), error paths (stop, kill, hang, output gone, missing programs, failing test in the seed), unusual input (queue lines, arm.env, agent-limit, names with spaces, links), permissions (what the login folder and /run expose)."
 executed-by: opus-5-6 medium
-review-summary: "Adds the folder bench/, a Go module of its own that the build and tests of jaira never see. It holds a finished Go program (toolshed) as start project, the task sets TINY, SD and SD2, hidden checks, reference solutions, the arms A0 (one agent without a board) and B1 to B6 (boards), and the scripts around them. A queue script prepares a fresh copy, runs the agents in a sandbox made of Linux namespaces, collects code, tokens, cost and time, runs the hidden checks in a second sandbox without network, and starts blind judges. README explains it from the clone to the graded comparison, GRADING holds the points and the rule for 'better than the baseline', RESULTS is generated from the small files in results/. Outside bench/: a paragraph in docs/LANE-EVAL.md, line endings in .gitattributes, and the wintrap scan passes by folders with their own go.mod. Checked in a fresh clone: seed-cache works, the reference passes 15 of 15 and 234 of 234, report.py writes RESULTS.md byte for byte again, the queue runs a TINY job to a result with a stand-in for claude. No real model was run in this review; the paid TINY run of the ticket was made before the last two fix commits, which changed the sandbox."
+review-summary: "none"
 review-gaps: |-
   note: edge: fix-now: bench/harness/sandbox.sh:39 and testbox.sh:9 - class: host paths left visible that lead out of the sandbox. /run is not covered: the docker socket could be connected to from inside, and the session bus, the systemd user socket and cc-socks in /run/user/<id> are there; README section 3 names other processes and the home as not seen. Fix: a tmpfs on /run in both scripts, and put the resolv.conf back where /etc/resolv.conf points (it may point into /run); tried on a copy of sandbox.sh, names still resolve
   note: edge: fix-now: bench/harness/report.py:26-31 - class: a run that did not end normally looks like a finished one. "finished" in summary.json may be gave-up or land-failed (cell.sh:18, also when the sandbox itself does not start there), but RESULTS.md and brief.py do not show it; tried with a copied result set to land-failed. Fix: mark such a row, and explain the mark beside the one for the cost
