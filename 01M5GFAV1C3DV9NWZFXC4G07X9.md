@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T02:50:26Z
+updated-at: 2026-12-28T02:50:29Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -137,3 +137,4 @@ review-verdict-gaps: |-
 - **2026-12-28 02:42 · Berk** — bughunt: pre-existing: core/lane/boards.go:119 (hasLaneFiles), same pattern core/lane/lane.go:844 (readLaneDir) and lane.go:633 - class: filepath.Glob gets the repository path as part of the pattern and its error or empty result is ignored, so in a path with [ no lane file is found. Example: in a repository r[1]x a second "boards create q" with another description exits 0 and overwrites order and description of board q instead of refusing; "jaira boards" does not list q and today's board loads without lanes. The new code globs the same way (boardshare.go:69 and :136), so there "boards publish default" exits 0 with a board without lanes and "boards shared" lists nothing; blame: 247cffb27 and 743737f7a (before the ticket); ran: the same two creates with the released jaira 0.8.1, both exit 0, second description stays
 - **2026-12-28 02:42 · Berk** — hunt report: 2 findings (1 change, no blocker; 1 pre-existing), as notes on 4G07X9 | read whole: none, no new file; read as a diff since ca1d5542a: core/lane/boardtypes.go, core/lane/boardshare_test.go, with the functions around them; run: leftover files, subdirectory, symlink, unwritable directory, unreadable file, write limit, 4 parallel creates on 10 leftover directories (one wins each time, nothing left behind) | not checked: Windows and macOS; a process killed between the two renames of placeOver; no test was run. The hunter saw the ticket story (jaira show ran together with loading the role), so this was not a fully blind hunt
 - **2026-12-28 02:42 · Berk** — bughunt: done at 07b2fa410 - 2 findings (1 change, 1 pre-existing) in 2 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/lane/boardshare.go core/lane/boardshare_test.go core/lane/boardtypes.go core/release/notes/4G07X9.md docs/COMMANDS.md internal/cli/boards.go internal/cli/boards_test.go internal/tui/lanes.go internal/tui/model.go internal/tui/newboard.go internal/tui/newboard_test.go
+- **2026-12-28 02:50 · Berk** — review: fix-now: placeInto (core/lane/boardtypes.go:402) keeps the mode of a leftover file instead of writing 0644
