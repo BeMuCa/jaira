@@ -1,7 +1,7 @@
 ---
 id: 01M5GFAV1C3DV9NWZFXC4G07X9
 title: "Boards wie Lanes behandeln: von Hand anlegen, Lanes waehlen, beschreiben, teilen und global speichern"
-status: in-progress
+status: critique
 ready: true
 creator: berkc
 assignee: berkc
@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T11:16:15Z
+updated-at: 2026-12-28T11:16:16Z
 updated-by: Berk
 claimed-by: H96YNB-3769517
 claimed-at: 2026-12-28T10:55:11Z
@@ -248,3 +248,4 @@ given-back: 0 before round 18
 - **2026-12-28 05:42 · Berk** — review: done at 99945d0ba
 - **2026-12-28 10:53 · Berk** — Berk in the chat, 2026-12-28, verbatim: '4G07X9: ja, aber bei den boards ist es wie bei den lanes, das heisst man kann entscheiden ob man sie sharen will, oder ob man sie nur im eigenen jaira erstellen will. Sie werden im global jaira gespeichert dann - orientier dich da an das vorgehen bei lanes.' Gap found by the teamlead: 'jaira boards create' and the TUI form always write .jaira/boards/<name>/ into the repository as well as ~/.jaira/boards/, so a board cannot exist only in the person's own jaira; a lane can (a file in ~/.jaira/lanes, then 'lanes add' or 'lanes publish' only if wanted).
 - **2026-12-28 11:16 · Berk** — catalogue-only: refused a separate boolean on CreateBoard (20 callers) and a repository write followed by a delete; the new pair shares pickedLanes and writeBoardDir with the old one. limit: --lanes reads today's board, so in a repository without lanes yet the usual first set-up still writes .jaira/lanes, as every command does; the board itself is not written there.
+- **2026-12-28 11:16 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
