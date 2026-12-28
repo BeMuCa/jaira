@@ -1,7 +1,7 @@
 ---
 id: 01M5GFAV1C3DV9NWZFXC4G07X9
 title: "Boards wie Lanes behandeln: von Hand anlegen, Lanes waehlen, beschreiben, teilen und global speichern"
-status: signoff
+status: done
 ready: true
 creator: berkc
 assignee: berkc
@@ -18,9 +18,32 @@ tags:
   - cli
 blocked-by: []
 related: []
-commits: []
+commits:
+  - 87cc29104d078465903de5038236f1f06dbf75bd
+  - a4d1d8be675dfcd0d8752b0146e81de9ee091fc9
+  - 745dbba292e1a290b3d5ff108681022c2a2705ed
+  - 1f9e4ae9fce7975898c4b753ac42b3ba2aa7a611
+  - e6b5b21e7a980c199f627a116a13604d4b0b36df
+  - ca1d5542a11769781fd44ae1c7fb46a8ac7c7cc2
+  - 07b2fa410f2d4cf50829a08807f079e1d836972d
+  - b24f7680d62beac3bd07f0cc220b126b51e7f1f5
+  - c52ba8a13d5d615eebe12d351367f25b5dbbfd3b
+  - 5d2279a41f1033c0c56d7523f43b7a42cb210692
+  - 03de7f33746f6c6e944dad25c0e7b5fb8a121eed
+  - 683e51e4987ab045b8e38add302a7714c17ab8af
+  - 10546262bcc06c84c9dc69e61f3860ea3600f037
+  - a73905411407d6741ddf0bd91d1f686302455458
+  - f09fc0e31a1319eb6210bce60e67520d822753fe
+  - 673a2fcff8567e72006438344105b23495df56ab
+  - 5b65e8df47e416ddefd1150bca2cc59e1d273fbe
+  - 4374bb226a7885adbea4bb2c602d0b4ca3fa824d
+  - e25234039600c51c03bf172dc799e3cb086837bc
+  - d3deabfbd8b64653ec7ce856e0cb1efabb93c339
+  - 99945d0ba69f3271c922dc9d1daf9ad2ceea2feb
+  - 88f2328eab95c0b98acd6e1a634b26a8f52b42e1
+  - 507ad8641fdb86f23b2d04ab24cdaf60cab00521
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T13:29:04Z
+updated-at: 2026-12-28T13:29:05Z
 updated-by: Berk
 claimed-by: H96YNB-231370
 claimed-at: 2026-12-28T11:37:21Z
