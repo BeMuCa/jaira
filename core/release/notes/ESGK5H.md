@@ -1,5 +1,5 @@
 - Expect fewer bug hunts on a ticket: the whole change is read once, after that a fresh agent reads only each correction, and a new file whole. If any hunt found a blocker, one closing hunt over the whole change is due before signoff.
-- Run `jaira hunt <id>` to see which reading of a change is due (`first`, `fix`, `closing`, `blocker`, `limit` or `nothing`) and which files and commits it covers; `--json` for scripts.
-- Decide as teamlead or person when `jaira hunt` says `limit`: agents have read the change four times and the last reading still found a blocker. A note `decision (<who> <date>): ...` lets the hunts go on; one signed by a worker or dispatcher does not.
+- Run `jaira hunt <id>` to see which reading of a change is due (`first`, `fix`, `closing`, `blocker`, `limit`, `commit`, `missing` or `nothing`) and which files and commits it covers; `--json` for scripts.
+- Decide as teamlead or person when `jaira hunt` says `limit`: agents have read the change four times and the last reading still found a blocker. A note `decision (<who> <date>): hunt: ...` lets the hunts go on; one signed by a worker or dispatcher does not.
 - Expect a move to signoff to be refused with `needs_closing_hunt` while the closing hunt is missing, also on a ticket with `stop-after-fix`; `closing_due` under `bughunt` in `jaira show <id> --brief` says so beforehand.
 - ! Run `jaira update --roles --lanes` after the upgrade: roles and lanes of an older version do not know the closing hunt, and signoff refuses their tickets after a blocker.

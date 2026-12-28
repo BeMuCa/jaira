@@ -40,9 +40,18 @@ line; never count the rounds yourself:
   none and say so in `hunt-verdict`.
 - **`blocker`** — the last reading found a blocker and nothing was corrected:
   send the ticket back, or write down why it is none, as a note
-  `decision (<who> <date>): ...`, and ask again.
+  `decision (<who> <date>): hunt: ...`, and ask again.
+- **`commit`** — code of the change is not committed, and only commits are read:
+  commit it and ask again. None of the files it lists belongs to the ticket:
+  treat it as `nothing`.
+- **`missing`** — no commit of the ticket is here. Go to its branch, or to the
+  repository that holds its code, and ask there. It is `nothing` only for a
+  ticket that changed no file.
 - **`limit`** — blockers are still found after four readings. Start none and
   correct nothing more: ask as "The limit" below says.
+
+Files under `not committed, so not read:` that belong to the change have to be
+committed before the hunt; the others are no part of it.
 
 **A closing hunt has a second hunter where the change touches permissions,
 secrets, or what leaves the repository or the machine** — a key, a token, a
@@ -192,7 +201,7 @@ alone never starts a round.
   you would do — take the cause out, correct once more, or keep it as a known
   limit — and ask the teamlead, without one a person:
   `jaira set <handle> question="limit of four readings: <blocker>. I would <...>"`.
-  The answer is a note `decision (teamlead <date>): ...`; one signed by a worker
+  The answer is a note `decision (teamlead <date>): hunt: ...`; one signed by a worker
   or dispatcher does not count. With it `jaira hunt` goes on: a correction it
   allows is read like any other, a known limit is named in `hunt-verdict`.
 - **Pass.** Both fields start with `pass:`. Say what you ran and what you

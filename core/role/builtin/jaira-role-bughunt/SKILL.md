@@ -47,7 +47,7 @@ You change nothing: no source file, no commit, no `jaira move`, no `dod`, no
 - **`closing`** — an earlier hunt found a blocker, and the readings after it saw
   only corrections. Read the whole change once more, exactly as for `first`,
   as if nobody had read it.
-- **`nothing`, `blocker` or `limit`** — there is nothing for you to read. Hand
+- **any other word** — there is nothing for you to read. Hand
   that line back and write no note.
 
 **`secrets only` after the id** — read the files it lists for one subject:

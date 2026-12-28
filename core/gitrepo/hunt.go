@@ -16,8 +16,8 @@ import (
 // person, and a merge from master moves HEAD past the hunt's commit without
 // changing anything it read. The newest line may be a first hunt, the check of
 // a correction or a closing hunt: each lists every file of the change, so a hunt
-// and the checked corrections after it cover the last commit together. State is
-// one of:
+// and the checked corrections after it stand together. A file committed since
+// that no hunt listed does not change State; HuntPlan names it. State is one of:
 //
 //   - ok: nothing the ticket committed since touched the files it read
 //   - fail: a commit of the ticket since then did, or this checkout does not
@@ -52,11 +52,12 @@ var huntDone = regexp.MustCompile(`^bughunt: done at ([0-9a-f]{7,40})\b`)
 var (
 	huntClosing = regexp.MustCompile(`^bughunt: done at [0-9a-f]{7,40} - closing hunt\b`)
 	huntBlocker = regexp.MustCompile(`^bughunt: change: blocker:`)
-	// A decision lets the hunts go on past MaxHuntReads. The agent that
-	// carries the ticket signs its own as worker or dispatcher, and that one
-	// does not: the limit is there so that somebody else looks.
-	decision        = regexp.MustCompile(`(?i)^decision\b`)
-	decisionByAgent = regexp.MustCompile(`(?i)^decision\s*\(\s*(worker|dispatcher)\b`)
+	// A decision about the hunts settles a blocker; 'hunt:' keeps a decision
+	// about anything else from doing it. It also lets the hunts go on past
+	// MaxHuntReads, unless the agent that carries the ticket signed it: the
+	// limit is there so that somebody else looks.
+	decision        = regexp.MustCompile(`(?i)^decision\s*\(([^)]+)\)\s*:\s*hunt:`)
+	decisionByAgent = regexp.MustCompile(`(?i)\b(worker|dispatcher|agent|hunter)\b`)
 )
 
 // MaxHuntReads is how often agents read a ticket's change before a blocker in
@@ -93,7 +94,7 @@ func readHunts(t *ticket.Ticket) huntLog {
 			l.open, l.overdue, blocker = blocker, blocker, false
 		case decision.MatchString(text):
 			l.open = false
-			if !decisionByAgent.MatchString(text) {
+			if !decisionByAgent.MatchString(decision.FindStringSubmatch(text)[1]) {
 				l.overdue = false
 			}
 		}
@@ -106,7 +107,9 @@ const (
 	ReadFirst   = "first"   // the whole change, never read before
 	ReadFix     = "fix"     // what changed since the last reading
 	ReadClosing = "closing" // the whole change once more, after a blocker
-	ReadNothing = "nothing" // the change is read
+	ReadNothing = "nothing" // the change is read, or holds no code
+	ReadCommit  = "commit"  // code of the change is not committed yet
+	ReadMissing = "missing" // this checkout has no commit of the ticket
 	ReadBlocked = "blocker" // read, and its blocker is not corrected yet
 	ReadLimit   = "limit"   // the teamlead or a person decides first
 )
@@ -123,6 +126,9 @@ type Plan struct {
 	Diff    []string `json:"diff"`
 	Files   []string `json:"files"` // every file of the change, for the closing line
 	Commits []string `json:"commits"`
+	// Uncommitted is every changed or new file no commit has yet, whoever it
+	// belongs to. No reading covers it.
+	Uncommitted []string `json:"uncommitted"`
 }
 
 // HuntPlan works out which reading of the change is due (ESGK5H). A change is
@@ -132,19 +138,26 @@ type Plan struct {
 // see only the corrections. Every correction is read, so the number of readings
 // is not capped; what is capped is how many blockers are corrected before
 // somebody other than the agent carrying the ticket decides.
+//
+// The change is the commits HuntCheck goes by, so a hunt the gate demands is
+// never one that is not due here. Only commits are read: a closing line names
+// a commit, and nothing would tell whether a hunter saw an edit made beside it.
 func (r *Repo) HuntPlan(t *ticket.Ticket) (Plan, error) {
-	p := Plan{Max: MaxHuntReads, Whole: []string{}, Diff: []string{}, Files: []string{}, Commits: []string{}}
+	p := Plan{Max: MaxHuntReads, Whole: []string{}, Diff: []string{}, Files: []string{}, Commits: []string{}, Uncommitted: []string{}}
 	head, err := r.HeadSHA()
 	if err != nil {
 		return p, err
 	}
 	p.Head = head
-	names := []string{"--no-merges", "--extended-regexp", "--regexp-ignore-case", "--grep=" + namesTicket(t.ID)}
-	shas, err := r.run(append([]string{"log", "--format=%H"}, names...)...)
+	commits, err := r.CommitsForTicket(t.Path, t.ID)
 	if err != nil {
 		return p, err
 	}
-	p.Commits = append(p.Commits, strings.Fields(shas)...)
+	p.Commits = append(p.Commits, commits...)
+	all, err := r.codeOf(commits)
+	if err != nil {
+		return p, err
+	}
 	root, err := r.Root()
 	if err != nil {
 		return p, err
@@ -153,29 +166,17 @@ func (r *Repo) HuntPlan(t *ticket.Ticket) (Plan, error) {
 		_, err := os.Lstat(filepath.Join(root, filepath.FromSlash(f)))
 		return err == nil
 	}
-	uncommitted, err := r.uncommittedCode()
-	if err != nil {
-		return p, err
-	}
-	touched := func(rev string) ([]string, error) {
-		args := append([]string{"-c", "core.quotePath=false", "-c", "diff.relative=false", "log", "--no-renames", "--format=", "--name-only", "-z"}, names...)
-		out, err := r.run(append(args, rev, "--")...)
-		if err != nil {
-			return nil, err
-		}
-		files := append(r.codeIn(out), uncommitted...)
-		slices.Sort(files)
-		return slices.Compact(files), nil
-	}
-	all, err := touched("HEAD")
-	if err != nil {
-		return p, err
-	}
 	for _, f := range all {
 		if onDisk(f) {
 			p.Files = append(p.Files, f)
 		}
 	}
+	uncommitted, err := r.uncommittedCode()
+	if err != nil {
+		return p, err
+	}
+	p.Uncommitted = append(p.Uncommitted, uncommitted...)
+	edited := slices.ContainsFunc(all, func(f string) bool { return slices.Contains(uncommitted, f) })
 
 	log := readHunts(t)
 	p.Reads = log.reads
@@ -184,19 +185,33 @@ func (r *Repo) HuntPlan(t *ticket.Ticket) (Plan, error) {
 	if log.reads > 0 {
 		_, err := r.run("merge-base", "--is-ancestor", log.at, "HEAD")
 		if reached = err == nil; reached {
-			if since, err = touched(log.at + "..HEAD"); err != nil {
+			// A merge is left out, as in HuntCoverage: it brings in what
+			// other tickets changed.
+			later, err := r.run("rev-list", "--no-merges", log.at+"..HEAD")
+			if err != nil {
+				return p, err
+			}
+			newer := strings.Fields(later)
+			since, err = r.codeOf(slices.DeleteFunc(slices.Clone(commits), func(sha string) bool { return !slices.Contains(newer, sha) }))
+			if err != nil {
 				return p, err
 			}
 		}
 	}
 	due := log.found && !log.closed
 	switch {
+	case len(all) == 0 && len(uncommitted) > 0:
+		p.Read = ReadCommit
+	case len(commits) == 0:
+		p.Read = ReadMissing
 	case len(all) == 0:
 		p.Read = ReadNothing
-	case log.reads == 0:
-		p.Read = ReadFirst
 	case log.overdue && log.reads >= MaxHuntReads:
 		p.Read = ReadLimit
+	case edited:
+		p.Read = ReadCommit
+	case log.reads == 0:
+		p.Read = ReadFirst
 	case !reached && due:
 		p.Read = ReadClosing
 	case !reached:
@@ -224,6 +239,21 @@ func (r *Repo) HuntPlan(t *ticket.Ticket) (Plan, error) {
 		}
 	}
 	return p, nil
+}
+
+// codeOf lists the files these commits changed, without board data. Of a merge
+// it lists what differs from every parent.
+func (r *Repo) codeOf(shas []string) ([]string, error) {
+	if len(shas) == 0 { // git show without a commit shows HEAD
+		return nil, nil
+	}
+	out, err := r.run(append([]string{"-c", "core.quotePath=false", "-c", "diff.relative=false", "show", "--no-renames", "--format=", "--name-only", "-z"}, shas...)...)
+	if err != nil {
+		return nil, err
+	}
+	files := r.codeIn(out)
+	slices.Sort(files)
+	return slices.Compact(files), nil
 }
 
 // uncommittedCode lists the files changed and not committed, new ones
@@ -287,11 +317,10 @@ type HuntReport struct {
 // what git shows, never on what it could not read.
 func (r *Repo) HuntCheck(t *ticket.Ticket) HuntReport {
 	shas, err := r.CommitsForTicket(t.Path, t.ID)
-	if err != nil || len(shas) == 0 { // git show without a commit shows HEAD
+	if err != nil {
 		return HuntReport{}
 	}
-	files, err := r.run(append([]string{"-c", "core.quotePath=false", "show", "--no-renames", "--format=", "--name-only", "-z"}, shas...)...)
-	if err != nil || !r.anyCode(files) {
+	if files, err := r.codeOf(shas); err != nil || len(files) == 0 {
 		return HuntReport{}
 	}
 	rep := HuntReport{CodeChanged: true}

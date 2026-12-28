@@ -44,7 +44,13 @@ read is one of:
   blocker   the last reading found a blocker that is not corrected yet
   limit     blockers are still found after ` + fmt.Sprint(gitrepo.MaxHuntReads) + ` readings: the teamlead or a person
             decides first, with a note 'decision (<who> <date>): ...'
-  nothing   everything is read`,
+  commit    code of the change is not committed, and only commits are read:
+            commit it first
+  missing   no commit of the ticket is in this checkout: it is on another
+            branch or in another repository, or nothing was changed yet
+  nothing   everything is read, or the change holds no code
+
+Files changed and not committed are listed apart: no reading covers them.`,
 		Args: exactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			s, err := openStore()
@@ -85,8 +91,9 @@ func printHunt(w io.Writer, b huntBrief) {
 		}
 	}
 	list("read whole:", b.Whole)
-	list(fmt.Sprintf("read what changed (git diff %s -- <file>):", b.Since), b.Diff)
+	list(fmt.Sprintf("read what changed (git diff %s -- ':(top)<file>'):", b.Since), b.Diff)
 	list("commits of the change:", b.Commits)
+	list("not committed, so not read:", b.Uncommitted)
 	if b.ClosingLine != "" {
 		fmt.Fprintf(w, "\nyour last note, filled in:\n  %s\n", b.ClosingLine)
 	}

@@ -525,7 +525,7 @@ in that lane.
 Read the open blockers and choose one: take the cause out or make the change
 smaller, allow this one correction, or keep the blocker as a known limit that
 the person reads at signoff. Write it down as
-`jaira note <id> "decision (teamlead <date>): ..."` — that note is what lets the
+`jaira note <id> "decision (teamlead <date>): hunt: ..."` — that note is what lets the
 hunts go on, once — then clear the question and tell the worker. A security hole
 or lost data is never a known limit on your word: that goes to the person.
 
