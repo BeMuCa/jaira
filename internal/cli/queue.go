@@ -56,7 +56,8 @@ which is what the next one will cost. 'jaira queue run <command>' joins it.
 
 --json carries running and waiting, each entry with pid, ticket, repo, command,
 kind (empty: small), queued_at, started_at, expected and used (cores, mem_mb,
-seconds), measured (expected comes from earlier runs), mistaken_for_small and
+seconds), steady (the least it took in the last half minute; 0 before that),
+measured (expected comes from earlier runs), mistaken_for_small and
 why; a waiting one also place and wait_seconds (null when nobody can say).
 machine is the computer, kinds what each kind took.
 
@@ -80,7 +81,7 @@ living process. One that was killed is out of it as soon as its command is gone.
 					running = append(running, e)
 					continue
 				}
-				ahead, seconds := queue.Ahead(line, i)
+				ahead, seconds := queue.Ahead(machine, line, i)
 				w := waits{Entry: e, Place: len(ahead) + 1}
 				if seconds >= 0 {
 					w.Seconds = &seconds
@@ -149,7 +150,7 @@ the heavy ones that run: then it waits until that one has started, ten minutes a
 most. One that turns out heavy is remembered, and the same
 command stands in line the next time. Nobody waits for the machine for ever:
 after ten minutes (a small one: two) the next one starts, a heavy one only when
-no other heavy one runs.
+no other heavy one runs, small ones five seconds apart.
 
 Everything after the command belongs to it, flags included. It is started
 directly, without a shell. The ticket shown in 'jaira queue' is the one the

@@ -45,6 +45,9 @@ type Entry struct {
 	Expect   Load `json:"expected"`
 	Measured bool `json:"measured"`
 	Used     Load `json:"used"`
+	// Steady is the least it took at any look of the last half minute, zero
+	// before it ran that long: what it holds on to, without the short peaks.
+	Steady Load `json:"steady"`
 	// Mistaken: started as small before, and was heavy.
 	Mistaken bool `json:"mistaken_for_small"`
 	// Inside is the process id of the small run this one was started in.
@@ -81,6 +84,14 @@ const (
 	patienceSmall = 2 * time.Minute
 )
 
+// apart is how long after one small run that went out of patience the next may:
+// those held back together run out of it together, and what the first one takes
+// has to show before another comes on top.
+const apart = 5 * time.Second
+
+// steadyFor is how many seconds Entry.Steady goes back.
+const steadyFor = 30
+
 // overdue is how long a heavy run waits before small ones stop going past it.
 const overdue = 5 * time.Minute
 
@@ -101,6 +112,7 @@ type Slot struct {
 	// How often the command was looked at, and how often it had to share a
 	// full machine then.
 	looks, crowded int
+	last           []Load // those of the last steadyFor seconds
 }
 
 // Acquire joins the line in dir and returns once it is e's turn. joined is
@@ -128,7 +140,7 @@ func Acquire(dir string, e Entry, joined func(Entry), waiting func(e Entry, ahea
 			return s, nil
 		}
 		if !told {
-			ahead, seconds := Ahead(line, me)
+			ahead, seconds := Ahead(s.meter.last, line, me)
 			waiting(s.e, ahead, seconds)
 			told = true
 		}
@@ -145,6 +157,7 @@ func Acquire(dir string, e Entry, joined func(Entry), waiting func(e Entry, ahea
 func admit(m Machine, line []Entry, me int, waited time.Duration) (why string, blocked bool) {
 	e := line[me]
 	ours, taken, mem, heavies := 0.0, 0.0, m.FreeMB-m.MemMB/20, 0
+	crowding := false        // a small one just started out of patience
 	around := map[int]bool{} // runs whose load is that of one inside them
 	for _, l := range line {
 		around[l.Inside] = around[l.Inside] || l.Started != nil && l.Inside != 0
@@ -155,6 +168,9 @@ func admit(m Machine, line []Entry, me int, waited time.Duration) (why string, b
 				return "its turn comes after " + l.name(), true
 			}
 			continue
+		}
+		if !l.Heavy() && l.Started.Sub(l.Queued) >= patienceSmall && time.Since(*l.Started) < apart {
+			crowding = true
 		}
 		if around[l.PID] {
 			continue
@@ -186,12 +202,11 @@ func admit(m Machine, line []Entry, me int, waited time.Duration) (why string, b
 			return fmt.Sprintf("needs %.1f cores, %.1f of %d are free", need, free, m.Cores), heavies > 0
 		}
 	} else {
-		// Not for longer than patience: the small ones in its way then do not end
-		// soon. blocked, because this is no waiting for the machine.
-		if h := starved(m, line); h != nil && time.Since(e.Queued) < patience {
-			return h.name() + " has waited long and goes first", true
+		// blocked, because this is no waiting for the machine.
+		if h := heldFor(m, line, me); h >= 0 {
+			return line[h].name() + " has waited long and goes first", true
 		}
-		if waited >= patienceSmall {
+		if waited >= patienceSmall && !crowding {
 			return "", false
 		}
 		if free <= 0 {
@@ -204,39 +219,55 @@ func admit(m Machine, line []Entry, me int, waited time.Duration) (why string, b
 	return "", false
 }
 
-// starved is the heavy run whose turn it would be, when it is overdue and fits
-// beside the heavy ones that run. When it does not, small ones that wait would
-// not help it. Only what is planned counts: what the machine does at the moment
-// changes with every look, and one look is enough for a small one to slip in.
-func starved(m Machine, line []Entry) *Entry {
+// heldFor is the place in line of the overdue heavy run the small line[me] lets
+// go first, -1 when there is none. Not for longer than patience: the small ones
+// in its way then do not end soon.
+func heldFor(m Machine, line []Entry, me int) int {
+	if line[me].Heavy() || time.Since(line[me].Queued) >= patience {
+		return -1
+	}
+	return starved(m, line)
+}
+
+// starved is the place in line of the heavy run whose turn it would be, when it
+// is overdue and fits beside the heavy ones that run; -1 otherwise. When it does
+// not fit, small ones that wait would not help it. A running one counts with its
+// plan, or with what it steadily takes above that. What the machine does at the
+// moment does not count: it changes with every look, and one look is enough for
+// a small one to slip in.
+func starved(m Machine, line []Entry) int {
 	var heavies []Entry
-	next := -1
+	next, at := -1, -1
 	m.Busy, m.FreeMB = 0, m.MemMB
-	for _, l := range line {
+	for i, l := range line {
 		if !l.Heavy() || l.Started == nil && next >= 0 {
 			continue
 		}
 		if l.Started == nil {
-			next = len(heavies)
+			next, at = len(heavies), i
 		}
+		l.Expect.Cores = max(l.Expect.Cores, l.Steady.Cores)
+		l.Expect.MemMB = max(l.Expect.MemMB, l.Steady.MemMB)
 		l.Used = Load{}
 		heavies = append(heavies, l)
 	}
 	if next < 0 || time.Since(heavies[next].Queued) < overdue {
-		return nil
+		return -1
 	}
 	if why, _ := admit(m, heavies, next, 0); why != "" {
-		return nil
+		return -1
 	}
-	return &heavies[next]
+	return at
 }
 
 // Ahead is who goes before line[me], those running included, and in how many
-// seconds they are done one after the other; -1 when nobody can say.
-func Ahead(line []Entry, me int) (ahead []Entry, seconds int) {
+// seconds they are done one after the other; -1 when nobody can say. Before a
+// small one that is the small ones, and the heavy one it is held back for.
+func Ahead(m Machine, line []Entry, me int) (ahead []Entry, seconds int) {
+	held := heldFor(m, line, me)
 	running, queued, unknown := 0, 0, !line[me].Heavy()
 	for i, l := range line {
-		if i == me || l.Heavy() != line[me].Heavy() || l.Started == nil && i > me {
+		if i != held && (i == me || l.Heavy() != line[me].Heavy() || l.Started == nil && i > me) {
 			continue
 		}
 		ahead = append(ahead, l)
@@ -346,8 +377,19 @@ func (s *Slot) report(used Load) {
 	if crowded(s.meter.read(), used) {
 		s.crowded++
 	}
+	s.last = append(s.last, used)
+	steady := Load{}
+	for len(s.last) > 1 && used.Seconds-s.last[1].Seconds >= steadyFor {
+		s.last = s.last[1:]
+	}
+	if used.Seconds-s.last[0].Seconds >= steadyFor {
+		steady = used
+		for _, l := range s.last {
+			steady.Cores, steady.MemMB = min(steady.Cores, l.Cores), min(steady.MemMB, l.MemMB)
+		}
+	}
 	if unlock, err := registry(s.dir); err == nil {
-		s.e.Used = used
+		s.e.Used, s.e.Steady = used, steady
 		_ = write(s.entry, s.e)
 		unlock()
 	}
