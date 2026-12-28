@@ -50,7 +50,7 @@ func TestLandMergesOnlyWhereTheBoardLetsIt(t *testing.T) {
 		{name: "base deleted the generated file", land: "agent", status: "done", deleteGen: true, wantExit: 1, wantOut: "gen.txt"},
 		{name: "generator fails", land: "agent", status: "done", genFails: true, wantExit: 1, wantOut: "regenerating gen.txt failed"},
 		{name: "origin's branch is ahead", land: "agent", status: "done", ahead: true, wantExit: 2, wantOut: "git pull origin"},
-		{name: "gh refuses the merge", land: "agent", status: "done", ghRefuses: true, wantExit: 1, wantOut: "gh pr merge 7 --repo o/r --merge", wantPush: true},
+		{name: "gh refuses the merge", land: "agent", status: "done", ghRefuses: true, wantExit: 1, wantOut: "gh pr merge 7 --repo o/r --merge --match-head-commit ", wantPush: true},
 		{name: "narrow fetch refspec", land: "agent", status: "done", narrow: true, wantExit: 0, wantOut: "merged", wantMerge: true, wantPush: true},
 		{name: "narrow fetch refspec, origin ahead", land: "agent", status: "done", narrow: true, ahead: true, wantExit: 2, wantOut: "git pull origin"},
 		{name: "tests ci, green", land: "agent", status: "done", ci: "SUCCESS", wantExit: 0, wantOut: "merged", wantMerge: true, wantPush: true},

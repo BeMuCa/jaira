@@ -1,7 +1,7 @@
 ---
 id: 01MAY96P52Z13MG9ZBH18TC0RA
 title: "Tests-Modus 'ci': die ganze Suite laeuft nur in der CI des Pull Requests"
-status: testing
+status: critique
 ready: true
 creator: alex
 assignee: Sascha
@@ -20,7 +20,7 @@ related:
   - 01MAY8X26VZYCYV52FXF52P4MZ
 commits: []
 created-at: 2026-12-28T12:15:02Z
-updated-at: 2026-12-28T19:38:23Z
+updated-at: 2026-12-28T19:45:13Z
 updated-by: Sascha
 claimed-by: NX2CFP-15785
 claimed-at: 2026-12-28T19:14:50Z
@@ -28,14 +28,27 @@ executed-by: opus-5-6 medium
 outcome-what: "New value 'ci' for .jaira/tests ('ci 10m' sets the time per package), set with 'jaira roles tests' or the settings screen; roles and lanes run only the tests of the change; 'jaira roles pr-gate --merge' and land.sh refuse until the pull request's CI is green for the checked-out commit and name the red tests"
 outcome-why: The whole suite ran here and again in the CI; workers and reviewers waited up to 50 minutes in the queue for a run the CI makes anyway
 outcome-resolves: "A board with a CI leaves the whole suite to it, and only the tests of the change run on the own machine"
-review-summary: none
-review-gaps: "none new in the fix; round 1: three copies of the rule lookup folded into settings.TestsHere"
-test-verdict: "pass: at 26b269845 vet and the affected tests green with RC=0 (settings, pr, wintrap, cli Roles|PRGate|LanePayload|Validate|PR, tui Settings with -race; role Land|Prompts|EveryInstalled); lane, shipped, release, gitrepo and core/role whole in round 1, untouched since except gitrepo, green in round 2; scratch boards: no origin, unknown forge, jaira.forge, pull_request_target, paths, paths-ignore each give the mode the help names; wrong value exits 2, read-only .jaira exits 1 with the file unchanged, two writers leave one whole value. whole suite: not run yet. Not tried: a real pull request on a forge (gh and glab are stubs)"
-hunt-verdict: "fail: 2 change findings at 26b269845, 1 blocker: credentials in the origin URL reach tests_source"
-round: 4
-back-from: testing
+review-summary: "A board can now say 'ci' in .jaira/tests (set by 'jaira roles tests ci [--limit 10m]' or on the settings screen). The lane payload and the lane and role prompts then tell agents to run only the tests of the change plus .jaira/tests-always, to stop a package that takes longer than the limit (5m by default), and to tick a whole-suite item with the proof 'whole suite: runs in CI', so nothing waits before signoff. In exchange the merge is held: 'jaira roles pr-gate --merge', and land.sh through it, asks GitHub or GitLab and refuses until the CI is green for exactly the commit checked out; a red run names the failed jobs and tests. Where no CI tests pull requests to the default branch, 'affected' applies and jaira says why. Full review at 42b0d2644: the tests of the change pass, and against real pull requests the gate named the failed test of #396, held #398 as still running, and refused a local commit the forge does not have."
+review-gaps: |-
+  note: edge: fix-now: core/role/builtin/jaira-teamlead/scripts/land.sh:197 - class: a merge line handed out without the checked commit. When gh refuses the merge because somebody pushed meanwhile, land.sh prints $mergeline without --match-head-commit, so pasting it merges the commit no CI has judged; line 189 has the flag, and the release note says the line carries it. Fix: put --match-head-commit and the head into the printed line here too, and assert it in core/role/land_test.go for a refused merge
+  note: limit: the gate trusts any CI that runs on pull_request; whether it holds the whole suite jaira cannot tell, and docs/COMMANDS.md says so
+  note: limit: a change the workflow skips by paths-ignore ends in ci_none and a person merges it on the forge; the message says so
+  note: elsewhere: core/pr/forge.go:71 reads the forge from the whole URL instead of the host, and core/pr/pr.go:192 loses glab's error text; both there before this change, filed as J27MD3
+test-verdict: "pass: at 42b0d2644 vet and the affected tests green with RC=0 (settings, pr, gitrepo, wintrap, cli Roles|PRGate|LanePayload|Validate|PR|Forge, tui Settings with -race; role Land|Prompts|EveryInstalled|Forge); lane, shipped, release and core/role whole in round 1, their sources untouched since; scratch boards in rounds 1-3: each kind of CI file, forge and origin gives the mode the help names, wrong value exits 2, read-only .jaira exits 1 with the file unchanged, two writers leave one whole value. whole suite: not run yet. Not tried: a real pull request on a forge (gh and glab are stubs)"
+hunt-verdict: "pass: bughunt done at 42b0d2644, 0 change, 2 pre-existing, filed as J27MD3; rounds 1-3: 9 change findings, all fixed"
+round: 5
+back-from: review
 back-by: lane
-back-count: 3
+back-count: 1
+review-verdict: "accept: all seven definition-of-done items hold in the code and no blocker found; one small fix-now edge in land.sh goes back first"
+review-round: 4
+review-check: "1. cd ~/projects/.worktrees/jaira-8tc0ra && go run ./cmd/jaira roles tests ci --limit 10m  -> the line starts with 'tests: ci' and says 'at most 10m per package here'  2. go run ./cmd/jaira roles pr-gate --merge upstream/master  -> as long as the branch has no pull request it refuses with 'has no open pull request'; with one, it says the CI is red (and names the test), has not ended, or lets the CI check pass  3. go run ./cmd/jaira, press S and go to 'Tests in the lanes'  -> the row shows ci; enter steps it to all, affected and back to ci  4. git checkout .jaira/tests  -> the board is back on affected"
+review-verdict-gaps: |-
+  note: edge: fix-now: core/role/builtin/jaira-teamlead/scripts/land.sh:197 - class: a merge line handed out without the checked commit. When gh refuses the merge because somebody pushed meanwhile, land.sh prints $mergeline without --match-head-commit, so pasting it merges the commit no CI has judged; line 189 has the flag, and the release note says the line carries it. Fix: put --match-head-commit and the head into the printed line here too, and assert it in core/role/land_test.go for a refused merge
+  note: limit: the gate trusts any CI that runs on pull_request; whether it holds the whole suite jaira cannot tell, and docs/COMMANDS.md says so
+  note: limit: a change the workflow skips by paths-ignore ends in ci_none and a person merges it on the forge; the message says so
+  note: elsewhere: core/pr/forge.go:71 reads the forge from the whole URL instead of the host, and core/pr/pr.go:192 loses glab's error text; both there before this change, filed as J27MD3
+stop-after-fix: "true"
 ---
 
 # Tests-Modus 'ci': die ganze Suite laeuft nur in der CI des Pull Requests
@@ -107,3 +120,16 @@ back-count: 3
 - **2026-12-28 19:38 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-28 19:38 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-28 19:38 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 19:38 · Sascha** — waiting: bug hunt round 4 (background agent) since 20:38
+- **2026-12-28 19:40 · Sascha** — bughunt: pre-existing: core/pr/forge.go:71 - class: namedBy looks for "github.com" and "gitlab" in the whole remote URL, so a repository path or a user name decides the forge instead of the host; examples: https://gitlab.com/mirror/github.com-tools.git is read as github, https://git.corp.com/tools/gitlab-sync.git and https://gitlab-bot:x@bitbucket.org/o/r.git as gitlab. Effect: gh is asked for a GitLab project, and with .jaira/tests ci the first one falls back to affected ("no workflow in .github/workflows") although .gitlab-ci.yml is there, so pr-gate --merge does not ask the CI. git config jaira.forge works around it; blame: 95dd519ed, c34455ddb (before the ticket), jaira pr took the same wrong forge before; ran: jaira roles forge --json and jaira roles tests --json with those origins
+- **2026-12-28 19:40 · Sascha** — bughunt: pre-existing: core/pr/pr.go:192 - class: classify keeps only the first line of the tool's stderr, and glab 1.114 starts every error with a banner line "ERROR", so the reason of any glab failure (404, no such host, refused) is lost; example: jaira roles pr-gate --merge master and jaira pr print only "jaira: pr: glab: ERROR", exit 1, for a project that glab answers with "404 Not Found". The gate still holds; only the message is empty; blame: 696778fc8, 907d80cdb (before the ticket); ran: jaira roles pr-gate --merge master with origin https://gitlab.com/mirror/tools.git, and glab repo view on the same URL
+- **2026-12-28 19:40 · Sascha** — hunt report: 2 findings, 0 change, 2 pre-existing, both as notes on 8TC0RA | read whole: core/pr/forge.go (new in the list), with its callers in core/pr; read as a diff since 26b269845: core/settings/settings_test.go docs/COMMANDS.md internal/cli/roles.go internal/cli/roles_tests.go internal/cli/roles_tests_test.go; the other listed files have no change since | not checked: gh and glab against a real forge while signed in, only their errors without a login
+- **2026-12-28 19:40 · Sascha** — bughunt: done at 42b0d2644 - 2 findings (0 change, 2 pre-existing) in 2 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: .jaira/lanes/optimize.md .jaira/lanes/review.md .jaira/lanes/testing.md core/gitrepo/named.go core/lane/builtin/26-optimize.md core/lane/builtin/27-testing.md core/lane/builtin/40-review.md core/pr/failed.go core/pr/failed_test.go core/pr/forge.go core/pr/gitlab.go core/release/notes/8TC0RA.md core/role/builtin/jaira-dispatcher/SKILL.md core/role/builtin/jaira-role-pr/SKILL.md core/role/builtin/jaira-role-signoff/SKILL.md core/role/builtin/jaira-role-tester/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-teamlead/scripts/land.sh core/role/builtin/jaira-worker/SKILL.md core/role/land_test.go core/role/testsrule_test.go core/settings/settings.go core/settings/settings_test.go core/settings/testsci.go core/shipped/lanes/optimize.c71146764fa923e2.md.gz core/shipped/lanes/review.cf56ab8f359384b4.md.gz core/shipped/lanes/testing.f8ad38aa71ad2b64.md.gz core/shipped/shipped.sha256 docs/COMMANDS.md internal/cli/flow.go internal/cli/roles.go internal/cli/roles_tests.go internal/cli/roles_tests_test.go internal/cli/testsrule_test.go internal/cli/validate.go internal/tui/settings.go internal/tui/settings_test.go
+- **2026-12-28 19:41 · Sascha** — testing: the two pre-existing findings of round 4 (forge read from the whole URL, glab's reason lost) are filed as J27MD3
+- **2026-12-28 19:41 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-28 19:41 · Sascha** — waiting: review (new agent in its own tab) since 20:41
+- **2026-12-28 19:44 · Sascha** — review: done at 42b0d2644
+- **2026-12-28 19:44 · Sascha** — review: fix-now: core/role/builtin/jaira-teamlead/scripts/land.sh:197 - the merge line printed after gh refused lacks --match-head-commit, so pasting it merges a commit no CI judged; print it with the flag and the head as line 189 does, assert it in core/role/land_test.go, and bring core/shipped/shipped.sha256 up to date
+- **2026-12-28 19:44 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-28 19:45 · Sascha** — fix-now closed: land.sh builds the merge line once, with --match-head-commit and the pushed head; both places print it. Set stop-after-fix=true for the lean round
+- **2026-12-28 19:45 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)

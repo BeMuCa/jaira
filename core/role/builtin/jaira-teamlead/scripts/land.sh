@@ -76,7 +76,6 @@ if [ "$(jaira json get isFork --default false <<<"$view")" = true ]; then
 else
   repo="$(jaira json get nameWithOwner <<<"$view")"
 fi
-mergeline="gh pr merge $pr --repo $repo --merge"
 
 prv="$(gh pr view "$pr" --repo "$repo" --json state,headRefName,baseRefName)" || die 2 "gh pr view $pr --repo $repo did not answer"
 [ "$(jaira json get state <<<"$prv")" = OPEN ] || die 2 "pull request #$pr is not open"
@@ -163,6 +162,11 @@ if [ "$(git rev-parse HEAD)" != "$origintip" ]; then
   fi
   sleep "${JAIRA_LAND_SETTLE:-30}"
 fi
+# Merge exactly the head the gate and CI judge, here and in the line a person
+# gets: a push to the branch meanwhile makes gh refuse instead of merging
+# commits nobody checked.
+head="$(git rev-parse HEAD)"
+mergeline="gh pr merge $pr --repo $repo --merge --match-head-commit $head"
 green=1
 gh pr checks "$pr" --repo "$repo" --watch --interval 30 >/dev/null || green=0
 
@@ -186,13 +190,11 @@ case "$gate" in
      # line would hand out a merge nobody checked.
      case "$reason" in no_forge|no_tool|not_signed_in) die 2 "pr-gate --merge did not answer: $why" ;; esac
      echo "land: #$pr is up to date with $base and green, but a person merges it — $why"
-     echo "$mergeline --match-head-commit $(git rev-parse HEAD)"
+     echo "$mergeline"
      exit 3 ;;
   *) die 2 "pr-gate --merge did not answer: $why" ;;
 esac
-# Merge exactly the head the gate and CI judged: a push to the branch while
-# this waited makes gh refuse instead of merging commits nobody checked.
-if ! gh pr merge "$pr" --repo "$repo" --merge --match-head-commit "$(git rev-parse HEAD)" >/dev/null; then
+if ! gh pr merge "$pr" --repo "$repo" --merge --match-head-commit "$head" >/dev/null; then
   echo "land: gh refused to merge #$pr (gh's reason above: the head moved, or the repository takes no merge commits) — a person merges it"
   echo "$mergeline"
   exit 1
