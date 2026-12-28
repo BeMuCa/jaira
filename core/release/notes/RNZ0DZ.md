@@ -1,0 +1,2 @@
+- Press Ctrl-C in a worker's tab on macOS again: since 0.8.3 a tab that `herdr-hc.sh` opened in the Herdr App ignored it there. Run `jaira update --roles` to get the fixed script, and open the tab anew.
+- On macOS, a call to the Herdr App no longer now and then takes the whole `JAIRA_HC_TIMEOUT` although `hc` answered at once, which could make opening a tab fail: `jaira update --roles` brings this fix too.

@@ -26,8 +26,9 @@ export const CHAT_QUESTION = 'chat_question';
 // was: the ids of their other names.
 export interface Person { id: string; name: string; was?: string[]; unread: number; talked: boolean }
 
-// A ticket or a milestone, one of the two, that a message names with @.
-export interface Ref { name: string; ticket?: string; milestone?: string; label: string }
+// A ticket, a milestone or a person (a Person's id), one of the three, that a
+// message names with @.
+export interface Ref { name: string; ticket?: string; milestone?: string; person?: string; label: string }
 export interface Line { out: boolean; from: string; at?: string; about?: string; text: string; refs?: Ref[] }
 
 // blocked: why nothing can be sent to them, and what they have to do about it.

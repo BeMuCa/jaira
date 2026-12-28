@@ -1763,6 +1763,8 @@ func (y *Syncer) Incoming() ([]Arrival, error) {
 	var out []Arrival
 	var entries []inbox.Entry
 	batch := time.Now().UTC().Format(time.RFC3339)
+	mentions := y.mentionsOf(isMine, inboxSeen, batch)
+	ticketSeen[mentionsSince] = mentions.since
 	owned := map[string]bool{}
 	titles := map[string]string{}
 	for _, id := range ids {
@@ -1811,6 +1813,9 @@ func (y *Syncer) Incoming() ([]Arrival, error) {
 		out = append(out, a)
 		if !baseline {
 			entries = append(entries, y.assignmentEntries(isMine, id, prev[id], content, sha, batch)...)
+			if prev[id] != sha {
+				entries = append(entries, mentions.in(id, prev[id], content)...)
+			}
 		}
 	}
 	// A ref that has vanished while a file for it is still here is unfinished
@@ -2525,6 +2530,7 @@ func (y *Syncer) Pull(id string, steal bool) (*Pulled, error) {
 		}
 		return nil, err
 	}
+	y.recordMentions(id, content)
 	y.noteSeen(id, sha)
 
 	if err := os.MkdirAll(y.Store.TicketsDir(), 0o755); err != nil {

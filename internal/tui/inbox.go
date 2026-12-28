@@ -374,6 +374,10 @@ func (m *Model) moveDrafts() {
 // keyChatTyping is a key while writing a message: enter sends, esc stops
 // writing and keeps what was written, and the rest is text.
 func (m *Model) keyChatTyping(k tea.KeyPressMsg, s string) tea.Cmd {
+	if m.keySuggest(s) {
+		return nil
+	}
+	defer m.typedOn()
 	switch s {
 	case "esc":
 		m.chatFocus, m.chatStatus = chatConversation, ""
@@ -462,10 +466,11 @@ func (m *Model) openMention() {
 	if m.chatMsgIdx < 0 || m.chatMsgIdx >= len(m.chatLines) {
 		return
 	}
-	refs := inbox.Refs(m.chatLines[m.chatMsgIdx].Text, m.allTickets, m.milestones)
+	text := m.chatLines[m.chatMsgIdx].Text
+	refs := onePerPerson(append(inbox.Refs(text, m.allTickets, m.milestones), m.peopleIn(text)...))
 	switch len(refs) {
 	case 0:
-		m.chatStatus = "this message points at no ticket or milestone"
+		m.chatStatus = "this message points at no ticket or milestone and at nobody to write to"
 	case 1:
 		m.openChatRef(refs[0])
 	default:
@@ -473,10 +478,14 @@ func (m *Model) openMention() {
 	}
 }
 
-// openChatRef opens a ticket's detail, from which esc comes back to Comms, or a
-// milestone in the roadmap.
+// openChatRef opens a ticket's detail, from which esc comes back to Comms, a
+// milestone in the roadmap, or the conversation with a person.
 func (m *Model) openChatRef(r inbox.Ref) {
 	m.chatRefs = nil
+	if r.Person != "" {
+		m.openChatPartner(r.Person)
+		return
+	}
 	if r.Milestone != "" {
 		m.openLayer()
 		m.openMilestoneDetail(r.Milestone)
@@ -673,6 +682,8 @@ func (m *Model) renderComms() string {
 		chat := m.renderChat(rows)
 		if m.chatRefs != nil {
 			chat = m.overChatRefs(chat, rows)
+		} else if list := m.suggestions(); len(list) > 0 {
+			chat = m.overSuggestions(chat, rows, list)
 		}
 		b.WriteString(chat + strings.Repeat("\n", max(0, rows-strings.Count(chat, "\n"))))
 		b.WriteString("\n" + m.chatComposer())
@@ -866,8 +877,10 @@ func (m *Model) chatHints() []string {
 	switch {
 	case m.chatRefs != nil:
 		return []string{"↑ ↓ pick", "enter open", "esc back"}
+	case len(m.suggestions()) > 0:
+		return []string{"↑ ↓ pick", "enter take", "esc close the list"}
 	case m.chatFocus == chatTyping:
-		return []string{"enter send", "esc stop writing"}
+		return []string{"enter send", "@ name somebody, a ticket, a milestone", "esc stop writing"}
 	case m.chatFocus == chatConversation:
 		return []string{"enter write", "m open @ mention", "↑ ↓ message", "esc back"}
 	}
@@ -949,7 +962,9 @@ func (m *Model) renderChat(rows int) string {
 		if !l.Out {
 			prefix = "  " + inbox.Clean(boardPeople.Load().Canonical(l.From)) + ": "
 		}
-		lines := strings.Split(wrap(inbox.Clean(l.Text), max(10, convW-lipgloss.Width(prefix)), lipgloss.Width(prefix)), "\n")
+		text := inbox.Clean(l.Text)
+		lines := strings.Split(wrap(text, max(10, convW-lipgloss.Width(prefix)), lipgloss.Width(prefix)), "\n")
+		markPeople(lines, text, m.peopleIn(l.Text))
 		lines[0] = prefix + lines[0]
 		msgs = append(msgs, lines)
 	}
@@ -985,18 +1000,28 @@ func (m *Model) renderChat(rows int) string {
 // overChatRefs draws the list m opens over the chat: one line per ticket or
 // milestone the message points at, the chosen one marked.
 func (m *Model) overChatRefs(chat string, rows int) string {
-	w := min(m.commsInner()-4, 60)
-	lines := []string{styLaneTitle.Render("open which?")}
+	labels := make([]string, len(m.chatRefs))
 	for i, r := range m.chatRefs {
-		if i == m.chatRefIdx {
-			lines = append(lines, stySelected.Render("▌ "+truncate(r.Label, w-2)))
+		labels[i] = r.Label
+	}
+	return m.overChatList(chat, rows, rows/2, "open which?", labels, m.chatRefIdx)
+}
+
+// overChatList draws a list over the chat, the chosen line marked: around the row
+// mid where it fits, else as near to it as it does.
+func (m *Model) overChatList(chat string, rows, mid int, title string, labels []string, chosen int) string {
+	w := min(m.commsInner()-4, 60)
+	lines := []string{styLaneTitle.Render(title)}
+	for i, label := range labels {
+		if i == chosen {
+			lines = append(lines, stySelected.Render("▌ "+truncate(label, w-2)))
 		} else {
-			lines = append(lines, "  "+truncate(r.Label, w-2))
+			lines = append(lines, "  "+truncate(label, w-2))
 		}
 	}
 	box := styModal.Render(strings.Join(lines, "\n"))
 	x := max(0, (m.commsInner()-lipgloss.Width(box))/2)
-	y := max(0, (rows-lipgloss.Height(box))/2)
+	y := max(0, min(mid-lipgloss.Height(box)/2, rows-lipgloss.Height(box)))
 	return lipgloss.NewCanvas(m.commsInner(), rows).Compose(
 		lipgloss.NewCompositor(
 			lipgloss.NewLayer(fitCanvas(chat, m.commsInner(), rows)),
