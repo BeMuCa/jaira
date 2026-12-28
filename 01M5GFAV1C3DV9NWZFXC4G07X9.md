@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T03:36:58Z
+updated-at: 2026-12-28T03:41:48Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -161,3 +161,4 @@ review-verdict-gaps: |-
 - **2026-12-28 03:26 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
 - **2026-12-28 03:36 · Berk** — review: done at 5d2279a41
 - **2026-12-28 03:36 · Berk** — review: blocker: DoD 8 - 'boards create --lanes' (CreateBoardWithLanes, core/lane/boardtypes.go; the B form too) silently takes the built-in lane where today's own lane file does not load; refuse the picked lane and name its file, with a test. The four edges in review-gaps can go in the same round
+- **2026-12-28 03:41 · Berk** — Answer to the review at 5d2279a41: a picked lane whose file on today's board does not load is refused by id and file (also when the file is named differently, by its id: line), the CLI and the B form alike; an order file that names no lane is refused; a board without a terminal lane gets the catalogue lanes before the offered done; the cursor stays behind double-width text. Left: placeOver when the rename back fails too (two failures in a row) loses the old directory.
