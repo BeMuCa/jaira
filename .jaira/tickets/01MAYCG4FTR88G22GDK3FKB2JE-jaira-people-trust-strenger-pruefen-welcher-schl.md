@@ -1,7 +1,7 @@
 ---
 id: 01MAYCG4FTR88G22GDK3FKB2JE
 title: "jaira people trust: strenger pruefen, welcher Schluessel als eigener Computer bestaetigt wird"
-status: critique
+status: done
 ready: true
 creator: alex
 assignee: alex
@@ -15,9 +15,21 @@ tags:
 blocked-by: []
 related:
   - 01MAS4JM1N0HVYHB4WJKSA3BER
-commits: []
+commits:
+  - ce833c37597aa97a276efff4c7436229b696c0a3
+  - d4e97a45026d2663af7bcfe0e9c35d0295e73322
+  - 7e5d2fc5351dac3ffe7d32d0d7207ccc8a4875ac
+  - cd9b27cf9714484b18f23680c0e949015670959b
+  - 641e4b26cf04fbf560ab4ee5a077a1282e8f0a13
+  - 4a1414af1f7d63ea16f7ead12fbf8e5e39b2ffdc
+  - 015806c8fd64fb5705b195ccc4ab5698287af46a
+  - c0c32563094744787e12f98fa50075fa410838bb
+  - 6a5c0edf8aeb7d3137bd921dbf6fa1f3c508dd3c
+  - 7c4999cdb169a584994febc34691e55f324f5e3d
+  - 46a07d914a8de521b7274114dba32d8b59f71a6c
+  - 8029974973af0135fca48e7c1cec60dd1dd86e44
 created-at: 2026-12-28T13:12:38Z
-updated-at: 2026-12-28T15:53:59Z
+updated-at: 2026-12-28T16:07:23Z
 claimed-by: NVV6MG-650024
 claimed-at: 2026-12-28T15:10:24Z
 updated-by: alex
@@ -25,22 +37,36 @@ outcome-what: "people trust nimmt einen eigenen Computer nur mit --own und nur a
 outcome-why: "Aliase und Kennungen auf der Zeile kann jeder schreiben, der pushen darf; eine gemerkte Zuordnung der Namen hatte immer neue Raender"
 outcome-resolves: "Ob eine Zeile die eigene ist, entscheidet nur noch, was dieser Computer selbst weiss"
 executed-by: opus-5-6 medium
-review-summary: "none"
-review-gaps: none
-test-verdict: "pass: affected tests at 46a07d914"
-hunt-verdict: "fail: bughunt at 46a07d914, 1 blocker (distrust leaves this computer's signature on a line under another name), 4 edges"
+review-summary: "Volles Review ueber den ganzen Zweig bis 802997497. Einen weiteren eigenen Computer bestaetigt man jetzt nur mit 'jaira people trust --own <Name> <Fingerabdruck>'; nur dann unterschreibt dieser Computer den Schluessel. Ohne den Schalter wird ein Schluessel auf der eigenen Zeile abgelehnt, ebenso --own auf einer fremden Zeile (Exit 3, nichts bestaetigt). Eigen ist eine Zeile, wenn sie so heisst, wie dieser Computer die Person selbst nennt (whoami --set, Name in git, ~/.jaira/identity); weitere Namen und die Kennung in der Liste zaehlen dafuer nicht. Vor der Unterschrift steht da, ob eine andere Person oder ein eigener Computer bestaetigt wird. Neu ist 'jaira people distrust <Fingerabdruck>': der Schluessel zaehlt nicht mehr als eigener, geht von der eigenen Zeile und aus 'jaira worker allow'. Schon geltende eigene Schluessel stehen einmal in Comms und 'jaira inbox'. Heisst die eigene Zeile anders als hier bekannt, sagen Comms, 'jaira inbox' und jeder Versand das mit dem Befehl; Nachrichten kommen trotzdem an."
+review-gaps: |-
+  note: edge: core/inbox/box.go (over, Settle) - der Hinweis own_line soll stehen bleiben, wenn ein Agent mit JAIRA_USER im selben Klon die Post holt; heute verschwindet er bis zum naechsten Abruf der Person und kommt dann als neu wieder; Weg: ihn in over fuer Agenten auslassen, Test dazu
+  note: edge: core/inbox/trust.go (keysOf, unseen) - auf einer Zeile mit dem Schluessel dieses Computers sollen weitere Schluessel auch dann auf eine Bestaetigung warten, wenn die Zeile anders heisst als hier bekannt
+  note: edge: core/inbox/trust.go (confirm, confirmOwn) - die Antwort von people trust --own soll einen Weg nennen, der hilft, wenn die eigene Zeile noch einen hier unbekannten Namen mit aelterem Schluessel hat; heute hilft: Name in ~/.jaira/identity eintragen oder people unalias
+  note: edge: core/inbox/trust.go (unheldText) - der Hinweistext soll auch stimmen, wenn die Person eine zweite, hier bekannte Zeile hat
+  note: edge: core/inbox/trust.go (keysOf) mit internal/cli/people.go - nach people distrust soll die Ausgabe sagen, dass der Schluessel auf der Zeile einer anderen Person dort neu zu bestaetigen ist (jaira people trust <Name> <Fingerabdruck>)
+  note: edge: core/inbox/trust.go (Disown) - people distrust soll einen Schluessel auch an der Unterschrift dieses Computers finden; bis dahin soll die Ablehnung (Exit 5) jaira whoami --set nennen
+  note: edge: core/inbox/trust.go (disown) - people distrust soll die eigenen Schluessel nennen, die nur ueber den zurueckgenommenen dazukamen, damit die Person sie auch prueft
+  note: limit: people distrust gilt fuer diesen Klon; auf den anderen eigenen Computern und in anderen Klonen fuehrt man es noch einmal aus, so sagen es Ausgabe, Hilfe und Release-Notiz
+test-verdict: "pass: at 802997497 internal/cli (messages, people, workers), core/inbox, core/remote, core/release, internal/wintrap; at 46a07d914 core/identity, core/refsync, internal/tui and core/role, which the last commit does not touch. Whole suite: not run, left to CI"
+hunt-verdict: "pass: bughunt at 802997497, no blocker, 2 edges left as notes"
 round: 12
 back-from: testing
 back-by: lane
 back-count: 2
-review-verdict: "accept: der Blocker des vorigen Reviews ist geschlossen, kein neuer gefunden; betroffene Tests gruen, die ganze Suite laeuft in der CI"
-review-round: 7
+review-verdict: "accept: alle sechs Punkte sind erfuellt und kein Blocker gefunden; gezielte Tests gruen (core/inbox, core/identity, core/remote, wintrap, der Rollen-Test und die people-, msg- und worker-allow-Tests in internal/cli). Die ganze Suite steht noch aus (CI)."
+review-round: 12
 review-verdict-gaps: |-
-  note: edge: core/inbox/trust.go:314 (disown): distrust soll auch die Schluessel nennen, die mit dem herausgenommenen zusammenhaengen
-  note: edge: core/inbox/trust.go:319 (disown): distrust soll in der Ausgabe nennen, unter welchen anderen Namen der Schluessel hier noch gemerkt ist
-  note: limit: known-keys.json: die neuen Felder erhaelt nur diese Version; jaira 0.8.4 im selben Klon schreibt sie nicht mit
-review-check: "1. cd ~/projects/.worktrees/jaira-fkb2je && go run ./cmd/jaira people trust <dein Name> - deine Schluessel erscheinen, einer mit \"this computer\"  2. go run ./cmd/jaira people trust <dein Name> <Fingerprint dieses Computers> - abgelehnt mit Exit 3, die Meldung nennt den Befehl mit --own  3. go run ./cmd/jaira people trust --own <Name eines Kollegen> <sein Fingerprint> - abgelehnt mit Exit 3, nichts bestaetigt  4. go run ./cmd/jaira people distrust <Fingerprint dieses Computers> - abgelehnt mit Exit 3  5. go run ./cmd/jaira inbox - gelten schon andere Computer als deine, stehen ihre Fingerprints dort genau einmal"
+  note: edge: core/inbox/box.go (over, Settle) - der Hinweis own_line soll stehen bleiben, wenn ein Agent mit JAIRA_USER im selben Klon die Post holt; heute verschwindet er bis zum naechsten Abruf der Person und kommt dann als neu wieder; Weg: ihn in over fuer Agenten auslassen, Test dazu
+  note: edge: core/inbox/trust.go (keysOf, unseen) - auf einer Zeile mit dem Schluessel dieses Computers sollen weitere Schluessel auch dann auf eine Bestaetigung warten, wenn die Zeile anders heisst als hier bekannt
+  note: edge: core/inbox/trust.go (confirm, confirmOwn) - die Antwort von people trust --own soll einen Weg nennen, der hilft, wenn die eigene Zeile noch einen hier unbekannten Namen mit aelterem Schluessel hat; heute hilft: Name in ~/.jaira/identity eintragen oder people unalias
+  note: edge: core/inbox/trust.go (unheldText) - der Hinweistext soll auch stimmen, wenn die Person eine zweite, hier bekannte Zeile hat
+  note: edge: core/inbox/trust.go (keysOf) mit internal/cli/people.go - nach people distrust soll die Ausgabe sagen, dass der Schluessel auf der Zeile einer anderen Person dort neu zu bestaetigen ist (jaira people trust <Name> <Fingerabdruck>)
+  note: edge: core/inbox/trust.go (Disown) - people distrust soll einen Schluessel auch an der Unterschrift dieses Computers finden; bis dahin soll die Ablehnung (Exit 5) jaira whoami --set nennen
+  note: edge: core/inbox/trust.go (disown) - people distrust soll die eigenen Schluessel nennen, die nur ueber den zurueckgenommenen dazukamen, damit die Person sie auch prueft
+  note: limit: people distrust gilt fuer diesen Klon; auf den anderen eigenen Computern und in anderen Klonen fuehrt man es noch einmal aus, so sagen es Ausgabe, Hilfe und Release-Notiz
+review-check: "1. cd ~/projects/.worktrees/jaira-fkb2je && go run ./cmd/jaira people trust \"$(jaira whoami --json | jaira json get identity)\"  - die Schluessel der eigenen Zeile erscheinen, der dieses Computers ist gekennzeichnet; seinen Fingerabdruck merken  2. go run ./cmd/jaira people trust <eigener Name> <Fingerabdruck>  - abgelehnt mit \"this line goes by your own name\", nichts wird bestaetigt, der Befehl mit --own steht dabei  3. go run ./cmd/jaira people trust --own <eigener Name> <Fingerabdruck>  - die erste Zeile sagt ANOTHER COMPUTER OF YOUR OWN  4. go run ./cmd/jaira people distrust <Fingerabdruck>  - abgelehnt mit \"that is the key of this computer\"  5. go run ./cmd/jaira inbox  - weitere eigene Schluessel stehen einmal mit Fingerabdruck da; heisst die eigene Zeile anders als hier bekannt, steht der Befehl jaira whoami --set dabei"
 question: ""
+given-back: 0 before round 12
 ---
 
 # jaira people trust: strenger pruefen, welcher Schluessel als eigener Computer bestaetigt wird
@@ -191,3 +217,17 @@ question: ""
 - **2026-12-28 15:52 · alex** — bughunt: done at 46a07d914 - 5 findings (5 change, 0 pre-existing) in 4 modules, follow-up hunt since 7c4999cdb; concurrency, error paths, input, permissions checked; files: README.md core/identity/held_test.go core/identity/identity.go core/inbox/box.go core/inbox/box_test.go core/inbox/chat.go core/inbox/control.go core/inbox/inbox.go core/inbox/keys.go core/inbox/ownline_test.go core/inbox/rows.go core/inbox/trust.go core/inbox/trustmodel_test.go core/refsync/refsync.go core/release/notes/FKB2JE.md core/remote/remote.go core/remote/remote_test.go core/role/builtin/jaira-teamlead/SKILL.md core/role/remoteworker_test.go core/shipped/shipped.sha256 docs/COMMANDS.md docs/adr/0080-sync-messages-are-encrypted-and-signed.md docs/adr/0081-sync-workers-on-another-computer-over-signed-commands.md internal/cli/msg.go internal/cli/msg_test.go internal/cli/people.go internal/cli/web_messages.go internal/cli/workers_overview.go internal/cli/workers_remote.go internal/cli/workers_remote_test.go internal/tui/inbox.go
 - **2026-12-28 15:53 · alex** — Runde nach der sechsten Jagd: people distrust nimmt die Unterschrift dieses Computers von jeder Zeile und nennt die Zeile, auf der der Schluessel noch steht, mit dem Weg; ein abgelehnter Schluessel zaehlt ueber keine Unterschrift mehr. Die drei uebrigen Kanten der Jagd (N3-N5) fuehren weder zu einer falschen Unterschrift noch zu einer verlorenen Nachricht und bleiben Notizen: der erste Schluessel neben dem dieses Computers auf einer Zeile unter anderem Namen; --own neben einem weiteren, hier unbekannten Namen mit altem Schluessel; der Hinweistext bei zwei eigenen Zeilen.
 - **2026-12-28 15:53 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 15:54 · alex** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 15:54 · alex** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 15:54 · alex** — waiting: affected tests and bug hunt of the last change (subagent) since 15:54
+- **2026-12-28 15:57 · alex** — bughunt: change: core/inbox/trust.go:244 (keysOf) with internal/cli/people.go:376 - class: the user's word that a key is of no computer of theirs should be about their own lines only; to correct: on another person's line the key should keep the standing it has there, or the answer of people distrust should say that it has to be confirmed for that person (jaira people trust <name> <fingerprint>); edge, no blocker: messages wait and open after that command; ran: package test in core/inbox (right with the condition of 46a07d914); details: ~/.cache/jaira-security/FKB2JE-hunt7.md (local), O1
+- **2026-12-28 15:57 · alex** — bughunt: change: core/inbox/trust.go:823-833 (Disown) with internal/cli/people.go:364 - class: people distrust should also find a key by this computer's own signature on the list, whatever this clone has recorded; example: a second clone, line under a name not held; there it refuses with exit 5, and the hint should name jaira whoami --set, which works; edge, no blocker: an honest refusal, no new signature; the lookup is the same at 46a07d914; ran: package test in core/inbox; details: ~/.cache/jaira-security/FKB2JE-hunt7.md (local), O2
+- **2026-12-28 15:57 · alex** — hunt report: 2 findings, both change, both edges, no blocker, notes on FKB2JE; details local in ~/.cache/jaira-security/FKB2JE-hunt7.md | read as a diff since 46a07d914 with the functions around it: core/inbox/trust.go, ownline_test.go, internal/cli/people.go, docs/COMMANDS.md; core/inbox/box.go and core/people/store.go for the call paths; no new file on the list | not checked: two real clones end to end, Windows, the command output by running it (read only), the full suite; the ticket notes were seen, so the hunt was not blind
+- **2026-12-28 15:57 · alex** — bughunt: done at 802997497 - 2 findings (2 change, 0 pre-existing) in 2 modules, follow-up hunt since 46a07d914; concurrency, error paths, input, permissions checked; files: README.md core/identity/held_test.go core/identity/identity.go core/inbox/box.go core/inbox/box_test.go core/inbox/chat.go core/inbox/control.go core/inbox/inbox.go core/inbox/keys.go core/inbox/ownline_test.go core/inbox/rows.go core/inbox/trust.go core/inbox/trustmodel_test.go core/refsync/refsync.go core/release/notes/FKB2JE.md core/remote/remote.go core/remote/remote_test.go core/role/builtin/jaira-teamlead/SKILL.md core/role/remoteworker_test.go core/shipped/shipped.sha256 docs/COMMANDS.md docs/adr/0080-sync-messages-are-encrypted-and-signed.md docs/adr/0081-sync-workers-on-another-computer-over-signed-commands.md internal/cli/msg.go internal/cli/msg_test.go internal/cli/people.go internal/cli/web_messages.go internal/cli/workers_overview.go internal/cli/workers_remote.go internal/cli/workers_remote_test.go internal/tui/inbox.go
+- **2026-12-28 15:59 · alex** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-28 15:59 · alex** — waiting: fresh review (subagent) since 15:59
+- **2026-12-28 16:04 · alex** — review: kein Blocker, sieben Edges als Notiz (eine neu: der Hinweis own_line bei einem Abruf durch einen Agenten), kein fix-now nach der Regel des Teamleads. Einzelheiten: ~/.cache/jaira-security/FKB2JE-review7.md (lokal)
+- **2026-12-28 16:04 · alex** — review: done at 802997497
+- **2026-12-28 16:05 · alex** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-28 16:06 · alex** — report: people trust nimmt einen eigenen Computer nur mit --own und nur auf der Zeile, die so heisst, wie dieser Computer die Person selbst nennt; people distrust nimmt ihn zurueck; stimmt der Name nicht, sagen Comms, jaira inbox und jeder Versand den Befehl | signoff, context 228k of 1000k, cache warm 60 min | offen: Annahme durch eine Person; 8 Notizen des Reviews, kein Blocker; ganze Suite nicht gelaufen (CI); nichts gepusht, die Ticketdatei ist im Worktree geaendert und nicht committet
+- **2026-12-28 16:07 · alex** — Accepted from signoff: Alex 2026-12-26 im Chat: 'можешь все принять и сделать следующий релиз'. Vom Teamlead ausgefuehrt, mit --force.
