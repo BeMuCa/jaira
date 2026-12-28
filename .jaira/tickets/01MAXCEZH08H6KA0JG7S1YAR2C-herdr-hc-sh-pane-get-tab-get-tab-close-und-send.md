@@ -20,7 +20,7 @@ related: []
 follows: 01MAX9P81P159JBG61QDQM2BFC
 commits: []
 created-at: 2026-12-28T03:52:45Z
-updated-at: 2026-12-28T05:37:02Z
+updated-at: 2026-12-28T05:46:51Z
 assignee: alex
 assigned-by: alex
 updated-by: alex
@@ -31,13 +31,13 @@ outcome-what: "herdr-hc.sh calls hc only through bounded(): tab get, tab close, 
 outcome-why: "A terminal that did not answer hung these calls without end, and reap.sh and close-tab.sh with them."
 outcome-resolves: "DoD 1: TestHerdrHcCutsOffAnHcThatDoesNotAnswer, one case per command. DoD 2: its once cases count the hc calls. Hunt findings 1 and 3: TestHerdrHcPassesOnWhatHcSaidLast; finding 2 (unfinished draft) is named in the message and left as an edge."
 review-summary: none
-review-gaps: "Nothing removed. Looked at: once() (three callers, kept), the half budget for the label query (keeps hc run alive, kept), trap - INT QUIT beside the subshell (this bash resets the signals in an explicit subshell anyway; kept because it says why, one line), script setup repeated in the role tests (house pattern, kept)."
+review-gaps: "Round 2: nothing removed in the fix; the temp file and the trap of tab close went with the fix itself. Round 1 kept: once() (three callers), the half budget for the label query, trap - INT QUIT, the script setup repeated in the role tests (house pattern)."
 test-verdict: "pass: herdr-hc, server, wintrap and shipped tests green (rc 0); real hc round trip, mute hc cut off after 5.1 s with 137, missing hc 127, two senders at once both arrived; whole suite not run (tests: affected)"
-hunt-verdict: "fail: bughunt done at 5afdefde1, tab close loses hc's not_found (blocker), 2 smaller change findings"
-round: 2
+hunt-verdict: "fail: bughunt done at 1bd79ebd8, 2 change findings in the retry loop of tab close (a late mute try hides not_found; up to 2 s over the limit)"
+round: 3
 back-from: testing
 back-by: lane
-back-count: 1
+back-count: 2
 ---
 
 # herdr-hc.sh: pane get, tab get, tab close und send haengen ohne Zeitlimit, wenn hc nicht antwortet
@@ -75,3 +75,14 @@ back-count: 1
 - **2026-12-28 05:31 · alex** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-28 05:36 · alex** — Why no EXIT trap around bounded() in tab close: a watchdog ended right after its fork runs the inherited trap and deletes the file (4 of 45 parallel runs lost not_found, 0 of 45 now). That window cannot be stretched by a delay, so the test looks for the trap itself. The draft finding stays: the limit is what the DoD asks for; the message now names the draft.
 - **2026-12-28 05:37 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 05:37 · alex** — critique round 2: read only the fix. The second 'full TMPDIR' message in tab create is needed: its $err lies in the same full folder. Nothing else.
+- **2026-12-28 05:37 · alex** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 05:37 · alex** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 05:37 · alex** — waiting: second bug hunt over 5afdefde1..1bd79ebd8 (background agent) since 05:37
+- **2026-12-28 05:42 · alex** — bughunt: change: blocker: core/role/builtin/jaira-dispatcher/scripts/herdr-hc.sh:200 - class: a last try cut off at the deadline (137) still overwrites a real refusal hc gave before; only 124 (not asked) is kept out. Example: hc rm says not_found on tries 1-4, the fifth starts with 1 s left and takes 1.3 s: stderr is 'hc rm gave no answer before the 5s were up', not_found is lost, so worker.go Stop reports an error for a tab that is gone. Narrow: hc has to need more than 1 s on the last try (loaded machine, mute terminal); 100 parallel 'tab close' with a fast hc at load 17 all kept not_found. ran: fake hc slow from try 4, 5 or 6: lost 3 of 3; script before the ticket 0 of 3
+- **2026-12-28 05:42 · alex** — bughunt: change: blocker: core/role/builtin/jaira-dispatcher/scripts/herdr-hc.sh:201 (with 48-51) - class: a call that asks hc several times can end up to 2 s after JAIRA_HC_TIMEOUT, not 1: SECONDS counts whole seconds, so with less than 1 s really left bounded still hands out a full one. The fix dropped the 'stop at 1 s left' check of tab close, which had kept it lower. Example: hc rm refuses for 4.2 s, then goes mute: 'tab close' ends after 7.25-7.37 s with a limit of 5 (at most 6 allowed); 5afdefde1 took 6.24-6.36 s. Blocker only as a missed '+1 s' of the definition of done; the harm itself is one second. Same arithmetic, by reading only: the loops of 'tab list' (older than this ticket) and 'tab create'. ran: fake hc, start right after a full second, 5 of 5 each, load 17
+- **2026-12-28 05:42 · alex** — hunt report: 2 findings, both change and blocker, as notes on 1YAR2C; both sit in the retry loop of 'tab close' | read as a diff since 5afdefde1: herdr-hc.sh, role_test.go, shipped.sha256 (its sum matches the script); release note unchanged; callers looked at: worker.go Call and Stop | not checked: Go tests not run (testing lane), macOS bash 3.2, Git Bash, the real hc; full TMPDIR probed with a fake hc for six commands, each now says so; not a blind hunt: the hunter had opened the whole ticket with 'jaira show' before reading the role
+- **2026-12-28 05:42 · alex** — bughunt: done at 1bd79ebd8 - 2 findings (2 change, 0 pre-existing) in 4 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/1YAR2C.md core/role/builtin/jaira-dispatcher/scripts/herdr-hc.sh core/role/role_test.go core/shipped/shipped.sha256
+- **2026-12-28 05:43 · alex** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-28 05:46 · alex** — decided round 3: 'tab close' stops at the first not_found instead of guarding which refusal wins - a terminal that is gone needs no second try (it also ends the old 5 s wait on a closed tab; exit stays 1). Budget: end = SECONDS + secs, the +1 is gone. Price: now and then the budget is up to 1 s shorter than secs. Sub-second clocks were ruled out: EPOCHREALTIME needs bash 5, macOS has 3.2.
+- **2026-12-28 05:46 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)

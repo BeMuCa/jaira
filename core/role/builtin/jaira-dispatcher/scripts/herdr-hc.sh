@@ -34,9 +34,10 @@ js() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'; }
 # pipes: what a killed hc left running would hold those open, and the caller
 # would wait for it all the same. trap -: bash starts a background command with
 # Ctrl-C ignored, and a program hc starts would inherit that.
-# 10#: $(( )) reads a leading 0 as octal, and 08 is no number there. The +1:
-# SECONDS counts whole seconds, and without it the budget fell up to a second
-# short of secs; one hc still waits no longer than secs, the call at most secs+1.
+# 10#: $(( )) reads a leading 0 as octal, and 08 is no number there.
+# SECONDS counts whole seconds: an hc started late in one still gets that whole
+# second, so the call ends at most at secs+1. Now and then the budget is up to a
+# second short of secs instead.
 secs="${JAIRA_HC_TIMEOUT:-5}"
 case "$secs" in
   ''|*[!0-9]*) secs=0 ;;
@@ -45,7 +46,7 @@ esac
 if [ "$secs" -eq 0 ]; then
   echo "herdr-hc.sh: JAIRA_HC_TIMEOUT must be seconds above 0, not '${JAIRA_HC_TIMEOUT:-}'" >&2; exit 2
 fi
-end=$((SECONDS + secs + 1))
+end=$((SECONDS + secs))
 bounded() {
   local o e p w rc=0 left=$((end - SECONDS))
   [ "$left" -le "$secs" ] || left=$secs
@@ -188,9 +189,9 @@ case "$cmd" in
       "$(js "$1")" "$(js "$(labelof "$j" jaira.tab)")"
     ;;
   "tab close")
-    # Tried again while the program is still ending. hc's last refusal is the
-    # one shown, not that the time was up after it (124): worker.go reads
-    # not_found there as a closed tab. In a $( ), not in a file an EXIT trap
+    # Tried again while the program is still ending. not_found ends it: the tab
+    # is gone, and worker.go reads that word so. Of any other refusal the last is
+    # shown, not that the time was up after it (124). In a $( ), not in a file an EXIT trap
     # removes: bounded's watchdog, ended early, ran that trap too.
     said=""
     bounded kill "$1" >/dev/null 2>&1 || true
@@ -198,7 +199,8 @@ case "$cmd" in
       rc=0; now="$(bounded rm "$1" 2>&1 >/dev/null)" || rc=$?
       [ "$rc" != 0 ] || exit 0
       if [ "$rc" != 124 ] || [ -z "$said" ]; then said="$now"; fi
-      if [ "$rc" = 124 ] || [ "$n" = 6 ]; then break; fi
+      case "$now" in *'"not_found"'*) break ;; esac
+      if [ "$n" = 6 ] || [ $((end - SECONDS)) -le 1 ]; then break; fi
       sleep 1
     done
     printf '%s\n' "$said" >&2

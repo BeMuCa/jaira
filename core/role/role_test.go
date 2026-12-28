@@ -1260,7 +1260,9 @@ func TestHerdrHcPassesOnWhatHcSaidLast(t *testing.T) {
 		args                 []string
 	}{
 		{"watchdog ended early", refuse, `kill() { [ -z "$(trap -p EXIT)" ] || echo set >"$BASH_ENV.trap"; builtin kill "$@"; }`, `"not_found"`, []string{"tab", "close", "t1"}},
-		{"long pause", refuse, `sleep() { [ "$1" != 1 ] || set -- 5; command sleep "$@"; }`, `"not_found"`, []string{"tab", "close", "t1"}},
+		{"long pause", `echo '{"error":{"kind":"running"}}' >&2; exit 3`, `sleep() { [ "$1" != 1 ] || set -- 5; command sleep "$@"; }`, `"running"`, []string{"tab", "close", "t1"}},
+		// Mute from its second rm on: not_found is the answer, nobody asks again.
+		{"mute after not_found", `[ "$1" = rm ] || exit 0; [ ! -e "$0.asked" ] || exec sleep 9; : >"$0.asked"; ` + refuse, "", `"not_found"`, []string{"tab", "close", "t1"}},
 		{"silent pane get", "exit 1", "", "hc get failed without a word", []string{"pane", "get", "t1"}},
 		{"silent tab close", "exit 1", "", "hc rm failed without a word", []string{"tab", "close", "t1"}},
 		{"silent tab create", "exit 1", "", "hc run failed without a word", []string{"tab", "create"}},
@@ -1284,6 +1286,52 @@ func TestHerdrHcPassesOnWhatHcSaidLast(t *testing.T) {
 				t.Error("an EXIT trap was set while hc was called")
 			}
 		})
+	}
+}
+
+// The limit is the whole call's, however often it asks hc: no hc may be given
+// time past it. SECONDS counts whole seconds, so what counts is the second an hc
+// starts in plus the time it is given.
+func TestHerdrHcGivesNoHcTimePastTheLimit(t *testing.T) {
+	t.Parallel()
+	bash, err := exec.LookPath("bash")
+	if err != nil {
+		t.Skipf("no bash on this machine: %v", err)
+	}
+	path := jairaPath(t)
+	bin := t.TempDir()
+	env, given := filepath.Join(bin, "log.sh"), filepath.Join(bin, "given")
+	for f, text := range map[string]string{
+		filepath.Join(bin, "hc"): "#!/bin/sh\necho '{\"error\":{\"kind\":\"running\"}}' >&2; exit 3\n",
+		// Only the watchdog sleeps in a subshell; the pause between tries does not.
+		env: `sleep() { [ "$BASH_SUBSHELL" = 0 ] || echo "$SECONDS $1" >>'` + given + `'; command sleep "$@"; }` + "\n",
+	} {
+		if err := os.WriteFile(f, []byte(text), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const timeout = 5
+	cmd := exec.Command(bash, filepath.Join("builtin", "jaira-dispatcher", "scripts", "herdr-hc.sh"), "tab", "close", "t1")
+	cmd.Env = append(os.Environ(), "HC_TERMINAL_ID=", "HC_BIN=", "JAIRA_HC_TIMEOUT="+strconv.Itoa(timeout), "BASH_ENV="+env, "PATH="+bin+string(os.PathListSeparator)+path)
+	if out, err := cmd.CombinedOutput(); err == nil {
+		t.Fatalf("a refused tab close passed: %s", out)
+	}
+	b, _ := os.ReadFile(given)
+	past := 0
+	for _, line := range strings.Split(strings.TrimSpace(string(b)), "\n") {
+		at, left, _ := strings.Cut(line, " ")
+		a, err1 := strconv.Atoi(at)
+		l, err2 := strconv.Atoi(left)
+		if err1 != nil || err2 != nil {
+			t.Fatalf("no hc call was seen: %q", b)
+		}
+		if a+l > timeout {
+			past++
+		}
+	}
+	// One may be off: a second can pass between the sum and the sleep.
+	if past > 1 {
+		t.Errorf("%d hc calls were given time past %d s (second, time given):\n%s", past, timeout, b)
 	}
 }
 
