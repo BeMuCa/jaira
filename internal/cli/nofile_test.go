@@ -123,3 +123,20 @@ func TestClaimAndPullLeaveSomebodyElsesTicketTheirs(t *testing.T) {
 		t.Errorf("after the pull: assignee %q", r.Assignee)
 	}
 }
+
+// A handover commits and pushes the branch, so a ticket that takes no write is
+// refused before that.
+func TestAHandoverOfARejectedTicketPushesNothing(t *testing.T) {
+	t.Setenv("JAIRA_USER", "ada")
+	clone := cloneWithRemotes(t, "origin")
+	h := ticketIn(t, clone, "rejected")
+	gitRun(t, clone, "commit", "--quiet", "--allow-empty", "-m", "start")
+	gitRun(t, clone, "checkout", "--quiet", "-b", "feat/x")
+	mustCLI(t, clone, "reject", h, "--why", "no", "--force")
+	if out, err := runCLI(t, clone, "handover", h, "grace"); !errors.Is(err, ticket.ErrRejected) {
+		t.Errorf("the handover was not refused as rejected: %v\n%s", err, out)
+	}
+	if out := gitOut(t, clone, "ls-remote", "--heads", "origin", "feat/x"); out != "" {
+		t.Errorf("the branch was pushed: %s", out)
+	}
+}

@@ -2,6 +2,7 @@ package refsync_test
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"strings"
 	"sync"
@@ -218,6 +219,93 @@ func TestFilingATicketTakesTheRefsState(t *testing.T) {
 			}
 			if !strings.Contains(onRemote(t, remote, id), "final") {
 				t.Error("the ref lost its state")
+			}
+		})
+	}
+}
+
+// Filing and a write at the same moment: the write is in the filed copy, or it
+// is refused, never told as done and gone.
+func TestAWriteBesideAFilingIsNeverLost(t *testing.T) {
+	file := map[string]func(s *ticket.Store, id string) (string, error){
+		"archive": (*ticket.Store).Archive,
+		"logbook": func(s *ticket.Store, id string) (string, error) { return s.Logbook(id, "x-20261228") },
+	}
+	for name, away := range file {
+		for _, withFile := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s, file %v", name, withFile), func(t *testing.T) {
+				for range 5 {
+					trees := refOnly
+					if withFile {
+						trees = wiredTrees
+					}
+					main, wt, id, remote := trees(t)
+					var wrote, filed error
+					var dst string
+					var wg sync.WaitGroup
+					wg.Add(2)
+					go func() {
+						defer wg.Done()
+						_, wrote = main.store.Mutate(id, func(tk *ticket.Ticket) error {
+							return tk.Doc().SetScalar(ticket.FieldGoal, "beside")
+						})
+					}()
+					go func() { defer wg.Done(); dst, filed = away(wt.store, id) }()
+					wg.Wait()
+					if filed != nil {
+						t.Fatal(filed)
+					}
+					if _, _, err := wt.syncer.FlushAll(); err != nil {
+						t.Fatal(err)
+					}
+					b, err := os.ReadFile(dst)
+					if err != nil {
+						t.Fatal(err)
+					}
+					// Written after the filing, from the other tree, it is on the ref.
+					if wrote == nil && !strings.Contains(string(b), "beside") && !strings.Contains(onRemote(t, remote, id), "beside") {
+						t.Fatal("the write is gone")
+					}
+				}
+			})
+		}
+	}
+}
+
+// The other tree wrote on top of a write waiting here and sent both. The entry
+// here still waits, so the board shows the file; what is filed, deleted or judged
+// is the ref's state all the same.
+func TestAFileWithASentWriteIsNotFiledOverTheRef(t *testing.T) {
+	for name, away := range map[string]func(s *ticket.Store, id string) (string, error){
+		"archive": (*ticket.Store).Archive,
+		"logbook": func(s *ticket.Store, id string) (string, error) { return s.Logbook(id, "x-20261228") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			main, wt, id, remote := wiredTrees(t)
+			online := goOffline(t, wt, remote)
+			setGoal(t, wt, id, "waits here")
+			online()
+			if _, err := main.store.Mutate(id, func(tk *ticket.Ticket) error {
+				return tk.Doc().SetScalar(ticket.FieldContext, "on top")
+			}); err != nil {
+				t.Fatal(err)
+			}
+			flushSent(t, main)
+			if got, err := wt.store.Writable(id); err != nil || got.Context != "on top" {
+				t.Fatalf("a move would be judged by the old file: %+v, %v", got, err)
+			}
+			dst, err := away(wt.store, id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if b, err := os.ReadFile(dst); err != nil || !strings.Contains(string(b), "on top") {
+				t.Errorf("the old file was filed: %v\n%s", err, b)
+			}
+			if _, err := wt.syncer.Flush(); err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(onRemote(t, remote, id), "on top") {
+				t.Error("the other tree's write is gone from the remote")
 			}
 		})
 	}

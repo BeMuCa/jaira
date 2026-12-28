@@ -45,7 +45,9 @@ branch a person can take over.`,
 					"a handover pushes the branch and writes the ticket to its ref, and this board has no remote: %v", err)
 			}
 			id := resolveID(s, args[0])
-			if _, err := s.Load(id); err != nil {
+			// Before the commit and the push below: neither is of any use on a
+			// ticket that then takes no write.
+			if _, err := s.Writable(id); err != nil {
 				return err
 			}
 			who := peopleList().Canonical(args[1])

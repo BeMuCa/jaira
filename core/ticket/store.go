@@ -272,25 +272,81 @@ func (s *Store) writeBase(id string, file *Ticket) (*Ticket, error) {
 	if r := t.Rejected; r.Kind != "" {
 		return nil, fmt.Errorf("%s: %w (%s by %s: %s)", Handle(id), ErrRejected, r.Kind, r.By, r.Why)
 	}
-	t.RefOnly = file == nil
 	if file != nil {
 		t.Path = file.Path
 	}
 	return t, nil
 }
 
-// CheckWritable refuses a ticket no write may go to, before anything is judged
-// by it. t is what Load gave.
-func (s *Store) CheckWritable(t *Ticket) error {
-	if err := s.LeftBehind(t); err != nil {
-		return err
+// hold locks a ticket and reads the state a write of it is made on: the file
+// here, or what the ref says where there is no file (RefOnly) or an older one
+// (BehindRef). file is the file here as it is, nil without one.
+//
+// Whatever changes a ticket or takes it off the board reads it here. Read before
+// the lock, it could be a state somebody has written past, and what they wrote
+// would be gone.
+func (s *Store) hold(idOrPrefix string) (t, file *Ticket, unlock func(), err error) {
+	var id string
+	path, err := s.resolve(idOrPrefix)
+	if err == nil {
+		id = IDFromFilename(filepath.Base(path))
+	} else if x, ok := s.fromSource(idOrPrefix); ok && errors.Is(err, ErrNotFound) {
+		id = x.ID
+	} else {
+		return nil, nil, nil, err
 	}
-	file := t
-	if t.RefOnly || t.BehindRef {
-		file = nil
+	release, err := s.LockTicket(id)
+	if err != nil {
+		return nil, nil, nil, err
 	}
-	_, err := s.writeBase(t.ID, file)
-	return err
+	defer func() {
+		if err != nil {
+			release()
+		}
+	}()
+	if path == "" {
+		// Pulled or filed here while this waited for the lock.
+		if path, err = s.resolve(id); errors.Is(err, ErrNotFound) {
+			if _, ok := s.fromSource(id); !ok {
+				return nil, nil, nil, err
+			}
+		} else if err != nil {
+			return nil, nil, nil, err
+		}
+	}
+	if path != "" {
+		if file, err = loadFile(path); err != nil {
+			return nil, nil, nil, err
+		}
+		if err = s.LeftBehind(file); err != nil {
+			return nil, nil, nil, err
+		}
+		id = file.ID
+	}
+	if t, err = s.writeBase(id, file); err != nil {
+		return nil, nil, nil, err
+	}
+	switch {
+	case t != nil:
+		t.RefOnly, t.BehindRef = file == nil, file != nil
+	case file != nil:
+		t = file
+	default:
+		err = fmt.Errorf("%w: %s", ErrNotFound, idOrPrefix)
+		return nil, nil, nil, err
+	}
+	return t, file, release, nil
+}
+
+// Writable is the state a write of the ticket would be made on now, or why there
+// can be none. A caller that judges a ticket before it writes judges this.
+func (s *Store) Writable(idOrPrefix string) (*Ticket, error) {
+	t, _, unlock, err := s.hold(idOrPrefix)
+	if err != nil {
+		return nil, err
+	}
+	unlock()
+	return t, nil
 }
 
 // LaneRecorder is what a Recorder implements when it wants to hear that a
@@ -481,13 +537,11 @@ func (s *Store) MilestonesDir() string { return filepath.Join(s.dir(), Milestone
 // The file is moved, never removed. Restoring is moving it back, which is why
 // this returns the destination rather than swallowing it.
 func (s *Store) Archive(id string) (string, error) {
-	t, err := s.Load(id)
+	t, file, unlock, err := s.hold(id)
 	if err != nil {
 		return "", err
 	}
-	if err := s.CheckWritable(t); err != nil {
-		return "", err
-	}
+	defer unlock()
 	if err := os.MkdirAll(s.ArchiveDir(), 0o755); err != nil {
 		return "", err
 	}
@@ -495,12 +549,12 @@ func (s *Store) Archive(id string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return dst, s.fileAway(t, src, dst)
+	return dst, s.fileAway(t, file, src, dst)
 }
 
-// fileAway puts t, as Load gave it, into dst and takes src off the board: the
+// fileAway puts t, as hold gave it, into dst and takes src off the board: the
 // file itself where it is the ticket's newest state, the ref's state otherwise.
-func (s *Store) fileAway(t *Ticket, src, dst string) error {
+func (s *Store) fileAway(t, file *Ticket, src, dst string) error {
 	if !t.RefOnly && !t.BehindRef {
 		if err := os.Rename(src, dst); err != nil {
 			return err
@@ -508,7 +562,7 @@ func (s *Store) fileAway(t *Ticket, src, dst string) error {
 		return s.recordFiled(t.ID, dst)
 	}
 	if t.BehindRef {
-		if err := s.replacing(t.Path); err != nil {
+		if err := s.Recorder.(RefStore).Replacing(file); err != nil {
 			return err
 		}
 	}
@@ -521,19 +575,6 @@ func (s *Store) fileAway(t *Ticket, src, dst string) error {
 		}
 	}
 	return s.recordFiled(t.ID, dst)
-}
-
-// replacing tells the refs that the file at path gives way to their state.
-func (s *Store) replacing(path string) error {
-	refs, ok := s.Recorder.(RefStore)
-	if !ok {
-		return nil
-	}
-	file, err := loadFile(path)
-	if err != nil {
-		return err
-	}
-	return refs.Replacing(file)
 }
 
 // fileOf is the file t lies in and the name it is filed under. A link is
@@ -654,13 +695,11 @@ func StampRejection(t *Ticket, kind, why, by, duplicateOf string, now time.Time)
 // link alone would leave the ticket on disk but off the board. Both go, since a
 // half-deleted ticket is worse than either outcome.
 func (s *Store) Delete(id string) (string, error) {
-	t, err := s.Load(id)
+	t, _, unlock, err := s.hold(id)
 	if err != nil {
 		return "", err
 	}
-	if err := s.CheckWritable(t); err != nil {
-		return "", err
-	}
+	defer unlock()
 	if t.RefOnly {
 		return "", s.recordDelete(t.ID)
 	}
@@ -696,13 +735,11 @@ func (e *AfterDoneOpenError) Error() string {
 // into the same folder twice, which a caller should treat as a bug to look
 // into, not a state to paper over.
 func (s *Store) Logbook(id, folder string) (string, error) {
-	t, err := s.Load(id)
+	t, file, unlock, err := s.hold(id)
 	if err != nil {
 		return "", err
 	}
-	if err := s.CheckWritable(t); err != nil {
-		return "", err
-	}
+	defer unlock()
 	// Checked here, where every way off the board passes — logbook <id>,
 	// logbook --all, a doorway lane, a lane cap — so none of them can file
 	// away a ticket that still owes something after acceptance.
@@ -718,7 +755,7 @@ func (s *Store) Logbook(id, folder string) (string, error) {
 	if _, err := os.Stat(dst); err == nil {
 		return "", fmt.Errorf("%s already exists in %s", name, filepath.Join(LogbookSubdir, filepath.Base(folder)))
 	}
-	return dst, s.fileAway(t, src, dst)
+	return dst, s.fileAway(t, file, src, dst)
 }
 
 // LogbookMilestone moves a milestone's file off the board and into a dated
@@ -1970,44 +2007,13 @@ func (s *Store) Mutate(idOrPrefix string, fn func(*Ticket) error) (t *Ticket, er
 }
 
 func (s *Store) mutate(idOrPrefix string, fn func(*Ticket) error) (*Ticket, error) {
-	path, err := s.resolve(idOrPrefix)
-	var id string
-	if err == nil {
-		id = IDFromFilename(filepath.Base(path))
-	} else if t, ok := s.fromSource(idOrPrefix); ok && errors.Is(err, ErrNotFound) {
-		id = t.ID
-	} else {
-		return nil, err
-	}
-
-	unlock, err := s.LockTicket(id)
+	t, file, unlock, err := s.hold(idOrPrefix)
 	if err != nil {
 		return nil, err
 	}
 	defer unlock()
 
-	// Read inside the lock: the ticket may have changed between resolve and
-	// acquiring the lock.
-	var file *Ticket
-	if path != "" {
-		if file, err = loadFile(path); err != nil {
-			return nil, err
-		}
-		if err := s.LeftBehind(file); err != nil {
-			return nil, err
-		}
-		id = file.ID
-	}
-	t, err := s.writeBase(id, file)
-	if err != nil {
-		return nil, err
-	}
-	behind := t != nil && file != nil
-	if t == nil {
-		if t = file; t == nil {
-			return nil, fmt.Errorf("%w: %s", ErrNotFound, idOrPrefix)
-		}
-	}
+	id, path, behind := t.ID, t.Path, t.BehindRef
 	raw := t.doc.Bytes()
 	from := t.Status
 	before, _, _ := t.doc.Scalar(FieldAssignee)

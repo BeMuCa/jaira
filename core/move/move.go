@@ -116,8 +116,9 @@ func Move(s *ticket.Store, env gate.Env, id string, req Request) (*Result, error
 		}
 	}
 
-	// Before the gate: a ticket no write may go to has no gaps to list.
-	if err := s.CheckWritable(t); err != nil {
+	// The gate judges the state the move is written on, and a ticket no write may
+	// go to has no gaps to list.
+	if t, err = s.Writable(t.ID); err != nil {
 		return nil, err
 	}
 
