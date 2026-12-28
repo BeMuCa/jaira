@@ -16,8 +16,9 @@ for f in fs:
         if sid: break
     if sid: break
 if not sid:
-    # died before it began: start anew
-    if len(fs)<4: print('new'); sys.exit()
+    # died before it began: start anew. Only a process with an end line in `times` died by itself, the others were stopped
+    ended=sum(int(k)>(int(step[1]) if step else 0) for k in re.findall(r'^\S+ end (\d+)',open(R+'/times').read(),re.M))
+    if ended<4: print('new'); sys.exit()
     print('broken'); sys.exit()
 last=None; limit=None
 for l in open(fs[-1],errors='ignore'):

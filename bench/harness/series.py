@@ -4,7 +4,7 @@
      judge <task> <batch> <a|b> <cell>...   a blind judge, once all its cells are collected
 Never runs more agents at once than harness/agent-limit says (a cell counts AGENTS from its arm.env, a judge 1) and starts
 nothing below 2.5 GiB available memory. The limit file is read again before every start.
-Ctrl-C, SIGTERM or closing the terminal ends the jobs this queue started, agents included; the same command goes on later.
+Ctrl-C, SIGTERM or closing the terminal (without nohup) ends the jobs this queue started, agents included; the same command goes on later.
 Only one queue runs in a clone at a time."""
 import sys,os,re,signal,subprocess,time,threading,shutil,fcntl
 H=os.path.dirname(os.path.realpath(__file__)); ROOT=os.path.dirname(H); Q=os.path.realpath(sys.argv[1])
@@ -12,17 +12,22 @@ def log(*a):
     l=time.strftime('%FT%T ')+' '.join(map(str,a)); open(ROOT+'/runs/queue.log','a').write(l+'\n')
     try: print(l,flush=True)
     except OSError: pass     # nobody reads the output any more
-limit=lambda:int(open(H+'/agent-limit').read().split()[0])
+def limit():
+    try: limit.last=int(open(H+'/agent-limit').read().split()[0])
+    except (OSError,ValueError,IndexError): pass     # being edited just now: the last good number stays
+    return limit.last
+limit.last=0
 mem=lambda:int(next(l for l in open('/proc/meminfo') if l.startswith('MemAvailable')).split()[1])/1048576
 def jobs(): return [l.split('#')[0].split() for l in open(Q) if l.split('#')[0].strip()]
 cell=lambda j:'__'.join(j[:3])
 def done(j): return len(j)>3 and os.path.exists(f'{ROOT}/results/_judge/{j[1]}__{j[2]}__{j[3]}/scores.json') if j[0]=='judge' else os.path.exists(f'{ROOT}/results/{cell(j)}/summary.json')
 def ready(j): return j[0]!='judge' or all(os.path.exists(f'{ROOT}/results/{c}/summary.json') for c in j[4:])
-def weight(j):
-    if j[0]=='judge': return 1
-    env=dict(l.strip().split('=',1) for l in open(f'{ROOT}/arms/{j[0]}/arm.env') if '=' in l and not l.startswith('#'))
-    n=int(env['AGENTS'])
-    return max(n,limit()) if env.get('ALONE')=='1' else n     # ALONE=1: no other cell and no judge beside it
+def agents(j):
+    """how many agents a job needs, and whether nothing may run beside it (ALONE=1)"""
+    if j[0]=='judge': return 1,False
+    env=dict(l.split('#')[0].strip().split('=',1) for l in open(f'{ROOT}/arms/{j[0]}/arm.env') if '=' in l.split('#')[0])
+    return int(env['AGENTS']),env.get('ALONE')=='1'
+weight=lambda a:max(a[0],limit()) if a[1] else a[0]
 def problem(j):
     """why this job can never run, or None"""
     judge=j[0]=='judge'; name=r'[A-Za-z0-9.-]+'     # __ separates the parts of a run's name
@@ -30,7 +35,10 @@ def problem(j):
     if not judge and len(j)!=3: return 'must be: <arm> <set> <run>'
     if not all(re.fullmatch(name,x) for x in j[:3]): return 'names may hold letters, digits, dot and hyphen only'
     if not os.path.exists(f'{ROOT}/tasks/{j[1]}/task.md'): return f'no task set {j[1]}'
-    if not judge: return None if os.path.exists(f'{ROOT}/arms/{j[0]}/arm.env') else f'no arm {j[0]}'
+    if not judge:
+        try: agents(j); return
+        except OSError: return f'no arm {j[0]}'
+        except (KeyError,ValueError): return f'arms/{j[0]}/arm.env has no line AGENTS=<number>'
     for c in j[4:]:
         if not re.fullmatch(f'{name}__{re.escape(j[1])}__{name}',c): return f'{c} is not a run of the set {j[1]}'
         if os.path.exists(f'{ROOT}/results/{c}/summary.json') and not os.path.isdir(f'{ROOT}/runs/{c}/final'): return f'the code of {c} is not in runs/ on this computer, only its result'
@@ -65,7 +73,8 @@ os.makedirs(ROOT+'/runs',exist_ok=True); told=None
 lock=open(ROOT+'/runs/queue.lock','w')     # every step holds it too, so no queue starts while something of an earlier one still works
 try: fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
 except OSError: sys.exit('nothing started: another queue, or a step it left behind, is still running in this clone')
-for n in(signal.SIGINT,signal.SIGTERM,signal.SIGHUP): signal.signal(n,stop)
+for n in(signal.SIGINT,signal.SIGTERM,signal.SIGHUP):
+    if n!=signal.SIGHUP or signal.getsignal(n)!=signal.SIG_IGN: signal.signal(n,stop)     # nohup: closing the terminal is meant to change nothing
 while True:
     J=[j for j in jobs() if not done(j) and ' '.join(j) not in failed]
     if not J and not run: break
@@ -74,12 +83,12 @@ while True:
         k=' '.join(j)
         if k in run or not ready(j): continue
         if problem(j): failed.add(k); log('FAILED',k,problem(j)); continue
-        full=sum(weight(x.split()) for x in run)+weight(j)>limit()     # keep the order: a big one is not overtaken for ever
-        why=f'it needs {weight(j)} agents at once, harness/agent-limit allows {limit()}' if full and not run else None if full else short()
+        a=agents(j); full=sum(map(weight,list(run.values())))+weight(a)>limit()     # keep the order: a big one is not overtaken for ever
+        why=f'it needs {weight(a)} agents at once, harness/agent-limit allows {limit()}' if full and not run else None if full else short()
         if why and not told: log(f'waiting with {k}: {why}')
         told=why
         if full or why: break
-        log('start',k); t=threading.Thread(target=work,args=(j,)); run[k]=t; t.start(); started=True; time.sleep(20); break
+        log('start',k); t=threading.Thread(target=work,args=(j,)); run[k]=a; t.start(); started=True; time.sleep(20); break
     if not run and not started and J and all(not ready(j) for j in J): log('stuck: judges wait for cells that are not in the queue or failed'); break
     if not started: time.sleep(15)
 log('queue empty; failed:',sorted(failed) or 'none'); sys.exit(bool(failed))

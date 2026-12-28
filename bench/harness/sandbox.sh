@@ -2,7 +2,7 @@
 # usage: sandbox.sh <cell-dir> <command...>
 # Runs a command that sees only: the system, the cell's own home (as /home/dev), the Go toolchain, the claude binary, the Claude
 # login and - when <cell-dir>/with-jaira exists - the jaira binary. Hidden: the real home (other repos, personal CLAUDE.md, memory,
-# transcripts, skills, plugins, hooks, settings), this benchmark, /tmp, /mnt, host processes, GitHub.
+# transcripts, skills, plugins, hooks, settings), this benchmark, /tmp, /mnt, /run with its sockets, host processes, GitHub.
 # Stops when the benchmark is still visible inside, which happens when the clone lies outside the folders that are hidden.
 R=$(realpath "$1"); shift
 export R; . "$(dirname "$(realpath "$0")")/env.sh"
@@ -35,7 +35,8 @@ mount -t tmpfs tmpfs /home; mkdir -p $N; mount --bind $S/home $N; mkdir -p $N/.c
 mount --rbind $S/claude $N/.claude; mount --bind $S/cver $N/.local/share/claude/versions; mount --bind $S/go $N/sdk/go; mount -o remount,bind,ro $N/sdk/go
 ln -sfn $N/.local/share/claude/versions/$V $N/.local/bin/claude
 [ ! -e $S/jaira ] || cp --remove-destination $S/jaira $N/.local/bin/jaira
-cp /etc/resolv.conf $S/resolv; mount -t tmpfs tmpfs /mnt; mkdir -p /mnt/wsl; cp $S/resolv /mnt/wsl/resolv.conf; mount -t tmpfs tmpfs /tmp; chmod 1777 /tmp
+D=$(readlink -f /etc/resolv.conf); cp $D $S/resolv; mount -t tmpfs tmpfs /mnt; mount -t tmpfs tmpfs /run
+case $D in /mnt/*|/run/*) mkdir -p $(dirname $D); cp $S/resolv $D;; esac; mount -t tmpfs tmpfs /tmp; chmod 1777 /tmp
 for d in /srv /media /opt /root; do [ -d $d ] && mount -t tmpfs tmpfs $d; done
 umount -l $S; rmdir $S || true; mount -t tmpfs tmpfs /dev/shm
 [ ! -e $BENCH_ROOT/hidden ] || { echo "the hidden checks would be visible in the sandbox: put the clone below /home, /root, /opt, /srv, /mnt, /media or /tmp" >&2; exit 1; }

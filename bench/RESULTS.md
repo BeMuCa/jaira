@@ -6,6 +6,7 @@ How a grade is made: [GRADING.md](GRADING.md). What an arm is: `arms/<arm>/`, de
 - **exploratory**: a run on a public set. It shows a direction and proves nothing.
 - **confirmed**: a run on the held-back set, under the rule in GRADING.md.
 - **calibration**: a trial (its name has a letter). It never counts.
+- **gave-up**, **land-failed** beside the kind: the run did not reach its end; its grade is for what was there.
 - `-`: not graded, because no judge has read it or the set has no hidden checks.
 - Cost with `≥`: a process of this run was stopped or crashed, and what it cost is not known.
 - Lanes: in the order in which the tickets first reached them. `none` is the baseline, one agent without a board.

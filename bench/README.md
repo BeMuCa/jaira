@@ -64,7 +64,7 @@ adds up tokens, cost and time. Then blind judges grade the code.
 |---|---|
 | its copy of toolshed in `/home/dev/toolshed` | the hidden checks, the references, other runs, this repository |
 | its task or tickets | your home: other repositories, `CLAUDE.md`, memory, transcripts, skills, plugins, hooks, settings, MCP servers |
-| Go, git and the programs of the system | your `/tmp`, `/mnt`, other processes, the real host name |
+| Go, git and the programs of the system | your `/tmp`, `/mnt`, `/run` with its sockets (Docker, session), other processes, the real host name |
 | the `claude` binary and your Claude login | GitHub and the Go module proxy: their names lead nowhere |
 | on a board: the `jaira` binary and its shipped roles | web search and web fetch: switched off |
 
@@ -141,9 +141,9 @@ harness/report.py SD2                                    # grades, distance to t
 ```
 
 - Use a run number that is not in `results/` yet; a job whose result exists is skipped.
-- One queue runs in a clone at a time. Ctrl-C ends it and its agents; the same command
-  goes on later. What a stopped
-  agent had cost is not known: the run then shows its cost as `≥`. Do not stop a run
+- One queue runs in a clone at a time. Ctrl-C ends it and its agents, and so does closing
+  the terminal unless you started it with `nohup`; the same command goes on later. What a
+  stopped agent had cost is not known: the run then shows its cost as `≥`. Do not stop a run
   whose cost you want to compare. `runs/queue.log` says what happened.
 - `queues/sd2-exploration.txt` is the queue of the first exploration, as an example. Its
   baseline runs exist here only as results, so write a queue with numbers of your own.
