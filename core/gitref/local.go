@@ -124,25 +124,6 @@ func (r *Repo) refs(patterns ...string) ([][2]string, error) {
 	return refs, nil
 }
 
-// NewestHashes is ListHashes with the newest state here instead of the one the
-// remote has, in one git invocation. unsent names the tickets where the two are
-// not the same ref.
-func (r *Repo) NewestHashes() (hashes map[string]string, unsent map[string]bool, err error) {
-	refs, err := r.refs(Prefix, localPrefix)
-	if err != nil {
-		return nil, nil, err
-	}
-	hashes, unsent = map[string]string{}, map[string]bool{}
-	for _, ref := range refs {
-		if id, ok := strings.CutPrefix(ref[1], localPrefix); ok {
-			hashes[id], unsent[id] = ref[0], true
-		} else if id := strings.TrimPrefix(ref[1], Prefix); !unsent[id] {
-			hashes[id] = ref[0]
-		}
-	}
-	return hashes, unsent, nil
-}
-
 // ReadNewest returns the ticket file in its newest state here, and that state's
 // commit. ErrNoRef means there is no ref, or the newest state is a deletion.
 func (r *Repo) ReadNewest(id string) ([]byte, string, error) {
