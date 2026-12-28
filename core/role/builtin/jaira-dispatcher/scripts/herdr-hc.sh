@@ -51,7 +51,7 @@ if [ "$secs" -eq 0 ]; then
 fi
 end=$((SECONDS + secs))
 bounded() {
-  local o e p w rc=0 left=$((end - SECONDS))
+  local o e p w rc=0 t0=$SECONDS left=$((end - SECONDS))
   [ "$left" -le "$secs" ] || left=$secs
   if [ "$left" -le 0 ]; then
     echo "herdr-hc.sh: hc $1 not asked: the ${secs}s were up" >&2
@@ -72,8 +72,9 @@ bounded() {
   # Once hc has answered, the watchdog and its sleep go as one group. KILL:
   # server.sh's undo ignores TERM and everything it starts inherits so, and a
   # trap for another signal was at times missed by bash 3.2, which then sat out
-  # the limit. After 137 the watchdog is writing its message: it ends itself.
-  [ "$rc" = 137 ] || kill -KILL -- "-$w" 2>/dev/null || true
+  # the limit. After its own KILL (137, and the time is up) the watchdog is
+  # writing its message and ends itself; anybody else's KILL gives 137 too.
+  { [ "$rc" = 137 ] && [ $((SECONDS - t0)) -ge "$left" ]; } || kill -KILL -- "-$w" 2>/dev/null || true
   { wait "$w"; } 2>/dev/null || true
   # hc names every refusal. None at all: it could not write one, or crashed.
   if [ "$rc" != 0 ] && [ "$rc" != 137 ] && [ ! -s "$o" ] && [ ! -s "$e" ]; then
