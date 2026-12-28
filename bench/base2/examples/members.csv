@@ -1,0 +1,11 @@
+name,email,phone,tier,joined_on
+Ada Brandt,ada.brandt@example.org,030 5550101,plus,2023-04-15
+Bela Moreno,bela@example.org,030 5550102,basic,2023-05-02
+Carla Nowak,carla.nowak@example.org,030 5550103,basic,2023-09-21
+Dario Lund,dario@example.org,,staff,2023-04-01
+Elif Kaya,elif.kaya@example.org,030 5550105,plus,2024-01-13
+Frieda Oster,,030 5550106,basic,2024-03-08
+Goran Vukic,goran@example.org,030 5550107,basic,2024-06-29
+Hana Sato,hana.sato@example.org,030 5550108,plus,2024-11-05
+Ivo Peeters,ivo@example.org,030 5550109,basic,2025-02-18
+Jule Winter,jule.winter@example.org,030 5550110,staff,2025-03-01

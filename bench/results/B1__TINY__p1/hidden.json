@@ -1,0 +1,31 @@
+{
+ "build": true,
+ "build_all": true,
+ "vet": true,
+ "own_tests": {
+  "ok": true,
+  "failed": []
+ },
+ "own_tests_race": {
+  "ok": true,
+  "failed": []
+ },
+ "base": {
+  "init, exit codes and one process per data directory": "pass",
+  "items on the command line: add, show, edit, list, retire": "pass",
+  "item list of the API: filters, sort, pages with a cursor": "pass",
+  "tokens, roles and errors of the API": "pass",
+  "the desk refuses what its rules forbid": "pass",
+  "due day: loan days of the tier, moved to the next open day; two renewals": "pass",
+  "the fee at the return: days, late days, half cents, limit": "pass",
+  "web: login, lend and take back with the forms, CSRF": "pass",
+  "web: lists with search, sort and pages, item and member page": "pass",
+  "reports: overdue, revenue and usage as table, CSV and JSON": "pass",
+  "import of a correct file and of a file with a mistake": "pass",
+  "webhooks: subscribed events, signed, tried again after a failure": "pass",
+  "one reminder per overdue loan and day, from the reminder hour on": "pass",
+  "everything is there after restart, kill -9 and compact": "pass",
+  "an old journal loads, a torn last line is cut, a broken line is an error": "pass"
+ },
+ "task": null
+}

@@ -1,0 +1,9 @@
+{
+  "name": "Tool Library Lindenhof",
+  "timezone": "Europe/Berlin",
+  "listen": "127.0.0.1:0",
+  "tokens": [
+    {"name": "front desk", "token": "change-me-desk", "role": "desk"},
+    {"name": "website", "token": "change-me-read", "role": "read"}
+  ]
+}

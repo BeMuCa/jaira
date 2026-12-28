@@ -1,0 +1,52 @@
+---
+id: 01MAY4HAYJV7GVXY366WM0JSPY
+title: "Der Board-Benchmark liegt im Repo unter bench/, mit Anleitung, Bewertungsliste und Ergebnissen, und ein Kollege kann ihn starten"
+status: in-progress
+ready: true
+creator: Berk
+goal: "Ein Kollege klont das Repo, liest bench/README.md und faehrt damit einen eigenen Arm (ein Board) gegen die Baseline, ohne jemanden zu fragen."
+context: |-
+  Heute liegt der Benchmark nur auf Berks Rechner unter ~/jaira-bench (eigenes git ohne Remote). Kein Kollege kann ihn nutzen.
+  Berk am 28.12.: 'Wir wollen das benchmark projekt + erklaerung wie man damit arbeitet, also sandbox verhalten etc. Sauber beschrieben in das main mergen damit auch andere kollegen diese benutzen koennen. Auch die bewertungsliste soll da drinne stehen, damit wir vergleichen koennen.' Und: 'wir werden die Tests der boards wahrscheinlich oefters machen, daher sollten wir es sauber halten'.
+  Was drin ist: toolshed (Verleih-Programm in Go, nur Standardbibliothek) als Startprojekt base2/, Aufgabensaetze tasks/, versteckte Pruefungen hidden/, Referenzloesungen reference/, Boards als arms/, Ausfuehrung in einer Sandbox harness/.
+  Bekannt: Teile der Doku sind deutsch, das Repo ist englisch. Pfade wie ~ stehen in harness/sandbox.sh, harness/testbox.sh und Pruefungen. Mitschnitte (runs/) enthalten Kontodaten und kommen nie ins Repo. Der Benchmark laeuft gerade noch: ~/jaira-bench nur lesen.
+  Verwandt: docs/LANE-EVAL.md und scripts/lane-eval (aelterer Vergleich zweier Arbeitsweisen), TGZQRJ, VB4JGA, AE2DSP.
+  Das Repo ist oeffentlich: Aufgaben, Pruefungen und Loesungen sind nach dem Merge fuer jeden lesbar, auch fuer spaetere Modelle. Der zurueckgehaltene Satz SH darf deshalb erst nach der Bestaetigung hinein.
+definition-of-done: "bench/ enthaelt Startprojekt, Aufgaben SD und SD2, Pruefungen, Referenzen, Arme und Harness; bench/ ist ein eigenes Go-Modul, sodass go build, go vet und go test ./... des Repos unveraendert laufen"
+tags:
+  - docs
+  - lanes
+blocked-by: []
+related: []
+commits: []
+created-at: 2026-12-28T10:53:28Z
+updated-at: 2026-12-28T11:20:14Z
+assignee: Berk
+assigned-by: Berk
+updated-by: Berk
+claimed-by: H96YNB-3766661
+claimed-at: 2026-12-28T10:54:43Z
+---
+
+# Der Board-Benchmark liegt im Repo unter bench/, mit Anleitung, Bewertungsliste und Ergebnissen, und ein Kollege kann ihn starten
+
+## Definition of Done
+
+- [ ] bench/ enthaelt Startprojekt, Aufgaben SD und SD2, Pruefungen, Referenzen, Arme und Harness; bench/ ist ein eigenes Go-Modul, sodass go build, go vet und go test ./... des Repos unveraendert laufen
+- [ ] bench/README.md (English) explains in this order: what toolshed is and the features per category; what a run is; what an agent sees and does not see in the sandbox; prerequisites; the exact commands from a clone to a graded comparison; how to add a board as an arm; what a run costs in money and time
+- [ ] The grading list stands in the docs with every part and its points (hidden tests 40, function 20, defects 10, S1-S5 10, E1-E4 10, T1-T5 8, docs 2), the judges' instructions and the rule for 'better than the baseline'
+- [ ] One results table with a row per run: arm, exact models and lanes, grade per category, tokens, cost, minutes, and exploratory or confirmed; the grade of every row can be recomputed from files in bench/results
+- [ ] No path, account or name of one computer is in bench/: every path comes from the clone or a documented variable; no transcript, no employer or client name, no email address
+- [ ] From a fresh clone in another directory the documented commands run the hidden checks on the reference solution with all checks passed, and one tiny set runs through the sandbox to a result
+
+## Options
+
+- [ ] brainstorm
+- [ ] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+## Progress
+- **2026-12-28 11:20 · Berk** — decision (worker 2026-12-28): the two calibration runs A0__SD__p1 and A0__SD2__p1 are checked again with the frozen checks, because the stored hidden.json came from before a wrong check (T2 verify) was corrected; code = base2 + their diff.patch. harness/judging.md stays word for word, its three German keys included, so that new grades stay comparable. commit.sh is left out: it committed results by itself and used a private denylist in .git. lanes-from-shipped.py is left out: nothing calls it. The wintrap scan skips folders with their own go.mod: a finished run leaves Go files in bench/runs and would otherwise turn that test red for a colleague.

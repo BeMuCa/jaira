@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="{{lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}} - {{.Library}}</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <a class="home" href="/items">{{.Library}}</a>
+  {{- if .User}}
+  <nav class="main">
+    <a href="/items">{{t "nav.items"}}</a>
+    <a href="/members">{{t "nav.members"}}</a>
+    <a href="/loans">{{t "nav.loans"}}</a>
+  </nav>
+  <form class="logout" method="post" action="/logout">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <span class="user">{{.User}}</span>
+    <button type="submit">{{t "nav.logout"}}</button>
+  </form>
+  {{- end}}
+</header>
+<main>
+<h1>{{.Title}}</h1>
+{{template "content" .}}
+</main>
+</body>
+</html>
+{{- define "pager"}}
+<nav class="pager">
+  {{if .Prev}}<a class="prev" href="{{.Prev}}">{{t "pager.prev"}}</a>{{end}}
+  <span class="page">{{t "pager.page" .Number .Pages}}</span>
+  <span class="total">{{t "pager.total" .Total}}</span>
+  {{if .Next}}<a class="next" href="{{.Next}}">{{t "pager.next"}}</a>{{end}}
+</nav>
+{{- end}}

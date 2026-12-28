@@ -1,0 +1,7 @@
+{"seq":15,"at":"2025-11-04T15:40:00Z","type":"loan.returned","data":{"id":"L-00003","returned_at":"2025-11-04T15:40:00Z","fee_cents":9000}}
+{"seq":16,"at":"2025-11-04T15:40:00Z","type":"item.edited","data":{"id":"I-0001","name":"Cordless drill 18V","category":"Power tools","tags":["drill","battery"],"copies":4,"daily_fee_cents":350,"deposit_cents":6000,"notes":"Two batteries and a charger in every case. The fourth case has one battery.","retired":false,"added_at":"2025-10-02T08:00:00Z"}}
+{"seq":17,"at":"2025-11-04T15:40:00Z","type":"member.blocked","data":{"id":"M-0003"}}
+{"seq":18,"at":"2025-11-06T15:10:00Z","type":"loan.lent","data":{"id":"L-00004","item_id":"I-0001","member_id":"M-0002","lent_at":"2025-11-06T15:10:00Z","due_on":"2025-11-13","fee_cents":0,"renewals":0}}
+{"seq":19,"at":"2025-11-06T15:10:00Z","type":"loan.lent","data":{"id":"L-00005","item_id":"I-0003","member_id":"M-0001","lent_at":"2025-11-06T15:10:00Z","due_on":"2025-11-20","fee_cents":0,"renewals":0}}
+{"seq":20,"at":"2025-11-15T09:00:00Z","type":"loan.overdue","data":{"id":"L-00004","item_id":"I-0001","member_id":"M-0002","due_on":"2025-11-13","day":"2025-11-15"}}
+{"seq":21,"at":"2025-11-15T09:00:00Z","type":"member.added","data":{"id":"M-0004","name":"Dario Lund","email":"dario@example.org","phone":"030 5550104","tier":"staff","joined_at":"2025-11-15T09:00:00Z","blocked":false}}

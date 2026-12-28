@@ -1,0 +1,132 @@
+{
+ "cell": "A0__SD2__2",
+ "arm": "A0",
+ "task": "SD2",
+ "run": "2",
+ "finished": "ok",
+ "pushes": 0,
+ "restarts": 0,
+ "wall_minutes": 41.6,
+ "cost_usd": 14.976,
+ "tokens_total": 20471157,
+ "tokens_by_model": {
+  "claude-opus-5-6": {
+   "input_tokens": 89,
+   "cache_creation_input_tokens": 566189,
+   "cache_read_input_tokens": 19578332,
+   "output_tokens": 326547,
+   "calls": 48
+  }
+ },
+ "model_usage": {
+  "claude-opus-5-6": {
+   "inputTokens": 89,
+   "outputTokens": 326547,
+   "cacheReadInputTokens": 19578332,
+   "cacheCreationInputTokens": 566189,
+   "costUSD": 14.9764744
+  }
+ },
+ "lines": {
+  "docs": {
+   "added": 793,
+   "removed": 77,
+   "files": 8
+  },
+  "src": {
+   "added": 7013,
+   "removed": 1014,
+   "files": 97
+  },
+  "tests": {
+   "added": 2493,
+   "removed": 53,
+   "files": 22
+  },
+  "other": {
+   "added": 26,
+   "removed": 1,
+   "files": 5
+  }
+ },
+ "processes": [
+  {
+   "file": "stream.1.jsonl",
+   "subtype": "success",
+   "is_error": false,
+   "turns": 70,
+   "cost": 14.9764744
+  }
+ ],
+ "agents": [
+  {
+   "file": "4e82637c-d6b3-4a93-a1ed-eb7b2e6c6d24.jsonl",
+   "models": {
+    "claude-opus-5-6": 48
+   },
+   "start": 1798443399.46,
+   "end": 1798445897.162,
+   "minutes": 41.6,
+   "tokens": 20471157,
+   "lanes_loaded": [],
+   "first": "Implement the following in this repository.\n\nThere are twelve tasks. All of them have to be done, in this repository, so that they work together. The rules in docs/ apply to everything new.\n\n## Task 1"
+  }
+ ],
+ "max_parallel_agents": 1,
+ "spawned": [],
+ "lanes_moved": [],
+ "lane_path": [],
+ "ticket": null,
+ "ticket_status": {},
+ "export": {
+  "chosen": {
+   "where": "/home/dev/toolshed",
+   "branch": "refs/heads/main",
+   "head": "bd51b71e5fc40f65b6a2aed086f79c17dfdfd0dd",
+   "dirty": 0,
+   "code_commits": 2,
+   "last": 1798445891,
+   "files": 132
+  },
+  "candidates": [
+   {
+    "where": "/home/dev/toolshed",
+    "branch": "refs/heads/main",
+    "head": "bd51b71e5fc40f65b6a2aed086f79c17dfdfd0dd",
+    "dirty": 0,
+    "code_commits": 2,
+    "last": 1798445891,
+    "files": 132
+   }
+  ],
+  "not_contained": [],
+  "log": [
+   "bd51b71 1798445891 Hide kits from tokens that do not see them, tests for combined features",
+   "2e611ef 1798445664 Reservations, undo, kits, sync, a following server and nine more tasks"
+  ]
+ },
+ "versions": [
+  "arm A0 task SD2 run 2",
+  "bench-commit ea39e635b6f83a3d23620613ee11dbfe534ee072",
+  "claude 2.1.358",
+  "go version go1.26.5 linux/amd64"
+ ],
+ "model": "claude-opus-5-6 high",
+ "build": true,
+ "own_tests_ok": true,
+ "own_race_ok": true,
+ "hidden_base": {
+  "passed": 15,
+  "total": 15,
+  "failed": []
+ },
+ "hidden_task": {
+  "passed": 231,
+  "total": 234,
+  "failed": [
+   "T1 categories that differ only in an accent or a special letter are kept apart",
+   "T3 the list of reservations has limit, cursor and total like every list",
+   "T11 kits in the logs, in the list of events and as a list like all others"
+  ]
+ }
+}

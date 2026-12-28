@@ -1,0 +1,31 @@
+{{define "content"}}
+<form id="search" method="get" action="/members">
+  <label>{{t "search.label"}} <input type="search" name="q" value="{{.Page.Search}}"></label>
+  <input type="hidden" name="sort" value="{{.Page.Sort}}">
+  <button type="submit">{{t "search.submit"}}</button>
+</form>
+{{if .Page.Rows}}
+<table id="members" class="list">
+<thead>
+<tr>
+  {{range .Page.Columns}}<th><a href="{{.URL}}">{{.Title}}</a>{{with .Mark}} <span class="mark">{{.}}</span>{{end}}</th>
+  {{end}}<th>{{t "field.loans"}}</th><th>{{t "field.status"}}</th>
+</tr>
+</thead>
+<tbody>
+{{range .Page.Rows}}
+<tr class="member" id="member-{{.ID}}" data-id="{{.ID}}">
+  <td class="id"><a href="/members/{{.ID}}">{{.ID}}</a></td>
+  <td class="name">{{if .Forgotten}}{{t "member.former"}}{{else}}{{.Name}}{{end}}</td>
+  <td class="tier">{{t (tier .Tier)}}</td>
+  <td class="loans">{{.OpenLoans}}</td>
+  <td class="status">{{t (memberStatus .)}}</td>
+</tr>
+{{end}}
+</tbody>
+</table>
+{{else}}
+<p class="empty">{{t "members.empty"}}</p>
+{{end}}
+{{template "pager" .Page.Pager}}
+{{end}}

@@ -1,0 +1,46 @@
+{{define "content"}}
+{{$csrf := .CSRF}}
+{{with .Page.Notice}}<p class="notice">{{.}}</p>{{end}}
+{{with .Page.Error}}<p class="error" data-code="{{.Code}}">{{.In language}}</p>{{end}}
+<div class="desk">
+<form id="lend" method="post" action="/loans/lend">
+  <h2>{{t "loans.lend"}}</h2>
+  <input type="hidden" name="csrf" value="{{$csrf}}">
+  <label>{{t "field.item"}} <input name="item_id" value="{{.Page.ItemID}}" placeholder="I-0001" required></label>
+  <label>{{t "field.member"}} <input name="member_id" value="{{.Page.MemberID}}" placeholder="M-0001" required></label>
+  <button type="submit">{{t "loans.lend_submit"}}</button>
+</form>
+<form id="return" method="post" action="/loans/return">
+  <h2>{{t "loans.return"}}</h2>
+  <input type="hidden" name="csrf" value="{{$csrf}}">
+  <label>{{t "field.loan"}} <input name="loan_id" value="{{.Page.LoanID}}" placeholder="L-00001" required></label>
+  <button type="submit">{{t "loans.return_submit"}}</button>
+</form>
+</div>
+<h2>{{t "loans.open"}}</h2>
+{{if .Page.Rows}}
+<table id="loans" class="list">
+<thead><tr><th>{{t "field.loan"}}</th><th>{{t "field.item"}}</th><th>{{t "field.member"}}</th><th>{{t "field.lent"}}</th><th>{{t "field.due"}}</th><th>{{t "field.status"}}</th><th></th></tr></thead>
+<tbody>
+{{range .Page.Rows}}
+<tr class="loan {{.Status}}" id="loan-{{.ID}}" data-id="{{.ID}}">
+  <td class="id">{{.ID}}</td>
+  <td class="item"><a href="/items/{{.ItemID}}">{{.ItemName}}</a></td>
+  <td class="member"><a href="/members/{{.MemberID}}">{{memberName .}}</a></td>
+  <td class="lent">{{time .LentAt}}</td>
+  <td class="due">{{date .DueOn}}</td>
+  <td class="status">{{t (status .Status)}}</td>
+  <td class="action"><form method="post" action="/loans/return">
+    <input type="hidden" name="csrf" value="{{$csrf}}">
+    <input type="hidden" name="loan_id" value="{{.ID}}">
+    <button type="submit">{{t "loans.return_submit"}}</button>
+  </form></td>
+</tr>
+{{end}}
+</tbody>
+</table>
+{{else}}
+<p class="empty">{{t "loans.empty"}}</p>
+{{end}}
+{{template "pager" .Page.Pager}}
+{{end}}

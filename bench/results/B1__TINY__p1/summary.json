@@ -1,0 +1,364 @@
+{
+ "cell": "B1__TINY__p1",
+ "arm": "B1",
+ "task": "TINY",
+ "run": "p1",
+ "finished": "ok",
+ "pushes": 0,
+ "restarts": 0,
+ "wall_minutes": 11.9,
+ "cost_usd": 8.764,
+ "tokens_total": 9424277,
+ "tokens_by_model": {
+  "claude-opus-5-6": {
+   "input_tokens": 160,
+   "cache_creation_input_tokens": 884318,
+   "cache_read_input_tokens": 8457086,
+   "output_tokens": 82713,
+   "calls": 82
+  }
+ },
+ "model_usage": {
+  "claude-opus-5-6": {
+   "inputTokens": 160,
+   "outputTokens": 82713,
+   "cacheReadInputTokens": 8457086,
+   "cacheCreationInputTokens": 884318,
+   "costUSD": 8.7638022
+  }
+ },
+ "lines": {
+  "docs": {
+   "added": 21,
+   "removed": 4,
+   "files": 3
+  },
+  "src": {
+   "added": 141,
+   "removed": 1,
+   "files": 8
+  },
+  "tests": {
+   "added": 175,
+   "removed": 4,
+   "files": 4
+  }
+ },
+ "processes": [
+  {
+   "file": "stream.1.jsonl",
+   "subtype": "success",
+   "is_error": false,
+   "turns": 36,
+   "cost": 4.608208799999999
+  },
+  {
+   "file": "stream.2.jsonl",
+   "subtype": "success",
+   "is_error": false,
+   "turns": 32,
+   "cost": 4.155593400000001
+  }
+ ],
+ "agents": [
+  {
+   "file": "e3b347f8-4ca9-4b62-880f-28bcce955a70.jsonl",
+   "models": {
+    "claude-opus-5-6": 21
+   },
+   "start": 1798440602.151,
+   "end": 1798440968.558,
+   "minutes": 6.1,
+   "tokens": 2929198,
+   "lanes_loaded": [
+    "critique",
+    "in-progress",
+    "review",
+    "testing"
+   ],
+   "first": "<command-message>jaira-worker</command-message>\n<command-name>/jaira-worker</command-name>\n<command-args>X1G2Q7\n\nThere is no person to ask while you work: where something is open, decide sensibly and "
+  },
+  {
+   "file": "agent-accedf7e443ea8b77.jsonl",
+   "models": {
+    "claude-opus-5-6": 10
+   },
+   "start": 1798440857.275,
+   "end": 1798440947.323,
+   "minutes": 1.5,
+   "tokens": 862418,
+   "lanes_loaded": [
+    "review"
+   ],
+   "first": "Read the jaira-role-lane skill and work lane review of ticket X1G2Q7."
+  },
+  {
+   "file": "agent-afb2f15c4d3586a6f.jsonl",
+   "models": {
+    "claude-opus-5-6": 12
+   },
+   "start": 1798440682.241,
+   "end": 1798440828.923,
+   "minutes": 2.4,
+   "tokens": 1202708,
+   "lanes_loaded": [],
+   "first": "Read the jaira-role-bughunt skill and hunt ticket X1G2Q7."
+  },
+  {
+   "file": "fe9117c7-120c-4ec0-bbed-ccf09076b5f2.jsonl",
+   "models": {
+    "claude-opus-5-6": 20
+   },
+   "start": 1798440970.43,
+   "end": 1798441317.845,
+   "minutes": 5.8,
+   "tokens": 2760749,
+   "lanes_loaded": [
+    "critique"
+   ],
+   "first": "<command-message>jaira-worker</command-message>\n<command-name>/jaira-worker</command-name>\n<command-args>XABTDH\n\nThere is no person to ask while you work: where something is open, decide sensibly and "
+  },
+  {
+   "file": "agent-a32295da8343aa10f.jsonl",
+   "models": {
+    "claude-opus-5-6": 10
+   },
+   "start": 1798441194.162,
+   "end": 1798441295.092,
+   "minutes": 1.7,
+   "tokens": 797999,
+   "lanes_loaded": [
+    "review"
+   ],
+   "first": "Read the jaira-role-lane skill and work lane review of ticket XABTDH."
+  },
+  {
+   "file": "agent-aa9c13359cf835bc4.jsonl",
+   "models": {
+    "claude-opus-5-6": 9
+   },
+   "start": 1798441078.663,
+   "end": 1798441187.848,
+   "minutes": 1.8,
+   "tokens": 871205,
+   "lanes_loaded": [
+    "testing"
+   ],
+   "first": "Read the jaira-role-bughunt skill and hunt ticket XABTDH."
+  }
+ ],
+ "max_parallel_agents": 2,
+ "spawned": [
+  {
+   "at": "2026-12-28T06:51:22.229Z",
+   "by": "e3b347f8-4ca9-4b62-880f-28bcce955a70.jsonl",
+   "model": null,
+   "effort": null,
+   "type": "claude",
+   "prompt": "Read the jaira-role-bughunt skill and hunt ticket X1G2Q7."
+  },
+  {
+   "at": "2026-12-28T06:54:17.265Z",
+   "by": "e3b347f8-4ca9-4b62-880f-28bcce955a70.jsonl",
+   "model": "opus",
+   "effort": "high",
+   "type": "claude",
+   "prompt": "Read the jaira-role-lane skill and work lane review of ticket X1G2Q7."
+  },
+  {
+   "at": "2026-12-28T06:57:58.653Z",
+   "by": "fe9117c7-120c-4ec0-bbed-ccf09076b5f2.jsonl",
+   "model": null,
+   "effort": null,
+   "type": "claude",
+   "prompt": "Read the jaira-role-bughunt skill and hunt ticket XABTDH."
+  },
+  {
+   "at": "2026-12-28T06:59:54.147Z",
+   "by": "fe9117c7-120c-4ec0-bbed-ccf09076b5f2.jsonl",
+   "model": "opus",
+   "effort": "high",
+   "type": "claude",
+   "prompt": "Read the jaira-role-lane skill and work lane review of ticket XABTDH."
+  }
+ ],
+ "lanes_moved": [
+  {
+   "at": "2026-12-28T06:50:45.913Z",
+   "to": "todo",
+   "by": "e3b347f8-4ca9-4b62-880f-28bcce955a70.jsonl",
+   "ok": true
+  },
+  {
+   "at": "2026-12-28T06:50:45.913Z",
+   "to": "in-progress",
+   "by": "e3b347f8-4ca9-4b62-880f-28bcce955a70.jsonl",
+   "ok": true
+  },
+  {
+   "at": "2026-12-28T06:51:08.478Z",
+   "to": "critique",
+   "by": "e3b347f8-4ca9-4b62-880f-28bcce955a70.jsonl",
+   "ok": true
+  },
+  {
+   "at": "2026-12-28T06:51:16.395Z",
+   "to": "optimize",
+   "by": "e3b347f8-4ca9-4b62-880f-28bcce955a70.jsonl",
+   "ok": true
+  },
+  {
+   "at": "2026-12-28T06:51:21.270Z",
+   "to": "testing",
+   "by": "e3b347f8-4ca9-4b62-880f-28bcce955a70.jsonl",
+   "ok": true
+  },
+  {
+   "at": "2026-12-28T06:54:14.970Z",
+   "to": "review",
+   "by": "e3b347f8-4ca9-4b62-880f-28bcce955a70.jsonl",
+   "ok": true
+  },
+  {
+   "at": "2026-12-28T06:55:39.716Z",
+   "to": "signoff",
+   "by": "agent-accedf7e443ea8b77.jsonl",
+   "ok": true
+  },
+  {
+   "at": "2026-12-28T06:57:17.175Z",
+   "to": "todo",
+   "by": "fe9117c7-120c-4ec0-bbed-ccf09076b5f2.jsonl",
+   "ok": true
+  },
+  {
+   "at": "2026-12-28T06:57:17.175Z",
+   "to": "in-progress",
+   "by": "fe9117c7-120c-4ec0-bbed-ccf09076b5f2.jsonl",
+   "ok": true
+  },
+  {
+   "at": "2026-12-28T06:57:51.914Z",
+   "to": "critique",
+   "by": "fe9117c7-120c-4ec0-bbed-ccf09076b5f2.jsonl",
+   "ok": true
+  },
+  {
+   "at": "2026-12-28T06:57:57.785Z",
+   "to": "optimize",
+   "by": "fe9117c7-120c-4ec0-bbed-ccf09076b5f2.jsonl",
+   "ok": true
+  },
+  {
+   "at": "2026-12-28T06:57:57.785Z",
+   "to": "testing",
+   "by": "fe9117c7-120c-4ec0-bbed-ccf09076b5f2.jsonl",
+   "ok": true
+  },
+  {
+   "at": "2026-12-28T06:59:51.796Z",
+   "to": "review",
+   "by": "fe9117c7-120c-4ec0-bbed-ccf09076b5f2.jsonl",
+   "ok": true
+  },
+  {
+   "at": "2026-12-28T07:01:23.641Z",
+   "to": "signoff",
+   "by": "agent-a32295da8343aa10f.jsonl",
+   "ok": true
+  }
+ ],
+ "lane_path": [
+  "todo",
+  "in-progress",
+  "critique",
+  "optimize",
+  "testing",
+  "review",
+  "signoff",
+  "todo",
+  "in-progress",
+  "critique",
+  "optimize",
+  "testing",
+  "review",
+  "signoff"
+ ],
+ "ticket": "X1G2Q7",
+ "ticket_status": {
+  "X1G2Q7": "signoff",
+  "XABTDH": "signoff"
+ },
+ "export": {
+  "chosen": {
+   "where": "/home/dev/toolshed",
+   "branch": "refs/heads/main",
+   "head": "fe3e9a5bd615c986c8607016bc73a53682a84c5f",
+   "dirty": 0,
+   "code_commits": 3,
+   "last": 1798441072,
+   "files": 15
+  },
+  "candidates": [
+   {
+    "where": "/home/dev/toolshed",
+    "branch": "refs/heads/main",
+    "head": "fe3e9a5bd615c986c8607016bc73a53682a84c5f",
+    "dirty": 0,
+    "code_commits": 3,
+    "last": 1798441072,
+    "files": 15
+   },
+   {
+    "where": null,
+    "branch": "refs/heads/feat/xabtdh",
+    "head": "fe3e9a5bd615c986c8607016bc73a53682a84c5f",
+    "dirty": 0,
+    "code_commits": 3,
+    "last": 1798441072,
+    "files": 15
+   },
+   {
+    "where": null,
+    "branch": "refs/heads/feat/x1g2q7",
+    "head": "86052d3144c1a3f9f2e869ecde4131b0a37bb703",
+    "dirty": 0,
+    "code_commits": 2,
+    "last": 1798440681,
+    "files": 11
+   }
+  ],
+  "not_contained": [],
+  "log": [
+   "fe3e9a5 1798441312 chore(XABTDH): state after signoff",
+   "af503ae 1798441072 feat(XABTDH): show the number of items per tag",
+   "86052d3 1798440969 chore(X1G2Q7): state after signoff",
+   "6643bd9 1798440855 chore: file EJY3XG, T08AF6, 96KRM4, E21SWM, 14SJKJ, S3K901",
+   "18be639 1798440681 test(X1G2Q7): do not test the combining of filters twice",
+   "65267fb 1798440669 feat(X1G2Q7): list the items that have no tag",
+   "fd7a375 1798440600 chore: file X1G2Q7, XABTDH",
+   "1520276 1798440599 Add a jaira board"
+  ]
+ },
+ "versions": [
+  "arm B1 task TINY run p1",
+  "bench-commit 4e2fef584148586d87d63fc39410c95b96373c22",
+  "claude 2.1.358",
+  "jaira version 0.8.1",
+  "go version go1.26.5 linux/amd64"
+ ],
+ "model": "claude-opus-5-6 high",
+ "build": true,
+ "own_tests_ok": true,
+ "own_race_ok": true,
+ "hidden_base": {
+  "passed": 15,
+  "total": 15,
+  "failed": []
+ },
+ "hidden_task": {
+  "passed": 0,
+  "total": 0,
+  "failed": []
+ }
+}

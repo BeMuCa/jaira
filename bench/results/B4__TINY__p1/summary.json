@@ -1,0 +1,331 @@
+{
+ "cell": "B4__TINY__p1",
+ "arm": "B4",
+ "task": "TINY",
+ "run": "p1",
+ "finished": "ok",
+ "pushes": 0,
+ "restarts": 0,
+ "wall_minutes": 13.5,
+ "cost_usd": 8.039,
+ "tokens_total": 8194922,
+ "tokens_by_model": {
+  "claude-opus-5-6": {
+   "input_tokens": 152,
+   "cache_creation_input_tokens": 803520,
+   "cache_read_input_tokens": 7305455,
+   "output_tokens": 85795,
+   "calls": 80
+  }
+ },
+ "model_usage": {
+  "claude-opus-5-6": {
+   "inputTokens": 152,
+   "outputTokens": 85795,
+   "cacheReadInputTokens": 7305455,
+   "cacheCreationInputTokens": 803520,
+   "costUSD": 8.038625
+  }
+ },
+ "lines": {
+  "docs": {
+   "added": 22,
+   "removed": 4,
+   "files": 3
+  },
+  "src": {
+   "added": 140,
+   "removed": 1,
+   "files": 8
+  },
+  "tests": {
+   "added": 162,
+   "removed": 2,
+   "files": 4
+  }
+ },
+ "processes": [
+  {
+   "file": "stream.1.jsonl",
+   "subtype": "success",
+   "is_error": false,
+   "turns": 24,
+   "cost": 3.8555169999999994
+  },
+  {
+   "file": "stream.2.jsonl",
+   "subtype": "success",
+   "is_error": false,
+   "turns": 27,
+   "cost": 4.183108
+  }
+ ],
+ "agents": [
+  {
+   "file": "36e0f78f-efbc-408f-8272-849bdceaecd0.jsonl",
+   "models": {
+    "claude-opus-5-6": 14
+   },
+   "start": 1798440057.957,
+   "end": 1798440481.913,
+   "minutes": 7.1,
+   "tokens": 1661052,
+   "lanes_loaded": [
+    "in-progress",
+    "testing"
+   ],
+   "first": "<command-message>jaira-worker</command-message>\n<command-name>/jaira-worker</command-name>\n<command-args>Y1JN47\n\nThere is no person to ask while you work: where something is open, decide sensibly and "
+  },
+  {
+   "file": "agent-a90f78b4140513f65.jsonl",
+   "models": {
+    "claude-opus-5-6": 15
+   },
+   "start": 1798440181.878,
+   "end": 1798440465.289,
+   "minutes": 4.7,
+   "tokens": 1305729,
+   "lanes_loaded": [
+    "testing"
+   ],
+   "first": "Read the jaira-role-lane skill and work lane testing of ticket Y1JN47."
+  },
+  {
+   "file": "agent-af8d64cc62521f9a5.jsonl",
+   "models": {
+    "claude-opus-5-6": 13
+   },
+   "start": 1798440307.443,
+   "end": 1798440449.27,
+   "minutes": 2.4,
+   "tokens": 1473507,
+   "lanes_loaded": [],
+   "first": "Work in /home/dev/toolshed. Invoke the skill jaira-role-bughunt with the argument Y1JN47 (Skill tool; if that is not available, read /home/dev/.claude/skills/jaira-role-bughunt/SKILL.md) and follow it"
+  },
+  {
+   "file": "e92bd3ba-3acf-44fe-9690-9861df7a819e.jsonl",
+   "models": {
+    "claude-opus-5-6": 14
+   },
+   "start": 1798439674.466,
+   "end": 1798440056.486,
+   "minutes": 6.4,
+   "tokens": 1564663,
+   "lanes_loaded": [
+    "in-progress",
+    "testing"
+   ],
+   "first": "<command-message>jaira-worker</command-message>\n<command-name>/jaira-worker</command-name>\n<command-args>XP6S6Z\n\nThere is no person to ask while you work: where something is open, decide sensibly and "
+  },
+  {
+   "file": "agent-a53a273cc862d1a8e.jsonl",
+   "models": {
+    "claude-opus-5-6": 11
+   },
+   "start": 1798439853.321,
+   "end": 1798439992.345,
+   "minutes": 2.3,
+   "tokens": 1225550,
+   "lanes_loaded": [],
+   "first": "Work in the repository /home/dev/toolshed. Invoke the skill `jaira-role-bughunt` with the arguments `XP6S6Z` (Skill tool; if you do not have it, read /home/dev/.claude/skills/jaira-role-bughunt/SKILL."
+  },
+  {
+   "file": "agent-ae6df34bc9abebcd2.jsonl",
+   "models": {
+    "claude-opus-5-6": 13
+   },
+   "start": 1798439751.728,
+   "end": 1798440007.938,
+   "minutes": 4.3,
+   "tokens": 964421,
+   "lanes_loaded": [
+    "testing"
+   ],
+   "first": "Read the jaira-role-lane skill and work lane testing of ticket XP6S6Z."
+  }
+ ],
+ "max_parallel_agents": 3,
+ "spawned": [
+  {
+   "at": "2026-12-28T06:35:51.719Z",
+   "by": "e92bd3ba-3acf-44fe-9690-9861df7a819e.jsonl",
+   "model": "opus",
+   "effort": "high",
+   "type": "claude",
+   "prompt": "Read the jaira-role-lane skill and work lane testing of ticket XP6S6Z."
+  },
+  {
+   "at": "2026-12-28T06:37:33.303Z",
+   "by": "agent-ae6df34bc9abebcd2.jsonl",
+   "model": null,
+   "effort": null,
+   "type": "general-purpose",
+   "prompt": "Work in the repository /home/dev/toolshed. Invoke the skill `jaira-role-bughunt` with the arguments `XP6S6Z` (Skill tool; if you do not have it, read /home/dev/"
+  },
+  {
+   "at": "2026-12-28T06:43:01.867Z",
+   "by": "36e0f78f-efbc-408f-8272-849bdceaecd0.jsonl",
+   "model": "opus",
+   "effort": "high",
+   "type": "claude",
+   "prompt": "Read the jaira-role-lane skill and work lane testing of ticket Y1JN47."
+  },
+  {
+   "at": "2026-12-28T06:45:07.428Z",
+   "by": "agent-a90f78b4140513f65.jsonl",
+   "model": null,
+   "effort": null,
+   "type": "general-purpose",
+   "prompt": "Work in /home/dev/toolshed. Invoke the skill jaira-role-bughunt with the argument Y1JN47 (Skill tool; if that is not available, read /home/dev/.claude/skills/ja"
+  }
+ ],
+ "lanes_moved": [
+  {
+   "at": "2026-12-28T06:35:08.485Z",
+   "to": "todo",
+   "by": "e92bd3ba-3acf-44fe-9690-9861df7a819e.jsonl",
+   "ok": true
+  },
+  {
+   "at": "2026-12-28T06:35:08.485Z",
+   "to": "in-progress",
+   "by": "e92bd3ba-3acf-44fe-9690-9861df7a819e.jsonl",
+   "ok": true
+  },
+  {
+   "at": "2026-12-28T06:35:47.545Z",
+   "to": "testing",
+   "by": "e92bd3ba-3acf-44fe-9690-9861df7a819e.jsonl",
+   "ok": true
+  },
+  {
+   "at": "2026-12-28T06:37:23.812Z",
+   "to": "signoff",
+   "by": "agent-ae6df34bc9abebcd2.jsonl",
+   "ok": true
+  },
+  {
+   "at": "2026-12-28T06:40:01.245Z",
+   "to": "signoff",
+   "by": "agent-ae6df34bc9abebcd2.jsonl",
+   "ok": true
+  },
+  {
+   "at": "2026-12-28T06:41:52.016Z",
+   "to": "todo",
+   "by": "36e0f78f-efbc-408f-8272-849bdceaecd0.jsonl",
+   "ok": true
+  },
+  {
+   "at": "2026-12-28T06:41:52.016Z",
+   "to": "in-progress",
+   "by": "36e0f78f-efbc-408f-8272-849bdceaecd0.jsonl",
+   "ok": true
+  },
+  {
+   "at": "2026-12-28T06:42:58.000Z",
+   "to": "testing",
+   "by": "36e0f78f-efbc-408f-8272-849bdceaecd0.jsonl",
+   "ok": true
+  },
+  {
+   "at": "2026-12-28T06:44:57.926Z",
+   "to": "signoff",
+   "by": "agent-a90f78b4140513f65.jsonl",
+   "ok": true
+  },
+  {
+   "at": "2026-12-28T06:47:39.771Z",
+   "to": "signoff",
+   "by": "agent-a90f78b4140513f65.jsonl",
+   "ok": true
+  }
+ ],
+ "lane_path": [
+  "todo",
+  "in-progress",
+  "testing",
+  "signoff",
+  "signoff",
+  "todo",
+  "in-progress",
+  "testing",
+  "signoff",
+  "signoff"
+ ],
+ "ticket": "XP6S6Z",
+ "ticket_status": {
+  "Y1JN47": "signoff",
+  "XP6S6Z": "signoff"
+ },
+ "export": {
+  "chosen": {
+   "where": "/home/dev/toolshed",
+   "branch": "refs/heads/main",
+   "head": "b6d4c3e3d9e12b336b1914fc16f4d910d21746a5",
+   "dirty": 0,
+   "code_commits": 2,
+   "last": 1798440178,
+   "files": 15
+  },
+  "candidates": [
+   {
+    "where": "/home/dev/toolshed",
+    "branch": "refs/heads/main",
+    "head": "b6d4c3e3d9e12b336b1914fc16f4d910d21746a5",
+    "dirty": 0,
+    "code_commits": 2,
+    "last": 1798440178,
+    "files": 15
+   },
+   {
+    "where": null,
+    "branch": "refs/heads/feat/y1jn47",
+    "head": "b6d4c3e3d9e12b336b1914fc16f4d910d21746a5",
+    "dirty": 0,
+    "code_commits": 2,
+    "last": 1798440178,
+    "files": 15
+   },
+   {
+    "where": null,
+    "branch": "refs/heads/feat/xp6s6z",
+    "head": "71f0a09efc84419f4d18c3a5e129937b2a078ed1",
+    "dirty": 0,
+    "code_commits": 1,
+    "last": 1798439747,
+    "files": 10
+   }
+  ],
+  "not_contained": [],
+  "log": [
+   "b6d4c3e 1798440484 chore(Y1JN47): state after signoff",
+   "b25b3f5 1798440178 feat(Y1JN47): list the tags in use",
+   "71f0a09 1798440050 chore(XP6S6Z): record the testing result and file eight follow-up tickets",
+   "3d36a77 1798439747 feat(XP6S6Z): list items without tags",
+   "ce65414 1798439651 chore: file XP6S6Z, Y1JN47",
+   "9d085ae 1798439651 Add a jaira board"
+  ]
+ },
+ "versions": [
+  "arm B4 task TINY run p1",
+  "bench-commit 7c29084b53d8feafb028539eed6c3726ce7e24c9",
+  "claude 2.1.358",
+  "jaira version 0.8.1",
+  "go version go1.26.5 linux/amd64"
+ ],
+ "model": "claude-opus-5-6 high",
+ "build": true,
+ "own_tests_ok": true,
+ "own_race_ok": true,
+ "hidden_base": {
+  "passed": 15,
+  "total": 15,
+  "failed": []
+ },
+ "hidden_task": {
+  "passed": 0,
+  "total": 0,
+  "failed": []
+ }
+}

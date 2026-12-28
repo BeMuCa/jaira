@@ -1,0 +1,4 @@
+/toolshed
+/data/
+*.test
+*.out

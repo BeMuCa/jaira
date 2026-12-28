@@ -1,0 +1,67 @@
+{
+ "cell": "B4__TINY__p1",
+ "lanes": {
+  "in-progress": {
+   "cost": 1.97,
+   "tokens": 1482925,
+   "agents": 2,
+   "models": {
+    "claude-opus-5-6": 16
+   }
+  },
+  "testing": {
+   "cost": 2.27,
+   "tokens": 2421608,
+   "agents": 4,
+   "models": {
+    "claude-opus-5-6": 29
+   }
+  },
+  "after-signoff": {
+   "cost": 0.88,
+   "tokens": 1591332,
+   "agents": 3,
+   "models": {
+    "claude-opus-5-6": 11
+   }
+  },
+  "bughunt": {
+   "cost": 2.92,
+   "tokens": 2699057,
+   "agents": 2,
+   "models": {
+    "claude-opus-5-6": 24
+   }
+  }
+ },
+ "tickets": {
+  "XP6S6Z": {
+   "in-progress": 0.81,
+   "testing": 1.06,
+   "after-signoff": 0.53,
+   "bughunt": 1.4
+  },
+  "Y1JN47": {
+   "in-progress": 1.16,
+   "testing": 1.2,
+   "after-signoff": 0.35,
+   "bughunt": 1.52
+  }
+ },
+ "paths": {
+  "XP6S6Z": [
+   "todo",
+   "in-progress",
+   "testing",
+   "signoff"
+  ],
+  "Y1JN47": [
+   "todo",
+   "in-progress",
+   "testing",
+   "signoff"
+  ]
+ },
+ "sent_back": {},
+ "trips": []
+}

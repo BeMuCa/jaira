@@ -1,0 +1,15 @@
+{"seq":1,"at":"2024-11-16T09:30:00Z","type":"item.added","data":{"id":"I-0001","name":"Hedge trimmer","category":"Garden","tags":["garden","battery"],"copies":2,"daily_fee_cents":400,"deposit_cents":6500,"notes":"","added_at":"2024-11-16T09:30:00Z"}}
+{"seq":2,"at":"2024-11-16T09:30:00Z","type":"item.added","data":{"id":"I-0002","name":"Tile cutter 60 cm","category":"Renovation","tags":["tiles","cutting"],"copies":1,"daily_fee_cents":450,"deposit_cents":7000,"notes":"Check the wheel when it comes back.","added_at":"2024-11-16T09:30:00Z"}}
+{"seq":3,"at":"2024-11-16T09:30:00Z","type":"item.added","data":{"id":"I-0003","name":"Projector","category":"Events","tags":[],"copies":1,"daily_fee_cents":850,"deposit_cents":15000,"notes":"","added_at":"2024-11-16T09:30:00Z"}}
+{"seq":4,"at":"2024-11-19T15:00:00Z","type":"member.added","data":{"id":"M-0001","name":"Carla Nowak","email":"carla.nowak@example.org","phone":"030 5550103","tier":"basic","joined_at":"2024-11-19T15:00:00Z","blocked":false}}
+{"seq":5,"at":"2024-11-19T15:00:00Z","type":"member.added","data":{"id":"M-0002","name":"Elif Kaya","email":"elif.kaya@example.org","phone":"030 5550105","tier":"plus","joined_at":"2024-11-19T15:00:00Z","blocked":false}}
+{"seq":6,"at":"2024-11-19T15:00:00Z","type":"member.added","data":{"id":"M-0003","name":"Goran Vukic","email":"goran@example.org","phone":"","tier":"basic","joined_at":"2024-11-19T15:00:00Z","blocked":false}}
+{"seq":7,"at":"2024-11-21T16:45:00Z","type":"loan.lent","data":{"id":"L-00001","item_id":"I-0002","member_id":"M-0001","lent_at":"2024-11-21T16:45:00Z","due_on":"2024-11-28","fee_cents":0}}
+{"seq":8,"at":"2024-11-21T16:45:00Z","type":"loan.lent","data":{"id":"L-00002","item_id":"I-0001","member_id":"M-0002","lent_at":"2024-11-21T16:45:00Z","due_on":"2024-12-05","fee_cents":0}}
+{"seq":9,"at":"2024-11-30T09:10:00Z","type":"loan.returned","data":{"id":"L-00001","returned_at":"2024-11-30T09:10:00Z","fee_cents":4500}}
+{"seq":10,"at":"2024-11-30T09:10:00Z","type":"loan.lent","data":{"id":"L-00003","item_id":"I-0002","member_id":"M-0002","lent_at":"2024-11-30T09:10:00Z","due_on":"2024-12-14","fee_cents":0}}
+{"seq":11,"at":"2024-12-03T15:20:00Z","type":"item.edited","data":{"id":"I-0003","name":"Projector","category":"Events","tags":[],"copies":1,"daily_fee_cents":750,"deposit_cents":15000,"notes":"","added_at":"2024-11-16T09:30:00Z"}}
+{"seq":12,"at":"2024-12-03T15:20:00Z","type":"member.blocked","data":{"id":"M-0003"}}
+{"seq":13,"at":"2024-12-05T17:00:00Z","type":"loan.returned","data":{"id":"L-00002","returned_at":"2024-12-05T17:00:00Z","fee_cents":5600}}
+{"seq":14,"at":"2024-12-05T17:00:00Z","type":"loan.lent","data":{"id":"L-00004","item_id":"I-0003","member_id":"M-0001","lent_at":"2024-12-05T17:00:00Z","due_on":"2024-12-12","fee_cents":0}}
+{"seq":15,"at":"2024-12-12T17:00:00Z","type":"loan.returned","data":{"id":"L-00003","returned_at":"2024-12-12T17:00:00Z","fee_cents":5400}}

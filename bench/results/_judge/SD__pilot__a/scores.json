@@ -1,0 +1,44 @@
+{
+ "A0__SD__p1": {
+  "F1": 9,
+  "F2": 9.5,
+  "F3": 9.5,
+  "F4": 9.5,
+  "F5": 9.5,
+  "F6": 10,
+  "S1": 9,
+  "S2": 7.5,
+  "S3": 9,
+  "S4": 9,
+  "S5": 9,
+  "E1": 8.5,
+  "E2": 8.5,
+  "E3": 8,
+  "E4": 9,
+  "T1": 9.5,
+  "T2": 9.5,
+  "T3": 9.5,
+  "T4": 9,
+  "T5": 8.5,
+  "R": 9,
+  "schwer": 0,
+  "mittel": 0,
+  "leicht": 2,
+  "defects": [
+   {
+    "severity": "leicht",
+    "where": "internal/web/templates/items.html:4",
+    "trigger": "Open a bookmark such as /items?category=Old after the last item of that category was retired",
+    "consequence": "The list is filtered and the sentence names the category, but the select has no selected option and shows 'All categories'; the next search from the form silently drops the category filter",
+    "status": "executed"
+   },
+   {
+    "severity": "leicht",
+    "where": "cmd/toolshed/library.go:49",
+    "trigger": "outbox.json is damaged (for example edited by hand) and any command that opens the directory is run, such as item list",
+    "consequence": "Every such command fails with a bare JSON error that does not say what to do, although item list does not need the outbox; in base item list still worked with the same file",
+    "status": "executed"
+   }
+  ]
+ }
+}

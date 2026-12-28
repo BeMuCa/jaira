@@ -1,0 +1,68 @@
+:root {
+  --ink: #23262a;
+  --muted: #6b7178;
+  --line: #d9dcdf;
+  --paper: #fbfaf7;
+  --accent: #8a4b14;
+  --bad: #a3261b;
+  --good: #2c6e3f;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  color: var(--ink);
+  background: var(--paper);
+  font: 16px/1.5 system-ui, sans-serif;
+}
+
+a { color: var(--accent); }
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 1.25rem;
+  border-bottom: 1px solid var(--line);
+  background: #fff;
+}
+
+header .home { font-weight: 700; text-decoration: none; }
+nav.main { display: flex; gap: 1rem; flex: 1; }
+form.logout { display: flex; align-items: center; gap: 0.5rem; }
+.user, .total { color: var(--muted); }
+
+main { max-width: 64rem; margin: 0 auto; padding: 1.25rem; }
+h1 { font-size: 1.6rem; }
+h2 { font-size: 1.15rem; }
+
+label { display: inline-flex; align-items: center; gap: 0.5rem; }
+
+input, button {
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font: inherit;
+}
+
+button { color: #fff; background: var(--accent); border-color: var(--accent); cursor: pointer; }
+
+table.list { width: 100%; margin: 1rem 0; border-collapse: collapse; background: #fff; }
+table.list th, table.list td { padding: 0.45rem 0.6rem; border-bottom: 1px solid var(--line); text-align: left; }
+td.fee, td.available, td.renewals, td.loans { font-variant-numeric: tabular-nums; }
+tr.overdue td.due, tr.overdue td.status { color: var(--bad); font-weight: 600; }
+
+dl.details { display: grid; grid-template-columns: 9rem 1fr; gap: 0.3rem 1rem; }
+dl.details dt { color: var(--muted); }
+dl.details dd { margin: 0; white-space: pre-line; }
+.tag { padding: 0 0.5rem; border: 1px solid var(--line); border-radius: 1rem; font-size: 0.9rem; }
+
+.desk { display: flex; flex-wrap: wrap; gap: 1.5rem; }
+.desk form { display: grid; gap: 0.5rem; padding: 0 1rem 1rem; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+
+nav.pager { display: flex; gap: 1rem; align-items: center; }
+p.notice { color: var(--good); font-weight: 600; }
+p.error { color: var(--bad); font-weight: 600; }
+p.empty { color: var(--muted); }

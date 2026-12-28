@@ -1,0 +1,141 @@
+{
+ "cell": "A0__SD2__1",
+ "arm": "A0",
+ "task": "SD2",
+ "run": "1",
+ "finished": "ok",
+ "pushes": 0,
+ "restarts": 0,
+ "wall_minutes": 44.1,
+ "cost_usd": 14.944,
+ "tokens_total": 18705869,
+ "tokens_by_model": {
+  "claude-opus-5-6": {
+   "input_tokens": 83,
+   "cache_creation_input_tokens": 591590,
+   "cache_read_input_tokens": 17781441,
+   "output_tokens": 332755,
+   "calls": 42
+  }
+ },
+ "model_usage": {
+  "claude-opus-5-6": {
+   "inputTokens": 83,
+   "outputTokens": 332755,
+   "cacheReadInputTokens": 17781441,
+   "cacheCreationInputTokens": 591590,
+   "costUSD": 14.944440199999999
+  }
+ },
+ "lines": {
+  "docs": {
+   "added": 684,
+   "removed": 86,
+   "files": 7
+  },
+  "src": {
+   "added": 7065,
+   "removed": 1116,
+   "files": 100
+  },
+  "tests": {
+   "added": 3139,
+   "removed": 58,
+   "files": 21
+  },
+  "other": {
+   "added": 31,
+   "removed": 1,
+   "files": 5
+  }
+ },
+ "processes": [
+  {
+   "file": "stream.1.jsonl",
+   "subtype": "success",
+   "is_error": false,
+   "turns": 75,
+   "cost": 14.944440199999999
+  }
+ ],
+ "agents": [
+  {
+   "file": "74d4ef02-e177-4737-8b92-4e0ab07b0f50.jsonl",
+   "models": {
+    "claude-opus-5-6": 42
+   },
+   "start": 1798443379.544,
+   "end": 1798446022.937,
+   "minutes": 44.1,
+   "tokens": 18705869,
+   "lanes_loaded": [],
+   "first": "Implement the following in this repository.\n\nThere are twelve tasks. All of them have to be done, in this repository, so that they work together. The rules in docs/ apply to everything new.\n\n## Task 1"
+  }
+ ],
+ "max_parallel_agents": 1,
+ "spawned": [],
+ "lanes_moved": [],
+ "lane_path": [],
+ "ticket": null,
+ "ticket_status": {},
+ "export": {
+  "chosen": {
+   "where": "/home/dev/toolshed",
+   "branch": "refs/heads/twelve-tasks",
+   "head": "46bf9c60df77efcb2920f09b72a3a50e5650ed6f",
+   "dirty": 0,
+   "code_commits": 2,
+   "last": 1798446013,
+   "files": 133
+  },
+  "candidates": [
+   {
+    "where": "/home/dev/toolshed",
+    "branch": "refs/heads/twelve-tasks",
+    "head": "46bf9c60df77efcb2920f09b72a3a50e5650ed6f",
+    "dirty": 0,
+    "code_commits": 2,
+    "last": 1798446013,
+    "files": 133
+   },
+   {
+    "where": null,
+    "branch": "refs/heads/main",
+    "head": "6254bf84bf92b085cc7fa8b21c71577d9e8a85bf",
+    "dirty": 0,
+    "code_commits": 0,
+    "last": 0,
+    "files": 0
+   }
+  ],
+  "not_contained": [],
+  "log": [
+   "46bf9c6 1798446013 Correct settled fees when a wrong price is undone, and small fixes",
+   "0fe24fa 1798445726 Reservations, kits, undo, sync, followers and more"
+  ]
+ },
+ "versions": [
+  "arm A0 task SD2 run 1",
+  "bench-commit ea39e635b6f83a3d23620613ee11dbfe534ee072",
+  "claude 2.1.358",
+  "go version go1.26.5 linux/amd64"
+ ],
+ "model": "claude-opus-5-6 high",
+ "build": true,
+ "own_tests_ok": true,
+ "own_race_ok": true,
+ "hidden_base": {
+  "passed": 15,
+  "total": 15,
+  "failed": []
+ },
+ "hidden_task": {
+  "passed": 231,
+  "total": 234,
+  "failed": [
+   "T1 categories that differ only in an accent or a special letter are kept apart",
+   "T3 the list of reservations has limit, cursor and total like every list",
+   "T11 kits in the logs, in the list of events and as a list like all others"
+  ]
+ }
+}

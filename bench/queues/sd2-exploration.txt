@@ -1,0 +1,13 @@
+# The first exploration on SD2, in this order. Run it with: harness/series.py queues/sd2-exploration.txt
+# <arm> <set> <run>   or   judge <set> <group> <a|b> <run folder>...
+A0 SD2 1
+A0 SD2 2
+B4 SD2 1
+judge SD2 e1 a A0__SD2__1 B4__SD2__1
+judge SD2 e1 b A0__SD2__1 B4__SD2__1
+B1 SD2 1
+judge SD2 e2 a A0__SD2__2 B1__SD2__1
+judge SD2 e2 b A0__SD2__2 B1__SD2__1
+B3 SD2 1
+judge SD2 e3 a A0__SD2__1 B3__SD2__1
+judge SD2 e3 b A0__SD2__1 B3__SD2__1

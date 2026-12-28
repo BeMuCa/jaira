@@ -1,0 +1,31 @@
+{{define "content"}}
+<form id="search" method="get" action="/items">
+  <label>{{t "search.label"}} <input type="search" name="q" value="{{.Page.Search}}"></label>
+  <input type="hidden" name="sort" value="{{.Page.Sort}}">
+  <button type="submit">{{t "search.submit"}}</button>
+</form>
+{{if .Page.Rows}}
+<table id="items" class="list">
+<thead>
+<tr>
+  {{range .Page.Columns}}<th><a href="{{.URL}}">{{.Title}}</a>{{with .Mark}} <span class="mark">{{.}}</span>{{end}}</th>
+  {{end}}<th>{{t "field.available"}}</th>
+</tr>
+</thead>
+<tbody>
+{{range .Page.Rows}}
+<tr class="item" id="item-{{.ID}}" data-id="{{.ID}}">
+  <td class="id"><a href="/items/{{.ID}}">{{.ID}}</a></td>
+  <td class="name">{{.Name}}</td>
+  <td class="category">{{.Category}}</td>
+  <td class="fee">{{money .DailyFeeCents}}</td>
+  <td class="available">{{t "available.count" .Available .Copies}}</td>
+</tr>
+{{end}}
+</tbody>
+</table>
+{{else}}
+<p class="empty">{{t "items.empty"}}</p>
+{{end}}
+{{template "pager" .Page.Pager}}
+{{end}}

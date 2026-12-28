@@ -1,0 +1,21 @@
+{
+  "name": "Tool Library Lindenhof",
+  "timezone": "Europe/Berlin",
+  "listen": "127.0.0.1:0",
+  "tokens": [
+    {"name": "front desk", "token": "change-me-desk", "role": "desk"},
+    {"name": "board", "token": "change-me-admin", "role": "admin"},
+    {"name": "website", "token": "change-me-read", "role": "read"}
+  ],
+  "open_days": ["tue", "thu", "sat"],
+  "closed_dates": ["2025-12-25", "2025-12-27"],
+  "hooks": [
+    {
+      "name": "mailer",
+      "url": "http://127.0.0.1:9/toolshed",
+      "secret": "change-me-hook",
+      "events": ["loan.overdue", "member.*"]
+    }
+  ],
+  "hook_timeout": "1s"
+}

@@ -27,6 +27,7 @@ import (
 	"go/parser"
 	"go/token"
 	"io/fs"
+	"os"
 	"path"
 	"path/filepath"
 	"sort"
@@ -67,6 +68,12 @@ func Scan(root string) ([]Finding, error) {
 		}
 		if d.IsDir() {
 			if p != root && skipDirs[d.Name()] {
+				return fs.SkipDir
+			}
+			// A folder with a go.mod of its own is another module: go build,
+			// vet and test ./... do not see it either (bench/, and the copies
+			// of its start project that a benchmark run leaves in bench/runs/).
+			if _, err := os.Stat(filepath.Join(p, "go.mod")); p != root && err == nil {
 				return fs.SkipDir
 			}
 			return nil

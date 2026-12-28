@@ -13,6 +13,14 @@ judge leans towards whichever diff it reads first.
 This is a developer tool for this repository, not a jaira feature. It is not in
 the binary.
 
+The board benchmark in [bench/](../bench/README.md) answers another question.
+Lane eval compares two ways of driving the same board, on real tickets of this
+repository, and its judges only say which diff is better. The benchmark compares
+whole boards with an agent that has no board, on a fixed set of tasks in a
+sandbox, with hidden checks and points that stay comparable between runs. Take
+lane eval for a change to how lanes are handed out, and the benchmark for a
+change to a board: its lanes, prompts or models.
+
 ## Parts
 
 | File | Does |

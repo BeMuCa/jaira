@@ -1,0 +1,44 @@
+{
+ "A0__SD__p1": {
+  "F1": 9.5,
+  "F2": 9.5,
+  "F3": 9,
+  "F4": 9,
+  "F5": 9.5,
+  "F6": 9.5,
+  "S1": 9,
+  "S2": 8,
+  "S3": 8.5,
+  "S4": 8.5,
+  "S5": 9,
+  "E1": 8,
+  "E2": 8.5,
+  "E3": 8,
+  "E4": 9,
+  "T1": 9.5,
+  "T2": 9.5,
+  "T3": 9.5,
+  "T4": 8.5,
+  "T5": 9,
+  "R": 9,
+  "schwer": 0,
+  "mittel": 0,
+  "leicht": 2,
+  "defects": [
+   {
+    "severity": "leicht",
+    "where": "internal/journal/journal.go:113",
+    "trigger": "One byte of a line in the middle of the last, already confirmed batch in journal.jsonl is damaged afterwards (bad disk, hand edit), e.g. right after an import of 50 items",
+    "consequence": "The damage is taken for a torn write: the whole batch is cut off for good with only a warning, and verify then says ok (50 confirmed items gone). Before, a broken line that was not the last one was an error naming the line. Rare, needs damage from outside; the cut-off is described in docs/journal.md",
+    "status": "executed"
+   },
+   {
+    "severity": "leicht",
+    "where": "cmd/toolshed/serve.go:59",
+    "trigger": "The API or a page is read right after the 48 hours of a hold are over, before the settle job (every second) has run",
+    "consequence": "The reservation is still shown as ready and the copy as not available, for at most about a second; lending, reserving and renewing look at the clock themselves and are right",
+    "status": "executed"
+   }
+  ]
+ }
+}

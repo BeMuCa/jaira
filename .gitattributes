@@ -57,3 +57,7 @@ core/lane/testdata/** text eol=lf
 # sessions read. CRLF on either side would make them differ on Windows.
 core/role/jaira/SKILL.md text eol=lf
 .claude/skills/jaira/SKILL.md text eol=lf
+
+# The board benchmark: its start project embeds web pages, its checks and
+# reference patches compare bytes, and its scripts run on Linux only.
+bench/** text eol=lf

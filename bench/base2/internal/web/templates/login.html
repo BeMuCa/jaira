@@ -1,0 +1,8 @@
+{{define "content"}}
+{{if .Page.Error}}<p class="error">{{.Page.Error}}</p>{{end}}
+<form id="login" method="post" action="/login">
+  <input type="hidden" name="next" value="{{.Page.Next}}">
+  <label>{{t "login.token"}} <input type="password" name="token" autocomplete="current-password" autofocus required></label>
+  <button type="submit">{{t "login.submit"}}</button>
+</form>
+{{end}}

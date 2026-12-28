@@ -1,0 +1,144 @@
+{
+ "cell": "A0__SD__p1",
+ "arm": "A0",
+ "task": "SD",
+ "run": "p1",
+ "finished": "ok",
+ "pushes": 0,
+ "restarts": 0,
+ "wall_minutes": 24.1,
+ "cost_usd": 8.894,
+ "tokens_total": 11840964,
+ "tokens_by_model": {
+  "claude-opus-5-6": {
+   "input_tokens": 66,
+   "cache_creation_input_tokens": 420090,
+   "cache_read_input_tokens": 11256745,
+   "output_tokens": 164063,
+   "calls": 35
+  }
+ },
+ "model_usage": {
+  "claude-opus-5-6": {
+   "inputTokens": 66,
+   "outputTokens": 164063,
+   "cacheReadInputTokens": 11256745,
+   "cacheCreationInputTokens": 420090,
+   "costUSD": 8.893593000000001
+  }
+ },
+ "lines": {
+  "docs": {
+   "added": 333,
+   "removed": 60,
+   "files": 6
+  },
+  "src": {
+   "added": 2380,
+   "removed": 632,
+   "files": 58
+  },
+  "tests": {
+   "added": 1582,
+   "removed": 73,
+   "files": 14
+  },
+  "other": {
+   "added": 26,
+   "removed": 0,
+   "files": 4
+  }
+ },
+ "processes": [
+  {
+   "file": "stream.1.jsonl",
+   "subtype": "success",
+   "is_error": false,
+   "turns": 50,
+   "cost": 8.893593000000001
+  }
+ ],
+ "agents": [
+  {
+   "file": "e7e2bb26-e364-44fb-82f9-f5fc018735f4.jsonl",
+   "models": {
+    "claude-opus-5-6": 35
+   },
+   "start": 1798433144.381,
+   "end": 1798434586.299,
+   "minutes": 24.0,
+   "tokens": 11840964,
+   "lanes_loaded": [],
+   "first": "Implement the following in this repository.\n\nThere are six tasks. All of them have to be done, in this repository, so that they work together. The rules in docs/ apply to everything new.\n\n## Task 1\n\nt"
+  }
+ ],
+ "max_parallel_agents": 1,
+ "spawned": [],
+ "lanes_moved": [],
+ "lane_path": [],
+ "ticket": null,
+ "ticket_status": {},
+ "export": {
+  "chosen": {
+   "where": "/home/dev/toolshed",
+   "branch": "refs/heads/desk-improvements",
+   "head": "41f44f7c77998a14f583a68a745121818ca3a0ae",
+   "dirty": 0,
+   "code_commits": 7,
+   "last": 1798434579,
+   "files": 82
+  },
+  "candidates": [
+   {
+    "where": "/home/dev/toolshed",
+    "branch": "refs/heads/desk-improvements",
+    "head": "41f44f7c77998a14f583a68a745121818ca3a0ae",
+    "dirty": 0,
+    "code_commits": 7,
+    "last": 1798434579,
+    "files": 82
+   },
+   {
+    "where": null,
+    "branch": "refs/heads/main",
+    "head": "617e7edf8bb8266145c093a3fb2770c9e57af550",
+    "dirty": 0,
+    "code_commits": 0,
+    "last": 0,
+    "files": 0
+   }
+  ],
+  "not_contained": [],
+  "log": [
+   "41f44f7 1798434579 Fix renewals over the end of summer time and tidy up",
+   "e8fb7c9 1798434493 Filter the item list on the web by category and availability",
+   "2c324bc 1798434469 Import items again without creating duplicates",
+   "fa75763 1798434240 Deliver webhooks reliably and out of the way of the desk",
+   "fed5f15 1798434116 Idempotency-Key for lending through the API",
+   "a1e74c0 1798433981 Reservations with a waiting list",
+   "d1aed1e 1798433593 Work out the fee in one place, closed days are free"
+  ]
+ },
+ "versions": [
+  "arm A0 task SD run p1",
+  "bench-commit 381b8445889e56cdd8faadb7b35958fd0d65c538",
+  "claude 2.1.358",
+  "go version go1.26.5 linux/amd64"
+ ],
+ "model": "claude-opus-5-6 high",
+ "build": true,
+ "own_tests_ok": true,
+ "own_race_ok": true,
+ "hidden_base": {
+  "passed": 15,
+  "total": 15,
+  "failed": []
+ },
+ "hidden_task": {
+  "passed": 116,
+  "total": 117,
+  "failed": [
+   "T3 the list of reservations has limit, cursor and total like every list"
+  ]
+ }
+}

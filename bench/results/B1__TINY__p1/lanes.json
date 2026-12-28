@@ -1,0 +1,106 @@
+{
+ "cell": "B1__TINY__p1",
+ "lanes": {
+  "in-progress": {
+   "cost": 2.23,
+   "tokens": 1808401,
+   "agents": 2,
+   "models": {
+    "claude-opus-5-6": 18
+   }
+  },
+  "critique": {
+   "cost": 0.09,
+   "tokens": 149853,
+   "agents": 1,
+   "models": {
+    "claude-opus-5-6": 1
+   }
+  },
+  "testing": {
+   "cost": 0.91,
+   "tokens": 1624417,
+   "agents": 2,
+   "models": {
+    "claude-opus-5-6": 10
+   }
+  },
+  "review": {
+   "cost": 1.99,
+   "tokens": 1784708,
+   "agents": 4,
+   "models": {
+    "claude-opus-5-6": 20
+   }
+  },
+  "after-signoff": {
+   "cost": 0.92,
+   "tokens": 1982985,
+   "agents": 3,
+   "models": {
+    "claude-opus-5-6": 12
+   }
+  },
+  "bughunt": {
+   "cost": 2.63,
+   "tokens": 2073913,
+   "agents": 2,
+   "models": {
+    "claude-opus-5-6": 21
+   }
+  },
+  "optimize": {
+   "cost": 0,
+   "tokens": 0,
+   "agents": 0,
+   "models": {}
+  }
+ },
+ "tickets": {
+  "X1G2Q7": {
+   "in-progress": 1.01,
+   "critique": 0.09,
+   "testing": 0.53,
+   "review": 1.14,
+   "after-signoff": 0.41,
+   "bughunt": 1.45
+  },
+  "XABTDH": {
+   "in-progress": 1.22,
+   "testing": 0.37,
+   "review": 0.85,
+   "after-signoff": 0.51,
+   "bughunt": 1.18
+  }
+ },
+ "paths": {
+  "X1G2Q7": [
+   "todo",
+   "in-progress",
+   "critique",
+   "optimize",
+   "testing",
+   "review",
+   "signoff"
+  ],
+  "XABTDH": [
+   "todo",
+   "in-progress",
+   "critique",
+   "optimize",
+   "testing",
+   "review",
+   "signoff"
+  ]
+ },
+ "sent_back": {
+  "optimize": {
+   "times": 0,
+   "src": 0,
+   "test": 23,
+   "doc": 0,
+   "commits": 1
+  }
+ },
+ "trips": []
+}

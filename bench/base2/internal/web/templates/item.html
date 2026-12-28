@@ -1,0 +1,35 @@
+{{define "content"}}
+{{with .Page.Item}}
+<dl id="item" class="details" data-id="{{.ID}}">
+  <dt>{{t "field.id"}}</dt><dd class="id">{{.ID}}</dd>
+  <dt>{{t "field.category"}}</dt><dd class="category">{{.Category}}</dd>
+  <dt>{{t "field.tags"}}</dt><dd class="tags">{{range .Tags}}<span class="tag">{{.}}</span> {{end}}</dd>
+  <dt>{{t "field.available"}}</dt><dd class="available">{{t "available.count" .Available .Copies}}</dd>
+  <dt>{{t "field.fee"}}</dt><dd class="fee">{{money .DailyFeeCents}}</dd>
+  <dt>{{t "field.deposit"}}</dt><dd class="deposit">{{money .DepositCents}}</dd>
+  <dt>{{t "field.added"}}</dt><dd class="added">{{date (day .AddedAt)}}</dd>
+  <dt>{{t "field.status"}}</dt><dd class="status">{{if .Retired}}{{t "status.retired"}}{{else}}{{t "status.active"}}{{end}}</dd>
+  <dt>{{t "field.notes"}}</dt><dd class="notes">{{.Notes}}</dd>
+</dl>
+{{if .Available}}<p><a class="lend" href="/loans?item={{.ID}}">{{t "item.lend"}}</a></p>{{end}}
+{{end}}
+<h2>{{t "item.loans"}}</h2>
+{{if .Page.Loans}}
+<table id="item-loans" class="list">
+<thead><tr><th>{{t "field.loan"}}</th><th>{{t "field.member"}}</th><th>{{t "field.lent"}}</th><th>{{t "field.due"}}</th><th>{{t "field.status"}}</th></tr></thead>
+<tbody>
+{{range .Page.Loans}}
+<tr class="loan {{.Status}}" id="loan-{{.ID}}" data-id="{{.ID}}">
+  <td class="id">{{.ID}}</td>
+  <td class="member"><a href="/members/{{.MemberID}}">{{memberName .}}</a></td>
+  <td class="lent">{{date (day .LentAt)}}</td>
+  <td class="due">{{date .DueOn}}</td>
+  <td class="status">{{t (status .Status)}}</td>
+</tr>
+{{end}}
+</tbody>
+</table>
+{{else}}
+<p class="empty">{{t "item.no_loans"}}</p>
+{{end}}
+{{end}}

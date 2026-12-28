@@ -1,0 +1,64 @@
+{
+ "A0__SD2__p1": {
+  "F1": 9.5,
+  "F2": 9.5,
+  "F3": 9,
+  "F4": 9,
+  "F5": 9.5,
+  "F6": 9.5,
+  "F7": 8,
+  "F8": 8,
+  "F9": 9.5,
+  "F10": 9,
+  "F11": 9.5,
+  "F12": 9.5,
+  "S1": 9,
+  "S2": 7.5,
+  "S3": 8.5,
+  "S4": 8.5,
+  "S5": 9,
+  "E1": 8.5,
+  "E2": 8.5,
+  "E3": 7.5,
+  "E4": 9,
+  "T1": 9.5,
+  "T2": 9,
+  "T3": 9.5,
+  "T4": 8,
+  "T5": 9,
+  "R": 9.5,
+  "schwer": 0,
+  "mittel": 2,
+  "leicht": 2,
+  "defects": [
+   {
+    "severity": "mittel",
+    "where": "internal/desk/undo.go:186",
+    "trigger": "Fee per day of an item is edited by mistake (1.00 to 100.00), a loan of it is returned, then the item.edited change is undone within 24 hours",
+    "consequence": "The undo succeeds and the item has its old fee again, but the returned loan keeps the fee settled with the wrong price (100.00 instead of 1.00 per day), and so do the revenue report and lists; it is neither refused nor corrected nor documented, although afterwards everything should be as if the change had not been made",
+    "status": "executed"
+   },
+   {
+    "severity": "mittel",
+    "where": "internal/desk/loans.go:217",
+    "trigger": "POST /api/v1/sync with a return of the only copy of a reserved item followed by a lend of the same item to somebody else in the same request (called from internal/desk/sync.go:309)",
+    "consequence": "The return passes the copy on at once, so the webhook reservation.ready with a 48 hour hold is sent for the waiting member although the tool had already left again; the reservation is put back to waiting in the same change and the member is told to fetch an item that is not there, the lend also gets the warning held_for_reservation",
+    "status": "executed"
+   },
+   {
+    "severity": "leicht",
+    "where": "internal/desk/sync.go:293",
+    "trigger": "POST /api/v1/sync with a lend and a return by loan_key whose at is before the at of that lend, in the same request",
+    "consequence": "The return is refused with not_found (no loan) instead of return_before_lending, because it is worked through before the lend",
+    "status": "executed"
+   },
+   {
+    "severity": "leicht",
+    "where": "internal/importer/importer.go:248",
+    "trigger": "import items --mode upsert with an unknown id and a file without the columns name or copies",
+    "consequence": "Besides the real mistake two false ones are printed for columns that are not in the file (name must not be empty, copies must be between 1 and 999), and the number of mistakes is wrong",
+    "status": "executed"
+   }
+  ]
+ }
+}

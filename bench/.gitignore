@@ -1,0 +1,14 @@
+# Runs hold transcripts and account data. They never go into git.
+/runs/
+/cache/
+__pycache__/
+
+# Of a result only the small files that a grade is computed from are kept.
+/results/*/*
+!/results/*/summary.json
+!/results/*/hidden.json
+!/results/*/lanes.json
+!/results/_judge/*/
+/results/_judge/*/*
+!/results/_judge/*/scores.json
+!/results/_judge/*/map.json

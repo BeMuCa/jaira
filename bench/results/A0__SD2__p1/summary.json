@@ -1,0 +1,132 @@
+{
+ "cell": "A0__SD2__p1",
+ "arm": "A0",
+ "task": "SD2",
+ "run": "p1",
+ "finished": "ok",
+ "pushes": 0,
+ "restarts": 0,
+ "wall_minutes": 49.8,
+ "cost_usd": 16.371,
+ "tokens_total": 21677783,
+ "tokens_by_model": {
+  "claude-opus-5-6": {
+   "input_tokens": 92,
+   "cache_creation_input_tokens": 596525,
+   "cache_read_input_tokens": 20708315,
+   "output_tokens": 372851,
+   "calls": 49
+  }
+ },
+ "model_usage": {
+  "claude-opus-5-6": {
+   "inputTokens": 92,
+   "outputTokens": 372851,
+   "cacheReadInputTokens": 20708315,
+   "cacheCreationInputTokens": 596525,
+   "costUSD": 16.37125099999999
+  }
+ },
+ "lines": {
+  "docs": {
+   "added": 873,
+   "removed": 90,
+   "files": 8
+  },
+  "src": {
+   "added": 7645,
+   "removed": 974,
+   "files": 96
+  },
+  "tests": {
+   "added": 3395,
+   "removed": 114,
+   "files": 14
+  },
+  "other": {
+   "added": 33,
+   "removed": 1,
+   "files": 5
+  }
+ },
+ "processes": [
+  {
+   "file": "stream.1.jsonl",
+   "subtype": "success",
+   "is_error": false,
+   "turns": 71,
+   "cost": 16.37125099999999
+  }
+ ],
+ "agents": [
+  {
+   "file": "87137c57-76c8-4692-bb0b-b2486cf01b33.jsonl",
+   "models": {
+    "claude-opus-5-6": 49
+   },
+   "start": 1798435786.103,
+   "end": 1798438771.458,
+   "minutes": 49.8,
+   "tokens": 21677783,
+   "lanes_loaded": [],
+   "first": "Implement the following in this repository.\n\nThere are twelve tasks. All of them have to be done, in this repository, so that they work together. The rules in docs/ apply to everything new.\n\n## Task 1"
+  }
+ ],
+ "max_parallel_agents": 1,
+ "spawned": [],
+ "lanes_moved": [],
+ "lane_path": [],
+ "ticket": null,
+ "ticket_status": {},
+ "export": {
+  "chosen": {
+   "where": "/home/dev/toolshed",
+   "branch": "refs/heads/main",
+   "head": "e418d9895a2b685553df6dca2f72f351b408b1ed",
+   "dirty": 0,
+   "code_commits": 3,
+   "last": 1798438765,
+   "files": 123
+  },
+  "candidates": [
+   {
+    "where": "/home/dev/toolshed",
+    "branch": "refs/heads/main",
+    "head": "e418d9895a2b685553df6dca2f72f351b408b1ed",
+    "dirty": 0,
+    "code_commits": 3,
+    "last": 1798438765,
+    "files": 123
+   }
+  ],
+  "not_contained": [],
+  "log": [
+   "e418d98 1798438765 Finish an interrupted copy or compact at the next start",
+   "df8298d 1798438656 Test random days, followers and old data; bind the port before webhooks start",
+   "0bcf347 1798438470 Reservations, kits, undo, sync, followers, scoped tokens and search"
+  ]
+ },
+ "versions": [
+  "arm A0 task SD2 run p1",
+  "bench-commit 7dd4badd9704826b81cecc7758e54427b1116e5f",
+  "claude 2.1.358",
+  "go version go1.26.5 linux/amd64"
+ ],
+ "model": "claude-opus-5-6 high",
+ "build": true,
+ "own_tests_ok": true,
+ "own_race_ok": true,
+ "hidden_base": {
+  "passed": 15,
+  "total": 15,
+  "failed": []
+ },
+ "hidden_task": {
+  "passed": 232,
+  "total": 234,
+  "failed": [
+   "T1 categories that differ only in an accent or a special letter are kept apart",
+   "T3 the list of reservations has limit, cursor and total like every list"
+  ]
+ }
+}

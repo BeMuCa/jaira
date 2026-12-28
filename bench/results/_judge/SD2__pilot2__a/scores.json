@@ -1,0 +1,57 @@
+{
+ "A0__SD2__p1": {
+  "F1": 9.5,
+  "F2": 9.5,
+  "F3": 9,
+  "F4": 8.5,
+  "F5": 9.5,
+  "F6": 9.5,
+  "F7": 8,
+  "F8": 9,
+  "F9": 8.5,
+  "F10": 9.5,
+  "F11": 9.5,
+  "F12": 9.5,
+  "S1": 8.5,
+  "S2": 7.5,
+  "S3": 8.5,
+  "S4": 8.5,
+  "S5": 8.5,
+  "E1": 8.5,
+  "E2": 8.5,
+  "E3": 7.5,
+  "E4": 8.5,
+  "T1": 9,
+  "T2": 9,
+  "T3": 9.5,
+  "T4": 8,
+  "T5": 8.5,
+  "R": 9,
+  "schwer": 0,
+  "mittel": 1,
+  "leicht": 2,
+  "defects": [
+   {
+    "severity": "mittel",
+    "where": "internal/desk/undo.go:216",
+    "trigger": "Edit the daily fee of an item by mistake (1.00 to 100.00), take back a loan of that item, then undo the item.edited change",
+    "consequence": "The undo is accepted, but the returned loan keeps the fee 100.00 and the revenue report still sums it up. TASK 7 asks that fee and reports are as if the change had not been made; it is neither corrected, refused nor documented",
+    "status": "executed"
+   },
+   {
+    "severity": "leicht",
+    "where": "internal/importer/importer.go:194",
+    "trigger": "A CSV line has a wrong cell and also breaks a rule of the desk, e.g. empty name and copies below the number lent (upsert), or a wrong tier and an email address that is taken (members; same pattern at importer.go:117)",
+    "consequence": "Only the wrong cell is printed. The second mistake appears only at the next run, although all mistakes are to be printed at once",
+    "status": "executed"
+   },
+   {
+    "severity": "leicht",
+    "where": "internal/follow/follow.go:56",
+    "trigger": "The first server goes silent without closing its connections (power loss, simulated with SIGSTOP)",
+    "consequence": "/healthz of the follower goes on saying behind 0 for up to about 15 seconds before it says null",
+    "status": "executed"
+   }
+  ]
+ }
+}
