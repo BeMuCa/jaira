@@ -1,6 +1,7 @@
 package refsync
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"os"
@@ -48,10 +49,22 @@ func (y *Syncer) keepOld(id, path string, ref []byte, sha string) (OldFile, erro
 }
 
 // dropOld removes an old file whose copy is kept. A refusal recorded for it
-// goes with it.
+// goes with it. The push or the write since the copy was made takes a while, so
+// a file that no longer equals its copy stays.
 func (y *Syncer) dropOld(id string, old OldFile) error {
 	if old.Path == "" {
 		return nil
+	}
+	have, err := os.ReadFile(old.Path)
+	if err != nil {
+		return err
+	}
+	kept, err := os.ReadFile(old.Kept)
+	if err != nil {
+		return err
+	}
+	if !bytes.Equal(have, kept) {
+		return fmt.Errorf("%s was written to meanwhile and holds more than the copy in %s, so it is kept", old.Path, old.Kept)
 	}
 	if err := ticket.RemoveFile(old.Path); err != nil {
 		return err
@@ -208,6 +221,10 @@ func (y *Syncer) DropCopy(id, path string) (bool, error) {
 	}
 	lf := toLF(have)
 	if y.Box.Held(id, have) || y.Box.Held(id, lf) || !y.Repo.HadAt(sha, have) && !y.Repo.HadAt(sha, lf) {
+		return false, nil
+	}
+	// Git was asked since the read: a copy written meanwhile is not dropped.
+	if now, err := os.ReadFile(path); err != nil || !bytes.Equal(now, have) {
 		return false, nil
 	}
 	return true, os.Remove(path)

@@ -142,9 +142,47 @@ func TestWebFilesATicketWithoutACurrentFile(t *testing.T) {
 				if code != 409 || !strings.Contains(fmt.Sprint(ans["error"]), c.says) || d.sha() != before || len(d.filed()) != 0 {
 					t.Errorf("%d %v, filed %v", code, ans["error"], d.filed())
 				}
+				// 'jaira dod' refuses on such a card: the page names the panel.
+				if said := fmt.Sprint(ans["error"]); c.meanwhile != nil && (strings.Contains(said, "jaira ") || !strings.Contains(said, "in the panel")) {
+					t.Errorf("words %q", said)
+				}
 				d.untouched()
 			})
 		}
+	}
+}
+
+// A hand-named filed copy is not the ticket's: Restore of the card says so.
+func TestWebRestoreOfAHandNamedCopy(t *testing.T) {
+	d := newDecidable(t, "ref", "in-progress", "grace", false)
+	if code, ans := filings[0].press(d); code != 200 {
+		t.Fatalf("%d %v", code, ans)
+	}
+	hand := filepath.Join(d.ada, ".jaira", "archive", "by-hand.md")
+	if err := os.Rename(d.filed()[0], hand); err != nil {
+		t.Fatal(err)
+	}
+	code, ans := d.b.call("POST", "/"+d.id+"/restore", ``)
+	if code != 409 || !strings.Contains(fmt.Sprint(ans["error"]), "is not filed away") {
+		t.Errorf("%d %v", code, ans)
+	}
+	if _, err := os.Stat(hand); err != nil || len(ticketFiles(t, d.ada)) != 0 {
+		t.Errorf("copy %v, ticket files %v", err, ticketFiles(t, d.ada))
+	}
+}
+
+func TestWebDeleteKeepsAnOldFileWrittenDuringThePush(t *testing.T) {
+	d := newDecidable(t, "behind", "in-progress", "grace", false)
+	hook := "#!/bin/sh\necho 'late line' >> '" + d.path + "'\n"
+	if err := os.WriteFile(filepath.Join(d.bare, "hooks", "pre-receive"), []byte(hook), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	code, ans := filings[2].press(d)
+	if said := fmt.Sprint(ans["error"]); code == 200 || !strings.Contains(said, "written to meanwhile") || !strings.Contains(said, d.path) {
+		t.Errorf("%d %v", code, ans)
+	}
+	if got, err := os.ReadFile(d.path); err != nil || string(got) != string(d.old)+"late line\n" {
+		t.Errorf("old file: %v\n%s", err, got)
 	}
 }
 

@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/BeMuCa/jaira/core/gitref"
@@ -240,5 +242,55 @@ func TestFileCopyKeepsTheOldFileAside(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// A line written into the old file while the push runs is not in the copy, so
+// the file stays.
+func TestRemoveKeepsAnOldFileWrittenDuringThePush(t *testing.T) {
+	ada, remote, id, path, old := refPlace(t, "behind")
+	hook := "#!/bin/sh\necho 'late line' >> '" + path + "'\n"
+	if err := os.WriteFile(filepath.Join(remote, "hooks", "pre-receive"), []byte(hook), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	got, err := ada.syncer.Remove(id, yes)
+	if err == nil || got == nil || !strings.Contains(err.Error(), "written to meanwhile") || !strings.Contains(err.Error(), path) {
+		t.Errorf("Remove = %v", err)
+	}
+	if refText(t, remote, id) != nil {
+		t.Error("the ref still stands")
+	}
+	holds(t, path, append(old, "late line\n"...))
+}
+
+// DropCopy asks git about the copy before it removes it; a line written
+// meanwhile keeps the copy, for the caller to move back.
+func TestDropCopyKeepsACopyWrittenMeanwhile(t *testing.T) {
+	ada, _, id, _, _ := refPlace(t, "ref")
+	tk, err := ada.syncer.Rewrite(id, func(*ticket.Ticket) error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	dst, _, err := ada.syncer.FileCopy(tk, ada.store.ArchiveDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	real, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bin := t.TempDir()
+	// Once, at the question whether the ref had these bytes.
+	shim := "#!/bin/sh\ncase \"$*\" in *'rev-list --objects'*) [ -e '" + bin + "/done' ] || { : > '" + bin + "/done'; echo 'late line' >> '" + dst + "'; };; esac\nexec '" + real + "' \"$@\"\n"
+	if err := os.WriteFile(filepath.Join(bin, "git"), []byte(shim), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	dropped, err := ada.syncer.DropCopy(id, dst)
+	if dropped || err != nil {
+		t.Errorf("DropCopy = %v, %v", dropped, err)
+	}
+	if got, err := os.ReadFile(dst); err != nil || !strings.HasSuffix(string(got), "late line\n") {
+		t.Errorf("copy: %v\n%s", err, got)
 	}
 }
