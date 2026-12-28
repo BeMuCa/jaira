@@ -146,7 +146,13 @@ func (ls *laneScreen) createBoard() {
 		return
 	}
 	ids := f.pickedIDs()
-	if _, err := lane.CreateBoardWithLanes(ls.store.Root, name, ls.set, ids, f.desc); err != nil {
+	// Loaded afresh: a lane file repaired or added since the screen opened counts.
+	set, err := lane.Load(ls.store.Root)
+	if err != nil {
+		f.err = err.Error()
+		return
+	}
+	if _, err := lane.CreateBoardWithLanes(ls.store.Root, name, set, ids, f.desc); err != nil {
 		f.err = err.Error()
 		return
 	}

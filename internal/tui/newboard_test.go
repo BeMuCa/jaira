@@ -122,3 +122,37 @@ func TestBoardFormFitsItsWindow(t *testing.T) {
 		stopped("this board has lanes")
 	}
 }
+
+// A refused lane file repaired while the form stands open is the lane the
+// board gets, not the built-in one the screen had loaded in its place.
+func TestBoardFormTakesARepairedLane(t *testing.T) {
+	t.Setenv("JAIRA_HOME", t.TempDir())
+	m := newTestModel(t, 120, 40)
+	file := filepath.Join(lane.ProjectLanesDir(m.store.Root), "review.md")
+	write := func(text string) {
+		t.Helper()
+		if err := os.WriteFile(file, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("---\nid: review\nname: Mine\nmax-rounds: zero\n---\n")
+	set, err := lane.Load(m.store.Root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.mode, m.laneScreen = modeLanes, newLaneScreen(m.store, set)
+	press(m, "B")
+	f := m.laneScreen.form
+	f.name, f.desc, f.field = "x", "d", formLanes
+	f.picked = map[string]bool{"backlog": true, "review": true, "done": true}
+	press(m, "enter")
+	if m.laneScreen.form == nil || !strings.Contains(f.err, "review.md") {
+		t.Fatalf("the broken lane was not refused: %q", f.err)
+	}
+	write("---\nid: review\nname: Mine\n---\n")
+	press(m, "enter")
+	b, err := os.ReadFile(filepath.Join(m.store.Root, ".jaira", "boards", "x", "lanes", "review.md"))
+	if err != nil || !strings.Contains(string(b), "name: Mine") {
+		t.Errorf("review.md of the new board = %q, %v (form: %q)", b, err, f.err)
+	}
+}

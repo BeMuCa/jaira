@@ -409,7 +409,7 @@ func TestPickingALaneThatDoesNotLoad(t *testing.T) {
 	if _, err := Load(root); err != nil {
 		t.Fatal(err)
 	}
-	for name, id := range map[string]string{"review.md": "id: review", "mine.md": "id: review", "spaced.md": "id : review", "quoted.md": `"id": "review"`} {
+	for name, id := range map[string]string{"review.md": "id: review", "capital.md": "id: Review", "none.md": "name: x", "quoted.md": `"id": "review"`} {
 		file := filepath.Join(ProjectLanesDir(root), name)
 		os.Remove(filepath.Join(ProjectLanesDir(root), "review.md"))
 		if err := os.WriteFile(file, []byte("---\n"+id+"\nname: Review\nmax-rounds: zero\n---\n"), 0o644); err != nil {
@@ -429,19 +429,14 @@ func TestPickingALaneThatDoesNotLoad(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// Broken, but under another id than its name: critique itself is fine.
-	if err := os.WriteFile(filepath.Join(ProjectLanesDir(root), "critique.md"), []byte("---\nid: my-crit\nmax-rounds: zero\n---\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(ProjectLanesDir(root), "mine.md"), []byte("---\nid: mine\nmax-rounds: zero\n---\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	set, err := Load(root)
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Added by another session after set was loaded: it loads, so it is no reason to refuse.
-	if err := os.WriteFile(filepath.Join(ProjectLanesDir(root), "optimize.md"), []byte("---\nid: optimize\nname: Optimize\n---\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := CreateBoardWithLanes(root, "y", set, []string{"backlog", "critique", "optimize", "done"}, "d"); err != nil {
+	if _, err := CreateBoardWithLanes(root, "y", set, []string{"backlog", "done"}, "d"); err != nil {
 		t.Errorf("a board without the broken lane: %v", err)
 	}
 }

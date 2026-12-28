@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T03:51:32Z
+updated-at: 2026-12-28T04:06:15Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -39,10 +39,10 @@ review-check: |-
   4. quit with esc and q, then run /tmp/j4g boards types - quick is listed with the source catalogue
   5. run /tmp/j4g boards publish quick && /tmp/j4g boards shared - quick is listed with its lanes and its path
   6. run sed -i '2i max-rounds: zero' .jaira/lanes/review.md && /tmp/j4g boards create broken --lanes backlog,review,done --description x - it must refuse and name review.md; at 5d2279a41 it wrongly creates the board
-round: 10
+round: 11
 back-from: testing
 back-by: lane
-back-count: 1
+back-count: 2
 executed-by: opus-5-6
 hunt-verdict: "pass: bughunt done at c52ba8a13, 1 change edge (a cut double-width name can hide the cursor), 0 blockers; the only change since is a Windows branch around one chmod"
 review-verdict-gaps: |-
@@ -161,3 +161,9 @@ review-verdict-gaps: |-
 - **2026-12-28 03:50 · Berk** — bughunt: done at 03de7f337 - 3 findings (3 change, 0 pre-existing) in 3 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/lane/boardshare.go core/lane/boardshare_test.go core/lane/boardtypes.go core/release/notes/4G07X9.md docs/COMMANDS.md internal/cli/boards.go internal/cli/boards_test.go internal/tui/lanes.go internal/tui/model.go internal/tui/newboard.go internal/tui/newboard_test.go
 - **2026-12-28 03:51 · Berk** — Answer to the hunt at 03de7f337: only a file that does not parse or cannot be read counts as broken, under the id it names, else its file name; an id line with spaces or quotes is read too; lanes are placed by today's own terminal lane when it has one. Left: an unreadable file named differently from its id. Tests: TestPickingALaneThatDoesNotLoad, TestPickableLanesKeepToTheBoardsOwnTerminalLane.
 - **2026-12-28 03:51 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
+- **2026-12-28 04:03 · Berk** — bughunt: change: blocker: core/lane/boardtypes.go:256-265 - class: a lane file that does not parse is held against only ONE id, the one laneIDLine guesses; when that guess is not a usable id the file name is dropped, and the built-in lane stands in for the file unsaid. Example: .jaira/lanes/review.md with "id: Review" (capital R): boards create x --lanes backlog,review,done exits 0 and writes the shipped review lane, not the one in the file. Same with "id: re view", "id: &a review", an unresolved merge conflict whose first side has another id, and any file without a readable id line in its head but with a line "id: foo" in its prompt body (the regex searches the whole file, not the head). At 03de7f337 all six were refused with exit 2; 683e51e49 brought it in. ran: both builds on throwaway repos, six inputs each (old: 6x exit 2, new: 6x exit 0 with the built-in text); control "id: review" + max-rounds: zero still exit 2
+- **2026-12-28 04:03 · Berk** — bughunt: change: blocker: core/lane/boardtypes.go:258-260 (reached from internal/tui/newboard.go:149) - class: a lane file on disk that loads now but is missing from the older set is skipped as "no reason to refuse", yet the lane written is still taken from that older set, so the built-in (or catalogue) lane of its id is written instead of the file; covers a file repaired and a file added since the load. Example: review.md is broken, the B form refuses review and names the file, the person repairs it in an editor and presses enter again: "board quick created", saved to the catalogue too, with the shipped review lane instead of the repaired one. The background refresh does not help: Model.reload renews m.lanes, not laneScreen.set. The CLI loads right before, so there only a tiny window. TestPickingALaneThatDoesNotLoad pins the no-refusal for an added optimize.md but does not look at which content lands. 03de7f337 still refused here. ran: go test -overlay probe in internal/tui driving the real keys (form closed, own text absent) and in core/lane against both versions
+- **2026-12-28 04:03 · Berk** — hunt report: 2 findings, both change and both blockers, as notes on 4G07X9 | read whole: none new; read as a diff since 03de7f337: core/lane/boardtypes.go, core/lane/boardshare_test.go, with the functions they call (Installable, insertAfterAnchor, readLaneDir, parse, Bytes); the PickableLanes terminal-lane change held up on reading | not checked: Windows, the full test suite, a real terminal (the form was driven through the test model)
+- **2026-12-28 04:03 · Berk** — bughunt: done at 683e51e49 - 2 findings (2 change, 0 pre-existing) in 1 module, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/lane/boardshare.go core/lane/boardshare_test.go core/lane/boardtypes.go core/release/notes/4G07X9.md docs/COMMANDS.md internal/cli/boards.go internal/cli/boards_test.go internal/tui/lanes.go internal/tui/model.go internal/tui/newboard.go internal/tui/newboard_test.go
+- **2026-12-28 04:06 · Berk** — Answer to the hunt at 683e51e49: jaira no longer guesses which id a broken lane file meant. While any lane file of today's board does not load, a lane from outside that board is refused and the file named; lanes that did load can still be picked. That refuses more than strictly needed (also an unrelated built-in lane), on purpose: nothing is written and the file to repair is in the message. The B form loads the board afresh before it creates. Tests: TestPickingALaneThatDoesNotLoad, TestBoardFormTakesARepairedLane.
+- **2026-12-28 04:06 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
