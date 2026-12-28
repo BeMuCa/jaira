@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T04:08:04Z
+updated-at: 2026-12-28T04:08:06Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -169,3 +169,4 @@ review-verdict-gaps: |-
 - **2026-12-28 04:06 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
 - **2026-12-28 04:08 · Berk** — bughunt: change: blocker: internal/tui/newboard.go:148-155 - class: the form submits the ids ticked from the set it was opened with, but the lanes are now taken from a set loaded afresh, and nothing checks that a ticked lane is still the one shown; an own lane of today's board with a built-in id that is gone from the board by then is replaced by the built-in lane without a word. Examples: review.md of the board is "name: Mine", the form shows Mine ticked, another session removes the lane (or changes the id in its file, or the lanes directory is deleted) before enter: "board x created with 10 lanes", its review.md is the built-in Review, and that copy is saved to the catalogue too. Needs a change to the lanes while the form is open. At 683e51e49 the removed lane and the deleted directory were refused ("no such file or directory"), so this round brought it in; ran: a scratch test through go test -overlay, on HEAD and with newboard.go and boardtypes.go of 683e51e49
 - **2026-12-28 04:08 · Berk** — hunt report: 1 finding, 1 change (blocker, narrow timing), noted on 4G07X9 | read as a diff since 683e51e49: core/lane/boardtypes.go, core/lane/boardshare_test.go, internal/tui/newboard.go, internal/tui/newboard_test.go; read whole: none | not checked: Windows, a real terminal (form driven through the model in a test), the race suite. Not a finding, seen on the way: a duplicate lane file or a README.md in .jaira/lanes now also stops every lane from outside the board (exit 2, names the file); the code comment says any file that does not load does so
+- **2026-12-28 04:08 · Berk** — bughunt: done at 10546262b - 1 finding (1 change, 0 pre-existing) in 2 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/lane/boardshare.go core/lane/boardshare_test.go core/lane/boardtypes.go core/release/notes/4G07X9.md docs/COMMANDS.md internal/cli/boards.go internal/cli/boards_test.go internal/tui/lanes.go internal/tui/model.go internal/tui/newboard.go internal/tui/newboard_test.go
