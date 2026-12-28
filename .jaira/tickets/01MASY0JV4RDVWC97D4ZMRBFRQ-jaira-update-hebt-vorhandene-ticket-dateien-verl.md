@@ -26,24 +26,24 @@ related: []
 follows: 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T19:42:30Z
-updated-at: 2026-12-28T14:43:56Z
+updated-at: 2026-12-28T15:33:34Z
 assignee: alex
 assigned-by: alex
 updated-by: alex
 claimed-by: NVV6MG-2733976
 claimed-at: 2026-12-28T08:56:20Z
 executed-by: opus-5-6 medium
-outcome-what: "jaira update compares every ticket file of every worktree of the clone with its ref and merges what only the file has into the ticket (core/refsync/lift.go, core/merge/body.go, internal/cli/updatelift.go)"
-outcome-why: since CFN1YW the file is a copy of the ref; changes an older jaira or a hand left in it would be overwritten by the next export
-outcome-resolves: "each case of the context has a test in internal/cli/updatelift_test.go; a copy is kept and named; filed or deleted tickets stay off the board; the second update writes nothing. Checked by myself: two writers (ticket lock, retry when the ref moved), error paths (one bad file does not stop the others, no network lifts nothing), unusual input (CRLF, unreadable file, subfolder board), permissions (links out of .jaira are refused). Open: item 8, after 3VFAH9 is on master"
+outcome-what: "jaira update compares every ticket file of every worktree with its ref (core/refsync/lift.go): a known state is left, a file made from the ref's present state is taken over whole, any other leaves the ref and puts its difference as a diff into a note; a ticket without a ref gets one"
+outcome-why: "since CFN1YW the file is a copy of the ref, and the next export would write over what only the file holds; merging fields guessed, so whole states are compared"
+outcome-resolves: "each case has a test in internal/cli/updatelift_test.go; a copy is kept and named; filed or deleted tickets stay off the board; the second update writes nothing; jaira restore no longer waits for its own lock"
 review-summary: none
-review-gaps: "round 3: Forerun removed, one check lacks() for all fields; nothing dead"
-hunt-verdict: "fail: 3 blockers at ce757f72a: a file without a base brings back what was taken out; lists compared by first tokens; removals in the text undone without a word"
-test-verdict: "pass: tests and hand checks green at ce757f72a; -race of internal/cli left to CI; see hunt-verdict"
-round: 4
+review-gaps: "after the rebuild: reuses gitrepo.TextDiff, Box.Keep, recordRef, HideHomeIn; core/merge/body.go and every per-value rule removed; nothing dead"
+hunt-verdict: "fail: 2 at 7d1591c61: the stamp of a state jaira merged itself taken as proof; a ticket without a ref gets the first file, not the newest"
+test-verdict: "pass: tests and gates green at 7d1591c61"
+round: 5
 back-from: testing
 back-by: lane
-back-count: 1
+back-count: 2
 question: ""
 ---
 
@@ -52,18 +52,18 @@ question: ""
 ## Definition of Done
 
 - [x] Eine Datei, die neuer oder anders ist als ihr Ref, geht nicht verloren: steht der Ref noch auf dem gemeinsamen Vorfahren, wird sie ganz uebernommen; sonst bleibt der Ref und eine Notiz am Ticket zeigt den ganzen Unterschied als Diff mit dem Pfad der Kopie; ein Test je Fall (decision teamlead 2026-12-28)
-  proof: core/refsync/lift.go takes, noted; internal/cli/updatelift_test.go:99 TestUpdateLiftsWhatOnlyTheFileHolds (taken over, noted), :202 TestUpdateTakesNoFileWhoseStampTwoStatesHave, :220 TestUpdateNotesFilesFromBeforeTheRef, :274 TestUpdateLeavesACopyOfTheRefAlone (known state), :301 TestUpdateGivesATicketWithoutARefOne, :429 TestUpdateSendsWhatWaitsFirst
+  proof: core/refsync/lift.go takes, noted; internal/cli/updatelift_test.go:99 TestUpdateLiftsWhatOnlyTheFileHolds (taken over, noted), :202 TestUpdateTakesNoFileWhoseStampTwoStatesHave, :219 TestUpdateTakesNoFileFromBeforeAMerge, :257 TestUpdateNotesFilesFromBeforeTheRef, :238 TestUpdatePutsTheNewestFileOnTheRef, :311 TestUpdateLeavesACopyOfTheRefAlone (known state), :338 TestUpdateGivesATicketWithoutARefOne, :466 TestUpdateSendsWhatWaitsFirst
 - [x] Vor jeder Zusammenfuehrung bleibt eine Kopie der Datei, und update nennt ihren Pfad
   proof: core/refsync/lift.go once: Box.Keep before recordRef; internal/cli/updatelift_test.go:99 compares the copy with the file and finds its path in the output
 - [x] Ein gelandetes oder abgelegtes Ticket kommt durch update nicht zurueck aufs Board; Test
-  proof: internal/cli/updatelift_test.go:321 TestUpdateBringsNoTicketBack, :413 TestUpdateKeepsAFiledTicketInItsLane
+  proof: internal/cli/updatelift_test.go:358 TestUpdateBringsNoTicketBack, :450 TestUpdateKeepsAFiledTicketInItsLane
 - [x] Zweimal update hintereinander aendert beim zweiten Mal nichts; --dry-run zeigt, was passieren wuerde, und schreibt nichts; Test
   proof: internal/cli/updatelift_test.go:99: for-each-ref equal after --dry-run and after the second update, no further copy
 - [x] Kommt im selben Release wie CFN1YW
   proof: the branch stands on feat/cfn1yw (c74c29a69 is an ancestor); both notes lie unreleased in core/release/notes/
 - [ ] go test fuer die beruehrten Pakete gruen, mit -race; Release-Notiz unter core/release/notes/<ID>.md
 - [x] update sieht die Dateien aller Worktrees des Klons, auch auf einem Board im Unterordner; Test
-  proof: internal/cli/updatelift_test.go:463 TestUpdateLiftsTheFilesOfEveryWorktree, for a board at the top and in sub
+  proof: internal/cli/updatelift_test.go:500 TestUpdateLiftsTheFilesOfEveryWorktree, for a board at the top and in sub
 - [x] Nach dem Einmischen von 3VFAH9: jaira restore eines abgelehnten Tickets wartet nicht auf die eigene Sperre (unrejectRef nimmt keine eigene); Test
   proof: core/ticket/store.go unrejectRef; internal/cli/export_test.go:523 TestARestoredRejectionIsOffTheRef, red with the old lock put back
 
@@ -152,3 +152,14 @@ Nothing is changed in the code yet, the ticket stays in testing.
 - **2026-12-28 14:29 · alex** — rebuilt as the teamlead decided: takes() is the only judgement left (the state committed where the file lies is the ref's, or the file has the ref's stamp and no other state has it), noted() writes the diff quoted. apart, ancestor, bring, lacks and core/merge/body.go are gone. On this repository a dry run would take over nothing and note 3 tickets (FCMP17, NFJCTK, ZWK0PF).
 waiting: internal/cli TestUpdate* (own background runs) since 14:29
 - **2026-12-28 14:30 · alex** — waiting: internal/cli TestUpdate* in two halves (own background run) since 14:30
+- **2026-12-28 14:44 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 14:44 · alex** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 14:44 · alex** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 14:44 · alex** — waiting: bug hunter over the rebuild since ce757f72a, and small core tests (own background runs) since 14:44
+- **2026-12-28 15:15 · alex** — bughunt: change: blocker: core/refsync/lift.go:310-325 (takes, the stamp branch) - class: a ref state that jaira merged itself (gitref.MergeLocal: parents are the remote state first, the state here second) carries the later stamp and writer of the two, so it has the stamp of the state here without being it; Chains follows first parents only and never counts that second-parent state, so same is 1 and a file made from the state BEFORE the merge is taken over whole: what the teammate wrote is off the ref, no note, nothing said. Example: jaira note here (not sent yet), jaira export, meanwhile grace sets goal on the remote with an earlier stamp, a line is typed into the exported file, jaira update: it sends (merge, grace goal on the ref), then takes the file, and grace goal is gone from the ref and only in its history. Every state in the history with that stamp has to count, second parents too; ran: scratch test in internal/cli (liftBoard, note, export, secondWriter with another goal, edit, update): the ref lacks the goal
+- **2026-12-28 15:15 · alex** — bughunt: change: blocker: core/refsync/lift.go:79-131 (Lift, order of the trees) with :188-199 (created) - class: a ticket without a ref gets it from the file of whichever checkout is listed first (the main one), not from the newest; a newer file that git shows was made from that very state is then only noted, because takes looks at the file at HEAD of its checkout and not at the states committed before it. The board then shows the oldest state (lane, goal, ticks), and definition-of-done item 1 (ref still on the common ancestor: file taken over whole) is not met. Example: ticket file committed on main, worktree on branch newer commits a later state of it with another goal: update puts the main file on the ref and notes the newer one. Nothing is lost, the diff is in the note; marked blocker for the unmet item. TestUpdateNotesFilesFromBeforeTheRef covers only the case where main is the newest; ran: scratch test in internal/cli (strange, commit, worktree add, edit with a later stamp, commit, update): the ref is the old state
+- **2026-12-28 15:15 · alex** — hunt report: 2 findings, both change, both marked blocker, as notes on MRBFRQ | read whole: none, no new file; read as a diff since ce757f72a: README.md, docs/COMMANDS.md, core/release/notes/MRBFRQ.md, core/refsync/lift.go (its full text), internal/cli/update.go, updatelift.go, updatelift_test.go in part, with core/refsync/local.go, core/gitref/local.go and internal/cli/export.go beside them; the removed core/merge/body.go and the tests removed with it were not read | not checked: Windows, -race, two updates at once, the whole test suite, AGENTS.md and CLAUDE.md beyond the list of changed files. The hunter had seen the ticket text (jaira show ran before the skill was read), so this hunt was not blind to the story
+- **2026-12-28 15:15 · alex** — bughunt: done at 7d1591c61 - 2 findings (2 change, 0 pre-existing) in 5 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: AGENTS.md CLAUDE.md README.md core/gitref/gitref.go core/gitref/local.go core/merge/body.go core/merge/body_test.go core/refsync/lift.go core/refsync/lift_test.go core/refsync/local.go core/refsync/refsync.go core/release/notes/MRBFRQ.md docs/COMMANDS.md internal/cli/update.go internal/cli/updatelift.go internal/cli/updatelift_test.go
+- **2026-12-28 15:16 · alex** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-28 15:17 · alex** — a state jaira made of two no longer proves where a file came from (IsMerge); files go newest first, so a ticket without a ref gets its newest file.
+waiting: internal/cli TestUpdate* in two halves (own background run) since 15:17

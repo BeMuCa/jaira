@@ -60,7 +60,7 @@ func (y *Syncer) Lift(trees []string, dry bool) ([]Lifted, error) {
 	if err != nil {
 		return nil, err
 	}
-	l := lifting{Syncer: y, dry: dry, filed: map[string]string{}, off: map[string]bool{}}
+	l := lifting{Syncer: y, dry: dry, filed: map[string]string{}, off: map[string]bool{}, made: map[string]bool{}}
 	hashes := map[string]string{}
 	for id, s := range states {
 		hashes[id] = s.Newest()
@@ -78,7 +78,13 @@ func (y *Syncer) Lift(trees []string, dry bool) ([]Lifted, error) {
 			l.filed[id] = at
 		}
 	}
-	var out []Lifted
+	type found struct {
+		tree     *Syncer
+		id, path string
+		raw      []byte
+		at       time.Time
+	}
+	var all []found
 	var errs []error
 	done := map[string]bool{} // the worktrees mostly hold the same files
 	for _, o := range l.trees {
@@ -109,7 +115,7 @@ func (y *Syncer) Lift(trees []string, dry bool) ([]Lifted, error) {
 		}
 		newest, err := y.Repo.ReadMany(ids, hashes)
 		if err != nil {
-			return out, err
+			return nil, err
 		}
 		for _, p := range paths {
 			raw, ok := files[p]
@@ -119,13 +125,23 @@ func (y *Syncer) Lift(trees []string, dry bool) ([]Lifted, error) {
 				continue
 			}
 			done[key] = true
-			got, err := l.file(o, id, p, raw)
-			if err != nil {
-				errs = append(errs, fmt.Errorf("%s: %w", p, err))
-			} else if got != nil {
-				got.ID, got.Path = id, p
-				out = append(out, *got)
+			f := found{o, id, p, raw, time.Time{}}
+			if t := ticketOf(id, toLF(raw)); t != nil {
+				f.at = t.UpdatedAt
 			}
+			all = append(all, f)
+		}
+	}
+	// The newest first: a ticket without a ref gets its newest file.
+	slices.SortStableFunc(all, func(a, b found) int { return b.at.Compare(a.at) })
+	var out []Lifted
+	for _, f := range all {
+		got, err := l.file(f.tree, f.id, f.path, f.raw)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("%s: %w", f.path, err))
+		} else if got != nil {
+			got.ID, got.Path = f.id, f.path
+			out = append(out, *got)
 		}
 	}
 	return out, errors.Join(errs...)
@@ -139,6 +155,7 @@ type lifting struct {
 	// off are the handles the journal saw leave the board, read once.
 	off     map[string]bool
 	offRead bool
+	made    map[string]bool // the tickets a dry run would have put on a ref by now
 	// branchesAsked says that the remote's branches were asked for, and what came of it.
 	branchesAsked bool
 	branchErr     error
@@ -177,7 +194,12 @@ func (l *lifting) once(o *Syncer, id, path string, raw, content []byte) (*Lifted
 		if err != nil || why != "" {
 			return &Lifted{Action: LiftOff, Why: why}, err
 		}
-		if !l.dry {
+		if l.made[id] {
+			return &Lifted{Action: LiftNoted}, nil
+		}
+		if l.dry {
+			l.made[id] = true
+		} else {
 			l.judged.Store(id, judgement{refs.Confirmed, refs})
 			err = l.recordRef(id, content)
 		}
@@ -242,7 +264,7 @@ func (l *lifting) once(o *Syncer, id, path string, raw, content []byte) (*Lifted
 // takes reports whether file was surely made from the state its ref is in, ref at tip.
 // Either git says so: that state is the one committed where the file lies, and the
 // file was written later. Or the file has its stamp, as after a change by hand, and no
-// other state of the ref has it too.
+// other state of the ref has it too. A state made of two has the stamp of one of them.
 func (l *lifting) takes(o *Syncer, id, path, tip string, ref, file []byte) (bool, error) {
 	r, f := ticketOf(id, ref), ticketOf(id, file)
 	if l.filed[id] != "" && r.Status != f.Status {
@@ -257,6 +279,9 @@ func (l *lifting) takes(o *Syncer, id, path, tip string, ref, file []byte) (bool
 	}
 	if !f.UpdatedAt.Equal(r.UpdatedAt) || f.UpdatedBy != r.UpdatedBy {
 		return false, nil
+	}
+	if merged, err := l.Repo.IsMerge(tip); err != nil || merged {
+		return false, err
 	}
 	chains, err := l.Repo.Chains(map[string]string{id: tip}, nil)
 	if err != nil {

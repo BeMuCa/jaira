@@ -214,6 +214,43 @@ func TestUpdateTakesNoFileWhoseStampTwoStatesHave(t *testing.T) {
 	wantAll(t, "the ref", refState(t, clone, id), "\na line of hers", "  > -a line of hers", "  > +typed line")
 }
 
+// A state jaira made of a teammate's and the one here has the stamp of the one here, and
+// a file from before does not know the teammate's.
+func TestUpdateTakesNoFileFromBeforeAMerge(t *testing.T) {
+	clone, h, id, file := liftBoard(t)
+	update(t, clone) // sends what waits
+	bare := strings.TrimSpace(gitOut(t, clone, "remote", "get-url", "origin"))
+	hers := set("updated-at", time.Now().UTC().Format(time.RFC3339))(set("goal", "her goal")(remoteTicketFile(t, bare, id)))
+	time.Sleep(nextSecond)
+	url := strings.TrimSpace(gitOut(t, clone, "remote", "get-url", "origin"))
+	gitRun(t, clone, "remote", "set-url", "origin", "http://127.0.0.1:1/board.git")
+	mustCLI(t, clone, "note", h, "written here")
+	flushRefs()
+	mustCLI(t, clone, "export", h)
+	gitRun(t, clone, "remote", "set-url", "origin", url)
+	secondWriter(t, bare, t.TempDir(), id, hers)
+	edit(t, file, func(s string) string { return s + "typed line\n" })
+	wantAll(t, "update", update(t, clone), "Left "+h+" as it is")
+	wantAll(t, "the ref", refState(t, clone, id), "\ngoal: her goal", "written here", "  > +typed line")
+}
+
+// The newest file makes the ref, whichever checkout it lies in.
+func TestUpdatePutsTheNewestFileOnTheRef(t *testing.T) {
+	clone, _, _, file := liftBoard(t)
+	path, id := strange(t, clone, file)
+	gitRun(t, clone, "add", ".jaira/tickets")
+	gitRun(t, clone, "commit", "--quiet", "-m", "the file")
+	tree := filepath.Join(t.TempDir(), "newer")
+	gitRun(t, clone, "worktree", "add", "--quiet", "-b", "newer", tree)
+	edit(t, filepath.Join(tree, ".jaira", "tickets", filepath.Base(path)), func(s string) string {
+		return set("updated-at", time.Now().UTC().Add(time.Hour).Format(time.RFC3339))(set("goal", "newer goal")(s))
+	})
+	h := ticket.Handle(id)
+	wantAll(t, "the dry run", update(t, clone, "--dry-run"), "Would put "+h+" on a ref, it has none: "+tree, "Would leave "+h)
+	wantAll(t, "update", update(t, clone), "Put "+h+" on a ref, it had none: "+tree, "Left "+h+" as it is")
+	wantAll(t, "the ref", refState(t, clone, id), "\ngoal: newer goal")
+}
+
 // A committed file from before the ticket had a ref may be an old state of the ticket or
 // one of a branch of its own, and git cannot tell: 'jaira export' writes the ref into any
 // commit. Neither is lost, and nothing taken out since comes back.
