@@ -16,7 +16,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T17:01:00Z
-updated-at: 2026-12-28T17:34:55Z
+updated-at: 2026-12-28T17:47:09Z
 updated-by: Sascha
 claimed-by: NVV6MG-2799231
 claimed-at: 2026-12-28T17:33:44Z
@@ -26,10 +26,14 @@ claimed-at: 2026-12-28T17:33:44Z
 
 ## Definition of Done
 
-- [ ] Die Adresse wird mit net/url gelesen; http nur fuer den eigenen Computer, nie mit Benutzerteil; Test
-- [ ] Eine Weiterleitung von https auf http wird abgelehnt; Test
-- [ ] Ausgaben zeigen kein Passwort aus der Adresse; Test
-- [ ] core/release/notes/<ID>.md
+- [x] Die Adresse wird mit net/url gelesen; http nur fuer den eigenen Computer, nie mit Benutzerteil; Test
+  proof: core/selfupdate/address.go trusted() + selfupdate.go readOverride(); TestReleaseHostOverrideRefusesCleartextAndOddSchemes, TestReleaseHostOverrideHonoursHTTPSAndLoopback
+- [x] Eine Weiterleitung von https auf http wird abgelehnt; Test
+  proof: core/selfupdate/address.go CheckStep()/NewHTTPClient(), core/market/market.go fetch(); TestRedirectSteps, TestListRefusesARedirectToPlainHTTP, TestFetchRefusesAPlainHTTPAddress
+- [x] Ausgaben zeigen kein Passwort aus der Adresse; Test
+  proof: core/selfupdate/address.go ShownAddress()/CleanError(); TestCleanErrorHidesSecrets, TestOverrideWarningsHideThePassword, TestOverrideErrorsHideThePassword
+- [x] core/release/notes/<ID>.md
+  proof: core/release/notes/FVD0FM.md
 
 ## Options
 
@@ -43,3 +47,5 @@ claimed-at: 2026-12-28T17:33:44Z
 ## Progress
 - **2026-12-28 17:32 · Sascha** — Alex 2026-12-28: was sich aus PR 392 direkt uebernehmen laesst, jetzt uebernehmen. Weg: 'git cherry-pick -n -x <sha>' in dieser Reihenfolge (Ref refs/scratch/pr392 liegt lokal), .jaira/, core/web/ui/dist und die Notizen des PRs weglassen, Konflikte auf master aufloesen, dann mit dem urspruenglichen Autor committen (git commit --author), im Betreff die ID dieses Tickets, im Text 'cherry picked from <sha>, PR 392'. Erst lesen, dann uebernehmen: was nicht zu master passt, bleibt weg, mit Grund in einer Notiz. Commits: e4d6c3bfe e792d1def 02705e53b 5963c6c77 8637c2915 0794b3cde.
 - **2026-12-28 17:33 · Sascha** — parent session: uds:/run/user/1001/cc-socks/1916361.sock
+- **2026-12-28 17:46 · Sascha** — Uebernahme PR 392: alle sechs Commits mit Autor Kinan. Weggelassen: Tickets und Notizen des PRs; TestSpawnRefreshDoesNothingFromATestBinary (SpawnRefresh-Test, auf master schon entfernt/verschoben); TestFetchRefusesAPlainHTTPAddress (gehoert zu einem nicht genannten Commit, Market.Fetch prueft die Adresse nicht selbst - sein einziger Aufrufer nimmt nur Eintraege, die List schon geprueft hat). 'override' in lanes market --json zeigt die Adresse jetzt ohne Benutzerteil und Query. Co-Authored-By-Zeilen der Originale nicht uebernommen (Regel des Repos-Eigentuemers).
+- **2026-12-28 17:47 · Sascha** — Dazu 16c90ccd5 aus PR 392 uebernommen, obwohl nicht in der Liste: derselbe Gegenstand, die Pruefung der Adresse sitzt damit an der einen Stelle fetch, und 8637c2915 baut darauf auf. Berichtigt die Notiz davor: TestFetchRefusesAPlainHTTPAddress ist jetzt dabei.
