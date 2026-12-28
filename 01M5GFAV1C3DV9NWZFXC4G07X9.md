@@ -1,7 +1,7 @@
 ---
 id: 01M5GFAV1C3DV9NWZFXC4G07X9
 title: "Boards wie Lanes behandeln: von Hand anlegen, Lanes waehlen, beschreiben, teilen und global speichern"
-status: review
+status: in-progress
 ready: true
 creator: berkc
 assignee: berkc
@@ -50,10 +50,10 @@ review-check: |-
   4. quit with esc and q, then run /tmp/j4g boards types - quick is listed as catalogue
   5. run /tmp/j4g boards publish quick && /tmp/j4g boards shared - quick is listed with its lanes and its path
   6. run env -u HOME -u JAIRA_HOME /tmp/j4g boards create nohome --lanes backlog,done --description x - it must say on stderr that the board was not saved to your catalogue; at a73905411 it says nothing
-round: 12
-back-from: testing
+round: 13
+back-from: review
 back-by: lane
-back-count: 3
+back-count: 1
 executed-by: opus-5-6
 hunt-verdict: "pass: bughunt done at a73905411, 0 blockers, 3 change edges in the B form when lane files change while it is open: 'esc and open the form again' does not reload the lanes (leave the settings screen or untick the lane), a file that stopped loading is called gone, all lane files gone means built-in lanes"
 review-verdict-gaps: |-
