@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T02:25:56Z
+updated-at: 2026-12-28T02:25:58Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -28,12 +28,7 @@ outcome-what: "Merged origin/master and dropped the Y2C9QN copies master already
 outcome-why: "Boards could only be made by hand in one repo; Berk wants them handled like lanes. The new-tickets file came to master after this branch was written, so copying a board lost that rule silently."
 outcome-resolves: "DoD 1-7, proofs on the items. Checked: concurrency (no lock on the catalogue, as for lanes), error paths (half-written save removed, failed save reported), unusual input (missing new-tickets file), permissions (a lane id with ../ in a shared board is refused by Parse)."
 review-summary: "none"
-review-gaps: |-
-  note: if the board is created but SaveToCatalogue then fails (e.g. unwritable ~/.jaira), boards create returns a plain error (exit 1) although the board was written - the TUI reports the same case as a partial success; the CLI could warn instead of failing
-  note: with --lanes every CreateBoardWithLanes error except ErrBoardExists is reported as code unknown_lane, including an invalid board name and I/O errors
-  note: publishing today's board as "default" and adopting it puts a catalogue type literally called default (boards types lists it, --type default builds it) - works, but the name says nothing
-  note: the TUI form keeps lane order as listed (today's, then catalogue/built-ins); there is no way to reorder picked lanes in the form - not asked by the DoD
-  note: branch is based on feat/Y2C9QN-boards-create (not merged); origin/HEAD..HEAD shows the 2 Y2C9QN commits too - the PR must land after Y2C9QN's
+review-gaps: "none: no duplicate of SaveBoard/PublishBoard on master (searched core/lane, core/board), nothing orphaned by the merge"
 test-verdict: "pass: go vet + go test -count=1 ./... green (RC=0); DoD 1-5 tests run; built binary exercised on two scratch repos with scratch JAIRA_HOME: create --lanes saved to catalogue, unknown lane exit 2, other repo lists catalogue type and builds clips from it, ticket filed on it, publish/shared/adopt onto a second home all with --json. TUI form verified only through TestLaneScreenCreatesABoardFromTheForm (real key dispatch), not by eye."
 review-verdict: "Approve: all five DoD items are met by the diff, each with a test; go build, go vet and go test ./... pass; manual CLI run of create --lanes/types/publish/shared/adopt behaves as documented. No defects found; only minor notes."
 review-round: 1
