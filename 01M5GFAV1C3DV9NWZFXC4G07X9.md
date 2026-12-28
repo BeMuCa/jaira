@@ -1,7 +1,7 @@
 ---
 id: 01M5GFAV1C3DV9NWZFXC4G07X9
 title: "Boards wie Lanes behandeln: von Hand anlegen, Lanes waehlen, beschreiben, teilen und global speichern"
-status: review
+status: signoff
 ready: true
 creator: berkc
 assignee: berkc
@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T11:41:38Z
+updated-at: 2026-12-28T11:41:39Z
 updated-by: Berk
 claimed-by: H96YNB-231370
 claimed-at: 2026-12-28T11:37:21Z
@@ -80,7 +80,7 @@ review-verdict-gaps: |-
   note: elsewhere: Installable (core/lane/order.go) offers the built-in lane before your own catalogue lane of the same id; 'jaira lanes add' has always done the same
   note: elsewhere: a repository path with [ in it finds no lanes, because filepath.Glob reads it as a pattern; DD66WZ item 3
   note: elsewhere: new ticket - a copy of review.md in ~/.jaira/lanes without a default-board line makes 'jaira init' set up a new board with no review lane and not say so (core/lane/lane.go:384 and :898); on master too, noted on DD66WZ
-given-back: 0 before round 18
+given-back: 0 before round 20
 stop-after-fix: "true"
 ---
 
@@ -271,3 +271,4 @@ stop-after-fix: "true"
 - **2026-12-28 11:36 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-28 11:36 · Berk** — waiting: review (fresh subagent) since 12:36
 - **2026-12-28 11:41 · Berk** — review: done at 507ad8641
+- **2026-12-28 11:41 · Berk** — worked: review on opus-5-6 medium (by jaira move)
