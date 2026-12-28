@@ -34,7 +34,7 @@ related:
   - 01M9DDKYDRX4GEBNNARDVB4JGA
 commits: []
 created-at: 2026-12-28T10:47:09Z
-updated-at: 2026-12-28T10:57:56Z
+updated-at: 2026-12-28T10:58:02Z
 claimed-by: NVV6MG-708462
 claimed-at: 2026-12-28T10:48:16Z
 updated-by: alex
@@ -109,3 +109,20 @@ FINISHED means: some code differs from the start and 'go build ./...' passes. In
 Unproven: whether the same neutral prompt makes Claude file a ticket at all. Look at one jaira run first and tell the teamlead before the trial.
 In -p mode AskUserQuestion does not exist, so questions come as text.
 WHERE THE RESULT IS: list worktrees and branches inside the sandbox; take the one that differs from the start commit in code, the newest if several; uncommitted files count.
+- **2026-12-28 10:58 · alex** — PLAN 3/4, scoring and measuring.
+HIDDEN CHECKS drive the built program in the sandbox without network (--unshare-net). severity heavy/medium/light; "passed" = no heavy one failed. 'bench.py validate' must show the feature checks red at the base and all green at the accepted commit; until it does no check counts. Checks marked T ask for something only the old ticket said, not the prompt: always light, and the page says so.
+7YTZJZ (two clones, one bare remote, people list with a line: name, three aliases, id=u1, jaira-key-v1.k, jaira-ok-v1.s):
+heavy: builds; the named alias is gone from refs/jaira/people on the REMOTE; other aliases, id and keys unchanged.
+medium: two aliases in one call; unknown alias refused (exit not 0) and list unchanged; own jaira name refused, unchanged; one right and one wrong name: nothing changed; a jaira-key- word refused, unchanged; the base's own tests of ./core/people ./internal/cli still pass.
+light: 'jaira people --help' names unalias; T says that 2 tickets still carry the name.
+PRM5B9 (screen through a pty and pyte 0.8.2, sizes 200x40 and 100x24, board with runs of 3, 1 and 2 empty lanes):
+heavy: builds; setting on: x3 stands on top and the board needs fewer strips; setting off or missing: screen equal to the one of the base binary, cell by cell.
+medium: a single empty lane looks as at the base; z shows every lane at full width; left/right reach every lane; no row wider than the terminal; under S a row for the setting exists and enter writes fold-empty-lanes to settings.json; the base's own tests of ./internal/tui ./core/settings still pass.
+light: T names or initials of the folded lanes are visible; T no dashes between them; a filter without hits does not crash.
+Base tests: put the base's *_test.go back over the result, run with 'go test' (never a renamed test binary of internal/cli: it starts itself without end), subtract what is red at the base in the same start state: some tests may read CLAUDE.md or .jaira, which are removed.
+JUDGE: Opus, no tools, sandbox, nothing loaded. One call per task and round with the diffs of ALL arms under letters, a second call in reversed order. Sees the ticket text, the accepted diff as one possible solution, and production code only (git diff -U25 without *_test.go, core/release/notes, docs, .jaira, spec files), run handles replaced by TICKET: the rest tells the arms apart. Gives each a mark 1-10 and defects heavy/medium/light with file and line (--json-schema). The table shows the mean and both marks; the judge's defects stand apart from the failed checks, as unverified. Limit to name: the judge is the model of half the arms.
+TOKENS (seen: equals Claude Code's own costUSD): all transcripts of the run, agents included, one usage per message id, split into new, cache write 5m, cache write 1h, cache read, output, per model.
+PRICES of 2026-12-28, https://platform.claude.com/docs/en/about-claude/pricing, USD per million, input/write 5m/write 1h/read/output: Opus 5.6 4/5/8/0.20/20; Sonnet 5.6 2/2.50/4/0.10/10; Haiku 5.5 0.10/0.125/0.20/0.01/0.50, over 100k prompt tokens 0.50/0.625/1/0.05/2.50.
+TIME: working time = wall - plan limit - queue wait - answer wait, all four kept. Queue wait: look every 2 s into the run's ~/.jaira/queue for an entry with started_at null. Answer wait: from the end of a turn to the next words sent (the build check falls in there).
+LOAD RULE: one run at a time, one bench per machine (flock). Start only after 5 minutes with load1 <= cores/2 and 4 GB available. The run sits in its own cgroup (systemd-run --user --scope, seen working), so its own CPU is known; every 10 s load1, busy cores, own cores, MemAvailable go to load.csv. Overloaded = others used more than a quarter of the cores on average, or under 1 GB available in 3 samples in a row. Such a run is set aside as r<n>.overloaded-<time>, repeated, at most twice; the third stays, marked. The numbers are a first guess, set in arms.toml.
+TABLE per arm (report.json and report.md), median and range once there are 2 rounds: passed, failed checks h/m/l, mark, tokens in the kinds, USD with price date, working time, waits, questions, nudges, agents, ticket filed, denied tools, end reason, overloaded.
