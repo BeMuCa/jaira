@@ -1,7 +1,7 @@
 ---
 id: 01MAY03HHNGAB0YECHYXDTC767
 title: "jaira web: eine beantwortete oder erledigte Frage verschwindet, und man kann eine Frage selbst schliessen"
-status: critique
+status: testing
 ready: true
 creator: alex
 assignee: alex
@@ -22,7 +22,7 @@ related:
   - 01M6H737KDSDZK78K4KRPB664F
 commits: []
 created-at: 2026-12-28T09:36:02Z
-updated-at: 2026-12-28T11:10:35Z
+updated-at: 2026-12-28T11:11:59Z
 updated-by: alex
 claimed-by: NVV6MG-89731
 claimed-at: 2026-12-28T10:09:42Z
@@ -30,13 +30,12 @@ executed-by: opus-5-6 medium
 outcome-what: "jaira web closes chat questions without an answer, one by one or several through a confirming dialog, on Waiting and Messages. Close settles the record and leaves a 'closed' entry in answers.json, which the cockpit takes to drop the question from its list. The cockpit writes the ticket's lane into the record; jaira counts the question as settled once the ticket left it. The page says when the asking session has ended or is not known."
 outcome-why: "Only a running cockpit settled a question's file, so answered or abandoned questions stayed in the browser for days."
 outcome-resolves: "All six items, each with its test. Checked: concurrency (parallel Close under the answers lock, tested), error paths (partial failure names each question left), unusual input (reworded, unreadable, already answered, foreign file names), permissions (own user on loopback, signature elsewhere, only files on the project's own list are written)."
-review-summary: |-
-  WaitingPage.svelte: with no question on the cockpit's list but some in records, the page says 'No question from the chats is open' above 'Close several (n open)' - say that the rest is in the records alone
-  core/session/agent.go + web_questions.go: AgentRunning reads every session file anew for each question (27 x 15 reads per poll) - read the running sessions once per answer and look each question up
+review-summary: none
 round: 2
 back-from: critique
 back-by: lane
 back-count: 1
+review-gaps: "dropped the unused export of the Closed type. Left: the close() of the pages Waiting and Messages stay two (one hides what the cockpit still lists and signs always, the other reloads its list); Close and Give share answerTo and the lock but keep their own checks (Give refuses a settled question, Close counts it)"
 ---
 
 # jaira web: eine beantwortete oder erledigte Frage verschwindet, und man kann eine Frage selbst schliessen
@@ -76,3 +75,5 @@ back-count: 1
 - **2026-12-28 10:55 · alex** — critique: WaitingPage.svelte: with no question on the cockpit's list but some in records, the page says 'No question from the chats is open' above 'Close several (n open)' - say that the rest is in the records alone; core/session/agent.go + web_questions.go: AgentRunning reads every session file anew for each question (27 x 15 reads per poll) - read the running sessions once per answer and look each question up
 - **2026-12-28 10:55 · alex** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-28 11:10 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 11:11 · alex** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 11:11 · alex** — worked: optimize on opus-5-6 medium (by jaira move)

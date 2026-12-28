@@ -3,7 +3,7 @@ import { change, sign, type Signing } from '@/entities/phone';
 import { projectKey, request } from '@/shared/api';
 
 // closed: how many are not open any more; problems: why the others still are.
-export interface Closed { closed: number; problems: string[] }
+interface Closed { closed: number; problems: string[] }
 
 // The open questions of the chats as jaira web reads them from their records, with
 // no cockpit. problem: why some may be missing, '' for none.
