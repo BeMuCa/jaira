@@ -18,7 +18,8 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-12-28T17:40:58Z
-updated-at: 2026-12-28T17:40:58Z
+updated-at: 2026-12-28T17:42:31Z
+updated-by: Sascha
 ---
 
 # jaira web: ein Ticket in eine andere Lane bewegen, mit klarer Absage
@@ -42,4 +43,4 @@ updated-at: 2026-12-28T17:40:58Z
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 ## Progress
-
+- **2026-12-28 17:42 · Sascha** — Alex 2026-12-28: bewegt Tickets nie selbst, die Felder dabei fuellt ein Agent aus. Damit fehlt der Grund fuer dieses Ticket; nicht bauen.
