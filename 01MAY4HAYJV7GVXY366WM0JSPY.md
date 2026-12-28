@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T10:53:28Z
-updated-at: 2026-12-28T14:06:29Z
+updated-at: 2026-12-28T14:06:32Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -31,17 +31,7 @@ outcome-why: "The benchmark lay on one computer without a remote, so no colleagu
 outcome-resolves: "DoD 1 to 6, each with its proof; checked from a fresh clone. The findings of three hunts and the eight fix-now edges of the review are closed. Checked: concurrency (two queues, a step left behind), error paths (stop, kill, hang, output gone, missing programs, failing test in the seed), unusual input (queue lines, arm.env, agent-limit, names with spaces, links), permissions (what the login folder and /run expose)."
 executed-by: opus-5-6 medium
 review-summary: "none"
-review-gaps: |-
-  note: edge: fix-now: bench/harness/sandbox.sh:39 and testbox.sh:9 - class: host paths left visible that lead out of the sandbox. /run is not covered: the docker socket could be connected to from inside, and the session bus, the systemd user socket and cc-socks in /run/user/<id> are there; README section 3 names other processes and the home as not seen. Fix: a tmpfs on /run in both scripts, and put the resolv.conf back where /etc/resolv.conf points (it may point into /run); tried on a copy of sandbox.sh, names still resolve
-  note: edge: fix-now: bench/harness/report.py:26-31 - class: a run that did not end normally looks like a finished one. "finished" in summary.json may be gave-up or land-failed (cell.sh:18, also when the sandbox itself does not start there), but RESULTS.md and brief.py do not show it; tried with a copied result set to land-failed. Fix: mark such a row, and explain the mark beside the one for the cost
-  note: edge: fix-now: bench/harness/brief.py:7 - class: a kind of file the run did not touch is read as if it were there; a run that adds no test ends the README's command with KeyError 'tests' (tried). Fix: .get with 0, as report.py does
-  note: edge: fix-now: bench/harness/seed-cache.sh:3-5 - class: a failure hidden by a pipe; with a failing build or test the script ends with 0 and stores half a cache (tried: 132 MB instead of 266), though README calls this step the check of the setup. Fix: set -o pipefail
-  note: edge: fix-now: bench/harness/series.py:68 - class: a signal the person switched off is switched on again; under nohup, closing the terminal ends the queue and its paid agents (tried). Fix: set the SIGHUP handler only where it is not ignored
-  note: edge: fix-now: bench/harness/series.py:15, :24 and :77 - class: hand-written files that cannot be parsed end the main loop with a traceback; "AGENTS=1 # one" in an arm.env passes --dry and stops the queue after the first job has started (tried), an empty agent-limit does the same (read). Fix: check AGENTS in problem(), keep the last good limit; and go over list(run) in line 77, because a job that ends takes itself out of run meanwhile
-  note: edge: fix-now: bench/harness/state.py:20 - class: a stop by a person counts as a crash; stopped four times before the agent wrote its session id gives "broken", and every later start of the queue fails until the run folder is deleted by hand (read). Fix: count only processes that have an end line in times
-  note: edge: fix-now: bench/harness/cell.sh:24 - class: a stop by a person counts as a crash; cell.sh started by itself and stopped with Ctrl-C leaves "end rc=130", counted as cut, and six of them close the run as gave-up (read). Fix: take rc=130 for a stop
-  note: limit: the sandbox keeps runs fair and is no wall against a hostile program: the network is open and the Claude login can be read; README section 3 says so
-  note: limit: the held-back set SH is not in the repository, so a colleague can explore boards on SD2 but only the maintainer can confirm one; README section 1 says so
+review-gaps: "none: read the delta f1b4b7726..cd53b8cda again; no second implementation, nothing unused left"
 test-verdict: "pass: go build, go vet, wintrap and the shipped-version test rc=0; go test -p 2 ./... rc=0 at the first commit, no Go file changed since; DoD 1-6 verified in the tree and from a fresh clone; reference 234/234 and 15/15 on the final harness; stop, kill, hang, two queues and wrong queue lines run with a stand-in for claude. Not run: a real model on the final harness (the one allowed TINY run was at c1bbb73ec), real judges, another computer"
 hunt-verdict: "pass: bughunt done at f1b4b7726, 3 change, none a blocker (SIGHUP under nohup, a damaged arm.env or agent-limit, stops counted as crashes in two rare places), left as notes"
 round: 4
