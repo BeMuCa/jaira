@@ -1,7 +1,7 @@
 ---
 id: 01MASY0JV4RDVWC97D4ZMRBFRQ
 title: jaira update hebt vorhandene Ticket-Dateien verlustfrei auf ihren Ref
-status: in-progress
+status: critique
 ready: true
 creator: Sascha
 goal: "Wer sein Board aktualisiert, verliert keine Aenderung, die nur in einer Ticket-Datei steht."
@@ -26,33 +26,38 @@ related: []
 follows: 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T19:42:30Z
-updated-at: 2026-12-28T20:24:20Z
+updated-at: 2026-12-28T22:49:02Z
 assignee: alex
 assigned-by: alex
 updated-by: Sascha
-claimed-by: NVV6MG-2769821
-claimed-at: 2026-12-28T17:29:50Z
+claimed-by: NVV6MG-3015953
+claimed-at: 2026-12-28T22:22:54Z
 executed-by: opus-5-6 medium
 outcome-what: "jaira update compares every ticket file of every worktree with its ref (core/refsync/lift.go): a known state is left, a file made from the ref's present state is taken over whole, any other leaves the ref and puts its difference as a diff into a note; a ticket without a ref gets one"
 outcome-why: "since CFN1YW the file is a copy of the ref, and the next export would write over what only the file holds; merging fields guessed, so whole states are compared"
 outcome-resolves: "each case has a test in internal/cli/updatelift_test.go; a copy is kept and named; filed or deleted tickets stay off the board; the second update writes nothing; jaira restore no longer waits for its own lock"
-review-summary: "none"
-review-gaps: "spaced and withoutNotes are two short steps of one compare; nothing dead"
-hunt-verdict: "pass: bughunt done at fbb2ca0a0, 2 change (edges, no blocker: text under update's own note, a second file that differs only in stamps), 0 pre-existing"
-test-verdict: "pass: at fbb2ca0a0 TestUpdate* of internal/cli, core/merge, gitref, refsync, wintrap and core/role green (RC=0), vet and the CI gates for commits, refs and the shipped list RC=0; by hand on a scratch board at 006e3f689: two updates at once keep both changes, no copy possible exits 1 with the ref untouched. DoD 6 open: -race of internal/cli runs in the pull request's CI (teamlead)"
-round: 10
-back-from: testing
-back-by: lane
-back-count: 2
-question: ""
-review-verdict: "send-back: DoD 9 - the dry run differs from the real run when two files differ only in stamps; DoD 1 - text below an update note is missing from the diff. Both reproduced, both rare, no content is lost. DoD 6 stays open"
-review-round: 7
-review-verdict-gaps: |-
-  blocker: DoD 9 - core/refsync/lift.go:238 and :252-255: the dry run foresees something else than the real run for two files of one ticket. Ticket without notes, two worktrees, the same goal typed into both files, only updated-at differs: --dry-run names 1 file (take over), the real run takes that one and also notes the other, whose diff shows only the stamp and an empty line. Cause: AppendNote trims the blank line under "## Progress", so the ref without its note is not the file taken over, and the dry run compares with the bare file. Fix: let the dry run go on from what noted() returns, and compare without that blank line
-  blocker: DoD 1 - core/refsync/lift.go:329-337 (withoutNotes, used at :238 and :298): the note does not show the whole difference. Text typed below an update note counts as part of that note (Raw reaches to the next one) and is dropped from the ref before the diff: with "HAND TEXT" there, a file without that line and with another goal gets a note that never shows -HAND TEXT and lists the older update note as "+ only in the file" although the ref has it. An update note deleted by hand from the file is likewise not reported at all. Fix: drop only the lines update wrote itself, and drop a note from both sides or from neither
+review-summary: "Full review of the state at a80d4758d. 'jaira update' now looks at the ticket files of every checkout of the clone and compares each with its ticket's ref. A file that is a state the ref has or had is left alone. Where the ref is still the state committed beside the file and the file is not stamped older, the whole file becomes the ticket; otherwise the ticket stays. In both cases a copy of the file is kept first and named, and a note on the ticket shows the difference as a quoted diff, so nothing typed into a file disappears silently. States are never mixed. A ticket without a ref gets one, unless the logbook, the journal, a snapshot or git's history shows that it left the board. The file then joins the ref's history, so a second update is quiet. --dry-run goes through the same steps in memory. Restoring a rejected ticket also takes the rejection off its ref without waiting for its own lock."
+review-gaps: |-
+  note: edge: fix-now: core/refsync/lift.go:211 and :242 - a file that differs from a state of its ref only in the newlines at its end counts as changed. Reproduced through update: the committed state without its last newline is "taken over" with a note that shows only the empty line and "No newline at end of file"; an earlier state without it is "left as it is" with a note listing what the ref gained since. Fix: compare stampless(spaced(a)) with stampless(spaced(b)), and ask HadAt also for the content with exactly one newline at its end; add a test for both cases
   note: limit: after a mixed git reset HEAD does not say what a file was made from, so an old file can be taken over; the note shows what it replaced and the copy is kept (teamlead 2026-12-28)
-  note: limit: AGENTS.md and CLAUDE.md are modified and not committed, with the older 0.8.1 text over the section of CFN1YW; they must not be committed
-review-check: "1. cd ~/projects/.worktrees/jaira-mrbfrq && go build -o ~/.cache/jaira-mrbfrq ./cmd/jaira  2. in a clone of a board with a remote, type a line into a committed ticket file under .jaira/tickets/ and run ~/.cache/jaira-mrbfrq update --dry-run: it says \"Would take over the file of <ID>\" and writes nothing  3. run ~/.cache/jaira-mrbfrq update: it says \"Took over the file of <ID>\" and names the kept copy  4. run ~/.cache/jaira-mrbfrq show <ID>: the line is there, and a note shows it with a + and the path of the copy  5. run ~/.cache/jaira-mrbfrq update again: it says nothing about <ID>"
+  note: limit: DoD 6 stays open - core/refsync ran without -race and only the tests of its base, local, send and symlink files; the rest of it and of internal/cli waits for the pull request's CI (teamlead 2026-12-28)
+  note: elsewhere: AGENTS.md and CLAUDE.md are modified in the worktree and not committed, with the older 0.8.1 text over the section CFN1YW wrote; they must not be committed
+hunt-verdict: "pass: bughunt done at a80d4758d, 1 change (edge, no blocker: a file that is a state of its ref except for newlines at its end or CRLF gets one needless note and copy), 0 pre-existing"
+test-verdict: "pass: at a80d4758d, tests: affected - vet of refsync, gitref, internal/cli, internal/wintrap, core/role shipped test, core/refsync (Lift, Local, Symlink, Base), internal/cli TestUpdate* and TestARestoredRejection* green (RC=0); gates for commits, refs, shipped list, gofmt RC=0; by hand on a scratch board: dry run and real run agree, second update quiet, update beside a note keeps both, remote gone exits 1. DoD 6 open: whole suite and -race run in the pull request's CI"
+round: 11
+back-from: review
+back-by: lane
+back-count: 1
+question: ""
+review-verdict: "accept: the diff matches the criteria and I found no blocker; one small edge goes back as fix-now; DoD 6 stays open until CI has run the whole suite"
+review-round: 10
+review-verdict-gaps: |-
+  note: edge: fix-now: core/refsync/lift.go:211 and :242 - a file that differs from a state of its ref only in the newlines at its end counts as changed. Reproduced through update: the committed state without its last newline is "taken over" with a note that shows only the empty line and "No newline at end of file"; an earlier state without it is "left as it is" with a note listing what the ref gained since. Fix: compare stampless(spaced(a)) with stampless(spaced(b)), and ask HadAt also for the content with exactly one newline at its end; add a test for both cases
+  note: limit: after a mixed git reset HEAD does not say what a file was made from, so an old file can be taken over; the note shows what it replaced and the copy is kept (teamlead 2026-12-28)
+  note: limit: DoD 6 stays open - core/refsync ran without -race and only the tests of its base, local, send and symlink files; the rest of it and of internal/cli waits for the pull request's CI (teamlead 2026-12-28)
+  note: elsewhere: AGENTS.md and CLAUDE.md are modified in the worktree and not committed, with the older 0.8.1 text over the section CFN1YW wrote; they must not be committed
+review-check: "1. cd ~/projects/.worktrees/jaira-mrbfrq && go build -o ~/.cache/jaira-mrbfrq ./cmd/jaira  2. in a clone of a board with a remote, type a line into a committed, current ticket file under .jaira/tickets/ and run ~/.cache/jaira-mrbfrq update --dry-run: it says \"Would take over the file of <ID>\" and writes nothing  3. run ~/.cache/jaira-mrbfrq update: it says \"Took over the file of <ID>\" and names the kept copy  4. run ~/.cache/jaira-mrbfrq show <ID>: the line is there, and a note shows it with a + and the path of the copy  5. run ~/.cache/jaira-mrbfrq update again: it says nothing about <ID>"
+stop-after-fix: "true"
 ---
 
 # jaira update hebt vorhandene Ticket-Dateien verlustfrei auf ihren Ref
@@ -60,18 +65,18 @@ review-check: "1. cd ~/projects/.worktrees/jaira-mrbfrq && go build -o ~/.cache/
 ## Definition of Done
 
 - [x] Eine Datei, die neuer oder anders ist als ihr Ref, geht nicht verloren: steht der Ref noch auf dem gemeinsamen Vorfahren, wird sie ganz uebernommen; sonst bleibt der Ref und eine Notiz am Ticket zeigt den ganzen Unterschied als Diff mit dem Pfad der Kopie; ein Test je Fall (decision teamlead 2026-12-28)
-  proof: core/refsync/lift.go takes, noted, withoutNotes; internal/cli/updatelift_test.go:99 TestUpdateLiftsWhatOnlyTheFileHolds, internal/cli/updatelift_test.go:204 TestUpdateTakesNoFileWhoseStampTwoStatesHave, internal/cli/updatelift_test.go:221 TestUpdateTakesNoFileFromBeforeAMerge, internal/cli/updatelift_test.go:240 TestUpdateKeepsWhatWasTypedIntoOneOfTwoFiles, internal/cli/updatelift_test.go:323 TestUpdateShowsWhatWasTypedBelowItsNote, internal/cli/updatelift_test.go:346 TestUpdateShowsWhatWasTypedIntoItsNote, internal/cli/updatelift_test.go:384 TestUpdateTakesTheRemovalOfItsOwnNote, internal/cli/updatelift_test.go:422 TestUpdateNotesFilesFromBeforeTheRef, internal/cli/updatelift_test.go:403 TestUpdatePutsTheNewestFileOnTheRef, internal/cli/updatelift_test.go:476 TestUpdateLeavesACopyOfTheRefAlone, internal/cli/updatelift_test.go:503 TestUpdateGivesATicketWithoutARefOne, internal/cli/updatelift_test.go:631 TestUpdateSendsWhatWaitsFirst
+  proof: core/refsync/lift.go had, takes, noted, withoutNotes; internal/cli/updatelift_test.go:99 TestUpdateLiftsWhatOnlyTheFileHolds, internal/cli/updatelift_test.go:204 TestUpdateTakesNoFileWhoseStampTwoStatesHave, internal/cli/updatelift_test.go:221 TestUpdateTakesNoFileFromBeforeAMerge, internal/cli/updatelift_test.go:240 TestUpdateKeepsWhatWasTypedIntoOneOfTwoFiles, internal/cli/updatelift_test.go:323 TestUpdateShowsWhatWasTypedBelowItsNote, internal/cli/updatelift_test.go:346 TestUpdateShowsWhatWasTypedIntoItsNote, internal/cli/updatelift_test.go:384 TestUpdateTakesTheRemovalOfItsOwnNote, internal/cli/updatelift_test.go:422 TestUpdateNotesFilesFromBeforeTheRef, internal/cli/updatelift_test.go:403 TestUpdatePutsTheNewestFileOnTheRef, internal/cli/updatelift_test.go:476 TestUpdateLeavesACopyOfTheRefAlone, internal/cli/updatelift_test.go:539 TestUpdateGivesATicketWithoutARefOne, internal/cli/updatelift_test.go:667 TestUpdateSendsWhatWaitsFirst, internal/cli/updatelift_test.go:489 TestUpdateTakesNewlinesAtTheEndForNoChange
 - [x] Vor jeder Zusammenfuehrung bleibt eine Kopie der Datei, und update nennt ihren Pfad
   proof: core/refsync/lift.go once: Box.Keep before recordRef; internal/cli/updatelift_test.go:99 TestUpdateLiftsWhatOnlyTheFileHolds compares the copy with the file and finds its path in the output
 - [x] Ein gelandetes oder abgelegtes Ticket kommt durch update nicht zurueck aufs Board; Test
-  proof: internal/cli/updatelift_test.go:523 TestUpdateBringsNoTicketBack, internal/cli/updatelift_test.go:615 TestUpdateKeepsAFiledTicketInItsLane
+  proof: internal/cli/updatelift_test.go:559 TestUpdateBringsNoTicketBack, internal/cli/updatelift_test.go:651 TestUpdateKeepsAFiledTicketInItsLane
 - [x] Zweimal update hintereinander aendert beim zweiten Mal nichts; --dry-run zeigt, was passieren wuerde, und schreibt nichts; Test
   proof: internal/cli/updatelift_test.go:99 TestUpdateLiftsWhatOnlyTheFileHolds: for-each-ref equal after --dry-run and after the second update, no further copy
 - [x] Kommt im selben Release wie CFN1YW
   proof: the branch stands on feat/cfn1yw (c74c29a69 is an ancestor); both notes lie unreleased in core/release/notes/
 - [ ] go test fuer die beruehrten Pakete gruen, mit -race; Release-Notiz unter core/release/notes/<ID>.md
 - [x] update sieht die Dateien aller Worktrees des Klons, auch auf einem Board im Unterordner; Test
-  proof: internal/cli/updatelift_test.go:665 TestUpdateLiftsTheFilesOfEveryWorktree, for a board at the top and in sub
+  proof: internal/cli/updatelift_test.go:701 TestUpdateLiftsTheFilesOfEveryWorktree, for a board at the top and in sub
 - [x] Nach dem Einmischen von 3VFAH9: jaira restore eines abgelehnten Tickets wartet nicht auf die eigene Sperre (unrejectRef nimmt keine eigene); Test
   proof: core/ticket/store.go unrejectRef; internal/cli/export_test.go:523 TestARestoredRejectionIsOffTheRef, red with the old lock put back
 - [x] Jede Aenderung von update an einem Ticket steht als Notiz mit Diff und Pfad der Kopie am Ticket, auch wenn die Datei uebernommen wird; --dry-run sagt bei mehreren Dateien eines Tickets dasselbe voraus; Test (decision teamlead 2026-12-28)
@@ -244,3 +249,22 @@ waiting: bug hunter over the fix since 2090a5b55 (own background agent) since 20
 - **2026-12-28 20:10 · Sascha** — hunt report: 1 finding (1 change, no blocker), noted on MRBFRQ | read as a diff since 2090a5b55: core/refsync/lift.go, core/refsync/refsync.go, internal/cli/updatelift_test.go, README.md, docs/COMMANDS.md; no new file, so none read whole; AGENTS.md and CLAUDE.md are uncommitted and unchanged since the last hunt | the finding was shown at function level, not through a whole 'jaira update' run; all TestUpdate* that finished passed; the hunter saw the goal and start of the ticket's story before the skill had loaded, the finding rests on the code alone
 - **2026-12-28 20:10 · Sascha** — bughunt: done at 2d76a466b - 1 finding (1 change, 0 pre-existing) in 1 module, follow-up hunt; concurrency, error paths, input, permissions checked; files: AGENTS.md CLAUDE.md README.md core/gitref/gitref.go core/gitref/local.go core/merge/body.go core/merge/body_test.go core/refsync/lift.go core/refsync/lift_test.go core/refsync/local.go core/refsync/refsync.go core/release/notes/MRBFRQ.md docs/COMMANDS.md internal/cli/update.go internal/cli/updatelift.go internal/cli/updatelift_test.go
 - **2026-12-28 20:11 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-28 20:25 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 20:25 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 20:25 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 20:25 · Sascha** — waiting: TestUpdate* and the shipped test on the merged state (own background run) since 20:25
+- **2026-12-28 21:41 · Sascha** — parent session: uds:/run/user/1001/cc-socks/2189739.sock
+waiting: bug hunter over the fix since 2d76a466b (own background agent), TestUpdate* and the rule's two packages (own background run, the earlier result was lost with its session) since 21:41
+- **2026-12-28 21:54 · Sascha** — bughunt: change: core/refsync/lift.go:246 (once: HadAt, and stampless(a) == stampless(b) for a file taken over) - class: a ticket file that is a state of its ref except for the newlines at its end is taken for a changed file; only withoutNotes and the noted comparison against the ref's newest state ignore them, not sameText (refsync.go:2236), HadAt or the taken path. Example 1: the file is the ref's committed state without its last newline: update says 'Took over the file' and writes a note, though no text differs. Example 2: the file is an earlier state of the ref without its last newline: update says 'Left ... as it is' and writes a note listing what the ref has since, where the exact earlier state gives nothing. Same with two extra newlines at the end and with CRLF. An edge: one needless note and copy per file, a second update is quiet, nothing is lost. ran: a scratch test in internal/cli over liftBoard, 12 cases (no last newline, extra newlines, CRLF; ref at the committed state or moved on; with and without an own note), all 12 wrote a note
+- **2026-12-28 21:54 · Sascha** — hunt report: 1 finding, 1 change (edge, no blocker), as a note on MRBFRQ | read as a diff since 2d76a466b: core/refsync/lift.go (with the whole file as context), internal/cli/updatelift_test.go, docs/COMMANDS.md, AGENTS.md, CLAUDE.md; new in the list: core/shipped/shipped.sha256, a generated list, checked with scripts/shipped-history.sh --check (exit 0) and the hash of the teamlead role, not read line by line; the other files have no diff | not a finding, older than the last hunt: AGENTS.md and CLAUDE.md are modified and not committed, with a block stamped 0.8.1 that tells agents to git add ticket files by hand, while core/board/announce.go:135 says jaira does it - do not commit them as they are. The hunter saw the start of the ticket's goal and context in a jaira show run before the role was loaded
+- **2026-12-28 21:54 · Sascha** — bughunt: done at a80d4758d - 1 finding (1 change, 0 pre-existing) in 6 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: AGENTS.md CLAUDE.md README.md core/gitref/gitref.go core/gitref/local.go core/merge/body.go core/merge/body_test.go core/refsync/lift.go core/refsync/lift_test.go core/refsync/local.go core/refsync/refsync.go core/release/notes/MRBFRQ.md core/shipped/shipped.sha256 docs/COMMANDS.md internal/cli/update.go internal/cli/updatelift.go internal/cli/updatelift_test.go
+- **2026-12-28 21:55 · Sascha** — testing: note: edge: a ticket file that equals a state of its ref except for newlines at its end (or CRLF) counts as changed; a file without its last newline is taken over with a note that shows nothing; fix: compare spaced states in HadAt/sameText too. Nothing is lost, the second update is quiet.
+- **2026-12-28 21:55 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-28 21:55 · Sascha** — waiting: review by a new agent (run-lane.sh) since 21:55
+- **2026-12-28 22:21 · Sascha** — review, tests at a80d4758d, all green. With -race: internal/cli TestUpdate* and TestARestoredRejection*, internal/wintrap, core/gitref, core/merge, core/ticket, core/outbox. Without -race: core/refsync tests of base_test, local_test, send_test and symlink_test; core/role TestEveryInstalledFileIsAShippedVersion. go vet of refsync, gitref and internal/cli clean. Not run: the rest of core/refsync and internal/cli.
+- **2026-12-28 22:21 · Sascha** — review: done at a80d4758d
+- **2026-12-28 22:21 · Sascha** — review: fix-now: core/refsync/lift.go:211 and :242 - a ticket file that differs from a state of its ref only in the newlines at its end must count as that state: compare stampless(spaced(a)) with stampless(spaced(b)), and ask HadAt also for the content with exactly one newline at its end; test both cases (ref at the committed state, ref moved on)
+- **2026-12-28 22:21 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-28 22:22 · Sascha** — stop-after-fix set by the worker: one fix-now, a few lines, no lock and no parser
+- **2026-12-28 22:33 · Sascha** — waiting: affected tests in parts (own background run) since 22:33; newlines at the end of a file are no change any more (had, and both sides spaced before the comparison)
+- **2026-12-28 22:49 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)

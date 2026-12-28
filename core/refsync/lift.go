@@ -208,7 +208,7 @@ func (l *lifting) once(o *Syncer, id, path string, raw, content []byte) (*Lifted
 	}
 	ref, lease := ahead, refs.Confirmed
 	if !none {
-		if l.Repo.HadAt(tip, content) || len(content) != len(raw) && l.Repo.HadAt(tip, raw) {
+		if l.had(tip, raw, content) {
 			return nil, nil
 		}
 		for _, tree := range []*Syncer{l.Syncer, o} {
@@ -239,7 +239,7 @@ func (l *lifting) once(o *Syncer, id, path string, raw, content []byte) (*Lifted
 	if !takes {
 		out.Action, a, b = LiftNoted, withoutNotes(ref, content), spaced(content)
 	}
-	if stampless(a) == stampless(b) {
+	if stampless(spaced(a)) == stampless(spaced(b)) {
 		return nil, nil
 	}
 	if !l.dry {
@@ -261,6 +261,14 @@ func (l *lifting) once(o *Syncer, id, path string, raw, content []byte) (*Lifted
 	}
 	l.judged.Store(id, judgement{lease, refs})
 	return out, l.recordRef(id, now, beside)
+}
+
+// had reports whether the ref has or had a file, line endings and the newlines at its end
+// aside. A state ends in one of them, or in two while the ticket has no note.
+func (l *lifting) had(tip string, raw, content []byte) bool {
+	text := strings.TrimRight(string(content), "\n")
+	return l.Repo.HadAt(tip, content) || len(content) != len(raw) && l.Repo.HadAt(tip, raw) ||
+		l.Repo.HadAt(tip, []byte(text+"\n")) || l.Repo.HadAt(tip, []byte(text+"\n\n"))
 }
 
 // takes reports whether file was surely made from the state its ref is in: that state is

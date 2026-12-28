@@ -484,6 +484,42 @@ func TestUpdateLeavesACopyOfTheRefAlone(t *testing.T) {
 	}
 }
 
+// Newlines at the end of a file are no change: neither of the state its ref is in, nor
+// of an earlier one.
+func TestUpdateTakesNewlinesAtTheEndForNoChange(t *testing.T) {
+	clone, h, id, file := liftBoard(t)
+	ends := []func(string) string{
+		func(s string) string { return strings.TrimRight(s, "\n") },
+		func(s string) string { return strings.TrimRight(s, "\n") + "\n" },
+		func(s string) string { return s + "\n\n" },
+		func(s string) string { return strings.ReplaceAll(strings.TrimRight(s, "\n"), "\n", "\r\n") },
+	}
+	for _, note := range []string{"", "first note", "second note"} {
+		if note != "" {
+			mustCLI(t, clone, "note", h, note) // the file is an earlier state now
+		}
+		if note == "second note" {
+			mustCLI(t, clone, "export", h)
+			mustCLI(t, clone, "note", h, "third note") // and here one with notes
+		}
+		update(t, clone) // sends what waits
+		text, _ := os.ReadFile(file)
+		before := gitOut(t, clone, "for-each-ref")
+		for i, end := range ends {
+			if err := os.WriteFile(file, []byte(end(string(text))), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			out := update(t, clone)
+			if now := gitOut(t, clone, "for-each-ref"); now != before || strings.Contains(out, h) || len(keptFiles(t, clone, id)) != 0 {
+				t.Errorf("ref ahead by %q, end %d: update did something:\n%s", note, i, out)
+			}
+		}
+		if err := os.WriteFile(file, text, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 // strange is a ticket file no ref knows, as an older jaira or a hand left it.
 func strange(t *testing.T, clone, file string) (path, id string) {
 	t.Helper()
