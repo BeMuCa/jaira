@@ -20,7 +20,7 @@ related:
   - 01M5GFB5KWABVZVWWDVNP5ABVR
 commits: []
 created-at: 2026-10-30T21:39:15Z
-updated-at: 2026-12-28T02:59:21Z
+updated-at: 2026-12-28T02:59:25Z
 updated-by: Berk
 claimed-by: merge-ceymk1
 claimed-at: 2026-12-28T02:58:52Z
@@ -232,3 +232,4 @@ Offene Fragen an berkc:
 - **2026-11-30 03:58 · Berk** — review: done at 8a7f3b93e
 - **2026-12-28 02:59 · Berk** — Merged origin/master (9b5c96c22): unions only, Y2C9QN's duplicate files dropped. Two things of master act on this type now: a new ticket in 'ideas' needs a context (ZTP6AP, exit 3 without), so ideas.md says so; and 'cut' runs fresh, as the last agentic lane before a person's (16XR9K). The step-over rule in core/gate/gate.go is unchanged and still Berk's decision; on the shipped board it refuses in-progress -> done, allows -> signoff, and blocked -> done still passes it.
 - **2026-12-28 02:59 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
+- **2026-12-28 02:59 · Berk** — critique after the merge: read the union resolutions and the text change only; the rest stands as reviewed at 8a7f3b93e.
