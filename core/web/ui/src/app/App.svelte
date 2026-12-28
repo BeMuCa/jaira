@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { boardIn } from '@/entities/board';
   import { fetchProjects, projectIn, withProject, type Project, type Projects } from '@/entities/project';
   import { ChooseName } from '@/features/choose-name';
   import { ReviewPage } from '@/pages/review';
@@ -19,6 +20,10 @@
   // must not go because the list failed to name the project once.
   let shown = $state.raw<Project>();
   let page = $state(pageOf(location.pathname, location.hash));
+  // The board the page Board shows, '' for all, and the names to choose from,
+  // which that page reads. The other pages only carry the choice along.
+  let board = $state(boardIn(location.search));
+  let boards = $state.raw<string[]>([]);
   // How many tickets the page below has read as waiting, and when: once its
   // reads fail or hang, the list of projects is what is known.
   let counted = $state.raw<Counted & { at: number }>();
@@ -62,7 +67,7 @@
 
 <svelte:head><title>{TITLES[page]} – jaira</title></svelte:head>
 
-<Frame projects={known?.projects ?? []} project={key} {page} {counted}>
+<Frame projects={known?.projects ?? []} project={key} {page} {counted} {boards} bind:board>
   {#if error && !shown}<p class="text-destructive" role="alert">jaira web did not answer: {error}</p>{/if}
   {#if known && known.projects.length === 0 && !shown}
     <h1>No project yet</h1>
@@ -76,6 +81,6 @@
   <!-- 'jaira web' answers both addresses with this one build. -->
   {#if shown}
     <ChooseName />
-    {#if page === 'board'}<ReviewPage project={shown} />{:else}<WaitingPage project={shown} isOverview={page === 'overview'} oncounted={(c) => (counted = { ...c, at: Date.now() })} />{/if}
+    {#if page === 'board'}<ReviewPage project={shown} bind:board bind:boards />{:else}<WaitingPage project={shown} isOverview={page === 'overview'} oncounted={(c) => (counted = { ...c, at: Date.now() })} />{/if}
   {/if}
 </Frame>

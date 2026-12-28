@@ -1,7 +1,7 @@
 ---
 id: 01MAWHNHK5A1PVT9RSXG33YDMQ
 title: "reap.sh haelt auf dem Mac seine Sperre manchmal noch, wenn der Lauf schon zu Ende ist"
-status: critique
+status: done
 ready: true
 creator: alex
 assignee: alex
@@ -18,34 +18,38 @@ tags:
 blocked-by: []
 related:
   - 01MAWC4QVCNBGKMRN87AH6XDTS
-commits: []
+commits:
+  - 8da5726288ba66b8071876781893fa8639cc067c
+  - 7ffb681f358fa313cc4193cdcbe2223d01c0d411
+  - 5928d7060f497304b0f9fb7fdd5d86e9ce1b0c84
 created-at: 2026-12-27T20:04:29Z
-updated-at: 2026-12-28T01:29:46Z
+updated-at: 2026-12-28T02:00:44Z
 updated-by: alex
-claimed-by: NVV6MG-1567137
-claimed-at: 2026-12-28T00:46:01Z
+claimed-by: NVV6MG-3090222
+claimed-at: 2026-12-28T01:58:40Z
 outcome-what: "reap.sh fuehrt seinen Rumpf in einer Hintergrund-Subshell ohne fd 9 aus und wartet auf sie; HUP/INT/TERM gibt es an sie weiter, endet dann mit 128+Signal; nach einem KILL hoert der Rumpf vor dem naechsten Ticket, geparkten Tab oder Loeschen nach dem Teardown auf. Test ueber vier Arten zu enden, Release-Notiz, Pruefsummen."
 outcome-why: "bash 3.2 auf macOS vererbt die Kopie von fd 9, die es bei '{ ... } 9>&-' anlegt, an jedes gestartete Programm; was den Lauf ueberlebte, hielt die Sperre."
 outcome-resolves: "DoD 1: Ursache nachgestellt, Notiz. DoD 2: kein Kind bekommt die Sperre, Test vorher rot. DoD 3: Release-Notiz. DoD 4: normal, Fehler, TERM, KILL getestet. Bughunt-Funde (Rumpf arbeitet nach TERM weiter, haelt stdout offen) behoben. Bleibt: nach KILL laeuft der begonnene Schritt noch zu Ende."
 executed-by: opus-5-6 medium
-review-summary: "reap.sh now does its whole work in a background subshell that never has the lock file open, while the outer shell alone holds the lock and waits. So no program it starts can keep the lock after the run ends, also on macOS' bash 3.2, where the old '{ ...; } 9>&-' handed every child a hidden copy. HUP, INT and TERM are passed on to the subshell and reap.sh exits with 128 + the signal; a failure inside keeps its exit code. After a KILL the subshell looks at certain points whether the lock holder is still alive and stops if not. A new test tries a normal end, an error, TERM and KILL with a program that lives on. Full review, not a delta."
+review-summary: "Full review (the change touches a lock). reap.sh takes its lock on fd 9 and then did its work with fd 9 closed by a redirection; bash 3.2 on macOS keeps a copy of fd 9 there and hands it to every program it starts, so anything that outlived the run kept the lock and the next run skipped. The work now runs in a background subshell that never has fd 9, while the outer shell holds the lock, waits and passes the exit code on. HUP, INT and TERM end the subshell too, and the run exits with 128 + the signal. After a KILL, which cannot be passed on, the subshell checks before closing a tab, a teardown and removing a worktree that the outer shell is still there, and stops if not. A new test ends a run in four ways and tries the lock each time; a release note tells Mac users to update their roles."
 review-gaps: |-
-  note: edge: fix-now: core/role/builtin/jaira-dispatcher/scripts/reap.sh:742 - class: a step that takes something away without asking locked() first, against the comment at line 188: after a KILL the subshell still closes the tabs of the current ticket and runs its teardowns without the lock; fix: call locked right before "tab close" and before each teardown call in the while loop (and before each worktree remove, where it costs nothing)
-  note: edge: core/role/builtin/jaira-dispatcher/scripts/reap.sh:1008 - class: a signal ends the subshell but not the program it waits for (teardown, git worktree remove, close-tab.sh), so the lock is free while that program works on and the next run can start the same teardown beside it; for TERM it was so before this change, for Ctrl-C it is new; the comment "The rest of the run ends first" promises more; closing it needs a choice: stop the children too, or wait for them
-  note: elsewhere: core/role/builtin/jaira-dispatcher/scripts/reap.sh:290 - JAIRA_TEARDOWN_TIMEOUT=00 passes the check for 0 and timeout(1) reads it as no limit, so a hung teardown holds the lock for good; there before this change, new ticket
-test-verdict: "pass: Runde 2 auf 7ffb681f3: alle TestReap* RC=0 unter bash 5.2 (-race) und bash 3.2.57 ohne flock (perl); neuer Test je 2x gruen, mit dem Stand davor rot (terminated); wintrap, shipped, release, TestEveryInstalledFile gruen; go vet auch fuer darwin und windows; DoD 1-4 geprueft. Ganze Suite: nicht gelaufen (tests: affected); echtes macOS nur in der CI"
-hunt-verdict: "pass: bughunt done at 7ffb681f3, 2 change (beide edge, kein Blocker, Notizen), Runde 1: 1 pre-existing (JAIRA_TEARDOWN_TIMEOUT=00, gleiches Modul, Notiz fuer die Person)"
+  note: limit: core/role/builtin/jaira-dispatcher/scripts/reap.sh:1012 - a signal ends reap.sh but not the program it is waiting for (a teardown, git worktree remove), so the next run can start the same teardown beside it; the comment there says so, and definition-of-done item 4 asks for the lock to be free although a started program lives on
+  note: limit: core/role/builtin/jaira-dispatcher/scripts/reap.sh:191 - after a KILL, locked() still says yes until the parent has collected the dead shell (kill -0 succeeds on a zombie, tried), while the lock is free already; matters only where the caller does not collect its child at once
+  note: elsewhere: core/role/builtin/jaira-dispatcher/scripts/reap.sh:277 - JAIRA_TEARDOWN_TIMEOUT=00 passes the check for 0 and timeout(1) reads it as no limit, so a hung teardown holds the lock for good; there before this change, new ticket
+test-verdict: "pass: Runde 3 auf 5928d7060: alle TestReap* gruen unter bash 5.2 (-race) und 3.2.57 (perl statt flock); 'killed' prueft jetzt, dass ohne Sperre nichts weggeraeumt wird, rot auf 7ffb681f3; wintrap, shipped, TestEveryInstalledFile gruen. Ganze Suite: nicht gelaufen (tests: affected); echtes macOS nur in der CI"
+hunt-verdict: "pass: bughunt done at 5928d7060, Runde 3: 0 change, 0 pre-existing; aus frueheren Runden bleiben als Notiz: Teardown laeuft nach Signal ohne Sperre zu Ende (edge), JAIRA_TEARDOWN_TIMEOUT=00 (pre-existing)"
 round: 3
 back-from: review
 back-by: lane
 back-count: 1
-review-verdict: "accept: no blocker; all four criteria met, the new test is red with the old reap.sh (terminated, killed) and green now, the lock pattern also holds on real bash 3.2.57. One small edge goes back as fix-now. Not run: macOS itself, the whole suite"
-review-round: 2
+review-verdict: "accept: no blocker; all four criteria met. The new test is green now and red with the old reap.sh on bash 5 (terminated, killed); the lock pattern was tried on bash 3.2.57: old holds the lock, new frees it after a normal end, an error, TERM and HUP. Not run: macOS itself, the whole suite"
+review-round: 3
 review-verdict-gaps: |-
-  note: edge: fix-now: core/role/builtin/jaira-dispatcher/scripts/reap.sh:742 - class: a step that takes something away without asking locked() first, against the comment at line 188: after a KILL the subshell still closes the tabs of the current ticket and runs its teardowns without the lock; fix: call locked right before "tab close" and before each teardown call in the while loop (and before each worktree remove, where it costs nothing)
-  note: edge: core/role/builtin/jaira-dispatcher/scripts/reap.sh:1008 - class: a signal ends the subshell but not the program it waits for (teardown, git worktree remove, close-tab.sh), so the lock is free while that program works on and the next run can start the same teardown beside it; for TERM it was so before this change, for Ctrl-C it is new; the comment "The rest of the run ends first" promises more; closing it needs a choice: stop the children too, or wait for them
-  note: elsewhere: core/role/builtin/jaira-dispatcher/scripts/reap.sh:290 - JAIRA_TEARDOWN_TIMEOUT=00 passes the check for 0 and timeout(1) reads it as no limit, so a hung teardown holds the lock for good; there before this change, new ticket
+  note: limit: core/role/builtin/jaira-dispatcher/scripts/reap.sh:1012 - a signal ends reap.sh but not the program it is waiting for (a teardown, git worktree remove), so the next run can start the same teardown beside it; the comment there says so, and definition-of-done item 4 asks for the lock to be free although a started program lives on
+  note: limit: core/role/builtin/jaira-dispatcher/scripts/reap.sh:191 - after a KILL, locked() still says yes until the parent has collected the dead shell (kill -0 succeeds on a zombie, tried), while the lock is free already; matters only where the caller does not collect its child at once
+  note: elsewhere: core/role/builtin/jaira-dispatcher/scripts/reap.sh:277 - JAIRA_TEARDOWN_TIMEOUT=00 passes the check for 0 and timeout(1) reads it as no limit, so a hung teardown holds the lock for good; there before this change, new ticket
 review-check: "1. cd ~/projects/.worktrees/jaira-33ydmq && go test ./core/role -run '^TestReapLetsGoOfItsLockHoweverItEnds$' -count=1 -v  2. done, error, terminated and killed each show PASS: the lock was free after every kind of end. There is no UI path; the fault itself shows only with bash 3.2, as on a Mac: there run the same command and expect the same four PASS"
+given-back: 0 before round 3
 ---
 
 # reap.sh haelt auf dem Mac seine Sperre manchmal noch, wenn der Lauf schon zu Ende ist
@@ -104,3 +108,15 @@ review-check: "1. cd ~/projects/.worktrees/jaira-33ydmq && go test ./core/role -
 - **2026-12-28 00:57 · alex** — waiting: Tests TestReap* unter bash 3.2 und 5.2 (Bash bn0e0h0wm) since 00:57; fix-now geschlossen, neuer Teil von 'killed' rot auf 7ffb681f3
 - **2026-12-28 01:28 · alex** — teamlead 2026-12-28: laufende TestReap* zu Ende laufen lassen; keinen neuen Lauf starten, bis 0ZSCJJ (task tauri:test) in 'jaira queue' laeuft; danach nur kleine Laeufe. Ist dieser Lauf gruen, keine weitere volle Runde: die ganze Suite samt Mac laeuft in der CI des PR.
 - **2026-12-28 01:29 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 01:29 · alex** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 01:30 · alex** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 01:30 · alex** — waiting: 0ZSCJJ muss in der Queue laufen, erst dann startet der Bug hunt Runde 3 since 01:30
+- **2026-12-28 01:30 · alex** — waiting: bug hunt Runde 3 (Subagent jaira-role-bughunt) since 01:30
+- **2026-12-28 01:51 · alex** — hunt report: 0 findings | nothing read whole; reap.sh, reap_test.go and shipped.sha256 read as the diff since 7ffb681f3, release note unchanged | ran: TestReapLetsGoOfItsLockHoweverItEnds 3 times, green (bash 5.2, Linux); a scratch script: after a KILL, locked ends the subshell from inside a 'while read <<<' loop too; shipped.sha256 holds the hash of the present reap.sh. Not checked: bash 3.2 / macOS, the other TestReap* tests. Not blind: the hunter ran a plain jaira show by mistake and saw the ticket's story and the earlier findings
+- **2026-12-28 01:51 · alex** — bughunt: done at 5928d7060 - 0 findings (0 change, 0 pre-existing) in 2 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/33YDMQ.md core/role/builtin/jaira-dispatcher/scripts/reap.sh core/role/reap_test.go core/shipped/shipped.sha256
+- **2026-12-28 01:51 · alex** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-28 01:51 · alex** — waiting: review Runde 2 (neuer Agent, jaira-role-lane) since 01:51
+- **2026-12-28 01:59 · alex** — review: done at 5928d7060
+- **2026-12-28 01:59 · alex** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-28 02:00 · alex** — report: reap.sh arbeitet in einer Hintergrund-Subshell ohne fd 9; kein gestartetes Programm haelt die Sperre mehr, auch nicht mit bash 3.2 auf dem Mac; Signale beenden den ganzen Lauf, nach KILL wird nichts mehr weggeraeumt | signoff, context 209k of 1000k, cache warm (60 min) | offen: whole suite: not run yet, echtes macOS nur in der CI des PR; 3 Notizen im Review, davon JAIRA_TEARDOWN_TIMEOUT=00 als moegliches neues Ticket; Abnahme durch eine Person; Ticketdatei liegt geaendert im Worktree
+- **2026-12-28 02:00 · alex** — Accepted from signoff: Alex 2026-12-26 im Chat: 'можешь все принять и сделать следующий релиз'. Vom Teamlead ausgefuehrt, mit --force.

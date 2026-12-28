@@ -3,12 +3,14 @@
   import InboxIcon from '@lucide/svelte/icons/inbox';
   import SquareKanbanIcon from '@lucide/svelte/icons/square-kanban';
   import LayoutDashboardIcon from '@lucide/svelte/icons/layout-dashboard';
-  import { projectHref, ProjectSwitch, type Project } from '@/entities/project';
+  import { BoardSwitch, withBoard } from '@/entities/board';
+  import { ProjectSwitch, withProject, type Project } from '@/entities/project';
   import { Badge } from '@/shared/ui/badge';
   import { countOf, PAGES, type Counted, type Page } from '../model/pages';
 
-  // project is the key in the address; counted is countOf's.
-  let { projects, project, page, counted, children }: { projects: Project[]; project: string; page: Page; counted?: Counted; children: Snippet } = $props();
+  // project is the key in the address; counted is countOf's; boards are the
+  // names of the project's and board the one chosen.
+  let { projects, project, page, counted, boards, board = $bindable(), children }: { projects: Project[]; project: string; page: Page; counted?: Counted; boards: string[]; board: string; children: Snippet } = $props();
 
   const ICONS: Record<Page, Component> = { waiting: InboxIcon, overview: LayoutDashboardIcon, board: SquareKanbanIcon };
   // The entry of the open page loads nothing: a load would drop what was typed.
@@ -24,13 +26,17 @@
   {#if projects.length > 0}
     <header class="bg-background md:bg-sidebar sticky top-0 z-10 border-b px-3 py-1.5 md:flex md:h-dvh md:flex-col md:gap-3 md:overflow-y-auto md:border-r md:border-b-0 md:p-3">
       <p class="hidden px-2 font-semibold md:block">jaira</p>
-      <ProjectSwitch {projects} current={project} />
+      <div class="flex items-center gap-1.5 md:flex-col md:items-stretch">
+        <div class="min-w-0 flex-1"><ProjectSwitch {projects} current={project} /></div>
+        <!-- Waiting and Overview are about every board: no choice there. -->
+        {#if page === 'board'}<BoardSwitch {boards} bind:board class="w-2/5 shrink-0 md:w-full" />{/if}
+      </div>
       {#if project !== ''}
         <nav aria-label="Pages" class="bg-background fixed inset-x-0 bottom-0 grid grid-cols-3 border-t px-2 pt-1 pb-[calc(0.25rem+env(safe-area-inset-bottom))] md:static md:flex md:flex-col md:gap-0.5 md:border-0 md:bg-transparent md:p-0">
           {#each PAGES as p (p.page)}
             {@const Icon = ICONS[p.page]}
             <a
-              href={projectHref(p.path, project) + p.hash}
+              href={p.path + withProject(withBoard('', board), project) + p.hash}
               aria-current={p.page === page ? 'page' : undefined}
               onclick={p.page === page ? stay : undefined}
               class="text-muted-foreground aria-[current]:bg-accent aria-[current]:text-foreground md:text-foreground md:hover:bg-accent relative flex h-13 flex-col items-center justify-center gap-0.5 rounded-lg text-xs font-medium aria-[current]:font-semibold md:h-9 md:touch:h-11 md:flex-row md:justify-start md:gap-2.5 md:px-2.5 md:text-sm"

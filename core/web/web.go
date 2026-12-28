@@ -61,7 +61,7 @@ type Ticket struct {
 	Rejected string `json:"rejected,omitzero"`
 	// RejectedWhy is the reason 'jaira reject' gave, shown on the card.
 	RejectedWhy string `json:"rejected_why,omitzero"`
-	// Board is the board it runs on, empty for the one Lanes answers.
+	// Board is the board it runs on, empty for today's.
 	Board string `json:"board,omitzero"`
 	// Question says the ticket waits for an answer.
 	Question bool `json:"question,omitzero"`
@@ -149,6 +149,13 @@ type Lane struct {
 	Kind string `json:"kind"`
 }
 
+// Board is one board of the project with its lanes, in its order. Name is what
+// 'jaira boards' calls it, "default" for today's.
+type Board struct {
+	Name  string `json:"name"`
+	Lanes []Lane `json:"lanes"`
+}
+
 // The kinds a Lane has.
 const (
 	LaneWork     = "work"
@@ -201,12 +208,14 @@ type Source interface {
 	// Open is every open ticket of every board, in an epic or not, each once.
 	Open() (OpenTickets, error)
 	Ticket(id string) (TicketDetail, error)
-	Lanes() ([]Lane, error)
+	// Boards is every board of the project, today's first.
+	Boards() ([]Board, error)
 	// Waiting is what waits for the person this command runs as.
 	Waiting() (Waiting, error)
 	// Summary is where the project stands for somebody who was away.
 	Summary() (Summary, error)
-	Form() (Form, error)
+	// Form is what a ticket written for board needs; "" as in NewTicket.
+	Form(board string) (Form, error)
 	// CreateTicket is 'jaira create'. It and SetAssignee send by themselves,
 	// because the person is told what became of this very write. An error means
 	// there is no ticket.
@@ -368,7 +377,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/form", s.handleForm)
 	mux.HandleFunc("POST /api/tickets", s.handleCreateTicket)
 	mux.HandleFunc("PATCH /api/tickets/{id}", s.handleSetAssignee)
-	mux.HandleFunc("GET /api/lanes", s.handleLanes)
+	mux.HandleFunc("GET /api/boards", s.handleBoards)
 	mux.HandleFunc("POST /api/epics", s.handleCreateEpic)
 	mux.HandleFunc("PATCH /api/epics/{name}", s.handleSetEpic)
 	mux.HandleFunc("POST /api/epics/{name}/tickets", s.handleAssign)
@@ -561,16 +570,21 @@ func (s *Server) handleTicket(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, t)
 }
 
-func (s *Server) handleLanes(w http.ResponseWriter, _ *http.Request) {
-	lanes, err := s.Source.Lanes()
+func (s *Server) handleBoards(w http.ResponseWriter, _ *http.Request) {
+	boards, err := s.Source.Boards()
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
-	if lanes == nil {
-		lanes = []Lane{}
+	if boards == nil {
+		boards = []Board{}
 	}
-	writeJSON(w, http.StatusOK, lanes)
+	for i := range boards {
+		if boards[i].Lanes == nil {
+			boards[i].Lanes = []Lane{}
+		}
+	}
+	writeJSON(w, http.StatusOK, boards)
 }
 
 func (s *Server) handleCreateEpic(w http.ResponseWriter, r *http.Request) {
