@@ -9007,6 +9007,10 @@ describe('the Acceptance pane, read alone', () => {
     expect(explanationNotes(show(note('10:00', 'explain: Status: ok')))).toEqual({ text: 'Status: ok' })
     expect(explanationNotes(show(note('10:00', 'explain: Status: ok'), note('10:05', 'Given back from signoff: beheben:')))).toBeUndefined()
     expect(explanationNotes(show(note('10:00', 'explain: old'), note('10:05', 'Given back from signoff: x'), note('11:00', 'explain: new')))).toEqual({ text: 'new' })
+    // Only a '## ' line ends the notes: any other '#' line is text of the note.
+    expect(explanationNotes(show(note('10:00', 'explain: Status: ok'), '#79 is the cause', '# Prompt', 'end', '', '## Else', 'no note')))
+      .toEqual({ text: 'Status: ok\n#79 is the cause\n# Prompt\nend' })
+    expect(explanationNotes(show(note('10:00', 'explain: old'), note('10:05', 'x'), '#79', note('10:06', 'Given back from signoff: y')))).toBeUndefined()
     // A note that only mentions a give-back is no give-back.
     expect(explanationNotes(show(note('10:00', 'explain: Status: ok'), note('10:05', 'testing: Given back from signoff earlier')))).toEqual({ text: 'Status: ok' })
   })

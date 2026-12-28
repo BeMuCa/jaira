@@ -70,6 +70,10 @@ var sectionBodies = map[string]struct {
 	"glued plan with a colon below notes":   {"## Notes\n##Plan:\n- [ ] a\n", [4]string{"", "a"}},
 	"stray fences over a longer plan name":  {"## Notes\n```\n### Plan (revised)\n- [ ] a\n```\n", [4]string{"", "a"}},
 	"plan subheading below after done":      {"## After done\n### Migration plan\n- [ ] a\n", [4]string{"", "", "", "a"}},
+	"comment in an item":                    {"## Definition of Done\n- [x] a\n  # install\n\n  ## more\n- [ ] b\n", [4]string{"a b"}},
+	"comment in a nested item":              {"## Definition of Done\n  - [x] a\n    # install\n  - [ ] b\n# Else\n- [ ] no\n", [4]string{"a b"}},
+	"proof below a remark":                  {"## Definition of Done\n- [ ] a\n  proof: x\n- [ ] b\nremark\nproof: no\n- [ ] c\n\nproof: no\n", [4]string{"a(x) b c"}},
+	"second proof":                          {"## Definition of Done\n- [ ] a\n  proof: x\n  proof: y\n", [4]string{"a(x)"}},
 	"fenced level-one plan comment":         {"## Definition of Done\n```sh\n# plan\n```\n- [ ] a\n", [4]string{"a"}},
 }
 
@@ -154,5 +158,27 @@ func TestManyUnclosedFencesStayLinear(t *testing.T) {
 	}
 	if took := time.Since(start); took > 30*time.Second {
 		t.Errorf("walk took %s", took)
+	}
+}
+
+// A criterion of several lines, one of them a comment, hides none behind it.
+func TestNewBodyKeepsACriterionOfSeveralLinesTogether(t *testing.T) {
+	body := NewBody("t", []string{"run it:\r\n# install", "two"}, nil)
+	if items := ParseDoDItems(body); len(items) != 2 || items[1].Text != "two" {
+		t.Errorf("items = %+v\n%s", items, body)
+	}
+}
+
+// The Progress heading is a line, not a text somewhere in the body.
+func TestANoteGoesBelowTheProgressHeadingOnly(t *testing.T) {
+	d, err := ParseDoc([]byte("---\nid: x\n---\n\n## Definition of Done\n\n- [ ] notes stay below ## Progress\n\n## Progress\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := AppendNote(d, "a\n#79 is the cause", time.Now(), "ada"); err != nil {
+		t.Fatal(err)
+	}
+	if body := d.Body(); !strings.HasSuffix(body, "a\n#79 is the cause\n") || len(Notes(body)) != 1 {
+		t.Errorf("the note is not below Progress:\n%s", body)
 	}
 }

@@ -44,7 +44,8 @@ const held = sectionSet(1<<SectionDoD | 1<<SectionPlan)
 // that passes the last lane is not.
 //
 // An indented line among the notes is text of a note (see AppendNote), whatever
-// it says, and opens nothing.
+// it says, and opens nothing. Text of a list item is no heading either, unless it
+// names a checklist: "  # install" below a criterion must not hide the next one.
 func scanSections(lines []string) []sectionLine {
 	type open struct {
 		level int
@@ -57,6 +58,7 @@ func scanSections(lines []string) []sectionLine {
 	unclosed := map[byte]int{} // per sign, the shortest fence nothing below closes
 	first := true
 	notes := false    // the line stands below NoteHeading, up to the next "## "
+	item := -1        // how far the list item being walked is indented, -1 outside one
 	var in sectionSet // the checklists open here
 	for i, line := range lines {
 		text, ok := HeadingText(line)
@@ -65,7 +67,8 @@ func scanSections(lines []string) []sectionLine {
 				fenceEnd = end
 			}
 		}
-		notes = noteHeadingLine.MatchString(line) || notes && !strings.HasPrefix(line, "## ")
+		notesHeading := strings.HasPrefix(line, NoteHeading) && noteHeadingLine.MatchString(line)
+		notes = notesHeading || notes && !strings.HasPrefix(line, "## ")
 		if notes && (strings.HasPrefix(line, " ") || strings.HasPrefix(line, "\t")) {
 			out[i].in = in
 			continue
@@ -78,6 +81,14 @@ func scanSections(lines []string) []sectionLine {
 		// A '#' line in a code fence is no heading, unless it names a gate: a
 		// stray fence sign that pairs with a later one must not hide such a section.
 		isHeading := ok && (i > fenceEnd || named&gates != 0)
+		if indent := len(leadingWhitespace(line)); trimmed != "" && indent <= item {
+			item = -1
+		} else if item >= 0 && named == 0 {
+			isHeading = false
+		}
+		if item < 0 && isListItem(trimmed) {
+			item = len(leadingWhitespace(line))
+		}
 		opensHeld := in&held == 0 && named&held != 0
 		if isHeading || opensHeld {
 			level := len(trimmed) - len(strings.TrimLeft(trimmed, "#"))
@@ -90,7 +101,7 @@ func scanSections(lines []string) []sectionLine {
 			// name needs level one or two, as jaira writes it: "### Steps" there is
 			// a subheading.
 			inGate := len(stack) > 0 && stack[len(stack)-1].in&gates != 0
-			own := noteHeadingLine.MatchString(line) || named != 0 && BareSectionName(text) && (level <= 2 || !inGate)
+			own := notesHeading || named != 0 && BareSectionName(text) && (level <= 2 || !inGate)
 			// Any other heading below a section is a subheading of it and stays
 			// there, unless it names a gate, or names Plan below Options: nothing
 			// waits for an option.
@@ -116,6 +127,9 @@ func scanSections(lines []string) []sectionLine {
 // unclosed remembers those, so that many of them do not make the walk quadratic.
 func closingFence(lines []string, i int, unclosed map[byte]int) int {
 	open := strings.TrimSpace(lines[i])
+	if !strings.Contains(open, "```") && !strings.Contains(open, "~~~") {
+		return -1 // most lines; the pattern below is slow
+	}
 	open = open[len(listMarker.FindString(open)):]
 	if len(open) < 3 || open[0] != '`' && open[0] != '~' {
 		return -1
@@ -140,6 +154,17 @@ func closingFence(lines []string, i int, unclosed map[byte]int) int {
 
 // listMarker is what may stand before a fence that opens in a list item.
 var listMarker = regexp.MustCompile(`^(?:(?:[-*+]|\d+[.)])[ \t]+)+`)
+
+// isListItem reports whether a trimmed line opens a list item.
+func isListItem(s string) bool {
+	if s == "" {
+		return false
+	}
+	if s[0] == '-' || s[0] == '*' || s[0] == '+' {
+		return len(s) == 1 || s[1] == ' ' || s[1] == '\t'
+	}
+	return s[0] >= '0' && s[0] <= '9' && listMarker.MatchString(s+" ")
+}
 
 // startsWithGateName reports whether a text begins with the name of a gate section.
 func startsWithGateName(s string) bool {
