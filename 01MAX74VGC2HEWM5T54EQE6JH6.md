@@ -48,7 +48,7 @@ related:
   - 01M8N517284M0V6Z1YY8DEGZ5T
 commits: []
 created-at: 2026-12-28T02:19:51Z
-updated-at: 2026-12-28T02:20:08Z
+updated-at: 2026-12-28T02:20:10Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -71,4 +71,17 @@ updated-by: Berk
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 ## Progress
-
+- **2026-12-28 02:20 · Berk** — Recherche 22.12.2026, Teil 1: Fabrik-Repos. Von Lese-Agenten gelesen, * = vom Hauptagenten in der Quelldatei nachgelesen. Keines wurde ausgefuehrt; ob eines im Alltag laeuft, ist unbekannt. Sterne sagen das nicht.
+- https://github.com/genai-jerry/claude-software-factory (1 Stern) - vollstaendigste Kette: Release-Plan, Intake, Planer, Testplaner, Architekt, Implementierer, Reviewer, QA, Release, Ops. Gates* G0 Release, G1 Spec, G2 Design, GS Staging, G3 Produktion; nur GS und G3 fest beim Menschen. Schnellspur per Label. Nennt sich selbst jung.
+- https://github.com/RachidChabane/agent-factory (0) - Abnahme-Checks vor dem Bauen, muessen auf dem alten Stand fehlschlagen, per Hash eingefroren*; 2 Korrekturen, 1 Neustart, dann needs-human*; frischer Reviewer; Vorher/Nachher-Belege am PR.
+- https://github.com/strongdm/attractor (1.383) und https://factory.strongdm.ai - Szenarien ausserhalb des Codes wie ein Holdout-Set, nachgebaute Fremddienste (Digital Twin), Goal Gate.
+- https://github.com/kenryu42/factory (0) - Verbesserungs-Schleife: Review-Befunde und Messwerte fuettern einen Agenten, der die Fabrik aendert; Mensch oeffnet den PR; Bench-Aufgaben mit versteckten Checks.
+- https://github.com/owainlewis/software-factory (11) - Triage zuerst; Reviewer getrennt fuer Code, Sicherheit, UX im Browser; hoechstens 3 Fix-Runden; Evals mit versteckten Tests.
+- https://github.com/damiansandler/agentic-software-factory (0) - Gates: Spec, Ausprobieren, Deploy; roter Test je Kriterium; Widerleger-Agent; Stop-Hook bei roten Tests; /debug mit Regressionstest.
+- https://github.com/zxkane/autonomous-dev-team (40) - Issues bis Merge ohne Menschen, ausser Label no-auto-close; Doku-Schritt nach dem Merge.
+- https://github.com/dynamous-community/archon-software-factory (45) - Nachfolger von Archons sdlc-Paket. UNGELESEN, naechster Kandidat.
+- Weitere kleine, nur Kurzbeschreibung gesehen: https://github.com/spencerQuantro/agent-factory, https://github.com/vikrantbains123/spec-to-pr-factory, https://github.com/bmirlico/software-factory, https://github.com/saibhaskerraju/software-factory, https://github.com/ChristopherBull/agentic-software-factory
+Orchestratoren und Agenten-Boards:
+- https://github.com/gastownhall/gastown (19.169) + https://github.com/gastownhall/beads (29.763) - feste Rollen: mayor (Koordinator), deacon und witness (Waechter), refinery (Merge-Queue), polecat (Worker). Braucht einen Dauerlaeufer, das hat jaira bewusst nicht.
+- https://github.com/saltbo/agent-kanban (510) - Todo, In Progress, In Review, Done; wer baut, nimmt nicht ab.
+- https://github.com/cline/kanban (1.403), https://github.com/smtg-ai/claude-squad (9.009) - nur Worktree-Verwalter. https://github.com/BloopAI/vibe-kanban (29.068) - wird laut README eingestellt*. https://github.com/ruvnet/ruflo (84.891) - Schwarm-Topologien, Rollen nicht verifiziert.
