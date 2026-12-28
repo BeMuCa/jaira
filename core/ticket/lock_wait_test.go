@@ -67,7 +67,8 @@ func TestLockFileWaiterIsNotStarved(t *testing.T) {
 }
 
 // A long line of holders is not a stuck one: whoever is last waits far longer
-// than lockTimeout, forty writers on a busy Windows need over 10s (TJS93Y), and still gets the lock, as long as it keeps changing hands.
+// than lockTimeout, as forty writers on a busy Windows do (TJS93Y), and still
+// gets the lock, as long as it keeps changing hands.
 func TestLockFileWaitsOnWhileTheLockChangesHands(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "x.lock")

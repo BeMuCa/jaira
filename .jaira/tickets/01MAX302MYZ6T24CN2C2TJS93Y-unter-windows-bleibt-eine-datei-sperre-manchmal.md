@@ -1,7 +1,7 @@
 ---
 id: 01MAX302MYZ6T24CN2C2TJS93Y
 title: "Unter Windows bleibt eine Datei-Sperre manchmal ueber 10 Sekunden belegt, und Schreiber geben auf"
-status: in-progress
+status: optimize
 ready: true
 creator: alex
 assignee: alex
@@ -19,12 +19,20 @@ tags:
 blocked-by: []
 related:
   - 01MAV2E00P2JZDSD5YES5NG4KM
-commits: []
+commits:
+  - 53a507c6989f091850368da2b50d8abffd426c2c
+  - a80fbcb53e2180d9f4baabcc8266c435428a8bce
 created-at: 2026-12-28T01:07:20Z
-updated-at: 2026-12-28T03:11:48Z
+updated-at: 2026-12-28T03:12:26Z
 updated-by: alex
 claimed-by: NVV6MG-3829418
 claimed-at: 2026-12-28T02:39:24Z
+outcome-what: "lockFile (core/ticket/store.go): der Halter frischt seine Sperrdatei jede Sekunde auf (holdLock, hoechstens 5 min), Wartende warten bis 60 s statt 10 s, solange die Sperre wechselt oder der Halter lebt. Das Loeschen der Sperrdatei wird bis 5 s lang wiederholt (removeLock)."
+outcome-why: "Auf vollen Windows-Rechnern brauchen 40 Schreiber zusammen ueber 10 s und einer allein bis 5 s; die Uebrigen gaben auf, ihre Aenderung ging mit Fehlermeldung verloren."
+outcome-resolves: "DoD 1-5, belegt mit Windows-Laeufen und Tests. Geprueft: Gleichzeitigkeit (alte und neue Version schliessen sich aus, zweites unlock nimmt niemandem die Sperre), Fehlerwege (Loeschen scheitert, Halter tot), Eingaben und Rechte unveraendert. Grenze: ein lebender, haengender Halter wird erst nach 60 s gemeldet; sind alle Kerne ganz belegt, reicht auch das nicht."
+executed-by: opus-5-6 medium
+review-summary: none
+review-gaps: "nur ein Kommentar im Test umgebrochen; renameOver/ReadAtomic haben eine aehnliche Wiederholschleife, aber mit anderer Abbruchregel, darum nicht zusammengelegt"
 ---
 
 # Unter Windows bleibt eine Datei-Sperre manchmal ueber 10 Sekunden belegt, und Schreiber geben auf
@@ -64,3 +72,5 @@ claimed-at: 2026-12-28T02:39:24Z
 - **2026-12-28 03:02 · alex** — Entschieden (Worker): der Halter frischt jede Sekunde auf, also ein Lebenszeichen, statt alle 10 s. Folge: eine tote Sperre wird weiter nach 5 s gemeldet, ein lebender, aber haengender Halter erst nach 60 s; vorher nach 5 s. Er verliert die Sperre nach 5 min + 30 s.
 - **2026-12-28 03:02 · alex** — waiting: Windows-Lauf https://github.com/sashasoft90/jaira/actions/runs/52213816591 since 03:02
 - **2026-12-28 03:11 · alex** — Windows-Lauf https://github.com/sashasoft90/jaira/actions/runs/52213816591: neben dem echten CI-Teil 1/3 240 von 240 gruen (4 Rechner), der langsamste Durchgang 27 s, mit den alten 10 s waere er rot. Verworfen: Zeiten, in denen der Wartende selbst nicht lief, nicht zaehlen: half bei 4 Dauerschleifen auf 4 Kernen nicht genug (0 von 9 gruen), und ohne die Regel sind es neben dem CI-Teil auch 120 von 120. Grenze bleibt wie bei 5NG4KM: sind alle Kerne ganz belegt, wird der Test rot; es gibt eine Fehlermeldung, keinen stillen Verlust.
+- **2026-12-28 03:11 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 03:12 · alex** — worked: critique on opus-5-6 medium (by jaira move)
