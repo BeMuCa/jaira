@@ -1,6 +1,7 @@
 package refsync_test
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -55,6 +56,19 @@ func TestANoteThatNamesMeIsOneEntry(t *testing.T) {
 				t.Errorf("after the ack: %+v", got)
 			}
 		})
+	}
+}
+
+// A heading in a note does not end it, nor what follows it.
+func TestANoteWithAHeadingIsReadToItsEnd(t *testing.T) {
+	ada, grace, _ := twoSides(t)
+	id := sent(t, ada, "headed")
+	graceWithAlias(t, ada, grace)
+	fetched(t, grace)
+	noted(t, ada, id, "ada", "status\n\n## Question\n@grace which one?", time.Now())
+	noted(t, ada, id, "ada", "a later note", time.Now())
+	if e := onlyOf(t, fetched(t, grace), inbox.Mentioned); !strings.HasSuffix(e.Text, "@grace which one?") {
+		t.Errorf("text %q", e.Text)
 	}
 }
 

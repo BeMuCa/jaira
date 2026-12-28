@@ -20,6 +20,13 @@ const suggestRows = 6
 // it, and how the list shows it.
 type suggestion struct{ insert, label string }
 
+// chatAt is the place of an @ in the line being written in a chat, counted from
+// 1; the zero value is none.
+type chatAt struct {
+	chat chatKey
+	at   int
+}
+
 // peopleIn are the people a message points at with @.
 func (m *Model) peopleIn(text string) []inbox.Ref {
 	if !strings.Contains(text, "@") {
@@ -109,7 +116,7 @@ func (m *Model) suggestions() []suggestion {
 		return nil
 	}
 	at, typed, ok := inbox.OpenMention(m.chatInput())
-	if !ok || m.chatPickOff == at+1 || strings.HasPrefix(typed, " ") {
+	if !ok || m.chatPickOff == (chatAt{m.chatKey(), at + 1}) || strings.HasPrefix(typed, " ") {
 		return nil
 	}
 	listed := boardPeople.Load()
@@ -175,7 +182,7 @@ func (m *Model) keySuggest(s string) bool {
 		m.setChatInput(m.chatInput()[:at+1] + list[pick].insert + " ")
 		m.chatPick = 0
 	case "esc":
-		m.chatPickOff = at + 1
+		m.chatPick, m.chatPickOff = 0, chatAt{m.chatKey(), at + 1}
 	default:
 		return false
 	}
@@ -186,8 +193,8 @@ func (m *Model) keySuggest(s string) bool {
 // again, and one closed with esc stays closed only while its @ is the last.
 func (m *Model) typedOn() {
 	m.chatPick = 0
-	if at, _, ok := inbox.OpenMention(m.chatInput()); !ok || at+1 != m.chatPickOff {
-		m.chatPickOff = 0
+	if at, _, ok := inbox.OpenMention(m.chatInput()); !ok || m.chatPickOff != (chatAt{m.chatKey(), at + 1}) {
+		m.chatPickOff = chatAt{}
 	}
 }
 

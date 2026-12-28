@@ -38,7 +38,16 @@ func TestNamedPeople(t *testing.T) {
 		{"a tilde fence with backticks in it", "~~~\n```\n@alex\n~~~\n@berk", "berk"},
 		{"a fence nobody closes", "```\n@alex\n\n@berk", ""},
 		{"a fence with CRLF", "```\r\n@alex\r\n```\r\n@berk", "berk"},
-		{"an indented block", "so:\n\n    @alex\n\n    @alex\n\n@berk", "berk"},
+		{"an indented line", "so:\n\n    @alex", "alex"},
+		{"nested in a list", "- one\n\n    - @alex which?\n1. two\n\n    @berk look", "alex,berk"},
+		{"a backtick open in each list item", "- set `x\n- @alex look at `y\n", "alex"},
+		{"a backtick open before a heading", "a ` b\n# @alex `", "alex"},
+		{"code over two lines", "`a\n@alex`", ""},
+		{"a fence in a list item", "- ```\n  @alex\n  ```\n- @berk", "berk"},
+		{"a fence in a quote", "> ```\n> @alex\n> ```\n@berk", "berk"},
+		{"emphasis", "_@alex_ and __@berk__", "alex,berk"},
+		{"bold and struck", "**@alex** ~~@berk~~", "alex,berk"},
+		{"after a dash", "-@alex", "alex"},
 		{"a line that only hangs in", "so\n    @alex", "alex"},
 	} {
 		if got := strings.Join(NamedPeople(c.text, names), ","); got != c.want {

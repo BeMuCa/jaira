@@ -93,13 +93,13 @@ func nameAt(text string, names []string) int {
 func nameEnds(rest string) bool {
 	r, size := utf8.DecodeRuneInString(rest)
 	switch {
-	case r == '.' || r == '-' || r == '@':
+	case r == '.' || r == '-' || r == '_' || r == '@':
 		next, _ := utf8.DecodeRuneInString(rest[size:])
 		return !unicode.IsLetter(next) && !unicode.IsDigit(next)
 	case size == 0:
 		return true
 	}
-	return !unicode.In(r, unicode.L, unicode.N, unicode.M) && r != '_'
+	return !unicode.In(r, unicode.L, unicode.N, unicode.M)
 }
 
 // peopleAts are the places of every @ in text that can point at a person.
@@ -113,8 +113,10 @@ func peopleAts(text string) []int {
 		if text[at] != '@' {
 			continue
 		}
-		before, _ := utf8.DecodeLastRuneInString(text[:at])
-		if at > 0 && (unicode.In(before, unicode.L, unicode.N, unicode.M) || strings.ContainsRune("_+-%", before)) {
+		// The signs an address can have before its @ are emphasis or a dash where
+		// no word leads up to them: "_@alex_", "-@alex".
+		before, _ := utf8.DecodeLastRuneInString(strings.TrimRight(text[:at], "_+-%"))
+		if unicode.In(before, unicode.L, unicode.N, unicode.M) {
 			continue
 		}
 		word := text[strings.LastIndexFunc(text[:at], unicode.IsSpace)+1 : at]
@@ -126,14 +128,16 @@ func peopleAts(text string) []int {
 }
 
 var (
-	fence     = regexp.MustCompile("^[ \t]*(`{3,}|~{3,})(.*)$")
+	fence     = regexp.MustCompile("^(?:[ \t>]|[-*+][ \t]|[0-9]+[.)][ \t])*(`{3,}|~{3,})(.*)$")
+	newBlock  = regexp.MustCompile(`^[ \t>]*([-*+][ \t]|[0-9]+[.)][ \t]|#)`)
 	backticks = regexp.MustCompile("`+")
 )
 
 // withoutCode is text with the bytes of its markdown code replaced by NUL, so
-// that every place in it stays: fenced blocks, a block indented by four spaces or
-// a tab after a blank line, and `code` in a line. A fence nobody closes runs to
-// the end; a backtick nobody closes is a backtick.
+// that every place in it stays: fenced blocks and `code` in a paragraph or list
+// item. A fence nobody closes runs to the end; a backtick nobody closes is a
+// backtick. Text that is only indented is no code here: it may as well belong to a
+// list, and a person not told is worse than one told once too often.
 func withoutCode(text string) string {
 	out := []byte(text)
 	blank := func(from, to int) {
@@ -143,7 +147,7 @@ func withoutCode(text string) string {
 			}
 		}
 	}
-	open, indented, afterBlank := "", false, false
+	open := ""
 	para := 0 // where the paragraph being read starts
 	inline := func(to int) {
 		marks := backticks.FindAllStringIndex(string(out[para:to]), -1)
@@ -164,8 +168,6 @@ func withoutCode(text string) string {
 		}
 		line := strings.TrimRight(text[start:end], "\r\n")
 		m := fence.FindStringSubmatch(line)
-		isBlank := strings.TrimSpace(line) == ""
-		deep := strings.HasPrefix(line, "    ") || strings.HasPrefix(line, "\t")
 		switch {
 		case open != "":
 			blank(start, end)
@@ -176,19 +178,12 @@ func withoutCode(text string) string {
 		case m != nil && !(m[1][0] == '`' && strings.Contains(m[2], "`")):
 			inline(start)
 			blank(start, end)
-			open, indented = m[1], false
+			open = m[1]
 			para = end
-		case isBlank:
+		case strings.TrimSpace(line) == "" || newBlock.MatchString(line):
 			inline(start)
-			para = end
-		case deep && (afterBlank || indented):
-			blank(start, end)
-			indented = true
-			para = end
-		default:
-			indented = false
+			para = start
 		}
-		afterBlank = isBlank
 		start = end
 	}
 	inline(len(text))

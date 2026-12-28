@@ -169,6 +169,13 @@ func TestTypingAnAtSuggests(t *testing.T) {
 	if len(m.suggestions()) != 0 {
 		t.Error("the list esc closed is back on the next letter")
 	}
+	m.chatPartners = append(m.chatPartners, inbox.Slug("berk"))
+	m.chatIdx = 1
+	m.setChatInput("ask @be")
+	if len(m.suggestions()) == 0 {
+		t.Error("the list closed in one chat is closed in another")
+	}
+	m.chatIdx = 0
 	if got := inserts("ask @berk @gr"); !slices.Equal(got, []string{"grace"}) {
 		t.Errorf("the next @ suggests %q", got)
 	}

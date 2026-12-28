@@ -36,6 +36,7 @@ test('a person is named with spaces and in any case, but not in an email address
   for (const [text, named] of [
     ['hi @alex berg, and @Alex.', ['b', 'a']],
     ['x@alex.de, x@alex, @alexander, @alex.berg and @Alex_1', []],
+    ['_@Alex_ and -@alex', ['a', 'a']],
     ['@Alex @A3K9QP', ['a', undefined]],
   ] as const) {
     const pieces = piecesOf(text, refs);

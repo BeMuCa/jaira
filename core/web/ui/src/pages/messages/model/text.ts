@@ -6,13 +6,13 @@ export interface Piece { text: string; ref?: Ref }
 // as inbox.NamedPeople finds it: in any case, with its spaces, as whole words, and
 // not after an @ inside a word.
 function personAt(text: string, at: number, refs: readonly Ref[]): Ref | undefined {
-  if (/[\p{L}\p{N}\p{M}_+%-]$/u.test(text.slice(0, at))) return undefined;
+  if (/[\p{L}\p{N}\p{M}][_+%-]*$/u.test(text.slice(0, at))) return undefined;
   let best: Ref | undefined;
   for (const r of refs) {
     const end = at + 1 + r.name.length;
     if (!r.person || r.name.length <= (best?.name.length ?? 0)) continue;
     if (text.slice(at + 1, end).toLowerCase() !== r.name.toLowerCase()) continue;
-    if (!/^([\p{L}\p{N}\p{M}_]|[.@-][\p{L}\p{N}])/u.test(text.slice(end))) best = r;
+    if (!/^([\p{L}\p{N}\p{M}]|[_.@-][\p{L}\p{N}])/u.test(text.slice(end))) best = r;
   }
   return best;
 }

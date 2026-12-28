@@ -92,6 +92,9 @@ func AppendNote(d *Doc, text string, now time.Time, who string) error {
 	if text == "" {
 		return errors.New("ticket: a note with no text records nothing")
 	}
+	// A "## " at the start of a line would end the Progress section: the rest of
+	// this note would be outside it, and the next note written in the middle of it.
+	text = noteSection.ReplaceAllString(text, "  $0")
 	entry := fmt.Sprintf("- **%s · %s** — %s", now.UTC().Format("2006-01-02 15:04"), who, text)
 	body := d.Body()
 	if idx := strings.Index(body, NoteHeading); idx >= 0 {
@@ -111,6 +114,8 @@ func AppendNote(d *Doc, text string, now time.Time, who string) error {
 	d.SetBody(body)
 	return nil
 }
+
+var noteSection = regexp.MustCompile(`(?m)^## `)
 
 // Note is one progress note as AppendNote wrote it.
 type Note struct {
