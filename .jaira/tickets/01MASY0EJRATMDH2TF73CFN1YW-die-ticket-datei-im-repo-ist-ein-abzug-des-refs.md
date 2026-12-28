@@ -1,7 +1,7 @@
 ---
 id: 01MASY0EJRATMDH2TF73CFN1YW
 title: "Die Ticket-Datei im Repo ist ein Abzug des Refs: jaira schreibt sie beim Commit, die CI prueft sie"
-status: in-progress
+status: optimize
 ready: true
 creator: Sascha
 goal: "Commits und PRs zeigen das Ticket neben dem Code, ohne dass jemand die Datei pflegt oder sie vom Ref abweicht."
@@ -31,8 +31,9 @@ commits:
   - faf9694dce1e033fe2c515132f6419790308e119
   - 2a3c70d7cd673a652e273745908a3298a4493aea
   - c277aa221004704abc45e898a983ecc40d322a01
+  - 8da150002a59d5bb9061a6b10377acab5350bd98
 created-at: 2026-12-26T19:42:26Z
-updated-at: 2026-12-28T05:39:05Z
+updated-at: 2026-12-28T05:39:54Z
 assignee: alex
 assigned-by: alex
 updated-by: alex
@@ -114,3 +115,7 @@ hunt-verdict: "fail: bughunt done at c277aa221, 5 change (1 Blocker: Schreiben g
 - **2026-12-28 05:31 · alex** — hunt report: 6 findings, 5 change (1 blocker: a write lost under clock skew) and 1 pre-existing (data loss on a board in a subfolder), all as notes here | read whole: internal/cli/export.go, core/gitrepo/index.go, core/refsync/local.go and send.go, scripts/check-ticket-refs.sh, uncommitted.sh; read in the parts the change touches and their callers: core/refsync/refsync.go, core/ticket/store.go, internal/cli claim, handover, pull, refs, release, tickets, web_write | not read whole: the milestone half of refsync.go, the rest of tickets.go, the tests, README, docs and the role and skill texts (diff list only); not run: Windows, a real husky, a real CI run, go test
 - **2026-12-28 05:31 · alex** — bughunt: done at c277aa221 - 6 findings (5 change, 1 pre-existing) in 5 modules, first hunt; concurrency, error paths, input, permissions checked; files: .claude/skills/jaira/SKILL.md .github/workflows/ci.yaml AGENTS.md CLAUDE.md README.md core/board/announce.go core/board/announce_test.go core/gitrepo/index.go core/refsync/base_test.go core/refsync/local.go core/refsync/local_test.go core/refsync/refsync.go core/refsync/refsync_test.go core/refsync/send.go core/refsync/send_test.go core/refsync/symlink_test.go core/release/notes/CFN1YW.md core/role/builtin/jaira-dispatcher/scripts/uncommitted.sh core/role/builtin/jaira-role-acceptance/SKILL.md core/role/builtin/jaira-role-lane/SKILL.md core/role/builtin/jaira-role-pr/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/jaira/SKILL.md core/shipped/shipped.sha256 core/ticket/schema.go core/ticket/store.go docs/AGENTS.md docs/COMMANDS.md internal/cli/claim.go internal/cli/export.go internal/cli/export_test.go internal/cli/handover.go internal/cli/handover_test.go internal/cli/pull.go internal/cli/refs.go internal/cli/root.go internal/cli/share.go internal/cli/stalefile_test.go internal/cli/tickets.go internal/cli/web_phone_test.go internal/cli/web_waiting_test.go internal/cli/web_write.go scripts/check-ticket-refs.sh scripts/check_ticket_refs_test.go
 - **2026-12-28 05:32 · alex** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-28 05:39 · alex** — in-progress (Runde 2): alle 5 change-Funde behoben. Blocker: refsync.isStale fragt jetzt immer die Historie, wenn die Datei nicht aelter gestempelt ist (TestACopyStampedAheadIsNoBase). Dazu: CI-Pruefung vergleicht ohne Zeilenenden; restore nimmt die Ablehnung auch vom Ref; Hook haelt eine Zeile je Board; bei husky wird .husky/<hook> genannt; export lehnt ein privates Board ab. Die aeltere Ursache (Board im Unterordner loescht Tickets) ist KWD5WJ.
+- **2026-12-28 05:39 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 05:39 · alex** — critique (Runde 2, nur der Fix): alle Funde beantwortet, keine neuen.
+- **2026-12-28 05:39 · alex** — worked: critique on opus-5-6 medium (by jaira move)

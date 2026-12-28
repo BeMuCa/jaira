@@ -277,10 +277,7 @@ func ensureCommitHooks(s *ticket.Store, errw io.Writer) {
 		path := filepath.Join(dir, hook)
 		have, err := os.ReadFile(path)
 		_, lerr := os.Lstat(path)
-		want := ""
-		if strings.Contains(string(have), hookMark) || err != nil {
-			want = hookScript(hook, exe, rel, string(have))
-		}
+		want := hookScript(hook, exe, rel, string(have))
 		switch {
 		case strings.Contains(string(have), "export --hook "+hook) && !strings.Contains(string(have), hookMark):
 			continue // called from a hook of their own
