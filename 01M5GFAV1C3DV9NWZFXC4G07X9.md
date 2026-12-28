@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T11:19:35Z
+updated-at: 2026-12-28T11:20:28Z
 updated-by: Berk
 claimed-by: H96YNB-3769517
 claimed-at: 2026-12-28T10:55:11Z
@@ -44,7 +44,7 @@ back-from: signoff
 back-by: person
 back-count: 1
 executed-by: opus-5-6 medium
-hunt-verdict: "pass: bughunt done at 99945d0ba, 0 blockers from this change; edges noted; an older data loss (order written through a link) filed on DD66WZ"
+hunt-verdict: "fail: --lanes --catalogue-only sets up a repository without lanes and does not say so"
 review-verdict-gaps: |-
   note: elsewhere: LOSES DATA, on master too - a board's own order file is written through a link (core/lane/order.go:84 writeIDList): in a repository with .jaira/lanes/order as a link to a file outside and no lane files, the first plain 'jaira list' exits 0 and replaces that file's text with lane ids. Ran. Not a blocker of DoD 10 in my judgement: the order is a list jaira keeps on the board, not a file it copies. corrections and description are written the same way (from the hunt, not run here). DD66WZ holds it as a note, not in its definition of done; it should get an item there
   note: edge: in the lane settings the first press of a on a shared lane shows every adopt error as 'already exists in your catalogue; press a again to overwrite', a refused link too (internal/tui/lanes.go:782). The second press names the link and copies nothing. Read; noted on DD66WZ
