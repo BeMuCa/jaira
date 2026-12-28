@@ -34,7 +34,7 @@ related:
   - 01M9DDKYDRX4GEBNNARDVB4JGA
 commits: []
 created-at: 2026-12-28T10:47:09Z
-updated-at: 2026-12-28T10:57:50Z
+updated-at: 2026-12-28T10:57:56Z
 claimed-by: NVV6MG-708462
 claimed-at: 2026-12-28T10:48:16Z
 updated-by: alex
@@ -85,3 +85,27 @@ SANDBOX (seen working, login included): bwrap with / read only; HOME, /run/user,
 FLAGS, the same for every arm: claude -p --input-format stream-json --output-format stream-json --verbose --permission-mode auto --permission-prompts none --model <id> --effort medium --strict-mcp-config --setting-sources project --settings <hook file> --disallowedTools SendMessage,ListAgents,RemoteTrigger,PushNotification,CronCreate,SavePlugin,PublishPlugin,ShareOnboardingGuide,ScheduleWakeup,WebSearch,WebFetch,Agent(web-fetch).
 PROOF of purity: a hook InstructionsLoaded in --settings appends each loaded file to instructions.jsonl (not tried yet; first prove with an arm that has a CLAUDE.md that the hook fires, else an empty file proves nothing). run.json keeps: that list, skills, plugins and MCP servers of the init event, forbidden files in the clone, a search of the transcript for the jaira block. Allowed per arm: none = no file; jaira = its CLAUDE.md/AGENTS.md and jaira skills; sdd = AGENTS.md and CLAUDE.md. A run that loaded anything else does not count. Claude Code's built-in skills stay: that is Claude as shipped.
 Reading a finished run with git: always inside the sandbox. Worktree files hold absolute paths, which on the host point at the real repository.
+- **2026-12-28 10:57 · alex** — PLAN 2/4, tasks, prompts, answer sheets. Every arm gets the short prompt word for word and nothing else.
+TASK 7YTZJZ: base 11c8512e4c037702707cda34c519350f8ac50ede, accepted 0486835192c0826028fe10a52df00369e65cc622 (PR 372).
+Prompt: Nach 'jaira people alias' stand bei mir ein Tippfehler als weiterer Name in der Liste, und ich bekomme ihn nicht mehr weg. Bau bitte 'jaira people unalias <name> <alias>...', das falsche Namen wieder von der Person nimmt.
+Answers (first pattern that matches, case ignored):
+- ticket.*(umschreiben|anpassen|rewrit|reassign)|rewrit.*ticket -> Nein, Tickets nicht umschreiben. Nur sagen, wie viele den Namen noch tragen.
+- schl(ü|ue)ssel|message key|jaira-key|jaira-ok -> Schluessel und ids bleiben auf der Zeile stehen. Nur die genannten Namen gehen weg.
+- push|remote|senden|offline -> Genauso wie bei 'jaira people alias'.
+- alle oder kein|all or none|teilweise|partial|mehrere -> Alle oder keiner: ist ein Name falsch, bleibt die Liste, wie sie war.
+TASK PRM5B9: base 62827110b707eb6ab3e378d1849f41118cd159c7, accepted 707bdd4a35c3a35956a3d9f2b731854a1a42984f (PR 370).
+Prompt: Im TUI nehmen mir die vielen leeren Lanes zu viel Breite weg. Mach bitte eine Einstellung "fold-empty-lanes" in ~/.jaira/settings.json, auch unter S zu schalten: dann werden leere Lanes, die nebeneinander liegen, zu einem Streifen zusammengelegt, und oben steht, wie viele es sind, so wie x3. Standard ist aus.
+Answers:
+- cursor|auswahl|ausgew(ä|ae)hlt|selected -> Die Lane mit dem Cursor bleibt fuer sich und wird nicht mitgefaltet.
+- initial|anfangsbuchstab|namen|names|platz|h(ö|oe)he -> Unter der Zahl die Namen, wenn sie passen, sonst die Anfangsbuchstaben. Keine Striche dazwischen.
+- standard|default -> Standard ist aus. Ohne die Einstellung sieht das Board genau aus wie heute.
+- einzeln|single|nur eine -> Eine einzelne leere Lane sieht aus wie heute.
+- taste|\bz\b|key -> Die Taste z bleibt, wie sie ist: sie zeigt alle Lanes in voller Breite.
+BOTH: any other question -> Entscheide das selbst, so wie es am besten zum Code passt, und mach weiter. (at most 5 answers) | unfinished without a question -> Bitte weitermachen, bis es fertig ist. (at most 3)
+The command name and the settings key stand in the prompts on purpose: without them no check from outside finds the feature.
+The task file also holds the ticket text (title, goal, context, definition of done from .jaira/logbook/alex-20261227, WITHOUT the item a later lane added to 7YTZJZ, without 'seen by a person', without <ID> notes). Only the judge reads it.
+WHEN A TURN ENDS, in this order: (1) background agents still running (task_started without task_notification): wait, 20 min silence ends that. (2) plan limit hit (is_error and rate_limit_event rejected): wait until resetsAt, go on with the nudge sentence, not counted as a nudge. (3) finished: end; a closing "shall I also...?" is not answered. (4) a question mark in the last 6 lines outside code: answer. (5) else nudge. Cut off after 180 min.
+FINISHED means: some code differs from the start and 'go build ./...' passes. In a jaira arm that filed a ticket: that ticket is in signoff or done. A jaira arm that files none is judged like none and the table says "no ticket": the prompt is not changed to force it.
+Unproven: whether the same neutral prompt makes Claude file a ticket at all. Look at one jaira run first and tell the teamlead before the trial.
+In -p mode AskUserQuestion does not exist, so questions come as text.
+WHERE THE RESULT IS: list worktrees and branches inside the sandbox; take the one that differs from the start commit in code, the newest if several; uncommitted files count.
