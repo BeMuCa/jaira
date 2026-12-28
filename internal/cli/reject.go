@@ -89,7 +89,7 @@ for one rejected on its ref, 'jaira pull' does, and says so.`,
 				}
 				duplicateOf = orig.ID
 			}
-			if t.ReadOnly {
+			if t.RefOnly {
 				return rejectOnRef(cmd, t, kind, why, duplicateOf)
 			}
 			// Stamped before the ticket leaves the board, as archive does.
@@ -138,7 +138,7 @@ func loadForReject(s *ticket.Store, arg string) (*ticket.Ticket, error) {
 		}
 	}
 	if !errors.Is(err, ticket.ErrNotFound) {
-		if err == nil && t.ReadOnly && t.Rejected.Kind != "" {
+		if err == nil && (t.RefOnly || t.BehindRef) && t.Rejected.Kind != "" {
 			return nil, alreadyRejected(t)
 		}
 		return t, err

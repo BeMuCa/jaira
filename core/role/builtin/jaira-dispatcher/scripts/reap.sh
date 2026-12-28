@@ -178,11 +178,17 @@ if [ -z "$dry" ]; then
     [ "$rc" != 1 ] || { echo "skipped: reap.sh runs already"; exit 0; }
   fi
 fi
-# Everything below runs with fd 9 closed: bash keeps the lock in a copy no
-# child inherits. An inherited fd 9 would keep the lock held by whatever
-# outlives this run — 'jaira' starts a detached fetch and snapshot when they
-# are due — and the next run would skip with nobody reaping.
-{
+# Everything below runs in a subshell without fd 9. An inherited one would keep
+# the lock held by whatever outlives this run — 'jaira' starts a detached fetch
+# and snapshot when they are due — and the next run would skip with nobody
+# reaping. A subshell and not '{ ...; } 9>&-': there bash saves fd 9 in a copy,
+# which bash 3.2, the one macOS ships, hands to every program it starts.
+# In the background, so that a signal ends it together with this shell, see
+# 'wait' at its end.
+(
+# $$ is the shell with the lock. A KILL ends that one alone, and the next run
+# may be at work already: asked before every step that takes something away.
+locked() { kill -0 $$ 2>/dev/null || exit 1; }
 # A herdr that does not answer cannot tell a closed tab from an open one; read
 # as closed, it would cost the worktree and the record of a tab still open.
 herdr_up=""; "$herdr" tab list >/dev/null 2>&1 && herdr_up=1
@@ -245,6 +251,7 @@ hget() {
 # forge: a parked tab is closed whether or not a pull request exists.
 for f in "$panes"/*; do
   [ -f "$f" ] || continue
+  locked
   ask_for "$(field pane "$f")" || continue
   if ! grep -q '^parked=' "$f"; then
     # One that waits for an answer; asked=gone is a tab already closed.
@@ -732,6 +739,7 @@ scratch_used() {
 }
 
 for t in $tickets; do
+  locked
   scan_ticket "$t"
 
   if [ -n "$prwhy" ]; then
@@ -885,6 +893,7 @@ for t in $tickets; do
     case "$pane" in bg-*) label="$(field ticket "$f")/$lane" ;; esac
     if [ -n "$tab" ] && [ "$label" = "$(field ticket "$f")/$lane" ]; then
       if [ -n "$dry" ]; then echo "would close $t/$lane $pane"; continue; fi
+      locked
       if ! "$herdr" tab close "$tab" >/dev/null 2>&1; then
         echo "kept $t: closing $pane failed"; failed=1; break
       fi
@@ -903,6 +912,7 @@ for t in $tickets; do
   while [ "$i" -lt "${#targs[@]}" ]; do
     w="${targs[$i]}"; s="${targs[$((i + 1))]}"; o="${targs[$((i + 2))]}"; r="${targs[$((i + 3))]}"; i=$((i + 4))
     if [ -n "$dry" ]; then echo "would tear down $w"; continue; fi
+    locked
     # timeout signals the teardown's whole process group, so what it started
     # (docker compose) goes with it; -k kills what ignores the TERM.
     rc=0; "$tbin" -k 10 "$tsecs" "$teardown" "$w" "$s" "$o" "$r" </dev/null >&2 || rc=$?
@@ -926,6 +936,7 @@ for t in $tickets; do
   i=0
   for w in "${xwts[@]+"${xwts[@]}"}"; do
     r="${xrep[$i]}"; i=$((i + 1))
+    locked
     if [ -n "$dry" ]; then echo "would remove $w"
     # The teardown may have removed it already.
     elif [ ! -e "$w" ] && ! grep -qxF -- "worktree $w" <<<"$(git -C "$r" worktree list --porcelain)"; then continue
@@ -936,6 +947,7 @@ for t in $tickets; do
 
   for w in "${wts[@]+"${wts[@]}"}"; do
     if [ -n "$dry" ]; then echo "would remove $w"; continue; fi
+    locked
     # --force for the .jaira/ files the check above lets through.
     if git -C "$root" worktree remove --force "$w" >/dev/null; then echo "removed $w"
     else echo "kept $t: removing $w failed"; failed=1; fi
@@ -959,12 +971,14 @@ for t in $tickets; do
       [ -n "$d" ] || continue
       if scratch_used "$id" "$d"; then echo "kept $t: $d is still in use"; [ -n "$dry" ] || failed=1; continue; fi
       if [ -n "$dry" ]; then echo "would remove $d"; continue; fi
+      locked
       # Go's module cache makes its directories read-only.
       find "$d" -type d ! -perm -u+rwx -exec chmod u+rwx {} + 2>/dev/null || true
       if rm -rf "$d" 2>/dev/null; then echo "removed $d"
       else echo "kept $t: removing $d failed"; failed=1; fi
     done <<<"$(scratch_of "$w")"
   done
+  locked
   # A branch checked out in a worktree that stays — the main one, or the one
   # this runs in — stays with it.
   if [ -z "$failed" ] && git -C "$root" show-ref -q --verify "refs/heads/$branch" \
@@ -991,7 +1005,16 @@ for t in $tickets; do
   # failed, where a record gone first left the worktree standing for good.
   [ -n "$dry$failed" ] || rm -f "${gone[@]+"${gone[@]}"}"
 done
-} 9>&-
+) 9>&- &
+body=$!
+# 'wait' returns for a signal at once, where a foreground child would hold it
+# up. The subshell ends first, then the lock goes with this shell, which exits
+# with 128 + the signal, as 'wait' says it. A program the subshell was waiting
+# for, a teardown say, comes to its own end without the lock.
+trap 'kill "$body" 2>/dev/null || true; wait "$body" 2>/dev/null || true' HUP INT TERM
+rc=0; wait "$body" || rc=$?
+trap - HUP INT TERM
+[ "$rc" = 0 ] || exit "$rc"
 [ -n "$dry" ] || exec 9>&-
 elsewhere
 exit 0

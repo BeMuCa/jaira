@@ -1,0 +1,1 @@
+- On a Mac, stop working around `skipped: reap.sh runs already` when no other run is going: reap.sh now lets go of its lock as soon as it ends, also after a failed or timed-out teardown. Run `jaira update --roles` to get it.

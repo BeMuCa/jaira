@@ -1076,6 +1076,17 @@ fi
 			}
 			cmd := exec.Command(bash, script, "tab", "list")
 			cmd.Env = append(os.Environ(), "HC_TERMINAL_ID=", "HC_BIN=", "JAIRA_HC_TIMEOUT="+timeout, "PATH="+bin+string(os.PathListSeparator)+path)
+			if c.lsHangs {
+				// QM2BFC: on a full machine the script ended its watchdog between
+				// the KILL and the message, and failed with 137 and not a word.
+				// The pause makes that moment long; bash reads BASH_ENV first.
+				env := filepath.Join(bin, "slow-kill.sh")
+				slow := `kill() { builtin kill "$@" || return; [ "$1" != -KILL ] || sleep 1; }`
+				if err := os.WriteFile(env, []byte(slow+"\n"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				cmd.Env = append(cmd.Env, "BASH_ENV="+env)
+			}
 			var stderr strings.Builder
 			cmd.Stderr = &stderr
 			start := time.Now()

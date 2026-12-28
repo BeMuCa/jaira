@@ -122,7 +122,7 @@ func TestSweepsLeaveTicketsThatStillOweSomething(t *testing.T) {
 		s, ts := trimStore(t, 3)
 		withAfterDone(t, s, ts[1].ID, StateTodo, false)
 		prepared := map[string]bool{}
-		out, kept, err := s.FileLane("done", "as-20261214", func(tk *Ticket) error {
+		out, kept, err := s.FileLane("done", "as-20261214", "", func(tk *Ticket) error {
 			prepared[tk.ID] = true
 			return nil
 		})
@@ -146,7 +146,7 @@ func TestSweepsLeaveTicketsThatStillOweSomething(t *testing.T) {
 		s, ts := trimStore(t, 2)
 		// prepare runs between the lane read and Logbook: adding the step
 		// there is the race a parallel 'dod --after-done --add' makes.
-		out, kept, err := s.FileLane("done", "as-20261214", func(tk *Ticket) error {
+		out, kept, err := s.FileLane("done", "as-20261214", "", func(tk *Ticket) error {
 			if tk.ID == ts[0].ID {
 				withAfterDone(t, s, tk.ID, StateTodo, false)
 			}
