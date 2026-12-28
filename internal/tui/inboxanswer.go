@@ -17,8 +17,8 @@ import (
 // chosen, the number of options for the reader's own words, -1 for nothing yet:
 // a second enter must not answer with what nobody chose. digits are those typed
 // to choose it, which begin the reader's own words when more than a number
-// follows ("2 days"). top is the first line
-// shown of a question longer than the window.
+// follows ("2 days"). top is the first line shown of a question longer than the
+// window.
 type answering struct {
 	key      string
 	question question.Question

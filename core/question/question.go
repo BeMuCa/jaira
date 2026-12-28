@@ -109,8 +109,8 @@ func NewReader(home, root string) *Reader {
 var notInName = regexp.MustCompile(`[^\w.-]`)
 
 // Open is what the cockpit filed for the project and nobody settled, and what
-// was answered just now (IsAnswered), the one asked last first. A file that cannot be read is in the error, and the others
-// are still answered.
+// was answered just now (IsAnswered), the one asked last first. A file that
+// cannot be read is in the error, and the others are still answered.
 func (r *Reader) Open() ([]Question, error) {
 	if r.home == "" {
 		return nil, nil

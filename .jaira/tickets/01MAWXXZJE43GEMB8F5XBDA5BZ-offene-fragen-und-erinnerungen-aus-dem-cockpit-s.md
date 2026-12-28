@@ -1,7 +1,7 @@
 ---
 id: 01MAWXXZJE43GEMB8F5XBDA5BZ
 title: "Offene Fragen und Erinnerungen aus dem Cockpit stehen auch in den Notifications (Comms, jaira inbox) und lassen sich dort beantworten"
-status: critique
+status: testing
 ready: true
 creator: alex
 assignee: alex
@@ -24,7 +24,7 @@ related:
   - 01M8AF7J4NW1AXQGMSDVB2GKN7
 commits: []
 created-at: 2026-12-27T23:38:48Z
-updated-at: 2026-12-28T01:41:40Z
+updated-at: 2026-12-28T01:42:33Z
 updated-by: alex
 claimed-by: NVV6MG-1616744
 claimed-at: 2026-12-28T00:49:00Z
@@ -33,7 +33,7 @@ outcome-what: "Comms und 'jaira inbox' zeigen offene Chat-Fragen (neues Paket co
 outcome-why: "Die Fragen aus dem Chat standen nur im Cockpit; wer das Board offen hatte, sah sie nicht und konnte sie dort nicht beantworten."
 outcome-resolves: "DoD 1-6 mit Tests belegt; Punkt 7 sieht ein Mensch an. Geprueft: zwei Boards und zwei Cockpits zugleich (Lock, versionierter Store), Fehler mitten im Abholen (Antwort bleibt), kaputte und fremde Dateien, .gitignore im Fragenordner. Die ganze Suite lief nicht (tests: affected)."
 review-summary: none
-review-gaps: "folded: der Leser der Fragen aus web_summary.go ist jetzt core/question (einer statt zwei), keepOutOfGit liegt als ticket.KeepOutOfGit fuer inbox und question; geprueft, nichts weiter zu entfernen"
+review-gaps: "Runde 2: nur zwei Kommentare neu umbrochen; sonst nichts zu entfernen. Runde 1: ein Leser der Fragen statt zwei, ein KeepOutOfGit fuer inbox und question"
 test-verdict: "pass: affected tests green; live in two terminals at once: one answer kept, the other board says it was settled elsewhere; damaged answers.json: 'not sent', file left alone; item 7 left for the person; whole suite: not run yet"
 hunt-verdict: "fail: bughunt done at 7f96a4c26, 5 change (2 blockers: digits lost in own words, answered ticket question comes back)"
 round: 2
@@ -101,3 +101,5 @@ back-count: 1
 - **2026-12-28 01:35 · alex** — Runde 2, Befunde der bug hunt behoben. Ziffern: was getippt wurde, bleibt den eigenen Worten erhalten; eine zweite Ziffer waehlt neu, wenn sie eine Option nennt. Ticket-Frage: eine beantwortete gilt 24 h als beantwortet (wie die Liste im Cockpit), danach erscheint sie wieder, wenn sie noch am Ticket steht - dann hat sie niemand abgeholt. Zustellung: 'nobody' wird gesagt, ein Abbruch nach dem Eintragen wird in derselben Session nachgeholt; endet die Session genau dazwischen, steht die Antwort nur im Record und am Ticket (gilt fuer jeden Klick im Cockpit auch). Record nennt jetzt asked_by; aeltere ohne das Feld gehen weiter in das Cockpit, das sie abholt. jaira inbox nennt, was es nicht lesen konnte, auf stderr.
 - **2026-12-28 01:35 · alex** — waiting: gezielte Tests der Korrekturen (heavy --small) since 01:35
 - **2026-12-28 01:41 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 01:42 · alex** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 01:42 · alex** — worked: optimize on opus-5-6 medium (by jaira move)
