@@ -7,7 +7,6 @@
 // the ticket still holds base, else both texts are shown and the person picks.
 // A new slot (note, new item, reject reason, follow-up) only adds, and is
 // written when the person says so.
-import { behindRef } from '../../../entities/ticket/model/behind.ts';
 import type { FullTicket, Item } from '../../../entities/ticket/model/full.ts';
 
 export type Section = 'plan' | 'dod' | 'after-done';
@@ -173,8 +172,6 @@ export function createDrafts(
       const cur = await server.read(d.repo, d.id);
       if (!live(d)) return;
       const slot = d.slot;
-      // The assignee is written on the ref, past the old file.
-      if (cur['behind-ref'] && !(slot.kind === 'field' && slot.name === 'assignee')) throw new Error(behindRef(cur.handle));
       const sent = d.text;
       let now: string;
       let w: (version: string) => Write;

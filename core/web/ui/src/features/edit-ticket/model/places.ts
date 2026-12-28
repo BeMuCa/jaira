@@ -15,9 +15,11 @@ type Placed = Pick<FullTicket, 'on-ref-only' | 'filed_away' | 'behind-ref' | 'ha
 
 export function whereOf(t: Placed): Where {
   const place = placeOf(t);
-  if (place === 'ref' || place === 'logbook' || place === 'archive') return place;
-  if (t['behind-ref']) return 'behind';
-  return t.panel.unknown_lane ? 'unknown-lane' : 'board';
+  if (place === 'logbook' || place === 'archive') return place;
+  // Before the ref: an unknown lane is read only wherever the ticket lies.
+  if (t.panel.unknown_lane) return 'unknown-lane';
+  if (place === 'ref') return place;
+  return t['behind-ref'] ? 'behind' : 'board';
 }
 
 export const takes = (t: Placed, a: Action) => (table[whereOf(t)] as string[]).includes(a);
@@ -32,17 +34,15 @@ export const signsOff = (t: Waits) => t.panel.waiting === 'sign-off' && !!t.pane
 const over = (t: Waits) => t.panel.lanes.some((l) => l.id === t.status && l.kind === 'terminal');
 export const asks = (t: Waits) => t.panel.waiting !== 'sign-off' && !!t.question.trim() && takes(t, 'move') && !over(t);
 
-const ON_REF = 'You can move and claim it here, decide (accept, give back, answer), add a note and set the assignee; everything else is read only.';
-
-// What cannot be edited here, and what still can; '' where all can.
+// Where a change goes, or what cannot be edited; '' where the file takes it.
 export function readOnly(t: Placed): string {
   switch (whereOf(t)) {
     case 'board':
       return '';
     case 'ref':
-      return `The ticket is on its ref, not on your disk. ${ON_REF}`;
+      return 'No file in this checkout: changes go to the ticket on its ref and are sent at once.';
     case 'behind':
-      return `The ticket file in this checkout is older than its ref; this shows the ref. ${ON_REF}`;
+      return 'The file in this checkout is older and stays as it is; changes go to the newer ticket on its ref.';
     case 'logbook':
       return 'Read only: filed away in the logbook. Restore brings it back to the board.';
     case 'archive':

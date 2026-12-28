@@ -140,7 +140,11 @@ func TestChecklistRefusesAStaleVersion(t *testing.T) {
 	}
 	before, _ := s.Load(c.Ticket.ID)
 	done := ticket.StateDone
-	_, err = Checklist(s, c.Ticket.ID, ticket.SectionDoD, 1, ItemEdit{State: &done, IfVersion: read})
+	change, err := ChecklistChange(s, ticket.SectionDoD, 1, ItemEdit{State: &done})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _, err = Write(s, nil, c.Ticket.ID, read, "changed", "again", change)
 	var r *Refusal
 	if !errors.As(err, &r) || r.Kind != Invalid || r.Reason != "stale" {
 		t.Fatalf("Checklist with an old version = %v; want a stale refusal", err)
@@ -148,7 +152,7 @@ func TestChecklistRefusesAStaleVersion(t *testing.T) {
 	if after, _ := s.Load(c.Ticket.ID); after.Version() != before.Version() {
 		t.Error("the refused write changed the ticket")
 	}
-	if _, err := Checklist(s, c.Ticket.ID, ticket.SectionDoD, 1, ItemEdit{State: &done, IfVersion: before.Version()}); err != nil {
+	if _, _, err := Write(s, nil, c.Ticket.ID, before.Version(), "changed", "again", change); err != nil {
 		t.Fatalf("Checklist with the current version: %v", err)
 	}
 }

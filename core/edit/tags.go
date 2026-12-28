@@ -37,9 +37,36 @@ type TagResult struct {
 // the vocabulary outlives the last ticket wearing it. A TagResult beside an
 // error means the tags are on the ticket and only the tag list failed.
 func Tag(s *ticket.Store, id string, add, remove []string, colour int) (*TagResult, error) {
-	names, notes, err := NormalizeTags(add)
+	names, notes, change, err := TagChange(s, add, remove)
 	if err != nil {
 		return nil, err
+	}
+	cur, err := s.Load(id)
+	if err != nil {
+		return nil, err
+	}
+	lanes, err := Writable(s, cur)
+	if err != nil {
+		return nil, err
+	}
+	t, err := s.Mutate(cur.ID, change)
+	if err != nil {
+		return nil, err
+	}
+	added, reused, err := tag.Register(s, names, colour)
+	if err != nil {
+		return &TagResult{Ticket: t, Lanes: lanes, Notes: notes}, err
+	}
+	return &TagResult{Ticket: t, Lanes: lanes, Notes: notes, Added: added, Reused: reused}, nil
+}
+
+// TagChange is Tag's write (as PatchChange): names are the tags it adds, for
+// the caller to register with tag.Register once the write stands, and notes the
+// lines about names it had to change.
+func TagChange(s *ticket.Store, add, remove []string) (names, notes []string, change func(*ticket.Ticket) error, err error) {
+	names, notes, err = NormalizeTags(add)
+	if err != nil {
+		return nil, nil, nil, err
 	}
 	// A name to remove is matched as typed as well as normalised: a tag stored
 	// outside the name form ('jaira set tags=' keeps what was typed, a hand
@@ -51,15 +78,10 @@ func Tag(s *ticket.Store, id string, add, remove []string, colour int) (*TagResu
 			drop = append(drop, n)
 		}
 	}
-	cur, err := s.Load(id)
-	if err != nil {
-		return nil, err
-	}
-	lanes, err := Writable(s, cur)
-	if err != nil {
-		return nil, err
-	}
-	t, err := s.Mutate(cur.ID, func(t *ticket.Ticket) error {
+	change = func(t *ticket.Ticket) error {
+		if _, err := Writable(s, t); err != nil {
+			return err
+		}
 		have := map[string]bool{}
 		merged := make([]string, 0, len(t.Tags)+len(names))
 		for _, raw := range t.Tags {
@@ -80,15 +102,8 @@ func Tag(s *ticket.Store, id string, add, remove []string, colour int) (*TagResu
 			merged = append(merged, name)
 		}
 		return t.Doc().SetList(ticket.FieldTags, merged)
-	})
-	if err != nil {
-		return nil, err
 	}
-	added, reused, err := tag.Register(s, names, colour)
-	if err != nil {
-		return &TagResult{Ticket: t, Lanes: lanes, Notes: notes}, err
-	}
-	return &TagResult{Ticket: t, Lanes: lanes, Notes: notes, Added: added, Reused: reused}, nil
+	return names, notes, change, nil
 }
 
 func contains(list []string, v string) bool {

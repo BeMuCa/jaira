@@ -26,22 +26,30 @@ func Write(s *ticket.Store, y *refsync.Syncer, id, ifVersion, doing, again strin
 		}
 		return change(t)
 	}
-	cur, err := s.Load(id)
+	cur, current, err := hasCurrentFile(s, id)
 	if err != nil {
 		return nil, false, err
 	}
-	if !cur.ReadOnly {
-		// A copy left beside its filed one must not reach the ref either.
-		if err := s.LeftBehind(cur); err != nil {
-			return nil, false, err
-		}
-		if !s.Newest(cur).BehindRef {
-			t, err = s.Mutate(cur.ID, checked)
-			return t, false, err
-		}
+	if current {
+		t, err = s.Mutate(cur.ID, checked)
+		return t, false, err
 	}
 	if t, err = y.Rewrite(cur.ID, checked); err != nil {
 		return nil, true, refWriteErr(ticket.Handle(cur.ID), doing, again, err)
 	}
 	return t, true, nil
+}
+
+// hasCurrentFile is the ticket id names, and whether it is written in a file
+// here: not so with no file, or one older than the ref.
+func hasCurrentFile(s *ticket.Store, id string) (*ticket.Ticket, bool, error) {
+	cur, err := s.Load(id)
+	if err != nil || cur.ReadOnly {
+		return cur, false, err
+	}
+	// A copy left beside its filed one must not reach the ref either.
+	if err := s.LeftBehind(cur); err != nil {
+		return nil, false, err
+	}
+	return cur, !s.Newest(cur).BehindRef, nil
 }

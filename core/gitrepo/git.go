@@ -59,6 +59,13 @@ func (r *Repo) Tracks(path string) bool {
 	return err == nil && strings.TrimSpace(out) != ""
 }
 
+// NotTracked says git positively has the file at path, relative to Dir, out of
+// its index, ignored or not. Any failure to ask is false.
+func (r *Repo) NotTracked(path string) bool {
+	out, err := r.run("ls-files", "--others", "-z", "--", path)
+	return err == nil && out != ""
+}
+
 // Untracked lists the files under path, relative to Dir, that git neither
 // tracks nor ignores; none outside a repository or without git.
 func (r *Repo) Untracked(path string) []string { return r.lsFiles(path, "--others") }

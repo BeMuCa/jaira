@@ -44,6 +44,8 @@ func TestWebPlacesTableMatchesTheAPI(t *testing.T) {
 	if len(table) != 6 {
 		t.Fatalf("places = %v", table)
 	}
+	// An unknown lane is read only wherever the ticket lies.
+	table["unknown-lane-ref"] = table["unknown-lane"]
 	for place, takes := range table {
 		for _, a := range actions {
 			t.Run(place+"/"+a.name, func(t *testing.T) {
@@ -57,9 +59,13 @@ func TestWebPlacesTableMatchesTheAPI(t *testing.T) {
 				case "DELETE":
 					body = `{"confirm":` + quote(ticket.Handle(id)) + `}`
 				}
-				// The page names the version it read with a decision.
-				if a.name == "move" || a.name == "reject" {
-					body = strings.TrimSuffix(body, "}") + `,"version":` + quote(b.want(200, "GET", "/"+id, "")["version"].(string)) + `}`
+				// The page names the version it read with a decision, and with
+				// what takes a ticket off the board.
+				if slices.Contains([]string{"move", "reject", "archive", "delete"}, a.name) {
+					if body == "" {
+						body = "{}"
+					}
+					body = strings.Replace(strings.TrimSuffix(body, "}")+`,"version":`+quote(b.want(200, "GET", "/"+id, "")["version"].(string))+`}`, "{,", "{", 1)
 				}
 				w := webDo(t, b.h, method, base+path, body)
 				if took := w.Code == 200; took != slices.Contains(takes, a.name) {
@@ -81,7 +87,7 @@ func placed(t *testing.T, place string) (*writeBoard, string) {
 		dir, _ = twoBoards(t)
 		// Assigned: a move on a ref claims nobody, and the gate wants somebody.
 		id = createTicket(t, dir, "Placed", "--assignee", "ada")
-		if place != "ref" {
+		if !strings.HasSuffix(place, "ref") {
 			if out, err := runCLI(t, dir, "pull", id); err != nil {
 				t.Fatalf("pull: %v\n%s", err, out)
 			}
@@ -100,6 +106,10 @@ func placed(t *testing.T, place string) (*writeBoard, string) {
 		fileAway(t, webSrc(t, dir).s, id, ticket.ArchiveSubdir, "")
 	case "unknown-lane":
 		editTicketFile(t, webSrc(t, dir), id, "elsewhere", "", "")
+	case "unknown-lane-ref":
+		if _, err := webSrc(t, dir).y.Rewrite(id, func(t *ticket.Ticket) error { return t.Doc().SetScalar(ticket.FieldStatus, "elsewhere") }); err != nil {
+			t.Fatal(err)
+		}
 	}
 	return b, id
 }

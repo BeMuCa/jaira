@@ -16,8 +16,8 @@ const places = {
 test('each place says so and offers only what the API takes there', () => {
   const yes: Record<string, Action[]> = {
     board: ['fields', 'assignee', 'items', 'add-item', 'note', 'tags', 'claim', 'reject', 'delete', 'move'],
-    ref: ['assignee', 'note', 'move', 'claim', 'reject', 'follow-up', 'milestones'],
-    behind: ['assignee', 'note', 'move', 'claim', 'reject', 'epics'],
+    ref: ['fields', 'assignee', 'items', 'add-item', 'note', 'tags', 'claim', 'reject', 'archive', 'delete', 'move'],
+    behind: ['fields', 'assignee', 'items', 'add-item', 'note', 'tags', 'claim', 'reject', 'archive', 'delete', 'move'],
     logbook: ['restore'],
     archive: ['restore'],
     'unknown-lane': ['note', 'claim', 'reject', 'archive', 'delete'],
@@ -30,8 +30,10 @@ test('each place says so and offers only what the API takes there', () => {
     assert.equal(readOnly(t) === '', name === 'board', name);
   }
   for (const where of [places.ref, places.behind]) {
-    assert.match(readOnly(where), /accept, give back, answer/);
-    assert.doesNotMatch(readOnly(where), /jaira pull/);
+    assert.match(readOnly(where), /changes go to the/);
+    assert.doesNotMatch(readOnly(where), /jaira pull|[Rr]ead only/);
+    // An unknown lane is read only wherever the ticket lies.
+    assert.equal(whereOf({ ...where, panel: { unknown_lane: true } }), 'unknown-lane');
   }
 });
 

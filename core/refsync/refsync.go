@@ -2512,12 +2512,7 @@ func (y *Syncer) restore(id, path string) (*Pulled, error) {
 		if off, _ := y.detached(file, e); !off {
 			return nil, nil
 		}
-		dir := filepath.Join(y.Store.StateDir(), "replaced")
-		if err := os.MkdirAll(dir, 0o755); err != nil {
-			return nil, err
-		}
-		out.Kept = filepath.Join(dir, fmt.Sprintf("%s-%d.md", id, time.Now().UnixNano()))
-		if err := ticket.WriteAtomic(out.Kept, have); err != nil {
+		if out.Kept, err = y.keepAside(id, have); err != nil {
 			return nil, err
 		}
 	}
@@ -2745,15 +2740,21 @@ func (y *Syncer) Release(id string, force bool) (*Released, error) {
 	return out, nil
 }
 
-// oldFile is the path of ticket id's file here, "" without one. A file that is
+// oldFile is the path of ticket id's file here, "" without one. The file is the
+// one that declares the id, as the store finds it, whatever its name. One that is
 // not older than its ref is ErrFileCurrent: it is written through the store.
 // Asked after a fetch, which may be what made the file old.
 func (y *Syncer) oldFile(id string) (string, error) {
-	path, here := y.localPath(id)
-	if !here {
+	file, err := y.Store.Load(id)
+	if errors.Is(err, ticket.ErrNotFound) || err == nil && file.ReadOnly {
+		// A file named for the ticket that does not read still refuses.
+		if path, here := y.localPath(id); here {
+			if _, err := ticket.LoadFile(path); err != nil {
+				return "", err
+			}
+		}
 		return "", nil
 	}
-	file, err := ticket.LoadFile(path)
 	if err != nil {
 		return "", err
 	}
@@ -2761,7 +2762,7 @@ func (y *Syncer) oldFile(id string) (string, error) {
 	if ref, content, sha := y.refTicket(id); ref != nil && !y.isStale(file, ref, content, sha) {
 		return "", fmt.Errorf("%w: %s", ErrFileCurrent, ticket.Handle(id))
 	}
-	return path, nil
+	return file.Path, nil
 }
 
 // Rewrite applies change to a ticket on its ref: what ticket.Store's Mutate is
@@ -2775,16 +2776,7 @@ func (y *Syncer) oldFile(id string) (string, error) {
 // when change refuses or the push does: gitref.ErrRaceLost says somebody else
 // wrote the ref in between, any other error that the remote did not take it.
 func (y *Syncer) Rewrite(id string, change func(*ticket.Ticket) error) (*ticket.Ticket, error) {
-	if y == nil || y.Store == nil {
-		return nil, errors.New("refsync: no board here")
-	}
-	if err := y.Usable(); err != nil {
-		return nil, err
-	}
-	if _, ok := y.Pending(id); ok {
-		return nil, fmt.Errorf("%w: send it first ('jaira fetch' sends what is queued)", ErrUnsent)
-	}
-	if err := y.fetch(); err != nil {
+	if err := y.fetchUnqueued(id); err != nil {
 		return nil, err
 	}
 	path, err := y.oldFile(id)
@@ -2803,14 +2795,7 @@ func (y *Syncer) Rewrite(id string, change func(*ticket.Ticket) error) (*ticket.
 		return nil, err
 	}
 	if _, err := y.Repo.Write(id, d.Bytes(), lease); err != nil {
-		if errors.Is(err, gitref.ErrRaceLost) {
-			// A server's own refusal looks like a lost race until the ref is
-			// read again.
-			if _, _, rerr := (sender{y.Repo, y}).refused(id, lease, err); rerr != nil {
-				return nil, rerr
-			}
-		}
-		return nil, err
+		return nil, y.pushRefused(id, lease, err)
 	}
 	out, err := ticket.Decode(d, path)
 	if err != nil {
@@ -2818,6 +2803,32 @@ func (y *Syncer) Rewrite(id string, change func(*ticket.Ticket) error) (*ticket.
 	}
 	out.ReadOnly, out.BehindRef = path == "", path != ""
 	return out, nil
+}
+
+// fetchUnqueued fetches before a write straight on ticket id's ref; one still
+// queued here is refused.
+func (y *Syncer) fetchUnqueued(id string) error {
+	if y == nil || y.Store == nil {
+		return errors.New("refsync: no board here")
+	}
+	if err := y.Usable(); err != nil {
+		return err
+	}
+	if _, ok := y.Pending(id); ok {
+		return fmt.Errorf("%w: send it first ('jaira fetch' sends what is queued)", ErrUnsent)
+	}
+	return y.fetch()
+}
+
+// pushRefused is what a push refused with err means: a server's own refusal
+// looks like a lost race until the ref is read again.
+func (y *Syncer) pushRefused(id, lease string, err error) error {
+	if errors.Is(err, gitref.ErrRaceLost) {
+		if _, _, rerr := (sender{y.Repo, y}).refused(id, lease, err); rerr != nil {
+			return rerr
+		}
+	}
+	return err
 }
 
 // ErrFileCurrent means Rewrite met a file that is not older than the ref: it

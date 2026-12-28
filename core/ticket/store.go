@@ -623,17 +623,25 @@ func (s *Store) Delete(id string, check func(*Ticket) error) (string, error) {
 	if err := s.CheckFresh(t); err != nil {
 		return "", err
 	}
-	real, err := filepath.EvalSymlinks(t.Path)
-	if err != nil {
-		real = t.Path
-	}
-	if err := os.Remove(real); err != nil {
+	if err := RemoveFile(t.Path); err != nil {
 		return "", err
 	}
-	if real != t.Path {
-		os.Remove(t.Path)
-	}
 	return t.Path, s.recordDelete(t.ID)
+}
+
+// RemoveFile removes a ticket file: a symlink and what it points at.
+func RemoveFile(path string) error {
+	real, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		real = path
+	}
+	if err := os.Remove(real); err != nil {
+		return err
+	}
+	if real != path {
+		os.Remove(path)
+	}
+	return nil
 }
 
 // AfterDoneOpenError refuses filing a ticket whose after-done checklist still

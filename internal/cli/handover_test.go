@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/BeMuCa/jaira/core/ticket"
 )
 
 // handOverSetup is a board with a branch in ada's clone, one commit on it, and
@@ -201,6 +203,26 @@ func TestPullChecksOutTheHandedBranchBesideTheClone(t *testing.T) {
 	}
 	if !strings.Contains(out, branch+" is checked out in "+resolved(t, wt)) {
 		t.Errorf("pull output %q does not say where the branch went", out)
+	}
+}
+
+// A ticket on its ref that somebody else holds is not written without a pull,
+// and a plain pull does not take it: the refusal names --steal.
+func TestPlainPullOfSomebodyElsesTicketIsRefused(t *testing.T) {
+	t.Setenv("JAIRA_USER", "")
+	ada, _ := twoBoards(t)
+	id := createTicket(t, ada, "Held by grace", "--assignee", "grace")
+	for says, args := range map[string][]string{
+		"pull it first":        {"dod", id, "--add", "another"},
+		"pass --steal to take": {"pull", id},
+	} {
+		out, err := runAndSend(t, ada, args...)
+		if err == nil || !strings.Contains(err.Error(), says) {
+			t.Errorf("%v: err %v, want a refusal saying %q\n%s", args, err, says, out)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(ada, ".jaira", "tickets", ticket.Filename(id, "Held by grace"))); !os.IsNotExist(err) {
+		t.Errorf("a refused command left a file: %v", err)
 	}
 }
 

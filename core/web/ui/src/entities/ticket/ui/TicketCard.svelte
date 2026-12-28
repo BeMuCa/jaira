@@ -1,7 +1,7 @@
 <script lang="ts">
   import { age, date } from '@/shared/lib';
   import Icon from '@/shared/ui/Icon.svelte';
-  import { behindRef } from '../model/behind';
+  import { BEHIND } from '../model/behind';
   import type { Ticket } from '../model/types';
   import { placeLabel, badgeLane, fate } from '../model/place';
   import { shortAssignee } from '../model/assignee';
@@ -36,7 +36,7 @@
       how === 'rejected' && `rejected: ${ticket.rejected}${ticket.rejected_why ? ` – ${ticket.rejected_why}` : ''}`,
       ticket.created_at && `created ${date(ticket.created_at)}`,
       ticket.updated_at && `untouched ${age(ticket.updated_at)}`,
-      ticket.behind_ref && behindRef(ticket.handle),
+      ticket.behind_ref && BEHIND,
       !ticket.direct && `counted through ${ticket.via ? handleOf(ticket.via) : 'follows/parent'}: take that one out to remove this`,
     ].filter(Boolean) as string[],
   );

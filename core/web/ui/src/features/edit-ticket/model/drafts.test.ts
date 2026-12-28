@@ -105,12 +105,33 @@ test('a server that cannot be read keeps the text', async () => {
   assert.equal(s.goal()?.text, 'mine');
 });
 
-test('a file behind its ref names jaira pull and writes nothing', async () => {
+test('a ticket whose file is behind its ref saves like any other', async () => {
   const s = setup({ 'behind-ref': true });
   s.type('mine');
   await s.save();
-  assert.match(s.goal()!.error, /jaira pull T1/);
-  assert.equal(s.writes.length, 0);
+  assert.equal(s.goal(), undefined);
+  assert.equal(s.t.goal, 'mine');
+});
+
+test('behind its ref: refusal, no answer and a teammate write keep the text', async () => {
+  for (const err of [http(409, 'push refused'), new TypeError('Failed to fetch')]) {
+    const s = setup({ 'behind-ref': true });
+    s.fail.push(err, err, err);
+    s.type('mine');
+    await s.save();
+    assert.equal(s.goal()?.status, 'failed');
+    assert.equal(s.goal()?.text, 'mine');
+  }
+  const same = setup({ 'behind-ref': true });
+  same.type('mine');
+  same.other({ goal: 'theirs' });
+  await same.save();
+  assert.deepEqual([same.goal()?.status, same.goal()?.text, same.goal()?.theirs], ['conflict', 'mine', 'theirs']);
+  const another = setup({ 'behind-ref': true });
+  another.type('mine');
+  another.other({ context: 'theirs' });
+  await another.save();
+  assert.deepEqual([another.t.goal, another.t.context], ['mine', 'theirs']);
 });
 
 test('a change elsewhere does not fail the save, not even between read and write', async () => {

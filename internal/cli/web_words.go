@@ -3,10 +3,10 @@ package cli
 import (
 	"errors"
 	"fmt"
-	"regexp"
 	"slices"
 	"strings"
 
+	"github.com/BeMuCa/jaira/core/edit"
 	"github.com/BeMuCa/jaira/core/gate"
 	"github.com/BeMuCa/jaira/core/gitrepo"
 	"github.com/BeMuCa/jaira/core/lane"
@@ -19,16 +19,10 @@ import (
 
 const pageForce = "drag the card there and press Move anyway"
 
-// writesFile is a command in a refusal that needs a current file here.
-var writesFile = regexp.MustCompile(`'jaira (dod|set|receipt) `)
-
 // pageAt is what the words depend on beside the ticket.
 type pageAt struct {
-	// onRef: no current file here, so the page cannot tick the checklists or
-	// edit the fields; it still moves the card and sets the assignee.
+	// onRef: no current file here, so 'jaira set' and 'jaira receipt' refuse.
 	onRef bool
-	// theirs: only on its ref and somebody else's, so a pull needs --steal.
-	theirs bool
 	// noRemote: there is nowhere to push a branch.
 	noRemote bool
 	// owed is the place whose work has no hunt, nil when no place was asked;
@@ -39,15 +33,9 @@ type pageAt struct {
 
 // pageWords is vs as the page says it, t being the refused ticket.
 func pageWords(vs gate.Violations, lanes *lane.Set, t *ticket.Ticket, at pageAt) gate.Violations {
-	onRef := at.onRef
 	h := ticket.Handle(t.ID)
 	from, ok := lanes.Get(t.Status)
 	signoff := ok && from.RequiresHumanExit
-	pull := "'jaira pull " + h
-	if at.theirs {
-		pull += " --steal"
-	}
-	pull += "'"
 	out := slices.Clone(vs)
 	for i, v := range out {
 		// swap replaces the message from marker on.
@@ -60,15 +48,9 @@ func pageWords(vs gate.Violations, lanes *lane.Set, t *ticket.Ticket, at pageAt)
 		case gate.CodeNotOwner:
 			swap(" — ask them", " — ask them, set the assignee in the panel, or "+pageForce)
 		case gate.CodeStepNotChosen:
-			if !onRef {
-				swap(". Skip to the next step", ". Skip to the next step, or tick the option in the panel")
-			}
+			swap(". Skip to the next step", ". Skip to the next step, or tick the option in the panel under Edit body")
 		case gate.CodeNeedsReason:
-			field := ", or set waiting-on in the panel"
-			if onRef {
-				field = ""
-			}
-			swap(": pass --reason", ": give the reason when you move it"+field)
+			swap(": pass --reason", ": give the reason when you move it, or set waiting-on in the panel")
 		case gate.CodeNeedsCommits:
 			head, branches, elsewhere := strings.Cut(v.Message, ". Commits naming ")
 			head, _, cut := strings.Cut(head, " yet. ")
@@ -87,7 +69,12 @@ func pageWords(vs gate.Violations, lanes *lane.Set, t *ticket.Ticket, at pageAt)
 			if at.noRemote {
 				own = "the ticket's branch"
 			}
-			msg := fmt.Sprintf("%s yet. Commit the change with %s in the message, %s, then press again. To record them by hand instead: 'jaira set %s commits=<sha>[,<sha>]'", head, h, bring(own), h)
+			msg := fmt.Sprintf("%s yet. Commit the change with %s in the message, %s, then press again", head, h, bring(own))
+			if !at.onRef {
+				msg += fmt.Sprintf(". To record them by hand instead: 'jaira set %s commits=<sha>[,<sha>]'", h)
+			} else {
+				msg += fmt.Sprintf(". If it is already committed without %s, %s; no commits are recorded then", h, pageForce)
+			}
 			if elsewhere {
 				other := "that branch"
 				if at.noRemote {
@@ -96,24 +83,24 @@ func pageWords(vs gate.Violations, lanes *lane.Set, t *ticket.Ticket, at pageAt)
 				msg += ". Commits naming " + named + ": " + bring(other) + ", then press again"
 			}
 			out[i].Message = msg
+		case gate.CodeNeedsReceipt:
+			// 'jaira receipt' writes a file, so it refuses without a current one.
+			if at.onRef {
+				for _, how := range []string{": once its script has run", ": move it back to"} {
+					swap(how, ": once its script has run, "+pageForce)
+				}
+			}
 		case gate.CodeNeedsSignal:
 			switch {
 			// A criterion: the accept dialog or the panel's checklist ticks it.
 			case signoff:
 				swap(". Satisfy it", ". Tick it in the Accept dialog once you have checked it")
-			case !onRef:
+			default:
 				swap(". Satisfy it", ". Tick it in the panel once it is met")
 			}
-			if onRef {
-				// The checklists of such a ticket are read-only.
-				swap(", or pass --force", fmt.Sprintf(" ('jaira dod %s --add <criterion>'), or %s", h, pageForce))
-			} else {
-				swap(". Add one to the body", ". Add one in the panel, or "+pageForce)
-			}
+			swap(". Add one to the body", ". Add one in the panel, or "+pageForce)
 		case gate.CodePlanIncomplete:
-			if !onRef {
-				swap(". Do that work", ". Do that work and tick the step in the panel")
-			}
+			swap(". Do that work", ". Do that work and tick the step in the panel")
 		case gate.CodeVerdictSendBack:
 			swap("pass --force", pageForce)
 		case gate.CodeNeedsBughunt, gate.CodeHuntUncommitted:
@@ -127,10 +114,6 @@ func pageWords(vs gate.Violations, lanes *lane.Set, t *ticket.Ticket, at pageAt)
 			}
 			swap("pass --force", pageForce)
 		}
-		if onRef {
-			// These write a current file only, and refuse without one.
-			out[i].Message = writesFile.ReplaceAllString(out[i].Message, pull+", then $0")
-		}
 	}
 	return out
 }
@@ -139,8 +122,14 @@ func pageWords(vs gate.Violations, lanes *lane.Set, t *ticket.Ticket, at pageAt)
 // command's words for it name a pull or a restore.
 func pageErr(t *ticket.Ticket, err error) error {
 	h := ticket.Handle(t.ID)
+	var r *edit.Refusal
 	switch {
-	case errors.Is(err, ticket.ErrStale):
+	// The panel ticks on every card; 'jaira dod' refuses one without a current
+	// file.
+	case errors.As(err, &r) && r.Reason == "after_done_open":
+		head, _, _ := strings.Cut(r.Message, " — tick each")
+		return &edit.Refusal{Reason: r.Reason, Kind: r.Kind, Message: head + " — tick each step in the panel"}
+	case errors.Is(err, ticket.ErrStale), errors.Is(err, ticket.ErrOnRefOnly):
 		return fmt.Errorf("%s changed on the remote meanwhile; nothing was written — press again: %w", h, ticket.ErrStale)
 	case errors.Is(err, ticket.ErrLeftBehind):
 		return fmt.Errorf("%s is filed away, and this card is a copy left behind; nothing was written — remove the file %s by hand: %w", h, t.Path, ticket.ErrLeftBehind)

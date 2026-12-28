@@ -323,17 +323,20 @@ func TestWebRefusesWritesToAnUnknownLane(t *testing.T) {
 }
 
 // A ticket on its ref only has no file to write, and a file behind its ref
-// would overwrite it: both are 409.
-func TestWebRefusesARefOnlyAndAStaleTicket(t *testing.T) {
+// would overwrite it: both are written on the ref.
+func TestWebWritesARefOnlyAndAStaleTicketOnItsRef(t *testing.T) {
 	ada, _ := twoBoards(t)
 	id := createTicket(t, ada, "On the ref")
 	b := hubOver(t, ada)
-	b.want(409, "PATCH", "/"+id, `{"goal":"x"}`)
-	b.want(409, "POST", "/"+id+"/archive", ``)
+	if ans := b.want(200, "PATCH", "/"+id, `{"goal":"x"}`); ans["on-ref-only"] != true || ans["goal"] != "x" {
+		t.Errorf("on the ref: %v", ans)
+	}
 
 	clone, h, _, _ := staleOnDisk(t)
 	s := hubOver(t, clone)
-	s.want(409, "PATCH", "/"+h, `{"goal":"lost"}`)
+	if ans := s.want(200, "PATCH", "/"+h, `{"goal":"kept"}`); ans["behind-ref"] != true || ans["goal"] != "kept" {
+		t.Errorf("behind: %v", ans)
+	}
 }
 
 // Rejecting a ticket nobody pulled writes it to its ref, as the CLI does.
@@ -999,8 +1002,8 @@ func denyPushes(t *testing.T, clone string) (allow func()) {
 	}
 }
 
-// The assignee is the one field the page writes on a ticket that is only on its
-// ref, and it comes out there as in a file: the same input, the same name.
+// The assignee written on a ticket that is only on its ref comes out there as
+// in a file: the same input, the same name.
 func TestWebSetsTheAssigneeInAFileAndOnARef(t *testing.T) {
 	ada, grace := twoBoards(t)
 	jsonOf(t, ada, "people", "alias", "Grace Hopper", "grace")
@@ -1039,10 +1042,6 @@ func TestWebSetsTheAssigneeInAFileAndOnARef(t *testing.T) {
 	for _, id := range []string{onRef, pulled} {
 		b.want(400, "PATCH", "/"+id, `{"assignee":"a\u0000b"}`)
 	}
-	// Nothing but the assignee, alone, reaches a ticket on its ref.
-	b.want(409, "PATCH", "/"+onRef, `{"assignee":"ada","goal":"x"}`)
-	b.want(409, "PATCH", "/"+onRef, `{"goal":"x"}`)
-	b.want(409, "PATCH", "/"+onRef, `{"assignee":"ada","body":"x"}`)
 	b.want(404, "PATCH", "/ZZZZZZ", `{"assignee":"ada"}`)
 	if now := ticketFiles(t, ada); !slices.Equal(now, files) {
 		t.Errorf("files %v; a ticket on its ref gets none by being assigned", now)
