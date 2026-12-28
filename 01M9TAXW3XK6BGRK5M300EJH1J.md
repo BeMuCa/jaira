@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T13:12:31Z
-updated-at: 2026-12-28T01:07:13Z
+updated-at: 2026-12-28T01:07:16Z
 updated-by: Berk
 claimed-by: fix-0EJH1J-review
 claimed-at: 2026-12-15T12:57:41Z
@@ -69,6 +69,7 @@ review-check: "1. tmux new -s ag -x 80 -y 24  2. cd /home/berk/jaira-reports/tes
 - [x] Hinweiszeile und ?-Hilfe nennen A; Release-Note in core/release/notes/<ID>.md
   proof: view.go hint 'A agents' + help entry A (hints_test.go TestNarrowBoardShowsAllKeysAndFits); core/release/notes/0EJH1J.md
 - [ ] seen by a person: Berk hat das Fenster mit mehreren Agenten angesehen
+- [ ] Jede Zeile in Active Agents nennt die Lane, in der das Ticket des Agenten steht, mit dem Namen aus dem Board dieses Tickets; Test
 
 ## Options
 
