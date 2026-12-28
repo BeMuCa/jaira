@@ -243,6 +243,9 @@ type Model struct {
 	// card on screen asks the gate whether it is blocked, and rebuilding
 	// this for each of them would list the logbook once per card.
 	index *link.Index
+	// otherLanes keeps the lanes of the boards not on the screen until the
+	// next reload, for an open ticket of one of them (see lanesOf).
+	otherLanes map[string]*lane.Set
 
 	// prCheck answers blocked-by pr#<n> from the pull request cache, read
 	// once per reload like index. prCacheFile is where the cache of the
@@ -645,6 +648,7 @@ func (m *Model) rescan() error {
 	// The relation index is built from the tickets this reload is about to
 	// read, so it goes with them rather than outliving them.
 	m.index = nil
+	m.otherLanes = nil
 	m.prCheck = nil
 
 	tickets, err := m.store.ListFrom(m.refs)
@@ -2438,14 +2442,38 @@ func (m *Model) lanesOf(t *ticket.Ticket) (*lane.Set, error) {
 	if b == m.boardName {
 		return m.lanes, nil
 	}
-	return lane.LoadBoard(m.store.Root, b)
+	if set := m.otherLanes[b]; set != nil {
+		return set, nil
+	}
+	set, err := lane.LoadBoard(m.store.Root, b)
+	if err != nil {
+		return nil, err
+	}
+	if m.otherLanes == nil {
+		m.otherLanes = map[string]*lane.Set{}
+	}
+	m.otherLanes[b] = set
+	return set, nil
+}
+
+// lanesShown is lanesOf for drawing t: a board that cannot be read leaves the
+// lanes on the screen, and the key that needs its own says why it cannot.
+func (m *Model) lanesShown(t *ticket.Ticket) *lane.Set {
+	if set, err := m.lanesOf(t); err == nil {
+		return set
+	}
+	return m.lanes
 }
 
 // gateEnvFor is gateEnv against the board t runs on, as the CLI's envFor is.
 func (m *Model) gateEnvFor(t *ticket.Ticket) (gate.Env, error) {
 	lanes, err := m.lanesOf(t)
 	env := m.gateEnv()
-	env.Lanes = lanes
+	if lanes != m.lanes && err == nil {
+		env.Lanes = lanes
+		// Which lane finishes a blocker is the board's own as well.
+		env.Satisfied = link.Build(m.store, lanes, m.allTickets).Satisfied
+	}
 	return env, err
 }
 

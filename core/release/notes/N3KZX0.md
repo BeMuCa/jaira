@@ -2,5 +2,5 @@
 - Read which ticket you are about to move in the lane picker: it now starts with `move <ID> to:`.
 - Press esc in a ticket you opened from Comms to go back to Comms, and esc there to be on the board, also after you pressed `m`: until now the board did not take your keys then.
 - Expect a logbook ticket you hold open to stay read-only: `m`, `e`, `E`, `X` and `R` name `jaira restore` however long it has been open.
-- Move or accept a ticket of another board from its details, opened from Comms, a chat message or with `b`: `m` and `a` now offer and check the lanes of the ticket's own board, not those of the board on the screen.
+- Move or accept a ticket of another board from its details, opened from Comms, a chat message or with `b`: `m`, `a` and the details themselves now go by the lanes of the ticket's own board, not those of the board on the screen.
 - Watch the picked lane in the lane picker on a narrow terminal: the line scrolls with it now, so the lane enter moves to is always visible.

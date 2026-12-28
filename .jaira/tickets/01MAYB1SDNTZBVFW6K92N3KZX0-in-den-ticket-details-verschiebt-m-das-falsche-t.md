@@ -20,22 +20,22 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T12:47:19Z
-updated-at: 2026-12-28T13:29:52Z
+updated-at: 2026-12-28T13:44:40Z
 claimed-by: NVV6MG-2550901
 claimed-at: 2026-12-28T12:52:23Z
 updated-by: alex
-outcome-what: "m pins the ticket it was pressed on and the lanes of that ticket's own board: the open ticket in the details, the card under the cursor elsewhere. The picker reads 'move <ID> to:' and scrolls to the picked lane. Move, force and accept judge by the ticket's own board. isLogged goes by file path; leaveDetail resets the way back out of Comms."
+outcome-what: "m pins the ticket it was pressed on and the lanes of that ticket's own board: the open ticket in the details, the card under the cursor elsewhere. The picker reads 'move <ID> to:' and scrolls to the picked lane. Details, move, force and accept go by the ticket's own board, finished blockers included. isLogged goes by file path; leaveDetail resets the way back out of Comms."
 outcome-why: "openMove and applyMove read the board cursor, which Comms, a chat reference and b do not set, so another ticket was moved and possibly assigned; a ticket of another board would have gone into a lane it does not have."
 outcome-resolves: "DoD 1, 2, 4, 6 by the tests in internal/tui/movedetail_test.go, DoD 3 by the note. Checked: concurrency (reload and foreign change while the picker is open), error paths (ticket or board gone: refusal), unusual input (other board, narrow terminal, logbook ticket), permissions (gate of the own board). DoD 5 is a person's."
 executed-by: opus-5-6 medium
 review-summary: none
-review-gaps: "none removed; openLinks already shares subject() and both ways out of the details share leaveDetail; left: startReject keeps its explicit argument, unseen() keeps its m.detail branch because accept uses it"
-test-verdict: "fail: a ticket of another board is moved by the shown board's lanes"
-hunt-verdict: "fail: bughunt done at 4e91c9a65, 1 change (another board's lanes), 3 pre-existing"
-round: 2
+review-gaps: "none removed; move, force and accept share gateEnvFor, picker and gate share lanesOf (the TUI twin of the CLI's envFor, which needs the CLI's flags and stays separate); left: startReject keeps its argument, unseen() keeps its m.detail branch because accept uses it"
+test-verdict: "fail: a on a ticket of another board does nothing"
+hunt-verdict: "fail: bughunt done at 81312fed1, 2 change"
+round: 3
 back-from: testing
 back-by: lane
-back-count: 1
+back-count: 2
 ---
 
 # In den Ticket-Details verschiebt 'm' das falsche Ticket, wenn sie aus Comms geoeffnet wurden
@@ -52,7 +52,7 @@ back-count: 1
   proof: internal/tui/logbook.go isLogged; TestAnOpenLogbookTicketStaysReadOnlyOverAReload
 - [ ] seen by a person: ein Ticket aus Comms oeffnen und 'm' druecken; unten steht 'move <ID> to:' mit der ID dieses Tickets
 - [x] Ein Ticket einer anderen Tafel wird aus den Details nach den Lanes seiner eigenen Tafel verschoben, erzwungen und angenommen
-  proof: internal/tui/model.go lanesOf/gateEnvFor; TestATicketOfAnotherBoardGoesByItsOwnLanes
+  proof: internal/tui/model.go lanesOf/lanesShown/gateEnvFor; TestATicketOfAnotherBoardGoesByItsOwnLanes, TestABlockerOnAnotherBoardIsFinishedByItsOwnLanes
 
 ## Options
 
@@ -80,3 +80,14 @@ back-count: 1
 - **2026-12-28 13:22 · alex** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-28 13:29 · alex** — round 2: lanes are pinned with the ticket (moveLanes), so a lane file added while the picker is open no longer shifts the target either (hunter's pre-existing finding, TestTheMovePickerKeepsItsLanesOverAReload); the picker line scrolls to the picked lane (TestTheMovePickerAlwaysShowsThePickedLane). Left: atHumanCheckpoint still looks the lane up on the shown board, because it runs on every render; it only decides whether a is offered, accept itself judges by the ticket's own board.
 - **2026-12-28 13:29 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 13:30 · alex** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 13:30 · alex** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 13:30 · alex** — waiting: bug hunt round 2 (subagent) since 13:30
+- **2026-12-28 13:35 · alex** — bughunt: change: blocker: internal/tui/signoff.go:294 - class: with a ticket of another board open, the details still judge its lane by the lanes of the board on the screen (m.lanes), while accept() now goes by its own; also the f key (model.go:1973), the sign-off screen (view.go:148), the diff pane (diffpane.go:424), owed/declared fields (signoff.go:62-63, view.go:1489-1513, 1603); example: docs lane "draft" has requires-human-exit, default board on screen, ticket opened from Comms: a does nothing, no message, ticket stays in draft; with docs on screen the same key accepts it into published. The release note says a works here; the test calls m.accept() directly and so misses the key. Marked change though line 294 is older (fe5a979400): 81312fed1 promises this path and leaves its entry closed; ran: scratch test in internal/tui pressing a, both boards
+- **2026-12-28 13:36 · alex** — bughunt: change: blocker: internal/tui/model.go:2444 - class: gateEnvFor swaps only env.Lanes; env.Satisfied still comes from linkIndex(), built with the lanes of the board on the screen, so a blocker counts as finished by the wrong board (the CLI envFor builds the index with the own lanes); hits m, forced m and a; example: docs has a non-terminal lane "done" and a terminal "published", a docs ticket in draft is blocked by a docs ticket in done: with the default board on screen m to published goes through, with docs on screen the gate refuses with "blocked by ... not a terminal lane"; ran: scratch test in internal/tui pressing m and enter, both boards
+- **2026-12-28 13:36 · alex** — hunt report: 2 findings, both change and blocker, as notes on N3KZX0 | read whole: internal/tui/signoff.go, internal/tui/fitwindow_test.go; as a diff since 4e91c9a65 with the functions around it: model.go, view.go, movedetail_test.go, the release note; followup.go, links.go, logbook.go, team_test.go, unseen_test.go have no diff since | the hunt was not fully frame-free: jaira show ran before the skill was read, so goal, context and definition of done were seen; the CLI side of finding 2 was read, not run
+- **2026-12-28 13:36 · alex** — bughunt: done at 81312fed1 - 2 findings (2 change, 0 pre-existing) in 1 module, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/N3KZX0.md internal/tui/fitwindow_test.go internal/tui/followup.go internal/tui/links.go internal/tui/logbook.go internal/tui/model.go internal/tui/movedetail_test.go internal/tui/signoff.go internal/tui/team_test.go internal/tui/unseen_test.go internal/tui/view.go
+- **2026-12-28 13:37 · alex** — testing: class: whatever judges or draws the open ticket must use its own board's lanes, finished blockers included; examples: the hunter's two notes at 81312fed1; fix: one cached lanesOf for key, details, sign-off, diff pane, picker and gate, and Satisfied built from the same lanes
+- **2026-12-28 13:38 · alex** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-28 13:44 · alex** — round 3: lanesOf caches another board's lanes until the next reload, so the render path (atHumanCheckpoint, details, sign-off, diff pane) can use it too; the earlier note that atHumanCheckpoint stays on the shown board no longer holds. gateEnvFor builds Satisfied from the same lanes. Left on purpose: f and n in the details still file the follow-up on the board on the screen, as followUpFields documents.
+- **2026-12-28 13:44 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)

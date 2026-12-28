@@ -59,8 +59,8 @@ func (m *Model) signOffBody(w int) string {
 	// possible answer: the person is being asked to accept work, and a lane
 	// that never ran left no trace at all. A field an installed lane declares
 	// it produces keeps its place and names the lane that owes it.
-	owed := gate.OwedBy(m.lanes, t)
-	srcs := gate.DeclaredBy(m.lanes)
+	owed := gate.OwedBy(m.lanesShown(t), t)
+	srcs := gate.DeclaredBy(m.lanesShown(t))
 	// 78 is the pane width that leaves a debt row the 64 columns of text
 	// section() gives a value, beside the 13-column label — so the rows line
 	// up with the sections around them.
@@ -291,7 +291,7 @@ func (m *Model) atHumanCheckpoint() bool {
 	if m.detail == nil {
 		return false
 	}
-	l, ok := m.lanes.Get(m.detail.Status)
+	l, ok := m.lanesShown(m.detail).Get(m.detail.Status)
 	return ok && l.RequiresHumanExit
 }
 

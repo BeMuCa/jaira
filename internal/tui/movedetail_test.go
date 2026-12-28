@@ -198,22 +198,27 @@ func TestAnOpenLogbookTicketStaysReadOnlyOverAReload(t *testing.T) {
 	}
 }
 
-// openOfDocs opens a ticket of the board docs, whose last lane is terminal,
-// while the default board is on the screen. Without an outcome the last lane
+// openOfDocs opens a ticket of the board docs, whose proof lane is a person's
+// and whose published lane is terminal, while the default board is on the screen. Without an outcome the last lane
 // refuses it.
-func openOfDocs(t *testing.T, outcome string) *Model {
+func openOfDocs(t *testing.T, status, outcome string) *Model {
 	t.Helper()
 	t.Setenv("JAIRA_USER", "berk")
 	m := newInboxModel(t, 150, 40)
-	addBoard(t, m, "docs", "Draft", "Proof", "Published")
-	last := filepath.Join(m.store.Root, ticket.DirName, "boards", "docs", "lanes", "published.md")
-	if err := os.WriteFile(last, []byte("---\nid: published\nname: Published\nprecedence: 30\nterminal: true\n---\n"), 0o644); err != nil {
-		t.Fatal(err)
+	addBoard(t, m, "docs", "Draft", "Proof", "Done", "Published")
+	for id, flags := range map[string]string{
+		"proof":     "name: Proof\nprecedence: 20\nrequires-human-exit: true",
+		"published": "name: Published\nprecedence: 40\nterminal: true",
+	} {
+		file := filepath.Join(m.store.Root, ticket.DirName, "boards", "docs", "lanes", id+".md")
+		if err := os.WriteFile(file, []byte("---\nid: "+id+"\n"+flags+"\n---\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
 	}
 	now := time.Now()
 	tk, err := m.store.Create(map[string]string{
 		ticket.FieldID: ticket.NewID(now), ticket.FieldTitle: "Of another board",
-		ticket.FieldStatus: "draft", ticket.FieldBoard: "docs", ticket.FieldAssignee: "berk",
+		ticket.FieldStatus: status, ticket.FieldBoard: "docs", ticket.FieldAssignee: "berk",
 		ticket.FieldGoal: "g", ticket.FieldDoD: "d", ticket.FieldContext: "c",
 		ticket.FieldCreatedAt: ticket.FormatTime(now), ticket.FieldUpdatedAt: ticket.FormatTime(now),
 		ticket.FieldOutcomeWhat: outcome, ticket.FieldOutcomeWhy: outcome, ticket.FieldOutcomeResolves: outcome,
@@ -232,21 +237,20 @@ func openOfDocs(t *testing.T, outcome string) *Model {
 // own board: those of the board on the screen are not lanes it can sit in.
 func TestATicketOfAnotherBoardGoesByItsOwnLanes(t *testing.T) {
 	for _, c := range []struct {
-		name, want, outcome string
-		act                 func(m *Model)
+		name, from, outcome, want string
+		act                       func(m *Model)
 	}{
-		{"move", "proof", "", func(m *Model) {
+		{"move", "draft", "", "proof", func(m *Model) {
 			press(m, "m")
-			if bar := stripANSI(m.statusBar()); !strings.HasSuffix(bar, "to: [Draft] Proof Published") {
+			if bar := stripANSI(m.statusBar()); !strings.HasSuffix(bar, "[Draft] Proof Published") || strings.Contains(bar, "Backlog") {
 				t.Errorf("the picker offers %q, want the lanes of docs", bar)
 			}
 			press(m, "j")
 			press(m, "enter")
 		}},
-		{"force", "published", "", func(m *Model) {
+		{"force", "draft", "", "published", func(m *Model) {
 			press(m, "m")
-			press(m, "j")
-			press(m, "j")
+			m.moveTarget = 3
 			press(m, "enter")
 			if m.pending == nil {
 				t.Fatalf("the last lane took it without an outcome: %s", m.message)
@@ -254,10 +258,10 @@ func TestATicketOfAnotherBoardGoesByItsOwnLanes(t *testing.T) {
 			press(m, "f")
 			press(m, "y")
 		}},
-		{"accept", "published", "o", func(m *Model) { m.accept() }},
+		{"accept", "proof", "o", "published", func(m *Model) { press(m, "a") }},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			m := openOfDocs(t, c.outcome)
+			m := openOfDocs(t, c.from, c.outcome)
 			id := m.detail.ID
 			c.act(m)
 			if tk, err := m.store.Load(id); err != nil || tk.Status != c.want {
@@ -267,10 +271,39 @@ func TestATicketOfAnotherBoardGoesByItsOwnLanes(t *testing.T) {
 	}
 }
 
+// Whether a blocker is finished is judged by the lanes of the ticket's own
+// board: done ends the work on the board on the screen, and not on docs.
+func TestABlockerOnAnotherBoardIsFinishedByItsOwnLanes(t *testing.T) {
+	m := openOfDocs(t, "proof", "o")
+	id, now := m.detail.ID, time.Now().Add(time.Second)
+	blocker, err := m.store.Create(map[string]string{
+		ticket.FieldID: ticket.NewID(now), ticket.FieldTitle: "Not published yet",
+		ticket.FieldStatus: "done", ticket.FieldBoard: "docs",
+		ticket.FieldCreatedAt: ticket.FormatTime(now), ticket.FieldUpdatedAt: ticket.FormatTime(now),
+	}, nil, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tk, err := m.store.Mutate(id, func(x *ticket.Ticket) error {
+		return x.Doc().SetList(ticket.FieldBlockedBy, []string{blocker.ID})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := m.reload(); err != nil {
+		t.Fatal(err)
+	}
+	m.detail = tk
+	press(m, "a")
+	if got, err := m.store.Load(id); err != nil || got.Status != "proof" || !strings.Contains(m.message, "blocked") {
+		t.Errorf("in %q, %v, message %q; want it refused as blocked", got.Status, err, m.message)
+	}
+}
+
 // A lane file added while a lane is being picked does not change which one
 // enter means.
 func TestTheMovePickerKeepsItsLanesOverAReload(t *testing.T) {
-	m := openOfDocs(t, "o")
+	m := openOfDocs(t, "draft", "o")
 	id := m.detail.ID
 	m.boardName = "docs"
 	if err := m.reload(); err != nil {
