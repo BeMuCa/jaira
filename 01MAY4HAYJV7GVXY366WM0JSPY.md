@@ -1,7 +1,7 @@
 ---
 id: 01MAY4HAYJV7GVXY366WM0JSPY
 title: "Der Board-Benchmark liegt im Repo unter bench/, mit Anleitung, Bewertungsliste und Ergebnissen, und ein Kollege kann ihn starten"
-status: optimize
+status: testing
 ready: true
 creator: Berk
 goal: "Ein Kollege klont das Repo, liest bench/README.md und faehrt damit einen eigenen Arm (ein Board) gegen die Baseline, ohne jemanden zu fragen."
@@ -109,3 +109,4 @@ back-count: 2
 - **2026-12-28 13:12 · Berk** — Bug hunt round 2, all 8 closed: every step of the checks has its own time limit that ends the whole process group, so a hanging solution gets a result with the missing checks counted as failed; one lock per queue, held by its steps too; the queue ends its steps before it writes anything, also on SIGHUP and with the output gone; a lowered agent-limit only pauses; queue lines are checked for form and names; an old check result stays until a new one exists; stops are not counted as crashes; boxes of killed checks are cleared by the next one. Each one was run with a stand-in for claude; reference 234 of 234 again.
 - **2026-12-28 13:12 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-28 13:12 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 13:12 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
