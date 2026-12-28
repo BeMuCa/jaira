@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T10:53:28Z
-updated-at: 2026-12-28T14:24:04Z
+updated-at: 2026-12-28T14:24:08Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -31,7 +31,15 @@ outcome-why: "The benchmark lay on one computer without a remote, so no colleagu
 outcome-resolves: "DoD 1 to 6, each with its proof; checked from a fresh clone. The findings of three hunts and the eight fix-now edges of the review are closed. Checked: concurrency (two queues, a step left behind), error paths (stop, kill, hang, output gone, missing programs, failing test in the seed), unusual input (queue lines, arm.env, agent-limit, names with spaces, links), permissions (what the login folder and /run expose)."
 executed-by: opus-5-6 medium
 review-summary: "Full review of all code in bench/ that runs, graded or paid for. The benchmark is now a folder of its own in the repository: a start program (toolshed), three task sets, hidden checks, reference solutions, seven arms, and scripts that start agents in a sandbox, run a queue, check the final code, add up cost and time, let blind judges grade it and print the table. README leads from a clone to a comparison, GRADING holds points and rule, RESULTS is made from the small files in results/. A go.mod in bench/ keeps it out of go build, vet and test of jaira; the Windows scan skips such nested modules. Checked in a fresh clone: setup, 15 of 15 and 234 of 234 on the reference, RESULTS.md comes out byte for byte the same, a queue with a stand-in agent runs to a result. No real model was started in this review."
-review-gaps: "none: read the delta f1b4b7726..cd53b8cda again; no second implementation, nothing unused left"
+review-gaps: |-
+  note: edge: bench/harness/cell.sh:24-25 - class: a fault of the computer or the account is closed as a finished run. Six process ends without a result, 30 s apart and counted over the whole run instead of per ticket, give gave-up; the queue then says done and never goes on with it. Tried with a stand-in agent that answers "Please run /login": gave-up after 3 minutes, "queue empty; failed: none". An expired login or a short network failure can so end a run of 6 hours, and paid judges then read the half code. Fix: let the queue fail that job so that the same command goes on later, or count per ticket and wait longer
+  note: edge: bench/harness/report.py:49-65 - class: a mark of the run table is missing in the arm table. A run that gave up counts in the arm's mean grade, distance and p, and a cost that is only a lower bound is averaged, both without a sign (read). Fix: show the number of such runs per arm
+  note: edge: bench/harness/sandbox.sh:38-40 - class: a folder every run can write is shared with the computer. /var/tmp is not covered: a file written there from inside lay on the computer afterwards, and the next run would see it, against README section 3 ("other runs" are not seen). Fix: a tmpfs on /var/tmp as on /tmp
+  note: edge: bench/harness/sandbox.sh:42 - class: only the clone is checked for lying below a hidden folder, not the home and the login folder. With both below /var the real CLAUDE.md and the transcripts could be read at their own path (tried with an invented folder). Fix: the same refusal for $HOME and BENCH_CLAUDE_HOME
+  note: edge: bench/base2/internal/store/store.go:67-85 with Compact - class: a crash between two files. Stopped after snapshot.json is written and before the journal is emptied, the next start applies the old events again: one lent copy counts as two (tried; toolshed verify reports 3 problems). It is the same for every arm and in the test program only, so no grade is wrong by it; but a fix changes the start of every task and makes old runs incomparable. So decide: name it in GRADING.md as a known defect, or fix it only together with a new set
+  note: edge: bench/README.md section 4 - class: a needed program is missing from the list. testbox.sh:6 calls ip (package iproute2), which small Linux installations do not have; then no hidden check runs (read). Fix: name it beside gcc
+  note: limit: the sandbox keeps runs fair and is no wall against a hostile program: the network is open and the Claude login can be read; README section 3 says so
+  note: limit: the held-back set SH is not in the repository, so a colleague can explore boards on SD2 but only the maintainer can confirm one; README section 1 says so
 test-verdict: "pass: on cd53b8cda go build, go vet, wintrap and the shipped-version test rc=0; go test -p 2 ./... rc=0 at the first commit, no Go file of jaira changed since; DoD 1-6 verified in the tree and from a fresh clone; reference 234/234 and 15/15; the eight fixes each run with a stand-in for claude. Not run: a real model on the final harness (the one allowed TINY run was at c1bbb73ec), real judges, another computer"
 hunt-verdict: "pass: bughunt done at cd53b8cda, 1 change, no blocker (gcc missing in the README's list), closed in one line"
 round: 4
