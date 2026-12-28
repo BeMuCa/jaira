@@ -1,7 +1,7 @@
 ---
 id: 01M67C1CS0YSRBA5PY8KCEYMK1
 title: "Ein Board-Typ 'Projektidee': Idee rein, aehnliche Ideen recherchieren, Nutzen pruefen (abwaehlbar), weitere Schritte"
-status: testing
+status: in-progress
 ready: true
 creator: berkc
 assignee: Berk
@@ -51,9 +51,9 @@ review-check: |-
   6. Decide: is that refusal on your normal board what you want? Also try it in the TUI: move a ticket from review to done with the move key - it is refused now; you must move it into signoff and press a
   7. Optional: the same ticket via jaira move <id> --to blocked --reason x, then jaira move <id> --to done  -> it lands in done (the known gap)
   8. Walk an idea to signoff (cut -> signoff with --what/--why/--resolves), open the TUI on board ideas, press a on it  -> it lands in done without any commits
-round: 3
-back-from: signoff
-back-by: person
+round: 4
+back-from: testing
+back-by: lane
 back-count: 1
 executed-by: opus-5-6
 ---
