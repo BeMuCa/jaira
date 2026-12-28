@@ -29,7 +29,7 @@ for l in open(fs[-1],errors='ignore'):
             i=d.get('rate_limit_info') or {}
             if i.get('status')=='rejected': limit=i.get('resetsAt') or 0
 if last is None or last.get('is_error'):
-    txt=str((last or {}).get('result') or '')+open(R+'/stderr.log',errors='ignore').read()[-2000:]
+    txt=str((last or {}).get('result') or '')+open(f"{R}/stderr.{fs[-1].split('.')[-2]}.log",errors='ignore').read()[-2000:]
     if limit is not None or re.search(r'(usage|session|weekly|hit your|5-hour).{0,20}limit',txt,re.I):
         w=max(60,min(6*3600,int((limit or 0)-time.time())+90)) if limit else 900
         print('limit',sid,w)

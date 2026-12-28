@@ -68,6 +68,10 @@ adds up tokens, cost and time. Then blind judges grade the code.
 | the `claude` binary and your Claude login | GitHub and the Go module proxy: their names lead nowhere |
 | on a board: the `jaira` binary and its shipped roles | web search and web fetch: switched off |
 
+The login folder itself is writable, because `claude` renews the login in it. For its
+other parts to be covered they have to exist, so the sandbox creates missing ones there:
+an empty `CLAUDE.md`, a `settings.json` with `{}` and a few empty folders.
+
 Your login name stays visible in `/etc/passwd`. So do the names of the files in your
 `~/.claude`, but those files and folders are
 empty. Two kinds are passed through besides the login: `policy-limits*` and
@@ -96,7 +100,7 @@ The programs are looked up on `PATH`. To use others, set:
 | `BENCH_CLAUDE` | `claude` on `PATH` |
 | `BENCH_JAIRA` | `jaira` on `PATH`; set it to test a build of your own |
 | `BENCH_GOROOT` | `go env GOROOT` |
-| `BENCH_CLAUDE_HOME` | `$CLAUDE_CONFIG_DIR`, else `~/.claude`; only the login is used |
+| `BENCH_CLAUDE_HOME` | `$CLAUDE_CONFIG_DIR`, else `~/.claude`; only the login is used. `projects` and `skills` in it must not be symbolic links |
 
 ## 5. From a clone to a graded comparison
 
@@ -111,7 +115,7 @@ mkdir -p runs/ref
 cp -r base2/. runs/ref
 patch -s -d runs/ref -p1 < reference/SD2/patch.diff      # the reference solution
 harness/hidden.sh runs/ref SD2 runs/ref-result
-grep ' of ' runs/ref-result/hidden.log                   # must say: 15 of 15, then 234 of 234
+grep '^[0-9]* of ' runs/ref-result/hidden.log            # must say: 15 of 15, then 234 of 234
 ```
 
 **Try your board on the tiny set.** The queue file has one line per job.
@@ -137,9 +141,11 @@ harness/report.py SD2                                    # grades, distance to t
 ```
 
 - Use a run number that is not in `results/` yet; a job whose result exists is skipped.
-- Stop the queue whenever you like and start it again with the same command. It goes
-  on where it was. `runs/queue.log` says what happened.
-- `queues/sd2-exploration.txt` is the queue of the first exploration, as an example.
+- Ctrl-C ends the queue and its agents; the same command goes on later. What a stopped
+  agent had cost is not known: the run then shows its cost as `≥`. Do not stop a run
+  whose cost you want to compare. `runs/queue.log` says what happened.
+- `queues/sd2-exploration.txt` is the queue of the first exploration, as an example. Its
+  baseline runs exist here only as results, so write a queue with numbers of your own.
 - `harness/agent-limit` is the number of agents that may run at once.
 - Judges need the code of both runs, and that stays in `runs/` on your computer. So
   run a baseline of your own; one from the table cannot be judged again.

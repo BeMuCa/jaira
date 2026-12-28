@@ -41,7 +41,9 @@ def bad():
     m=json.load(open(O+'/map.json'))
     for v in m:
         for k in KEYS:
-            if not isinstance(s.get(v,{}).get(k),(int,float)): return f'{v}.{k} missing'
+            x=s.get(v,{}).get(k)
+            if not isinstance(x,(int,float)): return f'{v}.{k} missing'
+            if x<0 or x>10 and k not in('schwer','mittel','leicht'): return f'{v}.{k} is {x}, not 0 to 10'
         if not isinstance(s[v].get('defects'),list): return f'{v}.defects missing'
         for q in('schwer','mittel','leicht'):
             if sum(d.get('severity')==q for d in s[v]['defects'])!=s[v][q]: return f'{v}: number of {q} defects does not match the list'

@@ -1,7 +1,7 @@
 #!/bin/bash
 # usage: testbox.sh <dir> <command...>   no network (loopback only), no login, no jaira, no home: only the system, Go and <dir> as /home/dev.
 R=$(realpath "$1"); shift; export R; . "$(dirname "$(realpath "$0")")/env.sh"
-exec unshare -Urmpun --fork --mount-proc bash -c '
+exec unshare -Urmpun --fork --kill-child --mount-proc bash -c '
 set -e
 N=/home/dev; hostname testbox; ip link set lo up
 S=$(mktemp -d /dev/shm/jbtest.XXXX); mount -t tmpfs tmpfs $S; mkdir $S/{r,go}; mount --bind $R $S/r; mount --bind $BENCH_GOROOT $S/go

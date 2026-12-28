@@ -8,6 +8,8 @@ ROOT=os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 a=argparse.ArgumentParser(); a.add_argument('set'); a.add_argument('--batch',default=''); a.add_argument('--base',default='A0'); a.add_argument('--md'); a.add_argument('--results',default=ROOT+'/results'); a.add_argument('--pilots',action='store_true',help='show only the runs that do not count (label not a number)'); A=a.parse_args()
 want=lambda t:A.set=='all' or t in A.set.split(',')
 mean=lambda x:sum(x)/len(x) if x else float('nan')
+def checks(f,k):     # read from hidden.json, not from the copy in summary.json: checking a run again replaces it
+    c=json.load(open(f))[k] or {}; return dict(passed=sum(v=='pass' for v in c.values()),total=len(c),failed=[n for n,v in c.items() if v!='pass'])
 sc=defaultdict(list)
 for f in glob.glob(A.results+'/_judge/*/scores.json'):
     t,b,o=os.path.basename(os.path.dirname(f)).split('__')
@@ -18,11 +20,11 @@ for f in sorted(glob.glob(A.results+'/*__*/summary.json')):
     d=json.load(open(f))
     if not want(d['task']): continue
     if A.set!='all' and str(d['run']).isdigit()==A.pilots: continue     # calibration runs (p1, ...) never count
-    h=d.get('hidden_task') or dict(passed=0,total=0); share=h['passed']/h['total'] if h['total'] else float('nan'); J=sc.get(d['cell'],[])
+    hj=os.path.dirname(f)+'/hidden.json'; h=checks(hj,'task'); share=h['passed']/h['total'] if h['total'] else float('nan'); J=sc.get(d['cell'],[])
     FK=[k for k in(J[0] if J else {}) if k[0]=='F']; J=[{**s,'F':mean([s[k] for k in FK])} for s in J]; W=(3,1,.25)     # deductions per severe, medium and minor defect
     m=lambda k:mean([s[k] for s in J]); g=lambda p,n:mean([mean([s[f'{p}{i}'] for i in range(1,n+1)]) for s in J])
     r=dict(cell=d['cell'],arm=d['arm'],task=d['task'],share=share,F=m('F'),S=g('S',5),E=g('E',4),T=g('T',5),R=m('R'),schwer=m('schwer'),mittel=m('mittel'),leicht=m('leicht'),
-      cost=d['cost_usd'],tok=d['tokens_total']/1e6,min=d['wall_minutes'],push=d['pushes'],base=(d.get('hidden_base') or {}).get('failed'),failed=h.get('failed'),lines=d['lines'],judges=len(J),sub={k:m(k) for k in(J[0] if J else {}) if k not in('defects',)},lanes=list(dict.fromkeys(l for l in d['lane_path'] if l!='todo')),h=h,
+      cost=d['cost_usd'],tok=d['tokens_total']/1e6,min=d['wall_minutes'],push=d['pushes'],base=checks(hj,'base')['failed'],more=d.get('processes_without_cost'),failed=h.get('failed'),lines=d['lines'],judges=len(J),sub={k:m(k) for k in(J[0] if J else {}) if k not in('defects',)},lanes=list(dict.fromkeys(l for l in d['lane_path'] if l!='todo')),h=h,
       kind='calibration' if not str(d['run']).isdigit() else 'confirmed' if d['task']=='SH' else 'exploratory',
       models=', '.join([d['model']]+[m for m in d['tokens_by_model'] if m!=d['model'].split()[0]]))
     r['err']=mean([max(0,10-W[0]*s['schwer']-W[1]*s['mittel']-W[2]*s['leicht']) for s in J])
@@ -37,11 +39,12 @@ How a grade is made: [GRADING.md](GRADING.md). What an arm is: `arms/<arm>/`, de
 - **confirmed**: a run on the held-back set, under the rule in GRADING.md.
 - **calibration**: a trial (its name has a letter). It never counts.
 - `-`: not graded, because no judge has read it or the set has no hidden checks.
+- Cost with `≥`: a process of this run was stopped or crashed, and what it cost is not known.
 - Lanes: in the order in which the tickets first reached them. `none` is the baseline, one agent without a board.
 """)
 P('| Run | Kind | Models | Lanes | **Grade** (100) | Hidden tests (40) | Function (20) | Defects (10) | Cleanliness (10) | Simplicity (10) | Tests (8) | Docs (2) | Checks passed | Defects severe/medium/minor | Judges | M tokens | Cost $ | Minutes | Pushes |\n|'+'---|'*19)
 for r in sorted(rows,key=lambda r:(r['task'],r['arm'],r['cell'])):
-    P(f"| {r['cell']} | {r['kind']} | {r['models']} | {' '.join(r['lanes']) or 'none'} | **{f1(r['note'])}** | {f1(40*r['share'])} | {f1(2*r['F'])} | {f1(r['err'])} | {f1(r['S'])} | {f1(r['E'])} | {f1(.8*r['T'])} | {f1(.2*r['R'])} | {r['h']['passed']}/{r['h']['total']} | {f1(r['schwer'])}/{f1(r['mittel'])}/{f1(r['leicht'])} | {r['judges']} | {r['tok']:.1f} | {r['cost']:.2f} | {r['min']:.0f} | {r['push']} |")
+    P(f"| {r['cell']} | {r['kind']} | {r['models']} | {' '.join(r['lanes']) or 'none'} | **{f1(r['note'])}** | {f1(40*r['share'])} | {f1(2*r['F'])} | {f1(r['err'])} | {f1(r['S'])} | {f1(r['E'])} | {f1(.8*r['T'])} | {f1(.2*r['R'])} | {r['h']['passed']}/{r['h']['total']} | {f1(r['schwer'])}/{f1(r['mittel'])}/{f1(r['leicht'])} | {r['judges']} | {r['tok']:.1f} | {'≥ ' if r['more'] else ''}{r['cost']:.2f} | {r['min']:.0f} | {r['push']} |")
 by=defaultdict(lambda:defaultdict(list))
 for r in rows:
     if r['judges']: by[r['arm']][r['task']].append(r)     # a run nobody has judged has no grade to compare

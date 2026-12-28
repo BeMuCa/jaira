@@ -7,6 +7,7 @@ How a grade is made: [GRADING.md](GRADING.md). What an arm is: `arms/<arm>/`, de
 - **confirmed**: a run on the held-back set, under the rule in GRADING.md.
 - **calibration**: a trial (its name has a letter). It never counts.
 - `-`: not graded, because no judge has read it or the set has no hidden checks.
+- Cost with `≥`: a process of this run was stopped or crashed, and what it cost is not known.
 - Lanes: in the order in which the tickets first reached them. `none` is the baseline, one agent without a board.
 
 | Run | Kind | Models | Lanes | **Grade** (100) | Hidden tests (40) | Function (20) | Defects (10) | Cleanliness (10) | Simplicity (10) | Tests (8) | Docs (2) | Checks passed | Defects severe/medium/minor | Judges | M tokens | Cost $ | Minutes | Pushes |

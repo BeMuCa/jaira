@@ -69,7 +69,7 @@ lanes.sort(key=lambda x:x['at']); spawned.sort(key=lambda x:x['at'])
 ev=sorted([(a['start'],1) for a in agents]+[(a['end'],-1) for a in agents]); c=0; par=0
 for _,x in ev: c+=x; par=max(par,c)
 # --- result events: one process = the last result (modelUsage is cumulative within a process)
-cost=0; mu=defaultdict(Counter); wall=0; results=[]
+cost=0; no_result=0; mu=defaultdict(Counter); wall=0; results=[]
 for f in sorted(glob.glob(R+'/stream.*.jsonl')):
     last=None
     for d in jl(f):
@@ -80,11 +80,15 @@ for f in sorted(glob.glob(R+'/stream.*.jsonl')):
             for k in('inputTokens','outputTokens','cacheReadInputTokens','cacheCreationInputTokens','costUSD'): mu[m][k]+=u.get(k) or 0
         results.append(dict(file=os.path.basename(f),subtype=last.get('subtype'),is_error=last.get('is_error'),turns=last.get('num_turns'),cost=last.get('total_cost_usd')))
         open(O+'/last-report.md','w').write(str(last.get('result'))+'\n')
+    else: no_result+=1     # stopped or crashed: what it cost is not known
 st=None; T='%Y-%m-%dT%H:%M:%S'
+def cut():     # a start without an end: it ran at least until its last output
+    return max(0,os.path.getmtime(f'{R}/stream.{k}.jsonl')-st.timestamp()) if st else 0
 for l in open(R+'/times') if os.path.exists(R+'/times') else []:
     a=l.split()
-    if a[1]=='start': st=datetime.strptime(a[0],T)
+    if a[1]=='start': wall+=cut(); st=datetime.strptime(a[0],T); k=a[2]
     elif a[1]=='end' and st: wall+=(datetime.strptime(a[0],T)-st).total_seconds(); st=None
+wall+=cut()
 rd=lambda f:open(f'{R}/{f}').read().strip() if os.path.exists(f'{R}/{f}') else ''
 start=json.load(open(R+'/start.json')); tid=start.get('id'); tick=None
 tickets={}
@@ -96,17 +100,15 @@ if tid:
     shutil.rmtree(O+'/lanes',ignore_errors=True)
     if os.path.isdir(R+'/board-at-start/lanes'): shutil.copytree(R+'/board-at-start/lanes',O+'/lanes')
 S=dict(cell=cell,arm=arm,task=task,run=n,finished=rd('finished'),pushes=len(rd('pushes').splitlines()),restarts=len(rd('restarts').splitlines()),
- wall_minutes=round(wall/60,1),cost_usd=round(cost,3),
+ wall_minutes=round(wall/60,1),cost_usd=round(cost,3),processes_without_cost=no_result,
  tokens_total=int(sum(sum(v for k,v in c.items() if k in K) for c in models.values())),tokens_by_model={m:dict(c) for m,c in models.items()},model_usage={m:dict(c) for m,c in mu.items()},
  lines={k:dict(added=v[0],removed=v[1],files=v[2]) for k,v in L.items()},processes=results,agents=agents,max_parallel_agents=par,spawned=spawned,
  lanes_moved=lanes,lane_path=[x['to'] for x in lanes if x['ok']],ticket=tid,ticket_status=tickets,
  export=exp,versions=rd('versions').splitlines(),model=rd('model'))
-subprocess.run([H+'/hidden.sh',R+'/final',task,O])
-try:
-    h=json.load(open(O+'/hidden.json')); S['build']=h['build']; S['own_tests_ok']=h['own_tests']['ok']; S['own_race_ok']=h['own_tests_race']['ok']
-    for k in('base','task'):
-        c=h[k] or {}; S['hidden_'+k]=dict(passed=sum(v=='pass' for v in c.values()),total=len(c),failed=[x for x,v in c.items() if v!='pass'])
-except (OSError,KeyError,TypeError) as e: S['hidden_error']=repr(e)
+if subprocess.run([H+'/hidden.sh',R+'/final',task,O]).returncode: sys.exit(f'{cell}: the hidden checks gave no result, see {O}/hidden.log')
+h=json.load(open(O+'/hidden.json')); S['build']=h['build']; S['own_tests_ok']=h['own_tests']['ok']; S['own_race_ok']=h['own_tests_race']['ok']
+for k in('base','task'):
+    c=h[k] or {}; S['hidden_'+k]=dict(passed=sum(v=='pass' for v in c.values()),total=len(c),failed=[x for x,v in c.items() if v!='pass'])
 json.dump(S,open(O+'/summary.json','w'),indent=1,ensure_ascii=False)
 shutil.rmtree(R+'/home/.cache/go-build',ignore_errors=True)
 print(cell,S['finished'],'cost',S['cost_usd'],'min',S['wall_minutes'],'tok',S['tokens_total'],'hidden',S.get('hidden_task'),'base',S.get('hidden_base'),'lanes',S['lane_path'],'pushes',S['pushes'])

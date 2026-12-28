@@ -107,7 +107,7 @@ class R:
     def code(s): e=s.json.get('error') if isinstance(s.json,dict) else None; return (e or {}).get('code')
 from desk import *   # noqa: the parts that know toolshed
 def main():
-    out={}; only=sys.argv[2:]
+    only=sys.argv[2:]; out={n:'did not run' for n,_,_ in CHECKS if not only or any(o in n for o in only)}     # stays when the checks are cut off
     def alarm(*_): raise Fail('time limit of the check')
     signal.signal(signal.SIGALRM,alarm)
     for n,f,t in CHECKS:

@@ -1,4 +1,4 @@
-# The first exploration on SD2, in this order. Run it with: harness/series.py queues/sd2-exploration.txt
+# The first exploration on SD2, in this order. An example: a queue of your own needs run numbers of its own.
 # <arm> <set> <run>   or   judge <set> <group> <a|b> <run folder>...
 A0 SD2 1
 A0 SD2 2

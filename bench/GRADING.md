@@ -52,7 +52,8 @@ every baseline run.
 
 The tasks, the checks, the judges' instructions and this rule stay as they are, or old and
 new runs cannot be compared. A check that is wrong (the task does not ask for it, or says
-the opposite) is corrected for all arms, and every run is checked again.
+the opposite) is corrected for all arms, and every run is checked again, where its code still is:
+`harness/hidden.sh runs/<run>/final <set> results/<run>`, then write RESULTS.md anew.
 
 Known limits:
 
