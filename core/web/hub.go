@@ -92,10 +92,10 @@ type hubProject struct {
 	drop   context.CancelFunc
 	isOpen atomic.Bool // handle is set; read while an Open that hangs holds mu
 
-	mu        sync.Mutex
-	handle    *Handle
-	handler   http.Handler
-	stopFetch context.CancelFunc
+	mu      sync.Mutex
+	handle  *Handle
+	handler http.Handler
+	end     context.CancelFunc // ends handle's fetch loop and event streams
 
 	lookMu  sync.Mutex
 	looking *look // the one under way
@@ -169,12 +169,13 @@ func (h *Hub) open(p *hubProject) (*Handle, http.Handler, error) {
 	}
 	p.handle, p.handler = opened, http.StripPrefix("/p/"+p.key, opened.Server.Handler())
 	p.isOpen.Store(true)
-	if opened.Server.Fetch != nil && p.served.Err() == nil {
-		var fetching context.Context
-		fetching, p.stopFetch = context.WithCancel(p.served)
+	var live context.Context
+	live, p.end = context.WithCancel(p.served)
+	opened.Server.ended = live.Done()
+	if opened.Server.Fetch != nil && live.Err() == nil {
 		go opened.Server.Loop(h.FetchEvery, func(last time.Time) bool {
 			return time.Since(time.Unix(p.asked.Load(), 0)) < lookedAt || time.Since(last) >= idleFetch
-		}, fetching.Done())
+		}, live.Done())
 	}
 	return p.handle, p.handler, nil
 }
@@ -189,10 +190,7 @@ func (h *Hub) reopen(p *hubProject) (*Handle, error) {
 	if p.handle == opened {
 		p.handle, p.handler = nil, nil
 		p.isOpen.Store(false)
-		if p.stopFetch != nil {
-			p.stopFetch()
-			p.stopFetch = nil
-		}
+		p.end()
 	}
 	p.mu.Unlock()
 	opened, _, err = h.open(p)

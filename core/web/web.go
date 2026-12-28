@@ -274,6 +274,9 @@ type Server struct {
 	// queued. Either may be nil on a board with no remote.
 	Fetch func() error
 	Push  func() error
+	// Watch calls changed each time the board changed, until stop. nil: an open
+	// page learns of it with its next reread.
+	Watch func(changed func()) (stop func(), err error)
 	// Refused lists the writes the remote refused that nobody has dealt with;
 	// nil on a board with no remote. Asked for with every sync record.
 	Refused func() []string
@@ -290,6 +293,10 @@ type Server struct {
 	AnswerName func(NameAnswer) error
 	// Workers looks at every worker of the person, whatever the project.
 	Workers func(context.Context) Workers
+	// Away is where the person is for every project, and SetAway changes it. nil:
+	// not known here.
+	Away    func() (AwayProjects, error)
+	SetAway func(AwayChange) error
 	// Log records every error answer, failed fetch or push, and panic, with
 	// its time and cause. nil records nothing.
 	Log *log.Logger
@@ -299,6 +306,10 @@ type Server struct {
 	// pushing keeps two drops in quick succession from flushing one outbox
 	// at the same time: the outbox has no lock of its own.
 	pushing sync.Mutex
+	feed    feed
+	// ended is closed once the hub serves this project by another Server, or not
+	// at all: an open page then has to connect again. nil: never.
+	ended <-chan struct{}
 }
 
 // SyncState returns a copy of the sync record.
@@ -408,6 +419,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/name", s.handleName)
 	mux.HandleFunc("POST /api/name", s.handleAnswerName)
 	mux.HandleFunc("GET /api/sync", s.handleSync)
+	mux.HandleFunc("GET /api/events", s.handleEvents)
 	mux.HandleFunc("GET /api/waiting", s.handleWaiting)
 	mux.HandleFunc("GET /api/phone", s.handlePhone)
 	mux.HandleFunc("POST /api/phone/code", s.handlePhoneCode)
@@ -426,6 +438,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/messages/done", messageWrite(s.markDone))
 	mux.HandleFunc("POST /api/questions", s.handleQuestions)
 	mux.HandleFunc("POST /api/questions/close", messageWrite(s.closeQuestions))
+	mux.HandleFunc("GET /api/away", s.handleAway)
+	mux.HandleFunc("POST /api/away", s.handleAway)
+	mux.HandleFunc("POST /api/away/set", messageWrite(s.setAway))
 	mux.HandleFunc("GET /api/milestones/{id}", s.handleMilestone)
 	return s.logged(s.guard(mux))
 }

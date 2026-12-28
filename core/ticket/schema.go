@@ -637,31 +637,24 @@ func HeadingIn(heading string, headings []string) bool {
 	return in(headings) && (slices.Equal(headings, afterDoneHeadings) || !in(afterDoneHeadings))
 }
 
-// DoDHeadings and PlanHeadings expose the recognised section names so a renderer
-// can tell which parts of a body it has already displayed as a checklist.
-func DoDHeadings() []string       { return dodHeadings }
-func OptionHeadings() []string    { return optionHeadings }
-func PlanHeadings() []string      { return planHeadings }
-func AfterDoneHeadings() []string { return afterDoneHeadings }
-
 // ParseDoDItems extracts the checkboxes under a Definition of Done heading.
 //
 // Only that section is read: checkboxes elsewhere in a ticket (an open-questions
 // list, say) are not acceptance criteria and must not be mistaken for them.
-func ParseDoDItems(body string) []DoDItem { return checklistUnder(body, dodHeadings) }
+func ParseDoDItems(body string) []DoDItem { return checklistUnder(body, SectionDoD) }
 
 // ParsePlanItems extracts the checkboxes under a Plan heading.
 //
 // The Plan is how the work is being done — write the spec, design it, implement
 // it — and carries the in-progress marker. It deliberately does not gate the
 // terminal lane: following a method is not the same as having met the criteria.
-func ParsePlanItems(body string) []DoDItem { return checklistUnder(body, planHeadings) }
+func ParsePlanItems(body string) []DoDItem { return checklistUnder(body, SectionPlan) }
 
 // ParseOptions extracts the checkboxes under an Options heading.
-func ParseOptions(body string) []DoDItem { return checklistUnder(body, optionHeadings) }
+func ParseOptions(body string) []DoDItem { return checklistUnder(body, SectionOptions) }
 
 // ParseAfterDoneItems extracts the checkboxes under an "After done" heading.
-func ParseAfterDoneItems(body string) []DoDItem { return checklistUnder(body, afterDoneHeadings) }
+func ParseAfterDoneItems(body string) []DoDItem { return checklistUnder(body, SectionAfterDone) }
 
 // AfterDoneRefusal is why this ticket may not go into the logbook yet: its
 // after-done items neither done nor superseded, or nil when there are none.
@@ -678,35 +671,25 @@ func (t *Ticket) AfterDoneRefusal() *AfterDoneOpenError {
 	return &AfterDoneOpenError{Handle: Handle(t.ID), Open: open}
 }
 
-func checklistUnder(body string, headings []string) []DoDItem {
+func checklistUnder(body string, sec Section) []DoDItem {
 	lines := strings.Split(body, "\n")
-	inSection := false
+	return checklistIn(lines, scanSections(lines), sec)
+}
+
+// checklistIn is checklistUnder for a body already walked.
+func checklistIn(lines []string, walk []sectionLine, sec Section) []DoDItem {
 	var out []DoDItem
-	for _, line := range lines {
-		trimmed := strings.TrimSpace(line)
-		if strings.HasPrefix(trimmed, "#") {
-			heading := strings.ToLower(strings.TrimLeft(trimmed, "# "))
-			inSection = false
-			inSection = HeadingIn(heading, headings)
-			continue
+	for _, n := range itemLines(lines, walk, sec) {
+		item, _ := parseCheckbox(strings.TrimSpace(lines[n]))
+		// Only the line right below the item is its proof, which is where
+		// SetItemProof writes it. One further down belongs to something else, a
+		// remark for example, and must not replace the evidence.
+		if n+1 < len(lines) {
+			if next := strings.TrimSpace(lines[n+1]); isProofLine(next) {
+				item.Proof = proofText(next)
+			}
 		}
-		if !inSection {
-			continue
-		}
-		item, ok := parseCheckbox(trimmed)
-		if ok {
-			out = append(out, item)
-			continue
-		}
-		// A proof line is evidence for the item directly above it, not a
-		// checkbox of its own — that is the whole reason the format was chosen:
-		// parseCheckbox already drops any line that is not a bulleted "[ ]"/
-		// "[x]"/"[~]" marker, so this can never be mistaken for another
-		// criterion. Last one wins if a hand-edited file somehow carries two;
-		// the writer guarantees one.
-		if len(out) > 0 && isProofLine(trimmed) {
-			out[len(out)-1].Proof = proofText(trimmed)
-		}
+		out = append(out, item)
 	}
 	return out
 }
@@ -932,10 +915,13 @@ func decodeFields(d *Doc, f *Fields, path string) (*Ticket, error) {
 	t.BackFrom = str(FieldBackFrom)
 	t.BackBy = str(FieldBackBy)
 	t.BackCount = count(str(FieldBackCount))
-	t.DoDItems = ParseDoDItems(t.Body)
-	t.PlanItems = ParsePlanItems(t.Body)
-	t.Options = ParseOptions(t.Body)
-	t.AfterDoneItems = ParseAfterDoneItems(t.Body)
+	// Walked once for all four: every ticket of the board passes here.
+	lines := strings.Split(t.Body, "\n")
+	walk := scanSections(lines)
+	t.DoDItems = checklistIn(lines, walk, SectionDoD)
+	t.PlanItems = checklistIn(lines, walk, SectionPlan)
+	t.Options = checklistIn(lines, walk, SectionOptions)
+	t.AfterDoneItems = checklistIn(lines, walk, SectionAfterDone)
 	t.ModelTier = str(FieldModelTier)
 	t.Question = str(FieldQuestion)
 	t.Mode = str(FieldMode)

@@ -396,6 +396,28 @@ export const t = {
   asksDone: 'x done',
   asksAnswered: 'Answered',
   asksNoneOpen: 'open questions to the person: none',
+  // E38458: where the person is, told with every message while they are not at
+  // the computer, and once when they are again.
+  isAway: (until: string) => `the person is away${until}: write no reports, go on with all work that needs nothing from them, and collect what does as questions in the list; being away is no consent and gives no new right (jaira-teamlead: When the person is away)`,
+  isOnPhone: (until: string) => `the person is on the phone${until}: answer in one or two lines, no tables, ask only as a choice`,
+  isNotHere: (until: string) => `the person is not at the computer${until}: questions to them wait; your report to the teamlead and its status line go on as always; being away is no consent and gives no new right`,
+  isAtComputer: 'the person is at the computer again: answer as usual',
+  isBack: (what: string) => `the person is back. Begin your answer with a short summary of this, in their language - done, decided without them, waiting for them -, then answer what they wrote:\n${what}`,
+  until: (clock: string) => ` until ${clock}`,
+  whereYouAre: 'Where you are:',
+  atComputer: 'at the computer',
+  onPhone: 'on the phone',
+  away: 'away',
+  allProjects: 'all projects',
+  setBack: 'Back',
+  setPhone: 'Phone',
+  setAway: 'Away',
+  setBackAll: 'Back everywhere',
+  setPhoneAll: 'Phone everywhere',
+  setAwayAll: 'Away everywhere',
+  silentFor: (min: number) => `Nothing written for ${min} min:`,
+  awayTitle: 'While you were away',
+  awaySwitch: 'Where you are',
   // J5PZMF: an answer goes to the session that asked, wherever it was given.
   askSent: 'Your answer went to the session that asked.',
   askerGone: (why: string) => `The session that asked could not be reached, so your answer stays in this one: ${oneLine(why).slice(0, 160)}`,
@@ -448,7 +470,7 @@ export const t = {
   paneUsage: 'Usage per agent',
   paneNothing: 'nothing recorded yet',
   usageText:
-    'Usage: /cockpit <subcommand>\n\n  report [id] [all]  a ticket\'s agent reports on the Overview\'s Reports tab, shortened and held back ones too; without an id, the tickets that have some. Where no pane has room, as text: those not read yet, all: the older ones too\n  threads            the conversation threads of this session and where each stands\n  ticket <id>        the same tab: the ticket\'s reports and what its agents used\n  workers            every agent carrying a ticket of this board: lane, context, cache, and whether a new round goes to it',
+    'Usage: /cockpit <subcommand>\n\n  report [id] [all]  a ticket\'s agent reports on the Overview\'s Reports tab, shortened and held back ones too; without an id, the tickets that have some. Where no pane has room, as text: those not read yet, all: the older ones too\n  threads            the conversation threads of this session and where each stands\n  ticket <id>        the same tab: the ticket\'s reports and what its agents used\n  workers            every agent carrying a ticket of this board: lane, context, cache, and whether a new round goes to it\n  away [all]         you are away from this project, or from all of them: no reports, the work goes on\n  phone [all]        you are on the phone: short answers\n  back [all]         you are at the computer again, with what happened meanwhile',
 }
 
 // The noise filter's own words: the digest line and /cockpit report.

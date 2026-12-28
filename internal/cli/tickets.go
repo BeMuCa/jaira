@@ -951,18 +951,16 @@ func trimNotes(body string, n int) (string, int) {
 	if n <= 0 {
 		return body, 0
 	}
-	lines := strings.Split(body, "\n")
+	start, end, ok := ticket.NoteSpan(body)
+	if !ok {
+		return body, 0
+	}
+	lines := strings.Split(body[start:end], "\n")
 	// Collected exactly as progressNotes reads them, so "a note" means the same
 	// thing to the reader and to the trimmer.
-	in := false
 	var entries []int
 	for i, line := range lines {
-		trimmed := strings.TrimSpace(line)
-		if strings.HasPrefix(trimmed, "#") {
-			in = strings.EqualFold(trimmed, noteHeading)
-			continue
-		}
-		if in && strings.HasPrefix(trimmed, "- ") {
+		if strings.HasPrefix(strings.TrimSpace(line), "- ") {
 			entries = append(entries, i)
 		}
 	}
@@ -974,7 +972,7 @@ func trimNotes(body string, n int) (string, int) {
 	cut := entries[len(entries)-n]
 	out := append([]string{}, lines[:entries[0]]...)
 	out = append(out, lines[cut:]...)
-	return strings.Join(out, "\n"), len(entries) - n
+	return body[:start] + strings.Join(out, "\n") + body[end:], len(entries) - n
 }
 
 func newSetCmd() *cobra.Command {
