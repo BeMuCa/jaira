@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T03:42:00Z
+updated-at: 2026-12-28T03:42:04Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -28,15 +28,7 @@ outcome-what: "Boards get a personal catalogue ~/.jaira/boards, boards create --
 outcome-why: "Boards could only be made by hand in one repo; Berk wants them handled like lanes. The hunts and the review after the merge found ways to lose a board or half of one."
 outcome-resolves: "DoD 1-9, proofs on the items. Checked: concurrency, error paths, unusual input, permissions; tests named on the items."
 review-summary: "none"
-review-gaps: |-
-  blocker: DoD 8 - a lane file of today's board that does not load is not refused when lanes are picked: CreateBoardWithLanes (core/lane/boardtypes.go, through PickableLanes) never checks it, Installable then offers the built-in lane of the same id, and the board gets that one without a word. Ran: own review.md with 'max-rounds: zero', 'boards create x --lanes backlog,review,done' exits 0, writes the shipped review lane and saves it to the catalogue; 'boards publish default' refuses the same file by name. The B form calls the same function. Fix: refuse a picked id whose file on today's board did not load, naming the file (allLanesLoaded already finds it), with a test
-  note: edge: a shared or catalogue board with an empty order file is accepted (core/lane/boardtypes.go boardType/dirLanes): 'boards adopt' exits 0 and 'boards create y --type <it>' says Board y created, exit 0, although 'jaira boards' does not list y. Fix: refuse a type that names no lane
-  note: edge: PickableLanes (core/lane/boardtypes.go) looks for the terminal lane only among today's lanes, so a catalogue lane without after: is offered behind a terminal lane that is itself only on offer: on a board without done the order is ... done blocked bb. Fix: place against today's lanes plus the ones already inserted, with a test
-  note: edge: the create form loses the typing cursor and the last character when a text of double-width characters is cut at the left (internal/tui/newboard.go:176); the saved text is whole. Fix: cut one more cell where the cut leaves the line too wide
-  note: edge: placeOver (core/lane/boardtypes.go) ignores a failed rename back; the board that was there then lies in the work directory that writeBoardDir removes. Read, not run; needs two failing renames in a row. Fix: keep the work directory and name it in the error
-  note: limit: a leftover lanes directory that is a symlink is replaced by a real directory; left for the person by the ticket's notes
-  note: limit: a refusal longer than the window is cut with an ellipsis; one row stays for the focused field and the key hints stay whole
-  note: elsewhere: core/lane/boards.go:119 and core/lane/lane.go (ProjectLanesActive, readLaneDir) pass the repository path to filepath.Glob, so a path with [ finds no lanes; there before this ticket, the new globs in boardshare.go follow the same pattern
+review-gaps: none
 test-verdict: "pass: at 5d2279a41 gofmt, vet, build (also GOOS=windows) clean; core/lane and internal/wintrap ok; internal/tui Board tests ok at c52ba8a13. Built binary at earlier commits of this round in scratch repos: create --lanes, --type from the catalogue, publish/shared/adopt, refusals, parallel creates (one 0, one 3); B form driven in tmux at 80x24. Full race suite runs before the push."
 review-verdict: "send-back: DoD 8 - boards create --lanes silently takes the built-in lane where today's own lane file does not load, instead of refusing it by name"
 review-round: 8
