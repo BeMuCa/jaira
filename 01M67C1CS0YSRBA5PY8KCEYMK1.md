@@ -20,10 +20,10 @@ related:
   - 01M5GFB5KWABVZVWWDVNP5ABVR
 commits: []
 created-at: 2026-10-30T21:39:15Z
-updated-at: 2026-12-28T02:58:48Z
+updated-at: 2026-12-28T02:58:52Z
 updated-by: Berk
-claimed-by: worker-ceymk1
-claimed-at: 2026-11-30T03:34:29Z
+claimed-by: merge-ceymk1
+claimed-at: 2026-12-28T02:58:52Z
 outcome-what: "Ships board type project-idea (core/lane/boardtypes/project-idea: ideas, sharpen, research, value, cut of its own; built-in human and signoff; done without requires-commits), each lane its own rank. A type may carry an 'options' file that pre-ticks ticket Options on its boards. update --lanes counts a type's own lane file as unchanged. The gate refuses an agent's forward move that steps over a requires-human-exit lane, on every board."
 outcome-why: "Ideas need their own route to a go/no-go that a person takes in signoff; the built-in done demands commits an idea never has; jaira had no per-board default for ticket Options; and signoff only stopped moves out of it, not past it. Checked: unusual input (existing board exit 3, Project-Idea exit 2, unknown option names filtered), error paths (missing options file = none), parking exempt from the step-over rule, permissions (options can only tick options a lane requires)."
 outcome-resolves: "CEYMK1: 'jaira boards create <name> --type project-idea' builds the idea board; value on by default and deselectable; an idea reaches done without commits"
