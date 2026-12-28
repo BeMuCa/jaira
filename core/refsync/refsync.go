@@ -1665,7 +1665,7 @@ func (y *Syncer) Mail() *inbox.Box {
 	if !ok {
 		return nil
 	}
-	return &inbox.Box{Repo: y.Repo, Home: home, Dir: y.RepoState(), Me: y.Me, Agent: identity.Env(),
+	return &inbox.Box{Repo: y.Repo, Home: home, Dir: y.RepoState(), Me: y.Me, Agent: identity.ByEnv(),
 		Held: func() []string { return identity.Held(y.Store.Root) }}
 }
 

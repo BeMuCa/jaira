@@ -340,6 +340,25 @@ func TestPeopleTrustSaysWhomItConfirms(t *testing.T) {
 	}
 }
 
+// The list calls her line by another name than this computer holds: the inbox names the
+// command, and once it ran the word is gone.
+func TestInboxNamesTheCommandForALineUnderAnotherName(t *testing.T) {
+	ada, _ := writers(t)
+	if out, err := runAndSend(t, on(t, ada), "people", "rename", "ada", "lovelace"); err != nil {
+		t.Fatalf("rename: %v\n%s", err, out)
+	}
+	const command = "jaira whoami --set 'lovelace'"
+	if out, err := runAndSend(t, on(t, ada), "inbox"); err != nil || !strings.Contains(out, command) {
+		t.Fatalf("inbox: %v, want it to name %s\n%s", err, command, out)
+	}
+	if out, err := runCLI(t, on(t, ada), "whoami", "--set", "lovelace"); err != nil {
+		t.Fatalf("whoami --set: %v\n%s", err, out)
+	}
+	if out, err := runAndSend(t, on(t, ada), "inbox"); err != nil || strings.Contains(out, command) {
+		t.Errorf("inbox after the command: %v\n%s", err, out)
+	}
+}
+
 func TestPeopleDistrustRefusesWhatIsNotAComputerOfYours(t *testing.T) {
 	ada, _ := writers(t)
 	for name, want := range map[string]int{"ada": ExitValidation, "grace": ExitNotFound} {

@@ -39,8 +39,10 @@ A signature of our own is needed.
    the inbox and waits, the first one too, or whoever writes one there early would read what the
    user writes. So two computers of one person are confirmed once on each, with `--own`: without
    it no key is taken as one of the user's computers' or signed. Which line is the user's own is
-   decided by the names the computer holds itself (the chosen name, git's, the alias file), not by
-   the user id on a line (`id=`): no key counts because of it. `jaira people distrust <fingerprint>`
+   decided by the names the computer holds itself (the chosen name, git's, the alias file): the
+   line has to be called one of them. Its other names and the user id on it (`id=`) make no line
+   the user's. Where the list has the user under a name the computer does not hold, the inbox and
+   each send say so, with the command that tells it; messages arrive all the same. `jaira people distrust <fingerprint>`
    takes a key out of the user's computers' again, whatever signed it. A later key of the same
    person gives a warning, and nothing is encrypted to it until somebody confirms it with
    `jaira people trust <name> <fingerprint>`. One exception: a key that an already known key of

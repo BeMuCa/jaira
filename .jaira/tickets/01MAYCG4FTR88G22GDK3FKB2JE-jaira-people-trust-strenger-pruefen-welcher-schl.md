@@ -17,22 +17,22 @@ related:
   - 01MAS4JM1N0HVYHB4WJKSA3BER
 commits: []
 created-at: 2026-12-28T13:12:38Z
-updated-at: 2026-12-28T15:29:39Z
+updated-at: 2026-12-28T15:47:13Z
 claimed-by: NVV6MG-650024
 claimed-at: 2026-12-28T15:10:24Z
 updated-by: alex
-outcome-what: "jaira people trust hat den Schalter --own fuer einen weiteren eigenen Computer; ohne ihn wird ein Schluessel nur als der einer anderen Person bestaetigt. Passt der Schalter nicht zur Zeile, wird mit Exit 3 abgelehnt und nichts gemerkt. Vor der Unterschrift steht, wen man bestaetigt. Schluessel, die schon als eigene gelten, stehen einmal in der Inbox."
-outcome-why: "Als eigenen Computer bestaetigt jaira nur, was die Person ausdruecklich so nennt."
-outcome-resolves: "Alle fuenf Punkte. Geprueft: gleichzeitige Schreiber (Verzeichnis unter Sperre), Fehlerwege (Ablehnung vor jedem Schreiben, Eintrag vor dem Verzeichnis), ungewoehnliche Namen, Rechte."
+outcome-what: "people trust nimmt einen eigenen Computer nur mit --own und nur auf der Zeile, die so heisst, wie dieser Computer die Person selbst nennt; people distrust nimmt ihn zurueck; stimmt der Name nicht, sagen Comms, jaira inbox und jeder Versand den Befehl"
+outcome-why: "Aliase und Kennungen auf der Zeile kann jeder schreiben, der pushen darf; eine gemerkte Zuordnung der Namen hatte immer neue Raender"
+outcome-resolves: "Ob eine Zeile die eigene ist, entscheidet nur noch, was dieser Computer selbst weiss"
 executed-by: opus-5-6 medium
 review-summary: "none"
 review-gaps: none
 test-verdict: "pass: at c0c325630 affected tests, see the next round"
-hunt-verdict: "fail: bughunt at 6a5c0edf8, 2 change: whose names for who reads first, the text of a refusal under JAIRA_USER"
-round: 10
+hunt-verdict: "fail: bughunt at 7c4999cdb, 1 blocker; the rule for the own line is replaced"
+round: 11
 back-from: testing
 back-by: lane
-back-count: 2
+back-count: 1
 review-verdict: "accept: der Blocker des vorigen Reviews ist geschlossen, kein neuer gefunden; betroffene Tests gruen, die ganze Suite laeuft in der CI"
 review-round: 7
 review-verdict-gaps: |-
@@ -40,6 +40,7 @@ review-verdict-gaps: |-
   note: edge: core/inbox/trust.go:319 (disown): distrust soll in der Ausgabe nennen, unter welchen anderen Namen der Schluessel hier noch gemerkt ist
   note: limit: known-keys.json: die neuen Felder erhaelt nur diese Version; jaira 0.8.4 im selben Klon schreibt sie nicht mit
 review-check: "1. cd ~/projects/.worktrees/jaira-fkb2je && go run ./cmd/jaira people trust <dein Name> - deine Schluessel erscheinen, einer mit \"this computer\"  2. go run ./cmd/jaira people trust <dein Name> <Fingerprint dieses Computers> - abgelehnt mit Exit 3, die Meldung nennt den Befehl mit --own  3. go run ./cmd/jaira people trust --own <Name eines Kollegen> <sein Fingerprint> - abgelehnt mit Exit 3, nichts bestaetigt  4. go run ./cmd/jaira people distrust <Fingerprint dieses Computers> - abgelehnt mit Exit 3  5. go run ./cmd/jaira inbox - gelten schon andere Computer als deine, stehen ihre Fingerprints dort genau einmal"
+question: ""
 ---
 
 # jaira people trust: strenger pruefen, welcher Schluessel als eigener Computer bestaetigt wird
@@ -56,6 +57,8 @@ review-check: "1. cd ~/projects/.worktrees/jaira-fkb2je && go run ./cmd/jaira pe
   proof: roster, Confirm, Send, Receive, MyKeys, Chats durchgesehen; core/inbox/trust.go unshown; TestKeysThatCountAsOwnAreShownOnce
 - [x] core/release/notes/<ID>.md sagt, was zu tun ist
   proof: core/release/notes/FKB2JE.md
+- [x] Stimmt der eigene Name nicht mit der Zeile ueberein, sagen Comms und 'jaira inbox' das mit dem fertigen Befehl; Nachrichten gehen dadurch nicht verloren; Test (decision teamlead 2026-12-28)
+  proof: core/inbox/trust.go unheldText, core/inbox/box.go Sent.NoCopy; TestALineUnderANameNotHeldIsSaid, TestInboxNamesTheCommandForALineUnderAnotherName
 
 ## Options
 
@@ -165,3 +168,14 @@ review-check: "1. cd ~/projects/.worktrees/jaira-fkb2je && go run ./cmd/jaira pe
 - **2026-12-28 15:27 · alex** — bughunt: done at 6a5c0edf8 - 2 findings (2 change, 0 pre-existing) in 4 modules, follow-up hunt since c0c325630; concurrency, error paths, input, permissions checked; files: README.md core/identity/held_test.go core/identity/identity.go core/inbox/box.go core/inbox/box_test.go core/inbox/chat.go core/inbox/control.go core/inbox/keys.go core/inbox/ownline_test.go core/inbox/trust.go core/inbox/trustmodel_test.go core/refsync/refsync.go core/release/notes/FKB2JE.md core/remote/remote.go core/remote/remote_test.go core/role/builtin/jaira-teamlead/SKILL.md core/role/remoteworker_test.go core/shipped/shipped.sha256 docs/COMMANDS.md docs/adr/0080-sync-messages-are-encrypted-and-signed.md docs/adr/0081-sync-workers-on-another-computer-over-signed-commands.md internal/cli/msg_test.go internal/cli/people.go internal/cli/workers_overview.go internal/cli/workers_remote.go internal/cli/workers_remote_test.go
 - **2026-12-28 15:29 · alex** — Runde nach der vierten Jagd: ein Regelsatz statt Aufzeichnung je Handelndem: fremde Namen gelten fuer den ganzen Klon, jeder merkt sich dazu die Namen, die er vorher auf der eigenen Zeile gelesen hat; was zuerst gelesen wurde, gilt. Preis: liest ein Agent (JAIRA_USER) den Klon als Erster, wird --own auf der eigenen Zeile erst abgelehnt, und die Meldung nennt den Weg (jaira whoami --set). Test ueber alle Reihenfolgen.
 - **2026-12-28 15:29 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 15:29 · alex** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 15:29 · alex** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 15:30 · alex** — waiting: affected tests and bug hunt (subagent) since 15:30
+- **2026-12-28 15:32 · alex** — bughunt: change: blocker: core/inbox/trust.go:102-105 (others) with :109-119 (meet) - class: a name recorded as the user's own must not outrank what is learned later about whose it is; to correct for a name that was first read as an alias of the own line, and for a name this computer held only for a while; tests for both are missing, and the random test should start without a known name; ran: package test in core/inbox (both cases fail, both pass at 6a5c0edf8); details: ~/.cache/jaira-security/FKB2JE-hunt5.md (local), M1
+- **2026-12-28 15:32 · alex** — bughunt: change: core/inbox/trust.go:109-119 (meet) with :456-457 (roster) - class: a new name on a line already known as the user's own must stay theirs, whoever acts in the clone first; example: the own line is renamed on the list and an agent (JAIRA_USER) reads it first, then the other own computers no longer count until jaira whoami --set <new name>; edge, no blocker: strict side, way out works, but wider than the price named in the last round's note; decide together with M1; ran: package test in core/inbox (right at 6a5c0edf8); details: ~/.cache/jaira-security/FKB2JE-hunt5.md (local), M2
+- **2026-12-28 15:32 · alex** — hunt report: 2 findings, both change (1 blocker, 1 edge), notes on FKB2JE | read as a diff since 6a5c0edf8 with the functions around it: core/inbox/trust.go, ownline_test.go, internal/cli/people.go; core/identity/identity.go for the names held; no new file on the list | not checked: two real clones end to end, Windows, the existing tests were not run again; the ticket notes were seen, so the hunt was not blind
+- **2026-12-28 15:32 · alex** — bughunt: done at 7c4999cdb - 2 findings (2 change, 0 pre-existing) in 2 modules, follow-up hunt since 6a5c0edf8; concurrency, error paths, input, permissions checked; files: README.md core/identity/held_test.go core/identity/identity.go core/inbox/box.go core/inbox/box_test.go core/inbox/chat.go core/inbox/control.go core/inbox/keys.go core/inbox/ownline_test.go core/inbox/trust.go core/inbox/trustmodel_test.go core/refsync/refsync.go core/release/notes/FKB2JE.md core/remote/remote.go core/remote/remote_test.go core/role/builtin/jaira-teamlead/SKILL.md core/role/remoteworker_test.go core/shipped/shipped.sha256 docs/COMMANDS.md docs/adr/0080-sync-messages-are-encrypted-and-signed.md docs/adr/0081-sync-workers-on-another-computer-over-signed-commands.md internal/cli/msg_test.go internal/cli/people.go internal/cli/workers_overview.go internal/cli/workers_remote.go internal/cli/workers_remote_test.go
+- **2026-12-28 15:33 · alex** — Frage an den Teamlead: Woran erkennt dieser Computer die eigene Zeile? Jede Runde findet einen weiteren Rand derselben Ableitung (ueber einen Alias auf der Zeile, trust.go owned/others/meet). 1) (empfohlen) Eigene Zeile nur, wenn dieser Computer den Namen der Zeile selbst haelt (whoami --set, git, ~/.jaira/identity); die ganze Aufzeichnung ueber Namen faellt weg. Preis: wessen Zeile anders heisst als der Name auf dem Computer, muss einmal 'jaira whoami --set <Name>' ausfuehren, bis dahin zaehlen die eigenen anderen Computer dort nicht. 2) Die Ableitung behalten und M1/M2 der fuenften Jagd einzeln schliessen. 3) Stand 7c4999cdb freigeben, den Rest als Folge-Ticket.
+- **2026-12-28 15:34 · alex** — decision (teamlead 2026-12-28): Option 1. Eine Zeile ist nur dann die eigene, wenn dieser Computer ihren eigenen Namen selbst haelt (whoami --set, Name in git, ~/.jaira/identity); Aliase aus der Liste zaehlen dafuer nicht, die gemerkten Namen fallen weg. Wer anders heisst, setzt den Namen einmal mit 'jaira whoami --set'; Comms und die Release-Notiz sagen es.
+- **2026-12-28 15:47 · alex** — Umgesetzt (Option 1): die Aufzeichnung ueber Namen ist weg; eine Zeile ist die eigene, wenn sie so heisst, wie dieser Computer die Person selbst nennt. Sonst steht einmal ein Eintrag own_line in Comms und jaira inbox mit dem fertigen Befehl, und jeder Versand sagt dazu, dass die eigenen anderen Computer keine Kopie lesen koennen (jaira msg, Comms, jaira web). Nachrichten an andere und an die Person kommen auf allen Computern an. Ein Agent unter JAIRA_USER legt keinen solchen Eintrag an.
+- **2026-12-28 15:47 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)

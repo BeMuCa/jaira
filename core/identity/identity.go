@@ -62,16 +62,13 @@ func currentIn(list *people.List, me people.Me) string {
 // ByEnv reports whether JAIRA_USER names who is acting. Then git's email and
 // the machine's alias file are the checkout owner's, not this person's.
 func ByEnv() bool {
-	return Env() != ""
+	return strings.TrimSpace(os.Getenv("JAIRA_USER")) != ""
 }
-
-// Env is the name JAIRA_USER gives who is acting, or "".
-func Env() string { return strings.TrimSpace(os.Getenv("JAIRA_USER")) }
 
 // raw is who git's user.name and the environment say is acting, before the
 // people list has been asked.
 func raw(gitName string) string {
-	if v := Env(); v != "" {
+	if v := strings.TrimSpace(os.Getenv("JAIRA_USER")); v != "" {
 		return v
 	}
 	if gitName != "" {

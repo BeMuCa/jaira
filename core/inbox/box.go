@@ -40,10 +40,10 @@ type Box struct {
 	// Me is every name this user is known by, the jaira name first.
 	Me []string
 	// Held says which names this computer holds for the user itself, without the
-	// people list; nil is Me. Which line's keys may be their computers' depends on it.
+	// people list; nil is Me. Only a line called one of them is their own.
 	Held func() []string
-	// Agent is the JAIRA_USER who acts, "" for the person at this computer.
-	Agent string
+	// Agent says that JAIRA_USER names who acts, not the person at this computer.
+	Agent bool
 	// Now is the clock; nil is time.Now.
 	Now func() time.Time
 }
@@ -89,6 +89,9 @@ type Sent struct {
 	// Unconfirmed are the fingerprints of recipient keys the message was not
 	// encrypted to.
 	Unconfirmed []string
+	// NoCopy, when not empty, tells the sender why their other computers cannot read
+	// the message.
+	NoCopy string
 }
 
 // Send encrypts m to every confirmed computer of the recipient and of the
@@ -134,6 +137,10 @@ func (b *Box) Send(m Mail) (Sent, error) {
 				return done, fmt.Errorf("%s %w", m.To, ErrUnconfirmed)
 			}
 			return done, fmt.Errorf("%s %w", m.To, ErrNoKey)
+		}
+		done.NoCopy = ""
+		if r.apart {
+			done.NoCopy = b.unheldText(r.unheld)
 		}
 		wrote, err := b.publishKey(l)
 		done.Published = done.Published || wrote
@@ -300,6 +307,10 @@ func (b *Box) Receive() (*Received, error) {
 			}
 			got.Entries = append(got.Entries, Entry{Key: newKeyEntry(name, k), Kind: NewKey, From: name, At: b.now().UTC(), Text: newKeyText(name, who, k, r.owned[lower(name)])})
 		}
+	}
+	if r.unheld != nil && !b.Agent {
+		name := r.unheld.Name
+		got.Entries = append(got.Entries, Entry{Key: "ownline:" + lower(name), Kind: OwnLine, At: b.now().UTC(), Text: b.unheldText(r.unheld)})
 	}
 	have, _, err := readArchive(b.Home)
 	if err != nil {

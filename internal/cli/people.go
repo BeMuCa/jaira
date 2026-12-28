@@ -221,8 +221,8 @@ new one, run it once, with --own too, for the key of the old one.
 Without --own a key is only ever confirmed as somebody else's, and one on your own
 line is refused with exit 3; so is --own for a line that is not yours, and the key of
 a computer of yours for somebody else. Yours is the
-line that a name this computer holds itself leads to: the one you chose with 'jaira
-whoami --set', git's, or one in ~/.jaira/identity.`,
+line called by a name this computer holds itself: the one you chose with 'jaira
+whoami --set', git's, or one in ~/.jaira/identity. Its other names do not count.`,
 		Args: cobra.RangeArgs(1, 2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if _, err := peopleRepo(); err != nil {

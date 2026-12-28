@@ -1865,7 +1865,7 @@ func TestNoEditOfNamesMakesAKeyCount(t *testing.T) {
 		return p
 	}
 	start := func() *known {
-		k := &known{keys: map[string][]string{}, own: ada.Word}
+		k := &known{keys: map[string][]string{}, own: ada.Word, held: func() []string { return []string{"ada"} }}
 		k.keysOf(line("ada", nil, ada), true)
 		k.keysOf(line("grace", []string{"gracie"}, grace), false)
 		return k
