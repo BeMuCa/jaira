@@ -23,6 +23,15 @@ func noLinks(p string) error {
 	return noLinkedDirs(filepath.Dir(p))
 }
 
+// noLinkTarget is noLinks for the place a lane is copied to, where nothing has
+// to be yet: written through a link, the copy would land outside.
+func noLinkTarget(p string) error {
+	if _, err := os.Lstat(p); os.IsNotExist(err) {
+		return noLinkedDirs(filepath.Dir(p))
+	}
+	return noLinks(p)
+}
+
 // noLinkedDirs refuses dir when it or a directory above it is a link, up to
 // the repository's .jaira or the catalogue. Those two may be links themselves:
 // their owner made them. The .jaira furthest up counts, for a colleague can
@@ -69,7 +78,7 @@ func noLinkedDirs(dir string) error {
 }
 
 func linkError(p string) error {
-	return fmt.Errorf("%s is a link or another special file, not a regular one; jaira does not copy it", p)
+	return fmt.Errorf("%s is a link or another special file, not a regular one; jaira does not copy through it", p)
 }
 
 // noLinksInBoard is noLinks for a board directory and every file of it that

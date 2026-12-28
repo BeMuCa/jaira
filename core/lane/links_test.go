@@ -1,6 +1,7 @@
 package lane
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -247,5 +248,73 @@ func TestTheLinkCheckGoesUpToTheRepositorysOwnJaira(t *testing.T) {
 	t.Setenv("JAIRA_LANES_DIR", cat+string(filepath.Separator))
 	if err := noLinks(filepath.Join(cat, "script.md")); err != nil {
 		t.Errorf("the owner's own linked catalogue: %v", err)
+	}
+}
+
+// A single lane is not written through a link either, whether the link is the
+// file or a directory above it, there or dangling, and even when it replaces.
+func TestALaneIsNotWrittenThroughALink(t *testing.T) {
+	src := func(t *testing.T) *Lane {
+		p := filepath.Join(t.TempDir(), "script.md")
+		if err := os.WriteFile(p, []byte(scriptLane), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return &Lane{ID: "script", Source: p}
+	}
+	routes := map[string]func(t *testing.T, root, dst string) error{
+		"add, publish": func(t *testing.T, root, dst string) error {
+			_, err := copyLane(src(t), filepath.Dir(dst), "", true)
+			return err
+		},
+		"adopt": func(t *testing.T, root, dst string) error {
+			_, _, err := Adopt(src(t).Source, filepath.Dir(dst), true)
+			return err
+		},
+		"refresh": func(t *testing.T, root, dst string) error {
+			return RefreshDrift(DriftEntry{ID: "script", ProjectPath: dst, CataloguePath: src(t).Source})
+		},
+		"first set-up": func(t *testing.T, root, dst string) error {
+			l := src(t)
+			_, _, err := Materialise(root, &Set{Lanes: []*Lane{l}, byID: map[string]*Lane{"script": l}}, []string{"script"})
+			return err
+		},
+	}
+	for name, write := range routes {
+		for _, link := range []string{"script.md", "."} {
+			for _, dangling := range []bool{false, true} {
+				t.Run(fmt.Sprintf("%s/%s dangling %v", name, link, dangling), func(t *testing.T) {
+					t.Setenv("JAIRA_HOME", t.TempDir())
+					root := t.TempDir()
+					dst := filepath.Join(ProjectLanesDir(root), "script.md")
+					if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+						t.Fatal(err)
+					}
+					if err := os.WriteFile(dst, []byte("private"), 0o644); err != nil {
+						t.Fatal(err)
+					}
+					at := filepath.Join(filepath.Dir(dst), link)
+					linked(t, at)
+					private, err := os.Readlink(at)
+					if err != nil {
+						t.Fatal(err)
+					}
+					if dangling {
+						if err := os.RemoveAll(private); err != nil {
+							t.Fatal(err)
+						}
+					}
+					if err := write(t, root, dst); err == nil || !strings.Contains(err.Error(), at+" is a link") {
+						t.Errorf("not refused by path: %v", err)
+					}
+					if dangling {
+						if _, err := os.Lstat(private); !os.IsNotExist(err) {
+							t.Errorf("something was written behind the link: %v", err)
+						}
+					} else if b, err := os.ReadFile(dst); err != nil || string(b) != "private" {
+						t.Errorf("the file behind the link changed: %q %v", b, err)
+					}
+				})
+			}
+		}
 	}
 }

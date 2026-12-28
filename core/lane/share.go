@@ -40,10 +40,13 @@ func copyLane(l *Lane, dstDir, stampCreator string, overwrite bool) (string, err
 	if stampCreator != "" && l.Creator == "" {
 		b = stampCreatorLine(b, stampCreator)
 	}
+	dst := filepath.Join(dstDir, l.ID+".md")
+	if err := noLinkTarget(dst); err != nil {
+		return "", err
+	}
 	if err := os.MkdirAll(dstDir, 0o755); err != nil {
 		return "", err
 	}
-	dst := filepath.Join(dstDir, l.ID+".md")
 	if !overwrite {
 		if _, statErr := os.Stat(dst); statErr == nil {
 			return "", fmt.Errorf("%s already exists; refusing to overwrite", dst)
@@ -105,10 +108,13 @@ func Adopt(srcPath, dstDir string, overwrite bool) (*Lane, string, error) {
 	if err != nil {
 		return nil, "", err
 	}
+	dst := filepath.Join(dstDir, l.ID+".md")
+	if err := noLinkTarget(dst); err != nil {
+		return nil, "", err
+	}
 	if err := os.MkdirAll(dstDir, 0o755); err != nil {
 		return nil, "", err
 	}
-	dst := filepath.Join(dstDir, l.ID+".md")
 	if !overwrite {
 		if _, statErr := os.Stat(dst); statErr == nil {
 			return nil, "", fmt.Errorf("%s already exists; refusing to overwrite", dst)
@@ -171,6 +177,9 @@ func Drift(root string, set *Set) ([]DriftEntry, error) {
 // the user asked for — nothing syncs on its own, per D-02.
 func RefreshDrift(d DriftEntry) error {
 	if err := noLinks(d.CataloguePath); err != nil {
+		return err
+	}
+	if err := noLinkTarget(d.ProjectPath); err != nil {
 		return err
 	}
 	b, err := os.ReadFile(d.CataloguePath)

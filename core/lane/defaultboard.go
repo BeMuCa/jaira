@@ -124,6 +124,9 @@ func Materialise(root string, set *Set, ids []string) (written []string, warning
 			if raws[id], err = copyBytes(l); err != nil {
 				return nil, nil, err
 			}
+			if err := noLinkTarget(filepath.Join(dir, l.ID+".md")); err != nil {
+				return nil, nil, err
+			}
 		}
 	}
 	for _, id := range ids {
