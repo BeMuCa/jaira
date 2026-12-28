@@ -251,10 +251,10 @@ func TestDanglingLinkIsStillListed(t *testing.T) {
 func TestATicketOnlyOnARefIsNamedAsSuch(t *testing.T) {
 	s := store(t)
 	onRef := &ticket.Ticket{
-		ID:       ticket.NewID(time.Now()),
-		Title:    "only on a ref",
-		Status:   "todo",
-		ReadOnly: true,
+		ID:      ticket.NewID(time.Now()),
+		Title:   "only on a ref",
+		Status:  "todo",
+		RefOnly: true,
 	}
 	ix := Build(s, lanes(t), []*ticket.Ticket{onRef})
 
@@ -277,7 +277,7 @@ func TestTheFiledCopyBeatsTheRefCopy(t *testing.T) {
 	if _, err := s.Logbook(id, "as-20260911"); err != nil {
 		t.Fatal(err)
 	}
-	stale := &ticket.Ticket{ID: id, Title: "finished here", Status: "in-progress", ReadOnly: true}
+	stale := &ticket.Ticket{ID: id, Title: "finished here", Status: "in-progress", RefOnly: true}
 
 	ix := Build(s, lanes(t), []*ticket.Ticket{stale})
 

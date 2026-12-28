@@ -147,18 +147,15 @@ func classify(err error) (code int, reason string) {
 		return ExitValidation, "milestone_twin_files"
 	case errors.Is(err, ticket.ErrNotFound), errors.Is(err, ticket.ErrAmbiguous):
 		return ExitNotFound, "not_found"
-	case errors.Is(err, ticket.ErrOnRefOnly):
-		// A refusal, not a failure: the ticket is real and one command
-		// away, so it gets the gate's exit code rather than the
-		// unexpected-error one.
-		return ExitValidation, "on_ref_only"
+	case errors.Is(err, ticket.ErrRejected):
+		return ExitValidation, "rejected"
 	case errors.Is(err, ticket.ErrLeftBehind):
 		// Refused the same way: the ticket is filed away, and the copy here
 		// is not what the board shows.
 		return ExitValidation, "left_behind"
 	case errors.Is(err, ticket.ErrStale):
-		// The same kind of refusal: nothing is wrong with the ticket, the
-		// copy here is behind, and 'jaira pull' brings it up.
+		// The same kind of refusal: a write here would go over something that
+		// was not seen yet, and 'jaira fetch' says what.
 		return ExitValidation, "stale_file"
 	case errors.Is(err, ticket.ErrHomeInCheck):
 		return ExitValidation, "home_in_review_check"

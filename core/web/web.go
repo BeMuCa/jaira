@@ -65,9 +65,6 @@ type Ticket struct {
 	Board string `json:"board,omitzero"`
 	// Question says the ticket waits for an answer.
 	Question bool `json:"question,omitzero"`
-	// BehindRef says the ticket file in this checkout is older than the
-	// ticket's ref, and what the page shows is the ref.
-	BehindRef bool `json:"behind_ref,omitzero"`
 }
 
 // OpenTickets is every open ticket. Problems names the files that could not be
@@ -185,8 +182,6 @@ type TicketDetail struct {
 	Notes    []Note  `json:"notes"`
 	// Rejected is nil for a ticket that was never rejected.
 	Rejected *Rejection `json:"rejected,omitempty"`
-	// BehindRef: as on Ticket.
-	BehindRef bool `json:"behind_ref,omitzero"`
 }
 
 // Source is where the page's data comes from and where a change goes.

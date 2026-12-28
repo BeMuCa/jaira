@@ -45,13 +45,8 @@ branch a person can take over.`,
 					"a handover pushes the branch and writes the ticket to its ref, and this board has no remote: %v", err)
 			}
 			id := resolveID(s, args[0])
-			t, err := s.Load(id)
-			if err != nil {
+			if _, err := s.Load(id); err != nil {
 				return err
-			}
-			if t.ReadOnly {
-				return fail(ExitValidation, "on_ref_only",
-					"%s is on its ref and not on your disk; pull it first, nothing was handed over", ticket.Handle(id))
 			}
 			who := peopleList().Canonical(args[1])
 			repo := gitrepo.Repo{Dir: s.Root}
@@ -155,12 +150,12 @@ Taking a ticket you already hold does nothing.`,
 			// A file here can be behind its ref: another clone may have taken the
 			// ticket since. Bring it up to the ref first, so the check below reads
 			// what the ref names, not this file.
-			if f, lerr := s.Load(id); lerr == nil && !f.ReadOnly {
+			if f, lerr := s.Load(id); lerr == nil && !f.RefOnly {
 				if _, err := refs.Pull(id, true); err != nil {
 					return err
 				}
 			}
-			if t, lerr := s.Load(id); lerr == nil && !t.ReadOnly {
+			if t, lerr := s.Load(id); lerr == nil && !t.RefOnly {
 				if peopleList().Same(t.Assignee, me) {
 					fmt.Fprintf(cmd.OutOrStdout(), "%s is already yours\n", ticket.Handle(id))
 					return nil

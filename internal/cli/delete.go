@@ -79,7 +79,10 @@ repair those first, or pass --force and accept the board it leaves.`,
 					"deleted": true, "id": t.ID, "handle": handle, "path": path, "title": t.Title,
 				})
 			}
-			fmt.Fprintf(cmd.OutOrStdout(), "Deleted %s  %s\n%s is gone.\n", handle, t.Title, path)
+			fmt.Fprintf(cmd.OutOrStdout(), "Deleted %s  %s\n", handle, t.Title)
+			if path != "" {
+				fmt.Fprintf(cmd.OutOrStdout(), "%s is gone.\n", path)
+			}
 			return nil
 		},
 	}

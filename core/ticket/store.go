@@ -152,9 +152,8 @@ type rejectedSet struct {
 // TicketSource hands over tickets that exist for this board without a file
 // here.
 type TicketSource interface {
-	// Extra returns those tickets, skipping any id in have. Implementations
-	// mark what they return as ReadOnly: there is no file to write to, so a
-	// mutation has to be refused rather than half-applied.
+	// Extra returns those tickets, skipping any id in have. The store marks
+	// what it gets as RefOnly: a write to one goes onto its ref.
 	Extra(have map[string]bool) ([]*Ticket, error)
 }
 
@@ -165,14 +164,6 @@ type AheadSource interface {
 	// whose ref was written after the file.
 	Ahead(files []*Ticket) map[string]*Ticket
 }
-
-// ErrOnRefOnly means the ticket exists for this board but not as a file here,
-// so it cannot be written to until somebody pulls it.
-//
-// It is separate from ErrNotFound because the two ask different things of the
-// user: one means the id is wrong, the other means the ticket is real and one
-// command away.
-var ErrOnRefOnly = errors.New("ticket: on its ref and not on your disk; pull it first")
 
 // WriteRecorder is told what a ticket now says, after the file has been written.
 type WriteRecorder interface {
@@ -207,20 +198,6 @@ type WriteRecorder interface {
 // recorder that returns nothing but this is still a working board.
 var ErrNotRecorded = errors.New("ticket: the write was not recorded for the remote")
 
-// onlyOnRef refuses an operation that needs a file for a ticket that has none.
-//
-// Every command that moves or removes a ticket file goes through Archive,
-// Delete or Logbook, so the check sits in those three rather than in each
-// command. Without it the empty path turns into nonsense — filepath.Base("")
-// is ".", and archiving a ticket that is not here reported "already exists in
-// the archive".
-func onlyOnRef(t *Ticket) error {
-	if t != nil && t.ReadOnly {
-		return fmt.Errorf("%s: %w", Handle(t.ID), ErrOnRefOnly)
-	}
-	return nil
-}
-
 func (s *Store) recordDelete(id string) error {
 	if s.Recorder == nil {
 		return nil
@@ -246,11 +223,18 @@ func (s *Store) recordFiled(id, path string) error {
 	return nil
 }
 
-// ErrStale means the ticket file on this disk is older than the ticket's ref.
-// Writing it would put the old state back on the ref, over everything the team
-// recorded since — which is how a review, its proofs and nine notes once left a
-// ticket in one 'move --force'.
-var ErrStale = errors.New("ticket: the file on your disk is older than its ref; pull it first")
+// ErrStale means a write here would go over something nobody has seen yet: a
+// ticket deleted or taken off its ref, or a write waiting here that the ref has
+// moved on without. An old ticket file alone is no reason: the write is made on
+// the ref's state.
+var ErrStale = errors.New("ticket: the state here is not the one to write on")
+
+// ErrRejected means the ticket carries a rejection on its ref and is off every
+// board, so a change to it would be one nobody sees.
+var ErrRejected = errors.New("ticket: rejected, and off the board")
+
+// ErrMoved means somebody wrote the ticket's ref between reading and writing it.
+var ErrMoved = errors.New("ticket: somebody else wrote the ticket at the same moment")
 
 // ErrLeftBehind means the ticket file on this board is a copy left behind
 // beside the ticket's filed copy: the board does not show it, so a write to it
@@ -258,28 +242,55 @@ var ErrStale = errors.New("ticket: the file on your disk is older than its ref; 
 // the way to clean it up; restoring the filed copy brings the ticket back.
 var ErrLeftBehind = errors.New("ticket: this file is a copy left behind; the ticket is filed away")
 
-// FreshnessChecker is what a Recorder implements when it can tell a stale file
-// from a current one. It is a separate, optional interface because Record runs
-// after the write and must never veto it; this runs before.
-type FreshnessChecker interface {
-	// CheckFresh returns an error wrapping ErrStale when what the ticket's ref
-	// says is newer than the file t was read from, and nil otherwise —
-	// including when there is no ref to compare with.
-	CheckFresh(t *Ticket) error
+// RefStore is what a Recorder implements when tickets live on refs. The ref is
+// then what a write is made on, and a file here only a copy of it.
+type RefStore interface {
+	// Base is the ref's state of a ticket when a write has to be made on that:
+	// there is no file here (file is nil), or the file is older. It is nil when
+	// the file is the state to write on, which it always is on a board without
+	// refs. An error refuses the write.
+	Base(id string, file *Ticket) (*Ticket, error)
+	// RecordRef is Record for a ticket without a file. ErrMoved when the ref is
+	// not where Base found it; nothing is written then.
+	RecordRef(id string, content []byte) error
+	// Replacing is told that file is about to be replaced by the ref's newer
+	// state, and keeps what only the file has.
+	Replacing(file *Ticket) error
 }
 
-// CheckFresh refuses a ticket whose file is older than its ref. Mutate calls it
-// on every write; a caller that judges the ticket before writing — the gate in
-// a move — calls it first, so the refusals it reads are not the stale file's.
-func (s *Store) CheckFresh(t *Ticket) error {
+// writeBase is the ref's state a write of the ticket has to be made on, nil when
+// that is the file itself.
+func (s *Store) writeBase(id string, file *Ticket) (*Ticket, error) {
+	refs, ok := s.Recorder.(RefStore)
+	if !ok {
+		return nil, nil
+	}
+	t, err := refs.Base(id, file)
+	if err != nil || t == nil {
+		return nil, err
+	}
+	if r := t.Rejected; r.Kind != "" {
+		return nil, fmt.Errorf("%s: %w (%s by %s: %s)", Handle(id), ErrRejected, r.Kind, r.By, r.Why)
+	}
+	t.RefOnly = file == nil
+	if file != nil {
+		t.Path = file.Path
+	}
+	return t, nil
+}
+
+// CheckWritable refuses a ticket no write may go to, before anything is judged
+// by it. t is what Load gave.
+func (s *Store) CheckWritable(t *Ticket) error {
 	if err := s.LeftBehind(t); err != nil {
 		return err
 	}
-	c, ok := s.Recorder.(FreshnessChecker)
-	if !ok || t == nil || t.ReadOnly {
-		return nil
+	file := t
+	if t.RefOnly || t.BehindRef {
+		file = nil
 	}
-	return c.CheckFresh(t)
+	_, err := s.writeBase(t.ID, file)
+	return err
 }
 
 // LaneRecorder is what a Recorder implements when it wants to hear that a
@@ -474,38 +485,78 @@ func (s *Store) Archive(id string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if err := onlyOnRef(t); err != nil {
-		return "", err
-	}
-	// Filing puts the file's last state on the ref, so a stale file would
-	// file away the old ticket over the current one.
-	if err := s.CheckFresh(t); err != nil {
+	if err := s.CheckWritable(t); err != nil {
 		return "", err
 	}
 	if err := os.MkdirAll(s.ArchiveDir(), 0o755); err != nil {
 		return "", err
 	}
-	src, dst, err := s.archiveTarget(t.Path)
+	src, dst, err := s.archiveTarget(t)
 	if err != nil {
 		return "", err
 	}
-	if err := os.Rename(src, dst); err != nil {
-		return "", err
-	}
-	return dst, s.recordFiled(t.ID, dst)
+	return dst, s.fileAway(t, src, dst)
 }
 
-// archiveTarget is where Archive moves the file at path, refusing a name the
-// archive already holds. Symlinks are resolved first: archiving through a link
-// would otherwise move the link and orphan the file it pointed at.
-func (s *Store) archiveTarget(path string) (src, dst string, err error) {
-	src, err = filepath.EvalSymlinks(path)
-	if err != nil {
-		src = path
+// fileAway puts t, as Load gave it, into dst and takes src off the board: the
+// file itself where it is the ticket's newest state, the ref's state otherwise.
+func (s *Store) fileAway(t *Ticket, src, dst string) error {
+	if !t.RefOnly && !t.BehindRef {
+		if err := os.Rename(src, dst); err != nil {
+			return err
+		}
+		return s.recordFiled(t.ID, dst)
 	}
-	dst = filepath.Join(s.ArchiveDir(), filepath.Base(src))
+	if t.BehindRef {
+		if err := s.replacing(t.Path); err != nil {
+			return err
+		}
+	}
+	if err := WriteAtomic(dst, t.doc.Bytes()); err != nil {
+		return err
+	}
+	if t.BehindRef {
+		if err := os.Remove(src); err != nil {
+			return err
+		}
+	}
+	return s.recordFiled(t.ID, dst)
+}
+
+// replacing tells the refs that the file at path gives way to their state.
+func (s *Store) replacing(path string) error {
+	refs, ok := s.Recorder.(RefStore)
+	if !ok {
+		return nil
+	}
+	file, err := loadFile(path)
+	if err != nil {
+		return err
+	}
+	return refs.Replacing(file)
+}
+
+// fileOf is the file t lies in and the name it is filed under. A link is
+// followed: moving the link would orphan the file it points at. A ticket
+// without a file gets the name its file would have.
+func fileOf(t *Ticket) (src, name string) {
+	if t.RefOnly {
+		return "", Filename(t.ID, t.Title)
+	}
+	src, err := filepath.EvalSymlinks(t.Path)
+	if err != nil {
+		src = t.Path
+	}
+	return src, filepath.Base(src)
+}
+
+// archiveTarget is where Archive moves t, refusing a name the archive already
+// holds.
+func (s *Store) archiveTarget(t *Ticket) (src, dst string, err error) {
+	src, name := fileOf(t)
+	dst = filepath.Join(s.ArchiveDir(), name)
 	if _, err := os.Stat(dst); err == nil {
-		return "", "", fmt.Errorf("%s already exists in the archive", filepath.Base(dst))
+		return "", "", fmt.Errorf("%s already exists in the archive", name)
 	}
 	return src, dst, nil
 }
@@ -525,14 +576,14 @@ func (s *Store) Reject(id, kind, why, duplicateOf string, now time.Time) (string
 	// Archive refuses a name the archive already holds, and by then the
 	// rejection would be written onto a ticket still on the board. Asked
 	// first, the refusal leaves the ticket as it was.
-	path, err := s.resolve(id)
+	t, err := s.Load(id)
 	if err != nil {
 		return "", err
 	}
-	if _, _, err := s.archiveTarget(path); err != nil {
+	if _, _, err := s.archiveTarget(t); err != nil {
 		return "", err
 	}
-	t, err := s.Mutate(id, func(t *Ticket) error {
+	t, err = s.Mutate(id, func(t *Ticket) error {
 		return StampRejection(t, kind, why, s.Actor, duplicateOf, now)
 	})
 	if err != nil && !errors.Is(err, ErrNotRecorded) {
@@ -589,7 +640,8 @@ func StampRejection(t *Ticket, kind, why, by, duplicateOf string, now time.Time)
 	return d.SetList(FieldRelated, append(slices.Clone(t.Related), duplicateOf))
 }
 
-// Delete removes a ticket's file and returns the path it was at.
+// Delete removes a ticket's file and returns the path it was at, "" for a
+// ticket that had none here.
 //
 // The only irreversible operation in the store, and it exists because archiving
 // is the wrong answer for a ticket that should never have been written: a
@@ -606,12 +658,11 @@ func (s *Store) Delete(id string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if err := onlyOnRef(t); err != nil {
+	if err := s.CheckWritable(t); err != nil {
 		return "", err
 	}
-	// The ref goes with the file, and with it whatever is on it by now.
-	if err := s.CheckFresh(t); err != nil {
-		return "", err
+	if t.RefOnly {
+		return "", s.recordDelete(t.ID)
 	}
 	real, err := filepath.EvalSymlinks(t.Path)
 	if err != nil {
@@ -649,12 +700,7 @@ func (s *Store) Logbook(id, folder string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if err := onlyOnRef(t); err != nil {
-		return "", err
-	}
-	// Filing puts the file's last state on the ref, so a stale file would
-	// file away the old ticket over the current one.
-	if err := s.CheckFresh(t); err != nil {
+	if err := s.CheckWritable(t); err != nil {
 		return "", err
 	}
 	// Checked here, where every way off the board passes — logbook <id>,
@@ -667,20 +713,12 @@ func (s *Store) Logbook(id, folder string) (string, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", err
 	}
-	// Resolve symlinks first: moving through a link would otherwise move the
-	// link and orphan the file it pointed at.
-	src, err := filepath.EvalSymlinks(t.Path)
-	if err != nil {
-		src = t.Path
-	}
-	dst := filepath.Join(dir, filepath.Base(src))
+	src, name := fileOf(t)
+	dst := filepath.Join(dir, name)
 	if _, err := os.Stat(dst); err == nil {
-		return "", fmt.Errorf("%s already exists in %s", filepath.Base(dst), filepath.Join(LogbookSubdir, filepath.Base(folder)))
+		return "", fmt.Errorf("%s already exists in %s", name, filepath.Join(LogbookSubdir, filepath.Base(folder)))
 	}
-	if err := os.Rename(src, dst); err != nil {
-		return "", err
-	}
-	return dst, s.recordFiled(t.ID, dst)
+	return dst, s.fileAway(t, src, dst)
 }
 
 // LogbookMilestone moves a milestone's file off the board and into a dated
@@ -1319,7 +1357,7 @@ func (s *Store) offBoardDuplicates(onBoard []*Ticket) (problems []string, leftov
 	}
 	filed := s.filedCopies()
 	for _, t := range onBoard {
-		if t.ReadOnly || len(filed[t.ID]) == 0 {
+		if t.RefOnly || len(filed[t.ID]) == 0 {
 			continue // no file here, or nothing filed: there is nothing to be a duplicate of
 		}
 		if slices.ContainsFunc(filed[t.ID], func(f string) bool { return leftBehind(t, f) }) {
@@ -1368,7 +1406,7 @@ func (s *Store) filedCopies() map[string][]string {
 
 // LeftBehind refuses t, read from the board with Load, when its file is a copy
 // left behind beside its filed copy (ErrLeftBehind), and is nil otherwise.
-// Every write meets it through CheckFresh; a command that judges a ticket's
+// Every write meets it; a command that judges a ticket's
 // lane before it writes asks it first, or it judges a copy the board does not
 // show.
 func (s *Store) LeftBehind(t *Ticket) error {
@@ -1386,7 +1424,7 @@ func (s *Store) LeftBehind(t *Ticket) error {
 // one: List leaves such a file off the board, show reads the filed copy, and
 // a write to it is refused.
 func (s *Store) leftBehindAt(t *Ticket) (string, bool) {
-	if t == nil || t.ReadOnly || t.Path == "" {
+	if t == nil || t.RefOnly || t.BehindRef || t.Path == "" {
 		return "", false
 	}
 	for _, f := range s.filedCopies()[t.ID] {
@@ -1605,20 +1643,15 @@ func (s *Store) extra(have map[string]bool) []*Ticket {
 		return nil
 	}
 	for _, t := range out {
-		t.ReadOnly = true
+		t.RefOnly = true
 	}
 	return out
 }
 
 // newest replaces, in place, each ticket whose file is older than its ref with
-// what the ref says, marked BehindRef. A move made in another worktree or by a
-// teammate then shows on this board without a pull; the file stays where it
-// is, and every write — which reads the file, never this — is refused until
-// it is pulled.
-//
-// Only readers come here. Load keeps reading the file, because Archive,
-// Logbook and the move gate check what Load gave them against the ref, and the
-// ref's own state would pass that check and file away the old file.
+// what the ref says, marked BehindRef. A change made in another worktree or by a
+// teammate then shows here at once; the file stays as it is until a write here
+// brings it up.
 func (s *Store) newest(ts []*Ticket) {
 	a, ok := s.Source.(AheadSource)
 	if !ok {
@@ -1633,20 +1666,14 @@ func (s *Store) newest(ts []*Ticket) {
 	}
 }
 
-// Newest is t as a reader should show it: the ref's state when the file t was
-// read from is older than its ref, t itself otherwise.
-func (s *Store) Newest(t *Ticket) *Ticket {
-	ts := []*Ticket{t}
-	s.newest(ts)
-	return ts[0]
-}
-
-// Load reads one ticket in full, resolving an exact ID or unambiguous prefix.
+// Load reads one ticket in full, resolving an exact ID or unambiguous prefix. It
+// is the ticket's newest state, as List shows it: a file here that is older than
+// its ref does not hide what the ref says. Whatever a command judges before it
+// writes is then judged by the state the write is made on.
 func (s *Store) Load(idOrPrefix string) (*Ticket, error) {
-	path, err := s.resolve(idOrPrefix)
+	t, err := s.LoadFile(idOrPrefix)
 	if errors.Is(err, ErrNotFound) {
-		// Not here as a file — but the board may still know it, and showing a
-		// ticket that is one command away is worth more than "not found".
+		// Not here as a file, but the board may still know it.
 		if t, ok := s.fromSource(idOrPrefix); ok {
 			return t, nil
 		}
@@ -1654,6 +1681,25 @@ func (s *Store) Load(idOrPrefix string) (*Ticket, error) {
 	if err != nil {
 		return nil, err
 	}
+	ts := []*Ticket{t}
+	s.newest(ts)
+	// A copy left behind beside its filed copy stays one, whatever the ref says.
+	if ts[0].BehindRef && s.LeftBehind(t) != nil {
+		return t, nil
+	}
+	return ts[0], nil
+}
+
+// LoadFile is Load for the ticket file here as it is, however old.
+func (s *Store) LoadFile(idOrPrefix string) (*Ticket, error) {
+	path, err := s.resolve(idOrPrefix)
+	if err != nil {
+		return nil, err
+	}
+	return loadFile(path)
+}
+
+func loadFile(path string) (*Ticket, error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
@@ -1909,20 +1955,30 @@ func (s *Store) Create(fields map[string]string, lists map[string][]string, body
 // invocations cannot each read the same original and overwrite one another —
 // having a single write path prevents schema drift but does nothing about
 // interleaving, which is a distinct failure mode (STORE-07).
-func (s *Store) Mutate(idOrPrefix string, fn func(*Ticket) error) (*Ticket, error) {
-	path, err := s.resolve(idOrPrefix)
-	if err != nil {
-		if errors.Is(err, ErrNotFound) {
-			// The board may still know this ticket: it is on its ref and has
-			// not been pulled. Saying so is the difference between "your id is
-			// wrong" and "you are one command away".
-			if t, ok := s.fromSource(idOrPrefix); ok {
-				return nil, fmt.Errorf("%s: %w", Handle(t.ID), ErrOnRefOnly)
-			}
+//
+// fn gets the ticket's newest state. Without a file here the change goes onto the
+// ref and no file is made; a file that is older than the ref is brought up with
+// it. A fetch can move the ref in between without the lock, and then fn runs
+// again on the state that is there now.
+func (s *Store) Mutate(idOrPrefix string, fn func(*Ticket) error) (t *Ticket, err error) {
+	for range 5 {
+		if t, err = s.mutate(idOrPrefix, fn); !errors.Is(err, ErrMoved) {
+			break
 		}
+	}
+	return t, err
+}
+
+func (s *Store) mutate(idOrPrefix string, fn func(*Ticket) error) (*Ticket, error) {
+	path, err := s.resolve(idOrPrefix)
+	var id string
+	if err == nil {
+		id = IDFromFilename(filepath.Base(path))
+	} else if t, ok := s.fromSource(idOrPrefix); ok && errors.Is(err, ErrNotFound) {
+		id = t.ID
+	} else {
 		return nil, err
 	}
-	id := IDFromFilename(filepath.Base(path))
 
 	unlock, err := s.LockTicket(id)
 	if err != nil {
@@ -1930,25 +1986,29 @@ func (s *Store) Mutate(idOrPrefix string, fn func(*Ticket) error) (*Ticket, erro
 	}
 	defer unlock()
 
-	// Re-read inside the lock: the file may have changed between resolve and
+	// Read inside the lock: the ticket may have changed between resolve and
 	// acquiring the lock.
-	raw, err := os.ReadFile(path)
+	var file *Ticket
+	if path != "" {
+		if file, err = loadFile(path); err != nil {
+			return nil, err
+		}
+		if err := s.LeftBehind(file); err != nil {
+			return nil, err
+		}
+		id = file.ID
+	}
+	t, err := s.writeBase(id, file)
 	if err != nil {
 		return nil, err
 	}
-	d, err := ParseDoc(raw)
-	if err != nil {
-		return nil, err
+	behind := t != nil && file != nil
+	if t == nil {
+		if t = file; t == nil {
+			return nil, fmt.Errorf("%w: %s", ErrNotFound, idOrPrefix)
+		}
 	}
-	t, err := Decode(d, path)
-	if err != nil {
-		return nil, err
-	}
-	// Checked against the bytes just read under the lock, before fn changes
-	// anything: after Touch the file would always look newest.
-	if err := s.CheckFresh(t); err != nil {
-		return nil, err
-	}
+	raw := t.doc.Bytes()
 	from := t.Status
 	before, _, _ := t.doc.Scalar(FieldAssignee)
 	if err := fn(t); err != nil {
@@ -1986,12 +2046,26 @@ func (s *Store) Mutate(idOrPrefix string, fn func(*Ticket) error) (*Ticket, erro
 	if err := TouchBy(t.doc, s.Actor); err != nil {
 		return nil, err
 	}
-	if err := WriteAtomic(path, t.doc.Bytes()); err != nil {
-		return nil, err
-	}
 	out, err := Decode(t.doc, path)
 	if err != nil {
 		return nil, err
+	}
+	var unsent error
+	if file == nil {
+		out.RefOnly = true
+		unsent = s.Recorder.(RefStore).RecordRef(id, t.doc.Bytes())
+		if unsent != nil && !errors.Is(unsent, ErrNotRecorded) {
+			return nil, unsent
+		}
+	} else {
+		if behind {
+			if err := s.Recorder.(RefStore).Replacing(file); err != nil {
+				return nil, err
+			}
+		}
+		if err := WriteAtomic(path, t.doc.Bytes()); err != nil {
+			return nil, err
+		}
 	}
 	// Recorded inside the lock, and only after the file is on disk: the queued
 	// bytes are then exactly the bytes a reader of this repository sees, and no
@@ -1999,6 +2073,9 @@ func (s *Store) Mutate(idOrPrefix string, fn func(*Ticket) error) (*Ticket, erro
 	// older state on top of a newer one.
 	if r, ok := s.Recorder.(LaneRecorder); ok && out.Status != from {
 		r.RecordLane(out, from)
+	}
+	if file == nil {
+		return out, unsent
 	}
 	return out, s.record(id, t.doc.Bytes())
 }

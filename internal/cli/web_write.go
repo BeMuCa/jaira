@@ -148,7 +148,7 @@ func (w *webSource) SetAssignee(id, assignee, was string) (web.Sending, error) {
 		return set(t)
 	}
 	t, err := w.s.Load(id)
-	onRef := err == nil && t.ReadOnly
+	onRef := err == nil && t.RefOnly
 	if err == nil && !onRef {
 		if t, err = w.s.Mutate(t.ID, change); err == nil {
 			t, err = w.s.Mutate(t.ID, refreshReady)

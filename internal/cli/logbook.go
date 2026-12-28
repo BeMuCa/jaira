@@ -133,7 +133,7 @@ func logbookAll(s *ticket.Store, w, errw io.Writer) error {
 		return fail(ExitValidation, "not_terminal", "this board has no terminal lane, so nothing can be finished into the logbook")
 	}
 	var skipped string
-	filed, kept, err := s.FileLane(terminal.ID, logbookFolder(), func(t *ticket.Ticket) error {
+	filed, kept, err := s.FileLane(terminal.ID, logbookFolder(), "", func(t *ticket.Ticket) error {
 		_, err := s.StampCommits(t, env.DeriveCommits)
 		return err
 	})

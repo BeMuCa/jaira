@@ -197,7 +197,7 @@ func TestFileLaneSkipsWhatItCannotFileAndFilesTheRest(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	out, _, err := s.FileLane("done", "bc-20260904", nil)
+	out, _, err := s.FileLane("done", "bc-20260904", "", nil)
 	if err == nil {
 		t.Fatal("a sweep with a broken ticket and a collision reported no problem")
 	}
@@ -241,7 +241,7 @@ func TestFileLaneLeavesRefOnlyTicketsWhereTheyAre(t *testing.T) {
 		UpdatedAt: stamp,
 	}}}
 
-	out, _, err := s.FileLane("done", "bc-20260904", nil)
+	out, _, err := s.FileLane("done", "bc-20260904", "", nil)
 	if err != nil {
 		t.Fatalf("a ref-only ticket in the lane made the cut report a problem: %v", err)
 	}

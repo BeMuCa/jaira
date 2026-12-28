@@ -2,7 +2,6 @@ package cli
 
 import (
 	"encoding/json"
-	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -64,39 +63,51 @@ func staleOnDisk(t *testing.T) (clone, h, path, sha string) {
 	return clone, h, path, sha
 }
 
-// The accident itself: move read the stale file, --force overrode the gate's
-// refusals that were all symptoms of it, and the old state went onto the ref.
-// Now the move is refused before the gate, with both states named, and the ref
-// is where it was.
-func TestMoveRefusesAFileOlderThanItsRefEvenWithForce(t *testing.T) {
-	clone, h, path, sha := staleOnDisk(t)
-	before, _ := os.ReadFile(path)
-
-	out, err := runCLI(t, clone, "move", h, "--to", "done", "--force")
-	if !errors.Is(err, ticket.ErrStale) {
-		t.Fatalf("move --force on a stale file was not refused as stale: %v\n%s", err, out)
+// onRef is what the ticket's ref holds here, sent or not.
+func onRef(t *testing.T, clone, path string) string {
+	t.Helper()
+	flushRefs()
+	b, _, err := (&gitref.Repo{Dir: clone}).Read(ticket.IDFromFilename(filepath.Base(path)))
+	if err != nil {
+		t.Fatal(err)
 	}
-	msg := err.Error()
-	for _, want := range []string{"file: backlog, updated 2026-09-10 08:00 UTC", "ref:  todo", "jaira pull " + h} {
-		if !strings.Contains(msg, want) {
-			t.Errorf("the refusal does not say %q:\n%s", want, msg)
-		}
-	}
-	id := ticket.IDFromFilename(filepath.Base(path))
-	if got, _ := (&gitref.Repo{Dir: clone}).SHA(id); got != sha {
-		t.Errorf("the ref moved: %s, was %s", got, sha)
-	}
-	if after, _ := os.ReadFile(path); string(after) != string(before) {
-		t.Error("the refused move changed the file")
-	}
+	return string(b)
 }
 
-// Every write reads the file and puts it on the ref, so a note is refused the
-// same way — the move is only where it was noticed.
-func TestANoteOnAStaleFileIsRefusedToo(t *testing.T) {
-	clone, h, _, _ := staleOnDisk(t)
-	if _, err := runCLI(t, clone, "note", h, "lost"); !errors.Is(err, ticket.ErrStale) {
-		t.Fatalf("a note on a stale file was not refused as stale: %v", err)
+// The accident itself: a write read the old file, and the old state went onto
+// the ref, over the lanes and notes made since. Every write starts from the
+// ref's state now, brings the file up to it, and keeps what only the file had.
+func TestAWriteOnAnOldFileStartsFromItsRef(t *testing.T) {
+	for name, c := range map[string]struct {
+		args []string
+		want string
+	}{
+		"move":  {[]string{"move", "ID", "--to", "done", "--force"}, "\nstatus: done\n"},
+		"note":  {[]string{"note", "ID", "after it"}, "after it"},
+		"set":   {[]string{"set", "ID", "goal=after it"}, "\ngoal: after it\n"},
+		"dod":   {[]string{"dod", "ID", "--add", "after it"}, "- [ ] after it"},
+		"claim": {[]string{"claim", "ID"}, "\nclaimed-by: "},
+	} {
+		t.Run(name, func(t *testing.T) {
+			clone, h, path, _ := staleOnDisk(t)
+			c.args[1] = h
+			told := stderrOf(t, func() { mustCLI(t, clone, c.args...) })
+			ref := onRef(t, clone, path)
+			for _, want := range []string{c.want, "the review found nothing"} {
+				if !strings.Contains(ref, want) {
+					t.Errorf("the ref does not hold %q:\n%s", want, ref)
+				}
+			}
+			if strings.Contains(ref, "\nstatus: backlog\n") {
+				t.Errorf("the old lane is back on the ref:\n%s", ref)
+			}
+			if file, err := os.ReadFile(path); err != nil || string(file) != ref {
+				t.Errorf("the file was not brought up to the ref: %v\n%s", err, file)
+			}
+			if !strings.Contains(told, "your file is kept in ") {
+				t.Errorf("the replaced file is not named: %q", told)
+			}
+		})
 	}
 }
 
@@ -136,10 +147,9 @@ func TestPullBringsAStaleFileUpToItsRef(t *testing.T) {
 
 // K6BGB0: a file older than its ref used to show the file's lane everywhere a
 // person looks, so a ticket moved on in another worktree sat in its old lane
-// here. list and show now give the ref's state and say the file is behind;
-// a write still reads the file and is refused, and the ref does not move.
+// here. list and show give the ref's state, and ask nobody to pull it.
 func TestListAndShowGiveTheRefStateOfAFileBehindIt(t *testing.T) {
-	clone, h, path, sha := staleOnDisk(t)
+	clone, h, path, _ := staleOnDisk(t)
 	id := ticket.IDFromFilename(filepath.Base(path))
 
 	out, err := runCLI(t, clone, "list", "--json")
@@ -159,8 +169,8 @@ func TestListAndShowGiveTheRefStateOfAFileBehindIt(t *testing.T) {
 	if row == nil || row["status"] != "todo" || row["behind-ref"] != true {
 		t.Errorf("list --json does not give the ref's lane, marked behind: %v", row)
 	}
-	if out, _ := runCLI(t, clone, "list"); !strings.Contains(out, "[behind ref: pull it]") {
-		t.Errorf("list does not mark the row:\n%s", out)
+	if out, _ := runCLI(t, clone, "list"); strings.Contains(out, "pull") || strings.Contains(out, "behind") {
+		t.Errorf("list still marks the row:\n%s", out)
 	}
 
 	out, err = runCLI(t, clone, "show", h, "--json")
@@ -174,20 +184,8 @@ func TestListAndShowGiveTheRefStateOfAFileBehindIt(t *testing.T) {
 	if shown["status"] != "todo" || shown["behind-ref"] != true || shown["path"] != path {
 		t.Errorf("show --json: status %v, behind-ref %v, path %v", shown["status"], shown["behind-ref"], shown["path"])
 	}
-	if out, _ := runCLI(t, clone, "show", h); !strings.Contains(out, "jaira pull "+h) {
-		t.Errorf("show does not say the file is behind:\n%s", out)
-	}
-
-	// The write side: what the reader shows is never what a write starts from.
-	before, _ := os.ReadFile(path)
-	if _, err := runCLI(t, clone, "move", h, "--to", "pre-process"); !errors.Is(err, ticket.ErrStale) {
-		t.Fatalf("a move on a file behind its ref was not refused as stale: %v", err)
-	}
-	if got, _ := (&gitref.Repo{Dir: clone}).SHA(id); got != sha {
-		t.Errorf("the ref moved: %s, was %s", got, sha)
-	}
-	if after, _ := os.ReadFile(path); string(after) != string(before) {
-		t.Error("the refused move changed the file")
+	if out, _ := runCLI(t, clone, "show", h); strings.Contains(out, "jaira pull") || strings.Contains(out, "behind") {
+		t.Errorf("show still asks for a pull:\n%s", out)
 	}
 
 	// Pulled up, the file is the newest state and the mark goes.
@@ -202,7 +200,7 @@ func TestListAndShowGiveTheRefStateOfAFileBehindIt(t *testing.T) {
 // K6BGB0: the stamp has second resolution, so a pull here and a move in
 // another worktree within one second carry the same updated-at. That tie read
 // as current: the board kept the old lane and the next note here put the old
-// state back on the ref, silently. On a tie the ref's history decides — the
+// state back on the ref. On a tie the ref's history decides — the
 // file holds a state the ref has carried before, so it is behind.
 func TestAFileBehindItsRefWithinTheSameSecondIsStillBehind(t *testing.T) {
 	t.Setenv("JAIRA_USER", "ada")
@@ -230,24 +228,15 @@ func TestAFileBehindItsRefWithinTheSameSecondIsStillBehind(t *testing.T) {
 	if moved == string(old) {
 		t.Fatalf("no status line to move:\n%s", old)
 	}
-	sha, err := repo.Write(tk.ID, []byte(moved), lease)
-	if err != nil {
+	if _, err := repo.Write(tk.ID, []byte(moved), lease); err != nil {
 		t.Fatal(err)
 	}
 
 	if out, _ := runCLI(t, clone, "show", h, "--json"); !strings.Contains(out, `"behind-ref": true`) || !strings.Contains(out, `"status": "todo"`) {
 		t.Errorf("show does not give the ref's state of a file behind it in the same second:\n%s", out)
 	}
-	if _, err := runCLI(t, clone, "note", h, "lost"); !errors.Is(err, ticket.ErrStale) {
-		t.Fatalf("a note on a file behind its ref in the same second was not refused as stale: %v", err)
-	}
-	if got, _ := repo.SHA(tk.ID); got != sha {
-		t.Errorf("the ref moved: %s, was %s", got, sha)
-	}
-	if out, err := runCLI(t, clone, "pull", h); err != nil || !strings.Contains(out, "was behind its ref") {
-		t.Fatalf("pull did not bring the file up: %v\n%s", err, out)
-	}
-	if out, err := runCLI(t, clone, "note", h, "after the pull"); err != nil {
-		t.Fatalf("a note after the pull was refused: %v\n%s", err, out)
+	mustCLI(t, clone, "note", h, "on top")
+	if ref := onRef(t, clone, tk.Path); !strings.Contains(ref, "\nstatus: todo\n") || !strings.Contains(ref, "on top") {
+		t.Errorf("the note was not made on the ref's state:\n%s", ref)
 	}
 }

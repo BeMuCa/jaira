@@ -9,6 +9,7 @@
 package tui
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"os"
@@ -439,6 +440,7 @@ type column struct {
 // single keystroke, so the notice asks a second time before it writes.
 type pendingMove struct {
 	ticketID string
+	shown    *ticket.Ticket // the state the gate refused
 	target   *lane.Lane
 	actor    string // who the gate was asked on behalf of, and who claims
 	claiming bool
@@ -472,6 +474,7 @@ func New(s *ticket.Store) (*Model, error) {
 	// Queued, not sent: nothing in the update loop may wait for a network, so
 	// the board files the write and a command with a route sends it.
 	m.refSync = newSyncer(s, m.me)
+	m.refSync.Kept = m.keptFile
 	s.Recorder = m.refSync
 	// The board lists every 2 seconds, so it is the one reader worth a cache of
 	// decoded tickets; the CLI is one-shot and never asks for it.
@@ -507,6 +510,7 @@ func (m *Model) switchBoard(root string) tea.Cmd {
 	// Mutations from the board record who made them, the same as the CLI's.
 	m.refreshPeople()
 	m.refSync = newSyncer(s, m.me)
+	m.refSync.Kept = m.keptFile
 	s.Recorder = m.refSync
 	s.EnableCache()
 	m.fullAt = time.Now()
@@ -1183,7 +1187,7 @@ func (m *Model) readyToFile() int {
 	}
 	n := 0
 	for _, t := range m.tickets {
-		if t.Status == terminal.ID && !t.ReadOnly {
+		if t.Status == terminal.ID && !t.RefOnly {
 			n++
 		}
 	}
@@ -1195,6 +1199,12 @@ func (m *Model) readyToFile() int {
 
 // flash puts a line on the board without taking the screen.
 func (m *Model) flash(msg string) { m.flashMsg, m.flashAt = msg, time.Now() }
+
+// keptFile names where a file that a write brought up to its ref was put aside,
+// because it held something the ref never had.
+func (m *Model) keptFile(id, path string) {
+	m.flash("the file of " + ticket.Handle(id) + " was older than its ref and held something of its own: kept in " + path)
+}
 
 // flashTwins says, once per set of twins, that two milestones share a name and
 // how to end it. The same twins found again on the next reload stay quiet.
@@ -1361,14 +1371,17 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, waitForChange(m.watch)
 
 	case editorDoneMsg:
-		defer os.RemoveAll(msg.dir)
 		if msg.err != nil {
+			os.RemoveAll(msg.dir)
 			m.notify(msg.err.Error(), true)
 			return m, nil
 		}
-		if err := m.applyExternalEdit(msg.id, msg.path); err != nil {
-			m.notify(err.Error(), true)
+		if err := m.applyExternalEdit(msg.id, msg.path, msg.body); err != nil {
+			// It is the only copy of what was typed.
+			m.notify(err.Error()+"\n\nYour text is kept in "+msg.path, true)
+			return m, nil
 		}
+		os.RemoveAll(msg.dir)
 		return m, nil
 
 	case diffOpenedMsg:
@@ -2407,7 +2420,44 @@ func (m *Model) applyMove() {
 		m.mode = m.returnTo
 		return
 	}
+	if m.unseen(t) {
+		return
+	}
 	m.moveTo(t.ID, m.lanes.Lanes[m.moveTarget], "")
+}
+
+// unseen refuses to act on t when the ticket has been written since t was put on
+// the screen, in another worktree or by a teammate: a write lands on the newest
+// state, and what a person decides here holds for the one they looked at. The
+// screen shows the new state afterwards, and the key works on that.
+func (m *Model) unseen(t *ticket.Ticket) bool {
+	if m.detail != nil && m.detail.ID == t.ID && (m.mode == modeDetail || m.returnTo == modeDetail) {
+		t = m.detail
+	}
+	now, err := m.store.Load(t.ID)
+	if err != nil {
+		m.notify(err.Error(), true)
+		return true
+	}
+	if t.Doc() == nil || bytes.Equal(now.Doc().Bytes(), t.Doc().Bytes()) {
+		return false
+	}
+	m.pending = nil
+	switch m.mode {
+	case modeDelete:
+		m.mode = modeDetail
+	case modeMove, modeReject, modeMessage:
+		m.mode = m.returnTo
+	}
+	if m.detail != nil && m.detail.ID == t.ID {
+		m.detail = now
+	}
+	why := ticket.Handle(t.ID) + " was changed while you looked at it, and is in " + now.Status + " now; nothing was done. Look at it again."
+	if err := m.reload(); err != nil {
+		why += "\n\n" + err.Error()
+	}
+	m.notify(why, true)
+	return true
 }
 
 // confirmSendBack carries out the send-back the prompt was opened for — that
@@ -2478,6 +2528,7 @@ func (m *Model) moveTo(id string, target *lane.Lane, why string) {
 	if len(vs) > 0 {
 		m.pending = &pendingMove{
 			ticketID: full.ID,
+			shown:    full,
 			target:   target,
 			actor:    me,
 			claiming: claiming,
@@ -2566,6 +2617,9 @@ func (m *Model) armForce() {
 func (m *Model) forceMove() {
 	p := m.pending
 	m.pending = nil
+	if m.unseen(p.shown) {
+		return
+	}
 	res, err := move.Move(m.store, m.gateEnv(), p.ticketID, move.Request{
 		To: p.target.ID, Actor: p.actor, ActorAliases: identity.Aliases(m.store.Root),
 		Force: true, ByPerson: true, ClaimOnPull: true, Note: p.note, Folder: m.settleFolder(), Prepare: m.settlePrepare(),
@@ -2739,6 +2793,9 @@ func (m *Model) confirmDelete() {
 		m.notify(fmt.Sprintf("That is not %s. Nothing was deleted.", handle), true)
 		return
 	}
+	if m.unseen(t) {
+		return
+	}
 	path, err := m.store.Delete(t.ID)
 	if err != nil {
 		m.mode = modeDetail
@@ -2751,8 +2808,11 @@ func (m *Model) confirmDelete() {
 		m.notify(err.Error(), true)
 		return
 	}
-	m.notify(fmt.Sprintf("Deleted %s.\n\n%s is gone; there is no restore for this one.",
-		handle, filepath.Base(path)), false)
+	gone := handle
+	if path != "" {
+		gone = filepath.Base(path)
+	}
+	m.notify(fmt.Sprintf("Deleted %s.\n\n%s is gone; there is no restore for this one.", handle, gone), false)
 }
 
 // archiveSelected takes a ticket off the board.
@@ -2764,6 +2824,9 @@ func (m *Model) confirmDelete() {
 func (m *Model) archiveSelected() {
 	t := m.selected()
 	if t == nil || m.refuseLogged(t) {
+		return
+	}
+	if m.unseen(t) {
 		return
 	}
 	dst, err := m.store.Archive(t.ID)
@@ -2809,7 +2872,10 @@ func (m *Model) confirmReject() tea.Cmd {
 		return nil
 	}
 	m.input, m.rejecting = "", nil
-	if t.ReadOnly {
+	if m.unseen(t) {
+		return nil
+	}
+	if t.RefOnly {
 		return m.rejectOnRef(t, why)
 	}
 	// Stamped before the ticket leaves the board, as 'jaira reject' does:

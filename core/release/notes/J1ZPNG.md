@@ -1,0 +1,7 @@
+- Stop typing `jaira pull` before a write: `note`, `move`, `dod`, `set` and `claim` work on every ticket from any checkout, write it onto its ref and leave no file behind; pull a ticket only to take it over.
+- ! Expect a write on an old ticket file to go through instead of being refused: it is made on the newest state of the ref and brings the file up to it; when the file held something the ref never had, stderr says where that file is kept.
+- Look for `[pull it]` and `[behind ref: pull it]` no longer: the board, `jaira list`, `jaira show` and `jaira web` show the newest state without a mark, and `/api` of `jaira web` no longer has `behind_ref`; the JSON fields `on-ref-only` and `behind-ref` of the CLI stay.
+- Archive, file into the logbook or delete a ticket without a file here too: the state that goes is the one `jaira show` prints.
+- Read stderr after `jaira claim`: on a ticket assigned to somebody else it says whose it is, `--json` has `assigned_to`, and the assignee stays; `jaira take <id>` takes the ticket over.
+- Check for the error reason `rejected` instead of `on_ref_only` in scripts: a write on a ticket rejected on its ref is refused with it, and `on_ref_only` is gone.
+- Save again when the board says somebody else changed a ticket while you typed or looked at it: nothing was written, what you typed is still there, and the screen shows the new state.
