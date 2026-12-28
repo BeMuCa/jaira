@@ -1,7 +1,7 @@
 ---
 id: 01M5GFAV1C3DV9NWZFXC4G07X9
 title: "Boards wie Lanes behandeln: von Hand anlegen, Lanes waehlen, beschreiben, teilen und global speichern"
-status: testing
+status: in-progress
 ready: true
 creator: berkc
 assignee: berkc
@@ -39,10 +39,10 @@ review-check: |-
   4. quit with esc and q, then run /tmp/j4g boards types - quick is listed with the source catalogue
   5. run /tmp/j4g boards publish quick && /tmp/j4g boards shared - quick is listed with its lanes and its path
   6. run sed -i '2i max-rounds: zero' .jaira/lanes/review.md && /tmp/j4g boards create broken --lanes backlog,review,done --description x - it must refuse and name review.md; at 5d2279a41 it wrongly creates the board
-round: 9
-back-from: review
+round: 10
+back-from: testing
 back-by: lane
-back-count: 2
+back-count: 1
 executed-by: opus-5-6
 hunt-verdict: "pass: bughunt done at c52ba8a13, 1 change edge (a cut double-width name can hide the cursor), 0 blockers; the only change since is a Windows branch around one chmod"
 review-verdict-gaps: |-
