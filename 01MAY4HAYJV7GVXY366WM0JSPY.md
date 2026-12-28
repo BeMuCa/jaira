@@ -20,15 +20,15 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T10:53:28Z
-updated-at: 2026-12-28T13:12:19Z
+updated-at: 2026-12-28T13:12:22Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
 claimed-by: H96YNB-3766661
 claimed-at: 2026-12-28T10:54:43Z
-outcome-what: "bench/ holds the board benchmark: start project, sets TINY, SD and SD2, hidden checks, references, arms A0 and B1 to B6, harness, results, and README, GRADING and RESULTS in English. Program paths come from harness/env.sh. The harness survives stops and cut-off runs without wrong numbers. docs/LANE-EVAL.md says how the two relate."
+outcome-what: "bench/ holds the board benchmark: start project, sets TINY, SD and SD2, hidden checks, references, arms A0 and B1 to B6, harness, results, and README, GRADING and RESULTS in English. Program paths come from harness/env.sh. Stopped, hanging and cut-off runs give no wrong numbers. docs/LANE-EVAL.md says how the two relate."
 outcome-why: "The benchmark lay on one computer without a remote, so no colleague could run or compare a board."
-outcome-resolves: "DoD 1 to 6, each with its proof; checked from a fresh clone. The 13 findings of the first hunt are closed. Checked: concurrency (two queues on one cell), error paths (stop, kill, hang, missing programs), unusual input (names with spaces, links, unknown arms), permissions (what the login folder exposes)."
+outcome-resolves: "DoD 1 to 6, each with its proof; checked from a fresh clone. The 21 findings of two hunts are closed. Checked: concurrency (two queues, a step left behind), error paths (stop, kill, hang, output gone, missing programs), unusual input (queue lines, names with spaces, links), permissions (what the login folder exposes)."
 executed-by: opus-5-6 medium
 review-summary: none
 review-gaps: "Round 2 read the hunt's fixes: brief.py lost its second place to look for hidden.json, an rm the sandbox did not need is gone; nothing else to remove. Left: the check counting stands in collect.py, report.py and brief.py, one line each, because the scripts share no module"
