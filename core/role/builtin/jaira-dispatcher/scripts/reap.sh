@@ -183,7 +183,12 @@ fi
 # and snapshot when they are due — and the next run would skip with nobody
 # reaping. A subshell and not '{ ...; } 9>&-': there bash saves fd 9 in a copy,
 # which bash 3.2, the one macOS ships, hands to every program it starts.
+# In the background, so that a signal ends it together with this shell, see
+# 'wait' at its end.
 (
+# $$ is the shell with the lock. A KILL ends that one alone, and the next run
+# may be at work already: asked before every step that takes something away.
+locked() { kill -0 $$ 2>/dev/null || exit 1; }
 # A herdr that does not answer cannot tell a closed tab from an open one; read
 # as closed, it would cost the worktree and the record of a tab still open.
 herdr_up=""; "$herdr" tab list >/dev/null 2>&1 && herdr_up=1
@@ -246,6 +251,7 @@ hget() {
 # forge: a parked tab is closed whether or not a pull request exists.
 for f in "$panes"/*; do
   [ -f "$f" ] || continue
+  locked
   ask_for "$(field pane "$f")" || continue
   if ! grep -q '^parked=' "$f"; then
     # One that waits for an answer; asked=gone is a tab already closed.
@@ -733,9 +739,7 @@ scratch_used() {
 }
 
 for t in $tickets; do
-  # $$ is the shell with the lock: killed, it has let go of it, and the next
-  # run may be at work already.
-  kill -0 $$ 2>/dev/null || exit 1
+  locked
   scan_ticket "$t"
 
   if [ -n "$prwhy" ]; then
@@ -915,6 +919,7 @@ for t in $tickets; do
       echo "kept $t: teardown failed: $teardown $w $s $o $r (timed out after ${tsecs}s)"; failed=1; break
     else echo "kept $t: teardown failed: $teardown $w $s $o $r (exit $rc)"; failed=1; break; fi
   done
+  locked
   [ -z "$failed" ] || continue
 
   # Only the worktree knows its branch, and a round can stop between removing
@@ -995,10 +1000,15 @@ for t in $tickets; do
   # failed, where a record gone first left the worktree standing for good.
   [ -n "$dry$failed" ] || rm -f "${gone[@]+"${gone[@]}"}"
 done
-) 9>&-
-# set -e does not see a failed subshell in bash 3.2; '||' on it would switch
-# set -e off inside.
-rc=$?; [ "$rc" = 0 ] || exit "$rc"
+) 9>&- &
+body=$!
+# 'wait' returns for a signal at once, where a foreground child would hold it
+# up. The rest of the run ends first, then the lock goes with this shell, which
+# exits with 128 + the signal, as 'wait' says it.
+trap 'kill "$body" 2>/dev/null || true; wait "$body" 2>/dev/null || true' HUP INT TERM
+rc=0; wait "$body" || rc=$?
+trap - HUP INT TERM
+[ "$rc" = 0 ] || exit "$rc"
 [ -n "$dry" ] || exec 9>&-
 elsewhere
 exit 0

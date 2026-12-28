@@ -395,12 +395,13 @@ func TestReapLetsGoOfItsLockHoweverItEnds(t *testing.T) {
 	}
 	for _, c := range []struct {
 		name, env string
-		hangs     bool // the program does not come back, and the run gets a TERM
+		signal    os.Signal // the program does not come back, and the run gets this
 		code      int
 	}{
 		{name: "done"},
 		{name: "error", env: "JAIRA_TEARDOWN_TIMEOUT=x", code: 2},
-		{name: "terminated", hangs: true, code: -1},
+		{name: "terminated", signal: syscall.SIGTERM, code: 143},
+		{name: "killed", signal: syscall.SIGKILL, code: -1},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -411,7 +412,7 @@ func TestReapLetsGoOfItsLockHoweverItEnds(t *testing.T) {
 			dir := t.TempDir()
 			pid := filepath.Join(dir, "pid")
 			name, when, then := "herdr", "tab list", ""
-			if c.hangs {
+			if c.signal != nil {
 				name, when, then = "gh", "pr list", "wait; exit 1"
 			}
 			stub := filepath.Join(dir, name)
@@ -435,8 +436,8 @@ exec "`+filepath.Join(bin, name)+`" "$@"
 			if c.env != "" {
 				cmd.Env = append(cmd.Env, c.env)
 			}
-			// Read to its end below, so that what a terminated run still
-			// had going is gone before its directories are.
+			// Its end is the end of every shell of the run: waited for below,
+			// so that nothing works on in directories that are being removed.
 			out, w, err := os.Pipe()
 			if err != nil {
 				t.Fatal(err)
@@ -446,6 +447,8 @@ exec "`+filepath.Join(bin, name)+`" "$@"
 				t.Fatal(err)
 			}
 			_ = w.Close()
+			silent := make(chan struct{})
+			go func() { _, _ = io.Copy(io.Discard, out); close(silent) }()
 			ended := make(chan struct{})
 			go func() { _ = cmd.Wait(); close(ended) }()
 			t.Cleanup(func() {
@@ -454,10 +457,10 @@ exec "`+filepath.Join(bin, name)+`" "$@"
 				if b, err := os.ReadFile(pid); err == nil {
 					_ = exec.Command("kill", strings.TrimSpace(string(b))).Run()
 				}
-				_, _ = io.Copy(io.Discard, out)
+				<-silent
 				_ = out.Close()
 			})
-			if c.hangs {
+			if c.signal != nil {
 				for i := 0; ; i++ {
 					if _, err := os.Stat(pid); err == nil {
 						break
@@ -467,11 +470,20 @@ exec "`+filepath.Join(bin, name)+`" "$@"
 					}
 					time.Sleep(100 * time.Millisecond)
 				}
-				_ = cmd.Process.Signal(syscall.SIGTERM)
+				_ = cmd.Process.Signal(c.signal)
 			}
 			<-ended
 			if got := cmd.ProcessState.ExitCode(); got != c.code {
 				t.Errorf("exit %d, want %d", got, c.code)
+			}
+			// Without the lock no part of the run may work on. Only a KILL
+			// cannot be passed on; reap.sh looks for that itself.
+			if c.signal != syscall.SIGKILL {
+				select {
+				case <-silent:
+				case <-time.After(30 * time.Second):
+					t.Error("reap.sh is gone and a part of it works on without the lock")
+				}
 			}
 			b, err := os.ReadFile(pid)
 			if err != nil {
