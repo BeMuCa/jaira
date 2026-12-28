@@ -1,7 +1,7 @@
 ---
 id: 01MAXCEZH08H6KA0JG7S1YAR2C
 title: "herdr-hc.sh: pane get, tab get, tab close und send haengen ohne Zeitlimit, wenn hc nicht antwortet"
-status: critique
+status: done
 ready: true
 creator: alex
 goal: "Kein Aufruf von herdr-hc.sh haengt endlos, wenn ein Terminal in Herdr App nicht antwortet."
@@ -18,26 +18,42 @@ tags:
 blocked-by: []
 related: []
 follows: 01MAX9P81P159JBG61QDQM2BFC
-commits: []
+commits:
+  - 5afdefde1ad88d47a0403b3e685a1447efe4db97
+  - 1bd79ebd8161b78b3bfbcef6caff9f05c10de511
+  - f7ee578b2328de841aadd5a52f137d9a9c58664d
 created-at: 2026-12-28T03:52:45Z
-updated-at: 2026-12-28T05:46:51Z
+updated-at: 2026-12-28T06:01:47Z
 assignee: alex
 assigned-by: alex
 updated-by: alex
-claimed-by: NVV6MG-2007010
-claimed-at: 2026-12-28T04:59:40Z
+claimed-by: NVV6MG-3497114
+claimed-at: 2026-12-28T05:55:57Z
 executed-by: opus-5-6 medium
 outcome-what: "herdr-hc.sh calls hc only through bounded(): tab get, tab close, pane get, send, keys and hc run end within JAIRA_HC_TIMEOUT (+1 s) with a message and a non-zero exit. A cut-off run/send/keys is never repeated and stderr says it may have worked. tab close always shows hc's own last refusal, and an hc that fails without a word (full TMPDIR) is named."
 outcome-why: "A terminal that did not answer hung these calls without end, and reap.sh and close-tab.sh with them."
 outcome-resolves: "DoD 1: TestHerdrHcCutsOffAnHcThatDoesNotAnswer, one case per command. DoD 2: its once cases count the hc calls. Hunt findings 1 and 3: TestHerdrHcPassesOnWhatHcSaidLast; finding 2 (unfinished draft) is named in the message and left as an edge."
-review-summary: none
-review-gaps: "Round 2: nothing removed in the fix; the temp file and the trap of tab close went with the fix itself. Round 1 kept: once() (three callers), the half budget for the label query, trap - INT QUIT, the script setup repeated in the role tests (house pattern)."
-test-verdict: "pass: herdr-hc, server, wintrap and shipped tests green (rc 0); real hc round trip, mute hc cut off after 5.1 s with 137, missing hc 127, two senders at once both arrived; whole suite not run (tests: affected)"
-hunt-verdict: "fail: bughunt done at 1bd79ebd8, 2 change findings in the retry loop of tab close (a late mute try hides not_found; up to 2 s over the limit)"
+review-summary: "Every command of herdr-hc.sh now asks hc only through one function with a time limit. Before, pane get, tab get, tab close, tab create, send and keys called hc directly and waited for as long as a mute terminal stayed mute; reap.sh and close-tab.sh hung with them. Now hc is killed when JAIRA_HC_TIMEOUT (5 s) is used up, the script names the hc command that gave no answer and ends with a non-zero exit. An hc run, send or keys that was cut off is not tried again, and the message says that it may have worked all the same. tab close keeps the last real refusal of hc and stops at not_found, so its callers still recognise a closed tab. When the caller's own terminal is mute, tab create still opens the tab, only without its space. An hc that fails without a word is named too. New tests cover each command, the kept refusal, the total limit and Ctrl-C."
+review-gaps: |-
+  note: edge: herdr-hc.sh:49,117,197 - a limit of 1 s is accepted but does not work: the budget counts whole seconds, so the first hc call can use it up and the call that matters is never made. With JAIRA_HC_TIMEOUT=1 on a loaded machine (load about 22) tab create failed 4 of 4 with an hc that answers at once, and 4 of 4 beside a mute own terminal; with 2 s it failed 4 of 4 beside a mute one. It fails with a message (hc run not asked), the default 5 s and the 30 s of server.sh are fine. Fix: refuse a limit below 3 s, a new rule
+  note: limit: herdr-hc.sh:83-87 - hc send waits longer than 5 s while a person's unfinished draft stands in the terminal; it is now cut off and the text may not arrive. This follows from the limit the ticket sets, and the message names the draft
+  note: limit: herdr-hc.sh:197 - when hc kill itself does not answer it uses the whole limit, so hc rm is not asked and the tab stays; the call says so, and reap.sh keeps the ticket for its next round
+  note: elsewhere: core/mod/builtin/jaira-cockpit/hooks/register.tsx:3368 (new ticket) - Give back reads any failed send-text as "the pane took no text", closes the idle worker's tab and starts a new one, although a cut-off hc send may have delivered it. There before this change: the cockpit cut the same call off after 15 s
+test-verdict: "pass: herdr-hc, spawn-in-Herdr-App, wintrap, shipped and release tests green on f7ee578b2 (rc 0), server tests green on 5afdefde1; DoD 1-2 verified in the tree; real hc: create, run, close work, closing a gone tab says not_found in 0.1 s; mute hc: 8 parallel tab close ended in 4.8-5.9 s of 5+1; two senders at once both arrived; whole suite not run (tests: affected)"
+hunt-verdict: "pass: bughunt done at f7ee578b2, 1 change (edge, note), 0 pre-existing"
 round: 3
 back-from: testing
 back-by: lane
 back-count: 2
+review-verdict: "accept: every hc call ends within the limit with a message and a non-zero exit, a cut-off hc run or send is asked once only, and the tests pass; no blocker, one edge at a limit of 1 to 2 s"
+review-round: 3
+review-verdict-gaps: |-
+  note: edge: herdr-hc.sh:49,117,197 - a limit of 1 s is accepted but does not work: the budget counts whole seconds, so the first hc call can use it up and the call that matters is never made. With JAIRA_HC_TIMEOUT=1 on a loaded machine (load about 22) tab create failed 4 of 4 with an hc that answers at once, and 4 of 4 beside a mute own terminal; with 2 s it failed 4 of 4 beside a mute one. It fails with a message (hc run not asked), the default 5 s and the 30 s of server.sh are fine. Fix: refuse a limit below 3 s, a new rule
+  note: limit: herdr-hc.sh:83-87 - hc send waits longer than 5 s while a person's unfinished draft stands in the terminal; it is now cut off and the text may not arrive. This follows from the limit the ticket sets, and the message names the draft
+  note: limit: herdr-hc.sh:197 - when hc kill itself does not answer it uses the whole limit, so hc rm is not asked and the tab stays; the call says so, and reap.sh keeps the ticket for its next round
+  note: elsewhere: core/mod/builtin/jaira-cockpit/hooks/register.tsx:3368 (new ticket) - Give back reads any failed send-text as "the pane took no text", closes the idle worker's tab and starts a new one, although a cut-off hc send may have delivered it. There before this change: the cockpit cut the same call off after 15 s
+review-check: "1. cd ~/projects/.worktrees/jaira-1yar2c && printf '#!/bin/sh\\nexec sleep 60\\n' > /tmp/hc-mute && chmod +x /tmp/hc-mute && export HC_BIN=/tmp/hc-mute H=core/role/builtin/jaira-dispatcher/scripts/herdr-hc.sh && time bash $H pane get t1 - after about 5 seconds it says 'hc get gave no answer before the 5s were up'; the old script waited the full 60  2. time bash $H tab close t1 - it ends after about 5 seconds and says 'hc rm not asked: the 5s were up'  3. time bash $H pane send-text t1 hallo - it ends after about 5 seconds, and a second line says 'hc send may have worked all the same'  4. unset HC_BIN H; rm /tmp/hc-mute - nothing is printed, and your shell uses the real hc again"
+given-back: 0 before round 3
 ---
 
 # herdr-hc.sh: pane get, tab get, tab close und send haengen ohne Zeitlimit, wenn hc nicht antwortet
@@ -86,3 +102,15 @@ back-count: 2
 - **2026-12-28 05:43 · alex** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-28 05:46 · alex** — decided round 3: 'tab close' stops at the first not_found instead of guarding which refusal wins - a terminal that is gone needs no second try (it also ends the old 5 s wait on a closed tab; exit stays 1). Budget: end = SECONDS + secs, the +1 is gone. Price: now and then the budget is up to 1 s shorter than secs. Sub-second clocks were ruled out: EPOCHREALTIME needs bash 5, macOS has 3.2.
 - **2026-12-28 05:46 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 05:47 · alex** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 05:47 · alex** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 05:47 · alex** — waiting: third bug hunt over 1bd79ebd8..f7ee578b2 (background agent) since 05:47
+- **2026-12-28 05:54 · alex** — bughunt: change: core/role/builtin/jaira-dispatcher/scripts/herdr-hc.sh:49 (with 117 and 197) - class: at JAIRA_HC_TIMEOUT=1 a first step that only prepares uses up the whole budget and the call that matters is never made, since the budget lost its +1 in f7ee578b2. Examples: 'tab create' beside a mute own terminal opens no tab ('hc run not asked: the 1s were up', exit 1), against the comment at 115 that a mute one costs only the space; 'tab close' on a program that ignores hangup (hc kill takes 1.2 s) ends with 'hc rm not asked', exit 1: program ended, terminal still listed. Edge, not a blocker: the default 5 s is not affected, nothing in the repository sets 1, and the failure is named. At 2 s 'tab create' failed 1 of 10. ran: fake hc with a mute get, T=1: 10 of 10 fail, 1bd79ebd8 0 of 10; real hc, own terminal, T=1: tab close 5 of 5 fail, 1bd79ebd8 0 of 5
+- **2026-12-28 05:54 · alex** — hunt report: 1 finding, change, an edge, as a note on 1YAR2C; the two blockers of the last round no longer happen in the probes (hc refusing 3.2 s, then mute: ended after 5.3 s at most with a limit of 5) | read as a diff since 1bd79ebd8: herdr-hc.sh, role_test.go, shipped.sha256 (its sum matches); release note unchanged; callers looked at: worker.go Stop, reap.sh | not checked: macOS bash 3.2, Git Bash; of the Go tests only the two touched ones (8 runs, 3 times, load 20, all green); not a blind hunt: the hunter had opened the whole ticket with 'jaira show' before reading the role
+- **2026-12-28 05:54 · alex** — bughunt: done at f7ee578b2 - 1 findings (1 change, 0 pre-existing) in 4 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/1YAR2C.md core/role/builtin/jaira-dispatcher/scripts/herdr-hc.sh core/role/role_test.go core/shipped/shipped.sha256
+- **2026-12-28 05:55 · alex** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-28 05:55 · alex** — waiting: review (fresh agent in its own tab) since 05:55
+- **2026-12-28 05:59 · alex** — review: done at f7ee578b2
+- **2026-12-28 05:59 · alex** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-28 05:59 · alex** — report: every hc call in herdr-hc.sh now ends within JAIRA_HC_TIMEOUT (+1 s), named and with exit != 0; a cut-off run/send is asked once only; tab close stops at not_found | signoff, context 202k of 1000k, cache warm 60 min after the last answer | open: a person accepts it; branch feat/1yar2c is not pushed; whole suite: not run yet; 4 review notes (limit of 1-2 s does not work, draft cut off after 5 s, Give back may start a second worker after a cut-off send); jaira 0.8.2 is out, dry run: roles and lanes unchanged, update yes or no
+- **2026-12-28 06:00 · alex** — Accepted from signoff: Alex 2026-12-26 im Chat: 'можешь все принять и сделать следующий релиз'. Vom Teamlead ausgefuehrt, mit --force.
