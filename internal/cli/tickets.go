@@ -1708,17 +1708,10 @@ func laneContext(l *lane.Lane) string {
 // logbook again: the caller has the answer in hand, and asking the
 // filesystem twice for one question is how the two answers start to differ.
 func filedAway(t *ticket.Ticket, path string) string {
-	if t == nil || path == "" {
+	if t == nil || path == "" || link.PlaceOf(path) == link.PlaceBoard {
 		return ""
 	}
-	dir := filepath.Base(filepath.Dir(path))
-	switch {
-	case strings.Contains(filepath.ToSlash(path), "/"+ticket.ArchiveSubdir+"/"):
-		return path
-	case strings.Contains(filepath.ToSlash(path), "/"+ticket.LogbookSubdir+"/"+dir+"/"):
-		return path
-	}
-	return ""
+	return path
 }
 
 // linkFields are the fields whose value is another ticket. What is typed at

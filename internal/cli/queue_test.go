@@ -648,6 +648,43 @@ func TestQueueSmallRunsPassTheHeavyOnes(t *testing.T) {
 	}
 }
 
+// One that waits for much longer than its kind takes says so, once, and how to
+// go without the queue; one never measured has nothing to compare with.
+func TestQueueWarnsOfALongWait(t *testing.T) {
+	r := newQueueRig(t)
+	dir := filepath.Join(r.home, "queue")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	loads := `{"kinds": {"video": {"cores": 6, "mem_mb": 100, "seconds": 100}, "build": {"cores": 6, "mem_mb": 100, "seconds": 1}}}`
+	if err := os.WriteFile(filepath.Join(dir, "loads.json"), []byte(loads), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	done := filepath.Join(t.TempDir(), "done")
+	t.Cleanup(func() { _ = os.WriteFile(done, nil, 0o644) })
+	start(t, r.run(0, "hold="+done, "--as", "video"))
+	r.until(t, "the video runs", func(s queueState) bool { return len(s.Running) == 1 })
+	var said [2]bytes.Buffer
+	var waits [2]*exec.Cmd
+	for i, kind := range []string{"build", "unknown"} {
+		waits[i] = r.run(0, "hold="+done, "--as", kind)
+		waits[i].Stderr = &said[i]
+		start(t, waits[i])
+		r.until(t, kind+" waits", func(s queueState) bool { return len(s.Waiting) == i+1 })
+	}
+	time.Sleep(5 * time.Second) // more than three times the second a build takes
+	_ = os.WriteFile(done, nil, 0o644)
+	for i, want := range []int{1, 0} {
+		if err := waits[i].Wait(); err != nil {
+			t.Error(err)
+		}
+		text := said[i].String()
+		if strings.Count(text, "a run of kind build takes about 1s; ") != want || strings.Count(text, "without 'jaira queue run'") != want {
+			t.Errorf("run %d said %q", i, text)
+		}
+	}
+}
+
 // A run that was stopped is no measurement, even when its command exits 0.
 func TestQueueDoesNotLearnFromAStoppedRun(t *testing.T) {
 	if runtime.GOOS == "windows" {

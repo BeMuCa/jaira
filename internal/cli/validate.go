@@ -33,8 +33,8 @@ where damage from a hand edit, a bad merge, or an agent writing something
 unexpected actually shows up — a ticket with an unparseable id, a lane that is
 not installed, a dependency on something that is not there, a file under
 .jaira/ whose name is not valid UTF-8 (macOS cannot check it out; the line
-quotes its exact name for a shell), a .jaira/tests that says neither all nor
-affected, a .jaira/tests-always that cannot be read, or a line of
+quotes its exact name for a shell), a .jaira/tests that says neither all,
+affected nor ci, or ci where no CI runs on pull requests, a .jaira/tests-always that cannot be read, or a line of
 .jaira/models, or an entry under "models" in ~/.jaira/settings.json, that names
 no kind of agent, no model or no effort.
 

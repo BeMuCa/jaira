@@ -204,10 +204,18 @@ func (ix *Index) terminal(laneID string) bool {
 	return ok && l.Terminal
 }
 
-// PlaceOf reads the place out of a filed ticket's path.
+// PlaceOf reads the place out of a ticket file's path: .jaira/tickets/<file>,
+// .jaira/archive/<file>, or a folder of the logbook. Only the folders right
+// above the file count: the project itself may live under one called archive.
 func PlaceOf(path string) Place {
-	if strings.Contains(filepath.ToSlash(path), "/"+ticket.ArchiveSubdir+"/") {
-		return PlaceArchive
+	dir := filepath.Dir(path)
+	if filepath.Base(filepath.Dir(dir)) == ticket.DirName {
+		switch filepath.Base(dir) {
+		case ticket.TicketsSubdir:
+			return PlaceBoard
+		case ticket.ArchiveSubdir:
+			return PlaceArchive
+		}
 	}
 	return PlaceLogbook
 }

@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -19,7 +20,7 @@ func load(cores float64, mb, seconds int) Load {
 }
 
 func run(kind string, cores float64, mb int, runs bool) Entry {
-	e := Entry{Kind: kind, Ticket: "AB12CD", Expect: Load{Cores: cores, MemMB: mb, Seconds: 100}}
+	e := Entry{Kind: kind, Ticket: "AB12CD", Expect: Load{Cores: cores, MemMB: mb, Seconds: 100}, Queued: time.Now()}
 	if runs {
 		now := time.Now()
 		e.Started = &now
@@ -76,14 +77,203 @@ func TestAdmit(t *testing.T) {
 	}
 }
 
+func TestSmallRunsLetAnOverdueHeavyOneGoFirst(t *testing.T) {
+	since := func(e Entry, ago time.Duration) Entry { e.Queued = time.Now().Add(-ago); return e }
+	video, little, running := run("video", 5, 3000, true), run("", 1, 512, false), run("", 1, 512, true)
+	cockpit := run("cockpit", 3, 1000, false)
+	script := Entry{Mistaken: true, Expect: load(3, 1000, 60)}
+	inside := cockpit
+	running.PID, inside.Inside = 7, 7
+	full := box
+	full.Busy, full.FreeMB = 8, 100
+	for name, c := range map[string]struct {
+		m    Machine
+		line []Entry // the last one asks
+		here time.Duration
+		held bool
+	}{
+		"not long enough":                       {box, []Entry{video, running, since(cockpit, overdue-time.Minute), little}, 0, false},
+		"overdue beside a video":                {box, []Entry{video, running, since(cockpit, overdue), little}, 0, true},
+		"overdue with small ones only":          {box, []Entry{running, since(cockpit, overdue), little}, 0, true},
+		"whatever the machine does just now":    {full, []Entry{video, running, since(cockpit, overdue), little}, patienceSmall, true},
+		"however much the video takes just now": {box, []Entry{func() Entry { e := video; e.Used = load(6, 9000, 9); return e }(), running, since(cockpit, overdue), little}, 0, true},
+		"the video steadily takes more cores":   {box, []Entry{func() Entry { e := video; e.Steady = load(6, 3000, 60); return e }(), running, since(cockpit, overdue), little}, 0, false},
+		"the video steadily takes more memory":  {box, []Entry{func() Entry { e := video; e.Steady = load(5, 15500, 60); return e }(), running, since(cockpit, overdue), little}, 0, false},
+		"the video steadily takes less":         {box, []Entry{func() Entry { e := video; e.Steady = load(1, 100, 60); return e }(), running, since(run("suite", 4, 1000, false), overdue), little}, 0, false},
+		"a command remembered as heavy":         {box, []Entry{video, running, since(script, overdue), little}, 0, true},
+		"one inside a small run":                {box, []Entry{video, running, since(inside, overdue), little}, 0, true},
+		"no cores even without small ones":      {box, []Entry{video, running, since(run("suite", 4, 1000, false), overdue), little}, 0, false},
+		"no memory even without small ones":     {box, []Entry{video, running, since(run("suite", 2, 12500, false), overdue), little}, 0, false},
+		"only the first of the line counts":     {box, []Entry{video, since(run("video", 5, 0, false), overdue), since(cockpit, overdue), little}, 0, false},
+		"another small one waiting is not that": {box, []Entry{video, since(little, time.Hour), little}, 0, false},
+		"small ones do not wait for ever":       {box, []Entry{video, running, since(cockpit, time.Hour), little}, patience, false},
+		"a platform that tells no memory":       {Machine{Cores: 8}, []Entry{video, running, since(cockpit, overdue), little}, 0, true},
+	} {
+		me := len(c.line) - 1
+		c.line[me] = since(c.line[me], c.here)
+		why, blocked := admit(c.m, c.line, me, 0)
+		if blocked != c.held {
+			t.Errorf("%s: blocked %v", name, blocked)
+		}
+		if held := strings.HasSuffix(why, "has waited long and goes first"); held != c.held || !held && why != "" {
+			t.Errorf("%s: %q, held should be %v", name, why, c.held)
+		}
+	}
+}
+
+// The time a small run was held for a heavy one is no patience with the machine:
+// the heavy one fills it, and all those held would start on top at once.
+func TestSmallRunsHeldBackStillWaitForTheMachine(t *testing.T) {
+	t.Setenv(machineEnv, "8 0 16000 15000")
+	dir := t.TempDir()
+	ago := time.Now().Add(-overdue)
+	heavy := &Slot{dir: dir, e: Entry{PID: 1, Kind: "suite", Queued: ago, Expect: load(6, 100, 100)}}
+	small := &Slot{dir: dir, e: Entry{PID: 2, Queued: ago.Add(time.Minute)}, next: ago.Add(time.Minute)}
+	for _, s := range []*Slot{heavy, small} {
+		if err := s.join(s.e); err != nil {
+			t.Fatal(err)
+		}
+		defer s.Release()
+	}
+	try := func(what, why string) {
+		t.Helper()
+		if _, _, err := small.try(); err != nil || !strings.Contains(small.e.Why, why) || (small.e.Started != nil) != (why == "") {
+			t.Errorf("%s: %q, started %v, %v", what, small.e.Why, small.e.Started, err)
+		}
+	}
+	try("the heavy one is overdue", "goes first")
+	now := time.Now()
+	heavy.e.Started = &now
+	heavy.report(load(1, 100, 9))
+	t.Setenv(machineEnv, "8 8 16000 100")
+	try("it runs and has filled the machine", "of memory")
+	t.Setenv(machineEnv, "8 0 16000 15000")
+	try("there is room", "")
+}
+
+// What a run steadily takes is the least of its last looks: neither a peak nor
+// the first looks count.
+func TestSteadyIsWithoutPeaks(t *testing.T) {
+	t.Setenv(machineEnv, "8 0 16000 15000")
+	s := &Slot{dir: t.TempDir(), e: Entry{PID: 1, Kind: "video", Queued: time.Now()}}
+	if err := s.join(s.e); err != nil {
+		t.Fatal(err)
+	}
+	defer s.Release()
+	at := 0
+	look := func(seconds int, cores float64, mb int) { // one every two seconds
+		for end := at + seconds; at < end; {
+			at += 2
+			s.report(load(cores, mb, at))
+		}
+	}
+	want := func(what string, cores float64, mb int) {
+		t.Helper()
+		line, err := List(s.dir)
+		if err != nil || len(line) != 1 || line[0].Steady.Cores != cores || line[0].Steady.MemMB != mb {
+			t.Errorf("%s: %+v, %v; want %v cores, %d MB", what, line, err, cores, mb)
+		}
+	}
+	look(steadyFor, 6, 900)
+	want("not long enough", 0, 0)
+	look(2, 6, 900)
+	want("above the plan all the time", 6, 900)
+	look(2, 8, 100)
+	want("a peak of cores, a dip of memory", 6, 100)
+	look(2, 2, 900)
+	want("a dip of cores", 2, 100)
+	look(steadyFor+2, 7, 1000)
+	want("the dips are long ago", 7, 1000)
+}
+
+// Small runs held back together run out of patience together. On a machine that
+// stays full they start one after the other all the same.
+func TestSmallRunsOutOfPatienceStartOneByOne(t *testing.T) {
+	t.Setenv(machineEnv, "8 8 16000 100")
+	dir := t.TempDir()
+	ago := time.Now().Add(-patienceSmall)
+	var small []*Slot
+	for i := range 12 {
+		s := &Slot{dir: dir, e: Entry{PID: i + 1, Queued: ago.Add(time.Duration(i))}, next: ago}
+		if err := s.join(s.e); err != nil {
+			t.Fatal(err)
+		}
+		defer s.Release()
+		small = append(small, s)
+	}
+	for round := 1; round <= 3; round++ {
+		started := 0
+		for _, s := range small {
+			if s.e.Started == nil {
+				if _, _, err := s.try(); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if s.e.Started != nil {
+				started++
+			}
+		}
+		if started != round {
+			t.Fatalf("round %d: %d have started", round, started)
+		}
+		for _, s := range small { // the next round is later
+			if s.e.Started != nil {
+				before := s.e.Started.Add(-apart)
+				s.e.Started, s.e.Queued = &before, s.e.Queued.Add(-apart)
+				s.report(load(1, 10, 5))
+			}
+		}
+	}
+}
+
+func TestTooLong(t *testing.T) {
+	for name, c := range map[string]struct {
+		e      Entry
+		waited time.Duration
+		want   bool
+	}{
+		"three times as long":  {Entry{Measured: true, Expect: load(1, 1, 100)}, 300 * time.Second, true},
+		"not yet":              {Entry{Measured: true, Expect: load(1, 1, 100)}, 299 * time.Second, false},
+		"never measured":       {Entry{Expect: load(1, 1, 100)}, time.Hour, false},
+		"measured, no seconds": {Entry{Measured: true}, time.Hour, false},
+	} {
+		if got := tooLong(c.e, c.waited); got != c.want {
+			t.Errorf("%s: %v", name, got)
+		}
+	}
+}
+
 func TestAhead(t *testing.T) {
 	line := []Entry{run("suite", 2, 0, true), run("", 1, 0, true), run("video", 5, 0, false), run("build", 5, 0, false)}
-	if ahead, s := Ahead(line, 3); len(ahead) != 2 || s < 198 || s > 200 {
+	if ahead, s := Ahead(box, line, 3); len(ahead) != 2 || s < 198 || s > 200 {
 		t.Errorf("%d ahead, %d s; want 2 and about 200", len(ahead), s)
 	}
 	line[2].Expect.Seconds = 0
-	if _, s := Ahead(line, 3); s != -1 {
+	if _, s := Ahead(box, line, 3); s != -1 {
 		t.Errorf("a kind never measured: %d s, want -1", s)
+	}
+
+	// A small one counts the heavy one it is held back for, wherever that stands.
+	late := run("suite", 2, 0, false)
+	late.Queued = time.Now().Add(-overdue)
+	small, video := run("", 1, 0, false), run("video", 5, 0, true)
+	for name, c := range map[string]struct {
+		line []Entry
+		want []string
+	}{
+		"held back":          {[]Entry{video, late, small}, []string{"suite"}},
+		"beside a small one": {[]Entry{video, run("", 1, 0, true), late, small}, []string{"", "suite"}},
+		"not overdue":        {[]Entry{video, run("suite", 2, 0, false), small}, nil},
+		"no heavy one waits": {[]Entry{video, run("", 1, 0, true), small}, []string{""}},
+	} {
+		ahead, _ := Ahead(box, c.line, len(c.line)-1)
+		var got []string
+		for _, e := range ahead {
+			got = append(got, e.Kind)
+		}
+		if !slices.Equal(got, c.want) {
+			t.Errorf("%s: %q ahead, want %q", name, got, c.want)
+		}
 	}
 }
 
@@ -244,7 +434,7 @@ func TestARunIsMeasuredWithItsChildren(t *testing.T) {
 
 func measured(t *testing.T, what string, mb int) {
 	dir := t.TempDir()
-	slot, err := Acquire(dir, Entry{PID: os.Getpid(), Kind: "burn", Queued: time.Now()}, func(Entry) {}, func(Entry, []Entry, int) {})
+	slot, err := Acquire(dir, Entry{PID: os.Getpid(), Kind: "burn", Queued: time.Now()}, func(Entry) {}, func(Entry, []Entry, int) {}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -298,7 +488,7 @@ func measured(t *testing.T, what string, mb int) {
 func TestThePlanFollowsWhatIsLearnedWhileWaiting(t *testing.T) {
 	t.Setenv(machineEnv, "8 0 16000 15000")
 	dir := t.TempDir()
-	first, err := Acquire(dir, Entry{PID: 1, Kind: "suite", Queued: time.Now()}, func(Entry) {}, nil)
+	first, err := Acquire(dir, Entry{PID: 1, Kind: "suite", Queued: time.Now()}, func(Entry) {}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

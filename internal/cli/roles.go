@@ -36,7 +36,7 @@ worker who carries a ticket through every lane itself — or, with "dispatch":
 and the agents they hand lanes to. They are compiled into this binary, and
 'jaira roles install' writes them into your agent's skills directory.`,
 	}
-	cmd.AddCommand(newRolesListCmd(), newRolesInstallCmd(), newRolesPRGateCmd(), newRolesForgeCmd())
+	cmd.AddCommand(newRolesListCmd(), newRolesInstallCmd(), newRolesPRGateCmd(), newRolesForgeCmd(), newRolesTestsCmd())
 	return cmd
 }
 
@@ -84,9 +84,11 @@ release_source.
 And which tests the lanes run: "affected" when the board's .jaira/tests says so
 — only the tests of what a ticket changes and the quick checks .jaira/tests-always
 names, one command per line, and the whole suite once before a person accepts
-the last ticket — and "all" otherwise, the whole suite in the first round of the
-testing lane. Carried as tests, tests_source, which names a value that is
-neither, and tests_rule, the rule in words.
+the last ticket — "ci" when it says so, the whole suite then only in the CI of
+the pull request, and "affected" in its place where the repository has none —
+and "all" otherwise, the whole suite in the first round of the testing lane.
+Carried as tests, tests_source, which names a value that is none of them, and
+tests_rule, the rule in words. 'jaira roles tests' sets it.
 
 And which model, at which effort, each agent starts on: the orchestrator (the
 teamlead), the worker (the session that carries a ticket through its lanes),
@@ -131,8 +133,7 @@ source says so. Without any base the disk is read, and the source says that.`,
 			chat, chatSource := cur.ChatModelFor(root)
 			py, pySource := cur.PythonCommand()
 			release, releaseSource := settings.ReleaseFor(root)
-			tests, testsSource, _ := settings.TestsFor(root)
-			always, _ := settings.TestsAlways(root) // an error is in testsSource
+			tests, testsSource, testsRule := settings.TestsHere(root)
 			checkout := cmp.Or(gitwt.MainCheckout(root), root)
 			machine, clone, maxWorkers, serverWhy := cur.ServerFor(cmp.Or(gitwt.Top(checkout), checkout))
 			pr, prSource, reviewer, prWhen, prWhenSource, err := boardArrival(root, base)
@@ -153,7 +154,7 @@ source says so. Without any base the disk is read, and the source says that.`,
 					"chat_model": chat, "chat_model_source": chatSource,
 					"python": py, "python_source": pySource,
 					"release": release, "release_source": releaseSource,
-					"tests": tests, "tests_source": testsSource, "tests_rule": settings.TestsRule(tests, always),
+					"tests": tests, "tests_source": testsSource, "tests_rule": testsRule,
 					"pr": pr, "pr_source": prSource, "pr_reviewer": reviewer,
 					"pr_when": prWhen, "pr_when_source": prWhenSource,
 					"server": map[string]any{
@@ -286,7 +287,15 @@ read as <base> holds it like .jaira/pr — and every ticket named on the
 branch is in its board's terminal lane. .jaira/pr and .jaira/pr-when are not
 read. Every commit in <base>..HEAD must name a ticket, as under none.
 Anything else exits 3, reason not_agent, no_ticket, unnamed, unreadable or
-pending, and the person merges. --json carries may_merge and tickets.`,
+pending, and the person merges. --json carries may_merge and tickets.
+
+Where .jaira/tests says ci, in <base> or in this checkout, --merge asks the forge first, on every
+board: the pull request's CI has to be green, and for the commit checked out
+here. Until then it exits 3, reason ci_red — the failed jobs and tests are named
+— ci_running, ci_none, ci_other_commit or ci_no_pull_request, and nobody
+merges. A repository without a CI for pull requests is not held; one with such a
+CI on a forge jaira cannot name is, reason no_forge, until git config
+jaira.forge names it.`,
 		Args: exactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			s, err := openStore()
@@ -316,6 +325,9 @@ pending, and the person merges. --json carries may_merge and tickets.`,
 			// for done whatever the pull request was opened on.
 			var pr, then string
 			if merge {
+				if err := ciHoldsMerge(s.Root, repo, args[0]); err != nil {
+					return err
+				}
 				if !settings.LandIn(repo.FileAt(args[0], settings.BoardLandPath("."))) {
 					// Agent on this checkout's disk only is a file not yet
 					// committed on the base, as for pr_person below.
@@ -709,7 +721,7 @@ func boardArrival(root, base string) (pr, prSource, reviewer, prWhen, prWhenSour
 	if root != "" && base == "" {
 		// Full ref names: a local branch called origin/main must not stand
 		// in for the remote one.
-		base = originDefault(repo)
+		base = repo.OriginDefault()
 		shown = strings.TrimPrefix(base, "refs/remotes/")
 	}
 	if root == "" || base == "" || !repo.IsCommit(base) {
@@ -758,19 +770,4 @@ func boardArrival(root, base string) (pr, prSource, reviewer, prWhen, prWhenSour
 		prWhen, prWhenSource = settings.PRWhenDone, "no pull request under .jaira/pr none"
 	}
 	return pr, prSource, reviewer, prWhen, prWhenSource, nil
-}
-
-// originDefault is origin's default branch as a ref this repository has:
-// origin/HEAD where it points at a branch that exists, else origin/main or
-// origin/master; "" when none of them is here.
-func originDefault(repo *gitrepo.Repo) string {
-	if head := repo.SymbolicRef("refs/remotes/origin/HEAD"); head != "" && repo.IsCommit(head) {
-		return head
-	}
-	for _, b := range []string{"refs/remotes/origin/main", "refs/remotes/origin/master"} {
-		if repo.IsCommit(b) {
-			return b
-		}
-	}
-	return ""
 }
