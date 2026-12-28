@@ -103,7 +103,7 @@ to guess.
 
 A CI result that belongs to another commit, or no result at all, is `?`,
 never ✅ — nobody knows yet. The bug hunt is different: it is the board's own
-work, so a hunt that does not name the head was not done there, and that is ❌.
+work, so a reading `jaira hunt` still names as due was not done, and that is ❌.
 
 - **DoD** `x/y` ticked, from `.dod_items[].done`. An open item that starts
   with `seen by a person:` is named beside it — `2/3, open: seen by a person:

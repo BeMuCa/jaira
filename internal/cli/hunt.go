@@ -93,7 +93,7 @@ func printHunt(w io.Writer, b huntBrief) {
 	}
 	list("read whole:", b.Whole)
 	list(fmt.Sprintf("read what changed (git diff %s -- ':(top)<file>'):", b.Since), b.Diff)
-	list("deleted by the change (git log -p -- ':(top)<file>'):", b.Deleted)
+	list("deleted by the change (git log -p --format=%H -- ':(top)<file>'):", b.Deleted)
 	list("commits of the change:", b.Commits)
 	list("not committed, so not read:", b.Uncommitted)
 	if b.ClosingLine != "" {

@@ -503,7 +503,9 @@ that no code of the ticket is in this checkout: go to its branch — not
 necessarily `feat/<id>`; `jaira-role-signoff` holds the lookup — or, where the
 ticket changed nothing outside `.jaira/`, there is nothing to hunt.
 
-`first`, `fix` or `closing`: a hunt was skipped. Do not report the ticket as ready. Start the hunt yourself —
+Any other word: do not report the ticket as ready. `blocker`: its blocker was
+never corrected, give it back. `commit`: work is not committed yet. `first`,
+`fix` or `closing`: a hunt was skipped. Start it yourself —
 `Agent(subagent_type: "claude", prompt: "jaira-role-bughunt for <id>. Read that skill first and nothing before it: it says what to read.")`
 with the id and nothing else — and tell the human what it
 found beside the review: a finding is work to give back, which is their call
