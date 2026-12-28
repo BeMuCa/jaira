@@ -449,29 +449,6 @@ func TestWebRefusalsOfACardWithoutACurrentFile(t *testing.T) {
 	}
 }
 
-// Through the real press: a colleague's card without a current file is refused,
-// and the drag and Move anyway its words name then work, with no pull.
-func TestWebRefusedCardWithoutACurrentFileIsForced(t *testing.T) {
-	for _, place := range []string{"ref", "behind"} {
-		t.Run(place, func(t *testing.T) {
-			d := newDecidable(t, place, "in-progress", "grace", false)
-			press := func(force bool) (int, map[string]any) {
-				return d.b.call("POST", "/"+d.id+"/move", fmt.Sprintf(`{"to":"todo","from":"in-progress","force":%t,"version":%s}`,
-					force, quote(d.shown()["version"].(string))))
-			}
-			code, ans := press(false)
-			said := fmt.Sprint(ans["refused"])
-			if code != 409 || !strings.Contains(said, "set the assignee in the panel, or drag the card there and press Move anyway") || strings.Contains(said, "jaira pull") {
-				t.Fatalf("%d %s", code, said)
-			}
-			if code, ans = press(true); code != 200 || d.shown()["status"] != "todo" {
-				t.Fatalf("%d %v", code, ans)
-			}
-			d.untouched()
-		})
-	}
-}
-
 // A blocked card on its ref takes the reason with the move, as the words say.
 func TestWebRefusedCardWithoutACurrentFileTakesTheReason(t *testing.T) {
 	d := newDecidable(t, "ref", "in-progress", "ada", false)

@@ -1,7 +1,7 @@
 ---
 id: 01MATF6BMZC5TBZS058R7BHXAN
 title: "Web board: drag, move and claim a ticket that is only on its ref"
-status: critique
+status: testing
 ready: true
 creator: Kinan
 assignee: "Kinan"
@@ -19,10 +19,10 @@ related: []
 follows: 01MATF134C8BDF9YPMRZ6WAKAA
 commits: []
 created-at: 2026-12-27T00:42:45Z
-updated-at: 2026-12-27T23:28:04.001Z
+updated-at: 2026-12-28T00:28:06.001Z
 updated-by: Kinan
-claimed-by: DZQ75T-1914198
-claimed-at: 2026-12-27T22:45:03Z
+claimed-by: DZQ75T-3968671
+claimed-at: 2026-12-28T00:19:53Z
 assigned-by: Kinan
 outcome-what: "A web board card with no current file here is dragged, moved (also in bulk) and claimed like any other; written on its ref. POST tickets/move takes version {id: version}; claim and release answer noted; badges read 'On ref' and 'Old file'; refsync reads refs through one readTicket with the id check. Refusals on such a card name the drag and the panel directly; 'jaira pull' only before a command that writes the file."
 outcome-why: "Kinan does not use a terminal, so every panel action must work without 'jaira pull'."
@@ -32,7 +32,7 @@ round: 3
 back-from: testing
 back-by: lane
 back-count: 1
-review-gaps: "Removed: the lane condition in moveOne (now personsLane of web_waiting.go); a test-only field on decidable; three copies of the push denied, offline, ref gone and rejected cases in web_ref_decide_test.go (now one table, halfFailures, which also adds rejected to the move test); a Scan test that always skipped, replaced by TestWebScanSeesAHandEditOnARef, with the wrong reason beside the fingerprint corrected. Left: ticketOf beside readTicket and the claim check before and inside the write (settled in critique); the on-ref-only and behind-ref check in versionsOf, which the server's version field makes redundant today (a test pins the rule, and dropping it changes only the bundle); byTicket resolving the ids once per map, a few file reads per bulk move; the version hash of cards without a current file in every Scan."
+review-gaps: "Judged only c61cfb20d and 7a8657d41. Removed TestWebRefusedCardWithoutACurrentFileIsForced: TestWebMovesACardWithoutACurrentFile already makes the same refused and forced press over ref and behind; its check of the words moved there. Left: the merge joins the sides without a second rule (needsBranches and moveOne both judge Store.Newest); web_words.go has no dead code from the rewording; TestWebMoveOfAColleaguesRefTicketIsStillRefused overlaps too, but is older than this round."
 ---
 
 # Web board: drag, move and claim a ticket that is only on its ref
@@ -125,3 +125,7 @@ Let stand: the claim check before and inside the write (note 20:22, 2), no versi
 - **2026-12-27 22:21 · Kinan** — optimize: the 16:37 note that updated_at has one second is wrong. ticket.Touch moves it on by a millisecond, so two jaira writes in one second already differ in the Scan fingerprint; TestWebScanSeesTwoRefWritesInOneSecond therefore always skipped and proved nothing. The version in the fingerprint is still needed for a hand edit somebody sent, which keeps updated_at: TestWebScanSeesAHandEditOnARef (replaces the old test) fails without it.
 - **2026-12-27 22:45 · Kinan** — Claimed with --steal and sent back from testing: the base (feat/2yexwv) got two more commits whose refusal texts send a person to 'jaira pull' for cards that this branch can drag. Merge them and reword here.
 - **2026-12-27 23:28 · Kinan** — in-progress round 3: merged feat/2yexwv (d260235eb) without conflicts; ui/src unchanged by it, so dist stays. web_words.go: a refusal names the drag directly on a ref-only or behind card; 'jaira pull' stays only before jaira dod/set/receipt, which write a current file and the page offers neither on a ref (places.json: no fields, items, add-item); --steal stays for a ref-only card held by somebody else. Blocked reason is given with the move. Full e2e file not run (testing lane).
+- **2026-12-27 23:38 · Kinan** — critique, round 3: nothing to change. Read c61cfb20d and 7a8657d41 only, plus the code they meet; no test run (the shared lock was queued behind full e2e runs, my run was cancelled).
+Merge: needsBranches and moveOne both judge Store.Newest, so fetch and move see the same version, in a bulk too. fetchOutcome.offline is set only by MoveMany after a no_remote refusal and is read before any write; the merge does not touch it. pageAt.theirs is the rule of 'jaira pull' (only on its ref, assignee somebody else), false for an old file, which a plain pull refreshes. Claim and release do not go through pageWords.
+Words on a card without a current file: not_owner, needs_reason, verdict_sendback and both hunt codes name page steps only. needs_commits names the push first, then pull and 'jaira set'. An open criterion in signoff names the Accept dialog. step_not_chosen names the next step first. A pull stays only before dod, set and receipt, which the page does not offer there.
+Let stand: with no checklist at all the text names pull and 'jaira dod --add' before Move anyway. Move anyway only overrides the gate, it does not meet it, a card with a file has the same order, and 58SY0H replaces the pull with the panel.

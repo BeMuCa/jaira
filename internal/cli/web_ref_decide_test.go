@@ -927,6 +927,10 @@ func TestWebMovesACardWithoutACurrentFile(t *testing.T) {
 						if code != 409 || !strings.Contains(fmt.Sprint(ans["refused"]), gate.CodeNotOwner) || d.sha() != before || heard() != "" {
 							t.Fatalf("%d %v", code, ans)
 						}
+						// The words name the press that then works, and no pull.
+						if said := fmt.Sprint(ans["refused"]); !strings.Contains(said, "set the assignee in the panel, or "+pageForce) || strings.Contains(said, "jaira pull") {
+							t.Error(said)
+						}
 						d.untouched()
 						code, ans = press(true)
 						forced = true
