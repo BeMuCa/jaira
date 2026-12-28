@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T10:53:28Z
-updated-at: 2026-12-28T14:06:36Z
+updated-at: 2026-12-28T14:06:54Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -139,3 +139,4 @@ review-check: "1. cd ~/git/.worktrees/jAIra-m0jspy/bench && harness/seed-cache.s
 - **2026-12-28 14:06 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-28 14:06 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-28 14:06 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 14:06 · Berk** — waiting: hunt round 4 (new agent) since 15:06
