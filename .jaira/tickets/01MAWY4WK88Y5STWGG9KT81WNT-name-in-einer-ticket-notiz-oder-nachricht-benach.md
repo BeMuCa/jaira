@@ -23,7 +23,7 @@ related:
   - 01MAWXY73RWAJD8WH1M33RYR2E
 commits: []
 created-at: 2026-12-27T23:42:35Z
-updated-at: 2026-12-28T07:07:29Z
+updated-at: 2026-12-28T07:21:19Z
 updated-by: alex
 claimed-by: NVV6MG-3990300
 claimed-at: 2026-12-28T06:18:19Z
@@ -32,13 +32,13 @@ outcome-what: "@Name in einer Ticket-Notiz gibt der Person beim naechsten Fetch 
 outcome-why: "Der Genannte erkennt sich selbst beim Fetch: kein neuer Ref, kein Text an Dritte. Verglichen wird mit dem zuletzt gesehenen Stand des Tickets, darum bleiben alte Notizen still. Geprueft: Nebenlaeufigkeit (Schluessel aus der Notiz, Schreiben unter der Inbox-Sperre), Fehlerpfade (People-Liste oder alter Stand nicht lesbar), ungewoehnliche Eingaben (Leerzeichen, CRLF, offene Code-Bloecke, Adressen, URLs), Rechte (im Web oeffnet nur eine gelistete Person eine Unterhaltung)."
 outcome-resolves: "Wer mit @Name genannt wird, sieht es in Comms, jaira inbox und jaira web und springt zum Ticket."
 review-summary: "none"
-round: 3
+round: 4
 back-from: testing
 back-by: lane
-back-count: 1
-review-gaps: "Runde 2: der Zweig fuer eingerueckten Code ist weg (drei Variablen weniger); newBlock und fence teilen sich die Listenzeichen nicht, weil fence sie wiederholt erlaubt. Sonst nichts zu entfernen."
-test-verdict: "pass: core/inbox, core/refsync (194 Tests in drei Teilen), internal/tui, core/web, core/release, wintrap, role und internal/cli (Inbox, Message, Msg, People, Doc, Web) RC=0; Web: npm run build, check, 186 Tests. DoD 1-6 im Baum geprueft. Mit dem Binary an zwei Klonen: eine Notiz mit @Alias gibt der Person eine Zeile, erneutes Lesen keine zweite; zwei gleichzeitige Notizen kommen beide an, zwei gleichzeitige jaira inbox verdoppeln nichts; Adresse, Unbekannte und eigener Name still; ohne Remote endet jaira inbox mit 1 und die Erwaehnung kommt nach. Offen: ganze Suite nicht gelaufen."
-hunt-verdict: "fail: bughunt done at 639dfbeab, 5 change (2 Blocker: Ueberschrift in einer Notiz, Listen gelten als Code)"
+back-count: 2
+review-gaps: "Runde 3: rund 60 Zeilen eigenes Markdown-Lesen durch den Parser goldmark ersetzt (neue Abhaengigkeit, reines Go, Binary +0,6 MB). personAt in text.ts wiederholt nameAt aus mention.go, weil die Seite den Text selbst schneidet, wie schon bei inbox.Mentions."
+test-verdict: "pass: Runde 3: Tests zu core/inbox, core/refsync, internal/tui, internal/cli, wintrap, role RC=0; Web build, check und Tests RC=0. DoD 1-6 im Baum geprueft. Mit dem Binary an zwei Klonen: @Alias gibt eine Zeile, erneutes Lesen keine zweite; zwei gleichzeitige Notizen kommen beide an; Name in Liste nach Ueberschrift gefunden; Adresse, Unbekannte und eigener Name still; ohne Remote endet jaira inbox mit 1 und die Erwaehnung kommt nach. Offen: ganze Suite nicht gelaufen."
+hunt-verdict: "fail: bughunt done at 10b728d74, 3 change (1 Blocker: eigenes Lesen von Code-Zaeunen in Listen und Zitaten)"
 ---
 
 # @Name in einer Ticket-Notiz oder Nachricht benachrichtigt die Person
@@ -92,3 +92,14 @@ hunt-verdict: "fail: bughunt done at 639dfbeab, 5 change (2 Blocker: Ueberschrif
 - **2026-12-28 07:07 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-28 07:07 · alex** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-28 07:07 · alex** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 07:07 · alex** — waiting: second bug hunt (Agent bughunt T81WNT) since 07:07
+- **2026-12-28 07:15 · alex** — bughunt: change: blocker: core/inbox/mention.go:131 and :174 - class: a code fence is read without the list item or quote it stands in, so valid markdown opens and closes blocks at the wrong place and the person named after it is never told; (a) inside an open fence a line that only looks like a fence behind "- ", "1. " or "> " closes it, though it is content; example: "```diff" newline "- ```" newline "```" newline "@grace which one?" gives no name, and "```md" newline "1. ```" newline "@grace" newline "```" names grace out of code; (b) a fence opened in a list item or quote ends with that item or quote, here it runs to the end of the note; examples: "- ```" newline "  code" newline "- @grace look" and "> ```" newline "> code", blank line, "@grace look" give no name; all four were right at 639dfbeab; ran: go test -overlay probe of NamedPeople in core/inbox, on 10b728d74 and with mention.go of 639dfbeab
+- **2026-12-28 07:15 · alex** — bughunt: change: core/inbox/mention.go:132 - class: newBlock takes the wrong lines for the start of a block, so a backtick nobody closes pairs with one of another block, or a code span is cut in two; (a) the start of a quote is missing; example: "set `x" newline "> @grace look at `y`" gives no name (the same at 639dfbeab); (b) any line starting with # counts as a heading, also "#79"; examples: "see `foo" newline "#79` and @grace look at `x`" gives no name, "`a" newline "#79 @grace`" names grace out of code (both right at 639dfbeab); ran: the same go test -overlay probe
+- **2026-12-28 07:15 · alex** — bughunt: change: core/inbox/mention.go:96 - class: a sign after the name is looked past by one character only, so a longer word that goes on after two signs counts as the name; the same rule is in core/web/ui/src/pages/messages/model/text.ts:15; example: "@grace__dev" names grace (it did not at 639dfbeab), "@grace--dev" does too (as before this round); ran: the same go test -overlay probe, text.ts read
+- **2026-12-28 07:15 · alex** — hunt report: 3 findings, 3 change (1 blocker), notes on T81WNT | read whole: core/ticket/body.go, core/web/messages.go (new to the list); read as a diff since 639dfbeab: core/inbox/mention.go, mention_test.go, core/refsync/mentions_test.go, core/release/notes/T81WNT.md, web text.ts and messages.test.ts, internal/tui/chatmention.go, chatmention_test.go; the other listed files have no change since | not checked: core/refsync/refsync.go and internal/tui/model.go were read only in part (fetch, seen and pull paths; the chat fields) and are left out of files:; the built page in ui/dist was only checked to hold the new rule before the @; the core/refsync and core/ticket suites were started and stopped unfinished, another run of core/refsync was going on this machine, so their result is not known to this hunt
+- **2026-12-28 07:15 · alex** — bughunt: done at 10b728d74 - 3 findings (3 change, 1 of them a blocker, 0 pre-existing) in 5 modules, follow-up hunt; concurrency, error paths, input, permissions checked; core/refsync/refsync.go and internal/tui/model.go were read only in part and are left out here; files: core/inbox/inbox.go core/inbox/look.go core/inbox/mention.go core/inbox/mention_test.go core/refsync/mentions.go core/refsync/mentions_test.go core/release/notes/T81WNT.md core/ticket/body.go core/web/messages.go core/web/ui/src/entities/message/model/types.ts core/web/ui/src/pages/messages/model/messages.test.ts core/web/ui/src/pages/messages/model/text.ts core/web/ui/src/pages/messages/ui/ChatView.svelte core/web/ui/src/pages/messages/ui/MessagesPage.svelte docs/COMMANDS.md internal/cli/inbox.go internal/cli/web_messages.go internal/cli/web_messages_test.go internal/tui/chatmention.go internal/tui/chatmention_test.go internal/tui/inbox.go
+- **2026-12-28 07:16 · alex** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-28 07:16 · alex** — Runde 3, an der Ursache: das selbst geschriebene Erkennen von Markdown-Code (fence, newBlock, backticks) ist weg; core/inbox liest Code-Bloecke jetzt mit dem CommonMark-Parser github.com/yuin/goldmark (reines Go, keine weiteren Abhaengigkeiten, derselbe, den das in docs/STACK.md erwogene glamour benutzt). Jede eigene Regel brachte in zwei Runden die naechste Ausnahme. Neue Abhaengigkeit: bei der Abnahme ansehen. Eingerueckter Code gilt damit wieder als Code, aber nur, wo Markdown ihn so liest, nicht in Listen.
+- **2026-12-28 07:20 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 07:21 · alex** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 07:21 · alex** — worked: optimize on opus-5-6 medium (by jaira move)

@@ -2,11 +2,15 @@ package inbox
 
 import (
 	"maps"
-	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/yuin/goldmark/ast"
+	"github.com/yuin/goldmark/parser"
+	"github.com/yuin/goldmark/text"
 
 	"github.com/BeMuCa/jaira/core/people"
 )
@@ -89,17 +93,16 @@ func nameAt(text string, names []string) int {
 	return best
 }
 
-// nameEnds says whether a name can end before rest.
+// nameEnds says whether a name can end before rest: no letter or digit goes on
+// after it, neither at once nor after the signs that join words.
 func nameEnds(rest string) bool {
-	r, size := utf8.DecodeRuneInString(rest)
-	switch {
-	case r == '.' || r == '-' || r == '_' || r == '@':
-		next, _ := utf8.DecodeRuneInString(rest[size:])
-		return !unicode.IsLetter(next) && !unicode.IsDigit(next)
-	case size == 0:
-		return true
+	if mail, ok := strings.CutPrefix(rest, "@"); ok {
+		rest = mail
+	} else {
+		rest = strings.TrimLeft(rest, "._-")
 	}
-	return !unicode.In(r, unicode.L, unicode.N, unicode.M)
+	next, _ := utf8.DecodeRuneInString(rest)
+	return !unicode.In(next, unicode.L, unicode.N, unicode.M)
 }
 
 // peopleAts are the places of every @ in text that can point at a person.
@@ -127,66 +130,49 @@ func peopleAts(text string) []int {
 	return out
 }
 
-var (
-	fence     = regexp.MustCompile("^(?:[ \t>]|[-*+][ \t]|[0-9]+[.)][ \t])*(`{3,}|~{3,})(.*)$")
-	newBlock  = regexp.MustCompile(`^[ \t>]*([-*+][ \t]|[0-9]+[.)][ \t]|#)`)
-	backticks = regexp.MustCompile("`+")
-)
+// markdown reads the blocks and spans of a text as CommonMark does.
+var markdown = sync.OnceValue(func() parser.Parser {
+	return parser.NewParser(
+		parser.WithBlockParsers(parser.DefaultBlockParsers()...),
+		parser.WithInlineParsers(parser.DefaultInlineParsers()...),
+		parser.WithParagraphTransformers(parser.DefaultParagraphTransformers()...),
+	)
+})
 
-// withoutCode is text with the bytes of its markdown code replaced by NUL, so
-// that every place in it stays: fenced blocks and `code` in a paragraph or list
-// item. A fence nobody closes runs to the end; a backtick nobody closes is a
-// backtick. Text that is only indented is no code here: it may as well belong to a
-// list, and a person not told is worse than one told once too often.
-func withoutCode(text string) string {
-	out := []byte(text)
-	blank := func(from, to int) {
-		for i := from; i < to; i++ {
-			if out[i] != '\n' {
-				out[i] = 0
-			}
+// withoutCode is text with the bytes of its markdown code, in blocks and in
+// lines, replaced by NUL, so that every place in it stays.
+func withoutCode(source string) string {
+	out := []byte(source)
+	blank := func(at text.Segment) {
+		for i := at.Start; i < at.Stop; i++ {
+			out[i] = 0
 		}
 	}
-	open := ""
-	para := 0 // where the paragraph being read starts
-	inline := func(to int) {
-		marks := backticks.FindAllStringIndex(string(out[para:to]), -1)
-		for i := 0; i < len(marks); i++ {
-			for j := i + 1; j < len(marks); j++ {
-				if marks[j][1]-marks[j][0] == marks[i][1]-marks[i][0] {
-					blank(para+marks[i][0], para+marks[j][1])
-					i = j
-					break
+	_ = ast.Walk(markdown().Parse(text.NewReader([]byte(source))), func(n ast.Node, entering bool) (ast.WalkStatus, error) {
+		if !entering {
+			return ast.WalkContinue, nil
+		}
+		switch n := n.(type) {
+		case *ast.FencedCodeBlock:
+			if n.Info != nil {
+				blank(n.Info.Segment)
+			}
+			for _, at := range n.Lines().Sliced(0, n.Lines().Len()) {
+				blank(at)
+			}
+		case *ast.CodeBlock:
+			for _, at := range n.Lines().Sliced(0, n.Lines().Len()) {
+				blank(at)
+			}
+		case *ast.CodeSpan:
+			for c := n.FirstChild(); c != nil; c = c.NextSibling() {
+				if t, ok := c.(*ast.Text); ok {
+					blank(t.Segment)
 				}
 			}
 		}
-	}
-	for start := 0; start < len(text); {
-		end := len(text)
-		if i := strings.IndexByte(text[start:], '\n'); i >= 0 {
-			end = start + i + 1
-		}
-		line := strings.TrimRight(text[start:end], "\r\n")
-		m := fence.FindStringSubmatch(line)
-		switch {
-		case open != "":
-			blank(start, end)
-			if m != nil && strings.HasPrefix(m[1], open) && strings.TrimSpace(m[2]) == "" {
-				open = ""
-			}
-			para = end
-		case m != nil && !(m[1][0] == '`' && strings.Contains(m[2], "`")):
-			inline(start)
-			blank(start, end)
-			open = m[1]
-			para = end
-		case strings.TrimSpace(line) == "" || newBlock.MatchString(line):
-			inline(start)
-			para = start
-		}
-		start = end
-	}
-	inline(len(text))
+		return ast.WalkContinue, nil
+	})
 	return string(out)
 }
 
