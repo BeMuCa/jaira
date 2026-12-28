@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T10:53:28Z
-updated-at: 2026-12-28T12:26:58Z
+updated-at: 2026-12-28T12:28:50Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -32,6 +32,8 @@ outcome-resolves: "DoD 1 to 6, each with its proof; checked from a fresh clone. 
 executed-by: opus-5-6 medium
 review-summary: none
 review-gaps: "README names queues/ now, nothing pointed to it; removed before this lane: commit.sh, lanes-from-shipped.py, hidden/_lib/READY, the BASE and CACHE overrides. Left: the dense style of the harness scripts, ported as they are"
+test-verdict: "fail: a stopped, cut off or hanging run gives a wrong number (see the hunt)"
+hunt-verdict: "fail: bughunt done at bf58a3ec7, 13 change, blockers among them"
 ---
 
 # Der Board-Benchmark liegt im Repo unter bench/, mit Anleitung, Bewertungsliste und Ergebnissen, und ein Kollege kann ihn starten
