@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T03:00:14Z
+updated-at: 2026-12-28T03:00:20Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -135,3 +135,4 @@ review-verdict-gaps: |-
 - **2026-12-28 02:53 · Berk** — Answer to the review at 07b2fa410: form head shrinks before refusal and hints (tested down to 30x8; DoD 9 names that size now instead of 'any'), leftover files keep their mode, a lane file missing from order is refused by name. Left for the person: a symlinked lanes directory, a board without a terminal lane, the bracket-path glob (whole repo, before this ticket).
 - **2026-12-28 02:53 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
 - **2026-12-28 03:00 · Berk** — bughunt: change: internal/tui/newboard.go:204-207 (edge) - class: a refusal that wraps to more lines than the window has is drawn whole, so the form is taller than the window and the terminal cuts lines off, the key hints or the refusal itself; the head shrinks, the refusal never does; example: window 30x8, create a board that already has lanes under a project path that makes the refusal 198 characters: 10 lines for 8 rows (30x6 overflows already with a 104 character refusal); 40x10 and larger fit; ran: a scratch test through go test -overlay that renders the form in both cases and counts lines
+- **2026-12-28 03:00 · Berk** — bughunt: change: core/lane/boardtypes.go:410 (edge) - class: a leftover file whose mode has bits the umask masks does not keep its mode, because os.WriteFile applies the umask to the mode it is given and no chmod follows; example: umask 022, notes.txt with 0664 or 0666 comes out as 0644 after CreateBoard; 0775 comes out as 0755; 0400 and 0600 are kept; content is kept; ran: a scratch test through go test -overlay on CreateBoard with those modes
