@@ -47,6 +47,13 @@ test('a person is named with spaces and in any case, but not in an email address
   }
 });
 
+test('a message made of URLs and @ is cut at once', () => {
+  const text = `${'://'.repeat(660)} ${'@'.repeat(2000)} @alex`;
+  const start = performance.now();
+  assert.equal(piecesOf(text, [{ name: 'alex', person: 'a', label: '' }]).filter((p) => p.ref).length, 1);
+  assert.ok(performance.now() - start < 1500);
+});
+
 test('the sections keep the order of the notices', () => {
   const n = (key: string, section: string) => ({ key, section }) as Notice;
   assert.deepEqual(sectionsOf([n('a', 'Q'), n('b', 'Q'), n('c', 'PR')]).map((s) => [s.title, s.notices.length]), [['Q', 2], ['PR', 1]]);

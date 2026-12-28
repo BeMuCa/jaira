@@ -1,7 +1,7 @@
 ---
 id: 01MAWY4WK88Y5STWGG9KT81WNT
 title: "@Name in einer Ticket-Notiz oder Nachricht benachrichtigt die Person"
-status: testing
+status: review
 ready: true
 creator: alex
 assignee: alex
@@ -23,22 +23,31 @@ related:
   - 01MAWXY73RWAJD8WH1M33RYR2E
 commits: []
 created-at: 2026-12-27T23:42:35Z
-updated-at: 2026-12-28T08:17:00Z
+updated-at: 2026-12-28T08:59:17Z
 updated-by: alex
-claimed-by: NVV6MG-3990300
-claimed-at: 2026-12-28T06:18:19Z
+claimed-by: NVV6MG-2326655
+claimed-at: 2026-12-28T08:32:52Z
 executed-by: opus-5-6 medium
 outcome-what: "@Name in einer Ticket-Notiz gibt der Person beim naechsten Fetch genau einen Eintrag (Kind mentioned, Abschnitt MENTIONS), der das Ticket oeffnet. In einer Nachricht ist @Name farbig und m (im Web ein Klick) oeffnet die Unterhaltung. Beim Tippen schlaegt der Chat im Terminal nach @ Personen, Milestones und Tickets vor."
 outcome-why: "Der Genannte erkennt sich selbst beim Fetch: kein neuer Ref, kein Text an Dritte. Verglichen wird mit dem zuletzt gesehenen Stand des Tickets, darum bleiben alte Notizen still. Geprueft: Nebenlaeufigkeit (Schluessel aus der Notiz, Schreiben unter der Inbox-Sperre), Fehlerpfade (People-Liste oder alter Stand nicht lesbar), ungewoehnliche Eingaben (Leerzeichen, CRLF, offene Code-Bloecke, Adressen, URLs), Rechte (im Web oeffnet nur eine gelistete Person eine Unterhaltung)."
 outcome-resolves: "Wer mit @Name genannt wird, sieht es in Comms, jaira inbox und jaira web und springt zum Ticket."
 review-summary: "none"
-round: 7
-back-from: testing
+round: 8
+back-from: review
 back-by: lane
-back-count: 2
-review-gaps: "Runde 6: nichts zu entfernen; noteBreak benutzt das Muster von noteStart. codeless und personAt in text.ts wiederholen die Go-Regeln, weil die Seite den Text selbst schneidet."
-test-verdict: "pass: Runde 6: core/ticket, core/move, core/gitrepo, core/release, wintrap, role ganz und die betroffenen Tests in core/inbox, core/refsync, internal/tui, internal/cli RC=0; Web build, check, Tests RC=0. DoD 1-6 im Baum geprueft. Mit dem Binary an zwei Klonen (Runde 5): eine Zeile je Nennung, zwei gleichzeitige Notizen kommen beide an, ohne Remote endet jaira inbox mit 1 und die Erwaehnung kommt nach. Offen: ganze Suite nicht gelaufen."
-hunt-verdict: "fail: bughunt done at 9067e384d, 2 change (1 Blocker: eingefuegter Notizkopf zerteilt eine Notiz)"
+back-count: 1
+review-gaps: none
+test-verdict: "pass: Runde 8, nur text.ts geaendert: Web build, check, Tests RC=0 (eine Nachricht aus 660 '://' und 2000 '@' in 31 ms), core/web, wintrap, role RC=0. DoD 1-6 unveraendert erfuellt. Offen: ganze Suite nicht gelaufen."
+hunt-verdict: "pass: stop-after-fix, no hunt in round 8"
+review-verdict: "accept: every definition-of-done item is met and no blocker found; one small fix-now edge in the web page goes back first. The whole suite was not run here, only the tests of the touched packages (green)"
+review-round: 7
+review-check: "1. cd ~/projects/.worktrees/jaira-t81wnt && JAIRA_USER=tester go run ./cmd/jaira note T81WNT \"@alex please look\" && go run ./cmd/jaira inbox  2. the list has one line \"T81WNT  you are mentioned by tester\" with the text of the note  3. run go run ./cmd/jaira in the same folder and press i: the entry stands under MENTIONS, and enter on it opens ticket T81WNT  4. go back, open the Chat tab, start a message to somebody and type @: a list of people, milestones and tickets appears, and enter puts the chosen name into the line without sending  5. finish the message with the name of a third person and send it: the name is coloured in the conversation  6. select that message and press m: the conversation with the named person opens, and your message is not in it"
+review-verdict-gaps: |-
+  note: edge: fix-now: core/web/ui/src/pages/messages/model/text.ts:28 - the URL test /:\/\/\S*$/ scans the text again before every @, so a message of about 4000 characters made of "://" and "@" holds the Messages page up for 5.3 s (measured; an ordinary message takes 5 ms); fix: find the @ inside URLs in one walk over the text, as peopleAts in core/inbox/mention.go does, and rebuild ui/dist
+  note: limit: the list after a typed @ is in the terminal chat only; the message field of jaira web has none, and the release note names Comms alone
+  note: limit: a note on a ticket this computer never saw stays silent when it is dated before the first fetch with this version; the release note says so
+  note: limit: "@name--word" without a space names nobody, because it looks the same as a longer name
+stop-after-fix: "true"
 ---
 
 # @Name in einer Ticket-Notiz oder Nachricht benachrichtigt die Person
@@ -135,3 +144,18 @@ hunt-verdict: "fail: bughunt done at 9067e384d, 2 change (1 Blocker: eingefuegte
 - **2026-12-28 08:16 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-28 08:16 · alex** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-28 08:16 · alex** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 08:17 · alex** — waiting: sixth bug hunt (Agent bughunt T81WNT) since 08:17
+- **2026-12-28 08:24 · alex** — bughunt: change: core/web/ui/src/pages/messages/model/text.ts:28 - class: the URL test /:\/\/\S*$/ scans the whole text before every @ again and backtracks from every "://", so its cost grows with (number of @) x (number of "://") x (length of the run), and the message view (ChatView.svelte:58) stands still meanwhile; example: a message of 3981 characters (limit 4000) made of 660 times "://", a space and 2000 times "@" takes 7.7 s in piecesOf, where 1980 "_" and 2000 "@" on the older rule of the same line take 114 ms. Only a message written like this does it, an ordinary one does not: an edge, no blocker. peopleAts in core/inbox/mention.go keeps the same fact in one flag while it walks the text once. ran: node --experimental-strip-types on piecesOf with these texts
+- **2026-12-28 08:31 · alex** — hunt report: 1 finding, a change and no blocker, as a note on T81WNT | read whole: core/refsync/refsync.go, internal/tui/model.go, core/ticket/notebreak_test.go; read as a diff since 9067e384d: core/ticket/body.go, core/refsync/mentions_test.go, the release note, text.ts and its test; the built page was not read but rebuilt, it is the same as dist | not run: the tests of internal/tui, internal/cli and core/web, the machine's test queue was full; run and green: Note, Mention and Names tests of core/ticket, core/inbox and core/refsync, and all 186 page tests
+- **2026-12-28 08:31 · alex** — bughunt: done at 210168c34 - 1 finding (1 change, no blocker, 0 pre-existing) in 5 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/inbox/inbox.go core/inbox/look.go core/inbox/mention.go core/inbox/mention_test.go core/refsync/mentions.go core/refsync/mentions_test.go core/refsync/refsync.go core/release/notes/T81WNT.md core/ticket/body.go core/ticket/notebreak_test.go core/web/messages.go core/web/ui/dist/assets/index-B5i1443y.js core/web/ui/dist/assets/index-BUv55tkY.js core/web/ui/dist/assets/index-D6pPGtw_.js core/web/ui/dist/assets/index-DvoL6Xvs.js core/web/ui/dist/assets/index-XIOjrMeO.js core/web/ui/dist/assets/index-fIZ78DdW.js core/web/ui/dist/index.html core/web/ui/src/entities/message/model/types.ts core/web/ui/src/pages/messages/model/messages.test.ts core/web/ui/src/pages/messages/model/text.ts core/web/ui/src/pages/messages/ui/ChatView.svelte core/web/ui/src/pages/messages/ui/MessagesPage.svelte docs/COMMANDS.md docs/STACK.md go.mod go.sum internal/cli/inbox.go internal/cli/web_messages.go internal/cli/web_messages_test.go internal/tui/chatmention.go internal/tui/chatmention_test.go internal/tui/inbox.go internal/tui/model.go
+- **2026-12-28 08:31 · alex** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-28 08:32 · alex** — waiting: review (lane agent in its own tab) since 08:32
+- **2026-12-28 08:56 · alex** — review: tests at 210168c34 green: core/inbox, core/ticket, core/web, internal/wintrap whole; core/refsync, internal/tui, internal/cli and core/role by the names this ticket touches; messages.test.ts 9 of 9. Tried in a scratch board: a note by berk with @alex gave alex one entry, one with the name in backticks gave none. Not run: the whole suite.
+- **2026-12-28 08:56 · alex** — review: done at 210168c34
+- **2026-12-28 08:56 · alex** — review: fix-now: core/web/ui/src/pages/messages/model/text.ts:28 - the URL test scans the text again before every @ (5.3 s for a message of about 4000 characters of :// and @); find the @ inside URLs in one walk over the text, as peopleAts in core/inbox/mention.go does, and rebuild ui/dist
+- **2026-12-28 08:56 · alex** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-28 08:57 · alex** — stop-after-fix gesetzt (worker): nur das fix-now der Review, wenige Zeilen in text.ts, keine Sperre, kein Parser.
+- **2026-12-28 08:58 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 08:58 · alex** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 08:59 · alex** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 08:59 · alex** — worked: testing on opus-5-6 medium (by jaira move)

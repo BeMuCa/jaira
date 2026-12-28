@@ -23,9 +23,9 @@ function codeless(text: string): string {
 
 // The person's name text has right after the @ at index at, the longest of them,
 // as inbox.NamedPeople finds it: in any case, with its spaces, as whole words, and
-// not after an @ inside a word or a URL. text is without its code.
+// not after an @ inside a word. text is without its code and the @ of its URLs.
 function personAt(text: string, at: number, refs: readonly Ref[]): Ref | undefined {
-  if (text[at] !== '@' || /:\/\/\S*$/.test(text.slice(0, at)) || /[\p{L}\p{N}\p{M}][_+%-]*$/u.test(text.slice(0, at))) return undefined;
+  if (text[at] !== '@' || /[\p{L}\p{N}\p{M}][_+%-]*$/u.test(text.slice(0, at))) return undefined;
   let best: Ref | undefined;
   for (const r of refs) {
     const end = at + 1 + r.name.length;
@@ -41,7 +41,7 @@ function personAt(text: string, at: number, refs: readonly Ref[]): Ref | undefin
 // found as inbox.Mentions finds them; which of them mean something, refs says.
 export function piecesOf(text: string, refs: readonly Ref[] = []): Piece[] {
   const out: Piece[] = [];
-  const prose = codeless(text);
+  const prose = codeless(text).replace(/:\/\/\S*/g, (url) => url.replaceAll('@', '\0'));
   let at = 0;
   for (const m of text.matchAll(/@([\p{L}\p{N}_.-]*)/gu)) {
     const word = m[1].replace(/\.+$/, '');
