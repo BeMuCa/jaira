@@ -32,8 +32,11 @@ js() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'; }
 # bash, not timeout(1): macOS ships none, and Git Bash may find Windows'
 # timeout.exe first (see reap.sh). hc writes into files, not into the caller's
 # pipes: what a killed hc left running would hold those open, and the caller
-# would wait for it all the same. trap -: bash starts a background command with
-# Ctrl-C ignored, and a program hc starts would inherit that.
+# would wait for it all the same. set -m: without it bash starts a background
+# command with Ctrl-C ignored, and a program hc starts would inherit that. A
+# 'trap - INT' in the command undoes it in bash 5, but not in the 3.2 of macOS.
+# </dev/null: with set -m bash leaves out that redirection, and hc, in a process
+# group of its own, would be stopped as soon as it read from the terminal.
 # 10#: $(( )) reads a leading 0 as octal, and 08 is no number there.
 # SECONDS counts whole seconds: an hc started late in one still gets that whole
 # second, so the call ends at most at secs+1. Now and then the budget is up to a
@@ -48,28 +51,30 @@ if [ "$secs" -eq 0 ]; then
 fi
 end=$((SECONDS + secs))
 bounded() {
-  local o e p w rc=0 left=$((end - SECONDS))
+  local o e p w rc=0 t0=$SECONDS left=$((end - SECONDS))
   [ "$left" -le "$secs" ] || left=$secs
   if [ "$left" -le 0 ]; then
     echo "herdr-hc.sh: hc $1 not asked: the ${secs}s were up" >&2
     return 124
   fi
   o="$(mktemp)"; e="$(mktemp)"
-  ( trap - INT QUIT; exec "$hc" "$@" ) >"$o" 2>"$e" &
+  set -m
+  "$hc" "$@" </dev/null >"$o" 2>"$e" &
   p=$!
-  # The watchdog: a USR1, once hc has answered, ends its sleep and it. Not a
-  # TERM: server.sh's undo ignores that one, everything it starts inherits so,
-  # and bash cannot trap it again - each hc then took the whole budget.
-  # Before its own KILL it stops listening to that USR1: the script sees hc end
-  # at once, and its USR1 came before the message was written on a full machine.
-  ( s=""; trap '[ -z "$s" ] || kill -KILL "$s" 2>/dev/null; exit 0' USR1
-    sleep "$left" >/dev/null 2>&1 & s=$!; wait "$s"
-    trap '' USR1
+  # The watchdog, under set -m too: a Ctrl-C or a closed tab that ends this
+  # script does not reach hc any more, so it must not end the watchdog either.
+  ( sleep "$left" >/dev/null 2>&1
     kill -KILL "$p" 2>/dev/null && echo "herdr-hc.sh: hc $1 gave no answer before the ${secs}s were up" >&2 ) >/dev/null &
   w=$!
+  set +m
   # bash's own 'Killed' line goes: callers show the last line of stderr.
   { wait "$p"; } 2>/dev/null || rc=$?
-  kill -USR1 "$w" 2>/dev/null || true
+  # Once hc has answered, the watchdog and its sleep go as one group. KILL:
+  # server.sh's undo ignores TERM and everything it starts inherits so, and a
+  # trap for another signal was at times missed by bash 3.2, which then sat out
+  # the limit. After its own KILL (137, and the time is up) the watchdog is
+  # writing its message and ends itself; anybody else's KILL gives 137 too.
+  { [ "$rc" = 137 ] && [ $((SECONDS - t0)) -ge "$left" ]; } || kill -KILL -- "-$w" 2>/dev/null || true
   { wait "$w"; } 2>/dev/null || true
   # hc names every refusal. None at all: it could not write one, or crashed.
   if [ "$rc" != 0 ] && [ "$rc" != 137 ] && [ ! -s "$o" ] && [ ! -s "$e" ]; then
@@ -193,8 +198,7 @@ case "$cmd" in
   "tab close")
     # Tried again while the program is still ending. not_found ends it: the tab
     # is gone, and worker.go reads that word so. Of any other refusal the last is
-    # shown, not that the time was up after it (124). In a $( ), not in a file an EXIT trap
-    # removes: bounded's watchdog, ended early, ran that trap too.
+    # shown, not that the time was up after it (124).
     said=""
     bounded kill "$1" >/dev/null 2>&1 || true
     for n in 1 2 3 4 5 6; do
