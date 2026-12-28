@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T11:16:46Z
+updated-at: 2026-12-28T11:16:49Z
 updated-by: Berk
 claimed-by: H96YNB-3769517
 claimed-at: 2026-12-28T10:55:11Z
@@ -237,3 +237,4 @@ given-back: 0 before round 18
 - **2026-12-28 11:16 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-28 11:16 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-28 11:16 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 11:16 · Berk** — waiting: bug hunt (subagent) and the race suite since 12:16
