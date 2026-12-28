@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T10:53:28Z
-updated-at: 2026-12-28T13:35:15Z
+updated-at: 2026-12-28T13:35:19Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -48,6 +48,19 @@ round: 3
 back-from: testing
 back-by: lane
 back-count: 2
+review-verdict: "accept: all six criteria hold, checked in a fresh clone; no blocker; eight small edges go back once as fix-now"
+review-round: 3
+review-verdict-gaps: |-
+  note: edge: fix-now: bench/harness/sandbox.sh:39 and testbox.sh:9 - class: host paths left visible that lead out of the sandbox. /run is not covered: the docker socket could be connected to from inside, and the session bus, the systemd user socket and cc-socks in /run/user/<id> are there; README section 3 names other processes and the home as not seen. Fix: a tmpfs on /run in both scripts, and put the resolv.conf back where /etc/resolv.conf points (it may point into /run); tried on a copy of sandbox.sh, names still resolve
+  note: edge: fix-now: bench/harness/report.py:26-31 - class: a run that did not end normally looks like a finished one. "finished" in summary.json may be gave-up or land-failed (cell.sh:18, also when the sandbox itself does not start there), but RESULTS.md and brief.py do not show it; tried with a copied result set to land-failed. Fix: mark such a row, and explain the mark beside the one for the cost
+  note: edge: fix-now: bench/harness/brief.py:7 - class: a kind of file the run did not touch is read as if it were there; a run that adds no test ends the README's command with KeyError 'tests' (tried). Fix: .get with 0, as report.py does
+  note: edge: fix-now: bench/harness/seed-cache.sh:3-5 - class: a failure hidden by a pipe; with a failing build or test the script ends with 0 and stores half a cache (tried: 132 MB instead of 266), though README calls this step the check of the setup. Fix: set -o pipefail
+  note: edge: fix-now: bench/harness/series.py:68 - class: a signal the person switched off is switched on again; under nohup, closing the terminal ends the queue and its paid agents (tried). Fix: set the SIGHUP handler only where it is not ignored
+  note: edge: fix-now: bench/harness/series.py:15, :24 and :77 - class: hand-written files that cannot be parsed end the main loop with a traceback; "AGENTS=1 # one" in an arm.env passes --dry and stops the queue after the first job has started (tried), an empty agent-limit does the same (read). Fix: check AGENTS in problem(), keep the last good limit; and go over list(run) in line 77, because a job that ends takes itself out of run meanwhile
+  note: edge: fix-now: bench/harness/state.py:20 - class: a stop by a person counts as a crash; stopped four times before the agent wrote its session id gives "broken", and every later start of the queue fails until the run folder is deleted by hand (read). Fix: count only processes that have an end line in times
+  note: edge: fix-now: bench/harness/cell.sh:24 - class: a stop by a person counts as a crash; cell.sh started by itself and stopped with Ctrl-C leaves "end rc=130", counted as cut, and six of them close the run as gave-up (read). Fix: take rc=130 for a stop
+  note: limit: the sandbox keeps runs fair and is no wall against a hostile program: the network is open and the Claude login can be read; README section 3 says so
+  note: limit: the held-back set SH is not in the repository, so a colleague can explore boards on SD2 but only the maintainer can confirm one; README section 1 says so
 ---
 
 # Der Board-Benchmark liegt im Repo unter bench/, mit Anleitung, Bewertungsliste und Ergebnissen, und ein Kollege kann ihn starten
