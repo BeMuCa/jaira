@@ -90,7 +90,7 @@
     now = Date.now();
     // Not behind a locked screen: nobody would fetch the answer.
     if (until !== undefined && document.visibilityState === 'visible') {
-      await Promise.all([readRecords(), readSummary(), readWorkers()]);
+      await Promise.all([readRecords(), readSummary()]);
     }
   }
 
@@ -433,18 +433,17 @@
     const t = setInterval(async () => {
       if (document.visibilityState !== 'visible') return;
       await readPhone();
-      if (!decided.some(isOnItsWay)) beat();
+      if (!decided.some(isOnItsWay)) { void load(); beat(); }
     }, DECIDED_MS);
     return () => clearInterval(t);
   });
 
   onChange(load);
-  // By the minute the cockpit is asked again as well, not for each change on the
-  // board.
+  // What no change on the board tells of: the cockpit and the workers.
   function beat() {
-    if (document.visibilityState !== 'visible') return;
-    void load();
-    if (until !== undefined) askAhead();
+    if (document.visibilityState !== 'visible' || until === undefined) return;
+    askAhead();
+    void readWorkers();
   }
 
   onMount(() => {
@@ -459,7 +458,7 @@
       // What was asked before the screen went dark is too old for a cockpit.
       for (const key of [QUESTIONS, PREPARED]) if (asks[key]?.state === 'asking') delete asks[key];
       // The list comes with the connection.
-      if (until !== undefined) askAhead();
+      beat();
     };
     document.addEventListener('visibilitychange', back);
     return () => {

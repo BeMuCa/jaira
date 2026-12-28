@@ -20,7 +20,8 @@ export const goLive = () =>
     lost: () => { live.lostSince ??= new Date().toISOString(); },
   });
 
-// Reads again on every change from here on; the first read is the caller's.
+// Reads again on every change from here on, and once a minute; the first read is
+// the caller's. read has to drop an answer that a newer one overtook.
 export function onChange(read: () => Promise<void>) {
   const again = oneAtATime(read);
   let seen = live.changes;

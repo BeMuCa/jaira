@@ -5,6 +5,12 @@ import type { SyncState } from './types';
 // computer slept, or a phone changed its network.
 export const SILENCE_MS = 25_000;
 export const RETRY_MS = 3_000;
+// Everything is read again this often without a change: the net under the
+// events, for a file system that tells of no change.
+export const REREAD_MS = 60_000;
+// A read that takes longer holds up the next one no more: the answer may never
+// come, after a sleep or on another network.
+export const HELD_MS = 10_000;
 
 export interface Heard {
   sync: (state: SyncState) => void;
@@ -25,6 +31,7 @@ export interface World {
   isVisible: () => boolean;
   onVisibility: (hear: () => void) => () => void;
   after: (ms: number, act: () => void) => () => void;
+  now: () => number;
 }
 
 const browser: World = {
@@ -38,6 +45,7 @@ const browser: World = {
     const t = setTimeout(act, ms);
     return () => clearTimeout(t);
   },
+  now: () => Date.now(),
 };
 
 // Listens to url for as long as the page is on screen, and returns what ends it.
@@ -65,7 +73,12 @@ export function follow(url: string, heard: Heard, world: World = browser): () =>
     hangUp();
     const mine = world.open(url);
     stream = mine;
-    let isConnected = false;
+    // When everything was last told to be read, on this connection.
+    let toldAt = -Infinity;
+    const tell = () => {
+      toldAt = world.now();
+      heard.changed();
+    };
     const alive = () => {
       stopTimer();
       stopTimer = world.after(SILENCE_MS, lost);
@@ -75,13 +88,12 @@ export function follow(url: string, heard: Heard, world: World = browser): () =>
       if (stream !== mine) return;
       alive();
       heard.sync(JSON.parse(e.data ?? '{}') as SyncState);
-      if (!isConnected) heard.changed();
-      isConnected = true;
+      if (world.now() - toldAt >= REREAD_MS) tell();
     });
     mine.addEventListener('change', () => {
       if (stream !== mine) return;
       alive();
-      heard.changed();
+      tell();
     });
     mine.addEventListener('error', () => { if (stream === mine) lost(); });
   }
@@ -97,7 +109,9 @@ export function follow(url: string, heard: Heard, world: World = browser): () =>
 
 // Runs read one at a time: asked for meanwhile, it runs once more afterwards.
 // Reads that overtook each other would all be thrown away while an agent writes.
-export function oneAtATime(read: () => Promise<void>): () => Promise<void> {
+// One that takes longer than HELD_MS is overtaken all the same, so read has to
+// drop an answer that comes after a newer one.
+export function oneAtATime(read: () => Promise<void>, after = browser.after): () => Promise<void> {
   let isReading = false;
   let isAsked = false;
   return async () => {
@@ -107,7 +121,10 @@ export function oneAtATime(read: () => Promise<void>): () => Promise<void> {
     try {
       while (isAsked) {
         isAsked = false;
-        await read();
+        await new Promise<void>((done) => {
+          const stop = after(HELD_MS, done);
+          void read().catch(() => {}).then(() => { stop(); done(); });
+        });
       }
     } finally {
       isReading = false;

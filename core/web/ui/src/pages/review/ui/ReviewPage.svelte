@@ -29,10 +29,6 @@
     boards: string[];
   } = $props();
 
-  // 'jaira web' says when something changed. This is the net under it, for a
-  // file system that tells of no change.
-  const REFRESH_MS = 60_000;
-
   let allEpics = $state<Epic[]>([]);
   // The tickets of each tab, of every board, undefined until its first answer:
   // until then the page does not say there are none.
@@ -41,6 +37,8 @@
   let known = $state.raw<ProjectBoard[]>([]);
   let tab = $state(tabOf(location.hash));
   let error = $state('');
+  // Why something pressed here did not happen; the next press clears it.
+  let failure = $state('');
   let opened = $state<TicketDetail | null>(null);
   let isOpen = $state(false);
   // The filter starts from the address and is written back to it, so a link
@@ -105,13 +103,16 @@
   // Loads overlap — the place filter, a tab, the minute's reload, a drop — and they need
   // not answer in order. Only the one started last may write the page, or a
   // slow answer to the filter's old places would put it back.
+  // One that was overtaken ends with that one: who waited for it finds the page
+  // as new as it gets.
   let loads = 0;
-  async function load() {
-    const n = ++loads;
+  let latest = Promise.resolve();
+  const load = () => (latest = read(++loads));
+  async function read(n: number): Promise<void> {
     try {
       // The epics on both tabs: the key filter reads them.
       const answers = await Promise.all([fetchEpics(), tab === 'tickets' ? fetchTickets() : fetchUnassigned(filed), fetchBoards()]);
-      if (n !== loads) return;
+      if (n !== loads) return latest;
       [allEpics, , known] = answers;
       if ('problems' in answers[1]) opens = answers[1];
       else unassigned = answers[1];
@@ -119,21 +120,21 @@
       board = settled(board, boards);
       error = '';
     } catch (e) {
-      if (n === loads) error = (e as Error).message;
+      if (n !== loads) return latest;
+      error = (e as Error).message;
     }
   }
 
   // A write that failed still reloads: half of a move may have landed, and
   // the page has to show where the ticket actually is beside the message.
   async function change(write: () => Promise<SyncState>) {
-    let failed = '';
+    failure = '';
     try {
       live.sync = await write();
     } catch (e) {
-      failed = (e as Error).message;
+      failure = (e as Error).message;
     }
     await load();
-    if (failed) error = failed;
   }
 
   async function create(name: string, title: string, description: string) {
@@ -152,27 +153,24 @@
   }
 
   async function open(id: string) {
+    failure = '';
     try {
       opened = await fetchTicket(id);
       isOpen = true;
     } catch (e) {
-      error = (e as Error).message;
+      failure = (e as Error).message;
     }
   }
 
   onChange(load);
 
   onMount(() => {
-    const t = setInterval(() => { if (document.visibilityState === 'visible') void load(); }, REFRESH_MS);
     // Back may lead to an entry from before the filter: the filter stays, so
     // the address has to say it there too.
     // popstate: where the filter differs as well, no hashchange comes.
     const go = () => { tab = tabOf(location.hash); writeAddress(); };
     addEventListener('popstate', go);
-    return () => {
-      clearInterval(t);
-      removeEventListener('popstate', go);
-    };
+    return () => removeEventListener('popstate', go);
   });
 </script>
 
@@ -186,6 +184,7 @@
   <SyncStatus sync={live.sync} />
 </header>
 {#if tab !== 'new'}<FilterBar bind:filter lanes={options.lanes} tags={options.tags} people={options.people} keys={keyOptions} isOpenOnly={tab === 'tickets'} />{/if}
+{#if failure}<p class="text-destructive mt-3" role="alert">{failure}</p>{/if}
 {#if error}<p class="text-destructive mt-3" role="alert">{error}</p>{/if}
 <Tabs.Content tabindex={-1} value="tickets" class="mt-4 flex min-w-0 flex-col gap-2 text-[length:inherit]">
   {#if opens?.problems.length}

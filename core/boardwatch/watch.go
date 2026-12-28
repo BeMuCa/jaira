@@ -20,6 +20,10 @@ import (
 // and is one logical change.
 const settle = 200 * time.Millisecond
 
+// rearmEvery is how often a folder that is not watched is tried again: it was
+// missing, or a checkout removed it and made it anew.
+const rearmEvery = 2 * time.Second
+
 // Watch sends the names of the files that changed, a burst as one list, until
 // stop is called; then it closes the channel. An empty name stands for files
 // nobody knows: events were lost. It watches the tickets and the refs of s, and
@@ -46,6 +50,8 @@ func collect(w *fsnotify.Watcher, dirs []string, refs *refWatcher, ch chan<- []s
 	pending := map[string]struct{}{}
 	debounce := time.NewTimer(time.Hour)
 	defer debounce.Stop()
+	rearm := time.NewTicker(rearmEvery)
+	defer rearm.Stop()
 	for {
 		select {
 		case ev, ok := <-w.Events:
@@ -59,6 +65,18 @@ func collect(w *fsnotify.Watcher, dirs []string, refs *refWatcher, ch chan<- []s
 				debounce.Reset(settle)
 			}
 			pending[ev.Name] = struct{}{}
+		case <-rearm.C:
+			watched := w.WatchList()
+			for _, d := range dirs {
+				if slices.Contains(watched, d) || w.Add(d) != nil {
+					continue
+				}
+				// What happened in it until now had no event.
+				if len(pending) == 0 {
+					debounce.Reset(settle)
+				}
+				pending[""] = struct{}{}
+			}
 		case <-debounce.C:
 			if len(pending) == 0 {
 				continue

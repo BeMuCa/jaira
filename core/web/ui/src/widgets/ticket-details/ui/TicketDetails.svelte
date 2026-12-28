@@ -14,8 +14,11 @@
   // As opened, and then as it stands after each change. One that cannot be read
   // stays as it was: the list behind says why.
   let ticket = $state.raw(untrack(() => opened));
+  let reads = 0;
   async function reread() {
-    ticket = await fetchTicket(ticket.id).catch(() => ticket);
+    const n = ++reads;
+    const now = await fetchTicket(ticket.id).catch(() => undefined);
+    if (now && n === reads) ticket = now;
   }
   onChange(reread);
 

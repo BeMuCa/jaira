@@ -3,6 +3,7 @@ package web
 import (
 	"bufio"
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -169,5 +170,24 @@ func TestHubEndsTheEventsOfAProjectOpenedAgain(t *testing.T) {
 		if got := next(heard, 5*time.Second); got != "end" {
 			t.Fatalf("heard %q, want the end of the stream", got)
 		}
+	}
+}
+
+// A board that cannot be watched is served all the same, and the next page tries
+// again.
+func TestEventsWithoutAWatcher(t *testing.T) {
+	tries := 0
+	s := &Server{Source: &fakeSource{}, Watch: func(func()) (func(), error) { tries++; return nil, errors.New("no watches left") }}
+	srv := httptest.NewServer(s.Handler())
+	defer srv.Close()
+	for range 2 {
+		heard, hangUp := events(t, srv.URL+"/api/events")
+		defer hangUp()
+		if got := next(heard, 5*time.Second); got != "sync" {
+			t.Fatalf("heard %q, want the sync state", got)
+		}
+	}
+	if tries != 2 {
+		t.Errorf("tried to watch %d times", tries)
 	}
 }

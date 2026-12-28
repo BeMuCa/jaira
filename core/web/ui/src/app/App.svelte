@@ -37,13 +37,17 @@
 
   const current = $derived(known?.projects.find((p) => p.key === key));
 
+  let loads = 0;
   async function load() {
+    const n = ++loads;
     try {
-      known = await fetchProjects();
+      const got = await fetchProjects();
+      if (n !== loads) return;
+      known = got;
       if (counted && Date.now() - counted.at > COUNTED_MS) counted = undefined;
       error = '';
     } catch (e) {
-      error = (e as Error).message;
+      if (n === loads) error = (e as Error).message;
       return;
     }
     if (key === '' && known.start !== '') {
@@ -64,10 +68,9 @@
 
   onMount(() => {
     void load();
-    const beat = () => { if (document.visibilityState === 'visible') void load(); };
-    // Once a project is shown, the connection comes back with the page and has all read.
-    const back = () => { if (!shown) beat(); };
-    const t = setInterval(beat, REFRESH_MS);
+    // Once a project is shown, its connection says when to read.
+    const back = () => { if (!shown && document.visibilityState === 'visible') void load(); };
+    const t = setInterval(back, REFRESH_MS);
     const go = () => { page = pageOf(location.pathname, location.hash); };
     document.addEventListener('visibilitychange', back);
     addEventListener('hashchange', go);
