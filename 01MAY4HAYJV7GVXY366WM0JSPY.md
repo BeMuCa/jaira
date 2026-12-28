@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T10:53:28Z
-updated-at: 2026-12-28T12:23:55Z
+updated-at: 2026-12-28T12:23:57Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -78,3 +78,4 @@ review-gaps: "README names queues/ now, nothing pointed to it; removed before th
 - **2026-12-28 12:23 · Berk** — bughunt: change: bench/harness/series.py:16 - class: queue lines are not checked against what is on the disk. (a) ready() looks for results/<run>/summary.json, but a judge needs runs/<run>/final: queues/sd2-exploration.txt, whose first line says "Run it with", has A0 SD2 1 and 2 as done in a clone, so it pays for the boards and then all judges of the groups fail. (b) an arm that does not exist ends the queue with a traceback from weight() instead of failing this one job. Confirmed: ran series.py --dry in a fresh copy and judge.py on A0__SD2__1 and 2 (FileNotFoundError runs/.../final), series.py with "B9 TINY a"
 - **2026-12-28 12:23 · Berk** — bughunt: change: bench/harness/state.py:32 - class: stderr.log is never emptied and its last 2000 characters are searched for a usage limit, so an old limit text makes a later, other failure look like a limit; it then waits 900 s and tries again without an end, because only cuts are counted (cell.sh:22). Example: one limit, then a claude or Go that is not found any more. Confirmed: ran state.py with two streams without a result and an old limit line in stderr.log: "limit abc 900"
 - **2026-12-28 12:23 · Berk** — bughunt: change: bench/harness/cell.sh:19 - class: a limit per ticket is counted over the whole run; README section 2 says at most four pushes per ticket, but the check is 4 x ticket number against all pushes so far; example: ticket 5 gets up to 20 when tickets 1 to 4 needed none. Confirmed: ran the expression with i=5
+- **2026-12-28 12:23 · Berk** — bughunt: change: bench/harness/judge.py:44 - class: grades of a judge are checked for being numbers, not for their range 0 to 10; example: F1 = 95 is accepted, stored and counted by report.py. Confirmed: read
