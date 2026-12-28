@@ -289,7 +289,7 @@ read. Every commit in <base>..HEAD must name a ticket, as under none.
 Anything else exits 3, reason not_agent, no_ticket, unnamed, unreadable or
 pending, and the person merges. --json carries may_merge and tickets.
 
-Where <base>'s .jaira/tests says ci, --merge asks the forge first, on every
+Where .jaira/tests says ci, in <base> or in this checkout, --merge asks the forge first, on every
 board: the pull request's CI has to be green, and for the commit checked out
 here. Until then it exits 3, reason ci_red — the failed jobs and tests are named
 — ci_running, ci_none, ci_other_commit or ci_no_pull_request, and nobody
@@ -323,7 +323,7 @@ merges. A repository without a CI for pull requests is not held.`,
 			// for done whatever the pull request was opened on.
 			var pr, then string
 			if merge {
-				if err := ciHoldsMerge(repo, args[0]); err != nil {
+				if err := ciHoldsMerge(s.Root, repo, args[0]); err != nil {
 					return err
 				}
 				if !settings.LandIn(repo.FileAt(args[0], settings.BoardLandPath("."))) {
@@ -719,7 +719,7 @@ func boardArrival(root, base string) (pr, prSource, reviewer, prWhen, prWhenSour
 	if root != "" && base == "" {
 		// Full ref names: a local branch called origin/main must not stand
 		// in for the remote one.
-		base = originDefault(repo)
+		base = repo.OriginDefault()
 		shown = strings.TrimPrefix(base, "refs/remotes/")
 	}
 	if root == "" || base == "" || !repo.IsCommit(base) {
@@ -768,19 +768,4 @@ func boardArrival(root, base string) (pr, prSource, reviewer, prWhen, prWhenSour
 		prWhen, prWhenSource = settings.PRWhenDone, "no pull request under .jaira/pr none"
 	}
 	return pr, prSource, reviewer, prWhen, prWhenSource, nil
-}
-
-// originDefault is origin's default branch as a ref this repository has:
-// origin/HEAD where it points at a branch that exists, else origin/main or
-// origin/master; "" when none of them is here.
-func originDefault(repo *gitrepo.Repo) string {
-	if head := repo.SymbolicRef("refs/remotes/origin/HEAD"); head != "" && repo.IsCommit(head) {
-		return head
-	}
-	for _, b := range []string{"refs/remotes/origin/main", "refs/remotes/origin/master"} {
-		if repo.IsCommit(b) {
-			return b
-		}
-	}
-	return ""
 }

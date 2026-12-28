@@ -52,3 +52,34 @@ func TestFailedTestsNamesTheRedJobsAndTheirTests(t *testing.T) {
 		}
 	}
 }
+
+// A pipeline counts only for the commit it ran on: GitLab names the older one
+// until a new one is created, which it never is after [skip ci].
+func TestGitLabCIIsTheHeadCommitsOwn(t *testing.T) {
+	look := func(string) (string, error) { return "/bin/x", nil }
+	for _, c := range []struct{ name, sha, parents, want string }{
+		{"the head's own", "new", "", "success"},
+		{"an older commit's", "old", `["older"]`, "pending"},
+		{"the merged result", "merge", `["target","new"]`, "success"},
+		{"a commit that cannot be read", "gone", "", "pending"},
+	} {
+		answers := map[string]string{
+			"glab repo view":   `{"path_with_namespace":"g/p","id":1}`,
+			"api user":         `{"username":"me"}`,
+			"merge_requests/7": `{"iid":7,"state":"opened","sha":"new","head_pipeline":{"status":"success","sha":"` + c.sha + `","project_id":33}}`,
+		}
+		for _, k := range []string{"/discussions", "/reviewers", "/commits?per_page"} {
+			answers["merge_requests/7"+k] = `[]`
+		}
+		if c.parents != "" {
+			answers["projects/33/repository/commits/"+c.sha] = `{"parent_ids":` + c.parents + `}`
+		}
+		st, err := Read(fakeForge("https://gitlab.com/g/p.git", answers), look, Query{Number: 7})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := st.PRs[0].CI; got != c.want {
+			t.Errorf("%s: CI %q, want %q", c.name, got, c.want)
+		}
+	}
+}

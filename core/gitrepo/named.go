@@ -145,6 +145,21 @@ func (r *Repo) FileAt(rev, path string) string {
 	return out
 }
 
+// OriginDefault is origin's default branch as a ref this repository has:
+// origin/HEAD where it points at a branch that exists, else origin/main or
+// origin/master; "" when none of them is here.
+func (r *Repo) OriginDefault() string {
+	if head := r.SymbolicRef("refs/remotes/origin/HEAD"); head != "" && r.IsCommit(head) {
+		return head
+	}
+	for _, b := range []string{"refs/remotes/origin/main", "refs/remotes/origin/master"} {
+		if r.IsCommit(b) {
+			return b
+		}
+	}
+	return ""
+}
+
 // FilesAt names the files directly in dir, relative to Dir, as the commit rev
 // holds them; none when rev holds no such directory. rev as for FileAt.
 func (r *Repo) FilesAt(rev, dir string) []string {

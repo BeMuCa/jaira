@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -29,9 +30,10 @@ everybody on it: the value is written to .jaira/tests, which is committed.
             green for the last commit. --limit is how long the tests of one
             package may take here, 5m without it; what takes longer is the CI's
 
-In a repository without a CI for pull requests — no GitHub workflow that runs on
-pull_request, no .gitlab-ci.yml — or with .jaira/pr saying none, ci applies as
-affected, and this command says so.
+A repository needs a CI that tests every pull request: on GitHub a workflow on
+pull_request — not pull_request_target, not one limited by paths or to other
+branches — and on GitLab a .gitlab-ci.yml. Without one, or with .jaira/pr saying
+none, ci applies as affected, and this command says so.
 
 --json carries tests (what applies), tests_set (what the file asks for),
 tests_rule and tests_source.`,
@@ -74,19 +76,12 @@ tests_rule and tests_source.`,
 
 // ciHoldsMerge refuses a merge under .jaira/tests ci until the CI of the pull
 // request is green for the commit checked out here: it is the only run of the
-// whole suite there is. Both files are read as base holds them, like the rest
-// of the gate, so a branch can neither turn the mode off nor take the
-// workflows away to get past it.
-func ciHoldsMerge(repo *gitrepo.Repo, base string) error {
-	mode, _, _ := settings.TestsIn(repo.FileAt(base, settings.BoardTestsPath(".")))
-	if mode != settings.TestsCI || settings.PRIn(repo.FileAt(base, settings.BoardPRPath("."))) == settings.PRNone {
-		return nil
-	}
-	top := &gitrepo.Repo{Dir: gitwt.Top(repo.Dir)}
-	if !settings.PullRequestCI(
-		func(dir string) []string { return top.FilesAt(base, dir) },
-		func(file string) string { return top.FileAt(base, file) },
-	) {
+// whole suite there is. base's files decide, like in the rest of the gate, so a
+// branch can neither turn the mode off nor take the workflows away to get past
+// it. The board at root counts as well: its lanes left the suite to the CI by
+// it, also on the branch that brings the mode in.
+func ciHoldsMerge(root string, repo *gitrepo.Repo, base string) error {
+	if here, _, _ := settings.TestsFor(root); here != settings.TestsCI && !baseLeavesTestsToCI(repo, base) {
 		return nil
 	}
 	branch, err := currentBranch(repo.Dir)
@@ -118,10 +113,30 @@ func ciHoldsMerge(repo *gitrepo.Repo, base string) error {
 			}
 			return fail(ExitValidation, "ci_red", rule+"it is red for %s: %s", gitrepo.ShortSHA(head), red)
 		case p.CI == "pending":
-			return fail(ExitValidation, "ci_running", rule+"it is still running for %s", gitrepo.ShortSHA(head))
+			return fail(ExitValidation, "ci_running", rule+"it has not ended for %s", gitrepo.ShortSHA(head))
 		case p.CI != "success":
-			return fail(ExitValidation, "ci_none", rule+"nothing ran for %s", gitrepo.ShortSHA(head))
+			return fail(ExitValidation, "ci_none", rule+"nothing ran for %s; where the workflow skips such a change on purpose (paths-ignore), a person merges it on the forge", gitrepo.ShortSHA(head))
 		}
 	}
 	return nil
+}
+
+// baseLeavesTestsToCI reports whether tests ci applies as base holds the board
+// and the CI, for pull requests to base's own branch.
+func baseLeavesTestsToCI(repo *gitrepo.Repo, base string) bool {
+	mode, _, _ := settings.TestsIn(repo.FileAt(base, settings.BoardTestsPath(".")))
+	if mode != settings.TestsCI || settings.PRIn(repo.FileAt(base, settings.BoardPRPath("."))) == settings.PRNone {
+		return false
+	}
+	branch := base
+	if remotes, err := prRun(repo.Dir, "git", "remote"); err == nil {
+		if remote, rest, ok := strings.Cut(base, "/"); ok && slices.Contains(strings.Fields(string(remotes)), remote) {
+			branch = rest
+		}
+	}
+	forge, _ := pr.ForgeOf(prRun, repo.Dir, "") // unknown: pr.Read says so
+	top := &gitrepo.Repo{Dir: gitwt.Top(repo.Dir)}
+	return settings.PullRequestCI(forge.Forge, branch,
+		func(dir string) []string { return top.FilesAt(base, dir) },
+		func(file string) string { return top.FileAt(base, file) })
 }

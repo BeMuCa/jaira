@@ -805,6 +805,8 @@ func TestTestsCINeedsACIForPullRequests(t *testing.T) {
 		{"gitlab", ".gitlab-ci.yml", "test:\n  script: make test\n", "", true},
 		{"only on closed", ".github/workflows/tag.yml", "on:\n  pull_request:\n    types: [closed]\n", "", false},
 		{"only on push", ".github/workflows/ci.yml", "on: push\njobs: {pull_request: {}}\n", "", false},
+		{"target alone runs the base", ".github/workflows/label.yml", "on: pull_request_target\n", "", false},
+		{"only some paths", ".github/workflows/ci.yml", "on:\n  pull_request:\n    paths: [docs/**]\n", "", false},
 		{"not a workflow", ".github/workflows/README.md", "on: pull_request\n", "", false},
 		{"broken", ".github/workflows/ci.yml", "on: [pull_request\n", "", false},
 		{"no pull requests on this board", ".github/workflows/ci.yml", always, "none\n", false},
@@ -839,6 +841,46 @@ func TestTestsCINeedsACIForPullRequests(t *testing.T) {
 				t.Errorf("BoardTests = %q %q", set, limit)
 			}
 		})
+	}
+}
+
+// Which forge the pull requests are on and which branch they go to decide
+// whether a CI file tests them.
+func TestPullRequestCIAsksForTheForgeAndTheBranch(t *testing.T) {
+	gh := func(filter string) map[string]string {
+		return map[string]string{".github/workflows/ci.yml": "on:\n  pull_request:\n    " + filter + "\n"}
+	}
+	gl := map[string]string{".gitlab-ci.yml": "test: {script: make}\n"}
+	for _, c := range []struct {
+		forge, branch string
+		files         map[string]string
+		want          bool
+	}{
+		{"gitlab", "main", gl, true},
+		{"github", "main", gl, false},
+		{"gitlab", "main", gh("branches: [main]"), false},
+		{"github", "main", gh("branches: [main]"), true},
+		{"github", "main", gh("branches: main"), true},
+		{"github", "main", gh("branches: [release]"), false},
+		{"github", "release/v1/x", gh("branches: ['release/**']"), true},
+		{"github", "release/v1/x", gh("branches: ['release/*']"), false},
+		{"github", "main", gh("branches: ['**', '!main']"), false},
+		{"github", "main", gh("branches-ignore: [main]"), false},
+		{"github", "main", gh("branches-ignore: [old]"), true},
+		{"github", "", gh("branches: [main]"), true},
+	} {
+		got := settings.PullRequestCI(c.forge, c.branch, func(dir string) []string {
+			var names []string
+			for f := range c.files {
+				if name, ok := strings.CutPrefix(f, dir+"/"); ok { //wintrap:ok a repository path, slashes on every platform
+					names = append(names, name)
+				}
+			}
+			return names
+		}, func(f string) string { return c.files[f] })
+		if got != c.want {
+			t.Errorf("%s, to %q, %v: %v, want %v", c.forge, c.branch, c.files, got, c.want)
+		}
 	}
 }
 

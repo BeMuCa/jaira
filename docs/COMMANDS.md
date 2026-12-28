@@ -287,8 +287,10 @@ field per ticket.
   `ci_running`, `ci_none`, `ci_other_commit`, `ci_no_pull_request`). A merge a
   person clicks on GitHub or GitLab is theirs: only branch protection there holds it.
 
-`ci` needs a CI for pull requests: a workflow in `.github/workflows` that runs on
-`pull_request`, or a `.gitlab-ci.yml`. Without one, or where `.jaira/pr` says
+`ci` needs a CI that tests every pull request to the default branch: on GitHub a
+workflow in `.github/workflows` on `pull_request` (not `pull_request_target`, not
+one limited by `paths` or to other branches), on GitLab a `.gitlab-ci.yml`.
+Whether that CI really holds the tests jaira cannot tell. Without one, or where `.jaira/pr` says
 `none`, `affected` applies; `tests_source` and `jaira validate` say so. A jaira
 older than this mode reads `ci` as `all`.
 

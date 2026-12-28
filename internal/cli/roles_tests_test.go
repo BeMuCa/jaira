@@ -121,6 +121,19 @@ func TestPRGateMergeWaitsForTheCIUnderTestsCI(t *testing.T) {
 	git("commit", "-qm", "chore: ci")
 	git("checkout", "-q", "feat/x")
 	git("rebase", "-q", "master")
+	// The base says all, the board here ci: the lanes went by ci.
+	git("checkout", "-q", "master")
+	git("rm", "-q", ".jaira/tests")
+	git("commit", "-qm", "chore: all")
+	git("checkout", "-q", "feat/x")
+	open = false
+	if _, reason := classify(gate()); reason != "ci_no_pull_request" {
+		t.Errorf("ci on this board only: reason %q, want ci_no_pull_request", reason)
+	}
+	git("checkout", "-q", "master")
+	git("reset", "-q", "--hard", "HEAD~1")
+	git("checkout", "-q", "feat/x")
+
 	// The branch cannot take the workflow or the mode away.
 	git("rm", "-q", "-r", ".github", ".jaira/tests")
 	commit("fix(" + ticketIn("done") + "): no more CI")
@@ -133,7 +146,7 @@ func TestPRGateMergeWaitsForTheCIUnderTestsCI(t *testing.T) {
 	}{
 		{`{"state":"SUCCESS"}`, head, true, "", ""},
 		{`{"state":"FAILURE"}`, head, true, "ci_red", "unit: TestExport"},
-		{`{"state":"PENDING"}`, head, true, "ci_running", "still running"},
+		{`{"state":"PENDING"}`, head, true, "ci_running", "has not ended"},
 		{`null`, head, true, "ci_none", "nothing ran"},
 		{`{"state":"SUCCESS"}`, "0123456789012345678901234567890123456789", true, "ci_other_commit", "wait for its CI"},
 		{`null`, head, false, "ci_no_pull_request", "no open pull request"},

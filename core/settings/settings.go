@@ -572,7 +572,7 @@ func TestsFor(root string) (mode, source string, invalid bool) {
 		case !checkoutHasPullRequestCI(root):
 			mode, invalid = TestsAffected, true
 			source = ".jaira/tests says ci, but this repository has no CI for pull requests (no workflow in " + workflowsDir +
-				" that runs on pull_request, no " + gitlabCI + "), so affected applies"
+				" that runs on pull_request for every change to the default branch, or no " + gitlabCI + " on GitLab), so affected applies"
 		default:
 			source += "; at most " + limit + " per package here"
 		}

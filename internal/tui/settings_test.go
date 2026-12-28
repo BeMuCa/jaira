@@ -416,6 +416,16 @@ func TestSettingsEnterSwitchesTheTests(t *testing.T) {
 	if got, _, _ := settings.TestsFor(m.store.Root); got != settings.TestsAffected {
 		t.Errorf("enter on a wrong value: %q, want affected", got)
 	}
+	// A whole round keeps the time a board gave ci.
+	if err := settings.SetBoardTests(m.store.Root, settings.TestsCI, "10m"); err != nil {
+		t.Fatal(err)
+	}
+	for range 3 {
+		m.key(key("enter"))
+	}
+	if got, limit := settings.BoardTests(m.store.Root); got != settings.TestsCI || limit != "10m" {
+		t.Errorf("after a round: %q %q, want ci 10m", got, limit)
+	}
 }
 
 // rowOf is the screen line that names the settings row, trimmed.

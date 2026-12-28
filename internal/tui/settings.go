@@ -181,6 +181,9 @@ type settingsScreen struct {
 	tests       string
 	testsSource string
 	testsErr    string
+	// testsLimit is the time behind ci in the file, kept so that stepping
+	// round to ci again writes it back.
+	testsLimit string
 
 	// board is the board shown, whose lanes New tickets is about; newTickets
 	// is that screen while it is open, newTicketsErr why it did not open.
@@ -239,8 +242,15 @@ func (s *settingsScreen) switchTests() string {
 	if s.root == "" {
 		return settingsActionNone
 	}
-	cur, _ := settings.BoardTests(s.root)
-	if err := settings.SetBoardTests(s.root, stepAfter(settings.TestsChoices, cur), ""); err != nil {
+	cur, limit := settings.BoardTests(s.root)
+	if cur == settings.TestsCI {
+		s.testsLimit = limit
+	}
+	next, limit := stepAfter(settings.TestsChoices, cur), ""
+	if next == settings.TestsCI && s.testsLimit != settings.TestsLimitDefault {
+		limit = s.testsLimit
+	}
+	if err := settings.SetBoardTests(s.root, next, limit); err != nil {
 		s.testsErr = err.Error()
 		return settingsActionNone
 	}
