@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T04:16:00Z
+updated-at: 2026-12-28T04:16:02Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -192,3 +192,4 @@ review-verdict-gaps: |-
 - **2026-12-28 04:10 · Berk** — hunt report: 3 findings, all change, none a blocker, notes on 4G07X9 | read whole: none; read as a diff since 10546262b: internal/tui/newboard.go, internal/tui/newboard_test.go, with the code they call in core/lane | not checked: the form in a real terminal (driven through the model in go test only), Windows, the full test suite (not run here, one was running on this worktree)
 - **2026-12-28 04:10 · Berk** — bughunt: done at a73905411 - 3 findings (3 change, 0 pre-existing) in 1 module, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/lane/boardshare.go core/lane/boardshare_test.go core/lane/boardtypes.go core/release/notes/4G07X9.md docs/COMMANDS.md internal/cli/boards.go internal/cli/boards_test.go internal/tui/lanes.go internal/tui/model.go internal/tui/newboard.go internal/tui/newboard_test.go
 - **2026-12-28 04:16 · Berk** — review: done at a73905411
+- **2026-12-28 04:16 · Berk** — review: blocker: DoD 7 - without a home directory (HOME and JAIRA_HOME unset) 'jaira boards create' exits 0, does not save the board to the catalogue and names that neither on stderr nor in catalogue_error; SaveToCatalogue (core/lane/boardshare.go:89) returns no error there. Return the error AdoptBoard gives for the same case, with a test. The edges in review-gaps can go in the same round
