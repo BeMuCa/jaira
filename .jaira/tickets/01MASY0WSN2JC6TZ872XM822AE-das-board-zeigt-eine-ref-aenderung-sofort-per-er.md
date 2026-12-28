@@ -1,7 +1,7 @@
 ---
 id: 01MASY0WSN2JC6TZ872XM822AE
 title: Das Board zeigt eine Ref-Aenderung sofort per Ereignis statt ueber den 2-Sekunden-Takt
-status: in-progress
+status: done
 ready: true
 creator: Sascha
 goal: "Bewegt ein Worker ein Ticket, zeigt das offene Board das sofort, und im Leerlauf startet es kaum noch git-Prozesse."
@@ -29,8 +29,9 @@ follows: 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits:
   - b9986d6dd9dac9a389589dbb63b361ee2b6e7c5e
   - 29f5a0e47b8693d3a1edccb6c06de144fcaeb3a0
+  - 158a50587961778696c19afa33f034d756d90147
 created-at: 2026-12-26T19:42:40Z
-updated-at: 2026-12-28T09:16:34Z
+updated-at: 2026-12-28T10:39:45Z
 assignee: alex
 assigned-by: alex
 updated-by: alex
@@ -40,25 +41,26 @@ executed-by: opus-5-6 medium
 outcome-what: "The board keeps one reading of the ticket refs (refsync.Refs) and lists from it on every 2s tick; it reads git again when a watcher on the shared .git (refs/ tree, packed-refs, reftable) reports a change, on its own writes and fetches, and after 30s at the latest."
 outcome-why: "Every tick started 5-6 git processes, and a move made in another worktree showed only at the next tick."
 outcome-resolves: "DoD 1+2: TestRefMoveInAnotherWorktreeShowsByEvent; 3: TestRefMoveShowsWithoutEvents; 4: 108 -> 2 git processes in 40s; 5: -race green. Checked: concurrency (Refs is immutable, writes never read it), error paths (failed read keeps the last state and retries), unusual input (reftable, new branch folders), permissions (nothing new trusted). Not tried: Windows, macOS, WSL /mnt/c."
-review-summary: "Full review. The open board used to ask git for all ticket refs every 2 seconds. Now it keeps the last answer and only looks at the files every 2 seconds. A file watcher on the clone's shared .git folder (the whole refs tree, packed-refs, HEAD, the reftable folder) tells it when a ref moved; then, after its own writes and fetches, and after 30 seconds at the latest, it asks git again. So a move made in another worktree shows in a fraction of a second, also after git packed the refs and deleted their folders, and an idle board starts almost no git. Writes still read the refs fresh. A git call that failed is asked again at the next tick and the cards stay. New helper gitwt.Dir finds a worktree's own git folder; the unused NewestHashes is gone."
+review-summary: "Delta review from 29f5a0e47 (24 lines). The board now also watches the reftable folder in the git folder of its own worktree. In a clone with the reftable format a linked worktree keeps its HEAD there, so a checkout, a detach or a commit on a detached HEAD now reaches the open ticket's diff and commit list by event instead of after up to 30 s. The branch-and-HEAD test runs for both ref formats. The fix-now finding of the previous review is answered; the rest of the change was read whole in that review."
 review-gaps: |-
-  note: edge: fix-now: internal/tui/refwatch.go watchRefs - in a clone with the reftable format a linked worktree keeps its HEAD in .git/worktrees/<name>/reftable, which is not watched: checkout, detach and a commit on a detached HEAD in the worktree of the board give no event, so the diff and commit list of the open ticket can be up to 30 s old. Fix: also r.add(filepath.Join(own, "reftable")) when own is set, and run TestBranchAndHeadAreEvents for reftable too (tried: with that line all three give an event)
+  note: limit: race over internal/tui: left to CI - not run here, on the teamlead's word; the pull request is merged only when its full -race run is green. This review did not see the tests of internal/tui pass on 158a50587
   note: limit: a single road whose ref cannot be read once is skipped without an error (core/road/road.go LoadAll) and comes back with the next ref event or after 30 s, before after 2 s; the ticket says so
   note: limit: tried on Linux only; Windows, macOS and WSL /mnt/c are not, and where no file events come a change shows after up to 30 s, as the release note says
-test-verdict: "pass: round 2 at 29f5a0e47: go test -race green (internal/tui, core/ticket, core/project; core/gitref and core/refsync green in round 1, unchanged since), wintrap and shipped-version checks green; hunt findings closed with TestBranchAndHeadAreEvents and TestFailedGitIsAskedAgain; real board: a write in another worktree shows after 0.2-0.5s, also twice after pack-refs and gc, two parallel writers both land; idle 2 git processes in 40s. Not tried: Windows, macOS, WSL /mnt/c; a lost event (queue overflow) has no test of its own"
-hunt-verdict: "pass: bughunt done at 29f5a0e47, 0 change, 0 pre-existing; the 3 of round 1 are fixed"
+test-verdict: "pass: round 3 at 158a50587: the watcher, HEAD, idle and failure tests green with -race, reftable included; go vet and builds for linux, windows, darwin green; the packages' full runs were in rounds 1 and 2; not run on Windows, macOS, WSL /mnt/c"
+hunt-verdict: "pass: stop-after-fix, no hunt in round 3"
 round: 3
 back-from: review
 back-by: lane
 back-count: 1
-review-verdict: "accept: all five criteria hold, the tests of the touched packages pass, the new watcher tests also with -race; no blocker; one small edge (reftable HEAD of a linked worktree) goes back once to be closed"
-review-round: 2
+review-verdict: "accept: no blocker in the delta, the previous finding is closed by the code; without the new line the reftable test fails with 'no event' (tried). internal/wintrap and the core/role check pass; race over internal/tui: left to CI, not run here"
+review-round: 3
 review-verdict-gaps: |-
-  note: edge: fix-now: internal/tui/refwatch.go watchRefs - in a clone with the reftable format a linked worktree keeps its HEAD in .git/worktrees/<name>/reftable, which is not watched: checkout, detach and a commit on a detached HEAD in the worktree of the board give no event, so the diff and commit list of the open ticket can be up to 30 s old. Fix: also r.add(filepath.Join(own, "reftable")) when own is set, and run TestBranchAndHeadAreEvents for reftable too (tried: with that line all three give an event)
+  note: limit: race over internal/tui: left to CI - not run here, on the teamlead's word; the pull request is merged only when its full -race run is green. This review did not see the tests of internal/tui pass on 158a50587
   note: limit: a single road whose ref cannot be read once is skipped without an error (core/road/road.go LoadAll) and comes back with the next ref event or after 30 s, before after 2 s; the ticket says so
   note: limit: tried on Linux only; Windows, macOS and WSL /mnt/c are not, and where no file events come a change shows after up to 30 s, as the release note says
-review-check: "1. cd ~/projects/.worktrees/jaira-m822ae && go run ./cmd/jaira  2. open the ticket M822AE with Enter and scroll to its Progress: the notes of today are there  3. in a second terminal run: cd ~/projects/jaira && jaira note M822AE \"live probe\" - the note appears in the open ticket within about a second, no key pressed  4. there run: git pack-refs --all --prune, then jaira note M822AE \"live probe 2\" - it appears just as fast  5. leave the board alone for 20 seconds and watch 'pgrep -a git' in the second terminal: at most a rare short git process, not several every 2 seconds"
+review-check: "1. cd ~/projects/.worktrees/jaira-m822ae && go run ./cmd/jaira  2. open the ticket M822AE with Enter and scroll to its Progress: the notes of today are there  3. in a second terminal run: cd ~/projects/jaira && jaira note M822AE \"live probe\" - the note appears in the open ticket within about a second, no key pressed  4. there run: git pack-refs --all --prune, then jaira note M822AE \"live probe 2\" - it appears just as fast  5. leave the board alone for 20 seconds and watch pgrep -a git in the second terminal: at most a rare short git process, not several every 2 seconds"
 stop-after-fix: "true"
+given-back: 0 before round 3
 ---
 
 # Das Board zeigt eine Ref-Aenderung sofort per Ereignis statt ueber den 2-Sekunden-Takt
@@ -119,3 +121,16 @@ stop-after-fix: "true"
 - **2026-12-28 09:15 · alex** — review: fix-now: internal/tui/refwatch.go watchRefs - also watch <own>/reftable (r.add), where a linked worktree of a reftable clone has its HEAD, and run TestBranchAndHeadAreEvents for reftable too
 - **2026-12-28 09:15 · alex** — worked: review on opus-5-6 medium (by jaira move)
 - **2026-12-28 09:16 · alex** — stop-after-fix set by the worker: the fix is one watched folder and its test
+- **2026-12-28 09:17 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 09:17 · alex** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 09:18 · alex** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 09:19 · alex** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-28 09:19 · alex** — waiting: review round 2 (fresh agent) since 09:19
+- **2026-12-28 10:23 · alex** — race over internal/tui: left to CI (teamlead's word): the queued run was stopped before it started, not run here
+- **2026-12-28 10:23 · alex** — review: done at 158a50587
+- **2026-12-28 10:23 · alex** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-28 10:28 · alex** — report: the board shows a ref change by event (watcher on the shared .git) and asks git only then, at latest after 30 s; idle 108 -> 2 git processes in 40 s | signoff, context 77k of 1000k, cache warm 60 min after the last answer | whole suite: not run yet; the full -race run of internal/tui on 158a50587 was not made here (only the watcher, HEAD, failure and idle tests); idle count and live latency were measured before the third commit; not tried on Windows, macOS, WSL; branch not pushed; a person marks 2 steps: https://claude.ai/artifact/HhfN6g7Q8drSBQk2qaaUWB
+- **2026-12-28 10:33 · alex** — Alex 2026-12-28 im Chat zu M822AE: 'Принимай'.
+- **2026-12-28 10:38 · alex** — hunt report: 0 findings in the change since 29f5a0e47 | read whole: nothing new to the list; read as a diff: internal/tui/refwatch.go, refwatch_test.go, with the event loop in model.go, gitwt.Dir and fsnotify's inotify add | tried and held: git reads (status, log, for-each-ref, rev-parse) in a linked worktree of a reftable clone do not write its reftable folder, so the new watch cannot feed itself; read: a main checkout adds the same folder twice, which inotify keeps as one watch. the hunter ran 'jaira show' in full before reading the role, so not a fully fresh look. not checked: TestBranchAndHeadAreEvents was not run by this hunt (12 minutes in the heavy queue, stopped before it started) - left to the pull request's CI, whose git must know reftable or that half is skipped; macOS, Windows, WSL /mnt/c, -race
+- **2026-12-28 10:38 · alex** — bughunt: done at 158a50587 - 0 findings (0 change, 0 pre-existing) in 1 module, follow-up hunt since 29f5a0e47; concurrency, error paths, input, permissions checked; files: README.md core/gitref/local.go core/gitwt/gitwt.go core/refsync/local.go core/refsync/refs.go core/refsync/refsync.go core/release/notes/M822AE.md core/ticket/cache.go core/ticket/store.go internal/tui/model.go internal/tui/refs.go internal/tui/refwatch.go internal/tui/refwatch_test.go
+- **2026-12-28 10:39 · alex** — Accepted from signoff: Alex 2026-12-26 im Chat: 'можешь все принять и сделать следующий релиз'. Vom Teamlead ausgefuehrt, mit --force.

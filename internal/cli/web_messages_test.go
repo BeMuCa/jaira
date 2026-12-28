@@ -13,6 +13,8 @@ import (
 
 	coreidentity "github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/inbox"
+	"github.com/BeMuCa/jaira/core/question"
+	"github.com/BeMuCa/jaira/core/settings"
 	"github.com/BeMuCa/jaira/core/web"
 )
 
@@ -47,9 +49,9 @@ func personOf(t *testing.T, m web.Messages, name string) web.ChatPerson {
 }
 
 // fileQuestion files a question as the cockpit does (recordOf in its asks.ts).
-func fileQuestion(t *testing.T, project, thread, question string, more map[string]any) {
+func fileQuestion(t *testing.T, project, thread, text string, more map[string]any) {
 	t.Helper()
-	q := map[string]any{"asked": "2026-12-27T10:00:00Z", "project": project, "ticket": nil, "title": "chat", "question": question, "options": []string{"yes", "no"}, "answered": nil, "settled": nil}
+	q := map[string]any{"asked": "2026-12-27T10:00:00Z", "project": project, "ticket": nil, "title": "chat", "question": text, "options": []string{"yes", "no"}, "answered": nil, "settled": nil}
 	for k, v := range more {
 		q[k] = v
 	}
@@ -57,7 +59,7 @@ func fileQuestion(t *testing.T, project, thread, question string, more map[strin
 	if err != nil {
 		t.Fatal(err)
 	}
-	dir := filepath.Join(questionsDir(), "2026-12")
+	dir := filepath.Join(settings.Home(), "questions", "2026-12")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -149,15 +151,15 @@ func TestTheNoticesAreThoseOfCommsAndTheQuestions(t *testing.T) {
 	if _, err := inbox.Record(src.s.RepoStateDir(), entries...); err != nil {
 		t.Fatal(err)
 	}
-	fileQuestion(t, src.mainRoot(), "one", "Which one?\nThe <b>body</b>", nil)
-	fileQuestion(t, src.mainRoot(), "two", "Answered", map[string]any{"answered": "2026-12-27T11:00:00Z"})
-	fileQuestion(t, "/elsewhere/"+filepath.Base(src.mainRoot()), "three", "Another project", nil)
+	fileQuestion(t, question.Project(src.s.Root), "one", "Which one?\nThe <b>body</b>", nil)
+	fileQuestion(t, question.Project(src.s.Root), "two", "Answered", map[string]any{"answered": "2026-12-27T11:00:00Z"})
+	fileQuestion(t, "/elsewhere/"+filepath.Base(question.Project(src.s.Root)), "three", "Another project", nil)
 
 	b, err := src.mailboard()
 	if err != nil {
 		t.Fatal(err)
 	}
-	comms, err := inbox.Look(src.s, b.tickets, b.milestones, func(string) bool { return true }, nil, time.Now())
+	comms, err := inbox.Look(src.s, b.tickets, b.milestones, func(string) bool { return true }, nil, time.Now(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -173,7 +175,7 @@ func TestTheNoticesAreThoseOfCommsAndTheQuestions(t *testing.T) {
 		t.Errorf("the page has %v; Comms %v", got, want)
 	}
 	q := m.Notices[0]
-	if q.Kind != string(inbox.ChatQuestion) || q.Text != "Which one?\nThe <b>body</b>" || !slices.Equal(q.Options, []string{"yes", "no"}) || q.Read {
+	if q.Kind != string(inbox.ChatQuestion) || q.Title != "Which one?" || q.Text != "The <b>body</b>" || !slices.Equal(q.Options, []string{"yes", "no"}) || q.Read {
 		t.Errorf("question %+v", q)
 	}
 	if i := slices.IndexFunc(m.Notices, func(n web.Notice) bool { return n.Key == "e3" }); m.Notices[i].Title != "newer" {
@@ -191,6 +193,46 @@ func TestTheNoticesAreThoseOfCommsAndTheQuestions(t *testing.T) {
 	}
 	if m := messagesOf(t, src, ""); m.Notices[0].Kind == string(inbox.ChatQuestion) {
 		t.Error("the question is done, and still there")
+	}
+}
+
+// One that also stands in its ticket's question field is on the page once, and
+// one answered on the board waits there no more.
+func TestAChatsQuestionIsOnThePageOnce(t *testing.T) {
+	ada, _ := writers(t)
+	id := createTicket(t, on(t, ada), "Pay later")
+	if out, err := runAndSend(t, ada, "move", id, "--to", "human", "--question", "Which one?", "--force"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	src, _ := pageOn(t, ada)
+	asked := func() (got []web.Notice) {
+		for _, n := range messagesOf(t, src, "").Notices {
+			if n.Kind == string(inbox.ChatQuestion) || n.Kind == string(inbox.Question) {
+				got = append(got, n)
+			}
+		}
+		return got
+	}
+	if got := asked(); len(got) != 1 || got[0].Kind != string(inbox.Question) {
+		t.Fatalf("before the chat asked: %+v", got)
+	}
+	handle := id[len(id)-6:]
+	fileQuestion(t, question.Project(src.s.Root), "one", "Which one?\nLeft is short.", map[string]any{"ticket": handle})
+	if got := asked(); len(got) != 1 || got[0].Kind != string(inbox.ChatQuestion) || got[0].About != handle || got[0].Ticket != "" {
+		t.Fatalf("%+v, want the chat's, which unfolds and does not open the ticket", got)
+	}
+	open, err := src.asked()
+	if err != nil || len(open) != 1 {
+		t.Fatalf("%+v %v", open, err)
+	}
+	if err := question.Give(settings.Home(), open[0], "yes"); err != nil {
+		t.Fatal(err)
+	}
+	if got := asked(); len(got) != 0 {
+		t.Errorf("answered, and still there: %+v", got)
+	}
+	if s, err := src.Summary(); err != nil || len(s.Questions) != 0 {
+		t.Errorf("answered, and still in the summary: %+v %v", s.Questions, err)
 	}
 }
 
@@ -229,7 +271,7 @@ func TestTheProxyGetsNoTextUnsigned(t *testing.T) {
 		t.Fatalf("%v\n%s", err, out)
 	}
 	src, _ := pageOn(t, ada)
-	fileQuestion(t, src.mainRoot(), "one", "the-question-text", nil)
+	fileQuestion(t, question.Project(src.s.Root), "one", "the-question-text", nil)
 	m := messagesOf(t, src, inbox.Slug("grace"))
 	if raw, _ := json.Marshal(m); !strings.Contains(string(raw), "the-message-text") || !strings.Contains(string(raw), "the-question-text") {
 		t.Fatalf("the test's texts are not there: %s", raw)

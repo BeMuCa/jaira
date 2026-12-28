@@ -149,10 +149,12 @@ func (r *Repo) HadNewest(id string, content []byte) bool {
 func (r *Repo) HadAt(sha string, content []byte) bool { return sha != "" && r.had(sha, content) }
 
 // IsDeletion reports whether a state is the ticket's deletion: a commit with
-// nothing in it.
+// nothing in it. It asks for the size of the tree and not for a list of names:
+// an empty list is also what git answers for a folder the commit does not have.
+// A state that cannot be read is no deletion.
 func (r *Repo) IsDeletion(sha string) bool {
-	out, _, err := r.run("", "ls-tree", "--name-only", sha)
-	return err == nil && strings.TrimSpace(out) == ""
+	out, _, err := r.run("", "cat-file", "-s", sha+"^{tree}")
+	return err == nil && strings.TrimSpace(out) == "0"
 }
 
 // ErrMoved means a ref under LocalRoot is no longer where the caller read it.
