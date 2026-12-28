@@ -20,14 +20,14 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T02:45:47Z
+updated-at: 2026-12-28T02:50:19Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
 outcome-what: "Boards get a personal catalogue ~/.jaira/boards, boards create --lanes, publish/shared/adopt, and B in the lane settings opens a create form. After the merge of origin/master: copies carry a board's new-tickets file, every board directory is written beside its place and swapped in whole (also into a leftover directory, whose foreign files come along), creates run under the store lock, a board with an unloadable lane is not copied, picked lanes stand where 'lanes add' puts them, the form fits its window."
 outcome-why: "Boards could only be made by hand in one repo; Berk wants them handled like lanes. Three hunts after the merge found ways to lose a board or half of one."
 outcome-resolves: "DoD 1-9, proofs on the items. Checked: concurrency (parallel creates, saves, publishes under -race), error paths (failed write, failed replace, refused create), unusual input (empty --lanes, leftovers), permissions (lane ids validated by Parse)."
-review-summary: "none"
+review-summary: "A board can now be made from lanes you pick, kept, and passed on, the way single lanes already could. \"jaira boards create\" takes --lanes a,b,c instead of a type; the TUI has the same as a form behind B on the lane settings screen (name, required description, lane checklist). Every created board is also copied into ~/.jaira/boards/<name>, and \"boards types\" and \"boards create --type\" read that folder in every repository, so a board made once can be built anywhere. \"boards publish\", \"shared\" and \"adopt\" carry a board through .jaira/shared/<you>/boards/<name>/ into a teammate's catalogue. A copy holds every lane file, the order, the description and the new-tickets rule, so it needs nothing else to be built from. All copies go through one function that writes the board beside its target and renames it into place, so a failed or simultaneous write leaves a whole board or the old one. A board with an unreadable lane file is refused instead of copied short, and a failed catalogue save is a warning on a create that succeeded. Full review at 07b2fa410, run by hand in throwaway repositories and in tmux."
 review-gaps: "none"
 test-verdict: "pass at 07b2fa410: affected tests green; built binary on scratch boards: create --lanes, --type from the catalogue, publish/shared/adopt with new-tickets, second publish exit 3, unknown and empty --lanes exit 2, broken lane exit 2 with the earlier publish intact, unwritable catalogue is a warning; two parallel creates: one exit 0, one exit 3; form driven in tmux at 80x24. Whole suite: run after the review on the final commit"
 review-verdict: "Approve: all five DoD items are met by the diff, each with a test; go build, go vet and go test ./... pass; manual CLI run of create --lanes/types/publish/shared/adopt behaves as documented. No defects found; only minor notes."
