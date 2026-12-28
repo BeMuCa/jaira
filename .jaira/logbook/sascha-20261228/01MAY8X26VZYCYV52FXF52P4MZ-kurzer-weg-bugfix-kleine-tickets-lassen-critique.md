@@ -1,7 +1,7 @@
 ---
 id: 01MAY8X26VZYCYV52FXF52P4MZ
 title: "Kurzer Weg 'bugfix': kleine Tickets lassen critique, optimize und die Fehlersuche aus"
-status: signoff
+status: done
 ready: true
 creator: alex
 assignee: alex
@@ -21,9 +21,21 @@ related:
   - 01MAY2VEW5YJZVR7CRYB868H39
   - 01M6PDEWCNE5PBHCX4EZE06PWN
   - 01M55VN02AXPN8W084A3VW1WB1
-commits: []
+commits:
+  - 907879d6a999ab762f303943d2cdc459f8dc12be
+  - c749ed83a40a41fe9db4edd74772d08002671fa8
+  - 8c188e909765052cde6ba4be7ac0b95a758c74f1
+  - 6ba0589105d23888ef3a3122f991e4012416e167
+  - f4a2b692c2e18e8623a309e51f8529d9ab66c0ab
+  - 53a58a1338bd3bdb494a448c83dc10b2410a52af
+  - 42cb4291a7431772192a4fe2d6c6f7b93a997969
+  - 77ce3aeb542d81f3987ae524d46957f5d8326a00
+  - af0c198f898e51bb2b64ff6bb4b64efc7830ead0
+  - 75d9e7f901f37536d4d43b4b2756468761e16574
+  - 793dc9d1eac75f6b0c98d01dc90ff694e111d872
+  - ee986657b033839786509ef116dc2d95501a0792
 created-at: 2026-12-28T12:09:47Z
-updated-at: 2026-12-28T21:29:54Z
+updated-at: 2026-12-28T21:55:20Z
 claimed-by: NVV6MG-1873090
 claimed-at: 2026-12-28T21:10:09Z
 updated-by: Sascha
@@ -80,7 +92,8 @@ given-back: 0 before round 9
   proof: core/role/builtin/jaira-teamlead/SKILL.md 'Choose the model in the same step'
 - [x] core/shipped/shipped.sha256 stimmt; docs/COMMANDS.md und core/release/notes/<ID>.md
   proof: scripts/shipped-history.sh --check exit 0; docs/COMMANDS.md 'The short path for a small fix'; core/release/notes/52P4MZ.md
-- [ ] seen by a person: '» bugfix' on a card and 'short path' / 'not checked' in the TUI's details and sign-off, and 'bugfix' in the cockpit's band and Acceptance pane
+- [x] seen by a person: '» bugfix' on a card and 'short path' / 'not checked' in the TUI's details and sign-off, and 'bugfix' in the cockpit's band and Acceptance pane
+  proof: seen by Sascha in the cockpit
 
 ## Options
 
@@ -223,3 +236,11 @@ given-back: 0 before round 9
 - **2026-12-28 21:28 · Sascha** — review: done at af0c198f8
 - **2026-12-28 21:28 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
 - **2026-12-28 21:29 · Sascha** — after the review, on the teamlead's word: core/shortpath/main_test.go added, the TestMain every package that runs git in tests has; test scaffolding only, no product code. go test ./internal/testhome ./core/shortpath green
+- **2026-12-28 21:39 · Sascha** — Accepted from signoff: angenommen:
+- note: edge: internal/cli/setfields.go:103 - a bugfix ticket whose board folder is gone cannot be moved to another board (exit 2), though set allows that rescue for every other ticket; jaira boards create <name> first is a way out
+- note: edge: internal/cli/setfields.go:107 - short_path_walked refuses by the position of the lane: also after a question asked from in-progress, for a path put on by mistake late, and for board= with the same board; errs to the safe side, moving back first works
+- note: edge: core/gitrepo/change.go:126 - any branch named after the ticket that is no ancestor of HEAD refuses the move, also a pushed copy after a local rebase or a follow-up branch that names both handles; loud, and a push gets past the first
+- note: limit: every uncommitted file in the checkout counts, whoever it belongs to: right after jaira init its own new files (389 lines on a probe board) put a one-line fix on the full path until they are committed
+- note: limit: an amended commit that was recorded counts twice, a commit that only carries the ticket file along counts whole, and uncommitted lane files end a short path; all three err towards the full path
+- note: limit: work on a branch without the ticket's name is not seen from another checkout; docs/COMMANDS.md says so
+- **2026-12-28 21:40 · Sascha** — cockpit: accepted by the person, signoff -> done
