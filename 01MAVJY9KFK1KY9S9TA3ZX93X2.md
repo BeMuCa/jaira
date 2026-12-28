@@ -20,7 +20,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:30Z
-updated-at: 2026-12-28T00:08:27Z
+updated-at: 2026-12-28T00:08:29Z
 updated-by: Berk
 claimed-by: ZX93X2-worker
 claimed-at: 2026-12-27T23:48:38Z
@@ -37,7 +37,8 @@ executed-by: opus-5-6 medium
   proof: internal/tui/inbox.go mailboxText, openMailbox; TestTheChatTabOffersAMailbox
 - [x] Der Chat listet nur Personen mit Postfach und solche, mit denen es schon Nachrichten gibt; jaira msg an jemanden ohne Postfach sagt das und sendet nicht; Test
   proof: internal/tui/inbox.go loadChatPeople, core/inbox/box.go Send; TestTheChatListsWhoHasAMailboxOnce, TestMsgToAPersonWithoutAKeyIsRefused, TestMailboxOnAndOff
-- [ ] Notifications (Zuweisungen, Fragen, Abnahmen) funktionieren auch ohne Postfach; Test
+- [x] Notifications (Zuweisungen, Fragen, Abnahmen) funktionieren auch ohne Postfach; Test
+  proof: TestNotificationsNeedNoMailbox, TestAnAssignmentArrivesWithoutAMailbox
 - [ ] Ein Befehl legt das Postfach an und schaltet es wieder ab, auch fuer Agenten auf Anweisung der Person; Test
 - [ ] Wer den Chat schon benutzt, verliert beim Aktualisieren keine Nachricht; Test
 - [ ] Release-Notiz in core/release/notes/<HANDLE>.md
