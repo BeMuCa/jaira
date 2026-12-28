@@ -1,7 +1,7 @@
 ---
 id: 01MASY0ABFWQ2FWCFGXXJ1ZPNG
 title: "Schreibbefehle brauchen keine Ticket-Datei mehr, die Marken 'pull it' und 'behind ref' verschwinden"
-status: critique
+status: done
 ready: true
 creator: Sascha
 goal: "Jedes Ticket laesst sich aus jedem Checkout lesen und aendern, ohne vorher 'jaira pull' zu tippen."
@@ -24,38 +24,50 @@ related:
   - 01M5MNWJF240306ZVDA41K3RA8
   - 01M5GFCE8T532CJF8NZMEZ3V6D
 follows: 01M5GFB0CEC5NVDXHQWSAMJB8G
-commits: []
+commits:
+  - 24a87925ec07149d4228f8f874f1b70792e55874
+  - a76ade2f961757ff97b3594756952664e2c64ff0
+  - 872d8a1092c1d8d494c9ca28a551b47cd530b775
+  - 60274ac4659cd39c390a37bdc61eba892bfc5f6e
+  - 45510b2fd7e431c97db3ce8466b8228912259e3a
+  - 7206206e382e94b431ee86ef59fddd55d723006d
+  - 014fe923448c6e1709845a452b09b5084b52a93b
 created-at: 2026-12-26T19:42:22Z
-updated-at: 2026-12-28T02:40:23Z
+updated-at: 2026-12-28T03:16:32Z
 assignee: alex
 assigned-by: alex
 updated-by: alex
-claimed-by: NVV6MG-3149654
-claimed-at: 2026-12-28T02:02:52Z
+claimed-by: NVV6MG-3953951
+claimed-at: 2026-12-28T02:48:57Z
 outcome-what: "Load liest den neuesten Stand (Ref oder Datei), Mutate schreibt darauf und ohne Datei nur auf den Ref (ticket.RefStore, Syncer.Base/RecordRef/Replacing). Marken in TUI, list, show und web entfernt, claim nennt den fremden Assignee, TUI lehnt Entscheidungen auf ungesehenem Stand ab."
 outcome-why: "Der Ref ist das Ticket, die Datei nur ein Abzug: ein Schreiben von der Datei aus musste ablehnen oder Neueres ueberschreiben."
 outcome-resolves: "note, move, dod, set und claim gehen aus jedem Checkout ohne 'jaira pull', und eine alte Datei verdeckt oder ueberschreibt nichts mehr."
 executed-by: opus-5-6 medium
-review-summary: "A write (note, set, dod, claim, move, archive, logbook, delete) no longer needs a ticket file in the checkout. The store takes the ticket's lock, reads the newest state from its git ref, makes the change on that and puts it back on the ref; without a file here none is made. An old file no longer hides the ref or goes over it: the write brings it up to the ref, and a line only that file had is kept aside and named. Decisions made before the write (gate of a move, claim, typed delete, filing) are asked again under the lock, so somebody else's change in between is refused or judged anew instead of lost. A rejected ticket takes no write. The marks 'pull it' and 'behind ref' are gone from board, list, show and web page. A claim on somebody else's ticket leaves the assignee and says whose it is. Boards without git or remote write files as before."
+review-summary: "Full review at 7206206e3 (the delta since 45510b2fd is 55 lines and touches the locked write, so the whole change was read again). Every write now asks under the ticket's lock which state is the newest: the file here, or the ticket's git ref. Without a file the change goes onto the ref alone and no file appears; an older file is brought up to the ref first, and what only it held is kept aside and named on stderr. Archive, logbook and delete take the same newest state. A decision made on a state somebody has since written past is refused as changed, and move asks its gate again. The marks 'pull it' and 'behind ref' are gone from the board, list, show and the web page. The last round closed the open edge: a ticket that leaves the lane while its commits are derived is no longer stamped."
 round: 5
 back-from: review
 back-by: lane
 back-count: 1
 review-gaps: |-
-  note: edge: fix-now: core/ticket/trim.go:123 StampCommits writes commits, updated-at and updated-by before the lane is asked again, so a filing that is then refused or skipped (jaira logbook, logbook --all, a doorway lane) has already changed the ticket; fix: give StampCommits the same StillIn check inside its Mutate, pass it from the callers that file a lane, and add a test with a ticket that leaves the lane during derive
   note: limit: core/ticket/trim.go filesInLane - logbook --all and a lane cap leave tickets without a file here alone, so one moved to done without a file is filed with jaira logbook <id>
   note: elsewhere: core/refsync/refsync.go:2168 isStale - a file changed by hand whose updated-at equals the ref's to the second counts as current, and the next write goes over the other person's change without a word; the build before this change does the same
   note: elsewhere: core/mod/builtin/jaira-cockpit/hooks/register.tsx:1188 ticketHere still runs jaira pull before a press on a ticket without a file, which takes the ticket over or is refused on somebody else's; the write no longer needs it - new ticket
-test-verdict: "pass: go test -race der beruehrten Pakete auf 60274ac46 gruen, dazu core/release, core/shipped, core/role (shipped), vet, gofmt, shipped-history; Binary-Probe der fuenf Befehle ohne Datei lief auf 24a87925e; whole suite: not run yet"
-hunt-verdict: "pass: bughunt done at 60274ac46, 1 change (edge, Notiz), 2 pre-existing als JJFVPQ abgelegt"
-review-verdict: "accept: all six criteria hold, no blocker; one small edge goes back as fix-now"
-review-round: 4
+  note: elsewhere: internal/cli/flow.go:212 and :134 - move --dry-run, and a move to the lane the ticket is in, exit 0 on a ticket rejected on its ref while the real move is refused; there before this change
+  note: elsewhere: core/ticket/trim.go:197 and internal/cli/logbook.go:313 - an after-done step added while the commits are derived keeps the ticket on the board, but its commits field is written all the same; there before this change
+  note: elsewhere: internal/cli/release.go:122 and :62 - a failed push leaves the assignee cleared, and the refusal does not name the holder; there before this change, ticket JJFVPQ
+test-verdict: "pass: 7206206e3: core/ticket ganz und die betroffenen Tests von internal/cli, internal/tui, core/lane, core/move mit -race gruen, dazu internal/wintrap, core/role (shipped); alle beruehrten Pakete ganz mit -race auf 60274ac46; whole suite: not run yet"
+hunt-verdict: "pass: bughunt done at 7206206e3, 0 change, 2 pre-existing (Notizen fuer die Person)"
+review-verdict: "accept: all six criteria hold, no blocker, the fix-now edge is closed; affected tests green with -race, the whole suite has not run yet"
+review-round: 5
 review-verdict-gaps: |-
-  note: edge: fix-now: core/ticket/trim.go:123 StampCommits writes commits, updated-at and updated-by before the lane is asked again, so a filing that is then refused or skipped (jaira logbook, logbook --all, a doorway lane) has already changed the ticket; fix: give StampCommits the same StillIn check inside its Mutate, pass it from the callers that file a lane, and add a test with a ticket that leaves the lane during derive
   note: limit: core/ticket/trim.go filesInLane - logbook --all and a lane cap leave tickets without a file here alone, so one moved to done without a file is filed with jaira logbook <id>
   note: elsewhere: core/refsync/refsync.go:2168 isStale - a file changed by hand whose updated-at equals the ref's to the second counts as current, and the next write goes over the other person's change without a word; the build before this change does the same
   note: elsewhere: core/mod/builtin/jaira-cockpit/hooks/register.tsx:1188 ticketHere still runs jaira pull before a press on a ticket without a file, which takes the ticket over or is refused on somebody else's; the write no longer needs it - new ticket
+  note: elsewhere: internal/cli/flow.go:212 and :134 - move --dry-run, and a move to the lane the ticket is in, exit 0 on a ticket rejected on its ref while the real move is refused; there before this change
+  note: elsewhere: core/ticket/trim.go:197 and internal/cli/logbook.go:313 - an after-done step added while the commits are derived keeps the ticket on the board, but its commits field is written all the same; there before this change
+  note: elsewhere: internal/cli/release.go:122 and :62 - a failed push leaves the assignee cleared, and the refusal does not name the holder; there before this change, ticket JJFVPQ
 review-check: "1. cd ~/projects/.worktrees/jaira-j1zpng && go build -o ~/.cache/jaira-j1zpng ./cmd/jaira && ~/.cache/jaira-j1zpng create \"probe J1ZPNG\" --goal g --context c --dod d --follows none - it prints Created and a handle, and says no file is here  2. ~/.cache/jaira-j1zpng note <handle> hello - it prints Noted, not \"pull it first\"  3. git status --short - no file of the probe ticket is listed  4. ~/.cache/jaira-j1zpng show <handle> - the note hello is there  5. ~/.cache/jaira-j1zpng list - no row carries [pull it] or [behind ref: pull it]  6. ~/.cache/jaira-j1zpng delete <handle> and type the handle - it prints Deleted, and show no longer finds it"
+given-back: 0 before round 5
 ---
 
 # Schreibbefehle brauchen keine Ticket-Datei mehr, die Marken 'pull it' und 'behind ref' verschwinden
@@ -73,7 +85,7 @@ review-check: "1. cd ~/projects/.worktrees/jaira-j1zpng && go build -o ~/.cache/
 - [x] Ein Ticket, das jemand anderem gehoert, wechselt den Assignee durch claim oder pull nicht stillschweigend; Test
   proof: internal/cli/nofile_test.go TestClaimAndPullLeaveSomebodyElsesTicketTheirs
 - [x] go test fuer die beruehrten Pakete gruen, mit -race; Release-Notiz unter core/release/notes/<ID>.md
-  proof: go test -race auf 60274ac46, 2026-12-28 01:41: internal/cli (3 Teile), internal/tui, internal/wintrap, core/{ticket,refsync,move,lane,link,gate,validate,web}, alle rc=0; Release-Note core/release/notes/J1ZPNG.md
+  proof: go test -race auf 60274ac46, 2026-12-28 01:41: internal/cli (3 Teile), internal/tui, internal/wintrap, core/{ticket,refsync,move,lane,link,gate,validate,web}, alle rc=0; auf 7206206e3 (nur StampCommits) core/ticket ganz und die Logbook/Archive/Commit/Accept-Tests von internal/cli, internal/tui, core/lane, core/move mit -race, rc=0; Release-Note core/release/notes/J1ZPNG.md
 
 ## Options
 
@@ -140,3 +152,18 @@ Stehen gelassen: Rewrite bleibt neben Mutate, die Webseite braucht die sofortige
 - **2026-12-28 02:29 · alex** — worked: review on opus-5-6 medium (by jaira move)
 - **2026-12-28 02:40 · alex** — fix-now aus dem Review geschlossen: StampCommits fragt unter der Sperre dieselbe Spur wie Logbook (StillIn), alle vier Aufrufer, die eine Spur ablegen, geben sie mit; archive und reject stempeln wie bisher. Test: TestFileLaneLeavesATicketAloneThatMovedOnMeanwhile. Kein stop-after-fix: 55 geaenderte Zeilen.
 - **2026-12-28 02:40 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 02:40 · alex** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 02:40 · alex** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 02:40 · alex** — waiting: vierter Bughunt (nur die Aenderung seit 60274ac46) since 02:40
+- **2026-12-28 02:47 · alex** — bughunt: pre-existing: internal/cli/flow.go:212 - class: move answers from the loaded file and never asks whether the ticket may be written (Store.Writable), also the already-in-lane return in flow.go:134; example: a pulled ticket is rejected on its ref from another clone, then after 'jaira fetch' here 'jaira move <id> --to todo --dry-run --force' says 'would be allowed' with exit 0 and 'jaira move <id> --to backlog' says 'already in backlog' with exit 0, while the real 'move --to todo --force' is refused as rejected with an error; the help text promises the dry run the exit code of the real move; blame: a942ad039, 29a6fbb83 (before the ticket); ran: a scratch Go test with two clones on HEAD and on 3214d8794, same mismatch on both (there the refusal was the stale-file one)
+- **2026-12-28 02:47 · alex** — bughunt: pre-existing: core/ticket/trim.go:197 - class: the after-done refusal is asked before the stamp on the state read earlier, not under the lock StampCommits writes with, also internal/cli/logbook.go before its StampCommits call; example: somebody adds an open after-done step while the commits are derived, then the ticket is kept on the board as it should be but its commits field was written anyway; only the commits field is touched, nothing is lost; blame: e78212efa, 7963197ef (before the ticket); ran: a scratch Go test that adds the step inside derive, FileLane gives filed=0 kept=1 stamped=true on HEAD and on 3214d8794 (logbook.go: read)
+- **2026-12-28 02:47 · alex** — hunt report: 2 findings, 0 change, 2 pre-existing, both notes on J1ZPNG | read whole: internal/cli/flow.go (new to the list); read as a diff since 60274ac46: core/ticket/trim.go, core/ticket/trim_test.go, internal/cli/logbook.go, internal/tui/model.go, core/release/notes/J1ZPNG.md; the other listed files did not change | not checked: the full test suite was not run, only TestFileLaneLeaves* (green) and the probes; the logbook.go half of the after-done finding was read, not run. The opening 'jaira show' was unfiltered, so its first lines (goal, context, two criteria) were seen before the hunt
+- **2026-12-28 02:47 · alex** — bughunt: done at 7206206e3 - 2 findings (0 change, 2 pre-existing) in 6 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: .jaira/tags README.md core/gate/satisfied_test.go core/lane/settle.go core/link/link.go core/link/link_test.go core/move/move.go core/move/move_test.go core/refsync/base_test.go core/refsync/local.go core/refsync/local_test.go core/refsync/refsync.go core/refsync/send_test.go core/refsync/symlink_test.go core/release/notes/J1ZPNG.md core/ticket/afterdone_test.go core/ticket/schema.go core/ticket/store.go core/ticket/store_dupe_test.go core/ticket/trim.go core/ticket/trim_test.go core/validate/validate.go core/web/ui/dist/assets/index-BGLFY-Rx.css core/web/ui/dist/assets/index-CLCMr0Ll.js core/web/ui/dist/assets/index-DhDIIZvN.css core/web/ui/dist/index.html core/web/ui/src/entities/ticket/index.ts core/web/ui/src/entities/ticket/model/behind.ts core/web/ui/src/entities/ticket/model/types.ts core/web/ui/src/entities/ticket/ui/BoardCard.svelte core/web/ui/src/entities/ticket/ui/TicketCard.svelte core/web/ui/src/widgets/ticket-details/ui/TicketDetails.svelte core/web/web.go docs/COMMANDS.md internal/cli/claim.go internal/cli/delete.go internal/cli/flow.go internal/cli/handover.go internal/cli/lineends_test.go internal/cli/logbook.go internal/cli/lostraces_test.go internal/cli/milestones.go internal/cli/nofile_test.go internal/cli/refs.go internal/cli/reject.go internal/cli/rejectref_test.go internal/cli/release.go internal/cli/root.go internal/cli/stalefile_test.go internal/cli/tickets.go internal/cli/web_source.go internal/cli/web_test.go internal/cli/web_write.go internal/cli/web_write_test.go internal/cli/workers_remote.go internal/tui/checklist_test.go internal/tui/edit.go internal/tui/external.go internal/tui/external_test.go internal/tui/filereminder_test.go internal/tui/model.go internal/tui/rejectref_test.go internal/tui/signoff.go internal/tui/unseen_test.go internal/tui/view.go
+- **2026-12-28 02:48 · alex** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-28 02:48 · alex** — waiting: review Runde 2 (neuer Agent, run-lane.sh) since 02:48
+- **2026-12-28 03:07 · alex** — review: tests at 7206206e3 with -race: core/ticket, core/refsync, core/move, core/lane, core/link, core/gate, core/validate, core/web whole, the changed test files of internal/cli and internal/tui; wintrap and the role test too - all ok. core/refsync whole needs over 10 minutes with -race on a slow disk and then dies on the go test limit, not on a test: split it by -run or put TMPDIR in RAM.
+- **2026-12-28 03:07 · alex** — review: done at 7206206e3
+- **2026-12-28 03:07 · alex** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-28 03:09 · alex** — report: Schreibbefehle (note, set, dod, claim, move, archive, logbook, delete) gehen ohne Ticket-Datei direkt auf den Ref; Marken 'pull it' und 'behind ref' weg; wer entscheidet und dann schreibt, wird unter der Sperre noch einmal gefragt. delete nimmt den Stand weg, den show zeigt; TUI lehnt Entscheidungen auf ungesehenem Stand ab; web ohne behind_ref | signoff, context 140k of 1000k, cache warm 60 min | offen: (1) MHERA9: nichts nach master, bevor Berk zugestimmt hat. (2) Konflikt mit upstream/master (R20N86) nur in core/web/ui/dist: master hineinmergen, npm run build, Web-Tests; noch nicht gemacht. (3) 1K3RA8 und EZ3V6D sind damit ueberholt, ablehnen entscheidet eine Person. (4) Folgetickets SPXYHR (cockpit pullt noch) und JJFVPQ (release), beide ohne assignee. (5) whole suite: not run yet. (6) review-check als Terminal-Schritte nicht als Acceptance-Seite. (7) jaira meldet 0.8.1 und ein aelter aufgesetztes Board: Update fragen, nicht gemacht
+- **2026-12-28 03:15 · alex** — decision (teamlead 2026-12-28): angenommen. Die Merge-Aufloesung war nur der Build core/web/ui/dist (neu gebaut, Typpruefung und Web-Tests gruen); Alex' 'MHERA9 vlivaj sejchas, Berk ja skazhu sam' und 'delaj i vypuskaj 0.8.2' (J1ZPNG war als Inhalt angekuendigt) decken den Weg nach master. Hunt deckt 7206206e3, danach nur der Merge.
+- **2026-12-28 03:15 · alex** — Accepted from signoff: Alex 2026-12-26 im Chat: 'можешь все принять и сделать следующий релиз'. Vom Teamlead ausgefuehrt, mit --force.
