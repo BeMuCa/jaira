@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T02:50:19Z
+updated-at: 2026-12-28T02:50:22Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -28,7 +28,15 @@ outcome-what: "Boards get a personal catalogue ~/.jaira/boards, boards create --
 outcome-why: "Boards could only be made by hand in one repo; Berk wants them handled like lanes. Three hunts after the merge found ways to lose a board or half of one."
 outcome-resolves: "DoD 1-9, proofs on the items. Checked: concurrency (parallel creates, saves, publishes under -race), error paths (failed write, failed replace, refused create), unusual input (empty --lanes, leftovers), permissions (lane ids validated by Parse)."
 review-summary: "A board can now be made from lanes you pick, kept, and passed on, the way single lanes already could. \"jaira boards create\" takes --lanes a,b,c instead of a type; the TUI has the same as a form behind B on the lane settings screen (name, required description, lane checklist). Every created board is also copied into ~/.jaira/boards/<name>, and \"boards types\" and \"boards create --type\" read that folder in every repository, so a board made once can be built anywhere. \"boards publish\", \"shared\" and \"adopt\" carry a board through .jaira/shared/<you>/boards/<name>/ into a teammate's catalogue. A copy holds every lane file, the order, the description and the new-tickets rule, so it needs nothing else to be built from. All copies go through one function that writes the board beside its target and renames it into place, so a failed or simultaneous write leaves a whole board or the old one. A board with an unreadable lane file is refused instead of copied short, and a failed catalogue save is a warning on a create that succeeded. Full review at 07b2fa410, run by hand in throwaway repositories and in tmux."
-review-gaps: "none"
+review-gaps: |-
+  blocker: DoD 9 - at a small window the create form does not keep refusal and key hints on screen, though the item says "at any window size": 5 header rows are always drawn (internal/tui/newboard.go:169-201) and the overflow falls off the bottom. ran in tmux: 40x10 with a "board already exists" refusal shows no key hints; 30x8 with a bad name cuts the refusal itself too. 40x12 and larger is fine. Fix: give up header rows, then checklist rows, before the footer; add a size like 40x10 with a long refusal to TestBoardFormFitsItsWindow (smallest today 60x14, short refusal)
+  note: edge: fix-now: placeInto (core/lane/boardtypes.go:402) rewrites leftover files with mode 0644, so a 0755 script in the lanes directory loses its executable bit; pass the mode of the original file. ran: run.sh was -rw-r--r-- after boards create
+  note: edge: a lane file that is not named in order is dropped without a word by boards adopt and create --type (dirLanes, core/lane/boardtypes.go:191), while a board in a repository shows such a lane; ran: a shared board with an extra review.md was adopted without it, exit 0. Only a folder edited by hand gets there; refuse it or append it, a design choice
+  note: edge: .jaira/boards/<name>/lanes that is a symlink to a directory without lane files is replaced by a real directory without a word (placeInto, found by the bug hunt, by reading); what it pointed to stays
+  note: limit: --lanes and the form accept a board without a terminal lane (boards create x --lanes todo works), as "jaira lanes remove done" also does
+  note: limit: the B form is replaced by the Boards settings page of 1Z6MRY; there is no reordering of lanes in it
+  note: elsewhere: at 80x24 the lane settings screen cuts off its last rows, so the message after a created board (saved, or not saved to the catalogue) and the "B new board" hint are not visible (internal/tui/lanes.go render, there before this change; 1Z6MRY replaces the form)
+  note: elsewhere: a repository path with [ ] is read as a glob pattern (core/lane/boards.go:119, lane.go:844, there before; same pattern in boardshare.go:69 and :136); ran: in a folder r[1] beside r1, "boards publish default" published the lanes of r1. New ticket
 test-verdict: "pass at 07b2fa410: affected tests green; built binary on scratch boards: create --lanes, --type from the catalogue, publish/shared/adopt with new-tickets, second publish exit 3, unknown and empty --lanes exit 2, broken lane exit 2 with the earlier publish intact, unwritable catalogue is a warning; two parallel creates: one exit 0, one exit 3; form driven in tmux at 80x24. Whole suite: run after the review on the final commit"
 review-verdict: "Approve: all five DoD items are met by the diff, each with a test; go build, go vet and go test ./... pass; manual CLI run of create --lanes/types/publish/shared/adopt behaves as documented. No defects found; only minor notes."
 review-round: 1
