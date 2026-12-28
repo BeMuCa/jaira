@@ -122,18 +122,26 @@ func ciHoldsMerge(root string, repo *gitrepo.Repo, base string) error {
 }
 
 // baseLeavesTestsToCI reports whether tests ci applies as base holds the board
-// and the CI. An unknown forge holds the merge: pr.Read then says so.
+// and the CI. Where the forge is not known, either one's CI file holds the merge:
+// another clone, which names the forge, may have left the suite to it. pr.Read
+// then says what is missing.
 func baseLeavesTestsToCI(repo *gitrepo.Repo, base string) bool {
 	mode, _, _ := settings.TestsIn(repo.FileAt(base, settings.BoardTestsPath(".")))
 	if mode != settings.TestsCI || settings.PRIn(repo.FileAt(base, settings.BoardPRPath("."))) == settings.PRNone {
 		return false
 	}
 	forge, err := pr.ForgeOf(prRun, repo.Dir, "")
+	forges := []string{forge.Forge}
 	if err != nil {
-		return true
+		forges = []string{"github", "gitlab"}
 	}
 	top := &gitrepo.Repo{Dir: gitwt.Top(repo.Dir)}
-	return settings.PullRequestCI(forge.Forge, settings.DefaultBranch(top.Dir),
-		func(dir string) []string { return top.FilesAt(base, dir) },
-		func(file string) string { return top.FileAt(base, file) })
+	for _, f := range forges {
+		if settings.PullRequestCI(f, settings.DefaultBranch(top.Dir),
+			func(dir string) []string { return top.FilesAt(base, dir) },
+			func(file string) string { return top.FileAt(base, file) }) {
+			return true
+		}
+	}
+	return false
 }

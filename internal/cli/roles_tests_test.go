@@ -89,6 +89,7 @@ func TestPRGateMergeWaitsForTheCIUnderTestsCI(t *testing.T) {
 	commit("feat(" + ticketIn("done") + "): the work")
 
 	state, sha, open := "", "", true
+	forgeURL := "https://github.com/me/jaira.git"
 	oldRun, oldLook := prRun, prLook
 	t.Cleanup(func() { prRun, prLook = oldRun, oldLook })
 	prLook = func(string) (string, error) { return "/usr/bin/gh", nil }
@@ -97,7 +98,7 @@ func TestPRGateMergeWaitsForTheCIUnderTestsCI(t *testing.T) {
 		line := name + " " + strings.Join(args, " ")
 		switch {
 		case line == "git remote get-url origin":
-			return []byte("https://github.com/me/jaira.git\n"), nil
+			return []byte(forgeURL + "\n"), nil
 		case strings.HasPrefix(line, "git config"):
 			return nil, prExit{1, ""}
 		case name == "git":
@@ -122,6 +123,13 @@ func TestPRGateMergeWaitsForTheCIUnderTestsCI(t *testing.T) {
 		return err
 	}
 
+	// Not held without a CI file, on a forge nobody named either.
+	forgeURL = "https://git.example.com/o/r.git"
+	if err := gate(); err != nil || asked {
+		t.Fatalf("no CI, unknown forge: asked=%v, %v", asked, err)
+	}
+	forgeURL = "https://github.com/me/jaira.git"
+
 	// No workflow on the base: nothing could ever turn green, affected applies.
 	if err := gate(); err != nil || asked {
 		t.Fatalf("no CI on the base: asked=%v, %v", asked, err)
@@ -136,6 +144,14 @@ func TestPRGateMergeWaitsForTheCIUnderTestsCI(t *testing.T) {
 	git("update-ref", "refs/remotes/origin/master", "HEAD")
 	git("checkout", "-q", "feat/x")
 	git("rebase", "-q", "master")
+	// A forge nobody named: the CI file holds the merge, and the address of
+	// origin is not repeated with the credentials in it.
+	forgeURL = "https://bot:SECRET@git.example.com/o/r.git"
+	if err := gate(); !strings.Contains(fmt.Sprint(err), "git.example.com") || strings.Contains(fmt.Sprint(err), "SECRET") {
+		t.Errorf("unknown forge: %v", err)
+	}
+	forgeURL = "https://github.com/me/jaira.git"
+
 	// The base says all, the board here ci: the lanes went by ci.
 	git("checkout", "-q", "master")
 	git("rm", "-q", ".jaira/tests")

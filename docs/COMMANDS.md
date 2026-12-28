@@ -293,7 +293,9 @@ one limited by `paths` or to other branches), on GitLab a `.gitlab-ci.yml`.
 Whether that CI really holds the tests jaira cannot tell. A host of your own is
 named with `git config jaira.forge github|gitlab`. Without a CI, on another
 forge, or where `.jaira/pr` says `none`, `affected` applies; `tests_source` and
-`jaira validate` say so. A jaira older than this mode reads `ci` as `all`.
+`jaira validate` say so. Only a merge is still
+held on a forge jaira cannot name when the base says `ci` and has a CI file
+(reason `no_forge`). A jaira older than this mode reads `ci` as `all`.
 
 `jaira roles tests <mode>` sets it, and so does `S` on the board, then "Tests in
 the lanes". `jaira show <id>

@@ -812,7 +812,7 @@ func TestTestsCINeedsACIForPullRequests(t *testing.T) {
 		{"not a workflow", ".github/workflows/README.md", "on: pull_request\n", "", false, ""},
 		{"broken", ".github/workflows/ci.yml", "on: [pull_request\n", "", false, ""},
 		{"no pull requests on this board", ".github/workflows/ci.yml", always, "none\n", false, ""},
-		{"a forge jaira cannot ask", ".github/workflows/ci.yml", always, "", false, "https://bitbucket.org/o/r.git"},
+		{"a forge jaira cannot ask", ".github/workflows/ci.yml", always, "", false, "https://bot:SECRET@bitbucket.org/o/r.git"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			// The board in a subfolder: the CI is the repository's.
@@ -850,6 +850,9 @@ func TestTestsCINeedsACIForPullRequests(t *testing.T) {
 			}
 			if !c.want && (mode != settings.TestsAffected || !invalid || !strings.Contains(source, "says ci, but")) {
 				t.Errorf("%q (%s) invalid=%v, want affected and why", mode, source, invalid)
+			}
+			if strings.Contains(source, "SECRET") {
+				t.Errorf("the source repeats origin's credentials: %s", source)
 			}
 			if set, limit := settings.BoardTests(root); set != settings.TestsCI || limit != "10m" {
 				t.Errorf("BoardTests = %q %q", set, limit)

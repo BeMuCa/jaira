@@ -1,7 +1,7 @@
 ---
 id: 01MAY96P52Z13MG9ZBH18TC0RA
 title: "Tests-Modus 'ci': die ganze Suite laeuft nur in der CI des Pull Requests"
-status: critique
+status: testing
 ready: true
 creator: alex
 assignee: Sascha
@@ -20,7 +20,7 @@ related:
   - 01MAY8X26VZYCYV52FXF52P4MZ
 commits: []
 created-at: 2026-12-28T12:15:02Z
-updated-at: 2026-12-28T19:33:51Z
+updated-at: 2026-12-28T19:38:23Z
 updated-by: Sascha
 claimed-by: NX2CFP-15785
 claimed-at: 2026-12-28T19:14:50Z
@@ -30,12 +30,12 @@ outcome-why: The whole suite ran here and again in the CI; workers and reviewers
 outcome-resolves: "A board with a CI leaves the whole suite to it, and only the tests of the change run on the own machine"
 review-summary: none
 review-gaps: "none new in the fix; round 1: three copies of the rule lookup folded into settings.TestsHere"
-test-verdict: "pass: vet and the affected packages green (settings, pr, gitrepo, lane, shipped, release, wintrap, tui Settings, cli Roles|PRGate|LanePayload|Validate|PR|Update|Lanes with -race; core/role whole), RC=0 each; scratch board: ci without a CI applies as affected and says so, with one it applies, wrong value exits 2, read-only .jaira exits 1 with the file unchanged, two writers leave one whole value and no temp file; pr-gate --merge without origin exits 3. whole suite: not run yet. Not tried: a real pull request on a forge (gh and glab are stubs in the tests)"
-hunt-verdict: "fail: 3 change findings at a5a6b0dfe, 1 blocker: a base not written as remote/branch opens the gate without asking the CI"
-round: 3
+test-verdict: "pass: at 26b269845 vet and the affected tests green with RC=0 (settings, pr, wintrap, cli Roles|PRGate|LanePayload|Validate|PR, tui Settings with -race; role Land|Prompts|EveryInstalled); lane, shipped, release, gitrepo and core/role whole in round 1, untouched since except gitrepo, green in round 2; scratch boards: no origin, unknown forge, jaira.forge, pull_request_target, paths, paths-ignore each give the mode the help names; wrong value exits 2, read-only .jaira exits 1 with the file unchanged, two writers leave one whole value. whole suite: not run yet. Not tried: a real pull request on a forge (gh and glab are stubs)"
+hunt-verdict: "fail: 2 change findings at 26b269845, 1 blocker: credentials in the origin URL reach tests_source"
+round: 4
 back-from: testing
 back-by: lane
-back-count: 2
+back-count: 3
 ---
 
 # Tests-Modus 'ci': die ganze Suite laeuft nur in der CI des Pull Requests
@@ -95,3 +95,15 @@ back-count: 2
 - **2026-12-28 19:32 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-28 19:33 · Sascha** — round 3 fixes: (1) the gate no longer reads a branch name out of <base>; lanes and gate both judge the CI by origin's default branch, unknown matches any filter. (2) an origin on neither GitHub nor GitLab, or none, falls back to affected and says so (git config jaira.forge names an own host); the gate still holds there. (3) GitHub's ?, + and [] in branch patterns; a broken pattern counts as no CI
 - **2026-12-28 19:33 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 19:34 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 19:34 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 19:34 · Sascha** — waiting: bug hunt round 3 (background agent) since 20:34
+- **2026-12-28 19:36 · Sascha** — bughunt: change: blocker: core/settings/testsci.go:138-140 (text from core/pr/forge.go:59) - security: the origin URL is copied into tests_source with its credentials. class: any origin with user:token@ in the URL on a host that is neither GitHub nor GitLab by name, under .jaira/tests ci; the same error also leaves through pr-gate --merge (internal/cli/roles_tests.go:131-133, then pr.Read); example: origin https://bot:SECRETTOKEN@git.example.com/o/r.git prints SECRETTOKEN in jaira roles tests, jaira validate (often a CI log), roles list --json and pr-gate --merge --json. By reading, internal/cli/flow.go:842 puts the same tests_source into every lane payload, so into agent transcripts, and internal/tui/settings.go:232 into the settings page. The wording in forge.go is older; that these commands print it is new in 26b269845. ran: the binary of a5a6b0dfe and of 26b269845 in the same throwaway repository: roles tests, validate and pr-gate print no token in the old one and print it in the new one
+- **2026-12-28 19:36 · Sascha** — bughunt: change: internal/cli/roles_tests.go:131-133 - class: a base that says ci on a forge jaira cannot name (another forge, no origin, an own host without git config jaira.forge): the lanes apply affected, the merge gate applies ci and refuses for good, also where the repository has no CI file at all; example: origin on git.example.com, no workflow and no .gitlab-ci.yml, .jaira/land agent, every ticket in done: pr-gate --merge exits 3 no_forge. It contradicts its own help (internal/cli/roles.go:296 "A repository without a CI for pull requests is not held") and docs/COMMANDS.md ("on another forge ... affected applies"). ran: a5a6b0dfe answers may_merge true, exit 0; 26b269845 exits 3 no_forge; with affected in the base 26b269845 exits 0. Not marked a blocker: it fails closed, the comment at roles_tests.go says holding is meant, and land.sh speaks GitHub only; then the help and the docs are what is wrong
+- **2026-12-28 19:36 · Sascha** — hunt report: 2 findings, both change (1 blocker), as notes on 8TC0RA | no module read whole; read as a diff since a5a6b0dfe with the functions around it: core/settings/settings.go core/settings/settings_test.go core/settings/testsci.go docs/COMMANDS.md internal/cli/roles_tests.go internal/cli/roles_tests_test.go | not checked: a real GitHub or GitLab pull request (no forge asked); the token in the lane payload and on the settings page is read, not run. Not fully blind: the hunter ran a plain jaira show before reading the role and saw the goal, the context and part of the definition of done
+- **2026-12-28 19:36 · Sascha** — bughunt: done at 26b269845 - 2 findings (2 change, 0 pre-existing) in 3 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: .jaira/lanes/optimize.md .jaira/lanes/review.md .jaira/lanes/testing.md core/gitrepo/named.go core/lane/builtin/26-optimize.md core/lane/builtin/27-testing.md core/lane/builtin/40-review.md core/pr/failed.go core/pr/failed_test.go core/pr/gitlab.go core/release/notes/8TC0RA.md core/role/builtin/jaira-dispatcher/SKILL.md core/role/builtin/jaira-role-pr/SKILL.md core/role/builtin/jaira-role-signoff/SKILL.md core/role/builtin/jaira-role-tester/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-teamlead/scripts/land.sh core/role/builtin/jaira-worker/SKILL.md core/role/land_test.go core/role/testsrule_test.go core/settings/settings.go core/settings/settings_test.go core/settings/testsci.go core/shipped/lanes/optimize.c71146764fa923e2.md.gz core/shipped/lanes/review.cf56ab8f359384b4.md.gz core/shipped/lanes/testing.f8ad38aa71ad2b64.md.gz core/shipped/shipped.sha256 docs/COMMANDS.md internal/cli/flow.go internal/cli/roles.go internal/cli/roles_tests.go internal/cli/roles_tests_test.go internal/cli/testsrule_test.go internal/cli/validate.go internal/tui/settings.go internal/tui/settings_test.go
+- **2026-12-28 19:37 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-28 19:38 · Sascha** — round 4 fixes: (1) core/pr/forge.go names origin without what stands before the @, so no token reaches tests_source, validate or the gate. (2) on a forge jaira cannot name the gate holds only when the base has a CI file for pull requests; without one it lets through, as the help says
+- **2026-12-28 19:38 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 19:38 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 19:38 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)

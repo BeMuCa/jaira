@@ -293,7 +293,9 @@ Where .jaira/tests says ci, in <base> or in this checkout, --merge asks the forg
 board: the pull request's CI has to be green, and for the commit checked out
 here. Until then it exits 3, reason ci_red — the failed jobs and tests are named
 — ci_running, ci_none, ci_other_commit or ci_no_pull_request, and nobody
-merges. A repository without a CI for pull requests is not held.`,
+merges. A repository without a CI for pull requests is not held; one with such a
+CI on a forge jaira cannot name is, reason no_forge, until git config
+jaira.forge names it.`,
 		Args: exactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			s, err := openStore()
