@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T03:03:17Z
+updated-at: 2026-12-28T03:04:17Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -138,3 +138,4 @@ review-verdict-gaps: |-
 - **2026-12-28 03:00 · Berk** — bughunt: change: core/lane/boardtypes.go:410 (edge) - class: a leftover file whose mode has bits the umask masks does not keep its mode, because os.WriteFile applies the umask to the mode it is given and no chmod follows; example: umask 022, notes.txt with 0664 or 0666 comes out as 0644 after CreateBoard; 0775 comes out as 0755; 0400 and 0600 are kept; content is kept; ran: a scratch test through go test -overlay on CreateBoard with those modes
 - **2026-12-28 03:00 · Berk** — hunt report: 2 findings, both change, both edges, no blocker, as notes on 4G07X9 | read whole: none new; read as a diff since 07b2fa410: core/lane/boardtypes.go core/lane/boardshare_test.go internal/tui/newboard.go internal/tui/newboard_test.go, with the callers in core/lane/boardshare.go | not checked: Windows behaviour of read-only leftover files (no Windows here); no full test suite run; a plain jaira show at the start also printed the ticket's goal line, which a hunt should not read
 - **2026-12-28 03:00 · Berk** — bughunt: done at b24f7680d - 2 findings (2 change, 0 pre-existing) in 2 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/lane/boardshare.go core/lane/boardshare_test.go core/lane/boardtypes.go core/release/notes/4G07X9.md docs/COMMANDS.md internal/cli/boards.go internal/cli/boards_test.go internal/tui/lanes.go internal/tui/model.go internal/tui/newboard.go internal/tui/newboard_test.go
+- **2026-12-28 03:04 · Berk** — Answer to the hunt at b24f7680d: a refusal longer than the window is cut with an ellipsis, one row stays for the focused field and the hints stay whole; leftover files get their mode by chmod, so the umask no longer takes bits away. Tests: TestBoardFormFitsItsWindow (510-character refusal at every size), the leftover test with mode 0666.
