@@ -1,7 +1,7 @@
 ---
 id: 01MAY4HAYJV7GVXY366WM0JSPY
 title: "Der Board-Benchmark liegt im Repo unter bench/, mit Anleitung, Bewertungsliste und Ergebnissen, und ein Kollege kann ihn starten"
-status: optimize
+status: testing
 ready: true
 creator: Berk
 goal: "Ein Kollege klont das Repo, liest bench/README.md und faehrt damit einen eigenen Arm (ein Board) gegen die Baseline, ohne jemanden zu fragen."
@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T10:53:28Z
-updated-at: 2026-12-28T14:06:35Z
+updated-at: 2026-12-28T14:06:36Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -138,3 +138,4 @@ review-check: "1. cd ~/git/.worktrees/jAIra-m0jspy/bench && harness/seed-cache.s
 - **2026-12-28 14:06 · Berk** — The computer crashed at 14:39 and rebooted while the stand-in test of the eight fixes ran; nothing was cut off half written, the rest was run again one step at a time. At 14:38:09 the queue had logged 0.3 GiB of free memory and waited; the same steps alone never went below 6.0 GiB, so the cause is not known. Checked: /run is empty inside both boxes and names still resolve; the queue goes on after SIGHUP under nohup, with 'AGENTS=1 # one' and an empty agent-limit; an arm.env without a number is refused before anything starts; five stops before a session id do not end a run, four crashes do; seven Ctrl-C on cell.sh count as stops; seed-cache.sh ends with 1 on a failing test and stores nothing; brief.py and report.py show gave-up; reference solution 15/15 and 234/234.
 - **2026-12-28 14:06 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-28 14:06 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 14:06 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
