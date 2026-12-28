@@ -1,6 +1,6 @@
 import { atom, read, update } from 'claude-code'
 import type { ElementTable, EngineInterface, PromptSubmitInput, PromptSubmitResult, Register } from 'claude-code'
-import type { BoardView, CacheState, ThreadTally } from '../types'
+import type { BoardView, CacheState, Presence, ThreadTally } from '../types'
 import {
   acceptTreeFor, asksOfTicket, type Board, type Boards, boardArgs, errorOf, inLogbook, type Missing, withBoard, type Asks, questionsOf, runningOf, branchesFor, carrierFor, type Carrier, commitNaming, defaultBranchOf, remoteFor, type Forge, newWorktreeFor, worktreeOfBranch, pendingOf, ticketsNamed, originOf, hasPullRequest, onHost, repoViewCommand, targetRepoOf,
   explanationNotes, explanationOf, huntOf, isOlder, lightOf, lanesOf, MIN_JAIRA, otherBoardsOf, owedOf, stalledOf, unblockedBy, pullRequestsCommand, stepAfterAccept, type StepAfterAccept, noteOf, whoOf, mainRepoOf, otherRefusal, ownTreeFor, questionChoices, diskOf, snapshotOf, versionOf, withoutWarnings, upwards, worktreeFor,
@@ -14,6 +14,7 @@ import {
   agentName, AGENT_ORIGINS, asideOf, capped, clipReport, fitTranslations, heldLabel, heldOf, DIGESTED, isAgentReport, isAside, isUnread, isUnscoped, keyOf, listReports, NOTIFICATION,
   ALL_REPORTS, projectKeys, reportArgs, reportId, REPORTS_SHOWN, reportsIn, reportTickets, reportTranslatePrompt, rewriteRow, showReport, stamp, ticketOfKey, TICKETS, VIEW_START, type Report, type Reports, type ViewAt,
 } from './filter.ts'
+import { AT_COMPUTER, isWriting, presenceOf, returnOf, SILENT_MS } from './presence.ts'
 import { body, peerAddress, peerName, peerText, source } from './frame.ts'
 import { add, appended, emptyTotals, row, rowsOf, type Totals } from './metrics.ts'
 import { COLORS, cycled, HATS, NO_FILTER, overviewOf, pickOf, prsOf, stoneOf, workerKey, workersOf, type Overview } from './overview.ts'
@@ -102,6 +103,8 @@ const workersColorsAtom = atom({ plugin: 'jaira-cockpit', key: 'workersColors' }
 const workersHatsAtom = atom({ plugin: 'jaira-cockpit', key: 'workersHats' } as const, {})
 const workersFrameAtom = atom({ plugin: 'jaira-cockpit', key: 'workersFrame' } as const, 0)
 
+const presenceAtom = atom({ plugin: 'jaira-cockpit', key: 'presence' } as const, AT_COMPUTER)
+
 const MESSAGE = 'cockpit-message'
 const ACCEPTANCE = 'cockpit-acceptance'
 const EXPLANATION = 'cockpit-explanation'
@@ -175,6 +178,12 @@ let done: Ask[] = []
 // The open questions as the model was last told them ('' for none), and the
 // session it was told in: /clear starts another one without a session.start.
 let toldAsks = { session: '', line: '' }
+// Whether the model of that session was told that the person is not at the
+// computer; what `jaira back` said of an absence until the model has it; and when
+// the person last wrote here.
+let toldAway = ''
+let returning = ''
+let wroteAt: number | undefined
 // The Explain and Discuss chats this session opened, by their tab's label
 // (`<id>/explain`), with when: the tab goes once the chat has done its part.
 // copy is the ticket file pulled into the main checkout for the chat
@@ -4110,17 +4119,95 @@ async function enter($: EngineInterface, e: PromptSubmitInput, next: (e: PromptS
   const asks = open.length === 0 ? '' : openLine(open, await questionsDir($))
   const session = await sessionId($)
   const news = asks === (toldAsks.session === session ? toldAsks.line : '') ? [] : [asks === '' ? t.asksNoneOpen : asks]
+  const { line: where, told } = await presenceLine($)
+  const back = returning
+  if (back !== '') news.push(t.isBack(back))
+  if (where !== undefined && (back === '' || told !== '')) news.push(where)
   const aside = await takeAside($)
   if (aside === undefined && news.length === 0) return next(e)
   let entered = false
   try {
     const r = await next({ ...e, context: [...(e.context ?? []), ...(aside === undefined ? [] : [aside.line]), ...news] })
     entered = r.drop === undefined
-    if (entered) toldAsks = { session, line: asks }
+    if (entered) {
+      toldAsks = { session, line: asks }
+      toldAway = told
+      if (returning === back) returning = ''
+    }
     return r
   } finally {
     if (!entered) await aside?.undo()
   }
+}
+
+// ── where the person is (E38458) ─────────────────────────────────────────
+
+// Read again for every message and every minute: the web, another session or a
+// terminal may have set it. jaira is asked only where its file is there. What
+// cannot be read, an older jaira included, counts as at the computer.
+async function readPresence($: EngineInterface): Promise<Presence> {
+  let now = AT_COMPUTER
+  try {
+    await $.fs.read(`${await jairaHome($)}/away.json`)
+    const said = await run($, ['jaira', 'away', '--json'], await $.session.cwd(), 5_000)
+    if (said?.exitCode === 0) now = presenceOf(withoutWarnings(said.stdout))
+  } catch {}
+  await update($, presenceAtom, () => now)
+  return now
+}
+
+const clockAt = (at: number) => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+const untilOf = (p: Presence) => (p.until === undefined ? '' : t.until(clockAt(p.until)))
+
+// The line a message takes along: with each one while the person is not at the
+// computer, for a compaction forgets it, and once when they are again.
+async function presenceLine($: EngineInterface): Promise<{ line?: string; told: string }> {
+  const session = await sessionId($)
+  const now = await readPresence($)
+  if (now.state === 'away') return { line: t.isAway(untilOf(now)), told: session }
+  if (now.state === 'phone') return { line: t.isOnPhone(untilOf(now)), told: session }
+  return { ...(toldAway === session && session !== '' ? { line: t.isAtComputer } : {}), told: '' }
+}
+
+// The person wrote here: 'away' is over in this project, and only here. What
+// happened meanwhile goes to the model with their words.
+async function personWrote($: EngineInterface): Promise<void> {
+  wroteAt = await $.clock.now()
+  const now = await readPresence($)
+  if (now.state !== 'away' && now.isUntold !== true) return
+  const said = await run($, ['jaira', 'back', '--if-away', '--json'], await $.session.cwd(), 15_000)
+  if (said?.exitCode === 0) returning = returnOf(withoutWarnings(said.stdout)) || returning
+}
+
+// A press or /cockpit sets it. Back shows what happened in a pane; the text is
+// handed back for where there is none.
+async function setPresence($: EngineInterface, state: Presence['state'], isAll: boolean): Promise<string> {
+  // Bare `jaira away --json` only reads.
+  const args = [...(state === 'here' ? ['back', '--json'] : state === 'phone' ? ['away', 'phone'] : ['away']), ...(isAll ? ['--all'] : [])]
+  const done = await jaira($, await $.session.cwd(), args)
+  if (!done.ok) {
+    await fail($, t.awaySwitch, done.why)
+    return done.why
+  }
+  // Pressed: the person is here, whatever they last wrote.
+  wroteAt = await $.clock.now()
+  const now = await readPresence($)
+  const what = state === 'here' ? returnOf(done.out) : ''
+  if (what !== '') await show($, t.awayTitle, what)
+  return what !== '' ? what : whereLine(now)
+}
+
+const whereLine = (p: Presence) =>
+  `${t.whereYouAre} ${p.state === 'away' ? t.away : p.state === 'phone' ? t.onPhone : t.atComputer}${untilOf(p)}${p.isAll ? ` (${t.allProjects})` : ''}`
+
+// The buttons to anywhere the person is not, here and in all projects.
+function presenceButtons($: EngineInterface, { Button }: Pick<ElementTable, 'Button'>, at: string, states: readonly Presence['state'][]) {
+  const one = { here: t.setBack, phone: t.setPhone, away: t.setAway }
+  const all = { here: t.setBackAll, phone: t.setPhoneAll, away: t.setAwayAll }
+  return states.flatMap(s => [
+    <Button key={`${at}-${s}`} label={one[s]} onPress={() => void once($, 'presence', async () => { await setPresence($, s, false) })} />,
+    <Button key={`${at}-${s}-all`} label={all[s]} onPress={() => void once($, 'presence', async () => { await setPresence($, s, true) })} />,
+  ])
 }
 
 // ── the hooks ────────────────────────────────────────────────────────────
@@ -4183,6 +4270,16 @@ async function reportsTab($: EngineInterface, { Box, Button, Text }: Pick<Elemen
   )
 }
 
+// A session that carries a ticket hears where the person is, and nothing else. A
+// line typed there ends no 'away': Herdr types the teamlead's exactly so.
+async function withPresence($: EngineInterface, e: PromptSubmitInput, next: (e: PromptSubmitInput) => Promise<PromptSubmitResult>): Promise<PromptSubmitResult> {
+  const { line, told } = await presenceLine($).catch(() => ({ line: undefined, told: '' }))
+  if (line === undefined) return next(e)
+  const r = await next({ ...e, context: [...(e.context ?? []), line] })
+  if (r.drop === undefined) toldAway = told
+  return r
+}
+
 const USAGE_COMMAND = 'cockpit'
 const PLUGIN = 'jaira-cockpit'
 
@@ -4221,11 +4318,13 @@ export const register: Register = (on, options) => {
       }
     }
     toldAsks = { session: '', line: '' }
+    toldAway = ''
     await syncThreads($)
+    await readPresence($)
     await $.command.register({
       name: USAGE_COMMAND,
-      description: 'The jaira cockpit: report [id] [all], threads, ticket <id>, workers.',
-      argumentHint: 'report [id] | threads | ticket <id> | workers',
+      description: 'The jaira cockpit: report [id] [all], threads, ticket <id>, workers, away|phone|back [all].',
+      argumentHint: 'report [id] | threads | ticket <id> | workers | away [all] | phone [all] | back [all]',
       immediate: true,
     })
     await $.tool.register({
@@ -4260,6 +4359,7 @@ export const register: Register = (on, options) => {
       void refreshPrs($)
       void syncThreads($)
       void refreshCache($)
+      void readPresence($).catch(() => undefined)
       void update($, minuteAtom, n => n + 1)
     })
     $.clock.every(PHONE_EVERY_MS, () => {
@@ -4297,9 +4397,9 @@ export const register: Register = (on, options) => {
       await update($, boardAtom, () => null)
       // Now, not only at the turn's end: what it sends meanwhile is its own.
       await writeRecord($).catch(() => undefined)
-      return next(e)
+      return withPresence($, e, next)
     }
-    if (isCarrying) return next(e)
+    if (isCarrying) return withPresence($, e, next)
     if (AGENT_ORIGINS.has(e.origin.kind)) {
       // A background task of this session always reports in its own block.
       if (e.origin.kind === 'task-notification' && !NOTIFICATION.test(e.text)) return enter($, e, next)
@@ -4315,6 +4415,7 @@ export const register: Register = (on, options) => {
     const held = await guarded($, e.text, e.origin.kind, threshold, usdPerMTok)
     if (held !== undefined) return held
     personSaid = isPersonsPrompt(e.origin.kind, e.text) ? { text: e.text, saw: threads } : undefined
+    if (isWriting(e.origin.kind, e.text)) await personWrote($).catch(() => undefined)
     return enter($, e, next)
   }).catch(($, e, next) => next(e))
 
@@ -4384,6 +4485,10 @@ export const register: Register = (on, options) => {
       return { text: !isShown ? await reports($, rest.join(' ')) : ticket === '' ? t.paneReports : t.paneTitle(ticket) }
     }
     if (sub === 'workers') return { text: await workers($, share) }
+    if (sub === 'away' || sub === 'phone' || sub === 'back') {
+      if (rest.length > 1 || (rest.length === 1 && rest[0] !== 'all')) return { text: t.usageText }
+      return { text: await setPresence($, sub === 'back' ? 'here' : sub, rest[0] === 'all') }
+    }
     if (sub === 'threads') return { text: listThreads(threads, turn, t.threadsTitle, t.threadsNone) }
     if (sub === 'ticket' && rest[0]) {
       const id = rest[0].toUpperCase()
@@ -4407,8 +4512,11 @@ export const register: Register = (on, options) => {
     const busy = await read($, busyAtom)
     const release = await read($, releaseAtom)
     const hunts = await read($, huntsAtom)
+    const presence = await read($, presenceAtom)
     await read($, minuteAtom)
     const now = await $.clock.now()
+    const silent = now - (wroteAt ?? startedAt)
+    const isOffered = board !== null && presence.state === 'here' && silent >= SILENT_MS
     const waiting = view?.waiting ?? []
     const decisions = Object.entries(decided)
     const c = cacheView(cache.tokens, now, cache.lastAnswerAt ?? undefined, cache.ttl)
@@ -4419,7 +4527,7 @@ export const register: Register = (on, options) => {
       ...(view !== null ? [t.workers(view.counts.worker), t.reviews(view.counts.review), t.waitingFor(view.counts.person)] : []),
       ...(used !== '' ? [used] : []),
     ]
-    if (head.length === 0 && waiting.length === 0 && decisions.length === 0 && !hasCache && !hasThreads && held.length === 0 && notice === null && release === null) return next(e)
+    if (head.length === 0 && waiting.length === 0 && decisions.length === 0 && !hasCache && !hasThreads && held.length === 0 && notice === null && release === null && presence.state === 'here' && !isOffered) return next(e)
     const table = $.ui.resolve(e)
     const { Box, Button, Text } = table
     const plain = e.surface === 'terminal' ? true : undefined
@@ -4468,6 +4576,11 @@ export const register: Register = (on, options) => {
             the head line says how many wait. The teammates' tickets are in
             the Overview. */}
         {notice !== null ? <Text dimColor wrap="truncate-end">{notice}</Text> : null}
+        {presence.state !== 'here'
+          ? <Box key="presence" flexDirection="row" flexWrap="wrap"><Text bold color="warning">{whereLine(presence)} </Text>{presenceButtons($, table, 'presence', ['here'])}</Box>
+          : isOffered
+            ? <Box key="presence-offer" flexDirection="row" flexWrap="wrap"><Text dimColor>{t.silentFor(Math.floor(silent / 60_000))} </Text>{presenceButtons($, table, 'presence', ['away'])}</Box>
+            : null}
         {release !== null && board
           ? (
             <Box flexDirection="row">
@@ -4939,8 +5052,11 @@ export const register: Register = (on, options) => {
     const elements = $.ui.resolve(e)
     const tab = await read($, overviewTabAtom)
     const reports = { unread: await read($, unreadReportsAtom), body: tab === 'reports' ? await reportsTab($, elements) : null }
+    const presence = await read($, presenceAtom)
+    const { Box, Text } = elements
+    const where = <Box key="overview-where" flexDirection="row" flexWrap="nowrap"><Text wrap="truncate-end">{whereLine(presence)} </Text>{presenceButtons($, elements, 'where', (['here', 'phone', 'away'] as const).filter(s => s !== presence.state))}</Box>
     const unread = await read($, overviewReadingAtom) ? overviewWords.reading : overviewDir === undefined ? t.workersNoBoard : overviewWords.unread
-    return drawOverview(elements, await read($, overviewAtom) ?? unread, reports, await read($, overviewPrsAtom), { rows: (await read($, overviewAtom))?.theirs ?? [], open: await read($, theirsOpenAtom) }, { tab, folded: await read($, overviewFoldedAtom), people: await read($, overviewPeopleAtom), lanes: await read($, overviewLanesAtom), kinds: await read($, overviewKindsAtom) }, {
+    return drawOverview(elements, where, await read($, overviewAtom) ?? unread, reports, await read($, overviewPrsAtom), { rows: (await read($, overviewAtom))?.theirs ?? [], open: await read($, theirsOpenAtom) }, { tab, folded: await read($, overviewFoldedAtom), people: await read($, overviewPeopleAtom), lanes: await read($, overviewLanesAtom), kinds: await read($, overviewKindsAtom) }, {
       close: () => {
         overviewOpen = false
         stopFrames()

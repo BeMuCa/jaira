@@ -281,6 +281,10 @@ type Server struct {
 	AnswerName func(NameAnswer) error
 	// Workers looks at every worker of the person, whatever the project.
 	Workers func(context.Context) Workers
+	// Away is where the person is for every project, and SetAway changes it. nil:
+	// not known here.
+	Away    func() (AwayProjects, error)
+	SetAway func(AwayChange) error
 	// Log records every error answer, failed fetch or push, and panic, with
 	// its time and cause. nil records nothing.
 	Log *log.Logger
@@ -417,6 +421,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/messages/done", messageWrite(s.markDone))
 	mux.HandleFunc("POST /api/questions", s.handleQuestions)
 	mux.HandleFunc("POST /api/questions/close", messageWrite(s.closeQuestions))
+	mux.HandleFunc("GET /api/away", s.handleAway)
+	mux.HandleFunc("POST /api/away", s.handleAway)
+	mux.HandleFunc("POST /api/away/set", messageWrite(s.setAway))
 	mux.HandleFunc("GET /api/milestones/{id}", s.handleMilestone)
 	return s.logged(s.guard(mux))
 }
