@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T11:21:06Z
+updated-at: 2026-12-28T11:36:42Z
 updated-by: Berk
 claimed-by: H96YNB-3769517
 claimed-at: 2026-12-28T10:55:11Z
@@ -29,7 +29,7 @@ outcome-why: "Berk: as with lanes, a person decides whether a board stays in the
 outcome-resolves: "DoD 1-11, proofs on the items. For item 11 checked: six creates of one name at once (one wins, five exit 3), no home directory, a link at the target, a shipped name; the board writes no repository file, and where --lanes sets up a repository without lanes, that is said."
 review-summary: "none"
 review-gaps: "read the catalogue-only change since 99945d0ba and the fix after the hunt; nothing to remove. SaveToCatalogue keeps its own checks, because it skips a shipped name instead of refusing it"
-test-verdict: "fail: see hunt-verdict; the tests of the touched packages pass"
+test-verdict: "pass: at 507ad8641 vet and windows build clean, full suite with race detector ok (45 packages, RC=0). Tried with a real build at 88f2328ea: --catalogue-only with --type and with --lanes leaves the repository's files as they were; publish is refused until the board is on the repository, then works; a shipped name, an existing board and a link at the target exit 3; no home directory exits 1; of six creates of one name at once one wins and five exit 3; the B form in a terminal of 120x36 creates the board in the catalogue only"
 review-verdict: "accept: all ten definition-of-done items hold, no blocker; the open one, a single lane written through a link, is fixed and was run again. Look at the first note: a linked order file can still overwrite a file outside the repository, as it does on master"
 review-round: 18
 review-check: |-
