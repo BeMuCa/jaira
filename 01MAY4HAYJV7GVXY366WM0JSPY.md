@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T10:53:28Z
-updated-at: 2026-12-28T11:27:36Z
+updated-at: 2026-12-28T11:51:54Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -42,7 +42,8 @@ claimed-at: 2026-12-28T10:54:43Z
   proof: bench/RESULTS.md, written by 'harness/report.py all --md RESULTS.md' from bench/results; the two judged runs give 94.2 and 91.6, runs without judges show '-'
 - [x] No path, account or name of one computer is in bench/: every path comes from the clone or a documented variable; no transcript, no employer or client name, no email address
   proof: bench/harness/env.sh holds every program path; scan of the staged diff for names, domains, host name and home paths: no hit; bench/.gitignore keeps runs/ and transcripts out
-- [ ] From a fresh clone in another directory the documented commands run the hidden checks on the reference solution with all checks passed, and one tiny set runs through the sandbox to a result
+- [x] From a fresh clone in another directory the documented commands run the hidden checks on the reference solution with all checks passed, and one tiny set runs through the sandbox to a result
+  proof: fresh clone of c1bbb73ec in another directory: README section 5 commands gave 15 of 15 and 234 of 234 on the reference SD2; 'harness/series.py runs/try.txt' with B4 TINY try1 (Opus 5.6 high) finished ok, 2 tickets to signoff, 13.8 min, 7.39 $
 
 ## Options
 
