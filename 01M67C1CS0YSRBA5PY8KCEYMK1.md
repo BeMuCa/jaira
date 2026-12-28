@@ -20,7 +20,7 @@ related:
   - 01M5GFB5KWABVZVWWDVNP5ABVR
 commits: []
 created-at: 2026-10-30T21:39:15Z
-updated-at: 2026-12-28T03:42:33Z
+updated-at: 2026-12-28T03:42:37Z
 updated-by: Berk
 claimed-by: merge-ceymk1
 claimed-at: 2026-12-28T02:58:52Z
@@ -41,17 +41,19 @@ review-gaps: |-
   note: elsewhere: jaira lanes show has no --board - new ticket
 test-verdict: "pass: at d6f4944f0 gofmt, vet clean; core/lane, core/gate, core/move, internal/wintrap ok; internal/cli CommitsFrom ok after the test drops signoff from its board. Built binary after the merge in a scratch repo: boards create --type project-idea, value ticked on a new idea, context asked for in ideas, in-progress -> done refused (signoff), -> signoff allowed, blocked -> done allowed. Full race suite runs before the push."
 hunt-verdict: "pass: bughunt done at d6f4944f0, 3 change findings. The hunter marks one a blocker: parking and then done steps over signoff on the shipped board; left open because the step-over rule is Berk's decision (see note). 2 edges: a finished idea reads 'pull request ready' in the inbox, a ticket template without Options leaves value unticked"
-review-verdict: "accept: every definition-of-done item holds at 8a7f3b93e (TestProjectIdeaType, TestBoardTypesRankEveryLaneOnce, TestProjectIdeaRunsToSignoffWithoutCommits, TestAgentCannotStepOverAHumanExitLane pass; scratch walk confirms); the open decision is the board-wide step-over rule, for the person"
-review-round: 2
+review-verdict: "send-back: DoD 6 - an agent can take an idea into done past signoff by way of blocked on the default board (core/gate/gate.go:484); the other five items hold"
+review-round: 4
 review-verdict-gaps: |-
-  note: edge: the step-over rule (core/gate/gate.go:459) is a rule for every board inside an idea-board ticket. What changes for existing boards: an agent can no longer move in-progress, review or human straight to done on the shipped board (it must stop in signoff), and a person is refused too when moving with the TUI move key or typing jaira move at a terminal (only the a-key accept and --force/f pass), with a message saying "an agent". Accepting roles (acceptance, signoff) use --force and logbook/reject/restore never call the gate, so they are unaffected. To keep it: say "person" in the message or exempt ByPerson, and fix the release line. To narrow it: no lane field limits it to one type today, so the cheapest narrowing is moving gate.go:459-474 and its default-board test lines to a ticket of their own; DoD 6 (an agent cannot move an idea into done) then rests on the cut prompt alone again. The rule itself matches the board's rule that a model never certifies its own work, so keeping it is defensible - the person decides
-  note: edge: core/gate/gate.go:462 measures from the lane the ticket is in, so leaving a parking lane ordered after done is "backward": an agent goes in-progress -> blocked -> done past signoff (ran on a scratch default board). Not on a project-idea board (no parking lane), so DoD 6 holds. Fix: record the lane a ticket was parked from and check the return from there - also closes the older skip of review outputs via blocked -> signoff (gate.go:534)
-  note: edge: a typo in .jaira/boards/<name>/lanes/options is dropped silently by ResolveOptions; jaira lanes --board / validate could name an option no lane requires, as Validate does for the per-user default board
-  note: limit: DoD 2 still names the lanes without signoff; the order now has signoff before done (teamlead decision of 2026-11-30, proof says so)
-  note: limit: isTypeLane (core/lane/boardtypes.go:184) compares with the current type file only; once a release changes a type lane, boards made from the old version read as "edited here"
-  note: limit: the options file acts only on tickets created on the board; a ticket moved there with "jaira set <id> board=" keeps its Options
-  note: elsewhere: core/validate/validate.go:342 says "cannot leave the backlog yet" for a ticket on a board without a backlog lane - Y2C9QN or new ticket
-  note: elsewhere: "jaira lanes show <id>" has no --board ("unknown flag: --board") - new ticket
+  blocker: DoD 6 - an agent can still bring an idea into done without signoff and without --force: core/gate/gate.go:484 compares with the lane the ticket is in now, and blocked stands after done, so blocked -> done counts as backward and is never checked. Ran on an idea in cut whose id a commit names: jaira set <id> board=default; move --to blocked --reason w; move --to done --what w --why y --resolves r; set <id> board=ideas - it is in done on the ideas board. The same hole on the default board alone: in-progress -> blocked -> done passes (exit 0) while in-progress -> done is refused (exit 3), against the release note. Fix: out of a parking lane, measure from parked-from, as the receipt check at gate.go:587 does, and count the parked-from lane itself when only a person leaves it; add a test for both. Tried as an overlay build with parked-from as the start: both routes refused, core/gate and core/move tests green. It does not touch which boards the rule applies to
+  note: edge: open decision for the maintainer, not to be changed in this round: the rule at core/gate/gate.go:484 applies to every board. On the default board an agent can no longer go from in-progress, review or human straight to done; a person typing jaira move at a terminal or using the TUI move key is refused too, with a text that says "an agent"; the accept key and --force still pass. Keep it: say so for persons in the message and the release note, or exempt ByPerson. Narrow it to idea boards: the default board goes back to allowing the jump, the "- !" release line and the signoff removal in internal/cli/commitsfrom_test.go:51 go, and an idea could then reach done by way of the default board without parking at all, so DoD 6 would also need a check where set board= keeps the lane
+  note: edge: core/inbox/derive.go:92 announces an idea in done as "pull request ready", and internal/cli/logbook.go:341 then asks for its commits by hand, although this board's done asks for none; ran the inbox. Fix: both skip a ticket whose terminal lane has no requires-commits
+  note: edge: internal/cli/create.go:212 - with a .jaira/template.md the body comes from the template and the board's options file is not applied, so value starts unticked and is skipped, while the release note says every new ticket starts with it ticked; ran. Fix: add the resolved Options to a template body that has none, or say it in the note
+  note: edge: a name in a board's options file that no lane requires is dropped without a word (core/lane/defaultboard.go:190); nothing reports the typo, as Validate does for the per-user default board
+  note: limit: DoD 2 names the lanes without signoff; the order has it before done by the decision of 2026-11-30
+  note: limit: isTypeLane (core/lane/boardtypes.go:182) knows only this release's type lanes; once a type lane changes, boards made from the old one read as edited
+  note: limit: the options file acts on tickets created on the board; one moved there with set board= keeps its Options
+  note: elsewhere: core/validate/validate.go:342 says "cannot leave the backlog yet" on a board without a backlog - new ticket
+  note: elsewhere: jaira lanes show has no --board - new ticket
 review-check: |-
   1. In a scratch git repo without a remote: jaira init
   2. jaira boards create ideas --type project-idea --description "Ideas"  -> "ideas -> sharpen -> research -> value -> cut -> human -> signoff -> done"
