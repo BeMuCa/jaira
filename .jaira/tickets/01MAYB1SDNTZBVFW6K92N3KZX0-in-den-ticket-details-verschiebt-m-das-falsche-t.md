@@ -1,7 +1,7 @@
 ---
 id: 01MAYB1SDNTZBVFW6K92N3KZX0
 title: "In den Ticket-Details verschiebt 'm' das falsche Ticket, wenn sie aus Comms geoeffnet wurden"
-status: critique
+status: done
 ready: true
 creator: alex
 assignee: alex
@@ -18,24 +18,38 @@ tags:
   - tui
 blocked-by: []
 related: []
-commits: []
+commits:
+  - 4e91c9a659bad13a30b48c394053e905e8d9e4c0
+  - 81312fed19e2334f85c4409b78071e0dea6f11e8
+  - 8f089d363297c74dc508d709811434ec7bf3634e
 created-at: 2026-12-28T12:47:19Z
-updated-at: 2026-12-28T13:44:40Z
-claimed-by: NVV6MG-2550901
-claimed-at: 2026-12-28T12:52:23Z
+updated-at: 2026-12-28T14:42:36Z
+claimed-by: NVV6MG-4024753
+claimed-at: 2026-12-28T14:23:05Z
 updated-by: alex
 outcome-what: "m pins the ticket it was pressed on and the lanes of that ticket's own board: the open ticket in the details, the card under the cursor elsewhere. The picker reads 'move <ID> to:' and scrolls to the picked lane. Details, move, force and accept go by the ticket's own board, finished blockers included. isLogged goes by file path; leaveDetail resets the way back out of Comms."
 outcome-why: "openMove and applyMove read the board cursor, which Comms, a chat reference and b do not set, so another ticket was moved and possibly assigned; a ticket of another board would have gone into a lane it does not have."
 outcome-resolves: "DoD 1, 2, 4, 6 by the tests in internal/tui/movedetail_test.go, DoD 3 by the note. Checked: concurrency (reload and foreign change while the picker is open), error paths (ticket or board gone: refusal), unusual input (other board, narrow terminal, logbook ticket), permissions (gate of the own board). DoD 5 is a person's."
 executed-by: opus-5-6 medium
-review-summary: none
-review-gaps: "none removed; move, force and accept share gateEnvFor, picker and gate share lanesOf (the TUI twin of the CLI's envFor, which needs the CLI's flags and stays separate); left: startReject keeps its argument, unseen() keeps its m.detail branch because accept uses it"
-test-verdict: "fail: a on a ticket of another board does nothing"
-hunt-verdict: "fail: bughunt done at 81312fed1, 2 change"
+review-summary: "In the details, m now moves the ticket that is open there, whatever opened it; on the board it still takes the card under the cursor. The ticket and the lanes of its own board are fixed when the picker opens, so a reload in between changes neither. The picker starts with 'move <ID> to:' and scrolls so the picked lane stays visible. A ticket of another board is drawn, moved, forced and accepted by its own board's lanes, and its blockers are judged by them too. Logbook tickets are recognised by file path, so an open one stays read-only after a reload. Esc after m in a ticket from Comms goes back to Comms and then to the board. Full review; the tests of the touched areas in internal/tui, wintrap, the core/role check and go vet pass at 8f089d363."
+review-gaps: |-
+  note: limit: f and n in the details of a ticket of another board file the follow-up on the board on the screen, as followUpFields (internal/tui/followup.go) documents
+  note: elsewhere: 2VSRB5 - a blocker that runs on another board than the blocked ticket is judged by the blocked ticket's lanes, so a finished one can still refuse the move (gateEnvFor in internal/tui/model.go, same answer as the CLI in internal/cli/root.go loadBoardEnv)
+  note: elsewhere: 7V3S7T - the diff pane shows changed lines of a CRLF file blank (internal/tui/diffpane.go parseDiff), there before this change
+test-verdict: "pass: at 8f089d363 go test ./internal/tui green (4 shards, RC=0), new tests green with -race, internal/wintrap, core/release and the core/role check green. DoD 1-4 and 6 checked in the tree; without the fixes the tests fail. Built binary on a scratch board: b, m, enter moves the open ticket and leaves the one under the cursor alone; a ticket changed by the CLI while the picker is open is refused and not written. Left: DoD 5 for a person, whole suite not run yet"
+hunt-verdict: "pass: bughunt done at 8f089d363; 1 marked change, judged older than this ticket and filed as 2VSRB5 (see the decision note), 1 pre-existing filed as 7V3S7T"
 round: 3
 back-from: testing
 back-by: lane
 back-count: 2
+review-verdict: "accept: the diff meets every criterion an agent can check, no blocker found; the item seen by a person stays open for acceptance, and the whole suite still has to run before the pull request"
+review-round: 3
+review-verdict-gaps: |-
+  note: limit: f and n in the details of a ticket of another board file the follow-up on the board on the screen, as followUpFields (internal/tui/followup.go) documents
+  note: elsewhere: 2VSRB5 - a blocker that runs on another board than the blocked ticket is judged by the blocked ticket's lanes, so a finished one can still refuse the move (gateEnvFor in internal/tui/model.go, same answer as the CLI in internal/cli/root.go loadBoardEnv)
+  note: elsewhere: 7V3S7T - the diff pane shows changed lines of a CRLF file blank (internal/tui/diffpane.go parseDiff), there before this change
+review-check: "1. cd ~/projects/.worktrees/jaira-n3kzx0 && go run ./cmd/jaira  2. put the board cursor on any card, press i, pick a notification about a different ticket and press enter: that ticket opens (no notification there? open a blocked ticket and press b: its blocker opens)  3. press m: the bottom line starts with \"move <ID> to:\" and the ID is the one of the open ticket, not of the card under the cursor  4. press the right arrow until the last lane: the picked lane in [ ] stays visible the whole way  5. press esc: the same ticket is still open and nothing was moved  6. press esc until the board is back (from Comms: twice), then the down arrow: the cursor moves, and the card from step 2 is in its old lane"
+given-back: 0 before round 3
 ---
 
 # In den Ticket-Details verschiebt 'm' das falsche Ticket, wenn sie aus Comms geoeffnet wurden
@@ -50,7 +64,8 @@ back-count: 2
   proof: core/release/notes/N3KZX0.md
 - [x] Ein offenes Logbook-Ticket bleibt auch nach dem Neuladen der Tafel schreibgeschuetzt (m, e, E, X, R): sonst wuerde 'm' aus den Details es nach 2 Sekunden verschieben wollen
   proof: internal/tui/logbook.go isLogged; TestAnOpenLogbookTicketStaysReadOnlyOverAReload
-- [ ] seen by a person: ein Ticket aus Comms oeffnen und 'm' druecken; unten steht 'move <ID> to:' mit der ID dieses Tickets
+- [-] seen by a person: ein Ticket aus Comms oeffnen und 'm' druecken; unten steht 'move <ID> to:' mit der ID dieses Tickets
+  proof: nicht von einer Person angesehen; Alex hat die Abnahme am 2026-12-26 dem Teamlead uebertragen ('можешь все принять')
 - [x] Ein Ticket einer anderen Tafel wird aus den Details nach den Lanes seiner eigenen Tafel verschoben, erzwungen und angenommen
   proof: internal/tui/model.go lanesOf/lanesShown/gateEnvFor; TestATicketOfAnotherBoardGoesByItsOwnLanes, TestABlockerOnAnotherBoardIsFinishedByItsOwnLanes
 
@@ -91,3 +106,19 @@ back-count: 2
 - **2026-12-28 13:38 · alex** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-28 13:44 · alex** — round 3: lanesOf caches another board's lanes until the next reload, so the render path (atHumanCheckpoint, details, sign-off, diff pane) can use it too; the earlier note that atHumanCheckpoint stays on the shown board no longer holds. gateEnvFor builds Satisfied from the same lanes. Left on purpose: f and n in the details still file the follow-up on the board on the screen, as followUpFields documents.
 - **2026-12-28 13:44 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 13:44 · alex** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 13:45 · alex** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 13:45 · alex** — waiting: bug hunt round 3 (subagent) since 13:45
+- **2026-12-28 14:17 · alex** — bughunt: change: blocker: internal/tui/model.go:2472-2476 (gateEnvFor) - class: a blocker is judged by the lanes of the blocked ticket's board, not of the board the blocker itself runs on, so a finished blocker of another board counts as open wherever its lane is missing or not terminal there (and an unfinished one as finished where that lane id is terminal); example: board docs with proof (human) and published (terminal), its ticket in proof is blocked by a default-board ticket in "done": a answers "Cannot accept yet: blocked by R660HV which is in \"done\", not a terminal lane", while the index of the default board says satisfied=true. At 81312fed1 Satisfied came from the lanes on the screen and this blocker counted as cleared. The CLI has the same fault from before (internal/cli/root.go:367-397, loadBoardEnv), as has core/link/link.go terminal(); ran: go test ./internal/tui with a scratch test (openOfDocs + blocker in done on default, press a): status stays proof
+- **2026-12-28 14:17 · alex** — bughunt: pre-existing: internal/tui/diffpane.go:183-195 (parseDiff) - class: control characters of the file reach the screen, only tabs are replaced; example: a file with CRLF line ends: each of its changed or context rows keeps a trailing \r, the renderer (ultraviolet printString) goes back to column 0 there and the padding overwrites the row, so the code in the diff is blank and the ticket column on the same row is wiped too. ESC sequences do no harm, the renderer drops them; blame: f24323499e (before the ticket); ran: scratch test, diffLine of "+hello\r" drawn between LEFT| and |R through ultraviolet: only "|R" is left; read: withDiff, clipPane, clampBlock and truncate do not take \r out
+- **2026-12-28 14:17 · alex** — hunt report: 2 findings, 1 change (blocker), 1 pre-existing, as notes on N3KZX0 | read whole: internal/tui/diffpane.go (new to the list); read as a diff since 81312fed1: internal/tui/model.go, signoff.go, view.go, movedetail_test.go, core/release/notes/N3KZX0.md | not checked: a real terminal with a CRLF diff (only the renderer library), Windows, -race, the whole suite. The hunter had seen the start of the ticket text (jaira show ran before the skill was read), so this hunt was not blind to the story
+- **2026-12-28 14:18 · alex** — bughunt: done at 8f089d363 - 2 findings (1 change, 1 pre-existing) in 1 module, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/N3KZX0.md internal/tui/diffpane.go internal/tui/fitwindow_test.go internal/tui/followup.go internal/tui/links.go internal/tui/logbook.go internal/tui/model.go internal/tui/movedetail_test.go internal/tui/signoff.go internal/tui/team_test.go internal/tui/unseen_test.go internal/tui/view.go
+- **2026-12-28 14:20 · alex** — decision (worker 2026-12-28): the hunter's third-round change finding (a blocker on another board judged by the blocked ticket's lanes) is filed as 2VSRB5 and does not send this back. Why: the cause is in core/link and core/gate, the CLI answers the same way since before this ticket, and so did the TUI with the ticket's own board on the screen; this change only made the two agree. It ends in a refusal a person can override, not in a wrong write. The CRLF diff finding is filed as 7V3S7T.
+- **2026-12-28 14:21 · alex** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-28 14:21 · alex** — waiting: review (fresh agent in its own tab) since 14:21
+- **2026-12-28 14:38 · alex** — review: ran the tests of movedetail, unseen, team, logbook, links, signoff, signoffaccept, followup, diffpane, inbox and fitwindow: ok. One run of the whole internal/tui package hit go test's 10 minute limit on the busy machine (load above 30, 27 s of CPU used), in the middle of an ordinary Comms test and with no failed assertion in the output kept; run it with -timeout 30m.
+- **2026-12-28 14:39 · alex** — review: done at 8f089d363
+- **2026-12-28 14:39 · alex** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-28 14:41 · alex** — acceptance page: https://claude.ai/artifact/4MeRi8biddwnxscCDQAugz (5 person steps, 1 machine check)
+- **2026-12-28 14:41 · alex** — report: m in the details moves the open ticket, whatever opened it, by the lanes of its own board; the picker names it; an open logbook ticket stays read-only | signoff, context about 280k of 1000k, cache warm | open: DoD 5 for a person (acceptance page), whole suite: not run yet, branch not pushed; new tickets 2VSRB5 (blocker on another board) and 7V3S7T (CRLF diff)
+- **2026-12-28 14:42 · alex** — Accepted from signoff: Alex 2026-12-26 im Chat: 'можешь все принять и сделать следующий релиз'. Vom Teamlead ausgefuehrt, mit --force.

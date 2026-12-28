@@ -209,13 +209,13 @@ export const isSame = (t: Thread, a: Written) => t.written === true && t.questio
 
 // The threads with these questions, each on a thread of its own. One that is
 // open already - the same title on the same ticket - takes the new wording
-// and keeps the moment it was first asked.
+// and keeps the moment it was first asked; the lane it waits in is read anew.
 export function filed(threads: readonly Thread[], asks: readonly Written[], turn: number, now: number, session: string, asker?: string): Thread[] {
   let next = [...threads]
   for (const a of asks) {
     const at = next.findIndex(t => isSame(t, a))
     const old = next[at]
-    const { body: _, ...kept } = old ?? {} as Partial<Thread>
+    const { body: _b, aboutTitle: _t, aboutLane: _l, ...kept } = old ?? {} as Partial<Thread>
     const thread: Thread = {
       ...(old !== undefined ? kept as Thread : { id: Math.max(0, ...next.map(t => t.id)) + 1, title: clip(a.title, 80), lines: [], question: a.title, askedAt: now }),
       written: true,
@@ -275,6 +275,8 @@ export type Ask = {
   body?: string
   written?: true
   askedBy?: string
+  // The lane its ticket waits in (aboutLane of its thread).
+  lane?: string
   // Set once it is settled, with how; answer: what the person said.
   answeredAt?: number
   settled?: Settled
@@ -310,6 +312,7 @@ export function asksOf(threads: readonly Thread[]): Ask[] {
         ...(t.written ? { written: true as const } : {}),
         ...(t.body !== undefined ? { body: t.body } : {}),
         ...(t.askedBy !== undefined ? { askedBy: t.askedBy } : {}),
+        ...(t.about !== undefined && t.aboutLane !== undefined ? { lane: t.aboutLane } : {}),
       }
     })
 }

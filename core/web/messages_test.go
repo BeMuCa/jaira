@@ -28,7 +28,7 @@ func TestMessagesAreForThePersonAlone(t *testing.T) {
 	src := &fakeSource{}
 	send, sign, _ := signing(t, src)
 	h := (&Server{Source: src, AllowHost: phoneHost, Phones: &phone.Store{Registry: &phone.Registry{Home: t.TempDir()}, Project: "p"}}).Handler()
-	body := map[string]string{"send": `{"to":"grace","text":"hi"}`, "read": `{"keys":["k"]}`, "done": `{"keys":["k"]}`}
+	body := map[string]string{"send": `{"to":"grace","text":"hi"}`, "read": `{"keys":["k"]}`, "done": `{"keys":["k"]}`, "close": `{"questions":[{"file":"f","text":"Q?"}]}`}
 	forwarded := []string{"X-Forwarded-For", "100.64.0.7"}
 	for _, c := range []struct {
 		name, host string
@@ -60,7 +60,11 @@ func TestMessagesAreForThePersonAlone(t *testing.T) {
 				t.Errorf("read: %d %s; want %d", w.Code, w.Body, c.read)
 			}
 			for path, body := range body {
-				if w := ask("POST", "/api/messages/"+path, body); w.Code != c.write {
+				path = "/api/messages/" + path
+				if strings.HasSuffix(path, "close") {
+					path = "/api/questions/close"
+				}
+				if w := ask("POST", path, body); w.Code != c.write {
 					t.Errorf("%s: %d %s; want %d", path, w.Code, w.Body, c.write)
 				}
 			}
@@ -76,13 +80,13 @@ func TestMessagesAreForThePersonAlone(t *testing.T) {
 	// A registered device signs each of the writes.
 	src.assigned = nil
 	id := 'a'
-	for _, c := range [][2]string{{"message", body["send"]}, {"read", body["read"]}, {"done", body["done"]}} {
+	for _, c := range [][2]string{{"message", body["send"]}, {"read", body["read"]}, {"done", body["done"]}, {"close", body["close"]}} {
 		if w := send(sign(string(id), c[0], c[1])); w.Code != 200 {
 			t.Errorf("signed %s: %d %s", c[0], w.Code, w.Body)
 		}
 		id++
 	}
-	if want := []string{"message:grace:hi", "done=false:[k]", "done=true:[k]"}; !slices.Equal(src.assigned, want) {
+	if want := []string{"message:grace:hi", "done=false:[k]", "done=true:[k]", "close:[{f Q?}]"}; !slices.Equal(src.assigned, want) {
 		t.Errorf("written %v; want %v", src.assigned, want)
 	}
 	// Changed on the way, it holds no more; the same one sent again is not sent twice.
@@ -92,8 +96,11 @@ func TestMessagesAreForThePersonAlone(t *testing.T) {
 		t.Errorf("changed after signing: %d %s", w.Code, w.Body)
 	}
 	again := sign("a", "message", body["send"])
-	if w := send(again); w.Code != 409 || !strings.Contains(w.Body.String(), `"made":`) || len(src.assigned) != 3 {
+	if w := send(again); w.Code != 409 || !strings.Contains(w.Body.String(), `"made":`) || len(src.assigned) != 4 {
 		t.Errorf("sent twice: %d %s, written %v", w.Code, w.Body, src.assigned)
+	}
+	if w := send(sign("0", "close", `{"questions":[]}`)); w.Code != 400 {
+		t.Errorf("closing nothing: %d %s", w.Code, w.Body)
 	}
 	for _, bad := range []string{`{"to":"","text":"hi"}`, `{"to":"grace","text":" "}`} {
 		if w := send(sign("f", "message", bad)); w.Code != 400 {
@@ -128,13 +135,15 @@ func TestAnUnlockedDeviceReadsTheMessages(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		r := httptest.NewRequest("POST", "/api/messages?with=grace", strings.NewReader(string(body)))
-		r.Host = phoneHost
-		r.Header.Set("Origin", "https://"+phoneHost)
-		w := httptest.NewRecorder()
-		h.ServeHTTP(w, r)
-		if w.Code != c.want || strings.Contains(w.Body.String(), secretText) != (c.want == 200) {
-			t.Errorf("%s: %d %s; want %d", c.name, w.Code, w.Body, c.want)
+		for path, text := range map[string]string{"/api/messages?with=grace": secretText, "/api/questions": "Which one?"} {
+			r := httptest.NewRequest("POST", path, strings.NewReader(string(body)))
+			r.Host = phoneHost
+			r.Header.Set("Origin", "https://"+phoneHost)
+			w := httptest.NewRecorder()
+			h.ServeHTTP(w, r)
+			if w.Code != c.want || strings.Contains(w.Body.String(), text) != (c.want == 200) {
+				t.Errorf("%s, %s: %d %s; want %d", c.name, path, w.Code, w.Body, c.want)
+			}
 		}
 	}
 }
