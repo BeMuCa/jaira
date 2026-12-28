@@ -118,6 +118,37 @@ func TestSectionsOfHeadings(t *testing.T) {
 	}
 }
 
+// In every section, whatever a line that is no heading says and whatever a note
+// below holds, the boxes behind it stay where they are and get no company.
+func TestNoLineThatIsNoHeadingMovesABox(t *testing.T) {
+	secs := []Section{SectionDoD, SectionPlan, SectionOptions, SectionAfterDone}
+	texts := []string{"# install", "# plan: v0.7.0 build", "# next steps on the server", "# clean up after done",
+		"# see the options", "#12 see the plan", "#79 is the cause", "## more"}
+	blocks := map[string]string{
+		"fence": "```sh\n%s\n```\n", "tilde fence": "~~~\n%s\n~~~\n", "comment": "<!--\n%s\n-->\n",
+		"item text": "  %s\n", "tab in item": "\t%s\n", "indented code": "\nRun:\n\n    %s\n\n",
+		"open fence": "```sh\nmake\n", "open comment": "<!-- make\n", "level one": "%s\n",
+	}
+	for block, form := range blocks {
+		for _, text := range texts {
+			if block == "level one" && strings.HasPrefix(text, "## ") {
+				continue // that is a heading
+			}
+			var b strings.Builder
+			b.WriteString("# T\n\n")
+			for _, sec := range secs {
+				b.WriteString("## " + sec.headings()[0] + "\n\n- [x] one\n" + strings.Replace(form, "%s", text, 1) + "- [ ] two\n\n")
+			}
+			b.WriteString("## Progress\n\n- **2026-12-28 10:00 · ada** — a\n```\n-->\n~~~\n- [ ] theirs\n")
+			for sec, items := range parseAll(b.String()) {
+				if len(items) != 2 || items[0].Text != "one" || items[1].Text != "two" {
+					t.Errorf("%s, %q, %s: %+v", block, text, Section(sec), items)
+				}
+			}
+		}
+	}
+}
+
 func TestCheckboxReadersAndWritersAgree(t *testing.T) {
 	texts := func(items []DoDItem) (out []string) {
 		for _, it := range items {

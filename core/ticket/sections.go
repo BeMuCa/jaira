@@ -39,18 +39,19 @@ const held = sectionSet(1<<SectionDoD | 1<<SectionPlan)
 //
 // The stack holds the headings open at a line; the top one says which
 // checklists the line stands in. Two kinds of line change it: a heading, and,
-// only while neither Plan nor Definition of Done is open, any '#' line naming
-// one of those two. A box counted too often is visible and fixable, an open box
-// that passes the last lane is not.
+// only while no section is open, any '#' line naming Plan or Definition of Done.
+// A box counted too often is visible and fixable, an open box that passes the
+// last lane is not.
 //
 // An indented line among the notes is text of a note (see AppendNote), whatever
 // it says, and opens nothing.
 //
 // A '#' line in a code block, a comment or the text of a list item is quoted:
 // "  # install" below a criterion must not hide the next one, and
-// "# clean up after done" must not carry it off to another section. Inside Plan
-// and Definition of Done a quoted line ends nothing, except that a bare
-// "## Definition of Done" still opens that: a stray fence sign may stand above it.
+// "# clean up after done" must not carry it off to another section. Inside a
+// section a quoted line ends nothing, except that a bare "## Definition of Done"
+// still opens that: a stray fence sign may stand above it. A block opened above
+// the notes and not closed there is none: a sign in a later note closes nothing.
 func scanSections(lines []string) []sectionLine {
 	type open struct {
 		level int
@@ -65,17 +66,19 @@ func scanSections(lines []string) []sectionLine {
 	notes := false   // the line stands below NoteHeading, up to the next "## "
 	item := -1       // how far the list item being walked is indented, -1 outside one
 	commentEnd := -1 // the line that closes the HTML comment being walked
-	lastClose := -1  // below it no comment is closed, so none is open: plain text
-	for i, line := range lines {
-		if strings.Contains(line, "-->") {
-			lastClose = i
-		}
+	above := lines   // the lines a block opened at the current one may close in
+	if at := slices.IndexFunc(lines, isNoteHeading); at >= 0 {
+		above = lines[:at]
 	}
-	var in sectionSet // the checklists open here
+	lastClose := lastCommentEnd(above) // below it no comment is open: plain text
+	var in sectionSet                  // the checklists open here
 	for i, line := range lines {
 		text, ok := HeadingText(line)
+		if i == len(above) {
+			above, unclosed, lastClose = lines, map[byte]int{}, lastCommentEnd(lines)
+		}
 		if i > fenceEnd {
-			if end := closingFence(lines, i, unclosed); end > i {
+			if end := closingFence(above, i, unclosed); end > i {
 				fenceEnd = end
 			}
 		}
@@ -85,7 +88,7 @@ func scanSections(lines []string) []sectionLine {
 				commentEnd++
 			}
 		}
-		notesHeading := strings.HasPrefix(line, "## ") && noteHeadingLine.MatchString(line)
+		notesHeading := isNoteHeading(line)
 		notes = notesHeading || notes && !strings.HasPrefix(line, "## ")
 		if notes && (strings.HasPrefix(line, " ") || strings.HasPrefix(line, "\t")) {
 			out[i].in = in
@@ -107,19 +110,17 @@ func scanSections(lines []string) []sectionLine {
 		level := len(trimmed) - len(strings.TrimLeft(trimmed, "#"))
 		isHeading := ok
 		switch {
-		case quoted && in&held == 0:
+		case quoted && in == 0:
 			isHeading = ok && named&gates != 0
 		case quoted:
 			isHeading = ok && named.has(SectionDoD) && level >= 2 && BareSectionName(text)
-		case level == 1 && in&held != 0 && stack[len(stack)-1].level > 1:
+		case level == 1 && in != 0 && stack[len(stack)-1].level > 1:
 			// Below a "## " section level one is a comment in a block nobody closed
 			// far more often than a heading.
 			isHeading = ok && (named.has(SectionDoD) || BareSectionName(text))
 		}
-		opensHeld := in&held == 0 && named&held != 0
-		if in.has(SectionOptions) && (quoted || !ok) {
-			opensHeld = false // "#12 see the plan" must not untick the options below it
-		}
+		// Only outside every section: "#12 see the plan" takes nothing out of one.
+		opensHeld := in == 0 && named&held != 0
 		if isHeading || opensHeld {
 			for len(stack) > 0 && stack[len(stack)-1].level >= level {
 				stack = stack[:len(stack)-1]
@@ -166,6 +167,21 @@ func indentOf(line string) (n int) {
 		}
 	}
 	return n
+}
+
+// isNoteHeading reports whether a line is the heading of the notes.
+func isNoteHeading(line string) bool {
+	return strings.HasPrefix(line, "## ") && noteHeadingLine.MatchString(line)
+}
+
+// lastCommentEnd is the last line that closes an HTML comment, or -1.
+func lastCommentEnd(lines []string) int {
+	for i := len(lines) - 1; i >= 0; i-- {
+		if strings.Contains(lines[i], "-->") {
+			return i
+		}
+	}
+	return -1
 }
 
 // opensComment reports whether an HTML comment starts a line and stays open. One
