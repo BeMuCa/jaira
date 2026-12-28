@@ -20,11 +20,11 @@ related:
   - 01M5GFB5KWABVZVWWDVNP5ABVR
 commits: []
 created-at: 2026-10-30T21:39:15Z
-updated-at: 2026-12-28T03:49:13Z
+updated-at: 2026-12-28T03:49:16Z
 updated-by: Berk
 claimed-by: merge-ceymk1
 claimed-at: 2026-12-28T02:58:52Z
-outcome-what: "Board type project-idea (ideas, sharpen, research, value, cut, human, signoff, done), an options file that pre-ticks value on its new tickets, a done lane without commits, and the gate rule that an agent cannot step over a lane only a person leaves. After the merge of origin/master the ideas lane says that a new idea needs a context."
+outcome-what: "Board type project-idea (ideas, sharpen, research, value, cut, human, signoff, done), an options file that pre-ticks value on its new tickets, a done lane without commits, and the gate rule that an agent cannot step over a lane only a person leaves, now also when it leaves a parking lane. After the merge of origin/master the ideas lane says that a new idea needs a context."
 outcome-why: "Ideas need their own route to a go/no-go a person takes; the shipped done lane asks for commits an idea never has."
 outcome-resolves: "Every item, proofs on the items; merge tried on a scratch board. Checked: concurrency (create writes file by file as on master; 4G07X9 makes it atomic), error paths, unusual input, permissions (the gate rule, unchanged)."
 review-summary: "Full review of the branch at d6f4944f0 against origin/master. It ships a second board type, project-idea: 'jaira boards create <name> --type project-idea' writes a board with ideas, sharpen, research, value, cut, human, signoff, done. Five lanes are its own English prompts; human and signoff are the built-in files; done is the built-in lane without requires-commits, because an idea has no commits. A board can now carry an options file that names what a new ticket starts ticked, so the value check is on until somebody unticks it. 'jaira update --lanes' leaves the type's own done lane alone. The gate gains one rule for every board: a move forward past a lane only a person leaves (signoff) is refused unless a person accepts in the board or --force is given. Tried live: the walk to signoff with value on and with value off, the refusals from cut, human and signoff, and a person's accept in the TUI, which put an idea into done with no commits."
