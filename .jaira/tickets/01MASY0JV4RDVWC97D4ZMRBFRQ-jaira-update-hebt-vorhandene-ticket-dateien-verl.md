@@ -1,7 +1,7 @@
 ---
 id: 01MASY0JV4RDVWC97D4ZMRBFRQ
 title: jaira update hebt vorhandene Ticket-Dateien verlustfrei auf ihren Ref
-status: critique
+status: testing
 ready: true
 creator: Sascha
 goal: "Wer sein Board aktualisiert, verliert keine Aenderung, die nur in einer Ticket-Datei steht."
@@ -26,7 +26,7 @@ related: []
 follows: 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T19:42:30Z
-updated-at: 2026-12-28T22:49:02Z
+updated-at: 2026-12-28T22:59:17Z
 assignee: alex
 assigned-by: alex
 updated-by: Sascha
@@ -36,12 +36,8 @@ executed-by: opus-5-6 medium
 outcome-what: "jaira update compares every ticket file of every worktree with its ref (core/refsync/lift.go): a known state is left, a file made from the ref's present state is taken over whole, any other leaves the ref and puts its difference as a diff into a note; a ticket without a ref gets one"
 outcome-why: "since CFN1YW the file is a copy of the ref, and the next export would write over what only the file holds; merging fields guessed, so whole states are compared"
 outcome-resolves: "each case has a test in internal/cli/updatelift_test.go; a copy is kept and named; filed or deleted tickets stay off the board; the second update writes nothing; jaira restore no longer waits for its own lock"
-review-summary: "Full review of the state at a80d4758d. 'jaira update' now looks at the ticket files of every checkout of the clone and compares each with its ticket's ref. A file that is a state the ref has or had is left alone. Where the ref is still the state committed beside the file and the file is not stamped older, the whole file becomes the ticket; otherwise the ticket stays. In both cases a copy of the file is kept first and named, and a note on the ticket shows the difference as a quoted diff, so nothing typed into a file disappears silently. States are never mixed. A ticket without a ref gets one, unless the logbook, the journal, a snapshot or git's history shows that it left the board. The file then joins the ref's history, so a second update is quiet. --dry-run goes through the same steps in memory. Restoring a rejected ticket also takes the rejection off its ref without waiting for its own lock."
-review-gaps: |-
-  note: edge: fix-now: core/refsync/lift.go:211 and :242 - a file that differs from a state of its ref only in the newlines at its end counts as changed. Reproduced through update: the committed state without its last newline is "taken over" with a note that shows only the empty line and "No newline at end of file"; an earlier state without it is "left as it is" with a note listing what the ref gained since. Fix: compare stampless(spaced(a)) with stampless(spaced(b)), and ask HadAt also for the content with exactly one newline at its end; add a test for both cases
-  note: limit: after a mixed git reset HEAD does not say what a file was made from, so an old file can be taken over; the note shows what it replaced and the copy is kept (teamlead 2026-12-28)
-  note: limit: DoD 6 stays open - core/refsync ran without -race and only the tests of its base, local, send and symlink files; the rest of it and of internal/cli waits for the pull request's CI (teamlead 2026-12-28)
-  note: elsewhere: AGENTS.md and CLAUDE.md are modified in the worktree and not committed, with the older 0.8.1 text over the section CFN1YW wrote; they must not be committed
+review-summary: "none"
+review-gaps: removed one spare conversion in once (core/refsync/lift.go)
 hunt-verdict: "pass: bughunt done at a80d4758d, 1 change (edge, no blocker: a file that is a state of its ref except for newlines at its end or CRLF gets one needless note and copy), 0 pre-existing"
 test-verdict: "pass: at a80d4758d, tests: affected - vet of refsync, gitref, internal/cli, internal/wintrap, core/role shipped test, core/refsync (Lift, Local, Symlink, Base), internal/cli TestUpdate* and TestARestoredRejection* green (RC=0); gates for commits, refs, shipped list, gofmt RC=0; by hand on a scratch board: dry run and real run agree, second update quiet, update beside a note keeps both, remote gone exits 1. DoD 6 open: whole suite and -race run in the pull request's CI"
 round: 11
@@ -268,3 +264,6 @@ waiting: bug hunter over the fix since 2d76a466b (own background agent), TestUpd
 - **2026-12-28 22:22 · Sascha** — stop-after-fix set by the worker: one fix-now, a few lines, no lock and no parser
 - **2026-12-28 22:33 · Sascha** — waiting: affected tests in parts (own background run) since 22:33; newlines at the end of a file are no change any more (had, and both sides spaced before the comparison)
 - **2026-12-28 22:49 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 22:49 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 22:49 · Sascha** — waiting: affected tests in parts after optimize (own background run) since 22:49
+- **2026-12-28 22:59 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)

@@ -235,11 +235,11 @@ func (l *lifting) once(o *Syncer, id, path string, raw, content []byte) (*Lifted
 	if err != nil {
 		return nil, err
 	}
-	out, a, b := &Lifted{Action: LiftTaken}, ref, content
+	out, was := &Lifted{Action: LiftTaken}, ref
 	if !takes {
-		out.Action, a, b = LiftNoted, withoutNotes(ref, content), spaced(content)
+		out.Action, was = LiftNoted, withoutNotes(ref, content)
 	}
-	if stampless(spaced(a)) == stampless(spaced(b)) {
+	if stampless(spaced(was)) == stampless(spaced(content)) {
 		return nil, nil
 	}
 	if !l.dry {
