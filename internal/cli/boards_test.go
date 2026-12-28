@@ -448,7 +448,10 @@ func TestBoardsCreateInTheCatalogueOnly(t *testing.T) {
 		}
 		return all
 	}
-	jsonCLI(t, dir, "list") // the first command of all sets up today's lanes
+	// The first command to read today's lanes sets them up, and says so.
+	if out, err := runCLI(t, dir, "boards", "create", "first", "--lanes", "backlog,done", "--catalogue-only", "--description", "d"); err != nil || !strings.Contains(out, "warning: set up") {
+		t.Errorf("the set-up of today's board was not said: %v\n%s", err, out)
+	}
 	before := files()
 	v := jsonCLI(t, dir, "boards", "create", "video", "--lanes", "backlog,review,done", "--catalogue-only", "--description", "Video work")
 	if v["catalogue"] != filepath.Join(home, "boards", "video") || v["catalogue_saved"] != true || v["lanes_dir"] != "" {

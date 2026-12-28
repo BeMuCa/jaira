@@ -124,7 +124,8 @@ repository gets no file. Put it on a repository later with 'jaira boards
 create <name> --type <board>', and share it from there with 'jaira boards
 publish <name>'. A catalogue board of that name is never overwritten, and a
 name jaira ships a type of is refused (exit 3). With --type it also works
-outside a repository.
+outside a repository; --lanes reads today's board, and like every command
+sets that up first where the repository has no lanes yet.
 
 File tickets on it with 'jaira create --board <name>'.`,
 		Args: exactArgs(1),
@@ -156,6 +157,12 @@ File tickets on it with 'jaira create --board <name>'.`,
 				set, lerr := lane.Load(root)
 				if lerr != nil {
 					return lerr
+				}
+				// Loading sets up a repository that has no lanes yet; that is said.
+				for _, w := range set.Warnings {
+					if !g.jsonOut {
+						fmt.Fprintf(cmd.ErrOrStderr(), "jaira: warning: %s\n", w)
+					}
 				}
 				ids = splitCSV(lanesFlag)
 				create := lane.CreateBoardWithLanes
