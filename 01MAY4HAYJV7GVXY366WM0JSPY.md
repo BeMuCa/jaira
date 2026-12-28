@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T10:53:28Z
-updated-at: 2026-12-28T10:56:05Z
+updated-at: 2026-12-28T11:20:14Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -49,4 +49,4 @@ claimed-at: 2026-12-28T10:54:43Z
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 ## Progress
-
+- **2026-12-28 11:20 · Berk** — decision (worker 2026-12-28): the two calibration runs A0__SD__p1 and A0__SD2__p1 are checked again with the frozen checks, because the stored hidden.json came from before a wrong check (T2 verify) was corrected; code = base2 + their diff.patch. harness/judging.md stays word for word, its three German keys included, so that new grades stay comparable. commit.sh is left out: it committed results by itself and used a private denylist in .git. lanes-from-shipped.py is left out: nothing calls it. The wintrap scan skips folders with their own go.mod: a finished run leaves Go files in bench/runs and would otherwise turn that test red for a colleague.
