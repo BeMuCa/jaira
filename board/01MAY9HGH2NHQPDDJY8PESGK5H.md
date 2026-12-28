@@ -20,8 +20,8 @@ related:
   - 01MAY8X26VZYCYV52FXF52P4MZ
 commits: []
 created-at: 2026-12-28T12:20:57Z
-updated-at: 2026-12-28T13:13:35Z
-updated-by: alex
+updated-at: 2026-12-28T18:07:46Z
+updated-by: Sascha
 claimed-by: NVV6MG-2153932
 claimed-at: 2026-12-28T12:22:54Z
 question: ""
@@ -88,3 +88,4 @@ Das Gate vor signoff verlangt neben der Abdeckung des letzten Commits auch die A
 Der Jaeger fuer Rechte und Geheimnisse gehoert zur Abschlussjagd; ob die Aenderung so etwas beruehrt, entscheidet die testing-Lane.
 - **2026-12-28 12:51 · alex** — Nebenfunde nachgestellt: N3KZX0 ('m' nimmt das falsche Ticket) ja, 8TNTDK (people alias loescht beide Zeilen) ja, push it first bei start --on ja (eigenes Ticket). worker answer/start --on mit aelterer Datei: NICHT bestaetigt - im Test fehlte die Frage in der Datei hier, answer und start wurden trotzdem richtig gesendet; kein Ticket.
 - **2026-12-28 13:13 · alex** — Teamlead: der Worker haelt seit etwa 12:55 an einem Dialog von Claude Code, den nur Alex beantwortet (Tab t1ky). Der Fund zu den Schluesseln ist ein eigenes Ticket, FKB2JE; hier nicht weiter verfolgen.
+- **2026-12-28 18:07 · Sascha** — Teamlead 2026-12-28: der haengende Worker ist geschlossen. Seine Arbeit liegt ohne Commit im Worktree jaira-esgk5h (Befehl 'jaira hunt', core/gitrepo/hunt.go, huntplan_test.go, Lane- und Rollentexte); Entwurf in den Notizen von 12:43 und 12:46. Der naechste Worker liest zuerst 'git diff' dort und baut weiter. Der Fund zu den Schluesseln ist mit FKB2JE in 0.8.5 erledigt, nicht noch einmal anfassen.

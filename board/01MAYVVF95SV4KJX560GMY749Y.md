@@ -1,0 +1,46 @@
+---
+id: 01MAYVVF95SV4KJX560GMY749Y
+title: "jaira web: ein Ticket in eine andere Lane bewegen, mit klarer Absage"
+status: backlog
+ready: true
+creator: Sascha
+assignee: Sascha
+goal: "Am Handy oder Rechner bewegt man ein Ticket weiter, ohne Terminal."
+context: |-
+  Heute sind die Lanes im Web nur zum Lesen.
+  Entscheidung Alex 2026-12-28: Funktionen aus PR 392 (kinan9011) kommen in Teilen, selbst gebaut, in unserem schlichten Design ohne Marke. Den Seiten-Code des PRs (core/web/ui) nicht oeffnen: seine Vorlage steht unter AGPL, jaira unter MIT. Hier steht das Verhalten, das reicht.
+  Kleinste nuetzliche Form: ein Ticket, eine Lane-Auswahl. Kein Ziehen, keine Mehrfachauswahl, kein --force.
+definition-of-done: "Karte und Ticket-Ansicht haben 'Move', das die moeglichen Lanes nennt; es gelten dieselben Regeln wie bei 'jaira move'; Test"
+tags:
+  - web
+blocked-by:
+  - 01MAYVV43QR8P3GG72BXGZCHG4
+related: []
+commits: []
+created-at: 2026-12-28T17:40:58Z
+updated-at: 2026-12-28T17:42:31Z
+updated-by: Sascha
+---
+
+# jaira web: ein Ticket in eine andere Lane bewegen, mit klarer Absage
+
+## Definition of Done
+
+- [ ] Karte und Ticket-Ansicht haben 'Move', das die moeglichen Lanes nennt; es gelten dieselben Regeln wie bei 'jaira move'; Test
+- [ ] Eine Absage nennt jeden Grund in einfachen Worten und laesst das fehlende Feld gleich eintragen; Test
+- [ ] Jede Bewegung verlangt die Unterschrift eines angemeldeten Geraets, auch auf 127.0.0.1; ein lokales Programm ohne sie bewegt nichts; Test
+- [ ] Aus einer Lane, in der ein Mensch entscheidet, geht es nur ueber Accept und Give back wie heute; Test
+- [ ] Hat sich das Ticket inzwischen geaendert, wird nichts bewegt und die Seite zeigt den neuen Stand; Test
+- [ ] dist neu gebaut; core/release/notes/<ID>.md
+
+## Options
+
+- [ ] brainstorm
+- [ ] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+## Progress
+- **2026-12-28 17:42 · Sascha** — Alex 2026-12-28: bewegt Tickets nie selbst, die Felder dabei fuellt ein Agent aus. Damit fehlt der Grund fuer dieses Ticket; nicht bauen.
