@@ -33,7 +33,7 @@ related:
   - 01M6EYADS6Z2KGYE03T8Q9F9W4
 commits: []
 created-at: 2026-11-30T11:45:02Z
-updated-at: 2026-12-28T01:16:08Z
+updated-at: 2026-12-28T01:16:10Z
 updated-by: Berk
 ---
 
@@ -47,6 +47,7 @@ updated-by: Berk
 - [ ] `jaira ask <id> critique --on codex` startet `codex exec --sandbox read-only`, Prompt über stdin. Test mit einem Ersatz-Programm.
 - [ ] Nur Felder aus `produces` werden geschrieben. Fehlt eines oder ist die Antwort kein JSON: Exit ungleich 0, Ticket unverändert. Test.
 - [ ] Codex fehlt oder ist nicht angemeldet: Die Meldung nennt den Befehl, der hilft.
+- [ ] Ein Lauf auf WSL und einer auf nativem Windows ohne Git Bash stehen als Notiz am Ticket.
 
 ## Options
 
