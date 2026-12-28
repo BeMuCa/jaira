@@ -96,24 +96,26 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 	if !send("sync", s.SyncState()) {
 		return
 	}
-	next, gap := changed, (<-chan time.Time)(nil)
+	// next is changed, but nil until the gap after a change is over.
+	next := changed
+	var gap <-chan time.Time
 	for {
-		isSent := true
 		select {
 		case <-r.Context().Done():
 			return
 		case <-s.ended:
 			return
 		case <-beat.C:
-			isSent = send("sync", s.SyncState())
+			if !send("sync", s.SyncState()) {
+				return
+			}
 		case <-next:
-			isSent = send("change", struct{}{})
+			if !send("change", struct{}{}) {
+				return
+			}
 			next, gap = nil, time.After(eventGap)
 		case <-gap:
 			next, gap = changed, nil
-		}
-		if !isSent {
-			return
 		}
 	}
 }
