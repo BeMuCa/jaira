@@ -231,8 +231,8 @@ func TestAgentNoteNamesReject(t *testing.T) {
 
 // TestAgentNoteNamesProofAndTheUnsharedBoardCaveat guards the two rules
 // an agent on a private board cannot follow as written. The block tells it to
-// verify a ticked item with --proof and to commit the ticket file with the
-// code; on a board 'jaira init' keeps out of git there is no file to add, and
+// verify a ticked item with --proof and says the ticket file goes into the commit
+// with the code; on a board 'jaira init' keeps out of git there is none, and
 // without this caveat the agent reads the rule as broken rather than as not
 // meant for its board.
 func TestAgentNoteNamesProofAndTheUnsharedBoardCaveat(t *testing.T) {
@@ -240,8 +240,9 @@ func TestAgentNoteNamesProofAndTheUnsharedBoardCaveat(t *testing.T) {
 	for _, want := range []string{
 		"--done --proof",
 		"On a board not shared yet",
-		"there is no ticket file to add or commit — commit the code alone",
-		"The next point holds there all the more; only its sentences about the ticket file fall away",
+		"there is no ticket file in a commit, and the handle in its subject is the whole link",
+		"Never write, stage or repair that file yourself",
+		"`jaira export <id>` writes and stages the file",
 	} {
 		if !strings.Contains(flat, want) {
 			t.Errorf("agentNote does not contain %q", want)
@@ -256,8 +257,9 @@ func TestAgentNoteNamesProofAndTheUnsharedBoardCaveat(t *testing.T) {
 	flatSkill := strings.Join(strings.Fields(string(skill)), " ")
 	for _, want := range []string{
 		"On a board not shared yet",
-		"there is no ticket file to add or commit: commit the code alone",
-		"The next rule holds there all the more; only its sentences about the ticket file fall away",
+		"no commit carries a ticket file, and the handle in its subject is the whole link",
+		"Never write, stage or repair that file yourself",
+		"run `jaira export <id>`: it writes and stages the file",
 	} {
 		if !strings.Contains(flatSkill, want) {
 			t.Errorf("core/role/jaira/SKILL.md does not contain %q", want)

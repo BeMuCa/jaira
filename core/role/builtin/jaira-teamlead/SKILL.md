@@ -783,7 +783,7 @@ open after-done step is refused (exit 3): keep the step or hand it off first.
 The commit after
 `jaira logbook <id>` carries the ticket file it removed from `.jaira/tickets/`
 and the file it wrote under `.jaira/logbook/` — the two paths it prints — and
-only those:
+only those (leave the first out where the branch never carried the file):
 
 ```bash
 git add -A -- .jaira/tickets/<ticket file> .jaira/logbook/<the file it wrote>

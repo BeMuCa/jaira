@@ -65,30 +65,37 @@ A review hands the reader something they can act on. `review-check` is the steps
 a person follows to check the change themselves, as a flow, and the review lane
 declares it as an output — so a review that skips it cannot leave the lane.
 
-**The ticket rides with the code, never on its own.** Move it first, then stage
-the changed file under `.jaira/tickets/` next to your source changes and commit
-them together. A reviewer reading that commit sees the change and what it was
-for at once; split across two commits they get a diff whose ticket is still in
-the state the previous commit left it. On a board that has not been shared yet
-(`jaira init` keeps `.jaira/` out of git until `jaira share`) there is no ticket
-file to stage: commit the code alone, with the ticket handle in the subject.
+**The ticket rides with the code, and jaira puts it there.** Move it first, then
+stage your source changes and commit. The file under `.jaira/tickets/` is a copy
+of the ticket's ref, and a git hook that `jaira claim`, `pull`, `take` and
+`share` install writes it into every commit that carries code, so a reviewer
+reading that commit sees the change and what it was for at once. Nobody writes,
+stages or repairs that file by hand. The hook takes the ticket the branch is
+named after and every ticket whose file is staged; `jaira export <id>` does the
+same by hand, for a second ticket on the branch or where the project has a
+pre-commit hook of its own — jaira never writes over one, it names the line to
+add. On a board without a remote the file is the ticket itself: stage it with
+the code. On a board that has not been shared yet (`jaira init` keeps `.jaira/`
+out of git until `jaira share`) there is no ticket file in a commit: the ticket
+handle in the subject is the link.
 
 **A lane that changed no code commits nothing.** critique, testing and review
 leave a note and a lane change and no source change, and a commit carrying only
-that is bookkeeping — a branch with one per lane hides the work inside it. Leave
-the ticket file modified in the worktree; the next commit that carries code
-takes it along, and if no further code commit follows, the commit that files the
-ticket away with `jaira logbook <id>` carries its final state. Nothing is lost
-by waiting, because the commit list is derived from the ticket id in the commit
-message as much as from the ticket file's own history: name the handle in every
-subject, `fix(A3K9QP): …`, and the list fills itself in even for a ticket file
-git has not seen since. A ticket you create commits nothing either: it travels
-on its ref, everybody sees it there, and `jaira pull <id>` brings it into the
-branch that works it. Only when `jaira create` reports it as a file on your disk
-— the board has no usable remote — commit it, or nobody but its author knows it
+that is bookkeeping — a branch with one per lane hides the work inside it. Their
+writes are on the ref already; the next commit that carries code takes them
+along, and if none follows, the commit that files the ticket away with `jaira
+logbook <id>` carries its final state. Nothing is lost by waiting, because the
+commit list is derived from the ticket id in the commit message as much as from
+the ticket file's own history: name the handle in every subject,
+`fix(A3K9QP): …`, and the list fills itself in even for a ticket file git has
+not seen since. A ticket you create commits nothing either: it travels on its
+ref, everybody sees it there, and `jaira pull <id>` brings it into the branch
+that works it. Only when `jaira create` reports it as a file on your disk — the
+board has no usable remote — commit it, or nobody but its author knows it
 exists. CI refuses a commit that adds or changes a ticket file without touching
-anything outside `.jaira/` (`scripts/check-ticket-commits.sh`). jaira never commits for you — it reads git and writes only
-files.
+anything outside `.jaira/` (`scripts/check-ticket-commits.sh`), and a ticket file
+that was never a state of its ref (`scripts/check-ticket-refs.sh`). jaira never
+commits for you.
 
 The loop ends past the last lane, not at it: an accepted ticket comes off the
 board with `jaira archive <id>` once the work is pushed, and in that order. A

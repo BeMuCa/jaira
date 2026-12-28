@@ -141,7 +141,7 @@ into the base, and a branch that commits one opens nothing early.
 
 ```bash
 git worktree list          # not your own worktree? say so and stop
-git status --short         # nothing uncommitted but the ticket file
+git status --short         # nothing uncommitted
 git log --oneline origin/HEAD..HEAD
 ```
 
@@ -149,17 +149,17 @@ Three things must already be true. If one is not, that is a finding for the
 ticket, not something you fix here:
 
 1. **The branch is its own.** Nothing lands on the default branch directly.
-2. **The ticket rides with the code, never on its own.** A reviewer must see the
-   change and what it was for in one place, not a diff whose ticket file is in
-   whatever state the last commit left it — so a commit that changed code must
-   carry the ticket file with it. The ticket file showing as modified *now* is
+2. **The ticket rides with the code.** A reviewer must see the change and what it
+   was for in one place, so a branch that changed code carries the ticket file:
+   jaira's git hook puts it there. The file being older than the ticket *now* is
    not a fault and not yours to fix: the lanes that ran after the last code
-   commit — critique, testing, review — leave a note and a lane change and
-   deliberately commit nothing, because a commit touching only `.jaira/` is
-   bookkeeping. Leave that file alone here: **File the finished tickets away**
-   below commits it, filed into the logbook, for every ticket that is in done —
-   the one exception, and the step that settles it. Anything else uncommitted is
-   a finding: stop and say so. On a board that has not been shared yet,
+   commit — critique, testing, review — write to the ticket's ref and commit
+   nothing, because a commit touching only `.jaira/` is bookkeeping. **File the
+   finished tickets away** below commits the final state, filed into the
+   logbook, for every ticket that is in done — the one exception, and the step
+   that settles it. Anything uncommitted is a finding: stop and say so — but for
+   a ticket file on a board without a remote, where the file is the ticket and
+   stays modified until that step. On a board that has not been shared yet,
    `.jaira/` is out of git and there is no ticket file to carry: a code commit
    without one is the rule there, not a finding.
 3. **Every commit names the ticket id.** On a board that has not been shared,
@@ -302,21 +302,19 @@ Every one of them that sits in the board's terminal lane (`jaira show <ID>
 suite has run, before the push — and committed with its logbook file:
 
 ```bash
-jaira pull <ID>
+jaira fetch
 jaira logbook <ID>
 git add -A -- ':(glob).jaira/**/*<ID>-*.md'
 git commit -m "chore(<ID>): file the ticket away with its commits stamped"
 ```
 
-`jaira pull` first, every time: the move into done may have been written in
-another checkout — the cockpit's Accept moves a ticket wherever its file was —
-so the file in this worktree can be older than the ticket's ref, and `jaira
-logbook` refuses an older file. Pull brings it up to the ref, and is a no-op
-where it already is.
+`jaira fetch` first, every time: the move into done may have been written on
+another machine. `jaira logbook` writes the file from the ticket's ref, whatever
+state the file in this worktree is in, or without one here.
 
 By path, never `.jaira/` whole: the pathspec takes this ticket's file twice —
 gone from `tickets/`, new under `logbook/`, both named after its id — and
-nothing another session left modified beside it. One commit per ticket, so the
+nothing another session left beside it. One commit per ticket, so the
 handle in each subject is the ticket it files.
 Name tickets by handle, never `jaira logbook --all`: that files every finished
 ticket on the board, other people's included, into a commit named after one.
@@ -385,7 +383,7 @@ stops stops the push: report what stopped it and push nothing.
    Stops on: nothing. An unticked item that is not about the suite is not
    yours to tick: leave it and name the ticket and item in the report.
 5. **File the finished tickets away** — the section above, now and not
-   earlier: `jaira pull <ID>`, `jaira logbook <ID>` and one `chore(<ID>)`
+   earlier: `jaira fetch`, `jaira logbook <ID>` and one `chore(<ID>)`
    commit per ticket in done.
    Stops on: `jaira logbook` refusing. Report its message for that ticket.
 6. **Scan again.** `scripts/pre-push-scan.sh <remote>/<branch>` — steps 2

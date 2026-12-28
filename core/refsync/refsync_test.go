@@ -167,13 +167,13 @@ func TestARejectedWriteNamesWhoWasQuicker(t *testing.T) {
 		t.Errorf("the line shown to the user is %q", line)
 	}
 
-	// Ada's local file is untouched by the rejection: the board reconciles it
-	// with the ref, and nothing about that belongs to the queue.
+	// Ada's local file is a copy of the ref, untouched by the write and by its
+	// rejection.
 	tk, err := ada.store.Load(id)
 	if err != nil {
 		t.Fatalf("load: %v", err)
 	}
-	if tk.Status != "in-progress" {
+	if tk.Status != "backlog" {
 		t.Errorf("the local file was changed by a rejection: %q", tk.Status)
 	}
 }
@@ -340,6 +340,17 @@ func TestReconcileMergesFieldByFieldRatherThanTakingTheNewerSide(t *testing.T) {
 		return tk.Doc().SetList(ticket.FieldTags, []string{"cli"})
 	}); err != nil {
 		t.Fatalf("ada mutate: %v", err)
+	}
+	mine, _, err := ada.syncer.Repo.ReadNewest(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := ada.store.LoadFile(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(f.Path, mine, 0o644); err != nil {
+		t.Fatal(err)
 	}
 	if err := ada.syncer.Repo.Fetch(); err != nil {
 		t.Fatalf("ada fetch: %v", err)
@@ -942,7 +953,7 @@ func TestPullBringsAStaleFileUpToTheUnsentWrite(t *testing.T) {
 	if err != nil {
 		t.Fatalf("mutate: %v", err)
 	}
-	raw, err := os.ReadFile(tk.Path)
+	raw, _, err := ada.syncer.Repo.ReadNewest(id)
 	if err != nil {
 		t.Fatal(err)
 	}

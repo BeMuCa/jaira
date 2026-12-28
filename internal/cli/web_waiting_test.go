@@ -67,18 +67,11 @@ func TestWebWaitingListsMyTicketsOfEveryBoard(t *testing.T) {
 	}()
 	edit := func(id, field, value string) {
 		t.Helper()
-		_, path, err := s.LoadAnywhere(id)
+		tk, path, err := s.LoadAnywhere(id)
 		if err != nil {
 			t.Fatal(err)
 		}
-		raw, err := os.ReadFile(path)
-		if err != nil {
-			t.Fatal(err)
-		}
-		d, err := ticket.ParseDoc(raw)
-		if err != nil {
-			t.Fatal(err)
-		}
+		d := tk.Doc() // the ref's state, which the file may be behind
 		if err := d.SetScalar(field, value); err != nil {
 			t.Fatal(err)
 		}

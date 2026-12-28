@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -53,22 +54,26 @@ func olderBuild(t *testing.T, s side) side {
 	return s
 }
 
-// queueEdit queues s's file with old replaced by text, leased on the ref as it
+// queueEdit queues s's last state with old replaced by text, leased on the ref as it
 // stands: what a box that knows nothing of the other one does.
 func queueEdit(t *testing.T, s side, id, old, text string) {
 	t.Helper()
-	f, err := s.store.Load(id)
-	if err != nil {
-		t.Fatal(err)
+	// An older build has its last write in the file, sent, refused or waiting.
+	was := ""
+	for _, ref := range []string{"refs/jaira-local/tickets/", "refs/jaira-local/refused/"} {
+		cmd := exec.Command("git", "-C", s.dir, "show", ref+id+":"+id+".md")
+		if b, err := cmd.Output(); err == nil && strings.Contains(string(b), old) {
+			was = string(b)
+		}
 	}
-	if !strings.Contains(string(f.Doc().Bytes()), old) {
-		t.Fatalf("the file does not say %q", old)
+	if was == "" {
+		t.Fatalf("no state here says %q", old)
 	}
 	tip, err := s.syncer.Repo.SHA(id)
 	if err != nil {
 		t.Fatal(err)
 	}
-	b := strings.Replace(string(f.Doc().Bytes()), old, text, 1)
+	b := strings.Replace(was, old, text, 1)
 	if err := s.syncer.Box.Queue(id, outbox.OpWrite, []byte(b), tip, "bob"); err != nil {
 		t.Fatal(err)
 	}

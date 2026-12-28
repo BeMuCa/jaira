@@ -407,7 +407,7 @@ type Ticket struct {
 	// RefOnly means there is no file of the ticket here: it lies on its git ref
 	// alone. It is read and written like any other ticket.
 	RefOnly bool
-	// BehindRef means there is a file here that is older than the ticket's ref.
+	// BehindRef means the file here is a copy of the ticket's ref, usually older.
 	// What this ticket says is the ref's state, not the file's, and a write is
 	// made on it.
 	BehindRef bool

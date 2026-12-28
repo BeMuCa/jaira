@@ -135,7 +135,7 @@ never out of the line that started you.
   beside the `--proof` you just recorded, and wait for the person before
   building on it.
 - **You still commit yourself**, as on any other ticket: at the end of the
-  lane, ticket handle in the subject, ticket file in the same commit. The
+  lane, ticket handle in the subject. The
   pause is for reading, not for handing the commit over: a commit line handed
   back instead left the ticket's commit list empty until the person pasted it,
   and the acceptance refused the move with "requires the commits ... git has
@@ -224,9 +224,9 @@ the one thing a per-lane run never did. So:
 ### Commits
 
 The rules in the project's agent block hold unchanged: every commit names the
-ticket id (`fix(A3K9QP): …`); a lane that changed code commits the code and the
-ticket file together, by path, never `-A`; a lane that changed no code commits
-nothing and leaves the ticket file for the next commit that carries code.
+ticket id (`fix(A3K9QP): …`); a lane that changed code commits the code by path,
+never `-A`, and jaira's git hook puts the ticket file into that commit; a lane
+that changed no code commits nothing.
 
 The version and the changelog belong to whoever the board says:
 `jaira roles list --json | jaira json get release`. `teamlead` — the board's

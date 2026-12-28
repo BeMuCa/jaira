@@ -2,7 +2,7 @@
 
 **jAIra**
 
-A lightweight, git-synced kanban board for the tasks Claude Code generates while working in a repo. Tickets are markdown files committed inside the repo, so the board travels with the code — a teammate clones, runs `jaira`, and sees the same state with no server, no accounts, and no setup. Each lane is a configurable agent step (prompt + model tier + input/output contract), which turns the board from a tracker into a visible, resumable agent pipeline.
+A lightweight, git-synced kanban board for the tasks Claude Code generates while working in a repo. Tickets are markdown on git refs of the repo, with a copy in the commits that carry their code, so the board travels with the code — a teammate clones, runs `jaira`, and sees the same state with no server, no accounts, and no setup. Each lane is a configurable agent step (prompt + model tier + input/output contract), which turns the board from a tracker into a visible, resumable agent pipeline.
 
 **Core Value:** **You never lose track of what a task was for or where it stands** — across session boundaries, agent runs, and teammates.
 
@@ -11,7 +11,7 @@ Everything else is negotiable. If the board can't answer "what was this ticket s
 ### Constraints
 
 - **Tech stack**: Single static binary, Go or Rust — no runtime dependency, because every teammate must be able to install and run it trivially
-- **Storage**: Markdown with frontmatter, inside the repo — the file format *is* the API, and must stay hand-editable and diff-readable
+- **Storage**: Markdown with frontmatter, in the repository's git — a ticket is written on its own ref (`refs/jaira/tickets/<id>`), and the file under `.jaira/` in a commit is a copy jaira makes of it; the file format *is* the API, and must stay diff-readable and readable without jaira
 - **Sync**: Git only — no server, so any feature requiring central coordination is off the table by construction
 - **Performance**: Instant startup — the board is glanced at constantly, and a slow board will not be opened
 - **Compatibility**: CLI must be usable by any bash-capable agent, not only Claude Code
@@ -134,27 +134,30 @@ Working a ticket:
   exist at all — so the handle in the subject line is what the list is actually
   built from. Leave it out and the list stays empty and the move into the last
   lane is refused
-- **the ticket rides with the code, never on its own.** Move the ticket first,
-  then `git add` the changed file under `.jaira/tickets/` alongside your source
-  changes and commit them together. A reviewer then sees the change and what it
-  was for in one place, instead of a diff whose ticket is still in whatever
-  state the last commit left it. On a board not shared yet (`.jaira/` stays out
-  of git from `jaira init` until `jaira share`) there is no ticket file to add
-  or commit — commit the code alone, and the handle in its subject is the
-  whole link. The next point holds there all the more; only its sentences
-  about the ticket file fall away
+- **the ticket rides with the code, and jaira puts it there.** Move the ticket
+  first, then `git add` your source changes and commit. The file under
+  `.jaira/tickets/` is a copy of the ticket's ref: a git hook that `jaira claim`
+  and `jaira pull` install writes it into that commit, so a reviewer sees the
+  change and what it was for in one place. Never write, stage or repair that
+  file yourself. The hook takes the ticket the branch is named after
+  (`feat/a3k9qp`) and every ticket whose file you staged; for a second ticket on
+  the branch, or where `claim` says a hook of the project's own is in the way,
+  `jaira export <id>` writes and stages the file, to be committed with code. On
+  a board without a remote the file is the ticket itself: `git add` it with your
+  code. On a board not shared yet (`.jaira/` stays out of git from `jaira init`
+  until `jaira share`) there is no ticket file in a commit, and the handle in
+  its subject is the whole link
 - **a lane that changed no code commits nothing.** critique, testing and review
   leave a note and a lane change and no source change; a commit carrying only
   that is bookkeeping, and a branch with one of them per lane hides the work
-  inside it. Leave the ticket file modified in the worktree — the next commit
-  that carries code takes it along; if no further code commit follows, the
-  commit that files the ticket away with `jaira logbook <id>` carries its
-  final state. Nothing is lost by waiting: the lane's writes are already on
-  the ticket. A ticket you create commits nothing either: it travels on its
-  ref, everybody sees it there, and `jaira pull <id>` brings it into the
-  branch that works it. Only when `jaira create` reports it as a file on your
-  disk — the board has no usable remote — commit it, or nobody but you knows
-  it exists
+  inside it. Nothing is lost by waiting: the lane's writes are on the ticket's
+  ref already, the next commit that carries code takes them along, and if none
+  follows, the commit that files the ticket away with `jaira logbook <id>`
+  carries its final state. A ticket you create commits nothing either: it
+  travels on its ref, everybody sees it there, and `jaira pull <id>` brings it
+  into the branch that works it. Only when `jaira create` reports it as a file
+  on your disk — the board has no usable remote — commit it, or nobody but you
+  knows it exists
 - `jaira logbook <id>` — once a ticket reaches the terminal lane, stamps its
   commits and files it under `.jaira/logbook/<you>-<date>/`, taking it off the
   board. `jaira restore <file>` brings it back
@@ -240,9 +243,10 @@ ticket rides in the same commits as the code it belongs to, and the branch
 reaches `master` through a pull request — which is what makes the diff readable:
 the change and what it was for in one place. It rides with the code and never
 alone: a lane that changed no code — critique, testing, review — commits
-nothing at all and leaves the ticket file for the next commit that carries
-code, or, when no further code commit follows, for the commit that files the
-ticket away with `jaira logbook`.
+nothing at all: the next commit that carries code takes the ticket along, or,
+when no further code commit follows, the commit that files the ticket away with
+`jaira logbook`. CI (`scripts/check-ticket-refs.sh`) refuses a ticket file that
+was never a state of its ref: nobody edits one, `jaira export <id>` writes it.
 
 **The pull request belongs to the maintainer from the moment it exists.** An
 agent pushes its branch and stops there: it does not open the pull request, does

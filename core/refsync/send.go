@@ -301,8 +301,9 @@ func isOffline(err error) bool {
 	return errors.Is(err, gitref.ErrOffline) || errors.Is(err, gitref.ErrNoGit)
 }
 
-// TakeRefused puts the ref's version into every ticket file here whose write
-// was refused, and reports them with the file their own version is kept in. It
+// TakeRefused puts the ref's version into every ticket file here that holds a
+// write that was refused, and reports them with the file their own version is kept
+// in. A file that is a copy of the ref never held the write and stays as it is. It
 // is the second half of a conflict: the person has been told that somebody
 // wrote first and to fetch, and the command they repeat then runs on that
 // person's version instead of over it.
@@ -314,7 +315,7 @@ func (y *Syncer) TakeRefused() ([]*Pulled, error) {
 	var errs []error // one broken file does not keep the others from theirs
 	for _, id := range y.Box.RefusedIDs() {
 		path, ok := y.localPath(id)
-		if !ok { // no file here that could go over anything
+		if !ok || y.isCopy(id, path) { // no file here that could go over anything
 			if err := y.Box.ClearRefused(id); err != nil {
 				errs = append(errs, err)
 			}
@@ -333,4 +334,15 @@ func (y *Syncer) TakeRefused() ([]*Pulled, error) {
 		}
 	}
 	return out, errors.Join(errs...)
+}
+
+// isCopy reports whether a ticket file is a state the ticket's ref has or had,
+// and the ref is still on the remote.
+func (y *Syncer) isCopy(id, path string) bool {
+	l, err := y.Repo.Local(id)
+	if err != nil || l.Confirmed == "" {
+		return false
+	}
+	b, err := os.ReadFile(path)
+	return err == nil && (y.Repo.HadAt(l.Newest(), b) || y.Repo.HadAt(l.Newest(), toLF(b)))
 }

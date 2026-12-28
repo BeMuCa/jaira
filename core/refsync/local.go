@@ -183,10 +183,8 @@ func (y *Syncer) mergeLocal(id string, was gitref.Local) error {
 			}
 		}
 	}
-	if _, err := y.Repo.MergeLocal(id, merged, was); err != nil {
-		return err
-	}
-	return y.takeMerged(id, ours, merged)
+	_, err = y.Repo.MergeLocal(id, merged, was)
+	return err
 }
 
 // mergeApart merges two states that changed different fields.
@@ -205,34 +203,6 @@ func mergeApart(root string, base, ours, theirs []byte) ([]byte, error) {
 		return nil, errContested
 	}
 	return res.Merged, nil
-}
-
-// takeMerged puts the merged state into this tree's file while the file still is
-// the state that was merged. Any other file is behind the ref now, and the next
-// write says so. The caller holds the ticket's lock.
-func (y *Syncer) takeMerged(id string, ours, merged []byte) error {
-	path, ok := y.localPath(id)
-	if !ok || bytes.Equal(ours, merged) {
-		return nil
-	}
-	have, err := os.ReadFile(path)
-	if err != nil || !sameText(have, ours) {
-		return nil
-	}
-	t, ok := decodeTicket(id, merged)
-	if !ok {
-		return nil
-	}
-	dst := filepath.Join(filepath.Dir(path), ticket.Filename(id, t.Title))
-	if err := ticket.WriteAtomic(dst, merged); err != nil {
-		return err
-	}
-	if dst != path {
-		if err := os.Remove(path); err != nil {
-			return err
-		}
-	}
-	return y.Box.Hold(id, merged)
 }
 
 // lockTicket is the lock every write of a ticket here is made under, for a tree

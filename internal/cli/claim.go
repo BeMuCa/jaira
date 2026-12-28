@@ -163,6 +163,7 @@ another session is actively renewing is refused.`,
 			if err := session.RecordClaimProcess(t.ID, sessionID); err != nil {
 				fmt.Fprintf(cmd.ErrOrStderr(), "jaira: warning: %v\n", err)
 			}
+			ensureCommitHooks(s, cmd.ErrOrStderr())
 			fireHook("claim", s, t)
 			firePlugins("claim", s, t, "", nil, shownName)
 			others := t.Assignee != "" && !coreidentity.IsMe(s.Root, t.Assignee)

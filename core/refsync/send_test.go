@@ -447,7 +447,17 @@ func TestARefusalEndsWhenTheFileIsCurrentAgain(t *testing.T) {
 // One refused file nobody can read does not keep the others from theirs.
 func TestABrokenRefusedFileDoesNotStopTheOthers(t *testing.T) {
 	_, wt, id, remote := twoTrees(t)
-	conflict(t, remote, wt, id)
+	lost, err := os.ReadFile(conflict(t, remote, wt, id).Kept)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := wt.store.LoadFile(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(f.Path, lost, 0o644); err != nil {
+		t.Fatal(err)
+	}
 	broken := "01AAAAAAAAAAAAAAAAAAAAAAAA"
 	if err := os.WriteFile(filepath.Join(wt.store.TicketsDir(), broken+"-x.md"), []byte("<<<<<<< ours\n"), 0o644); err != nil {
 		t.Fatal(err)

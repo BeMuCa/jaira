@@ -93,7 +93,7 @@ mixes committed content with scratch state.
 - **Several milestones at once.** `M` on the board opens the milestone picker.
   Tick milestones with space and press enter to see the tickets of all of them.
   - Use case: look at the tickets of two releases side by side.
-- **Tickets are markdown files in git.** One call files a complete ticket:
+- **Tickets are markdown in git.** One call files a complete ticket:
   `jaira create <title> --goal … --context … --dod …`. Then
   `jaira dod <id> <n> --done --proof "<file:line or test>"` ticks a criterion
   and says what makes it true.
@@ -353,9 +353,10 @@ updated-by: berk
 - [ ] reviewed and merged
 ```
 
-The file format *is* the API. It is hand-editable, and writing one field rewrites
-only that field's bytes, so a lane change shows up in git as a one-line diff, not
-a reformatted file.
+The file format *is* the API. Writing one field rewrites only that field's bytes,
+so a lane change shows up in git as a one-line diff, not a reformatted file. On a
+board with a remote the file in a commit is a copy of the ticket's ref, so change
+a ticket with `jaira`, not in the file (see below).
 
 Three details are load-bearing:
 
@@ -606,17 +607,27 @@ correct locally, the card says `unsent`, the command says so once, and it goes
 out with the next jaira command in any worktree of the repository — a command
 that only reads sends it from a detached `jaira fetch`. If somebody else wrote
 the ticket first, the command names them: run `jaira fetch`, which takes their
-version into your file, then repeat your command. This is also why the board and the git merge driver can write tickets
+version, then repeat your command. This is also why the board and the git merge driver can write tickets
 at all — neither may block on a network.
 
-**The ticket file stays in the code commit as well**, and the two answer
-different questions:
+**The code commit carries the ticket file as well**, as a copy of the ref that
+jaira makes: `jaira claim`, `pull`, `take` and `share` install a `pre-commit` and
+a `post-commit` hook in this clone, and a commit that carries code gets the file
+of the ticket its branch is named after (`feat/a3k9qp`) and of every ticket whose
+file is staged. Nobody stages it, and no other command leaves a ticket file for
+`git status` to report. A hook of your own is never written over: jaira prints
+the line to add to it. The hook never stops a commit. `jaira export <id>` does the
+same by hand — needed for a second ticket on one branch. A project can have its CI
+refuse a ticket file that was never a state of its ref, as this one does with
+`scripts/check-ticket-refs.sh`.
+
+The two answer different questions:
 
 | | File in the commit | Ref |
 |---|---|---|
 | Answers | what this change was, and why | where the ticket stands now, and with whom |
 | Read by | the reviewer of the diff | the board, notifications, another machine |
-| Changes | once, with the code | on every move, claim, note |
+| Changes | with the next commit that carries code | on every move, claim, note |
 | Lives | permanently, in the history | while the ticket is on the board |
 
 On the board it is one story per ticket, not two panes to compare: the local
@@ -737,7 +748,7 @@ sequenceDiagram
     A->>R: jaira pull  (same ticket)
     R-->>A: refused: "grace has it"
     Note over A: nothing written on Ada's disk
-    B->>B: work, commit the ticket with the code
+    B->>B: work, commit the code (jaira adds the ticket)
     B->>R: jaira move --to review
     B->>R: jaira release  (optional)
     Note over B: assignee cleared, file removed:<br/>anybody can pull it again
@@ -1254,6 +1265,7 @@ jaira resume               work left in progress, with everything recorded about
 jaira journal              what happened in this project, and a summary of where it stands
 jaira fetch                fetch the tickets travelling on their own git refs
 jaira pull <id>            take a ticket over and put it on your disk
+jaira export <id>          stage a copy of the ticket for the next commit
 jaira release <id>         hand a ticket back so somebody else can take it
 jaira snapshot             write the board's backup branch and clear landed refs
 jaira claim <id>           take a 30-minute lease on a ticket
@@ -1493,9 +1505,9 @@ getting weaker.
 the ticket rides in the same commits as the code, and the branch arrives through
 a pull request — which is what makes the diff readable: the change and what it
 was for in one place. It rides with the code and never alone: a lane that
-changed no code — critique, testing, review — commits nothing at all, and leaves
-the ticket file for the next commit that carries code — or, when none follows,
-for the commit that files it away with `jaira logbook` — so the branch shows the
+changed no code — critique, testing, review — commits nothing at all: the next
+commit that carries code takes the ticket along — or, when none follows, the
+commit that files it away with `jaira logbook` — so the branch shows the
 work rather than one entry per lane that passed over it.
 
 The pull request belongs to the maintainer from the moment it exists. An agent

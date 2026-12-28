@@ -264,7 +264,7 @@ Write every decision to `decisions.json` as a list of `{"step", "ticket",
 ticket went to. A block note goes onto the tickets it is about with `jaira
 note`; when that is not clear, ask.
 
-A lane that changed no code commits nothing: leave the ticket files modified.
+A lane that changed no code commits nothing: its writes are on the tickets' refs.
 
 ### The record
 

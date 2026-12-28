@@ -34,6 +34,21 @@ jobs:
           fetch-depth: 0
       - run: scripts/check-ticket-commits.sh "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}"
 
+  # A ticket file is a copy of the ticket's ref; one that was never a state of it
+  # was edited by hand. See scripts/check-ticket-refs.sh. It only reads, and
+  # origin is the repository the pull request goes to, where the board's refs
+  # are: a pull request from a fork, whose token may not write, is checked alike.
+  ticket-refs:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - run: scripts/check-ticket-refs.sh "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}" origin
+
   # Whether the pull request, or the push to master, changes anything a build or
   # a test reads. One that changes only tickets or prose
   # (scripts/ci-code-changed.sh has the list) skips every job below that needs

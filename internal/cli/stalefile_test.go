@@ -101,7 +101,9 @@ func TestAWriteOnAnOldFileStartsFromItsRef(t *testing.T) {
 			if strings.Contains(ref, "\nstatus: backlog\n") {
 				t.Errorf("the old lane is back on the ref:\n%s", ref)
 			}
-			if file, err := os.ReadFile(path); err != nil || string(file) != ref {
+			// A command that writes twice leaves the file at its first write.
+			if file, err := os.ReadFile(path); err != nil || !strings.Contains(string(file), "the review found nothing") ||
+				!(&gitref.Repo{Dir: clone}).Had(ticket.IDFromFilename(filepath.Base(path)), file) {
 				t.Errorf("the file was not brought up to the ref: %v\n%s", err, file)
 			}
 			if !strings.Contains(told, "your file is kept in ") {

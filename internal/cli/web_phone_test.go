@@ -232,6 +232,7 @@ func TestAnUnreadableFileHidesOnlyItsOwnTicket(t *testing.T) {
 			write(b, filepath.Join(filepath.Dir(file(b, b.id)), strings.ToLower(b.id)+"-copy.md"), "<<<<<<< ours\n")
 		}, "again"},
 		"rejected, and a copy in no lane": {func(b *phoneBoard) {
+			b.cli("pull", b.id)
 			path := file(b, b.id)
 			raw, err := os.ReadFile(path)
 			if err != nil {

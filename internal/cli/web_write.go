@@ -88,7 +88,7 @@ func (w *webSource) CreateTicket(in web.NewTicket) (web.Created, error) {
 	defer w.pushing.Unlock()
 	if w.refs.Usable() != nil {
 		out.Local = true
-	} else if onRef, why := fileOnRefOnly(w.refs, t); onRef {
+	} else if onRef, why := newOnRef(w.refs, t); onRef && why == nil {
 		out.Push = w.queued("")
 	} else if errors.As(why, new(*fs.PathError)) { // sent, and its file here would not go
 		out.Warning = why.Error()

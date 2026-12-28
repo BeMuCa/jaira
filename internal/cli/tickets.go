@@ -252,7 +252,7 @@ follows is on another one.`,
 			// On a board with a remote the ticket travels on its ref and the
 			// file stays away until somebody pulls it into work. See
 			// fileOnRefOnly for why.
-			onRefOnly, why := fileOnRefOnly(refs, t)
+			onRefOnly, why := newOnRef(refs, t)
 			firePlugins("create", s, t, "", lanes, shownName)
 			targetLane, _ := lanes.Get(target)
 			skipped, emptyInputs := skippedByCreate(lanes, t, targetLane)
@@ -277,7 +277,9 @@ follows is on another one.`,
 				// Both modes are named, and the file mode says why. An agent
 				// that only sees "on-ref-only": false learns nothing it can act
 				// on, which is how seventeen tickets went to disk unnoticed.
-				if !onRefOnly && why != nil {
+				if onRefOnly && why != nil {
+					payload["unsent-reason"] = noRefReason(why)
+				} else if why != nil {
 					payload["file-only-reason"] = noRefReason(why)
 				}
 				return emit(cmd.OutOrStdout(), payload)
@@ -308,7 +310,9 @@ follows is on another one.`,
 				fmt.Fprintf(cmd.OutOrStdout(), "New on this board: %s. Run 'jaira tags' before naming a tag, and reuse one for the same subject.\n",
 					strings.Join(added, ", "))
 			}
-			if onRefOnly {
+			if onRefOnly && why != nil {
+				fmt.Fprintf(cmd.OutOrStdout(), "On its ref in this clone, no file here. Nobody else sees it yet: %s; the next jaira command that reaches it sends the ticket\n", noRefReason(why))
+			} else if onRefOnly {
 				fmt.Fprintf(cmd.OutOrStdout(), "On its ref, no file here: every command works on it, 'jaira pull %s' takes it over\n", ticket.Handle(t.ID))
 			} else if why != nil {
 				// The other mode says so too. Silence here is what cost an hour:

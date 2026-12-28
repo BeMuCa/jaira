@@ -290,6 +290,7 @@ Exit codes:
 		newHookCmd(),
 		newFetchCmd(),
 		newPullCmd(),
+		newExportCmd(),
 		newReleaseCmd(),
 		newSnapshotCmd(),
 		newWebCmd(),
@@ -332,6 +333,20 @@ func openStore() (*ticket.Store, error) {
 	bindDriverIfShared(s)
 	nudgeIfStale(s, g.jsonOut)
 	nudgeSkillsIfStale()
+	return s, nil
+}
+
+// openTreeStore is openStore for a command that puts a ticket file into the
+// checkout it runs in.
+func openTreeStore() (*ticket.Store, error) {
+	s, err := openStore()
+	if err != nil {
+		return nil, err
+	}
+	if in := s.InTree(); in != s {
+		attachRefs(in, refs.Me)
+		return in, nil
+	}
 	return s, nil
 }
 
