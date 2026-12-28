@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T02:29:36Z
+updated-at: 2026-12-28T02:31:44Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -59,6 +59,7 @@ hunt-verdict: "fail: bughunt done at 1f9e4ae9f, 8 change, 3 of them blockers, 0 
   proof: core/lane/boardtypes.go writeBoardDir/boardType, core/lane/boardshare.go SaveBoard; TestABoardKeepsItsRuleForNewTicketsOnEveryCopy
 - [x] When the board was created but could not be saved to the catalogue, 'jaira boards create' succeeds (exit 0) and names the failed save on stderr and in --json; Test
   proof: internal/cli/boards.go newBoardsCreateCmd; TestBoardsCreateSurvivesACatalogueItCannotWrite
+- [ ] Creating, saving, publishing and adopting a board is all or nothing: of two at once one wins whole and the other is told, a failed write leaves what was there, a lane file that does not load is refused by name; Test
 
 ## Options
 
