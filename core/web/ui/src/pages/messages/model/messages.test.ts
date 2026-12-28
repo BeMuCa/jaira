@@ -31,6 +31,29 @@ test('a message is cut at what it names, and nothing of it is lost', () => {
   }
 });
 
+test('a person is named with spaces and in any case, but not in an email address', () => {
+  const refs = [{ name: 'Alex', person: 'a', label: '' }, { name: 'Alex Berg', person: 'b', label: '' }, { name: 'A3K9QP', ticket: 't', label: '' }];
+  for (const [text, named] of [
+    ['hi @alex berg, and @Alex.', ['b', 'a']],
+    ['https://x.test/@alex and @alex', ['a']],
+    ['x@alex.de, x@alex, @alexander, @alex.berg, @alex__dev and @Alex_1', []],
+    ['_@Alex_ and -@alex, @alex...no', ['a', 'a', 'a']],
+    ['`@alex` ```\n```\n@alex\n```\n@Alex\n~~~\n@alex berg', ['a', 'b']],
+    ['@Alex @A3K9QP', ['a', undefined]],
+  ] as const) {
+    const pieces = piecesOf(text, refs);
+    assert.equal(pieces.map((p) => p.text).join(''), text);
+    assert.deepEqual(pieces.filter((p) => p.ref).map((p) => p.ref?.person), named);
+  }
+});
+
+test('a message made of URLs and @ is cut at once', () => {
+  const text = `${'://'.repeat(660)} ${'@'.repeat(2000)} @alex`;
+  const start = performance.now();
+  assert.equal(piecesOf(text, [{ name: 'alex', person: 'a', label: '' }]).filter((p) => p.ref).length, 1);
+  assert.ok(performance.now() - start < 1500);
+});
+
 test('the sections keep the order of the notices', () => {
   const n = (key: string, section: string) => ({ key, section }) as Notice;
   assert.deepEqual(sectionsOf([n('a', 'Q'), n('b', 'Q'), n('c', 'PR')]).map((s) => [s.title, s.notices.length]), [['Q', 2], ['PR', 1]]);

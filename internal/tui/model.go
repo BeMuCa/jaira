@@ -36,6 +36,7 @@ import (
 	"github.com/BeMuCa/jaira/core/people"
 	"github.com/BeMuCa/jaira/core/pr"
 	"github.com/BeMuCa/jaira/core/project"
+	"github.com/BeMuCa/jaira/core/question"
 	"github.com/BeMuCa/jaira/core/refsync"
 	"github.com/BeMuCa/jaira/core/road"
 	"github.com/BeMuCa/jaira/core/session"
@@ -364,7 +365,18 @@ type Model struct {
 	chatSending  bool
 	chatStatus   string
 	chatRefs     []inbox.Ref
-	chatRefIdx   int
+	// The suggestions for the @ being typed: the chosen one, and the @ whose list
+	// esc closed.
+	chatPick    int
+	chatPickOff chatAt
+	chatRefIdx  int
+	// asked reads the open questions of the chats of the board at askedRoot,
+	// answering is the one being answered in Comms, nil for none, and
+	// answerStatus what became of the last answer, until the next key.
+	asked        *question.Reader
+	askedRoot    string
+	answering    *answering
+	answerStatus string
 
 	// flashMsg is a line about something that arrived on its own, shown on the
 	// board itself rather than as a screen to dismiss, and forgotten after
@@ -1503,6 +1515,10 @@ func (m *Model) insertText(text string) {
 		}
 
 	case modeComms:
+		if m.answering != nil {
+			m.answering.typed(foldToOneLine(text))
+			return
+		}
 		if m.commsTab == commsChat && m.chatFocus == chatTyping {
 			m.setChatInput(m.chatInput() + foldToOneLine(text))
 		}

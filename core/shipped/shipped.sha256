@@ -158,11 +158,13 @@ ac11dbaa195dc6ec71506b8b2391b1f8c556a00431c92ae0f6aec2ac779abf36  core/mod/built
 c71c5286801e8945612e9c5372114ed09a61e7c1ce1733d3ffd034ff0485c7ff  core/mod/builtin/jaira-cockpit/.claude-plugin/plugin.json
 d40e4baff1abe221e2ca5882acfd78e3dcebddd2373accf338b4aeeff1060a83  core/mod/builtin/jaira-cockpit/.claude-plugin/plugin.json
 ed5adf32b9810b40b5d33295b83311cce63321b35fb573111991fc5211ae849b  core/mod/builtin/jaira-cockpit/.claude-plugin/plugin.json
+129a97d556c901ff4586ecd8f17d13abdc31b88dd0a115a686abf7b32c31225c  core/mod/builtin/jaira-cockpit/hooks/asks.ts
 1af76878b8c70b78b6ac429b9ac653c0216b4490880ec2fcf785d3ed59c7a6b2  core/mod/builtin/jaira-cockpit/hooks/asks.ts
 3cbb78b0d3b2b008923f7013409f9019f6a7561b3f72f663568e396f284249b8  core/mod/builtin/jaira-cockpit/hooks/asks.ts
 4a9d95dfdd64062556025e7f3f4f472b59e66ed3139403c871f91e47de0ac76c  core/mod/builtin/jaira-cockpit/hooks/asks.ts
 5294e71ed127c53cc1323947432c7194d8386f11c69c35b5d8ef2311b229dfd8  core/mod/builtin/jaira-cockpit/hooks/asks.ts
 8db7dc1829929ae8b5419f4f334fb690b29407b9cab3f791d4ebbbb75d921033  core/mod/builtin/jaira-cockpit/hooks/asks.ts
+bb4f6ce6b8594a3363d55b907279eb7d40a9dc2cfe9676919daa833a871ac154  core/mod/builtin/jaira-cockpit/hooks/asks.ts
 f9c52dbe3205accd2ea96b6411767230df279247f58ffc44bf7a0aebeddfd775  core/mod/builtin/jaira-cockpit/hooks/asks.ts
 010280f611b5880926aea511e0eaf17f992ee5712bf6ea58a4742c8405bea643  core/mod/builtin/jaira-cockpit/hooks/board.ts
 03e5192222ba96c7ba41c2f4c6e79c7af357d9a51ccd2be43804bf919ffdcc85  core/mod/builtin/jaira-cockpit/hooks/board.ts
@@ -584,6 +586,7 @@ f40970a1732ceb90ea58db5d2d741bce6bf814292e320d0ba88249c36cda4dde  core/mod/built
 59d63e0ecfd5be3013c7fd77ce8700c8590a9e08f2ba3f4babfbe6bba507b3ac  core/mod/builtin/jaira-cockpit/hooks/register.tsx
 5a8ff27b1e66fe596c1515ee0e5f51dd83e8a7ed11e8b0f82746b00d4185f61f  core/mod/builtin/jaira-cockpit/hooks/register.tsx
 5b3e75e769a2376c240f93e758b55a31b22985cc99060aa7e742de964132f6f4  core/mod/builtin/jaira-cockpit/hooks/register.tsx
+5cfb906a76b4cacdf5cde56a923853c08792948af2e942558cce774d152418bb  core/mod/builtin/jaira-cockpit/hooks/register.tsx
 5ea0405b2c4db67c51bb005ef55f04df35fd148ff658f5a8c9907721b8a23b98  core/mod/builtin/jaira-cockpit/hooks/register.tsx
 5f9ffd18eebd3c926ed3a88c436e43c4de50b5a2fd526590c0c5553b64774a6d  core/mod/builtin/jaira-cockpit/hooks/register.tsx
 6023ecd164d8d965535967e2ddd33213e88858f0fd2f7c75888ecb13e687eac9  core/mod/builtin/jaira-cockpit/hooks/register.tsx
@@ -630,7 +633,9 @@ f40970a1732ceb90ea58db5d2d741bce6bf814292e320d0ba88249c36cda4dde  core/mod/built
 79d7033623ee3c0704b0f22c55c40e808ff307be77ad3712dd99a4ea52a8e34b  core/mod/builtin/jaira-cockpit/hooks/register.tsx
 7b072653f7a0a74e785f900ff3855c5b7de7b9cbc27fef74735c3ad1c1f65bf6  core/mod/builtin/jaira-cockpit/hooks/register.tsx
 7c8d6569470b048777e16be4968927b1425156a0b193990d082fce9c09e462f3  core/mod/builtin/jaira-cockpit/hooks/register.tsx
+7ca053dbe80459cfefd8c3e17f2fc93b7eaa8956ec2fe2c402128397b1df0fcf  core/mod/builtin/jaira-cockpit/hooks/register.tsx
 7cfa05c7dada8459ac422615537b2362187e8f524681f0215965cd7cdf16f7d6  core/mod/builtin/jaira-cockpit/hooks/register.tsx
+7eca6182e9d8f53f548e695f86127269767bca025986b9808d840af58b027da8  core/mod/builtin/jaira-cockpit/hooks/register.tsx
 7f825f0e4b882b9950cbeb360994b6ad69a5d4490d24734188f23e254cc68f83  core/mod/builtin/jaira-cockpit/hooks/register.tsx
 80b4a461662b5c9ceb792b9b536ebeec621699d68b86ac08eef924020756e4e6  core/mod/builtin/jaira-cockpit/hooks/register.tsx
 80c9315312bad3d72ae194e5d0b7cb66f7e9fbcb8d2e569a421651dca5580202  core/mod/builtin/jaira-cockpit/hooks/register.tsx
@@ -1009,6 +1014,7 @@ ff5ca061bc187506c01eb81af67814a39cf5062c54096777d12048ee95e9a3b8  core/mod/built
 26dc28be507a6ef55d39ac86b6866bdd9a247830b7f365831e7282f0449c2ffe  core/mod/builtin/jaira-cockpit/hooks/threads.ts
 470ed98fd79f643779ed3d10366893789b53f33d50264e7d6f0bb72e17928b9e  core/mod/builtin/jaira-cockpit/hooks/threads.ts
 49eed258dda54156f536404c6be165b21ed196e3f2b9d15a1c85c8614e06756c  core/mod/builtin/jaira-cockpit/hooks/threads.ts
+5a4669e56a6118a10f3c1b850cc23958b2410397606c95fd0b2571827b3e44e7  core/mod/builtin/jaira-cockpit/hooks/threads.ts
 5e39bd1cef06e2eb76120296d960b7bcbd94d6709d635940050d7762c385253d  core/mod/builtin/jaira-cockpit/hooks/threads.ts
 6c77d08309337749501c67b51ed60db00632623c5ea923d0db52d037a343960f  core/mod/builtin/jaira-cockpit/hooks/threads.ts
 6ce8253b1e09d85d59197433c30b676ad0cf1963f533f4325e289853410f09e6  core/mod/builtin/jaira-cockpit/hooks/threads.ts

@@ -92,6 +92,10 @@ func AppendNote(d *Doc, text string, now time.Time, who string) error {
 	if text == "" {
 		return errors.New("ticket: a note with no text records nothing")
 	}
+	// A "## " at the start of a line would end the Progress section, and the head of
+	// a pasted note would start one of its own, by whoever it names. Indented, both
+	// are text of this note.
+	text = noteBreak.ReplaceAllString(text, "  $0")
 	entry := fmt.Sprintf("- **%s · %s** — %s", now.UTC().Format("2006-01-02 15:04"), who, text)
 	body := d.Body()
 	if idx := strings.Index(body, NoteHeading); idx >= 0 {
@@ -111,6 +115,9 @@ func AppendNote(d *Doc, text string, now time.Time, who string) error {
 	d.SetBody(body)
 	return nil
 }
+
+// noteBreak is what ends a note where it starts a line (see Notes).
+var noteBreak = regexp.MustCompile(`(?m)^## |` + noteStart.String())
 
 // Note is one progress note as AppendNote wrote it.
 type Note struct {

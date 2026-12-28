@@ -724,7 +724,7 @@ func TestEveryNotificationKindIsListed(t *testing.T) {
 		inbox.Question, inbox.RejectRequest, inbox.Acceptance, inbox.PRReady, inbox.MilestoneDone,
 		inbox.Message, inbox.GaveBack, inbox.Rejected, inbox.Assigned, inbox.Taken,
 		inbox.NewMilestone, inbox.NewEpic, inbox.Roadmap, inbox.PRComment, inbox.PRMerged, inbox.PRClosed,
-		inbox.PRAssigned, inbox.PRReview, inbox.Forged, inbox.Unopened, inbox.NewKey,
+		inbox.PRAssigned, inbox.PRReview, inbox.Forged, inbox.Unopened, inbox.NewKey, inbox.AfterDone, inbox.ChatQuestion,
 	}
 	for _, k := range kinds {
 		t.Run(string(k), func(t *testing.T) {

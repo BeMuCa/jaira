@@ -1,7 +1,7 @@
 ---
 id: 01MAXB75VG8DCB390BW93VFAH9
 title: "Reste an der Ticket-Sperre: fremde Sperre geloescht, zurueckgestellte Uhr, Restore ohne Sperre"
-status: critique
+status: done
 ready: true
 creator: alex
 assignee: alex
@@ -19,9 +19,13 @@ blocked-by: []
 related:
   - 01MAX302MYZ6T24CN2C2TJS93Y
   - 01MASY0ABFWQ2FWCFGXXJ1ZPNG
-commits: []
+commits:
+  - 6dbb34dfc0efd171f1ad82841edd27d5fb65ccfd
+  - 704bad1e46d9dd5157da90c108f7d47c3ddddafe
+  - 3e3b73244d220b711b7e691a0dc49d31111541df
+  - 60cd830d6d95a97f8d8b3e5dea1377c3c742a409
 created-at: 2026-12-28T03:31:01Z
-updated-at: 2026-12-28T10:34:18Z
+updated-at: 2026-12-28T10:48:33Z
 updated-by: alex
 claimed-by: NVV6MG-311805
 claimed-at: 2026-12-28T10:25:14Z
@@ -29,28 +33,26 @@ outcome-what: "Die Sperrdatei traegt ein Token: Auffrischen und Freigeben fassen
 outcome-why: Nach Einfrieren oder Uhrsprung konnten zwei Prozesse zugleich schreiben oder eine tote Sperre blieb liegen; Restore lief neben Schreibern.
 outcome-resolves: "Alle vier Funde aus TJS93Y. Geprueft: Nebenlaeufigkeit (lebender Halter nach Uhrsprung), Fehlerwege (Token nicht schreibbar: Sperre wird entfernt und der Fehler gemeldet), Eingaben (ID kein ULID, Datei umbenannt), Rechte (ID aus der Datei wird nur als gueltige ULID Teil des Pfads)."
 executed-by: opus-5-6 medium
-review-summary: "Volles Review (Sperren), kein Delta. Jede Sperrdatei traegt jetzt eine zufaellige Kennung. Der Halter liest sie vor jedem Auffrischen und vor dem Loeschen; steht dort eine andere, fasst er die Datei nicht mehr an. Eine Sperre gilt als tot, wenn ihre Zeit mehr als 30 s in der Vergangenheit oder in der Zukunft liegt. Ein Warter bricht sie aber erst, nachdem er sie 3 s ohne Lebenszeichen beobachtet hat; Zeit, in der er selbst eingefroren war, zaehlt dabei nicht. So behaelt ein lebender Halter seine Sperre nach Schlaf oder Uhrsprung. restore nimmt die Ticket-Sperre und meldet eine nicht erhaltene Sperre mit Exit 1 statt als \"nicht im Archiv\" (5). Schreiben und restore sperren unter der ID im Kopf der Datei, nicht unter der aus dem Dateinamen."
+review-summary: "Volles Review an 60cd830d6 (Sperrcode, darum kein Delta-Review). Jede Sperrdatei traegt jetzt ein eigenes Kennzeichen; Auffrischen und Freigeben lassen eine fremde Sperre in Ruhe. Tot ist eine Sperre, deren Zeit mehr als 30 s zurueck oder voraus liegt, und sie wird erst gebrochen, wenn der Wartende sie 3 s lang ohne Lebenszeichen beobachtet hat. Zeit, in der der Wartende selbst eingefroren war, zaehlt dabei fast nicht, neu auch nicht mehr fuer die Obergrenze von 60 s. Restore nimmt die Ticket-Sperre, und gesperrt wird unter der ID im Kopf der Datei. Bekommt restore die Sperre nicht, endet es mit Exit 1 statt mit 'nicht im Archiv'."
 review-gaps: |-
-  note: edge: fix-now: core/ticket/store.go:2284 - class: lockMaxWait zaehlt die Zeit mit, in der der Warter eingefroren war. Wer laenger als etwa 60 s gestoppt war, gibt nach dem Aufwachen mit Zeitueberschreitung auf, auch bei einer toten Sperre; vor dem Ticket brach er sie und lief weiter. Selbst gemessen: 2 von 2 scheitern nach 62 s SIGSTOP. Es wird nichts geschrieben. Fix: lange Luecken zwischen zwei Blicken nicht in waited zaehlen, aber mit groesserer Kappung als lockLook (etwa lockTimeout), sonst dehnt ein langsames Windows die Obergrenze
   note: limit: ein Halter, der allein laenger als 30 s eingefroren war, verliert seine Sperre und schreibt nach dem Aufwachen trotzdem weiter; das Ticket schuetzt nur die Sperrdatei des naechsten Halters
   note: limit: internal/cli-Tests sind nicht gelaufen (Entscheidung des Teamleads, CI des Pull Requests); restore_lock_test.go lief noch nie, der Fall "Sperrordner nicht beschreibbar" ist hier nur mit dem gebauten Programm geprueft: Exit 1
   note: limit: Windows und echter Laptop-Schlaf sind nur gelesen, nicht ausprobiert
-  note: elsewhere: core/ticket/store.go:1114 - restore prueft nur den gleichen Dateinamen; liegt dieselbe ID unter anderem Namen auf dem Board, steht das Ticket danach zweimal da; war vor diesem Ticket so
+  note: elsewhere: V90MCT - core/ticket/store.go:1114 - restore prueft nur den gleichen Dateinamen; liegt dieselbe ID unter anderem Namen auf dem Board, steht das Ticket danach zweimal da; war vor diesem Ticket so
   note: elsewhere: CFN1YW - dort ruft RestoreFrom unrejectRef, das LockTicket selbst nimmt; nach dem Zusammenfuehren wartet restore auf seine eigene Sperre, unrejectRef muss dann ohne eigene Sperre laufen
-hunt-verdict: "pass: bughunt done at 3e3b73244, 0 Blocker, 1 change-Kante (nach ueber 60 s Schlaf gibt ein Warter auf, schreibt nichts; Notiz), Blocker der ersten Runde nachgestellt und weg (0 von 20); 1 alter Fund abgelegt als V90MCT"
-test-verdict: "pass: core/ticket ganz und die Sperrtests mit -race gruen, wintrap und role gruen (RC=0); internal/cli left to CI (Teamlead), restore_lock_test.go daher noch nicht gelaufen; DoD 1-7 im Code geprueft; am Programm gesehen: belegte Sperre und fehlende Rechte Exit 1 und Archiv unveraendert, fehlende Datei Exit 5, tote Sperre aus der Zukunft nach 3 s uebernommen, zwei restore zugleich: einer gewinnt, sechs Schreiber zugleich: alles da"
+hunt-verdict: "pass: bughunt done at 60cd830d6, 0 Funde; frueher gefunden: Blocker und Kanten behoben, 1 alter Fund abgelegt als V90MCT"
+test-verdict: "pass: Runde 3 an 60cd830d6: core/ticket ganz und die Sperrtests mit -race gruen, wintrap und role gruen (RC=0); Test mit angehaltenem Warter wird ohne jede der beiden Kappungen rot; internal/cli left to CI (Teamlead), restore_lock_test.go daher noch nicht gelaufen; DoD 1-7 im Code geprueft; Verhalten am Programm in Runde 2 gesehen"
 round: 3
 back-from: review
 back-by: lane
 back-count: 1
-review-verdict: "accept: alle sieben Punkte der Definition of Done sind im Code erfuellt, kein Blocker; eine kleine Kante (60-s-Grenze nach dem Einfrieren) geht einmal als fix-now zurueck"
-review-round: 2
+review-verdict: "accept: alle sieben Punkte der Definition of Done sind im Code erfuellt, die Kante aus Runde 2 ist behoben, kein neuer Fund; internal/cli muss vor dem Merge in der CI gruen sein"
+review-round: 3
 review-verdict-gaps: |-
-  note: edge: fix-now: core/ticket/store.go:2284 - class: lockMaxWait zaehlt die Zeit mit, in der der Warter eingefroren war. Wer laenger als etwa 60 s gestoppt war, gibt nach dem Aufwachen mit Zeitueberschreitung auf, auch bei einer toten Sperre; vor dem Ticket brach er sie und lief weiter. Selbst gemessen: 2 von 2 scheitern nach 62 s SIGSTOP. Es wird nichts geschrieben. Fix: lange Luecken zwischen zwei Blicken nicht in waited zaehlen, aber mit groesserer Kappung als lockLook (etwa lockTimeout), sonst dehnt ein langsames Windows die Obergrenze
   note: limit: ein Halter, der allein laenger als 30 s eingefroren war, verliert seine Sperre und schreibt nach dem Aufwachen trotzdem weiter; das Ticket schuetzt nur die Sperrdatei des naechsten Halters
   note: limit: internal/cli-Tests sind nicht gelaufen (Entscheidung des Teamleads, CI des Pull Requests); restore_lock_test.go lief noch nie, der Fall "Sperrordner nicht beschreibbar" ist hier nur mit dem gebauten Programm geprueft: Exit 1
   note: limit: Windows und echter Laptop-Schlaf sind nur gelesen, nicht ausprobiert
-  note: elsewhere: core/ticket/store.go:1114 - restore prueft nur den gleichen Dateinamen; liegt dieselbe ID unter anderem Namen auf dem Board, steht das Ticket danach zweimal da; war vor diesem Ticket so
+  note: elsewhere: V90MCT - core/ticket/store.go:1114 - restore prueft nur den gleichen Dateinamen; liegt dieselbe ID unter anderem Namen auf dem Board, steht das Ticket danach zweimal da; war vor diesem Ticket so
   note: elsewhere: CFN1YW - dort ruft RestoreFrom unrejectRef, das LockTicket selbst nimmt; nach dem Zusammenfuehren wartet restore auf seine eigene Sperre, unrejectRef muss dann ohne eigene Sperre laufen
 review-check: |-
   1. cd ~/projects/.worktrees/jaira-3vfah9 && go build -o /tmp/j3vfah9 ./cmd/jaira && export HOME=$(mktemp -d) && mkdir $HOME/r && cd $HOME/r && git init -q && /tmp/j3vfah9 init && /tmp/j3vfah9 create probe --goal g --context c --dod d  - "Created ... probe" erscheint (eigenes Terminal nehmen, HOME ist dort ein Testordner)
@@ -59,6 +61,7 @@ review-check: |-
   4. time /tmp/j3vfah9 restore $f  - "Restored ..." nach etwa 6 Sekunden, kein Fehler
   5. /tmp/j3vfah9 archive ${f%%-*}; chmod 555 $(find ~/.jaira/repo -name locks); /tmp/j3vfah9 restore $f; echo $?  - "not restored: ... permission denied" und 1, nicht 5
   6. ls .jaira/archive  - die Datei liegt noch dort
+given-back: 0 before round 3
 ---
 
 # Reste an der Ticket-Sperre: fremde Sperre geloescht, zurueckgestellte Uhr, Restore ohne Sperre
@@ -125,3 +128,14 @@ review-check: |-
 - **2026-12-28 10:29 · alex** — worked: review on opus-5-6 medium (by jaira move)
 - **2026-12-28 10:34 · alex** — fix-now erledigt: lockFile zaehlt waited aus den Abstaenden zweier Blicke, je hoechstens lockTimeout; Schlaf laesst einen Warter nicht mehr aufgeben. Test: TestLockFileFrozenWaiterSparesALivingHolder, lockMaxWait dort im Kindprozess verkuerzt (darum var statt const); ohne jede der beiden Kappungen rot.
 - **2026-12-28 10:34 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 10:34 · alex** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 10:34 · alex** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 10:34 · alex** — waiting: dritter Bughunt (Subagent) seit 10:34
+- **2026-12-28 10:36 · alex** — hunt report: 0 findings; the earlier edge (a waiter frozen over 60 s gives up) is gone: LockFile processes stopped 62 s, 3 of 3 with a dead lock and 3 of 3 beside a holder frozen with them got the lock, the latter only after the holder released; a lock nobody renews still ends in a timeout after 5.1 s | read whole: nothing, no new file; read as a diff since 3e3b73244: core/ticket/store.go, core/ticket/lock_freeze_test.go; the other listed files are unchanged | not checked: Windows and real laptop sleep (no such machine), go test not run by this hunt. Not blind: I ran jaira show in full before I had the role text and saw goal, context, outcome, review and all notes
+- **2026-12-28 10:36 · alex** — bughunt: done at 60cd830d6 - 0 findings (0 change, 0 pre-existing) in 2 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/3VFAH9.md core/ticket/lock_freeze_test.go core/ticket/lock_owner_test.go core/ticket/lock_wait_test.go core/ticket/lock_windows_test.go core/ticket/store.go internal/cli/archive.go internal/cli/restore_lock_test.go
+- **2026-12-28 10:37 · alex** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-28 10:37 · alex** — waiting: Review (neuer Agent) seit 10:37
+- **2026-12-28 10:44 · alex** — review: done at 60cd830d6 - core/ticket ganz und Sperrtests mit -race, wintrap, role gruen; go vet auch fuer Windows. Am gebauten Programm: tote Sperren (Zeit voraus und zurueck) je 6,2 s, 63 s SIGSTOP vor toten Sperren: restore laeuft danach durch, Sperrordner ohne Rechte: Exit 1, Datei bleibt im Archiv
+- **2026-12-28 10:44 · alex** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-28 10:46 · alex** — report: Sperren: Auffrischen und Freigeben nur an der eigenen Datei, tote Sperre auch bei zurueckgestellter Uhr erkannt, lebender Halter behaelt sie nach Schlaf, restore und Schreiben sperren unter der ID im Dateikopf | signoff, context 212k of 1000k, cache warm 60 min; Branch feat/3vfah9 gepusht auf origin, 60cd830d6 | offen: internal/cli left to CI (restore_lock_test.go lief noch nie), whole suite: not run yet; beim Zusammenfuehren mit CFN1YW unrejectRef ohne eigene Sperre aufrufen (git meldet keinen Konflikt); V90MCT neu; Abnahme und Pull Request brauchen einen Menschen bzw. den Teamlead; jaira 0.8.2 ist verfuegbar, nicht aktualisiert
+- **2026-12-28 10:48 · alex** — Accepted from signoff: Alex 2026-12-26 im Chat: 'можешь все принять и сделать следующий релиз'. Vom Teamlead ausgefuehrt, mit --force.

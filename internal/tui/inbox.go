@@ -69,7 +69,7 @@ type chatAuthorsMsg struct {
 // it was.
 func (m *Model) loadInbox() {
 	m.inboxStuck = false
-	looked, err := inbox.Look(m.store, m.allTickets, m.milestones, m.isMe, refsync.PRKnown(m.store.RepoStateDir()), time.Now())
+	looked, err := inbox.Look(m.store, m.allTickets, m.milestones, m.isMe, refsync.PRKnown(m.store.RepoStateDir()), time.Now(), m.chatQuestions())
 	if err != nil {
 		m.warnings = append(m.warnings, "inbox: "+err.Error())
 		return
@@ -104,6 +104,7 @@ func (m *Model) loadInbox() {
 	if m.mode == modeComms && m.commsTab == commsChat {
 		m.refreshChat()
 	}
+	m.checkAnswering()
 	m.readShown()
 }
 
@@ -116,7 +117,7 @@ func (m *Model) markRead(match func(inbox.Entry) bool) {
 	}
 	var entries []inbox.Entry
 	for _, e := range m.inboxEntries {
-		if !m.inboxRead[e.Key] && match(e) {
+		if !m.inboxRead[e.Key] && e.Kind != inbox.ChatQuestion && match(e) {
 			entries = append(entries, e)
 		}
 	}
@@ -269,6 +270,11 @@ func (m *Model) keyComms(k tea.KeyPressMsg) tea.Cmd {
 		m.keyChatRefs(s)
 		return nil
 	}
+	m.answerStatus = ""
+	if m.answering != nil {
+		m.keyAnswering(k, s)
+		return nil
+	}
 	chat := m.commsTab == commsChat
 	if chat && m.chatFocus == chatTyping {
 		return m.keyChatTyping(k, s)
@@ -368,6 +374,10 @@ func (m *Model) moveDrafts() {
 // keyChatTyping is a key while writing a message: enter sends, esc stops
 // writing and keeps what was written, and the rest is text.
 func (m *Model) keyChatTyping(k tea.KeyPressMsg, s string) tea.Cmd {
+	if m.keySuggest(s) {
+		return nil
+	}
+	defer m.typedOn()
 	switch s {
 	case "esc":
 		m.chatFocus, m.chatStatus = chatConversation, ""
@@ -456,10 +466,11 @@ func (m *Model) openMention() {
 	if m.chatMsgIdx < 0 || m.chatMsgIdx >= len(m.chatLines) {
 		return
 	}
-	refs := inbox.Refs(m.chatLines[m.chatMsgIdx].Text, m.allTickets, m.milestones)
+	text := m.chatLines[m.chatMsgIdx].Text
+	refs := onePerPerson(append(inbox.Refs(text, m.allTickets, m.milestones), m.peopleIn(text)...))
 	switch len(refs) {
 	case 0:
-		m.chatStatus = "this message points at no ticket or milestone"
+		m.chatStatus = "this message points at no ticket or milestone and at nobody to write to"
 	case 1:
 		m.openChatRef(refs[0])
 	default:
@@ -467,10 +478,14 @@ func (m *Model) openMention() {
 	}
 }
 
-// openChatRef opens a ticket's detail, from which esc comes back to Comms, or a
-// milestone in the roadmap.
+// openChatRef opens a ticket's detail, from which esc comes back to Comms, a
+// milestone in the roadmap, or the conversation with a person.
 func (m *Model) openChatRef(r inbox.Ref) {
 	m.chatRefs = nil
+	if r.Person != "" {
+		m.openChatPartner(r.Person)
+		return
+	}
 	if r.Milestone != "" {
 		m.openLayer()
 		m.openMilestoneDetail(r.Milestone)
@@ -532,11 +547,19 @@ func (m *Model) selectedEntry() (inbox.Entry, bool) {
 }
 
 // openCommsEntry is enter on an entry. It removes nothing: only x does. A
-// message opens the chat with the person who wrote it; an entry about a ticket
-// opens the ticket's detail, without acking the ticket's entries.
+// message opens the chat with the person who wrote it; a chat's question is
+// answered (keyAnswering); an entry about a ticket opens the ticket's detail,
+// without acking the ticket's entries.
 func (m *Model) openCommsEntry(e inbox.Entry) {
 	if e.Kind == inbox.Message {
 		m.openChatWith(e.From)
+		return
+	}
+	if e.Chat != nil {
+		m.answering = &answering{key: e.Key, question: *e.Chat, pick: -1}
+		if len(e.Chat.Options) == 0 {
+			m.answering.pick = 0
+		}
 		return
 	}
 	if e.ID == "" {
@@ -659,6 +682,8 @@ func (m *Model) renderComms() string {
 		chat := m.renderChat(rows)
 		if m.chatRefs != nil {
 			chat = m.overChatRefs(chat, rows)
+		} else if list := m.suggestions(); len(list) > 0 {
+			chat = m.overSuggestions(chat, rows, list)
 		}
 		b.WriteString(chat + strings.Repeat("\n", max(0, rows-strings.Count(chat, "\n"))))
 		b.WriteString("\n" + m.chatComposer())
@@ -668,7 +693,11 @@ func (m *Model) renderComms() string {
 		return b.String()
 	}
 	hints := m.commsHints()
-	b.WriteString(m.renderNotifications(m.commsRows(1 + len(hints))))
+	if m.answering != nil {
+		b.WriteString(m.renderAnswering(m.commsRows(1 + len(hints))))
+	} else {
+		b.WriteString(m.renderNotifications(m.commsRows(1 + len(hints))))
+	}
 	for _, l := range hints {
 		b.WriteString("\n" + styMeta.Render(l))
 	}
@@ -678,10 +707,17 @@ func (m *Model) renderComms() string {
 // commsHints are the footer lines of the tab shown.
 func (m *Model) commsHints() []string {
 	hints := []string{"enter open", "x del", "↑ ↓ move", "N C or shift+← → tabs", "esc close"}
-	if m.commsTab == commsChat {
+	switch {
+	case m.commsTab == commsChat:
 		hints = m.chatHints()
+	case m.answering != nil:
+		hints = m.answerHints()
 	}
-	return wrapHints(hints, max(1, m.commsInner()))
+	lines := wrapHints(hints, max(1, m.commsInner()))
+	if m.commsTab == commsNotification && m.answerStatus != "" {
+		lines = append(strings.Split(wrap(m.answerStatus, max(1, m.commsInner()), 0), "\n"), lines...)
+	}
+	return lines
 }
 
 // commsListWidth is the width of the notification list, left of the detail.
@@ -763,6 +799,8 @@ func commsRowText(e inbox.Entry) string {
 		return inbox.Clean(boardPeople.Load().Canonical(e.From)) + "  " + inbox.Clean(e.Text)
 	case e.Kind == inbox.WorkerNews:
 		return inbox.Clean(cmp.Or(ticket.Handle(e.ID), "workers")) + "  " + inbox.Clean(e.Text)
+	case e.Chat != nil:
+		return strings.TrimSpace(inbox.Clean(e.About) + "  " + inbox.Clean(e.Title))
 	case e.ID != "":
 		return inbox.Clean(ticket.Handle(e.ID)) + "  " + inbox.Clean(e.Title)
 	case inbox.AboutMessages(e.Kind):
@@ -801,6 +839,14 @@ func (m *Model) commsDetail(e inbox.Entry, width int) string {
 		}
 	}
 	b.WriteString(styLaneTitle.Render(truncate(inbox.Clean(inbox.Label(e.Kind)), width)) + "\n")
+	if e.Chat != nil {
+		field("about", e.About)
+		if !e.At.IsZero() {
+			field("at", e.At.Local().Format("2006-01-02 15:04"))
+		}
+		b.WriteString("\n" + strings.Join(questionLines(*e.Chat, width), "\n") + "\n")
+		return b.String()
+	}
 	if e.ID != "" {
 		field("ticket", ticket.Handle(e.ID)+"  "+e.Title)
 	} else {
@@ -831,8 +877,10 @@ func (m *Model) chatHints() []string {
 	switch {
 	case m.chatRefs != nil:
 		return []string{"↑ ↓ pick", "enter open", "esc back"}
+	case len(m.suggestions()) > 0:
+		return []string{"↑ ↓ pick", "enter take", "esc close the list"}
 	case m.chatFocus == chatTyping:
-		return []string{"enter send", "esc stop writing"}
+		return []string{"enter send", "@ name somebody, a ticket, a milestone", "esc stop writing"}
 	case m.chatFocus == chatConversation:
 		return []string{"enter write", "m open @ mention", "↑ ↓ message", "esc back"}
 	}
@@ -914,7 +962,9 @@ func (m *Model) renderChat(rows int) string {
 		if !l.Out {
 			prefix = "  " + inbox.Clean(boardPeople.Load().Canonical(l.From)) + ": "
 		}
-		lines := strings.Split(wrap(inbox.Clean(l.Text), max(10, convW-lipgloss.Width(prefix)), lipgloss.Width(prefix)), "\n")
+		text := inbox.Clean(l.Text)
+		lines := strings.Split(wrap(text, max(10, convW-lipgloss.Width(prefix)), lipgloss.Width(prefix)), "\n")
+		markPeople(lines, text, m.peopleIn(l.Text))
 		lines[0] = prefix + lines[0]
 		msgs = append(msgs, lines)
 	}
@@ -950,18 +1000,28 @@ func (m *Model) renderChat(rows int) string {
 // overChatRefs draws the list m opens over the chat: one line per ticket or
 // milestone the message points at, the chosen one marked.
 func (m *Model) overChatRefs(chat string, rows int) string {
-	w := min(m.commsInner()-4, 60)
-	lines := []string{styLaneTitle.Render("open which?")}
+	labels := make([]string, len(m.chatRefs))
 	for i, r := range m.chatRefs {
-		if i == m.chatRefIdx {
-			lines = append(lines, stySelected.Render("▌ "+truncate(r.Label, w-2)))
+		labels[i] = r.Label
+	}
+	return m.overChatList(chat, rows, rows/2, "open which?", labels, m.chatRefIdx)
+}
+
+// overChatList draws a list over the chat, the chosen line marked: around the row
+// mid where it fits, else as near to it as it does.
+func (m *Model) overChatList(chat string, rows, mid int, title string, labels []string, chosen int) string {
+	w := min(m.commsInner()-4, 60)
+	lines := []string{styLaneTitle.Render(title)}
+	for i, label := range labels {
+		if i == chosen {
+			lines = append(lines, stySelected.Render("▌ "+truncate(label, w-2)))
 		} else {
-			lines = append(lines, "  "+truncate(r.Label, w-2))
+			lines = append(lines, "  "+truncate(label, w-2))
 		}
 	}
 	box := styModal.Render(strings.Join(lines, "\n"))
 	x := max(0, (m.commsInner()-lipgloss.Width(box))/2)
-	y := max(0, (rows-lipgloss.Height(box))/2)
+	y := max(0, min(mid-lipgloss.Height(box)/2, rows-lipgloss.Height(box)))
 	return lipgloss.NewCanvas(m.commsInner(), rows).Compose(
 		lipgloss.NewCompositor(
 			lipgloss.NewLayer(fitCanvas(chat, m.commsInner(), rows)),

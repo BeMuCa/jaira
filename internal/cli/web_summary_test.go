@@ -40,7 +40,7 @@ func (b *phoneBoard) ask(name, text string) {
 	}
 }
 
-func question(asked, project, text, answered string) string {
+func questionRecord(asked, project, text, answered string) string {
 	b, _ := json.Marshal(map[string]any{"asked": asked, "project": project, "ticket": "A3K9QP", "question": text})
 	if answered == "" {
 		return strings.TrimSuffix(string(b), "}") + `,"answered":null,"settled":null}`
@@ -64,10 +64,10 @@ func TestTheSummaryNeedsNoSession(t *testing.T) {
 	b.cli("journal", "add", "now", "Invoices")
 	b.cli("journal", "add", "next", "Taxes")
 	b.cli("journal", "summary", "write", "--seen", "0.0", "--state", "working", "--line", "Exports are ready.", "--next", "Invoices")
-	b.ask("20261226T100000000Z-ada-1.json", question("2026-12-26T10:00:00Z", b.dir, "Older?", ""))
-	b.ask("20261226T110000000Z-ada-2.json", question("2026-12-26T11:00:00Z", b.dir, "Newer?\nWhat stands under it.", ""))
-	b.ask("20261226T120000000Z-ada-3.json", question("2026-12-26T12:00:00Z", b.dir, "Answered?", "2026-12-26T12:01:00Z"))
-	b.ask("20261226T120000000Z-ada-4.json", question("2026-12-26T12:00:00Z", filepath.Join(filepath.Dir(b.dir), "x", "ada"), "Another project?", ""))
+	b.ask("20261226T100000000Z-ada-1.json", questionRecord("2026-12-26T10:00:00Z", b.dir, "Older?", ""))
+	b.ask("20261226T110000000Z-ada-2.json", questionRecord("2026-12-26T11:00:00Z", b.dir, "Newer?\nWhat stands under it.", ""))
+	b.ask("20261226T120000000Z-ada-3.json", questionRecord("2026-12-26T12:00:00Z", b.dir, "Answered?", "2026-12-26T12:01:00Z"))
+	b.ask("20261226T120000000Z-ada-4.json", questionRecord("2026-12-26T12:00:00Z", filepath.Join(filepath.Dir(b.dir), "x", "ada"), "Another project?", ""))
 
 	got := b.summary()
 	if got.Written == nil || got.Written.Line != "Exports are ready." || got.Now == nil || got.Now.Text != "Invoices" || got.Next == nil || got.Next.Text != "Taxes" {
@@ -98,7 +98,7 @@ func TestTheSummaryNeedsNoSession(t *testing.T) {
 func TestABrokenFileLeavesTheRestOfTheSummary(t *testing.T) {
 	b := newPhoneBoard(t)
 	b.cli("journal", "add", "done", "Exports work")
-	b.ask("20261226T100000000Z-ada-1.json", question("2026-12-26T10:00:00Z", b.dir, "Go?", ""))
+	b.ask("20261226T100000000Z-ada-1.json", questionRecord("2026-12-26T10:00:00Z", b.dir, "Go?", ""))
 	b.ask("20261226T110000000Z-ada-2.json", "{")
 	b.ask("20261226T110000000Z-other-2.json", "{")
 	s, err := openStore()
