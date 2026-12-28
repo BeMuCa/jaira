@@ -1,0 +1,392 @@
+package gitref
+
+import (
+	"errors"
+	"fmt"
+	"strings"
+)
+
+// LocalRoot is where the states of a ticket live that the remote has not taken
+// yet. Every working tree of a clone shares its refs, so a change made in one
+// shows in all of them at once, network or not.
+//
+// It lies outside Root on purpose. Every jaira so far fetches with
+// '--prune +refs/jaira/*:refs/jaira/*', which puts each ref under Root back to
+// what the remote has and deletes what the remote does not know, without a
+// word. A ref out here none of them touches.
+const LocalRoot = "refs/jaira-local/"
+
+const (
+	// localPrefix holds a ticket's newest state here: a chain with one commit
+	// per write, on top of the state of the remote it was made on.
+	localPrefix = LocalRoot + "tickets/"
+	// basePrefix holds that state of the remote. A ticket that was never on
+	// the remote has none, which is what tells it from one deleted there.
+	basePrefix = LocalRoot + "ticket-bases/"
+	// refusedPrefix holds the last chain that lost to somebody else's write, so
+	// a file in any working tree can be told to be of it.
+	refusedPrefix = LocalRoot + "refused/"
+)
+
+// Local is what this clone knows of one ticket's refs, each "" when it is not
+// there.
+type Local struct {
+	// Tip is the newest state here that the remote may not have.
+	Tip string
+	// Base is the state of the remote Tip's chain was made on.
+	Base string
+	// Confirmed is the ticket's own ref: what the remote was last seen to have.
+	Confirmed string
+	// Refused is the chain that last lost to somebody else's write.
+	Refused string
+}
+
+// Newest is the commit a reader takes the ticket from.
+func (l Local) Newest() string {
+	if l.Tip != "" {
+		return l.Tip
+	}
+	return l.Confirmed
+}
+
+// Gone reports that the remote had the ticket and has it no more, while a state
+// it never took is still here.
+func (l Local) Gone() bool { return l.Tip != "" && l.Base != "" && l.Confirmed == "" }
+
+func (l *Local) set(ref, sha string) (id string) {
+	for _, f := range []struct {
+		prefix string
+		dst    *string
+	}{{localPrefix, &l.Tip}, {basePrefix, &l.Base}, {Prefix, &l.Confirmed}, {refusedPrefix, &l.Refused}} {
+		if id, ok := strings.CutPrefix(ref, f.prefix); ok {
+			*f.dst = sha
+			return id
+		}
+	}
+	return ""
+}
+
+// Local reads one ticket's refs, in one git invocation.
+func (r *Repo) Local(id string) (Local, error) {
+	var l Local
+	refs, err := r.refs(localPrefix+id, basePrefix+id, Prefix+id, refusedPrefix+id)
+	for _, ref := range refs {
+		l.set(ref[1], ref[0])
+	}
+	return l, err
+}
+
+// Locals reads the refs of every ticket that has one under LocalRoot.
+func (r *Repo) Locals() (map[string]Local, error) {
+	refs, err := r.refs(LocalRoot)
+	if err != nil || len(refs) == 0 {
+		return nil, err // the usual case: nothing waits here
+	}
+	out, err := r.States()
+	for id, l := range out {
+		if l.Tip == "" && l.Refused == "" {
+			delete(out, id)
+		}
+	}
+	return out, err
+}
+
+// States reads the refs of every ticket this clone knows, in one git
+// invocation.
+func (r *Repo) States() (map[string]Local, error) {
+	all, err := r.refs(LocalRoot, Prefix)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]Local{}
+	for _, ref := range all {
+		var l Local
+		id := l.set(ref[1], ref[0])
+		l = out[id]
+		l.set(ref[1], ref[0])
+		out[id] = l
+	}
+	return out, nil
+}
+
+// refs lists the refs under the patterns as {commit, name}.
+func (r *Repo) refs(patterns ...string) ([][2]string, error) {
+	out, err := r.value(append([]string{"for-each-ref", "--format=%(objectname) %(refname)"}, patterns...)...)
+	if err != nil {
+		return nil, err
+	}
+	var refs [][2]string
+	for line := range strings.Lines(out) {
+		if sha, ref, ok := strings.Cut(strings.TrimSpace(line), " "); ok {
+			refs = append(refs, [2]string{sha, ref})
+		}
+	}
+	return refs, nil
+}
+
+// NewestHashes is ListHashes with the newest state here instead of the one the
+// remote has, in one git invocation. unsent names the tickets where the two are
+// not the same ref.
+func (r *Repo) NewestHashes() (hashes map[string]string, unsent map[string]bool, err error) {
+	refs, err := r.refs(Prefix, localPrefix)
+	if err != nil {
+		return nil, nil, err
+	}
+	hashes, unsent = map[string]string{}, map[string]bool{}
+	for _, ref := range refs {
+		if id, ok := strings.CutPrefix(ref[1], localPrefix); ok {
+			hashes[id], unsent[id] = ref[0], true
+		} else if id := strings.TrimPrefix(ref[1], Prefix); !unsent[id] {
+			hashes[id] = ref[0]
+		}
+	}
+	return hashes, unsent, nil
+}
+
+// ReadNewest returns the ticket file in its newest state here, and that state's
+// commit. ErrNoRef means there is no ref, or the newest state is a deletion.
+func (r *Repo) ReadNewest(id string) ([]byte, string, error) {
+	l, err := r.Local(id)
+	if err != nil {
+		return nil, "", err
+	}
+	sha := l.Newest()
+	if sha == "" || r.IsDeletion(sha) {
+		return nil, "", ErrNoRef
+	}
+	content, err := r.ReadAt(id, sha)
+	return content, sha, err
+}
+
+// HadNewest is Had over the newest state here and everything it was made on.
+func (r *Repo) HadNewest(id string, content []byte) bool {
+	l, err := r.Local(id)
+	return err == nil && r.HadAt(l.Newest(), content)
+}
+
+// HadAt is Had over one commit and everything it was made on.
+func (r *Repo) HadAt(sha string, content []byte) bool { return sha != "" && r.had(sha, content) }
+
+// IsDeletion reports whether a state is the ticket's deletion: a commit with
+// nothing in it.
+func (r *Repo) IsDeletion(sha string) bool {
+	out, _, err := r.run("", "ls-tree", "--name-only", sha)
+	return err == nil && strings.TrimSpace(out) == ""
+}
+
+// ErrMoved means a ref under LocalRoot is no longer where the caller read it.
+var ErrMoved = errors.New("gitref: another process wrote the ticket here in between")
+
+// WriteLocal puts a new state on top of the one was names, for every working
+// tree of this clone to see; nil content is the ticket's deletion. base is the
+// state of the remote the chain stands on from now on. ErrMoved when somebody
+// else here wrote since was was read; nothing is written then.
+func (r *Repo) WriteLocal(id string, content []byte, was Local, base string) (string, error) {
+	commit, err := r.localCommit(id, content, was.Newest())
+	if err != nil {
+		return "", err
+	}
+	return commit, r.moveLocal(id, commit, was, base)
+}
+
+// MergeLocal is WriteLocal for content that brings the state here and the one
+// the remote has together. Both are its parents, the remote's first: that is the
+// line the ref's history is read along.
+func (r *Repo) MergeLocal(id string, content []byte, was Local) (string, error) {
+	commit, err := r.localCommit(id, content, was.Confirmed, was.Tip)
+	if err != nil {
+		return "", err
+	}
+	return commit, r.moveLocal(id, commit, was, was.Confirmed)
+}
+
+func (r *Repo) localCommit(id string, content []byte, parents ...string) (string, error) {
+	var tree string
+	var err error
+	if content == nil {
+		tree, err = r.Tree(nil)
+	} else {
+		var blob string
+		if blob, err = r.hashObject(content); err == nil {
+			tree, err = r.mktree(id+".md", blob)
+		}
+	}
+	if err != nil {
+		return "", err
+	}
+	args := []string{"commit-tree", tree, "-m", "jaira: " + id}
+	for _, p := range parents {
+		if p != "" {
+			args = append(args, "-p", p)
+		}
+	}
+	return r.value(args...)
+}
+
+func (r *Repo) moveLocal(id, commit string, was Local, base string) error {
+	cmds := []string{"create " + localPrefix + id + " " + commit}
+	if was.Tip != "" {
+		cmds[0] = "update " + localPrefix + id + " " + commit + " " + was.Tip
+	}
+	switch {
+	case base == was.Base:
+	case base == "":
+		cmds = append(cmds, "delete "+basePrefix+id)
+	default:
+		cmds = append(cmds, "update "+basePrefix+id+" "+base)
+	}
+	return r.updateRefs(id, was, cmds)
+}
+
+// DropLocal takes the state here away, because the remote has it or because
+// nobody wants it. ErrMoved when it is no longer the one was names.
+func (r *Repo) DropLocal(id string, was Local) error {
+	if was.Tip == "" {
+		return nil
+	}
+	return r.updateRefs(id, was, dropCmds(id, was))
+}
+
+// RefuseLocal is DropLocal for a chain that lost to somebody else's write. It
+// stays readable, so a file of it is known as one that lost.
+func (r *Repo) RefuseLocal(id string, was Local) error {
+	return r.updateRefs(id, was, append(dropCmds(id, was), "update "+refusedPrefix+id+" "+was.Tip))
+}
+
+func dropCmds(id string, was Local) []string {
+	cmds := []string{"delete " + localPrefix + id + " " + was.Tip}
+	if was.Base != "" {
+		cmds = append(cmds, "delete "+basePrefix+id)
+	}
+	return cmds
+}
+
+// updateRefs runs ref changes as one: all of them or none.
+func (r *Repo) updateRefs(id string, was Local, cmds []string) error {
+	_, errb, err := r.run(strings.Join(cmds, "\n")+"\n", "-c", "core.filesRefLockTimeout=1000", "update-ref", "--stdin")
+	if err == nil || errors.Is(err, ErrNoGit) {
+		return err
+	}
+	if now, lerr := r.Local(id); lerr == nil && now.Tip != was.Tip {
+		return ErrMoved
+	}
+	return fmt.Errorf("gitref: update-ref: %s", strings.TrimSpace(errb))
+}
+
+// SendLocal pushes the state here, leased on the state of the remote it was
+// made on: l.Confirmed, which the caller has found to be part of l.Tip's chain.
+// On success the ticket's own ref says what the remote took, and the state here
+// goes, unless somebody wrote on top of it during the push.
+func (r *Repo) SendLocal(id string, l Local) error {
+	if r.IsDeletion(l.Tip) {
+		if err := r.Delete(id, l.Confirmed); err != nil {
+			return err
+		}
+	} else if _, err := r.publish(RefName(id), l.Tip, l.Confirmed); err != nil {
+		return err
+	}
+	err := r.DropLocal(id, l)
+	if errors.Is(err, ErrMoved) {
+		// What came on top was made on the state just sent.
+		_, err = r.value("update-ref", basePrefix+id, l.Tip)
+	}
+	return err
+}
+
+// Contains reports whether the state tip was made on the state sha, or is it.
+func (r *Repo) Contains(tip, sha string) bool {
+	if tip == "" || sha == "" {
+		return false
+	}
+	_, _, err := r.run("", "merge-base", "--is-ancestor", sha, tip)
+	return err == nil
+}
+
+// SharedState is the last state both the chain here and the remote's ref come
+// from, "" when there is none. A state here whose bytes are the remote's counts:
+// an older jaira sends what waits as a commit of its own.
+func (r *Repo) SharedState(id string, l Local) string {
+	rng := l.Tip
+	if l.Base != "" {
+		rng = l.Base + ".." + l.Tip
+	}
+	if theirs := r.blobAt(id, l.Confirmed); theirs != "" {
+		out, _, err := r.run("", "rev-list", rng)
+		if err == nil {
+			for _, c := range strings.Fields(out) {
+				if r.blobAt(id, c) == theirs {
+					return c
+				}
+			}
+		}
+	}
+	out, _, err := r.run("", "merge-base", l.Tip, l.Confirmed)
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(out)
+}
+
+// Holding is the newest state in the history of sha with exactly this content,
+// "" when there is none.
+func (r *Repo) Holding(id, sha string, content []byte) string {
+	want, err := r.hashObject(content)
+	if err != nil {
+		return ""
+	}
+	out, _, _ := r.run("", "rev-list", "--topo-order", sha)
+	for _, c := range strings.Fields(out) {
+		if r.blobAt(id, c) == want {
+			return c
+		}
+	}
+	return ""
+}
+
+// WritesBeside lists the writes in the history of sha that the state ours was not
+// made on, newest first. A merge is nobody's write: it says who wrote last on
+// either side.
+func (r *Repo) WritesBeside(sha, ours string) []string {
+	args := []string{"rev-list", "--topo-order", "--no-merges", sha}
+	if ours != "" {
+		args = append(args, "^"+ours)
+	}
+	out, _, _ := r.run("", args...)
+	return strings.Fields(out)
+}
+
+func (r *Repo) blobAt(id, sha string) string {
+	if sha == "" {
+		return ""
+	}
+	return r.Rev(sha + ":" + id + ".md")
+}
+
+// tidyLocal takes away the states here that the remote has, or that nothing is
+// left to be said about. It runs before a fetch as well as after it: a fetch
+// that prunes the ticket's ref takes the proof along that the remote had it. It
+// reports whether there was anything to look at.
+func (r *Repo) tidyLocal() bool {
+	locals, err := r.Locals()
+	if err != nil {
+		return false // the next fetch looks again
+	}
+	for id, l := range locals {
+		switch {
+		case l.Tip == "":
+			if l.Confirmed == "" {
+				_, _, _ = r.run("", "update-ref", "-d", refusedPrefix+id, l.Refused)
+			}
+		case l.Confirmed == "":
+			if l.Base != "" && r.IsDeletion(l.Tip) {
+				_ = r.DropLocal(id, l)
+			}
+		default:
+			ours := r.blobAt(id, l.Tip)
+			if r.Contains(l.Confirmed, l.Tip) || ours != "" && ours == r.blobAt(id, l.Confirmed) {
+				_ = r.DropLocal(id, l)
+			}
+		}
+	}
+	return len(locals) > 0
+}

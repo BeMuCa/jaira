@@ -1,0 +1,3 @@
+# Quick checks over the whole repository, run in every ticket: one command per line.
+go test ./internal/wintrap
+go test ./core/role -run '^TestEveryInstalledFileIsAShippedVersion$'

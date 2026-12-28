@@ -58,6 +58,9 @@ is older than three days.`,
 				if err := runner.Drop(id); err != nil {
 					return err
 				}
+				if err := refs.DropUnsent(id); err != nil {
+					return err
+				}
 				refs.ForgetDeparted(id)
 				if g.jsonOut {
 					return emit(cmd.OutOrStdout(), map[string]any{"dropped": id})

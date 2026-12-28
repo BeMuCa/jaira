@@ -37,14 +37,24 @@ const (
 	FieldQuestion  = "question"
 	FieldClaimedBy = "claimed-by"
 
+	// FieldAssignedBy is who set the current assignee. It is stamped by the
+	// write path when the assignee changes to a name, so a handed-over ticket
+	// reads "alex -> berkc" and the receiver knows who to ask.
+	FieldAssignedBy = "assigned-by"
+	// FieldHandoverBranch and FieldHandoverCommit name the branch and commit
+	// a handover left behind, so the receiver can pull the work where it was
+	// left.
+	FieldHandoverBranch = "handover-branch"
+	FieldHandoverCommit = "handover-commit"
+	// FieldHandoverMessage is the note the person who handed the ticket over
+	// wrote for the receiver. One line; absent when the handover had none.
+	FieldHandoverMessage = "handover-message"
+
 	// FieldMode says how this ticket is to be worked, not what it contains.
-	// Empty is the default: lanes run autonomously. "conversational" says the
-	// dispatcher found open design decisions on it and a person is reading
-	// along — the worker shows its diff after each definition-of-done item and,
-	// when its lane changed code, hands back a commit line instead of
-	// committing itself. A lane that changed none hands back no line: the mode
-	// sits on the ticket, so critique, testing and review run in it too, and
-	// there the ordinary rule still holds — no code, no commit.
+	// Empty is the default: lanes run autonomously. "conversational" says a
+	// person asked to read along — the worker shows its diff after each
+	// definition-of-done item and still commits itself at the end of the lane.
+	// An answered design question does not set it.
 	//
 	// It sits on the ticket rather than in the line that starts the worker so
 	// that it survives a killed session: a fresh worker reads the mode off
@@ -90,6 +100,12 @@ const (
 	// unrecorded is the one a board loses: it looks the same on day one and on
 	// day ninety.
 	FieldBlockedReason = "blocked-reason"
+
+	// FieldParkedFrom is the lane a ticket was in when it was parked. Parking
+	// returns work to the lane it left, and a gate judging the move out of the
+	// parking lane needs to know which lane that was: without it a ticket could
+	// walk around a lane's receipt by going through blocked.
+	FieldParkedFrom = "parked-from"
 
 	// FieldReviewVerdict is the reviewer's conclusion, kept separate from
 	// outcome-resolves. The implementer writes what it believes it achieved and
@@ -160,6 +176,13 @@ const (
 	FieldBackBy    = "back-by"
 	FieldBackCount = "back-count"
 
+	// FieldGivenBack is how many "Given back from <lane>" notes for a person's
+	// lane the ticket carried when it came into that lane, and the round it
+	// was in ("2 before round 5"), written by the move itself. One more by the
+	// time a person takes it back means that return is on record already.
+	// Absent, or of another round: an older jaira moved it in, unknown.
+	FieldGivenBack = "given-back"
+
 	// FieldParent is the ticket this one is a part of — the child names the
 	// parent, never the other way round. A parent field on the child is the
 	// only direction that can always be written: the parent may be in the
@@ -192,6 +215,15 @@ const (
 	// (core/tag), because a colour is a fact about the tag rather than about the
 	// ticket wearing it.
 	FieldTags = "tags"
+
+	// FieldApproved lists the approvals a person gave this ticket, one entry
+	// per lane in the form "<lane> by <person>" (see ApprovalEntry). It is
+	// written by 'jaira move' alone, when a ticket leaves a lane only a person
+	// may leave, and read by the gate of a lane that declares
+	// requires-approval. Not settable by 'jaira set': an approval an agent
+	// could type would be no approval. A send-back to the approved lane, or
+	// before it, takes its entry off again.
+	FieldApproved = "approved"
 
 	// The rejection is flat keys for the same reason the outcome is: one
 	// field, one line, one key for the merge driver. They are written once,
@@ -275,7 +307,7 @@ func CanonicalStopAfterFix(v string) (string, bool) {
 // Existing files are never reordered; this only shapes files jaira creates.
 var canonicalOrder = []string{
 	FieldID, FieldTitle, FieldBoard, FieldStatus, FieldReady,
-	FieldCreator, FieldAssignee, FieldExecutedBy,
+	FieldCreator, FieldAssignee, FieldAssignedBy, FieldHandoverBranch, FieldHandoverCommit, FieldHandoverMessage, FieldExecutedBy,
 	FieldGoal, FieldContext, FieldDoD,
 	FieldTags, FieldBlockedBy, FieldBlockedReason, FieldParent, FieldRelated, FieldFollows, FieldCommits, FieldModelTier,
 	FieldOutcomeWhat, FieldOutcomeWhy, FieldOutcomeResolves,
@@ -337,12 +369,25 @@ type Ticket struct {
 	// written by a version that did not record it, which reads as "unknown"
 	// rather than as anybody.
 	UpdatedBy string
+	// AssignedBy is who set the current assignee; empty on a ticket that was
+	// never assigned by someone else, or written before it was recorded.
+	AssignedBy string
+	// HandoverBranch and HandoverCommit are where the last handover left the
+	// work. Empty when nobody has handed the ticket over.
+	HandoverBranch string
+	HandoverCommit string
+	// HandoverMessage is what the last handover said to the receiver; empty when
+	// it said nothing.
+	HandoverMessage string
 
 	// Tags are the ticket's topic labels, normalized to lowercase kebab by the
 	// write path. Read here as written: a hand-edited file may carry anything,
 	// and a reader that silently rewrote it would hide the fact rather than fix
 	// it.
 	Tags []string
+
+	// Approved holds the FieldApproved entries, "<lane> by <person>".
+	Approved []string
 
 	// Follows is the ticket whose review produced this one.
 	Follows string
@@ -421,6 +466,11 @@ type Ticket struct {
 	// this ticket does or does not need. A lane can require one, which is how a
 	// ticket skips planning or review without those lanes being removed.
 	Options []DoDItem
+
+	// AfterDoneItems are the checkboxes under an "After done" heading: what is
+	// still owed once the work is accepted. They leave the terminal lane open
+	// and keep the ticket out of the logbook until each is done or superseded.
+	AfterDoneItems []DoDItem
 
 	// Body is the markdown following the frontmatter.
 	Body string
@@ -525,11 +575,37 @@ var optionHeadings = []string{"options", "steps needed", "optionen"}
 // there — as opposed to the criteria that decide whether it worked.
 var planHeadings = []string{"plan", "steps", "vorgehen"}
 
+// afterDoneHeadings matches the section holding what is owed after
+// acceptance. HeadingIn gives such a heading to this section alone: "After
+// done steps" also holds the plan's "steps", and counted twice an open step
+// would read as an open plan.
+var afterDoneHeadings = []string{"after done", "after acceptance", "nach der abnahme", "nach abnahme"}
+
+var dashAsSpace = strings.NewReplacer("-", " ", "_", " ")
+
+// HeadingIn reports whether a lower-cased heading names the section whose
+// headings are given. A dash or an underscore reads as a space, so
+// "After-done" — the name jaira prints for the section — is that section too;
+// and a heading that names the after-done section belongs to no other.
+func HeadingIn(heading string, headings []string) bool {
+	h := dashAsSpace.Replace(heading)
+	in := func(names []string) bool {
+		for _, n := range names {
+			if strings.Contains(h, dashAsSpace.Replace(n)) {
+				return true
+			}
+		}
+		return false
+	}
+	return in(headings) && (slices.Equal(headings, afterDoneHeadings) || !in(afterDoneHeadings))
+}
+
 // DoDHeadings and PlanHeadings expose the recognised section names so a renderer
 // can tell which parts of a body it has already displayed as a checklist.
-func DoDHeadings() []string    { return dodHeadings }
-func OptionHeadings() []string { return optionHeadings }
-func PlanHeadings() []string   { return planHeadings }
+func DoDHeadings() []string       { return dodHeadings }
+func OptionHeadings() []string    { return optionHeadings }
+func PlanHeadings() []string      { return planHeadings }
+func AfterDoneHeadings() []string { return afterDoneHeadings }
 
 // ParseDoDItems extracts the checkboxes under a Definition of Done heading.
 //
@@ -547,6 +623,24 @@ func ParsePlanItems(body string) []DoDItem { return checklistUnder(body, planHea
 // ParseOptions extracts the checkboxes under an Options heading.
 func ParseOptions(body string) []DoDItem { return checklistUnder(body, optionHeadings) }
 
+// ParseAfterDoneItems extracts the checkboxes under an "After done" heading.
+func ParseAfterDoneItems(body string) []DoDItem { return checklistUnder(body, afterDoneHeadings) }
+
+// AfterDoneRefusal is why this ticket may not go into the logbook yet: its
+// after-done items neither done nor superseded, or nil when there are none.
+func (t *Ticket) AfterDoneRefusal() *AfterDoneOpenError {
+	var open []string
+	for _, it := range t.AfterDoneItems {
+		if !it.Settled() {
+			open = append(open, it.Text)
+		}
+	}
+	if len(open) == 0 {
+		return nil
+	}
+	return &AfterDoneOpenError{Handle: Handle(t.ID), Open: open}
+}
+
 func checklistUnder(body string, headings []string) []DoDItem {
 	lines := strings.Split(body, "\n")
 	inSection := false
@@ -556,12 +650,7 @@ func checklistUnder(body string, headings []string) []DoDItem {
 		if strings.HasPrefix(trimmed, "#") {
 			heading := strings.ToLower(strings.TrimLeft(trimmed, "# "))
 			inSection = false
-			for _, h := range headings {
-				if strings.Contains(heading, h) {
-					inSection = true
-					break
-				}
-			}
+			inSection = HeadingIn(heading, headings)
 			continue
 		}
 		if !inSection {
@@ -705,10 +794,12 @@ func (t *Ticket) Clone() *Ticket {
 	c.BlockedBy = slices.Clone(t.BlockedBy)
 	c.Commits = slices.Clone(t.Commits)
 	c.Tags = slices.Clone(t.Tags)
+	c.Approved = slices.Clone(t.Approved)
 	c.Related = slices.Clone(t.Related)
 	c.DoDItems = slices.Clone(t.DoDItems)
 	c.PlanItems = slices.Clone(t.PlanItems)
 	c.Options = slices.Clone(t.Options)
+	c.AfterDoneItems = slices.Clone(t.AfterDoneItems)
 	if t.doc != nil {
 		d := *t.doc
 		c.doc = &d
@@ -775,6 +866,10 @@ func decodeFields(d *Doc, f *Fields, path string) (*Ticket, error) {
 	t.Ready = str(FieldReady) == "true"
 	t.Creator = str(FieldCreator)
 	t.Assignee = str(FieldAssignee)
+	t.AssignedBy = str(FieldAssignedBy)
+	t.HandoverBranch = str(FieldHandoverBranch)
+	t.HandoverCommit = str(FieldHandoverCommit)
+	t.HandoverMessage = str(FieldHandoverMessage)
 	t.ExecutedBy = str(FieldExecutedBy)
 	t.Goal = str(FieldGoal)
 	t.Context = str(FieldContext)
@@ -800,6 +895,7 @@ func decodeFields(d *Doc, f *Fields, path string) (*Ticket, error) {
 	t.DoDItems = ParseDoDItems(t.Body)
 	t.PlanItems = ParsePlanItems(t.Body)
 	t.Options = ParseOptions(t.Body)
+	t.AfterDoneItems = ParseAfterDoneItems(t.Body)
 	t.ModelTier = str(FieldModelTier)
 	t.Question = str(FieldQuestion)
 	t.Mode = str(FieldMode)
@@ -807,6 +903,7 @@ func decodeFields(d *Doc, f *Fields, path string) (*Ticket, error) {
 	t.ClaimedBy = str(FieldClaimedBy)
 	t.BlockedBy = list(FieldBlockedBy)
 	t.Tags = list(FieldTags)
+	t.Approved = list(FieldApproved)
 	t.Related = list(FieldRelated)
 	t.Commits = list(FieldCommits)
 	t.Outcome = Outcome{
@@ -868,6 +965,7 @@ func NewDoc(fields map[string]string, lists map[string][]string, body string) *D
 			return
 		}
 		if v, ok := fields[k]; ok && v != "" {
+			v = toLF(v)
 			switch {
 			case rawLiteralFields[k]:
 				b.WriteString(k + ": " + v + "\n")
@@ -901,6 +999,7 @@ func NewDoc(fields map[string]string, lists map[string][]string, body string) *D
 	}
 
 	b.WriteString("---\n")
+	body = toLF(body)
 	if body != "" {
 		if !strings.HasPrefix(body, "\n") {
 			b.WriteString("\n")

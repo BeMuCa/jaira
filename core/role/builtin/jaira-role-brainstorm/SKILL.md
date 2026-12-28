@@ -49,14 +49,20 @@ Each resulting ticket must be able to answer, on its own:
 - **context** — what is wrong today, what triggered it, what is ruled out.
   Written for someone who was not here and reads it weeks from now: what is
   wrong first, short concrete lines with one point each, names and paths rather
-  than adjectives. If acting on it needs a question answered first, it is not
+  than adjectives — a path relative to the repository or starting with `~/`,
+  never `/home/<name>/...`. If acting on it needs a question answered first, it is not
   finished.
 - **definition of done** — checkable. "Works well" is not a criterion; "`t`
   draws the list over the board, the board stays visible, `go test ./... -race`
   green" is.
 
 A ticket you cannot give a definition of done is a ticket you have not
-understood yet. Go back to question 1.
+understood yet. Go back to question 1. If it stays open, it is an idea, not a
+task: file it with `--lane ideas`, the open question in its `--context`, on a
+board that has that lane.
+
+Size is only a guide: cut from about 800 changed lines or 8 definition-of-done
+items on, and merge pieces under 300 lines that need no acceptance of their own.
 
 ## Refuse cleanly
 

@@ -16,6 +16,10 @@ const (
 	SectionPlan
 	// SectionOptions names the steps this ticket does and does not need.
 	SectionOptions
+	// SectionAfterDone is what is still owed once the work is accepted —
+	// build an artifact, upload it, set a tag. It does not gate the move into
+	// the terminal lane, where it is open by definition; it gates the logbook.
+	SectionAfterDone
 )
 
 func (s Section) String() string {
@@ -24,6 +28,8 @@ func (s Section) String() string {
 		return "plan"
 	case SectionOptions:
 		return "options"
+	case SectionAfterDone:
+		return "after-done"
 	}
 	return "definition of done"
 }
@@ -57,6 +63,8 @@ func (s Section) headings() []string {
 		return planHeadings
 	case SectionOptions:
 		return optionHeadings
+	case SectionAfterDone:
+		return afterDoneHeadings
 	}
 	return dodHeadings
 }
@@ -190,12 +198,7 @@ func checklistLineIndexes(lines []string, sec Section) []int {
 		if strings.HasPrefix(trimmed, "#") {
 			heading := strings.ToLower(strings.TrimLeft(trimmed, "# "))
 			inSection = false
-			for _, h := range headings {
-				if strings.Contains(heading, h) {
-					inSection = true
-					break
-				}
-			}
+			inSection = HeadingIn(heading, headings)
 			continue
 		}
 		if !inSection {
@@ -228,23 +231,27 @@ func replaceMarker(line string, st State) string {
 // the end of the file is not the same thing — a checkbox only counts inside its
 // heading, and the end of the file is usually some other section.
 func AddItem(body string, sec Section, text string) (string, error) {
-	text = strings.TrimSpace(text)
+	text = strings.TrimSpace(toLF(text))
 	if text == "" {
 		return "", fmt.Errorf("an empty checklist item says nothing; give it text")
 	}
+	// Its further lines are indented, or a later paragraph would be no part of
+	// it and the next item would land in front.
+	more := strings.Split(text, "\n")
+	for i, line := range more {
+		if i > 0 && strings.TrimSpace(line) != "" && line[0] != ' ' && line[0] != '\t' {
+			more[i] = "  " + line
+		}
+	}
+	text = strings.Join(more, "\n")
 	lines := strings.Split(body, "\n")
 	idx := checklistLineIndexes(lines, sec)
 
 	// After the last existing item, so order is the order they were added.
 	if len(idx) > 0 {
-		at := idx[len(idx)-1] + 1
-		// If the last item carries a proof line, the new item must land below
-		// it. Inserting between the item and its own evidence would leave the
-		// proof sitting directly under the new checkbox instead, and it would
-		// silently reattach to the wrong claim on the next parse.
-		if at < len(lines) && isProofLine(strings.TrimSpace(lines[at])) {
-			at++
-		}
+		// Below all of it: a new item between the last one and its second line,
+		// or its proof, would take that line for its own.
+		at := itemEnd(lines, idx[len(idx)-1])
 		out := append([]string{}, lines[:at]...)
 		out = append(out, "- [ ] "+text)
 		out = append(out, lines[at:]...)
@@ -258,11 +265,10 @@ func AddItem(body string, sec Section, text string) (string, error) {
 		// lands below the section's own description rather than above it.
 		for insert < len(lines) {
 			t := strings.TrimSpace(lines[insert])
-			if t == "" || strings.HasPrefix(t, "<") {
-				insert++
-				continue
+			if t != "" && !strings.HasPrefix(t, "<") {
+				break
 			}
-			break
+			insert = hintEnd(lines, insert)
 		}
 		out := append([]string{}, lines[:insert]...)
 		out = append(out, "- [ ] "+text, "")
@@ -277,9 +283,50 @@ func AddItem(body string, sec Section, text string) (string, error) {
 		heading = "## Plan"
 	case SectionOptions:
 		heading = "## Options"
+	case SectionAfterDone:
+		heading = "## After done"
 	}
 	trimmed := strings.TrimRight(body, "\n")
 	return trimmed + "\n\n" + heading + "\n\n- [ ] " + text + "\n", nil
+}
+
+// itemEnd is the line behind the checklist item that starts at line n. As
+// markdown has it, what follows without a blank line belongs to the item, and
+// so does what is indented behind one; a heading or another list item does not.
+func itemEnd(lines []string, n int) int {
+	end := n + 1
+	for i := n + 1; i < len(lines); i++ {
+		line := strings.TrimSpace(lines[i])
+		if line == "" {
+			continue
+		}
+		_, box := parseCheckbox(line)
+		indented := lines[i][0] == ' ' || lines[i][0] == '\t'
+		bullet := strings.HasPrefix(line, "- ") || strings.HasPrefix(line, "* ") || strings.HasPrefix(line, "+ ")
+		if box || strings.HasPrefix(line, "#") || !indented && (bullet || i > end) {
+			break
+		}
+		end = i + 1
+	}
+	return end
+}
+
+// hintEnd is the line behind the <...> or <!-- --> that starts at line n; the
+// next line when nothing closes it before the section ends.
+func hintEnd(lines []string, n int) int {
+	t := strings.TrimSpace(lines[n])
+	mark := ">"
+	if strings.HasPrefix(t, "<!--") {
+		mark = "-->"
+	} else if t == "" {
+		return n + 1
+	}
+	for i := n; i < len(lines) && (i == n || !strings.HasPrefix(strings.TrimSpace(lines[i]), "#")); i++ {
+		if strings.HasSuffix(strings.TrimSpace(lines[i]), mark) {
+			return i + 1
+		}
+	}
+	return n + 1
 }
 
 func sectionHeadingLine(lines []string, sec Section) int {
@@ -289,10 +336,8 @@ func sectionHeadingLine(lines []string, sec Section) int {
 			continue
 		}
 		heading := strings.ToLower(strings.TrimLeft(trimmed, "# "))
-		for _, h := range sec.headings() {
-			if strings.Contains(heading, h) {
-				return n
-			}
+		if HeadingIn(heading, sec.headings()) {
+			return n
 		}
 	}
 	return -1

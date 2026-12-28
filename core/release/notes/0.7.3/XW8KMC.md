@@ -1,0 +1,8 @@
+- > Choose the name jaira shows for you, once per computer
+- ! Tell jaira what to call you: 'jaira', 'jaira board' and 'jaira init' ask once per computer at a terminal, and 'jaira web' on its page. git's user.name is only offered; an empty answer is asked again next time.
+- Run 'jaira whoami --set <name>' to choose or change that name at any time: it is kept in ~/.jaira/name, holds in every repository on this computer, and stands on your tickets, in the chat and in 'jaira people'; tickets written before are shown under it without being rewritten.
+- Expect the installer to ask for the name too, with the one already set in brackets; without a terminal it skips the question and says how to set it. 'jaira self upgrade' does not ask.
+- Answer 'Is that you?' when a board already has your name: yes puts this computer on that person ('jaira whoami --join'), no gives you another name on that board only ('jaira whoami --here <name>'). 'jaira whoami --set' exits 3 there and names both commands.
+- Answer 'Rename to ...?' once per board after you changed the name of the computer: yes renames you there and keeps the old name as an alias, no keeps it on that board.
+- Expect an entry like id=3f9c... beside your names in the shared people list (refs/jaira/people): a random id of this computer, kept in ~/.jaira/user-id, by which the list knows you under any git name. It holds nothing about you or the computer and proves nothing; your email is never written there.
+- Agents are never asked: with no name set, 'jaira next', 'resume' and 'claim' print one line on stderr telling the agent to ask you and to run 'jaira whoami --set <name>'; stdout and --json stay as they were. 'jaira whoami --json' gains name and name_file.

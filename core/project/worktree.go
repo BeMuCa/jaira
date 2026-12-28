@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/BeMuCa/jaira/core/gitwt"
+	"github.com/BeMuCa/jaira/core/ticket"
 )
 
 // tempDir is the system's temporary directory; a variable so a test can point
@@ -19,7 +20,7 @@ var tempDir = os.TempDir
 // entry and comes back unchanged.
 func mainCheckout(root string) string {
 	main := gitwt.MainCheckout(root)
-	if main == "" || !isBoard(main) {
+	if main == "" || !ticket.HasBoard(main) {
 		return root
 	}
 	return canonical(main)
@@ -58,7 +59,7 @@ func Trees(root string) []string {
 		return trees
 	}
 	for _, wtTop := range gitwt.Linked(top) {
-		if wt := filepath.Join(wtTop, rel); isBoard(wt) {
+		if wt := filepath.Join(wtTop, rel); ticket.HasBoard(wt) {
 			trees = append(trees, canonical(wt))
 		}
 	}

@@ -1,0 +1,6 @@
+- > New: start a worker on another computer of yours, without ssh
+- + Start a ticket on another computer of yours with `jaira worker start <id> --on <computer>`; stop it, ask how it does and answer its question with `jaira worker stop`, `ls` and `answer`, each with `--on`. They travel encrypted and signed over the board's remote.
+- + Let a computer take such starts: confirm the other's key there with `jaira people trust`, run `jaira worker allow <fingerprint>` at a terminal, set `"max-workers"` in `~/.jaira/settings.json` and leave `jaira worker listen` running. Allow only computers of your own: whoever holds one can run an agent on the other.
+- + Read in `jaira inbox` and Comms what such a worker does: started, waiting for room, in a new lane, a question, done, gone. `jaira worker watch` waits for the next of these and ends, so an agent can wait for it.
+- Look at the ticket again when a start comes back as `not what you saw`: it or its branch was changed after you read it, and nothing was started.
+- Expect `jaira worker` to show `starting` for three minutes while claude comes up in a new Herdr tab, and a second `jaira worker start` of the ticket to be refused in that time.

@@ -7,6 +7,11 @@
 #   scripts/shipped-history.sh --check
 #   scripts/shipped-history.sh > somewhere-else
 #
+# --write also adds every lane version a v* tag carried, and the working tree's
+# own, to core/shipped/lanes as <lane id>.<first 16 hex of its sha256>.md.gz:
+# 'jaira update --lanes' reads from them which version an edited lane comes
+# from. It never removes one. --check demands every tag's.
+#
 # --write replaces core/shipped/shipped.sha256 only once the whole manifest is
 # generated. Never redirect into the manifest itself: the shell empties it
 # before the script runs, and a run that then fails leaves it cut short.
@@ -30,6 +35,7 @@ if [ "$(git rev-parse --is-shallow-repository)" != false ]; then
 fi
 
 manifest=core/shipped/shipped.sha256
+archive=core/shipped/lanes
 
 # What the binary installs. The cockpit mod's tests/ folder is embedded for its
 # own tests but never written to a skills directory (core/mod/mod.go).
@@ -62,6 +68,24 @@ hashed() {
 # longer ships is never asked about.
 installed() { awk 'NR==FNR { keep[$1]=1; next } keep[$2]' <(embedded) -; }
 
+# Reads manifest lines and prints "<file in $archive>  <path>" for each lane.
+archived() {
+	awk -v dir="$archive" '$2 ~ /^core\/lane\/builtin\/.*\.md$/ {
+		id = $2; sub(/.*\//, "", id); sub(/^[0-9]+-/, "", id); sub(/\.md$/, "", id)
+		print dir "/" id "." substr($1, 1, 16) ".md.gz", $2
+	}'
+}
+
+# Prints "<blob> <path>" for every version of a file jaira installs in a tag.
+tagged() {
+	local tag
+	for tag in $(git tag -l 'v*'); do
+		# a tag without one of these directories simply lists nothing for it
+		# shellcheck disable=SC2086
+		git -c core.quotePath=false ls-tree -r "$tag" -- $sources || exit 1
+	done | awk -F'\t' '{ split($1, m, " ") } m[2] == "blob" { print m[3], $2 }' | sort -u
+}
+
 if [ "${1:-}" = --check ]; then
 	tags=$(git tag -l 'v*')
 	if [ -z "$tags" ]; then
@@ -70,17 +94,11 @@ if [ "${1:-}" = --check ]; then
 	fi
 	# Listed apart from the pipeline below: a tag git cannot read must stop the
 	# check, not leave it comparing fewer versions and passing.
-	listing=$(
-		for tag in $tags; do
-			# a tag without one of these directories simply lists nothing for it
-			# shellcheck disable=SC2086
-			git -c core.quotePath=false ls-tree -r "$tag" -- $sources || exit 1
-		done
-	)
+	listing=$(tagged)
+	carried=$(printf '%s\n' "$listing" | hashed | installed | sort -u)
 	missing=$(
-		printf '%s\n' "$listing" | awk -F'\t' '{ split($1, m, " ") } m[2] == "blob" { print m[3], $2 }' |
-			sort -u | hashed | installed | sort -u |
-			awk 'NR==FNR { have[$0]=1; next } !have[$0]' <(tr -d '\r' <"$manifest") -
+		printf '%s\n' "$carried" |
+			awk 'NR==FNR { have[$0]=1; next } NF && !have[$0]' <(tr -d '\r' <"$manifest") -
 	)
 	if [ -n "$missing" ]; then
 		n=$(printf '%s\n' "$missing" | wc -l)
@@ -88,7 +106,13 @@ if [ "${1:-}" = --check ]; then
 			"$manifest" "$n" "$missing" >&2
 		exit 1
 	fi
-	echo "shipped-history: every version in $(printf '%s\n' "$tags" | wc -l) v* tag(s) is in $manifest"
+	missing=$(printf '%s\n' "$carried" | archived | while read -r file _; do [ -e "$file" ] || printf '%s\n' "$file"; done)
+	if [ -n "$missing" ]; then
+		printf 'shipped-history: %s lacks %d lane version(s) a release tag shipped; run scripts/shipped-history.sh --write, which adds:\n%s\n' \
+			"$archive" "$(printf '%s\n' "$missing" | wc -l)" "$missing" >&2
+		exit 1
+	fi
+	echo "shipped-history: every version in $(printf '%s\n' "$tags" | wc -l) v* tag(s) is in $manifest and $archive"
 	exit 0
 fi
 
@@ -124,6 +148,22 @@ if [ "${1:-}" = --write ]; then
 	generate >"$tmp"
 	chmod 644 "$tmp"
 	mv "$tmp" "$manifest"
+	mkdir -p "$archive"
+	# hashed has read each blob before it is written here, so a blob git cannot
+	# read stops the script without leaving a file. One already there stays.
+	listing=$(tagged | grep -E ' (core/lane/builtin|lanes)/' || true)
+	printf '%s\n' "$listing" | while read -r blob path; do
+		file=$(printf '%s %s\n' "$blob" "$path" | hashed | installed | archived)
+		file=${file%% *}
+		[ -z "$file" ] || [ -e "$file" ] || git cat-file blob "$blob" | gzip -n9 >"$file"
+	done
+	# the working tree's own, whose lines generate has just put in the manifest
+	for path in core/lane/builtin/*.md; do
+		[ -e "$path" ] || continue
+		sum=$(sha256sum <"$path")
+		file=$(printf '%s  %s\n' "${sum%% *}" "$path" | archived)
+		[ -e "${file%% *}" ] || gzip -n9 <"$path" >"${file%% *}"
+	done
 	echo "shipped-history: wrote $manifest ($(grep -cv '^#' "$manifest") versions)"
 	exit 0
 fi

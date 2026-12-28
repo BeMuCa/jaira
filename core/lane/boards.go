@@ -103,6 +103,7 @@ func LoadBoard(root, name string) (*Set, error) {
 	orderIDs, _ := readIDList(filepath.Join(dir, orderFileName))
 	set := assemble(lanes, orderIDs, warnings)
 	set.Preticked, _ = readIDList(filepath.Join(dir, optionsFileName))
+	set.readNewTickets(NewTicketsPath(root, name))
 	return set, nil
 }
 

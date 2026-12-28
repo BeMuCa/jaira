@@ -1,12 +1,14 @@
 package ticket
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
 	"math"
+	"math/rand/v2"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -51,11 +53,9 @@ const (
 	// by an earlier build stays restorable.
 	legacyLogbookSubdir = "sync"
 	// SessionsSubdir and locksSubdir live under the user's home directory rather
-	// than inside the repository. tickets/, archive/ and shared/ are the parts of
-	// .jaira/ meant to be committed; lanes/ (see core/lane.ProjectLanesDir) is
-	// this machine's own scoping and stays gitignored even on a shared board
-	// (see core/board.LanesIgnoreLine); sessions and locks stay out of the
-	// repository entirely.
+	// than inside the repository, and stay out of it entirely. On a shared board
+	// .jaira/ is committed, lanes/ included; only milestones/ is not (see
+	// core/board.MilestonesIgnoreLine).
 	SessionsSubdir = "sessions"
 	locksSubdir    = "locks"
 
@@ -65,8 +65,20 @@ const (
 	// ticket count.
 	frontmatterProbe = 16 << 10
 
+	// A waiter gives up after lockTimeout without the lock changing hands, and
+	// after lockMaxWait in any case. Mutate waits for two more locks, the
+	// outbox's and the journal's, while it holds the ticket's: both waits have
+	// to end well before lockStale, or the ticket's lock is broken under it.
 	lockTimeout = 5 * time.Second
+	lockMaxWait = 10 * time.Second
 	lockStale   = 30 * time.Second
+
+	// lockYield is how long a waiter waits before newcomers stand back for it,
+	// and how long one stands back. lockMark is how long its mark counts, and
+	// lockPoll caps the pause between two looks at the lock.
+	lockYield = 100 * time.Millisecond
+	lockMark  = time.Second
+	lockPoll  = 64 * time.Millisecond
 )
 
 var (
@@ -87,6 +99,10 @@ type Store struct {
 	// worktree uses the main checkout's board (see Discover); empty otherwise. Git questions
 	// about HEAD, the branch and the diff go to WorkTree, not Root.
 	tree string
+
+	// branch answers branchRoot once per store: it asks git, and logbook
+	// readers call it many times per command. Nil where tree is empty.
+	branch func() string
 
 	// Actor is who this process writes as, recorded on every mutation as
 	// updated-by. It is a field rather than a package-level value because a
@@ -236,6 +252,12 @@ func (s *Store) recordFiled(id, path string) error {
 // ticket in one 'move --force'.
 var ErrStale = errors.New("ticket: the file on your disk is older than its ref; pull it first")
 
+// ErrLeftBehind means the ticket file on this board is a copy left behind
+// beside the ticket's filed copy: the board does not show it, so a write to it
+// would land where nobody looks and bring the card back. Removing the file is
+// the way to clean it up; restoring the filed copy brings the ticket back.
+var ErrLeftBehind = errors.New("ticket: this file is a copy left behind; the ticket is filed away")
+
 // FreshnessChecker is what a Recorder implements when it can tell a stale file
 // from a current one. It is a separate, optional interface because Record runs
 // after the write and must never veto it; this runs before.
@@ -250,11 +272,21 @@ type FreshnessChecker interface {
 // on every write; a caller that judges the ticket before writing — the gate in
 // a move — calls it first, so the refusals it reads are not the stale file's.
 func (s *Store) CheckFresh(t *Ticket) error {
+	if err := s.LeftBehind(t); err != nil {
+		return err
+	}
 	c, ok := s.Recorder.(FreshnessChecker)
 	if !ok || t == nil || t.ReadOnly {
 		return nil
 	}
 	return c.CheckFresh(t)
+}
+
+// LaneRecorder is what a Recorder implements when it wants to hear that a
+// ticket changed lanes: t as it is now on disk, and the lane it came from. It
+// is told after the write and cannot veto it.
+type LaneRecorder interface {
+	RecordLane(t *Ticket, from string)
 }
 
 func (s *Store) record(id string, content []byte) error {
@@ -277,14 +309,21 @@ func (s *Store) DuplicateIDs() []string { return s.dupIDs }
 // was cut before 'jaira share' put .jaira into git, or the board was never
 // shared - uses the board of the repository's main checkout: the worktree is a
 // second copy of that repository, and its tickets are on the main checkout's
-// board. A worktree that has a board keeps its own.
+// board. A worktree that has a board keeps its own. One whose .jaira came
+// without its tickets directory, which git leaves out when it is empty, counts
+// as having none: the main checkout holds the tickets.
+//
+// In a clone the same directory without tickets is the board itself. The
+// missing directory is not made here, where it would turn a worktree into a
+// board of its own by reading it: Paths does without, and a write makes it.
 func Discover(dir string) (*Store, error) {
 	abs, err := filepath.Abs(dir)
 	if err != nil {
 		return nil, err
 	}
-	if root, ok := boardAbove(abs); ok {
-		return &Store{Root: root}, nil
+	own, found := boardAbove(abs)
+	if found && hasTickets(own) {
+		return &Store{Root: own}, nil
 	}
 	if main := gitwt.MainCheckout(abs); main != "" {
 		// Only a board inside the main checkout: one above the repository is
@@ -300,10 +339,41 @@ func Discover(dir string) (*Store, error) {
 			if err != nil {
 				return nil, err
 			}
-			return &Store{Root: root, tree: filepath.Join(abs, rel)}, nil
+			st := &Store{Root: root, tree: filepath.Join(abs, rel)}
+			st.branch = sync.OnceValue(st.findBranchRoot)
+			return st, nil
 		}
 	}
+	if found {
+		return &Store{Root: own}, nil
+	}
 	return nil, ErrNoStore
+}
+
+// MergeDriverName is the git merge driver identifier. It appears in both
+// .gitattributes (committed, travels with a clone) and .git/config (local, does
+// not), which is why registration has to happen on the machine.
+const MergeDriverName = "jaira"
+
+// Shared reports whether root holds the .jaira/.gitattributes that 'jaira
+// share' writes and a clone brings along.
+func Shared(root string) bool {
+	b, err := os.ReadFile(filepath.Join(root, DirName, ".gitattributes"))
+	return err == nil && strings.Contains(string(b), "merge="+MergeDriverName)
+}
+
+// HasBoard reports whether dir itself holds a board: a tickets directory, or
+// the mark of a shared board cloned without one. A directory merely named
+// .jaira is not enough: the user's global config lives at ~/.jaira, lanes
+// included, and matching on the name alone would make the home directory look
+// like a board to anything run underneath it.
+func HasBoard(dir string) bool {
+	return hasTickets(dir) || Shared(dir)
+}
+
+func hasTickets(dir string) bool {
+	fi, err := os.Stat(filepath.Join(dir, DirName, TicketsSubdir))
+	return err == nil && fi.IsDir()
 }
 
 // WorkTree is the working tree git is asked about - its HEAD, its branch, its
@@ -320,12 +390,7 @@ func (s *Store) WorkTree() string {
 // boardAbove is the nearest directory at or above abs that holds a board.
 func boardAbove(abs string) (string, bool) {
 	for {
-		// A board is identified by its tickets directory, not merely by a
-		// directory named .jaira. The user's global config lives at ~/.jaira, so
-		// matching on the name alone would make the home directory look like a
-		// board to anything run underneath it.
-		candidate := filepath.Join(abs, DirName, TicketsSubdir)
-		if fi, err := os.Stat(candidate); err == nil && fi.IsDir() {
+		if HasBoard(abs) {
 			return abs, true
 		}
 		parent := filepath.Dir(abs)
@@ -358,7 +423,44 @@ func (s *Store) SharedDir() string { return filepath.Join(s.dir(), SharedSubdir)
 
 // LogbookDir is where tickets taken off the board with their commits stamped
 // live, grouped into dated per-person folders.
-func (s *Store) LogbookDir() string { return filepath.Join(s.dir(), LogbookSubdir) }
+func (s *Store) LogbookDir() string { return filepath.Join(s.branchRoot(), DirName, LogbookSubdir) }
+
+// branchRoot is where board files that ride with a branch are written: the
+// worktree a command runs in when that worktree carries .jaira in git, Root
+// otherwise.
+//
+// A shared board's tickets travel on their refs, so its tickets directory is
+// often empty and git leaves it out of a worktree; Discover then falls back to
+// the main checkout's board, which keeps the tickets and the milestones. A
+// logbook file is committed, though, and belongs on the branch the command runs
+// on - written to the main checkout, the ticket's branch never carries it. A
+// private board is excluded from git and leaves no .jaira in a worktree: there
+// the logbook stays on Root, where it outlives the worktree. So does a board
+// git ignores although a worktree still carries its .jaira - one made private
+// with 'share --undo' and not yet removed from the index: a file written there
+// never reaches the branch, and 'git worktree remove' deletes it.
+func (s *Store) branchRoot() string {
+	if s.branch == nil {
+		return s.Root
+	}
+	return s.branch()
+}
+
+func (s *Store) findBranchRoot() string {
+	if fi, err := os.Stat(filepath.Join(s.tree, DirName)); err != nil || !fi.IsDir() {
+		return s.Root
+	}
+	// check-ignore exits 1 when nothing ignores the path; 0 (ignored) and
+	// every failure keep the file on Root, which outlives the worktree.
+	// --no-index: a board still in the index is otherwise never reported,
+	// although every new file written into it is ignored.
+	err := exec.Command("git", "-C", s.tree, "check-ignore", "-q", "--no-index", DirName+"/"+LogbookSubdir+"/").Run()
+	var exit *exec.ExitError
+	if errors.As(err, &exit) && exit.ExitCode() == 1 {
+		return s.tree
+	}
+	return s.Root
+}
 
 // MilestonesDir is where the board's milestone files live.
 func (s *Store) MilestonesDir() string { return filepath.Join(s.dir(), MilestonesSubdir) }
@@ -451,7 +553,10 @@ func StampRejection(t *Ticket, kind, why, by, duplicateOf string, now time.Time)
 	// One line, however it was typed: the archive listing prints the reason
 	// indented under its file, and a second line would read as an entry of
 	// its own.
-	why = strings.Join(strings.Fields(why), " ")
+	//
+	// The home directory is hidden here and not only in Mutate: a rejection on
+	// the ref never passes the store.
+	why = HideHomeIn(strings.Join(strings.Fields(why), " "))
 	if duplicateOf != "" {
 		kind = RejectDuplicate
 	}
@@ -504,6 +609,10 @@ func (s *Store) Delete(id string) (string, error) {
 	if err := onlyOnRef(t); err != nil {
 		return "", err
 	}
+	// The ref goes with the file, and with it whatever is on it by now.
+	if err := s.CheckFresh(t); err != nil {
+		return "", err
+	}
 	real, err := filepath.EvalSymlinks(t.Path)
 	if err != nil {
 		real = t.Path
@@ -515,6 +624,18 @@ func (s *Store) Delete(id string) (string, error) {
 		os.Remove(t.Path)
 	}
 	return t.Path, s.recordDelete(t.ID)
+}
+
+// AfterDoneOpenError refuses filing a ticket whose after-done checklist still
+// has open items: what was promised after acceptance is not yet kept.
+type AfterDoneOpenError struct {
+	Handle string
+	Open   []string
+}
+
+func (e *AfterDoneOpenError) Error() string {
+	return fmt.Sprintf("%s still owes %d after-done step(s): %s — tick each with 'jaira dod %s <n> --after-done --done', or hand it off with --superseded --proof \"<who has it now>\"",
+		e.Handle, len(e.Open), strings.Join(e.Open, "; "), e.Handle)
 }
 
 // Logbook moves a ticket out of the board and into a dated logbook folder,
@@ -535,6 +656,12 @@ func (s *Store) Logbook(id, folder string) (string, error) {
 	// file away the old ticket over the current one.
 	if err := s.CheckFresh(t); err != nil {
 		return "", err
+	}
+	// Checked here, where every way off the board passes — logbook <id>,
+	// logbook --all, a doorway lane, a lane cap — so none of them can file
+	// away a ticket that still owes something after acceptance.
+	if owes := t.AfterDoneRefusal(); owes != nil {
+		return "", owes
 	}
 	dir := filepath.Join(s.LogbookDir(), filepath.Base(folder))
 	if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -595,7 +722,7 @@ func (s *Store) LogbookMilestone(file, folder string) (string, error) {
 func (s *Store) logbookFolders() ([]string, error) {
 	var out []string
 	for _, sub := range []string{LogbookSubdir, legacyLogbookSubdir} {
-		root := filepath.Join(s.dir(), sub)
+		root := filepath.Join(s.branchRoot(), DirName, sub)
 		entries, err := os.ReadDir(root)
 		if err != nil {
 			if os.IsNotExist(err) {
@@ -640,7 +767,7 @@ func (s *Store) FiledMilestone(match func(base string) bool) (where, file string
 		if file == "" {
 			continue
 		}
-		if rel, err := filepath.Rel(s.Root, dir); err == nil {
+		if rel, err := filepath.Rel(s.branchRoot(), dir); err == nil {
 			return rel, file, true
 		}
 		return dir, file, true
@@ -935,11 +1062,34 @@ func (s *Store) StateDir() string { return s.stateDir() }
 //
 // Keyed by working tree rather than by repository: two clones of the same project
 // are two separate sets of in-flight work, and a session focused on one has
-// nothing to say about the other.
+// nothing to say about the other. The key is the resolved path: under two
+// spellings one tree had two outboxes, and a write refused in the one went out
+// from the other, over the write that had won.
 func (s *Store) stateDir() string {
 	home, ok := s.stateHome()
 	if !ok {
 		return home
+	}
+	return filepath.Join(home, "state", stateKey(s.RealRoot()))
+}
+
+// RealRoot is Root with its symlinks resolved: the one name a working tree has
+// however it was entered. A tree that cannot be resolved, because it has been
+// removed, keeps the name it is known by.
+func (s *Store) RealRoot() string {
+	if real, err := filepath.EvalSymlinks(s.Root); err == nil {
+		return real
+	}
+	return s.Root
+}
+
+// OldStateDir is where an older build kept this tree's state when it was entered
+// through a symlink: that build keyed the directory by the path as spelled. It is
+// "" when Root is spelled without one. outbox.Adopt takes over what lies there.
+func (s *Store) OldStateDir() string {
+	home, ok := s.stateHome()
+	if !ok || s.RealRoot() == s.Root {
+		return ""
 	}
 	return filepath.Join(home, "state", stateKey(s.Root))
 }
@@ -961,14 +1111,14 @@ func (s *Store) RepoStateDir() string {
 	if !ok {
 		return home
 	}
-	common := commonGitDir(s.Root)
+	common := CommonGitDir(s.Root)
 	if common == "" {
 		return s.stateDir()
 	}
 	return filepath.Join(home, "repo", stateKey(common))
 }
 
-// commonGitDir is the .git directory every working tree of one clone shares, as
+// CommonGitDir is the .git directory every working tree of one clone shares, as
 // an absolute path, or "" when this is not a repository or git is missing.
 //
 // Asked of git rather than read off the disk: a worktree's .git is a file
@@ -978,7 +1128,7 @@ func (s *Store) RepoStateDir() string {
 //
 // Shelled out from this package rather than through core/gitrepo, which
 // already imports this one.
-func commonGitDir(root string) string {
+func CommonGitDir(root string) string {
 	if _, err := exec.LookPath("git"); err != nil {
 		return ""
 	}
@@ -1009,6 +1159,16 @@ func (s *Store) stateHome() (home string, ok bool) {
 		return filepath.Join(s.dir(), "state"), false
 	}
 	return filepath.Join(h, DirName), true
+}
+
+// UserDir is jaira's per-user directory, $JAIRA_HOME or ~/.jaira. ok is false
+// without a home directory; what must stay on this machine has no place then.
+func (s *Store) UserDir() (dir string, ok bool) {
+	dir, ok = s.stateHome()
+	if !ok {
+		return "", false
+	}
+	return dir, true
 }
 
 // stateKey names a directory after a path: readable enough to recognise, hashed
@@ -1046,11 +1206,15 @@ func (s *Store) Init() (created bool, err error) {
 }
 
 // Paths lists ticket files in deterministic order. ULID filenames sort
-// lexicographically by creation time, so this is chronological for free.
+// lexicographically by creation time, so this is chronological for free. A
+// shared board without a tickets directory has none (see HasBoard).
 func (s *Store) Paths() ([]string, error) {
 	entries, err := os.ReadDir(s.TicketsDir())
 	if err != nil {
 		if os.IsNotExist(err) {
+			if Shared(s.Root) {
+				return nil, nil
+			}
 			return nil, ErrNoStore
 		}
 		return nil, err
@@ -1090,7 +1254,9 @@ func (s *Store) List() ([]*Ticket, error) {
 	if _, err := s.idIndex(); err == nil {
 		problems = append(problems, s.dupIDs...)
 	}
-	problems = append(problems, s.offBoardDuplicates(out)...)
+	dupes, leftovers := s.offBoardDuplicates(out)
+	problems = append(problems, dupes...)
+	out = slices.DeleteFunc(out, func(t *Ticket) bool { return leftovers[t.Path] })
 	s.newest(out)
 	// And then whatever the board can see without having a file for it. Added
 	// here rather than by each caller: list, next, the board and the task
@@ -1139,18 +1305,50 @@ func (s *Store) List() ([]*Ticket, error) {
 // within tickets/. Nothing here moves a file: which of the two copies is right
 // is a question for the person, and a tool that guessed would sometimes reopen
 // finished work.
-func (s *Store) offBoardDuplicates(onBoard []*Ticket) []string {
+//
+// One case needs no person: a board copy no newer than the filed one is a copy
+// left behind — pulled into this checkout before the ticket was filed
+// elsewhere, then the filing arrived with a merge (8PSE04). Those come back as
+// leftovers, keyed by path and unreported, for the caller to leave off the
+// board; only a board copy written after the filing is a question. Each board
+// file is judged by itself: one behind any filing of its ticket is left
+// behind, whatever other copies there are.
+func (s *Store) offBoardDuplicates(onBoard []*Ticket) (problems []string, leftovers map[string]bool) {
 	if len(onBoard) == 0 {
-		return nil
+		return nil, nil
 	}
-	here := make(map[string]string, len(onBoard))
+	filed := s.filedCopies()
 	for _, t := range onBoard {
-		if t.ReadOnly {
-			continue // no file here; there is nothing to be a duplicate of
+		if t.ReadOnly || len(filed[t.ID]) == 0 {
+			continue // no file here, or nothing filed: there is nothing to be a duplicate of
 		}
-		here[t.ID] = filepath.Base(t.Path)
+		if slices.ContainsFunc(filed[t.ID], func(f string) bool { return leftBehind(t, f) }) {
+			if leftovers == nil {
+				leftovers = map[string]bool{}
+			}
+			leftovers[t.Path] = true
+			continue
+		}
+		for _, f := range filed[t.ID] {
+			problems = append(problems, fmt.Sprintf(
+				"%s is on the board as %s and also filed away in %s — one of the two has to go, and only you can say which",
+				Handle(t.ID), filepath.Base(t.Path), filedPlace(f)))
+		}
 	}
-	var problems []string
+	sort.Strings(problems)
+	return problems, leftovers
+}
+
+// filedPlace names a filed ticket file by its last three path elements —
+// logbook/<folder>/<file> or .jaira/archive/<file> — as the warnings say it.
+func filedPlace(f string) string {
+	return filepath.Join(filepath.Base(filepath.Dir(filepath.Dir(f))), filepath.Base(filepath.Dir(f)), filepath.Base(f))
+}
+
+// filedCopies maps each ticket id filed away here to every file holding it —
+// a ticket can be filed more than once, and each filing counts.
+func (s *Store) filedCopies() map[string][]string {
+	out := map[string][]string{}
 	for _, dir := range s.filedAwayDirs() {
 		entries, err := os.ReadDir(dir)
 		if err != nil {
@@ -1160,19 +1358,111 @@ func (s *Store) offBoardDuplicates(onBoard []*Ticket) []string {
 			if e.IsDir() || !strings.HasSuffix(e.Name(), ".md") {
 				continue
 			}
-			id := IDFromFilename(e.Name())
-			if id == "" {
-				continue
-			}
-			if base, ok := here[id]; ok {
-				problems = append(problems, fmt.Sprintf(
-					"%s is on the board as %s and also filed away in %s — one of the two has to go, and only you can say which",
-					Handle(id), base, filepath.Join(filepath.Base(filepath.Dir(dir)), filepath.Base(dir), e.Name())))
+			if id := IDFromFilename(e.Name()); id != "" {
+				out[id] = append(out[id], filepath.Join(dir, e.Name()))
 			}
 		}
 	}
-	sort.Strings(problems)
-	return problems
+	return out
+}
+
+// LeftBehind refuses t, read from the board with Load, when its file is a copy
+// left behind beside its filed copy (ErrLeftBehind), and is nil otherwise.
+// Every write meets it through CheckFresh; a command that judges a ticket's
+// lane before it writes asks it first, or it judges a copy the board does not
+// show.
+func (s *Store) LeftBehind(t *Ticket) error {
+	filed, ok := s.leftBehindAt(t)
+	if !ok {
+		return nil
+	}
+	// Removing the copy is a plain rm, not 'jaira delete': that also takes
+	// the ticket's ref down, which a filed ticket keeps until it lands.
+	return fmt.Errorf("%s: %w in %s — remove %s by hand; to work on the ticket again, then 'jaira restore %s'",
+		Handle(t.ID), ErrLeftBehind, filepath.Dir(filedPlace(filed)), t.Path, filepath.Base(filed))
+}
+
+// leftBehindAt reports the filed copy t's board file is left behind, if it is
+// one: List leaves such a file off the board, show reads the filed copy, and
+// a write to it is refused.
+func (s *Store) leftBehindAt(t *Ticket) (string, bool) {
+	if t == nil || t.ReadOnly || t.Path == "" {
+		return "", false
+	}
+	for _, f := range s.filedCopies()[t.ID] {
+		if leftBehind(t, f) {
+			return f, true
+		}
+	}
+	return "", false
+}
+
+// leftBehind reports whether the board file board was read from is a stale
+// copy of the ticket filed away at filed: its updated-at is earlier, or the
+// same with the same bytes (line endings aside) or with bytes the filed file held earlier in
+// git — a commit can change a filed ticket without restamping it, as PWAF22's
+// did. A missing stamp on either side proves nothing, and nothing is decided
+// then.
+func leftBehind(board *Ticket, filed string) bool {
+	f, err := LoadHeader(filed)
+	if err != nil {
+		return false
+	}
+	if board.UpdatedAt.IsZero() || f.UpdatedAt.IsZero() {
+		return false
+	}
+	if !board.UpdatedAt.Equal(f.UpdatedAt) {
+		return board.UpdatedAt.Before(f.UpdatedAt)
+	}
+	braw, err := os.ReadFile(board.Path)
+	if err != nil {
+		return false
+	}
+	fraw, err := os.ReadFile(filed)
+	if err != nil {
+		return false
+	}
+	lf := bytes.ReplaceAll(braw, []byte("\r\n"), []byte("\n"))
+	if bytes.Equal(lf, bytes.ReplaceAll(fraw, []byte("\r\n"), []byte("\n"))) {
+		return true
+	}
+	b32, f32 := sha256.Sum256(braw), sha256.Sum256(fraw)
+	key := filed + "\x00" + string(b32[:]) + string(f32[:])
+	if v, ok := heldCache.Load(key); ok {
+		return v.(bool)
+	}
+	v := heldBefore(filed, lf) || (len(lf) != len(braw) && heldBefore(filed, braw))
+	heldCache.Store(key, v)
+	return v
+}
+
+// heldCache remembers heldBefore's answer per filed path and pair of contents:
+// List runs on the board's two-second refresh, and asking git twice per tied
+// copy on every refresh is a cost nobody sees the reason for.
+var heldCache sync.Map
+
+// heldBefore reports whether content is a state the committed file at path
+// has held, following it across the rename that filed it. False when git
+// cannot answer.
+func heldBefore(path string, content []byte) bool {
+	dir := filepath.Dir(path)
+	hash := exec.Command("git", "-C", dir, "hash-object", "--stdin")
+	hash.Stdin = bytes.NewReader(content)
+	out, err := hash.Output()
+	want := strings.TrimSpace(string(out))
+	if err != nil || want == "" {
+		return false
+	}
+	out, err = exec.Command("git", "-C", dir, "log", "--follow", "--format=", "--raw", "--no-abbrev", "--", filepath.Base(path)).Output()
+	if err != nil {
+		return false
+	}
+	for _, line := range strings.Split(string(out), "\n") {
+		if slices.Contains(strings.Fields(line), want) {
+			return true
+		}
+	}
+	return false
 }
 
 // RejectedOffBoard returns the rejected tickets the last List left off the
@@ -1199,19 +1489,8 @@ func (s *Store) RejectedOffBoard() []*Ticket {
 // finished ticket has arrived anywhere everybody can see it.
 func (s *Store) FiledAwayIDs() map[string]string {
 	out := map[string]string{}
-	for _, dir := range s.filedAwayDirs() {
-		entries, err := os.ReadDir(dir)
-		if err != nil {
-			continue
-		}
-		for _, e := range entries {
-			if e.IsDir() || !strings.HasSuffix(e.Name(), ".md") {
-				continue
-			}
-			if id := IDFromFilename(e.Name()); id != "" {
-				out[id] = filepath.Join(dir, e.Name())
-			}
-		}
+	for id, paths := range s.filedCopies() {
+		out[id] = paths[len(paths)-1]
 	}
 	return out
 }
@@ -1226,10 +1505,20 @@ func (s *Store) filedAwayDirs() []string {
 }
 
 // PartialError reports tickets that could not be read while others succeeded.
-type PartialError struct{ Problems []string }
+// What says what happened to them where that is not reading — a sweep into
+// the logbook leaves tickets on the board for reasons of its own; empty means
+// "could not be read".
+type PartialError struct {
+	Problems []string
+	What     string
+}
 
 func (e *PartialError) Error() string {
-	return fmt.Sprintf("%d ticket(s) could not be read: %s", len(e.Problems), strings.Join(e.Problems, "; "))
+	what := e.What
+	if what == "" {
+		what = "could not be read"
+	}
+	return fmt.Sprintf("%d ticket(s) %s: %s", len(e.Problems), what, strings.Join(e.Problems, "; "))
 }
 
 // readHeader parses a ticket's frontmatter, reading only as much of the file as
@@ -1409,15 +1698,23 @@ func LoadHeader(path string) (*Ticket, error) {
 // it lives rather than implying it is still on the board.
 func (s *Store) LoadAnywhere(idOrPrefix string) (*Ticket, string, error) {
 	t, err := s.Load(idOrPrefix)
-	if err == nil {
-		return t, t.Path, nil
-	}
-	if !errors.Is(err, ErrNotFound) {
+	var path string
+	switch {
+	case err == nil:
+		// A board file left behind beside its filed copy is not the ticket:
+		// List leaves it off the board, and the filed one is what is shown.
+		filed, ok := s.leftBehindAt(t)
+		if !ok {
+			return t, t.Path, nil
+		}
+		path = filed
+	case !errors.Is(err, ErrNotFound):
 		return nil, "", err
-	}
-	path, ok := s.filedPath(idOrPrefix)
-	if !ok {
-		return nil, "", err
+	default:
+		var ok bool
+		if path, ok = s.filedPath(idOrPrefix); !ok {
+			return nil, "", err
+		}
 	}
 	raw, rerr := os.ReadFile(path)
 	if rerr != nil {
@@ -1584,11 +1881,19 @@ func (s *Store) Create(fields map[string]string, lists map[string][]string, body
 	if id == "" {
 		return nil, errors.New("ticket: cannot create without an id")
 	}
-	path := filepath.Join(s.TicketsDir(), Filename(id, fields[FieldTitle]))
+	// The title names the file, so the home directory leaves it here as well.
+	path := filepath.Join(s.TicketsDir(), Filename(id, HideHomeIn(fields[FieldTitle])))
 	if _, err := os.Stat(path); err == nil {
 		return nil, fmt.Errorf("ticket: %s already exists", filepath.Base(path))
 	}
+	// Handing a new ticket to someone else is an assignment by its creator.
+	if a := fields[FieldAssignee]; a != "" && a != fields[FieldCreator] && fields[FieldCreator] != "" {
+		fields[FieldAssignedBy] = fields[FieldCreator]
+	}
 	d := NewDoc(fields, lists, body)
+	if err := hideHome(nil, d); err != nil {
+		return nil, err
+	}
 	if err := WriteAtomic(path, d.Bytes()); err != nil {
 		return nil, err
 	}
@@ -1619,7 +1924,7 @@ func (s *Store) Mutate(idOrPrefix string, fn func(*Ticket) error) (*Ticket, erro
 	}
 	id := IDFromFilename(filepath.Base(path))
 
-	unlock, err := s.lock(id)
+	unlock, err := s.LockTicket(id)
 	if err != nil {
 		return nil, err
 	}
@@ -1644,7 +1949,35 @@ func (s *Store) Mutate(idOrPrefix string, fn func(*Ticket) error) (*Ticket, erro
 	if err := s.CheckFresh(t); err != nil {
 		return nil, err
 	}
+	from := t.Status
+	before, _, _ := t.doc.Scalar(FieldAssignee)
 	if err := fn(t); err != nil {
+		return nil, err
+	}
+	// A change of assignee that wrote no handover fields ends the ones the last
+	// handover left: the note was for the previous assignee, and the branch and
+	// commit are where that assignee left the work. A fn that writes one keeps
+	// it: 'jaira take' (internal/cli/handover.go) writes branch and commit back,
+	// because the taker continues the work where it was left.
+	after, _, _ := t.doc.Scalar(FieldAssignee)
+	if after != before {
+		for _, f := range []string{FieldHandoverMessage, FieldHandoverBranch, FieldHandoverCommit} {
+			if t.doc.Written(f) {
+				continue
+			}
+			if err := t.doc.Remove(f); err != nil {
+				return nil, err
+			}
+		}
+	}
+	// A name newly put in the assignee is recorded with who put it there, so
+	// the receiver reads "from -> to" and not just "to".
+	if after != before && after != "" && s.Actor != "" {
+		if err := t.doc.SetScalar(FieldAssignedBy, s.Actor); err != nil {
+			return nil, err
+		}
+	}
+	if err := hideHome(raw, t.doc); err != nil {
 		return nil, err
 	}
 	if err := Touch(t.doc, time.Now()); err != nil {
@@ -1664,6 +1997,9 @@ func (s *Store) Mutate(idOrPrefix string, fn func(*Ticket) error) (*Ticket, erro
 	// bytes are then exactly the bytes a reader of this repository sees, and no
 	// second mutation can slip between the write and the record and queue an
 	// older state on top of a newer one.
+	if r, ok := s.Recorder.(LaneRecorder); ok && out.Status != from {
+		r.RecordLane(out, from)
+	}
 	return out, s.record(id, t.doc.Bytes())
 }
 
@@ -1679,6 +2015,36 @@ func (s *Store) lock(id string) (func(), error) {
 		return nil, fmt.Errorf("ticket: timed out waiting for lock on %s", id)
 	}
 	return unlock, err
+}
+
+// LockTicket takes the lock a ticket is written under: this working tree's, which
+// an older jaira knows as well, and then the clone's. A write is checked against
+// the ticket's newest state, made, and put on the local ref every tree reads;
+// with a lock per tree two of them would both pass the check on the same state.
+func (s *Store) LockTicket(id string) (func(), error) {
+	unlock, err := s.lock(id)
+	if err != nil {
+		return nil, err
+	}
+	dir := s.RepoStateDir()
+	if dir == s.stateDir() {
+		return unlock, nil
+	}
+	unlockAll, err := LockIn(dir, id)
+	if err != nil {
+		unlock()
+		return nil, err
+	}
+	return func() { unlockAll(); unlock() }, nil
+}
+
+// LockIn takes a ticket's lock in the state directory dir.
+func LockIn(dir, id string) (func(), error) {
+	dir = filepath.Join(dir, locksSubdir)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return nil, err
+	}
+	return LockFile(filepath.Join(dir, id+".lock"))
 }
 
 // errLockTimeout is lockFile's answer when the lock stayed taken; each caller
@@ -1698,16 +2064,46 @@ func LockFile(path string) (func(), error) {
 	return unlock, err
 }
 
+// lockFile does not queue its waiters, but none starves: one that has waited
+// lockYield leaves a mark at <path>.wait, and whoever comes while the mark is
+// fresh, the last holder included, waits that long before its first try.
+// From there every waiter has the same chance at each release. The mark is only
+// a request: the lock file alone excludes, so a jaira that does not know the
+// mark is still excluded, and a mark whose waiter died costs one lockYield.
+//
+// A waiter looks with a stat and creates only when there is no lock file. On a
+// busy Windows a create takes seconds, the failing one too, and forty waiters
+// asking that way held up the holder's own write (5NG4KM).
 func lockFile(path string) (func(), error) {
-	deadline := time.Now().Add(lockTimeout)
+	start := time.Now()
+	mark, marked := path+".wait", false
+	defer func() {
+		if marked {
+			os.Remove(mark)
+		}
+	}()
+	if markFresh(mark) {
+		time.Sleep(lockYield)
+	}
+	progress := time.Now() // when the lock was last seen to change hands
+	var holder time.Time
 	backoff := 2 * time.Millisecond
 
 	for {
-		f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+		fi, err := os.Lstat(path)
 		if err == nil {
-			fmt.Fprintf(f, "%d\n", os.Getpid())
-			f.Close()
-			return func() { os.Remove(path) }, nil
+			err = os.ErrExist
+			if !fi.ModTime().Equal(holder) {
+				holder, progress = fi.ModTime(), time.Now()
+			}
+		} else {
+			var f *os.File
+			f, err = os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+			if err == nil {
+				fmt.Fprintf(f, "%d\n", os.Getpid())
+				f.Close()
+				return func() { os.Remove(path) }, nil
+			}
 		}
 		// On Windows a lock file the previous holder has just removed stays
 		// "delete pending" until every handle on it is closed, and creating it
@@ -1721,17 +2117,40 @@ func lockFile(path string) (func(), error) {
 		if breakStale(path) {
 			continue
 		}
-		if time.Now().After(deadline) {
+		waited := time.Since(start)
+		if time.Since(progress) > lockTimeout || waited > lockMaxWait {
 			if !os.IsExist(err) {
 				return nil, err
 			}
 			return nil, errLockTimeout
 		}
-		time.Sleep(backoff)
-		if backoff < 100*time.Millisecond {
-			backoff *= 2
+		if waited >= lockYield && !markFresh(mark) {
+			marked = setMark(mark) || marked
 		}
+		// Random, so that no waiter keeps missing the same gap.
+		time.Sleep(backoff/2 + rand.N(backoff))
+		backoff = min(2*backoff, lockPoll)
 	}
+}
+
+// setMark makes a new file with O_EXCL, like the lock: writing to the name would
+// follow a symlink a repository has put there. It reports whether the mark is
+// this waiter's; another one may be setting it at the same moment.
+func setMark(mark string) bool {
+	os.Remove(mark)
+	f, err := os.OpenFile(mark, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+	if err != nil {
+		return false
+	}
+	f.Close()
+	return true
+}
+
+// markFresh reports whether a waiter has set the mark within lockMark. One from
+// the future, the clock was set back, does not count for longer than that.
+func markFresh(mark string) bool {
+	fi, err := os.Lstat(mark)
+	return err == nil && time.Since(fi.ModTime()).Abs() < lockMark
 }
 
 // breakStale removes the lock file at path when its holder has died - it is
@@ -1781,7 +2200,14 @@ func (s *Store) Lock(name string) (func(), error) { return s.lock(name) }
 // Exported because the ticket files are not the only thing in .jaira that two
 // sessions write at once: the tag registry (core/tag) needs the same guarantee,
 // and a second copy of this dance is a second place for it to be subtly wrong.
-func WriteAtomic(path string, data []byte) error {
+func WriteAtomic(path string, data []byte) error { return writeAtomic(path, data, 0o644) }
+
+// WriteAtomicPrivate is WriteAtomic for a file only its owner may read: a key,
+// or what people wrote to each other. It is never readable by others, not even
+// between the write and the rename.
+func WriteAtomicPrivate(path string, data []byte) error { return writeAtomic(path, data, 0o600) }
+
+func writeAtomic(path string, data []byte, mode os.FileMode) error {
 	// Follow a symlink to its target before writing. The tmp-file-plus-rename
 	// dance is what makes a write atomic, but rename replaces the link itself —
 	// so a symlinked ticket would quietly fork into two diverging files, the link
@@ -1809,7 +2235,7 @@ func WriteAtomic(path string, data []byte) error {
 	if err := tmp.Close(); err != nil {
 		return err
 	}
-	if err := os.Chmod(tmpName, 0o644); err != nil {
+	if err := os.Chmod(tmpName, mode); err != nil {
 		return err
 	}
 	return renameOver(tmpName, path)

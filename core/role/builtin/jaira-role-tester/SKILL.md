@@ -28,12 +28,41 @@ In this order, stopping at the first hit:
 A suite often needs one-time setup (a test database, a browser binary,
 `test:env`-shaped tasks). If the docs name one, run it once in this worktree.
 
+Run the whole suite as `jaira queue run --as suite <command>` (`--as browser`
+for a browser run), in the background: it starts when the machine has room,
+over all repositories; output and exit code stay the command's. It says at
+which place it waits and about how long: leave it there and report only with
+its result, never with tests left out. A few single tests are small: `jaira
+queue run <command>` without `--as`.
+
 Two hits with no way to choose, or none at all: report that, name what you
 looked at, and stop. A guessed command that half-runs reads as a real result.
+
+**On a jaira board, how much you run is the board's choice** — `tests_rule` in
+`jaira roles list --json`. Under `tests: affected`, with a ticket and no target,
+run only the tests that cover what the ticket changes and the commands the rule
+names, say `whole suite: not run`, and leave a "tests pass" item open. Asked for
+the whole suite by name, run it: that is the one run before acceptance.
 
 **Do not run what needs a live service or a paid API** — files matching
 `e2e_*`, `eval_*`, `*integration*`, anything the docs call a manual harness —
 unless you were asked for it by name. Say which ones you skipped.
+
+## Probes and test builds
+
+Probe repositories, copies of the sources and test builds are yours to clear
+away: nobody else knows they are finished, and on 2026-12-26 such leftovers
+had filled a server's `/tmp` and made tests of every project fail with "no
+space left on device".
+
+- Small ones go into your scratchpad directory. More than about 100 MB — a
+  build, a clone with its dependencies — does not go under `/tmp` where that is
+  a RAM disk (`df /tmp` names `tmpfs`): make a folder of your own with
+  `mkdir -p ~/.cache/jaira-probes && mktemp -d ~/.cache/jaira-probes/<ID>.XXXXXX`
+  and point `TMPDIR` there for that command. Another agent on the same ticket
+  has its own.
+- Before you report, delete every one you made, by its path, and stop what you
+  started in it. Only your own: a folder you did not make stays.
 
 ## Report
 
@@ -48,8 +77,11 @@ diff for a red suite it inherited costs someone an afternoon:
 
 ```bash
 base=$(git merge-base HEAD origin/HEAD)
-git worktree add /tmp/base-check "$base"
-# run only the failing tests there, then remove the worktree
+mkdir -p ~/.cache/jaira-probes
+check=$(mktemp -d ~/.cache/jaira-probes/base-check.XXXXXX)
+git worktree add --detach "$check" "$base"
+# run only the failing tests there, then
+git worktree remove --force "$check"
 ```
 
 Say which failures are inherited. When the suite has a known non-zero baseline

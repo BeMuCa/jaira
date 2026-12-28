@@ -1,0 +1,1 @@
+- Read `jaira worker ls` without second-guessing it after a quick restart: a worker stopped and started again within the same second is listed once, as the one that runs.

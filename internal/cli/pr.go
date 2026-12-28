@@ -19,13 +19,9 @@ import (
 // prRun and prLook are how 'jaira pr' reaches git, gh and glab; tests swap
 // them for fakes. prSleep is the watch's pause between two reads.
 var (
-	prRun pr.Run = func(dir, name string, args ...string) ([]byte, error) {
-		c := exec.Command(name, args...)
-		c.Dir = dir
-		return c.Output()
-	}
-	prLook  = exec.LookPath
-	prSleep = time.Sleep
+	prRun   pr.Run = pr.Exec
+	prLook         = exec.LookPath
+	prSleep        = time.Sleep
 )
 
 // minEvery keeps a watch from asking the forge more often than its rate
@@ -129,10 +125,25 @@ func knownHandles() func(string) bool {
 	if err != nil {
 		return func(string) bool { return false }
 	}
-	return func(h string) bool {
-		t, _, err := s.LoadAnywhere(h)
-		return err == nil && ticket.Handle(t.ID) == h
+	return handlesOf(s)
+}
+
+// handlesOf is knownHandles for an open store. The handles are read once: a
+// hundred pull requests name hundreds, and looking each one up took ten
+// seconds. What of the board cannot be read is not known.
+func handlesOf(s *ticket.Store) func(string) bool {
+	all, _ := s.List()
+	known := map[string]bool{}
+	for _, t := range all {
+		known[ticket.Handle(t.ID)] = true
 	}
+	for _, t := range s.RejectedOffBoard() {
+		known[ticket.Handle(t.ID)] = true
+	}
+	for id := range s.FiledAwayIDs() {
+		known[ticket.Handle(id)] = true
+	}
+	return func(h string) bool { return known[h] }
 }
 
 func currentBranch(dir string) (string, error) {

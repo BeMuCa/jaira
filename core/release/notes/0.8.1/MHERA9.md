@@ -1,0 +1,7 @@
+- Look at any worktree's board to see a ticket change at once: a move, note or new ticket made in one worktree now shows in all worktrees of the clone before it is sent, also without a network.
+- ! Run `jaira pull <id>` when a write is refused because another worktree of the same clone has already written the ticket: this now happens before that write is sent, and works offline.
+- Expect a change to be merged instead of refused when somebody else changed another field of the same ticket meanwhile; only the same field, or the text on both sides, is still refused, with your version kept.
+- Read the new line in `jaira fetch` when a ticket was taken off the remote while a change of yours was never sent: `jaira pull <id>` puts the ticket back, `jaira snapshot --drop <id>` throws the change away.
+- Remove a tag, blocker, relation or commit and rely on it staying removed when git or a send merges the ticket with a change somebody else made: only when both sides changed that list is it still united.
+- Run `jaira fetch` before you write to a ticket that another worktree of the clone has deleted offline: the write is refused until the deletion is sent, the one after it puts the ticket back.
+- Read `was sent, but the file you filed away lacks a change` as no refusal: the remote has your logged or archived ticket and somebody else's change beside it, the `git show` in that message prints it, and there is nothing to repeat; under `--json` its outcome is `filed`.

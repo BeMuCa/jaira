@@ -1,0 +1,4 @@
+- Press `q` in the jaira-cockpit to read each open question whole: ticket, description and every option. The teamlead writes it as a `needs you: <TICKET> | <question>` block with numbered options, and the cockpit copies it without a model call. Run `jaira update --roles` so the teamlead knows the form.
+- Start a fresh teamlead session whenever you like: open questions and the answers of the last 24 hours now belong to the project, not to the session, and the new session is reminded of them in one line.
+- Look for your answers on the ticket: an answer given in the cockpit, in the question dialog or in the chat is noted there as `answer: <question> -> <answer>`. Notes travel with the ticket, so keep what is private out of an answer.
+- Ask the teamlead what your past questions say: every question and its answer is kept on this machine under `~/.jaira/questions/`, one JSON file each. Delete files there if you do not want to keep them.

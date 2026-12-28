@@ -38,11 +38,15 @@ func (r *Repo) CommitsForTicket(ticketPath, ticketID string) ([]string, error) {
 	found := map[string]bool{}
 
 	// First source: every commit that touched the ticket file, followed
-	// through renames so a `git mv`d ticket does not lose its history.
-	if out, err := r.run("log", "--format=%H", "--follow", "--", ticketPath); err == nil {
-		for _, line := range strings.Split(out, "\n") {
-			if sha := strings.TrimSpace(line); sha != "" {
-				found[sha] = true
+	// through renames so a `git mv`d ticket does not lose its history. An
+	// empty path skips it: a second repository holding the ticket's code has
+	// no ticket file, and only the commit messages there name the ticket.
+	if ticketPath != "" {
+		if out, err := r.run("log", "--format=%H", "--follow", "--", ticketPath); err == nil {
+			for _, line := range strings.Split(out, "\n") {
+				if sha := strings.TrimSpace(line); sha != "" {
+					found[sha] = true
+				}
 			}
 		}
 	}

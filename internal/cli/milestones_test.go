@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -619,14 +620,34 @@ func TestRestoreWaitsForTheMilestoneLock(t *testing.T) {
 
 func TestCreateWritesGoalAndAfter(t *testing.T) {
 	dir := emptyStore(t)
-	if out, err := runCLI(t, dir, "milestone", "create", "api", "--goal", "Version 0.4: out", "--after", ""); err != nil {
-		t.Fatalf("create: %v\n%s", err, out)
+	// Only a milestone created without --after is told it is off the roadmap
+	// and how to put it on; --after "" places it as a swimlane top.
+	for _, c := range []struct {
+		args []string
+		hint bool
+	}{
+		{[]string{"api", "--goal", "Version 0.4: out", "--after", ""}, false},
+		{[]string{"ui", "--after", "api"}, false},
+		{[]string{"plain"}, true},
+	} {
+		out, err := runCLI(t, dir, append([]string{"milestone", "create"}, c.args...)...)
+		if err != nil {
+			t.Fatalf("create: %v\n%s", err, out)
+		}
+		want := "'jaira milestone set " + c.args[0] + " --after <a,b>'"
+		if c.hint && !strings.Contains(out, `'--after ""'`) {
+			t.Errorf("hint must name --after \"\" for the first milestone\n%s", out)
+		}
+		if got := strings.Contains(out, "not on the roadmap") && strings.Contains(out, want); got != c.hint {
+			t.Errorf("create %v: roadmap hint shown = %v, want %v\n%s", c.args, got, c.hint, out)
+		}
 	}
-	if out, err := runCLI(t, dir, "milestone", "create", "ui", "--after", "api"); err != nil {
-		t.Fatalf("create: %v\n%s", err, out)
+	out, err := runCLI(t, dir, "milestone", "create", "jsonly", "--json")
+	if err != nil {
+		t.Fatalf("create --json: %v\n%s", err, out)
 	}
-	if out, err := runCLI(t, dir, "milestone", "create", "plain"); err != nil {
-		t.Fatalf("create: %v\n%s", err, out)
+	if strings.Contains(out, "not on the roadmap") {
+		t.Errorf("--json must not print the roadmap hint\n%s", out)
 	}
 	api, _ := milestone.Load(dir, "api")
 	if api.Goal != "Version 0.4: out" || !api.Placed || len(api.After) != 0 {
@@ -1428,5 +1449,142 @@ func TestRestoreBesideAnOldRenamedToMarkerIsNotRefused(t *testing.T) {
 	ms, err := milestone.Load(dir, id)
 	if err != nil || ms == nil || ms.Filed() {
 		t.Errorf("q4 not back on the board: %+v %v", ms, err)
+	}
+}
+
+// A milestone line whose ticket is gone — no file, no ref, not filed — is
+// still a line rm takes out, by full id or by handle in any case, and the
+// output says the ticket was missing. An argument that names neither a ticket
+// nor a line of the milestone is still refused: that is a typo, not a cleanup.
+func TestRmTakesOutALineWhoseTicketIsGone(t *testing.T) {
+	const gone = "01M4GMPVZQQHCG7HXEBXAK881R"
+	for _, arg := range []string{gone, "AK881R", "ak881r"} {
+		t.Run(arg, func(t *testing.T) {
+			dir := emptyStore(t)
+			h := mkTicket(t, dir, "still here")
+			if out, err := runCLI(t, dir, "milestone", "create", "round-one", h); err != nil {
+				t.Fatalf("create: %v\n%s", err, out)
+			}
+			ms, err := milestone.Load(dir, "round-one")
+			if err != nil {
+				t.Fatal(err)
+			}
+			appendLine(t, ms.Path(dir), "- "+gone)
+
+			out, err := runCLI(t, dir, "milestone", "rm", "round-one", arg, h)
+			if err != nil {
+				t.Fatalf("rm %s: exit %d: %v\n%s", arg, exitCode(err), err, out)
+			}
+			if !strings.Contains(out, "AK881R") || !strings.Contains(out, "missing") {
+				t.Errorf("rm did not say the ticket was missing:\n%s", out)
+			}
+			ms, err = milestone.Load(dir, "round-one")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := ms.Members(); len(got) != 0 {
+				t.Errorf("milestone still holds %v", got)
+			}
+
+			// The same gone line named twice is one missing id, not two.
+			appendLine(t, ms.Path(dir), "- "+gone)
+			got := jsonCLI(t, dir, "milestone", "rm", "round-one", gone, "ak881r")
+			if m, _ := got["missing"].([]any); len(m) != 1 {
+				t.Errorf("missing = %v, want the one id once", got["missing"])
+			}
+
+			out, err = runCLI(t, dir, "milestone", "rm", "round-one", "ZZZZZZ")
+			if exitCode(err) != ExitValidation {
+				t.Errorf("rm of a name that is neither ticket nor line: exit %d, want %d\n%s", exitCode(err), ExitValidation, out)
+			}
+		})
+	}
+}
+
+// A gone line that shares its handle with an existing ticket outside the
+// milestone is still what rm <handle> takes out; the existing ticket is
+// untouched and the line is reported missing.
+func TestRmTakesOutAGoneLineWhoseHandleAnotherTicketCarries(t *testing.T) {
+	dir := emptyStore(t)
+	h := mkTicket(t, dir, "other ticket")
+	keep := mkTicket(t, dir, "keep")
+	paths, _ := filepath.Glob(filepath.Join(dir, ".jaira", "tickets", "*"+strings.ToUpper(h)+"-*.md"))
+	if len(paths) != 1 {
+		t.Fatalf("ticket file for %s: %v", h, paths)
+	}
+	id := filepath.Base(paths[0])[:26]
+	gone := "00000000000000000000" + id[20:] // same handle, another id
+	if out, err := runCLI(t, dir, "milestone", "create", "round-one", keep); err != nil {
+		t.Fatalf("create: %v\n%s", err, out)
+	}
+	ms, err := milestone.Load(dir, "round-one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	appendLine(t, ms.Path(dir), "- "+gone)
+
+	out, err := runCLI(t, dir, "milestone", "rm", "round-one", h)
+	if err != nil {
+		t.Fatalf("rm %s: exit %d: %v\n%s", h, exitCode(err), err, out)
+	}
+	if !strings.Contains(out, "missing") {
+		t.Errorf("rm did not say the ticket was missing:\n%s", out)
+	}
+	ms, err = milestone.Load(dir, "round-one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := ms.Members(); len(got) != 1 || got[0] == gone {
+		t.Errorf("milestone holds %v, want only the kept ticket", got)
+	}
+}
+
+// A ticket file that is there but does not parse is not gone: rm refuses,
+// names the read error and leaves the line.
+func TestRmNamesTheReadErrorOfAnUnreadableTicket(t *testing.T) {
+	for _, broken := range []string{"no frontmatter at all\n", "---\nid: [\n---\n"} {
+		dir := emptyStore(t)
+		h := mkTicket(t, dir, "broken one")
+		if out, err := runCLI(t, dir, "milestone", "create", "round-one", h); err != nil {
+			t.Fatalf("create: %v\n%s", err, out)
+		}
+		paths, _ := filepath.Glob(filepath.Join(dir, ".jaira", "tickets", "*"+strings.ToUpper(h)+"-*.md"))
+		if len(paths) != 1 {
+			t.Fatalf("ticket file for %s: %v", h, paths)
+		}
+		id := filepath.Base(paths[0])[:26]
+		if err := os.WriteFile(paths[0], []byte(broken), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		for _, arg := range []string{h, id} {
+			out, err := runCLI(t, dir, "milestone", "rm", "round-one", arg)
+			if exitCode(err) != ExitValidation || strings.Contains(out+fmt.Sprint(err), "no file, no ref") {
+				t.Errorf("rm %s of an unreadable ticket: exit %d: %v\n%s", arg, exitCode(err), err, out)
+			}
+			if !strings.Contains(fmt.Sprint(err), "cannot read") {
+				t.Errorf("rm %s did not name the read error: %v", arg, err)
+			}
+		}
+		ms, err := milestone.Load(dir, "round-one")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := ms.Members(); len(got) != 1 {
+			t.Errorf("milestone holds %v, want the line kept", got)
+		}
+	}
+}
+
+// appendLine writes one line at the end of a file, the way a hand edit or an
+// older build leaves a milestone line behind.
+func appendLine(t *testing.T, path, line string) {
+	t.Helper()
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if _, err := f.WriteString(line + "\n"); err != nil {
+		t.Fatal(err)
 	}
 }

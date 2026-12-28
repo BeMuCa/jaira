@@ -1,0 +1,118 @@
+//go:build windows
+
+package queue
+
+import (
+	"io"
+	"os"
+	"os/exec"
+	"os/signal"
+	"syscall"
+	"time"
+	"unsafe"
+
+	"golang.org/x/sys/windows"
+)
+
+// Run runs cmd at low priority, which its own children inherit, and returns
+// its exit code. Ctrl-C reaches every process of the console by itself; it is
+// caught here so the turn lasts until the command is gone. A job object ends
+// everything the command started when this process is ended from outside, so
+// no guard process is needed.
+func Run(cmd *exec.Cmd, _ []string, slot *Slot) (int, error) {
+	sigs := make(chan os.Signal, 1)
+	signal.Notify(sigs, os.Interrupt)
+	defer signal.Stop(sigs)
+
+	priority := uint32(windows.BELOW_NORMAL_PRIORITY_CLASS)
+	if slot != nil && !slot.e.Heavy() {
+		priority = windows.NORMAL_PRIORITY_CLASS // before the heavy ones
+	}
+	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: priority}
+	if err := cmd.Start(); err != nil {
+		return 0, err
+	}
+	if job, err := windows.CreateJobObject(nil, nil); err == nil {
+		// Without the flag again at the end: what a command that finished left
+		// running, a build server say, stays.
+		defer func() { killOnClose(job, false); windows.CloseHandle(job) }()
+		killOnClose(job, true)
+		const access = windows.PROCESS_SET_QUOTA | windows.PROCESS_TERMINATE
+		if p, err := windows.OpenProcess(access, false, uint32(cmd.Process.Pid)); err == nil {
+			_ = windows.AssignProcessToJobObject(job, p)
+			windows.CloseHandle(p)
+		}
+		if slot != nil {
+			began, spent := time.Now(), 0.0
+			ended, gone := make(chan struct{}), make(chan struct{})
+			go func() {
+				defer close(gone)
+				t := time.NewTicker(2 * time.Second)
+				defer t.Stop()
+				for last := began; ; {
+					select {
+					case <-ended:
+						return
+					case now := <-t.C:
+						if s, mb, ok := jobUsage(job); ok {
+							slot.report(Load{Cores: (s - spent) / now.Sub(last).Seconds(), MemMB: mb, Seconds: int(now.Sub(began).Seconds())})
+							spent, last = s, now
+						}
+					}
+				}
+			}()
+			defer func() {
+				close(ended)
+				<-gone
+				if s, mb, ok := jobUsage(job); ok {
+					took := time.Since(began).Seconds()
+					clean := cmd.ProcessState != nil && cmd.ProcessState.Success()
+					if clean {
+						// A command that was stopped may still exit 0, and be
+						// gone before the Ctrl-C that ended it arrives here.
+						select {
+						case <-sigs:
+							clean = false
+						case <-time.After(100 * time.Millisecond):
+						}
+					}
+					slot.learn(Load{Cores: s / max(0.1, took), MemMB: mb, Seconds: max(1, int(took+0.5))}, clean)
+				}
+			}()
+		}
+	}
+	err := cmd.Wait()
+	if cmd.ProcessState == nil {
+		return 0, err
+	}
+	return cmd.ProcessState.ExitCode(), nil
+}
+
+// jobUsage is the processor time of everything that ran in job, and the most
+// memory it had at once.
+func jobUsage(job windows.Handle) (seconds float64, peakMB int, ok bool) {
+	var times struct {
+		user, kernel, periodUser, periodKernel int64 // in 100 ns
+		faults, processes, active, terminated  uint32
+	}
+	var limits windows.JOBOBJECT_EXTENDED_LIMIT_INFORMATION
+	if windows.QueryInformationJobObject(job, windows.JobObjectBasicAccountingInformation,
+		uintptr(unsafe.Pointer(&times)), uint32(unsafe.Sizeof(times)), nil) != nil ||
+		windows.QueryInformationJobObject(job, windows.JobObjectExtendedLimitInformation,
+			uintptr(unsafe.Pointer(&limits)), uint32(unsafe.Sizeof(limits)), nil) != nil {
+		return 0, 0, false
+	}
+	return float64(times.user+times.kernel) / 1e7, int(limits.PeakJobMemoryUsed >> 20), true
+}
+
+func killOnClose(job windows.Handle, on bool) {
+	var info windows.JOBOBJECT_EXTENDED_LIMIT_INFORMATION
+	if on {
+		info.BasicLimitInformation.LimitFlags = windows.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+	}
+	_, _ = windows.SetInformationJobObject(job, windows.JobObjectExtendedLimitInformation,
+		uintptr(unsafe.Pointer(&info)), uint32(unsafe.Sizeof(info)))
+}
+
+// Guard is never started here; see Run.
+func Guard(io.Reader, int) {}

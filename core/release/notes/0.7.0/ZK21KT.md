@@ -1,0 +1,2 @@
+- Drop `git config jaira.forge` where you only set it because `origin` goes through a host alias of `~/.ssh/config`: `reap.sh`, `land.sh`, the cockpit, `jaira pr` and `jaira-role-pr` now look the alias up with `ssh -G` and find GitHub or GitLab behind it; `jaira.forge` still wins where it is set.
+- Ask `jaira roles forge [--json]` which forge a repository's origin is on and which address to give `gh` or `glab` for it, instead of reading the remote yourself; exit 3 means nothing names a forge.

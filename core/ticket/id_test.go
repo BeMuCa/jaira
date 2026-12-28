@@ -58,3 +58,14 @@ func TestSlugAlwaysValidUTF8(t *testing.T) {
 		}
 	}
 }
+
+func TestShellWord(t *testing.T) {
+	for in, want := range map[string]string{
+		"planning": "planning", "a.b_c-1": "a.b_c-1", "deep plan": "'deep plan'",
+		"it's": `'it'\''s'`, "": "''",
+	} {
+		if got := ShellWord(in); got != want {
+			t.Errorf("ShellWord(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

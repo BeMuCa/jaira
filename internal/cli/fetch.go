@@ -1,12 +1,14 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"maps"
 	"slices"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -17,10 +19,18 @@ import (
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
+// background is whether this process is the detached fetch another command
+// started: nobody reads its output.
+var background bool
+
+// errFetchRunning ends a background fetch that found another one running.
+var errFetchRunning = errors.New("another background fetch of this repository is running")
+
 // newFetchCmd is the read half of ticket refs: one round trip, no branch, no
 // checkout, no merge.
 func newFetchCmd() *cobra.Command {
 	var quiet bool
+	var wait time.Duration
 	cmd := &cobra.Command{
 		Use:   "fetch",
 		Short: "Fetch the tickets and milestones travelling on their own git refs",
@@ -55,6 +65,12 @@ the ref carries the whole ticket file, so it is readable with no checkout and
 nothing to merge. Refs are outside refs/heads, so the default refspec does not
 carry them and a teammate who does not use jaira sees none of this.
 
+It sends before it fetches: a write that found no network, made in any worktree
+of this repository, goes out here. And where the remote refused a write because
+somebody else had written the ticket first, it takes their version into the
+ticket file in this worktree, so that the command repeated afterwards adds to
+their change instead of undoing it.
+
 Two milestones that share a name are warned about on stderr, with the rename
 that ends it (--json: milestones_twins); nothing is refused for it.
 
@@ -70,10 +86,56 @@ notifications are turned off in ~/.jaira/settings.json ("notify-off": true).`,
 				return fail(ExitError, "no_remote",
 					"this board does not carry tickets on refs: %v", err)
 			}
+			if background {
+				// Whoever started this one looked already; two that looked in
+				// the same instant are told apart here.
+				release, ok := refs.HoldFetch(wait)
+				if !ok {
+					// An error, because 'jaira web' reads the exit code and
+					// must not show a fetch that did not happen as one.
+					return errFetchRunning
+				}
+				defer release()
+			}
+			// Sent before read, for every worktree of this clone: a write that
+			// found no network is what makes the remote's answer wrong.
+			sent, others, err := refs.FlushAll()
+			if !background {
+				printReports(sent)
+				warnOtherTrees(others)
+			}
+			if err != nil {
+				return err
+			}
+			var taken []*refsync.Pulled
+			if !background {
+				tellLostRaces(true)
+				// Only here, where somebody asked for it: it replaces what
+				// the refused command wrote into the file.
+				var terr error
+				if taken, terr = refs.TakeRefused(); terr != nil {
+					warnRef(map[string]any{"error": terr.Error()},
+						"jaira: warning: a refused ticket file could not take the version on its ref: %v", terr)
+				}
+			}
+			for _, p := range taken {
+				if p.RefGone {
+					warnRef(map[string]any{"ticket": p.ID, "outcome": "ref-gone"},
+						"jaira: %s", refGoneLine(p.ID))
+					continue
+				}
+				warnRef(map[string]any{"ticket": p.ID, "outcome": "taken", "was": p.Was, "now": p.Now, "kept": p.Kept},
+					"jaira: %s holds the version on its ref now (was: %s; now: %s)\n  repeat every command since your last write that was sent; your version is kept in %s",
+					ticket.Handle(p.ID), p.Was, p.Now, p.Kept)
+			}
 			arrivals, err := refs.Incoming()
 			if err != nil {
 				return err
 			}
+			// Every command starts a fetch in the background, so this is where
+			// a name chosen on this computer reaches each board it is used on.
+			// Not getting there costs nothing: the next fetch tries again.
+			_ = linkName(s.Root)
 			// Newly assigned first, then everything else: the reason to run
 			// this command is the ticket somebody just handed you.
 			sort.SliceStable(arrivals, func(i, j int) bool {
@@ -127,6 +189,11 @@ notifications are turned off in ~/.jaira/settings.json ("notify-off": true).`,
 		},
 	}
 	cmd.Flags().BoolVar(&quiet, "quiet", false, "do not raise a desktop notification")
+	cmd.Flags().BoolVar(&background, "background", false, "started by jaira itself: keep what a person has to read for the next command")
+	// The default is for a look at the lock, which holds it for a moment.
+	cmd.Flags().DurationVar(&wait, "wait", 200*time.Millisecond, "with --background: how long to wait for another one to end")
+	_ = cmd.Flags().MarkHidden("background")
+	_ = cmd.Flags().MarkHidden("wait")
 	return cmd
 }
 
@@ -215,16 +282,16 @@ func printFiledMilestones(w io.Writer, names []string) {
 	fmt.Fprintf(w, "Whoever filed one brings it back with 'jaira restore <file>' (the file name in the logbook).\n")
 }
 
-// announceArrivals raises one notification per ticket newly assigned to this
-// user. Only Mine and only Changed: a ticket that has been sitting there
-// assigned to me since last week is not news, and announcing it on every fetch
-// would teach the user to ignore the notification.
+// announceArrivals raises one notification per ticket this fetch put in the
+// inbox as assigned to this user. Only what this fetch recorded: a ticket that
+// was already waiting is not news, and announcing it on every fetch would teach
+// the user to ignore the notification.
 func announceArrivals(arrivals []refsync.Arrival) {
 	if !settings.Load().NotifyEnabled() {
 		return
 	}
 	for _, a := range arrivals {
-		if !a.Mine || !a.Changed {
+		if !a.Recorded {
 			continue
 		}
 		title := a.Title
@@ -287,6 +354,11 @@ func printDeparted(w io.Writer, departed []refsync.Departure) {
 	}
 	fmt.Fprintln(w)
 	for _, d := range departed {
+		if h := ticket.Handle(d.ID); d.Unsent {
+			fmt.Fprintf(w, "%-8s was taken off the remote, but a change that was never sent is still here: %s\n", h, d.Title)
+			fmt.Fprintf(w, "         put the ticket back with 'jaira pull %s' (with its file here, with the next write), or throw the change away with 'jaira snapshot --drop %s'\n", h, h)
+			continue
+		}
 		fmt.Fprintf(w, "%-8s left the board elsewhere, but is still here: %s\n", ticket.Handle(d.ID), d.Title)
 		fmt.Fprintf(w, "         file it too with 'jaira logbook %s', or 'jaira archive %s' — or put it back with 'jaira pull %s'\n",
 			ticket.Handle(d.ID), ticket.Handle(d.ID), ticket.Handle(d.ID))

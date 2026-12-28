@@ -1,0 +1,3 @@
+- To decide from a phone, run `jaira web phone add` at a terminal while `jaira web --allow-host <name>` runs behind a private HTTPS proxy, and type the code on `/waiting`: after Face ID the page has ok / fix / ticket on each review note, a text field and Execute for 12 hours, and an open cockpit carries it out and answers on the page; `docs/PHONE.md` walks through it.
+- Use `jaira web phone ls` and `jaira web phone rm <name>` to list and remove the phones that may decide; without `--allow-host` and a registered phone `jaira web` stays as it was.
+- Know the limit: the signature keeps an agent from pressing Execute on the page, but a program running as your user can still call `jaira move --force`, and whoever reaches the proxy can read the board without Face ID.
