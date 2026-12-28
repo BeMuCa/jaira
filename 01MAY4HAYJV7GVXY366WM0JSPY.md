@@ -1,7 +1,7 @@
 ---
 id: 01MAY4HAYJV7GVXY366WM0JSPY
 title: "Der Board-Benchmark liegt im Repo unter bench/, mit Anleitung, Bewertungsliste und Ergebnissen, und ein Kollege kann ihn starten"
-status: in-progress
+status: critique
 ready: true
 creator: Berk
 goal: "Ein Kollege klont das Repo, liest bench/README.md und faehrt damit einen eigenen Arm (ein Board) gegen die Baseline, ohne jemanden zu fragen."
@@ -62,3 +62,4 @@ executed-by: opus-5-6 medium
 - **2026-12-28 11:20 · Berk** — decision (worker 2026-12-28): the two calibration runs A0__SD__p1 and A0__SD2__p1 are checked again with the frozen checks, because the stored hidden.json came from before a wrong check (T2 verify) was corrected; code = base2 + their diff.patch. harness/judging.md stays word for word, its three German keys included, so that new grades stay comparable. commit.sh is left out: it committed results by itself and used a private denylist in .git. lanes-from-shipped.py is left out: nothing calls it. The wintrap scan skips folders with their own go.mod: a finished run leaves Go files in bench/runs and would otherwise turn that test red for a colleague.
 - **2026-12-28 11:27 · Berk** — waiting: hidden checks on the reference and one TINY run (arm B4) from a fresh clone, background job of this worker, since 12:27
 - **2026-12-28 11:51 · Berk** — Found by the fresh clone and closed: harness/lanes.py was not executable; proxy.golang.org still resolved over IPv6 inside the sandbox; the sandbox left an empty folder per start in /dev/shm; hidden.sh hid a missing Go toolchain in its log; BASE and CACHE from a user's shell would have silently changed the start project (option removed). The judge path was run with a stand-in for claude, not with a model. The real TINY run is not in the results, its name try1 is the README's example and a job with a result is skipped.
+- **2026-12-28 11:52 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
