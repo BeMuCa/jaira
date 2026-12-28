@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T10:53:28Z
-updated-at: 2026-12-28T14:11:57Z
+updated-at: 2026-12-28T14:24:04Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -30,7 +30,7 @@ outcome-what: "bench/ holds the board benchmark: start project, sets TINY, SD an
 outcome-why: "The benchmark lay on one computer without a remote, so no colleague could run or compare a board."
 outcome-resolves: "DoD 1 to 6, each with its proof; checked from a fresh clone. The findings of three hunts and the eight fix-now edges of the review are closed. Checked: concurrency (two queues, a step left behind), error paths (stop, kill, hang, output gone, missing programs, failing test in the seed), unusual input (queue lines, arm.env, agent-limit, names with spaces, links), permissions (what the login folder and /run expose)."
 executed-by: opus-5-6 medium
-review-summary: "none"
+review-summary: "Full review of all code in bench/ that runs, graded or paid for. The benchmark is now a folder of its own in the repository: a start program (toolshed), three task sets, hidden checks, reference solutions, seven arms, and scripts that start agents in a sandbox, run a queue, check the final code, add up cost and time, let blind judges grade it and print the table. README leads from a clone to a comparison, GRADING holds points and rule, RESULTS is made from the small files in results/. A go.mod in bench/ keeps it out of go build, vet and test of jaira; the Windows scan skips such nested modules. Checked in a fresh clone: setup, 15 of 15 and 234 of 234 on the reference, RESULTS.md comes out byte for byte the same, a queue with a stand-in agent runs to a result. No real model was started in this review."
 review-gaps: "none: read the delta f1b4b7726..cd53b8cda again; no second implementation, nothing unused left"
 test-verdict: "pass: on cd53b8cda go build, go vet, wintrap and the shipped-version test rc=0; go test -p 2 ./... rc=0 at the first commit, no Go file of jaira changed since; DoD 1-6 verified in the tree and from a fresh clone; reference 234/234 and 15/15; the eight fixes each run with a stand-in for claude. Not run: a real model on the final harness (the one allowed TINY run was at c1bbb73ec), real judges, another computer"
 hunt-verdict: "pass: bughunt done at cd53b8cda, 1 change, no blocker (gcc missing in the README's list), closed in one line"
