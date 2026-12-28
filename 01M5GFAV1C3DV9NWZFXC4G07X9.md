@@ -1,7 +1,7 @@
 ---
 id: 01M5GFAV1C3DV9NWZFXC4G07X9
 title: "Boards wie Lanes behandeln: von Hand anlegen, Lanes waehlen, beschreiben, teilen und global speichern"
-status: in-progress
+status: critique
 ready: true
 creator: berkc
 assignee: berkc
@@ -166,3 +166,4 @@ review-verdict-gaps: |-
 - **2026-12-28 04:03 · Berk** — hunt report: 2 findings, both change and both blockers, as notes on 4G07X9 | read whole: none new; read as a diff since 03de7f337: core/lane/boardtypes.go, core/lane/boardshare_test.go, with the functions they call (Installable, insertAfterAnchor, readLaneDir, parse, Bytes); the PickableLanes terminal-lane change held up on reading | not checked: Windows, the full test suite, a real terminal (the form was driven through the test model)
 - **2026-12-28 04:03 · Berk** — bughunt: done at 683e51e49 - 2 findings (2 change, 0 pre-existing) in 1 module, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/lane/boardshare.go core/lane/boardshare_test.go core/lane/boardtypes.go core/release/notes/4G07X9.md docs/COMMANDS.md internal/cli/boards.go internal/cli/boards_test.go internal/tui/lanes.go internal/tui/model.go internal/tui/newboard.go internal/tui/newboard_test.go
 - **2026-12-28 04:06 · Berk** — Answer to the hunt at 683e51e49: jaira no longer guesses which id a broken lane file meant. While any lane file of today's board does not load, a lane from outside that board is refused and the file named; lanes that did load can still be picked. That refuses more than strictly needed (also an unrelated built-in lane), on purpose: nothing is written and the file to repair is in the message. The B form loads the board afresh before it creates. Tests: TestPickingALaneThatDoesNotLoad, TestBoardFormTakesARepairedLane.
+- **2026-12-28 04:06 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
