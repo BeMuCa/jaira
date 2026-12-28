@@ -99,9 +99,13 @@ a teammate's file. Refuses to overwrite an existing catalogue entry unless
 		RunE: func(cmd *cobra.Command, args []string) error {
 			warnSkippedMarket(cmd)
 			client := market.New()
-			entries, _, err := client.List(context.Background())
+			entries, warnings, err := client.List(context.Background())
 			if err != nil {
 				return fail(ExitError, "market_unreachable", "%v", err)
+			}
+			// A skipped lane is missing below, and only its warning says why.
+			for _, warn := range warnings {
+				fmt.Fprintf(cmd.ErrOrStderr(), "jaira: warning: %s\n", warn)
 			}
 			var pick *market.Entry
 			var ids []string
