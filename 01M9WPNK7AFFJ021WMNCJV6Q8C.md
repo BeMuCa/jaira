@@ -24,7 +24,7 @@ related: []
 follows: 01M9RRWJ76YQMT7AQRXYT00F1K
 commits: []
 created-at: 2026-12-15T11:16:12Z
-updated-at: 2026-12-28T01:11:00Z
+updated-at: 2026-12-28T01:11:03Z
 updated-by: Berk
 ---
 
@@ -32,7 +32,7 @@ updated-by: Berk
 
 ## Definition of Done
 
-- [ ] In der Graph-Ansicht legt eine Taste eine neue Lane hinter der gewählten an; die Datei unter .jaira/lanes entsteht (Test)
+- [ ] In der reinen Ansicht aendert keine Taste eine Lane-Datei (auch t und +/- nicht); a schaltet das Anpassen ein, die Tastenzeile zeigt den Modus; Test
 - [ ] Eine Schleife von der gewählten Lane zu einer früheren lässt sich setzen und entfernen; die Lane-Datei trägt sie (Test)
 - [ ] Eine Join-Verbindung zu einem anderen Board lässt sich setzen, sobald VBYDNG gebaut ist (Test)
 - [ ] Release-Note in core/release/notes/<ID>.md
