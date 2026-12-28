@@ -37,9 +37,10 @@ A signature of our own is needed.
    a key or is a new one; what a clone finds on the list at first is one entry. On the user's own
    line only this computer's key counts by itself, and what it has signed: any other is named in
    the inbox and waits, the first one too, or whoever writes one there early would read what the
-   user writes. So two computers of one person are confirmed once on each. The user id on a line
-   (`id=`) says which line a computer takes for its user's and proves nothing: no key counts
-   because of it. A later key of the same
+   user writes. So two computers of one person are confirmed once on each, with `--own`: without
+   it no key is taken as one of the user's computers' or signed. Which line is the user's own is
+   decided by the names the computer holds itself (the chosen name, git's, the alias file), not by
+   the user id on a line (`id=`): no key counts because of it. A later key of the same
    person gives a warning, and nothing is encrypted to it until somebody confirms it with
    `jaira people trust <name> <fingerprint>`. One exception: a key that an already known key of
    the same person has signed counts at once. Confirming your own second computer on the first

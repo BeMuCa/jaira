@@ -248,7 +248,7 @@ func newWorkerAllowCmd() *cobra.Command {
 		Use:   "allow [<fingerprint>]",
 		Short: "Let another computer of yours start workers here, or list your computers",
 		Long: `Without a fingerprint, lists your computers: those whose message key you confirmed
-with 'jaira people trust', and whether each may start workers here.
+with 'jaira people trust --own', and whether each may start workers here.
 
 With one, lets that computer start, stop, ask about and answer workers in this
 clone, while 'jaira worker listen' runs. Whoever holds that computer then runs an
@@ -288,7 +288,7 @@ A person types this at a terminal; it is refused anywhere else.`,
 					fmt.Fprintf(w, "%s  %-16s %s\n", p.Fingerprint, cmp.Or(inbox.Clean(p.Name), "-"), state)
 				}
 				if len(peers) == 1 {
-					fmt.Fprintf(w, "No other confirmed computer. Confirm one with: jaira people trust -- '%s' <fingerprint>\n", strings.ReplaceAll(identity(), "'", `'\''`))
+					fmt.Fprintf(w, "No other confirmed computer. Confirm one with: %s\n", inbox.TrustOwnCommand(identity(), "<fingerprint>"))
 				}
 				return nil
 			}
@@ -297,7 +297,7 @@ A person types this at a terminal; it is refused anywhere else.`,
 			}
 			p, err := node.Allow(args[0], !rm)
 			if errors.Is(err, remote.ErrNoPeer) {
-				return fail(ExitNotFound, "no_such_computer", "%s: %v. 'jaira people trust' confirms a key", args[0], err)
+				return fail(ExitNotFound, "no_such_computer", "%s: %v. 'jaira people trust --own' confirms a key", args[0], err)
 			}
 			if err != nil {
 				return err

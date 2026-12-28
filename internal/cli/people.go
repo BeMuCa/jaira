@@ -196,7 +196,8 @@ func ticketsUnder(l *people.List, names []string) (map[string]int, error) {
 }
 
 func newPeopleTrustCmd() *cobra.Command {
-	return &cobra.Command{
+	var own bool
+	cmd := &cobra.Command{
 		Use:   "trust <name> [<fingerprint>]",
 		Short: "List a person's message keys, or confirm a new one",
 		Long: `Without a fingerprint, lists the message keys on <name>'s line of the people
@@ -212,9 +213,14 @@ and the key counts once it is confirmed for that name too. From then on it count
 for every name on the line, and those names lose the keys that are not on it.
 
 Under your own name no other computer's key counts by itself, not even the first
-one. For another computer of your own, run this on the computer you already used:
-it signs the new key as well, so nobody else has to confirm it. On the new one,
-run it once for the key of the old one.`,
+one. For another computer of your own, run this with --own on the computer you
+already used: it signs the new key as well, so nobody else has to confirm it. On the
+new one, run it once, with --own too, for the key of the old one.
+
+Without --own a key is only ever confirmed as somebody else's, and one on your own
+line is refused with exit 3; so is --own for a line that is not yours. Yours is the
+line that a name this computer holds itself leads to: the one you chose with 'jaira
+whoami --set', git's, or one in ~/.jaira/identity.`,
 		Args: cobra.RangeArgs(1, 2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if _, err := peopleRepo(); err != nil {
@@ -232,6 +238,9 @@ run it once for the key of the old one.`,
 			name := shownName(args[0])
 			w := cmd.OutOrStdout()
 			if len(args) == 1 {
+				if own {
+					return fail(ExitUsage, "usage", "--own needs the fingerprint of the key")
+				}
 				keys, err := box.Keys(name)
 				if err != nil {
 					return fail(ExitError, "error", "%v", err)
@@ -254,8 +263,22 @@ run it once for the key of the old one.`,
 				}
 				return nil
 			}
-			done, err := box.Confirm(args[0], args[1])
+			done, err := box.Confirm(args[0], args[1], own, func(person string) {
+				switch {
+				case g.jsonOut:
+				case own:
+					fmt.Fprintf(w, "Confirming key %s as ANOTHER COMPUTER OF YOUR OWN, on your line %s.\n", args[1], inbox.Written(person))
+				default:
+					fmt.Fprintf(w, "Confirming key %s as a key of ANOTHER PERSON: %s.\n", args[1], inbox.Written(person))
+				}
+			})
 			switch {
+			case errors.Is(err, inbox.ErrOwnLine):
+				return fail(ExitValidation, "own_line", "%v; nothing was confirmed. If the key is of another computer of yours, run: %s. "+
+					"If not, do not confirm it: somebody put it, or your name, there ('jaira people' shows the names, 'jaira people unalias' takes one off)", err, inbox.TrustOwnCommand(args[0], args[1]))
+			case errors.Is(err, inbox.ErrNotOwnLine):
+				return fail(ExitValidation, "not_own_line", "%v; nothing was confirmed. For another person's key leave --own out. "+
+					"If the line is yours, tell this computer your name first: jaira whoami --set <name>", err)
 			case errors.Is(err, people.ErrUnknown):
 				return fail(ExitNotFound, "no_such_person", "%v - 'jaira people' lists them", err)
 			case errors.Is(err, inbox.ErrNoSuchKey):
@@ -266,7 +289,7 @@ run it once for the key of the old one.`,
 				return fail(ExitError, "error", "the key counts here now, but the signature that tells the others did not go out: %v - run it again", err)
 			}
 			if g.jsonOut {
-				return emit(w, map[string]any{"person": name, "fingerprint": args[1], "confirmed": len(done.Against) == 0, "signed": done.Signed, "against": done.Against})
+				return emit(w, map[string]any{"person": name, "fingerprint": args[1], "confirmed": len(done.Against) == 0, "own": own, "signed": done.Signed, "against": done.Against})
 			}
 			if len(done.Against) > 0 {
 				var against []string
@@ -285,6 +308,8 @@ run it once for the key of the old one.`,
 			return nil
 		},
 	}
+	cmd.Flags().BoolVar(&own, "own", false, "the key is of another computer of your own: this one signs it")
+	return cmd
 }
 
 func newPeopleRenameCmd() *cobra.Command {

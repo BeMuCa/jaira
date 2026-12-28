@@ -1,0 +1,165 @@
+package inbox
+
+import (
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/BeMuCa/jaira/core/people"
+)
+
+// ownRecord is what the clone of x remembers as the keys of the user's computers.
+func ownRecord(t *testing.T, x *Box) []string {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join(x.Dir, KnownKeysFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var f knownFile
+	if err := json.Unmarshal(raw, &f); err != nil {
+		t.Fatal(err)
+	}
+	return f.Mine
+}
+
+func editList(t *testing.T, x *Box, edit func(l *people.List)) {
+	t.Helper()
+	fetch(t, x)
+	if _, _, err := people.Update(x.Repo, func(l *people.List) (bool, error) { edit(l); return true, nil }); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// signatures counts the ones on the people list.
+func signatures(t *testing.T, x *Box) int {
+	t.Helper()
+	l, err := people.Load(x.Repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, p := range l.People {
+		for _, w := range p.Keys {
+			if strings.HasPrefix(w, people.EndorsePrefix) {
+				n++
+			}
+		}
+	}
+	return n
+}
+
+// Whose line a key is on does not follow from what the list says about the user: a
+// key is taken as one of their computers' and signed only with the switch, and only on
+// a line that a name held on this computer leads to.
+func TestAnOwnComputerTakesTheSwitchAndTheOwnLine(t *testing.T) {
+	const id = "id=0123456789abcdef"
+	for _, c := range []struct {
+		name string
+		edit func(l *people.List)
+		me   []string // the names the list gives the user after the edit
+		line string   // the one the key is on
+		met  bool     // eve's first key was seen before the edit
+		// what a Confirm says without the switch and with it
+		without, with error
+	}{
+		{"another computer of hers", func(*people.List) {}, []string{"grace"}, "grace", true, ErrOwnLine, nil},
+		{"her line renamed", func(l *people.List) { _ = l.Rename("grace", "hopper") }, []string{"hopper", "grace"}, "hopper", true, ErrOwnLine, nil},
+		{"a colleague's line", func(*people.List) {}, []string{"grace"}, "eve", true, nil, ErrNotOwnLine},
+		{"with her id", func(l *people.List) { l.Find("eve").Tokens = []string{id} }, []string{"eve"}, "eve", true, nil, ErrNotOwnLine},
+		{"with her id, never seen before", func(l *people.List) { l.Find("eve").Tokens = []string{id} }, []string{"eve"}, "eve", false, nil, ErrNotOwnLine},
+		{"with her name, hers gone", func(l *people.List) {
+			l.People = slices.DeleteFunc(l.People, func(p people.Person) bool { return p.Name == "grace" })
+			l.Find("eve").Aliases = []string{"grace"}
+		}, []string{"eve", "grace"}, "eve", true, nil, ErrNotOwnLine},
+		{"with her name, hers there", func(l *people.List) { l.Find("eve").Aliases = []string{"grace"} }, []string{"grace"}, "eve", true, nil, ErrNotOwnLine},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			b := newMemBoard(t)
+			eve, grace := b.computer("eve", "eve"), b.computer("grace", "grace")
+			grace.Held = func() []string { return []string{"grace"} }
+			publish(t, grace)
+			publish(t, eve)
+			if c.met {
+				receive(t, grace)
+			}
+			editList(t, grace, c.edit)
+			grace.Me = c.me
+			next := b.computer("next", c.line)
+			publish(t, next)
+			fetch(t, grace)
+			fp := fingerprintOf(t, next)
+
+			for _, own := range []bool{false, true} {
+				want := c.without
+				if own {
+					want = c.with
+				}
+				told := false
+				done, err := grace.Confirm(c.line, fp, own, func(person string) {
+					told = true
+					if person != c.line || len(ownRecord(t, grace)) != 0 || signatures(t, grace) != 0 {
+						t.Errorf("own %v: told of %s, after something was done", own, person)
+					}
+				})
+				if !errors.Is(err, want) || told != (want == nil) {
+					t.Errorf("own %v: %v, told %v; want %v", own, err, told, want)
+				}
+				if signs := own && want == nil; done.Signed != signs || (signatures(t, grace) > 0) != signs || (len(ownRecord(t, grace)) > 0) != signs {
+					t.Errorf("own %v: %+v, %d signatures, own keys %v", own, done, signatures(t, grace), ownRecord(t, grace))
+				}
+			}
+			_, others, err := grace.MyKeys()
+			if err != nil || (len(others) > 0) != (c.with == nil) {
+				t.Errorf("her other computers: %v, %v", others, err)
+			}
+		})
+	}
+}
+
+// What counted as an own computer before there was a switch is named in the inbox,
+// once; what was confirmed with the switch is not.
+func TestKeysThatCountAsOwnAreShownOnce(t *testing.T) {
+	b := newMemBoard(t)
+	one, two := b.computer("one", "ada"), b.computer("two", "ada")
+	publish(t, one)
+	publish(t, two)
+	fetch(t, one)
+	fp := fingerprintOf(t, two)
+	if _, err := one.Confirm("ada", fp, true, nil); err != nil {
+		t.Fatal(err)
+	}
+	if es := newcomers(t, one); len(es) != 0 {
+		t.Fatalf("entries %+v after the switch, want none", es)
+	}
+	// The record as jaira 0.8.4 left it.
+	path := filepath.Join(one.Dir, KnownKeysFile)
+	var f knownFile
+	raw, err := os.ReadFile(path)
+	if err == nil {
+		err = json.Unmarshal(raw, &f)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.Shown = nil
+	if raw, err = json.Marshal(f); err == nil {
+		err = os.WriteFile(path, raw, 0o600)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	es := newcomers(t, one)
+	if len(es) != 1 || !strings.Contains(es[0].Text, fp) {
+		t.Fatalf("entries %+v, want one that names %s", es, fp)
+	}
+	if err := putFile(filepath.Join(one.Dir, FileName), nil); err != nil {
+		t.Fatal(err)
+	}
+	if es := newcomers(t, one); len(es) != 0 {
+		t.Errorf("entries %+v, want it said once", es)
+	}
+}

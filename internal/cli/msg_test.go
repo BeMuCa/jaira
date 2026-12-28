@@ -313,6 +313,33 @@ func TestPeopleTrustListsKeysAndRefusesAnUnknownOne(t *testing.T) {
 	}
 }
 
+// 'jaira people trust' says whether it confirms another person or an own computer, and
+// refuses what does not fit the line.
+func TestPeopleTrustSaysWhomItConfirms(t *testing.T) {
+	ada, _ := writers(t)
+	print := func(name string) string {
+		keys := jsonOf(t, on(t, ada), "people", "trust", name)["keys"].([]any)
+		return keys[0].(map[string]any)["fingerprint"].(string)
+	}
+	mine, theirs := print("ada"), print("grace")
+	for _, c := range []struct {
+		args []string
+		exit int
+		says string
+	}{
+		{[]string{"grace", theirs}, 0, "as a key of ANOTHER PERSON: grace."},
+		{[]string{"--own", "grace", theirs}, ExitValidation, ""},
+		{[]string{"ada", mine}, ExitValidation, ""},
+		{[]string{"--own", "ada", mine}, 0, "as ANOTHER COMPUTER OF YOUR OWN, on your line ada."},
+		{[]string{"--own", "ada"}, ExitUsage, ""},
+	} {
+		out, err := runCLI(t, on(t, ada), append([]string{"people", "trust"}, c.args...)...)
+		if exitCode(err) != c.exit || !strings.Contains(out, c.says) || c.exit != 0 && strings.Contains(out, "Confirming") {
+			t.Errorf("trust %v: exit %d, want %d\n%s", c.args, exitCode(err), c.exit, out)
+		}
+	}
+}
+
 func TestMsgRefusesEmptyTextAndWritesNothing(t *testing.T) {
 	t.Setenv("JAIRA_USER", "")
 	ada, grace := twoBoards(t)

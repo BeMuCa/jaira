@@ -12,6 +12,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/BeMuCa/jaira/core/gitref"
 	"github.com/BeMuCa/jaira/core/people"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
@@ -31,13 +32,17 @@ type known struct {
 	// mine are the words of the keys that counted on the user's own line. They
 	// stand apart from the names, which anybody who may push can choose.
 	mine []string
-	own  string // the word of this computer's key, "" when it has none
+	// shown are those of mine the user has confirmed as their own computer's or was
+	// told of, see unshown.
+	shown []string
+	own   string // the word of this computer's key, "" when it has none
 }
 
 // knownFile is the record as it is stored.
 type knownFile struct {
 	Names map[string][]string `json:"names"`
 	Mine  []string            `json:"mine"`
+	Shown []string            `json:"mine_shown,omitempty"`
 }
 
 func lower(s string) string { return people.Fold(strings.TrimSpace(s)) }
@@ -259,6 +264,9 @@ func (k *known) addMine(key Key) {
 // their line p that is not somebody else's.
 func (k *known) confirmOwn(p *people.Person, key Key) {
 	k.addMine(key)
+	if !slices.Contains(k.shown, key.Word) {
+		k.shown = append(k.shown, key.Word)
+	}
 	for _, n := range namesOf(p) {
 		if !slices.ContainsFunc(k.keys[n], func(w string) bool { return !k.isOwn(w) }) {
 			k.confirm(n, key)
@@ -286,7 +294,7 @@ func (b *Box) withKnown(fn func(k *known) error) error {
 		if err := json.Unmarshal(raw, &f); err != nil || f.Names == nil {
 			return fmt.Errorf("%s does not parse; repair it, or delete it to trust the keys on the people list as they are now", path)
 		}
-		k.keys, k.mine = f.Names, f.Mine
+		k.keys, k.mine, k.shown = f.Names, f.Mine, f.Shown
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
@@ -299,7 +307,7 @@ func (b *Box) withKnown(fn func(k *known) error) error {
 	if err := fn(k); err != nil {
 		return err
 	}
-	next, err := json.MarshalIndent(knownFile{k.keys, k.mine}, "", "  ")
+	next, err := json.MarshalIndent(knownFile{k.keys, k.mine, k.shown}, "", "  ")
 	if err != nil {
 		return err
 	}
@@ -314,22 +322,51 @@ type roster struct {
 	list  *people.List
 	good  map[string][]Key // by lower(Person.Name)
 	fresh map[string][]Key
+	owned map[string]bool // the user's own lines, by lower(Person.Name)
+	mine  []Key           // the keys of the user's computers that stand there and count
 }
 
-func (b *Box) isMine(l *people.List, name string) bool {
+// isMe says whether name is one the user goes by on the list now. The list decides
+// that, so it is for showing only: what a key may do is up to owned.
+func (b *Box) isMe(l *people.List, name string) bool {
 	return slices.ContainsFunc(b.Me, func(m string) bool { return l.Same(m, name) })
+}
+
+// owned says whether p, a line of l, is the user's own. A name this computer holds
+// itself has to lead to it, and then either the line is called that, or no name on it
+// has a key that is not one of the user's computers'. An id says nothing here. That
+// the list has to agree who the user is can only take a line away: a git name may be
+// one several people share.
+func (b *Box) owned(l *people.List, k *known, p *people.Person) bool {
+	if !b.isMe(l, p.Name) {
+		return false
+	}
+	held := b.Me
+	if b.Held != nil {
+		held = b.Held()
+	}
+	leads := false
+	for _, n := range held {
+		if lower(n) == lower(p.Name) {
+			return true
+		}
+		leads = leads || l.Find(n) == p
+	}
+	return leads && !slices.ContainsFunc(namesOf(standing(l, p)), func(n string) bool {
+		return slices.ContainsFunc(k.keys[n], func(w string) bool { return !k.isOwn(w) })
+	})
 }
 
 // roster reads the people list's keys and remembers the ones seen first now. Those
 // count unasked, so it names them in the inbox.
 func (b *Box) roster(l *people.List) (*roster, error) {
-	r := &roster{list: l, good: map[string][]Key{}, fresh: map[string][]Key{}}
+	r := &roster{list: l, good: map[string][]Key{}, fresh: map[string][]Key{}, owned: map[string]bool{}}
 	err := b.withKnown(func(k *known) error {
 		first := k.empty()
 		var met []firstKeys
 		for i := range l.People {
 			p := standing(l, &l.People[i])
-			mine := b.isMine(l, p.Name)
+			mine := b.owned(l, k, &l.People[i])
 			n := lower(p.Name)
 			var one firstKeys
 			_, one.listed = k.keys[n]
@@ -351,14 +388,38 @@ func (b *Box) roster(l *people.List) (*roster, error) {
 					k.keys[name] = []string{}
 				}
 			}
+			if mine {
+				r.owned[n] = true
+				r.mine = append(r.mine, good...)
+			}
 			r.good[n] = append(r.good[n], good...)
 			r.fresh[n] = append(r.fresh[n], fresh...)
 		}
 		// Before the record is written: a failure in between says it again.
-		_, err := Record(b.Dir, firstKeyEntries(met, first, b.now())...)
+		_, err := Record(b.Dir, append(firstKeyEntries(met, first, b.now()), b.unshown(k)...)...)
 		return err
 	})
 	return r, err
+}
+
+// unshown is the inbox's word about the keys that count as the user's own computers'
+// and that they were never told of: confirmed before there was a switch for it, or
+// signed by another computer of theirs. It says so once.
+func (b *Box) unshown(k *known) []Entry {
+	var prints []string
+	for _, w := range k.mine {
+		if key, ok := parseKey(w); ok && w != k.own && !slices.Contains(k.shown, w) {
+			prints = append(prints, key.Fingerprint())
+			k.shown = append(k.shown, w)
+		}
+	}
+	if len(prints) == 0 {
+		return nil
+	}
+	all := strings.Join(prints, ", ")
+	return []Entry{{Key: "ownkeys:" + nameOf(all), Kind: FirstKey, At: b.now().UTC(),
+		Text: fmt.Sprintf("these keys count here as other computers of yours: %s. Compare each with what 'jaira people trust <your name>' shows on that computer. "+
+			"If one is not yours, take it out of \"mine\" in %s and off your line on the people list (%s).", all, filepath.Join(b.Dir, KnownKeysFile), gitref.PeopleRef)}}
 }
 
 // empty says whether the record knows nobody but this computer.
@@ -539,6 +600,15 @@ func (b *Box) Keys(name string) ([]PersonKey, error) {
 // ErrNoSuchKey means the person has no key with that fingerprint.
 var ErrNoSuchKey = errors.New("no key with that fingerprint")
 
+var (
+	// ErrOwnLine means the key stands on the user's own line, and nobody said that
+	// it is of a computer of theirs.
+	ErrOwnLine = errors.New("this line goes by your own name")
+	// ErrNotOwnLine means a key was called one of the user's computers', and stands
+	// on a line that is not theirs.
+	ErrNotOwnLine = errors.New("this line is not your own")
+)
+
 // ErrNotSigned means a confirmed key counts here, but this computer's signature
 // of it did not reach the people list.
 var ErrNotSigned = errors.New("the signature was not published")
@@ -556,10 +626,13 @@ type Confirmed struct {
 // Confirm makes the key with this fingerprint one of the keys of name. The line it
 // is on may claim to be somebody else as well, and who confirms a key for one name
 // has not said anything about another that has keys: those are named in the answer.
-// Once the key counts, the names without one get it as well, see trust. When
-// the person is this user, this computer signs the key too, so nobody else has
-// to confirm it.
-func (b *Box) Confirm(name, fingerprint string) (done Confirmed, err error) {
+// Once the key counts, the names without one get it as well, see trust.
+//
+// own says that the key is of another computer of this user: only then does it become
+// one of theirs, and this computer signs it, so nobody else has to confirm it. Where
+// that does not fit the line, nothing is confirmed. before, when not nil, is told
+// whose line the key is on, before anything is recorded or signed.
+func (b *Box) Confirm(name, fingerprint string, own bool, before func(person string)) (done Confirmed, err error) {
 	l, err := people.Load(b.Repo)
 	if err != nil {
 		return done, err
@@ -586,12 +659,22 @@ func (b *Box) Confirm(name, fingerprint string) (done Confirmed, err error) {
 	}
 	// What counts on the list as it is now is remembered, and told, before this key
 	// joins it.
-	if _, err := b.roster(l); err != nil {
+	r, err := b.roster(l)
+	if err != nil {
 		return done, err
+	}
+	switch owned := r.owned[lower(p.Name)]; {
+	case owned && !own:
+		return done, fmt.Errorf("%w: %s", ErrOwnLine, Written(p.Name))
+	case own && !owned:
+		return done, fmt.Errorf("%w: %s", ErrNotOwnLine, Written(p.Name))
+	}
+	if before != nil {
+		before(p.Name)
 	}
 	if err := b.withKnown(func(k *known) error {
 		p := standing(l, p)
-		if b.isMine(l, p.Name) {
+		if own {
 			k.confirm(name, key)
 			if looks(p.Name) {
 				k.confirm(p.Name, key)
@@ -617,7 +700,7 @@ func (b *Box) Confirm(name, fingerprint string) (done Confirmed, err error) {
 	if err := drop(b.Dir, func(e Entry) bool { return e.Kind == NewKey && e.Key == newKeyEntry(p.Name, key) }); err != nil {
 		return done, err
 	}
-	if !b.isMine(l, p.Name) {
+	if !own {
 		return done, nil
 	}
 	m, err := loadMachine(b.Home)

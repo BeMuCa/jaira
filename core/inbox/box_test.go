@@ -426,10 +426,10 @@ func TestANewKeyOfAKnownPersonWaitsForConfirmation(t *testing.T) {
 		t.Errorf("the new computer's inbox %+v, want one word about a message it cannot open", es)
 	}
 
-	if _, err := ada.Confirm("grace", "0000-0000"); !errors.Is(err, ErrNoSuchKey) {
+	if _, err := ada.Confirm("grace", "0000-0000", false, nil); !errors.Is(err, ErrNoSuchKey) {
 		t.Errorf("a wrong fingerprint: %v, want ErrNoSuchKey", err)
 	}
-	if _, err := ada.Confirm("grace", strings.ToUpper(fingerprintOf(t, second))); err != nil {
+	if _, err := ada.Confirm("grace", strings.ToUpper(fingerprintOf(t, second)), false, nil); err != nil {
 		t.Fatal(err)
 	}
 	if es := receive(t, ada); len(es) != 0 {
@@ -453,7 +453,7 @@ func TestAMessageFromAnUnconfirmedKeyComesAfterTheConfirmation(t *testing.T) {
 	if len(texts(es, Message)) != 0 || len(texts(es, Unopened)) != 1 || strings.Contains(texts(es, Unopened)[0], "laptop") {
 		t.Fatalf("entries %+v, want the message held back", es)
 	}
-	if _, err := grace.Confirm("ada", fingerprintOf(t, second)); err != nil {
+	if _, err := grace.Confirm("ada", fingerprintOf(t, second), false, nil); err != nil {
 		t.Fatal(err)
 	}
 	if got := texts(receive(t, grace), Message); !slices.Equal(got, []string{"from my laptop"}) {
@@ -473,7 +473,7 @@ func TestAKeySignedByAKnownKeyNeedsNoConfirmation(t *testing.T) {
 		t.Fatalf("entries %+v, want the warning first", es)
 	}
 	fetch(t, grace)
-	done, err := grace.Confirm("grace", fingerprintOf(t, second))
+	done, err := grace.Confirm("grace", fingerprintOf(t, second), true, nil)
 	if err != nil || !done.Signed {
 		t.Fatalf("confirm on the first computer: signed %v, %v", done.Signed, err)
 	}
@@ -1122,7 +1122,7 @@ func TestANameShownLikeAnotherWaitsForConfirmation(t *testing.T) {
 					t.Fatal(err)
 				}
 				// The name as it is shown is all a person can type.
-				if done, err := grace.Confirm(Clean(twin), m.key().Fingerprint()); err != nil || len(done.Against) != 0 {
+				if done, err := grace.Confirm(Clean(twin), m.key().Fingerprint(), false, nil); err != nil || len(done.Against) != 0 {
 					t.Fatalf("confirm: %+v, %v", done, err)
 				}
 				if err := grace.withKnown(func(k *known) error {
@@ -1268,7 +1268,7 @@ func TestAForeignKeyOnTheOwnLineWaits(t *testing.T) {
 				t.Fatal(err)
 			}
 			publish(t, grace)
-			done, err := grace.Confirm("grace", m.key().Fingerprint())
+			done, err := grace.Confirm("grace", m.key().Fingerprint(), true, nil)
 			if err != nil || !done.Signed || len(done.Against) != 0 {
 				t.Fatalf("confirm: %+v, %v", done, err)
 			}
@@ -1279,7 +1279,7 @@ func TestAForeignKeyOnTheOwnLineWaits(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if done, err := other.Confirm("grace", mine.key().Fingerprint()); err != nil || len(done.Against) != 0 {
+			if done, err := other.Confirm("grace", mine.key().Fingerprint(), true, nil); err != nil || len(done.Against) != 0 {
 				t.Fatalf("confirm on the other computer: %+v, %v", done, err)
 			}
 			if n := copies(); n != 1 {
@@ -1312,7 +1312,7 @@ func TestEveryComputerOfTheUserIsConfirmedOnce(t *testing.T) {
 		next := b.computer(fmt.Sprintf("next%d", i), "ada")
 		publish(t, next)
 		fetch(t, at)
-		if done, err := at.Confirm("ada", print(next)); err != nil || !done.Signed || len(done.Against) != 0 {
+		if done, err := at.Confirm("ada", print(next), true, nil); err != nil || !done.Signed || len(done.Against) != 0 {
 			t.Fatalf("computer %d: %+v, %v", i+2, done, err)
 		}
 	}
@@ -1323,7 +1323,7 @@ func TestEveryComputerOfTheUserIsConfirmedOnce(t *testing.T) {
 	if err := os.Rename(filepath.Join(b.root, "board.git"), filepath.Join(b.root, "away.git")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := one.Confirm("ada", print(last)); !errors.Is(err, ErrNotSigned) {
+	if _, err := one.Confirm("ada", print(last), true, nil); !errors.Is(err, ErrNotSigned) {
 		t.Fatalf("confirm without the remote: %v", err)
 	}
 	keys, err := one.Keys("ada")
@@ -1397,11 +1397,11 @@ func TestAnAliasWithHiddenCharactersWaits(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				done, err := grace.Confirm("eve", m.key().Fingerprint())
+				done, err := grace.Confirm("eve", m.key().Fingerprint(), false, nil)
 				if err != nil || !slices.Equal(done.Against, []string{alias}) {
 					t.Fatalf("confirm eve: %+v, %v", done, err)
 				}
-				if done, err = grace.Confirm(Clean(alias), m.key().Fingerprint()); err != nil || len(done.Against) != 0 {
+				if done, err = grace.Confirm(Clean(alias), m.key().Fingerprint(), false, nil); err != nil || len(done.Against) != 0 {
 					t.Fatalf("confirm the alias: %+v, %v", done, err)
 				}
 				if _, _, err := people.Update(eve.Repo, func(l *people.List) (bool, error) { return true, pushedName(l, "eve", alias) }); err != nil {
@@ -1428,7 +1428,7 @@ func TestANameIsConfirmedAsItIsShown(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if done, err := grace.Confirm("eve", m.key().Fingerprint()); err != nil || len(done.Against) != 0 {
+	if done, err := grace.Confirm("eve", m.key().Fingerprint(), false, nil); err != nil || len(done.Against) != 0 {
 		t.Fatalf("confirm: %+v, %v", done, err)
 	}
 	send(t, grace, "eve", "hello")
@@ -1546,7 +1546,7 @@ func TestConfirmingAKeySaysNothingAboutOtherNames(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	done, err := ada.Confirm("mallory", fingerprintOf(t, second))
+	done, err := ada.Confirm("mallory", fingerprintOf(t, second), false, nil)
 	if err != nil || !slices.Equal(done.Against, []string{"grace"}) || done.Signed {
 		t.Errorf("confirm: %+v, %v; want it to name grace", done, err)
 	}
@@ -1631,7 +1631,7 @@ func TestASendThatLosesARaceIsMadeAgain(t *testing.T) {
 	second := b.computer("ada2", "ada")
 	publish(t, second)
 	fetch(t, ada)
-	if _, err := ada.Confirm("ada", fingerprintOf(t, second)); err != nil {
+	if _, err := ada.Confirm("ada", fingerprintOf(t, second), true, nil); err != nil {
 		t.Fatal(err)
 	}
 	n := 0
@@ -1828,7 +1828,7 @@ func TestARowAboutMessagesFollowsItsCause(t *testing.T) {
 	if es := receive(t, ada); len(texts(es, NewKey)) != 1 {
 		t.Errorf("%+v, want the warning again", es)
 	}
-	if _, err := ada.Confirm("grace", k.Fingerprint()); err != nil {
+	if _, err := ada.Confirm("grace", k.Fingerprint(), false, nil); err != nil {
 		t.Fatal(err)
 	}
 	if es := receive(t, ada); len(texts(es, Message)) != 2 || len(es) != 2 {
