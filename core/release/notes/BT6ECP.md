@@ -1,0 +1,1 @@
+- Change the assignee of a ticket in `jaira web` again: open the ticket and pick a name. Since boards can be chosen the field showed `no such board "undefined"` instead of the people.
