@@ -155,7 +155,10 @@ func (ls *laneScreen) createBoard() {
 	for _, id := range ids {
 		_, shown := ls.set.Get(id)
 		if _, ok := set.Get(id); shown && !ok {
-			f.err = fmt.Sprintf("lane %q is no longer on today's board; esc and open the form again", id)
+			f.err = fmt.Sprintf("lane %q is no longer on today's board; untick it, or leave the lane settings and come back", id)
+			if len(set.Warnings) > 0 {
+				f.err += ": " + strings.Join(set.Warnings, "; ")
+			}
 			return
 		}
 	}

@@ -506,3 +506,39 @@ func TestANewBoardInADirectoryThatHoldsNoBoard(t *testing.T) {
 		t.Errorf("notes.txt = %q, description = %q", b, Description(root, "video"))
 	}
 }
+
+// Without a home directory there is no catalogue to save into, and the
+// caller is told so instead of nothing having happened.
+func TestSaveToCatalogueWithoutAHome(t *testing.T) {
+	newCatalogueHome(t)
+	root := newBoardRoot(t)
+	if _, _, err := CreateBoard(root, "video", "code", "d"); err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range []string{"JAIRA_HOME", "HOME", "USERPROFILE"} {
+		t.Setenv(v, "")
+	}
+	if _, saved, err := SaveToCatalogue(root, "video"); saved || err == nil || !strings.Contains(err.Error(), "no home directory") {
+		t.Errorf("saved %v, err %v; want the missing home named", saved, err)
+	}
+}
+
+// Two files for one lane id: which one is meant is not jaira's to pick.
+func TestAdoptRefusesTwoFilesForOneLane(t *testing.T) {
+	newCatalogueHome(t)
+	dir := filepath.Join(t.TempDir(), "video")
+	if err := os.Mkdir(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for name, text := range map[string]string{
+		orderFileName: "script\n", descriptionFileName: "d",
+		"a.md": "---\nid: script\nname: A\n---\n", "b.md": "---\nid: script\nname: B\n---\n",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, _, err := AdoptBoard(dir, false); err == nil || !strings.Contains(err.Error(), "b.md") {
+		t.Errorf("err = %v, want a refusal naming the second file", err)
+	}
+}

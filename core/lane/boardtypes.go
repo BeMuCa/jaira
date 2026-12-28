@@ -188,6 +188,9 @@ func dirLanes(fsys fs.FS, dir string, bt BoardType) ([][]byte, error) {
 		if !slices.Contains(bt.Lanes, l.ID) {
 			return nil, fmt.Errorf("board type %s has lane %q in %s, which its order file does not name", bt.Name, l.ID, path.Base(f))
 		}
+		if own[l.ID] != nil {
+			return nil, fmt.Errorf("board type %s has a second file for lane %q, %s", bt.Name, l.ID, path.Base(f))
+		}
 		own[l.ID] = raw
 	}
 	builtins, err := Builtins()

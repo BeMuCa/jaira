@@ -80,14 +80,19 @@ func unloadedFiles(root, name string, set *Set) []string {
 	})
 }
 
+var errNoCatalogue = errors.New("no home directory for the board catalogue")
+
 // SaveToCatalogue saves board name of root into the personal catalogue
 // under its own name, when the catalogue has no board of that name yet and
 // jaira ships no type of that name. It reports the catalogue path and
 // whether it wrote it; a catalogue board already there is never replaced.
 func SaveToCatalogue(root, name string) (string, bool, error) {
 	norm, err := NormalizeBoard(name)
-	if err != nil || norm == "" || isShippedType(norm) || UserBoardsDir() == "" {
+	if err != nil || norm == "" || isShippedType(norm) {
 		return "", false, err
+	}
+	if UserBoardsDir() == "" {
+		return "", false, errNoCatalogue
 	}
 	dst := filepath.Join(UserBoardsDir(), norm)
 	if _, err := os.Stat(dst); err == nil {
@@ -186,7 +191,7 @@ func AdoptBoard(srcDir string, overwrite bool) (BoardType, string, error) {
 		return BoardType{}, "", fmt.Errorf("%w: %s", ErrShippedBoardType, bt.Name)
 	}
 	if UserBoardsDir() == "" {
-		return BoardType{}, "", fmt.Errorf("no home directory for the board catalogue")
+		return BoardType{}, "", errNoCatalogue
 	}
 	dst := filepath.Join(UserBoardsDir(), bt.Name)
 	bt.Catalogue = true
