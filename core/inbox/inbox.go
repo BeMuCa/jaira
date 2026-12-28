@@ -61,7 +61,9 @@ const (
 	MilestoneDone Kind = "milestone_done"
 	AfterDone     Kind = "after_done"
 
-	// Derived from the cockpit's records on this computer (see WithChat).
+	// ChatQuestion is a question a chat with an agent put to the person, from the
+	// cockpit's records on this computer (see WithChat). Looking at it does not
+	// make it read: it counts until it is answered or done.
 	ChatQuestion Kind = "chat_question"
 
 	// Recorded from someone else's change.
@@ -157,7 +159,8 @@ var sections = []struct {
 	title string
 	kinds []Kind
 }{
-	{"QUESTIONS", []Kind{Question, RejectRequest, ChatQuestion}},
+	{"QUESTIONS FROM CHATS", []Kind{ChatQuestion}},
+	{"QUESTIONS", []Kind{Question, RejectRequest}},
 	{"ACCEPTANCE", []Kind{Acceptance}},
 	{"OWED AFTER DONE", []Kind{AfterDone}},
 	{"HANDED TO YOU", []Kind{Assigned, GaveBack}},

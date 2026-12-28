@@ -17,7 +17,7 @@ func Settle(s *ticket.Store, l *Lane, folder, moved string, prepare func(*ticket
 	case l == nil:
 		return nil, nil, false, nil
 	case l.LogbookOnEntry:
-		out, kept, err := s.FileLane(l.ID, folder, prepare)
+		out, kept, err := s.FileLane(l.ID, folder, moved, prepare)
 		return out, kept, true, err
 	case l.Holds > 0:
 		out, kept, err := s.TrimLane(l.ID, l.Holds, folder, moved)

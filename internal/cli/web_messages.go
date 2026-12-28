@@ -1,0 +1,332 @@
+package cli
+
+import (
+	"cmp"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/BeMuCa/jaira/core/gitrepo"
+	coreidentity "github.com/BeMuCa/jaira/core/identity"
+	"github.com/BeMuCa/jaira/core/inbox"
+	"github.com/BeMuCa/jaira/core/milestone"
+	"github.com/BeMuCa/jaira/core/people"
+	"github.com/BeMuCa/jaira/core/refsync"
+	"github.com/BeMuCa/jaira/core/ticket"
+	"github.com/BeMuCa/jaira/core/web"
+)
+
+// authorsFor is how long who committed lately is not read again: the history of a
+// big repository takes a while, and the open page asks every few seconds.
+const authorsFor = 10 * time.Minute
+
+// mailboard is what the page Messages is read from at one moment.
+type mailboard struct {
+	looked     inbox.Looked
+	tickets    []*ticket.Ticket
+	milestones []*milestone.Milestone
+	who        *people.List
+	me         []string
+	problems   []string
+}
+
+// mailboard reads the notifications as Comms does. What cannot be read is named,
+// and the rest still shown.
+func (w *webSource) mailboard() (mailboard, error) {
+	b := mailboard{who: coreidentity.People(w.s.Root), me: coreidentity.Aliases(w.s.Root)}
+	missing := func(what string, err error) { b.problems = append(b.problems, fmt.Sprintf("%s: %v", what, err)) }
+	asked, err := w.asked()
+	if err != nil {
+		missing("not every question could be read", err)
+	}
+
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	all, err := w.s.List()
+	if err != nil {
+		if !errors.As(err, new(*ticket.PartialError)) {
+			return b, err
+		}
+		missing("not every ticket could be read", err)
+	}
+	b.tickets = oncePerTicket(all)
+	if b.milestones, err = milestone.LoadAll(w.s.Root); err != nil {
+		missing("the milestones could not be read", err)
+	}
+	dir := w.s.RepoStateDir()
+	if b.looked, err = inbox.Look(w.s, b.tickets, b.milestones, coreidentity.MatcherOf(b.me), refsync.PRKnown(dir), time.Now(), asked); err != nil {
+		return b, err
+	}
+	if len(b.looked.Gone) > 0 {
+		if err := inbox.ForgetRead(dir, b.looked.Gone); err != nil {
+			missing("what was read could not be written down", err)
+		}
+	}
+	return b, nil
+}
+
+func (w *webSource) Unread() (int, error) {
+	b, err := w.mailboard()
+	n := 0
+	for _, e := range b.looked.Entries {
+		if !b.looked.Read[e.Key] {
+			n++
+		}
+	}
+	return n, err
+}
+
+// mail is the person's message box under the names they have now, nil where there
+// is none. It is the caller's own, down to the author of its ref commits: what
+// actAsNow changes meanwhile does not reach it.
+func (w *webSource) mail(me []string) *inbox.Box {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	box := w.refs.Mail()
+	if box != nil {
+		repo := *w.refs.Repo
+		repo.AuthorName = me[0]
+		box.Repo, box.Me = &repo, me
+	}
+	return box
+}
+
+// unnamed says that the page still asks who the person is. Until they said it no
+// key of theirs may go out: the people list would have it under a guessed name,
+// or under somebody else's.
+func (w *webSource) unnamed() bool {
+	ask := openQuestion(w.s.Root).Ask
+	return ask == askForName || ask == askIfYou
+}
+
+func (w *webSource) circle(box *inbox.Box, b mailboard) (inbox.Circle, error) {
+	return box.Circle(b.who, b.me, b.tickets, w.authors(), "", nil)
+}
+
+func (w *webSource) authors() []gitrepo.Author {
+	w.authorsMu.Lock()
+	defer w.authorsMu.Unlock()
+	if w.authorsAt.IsZero() || time.Since(w.authorsAt) > authorsFor {
+		w.recent, w.authorsAt = coreidentity.RecentAuthors(w.s.Root), time.Now()
+	}
+	return w.recent
+}
+
+const noMail = "messages travel on a git ref and need a home directory for the key; this board has no repository, or this computer no home"
+
+func (w *webSource) Messages(with string) (web.Messages, error) {
+	b, err := w.mailboard()
+	if err != nil {
+		return web.Messages{}, err
+	}
+	box := w.mail(b.me)
+	w.publishKey(box)
+	out := web.Messages{Problems: b.problems}
+	if w.keyPublished.Swap(false) {
+		out.Said = inbox.KeyPublished
+	}
+	var c inbox.Circle
+	if box == nil {
+		out.Problems = append(out.Problems, noMail)
+	} else if c, err = w.circle(box, b); err != nil {
+		out.Problems = append(out.Problems, fmt.Sprintf("the messages could not be read: %v", err))
+	}
+	unread := map[string][]inbox.Entry{}
+	for _, e := range b.looked.Entries {
+		_, section := inbox.Section(e.Kind)
+		n := web.Notice{Key: e.Key, Kind: string(e.Kind), Label: inbox.Label(e.Kind), Section: section, YourMove: inbox.YourMove(e.Kind),
+			Read: b.looked.Read[e.Key], At: e.At, From: inbox.Clean(b.who.Canonical(e.From)), Title: inbox.Clean(e.Title),
+			About: inbox.Clean(e.About), Branch: inbox.Clean(e.Branch), Commit: inbox.Clean(e.Commit), Text: cleanLines(e.Text)}
+		if q := e.Chat; q != nil {
+			// Not its ticket: the page opens that instead of the question.
+			for _, o := range q.Options {
+				n.Options = append(n.Options, cleanLines(o))
+			}
+		} else if e.ID != "" {
+			n.Ticket, n.Handle = e.ID, ticket.Handle(e.ID)
+		}
+		if i := slices.IndexFunc(c.Partners, func(p string) bool { return c.Slugs.Wrote(e, p) }); i >= 0 {
+			n.Person = c.Partners[i]
+			if !n.Read {
+				unread[n.Person] = append(unread[n.Person], e)
+			}
+		}
+		out.Notices = append(out.Notices, n)
+	}
+	for _, p := range c.Partners {
+		v := web.ChatPerson{ID: p, Name: inbox.Clean(c.Name(b.who, p)), Unread: len(unread[p]), Talked: len(c.Talks[p]) > 0}
+		for slug, partner := range c.Slugs {
+			if partner == p && slug != p {
+				v.Was = append(v.Was, slug)
+			}
+		}
+		slices.Sort(v.Was)
+		out.People = append(out.People, v)
+	}
+	if with = c.Slugs.Partner(with); slices.Contains(c.Partners, with) {
+		t := web.Talk{With: with, Blocked: w.blocked(box, c, b.who, with)}
+		for _, l := range c.Talks[with] {
+			t.Lines = append(t.Lines, web.TalkLine{Out: l.Out, From: inbox.Clean(b.who.Canonical(l.From)), At: l.At, About: inbox.Clean(l.About), Text: cleanLines(l.Text),
+				Refs: inbox.Refs(l.Text, b.tickets, b.milestones)})
+		}
+		for _, e := range unread[with] {
+			t.Unread = append(t.Unread, e.Key)
+		}
+		out.Talk = &t
+	}
+	return out, nil
+}
+
+// cleanLines is inbox.Clean for a text that keeps its lines and their
+// indentation.
+func cleanLines(text string) string {
+	lines := strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n")
+	for i, l := range lines {
+		indent := l[:len(l)-len(strings.TrimLeft(l, " \t"))]
+		lines[i] = strings.TrimRight(indent+inbox.Clean(l), " \t")
+	}
+	return strings.Trim(strings.Join(lines, "\n"), "\n")
+}
+
+// blocked says why partner can get no message, and who has to do what about it.
+func (w *webSource) blocked(box *inbox.Box, c inbox.Circle, who *people.List, partner string) string {
+	if err := box.Repo.Usable(); err != nil {
+		return fmt.Sprintf("Messages travel on a git ref and need the board's remote: %v", err)
+	}
+	name := c.Name(who, partner)
+	if inbox.BySlug(who, partner) == nil && who.Find(name) != nil {
+		return "The people list has two people whose names lead to this chat; see 'jaira people' on the computer."
+	}
+	keys, err := box.Keys(name)
+	switch {
+	case err != nil:
+		return fmt.Sprintf("The message keys could not be read: %v", err)
+	case len(keys) == 0:
+		return fmt.Sprintf("%s cannot get a message yet, because there is no message key of theirs. They get one when they open the board, run 'jaira inbox' or open Messages in 'jaira web', each with a current version of jaira. Ask them to do one of these.", inbox.Clean(name))
+	case !slices.ContainsFunc(keys, func(k inbox.PersonKey) bool { return k.Confirmed }):
+		return fmt.Sprintf("%s has only a new message key, %s, that you have not confirmed. Ask them whether it is theirs, then run on the computer: %s", inbox.Clean(name), keys[0].Fingerprint, inbox.TrustCommand(name, keys[0].Fingerprint))
+	}
+	return ""
+}
+
+// publishKey puts this computer's message key on the people list, as opening the
+// board does: without it nobody can write to somebody who only uses the page. As
+// long as the key is not there under the name the person has now, each look at the
+// page tries again; not while they are unnamed. It asks the remote, so it runs
+// beside the page.
+func (w *webSource) publishKey(box *inbox.Box) {
+	if box == nil || box.Me[0] == coreidentity.Unknown || box.Repo.Usable() != nil {
+		return
+	}
+	keys, err := box.Keys(box.Me[0])
+	if err != nil || slices.ContainsFunc(keys, func(k inbox.PersonKey) bool { return k.Here }) || w.unnamed() || w.keyGoing.Swap(true) {
+		return
+	}
+	go func() {
+		defer w.keyGoing.Store(false)
+		w.mu.Lock()
+		w.actAsNow()
+		w.mu.Unlock()
+		w.pushing.Lock()
+		defer w.pushing.Unlock()
+		if w.refs.PublishKey() {
+			w.keyPublished.Store(true)
+		}
+	}()
+}
+
+// SendMessage sends as the Chat tab of Comms does: the kind and the language are
+// read off the text, and it is about what is checked out.
+func (w *webSource) SendMessage(o web.Outgoing) (web.SentMessage, error) {
+	b, err := w.mailboard()
+	if err != nil {
+		return web.SentMessage{}, err
+	}
+	box := w.mail(b.me)
+	if box == nil {
+		return web.SentMessage{}, web.NotSent("Not sent: " + noMail)
+	}
+	if w.unnamed() {
+		return web.SentMessage{}, web.NotSent("Not sent: jaira does not know yet what to call you. Open this page on the computer where 'jaira web' runs, answer the question about your name, and send again.")
+	}
+	c, err := w.circle(box, b)
+	if err != nil {
+		return web.SentMessage{}, err
+	}
+	partner := c.Slugs.Partner(o.To)
+	if !slices.Contains(c.Partners, partner) {
+		return web.SentMessage{}, web.NotSent("Not sent: this person is not on the board any more.")
+	}
+	if why := w.blocked(box, c, b.who, partner); why != "" {
+		return web.SentMessage{}, web.NotSent("Not sent. " + why)
+	}
+	text := strings.TrimSpace(o.Text)
+	mail := inbox.Mail{To: c.Name(b.who, partner), Text: text, Ask: inbox.GuessAsk(text), Lang: inbox.GuessLang(text)}
+	// The store reads through the syncer actAsNow changes, and so does the journal
+	// after the fetch in Send.
+	w.mu.Lock()
+	mail.About, mail.Ticket = gitrepo.WorkingOn(w.s)
+	w.mu.Unlock()
+	w.pushing.Lock()
+	defer w.pushing.Unlock()
+	sent, err := box.Send(mail)
+	if err != nil {
+		return web.SentMessage{}, web.NotSent(sendFailure(mail.To, sent, err).Error())
+	}
+	out := web.SentMessage{Sent: true}
+	if len(sent.Unconfirmed) > 0 {
+		out.Warning = fmt.Sprintf("Sent, but not to a new key of %s. Ask them whether it is theirs, then run on the computer: %s", inbox.Clean(mail.To), inbox.TrustCommand(mail.To, sent.Unconfirmed[0]))
+	} else if sent.Published {
+		out.Warning = "Sent; " + inbox.KeyPublished
+	}
+	return out, nil
+}
+
+// MarkNotices is, with done, x in Comms, and else what looking at an entry there
+// does. A question of a chat has no read mark: it counts until it is answered or
+// done.
+func (w *webSource) MarkNotices(keys []string, done bool) error {
+	b, err := w.mailboard()
+	if err != nil {
+		return err
+	}
+	var entries []inbox.Entry
+	for _, e := range b.looked.Entries {
+		if slices.Contains(keys, e.Key) && (done || e.Kind != inbox.ChatQuestion) {
+			entries = append(entries, e)
+		}
+	}
+	switch dir := w.s.RepoStateDir(); {
+	case len(entries) == 0:
+		return nil
+	case done:
+		return ackLoaded(dir, entries)
+	default:
+		return inbox.MarkRead(dir, entries...)
+	}
+}
+
+func (w *webSource) Milestone(id string) (web.Milestone, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	all, err := milestone.LoadAll(w.s.Root)
+	if err != nil {
+		return web.Milestone{}, err
+	}
+	i := slices.IndexFunc(all, func(m *milestone.Milestone) bool { return strings.EqualFold(m.ID, id) })
+	if i < 0 {
+		return web.Milestone{}, fmt.Errorf("milestone %s: %w", id, web.ErrNotFound)
+	}
+	ix, _, err := boardIndex(w.s)
+	if err != nil {
+		return web.Milestone{}, err
+	}
+	out := web.Milestone{ID: all[i].ID, Name: all[i].Name, Goal: all[i].Goal}
+	for _, id := range all[i].Members() {
+		ref, _ := ix.Lookup(id)
+		out.Tickets = append(out.Tickets, web.MilestoneTicket{ID: id, Handle: ticket.Handle(id), Title: cmp.Or(ref.Title, "not known here"), Lane: ref.Lane, Done: ref.Done})
+	}
+	return out, nil
+}

@@ -37,9 +37,9 @@ func (a *answering) typed(text string) {
 	}
 }
 
-// withChat is derived with the open questions of the chats of this board's
-// project. One whose record cannot be read is named in a warning.
-func (m *Model) withChat(derived []inbox.Entry) []inbox.Entry {
+// chatQuestions are the questions of the chats of this board's project. One whose
+// record cannot be read is named in a warning.
+func (m *Model) chatQuestions() []question.Question {
 	if m.asked == nil || m.askedRoot != m.store.Root {
 		m.asked, m.askedRoot = question.NewReader(settings.Home(), m.store.Root), m.store.Root
 	}
@@ -47,7 +47,7 @@ func (m *Model) withChat(derived []inbox.Entry) []inbox.Entry {
 	if err != nil {
 		m.warnings = append(m.warnings, "questions of the chats: "+err.Error())
 	}
-	return inbox.WithChat(derived, asked, m.allTickets)
+	return asked
 }
 
 // checkAnswering closes a question that left the list while it was being

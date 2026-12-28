@@ -321,7 +321,7 @@ func TestAckedDerivedKeysAreNotPruned(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	old := time.Now().Add(-31 * 24 * time.Hour)
-	raw, _ := json.Marshal(State{Acked: map[string]time.Time{"pr_ready:AAAAAA": old}})
+	raw, _ := json.Marshal(State{Acked: map[string]time.Time{"pr_ready:AAAAAA": old, chatPrefix + "1": old}})
 	if err := os.WriteFile(filepath.Join(dir, FileName), raw, 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -332,8 +332,10 @@ func TestAckedDerivedKeysAreNotPruned(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := st.Acked["pr_ready:AAAAAA"]; !ok {
-		t.Errorf("acked pr_ready key aged 31 days was pruned; it would come back")
+	for _, k := range []string{"pr_ready:AAAAAA", chatPrefix + "1"} {
+		if _, ok := st.Acked[k]; !ok {
+			t.Errorf("acked %s aged 31 days was pruned; it would come back", k)
+		}
 	}
 }
 

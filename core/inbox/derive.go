@@ -211,10 +211,7 @@ func ReadGone(s *ticket.Store, read map[string]time.Time, derived []Entry, ticke
 		kind, rest, _ := strings.Cut(k, ":")
 		id, _, _ := strings.Cut(rest, ":")
 		isGone := false
-		if kind+":" == chatPrefix {
-			// Its record is on this computer, not on a board that may be read in part.
-			isGone = true
-		} else if kind == "milestone_done" {
+		if kind == "milestone_done" {
 			if m := milestones[id]; m == nil {
 				isGone = milestoneFiled(s, id)
 			} else {
@@ -280,8 +277,9 @@ func mineTicket(t *ticket.Ticket, mine func(string) bool) bool {
 	return t.Creator != "" && mine(t.Creator)
 }
 
-// derivedKeyPrefixes are the key prefixes Derive gives its kinds. An acked
-// derived key is kept past pruneAfter: it is what keeps a still-true entry hidden.
+// derivedKeyPrefixes are the key prefixes Derive and WithChat give their kinds. An
+// acked derived key is kept past pruneAfter: it is what keeps a still-true entry
+// hidden.
 var derivedKeyPrefixes = []string{"question:", "acceptance:", "pr_ready:", "milestone_done:", "after_done:", chatPrefix}
 
 func isDerivedKey(k string) bool {

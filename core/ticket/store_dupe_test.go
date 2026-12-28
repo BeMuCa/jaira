@@ -285,7 +285,7 @@ func TestAWriteToACopyLeftBehindIsRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.CheckFresh(tk); !errors.Is(err, ErrLeftBehind) {
+	if _, err := s.Writable(tk.ID); !errors.Is(err, ErrLeftBehind) {
 		t.Errorf("the freshness check every move and filing runs lets a copy left behind through: %v", err)
 	}
 }

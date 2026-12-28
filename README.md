@@ -72,6 +72,7 @@ mixes committed content with scratch state.
   remote. It starts in any folder and shows every project jaira knows, one at a
   time: the switcher in the bar on the left (on a phone at the top) says how much waits for you in each. Its page
   `/waiting` is made for a phone: the tickets of every board that wait for you, with the cockpit's light and the review's notes.
+  `/messages` has the notifications and the chat of `jaira board`, and the open questions of your chats.
   `--allow-host <name>` lets a private proxy on the same machine, such as
   `tailscale serve`, pass it on, to read only — until you register the phone or
   another computer with `jaira web device add`: then Face ID, Touch ID, Windows Hello or a security key opens Execute, Translate,
@@ -716,7 +717,7 @@ at the board because she felt like it, decides to take it, and pulls. Ada looks
 again and the board tells her. Not a word was exchanged.
 
 A ticket nobody is working lives on its ref and nowhere else. Pulling it is
-what puts it on your disk, and that pull is a compare-and-swap, so exactly one
+what makes it yours and puts it on your disk, and that pull is a compare-and-swap, so exactly one
 person can be holding it:
 
 ```mermaid
@@ -743,11 +744,11 @@ sequenceDiagram
     Note over B: assignee cleared, file removed:<br/>anybody can pull it again
 ```
 
-Reading the board needs no pull: `jaira list`, `jaira next` and `jaira show`
-include tickets that are still on their refs and mark them `[pull it]`. Every
-write refuses them with exit 3 and says which command changes that — a ticket
-you have not pulled is one you are not holding, and half-writing it is the one
-thing this rules out.
+Reading and changing a ticket needs no pull: `jaira list` and `jaira show` give
+the newest state from any checkout, and `jaira note`, `set`, `dod`, `claim` and
+`move` write it onto the ref, with a file here or without one. An older file
+here is brought up to the ref by the write; a line only that file had is kept
+aside first, and the command says where. Pulling is for taking a ticket over.
 
 **What each step buys**
 
@@ -1215,7 +1216,7 @@ grows by one with every send-back (parking in blocked does not count);
 ```
 jaira                      open the home screen: your boards, and what each needs
 jaira board                open the board here directly
-jaira web                  the page in the browser, for every project jaira knows: sort tickets into epics, read a ticket and its notes, write one and assign it; /waiting: what waits for you
+jaira web                  the page in the browser, for every project jaira knows: sort tickets into epics, read a ticket and its notes, write one and assign it; /waiting: what waits for you; /messages: notifications and chat
 jaira web device add       let a phone or a computer decide on /waiting (Face ID, Windows Hello, a security key) in every project; ls and rm list and remove phones
 jaira worker               the agents jaira started here and how each is doing; start <id>, logs <id>, stop <id> - in a Herdr tab, or as a background session of Claude Code
 jaira queue                which heavy commands run on this machine, what they take and who waits; queue run --as <kind> <command> joins the line
@@ -1313,7 +1314,7 @@ g G       first / last    m       move ticket      ?   help
 v         compact view    x       archive          r   reload
 z         hide empty lanes        q   quit
 u         only some people's tickets (space ticks, enter applies)
-i         Comms: what was handed to you and the chat with everybody active in the repository, counted in the head until the selection is on them (enter opens it or answers a chat's question, x deletes it, ↑ ↓ move)
+i         Comms: what was handed to you and the chat with everybody active in the repository, counted in the head until the selection is on them, a chat's question until it is answered (enter opens it or answers a chat's question, x deletes it, ↑ ↓ move)
 M         only some milestones' tickets (space ticks, enter applies)
 l         every ticket linked to the selected one (l or esc closes it)
 L         Milestone Roadmap: bubbles filled by done/total, arrows for what comes after what

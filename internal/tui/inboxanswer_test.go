@@ -92,7 +92,7 @@ func TestAChatsQuestionIsShownWholeAndAnsweredInComms(t *testing.T) {
 			askInChat(t, m, "1", map[string]any{"ticket": ticket.Handle(tk.ID), "question": "Which way?\nLeft is short."})
 			press(m, "i")
 			out := stripANSI(m.render())
-			for _, w := range []string{"QUESTIONS  1", "? " + ticket.Handle(tk.ID) + "  Which way?", "Left is short.", "1. Left (Recommended)", "2. Right"} {
+			for _, w := range []string{"QUESTIONS FROM CHATS  1", "? " + ticket.Handle(tk.ID) + "  Which way?", "Left is short.", "1. Left (Recommended)", "2. Right"} {
 				if !strings.Contains(out, w) {
 					t.Errorf("no %q in\n%s", w, out)
 				}
@@ -118,6 +118,21 @@ func TestAChatsQuestionIsShownWholeAndAnsweredInComms(t *testing.T) {
 				t.Errorf("after the answer:\n%s", stripANSI(m.render()))
 			}
 		})
+	}
+}
+
+// Looked at is not answered: the question is counted here and on the page of
+// 'jaira web', which reads the same marks, until it is.
+func TestAChatsQuestionStaysUnreadUntilItIsAnswered(t *testing.T) {
+	m := newInboxModel(t, 120, 35)
+	askInChat(t, m, "1", map[string]any{"question": "Which way?"})
+	press(m, "i")
+	press(m, "enter")
+	pressKey(m, "esc")
+	m.loadInbox()
+	e, ok := m.selectedEntry()
+	if !ok || e.Kind != inbox.ChatQuestion || m.inboxRead[e.Key] {
+		t.Errorf("selected %+v, read %v", e, m.inboxRead)
 	}
 }
 

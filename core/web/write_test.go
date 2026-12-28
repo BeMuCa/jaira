@@ -56,7 +56,7 @@ func TestANewTicketNamesEveryFieldItMisses(t *testing.T) {
 func TestEmptyItemsAreLeftOut(t *testing.T) {
 	src := &fakeSource{}
 	do(t, (&Server{Source: src}).Handler(), "POST", "/api/tickets", `{"title":" T ","goal":"g","context":"c","dod":[""," a ","","b"],"assignee":"ada"}`)
-	if want := `ticket:{Title:T Goal:g Context:c DoD:[a b] Tags:[] Assignee:ada}`; len(src.assigned) != 1 || src.assigned[0] != want {
+	if want := `ticket:{Title:T Goal:g Context:c DoD:[a b] Tags:[] Assignee:ada Board:}`; len(src.assigned) != 1 || src.assigned[0] != want {
 		t.Fatalf("%v; want %s", src.assigned, want)
 	}
 }

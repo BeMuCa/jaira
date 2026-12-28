@@ -66,15 +66,6 @@ func TestAChatQuestionKeepsItsKeyUntilItReadsDifferently(t *testing.T) {
 	}
 }
 
-func TestAReadMarkOfAQuestionThatIsGoneIsForgotten(t *testing.T) {
-	s := &ticket.Store{Root: t.TempDir()}
-	open := WithChat(nil, []question.Question{{File: "open.json", Text: "Open?"}}, nil)
-	read := map[string]time.Time{open[0].Key: time.Now(), chatPrefix + "over.json:1234": time.Now()}
-	if gone := ReadGone(s, read, open, nil, nil); len(gone) != 1 || gone[open[0].Key] != (time.Time{}) {
-		t.Errorf("gone = %v", gone)
-	}
-}
-
 func TestStepsOwedAfterDoneAreListed(t *testing.T) {
 	owing := func(assignee, status string, states ...ticket.State) *ticket.Ticket {
 		tk := &ticket.Ticket{ID: "01MAWXXZJE43GEMB8F5XBDA5BZ", Assignee: assignee, Status: status}

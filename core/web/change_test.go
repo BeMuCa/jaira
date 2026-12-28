@@ -60,7 +60,7 @@ func TestAPhoneCreatesATicketAndGivesOneToSomebody(t *testing.T) {
 	if w := send(sign("b", "assign", `{"ticket":"A","assignee":"grace","was":"ada"}`)); w.Code != 200 {
 		t.Fatalf("%d %s", w.Code, w.Body)
 	}
-	if want := []string{"ticket:{Title:T Goal:g Context:c DoD:[d] Tags:[web] Assignee:ada}", "ada>grace@A"}; !slices.Equal(src.assigned, want) {
+	if want := []string{"ticket:{Title:T Goal:g Context:c DoD:[d] Tags:[web] Assignee:ada Board:}", "ada>grace@A"}; !slices.Equal(src.assigned, want) {
 		t.Fatalf("written %v; want %v", src.assigned, want)
 	}
 	if w := send(sign("a", "create", strings.Replace(wholeTicket, "\"g\"", "\"h\"", 1))); w.Code != 409 || !strings.Contains(w.Body.String(), `"before":{"id":"N"`) {

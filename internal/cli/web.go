@@ -48,7 +48,7 @@ func newWebCmd() *cobra.Command {
 		Long: `Starts a page on 127.0.0.1 and opens it in the browser. It shows every project
 jaira knows, one at a time. The bar on the left has the project switcher, which
 lists them, each with how many tickets wait there for you, or why it cannot be
-opened, and below it the pages: Waiting, Overview and Board. On a phone the
+opened, and below it the pages: Waiting, Messages, Overview and Board. On a phone the
 switcher is at the top and the pages are at the bottom. The command starts
 in any folder. In a board it opens that one and puts it on the list; anywhere
 else it opens the project used last. A worktree counts as its main checkout. A
@@ -56,12 +56,21 @@ board opened meanwhile, by 'jaira init', 'jaira board' or 'jaira projects add',
 appears within a minute, without a restart. The project stands in the address
 as ?project=<key>, so a reload or a shared link opens the same one.
 
+In a project with more than one board (see 'jaira boards') the page Board has a
+choice beside the project: "All boards", or one of them by name, "default" for
+today's. One board shows only its own tickets, in its own lanes and their order,
+under Epics as well, and "New ticket" writes the ticket there. An epic belongs to
+the project: every epic stays listed and its progress counts all its tickets.
+The choice stands in the address as ?board=<name>; a board that is not there any
+more shows all of them. A project with one board has no such choice. Waiting and
+Overview always cover every board.
+
 Board has three tabs on top. "All tickets" shows every open ticket of the project
 once, in an epic or not, in a column per lane in the board's order; it only
 reads. A lane with no open ticket is a narrow column, finished tickets are not
 shown, and a ticket in a lane the board does not have stands in a column of its
-own at the end, marked "?". Tickets of the other boards of the repository are
-there too, each card naming its board. A ticket file that cannot be read is
+own at the end, marked "?". With "All boards" the tickets of the other boards
+are there too, each card naming its board. A ticket file that cannot be read is
 named above the lanes. Click a card to read the ticket. On a phone one lane
 fills the screen: swipe sideways for the next, or tap a lane in the row above,
 which gives each lane that holds tickets with their number. "List" above the
@@ -132,6 +141,22 @@ class, the recommendation of its explanation and the question it waits on.
 "Waits" counts from the ticket's last change. It only reads, until a device
 is registered (below).
 
+Messages, at /messages, is what key i opens in 'jaira board', in two tabs. The
+number beside it in the bar is how much is not read. "Notifications" lists the
+same entries in the same order, and before them the questions the cockpit holds
+open for you. Click one to open its ticket or its conversation, or to unfold it;
+the check mark takes it off the list, as x does in 'jaira board'. For a question of a
+chat that hides it here only: it stays open until somebody answers it, under
+Waiting or in the chat. "Chat" lists the people of the project with their unread
+messages. What you write goes out as 'jaira msg' sends it, encrypted; when
+somebody has no message key yet, the page says what they have to do. A text you
+have not sent stays in the browser with the person it is for. @ and a ticket or a
+milestone in a message is a link to it. Opening the page puts this computer's
+message key on the people list, as opening the board does.
+Messages and questions are for you alone: on this computer the page gives them to
+your own user only (checked on Linux), and through --allow-host only to an
+unlocked device (below); the number is all that others see there.
+
 Every answer with an error, every failed fetch or push and every crash is
 written with its time and cause to a log outside the repository; the command
 prints its path when it starts.
@@ -146,7 +171,7 @@ proxy on the same machine can pass the page on to a phone or another computer:
 
 Everybody who reaches that proxy can read the boards of every project in the
 switcher; every change that comes through it is refused, unless a registered
-device signed it: a decision, an answer, a new ticket, an assignee.
+device signed it: a decision, an answer, a new ticket, an assignee, a message.
 
 A phone or a computer may decide there as well, once 'jaira web device add'
 registered it, for every project in the switcher: ok, fix or ticket on each
@@ -158,8 +183,8 @@ only. An open cockpit in that project checks the signature again, carries the
 decision out and answers on the page; without one the decision waits. Known limit: a program running as your user can still call
 'jaira move --force'; the signature protects the page, not the machine.
 
-Once unlocked, the device also writes a new ticket and changes the assignee of an
-open one, under Board as on this computer. The device signs the whole content,
+Once unlocked, the device also reads and writes Messages, writes a new ticket and
+changes the assignee of an open one, as on this computer. The device signs the whole content,
 'jaira web' checks that and writes it itself: no cockpit is needed. What you
 typed into the form stays in the browser until the ticket is there.
 docs/PHONE.md walks through it.

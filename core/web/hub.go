@@ -310,10 +310,12 @@ func (h *Hub) Handler() http.Handler {
 		writeJSON(w, http.StatusOK, h.Projects())
 	})
 	page.Handle("GET /", http.FileServerFS(dist))
-	// One build serves both pages; it picks by the path.
-	page.HandleFunc("GET /waiting", func(w http.ResponseWriter, r *http.Request) {
-		http.ServeFileFS(w, r, dist, "index.html")
-	})
+	// One build serves every page; it picks by the path.
+	for _, path := range []string{"/waiting", "/messages"} {
+		page.HandleFunc("GET "+path, func(w http.ResponseWriter, r *http.Request) {
+			http.ServeFileFS(w, r, dist, "index.html")
+		})
+	}
 
 	mux := http.NewServeMux()
 	mux.Handle("/", guarded(page.ServeHTTP))

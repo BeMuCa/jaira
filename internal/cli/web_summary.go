@@ -52,8 +52,14 @@ func (w *webSource) Summary() (web.Summary, error) {
 	if out.Working, err = w.working(kinds); err != nil {
 		missing("not every ticket could be read", err)
 	}
-	if out.Questions, err = w.openQuestions(); err != nil {
+	asked, err := w.asked()
+	if err != nil {
 		missing("not every question could be read", err)
+	}
+	for _, q := range asked {
+		if !q.IsAnswered {
+			out.Questions = append(out.Questions, web.SummaryQuestion{Ticket: q.Ticket, Question: journal.OneLine(q.Head()), Asked: q.Asked})
+		}
 	}
 	return out, nil
 }
@@ -158,15 +164,8 @@ func eventsOf(all []journal.Entry, kinds map[string]string) (events []web.Summar
 	return events, isCut
 }
 
-// openQuestions is what the cockpit filed for the board's project and nobody
-// answered yet, the one asked last first.
-func (w *webSource) openQuestions() ([]web.SummaryQuestion, error) {
-	all, err := question.NewReader(settings.Home(), w.s.Root).Open()
-	out := []web.SummaryQuestion{}
-	for _, q := range all {
-		if !q.IsAnswered {
-			out = append(out, web.SummaryQuestion{Ticket: q.Ticket, Question: journal.OneLine(q.Head()), Asked: q.Asked})
-		}
-	}
-	return out, err
+// asked is what the cockpit filed for the board's project, those answered just now
+// among them.
+func (w *webSource) asked() ([]question.Question, error) {
+	return question.NewReader(settings.Home(), w.s.Root).Open()
 }

@@ -61,13 +61,10 @@ type Ticket struct {
 	Rejected string `json:"rejected,omitzero"`
 	// RejectedWhy is the reason 'jaira reject' gave, shown on the card.
 	RejectedWhy string `json:"rejected_why,omitzero"`
-	// Board is the board it runs on, empty for the one Lanes answers.
+	// Board is the board it runs on, empty for today's.
 	Board string `json:"board,omitzero"`
 	// Question says the ticket waits for an answer.
 	Question bool `json:"question,omitzero"`
-	// BehindRef says the ticket file in this checkout is older than the
-	// ticket's ref, and what the page shows is the ref.
-	BehindRef bool `json:"behind_ref,omitzero"`
 }
 
 // OpenTickets is every open ticket. Problems names the files that could not be
@@ -149,6 +146,13 @@ type Lane struct {
 	Kind string `json:"kind"`
 }
 
+// Board is one board of the project with its lanes, in its order. Name is what
+// 'jaira boards' calls it, "default" for today's.
+type Board struct {
+	Name  string `json:"name"`
+	Lanes []Lane `json:"lanes"`
+}
+
 // The kinds a Lane has.
 const (
 	LaneWork     = "work"
@@ -185,8 +189,6 @@ type TicketDetail struct {
 	Notes    []Note  `json:"notes"`
 	// Rejected is nil for a ticket that was never rejected.
 	Rejected *Rejection `json:"rejected,omitempty"`
-	// BehindRef: as on Ticket.
-	BehindRef bool `json:"behind_ref,omitzero"`
 }
 
 // Source is where the page's data comes from and where a change goes.
@@ -201,12 +203,25 @@ type Source interface {
 	// Open is every open ticket of every board, in an epic or not, each once.
 	Open() (OpenTickets, error)
 	Ticket(id string) (TicketDetail, error)
-	Lanes() ([]Lane, error)
+	// Boards is every board of the project, today's first.
+	Boards() ([]Board, error)
 	// Waiting is what waits for the person this command runs as.
 	Waiting() (Waiting, error)
 	// Summary is where the project stands for somebody who was away.
 	Summary() (Summary, error)
-	Form() (Form, error)
+	// Messages is the notifications and the chat, with the conversation with one
+	// ChatPerson where with names them.
+	Messages(with string) (Messages, error)
+	// Unread is how many notices are not read.
+	Unread() (int, error)
+	// SendMessage is 'jaira msg': an error means nothing was sent.
+	SendMessage(Outgoing) (SentMessage, error)
+	// MarkNotices marks the notices with these keys read, or done, which takes
+	// them off the list. A key nothing waits under is passed over.
+	MarkNotices(keys []string, done bool) error
+	Milestone(id string) (Milestone, error)
+	// Form is what a ticket written for board needs; "" as in NewTicket.
+	Form(board string) (Form, error)
 	// CreateTicket is 'jaira create'. It and SetAssignee send by themselves,
 	// because the person is told what became of this very write. An error means
 	// there is no ticket.
@@ -368,7 +383,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/form", s.handleForm)
 	mux.HandleFunc("POST /api/tickets", s.handleCreateTicket)
 	mux.HandleFunc("PATCH /api/tickets/{id}", s.handleSetAssignee)
-	mux.HandleFunc("GET /api/lanes", s.handleLanes)
+	mux.HandleFunc("GET /api/boards", s.handleBoards)
 	mux.HandleFunc("POST /api/epics", s.handleCreateEpic)
 	mux.HandleFunc("PATCH /api/epics/{name}", s.handleSetEpic)
 	mux.HandleFunc("POST /api/epics/{name}/tickets", s.handleAssign)
@@ -388,6 +403,13 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/changes", s.handleChange)
 	mux.HandleFunc("POST /api/summary", s.handleSummary)
 	mux.HandleFunc("POST /api/workers", s.handleWorkers)
+	mux.HandleFunc("GET /api/messages", s.handleMessages)
+	mux.HandleFunc("POST /api/messages", s.handleMessages)
+	mux.HandleFunc("GET /api/messages/unread", s.handleUnread)
+	mux.HandleFunc("POST /api/messages/send", messageWrite(s.sendMessage))
+	mux.HandleFunc("POST /api/messages/read", messageWrite(s.markRead))
+	mux.HandleFunc("POST /api/messages/done", messageWrite(s.markDone))
+	mux.HandleFunc("GET /api/milestones/{id}", s.handleMilestone)
 	return s.logged(s.guard(mux))
 }
 
@@ -561,16 +583,21 @@ func (s *Server) handleTicket(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, t)
 }
 
-func (s *Server) handleLanes(w http.ResponseWriter, _ *http.Request) {
-	lanes, err := s.Source.Lanes()
+func (s *Server) handleBoards(w http.ResponseWriter, _ *http.Request) {
+	boards, err := s.Source.Boards()
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
-	if lanes == nil {
-		lanes = []Lane{}
+	if boards == nil {
+		boards = []Board{}
 	}
-	writeJSON(w, http.StatusOK, lanes)
+	for i := range boards {
+		if boards[i].Lanes == nil {
+			boards[i].Lanes = []Lane{}
+		}
+	}
+	writeJSON(w, http.StatusOK, boards)
 }
 
 func (s *Server) handleCreateEpic(w http.ResponseWriter, r *http.Request) {

@@ -47,7 +47,7 @@ func TestTheBoardMentionsAPileAndOnlyMentionsIt(t *testing.T) {
 	// A ticket that is only on a ref is not this board's to file.
 	m.tickets = nil
 	for i := 0; i < fileReminder+3; i++ {
-		m.tickets = append(m.tickets, &ticket.Ticket{ID: "01R", Status: terminal.ID, ReadOnly: true})
+		m.tickets = append(m.tickets, &ticket.Ticket{ID: "01R", Status: terminal.ID, RefOnly: true})
 	}
 	if got := m.readyToFile(); got != 0 {
 		t.Errorf("ref-only tickets counted towards filing: %d", got)

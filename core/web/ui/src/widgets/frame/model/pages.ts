@@ -1,13 +1,14 @@
 import type { Project } from '@/entities/project';
 
-export type Page = 'waiting' | 'overview' | 'board';
+export type Page = 'waiting' | 'messages' | 'overview' | 'board';
 
 // Waiting and Overview are one page under two hashes, so what was typed and
 // unlocked there stays when the person goes from one to the other.
-export const pageOf = (path: string, hash: string): Page => (path !== '/waiting' ? 'board' : hash === '#overview' ? 'overview' : 'waiting');
+export const pageOf = (path: string, hash: string): Page => (path === '/messages' ? 'messages' : path !== '/waiting' ? 'board' : hash === '#overview' ? 'overview' : 'waiting');
 
 export const PAGES: readonly { page: Page; label: string; path: string; hash: string }[] = [
   { page: 'waiting', label: 'Waiting', path: '/waiting', hash: '#waiting' },
+  { page: 'messages', label: 'Messages', path: '/messages', hash: '' },
   { page: 'overview', label: 'Overview', path: '/waiting', hash: '#overview' },
   { page: 'board', label: 'Board', path: '/', hash: '' },
 ];
@@ -24,3 +25,7 @@ export function countOf(project: Pick<Project, 'waiting' | 'problem' | 'error'> 
   if (!isWhole) return n > 0 ? { text: `${Math.min(n, 99)}+`, label: `at least ${n} waiting` } : { text: '?', label: 'more may wait' };
   return n > 0 ? { text: n > 99 ? '99+' : `${n}`, label: `${n} waiting` } : undefined;
 }
+
+// The number beside Messages: what is not read there, and the questions nobody
+// answered. undefined where there is none, or it is not known.
+export const unreadOf = (n?: number): { text: string; label: string } | undefined => (n ? { text: n > 99 ? '99+' : `${n}`, label: `${n} unread` } : undefined);

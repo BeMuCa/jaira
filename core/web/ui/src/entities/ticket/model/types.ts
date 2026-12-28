@@ -28,8 +28,6 @@ export interface Ticket {
   board?: string;
   // It waits for an answer.
   question?: boolean;
-  // The ticket file in this checkout is older than the ref; this is the ref.
-  behind_ref?: boolean;
 }
 
 // Every open ticket; problems names the files that could not be read.
@@ -75,5 +73,4 @@ export interface TicketDetail {
   dod: Check[];
   notes: Note[];
   rejected?: Rejection;
-  behind_ref?: boolean;
 }
