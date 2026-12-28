@@ -15,6 +15,7 @@ import (
 	"github.com/BeMuCa/jaira/core/link"
 	"github.com/BeMuCa/jaira/core/road"
 	"github.com/BeMuCa/jaira/core/settings"
+	"github.com/BeMuCa/jaira/core/shortpath"
 	"github.com/BeMuCa/jaira/core/ticket"
 	"github.com/BeMuCa/jaira/core/validate"
 	"github.com/spf13/cobra"
@@ -114,6 +115,14 @@ because capture is meant to be cheap. Use --strict to fail on those too.`,
 				problems = append(problems, validate.Problem{
 					Code: "bad_tests", Severity: validate.SeverityWarning,
 					Path: settings.BoardTestsPath(s.Root), Message: "which tests the lanes run: " + source,
+				})
+			}
+
+			// Every move of a ticket on the short path fails on this file.
+			if _, err := shortpath.Load(s.Root); err != nil {
+				problems = append(problems, validate.Problem{
+					Code: "bad_bugfix_rules", Severity: validate.SeverityError,
+					Path: shortpath.Path(s.Root), Message: "what the short path allows: " + err.Error(),
 				})
 			}
 

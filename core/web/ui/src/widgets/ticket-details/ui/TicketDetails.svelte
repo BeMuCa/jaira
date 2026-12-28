@@ -39,6 +39,9 @@
   {:else if ticket.assignee}
     <p class="text-muted-foreground">Assignee <span class="text-foreground">{ticket.assignee}</span></p>
   {/if}
+  {#if ticket.short_path}
+    <p class="mt-3"><strong class="text-look">{ticket.short_path}: not checked: {ticket.not_checked?.join(', ')}</strong> · {ticket.short_path_why}</p>
+  {/if}
   {#if ticket.goal}<h3 class="text-muted-foreground mt-3">Goal</h3><p class="whitespace-pre-line">{ticket.goal}</p>{/if}
   {#if ticket.context}<h3 class="text-muted-foreground mt-3">Context</h3><p class="whitespace-pre-line">{ticket.context}</p>{/if}
   {#if ticket.dod.length}

@@ -893,6 +893,10 @@ func (m *Model) renderCard(t *ticket.Ticket, w int, selected bool) string {
 		flags = append(flags, m.logbookFlag(t))
 	}
 	env := m.gateEnv()
+	// Fewer checks than its neighbours, so it says so before anything else.
+	if t.Bugfix() {
+		flags = append(flags, styWarn.Render("» "+t.ShortPath))
+	}
 	if !gate.Ready(t) {
 		flags = append(flags, styWarn.Render("○ spec"))
 	}
@@ -1535,6 +1539,10 @@ func (m *Model) detailBody(t *ticket.Ticket, width int) string {
 	// ticket is worked rather than what it says. Without it the mode is
 	// writable from this pane's editor and readable only in --json.
 	row("mode", t.Mode)
+	if t.Bugfix() {
+		row("short path", t.ShortPath+": "+t.ShortPathWhy)
+		row("unchecked", strings.Join(lanes.NotChecked(t), ", "))
+	}
 	// A base row, shown whenever the ticket carries tags: what subject a ticket
 	// belongs to is read as often as who owns it, and a tag nothing displays is
 	// a tag nobody reuses. Plain text, not coloured — the colours in .jaira/tags
@@ -2005,6 +2013,7 @@ func (m *Model) renderHelp() string {
 		{styAsks.Render("▲ asks"), "a question is waiting for you to answer it"},
 		{styReview.Render("◆ sign off"), "finished work waiting for a person to accept it"},
 		{styAgentic.Render("◇ unworked"), "its lane has not produced what it declares yet"},
+		{styWarn.Render("» bugfix"), "on the short path: fewer checks, the details name them"},
 		{styAsks.Render("✎ name"), "somebody else wrote this ticket last"},
 		{styMeta.Render("Plan 2/5"), "checklist progress: settled steps of the plan"},
 		{styMeta.Render("DoD 2/5"), "the same for the definition of done; [-] counts as settled"},

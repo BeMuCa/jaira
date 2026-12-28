@@ -9033,6 +9033,24 @@ describe('the Acceptance pane', () => {
     expect(all.some(x => x.startsWith('pass 7'))).toBe(true)
   })
 
+  test('a ticket on the short path says so in the band and what nobody checked on top of the pane', async ($, on) => {
+    const w = world(on, { herdr: true })
+    const short = { ...SIGNOFF, dod_complete: true, review: { verdict: 'accept', gaps: 'none' }, short_path: 'bugfix', short_path_why: 'one word in a help text', not_checked: ['critique', 'optimize', 'bug hunt'] }
+    w.tickets = [short, { ...SIGNOFF, handle: 'AB12CD', short_path: '', not_checked: [] }]
+    w.shows.MG677R = { title: 'cache key', review: { verdict: 'accept' } }
+    w.hunts = { MG677R: { at: '', state: 'skipped' } }
+    await startSession($)
+    await w.clock.advance(60_000)
+    const band = await $.ui.mount(BAND)
+    expect(await band.find({ type: 'Text', text: /^MG677R \| signoff \| bugfix \| DoD ✓ \| bughunt –/ })).toBeDefined()
+    expect(await band.find({ type: 'Text', text: /^AB12CD \| signoff \| DoD/ })).toBeDefined()
+    const pane = await acceptancePane($, band, 'MG677R')
+    await w.clock.settle()
+    const all = await texts(pane)
+    expect(all).toContain('bugfix: not checked: critique, optimize, bug hunt · Why the short path: one word in a help text')
+    expect(all.some(x => x.includes('Light: ● red'))).toBe(false)
+  })
+
   test('the head says what the ticket is for, what was done and why; the history how it got here', async ($, on) => {
     const w = world(on, { herdr: true })
     w.tickets = [{ ...SIGNOFF, goal: 'Two branches never share a cache entry.', review: { verdict: 'accept', gaps: 'note: a test is missing' } }, HUMAN, WORKING]

@@ -9,6 +9,7 @@ model-tier: strong
 input-requires: [title, context]
 output-produces: [goal]
 requires-option: brainstorm
+bugfix-skips: lane
 description: Working out what the ticket should even be. Only for tickets whose Options tick "brainstorm".
 ---
 # Prompt

@@ -8,6 +8,7 @@ agentic: true
 model-tier: strong
 rejects-to: in-progress
 max-rounds: 3
+bugfix-skips: lane
 input-requires: [goal, definition-of-done, outcome-what, diff]
 output-produces: [review-gaps]
 creator: BeMuCa

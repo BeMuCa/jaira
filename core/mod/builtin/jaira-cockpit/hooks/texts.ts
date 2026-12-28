@@ -282,6 +282,9 @@ export const t = {
   // The band's row: one mark per check, counts for the review's findings.
   markDod: 'DoD',
   markHunt: 'bughunt',
+  // A ticket on the short path: what nobody checked, and why that was taken.
+  notChecked: (path: string, left: readonly string[]) => `${path}: not checked: ${left.length === 0 ? 'nothing left out' : left.join(', ')}`,
+  shortPathWhy: 'Why the short path:',
   markBlockers: (n: number) => `${n} blocker${n === 1 ? '' : 's'}`,
   markNotes: (n: number) => `${n} note${n === 1 ? '' : 's'}`,
   markOldReview: (round: number) => `review of pass ${round}`,

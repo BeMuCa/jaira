@@ -204,6 +204,21 @@ Then, until you stop:
 A review loop — critique, optimize, a failing test lane — sends work back to
 in-progress and repeats until it has nothing left to say. Run it to silence.
 
+### A ticket on the short path
+
+`short_path: bugfix` in `jaira show <id> --json`: `next_lane` already goes past
+what the board leaves out, and `not_checked` names it. Follow `next_lane` as
+always, and:
+
+- `red-test` is owed before the fresh lane; the in-progress prompt says how.
+- "bug hunt" in `not_checked` means no hunt, by the testing lane or by you.
+- After every `jaira move`, read the lane the ticket is in now. A change that
+  grew too big, or a review that found a blocker, puts it back on the full
+  path: `left_short_path` in the move's `--json` says why, and the ticket may
+  be in another lane than the one you named. Carry on from there, bug hunt
+  included. Never set the short path again.
+- Its fresh review reads the change whole, so do not set `stop-after-fix`.
+
 ### Judging your own work
 
 In critique, optimize and testing you are reading code you wrote, and that is
@@ -341,7 +356,8 @@ all, as on a board fresh from `jaira init`, or an older one not yet updated —
 still gets its hunt, from you. Read it off the ticket's own board:
 `jaira show <id> --for-lane testing --json` lists the lane's outputs under
 `produces`; no `hunt-verdict` there, or exit 2 with `no_such_lane`, means the
-hunt is yours. Then, when the ticket changed
+hunt is yours. Then, when `not_checked` does
+not name the bug hunt, the ticket changed
 code (anything outside `.jaira/`) and `next_lane` is the fresh lane, or a lane
 a person owns, start one before you move it there, with the id and nothing
 else:

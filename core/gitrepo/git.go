@@ -527,18 +527,25 @@ func patchSides(patch string) (before, after string) {
 // matched below the board's own prefix; a path outside the board's
 // directory is code.
 func (r *Repo) anyCode(list string) bool {
-	prefix, _ := r.run("rev-parse", "--show-prefix")
-	prefix = strings.TrimSpace(prefix)
+	prefix := r.boardPrefix()
 	for _, p := range strings.Split(list, "\x00") {
-		if p = strings.TrimSpace(p); p == "" {
-			continue
-		}
-		rel, inBoard := strings.CutPrefix(p, prefix)
-		if !inBoard || !isBoardData(rel) {
+		if p = strings.TrimSpace(p); p != "" && isCode(prefix, p) {
 			return true
 		}
 	}
 	return false
+}
+
+// boardPrefix is the board's directory below the repository root, "" at it.
+func (r *Repo) boardPrefix() string {
+	prefix, _ := r.run("rev-parse", "--show-prefix")
+	return strings.TrimSpace(prefix)
+}
+
+// isCode reports one path that is no data of the board at prefix.
+func isCode(prefix, p string) bool {
+	rel, inBoard := strings.CutPrefix(p, prefix)
+	return !inBoard || !isBoardData(rel)
 }
 
 // isBoardData reports a path under .jaira/ that is no lane prompt: tickets,
@@ -549,6 +556,9 @@ func isBoardData(p string) bool {
 	rest, ok := strings.CutPrefix(p, ".jaira/")
 	if !ok {
 		return false
+	}
+	if rest == "lanes/corrections" { // jaira's own record of what it corrected
+		return true
 	}
 	if strings.HasPrefix(rest, "lanes/") {
 		return false

@@ -150,6 +150,15 @@ Write four things, in this order:
    is a legitimate answer ("go test ./auth -run TestSameSite covers it; there is
    no UI path"). "Review the diff" is not.
 
+**On the short path.** `short_path: bugfix` in this lane's payload means the
+lanes in `not_checked` never ran: you are the only one who reads this change
+before the person. Always read it whole, never as a delta. Three things are a
+`blocker:` here beside the usual ones: `red-test` names no test that fails
+without the change; the change touches ticket data, refs, locks, keys or
+permissions; it changes behaviour people are used to. Say in
+`review-summary` what was not checked. A blocker takes the ticket off the short
+path by itself, on the move that sends it back.
+
 **A delta review, after a small fix round.** When the ticket's notes carry
 an earlier `review: done at <commit>` line, that commit is an ancestor of
 `HEAD` (`git merge-base --is-ancestor <commit> HEAD`), and `git diff

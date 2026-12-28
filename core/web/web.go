@@ -65,6 +65,10 @@ type Ticket struct {
 	Board string `json:"board,omitzero"`
 	// Question says the ticket waits for an answer.
 	Question bool `json:"question,omitzero"`
+	// ShortPath is the short path it is on, "bugfix", and NotChecked what
+	// nobody checks on it; both empty on the full path.
+	ShortPath  string   `json:"short_path,omitzero"`
+	NotChecked []string `json:"not_checked,omitempty"`
 }
 
 // OpenTickets is every open ticket. Problems names the files that could not be
@@ -184,9 +188,14 @@ type TicketDetail struct {
 	Goal    string `json:"goal"`
 	Context string `json:"context"`
 	// Assignee is under the name the people list gives, empty for nobody.
-	Assignee string  `json:"assignee"`
-	DoD      []Check `json:"dod"`
-	Notes    []Note  `json:"notes"`
+	Assignee string `json:"assignee"`
+	// ShortPath, ShortPathWhy and NotChecked: see Ticket.
+	ShortPath    string   `json:"short_path,omitzero"`
+	ShortPathWhy string   `json:"short_path_why,omitzero"`
+	NotChecked   []string `json:"not_checked,omitempty"`
+
+	DoD   []Check `json:"dod"`
+	Notes []Note  `json:"notes"`
 	// Rejected is nil for a ticket that was never rejected.
 	Rejected *Rejection `json:"rejected,omitempty"`
 }

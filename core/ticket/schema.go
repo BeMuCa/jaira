@@ -166,6 +166,19 @@ const (
 	// purpose, a text-only one for instance.
 	FieldStopAfterFix = "stop-after-fix"
 
+	// FieldShortPath, ShortPathBugfix, puts a small ticket on the short path:
+	// the lanes whose files say bugfix-skips leave it out. FieldShortPathWhy is
+	// the one sentence that says why the risk is acceptable; without it the
+	// ticket is on the full path, whatever FieldShortPath says. The move takes
+	// both off again when the change outgrows the path (core/move).
+	FieldShortPath    = "short-path"
+	FieldShortPathWhy = "short-path-why"
+
+	// FieldRedTest names the test that fails without the change, owed on the
+	// short path before anybody reviews the work: it is what stands in for the
+	// lanes that were left out.
+	FieldRedTest = "red-test"
+
 	// FieldBackFrom, FieldBackBy and FieldBackCount record the last send-back,
 	// written by the move itself: the lane it came from, whether a person or a
 	// lane sent it (BackByPerson, BackByLane), and how many returns in a row
@@ -303,6 +316,29 @@ func CanonicalStopAfterFix(v string) (string, bool) {
 	return v, v == "" || v == "true" || v == "false"
 }
 
+// ShortPathBugfix is the one non-empty value FieldShortPath takes.
+const ShortPathBugfix = "bugfix"
+
+// CheckShortPath reports what is wrong with a short path and its reason as
+// they would be stored together, nil when they may be.
+func CheckShortPath(path, why string) error {
+	path, why = strings.TrimSpace(path), strings.TrimSpace(why)
+	switch {
+	case path != "" && path != ShortPathBugfix:
+		return fmt.Errorf("%s is %q or empty, got %q", FieldShortPath, ShortPathBugfix, path)
+	case path != "" && why == "":
+		return fmt.Errorf("%s=%s needs %s: one sentence saying why the risk is acceptable", FieldShortPath, path, FieldShortPathWhy)
+	}
+	return nil
+}
+
+// Bugfix reports a ticket on the short path. A value nobody can read, or one
+// without its reason, is the full path: a typo must never be what leaves a
+// check out.
+func (t *Ticket) Bugfix() bool {
+	return strings.TrimSpace(t.ShortPath) != "" && CheckShortPath(t.ShortPath, t.ShortPathWhy) == nil
+}
+
 // canonicalOrder is the order in which fields are written into a new ticket.
 // Existing files are never reordered; this only shapes files jaira creates.
 var canonicalOrder = []string{
@@ -311,7 +347,7 @@ var canonicalOrder = []string{
 	FieldGoal, FieldContext, FieldDoD,
 	FieldTags, FieldBlockedBy, FieldBlockedReason, FieldParent, FieldRelated, FieldFollows, FieldCommits, FieldModelTier,
 	FieldOutcomeWhat, FieldOutcomeWhy, FieldOutcomeResolves,
-	FieldQuestion, FieldMode, FieldClaimedBy, FieldClaimedAt,
+	FieldQuestion, FieldMode, FieldShortPath, FieldShortPathWhy, FieldClaimedBy, FieldClaimedAt,
 	FieldCreatedAt, FieldUpdatedAt,
 }
 
@@ -435,6 +471,8 @@ type Ticket struct {
 	// StopAfterFixRaw is stop-after-fix as written, for validate to name a
 	// value that reads as off without anybody meaning it ("yes").
 	StopAfterFixRaw string
+	// ShortPath and ShortPathWhy as written; Bugfix reads them together.
+	ShortPath, ShortPathWhy string
 	// BackFrom, BackBy and BackCount describe the last send-back; empty and 0
 	// when none was recorded.
 	BackFrom  string
@@ -886,6 +924,8 @@ func decodeFields(d *Doc, f *Fields, path string) (*Ticket, error) {
 	t.StopAfterFixRaw = str(FieldStopAfterFix)
 	stopAfterFix, _ := CanonicalStopAfterFix(t.StopAfterFixRaw)
 	t.StopAfterFix = stopAfterFix == "true"
+	t.ShortPath = str(FieldShortPath)
+	t.ShortPathWhy = str(FieldShortPathWhy)
 	t.BackFrom = str(FieldBackFrom)
 	t.BackBy = str(FieldBackBy)
 	t.BackCount = count(str(FieldBackCount))

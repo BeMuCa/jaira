@@ -87,6 +87,10 @@ type Result struct {
 	// there is nothing to warn about. The move lands regardless — the caller
 	// says it out loud. See untickedDoD.
 	DoDUnticked int
+	// LeftShortPath is why the ticket is on the full path since this move, ""
+	// when nothing changed. It may have landed in another lane than the one
+	// asked for: Ticket.Status says where.
+	LeftShortPath string
 }
 
 // Moved, when set, is called after every move that wrote: the CLI's, the
@@ -146,6 +150,17 @@ func judgeAndMove(s *ticket.Store, env gate.Env, id string, req Request) (*Resul
 		copy.Assignee = req.Actor
 		gated = &copy
 	}
+	// Before the gate, which then judges the ticket as one of the full path.
+	left, to, err := LeavesShortPath(env, t, req)
+	if err != nil {
+		return nil, err
+	}
+	if left != "" {
+		req.To = to
+		copy := *gated
+		copy.ShortPath, copy.ShortPathWhy = "", ""
+		gated = &copy
+	}
 	vs := gate.CheckAdvance(env, gated, gate.Request{
 		To: req.To, Question: req.Question, Reason: req.Reason,
 		Actor: req.Actor, ActorAliases: req.ActorAliases,
@@ -188,6 +203,11 @@ func judgeAndMove(s *ticket.Store, env gate.Env, id string, req Request) (*Resul
 		if err := recordApproval(t, env, req); err != nil {
 			return err
 		}
+		if left != "" {
+			if err := clearShortPath(t, left, req.Actor); err != nil {
+				return err
+			}
+		}
 		if env.Lanes.SendsBack(t.Status, req.To) {
 			// Asked in the round that ends here, before the count goes on.
 			lacks := lacksGivenBack(t, env.Lanes)
@@ -227,7 +247,7 @@ func judgeAndMove(s *ticket.Store, env gate.Env, id string, req Request) (*Resul
 		return nil, err
 	}
 
-	res := &Result{Ticket: t, Claimed: claiming, DoDUnticked: untickedDoD(env.Lanes, t, from, req.To)}
+	res := &Result{Ticket: t, Claimed: claiming, DoDUnticked: untickedDoD(env.Lanes, t, from, req.To), LeftShortPath: left}
 	if req.Force && len(vs) > 0 {
 		res.Overrode = vs
 	}
@@ -239,6 +259,71 @@ func judgeAndMove(s *ticket.Store, env gate.Env, id string, req Request) (*Resul
 		Moved(s, t, from, env.Lanes)
 	}
 	return res, nil
+}
+
+// LeavesShortPath reports why this move ends t's short path, "" when it does
+// not, and the lane the ticket goes to then.
+//
+// Two things end it. The review by a fresh agent found a blocker: that is the
+// proof that the change was not the small one it was taken for, and it goes
+// back where the caller sends it. Or the change outgrew the path (env.Outgrown),
+// asked on every move past the work: the ticket then goes to the first lane after the
+// work that was to be left out, not to the one asked for, or the lanes in
+// between would stay unchecked after all. Parking it, asking a question and a
+// person accepting the work are none of these, and --force overrides the size.
+func LeavesShortPath(env gate.Env, t *ticket.Ticket, req Request) (why, to string, err error) {
+	cur, ok := env.Lanes.Get(t.Status)
+	target, known := env.Lanes.Get(req.To)
+	if !t.Bugfix() || !ok || !known {
+		return "", req.To, nil
+	}
+	if env.Lanes.SendsBack(t.Status, req.To) {
+		if cur.Context == lane.ContextFresh && foundBlocker(cur, t) {
+			return "the review found a blocker", req.To, nil
+		}
+		return "", req.To, nil
+	}
+	if t.Status == req.To || !env.Lanes.PastWork(req.To) || env.Outgrown == nil || req.Interactive || req.Force ||
+		cur.RequiresHumanExit || target.RequiresBlockedReason || target.RequiresQuestion {
+		return "", req.To, nil
+	}
+	why, err = env.Outgrown(t)
+	if err != nil {
+		return "", "", fmt.Errorf("%s is on the short path (%s), and whether its change is still small enough cannot be told: %w — fix that, or put it on the full path with 'jaira set %s %s='",
+			ticket.Handle(t.ID), t.ShortPath, err, ticket.Handle(t.ID), ticket.FieldShortPath)
+	}
+	if l := env.Lanes.FullPathFrom(); why != "" && l != nil && env.Lanes.Index(l.ID) < env.Lanes.Index(req.To) {
+		return why, l.ID, nil
+	}
+	return why, req.To, nil
+}
+
+// foundBlocker reports a review that sent the work back for a blocker rather
+// than for small edges: by its verdict where the lane declares the words, and
+// by a blocker line in its gaps.
+func foundBlocker(l *lane.Lane, t *ticket.Ticket) bool {
+	if _, back := l.SendsBackBy(t.ReviewVerdict); back {
+		return true
+	}
+	for _, line := range strings.Split(t.ReviewGaps, "\n") {
+		if strings.HasPrefix(strings.ToLower(strings.TrimLeft(line, " \t-*•")), "blocker:") {
+			return true
+		}
+	}
+	return false
+}
+
+// clearShortPath puts the ticket on the full path and says why on it.
+func clearShortPath(t *ticket.Ticket, why, actor string) error {
+	note := fmt.Sprintf("full path: %s, so %s=%s is off and every lane counts again (it was set because: %s)",
+		why, ticket.FieldShortPath, t.ShortPath, t.ShortPathWhy)
+	for _, f := range []string{ticket.FieldShortPath, ticket.FieldShortPathWhy} {
+		if err := t.Doc().Remove(f); err != nil {
+			return err
+		}
+	}
+	t.ShortPath, t.ShortPathWhy = "", ""
+	return ticket.AppendNote(t.Doc(), note, time.Now(), actor)
 }
 
 // untickedDoD returns the number of definition-of-done items when a move out

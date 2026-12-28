@@ -190,6 +190,7 @@ func newCreateCmd() *cobra.Command {
 	var (
 		title, goalV, contextV, assignee, laneID, tier, body, follows, parent, board string
 		blockedBy, tags, related, dods                                               []string
+		shortPath, shortPathWhy                                                      string
 		ready                                                                        bool
 		mine                                                                         bool
 	)
@@ -226,6 +227,14 @@ What create sets can be changed later: 'jaira set <id> goal=... context=...'
 rewrites the goal and the context, 'jaira dod <id> --add <criterion>' appends a
 definition-of-done item without renumbering the ones already there.
 
+--short-path bugfix puts a small fix on the short path: it goes past the lanes
+whose files say bugfix-skips (critique, optimize and the bug hunt on the shipped
+lanes), and shows everywhere what was not checked. It needs --short-path-why, one
+sentence saying why the risk is acceptable. A test that fails without the change
+(red-test), the review by a fresh agent, the definition of done and sign-off
+stay. jaira puts the ticket back on the full path when the change grows past the
+board's limit, touches a path .jaira/bugfix names, or the review finds a blocker.
+
 Where the repository has several boards, the confirmation names the one the
 ticket is on. --follows does not carry the board over: without --board a
 follow-up lands on today's board, and create says on stderr when the ticket it
@@ -243,6 +252,7 @@ follows is on another one.`,
 				Title: title, Goal: goalV, Context: contextV, Assignee: assignee, Mine: mine,
 				Lane: laneID, Board: board, BoardGiven: cmd.Flags().Changed("board"), Tier: tier, Body: body,
 				Follows: follows, Parent: parent, DoD: dods, BlockedBy: blockedBy, Related: related, Tags: tags,
+				ShortPath: shortPath, ShortPathWhy: shortPathWhy,
 			}, time.Now())
 			if err != nil {
 				return err
@@ -350,6 +360,8 @@ follows is on another one.`,
 	f.StringVar(&laneID, "lane", "", "lane to create in; only lanes the board opened for new tickets (default: backlog)")
 	f.StringVar(&board, "board", "", boardFlagUsage)
 	f.StringVar(&tier, "tier", "", "model tier alias for agentic lanes")
+	f.StringVar(&shortPath, "short-path", "", "bugfix: a small fix goes past the lanes that say bugfix-skips; needs --short-path-why")
+	f.StringVar(&shortPathWhy, "short-path-why", "", "one sentence: why the risk of the short path is acceptable")
 	f.StringVar(&body, "body", "", "markdown body")
 	f.StringSliceVar(&blockedBy, "blocked-by", nil, "ticket ids that must finish first, or pr#<n>: a pull request that must be merged first")
 	f.StringArrayVar(&tags, "tag", nil, "topic tag; repeat for several. Run 'jaira tags' first and reuse an existing name")
@@ -694,8 +706,8 @@ id, title, goal, question, review, the newest finished bug hunt as bughunt
 the files it read, fail when one did, unknown when a file it read is changed
 and not committed - committing the hunted work after the hunt turns it fail
 until the next hunt - and skipped on a stop-after-fix
-ticket whose hunt does not cover HEAD; null without a finished hunt, except
-on a stop-after-fix ticket, where it is skipped with an empty at), the newest four notes as notes_last (without the "worked:" notes of a move) and how many
+or short-path ticket whose hunt does not cover HEAD; null without a finished hunt, except
+on such a ticket, where it is skipped with an empty at), the newest four notes as notes_last (without the "worked:" notes of a move) and how many
 there are as notes_total.`,
 		Args: exactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -718,7 +730,7 @@ there are as notes_total.`,
 				return showForLane(cmd, s, env, t, forLane)
 			}
 			if brief {
-				line, err := compactJSON(ticketBrief(ticketJSON(t, env.Lanes), t.Body, (&gitrepo.Repo{Dir: s.WorkTree()}).LastHunt(t)))
+				line, err := compactJSON(ticketBrief(ticketJSON(t, env.Lanes), t.Body, (&gitrepo.Repo{Dir: s.WorkTree()}).LastHunt(t, env.Lanes.HuntLeftOut(t))))
 				if err != nil {
 					return err
 				}
@@ -835,6 +847,10 @@ func printDetail(w io.Writer, t *ticket.Ticket, env gate.Env, notesLast int, kid
 	row("blockers", t.BlockerRule)
 	if t.StopAfterFix {
 		row("after fix", "tests only, no new bug hunt")
+	}
+	if t.Bugfix() {
+		row("short path", t.ShortPath+": "+t.ShortPathWhy)
+		row("unchecked", strings.Join(env.Lanes.NotChecked(t), ", "))
 	}
 	if t.BackFrom != "" {
 		row("back", fmt.Sprintf("from %s (%s), %d in a row", t.BackFrom, dash(t.BackBy), t.BackCount))
@@ -1069,6 +1085,9 @@ func lanesJSON(lanes *lane.Set) []map[string]any {
 			// The lane a person must have approved the ticket out
 			// of before it enters this one; "" for none.
 			"requires_approval": l.RequiresApproval,
+			// What a ticket on the short path leaves out here: "lane"
+			// for the whole lane, else outputs. Never null.
+			"bugfix_skips": append([]string{}, l.BugfixSkips...),
 			// Where a loop lane sends work back to: the cockpit's Give
 			// back walks back from a person's lane and follows it to
 			// the lane that does the work (PGXJG0).
@@ -1543,6 +1562,14 @@ func backJSON(t *ticket.Ticket) map[string]any {
 	return map[string]any{"from": t.BackFrom, "by": t.BackBy, "count": t.BackCount}
 }
 
+// shortPathJSON is the short path t is on, "" for one that does not count.
+func shortPathJSON(t *ticket.Ticket) string {
+	if !t.Bugfix() {
+		return ""
+	}
+	return ticket.ShortPathBugfix
+}
+
 func ticketJSON(t *ticket.Ticket, lanes *lane.Set) map[string]any {
 	return ticketJSONAs(t, lanes, shownName)
 }
@@ -1611,6 +1638,11 @@ func ticketJSONAs(t *ticket.Ticket, lanes *lane.Set, name func(string) string) m
 		// and the bug hunter read one answer instead of each its own guess.
 		"blocker_rule":   ticket.BlockerRule(t),
 		"stop_after_fix": t.StopAfterFix,
+		// The short path the ticket is on, "" for the full one, why the risk
+		// is acceptable, and what nobody checks on it.
+		"short_path":     shortPathJSON(t),
+		"short_path_why": t.ShortPathWhy,
+		"not_checked":    lanes.NotChecked(t),
 		// The last send-back as jaira recorded it: the lane it came from,
 		// "person" or "lane", and how many in a row came from that lane.
 		// Empty and 0 until a ticket is first sent back.
