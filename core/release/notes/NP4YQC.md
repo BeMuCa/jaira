@@ -1,0 +1,8 @@
+- Run jaira in a project folder with `[`, `]`, `*` or `?` in its name, such as `app [new]`: its own lanes, boards and shared lanes are found there now, and never those of a neighbouring folder.
+- Open a board whose project lies below a folder called `archive` or `logbook`: a ticket on the board is no longer shown as filed away, and one in the logbook no longer as archived.
+- Remove a lane with `jaira lanes remove <id>` whatever its file is called: the file that holds the lane goes, not `<id>.md`. When two files hold the same lane it refuses with exit 3 (`lane_ambiguous`) and names both; keep one and run it again.
+- Expect `X` on the board to refuse a ticket that others still name in `blocked-by` or `follows`, as `jaira delete` does; it names them. Repair those first, or run `jaira delete <id> --force`.
+- Expect `jaira delete` to refuse as well when the other ticket names this one by its six-character handle.
+- Nothing to do after a wrong computer clock: a release check dated in the future is made again, where it used to stop until that date.
+- Expect a warning, not an error, where `.jaira/shared` cannot be read: the board's own lanes load all the same.
+- Restart a running `jaira web` once after the update: its hourly release check no longer leaves a finished process behind each time.

@@ -3,6 +3,7 @@ package tui
 import (
 	"strings"
 	"testing"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -72,6 +73,47 @@ func TestDeleteRemovesTheTicketWhenTheHandleMatches(t *testing.T) {
 	}
 	if m.detail != nil {
 		t.Error("the deleted ticket is still open")
+	}
+}
+
+// The board refuses what 'jaira delete' refuses: a ticket others still point at.
+func TestDeleteRefusesATicketOthersPointAt(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		link func(id string) (map[string]string, map[string][]string)
+	}{
+		{"blocked-by", func(id string) (map[string]string, map[string][]string) {
+			return nil, map[string][]string{ticket.FieldBlockedBy: {id}}
+		}},
+		{"blocked-by", func(id string) (map[string]string, map[string][]string) {
+			return nil, map[string][]string{ticket.FieldBlockedBy: {ticket.Handle(id)}}
+		}},
+		{"follows", func(id string) (map[string]string, map[string][]string) {
+			return map[string]string{ticket.FieldFollows: id}, nil
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := newTestModel(t, 150, 32)
+			tk := openFirstTicket(t, m)
+			fields, lists := tc.link(tk.ID)
+			other := addTicket(t, m, "Points at it", "backlog", time.Now().Add(time.Hour), fields, lists)
+			if err := m.reload(); err != nil {
+				t.Fatal(err)
+			}
+
+			m.Update(tea.KeyPressMsg{Code: 'X', Text: "X"})
+			if m.mode != modeMessage || !m.isErr {
+				t.Fatalf("X opened mode %v, want a refusal", m.mode)
+			}
+			for _, want := range []string{ticket.Handle(other) + " (" + tc.name + ")", "jaira delete " + ticket.Handle(tk.ID) + " --force"} {
+				if !strings.Contains(m.message, want) {
+					t.Errorf("refusal %q does not say %q", m.message, want)
+				}
+			}
+			if _, err := m.store.Load(tk.ID); err != nil {
+				t.Errorf("the ticket is gone: %v", err)
+			}
+		})
 	}
 }
 

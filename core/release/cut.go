@@ -2,6 +2,7 @@ package release
 
 import (
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -28,7 +29,8 @@ func Cut(pkgDir, version string) (string, error) {
 	if _, err := os.Stat(dest); err == nil {
 		return "", fmt.Errorf("%s already exists: %s was released before", dest, version)
 	}
-	files, err := filepath.Glob(filepath.Join(notes, "*.md"))
+	// The folder is no part of the pattern: a [ in its name would match nothing.
+	files, err := fs.Glob(os.DirFS(notes), "*.md")
 	if err != nil {
 		return "", err
 	}
@@ -39,7 +41,7 @@ func Cut(pkgDir, version string) (string, error) {
 		return "", err
 	}
 	for _, f := range files {
-		if err := os.Rename(f, filepath.Join(dest, filepath.Base(f))); err != nil {
+		if err := os.Rename(filepath.Join(notes, f), filepath.Join(dest, f)); err != nil {
 			return "", err
 		}
 	}
