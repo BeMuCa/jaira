@@ -72,14 +72,23 @@ func TestANoteWithAHeadingIsReadToItsEnd(t *testing.T) {
 	}
 }
 
-// What stands under a note's list item is indented and no code for that.
-func TestAnIndentedParagraphOfANoteIsRead(t *testing.T) {
+// A note is read as it was typed, not as the list item it becomes: a fence in its
+// first line opens, and what is only indented is a paragraph.
+func TestTheTextOfANoteIsReadAsTyped(t *testing.T) {
 	ada, grace, _ := twoSides(t)
 	id := sent(t, ada, "indented")
 	graceWithAlias(t, ada, grace)
 	fetched(t, grace)
-	noted(t, ada, id, "ada", "so:\n\n    @grace which one?", time.Now())
-	onlyOf(t, fetched(t, grace), inbox.Mentioned)
+	noted(t, ada, id, "ada", "```\nping @grace\n```", time.Now())
+	if got := fetched(t, grace); len(got) != 0 {
+		t.Fatalf("code recorded %+v", got)
+	}
+	for i, text := range []string{"so:\n\n    @grace which one?", "```\ncode\n```\n@grace which one?"} {
+		noted(t, ada, id, "ada", text, time.Now())
+		if got := fetched(t, grace); len(got) != i+1 {
+			t.Errorf("%q: %d entries, want %d", text, len(got), i+1)
+		}
+	}
 }
 
 func TestWhatIsNoMentionRecordsNothing(t *testing.T) {

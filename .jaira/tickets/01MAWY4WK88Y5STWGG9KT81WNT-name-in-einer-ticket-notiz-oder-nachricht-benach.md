@@ -23,7 +23,7 @@ related:
   - 01MAWXY73RWAJD8WH1M33RYR2E
 commits: []
 created-at: 2026-12-27T23:42:35Z
-updated-at: 2026-12-28T07:28:31Z
+updated-at: 2026-12-28T07:42:25Z
 updated-by: alex
 claimed-by: NVV6MG-3990300
 claimed-at: 2026-12-28T06:18:19Z
@@ -32,13 +32,13 @@ outcome-what: "@Name in einer Ticket-Notiz gibt der Person beim naechsten Fetch 
 outcome-why: "Der Genannte erkennt sich selbst beim Fetch: kein neuer Ref, kein Text an Dritte. Verglichen wird mit dem zuletzt gesehenen Stand des Tickets, darum bleiben alte Notizen still. Geprueft: Nebenlaeufigkeit (Schluessel aus der Notiz, Schreiben unter der Inbox-Sperre), Fehlerpfade (People-Liste oder alter Stand nicht lesbar), ungewoehnliche Eingaben (Leerzeichen, CRLF, offene Code-Bloecke, Adressen, URLs), Rechte (im Web oeffnet nur eine gelistete Person eine Unterhaltung)."
 outcome-resolves: "Wer mit @Name genannt wird, sieht es in Comms, jaira inbox und jaira web und springt zum Ticket."
 review-summary: "none"
-round: 5
+round: 6
 back-from: testing
 back-by: lane
-back-count: "0"
-review-gaps: "Runde 4: nichts zu entfernen. Die Regel, wo ein Name endet, steht in Go (nameEnds) und in text.ts (personAt), weil die Seite den Text selbst schneidet."
-test-verdict: "pass: Runde 3: Tests zu core/inbox, core/refsync, internal/tui, internal/cli, wintrap, role RC=0; Web build, check und Tests RC=0. DoD 1-6 im Baum geprueft. Mit dem Binary an zwei Klonen: @Alias gibt eine Zeile, erneutes Lesen keine zweite; zwei gleichzeitige Notizen kommen beide an; Name in Liste nach Ueberschrift gefunden; Adresse, Unbekannte und eigener Name still; ohne Remote endet jaira inbox mit 1 und die Erwaehnung kommt nach. Offen: ganze Suite nicht gelaufen."
-hunt-verdict: "fail: bughunt done at fc643a1ce, 3 change (1 Blocker: Notiz ohne ihren Listenpunkt gelesen)"
+back-count: 1
+review-gaps: "Runde 5 nach Teamlead-Entscheidung: goldmark, maxParsed und der Eintrag in docs/STACK.md sind weg, go.mod wie vorher. Code erkennt eine lineare Zeilenregel (withoutCode in mention.go). codeless und personAt in text.ts wiederholen sie, weil die Seite den Text selbst schneidet."
+test-verdict: "pass: Runde 5: Tests zu core/inbox, core/refsync, internal/tui, internal/cli, core/release, wintrap, role RC=0; Web build, check und Tests RC=0. DoD 1-6 im Baum geprueft. Mit dem Binary an zwei Klonen: @Alias gibt eine Zeile, erneutes Lesen keine zweite; zwei gleichzeitige Notizen kommen beide an; Adresse, Unbekannte und eigener Name still; ohne Remote endet jaira inbox mit 1 und die Erwaehnung kommt nach. Offen: ganze Suite nicht gelaufen."
+hunt-verdict: "fail: bughunt done at 9e15a26a8, 3 change (1 Blocker: Notiz, die mit einem Code-Zaun beginnt)"
 ---
 
 # @Name in einer Ticket-Notiz oder Nachricht benachrichtigt die Person
@@ -47,7 +47,7 @@ hunt-verdict: "fail: bughunt done at fc643a1ce, 3 change (1 Blocker: Notiz ohne 
 
 - [x] '@Name' in einer Ticket-Notiz, mit dem jaira-Namen oder einem Alias der Person, gibt ihr nach dem naechsten Fetch genau einen Eintrag in Comms und 'jaira inbox', der das Ticket oeffnet; Test
   proof: core/refsync/mentions_test.go TestANoteThatNamesMeIsOneEntry; internal/tui/chatmention_test.go TestEnterOnAMentionOpensTheTicket
-- [x] Wer sich selbst nennt, ein unbekannter Name, eine E-Mail-Adresse und ein @ in einem Code-Block loesen nichts aus; Test
+- [x] Wer sich selbst nennt, ein unbekannter Name, eine E-Mail-Adresse und ein @ in Code loesen nichts aus; Code ist nur, was zwischen zwei Zeilen steht, die nach Einrueckung mit ``` oder ~~~ beginnen, und was in einer Zeile zwischen zwei Backticks steht. Andere Abweichungen von CommonMark sind eine bekannte Grenze und kein Fund; Test
   proof: core/inbox/mention_test.go TestNamedPeople; core/refsync/mentions_test.go TestWhatIsNoMentionRecordsNothing
 - [x] In einer Nachricht ist @Name hervorgehoben und oeffnet die Unterhaltung mit der Person; der Text der Nachricht geht an niemand anderen; Test
   proof: internal/tui/chatmention_test.go TestANameInAMessageIsMarkedAndOpensTheChat, TestAMessageGoesToNobodyItNames; internal/cli/web_messages_test.go TestAMessageNamesAPerson
@@ -114,3 +114,15 @@ hunt-verdict: "fail: bughunt done at fc643a1ce, 3 change (1 Blocker: Notiz ohne 
 - **2026-12-28 07:28 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-28 07:28 · alex** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-28 07:28 · alex** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 07:28 · alex** — waiting: fourth bug hunt (Agent bughunt T81WNT) since 07:28
+- **2026-12-28 07:32 · alex** — bughunt: change: blocker: core/refsync/mentions.go:51 - class: a note whose first line opens a code fence (``` or ~~~) is read with code and prose swapped: nameMe gets n.Raw, there the opening fence stands behind "- **date · who** — " in the middle of a line and opens nothing, so the closing fence opens a block instead; examples: note "```", "code", "```", "@grace which one?" (one per line) gives grace no entry, everything up to the next fence is lost; and note "```", "ping @grace", "```" gives her an entry for an @ in a code block; n.Text answers both right, n.Raw is right only for an indented paragraph below a normal first line, so neither alone is enough; blame 9e15a26a8; ran: go test -overlay probe in core/refsync, TestProbe (0 and 1 entries, control 1; same with ~~~ and with ```go)
+- **2026-12-28 07:32 · alex** — bughunt: change: core/inbox/mention.go:149 - class: a text over 16 KB (maxParsed) has no code at all, so every @name in its code blocks and spans names the person, against the release note ("An @ in code ... does nothing"); example: a note with a log of 1100 lines in a fence and "ping @alex" in it names alex, the same with 1000 lines does not; marked as an edge, not a blocker, because the limit is deliberate and costs one entry too many, not one lost; ran: go test -overlay probe in core/inbox, TestProbe
+- **2026-12-28 07:32 · alex** — bughunt: change: core/inbox/mention.go:133 - class: the limit of 16 KB holds per text, not per fetch, so the slow parse it is there to stop only needs more notes: core/refsync/mentions.go:48 parses every note with an @ of a changed ticket, also those already seen, on each fetch that brings a change; example: 10 texts of 16 KB of "*a_" with an @alex take 3.7 s (1.4 s for one of "- " on the loaded machine), 100 such notes about 40 s for everybody at each change of that ticket; needs somebody who writes such notes on purpose; ran: go test -overlay probe in core/inbox, TestProbe
+- **2026-12-28 07:32 · alex** — hunt report: 3 findings, 3 change (1 blocker), notes on T81WNT | read as a diff since fc643a1ce: core/inbox/mention.go, core/refsync/mentions.go, web text.ts, their tests; of core/refsync/refsync.go the fetch, pull and seen paths, of internal/tui/model.go only the diff | not checked: the rest of refsync.go and model.go (about 6000 lines, the change adds 6 and 4 lines there); ui/dist carries the new name rule, the rest of the build was not compared; the existing test suites were not run by this hunt; a parser fuzz of 270000 short texts found no panic
+- **2026-12-28 07:32 · alex** — bughunt: done at 9e15a26a8 - 3 findings (3 change, 1 of them a blocker, 0 pre-existing) in 3 modules, follow-up hunt; concurrency, error paths, input, permissions checked; core/refsync/refsync.go and internal/tui/model.go were read only in part and are left out here; files: core/inbox/inbox.go core/inbox/look.go core/inbox/mention.go core/inbox/mention_test.go core/refsync/mentions.go core/refsync/mentions_test.go core/release/notes/T81WNT.md core/ticket/body.go core/web/messages.go core/web/ui/src/entities/message/model/types.ts core/web/ui/src/pages/messages/model/messages.test.ts core/web/ui/src/pages/messages/model/text.ts core/web/ui/src/pages/messages/ui/ChatView.svelte core/web/ui/src/pages/messages/ui/MessagesPage.svelte docs/COMMANDS.md docs/STACK.md go.mod go.sum internal/cli/inbox.go internal/cli/web_messages.go internal/cli/web_messages_test.go internal/tui/chatmention.go internal/tui/chatmention_test.go internal/tui/inbox.go
+- **2026-12-28 07:33 · alex** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-28 07:33 · alex** — Runde 5: gelesen wird wieder der Text der Notiz, wie er geschrieben wurde (n.Text), und der Parser laeuft ohne die Regel 'vier Leerzeichen sind Code'. Damit sind beide Faelle richtig: Code-Zaun in der ersten Zeile und eingerueckter Absatz. Code ist, was in Backticks oder einem Zaun steht. Bleibt als Kante: Text ueber 16 KB gilt ganz als Prosa, und viele absichtlich boesartige Notizen bis 16 KB koennen einen Fetch verlangsamen.
+- **2026-12-28 07:33 · alex** — decision (teamlead 2026-12-28): kein Markdown-Parser fuer Erwaehnungen. DoD 2 'ein @ in einem Code-Block loest nichts aus' kam vom Teamlead, nicht von Alex, und wird auf eine einfache Zeilenregel verengt; die Funde von drei Runden haengen alle daran. Regel: Code ist nur (a) was zwischen zwei Zeilen steht, die nach Einrueckung mit ``` oder ~~~ beginnen, (b) was in EINER Zeile zwischen zwei Backticks steht. Ein Zaun ohne Ende, Einrueckung, Listen und Zitate machen nie Code. Im Zweifel eine Meldung zu viel, keine zu wenig. Laufzeit linear, damit faellt die 16-KB-Grenze weg. Abweichungen von CommonMark sind eine bekannte Grenze, kein Fund.
+- **2026-12-28 07:41 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 07:42 · alex** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 07:42 · alex** — worked: optimize on opus-5-6 medium (by jaira move)

@@ -2,15 +2,11 @@ package inbox
 
 import (
 	"maps"
+	"regexp"
 	"slices"
 	"strings"
-	"sync"
 	"unicode"
 	"unicode/utf8"
-
-	"github.com/yuin/goldmark/ast"
-	"github.com/yuin/goldmark/parser"
-	"github.com/yuin/goldmark/text"
 
 	"github.com/BeMuCa/jaira/core/people"
 )
@@ -112,74 +108,73 @@ func peopleAts(text string) []int {
 	}
 	text = withoutCode(text)
 	var out []int
-	for at := range len(text) {
-		if text[at] != '@' {
-			continue
-		}
-		// The signs an address can have before its @ are emphasis or a dash where
-		// no word leads up to them: "_@alex_", "-@alex".
-		before, _ := utf8.DecodeLastRuneInString(strings.TrimRight(text[:at], "_+-%"))
-		if unicode.In(before, unicode.L, unicode.N, unicode.M) {
-			continue
-		}
-		word := text[strings.LastIndexFunc(text[:at], unicode.IsSpace)+1 : at]
-		if !strings.Contains(word, "://") {
-			out = append(out, at)
+	inURL := false
+	for at, r := range text {
+		switch {
+		case unicode.IsSpace(r):
+			inURL = false
+		case strings.HasPrefix(text[at:], "://"):
+			inURL = true
+		case r == '@' && !inURL:
+			// The signs an address can have before its @ are emphasis or a dash
+			// where no word leads up to them: "_@alex_", "-@alex".
+			before, _ := utf8.DecodeLastRuneInString(strings.TrimRight(text[:at], "_+-%"))
+			if !unicode.In(before, unicode.L, unicode.N, unicode.M) {
+				out = append(out, at)
+			}
 		}
 	}
 	return out
 }
 
-const maxParsed = 16 << 10
+// fence is a line that starts with a code fence, and is not all of it `code`.
+var fence = regexp.MustCompile("^[ \t]*(```|~~~)`*[^`]*$")
 
-// markdown reads the blocks and spans of a text as CommonMark does.
-var markdown = sync.OnceValue(func() parser.Parser {
-	return parser.NewParser(
-		parser.WithBlockParsers(parser.DefaultBlockParsers()...),
-		parser.WithInlineParsers(parser.DefaultInlineParsers()...),
-		parser.WithParagraphTransformers(parser.DefaultParagraphTransformers()...),
-	)
-})
-
-// withoutCode is text with the bytes of its markdown code, in blocks and in
-// lines, replaced by NUL, so that every place in it stays. A text over maxParsed
-// is all taken for prose: the parser is slow on long nested markdown, and whoever
-// can write a note would hold up everybody's fetch.
-func withoutCode(source string) string {
-	if len(source) > maxParsed {
-		return source
-	}
-	out := []byte(source)
-	blank := func(at text.Segment) {
-		for i := at.Start; i < at.Stop; i++ {
+// withoutCode is text with the bytes of its code replaced by NUL, so that every
+// place in it stays. Code is what stands between two lines that start with the same
+// fence, and between two backticks in one line. It is not all that markdown calls
+// code, on purpose: a person told once too often is better than one not told.
+// codeless in the page's model/text.ts does the same.
+func withoutCode(text string) string {
+	out := []byte(text)
+	blank := func(from, to int) {
+		for i := from; i < to; i++ {
 			out[i] = 0
 		}
 	}
-	_ = ast.Walk(markdown().Parse(text.NewReader([]byte(source))), func(n ast.Node, entering bool) (ast.WalkStatus, error) {
-		if !entering {
-			return ast.WalkContinue, nil
+	lines := strings.SplitAfter(text, "\n")
+	kinds, last := make([]string, len(lines)), map[string]int{}
+	for i, line := range lines {
+		if m := fence.FindStringSubmatch(strings.TrimRight(line, "\r\n")); m != nil {
+			kinds[i] = m[1]
+			last[m[1]] = i
 		}
-		switch n := n.(type) {
-		case *ast.FencedCodeBlock:
-			if n.Info != nil {
-				blank(n.Info.Segment)
-			}
-			for _, at := range n.Lines().Sliced(0, n.Lines().Len()) {
-				blank(at)
-			}
-		case *ast.CodeBlock:
-			for _, at := range n.Lines().Sliced(0, n.Lines().Len()) {
-				blank(at)
-			}
-		case *ast.CodeSpan:
-			for c := n.FirstChild(); c != nil; c = c.NextSibling() {
-				if t, ok := c.(*ast.Text); ok {
-					blank(t.Segment)
+	}
+	open, at := "", 0
+	for i, line := range lines {
+		switch {
+		case open != "" && kinds[i] == open:
+			open = ""
+		case open != "":
+			blank(at, at+len(line))
+		case kinds[i] != "" && last[kinds[i]] > i:
+			open = kinds[i]
+		default:
+			from := -1
+			for j := range len(line) {
+				if line[j] != '`' {
+					continue
+				}
+				if from < 0 {
+					from = j
+				} else {
+					blank(at+from, at+j)
+					from = -1
 				}
 			}
 		}
-		return ast.WalkContinue, nil
-	})
+		at += len(line)
+	}
 	return string(out)
 }
 

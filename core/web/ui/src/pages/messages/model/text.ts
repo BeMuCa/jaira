@@ -2,11 +2,30 @@ import type { Notice, Ref } from '@/entities/message';
 
 export interface Piece { text: string; ref?: Ref }
 
+// text with its code replaced, letter for letter, as withoutCode in
+// core/inbox/mention.go does it: between two lines that start with the same fence,
+// and between two backticks in one line.
+function codeless(text: string): string {
+  const lines = text.split('\n');
+  const kinds = lines.map((l) => /^[ \t]*(```|~~~)`*[^`]*$/.exec(l)?.[1]);
+  const blank = (s: string) => '\0'.repeat(s.length);
+  let open: string | undefined;
+  return lines.map((l, i) => {
+    const kind = kinds[i];
+    if (open) {
+      if (kind !== open) return blank(l);
+      open = undefined;
+    } else if (kind && kinds.lastIndexOf(kind) > i) open = kind;
+    else return l.replace(/`[^`]*`/g, blank);
+    return l;
+  }).join('\n');
+}
+
 // The person's name text has right after the @ at index at, the longest of them,
 // as inbox.NamedPeople finds it: in any case, with its spaces, as whole words, and
-// not after an @ inside a word.
+// not after an @ inside a word. text is without its code.
 function personAt(text: string, at: number, refs: readonly Ref[]): Ref | undefined {
-  if (/[\p{L}\p{N}\p{M}][_+%-]*$/u.test(text.slice(0, at))) return undefined;
+  if (text[at] !== '@' || /[\p{L}\p{N}\p{M}][_+%-]*$/u.test(text.slice(0, at))) return undefined;
   let best: Ref | undefined;
   for (const r of refs) {
     const end = at + 1 + r.name.length;
@@ -22,10 +41,11 @@ function personAt(text: string, at: number, refs: readonly Ref[]): Ref | undefin
 // found as inbox.Mentions finds them; which of them mean something, refs says.
 export function piecesOf(text: string, refs: readonly Ref[] = []): Piece[] {
   const out: Piece[] = [];
+  const prose = codeless(text);
   let at = 0;
   for (const m of text.matchAll(/@([\p{L}\p{N}_.-]*)/gu)) {
     const word = m[1].replace(/\.+$/, '');
-    const ref = refs.find((r) => !r.person && r.name === word) ?? personAt(text, m.index, refs);
+    const ref = refs.find((r) => !r.person && r.name === word) ?? personAt(prose, m.index, refs);
     if (!ref || m.index < at) continue;
     const { name } = ref;
     if (m.index > at) out.push({ text: text.slice(at, m.index) });

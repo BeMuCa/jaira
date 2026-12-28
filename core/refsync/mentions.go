@@ -47,8 +47,7 @@ func (m *mentions) in(id, prevSHA string, content []byte) []inbox.Entry {
 	var out []inbox.Entry
 	for _, n := range ticket.Notes(now.Body) {
 		author := cmp.Or(n.Author, now.UpdatedBy)
-		// The whole entry: what is code in it depends on the list item it is.
-		if m.mine(author) || !m.nameMe(n.Raw) {
+		if m.mine(author) || !m.nameMe(n.Text) {
 			continue
 		}
 		at := n.At
