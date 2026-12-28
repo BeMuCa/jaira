@@ -349,7 +349,7 @@ that is not among yours is refused with exit 5, this computer's with exit 3.`,
 			case errors.Is(err, inbox.ErrNoSuchKey):
 				return fail(ExitNotFound, "no_such_key", "%v - 'jaira people trust <your name>' lists them", err)
 			case errors.Is(err, inbox.ErrNotSigned):
-				return fail(ExitError, "error", "the key counts as yours no more here, but it is still on the people list: %v - run it again", errors.Unwrap(err))
+				return fail(ExitError, "error", "the key counts as yours no more here, but it is still on the people list: %v - run it again", err)
 			case err != nil:
 				return fail(ExitError, "error", "%v", err)
 			}

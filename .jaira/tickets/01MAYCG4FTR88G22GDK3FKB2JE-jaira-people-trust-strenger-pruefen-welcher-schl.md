@@ -17,22 +17,32 @@ related:
   - 01MAS4JM1N0HVYHB4WJKSA3BER
 commits: []
 created-at: 2026-12-28T13:12:38Z
-updated-at: 2026-12-28T13:53:27Z
-claimed-by: NVV6MG-2921815
-claimed-at: 2026-12-28T13:13:39Z
+updated-at: 2026-12-28T14:03:31Z
+claimed-by: NVV6MG-3648188
+claimed-at: 2026-12-28T13:58:05Z
 updated-by: alex
 outcome-what: "jaira people trust hat den Schalter --own fuer einen weiteren eigenen Computer; ohne ihn wird ein Schluessel nur als der einer anderen Person bestaetigt. Passt der Schalter nicht zur Zeile, wird mit Exit 3 abgelehnt und nichts gemerkt. Vor der Unterschrift steht, wen man bestaetigt. Schluessel, die schon als eigene gelten, stehen einmal in der Inbox."
 outcome-why: "Als eigenen Computer bestaetigt jaira nur, was die Person ausdruecklich so nennt."
 outcome-resolves: "Alle fuenf Punkte. Geprueft: gleichzeitige Schreiber (Verzeichnis unter Sperre), Fehlerwege (Ablehnung vor jedem Schreiben, Eintrag vor dem Verzeichnis), ungewoehnliche Namen, Rechte."
 executed-by: opus-5-6 medium
-review-summary: none
-review-gaps: none
-test-verdict: "pass: at ce833c375 core/inbox, remote, identity, people, release, wintrap, shipped-version green (RC=0); core/refsync 196 of 196 in four parts; internal/cli tests for people, messages, inbox, workers, whoami green; go vet clean. DoD 1-5 verified in the tree. Binary on scratch clones: own line without --own exit 3, --own on another line exit 3, nothing recorded; remote gone exit 1 and says so; two confirmations at once both land. Whole suite left to CI."
-hunt-verdict: "fail: bughunt at ce833c375, 3 change: a known line without a key, a key taken back, a key listed twice"
-round: 2
-back-from: testing
+review-summary: "Volles Review bei d4e97a450. 'jaira people trust' nimmt einen Schluessel nur noch mit --own als den eines weiteren eigenen Computers auf und unterschreibt nur dann; Schalter und Zeile muessen zusammenpassen, sonst Exit 3 und nichts wird gemerkt. Welche Zeile die eigene ist, bestimmen die Namen, die dieser Computer selbst haelt. Vor der Unterschrift steht, wen man bestaetigt. Schon geltende eigene Schluessel stehen einmal in der Inbox; neu nimmt 'jaira people distrust <fingerprint>' einen davon wieder heraus."
+review-gaps: |-
+  blocker: DoD 2 - core/inbox/trust.go:599 (publishKey): die Entscheidung, ob eine Zeile die eigene ist, muss nach dem Veroeffentlichen des eigenen Schluessels dieselbe bleiben wie davor; Test dafuer fehlt
+  note: edge: core/inbox/trust.go:284 (disown): distrust soll auch die Schluessel nennen, die mit dem herausgenommenen zusammenhaengen
+  note: edge: fix-now: internal/cli/people.go:352: errors.Unwrap liefert bei zwei %w nil, die Meldung zeigt <nil> statt der Ursache; err selbst ausgeben, mit Test
+test-verdict: "pass: at d4e97a450 the affected tests are green (RC=0): core/inbox, remote, identity, people, release, wintrap, remote-worker and shipped-version tests of core/role, message and key tests of core/refsync and internal/tui, 126 tests of internal/cli; go vet clean. DoD 1-5 verified. All three hunt findings fixed, each with a test. Whole suite not run yet, left to CI."
+hunt-verdict: "pass: bughunt done at ce833c375, 3 change, all fixed in d4e97a450 with tests; no second hunt over the fix, decided by the teamlead - the fresh review reads it"
+round: 3
+back-from: review
 back-by: lane
 back-count: 1
+review-verdict: "send-back: DoD 2 - die Entscheidung ueber die eigene Zeile bleibt nach dem Veroeffentlichen des eigenen Schluessels nicht stabil (core/inbox/trust.go:599)"
+review-round: 2
+review-verdict-gaps: |-
+  blocker: DoD 2 - core/inbox/trust.go:599 (publishKey): die Entscheidung, ob eine Zeile die eigene ist, muss nach dem Veroeffentlichen des eigenen Schluessels dieselbe bleiben wie davor; Test dafuer fehlt
+  note: edge: core/inbox/trust.go:284 (disown): distrust soll auch die Schluessel nennen, die mit dem herausgenommenen zusammenhaengen
+  note: edge: fix-now: internal/cli/people.go:352: errors.Unwrap liefert bei zwei %w nil, die Meldung zeigt <nil> statt der Ursache; err selbst ausgeben, mit Test
+review-check: "1. cd ~/projects/.worktrees/jaira-fkb2je && go run ./cmd/jaira people trust <dein Name> - deine Schluessel erscheinen, einer mit 'this computer'  2. go run ./cmd/jaira people trust <dein Name> <Fingerprint dieses Computers> - abgelehnt mit Exit 3, die Meldung nennt den Befehl mit --own  3. go run ./cmd/jaira people trust --own <Name eines Kollegen> <sein Fingerprint> - abgelehnt mit Exit 3, nichts bestaetigt  4. go run ./cmd/jaira people distrust <Fingerprint dieses Computers> - abgelehnt mit Exit 3  5. go run ./cmd/jaira inbox - gelten schon andere Computer als deine, stehen ihre Fingerprints dort genau einmal"
 ---
 
 # jaira people trust: strenger pruefen, welcher Schluessel als eigener Computer bestaetigt wird
@@ -75,3 +85,13 @@ back-count: 1
 - **2026-12-28 13:46 · alex** — waiting: affected tests in the queue since 13:46
 - **2026-12-28 13:53 · alex** — decision (teamlead 2026-12-28): eine Jagd, ein frisches Review, keine Politur ausser bei einem Blocker; die ganze Suite laeuft in der CI.
 - **2026-12-28 13:53 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 13:53 · alex** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 13:54 · alex** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 13:54 · alex** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-28 13:54 · alex** — waiting: fresh review (subagent) since 13:54
+- **2026-12-28 13:58 · alex** — review: done at d4e97a450
+- **2026-12-28 13:58 · alex** — review: blocker: DoD 2 - core/inbox/trust.go:599 (publishKey) mit owned: die Entscheidung ueber die eigene Zeile muss nach dem Veroeffentlichen dieselbe bleiben; Regressionstest in TestAnOwnComputerTakesTheSwitchAndTheOwnLine ergaenzen. In derselben Runde fix-now: internal/cli/people.go:352. Einzelheiten: ~/.cache/jaira-security/FKB2JE-review.md (lokal)
+- **2026-12-28 13:58 · alex** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-28 13:59 · alex** — waiting: affected tests after the review fix, in the queue since 13:59
+- **2026-12-28 14:03 · alex** — Runde nach dem Review: Blocker geschlossen (publishKey und keysOf merken den eigenen Schluessel nur auf der eigenen Zeile), Test liest nach dem Veroeffentlichen zweimal; Meldung in people distrust nennt die Ursache. Die Edge zu trust.go disown bleibt eine Notiz, kein Blocker.
+- **2026-12-28 14:03 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)

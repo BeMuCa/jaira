@@ -96,6 +96,10 @@ func TestAnOwnComputerTakesTheSwitchAndTheOwnLine(t *testing.T) {
 			}
 			editList(t, grace, c.edit)
 			grace.Me = c.me
+			for range 2 { // her key goes onto the line the list calls hers, and is read there
+				publish(t, grace)
+				receive(t, grace)
+			}
 			next := b.computer("next", c.line)
 			publish(t, next)
 			fetch(t, grace)

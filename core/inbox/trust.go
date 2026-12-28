@@ -240,6 +240,9 @@ func (k *known) keysOf(p *people.Person, mine bool) (good, fresh []Key) {
 		}
 	}
 	for _, key := range good {
+		if !mine && k.isOwn(key.Word) {
+			continue // a key of the user's on a line that is not theirs makes no name theirs
+		}
 		k.accept(p, key) // for a name the line has only now, too
 		if mine {
 			k.addMine(key)
@@ -595,7 +598,7 @@ func (b *Box) publishKey(l *people.List) (bool, error) {
 		}
 	}
 	return wrote, b.withKnown(func(k *known) error {
-		if p := l.Find(me); p != nil {
+		if p := l.Find(me); p != nil && b.owned(l, k, p) {
 			k.accept(standing(l, p), m.key())
 		}
 		return nil
@@ -649,9 +652,9 @@ var (
 	ErrThisComputer = errors.New("that is the key of this computer")
 )
 
-// ErrNotSigned means a confirmed key counts here, but this computer's signature
-// of it did not reach the people list.
-var ErrNotSigned = errors.New("the signature was not published")
+// ErrNotSigned means a key is confirmed or disowned here, but this computer's change
+// did not reach the people list.
+var ErrNotSigned = errors.New("the people list was not written")
 
 // Confirmed is what a Confirm did.
 type Confirmed struct {
