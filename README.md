@@ -616,10 +616,11 @@ a `post-commit` hook in this clone, and a commit that carries code gets the file
 of the ticket its branch is named after (`feat/a3k9qp`) and of every ticket whose
 file is staged. Nobody stages it, and no other command leaves a ticket file for
 `git status` to report. A hook of your own is never written over, nor is
-jaira's once you add a line to it: jaira prints the line to add where it is missing. The hook never stops a commit. `jaira export <id>` does the
-same by hand — needed for a second ticket on one branch. A project can have its CI
-refuse a ticket file that was never a state of its ref, as this one does with
-`scripts/check-ticket-refs.sh`.
+jaira's once you add a line to it: jaira looks for its own line there and prints
+it where it is missing, to be added as it stands. The hook never stops a commit.
+`jaira export <id>` does the same by hand — needed for a second ticket on one
+branch. A project can have its CI refuse a ticket file that was never a state of
+its ref, as this one does with `scripts/check-ticket-refs.sh`.
 
 The two answer different questions:
 

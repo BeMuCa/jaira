@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -217,12 +216,16 @@ const hookCall = "\"$j\" -C "
 // hookScript is the hook for the board in dir, and for those the hook that is
 // there serves already: a repository can hold several, and has one place for it.
 func hookScript(hook, exe, dir, have string) string {
-	call := hookCall + shQuote("./"+dir) + " export --hook " + hook
+	call := boardCall(hook, dir)
 	calls := hookCalls(hook, have)
 	if !slices.Contains(calls, call) {
 		calls = append(calls, call)
 	}
 	return hookText(hook, shQuote(filepath.ToSlash(exe)), calls)
+}
+
+func boardCall(hook, dir string) string {
+	return hookCall + shQuote("./"+dir) + " export --hook " + hook
 }
 
 func hookCalls(hook, script string) (calls []string) {
@@ -242,23 +245,6 @@ func hookIsOurs(hook, have string) bool {
 	exe, _, _ := strings.Cut(rest, "\n")
 	bare := strings.TrimSuffix(strings.TrimPrefix(exe, "'"), "'")
 	return exe == shQuote(strings.ReplaceAll(bare, `'\''`, "'")) && have == hookText(hook, exe, hookCalls(hook, have))
-}
-
-// hookServes says whether a hook that is not jaira's calls export for the board in
-// dir. A folder the hook works out itself is taken for the right one.
-func hookServes(hook, have, dir string) bool {
-	for _, l := range strings.Split(have, "\n") {
-		call, _, found := strings.Cut(l, "export --hook "+hook)
-		if !found || strings.HasPrefix(strings.TrimSpace(l), "#") {
-			continue
-		}
-		_, at, _ := strings.Cut(call, "-C ")
-		at = strings.Trim(strings.ReplaceAll(at, `'\''`, "'"), ` '"`)
-		if strings.Contains(at, "$") || path.Clean(at) == path.Clean(dir) {
-			return true
-		}
-	}
-	return false
 }
 
 func hookText(hook, exe string, calls []string) string {
@@ -302,10 +288,11 @@ func ensureCommitHooks(s *ticket.Store, errw io.Writer) {
 	if err != nil {
 		return
 	}
-	at := ""
+	line := "jaira "
 	if rel != "" {
-		at = "-C " + shQuote("./"+rel) + " "
+		line += "-C " + shQuote("./"+rel) + " "
 	}
+	line += "export --hook "
 	var installed []string
 	for _, hook := range []string{hookPreCommit, hookPostCommit} {
 		file := filepath.Join(dir, hook)
@@ -313,11 +300,11 @@ func ensureCommitHooks(s *ticket.Store, errw io.Writer) {
 		_, lerr := os.Lstat(file)
 		want, ours := hookScript(hook, exe, rel, string(have)), hookIsOurs(hook, string(have))
 		switch {
-		case !ours && hookServes(hook, string(have), rel):
-			continue // called from a hook of their own, or from ours with lines of theirs
+		case !ours && (strings.Contains(string(have), line+hook) || strings.Contains(string(have), boardCall(hook, rel))):
+			continue // a hook of their own that has the line; commented out is a no
 		case !own || lerr == nil && !ours:
 			fmt.Fprintf(errw, "jaira: this clone's %s hook is not jaira's, so commits do not carry the ticket file by themselves\n"+
-				"  add this line to %s: jaira %sexport --hook %s || true\n", hook, file, at, hook)
+				"  add this line as it stands, before any exit or exec, to %s: %s || true\n", hook, file, line+hook)
 			continue
 		case err == nil && string(have) == want:
 			continue
