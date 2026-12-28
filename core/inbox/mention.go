@@ -98,8 +98,8 @@ func nameAt(text string, names []string) int {
 func nameEnds(rest string) bool {
 	if mail, ok := strings.CutPrefix(rest, "@"); ok {
 		rest = mail
-	} else {
-		rest = strings.TrimLeft(rest, "._-")
+	} else if !strings.HasPrefix(rest, "..") {
+		rest = strings.TrimLeft(strings.TrimPrefix(rest, "."), "_-")
 	}
 	next, _ := utf8.DecodeRuneInString(rest)
 	return !unicode.In(next, unicode.L, unicode.N, unicode.M)
@@ -130,6 +130,8 @@ func peopleAts(text string) []int {
 	return out
 }
 
+const maxParsed = 16 << 10
+
 // markdown reads the blocks and spans of a text as CommonMark does.
 var markdown = sync.OnceValue(func() parser.Parser {
 	return parser.NewParser(
@@ -140,8 +142,13 @@ var markdown = sync.OnceValue(func() parser.Parser {
 })
 
 // withoutCode is text with the bytes of its markdown code, in blocks and in
-// lines, replaced by NUL, so that every place in it stays.
+// lines, replaced by NUL, so that every place in it stays. A text over maxParsed
+// is all taken for prose: the parser is slow on long nested markdown, and whoever
+// can write a note would hold up everybody's fetch.
 func withoutCode(source string) string {
+	if len(source) > maxParsed {
+		return source
+	}
 	out := []byte(source)
 	blank := func(at text.Segment) {
 		for i := at.Start; i < at.Stop; i++ {

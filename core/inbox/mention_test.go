@@ -46,6 +46,8 @@ func TestNamedPeople(t *testing.T) {
 		{"a number sign is no heading", "`a\n#79 @alex`", ""},
 		{"the word after a fence", "```@alex\n```", ""},
 		{"a word that goes on after signs", "@alex__dev @alex--dev @alex.-dev", ""},
+		{"an ellipsis", "asked @alex...no answer, @berk.", "alex,berk"},
+		{"a long text", strings.Repeat("- ", maxParsed) + "@alex", "alex"},
 		{"signs and the next name", "@alex...@berk", "alex,berk"},
 		{"nested in a list", "- one\n\n    - @alex which?\n1. two\n\n    @berk look", "alex,berk"},
 		{"a backtick open in each list item", "- set `x\n- @alex look at `y\n", "alex"},

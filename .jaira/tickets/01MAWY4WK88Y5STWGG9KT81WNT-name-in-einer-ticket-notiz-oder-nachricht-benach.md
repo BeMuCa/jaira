@@ -23,7 +23,7 @@ related:
   - 01MAWXY73RWAJD8WH1M33RYR2E
 commits: []
 created-at: 2026-12-27T23:42:35Z
-updated-at: 2026-12-28T07:21:19Z
+updated-at: 2026-12-28T07:28:31Z
 updated-by: alex
 claimed-by: NVV6MG-3990300
 claimed-at: 2026-12-28T06:18:19Z
@@ -32,13 +32,13 @@ outcome-what: "@Name in einer Ticket-Notiz gibt der Person beim naechsten Fetch 
 outcome-why: "Der Genannte erkennt sich selbst beim Fetch: kein neuer Ref, kein Text an Dritte. Verglichen wird mit dem zuletzt gesehenen Stand des Tickets, darum bleiben alte Notizen still. Geprueft: Nebenlaeufigkeit (Schluessel aus der Notiz, Schreiben unter der Inbox-Sperre), Fehlerpfade (People-Liste oder alter Stand nicht lesbar), ungewoehnliche Eingaben (Leerzeichen, CRLF, offene Code-Bloecke, Adressen, URLs), Rechte (im Web oeffnet nur eine gelistete Person eine Unterhaltung)."
 outcome-resolves: "Wer mit @Name genannt wird, sieht es in Comms, jaira inbox und jaira web und springt zum Ticket."
 review-summary: "none"
-round: 4
+round: 5
 back-from: testing
 back-by: lane
-back-count: 2
-review-gaps: "Runde 3: rund 60 Zeilen eigenes Markdown-Lesen durch den Parser goldmark ersetzt (neue Abhaengigkeit, reines Go, Binary +0,6 MB). personAt in text.ts wiederholt nameAt aus mention.go, weil die Seite den Text selbst schneidet, wie schon bei inbox.Mentions."
+back-count: "0"
+review-gaps: "Runde 4: nichts zu entfernen. Die Regel, wo ein Name endet, steht in Go (nameEnds) und in text.ts (personAt), weil die Seite den Text selbst schneidet."
 test-verdict: "pass: Runde 3: Tests zu core/inbox, core/refsync, internal/tui, internal/cli, wintrap, role RC=0; Web build, check und Tests RC=0. DoD 1-6 im Baum geprueft. Mit dem Binary an zwei Klonen: @Alias gibt eine Zeile, erneutes Lesen keine zweite; zwei gleichzeitige Notizen kommen beide an; Name in Liste nach Ueberschrift gefunden; Adresse, Unbekannte und eigener Name still; ohne Remote endet jaira inbox mit 1 und die Erwaehnung kommt nach. Offen: ganze Suite nicht gelaufen."
-hunt-verdict: "fail: bughunt done at 10b728d74, 3 change (1 Blocker: eigenes Lesen von Code-Zaeunen in Listen und Zitaten)"
+hunt-verdict: "fail: bughunt done at fc643a1ce, 3 change (1 Blocker: Notiz ohne ihren Listenpunkt gelesen)"
 ---
 
 # @Name in einer Ticket-Notiz oder Nachricht benachrichtigt die Person
@@ -103,3 +103,14 @@ hunt-verdict: "fail: bughunt done at 10b728d74, 3 change (1 Blocker: eigenes Les
 - **2026-12-28 07:20 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-28 07:21 · alex** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-28 07:21 · alex** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 07:21 · alex** — waiting: third bug hunt (Agent bughunt T81WNT) since 07:21
+- **2026-12-28 07:24 · alex** — bughunt: change: blocker: core/refsync/mentions.go:50 - class: a note is parsed as markdown from n.Text, cut out of the list item "- **date · who** — " it stands in, so its continuation paragraphs indented by 4 or 5 spaces count as an indented code block, though in the ticket file they are plain paragraphs of that list item; the person named there is never told; example: note "so:", blank line, "    @grace which one?" gives grace no entry, without the indent it gives one; parsing n.Raw instead finds her; right at 10b728d74; ran: go test -overlay probe in core/refsync through Incoming (0 entries, control 1), and in core/inbox with Text and with the note head in front
+- **2026-12-28 07:24 · alex** — bughunt: change: core/inbox/mention.go:102 - class: punctuation that joins the next word without a space is taken for part of a longer name, whatever its length, so the person is not named; the same rule is in core/web/ui/src/pages/messages/model/text.ts:15; examples: "I asked @grace...no answer" and "@grace--can you look" name nobody (both did at 10b728d74); "--" is the other side of the "@grace--dev" finding of the last hunt and cannot be told apart, an ellipsis can; not marked a blocker because the input is rare; ran: go test -overlay probe in core/refsync through Incoming (0 entries) and in core/inbox on both versions, text.ts read
+- **2026-12-28 07:24 · alex** — bughunt: change: core/inbox/mention.go:146 - class: parse time grows at least with the square of the text for repeated nested or unclosed markdown, and a note has no length limit, so one note can hold up the fetch of everybody it reaches; example: "- " repeated, then "@alex": 4 KB 0.06 s, 16 KB 0.5 s, 64 KB 6.7 s; "[a](" and "**a_" repeated: 64 KB about 6 s; plain text of 64 KB takes 3 ms; a message is capped at 4000 characters, but is parsed again at each drawing of the chat; not marked a blocker because such text does not occur by accident; ran: go test -overlay timing probe of withoutCode in core/inbox
+- **2026-12-28 07:24 · alex** — hunt report: 3 findings, 3 change (1 blocker), notes on T81WNT | read whole: none new; read as a diff since 10b728d74: core/inbox/mention.go, mention_test.go, web text.ts and messages.test.ts, docs/STACK.md, go.mod, go.sum; 855000 random markdown texts through withoutCode gave no panic; go mod verify and go mod tidy -diff are clean; the other listed files have no change since | not checked: core/refsync/refsync.go and internal/tui/model.go were read only in part and are left out of files:; ui/dist was only checked to hold the new rule after a name; the full test suites were not run, only TestNamedPeople (passes); jaira show T81WNT was printed whole before the rule against it was read, so this hunt saw the story of the ticket
+- **2026-12-28 07:24 · alex** — bughunt: done at fc643a1ce - 3 findings (3 change, 1 of them a blocker, 0 pre-existing) in 3 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/inbox/inbox.go core/inbox/look.go core/inbox/mention.go core/inbox/mention_test.go core/refsync/mentions.go core/refsync/mentions_test.go core/release/notes/T81WNT.md core/ticket/body.go core/web/messages.go core/web/ui/src/entities/message/model/types.ts core/web/ui/src/pages/messages/model/messages.test.ts core/web/ui/src/pages/messages/model/text.ts core/web/ui/src/pages/messages/ui/ChatView.svelte core/web/ui/src/pages/messages/ui/MessagesPage.svelte docs/COMMANDS.md docs/STACK.md go.mod go.sum internal/cli/inbox.go internal/cli/web_messages.go internal/cli/web_messages_test.go internal/tui/chatmention.go internal/tui/chatmention_test.go internal/tui/inbox.go
+- **2026-12-28 07:25 · alex** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-28 07:25 · alex** — decision (worker 2026-12-28): die Notiz wird gelesen, wie sie in der Ticket-Datei steht (n.Raw samt Listenpunkt), nicht mehr als herausgeschnittener Text. Damit entscheidet allein der Markdown-Parser ueber dieselben Bytes, die auch jeder andere sieht, und die Befunde zu Code und Einrueckung enden. Dazu: ein Punkt verbindet nur einzeln, eine Ellipse beendet den Namen; Text ueber 16 KB wird nicht geparst und zaehlt ganz als Text. '@name--wort' bleibt ohne Nennung, weil es von einem laengeren Namen nicht zu unterscheiden ist. Was danach gefunden wird und kein Blocker ist, bleibt Notiz.
+- **2026-12-28 07:28 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 07:28 · alex** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 07:28 · alex** — worked: optimize on opus-5-6 medium (by jaira move)

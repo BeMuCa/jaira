@@ -12,7 +12,7 @@ function personAt(text: string, at: number, refs: readonly Ref[]): Ref | undefin
     const end = at + 1 + r.name.length;
     if (!r.person || r.name.length <= (best?.name.length ?? 0)) continue;
     if (text.slice(at + 1, end).toLowerCase() !== r.name.toLowerCase()) continue;
-    if (!/^(@|[._-]*)[\p{L}\p{N}\p{M}]/u.test(text.slice(end))) best = r;
+    if (!/^(@|\.?[_-]*)[\p{L}\p{N}\p{M}]/u.test(text.slice(end))) best = r;
   }
   return best;
 }

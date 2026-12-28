@@ -72,6 +72,16 @@ func TestANoteWithAHeadingIsReadToItsEnd(t *testing.T) {
 	}
 }
 
+// What stands under a note's list item is indented and no code for that.
+func TestAnIndentedParagraphOfANoteIsRead(t *testing.T) {
+	ada, grace, _ := twoSides(t)
+	id := sent(t, ada, "indented")
+	graceWithAlias(t, ada, grace)
+	fetched(t, grace)
+	noted(t, ada, id, "ada", "so:\n\n    @grace which one?", time.Now())
+	onlyOf(t, fetched(t, grace), inbox.Mentioned)
+}
+
 func TestWhatIsNoMentionRecordsNothing(t *testing.T) {
 	ada, grace, _ := twoSides(t)
 	id := sent(t, ada, "quiet")
