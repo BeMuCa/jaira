@@ -201,11 +201,12 @@ out of git, it says so and names 'jaira share', which publishes them. Where the
 lanes are committed, it names the lane files here that are not.
 
 A ticket lives on its git ref, and the file under .jaira/tickets/ is a copy.
-update looks at the ticket files of every checkout of this clone and merges what
-only a file holds - a change made by hand, or by an older jaira - into the
-ticket on its ref, field by field. It keeps a copy of the file first and names
-it. Where both had changed the same thing, a note on the ticket has the value
-that does not stand. A ticket that has no ref gets one, unless something shows
+update looks at the ticket files of every checkout of this clone for what only a
+file holds - a change made by hand, or by an older jaira. Where the ref still
+stands as the file was made from it, the file is taken over whole. Else the
+ticket stays as it is, and a note on it shows the whole difference, line by line,
+to be taken over with 'jaira set' or 'jaira dod'. Either way a copy of the file
+is kept first and named. A ticket that has no ref gets one, unless something shows
 that it was filed away or deleted: then update names it and leaves it alone.
 
 --roles brings the roles, the cockpit mod and the jaira skill up to date in every

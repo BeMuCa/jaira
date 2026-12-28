@@ -1,3 +1,3 @@
-- ! Run `jaira update` once in every clone after the upgrade, with the remote in reach: it merges what only a ticket file of any of its worktrees holds into the ticket, and names the copy it keeps of each such file. `--dry-run` lists them first.
-- Read the note `jaira update merged the ticket file` on a ticket after that: where file and ticket had both changed the same thing, it has the value that does not stand; take it over with `jaira set` or `jaira dod`.
-- Scripts reading `jaira update --json`: `tickets` lists each ticket file whose content was merged, put on a ref or left alone.
+- ! Run `jaira update` once in every clone after the upgrade, with the remote in reach: a change that only a ticket file of any of its worktrees holds is taken over, or noted on the ticket where the ticket has changed too, and the copy kept of each such file is named. `--dry-run` lists them first.
+- Read the note `jaira update found a ticket file` on a ticket after that: it shows as a diff how the file differs from the ticket, which stays as it is; take over what you want with `jaira set` or `jaira dod`.
+- Scripts reading `jaira update --json`: `tickets` lists each ticket file that was taken over, noted, put on a ref or left alone.

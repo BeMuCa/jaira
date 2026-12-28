@@ -81,13 +81,14 @@ func (l ticketLift) lines(dry bool) string {
 			}
 		case f.Action == refsync.LiftLeft:
 			fmt.Fprintf(&b, "Left %s alone, %s: %s\n", h, f.Why, f.Path)
+		case f.Action == refsync.LiftTaken && dry:
+			fmt.Fprintf(&b, "Would take over the file of %s: %s\n", h, f.Path)
+		case f.Action == refsync.LiftTaken:
+			fmt.Fprintf(&b, "Took over the file of %s: %s\n  a copy of the file is kept in %s\n", h, f.Path, f.Kept)
 		case dry:
-			fmt.Fprintf(&b, "Would merge into %s what only its file has: %s\n", h, f.Path)
+			fmt.Fprintf(&b, "Would leave %s as it is and note on it how its file differs: %s\n", h, f.Path)
 		default:
-			fmt.Fprintf(&b, "Merged into %s what only its file had: %s\n  a copy of the file is kept in %s\n", h, f.Path, f.Kept)
-		}
-		if len(f.Beside) > 0 {
-			fmt.Fprintf(&b, "  changed in the file and on the ref: %s; a note on the ticket has the value that does not stand\n", strings.Join(f.Beside, ", "))
+			fmt.Fprintf(&b, "Left %s as it is, a note on it shows how its file differs: %s\n  a copy of the file is kept in %s\n", h, f.Path, f.Kept)
 		}
 	}
 	if len(off) > 0 {

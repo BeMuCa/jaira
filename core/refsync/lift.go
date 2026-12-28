@@ -10,16 +10,16 @@ import (
 	"time"
 
 	"github.com/BeMuCa/jaira/core/gitref"
+	"github.com/BeMuCa/jaira/core/gitrepo"
 	"github.com/BeMuCa/jaira/core/journal"
-	"github.com/BeMuCa/jaira/core/lane"
-	"github.com/BeMuCa/jaira/core/merge"
 	"github.com/BeMuCa/jaira/core/outbox"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
 // What Lift did with a ticket file, or on a dry run would do.
 const (
-	LiftMerged  = "merged"  // the ref took over what only the file had
+	LiftTaken   = "taken"   // the ref stood where the file was made from, and is the file now
+	LiftNoted   = "noted"   // the ref stands, a note on the ticket has the difference
 	LiftCreated = "created" // the file is the ticket's first state on a ref
 	LiftOff     = "off"     // the ticket left the board, Why says how; nothing was done
 	LiftLeft    = "left"    // nothing could be done, Why says why
@@ -30,15 +30,14 @@ type Lifted struct {
 	ID     string `json:"id"`
 	Path   string `json:"path"`
 	Action string `json:"action"`
-	// Kept is the copy of the file made before the merge.
+	// Kept is the copy of the file, made before the ref is written.
 	Kept string `json:"kept,omitempty"`
-	// Beside are the fields file and ref had both changed. One value stands on the
-	// ticket, the other in a note on it.
-	Beside []string `json:"beside,omitempty"`
-	Why    string   `json:"why,omitempty"`
+	Why  string `json:"why,omitempty"`
 }
 
-// Lift brings what only the ticket files of trees hold onto the tickets' refs. The
+// Lift brings what only the ticket files of trees hold onto the tickets' refs. States
+// are compared whole and never mixed: a file is taken over when its ref still stands
+// where the file was made from; else the ref stands, and a note has the difference. The
 // trees are the checkouts of this clone: each has files of its own. A file is only
 // read. It is part of the ref's history afterwards, so whoever meets it next - Lift
 // again, an export, the CI - finds a mere copy.
@@ -206,24 +205,30 @@ func (l *lifting) once(o *Syncer, id, path string, raw, content []byte) (*Lifted
 	if ticketOf(id, ref) == nil {
 		return &Lifted{Action: LiftLeft, Why: "its ref does not hold a ticket"}, nil
 	}
-	rel, err := filepath.Rel(o.Store.Root, path)
+	if stampless(content) == stampless(ref) {
+		return nil, nil
+	}
+	takes, err := l.takes(o, id, path, tip, ref, content)
 	if err != nil {
 		return nil, err
 	}
-	head := toLF((&gitref.Repo{Dir: o.Store.Root}).AtHead(filepath.ToSlash(rel)))
-	base, sure, err := l.ancestor(id, tip, content, head)
-	if err != nil {
-		return nil, err
+	out := &Lifted{Action: LiftNoted}
+	if takes {
+		out.Action = LiftTaken
 	}
-	merged, beside, err := l.bring(id, o.Store.Root, base, sure, ref, content)
-	if err != nil || merged == nil {
-		return nil, err
-	}
-	out := &Lifted{Action: LiftMerged, Beside: beside}
 	if l.dry {
 		return out, nil
 	}
 	if out.Kept, err = l.Box.Keep(id, raw); err != nil {
+		return nil, err
+	}
+	now := content
+	if !takes {
+		if now, err = noted(ref, content, filepath.Base(o.Store.Root), out.Kept, l.Actor); err != nil {
+			return nil, err
+		}
+	}
+	if now, err = stamped(now, l.Actor); err != nil {
 		return nil, err
 	}
 	was, err := l.Repo.Beside(id, content)
@@ -231,289 +236,101 @@ func (l *lifting) once(o *Syncer, id, path string, raw, content []byte) (*Lifted
 		return nil, err
 	}
 	l.judged.Store(id, judgement{lease, refs})
-	return out, l.recordRef(id, merged, was)
+	return out, l.recordRef(id, now, was)
 }
 
-// ancestor is the state of the ref a file was made from, nil when there is none. head
-// is the file as committed where it lies.
-//
-// A change made by hand leaves the stamp of the state it was made in. Otherwise it is,
-// of the states written no later than the file, the one that differs least. The newest
-// of them would be wrong: where a teammate wrote and whoever wrote the file did not
-// know yet, the file would look like the one that took their write back. Of two as
-// near the older one is taken for the same reason: too old a base only means that a
-// change is taken for one both made, and nothing is lost then. sure is false for a state
-// found by likeness.
-func (l *lifting) ancestor(id, tip string, file, head []byte) (best []byte, sure bool, err error) {
+// takes reports whether file was surely made from the state its ref is in, ref at tip.
+// Either git says so: that state is the one committed where the file lies, and the
+// file was written later. Or the file has its stamp, as after a change by hand, and no
+// other state of the ref has it too.
+func (l *lifting) takes(o *Syncer, id, path, tip string, ref, file []byte) (bool, error) {
+	r, f := ticketOf(id, ref), ticketOf(id, file)
+	if l.filed[id] != "" && r.Status != f.Status {
+		return false, nil // it is off the board, and no file left behind puts it back
+	}
+	rel, err := filepath.Rel(o.Store.Root, path)
+	if err != nil {
+		return false, err
+	}
+	if head := (&gitref.Repo{Dir: o.Store.Root}).AtHead(filepath.ToSlash(rel)); sameText(ref, head) && !f.UpdatedAt.Before(r.UpdatedAt) {
+		return true, nil
+	}
+	if !f.UpdatedAt.Equal(r.UpdatedAt) || f.UpdatedBy != r.UpdatedBy {
+		return false, nil
+	}
 	chains, err := l.Repo.Chains(map[string]string{id: tip}, nil)
 	if err != nil {
-		return nil, false, err
+		return false, err
 	}
-	of := ticketOf(id, file)
-	least := 0
+	same := 0
 	for _, state := range chains[id] {
-		t := ticketOf(id, state)
-		if t == nil || t.UpdatedAt.After(of.UpdatedAt) {
-			continue
-		}
-		if sameText(state, head) {
-			best = nil // the file was in this state, so it was made from it or a later one
-		}
-		same := t.UpdatedAt.Equal(of.UpdatedAt)
-		if sure && !same && best != nil {
-			continue
-		}
-		if d := apart(t.Doc(), of.Doc()); best == nil || same && !sure || d < least {
-			best, least, sure = state, d, same
+		if t := ticketOf(id, state); t == nil || t.UpdatedAt.Equal(f.UpdatedAt) {
+			same++
 		}
 	}
-	return best, sure, nil
+	return same == 1, nil
 }
 
-// apart is how far two states of a ticket are from each other. A checklist item both
-// have, ticked in one, counts less than one only one of them has: otherwise the state
-// before the item was there would seem the nearer one. A field with another value counts
-// as much as one that is missing: that both have some value says nothing.
-func apart(a, b *ticket.Doc) (n int) {
-	parts := func(d *ticket.Doc) (items map[string]string, lines map[string]int) {
-		items, lines = map[string]string{}, map[string]int{}
-		for _, l := range strings.Split(d.Body(), "\n") {
-			if text, _ := merge.ItemOf(l); text != "" {
-				items[text] = l
-			} else {
-				lines[l]++
-			}
-		}
-		return items, lines
-	}
-	for _, k := range slices.Compact(slices.Sorted(slices.Values(append(a.Keys(), b.Keys()...)))) {
-		// Every write changes the stamp.
-		if k != ticket.FieldUpdatedAt && k != ticket.FieldUpdatedBy && a.Entry(k) != b.Entry(k) {
-			n++
-		}
-	}
-	an, al := parts(a)
-	bn, bl := parts(b)
-	for k, v := range an {
-		if w, ok := bn[k]; !ok {
-			n += 2
-		} else if v != w {
-			n++
-		}
-	}
-	for k := range bn {
-		if _, ok := an[k]; !ok {
-			n += 2
-		}
-	}
-	for l, c := range al {
-		n += 2 * max(c-bl[l], bl[l]-c)
-	}
-	for l, c := range bl {
-		if al[l] == 0 {
-			n += 2 * c
-		}
-	}
-	return n
-}
+const notedHead = "jaira update found a ticket file in the checkout "
 
-// bring merges a file into the ref's state. beside names what both had changed: one
-// value stands, and a note carries the other. nil when the ref has it all.
-func (l *lifting) bring(id, root string, base []byte, sure bool, ref, file []byte) (merged []byte, beside []string, err error) {
-	t := ticketOf(id, ref)
-	lanes, err := lane.LoadBoard(l.Store.Root, t.Board)
+// noted is ref with a note that shows how file differs from it.
+func noted(ref, file []byte, checkout, kept, actor string) ([]byte, error) {
+	d, err := ticket.ParseDoc(ref)
 	if err != nil {
-		lanes = &lane.Set{}
+		return nil, err
 	}
-	res, err := merge.Merge(base, ref, file, lanes)
+	// What this wrote for another file is no difference to show: each note would have
+	// all those before it, and double the ticket.
+	was := string(ref)
+	for _, n := range ticket.Notes(d.Body()) {
+		if strings.HasPrefix(n.Text, notedHead) && !strings.Contains(string(file), n.Raw) {
+			was = strings.Replace(was, n.Raw+"\n", "", 1)
+		}
+	}
+	diff, err := gitrepo.TextDiff("ticket.md", []byte(was), file)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	var docs [4]*ticket.Doc
-	for i, b := range [][]byte{base, ref, file, res.Merged} {
-		if b == nil {
-			continue
-		}
-		if docs[i], err = ticket.ParseDoc(b); err != nil {
-			return nil, nil, err
-		}
+	if at := strings.Index(diff, "\n@@"); at >= 0 {
+		diff = diff[at+1:]
 	}
-	bd, rd, fd, d := docs[0], docs[1], docs[2], docs[3]
-	put := func(key string, from *ticket.Doc) error {
-		if e := from.Entry(key); e != "" {
-			return d.SetEntry(key, e)
-		}
-		return d.Remove(key)
+	// Quoted, so that no line of it is a heading, an item or a note of this ticket.
+	note := notedHead + checkout + " that says something else, and left this ticket as it is.\n" +
+		"  A copy of the file: " + kept + "\n" +
+		"  '-' is only here, '+' only in the file:\n  > " +
+		strings.ReplaceAll(strings.TrimRight(diff, "\n"), "\n", "\n  > ")
+	lines := strings.Split(note, "\n")
+	for i, l := range lines {
+		lines[i] = ticket.HideHomeIn(l) // the ticket is public
 	}
-	// What a merge by git left open is one thing, a list and a key per field, and
-	// stands as one side has it. The merge above opened conflicts of its own; for
-	// those the note below has the value, or the file of a second worktree would write
-	// over it.
-	open := rd
-	if parked(rd) == parked(bd) {
-		open = fd
+	note = strings.Join(lines, "\n")
+	if err := ticket.AppendNote(d, note, time.Now(), actor); err != nil {
+		return nil, err
 	}
-	for _, key := range slices.Concat(d.Keys(), open.Keys()) {
-		if isParked(key) {
-			if err := put(key, open); err != nil {
-				return nil, nil, err
-			}
-		}
-	}
-	if l.filed[id] != "" {
-		// It is off the board, and no file left behind puts it back.
-		if err := put(ticket.FieldStatus, rd); err != nil {
-			return nil, nil, err
-		}
-	}
-	// Whatever a side had changed and the result does not say goes into the note. A
-	// base found by likeness may be too new: that the ref is as it was there is then no
-	// proof that the file knew it.
-	var lines []string
-	for _, key := range slices.Compact(slices.Sorted(slices.Values(append(rd.Keys(), fd.Keys()...)))) {
-		if key == ticket.FieldUpdatedAt || key == ticket.FieldUpdatedBy || key == merge.FieldConflicts {
-			continue
-		}
-		for _, side := range []struct {
-			name string
-			doc  *ticket.Doc
-			sure bool
-		}{{"file", fd, true}, {"ref", rd, sure}} {
-			if lacks(key, side.doc, d, bd, side.sure) {
-				e := strings.TrimRight(side.doc.Entry(key), "\n")
-				if e == "" {
-					e = key + ": (taken out)"
-				}
-				lines = append(lines, "in the "+side.name+":")
-				lines = append(lines, strings.Split(e, "\n")...)
-				if !slices.Contains(beside, key) {
-					beside = append(beside, key)
-				}
-			}
-		}
-	}
-	// A comment belongs to no field, and the merge keeps the ref's.
-	var remarks []string
-	for _, r := range strings.Split(fd.Frontmatter(), "\n") {
-		if strings.HasPrefix(strings.TrimSpace(r), "#") && !slices.Contains(slices.Concat(lines, strings.Split(d.Frontmatter()+"\n"+frontmatter(bd), "\n")), r) {
-			remarks = append(remarks, r)
-		}
-	}
-	if len(remarks) > 0 {
-		beside = append(beside, "comments")
-		lines = append(append(lines, "in the file:"), remarks...)
-	}
-	bodyBase := ""
-	if bd != nil {
-		bodyBase = bd.Body()
-	}
-	body, lost := merge.Body(bodyBase, rd.Body(), fd.Body())
-	d.SetBody(body)
-	if len(lost) > 0 {
-		lines = append(append(lines, "in the text of the file:"), lost...)
-	}
-	var gone []string
-	if !sure {
-		gone = merge.Gone(rd.Body(), body)
-	}
-	if len(gone) > 0 {
-		lines = append(append(lines, "in the text of the ref:"), gone...)
-	}
-	if len(lost)+len(gone) > 0 {
-		beside = append(beside, "text")
-	}
-	for _, key := range []string{ticket.FieldUpdatedAt, ticket.FieldUpdatedBy} {
-		if err := put(key, rd); err != nil {
-			return nil, nil, err
-		}
-	}
-	if len(lines) == 0 && string(d.Bytes()) == string(ref) {
-		return nil, nil, nil
-	}
-	if len(lines) > 0 {
-		// Quoted, so that no line of it is a heading or an item of this ticket.
-		note := "jaira update merged the ticket file of the checkout " + filepath.Base(root) +
-			" into this ticket. Both had changed the same thing; what does not stand above any more:\n  > " +
-			strings.Join(lines, "\n  > ")
-		if err := ticket.AppendNote(d, note, time.Now(), l.Actor); err != nil {
-			return nil, nil, err
-		}
-	}
-	if err := ticket.Touch(d, time.Now()); err != nil {
-		return nil, nil, err
-	}
-	if err := ticket.TouchBy(d, l.Actor); err != nil {
-		return nil, nil, err
-	}
-	return d.Bytes(), beside, nil
+	return d.Bytes(), nil
 }
 
-// isParked says that a key holds what a merge by git could not decide.
-func isParked(key string) bool {
-	return key == merge.FieldConflicts || strings.HasPrefix(key, "conflict-theirs-")
+func stamped(content []byte, actor string) ([]byte, error) {
+	d, err := ticket.ParseDoc(content)
+	if err != nil {
+		return nil, err
+	}
+	if err := errors.Join(ticket.Touch(d, time.Now()), ticket.TouchBy(d, actor)); err != nil {
+		return nil, err
+	}
+	return d.Bytes(), nil
 }
 
-func parked(d *ticket.Doc) string {
-	var b strings.Builder
-	if d != nil {
-		for _, key := range slices.Sorted(slices.Values(d.Keys())) {
-			if isParked(key) {
-				b.WriteString(d.Entry(key) + "\n")
-			}
-		}
+// stampless is a state without who wrote it last and when.
+func stampless(content []byte) string {
+	d, err := ticket.ParseDoc(content)
+	if err == nil {
+		err = errors.Join(d.Remove(ticket.FieldUpdatedAt), d.Remove(ticket.FieldUpdatedBy))
 	}
-	return b.String()
-}
-
-func frontmatter(d *ticket.Doc) string {
-	if d == nil {
-		return ""
+	if err != nil {
+		return string(content)
 	}
-	return d.Frontmatter()
-}
-
-// lacks reports whether side had changed what is under key, and merged does not say
-// the same. sure is false when side being as base is does not prove that the other
-// side knew it. base may be nil.
-func lacks(key string, side, merged, base *ticket.Doc, sure bool) bool {
-	entry := func(d *ticket.Doc) string {
-		if d == nil {
-			return ""
-		}
-		return strings.TrimRight(d.Entry(key), "\n")
-	}
-	blank := func(d *ticket.Doc) bool {
-		if d == nil || entry(d) == "" {
-			return true
-		}
-		if v, _, err := d.Scalar(key); err == nil {
-			return v == ""
-		}
-		v, err := d.List(key)
-		return err == nil && len(v) == 0
-	}
-	e := entry(side)
-	if e == entry(merged) || sure && e == entry(base) || blank(side) && (blank(merged) || blank(base)) {
-		return false
-	}
-	// Of two lists the merge has what either added, and that takes nothing away. Only
-	// an item that is gone, or is back, does. One that is not plain text is not looked
-	// into.
-	list := func(d *ticket.Doc) ([]string, bool) {
-		if d == nil {
-			return nil, true
-		}
-		v, err := d.List(key)
-		return v, err == nil && !strings.ContainsAny(entry(d), "#{") && !strings.Contains(strings.TrimPrefix(entry(d), key+":"), ": ")
-	}
-	is, ok := list(side)
-	now, ok2 := list(merged)
-	was, ok3 := list(base)
-	if !ok || !ok2 || !ok3 {
-		return true
-	}
-	return slices.ContainsFunc(is, func(i string) bool { return !slices.Contains(now, i) }) ||
-		slices.ContainsFunc(was, func(i string) bool { return !slices.Contains(is, i) && slices.Contains(now, i) })
+	return d.String()
 }
 
 // takenOff says why a ticket without a ref must not get one: something shows that it

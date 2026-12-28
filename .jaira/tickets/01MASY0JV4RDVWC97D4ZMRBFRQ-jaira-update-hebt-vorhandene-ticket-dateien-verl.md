@@ -26,7 +26,7 @@ related: []
 follows: 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T19:42:30Z
-updated-at: 2026-12-28T14:04:02Z
+updated-at: 2026-12-28T14:43:56Z
 assignee: alex
 assigned-by: alex
 updated-by: alex
@@ -37,32 +37,33 @@ outcome-what: "jaira update compares every ticket file of every worktree of the 
 outcome-why: since CFN1YW the file is a copy of the ref; changes an older jaira or a hand left in it would be overwritten by the next export
 outcome-resolves: "each case of the context has a test in internal/cli/updatelift_test.go; a copy is kept and named; filed or deleted tickets stay off the board; the second update writes nothing. Checked by myself: two writers (ticket lock, retry when the ref moved), error paths (one bad file does not stop the others, no network lifts nothing), unusual input (CRLF, unreadable file, subfolder board), permissions (links out of .jaira are refused). Open: item 8, after 3VFAH9 is on master"
 review-summary: none
-review-gaps: "round 2: the per-kind loss lists (Contested, Conflicts, likeness, status) are folded into one check, lacks(); left Forerun and TakenOff side by side, they ask git different questions; nothing dead"
-hunt-verdict: "fail: 3 blockers at 86079cfd1: undone removals and map items not noted, Forerun proves nothing after an export"
-test-verdict: "fail: see hunt-verdict; tests, gates and hand checks green"
-round: 3
+review-gaps: "round 3: Forerun removed, one check lacks() for all fields; nothing dead"
+hunt-verdict: "fail: 3 blockers at ce757f72a: a file without a base brings back what was taken out; lists compared by first tokens; removals in the text undone without a word"
+test-verdict: "pass: tests and hand checks green at ce757f72a; -race of internal/cli left to CI; see hunt-verdict"
+round: 4
 back-from: testing
 back-by: lane
-back-count: 2
+back-count: 1
+question: ""
 ---
 
 # jaira update hebt vorhandene Ticket-Dateien verlustfrei auf ihren Ref
 
 ## Definition of Done
 
-- [x] Eine Datei, die neuer oder anders ist als ihr Ref, wird zusammengefuehrt; danach steht jede Aenderung aus Datei und Ref auf dem Ref; ein Test je Fall aus dem Kontext
-  proof: core/refsync/lift.go Lift, bring, lacks; core/refsync/lift_test.go TestLacks; internal/cli/updatelift_test.go:89 TestUpdateLiftsWhatOnlyTheFileHolds, :195 TestUpdateNamesWhatAWrongBaseWouldTakeAway, :221 TestUpdateTellsAnOldFileFromAnotherBranchs, :267 TestUpdateLeavesACopyOfTheRefAlone, :294 TestUpdateGivesATicketWithoutARefOne, :422 TestUpdateSendsWhatWaitsFirst; core/merge/body_test.go
+- [x] Eine Datei, die neuer oder anders ist als ihr Ref, geht nicht verloren: steht der Ref noch auf dem gemeinsamen Vorfahren, wird sie ganz uebernommen; sonst bleibt der Ref und eine Notiz am Ticket zeigt den ganzen Unterschied als Diff mit dem Pfad der Kopie; ein Test je Fall (decision teamlead 2026-12-28)
+  proof: core/refsync/lift.go takes, noted; internal/cli/updatelift_test.go:99 TestUpdateLiftsWhatOnlyTheFileHolds (taken over, noted), :202 TestUpdateTakesNoFileWhoseStampTwoStatesHave, :220 TestUpdateNotesFilesFromBeforeTheRef, :274 TestUpdateLeavesACopyOfTheRefAlone (known state), :301 TestUpdateGivesATicketWithoutARefOne, :429 TestUpdateSendsWhatWaitsFirst
 - [x] Vor jeder Zusammenfuehrung bleibt eine Kopie der Datei, und update nennt ihren Pfad
-  proof: core/refsync/lift.go once: Box.Keep before recordRef; internal/cli/updatelift_test.go:89 compares the copy with the file and finds its path in the output
+  proof: core/refsync/lift.go once: Box.Keep before recordRef; internal/cli/updatelift_test.go:99 compares the copy with the file and finds its path in the output
 - [x] Ein gelandetes oder abgelegtes Ticket kommt durch update nicht zurueck aufs Board; Test
-  proof: internal/cli/updatelift_test.go:314 TestUpdateBringsNoTicketBack, :406 TestUpdateKeepsAFiledTicketInItsLane
+  proof: internal/cli/updatelift_test.go:321 TestUpdateBringsNoTicketBack, :413 TestUpdateKeepsAFiledTicketInItsLane
 - [x] Zweimal update hintereinander aendert beim zweiten Mal nichts; --dry-run zeigt, was passieren wuerde, und schreibt nichts; Test
-  proof: internal/cli/updatelift_test.go:89: for-each-ref equal after --dry-run and after the second update, no further copy
+  proof: internal/cli/updatelift_test.go:99: for-each-ref equal after --dry-run and after the second update, no further copy
 - [x] Kommt im selben Release wie CFN1YW
   proof: the branch stands on feat/cfn1yw (c74c29a69 is an ancestor); both notes lie unreleased in core/release/notes/
 - [ ] go test fuer die beruehrten Pakete gruen, mit -race; Release-Notiz unter core/release/notes/<ID>.md
 - [x] update sieht die Dateien aller Worktrees des Klons, auch auf einem Board im Unterordner; Test
-  proof: internal/cli/updatelift_test.go:456 TestUpdateLiftsTheFilesOfEveryWorktree, for a board at the top and in sub
+  proof: internal/cli/updatelift_test.go:463 TestUpdateLiftsTheFilesOfEveryWorktree, for a board at the top and in sub
 - [x] Nach dem Einmischen von 3VFAH9: jaira restore eines abgelehnten Tickets wartet nicht auf die eigene Sperre (unrejectRef nimmt keine eigene); Test
   proof: core/ticket/store.go unrejectRef; internal/cli/export_test.go:523 TestARestoredRejectionIsOffTheRef, red with the old lock put back
 
@@ -132,3 +133,22 @@ waiting: internal/cli TestUpdate* second half and core tests (own background run
 - **2026-12-28 13:54 · alex** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-28 13:55 · alex** — Forerun is gone: a later commit on top of a file proves nothing since jaira export writes the ref into any commit. A committed file without an ancestor is merged like any other; on this repository (20 checkouts) that adds no merge at all. The note now takes every field a side had changed and the result does not say, removals and hand-written lists of maps included.
 waiting: internal/cli TestUpdate* (own background run) since 13:55
+- **2026-12-28 14:04 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 14:04 · alex** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 14:04 · alex** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 14:04 · alex** — waiting: bug hunter, round 3 over the diff since 86079cfd1 (own background agent) since 14:04
+- **2026-12-28 14:22 · alex** — bughunt: change: blocker: core/refsync/lift.go:213-218 (Forerun removed), :247-270 (ancestor nil), :478 (lacks with base nil) - class: a committed file from before the ticket had a ref has no base, so everything that was later taken out on purpose counts as an addition of the file and comes back; the note names only the field whose value lost, not what came back. Example: ticket without a ref, committed with status review, approved [signoff alex], tags [wrong], related [x], item "second" and one more line; a second worktree "old" stands there; main commits a later state with status todo, the three lists empty, the item reworded and the line gone; update makes the ref from it and then merges the file of "old": the ref has status review, the withdrawn approval, tag, link, old item beside the reworded one and the line. The note says only "in the ref: status: todo". An approval that is back can pass a requires-approval gate. Git shows here that the old file is an ancestor of the state the ref was made from; at 86079cfd1 Forerun skipped such a file (read, not run there); ran: scratch test through liftBoard + strange + worktree + update
+- **2026-12-28 14:22 · alex** — bughunt: change: blocker: core/refsync/lift.go:502-516 (lacks) - class: lists are compared as a set of the first token of each item, and the guard ("#", "{", ": ") does not see every item that is not plain text, nor the order; bring then returns nil, so update says nothing for the file and keeps no copy. Examples, key steps, base sure: base [a, b], ref [a, b, c], file [b, a]: the new order is lost; items that are lists: [a, b] / ref [a, c] / file [a, d]: d is lost; items that are block texts (- | with the text below): the text of the file is lost; a map whose value stands on the next line (- u: and below it - a): the value of the file is lost; ran: scratch test calling lifting.bring, all four return nil
+- **2026-12-28 14:22 · alex** — bughunt: change: blocker: core/refsync/lift.go:410-414 with core/merge/body.go change() (the part behind "untouched") - class: what the file takes out of the text is undone without a word when the ref has changed the same place; the frontmatter names removals since ce757f72a, the text does not. Examples, base sure: the file deletes a line the ref reworded; the file deletes l1 and l2, the ref changed only l2: l1 is back too; the file deletes an item the ref ticked; the file unticks an item whose proof the ref changed: it stays ticked, and a ticked item is what the gate reads. In all four bring returns nil: no note, no copy, update reports nothing. body.go is older than the last hunt, but written by this ticket; ran: scratch test calling lifting.bring, all four return nil
+- **2026-12-28 14:22 · alex** — hunt report: 3 findings, all change, all blockers, as notes on MRBFRQ | read whole: none, no new file; read as a diff since 86079cfd1: core/gitref/gitref.go, core/refsync/lift.go, lift_test.go, internal/cli/updatelift_test.go, AGENTS.md, CLAUDE.md, with core/merge/merge.go, body.go and core/ticket/frontmatter.go beside them | not checked: Windows, -race, a real network failure; findings 2 and 3 ran against bring, not through the whole update command. AGENTS.md and CLAUDE.md are still changed and not committed (0.8.1 text over the section of CFN1YW): do not commit them. The hunter had seen the ticket text (jaira show ran before the skill was read), so this hunt was not blind to the story
+- **2026-12-28 14:22 · alex** — bughunt: done at ce757f72a - 3 findings (3 change, 0 pre-existing) in 5 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: AGENTS.md CLAUDE.md README.md core/gitref/gitref.go core/gitref/local.go core/merge/body.go core/merge/body_test.go core/refsync/lift.go core/refsync/lift_test.go core/refsync/local.go core/refsync/refsync.go core/release/notes/MRBFRQ.md docs/COMMANDS.md internal/cli/update.go internal/cli/updatelift.go internal/cli/updatelift_test.go
+- **2026-12-28 14:24 · alex** — third round in a row from testing. Findings: the three 'bughunt: change: blocker' notes of 14:22, verbatim there.
+Why it does not end: the definition of done is right; the merge guesses where it knows no common ancestor, and looks for losses with a rule per kind of value, so each hunt finds the next kind.
+What I would do: (a) a file without a known ancestor on the ref is not merged any more: the ref stands, the note takes what the file says otherwise; (b) no looking into lists: a field only one side changed is taken as written, one both changed goes into the note unless the result has it exactly so; (c) in the text every change of the file that is not applied whole goes into the note, removals too.
+Options: 1. one more round with (a)-(c) (recommended). 2. narrower: update merges nothing, it only puts what differs into the note and keeps the copy. 3. to the person.
+Nothing is changed in the code yet, the ticket stays in testing.
+- **2026-12-28 14:25 · alex** — decision (teamlead 2026-12-28): einfacher als Option 1, damit die Fehlerart aufhoert. update vergleicht ganze Staende und fuehrt keine Felder und Zeilen mehr zusammen. Genau vier Faelle: (1) die Datei ist ein bekannter frueherer oder der jetzige Stand: nichts; (2) der Ref steht noch auf dem sicheren gemeinsamen Vorfahren: die Datei wird ganz uebernommen; (3) beide haben sich geaendert oder der Vorfahre ist nicht sicher: der Ref bleibt, die Kopie bleibt, und eine Notiz am Ticket nennt ihren Pfad und den Unterschied als Diff, Zeile fuer Zeile, auch Entferntes; (4) kein Ref: wie bisher. Damit wird nichts geraten, nichts kommt von selbst zurueck, und jede Abweichung ist sichtbar. lacks, change und die Regeln je Wertart fallen weg. DoD 1 gilt als erfuellt, wenn jede Aenderung auf dem Ref steht, im Ticket selbst oder als Diff in der Notiz.
+- **2026-12-28 14:27 · alex** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-28 14:29 · alex** — rebuilt as the teamlead decided: takes() is the only judgement left (the state committed where the file lies is the ref's, or the file has the ref's stamp and no other state has it), noted() writes the diff quoted. apart, ancestor, bring, lacks and core/merge/body.go are gone. On this repository a dry run would take over nothing and note 3 tickets (FCMP17, NFJCTK, ZWK0PF).
+waiting: internal/cli TestUpdate* (own background runs) since 14:29
+- **2026-12-28 14:30 · alex** — waiting: internal/cli TestUpdate* in two halves (own background run) since 14:30

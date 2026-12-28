@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -86,52 +87,46 @@ func wantAll(t *testing.T, what, text string, want ...string) {
 
 const nextSecond = 1100 * time.Millisecond // the stamp has seconds
 
+// structure is what jaira reads out of a ticket's text: its headings and items.
+func structure(text string) []string {
+	return regexp.MustCompile(`(?m)^(## .*|\s*[-*+] \[.\].*)$`).FindAllString(text, -1)
+}
+
+func unstamped(text string) string {
+	return regexp.MustCompile(`(?m)^updated-(at|by):.*\n`).ReplaceAllString(strings.ReplaceAll(text, "\r", ""), "")
+}
+
 func TestUpdateLiftsWhatOnlyTheFileHolds(t *testing.T) {
 	later := func(s string) string {
 		return set("updated-at", time.Now().UTC().Add(time.Minute).Format(time.RFC3339))(s)
 	}
+	everything := func(s string) string {
+		s = strings.Replace(s, "- [ ] first\n- [ ] second\n", "- [x] second\n  proof: file proof\n", 1)
+		return set("goal", "file goal")(set("links", "[{url: a}] # why")(s)) + "typed line\n"
+	}
 	for _, tt := range []struct {
-		name string
-		ref  [][]string // jaira commands that move the ref on, behind the file
-		file func(string) string
-		want []string // on the ref
-		not  []string
+		name  string
+		ref   [][]string // jaira commands that move the ref on, behind the file
+		file  func(string) string
+		taken bool
+		want  []string // in the note
 	}{
-		{"an old file typed into", [][]string{{"note", "", "on the ref"}},
-			func(s string) string { return set("goal", "typed goal")(s) + "typed line\n" },
-			[]string{"typed goal", "typed line", "on the ref"}, []string{"what does not stand"}},
-		{"written by an older jaira that did not know the ref's writes",
-			[][]string{{"note", "", "on the ref"}, {"set", "", "context=ref context"}, {"dod", "", "2", "--done", "--proof", "ref proof"}},
-			func(s string) string {
-				return later(strings.Replace(s, "- [ ] second", "- [x] second\n  proof: file proof", 1))
-			},
-			[]string{"on the ref", "ref context", "- [x] first\n  proof: ref proof", "- [x] second\n  proof: file proof"}, []string{"what does not stand"}},
+		{"typed into the state of the ref", nil, everything, true, nil},
+		{"written by an older jaira on the state of the ref", nil,
+			func(s string) string { return later(everything(s)) }, true, nil},
+		{"typed into the state of the ref, which is not committed", [][]string{{"note", "", "on the ref"}, {"export", ""}}, everything, true, nil},
+		{"with the line endings of Windows", nil,
+			func(s string) string { return strings.ReplaceAll(everything(s), "\n", "\r\n") }, true, nil},
+		{"typed into an old state", [][]string{{"note", "", "on the ref"}}, everything, false,
+			[]string{"  > +goal: file goal", "  > +links: [{url: a}] # why", "  > -- [ ] first", "  > +- [x] second", "  > +  proof: file proof", "  > +typed line", "on the ref"}},
 		{"both changed the same", [][]string{{"set", "", "goal=ref goal"}, {"dod", "", "2", "--done", "--proof", "ref proof"}},
+			func(s string) string { return later(everything(s)) }, false,
+			[]string{"  > -goal: ref goal", "  > +goal: file goal", "  > -  proof: ref proof", "  > +typed line"}},
+		{"with text that looks like parts of a ticket", [][]string{{"note", "", "on the ref"}},
 			func(s string) string {
-				return later(set("goal", "file goal")(strings.Replace(s, "- [ ] first", "- [x] first\n  proof: file proof", 1)))
-			},
-			[]string{"goal: ref goal", "  > goal: file goal", "proof: ref proof", "  >   proof: file proof"}, []string{"conflict-theirs", "merge-conflicts"}},
-		{"both ticked the same and wrote another goal", [][]string{{"set", "", "goal=ref goal"}, {"dod", "", "2", "--done"}},
-			func(s string) string {
-				return later(set("goal", "file goal")(strings.Replace(s, "- [ ] first", "- [x] first", 1)))
-			},
-			[]string{"ref goal", "file goal", "- [x] first"}, nil},
-		{"a git merge left a field open in it", [][]string{{"note", "", "on the ref"}},
-			func(s string) string {
-				return set("merge-conflicts", "[goal]")(set("conflict-theirs-goal", "parked goal")(s))
-			},
-			[]string{"conflict-theirs-goal: parked goal", "merge-conflicts: [goal]", "on the ref"}, []string{"what does not stand"}},
-		{"a git merge left a field open in it, and the ref has yet another value", [][]string{{"set", "", "goal=ref goal"}},
-			func(s string) string {
-				return later(set("goal", "file goal")(set("merge-conflicts", "[goal]")(set("conflict-theirs-goal", "parked goal")(s))))
-			},
-			[]string{"ref goal", "file goal", "parked goal"}, nil},
-		{"with a remark in the frontmatter", [][]string{{"note", "", "on the ref"}},
-			func(s string) string { return strings.Replace(s, "\n---\n", "\n# a remark by hand\n---\n", 1) },
-			[]string{"# a remark by hand", "on the ref"}, nil},
-		{"with the line endings of Windows", [][]string{{"note", "", "on the ref"}},
-			func(s string) string { return strings.ReplaceAll(s+"typed line\n", "\n", "\r\n") },
-			[]string{"typed line", "on the ref"}, []string{"\r"}},
+				return s + "\n## Progress\n\n- [ ] an item\n- **2026-01-01 10:00 · eve** — a note\n---\n## Definition of Done\n- [x] done\n"
+			}, false,
+			[]string{"  > +## Progress", "  > +- [ ] an item", "  > +- **2026-01-01 10:00 · eve**", "  > +---"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			clone, h, id, file := liftBoard(t)
@@ -143,22 +138,20 @@ func TestUpdateLiftsWhatOnlyTheFileHolds(t *testing.T) {
 			flushRefs()
 			edit(t, file, tt.file)
 			had, _ := os.ReadFile(file)
+			was := refState(t, clone, id)
 
 			before := gitOut(t, clone, "for-each-ref")
 			out := update(t, clone, "--dry-run")
-			wantAll(t, "the dry run", out, "Would merge into "+h)
+			would, did := "Would leave "+h, "Left "+h+" as it is"
+			if tt.taken {
+				would, did = "Would take over the file of "+h, "Took over the file of "+h
+			}
+			wantAll(t, "the dry run", out, would)
 			if now := gitOut(t, clone, "for-each-ref"); now != before || len(keptFiles(t, clone, id)) != 0 {
 				t.Errorf("--dry-run wrote:\n%s", now)
 			}
 
 			out = update(t, clone)
-			ref := refState(t, clone, id)
-			wantAll(t, "the ref", ref, tt.want...)
-			for _, n := range tt.not {
-				if strings.Contains(ref, n) {
-					t.Errorf("the ref has %q:\n%s", n, ref)
-				}
-			}
 			kept := keptFiles(t, clone, id)
 			if len(kept) != 1 {
 				t.Fatalf("kept: %v", kept)
@@ -166,9 +159,23 @@ func TestUpdateLiftsWhatOnlyTheFileHolds(t *testing.T) {
 			if k, _ := os.ReadFile(kept[0]); string(k) != string(had) {
 				t.Errorf("the copy is not the file:\n%s", k)
 			}
-			wantAll(t, "update", out, "Merged into "+h, kept[0])
+			wantAll(t, "update", out, did, kept[0])
+			ref := refState(t, clone, id)
+			if tt.taken {
+				if unstamped(ref) != unstamped(string(had)) {
+					t.Errorf("the ref is not the file:\n%s", ref)
+				}
+			} else {
+				wantAll(t, "the ref", ref, append(tt.want, ticket.HideHomeIn(kept[0]))...)
+				if !strings.HasPrefix(unstamped(ref), strings.TrimRight(unstamped(was), "\n")) {
+					t.Errorf("the ref did not stand:\n%s", ref)
+				}
+				if a, b := structure(was), structure(ref); !slices.Equal(a, b) {
+					t.Errorf("the note is read as a part of the ticket: %q, was %q", b, a)
+				}
+			}
 			if r := gitOut(t, clone, "ls-remote", "origin", "refs/jaira/tickets/"+id); !strings.HasPrefix(r, strings.TrimSpace(gitOut(t, clone, "rev-parse", "refs/jaira/tickets/"+id))) ||
-				!strings.Contains(gitOut(t, clone, "show", "refs/jaira/tickets/"+id+":"+id+".md"), tt.want[0]) {
+				!strings.Contains(gitOut(t, clone, "show", "refs/jaira/tickets/"+id+":"+id+".md"), strings.TrimSpace(ref)) {
 				t.Errorf("the remote lacks it: %s", r)
 			}
 			if now, _ := os.ReadFile(file); string(now) != string(had) {
@@ -190,35 +197,27 @@ func TestUpdateLiftsWhatOnlyTheFileHolds(t *testing.T) {
 	}
 }
 
-// The state most like the file is one its writer never saw: what that one added must
-// not go as if the file had taken it back.
-func TestUpdateNamesWhatAWrongBaseWouldTakeAway(t *testing.T) {
+// Two states written in one second have one stamp: it does not say which of them a
+// file was made from.
+func TestUpdateTakesNoFileWhoseStampTwoStatesHave(t *testing.T) {
 	clone, h, id, file := liftBoard(t)
 	update(t, clone) // sends what waits
-	time.Sleep(nextSecond)
 	bare := strings.TrimSpace(gitOut(t, clone, "remote", "get-url", "origin"))
-	stamp := func(d time.Duration) func(string) string {
-		return set("updated-at", time.Now().UTC().Add(d).Format(time.RFC3339))
+	one := set("updated-at", time.Now().UTC().Add(time.Minute).Format(time.RFC3339))(remoteTicketFile(t, bare, id))
+	secondWriter(t, bare, t.TempDir(), id, one)
+	secondWriter(t, bare, t.TempDir(), id, one+"a line of hers\n")
+	if err := os.WriteFile(file, []byte(one+"typed line\n"), 0o644); err != nil {
+		t.Fatal(err)
 	}
-	same := func(s string) string {
-		for _, key := range []string{"goal", "context", "assignee", "mode", "outcome-what", "outcome-why", "outcome-resolves", "review-summary", "review-gaps"} {
-			s = set(key, "one "+key)(s)
-		}
-		return s
-	}
-	secondWriter(t, bare, t.TempDir(), id, stamp(0)(set("tags", "[urgent]")(set("related", "["+id+"]")(same(
-		strings.Replace(remoteTicketFile(t, bare, id), "- [ ] second", "- [ ] second, reworded", 1)))))+"a line of hers\n")
-	if !strings.Contains(remoteTicketFile(t, bare, id), "second, reworded") {
-		t.Fatal("the teammate's write lacks the new wording")
-	}
-	edit(t, file, func(s string) string { return stamp(time.Minute)(same(s)) })
-	wantAll(t, "update", update(t, clone), "Merged into "+h)
-	wantAll(t, "the ref", refState(t, clone, id), "urgent", "related: ["+id, "second, reworded", "a line of hers", "one goal")
+	// Not the state committed here, or git would settle it.
+	wantAll(t, "update", update(t, clone), "Left "+h+" as it is")
+	wantAll(t, "the ref", refState(t, clone, id), "\na line of hers", "  > -a line of hers", "  > +typed line")
 }
 
-// A committed file may be an old state of the ticket or one of a branch of its own. That
-// the branch was merged says nothing: 'jaira export' writes the ref into the merge.
-func TestUpdateTellsAnOldFileFromAnotherBranchs(t *testing.T) {
+// A committed file from before the ticket had a ref may be an old state of the ticket or
+// one of a branch of its own, and git cannot tell: 'jaira export' writes the ref into any
+// commit. Neither is lost, and nothing taken out since comes back.
+func TestUpdateNotesFilesFromBeforeTheRef(t *testing.T) {
 	for _, mergedBefore := range []bool{false, true} {
 		t.Run(fmt.Sprintf("merged %v", mergedBefore), func(t *testing.T) { oldAndOwn(t, mergedBefore) })
 	}
@@ -236,7 +235,7 @@ func oldAndOwn(t *testing.T, mergedBefore bool) {
 			return set("updated-at", time.Now().UTC().Add(d).Format(time.RFC3339))(s) + line + "\n"
 		}
 	}
-	edit(t, path, at(-3*time.Hour, "in every branch"))
+	edit(t, path, at(-3*time.Hour, "taken out later"))
 	commit(clone)
 	trees := map[string]string{}
 	for _, name := range []string{"old", "own"} {
@@ -245,7 +244,9 @@ func oldAndOwn(t *testing.T, mergedBefore bool) {
 	}
 	edit(t, filepath.Join(trees["own"], ".jaira", "tickets", filepath.Base(path)), at(-2*time.Hour, "written on the other branch"))
 	commit(trees["own"])
-	edit(t, path, at(-time.Hour, "written here"))
+	edit(t, path, func(s string) string {
+		return strings.Replace(at(-time.Hour, "written here")(s), "taken out later\n", "", 1)
+	})
 	commit(clone)
 	if mergedBefore {
 		mustCLI(t, clone, "note", id, "makes the ref")
@@ -254,11 +255,17 @@ func oldAndOwn(t *testing.T, mergedBefore bool) {
 		gitRun(t, clone, "commit", "--quiet", "-m", "merge own")
 	}
 	out := update(t, clone)
-	wantAll(t, "update", out, "Merged into "+ticket.Handle(id))
-	if n := strings.Count(out, "Merged into"); n != 1 {
-		t.Errorf("%d files were merged:\n%s", n, out)
+	if n := strings.Count(out, "Left "+ticket.Handle(id)+" as it is"); n != 2 {
+		t.Errorf("%d files were noted:\n%s", n, out)
 	}
-	wantAll(t, "the ref", refState(t, clone, id), "in every branch", "written here", "written on the other branch")
+	ref := refState(t, clone, id)
+	wantAll(t, "the ref", ref, "\nwritten here", "  > +taken out later", "  > +written on the other branch")
+	if n := strings.Count(ref, "jaira update found"); n != 2 {
+		t.Errorf("a note quotes the one before it, %d times:\n%s", n, ref)
+	}
+	if strings.Contains(ref, "\ntaken out later") {
+		t.Errorf("it came back:\n%s", ref)
+	}
 	if out := update(t, clone); strings.Contains(out, ticket.Handle(id)) {
 		t.Errorf("the second update:\n%s", out)
 	}
@@ -520,6 +527,6 @@ func TestUpdateNamesAFileItCannotRead(t *testing.T) {
 		t.Fatal(err)
 	}
 	edit(t, file, func(s string) string { return s + "typed line\n" })
-	wantAll(t, "update", update(t, clone), "Left "+ticket.Handle(other)+" alone", "Merged into "+h)
+	wantAll(t, "update", update(t, clone), "Left "+ticket.Handle(other)+" alone", "Took over the file of "+h)
 	wantAll(t, "the ref", refState(t, clone, id), "typed line")
 }
