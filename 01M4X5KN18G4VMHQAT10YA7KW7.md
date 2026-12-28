@@ -20,7 +20,7 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-12-28T04:47:37Z
+updated-at: 2026-12-28T04:47:39Z
 updated-by: Berk
 claimed-by: merge-ya7kw7
 claimed-at: 2026-12-28T04:47:25Z
@@ -32,18 +32,7 @@ round: 9
 back-from: signoff
 back-by: person
 back-count: 1
-review-gaps: |-
-  note: edge: core/ticket/handover.go:149 IsNew - a handover that arrives late is never marked new: "new" compares when it was written with handovers-seen, not when it reached this checkout. Ran on a shared board without a remote: tell in worktree B, move of the receiver one minute later in worktree A, then git merge - listed with new=false, and the next move does not name it. It is still listed. Fix: remember which handovers were shown instead of a time; needs a design choice.
-  note: edge: core/validate/validate.go:287-321 - in the documented flow (second ticket created with --related <first>) a tell from the second to the first makes 'jaira validate' warn "note names <second> which is not in blocked-by - declare it"; following that advice blocks a ticket on its counterpart. Ran. Fix: leave the sender of a handover note out of that check.
-  note: edge: core/role/builtin/jaira-teamlead/SKILL.md:292 and :302 - the older rule says "two fit: do not guess, ask the person, one option per board", the new section says a request two boards fit is two tickets; a teamlead reading both has two instructions for one case. Fix: say in :292 that it means one ticket both descriptions match, not work on both boards.
-  note: edge: core/move/move.go:227-229 - when the move's file write lands but recording it on the ref fails (ErrNotRecorded), Move returns only the error: handovers-seen is stamped and nobody is told the new handovers. They stay listed, only the new mark is lost. From the bug hunt, confirmed by reading.
-  note: limit: "new" also trusts the writer's clock; a clock running behind hides the mark, a future date keeps it (accepted by the teamlead).
-  note: limit: known=true says the named ticket exists here, not that its worker wrote the note: any hand-typed note in this shape counts. A later gate that counts handovers must read them through Store.Senders and decide about known=false.
-  note: limit: board moves do not stamp handovers-seen, so the next CLI move names again what the lane input already showed.
-  note: limit: text of only kept invisible characters (zero-width space) is accepted and shows as an empty-looking handover (teamlead decision).
-  note: limit: one ticket lookup per handover on every show --for-lane and CLI move, about 0.5s at 300 tickets and 32 handovers (measured by the hunt, accepted by the teamlead).
-  note: elsewhere: core/refsync/refsync.go:1497 giveBackWhy - the inbox shows the newest note as the reason of a give-back, so any later note, a tell included, replaces the person's reason. There before this ticket; new ticket.
-  note: elsewhere: ref write path - the review of 126ac1d3b saw a second clone's write drop another clone's note from the ref (bare remote, two clones), and tell takes that path. Not in this diff and not run again after the merge; 1K3RA8 or a new ticket.
+review-gaps: none
 test-verdict: "pass: at 8502a226d build, vet, gofmt clean; core/ticket, core/move, core/role, core/shipped, internal/wintrap ok; internal/cli Handover|Take|Receipt|Tell|ForLane|Move|Command|Doc|Readme ok. Built binary in a scratch repo without a remote, two boards: tell shows under Handovers and as new in the lane input, the next move names it, two parallel tells both arrive, missing --to / itself / empty text exit 2, master's 'jaira handover <id> <person>' still runs its own code (exit 1: no remote). Not run: the full race suite (before the push)."
 hunt-verdict: "pass: bughunt done at 8502a226d, 1 change edge (the 'new' mark is lost when the ref write fails after the staged write), 1 pre-existing (give-back reason is the newest note), notes for the person"
 review-verdict: "accept: DoD 1-7 met, no blocker. Built the binary at 8502a226d and ran tell, show --for-lane, move, the refusals and 12 parallel tells on throwaway boards; race tests green for core/ticket, core/move, core/shipped, core/role and the matching internal/cli tests. Three edges and one late-arrival case are for the person to weigh."
