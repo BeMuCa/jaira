@@ -1,7 +1,7 @@
 ---
 id: 01MAVJY9KFK1KY9S9TA3ZX93X2
 title: "Ein Postfach legt jede Person selbst an: jaira init fragt danach, der Chat-Tab bietet es an"
-status: in-progress
+status: critique
 ready: true
 creator: Berk
 assignee: Berk
@@ -20,11 +20,14 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:30Z
-updated-at: 2026-12-28T00:14:57Z
+updated-at: 2026-12-28T00:15:09Z
 updated-by: Berk
 claimed-by: ZX93X2-worker
 claimed-at: 2026-12-27T23:48:38Z
 executed-by: opus-5-6 medium
+outcome-what: "A mailbox is created by its person: 'jaira init' asks at a terminal, the Chat tab (i, then C) explains it and o creates it, 'jaira mailbox on|off' does both. A fetch, 'jaira inbox' and 'jaira msg' no longer put a message key on the people list by themselves; only another computer of somebody with a mailbox still joins. The chat lists people with a mailbox and people there are messages with. 'jaira msg' to somebody without one, or with it off, says so and sends nothing."
+outcome-why: "The chat listed everybody who was active in 30 days, also people who never used jaira, and the key was published without asking. Alone on a project nobody needs a chat."
+outcome-resolves: "All items but the one a person sees. Class: every path that wrote the key unasked (board start, inbox, msg, worker commands) goes through Box.PublishKey, which asks for a mailbox first. Checked: concurrency (the off switch is read again on the newest list inside the leased write), error paths (offline and unshared boards keep the yes, a refusal drops it and is told), input (joined lines, token twice, two people in one clone), permissions (a key a stranger puts on a line can make that person's computer add its public key too; it is told)."
 ---
 
 # Ein Postfach legt jede Person selbst an: jaira init fragt danach, der Chat-Tab bietet es an
@@ -70,3 +73,4 @@ executed-by: opus-5-6 medium
 6. The commands between one's own computers (jaira worker listen, --on) use the same key, so they ask for the mailbox instead of publishing the key.
 - **2026-12-28 00:08 · Berk** — checked by hand with a built v0.8.1 beside this build: 0.8.1 keeps the token mailbox=off, still sends to a mailbox that is off (the message arrives and can be read, the help says so), and its own key joining the line does not switch the mailbox on. The Chat tab no longer reads the git history: who only commits is not listed. The names of people who are not on the list come from their messages now.
 - **2026-12-28 00:14 · Berk** — waiting: go test internal/cli, refsync, remote (own background run) since 01:14
+- **2026-12-28 00:15 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
