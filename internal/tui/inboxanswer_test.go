@@ -80,7 +80,11 @@ func TestAChatsQuestionIsShownWholeAndAnsweredInComms(t *testing.T) {
 		{"the arrows", []string{"down", "down"}, "Right"},
 		{"a number", []string{"1"}, "Left (Recommended)"},
 		{"own words, with a digit and letters that are keys elsewhere", []string{"q", "x", "2"}, "qx2"},
-		{"own words after an option was picked", []string{"1", "o", "k"}, "ok"},
+		{"own words after an option was picked", []string{"up", "o", "k"}, "ok"},
+		{"own words that begin with an option's number", []string{"2", " ", "d", "a", "y", "s"}, "2 days"},
+		{"a number that is no option", []string{"1", "5"}, "15"},
+		{"own words that begin with two options' numbers", []string{"1", "2", "h"}, "12h"},
+		{"another number after the first", []string{"1", "2"}, "Right"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			m := newInboxModel(t, 120, 35)
@@ -100,7 +104,7 @@ func TestAChatsQuestionIsShownWholeAndAnsweredInComms(t *testing.T) {
 				t.Fatalf("answered %v without a choice:\n%s", got, stripANSI(m.render()))
 			}
 			for _, k := range c.keys {
-				if k == "down" {
+				if k == "down" || k == "up" {
 					pressKey(m, k)
 				} else {
 					press(m, k)
@@ -114,6 +118,20 @@ func TestAChatsQuestionIsShownWholeAndAnsweredInComms(t *testing.T) {
 				t.Errorf("after the answer:\n%s", stripANSI(m.render()))
 			}
 		})
+	}
+}
+
+func TestAnOptionPastTheNinthIsPickedByItsNumber(t *testing.T) {
+	m := newInboxModel(t, 120, 35)
+	options := []string{"a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l"}
+	askInChat(t, m, "1", map[string]any{"options": options})
+	press(m, "i")
+	press(m, "enter")
+	press(m, "1")
+	press(m, "0")
+	press(m, "enter")
+	if got := given(t); len(got) != 1 || got[0] != "j" {
+		t.Errorf("answers = %q, want j", got)
 	}
 }
 

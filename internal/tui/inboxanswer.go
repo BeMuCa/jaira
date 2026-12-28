@@ -15,20 +15,24 @@ import (
 
 // answering is a chat's question open for an answer in Comms. pick is the option
 // chosen, the number of options for the reader's own words, -1 for nothing yet:
-// a second enter must not answer with what nobody chose. top is the first line
+// a second enter must not answer with what nobody chose. digits are those typed
+// to choose it, which begin the reader's own words when more than a number
+// follows ("2 days"). top is the first line
 // shown of a question longer than the window.
 type answering struct {
 	key      string
 	question question.Question
 	pick     int
 	words    string
+	digits   string
 	top      int
 }
 
 // typed adds to the reader's own words, which are then what is chosen.
 func (a *answering) typed(text string) {
 	if text != "" {
-		a.words += text
+		a.words += a.digits + text
+		a.digits = ""
 		a.pick = len(a.question.Options)
 	}
 }
@@ -84,8 +88,7 @@ func (m *Model) keyAnswering(k tea.KeyPressMsg, s string) {
 			a.words = string(r[:len(r)-1])
 		}
 	default:
-		if n, err := strconv.Atoi(k.Text); err == nil && a.pick != own && n >= 1 && n <= own {
-			m.pickAnswer(n - 1)
+		if a.pick != own && m.pickNumber(k.Text) {
 			return
 		}
 		m.insertText(k.Text)
@@ -93,6 +96,21 @@ func (m *Model) keyAnswering(k tea.KeyPressMsg, s string) {
 			m.pickAnswer(own)
 		}
 	}
+}
+
+// pickNumber chooses the option the digits typed so far name, else the one the
+// last digit names. It reports whether there is one.
+func (m *Model) pickNumber(digit string) bool {
+	a := m.answering
+	for _, number := range []string{a.digits + digit, digit} {
+		if n, err := strconv.Atoi(number); err == nil && n >= 1 && n <= len(a.question.Options) {
+			digits := a.digits + digit
+			m.pickAnswer(n - 1)
+			a.digits = digits
+			return true
+		}
+	}
+	return false
 }
 
 // giveAnswer keeps what is chosen for the cockpit (question.Give), which passes
@@ -125,7 +143,7 @@ func (m *Model) giveAnswer() {
 // pickAnswer chooses line i and scrolls it into view.
 func (m *Model) pickAnswer(i int) {
 	a := m.answering
-	a.pick = i
+	a.pick, a.digits = i, ""
 	lines, at := m.answerLines()
 	first, end := at[i], len(lines)
 	if i+1 < len(at) {

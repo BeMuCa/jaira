@@ -71,6 +71,20 @@ func TestInboxListsTheOpenQuestionsOfTheChats(t *testing.T) {
 	}
 }
 
+// The rest is listed, and what could not be read is said beside it.
+func TestInboxNamesAChatQuestionItCannotRead(t *testing.T) {
+	t.Setenv("JAIRA_USER", "berk")
+	dir, _ := dodTestStore(t)
+	base := filepath.Base(dir)
+	chatQuestion(t, "20261226T100000000Z-"+base+"-1.json", dir, map[string]any{"question": "Which way?"})
+	bad := "20261226T100000000Z-" + base + "-2.json"
+	chatQuestion(t, bad, dir, map[string]any{"question": 7})
+	out, err := runCLI(t, dir, "inbox")
+	if err != nil || !strings.Contains(out, "question from a chat: Which way?") || !strings.Contains(out, "jaira: warning: questions of the chats: "+bad) {
+		t.Errorf("inbox: %v\n%s", err, out)
+	}
+}
+
 // Read, acknowledged and answered on a board with a remote, the words of a
 // question are in no git object, on either side, and in no file but its record
 // and the answer kept beside it. Those are out of git too, where that directory

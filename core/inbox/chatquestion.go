@@ -13,8 +13,8 @@ const chatPrefix = "chat_question:"
 
 // WithChat is derived with the open questions of the chats (question.Reader). A
 // question that also stands in the question field of its ticket is there once, as
-// the chat's: that one has the options and can be answered. One whose answer
-// waits for a cockpit is there no more, in either form.
+// the chat's: that one has the options and can be answered. One that was
+// answered is there no more, in either form.
 func WithChat(derived []Entry, asked []question.Question, tickets []*ticket.Ticket) []Entry {
 	if len(asked) == 0 {
 		return derived

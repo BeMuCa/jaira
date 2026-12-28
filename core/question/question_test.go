@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
 // file leaves a record as the cockpit writes it.
@@ -72,6 +73,28 @@ func TestOnlyTheOpenQuestionsOfTheProjectAreListed(t *testing.T) {
 	}
 	if all, err := r.Open(); len(all) != 1 || err == nil || !strings.Contains(err.Error(), "ada-7.json") {
 		t.Errorf("open = %+v, %v", all, err)
+	}
+}
+
+// Its ticket's question field still holds it until the asker clears it.
+func TestAQuestionAboutATicketIsReadAsAnsweredForADay(t *testing.T) {
+	home, root := t.TempDir(), filepath.Join(t.TempDir(), "ada")
+	settled := func(n, ticket string, ago time.Duration, fields map[string]any) {
+		rec := map[string]any{"project": root, "ticket": ticket, "answered": time.Now().Add(-ago).UTC().Format(time.RFC3339Nano), "answer": "No", "settled": "answered"}
+		for k, v := range fields {
+			rec[k] = v
+		}
+		file(t, home, "20261226T100000000Z-ada-"+n+".json", rec)
+	}
+	settled("1", "A3K9QP", time.Minute, nil)
+	settled("2", "A3K9QQ", 25*time.Hour, nil)
+	settled("3", "", time.Minute, nil)
+	settled("4", "A3K9QR", time.Minute, map[string]any{"answer": nil, "settled": "dismissed"})
+	r := NewReader(home, root)
+	for range 2 {
+		if q := one(t, r); q.Ticket != "A3K9QP" || !q.IsAnswered {
+			t.Errorf("read = %+v", q)
+		}
 	}
 }
 

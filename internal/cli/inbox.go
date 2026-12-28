@@ -82,7 +82,7 @@ Message text is shown with control characters and escape sequences removed. In
 			w := cmd.OutOrStdout()
 			switch {
 			case all:
-				entries, err := waiting(s)
+				entries, err := waiting(s, cmd.ErrOrStderr())
 				if err != nil {
 					return err
 				}
@@ -91,13 +91,13 @@ Message text is shown with control characters and escape sequences removed. In
 				}
 				return ackedReport(w, len(entries))
 			case ack != "":
-				n, err := ackInbox(s, dir, groups, ack)
+				n, err := ackInbox(s, dir, groups, ack, cmd.ErrOrStderr())
 				if err != nil {
 					return err
 				}
 				return ackedReport(w, n)
 			}
-			entries, err := waiting(s)
+			entries, err := waiting(s, cmd.ErrOrStderr())
 			if err != nil {
 				return err
 			}
@@ -128,16 +128,21 @@ Message text is shown with control characters and escape sequences removed. In
 }
 
 // waiting is what the inbox holds now, newest first: the recorded entries and
-// the ones the board state implies (inbox.Visible). When the board cannot be
-// loaded, only the recorded entries are listed.
-func waiting(s *ticket.Store) ([]inbox.Entry, error) {
+// the ones the board state implies (inbox.Visible), and the open questions of the
+// chats. What cannot be read is named on warn, and the rest is listed.
+func waiting(s *ticket.Store, warn io.Writer) ([]inbox.Entry, error) {
 	st, err := inbox.Load(s.RepoStateDir())
 	if err != nil {
 		return nil, err
 	}
+	asked, err := question.NewReader(settings.Home(), s.Root).Open()
+	if err != nil {
+		fmt.Fprintf(warn, "jaira: warning: questions of the chats: %v\n", err)
+	}
 	_, all, err := loadEnv(s)
 	if err != nil {
-		return inbox.Visible(*st, nil), nil
+		fmt.Fprintf(warn, "jaira: warning: the board could not be read: %v\n", err)
+		return inbox.Visible(*st, inbox.WithChat(nil, asked, nil)), nil
 	}
 	var ms []*milestone.Milestone
 	if loaded, err := milestone.LoadAll(s.Root); err == nil {
@@ -145,8 +150,6 @@ func waiting(s *ticket.Store) ([]inbox.Entry, error) {
 	}
 	mine := func(name string) bool { return coreidentity.IsMe(s.Root, name) }
 	derived := inbox.DeriveBoard(s, all, ms, mine, refsync.PRKnown(s.RepoStateDir()), time.Now())
-	// Those that could be read are listed, as with a board that cannot be loaded.
-	asked, _ := question.NewReader(settings.Home(), s.Root).Open()
 	return inbox.Visible(*st, inbox.WithChat(derived, asked, all)), nil
 }
 
@@ -178,8 +181,8 @@ func ackLoaded(dir string, entries []inbox.Entry) error {
 
 // ackInbox acknowledges what arg names: a row's key takes the whole row, a
 // ticket's id takes that ticket's entries. Anything else is not waiting here.
-func ackInbox(s *ticket.Store, dir string, groups func(string) string, arg string) (int, error) {
-	entries, err := waiting(s)
+func ackInbox(s *ticket.Store, dir string, groups func(string) string, arg string, warn io.Writer) (int, error) {
+	entries, err := waiting(s, warn)
 	if err != nil {
 		return 0, err
 	}

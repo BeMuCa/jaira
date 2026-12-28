@@ -209,6 +209,7 @@ export function recordOf(a: Ask, project: string): { path: string; text: string 
       answered: a.answeredAt === undefined ? null : new Date(a.answeredAt).toISOString(),
       waited_min: a.askedAt === undefined || a.answeredAt === undefined ? null : Math.round((a.answeredAt - a.askedAt) / 60_000),
       settled: a.settled ?? null,
+      asked_by: a.askedBy ?? null,
     }, null, 2)}\n`,
   }
 }
@@ -242,12 +243,14 @@ export function readsAs(a: Ask, b: BoardAnswer): boolean {
 // is settled, reads differently or is no such record.
 export function askOfRecord(text: string, b: BoardAnswer): Ask | undefined {
   try {
-    const r = JSON.parse(text) as { asked?: string | null; ticket?: string | null; title: string; question?: unknown; answered?: unknown; settled?: unknown }
+    const r = JSON.parse(text) as { asked?: string | null; ticket?: string | null; title: string; question?: unknown; answered?: unknown; settled?: unknown; asked_by?: string | null }
     if (r.answered != null || r.settled != null || r.question !== b.question) return undefined
     const [question, ...body] = b.question.split('\n')
     const a: Ask = {
       thread: Number(/-(\d+)\.json$/.exec(b.file)?.[1] ?? 0), title: r.title, question: question!, options: b.options, written: true, askedAt: r.asked == null ? 0 : Date.parse(r.asked),
       ...(r.ticket == null ? {} : { ticket: r.ticket }), ...(body.length > 0 ? { body: body.join('\n') } : {}),
+      // Absent in a record from before BDA5BZ.
+      ...(r.asked_by == null ? {} : { askedBy: r.asked_by }),
     }
     return isRecordedAt(a, b) ? a : undefined
   } catch {

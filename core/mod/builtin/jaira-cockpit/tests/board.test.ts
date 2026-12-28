@@ -10914,6 +10914,32 @@ describe('an answer given on the board', () => {
     expect(notes(w)).toHaveLength(1)
   })
 
+  test('a question open in its file alone goes to the session the file names', async ($, on) => {
+    const w = await open($, on, [])
+    w.files.set(RECORD, JSON.stringify({ ...OPEN, asked_by: 'worker12-full' }))
+    await give(w, GIVEN)
+    expect(w.sent.map(x => x.to)).toEqual(['worker12-full'])
+    expect(w.submitted).toEqual([])
+    expect(recorded(w)).toMatchObject({ settled: 'answered', asked_by: 'worker12-full' })
+  })
+
+  test('an asker that is gone: the answer goes into this session, and that is said', async ($, on) => {
+    const w = await open($, on)
+    w.sendFails = 'no session other123-full is running'
+    await give(w, GIVEN)
+    expect(w.submitted).toEqual(['MG677R Merge today?: No'])
+    expect(w.toasts.join()).toContain('no session other123-full is running')
+  })
+
+  test('taken by no session at all: the person is told, with the answer', async ($, on) => {
+    const w = await open($, on)
+    w.sendFails = 'gone'
+    w.drops = true
+    await give(w, GIVEN)
+    expect(w.toasts.join()).toContain('MG677R Merge today?: No\nNo session took your answer.')
+    expect(forgotten(w)).toEqual([FILE])
+  })
+
   const NOT_TAKEN: [string, object, object[], unknown, string][] = [
     ['answered in the cockpit first', GIVEN, [], [{ thread: 1, title: 'cache key', ticket: 'MG677R', question: 'Merge today?', body: 'CI is green.', options: GIVEN.options, askedAt: 900_000, answeredAt: 990_000, settled: 'answered', answer: 'Yes (Recommended)' }], 'already has an answer: Yes (Recommended)'],
     ['settled there without a word', GIVEN, [], [{ thread: 1, title: 'cache key', question: 'Merge today?', options: [], askedAt: 900_000, answeredAt: 990_000, settled: 'dismissed' }], 'no longer open'],

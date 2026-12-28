@@ -2849,8 +2849,10 @@ async function answerFromPhone($: EngineInterface, { text }: PhoneAsk): Promise<
 // Comms leaves an answer in a file, and any cockpit of the project carries it
 // out as a pick in its own pane. Which of several does is decided by the list,
 // so each answer counts once. dealt: when jaira was last told to forget one.
+// broken: those whose last try stopped halfway, maybe filed and not passed on.
 const FORGET_AGAIN_MS = 60_000
 const dealt = new Map<string, number>()
+const broken = new Set<string>()
 let takingAnswers = false
 
 async function boardAnswers($: EngineInterface): Promise<void> {
@@ -2866,10 +2868,14 @@ async function boardAnswers($: EngineInterface): Promise<void> {
       if (told !== undefined && now - told < FORGET_AGAIN_MS) continue
       dealt.set(key, now)
       try {
-        if (told === undefined) await answerFromBoard($, b)
+        for (const a of told === undefined ? await answerFromBoard($, b, broken.has(key)) : []) {
+          const went = await reachOne($, a, answerLine(a, b.answer), true)
+          if (went.to === 'nobody') await say($, `${answerLine(a, b.answer)}\n${t.phoneAskNowhere}`)
+        }
+        broken.delete(key)
       } catch {
-        // Kept for the next look: the list knows whether it was filed.
         dealt.delete(key)
+        broken.add(key)
         continue
       }
       await run($, ['jaira', 'inbox', 'answer-taken', b.file], board.dir)
@@ -2879,37 +2885,42 @@ async function boardAnswers($: EngineInterface): Promise<void> {
   }
 }
 
-async function answerFromBoard($: EngineInterface, b: BoardAnswer): Promise<void> {
+// Files the answer, and answers with the question it is to be passed on for.
+async function answerFromBoard($: EngineInterface, b: BoardAnswer, wasBroken: boolean): Promise<Ask[]> {
+  const not = async (why: string) => {
+    await say($, why)
+    return []
+  }
   const answers = new Map<string, string>()
   const over = await change($, ts => {
     answers.clear()
     for (const a of asksOf(ts)) if (isRecordedAt(a, b) && readsAs(a, b)) answers.set(askKey(a), b.answer)
     return answers.size === 0 ? ts : answerThread(ts, answers, turn)
   }, 'answered', answers, true)
-  if (over.length > 0) return reach($, over, true)
-  if (asksOf(threads).some(a => isRecordedAt(a, b))) return say($, t.phoneAskChanged)
+  if (over.length > 0) return over
+  if (asksOf(threads).some(a => isRecordedAt(a, b))) return not(t.phoneAskChanged)
   const before = done.find(a => isRecordedAt(a, b))
-  // The same answer: another cockpit took it a moment ago.
-  if (before !== undefined) return before.answer === b.answer ? undefined : say($, before.answer === undefined ? t.askGone : t.askAnswered(before.answer))
-  await answerUnlisted($, b)
+  // The same answer: another cockpit took it a moment ago, or this one before it broke off.
+  if (before?.answer === b.answer) return wasBroken ? [before] : []
+  if (before !== undefined) return not(before.answer === undefined ? t.askGone : t.askAnswered(before.answer))
+  const text = await $.fs.read(`${await questionsDir($)}/${b.file}`).catch(() => '')
+  const open = askOfRecord(text, b)
+  return open === undefined ? not(t.askGone) : answerUnlisted($, b, open)
 }
 
 // A question open in its file alone: the list of settled ones says which
 // cockpit answers it.
-async function answerUnlisted($: EngineInterface, b: BoardAnswer): Promise<void> {
-  const text = await $.fs.read(`${await questionsDir($)}/${b.file}`).catch(() => '')
-  const open = askOfRecord(text, b)
-  if (open === undefined) return say($, t.askGone)
+async function answerUnlisted($: EngineInterface, b: BoardAnswer, open: Ask): Promise<Ask[]> {
   let a: Ask | undefined
   await commit($, (l, now) => {
     a = l.done.some(x => isRecordedAt(x, b)) ? undefined : { ...open, answeredAt: now, settled: 'answered', answer: b.answer }
     return a === undefined ? l : { ...l, done: recent([a, ...l.done], now) }
   })
-  if (a === undefined) return
+  if (a === undefined) return []
   await showThreads($)
   await record($, a)
   noteAnswers($, [a])
-  await reach($, [a], true)
+  return [a]
 }
 
 // Explain or Discuss on the whole ticket: the chat the button here opens.
@@ -3695,9 +3706,10 @@ async function dialog($: EngineInterface, input: unknown): Promise<(result: unkn
       return
     }
     const answeredAt = await $.clock.now()
+    const askedBy = await fullId($)
     for (const [i, a] of dialogQuestions(input).entries()) {
       const said = answers.get(a.title)
-      await record($, { ...(carrying === undefined ? {} : { ticket: carrying.ticket }), ...a, thread: i + 1, question: a.title, askedAt, ...(said !== undefined ? { answeredAt, answer: chosen(a.options, said), settled: 'answered' as const } : {}) })
+      await record($, { ...(carrying === undefined ? {} : { ticket: carrying.ticket }), ...a, thread: i + 1, question: a.title, askedAt, ...(askedBy === undefined ? {} : { askedBy }), ...(said !== undefined ? { answeredAt, answer: chosen(a.options, said), settled: 'answered' as const } : {}) })
     }
   }
 }

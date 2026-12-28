@@ -28,7 +28,12 @@ const (
 	answersFile = recordsDir + "/answers.json"
 )
 
-// Question is one open question.
+// answeredFor is how long an answered question about a ticket is still read, so
+// that the ticket's own question field does not ask it again while the session
+// that asked has yet to clear it. As long as the cockpit lists it (ANSWERED_MS).
+const answeredFor = 24 * time.Hour
+
+// Question is one open question, or one answered just now.
 type Question struct {
 	// File is its record, relative to the directory of records, with slashes.
 	File    string
@@ -40,7 +45,8 @@ type Question struct {
 	Text        string
 	Options     []string
 	Recommended string
-	// IsAnswered says that an answer to it waits for a cockpit.
+	// IsAnswered says that the person answered it: the answer waits for a cockpit,
+	// or one took it less than answeredFor ago.
 	IsAnswered bool
 }
 
@@ -57,15 +63,19 @@ func (q Question) Body() string {
 }
 
 type record struct {
-	Asked       time.Time `json:"asked"`
-	Project     string    `json:"project"`
-	Ticket      string    `json:"ticket"`
-	Question    string    `json:"question"`
-	Options     []string  `json:"options"`
-	Recommended string    `json:"recommended"`
-	Answer      *string   `json:"answer"`
-	Answered    *string   `json:"answered"`
-	Settled     *string   `json:"settled"`
+	Asked       time.Time  `json:"asked"`
+	Project     string     `json:"project"`
+	Ticket      string     `json:"ticket"`
+	Question    string     `json:"question"`
+	Options     []string   `json:"options"`
+	Recommended string     `json:"recommended"`
+	Answer      *string    `json:"answer"`
+	Answered    *time.Time `json:"answered"`
+	Settled     *string    `json:"settled"`
+}
+
+func (r record) isJustAnswered() bool {
+	return r.Answer != nil && r.Answered != nil && r.Ticket != "" && time.Since(*r.Answered) < answeredFor
 }
 
 func (r record) isOpen() bool { return r.Answered == nil && r.Settled == nil }
@@ -84,7 +94,7 @@ func Project(root string) string {
 }
 
 // Reader reads the open questions of one project, again and again: a record
-// that was settled once is not opened a second time.
+// that was settled once is not opened again when it no longer counts.
 type Reader struct {
 	home, project string
 	settled       map[string]bool
@@ -98,8 +108,8 @@ func NewReader(home, root string) *Reader {
 
 var notInName = regexp.MustCompile(`[^\w.-]`)
 
-// Open is what the cockpit filed for the project and nobody settled, the one
-// asked last first. A file that cannot be read is in the error, and the others
+// Open is what the cockpit filed for the project and nobody settled, and what
+// was answered just now (IsAnswered), the one asked last first. A file that cannot be read is in the error, and the others
 // are still answered.
 func (r *Reader) Open() ([]Question, error) {
 	if r.home == "" {
@@ -132,7 +142,7 @@ func (r *Reader) Open() ([]Question, error) {
 			bad = append(bad, fmt.Errorf("%s: %w", f.Name(), err))
 			return nil
 		}
-		if !rec.isOpen() {
+		if !rec.isOpen() && !rec.isJustAnswered() {
 			r.settled[path] = true
 			return nil
 		}
@@ -147,7 +157,7 @@ func (r *Reader) Open() ([]Question, error) {
 			File: filepath.ToSlash(rel), Asked: rec.Asked, Project: rec.Project, Ticket: rec.Ticket,
 			Text: rec.Question, Options: rec.Options, Recommended: rec.Recommended,
 		}
-		q.IsAnswered = slices.ContainsFunc(answers, func(a Answer) bool { return a.File == q.File })
+		q.IsAnswered = !rec.isOpen() || slices.ContainsFunc(answers, func(a Answer) bool { return a.File == q.File })
 		out = append(out, q)
 		return nil
 	})
