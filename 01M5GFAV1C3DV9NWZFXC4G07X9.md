@@ -1,7 +1,7 @@
 ---
 id: 01M5GFAV1C3DV9NWZFXC4G07X9
 title: "Boards wie Lanes behandeln: von Hand anlegen, Lanes waehlen, beschreiben, teilen und global speichern"
-status: testing
+status: in-progress
 ready: true
 creator: berkc
 assignee: berkc
@@ -39,9 +39,9 @@ review-check: |-
   4. quit with esc and q, then run /tmp/j4g boards types && /tmp/j4g boards publish quick && /tmp/j4g boards shared - quick is listed as catalogue, then as a shared board with its path
   5. run ln -s /etc/hostname .jaira/shared/tester/boards/quick/new-tickets; /tmp/j4g boards adopt .jaira/shared/tester/boards/quick --force - it is refused and names the new-tickets link
   6. run ln -s /tmp/j4g-outside.md .jaira/shared/tester/review.md; /tmp/j4g lanes publish review; ls /tmp/j4g-outside.md - publish is refused and names review.md, and ls finds no such file
-round: 19
-back-from: signoff
-back-by: person
+round: 20
+back-from: testing
+back-by: lane
 back-count: 1
 executed-by: opus-5-6 medium
 hunt-verdict: "fail: --lanes --catalogue-only sets up a repository without lanes and does not say so"
@@ -241,3 +241,4 @@ given-back: 0 before round 18
 - **2026-12-28 11:19 · Berk** — bughunt: change: internal/cli/boards.go:156 - class: 'boards create --catalogue-only --lanes' reads today's lanes with lane.Load, which also writes (setUp, migrateLegacy, applyCorrections, core/lane/lane.go:689-698), and the command drops set.Warnings, so the write is not said; help, docs/COMMANDS.md and the release note promise no file in this repository; example: a repository with .jaira but without .jaira/lanes gets .jaira/lanes/ with 13 entries, exit 0, nothing on stderr (jaira boards on the same repository does the same set-up but warns). --type --catalogue-only writes nothing. Not marked a blocker: any other command that loads the lanes does the same set-up, once, and nothing is overwritten; the new board is in the catalogue only. blame: 88f2328ea; ran: rm -rf .jaira/lanes && jaira boards create f3 --lanes backlog,done --catalogue-only --description x (exit 0, 13 entries in .jaira/lanes)
 - **2026-12-28 11:19 · Berk** — hunt report: 1 finding, 1 change, 0 blockers, noted on 4G07X9 | read as a diff since 99945d0ba: README.md, core/lane/boardshare.go, core/lane/boardtypes.go, core/release/notes/4G07X9.md, docs/COMMANDS.md, internal/cli/boards.go, internal/cli/boards_test.go, internal/tui/newboard.go, internal/tui/newboard_test.go; the other listed files are unchanged since; no module new to the change | not checked: Windows (rename and link behaviour), and the form by hand in a real terminal, only through its tests
 - **2026-12-28 11:19 · Berk** — bughunt: done at 88f2328ea - 1 finding (1 change, 0 pre-existing) in 3 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/lane/boardshare.go core/lane/boardshare_test.go core/lane/boardtypes.go core/lane/defaultboard.go core/lane/links.go core/lane/links_test.go core/lane/share.go core/release/notes/4G07X9.md docs/COMMANDS.md internal/cli/boards.go internal/cli/boards_test.go internal/tui/lanes.go internal/tui/model.go internal/tui/newboard.go internal/tui/newboard_test.go
+- **2026-12-28 11:20 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
