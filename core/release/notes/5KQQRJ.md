@@ -1,0 +1,3 @@
+- Run what takes seconds (a formatter, a linter of one file, a single quick test) directly, not through `jaira queue run`; the worker and tester roles now say so.
+- Watch stderr of `jaira queue run` for a second line: it comes when a command has waited for three times as long as its kind took before, and says how to run a light one without the queue.
+- Expect a small run (`jaira queue run` without `--as`) to wait, ten minutes at most, when a heavy one has waited for five minutes and only small runs are in its way: until now a stream of small runs could keep it out.

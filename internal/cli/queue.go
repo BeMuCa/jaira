@@ -127,7 +127,11 @@ func newQueueRunCmd() *cobra.Command {
 		Short: "Run a command once the machine has room for it",
 		Long: `Runs a command once the machine has room for it, over all repositories. Its
 input, output and exit code are the command's own; while it has to wait, one
-line on stderr says at which place, about how long, and for what.
+line on stderr says at which place, about how long, and for what. A second one
+comes when it has waited for three times as long as its kind took before.
+
+What takes seconds does not belong here: run a formatter, a linter of one file
+or a single quick test directly.
 
   jaira queue run --as suite go test ./...
   jaira queue run --as video -- bash -c 'npm ci && npm run render'
@@ -140,7 +144,9 @@ most of the machine. It starts when that fits beside what runs already, other
 programs included; heavy runs start in the order they came, at low priority.
 
 Without --as a run is small: it starts at once, before the heavy ones, unless
-the machine is full. One that turns out heavy is remembered, and the same
+the machine is full, or a heavy one has waited for five minutes and fits beside
+the heavy ones that run: then it waits until that one has started, ten minutes at
+most. One that turns out heavy is remembered, and the same
 command stands in line the next time. Nobody waits for the machine for ever:
 after ten minutes (a small one: two) the next one starts, a heavy one only when
 no other heavy one runs.
@@ -233,6 +239,13 @@ func runQueued(cmd *cobra.Command, forTicket, kind string, args []string) error 
 				first = "; first " + entryName(ahead[0])
 			}
 			say("waiting, %d ahead%s%s; %s (see 'jaira queue')", len(ahead), waitText(seconds), first, e.Why)
+		}, func(e queue.Entry, waited time.Duration) {
+			what := "this command"
+			if e.Kind != "" {
+				what = "a run of kind " + e.Kind
+			}
+			say("has waited for %s, and %s takes about %s; if it is only a formatter, a linter of one file or a single quick test, stop it and run it directly, without 'jaira queue run'",
+				waited.Round(time.Second), what, time.Duration(e.Expect.Seconds)*time.Second)
 		})
 		calm()
 		if err != nil {

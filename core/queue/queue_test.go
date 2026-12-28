@@ -19,7 +19,7 @@ func load(cores float64, mb, seconds int) Load {
 }
 
 func run(kind string, cores float64, mb int, runs bool) Entry {
-	e := Entry{Kind: kind, Ticket: "AB12CD", Expect: Load{Cores: cores, MemMB: mb, Seconds: 100}}
+	e := Entry{Kind: kind, Ticket: "AB12CD", Expect: Load{Cores: cores, MemMB: mb, Seconds: 100}, Queued: time.Now()}
 	if runs {
 		now := time.Now()
 		e.Started = &now
@@ -72,6 +72,58 @@ func TestAdmit(t *testing.T) {
 		why, _ := admit(c.m, c.line, len(c.line)-1, c.waited)
 		if (why == "") != (c.why == "") || !strings.Contains(why, c.why) {
 			t.Errorf("%s: %q, want %q", name, why, c.why)
+		}
+	}
+}
+
+func TestSmallRunsLetAnOverdueHeavyOneGoFirst(t *testing.T) {
+	since := func(e Entry, ago time.Duration) Entry { e.Queued = time.Now().Add(-ago); return e }
+	video, little, running := run("video", 5, 3000, true), run("", 1, 512, false), run("", 1, 512, true)
+	cockpit := run("cockpit", 3, 1000, false)
+	script := Entry{Mistaken: true, Expect: load(3, 1000, 60)}
+	inside := cockpit
+	running.PID, inside.Inside = 7, 7
+	full := box
+	full.Busy, full.FreeMB = 8, 100
+	for name, c := range map[string]struct {
+		m      Machine
+		line   []Entry // the last one asks
+		waited time.Duration
+		held   bool
+	}{
+		"not long enough":                       {box, []Entry{video, running, since(cockpit, overdue-time.Minute), little}, 0, false},
+		"overdue beside a video":                {box, []Entry{video, running, since(cockpit, overdue), little}, 0, true},
+		"overdue with small ones only":          {box, []Entry{running, since(cockpit, overdue), little}, 0, true},
+		"whatever the machine does just now":    {full, []Entry{video, running, since(cockpit, overdue), little}, patienceSmall, true},
+		"a command remembered as heavy":         {box, []Entry{video, running, since(script, overdue), little}, 0, true},
+		"one inside a small run":                {box, []Entry{video, running, since(inside, overdue), little}, 0, true},
+		"no cores even without small ones":      {box, []Entry{video, running, since(run("suite", 4, 1000, false), overdue), little}, 0, false},
+		"no memory even without small ones":     {box, []Entry{video, running, since(run("suite", 2, 12500, false), overdue), little}, 0, false},
+		"only the first of the line counts":     {box, []Entry{video, since(run("video", 5, 0, false), overdue), since(cockpit, overdue), little}, 0, false},
+		"another small one waiting is not that": {box, []Entry{video, since(little, time.Hour), little}, 0, false},
+		"small ones do not wait for ever":       {box, []Entry{video, running, since(cockpit, time.Hour), little}, patience, false},
+		"a platform that tells no memory":       {Machine{Cores: 8}, []Entry{video, running, since(cockpit, overdue), little}, 0, true},
+	} {
+		why, _ := admit(c.m, c.line, len(c.line)-1, c.waited)
+		if held := strings.HasSuffix(why, "has waited long and goes first"); held != c.held || !held && why != "" {
+			t.Errorf("%s: %q, held should be %v", name, why, c.held)
+		}
+	}
+}
+
+func TestTooLong(t *testing.T) {
+	for name, c := range map[string]struct {
+		e      Entry
+		waited time.Duration
+		want   bool
+	}{
+		"three times as long":  {Entry{Measured: true, Expect: load(1, 1, 100)}, 300 * time.Second, true},
+		"not yet":              {Entry{Measured: true, Expect: load(1, 1, 100)}, 299 * time.Second, false},
+		"never measured":       {Entry{Expect: load(1, 1, 100)}, time.Hour, false},
+		"measured, no seconds": {Entry{Measured: true}, time.Hour, false},
+	} {
+		if got := tooLong(c.e, c.waited); got != c.want {
+			t.Errorf("%s: %v", name, got)
 		}
 	}
 }
@@ -244,7 +296,7 @@ func TestARunIsMeasuredWithItsChildren(t *testing.T) {
 
 func measured(t *testing.T, what string, mb int) {
 	dir := t.TempDir()
-	slot, err := Acquire(dir, Entry{PID: os.Getpid(), Kind: "burn", Queued: time.Now()}, func(Entry) {}, func(Entry, []Entry, int) {})
+	slot, err := Acquire(dir, Entry{PID: os.Getpid(), Kind: "burn", Queued: time.Now()}, func(Entry) {}, func(Entry, []Entry, int) {}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -298,7 +350,7 @@ func measured(t *testing.T, what string, mb int) {
 func TestThePlanFollowsWhatIsLearnedWhileWaiting(t *testing.T) {
 	t.Setenv(machineEnv, "8 0 16000 15000")
 	dir := t.TempDir()
-	first, err := Acquire(dir, Entry{PID: 1, Kind: "suite", Queued: time.Now()}, func(Entry) {}, nil)
+	first, err := Acquire(dir, Entry{PID: 1, Kind: "suite", Queued: time.Now()}, func(Entry) {}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

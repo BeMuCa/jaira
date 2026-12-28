@@ -81,6 +81,15 @@ const (
 	patienceSmall = 2 * time.Minute
 )
 
+// overdue is how long a heavy run waits before small ones stop going past it.
+const overdue = 5 * time.Minute
+
+// tooLong says that e has waited for much longer than it is going to take, as
+// far as earlier runs tell: it may be too light a command for the line.
+func tooLong(e Entry, waited time.Duration) bool {
+	return e.Measured && e.Expect.Seconds > 0 && waited >= 3*time.Duration(e.Expect.Seconds)*time.Second
+}
+
 // Slot is a place in the line, and the turn. Release gives it back.
 type Slot struct {
 	dir   string
@@ -96,8 +105,9 @@ type Slot struct {
 
 // Acquire joins the line in dir and returns once it is e's turn. joined is
 // called with e as it is planned; waiting once, and only when it has to wait,
-// with e, those ahead and the seconds that will take, -1 when nobody can say.
-func Acquire(dir string, e Entry, joined func(Entry), waiting func(e Entry, ahead []Entry, seconds int)) (*Slot, error) {
+// with e, those ahead and the seconds that will take, -1 when nobody can say;
+// slow once, when e has waited for much longer than its kind takes.
+func Acquire(dir string, e Entry, joined func(Entry), waiting func(e Entry, ahead []Entry, seconds int), slow func(e Entry, waited time.Duration)) (*Slot, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return nil, err
 	}
@@ -108,7 +118,7 @@ func Acquire(dir string, e Entry, joined func(Entry), waiting func(e Entry, ahea
 		return nil, err
 	}
 	joined(e)
-	for told := false; ; time.Sleep(poll) {
+	for told, warned := false, false; ; time.Sleep(poll) {
 		line, me, err := s.try()
 		if err != nil {
 			s.Release()
@@ -121,6 +131,10 @@ func Acquire(dir string, e Entry, joined func(Entry), waiting func(e Entry, ahea
 			ahead, seconds := Ahead(line, me)
 			waiting(s.e, ahead, seconds)
 			told = true
+		}
+		if waited := time.Since(e.Queued); !warned && tooLong(s.e, waited) {
+			slow(s.e, waited)
+			warned = true
 		}
 	}
 }
@@ -172,6 +186,11 @@ func admit(m Machine, line []Entry, me int, waited time.Duration) (why string, b
 			return fmt.Sprintf("needs %.1f cores, %.1f of %d are free", need, free, m.Cores), heavies > 0
 		}
 	} else {
+		// Small ones that run for longer than patience do not end soon: to wait
+		// on would not help the heavy one.
+		if h := starved(m, line); h != nil && waited < patience {
+			return h.name() + " has waited long and goes first", false
+		}
 		if waited >= patienceSmall {
 			return "", false
 		}
@@ -183,6 +202,33 @@ func admit(m Machine, line []Entry, me int, waited time.Duration) (why string, b
 		return fmt.Sprintf("needs %d MB of memory, %d MB are free", need, max(0, mem)), e.Heavy() && heavies > 0
 	}
 	return "", false
+}
+
+// starved is the heavy run whose turn it would be, when it is overdue and fits
+// beside the heavy ones that run. When it does not, small ones that wait would
+// not help it. Only what is planned counts: what the machine does at the moment
+// changes with every look, and one look is enough for a small one to slip in.
+func starved(m Machine, line []Entry) *Entry {
+	var heavies []Entry
+	next := -1
+	m.Busy, m.FreeMB = 0, m.MemMB
+	for _, l := range line {
+		if !l.Heavy() || l.Started == nil && next >= 0 {
+			continue
+		}
+		if l.Started == nil {
+			next = len(heavies)
+		}
+		m.FreeMB -= l.Used.MemMB
+		heavies = append(heavies, l)
+	}
+	if next < 0 || time.Since(heavies[next].Queued) < overdue {
+		return nil
+	}
+	if why, _ := admit(m, heavies, next, 0); why != "" {
+		return nil
+	}
+	return &heavies[next]
 }
 
 // Ahead is who goes before line[me], those running included, and in how many
