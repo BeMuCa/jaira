@@ -1,7 +1,7 @@
 ---
 id: 01M5GFAV1C3DV9NWZFXC4G07X9
 title: "Boards wie Lanes behandeln: von Hand anlegen, Lanes waehlen, beschreiben, teilen und global speichern"
-status: in-progress
+status: critique
 ready: true
 creator: berkc
 assignee: berkc
@@ -139,3 +139,4 @@ review-verdict-gaps: |-
 - **2026-12-28 03:00 · Berk** — hunt report: 2 findings, both change, both edges, no blocker, as notes on 4G07X9 | read whole: none new; read as a diff since 07b2fa410: core/lane/boardtypes.go core/lane/boardshare_test.go internal/tui/newboard.go internal/tui/newboard_test.go, with the callers in core/lane/boardshare.go | not checked: Windows behaviour of read-only leftover files (no Windows here); no full test suite run; a plain jaira show at the start also printed the ticket's goal line, which a hunt should not read
 - **2026-12-28 03:00 · Berk** — bughunt: done at b24f7680d - 2 findings (2 change, 0 pre-existing) in 2 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/lane/boardshare.go core/lane/boardshare_test.go core/lane/boardtypes.go core/release/notes/4G07X9.md docs/COMMANDS.md internal/cli/boards.go internal/cli/boards_test.go internal/tui/lanes.go internal/tui/model.go internal/tui/newboard.go internal/tui/newboard_test.go
 - **2026-12-28 03:04 · Berk** — Answer to the hunt at b24f7680d: a refusal longer than the window is cut with an ellipsis, one row stays for the focused field and the hints stay whole; leftover files get their mode by chmod, so the umask no longer takes bits away. Tests: TestBoardFormFitsItsWindow (510-character refusal at every size), the leftover test with mode 0666.
+- **2026-12-28 03:04 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
