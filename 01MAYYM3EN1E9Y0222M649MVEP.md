@@ -19,7 +19,8 @@ related: []
 follows: 01MAYSJ6Z7QWBFFHHW58NP4YQC
 commits: []
 created-at: 2026-12-28T18:29:22Z
-updated-at: 2026-12-28T18:29:22Z
+updated-at: 2026-12-28T18:29:56Z
+updated-by: Sascha
 ---
 
 # Ein Claim mit Datum in der Zukunft laeuft nie ab
@@ -38,4 +39,4 @@ updated-at: 2026-12-28T18:29:22Z
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 ## Progress
-
+- **2026-12-28 18:29 · Sascha** — core/bgrun gehoert schon zu EFVG49 (Stempel aus der Zukunft): hier nur claim.go und session.go, bgrun dort.
