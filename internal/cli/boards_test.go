@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -426,6 +427,55 @@ func TestBoardsPickSaveShareAndAdoptFromTheCLI(t *testing.T) {
 	}
 	if _, err := runCLI(t, a, "boards", "adopt", path); exitCode(err) != ExitValidation {
 		t.Errorf("second adopt: exit %d, want %d", exitCode(err), ExitValidation)
+	}
+}
+
+// --catalogue-only leaves the repository as it was; putting the board on a
+// repository and publishing it are later steps of their own.
+func TestBoardsCreateInTheCatalogueOnly(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("JAIRA_HOME", home)
+	t.Setenv("JAIRA_USER", "berk")
+	dir := newBoardRepo(t)
+	files := func() (all []string) {
+		t.Helper()
+		err := filepath.WalkDir(filepath.Join(dir, ticket.DirName), func(p string, _ os.DirEntry, err error) error {
+			all = append(all, p)
+			return err
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return all
+	}
+	jsonCLI(t, dir, "list") // the first command of all sets up today's lanes
+	before := files()
+	v := jsonCLI(t, dir, "boards", "create", "video", "--lanes", "backlog,review,done", "--catalogue-only", "--description", "Video work")
+	if v["catalogue"] != filepath.Join(home, "boards", "video") || v["catalogue_saved"] != true || v["lanes_dir"] != "" {
+		t.Errorf("create --lanes --catalogue-only: %v", v)
+	}
+	// From a type it needs no repository at all.
+	if out, err := runCLI(t, t.TempDir(), "boards", "create", "mine", "--catalogue-only", "--description", "Mine"); err != nil || !strings.Contains(out, "--type mine") {
+		t.Errorf("create --type --catalogue-only outside a repository: %v\n%s", err, out)
+	}
+	for _, name := range []string{"video", "code", "default"} {
+		if _, err := runCLI(t, dir, "boards", "create", name, "--catalogue-only", "--description", "other"); exitCode(err) != ExitValidation {
+			t.Errorf("%s: exit %d (%v), want %d", name, exitCode(err), err, ExitValidation)
+		}
+	}
+	if b, err := os.ReadFile(filepath.Join(home, "boards", "video", "description")); err != nil || string(b) != "Video work\n" {
+		t.Errorf("the refused create changed the catalogue board: %q, %v", b, err)
+	}
+	if _, err := runCLI(t, dir, "boards", "publish", "video"); exitCode(err) != ExitUsage {
+		t.Errorf("publish before the board is on the repository: exit %d (%v)", exitCode(err), err)
+	}
+	if after := files(); !slices.Equal(after, before) {
+		t.Errorf("the repository changed:\n%v\nwant\n%v", after, before)
+	}
+
+	jsonCLI(t, dir, "boards", "create", "video", "--type", "video", "--description", "Video work")
+	if p := jsonCLI(t, dir, "boards", "publish", "video"); p["name"] != "video" {
+		t.Errorf("publish: %v", p)
 	}
 }
 

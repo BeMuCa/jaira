@@ -57,9 +57,9 @@ var ErrNoSuchBoardType = errors.New("no such board type")
 // that does not exist, or one twice.
 var ErrLanePick = errors.New("cannot build a board from these lanes")
 
-// ErrShippedBoardType is returned for a board to adopt that is named like a
-// type jaira ships: the shipped type would always win over it.
-var ErrShippedBoardType = errors.New("jaira ships a board type of that name; rename the shared folder to adopt it")
+// ErrShippedBoardType is returned for a board to put into the catalogue that
+// is named like a type jaira ships: the shipped type would always win over it.
+var ErrShippedBoardType = errors.New("jaira ships a board type of that name")
 
 // ErrBoardExists is returned when the board to create already has lanes.
 var ErrBoardExists = errors.New("board already exists")
@@ -245,12 +245,76 @@ func CreateBoard(root, name, typ, description string) (string, []string, error) 
 // and so is one from outside today's board while a lane file there does not
 // load.
 func CreateBoardWithLanes(root, name string, set *Set, ids []string, description string) (string, error) {
+	raws, err := pickedLanes(root, set, ids)
+	if err != nil {
+		return "", err
+	}
+	return createBoardDir(root, name, ids, raws, description, nil)
+}
+
+// CreateCatalogueBoard is CreateBoard into the personal catalogue alone:
+// nothing is written in any repository. It returns the directory it wrote,
+// and refuses a name the catalogue already has with ErrBoardExists.
+func CreateCatalogueBoard(name, typ, description string) (string, []string, error) {
+	bt, raws, err := typeLanes(typ)
+	if err != nil {
+		return "", nil, err
+	}
+	dir, err := createCatalogueDir(name, bt.Lanes, raws, description, bt.newTickets)
+	if err != nil {
+		return "", nil, err
+	}
+	return dir, bt.Lanes, nil
+}
+
+// CreateCatalogueBoardWithLanes is CreateBoardWithLanes into the personal
+// catalogue alone; root is only where the lanes of set come from.
+func CreateCatalogueBoardWithLanes(root, name string, set *Set, ids []string, description string) (string, error) {
+	raws, err := pickedLanes(root, set, ids)
+	if err != nil {
+		return "", err
+	}
+	return createCatalogueDir(name, ids, raws, description, nil)
+}
+
+// createCatalogueDir is createBoardDir for the personal catalogue. It needs
+// no lock: of two at once, placeNew lets one through.
+func createCatalogueDir(name string, ids []string, raws [][]byte, description string, newTickets []byte) (string, error) {
+	norm, err := NormalizeBoard(name)
+	if err != nil {
+		return "", err
+	}
+	if norm == "" {
+		return "", fmt.Errorf("%w: %q is what every repository calls today's board", ErrBoardExists, DefaultBoardName)
+	}
+	dst, err := cataloguePath(norm)
+	if err != nil {
+		return "", err
+	}
+	return dst, writeBoardDir(dst, ids, raws, description, newTickets, placeNew)
+}
+
+// cataloguePath is where the personal catalogue keeps board name. It refuses
+// a name jaira ships a type of.
+func cataloguePath(name string) (string, error) {
+	if isShippedType(name) {
+		return "", fmt.Errorf("%w: %s", ErrShippedBoardType, name)
+	}
+	if UserBoardsDir() == "" {
+		return "", errNoCatalogue
+	}
+	return filepath.Join(UserBoardsDir(), name), nil
+}
+
+// pickedLanes is the file content of each lane in ids, for a board built
+// from them; CreateBoardWithLanes says which ids it refuses.
+func pickedLanes(root string, set *Set, ids []string) ([][]byte, error) {
 	if len(ids) == 0 {
-		return "", fmt.Errorf("%w: a board needs at least one lane", ErrLanePick)
+		return nil, fmt.Errorf("%w: a board needs at least one lane", ErrLanePick)
 	}
 	pickable, err := PickableLanes(set)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	byID := indexByID(pickable)
 	// A lane of today's board that does not load is missing from set, and the
@@ -262,7 +326,7 @@ func CreateBoardWithLanes(root, name string, set *Set, ids []string, description
 	raws := make([][]byte, 0, len(ids))
 	for _, id := range ids {
 		if len(broken) > 0 && !slices.Contains(set.IDs(), id) {
-			return "", fmt.Errorf("%w: lane %q is not on today's board as it loaded, and lane file %s there could not be loaded; repair it or move it away first: %s", ErrLanePick, id, broken[0], strings.Join(set.Warnings, "; "))
+			return nil, fmt.Errorf("%w: lane %q is not on today's board as it loaded, and lane file %s there could not be loaded; repair it or move it away first: %s", ErrLanePick, id, broken[0], strings.Join(set.Warnings, "; "))
 		}
 		l, ok := byID[id]
 		if !ok {
@@ -270,19 +334,19 @@ func CreateBoardWithLanes(root, name string, set *Set, ids []string, description
 			for _, p := range pickable {
 				known = append(known, p.ID)
 			}
-			return "", fmt.Errorf("%w: there is no lane %q; lanes there are: %s", ErrLanePick, id, strings.Join(known, ", "))
+			return nil, fmt.Errorf("%w: there is no lane %q; lanes there are: %s", ErrLanePick, id, strings.Join(known, ", "))
 		}
 		if seen[id] {
-			return "", fmt.Errorf("%w: lane %q is named twice", ErrLanePick, id)
+			return nil, fmt.Errorf("%w: lane %q is named twice", ErrLanePick, id)
 		}
 		seen[id] = true
 		raw, err := copyBytes(l)
 		if err != nil {
-			return "", err
+			return nil, err
 		}
 		raws = append(raws, raw)
 	}
-	return createBoardDir(root, name, ids, raws, description, nil)
+	return raws, nil
 }
 
 // PickableLanes is every lane a new board can be built from: set's own, and

@@ -193,13 +193,13 @@ func AdoptBoard(srcDir string, overwrite bool) (BoardType, string, error) {
 	if !boardNameRe.MatchString(bt.Name) {
 		return BoardType{}, "", fmt.Errorf("board name %q: use lower-case letters, digits and dashes", bt.Name)
 	}
-	if isShippedType(bt.Name) {
-		return BoardType{}, "", fmt.Errorf("%w: %s", ErrShippedBoardType, bt.Name)
+	dst, err := cataloguePath(bt.Name)
+	if errors.Is(err, ErrShippedBoardType) {
+		return BoardType{}, "", fmt.Errorf("%w; rename the shared folder to adopt it", err)
 	}
-	if UserBoardsDir() == "" {
-		return BoardType{}, "", errNoCatalogue
+	if err != nil {
+		return BoardType{}, "", err
 	}
-	dst := filepath.Join(UserBoardsDir(), bt.Name)
 	bt.Catalogue = true
 	return bt, dst, writeBoardDir(dst, bt.Lanes, raws, bt.Description, bt.newTickets, placing(overwrite))
 }

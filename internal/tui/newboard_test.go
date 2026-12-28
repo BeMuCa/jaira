@@ -31,6 +31,7 @@ func TestLaneScreenCreatesABoardFromTheForm(t *testing.T) {
 
 	// Without a description the board is refused and the form stays open.
 	press(m, "tab")
+	press(m, "tab")
 	press(m, "enter")
 	if ls.form == nil || !strings.Contains(ls.form.err, "description") {
 		t.Fatalf("a board without a description was not refused: form %v", ls.form)
@@ -38,6 +39,7 @@ func TestLaneScreenCreatesABoardFromTheForm(t *testing.T) {
 	press(m, "tab") // round to the name, then on to the description
 	press(m, "tab")
 	pasteInto(m, "Quick fixes\n")
+	press(m, "tab")
 	press(m, "tab")
 	if out := stripANSI(m.render()); !strings.Contains(out, "New board") || !strings.Contains(out, "Quick fixes") {
 		t.Errorf("the form is not on screen:\n%s", out)
@@ -65,6 +67,45 @@ func TestLaneScreenCreatesABoardFromTheForm(t *testing.T) {
 	}
 	if !strings.Contains(ls.msg, "catalogue") || ls.isErr {
 		t.Errorf("message = %q (err %v)", ls.msg, ls.isErr)
+	}
+}
+
+// Switched to "my catalogue only", the form writes the board there and no file
+// in the repository, and a name the catalogue has is refused in the open form.
+func TestBoardFormCreatesInTheCatalogueOnly(t *testing.T) {
+	t.Setenv("JAIRA_HOME", t.TempDir())
+	m := newTestModel(t, 150, 40)
+	m.mode, m.laneScreen = modeLanes, newLaneScreen(m.store, m.lanes)
+	ls := m.laneScreen
+	fill := func() {
+		press(m, "B")
+		pasteInto(m, "quick")
+		press(m, "enter")
+		pasteInto(m, "Quick fixes")
+		press(m, "enter")
+		press(m, "a") // no text field: typing and pasting change nothing
+		pasteInto(m, "b")
+		press(m, "backspace")
+		press(m, " ")
+		press(m, "enter")
+		press(m, "enter")
+	}
+	fill()
+	if ls.form != nil {
+		t.Fatalf("the form stayed open: %s", ls.form.err)
+	}
+	if !strings.Contains(ls.msg, "in your catalogue only") || ls.isErr {
+		t.Errorf("message = %q (err %v)", ls.msg, ls.isErr)
+	}
+	if b, err := os.ReadFile(filepath.Join(lane.UserBoardsDir(), "quick", "description")); err != nil || string(b) != "Quick fixes\n" {
+		t.Errorf("description in the catalogue = %q, %v", b, err)
+	}
+	if _, err := os.Stat(filepath.Join(m.store.Root, ".jaira", "boards")); !os.IsNotExist(err) {
+		t.Errorf("the repository got a boards directory: %v", err)
+	}
+	fill()
+	if ls.form == nil || !strings.Contains(ls.form.err, "already exists") {
+		t.Errorf("a second board quick was not refused: %q", ls.msg)
 	}
 }
 
@@ -100,6 +141,13 @@ func TestBoardFormFitsItsWindow(t *testing.T) {
 			}
 		}
 		press(m, "tab")
+		for _, where := range []string{"this repository", "my catalogue only"} {
+			if out := screen(); !strings.Contains(out, "save in: "+where) || !strings.Contains(out, "space switch") || strings.Count(out, "\n")+1 > size[1] {
+				t.Errorf("%v: where the board goes is off screen:\n%s", size, out)
+			}
+			press(m, " ")
+		}
+		press(m, "tab")
 		for i := range f.lanes {
 			if out := screen(); !strings.Contains(out, f.lanes[i].Name+" (") {
 				t.Errorf("%v: lane %d under the cursor is off screen:\n%s", size, i, out)
@@ -110,6 +158,7 @@ func TestBoardFormFitsItsWindow(t *testing.T) {
 		stopped("today's board")
 		press(m, "tab")
 		pasteInto(m, "Bad Name!")
+		press(m, "tab")
 		press(m, "tab")
 		press(m, "tab")
 		press(m, "enter")

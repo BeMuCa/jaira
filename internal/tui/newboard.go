@@ -14,11 +14,13 @@ import (
 // a name, a description and a checklist of lanes — today's board's and the
 // catalogue's (lane.PickableLanes), today's ticked. Saving makes the same
 // calls 'jaira boards create --lanes' does: lane.CreateBoardWithLanes, then
-// lane.SaveToCatalogue.
+// lane.SaveToCatalogue, or with --catalogue-only
+// lane.CreateCatalogueBoardWithLanes alone.
 type boardForm struct {
-	field  int // 0 name, 1 description, 2 lanes
+	field  int // formName to formLanes
 	name   string
 	desc   string
+	mine   bool // into the catalogue only, not into this repository
 	lanes  []*lane.Lane
 	picked map[string]bool
 	idx    int
@@ -29,6 +31,7 @@ type boardForm struct {
 const (
 	formName = iota
 	formDesc
+	formWhere
 	formLanes
 	formFields
 )
@@ -95,6 +98,15 @@ func (ls *laneScreen) formKey(s, text string) {
 		}
 		return
 	}
+	if f.field == formWhere {
+		switch s {
+		case " ", "space", "x":
+			f.mine = !f.mine
+		case "enter":
+			f.field++
+		}
+		return
+	}
 	switch s {
 	case "enter":
 		f.field++
@@ -129,14 +141,15 @@ func (f *boardForm) pickedIDs() []string {
 
 // insert types or pastes text into the text field with focus.
 func (f *boardForm) insert(text string) {
-	if f.field == formLanes {
+	if f.field != formName && f.field != formDesc {
 		return
 	}
 	*f.buffer() += foldToOneLine(text)
 }
 
-// createBoard writes the board the form describes and saves it into the
-// catalogue, or leaves the form open with what stopped it.
+// createBoard writes the board the form describes, into this repository and
+// the catalogue or into the catalogue only, or leaves the form open with what
+// stopped it.
 func (ls *laneScreen) createBoard() {
 	f := ls.form
 	name, err := lane.NormalizeBoard(f.name)
@@ -168,6 +181,16 @@ func (ls *laneScreen) createBoard() {
 			return
 		}
 	}
+	if f.mine {
+		path, err := lane.CreateCatalogueBoardWithLanes(ls.store.Root, name, set, ids, f.desc)
+		if err != nil {
+			f.err = err.Error()
+			return
+		}
+		ls.form = nil
+		ls.msg, ls.isErr = fmt.Sprintf("board %s created with %d lanes in your catalogue only, %s; 'jaira boards create --type %s' puts it on a repository", name, len(ids), path, name), false
+		return
+	}
 	if _, err := lane.CreateBoardWithLanes(ls.store.Root, name, set, ids, f.desc); err != nil {
 		f.err = err.Error()
 		return
@@ -184,9 +207,10 @@ func (ls *laneScreen) createBoard() {
 }
 
 // renderBoardForm draws the form in place of the whole screen: the title, the
-// two text fields and the lanes, as many of them around the cursor as height
-// leaves beside what stopped the board and the key hints. Where that is not
-// even one lane, the head shrinks to the text field with focus.
+// two text fields, where the board goes and the lanes, as many of them around
+// the cursor as height leaves beside what stopped the board and the key hints.
+// Where that is not
+// even one lane, the head shrinks to the field with focus.
 func (ls *laneScreen) renderBoardForm(w, height int) string {
 	f := ls.form
 	head := []string{styLaneTitle.Render("New board"), styBar.Render(strings.Repeat("─", w))}
@@ -208,9 +232,21 @@ func (ls *laneScreen) renderBoardForm(w, height int) string {
 	}
 	field(formName, "name", f.name)
 	field(formDesc, "description", f.desc)
+	where, lead := "this repository and my catalogue", "  "
+	if f.mine {
+		where = "my catalogue only"
+	}
+	if f.field == formWhere {
+		lead = stySelected.Render("▌ ")
+	}
+	head = append(head, truncate(lead+"save in: "+where, w))
 	head = append(head, styMeta.Render(truncate(fmt.Sprintf("  lanes, in this order (%d of %d ticked):", len(f.pickedIDs()), len(f.lanes)), w)))
 
-	hints := wrapHints([]string{"tab next field", "space tick", "enter create", "esc cancel"}, max(1, w))
+	space := "space tick"
+	if f.field == formWhere {
+		space = "space switch"
+	}
+	hints := wrapHints([]string{"tab next field", space, "enter create", "esc cancel"}, max(1, w))
 	var foot []string
 	if f.err != "" {
 		lines := strings.Split(wrap(f.err, w, 0), "\n")

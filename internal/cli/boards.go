@@ -97,8 +97,9 @@ takes one into your catalogue.`,
 
 func newBoardsCreateCmd() *cobra.Command {
 	var typ, description, lanesFlag string
+	var catalogueOnly bool
 	cmd := &cobra.Command{
-		Use:   "create <name> --description <which tickets belong here> [--type <type> | --lanes <a,b,...>]",
+		Use:   "create <name> --description <which tickets belong here> [--type <type> | --lanes <a,b,...>] [--catalogue-only]",
 		Short: "Add a board to this repository, built from a board type or from lanes you pick",
 		Long: `Writes .jaira/boards/<name>/lanes/ — the lanes of the board type, their order
 file and the board's description. Without --type the board gets the built-in
@@ -118,6 +119,13 @@ every repository on this machine can build it with --type <name>. A
 catalogue board of that name already there is left as it is, and a board
 named like a type jaira ships is not saved.
 
+--catalogue-only creates the board in your catalogue and nowhere else: this
+repository gets no file. Put it on a repository later with 'jaira boards
+create <name> --type <board>', and share it from there with 'jaira boards
+publish <name>'. A catalogue board of that name is never overwritten, and a
+name jaira ships a type of is refused (exit 3). With --type it also works
+outside a repository.
+
 File tickets on it with 'jaira create --board <name>'.`,
 		Args: exactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -133,37 +141,54 @@ File tickets on it with 'jaira create --board <name>'.`,
 			if picked && cmd.Flags().Changed("type") {
 				return fail(ExitUsage, "usage", "--type and --lanes each say which lanes the board gets; give one")
 			}
-			s, err := openStore()
-			if err != nil {
-				return err
+			root := ""
+			if picked || !catalogueOnly {
+				s, err := openStore()
+				if err != nil {
+					return err
+				}
+				root = s.Root
 			}
 			var dir string
 			var ids []string
 			if picked {
 				typ = ""
-				set, lerr := lane.Load(s.Root)
+				set, lerr := lane.Load(root)
 				if lerr != nil {
 					return lerr
 				}
 				ids = splitCSV(lanesFlag)
-				dir, err = lane.CreateBoardWithLanes(s.Root, name, set, ids, description)
+				create := lane.CreateBoardWithLanes
+				if catalogueOnly {
+					create = lane.CreateCatalogueBoardWithLanes
+				}
+				dir, err = create(root, name, set, ids, description)
 				if errors.Is(err, lane.ErrLanePick) {
 					return fail(ExitUsage, "unknown_lane", "%v", err)
 				}
+			} else if catalogueOnly {
+				dir, ids, err = lane.CreateCatalogueBoard(name, typ, description)
 			} else {
-				dir, ids, err = lane.CreateBoard(s.Root, name, typ, description)
+				dir, ids, err = lane.CreateBoard(root, name, typ, description)
 			}
 			switch {
 			case errors.Is(err, lane.ErrBoardExists):
 				return fail(ExitValidation, "board_exists", "%v", err)
 			case errors.Is(err, lane.ErrNoSuchBoardType):
 				return fail(ExitUsage, "unknown_type", "%v", err)
+			case errors.Is(err, lane.ErrShippedBoardType):
+				return fail(ExitValidation, "shipped_type", "%v", err)
 			case err != nil:
 				return err
 			}
 			// The board is there by now, so a save that fails is said, not
 			// reported as a create that failed.
-			catalogue, saved, saveErr := lane.SaveToCatalogue(s.Root, name)
+			catalogue, saved, saveErr := dir, true, error(nil)
+			if catalogueOnly {
+				dir = "" // no lanes directory in this repository
+			} else {
+				catalogue, saved, saveErr = lane.SaveToCatalogue(root, name)
+			}
 			catalogueError := ""
 			if saveErr != nil {
 				catalogueError = saveErr.Error()
@@ -177,11 +202,16 @@ File tickets on it with 'jaira create --board <name>'.`,
 					"catalogue": catalogue, "catalogue_saved": saved, "catalogue_error": catalogueError,
 				})
 			}
-			rel, _ := filepath.Rel(s.Root, dir)
 			from := "from type " + typ
 			if typ == "" {
 				from = "from the lanes you picked"
 			}
+			if catalogueOnly {
+				fmt.Fprintf(w, "Board %s created %s in your catalogue only, %s: %s\n", name, from, catalogue, strings.Join(ids, " → "))
+				fmt.Fprintf(w, "Put it on a repository with 'jaira boards create <name> --type %s --description ...'.\n", name)
+				return nil
+			}
+			rel, _ := filepath.Rel(root, dir)
 			fmt.Fprintf(w, "Board %s created %s in %s: %s\n", name, from, filepath.ToSlash(rel), strings.Join(ids, " → "))
 			switch {
 			case saved:
@@ -196,6 +226,7 @@ File tickets on it with 'jaira create --board <name>'.`,
 	cmd.Flags().StringVar(&typ, "type", lane.DefaultBoardType, "the board type to build from; 'jaira boards types' lists them")
 	cmd.Flags().StringVar(&lanesFlag, "lanes", "", "comma-separated lane ids, in column order, instead of a type")
 	cmd.Flags().StringVar(&description, "description", "", "which tickets belong on this board (required)")
+	cmd.Flags().BoolVar(&catalogueOnly, "catalogue-only", false, "create it in your catalogue only, with no file in this repository")
 	return cmd
 }
 
@@ -206,7 +237,9 @@ func newBoardsPublishCmd() *cobra.Command {
 		Short: "Copy a board into .jaira/shared/<you>/boards/ for teammates to adopt",
 		Long: `Copies the named board — its lane files, order and description — into
 .jaira/shared/<your identity>/boards/<name>/, the board counterpart of
-'jaira lanes publish'. "default" publishes today's board. Commit the folder
+'jaira lanes publish'. "default" publishes today's board; one that is only in
+your catalogue goes onto this repository first, with 'jaira boards create
+<name> --type <board>'. Commit the folder
 for teammates to see it; nothing reaches anyone's board until they run
 'jaira boards adopt' and create a board from it.
 

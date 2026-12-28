@@ -1230,7 +1230,7 @@ jaira links <id>           every ticket connected to this one, wherever it lives
 jaira set <id> k=v...      set fields
 jaira tags                 the tags this board uses; read it before you tag anything
 jaira boards               the boards of this repository and what each is for; read it before you create
-jaira boards create <name> add a board: --description (required), --type from 'jaira boards types' or --lanes a,b,c
+jaira boards create <name> add a board: --description (required), --type from 'jaira boards types' or --lanes a,b,c; --catalogue-only keeps it out of this repository
 jaira boards types         what --type can build: the shipped types and your catalogue
 jaira boards publish <name>  put a board under .jaira/shared/<you>/boards/ for teammates (--force overwrites)
 jaira boards shared        the boards teammates published here, with their paths
