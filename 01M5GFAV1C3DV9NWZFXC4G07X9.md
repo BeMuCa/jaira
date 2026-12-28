@@ -1,7 +1,7 @@
 ---
 id: 01M5GFAV1C3DV9NWZFXC4G07X9
 title: "Boards wie Lanes behandeln: von Hand anlegen, Lanes waehlen, beschreiben, teilen und global speichern"
-status: testing
+status: in-progress
 ready: true
 creator: berkc
 assignee: berkc
@@ -39,8 +39,8 @@ review-check: |-
   4. quit with esc and q, then run /tmp/j4g boards types - quick is listed as catalogue
   5. run /tmp/j4g boards publish quick && /tmp/j4g boards shared - quick is listed with its lanes and its path
   6. run env -u HOME -u JAIRA_HOME /tmp/j4g boards create nohome --lanes backlog,done --description x - it must say on stderr that the board was not saved to your catalogue; at a73905411 it says nothing
-round: 13
-back-from: review
+round: 14
+back-from: testing
 back-by: lane
 back-count: 1
 executed-by: opus-5-6
