@@ -20,13 +20,13 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T02:36:26Z
+updated-at: 2026-12-28T02:36:29Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
-outcome-what: "Fix of the 8 hunt findings and the parallel-create loss: a board directory is written beside its place and renamed in whole (writeBoardDir), creates run under the store lock, the catalogue save no longer deletes anything, a board with an unloadable lane file is not copied, picked lanes are placed as 'lanes add' places them, the create form uses the whole window, an empty --lanes is refused, adopt of a shipped type name no longer advises --force. Before that: merge of origin/master, new-tickets carried along."
-outcome-why: "The old review did not run two writers or a small window; the hunt after the merge did."
-outcome-resolves: "DoD 1-9, proofs on the items. Checked: concurrency (12 parallel creates, saves, publishes under -race), error paths (failed write and failed replace), unusual input (empty --lanes, leftovers of a deleted board), permissions (lane ids are validated by Parse)."
+outcome-what: "Fix of the 3 findings at e6b5b21e7: a create removes nothing before the new files are complete and keeps foreign files (placeInto); colliding forced replaces retry, the last one stands (placeOver); only a bad lane choice is a usage error (ErrLanePick)."
+outcome-why: "The first fix cleared leftovers of a deleted board before it knew it could write."
+outcome-resolves: "DoD 1-9, proofs on the items; the rest as in the notes of the earlier rounds."
 review-summary: "none"
 review-gaps: "none: clearDst and newBoardDir folded into writeBoardDir/createBoardDir, no caller left behind"
 test-verdict: "pass: affected tests green, parallel create tells the second one (exit 3), broken lane refused, form fits its window by test"
