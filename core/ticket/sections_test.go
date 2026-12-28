@@ -64,7 +64,7 @@ var sectionBodies = map[string]struct {
 	"one glued sign is text":                       {"## Definition of Done\n- [ ] a\n#Plan\n#Options\n- [ ] b\n", [4]string{"a b"}},
 	"checkbox before a fence sign":                 {"## Definition of Done\n- [ ] ```\n## Options\n- [ ] o\n## Progress\n```\n", [4]string{"```", "", "o"}},
 	"stray fences over the plan":                   {"## Notes\n```\n## Plan\n- [ ] x\n```\n## Definition of Done\n- [ ] a\n", [4]string{"a", "x"}},
-	"stray fences over the options":                {"## Definition of Done\n- [ ] a\n```\n## Options\n- [ ] o\n```\n", [4]string{"a o"}},
+	"stray fences over the options":                {"## Definition of Done\n- [ ] a\n```\n## Options\n- [ ] o\n```\n", [4]string{"a", "", "o"}},
 	"fenced comments that only hold plan":          {"## Definition of Done\n```\n### Plan\n## Plan B\n```\n- [ ] a\n", [4]string{"a"}},
 	"plan below the options":                       {"## Options\n### Implementation plan\n- [ ] a\n#### Backend\n- [ ] b\n", [4]string{"", "a b"}},
 	"glued plan with a colon below notes":          {"## Notes\n##Plan:\n- [ ] a\n", [4]string{"", "a"}},
@@ -83,6 +83,9 @@ var sectionBodies = map[string]struct {
 	"fenced comment naming after done in the plan": {"## Plan\n- [x] a\n```\n# steps after done\n```\n- [ ] b\n", [4]string{"", "a b"}},
 	"level one naming after done":                  {"## Definition of Done\n- [x] a\n# clean up after done\n- [ ] b\n", [4]string{"a b"}},
 	"options below a line naming the plan":         {"## Options\n#12 see the plan\n```\n# adapt the steps\n```\n- [x] o\n", [4]string{"", "", "o"}},
+	"level one below the options":                  {"## Options\n- [x] o\n# After done (release)\n- [ ] a\n## Options\n# Implementation plan\n- [ ] b\n", [4]string{"", "b", "o", "a"}},
+	"fence closed in a later section":              {"## Definition of Done\n- [ ] a\n```sh\nmake\n## Options\n- [x] o\n## Plan\n- [ ] p\n```\nx\n```\n", [4]string{"a", "p", "o"}},
+	"comment closed in a later section":            {"## Options\n- [x] o\n<!-- todo\n## Plan\n- [ ] p\n<!-- steps -->\n", [4]string{"", "p", "o"}},
 	"level-one sections":                           {"# Definition of Done\n- [ ] a\n# After done\n- [ ] b\n", [4]string{"a", "", "", "b"}},
 	"proof below a remark":                         {"## Definition of Done\n- [ ] a\n  proof: x\n- [ ] b\nremark\nproof: no\n- [ ] c\n\nproof: no\n", [4]string{"a(x) b c"}},
 	"second proof":                                 {"## Definition of Done\n- [ ] a\n  proof: x\n  proof: y\n", [4]string{"a(x)"}},
@@ -141,6 +144,9 @@ func TestNoLineThatIsNoHeadingMovesABox(t *testing.T) {
 			}
 			b.WriteString("## Progress\n\n- **2026-12-28 10:00 · ada** — a\n```\n-->\n~~~\n- [ ] theirs\n")
 			for sec, items := range parseAll(b.String()) {
+				if block == "level one" && Section(sec) != SectionDoD && sectionsNamed(text) != 0 {
+					continue // below Options it opens what it names
+				}
 				if len(items) != 2 || items[0].Text != "one" || items[1].Text != "two" {
 					t.Errorf("%s, %q, %s: %+v", block, text, Section(sec), items)
 				}
