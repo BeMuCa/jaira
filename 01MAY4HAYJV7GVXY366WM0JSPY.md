@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T10:53:28Z
-updated-at: 2026-12-28T13:12:37Z
+updated-at: 2026-12-28T13:20:19Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -111,3 +111,4 @@ back-count: 2
 - **2026-12-28 13:12 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-28 13:12 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-28 13:12 · Berk** — waiting: bug hunt round 3 (background agent) since 14:12
+- **2026-12-28 13:20 · Berk** — bughunt: change: bench/harness/series.py:68 - class: a signal the person has switched off is switched on again; the new SIGHUP handler is set without a look at whether SIGHUP is ignored. Example: "nohup harness/series.py runs/compare.txt &", then the terminal closes: the queue and its paid agents are killed, although nohup asks for the opposite; before this round nohup worked. A comparison takes hours, so nohup is a likely way to start it. ran: queue under nohup with a stand-in agent, kill -HUP: "stopped; jobs that were running", agent gone. Edge: the same command goes on, but the run shows its cost only as a lower bound
