@@ -20,7 +20,7 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-12-28T02:48:08Z
+updated-at: 2026-12-28T02:48:11Z
 updated-by: Berk
 claimed-by: merge-ya7kw7
 claimed-at: 2026-12-28T02:48:08Z
@@ -157,3 +157,4 @@ Nicht gebaut: kein Link-Zwang zwischen from und to, keine Notiz auf dem Sender, 
 - **2026-11-30 03:33 · Berk** — hunt report: 0 findings | read as diff since afd70e4b8: core/ticket/handover.go (Store.Senders, 6 lines) and its test | ran on scratch board rv/c2 with a binary from 126ac1d3b: hand notes 'handover from <full ULID>:' and 'handover from 54emvr:' both listed and printed by move as from=54EMVR known=true; forged QQQQQQ stays known=false with its own name. Targeted tests Handover|Senders green, vet and gofmt clean
 - **2026-11-30 03:33 · Berk** — bughunt: done at 126ac1d3b - 0 findings in 1 module, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/ticket/handover.go core/move/move.go internal/cli/flow.go internal/cli/resume.go internal/cli/root.go internal/cli/handover_test.go core/move/handover_test.go core/ticket/handover_test.go
 - **2026-11-30 03:33 · Berk** — review: done at 126ac1d3b
+- **2026-12-28 02:48 · Berk** — Merged origin/master and sent back to in-progress: 'jaira handover <id> <person>' came to master with WQNRQN (0.7.2) and gives a ticket and its branch to a person. This ticket's command is 'jaira tell <from> --to <id> <text>' now; an overloaded handover would reassign the ticket and push a branch when --to is forgotten. The note shape 'handover from <HANDLE>: ...', the keys handovers/new_handovers and the field handovers-seen stay. The name is open for Berk. Master's 'jaira msg' is no duplicate: it goes encrypted to a person's inbox, not into a ticket's lane input.
