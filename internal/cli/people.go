@@ -279,12 +279,12 @@ whoami --set', git's, or one in ~/.jaira/identity.`,
 				return fail(ExitValidation, "own_line", "%v; nothing was confirmed. If the key is of another computer of yours, run: %s. "+
 					"If not, do not confirm it: somebody put it, or your name, there ('jaira people' shows the names, 'jaira people unalias' takes one off)", err, inbox.TrustOwnCommand(args[0], args[1]))
 			case errors.Is(err, inbox.ErrOwnKey):
-				return fail(ExitValidation, "own_key", "%v; nothing was confirmed for another person. If the line is yours too, tell this computer its name: jaira whoami --set <name>, or add it to ~/.jaira/identity. If the key is of no computer of yours, say so first: jaira people distrust <fingerprint>", err)
+				return fail(ExitValidation, "own_key", "%v; nothing was confirmed for another person. If the line is yours too, %s. If the key is of no computer of yours, say so first: jaira people distrust <fingerprint>", err, tellName())
 			case errors.Is(err, inbox.ErrThisComputer):
-				return fail(ExitValidation, "this_computer", "%v; nothing was confirmed for another person. If the line is yours too, tell this computer its name: jaira whoami --set <name>, or add it to ~/.jaira/identity", err)
+				return fail(ExitValidation, "this_computer", "%v; nothing was confirmed for another person. If the line is yours too, %s", err, tellName())
 			case errors.Is(err, inbox.ErrNotOwnLine):
 				return fail(ExitValidation, "not_own_line", "%v; nothing was confirmed. For another person's key leave --own out. "+
-					"If the line is yours, tell this computer the name of the line first: jaira whoami --set <name>, or add it to ~/.jaira/identity", err)
+					"If the line is yours, %s", err, tellName())
 			case errors.Is(err, people.ErrUnknown):
 				return fail(ExitNotFound, "no_such_person", "%v - 'jaira people' lists them", err)
 			case errors.Is(err, inbox.ErrNoSuchKey):
@@ -316,6 +316,15 @@ whoami --set', git's, or one in ~/.jaira/identity.`,
 	}
 	cmd.Flags().BoolVar(&own, "own", false, "the key is of another computer of your own: this one signs it")
 	return cmd
+}
+
+// tellName is how a person makes this computer hold the name of a line of theirs.
+func tellName() string {
+	how := "tell this computer the name of the line: jaira whoami --set <name>, or add it to ~/.jaira/identity"
+	if coreidentity.ByEnv() {
+		return "unset JAIRA_USER, which hides your other names, and " + how
+	}
+	return how
 }
 
 func newPeopleDistrustCmd() *cobra.Command {

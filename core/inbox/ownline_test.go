@@ -3,6 +3,7 @@ package inbox
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"math/rand/v2"
 	"os"
 	"path/filepath"
@@ -294,9 +295,7 @@ func TestNoOrderOfEditsMakesAForeignNameOwn(t *testing.T) {
 			for i := range l.People {
 				p := &l.People[i]
 				mine := b.owned(l, k, p)
-				if !mine {
-					k.meet(namesOf(standing(l, p)))
-				}
+				k.meet(namesOf(standing(l, p)), mine)
 				good, _ := k.keysOf(standing(l, p), mine)
 				if mine {
 					counts = max(counts, len(good))
@@ -399,8 +398,8 @@ func TestAnOlderRecordTellsWhoseTheNamesAre(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, n := range []string{"eve", "zoe"} {
-		if !slices.Contains(now.Before, lower(n)) {
-			t.Errorf("%s is not somebody else's: %q, before %v", n, now.Before, before)
+		if !slices.Contains(now.Theirs, lower(n)) {
+			t.Errorf("%s is not somebody else's: %q, before %v", n, now.Theirs, before)
 		}
 	}
 	next := b.computer("next", "zoe")
@@ -480,5 +479,50 @@ func TestAnOwnKeyIsNotConfirmedForSomebodyElse(t *testing.T) {
 	keys, err := one.Keys("work")
 	if err != nil || !slices.ContainsFunc(keys, func(k PersonKey) bool { return k.Fingerprint == fp && k.Confirmed }) {
 		t.Errorf("keys %+v, %v; want it confirmed", keys, err)
+	}
+}
+
+// What anybody who acts in the clone knows as somebody else's name holds for the others
+// too, in every order of the person and agents.
+func TestWhoReadsFirstKnowsWhatTheCloneKnows(t *testing.T) {
+	orders := [][2]string{{"", ""}, {"", "grace"}, {"grace", ""}, {"bot", "grace"}, {"bot", ""}}
+	for i := range 2 * len(orders) {
+		c, early := orders[i/2], i%2 == 1
+		t.Run(fmt.Sprintf("%s then %s, both there before %v", c[0], c[1], early), func(t *testing.T) {
+			b := newMemBoard(t)
+			eve, grace := b.computer("eve", "eve"), b.computer("grace", "grace")
+			publish(t, eve)
+			as := func(agent string, me ...string) *Box {
+				x := *grace
+				x.Agent, x.Me = agent, me
+				x.Held = func() []string { return me[len(me)-1:] }
+				return &x
+			}
+			first := c[0]
+			if first == "" {
+				first = "grace"
+			}
+			if early { // both have read the clone before the name came
+				receive(t, as(c[0], first))
+				receive(t, as(c[1], "grace"))
+			}
+			editList(t, eve, func(l *people.List) { l.People = append(l.People, people.Person{Name: "zoe"}) })
+			receive(t, as(c[0], first))
+			editList(t, eve, func(l *people.List) {
+				l.People = []people.Person{{Name: "zoe", Aliases: []string{"grace"}}}
+			})
+			next := b.computer("next", "zoe")
+			publish(t, next)
+			then := as(c[1], "zoe", "grace")
+			fetch(t, then)
+			if _, err := then.Confirm("zoe", fingerprintOf(t, next), true, nil); !errors.Is(err, ErrNotOwnLine) {
+				t.Errorf("--own on the line of zoe: %v", err)
+			}
+			// If she is zoe, telling this computer so is the way.
+			then.Held = func() []string { return []string{"grace", "zoe"} }
+			if _, err := then.Confirm("zoe", fingerprintOf(t, next), true, nil); err != nil {
+				t.Errorf("once the name is held: %v", err)
+			}
+		})
 	}
 }

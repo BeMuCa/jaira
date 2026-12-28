@@ -39,13 +39,11 @@ type known struct {
 	// becomes one by a signature; only confirmOwn takes that back.
 	refused []string
 	own     string // the word of this computer's key, "" when it has none
-	// theirs are the names, as lower gives them, once read on a line that was not the
-	// user's, whoever acts here now. Nothing takes one out: keys come and go with every
-	// command, and with what the list says, but whose name it is does not.
-	theirs []string
-	// before are the names a record of jaira 0.8.4 knew as somebody else's. It did not
-	// say for whom, so it is for everybody.
-	before []string
+	// theirs are the names, as lower gives them, that anybody who acts in this clone once
+	// read on a line that was not their own; ours are those that who acts now read on
+	// their own line before that. Nothing takes one out of either: keys come and go with
+	// every command, and with what the list says, but whose name it is does not.
+	theirs, ours []string
 	// held is Box.held, asked once; nil is no name.
 	held func() []string
 }
@@ -57,12 +55,10 @@ type knownFile struct {
 	Shown []string            `json:"mine_shown,omitempty"`
 	// Refused is known.refused.
 	Refused []string `json:"not_mine,omitempty"`
-	// Theirs is known.theirs for each who acted in this clone, by Box.Agent: an agent
-	// under JAIRA_USER sees other names as somebody else's than the person does. nil in
-	// a record of jaira 0.8.4 and older.
-	Theirs map[string][]string `json:"names_of_others"`
-	// Before are known.before.
-	Before []string `json:"names_of_others_before,omitempty"`
+	// Theirs is known.theirs, nil in a record of jaira 0.8.4 and older.
+	Theirs []string `json:"names_of_others"`
+	// Ours is known.ours for each who acted in this clone, by Box.Agent.
+	Ours map[string][]string `json:"own_names,omitempty"`
 }
 
 func lower(s string) string { return people.Fold(strings.TrimSpace(s)) }
@@ -104,14 +100,20 @@ func (k *known) confirm(name string, key Key) {
 // others says whether the record knows name, as lower gives it, as somebody else's. One
 // this computer holds itself is not.
 func (k *known) others(name string) bool {
-	return (slices.Contains(k.theirs, name) || slices.Contains(k.before, name)) && (k.held == nil || !slices.Contains(k.held(), name))
+	return slices.Contains(k.theirs, name) && !slices.Contains(k.ours, name) &&
+		(k.held == nil || !slices.Contains(k.held(), name))
 }
 
-// meet records the names of a line that is not the user's.
-func (k *known) meet(names []string) {
+// meet records whose the names of a line are: mine says that it is the user's own. What
+// was read first holds.
+func (k *known) meet(names []string, mine bool) {
+	to := &k.theirs
+	if mine {
+		names, to = slices.DeleteFunc(names, k.others), &k.ours
+	}
 	for _, n := range names {
-		if !slices.Contains(k.theirs, n) {
-			k.theirs = append(k.theirs, n)
+		if !slices.Contains(*to, n) {
+			*to = append(*to, n)
 		}
 	}
 }
@@ -348,7 +350,7 @@ func (b *Box) withKnown(fn func(k *known) error) error {
 	}
 	defer unlock()
 	k := &known{keys: map[string][]string{}, held: sync.OnceValue(b.held)}
-	var theirs map[string][]string
+	var ours map[string][]string
 	raw, err := ticket.ReadAtomic(path)
 	if err == nil {
 		var f knownFile
@@ -356,7 +358,7 @@ func (b *Box) withKnown(fn func(k *known) error) error {
 			return fmt.Errorf("%s does not parse; repair it, or delete it to trust the keys on the people list as they are now", path)
 		}
 		k.keys, k.mine, k.shown = f.Names, f.Mine, f.Shown
-		k.refused, theirs, k.before = f.Refused, f.Theirs, f.Before
+		k.refused, k.theirs, ours = f.Refused, f.Theirs, f.Ours
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
@@ -367,21 +369,26 @@ func (b *Box) withKnown(fn func(k *known) error) error {
 		return err
 	}
 	who := lower(b.Agent)
-	k.theirs = theirs[who]
-	if theirs == nil { // an older jaira wrote it: all it tells is the keys
-		theirs = map[string][]string{}
+	k.ours = ours[who]
+	if k.theirs == nil { // an older jaira wrote it: all it tells is the keys
+		k.theirs = []string{}
 		for n, words := range k.keys {
 			if len(words) == 0 || slices.ContainsFunc(words, func(w string) bool { return !k.isOwn(w) }) {
-				k.before = append(k.before, n)
+				k.theirs = append(k.theirs, n)
 			}
 		}
-		slices.Sort(k.before)
+		slices.Sort(k.theirs)
 	}
 	if err := fn(k); err != nil {
 		return err
 	}
-	theirs[who] = k.theirs
-	next, err := json.MarshalIndent(knownFile{k.keys, k.mine, k.shown, k.refused, theirs, k.before}, "", "  ")
+	if len(k.ours) > 0 {
+		if ours == nil {
+			ours = map[string][]string{}
+		}
+		ours[who] = k.ours
+	}
+	next, err := json.MarshalIndent(knownFile{k.keys, k.mine, k.shown, k.refused, k.theirs, ours}, "", "  ")
 	if err != nil {
 		return err
 	}
@@ -447,9 +454,7 @@ func (b *Box) roster(l *people.List) (*roster, error) {
 		for i := range l.People {
 			p := standing(l, &l.People[i])
 			mine := b.owned(l, k, &l.People[i])
-			if !mine {
-				k.meet(namesOf(p))
-			}
+			k.meet(namesOf(p), mine)
 			n := lower(p.Name)
 			var one firstKeys
 			_, one.listed = k.keys[n]
