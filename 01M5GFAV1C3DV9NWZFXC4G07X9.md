@@ -1,7 +1,7 @@
 ---
 id: 01M5GFAV1C3DV9NWZFXC4G07X9
 title: "Boards wie Lanes behandeln: von Hand anlegen, Lanes waehlen, beschreiben, teilen und global speichern"
-status: in-progress
+status: critique
 ready: true
 creator: berkc
 assignee: berkc
@@ -205,3 +205,4 @@ given-back: 0 before round 14
 - **2026-12-28 04:56 · Berk** — hunt report: 5 findings, 4 change (3 blockers, 1 edge) and 1 pre-existing, all as notes on 4G07X9 | read whole: core/lane/links.go, core/lane/links_test.go; as a diff since 673a2fcff: boardshare.go, boardtypes.go, defaultboard.go, share.go, README.md, COMMANDS.md, release note; what the merge of master brought was not hunted, only its lock and link helpers read where this change meets them | not checked: Windows (junctions, reparse points such as cloud placeholders, which Lstat may call irregular) and macOS; a link swapped in between check and read; the B form in the TUI was read, not run; only the tests of core/lane matching Link|Copy|Drift were run (pass)
 - **2026-12-28 04:57 · Berk** — bughunt: done at 4374bb226 - 5 findings (4 change, 1 pre-existing) in 1 module, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/lane/boardshare.go core/lane/boardshare_test.go core/lane/boardtypes.go core/lane/defaultboard.go core/lane/links.go core/lane/links_test.go core/lane/share.go core/release/notes/4G07X9.md docs/COMMANDS.md internal/cli/boards.go internal/cli/boards_test.go internal/tui/lanes.go internal/tui/model.go internal/tui/newboard.go internal/tui/newboard_test.go
 - **2026-12-28 05:07 · Berk** — Back from testing: three blockers of the hunt at 4374bb226, all through links. Fixed: (1) boards create read private files through a linked, lane-less .jaira/boards/<name>/lanes; (2) the check stopped at any directory named .jaira, now at the topmost one; (3) boards publish --force replaced files behind a linked shared/<you>/boards. Also the edge: catalogue paths are compared as absolute ones. Tests red before, green after: TestABoardIsNotWrittenThroughALink, TestTheLinkCheckGoesUpToTheRepositorysOwnJaira.
+- **2026-12-28 05:07 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
