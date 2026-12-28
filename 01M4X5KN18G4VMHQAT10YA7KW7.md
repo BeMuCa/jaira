@@ -20,7 +20,7 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-12-28T02:48:52Z
+updated-at: 2026-12-28T02:57:57Z
 updated-by: Berk
 claimed-by: merge-ya7kw7
 claimed-at: 2026-12-28T02:48:08Z
@@ -155,3 +155,4 @@ Nicht gebaut: kein Link-Zwang zwischen from und to, keine Notiz auf dem Sender, 
 - **2026-12-28 02:48 · Berk** — Merged origin/master and sent back to in-progress: 'jaira handover <id> <person>' came to master with WQNRQN (0.7.2) and gives a ticket and its branch to a person. This ticket's command is 'jaira tell <from> --to <id> <text>' now; an overloaded handover would reassign the ticket and push a branch when --to is forgotten. The note shape 'handover from <HANDLE>: ...', the keys handovers/new_handovers and the field handovers-seen stay. The name is open for Berk. Master's 'jaira msg' is no duplicate: it goes encrypted to a person's inbox, not into a ticket's lane input.
 - **2026-12-28 02:48 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
 - **2026-12-28 02:48 · Berk** — critique after the merge: only the resolution and the rename were read. Left: the word handover for the note and the payload keys, since the open gates (DEGZ5T, VBYDNG) are written against it.
+- **2026-12-28 02:57 · Berk** — bughunt: change: core/move/move.go:210-229 (with core/ticket/handover.go StampHandoversSeen) - edge - class: the handovers-seen stamp is written inside the move's Mutate, but Move returns nil and the error when the file was written and only recording it on the ref failed (ErrNotRecorded); the stamp and the new lane are then on disk and no caller ever got NewHandovers; example: a handover one hour old, the move's second write is not recorded (ref locked): the move reports an error, the ticket is in the new lane with handovers-seen = now, the handover is no longer new in the lane input and the next move names 0 handovers. It stays listed under handovers, only the 'new' mark and the move line are lost. Needs a ref write that fails after the staged write before it went through; when the staged write fails too, nothing is stamped (ran: jaira move with a rejecting ref hook, status and stamp unchanged). ran: go test -overlay with a Recorder failing on its 2nd call in core/move (res=nil, new=false, next move names 0)
