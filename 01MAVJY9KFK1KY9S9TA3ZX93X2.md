@@ -1,7 +1,7 @@
 ---
 id: 01MAVJY9KFK1KY9S9TA3ZX93X2
 title: "Ein Postfach legt jede Person selbst an: jaira init fragt danach, der Chat-Tab bietet es an"
-status: optimize
+status: testing
 ready: true
 creator: Berk
 assignee: Berk
@@ -20,7 +20,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:30Z
-updated-at: 2026-12-28T00:15:43Z
+updated-at: 2026-12-28T00:15:52Z
 updated-by: Berk
 claimed-by: ZX93X2-worker
 claimed-at: 2026-12-27T23:48:38Z
@@ -77,3 +77,4 @@ review-gaps: "none left: the reading of the recent authors in the TUI went with 
 - **2026-12-28 00:14 · Berk** — waiting: go test internal/cli, refsync, remote (own background run) since 01:14
 - **2026-12-28 00:15 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-28 00:15 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 00:15 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
