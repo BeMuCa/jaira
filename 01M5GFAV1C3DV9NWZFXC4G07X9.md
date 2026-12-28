@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T04:11:35Z
+updated-at: 2026-12-28T04:11:38Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -44,7 +44,7 @@ back-from: testing
 back-by: lane
 back-count: 3
 executed-by: opus-5-6
-hunt-verdict: "pass: bughunt done at c52ba8a13, 1 change edge (a cut double-width name can hide the cursor), 0 blockers; the only change since is a Windows branch around one chmod"
+hunt-verdict: "pass: bughunt done at a73905411, 0 blockers, 3 change edges in the B form when lane files change while it is open: 'esc and open the form again' does not reload the lanes (leave the settings screen or untick the lane), a file that stopped loading is called gone, all lane files gone means built-in lanes"
 review-verdict-gaps: |-
   blocker: DoD 8 - a lane file of today's board that does not load is not refused when lanes are picked: CreateBoardWithLanes (core/lane/boardtypes.go, through PickableLanes) never checks it, Installable then offers the built-in lane of the same id, and the board gets that one without a word. Ran: own review.md with 'max-rounds: zero', 'boards create x --lanes backlog,review,done' exits 0, writes the shipped review lane and saves it to the catalogue; 'boards publish default' refuses the same file by name. The B form calls the same function. Fix: refuse a picked id whose file on today's board did not load, naming the file (allLanesLoaded already finds it), with a test
   note: edge: a shared or catalogue board with an empty order file is accepted (core/lane/boardtypes.go boardType/dirLanes): 'boards adopt' exits 0 and 'boards create y --type <it>' says Board y created, exit 0, although 'jaira boards' does not list y. Fix: refuse a type that names no lane
