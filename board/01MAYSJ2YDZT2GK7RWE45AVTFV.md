@@ -1,7 +1,7 @@
 ---
 id: 01MAYSJ2YDZT2GK7RWE45AVTFV
 title: "Checkliste: eine Zeile mit # verdeckt offene Punkte vor dem Tor"
-status: review
+status: done
 ready: true
 creator: alex
 assignee: Sascha
@@ -15,24 +15,54 @@ tags:
   - core
 blocked-by: []
 related: []
-commits: []
+commits:
+  - fbbd31d534b513486607ede1eed77409cbb26dfd
+  - 2be5890bfa514e05f1a588210a30f3416530655b
+  - 12f621a9749e5a5099af3e3df8d0f61ecb807dad
+  - 4a06cf7344f94caecc9b9ca596928bc8dfe47785
+  - 0abbacab1a912be4e36f3ae9076de2ead148fd14
+  - 59947fafbb36b4ab067c553a3ccc4cd4f581dcf1
+  - 744f250de0aba6a95cf13bf5f37837785b0b8061
+  - 4d9b52d388472649dd507b09ec735c0c28aa4c69
+  - 57685323dfb8316bb6e80a67ed26e79aaf9e6e2b
+  - e908606beefce5a2999fe51564d55db653f97123
+  - 420d32fe9e540548064f4f6ef4e76795867c6365
+  - 84b0ecdff96309768ce63e1df75de026be7d3f3d
+  - 0cb2a45b6657e51154b81c1cd0b59a9148d65f9e
 created-at: 2026-12-28T17:00:53Z
-updated-at: 2026-12-28T19:38:03Z
+updated-at: 2026-12-28T21:21:36Z
 updated-by: Sascha
-claimed-by: NVV6MG-2771529
-claimed-at: 2026-12-28T17:30:07Z
+claimed-by: NVV6MG-1907882
+claimed-at: 2026-12-28T21:14:15Z
 executed-by: opus-5-6 medium
 outcome-what: "The checklist walk of PR 392 (kinan9011) decides which section a line stands in, for every reader and writer in core/ticket. On top: a proof counts only right below its item, indented text of an item is no heading, and resume, show --notes-last and the cockpit read notes to the next '## '."
 outcome-why: "Any line starting with # ended a checklist, so open items below '#79 is the cause' were not counted and the ticket passed the gate; a proof: line in a later remark replaced the evidence."
 outcome-resolves: "Open items below such a line, a subheading, a code comment or an item's own text are counted. Checked: unusual input (CRLF, fences, 200k fence lines, glued names), old against new on 986 real tickets without a difference; error paths, concurrency and permissions: nothing changed, the code is pure string work inside the existing lock."
-review-summary: none
-review-gaps: "round 5: nothing to remove. Round 1: removed four exported heading lists without a user outside core/ticket"
-test-verdict: "pass at 420d32fe9: core/ticket, core/gate, core/move, the changed tests of internal/cli and internal/tui, wintrap and the shipped-file check green; DoD 1-4 verified in the tree. 986 real tickets of this machine: no checklist reads differently than before. Scratch board (new binary): '#79' line, quoted comments, an open fence and jaira's own multi-line --dod/--add keep every open item counted, move to done and jaira logbook refuse with exit 3, unknown item exits 3, a parallel dod and note both land. Whole suite: not run yet; also not run here (machine full, teamlead's decision): wide internal/cli, cockpit and page tests - CI of the pull request runs them; the two new cockpit assertions were run directly against board.ts and hold"
-hunt-verdict: "pass: bughunt done at 420d32fe9, 2 change, judged edges and left as notes against the hunter's 'blocker' (reason in the note of testing), 0 pre-existing; rounds 1-4 found 8 further change blockers, all fixed"
-round: 5
-back-from: testing
+review-summary: "Full review of all 12 commits, not a delta, because the change is a parser. Until now any line starting with '#' ended a checklist, so open boxes below '#79 is the cause' or a shell comment were not counted and the ticket passed the move to done. Now one function, scanSections in core/ticket/sections.go, decides for every line which checklist it stands in, and all readers and writers of checklists ask it. A line without a space after the signs, a subheading, a comment in a code block or in an item's text ends nothing any more; a real '## ' heading still does. A proof counts only on the line right below its item. Notes are read and written up to the next '## ' line everywhere (Notes, AppendNote, resume, show --notes-last, cockpit), and a checklist heading pasted into a note is indented so its boxes do not count. The board's detail view shows remarks typed between items. The blocker of the last review is fixed: '##Progress', '##Options', '##Notes' and '#after done' no longer hide a box."
+review-gaps: |-
+  note: edge: a glued plan name other than the bare '##Plan' ('#Plan', '##Plan:', '##Implementation plan') below Options or After done opens no Plan, so an open step under it is not asked for by the plan check; master did open it (core/ticket/sections.go:117); no Definition of Done item is affected; needs a rule, since opening it takes options away behind '#12 see the plan'
+  note: edge: below Options a quoted '## ... plan ...' line (closed fence, comment, item text) takes the ticked options behind it to Plan, so their lane is skipped (core/ticket/sections.go:124); needs a rule for ambiguous headings
+  note: edge: a glued '##Definition of Done' in a fence below After done leaves its boxes in After done; the move to done passes, only jaira logbook refuses (core/ticket/sections.go:117)
+  note: limit: a bare '## Options', '## Progress' or '## Plan' line at column 0 ends the section even inside a closed fence or comment; decided in the note of 19:06, jaira itself indents such text
+  note: limit: a proof below the second line of a wrapped item no longer counts; DoD 2 asks for it and the release note says so
+  note: elsewhere: internal/cli/tickets.go:946 and internal/cli/resume.go:254 count every '- ' line in a note as a note of its own, there before this change
+test-verdict: "pass at 84b0ecdff: core/ticket, core/gate, core/move, core/release, the changed tests of internal/cli and internal/tui, wintrap and the shipped-file check green; DoD 1-4 verified in the tree. 986 real tickets of this machine: no checklist reads differently than before. Scratch board (new binary): the review's '##Progress', '##Options', '##Notes', '#after done' and '#79 is the cause' each leave the open box a criterion and the move to done names it; earlier rounds: jaira logbook refuses with exit 3, unknown item exits 3, a parallel dod and note both land. Whole suite: not run yet; also not run here (machine full, teamlead's decision): wide internal/cli, cockpit and page tests - CI of the pull request runs them; the two new cockpit assertions were run directly against board.ts and hold"
+hunt-verdict: "pass: bughunt done at 84b0ecdff, 1 change, judged an edge and left as a note against the hunter's 'blocker' (reason in the note of testing), 0 pre-existing; the two edges of the fifth hunt stay notes as well"
+round: 6
+back-from: review
 back-by: lane
 back-count: 1
+review-verdict: "accept: all four criteria hold and no blocker was found; old and new parser agree on 416 real tickets. Not fully proven: the cockpit suite never finished on this loaded machine (load 28, 5 s timeouts, the base commit times out the same way); its block for the changed code is green, 26 of 26. The whole Go suite is still due before the pull request"
+review-round: 6
+review-check: "1. cd ~/projects/.worktrees/jaira-5avtfv && go build -o ~/.cache/jaira-5avtfv ./cmd/jaira && mkdir -p ~/.cache/board-5avtfv && cd ~/.cache/board-5avtfv && git init -q && ~/.cache/jaira-5avtfv init - a board is created  2. run ~/.cache/jaira-5avtfv create \"try\" --goal g --context c --dod one - it prints the new ticket id  3. in the file under .jaira/tickets/ put the line '#79 is the cause' and below it '- [ ] open' under the first criterion, save, run ~/.cache/jaira-5avtfv show <id> - 'open' is listed as a second criterion  4. run ~/.cache/jaira-5avtfv move <id> --to done --dry-run - the refusal names 'open' as not met  5. change '#79 is the cause' to '##Progress' and repeat step 4 - 'open' is still named  6. change it to '## Backend' and repeat step 4 - 'open' is no longer named, a real heading ends the list"
+review-verdict-gaps: |-
+  note: edge: a glued plan name other than the bare '##Plan' ('#Plan', '##Plan:', '##Implementation plan') below Options or After done opens no Plan, so an open step under it is not asked for by the plan check; master did open it (core/ticket/sections.go:117); no Definition of Done item is affected; needs a rule, since opening it takes options away behind '#12 see the plan'
+  note: edge: below Options a quoted '## ... plan ...' line (closed fence, comment, item text) takes the ticked options behind it to Plan, so their lane is skipped (core/ticket/sections.go:124); needs a rule for ambiguous headings
+  note: edge: a glued '##Definition of Done' in a fence below After done leaves its boxes in After done; the move to done passes, only jaira logbook refuses (core/ticket/sections.go:117)
+  note: limit: a bare '## Options', '## Progress' or '## Plan' line at column 0 ends the section even inside a closed fence or comment; decided in the note of 19:06, jaira itself indents such text
+  note: limit: a proof below the second line of a wrapped item no longer counts; DoD 2 asks for it and the release note says so
+  note: elsewhere: internal/cli/tickets.go:946 and internal/cli/resume.go:254 count every '- ' line in a note as a note of its own, there before this change
+given-back: 0 before round 6
 ---
 
 # Checkliste: eine Zeile mit # verdeckt offene Punkte vor dem Tor
@@ -125,3 +155,25 @@ back-count: 1
 - **2026-12-28 19:27 · Sascha** — waiting: one sequential run of the narrow go tests at 420d32fe9 since 19:25
 - **2026-12-28 19:37 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-28 19:38 · Sascha** — waiting: review (fresh agent in its own tab) since 19:38
+- **2026-12-28 19:46 · Sascha** — waiting: review (fresh agent, tab 5AVTFV/review) since 19:46; its answer was cut off by an API error at 19:46, told it to carry on
+- **2026-12-28 19:53 · Sascha** — review: done at 420d32fe9
+- **2026-12-28 19:53 · Sascha** — review: DoD 1 - a section name glued to the signs still ends the Definition of Done and hides open boxes from the gate. Ran with a binary built from 420d32fe9 on a scratch board, move --to done --dry-run --json, '- [x] one' / <line> / '- [ ] OPEN': '##Progress', '##Options', '##Notes' and '#after done' give no needs_nonmodel_signal; a plain remark and '#79 is the cause' do. Expected: inside the Definition of Done a line without a space after the signs ends nothing and moves no box out of it; the two tests that assert the opposite change with it. A glued name may still OPEN a gate section where none is open. Green here: core/ticket, core/gate, core/move, internal/wintrap, the shipped-file check; whole suite not run (tests: affected).
+- **2026-12-28 19:53 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-28 19:55 · Sascha** — round 6 answers the review: a section name glued to the signs ends nothing any more, in no section. It may only open: anything where no section is open, and Plan, Definition of Done or After done below Options, Plan and Definition of Done below After done, where their boxes would otherwise be missed. Five rows of the PR's sections_test.go that asserted the opposite changed with it.
+- **2026-12-28 19:55 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 19:56 · Sascha** — critique and optimize round 6 (one case in the walk): nothing to send back, nothing to remove.
+- **2026-12-28 19:56 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 19:56 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 20:09 · Sascha** — bughunt: change: blocker: core/ticket/sections.go:117-134 - class: a Plan name glued to the signs that HeadingText does not take for a heading (one sign, or any text beside the bare name) opens no Plan below Options or After done, because the glued case asks for ok and opensHeld only looks when in == 0; the boxes below it become options (or after-done items), so the plan check of the last lane (core/gate/gate.go:527) never sees them. The bare "##Plan" does open it, and the comment at 118-120 promises that for the class. On master every such line opened Plan. Examples, each below "## Options" with "- [ ] p" under it: "#Plan", "#plan", "##Plan:", "##Implementation plan", "##Vorgehen:" - p is read as an option, the plan has 0 items. Definition of Done and After done names are not affected; below Definition of Done the box counts there and still blocks. ran: a scratch test over checklistLineIndexes in core/ticket (DoD/Plan/Options/After = 0 0 2 0 for each example, 0 1 1 0 for "##Plan"); the gate and master (schema.go:641) were read, not run
+- **2026-12-28 20:09 · Sascha** — hunt report: 1 finding, 1 change (blocker), note on 5AVTFV | read whole: none, follow-up hunt; read as a diff since 420d32fe9: core/ticket/sections.go, core/ticket/bodyview.go, core/ticket/sections_test.go, core/release/notes/5AVTFV.md, with their callers | not checked: the existing tests of core/ticket and core/gate were not run (stopped in the machine queue), and no real jaira move was made on a ticket with such a body. The hunter saw the ticket goal, context and outcome before the role was loaded, so this was not a hunt without the story
+- **2026-12-28 20:10 · Sascha** — bughunt: done at 84b0ecdff - 1 finding (1 change, 0 pre-existing) in 1 changed module, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/gate/plan_test.go core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/release/notes/5AVTFV.md core/shipped/shipped.sha256 core/ticket/afterdone_test.go core/ticket/body.go core/ticket/bodyview.go core/ticket/bodyview_test.go core/ticket/checklist.go core/ticket/notebreak_test.go core/ticket/schema.go core/ticket/sections.go core/ticket/sections_test.go core/web/ui/dist/assets/index-BHR-6F7B.js core/web/ui/dist/index.html internal/cli/noteslast_test.go internal/cli/resume.go internal/cli/tickets.go internal/tui/checklist_test.go internal/tui/view.go
+- **2026-12-28 20:10 · Sascha** — testing: note: edge: the sixth hunt's finding stays a note, though the hunter calls it a blocker; the reviewer may disagree. Glued plan names other than the bare '##Plan' ('#Plan', '##Plan:', '##Implementation plan') below Options or After done open no Plan, so a box under them is not asked for by the plan check. By criterion 1 such a line is no heading, no Definition of Done item is affected (the hunter confirms it), and opening it would bring back the first hunt's '#12 see the plan' that takes ticked options away. Master opened it. None on 986 tickets.
+- **2026-12-28 20:10 · Sascha** — waiting: the narrow go tests at 84b0ecdff since 20:10
+- **2026-12-28 20:16 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-28 20:16 · Sascha** — waiting: second review (new fresh agent, tab 5AVTFV/review) since 20:16
+- **2026-12-28 21:15 · Sascha** — review: tests at 84b0ecdff: green core/ticket, core/gate, core/move, core/shipped, internal/wintrap, the shipped-file check, internal/cli (notes, resume, dod, logbook, plan), internal/tui (details, checklists, notes); web dist rebuilt, identical. internal/tui whole hit Go's 10 minute limit, no test failed. Cockpit: block 'the Acceptance pane, read alone' 26/26; the rest did not finish or timed out at 5 s under load 28, one block compared: 3 timeouts here, 5 at the base commit. CI should confirm it.
+- **2026-12-28 21:15 · Sascha** — review: done at 84b0ecdff
+- **2026-12-28 21:15 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-28 21:17 · Sascha** — review-check steps run by the worker with a binary built from 84b0ecdff on a scratch board: all as described ('open' is counted and refused below '#79 is the cause' and '##Progress', not below '## Backend'). They are commands with text results, so no acceptance page was made.
+- **2026-12-28 21:17 · Sascha** — report: open boxes below a # line that is no heading are counted, proof only right below its item, one rule for every reader and writer; 12 commits, five of them cherry-picked from PR 392 with their author, pushed to origin feat/5avtfv | signoff, context 109k of 1000k, cache warm | whole suite: not run yet; also not finished here: wide internal/cli and internal/tui, cockpit and page tests - the pull request's CI has to be green; 3 edges, 2 limits and 1 older fault stand as notes in review-gaps, no person needed for them before acceptance
+- **2026-12-28 21:18 · Sascha** — Accepted from signoff: Alex 2026-12-26 im Chat: 'можешь все принять и сделать следующий релиз'. Vom Teamlead ausgefuehrt, mit --force.

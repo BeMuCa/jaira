@@ -26,7 +26,7 @@ related: []
 follows: 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T19:42:30Z
-updated-at: 2026-12-28T19:26:18Z
+updated-at: 2026-12-28T20:25:55Z
 assignee: alex
 assigned-by: alex
 updated-by: Sascha
@@ -37,13 +37,13 @@ outcome-what: "jaira update compares every ticket file of every worktree with it
 outcome-why: "since CFN1YW the file is a copy of the ref, and the next export would write over what only the file holds; merging fields guessed, so whole states are compared"
 outcome-resolves: "each case has a test in internal/cli/updatelift_test.go; a copy is kept and named; filed or deleted tickets stay off the board; the second update writes nothing; jaira restore no longer waits for its own lock"
 review-summary: "none"
-review-gaps: "spaced and withoutNotes are two short steps of one compare; nothing dead"
+review-gaps: "one line changed, nothing to remove"
 hunt-verdict: "pass: bughunt done at fbb2ca0a0, 2 change (edges, no blocker: text under update's own note, a second file that differs only in stamps), 0 pre-existing"
 test-verdict: "pass: at fbb2ca0a0 TestUpdate* of internal/cli, core/merge, gitref, refsync, wintrap and core/role green (RC=0), vet and the CI gates for commits, refs and the shipped list RC=0; by hand on a scratch board at 006e3f689: two updates at once keep both changes, no copy possible exits 1 with the ref untouched. DoD 6 open: -race of internal/cli runs in the pull request's CI (teamlead)"
-round: 9
+round: 10
 back-from: testing
 back-by: lane
-back-count: 1
+back-count: 2
 question: ""
 review-verdict: "send-back: DoD 9 - the dry run differs from the real run when two files differ only in stamps; DoD 1 - text below an update note is missing from the diff. Both reproduced, both rare, no content is lost. DoD 6 stays open"
 review-round: 7
@@ -60,18 +60,18 @@ review-check: "1. cd ~/projects/.worktrees/jaira-mrbfrq && go build -o ~/.cache/
 ## Definition of Done
 
 - [x] Eine Datei, die neuer oder anders ist als ihr Ref, geht nicht verloren: steht der Ref noch auf dem gemeinsamen Vorfahren, wird sie ganz uebernommen; sonst bleibt der Ref und eine Notiz am Ticket zeigt den ganzen Unterschied als Diff mit dem Pfad der Kopie; ein Test je Fall (decision teamlead 2026-12-28)
-  proof: core/refsync/lift.go takes, noted, withoutNotes; internal/cli/updatelift_test.go:99 TestUpdateLiftsWhatOnlyTheFileHolds, internal/cli/updatelift_test.go:204 TestUpdateTakesNoFileWhoseStampTwoStatesHave, internal/cli/updatelift_test.go:221 TestUpdateTakesNoFileFromBeforeAMerge, internal/cli/updatelift_test.go:240 TestUpdateKeepsWhatWasTypedIntoOneOfTwoFiles, internal/cli/updatelift_test.go:323 TestUpdateShowsWhatWasTypedBelowItsNote, internal/cli/updatelift_test.go:346 TestUpdateShowsWhatWasTypedIntoItsNote, internal/cli/updatelift_test.go:378 TestUpdateTakesTheRemovalOfItsOwnNote, internal/cli/updatelift_test.go:416 TestUpdateNotesFilesFromBeforeTheRef, internal/cli/updatelift_test.go:397 TestUpdatePutsTheNewestFileOnTheRef, internal/cli/updatelift_test.go:470 TestUpdateLeavesACopyOfTheRefAlone, internal/cli/updatelift_test.go:497 TestUpdateGivesATicketWithoutARefOne, internal/cli/updatelift_test.go:625 TestUpdateSendsWhatWaitsFirst
+  proof: core/refsync/lift.go takes, noted, withoutNotes; internal/cli/updatelift_test.go:99 TestUpdateLiftsWhatOnlyTheFileHolds, internal/cli/updatelift_test.go:204 TestUpdateTakesNoFileWhoseStampTwoStatesHave, internal/cli/updatelift_test.go:221 TestUpdateTakesNoFileFromBeforeAMerge, internal/cli/updatelift_test.go:240 TestUpdateKeepsWhatWasTypedIntoOneOfTwoFiles, internal/cli/updatelift_test.go:323 TestUpdateShowsWhatWasTypedBelowItsNote, internal/cli/updatelift_test.go:346 TestUpdateShowsWhatWasTypedIntoItsNote, internal/cli/updatelift_test.go:384 TestUpdateTakesTheRemovalOfItsOwnNote, internal/cli/updatelift_test.go:422 TestUpdateNotesFilesFromBeforeTheRef, internal/cli/updatelift_test.go:403 TestUpdatePutsTheNewestFileOnTheRef, internal/cli/updatelift_test.go:476 TestUpdateLeavesACopyOfTheRefAlone, internal/cli/updatelift_test.go:503 TestUpdateGivesATicketWithoutARefOne, internal/cli/updatelift_test.go:631 TestUpdateSendsWhatWaitsFirst
 - [x] Vor jeder Zusammenfuehrung bleibt eine Kopie der Datei, und update nennt ihren Pfad
   proof: core/refsync/lift.go once: Box.Keep before recordRef; internal/cli/updatelift_test.go:99 TestUpdateLiftsWhatOnlyTheFileHolds compares the copy with the file and finds its path in the output
 - [x] Ein gelandetes oder abgelegtes Ticket kommt durch update nicht zurueck aufs Board; Test
-  proof: internal/cli/updatelift_test.go:517 TestUpdateBringsNoTicketBack, internal/cli/updatelift_test.go:609 TestUpdateKeepsAFiledTicketInItsLane
+  proof: internal/cli/updatelift_test.go:523 TestUpdateBringsNoTicketBack, internal/cli/updatelift_test.go:615 TestUpdateKeepsAFiledTicketInItsLane
 - [x] Zweimal update hintereinander aendert beim zweiten Mal nichts; --dry-run zeigt, was passieren wuerde, und schreibt nichts; Test
   proof: internal/cli/updatelift_test.go:99 TestUpdateLiftsWhatOnlyTheFileHolds: for-each-ref equal after --dry-run and after the second update, no further copy
 - [x] Kommt im selben Release wie CFN1YW
   proof: the branch stands on feat/cfn1yw (c74c29a69 is an ancestor); both notes lie unreleased in core/release/notes/
 - [ ] go test fuer die beruehrten Pakete gruen, mit -race; Release-Notiz unter core/release/notes/<ID>.md
 - [x] update sieht die Dateien aller Worktrees des Klons, auch auf einem Board im Unterordner; Test
-  proof: internal/cli/updatelift_test.go:659 TestUpdateLiftsTheFilesOfEveryWorktree, for a board at the top and in sub
+  proof: internal/cli/updatelift_test.go:665 TestUpdateLiftsTheFilesOfEveryWorktree, for a board at the top and in sub
 - [x] Nach dem Einmischen von 3VFAH9: jaira restore eines abgelehnten Tickets wartet nicht auf die eigene Sperre (unrejectRef nimmt keine eigene); Test
   proof: core/ticket/store.go unrejectRef; internal/cli/export_test.go:523 TestARestoredRejectionIsOffTheRef, red with the old lock put back
 - [x] Jede Aenderung von update an einem Ticket steht als Notiz mit Diff und Pfad der Kopie am Ticket, auch wenn die Datei uebernommen wird; --dry-run sagt bei mehreren Dateien eines Tickets dasselbe voraus; Test (decision teamlead 2026-12-28)
@@ -236,3 +236,15 @@ waiting: TestUpdate*, core/refsync and the small packages (own background run) s
 - **2026-12-28 19:26 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-28 19:26 · Sascha** — core/refsync whole hit its 40 min limit on a machine at load 28 (no hang: the running test was 13 s old, no failed test); runs again in parts.
 waiting: bug hunter over the fix since 2090a5b55, core/refsync in parts and the small packages (own background runs) since 19:26
+- **2026-12-28 20:01 · Sascha** — teamlead 2026-12-28: no whole core/refsync run on this machine, only the refsync, merge and update tests that touch the change; the whole suite runs in the pull request's CI on three systems and is merged only when green. Own run stopped.
+waiting: bug hunter over the fix since 2090a5b55 and the refsync tests of the local refs (own background runs) since 20:01
+- **2026-12-28 20:09 · Sascha** — found by core/role's shipped test: the merged jaira-teamlead SKILL.md (CFN1YW + master) was in no line of shipped.sha256, added. Master now conflicts in docs/COMMANDS.md with FVD0FM (two neighbouring rows); merged after the hunt.
+waiting: bug hunter over the fix since 2090a5b55 (own background agent) since 20:09
+- **2026-12-28 20:10 · Sascha** — bughunt: change: core/refsync/lift.go:331 (withoutNotes, strings.Contains(file, n)) - class: a note of update that ref and file both have is taken for missing in the file when the file differs only in line ends: n comes from the spaced ref, file is searched as it is on disk; example: a file whose last entry is such a note, saved without its final newline: ref and file say the same, yet update writes a new note on the ticket that quotes the whole old note as '+', only in the file (694dcc972 brought it in, at 2090a5b55 the same input gave no note); a file with CR CR LF ends, which ParseDoc reads, shows its notes as '+' the same way, there the whole file differed before too; not a blocker: the ticket stands and nothing is lost, but the diff is false; ran: function-level test of withoutNotes/spaced/noted by go test -overlay on both commits (nothing to note: false now, true at 2090a5b55)
+- **2026-12-28 20:10 · Sascha** — hunt report: 1 finding (1 change, no blocker), noted on MRBFRQ | read as a diff since 2090a5b55: core/refsync/lift.go, core/refsync/refsync.go, internal/cli/updatelift_test.go, README.md, docs/COMMANDS.md; no new file, so none read whole; AGENTS.md and CLAUDE.md are uncommitted and unchanged since the last hunt | the finding was shown at function level, not through a whole 'jaira update' run; all TestUpdate* that finished passed; the hunter saw the goal and start of the ticket's story before the skill had loaded, the finding rests on the code alone
+- **2026-12-28 20:10 · Sascha** — bughunt: done at 2d76a466b - 1 finding (1 change, 0 pre-existing) in 1 module, follow-up hunt; concurrency, error paths, input, permissions checked; files: AGENTS.md CLAUDE.md README.md core/gitref/gitref.go core/gitref/local.go core/merge/body.go core/merge/body_test.go core/refsync/lift.go core/refsync/lift_test.go core/refsync/local.go core/refsync/refsync.go core/release/notes/MRBFRQ.md docs/COMMANDS.md internal/cli/update.go internal/cli/updatelift.go internal/cli/updatelift_test.go
+- **2026-12-28 20:11 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-28 20:25 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 20:25 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 20:25 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 20:25 · Sascha** — waiting: TestUpdate* and the shipped test on the merged state (own background run) since 20:25

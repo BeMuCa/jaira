@@ -1,7 +1,7 @@
 ---
 id: 01MAYVV43QR8P3GG72BXGZCHG4
 title: "jaira web: Aenderungen am Board erscheinen sofort statt nach Timer"
-status: in-progress
+status: done
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -14,24 +14,44 @@ tags:
   - web
 blocked-by: []
 related: []
-commits: []
+commits:
+  - 6bb88018e5924246cc2480c2b01e21807e9865a7
+  - 9ff7ca27e3b6ba100b1dc849c8a4e9f0128af99e
+  - e90fdb024b7502da0bad2c405f49898ff13c3548
+  - e66b49e61d552aea94ce9ab47f843f0488b99f2f
+  - 257f6369eae568e97556423969df2af3e550af21
+  - 54df0bafd5f767ae2a01f580b1c7a3ebdadfdfc9
+  - 0b8e401ffcb2b7da0f1d47d283f6e2a78d63d69d
+  - 31e23d998836a653bb7ba9b28174f78d05652b4a
 created-at: 2026-12-28T17:40:46Z
-updated-at: 2026-12-28T19:42:27Z
+updated-at: 2026-12-28T21:04:59Z
 updated-by: Sascha
-claimed-by: NX2CFP-24777
-claimed-at: 2026-12-28T19:16:29Z
+claimed-by: NX2CFP-1438500
+claimed-at: 2026-12-28T20:15:58Z
 executed-by: opus-5-6 medium
-outcome-what: "jaira web streams changes to the open page: GET /api/events (server-sent events) fed by the TUI's file watcher, now shared as core/boardwatch. Every page follows it, rereads at once, says Offline and reconnects by itself; an open ticket rereads itself in place; a background page holds no connection."
+outcome-what: "jaira web streams changes to the open page: GET /api/events (server-sent events) fed by the TUI's file watcher, now shared as core/boardwatch. Every page and the open ticket follow it and reread at once, and once a minute without a change; the page says Offline and reconnects by itself; a background page holds no connection; a read without an answer is given up after 15 s."
 outcome-why: The page asked by timer and showed an old state for up to a minute.
-outcome-resolves: "All five items, see their proofs; both critique findings done. Checked: concurrency (-race, one read at a time), error paths (watcher that cannot start, dead connection), input (bursts), permissions (guard test)."
-review-summary: none
-round: 3
-back-from: testing
+outcome-resolves: "All five items, see their proofs; the review's fix-now is closed (TestWatchFollowsAReplacedProject)."
+review-summary: "Full review (the round since 257f6369e is 91 lines, too large for a delta). An open jaira web page now holds one event stream, GET /api/events. The command watches the ticket files and git refs with the terminal board's file watcher, now shared as core/boardwatch, only while a page listens, and tells the page 'something changed' at most once a second. The page then rereads its lists and the open ticket, and once a minute without a change. When the stream breaks or stays silent 25 s it says Offline, retries every 3 s and rereads everything. A background tab closes the stream and its timers ask for nothing; a read without an answer ends after 15 s. The last round makes the watcher follow a project folder that was replaced by another, its git refs included."
+round: 5
+back-from: review
 back-by: lane
 back-count: 1
-review-gaps: "rewrote the event loop in core/web/events.go without its isSent flag; the repository had no other event stream, and only one file watcher is left (core/boardwatch, used by the TUI and the web). Left: GET /api/sync, no longer asked by the page but read by tests and by hand; the project list is counted again with each change, over all projects, at most once a second"
-test-verdict: "pass: affected gates green (tui, web, boardwatch, cli Web with -race, vet also for Windows, always-tests, page check, 195 page tests, dist matches), DoD 1-5 verified, page driven in Chrome; whole suite: not run yet"
-hunt-verdict: "fail: bughunt done at e90fdb024, 4 change, 1 blocker: a read that hangs holds back every later change"
+review-gaps: |-
+  note: edge: core/boardwatch/watch.go:96 - the 2 s look compares the shared .git folder, but not the git folder of a linked worktree (refs.own): when a worktree is removed and added again under the same name while a page or the TUI is open on it, a later move of its HEAD alone (git checkout) is told by no event, only by the timed reread; tickets and branches are still told. Fix: compare refs.own the same way
+  note: limit: after more than 2 minutes in the background a project is fetched every 10 minutes only (lookedAt, idleFetch in core/web/hub.go), so what teammates pushed meanwhile shows up to a minute after the tab is back on screen; changes in this clone show at once
+  note: limit: questions of chats and lane files send no event; they show with the timed reread (15 s on Messages, a minute elsewhere)
+test-verdict: "pass: round after the review's fix at 54df0bafd: boardwatch, web, cli Web with -race, tui, vet also for Windows, always-tests green; swap of the project folder tested; whole suite: not run yet"
+hunt-verdict: "pass: stop-after-fix, no hunt in round 5"
+review-verdict: "accept: all five items hold and no blocker was found; the fix-now of the last review is closed. Checked: boardwatch (5 runs) and web with -race, web tests of internal/cli, internal/tui, wintrap, the role file test, 198 page tests, type check, dist equal to a fresh build; live: a note reached the event stream after 0.2 s, a foreign host got 403. Not repeated in a browser this round, page code is unchanged since the last review. The whole suite still has to run before acceptance."
+review-round: 5
+review-verdict-gaps: |-
+  note: edge: core/boardwatch/watch.go:96 - the 2 s look compares the shared .git folder, but not the git folder of a linked worktree (refs.own): when a worktree is removed and added again under the same name while a page or the TUI is open on it, a later move of its HEAD alone (git checkout) is told by no event, only by the timed reread; tickets and branches are still told. Fix: compare refs.own the same way
+  note: limit: after more than 2 minutes in the background a project is fetched every 10 minutes only (lookedAt, idleFetch in core/web/hub.go), so what teammates pushed meanwhile shows up to a minute after the tab is back on screen; changes in this clone show at once
+  note: limit: questions of chats and lane files send no event; they show with the timed reread (15 s on Messages, a minute elsewhere)
+review-check: "1. cd ~/projects/.worktrees/jaira-gzchg4 && go run ./cmd/jaira web --port 7431  2. In the page open Board, All tickets, and click a ticket: its details open  3. In a second terminal in the same folder run jaira note <that ticket id> \"test\": the note appears in the open ticket within about a second, without a reload  4. Press Ctrl-C in the first terminal: the page says Offline and since when  5. Start the command of step 1 again: within about 5 seconds Offline is gone"
+stop-after-fix: "true"
+given-back: 0 before round 5
 ---
 
 # jaira web: Aenderungen am Board erscheinen sofort statt nach Timer
@@ -79,3 +99,42 @@ ReviewPage.svelte and MessagesPage.svelte carry the same reread() for the open t
 - **2026-12-28 19:41 · Sascha** — hunt report: 4 findings, all change, 1 blocker, as notes on GZCHG4 | read whole: core/boardwatch, core/web events.go hub.go log.go, internal/cli/web.go, sync/model, App, ReviewPage, MessagesPage, ChatView, AssigneeSelect, EditEpicForm, TicketDetails; in part: core/web/web.go, WaitingPage.svelte (not its last part and template), internal/tui/model.go (watcher and board switch only); dist not read | not checked: a real sleep or network change (the hang was simulated), Windows and macOS watchers, a real phone. The hunter saw the full ticket once by mistake before reading its role, so this was not a fully blind hunt
 - **2026-12-28 19:41 · Sascha** — bughunt: done at e90fdb024 - 4 findings (4 change, 0 pre-existing) in 8 modules, first hunt; concurrency, error paths, input, permissions checked; files: core/boardwatch/refs.go core/boardwatch/watch.go core/release/notes/GZCHG4.md core/web/events.go core/web/events_test.go core/web/hub.go core/web/log.go core/web/ui/dist/assets/index-C1onHvli.css core/web/ui/dist/assets/index-CIoRNo6Q.js core/web/ui/dist/assets/index-cpcE4zO1.js core/web/ui/dist/assets/index-eD06cyKf.css core/web/ui/dist/index.html core/web/ui/src/app/App.svelte core/web/ui/src/entities/sync/api/sync.ts core/web/ui/src/entities/sync/index.ts core/web/ui/src/entities/sync/model/follow.test.ts core/web/ui/src/entities/sync/model/follow.ts core/web/ui/src/entities/sync/model/live.svelte.ts core/web/ui/src/features/edit-epic/ui/EditEpicForm.svelte core/web/ui/src/features/write-ticket/ui/AssigneeSelect.svelte core/web/ui/src/pages/messages/ui/ChatView.svelte core/web/ui/src/pages/messages/ui/MessagesPage.svelte core/web/ui/src/pages/review/ui/ReviewPage.svelte core/web/ui/src/pages/waiting/ui/WaitingPage.svelte core/web/ui/src/widgets/ticket-details/ui/TicketDetails.svelte core/web/web.go docs/COMMANDS.md internal/cli/web.go internal/cli/web_events_test.go internal/tui/model.go
 - **2026-12-28 19:42 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-28 19:48 · Sascha** — in-progress round 2: all four bughunt findings fixed at the cause. oneAtATime gives a read 10 s (HELD_MS), readers drop an overtaken answer; the workers list is read by the minute again, not per change. A failed press has its own line on Board. boardwatch tries a missing or remade folder again every 2 s. The minute's reread moved from the pages into follow.ts (REREAD_MS), so the open ticket has the net too. Chrome: a hung GET of the open ticket is given up after 8.9 s; a refusal stays through a change.
+- **2026-12-28 19:48 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 19:49 · Sascha** — critique, after the hunt's fixes: read the fix since e90fdb024; each finding is closed at its cause, nothing left.
+- **2026-12-28 19:49 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 19:49 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 19:49 · Sascha** — waiting: bug hunt (background agent) since 20:49
+- **2026-12-28 20:05 · Sascha** — bughunt: change: blocker: core/web/ui/src/entities/sync/model/follow.ts:124 - class: a read given up after HELD_MS is only no longer waited for, its request is never aborted (core/web/ui/src/shared/api/http.ts:25 fetches without a signal), so it keeps one of the browser's six connections to the host; once the hung reads and the event stream fill all six, no later read leaves the browser, while the stream stays alive and the page says nothing. example: Board on All tickets with a ticket open, one change whose five reads (projects, epics, tickets, boards, the ticket) get no answer, then the network is fine again: every later change and the minute's reread are not shown, without Offline. Same class with fewer hung reads (ticket closed, four hung): the next changes came only 20 to 30 s later, probably Chrome's cache lock on the same address. Also at every onChange reader: App, ReviewPage, WaitingPage, MessagesPage, TicketDetails. ran: jaira web in headless Chrome behind a proxy that left one wave of reads unanswered for 3 s: 0 reads reached the server in the next 130 s, two later titles never shown, no Offline
+- **2026-12-28 20:05 · Sascha** — bughunt: change: core/boardwatch/watch.go:71 - class: a watched folder is tried again only when its path is gone from WatchList; when a folder above it is renamed, the watch stays on the moved folder under the old path, so the new folder at that path is never watched. example: .jaira is moved away and made anew (a restore from a copy, a swap of the folder) while a page or the TUI is open: edits of ticket files send no event any more, only the minute's reread shows them. A folder that is deleted and made again is followed. ran: scratch test on boardwatch.Watch on Linux: write seen, rename .jaira + MkdirAll of the tickets folder, then neither the new folder nor a write in it seen within 5 s each
+- **2026-12-28 20:05 · Sascha** — hunt report: 2 findings, both change, 1 blocker, as notes on GZCHG4 | read as a diff since e90fdb024: core/boardwatch/watch.go, core/web/events_test.go, App, sync/model, ReviewPage, WaitingPage, TicketDetails; read whole: core/boardwatch/watch_test.go; dist not read, but a fresh build is identical to it; go test -race of core/boardwatch and core/web and the 197 ui tests pass | not checked: a real sleep or network change (the hang was simulated by a proxy), how long the browser itself keeps a dead connection, Safari on a phone, Windows and macOS watchers. The hunter saw the full ticket once by mistake before reading its role, so this was not a blind hunt
+- **2026-12-28 20:05 · Sascha** — bughunt: done at e66b49e61 - 2 findings (2 change, 0 pre-existing) in 8 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/boardwatch/refs.go core/boardwatch/watch.go core/boardwatch/watch_test.go core/release/notes/GZCHG4.md core/web/events.go core/web/events_test.go core/web/hub.go core/web/log.go core/web/ui/dist/assets/index-C1onHvli.css core/web/ui/dist/assets/index-CIoRNo6Q.js core/web/ui/dist/assets/index-D9Li18mX.js core/web/ui/dist/assets/index-cpcE4zO1.js core/web/ui/dist/assets/index-eD06cyKf.css core/web/ui/dist/index.html core/web/ui/src/app/App.svelte core/web/ui/src/entities/sync/api/sync.ts core/web/ui/src/entities/sync/index.ts core/web/ui/src/entities/sync/model/follow.test.ts core/web/ui/src/entities/sync/model/follow.ts core/web/ui/src/entities/sync/model/live.svelte.ts core/web/ui/src/features/edit-epic/ui/EditEpicForm.svelte core/web/ui/src/features/write-ticket/ui/AssigneeSelect.svelte core/web/ui/src/pages/messages/ui/ChatView.svelte core/web/ui/src/pages/messages/ui/MessagesPage.svelte core/web/ui/src/pages/review/ui/ReviewPage.svelte core/web/ui/src/pages/waiting/ui/WaitingPage.svelte core/web/ui/src/widgets/ticket-details/ui/TicketDetails.svelte core/web/web.go docs/COMMANDS.md internal/cli/web.go internal/cli/web_events_test.go internal/tui/model.go
+- **2026-12-28 20:06 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-28 20:08 · Sascha** — in-progress round 3: the time limit sits in the request now (READ_MS 15 s, http.ts), so a hung read frees its browser connection; the wait limit in oneAtATime is gone again. boardwatch compares the folder itself (os.SameFile), not only its path. Chrome through a proxy that swallowed one wave of 5 reads: page current again after 16.3 s. An answer cut off halfway was taken for an empty one before; it is an error now.
+- **2026-12-28 20:08 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 20:08 · Sascha** — critique, after hunt 2: read the fix since e66b49e61; the limit uses the page's existing AbortSignal pattern, nothing left.
+- **2026-12-28 20:08 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 20:08 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 20:11 · Sascha** — waiting: bug hunt 3 (background agent) since 21:11
+- **2026-12-28 20:14 · Sascha** — bughunt: change: core/boardwatch/watch.go:74 - class: the look every 2 s follows only dirs (the tickets folder and those passed in), never the git folders watchRefs subscribes once at the start (refs.go:30): .git, the working tree's git folder, refs/, reftable/ stay on the old folder, or unwatched when missing at first; example: the whole project folder is moved away and a new clone put in its place while a page is open: ticket files are told again within 2 s, a ref moved afterwards (fetch, another clone's ticket) is not told, the page shows it only with the reread after up to 60 s; an edge, not a blocker: no lasting wrong state. The lines in refs.go are older (M822AE), marked change because jaira web reaches them only since this ticket and the look that leaves them out is this ticket's; ran: scratch test in core/boardwatch, rename p -> p.old and p2 -> p, then git update-ref refs/jaira/tickets/b HEAD: no event in 6 s, while the same ref write before the swap and a ticket file write after it were told
+- **2026-12-28 20:14 · Sascha** — hunt report: 1 finding, 1 of them change (an edge, no blocker), as a note here | read whole: messages.ts, http.ts, http.test.ts, shared/api/index.ts; as a diff since e66b49e61: boardwatch, follow.ts, live.svelte.ts and the page reads that call them; go test -race on core/boardwatch and core/web and the 198 page tests pass | not checked: the replaced folder on Windows and macOS; the 15 s read limit in a real browser after a sleep; whether a read takes longer than 15 s on a slow drive and would then never show (slowest here 1.8 s, /api/epics); the built dist was not compared with the sources
+- **2026-12-28 20:14 · Sascha** — bughunt: done at 257f6369e - 1 findings (1 change, 0 pre-existing) in 6 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/boardwatch/refs.go core/boardwatch/watch.go core/boardwatch/watch_test.go core/release/notes/GZCHG4.md core/web/events.go core/web/events_test.go core/web/hub.go core/web/log.go core/web/ui/dist/assets/index-BNHtZPyh.js core/web/ui/dist/assets/index-C1onHvli.css core/web/ui/dist/assets/index-CIoRNo6Q.js core/web/ui/dist/assets/index-D9Li18mX.js core/web/ui/dist/assets/index-cpcE4zO1.js core/web/ui/dist/assets/index-eD06cyKf.css core/web/ui/dist/index.html core/web/ui/src/app/App.svelte core/web/ui/src/entities/message/api/messages.ts core/web/ui/src/entities/sync/api/sync.ts core/web/ui/src/entities/sync/index.ts core/web/ui/src/entities/sync/model/follow.test.ts core/web/ui/src/entities/sync/model/follow.ts core/web/ui/src/entities/sync/model/live.svelte.ts core/web/ui/src/features/edit-epic/ui/EditEpicForm.svelte core/web/ui/src/features/write-ticket/ui/AssigneeSelect.svelte core/web/ui/src/pages/messages/ui/ChatView.svelte core/web/ui/src/pages/messages/ui/MessagesPage.svelte core/web/ui/src/pages/review/ui/ReviewPage.svelte core/web/ui/src/pages/waiting/ui/WaitingPage.svelte core/web/ui/src/shared/api/http.test.ts core/web/ui/src/shared/api/http.ts core/web/ui/src/shared/api/index.ts core/web/ui/src/widgets/ticket-details/ui/TicketDetails.svelte core/web/web.go docs/COMMANDS.md internal/cli/web.go internal/cli/web_events_test.go internal/tui/model.go
+- **2026-12-28 20:14 · Sascha** — testing: note: edge: the whole project folder is moved away and replaced while a page is open: refs are not watched any more, changes to them show with the minute's reread; fix would be to start the watcher anew. Not a blocker, left for the person.
+- **2026-12-28 20:15 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-28 20:15 · Sascha** — waiting: review (fresh agent) since 21:15
+- **2026-12-28 20:23 · Sascha** — review: suspected and ruled out in Chrome: an assignee changed elsewhere while a choice is being saved leaves no old name behind, the field shows the new one after the refusal. All signed POST reads on Waiting carry a time limit of their own.
+- **2026-12-28 20:23 · Sascha** — review: done at 257f6369e
+- **2026-12-28 20:23 · Sascha** — review: fix-now: core/boardwatch/watch.go:74 - follow a replaced .git folder too: compare refs.common with os.SameFile in the 2 s look, on another folder remove the watches outside dirs and call watchRefs again; add a test that swaps the project folder and then moves a ref
+- **2026-12-28 20:23 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-28 20:24 · Sascha** — stop-after-fix set by the worker: one small fix-now of the review, under 50 lines, no lock, no parser.
+- **2026-12-28 20:28 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 20:28 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 20:29 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 20:29 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-28 20:29 · Sascha** — waiting: review (fresh agent) since 21:29
+- **2026-12-28 20:37 · Sascha** — review: the earlier check step 'go run . web' could not start (no main package in the root); it is go run ./cmd/jaira now. Probed: in a linked worktree the 2 s look stays silent when nothing changed (9 s, no event).
+- **2026-12-28 20:38 · Sascha** — review: done at 54df0bafd
+- **2026-12-28 20:38 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-28 20:38 · Sascha** — report: jaira web tells the open page of every change at once (event stream, watcher shared with the TUI), says Offline and reconnects by itself, background tabs cost nothing | signoff, context 352k of 1000k, cache warm 60 min after the last answer | open: a person tries the five steps of review-check; the whole suite has not run yet (tests: affected) and is due before acceptance; one small edge in review-gaps (a worktree removed and added again under the same name). No acceptance page: one ticket, five steps.
+jaira: GZCHG4 todo -> signoff · branch: feat/gzchg4 · commits: 6bb88018e..54df0bafd (6) · gates: ok · notes: 3 · verdict: accept, no blocker
+- **2026-12-28 20:45 · Sascha** — Accepted from signoff: Alex 2026-12-26 im Chat: 'можешь все принять и сделать следующий релиз'. Vom Teamlead ausgefuehrt, mit --force.
