@@ -163,7 +163,8 @@ func (ls *laneScreen) createBoard() {
 
 // renderBoardForm draws the form in place of the whole screen: the title, the
 // two text fields and the lanes, as many of them around the cursor as height
-// leaves beside what stopped the board and the key hints.
+// leaves beside what stopped the board and the key hints. Where that is not
+// even one lane, the head shrinks to the text field with focus.
 func (ls *laneScreen) renderBoardForm(w, height int) string {
 	f := ls.form
 	head := []string{styLaneTitle.Render("New board"), styBar.Render(strings.Repeat("─", w))}
@@ -193,11 +194,26 @@ func (ls *laneScreen) renderBoardForm(w, height int) string {
 		foot = append(foot, styMeta.Render(l))
 	}
 
+	if height < len(head)+1+len(foot) {
+		if f.field == formLanes {
+			head = nil
+		} else {
+			head = head[2+f.field : 3+f.field]
+		}
+	}
+	room := height - len(head) - len(foot)
+	if f.field == formLanes {
+		room = max(1, room)
+	}
+
 	costs := make([]int, len(f.lanes))
 	for i := range costs {
 		costs[i] = 1
 	}
-	start, end := fitWindow(f.idx, costs, height-len(head)-len(foot))
+	start, end := 0, 0
+	if room > 0 {
+		start, end = fitWindow(f.idx, costs, room)
+	}
 	rows := head
 	for i := start; i < end; i++ {
 		l := f.lanes[i]

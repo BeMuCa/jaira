@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -136,6 +137,17 @@ func TestPublishAndAdoptBoard(t *testing.T) {
 	}
 	if dst, err := PublishBoard(root, "", shared, "berk", false); err != nil || filepath.Base(dst) != DefaultBoardName {
 		t.Errorf("publish today's board: %q, %v; want it named default", dst, err)
+	}
+	// A lane file the order does not name would be lost on the way: refused.
+	extra := filepath.Join(shared, "berk", "boards", "video", "review.md")
+	if err := os.WriteFile(extra, []byte("---\nid: extra\nname: Extra\n---\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := AdoptBoard(filepath.Dir(extra), false); err == nil || !strings.Contains(err.Error(), "review.md") {
+		t.Errorf("adopt of a board with an unnamed lane file: %v, want it refused by name", err)
+	}
+	if err := os.Remove(extra); err != nil {
+		t.Fatal(err)
 	}
 	// One broken board is named, not fatal.
 	if err := os.MkdirAll(filepath.Join(shared, "ana", "boards", "broken"), 0o755); err != nil {
@@ -365,6 +377,9 @@ func TestANewBoardInADirectoryThatHoldsNoBoard(t *testing.T) {
 	if err := writeBoardDir(dir, []string{"no-such-dir/lane"}, [][]byte{nil}, "x", nil, placeInto); err == nil || Description(root, "video") != "old" {
 		t.Errorf("a create that failed (%v) changed the description to %q", err, Description(root, "video"))
 	}
+	if err := os.Chmod(filepath.Join(dir, "notes.txt"), 0o700); err != nil {
+		t.Fatal(err)
+	}
 	// So is one that finds a directory where a board has a file.
 	odd := filepath.Join(dir, orderFileName)
 	if err := os.Mkdir(odd, 0o755); err != nil {
@@ -384,6 +399,9 @@ func TestANewBoardInADirectoryThatHoldsNoBoard(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, newTicketsFileName)); !os.IsNotExist(err) {
 		t.Errorf("the old rule for new tickets is still there (%v)", err)
+	}
+	if fi, err := os.Stat(filepath.Join(dir, "notes.txt")); err != nil || runtime.GOOS != "windows" && fi.Mode().Perm() != 0o700 {
+		t.Errorf("notes.txt did not keep its mode: %v, %v", fi, err)
 	}
 	if b, _ := os.ReadFile(filepath.Join(dir, "notes.txt")); string(b) != "mine" || Description(root, "video") != "Video" {
 		t.Errorf("notes.txt = %q, description = %q", b, Description(root, "video"))

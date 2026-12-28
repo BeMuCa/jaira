@@ -167,7 +167,8 @@ func typeLanes(typ string) (BoardType, [][]byte, error) {
 
 // dirLanes is the file content of each lane of bt, whose files are in dir
 // of fsys: its own file for an id it has one for, the built-in lane's
-// otherwise. Every own file must parse.
+// otherwise. Every own file must parse and be named in the order, or the
+// board would come out a lane short without a word.
 func dirLanes(fsys fs.FS, dir string, bt BoardType) ([][]byte, error) {
 	own := map[string][]byte{}
 	files, _ := fs.Glob(fsys, path.Join(dir, "*.md"))
@@ -179,6 +180,9 @@ func dirLanes(fsys fs.FS, dir string, bt BoardType) ([][]byte, error) {
 		l, err := Parse(raw, "boardtype:"+f)
 		if err != nil {
 			return nil, err
+		}
+		if !slices.Contains(bt.Lanes, l.ID) {
+			return nil, fmt.Errorf("board type %s has lane %q in %s, which its order file does not name", bt.Name, l.ID, path.Base(f))
 		}
 		own[l.ID] = raw
 	}
@@ -395,11 +399,15 @@ func placeInto(tmp, dst string) error {
 		if slices.Contains([]string{orderFileName, descriptionFileName, newTicketsFileName}, e.Name()) {
 			continue
 		}
+		fi, err := e.Info()
+		if err != nil {
+			return err
+		}
 		b, err := os.ReadFile(filepath.Join(dst, e.Name()))
 		if err != nil {
 			return err
 		}
-		if err := os.WriteFile(filepath.Join(tmp, e.Name()), b, 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(tmp, e.Name()), b, fi.Mode().Perm()); err != nil {
 			return err
 		}
 	}
