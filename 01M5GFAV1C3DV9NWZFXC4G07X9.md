@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T05:07:14Z
+updated-at: 2026-12-28T05:11:08Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -206,3 +206,4 @@ given-back: 0 before round 14
 - **2026-12-28 04:57 · Berk** — bughunt: done at 4374bb226 - 5 findings (4 change, 1 pre-existing) in 1 module, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/lane/boardshare.go core/lane/boardshare_test.go core/lane/boardtypes.go core/lane/defaultboard.go core/lane/links.go core/lane/links_test.go core/lane/share.go core/release/notes/4G07X9.md docs/COMMANDS.md internal/cli/boards.go internal/cli/boards_test.go internal/tui/lanes.go internal/tui/model.go internal/tui/newboard.go internal/tui/newboard_test.go
 - **2026-12-28 05:07 · Berk** — Back from testing: three blockers of the hunt at 4374bb226, all through links. Fixed: (1) boards create read private files through a linked, lane-less .jaira/boards/<name>/lanes; (2) the check stopped at any directory named .jaira, now at the topmost one; (3) boards publish --force replaced files behind a linked shared/<you>/boards. Also the edge: catalogue paths are compared as absolute ones. Tests red before, green after: TestABoardIsNotWrittenThroughALink, TestTheLinkCheckGoesUpToTheRepositorysOwnJaira.
 - **2026-12-28 05:07 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
+- **2026-12-28 05:11 · Berk** — elsewhere: 'jaira lanes publish' without --force writes through a dangling link and creates the file outside the repository (core/lane/share.go copyLane; Adopt and RefreshDrift write the same way, read but not run). Older than this ticket (0a15748b6). Belongs to DD66WZ, which could not be amended here: the installed jaira does not write a ticket that is only on its ref.
