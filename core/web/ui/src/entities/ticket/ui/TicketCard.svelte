@@ -1,7 +1,6 @@
 <script lang="ts">
   import { Button } from '@/shared/ui/button';
   import { age, date } from '@/shared/lib';
-  import { behindRef } from '../model/behind';
   import type { Ticket } from '../model/types';
   import { PLACE_LABELS, badgeLane, fate } from '../model/place';
   import { shortAssignee } from '../model/assignee';
@@ -44,12 +43,11 @@
   {#if how === 'rejected'}
     <span class="text-destructive col-start-2 text-xs">rejected: {ticket.rejected}{#if ticket.rejected_why}{' – '}{ticket.rejected_why}{/if}</span>
   {/if}
-  {#if ticket.created_at || ticket.updated_at || ticket.behind_ref}
+  {#if ticket.created_at || ticket.updated_at}
     <span class="text-muted-foreground col-start-2 text-xs">
       {#if ticket.created_at}<time datetime={ticket.created_at}>created {date(ticket.created_at)}</time>{/if}
       {#if ticket.created_at && ticket.updated_at} · {/if}
       {#if ticket.updated_at}<time datetime={ticket.updated_at} title="Time since the ticket was last written">untouched {age(ticket.updated_at)}</time>{/if}
-      {#if ticket.behind_ref} · <span class="text-look" title={behindRef(ticket.handle)}>file behind ref</span>{/if}
     </span>
   {/if}
   {#if !ticket.direct}

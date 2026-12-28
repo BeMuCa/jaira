@@ -101,18 +101,20 @@ the repository the remote, then release the ticket.`,
 // timestamps are the ones every other write uses; putOnRef then sends it and
 // takes the file away.
 func releaseFromFile(s *ticket.Store, id string, force bool) (*refsync.Released, error) {
-	t, err := s.Load(id)
+	was, err := s.Load(id)
 	if err != nil {
 		// No ref and no file: the original ErrNoRef was the honest answer.
 		return nil, gitref.ErrNoRef
 	}
-	if holder := strings.TrimSpace(t.Assignee); holder != "" && !force && !coreidentity.IsMe(s.Root, holder) {
-		return &refsync.Released{ID: t.ID, Title: t.Title},
-			fmt.Errorf("%w: %s has it", refsync.ErrTaken, holder)
-	}
-	t, err = s.Mutate(t.ID, func(t *ticket.Ticket) error {
+	t, err := s.Mutate(was.ID, func(t *ticket.Ticket) error {
+		if holder := strings.TrimSpace(t.Assignee); holder != "" && !force && !coreidentity.IsMe(s.Root, holder) {
+			return fmt.Errorf("%w: %s has it", refsync.ErrTaken, holder)
+		}
 		return t.Doc().SetScalar(ticket.FieldAssignee, "")
 	})
+	if errors.Is(err, refsync.ErrTaken) {
+		return &refsync.Released{ID: was.ID, Title: was.Title}, err
+	}
 	if err != nil {
 		return nil, err
 	}

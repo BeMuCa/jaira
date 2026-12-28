@@ -121,7 +121,7 @@ func startOn(cmd *cobra.Command, t *ticket.Ticket, on string) error {
 	if blob == "" {
 		return fail(ExitValidation, "not_on_ref", "%s is not on its ref, so the other computer cannot see it: jaira fetch sends it", handle)
 	}
-	if !t.ReadOnly && !t.BehindRef {
+	if !t.RefOnly && !t.BehindRef {
 		// What the person saw is the file here, and the worker there gets the ref.
 		raw, err := os.ReadFile(t.Path)
 		if err != nil {
@@ -762,7 +762,7 @@ func (remoteHost) Answer(ctx context.Context, id, question, text string) error {
 		case state == worker.Starting, state == worker.Working && rec.Herdr == worker.ClaudeBG:
 			return errors.New("its worker is still at work and cannot take an answer; the answer was not noted. Send it again in a minute")
 		}
-		if t.ReadOnly {
+		if t.RefOnly {
 			if err := inWorktree(ctx, rec, "pull", id); err != nil {
 				return err
 			}

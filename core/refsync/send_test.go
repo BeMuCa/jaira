@@ -163,8 +163,8 @@ func TestAWriteOnTopOfThisTreesOwnWriteIsNotAConflict(t *testing.T) {
 }
 
 // Two machines write the ticket from the same state. The second is told once, by
-// name; repeating it before the other version is in the file is refused, and
-// after TakeRefused it lands on top of that version, not over it.
+// name, his version is kept, and repeating it lands on top of the other version,
+// not over it.
 func TestAConflictWithAnotherMachineIsToldOnceAndRepeatingLosesNothing(t *testing.T) {
 	_, wt, id, remote := twoTrees(t)
 	setGoal(t, wt, id, "bob's")
@@ -181,19 +181,10 @@ func TestAConflictWithAnotherMachineIsToldOnceAndRepeatingLosesNothing(t *testin
 		t.Fatalf("told twice: %+v, %v", again, err)
 	}
 
-	// Bob's file carries the later stamp, which used to be enough to pass.
-	if _, err := wt.store.Mutate(id, func(tk *ticket.Ticket) error {
-		return tk.Doc().SetScalar(ticket.FieldGoal, "bob's")
-	}); err == nil {
-		t.Fatal("the repeated write went over ada's version")
-	}
-	taken, err := wt.syncer.TakeRefused()
-	if err != nil || len(taken) != 1 {
-		t.Fatalf("TakeRefused: %+v, %v", taken, err)
-	}
-	if kept, err := os.ReadFile(taken[0].Kept); err != nil || !strings.Contains(string(kept), "bob's") {
+	if kept, err := os.ReadFile(got[0].Kept); err != nil || !strings.Contains(string(kept), "bob's") {
 		t.Errorf("bob's version is not kept: %v\n%s", err, kept)
 	}
+	// Bob's file carries the later stamp, and is no base for a write all the same.
 	setGoal(t, wt, id, "bob's")
 	flushSent(t, wt)
 	if now := onRemote(t, remote, id); !strings.Contains(now, "ada's context") || !strings.Contains(now, "bob's") {
@@ -278,7 +269,7 @@ func conflict(t *testing.T, remote string, wt side, id string) refsync.Report {
 }
 
 // The refusal holds for the file, not for the bytes it had when it lost.
-func TestARefusedFileStaysRefusedWhateverIsDoneToItsBytes(t *testing.T) {
+func TestARefusedFileIsNoBaseWhateverIsDoneToItsBytes(t *testing.T) {
 	for name, change := range map[string]func([]byte) []byte{
 		"a line added": func(b []byte) []byte { return append(b, "by hand\n"...) },
 		"CRLF":         func(b []byte) []byte { return []byte(strings.ReplaceAll(string(b), "\n", "\r\n")) },
@@ -300,15 +291,16 @@ func TestARefusedFileStaysRefusedWhateverIsDoneToItsBytes(t *testing.T) {
 			}
 			if _, err := wt.store.Mutate(id, func(tk *ticket.Ticket) error {
 				return tk.Doc().SetScalar(ticket.FieldGoal, "over it")
-			}); err == nil {
-				t.Fatal("the write went over ada's version")
+			}); err != nil {
+				t.Fatal(err)
 			}
-			taken, err := wt.syncer.TakeRefused()
-			if err != nil || len(taken) != 1 {
-				t.Fatalf("taken: %+v, %v", taken, err)
+			flushSent(t, wt)
+			hasAdas(t, remote, id)
+			if name == "a line added" && !kept(t, wt.syncer.Box, id, "by hand") {
+				t.Error("what was added by hand is not kept")
 			}
-			if kept, err := os.ReadFile(taken[0].Kept); err != nil || string(kept) != string(want) {
-				t.Errorf("what was in the file is not kept: %v", err)
+			if !kept(t, wt.syncer.Box, id, "bob's second") {
+				t.Error("the version that lost is not kept")
 			}
 		})
 	}
@@ -402,7 +394,7 @@ func TestARefusedWriteDoesNotBringARemovedTicketBackUnasked(t *testing.T) {
 }
 
 // A refused file whose stamp is missing cannot be compared by time.
-func TestARefusedFileWithoutAStampIsStillRefused(t *testing.T) {
+func TestARefusedFileWithoutAStampIsStillNoBase(t *testing.T) {
 	_, wt, id, remote := twoTrees(t)
 	conflict(t, remote, wt, id)
 	f, err := wt.store.Load(id)
@@ -424,9 +416,11 @@ func TestARefusedFileWithoutAStampIsStillRefused(t *testing.T) {
 	}
 	if _, err := wt.store.Mutate(id, func(tk *ticket.Ticket) error {
 		return tk.Doc().SetScalar(ticket.FieldGoal, "over it")
-	}); err == nil {
-		t.Fatal("the write went over ada's version")
+	}); err != nil {
+		t.Fatal(err)
 	}
+	flushSent(t, wt)
+	hasAdas(t, remote, id)
 }
 
 // The refusal ends with the file that lost: once the file holds the ref's

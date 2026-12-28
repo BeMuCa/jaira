@@ -227,7 +227,7 @@ func boardName(t *ticket.Ticket) string {
 
 // boardPlace is where a ticket the board lists lies.
 func boardPlace(t *ticket.Ticket) link.Place {
-	if t.ReadOnly {
+	if t.RefOnly {
 		return link.PlaceRef
 	}
 	return link.PlaceBoard
@@ -274,7 +274,7 @@ func card(t *ticket.Ticket, place link.Place, who *people.List) web.Ticket {
 		ID: t.ID, Handle: ticket.Handle(t.ID), Title: t.Title, Lane: t.Status, Direct: true,
 		Place: string(place), Goal: t.Goal, Tags: t.Tags,
 		Creator: who.Canonical(t.Creator), Assignee: who.Canonical(t.Assignee), UpdatedBy: who.Canonical(t.UpdatedBy),
-		CreatedAt: t.CreatedAt, UpdatedAt: t.UpdatedAt, BehindRef: t.BehindRef,
+		CreatedAt: t.CreatedAt, UpdatedAt: t.UpdatedAt,
 		Board:    boardName(t),
 		Question: strings.TrimSpace(t.Question) != "",
 	}
@@ -318,7 +318,7 @@ func (w *webSource) shown(t *ticket.Ticket, path string) (*ticket.Ticket, string
 		return nil, "", err
 	}
 	for _, x := range oncePerTicket(all) {
-		if x.ID != t.ID || x.ReadOnly || x.BehindRef || x.Path == path {
+		if x.ID != t.ID || x.RefOnly || x.BehindRef || x.Path == path {
 			continue
 		}
 		raw, err := os.ReadFile(x.Path)
@@ -334,7 +334,7 @@ func (w *webSource) shown(t *ticket.Ticket, path string) (*ticket.Ticket, string
 		}
 		path = x.Path
 	}
-	return w.s.Newest(t), path, nil
+	return t, path, nil
 }
 
 // Ticket is one ticket opened on the page, read the way 'jaira show' reads
@@ -355,12 +355,12 @@ func (w *webSource) Ticket(id string) (web.TicketDetail, error) {
 	}
 	place := link.PlaceBoard
 	switch {
-	case t.ReadOnly:
+	case t.RefOnly:
 		place = link.PlaceRef
 	case w.s.FiledAwayIDs()[t.ID] == path:
 		place = link.PlaceOf(path)
 	}
-	d := web.TicketDetail{ID: t.ID, Handle: ticket.Handle(t.ID), Title: t.Title, Lane: t.Status, Place: string(place), Goal: t.Goal, Context: t.Context, BehindRef: t.BehindRef,
+	d := web.TicketDetail{ID: t.ID, Handle: ticket.Handle(t.ID), Title: t.Title, Lane: t.Status, Place: string(place), Goal: t.Goal, Context: t.Context,
 		Assignee: coreidentity.People(w.s.Root).Canonical(t.Assignee)}
 	if place == link.PlaceArchive {
 		d.Rejected = rejection(path, coreidentity.People(w.s.Root))

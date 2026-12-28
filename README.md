@@ -717,7 +717,7 @@ at the board because she felt like it, decides to take it, and pulls. Ada looks
 again and the board tells her. Not a word was exchanged.
 
 A ticket nobody is working lives on its ref and nowhere else. Pulling it is
-what puts it on your disk, and that pull is a compare-and-swap, so exactly one
+what makes it yours and puts it on your disk, and that pull is a compare-and-swap, so exactly one
 person can be holding it:
 
 ```mermaid
@@ -744,11 +744,11 @@ sequenceDiagram
     Note over B: assignee cleared, file removed:<br/>anybody can pull it again
 ```
 
-Reading the board needs no pull: `jaira list`, `jaira next` and `jaira show`
-include tickets that are still on their refs and mark them `[pull it]`. Every
-write refuses them with exit 3 and says which command changes that — a ticket
-you have not pulled is one you are not holding, and half-writing it is the one
-thing this rules out.
+Reading and changing a ticket needs no pull: `jaira list` and `jaira show` give
+the newest state from any checkout, and `jaira note`, `set`, `dod`, `claim` and
+`move` write it onto the ref, with a file here or without one. An older file
+here is brought up to the ref by the write; a line only that file had is kept
+aside first, and the command says where. Pulling is for taking a ticket over.
 
 **What each step buys**
 

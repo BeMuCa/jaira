@@ -174,7 +174,6 @@ func followsAcrossBoards(s *ticket.Store, t *ticket.Ticket, chosen bool) string 
 	if err != nil {
 		return ""
 	}
-	src = s.Newest(src)
 	there := lane.BoardOf(src)
 	if there == board {
 		return ""
@@ -310,7 +309,7 @@ follows is on another one.`,
 					strings.Join(added, ", "))
 			}
 			if onRefOnly {
-				fmt.Fprintf(cmd.OutOrStdout(), "On its ref, not on your disk: whoever works it runs 'jaira pull %s'\n", ticket.Handle(t.ID))
+				fmt.Fprintf(cmd.OutOrStdout(), "On its ref, no file here: every command works on it, 'jaira pull %s' takes it over\n", ticket.Handle(t.ID))
 			} else if why != nil {
 				// The other mode says so too. Silence here is what cost an hour:
 				// the board had quietly stopped carrying tickets on refs and the
@@ -668,17 +667,6 @@ func printTable(w io.Writer, ts []*ticket.Ticket, env gate.Env) {
 					flags += " [" + w + "]"
 				}
 			}
-			// On its ref and not on this disk: it can be read and it cannot be
-			// written, so the row says which command changes that rather than
-			// letting the next write fail to explain it.
-			if t.ReadOnly {
-				flags += " [pull it]"
-			}
-			// The file here is older than its ref: the row shows the ref's
-			// state, and a write is refused until the file is pulled up.
-			if t.BehindRef {
-				flags += " [behind ref: pull it]"
-			}
 			fmt.Fprintf(w, "  %-10s %-52s %s%s\n", ticket.Handle(t.ID), truncate(t.Title, 52), shownName(t.Assignee), flags)
 		}
 	}
@@ -721,11 +709,6 @@ there are as notes_total.`,
 			t, path, err := s.LoadAnywhere(args[0])
 			if err != nil {
 				return err
-			}
-			// On the board, the newest state: a file older than its ref shows
-			// what the ref says, marked, the way list and the board do.
-			if filedAway(t, path) == "" {
-				t = s.Newest(t)
 			}
 			env, err := envFor(s, t)
 			if err != nil {
@@ -832,9 +815,6 @@ func printDetail(w io.Writer, t *ticket.Ticket, env gate.Env, notesLast int, kid
 	// Only a ticket off today's board says so: row() skips the empty value.
 	row("board", t.Board)
 	row("lane", t.Status)
-	if t.BehindRef {
-		row("behind", "the file here is older than its ref; this is the ref's state — run 'jaira pull "+ticket.Handle(t.ID)+"' before writing")
-	}
 	assignee := shownName(t.Assignee)
 	if from := peopleList().Handed(t.AssignedBy, t.Assignee); from != "" {
 		assignee = from
@@ -1586,7 +1566,7 @@ func ticketJSONAs(t *ticket.Ticket, lanes *lane.Set, name func(string) string) m
 		"status":             t.Status,
 		"status_known":       known,
 		"ready":              gate.Ready(t),
-		"on-ref-only":        t.ReadOnly,
+		"on-ref-only":        t.RefOnly,
 		"behind-ref":         t.BehindRef,
 		"creator":            name(t.Creator),
 		"assignee":           name(t.Assignee),
