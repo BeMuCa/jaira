@@ -30,7 +30,8 @@
 
   async function load() {
     try {
-      form = await fetchForm();
+      // Only its people are read, and those are the same on every board.
+      form = await fetchForm('default');
       await writer.look(form);
       unread = '';
     } catch (e) { unread = (e as Error).message; }
