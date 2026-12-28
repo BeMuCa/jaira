@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T10:53:28Z
-updated-at: 2026-12-28T12:24:00Z
+updated-at: 2026-12-28T12:26:52Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -80,3 +80,4 @@ review-gaps: "README names queues/ now, nothing pointed to it; removed before th
 - **2026-12-28 12:23 · Berk** — bughunt: change: bench/harness/cell.sh:19 - class: a limit per ticket is counted over the whole run; README section 2 says at most four pushes per ticket, but the check is 4 x ticket number against all pushes so far; example: ticket 5 gets up to 20 when tickets 1 to 4 needed none. Confirmed: ran the expression with i=5
 - **2026-12-28 12:23 · Berk** — bughunt: change: bench/harness/judge.py:44 - class: grades of a judge are checked for being numbers, not for their range 0 to 10; example: F1 = 95 is accepted, stored and counted by report.py. Confirmed: read
 - **2026-12-28 12:24 · Berk** — bughunt: change: bench/harness/hidden.sh:10 - class: an outer time limit that does not end the box; timeout sends TERM, unshare and the first process in its own process namespace ignore it, so "timeout 1800" waits until the box ends by itself. Confirmed: ran timeout 3 testbox.sh <dir> sleep 25: rc 124 after 25 s
+- **2026-12-28 12:26 · Berk** — bughunt: change: blocker: bench/harness/inner/hidden.py:19-21 with bench/hidden/_lib/bench.py main() - class: when the check files are cut off after 700 s, only the checks that ran are in the result, and collect.py:108 and report.py:21 take their number as the total, so a solution that hangs is graded on a part of the checks and gets too many points; hidden.json, summary.json and RESULTS.md do not say that checks are missing. Example: the SD2 reference with a deadlock in Desk.Return gives 42 of 65 (65 %, 25.8 of 40 points) although the set has 234 checks; 169 were never run. Confirmed: ran harness/hidden.sh on that code with the real SD2 checks ("TIMEOUT" in hidden.log, 65 entries in hidden.json); the unchanged reference needs 129 s and gives 234 of 234
