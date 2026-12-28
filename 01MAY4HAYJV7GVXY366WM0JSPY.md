@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T10:53:28Z
-updated-at: 2026-12-28T11:52:26Z
+updated-at: 2026-12-28T12:23:33Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -68,3 +68,4 @@ review-gaps: "README names queues/ now, nothing pointed to it; removed before th
 - **2026-12-28 11:52 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-28 11:52 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-28 11:52 · Berk** — waiting: bug hunt (background agent) since 12:52
+- **2026-12-28 12:23 · Berk** — bughunt: change: blocker: bench/harness/sandbox.sh:20 - class: the login folder is mounted writable and only the entries that exist in it at the start are covered, so everything a run creates there lands in the real folder of the user; example: BENCH_CLAUDE_HOME (or ~/.claude) that holds only the login, no projects/ and no skills/, which README section 4 suggests ("only the login is used"): the transcripts go to the real projects/, prepare.sh with a board installs the jaira roles into the real skills/, a CLAUDE.md the agent writes stays there and is seen by later runs, and the run is reported with 0 tokens because collect.py and lanes.py find no transcript; confirmed: ran harness/prepare.sh, cell.sh and collect.py with a stand-in for claude and a folder with only .credentials.json: "tok 0", claude-projects empty, transcript and jaira roles in the login folder
