@@ -20,6 +20,11 @@ type headerCache struct {
 	mu        sync.Mutex
 	m         map[string]*cacheEntry
 	fileReads int64 // files actually read, for tests
+
+	// common is CommonGitDir's answer: a board needs it on every listing, and
+	// each asking is a git process.
+	commonOnce sync.Once
+	common     string
 }
 
 type cacheEntry struct {

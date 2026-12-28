@@ -122,7 +122,7 @@ mixes committed content with scratch state.
   `review-round:`, the round it judged.
   - Use case: tell a current review verdict from one an earlier round left
     behind.
-- **Live board.** An open board shows a changed ticket within 2 seconds, without
+- **Live board.** An open board shows a changed ticket within a second, without
   a reload.
   - Use case: keep the board open on a second screen and watch agents move
     cards.

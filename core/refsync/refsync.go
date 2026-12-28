@@ -2777,13 +2777,19 @@ func HeldByWarning(handle, heldBy string) string {
 // showing the whole board once an unworked ticket lives only on its ref. They
 // all read through the store, so none of them has to know that refs exist.
 func (y *Syncer) Extra(have map[string]bool) ([]*ticket.Ticket, error) {
-	if y == nil || y.Usable() != nil {
-		return nil, nil
-	}
-	hashes, _, err := y.Repo.NewestHashes()
+	r, err := y.ReadRefs()
 	if err != nil {
 		return nil, err
 	}
+	return r.Extra(have)
+}
+
+// Extra is Syncer.Extra as of this reading.
+func (r *Refs) Extra(have map[string]bool) ([]*ticket.Ticket, error) {
+	if r == nil || r.of == nil {
+		return nil, nil
+	}
+	y, hashes := r.y, r.newest()
 	// Read from the filenames, never through Store.Load: Load falls back to
 	// this very function for a ticket with no file, and asking it here would
 	// recurse.
@@ -2843,23 +2849,25 @@ func (y *Syncer) Extra(have map[string]bool) ([]*ticket.Ticket, error) {
 // carries when the ref is ahead of the file — "ahead" exactly as pull and
 // CheckFresh judge it (isStale). It satisfies ticket.AheadSource.
 //
-// It runs on the board's two-second refresh, so it costs one 'git
-// for-each-ref' and reads only refs whose hash it has not decoded before,
-// sharing Extra's cache: a hash is a content address.
+// It costs one 'git for-each-ref' and reads only refs whose hash it has not
+// decoded before, sharing Extra's cache: a hash is a content address.
 func (y *Syncer) Ahead(files []*ticket.Ticket) map[string]*ticket.Ticket {
-	if y == nil || y.Usable() != nil || len(files) == 0 {
+	if len(files) == 0 {
 		return nil
 	}
-	refs, err := y.Repo.States()
+	r, err := y.ReadRefs()
 	if err != nil {
 		return nil
 	}
-	hashes := map[string]string{}
-	for id, l := range refs {
-		if sha := l.Newest(); sha != "" {
-			hashes[id] = sha
-		}
+	return r.Ahead(files)
+}
+
+// Ahead is Syncer.Ahead as of this reading.
+func (r *Refs) Ahead(files []*ticket.Ticket) map[string]*ticket.Ticket {
+	if r == nil || r.of == nil || len(files) == 0 {
+		return nil
 	}
+	y, refs, hashes := r.y, r.of, r.newest()
 	y.extraMu.Lock()
 	defer y.extraMu.Unlock()
 	if y.extraCache == nil {

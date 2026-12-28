@@ -1237,11 +1237,21 @@ func (s *Store) RepoStateDir() string {
 	if !ok {
 		return home
 	}
-	common := CommonGitDir(s.Root)
+	common := s.CommonGitDir()
 	if common == "" {
 		return s.stateDir()
 	}
 	return filepath.Join(home, "repo", stateKey(common))
+}
+
+// CommonGitDir is CommonGitDir for this store's root, asked of git once when
+// EnableCache was called.
+func (s *Store) CommonGitDir() string {
+	if s.cache == nil {
+		return CommonGitDir(s.Root)
+	}
+	s.cache.commonOnce.Do(func() { s.cache.common = CommonGitDir(s.Root) })
+	return s.cache.common
 }
 
 // CommonGitDir is the .git directory every working tree of one clone shares, as
@@ -1358,7 +1368,12 @@ func (s *Store) Paths() ([]string, error) {
 
 // List loads every ticket, reading only as much of each file as the frontmatter
 // requires.
-func (s *Store) List() ([]*Ticket, error) {
+func (s *Store) List() ([]*Ticket, error) { return s.ListFrom(s.Source) }
+
+// ListFrom is List with src in place of Source: the board lists from a state of
+// the refs it has read already, while a write in the same process still asks
+// Source for the newest one.
+func (s *Store) ListFrom(src TicketSource) ([]*Ticket, error) {
 	paths, err := s.Paths()
 	if err != nil {
 		return nil, err
@@ -1383,7 +1398,7 @@ func (s *Store) List() ([]*Ticket, error) {
 	dupes, leftovers := s.offBoardDuplicates(out)
 	problems = append(problems, dupes...)
 	out = slices.DeleteFunc(out, func(t *Ticket) bool { return leftovers[t.Path] })
-	s.newest(out)
+	newest(src, out)
 	// And then whatever the board can see without having a file for it. Added
 	// here rather than by each caller: list, next, the board and the task
 	// mirror all read through this one function, and a caller that forgot would
@@ -1392,7 +1407,7 @@ func (s *Store) List() ([]*Ticket, error) {
 	for _, t := range out {
 		have[t.ID] = true
 	}
-	out = append(out, s.extra(have)...)
+	out = append(out, extra(src, have)...)
 	// A rejected ticket is off every board, wherever its bytes are. One
 	// rejected while it lived only on its ref stays there, rejection and all:
 	// no branch carries its file to an archive. A file here that carries a
@@ -1722,11 +1737,11 @@ func hasClosingDelim(b []byte) bool {
 }
 
 // extra asks the source for tickets with no file here, skipping the ids given.
-func (s *Store) extra(have map[string]bool) []*Ticket {
-	if s.Source == nil {
+func extra(src TicketSource, have map[string]bool) []*Ticket {
+	if src == nil {
 		return nil
 	}
-	out, err := s.Source.Extra(have)
+	out, err := src.Extra(have)
 	if err != nil {
 		return nil
 	}
@@ -1740,8 +1755,8 @@ func (s *Store) extra(have map[string]bool) []*Ticket {
 // what the ref says, marked BehindRef. A change made in another worktree or by a
 // teammate then shows here at once; the file stays as it is until a write here
 // brings it up.
-func (s *Store) newest(ts []*Ticket) {
-	a, ok := s.Source.(AheadSource)
+func newest(src TicketSource, ts []*Ticket) {
+	a, ok := src.(AheadSource)
 	if !ok {
 		return
 	}
@@ -1770,7 +1785,7 @@ func (s *Store) Load(idOrPrefix string) (*Ticket, error) {
 		return nil, err
 	}
 	ts := []*Ticket{t}
-	s.newest(ts)
+	newest(s.Source, ts)
 	// A copy left behind beside its filed copy stays one, whatever the ref says.
 	if ts[0].BehindRef && s.LeftBehind(t) != nil {
 		return t, nil
@@ -1897,7 +1912,7 @@ func (s *Store) fromSource(idOrPrefix string) (*Ticket, bool) {
 		return nil, false
 	}
 	var match *Ticket
-	for _, t := range s.extra(nil) {
+	for _, t := range extra(s.Source, nil) {
 		switch {
 		case t.ID == want:
 			return t, true
