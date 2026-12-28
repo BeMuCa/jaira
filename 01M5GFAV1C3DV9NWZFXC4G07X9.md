@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T05:32:21Z
+updated-at: 2026-12-28T05:32:24Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -226,3 +226,4 @@ given-back: 0 before round 14
 - **2026-12-28 05:25 · Berk** — hunt report: 2 findings, both change, both edges, no blocker, as notes on 4G07X9; the four findings of the round at 4374bb226 on this change (placeInto, .jaira-named link, publish --force, unclean catalogue path) no longer reproduce | read as a diff since 4374bb226: core/lane/links.go, links_test.go, boardtypes.go, release note | works as before with: repository below a linked directory, linked home, linked ~/.jaira, linked ~/.jaira/lanes and boards, linked .jaira of the repository, no HOME; not checked: real macOS and Windows, case-insensitive file systems, a link swapped in between check and write, the B form in the TUI (read only); tests of core/lane matching Link|Copy|Drift pass
 - **2026-12-28 05:25 · Berk** — bughunt: done at e25234039 - 2 findings (2 change, 0 pre-existing) in 1 module, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/lane/boardshare.go core/lane/boardshare_test.go core/lane/boardtypes.go core/lane/defaultboard.go core/lane/links.go core/lane/links_test.go core/lane/share.go core/release/notes/4G07X9.md docs/COMMANDS.md internal/cli/boards.go internal/cli/boards_test.go internal/tui/lanes.go internal/tui/model.go internal/tui/newboard.go internal/tui/newboard_test.go
 - **2026-12-28 05:32 · Berk** — review: done at e25234039
+- **2026-12-28 05:32 · Berk** — review: blocker: DoD 10 - copyLane, Adopt and RefreshDrift (core/lane/share.go) write a single lane through a link at the target file or directory; ran for lanes add, lanes publish and lanes publish --force, all exit 0. Refuse it by path before writing, with a test, or have a person narrow the item to what is read. Left in review for the coordinator to move
