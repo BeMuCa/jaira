@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T13:12:31Z
-updated-at: 2026-12-28T01:13:32Z
+updated-at: 2026-12-28T01:13:35Z
 updated-by: Berk
 claimed-by: fix-0EJH1J
 claimed-at: 2026-12-28T01:11:36Z
@@ -37,7 +37,7 @@ round: 4
 back-from: signoff
 back-by: person
 back-count: 1
-test-verdict: "pass at 4c727aa8: go build ./..., go vet on touched packages, go test -race -p 1 ./internal/tui ./core/session ./internal/cli ./core/role ./core/shipped all ok; demo board captures in /home/berk/jaira-reports/2026-12-15/0ejh1j/ show the window at 120x35 and 80x24 with a 3-level hierarchy, an old-format session at top level and all three balls"
+test-verdict: "pass at 048e85b5: go build ./..., go vet and gofmt on internal/tui clean; go test -race -count=1 -run 'Agent|Hint|Help' ./internal/tui ok (full suite not run, left to the run before the PR); DoD 7 checked in the tree and in the running binary on the demo board at 120x35 and 80x24: Todo, Implementing, Human Review, Done, and a dash without a ticket; a lane gone from its board shows its id; esc closes. The change writes nothing, so no two-writer check. DoD 6 is left for the person."
 review-verdict: "accept: DoD 1-5 met in the diff and its tests (agents_test.go, checkpoint_parent_test.go, hints_test.go); hierarchy handles missing, gone, self and looping parents; build and vet clean; recorded race run at 4c727aa8 green. Two edges (cross-worktree ticket shown as done, old uncleaned session ids) are not blockers. DoD 6 is the person's."
 review-round: 3
 review-verdict-gaps: |-
