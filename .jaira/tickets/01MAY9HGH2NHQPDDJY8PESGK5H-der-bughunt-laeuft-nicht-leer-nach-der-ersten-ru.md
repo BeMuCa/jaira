@@ -1,7 +1,7 @@
 ---
 id: 01MAY9HGH2NHQPDDJY8PESGK5H
 title: "Der Bughunt laeuft nicht leer: nach der ersten Runde nur noch die Korrektur pruefen"
-status: in-progress
+status: critique
 ready: true
 creator: alex
 assignee: alex
@@ -20,26 +20,35 @@ related:
   - 01MAY8X26VZYCYV52FXF52P4MZ
 commits: []
 created-at: 2026-12-28T12:20:57Z
-updated-at: 2026-12-28T19:54:18Z
+updated-at: 2026-12-28T20:46:01Z
 updated-by: Sascha
 claimed-by: NVV6MG-256857
 claimed-at: 2026-12-28T19:48:06Z
 question: ""
+outcome-what: "Neuer Befehl 'jaira hunt <id>' rechnet aus Notizen und git, welche Lesung faellig ist: erste Jagd ganz, danach nur die Korrektur, nach einem Blocker eine Abschlussjagd ueber alles (bei Rechten und Geheimnissen mit zweitem Jaeger), nach vier Lesungen mit offenem Blocker entscheidet der Teamlead. Das Gate vor signoff verlangt die Abschlussjagd. Lanes und Rollen folgen dem Befehl."
+outcome-why: Bisher begann jede Korrektur eine neue ganze Runde; 127 von 204 Tickets hatten drei oder mehr Jagden.
+outcome-resolves: "Nach dem Beheben der Funde wird nur noch die Korrektur gelesen, dann kommt das Ticket weiter."
+executed-by: opus-5-6 medium
 ---
 
 # Der Bughunt laeuft nicht leer: nach der ersten Runde nur noch die Korrektur pruefen
 
 ## Definition of Done
 
-- [ ] Nach Runde 1 prueft ein frischer Agent nur die Korrektur und das, was sie beruehrt; eine neue Jagd gibt es nur nach einem Blocker oder wenn die Korrektur neue Module beruehrt; Test der Regel
-- [ ] signoff, Abnahme und Teamlead-Rolle nehmen Jagd plus gepruefte Korrektur als Abdeckung des letzten Commits
-- [ ] Eine feste Hoechstzahl an Runden; danach entscheidet der Teamlead, was als bekannte Grenze stehen bleibt
+- [x] Nach Runde 1 prueft ein frischer Agent nur die Korrektur und das, was sie beruehrt; eine neue Jagd gibt es nur nach einem Blocker oder wenn die Korrektur neue Module beruehrt; Test der Regel
+  proof: core/gitrepo/hunt.go HuntPlan; TestHuntPlan (core/gitrepo/huntplan_test.go)
+- [x] signoff, Abnahme und Teamlead-Rolle nehmen Jagd plus gepruefte Korrektur als Abdeckung des letzten Commits
+  proof: jaira-role-signoff, jaira-role-acceptance, jaira-teamlead SKILL.md ('fix check', closing_due); core/gate/gate.go CodeNeedsClosing, TestSignoffNeedsHuntOnHEAD
+- [x] Eine feste Hoechstzahl an Runden; danach entscheidet der Teamlead, was als bekannte Grenze stehen bleibt
+  proof: core/gitrepo/hunt.go MaxHuntReads=4, ReadLimit; TestHuntPlan 'the fourth reading finds a blocker'; testing-Lane 'The limit', jaira-teamlead 'The limit is yours to decide'
 - [x] An mindestens 10 alten Tickets gezaehlt, welche echten Blocker die spaeteren Runden fanden und ob der neue Weg sie auch faende; Ergebnis als Notiz
   proof: Notiz 'Zaehlung (DoD 4)' auf ESGK5H: 204 Tickets gezaehlt, 12 einzeln angesehen
-- [ ] core/shipped/shipped.sha256 stimmt; core/release/notes/<ID>.md
+- [x] core/shipped/shipped.sha256 stimmt; core/release/notes/<ID>.md
+  proof: core/shipped/shipped.sha256 und core/shipped/lanes: scripts/shipped-history.sh --check gruen, go test core/shipped core/lane core/role gruen; core/release/notes/ESGK5H.md
 - [x] Alex hat den Weg am 2026-12-28 bestaetigt; vor dem Umstellen zeigt die Zaehlung an 10 alten Tickets, dass kein ernster Blocker verloren ginge (decision Alex 2026-12-28)
   proof: Notizen Zaehlung, Probe 2 und Probe 3 auf ESGK5H: beide spaet gefundenen Blocker der Probe werden gefunden; decision (teamlead 2026-12-28) Option 2
-- [~] Gab es Blocker, liest vor signoff EIN frischer Jaeger die ganze Aenderung einmal; vorher finden zwei Jaeger an den alten Staenden von SA3BER und MXTWXJ die spaet gefundenen Blocker (decision teamlead 2026-12-28)
+- [x] Gab es Blocker, liest vor signoff EIN frischer Jaeger die ganze Aenderung einmal; vorher finden zwei Jaeger an den alten Staenden von SA3BER und MXTWXJ die spaet gefundenen Blocker (decision teamlead 2026-12-28)
+  proof: Notizen Probe 2 (MXTWXJ) und Probe 3 (SA3BER): beide gefunden; HuntPlan ReadClosing, TestHuntPlan 'a blocker: the correction, then the whole change once'
 
 ## Options
 
@@ -91,3 +100,6 @@ Der Jaeger fuer Rechte und Geheimnisse gehoert zur Abschlussjagd; ob die Aenderu
 - **2026-12-28 18:07 · Sascha** — Teamlead 2026-12-28: der haengende Worker ist geschlossen. Seine Arbeit liegt ohne Commit im Worktree jaira-esgk5h (Befehl 'jaira hunt', core/gitrepo/hunt.go, huntplan_test.go, Lane- und Rollentexte); Entwurf in den Notizen von 12:43 und 12:46. Der naechste Worker liest zuerst 'git diff' dort und baut weiter. Der Fund zu den Schluesseln ist mit FKB2JE in 0.8.5 erledigt, nicht noch einmal anfassen.
 - **2026-12-28 19:53 · Sascha** — Weitergebaut (Worker 2): Test fuer 'jaira hunt' (internal/cli/hunt_test.go), Gate-Faelle fuer needs_closing_hunt, Release Notes. Bleibt wie vorher (HuntCoverage, von einem Test so festgelegt): eine neue, nach der Jagd committete Datei macht die Abdeckung im Gate nicht 'fail'; 'jaira hunt' nennt sie aber als zu lesen, und die testing-Lane verlangt 'nothing'.
 - **2026-12-28 19:54 · Sascha** — waiting: go test core/gate, core/gitrepo, internal/cli (eigene Laeufe, Rechner voll belegt) since 19:54
+- **2026-12-28 19:59 · Sascha** — waiting: Tests core/lane, core/shipped, core/role, core/gate, core/move, core/gitrepo, internal/cli und shipped-history --check (eigene Laeufe) since 19:59
+- **2026-12-28 20:09 · Sascha** — core/role lief in das 10-Minuten-Limit von go test (Last ueber 20), kein Test ist gefallen; neu in zwei Haelften mit 30 min. waiting: diese Tests since 20:09
+- **2026-12-28 20:46 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)

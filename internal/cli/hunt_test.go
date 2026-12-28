@@ -20,8 +20,6 @@ func TestHuntShowsTheChangeAndNotTheTicket(t *testing.T) {
 			t.Fatalf("git %v: %v\n%s", args, err, out)
 		}
 	}
-	run("add", ".jaira")
-	run("commit", "-q", "-m", "chore: board")
 	out, err := runCLI(t, dir, "create", "SECRETTITLE", "--goal", "SECRETGOAL", "--context", "SECRETCONTEXT", "--dod", "SECRETDOD", "--json")
 	if err != nil {
 		t.Fatalf("create: %v\n%s", err, out)
@@ -33,6 +31,8 @@ func TestHuntShowsTheChangeAndNotTheTicket(t *testing.T) {
 		t.Fatalf("%v\n%s", err, out)
 	}
 	h := made.ID[len(made.ID)-6:]
+	run("add", ".jaira") // the lanes the first create wrote
+	run("commit", "-q", "-m", "chore: board")
 	if out, err := runCLI(t, dir, "note", h, "SECRETNOTE"); err != nil {
 		t.Fatalf("note: %v\n%s", err, out)
 	}

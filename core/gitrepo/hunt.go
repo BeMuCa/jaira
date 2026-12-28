@@ -14,11 +14,10 @@ import (
 // says about the code now. A chat handed four notes cannot work that out: the
 // hunt's note has scrolled out of them by the time a ticket waits for a
 // person, and a merge from master moves HEAD past the hunt's commit without
-// changing anything it read. State is one of:
-//
-// The newest line may be a first hunt, the check of a correction or a closing
-// hunt: each lists every file of the change, so a hunt and the checked
-// corrections after it cover the last commit together.
+// changing anything it read. The newest line may be a first hunt, the check of
+// a correction or a closing hunt: each lists every file of the change, so a hunt
+// and the checked corrections after it cover the last commit together. State is
+// one of:
 //
 //   - ok: nothing the ticket committed since touched the files it read
 //   - fail: a commit of the ticket since then did, or this checkout does not
