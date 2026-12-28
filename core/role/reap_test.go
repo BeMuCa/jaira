@@ -2,13 +2,16 @@ package role
 
 import (
 	"bufio"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 )
 
 // reapRig is a repository with one ticket's worktree, opened the way a
@@ -378,6 +381,133 @@ func TestReapRunsOneAtATime(t *testing.T) {
 	out = r.run(t, r.repo, "reap.sh")
 	if _, err := os.Stat(r.wt); !os.IsNotExist(err) {
 		t.Errorf("the lock outlived its holder (%v):\n%s", err, out)
+	}
+}
+
+// However a run ends, the lock is free once it is gone, though a program it
+// started lives on. bash 3.2, which macOS ships, hands a saved copy of the
+// lock's fd to every child; a newer one only to a $(...) that a terminated run
+// leaves behind.
+func TestReapLetsGoOfItsLockHoweverItEnds(t *testing.T) {
+	t.Parallel()
+	if _, err := exec.LookPath("perl"); err != nil {
+		t.Skipf("no perl to try the lock with: %v", err)
+	}
+	for _, c := range []struct {
+		name, env string
+		signal    os.Signal // the program does not come back, and the run gets this
+		code      int
+	}{
+		{name: "done"},
+		{name: "error", env: "JAIRA_TEARDOWN_TIMEOUT=x", code: 2},
+		{name: "terminated", signal: syscall.SIGTERM, code: 143},
+		{name: "killed", signal: syscall.SIGKILL, code: -1},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			r := newReapRig(t)
+			r.mergedAt(t, r.git(t, r.repo, "rev-parse", "feat/ab12cd"))
+			r.write(t, r.shown, `{"status":"done"}`)
+			bin := filepath.Join(filepath.Dir(r.closed), "bin")
+			// herdr, the first program a run asks, leaves another one behind.
+			// Where it is to hang, gh does, inside the $(...) around 'pr list'.
+			dir := t.TempDir()
+			pid := filepath.Join(dir, "pid")
+			name, when, then := "herdr", "tab list", ""
+			if c.signal != nil {
+				name, when, then = "gh", "pr list", "wait"
+			}
+			stub := filepath.Join(dir, name)
+			r.write(t, stub, `#!/usr/bin/env bash
+if [ "$1 $2" = "`+when+`" ] && [ ! -e "`+pid+`" ]; then
+  sleep 300 </dev/null >/dev/null 2>&1 &
+  echo $! > "`+pid+`.new"; mv "`+pid+`.new" "`+pid+`"
+  `+then+`
+fi
+exec "`+filepath.Join(bin, name)+`" "$@"
+`)
+			if err := os.Chmod(stub, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			cmd := exec.Command(r.bash, filepath.Join(r.scripts, "reap.sh"))
+			cmd.Dir = r.repo
+			cmd.Env = append(r.env, "PATH="+dir+string(os.PathListSeparator)+pathOf(r.env))
+			if name == "herdr" {
+				cmd.Env = append(cmd.Env, "HERDR_BIN_PATH="+stub)
+			}
+			if c.env != "" {
+				cmd.Env = append(cmd.Env, c.env)
+			}
+			// Its end is the end of every shell of the run: waited for below,
+			// so that nothing works on in directories that are being removed.
+			out, w, err := os.Pipe()
+			if err != nil {
+				t.Fatal(err)
+			}
+			cmd.Stdout = w
+			if err := cmd.Start(); err != nil {
+				t.Fatal(err)
+			}
+			_ = w.Close()
+			silent := make(chan struct{})
+			go func() { _, _ = io.Copy(io.Discard, out); close(silent) }()
+			ended := make(chan struct{})
+			go func() { _ = cmd.Wait(); close(ended) }()
+			t.Cleanup(func() {
+				_ = cmd.Process.Kill()
+				<-ended
+				if b, err := os.ReadFile(pid); err == nil {
+					_ = exec.Command("kill", strings.TrimSpace(string(b))).Run()
+				}
+				<-silent
+				_ = out.Close()
+			})
+			if c.signal != nil {
+				for i := 0; ; i++ {
+					if _, err := os.Stat(pid); err == nil {
+						break
+					}
+					if i > 1200 {
+						t.Fatal("reap.sh never asked for the pull request")
+					}
+					time.Sleep(100 * time.Millisecond)
+				}
+				_ = cmd.Process.Signal(c.signal)
+			}
+			<-ended
+			if got := cmd.ProcessState.ExitCode(); got != c.code {
+				t.Errorf("exit %d, want %d", got, c.code)
+			}
+			// Without the lock no part of the run may work on. Only a KILL
+			// cannot be passed on; reap.sh looks for that itself.
+			if c.signal != syscall.SIGKILL {
+				select {
+				case <-silent:
+				case <-time.After(30 * time.Second):
+					t.Error("reap.sh is gone and a part of it works on without the lock")
+				}
+			}
+			b, err := os.ReadFile(pid)
+			if err != nil {
+				t.Fatalf("nothing outlived the run: %v", err)
+			}
+			if err := exec.Command("kill", "-0", strings.TrimSpace(string(b))).Run(); err != nil {
+				t.Fatalf("the program that should outlive the run is gone: %v", err)
+			}
+			lock := filepath.Join(r.repo, ".git", "jaira", "reap.lock")
+			if out, err := exec.Command("perl", "-MFcntl=:flock", "-e",
+				`open(my $f, ">>", $ARGV[0]) or die; flock($f, LOCK_EX | LOCK_NB) or die "held\n"`, lock).CombinedOutput(); err != nil {
+				t.Errorf("reap.sh is gone and its lock is not free: %v %s", err, out)
+			}
+			if c.signal != nil {
+				// gh answers now that the ticket is merged: too late.
+				_ = exec.Command("kill", strings.TrimSpace(string(b))).Run()
+				<-silent
+				if _, err := os.Stat(r.wt); err != nil || r.closedTabs() != "" {
+					t.Errorf("cleared away without the lock: closed %q, worktree %v", r.closedTabs(), err)
+				}
+			}
+		})
 	}
 }
 
