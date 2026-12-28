@@ -20,7 +20,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:30Z
-updated-at: 2026-12-28T00:21:39Z
+updated-at: 2026-12-28T00:21:51Z
 updated-by: Berk
 claimed-by: ZX93X2-worker
 claimed-at: 2026-12-27T23:48:38Z
@@ -86,3 +86,4 @@ review-gaps: "none left: the reading of the recent authors in the TUI went with 
 - **2026-12-28 00:21 · Berk** — bughunt: change: core/inbox/mailbox.go:33 (MailboxLater), internal/cli/fetch.go:131, internal/cli/mailbox.go:67 - class: 'the first fetch that can' creates the mailbox only where PublishKey is called, which is the board, 'jaira inbox' and the worker commands for another computer ('jaira msg' does it itself); example: a yes given offline, then online 'jaira fetch', 'jaira list' and 'jaira mailbox': still pending, and 'jaira mailbox' has just fetched and repeats the sentence; 'jaira inbox' creates it; ran: throwaway board
 - **2026-12-28 00:21 · Berk** — bughunt: change: internal/cli/mailbox.go:114 with core/inbox/mailbox.go:85 - class: ErrNoGitRepo wraps ErrNoRepo, so a check for ErrNoRepo alone takes 'no git repository' for 'no remote yet'; example: 'jaira init' at a terminal in a directory without git offers a mailbox (the comment there says it returns), and yes, like 'jaira mailbox on', answers with exit 0 that it comes with the first fetch, which cannot happen there; ran: script -qec 'jaira init' in a directory without git
 - **2026-12-28 00:21 · Berk** — bughunt: change: internal/tui/inbox.go:388 - class: mailboxBusy is one flag for all boards and switchBoard does not clear it; example: o on board A with a slow remote, switch to board B, o there does nothing and says nothing until A has answered; read
+- **2026-12-28 00:21 · Berk** — hunt report: 6 findings, all change, 2 of them blockers, 0 pre-existing, as notes here | read whole: core/inbox mailbox.go, trust.go, box.go, control.go, chat.go, core/people people.go and store.go, internal/cli mailbox, msg, inbox, name, people, home, board, workers_remote, internal/tui/inbox.go; in part, around the change and its callers: refsync.go, tickets.go (init), tui/model.go, view.go, refs.go, root.go, the rest of core/inbox, core/identity, core/gitref; test files and docs not hunted, except mailbox_test.go of internal/cli | not confirmed: a mailbox switched off between the two fetches of one Send (publishKey returns no error and Send goes on), read only, not run. No Go tests were run. The hunter saw the ticket's story before reading the skill, so the eyes were not fully fresh
