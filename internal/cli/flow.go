@@ -294,7 +294,7 @@ one the real move would have returned.`,
 					out["filed_on_entry"] = true
 				}
 				if len(res.NewHandovers) > 0 {
-					out["new_handovers"] = handoversJSON(res.NewHandovers, time.Time{})
+					out["new_handovers"] = handoversJSON(res.NewHandovers, nil)
 				}
 				if len(res.Kept) > 0 {
 					out["kept"] = res.Kept
@@ -912,7 +912,7 @@ func showForLane(cmd *cobra.Command, s *ticket.Store, env gate.Env, t *ticket.Ti
 		if len(handovers) > 0 {
 			fresh := 0
 			for _, h := range handovers {
-				if h.IsNew(seen) {
+				if !seen[h.ID] {
 					fresh++
 				}
 			}
@@ -1028,7 +1028,7 @@ func showForLane(cmd *cobra.Command, s *ticket.Store, env gate.Env, t *ticket.Ti
 		fmt.Fprintf(w, "## Handovers\n\n")
 		for _, h := range handovers {
 			mark := ""
-			if h.IsNew(seen) {
+			if !seen[h.ID] {
 				mark = " (new since this lane started)"
 			}
 			fmt.Fprintf(w, "- from %s%s (%s, %s)%s: %s\n", h.From, unverified(h), h.By, h.At.Format("2006-01-02 15:04"), mark, h.Text)
@@ -1109,13 +1109,13 @@ func unverified(h ticket.Handover) string {
 }
 
 // handoversJSON is the shape a handover has in every payload: the lane
-// input's, against the ticket's stamp, and a move's, whose handovers are all
-// new — the zero seen says so.
-func handoversJSON(hs []ticket.Handover, seen time.Time) []map[string]any {
+// input's, against the ticket's handovers-seen, and a move's, whose handovers
+// are all new — a nil seen says so.
+func handoversJSON(hs []ticket.Handover, seen map[string]bool) []map[string]any {
 	var list []map[string]any
 	for _, h := range hs {
 		list = append(list, map[string]any{
-			"from": h.From, "known": h.Known, "by": h.By, "at": ticket.FormatTime(h.At), "text": h.Text, "new": h.IsNew(seen),
+			"from": h.From, "known": h.Known, "by": h.By, "at": ticket.FormatTime(h.At), "text": h.Text, "new": !seen[h.ID],
 		})
 	}
 	return list

@@ -2,6 +2,7 @@ package ticket
 
 import (
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -92,4 +93,43 @@ func TestHandoverTextIsOneLineWithoutControlCharacters(t *testing.T) {
 			t.Errorf("%s: %q does not read back as one handover from YA7KW7: %+v", name, out, hs)
 		}
 	}
+}
+
+// What a move had in front of it is seen; everything else is new, whatever
+// its time and even when it says the same again.
+func TestStampHandoversSeenGoesByHandover(t *testing.T) {
+	note := func(at, text string) string {
+		return "- **2026-09-01 " + at + " · alex** — handover from YA7KW7: " + text + "\n"
+	}
+	stamp := func(d *Doc) (texts []string) {
+		t.Helper()
+		hs, err := StampHandoversSeen(d)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, h := range hs {
+			texts = append(texts, h.At.Format("15:04 ")+h.Text)
+		}
+		return texts
+	}
+	is := func(got []string, want ...string) {
+		t.Helper()
+		if !slices.Equal(got, want) {
+			t.Fatalf("new = %q, want %q", got, want)
+		}
+	}
+	// A time is what an earlier build wrote there: all new, no error.
+	d, err := ParseDoc([]byte("---\nid: x\nhandovers-seen: 2027-01-01T00:00:00Z\n---\n\n## Progress\n\n" + note("10:00", "a")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	is(stamp(d), "10:00 a")
+	is(stamp(d))
+	d.SetBody(d.Body() + note("10:00", "a")) // the same words in the same minute
+	is(stamp(d), "10:00 a")
+	d.SetBody(d.Body() + note("10:05", "a")) // and again later
+	is(stamp(d), "10:05 a")
+	d.SetBody(strings.Replace(d.Body(), "## Progress\n\n", "## Progress\n\n"+note("09:00", "older"), 1))
+	is(stamp(d), "09:00 older")
+	is(stamp(d))
 }

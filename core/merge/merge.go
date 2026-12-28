@@ -43,6 +43,8 @@ var listFields = map[string]bool{
 	// list on purpose: a ticket is part of one thing, so there the newer
 	// answer wins like any other scalar.
 	ticket.FieldRelated: true,
+	// Each clone lists what its own moves had in front of them.
+	ticket.FieldHandoversSeen: true,
 }
 
 // proseFields carry human writing. Two different rewrites of the same sentence
@@ -136,9 +138,11 @@ func Merge(base, ours, theirs []byte, lanes *lane.Set) (*Result, error) {
 
 	for _, key := range unionKeys(bd, od, td) {
 		switch {
-		case (listFields[key] || key == ticket.FieldApproved) && !isList(key, bd, od, td):
+		case (listFields[key] || key == ticket.FieldApproved) && key != ticket.FieldHandoversSeen && !isList(key, bd, od, td):
 			// Edited by hand into something else: read as a list it is empty,
-			// and that would take the good side's values away.
+			// and that would take the good side's values away. Not so in
+			// handovers-seen: an earlier build wrote a time there, which says
+			// nothing about ids, and an id lost only shows a handover again.
 			if err := mergeOpaque(key, bd, od, td, res); err != nil {
 				return nil, err
 			}

@@ -93,9 +93,9 @@ type Result struct {
 	// there is nothing to warn about. The move lands regardless — the caller
 	// says it out loud. See untickedDoD.
 	DoDUnticked int
-	// NewHandovers are the handovers written since the ticket last moved —
-	// since it entered the lane it just left. The caller says them out loud:
-	// one that came in mid-lane was never in that lane's input.
+	// NewHandovers are the handovers no earlier move had in front of it. The
+	// caller says them out loud: one that came in mid-lane was never in that
+	// lane's input.
 	NewHandovers []ticket.Handover
 }
 
@@ -225,7 +225,7 @@ func judgeAndMove(s *ticket.Store, env gate.Env, id string, req Request) (*Resul
 			return err
 		}
 		if req.ShowHandovers {
-			hs, err := ticket.StampHandoversSeen(t.Doc(), time.Now())
+			hs, err := ticket.StampHandoversSeen(t.Doc())
 			if err != nil {
 				return err
 			}

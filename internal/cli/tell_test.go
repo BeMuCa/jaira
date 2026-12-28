@@ -386,3 +386,82 @@ func TestHandoverReachesATicketThatIsOnlyOnItsRef(t *testing.T) {
 		t.Errorf("handovers = %+v, want the one told, new, from a known ticket", p.Handovers)
 	}
 }
+
+// Two clones, one receiver on its ref: a handover written in one of them
+// before the other one's move, which had not fetched it, was in front of no
+// move — so it is new, however old its time, and the next move names it. One
+// the move did have stays quiet.
+func TestHandoverThatArrivesAfterAMoveIsNew(t *testing.T) {
+	t.Setenv("JAIRA_USER", "ada")
+	a := cloneWithRemotes(t, "origin")
+	from := ticketIn(t, a, "api")
+	to := jsonCLI(t, a, "create", "ui", "--goal", "g", "--context", "c", "--dod", "d", "--assignee", "ada")["handle"].(string)
+	mustCLI(t, a, "tell", from, "--to", to, "first")
+	flushRefs()
+	b := secondClone(t, a)
+	mustCLI(t, b, "fetch")
+
+	tellAt(t, to, from, "late", time.Now().Add(-time.Hour)) // in b, an hour before the move
+	mustCLI(t, a, "move", to, "--to", "todo")               // has not fetched it
+	flushRefs()
+	mustCLI(t, a, "fetch")
+
+	p := forLaneHandovers(t, a, to)
+	if len(p.Handovers) != 2 || p.HandoversNew != 1 {
+		t.Fatalf("handovers = %+v, %d new; want both and one new", p.Handovers, p.HandoversNew)
+	}
+	for _, h := range p.Handovers {
+		if h.New != (h.Text == "late") {
+			t.Errorf("%q new = %v", h.Text, h.New)
+		}
+	}
+	out, err := runCLI(t, a, "move", to, "--to", "in-progress")
+	if err != nil || !strings.Contains(out, ": late") || strings.Contains(out, ": first") {
+		t.Errorf("the move does not name the late handover alone: %v\n%s", err, out)
+	}
+}
+
+// Two clones move the receiver, one with a handover in front of it that the
+// other never had: after both moves are on the ref neither one is new again.
+func TestTwoClonesMovingOneReceiverKeepBothSeen(t *testing.T) {
+	t.Setenv("JAIRA_USER", "ada")
+	a := cloneWithRemotes(t, "origin")
+	from := ticketIn(t, a, "api")
+	to := jsonCLI(t, a, "create", "ui", "--goal", "g", "--context", "c", "--dod", "d", "--assignee", "ada")["handle"].(string)
+	mustCLI(t, a, "tell", from, "--to", to, "in both")
+	flushRefs()
+	b := secondClone(t, a)
+	mustCLI(t, b, "fetch")
+
+	tellAt(t, to, from, "in b", time.Now().Add(-time.Hour))
+	mustCLI(t, b, "move", to, "--to", "todo")
+	flushRefs()
+	mustCLI(t, a, "set", to, "goal=from a")
+	mustCLI(t, a, "move", to, "--to", "todo")
+	flushRefs()
+	mustCLI(t, a, "fetch")
+
+	p := forLaneHandovers(t, a, to)
+	if len(p.Handovers) != 2 || p.HandoversNew != 0 {
+		t.Fatalf("handovers = %+v, %d new; want both and none new", p.Handovers, p.HandoversNew)
+	}
+	if out, err := runCLI(t, a, "show", to); err != nil || !strings.Contains(out, "from a") {
+		t.Fatalf("a's own writes were set aside instead of merged: %v\n%s", err, out)
+	}
+}
+
+// tellAt writes a handover as jaira tell does, in the clone the last command
+// ran in, with a time of its own, and sends it.
+func tellAt(t *testing.T, to, from, text string, at time.Time) {
+	t.Helper()
+	s, err := openStore()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Mutate(to, func(t *ticket.Ticket) error {
+		return ticket.AppendNote(t.Doc(), ticket.HandoverText(from, text), at, "grace")
+	}); err != nil {
+		t.Fatal(err)
+	}
+	flushRefs()
+}
