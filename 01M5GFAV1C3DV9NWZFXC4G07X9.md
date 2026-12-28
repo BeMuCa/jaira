@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T04:10:54Z
+updated-at: 2026-12-28T04:11:35Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -29,7 +29,7 @@ outcome-why: "Boards could only be made by hand in one repo; Berk wants them han
 outcome-resolves: "DoD 1-9, proofs on the items. Checked: concurrency, error paths, unusual input, permissions; tests named on the items."
 review-summary: "none"
 review-gaps: none
-test-verdict: "pass: at 5d2279a41 gofmt, vet, build (also GOOS=windows) clean; core/lane and internal/wintrap ok; internal/tui Board tests ok at c52ba8a13. Built binary at earlier commits of this round in scratch repos: create --lanes, --type from the catalogue, publish/shared/adopt, refusals, parallel creates (one 0, one 3); B form driven in tmux at 80x24. Full race suite runs before the push."
+test-verdict: "pass: at a73905411 gofmt, vet, build (also GOOS=windows) clean; core/lane, internal/wintrap, internal/tui Board tests ok; internal/cli Board tests ok at 10546262b. New tests red without their fix. Built binary in scratch repos during this round: create --lanes, --type from the catalogue, publish/shared/adopt, refusals (broken lane exit 2), parallel creates (one 0, one 3); B form driven in tmux at 80x24 before the last fixes. Full race suite runs before the push."
 review-verdict: "send-back: DoD 8 - boards create --lanes silently takes the built-in lane where today's own lane file does not load, instead of refusing it by name"
 review-round: 8
 review-check: |-
