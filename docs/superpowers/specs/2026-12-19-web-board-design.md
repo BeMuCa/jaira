@@ -330,7 +330,9 @@ what was read).
     A card with a current file names none: a refused move saves the typed text
     into the file, and its retry would refuse itself. After a 409 that is
     neither a gate refusal nor `elsewhere` the version is read again, so the
-    next press lands on what the board shows then (7BHXAN).
+    next press lands on what the board shows then (7BHXAN). Refusals still on
+    screen when that read finds another version offer no "Move anyway": "Move
+    it" lists the rules anew, and only those can be overridden.
   - **Answer** is one write: `POST tickets/{id}/move {to, from, note,
     answers}`, the note ending `Question was: <question on one line>`. `in-progress` is
     preselected where the board has it (on a parked ticket its parking lane), else no lane and the button is off.

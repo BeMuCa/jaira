@@ -6337,8 +6337,8 @@ async function decidingBoard(t: TestContext) {
     await openPanel(id);
     assert.equal(await panel().getByText('jaira pull').count(), 0);
   };
-  // Another clone writes a note on the ticket and sends it.
-  const teammate = (id: string, note: string, write = ['note', id, note]) => {
+  // Another clone writes text on the ticket, as a note unless told, and sends it.
+  const teammate = (id: string, text: string, write = ['note', id]) => {
     const other = join(root, `other-${++remotes}`);
     // A home of its own, or the server lists the clone as a repository.
     const theirs = { ...env, HOME: `${other}-home`, JAIRA_HOME: join(`${other}-home`, '.jaira') };
@@ -6350,7 +6350,7 @@ async function decidingBoard(t: TestContext) {
     there(bin, 'init');
     there(bin, 'fetch');
     there(bin, 'pull', id);
-    there(bin, ...write);
+    there(bin, ...write, text);
   };
   return { lies, open, teammate, bare };
 }
@@ -6408,6 +6408,38 @@ test('a card on its ref or behind it is dragged, moved, bulk moved and claimed l
   await drag(changed.id, 'backlog');
   await onDisk(changed.id, 'backlog');
   for (const c of [onRef, behind, changed]) c.untouched();
+});
+
+// The refusals on screen are of the ticket before another clone wrote it: no
+// override until the rules of what is there now have been listed.
+for (const bulk of [false, true]) test(`after "changed since" no override before the new rules are listed${bulk ? ', in a bulk move' : ''}`, async (t) => {
+  const b = await decidingBoard(t);
+  const changed = b.lies('ref', `ruled meanwhile ${bulk}`, 'signoff', { open: ['second'] });
+  const other = bulk ? b.lies('ref', 'ruled beside it', 'signoff', { open: ['second'] }) : null;
+  await b.open(changed.id);
+  await page.keyboard.press('Escape');
+  if (other) for (const id of [other.id, changed.id]) await pick(id);
+  await drag(changed.id, 'done');
+  await button('Move anyway').waitFor();
+
+  b.teammate(changed.id, 'added elsewhere', ['dod', changed.id, '--add']);
+  await button('Move anyway').click();
+  await override().click();
+  await dialog().getByText('read it again').waitFor();
+  // The card beside it was not written meanwhile: it is forced as asked.
+  if (other) await onDisk(other.id, 'done');
+  await until(() => button('Move it').isEnabled(), 'Move it never came back');
+  assert.equal(await button('Move anyway').count(), 0);
+  await page.keyboard.press('f');
+  assert.equal(await override().count(), 0);
+  assert.equal(show(changed.id).status, 'signoff');
+
+  await button('Move it').click();
+  await dialog().getByText('added elsewhere').waitFor();
+  await button('Move anyway').click();
+  await override().click();
+  await onDisk(changed.id, 'done');
+  changed.untouched();
 });
 
 for (const place of ['ref', 'behind'] as const) {
@@ -6648,7 +6680,8 @@ test('Accept from the page fetches work that is only on the remote', async (t) =
   await pressAccept();
   const said = panel().getByRole('alert').filter({ hasText: 'push its branch' });
   await said.waitFor();
-  // Pushing the branch and pressing again does it all: no command is named.
+  // Pushing the branch and pressing again does it, and work committed without
+  // the handle is moved by Move anyway: no command is named.
   assert.doesNotMatch(await said.innerText(), /jaira (dod|set|pull|move|claim)|--force/);
   // Another clone commits the work and pushes it; the checkout never fetches.
   const other = join(root, `server-${++remotes}`);
@@ -6723,13 +6756,13 @@ for (const place of ['ref', 'behind'] as const) {
     await b.open(id);
 
     // Another field: the typed one lands.
-    b.teammate(id, '', ['set', id, 'context=theirs']);
+    b.teammate(id, 'context=theirs', ['set', id]);
     await saveBox('Goal', 'mine');
     await until(() => show(id).goal === 'mine' && show(id).context === 'theirs', 'goal beside their context');
 
     // The same field: both texts.
     await b.open(id);
-    b.teammate(id, '', ['set', id, 'goal=their goal']);
+    b.teammate(id, 'goal=their goal', ['set', id]);
     await saveBox('Goal', 'my second goal');
     await panel().getByRole('button', { name: 'Use theirs' }).waitFor();
     assert.equal(await slotBox('Goal').inputValue(), 'my second goal');
@@ -6741,7 +6774,7 @@ for (const place of ['ref', 'behind'] as const) {
     await more('Delete…');
     const typed = asked('Delete').getByRole('textbox');
     await typed.fill(show(id).handle);
-    b.teammate(id, '', ['set', id, 'goal=written under the dialog']);
+    b.teammate(id, 'goal=written under the dialog', ['set', id]);
     await asked('Delete').getByRole('button', { name: 'Delete for good' }).click();
     await asked('Delete').getByRole('alert').waitFor();
     assert.equal(await typed.inputValue(), show(id).handle);

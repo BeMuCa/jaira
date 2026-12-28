@@ -3,3 +3,4 @@
 - ! If a script calls POST tickets/move, send version as a map {ticket id: version} with an entry for every ticket that is only on its ref or older than it, or that ticket is refused with 409.
 - The web board's card badges 'Read-only' and 'Pull' now read 'On ref' and 'Old file'.
 - 'jaira release' and 'jaira reject' now refuse a ticket ref that carries another ticket or none, as 'jaira pull' does.
+- When the web board says a refused card changed since the page read it, press 'Move it' first: 'Move anyway' comes back once the current refusals are listed.

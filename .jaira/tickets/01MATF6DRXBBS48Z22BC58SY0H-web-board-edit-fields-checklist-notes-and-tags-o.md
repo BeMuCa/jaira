@@ -1,7 +1,7 @@
 ---
 id: 01MATF6DRXBBS48Z22BC58SY0H
 title: "Web board: edit fields, checklist, notes and tags of a ticket that is only on its ref, and archive or delete it"
-status: critique
+status: in-progress
 ready: true
 creator: Kinan
 assignee: Kinan
@@ -31,16 +31,16 @@ commits:
   - bb19d69513c486a34bdb9c9970838bb1ade3eafa
   - 16de8a20446615d9a2b29baae0b2d553bff6f691
 created-at: 2026-12-27T00:42:47Z
-updated-at: 2026-12-28T02:20:19Z
+updated-at: 2026-12-28T02:28:14Z
 updated-by: Kinan
-claimed-by: DZQ75T-1833549
-claimed-at: 2026-12-28T01:26:00Z
+claimed-by: DZQ75T-3452569
+claimed-at: 2026-12-28T02:28:07Z
 outcome-what: "The web board edits fields, checklist, notes and tags of a ticket with no current file here, and archives, files away and deletes it, all on its ref. No answer of the page sends the person to jaira pull. Archive, File away and Delete need the version shown. Round 2: Undo keeps the filed copy as a ticket file whenever in doubt (fetch failed, or git tracks the copy), an old file is found by the id inside it, a file that became current is not removed, a filed ticket whose old file stays is reported as filed, and a move held by a receipt names Move anyway."
 outcome-why: "Such a card was read only on the web board, so the person had to go to a terminal for it."
 outcome-resolves: "All 15 DoD items, each with its proof. Critique round 1: all six findings fixed, each with a test that failed first. Checked: concurrency (file read under the ticket lock in FileCopy), error paths (fetch failure, git not answering, old file not removable), unusual input (hand-named file, staged and committed copy), permissions (unchanged). The max_rounds text of finding 6 cannot reach the page, so it is unchanged."
-review-summary: none
-round: 3
-back-from: testing
+review-summary: "internal/cli/web_words.go:78 (CodeNeedsCommits): on a card without a current file the refusal names no step that works when the work is already committed and pushed without the handle; add pageForce there for at.onRef, as CodeNeedsReceipt has it"
+round: 4
+back-from: critique
 back-by: lane
 back-count: 1
 review-gaps: "Removed: edit.Patch, ItemEdit.IfVersion and three unused parts of edit.Assign (ifVersion, nil was, two results), all without a caller since the page writes through edit.Write. Folded: the fetch preamble and the refused-push block of Remove and Rewrite (fetchUnqueued, pushRefused), the 'still referenced' refusal of Delete and DeleteAnywhere (unreferenced), the symlink removal of Store.Delete and dropOld (ticket.RemoveFile), test helpers in web_ref_file_test.go and web_ref_edit_test.go. DropCopy asks git before it fetches, so Undo of a committed copy needs no network. Comment of TestWebRestoreAfterArchive moved back to it. Left: Reject's own preamble (one plain fetch, other results), the .jaira search in FileCopy (the logbook can lie in another worktree than Store.Root), the double lane check in Set, Checklist, AddItems and Tag (keeps which refusal comes first), both rejection checks before an Undo, the equal rows in places.json."
@@ -177,3 +177,13 @@ Red and not from this ticket: core/ticket TestDecodeParsesOnceAndMatchesBefore. 
 Not run: npm test and e2e (no page change).
 - **2026-12-28 01:26 · Kinan** — Lane in-progress again: the base moved (feat/web-board with 2YEXWV and B39BDQ, via 609b5d69a from feat/7bhxan) and needs a code change here: merge, and refusal texts that name the panel instead of 'jaira pull' where the panel now edits the checklist. Ticket goes back from testing.
 - **2026-12-28 02:20 · Kinan** — Merged 609b5d69a. Refusal texts of a card without a current file are those of any card: every step they name is one the panel takes (TestWebRefusalPanelStepsWork, real requests, ref and behind). No pull is named; dropped pageAt.theirs, the writesFile prefix and TestWebRefusalPullStepsWork. 'jaira set commits=' stays hidden without a current file (push and press again does it). StepNotChosen now says 'under Edit body': the panel has no option tickbox. Green: internal/cli filter (only the new test failed on its own setup first, fixed, TestWebRefusal* rerun), core/edit, refsync, web, release, wintrap, shipped-version, go vet, npm test 548/548, affected e2e 98/98.
+- **2026-12-28 02:27 · Kinan** — critique round 3, judged only the merge 9ebb6283f. One finding.
+1. WRONG TEXT, internal/cli/web_words.go:78, case CodeNeedsCommits, 'if !at.onRef'. Failing case: a ticket only on its ref (or with an old file) in signoff, its work is committed and pushed, but no message names the handle. Accept answers 'Commit the change with <handle> in the message, push its branch, then press again'. There is nothing left to commit, and the text names no other step. Before the merge 2YEXWV named a way here (pull, then jaira set commits=); a card with a file still has one. The page does have a way: dragging the card offers Move anyway (web_move.go sets ForceAllowed), but the Accept button does not, so the text has to say it.
+Fix: for at.onRef append something like '. If it is already committed without <handle>, drag the card there and press Move anyway; no commits are recorded then' (use pageForce). Tests: in TestWebRefusalsNameThePage the 'bare' commits check also asks for pageForce; in TestWebRefusalPanelStepsWork one press with force on a ticket without commits lands, ref and behind. Correct the comment of e2e move.e2e.ts:6651 ('Pushing the branch and pressing again does it all').
+Checked, no finding:
+- Both sides kept: outside the seven hand-edited files the merge takes each side as it was. No function or test of either side is lost that its own side had not removed or renamed, except TestWebRefusalPullStepsWork (its texts are gone). places.json is ours. dist rebuilt from the merged sources is identical.
+- Edit body: shown on ref and behind (Overview.svelte, takes fields), holds the whole body with ## Options; the PATCH goes to the ref. A body whose Options list lacks the line needs it typed in; same as for a card with a file.
+- waiting-on: the field 'Waiting on' is shown there for every editable ticket, and the next press is no longer refused. Assignee, tick, add, plan step: same, by TestWebRefusalPanelStepsWork.
+- Restore, Archive, File away, Delete, edits: core/edit, core/refsync, core/ticket, core/gitrepo, core/gate, core/move, core/snapshot and internal/cli/web_write.go are byte for byte those of 64736a668.
+Run: go test ./internal/cli for TestWeb Refus, Phone, Restore, Filing, Files, Deletes, Edits, Inputs, NoAnswer, Places, Accept, Fetch, Scan, Card: green. Not run: npm test, e2e, the rest of the Go suite.
+- **2026-12-28 02:28 · Kinan** — Round 4 started: merging 37c07b680, then web_words.go:78.

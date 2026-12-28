@@ -3,7 +3,7 @@ import { fetchFull, handleOf, panel } from '@/entities/ticket';
 import { say } from '@/shared/lib/toast.svelte';
 import { noted, pushFailure } from '@/shared/lib/push';
 import { postMove } from '../api/move';
-import { merge, movedText, rereads, retries, split, worthTelling, type Group, type MoveResult, type Pendings, type Values } from './moves';
+import { merge, movedText, reread, rereads, retries, split, worthTelling, type Group, type MoveResult, type Pendings, type Values } from './moves';
 import { draggable, lanesOf, questionsOf, versionsOf } from './select';
 
 // What one move still has to say, and what it was asked for so far.
@@ -159,7 +159,10 @@ async function send(d: Dialog, groups: Group[]) {
   }
   // Before the buttons are back, so the next press names what is there now.
   await Promise.all(rereads(answered).map((id) => fetchFull(repo, id).then((t) => {
-    if (t['on-ref-only'] || t['behind-ref']) d.version[id] = t.version;
+    const version = t['on-ref-only'] || t['behind-ref'] ? t.version : undefined;
+    const i = d.results.findIndex((r) => r.id === id);
+    d.results[i] = reread(d.results[i], d.version[id], version);
+    if (version) d.version[id] = version;
     else delete d.version[id];
   }, () => {})));
   d.busy = false;
