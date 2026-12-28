@@ -84,7 +84,7 @@ func (l ticketLift) lines(dry bool) string {
 		case f.Action == refsync.LiftTaken && dry:
 			fmt.Fprintf(&b, "Would take over the file of %s: %s\n", h, f.Path)
 		case f.Action == refsync.LiftTaken:
-			fmt.Fprintf(&b, "Took over the file of %s: %s\n  a copy of the file is kept in %s\n", h, f.Path, f.Kept)
+			fmt.Fprintf(&b, "Took over the file of %s, a note on it shows what that changed: %s\n  a copy of the file is kept in %s\n", h, f.Path, f.Kept)
 		case dry:
 			fmt.Fprintf(&b, "Would leave %s as it is and note on it how its file differs: %s\n", h, f.Path)
 		default:

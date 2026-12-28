@@ -26,7 +26,7 @@ related: []
 follows: 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T19:42:30Z
-updated-at: 2026-12-28T15:59:51Z
+updated-at: 2026-12-28T16:19:31Z
 assignee: alex
 assigned-by: alex
 updated-by: alex
@@ -37,13 +37,13 @@ outcome-what: "jaira update compares every ticket file of every worktree with it
 outcome-why: "since CFN1YW the file is a copy of the ref, and the next export would write over what only the file holds; merging fields guessed, so whole states are compared"
 outcome-resolves: "each case has a test in internal/cli/updatelift_test.go; a copy is kept and named; filed or deleted tickets stay off the board; the second update writes nothing; jaira restore no longer waits for its own lock"
 review-summary: none
-review-gaps: "fix of two hunt findings, read with both lists: nothing to remove; IsMerge stands beside IsDeletion in core/gitref/local.go"
-hunt-verdict: "fail: 1 blocker at 8d2706252: equal stamps of two files taken as proof of an ancestor"
-test-verdict: "pass: tests and gates green at 8d2706252"
-round: 6
+review-gaps: "fix of one hunt blocker, read with both lists: IsMerge and the stamp search removed, nothing dead"
+hunt-verdict: "fail: 2 at 006e3f689: after a mixed git reset HEAD proves no ancestor, a file taken over then drops what the ref had gained without a note; the dry run judges a second file of a ticket against the wrong state"
+test-verdict: "pass: at 006e3f689 TestUpdate* green (RC=0), core packages, wintrap, core/role green, CI gates for commits, refs and the shipped list RC=0; by hand on a scratch board: two updates at once keep both changes, the second writes nothing, no copy possible exits 1 with the ref untouched. DoD 6 open: -race of internal/cli runs in the pull request's CI (teamlead)"
+round: 7
 back-from: testing
 back-by: lane
-back-count: 3
+back-count: 1
 question: ""
 ---
 
@@ -52,20 +52,22 @@ question: ""
 ## Definition of Done
 
 - [x] Eine Datei, die neuer oder anders ist als ihr Ref, geht nicht verloren: steht der Ref noch auf dem gemeinsamen Vorfahren, wird sie ganz uebernommen; sonst bleibt der Ref und eine Notiz am Ticket zeigt den ganzen Unterschied als Diff mit dem Pfad der Kopie; ein Test je Fall (decision teamlead 2026-12-28)
-  proof: core/refsync/lift.go takes, noted; internal/cli/updatelift_test.go:99 TestUpdateLiftsWhatOnlyTheFileHolds (taken over, noted), :203 TestUpdateTakesNoFileWhoseStampTwoStatesHave, :220 TestUpdateTakesNoFileFromBeforeAMerge, :239 TestUpdateKeepsWhatWasTypedIntoOneOfTwoFiles, :283 TestUpdateNotesFilesFromBeforeTheRef, :264 TestUpdatePutsTheNewestFileOnTheRef, :337 TestUpdateLeavesACopyOfTheRefAlone (known state), :364 TestUpdateGivesATicketWithoutARefOne, :492 TestUpdateSendsWhatWaitsFirst
+  proof: core/refsync/lift.go takes, noted; internal/cli/updatelift_test.go:99 TestUpdateLiftsWhatOnlyTheFileHolds (taken over, noted), :204 TestUpdateTakesNoFileWhoseStampTwoStatesHave, :221 TestUpdateTakesNoFileFromBeforeAMerge, :240 TestUpdateKeepsWhatWasTypedIntoOneOfTwoFiles, :315 TestUpdateNotesFilesFromBeforeTheRef, :296 TestUpdatePutsTheNewestFileOnTheRef, :369 TestUpdateLeavesACopyOfTheRefAlone (known state), :396 TestUpdateGivesATicketWithoutARefOne, :524 TestUpdateSendsWhatWaitsFirst
 - [x] Vor jeder Zusammenfuehrung bleibt eine Kopie der Datei, und update nennt ihren Pfad
   proof: core/refsync/lift.go once: Box.Keep before recordRef; internal/cli/updatelift_test.go:99 compares the copy with the file and finds its path in the output
 - [x] Ein gelandetes oder abgelegtes Ticket kommt durch update nicht zurueck aufs Board; Test
-  proof: internal/cli/updatelift_test.go:384 TestUpdateBringsNoTicketBack, :476 TestUpdateKeepsAFiledTicketInItsLane
+  proof: internal/cli/updatelift_test.go:416 TestUpdateBringsNoTicketBack, :508 TestUpdateKeepsAFiledTicketInItsLane
 - [x] Zweimal update hintereinander aendert beim zweiten Mal nichts; --dry-run zeigt, was passieren wuerde, und schreibt nichts; Test
   proof: internal/cli/updatelift_test.go:99: for-each-ref equal after --dry-run and after the second update, no further copy
 - [x] Kommt im selben Release wie CFN1YW
   proof: the branch stands on feat/cfn1yw (c74c29a69 is an ancestor); both notes lie unreleased in core/release/notes/
 - [ ] go test fuer die beruehrten Pakete gruen, mit -race; Release-Notiz unter core/release/notes/<ID>.md
 - [x] update sieht die Dateien aller Worktrees des Klons, auch auf einem Board im Unterordner; Test
-  proof: internal/cli/updatelift_test.go:526 TestUpdateLiftsTheFilesOfEveryWorktree, for a board at the top and in sub
+  proof: internal/cli/updatelift_test.go:558 TestUpdateLiftsTheFilesOfEveryWorktree, for a board at the top and in sub
 - [x] Nach dem Einmischen von 3VFAH9: jaira restore eines abgelehnten Tickets wartet nicht auf die eigene Sperre (unrejectRef nimmt keine eigene); Test
   proof: core/ticket/store.go unrejectRef; internal/cli/export_test.go:523 TestARestoredRejectionIsOffTheRef, red with the old lock put back
+- [x] Jede Aenderung von update an einem Ticket steht als Notiz mit Diff und Pfad der Kopie am Ticket, auch wenn die Datei uebernommen wird; --dry-run sagt bei mehreren Dateien eines Tickets dasselbe voraus; Test (decision teamlead 2026-12-28)
+  proof: core/refsync/lift.go noted, foresight; internal/cli/updatelift_test.go:275 TestUpdateReplacesNothingWithoutAWord, :240 TestUpdateKeepsWhatWasTypedIntoOneOfTwoFiles (dry run against real run), :99 (note and copy when taken over)
 
 ## Options
 
@@ -177,3 +179,18 @@ waiting: internal/cli TestUpdate* in two halves (own background run) since 15:17
 - **2026-12-28 15:51 · alex** — stamps prove nothing any more: takes() is only 'the ref is the state committed beside the file'. The ancestor of a file typed into an exported, uncommitted copy is not sure, so that goes into the note. IsMerge and the search for the same stamp are gone.
 The hunter's third finding (dry run against equal files) is fixed too; the fourth, AGENTS.md/CLAUDE.md, is known and never committed.
 waiting: internal/cli TestUpdate* in two halves (own background run) since 15:51
+- **2026-12-28 15:59 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 16:00 · alex** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 16:00 · alex** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 16:00 · alex** — waiting: bug hunter over the fix since 8d2706252 (own background agent) since 16:00
+- **2026-12-28 16:09 · alex** — bughunt: change: blocker: core/refsync/lift.go:280-281 (takes) - class: HEAD holding the state of the ref is taken as proof that the file was made from it, but HEAD can move without the file; then a file made from an OLDER state, with a stamp not before the ref, is taken over whole and what the ref had gained leaves the ticket, with no note; example: file made from S0 and written later by an older jaira (updated-at newer than S1), S1 = S0 + a note is on the ref and committed on another branch, "git reset <that branch>" (mixed) puts HEAD on S1 and leaves the file: update says "Took over the file", the note of S1 is gone from the newest state (only the ref history still has it). Same with a mixed or soft reset to origin/master. Rare trigger, silent loss; ran: scratch test via go test -overlay ./internal/cli -run TestProbeReset (Took over, note missing from the ref)
+- **2026-12-28 16:09 · alex** — bughunt: change: blocker: core/refsync/lift.go:197-205 and 244-246 (once, dry run) - class: --dry-run judges each file against the ref as it is now, not as the files before it in the same run would leave it, so with two differing files of one ticket in two worktrees the second prediction is wrong, in both directions; example 1 (no ref, main has the committed file, the worktree has it with a typed line): dry run "Would leave X as it is and note on it", real run "Took over the file of X"; example 2 (ref = HEAD, a line typed into each of the two files): dry run "Would take over" twice, real run takes the first and notes the second. The same wrong action is in --json. Nothing is lost by it, the prediction is the wrong result; ran: scratch test via go test -overlay ./internal/cli -run "TestProbeNoRef|TestProbeRef", dry run and real run side by side
+- **2026-12-28 16:09 · alex** — hunt report: 2 findings, both change, both as notes on MRBFRQ | read as a diff since 8d2706252: core/gitref/local.go, core/refsync/lift.go (with internal/cli/updatelift.go and export.go as callers), internal/cli/updatelift_test.go, docs/COMMANDS.md, AGENTS.md, CLAUDE.md; no new file, none read whole for the first time | not a finding: AGENTS.md and CLAUDE.md are modified and uncommitted, and their text is OLDER than what core/board/announce.go of this branch writes (looks like an installed older jaira regenerated them) - do not commit them; untracked c/ and r.git/ in the worktree root are probe leftovers of 16:00:44 that this hunt did not make, left in place; the hunter saw the goal and the first criterion of the ticket by running jaira show unpiped
+- **2026-12-28 16:09 · alex** — bughunt: done at 006e3f689 - 2 findings (2 change, 0 pre-existing) in 5 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: AGENTS.md CLAUDE.md README.md core/gitref/gitref.go core/gitref/local.go core/merge/body.go core/merge/body_test.go core/refsync/lift.go core/refsync/lift_test.go core/refsync/local.go core/refsync/refsync.go core/release/notes/MRBFRQ.md docs/COMMANDS.md internal/cli/update.go internal/cli/updatelift.go internal/cli/updatelift_test.go
+- **2026-12-28 16:10 · alex** — third send-back again (count 3), nothing changed in the code yet. Findings: the two 'bughunt: change: blocker' notes of 16:09, verbatim there.
+Why it does not end: each proof that a file was made from the ref's present state has a hole (stamps, a merged state, now HEAD after 'git reset'); taking a file over whole is then a silent loss.
+Options: 1. (recommended) a file is still taken over where HEAD says so, but the ticket gets the same diff note then too ('-' was here before, '+' came from the file): no change of the ref by update is silent, whatever proof fails. The dry run then follows the files of one ticket in order, as the real run does. 2. Never take over: every file that differs is noted, the ref stands. No proof needed at all, takes() goes; DoD 1 loses 'wird sie ganz uebernommen', and people carry over by hand. 3. Accept finding 1 as a known limit (rare trigger, the old state stays in the ref's history), fix only the dry run. 4. To the person.
+- **2026-12-28 16:10 · alex** — decision (teamlead 2026-12-28): Option 1. Wird eine Datei uebernommen, schreibt update dieselbe Notiz mit dem ganzen Unterschied und dem Pfad der Kopie wie im anderen Fall; damit aendert update nie etwas an einem Ref, ohne dass es am Ticket steht. --dry-run geht die Dateien in derselben Reihenfolge durch und rechnet mit dem Stand nach der vorigen.
+- **2026-12-28 16:11 · alex** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-28 16:12 · alex** — a file taken over gets the same diff note; the dry run keeps the state each ticket would have by then (foresight).
+waiting: internal/cli TestUpdate* in two halves (own background run) since 16:12

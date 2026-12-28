@@ -163,9 +163,10 @@ func TestUpdateLiftsWhatOnlyTheFileHolds(t *testing.T) {
 			wantAll(t, "update", out, did, kept[0])
 			ref := refState(t, clone, id)
 			if tt.taken {
-				if unstamped(ref) != unstamped(string(had)) {
+				if !strings.HasPrefix(unstamped(ref), unstamped(string(had))) || !slices.Equal(structure(ref), structure(unstamped(string(had)))) {
 					t.Errorf("the ref is not the file:\n%s", ref)
 				}
+				wantAll(t, "the note", ref, "and took it over", ticket.HideHomeIn(kept[0]), "  > +goal: file goal", "  > -- [ ] first", "  > +typed line")
 			} else {
 				wantAll(t, "the ref", ref, append(tt.want, ticket.HideHomeIn(kept[0]))...)
 				if !strings.HasPrefix(unstamped(ref), strings.TrimRight(unstamped(was), "\n")) {
@@ -251,13 +252,44 @@ func TestUpdateKeepsWhatWasTypedIntoOneOfTwoFiles(t *testing.T) {
 				edit(t, files[where], func(s string) string { return s + "typed in " + where + "\n" })
 				want = append(want, "typed in "+where)
 			}
-			update(t, clone)
+			said := func(out string) (n [2]int) {
+				for i, w := range [][]string{{"Would take over", "Took over"}, {"Would leave", " as it is, a note"}} {
+					n[i] = strings.Count(out, w[0]) + strings.Count(out, w[1])
+				}
+				return n
+			}
+			dry := update(t, clone, "--dry-run")
+			if out := update(t, clone); said(out) != said(dry) {
+				t.Errorf("the dry run said:\n%s\nand it did:\n%s", dry, out)
+			}
 			wantAll(t, "the ref", refState(t, clone, id), want...)
 			if !strings.Contains(refState(t, clone, id), "\ntyped in ") {
 				t.Errorf("neither is in the ticket itself:\n%s", refState(t, clone, id))
 			}
 		})
 	}
+}
+
+// HEAD can move without the file. What a file taken over by mistake replaces is in the
+// note then, and the dry run foresees every file.
+func TestUpdateReplacesNothingWithoutAWord(t *testing.T) {
+	clone, h, id, file := liftBoard(t)
+	old, _ := os.ReadFile(file)
+	time.Sleep(nextSecond)
+	mustCLI(t, clone, "note", h, "gained since")
+	mustCLI(t, clone, "export", h)
+	gitRun(t, clone, "commit", "--quiet", "-m", "newer")
+	tree := filepath.Join(t.TempDir(), "tree")
+	gitRun(t, clone, "worktree", "add", "--quiet", "-b", "tree", tree)
+	edit(t, ticketFiles(t, tree)[0], func(s string) string { return s + "typed there\n" })
+	stale := set("updated-at", time.Now().UTC().Add(time.Hour).Format(time.RFC3339))(string(old)) + "typed line\n"
+	if err := os.WriteFile(file, []byte(stale), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	dry := update(t, clone, "--dry-run")
+	wantAll(t, "the dry run", dry, "Would take over the file of "+h+": "+file, "Would leave "+h+" as it is and note on it how its file differs: "+tree)
+	wantAll(t, "update", update(t, clone), "Took over the file of "+h, "Left "+h+" as it is")
+	wantAll(t, "the ref", refState(t, clone, id), "\ntyped line", "gained since", "  > +typed there")
 }
 
 // The newest file makes the ref, whichever checkout it lies in.

@@ -236,8 +236,8 @@ copy of the rules.
 
 It also looks for what only a ticket file holds — a change typed into it, or
 written by an older jaira — in every worktree of the clone. The ticket takes the
-file over when it has not changed since; else it stays as it is and gets a note
-with the difference. Each such file is copied first, and the copy is named.
+file over when it has not changed since; else it stays as it is. Either way it
+gets a note with the difference, and the file is copied first and the copy named.
 
 That is all a plain `jaira update` writes. Right after the jaira-section line it
 prints a line for each part that is behind — roles, lanes — naming the switch
