@@ -1,7 +1,7 @@
 ---
 id: 01M5GFAV1C3DV9NWZFXC4G07X9
 title: "Boards wie Lanes behandeln: von Hand anlegen, Lanes waehlen, beschreiben, teilen und global speichern"
-status: in-progress
+status: critique
 ready: true
 creator: berkc
 assignee: berkc
@@ -188,3 +188,4 @@ review-verdict-gaps: |-
 - **2026-12-28 04:20 · Berk** — hunt report: 1 finding, 1 change (blocker), noted on 4G07X9 | read as a diff since a73905411: core/lane/boardshare.go, core/lane/boardtypes.go, internal/tui/newboard.go and boardshare_test.go, with their callers; no module read whole | not checked: Windows and macOS, the full test suite (runs elsewhere), a catalogue directory that cannot be written
 - **2026-12-28 04:20 · Berk** — bughunt: done at f09fc0e31 - 1 finding (1 change, 0 pre-existing) in 3 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/lane/boardshare.go core/lane/boardshare_test.go core/lane/boardtypes.go core/release/notes/4G07X9.md docs/COMMANDS.md internal/cli/boards.go internal/cli/boards_test.go internal/tui/lanes.go internal/tui/model.go internal/tui/newboard.go internal/tui/newboard_test.go
 - **2026-12-28 04:21 · Berk** — Answer to the hunt at f09fc0e31: B loads today's board when the form opens and the form keeps that board, so it no longer mixes the board on screen with today's; esc and B again shows the board as it is now. Test TestBoardFormIsBuiltFromTodaysBoard.
+- **2026-12-28 04:21 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
