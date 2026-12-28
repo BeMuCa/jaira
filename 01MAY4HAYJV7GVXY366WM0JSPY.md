@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T10:53:28Z
-updated-at: 2026-12-28T13:20:23Z
+updated-at: 2026-12-28T13:20:26Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -113,3 +113,4 @@ back-count: 2
 - **2026-12-28 13:12 · Berk** — waiting: bug hunt round 3 (background agent) since 14:12
 - **2026-12-28 13:20 · Berk** — bughunt: change: bench/harness/series.py:68 - class: a signal the person has switched off is switched on again; the new SIGHUP handler is set without a look at whether SIGHUP is ignored. Example: "nohup harness/series.py runs/compare.txt &", then the terminal closes: the queue and its paid agents are killed, although nohup asks for the opposite; before this round nohup worked. A comparison takes hours, so nohup is a likely way to start it. ran: queue under nohup with a stand-in agent, kill -HUP: "stopped; jobs that were running", agent gone. Edge: the same command goes on, but the run shows its cost only as a lower bound
 - **2026-12-28 13:20 · Berk** — bughunt: change: bench/harness/series.py:77 and :78 (weight() line 24, limit() line 15) - class: a file written by hand that is read in the main loop and cannot be parsed ends the queue with a traceback; running jobs go on to their end, all others never start. Example 1, new since this round: an arm.env with "AGENTS=1 # one" (valid for the shell that reads it in prepare.sh) or without AGENTS; problem() no longer calls weight(), so it is not said before something is paid for but comes up after the first job has started. Example 2: agent-limit read while it is empty, for instance while an editor saves it. ran: both, ValueError at line 24 and IndexError at line 15 with a job running. Edge: nothing already done is lost
+- **2026-12-28 13:20 · Berk** — bughunt: change: bench/harness/state.py:20 and bench/harness/cell.sh:24 - class: a stop by a person still counts as a crash in two places, against the new sentence in cell.sh line 4 ("Stopping a run is not a crash, however often"). (a) stopped four times before the agent has written its session id: state.py says "broken", cell.sh ends with 1 and every later start of the same queue fails until the run folder is deleted by hand. (b) cell.sh started by itself and stopped with Ctrl-C: run-claude.sh still writes "end rc=130", so it is written down as "cut" and six of them close the run as gave-up. ran: both with a stand-in agent
