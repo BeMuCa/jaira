@@ -20,13 +20,13 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T02:31:52Z
+updated-at: 2026-12-28T02:31:55Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
-outcome-what: "Merged origin/master and dropped the Y2C9QN copies master already has. New: publish, adopt, catalogue save and create --type carry a board's new-tickets file; a failed catalogue save after a created board is a warning (stderr, --json catalogue_error), and a half-written catalogue copy is removed. The rest is unchanged: personal catalogue ~/.jaira/boards, boards create --lanes, publish/shared/adopt, B in the lane settings opens the create form."
-outcome-why: "Boards could only be made by hand in one repo; Berk wants them handled like lanes. The new-tickets file came to master after this branch was written, so copying a board lost that rule silently."
-outcome-resolves: "DoD 1-7, proofs on the items. Checked: concurrency (no lock on the catalogue, as for lanes), error paths (half-written save removed, failed save reported), unusual input (missing new-tickets file), permissions (a lane id with ../ in a shared board is refused by Parse)."
+outcome-what: "Fix of the 8 hunt findings and the parallel-create loss: a board directory is written beside its place and renamed in whole (writeBoardDir), creates run under the store lock, the catalogue save no longer deletes anything, a board with an unloadable lane file is not copied, picked lanes are placed as 'lanes add' places them, the create form uses the whole window, an empty --lanes is refused, adopt of a shipped type name no longer advises --force. Before that: merge of origin/master, new-tickets carried along."
+outcome-why: "The old review did not run two writers or a small window; the hunt after the merge did."
+outcome-resolves: "DoD 1-9, proofs on the items. Checked: concurrency (12 parallel creates, saves, publishes under -race), error paths (failed write and failed replace), unusual input (empty --lanes, leftovers of a deleted board), permissions (lane ids are validated by Parse)."
 review-summary: "none"
 review-gaps: "none: no duplicate of SaveBoard/PublishBoard on master (searched core/lane, core/board), nothing orphaned by the merge"
 test-verdict: "fail: two parallel 'boards create' of one name both exit 0, one board silently lost (note)"
