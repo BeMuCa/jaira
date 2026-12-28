@@ -11,7 +11,7 @@ const SENT_MS = 60_000;
 
 // A write from outside the computer. kind and body are what 'jaira web' takes
 // there for the write itself.
-export async function change<T>(kind: 'create' | 'assign' | 'message' | 'read' | 'done', body: unknown, { open, id, at }: Signing): Promise<T> {
+export async function change<T>(kind: 'create' | 'assign' | 'message' | 'read' | 'done' | 'close', body: unknown, { open, id, at }: Signing): Promise<T> {
   const signed = await sign(open, 'change', projectKey(), JSON.stringify({ id, kind, body, at }));
   try {
     return await request<T>('/api/changes', { method: 'POST', body: JSON.stringify(signed), signal: AbortSignal.timeout(SENT_MS) });

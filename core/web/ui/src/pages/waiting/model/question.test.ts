@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { listedAsks, phoneReplyOf } from '../../../../../../mod/builtin/jaira-cockpit/hooks/asks.ts';
-import { answerOf, drafted, draftOf, isChanged, leftOver, looked, questionKey, questionsIn, recommendedOf, replyText } from './question.ts';
+import { listedAsks, phoneReplyOf, recordOf } from '../../../../../../mod/builtin/jaira-cockpit/hooks/asks.ts';
+import { answerOf, drafted, draftOf, isChanged, leftOver, looked, questionKey, questionsIn, recommendedOf, recordIn, replyText, stillOpen } from './question.ts';
 
 const ASK = { thread: 1, title: 'cache key', ticket: 'MG677R', question: 'Merge "today"?', body: 'CI is green.\nOne note.', options: ['Yes (Recommended)', 'No'], askedAt: 900_000, askedBy: 'session' };
 const BARE = { thread: 2, title: 'Logo', question: 'Welches Logo — да?', options: [] };
@@ -40,4 +40,13 @@ test('an answer begun is kept when its question is answered elsewhere or asked i
 test('what is signed is the question as shown, and the cockpit reads it back the same', () => {
   for (const q of [merge!, logo!]) assert.deepEqual(phoneReplyOf(replyText(q, 'No\n"x"')), { ask: q.ask, answer: 'No\n"x"' });
   assert.notEqual(questionKey(merge!), questionKey({ ...merge!, ask: { ...merge!.ask, askedAt: 1 } }));
+});
+
+test('a question finds its record, and one closed here leaves the list before the cockpit hears of it', () => {
+  const file = recordOf({ ...ASK, written: true }, '/home/a/my repo').path;
+  const record = { file, text: 'x', question: 'x' };
+  assert.equal(recordIn(merge!, [{ file: '2026-12/20261228T100000000Z-my_repo-1.json', text: '', question: '' }, record]), record);
+  assert.equal(recordIn(logo!, [record]), undefined);
+  assert.deepEqual(stillOpen([merge!, logo!], [file]), [logo]);
+  assert.deepEqual(stillOpen([merge!, logo!], []), [merge, logo]);
 });

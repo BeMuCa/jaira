@@ -57,6 +57,7 @@ type SummaryQuestion struct {
 	Ticket   string    `json:"ticket,omitempty"`
 	Question string    `json:"question"`
 	Asked    time.Time `json:"asked,omitzero"`
+	ChatQuestion
 }
 
 // handleSummary answers only to a signed look: the journal and the questions
