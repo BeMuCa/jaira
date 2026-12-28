@@ -20,14 +20,14 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T04:49:02Z
+updated-at: 2026-12-28T04:49:25Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
 outcome-what: "Boards get a personal catalogue ~/.jaira/boards, boards create --lanes, publish/shared/adopt, and B in the lane settings opens a create form. Copies carry a board's new-tickets file, are written beside their place and swapped in whole, run under the store lock, refuse a lane that does not load and refuse symbolic links by path; the form is built from today's board and fits windows from 30x8 up."
 outcome-why: "Boards could only be made by hand in one repo; Berk wants them handled like lanes. The hunts and the review after the merge found ways to lose a board or half of one."
 outcome-resolves: "DoD 1-9, proofs on the items. Checked: concurrency, error paths, unusual input, permissions; tests named on the items."
-review-summary: "Full review of the whole change at 673a2fcff (the lines changed since the last review were too many for a delta review). A board can now be made from lanes somebody picks: on the command line with 'jaira boards create <name> --lanes a,b', or in the lane settings with the key B, which opens a form for name, description and a list of lanes to tick. Every new board is also copied into the personal catalogue ~/.jaira/boards, and any repository can build it from there with --type; 'boards types' lists those boards beside the shipped types. 'boards publish' copies a board into .jaira/shared for the team, 'boards shared' lists what is there, 'boards adopt' takes one into the catalogue. A copy carries the lane files, the order, the description and the rule for new tickets. It is written beside its destination and moved there in one step, so two at once or a failed write do not leave half a board, and a board with a lane file that does not load is refused by name. New since the last review: a missing home directory is named as the reason a board was not saved to the catalogue, a shared board with two files for one lane is refused, and the form always starts from today's board as it is now."
+review-summary: "none"
 review-gaps: |-
   note: edge: a shared board's files are read through symbolic links (core/lane/boardshare.go readBoardDir), and new-tickets is copied without being checked: a teammate's new-tickets that links to a private file is copied by 'boards adopt' into the catalogue and by 'boards create --type' into .jaira/boards/<name>/lanes/, where it can be committed. Ran: exactly that, the linked file's text stood in the new board. No blocker in my judgement: it needs somebody who can already commit to the repository, and so change the prompts agents run there, plus two commands by the victim. Fix: refuse a shared board that holds anything but regular files, as placeInto already does, with a test
   note: edge: B drops the warnings of the board it loads (internal/tui/newboard.go openBoardForm): with a broken review.md the form opens with 9 lanes ticked, Review stands there unticked as built-in, and nothing names the file; enter without ticking it makes a board without review. Ran. Ticking it is refused and names the file. Fix: show the load's warnings in the form's error line when it opens
