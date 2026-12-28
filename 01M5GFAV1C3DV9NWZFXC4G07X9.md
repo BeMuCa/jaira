@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T02:23:17Z
+updated-at: 2026-12-28T02:23:53Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -58,6 +58,7 @@ back-count: 1
   proof: core/release/notes/4G07X9.md
 - [x] Per CLI ohne TUI: 'jaira boards create --lanes a,b' waehlt Lanes, 'boards publish|shared|adopt' teilen und uebernehmen, alles mit --json; Test
   proof: internal/cli/boards.go create --lanes, publish/shared/adopt; TestBoardsPickSaveShareAndAdoptFromTheCLI
+- [ ] A board keeps its rule for new tickets (the file new-tickets) on every way it is copied: publish, adopt, saving to the catalogue, create --type; a board without the file gets none; Test
 
 ## Options
 
