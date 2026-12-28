@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T13:12:31Z
-updated-at: 2026-12-28T01:13:53Z
+updated-at: 2026-12-28T01:14:02Z
 updated-by: Berk
 claimed-by: fix-0EJH1J
 claimed-at: 2026-12-28T01:11:36Z
@@ -53,7 +53,7 @@ review-verdict-gaps: |-
   note: limit: --role is free text, not checked against teamlead|worker|subagent
   note: limit: nothing sets --parent/--role yet - the skills do not call checkpoint --parent, so on a real board every session is top level until they do; DoD 3 asks only for the field
   note: elsewhere: stale sessions are listed until their file is removed - same as the old panel
-review-check: "1. tmux new -s ag -x 80 -y 24  2. cd /home/berk/jaira-reports/testboards/0ejh1j && JAIRA_HOME=/home/berk/jaira-reports/testboards/0ejh1j-home /home/berk/jaira-reports/bin/jaira-0ejh1j  3. look under the header: there is no list of sessions any more, the lanes start right below  4. press A: a window 'Active Agents' opens with the legend ● active ◐ waiting ○ done and a table session/role/ticket/board/model  5. check the tree: tl-main (teamlead) at the top, worker-a/-b/-c indented under it, sub-a1 (subagent) indented under worker-a; old-session and quiet-one, which carry no parent, are at the top level  6. check the balls: worker-b is ◐ (its ticket waits for a person), worker-c ○ (its ticket is finished), quiet-one ○ (silent too long), the others ●  7. press esc: the window closes and the board is back; press ? and find the line 'A Active Agents'  8. (DoD 6) do the same on your own board with several agents running, each started with jaira checkpoint --parent <id> --role <role>, and tick DoD 6 if it reads right  9. tmux kill-session -t ag"
+review-check: "1. tmux new -s ag -x 120 -y 35  2. cd ~/jaira-reports/testboards/0ejh1j && JAIRA_HOME=~/jaira-reports/testboards/0ejh1j-home ~/jaira-reports/bin/jaira-0ejh1j  3. press enter on the project 0ejh1j: the board opens, with no list of sessions under its header  4. press A (capital): the window 'Active Agents' opens with the columns session, role, ticket, lane, board, model  5. read the lane column: worker-a and sub-a1 say Implementing, worker-b says Human Review, worker-c says Done, old-session and quiet-one say Todo, tl-main has no ticket and shows a dash  6. check the tree: worker-a, -b and -c are indented under tl-main, sub-a1 under worker-a  7. press esc: the window closes and the board is back  8. (DoD 6) if the window reads right to you, tick DoD 6. Balls turn to ○ once a demo session is 20 minutes old; the lane column does not change  9. press q, then tmux kill-session -t ag"
 given-back: 0 before round 4
 ---
 
