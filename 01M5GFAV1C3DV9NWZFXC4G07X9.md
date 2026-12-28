@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T04:23:09Z
+updated-at: 2026-12-28T04:23:51Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -29,7 +29,7 @@ outcome-why: "Boards could only be made by hand in one repo; Berk wants them han
 outcome-resolves: "DoD 1-9, proofs on the items. Checked: concurrency, error paths, unusual input, permissions; tests named on the items."
 review-summary: "none"
 review-gaps: none
-test-verdict: "pass: at a73905411 gofmt, vet, build (also GOOS=windows) clean; core/lane, internal/wintrap, internal/tui Board tests ok; internal/cli Board tests ok at 10546262b. New tests red without their fix. Built binary in scratch repos during this round: create --lanes, --type from the catalogue, publish/shared/adopt, refusals (broken lane exit 2), parallel creates (one 0, one 3); B form driven in tmux at 80x24 before the last fixes. Full race suite runs before the push."
+test-verdict: "pass: at 673a2fcff gofmt, vet, build (also GOOS=windows) clean; core/lane, internal/wintrap, internal/tui Board and Lane tests ok; internal/cli Board tests ok at f09fc0e31. New tests red without their fix. Built binary in scratch repos during this round: create --lanes, --type from the catalogue, publish/shared/adopt, refusals, no home directory named on stderr and in --json, parallel creates (one 0, one 3). Full race suite runs before the push."
 review-verdict: "send-back: DoD 7 - without a home directory 'jaira boards create' exits 0, does not save the board to the catalogue and names that neither on stderr nor in --json; small fix, everything else holds"
 review-round: 12
 review-check: |-
