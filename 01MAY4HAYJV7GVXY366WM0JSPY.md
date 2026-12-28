@@ -1,7 +1,7 @@
 ---
 id: 01MAY4HAYJV7GVXY366WM0JSPY
 title: "Der Board-Benchmark liegt im Repo unter bench/, mit Anleitung, Bewertungsliste und Ergebnissen, und ein Kollege kann ihn starten"
-status: critique
+status: optimize
 ready: true
 creator: Berk
 goal: "Ein Kollege klont das Repo, liest bench/README.md und faehrt damit einen eigenen Arm (ein Board) gegen die Baseline, ohne jemanden zu fragen."
@@ -92,3 +92,4 @@ back-count: 1
 - **2026-12-28 12:28 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-28 12:41 · Berk** — Bug hunt round 1, all 13 closed at the cause: login folder covered also where parts are missing, linked or have spaces in the name; each cell holds a lock and ending the queue ends its own steps with their sandbox (unshare --kill-child, one session per step); a process without a result marks the cost as '>=' and its minutes count up to its last output; checks that did not run count as failed; no summary.json without a check result; report.py and brief.py read hidden.json; the queue refuses jobs that can never run before anything is paid for; limit text read from the last process only; pushes per ticket; judge grades 0 to 10; own hosts file. Tested with a stand-in for claude (SIGTERM, SIGKILL of the queue, restart, cut-off checks) and 234 of 234 on the reference again. A real model has not run on the changed sandbox: the one allowed TINY run was before it.
 - **2026-12-28 12:41 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 12:41 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
