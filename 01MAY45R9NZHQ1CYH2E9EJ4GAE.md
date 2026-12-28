@@ -34,7 +34,7 @@ related:
   - 01M9DDKYDRX4GEBNNARDVB4JGA
 commits: []
 created-at: 2026-12-28T10:47:09Z
-updated-at: 2026-12-28T10:55:23Z
+updated-at: 2026-12-28T10:55:33Z
 claimed-by: NVV6MG-708462
 claimed-at: 2026-12-28T10:48:16Z
 updated-by: alex
@@ -69,3 +69,4 @@ updated-by: alex
 ## Progress
 - **2026-12-28 10:48 · alex** — parent session: uds:/run/user/1001/cc-socks/1916361.sock
 - **2026-12-28 10:50 · alex** — decisions (worker 2026-12-28), nothing left open for a person: (1) every run sits in a bwrap sandbox: HOME is empty except Claude's own login, the tools and the clone; /run/user (session sockets), gh, ssh, docker and the real repository are not in it; github.com resolves to nowhere and GOPROXY=off, because the accepted PR is public. ~/.claude itself stays bound (all but the login masked) and is not copied: a copied login that refreshes its token would sign the person out. (2) A/B run with --safe-mode in a clone of ONE commit without CLAUDE.md, AGENTS.md, .claude, .jaira; C/D get the same single commit with them, plus the shipped jaira skills only - not Alex's CLAUDE.md, ai-kit or mods. (3) Both prompts name 'unalias' and the key 'fold-empty-lanes', else no check could find them. (4) In arm D the fresh review runs on Sonnet too, so no Opus helps it. (5) The judge sees production code only: no tests, release notes or ticket ids, which would tell the arms apart. (6) effort medium in all arms. (7) python stdlib, as jq is not on this machine and scripts/lane-eval needs it
+- **2026-12-28 10:55 · alex** — Alex 2026-12-28: die Laeufe muessen nicht heute Nacht sein, vielleicht auf einem staerkeren Rechner. Zuerst den Plan ganz ausschreiben, so dass er bereit zur Arbeit ist; gebaut wird nach und nach, wenn der Server wenig Last hat. Kein Lauf ohne neues Wort von Alex oder des Teamleads.
