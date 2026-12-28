@@ -1,7 +1,7 @@
 ---
 id: 01M4X5KN18G4VMHQAT10YA7KW7
 title: "Eine Bitte ueber zwei Boards wird zu zwei verlinkten Tickets mit festem Beruehrungspunkt, und ihre Agenten tauschen sich aus"
-status: in-progress
+status: critique
 ready: true
 creator: BeMuCa
 assignee: Berk
@@ -20,7 +20,7 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-12-28T05:03:26Z
+updated-at: 2026-12-28T05:03:27Z
 updated-by: Berk
 claimed-by: merge-ya7kw7
 claimed-at: 2026-12-28T04:47:25Z
@@ -172,3 +172,4 @@ Nicht gebaut: kein Link-Zwang zwischen from und to, keine Notiz auf dem Sender, 
 - **2026-12-28 05:02 · Berk** — handovers-seen is now a list of handover ids, not the time of the last move. The id is a hash of the entry (time, author, sender, text), plus -2, -3 for the same words in the same minute, so the note needs no new field. core/merge unions it like tags; an old time value beside a list did make a conflict in that union (3 cases in TestHandoversSeenUnites were red), so this field skips the 'is it a list' guard and nothing else is special.
 - **2026-12-28 05:03 · Berk** — limit: a clone on 0.8.2 does not know the union. Tried with a v0.8.2 build in throwaway clones: on the ref route it refuses its own version, keeps it whole under outbox/refused, and goes on syncing; git's merge driver exits 1, records merge-conflicts: handovers-seen with the other side in conflict-theirs-handovers-seen, and the ticket stays readable. Nothing is lost.
 - **2026-12-28 05:03 · Berk** — Back from testing: the hunt found that a handover written before a move but arriving after it read as seen; fixed in in-progress.
+- **2026-12-28 05:03 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
