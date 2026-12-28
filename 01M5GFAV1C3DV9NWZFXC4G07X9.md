@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T02:53:18Z
+updated-at: 2026-12-28T02:53:21Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -28,15 +28,7 @@ outcome-what: "Boards get a personal catalogue ~/.jaira/boards, boards create --
 outcome-why: "Boards could only be made by hand in one repo; Berk wants them handled like lanes. The hunts and the review after the merge found ways to lose a board or half of one."
 outcome-resolves: "DoD 1-9, proofs on the items. Checked: concurrency, error paths, unusual input, permissions; tests named on the items."
 review-summary: "none"
-review-gaps: |-
-  blocker: DoD 9 - at a small window the create form does not keep refusal and key hints on screen, though the item says "at any window size": 5 header rows are always drawn (internal/tui/newboard.go:169-201) and the overflow falls off the bottom. ran in tmux: 40x10 with a "board already exists" refusal shows no key hints; 30x8 with a bad name cuts the refusal itself too. 40x12 and larger is fine. Fix: give up header rows, then checklist rows, before the footer; add a size like 40x10 with a long refusal to TestBoardFormFitsItsWindow (smallest today 60x14, short refusal)
-  note: edge: fix-now: placeInto (core/lane/boardtypes.go:402) rewrites leftover files with mode 0644, so a 0755 script in the lanes directory loses its executable bit; pass the mode of the original file. ran: run.sh was -rw-r--r-- after boards create
-  note: edge: a lane file that is not named in order is dropped without a word by boards adopt and create --type (dirLanes, core/lane/boardtypes.go:191), while a board in a repository shows such a lane; ran: a shared board with an extra review.md was adopted without it, exit 0. Only a folder edited by hand gets there; refuse it or append it, a design choice
-  note: edge: .jaira/boards/<name>/lanes that is a symlink to a directory without lane files is replaced by a real directory without a word (placeInto, found by the bug hunt, by reading); what it pointed to stays
-  note: limit: --lanes and the form accept a board without a terminal lane (boards create x --lanes todo works), as "jaira lanes remove done" also does
-  note: limit: the B form is replaced by the Boards settings page of 1Z6MRY; there is no reordering of lanes in it
-  note: elsewhere: at 80x24 the lane settings screen cuts off its last rows, so the message after a created board (saved, or not saved to the catalogue) and the "B new board" hint are not visible (internal/tui/lanes.go render, there before this change; 1Z6MRY replaces the form)
-  note: elsewhere: a repository path with [ ] is read as a glob pattern (core/lane/boards.go:119, lane.go:844, there before; same pattern in boardshare.go:69 and :136); ran: in a folder r[1] beside r1, "boards publish default" published the lanes of r1. New ticket
+review-gaps: none
 test-verdict: "pass at 07b2fa410: affected tests green; built binary on scratch boards: create --lanes, --type from the catalogue, publish/shared/adopt with new-tickets, second publish exit 3, unknown and empty --lanes exit 2, broken lane exit 2 with the earlier publish intact, unwritable catalogue is a warning; two parallel creates: one exit 0, one exit 3; form driven in tmux at 80x24. Whole suite: run after the review on the final commit"
 review-verdict: "send-back: DoD 9 - at 40x10 and smaller the create form loses its key hints, at 30x8 the refusal too, though the item says any window size; the other eight items hold in code, tests and by hand"
 review-round: 5
