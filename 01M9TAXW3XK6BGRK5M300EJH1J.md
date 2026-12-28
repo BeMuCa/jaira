@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T13:12:31Z
-updated-at: 2026-12-28T01:13:35Z
+updated-at: 2026-12-28T01:13:38Z
 updated-by: Berk
 claimed-by: fix-0EJH1J
 claimed-at: 2026-12-28T01:11:36Z
@@ -32,7 +32,7 @@ outcome-why: "Berk 28.12.: man soll sehen, in welcher Lane ein Worker steht. Nam
 outcome-resolves: "DoD 7"
 review-summary: "none"
 review-gaps: "lane column: the hand-written padding in renderAgents was a copy of padDisplay (view.go:1936) - now calls it. Left: wLane by display width beside len() for the other columns, because a lane name is free text and may hold non-ASCII letters."
-hunt-verdict: "hunt 3 at 4c727aa8: 1 edge (old uncleaned --session files), accepted as limit (note); hunts 1-2 findings fixed in 1b53e597 and 4c727aa8"
+hunt-verdict: "pass: bughunt done at 048e85b5, 0 change, 0 pre-existing"
 round: 4
 back-from: signoff
 back-by: person
