@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T02:28:38Z
+updated-at: 2026-12-28T02:28:40Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -91,3 +91,4 @@ executed-by: opus-5-6
 - **2026-12-28 02:28 · Berk** — bughunt: change: blocker: core/lane/boardshare.go:31 (SaveBoard, through PublishBoard) - class: LoadBoard drops a lane it cannot read or parse and only puts it in set.Warnings; SaveBoard ignores set.Warnings and copies the shortened board as a success. Example: .jaira/boards/pub/lanes/review.md is broken, "jaira boards publish pub --force" exits 0 without a warning and replaces the good earlier publish with one that has no review lane. ran: publish, break review.md, publish --force, boards shared shows backlog, todo, done
 - **2026-12-28 02:28 · Berk** — bughunt: change: blocker: internal/tui/newboard.go:154 (createBoard; list order from core/lane/boardtypes.go PickableLanes) - class: a lane ticked in the B form that is not on the current board is always appended at the end, after the terminal lane, and the form cannot reorder, so no ticket reaches it. Example: tick Critique: order becomes ... signoff done blocked critique, and next_lane of a ticket in in-progress is review, so critique never runs. "jaira lanes add critique" places the same lane after in-progress. ran: form in tmux, then create/move/show --json on the new board
 - **2026-12-28 02:28 · Berk** — bughunt: change: core/lane/boardshare.go:44 and :176 (SaveBoard, AdoptBoard; clearDst + writeBoardDir) - class: a replace that removes the old directory before the new one is written, and no cleanup when the write fails. Examples: publish --force or adopt --force with a failing write: the old copy is gone, a truncated one without order is left, exit 2; a first publish that fails leaves a partial directory, and the retry is refused as already exists (exit 3) until --force. ran: the commands under ulimit -f 2 with a 10 KB lane file. Not marked blocker because it needs a failing disk write; with --force it does lose the old copy
+- **2026-12-28 02:28 · Berk** — bughunt: change: internal/tui/newboard.go:160 (renderBoardForm), internal/tui/lanes.go:912 - class: the form is drawn below the full lane board and never scrolls or uses the height, so whatever does not fit is cut off. Example: 80x24 with the shipped lanes shows only the first checklist row; the cursor, the error line and the key hints are off screen, so enter with a bad name looks like nothing happened. ran: tmux 80x24, 14 x j, then enter
