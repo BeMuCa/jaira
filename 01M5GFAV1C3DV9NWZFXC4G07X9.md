@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T02:36:37Z
+updated-at: 2026-12-28T02:36:40Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -28,7 +28,7 @@ outcome-what: "Fix of the 3 findings at e6b5b21e7: a create removes nothing befo
 outcome-why: "The first fix cleared leftovers of a deleted board before it knew it could write."
 outcome-resolves: "DoD 1-9, proofs on the items; the rest as in the notes of the earlier rounds."
 review-summary: "none"
-review-gaps: "none: clearDst and newBoardDir folded into writeBoardDir/createBoardDir, no caller left behind"
+review-gaps: "none"
 test-verdict: "pass: affected tests green, parallel create tells the second one (exit 3), broken lane refused, form fits its window by test"
 review-verdict: "Approve: all five DoD items are met by the diff, each with a test; go build, go vet and go test ./... pass; manual CLI run of create --lanes/types/publish/shared/adopt behaves as documented. No defects found; only minor notes."
 review-round: 1
