@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T04:10:51Z
+updated-at: 2026-12-28T04:10:54Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -176,3 +176,4 @@ review-verdict-gaps: |-
 - **2026-12-28 04:10 · Berk** — bughunt: change: internal/tui/newboard.go:157-158 (edge) - class: every ticked lane that is missing from the fresh set is called gone, also one whose file is still there and only does not load; the check returns before CreateBoardWithLanes, whose refusal names the file and what is wrong in it; example: review.md gets max-rounds: zero while the form is open: the form says lane "review" is no longer on today s board, at 10546262b it named review.md and "max-rounds must be a whole number above 0"; refused either way, so nothing wrong is written; ran: the same go test -overlay probe against a73905411 and against newboard.go of 10546262b
 - **2026-12-28 04:10 · Berk** — bughunt: change: internal/tui/newboard.go:155-161 (edge) - class: the check asks only whether the id is still on the board, not whether it is still the lane the form showed; example: the form shows an own review lane named Mine, all *.md in .jaira/lanes (or the directory) disappear while it is open, lane.Load sets today s board up again from the built-in lanes (core/lane/lane.go:689), the id is there again and the new board gets the built-in Review without a word, in the catalogue too; not marked a blocker because today s board itself is the built-in one by then, so the new board matches it, and it needs every lane file gone while the form is open; same at 10546262b; ran: go test -overlay probe, new board review.md has name: Review
 - **2026-12-28 04:10 · Berk** — hunt report: 3 findings, all change, none a blocker, notes on 4G07X9 | read whole: none; read as a diff since 10546262b: internal/tui/newboard.go, internal/tui/newboard_test.go, with the code they call in core/lane | not checked: the form in a real terminal (driven through the model in go test only), Windows, the full test suite (not run here, one was running on this worktree)
+- **2026-12-28 04:10 · Berk** — bughunt: done at a73905411 - 3 findings (3 change, 0 pre-existing) in 1 module, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/lane/boardshare.go core/lane/boardshare_test.go core/lane/boardtypes.go core/release/notes/4G07X9.md docs/COMMANDS.md internal/cli/boards.go internal/cli/boards_test.go internal/tui/lanes.go internal/tui/model.go internal/tui/newboard.go internal/tui/newboard_test.go
