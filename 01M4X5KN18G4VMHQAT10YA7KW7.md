@@ -1,7 +1,7 @@
 ---
 id: 01M4X5KN18G4VMHQAT10YA7KW7
 title: "Eine Bitte ueber zwei Boards wird zu zwei verlinkten Tickets mit festem Beruehrungspunkt, und ihre Agenten tauschen sich aus"
-status: testing
+status: in-progress
 ready: true
 creator: BeMuCa
 assignee: Berk
@@ -28,9 +28,9 @@ outcome-what: "A ticket can hand another what it needs: 'jaira tell <from> --to 
 outcome-why: "A request over two boards was one ticket or two loose ones without an agreed interface. Renamed because 0.7.2 shipped another 'jaira handover', which gives a ticket to a person."
 outcome-resolves: "DoD 1-7, proofs on the items. Checked after the merge: concurrency (Mutate lock, unchanged), error paths and unusual input (tests), permissions (a hand-typed sender is marked unverified)."
 review-summary: "none"
-round: 9
-back-from: signoff
-back-by: person
+round: 10
+back-from: testing
+back-by: lane
 back-count: 1
 review-gaps: none
 test-verdict: "pass: at 8502a226d build, vet, gofmt clean; core/ticket, core/move, core/role, core/shipped, internal/wintrap ok; internal/cli Handover|Take|Receipt|Tell|ForLane|Move|Command|Doc|Readme ok. Built binary in a scratch repo without a remote, two boards: tell shows under Handovers and as new in the lane input, the next move names it, two parallel tells both arrive, missing --to / itself / empty text exit 2, master's 'jaira handover <id> <person>' still runs its own code (exit 1: no remote). Not run: the full race suite (before the push)."
