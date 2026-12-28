@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T10:53:28Z
-updated-at: 2026-12-28T10:54:20Z
+updated-at: 2026-12-28T10:54:23Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -32,6 +32,7 @@ updated-by: Berk
 
 - [ ] bench/ enthaelt Startprojekt, Aufgaben SD und SD2, Pruefungen, Referenzen, Arme und Harness; bench/ ist ein eigenes Go-Modul, sodass go build, go vet und go test ./... des Repos unveraendert laufen
 - [ ] bench/README.md (English) explains in this order: what toolshed is and the features per category; what a run is; what an agent sees and does not see in the sandbox; prerequisites; the exact commands from a clone to a graded comparison; how to add a board as an arm; what a run costs in money and time
+- [ ] The grading list stands in the docs with every part and its points (hidden tests 40, function 20, defects 10, S1-S5 10, E1-E4 10, T1-T5 8, docs 2), the judges' instructions and the rule for 'better than the baseline'
 
 ## Options
 
