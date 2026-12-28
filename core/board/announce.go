@@ -8,24 +8,16 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/BeMuCa/jaira/core/agentfile"
 	"github.com/BeMuCa/jaira/core/release"
 )
 
 // jairaMarker bounds the block jaira manages, so the note can be updated or
 // removed later without touching anything the user wrote around it.
 const (
-	jairaMarkerStart = "<!-- jaira:start -->"
-	jairaMarkerEnd   = "<!-- jaira:end -->"
-
-	// jairaMarkerLocal opens a project's own area inside the otherwise
-	// wholesale-regenerated block. Before this existed, a project's own rules
-	// had nowhere to live but outside the managed block, where the next
-	// regeneration could not touch them — but they ended up contradicting the
-	// note instead, since the two were never written with each other in mind.
-	// Everything from this marker to the end marker is now preserved verbatim
-	// across regeneration, so project rules belong there instead of fighting
-	// the block from outside it.
-	jairaMarkerLocal = "<!-- jaira:local -->"
+	jairaMarkerStart = agentfile.MarkerStart
+	jairaMarkerEnd   = agentfile.MarkerEnd
+	jairaMarkerLocal = agentfile.MarkerLocal
 )
 
 // agentNote is what an agent reads on entering the repository.
@@ -54,6 +46,11 @@ const agentNote = "## Task tracking: jaira\n" +
 	"- a ticket you find while working another one follows on from it: on that\n" +
 	"  ticket's branch (`feat/a3k9qp`) `jaira create` sets `follows` to it by itself and\n" +
 	"  says so; `--follows none` when the new ticket is unrelated\n" +
+	"- a ticket changes after capture through the CLI, never through a note:\n" +
+	"  `jaira set <id> goal=\"<...>\" context=\"<...>\"` rewrites the goal and the\n" +
+	"  context, `jaira dod <id> --add \"<criterion>\"` appends a definition-of-done\n" +
+	"  item and `jaira dod <id> <n> --text \"<...>\"` rewords one; the numbers and\n" +
+	"  proofs of the items already there stay as they are\n" +
 	"- `jaira list --actionable --json` — everything that could be started right now\n" +
 	"- `jaira next --json` — the single next actionable ticket\n" +
 	"- `jaira tags` — the tags this board already uses, with how many open tickets\n" +
@@ -84,10 +81,15 @@ const agentNote = "## Task tracking: jaira\n" +
 	"  `default`, **read it before you create one** and file the ticket on the board\n" +
 	"  its subject belongs to: `jaira create --board <name>`. `list` and `next` show\n" +
 	"  today's board; `--board <name>` shows another, and `jaira set <id>\n" +
-	"  board=<name>` moves a ticket across\n" +
+	"  board=<name>` moves a ticket across. `jaira boards create <name>\n" +
+	"  --description <which tickets belong here> [--type <type>]` adds a board;\n" +
+	"  `jaira boards types` lists the types\n" +
 	"\n" +
 	"Working a ticket:\n" +
 	"\n" +
+	"- when `jaira next`, `resume` or `claim` says on stderr that no jaira name is set,\n" +
+	"  or asks about it, ask the person and run the `jaira whoami` command it names;\n" +
+	"  never make a name up\n" +
 	"- `jaira claim <id>` — take it first; other sessions read this board too\n" +
 	"- `jaira show <id> --for-lane <lane> --json` — the lane's prompt, the bounded input,\n" +
 	"  the model tier, the outputs the lane expects back, and `mode`. Empty — the\n" +
@@ -189,9 +191,15 @@ type LaneFact struct {
 	Question    bool
 	Parking     bool
 	RejectsTo   []string
+	Produces    []string
+	// Skill, Script and Receipt are what the lane declares for the agent that
+	// runs it. Each mark is written only when declared, so a board without them
+	// gets the same note as before.
+	Skill   string
+	Script  string
+	Receipt bool
 	// MaxRounds is how many send-backs in a row the lane may make; 0 is no limit.
 	MaxRounds int
-	Produces  []string
 	// Fresh marks a lane a new agent works, not the one carrying the ticket.
 	Fresh bool
 }
@@ -283,6 +291,15 @@ func laneSection(facts []LaneFact) string {
 		if len(f.Produces) > 0 {
 			marks = append(marks, "must produce "+strings.Join(f.Produces, ", "))
 		}
+		if f.Skill != "" {
+			marks = append(marks, "runs skill "+f.Skill)
+		}
+		if f.Script != "" {
+			marks = append(marks, "runs script "+f.Script+" (JAIRA_IDEMPOTENCY_KEY from --for-lane)")
+		}
+		if f.Receipt {
+			marks = append(marks, "leaving needs a receipt: jaira receipt <id> <result>")
+		}
 		if f.Terminal {
 			marks = append(marks, "terminal")
 		}
@@ -313,6 +330,9 @@ func laneSection(facts []LaneFact) string {
 		"has answered. The next lane is `next_lane` in `jaira show <id> --json`: it\n" +
 		"passes a lane that only takes a question by, so a ticket with nothing to\n" +
 		"decide goes on to the model review and reaches a person once, at the end.\n" +
+		"It also walks past an optional lane whose option the ticket leaves unticked;\n" +
+		"`unchosen_lanes` beside it names each one and the `jaira dod <id> --option <name>`\n" +
+		"that puts it on the path.\n" +
 		"Told an agent should work it, hand it to a subagent that babysits the ticket\n" +
 		"through the same route.")
 	return b.String()
@@ -386,18 +406,10 @@ func versioned(note string) string {
 	return versionLinePrefix + release.Current + " -->\n" + note
 }
 
-// blockBounds are where the managed block of s starts and ends, ok false
-// when s has none.
-func blockBounds(s string) (start, end int, ok bool) {
-	start = strings.Index(s, jairaMarkerStart)
-	end = strings.Index(s, jairaMarkerEnd)
-	return start, end, start >= 0 && end > start
-}
-
 // BlockVersion is the version that last changed the managed block of s, ""
 // when it carries none — written by a jaira from before the line existed.
 func BlockVersion(s string) string {
-	start, end, ok := blockBounds(s)
+	start, end, ok := agentfile.Bounds(s)
 	if !ok {
 		return ""
 	}
@@ -411,7 +423,7 @@ func BlockVersion(s string) string {
 // a block is current is judged on this: the line alone changing is no reason
 // to rewrite a file, or every release would leave a one-line diff behind.
 func withoutVersion(s string) string {
-	start, end, ok := blockBounds(s)
+	start, end, ok := agentfile.Bounds(s)
 	if !ok {
 		return s
 	}
@@ -432,9 +444,8 @@ func withoutVersion(s string) string {
 // drift check would call the file out of date straight after 'jaira update',
 // and the update would leave the file with mixed endings.
 func managedBlock(s, note string) (string, bool) {
-	start := strings.Index(s, jairaMarkerStart)
-	end := strings.Index(s, jairaMarkerEnd)
-	if start < 0 || end <= start {
+	start, end, ok := agentfile.Bounds(s)
+	if !ok {
 		return "", false
 	}
 	// The file's own lines decide, not the block: a CRLF file whose block an
@@ -455,12 +466,7 @@ func managedBlock(s, note string) (string, bool) {
 }
 
 // agentFiles are the instruction files coding agents read.
-//
-// There is no single convention. AGENTS.md is the closest thing to a cross-tool
-// standard and is what Codex and several others read; CLAUDE.md is Claude Code's.
-// Both are written, because a board nobody's agent knows about is a board that
-// does not get used, and the cost of an extra markdown section is nothing.
-var agentFiles = []string{"AGENTS.md", "CLAUDE.md"}
+var agentFiles = agentfile.Names
 
 // The choices 'jaira update --agent-file' takes.
 const (

@@ -65,9 +65,9 @@ type Lane struct {
 	//
 	// Load resolves the empty case for the whole board: when no lane declares
 	// a context at all, the last agentic lane before the first lane a person
-	// owns is fresh, with ContextImplied set — so a board written before the
-	// field existed keeps a fresh review without a migration. See
-	// impliedFresh.
+	// owns — before the terminal lane, where no person owns one — is fresh,
+	// with ContextImplied set, so a board written before the field existed
+	// keeps a fresh review without a migration. See impliedFresh.
 	Context        string
 	ContextImplied bool
 	// ContextInvalid holds a context: value that is neither fresh nor shared —
@@ -154,6 +154,13 @@ type Lane struct {
 	// so a person's send-back, or one from another lane, starts it again.
 	MaxRounds int
 
+	// Agents is how many agents run this lane's prompt, from agents: N. 1 when
+	// the key is absent. jaira starts no agents; the role skills read the
+	// number: on a lane that changes code they run one after another, each on
+	// the previous one's result, on a lane that only reads in parallel. jaira
+	// cannot tell the two apart, so it allows the key on every lane.
+	Agents int
+
 	// VerdictAccept and VerdictSendBack are the words review-verdict starts
 	// with on this lane: one lets the ticket go on, the other sends it back.
 	// The gate reads only the send-back word and refuses every move past the
@@ -170,8 +177,26 @@ type Lane struct {
 	// or after it may hold a ticket that is missing its promotion fields.
 	RequiresSpecified bool
 
-	// Prompt is the markdown body: the instruction given to the subagent.
+	// Prompt is the markdown body: the instruction given to the subagent. With a
+	// Skill it is only the extra instruction beside the skill, so a lane can be
+	// nothing but a skill name.
 	Prompt string
+
+	// Skill names a skill the agent working this lane starts. jaira does not run
+	// it: --for-lane reports where the SKILL.md is (role.FindSkill), and the
+	// agent reads and follows it.
+	Skill string
+
+	// Script names a repository script, relative to the repository root, that the
+	// agent runs for this lane. jaira never runs it either: --for-lane hands the
+	// agent the command, with an idempotency key, and the receipt says whether
+	// this round already ran it.
+	Script string
+
+	// ReceiptRequired means a ticket cannot leave this lane until it carries a
+	// receipt for the current round (core/gate). That is what keeps a side effect
+	// such as a sent message from happening twice in one round.
+	ReceiptRequired bool
 
 	// Creator names who wrote this lane, for provenance once a lane has been
 	// adopted or copied between machines. A built-in with no creator: field
@@ -214,6 +239,9 @@ type Set struct {
 	// is not installed, for instance) so the caller can surface them without
 	// failing to draw a board.
 	Warnings []string
+	// newTickets is the board's rule for new tickets, lane id to the fields it
+	// needs; nil when the board has written none. See TakesNew.
+	newTickets map[string][]string
 }
 
 // Get returns a lane by ID.
@@ -279,7 +307,8 @@ func (s *Set) Terminal() *Lane {
 	return nil
 }
 
-// Default is the lane new tickets enter.
+// Default is the board's entry lane: where new tickets go unless the board
+// says otherwise (see NewTicketLane).
 func (s *Set) Default() *Lane {
 	if l, ok := s.byID["backlog"]; ok {
 		return l
@@ -371,6 +400,15 @@ func parse(src []byte, source string, builtin bool) (*Lane, error) {
 	l.RequiresBlockedReason = boolOf("requires-blocked-reason")
 	l.RequiresCommits = boolOf("requires-commits")
 	l.RequiresOption = strings.TrimSpace(str("requires-option"))
+	l.Skill = strings.TrimSpace(str("skill"))
+	l.Script = strings.TrimSpace(str("script"))
+	switch r := strings.TrimSpace(str("receipt")); {
+	case r == "":
+	case strings.EqualFold(r, "required"):
+		l.ReceiptRequired = true
+	default:
+		return nil, fmt.Errorf("lane %s: receipt %q must be 'required' or left out", source, r)
+	}
 	l.RequiresApproval = strings.TrimSpace(str("requires-approval"))
 	l.RejectsTo = rejectsTo(f)
 	l.VerdictAccept = verdictWords(listOrScalar(f, "verdict-accept"))
@@ -438,15 +476,40 @@ func parse(src []byte, source string, builtin bool) (*Lane, error) {
 		}
 		l.MaxRounds = n
 	}
+	l.Agents = 1
+	if f.Has("agents") {
+		a := strings.TrimSpace(str("agents"))
+		n, err := strconv.Atoi(a)
+		if err != nil || n < 1 || n > 9 {
+			return nil, fmt.Errorf("lane %s: agents must be a whole number from 1 to 9, got %q", source, a)
+		}
+		l.Agents = n
+	}
 	l.LogbookOnEntry = boolOf("logbook-on-entry")
 	if l.LogbookOnEntry && !l.Terminal {
 		return nil, fmt.Errorf("lane %s: logbook-on-entry needs terminal: true — the logbook records finished work", source)
 	}
-	if l.Agentic && l.Prompt == "" {
-		return nil, fmt.Errorf("lane %s: lane is marked agentic but has no prompt body", source)
+	if l.Agentic && l.Prompt == "" && l.Skill == "" {
+		return nil, fmt.Errorf("lane %s: lane is marked agentic but has no prompt body or skill", source)
 	}
 	if l.Agentic && l.ModelTier == "" {
 		return nil, fmt.Errorf("lane %s: agentic lane must declare a model-tier", source)
+	}
+	// A skill name is looked up as a directory under the skills roots, so a
+	// separator or a dot-dot would send that lookup outside them.
+	if strings.ContainsAny(l.Skill, `/\`) || l.Skill == "." || l.Skill == ".." {
+		return nil, fmt.Errorf("lane %s: skill %q must be a skill name, not a path", source, l.Skill)
+	}
+	if l.Script != "" {
+		// The script is run by an agent from the repository root, so a path that
+		// leaves the repository would run something the repository does not hold.
+		// Only an agent runs it, which is why a lane that runs nothing cannot name one.
+		if !l.Agentic {
+			return nil, fmt.Errorf("lane %s: script needs agentic: true — only an agent runs a script", source)
+		}
+		if !filepath.IsLocal(l.Script) {
+			return nil, fmt.Errorf("lane %s: script %q must be a path inside the repository, relative to its root", source, l.Script)
+		}
 	}
 	return l, nil
 }
@@ -577,8 +640,8 @@ func ProjectLanesActive(root string) bool {
 // those files are the board — all of it, and nothing is added to them. The
 // built-ins are compiled into the binary as the catalogue's standing offer
 // (Installable lists them beside ~/.jaira/lanes); 'jaira lanes add' copies one
-// onto a board, and nothing else does. The directory is per person and
-// gitignored, so two people on one shared board may run two different boards.
+// onto a board, and nothing else does. On a shared board the directory is
+// committed, so a clone runs the lanes it was shared with.
 //
 // A board whose lane directory is empty is set up on first load: the default
 // board's selection, or the built-ins when there is none, are written into the
@@ -638,7 +701,11 @@ func Load(root string) (*Set, error) {
 		warnings = append(warnings, w...)
 	}
 	orderIDs, _ := LoadOrder(root)
-	return assemble(lanes, orderIDs, warnings), nil
+	set := assemble(lanes, orderIDs, warnings)
+	if root != "" {
+		set.readNewTickets(NewTicketsPath(root, ""))
+	}
+	return set, nil
 }
 
 // assemble orders lanes and applies the board-wide rules every board shares,
@@ -704,31 +771,57 @@ func ContextInvalidMessage(l *Lane) string {
 // that only takes a question is not counted as that lane, because work passes
 // it by (see Set.Next): on the shipped board HITL sits between testing and
 // review, and counting it would make testing the fresh lane instead of
-// review. A board with no such lane, or with no agentic lane before it, has
-// no fresh lane, and nothing is marked.
+// review. On a board where no person owns a lane, the work ends in the
+// terminal lane without anybody else's look, so there the default matters
+// most: the last agentic lane before the first terminal one is marked, or the
+// board's last agentic lane when nothing is terminal. A board with no agentic
+// lane before that point has no fresh lane, and nothing is marked; see
+// LacksFreshLane.
 func impliedFresh(lanes []*Lane) {
 	for _, l := range lanes {
 		if l.Context != "" && l.ContextInvalid == "" {
 			return
 		}
 	}
-	for i, l := range lanes {
-		if !l.RequiresHumanExit || l.RequiresQuestion || l.Agentic {
-			continue
-		}
-		for j := i - 1; j >= 0; j-- {
-			if lanes[j].Agentic {
-				// A lane whose own typo already runs it fresh keeps its "!"
-				// rather than a "*": the file is what needs fixing.
-				if lanes[j].ContextInvalid == "" {
-					lanes[j].Context = ContextFresh
-					lanes[j].ContextImplied = true
-				}
-				return
-			}
-		}
-		return
+	end := slices.IndexFunc(lanes, func(l *Lane) bool {
+		return l.RequiresHumanExit && !l.RequiresQuestion && !l.Agentic
+	})
+	if end < 0 {
+		end = slices.IndexFunc(lanes, func(l *Lane) bool { return l.Terminal })
 	}
+	if end < 0 {
+		end = len(lanes)
+	}
+	for _, l := range slices.Backward(lanes[:end]) {
+		if l.Agentic {
+			// A lane whose own typo already runs it fresh keeps its "!"
+			// rather than a "*": the file is what needs fixing.
+			if l.ContextInvalid == "" {
+				l.Context = ContextFresh
+				l.ContextImplied = true
+			}
+			return
+		}
+	}
+}
+
+// NoFreshLaneMessage is what 'jaira lanes' and 'jaira validate' say about a
+// board LacksFreshLane is true for.
+const NoFreshLaneMessage = "no agentic lane on this board runs in a fresh context, so the agent that wrote a change also judges it; set 'context: fresh' in the file of the lane that should judge it"
+
+// LacksFreshLane reports a board on which agents work and none of their lanes
+// is handed to a new one. That may be a choice (context: shared), so it is
+// something to say and not an error. Without agentic lanes no agent judges
+// anything, and there is nothing to say.
+func (s *Set) LacksFreshLane() bool {
+	agentic := false
+	for _, l := range s.Lanes {
+		if l.Agentic && l.Context == ContextFresh {
+			return false
+		}
+		agentic = agentic || l.Agentic
+	}
+	return agentic
 }
 
 // boardExists reports whether root carries a .jaira/ directory at all — the
@@ -979,8 +1072,12 @@ func lanesEquivalent(base, replacement *Lane) bool {
 		base.RequiresApproval == replacement.RequiresApproval &&
 		base.RequiresSpecified == replacement.RequiresSpecified &&
 		base.Prompt == replacement.Prompt &&
+		base.Skill == replacement.Skill &&
+		base.Script == replacement.Script &&
+		base.ReceiptRequired == replacement.ReceiptRequired &&
 		slices.Equal(base.RejectsTo, replacement.RejectsTo) &&
 		base.MaxRounds == replacement.MaxRounds &&
+		base.Agents == replacement.Agents &&
 		slices.Equal(base.VerdictAccept, replacement.VerdictAccept) &&
 		slices.Equal(base.VerdictSendBack, replacement.VerdictSendBack) &&
 		slices.Equal(base.InputRequires, replacement.InputRequires) &&

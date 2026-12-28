@@ -71,7 +71,7 @@ elif [ -n "$logbook" ]; then
   old=$(j show "$ticket" --json)
   j delete "$ticket" --force >/dev/null
   rm -rf "$dir/.jaira/logbook/lane-eval"
-  args=(create "$(jq -r .title <<<"$old")" --lane todo --assignee "$who"
+  args=(create "$(jq -r .title <<<"$old")" --assignee "$who"
         --goal "$(jq -r .goal <<<"$old")"
         --context "$(jq -r .context <<<"$old")")
   while IFS= read -r d; do args+=(--dod "$d"); done < <(jq -r '.dod_items[].text' <<<"$old")

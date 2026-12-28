@@ -25,11 +25,16 @@ package gitref
 
 import (
 	"bytes"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"maps"
 	"os/exec"
+	"slices"
 	"sort"
 	"strings"
+	"time"
+	"unicode"
 )
 
 // Prefix is the ref namespace. It is outside refs/heads deliberately: the
@@ -64,6 +69,14 @@ const EpicPrefix = Root + "epics/"
 // EpicRefName is the ref an epic travels on.
 func EpicRefName(name string) string { return EpicPrefix + name }
 
+// RoadPrefix is where a road travels. Like an epic it lives only on its ref:
+// a road is a group of milestones with a title, and nothing in a branch needs
+// to carry it. Its member list is written by whoever places a milestone in it.
+const RoadPrefix = Root + "roads/"
+
+// RoadRefName is the ref a road travels on.
+func RoadRefName(name string) string { return RoadPrefix + name }
+
 // PeopleRef is where the board's people travel: one file, PeopleFile, naming
 // each person once with every other name that means them. One ref for all of
 // them rather than one per person, because a rename turns one person into
@@ -82,10 +95,19 @@ var (
 	// and retrying the same push would only lose again.
 	ErrRaceLost = errors.New("gitref: the ticket moved since it was read")
 
+	// ErrRefused means the server said no to a push for a reason of its own, a
+	// hook or a protected ref, and nobody else had written.
+	ErrRefused = errors.New("the remote refused it")
+
 	// ErrOffline means the remote could not be reached at all. The write is
 	// not lost and not refused — it is unsent, which is what the outbox is
 	// for.
 	ErrOffline = errors.New("gitref: the remote is unreachable")
+
+	// ErrDenied means the remote answered a push with no: this person may read
+	// it and not write. Only a push says so. Where a fetch is denied nothing
+	// works, and that stays ErrOffline.
+	ErrDenied = errors.New("gitref: the remote does not let you write")
 
 	// ErrNoRef means the ticket has no ref yet.
 	ErrNoRef = errors.New("gitref: no ref for this ticket")
@@ -124,6 +146,14 @@ type Repo struct {
 	// with git's "please tell me who you are".
 	AuthorName  string
 	AuthorEmail string
+
+	// Fetched, when set, runs after every fetch that worked and before the
+	// caller goes on. A snapshot fetches a ref and may delete it in the same
+	// run, so whoever has to see what arrived cannot wait for the command.
+	Fetched func()
+
+	// Env is added to the environment of every git this Repo runs.
+	Env []string
 }
 
 // Usable reports whether this working tree can carry tickets on refs at all:
@@ -218,7 +248,10 @@ func (r *Repo) run(stdin string, args ...string) (string, string, error) {
 		// user ran for another reason entirely. Failing is the correct answer:
 		// an unsent write goes to the outbox.
 		"GIT_TERMINAL_PROMPT=0",
+		// classify and Fetch read git's messages, which are translated otherwise.
+		"LC_ALL=C",
 	)
+	cmd.Env = append(cmd.Env, r.Env...)
 	if stdin != "" {
 		cmd.Stdin = strings.NewReader(stdin)
 	}
@@ -257,6 +290,9 @@ func (r *Repo) MilestoneSHA(name string) (string, error) { return r.refSHA(Miles
 // EpicSHA is the lease for an epic's ref.
 func (r *Repo) EpicSHA(name string) (string, error) { return r.refSHA(EpicRefName(name)) }
 
+// RoadSHA is the lease for a road's ref.
+func (r *Repo) RoadSHA(name string) (string, error) { return r.refSHA(RoadRefName(name)) }
+
 // refSHA is what both of those are: one ref, one compare-and-swap value. The
 // kind of thing on the ref changes nothing about how it is read, which is why
 // the second namespace costs a path segment rather than a second mechanism.
@@ -280,68 +316,139 @@ func (r *Repo) Read(id string) ([]byte, string, error) {
 	return content, sha, err
 }
 
+// ReadAt returns the ticket file as it was at the ref commit sha. A commit the
+// ref has moved past stays in the object database, so the state a clone last
+// saw can still be compared with the current one.
+func (r *Repo) ReadAt(id, sha string) ([]byte, error) {
+	return r.readEntry(RefName(id), sha, id+".md")
+}
+
 // ReadMilestone returns the file name the local ref carries its milestone
 // under, the file, and the SHA that is the lease for writing it back. The name
 // is read from the tree rather than derived from the key, because a milestone's
-// ref is keyed by something that is not its file name.
+// ref is keyed by something that is not its file name. It is what somebody
+// pushed: milestone.SafeFile makes the name on disk of it.
 func (r *Repo) ReadMilestone(key string) (file string, content []byte, sha string, err error) {
 	ref := MilestoneRefName(key)
 	sha, err = r.refSHA(ref)
 	if err != nil {
 		return "", nil, "", err
 	}
-	out, errb, runErr := r.run("", "ls-tree", "-z", "--name-only", sha)
+	out, errb, runErr := r.run("", "ls-tree", "-z", sha)
 	if runErr != nil {
 		if errors.Is(runErr, ErrNoGit) {
 			return "", nil, "", runErr
 		}
 		return "", nil, "", fmt.Errorf("gitref: ref %s: %s", ref, strings.TrimSpace(errb))
 	}
-	file, ok := soleMarkdown(out)
+	file, blob, ok := soleMarkdown(out)
 	if !ok {
 		return "", nil, "", fmt.Errorf("gitref: ref %s does not carry exactly one .md file", ref)
 	}
-	content, err = r.readEntry(ref, sha, file)
+	content, err = r.readBlob(blob)
 	if err != nil {
 		return "", nil, "", err
 	}
 	return file, content, sha, nil
 }
 
-// soleMarkdown reads the output of 'ls-tree -z --name-only' over a milestone
-// commit: the one .md file it carries. -z because without it git quotes a
-// name with a space or a non-ASCII letter, and a name somebody gave a file by
-// hand may have either.
-func soleMarkdown(out string) (string, bool) {
-	var entries []string
-	for _, e := range strings.Split(out, "\x00") {
-		if e != "" {
-			entries = append(entries, e)
+// MilestoneOnRef is a milestone as its ref carries it: see ReadMilestone.
+type MilestoneOnRef struct {
+	Key, File, SHA string
+	Content        []byte
+}
+
+// ReadMilestones is ReadMilestone for every milestone ref there is, sorted by
+// key, in three git invocations however many there are. A ref that does not
+// carry exactly one .md file is left out.
+func (r *Repo) ReadMilestones() ([]MilestoneOnRef, error) {
+	hashes, err := r.listHashes(MilestonePrefix)
+	if err != nil {
+		return nil, err
+	}
+	keys := slices.Sorted(maps.Keys(hashes))
+	specs := make([]string, len(keys))
+	for i, key := range keys {
+		specs[i] = hashes[key] + "^{tree}"
+	}
+	trees, err := r.catFile(specs)
+	if err != nil {
+		return nil, err
+	}
+	var out []MilestoneOnRef
+	var blobs []string
+	for i, key := range keys {
+		if file, blob, ok := soleEntry(trees[i], len(hashes[key])/2); ok {
+			out = append(out, MilestoneOnRef{Key: key, File: file, SHA: hashes[key]})
+			blobs = append(blobs, blob)
 		}
 	}
-	if len(entries) != 1 || !strings.HasSuffix(entries[0], ".md") {
-		return "", false
+	contents, err := r.catFile(blobs)
+	if err != nil {
+		return nil, err
 	}
-	return entries[0], true
+	for i := range out {
+		out[i].Content = contents[i]
+	}
+	return slices.DeleteFunc(out, func(m MilestoneOnRef) bool { return m.Content == nil }), nil
+}
+
+// soleEntry is soleMarkdown for a tree object as cat-file --batch prints it —
+// "<mode> <name>\x00<hash>" for each entry, the hash as hashLen raw bytes —
+// with the blob the one file is.
+func soleEntry(tree []byte, hashLen int) (file, blob string, ok bool) {
+	head, hash, found := bytes.Cut(tree, []byte{0})
+	_, name, named := bytes.Cut(head, []byte(" "))
+	if !found || !named || len(hash) != hashLen || !bytes.HasSuffix(name, []byte(".md")) {
+		return "", "", false
+	}
+	return string(name), hex.EncodeToString(hash), true
+}
+
+// soleMarkdown reads the output of 'ls-tree -z' over a milestone commit, one
+// "<mode> <type> <hash>\t<name>": the one .md file it carries, and its blob. -z
+// because without it git quotes a name with a space or a non-ASCII letter, and
+// a name somebody gave a file by hand may have either.
+func soleMarkdown(out string) (file, blob string, ok bool) {
+	entry, rest, _ := strings.Cut(out, "\x00")
+	head, file, _ := strings.Cut(entry, "\t")
+	fields := strings.Fields(head)
+	if rest != "" || len(fields) != 3 || !strings.HasSuffix(file, ".md") {
+		return "", "", false
+	}
+	return file, fields[2], true
 }
 
 // ReadMilestoneFileAt returns the milestone file the commit sha carries, and
 // the name it carries it under: the state a write was leased on, which is what
 // a refused write is merged from.
 func (r *Repo) ReadMilestoneFileAt(sha string) (string, []byte, error) {
-	out, errb, err := r.run("", "ls-tree", "-z", "--name-only", sha)
+	out, errb, err := r.run("", "ls-tree", "-z", sha)
 	if err != nil {
 		if errors.Is(err, ErrNoGit) {
 			return "", nil, err
 		}
 		return "", nil, fmt.Errorf("gitref: commit %s: %s", sha, strings.TrimSpace(errb))
 	}
-	file, ok := soleMarkdown(out)
+	file, blob, ok := soleMarkdown(out)
 	if !ok {
 		return "", nil, fmt.Errorf("gitref: commit %s does not carry exactly one .md file", sha)
 	}
-	content, err := r.readEntry(sha, sha, file)
+	content, err := r.readBlob(blob)
 	return file, content, err
+}
+
+// readBlob reads a file by its hash: git takes some names for a path of its
+// own, and a milestone's name is whatever the ref says.
+func (r *Repo) readBlob(blob string) ([]byte, error) {
+	out, errb, err := r.run("", "cat-file", "blob", blob)
+	if err != nil {
+		if errors.Is(err, ErrNoGit) {
+			return nil, err
+		}
+		return nil, fmt.Errorf("gitref: blob %s: %s", blob, strings.TrimSpace(errb))
+	}
+	return []byte(out), nil
 }
 
 // ReadEpic returns the epic file carried by the local ref, with its lease.
@@ -354,6 +461,17 @@ func (r *Repo) ReadEpic(name string) ([]byte, string, error) {
 // against is the state both sides started from.
 func (r *Repo) ReadEpicAt(name, sha string) ([]byte, error) {
 	return r.readEntry(EpicRefName(name), sha, name+".md")
+}
+
+// ReadRoad returns the road file carried by the local ref, with its lease.
+func (r *Repo) ReadRoad(name string) ([]byte, string, error) {
+	return r.refRead(RoadRefName(name), name+".md")
+}
+
+// ReadRoadAt returns the road file as one commit of its ref carried it, the
+// same base a lost race is rebased from as ReadEpicAt.
+func (r *Repo) ReadRoadAt(name, sha string) ([]byte, error) {
+	return r.readEntry(RoadRefName(name), sha, name+".md")
 }
 
 // refRead reads the one file a jaira ref carries, named entry at its root. One
@@ -437,6 +555,12 @@ func (r *Repo) WriteEpic(name string, content []byte, lease string) (string, err
 	return r.refWrite(EpicRefName(name), name+".md", content, lease)
 }
 
+// WriteRoad puts a road file on its ref and pushes it, under the same
+// compare-and-swap as an epic.
+func (r *Repo) WriteRoad(name string, content []byte, lease string) (string, error) {
+	return r.refWrite(RoadRefName(name), name+".md", content, lease)
+}
+
 // PeopleBlob is the blob of the people file the local ref carries, or "" when
 // there is none.
 func (r *Repo) PeopleBlob() string {
@@ -453,6 +577,145 @@ func (r *Repo) ReadPeople() ([]byte, string, error) {
 // compare-and-swap as an epic.
 func (r *Repo) WritePeople(content []byte, lease string) (string, error) {
 	return r.refWrite(PeopleRef, PeopleFile, content, lease)
+}
+
+// InboxPrefix is where inboxes travel: one ref per sender and recipient pair,
+// refs/jaira/inbox/<recipient>/<sender>, both named by the slug of their name.
+// A message is a write to the pair's ref only, so two senders writing to one
+// recipient never contend with each other.
+const InboxPrefix = Root + "inbox/"
+
+// InboxFile is the one file an inbox ref carries: one sealed message per line
+// (core/inbox).
+const InboxFile = "messages"
+
+// InboxRefName is the ref that carries what the sender with slug from wrote to
+// the recipient with slug to.
+func InboxRefName(to, from string) string { return InboxPrefix + to + "/" + from }
+
+// ReadInbox returns the messages file of the pair's inbox, with its lease. An
+// inbox nobody has written to wraps ErrNoRef.
+func (r *Repo) ReadInbox(to, from string) ([]byte, string, error) {
+	return r.refRead(InboxRefName(to, from), InboxFile)
+}
+
+// WriteInbox puts the messages file on the pair's inbox ref and pushes it, under
+// the same compare-and-swap as the people file. The commit has no parent: what a
+// write leaves out is gone from the ref, not one commit further back. Empty
+// content removes the ref here and on the remote.
+func (r *Repo) WriteInbox(to, from string, content []byte, lease string) (string, error) {
+	return r.writeAlone(InboxRefName(to, from), InboxFile, content, lease)
+}
+
+// writeAlone makes content all that ref carries, history included, and removes the
+// ref when there is none.
+func (r *Repo) writeAlone(ref, file string, content []byte, lease string) (string, error) {
+	if len(content) == 0 {
+		return "", r.deleteRef(ref, lease)
+	}
+	commit, err := r.commitFile(file, content, "", "jaira: "+file)
+	if err != nil {
+		return "", err
+	}
+	return r.publish(ref, commit, lease)
+}
+
+// ControlPrefix is where two computers of one person talk: one ref per direction,
+// refs/jaira/control/<recipient>/<sender>, both named by the id of the computer's
+// key (core/remote). Only the sender writes it.
+const ControlPrefix = Root + "control/"
+
+// ControlFile is the one file a control ref carries: one sealed line per command or
+// event.
+const ControlFile = "lines"
+
+// ControlRefName is the ref that carries what computer from wrote to computer to.
+func ControlRefName(to, from string) string { return ControlPrefix + to + "/" + from }
+
+// ReadControl returns the lines from wrote to to, with their lease; ErrNoRef when
+// there are none.
+func (r *Repo) ReadControl(to, from string) ([]byte, string, error) {
+	return r.refRead(ControlRefName(to, from), ControlFile)
+}
+
+// WriteControl replaces those lines, as WriteInbox does a pair's messages.
+func (r *Repo) WriteControl(to, from string, content []byte, lease string) (string, error) {
+	return r.writeAlone(ControlRefName(to, from), ControlFile, content, lease)
+}
+
+// ListControl returns who has written to computer to, as far as this clone knows.
+func (r *Repo) ListControl(to string) ([]string, error) {
+	return r.listNames(ControlPrefix + to + "/")
+}
+
+// ControlTips asks the remote where the refs to computer to stand, and fetches
+// nothing. Two equal answers mean nothing was written in between.
+func (r *Repo) ControlTips(to string) (string, error) {
+	return r.lsRemote(ControlPrefix + to + "/*")
+}
+
+// RemoteBranch asks the remote called remote for the tip of a branch, "" when it has
+// none.
+func (r *Repo) RemoteBranch(remote, branch string) (string, error) {
+	other := *r
+	other.Remote = remote
+	out, err := other.lsRemote("refs/heads/" + branch)
+	sha, _, _ := strings.Cut(out, "\t")
+	return sha, err
+}
+
+func (r *Repo) lsRemote(pattern string) (string, error) {
+	out, errb, err := r.run("", "ls-remote", r.remote(), pattern)
+	if errors.Is(err, ErrNoGit) {
+		return "", err
+	}
+	if err != nil {
+		return "", classify(errb, err)
+	}
+	return strings.TrimSpace(out), nil
+}
+
+// HasRefs says whether this clone has any jaira ref: a board whose tickets,
+// milestones or people already travel on refs.
+func (r *Repo) HasRefs() bool {
+	out, err := r.value("for-each-ref", "--count=1", "--format=%(refname)", Root)
+	return err == nil && out != ""
+}
+
+// Board names the repository behind the remote the same way for every clone of
+// it: host and path, without the scheme, a user or password, and ".git".
+func (r *Repo) Board() string {
+	url, err := r.value("remote", "get-url", r.remote())
+	if err != nil {
+		return ""
+	}
+	return boardName(url)
+}
+
+func boardName(url string) string {
+	scheme, rest, ok := strings.Cut(url, "://")
+	if !ok {
+		rest = url
+		// git@host:path is ssh's short form; C:\path and /path are files.
+		if host, path, short := strings.Cut(url, ":"); short && len(host) > 1 && !strings.ContainsAny(host, `/\`) {
+			rest = host + "/" + strings.TrimPrefix(path, "/")
+		}
+	}
+	if scheme != "file" {
+		host, path, _ := strings.Cut(rest, "/")
+		host = host[strings.LastIndex(host, "@")+1:]
+		rest = strings.ToLower(host)
+		if path != "" {
+			rest += "/" + path
+		}
+	}
+	return strings.TrimSuffix(strings.TrimRight(rest, "/"), ".git")
+}
+
+// ListInboxPairs returns every inbox ref the clone has, as "<recipient>/<sender>"
+// slugs, in ref order.
+func (r *Repo) ListInboxPairs() ([]string, error) {
+	return r.listNames(InboxPrefix)
 }
 
 // MigratedFromTrailer is the message trailer of the commit that moved a
@@ -561,8 +824,9 @@ func (r *Repo) publish(ref, commit, lease string) (string, error) {
 // Delete removes the ticket's ref, locally and on the remote. A logged or
 // archived ticket is off the board, and leaving its ref behind would keep it on
 // everybody else's.
-func (r *Repo) Delete(id, lease string) error {
-	ref := RefName(id)
+func (r *Repo) Delete(id, lease string) error { return r.deleteRef(RefName(id), lease) }
+
+func (r *Repo) deleteRef(ref, lease string) error {
 	if err := r.pushRefspec(ref, ":"+ref, lease); err != nil {
 		return err
 	}
@@ -570,36 +834,53 @@ func (r *Repo) Delete(id, lease string) error {
 	return nil
 }
 
-// ReadMany returns the ticket files carried by many refs, in two git
-// invocations rather than two per ticket.
+// ReadMany returns the ticket files carried by many refs, each as the commit
+// hashes names for it holds it (ListHashes), in one git invocation. A ref whose
+// commit carries no such file is missing from the answer.
 //
 // Measured on this project: reading a hundred tickets one at a time costs
 // about a quarter of a second, almost all of it process startup, while one
 // cat-file --batch pass is not measurable. The board reads every ticket on
 // every refresh, so the per-ticket shape would grow into the one thing this
 // tool must never be — slow to open.
-func (r *Repo) ReadMany(ids []string) (map[string][]byte, error) {
+func (r *Repo) ReadMany(ids []string, hashes map[string]string) (map[string][]byte, error) {
+	specs := make([]string, len(ids))
+	for i, id := range ids {
+		specs[i] = hashes[id] + ":" + id + ".md"
+	}
+	contents, err := r.catFile(specs)
+	if err != nil {
+		return nil, err
+	}
 	out := make(map[string][]byte, len(ids))
-	if len(ids) == 0 {
+	for i, id := range ids {
+		if contents[i] != nil {
+			out[id] = contents[i]
+		}
+	}
+	return out, nil
+}
+
+// catFile reads many objects in one git invocation, in the order of specs. One
+// that is missing or ambiguous is nil, an empty one is not.
+func (r *Repo) catFile(specs []string) ([][]byte, error) {
+	out := make([][]byte, len(specs))
+	if len(specs) == 0 {
 		return out, nil
 	}
-	var in strings.Builder
-	for _, id := range ids {
-		fmt.Fprintf(&in, "%s:%s.md\n", RefName(id), id)
-	}
-	stdout, _, err := r.run(in.String(), "cat-file", "--batch")
+	stdout, _, err := r.run(strings.Join(specs, "\n")+"\n", "cat-file", "--batch")
 	if err != nil {
 		if errors.Is(err, ErrNoGit) {
 			return nil, err
 		}
 		return nil, fmt.Errorf("gitref: cat-file --batch: %w", err)
 	}
-	// Each answer is "<sha> blob <size>\n<size bytes>\n", or a line ending in
+	// Each answer is "<sha> <type> <size>\n<size bytes>\n", or a line ending in
 	// "missing" for a ref that has gone. Parsing by the declared size rather
 	// than by scanning for the next header is what makes a ticket containing
 	// the word "blob" harmless.
 	rest := stdout
-	for _, id := range ids {
+	for i := range specs {
 		nl := strings.IndexByte(rest, '\n')
 		if nl < 0 {
 			break
@@ -614,7 +895,7 @@ func (r *Repo) ReadMany(ids []string) (map[string][]byte, error) {
 		if _, err := fmt.Sscanf(fields[2], "%d", &size); err != nil || size > len(rest) {
 			break
 		}
-		out[id] = []byte(rest[:size])
+		out[i] = []byte(rest[:size])
 		rest = rest[size:]
 		rest = strings.TrimPrefix(rest, "\n")
 	}
@@ -624,22 +905,87 @@ func (r *Repo) ReadMany(ids []string) (map[string][]byte, error) {
 // ListHashes is List with the commit each ref points at, in one git invocation.
 // A ref's commit hash is its content's address, so a caller that remembers the
 // hash it last decoded knows without reading anything whether the ticket changed.
-func (r *Repo) ListHashes() (map[string]string, error) {
-	out, err := r.value("for-each-ref", "--format=%(objectname) %(refname)", Prefix)
+func (r *Repo) ListHashes() (map[string]string, error) { return r.listHashes(Prefix) }
+
+// MilestoneHashes is ListHashes for the milestone refs: name to commit.
+func (r *Repo) MilestoneHashes() (map[string]string, error) { return r.listHashes(MilestonePrefix) }
+
+// EpicHashes is ListHashes for the epic refs: name to commit.
+func (r *Repo) EpicHashes() (map[string]string, error) { return r.listHashes(EpicPrefix) }
+
+func (r *Repo) listHashes(prefix string) (map[string]string, error) {
+	refs, err := r.refs(prefix)
 	if err != nil {
 		return nil, err
 	}
 	hashes := map[string]string{}
-	for _, line := range strings.Split(out, "\n") {
-		hash, ref, ok := strings.Cut(strings.TrimSpace(line), " ")
-		if !ok {
-			continue
-		}
-		if name := strings.TrimPrefix(ref, Prefix); name != ref && name != "" {
-			hashes[name] = hash
-		}
+	for _, ref := range refs {
+		hashes[strings.TrimPrefix(ref[1], prefix)] = ref[0]
 	}
 	return hashes, nil
+}
+
+// Chains returns, for every ticket whose ref moved from the commit in since,
+// the states its ref carried: the one at that commit first, then each newer
+// one, oldest first. A ticket since does not name starts at its first state,
+// and one whose old commit is gone starts at the first state still there. Two
+// git invocations, however many refs moved.
+func (r *Repo) Chains(tips, since map[string]string) (map[string][][]byte, error) {
+	var revs strings.Builder
+	moved := map[string]bool{}
+	for id, tip := range tips {
+		if since[id] == tip {
+			continue
+		}
+		moved[id] = true
+		revs.WriteString(tip + "\n")
+		if old := since[id]; old != "" {
+			revs.WriteString("^" + old + "\n")
+		}
+	}
+	if len(moved) == 0 {
+		return nil, nil
+	}
+	out, errb, err := r.run(revs.String(), "rev-list", "--parents", "--ignore-missing", "--stdin")
+	if err != nil {
+		return nil, fmt.Errorf("gitref: rev-list: %s: %w", strings.TrimSpace(errb), err)
+	}
+	parent := map[string]string{}
+	for line := range strings.Lines(out) {
+		if f := strings.Fields(line); len(f) > 1 {
+			parent[f[0]] = f[1]
+		} else if len(f) == 1 {
+			parent[f[0]] = ""
+		}
+	}
+	var ids, specs []string
+	for _, id := range slices.Sorted(maps.Keys(moved)) {
+		var chain []string
+		for c := tips[id]; c != ""; {
+			chain = append(chain, c)
+			next, listed := parent[c]
+			if !listed {
+				break // the commit since names, or a missing one
+			}
+			c = next
+		}
+		slices.Reverse(chain)
+		for _, c := range chain {
+			ids = append(ids, id)
+			specs = append(specs, c+":"+id+".md")
+		}
+	}
+	contents, err := r.catFile(specs)
+	if err != nil {
+		return nil, err
+	}
+	chains := map[string][][]byte{}
+	for i, id := range ids {
+		if contents[i] != nil {
+			chains[id] = append(chains[id], contents[i])
+		}
+	}
+	return chains, nil
 }
 
 // BlobsOf resolves the blob each ticket ref carries, in one git invocation.
@@ -841,6 +1187,21 @@ func (r *Repo) Landed(id string, branches []string) string {
 	return ""
 }
 
+// fetchTries bounds how often a fetch that met another one is redone.
+const fetchTries = 5
+
+// metAnother says whether a fetch failed on what another one in the same clone was
+// writing.
+func metAnother(stderr string) bool {
+	for line := range strings.Lines(stderr) {
+		if strings.Contains(line, "cannot lock ref") ||
+			strings.Contains(line, "unable to write file") && strings.Contains(line, "Permission denied") {
+			return true
+		}
+	}
+	return false
+}
+
 // Fetch brings every ticket ref up to date in one roundtrip. The refspec is
 // explicit because the default one does not carry these refs — which is the
 // property that keeps them invisible to people who do not use jaira.
@@ -855,12 +1216,30 @@ func (r *Repo) Fetch() error {
 	// would mean a board that shows a group nobody here has the file for, or
 	// a file naming tickets that have not arrived — either way a half-state
 	// somebody has to explain.
-	_, errb, err := r.run("", "fetch", "--quiet", "--prune", r.remote(), "+"+Root+"*:"+Root+"*")
+	local := r.tidyLocal()
+	var errb string
+	var err error
+	// Two fetches in one clone, the board's and a command's, race for the same
+	// refs, and git fails the one that finds a ref moved, on Windows also the one
+	// that writes an object the other is writing. The next try sees it where it is.
+	for try := range fetchTries {
+		_, errb, err = r.run("", "fetch", "--quiet", "--prune", r.remote(), "+"+Root+"*:"+Root+"*")
+		if err == nil || !metAnother(errb) {
+			break
+		}
+		time.Sleep(time.Duration(try+1) * 50 * time.Millisecond)
+	}
 	if err != nil {
 		if errors.Is(err, ErrNoGit) {
 			return err
 		}
 		return classify(errb, err)
+	}
+	if local {
+		r.tidyLocal()
+	}
+	if r.Fetched != nil {
+		r.Fetched()
 	}
 	return nil
 }
@@ -873,6 +1252,16 @@ func (r *Repo) ListMilestones() ([]string, error) { return r.listNames(Milestone
 
 // ListEpics returns the epic names that have a local ref.
 func (r *Repo) ListEpics() ([]string, error) { return r.listNames(EpicPrefix) }
+
+// CommitAuthor is the author name of one commit: who made the change a ref
+// was moved to.
+func (r *Repo) CommitAuthor(sha string) (string, error) {
+	out, err := r.value("log", "-1", "--format=%an", sha)
+	return strings.TrimSpace(out), err
+}
+
+// ListRoads returns the road names that have a local ref.
+func (r *Repo) ListRoads() ([]string, error) { return r.listNames(RoadPrefix) }
 
 func (r *Repo) listNames(prefix string) ([]string, error) {
 	out, err := r.value("for-each-ref", "--format=%(refname)", prefix)
@@ -982,9 +1371,33 @@ func (r *Repo) pushRefspec(ref, refspec, lease string) error {
 		if errors.Is(err, ErrNoGit) {
 			return err
 		}
+		if why := denied(errb); why != "" {
+			return fmt.Errorf("%w: %s", ErrDenied, why)
+		}
 		return classify(errb, err)
 	}
 	return nil
+}
+
+// denied is the line in which a host refused the push for want of write access,
+// "" when there is none. Git ends such an output with "unable to access" or
+// "could not read from remote", the words it has for a dead network too.
+func denied(stderr string) string {
+	for _, line := range strings.Split(stderr, "\n") {
+		line = strings.TrimSpace(line)
+		s := strings.ToLower(line)
+		// Only where the host or git speaks: a repository's own name may hold
+		// any of these words, and git prints that beside a lost race.
+		if !strings.HasPrefix(s, "remote:") && !strings.HasPrefix(s, "error:") && !strings.HasPrefix(s, "fatal:") {
+			continue
+		}
+		for _, sign := range []string{"permission to ", "returned error: 403", "not allowed to push", "write access", "marked as read only"} {
+			if strings.Contains(s, sign) {
+				return strings.TrimSpace(strings.TrimPrefix(line, "remote:"))
+			}
+		}
+	}
+	return ""
 }
 
 // classify separates losing a race from having no network, because the two need
@@ -999,7 +1412,7 @@ func classify(stderr string, err error) error {
 		strings.Contains(s, "non-fast-forward"),
 		strings.Contains(s, "fetch first"),
 		strings.Contains(s, "rejected"):
-		return fmt.Errorf("%w: %s", ErrRaceLost, firstLine(stderr))
+		return fmt.Errorf("%w: %s", ErrRaceLost, rejection(stderr))
 	case strings.Contains(s, "not a git repository"),
 		strings.Contains(s, "does not appear to be a git repository"),
 		strings.Contains(s, "no such remote"):
@@ -1018,6 +1431,38 @@ func classify(stderr string, err error) error {
 		return fmt.Errorf("gitref: %s", msg)
 	}
 	return fmt.Errorf("gitref: %w", err)
+}
+
+// Refused is a push answered with ErrRaceLost on a ref nobody else had written:
+// ErrRefused with what the server said.
+func Refused(lost error) error {
+	return fmt.Errorf("%w: %s", ErrRefused, strings.TrimPrefix(lost.Error(), ErrRaceLost.Error()+": "))
+}
+
+// rejection is why a push was refused: git's own line about the ref, then
+// everything the server said. Which of a server's lines is the reason and which
+// is progress cannot be told from outside, so none is picked. The first line of
+// the output is neither, it names the remote ("To <url>").
+func rejection(stderr string) string {
+	status := ""
+	var said []string
+	for _, line := range strings.Split(stderr, "\n") {
+		line = strings.TrimSpace(line)
+		if s, ok := strings.CutPrefix(line, "remote:"); ok {
+			if strings.ContainsFunc(s, unicode.IsLetter) {
+				said = append(said, strings.TrimSpace(s))
+			}
+		} else if status == "" && strings.Contains(line, "rejected]") {
+			status = strings.TrimSpace(strings.TrimPrefix(line, "!"))
+		}
+	}
+	if status == "" {
+		status = firstLine(stderr)
+	}
+	if len(said) == 0 {
+		return status
+	}
+	return status + ": " + strings.Join(said, "; ")
 }
 
 func firstLine(s string) string {

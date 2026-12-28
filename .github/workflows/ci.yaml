@@ -94,7 +94,7 @@ jobs:
         run: |
           git add -N core/web/ui/dist
           git diff --exit-code -- core/web/ui/dist || {
-            echo "::error::core/web/ui/dist is stale: run 'npm ci && npm run build' in core/web/ui and commit dist"
+            echo "::error::core/web/ui/dist is stale (it is built from core/web/ui/src and from core/mod/builtin/jaira-cockpit/hooks): run 'npm ci && npm run build' in core/web/ui and commit dist"
             exit 1
           }
 
@@ -103,6 +103,8 @@ jobs:
   # needs no login. Pinned, because the tests read the engine's rendered tree
   # and a new release has changed it under them before (2.1.329 wraps the band
   # in a Box of its own). Raise the pin on purpose, with the tests green.
+  # 2.1.355 because the cockpit's shared question list is written against a
+  # store version, which 2.1.329 does not have.
   cockpit:
     needs: changes
     if: github.event_name == 'pull_request' && needs.changes.outputs.code == 'true'
@@ -112,7 +114,7 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: '22'
-      - run: npm install -g @anthropic-ai/claude-code@2.1.329
+      - run: npm install -g @anthropic-ai/claude-code@2.1.355
       - run: claude plugin test .
         working-directory: core/mod/builtin/jaira-cockpit
 

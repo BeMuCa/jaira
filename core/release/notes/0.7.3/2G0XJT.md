@@ -1,0 +1,3 @@
+- Run `jaira update --roles` so that a merged ticket's cleanup (`reap.sh`) also deletes the scratch folders its Claude Code sessions left under `/tmp/claude-<uid>`; a folder a running process still uses stays until a later round.
+- Free some space when starting a worker prints `little room for probes`: less than 1 GB is left where agents put their probe repositories and test builds.
+- Look in `~/.cache/jaira-probes` for large probes of agents: the worker, lane, bug hunt and tester roles no longer put them on a RAM disk, and delete their own when they are done.

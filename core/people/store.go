@@ -49,7 +49,9 @@ func Update(r Repo, change func(*List) (bool, error)) (*List, bool, error) {
 	if err := r.Usable(); err != nil {
 		return nil, false, err
 	}
-	for range attempts {
+	var lost error
+	moved, last := false, ""
+	for i := range attempts {
 		if err := r.Fetch(); err != nil {
 			return nil, false, err
 		}
@@ -62,6 +64,7 @@ func Update(r Repo, change func(*List) (bool, error)) (*List, bool, error) {
 		if err != nil || !changed {
 			return l, false, err
 		}
+		moved, last = moved || i > 0 && lease != last, lease
 		_, err = r.WritePeople(l.Bytes(), lease)
 		if err == nil {
 			return l, true, nil
@@ -69,6 +72,10 @@ func Update(r Repo, change func(*List) (bool, error)) (*List, bool, error) {
 		if !errors.Is(err, gitref.ErrRaceLost) {
 			return nil, false, err
 		}
+		lost = err
+	}
+	if !moved {
+		return nil, false, gitref.Refused(lost)
 	}
 	return nil, false, fmt.Errorf("%w — run it again", ErrBusy)
 }

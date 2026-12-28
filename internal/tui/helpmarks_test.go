@@ -8,7 +8,8 @@ import (
 // The board's whole vocabulary for state is a glyph plus a word on a card, and
 // until this existed the only place that explained any of it was the source.
 func TestHelpExplainsEveryCardMark(t *testing.T) {
-	m := newTestModel(t, 150, 60)
+	// Tall enough for the whole help: the inbox line made it one row longer.
+	m := newTestModel(t, 150, 61)
 	m.mode = modeHelp
 	out := stripANSI(m.render())
 

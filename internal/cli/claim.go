@@ -89,7 +89,7 @@ would let two sessions work the same ticket with nothing anywhere saying so.
 has expired — that clears an abandoned claim's warning without waiting. A claim
 another session is actively renewing is refused.`,
 		Args:    exactArgs(1),
-		PostRun: warnNewerRelease,
+		PostRun: startsSession,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			s, err := openStore()
 			if err != nil {
@@ -177,7 +177,7 @@ another session is actively renewing is refused.`,
 				fmt.Fprintf(cmd.ErrOrStderr(), "jaira: warning: %v\n", err)
 			}
 			fireHook("claim", s, t)
-			firePlugins("claim", s, t, "", nil)
+			firePlugins("claim", s, t, "", nil, shownName)
 			if g.jsonOut {
 				out := map[string]any{
 					"claimed": true, "id": t.ID, "session": sessionID,

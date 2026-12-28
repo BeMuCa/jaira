@@ -276,6 +276,7 @@ func TestTagsListsCountsAndUncolouredNames(t *testing.T) {
 // "open" has to mean outstanding work, or the number is not worth printing.
 func TestTagsCountSkipsTheTerminalLane(t *testing.T) {
 	dir := emptyStore(t)
+	openForNew(t, dir, "done\n")
 	if out, err := runCLI(t, dir, "create", "shipped", "--lane", "done", "--tag", "ui"); err != nil {
 		t.Fatalf("create: %v\n%s", err, out)
 	}
@@ -634,7 +635,8 @@ func TestGitAttributesUnionClaimsOnlyTheRegistry(t *testing.T) {
 
 // The idempotency test used to run before the trailing newline was added, so a
 // hand-edited file ending in the line it was looking for — without a final
-// newline — had that line appended a second time.
+// newline — had that line appended a second time. So did a file git checked out
+// with CRLF.
 func TestGitAttributesIsIdempotentWithoutAFinalNewline(t *testing.T) {
 	dir := emptyStore(t)
 	s, err := ticket.At(dir)
@@ -642,7 +644,8 @@ func TestGitAttributesIsIdempotentWithoutAFinalNewline(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := filepath.Join(dir, ticket.DirName, ".gitattributes")
-	full := "tickets/*.md merge=" + mergeDriverName + "\n" + tagsUnionLine
+	full := "tickets/*.md merge=" + mergeDriverName + "\r\n" + strings.ReplaceAll(tagsUnionLine+lanesEOLLine, "\n", "\r\n")
+	full = strings.TrimSuffix(full, "\r\n") + "\n"
 	if err := os.WriteFile(path, []byte(strings.TrimSuffix(full, "\n")), 0o644); err != nil {
 		t.Fatal(err)
 	}

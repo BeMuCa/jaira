@@ -4,6 +4,7 @@
 # failed on windows-latest only — so their line endings are pinned here rather
 # than left to the client's autocrlf setting.
 core/lane/builtin/*.md text eol=lf
+core/lane/boardtypes/** text eol=lf
 
 # Same for the role prompts: core/role/builtin is embedded the same way, the
 # role tests match "\nname: <id>\n" against the raw bytes, and a CRLF checkout
@@ -47,6 +48,7 @@ core/web/ui/** text eol=lf
 # that lost a line anyway, and a duplicate the union left fails the shipped
 # tests until the file is regenerated.
 core/shipped/shipped.sha256 text eol=lf merge=union
+core/shipped/lanes/*.gz binary
 core/role/testdata/** text eol=lf
 core/lane/testdata/** text eol=lf
 

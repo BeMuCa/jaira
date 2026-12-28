@@ -26,7 +26,8 @@ type updateSetup struct {
 	roleRuns          []roleRun
 }
 
-// skipped reports whether a file was left alone because a person edited it.
+// skipped reports whether a file was left alone because a person edited it. A
+// lane counts only when a newer version of it ships.
 func (u *updateSetup) skipped() bool {
 	for _, r := range u.roleRuns {
 		if role.SkippedAny(r.results) {
@@ -62,7 +63,7 @@ func (u *updateSetup) json(m map[string]any) map[string]any {
 // editedError is the refusal of an update that left an edited file alone.
 func editedError() error {
 	return fail(ExitValidation, "edited",
-		"some files were edited here and left alone; 'jaira roles install --project --force' (or '--global --force') and 'jaira lanes use <id> --force' replace them (today's board; a named board's lane is replaced by hand)")
+		"some files were edited here and left alone; 'jaira roles install --project --force' (or '--global --force') and 'jaira lanes use <id> --force' replace them (today's board; a named board's lane is replaced by hand); 'jaira lanes diff <id>' shows what a newer lane changes")
 }
 
 func refreshRoles(root string, dryRun bool) ([]roleRun, error) {
@@ -119,13 +120,12 @@ func printLaneResults(w io.Writer, results []lane.Refreshed, dry bool) {
 				fmt.Fprintf(w, "updated %s\n", r.Path)
 			}
 		case lane.RefreshSkipped:
+			name, flag := lane.DefaultBoardName, ""
 			if r.Board != "" {
-				// 'jaira lanes use' writes today's board only: offered here it
-				// would overwrite the lane of the same id there instead.
-				fmt.Fprintf(w, "skipped %s (edited here; a lane of board %s is replaced by hand)\n", r.Path, r.Board)
-				continue
+				name, flag = r.Board, " --board "+r.Board
 			}
-			fmt.Fprintf(w, "skipped %s (edited here; 'jaira lanes use %s --force' replaces it)\n", r.Path, r.ID)
+			fmt.Fprintf(w, "skipped %s (lane %s of board %s was edited here, and a newer version ships; 'jaira lanes diff %s%s' shows what it changes)\n",
+				r.Path, r.ID, name, r.ID, flag)
 		}
 	}
 	fmt.Fprintf(w, "lanes: %d updated, %d unchanged, %d skipped\n",

@@ -220,7 +220,7 @@ The manifest names them:
 - `jaira web` serves that folder under `/plugins/<id>/` — the page above is
   `/plugins/jira/index.html` — and shows every page as a tab or link with its
   `title`. `path` is relative to `web/`.
-- A page reads the board through `jaira web`'s existing JSON API (`/api/...`),
+- A page reads the board through `jaira web`'s existing JSON API (`/p/<project>/api/...`),
   the same one jaira's own page uses.
 - `api/` under `/plugins/<id>/` is reserved for the forwarding below; a file
   at `web/api/...` is never served.

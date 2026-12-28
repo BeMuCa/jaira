@@ -17,10 +17,8 @@ import (
 
 // sharedClone is what a teammate has after cloning a repository whose board
 // was shared and committed, and running 'jaira init' in it — the first step
-// the README gives them. A fresh clone holds .jaira/.gitattributes and no
-// tickets directory (git keeps no empty directories, and tickets travel on
-// their refs), so every other command answers "run 'jaira init'" until they
-// do. That init is the share-state hazard this fixture checks first.
+// earlier READMEs gave them. That init is the share-state hazard this fixture
+// checks first.
 func sharedClone(t *testing.T) string {
 	t.Helper()
 	t.Setenv("JAIRA_HOME", filepath.Join(t.TempDir(), "home"))

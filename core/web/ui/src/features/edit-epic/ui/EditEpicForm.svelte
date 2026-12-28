@@ -1,5 +1,8 @@
 <script lang="ts">
   import { untrack } from 'svelte';
+  import { Button } from '@/shared/ui/button';
+  import { Input } from '@/shared/ui/input';
+  import { Textarea } from '@/shared/ui/textarea';
   import type { Epic } from '@/entities/epic';
   import type { EpicEdit, EpicFields } from '../api/set';
   import { editOf, heldAs, keysEdit, linkable, rebase, type KeyRow } from '../model/edit';
@@ -56,48 +59,31 @@
   }
 </script>
 
-<form onsubmit={submit}>
-  <label>Title <input bind:value={title} required /></label>
-  <label>Description <input bind:value={description} placeholder="one line on what the feature is for" /></label>
-  <label>Text <textarea bind:value={body} rows="12" placeholder="markdown"></textarea></label>
-  <fieldset class="keys">
-    <legend title="The key of the task in another system this epic stands for, with its link. It stays on the epic, never on a ticket.">External keys</legend>
+<form class="grid gap-3" onsubmit={submit}>
+  <label class="text-muted-foreground grid gap-1 text-sm">Title <Input class="text-foreground" bind:value={title} required /></label>
+  <label class="text-muted-foreground grid gap-1 text-sm">Description <Input class="text-foreground" bind:value={description} placeholder="one line on what the feature is for" /></label>
+  <label class="text-muted-foreground grid gap-1 text-sm">Text <Textarea class="text-foreground max-h-[60dvh] font-mono" bind:value={body} rows={12} placeholder="markdown" /></label>
+  <fieldset class="grid gap-1.5">
+    <legend class="text-muted-foreground mb-1 text-sm" title="The key of the task in another system this epic stands for, with its link. It stays on the epic, never on a ticket.">External keys</legend>
     {#each keys as row, i (i)}
       <!-- The link is plain text, not type="url": the browser would refuse the
            whole form over one hand-written line. A bad link marks its row
            and is left out of the save; everything else is written. -->
-      <div class="key" class:bad={!linkable(row.url)}>
-        <input bind:value={row.key} placeholder="JIRA-1234" aria-label="Key" size="12" />
-        <input bind:value={row.url} placeholder="https://…" aria-label="Link" aria-invalid={!linkable(row.url)} />
+      <div class="flex gap-1.5">
+        <Input bind:value={row.key} class="w-32 shrink-0" placeholder="JIRA-1234" aria-label="Key" />
+        <Input bind:value={row.url} placeholder="https://…" aria-label="Link" aria-invalid={!linkable(row.url)} />
         {#if i < keys.length - 1}
-          <button type="button" aria-label="Remove {row.key}" onclick={() => keys.splice(i, 1)}>×</button>
+          <Button variant="outline" size="icon" aria-label="Remove {row.key}" onclick={() => keys.splice(i, 1)}>×</Button>
         {:else}
-          <button type="button" onclick={() => keys.push({ key: '', url: '' })}>+</button>
+          <Button variant="outline" size="icon" aria-label="Add another key" onclick={() => keys.push({ key: '', url: '' })}>+</Button>
         {/if}
       </div>
-      {#if !linkable(row.url)}<p class="bad-hint">Not an http(s) link — this line is not saved{heldAs(row) ? ` and stays as ${heldAs(row)}` : ''}; the rest of the form is.</p>{/if}
+      {#if !linkable(row.url)}<p class="text-destructive text-sm">Not an http(s) link — this line is not saved{heldAs(row) ? ` and stays as ${heldAs(row)}` : ''}; the rest of the form is.</p>{/if}
     {/each}
   </fieldset>
-  {#if error}<p class="error" role="alert">{error}</p>{/if}
-  <div class="actions">
-    <button type="submit" disabled={busy}>Save</button>
-    <button type="button" onclick={oncancel}>Cancel</button>
+  {#if error}<p class="text-destructive" role="alert">{error}</p>{/if}
+  <div class="flex gap-2">
+    <Button type="submit" disabled={busy}>Save</Button>
+    <Button variant="outline" onclick={oncancel}>Cancel</Button>
   </div>
 </form>
-
-<style>
-  form { display: grid; gap: 0.4rem; margin-top: 0.5rem; }
-  label { display: grid; gap: 0.15rem; font-size: 0.85rem; color: var(--muted); }
-  input, textarea { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 4px; padding: 0.3rem; }
-  textarea { font-family: ui-monospace, monospace; font-size: 0.85rem; resize: vertical; }
-  .actions { display: flex; gap: 0.5rem; }
-  button { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 4px; padding: 0.25rem 0.75rem; cursor: pointer; }
-  .error { margin: 0; color: var(--error); }
-  .keys { display: grid; gap: 0.3rem; border: none; padding: 0; margin: 0; font-size: 0.85rem; color: var(--muted); }
-  .keys legend { padding: 0; margin-bottom: 0.15rem; }
-  .key { display: flex; gap: 0.3rem; }
-  .key input + input { flex: 1; min-width: 0; }
-  .bad input + input { border-color: var(--error); }
-  .bad-hint { margin: 0; color: var(--error); font-size: 0.8rem; }
-  .key button { padding: 0.1rem 0.5rem; }
-</style>

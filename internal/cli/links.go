@@ -109,7 +109,8 @@ func printLinks(w io.Writer, t *ticket.Ticket, entries []link.Entry) {
 
 // boardIndex lists the board and indexes it with the logbook and the archive.
 // An unreadable ticket must not hide the ones that are readable, so a partial
-// listing is used as it is.
+// listing is used as it is. A ticket in two files is one ticket, in the
+// newest state List gives: the listing and the index never differ about it.
 func boardIndex(s *ticket.Store) (*link.Index, []*ticket.Ticket, error) {
 	lanes, err := lane.Load(s.Root)
 	if err != nil {
@@ -122,5 +123,6 @@ func boardIndex(s *ticket.Store) (*link.Index, []*ticket.Ticket, error) {
 			return nil, nil, err
 		}
 	}
+	all = oncePerTicket(all)
 	return link.Build(s, lanes, all), all, nil
 }

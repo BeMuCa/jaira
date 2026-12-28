@@ -12,6 +12,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/BeMuCa/jaira/core/gate"
 	"github.com/BeMuCa/jaira/core/gitrepo"
@@ -40,6 +41,12 @@ const (
 
 	selBgDark  = "239"
 	selBgLight = "250"
+
+	// The ticket handle is not colFaint: on the dark selection fill (239)
+	// colFaint is ten levels away and disappears. 248 rather than 250 keeps it
+	// calmer than the title; light keeps 240, which already reads on 250.
+	handleDark  = "248"
+	handleLight = "240"
 )
 
 var (
@@ -62,7 +69,6 @@ var (
 
 	styLaneTitle = lipgloss.NewStyle().Bold(true)
 	styLaneCount = lipgloss.NewStyle().Foreground(colFaint)
-	styHandle    = lipgloss.NewStyle().Foreground(colFaint)
 	styMeta      = lipgloss.NewStyle().Foreground(colDim)
 	stySelected  = lipgloss.NewStyle().Foreground(colAccent).Bold(true)
 	styWarn      = lipgloss.NewStyle().Foreground(colWarn)
@@ -104,6 +110,11 @@ func (m *Model) View() tea.View {
 		out = clampBlock(out, m.width, m.height)
 	}
 	v := tea.NewView(out)
+	// Mouse capture is on only while the diff divider can be dragged: it takes over
+	// the terminal's own text selection, so the rest of the screen keeps it.
+	if m.mode == modeDetail && m.diffPaneShown() {
+		v.MouseMode = tea.MouseModeCellMotion
+	}
 	// In v2 the alternate screen is declared on the view rather than requested
 	// with a command.
 	v.AltScreen = true
@@ -152,8 +163,12 @@ func (m *Model) render() string {
 		return m.modal(m.notes.render(max(20, m.width-12), m.modalContent()))
 	case modeMilestones:
 		return m.modal(m.renderMilestones())
+	case modeComms:
+		return m.modal(m.renderComms())
 	case modeUsers:
 		return m.modal(m.renderUsers())
+	case modeBoards:
+		return m.modal(m.renderBoards())
 	case modeLinks:
 		if m.links != nil {
 			return m.modalOver(m.renderLinks(), m.links.from)
@@ -206,6 +221,9 @@ type boardWindow struct {
 // Every lane stays on the board. An empty lane is still a step in the process,
 // and with the toggle on it is drawn thin to say that it holds nothing — an
 // earlier version dropped it instead, which read as if the lane did not exist.
+//
+// With fold-empty-lanes set, neighbouring thin lanes share one strip. The lane
+// holding the cursor never folds, so it is always clear where the cursor is.
 func (m *Model) boardFit(width int) boardWindow {
 	thin := map[int]bool{}
 	for i, c := range m.cols {
@@ -213,61 +231,64 @@ func (m *Model) boardFit(width int) boardWindow {
 			thin[i] = true
 		}
 	}
-	// Neighbouring thin lanes share one strip: six empty lanes in a row cost
-	// six borders otherwise, a good part of the width the cards wanted. The
-	// lane holding the cursor never folds — it stays a strip of its own, so
-	// h and l over empty lanes still show where you are. A folded run is one
-	// unit for fitWindow, so the window never starts or ends inside it.
+	// A board where every lane would be thin — a filter nothing matches —
+	// keeps the cursor lane full, so there is still a lane to read rather
+	// than a row of strips with the cursor hidden in one of them.
+	if len(m.cols) > 0 && len(thin) == len(m.cols) {
+		delete(thin, m.laneIdx)
+	}
+
+	// What the window is made of: a lane, or a folded run, which is one unit so
+	// that the window never starts or ends inside it.
 	type unit struct{ from, to int }
 	var units []unit
+	var costs []int
 	cur := 0
 	for i := 0; i < len(m.cols); {
-		j := i + 1
-		if thin[i] && i != m.laneIdx {
-			for j < len(m.cols) && thin[j] && j != m.laneIdx {
-				j++
+		u := unit{i, i + 1}
+		if m.foldEmpty && thin[i] && i != m.laneIdx {
+			for u.to < len(m.cols) && thin[u.to] && u.to != m.laneIdx {
+				u.to++
 			}
 		}
-		if i <= m.laneIdx && m.laneIdx < j {
+		if i == m.laneIdx {
 			cur = len(units)
 		}
-		units = append(units, unit{i, j})
-		i = j
-	}
-	if len(units) == 0 {
-		return boardWindow{thin: thin, colW: minColWidth}
-	}
-	// A column is budgeted at its rendered width: lipgloss's Width is the
-	// whole box, border included, and the columns are joined with no gap.
-	costs := make([]int, len(units))
-	for k, u := range units {
-		costs[k] = minColWidth
-		if thin[u.from] {
-			costs[k] = thinColWidth
+		// A column is budgeted at its rendered width: lipgloss's Width is the
+		// whole box, border included, and the columns are joined with no gap.
+		cost := minColWidth
+		if thin[i] {
+			cost = stripWidth(u.to - u.from)
 		}
+		units, costs = append(units, u), append(costs, cost)
+		i = u.to
 	}
-	us, ue := fitWindow(cur, costs, width)
+	win := boardWindow{thin: thin, fold: map[int]int{}, colW: minColWidth}
+	if len(units) == 0 {
+		return win
+	}
+	start, end := fitWindow(cur, costs, width)
+	win.start, win.end = units[start].from, units[end-1].to
 
 	// The full columns stretch to fill what the thin ones leave: a capped
 	// column width left the right third of a wide terminal blank, which read
 	// as wasted screen rather than as a decision.
-	fold := map[int]int{}
 	full, thinCells := 0, 0
-	for _, u := range units[us:ue] {
+	for k := start; k < end; k++ {
+		u := units[k]
 		if !thin[u.from] {
 			full++
 			continue
 		}
-		thinCells += thinColWidth
+		thinCells += costs[k]
 		if u.to-u.from > 1 {
-			fold[u.from] = u.to
+			win.fold[u.from] = u.to
 		}
 	}
-	colW := minColWidth
 	if full > 0 {
-		colW = max(minColWidth, (width-thinCells)/full)
+		win.colW = max(minColWidth, (width-thinCells)/full)
 	}
-	return boardWindow{start: units[us].from, end: units[ue-1].to, thin: thin, fold: fold, colW: colW}
+	return win
 }
 
 func (m *Model) renderBoard() string {
@@ -291,7 +312,6 @@ func (m *Model) renderBoard() string {
 	if panel := m.renderSessions(); panel != "" {
 		b.WriteString(panel)
 	}
-
 	if len(m.cols) == 0 {
 		b.WriteString("\n  No lanes are installed.\n")
 		return b.String()
@@ -340,13 +360,15 @@ func (m *Model) renderBoard() string {
 	rendered := make([]string, 0, win.end-win.start)
 	for ci := win.start; ci < win.end; ci++ {
 		if win.thin[ci] {
-			to := ci + 1
-			if f, ok := win.fold[ci]; ok {
-				to = f
+			strip := ""
+			if to, ok := win.fold[ci]; ok {
+				strip = m.renderFoldedStrip(ci, to, bodyHeight)
+				ci = to - 1
+			} else {
+				strip = m.renderThinColumn(ci, bodyHeight)
 			}
-			rendered = append(rendered, m.renderThinColumn(ci, to, bodyHeight))
-			x += lipgloss.Width(rendered[len(rendered)-1])
-			ci = to - 1
+			rendered = append(rendered, strip)
+			x += lipgloss.Width(strip)
 			continue
 		}
 		col, rows := m.renderColumn(ci, win.colW, bodyHeight)
@@ -409,7 +431,7 @@ func (m *Model) renderSessions() string {
 		}
 		line := style.Render(marker + " " + truncate(x.Focus, max(20, m.width/2)))
 		if x.TicketID != "" {
-			line += styHandle.Render(" " + ticket.Handle(x.TicketID))
+			line += m.handleStyle().Render(" " + ticket.Handle(x.TicketID))
 		}
 		if x.Model != "" {
 			line += styAgentic.Render(" " + x.Model)
@@ -506,50 +528,90 @@ func fitWindow(idx int, costs []int, budget int) (start, end int) {
 	return start, end
 }
 
-// renderThinColumn draws the lanes from..to-1, which hold nothing, as one strip
-// at thinColWidth: their names down the column, one letter per line, so they
-// still read as steps in the process while the room for cards goes to the
-// lanes that have some. No count — being drawn thin is what says zero. Several
-// lanes in one strip are parted by a '─' row; when their names do not fit the
-// height, each gives only its initial, so a short terminal still shows every
-// lane the strip holds.
-func (m *Model) renderThinColumn(from, to, h int) string {
-	style := m.columnStyle(from, thinColWidth, h)
-	var names [][]rune
-	for i := from; i < to; i++ {
-		title := m.cols[i].lane.Name
-		if m.cols[i].lane.Unknown {
-			title = "? " + title
-		}
-		names = append(names, []rune(title))
-	}
-	var rows []string
-	for k, n := range names {
-		if k > 0 {
-			rows = append(rows, "─")
-		}
-		for _, r := range n {
-			rows = append(rows, string(r))
-		}
-	}
-	if len(names) > 1 && len(rows) > h {
-		rows = rows[:0]
-		// From the name itself: an unknown lane's "? " would make every one
-		// of them read "?".
-		for i := from; i < to; i++ {
-			if n := []rune(m.cols[i].lane.Name); len(n) > 0 {
-				rows = append(rows, string(n[0]))
-			}
-		}
+// renderThinColumn draws a lane that holds nothing at thinColWidth: its name
+// down the column, one letter per line, so it still reads as a step in the
+// process while the room for cards goes to the lanes that have some. No count
+// — being drawn thin is what says zero.
+func (m *Model) renderThinColumn(idx, h int) string {
+	col := m.cols[idx]
+	style := m.columnStyle(idx, thinColWidth, h)
+	title := col.lane.Name
+	if col.lane.Unknown {
+		title = "? " + title
 	}
 	var body strings.Builder
-	for i, r := range rows {
+	for i, r := range []rune(title) {
 		if i >= h {
 			break
 		}
-		body.WriteString(styLaneTitle.Render(" "+r) + "\n")
+		body.WriteString(styLaneTitle.Render(" "+string(r)) + "\n")
 	}
 	return style.Render(clampBlock(body.String(), thinColWidth, h))
+}
+
+// stripWidth is the rendered width of a strip holding n lanes, border included:
+// thinColWidth, and a cell more from x10 on, so the count stays on one line.
+func stripWidth(n int) int {
+	return max(thinColWidth, len(stripCount(n))+2)
+}
+
+// characters splits s into what a reader sees as one character each: an emoji
+// with its variation selector, or a letter with its combining accent, is one,
+// though it is several runes.
+func characters(s string) []string {
+	var out []string
+	for s != "" {
+		c, _ := ansi.FirstGraphemeCluster(s, ansi.GraphemeWidth)
+		if c == "" {
+			break
+		}
+		out = append(out, c)
+		s = s[len(c):]
+	}
+	return out
+}
+
+func stripCount(n int) string { return fmt.Sprintf("x%d", n) }
+
+// renderFoldedStrip draws the empty lanes from..to-1 as one strip: how many
+// they are on top, below it which — their names down the strip, or one initial
+// per lane when the names do not fit the height. A blank row parts two names;
+// the spaces inside a name are left out, so a blank row never means anything
+// else.
+func (m *Model) renderFoldedStrip(from, to, h int) string {
+	w := stripWidth(to - from)
+	var names, initials []string
+	for i := from; i < to; i++ {
+		name := characters(strings.Join(strings.Fields(m.cols[i].lane.Name), ""))
+		if i > from {
+			names = append(names, "")
+		}
+		if m.cols[i].lane.Unknown {
+			names = append(names, "?")
+		}
+		names = append(names, name...)
+		// From the name itself: the "?" of an unknown lane would make every one
+		// of them read the same.
+		initials = append(initials, name[:min(1, len(name))]...)
+	}
+	// Height counts the border, and one row is the count's.
+	rows, room := names, max(0, h-3)
+	if len(rows) > room {
+		rows = initials[:min(len(initials), room)]
+	}
+	var body strings.Builder
+	body.WriteString(styLaneTitle.Render(stripCount(to-from)) + "\n")
+	for _, r := range rows {
+		// Indented like a single strip's letters, unless that is too wide: a
+		// double-width one takes both cells. Measured with the indent, since a
+		// lone variation selector widens the space it follows.
+		row := " " + r
+		if lipgloss.Width(row) > thinColWidth-2 {
+			row = r
+		}
+		body.WriteString(styLaneTitle.Render(row) + "\n")
+	}
+	return m.columnStyle(from, w, h).Render(strings.TrimSuffix(body.String(), "\n"))
 }
 
 // columnStyle is the bordered box every lane is drawn in, full or thin: faint,
@@ -757,6 +819,15 @@ func (m *Model) renderCardBlock(t *ticket.Ticket, w int, selected, alt bool) str
 	return b.String()
 }
 
+// handleStyle is the tone of a ticket handle beside its title, picked for the
+// terminal's background (see handleDark).
+func (m *Model) handleStyle() lipgloss.Style {
+	if m.darkBG {
+		return lipgloss.NewStyle().Foreground(lipgloss.Color(handleDark))
+	}
+	return lipgloss.NewStyle().Foreground(lipgloss.Color(handleLight))
+}
+
 // laneShade is the background of an unselected card. alt alternates down the
 // lane, which is the whole of what tells two stacked cards apart now that
 // neither has a frame.
@@ -881,6 +952,11 @@ func (m *Model) renderCard(t *ticket.Ticket, w int, selected bool) string {
 	if m.unsent[t.ID] {
 		flags = append(flags, styMeta.Render("⇅ unsent"))
 	}
+	// Something was assigned to you, or handed over, about this ticket and has
+	// not been looked at yet. The i list is where it is acked.
+	if mark := m.inboxMarkFor(t.ID); mark != "" {
+		flags = append(flags, mark)
+	}
 	if n, total := checklistProgress(t.PlanItems); total > 0 {
 		flags = append(flags, styMeta.Render(fmt.Sprintf("Plan %d/%d", n, total)))
 	}
@@ -894,7 +970,7 @@ func (m *Model) renderCard(t *ticket.Ticket, w int, selected bool) string {
 		flags = append(flags, styAgentic.Render(truncate(t.ExecutedBy, 8)))
 	}
 
-	meta := styHandle.Render(ticket.Handle(t.ID))
+	meta := m.handleStyle().Render(ticket.Handle(t.ID))
 	if t.Assignee != "" {
 		// Someone else's ticket is marked, not merely named: after a pull the
 		// board can hold teammates' claims, and whose lane a card sits in is
@@ -1057,8 +1133,8 @@ func stripChecklistSections(body string) string {
 		if strings.HasPrefix(trimmed, "#") {
 			heading := strings.ToLower(strings.TrimLeft(trimmed, "# "))
 			skipping = false
-			for _, h := range append(append([]string{}, ticket.PlanHeadings()...), ticket.DoDHeadings()...) {
-				if strings.Contains(heading, h) {
+			for _, hs := range [][]string{ticket.PlanHeadings(), ticket.DoDHeadings(), ticket.AfterDoneHeadings()} {
+				if ticket.HeadingIn(heading, hs) {
 					skipping = true
 					break
 				}
@@ -1116,8 +1192,13 @@ func (m *Model) header() string {
 	for _, c := range m.cols {
 		total += len(c.tickets) - c.filed
 	}
-	right := styMeta.Render(fmt.Sprintf("%d tickets", total))
+	tickets := styMeta.Render(fmt.Sprintf("%d tickets", total))
+	right := tickets + "   " + m.commsBlock()
 	gap := m.width - lipgloss.Width(left) - lipgloss.Width(right)
+	if gap < 1 {
+		right = tickets + "   " + m.commsBlockShort()
+		gap = m.width - lipgloss.Width(left) - lipgloss.Width(right)
+	}
 	if gap < 1 {
 		gap = 1
 	}
@@ -1158,23 +1239,17 @@ func (m *Model) statusBar() string {
 	// letting the bar wrap and push the board off-screen.
 	// "m move" rather than "m lane": the key moves the ticket, and calling it
 	// after its destination read as if m selected a lane to look at.
-	// A toggle names what the next press will do, which is the only way a
-	// hint bar can describe one honestly.
-	zHint := "z thin empty"
-	if m.thinEmpty {
-		zHint = "z widen empty"
-	}
-	cHint := "c animate"
-	if m.anim {
-		cHint = "c still"
-	}
-	keys := []string{"enter open", "l links", "v compact", zHint, cHint, "t tags", "u users", "M milestones", "L roadmap", "n new", "m move", "S settings", "/ filter", "? help", "q quit"}
+	keys := []string{"enter open", "l links", "t tags", "u users", "M milestones", "L roadmap", "n new", "m move", "S settings", "/ filter", "? help", "q quit"}
 	prefix := ""
 	if len(m.warnings) > 0 {
 		prefix += styWarn.Render(fmt.Sprintf("⚠ %d ", len(m.warnings)))
 	}
 	// Something arrived while you were looking at something else.
-	if line := m.flashLine(); line != "" {
+	var news []string
+	if line := m.flashLine(); lipgloss.Width(line) > m.width/2 {
+		// Lines of its own: beside it the hints would wrap into a narrow column.
+		news = strings.Split(styledWrap(styAsks, "● "+line, max(1, m.width-2), 2), "\n")
+	} else if line != "" {
 		prefix += styAsks.Render("● " + line + " ")
 	}
 	// Finished tickets waiting to be filed. The board says how many and which
@@ -1197,7 +1272,11 @@ func (m *Model) statusBar() string {
 			lines[i] = styMeta.Render(l)
 		}
 	}
-	return strings.Join(lines, "\n")
+	if m.refused != "" {
+		// A line of its own: it stays until it is dealt with.
+		lines = append([]string{truncate(styWarn.Render("⚠ "+m.refused), m.width)}, lines...)
+	}
+	return strings.Join(append(news, lines...), "\n")
 }
 
 // renderDetail draws the open ticket at the full width of the terminal.
@@ -1205,7 +1284,12 @@ func (m *Model) renderDetail() string {
 	if m.detail == nil {
 		return m.renderBoard()
 	}
-	return m.clipToWindow(m.detailBody(m.detail, max(20, m.width)), m.detailHints(m.detail)+" · esc back")
+	hint := m.detailHints(m.detail) + " · esc back"
+	if m.diffPaneShown() {
+		m.loadDiff(m.detail)
+		return m.withDiff(m.detailBody(m.detail, m.diffLeft()), hint)
+	}
+	return m.clipToWindow(m.detailBody(m.detail, max(20, m.width)), hint)
 }
 
 // renderDelete keeps the ticket on screen while its handle is typed back. What
@@ -1374,11 +1458,36 @@ func wrapField(v string, width, indent int) string {
 	return strings.Join(out, "\n"+strings.Repeat(" ", indent))
 }
 
+// oneStepPerLine lays a review-check written inline ("1. a  2. b  3. c") out one
+// step per line. The stored field is not rewritten; this only changes how it is
+// shown. Text that already has line breaks, or does not start at step 1, is
+// returned as it is. A step is split where the next number in sequence follows
+// as " N. "; a step whose own text contains that is split there too, so such a
+// check has to be written one step per line.
+func oneStepPerLine(s string) string {
+	s = strings.TrimSpace(s)
+	if strings.Contains(s, "\n") || !strings.HasPrefix(s, "1. ") {
+		return s
+	}
+	var out []string
+	rest := s
+	for n := 2; ; n++ {
+		i := strings.Index(rest, fmt.Sprintf(" %d. ", n))
+		if i < 0 {
+			break
+		}
+		out = append(out, strings.TrimSpace(rest[:i]))
+		rest = rest[i+1:]
+	}
+	out = append(out, strings.TrimSpace(rest))
+	return strings.Join(out, "\n")
+}
+
 // detailBody builds an open ticket's content at a given width, so the same
 // rendering serves the full screen and one half of the split follow-up view.
 func (m *Model) detailBody(t *ticket.Ticket, width int) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "%s  %s\n", styHandle.Render(ticket.Handle(t.ID)), styleLines(styLaneTitle, wrap(t.Title, max(10, width-8), 8)))
+	fmt.Fprintf(&b, "%s  %s\n", m.handleStyle().Render(ticket.Handle(t.ID)), styleLines(styLaneTitle, wrap(t.Title, max(10, width-8), 8)))
 	b.WriteString(styBar.Render(strings.Repeat("─", max(1, width))) + "\n")
 
 	row := func(k, v string) {
@@ -1386,6 +1495,25 @@ func (m *Model) detailBody(t *ticket.Ticket, width int) string {
 			return
 		}
 		fmt.Fprintf(&b, "%s %s\n", styMeta.Render(fmt.Sprintf("%-12s", k)), wrapField(v, max(10, width-14), 13))
+	}
+	owed := gate.OwedBy(m.lanes, t)
+	srcs := gate.DeclaredBy(m.lanes)
+	declared := func(f declaredField) {
+		if strings.TrimSpace(f.value) != "" {
+			row(f.label, sourced(srcs, f.field, f.value))
+			return
+		}
+		if l, ok := owed[f.field]; ok {
+			owedRow(&b, f.label, l, width)
+		}
+	}
+	// On a ticket waiting on a person, the check is what they do first, so it
+	// opens the pane, above the identity rows. Only there: on other lanes the
+	// check stays in the Review group after the verdict.
+	l, onHuman := m.lanes.Get(t.Status)
+	onHuman = onHuman && (l.RequiresQuestion || l.RequiresHumanExit)
+	if onHuman {
+		declared(declaredField{"try it", ticket.FieldReviewCheck, oneStepPerLine(t.ReviewCheck)})
 	}
 	if m.copied {
 		row("id", t.ID+styOK.Render("  copied"))
@@ -1399,7 +1527,11 @@ func (m *Model) detailBody(t *ticket.Ticket, width int) string {
 	} else {
 		row("lane", t.Status)
 	}
-	row("assignee", boardPeople.Load().Canonical(t.Assignee))
+	assignee := boardPeople.Load().Canonical(t.Assignee)
+	if from := boardPeople.Load().Handed(t.AssignedBy, t.Assignee); from != "" {
+		assignee = from
+	}
+	row("assignee", assignee)
 	row("creator", boardPeople.Load().Canonical(t.Creator))
 	// A ticket that sat in a lane for three weeks and one touched an hour ago look
 	// identical without this. The board is read to answer "where does this stand",
@@ -1433,8 +1565,6 @@ func (m *Model) detailBody(t *ticket.Ticket, width int) string {
 	// Suppressing it made a ticket that reached review unworked look exactly
 	// like one that had been through every lane — nothing on the screen said
 	// what was owed, which is the first thing a reviewer needs to know.
-	owed := gate.OwedBy(m.lanes, t)
-	srcs := gate.DeclaredBy(m.lanes)
 	// A group appears when any of its fields carries something to show: a
 	// value, or a debt.
 	shown := func(fs []declaredField) bool {
@@ -1447,15 +1577,6 @@ func (m *Model) detailBody(t *ticket.Ticket, width int) string {
 			}
 		}
 		return false
-	}
-	declared := func(f declaredField) {
-		if strings.TrimSpace(f.value) != "" {
-			row(f.label, sourced(srcs, f.field, f.value))
-			return
-		}
-		if l, ok := owed[f.field]; ok {
-			owedRow(&b, f.label, l, width)
-		}
 	}
 	// The same, in the prose rhythm: the blank line is written only when the
 	// row itself will be, or an unowed empty field leaves a gap behind.
@@ -1503,7 +1624,9 @@ func (m *Model) detailBody(t *ticket.Ticket, width int) string {
 		{"summary", ticket.FieldReviewSummary, t.ReviewSummary},
 		{"gaps", ticket.FieldReviewGaps, t.ReviewGaps},
 		{"verdict", ticket.FieldReviewVerdict, t.ReviewVerdict},
-		{"check", ticket.FieldReviewCheck, t.ReviewCheck},
+	}
+	if !onHuman {
+		review = append(review, declaredField{"check", ticket.FieldReviewCheck, t.ReviewCheck})
 	}
 	if shown(outcome) {
 		b.WriteString("\n" + styLaneTitle.Render("Outcome") + "\n")
@@ -1540,6 +1663,7 @@ func (m *Model) detailBody(t *ticket.Ticket, width int) string {
 	}
 	renderChecklist(&b, "plan", t.PlanItems, width)
 	renderChecklist(&b, "done when", t.DoDItems, width)
+	renderChecklist(&b, "after done", t.AfterDoneItems, width)
 
 	renderBodySections(&b, dropLeadingTitle(stripChecklistSections(t.Body)), width)
 	return b.String()
@@ -1837,9 +1961,10 @@ func (m *Model) renderHelp() string {
 			{"u", "narrow the board to some people: space ticks them, enter applies (x there shows everyone)"},
 			{"esc", "clear the filter"},
 			{"y", "copy the full ticket id (detail pane)"},
-			{"z", "draw lanes with no tickets thin (press again to widen them)"},
+			{"z", "draw lanes with no tickets thin and skip them with ←/→ (on by default; press again to widen them)"},
 			{"c", "stop or start the band running round the cards being worked on"},
 			{"L", "the milestone roadmap (its keys are further down)"},
+			{"i", "Comms: your notifications (N) and a chat with everybody active here (C), counted until selected; enter opens, x deletes, esc closes"},
 		}},
 		{"Change things", [][2]string{
 			{"n", "create a ticket, then fill it in straight away"},
@@ -1853,9 +1978,9 @@ func (m *Model) renderHelp() string {
 			{"x R", "archive the selected ticket; R: reject it with a one-line reason (restore brings either back)"},
 			{"X", "on an open ticket: delete its file, after typing the handle back"},
 			{"r", "reload from disk now"},
-			{"p b", "switch to another board; b: this repository's next board, its own lanes and only its tickets"},
+			{"p b ⇧↓↑", "switch to another board; b: this repository's boards, space marks one active; shift+↓↑: next / previous active one"},
 			{"x", "in that list: remove a board, choosing what goes (default no)"},
-			{"S", "settings: lanes (read a prompt, use it, publish it), the default board, and how many days of the logbook the terminal lane shows"},
+			{"S", "settings: lanes (read a prompt, use it, publish it), the default board, days of logbook in the terminal lane, folding empty lanes"},
 		}},
 		{"Compact view", [][2]string{
 			{"v", "the whole flow at a glance, agents counted per step"},
@@ -1911,6 +2036,7 @@ func (m *Model) renderHelp() string {
 		{"← → ↑ ↓", "the nearest bubble or [+] in that direction"},
 		{"enter", "on a bubble: its goal and its tickets — enter opens one, b shows the board filtered to it, esc comes back"},
 		{"enter", "on a [+]: n a new milestone there, c connect one that exists"},
+		{"↑ enter", "from a swimlane's top ↑ reaches its header: enter names the road it is, esc cancels; a lane nobody named is Road-1, Road-2 …"},
 		{"e", "edit a milestone's name, goal and what it comes after (comma-separated; empty makes it the top of a swimlane); a new name renames it everywhere"},
 		{"c", "give it the next colour no other milestone has"},
 		{"x", "take it off the roadmap, after y: its tickets stay, what came after it moves up"},

@@ -103,6 +103,102 @@ func TestDiscoverInLinkedWorktree(t *testing.T) {
 	}
 }
 
+func markShared(t *testing.T, dir string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Join(dir, ticket.DirName, "lanes"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, ticket.DirName, ".gitattributes"), []byte("tickets/*.md merge=jaira\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A clone of a shared board without a ticket has no tickets directory. It is
+// the board all the same, nearer than one further up; ~/.jaira with its lanes
+// never is.
+func TestDiscoverAClonedBoardWithoutTickets(t *testing.T) {
+	outer := t.TempDir()
+	mkTickets(t, outer)
+	clone := filepath.Join(outer, "clone")
+	markShared(t, clone)
+	below := filepath.Join(clone, "src")
+	if err := os.MkdirAll(below, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	s, err := ticket.Discover(below)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if realPath(t, s.Root) != realPath(t, clone) {
+		t.Fatalf("Root = %q, want the clone", s.Root)
+	}
+	// Reading makes no tickets directory; both ways to a store read it as empty.
+	at, err := ticket.At(clone)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, st := range []*ticket.Store{s, at} {
+		if got, err := st.List(); err != nil || len(got) != 0 {
+			t.Errorf("List = %v, %v; want empty", got, err)
+		}
+	}
+	if _, err := os.Stat(at.TicketsDir()); !os.IsNotExist(err) {
+		t.Errorf("reading made the tickets directory (%v)", err)
+	}
+
+	home := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(home, ticket.DirName, "lanes"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if ticket.HasBoard(home) {
+		t.Error("a .jaira with nothing but lanes is taken for a board")
+	}
+}
+
+// A worktree of a shared board carries .jaira without tickets/ as a clone
+// does, but its tickets are on the main checkout's board.
+func TestDiscoverSharedWorktreeWithoutTicketsUsesMain(t *testing.T) {
+	for _, mainHasTickets := range []bool{true, false} {
+		main, tree := clonePair(t)
+		markShared(t, main)
+		markShared(t, tree)
+		if mainHasTickets {
+			mkTickets(t, main)
+		}
+		s, err := ticket.Discover(tree)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if realPath(t, s.Root) != realPath(t, main) || realPath(t, s.WorkTree()) != realPath(t, tree) {
+			t.Errorf("Root = %q, WorkTree = %q; want %q, %q", s.Root, s.WorkTree(), main, tree)
+		}
+		if _, err := os.Stat(filepath.Join(tree, ticket.DirName, ticket.TicketsSubdir)); !os.IsNotExist(err) {
+			t.Errorf("Discover made a tickets directory in the worktree (%v)", err)
+		}
+	}
+}
+
+// Reading in a worktree whose main checkout has no board yet does not tie the
+// worktree to a board of its own: once the main checkout has one, it is used.
+func TestDiscoverSharedWorktreeFollowsMainOnceItHasABoard(t *testing.T) {
+	main, tree := clonePair(t)
+	markShared(t, tree)
+	s, err := ticket.Discover(tree)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if realPath(t, s.Root) != realPath(t, tree) {
+		t.Fatalf("Root = %q, want the worktree while main has no board", s.Root)
+	}
+	if _, err := s.List(); err != nil {
+		t.Fatal(err)
+	}
+	mkTickets(t, main)
+	if s, err = ticket.Discover(tree); err != nil || realPath(t, s.Root) != realPath(t, main) {
+		t.Fatalf("Discover = %v, %v; want the main checkout's board", s, err)
+	}
+}
+
 // A board above the main checkout belongs to no repository; a worktree
 // elsewhere does not borrow it, as it would have no copy of its place to ask
 // git from.

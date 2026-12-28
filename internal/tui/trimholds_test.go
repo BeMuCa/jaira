@@ -64,11 +64,11 @@ func TestSettleLaneFilesADoorwayLane(t *testing.T) {
 		t.Fatal(`"done" lane not found`)
 	}
 	l.LogbookOnEntry = true
-	trimmed, filed, err := lane.Settle(s, l, m.settleFolder(), "", m.settlePrepare())
+	trimmed, kept, filed, err := lane.Settle(s, l, m.settleFolder(), "", m.settlePrepare())
 	if err != nil {
 		t.Fatalf("settle: %v", err)
 	}
-	msg := settleMessage(trimmed, filed, l.Holds, "done")
+	msg := settleMessage(trimmed, kept, filed, l.Holds, "done")
 	if got := strings.Count(msg, "filed to the logbook"); got != 11 {
 		t.Errorf("%d filing lines, want 11:\n%s", got, msg)
 	}

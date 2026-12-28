@@ -255,6 +255,10 @@ comment quoted in its context. Every candidate the comment does not name stays
 a line in `review-gaps`; `plan` lists them so you see them, not so you file
 them. A candidate never changes whether the ticket is accepted.
 
+Where `jaira boards` lists more than one board, every `jaira create` here also
+takes `--board <name>`: the board the new ticket's subject belongs to, not the
+one the ticket it follows is on.
+
 Write every decision to `decisions.json` as a list of `{"step", "ticket",
 "kind", "reason", "result"}` — `result` is the new ticket's id or the lane the
 ticket went to. A block note goes onto the tickets it is about with `jaira

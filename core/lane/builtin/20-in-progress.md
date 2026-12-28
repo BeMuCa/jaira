@@ -89,12 +89,15 @@ move recorded it:
 the count. Their reason is in the newest `Given back from <lane>:` or
 `decision:` note.
 
-A teamlead that decides to let the loop go on sets `back-count` back to 0
-beside its `decision (teamlead <date>):` note, so a count below 3 is the
-answer and no stop.
+Whoever decides to let the loop go on — the teamlead, or once per ticket the
+`jaira-worker` or `jaira-dispatcher` that carries it —
+sets `back-count` back to 0 beside its `decision (<who> <date>):` note, so a
+count below 3 is the answer and no stop.
 
 `by: lane` with `count` 3 or more means the same lane has sent it back three
-times or more: do not start another round. The decision goes on, with the
+times or more: do not start another round. If you carry the whole ticket as
+`jaira-worker`, read "The third send-back" in that role first: it says when
+you decide this yourself. Otherwise the decision goes on, with the
 third round's findings and whether the definition of done is wrong or the loop
 reads deeper every round without ending — to the teamlead first, a person only
 after it:

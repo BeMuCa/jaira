@@ -301,3 +301,51 @@ func gitOut(t *testing.T, dir string, args ...string) string {
 	}
 	return string(out)
 }
+
+// The user id is random, stays, and is one for all jaira processes that start
+// together; a damaged one is replaced rather than written to the people list.
+func TestTheUserIDIsMadeOnce(t *testing.T) {
+	t.Setenv("JAIRA_HOME", filepath.Join(t.TempDir(), "fresh"))
+	if id := UserID(); id != "" {
+		t.Fatalf("an id before anybody needed one: %q", id)
+	}
+	ids := make(chan string)
+	for range 8 {
+		go func() {
+			id, err := EnsureUserID()
+			if err != nil {
+				t.Error(err)
+			}
+			ids <- id
+		}()
+	}
+	first := <-ids
+	for range 7 {
+		if id := <-ids; id != first {
+			t.Errorf("two ids: %q and %q", first, id)
+		}
+	}
+	if len(first) != 16 || UserID() != first {
+		t.Fatalf("id %q, kept %q", first, UserID())
+	}
+	for _, broken := range []string{"", "a, b", first + "00", first[:7], "# only a comment"} {
+		if err := os.WriteFile(userFile("user-id"), []byte(broken+"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if id, err := EnsureUserID(); err != nil || len(id) != 16 || id == first {
+			t.Errorf("%q: %q, %v", broken, id, err)
+		}
+	}
+}
+
+func TestAByteOrderMarkIsNoPartOfTheName(t *testing.T) {
+	t.Setenv("JAIRA_HOME", t.TempDir())
+	for _, content := range []string{"\ufeffAda\r\n", "\ufeff# a comment\r\nAda\r\n"} {
+		if err := os.WriteFile(NamePath(), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if got := MachineName(); got != "Ada" {
+			t.Errorf("%q names %q", content, got)
+		}
+	}
+}

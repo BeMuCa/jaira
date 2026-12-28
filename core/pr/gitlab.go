@@ -25,6 +25,7 @@ type glMR struct {
 	HeadPipeline    *struct {
 		Status string `json:"status"`
 	} `json:"head_pipeline"`
+	Assignees []glUser `json:"assignees"`
 }
 
 type glDiscussion struct {
@@ -183,6 +184,9 @@ func fromGitLab(m glMR, discussions []glDiscussion, reviewers []glReviewer, subj
 	}
 	p := PR{Number: m.IID, Title: m.Title, URL: m.WebURL, State: state, Branch: m.SourceBranch, Draft: m.Draft}
 	p.Tickets = ticketsOf(subjects, m.SourceBranch)
+	for _, a := range m.Assignees {
+		p.Assignees = append(p.Assignees, a.Username)
+	}
 	for _, d := range discussions {
 		thread, resolved, last := false, true, ""
 		for _, n := range d.Notes {
@@ -229,6 +233,7 @@ func fromGitLab(m glMR, discussions []glDiscussion, reviewers []glReviewer, subj
 	if m.HeadPipeline != nil {
 		p.CI = gitlabCI(m.HeadPipeline.Status)
 	}
+	p.Assignees = orEmpty(p.Assignees)
 	p.ReviewRequested = orEmpty(p.ReviewRequested)
 	p.ChangesRequested = orEmpty(p.ChangesRequested)
 	p.Approved = orEmpty(p.Approved)

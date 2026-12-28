@@ -41,6 +41,14 @@ something to read and not an order: the critique lane's own prompt tells you to
 writes the section below takes away from you. Read it for what the lane is
 meant to judge, and leave its outputs to the dispatcher that started you.
 
+A lane that writes follows the payload's side-effect keys too. When it carries
+`skill`, start that skill with the lane's prompt as the extra instruction; with
+no skill tool, read the SKILL.md at `skill_path` and follow it the same way. A
+non-empty `run` is a repository script: run that line once, from the repository
+root. `script_done: true` means it already ran for this round, so do not run it
+again. When `receipt_required` is true, record the result with
+`jaira receipt <id> <result>` before you move on.
+
 Does your lane judge that payload's diff? The ordinary `critique`, `testing`
 and `review` lanes do — and the payload names what it was built from. Its
 `commits` field lists the SHAs the diff covers and `commits_source` says where
@@ -82,6 +90,10 @@ reads, and reports what it finds to the dispatcher that started it:
   from the lane whose outputs name them (in-progress). Every later lane reads
   the outcome as its input: it moves without them, and a move that would
   replace the outcome is refused
+- every move carries `--executed-by "<your model> <effort>"`: your model id
+  without `claude-`, as your system prompt names it, and what
+  `echo $CLAUDE_EFFORT` prints, as in `sonnet-5-6 high`. It leaves the note
+  `worked: <lane> on ...`, by which a person compares models
 - the ticket's code lives in a second repository? Add `--commits-from <dir of
   that repository>` to the move, or its commits stay off the ticket
 - **did you change code?** Then commit it and the ticket file together:
@@ -321,6 +333,41 @@ So write it as the last line in your pane, with only the status line (see
 "Boundaries") below it, set no `question` field and no note, and stop. The
 dispatcher reads your pane when its wait comes back without the lane having
 moved.
+
+## A lane with several agents
+
+When the lane you were handed says `agents: N` above 1, its prompt is run by N
+agents, not one. jaira cannot tell whether a lane changes code, so you decide it
+from the prompt:
+
+- **The lane changes code** (it edits, implements, cleans up): run the agents one
+  after another — agent 1, then 2, then 3 — each on the previous one's result,
+  never two at once in one worktree. The last one's state is the lane's result.
+- **The lane only reads** (it judges, reviews, tests): give each the same bounded
+  input and run them in parallel. Run `free -h` before each start; under 2 GiB
+  available, run them one after another, and never more than 4 at once. When they
+  are all done, unite the findings: check each against the code, drop the
+  duplicates and the wrong ones, and write ONE result and ONE verdict to the
+  ticket, not one per agent. Do not count votes; a finding only one agent made
+  stands when the code shows it.
+
+Whether N agents make sense on a lane is the person's call, not yours.
+
+## Probes and test builds
+
+Probe repositories, copies of the sources and test builds are yours to clear
+away: nobody else knows they are finished, and on 2026-12-26 such leftovers
+had filled a server's `/tmp` and made tests of every project fail with "no
+space left on device".
+
+- Small ones go into your scratchpad directory. More than about 100 MB — a
+  build, a clone with its dependencies — does not go under `/tmp` where that is
+  a RAM disk (`df /tmp` names `tmpfs`): make a folder of your own with
+  `mkdir -p ~/.cache/jaira-probes && mktemp -d ~/.cache/jaira-probes/<ID>.XXXXXX`
+  and point `TMPDIR` there for that command. Another agent on the same ticket
+  has its own.
+- Before you report, delete every one you made, by its path, and stop what you
+  started in it. Only your own: a folder you did not make stays.
 
 ## Boundaries
 

@@ -8,6 +8,9 @@ import "strings"
 type remote struct {
 	Host string
 	Repo string
+	// written is Host as the URL spells it: ssh matches its config's Host
+	// lines by case.
+	written string
 }
 
 // parseRemote takes apart the URL forms git accepts for a remote:
@@ -53,7 +56,7 @@ func parseRemote(raw string) (remote, bool) {
 	if host == "" || !strings.Contains(path, "/") {
 		return remote{}, false
 	}
-	return remote{Host: strings.ToLower(host), Repo: path}, true
+	return remote{Host: strings.ToLower(host), Repo: path, written: host}, true
 }
 
 // ghRepo is how gh is told the repository of origin: on a host other than
@@ -62,9 +65,7 @@ func parseRemote(raw string) (remote, bool) {
 // a URL that cannot be taken apart, go as they are: gh reads those itself.
 func ghRepo(origin string) (repo, host string) {
 	r, ok := parseRemote(origin)
-	// Every *.github.com is github.com to gh — ssh.github.com is its SSH over
-	// port 443 — and api.<that host> does not exist.
-	if !ok || r.Host == "github.com" || strings.HasSuffix(r.Host, ".github.com") {
+	if !ok || isGitHub(r.Host) {
 		return origin, ""
 	}
 	return r.Host + "/" + r.Repo, r.Host

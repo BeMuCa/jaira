@@ -27,6 +27,7 @@ import (
 	"github.com/BeMuCa/jaira/core/gate"
 	"github.com/BeMuCa/jaira/core/gitrepo"
 	"github.com/BeMuCa/jaira/core/identity"
+	"github.com/BeMuCa/jaira/core/inbox"
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/link"
 	"github.com/BeMuCa/jaira/core/milestone"
@@ -35,7 +36,9 @@ import (
 	"github.com/BeMuCa/jaira/core/pr"
 	"github.com/BeMuCa/jaira/core/project"
 	"github.com/BeMuCa/jaira/core/refsync"
+	"github.com/BeMuCa/jaira/core/road"
 	"github.com/BeMuCa/jaira/core/session"
+	"github.com/BeMuCa/jaira/core/settings"
 	"github.com/BeMuCa/jaira/core/tag"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
@@ -67,6 +70,8 @@ const (
 	modeUsers
 	modeLayer
 	modeReleaseNotes
+	modeComms
+	modeBoards
 )
 
 // Model is the board's state.
@@ -86,6 +91,9 @@ type Model struct {
 	// direction a card and the filter both need and the files do not give.
 	milestones []*milestone.Milestone
 	mstones    milestone.Index
+	// roads are the swimlane names of the roadmap, oldest first. They live on
+	// their refs; without refs there are none, and the lanes are named Road-n.
+	roads []*road.Road
 	// users is the user picker's list, built when the picker opens.
 	users []userRow
 	// pick is the cursor and the ticks of the open picker, u's or M's; see
@@ -107,8 +115,11 @@ type Model struct {
 	mode   mode
 	filter string
 	// boardName is which of the repository's boards is shown: "" is today's,
-	// .jaira/lanes/, otherwise a directory under .jaira/boards/. b picks it.
+	// .jaira/lanes/, otherwise a directory under .jaira/boards/. shift+up/down
+	// steps through the active ones, and the window b opens picks any.
 	boardName string
+	// boards is the window b opens on the board; see boardwindow.go.
+	boards boardsWindow
 	// allTickets is every board's tickets, m.tickets only the shown board's:
 	// a blocker or a parent may sit on another board, and the link index has
 	// to find it.
@@ -161,6 +172,31 @@ type Model struct {
 	// render would shell out on every keypress.
 	derivedFor  string
 	derivedShas []string
+	// diffFor is the ticket whose diff is loaded, diffRows its patch, diffNote
+	// where the patch came from, diffDir the checkout 'o' opens files in and
+	// diffNotice what the pane says when there are no rows. diffScroll is the
+	// top row of the diff pane and diffFocus gives it the keys. diffSel is the
+	// selected file and diffOpen the file whose rows show, -1 for none. diffScrollFor
+	// is the ticket those two belong to: a reload clears diffFor but keeps the
+	// scroll, and only a different ticket resets it. diffOpened is the 'o'
+	// confirmation in the diff title; like copied it clears on the next key.
+	diffFor       string
+	diffRows      []diffRow
+	diffNote      string
+	diffDir       string
+	diffNotice    paneNotice
+	diffScroll    int
+	diffHScroll   int
+	diffFocus     bool
+	diffSel       int
+	diffOpen      int
+	diffScrollFor string
+	diffOpened    string
+	diffOpenErr   bool
+	// diffLeftW is the ticket column's width once the divider has been dragged, and
+	// diffDrag says a drag is under way.
+	diffLeftW int
+	diffDrag  bool
 
 	// detail holds the fully loaded ticket, since the board only reads
 	// frontmatter for speed.
@@ -286,6 +322,48 @@ type Model struct {
 	// unsent holds the ids whose write has not reached the remote yet,
 	// refreshed from disk on every reload, never from the network.
 	unsent map[string]bool
+	// refused is the line about writes a teammate's beat, "" when none is on
+	// file (refusedLine).
+	refused string
+
+	// inboxEntries is what waits for this person (core/inbox), by section and
+	// newest first in each, inboxMarked the ids a card shows the mark for, and
+	// inboxRead the keys of the entries already looked at. All are read on
+	// every reload. inboxStuck says that marking failed since the last reload.
+	// commsGone is the key of the selected notification when it left the list by
+	// itself: nothing is selected then. commsTab, commsIdx, chatIdx, chatPartners and chatLines
+	// are the Comms view (i): its tab, the cursor in the notification list,
+	// the cursor in the partner list and the conversation it shows. chatFocus
+	// says where the Chat tab's keys go, chatMsgIdx is the message selected in
+	// the conversation, chatDrafts what is written and not sent, by the chat
+	// it is for, chatSending that a
+	// send is on its way, chatStatus the line about the last send or key, and
+	// chatRefs with chatRefIdx the open list of what a message points at (m).
+	// chatPartners are the inbox slugs of the people in the Chat tab, one per
+	// person; chatNames is what each is called, chatMail their messages, chatPerson
+	// the partner a slug of one of their names means, and chatAuthors who
+	// committed lately, read when Comms opens.
+	inboxEntries []inbox.Entry
+	inboxMarked  map[string]bool
+	inboxRead    map[string]bool
+	inboxStuck   bool
+	commsTab     commsTab
+	commsIdx     int
+	commsGone    string
+	chatIdx      int
+	chatPartners []string
+	chatNames    map[string]string
+	chatMail     map[string][]inbox.ChatLine
+	chatPerson   map[string]string
+	chatAuthors  []gitrepo.Author
+	chatLines    []inbox.ChatLine
+	chatFocus    chatFocus
+	chatMsgIdx   int
+	chatDrafts   map[chatKey]string
+	chatSending  bool
+	chatStatus   string
+	chatRefs     []chatRef
+	chatRefIdx   int
 
 	// flashMsg is a line about something that arrived on its own, shown on the
 	// board itself rather than as a screen to dismiss, and forgotten after
@@ -310,13 +388,18 @@ type Model struct {
 	fullAt time.Time
 
 	// thinEmpty is whether lanes holding no tickets are drawn thin on the
-	// multi-column board. Session-only, reset on every launch: nothing about
+	// multi-column board. On by default; z turns it off for the session.
+	// Session-only, reset on every launch: next to nothing about
 	// the board's *view* is persisted today — the filter, the cursor and the
 	// per-lane scroll all start fresh — and the only saved per-user state
 	// (lane.SaveDefaultBoard) is a workflow definition rather than a view
 	// preference. A new file, or a new key in someone else's file, for one
 	// boolean would be a second write path bought for nothing.
 	thinEmpty bool
+
+	// foldEmpty is whether neighbouring thin lanes share one strip:
+	// fold-empty-lanes in settings.json, read again on every reload.
+	foldEmpty bool
 
 	// laneStart is the first rendered column: the window, stored rather than
 	// recomputed from the cursor every frame, which is what lets the columns
@@ -380,7 +463,7 @@ func New(s *ticket.Store) (*Model, error) {
 	// its 1-9 binding work from the very first frame — a board that has to be
 	// opened once with 'p' before it knows its own neighbours is the bug this
 	// exists to fix.
-	m := &Model{store: s, scroll: map[string]int{}, projects: project.Load(), projectRoot: project.Board(s.Root), darkBG: true, anim: true, animStart: time.Now()}
+	m := &Model{store: s, scroll: map[string]int{}, projects: project.Load(), projectRoot: project.Board(s.Root), darkBG: true, anim: true, thinEmpty: true, animStart: time.Now()}
 	m.versionLine, m.releasePill = versionLine()
 	m.versionAt = time.Now()
 	// Mutations from the board record who made them, the same as the CLI's.
@@ -436,6 +519,7 @@ func (m *Model) switchBoard(root string) tea.Cmd {
 	m.pending = nil
 	m.follow = nil
 	m.filter, m.input = "", ""
+	m.chatPartners, m.chatAuthors = nil, nil
 	m.boardName = ""
 	m.projects = project.Load()
 	if err := m.reload(); err != nil {
@@ -490,6 +574,17 @@ func (m *Model) reload() error {
 	}
 	m.milestones = all
 	m.mstones = milestone.Build(all)
+	m.roads = nil
+	if m.refSync != nil {
+		roads, err := road.LoadAll(m.refSync)
+		switch {
+		case errors.Is(err, road.ErrNoRefs):
+		case err != nil:
+			m.flash("roads could not be read: " + err.Error())
+		default:
+			m.roads = roads
+		}
+	}
 	m.flashTwins()
 	// The relation index is built from the tickets this reload is about to
 	// read, so it goes with them rather than outliving them.
@@ -500,6 +595,9 @@ func (m *Model) reload() error {
 	// the board refreshes, and a stale memo would keep the sign-off screen
 	// on yesterday's answer (or on "no commits" forever).
 	m.derivedFor = ""
+	// The same reasoning holds for the diff of the open ticket: a push to its
+	// branch changes it, so the next render asks git again. The scroll stays.
+	m.diffFor = ""
 
 	tickets, err := m.store.List()
 	if err != nil {
@@ -518,11 +616,15 @@ func (m *Model) reload() error {
 			m.tickets = append(m.tickets, t)
 		}
 	}
-	m.loadLogbook()
+	// Read here, so a hand edit of settings.json lands like any other change.
+	cur := settings.Load()
+	m.foldEmpty = cur.FoldEmptyLanes
+	m.loadLogbook(cur.LogbookWindow())
 	if sess, err := session.Load(m.store); err == nil {
 		m.sessions = sess
 	}
 	m.refMarks()
+	m.loadInbox()
 	m.refreshLiveClaims()
 	m.rebuild()
 	m.refreshLiveBoards()
@@ -1160,6 +1262,22 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.trueColor = msg.Profile == colorprofile.TrueColor
 		return m, nil
 
+	case tea.MouseClickMsg:
+		if msg.Button == tea.MouseLeft && m.mode == modeDetail && m.diffPaneShown() && m.onDiffDivider(msg.X) {
+			m.diffDrag = true
+		}
+		return m, nil
+
+	case tea.MouseMotionMsg:
+		if m.diffDrag {
+			m.diffLeftW = clampDiffLeft(msg.X-2, m.width)
+		}
+		return m, nil
+
+	case tea.MouseReleaseMsg:
+		m.diffDrag = false
+		return m, nil
+
 	case tickMsg:
 		if time.Since(m.fullAt) >= fullReparseEvery {
 			m.store.ForgetAll()
@@ -1179,6 +1297,14 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case animFrameMsg:
 		return m, m.frame()
 
+	case chatSentMsg:
+		m.chatSent(msg)
+		return m, nil
+
+	case chatAuthorsMsg:
+		m.chatAuthorsRead(msg)
+		return m, nil
+
 	case refTickMsg:
 		return m, tea.Batch(fetchRefs(m.refSync), refTick())
 
@@ -1187,6 +1313,9 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case refFetchedMsg:
 		if msg.err != nil {
+			if msg.keyed {
+				m.flash(inbox.KeyPublished) // said once, whatever failed after it
+			}
 			// A remote that cannot be reached is the normal state the outbox
 			// exists for, and a board that said so every minute would be
 			// noise. Anything else is worth one line.
@@ -1196,6 +1325,13 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		before := m.flashAt
 		m.announceMilestones(msg.milestones, msg.merged)
 		m.announceArrivals(msg.arrivals)
+		if msg.keyed {
+			news := inbox.KeyPublished
+			if m.flashAt != before {
+				news = m.flashMsg + "; " + news
+			}
+			m.flash(news)
+		}
 		if re := msg.warn; re != nil {
 			// The same words as 'jaira fetch': without them the board retries
 			// every few minutes in silence while the person believes the
@@ -1232,6 +1368,15 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if err := m.applyExternalEdit(msg.id, msg.path); err != nil {
 			m.notify(err.Error(), true)
+		}
+		return m, nil
+
+	case diffOpenedMsg:
+		if m.mode == modeDetail && m.detail != nil && m.detail.ID == msg.id {
+			m.diffOpened, m.diffOpenErr = msg.text, msg.err != nil
+			if msg.err != nil {
+				m.diffOpened = msg.err.Error()
+			}
 		}
 		return m, nil
 
@@ -1340,8 +1485,17 @@ func (m *Model) insertText(text string) {
 		m.input += foldToOneLine(text)
 
 	case modeLayer:
-		if l := m.layer; l != nil && l.stage == stageForm {
+		if l := m.layer; l != nil && (l.stage == stageForm || l.stage == stageRoadName) {
 			l.form.vals[l.form.field] += foldToOneLine(text)
+		}
+
+	case modeComms:
+		if m.commsTab == commsChat && m.chatFocus == chatTyping {
+			m.setChatInput(m.chatInput() + foldToOneLine(text))
+		}
+	case modeSettings:
+		if m.settingsScreen != nil {
+			m.settingsScreen.addText(text)
 		}
 	}
 }
@@ -1527,9 +1681,16 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.keyTicks(s, "u", m.userNames())
 		return m, nil
 
+	case modeBoards:
+		m.keyBoards(s)
+		return m, nil
+
 	case modeMilestones:
 		m.keyTicks(s, "M", m.milestoneNames())
 		return m, nil
+
+	case modeComms:
+		return m, m.keyComms(k)
 
 	case modeLinks:
 		m.keyLinks(s)
@@ -1578,6 +1739,12 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m, cmd
 
 	case modeSettings:
+		// While a value is open for typing, only enter, esc and backspace are keys;
+		// every other key is typed text.
+		if m.settingsScreen.open != "" && s != "enter" && s != "esc" && s != "backspace" {
+			m.insertText(k.Text)
+			return m, nil
+		}
 		switch action := m.settingsScreen.key(s); action {
 		case settingsActionBack:
 			m.settingsScreen = nil
@@ -1586,7 +1753,7 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			m.laneScreen = newLaneScreen(m.store, m.lanes)
 			m.mode = modeLanes
 		case settingsActionSaved:
-			// The terminal lane shows a different window from now on.
+			// The board draws by the new value from now on.
 			if err := m.reload(); err != nil {
 				m.notify(err.Error(), true)
 			}
@@ -1666,8 +1833,14 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 
 	case modeDetail:
 		m.copied = false
+		m.diffOpened, m.diffOpenErr = "", false
 		switch s {
 		case "esc", "q", "enter":
+			// In the diff pane enter opens the selected file, or closes it again.
+			if s == "enter" && m.diffFocus && m.diffPaneShown() {
+				m.toggleDiffFile()
+				return m, nil
+			}
 			// One level back: out of the split first, onto the ticket the follow-up
 			// was written for, and only then out of the ticket.
 			if m.follow != nil {
@@ -1686,6 +1859,20 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		case "tab":
 			if m.follow != nil {
 				m.follow.focusLeft = !m.follow.focusLeft
+			} else if m.diffPaneShown() {
+				m.diffFocus = !m.diffFocus
+			}
+		case "left":
+			if m.diffFocus && m.diffPaneShown() {
+				m.diffPan(-diffPanStep)
+			}
+		case "right":
+			if m.diffFocus && m.diffPaneShown() {
+				m.diffPan(diffPanStep)
+			}
+		case "o":
+			if m.diffPaneShown() {
+				return m, m.openDiffRow()
 			}
 		case "shift+down":
 			m.scrollSrc(1)
@@ -1787,9 +1974,9 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	// milestone layer, and an h left meaning "lane left" beside them would
 	// be half of a pair whose other half now does something else.
 	case "left":
-		m.moveLane(-1)
+		m.stepLane(-1)
 	case "right":
-		m.moveLane(1)
+		m.stepLane(1)
 	case "j", "down":
 		m.moveCard(1)
 	case "k", "up":
@@ -1829,9 +2016,17 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			m.openTicks(modeMilestones, "milestone")
 		}
 	case "b":
-		// Not F: f is the follow-up on an open ticket. b there follows a
-		// blocker, which is the detail view's own key and never reaches here.
-		m.nextBoard()
+		// The window of every board. Not F: f is the follow-up on an open
+		// ticket. The detail view has a b of its own, which never reaches
+		// here.
+		m.openBoards()
+	case "shift+down":
+		// shift, because the arrows alone already move between lanes and
+		// cards. The open ticket scrolls on shift+arrows instead, in its own
+		// handler.
+		m.stepBoard(1)
+	case "shift+up":
+		m.stepBoard(-1)
 	case "u":
 		// Next to the milestone picker in purpose: narrowing the board to
 		// some of the people on it, through the same one filter.
@@ -1844,6 +2039,9 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		// The board's second view: the milestones as bubbles, what comes
 		// after what, and how far along each one is.
 		m.openLayer()
+	case "i":
+		// Comms: notifications for you, and the chat with your team.
+		return m, m.openComms()
 	case "/":
 		m.mode = modeFilter
 		m.input = m.filter
@@ -1879,7 +2077,7 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			m.notify("Reloaded", false)
 		}
 	case "S":
-		m.settingsScreen = newSettingsScreen(m.store.Root)
+		m.settingsScreen = newSettingsScreen(m.store.Root, m.boardName)
 		m.mode = modeSettings
 	}
 	return m, nil
@@ -1894,9 +2092,34 @@ func (m *Model) moveLane(d int) {
 	m.clampCursor()
 }
 
+// stepLane is the board's ←/→. With thinEmpty on, it steps over the lanes drawn
+// thin (the ones holding no tickets) and lands on the next lane that holds one.
+// If only the current lane has tickets, the cursor stays. Lane focus keeps
+// moveLane, which steps onto every lane.
+func (m *Model) stepLane(d int) {
+	if !m.thinEmpty || len(m.cols) == 0 {
+		m.moveLane(d)
+		return
+	}
+	n := len(m.cols)
+	for i := 1; i < n; i++ {
+		j := ((m.laneIdx+d*i)%n + n) % n
+		if len(m.cols[j].tickets) > 0 {
+			m.laneIdx = j
+			m.cardIdx = 0
+			m.clampCursor()
+			return
+		}
+	}
+	// Every lane is empty (e.g. a filter matches nothing): step one lane as before.
+	if len(m.cols[m.laneIdx].tickets) == 0 {
+		m.moveLane(d)
+	}
+}
+
 // toggleEmptyLanes flips whether lanes holding no tickets are drawn thin.
-// Nothing else changes: a thin lane is still on the board, so the cursor may
-// sit on it and h/l step onto it like any other.
+// A thin lane is still on the board, so the cursor may sit on it. The board's
+// ←/→ step over thin lanes (stepLane); lane focus is unaffected.
 func (m *Model) toggleEmptyLanes() {
 	m.thinEmpty = !m.thinEmpty
 }
@@ -2016,19 +2239,26 @@ func (m *Model) moveCard(d int) {
 // the picker is on its way out, and the page behind it is what the message
 // belongs to. The rest dismiss to the board: the legend and the u/M pickers
 // keep their own way back in returnTo, which a message over them would
-// overwrite.
+// overwrite. Comms keeps the page it was opened over (the board) for the same
+// reason: a message raised in it must not make Comms its own way back.
 func (m *Model) notify(msg string, isErr bool) {
 	m.message, m.isErr = msg, isErr
 	switch m.mode {
 	case modeBoard, modePipeline, modeLaneFocus, modeDetail, modeLinks, modeLayer,
 		modeSettings, modeLanes, modeDefaultBoard, modeProjects:
 		m.returnTo = m.mode
-	case modeMove, modeMessage:
+	case modeMove, modeMessage, modeComms:
 		// Leave returnTo alone.
 	case modeSendBack:
 		// Back to the prompt with what was typed: the send-back keeps its
 		// own way back in sendingBack.
 		m.returnTo = modeSendBack
+	case modeEdit:
+		// A draft is on no disk: a refused save goes back to what was typed.
+		m.returnTo = modeBoard
+		if m.editDraft() != nil {
+			m.returnTo = modeEdit
+		}
 	default:
 		m.returnTo = modeBoard
 	}
@@ -2051,6 +2281,20 @@ func (m *Model) openDetail() {
 			return
 		}
 	}
+	m.showDetail(full)
+}
+
+// showDetail opens full's detail. Looking at the ticket is what acks the
+// assignments the inbox held about it, so every way into the detail comes
+// through here.
+func (m *Model) showDetail(full *ticket.Ticket) {
+	m.showDetailWithoutAck(full)
+	m.ackTicket(full.ID)
+}
+
+// showDetailWithoutAck shows full without acking anything: Comms opens a ticket
+// this way, because it acks only the entry it was opened from.
+func (m *Model) showDetailWithoutAck(full *ticket.Ticket) {
 	m.detail = full
 	m.detailFrom = m.mode
 	m.detailScroll = 0
@@ -2258,7 +2502,7 @@ func (m *Model) moveTo(id string, target *lane.Lane, why string) {
 		m.notify(err.Error(), true)
 		return
 	}
-	trimMsg := settleMessage(res.Trimmed, res.Filed, res.Holds, target.ID)
+	trimMsg := settleMessage(res.Trimmed, res.Kept, res.Filed, res.Holds, target.ID)
 	trimErr := res.SettleErr
 	m.finishMove(full.ID)
 	if m.mode == modeMessage {
@@ -2335,7 +2579,7 @@ func (m *Model) forceMove() {
 		ticket.Handle(p.ticketID), p.target.Name, len(p.refusals))
 	b.WriteString(refusalBullets(p.refusals))
 
-	trimMsg := settleMessage(res.Trimmed, res.Filed, res.Holds, p.target.ID)
+	trimMsg := settleMessage(res.Trimmed, res.Kept, res.Filed, res.Holds, p.target.ID)
 	trimErr := res.SettleErr
 	m.finishMove(p.ticketID)
 	if m.mode == modeMessage {
@@ -2376,8 +2620,8 @@ func (m *Model) settlePrepare() func(*ticket.Ticket) error {
 // oldest beyond the newest Holds. The message names every ticket that left —
 // including the ones already gone when an error stopped the loop, so even a
 // partial sweep is never silent.
-func settleMessage(trimmed []ticket.Trimmed, filed bool, holds int, laneID string) string {
-	if len(trimmed) == 0 {
+func settleMessage(trimmed []ticket.Trimmed, kept []string, filed bool, holds int, laneID string) string {
+	if len(trimmed) == 0 && len(kept) == 0 {
 		return ""
 	}
 	var b strings.Builder
@@ -2389,6 +2633,10 @@ func settleMessage(trimmed []ticket.Trimmed, filed bool, holds int, laneID strin
 		}
 		fmt.Fprintf(&b, "%s left for the logbook (%s holds %d) — restore it with 'jaira restore %s'.\n",
 			ticket.Handle(tr.ID), laneID, holds, filepath.Base(tr.Path))
+	}
+	// Kept on purpose, so said plainly beside what left — never as a failure.
+	for _, k := range kept {
+		fmt.Fprintf(&b, "kept in %s: %s\n", laneID, k)
 	}
 	return b.String()
 }
@@ -2419,15 +2667,14 @@ func (m *Model) finishMove(id string) {
 	m.detail = full
 }
 
-// createTicket adds a ticket to the default lane straight from the board.
+// createTicket adds a ticket to the lane new ones go to straight from the board.
 func (m *Model) createTicket(title string) {
 	now := time.Now()
 	me := identity.Current(m.store.Root)
-	def := m.lanes.Default()
 	fields := map[string]string{
 		ticket.FieldID:      ticket.NewID(now),
 		ticket.FieldTitle:   title,
-		ticket.FieldStatus:  def.ID,
+		ticket.FieldStatus:  m.lanes.NewTicketLane(),
 		ticket.FieldReady:   "false",
 		ticket.FieldCreator: me,
 		// Unassigned on purpose, same as the CLI's create: capturing and
@@ -2448,7 +2695,11 @@ func (m *Model) createTicket(title string) {
 	// tickets created against it.
 	db, _ := lane.LoadDefaultBoard()
 	body := ticket.NewBody(title, nil, lane.ResolveOptions(m.lanes, db))
-	t, err := m.store.Create(fields, lists, body)
+	if gate.CheckNew(m.lanes, fields, lists, body) != nil {
+		m.openDraft(nil, fields, lists, body)
+		return
+	}
+	t, err := gate.Create(m.store, m.lanes, fields, lists, body)
 	if err != nil {
 		m.notify(err.Error(), true)
 		return
@@ -2620,27 +2871,4 @@ func (m *Model) refRejected(msg refRejectedMsg) {
 		text += "\n\n" + refsync.HeldByWarning(h, msg.heldBy)
 	}
 	m.notify(text, false)
-}
-
-// nextBoard shows the repository's next board, in the order today's board
-// first and then the others by name, wrapping around. With only today's board
-// there is nothing to switch to, and the note says how another one comes
-// about.
-func (m *Model) nextBoard() {
-	boards := append([]string{""}, lane.Boards(m.store.Root)...)
-	if len(boards) == 1 {
-		m.notify("This repository has one board.\n\nAnother is a directory of lane files: .jaira/boards/<name>/lanes/.", false)
-		return
-	}
-	next := boards[0]
-	for i, b := range boards {
-		if b == m.boardName {
-			next = boards[(i+1)%len(boards)]
-		}
-	}
-	m.boardName = next
-	m.laneIdx, m.cardIdx = 0, 0
-	if err := m.reload(); err != nil {
-		m.notify(err.Error(), true)
-	}
 }

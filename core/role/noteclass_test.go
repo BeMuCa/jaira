@@ -40,6 +40,11 @@ func TestReviewSignoffAndTeamleadShareTheFourNoteClasses(t *testing.T) {
 			}
 		}
 	}
+	// 54X6R6: the review picks up the small edges the hunt and testing left,
+	// or they reach the person as notes and come back from signoff.
+	if !strings.Contains(review, `"— (bughunt: change:|testing: note: edge:)"`) {
+		t.Error("the review lane does not read the edges the bug hunt and testing left")
+	}
 	if !strings.Contains(prompts["testing"], "testing: note: edge:") {
 		t.Error("the testing lane's note for the person carries no class")
 	}

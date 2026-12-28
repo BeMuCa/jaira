@@ -296,8 +296,9 @@ twice. For any other agent, `--into <dir>` names its skills directory.
 
 A lane can declare `model-tier: cheap` or `strong`. jaira does not run models and
 does not know what those names mean on your setup — it passes the tier through in
-`--for-lane` output, and the thing driving the agent decides what to launch. That
-is the only place model choice appears.
+`--for-lane` output, and the thing driving the agent decides what to launch. A
+project can name a model per tier in `.jaira/models`, a machine in
+`~/.jaira/settings.json`; the output then carries it as `model` and `effort`.
 
 ## A note on the conversational mode
 

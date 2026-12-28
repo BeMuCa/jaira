@@ -279,6 +279,8 @@ func TestWinnerDescribeFallsBackToSomeoneElse(t *testing.T) {
 	}
 }
 
+// run returns stdout alone: git writes warnings to stderr even when it succeeds
+// (core.autocrlf on Windows does), and callers use the output as a value.
 func run(t *testing.T, dir, name string, args ...string) string {
 	t.Helper()
 	cmd := exec.Command(name, args...)
@@ -287,9 +289,11 @@ func run(t *testing.T, dir, name string, args ...string) string {
 		"GIT_AUTHOR_NAME=test", "GIT_AUTHOR_EMAIL=test@example.test",
 		"GIT_COMMITTER_NAME=test", "GIT_COMMITTER_EMAIL=test@example.test",
 	)
-	out, err := cmd.CombinedOutput()
+	var stderr strings.Builder
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
 	if err != nil {
-		t.Fatalf("%s %s: %v\n%s", name, strings.Join(args, " "), err, out)
+		t.Fatalf("%s %s: %v\n%s%s", name, strings.Join(args, " "), err, out, stderr.String())
 	}
 	return string(out)
 }
@@ -692,6 +696,40 @@ func TestStealingRecordsWhoItWasTakenFrom(t *testing.T) {
 	}
 }
 
+// A pull by the person the ticket is already assigned to leaves the record of
+// who handed it over alone: the assignee did not change.
+func TestAPullByTheHolderKeepsWhoHandedItOver(t *testing.T) {
+	ada, grace, _ := twoSides(t)
+	id := sent(t, ada, "handed to grace")
+	assign(t, ada, id, "grace")
+	if _, err := grace.syncer.Pull(id, false); err != nil {
+		t.Fatalf("grace pull: %v", err)
+	}
+	tk, err := grace.store.Load(id)
+	if err != nil {
+		t.Fatalf("grace has no file after pulling: %v", err)
+	}
+	if tk.Assignee != "grace" || tk.AssignedBy != "ada" {
+		t.Errorf("after grace's pull assignee %q, assigned-by %q; want grace, handed over by ada", tk.Assignee, tk.AssignedBy)
+	}
+
+	// The holder is stored under an alias of the puller's name: the same
+	// person, so the pull must not restamp who handed the ticket over.
+	aliased := sent(t, ada, "handed to gracie")
+	assign(t, ada, aliased, "gracie")
+	grace.syncer.IsMine = func(who string) bool { return who == "grace" || who == "gracie" }
+	if _, err := grace.syncer.Pull(aliased, false); err != nil {
+		t.Fatalf("grace pull under an alias: %v", err)
+	}
+	tk, err = grace.store.Load(aliased)
+	if err != nil {
+		t.Fatalf("grace has no file after pulling the aliased ticket: %v", err)
+	}
+	if tk.Assignee != "grace" || tk.AssignedBy != "ada" {
+		t.Errorf("after grace's pull of a ticket held as gracie: assignee %q, assigned-by %q; want grace, handed over by ada", tk.Assignee, tk.AssignedBy)
+	}
+}
+
 // One clone takes a ticket off the board while another still has the file. The
 // vanished ref is the signal, and it has to survive the very fetch that
 // notices it — otherwise the report is silent exactly when it matters.
@@ -885,10 +923,9 @@ func listed(ts []*ticket.Ticket, id string) bool {
 	return false
 }
 
-// A file behind its ref is brought up to it by a pull — unless it holds a write
-// that has not been sent, which the ref cannot contain. That is refused, and
-// the file is left exactly as it was.
-func TestPullLeavesAStaleFileWithAnUnsentWriteAlone(t *testing.T) {
+// A file behind its newest state here is brought up to it by a pull. A write that
+// has not been sent is part of that state, so it is in the file afterwards.
+func TestPullBringsAStaleFileUpToTheUnsentWrite(t *testing.T) {
 	ada, _, _ := twoSides(t)
 	id := create(t, ada, "unsent and stale")
 	// A write stamps updated-at, which create leaves out; the ref needs one
@@ -913,11 +950,11 @@ func TestPullLeavesAStaleFileWithAnUnsentWriteAlone(t *testing.T) {
 	if err := os.WriteFile(tk.Path, []byte(stale), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ada.syncer.Pull(id, false); !errors.Is(err, refsync.ErrUnsent) {
-		t.Fatalf("pull over an unsent write was not refused: %v", err)
+	if _, err := ada.syncer.Pull(id, false); err != nil {
+		t.Fatal(err)
 	}
-	if got, _ := os.ReadFile(tk.Path); string(got) != stale {
-		t.Error("the refused pull changed the file")
+	if got, _ := os.ReadFile(tk.Path); string(got) != string(raw) {
+		t.Errorf("want the file at the unsent write:\n%s", got)
 	}
 }
 

@@ -25,8 +25,11 @@
 #   cache_write_tokens  cache_creation_input_tokens, summed over all turns
 #   cache_read_tokens   cache_read_input_tokens, summed over all turns
 #   output_tokens       output, summed over all turns
-#   cost_eq             input + cache_write*1.25 + cache_read*0.1, rounded down:
-#                       what the agent consumed, in input-token prices
+#   cost_eq             what the agent consumed, in input-token prices, rounded
+#                       down: input + cache writes (times 1.25, or 2 for the part
+#                       that lives an hour) + cache reads times the factor of the
+#                       model that gave the answer. The factors are the cockpit's:
+#                       PRICES in core/mod/builtin/jaira-cockpit/hooks/prices.ts
 #   peak_context        context of its last turn: input + cache read + cache write
 #                       + output (what the Agent tool reports as total_tokens).
 #                       A size, not a cost: one long session has one large peak
@@ -38,16 +41,21 @@
 # duration_ms,tool_uses,subagents,loops,verdict) and <out>/summary.csv (one line per arm,
 # token columns summed, peak_context the largest), and prints the summary.
 set -euo pipefail
-if [ $# -lt 2 ]; then sed -n '2,39p' "$0" >&2; exit 2; fi
+if [ $# -lt 2 ]; then sed -n '2,42p' "$0" >&2; exit 2; fi
 out=$(cd "$1" && pwd); shift
 id=$(basename "$out")
 results="$out/results.json"
 [ -f "$results" ] || { echo "metrics.sh: $results is missing" >&2; exit 1; }
 
+# The table is JSON between its first and last line; see the comment above it.
+table="$(dirname "${BASH_SOURCE[0]}")/../../core/mod/builtin/jaira-cockpit/hooks/prices.ts"
+prices=$(sed -n '/^export const PRICES = {/,/^}/p' "$table" | sed '1s/.*/{/' | jq -ce 'select(.models and .write["1h"] and .unknown.read)') \
+  || { echo "metrics.sh: no price table in $table" >&2; exit 1; }
+
 per_agent() {
   local meta=${1%.jsonl}.meta.json parent=""
   [ -f "$meta" ] && parent=$(jq -r '.parentAgentId // ""' "$meta")
-  jq -s --arg id "$id" --arg agent "$(basename "$1" .jsonl | sed 's/^agent-//')" --arg parent "$parent" '
+  jq -s --arg id "$id" --arg agent "$(basename "$1" .jsonl | sed 's/^agent-//')" --arg parent "$parent" --argjson prices "$prices" '
     def ms: (sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601) * 1000
             + ((capture("\\.(?<f>[0-9]+)Z$").f // "0") | .[0:3] | tonumber);
     def text: if type == "string" then . else (map(select(.type == "text") | .text) | join("\n")) end;
@@ -56,16 +64,20 @@ per_agent() {
     | (if $m != null and $m.id == $id then $m else null end) as $m
     | select($m != null or $parent != "")
     | [ to_entries[] | select(.value.type == "assistant" and .value.message.usage != null)
-        | {k: (.value.message.id // "line \(.key)"), u: .value.message.usage} ] as $turns
+        | {k: (.value.message.id // "line \(.key)"), u: (.value.message.usage + {model: .value.message.model})} ] as $turns
     | ($turns | last | .u) as $last
     | ($turns | reduce .[] as $t ({}; .[$t.k] = $t.u) | [.[]]) as $us
-    | def sum(f): $us | map(f // 0) | add // 0;
+    | def cost_eq: (.cache_creation.ephemeral_1h_input_tokens // 0) as $hour
+        | ([(.model // "") | match($prices.model).string | sub("\\."; "-")] | first // "") as $key
+        | (.input_tokens // 0) + ((.cache_creation_input_tokens // 0) - $hour) * $prices.write["5m"] + $hour * $prices.write["1h"]
+          + (.cache_read_input_tokens // 0) * ($prices.models[$key] // $prices.unknown).read;
+      def sum(f): $us | map(f // 0) | add // 0;
       [ .[] | .timestamp // empty | ms ] as $ts
     | sum(.input_tokens) as $in | sum(.cache_creation_input_tokens) as $cw | sum(.cache_read_input_tokens) as $cr
     | {agent: $agent, parent: $parent, marked: ($m != null),
        arm: $m.arm, ticket: $m.ticket, run: (($m.run // "0") | tonumber), step: (($m.step // "0") | tonumber), lane: $m.lane,
        input_tokens: $in, cache_write_tokens: $cw, cache_read_tokens: $cr, output_tokens: sum(.output_tokens),
-       cost_eq: ($in + $cw * 1.25 + $cr * 0.1 | floor),
+       cost_eq: (sum(cost_eq) + 1e-6 | floor),
        peak_context: (($last.input_tokens // 0) + ($last.cache_read_input_tokens // 0) + ($last.cache_creation_input_tokens // 0) + ($last.output_tokens // 0)),
        duration_ms: (if ($ts | length) > 0 then ($ts | max) - ($ts | min) else 0 end),
        tool_uses: ([ .[] | select(.type == "assistant") | .message.content | arrays | .[] | select(.type == "tool_use") | .id ] | unique | length)}

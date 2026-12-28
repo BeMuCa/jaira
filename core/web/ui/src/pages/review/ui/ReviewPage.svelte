@@ -1,19 +1,34 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
+  import { fetchBoards, lanesOf, onBoard, settled, withBoard, type Board as ProjectBoard } from '@/entities/board';
   import { fetchEpics, type Epic } from '@/entities/epic';
-  import { fetchTicket, fetchUnassigned, type Ticket, type TicketDetail } from '@/entities/ticket';
+  import { fetchTicket, fetchTickets, fetchUnassigned, type OpenTickets, type Ticket, type TicketDetail } from '@/entities/ticket';
   import { fetchSync, type SyncState } from '@/entities/sync';
-  import { fetchLanes, setLanes } from '@/entities/lane';
+  import { setLanes } from '@/entities/lane';
+  import { withProject, type Project } from '@/entities/project';
   import { assignToEpic, removeFromEpic } from '@/features/assign-to-epic';
   import { closeEpic, reopenEpic } from '@/features/close-epic';
   import { createEpic } from '@/features/create-epic';
   import { setEpic, type EpicEdit } from '@/features/edit-epic';
-  import { FilterBar, choices, epicPasses, fromQuery, matches, narrows, toQuery, wantsFiled } from '@/features/filter-tickets';
+  import { FilterBar, choices, epicPasses, fromQuery, matches, narrows, openOnly, toQuery, wantsFiled } from '@/features/filter-tickets';
+  import { NewTicketForm } from '@/features/write-ticket';
+  import { Board } from '@/widgets/board';
   import { EpicList } from '@/widgets/epic-list';
   import { UnassignedList } from '@/widgets/unassigned-list';
   import { SyncStatus } from '@/widgets/sync-status';
   import { TicketDetails } from '@/widgets/ticket-details';
+  import * as Dialog from '@/shared/ui/dialog';
+  import * as Tabs from '@/shared/ui/tabs';
   import { clock } from '@/shared/lib';
+  import { tabOf, TABS } from '../model/tab';
+
+  let { project, board = $bindable(), boards = $bindable() }: {
+    project: Project;
+    // The board shown, '' for all of them.
+    board: string;
+    // The names to choose from, as last read here.
+    boards: string[];
+  } = $props();
 
   // The server fetches once a minute; the page rereads on the same beat, so
   // what a teammate changed shows up without a reload.
@@ -22,19 +37,31 @@
   // page whose command is gone says so before anybody drags onto it.
   const HEARTBEAT_MS = 10_000;
 
-  let epics = $state<Epic[]>([]);
-  let unassigned = $state<Ticket[]>([]);
+  let allEpics = $state<Epic[]>([]);
+  // The tickets of each tab, of every board, undefined until its first answer:
+  // until then the page does not say there are none.
+  let unassigned = $state<Ticket[]>();
+  let opens = $state.raw<OpenTickets>();
+  let known = $state.raw<ProjectBoard[]>([]);
+  let tab = $state(tabOf(location.hash));
   let sync = $state<SyncState>({});
   let error = $state('');
   // When the page last failed to reach the command; null while it answers.
   let lostSince = $state<string | null>(null);
   let opened = $state<TicketDetail | null>(null);
-  let dialog = $state<HTMLDialogElement>();
+  let isOpen = $state(false);
   // The filter starts from the address and is written back to it, so a link
   // opens the same list.
   let filter = $state(fromQuery(location.search));
 
-  const options = $derived(choices([...unassigned, ...epics.flatMap((e) => e.tickets)]));
+  // Of the board shown from here on. An epic belongs to the project: it stays,
+  // and its progress counts all of it; only its list is the board's.
+  const lanes = $derived(lanesOf(known, board));
+  $effect.pre(() => setLanes(lanes));
+  const tickets = $derived(onBoard(opens?.tickets ?? [], board));
+  const loose = $derived(onBoard(unassigned ?? [], board));
+  const epics = $derived(allEpics.map((e) => ({ ...e, tickets: onBoard(e.tickets, board) })));
+  const options = $derived(choices(tab === 'tickets' ? tickets : [...loose, ...epics.flatMap((e) => e.tickets)]));
   // The keys a ticket carries are those of every epic counting it, closed
   // ones too: the key asks what was done for a task, not what is open.
   const keysOf = $derived.by(() => {
@@ -51,7 +78,9 @@
     for (const e of epics) for (const x of e.external ?? []) if (!seen.has(x.key.toUpperCase())) seen.set(x.key.toUpperCase(), x.key);
     return [...seen.values()].sort((a, b) => a.localeCompare(b));
   });
-  const shown = $derived(unassigned.filter((t) => matches(t, filter, keysOf.get(t.id))));
+  const shown = $derived(loose.filter((t) => matches(t, filter, keysOf.get(t.id))));
+  const openFilter = $derived(openOnly(filter));
+  const shownOpen = $derived(tickets.filter((t) => matches(t, openFilter, keysOf.get(t.id))));
   // An epic none of whose tickets match has nothing to show while a filter
   // narrows the page; unfiltered, every epic stays, empty ones too. A key
   // filter shows the epics carrying the key, not every epic sharing a ticket
@@ -63,32 +92,38 @@
       .filter((e) => !narrows(filter) || e.tickets.length > 0),
   );
 
-  $effect(() => {
-    const q = toQuery(filter);
+  function writeAddress() {
+    const q = withProject(withBoard(toQuery(filter), board), project.key);
     if (q !== location.search) history.replaceState(null, '', location.pathname + q + location.hash);
-  });
+  }
+  $effect(writeAddress);
 
   // Whether the server is asked for the filed tickets as well. Derived, so
   // only a change of the answer reloads, not every chip.
   const filed = $derived(wantsFiled(filter));
 
-  // Loads at once, and again whenever that answer changes.
+  // Loads at once, and again whenever that answer or the tab changes.
   $effect(() => {
     void filed;
+    void tab;
     untrack(load);
   });
 
-  // Loads overlap — the place filter, the minute's reload, a drop — and they need
+  // Loads overlap — the place filter, a tab, the minute's reload, a drop — and they need
   // not answer in order. Only the one started last may write the page, or a
   // slow answer to the filter's old places would put it back.
   let loads = 0;
   async function load() {
     const n = ++loads;
     try {
-      const answers = await Promise.all([fetchEpics(), fetchUnassigned(filed), fetchSync(), fetchLanes()]);
+      // The epics on both tabs: the key filter reads them.
+      const answers = await Promise.all([fetchEpics(), tab === 'tickets' ? fetchTickets() : fetchUnassigned(filed), fetchSync(), fetchBoards()]);
       if (n !== loads) return;
-      [epics, unassigned, sync] = answers;
-      setLanes(answers[3]);
+      [allEpics, , sync, known] = answers;
+      if ('problems' in answers[1]) opens = answers[1];
+      else unassigned = answers[1];
+      boards = known.map((b) => b.name);
+      board = settled(board, boards);
       error = '';
     } catch (e) {
       if (n === loads) error = (e as Error).message;
@@ -126,7 +161,7 @@
   async function open(id: string) {
     try {
       opened = await fetchTicket(id);
-      dialog?.showModal();
+      isOpen = true;
     } catch (e) {
       error = (e as Error).message;
     }
@@ -157,28 +192,50 @@
   onMount(() => {
     const t = setInterval(load, REFRESH_MS);
     const h = setInterval(heartbeat, HEARTBEAT_MS);
+    // Back may lead to an entry from before the filter: the filter stays, so
+    // the address has to say it there too.
+    // popstate: where the filter differs as well, no hashchange comes.
+    const go = () => { tab = tabOf(location.hash); writeAddress(); };
+    addEventListener('popstate', go);
     return () => {
       clearInterval(t);
       clearInterval(h);
+      removeEventListener('popstate', go);
     };
   });
 </script>
 
-<header class="top">
-  <h1>jaira</h1>
+<h1 class="sr-only">Board</h1>
+<!-- The tab stands in the address: Back leaves it, a link opens it. -->
+<Tabs.Root bind:value={() => tab, (v) => (location.hash = v)} class="min-w-0 flex-1 gap-0" data-fill={tab === 'tickets' ? '' : undefined}>
+<header class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+  <Tabs.List aria-label="Views" class="max-md:w-full">
+    {#each TABS as t (t.tab)}<Tabs.Trigger value={t.tab} class="md:px-3">{t.label}</Tabs.Trigger>{/each}
+  </Tabs.List>
   <SyncStatus {sync} />
 </header>
 {#if lostSince}
-  <p class="lost" role="alert">
+  <p class="border-destructive text-destructive mt-4 rounded-lg border px-3 py-2" role="alert">
     jaira web has not answered since {clock(lostSince)} — is the command still running? What you see may be out of date; retrying every {HEARTBEAT_MS / 1000} s.
   </p>
 {/if}
-<FilterBar bind:filter lanes={options.lanes} tags={options.tags} people={options.people} keys={keyOptions} />
-{#if error}<p class="error" role="alert">{error}</p>{/if}
-<main>
+{#if tab !== 'new'}<FilterBar bind:filter lanes={options.lanes} tags={options.tags} people={options.people} keys={keyOptions} isOpenOnly={tab === 'tickets'} />{/if}
+{#if error}<p class="text-destructive mt-3" role="alert">{error}</p>{/if}
+<Tabs.Content tabindex={-1} value="tickets" class="mt-4 flex min-w-0 flex-col gap-2 text-[length:inherit]">
+  {#if opens?.problems.length}
+    <details class="text-destructive text-sm"><summary>Problems with ticket files: {opens.problems.length}. The list may be short.</summary>
+      <ul>{#each opens.problems as p, i (i)}<li>{p}</li>{/each}</ul></details>
+  {/if}
+  {#if shownOpen.length > 0}
+    {#key board}<Board project={project.key} {lanes} tickets={shownOpen} filter={narrows(openFilter) ? toQuery(openFilter) : ''} onopen={open} />{/key}
+  {:else}
+    <p class="text-muted-foreground">{!opens ? (error ? '' : 'Loading…') : narrows(openFilter) ? 'No open ticket matches the filter.' : opens.problems.length ? 'No open ticket could be read.' : board ? 'No open ticket on this board.' : 'No open ticket.'}</p>
+  {/if}
+</Tabs.Content>
+<Tabs.Content tabindex={-1} value="epics" class="mx-auto mt-5 grid w-full max-w-7xl gap-6 text-[length:inherit] lg:grid-cols-2">
   <UnassignedList
     tickets={shown}
-    empty={narrows(filter) ? 'No ticket in no epic matches the filter.' : 'Every open ticket belongs to an epic.'}
+    empty={!unassigned ? (error ? '' : 'Loading…') : narrows(filter) ? 'No ticket in no epic matches the filter.' : board ? 'Every open ticket on this board belongs to an epic.' : 'Every open ticket belongs to an epic.'}
     onopen={open}
     onremove={(epic, id) => change(() => removeFromEpic(epic, id))}
   />
@@ -193,35 +250,16 @@
     onreopen={(epic) => change(() => reopenEpic(epic))}
     onremove={(epic, id) => change(() => removeFromEpic(epic, id))}
   />
-</main>
+</Tabs.Content>
+<Tabs.Content tabindex={-1} value="new" class="mt-5 w-full max-w-3xl text-[length:inherit]">
+  <NewTicketForm {board} isShown={tab === 'new'} oncreated={load} onopen={open} />
+</Tabs.Content>
+</Tabs.Root>
 
-<dialog bind:this={dialog} onclose={() => (opened = null)}>
+<Dialog.Root bind:open={isOpen}>
   {#if opened}
-    <TicketDetails ticket={opened} onclose={() => dialog?.close()} />
+    <Dialog.Content showCloseButton={false} class="grid-cols-1 pt-0 sm:max-w-3xl">
+      {#key opened}<TicketDetails ticket={opened} onclose={() => (isOpen = false)} onchanged={load} />{/key}
+    </Dialog.Content>
   {/if}
-</dialog>
-
-<style>
-  .top { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
-  h1 { margin: 0; font-size: 1.25rem; }
-  main { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-top: 1rem; }
-  @media (max-width: 720px) { main { grid-template-columns: 1fr; } }
-  .error { color: var(--error); }
-  .lost {
-    margin: 1rem 0 0;
-    padding: 0.6rem 0.9rem;
-    color: var(--error);
-    border: 1px solid var(--error);
-    border-radius: 8px;
-  }
-  dialog {
-    width: min(48rem, calc(100vw - 2rem));
-    max-height: calc(100vh - 4rem);
-    padding: 1rem 1.25rem;
-    color: inherit;
-    background: var(--panel);
-    border: 1px solid var(--line);
-    border-radius: 10px;
-  }
-  dialog::backdrop { background: rgb(0 0 0 / 0.4); }
-</style>
+</Dialog.Root>

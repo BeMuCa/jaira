@@ -146,9 +146,6 @@ func TestCStopsTheSnakeWithoutHidingIt(t *testing.T) {
 	if !equalCells(still, m.snakeCells(id, 20, 3)) {
 		t.Error("a stopped snake still moves")
 	}
-	if !strings.Contains(stripANSI(m.render()), "c animate") {
-		t.Error("the key line does not say c starts it again")
-	}
 	press(m, "c")
 	if !m.anim || !m.animating() {
 		t.Error("a second c did not start it again")

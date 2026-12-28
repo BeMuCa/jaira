@@ -36,16 +36,16 @@ func TestSettleRoutesDoorwayThenCap(t *testing.T) {
 	}
 
 	// A nil lane settles nothing.
-	if out, filed, err := Settle(s, nil, "x-20260905", "", nil); out != nil || filed || err != nil {
+	if out, _, filed, err := Settle(s, nil, "x-20260905", "", nil); out != nil || filed || err != nil {
 		t.Errorf("Settle(nil) = %v, %v, %v; want silence", out, filed, err)
 	}
 	// A plain lane settles nothing.
-	if out, filed, err := Settle(s, &Lane{ID: "closed"}, "x-20260905", "", nil); out != nil || filed || err != nil {
+	if out, _, filed, err := Settle(s, &Lane{ID: "closed"}, "x-20260905", "", nil); out != nil || filed || err != nil {
 		t.Errorf("Settle(plain) = %v, %v, %v; want silence", out, filed, err)
 	}
 	// A cap trims the overflow, pinning the just-moved ticket.
 	capped := &Lane{ID: "closed", Holds: 2}
-	out, filed, err := Settle(s, capped, "x-20260905", ids[0], nil)
+	out, _, filed, err := Settle(s, capped, "x-20260905", ids[0], nil)
 	if err != nil || filed {
 		t.Fatalf("cap settle: %v, filed=%v", err, filed)
 	}
@@ -54,7 +54,7 @@ func TestSettleRoutesDoorwayThenCap(t *testing.T) {
 	}
 	// A doorway files everything that is left, and wins over a cap.
 	door := &Lane{ID: "closed", LogbookOnEntry: true, Holds: 2}
-	out, filed, err = Settle(s, door, "x-20260905", "", nil)
+	out, _, filed, err = Settle(s, door, "x-20260905", "", nil)
 	if err != nil || !filed {
 		t.Fatalf("doorway settle: %v, filed=%v", err, filed)
 	}

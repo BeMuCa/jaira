@@ -1,0 +1,3 @@
+- Press Reports in the cockpit's Overview to find the workers' reports again at any time: a list of the tickets that have some, one ticket's reports or all of them, newest first, the ones nobody had read marked `new`.
+- Press Translate in the Reports window to read the reports in the `language` set in `~/.jaira/settings.json` (none set: no button); it asks Haiku only when you press it, once per report (a project keeps the latest 500,000 characters of translations; one dropped for a newer one is asked for again), and Original brings the original back.
+- Look for `<n> waiting for <teammate>` in the Overview's Queue tab, no longer in the band above the prompt; the band is lower now, without blank lines and without the heading `Waiting for you`.

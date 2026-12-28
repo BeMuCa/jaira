@@ -1,4 +1,9 @@
 <script lang="ts">
+  import { Button } from '@/shared/ui/button';
+  import * as Card from '@/shared/ui/card';
+  import { Input } from '@/shared/ui/input';
+  import { Textarea } from '@/shared/ui/textarea';
+
   let { oncreate }: {
     // Resolves when the epic is written; throws with the server's message.
     oncreate: (name: string, title: string, description: string) => Promise<void>;
@@ -27,26 +32,16 @@
 </script>
 
 {#if !open}
-  <button class="new" onclick={() => (open = true)}>+ New epic</button>
+  <Button variant="outline" class="justify-self-start" onclick={() => (open = true)}>+ New epic</Button>
 {:else}
-  <form onsubmit={submit}>
-    <label>Name <input bind:value={name} required placeholder="pay-later" /></label>
-    <label>Title <input bind:value={title} placeholder="what a person reads" /></label>
-    <label>Description <textarea bind:value={description} rows="2" placeholder="what the feature is for"></textarea></label>
-    {#if error}<p class="error" role="alert">{error}</p>{/if}
-    <div class="actions">
-      <button type="submit" disabled={busy}>Create</button>
-      <button type="button" onclick={() => (open = false)}>Cancel</button>
+  <Card.Root size="sm"><form class="grid gap-3 px-(--card-spacing)" onsubmit={submit}>
+    <label class="text-muted-foreground grid gap-1 text-sm">Name <Input class="text-foreground" bind:value={name} required placeholder="pay-later" /></label>
+    <label class="text-muted-foreground grid gap-1 text-sm">Title <Input class="text-foreground" bind:value={title} placeholder="what a person reads" /></label>
+    <label class="text-muted-foreground grid gap-1 text-sm">Description <Textarea class="text-foreground" bind:value={description} rows={2} placeholder="what the feature is for" /></label>
+    {#if error}<p class="text-destructive" role="alert">{error}</p>{/if}
+    <div class="flex gap-2">
+      <Button type="submit" disabled={busy}>Create</Button>
+      <Button variant="outline" onclick={() => (open = false)}>Cancel</Button>
     </div>
-  </form>
+  </form></Card.Root>
 {/if}
-
-<style>
-  form { display: grid; gap: 0.4rem; padding: 0.75rem; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
-  label { display: grid; gap: 0.15rem; font-size: 0.85rem; color: var(--muted); }
-  input, textarea { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 4px; padding: 0.3rem; }
-  .actions { display: flex; gap: 0.5rem; }
-  button { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 4px; padding: 0.25rem 0.75rem; cursor: pointer; }
-  .new { justify-self: start; }
-  .error { margin: 0; color: var(--error); }
-</style>

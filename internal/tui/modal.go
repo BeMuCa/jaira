@@ -43,38 +43,73 @@ func (m *Model) modalOver(content string, under mode) string {
 	if m.width <= 0 || m.height <= 0 {
 		return behind
 	}
-	// Leave a margin so the board is visible around all four sides — that
+	if m.mode == modeComms && under == m.returnTo {
+		// Comms keeps one size: the box does not follow its content.
+		return boxOver(behind, content, m.width, m.height, m.commsWidth(), m.modalHeight(), true)
+	}
+	return overBox(behind, content, m.width, m.height)
+}
+
+// overBox draws content in the modal frame centred over behind, a view already
+// laid out for width x height. The launcher's release notes use it as well as
+// the board's modals, so both sit on what is under them the same way.
+func overBox(behind, content string, width, height int) string {
+	// Leave a margin so the view is visible around all four sides — that
 	// margin is what says "this is on top of something", not "this is the
 	// screen now".
-	maxW := max(20, m.width-8)
-	maxH := m.modalHeight()
+	return boxOver(behind, content, width, height, max(20, width-8), modalHeightOf(height), false)
+}
+
+// boxOver is overBox with the box's size given: at most maxW x maxH, or
+// exactly that when fixed.
+func boxOver(behind, content string, width, height, maxW, maxH int, fixed bool) string {
 	// The trailing newline every view ends with counts as a line once the
 	// content is split, and one line over the budget is what the clip then
 	// eats — the hint line at the bottom, which is the one part of a window
 	// a reader cannot work without.
-	box := styModal.MaxWidth(maxW).Render(clipHeight(strings.TrimRight(content, "\n"), maxH-2))
+	st := styModal.MaxWidth(maxW)
+	if fixed {
+		st = styModal.Width(maxW).Height(maxH)
+	}
+	box := st.Render(clipHeight(strings.TrimRight(content, "\n"), maxH-2))
 
-	x := max(0, (m.width-lipgloss.Width(box))/2)
-	y := max(0, (m.height-lipgloss.Height(box))/2)
+	x := max(0, (width-lipgloss.Width(box))/2)
+	y := max(0, (height-lipgloss.Height(box))/2)
 	// A Layer only carries its position for a Compositor to read; drawing one
 	// straight onto a Canvas ignores x and y and lands everything at the
 	// origin, which renders as the box alone on an empty screen.
-	return lipgloss.NewCanvas(m.width, m.height).Compose(
+	return lipgloss.NewCanvas(width, height).Compose(
 		lipgloss.NewCompositor(
-			lipgloss.NewLayer(fitCanvas(behind, m.width, m.height)),
+			lipgloss.NewLayer(fitCanvas(behind, width, height)),
 			lipgloss.NewLayer(box).X(x).Y(y).Z(1),
 		),
 	).Render()
 }
 
-// modalHeight is how tall the box may be, and modalContent how many lines
-// fit inside its border. A window that budgets its own lines has to ask
-// here rather than repeat the arithmetic: three rounds of review found the
-// same defect, each time because the lines were counted in one place and
-// spent in another.
-func (m *Model) modalHeight() int { return max(6, m.height-6) }
+// modalHeightOf is how tall the box may be in a window of the given height,
+// and modalContentOf how many lines fit inside its border. A window that
+// budgets its own lines has to ask here rather than repeat the arithmetic:
+// three rounds of review found the same defect, each time because the lines
+// were counted in one place and spent in another.
+func modalHeightOf(height int) int { return max(6, height-6) }
 
-// modalContent is modalHeight less the two border lines.
+// modalHeight is modalHeightOf for the board's window; Comms is taller.
+func (m *Model) modalHeight() int {
+	if m.mode == modeComms {
+		return max(6, min(m.height, m.height*9/10))
+	}
+	return modalHeightOf(m.height)
+}
+
+// commsWidth is the fixed outer width of the Comms box, about nine tenths of
+// the terminal, and commsInner the text width inside its border and padding.
+func (m *Model) commsWidth() int { return max(20, min(m.width, m.width*9/10)) }
+func (m *Model) commsInner() int { return max(16, m.commsWidth()-4) }
+
+// modalContentOf is modalHeightOf less the two border lines.
+func modalContentOf(height int) int { return modalHeightOf(height) - 2 }
+
+// modalContent is modalHeight less the two border lines, for the board's window.
 func (m *Model) modalContent() int { return m.modalHeight() - 2 }
 
 // underlying renders the view a modal sits on, so closing the modal changes

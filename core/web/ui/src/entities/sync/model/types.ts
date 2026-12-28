@@ -4,4 +4,6 @@ export interface SyncState {
   fetch_error?: string;
   last_push?: string;
   push_error?: string;
+  // Writes somebody else beat, a line each with what to do.
+  refused?: string[];
 }

@@ -8,6 +8,7 @@
 package move
 
 import (
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -79,8 +80,10 @@ type Result struct {
 	Claimed  bool
 	// The lane's settle, straight from lane.Settle: what left for the
 	// logbook, whether the doorway (true) or the cap ran, the cap's size for
-	// the caller's wording, and the never-silent partial error.
+	// the caller's wording, what it kept on purpose, and the never-silent
+	// partial error.
 	Trimmed   []ticket.Trimmed
+	Kept      []string
 	Filed     bool
 	Holds     int
 	SettleErr error
@@ -161,6 +164,7 @@ func Move(s *ticket.Store, env gate.Env, id string, req Request) (*Result, error
 
 	from := t.Status
 	var fresh []ticket.Handover
+	note := strings.TrimSpace(req.Note)
 	t, err = s.Mutate(t.ID, func(t *ticket.Ticket) error {
 		if len(derived) > 0 {
 			merged := ticket.MergeCommits(derived, t.Commits)
@@ -179,10 +183,24 @@ func Move(s *ticket.Store, env gate.Env, id string, req Request) (*Result, error
 			return err
 		}
 		if env.Lanes.SendsBack(t.Status, req.To) {
-			if err := t.Doc().SetRaw(ticket.FieldRound, strconv.Itoa(ticket.CurrentRound(t)+1)); err != nil {
+			// Asked in the round that ends here, before the count goes on.
+			lacks := lacksGivenBack(t, env.Lanes)
+			// On the struct too: what this move writes below belongs to the new
+			// round.
+			t.Round = ticket.CurrentRound(t) + 1
+			if err := t.Doc().SetRaw(ticket.FieldRound, strconv.Itoa(t.Round)); err != nil {
 				return err
 			}
-			if err := recordBack(t, env.Lanes, t.Status, req.Interactive || req.ByPerson); err != nil {
+			byPerson := req.Interactive || req.ByPerson
+			if err := recordBack(t, env.Lanes, t.Status, byPerson); err != nil {
+				return err
+			}
+			if note == "" && byPerson && lacks {
+				note = "Given back from " + t.Status + noReason
+			}
+		}
+		if parksFrom(env.Lanes, t.Status, req.To) {
+			if err := t.Doc().SetScalar(ticket.FieldParkedFrom, t.Status); err != nil {
 				return err
 			}
 		}
@@ -196,7 +214,10 @@ func Move(s *ticket.Store, env gate.Env, id string, req Request) (*Result, error
 			}
 			fresh = hs
 		}
-		if note := strings.TrimSpace(req.Note); note != "" {
+		if err := recordEntry(t, env.Lanes, req.To); err != nil {
+			return err
+		}
+		if note != "" {
 			if err := ticket.AppendNote(t.Doc(), note, time.Now(), req.Actor); err != nil {
 				return err
 			}
@@ -213,7 +234,7 @@ func Move(s *ticket.Store, env gate.Env, id string, req Request) (*Result, error
 	}
 	if l, ok := env.Lanes.Get(req.To); ok {
 		res.Holds = l.Holds
-		res.Trimmed, res.Filed, res.SettleErr = lane.Settle(s, l, req.Folder, t.ID, req.Prepare)
+		res.Trimmed, res.Kept, res.Filed, res.SettleErr = lane.Settle(s, l, req.Folder, t.ID, req.Prepare)
 	}
 	if Moved != nil {
 		Moved(s, t, from, env.Lanes)
@@ -275,6 +296,65 @@ func recordBack(t *ticket.Ticket, lanes *lane.Set, from string, byPerson bool) e
 	return d.SetRaw(ticket.FieldBackCount, strconv.Itoa(n))
 }
 
+// lacksGivenBack reports a ticket a person takes back out of a lane only a
+// person may leave, with no note of this return yet. How often a ticket was
+// given back is read off those notes (turnOf in the cockpit's board.ts): the
+// cockpit and jaira-role-signoff write theirs, a bare 'jaira move' typed at a
+// terminal writes none, and that return would not count.
+func lacksGivenBack(t *ticket.Ticket, lanes *lane.Set) bool {
+	if l, ok := lanes.Get(t.Status); !ok || !l.RequiresHumanExit {
+		return false
+	}
+	notes := ticket.Notes(t.Doc().Body())
+	if before, ok := atEntry(t); ok {
+		return givenBack(notes, t.Status) <= before
+	}
+	// A jaira from before the field moved it in: only the newest note can
+	// tell, and one a bare move wrote belongs to that move.
+	if len(notes) == 0 {
+		return true
+	}
+	last := notes[len(notes)-1:]
+	return givenBack(last, t.Status) == 0 || strings.HasSuffix(strings.TrimSpace(last[0].Text), noReason)
+}
+
+// givenBack counts the notes of a return out of the lane from, by the same
+// reading as PERSON_BACK in board.ts: whatever follows the lane's whole name.
+func givenBack(notes []ticket.Note, from string) int {
+	n := 0
+	for _, note := range notes {
+		rest, ok := strings.CutPrefix(strings.TrimSpace(note.Text), "Given back from "+from)
+		if ok && (rest == "" || strings.ContainsAny(rest[:1], " \t\r\n:(),")) {
+			n++
+		}
+	}
+	return n
+}
+
+const entryFormat = "%d before round %d"
+
+// atEntry is what givenBack was when the ticket came into its lane; false
+// where no move wrote it for the round the ticket is in.
+func atEntry(t *ticket.Ticket) (int, bool) {
+	raw, _, _ := t.Doc().Scalar(ticket.FieldGivenBack)
+	var n, round int
+	if _, err := fmt.Sscanf(raw, entryFormat, &n, &round); err != nil {
+		return 0, false
+	}
+	return n, round == ticket.CurrentRound(t)
+}
+
+// recordEntry keeps atEntry for a ticket that comes into the lane to.
+func recordEntry(t *ticket.Ticket, lanes *lane.Set, to string) error {
+	if l, ok := lanes.Get(to); !ok || !l.RequiresHumanExit {
+		return nil
+	}
+	n := givenBack(ticket.Notes(t.Doc().Body()), to)
+	return t.Doc().SetScalar(ticket.FieldGivenBack, fmt.Sprintf(entryFormat, n, ticket.CurrentRound(t)))
+}
+
+const noReason = ": no reason was typed"
+
 // recordApproval keeps the ticket's approved list in step with the move,
 // written by the move itself so every path - the board, the cockpit's Accept,
 // a person's --force at a terminal - records it the same way, and no 'jaira
@@ -330,4 +410,16 @@ func approvalRead(lanes *lane.Set, id string) bool {
 // through, or one only a person may leave or enter with a question.
 func isPersons(l *lane.Lane) bool {
 	return !l.Agentic || l.RequiresHumanExit || l.RequiresQuestion
+}
+
+// parksFrom reports a move from a working lane into a parking lane, the one
+// that records where the ticket left from. A move between two parking lanes
+// keeps the lane recorded first.
+func parksFrom(lanes *lane.Set, from, to string) bool {
+	t, ok := lanes.Get(to)
+	if !ok || !t.RequiresBlockedReason {
+		return false
+	}
+	f, ok := lanes.Get(from)
+	return ok && !f.RequiresBlockedReason
 }
