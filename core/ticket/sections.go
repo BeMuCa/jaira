@@ -111,8 +111,14 @@ func scanSections(lines []string) []sectionLine {
 			item = indent
 		}
 		level := len(trimmed) - len(strings.TrimLeft(trimmed, "#"))
+		glued := ok && level < len(trimmed) && trimmed[level] != ' ' && trimmed[level] != '\t'
 		isHeading := ok
 		switch {
+		case glued && !quoted && in != 0 && !stack[len(stack)-1].title:
+			// "##Progress" is no heading and ends nothing. It only opens Plan or
+			// Definition of Done below Options or After done, or their boxes would be
+			// missed by the move into the last lane, and After done below Options.
+			isHeading = in&held == 0 && named&(held|gates) != 0
 		case quoted && in == 0:
 			isHeading = ok && named&gates != 0
 		case quoted:

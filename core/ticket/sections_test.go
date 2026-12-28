@@ -33,7 +33,7 @@ var sectionBodies = map[string]struct {
 	"crlf":                                         {"## Definition of Done\r\n\r\n- [ ] a\r\n## Plan\r\n- [ ] b\r\n", [4]string{"a", "b"}},
 	"german":                                       {"## Akzeptanzkriterien\n- [ ] a\n## Vorgehen\n- [ ] b\n## Optionen\n- [x] c\n## Nach der Abnahme\n- [ ] d\n", [4]string{"a", "b", "c", "d"}},
 	"implementation plan":                          {"## Definition of Done\n- [ ] a\n## Implementation plan\n- [ ] b\n## Progress\n", [4]string{"a", "b"}},
-	"glued definition of done":                     {"#Definition of Done\n- [ ] a\n#After done\n- [ ] b\n", [4]string{"a", "", "", "b"}},
+	"glued definition of done":                     {"#Definition of Done\n- [ ] a\n#After done\n- [ ] b\n", [4]string{"a b"}},
 	"title with plan":                              {"# Explain the plan\n\n## Definition of Done (extended)\n- [ ] a\n", [4]string{"a"}},
 	"title with steps":                             {"# Fix the steps\n\n## Definition of Done, agreed\n- [ ] a\n## Backend\n- [ ] no\n", [4]string{"a"}},
 	"title with nach der Abnahme":                  {"# Aufraeumen nach der Abnahme\n\n## Definition of Done (extended)\n- [ ] a\n", [4]string{"a"}},
@@ -46,7 +46,7 @@ var sectionBodies = map[string]struct {
 	"unclosed fence":                               {"## Plan\n- [ ] a\n```\n## Definition of Done\n- [ ] b\n", [4]string{"b", "a"}},
 	"stray fence before a fenced block":            {"## Plan\n```\n## Definition of Done\n- [ ] a\n## Progress\n```\ncode\n```\n", [4]string{"a"}},
 	"inline backticks are no opening fence":        {"## Plan\n``` x ``` y\n## Options\n- [ ] a\n```\n", [4]string{"", "", "a"}},
-	"glued done with a colon":                      {"##Definition of Done:\n- [ ] a\n##After done:\n- [ ] b\n", [4]string{"a", "", "", "b"}},
+	"glued done with a colon":                      {"##Definition of Done:\n- [ ] a\n##After done:\n- [ ] b\n", [4]string{"a b"}},
 	"glued done extended":                          {"#Definition of Done (extended)\n- [ ] a\n", [4]string{"a"}},
 	"glued german with a colon":                    {"##Akzeptanzkriterien:\n- [ ] a\n", [4]string{"a"}},
 	"notes subheading inside done":                 {"## Definition of Done\n- [ ] a\n### Notes\n- [ ] b\n### Progress\n- [ ] c\n", [4]string{"a b c"}},
@@ -56,9 +56,9 @@ var sectionBodies = map[string]struct {
 	"fence in a numbered item":                     {"## Definition of Done\n1. ```\n   # comment\n   ```\n- [ ] a\n", [4]string{"a"}},
 	"second level-one heading is no title":         {"# Title\n# Definition of Done (extended)\n- [ ] a\n## Backend\n- [ ] b\n", [4]string{"a b"}},
 	"glued plan below the notes":                   {"## Notes\n##Plan\n- [ ] a\n## Definition of Done\n- [ ] b\n", [4]string{"b", "a"}},
-	"glued options below done":                     {"## Definition of Done\n- [ ] a\n##Options\n- [ ] o\n", [4]string{"a", "", "o"}},
-	"glued steps below done":                       {"## Definition of Done\n- [ ] a\n##Steps\n- [ ] b\n", [4]string{"a", "b"}},
-	"glued progress ends the section":              {"## Definition of Done\n- [ ] a\n##Progress\n  proof: not a\n- [ ] b\n", [4]string{"a"}},
+	"glued options below done":                     {"## Definition of Done\n- [ ] a\n##Options\n- [ ] o\n", [4]string{"a o"}},
+	"glued steps below done":                       {"## Definition of Done\n- [ ] a\n##Steps\n- [ ] b\n", [4]string{"a b"}},
+	"glued progress ends nothing":                  {"## Definition of Done\n- [ ] a\n##Progress\n  proof: not a\n- [ ] b\n", [4]string{"a b"}},
 	"glued plan at level three in done":            {"## Definition of Done\n- [ ] a\n###Plan\n- [ ] b\n", [4]string{"a b"}},
 	"glued plan with a colon is text":              {"## Definition of Done\n- [ ] a\n##Plan:\n- [ ] b\n", [4]string{"a b"}},
 	"one glued sign is text":                       {"## Definition of Done\n- [ ] a\n#Plan\n#Options\n- [ ] b\n", [4]string{"a b"}},
@@ -88,6 +88,11 @@ var sectionBodies = map[string]struct {
 	"comment closed in a later section":            {"## Options\n- [x] o\n<!-- todo\n## Plan\n- [ ] p\n<!-- steps -->\n", [4]string{"", "p", "o"}},
 	"glued name in a fence":                        {"## Definition of Done\n- [x] a\n```sh\n##notes\n##options\n```\n- [ ] b\n<!--\n##plan\n-->\n- [ ] c\n", [4]string{"a b c"}},
 	"longer names in a stray fence":                {"## Options\n- [x] o\n```\n## Implementation plan\n- [ ] p\n## Options\n```\n## Definition of Done (must)\n- [ ] a\n```sh\nx\n```\n", [4]string{"a", "p", "o"}},
+	"glued names below done":                       {"## Definition of Done\n- [x] a\n##Progress\n##Options\n##Notes\n#after done\n##After done\n- [ ] b\n", [4]string{"a b"}},
+	"glued names below the plan":                   {"## Plan\n- [x] a\n##Progress\n#Definition of Done\n- [ ] b\n", [4]string{"", "a b"}},
+	"glued names below options":                    {"## Options\n- [x] o\n##Notes\n- [x] q\n##Plan\n- [ ] p\n", [4]string{"", "p", "o q"}},
+	"glued done below after done":                  {"## After done\n- [ ] x\n##Definition of Done\n- [ ] a\n", [4]string{"a", "", "", "x"}},
+	"glued done below a title with plan":           {"# Explain the plan\n##Definition of Done\n- [ ] a\n", [4]string{"a"}},
 	"level-one sections":                           {"# Definition of Done\n- [ ] a\n# After done\n- [ ] b\n", [4]string{"a", "", "", "b"}},
 	"proof below a remark":                         {"## Definition of Done\n- [ ] a\n  proof: x\n- [ ] b\nremark\nproof: no\n- [ ] c\n\nproof: no\n", [4]string{"a(x) b c"}},
 	"second proof":                                 {"## Definition of Done\n- [ ] a\n  proof: x\n  proof: y\n", [4]string{"a(x)"}},
@@ -128,7 +133,7 @@ func TestSectionsOfHeadings(t *testing.T) {
 func TestNoLineThatIsNoHeadingMovesABox(t *testing.T) {
 	secs := []Section{SectionDoD, SectionPlan, SectionOptions, SectionAfterDone}
 	texts := []string{"# install", "# plan: v0.7.0 build", "# next steps on the server", "# clean up after done",
-		"# see the options", "#12 see the plan", "#79 is the cause", "## more"}
+		"# see the options", "#12 see the plan", "#79 is the cause", "## more", "##Progress", "##Options", "##Notes", "#after done"}
 	blocks := map[string]string{
 		"fence": "```sh\n%s\n```\n", "tilde fence": "~~~\n%s\n~~~\n", "comment": "<!--\n%s\n-->\n",
 		"item text": "  %s\n", "tab in item": "\t%s\n", "indented code": "\nRun:\n\n    %s\n\n",
