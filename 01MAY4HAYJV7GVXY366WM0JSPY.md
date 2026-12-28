@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T10:53:28Z
-updated-at: 2026-12-28T11:52:23Z
+updated-at: 2026-12-28T11:52:26Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -67,3 +67,4 @@ review-gaps: "README names queues/ now, nothing pointed to it; removed before th
 - **2026-12-28 11:52 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-28 11:52 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-28 11:52 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 11:52 · Berk** — waiting: bug hunt (background agent) since 12:52
