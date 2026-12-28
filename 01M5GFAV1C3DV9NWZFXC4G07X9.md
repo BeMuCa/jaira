@@ -20,14 +20,14 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T05:34:05Z
+updated-at: 2026-12-28T05:34:08Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
 outcome-what: "Boards get a personal catalogue ~/.jaira/boards, boards create --lanes, publish/shared/adopt, and B in the lane settings opens a create form. Copies carry a board's new-tickets file, are written beside their place and swapped in whole, run under the store lock, refuse a lane that does not load and refuse symbolic links by path; the form is built from today's board and fits windows from 30x8 up."
 outcome-why: "Boards could only be made by hand in one repo; Berk wants them handled like lanes. The hunts and the review after the merge found ways to lose a board or half of one."
 outcome-resolves: "DoD 1-9, proofs on the items. Checked: concurrency, error paths, unusual input, permissions; tests named on the items."
-review-summary: "Boards now travel like lanes. 'jaira boards create' builds one from a type or from picked lanes (--lanes), the B form in the lane settings does the same, and each new board is also saved to the personal catalogue ~/.jaira/boards, where every repository can use it as a type. 'boards publish', 'boards shared' and 'boards adopt' pass a board between teammates. A board is written beside its place and moved in whole, so a failed write leaves the old one. New since the review at 673a2fcff: master was merged in, README lists the board commands, and one check (core/lane/links.go) refuses symbolic links by path. It covers everything a lane or board copy reads, and the directories a board is written into; it does not cover where a single lane is written. Reviewed: everything since 673a2fcff, and the definition of done as a whole."
+review-summary: "none"
 review-gaps: |-
   blocker: DoD 10 - copying a single lane does not refuse a link where it writes (core/lane/share.go:46-54 copyLane; Adopt:111-119 and RefreshDrift:180 write the same way, read only). Ran at e25234039, all exit 0: 'jaira lanes add script' with .jaira/lanes/script.md a dangling link creates the file outside the repository; the same with .jaira/lanes itself a link; 'jaira lanes publish review' with .jaira/shared/<you> a link writes outside; 'jaira lanes publish review --force' with review.md there a link overwrites the file behind it, its text is gone. Master does the same, but the item names lanes, the lane file and the lane directory, and is ticked. Fix: check the target directory with noLinkedDirs and the target file with Lstat before writing, with a test. If the item was meant only for what is read, a person should say so in its text; then this is an elsewhere for DD66WZ, which has it as a note but not in its definition of done
   note: edge: core/lane/links.go:16 noLinks looks at the file through the path as typed but at the directories through the cleaned path, so a '..' behind a link gets past it: 'jaira lanes adopt .jaira/shared/<link>/../review.md' exits 0 and copies a lane from outside into the catalogue. Ran. jaira never prints such a path. Fix: clean the path once, first
