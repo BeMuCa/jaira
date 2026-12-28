@@ -15,10 +15,13 @@ export class Refused extends HttpError {
   readonly kind?: string;
   // What became of the very same signed change, sent before: it went through.
   readonly made?: unknown;
-  constructor(message: string, kind?: string, status = 0, stale = false, made?: unknown) {
+  // What became of another change sent before under the same number.
+  readonly before?: unknown;
+  constructor(message: string, kind?: string, status = 0, stale = false, made?: unknown, before?: unknown) {
     super(message, status, stale);
     this.kind = kind;
     this.made = made;
+    this.before = before;
   }
 }
 
@@ -36,7 +39,7 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
     return {};
   });
   if (!res.ok) {
-    if (body.error !== undefined) throw new Refused(body.error, body.kind || undefined, res.status, body.stale === true, body.made);
+    if (body.error !== undefined) throw new Refused(body.error, body.kind || undefined, res.status, body.stale === true, body.made, body.before);
     throw new HttpError(`${res.status} ${res.statusText}`, res.status);
   }
   return body as T;

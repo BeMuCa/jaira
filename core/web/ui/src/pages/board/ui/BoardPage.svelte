@@ -7,6 +7,7 @@
   import { Board } from '@/widgets/board';
   import { canDrag, draggable, endDrag, move, openPicker, overlay, prune } from '@/features/move-ticket';
   import { FilterChips } from '@/features/filter-board';
+  import { isLocalHost } from '@/shared/lib/host';
   import { boardKey, closesPanel } from '@/shared/lib/keys';
   import Hollow from '@/shared/ui/Hollow.svelte';
 
@@ -26,7 +27,7 @@
     onopen: (id: string) => void;
     onboard: (name: string) => void;
     onfile: () => void; // File away was pressed on the last lane
-    onnew?: () => void; // Create ticket on the empty board; absent where nothing can be written
+    onnew: () => void; // Create ticket on the empty board
     onaction: (name: 'filter' | 'people' | 'milestone' | 'tags' | 'needs-me' | 'clear') => void;
   } = $props();
 
@@ -118,8 +119,8 @@
   <Board bind:this={board} data={shown} {repo} {cols} filter={show.needsMe ? `needs-me ${filter}` : filter} band={boardView.band} selected={ticket} {onopen} {onfile} lead={empty ? blank : none ? nomatch : undefined} />
 {/if}
 {#snippet blank()}
-  <Hollow title="No tickets on this board yet" action={onnew && 'Create ticket'} primary onact={onnew}>
-    {onnew ? 'Write the first one here, or describe an epic on the Epics page and an agent writes the tickets from it.' : 'This address only reads. Tickets are created where jaira web runs.'}
+  <Hollow title="No tickets on this board yet" action="Create ticket" primary onact={onnew}>
+    Write the first one here{isLocalHost() ? ', or describe an epic on the Epics page and an agent writes the tickets from it' : ''}.
   </Hollow>
 {/snippet}
 {#snippet nomatch()}

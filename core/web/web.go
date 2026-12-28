@@ -216,6 +216,8 @@ type Source interface {
 	// phone. was is who its page showed; somebody else by now is ErrConflict.
 	// A *RecordedError is no refusal (see Writer).
 	SetAssignee(ticketID, assignee, was string) error
+	// CreateTicket is Writer's, for a phone.
+	CreateTicket(in TicketInput) (id string, wrote Written, err error)
 }
 
 // Sync is what the page says about the last round trip to the remote.
