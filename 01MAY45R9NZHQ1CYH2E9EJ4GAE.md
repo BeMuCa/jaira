@@ -34,7 +34,7 @@ related:
   - 01M9DDKYDRX4GEBNNARDVB4JGA
 commits: []
 created-at: 2026-12-28T10:47:09Z
-updated-at: 2026-12-28T10:57:28Z
+updated-at: 2026-12-28T10:57:33Z
 claimed-by: NVV6MG-708462
 claimed-at: 2026-12-28T10:48:16Z
 updated-by: alex
@@ -49,7 +49,7 @@ updated-by: alex
 - [ ] Ein Befehl faehrt Aufgaben, Arme und Zahl der Laeufe; jeder Lauf hebt Prompt, jede Frage und Antwort, Modell-ID, Versionen, Verlauf und Diff auf
 - [ ] Bewertet wird nur das Ergebnis: Pruefungen am gebauten Programm, die kein Arm sieht und die an der angenommenen Loesung gruen und an der Basis rot sind; dazu ein blinder Richter fuer den Code, zweimal mit vertauschter Reihenfolge
 - [ ] Die Tabelle nennt je Arm: bestanden, Fehler schwer/mittel/leicht, Code-Note, Tokens getrennt nach neu, Cache geschrieben, Cache gelesen und Ausgabe, Kosten nach Preisliste mit Datum, Arbeitszeit ohne Wartezeit, Zahl der Rueckfragen und Anstoesse; Agenten eines Laufs zaehlen mit
-- [ ] Ein Lauf kann nichts nach aussen schreiben: keine Remotes, eigenes JAIRA_HOME, kein Push, keine Nachrichten an laufende Sessions; Test
+- [ ] Ein Lauf kann nichts nach aussen schreiben: kein Remote ausser dem lokalen origin im Ordner des Laufs, eigenes JAIRA_HOME, kein Push nach aussen, keine Nachrichten an laufende Sessions; Test
 - [ ] Der Probelauf ist gefahren: 8 Arme (Opus und Sonnet, je ohne alles, mit jaira, mit SDD, mit beiden) x 2 Aufgaben x 1 Lauf; Ergebnis und Grenzen stehen als Seite fuer Alex und als Notiz hier (decision Alex 2026-12-28)
 - [ ] docs/LANE-EVAL.md sagt, wie man ihn wiederholt
 - [ ] Alle Arme bekommen denselben Startprompt und dieselben Antworten; Arme und Modelle stehen in einer Konfiguration, ein weiteres Modell braucht keinen Code
