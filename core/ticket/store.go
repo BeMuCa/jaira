@@ -2410,6 +2410,9 @@ func WriteAtomic(path string, data []byte) error { return writeAtomic(path, data
 // between the write and the rename.
 func WriteAtomicPrivate(path string, data []byte) error { return writeAtomic(path, data, 0o600) }
 
+// WriteAtomicExecutable is WriteAtomic for a script.
+func WriteAtomicExecutable(path string, data []byte) error { return writeAtomic(path, data, 0o755) }
+
 func writeAtomic(path string, data []byte, mode os.FileMode) error {
 	// Follow a symlink to its target before writing. The tmp-file-plus-rename
 	// dance is what makes a write atomic, but rename replaces the link itself —

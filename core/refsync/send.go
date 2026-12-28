@@ -344,5 +344,5 @@ func (y *Syncer) isCopy(id, path string) bool {
 		return false
 	}
 	b, err := os.ReadFile(path)
-	return err == nil && (y.Repo.HadAt(l.Newest(), b) || y.Repo.HadAt(l.Newest(), toLF(b)))
+	return err == nil && y.hadText(id, b)
 }

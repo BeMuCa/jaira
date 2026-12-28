@@ -312,7 +312,7 @@ func (y *Syncer) Replacing(file *ticket.Ticket) (own bool, err error) {
 			return true, y.Box.ClearRefused(file.ID)
 		}
 	}
-	if own = !y.Repo.HadNewest(file.ID, have) && !y.Repo.HadNewest(file.ID, toLF(have)); own {
+	if own = !y.hadText(file.ID, have); own {
 		path, err := y.Box.Keep(file.ID, have)
 		if err != nil {
 			return false, err
@@ -2183,7 +2183,6 @@ func (y *Syncer) hadBefore(id string, file, ref []byte) bool {
 	if sameText(file, ref) {
 		return false
 	}
-	lf := toLF(file)
 	f, r := sha256.Sum256(file), sha256.Sum256(ref)
 	key := id + string(f[:]) + string(r[:])
 	y.hadMu.Lock()
@@ -2192,7 +2191,7 @@ func (y *Syncer) hadBefore(id string, file, ref []byte) bool {
 	if ok {
 		return v
 	}
-	v = y.Repo.HadNewest(id, file) || (len(lf) != len(file) && y.Repo.HadNewest(id, lf))
+	v = y.hadText(id, file)
 	if v {
 		// The history is the ref's as it is now, and another process may have
 		// sent this very file since ref was read: then it is what the ref
@@ -2211,6 +2210,12 @@ func (y *Syncer) hadBefore(id string, file, ref []byte) bool {
 }
 
 func toLF(b []byte) []byte { return bytes.ReplaceAll(b, []byte("\r\n"), []byte("\n")) }
+
+// hadText reports whether the ref has or had a file, line endings aside.
+func (y *Syncer) hadText(id string, file []byte) bool {
+	lf := toLF(file)
+	return y.Repo.HadNewest(id, file) || len(lf) != len(file) && y.Repo.HadNewest(id, lf)
+}
 
 // sameText reports whether two files differ in nothing but line endings.
 func sameText(a, b []byte) bool { return bytes.Equal(toLF(a), toLF(b)) }

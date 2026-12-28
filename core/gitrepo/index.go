@@ -55,6 +55,13 @@ func (r *Repo) Unstage(files []string) error {
 	return err
 }
 
+// Prefix is Dir as seen from the top of the working tree, with slashes: "sub/",
+// or "" for the top itself.
+func (r *Repo) Prefix() (string, error) {
+	out, err := r.run("rev-parse", "--show-prefix")
+	return strings.TrimRight(out, "\r\n"), err
+}
+
 // HooksDir is where git looks for this clone's hooks. own is false when
 // core.hooksPath points it somewhere else than into the clone's git directory: a
 // folder of the repository, or one that every repository of the machine shares.

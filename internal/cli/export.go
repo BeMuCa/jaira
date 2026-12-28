@@ -217,7 +217,7 @@ func hookScript(hook, exe, dir string) string {
 		"j=" + shQuote(filepath.ToSlash(exe)) + "\n" +
 		"[ -x \"$j\" ] || j=jaira\n" +
 		"command -v \"$j\" >/dev/null 2>&1 || exit 0\n" +
-		"\"$j\" -C " + shQuote("./"+filepath.ToSlash(dir)) + " export --hook " + hook + "\n" +
+		"\"$j\" -C " + shQuote("./"+dir) + " export --hook " + hook + "\n" +
 		"exit 0\n"
 }
 
@@ -241,17 +241,13 @@ func ensureCommitHooks(s *ticket.Store, errw io.Writer) {
 	if err != nil {
 		return
 	}
-	top, err := repo.Root()
-	if err != nil {
-		return
-	}
-	rel, err := filepath.Rel(realPath(top), s.RealRoot())
+	rel, err := repo.Prefix()
 	if err != nil {
 		return
 	}
 	at := ""
-	if rel != "." {
-		at = "-C " + shQuote("./"+filepath.ToSlash(rel)) + " "
+	if rel != "" {
+		at = "-C " + shQuote("./"+rel) + " "
 	}
 	var installed []string
 	for _, hook := range []string{hookPreCommit, hookPostCommit} {
@@ -268,7 +264,7 @@ func ensureCommitHooks(s *ticket.Store, errw io.Writer) {
 		case err == nil && string(have) == want:
 			continue
 		}
-		if werr := writeHook(path, want); werr != nil {
+		if werr := errors.Join(os.MkdirAll(dir, 0o755), ticket.WriteAtomicExecutable(path, []byte(want))); werr != nil {
 			fmt.Fprintf(errw, "jaira: warning: could not install the %s hook: %v\n", hook, werr)
 			continue
 		}
@@ -280,28 +276,4 @@ func ensureCommitHooks(s *ticket.Store, errw io.Writer) {
 		fmt.Fprintf(errw, "jaira: installed the %s hook in this clone: a commit that carries code carries its ticket file\n",
 			strings.Join(installed, " and "))
 	}
-}
-
-func realPath(p string) string {
-	if r, err := filepath.EvalSymlinks(p); err == nil {
-		return r
-	}
-	return p
-}
-
-// writeHook puts the script there in one step, so a commit never starts half a hook.
-func writeHook(path, script string) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return err
-	}
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".jaira-hook-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(tmp.Name())
-	_, err = tmp.WriteString(script)
-	if err := errors.Join(err, tmp.Close(), os.Chmod(tmp.Name(), 0o755)); err != nil {
-		return err
-	}
-	return os.Rename(tmp.Name(), path)
 }

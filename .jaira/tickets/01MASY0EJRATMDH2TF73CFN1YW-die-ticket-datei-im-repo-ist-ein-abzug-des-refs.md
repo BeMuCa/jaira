@@ -1,7 +1,7 @@
 ---
 id: 01MASY0EJRATMDH2TF73CFN1YW
 title: "Die Ticket-Datei im Repo ist ein Abzug des Refs: jaira schreibt sie beim Commit, die CI prueft sie"
-status: in-progress
+status: optimize
 ready: true
 creator: Sascha
 goal: "Commits und PRs zeigen das Ticket neben dem Code, ohne dass jemand die Datei pflegt oder sie vom Ref abweicht."
@@ -29,8 +29,9 @@ related:
 follows: 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits:
   - faf9694dce1e033fe2c515132f6419790308e119
+  - 2a3c70d7cd673a652e273745908a3298a4493aea
 created-at: 2026-12-26T19:42:26Z
-updated-at: 2026-12-28T05:05:00Z
+updated-at: 2026-12-28T05:05:15Z
 assignee: alex
 assigned-by: alex
 updated-by: alex
@@ -40,7 +41,7 @@ executed-by: opus-5-6 medium
 outcome-what: "Schreibbefehle schreiben das Ticket auf seinen Ref und lassen die Datei im Checkout liegen. Ein pre-commit- und ein post-commit-Hook, die claim, pull, take und share je Klon einrichten, legen die Ticket-Datei im Stand des Refs in jeden Commit mit Code; 'jaira export <id>' tut es von Hand. logbook, archive und reject schreiben aus dem Ref. Die CI (scripts/check-ticket-refs.sh) lehnt eine Ticket-Datei ab, die nie ein Stand ihres Refs war."
 outcome-why: "Datei und Ref waren zwei Stellen fuer dasselbe Ticket und liefen auseinander; jemand musste die Datei pflegen und mitcommitten. Jetzt gibt es eine Stelle, und die Datei ist ein Abzug davon."
 outcome-resolves: "Ein PR zeigt das Ticket neben dem Code, ohne dass jemand die Datei anfasst, und git status bleibt nach jaira-Befehlen sauber."
-review-summary: "internal/cli/export.go:115 ticketsOfCommit takes every staged ticket file, also while a merge is committed (MERGE_HEAD): the files master brings are rewritten to their newest ref state and land in this branch's diff - during a merge take only the ticket the branch is named after; internal/cli/export.go ensureCommitHooks tells to add 'jaira export --hook pre-commit' to a foreign hook: under husky (sh -e) or without jaira on a teammate's machine it stops the commit, and a board in a subdirectory is not found - print 'jaira [-C ./dir] export --hook pre-commit || true'; scripts/check-ticket-refs.sh says only 'edited' for a state that was committed offline and never sent - name that case in the message"
+review-summary: "none"
 round: 2
 back-from: critique
 back-by: lane
@@ -94,3 +95,6 @@ back-count: 1
 - **2026-12-28 05:02 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-28 05:03 · alex** — critique (Runde 1), 3 Funde: (1) beim Commit eines Merges mit Konflikt nahm der Hook alle Ticket-Dateien aus master mit und hob sie auf ihren neuesten Stand - fremde Tickets im Diff des Branches; nur noch das Ticket des Branches. (2) Die Zeile fuer einen fremden Hook hielt unter husky oder ohne jaira auf dem Rechner den Commit auf und fand ein Board im Unterordner nicht. (3) Die CI-Meldung nennt den Fall 'offline committet, nie gesendet' nicht. Stehen gelassen: Hook nennt den Pfad des Programms, wie beim Merge-Treiber, mit jaira aus dem PATH als Ersatz.
 - **2026-12-28 05:03 · alex** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 05:05 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 05:05 · alex** — critique (Runde 2): alle drei Funde behoben (ticketsOfCommit/Merging, Zeile mit -C und || true, CI-Meldung); nichts Neues.
+- **2026-12-28 05:05 · alex** — worked: critique on opus-5-6 medium (by jaira move)
