@@ -34,7 +34,7 @@ related:
   - 01M9DDKYDRX4GEBNNARDVB4JGA
 commits: []
 created-at: 2026-12-28T10:47:09Z
-updated-at: 2026-12-28T10:58:02Z
+updated-at: 2026-12-28T10:58:08Z
 claimed-by: NVV6MG-708462
 claimed-at: 2026-12-28T10:48:16Z
 updated-by: alex
@@ -126,3 +126,16 @@ PRICES of 2026-12-28, https://platform.claude.com/docs/en/about-claude/pricing, 
 TIME: working time = wall - plan limit - queue wait - answer wait, all four kept. Queue wait: look every 2 s into the run's ~/.jaira/queue for an entry with started_at null. Answer wait: from the end of a turn to the next words sent (the build check falls in there).
 LOAD RULE: one run at a time, one bench per machine (flock). Start only after 5 minutes with load1 <= cores/2 and 4 GB available. The run sits in its own cgroup (systemd-run --user --scope, seen working), so its own CPU is known; every 10 s load1, busy cores, own cores, MemAvailable go to load.csv. Overloaded = others used more than a quarter of the cores on average, or under 1 GB available in 3 samples in a row. Such a run is set aside as r<n>.overloaded-<time>, repeated, at most twice; the third stays, marked. The numbers are a first guess, set in arms.toml.
 TABLE per arm (report.json and report.md), median and range once there are 2 rounds: passed, failed checks h/m/l, mark, tokens in the kinds, USD with price date, working time, waits, questions, nudges, agents, ticket filed, denied tools, end reason, overloaded.
+- **2026-12-28 10:58 · alex** — PLAN 4/4, running, resuming, another machine.
+COMMAND: uv run scripts/bench/bench.py all --out <folder> --sdd <folder> --machine <name> [--rounds 1] [--tasks ..] [--arms ..] [--at 22:00] [--until 06:00]. Parts alone: doctor, validate, run, check, judge, table.
+RESUME: each run is <out>/runs/<task>/<arm>/r<n>/ and counts once run.json is there. The same command goes on with the missing ones; a half run is set aside, never continued. --until starts no new run after that time. More rounds = the same command with a higher --rounds. conditions.json (arms, tasks, effort, versions of claude, jaira, SDD folder hash) is fixed with the first run; a difference is refused, so nothing mixes; take a new --out.
+ORDER: round 1 of all arms and tasks before round 2; inside a round task by task, so an early stop still compares something.
+KEPT per run: prompt, all said with times, instructions.jsonl, stream.jsonl, transcripts, stderr, load.csv, result.diff, clone, run.json (model ids, versions, machine, tokens, end).
+ANOTHER MACHINE needs: Linux, bwrap with user namespaces allowed, a systemd user session, git, uv, go of go.mod's version, claude logged in there by a person, the same jaira version, a clone of this repository with both base and both accepted commits, 'go mod download' at both bases beforehand (runs have GOPROXY=off), the SDD folder built anew there (its paths are absolute), 30 GB disk not on tmpfs. 'doctor' checks each and names the fix. That list goes into docs/LANE-EVAL.md.
+TWO MACHINES: run.json has --machine, cores and CPU model. Tokens, USD, checks and marks may be put together; working time gets one column per machine, never a mean over both.
+TESTS (scripts/bench/test_bench.py, started by a Go test in scripts/ so CI runs it; skips without python3 or bwrap): reply rule, one per branch; usage with repeated ids and agents; price missing; masks; overloaded rule; resume; refused conditions; ESCAPE: inside the sandbox a push to github fails, /run/user is empty, no gh/ssh login, the real repository is absent, the only remote is the local one, ~/.jaira is the run's.
+BEFORE THE TRIAL the teamlead sees: one dry run of a 'none' arm with the purity proof, and the prompts and answers of note 2. No trial run without the teamlead's word. Trial: 8 arms x 2 tasks x 1 round, the second round another night.
+AFTERWARDS: a page for Alex in Russian (private artifact) and a note here: result, limits (one run per cell proves nothing, ranges overlap; judge is Opus; no real person answering; effort medium only), cost.
+What falls off for Berk's tickets, only to name: TGZQRJ pass/fail by withheld checks and cost per passed ticket; VB4JGA a fixed task set with kept results; SESS6P nothing decided.
+Existing scripts/lane-eval needs jq, which this server lacks; it stays untouched.
+Edges: concurrency = flock and one run; failure half way = set aside; unusual input = none from people; permissions = login masked but not copied; Windows and macOS do not apply (bwrap).
