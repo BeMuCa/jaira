@@ -19,7 +19,9 @@ import (
 	"embed"
 	"fmt"
 	"io/fs"
+	"os"
 	"path"
+	"path/filepath"
 	"sort"
 	"strings"
 
@@ -34,6 +36,19 @@ import (
 var builtinFS embed.FS
 
 const builtinDir = "builtin"
+
+// jairaSkill is the skill that teaches an agent to work a jaira board. It is not
+// a role — nothing in Builtins lists it — but it is written beside the roles,
+// as <skills>/jaira/SKILL.md. The repository's own sessions read
+// .claude/skills/jaira/SKILL.md; go:embed cannot reach out of this directory, so
+// the binary carries a copy and a test keeps the two equal.
+//
+//go:embed jaira/SKILL.md
+var jairaSkill []byte
+
+// jairaSkillKey is its path in the jaira repository, the key core/shipped holds
+// its versions under.
+const jairaSkillKey = "core/role/jaira/SKILL.md"
 
 // Role is one agent prompt, with every file that belongs to it.
 type Role struct {
@@ -136,4 +151,30 @@ func frontmatterDescription(b []byte) string {
 		return ""
 	}
 	return v
+}
+
+// dispatcherID is the role that ships the scripts an agent is started with.
+const dispatcherID = "jaira-dispatcher"
+
+// WriteScripts writes the dispatcher role's scripts into dir, for a command
+// that runs them itself.
+func WriteScripts(dir string) error {
+	r, err := load(dispatcherID)
+	if err != nil {
+		return err
+	}
+	for _, rel := range r.Files {
+		name, ok := strings.CutPrefix(rel, "scripts/")
+		if !ok {
+			continue
+		}
+		b, err := File(r.ID, rel)
+		if err != nil {
+			return err
+		}
+		if err := os.WriteFile(filepath.Join(dir, name), b, modeOf(name)); err != nil {
+			return err
+		}
+	}
+	return nil
 }

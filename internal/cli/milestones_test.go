@@ -1,8 +1,10 @@
 package cli
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"testing"
@@ -618,14 +620,34 @@ func TestRestoreWaitsForTheMilestoneLock(t *testing.T) {
 
 func TestCreateWritesGoalAndAfter(t *testing.T) {
 	dir := emptyStore(t)
-	if out, err := runCLI(t, dir, "milestone", "create", "api", "--goal", "Version 0.4: out", "--after", ""); err != nil {
-		t.Fatalf("create: %v\n%s", err, out)
+	// Only a milestone created without --after is told it is off the roadmap
+	// and how to put it on; --after "" places it as a swimlane top.
+	for _, c := range []struct {
+		args []string
+		hint bool
+	}{
+		{[]string{"api", "--goal", "Version 0.4: out", "--after", ""}, false},
+		{[]string{"ui", "--after", "api"}, false},
+		{[]string{"plain"}, true},
+	} {
+		out, err := runCLI(t, dir, append([]string{"milestone", "create"}, c.args...)...)
+		if err != nil {
+			t.Fatalf("create: %v\n%s", err, out)
+		}
+		want := "'jaira milestone set " + c.args[0] + " --after <a,b>'"
+		if c.hint && !strings.Contains(out, `'--after ""'`) {
+			t.Errorf("hint must name --after \"\" for the first milestone\n%s", out)
+		}
+		if got := strings.Contains(out, "not on the roadmap") && strings.Contains(out, want); got != c.hint {
+			t.Errorf("create %v: roadmap hint shown = %v, want %v\n%s", c.args, got, c.hint, out)
+		}
 	}
-	if out, err := runCLI(t, dir, "milestone", "create", "ui", "--after", "api"); err != nil {
-		t.Fatalf("create: %v\n%s", err, out)
+	out, err := runCLI(t, dir, "milestone", "create", "jsonly", "--json")
+	if err != nil {
+		t.Fatalf("create --json: %v\n%s", err, out)
 	}
-	if out, err := runCLI(t, dir, "milestone", "create", "plain"); err != nil {
-		t.Fatalf("create: %v\n%s", err, out)
+	if strings.Contains(out, "not on the roadmap") {
+		t.Errorf("--json must not print the roadmap hint\n%s", out)
 	}
 	api, _ := milestone.Load(dir, "api")
 	if api.Goal != "Version 0.4: out" || !api.Placed || len(api.After) != 0 {
@@ -1071,5 +1093,498 @@ func TestFetchWarnsOnTwinnedMilestoneNames(t *testing.T) {
 	_, stderr = captureStdio(t, func() { out, _ = runCLI(t, ada, "fetch", "--json") })
 	if !strings.Contains(out, `"milestones_twins"`) || strings.Contains(stderr, "are named") {
 		t.Errorf("fetch --json: stdout %s stderr %q", out, stderr)
+	}
+}
+
+// One milestone ID in two files — a rename's old copy beside a hand-edited
+// file under the new name (8TT890): every milestone write exits 3 naming both
+// files and what to do, and leaves both as they were.
+func TestMilestoneWritesRefuseOneIDInTwoFiles(t *testing.T) {
+	dir := emptyStore(t)
+	if out, err := runCLI(t, dir, "milestone", "create", "q4"); err != nil {
+		t.Fatalf("create: %v\n%s", err, out)
+	}
+	ms, _ := milestone.Load(dir, "q4")
+	old, err := os.ReadFile(ms.Path(dir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	renamed := "q5-" + ms.ID + ".md"
+	edited := string(old) + "\n<!-- edited by hand -->\n"
+	if err := os.WriteFile(filepath.Join(milestone.Dir(dir), renamed), []byte(edited), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	id := mkTicket(t, dir, "work")
+	for _, args := range [][]string{
+		{"milestone", "add", ms.ID, id}, {"milestone", "rm", ms.ID, id},
+		{"milestone", "set", ms.ID, "--goal", "x"}, {"milestone", "rename", ms.ID, "q6"},
+		{"milestone", "create", "other"},
+	} {
+		_, err := runCLI(t, dir, args...)
+		code, reason := classify(err)
+		if code != ExitValidation || reason != "milestone_twin_files" {
+			t.Errorf("%v: exit %d (%s), want 3 milestone_twin_files: %v", args, code, reason, err)
+			continue
+		}
+		for _, want := range []string{ms.FileName(), renamed, "delete the other"} {
+			if !strings.Contains(err.Error(), want) {
+				t.Errorf("%v: refusal lacks %q: %v", args, want, err)
+			}
+		}
+	}
+	if b, _ := os.ReadFile(ms.Path(dir)); string(b) != string(old) {
+		t.Errorf("the old file changed:\n%s", b)
+	}
+	if b, _ := os.ReadFile(filepath.Join(milestone.Dir(dir), renamed)); string(b) != edited {
+		t.Errorf("the file under the new name changed:\n%s", b)
+	}
+	if _, err := milestone.Load(dir, "other"); err == nil {
+		t.Error("create wrote a milestone despite the refusal")
+	}
+}
+
+// logbook and restore take the milestone lock themselves rather than going
+// through milestone.Edit, and refuse one ID in two files the same way: logbook
+// files neither, and restore puts the file back in the logbook, still filed.
+func TestLogbookAndRestoreRefuseOneIDInTwoFiles(t *testing.T) {
+	dir := emptyStore(t)
+	if out, err := runCLI(t, dir, "milestone", "create", "q4"); err != nil {
+		t.Fatalf("create: %v\n%s", err, out)
+	}
+	ms, _ := milestone.Load(dir, "q4")
+	old, err := os.ReadFile(ms.Path(dir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	twin := filepath.Join(milestone.Dir(dir), "q5-"+ms.ID+".md")
+	if err := os.WriteFile(twin, append(old, "\n<!-- edited by hand -->\n"...), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, err = runCLI(t, dir, "logbook", ms.ID)
+	if code, reason := classify(err); code != ExitValidation || reason != "milestone_twin_files" || !strings.Contains(err.Error(), "q5-"+ms.ID+".md") {
+		t.Fatalf("logbook beside a twin: exit %d (%s), want 3 naming both: %v", code, reason, err)
+	}
+	for _, p := range []string{ms.Path(dir), twin} {
+		if b, err := os.ReadFile(p); err != nil || milestone.FromBytes(filepath.Base(p), b).Filed() {
+			t.Errorf("%s was filed or went: %v", filepath.Base(p), err)
+		}
+	}
+
+	// Without the twin the milestone files; a file of its ID that turns up on
+	// the board meanwhile keeps the restore from bringing it back.
+	if err := os.Remove(twin); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := runCLI(t, dir, "logbook", ms.ID); err != nil {
+		t.Fatalf("logbook: %v\n%s", err, out)
+	}
+	logged, _ := filepath.Glob(filepath.Join(dir, ".jaira", "logbook", "*", "milestones", ms.FileName()))
+	if len(logged) != 1 {
+		t.Fatalf("logbook copy: %v", logged)
+	}
+	if err := os.WriteFile(twin, old, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, err = runCLI(t, dir, "restore", ms.FileName())
+	if code, _ := classify(err); code != ExitNotFound || !strings.Contains(err.Error(), "q5-"+ms.ID+".md") {
+		t.Fatalf("restore beside a file of its ID: exit %d, want %d naming q5: %v", code, ExitNotFound, err)
+	}
+	if b, err := os.ReadFile(logged[0]); err != nil || !milestone.FromBytes(ms.FileName(), b).Filed() {
+		t.Errorf("the restored file is not back in the logbook, filed: %v\n%s", err, b)
+	}
+	if _, err := os.Stat(ms.Path(dir)); !os.IsNotExist(err) {
+		t.Errorf("a copy of the restored file is on the board: %v", err)
+	}
+	if b, _ := os.ReadFile(twin); string(b) != string(old) {
+		t.Errorf("the twin on the board changed:\n%s", b)
+	}
+}
+
+// A restore beside a twin pair puts an old-format file (q4.md, from before
+// IDs) back in the logbook too, although Migrate has already moved it to its
+// ID name on the board by the time the twins are found.
+func TestRestoreOfAnOldFormatFileBesideATwinGoesBackToTheLogbook(t *testing.T) {
+	dir := emptyStore(t)
+	if out, err := runCLI(t, dir, "milestone", "create", "q5"); err != nil {
+		t.Fatalf("create: %v\n%s", err, out)
+	}
+	ms, _ := milestone.Load(dir, "q5")
+	b, err := os.ReadFile(ms.Path(dir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(milestone.Dir(dir), "q6-"+ms.ID+".md"), b, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	logDir := filepath.Join(dir, ".jaira", "logbook", "me-2026-01-01", "milestones")
+	if err := os.MkdirAll(logDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	logged := filepath.Join(logDir, "q4.md")
+	if err := os.WriteFile(logged, []byte("---\ncolor: 45\nstatus: filed\n---\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	before, _ := os.ReadDir(milestone.Dir(dir))
+
+	_, err = runCLI(t, dir, "restore", "q4.md")
+	if code, reason := classify(err); code != ExitValidation || reason != "milestone_twin_files" {
+		t.Fatalf("restore beside a twin: exit %d (%s), want 3: %v", code, reason, err)
+	}
+	if b, err := os.ReadFile(logged); err != nil || !milestone.FromBytes("q4.md", b).Filed() {
+		t.Errorf("q4.md is not back in the logbook, filed: %v\n%s", err, b)
+	}
+	if after, _ := os.ReadDir(milestone.Dir(dir)); len(after) != len(before) {
+		t.Errorf("the board's milestone files changed: %d before, %d after", len(before), len(after))
+	}
+	if out, err := runCLI(t, dir, "restore", "q4.md"); err == nil || strings.Contains(err.Error(), "not in the archive") {
+		t.Errorf("a second restore does not find q4.md in the logbook: %v\n%s", err, out)
+	}
+}
+
+// A stale copy under the old name beside a renamed milestone is the catch-up's
+// to clear, not a twin: restore clears it and goes ahead, as every other
+// milestone write does.
+func TestRestoreClearsAStaleCopyBesideARenamedMilestone(t *testing.T) {
+	ada, _ := twoBoards(t)
+	if out, err := runAndSend(t, ada, "milestone", "create", "a1"); err != nil {
+		t.Fatalf("create: %v\n%s", err, out)
+	}
+	ms, _ := milestone.Load(ada, "a1")
+	stale, err := os.ReadFile(ms.Path(ada))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out, err := runAndSend(t, ada, "milestone", "rename", "a1", "z9"); err != nil {
+		t.Fatalf("rename: %v\n%s", err, out)
+	}
+	if err := os.WriteFile(ms.Path(ada), stale, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	logDir := filepath.Join(ada, ".jaira", "logbook", "me-2026-01-01", "milestones")
+	if err := os.MkdirAll(logDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(logDir, "q4.md"), []byte("---\ncolor: 45\nstatus: filed\n---\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := runCLI(t, ada, "restore", "q4.md"); err != nil {
+		t.Fatalf("restore beside a stale copy: %v\n%s", err, out)
+	}
+	if _, err := os.Stat(ms.Path(ada)); !os.IsNotExist(err) {
+		t.Errorf("the stale copy %s is still on disk: %v", ms.FileName(), err)
+	}
+	if q4, err := milestone.Load(ada, "q4"); err != nil || q4.Filed() {
+		t.Errorf("q4 is not back on the board: %v", err)
+	}
+}
+
+// A refused restore puts back the bytes it took from the logbook, although
+// the catch-up removed the restored file as the old name of a renamed
+// milestone before the twin refused.
+func TestARefusedRestoreKeepsTheLogbookCopyTheCatchUpRemoved(t *testing.T) {
+	ada, _ := twoBoards(t)
+	if out, err := runAndSend(t, ada, "milestone", "create", "a1"); err != nil {
+		t.Fatalf("create: %v\n%s", err, out)
+	}
+	ms, _ := milestone.Load(ada, "a1")
+	stale, err := os.ReadFile(ms.Path(ada))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out, err := runAndSend(t, ada, "milestone", "rename", "a1", "z9"); err != nil {
+		t.Fatalf("rename: %v\n%s", err, out)
+	}
+	z9, _ := milestone.Load(ada, "z9")
+	cur, err := os.ReadFile(z9.Path(ada))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(milestone.Dir(ada), "hand-"+ms.ID+".md"), append(cur, "\n<!-- by hand -->\n"...), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	logDir := filepath.Join(ada, ".jaira", "logbook", "me-2026-01-01", "milestones")
+	if err := os.MkdirAll(logDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	logged := filepath.Join(logDir, ms.FileName())
+	if err := os.WriteFile(logged, stale, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = runCLI(t, ada, "restore", ms.FileName())
+	if code, reason := classify(err); code != ExitValidation || reason != "milestone_twin_files" {
+		t.Fatalf("restore beside a twin: exit %d (%s), want 3: %v", code, reason, err)
+	}
+	if b, err := os.ReadFile(logged); err != nil || string(b) != string(stale) {
+		t.Errorf("the logbook copy is not what the restore took: %v\n%s", err, b)
+	}
+	if _, err := os.Stat(ms.Path(ada)); !os.IsNotExist(err) {
+		t.Errorf("%s is on the board: %v", ms.FileName(), err)
+	}
+}
+
+// A board file that already carries the restored file's ID, under another
+// name, refuses the restore before the file leaves the logbook: the restore
+// would make the pair itself.
+func TestRestoreRefusesAnIDAlreadyOnTheBoard(t *testing.T) {
+	dir := emptyStore(t)
+	if out, err := runCLI(t, dir, "milestone", "create", "z9"); err != nil {
+		t.Fatalf("create: %v\n%s", err, out)
+	}
+	ms, _ := milestone.Load(dir, "z9")
+	logDir := filepath.Join(dir, ".jaira", "logbook", "me-2026-01-01", "milestones")
+	if err := os.MkdirAll(logDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	logged := filepath.Join(logDir, "a1-"+ms.ID+".md")
+	body := []byte("---\ncolor: 45\nstatus: filed\n---\n\n<!-- older -->\n")
+	if err := os.WriteFile(logged, body, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, err := runCLI(t, dir, "restore", filepath.Base(logged))
+	if code, _ := classify(err); code != ExitNotFound || !strings.Contains(err.Error(), ms.FileName()) {
+		t.Fatalf("restore of an ID on the board: exit %d, want %d naming %s: %v", code, ExitNotFound, ms.FileName(), err)
+	}
+	if b, err := os.ReadFile(logged); err != nil || string(b) != string(body) {
+		t.Errorf("the logbook copy changed or went: %v\n%s", err, b)
+	}
+	if _, err := os.Stat(filepath.Join(milestone.Dir(dir), filepath.Base(logged))); !os.IsNotExist(err) {
+		t.Errorf("the restored file is on the board: %v", err)
+	}
+}
+
+// A board file of the ID that cannot be read refuses the restore all the
+// same: it is found by its name.
+func TestRestoreRefusesAnUnreadableFileOfItsID(t *testing.T) {
+	// chmod 0 makes a file unreadable only on POSIX: on Windows os.Chmod
+	// flips the read-only attribute and the file still reads.
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("needs POSIX permission bits and a user that is not root")
+	}
+	dir := emptyStore(t)
+	if out, err := runCLI(t, dir, "milestone", "create", "z9"); err != nil {
+		t.Fatalf("create: %v\n%s", err, out)
+	}
+	ms, _ := milestone.Load(dir, "z9")
+	logDir := filepath.Join(dir, ".jaira", "logbook", "me-2026-01-01", "milestones")
+	if err := os.MkdirAll(logDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	logged := filepath.Join(logDir, "a1-"+ms.ID+".md")
+	if err := os.WriteFile(logged, []byte("---\ncolor: 45\nstatus: filed\n---\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(ms.Path(dir), 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(ms.Path(dir), 0o644) })
+	_, err := runCLI(t, dir, "restore", filepath.Base(logged))
+	if code, _ := classify(err); code != ExitNotFound || !strings.Contains(err.Error(), ms.FileName()) {
+		t.Fatalf("restore beside an unreadable file of its ID: exit %d, want %d naming %s: %v", code, ExitNotFound, ms.FileName(), err)
+	}
+	if _, err := os.Stat(logged); err != nil {
+		t.Errorf("the logbook copy went: %v", err)
+	}
+}
+
+// An old-format board file (q4.md) is a file of the ID its name gives: a
+// restore of q4-<that ID>.md refuses, and the board file stays.
+func TestRestoreRefusesBesideAnOldFormatFileOfItsID(t *testing.T) {
+	dir := emptyStore(t)
+	_, id, _ := milestone.FileIdentity("q4")
+	board := filepath.Join(milestone.Dir(dir), "q4.md")
+	if err := os.MkdirAll(milestone.Dir(dir), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	live := []byte("---\ncolor: 3\n---\n")
+	if err := os.WriteFile(board, live, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	logDir := filepath.Join(dir, ".jaira", "logbook", "me-2026-01-01", "milestones")
+	if err := os.MkdirAll(logDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	logged := filepath.Join(logDir, "q4-"+id+".md")
+	if err := os.WriteFile(logged, []byte("---\ncolor: 45\nstatus: filed\n---\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, err := runCLI(t, dir, "restore", filepath.Base(logged))
+	if code, _ := classify(err); code != ExitNotFound || !strings.Contains(err.Error(), "q4.md") {
+		t.Fatalf("restore beside an old-format file of its ID: exit %d, want %d naming q4.md: %v", code, ExitNotFound, err)
+	}
+	if b, err := os.ReadFile(board); err != nil || string(b) != string(live) {
+		t.Errorf("the board's q4.md changed or went: %v\n%s", err, b)
+	}
+	if _, err := os.Stat(logged); err != nil {
+		t.Errorf("the logbook copy went: %v", err)
+	}
+}
+
+// An un-migrated `renamed-to:` marker under the old name is no milestone:
+// it must not refuse a restore of the ID its name gives (8TT890).
+func TestRestoreBesideAnOldRenamedToMarkerIsNotRefused(t *testing.T) {
+	dir := emptyStore(t)
+	_, id, _ := milestone.FileIdentity("q4")
+	if err := os.MkdirAll(milestone.Dir(dir), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	marker := filepath.Join(milestone.Dir(dir), "q4.md")
+	if err := os.WriteFile(marker, []byte("---\nrenamed-to: q5\n---\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	logDir := filepath.Join(dir, ".jaira", "logbook", "me-2026-01-01", "milestones")
+	if err := os.MkdirAll(logDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	logged := filepath.Join(logDir, "q4-"+id+".md")
+	if err := os.WriteFile(logged, []byte("---\ncolor: 45\nstatus: filed\n---\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := runCLI(t, dir, "restore", filepath.Base(logged)); err != nil {
+		t.Fatalf("restore beside a renamed-to marker refused: %v", err)
+	}
+	if _, err := os.Stat(logged); !os.IsNotExist(err) {
+		t.Errorf("the logbook copy is still there: %v", err)
+	}
+	ms, err := milestone.Load(dir, id)
+	if err != nil || ms == nil || ms.Filed() {
+		t.Errorf("q4 not back on the board: %+v %v", ms, err)
+	}
+}
+
+// A milestone line whose ticket is gone — no file, no ref, not filed — is
+// still a line rm takes out, by full id or by handle in any case, and the
+// output says the ticket was missing. An argument that names neither a ticket
+// nor a line of the milestone is still refused: that is a typo, not a cleanup.
+func TestRmTakesOutALineWhoseTicketIsGone(t *testing.T) {
+	const gone = "01M4GMPVZQQHCG7HXEBXAK881R"
+	for _, arg := range []string{gone, "AK881R", "ak881r"} {
+		t.Run(arg, func(t *testing.T) {
+			dir := emptyStore(t)
+			h := mkTicket(t, dir, "still here")
+			if out, err := runCLI(t, dir, "milestone", "create", "round-one", h); err != nil {
+				t.Fatalf("create: %v\n%s", err, out)
+			}
+			ms, err := milestone.Load(dir, "round-one")
+			if err != nil {
+				t.Fatal(err)
+			}
+			appendLine(t, ms.Path(dir), "- "+gone)
+
+			out, err := runCLI(t, dir, "milestone", "rm", "round-one", arg, h)
+			if err != nil {
+				t.Fatalf("rm %s: exit %d: %v\n%s", arg, exitCode(err), err, out)
+			}
+			if !strings.Contains(out, "AK881R") || !strings.Contains(out, "missing") {
+				t.Errorf("rm did not say the ticket was missing:\n%s", out)
+			}
+			ms, err = milestone.Load(dir, "round-one")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := ms.Members(); len(got) != 0 {
+				t.Errorf("milestone still holds %v", got)
+			}
+
+			// The same gone line named twice is one missing id, not two.
+			appendLine(t, ms.Path(dir), "- "+gone)
+			got := jsonCLI(t, dir, "milestone", "rm", "round-one", gone, "ak881r")
+			if m, _ := got["missing"].([]any); len(m) != 1 {
+				t.Errorf("missing = %v, want the one id once", got["missing"])
+			}
+
+			out, err = runCLI(t, dir, "milestone", "rm", "round-one", "ZZZZZZ")
+			if exitCode(err) != ExitValidation {
+				t.Errorf("rm of a name that is neither ticket nor line: exit %d, want %d\n%s", exitCode(err), ExitValidation, out)
+			}
+		})
+	}
+}
+
+// A gone line that shares its handle with an existing ticket outside the
+// milestone is still what rm <handle> takes out; the existing ticket is
+// untouched and the line is reported missing.
+func TestRmTakesOutAGoneLineWhoseHandleAnotherTicketCarries(t *testing.T) {
+	dir := emptyStore(t)
+	h := mkTicket(t, dir, "other ticket")
+	keep := mkTicket(t, dir, "keep")
+	paths, _ := filepath.Glob(filepath.Join(dir, ".jaira", "tickets", "*"+strings.ToUpper(h)+"-*.md"))
+	if len(paths) != 1 {
+		t.Fatalf("ticket file for %s: %v", h, paths)
+	}
+	id := filepath.Base(paths[0])[:26]
+	gone := "00000000000000000000" + id[20:] // same handle, another id
+	if out, err := runCLI(t, dir, "milestone", "create", "round-one", keep); err != nil {
+		t.Fatalf("create: %v\n%s", err, out)
+	}
+	ms, err := milestone.Load(dir, "round-one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	appendLine(t, ms.Path(dir), "- "+gone)
+
+	out, err := runCLI(t, dir, "milestone", "rm", "round-one", h)
+	if err != nil {
+		t.Fatalf("rm %s: exit %d: %v\n%s", h, exitCode(err), err, out)
+	}
+	if !strings.Contains(out, "missing") {
+		t.Errorf("rm did not say the ticket was missing:\n%s", out)
+	}
+	ms, err = milestone.Load(dir, "round-one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := ms.Members(); len(got) != 1 || got[0] == gone {
+		t.Errorf("milestone holds %v, want only the kept ticket", got)
+	}
+}
+
+// A ticket file that is there but does not parse is not gone: rm refuses,
+// names the read error and leaves the line.
+func TestRmNamesTheReadErrorOfAnUnreadableTicket(t *testing.T) {
+	for _, broken := range []string{"no frontmatter at all\n", "---\nid: [\n---\n"} {
+		dir := emptyStore(t)
+		h := mkTicket(t, dir, "broken one")
+		if out, err := runCLI(t, dir, "milestone", "create", "round-one", h); err != nil {
+			t.Fatalf("create: %v\n%s", err, out)
+		}
+		paths, _ := filepath.Glob(filepath.Join(dir, ".jaira", "tickets", "*"+strings.ToUpper(h)+"-*.md"))
+		if len(paths) != 1 {
+			t.Fatalf("ticket file for %s: %v", h, paths)
+		}
+		id := filepath.Base(paths[0])[:26]
+		if err := os.WriteFile(paths[0], []byte(broken), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		for _, arg := range []string{h, id} {
+			out, err := runCLI(t, dir, "milestone", "rm", "round-one", arg)
+			if exitCode(err) != ExitValidation || strings.Contains(out+fmt.Sprint(err), "no file, no ref") {
+				t.Errorf("rm %s of an unreadable ticket: exit %d: %v\n%s", arg, exitCode(err), err, out)
+			}
+			if !strings.Contains(fmt.Sprint(err), "cannot read") {
+				t.Errorf("rm %s did not name the read error: %v", arg, err)
+			}
+		}
+		ms, err := milestone.Load(dir, "round-one")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := ms.Members(); len(got) != 1 {
+			t.Errorf("milestone holds %v, want the line kept", got)
+		}
+	}
+}
+
+// appendLine writes one line at the end of a file, the way a hand edit or an
+// older build leaves a milestone line behind.
+func appendLine(t *testing.T, path, line string) {
+	t.Helper()
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if _, err := f.WriteString(line + "\n"); err != nil {
+		t.Fatal(err)
 	}
 }

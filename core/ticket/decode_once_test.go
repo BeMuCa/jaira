@@ -41,6 +41,10 @@ func decodeBefore(d *Doc, path string) (*Ticket, error) {
 	t.Ready = str(FieldReady) == "true"
 	t.Creator = str(FieldCreator)
 	t.Assignee = str(FieldAssignee)
+	t.AssignedBy = str(FieldAssignedBy)
+	t.HandoverBranch = str(FieldHandoverBranch)
+	t.HandoverCommit = str(FieldHandoverCommit)
+	t.HandoverMessage = str(FieldHandoverMessage)
 	t.ExecutedBy = str(FieldExecutedBy)
 	t.Goal = str(FieldGoal)
 	t.Context = str(FieldContext)
@@ -48,27 +52,46 @@ func decodeBefore(d *Doc, path string) (*Ticket, error) {
 	t.Follows = str(FieldFollows)
 	t.Parent = str(FieldParent)
 	t.BlockedReason = str(FieldBlockedReason)
+	t.External = str(FieldExternal)
 	t.ReviewVerdict = str(FieldReviewVerdict)
 	t.ReviewSummary = str(FieldReviewSummary)
 	t.ReviewGaps = str(FieldReviewGaps)
 	t.ReviewCheck = str(FieldReviewCheck)
 	t.Round = count(str(FieldRound))
 	t.ReviewRound = count(str(FieldReviewRound))
+	t.ReviewVerdictGaps = str(FieldReviewVerdictGaps)
+	t.BlockerRule = str(FieldBlockerRule)
+	t.StopAfterFixRaw = str(FieldStopAfterFix)
+	stopAfterFix, _ := CanonicalStopAfterFix(t.StopAfterFixRaw)
+	t.StopAfterFix = stopAfterFix == "true"
+	t.BackFrom = str(FieldBackFrom)
+	t.BackBy = str(FieldBackBy)
+	t.BackCount = count(str(FieldBackCount))
 	t.DoDItems = ParseDoDItems(t.Body)
 	t.PlanItems = ParsePlanItems(t.Body)
 	t.Options = ParseOptions(t.Body)
+	t.AfterDoneItems = ParseAfterDoneItems(t.Body)
 	t.ModelTier = str(FieldModelTier)
 	t.Question = str(FieldQuestion)
 	t.Mode = str(FieldMode)
+	t.Board = str(FieldBoard)
 	t.ClaimedBy = str(FieldClaimedBy)
 	t.BlockedBy = list(FieldBlockedBy)
 	t.Tags = list(FieldTags)
+	t.Approved = list(FieldApproved)
 	t.Related = list(FieldRelated)
 	t.Commits = list(FieldCommits)
 	t.Outcome = Outcome{
 		What:     str(FieldOutcomeWhat),
 		Why:      str(FieldOutcomeWhy),
 		Resolves: str(FieldOutcomeResolves),
+	}
+	t.Rejected = Rejection{
+		Kind:        str(FieldRejectedKind),
+		Why:         str(FieldRejectedWhy),
+		By:          str(FieldRejectedBy),
+		At:          parseTime(str(FieldRejectedAt)),
+		DuplicateOf: str(FieldRejectedDuplicateOf),
 	}
 	t.CreatedAt = parseTime(str(FieldCreatedAt))
 	t.UpdatedAt = parseTime(str(FieldUpdatedAt))
@@ -155,6 +178,8 @@ func TestDecodeMatchesBeforeOnEdgeCases(t *testing.T) {
 		"empty":           "---\n---\n",
 		"heading title":   "---\nid: A1\nstatus: todo\n---\n# From heading\n",
 		"lists":           "---\nid: A1\nstatus: todo\ntags:\n  - a\n  - b\nblocked-by: [X, Y]\n---\n",
+		"handover":        "---\nid: A1\nstatus: todo\nassigned-by: Ann\nhandover-branch: feat/a1\nhandover-commit: abc1234\nhandover-message: over to you\n---\n",
+		"later fields":    "---\nid: A1\nstatus: todo\nexternal: X-1\nboard: video\napproved: [a, b]\nrejected-kind: duplicate\nrejected-why: w\nrejected-by: Ann\nrejected-at: 2026-12-01T10:00:00Z\nrejected-duplicate-of: B2\n---\n",
 		"duplicate key":   "---\nid: A1\nid: B2\nstatus: todo\n---\n",
 	}
 	for name, src := range cases {

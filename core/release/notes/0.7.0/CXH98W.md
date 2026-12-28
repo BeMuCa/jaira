@@ -1,0 +1,2 @@
+- Pick the orchestrator, worker, strong-lane and cheap-lane model (and effort) under Settings, or in "models" in ~/.jaira/settings.json; without an entry everything starts on the account default, as before.
+- ! Run jaira update --roles so workers start each lane on the model of its tier; jaira show --for-lane --json now carries model and effort.

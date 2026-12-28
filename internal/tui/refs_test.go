@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -8,8 +9,12 @@ import (
 	"testing"
 	"time"
 
+	"charm.land/lipgloss/v2"
+
 	"github.com/BeMuCa/jaira/core/gitref"
+	"github.com/BeMuCa/jaira/core/inbox"
 	"github.com/BeMuCa/jaira/core/milestone"
+	"github.com/BeMuCa/jaira/core/outbox"
 	"github.com/BeMuCa/jaira/core/refsync"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
@@ -228,5 +233,94 @@ func TestARejectedMilestoneFlushKeepsTheLocalEdit(t *testing.T) {
 	_, content, _, err := adaRepo.ReadMilestone(ms.ID)
 	if err != nil || !strings.Contains(string(content), "goal: bob's goal") {
 		t.Errorf("the merged edit did not reach the remote (%v):\n%s", err, content)
+	}
+}
+
+// A teammate's rename arrives with the board's background fetch: the open
+// board then shows and filters under the new names without being restarted.
+func TestTheBoardFetchBringsInThePeopleList(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git is not on PATH")
+	}
+	t.Setenv("JAIRA_USER", "")
+	root := t.TempDir()
+	t.Setenv("JAIRA_HOME", filepath.Join(root, "home"))
+	bare := filepath.Join(root, "board.git")
+	run(t, root, "git", "init", "--bare", "--quiet", bare)
+	clone := filepath.Join(root, "bob")
+	run(t, root, "git", "clone", "--quiet", bare, clone)
+	run(t, clone, "git", "config", "user.name", "bob")
+	run(t, clone, "git", "config", "user.email", "bob@example.test")
+	s, err := ticket.At(clone)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Init(); err != nil {
+		t.Fatal(err)
+	}
+	y := refsync.New(s, "origin", "bob")
+	s.Recorder, s.Source = y, y
+	m, err := New(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.me != "bob" {
+		t.Fatalf("before: me = %q", m.me)
+	}
+
+	// Somebody else names bob, straight on the remote.
+	other := filepath.Join(root, "ada")
+	run(t, root, "git", "clone", "--quiet", bare, other)
+	adaRepo := &gitref.Repo{Dir: other, Remote: "origin", AuthorName: "ada", AuthorEmail: "ada@example.test"}
+	if _, err := adaRepo.WritePeople([]byte("Robert: bob\n"), ""); err != nil {
+		t.Fatal(err)
+	}
+
+	msg := fetchRefs(y)()
+	if got, ok := msg.(refFetchedMsg); !ok || got.err != nil {
+		t.Fatalf("background run: %#v", msg)
+	}
+	m.Update(msg)
+	// Who the board acts as stays what it was at open: store, syncer and
+	// commits keep naming one person one way, and "bob" is still Robert's.
+	if m.me != "bob" || s.Actor != "bob" || y.Actor != "bob" {
+		t.Fatalf("after the fetch: me = %q, actor = %q, syncer = %q", m.me, s.Actor, y.Actor)
+	}
+	if boardPeople.Load().Canonical("BOB") != "Robert" {
+		t.Fatal("the board's people list was not read again")
+	}
+}
+
+// A filed ticket the remote took is not told as one to send again.
+func TestAFiledTicketThatWasSentIsNotToldAsUnsent(t *testing.T) {
+	r := refsync.Report{Taken: true, Winner: &refsync.Winner{UpdatedBy: "ada"},
+		Result: outbox.Result{ID: "01MASY05X6P152ZGE0N8MHERA9", Kind: outbox.KindTicket, Op: outbox.OpWrite}}
+	got := refusedLine([]refsync.LostRace{{Report: r}})
+	if !strings.Contains(got, "MHERA9 (ada)") || strings.Contains(got, "not sent") || strings.Contains(got, "first") {
+		t.Errorf("got %q", got)
+	}
+}
+
+// The word about the published key is said once, so a failure later in the same
+// fetch must not swallow it, and it leaves the key hints their width.
+func TestThePublishedKeyIsToldBesideAFailure(t *testing.T) {
+	for _, err := range []error{nil, errors.New("later")} {
+		for _, w := range []int{40, 80, 100} {
+			m := newTestModel(t, w, 30)
+			hints := strings.Count(m.statusBar(), "\n")
+			m.Update(refFetchedMsg{keyed: true, err: err})
+			bar := stripANSI(m.statusBar())
+			if words := strings.Join(strings.Fields(bar), " "); !strings.Contains(words, inbox.KeyPublished) {
+				t.Errorf("%d wide, %v: the bar says\n%s", w, err, bar)
+			}
+			if n := strings.Count(bar, "\n"); n > hints+4 {
+				t.Errorf("%d wide: the bar grew from %d to %d lines", w, hints+1, n+1)
+			}
+			for _, l := range strings.Split(bar, "\n") {
+				if lipgloss.Width(l) > w {
+					t.Errorf("%d wide: %q is wider", w, l)
+				}
+			}
+		}
 	}
 }

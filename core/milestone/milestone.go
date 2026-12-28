@@ -3,12 +3,11 @@
 // .jaira/milestones/.
 //
 // The grouping lives in its own file rather than as a field on each ticket
-// because of what happens at the end of a round. Work that did not finish has
-// to appear in the next group, and a per-ticket marker means touching every
-// ticket one at a time — and tickets travel on their own refs, so that is one
-// pull, one edit and one release each. Twenty of those is the reason nobody
-// does it. A file is copied instead: the lines that are not finished move into
-// the next milestone's file in one edit.
+// because of what a group is for: the tickets that belong to one round, which
+// is one file to read and one place to see how far the round is. Work that did
+// not finish stays in the milestone it was planned in; nothing copies it on. A
+// per-ticket marker would mean touching every ticket one at a time, and tickets
+// travel on their own refs, so that is one pull, one edit and one release each.
 //
 // A milestone that has been filed into the logbook carries `status: filed` in
 // its frontmatter, and that line is what keeps it off the board. It is written
@@ -171,8 +170,8 @@ func New(name string, colour int, now time.Time) *Milestone {
 		"",
 		"# " + name,
 		"",
-		"<!-- One ticket id per line. Move the unfinished ones into the next",
-		"     milestone's file when this one is done. -->",
+		"<!-- One ticket id per line. Unfinished tickets stay here: nothing moves",
+		"     them to another milestone. -->",
 		"",
 	}
 	return m
@@ -638,7 +637,34 @@ func (m *Milestone) Save(root string) error {
 	if err := os.MkdirAll(Dir(root), 0o755); err != nil {
 		return err
 	}
-	return ticket.WriteAtomic(m.Path(root), m.Bytes())
+	return WriteFile(root, m.FileName(), m.Bytes())
+}
+
+// WriteFile writes a file of the milestone directory. Every write of one goes
+// through here, so that none leaves .jaira: a directory that is a link out of
+// it is refused, and a file that is one is replaced by the milestone itself.
+func WriteFile(root, file string, content []byte) error {
+	if err := ticket.InBoard(root, Dir(root)); err != nil {
+		return err
+	}
+	path := filepath.Join(Dir(root), file)
+	if ticket.InBoard(root, path) == nil {
+		return ticket.WriteAtomic(path, content)
+	}
+	// WriteAtomic follows a link; the rename of a file made here takes its
+	// place.
+	tmp, err := os.CreateTemp(Dir(root), ".jaira-tmp-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name()) // no-op once renamed
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	if err := ticket.WriteAtomic(tmp.Name(), content); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), path)
 }
 
 // AssignColour picks a colour for a new milestone: a random one none of the

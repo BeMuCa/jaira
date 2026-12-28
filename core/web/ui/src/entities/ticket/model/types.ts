@@ -6,6 +6,9 @@ export interface Ticket {
   done: boolean;
   // false: in the epic only because it follows, or is a child of, a member.
   direct: boolean;
+  // For a ticket that is not direct, the id of the member it is counted
+  // through: the line that would have to go to take it out.
+  via?: string;
   // Where it lies; a filed ticket (logbook, archive) is shown, never dragged.
   place: Place;
   goal?: string;
@@ -19,6 +22,20 @@ export interface Ticket {
   filed_at?: string;
   // The kind of no, for a ticket 'jaira reject' archived.
   rejected?: string;
+  // Why, as 'jaira reject' wrote it.
+  rejected_why?: string;
+  // The board it runs on, when that is not the one the page's lanes are of.
+  board?: string;
+  // It waits for an answer.
+  question?: boolean;
+  // The ticket file in this checkout is older than the ref; this is the ref.
+  behind_ref?: boolean;
+}
+
+// Every open ticket; problems names the files that could not be read.
+export interface OpenTickets {
+  tickets: Ticket[];
+  problems: string[];
 }
 
 export type Place = 'board' | 'ref' | 'logbook' | 'archive';
@@ -44,7 +61,7 @@ export interface Note {
   text: string;
 }
 
-// A ticket opened on the page: what 'jaira show' says about it, read only.
+// A ticket opened on the page: what 'jaira show' says about it.
 export interface TicketDetail {
   id: string;
   handle: string;
@@ -53,7 +70,10 @@ export interface TicketDetail {
   place: Place;
   goal: string;
   context: string;
+  // Empty for nobody.
+  assignee: string;
   dod: Check[];
   notes: Note[];
   rejected?: Rejection;
+  behind_ref?: boolean;
 }

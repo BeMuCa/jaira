@@ -101,7 +101,9 @@ func LoadBoard(root, name string) (*Set, error) {
 	}
 	lanes, warnings := readLaneDir(dir, nil, indexByID(builtins))
 	orderIDs, _ := readIDList(filepath.Join(dir, orderFileName))
-	return assemble(lanes, orderIDs, warnings), nil
+	set := assemble(lanes, orderIDs, warnings)
+	set.readNewTickets(NewTicketsPath(root, name))
+	return set, nil
 }
 
 // BoardOf is the board t runs on, "" for today's — however its board: line

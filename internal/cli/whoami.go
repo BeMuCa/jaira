@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"io"
 	"path/filepath"
 	"strings"
 
@@ -25,16 +26,41 @@ import (
 // decides where they go. Keeping them in one command is also what keeps this
 // tool small; a second 'status' would be a second place to look for one answer.
 func newWhoamiCmd() *cobra.Command {
-	return &cobra.Command{
+	var names nameFlags
+	cmd := &cobra.Command{
 		Use:   "whoami",
-		Short: "Show the identity jaira acts as, and the state of this board",
+		Short: "Show the identity jaira acts as, and the state of this board; --set chooses your name",
 		Long: `Prints the name jaira attributes work to, followed by every other string it
 treats as the same person: git's user.email as well as user.name, plus anything
-listed in the alias file.
+listed in the alias file. With JAIRA_USER set, only that name and its names
+in the board's people list count: git's email and the alias file belong to the
+checkout's owner, who may be somebody else.
 
 A ticket assigned under a name that is not in this list is somebody else's as
 far as the gates are concerned, and moving it will be refused. Add the name to
-the alias file rather than passing --force to every move.
+the alias file rather than passing --force to every move — under JAIRA_USER,
+with 'jaira people alias'.
+
+--set <name> chooses the name jaira shows for you: on your tickets, in the chat
+and in 'jaira people'. You choose it once per computer and it holds in every
+repository on it; git's user.name is only offered. It is kept in ~/.jaira/name.
+The board's people list gets it too, with a random user id of this computer
+(~/.jaira/user-id), by which the list knows you again under any git name, and
+with git's user.name as an alias. Tickets written before are shown under the new
+name without being rewritten.
+
+Where a board's list already has that name, --set exits 3 and says so: --join
+says that person is you, for a second computer, and --here <name> gives you
+another name on this board only. --here also keeps the name you have here after
+you changed the one of the computer.
+
+The user id proves nothing: whoever may push to the repository can write any id
+into the list. jaira allows nothing because of one.
+
+At a terminal, 'jaira', 'jaira board' and 'jaira init' ask what is open about
+your name, and an empty answer goes on and is asked again next time. An agent is
+never asked: 'jaira next', 'resume' and 'claim' print a line on stderr telling it
+to ask you.
 
 Inside a board it also prints where tickets go: the remote this board uses and
 where that name came from, the remotes this repository actually has, whether
@@ -43,17 +69,22 @@ only. A board that has quietly stopped carrying tickets on refs says so here,
 before a ticket is written rather than after.`,
 		Args: noArgs(),
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			if names.given(cmd) {
+				return names.run(cmd)
+			}
 			me := identity()
 			aliases := coreidentity.Aliases(g.dir)
 			path := coreidentity.AliasesPath()
 
 			// A store is a bonus, never a requirement: whoami has always
 			// answered outside a board and must keep doing so.
-			st := boardState()
+			st := boardState(cmd.ErrOrStderr())
 
 			if g.jsonOut {
 				payload := map[string]any{
 					"identity": me, "aliases": aliases, "alias_file": path,
+					"alias_file_read": !coreidentity.ByEnv(),
+					"name":            coreidentity.MachineName(), "name_file": coreidentity.NamePath(),
 				}
 				if st != nil {
 					payload["board"] = st.Root
@@ -83,7 +114,17 @@ before a ticket is written rather than after.`,
 				}
 				fmt.Fprintf(w, "Also me:     %s\n", a)
 			}
+			if path != "" && coreidentity.ByEnv() {
+				path += " (not read under JAIRA_USER)"
+			}
 			fmt.Fprintf(w, "Alias file:  %s\n", dash(path))
+			if name := coreidentity.MachineName(); name != "" {
+				fmt.Fprintf(w, "Chosen name: %s (%s)\n", name, coreidentity.NamePath())
+				if q := openQuestion(g.dir); q.Ask == askIfYou {
+					fmt.Fprintf(w, "             not used here: %q is on this board's people list%s. Is that you?\n", q.Here, alsoCalled(g.dir, q.Here))
+					fmt.Fprintf(w, "             yes: jaira whoami --join, no: jaira whoami --here <another name>\n")
+				}
+			}
 			if st == nil {
 				return nil
 			}
@@ -106,6 +147,13 @@ before a ticket is written rather than after.`,
 			return nil
 		},
 	}
+	cmd.Flags().StringVar(&names.set, "set", "", "the name jaira shows for you on every board of this computer")
+	cmd.Flags().StringVar(&names.here, "here", "", "your name on this board only")
+	cmd.Flags().BoolVar(&names.join, "join", false, "the person this board's people list has under your name is you")
+	cmd.Flags().BoolVar(&names.ask, "ask", false, "ask for the name at the terminal, as the installer does; without one, say how to set it")
+	cmd.MarkFlagsMutuallyExclusive("set", "here", "ask")
+	cmd.MarkFlagsMutuallyExclusive("join", "here", "ask")
+	return cmd
 }
 
 // boardGit is the git side of this board, gathered in one place so the text and
@@ -129,7 +177,7 @@ func plural(n int, word string) string {
 }
 
 // boardState collects the four facts, or nil when there is no board here.
-func boardState() *boardGit {
+func boardState(errw io.Writer) *boardGit {
 	s, err := openStore()
 	if err != nil {
 		return nil
@@ -163,7 +211,7 @@ func boardState() *boardGit {
 	} else {
 		st.RefMode = true
 	}
-	st.FileOnly = fileOnlyCount(s, st.RefMode)
+	st.FileOnly = fileOnlyCount(s, st.RefMode, errw)
 	return st
 }
 
@@ -176,7 +224,7 @@ func boardState() *boardGit {
 // onRefs comes from the caller rather than being asked for again: boardState
 // has just decided it, and one command answering "does this board carry tickets
 // on refs" twice is one command that can answer it two ways.
-func fileOnlyCount(s *ticket.Store, onRefs bool) int {
+func fileOnlyCount(s *ticket.Store, onRefs bool, errw io.Writer) int {
 	paths, err := s.Paths()
 	if err != nil {
 		return 0
@@ -184,10 +232,15 @@ func fileOnlyCount(s *ticket.Store, onRefs bool) int {
 	onRef := map[string]bool{}
 	if onRefs {
 		ids, err := refs.Repo.List()
-		if err == nil {
-			for _, id := range ids {
-				onRef[id] = true
-			}
+		if err != nil {
+			// Read as "no refs", every file here would count as file-only.
+			// The count reads 0 then, and the warning is what says it is not
+			// a real answer.
+			fmt.Fprintf(errw, "jaira: warning: could not count the tickets that are on no ref: %v\n", err)
+			return 0
+		}
+		for _, id := range ids {
+			onRef[id] = true
 		}
 	}
 	n := 0

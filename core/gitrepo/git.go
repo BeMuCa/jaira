@@ -15,7 +15,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
+
+	"github.com/BeMuCa/jaira/core/agentfile"
+	"github.com/BeMuCa/jaira/core/ticket"
 )
 
 // Repo is a git working tree.
@@ -51,6 +55,20 @@ func (r *Repo) Tracks(path string) bool {
 	return err == nil && strings.TrimSpace(out) != ""
 }
 
+// Untracked lists the files under path, relative to Dir, that git neither
+// tracks nor ignores; none outside a repository or without git.
+func (r *Repo) Untracked(path string) []string { return r.lsFiles(path, "--others") }
+
+// Holds lists the files under path, relative to Dir, that git tracks or 'git
+// add' would: whatever keeps a file out of git, it is not among them.
+func (r *Repo) Holds(path string) []string { return r.lsFiles(path, "--others", "--cached") }
+
+func (r *Repo) lsFiles(path string, which ...string) []string {
+	// -z: git quotes a path with an umlaut otherwise.
+	out, _ := r.run(append(append([]string{"ls-files", "--exclude-standard", "-z"}, which...), "--", path)...)
+	return strings.FieldsFunc(out, func(c rune) bool { return c == 0 })
+}
+
 // Root returns the working tree root.
 func (r *Repo) Root() (string, error) {
 	out, err := r.run("rev-parse", "--show-toplevel")
@@ -75,19 +93,41 @@ func (r *Repo) Commits(shas []string) ([]Commit, error) {
 		if strings.TrimSpace(sha) == "" {
 			continue
 		}
+		if !IsSHA(sha) {
+			out = append(out, Commit{SHA: sha, Short: ShortSHA(sha)})
+			continue
+		}
 		line, err := r.run("show", "-s", "--format=%H%x1f%h%x1f%s%x1f%an%x1f%aI", sha)
 		if err != nil {
-			out = append(out, Commit{SHA: sha, Short: shortSHA(sha)})
+			out = append(out, Commit{SHA: sha, Short: ShortSHA(sha)})
 			continue
 		}
 		parts := strings.Split(strings.TrimSpace(line), "\x1f")
 		if len(parts) < 5 {
-			out = append(out, Commit{SHA: sha, Short: shortSHA(sha)})
+			out = append(out, Commit{SHA: sha, Short: ShortSHA(sha)})
 			continue
 		}
 		out = append(out, Commit{SHA: parts[0], Short: parts[1], Subject: parts[2], Author: parts[3], Date: parts[4]})
 	}
 	return out, nil
+}
+
+// codeOnly is the pathspec that keeps ticket files out of Diff and WorktreeDiff:
+// the whole repository, minus every place a ticket file lives — on the board,
+// filed in the logbook, rejected into the archive. A filed ticket carries the
+// same outcome and notes as one on the board, and a commit that filed it can
+// be in a ticket's commit list by the file's history alone. ",top" anchors
+// each exclusion at the repository root so it holds whatever directory Dir is.
+var codeOnly = []string{
+	":/",
+	":(exclude,top).jaira/tickets",
+	":(exclude,top).jaira/logbook",
+	":(exclude,top).jaira/archive",
+}
+
+// pathspec returns args, then "--", then codeOnly.
+func pathspec(args ...string) []string {
+	return append(append(args, "--"), codeOnly...)
 }
 
 // Diff returns the combined patch for a set of commits, scoped to those commits
@@ -100,6 +140,16 @@ func (r *Repo) Commits(shas []string) ([]Commit, error) {
 // otherwise report them as diffs it had shown — the same fraction-reported-whole
 // failure this package was fixed for. There is no error return because there is
 // no failure: an unshowable sha is an outcome, not a broken repository.
+//
+// Ticket files (codeOnly) are left out for the reason WorktreeDiff leaves them
+// out, and one
+// more: the ticket file rides in the same commits as the code, so its patch
+// carries the implementer's outcome and notes — and a lane that declares it
+// does not take them (review reads goal, definition-of-done and diff only, so
+// it judges the code without the author's account of it) would read them in
+// the diff all the same. A commit that touched nothing but its ticket file
+// therefore leaves no text here at all — it carried no code to judge — while
+// it is still counted in the commits the caller names.
 func (r *Repo) Diff(shas []string) (string, []string) {
 	var b strings.Builder
 	var unavailable []string
@@ -107,10 +157,25 @@ func (r *Repo) Diff(shas []string) (string, []string) {
 		if strings.TrimSpace(sha) == "" {
 			continue
 		}
-		out, err := r.run("show", "--patch", "--stat", "--format=commit %H%n%s%n", sha)
+		if name, _, ok := ForeignCommit(sha); ok {
+			// Recorded from a second repository: real, only not in this one.
+			b.WriteString(fmt.Sprintf("commit %s\n  (in repository %s, not this one)\n\n", sha, name))
+			unavailable = append(unavailable, sha)
+			continue
+		}
+		if !IsSHA(sha) {
+			b.WriteString(fmt.Sprintf("commit %s\n  (not a commit id)\n\n", sha))
+			unavailable = append(unavailable, sha)
+			continue
+		}
+		out, err := r.run(pathspec("show", "--patch", "--stat", "--format=commit %H%n%s%n", sha)...)
 		if err != nil {
 			b.WriteString(fmt.Sprintf("commit %s\n  (not available locally)\n\n", sha))
 			unavailable = append(unavailable, sha)
+			continue
+		}
+		if out == "" {
+			// Only the ticket file changed; see above.
 			continue
 		}
 		b.WriteString(out)
@@ -126,6 +191,9 @@ func (r *Repo) Stat(shas []string) (string, error) {
 	}
 	var b strings.Builder
 	for _, sha := range shas {
+		if !IsSHA(sha) {
+			continue
+		}
 		out, err := r.run("show", "--stat=200", "--format=", sha)
 		if err != nil {
 			continue
@@ -152,7 +220,37 @@ func (r *Repo) Branch() string {
 	return strings.TrimSpace(out)
 }
 
-func shortSHA(s string) string {
+// FirstAuthor is the author name of the oldest commit touching path, which
+// is the commit that created it: who made a board, read off its lanes
+// directory. "" when nothing under path is committed yet, outside a
+// repository, or without git.
+func (r *Repo) FirstAuthor(path string) string {
+	out, err := r.run("log", "--reverse", "--format=%an", "--", path)
+	if err != nil {
+		return ""
+	}
+	first, _, _ := strings.Cut(out, "\n")
+	return strings.TrimSpace(first)
+}
+
+// IsSHA reports whether s is a commit id: 4 to 64 hex digits. The shas these
+// functions take come from a ticket's hand-editable commits: field, and a git
+// argument is an option when it starts with a dash — "--output=<path>" in that
+// field would make 'git show' write over a file. Only an id is handed to git.
+func IsSHA(s string) bool {
+	if len(s) < 4 || len(s) > 64 {
+		return false
+	}
+	for _, c := range s {
+		if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F') {
+			return false
+		}
+	}
+	return true
+}
+
+// ShortSHA is a commit id as a person reads it.
+func ShortSHA(s string) string {
 	if len(s) > 7 {
 		return s[:7]
 	}
@@ -195,7 +293,7 @@ func (r *Repo) runTolerating(code int, args ...string) (string, error) {
 // in full.
 //
 // A lane judges what is in front of it, and on a conversational ticket — where
-// the worker hands back a commit line instead of committing — that is the
+// the lane's work stays uncommitted until the lane ends — that is the
 // worktree and not the commits. The rule "a lane that changed no code commits
 // nothing" leaves work lying there on an autonomous board too, so this is not
 // a conversational-mode special case. Telling the reviewer to go and look for
@@ -208,9 +306,8 @@ func (r *Repo) runTolerating(code int, args ...string) (string, error) {
 // already carries as goal, definition-of-done and notes. ",top" anchors the
 // exclusion at the repository root so it holds whatever directory Dir is.
 func (r *Repo) WorktreeDiff() (string, error) {
-	const notTickets = ":(exclude,top).jaira/tickets"
 	var b strings.Builder
-	tracked, err := r.run("-c", "core.quotePath=false", "diff", "HEAD", "--patch", "--stat", "--", ":/", notTickets)
+	tracked, err := r.run(pathspec("-c", "core.quotePath=false", "diff", "HEAD", "--patch", "--stat")...)
 	if err != nil {
 		return "", err
 	}
@@ -226,7 +323,7 @@ func (r *Repo) WorktreeDiff() (string, error) {
 	// the quoting off on the way in and settles paths with spaces in them at
 	// the same time; core.quotePath=false turns it off on the way out, so the
 	// patch a reviewer reads names the file rather than its escape sequence.
-	others, err := r.run("ls-files", "--others", "--exclude-standard", "-z", "--", ":/", notTickets)
+	others, err := r.run(pathspec("ls-files", "--others", "--exclude-standard", "-z")...)
 	if err != nil {
 		return "", err
 	}
@@ -256,4 +353,375 @@ func (r *Repo) WorktreeDiff() (string, error) {
 		b.WriteString(out)
 	}
 	return b.String(), nil
+}
+
+// HuntState is what a bug hunt at one commit says about the code now.
+type HuntState int
+
+const (
+	// HuntCovers: nothing the ticket committed since touched what it read,
+	// and nothing it read is changed and not committed.
+	HuntCovers HuntState = iota
+	// HuntStale: a commit of the ticket since then touched what it read, or
+	// this checkout does not descend from the hunt's commit.
+	HuntStale
+	// HuntUnknown: no commit since, but a file it read is changed and not
+	// committed. Whether the hunt saw that change git cannot tell — the hunt
+	// may have read the change before it was committed — so this is neither covered nor stale.
+	HuntUnknown
+)
+
+// HuntCoverage compares commits only, never clocks: a hunt is stale when a
+// commit since then that names the ticket and is no merge touched the paths
+// it read. Every commit of a ticket names it (the house rule its commit list
+// is built from), so master merged into the branch — work other people
+// reviewed — does not count, on the branch or after it was merged; what a
+// merge's conflict resolution wrote does not either. The limit of that rule:
+// a commit of this ticket that does not name it is not seen. A commit that is
+// no ancestor of HEAD — the hunt ran on a branch this checkout does not have
+// — reads as stale. Board data — everything under .jaira/ but the lane
+// prompts — never counts: a tag, a milestone or a pulled ticket changes no
+// code. Neither does an uncommitted AGENTS.md or CLAUDE.md in which only
+// jaira's own block differs: jaira rewrites it by itself after an update. Paths are relative to the repository root; none, or one that is
+// neither in commit nor on disk (a file list split at a space inside a
+// name), means all code (codeOnly).
+func (r *Repo) HuntCoverage(commit, ticketID string, paths []string) (HuntState, error) {
+	if !ticket.ValidID(ticketID) {
+		return HuntStale, fmt.Errorf("gitrepo: %q is no ticket id", ticketID)
+	}
+	// Without git or outside a repository git cannot answer at all: an
+	// error, which a caller reads as unknown — never as a stale hunt.
+	if _, err := r.run("rev-parse", "--verify", "--quiet", "HEAD^{commit}"); err != nil {
+		return HuntUnknown, fmt.Errorf("gitrepo: cannot read HEAD: %w", err)
+	}
+	// A commit this repository does not have — rebased away and
+	// force-pushed, seen from a fresh clone — is as far from HEAD as one
+	// that is no ancestor: the hunt read code this checkout does not hold.
+	if _, err := r.run("rev-parse", "--verify", "--quiet", commit+"^{commit}"); err != nil {
+		return HuntStale, nil
+	}
+	if _, err := r.run("merge-base", "--is-ancestor", commit, "HEAD"); err != nil {
+		return HuntStale, nil
+	}
+	specs, err := r.huntedSpecs(commit, paths)
+	if err != nil {
+		return HuntStale, err
+	}
+	own, err := r.run(append([]string{"-c", "core.quotePath=false", "log", "--no-merges", "--format=", "--name-only", "-z", "--extended-regexp", "--regexp-ignore-case", "--grep=" + namesTicket(ticketID), commit + "..HEAD", "--"}, specs...)...)
+	if err != nil {
+		return HuntStale, err
+	}
+	if r.anyCode(own) {
+		return HuntStale, nil
+	}
+	// Named from the repository root whatever diff.relative says.
+	changed, err := r.run(append([]string{"-c", "core.quotePath=false", "-c", "diff.relative=false", "diff", "--name-only", "-z", "HEAD", "--"}, specs...)...)
+	if err != nil {
+		return HuntStale, err
+	}
+	others, err := r.run(append([]string{"-c", "core.quotePath=false", "ls-files", "--others", "--exclude-standard", "--full-name", "-z", "--"}, specs...)...)
+	if err != nil {
+		return HuntStale, err
+	}
+	if r.anyCode(r.withoutOwnBlocks(changed)) || r.anyCode(others) {
+		return HuntUnknown, nil
+	}
+	return HuntCovers, nil
+}
+
+// withoutOwnBlocks is git's NUL-separated list of changed files without the
+// board's agent instruction files in which only jaira's own block changed.
+func (r *Repo) withoutOwnBlocks(list string) string {
+	own := r.agentFilePaths()
+	var rest []string
+	for _, p := range strings.Split(list, "\x00") {
+		if !slices.Contains(own, p) || !r.onlyBlockChanged(p) {
+			rest = append(rest, p)
+		}
+	}
+	return strings.Join(rest, "\x00")
+}
+
+// agentFilePaths are the board's agent instruction files as git names them,
+// from the repository root. jaira writes the block through a symlink, and git
+// then lists the file the link leads to, so that is the one named here.
+func (r *Repo) agentFilePaths() []string {
+	root, err := r.Root()
+	if err != nil {
+		return nil
+	}
+	if root, err = filepath.EvalSymlinks(root); err != nil {
+		return nil
+	}
+	var paths []string
+	for _, name := range agentfile.Names {
+		file, err := filepath.EvalSymlinks(filepath.Join(r.Dir, name))
+		if err != nil {
+			continue
+		}
+		if file, err = filepath.Abs(file); err != nil {
+			continue
+		}
+		if rel, err := filepath.Rel(root, file); err == nil {
+			paths = append(paths, filepath.ToSlash(rel))
+		}
+	}
+	return paths
+}
+
+// onlyBlockChanged reports that path, from the repository root, differs from
+// HEAD in nothing but jaira's own block. Anything git cannot answer reads as
+// no.
+func (r *Repo) onlyBlockChanged(path string) bool {
+	spec := ":(top,literal)" + path
+	// Says something when the file was deleted, or its mode or type changed.
+	summary, err := r.run("-c", "diff.relative=false", "diff", "--summary", "HEAD", "--", spec)
+	if err != nil || strings.TrimSpace(summary) != "" {
+		return false
+	}
+	// Both sides are read off one diff that shows the whole file, not off the
+	// disk: git leaves out line endings that differ only by core.autocrlf or
+	// .gitattributes, and a comparison of its own would call those a change.
+	// patchSides needs the leading space diff.suppressBlankEmpty takes away.
+	patch, err := r.run("-c", "diff.relative=false", "-c", "diff.suppressBlankEmpty=false", "diff", "--no-ext-diff", "--no-textconv", "--no-color", "--unified=1000000", "HEAD", "--", spec)
+	if err != nil {
+		return false
+	}
+	return agentfile.SameOutsideBlock(patchSides(patch))
+}
+
+// patchSides are the old and the new text of a one-file patch whose context
+// spans the whole file; both empty when it has no hunk, as for a binary file.
+func patchSides(patch string) (before, after string) {
+	_, hunk, _ := strings.Cut(patch, "\n@@ ")
+	_, hunk, _ = strings.Cut(hunk, "\n") // the rest of the hunk header
+	var last byte
+	for _, line := range strings.SplitAfter(hunk, "\n") {
+		if line == "" {
+			continue
+		}
+		mark, text := line[0], line[1:]
+		if mark == '\\' { // "\ No newline at end of file", of the line above
+			if last != '+' {
+				before = strings.TrimSuffix(before, "\n")
+			}
+			if last != '-' {
+				after = strings.TrimSuffix(after, "\n")
+			}
+			continue
+		}
+		if mark != '+' {
+			before += text
+		}
+		if mark != '-' {
+			after += text
+		}
+		last = mark
+	}
+	return before, after
+}
+
+// anyCode reports a path in git's NUL-separated list that is no board data.
+// git names paths from the repository root, and a board may live in a
+// subdirectory of it (init and share support that), so its .jaira/ is
+// matched below the board's own prefix; a path outside the board's
+// directory is code.
+func (r *Repo) anyCode(list string) bool {
+	prefix, _ := r.run("rev-parse", "--show-prefix")
+	prefix = strings.TrimSpace(prefix)
+	for _, p := range strings.Split(list, "\x00") {
+		if p = strings.TrimSpace(p); p == "" {
+			continue
+		}
+		rel, inBoard := strings.CutPrefix(p, prefix)
+		if !inBoard || !isBoardData(rel) {
+			return true
+		}
+	}
+	return false
+}
+
+// isBoardData reports a path under .jaira/ that is no lane prompt: tickets,
+// tags, milestones, settings — what the board writes, not code. Lane prompts
+// are today's board's in .jaira/lanes/ and a named board's in
+// .jaira/boards/<name>/lanes/ (core/lane boardLanesDir).
+func isBoardData(p string) bool {
+	rest, ok := strings.CutPrefix(p, ".jaira/")
+	if !ok {
+		return false
+	}
+	if strings.HasPrefix(rest, "lanes/") {
+		return false
+	}
+	if board, ok := strings.CutPrefix(rest, "boards/"); ok {
+		if _, file, ok := strings.Cut(board, "/"); ok && strings.HasPrefix(file, "lanes/") {
+			return false
+		}
+	}
+	return true
+}
+
+// huntedSpecs turns a hunt's file list into pathspecs: each one literal, or
+// all code when the list is empty or names a path that is neither in commit
+// nor on disk — a list a reader cannot trust is not narrowed by.
+func (r *Repo) huntedSpecs(commit string, paths []string) ([]string, error) {
+	if len(paths) == 0 {
+		return codeOnly, nil
+	}
+	root, err := r.Root()
+	if err != nil {
+		return nil, err
+	}
+	listed, err := r.run(append([]string{"-c", "core.quotePath=false", "ls-tree", "-r", "--name-only", "--full-tree", "-z", commit, "--"}, paths...)...)
+	if err != nil {
+		return nil, err
+	}
+	known := map[string]bool{}
+	for _, p := range strings.Split(listed, "\x00") {
+		known[p] = true
+	}
+	specs := make([]string, 0, len(paths))
+	for _, p := range paths {
+		if !known[p] {
+			if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(p))); err != nil {
+				return codeOnly, nil
+			}
+		}
+		specs = append(specs, ":(top,literal)"+p)
+	}
+	return specs, nil
+}
+
+// Dirty reports whether a tracked file has a change, staged or not. Untracked
+// files do not count: a handover commits only what git already tracks.
+func (r *Repo) Dirty() (bool, error) {
+	out, err := r.run("status", "--porcelain", "--untracked-files=no")
+	return strings.TrimSpace(out) != "", err
+}
+
+// CommitTracked stages the changes to tracked files and commits them. It is the
+// one place a handover turns uncommitted work into a commit the receiver can
+// check out. Untracked files stay out: the handover pushes this commit, so a
+// file git was never told about (a scratch credentials file, say) must not
+// travel with it.
+func (r *Repo) CommitTracked(message string) error {
+	if _, err := r.run("add", "-u"); err != nil {
+		return err
+	}
+	_, err := r.run("commit", "--quiet", "-m", message)
+	return err
+}
+
+// Push sends branch to remote and sets it as the branch's upstream. It fails
+// when the remote refuses, and nothing about the local branch changes then.
+func (r *Repo) Push(remote, branch string) error {
+	_, err := r.run("push", "--quiet", "-u", remote, branch)
+	return err
+}
+
+// RemoteBranches lists the branches remote has as last fetched, by bare name.
+func (r *Repo) RemoteBranches(remote string) []string {
+	out, err := r.run("for-each-ref", "--format=%(refname:lstrip=3)", "refs/remotes/"+remote+"/")
+	if err != nil {
+		return nil
+	}
+	var names []string
+	for _, n := range strings.Split(strings.TrimSpace(out), "\n") {
+		if n = strings.TrimSpace(n); n != "" && n != "HEAD" {
+			names = append(names, n)
+		}
+	}
+	return names
+}
+
+// CheckedOut reports whether some worktree of this repository has branch
+// checked out. git refuses a second checkout of one branch, so a new worktree
+// for it can only be made when this is false.
+func (r *Repo) CheckedOut(branch string) bool {
+	out, err := r.run("worktree", "list", "--porcelain")
+	return err == nil && strings.Contains(out, "\nbranch refs/heads/"+branch+"\n")
+}
+
+// AddWorktree fetches branch from remote and checks it out in a new worktree
+// at path. A local branch of that name is brought up to the remote's first when
+// it is behind, and used as it is when it is ahead; a local branch that has
+// diverged is refused, and no worktree is made. Without a local branch of that
+// name, one is created to track the remote's. A branch that is checked out in
+// some worktree already is refused before anything moves, so no caller can
+// move a checked-out branch under its worktree.
+func (r *Repo) AddWorktree(path, remote, branch string) error {
+	if err := r.CheckBranch(branch); err != nil {
+		return err
+	}
+	if r.CheckedOut(branch) {
+		return fmt.Errorf("branch %s is already checked out in a worktree, so no worktree was made for it", branch)
+	}
+	if _, err := r.run("fetch", "--quiet", "--", remote, branch); err != nil {
+		return err
+	}
+	if _, err := r.run("show-ref", "--verify", "--quiet", "refs/heads/"+branch); err == nil {
+		if err := r.fastForward(branch, remote+"/"+branch); err != nil {
+			return err
+		}
+		_, err = r.run("worktree", "add", "--", path, branch)
+		return err
+	}
+	_, err := r.run("worktree", "add", "--track", "-b", branch, "--", path, remote+"/"+branch)
+	return err
+}
+
+// CheckBranch refuses a name that is not a branch name: one git would read as an
+// option, or that check-ref-format --branch rejects. A caller checks before it
+// runs any git command with the name.
+func (r *Repo) CheckBranch(name string) error {
+	if !strings.HasPrefix(name, "-") {
+		if _, err := r.run("check-ref-format", "--branch", name); err == nil {
+			return nil
+		}
+	}
+	return fmt.Errorf("branch %q is not a branch name; nothing was checked out", name)
+}
+
+// fastForward moves the local branch to upstream when the local branch is an
+// ancestor of it. A local branch that is ahead of upstream is left as it is; one
+// that has diverged from it is refused, and nothing is moved.
+func (r *Repo) fastForward(branch, upstream string) error {
+	localOut, err := r.run("rev-parse", "refs/heads/"+branch)
+	if err != nil {
+		return err
+	}
+	upstreamOut, err := r.run("rev-parse", upstream)
+	if err != nil {
+		return err
+	}
+	local, remote := strings.TrimSpace(localOut), strings.TrimSpace(upstreamOut)
+	baseOut, baseErr := r.run("merge-base", local, remote)
+	base := strings.TrimSpace(baseOut)
+	switch {
+	case baseErr != nil || (base != local && base != remote):
+		return fmt.Errorf("local branch %s has diverged from %s, so no worktree was made; move or delete the local branch and pull again", branch, upstream)
+	case base == local && local != remote:
+		_, err := r.run("update-ref", "refs/heads/"+branch, remote, local)
+		return err
+	}
+	return nil
+}
+
+// Author is who wrote a commit, as git records it.
+type Author struct{ Name, Email string }
+
+// RecentAuthors lists the author of every commit since the given git date (for
+// example "30.days"), one entry per commit. A repository with no history has no
+// authors, and that is an answer, not an error.
+func (r *Repo) RecentAuthors(since string) []Author {
+	out, err := r.run("log", "--since="+since, "--format=%an%x1f%ae")
+	if err != nil || strings.TrimSpace(out) == "" {
+		return nil
+	}
+	var authors []Author
+	for _, line := range strings.Split(strings.TrimSpace(out), "\n") {
+		name, email, _ := strings.Cut(line, "\x1f")
+		authors = append(authors, Author{Name: name, Email: email})
+	}
+	return authors
 }

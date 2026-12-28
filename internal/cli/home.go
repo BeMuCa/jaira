@@ -7,6 +7,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/spf13/cobra"
 
+	coreidentity "github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/project"
 	"github.com/BeMuCa/jaira/core/ticket"
 	"github.com/BeMuCa/jaira/internal/tui"
@@ -19,6 +20,7 @@ import (
 // for something glanced at constantly — `jaira board` remains the direct route
 // and is documented as such.
 func runHome(cmd *cobra.Command) error {
+	settleName(cmd, g.dir)
 	for {
 		// Anything under the working directory counts as a board worth offering
 		// even if it has never been opened, so a fresh clone shows up without
@@ -36,6 +38,10 @@ func runHome(cmd *cobra.Command) error {
 		fh, ok := final.(*tui.Home)
 		if !ok || fh.Quit || fh.Chosen == "" {
 			return nil
+		}
+		// Without a name they were asked above, and gave none.
+		if coreidentity.MachineName() != "" {
+			settleName(cmd, fh.Chosen)
 		}
 		if err := openBoardAt(fh.Chosen); err != nil {
 			return err
@@ -56,8 +62,7 @@ func openBoardAt(dir string) error {
 	if err != nil {
 		return err
 	}
-	_, err = tea.NewProgram(m).Run()
-	return err
+	return runBoard(m)
 }
 
 func newProjectsAddCmd() *cobra.Command {
@@ -93,11 +98,27 @@ descends into caches and mounted drives to find nothing.`,
 				}
 				roots = []string{s.Root}
 			}
+			// What was recorded, not what was named: a worktree is recorded
+			// as its main checkout, a board in the temporary directory not at
+			// all, and reporting the path as given would claim otherwise.
+			added := []string{}
+			seen := map[string]bool{}
 			for _, r := range roots {
-				project.Remember(r)
+				rec, err := project.Remember(r)
+				if err != nil {
+					return fmt.Errorf("could not record %s: %w", r, err)
+				}
+				if rec != "" && !seen[rec] {
+					seen[rec] = true
+					added = append(added, rec)
+				}
 			}
+			roots = added
 			if g.jsonOut {
 				return emit(w, map[string]any{"added": roots, "count": len(roots)})
+			}
+			if len(roots) == 0 {
+				fmt.Fprintln(w, "Nothing registered: boards in the temporary directory are not recorded.")
 			}
 			for _, r := range roots {
 				fmt.Fprintf(w, "Registered %s\n", r)

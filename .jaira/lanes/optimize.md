@@ -7,9 +7,11 @@ precedence: 48
 agentic: true
 model-tier: strong
 rejects-to: in-progress
+max-rounds: 3
 input-requires: [goal, definition-of-done, outcome-what, diff]
 output-produces: [review-gaps]
 creator: BeMuCa
+default-board: false
 ---
 
 # Prompt
@@ -40,7 +42,8 @@ Four passes over the diff, in this order:
    hypothetical speed.
 
 Make the changes. This lane edits; it does not only report. After each edit, run
-the tests, and stop if they go red — a cleanup that breaks the build is not one.
+the tests — under `tests: affected` in this lane's payload only those that cover
+the change — and stop if they go red: a cleanup that breaks the build is not one.
 
 Write what you removed and what you left into `review-gaps`, so the reader knows
 what was considered rather than only what happened:

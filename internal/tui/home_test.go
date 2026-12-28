@@ -10,6 +10,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+
+	"github.com/BeMuCa/jaira/core/release"
 )
 
 func makeBoard(t *testing.T, root, name string) string {
@@ -398,5 +400,75 @@ func TestHomeStatsCountLogbookEntriesPerDayAcrossBoards(t *testing.T) {
 	h.Update(tea.KeyPressMsg{Code: 's', Text: "s"})
 	if out := stripANSI(h.render()); strings.Contains(out, "logbook entries per day") {
 		t.Errorf("second s did not hide the chart:\n%s", out)
+	}
+}
+
+// lineIndex is the row whose whole text is want, or -1.
+func lineIndex(out, want string) int {
+	for i, l := range strings.Split(out, "\n") {
+		if strings.TrimSpace(l) == want {
+			return i
+		}
+	}
+	return -1
+}
+
+func TestHomeWOpensReleaseNotesNewestFirst(t *testing.T) {
+	all := release.Since("")
+	if len(all) < 2 {
+		t.Skip("needs at least two releases with notes")
+	}
+	root := t.TempDir()
+	h := newHome(t, []string{makeBoard(t, root, "alpha")}, 120, 4000)
+
+	h.Update(tea.KeyPressMsg{Code: 'w', Text: "w"})
+	if h.notes == nil {
+		t.Fatal("w did not open the release notes")
+	}
+	// One version per page, the newest first; left pages to the older one.
+	first := fmt.Sprintf("%s · 1/%d", all[0].Version, len(all))
+	if out := stripANSI(h.render()); !strings.Contains(out, first) || lineIndex(out, all[1].Version) >= 0 {
+		t.Fatalf("want only %q on the first page:\n%s", first, out)
+	}
+	h.Update(tea.KeyPressMsg{Code: tea.KeyLeft})
+	if out, second := stripANSI(h.render()), fmt.Sprintf("%s · 2/%d", all[1].Version, len(all)); !strings.Contains(out, second) {
+		t.Fatalf("left did not page to %q:\n%s", second, out)
+	}
+
+	h.Update(tea.KeyPressMsg{Code: tea.KeyEsc})
+	if h.notes != nil || !strings.Contains(stripANSI(h.render()), "alpha") {
+		t.Error("esc did not return to the project list")
+	}
+}
+
+// The launcher's release notes are a box over the launcher, not a screen of
+// their own: the launcher's first row stays where it was above the box.
+func TestHomeWDrawsReleaseNotesOverTheLauncher(t *testing.T) {
+	root := t.TempDir()
+	h := newHome(t, []string{makeBoard(t, root, "alpha")}, 120, 40)
+	before := strings.Split(stripANSI(h.render()), "\n")[0]
+
+	h.Update(tea.KeyPressMsg{Code: 'w', Text: "w"})
+	out := stripANSI(h.render())
+	if first := strings.Split(out, "\n")[0]; first != before {
+		t.Errorf("first row changed from %q to %q: the notes replaced the launcher", before, first)
+	}
+	if !strings.Contains(out, "╭") || !strings.Contains(out, "Release notes") {
+		t.Errorf("no framed notes box:\n%s", out)
+	}
+}
+
+func TestHomeHintNamesTheReleaseNotesKey(t *testing.T) {
+	root := t.TempDir()
+	for _, w := range []int{120, 40} {
+		out := stripANSI(newHome(t, []string{makeBoard(t, root, "alpha")}, w, 40).render())
+		if !strings.Contains(out, "w release notes") {
+			t.Errorf("width %d: hint line does not name %q:\n%s", w, "w release notes", out)
+		}
+		for _, l := range strings.Split(out, "\n") {
+			if lipgloss.Width(l) > w {
+				t.Errorf("width %d: line is %d wide: %q", w, lipgloss.Width(l), l)
+			}
+		}
 	}
 }

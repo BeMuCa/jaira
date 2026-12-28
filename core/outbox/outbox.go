@@ -51,6 +51,9 @@ const (
 	// KindEpic is an epic's ref. An epic has no file on disk, so this
 	// queue is also where an unsent epic is read back from.
 	KindEpic Kind = "epics"
+	// KindRoad is a road's ref. Like an epic it has no file on disk, and its
+	// queue is where an unsent road is read back from.
+	KindRoad Kind = "roads"
 )
 
 func (k Kind) or(def Kind) Kind {
@@ -103,6 +106,16 @@ type Entry struct {
 	// replaced Content in the meantime.
 	Migration *Migration `json:"migration,omitempty"`
 
+	// Contested is set on a write that waited in one of a tree's two outboxes
+	// while the other held a refusal of the same ticket, or for a delete anything
+	// about it (Adopt). Its lease may be the very write that won, so it is judged
+	// before it is pushed, and a delete is not pushed at all.
+	Contested bool `json:"contested,omitempty"`
+
+	// Filed is set on the write of a ticket that has been logged or archived:
+	// its file lands in a branch as it is, so anything else on the ref is told.
+	Filed bool `json:"filed,omitempty"`
+
 	QueuedAt  time.Time `json:"queued-at"`
 	UpdatedAt time.Time `json:"updated-at"`
 	By        string    `json:"by,omitempty"`
@@ -121,7 +134,41 @@ type Migration struct {
 func (e Entry) Age() time.Duration { return time.Since(e.QueuedAt) }
 
 // Box is the queue for one working tree.
-type Box struct{ Dir string }
+type Box struct {
+	Dir string
+	// Mark names the file that stands while something waits here, and what it
+	// says. It is how the other working trees of the clone find this box, so it is
+	// written with the entry and not when the command ends: a command can be
+	// killed in between. nil for a box nobody else has to find.
+	Mark func() (file, text string)
+}
+
+// NoteWaiting brings the mark in line with what waits. It holds the box's lock,
+// or it could take away the mark of an entry queued since it looked.
+func (b *Box) NoteWaiting(file, text string) {
+	unlock, err := b.lock()
+	if err != nil {
+		return
+	}
+	defer unlock()
+	entries, err := b.List()
+	if err != nil {
+		return
+	}
+	if len(entries) == 0 {
+		_ = os.Remove(file)
+		return
+	}
+	writeMark(file, text)
+}
+
+// writeMark is best effort: without the mark the write still goes out from its
+// own tree.
+func writeMark(file, text string) {
+	if os.MkdirAll(filepath.Dir(file), 0o755) == nil {
+		_ = ticket.WriteAtomic(file, []byte(text))
+	}
+}
 
 // At returns the box for a store's working tree.
 func At(s *ticket.Store) *Box { return &Box{Dir: filepath.Join(s.StateDir(), "outbox")} }
@@ -161,6 +208,11 @@ func (b *Box) Queue(id string, op Op, content []byte, lease, by string) error {
 	return b.queueKind(KindTicket, id, "", op, content, lease, by, nil)
 }
 
+// QueueFiled is Queue for the final state of a ticket that has been filed away.
+func (b *Box) QueueFiled(id string, content []byte, lease, by string) error {
+	return b.queue(Entry{ID: id, Kind: KindTicket, Op: OpWrite, Content: string(content), Lease: lease, By: by, Filed: true})
+}
+
 // QueueMilestone files a pending write of a milestone file, under the same
 // rules: whole content, the lease the remote last confirmed, superseding any
 // earlier unsent write of the same milestone.
@@ -178,6 +230,15 @@ func (b *Box) QueueEpic(name string, content []byte, lease, by string) error {
 // copy of an edit made offline.
 func (b *Box) PendingEpic(name string) (Entry, bool) { return b.pendingKind(KindEpic, name) }
 
+// QueueRoad files a pending write of a road, under the same rules as an epic.
+func (b *Box) QueueRoad(name string, content []byte, lease, by string) error {
+	return b.queueKind(KindRoad, name, "", OpWrite, content, lease, by, nil)
+}
+
+// PendingRoad returns the unsent write of one road, the same copy an epic's
+// is read from while it waits.
+func (b *Box) PendingRoad(name string) (Entry, bool) { return b.pendingKind(KindRoad, name) }
+
 // QueueMigration files the first write of a milestone's ref when it moves an
 // older file to its ID: the migrated content, and the old ref's tip (or
 // "none"), which are sent as a commit of their own. Later edits replace the
@@ -186,31 +247,70 @@ func (b *Box) QueueMigration(key, file string, migrated []byte, from, by string)
 	return b.queueKind(KindMilestone, key, file, OpWrite, migrated, "", by, &Migration{File: file, Content: string(migrated), From: from})
 }
 
-// queueKind is what all of those are.
 func (b *Box) queueKind(kind Kind, key, file string, op Op, content []byte, lease, by string, mig *Migration) error {
-	if strings.TrimSpace(key) == "" {
+	return b.queue(Entry{ID: key, Kind: kind, File: file, Op: op, Content: string(content), Lease: lease, By: by, Migration: mig})
+}
+
+// queue is what all of those are.
+func (b *Box) queue(e Entry) error {
+	if strings.TrimSpace(e.ID) == "" {
 		return errors.New("outbox: no id")
 	}
-	ref := gitref.RefName(key)
-	switch kind {
+	switch e.Kind {
 	case KindMilestone:
-		ref = gitref.MilestoneRefName(key)
+		e.Ref = gitref.MilestoneRefName(e.ID)
 	case KindEpic:
-		ref = gitref.EpicRefName(key)
+		e.Ref = gitref.EpicRefName(e.ID)
+	case KindRoad:
+		e.Ref = gitref.RoadRefName(e.ID)
+	default:
+		e.Ref = gitref.RefName(e.ID)
 	}
-	now := time.Now().UTC()
-	e := Entry{
-		ID: key, Op: op, Ref: ref, Kind: kind,
-		Lease: lease, Content: string(content), File: file,
-		QueuedAt: now, UpdatedAt: now, By: by, Migration: mig,
+	e.QueuedAt = time.Now().UTC()
+	e.UpdatedAt = e.QueuedAt
+	if b.Mark != nil {
+		b.Mark() // asks git the first time, which is not done under the lock
 	}
-	if old, ok := b.pendingKind(kind, key); ok {
+	unlock, err := b.lock()
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	if old, ok := b.pendingKind(e.Kind, e.ID); ok {
 		e.Lease = old.Lease
 		e.QueuedAt = old.QueuedAt
 		if e.Migration == nil && e.Lease == "" {
 			e.Migration = old.Migration
 		}
 	}
+	if e.Kind == KindTicket && (e.Op == OpWrite || b.track(e.ID).Lost != "") {
+		if err := b.editTrackLocked(e.ID, func(t *track) {
+			t.Lost = ""
+			if e.Op == OpWrite {
+				t.hold([]byte(e.Content))
+			}
+		}); err != nil {
+			return err
+		}
+	}
+	return b.writeEntry(e)
+}
+
+// lock takes the box's lock, held around every read-then-write of an entry:
+// superseding one, dropping one, rekeying one. Without it a flush that read an
+// entry, pushed it and then dropped it by key would drop a write another
+// session queued for the same key during the push. It is never held across a
+// push or a git read, only across the few file operations of one decision.
+func (b *Box) lock() (func(), error) {
+	if err := os.MkdirAll(b.Dir, 0o755); err != nil {
+		return nil, err
+	}
+	return ticket.LockFile(filepath.Join(b.Dir, ".lock"))
+}
+
+// writeEntry files e under its kind and key. The caller holds the lock.
+func (b *Box) writeEntry(e Entry) error {
+	kind, key := e.Kind.or(KindTicket), e.ID
 	path := b.path(kind, key)
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
@@ -218,6 +318,9 @@ func (b *Box) queueKind(kind Kind, key, file string, op Op, content []byte, leas
 	data, err := json.MarshalIndent(e, "", "  ")
 	if err != nil {
 		return err
+	}
+	if b.Mark != nil {
+		writeMark(b.Mark()) // first: a mark without an entry harms nothing
 	}
 	if err := ticket.WriteAtomic(path, append(data, '\n')); err != nil {
 		return err
@@ -297,6 +400,7 @@ func (b *Box) List() ([]Entry, error) {
 		{milestoneDir, KindMilestone},
 		{string(KindMilestone), KindMilestone},
 		{string(KindEpic), KindEpic},
+		{string(KindRoad), KindRoad},
 	} {
 		got, err := b.readDir(filepath.Join(b.Dir, d.dir), d.kind)
 		if err != nil {
@@ -338,14 +442,121 @@ func (b *Box) readDir(dir string, kind Kind) ([]Entry, error) {
 	return out, nil
 }
 
-// Drop removes a queued write.
-func (b *Box) Drop(id string) error { return b.dropKind(KindTicket, id) }
+// Drop removes a queued write, whatever it holds by now. A caller that read
+// the entry, did something slow and wants to drop what it read uses Settle.
+func (b *Box) Drop(id string) error { return b.dropLocked(KindTicket, id) }
 
 // DropMilestone removes a queued write of a milestone.
-func (b *Box) DropMilestone(key string) error { return b.dropKind(KindMilestone, key) }
+func (b *Box) DropMilestone(key string) error { return b.dropLocked(KindMilestone, key) }
 
-// DropEpic removes a queued write of an epic.
-func (b *Box) DropEpic(name string) error { return b.dropKind(KindEpic, name) }
+func (b *Box) dropLocked(kind Kind, key string) error {
+	unlock, err := b.lock()
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	return b.dropKind(kind, key)
+}
+
+// Settle removes the entry a caller read as seen and has dealt with since —
+// had it refused, merged it, or found the remote already says it — but only
+// while it is still that entry. A write another session queued for the same
+// key in the meantime stays as it is: dropping it by key would lose it, and
+// for an epic the entry is the only copy of the edit. Its lease stays too:
+// nothing that write built on reached the remote, so it keeps the race it
+// would have run anyway.
+func (b *Box) Settle(seen Entry) error {
+	return b.settle(seen, nil)
+}
+
+// settle is Settle for an entry that was sent as it is. A newer entry is then
+// leased on *lease, the SHA the remote now holds: it was queued on top of the
+// bytes just sent (an entry is the whole file, superseding on the same local
+// state), and the lease it kept would only lose the next push to a write that
+// was our own. After a sent delete *lease is empty, which is the lease that
+// says "no ref". A nil lease leaves a newer entry alone.
+func (b *Box) settle(seen Entry, lease *string) error {
+	unlock, err := b.lock()
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	kind := seen.Kind.or(KindTicket)
+	now, ok := b.pendingKind(kind, seen.ID)
+	if !ok {
+		return nil
+	}
+	if sameWrite(now, seen) {
+		return b.dropKind(kind, seen.ID)
+	}
+	if lease == nil {
+		return nil
+	}
+	// The migration rode on the write just sent; leased, it is not sent again.
+	now.Lease, now.Migration = *lease, nil
+	return b.writeEntry(now)
+}
+
+// SettleTold is Settle for an entry whose fate somebody has to be told. tell runs
+// under the lock, while the entry is still that one, so of two sends at once only
+// one tells it. When tell fails the entry stays. told is false when somebody else
+// has dealt with the entry, or a newer write replaced it. refused is kept for
+// those (Lost).
+func (b *Box) SettleTold(seen Entry, refused bool, tell func() error) (told bool, err error) {
+	unlock, err := b.lock()
+	if err != nil {
+		return false, err
+	}
+	defer unlock()
+	kind := seen.Kind.or(KindTicket)
+	now, ok := b.pendingKind(kind, seen.ID)
+	if !ok || !sameWrite(now, seen) {
+		return false, nil
+	}
+	if err := tell(); err != nil {
+		return false, err
+	}
+	if refused {
+		if err := b.editTrackLocked(seen.ID, func(t *track) { t.Lost = lostDigest(seen.Op, []byte(seen.Content)) }); err != nil {
+			return false, err
+		}
+	}
+	return true, b.dropKind(kind, seen.ID)
+}
+
+// Replace puts content, leased on lease, in place of the entry the caller read
+// as seen, while it is still that entry; it keeps when that was first queued.
+// Unlike Queue it takes the given lease, not the queued one. A write queued
+// since stays as it is, as in Settle.
+func (b *Box) Replace(seen Entry, content []byte, lease, by string) error {
+	unlock, err := b.lock()
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	kind := seen.Kind.or(KindTicket)
+	now, ok := b.pendingKind(kind, seen.ID)
+	if ok && !sameWrite(now, seen) {
+		return nil
+	}
+	e := seen
+	e.Kind, e.Content, e.Lease, e.By, e.Migration = kind, string(content), lease, by, nil
+	e.UpdatedAt = time.Now().UTC()
+	return b.writeEntry(e)
+}
+
+// sameWrite reports whether two entries for one key would send the same
+// thing. When they were queued does not count: the same bytes queued again
+// are as sent as the first time.
+func sameWrite(a, b Entry) bool {
+	if a.Op != b.Op || a.Content != b.Content || a.File != b.File || a.Lease != b.Lease || a.Filed != b.Filed {
+		return false
+	}
+	if a.Migration == nil || b.Migration == nil {
+		return a.Migration == b.Migration
+	}
+	return *a.Migration == *b.Migration
+}
 
 // RekeyMilestone replaces the write an older build queued under oldKey — a
 // milestone's name — with one under newKey, its ID, naming the file to commit.
@@ -353,34 +564,31 @@ func (b *Box) DropEpic(name string) error { return b.dropKind(KindEpic, name) }
 // already has a write queued, that one stands: it is newer than anything an
 // old build could have said, and the old entry is dropped.
 func (b *Box) RekeyMilestone(oldKey, newKey, file string, content []byte, lease string) error {
+	unlock, err := b.lock()
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	old, ok := b.pendingKind(KindMilestone, oldKey)
 	if !ok {
 		return nil
 	}
 	if _, exists := b.pendingKind(KindMilestone, newKey); exists {
-		return b.DropMilestone(oldKey)
+		return b.dropKind(KindMilestone, oldKey)
 	}
 	e := Entry{
 		ID: newKey, Op: OpWrite, Ref: gitref.MilestoneRefName(newKey), Kind: KindMilestone,
 		Lease: lease, Content: string(content), File: file,
 		QueuedAt: old.QueuedAt, UpdatedAt: time.Now().UTC(), By: old.By,
 	}
-	path := b.path(KindMilestone, newKey)
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	if err := b.writeEntry(e); err != nil {
 		return err
 	}
-	data, err := json.MarshalIndent(e, "", "  ")
-	if err != nil {
-		return err
-	}
-	if err := ticket.WriteAtomic(path, append(data, '\n')); err != nil {
-		return err
-	}
-	return b.DropMilestone(oldKey)
+	return b.dropKind(KindMilestone, oldKey)
 }
 
 // dropKind removes a queued write of either kind, including one an older build
-// filed at the flat path.
+// filed at the flat path. The caller holds the lock.
 func (b *Box) dropKind(kind Kind, key string) error {
 	if err := os.Remove(b.path(kind, key)); err != nil && !os.IsNotExist(err) {
 		return err
@@ -408,6 +616,7 @@ type Sender interface {
 	Delete(id, lease string) error
 	WriteMilestone(key, file string, content []byte, lease string) (string, error)
 	WriteEpic(name string, content []byte, lease string) (string, error)
+	WriteRoad(name string, content []byte, lease string) (string, error)
 }
 
 // migrationSender is a Sender that can write a milestone's migration as a
@@ -446,6 +655,11 @@ type Result struct {
 	File string
 }
 
+// ErrSuperseded is a sender's answer for an entry that is no longer the queued
+// one: another process has dealt with it, or a newer write replaced it. There is
+// nothing to tell and nothing to take off the queue.
+var ErrSuperseded = errors.New("outbox: a newer write replaced this one")
+
 // Flush sends what it can and reports each entry.
 //
 // It stops at the first unreachable remote instead of walking the rest of the
@@ -464,27 +678,35 @@ func (b *Box) Flush(s Sender) ([]Result, error) {
 	var results []Result
 	for _, e := range entries {
 		kind := e.Kind.or(KindTicket)
-		sendErr := send(s, kind, e)
+		sha, sendErr := send(s, kind, e)
 
 		switch {
 		case sendErr == nil:
-			if err := b.dropKind(kind, e.ID); err != nil {
+			if err := b.settle(e, &sha); err != nil {
 				return results, err
 			}
+			results = append(results, Result{ID: e.ID, File: e.File, Kind: kind, Op: e.Op, Outcome: Sent})
+		case errors.Is(sendErr, ErrSuperseded):
+			// Not this one's to settle: what is queued now, if anything is, keeps
+			// its lease and goes out by itself.
 			results = append(results, Result{ID: e.ID, File: e.File, Kind: kind, Op: e.Op, Outcome: Sent})
 		case errors.Is(sendErr, gitref.ErrRaceLost):
 			// A refused milestone or epic write stays queued: its caller merges
 			// it into the winner and replaces it, and a failure on the way must
 			// not lose the edit — for an epic, which has no file on disk, the
 			// entry is the only copy of it.
-			if kind != KindMilestone && kind != KindEpic {
-				if err := b.dropKind(kind, e.ID); err != nil {
+			if kind != KindMilestone && kind != KindEpic && kind != KindRoad {
+				if err := b.Settle(e); err != nil {
 					return results, err
 				}
 			}
 			results = append(results, Result{ID: e.ID, File: e.File, Kind: kind, Op: e.Op, Outcome: Rejected, Err: sendErr})
 		case errors.Is(sendErr, gitref.ErrOffline), errors.Is(sendErr, gitref.ErrNoGit):
 			results = append(results, Result{ID: e.ID, File: e.File, Kind: kind, Op: e.Op, Outcome: Unsent, Err: sendErr})
+			return results, nil
+		case errors.Is(sendErr, gitref.ErrDenied):
+			// About the person, not the ticket: the next one would be denied too.
+			results = append(results, Result{ID: e.ID, File: e.File, Kind: kind, Op: e.Op, Outcome: Failed, Err: sendErr})
 			return results, nil
 		default:
 			results = append(results, Result{ID: e.ID, File: e.File, Kind: kind, Op: e.Op, Outcome: Failed, Err: sendErr})
@@ -499,35 +721,37 @@ func (b *Box) Flush(s Sender) ([]Result, error) {
 //
 // A milestone or an epic is only ever written, never deleted: no command
 // deletes one, so there is nothing to queue.
-func send(s Sender, kind Kind, e Entry) error {
+func send(s Sender, kind Kind, e Entry) (string, error) {
 	switch kind {
 	case KindEpic:
 		if e.Op != OpWrite {
-			return fmt.Errorf("outbox: unknown %s op %q", kind, e.Op)
+			return "", fmt.Errorf("outbox: unknown %s op %q", kind, e.Op)
 		}
-		_, err := s.WriteEpic(e.ID, []byte(e.Content), e.Lease)
-		return err
+		return s.WriteEpic(e.ID, []byte(e.Content), e.Lease)
+	case KindRoad:
+		if e.Op != OpWrite {
+			return "", fmt.Errorf("outbox: unknown %s op %q", kind, e.Op)
+		}
+		return s.WriteRoad(e.ID, []byte(e.Content), e.Lease)
 	case KindMilestone:
 		if e.Op != OpWrite {
-			return fmt.Errorf("outbox: unknown %s op %q", kind, e.Op)
+			return "", fmt.Errorf("outbox: unknown %s op %q", kind, e.Op)
 		}
 		file := e.File
 		if file == "" {
 			file = e.ID + ".md"
 		}
 		if m, ok := s.(migrationSender); ok && e.Migration != nil && e.Lease == "" {
-			_, err := m.WriteMigration(e.ID, e.Migration.File, []byte(e.Migration.Content), e.Migration.From, file, []byte(e.Content))
-			return err
+			return m.WriteMigration(e.ID, e.Migration.File, []byte(e.Migration.Content), e.Migration.From, file, []byte(e.Content))
 		}
-		_, err := s.WriteMilestone(e.ID, file, []byte(e.Content), e.Lease)
-		return err
+		return s.WriteMilestone(e.ID, file, []byte(e.Content), e.Lease)
 	}
 	switch e.Op {
 	case OpDelete:
-		return s.Delete(e.ID, e.Lease)
+		// A deleted ref has no SHA to lease a later write on.
+		return "", s.Delete(e.ID, e.Lease)
 	case OpWrite:
-		_, err := s.Write(e.ID, []byte(e.Content), e.Lease)
-		return err
+		return s.Write(e.ID, []byte(e.Content), e.Lease)
 	}
-	return fmt.Errorf("outbox: unknown op %q", e.Op)
+	return "", fmt.Errorf("outbox: unknown op %q", e.Op)
 }

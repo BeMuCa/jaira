@@ -1,0 +1,4 @@
+- > Write a ticket on your phone: Board, New ticket, signed with Face ID
+- + Create a ticket from a registered phone, or a laptop registered as one: open `jaira web` through `--allow-host`, Board, tab "New ticket", unlock with Face ID and press Create; no cockpit has to be open.
+- + Change the assignee of an open ticket from a registered phone too: open the ticket under Board and unlock with Face ID.
+- Reload "New ticket" in `jaira web` without losing what you typed: the browser keeps the form, per project, until the ticket is there or you empty it.

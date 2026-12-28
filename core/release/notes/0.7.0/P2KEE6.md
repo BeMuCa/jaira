@@ -1,0 +1,3 @@
+- ! Check `jaira web phone ls`: a registered phone now decides in every project of this computer after one Face ID, also one an older jaira registered for a single project; remove any that should not with `jaira web phone rm <name>`, which removes every phone of that name for all projects.
+- ! Restart a running `jaira web` after the update, reload the page on the phone and unlock it with Face ID once; press Execute again for a decision no cockpit had taken before the update.
+- Type `jaira web phone add` in any folder, once per phone: Lock and the end of the 12 hours count for all projects at once, and what is signed for one project is refused in every other.

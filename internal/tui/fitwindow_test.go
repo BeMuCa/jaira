@@ -90,7 +90,7 @@ func TestEveryScreenFitsTheTerminal(t *testing.T) {
 				m.editBuf = strings.Repeat("a very long line being typed into the field ", 4)
 			}},
 			{"settings", func(m *Model, open *ticket.Ticket) {
-				m.mode, m.settingsScreen = modeSettings, newSettingsScreen(m.store.Root)
+				m.mode, m.settingsScreen = modeSettings, newSettingsScreen(m.store.Root, "")
 			}},
 			{"lanes", func(m *Model, open *ticket.Ticket) { m.mode, m.laneScreen = modeLanes, newLaneScreen(m.store, m.lanes) }},
 			{"drop-board", func(m *Model, open *ticket.Ticket) {
@@ -157,7 +157,7 @@ func TestScreensWithNoOuterClampFitTheirOwnWidth(t *testing.T) {
 
 		// settings: each entry's description wraps under its name.
 		{
-			s := newSettingsScreen("")
+			s := newSettingsScreen("", "")
 			checkLineWidths(t, w, "settings", stripANSI(s.render(w, 24)))
 		}
 
@@ -235,9 +235,11 @@ func TestHelpScrollsAndKeepsItsWayOut(t *testing.T) {
 
 	// Scrolling reaches what the first screen could not show, and the footer
 	// travels with it.
-	m.Update(tea.KeyPressMsg{Code: tea.KeyPgDown})
-	m.Update(tea.KeyPressMsg{Code: tea.KeyPgDown})
-	m.Update(tea.KeyPressMsg{Code: tea.KeyPgDown})
+	// Paged to the end rather than a fixed number of pages, so the help
+	// growing a line does not move its end out of reach of this test.
+	for range 10 {
+		m.Update(tea.KeyPressMsg{Code: tea.KeyPgDown})
+	}
 	bottom := stripANSI(m.View().Content)
 	if bottom == top {
 		t.Error("the help does not scroll")

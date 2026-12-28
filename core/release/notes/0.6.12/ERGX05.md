@@ -1,0 +1,2 @@
+- Code for a ticket that lives in a second repository: pass `jaira move <id> --to <lane> --commits-from <a directory in that repository>`; jaira records the commits there that name the ticket as `<repo>@<sha>`, and done accepts them without `jaira set commits=` by hand.
+- Finish every plan step before moving a ticket into signoff: an agent's move into a lane a person releases is now refused with an open plan step, as the move into done already was.
