@@ -219,7 +219,8 @@ already used: it signs the new key as well, so nobody else has to confirm it. On
 new one, run it once, with --own too, for the key of the old one.
 
 Without --own a key is only ever confirmed as somebody else's, and one on your own
-line is refused with exit 3; so is --own for a line that is not yours. Yours is the
+line is refused with exit 3; so is --own for a line that is not yours, and the key of
+a computer of yours for somebody else. Yours is the
 line that a name this computer holds itself leads to: the one you chose with 'jaira
 whoami --set', git's, or one in ~/.jaira/identity.`,
 		Args: cobra.RangeArgs(1, 2),
@@ -278,7 +279,9 @@ whoami --set', git's, or one in ~/.jaira/identity.`,
 				return fail(ExitValidation, "own_line", "%v; nothing was confirmed. If the key is of another computer of yours, run: %s. "+
 					"If not, do not confirm it: somebody put it, or your name, there ('jaira people' shows the names, 'jaira people unalias' takes one off)", err, inbox.TrustOwnCommand(args[0], args[1]))
 			case errors.Is(err, inbox.ErrOwnKey):
-				return fail(ExitValidation, "own_key", "%v; nothing was confirmed. If it is not, say so first: jaira people distrust <fingerprint>", err)
+				return fail(ExitValidation, "own_key", "%v; nothing was confirmed for another person. If the line is yours too, tell this computer its name: jaira whoami --set <name>, or add it to ~/.jaira/identity. If the key is of no computer of yours, say so first: jaira people distrust <fingerprint>", err)
+			case errors.Is(err, inbox.ErrThisComputer):
+				return fail(ExitValidation, "this_computer", "%v; nothing was confirmed for another person. If the line is yours too, tell this computer its name: jaira whoami --set <name>, or add it to ~/.jaira/identity", err)
 			case errors.Is(err, inbox.ErrNotOwnLine):
 				return fail(ExitValidation, "not_own_line", "%v; nothing was confirmed. For another person's key leave --own out. "+
 					"If the line is yours, tell this computer the name of the line first: jaira whoami --set <name>, or add it to ~/.jaira/identity", err)

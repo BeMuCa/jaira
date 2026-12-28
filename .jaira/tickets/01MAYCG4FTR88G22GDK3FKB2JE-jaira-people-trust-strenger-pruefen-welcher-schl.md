@@ -17,7 +17,7 @@ related:
   - 01MAS4JM1N0HVYHB4WJKSA3BER
 commits: []
 created-at: 2026-12-28T13:12:38Z
-updated-at: 2026-12-28T15:17:49Z
+updated-at: 2026-12-28T15:23:28Z
 claimed-by: NVV6MG-650024
 claimed-at: 2026-12-28T15:10:24Z
 updated-by: alex
@@ -25,17 +25,14 @@ outcome-what: "jaira people trust hat den Schalter --own fuer einen weiteren eig
 outcome-why: "Als eigenen Computer bestaetigt jaira nur, was die Person ausdruecklich so nennt."
 outcome-resolves: "Alle fuenf Punkte. Geprueft: gleichzeitige Schreiber (Verzeichnis unter Sperre), Fehlerwege (Ablehnung vor jedem Schreiben, Eintrag vor dem Verzeichnis), ungewoehnliche Namen, Rechte."
 executed-by: opus-5-6 medium
-review-summary: "Delta-Review ab 4a1414af1. 'jaira people distrust' aendert jetzt nur noch, was zu den eigenen Computern gehoert: die gemerkten Schluessel eines Namens, den dieser Klon als fremd kennt, bleiben unveraendert, und ein spaeterer Schluessel dieses Namens wartet auf eine Bestaetigung. Der Zufallstest prueft das bei jedem distrust mit; ohne die Aenderung schlaegt er fehl. Damit ist der Blocker des vorigen Reviews geschlossen. Der Rest der Aenderung (Schalter --own, eigene Zeile aus lokalem Wissen, einmaliger Hinweis, distrust) wurde im vorigen Review ganz gelesen."
-review-gaps: |-
-  note: edge: core/inbox/trust.go:314 (disown): distrust soll auch die Schluessel nennen, die mit dem herausgenommenen zusammenhaengen
-  note: edge: core/inbox/trust.go:319 (disown): distrust soll in der Ausgabe nennen, unter welchen anderen Namen der Schluessel hier noch gemerkt ist
-  note: limit: known-keys.json: die neuen Felder erhaelt nur diese Version; jaira 0.8.4 im selben Klon schreibt sie nicht mit
-test-verdict: "pass: at 015806c8f affected tests green (RC=0): core/inbox, remote, wintrap, remote-worker and shipped-version tests of core/role, message and key tests of core/refsync and internal/tui, 126 tests of internal/cli; go vet clean on core and internal/cli; the seeded run checks distrust on both sides and fails on the code before. DoD 1-5 verified. Whole suite not run yet, left to CI."
-hunt-verdict: "fail: bughunt at 015806c8f, 3 change: a confirmation that does not count, whose names under another identity, a fingerprint read two ways"
-round: 8
-back-from: review
+review-summary: "none"
+review-gaps: none
+test-verdict: "pass: at c0c325630 affected tests, see the next round"
+hunt-verdict: "fail: bughunt at c0c325630, 2 change: whose names for a new who, the text of a refusal"
+round: 9
+back-from: testing
 back-by: lane
-back-count: 3
+back-count: 1
 review-verdict: "accept: der Blocker des vorigen Reviews ist geschlossen, kein neuer gefunden; betroffene Tests gruen, die ganze Suite laeuft in der CI"
 review-round: 7
 review-verdict-gaps: |-
@@ -150,3 +147,12 @@ review-check: "1. cd ~/projects/.worktrees/jaira-fkb2je && go run ./cmd/jaira pe
 - **2026-12-28 15:15 · alex** — bughunt: done at 015806c8f - 3 findings (3 change, 0 pre-existing) in 3 modules, follow-up hunt since ce833c375; concurrency, error paths, input, permissions checked; files: README.md core/identity/held_test.go core/identity/identity.go core/inbox/box.go core/inbox/box_test.go core/inbox/chat.go core/inbox/control.go core/inbox/ownline_test.go core/inbox/trust.go core/inbox/trustmodel_test.go core/refsync/refsync.go core/release/notes/FKB2JE.md core/remote/remote.go core/remote/remote_test.go core/role/builtin/jaira-teamlead/SKILL.md core/role/remoteworker_test.go core/shipped/shipped.sha256 docs/COMMANDS.md docs/adr/0080-sync-messages-are-encrypted-and-signed.md docs/adr/0081-sync-workers-on-another-computer-over-signed-commands.md internal/cli/msg_test.go internal/cli/people.go internal/cli/workers_overview.go internal/cli/workers_remote.go internal/cli/workers_remote_test.go
 - **2026-12-28 15:17 · alex** — Runde nach der zweiten Jagd: people trust lehnt den Schluessel eines eigenen Computers fuer eine andere Person ab (Exit 3), statt etwas zu melden, das nicht gilt; fremde Namen merkt der Klon je Handelndem (JAIRA_USER oder git-Name), beim ersten Lesen einer alten Datei fuer den, der gerade handelt; ein Fingerprint wird ueberall gleich gelesen (inbox.TypedID).
 - **2026-12-28 15:17 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 15:18 · alex** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 15:18 · alex** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 15:18 · alex** — waiting: affected tests and bug hunt (subagent) since 15:18
+- **2026-12-28 15:21 · alex** — bughunt: change: blocker: core/inbox/trust.go:364-378 (withKnown), read by others, owned and disown - class: what the record knows about whose a name is must hold for every acting name, also one that has no entry yet; to correct: a changed git name, and an older record read first under JAIRA_USER; tests for both are missing; ran: package test in core/inbox (2 of 4 cases fail, all 4 pass at 015806c8f); details: ~/.cache/jaira-security/FKB2JE-hunt3.md (local), K1
+- **2026-12-28 15:21 · alex** — bughunt: change: internal/cli/people.go:280 (own_key) with core/inbox/trust.go:768 - class: a refusal must name a way out that works and be documented; for this computer's own key the named command is refused, the case of an own line under another name is not named, and the refusal is missing in the help of people trust and in core/release/notes/FKB2JE.md; edge, no blocker; read; details: ~/.cache/jaira-security/FKB2JE-hunt3.md (local), K2
+- **2026-12-28 15:21 · alex** — hunt report: 2 findings, both change (1 blocker, 1 edge), notes on FKB2JE | read as a diff since 015806c8f with the functions around it: core/inbox/trust.go, keys.go, ownline_test.go, core/remote/remote.go, internal/cli/people.go, workers_remote_test.go; core/identity/identity.go for the names held | not checked: two real clones end to end, Windows, disown under a new acting name (read only); keys.go is new to the list and was read as a diff here, whole in the first hunt; the ticket notes were seen, so the hunt was not blind
+- **2026-12-28 15:21 · alex** — bughunt: done at c0c325630 - 2 findings (2 change, 0 pre-existing) in 3 modules, follow-up hunt since 015806c8f; concurrency, error paths, input, permissions checked; files: README.md core/identity/held_test.go core/identity/identity.go core/inbox/box.go core/inbox/box_test.go core/inbox/chat.go core/inbox/control.go core/inbox/keys.go core/inbox/ownline_test.go core/inbox/trust.go core/inbox/trustmodel_test.go core/refsync/refsync.go core/release/notes/FKB2JE.md core/remote/remote.go core/remote/remote_test.go core/role/builtin/jaira-teamlead/SKILL.md core/role/remoteworker_test.go core/shipped/shipped.sha256 docs/COMMANDS.md docs/adr/0080-sync-messages-are-encrypted-and-signed.md docs/adr/0081-sync-workers-on-another-computer-over-signed-commands.md internal/cli/msg_test.go internal/cli/people.go internal/cli/workers_overview.go internal/cli/workers_remote.go internal/cli/workers_remote_test.go
+- **2026-12-28 15:23 · alex** — Runde nach der dritten Jagd: der Mensch am Computer hat eine Aufzeichnung, gleich welcher git-Name; nur JAIRA_USER hat eine eigene; was eine Datei von 0.8.4 wusste, gilt fuer alle. Die Ablehnung nennt jetzt, was zu tun ist.
+- **2026-12-28 15:23 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)

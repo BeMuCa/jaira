@@ -42,6 +42,8 @@ type Box struct {
 	// Held says which names this computer holds for the user itself, without the
 	// people list; nil is Me. Which line's keys may be their computers' depends on it.
 	Held func() []string
+	// Agent is the JAIRA_USER who acts, "" for the person at this computer.
+	Agent string
 	// Now is the clock; nil is time.Now.
 	Now func() time.Time
 }

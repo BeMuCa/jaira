@@ -43,6 +43,9 @@ type known struct {
 	// user's, whoever acts here now. Nothing takes one out: keys come and go with every
 	// command, and with what the list says, but whose name it is does not.
 	theirs []string
+	// before are the names a record of jaira 0.8.4 knew as somebody else's. It did not
+	// say for whom, so it is for everybody.
+	before []string
 	// held is Box.held, asked once; nil is no name.
 	held func() []string
 }
@@ -54,10 +57,12 @@ type knownFile struct {
 	Shown []string            `json:"mine_shown,omitempty"`
 	// Refused is known.refused.
 	Refused []string `json:"not_mine,omitempty"`
-	// Theirs is known.theirs for each who acted in this clone, by the first name of
-	// Box.held: an agent under JAIRA_USER sees other names as somebody else's than the
-	// person does. nil in a record of jaira 0.8.4 and older.
+	// Theirs is known.theirs for each who acted in this clone, by Box.Agent: an agent
+	// under JAIRA_USER sees other names as somebody else's than the person does. nil in
+	// a record of jaira 0.8.4 and older.
 	Theirs map[string][]string `json:"names_of_others"`
+	// Before are known.before.
+	Before []string `json:"names_of_others_before,omitempty"`
 }
 
 func lower(s string) string { return people.Fold(strings.TrimSpace(s)) }
@@ -99,7 +104,7 @@ func (k *known) confirm(name string, key Key) {
 // others says whether the record knows name, as lower gives it, as somebody else's. One
 // this computer holds itself is not.
 func (k *known) others(name string) bool {
-	return slices.Contains(k.theirs, name) && (k.held == nil || !slices.Contains(k.held(), name))
+	return (slices.Contains(k.theirs, name) || slices.Contains(k.before, name)) && (k.held == nil || !slices.Contains(k.held(), name))
 }
 
 // meet records the names of a line that is not the user's.
@@ -351,7 +356,7 @@ func (b *Box) withKnown(fn func(k *known) error) error {
 			return fmt.Errorf("%s does not parse; repair it, or delete it to trust the keys on the people list as they are now", path)
 		}
 		k.keys, k.mine, k.shown = f.Names, f.Mine, f.Shown
-		k.refused, theirs = f.Refused, f.Theirs
+		k.refused, theirs, k.before = f.Refused, f.Theirs, f.Before
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
@@ -361,25 +366,22 @@ func (b *Box) withKnown(fn func(k *known) error) error {
 	case !errors.Is(err, fs.ErrNotExist):
 		return err
 	}
-	who := ""
-	if held := k.held(); len(held) > 0 {
-		who = held[0]
-	}
+	who := lower(b.Agent)
 	k.theirs = theirs[who]
 	if theirs == nil { // an older jaira wrote it: all it tells is the keys
 		theirs = map[string][]string{}
 		for n, words := range k.keys {
 			if len(words) == 0 || slices.ContainsFunc(words, func(w string) bool { return !k.isOwn(w) }) {
-				k.theirs = append(k.theirs, n)
+				k.before = append(k.before, n)
 			}
 		}
-		slices.Sort(k.theirs)
+		slices.Sort(k.before)
 	}
 	if err := fn(k); err != nil {
 		return err
 	}
 	theirs[who] = k.theirs
-	next, err := json.MarshalIndent(knownFile{k.keys, k.mine, k.shown, k.refused, theirs}, "", "  ")
+	next, err := json.MarshalIndent(knownFile{k.keys, k.mine, k.shown, k.refused, theirs, k.before}, "", "  ")
 	if err != nil {
 		return err
 	}
@@ -766,6 +768,9 @@ func (b *Box) Confirm(name, fingerprint string, own bool, before func(person str
 	case own && !owned:
 		return done, fmt.Errorf("%w: %s", ErrNotOwnLine, Written(p.Name))
 	case !own && slices.Contains(r.ours, key.Word):
+		if m, err := loadMachine(b.Home); err == nil && m.key().Word == key.Word {
+			return done, ErrThisComputer
+		}
 		return done, fmt.Errorf("%w: %s", ErrOwnKey, key.Fingerprint())
 	}
 	if before != nil {

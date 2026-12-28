@@ -387,6 +387,9 @@ func TestAnOlderRecordTellsWhoseTheNamesAre(t *testing.T) {
 		l.People[0].Aliases = []string{"grace"}
 	})
 	grace.Me = []string{"zoe", "grace"}
+	bot := *grace
+	bot.Agent, bot.Me, bot.Held = "bot", []string{"bot"}, func() []string { return []string{"bot"} }
+	receive(t, &bot) // an agent is the first to read it
 	receive(t, grace)
 	if raw, err = os.ReadFile(path); err != nil {
 		t.Fatal(err)
@@ -396,8 +399,8 @@ func TestAnOlderRecordTellsWhoseTheNamesAre(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, n := range []string{"eve", "zoe"} {
-		if !slices.Contains(now.Theirs[lower("grace")], lower(n)) {
-			t.Errorf("%s is not somebody else's: %q, before %v", n, now.Theirs, before)
+		if !slices.Contains(now.Before, lower(n)) {
+			t.Errorf("%s is not somebody else's: %q, before %v", n, now.Before, before)
 		}
 	}
 	next := b.computer("next", "zoe")
@@ -421,7 +424,7 @@ func TestWhoseANameIsHoldsForWhoReadsIt(t *testing.T) {
 	publish(t, two)
 	publish(t, eve)
 	bot := *one
-	bot.Me, bot.Held = []string{"bot"}, func() []string { return []string{"bot"} }
+	bot.Agent, bot.Me, bot.Held = "bot", []string{"bot"}, func() []string { return []string{"bot"} }
 	receive(t, &bot)
 	fetch(t, one)
 	fp := fingerprintOf(t, two)
@@ -437,7 +440,8 @@ func TestWhoseANameIsHoldsForWhoReadsIt(t *testing.T) {
 		l.People = slices.DeleteFunc(l.People, func(p people.Person) bool { return p.Name == "ada" })
 		l.Find("zoe").Aliases = []string{"Ada L"}
 	})
-	one.Me = []string{"zoe", "Ada L"}
+	// Another git name is still her: it takes nothing of that away.
+	one.Me, one.Held = []string{"zoe", "Ada L"}, func() []string { return []string{"Ada Lovelace", "Ada L"} }
 	next := b.computer("next", "zoe")
 	publish(t, next)
 	fetch(t, one)
@@ -462,9 +466,9 @@ func TestAnOwnKeyIsNotConfirmedForSomebodyElse(t *testing.T) {
 		l.People = append(l.People, people.Person{Name: "work", Keys: slices.Clone(l.Find("ada").Keys)})
 	})
 	receive(t, one)
-	for _, x := range []*Box{one, two} {
-		if _, err := one.Confirm("work", fingerprintOf(t, x), false, func(string) { t.Error("told as if it were done") }); !errors.Is(err, ErrOwnKey) {
-			t.Errorf("confirm for work: %v, want ErrOwnKey", err)
+	for x, want := range map[*Box]error{one: ErrThisComputer, two: ErrOwnKey} {
+		if _, err := one.Confirm("work", fingerprintOf(t, x), false, func(string) { t.Error("told as if it were done") }); !errors.Is(err, want) {
+			t.Errorf("confirm for work: %v, want %v", err, want)
 		}
 	}
 	if _, err := one.Disown(fp); err != nil {
