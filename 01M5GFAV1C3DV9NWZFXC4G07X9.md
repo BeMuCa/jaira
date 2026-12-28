@@ -1,7 +1,7 @@
 ---
 id: 01M5GFAV1C3DV9NWZFXC4G07X9
 title: "Boards wie Lanes behandeln: von Hand anlegen, Lanes waehlen, beschreiben, teilen und global speichern"
-status: testing
+status: review
 ready: true
 creator: berkc
 assignee: berkc
@@ -248,3 +248,4 @@ stop-after-fix: "true"
 - **2026-12-28 11:20 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-28 11:21 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-28 11:21 · Berk** — waiting: full race suite at 507ad8641 since 12:21
+- **2026-12-28 11:36 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
