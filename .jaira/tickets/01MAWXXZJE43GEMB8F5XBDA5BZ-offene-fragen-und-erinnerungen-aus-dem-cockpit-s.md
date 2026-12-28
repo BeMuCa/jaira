@@ -1,7 +1,7 @@
 ---
 id: 01MAWXXZJE43GEMB8F5XBDA5BZ
 title: "Offene Fragen und Erinnerungen aus dem Cockpit stehen auch in den Notifications (Comms, jaira inbox) und lassen sich dort beantworten"
-status: testing
+status: critique
 ready: true
 creator: alex
 assignee: alex
@@ -24,7 +24,7 @@ related:
   - 01M8AF7J4NW1AXQGMSDVB2GKN7
 commits: []
 created-at: 2026-12-27T23:38:48Z
-updated-at: 2026-12-28T01:42:33Z
+updated-at: 2026-12-28T01:58:34Z
 updated-by: alex
 claimed-by: NVV6MG-1616744
 claimed-at: 2026-12-28T00:49:00Z
@@ -34,12 +34,12 @@ outcome-why: "Die Fragen aus dem Chat standen nur im Cockpit; wer das Board offe
 outcome-resolves: "DoD 1-6 mit Tests belegt; Punkt 7 sieht ein Mensch an. Geprueft: zwei Boards und zwei Cockpits zugleich (Lock, versionierter Store), Fehler mitten im Abholen (Antwort bleibt), kaputte und fremde Dateien, .gitignore im Fragenordner. Die ganze Suite lief nicht (tests: affected)."
 review-summary: none
 review-gaps: "Runde 2: nur zwei Kommentare neu umbrochen; sonst nichts zu entfernen. Runde 1: ein Leser der Fragen statt zwei, ein KeepOutOfGit fuer inbox und question"
-test-verdict: "pass: affected tests green; live in two terminals at once: one answer kept, the other board says it was settled elsewhere; damaged answers.json: 'not sent', file left alone; item 7 left for the person; whole suite: not run yet"
-hunt-verdict: "fail: bughunt done at 7f96a4c26, 5 change (2 blockers: digits lost in own words, answered ticket question comes back)"
-round: 2
+test-verdict: "pass: round 2 affected tests green (cockpit 126+58, tui, cli, question, inbox); live: open once, answered gone, damaged record named; item 7 left for the person; whole suite: not run yet"
+hunt-verdict: "fail: bughunt done at 370c6050b, 2 change (1 blocker: a question asked again within 24 h is hidden)"
+round: 3
 back-from: testing
 back-by: lane
-back-count: 1
+back-count: 2
 ---
 
 # Offene Fragen und Erinnerungen aus dem Cockpit stehen auch in den Notifications (Comms, jaira inbox) und lassen sich dort beantworten
@@ -103,3 +103,12 @@ back-count: 1
 - **2026-12-28 01:41 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-28 01:42 · alex** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-28 01:42 · alex** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 01:42 · alex** — waiting: zweite bug hunt ueber 7f96a4c26..HEAD (Hintergrund-Agent) since 01:42
+- **2026-12-28 01:49 · alex** — bughunt: change: blocker: core/question/question.go:77 (isJustAnswered) with core/inbox/chatquestion.go:22 (WithChat) - class: a question that is asked AGAIN on its ticket in the same words (or starting with them, sameQuestion) within 24 h of an answer in the chat is hidden from Comms and jaira inbox, though it is new and waits; WithChat compares only ticket and wording, never whether the ticket's question was set after the answer; example: 'Merge?' answered 'not yet' 20 h ago, the session later moves the ticket to human with 'Merge?' again: the row is missing until the 24 h are over. UpdatedAt alone does not tell the two apart: the cockpit's answer note moves it too; ran: heavy --small go test -overlay (scratch test) ./internal/tui -run TestHunt2Reask (derived 1 entry, after WithChat 0)
+- **2026-12-28 01:49 · alex** — bughunt: change: internal/tui/inboxanswer.go:86 (keyAnswering, backspace) - class: digits typed to pick an option cannot be taken back; backspace ignores a.digits, so the deleted digit returns in front of what is typed next; examples: 3 options, keys 1, backspace, '3 d' sends '13 d'; 12 options, keys 1, backspace, 2 sends option 12 instead of 2. Not marked a blocker: the wrong pick or words stand on the screen before enter, and up/down clears the digits; ran: heavy --small go test -overlay (scratch test) ./internal/tui -run TestHunt2Backspace
+- **2026-12-28 01:49 · alex** — hunt report: 2 findings, both change, 1 blocker, as notes on BDA5BZ; both reproduced | read as a diff since 7f96a4c26 with the functions around it: core/question, core/inbox/chatquestion.go, internal/cli/inbox.go, internal/tui/inboxanswer.go, hooks/asks.ts, hooks/register.tsx and their tests; the one new file, tests/asks.test.ts, only as its one-line diff | the cockpit tests were not run. Not confirmed, no way found to trigger it: in register.tsx (answerFromBoard, wasBroken) a throw after commit() and before record() makes the retry only pass the answer on, so the record would stay open and the ticket get no note
+- **2026-12-28 01:49 · alex** — bughunt: done at 370c6050b - 2 findings (2 change, 0 pre-existing) in 6 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/inbox/chatquestion.go core/inbox/chatquestion_test.go core/inbox/derive.go core/inbox/inbox.go core/inbox/private.go core/inbox/rows.go core/mod/builtin/jaira-cockpit/hooks/asks.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/tests/asks.test.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/question/question.go core/question/question_test.go core/release/notes/BDA5BZ.md core/settings/settings.go core/shipped/shipped.sha256 core/ticket/store.go docs/COMMANDS.md internal/cli/inbox.go internal/cli/inboxchat_test.go internal/cli/web_summary.go internal/cli/web_summary_test.go internal/tui/inbox.go internal/tui/inbox_test.go internal/tui/inboxanswer.go internal/tui/inboxanswer_test.go internal/tui/model.go
+- **2026-12-28 01:50 · alex** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-28 01:50 · alex** — Runde 3: eine beantwortete Frage bleibt nur verborgen, bis sich ihr Ticket mehr als 1 min nach der Antwort wieder aendert - das Ticket sagt nicht, wann seine Frage gesetzt wurde, und eine doppelt gezeigte ist besser als eine neue, die niemand sieht. Folge: notiert die Session etwas, ohne das Feld zu leeren, steht die alte Frage wieder in Comms. Backspace nimmt eine getippte Optionsziffer zurueck.
+- **2026-12-28 01:51 · alex** — waiting: gezielte Go-Tests (heavy --small) since 01:51
+- **2026-12-28 01:58 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)

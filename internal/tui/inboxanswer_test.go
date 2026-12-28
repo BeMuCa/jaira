@@ -121,17 +121,33 @@ func TestAChatsQuestionIsShownWholeAndAnsweredInComms(t *testing.T) {
 	}
 }
 
-func TestAnOptionPastTheNinthIsPickedByItsNumber(t *testing.T) {
-	m := newInboxModel(t, 120, 35)
-	options := []string{"a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l"}
-	askInChat(t, m, "1", map[string]any{"options": options})
-	press(m, "i")
-	press(m, "enter")
-	press(m, "1")
-	press(m, "0")
-	press(m, "enter")
-	if got := given(t); len(got) != 1 || got[0] != "j" {
-		t.Errorf("answers = %q, want j", got)
+func TestAnOptionIsPickedByItsNumberAndTheNumberTakenBack(t *testing.T) {
+	const back = "backspace"
+	for _, c := range []struct {
+		keys []string
+		want string
+	}{
+		{[]string{"1", "0"}, "j"},
+		{[]string{"1", back, "2"}, "b"},
+		{[]string{"1", "2", back}, "a"},
+		{[]string{"1", back, "3", " ", "d"}, "3 d"},
+		{[]string{"1", "3", back, back, "7"}, "g"},
+	} {
+		m := newInboxModel(t, 120, 35)
+		askInChat(t, m, "1", map[string]any{"options": []string{"a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l"}})
+		press(m, "i")
+		press(m, "enter")
+		for _, k := range c.keys {
+			if k == back {
+				pressKey(m, k)
+			} else {
+				press(m, k)
+			}
+		}
+		press(m, "enter")
+		if got := given(t); len(got) != 1 || got[0] != c.want {
+			t.Errorf("%q: answers = %q, want %q", c.keys, got, c.want)
+		}
 	}
 }
 

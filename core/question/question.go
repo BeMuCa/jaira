@@ -48,6 +48,8 @@ type Question struct {
 	// IsAnswered says that the person answered it: the answer waits for a cockpit,
 	// or one took it less than answeredFor ago.
 	IsAnswered bool
+	// Answered is when a cockpit took the answer, zero before that.
+	Answered time.Time
 }
 
 // Head is the question itself: the first line of its text.
@@ -156,6 +158,9 @@ func (r *Reader) Open() ([]Question, error) {
 		q := Question{
 			File: filepath.ToSlash(rel), Asked: rec.Asked, Project: rec.Project, Ticket: rec.Ticket,
 			Text: rec.Question, Options: rec.Options, Recommended: rec.Recommended,
+		}
+		if rec.Answered != nil {
+			q.Answered = *rec.Answered
 		}
 		q.IsAnswered = !rec.isOpen() || slices.ContainsFunc(answers, func(a Answer) bool { return a.File == q.File })
 		out = append(out, q)

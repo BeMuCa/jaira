@@ -84,7 +84,13 @@ func (m *Model) keyAnswering(k tea.KeyPressMsg, s string) {
 	case "pgup":
 		a.top = max(0, a.top-m.answerRows())
 	case "backspace":
-		if r := []rune(a.words); a.pick == own && len(r) > 0 {
+		if n := len(a.digits); n > 0 {
+			left := a.digits[:n-1]
+			a.pick, a.digits = -1, ""
+			if left != "" && !m.pickNumber(left) {
+				a.typed(left)
+			}
+		} else if r := []rune(a.words); a.pick == own && len(r) > 0 {
 			a.words = string(r[:len(r)-1])
 		}
 	default:

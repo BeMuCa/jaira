@@ -4,6 +4,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/BeMuCa/jaira/core/question"
 	"github.com/BeMuCa/jaira/core/ticket"
@@ -11,17 +12,24 @@ import (
 
 const chatPrefix = "chat_question:"
 
+// noteTime is how long after an answer the cockpit's note of it may still change
+// the ticket. A ticket changed later than that may ask the same question anew.
+const noteTime = time.Minute
+
 // WithChat is derived with the open questions of the chats (question.Reader). A
 // question that also stands in the question field of its ticket is there once, as
 // the chat's: that one has the options and can be answered. One that was
-// answered is there no more, in either form.
+// answered is there no more, in either form, until its ticket changes again: a
+// ticket does not say when its question was set, and one shown twice is better
+// than a new one nobody sees.
 func WithChat(derived []Entry, asked []question.Question, tickets []*ticket.Ticket) []Entry {
 	if len(asked) == 0 {
 		return derived
 	}
 	out := slices.DeleteFunc(slices.Clone(derived), func(e Entry) bool {
 		return (e.Kind == Question || e.Kind == RejectRequest) && slices.ContainsFunc(asked, func(q question.Question) bool {
-			return strings.EqualFold(q.Ticket, ticket.Handle(e.ID)) && sameQuestion(q.Head(), e.Text)
+			return strings.EqualFold(q.Ticket, ticket.Handle(e.ID)) && sameQuestion(q.Head(), e.Text) &&
+				(q.Answered.IsZero() || !e.At.After(q.Answered.Add(noteTime)))
 		})
 	})
 	for _, q := range asked {

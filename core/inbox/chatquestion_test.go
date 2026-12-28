@@ -38,6 +38,21 @@ func TestAQuestionInTheChatAndOnItsTicketIsListedOnce(t *testing.T) {
 	}
 }
 
+func TestAnAnsweredQuestionIsListedAgainOnceItsTicketChanges(t *testing.T) {
+	const id = "01MAWXXZJE43GEMB8F5XBDA5BZ"
+	answered := time.Date(2026, 12, 28, 10, 0, 0, 0, time.UTC)
+	for _, c := range []struct {
+		name    string
+		changed time.Duration
+		want    int
+	}{{"asked before the answer", -time.Hour, 0}, {"the answer's own note", 5 * time.Second, 0}, {"asked again", 2 * time.Minute, 1}} {
+		derived := []Entry{{Key: "question:" + id, Kind: Question, ID: id, Text: "Merge?", At: answered.Add(c.changed)}}
+		if got := WithChat(derived, []question.Question{{File: "f.json", Ticket: "BDA5BZ", Text: "Merge?", IsAnswered: true, Answered: answered}}, nil); len(got) != c.want {
+			t.Errorf("%s: %+v, want %d", c.name, got, c.want)
+		}
+	}
+}
+
 func TestAChatQuestionKeepsItsKeyUntilItReadsDifferently(t *testing.T) {
 	key := func(q question.Question) string { return WithChat(nil, []question.Question{q}, nil)[0].Key }
 	q := question.Question{File: "2026-12/a.json", Text: "Secret plan?", Options: []string{"a", "b"}}
