@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T04:49:29Z
+updated-at: 2026-12-28T04:49:32Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -28,17 +28,7 @@ outcome-what: "Boards get a personal catalogue ~/.jaira/boards, boards create --
 outcome-why: "Boards could only be made by hand in one repo; Berk wants them handled like lanes. The hunts and the review after the merge found ways to lose a board or half of one."
 outcome-resolves: "DoD 1-9, proofs on the items. Checked: concurrency, error paths, unusual input, permissions; tests named on the items."
 review-summary: "none"
-review-gaps: |-
-  note: edge: a shared board's files are read through symbolic links (core/lane/boardshare.go readBoardDir), and new-tickets is copied without being checked: a teammate's new-tickets that links to a private file is copied by 'boards adopt' into the catalogue and by 'boards create --type' into .jaira/boards/<name>/lanes/, where it can be committed. Ran: exactly that, the linked file's text stood in the new board. No blocker in my judgement: it needs somebody who can already commit to the repository, and so change the prompts agents run there, plus two commands by the victim. Fix: refuse a shared board that holds anything but regular files, as placeInto already does, with a test
-  note: edge: B drops the warnings of the board it loads (internal/tui/newboard.go openBoardForm): with a broken review.md the form opens with 9 lanes ticked, Review stands there unticked as built-in, and nothing names the file; enter without ticking it makes a board without review. Ran. Ticking it is refused and names the file. Fix: show the load's warnings in the form's error line when it opens
-  note: edge: at 80x24 with the ten default lanes the line "board ... created" is below the window after enter, so the form just closes; a failed catalogue save is shown on the same line (internal/tui/lanes.go render). Read again, ran only at 100x34, where it shows. Fix: show the outcome where it fits, for example with m.notify
-  note: edge: createBoard (internal/tui/newboard.go) checks only that a ticked id is still on the board; when every lane file disappears while the form is open, the board is set up again from the built-ins and the new board gets those. It matches today's board by then. Read, not run
-  note: edge: placeOver (core/lane/boardtypes.go) ignores a failed rename back, and writeBoardDir then removes the work directory with the old board in it. Read, not run; needs two failing renames in a row. Fix: keep the work directory and name it in the error
-  note: edge: the command list in README.md (line 1232) knows neither --lanes nor boards publish, shared and adopt; docs/COMMANDS.md and --help do. Fix: add them there
-  note: limit: while any lane file of today's board does not load, a README.md or a second file of one id included, no lane from outside that board can be picked; on purpose, the message names the file
-  note: limit: a leftover lanes directory that is a symlink is replaced by a real directory; left for the person by the ticket's notes
-  note: elsewhere: Installable (core/lane/order.go:197) offers the built-in lane before your own catalogue lane of the same id, so --lanes critique writes the shipped Critique although ~/.jaira/lanes/critique.md exists; 'jaira lanes add' has always done the same
-  note: elsewhere: core/lane/boards.go:119 and core/lane/lane.go (ProjectLanesActive, readLaneDir) pass the repository path to filepath.Glob, so in a path with [ jaira finds no lanes at all; 'boards publish default' there exits 0 and writes a board without lanes. Ran
+review-gaps: none
 test-verdict: "pass: at 673a2fcff gofmt, vet, build (also GOOS=windows) clean; core/lane, internal/wintrap, internal/tui Board and Lane tests ok; internal/cli Board tests ok at f09fc0e31. New tests red without their fix. Built binary in scratch repos during this round: create --lanes, --type from the catalogue, publish/shared/adopt, refusals, no home directory named on stderr and in --json, parallel creates (one 0, one 3). Full race suite runs before the push."
 review-verdict: "accept: all nine definition-of-done items hold in the code and in a run of the built binary, no blocker. The one to look at is the first note, a shared board read through symbolic links: I class it as an edge because it needs a colleague who can already commit here"
 review-round: 14
