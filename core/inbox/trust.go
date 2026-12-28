@@ -236,11 +236,12 @@ func (k *known) keysOf(p *people.Person, mine bool) (good, fresh []Key) {
 			fresh = append(fresh, key)
 		}
 	}
-	// A key signed by one that counts counts too, and may sign the next.
+	// A key signed by one that counts counts too, and may sign the next. One the user
+	// said is not theirs does not, whatever their line is called.
 	for again := true; again; {
 		again = false
 		for i, key := range fresh {
-			if endorsed(key, p.Keys, good) && !(mine && slices.Contains(k.refused, key.Word)) {
+			if endorsed(key, p.Keys, good) && !slices.Contains(k.refused, key.Word) {
 				good, fresh = append(good, key), slices.Delete(fresh, i, i+1)
 				again = true
 				break
@@ -798,22 +799,23 @@ func (b *Box) Confirm(name, fingerprint string, own bool, before func(person str
 
 // Disown is the user's word that the key with this fingerprint is of no computer of
 // theirs: it stops counting as one here, whatever signed it, and goes off their lines
-// of the people list with the signatures of it. With ErrNotSigned the list was not
-// reached, and the rest is done. It reports whether the list changed.
-func (b *Box) Disown(fingerprint string) (bool, error) {
+// of the people list with the signatures of it. This computer's signature goes off every
+// line. With ErrNotSigned the list was not reached, and the rest is done. off says
+// whether the list changed, left are the people on whose lines the key still stands.
+func (b *Box) Disown(fingerprint string) (off bool, left []string, err error) {
 	l, err := people.Load(b.Repo)
 	if err != nil {
-		return false, err
+		return false, nil, err
 	}
 	m, err := loadMachine(b.Home)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return false, err
+		return false, nil, err
 	}
 	if m != nil && sameFingerprint(m.key().Fingerprint(), fingerprint) {
-		return false, ErrThisComputer
+		return false, nil, ErrThisComputer
 	}
 	if _, err := b.roster(l); err != nil {
-		return false, err
+		return false, nil, err
 	}
 	var key Key
 	lines := map[string]bool{}
@@ -831,34 +833,47 @@ func (b *Box) Disown(fingerprint string) (bool, error) {
 		k.disown(key.Word)
 		return nil
 	}); err != nil {
-		return false, err
+		return false, nil, err
 	}
-	if !slices.ContainsFunc(l.People, func(p people.Person) bool { return lines[lower(p.Name)] && slices.Contains(p.Keys, key.Word) }) {
-		return false, nil
-	}
-	_, did, err := people.Update(b.Repo, func(l *people.List) (bool, error) {
-		did := false
-		for i := range l.People {
-			p := &l.People[i]
-			if !lines[lower(p.Name)] {
-				continue
+	// goes says whether the word w has to go off the line p: on the user's own lines the
+	// key and every signature of it, and this computer's signature wherever it stands.
+	goes := func(p *people.Person, w string) bool {
+		var by []Key
+		if m != nil {
+			by = append(by, m.key())
+		}
+		if lines[lower(p.Name)] {
+			if w == key.Word {
+				return true
 			}
-			var all []Key
 			for _, w := range p.Keys {
 				if k, ok := parseKey(w); ok {
-					all = append(all, k)
+					by = append(by, k)
 				}
 			}
-			n := len(p.Keys)
-			p.Keys = slices.DeleteFunc(p.Keys, func(w string) bool { return w == key.Word || endorsed(key, []string{w}, all) })
-			did = did || len(p.Keys) != n
 		}
-		return did, nil
-	})
-	if err != nil {
-		return false, fmt.Errorf("%w: %w", ErrNotSigned, err)
+		return endorsed(key, []string{w}, by)
 	}
-	return did, nil
+	clean := func(l *people.List) (did bool) {
+		for i := range l.People {
+			p := &l.People[i]
+			stay := slices.DeleteFunc(slices.Clone(p.Keys), func(w string) bool { return goes(p, w) })
+			did = did || len(stay) != len(p.Keys)
+			p.Keys = stay
+		}
+		return did
+	}
+	if off = clean(l); off {
+		if l, off, err = people.Update(b.Repo, func(l *people.List) (bool, error) { return clean(l), nil }); err != nil {
+			return false, nil, fmt.Errorf("%w: %w", ErrNotSigned, err)
+		}
+	}
+	for _, p := range l.People {
+		if slices.Contains(p.Keys, key.Word) {
+			left = append(left, p.Name)
+		}
+	}
+	return off, left, nil
 }
 
 // keyWith is the key on p's line with this fingerprint, the zero Key for none.

@@ -17,7 +17,7 @@ related:
   - 01MAS4JM1N0HVYHB4WJKSA3BER
 commits: []
 created-at: 2026-12-28T13:12:38Z
-updated-at: 2026-12-28T15:47:13Z
+updated-at: 2026-12-28T15:53:59Z
 claimed-by: NVV6MG-650024
 claimed-at: 2026-12-28T15:10:24Z
 updated-by: alex
@@ -27,12 +27,12 @@ outcome-resolves: "Ob eine Zeile die eigene ist, entscheidet nur noch, was diese
 executed-by: opus-5-6 medium
 review-summary: "none"
 review-gaps: none
-test-verdict: "pass: at c0c325630 affected tests, see the next round"
-hunt-verdict: "fail: bughunt at 7c4999cdb, 1 blocker; the rule for the own line is replaced"
-round: 11
+test-verdict: "pass: affected tests at 46a07d914"
+hunt-verdict: "fail: bughunt at 46a07d914, 1 blocker (distrust leaves this computer's signature on a line under another name), 4 edges"
+round: 12
 back-from: testing
 back-by: lane
-back-count: 1
+back-count: 2
 review-verdict: "accept: der Blocker des vorigen Reviews ist geschlossen, kein neuer gefunden; betroffene Tests gruen, die ganze Suite laeuft in der CI"
 review-round: 7
 review-verdict-gaps: |-
@@ -179,3 +179,15 @@ question: ""
 - **2026-12-28 15:34 · alex** — decision (teamlead 2026-12-28): Option 1. Eine Zeile ist nur dann die eigene, wenn dieser Computer ihren eigenen Namen selbst haelt (whoami --set, Name in git, ~/.jaira/identity); Aliase aus der Liste zaehlen dafuer nicht, die gemerkten Namen fallen weg. Wer anders heisst, setzt den Namen einmal mit 'jaira whoami --set'; Comms und die Release-Notiz sagen es.
 - **2026-12-28 15:47 · alex** — Umgesetzt (Option 1): die Aufzeichnung ueber Namen ist weg; eine Zeile ist die eigene, wenn sie so heisst, wie dieser Computer die Person selbst nennt. Sonst steht einmal ein Eintrag own_line in Comms und jaira inbox mit dem fertigen Befehl, und jeder Versand sagt dazu, dass die eigenen anderen Computer keine Kopie lesen koennen (jaira msg, Comms, jaira web). Nachrichten an andere und an die Person kommen auf allen Computern an. Ein Agent unter JAIRA_USER legt keinen solchen Eintrag an.
 - **2026-12-28 15:47 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 15:47 · alex** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 15:47 · alex** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 15:47 · alex** — waiting: bug hunt (subagent) since 15:47
+- **2026-12-28 15:51 · alex** — bughunt: change: blocker: core/inbox/trust.go:822-843 (Disown) with internal/cli/people.go (output of people distrust) - class: people distrust must report success only when the key and this computer's signature are off the user's line; to correct for a line under a name this computer does not hold (there and under JAIRA_USER: refuse and name the way out, or take the signature back); a test is missing; ran: package test in core/inbox (fails, passes at 7c4999cdb); details: ~/.cache/jaira-security/FKB2JE-hunt6.md (local), N1
+- **2026-12-28 15:51 · alex** — bughunt: change: core/inbox/trust.go:243 (keysOf) - class: a key the user distrusted must stay out on every line that has one of their names, not only on the line that is their own by name; edge, no blocker; ran: package test in core/inbox (right at 7c4999cdb); details: ~/.cache/jaira-security/FKB2JE-hunt6.md (local), N2
+- **2026-12-28 15:51 · alex** — bughunt: change: core/inbox/trust.go:226 and :253-254 (keysOf) - class: on a line with a name or the key of this computer no later key may pass as a first one, also where the line is called by a name not held; edge, no blocker; ran: package test in core/inbox (fails, passes at 7c4999cdb); details: ~/.cache/jaira-security/FKB2JE-hunt6.md (local), N3
+- **2026-12-28 15:51 · alex** — bughunt: change: core/inbox/trust.go:81-90 (confirm), :285-290 (confirmOwn), :755 - class: the answer of people trust --own must name a way out that works; for another name of the own line that this computer does not hold and that has an older key, the named step gives the same answer again, and the new computer neither counts nor is signed; way out today: add the name to ~/.jaira/identity or take it off with people unalias; edge, no blocker: messages to people arrive, only the user's own new computer gets no copy; ran: package test in core/inbox (fails, passes at 7c4999cdb); details: ~/.cache/jaira-security/FKB2JE-hunt6.md (local), N4
+- **2026-12-28 15:51 · alex** — bughunt: change: core/inbox/trust.go:439-442 (roster) with core/inbox/box.go:141-144 - class: the notice about the own line must be true; where the user has a second line whose name is held, other computers do count and get copies, and the text says none do; edge, no blocker; ran: count of the computers, read: the text; details: ~/.cache/jaira-security/FKB2JE-hunt6.md (local), N5
+- **2026-12-28 15:51 · alex** — hunt report: 5 findings, 5 change (1 blocker), as notes on FKB2JE; details local in ~/.cache/jaira-security/FKB2JE-hunt6.md | read whole: core/inbox/inbox.go, core/inbox/rows.go; internal/cli/msg.go, internal/cli/web_messages.go and internal/tui/inbox.go only around the change; the rest as a diff since 7c4999cdb | not checked: the TUI and web output by running them, the full test suite; whether N1 falls under the teamlead's blocker rule is a judgement: no new signature is made, an existing one stays
+- **2026-12-28 15:52 · alex** — bughunt: done at 46a07d914 - 5 findings (5 change, 0 pre-existing) in 4 modules, follow-up hunt since 7c4999cdb; concurrency, error paths, input, permissions checked; files: README.md core/identity/held_test.go core/identity/identity.go core/inbox/box.go core/inbox/box_test.go core/inbox/chat.go core/inbox/control.go core/inbox/inbox.go core/inbox/keys.go core/inbox/ownline_test.go core/inbox/rows.go core/inbox/trust.go core/inbox/trustmodel_test.go core/refsync/refsync.go core/release/notes/FKB2JE.md core/remote/remote.go core/remote/remote_test.go core/role/builtin/jaira-teamlead/SKILL.md core/role/remoteworker_test.go core/shipped/shipped.sha256 docs/COMMANDS.md docs/adr/0080-sync-messages-are-encrypted-and-signed.md docs/adr/0081-sync-workers-on-another-computer-over-signed-commands.md internal/cli/msg.go internal/cli/msg_test.go internal/cli/people.go internal/cli/web_messages.go internal/cli/workers_overview.go internal/cli/workers_remote.go internal/cli/workers_remote_test.go internal/tui/inbox.go
+- **2026-12-28 15:53 · alex** — Runde nach der sechsten Jagd: people distrust nimmt die Unterschrift dieses Computers von jeder Zeile und nennt die Zeile, auf der der Schluessel noch steht, mit dem Weg; ein abgelehnter Schluessel zaehlt ueber keine Unterschrift mehr. Die drei uebrigen Kanten der Jagd (N3-N5) fuehren weder zu einer falschen Unterschrift noch zu einer verlorenen Nachricht und bleiben Notizen: der erste Schluessel neben dem dieses Computers auf einer Zeile unter anderem Namen; --own neben einem weiteren, hier unbekannten Namen mit altem Schluessel; der Hinweistext bei zwei eigenen Zeilen.
+- **2026-12-28 15:53 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)

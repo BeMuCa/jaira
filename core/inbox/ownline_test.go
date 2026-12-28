@@ -120,7 +120,7 @@ func TestAnOwnComputerTakesTheSwitchAndTheOwnLine(t *testing.T) {
 				if _, others, err := grace.MyKeys(); err != nil || len(others) != 1 {
 					t.Fatalf("her other computers: %v, %v; want one", others, err)
 				}
-				if _, err := grace.Disown(fp); err != nil {
+				if _, _, err := grace.Disown(fp); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -246,7 +246,7 @@ func TestADisownedKeyStaysOut(t *testing.T) {
 		t.Fatalf("%d other computers, want the one", n)
 	}
 
-	if off, err := one.Disown(fp); err != nil || !off {
+	if off, _, err := one.Disown(fp); err != nil || !off {
 		t.Fatalf("Disown: %v, %v", off, err)
 	}
 	if n, s := mine(), signatures(t, one); n != 0 || s != 0 {
@@ -264,10 +264,10 @@ func TestADisownedKeyStaysOut(t *testing.T) {
 	if _, err := one.Confirm("ada", fp, true, nil); err != nil || mine() != 1 {
 		t.Errorf("confirmed again with the switch: %v", err)
 	}
-	if _, err := one.Disown(fingerprintOf(t, one)); !errors.Is(err, ErrThisComputer) {
+	if _, _, err := one.Disown(fingerprintOf(t, one)); !errors.Is(err, ErrThisComputer) {
 		t.Errorf("this computer's key: %v", err)
 	}
-	if _, err := one.Disown("0000"); !errors.Is(err, ErrNoSuchKey) {
+	if _, _, err := one.Disown("0000"); !errors.Is(err, ErrNoSuchKey) {
 		t.Errorf("a key nobody has: %v", err)
 	}
 }
@@ -379,7 +379,7 @@ func TestAnOwnKeyIsNotConfirmedForSomebodyElse(t *testing.T) {
 			t.Errorf("confirm for work: %v, want %v", err, want)
 		}
 	}
-	if _, err := one.Disown(fp); err != nil {
+	if _, _, err := one.Disown(fp); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := one.Confirm("work", fp, false, nil); err != nil {
@@ -465,5 +465,40 @@ func TestALineUnderANameNotHeldIsSaid(t *testing.T) {
 	}
 	if sent := send(t, one, "eve", "fourth"); sent.NoCopy != "" || !has(two, "fourth") {
 		t.Errorf("sent %+v after the name is held; the other computer has it: %v", sent, has(two, "fourth"))
+	}
+}
+
+// Where the list calls the user's line by a name this computer does not hold, a key they
+// disown loses this computer's signature all the same, and the answer names the line.
+func TestADisownedKeyLosesTheSignatureOnEveryLine(t *testing.T) {
+	b := newMemBoard(t)
+	eve, one, two := b.computer("eve", "eve"), b.computer("one", "ada"), b.computer("two", "ada")
+	publish(t, eve)
+	publish(t, one)
+	fetch(t, eve)
+	receive(t, eve)
+	publish(t, two)
+	fetch(t, one)
+	fp := fingerprintOf(t, two)
+	if _, err := one.Confirm("ada", fp, true, nil); err != nil {
+		t.Fatal(err)
+	}
+	one.Me, one.Held = []string{"lovelace", "ada"}, func() []string { return []string{"ada"} }
+	editList(t, one, func(l *people.List) { _ = l.Rename("ada", "lovelace") })
+	off, left, err := one.Disown(fp)
+	if err != nil || !off || !slices.Equal(left, []string{"lovelace"}) || signatures(t, one) != 0 {
+		t.Fatalf("Disown: %v, %q, %v; %d signatures left, want none and the line named", off, left, err, signatures(t, one))
+	}
+	receive(t, one)
+	receive(t, eve)
+	for _, x := range []*Box{one, eve} {
+		keys, err := x.Keys("lovelace")
+		if err != nil || slices.ContainsFunc(keys, func(k PersonKey) bool { return k.Fingerprint == fp && k.Confirmed }) {
+			t.Errorf("keys for %s: %+v, %v; want it not to count", x.Me[0], keys, err)
+		}
+	}
+	one.Held = func() []string { return []string{"ada", "lovelace"} }
+	if off, left, err := one.Disown(fp); err != nil || !off || len(left) != 0 {
+		t.Errorf("Disown once the name is held: %v, %q, %v", off, left, err)
 	}
 }

@@ -351,7 +351,7 @@ that is not among yours is refused with exit 5, this computer's with exit 3.`,
 				return fail(ExitError, "error", "%v", err)
 			}
 			peopleCache = nil
-			off, err := box.Disown(args[0])
+			off, left, err := box.Disown(args[0])
 			if err == nil || errors.Is(err, inbox.ErrNotSigned) {
 				if _, err := refs.Remote().Allow(args[0], false); err != nil && !errors.Is(err, remote.ErrNoPeer) {
 					return fail(ExitError, "error", "the key counts as yours no more, but it may still start workers here: %v - run it again", err)
@@ -369,9 +369,12 @@ that is not among yours is refused with exit 5, this computer's with exit 3.`,
 			}
 			w := cmd.OutOrStdout()
 			if g.jsonOut {
-				return emit(w, map[string]any{"fingerprint": args[0], "off_the_list": off})
+				return emit(w, map[string]any{"fingerprint": args[0], "off_the_list": off, "still_on": strOrEmpty(left)})
 			}
 			fmt.Fprintf(w, "Key %s is no computer of yours any more, here. Run the same on your other computers and clones.\n", args[0])
+			for _, name := range left {
+				fmt.Fprintf(w, "It still stands on the line of %s. If that line is yours, %s, and run this again; if not, it is theirs.\n", inbox.Written(name), tellName())
+			}
 			return nil
 		},
 	}
