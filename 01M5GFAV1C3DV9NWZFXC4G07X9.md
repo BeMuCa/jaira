@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T05:38:03Z
+updated-at: 2026-12-28T05:38:23Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -29,7 +29,7 @@ outcome-why: "Boards could only be made by hand in one repo; Berk wants them han
 outcome-resolves: "DoD 1-9, proofs on the items. Checked: concurrency, error paths, unusual input, permissions; tests named on the items."
 review-summary: "none"
 review-gaps: none
-test-verdict: "pass: at e25234039 gofmt, vet and the windows build clean; core/lane, core/release, core/shipped, wintrap ok; the link tests were red before the fixes and are green after; tried with a real build: linked lanes directory, linked shared/<you>/boards with --force and a nested .jaira are refused, normal create, publish and adopt work; full race suite follows at e25234039"
+test-verdict: "pass: at 99945d0ba core/release ok; at d3deabfbd, the last code change, gofmt, vet, windows build and all core/lane tests ok, 16 cases of writing a lane through a link red before and green after, tried with a real build; full race suite runs at 99945d0ba"
 review-verdict: "send-back: DoD 10 - copying a single lane still writes through a symbolic link: lanes add and lanes publish follow a linked lane file or directory out of the repository, and publish --force overwrites the file behind it. Items 1 to 9 hold, and so does item 10 for boards and for everything a copy reads"
 review-round: 16
 review-check: |-
