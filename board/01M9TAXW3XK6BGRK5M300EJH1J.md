@@ -23,35 +23,38 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T13:12:31Z
-updated-at: 2026-12-15T12:58:01Z
+updated-at: 2026-12-28T01:14:02Z
 updated-by: Berk
-claimed-by: fix-0EJH1J-review
-claimed-at: 2026-12-15T12:57:41Z
-outcome-what: A opens an Active Agents window instead of the always-on session list; sessions carry optional parent/role set by jaira checkpoint --parent/--role
-outcome-why: "Berk wants the list off the board and a hierarchy teamlead > worker > subagent with ticket, session id, board, model and a state ball"
-outcome-resolves: "DoD 1-5; DoD 6 is Berk's look"
-review-summary: "Full review of fef1cace..4c727aa8 (on top of feat/wfhpzt). The always-on session list under the board header is gone (renderSessions/sessionPanelHeight removed, body height no longer reserves its rows). New internal/tui/agents.go: A on the board opens a modal 'Active Agents' that lists every session of every worktree (m.workers from session.LoadAll) as a tree built from a new optional Session.Parent field, indented per depth, with columns session id, role, ticket handle, board of that ticket, model, and a ball per row: ○ grey when the session is stale, its ticket is terminal or not in this checkout; ◐ yellow when the ticket has an open question or sits in a human/requires-question lane of its own board; ● green otherwise. Rows past the window height collapse into '… N more'. esc, A or q close it and return to the covered mode. core/session gains Parent/Role (omitempty, so old files load unchanged and show at top level); jaira checkpoint gets --parent/--role and now cleans --session with the same sanitizer as the default id (CleanID), which also keeps a hand-given id inside the sessions dir. Status bar and ? help name A; release note core/release/notes/0EJH1J.md has three one-line entries. Unused Session.Age removed."
+claimed-by: fix-0EJH1J
+claimed-at: 2026-12-28T01:11:36Z
+outcome-what: Active Agents hat eine Spalte lane zwischen ticket und board.
+outcome-why: "Berk 28.12.: man soll sehen, in welcher Lane ein Worker steht. Name aus dem Board des Tickets, bei einer fehlenden Lane deren id, ohne Ticket ein Strich."
+outcome-resolves: "DoD 7"
+review-summary: "Delta review from 4c727aa8. Active Agents has a new column 'lane' between ticket and board. It shows the lane the agent's ticket is in, by the name that ticket's own board gives it; a lane the board no longer has is shown by its id, and a session without a ticket shows a dash. The release note names the lane, and a test covers the three cases. The rest of the window is unchanged since the full review at 4c727aa8."
 review-gaps: |-
-  note: edge: agentStateOf/ticketByID look the ticket up only in this checkout's files (m.allTickets <- store.List reads .jaira/tickets on disk), so a live worker in another worktree whose ticket is only on its ref or in its own worktree shows ○ done with board '-' (internal/tui/agents.go agentStateOf "t == nil -> agentDone"); fix: fall back to the ticket at w.Root before calling it gone
-  note: edge: --session is now cleaned (internal/cli/session.go), so a session file written earlier under an uncleaned id such as lead.one.json can no longer be cleared with --clear --session lead.one and stays listed as a grey row; the release note tells the user the new form but not about the old file
-  note: limit: --role is free text, not checked against teamlead|worker|subagent; the window shows whatever was given
-  note: limit: nothing sets --parent/--role yet - the skills (jaira-worker, dispatcher, teamlead) do not call checkpoint --parent, so on a real board every session is top level until they do; DoD 3 asks only for the field
-  note: elsewhere: stale sessions are listed until their file is removed - same as the old panel, not introduced here
-hunt-verdict: "hunt 3 at 4c727aa8: 1 edge (old uncleaned --session files), accepted as limit (note); hunts 1-2 findings fixed in 1b53e597 and 4c727aa8"
-round: 3
-back-from: testing
-back-by: lane
-back-count: 2
-test-verdict: "pass at 4c727aa8: go build ./..., go vet on touched packages, go test -race -p 1 ./internal/tui ./core/session ./internal/cli ./core/role ./core/shipped all ok; demo board captures in /home/berk/jaira-reports/2026-12-15/0ejh1j/ show the window at 120x35 and 80x24 with a 3-level hierarchy, an old-format session at top level and all three balls"
-review-verdict: "accept: DoD 1-5 met in the diff and its tests (agents_test.go, checkpoint_parent_test.go, hints_test.go); hierarchy handles missing, gone, self and looping parents; build and vet clean; recorded race run at 4c727aa8 green. Two edges (cross-worktree ticket shown as done, old uncleaned session ids) are not blockers. DoD 6 is the person's."
-review-round: 3
+  note: edge: at 80 columns the new lane column leaves the model only a few letters when session ids or lane names are long (internal/tui/agents.go renderAgents, "cla…"); at 120 columns it fits; fix: decide which column gives way on a narrow terminal
+  note: limit: on a board without a usable remote the lane comes from the ticket file in this checkout, so a move made in another worktree is not seen, and a ticket that is only there shows a dash and ○; with a remote the newer ref is read (core/ticket/store.go newest, extra), so the earlier note that ref-only tickets show as done was wrong
+  note: edge: a session file written before the change under an uncleaned id such as lead.one.json can no longer be cleared with --clear --session lead.one and stays listed as a grey row (internal/cli/session.go); fix: delete the file by hand, or let --clear try the raw id too
+  note: limit: --role is free text, not checked against teamlead|worker|subagent
+  note: limit: nothing sets --parent/--role yet - the skills do not call checkpoint --parent, so on a real board every session is top level until they do; DoD 3 asks only for the field
+  note: elsewhere: stale sessions are listed until their file is removed - same as the old panel
+hunt-verdict: "pass: bughunt done at 048e85b5, 0 change, 0 pre-existing"
+round: 4
+back-from: signoff
+back-by: person
+back-count: 1
+test-verdict: "pass at 048e85b5: go build ./..., go vet and gofmt on internal/tui clean; go test -race -count=1 -run 'Agent|Hint|Help' ./internal/tui ok (full suite not run, left to the run before the PR); DoD 7 checked in the tree and in the running binary on the demo board at 120x35 and 80x24: Todo, Implementing, Human Review, Done, and a dash without a ticket; a lane gone from its board shows its id; esc closes. The change writes nothing, so no two-writer check. DoD 6 is left for the person."
+review-verdict: "accept: DoD 7 is met in the code, its test and the running window; no blocker in the delta. DoD 1-5 stand from the review at 4c727aa8. DoD 6 is the person's."
+review-round: 4
 review-verdict-gaps: |-
-  note: edge: agentStateOf/ticketByID look the ticket up only in this checkout's files (m.allTickets <- store.List reads .jaira/tickets on disk), so a live worker in another worktree whose ticket is only on its ref or in its own worktree shows ○ done with board '-' (internal/tui/agents.go agentStateOf "t == nil -> agentDone"); fix: fall back to the ticket at w.Root before calling it gone
-  note: edge: --session is now cleaned (internal/cli/session.go), so a session file written earlier under an uncleaned id such as lead.one.json can no longer be cleared with --clear --session lead.one and stays listed as a grey row; the release note tells the user the new form but not about the old file
-  note: limit: --role is free text, not checked against teamlead|worker|subagent; the window shows whatever was given
-  note: limit: nothing sets --parent/--role yet - the skills (jaira-worker, dispatcher, teamlead) do not call checkpoint --parent, so on a real board every session is top level until they do; DoD 3 asks only for the field
-  note: elsewhere: stale sessions are listed until their file is removed - same as the old panel, not introduced here
-review-check: "1. tmux new -s ag -x 80 -y 24  2. cd /home/berk/jaira-reports/testboards/0ejh1j && JAIRA_HOME=/home/berk/jaira-reports/testboards/0ejh1j-home /home/berk/jaira-reports/bin/jaira-0ejh1j  3. look under the header: there is no list of sessions any more, the lanes start right below  4. press A: a window 'Active Agents' opens with the legend ● active ◐ waiting ○ done and a table session/role/ticket/board/model  5. check the tree: tl-main (teamlead) at the top, worker-a/-b/-c indented under it, sub-a1 (subagent) indented under worker-a; old-session and quiet-one, which carry no parent, are at the top level  6. check the balls: worker-b is ◐ (its ticket waits for a person), worker-c ○ (its ticket is finished), quiet-one ○ (silent too long), the others ●  7. press esc: the window closes and the board is back; press ? and find the line 'A Active Agents'  8. (DoD 6) do the same on your own board with several agents running, each started with jaira checkpoint --parent <id> --role <role>, and tick DoD 6 if it reads right  9. tmux kill-session -t ag"
+  note: edge: at 80 columns the new lane column leaves the model only a few letters when session ids or lane names are long (internal/tui/agents.go renderAgents, "cla…"); at 120 columns it fits; fix: decide which column gives way on a narrow terminal
+  note: limit: on a board without a usable remote the lane comes from the ticket file in this checkout, so a move made in another worktree is not seen, and a ticket that is only there shows a dash and ○; with a remote the newer ref is read (core/ticket/store.go newest, extra), so the earlier note that ref-only tickets show as done was wrong
+  note: edge: a session file written before the change under an uncleaned id such as lead.one.json can no longer be cleared with --clear --session lead.one and stays listed as a grey row (internal/cli/session.go); fix: delete the file by hand, or let --clear try the raw id too
+  note: limit: --role is free text, not checked against teamlead|worker|subagent
+  note: limit: nothing sets --parent/--role yet - the skills do not call checkpoint --parent, so on a real board every session is top level until they do; DoD 3 asks only for the field
+  note: elsewhere: stale sessions are listed until their file is removed - same as the old panel
+review-check: "1. tmux new -s ag -x 120 -y 35  2. cd ~/jaira-reports/testboards/0ejh1j && JAIRA_HOME=~/jaira-reports/testboards/0ejh1j-home ~/jaira-reports/bin/jaira-0ejh1j  3. press enter on the project 0ejh1j: the board opens, with no list of sessions under its header  4. press A (capital): the window 'Active Agents' opens with the columns session, role, ticket, lane, board, model  5. read the lane column: worker-a and sub-a1 say Implementing, worker-b says Human Review, worker-c says Done, old-session and quiet-one say Todo, tl-main has no ticket and shows a dash  6. check the tree: worker-a, -b and -c are indented under tl-main, sub-a1 under worker-a  7. press esc: the window closes and the board is back  8. (DoD 6) if the window reads right to you, tick DoD 6. Balls turn to ○ once a demo session is 20 minutes old; the lane column does not change  9. press q, then tmux kill-session -t ag"
+given-back: 0 before round 4
 ---
 
 # Taste A öffnet 'Active Agents': Agenten mit Ticket, Session-ID, Board und Hierarchie
@@ -69,6 +72,8 @@ review-check: "1. tmux new -s ag -x 80 -y 24  2. cd /home/berk/jaira-reports/tes
 - [x] Hinweiszeile und ?-Hilfe nennen A; Release-Note in core/release/notes/<ID>.md
   proof: view.go hint 'A agents' + help entry A (hints_test.go TestNarrowBoardShowsAllKeysAndFits); core/release/notes/0EJH1J.md
 - [ ] seen by a person: Berk hat das Fenster mit mehreren Agenten angesehen
+- [x] Jede Zeile in Active Agents nennt die Lane, in der das Ticket des Agenten steht, mit dem Namen aus dem Board dieses Tickets; Test
+  proof: TestAgentRowShowsTheLane; internal/tui/agents.go renderAgents
 
 ## Options
 
@@ -98,3 +103,8 @@ review-check: "1. tmux new -s ag -x 80 -y 24  2. cd /home/berk/jaira-reports/tes
 - **2026-12-15 12:55 · Berk** — bughunt: done at 4c727aa8 - 1 finding (1 change, 0 pre-existing) in 3 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/0EJH1J.md core/session/session.go internal/cli/checkpoint_parent_test.go internal/cli/session.go internal/tui/agents.go internal/tui/agents_test.go internal/tui/helpmarks_test.go internal/tui/hints_test.go internal/tui/model.go internal/tui/qback_test.go internal/tui/view.go
 - **2026-12-15 12:55 · Berk** — note: limit: (third hunt, 4c727aa8) a session file an older build wrote under an uncleaned explicit --session id (e.g. lead.one.json) is no longer reached by checkpoint --session lead.one, which now means lead-one: --clear leaves the old file, an update starts a second record. Kept on purpose: local, never-committed state; default ids were always clean; the release note tells the reader to use the cleaned form; the old file can be deleted by hand. teamlead 2026-12-15.
 - **2026-12-15 12:57 · Berk** — review: done at 4c727aa8
+- **2026-12-28 01:07 · Berk** — Berk 28.12.2026, beim Ansehen von agents-120x35.png: 'We should also see the lane the worker is at.' Zurueck nach in-progress fuer eine Spalte lane.
+- **2026-12-28 01:11 · Berk** — critique: 9e7d49ec only (lane column); earlier parts stand on the notes up to 4c727aa8. The lookup reuses ticketByID and lanesOfBoard, so the name comes from the ticket's own board. Under 50 lines, critique and optimize read in one pass.
+- **2026-12-28 01:13 · Berk** — testing: note: edge: at 80 columns the lane column takes the room the model had: with long session ids or lane names the model is cut to a few letters (worker-alpha-longer + Implementing shows 'cla…'; three nested levels show 'c…'). At 120 columns it fits. Which column gives way is a design choice.
+- **2026-12-28 01:13 · Berk** — bughunt: done at 048e85b5 - 0 findings (0 change, 0 pre-existing) in 1 module, follow-up hunt over 4c727aa8..048e85b5, by the lane's own agent, no second one started; concurrency, error paths, input, permissions checked; tried: lane missing from its board, wide characters in the lane, widths 50-120, truncated row (no colour runs into the border); files: internal/tui/agents.go internal/tui/agents_test.go core/release/notes/0EJH1J.md
+- **2026-12-28 01:13 · Berk** — review: done at 048e85b5

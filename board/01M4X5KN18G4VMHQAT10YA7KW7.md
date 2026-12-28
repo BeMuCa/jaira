@@ -1,7 +1,7 @@
 ---
 id: 01M4X5KN18G4VMHQAT10YA7KW7
 title: "Eine Bitte ueber zwei Boards wird zu zwei verlinkten Tickets mit festem Beruehrungspunkt, und ihre Agenten tauschen sich aus"
-status: signoff
+status: in-progress
 ready: true
 creator: BeMuCa
 assignee: Berk
@@ -20,7 +20,7 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-11-30T03:33:32Z
+updated-at: 2026-12-28T02:48:05Z
 updated-by: Berk
 claimed-by: worker-ya7kw7
 claimed-at: 2026-11-30T02:41:57Z
@@ -28,9 +28,9 @@ outcome-what: "Round 6 (review fix-now): Store.Senders names a resolved sender b
 outcome-why: "Review: a hand-typed note naming the sender by full id listed as from=<full id> beside the command's from=<handle>, so a gate grouping by from would count one sender twice."
 outcome-resolves: "DoD 1-7; review fix-now edge closed. Checked: full id, lower case, handle all list under the handle; an unresolved sender keeps its spelling (known=false)."
 review-summary: "Delta review from afd70e4b8 to 126ac1d3b: Store.Senders now names a resolved sender by its handle, so a hand-typed full-id or lowercase sender groups with the command's own handover - the one fix-now edge of the previous review, closed. The rest as reviewed in full at afd70e4b8: 'jaira handover <from> --to <id> <text>' writes one cleaned note 'handover from <HANDLE>: <text>' on the receiving ticket (empty-after-cleanup text exit 2, ref-only receiver exit 3 with the pull line); ticket.Handovers reads every note of that shape and cleans it again; Store.Senders marks known/unverified and drops only self-handovers; 'show --for-lane' lists handovers/handovers_new; a CLI move stamps the new frontmatter field handovers-seen and prints new handovers on stderr and in --json new_handovers; teamlead and worker skills, README, COMMANDS.md, release note, shipped.sha256 updated."
-round: 7
-back-from: review
-back-by: lane
+round: 8
+back-from: signoff
+back-by: person
 back-count: 1
 review-gaps: |-
   note: limit: known=true only says the named sender ticket exists in this checkout, not that its worker wrote the note: any hand-typed note in handover shape counts, and By is free text. A gate that asks "has X handed over to Y, how often" (DEGZ5T, VBYDNG) must count ticket.Handovers(Y.Body) through Store.Senders, group by the resolved ticket id (not the raw From), decide explicitly whether known=false entries count, and, if it needs authorship, check who wrote the note from git history of Y's ref rather than from the note text.

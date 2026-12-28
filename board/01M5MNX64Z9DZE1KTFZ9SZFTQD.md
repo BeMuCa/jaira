@@ -16,7 +16,7 @@ related: []
 commits:
   - a780e3fca9d45d977c7495252e356612ee0ebc1c
 created-at: 2026-10-23T15:26:09Z
-updated-at: 2026-12-23T17:05:58Z
+updated-at: 2026-12-28T01:06:23Z
 assignee: BeMuCa
 updated-by: Berk
 claimed-by: ""
@@ -68,3 +68,4 @@ Left alone: four verbatim copies (the brief asks for one paragraph per skill); t
 - **2026-10-27 20:53 · BeMuCa** — Aus O6 (27.10.2026): nicht nur Ergebnisse fuer eine Person, auch Session-Zustand lag unter /tmp und ging mit dem WSL-Absturz verloren - Backup-Bundle, SHA-Map der History-Umschreibung, review-check-Dateien. Welcher stabile Pfad auch immer gewaehlt wird: er muss auch fuer solche Zwischenstaende eines Drivers gelten, nicht nur fuer Deliverables.
 - **2026-11-23 01:11 · BeMuCa** — Entscheidung Berk 2026-11-23: Variante (a). Ergebnisse fuer eine Person liegen unter <repo>/.jaira/deliverables/<ID>/, gitignored (core/board/gitignore.go neben /.jaira/lanes/), und verschwinden mit dem Worktree. Begruendung: Ziel der erzeugten Arbeit ist, das Ticket nach done zu bringen; danach braucht niemand die Seite mehr. Das Board-Setting 'deliverables' wird nicht gebaut - die Rollen nennen nur den festen Pfad. Danach die Funde 1-4 aus review-summary.
 - **2026-12-23 17:05 · Berk** — Berk 23.12.2026: findet ~/jaira-reports/<datum>/ sehr gut, weil alle Artefakte an einem Ort liegen, und will es fuer jedes Projekt: ~/jaira-reports/<projekt-name>/<datum>/... mit einem festen Projektnamen. Das widerspricht seiner Entscheidung vom 23.11. (Variante a: <repo>/.jaira/deliverables/<ID>/, gitignored, verschwindet mit dem Worktree). Offen: welche gilt. Zum Namen: der Ordnername taugt nicht, jeder Worktree heisst anders (~/.jaira/state hat fuer dieses eine Repo ueber 30 Ordner jAIra-<id>-<hash>); RepoStateDir (core/ticket/store.go) ist fuer alle Worktrees gleich, haengt aber am Pfad des Checkouts.
+- **2026-12-28 01:06 · Berk** — Berk 28.12.2026: Entscheidung - Ergebnisse fuer eine Person liegen unter ~/jaira-reports/<projekt>/<datum>/. Das ersetzt die Entscheidung vom 23.11. (<repo>/.jaira/deliverables/<ID>/), weil jener Pfad mit dem Worktree verschwindet. Der Projektname kommt aus einem festen Eintrag im Repo (eigenes Ticket, folgt auf dieses).
