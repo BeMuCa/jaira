@@ -19,6 +19,10 @@ context: |-
   Vorhanden: scripts/lane-eval/ und docs/LANE-EVAL.md (Klone, blinder Richter, Zaehlen der Tokens); dort fehlt reines Claude.
   Fallen: der Klon enthaelt CLAUDE.md, AGENTS.md, .claude/ und .jaira/, damit waere Claude nicht rein; auch die Skills, Mods und CLAUDE.md der Person wirken mit. Tests des angenommenen PR rufen interne Funktionen auf, die eine andere Loesung nicht hat.
   TGZQRJ, SESS6P und VB4JGA sind Berks Tickets zu einem Lane-Benchmark: nicht uebernehmen, nur nennen, was hier davon mit abfaellt.
+
+  Geaendert von Alex am 2026-12-28 (gilt statt der Arme A bis D und der 16 Laeufe oben): 8 Arme = {Opus, Sonnet} x {ohne alles, nur jaira, nur SDD, jaira und SDD}. SDD ist ein eigenes Werkzeug fuer Entwicklung nach Spezifikation, das nicht in diesem Repo liegt.
+  Alle Arme beginnen mit demselben kurzen Prompt und bekommen dieselben Antworten; der Arm mit jaira legt sein Ticket selbst daraus an. Der volle Tickettext ist nur noch ein moeglicher Zusatzarm.
+  Probelauf: 8 Arme x 2 Aufgaben x 1 Lauf = 16 Laeufe in der ersten Nacht, der zweite Lauf je Arm in einer weiteren. Weitere Modelle (z.B. Haiku) sind nur ein Eintrag in der Konfiguration.
 definition-of-done: "Arm A und B laufen ohne jede Anweisung von aussen: kein CLAUDE.md/AGENTS.md-Block, kein .claude/, kein .jaira/, keine Skills, Mods oder Nutzer-Anweisungen; im Protokoll nachgewiesen"
 tags:
   - lanes
@@ -30,7 +34,7 @@ related:
   - 01M9DDKYDRX4GEBNNARDVB4JGA
 commits: []
 created-at: 2026-12-28T10:47:09Z
-updated-at: 2026-12-28T10:50:56Z
+updated-at: 2026-12-28T10:52:43Z
 claimed-by: NVV6MG-708462
 claimed-at: 2026-12-28T10:48:16Z
 updated-by: alex
