@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -22,22 +23,24 @@ type ChangedFile struct {
 // they carry other people's work — and, with uncommitted, the working tree.
 // Board data is no part of a change. Lines are summed over the commits, so
 // code written and rewritten counts twice. An error means git could not say,
-// or that this checkout does not hold all of it: a part of the change is never
-// returned as the whole.
+// or that the change is not in this checkout.
 func (r *Repo) ChangeOf(t *ticket.Ticket, uncommitted bool) ([]ChangedFile, error) {
 	for _, sha := range t.Commits {
 		if name, _, ok := ForeignCommit(sha); ok {
 			return nil, fmt.Errorf("part of it is in repository %s, which cannot be measured from here", name)
 		}
+		if !IsSHA(sha) { // the field is hand-editable, and a dash would make it an option
+			return nil, fmt.Errorf("%q in its commits is no commit id", sha)
+		}
+	}
+	if err := r.onOwnBranch(t); err != nil {
+		return nil, err
 	}
 	shas, err := r.CommitsForTicket(t.Path, t.ID)
 	if err != nil {
 		return nil, err
 	}
 	shas = ticket.MergeCommits(shas, t.Commits)
-	if err := r.holdsAllOf(t, shas); err != nil {
-		return nil, err
-	}
 	var stats []string
 	numstat := []string{"-c", "core.quotePath=false", "-c", "diff.relative=false"}
 	if len(shas) > 0 { // git log without a commit shows HEAD
@@ -108,38 +111,17 @@ func (r *Repo) ChangeOf(t *ticket.Ticket, uncommitted bool) ([]ChangedFile, erro
 	return files, nil
 }
 
-// holdsAllOf refuses a checkout that lacks code commits of t which another
-// branch has: measured there, a large change would look small. A commit that was
-// rebased keeps its author and author date, so its older copy on another branch
-// is no missing one.
-func (r *Repo) holdsAllOf(t *ticket.Ticket, shas []string) error {
-	if !ticket.ValidID(t.ID) {
-		return fmt.Errorf("the ticket's id %q is damaged", t.ID)
-	}
-	out, err := r.run("log", "--branches", "--remotes", "--not", "HEAD", "--no-merges", "--extended-regexp", "--regexp-ignore-case",
-		"--grep="+namesTicket(t.ID), "--format=%at %ae%x09%h", "--", ":/", ":(exclude).jaira")
-	if err != nil {
-		return err
-	}
-	if out = strings.TrimSpace(out); out == "" {
+// onOwnBranch refuses a checkout that is not on the branch named after t, where
+// there is one: its work is there, committed or not, and measured anywhere else
+// a large change would look small. Without such a branch the work is taken to
+// be here.
+func (r *Repo) onOwnBranch(t *ticket.Ticket) error {
+	h := ticket.Handle(t.ID)
+	own := r.BranchFor(h)
+	if own == "" || slices.ContainsFunc(BranchSegments(r.Branch()), func(s string) bool { return strings.EqualFold(s, h) }) {
 		return nil
 	}
-	here := ""
-	if len(shas) > 0 {
-		if here, err = r.run(append([]string{"log", "--no-walk=unsorted", "--format=%at %ae"}, shas...)...); err != nil {
-			return err
-		}
-	}
-	have := map[string]bool{}
-	for _, l := range strings.Split(here, "\n") {
-		have[strings.TrimSpace(l)] = true
-	}
-	for _, l := range strings.Split(out, "\n") {
-		if who, sha, _ := strings.Cut(strings.TrimSpace(l), "\t"); !have[who] {
-			return fmt.Errorf("its commit %s is on another branch and not in this checkout: run it where its code is", sha)
-		}
-	}
-	return nil
+	return fmt.Errorf("its work is on branch %s, which is not checked out here: run it where that branch is", own)
 }
 
 // lineCount counts a new file's lines as git would, 0 for a binary one and

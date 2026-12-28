@@ -91,8 +91,8 @@ func compile(value string) (pattern, error) {
 		return pattern{}, fmt.Errorf("a path is missing")
 	}
 	// Left as it stands, such a line would match nothing and nobody would know.
-	if strings.ContainsAny(p, "[]{}\\!\"'`") || strings.Contains(p, " #") {
-		return pattern{}, fmt.Errorf("a path takes *, ** and ? only: no brackets, no !, no quotes and no comment behind it")
+	if strings.ContainsAny(p, "[]{}\\!\"'`, \t") {
+		return pattern{}, fmt.Errorf("one path a line, with *, ** and ? only: no brackets, quotes, commas, spaces (write ? for one) and no comment behind it")
 	}
 	var re strings.Builder
 	re.WriteString("^")

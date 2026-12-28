@@ -322,14 +322,15 @@ generated: api/client.ts
   committed, without tests and generated files. 100 without the file.
 - `never`: a path that always takes the full path. With a slash inside it counts from
   the repository root, without one at any depth, a folder with all that is in it; `*`,
-  `**` and `?` are the only wildcards. This file and the lane files count as named.
+  `**` and `?` are the only wildcards (`?` also stands for a space). One path a line. This file and the lane files count as named.
 - `generated`: a path whose lines do not count, beside lock files and `dist/`.
 
 A line nobody can read refuses the move, and `jaira validate` names it
 (`bad_bugfix_rules`).
 
 Every move past the work lane measures the change, so run it where the ticket's code
-is: a checkout that holds none of it, or lacks a commit another branch has, is refused. One that does not fit puts the
+is. Where a branch is named after the ticket (`feat/a3k9qp`) it is refused on any other,
+and so is a checkout with no change at all. One that does not fit puts the
 ticket in the first lane it would have gone past, whatever lane was asked for, and
 takes it off the short path; a review that sends the work back with a blocker takes
 it off as well. The reason is a note on the ticket (`full path: ...`), on stderr,

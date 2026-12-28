@@ -63,7 +63,7 @@ func TestJudge(t *testing.T) {
 
 // A line nobody can read may be the one that names a path.
 func TestAnUnreadableRuleIsAnError(t *testing.T) {
-	for _, rules := range []string{"max-lines: many", "max-lines: 0", "never:", "never: /", "nevr: core/", "never: lock_[a-z]*.go", "never: \"core/ticket/\"", "never: core/ticket/ # data", "never: !core/", "core/ticket/"} {
+	for _, rules := range []string{"max-lines: many", "max-lines: 0", "never:", "never: /", "nevr: core/", "never: lock_[a-z]*.go", "never: \"core/ticket/\"", "never: core/ticket/ # data", "never: !core/", "never: core/ticket/\t# data", "never: core/ticket/, core/gate/", "never: core/ticket/ core/gate/", "core/ticket/"} {
 		if _, err := Load(board(t, rules)); err == nil || !strings.Contains(err.Error(), "line 1") {
 			t.Errorf("%q: %v", rules, err)
 		}
@@ -162,17 +162,23 @@ func TestOutgrownMeasuresTheTicketsChange(t *testing.T) {
 	}
 	git("commit", "-qam", "chore: rules")
 
-	// A checkout without the ticket's branch cannot say how large it is.
-	git("checkout", "-qb", "work")
+	// Where a branch carries the ticket's name, only that one is measured:
+	// neither a dirty file nor a commit here makes up for what is missing.
+	git("checkout", "-qb", "feat/52p4mz-huge")
 	write("huge.go", 500)
+	expect("on its branch, not committed", true, "506 lines")
 	git("add", "huge.go")
 	git("commit", "-qm", "fix(52P4MZ): huge")
 	expect("on its branch", true, "506 lines")
 	git("checkout", "-q", "master")
-	refused("another branch has more", "is on another branch")
-	// A rebased copy is no missing commit.
-	git("cherry-pick", "work")
-	expect("a copy of it here", true, "lines")
+	write("dirty.go", 2)
+	refused("from another branch", "is on branch feat/52p4mz-huge")
+	git("checkout", "-q", "--detach")
+	refused("from no branch", "is on branch feat/52p4mz-huge")
+	if err := os.Remove(filepath.Join(root, "dirty.go")); err != nil {
+		t.Fatal(err)
+	}
+	git("checkout", "-q", "feat/52p4mz-huge")
 
 	// A commit that does not name the ticket but is recorded on it counts.
 	write("silent.go", 300)
@@ -184,6 +190,13 @@ func TestOutgrownMeasuresTheTicketsChange(t *testing.T) {
 	}
 	tk.Commits = []string{strings.TrimSpace(string(sha))}
 	expect("a recorded commit", true, "806 lines")
+
+	victim := filepath.Join(t.TempDir(), "victim")
+	tk.Commits = []string{"--output=" + victim}
+	refused("an option in commits", "is no commit id")
+	if _, err := os.Stat(victim); err == nil {
+		t.Error("git wrote to the path a ticket named")
+	}
 
 	tk.Commits = []string{"backend@0123456789abcdef0123456789abcdef01234567"}
 	if _, err := Outgrown(root, root, tk, true); err == nil || !strings.Contains(err.Error(), "backend") {
