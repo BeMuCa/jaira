@@ -20,11 +20,11 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T04:48:59Z
+updated-at: 2026-12-28T04:49:02Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
-outcome-what: "Boards get a personal catalogue ~/.jaira/boards, boards create --lanes, publish/shared/adopt, and B in the lane settings opens a create form. After the merge of origin/master: copies carry a board's new-tickets file, every board directory is written beside its place and swapped in whole with leftover files and their modes kept, creates run under the store lock, a board with a lane that does not load or that its order does not name is not copied, picked lanes stand where 'lanes add' puts them, the form fits windows from 30x8 up with any refusal."
+outcome-what: "Boards get a personal catalogue ~/.jaira/boards, boards create --lanes, publish/shared/adopt, and B in the lane settings opens a create form. Copies carry a board's new-tickets file, are written beside their place and swapped in whole, run under the store lock, refuse a lane that does not load and refuse symbolic links by path; the form is built from today's board and fits windows from 30x8 up."
 outcome-why: "Boards could only be made by hand in one repo; Berk wants them handled like lanes. The hunts and the review after the merge found ways to lose a board or half of one."
 outcome-resolves: "DoD 1-9, proofs on the items. Checked: concurrency, error paths, unusual input, permissions; tests named on the items."
 review-summary: "Full review of the whole change at 673a2fcff (the lines changed since the last review were too many for a delta review). A board can now be made from lanes somebody picks: on the command line with 'jaira boards create <name> --lanes a,b', or in the lane settings with the key B, which opens a form for name, description and a list of lanes to tick. Every new board is also copied into the personal catalogue ~/.jaira/boards, and any repository can build it from there with --type; 'boards types' lists those boards beside the shipped types. 'boards publish' copies a board into .jaira/shared for the team, 'boards shared' lists what is there, 'boards adopt' takes one into the catalogue. A copy carries the lane files, the order, the description and the rule for new tickets. It is written beside its destination and moved there in one step, so two at once or a failed write do not leave half a board, and a board with a lane file that does not load is refused by name. New since the last review: a missing home directory is named as the reason a board was not saved to the catalogue, a shared board with two files for one lane is refused, and the form always starts from today's board as it is now."
