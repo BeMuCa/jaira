@@ -1,7 +1,7 @@
 ---
 id: 01MAY03HHNGAB0YECHYXDTC767
 title: "jaira web: eine beantwortete oder erledigte Frage verschwindet, und man kann eine Frage selbst schliessen"
-status: critique
+status: done
 ready: true
 creator: alex
 assignee: alex
@@ -20,9 +20,18 @@ related:
   - 01MAWXXZJE43GEMB8F5XBDA5BZ
   - 01MAWXY73RWAJD8WH1M33RYR2E
   - 01M6H737KDSDZK78K4KRPB664F
-commits: []
+commits:
+  - bbbdc65f85f41711074e20be9182eedd8d93e017
+  - 6e1be49ed45b87581af8bd30c0d48326d0dfca7b
+  - 03b513155188b79f7486d6722fdeffcb660c2a7e
+  - 14380ec3aa15fd33b33176d26cf800ff4e98c41e
+  - 83a5b00755cb3d5d9314f98e0f9e1a14951f4a21
+  - 526324e41a2f1ae73d69aef511f20e82b5906c99
+  - ca1d14b236266aacf60468b271294aef2d86ead9
+  - 4808ee7a902abb6b5ec41d8e00e0a1f7b72fa809
+  - 1d09ed93685cc8a19b87945197db807fede0d920
 created-at: 2026-12-28T09:36:02Z
-updated-at: 2026-12-28T13:21:11Z
+updated-at: 2026-12-28T13:41:43Z
 updated-by: alex
 claimed-by: NVV6MG-2577837
 claimed-at: 2026-12-28T12:54:28Z
@@ -30,25 +39,23 @@ executed-by: opus-5-6 medium
 outcome-what: "jaira web closes chat questions without an answer, one by one or several through a confirming dialog, on Waiting and Messages. Close settles the record and leaves a 'closed' entry in answers.json, which the cockpit takes to drop the question from its list. The cockpit writes the ticket's lane into the record; on a board with a remote jaira counts the question as settled while the ticket is in another lane. The page says when the asking session has ended or is not known."
 outcome-why: "Only a running cockpit settled a question's file, so answered or abandoned questions stayed in the browser for days."
 outcome-resolves: "All six items, item 3 with a limit the teamlead decided: without a remote only an open cockpit sees that a ticket moved, and with one a settled question shows again when its ticket comes back to the lane, unless a cockpit settled its file. Checked: concurrency (parallel Close under the answers lock), error paths (each question left is named), unusual input (reworded, unreadable, already answered, foreign file names), permissions (own user on loopback, signature elsewhere, only files on the project's own list are written)."
-review-summary: "Every question of a chat in jaira web, on Waiting and on Messages, now has a button that closes it without an answer. Closing marks the question's record as dismissed and leaves word for a running cockpit, which takes it off its own list without telling any session or ticket. Because the record itself is written, it also works with no cockpit open, and Comms, jaira inbox and the Summary read the same records, so it is gone there too. A dialog closes several at once: those older than a day are ticked, and nothing happens before the person confirms. The record now keeps the lane its ticket waited in: on a board with a remote the question disappears once the ticket is in another lane; without a remote only an open cockpit settles it. Each question says when the session that asked has ended, or that this is not known. From another device, reading and closing need a signature of the unlocked phone; a question that reads differently by now stays open."
+review-summary: "Delta review from 4808ee7a9: only the help of jaira web changed since (internal/cli/web.go, 9 lines). It now says that a chat's question has Close without an answer instead of the check mark, that this settles it everywhere and no session gets an answer, that Close several questions ticks those older than a day and asks first, and that a question says when its session has ended. This matches the page's code. The whole change: questions of chats can be closed in the browser one by one or several at once, a question whose ticket moved on counts as settled, and one whose session has ended is marked."
 round: 8
 back-from: review
 back-by: lane
 back-count: 1
 review-gaps: |-
-  note: edge: fix-now: internal/cli/web.go:148 - the help of jaira web still says the check mark hides a question of a chat here only and that it stays open until somebody answers it; the check mark is gone from questions, and Close without an answer, Close several questions and the note on an ended session are not in the help. Fix: say in these lines what docs/PHONE.md says already
   note: edge: core/mod/builtin/jaira-cockpit/hooks/register.tsx:2899 (closeFromBoard) - a session that asks the same question again after it was closed in jaira web, but before the cockpit took the close (its next look, about 10 s), loses the new asking: it is dismissed too and nobody hears of it. Fix: keep the time of the last asking on the thread and pass by a close that is older; touchedAt does not serve, any filing on the thread changes it
   note: limit: core/question/question.go Current - without a remote a moved ticket settles its question only while a cockpit is open, else it stays until closed by hand; decided by the teamlead, in the docs and the release note
   note: limit: core/question/question.go Current - with a remote a settled question shows again when its ticket comes back to the same lane and no cockpit settled its record in between; decided by the teamlead
   note: limit: questions recorded before this version carry no lane and no session: they never settle by themselves and say "not known"; the release note says to close them by hand
   note: elsewhere: core/mod/builtin/jaira-cockpit/hooks/threads.ts:370 (settled) - a question answered and asked again in the same words within one filing counts as never settled, so its answer is not recorded and its first record stays open; there before this change, new ticket
-hunt-verdict: "pass: bughunt done at 4808ee7a9, 1 change (edge, no blocker: a question asked again within 10 s after it was closed on the page is closed too), 1 pre-existing (same subject, note for the person: a question answered and asked again in one filing stays open twice)"
-test-verdict: "pass: internal/cli (questions, inbox, messages, proxy, summary, waiting), internal/tui (answer, inbox, comms), core/question with -race, internal/wintrap, core/release, the shipped-files test, the Go build, the page's 188 tests with types and build, each exit 0. Cockpit: a first run with everything at once had 21 failures, 19 of them the 5 s limit; run again with less beside it all passed but two, also over time, and those two passed alone ('a huge text is read in time' and 'a question replaced during the turn'). DoD 1-6 checked against the tests they name, 3 with the limit its proof states. Seen: one and several questions closed in a real browser in round 1, before the later fixes. Failure path: a reworded or foreign question is refused by name, the rest closed. Two writers: TestClosingAtOnceLosesNothing. Not run: the other describes of board.test.ts, a live cockpit, the whole suite (tests: affected)"
+hunt-verdict: "pass: stop-after-fix, no hunt in round 8"
+test-verdict: "pass: at 1d09ed936 the change since 4808ee7a9 is the help text of 'jaira web' alone; build, internal/cli (Help, Web), internal/wintrap and the shipped-files test exit 0. The text was read against what docs/PHONE.md says of the page. It writes nothing, so no failure path and no two writers. Everything else as tested at 4808ee7a9. Not run: the whole suite (tests: affected)"
 question: ""
-review-verdict: "accept: all six criteria are met in the code, no blocker found; one small edge (asked again right after a close) stays as a note. Affected Go, page and cockpit question tests are green; the built page matches its source. The whole suite was not run, and no live browser"
-review-round: 7
+review-verdict: "accept: the one fix-now finding, the outdated help text, is closed and matches the page; no blocker. Web, help and question tests of internal/cli, internal/wintrap and the shipped-files test are green. The whole suite was not run, and no live browser"
+review-round: 8
 review-verdict-gaps: |-
-  note: edge: fix-now: internal/cli/web.go:148 - the help of jaira web still says the check mark hides a question of a chat here only and that it stays open until somebody answers it; the check mark is gone from questions, and Close without an answer, Close several questions and the note on an ended session are not in the help. Fix: say in these lines what docs/PHONE.md says already
   note: edge: core/mod/builtin/jaira-cockpit/hooks/register.tsx:2899 (closeFromBoard) - a session that asks the same question again after it was closed in jaira web, but before the cockpit took the close (its next look, about 10 s), loses the new asking: it is dismissed too and nobody hears of it. Fix: keep the time of the last asking on the thread and pass by a close that is older; touchedAt does not serve, any filing on the thread changes it
   note: limit: core/question/question.go Current - without a remote a moved ticket settles its question only while a cockpit is open, else it stays until closed by hand; decided by the teamlead, in the docs and the release note
   note: limit: core/question/question.go Current - with a remote a settled question shows again when its ticket comes back to the same lane and no cockpit settled its record in between; decided by the teamlead
@@ -56,6 +63,7 @@ review-verdict-gaps: |-
   note: elsewhere: core/mod/builtin/jaira-cockpit/hooks/threads.ts:370 (settled) - a question answered and asked again in the same words within one filing counts as never settled, so its answer is not recorded and its first record stays open; there before this change, new ticket
 review-check: "1. cd ~/projects/.worktrees/jaira-dtc767 && go run ./cmd/jaira web  2. the browser opens this build: choose the project jaira and open Messages, tab Notifications; every question of a chat has the button Close without an answer and no check mark  3. read the line under an old question: it says the session has ended, or that it is not known which session asked  4. press Close without an answer on a question that is settled: it leaves the list and stays away after a reload  5. press Close several questions: the ones older than a day are ticked; press Cancel and all of them are still there  6. run jaira inbox in the same project: the question closed in step 4 is not listed"
 stop-after-fix: "true"
+given-back: 0 before round 8
 ---
 
 # jaira web: eine beantwortete oder erledigte Frage verschwindet, und man kann eine Frage selbst schliessen
@@ -169,3 +177,11 @@ Not done: my attempt to set back-count to 0 myself was refused by this session's
 - **2026-12-28 13:10 · alex** — worked: review on opus-5-6 medium (by jaira move)
 - **2026-12-28 13:11 · alex** — fix-now of the review done: the help of 'jaira web' says how a chat's question is closed. Set stop-after-fix for this round: a few lines of help text, no lock, no parser.
 - **2026-12-28 13:21 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 13:21 · alex** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 13:21 · alex** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 13:21 · alex** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-28 13:22 · alex** — waiting: second review by a new agent (help text only) since 13:22
+- **2026-12-28 13:36 · alex** — review: done at 1d09ed936
+- **2026-12-28 13:36 · alex** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-28 13:40 · alex** — report: jaira web closes chat questions without an answer, one or several; a question goes when its ticket is in another lane (board with a remote), and says when its session has ended; the final build was tried in a headless browser on a demo board, all steps ok | signoff, context 275k of 1000k, cache warm 60 min after the last answer | open: a person's acceptance (https://claude.ai/artifact/7F5VizCjNGyeeVdtmBimmS, demo in ~/.claude/acceptance/jaira/feat-dtc767/demo), 5 review notes, whole suite: not run yet, branch not pushed
+- **2026-12-28 13:41 · alex** — Accepted from signoff: Alex 2026-12-26 im Chat: 'можешь все принять и сделать следующий релиз'. Vom Teamlead ausgefuehrt, mit --force.

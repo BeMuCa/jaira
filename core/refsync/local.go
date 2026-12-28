@@ -466,14 +466,26 @@ func (y *Syncer) putBack(id string) error {
 // Unsent lists the tickets with a state here that the remote has not taken,
 // whichever working tree wrote it.
 func (y *Syncer) Unsent() []string {
-	if y == nil || y.Usable() != nil {
-		return nil
-	}
-	_, unsent, err := y.Repo.NewestHashes()
+	r, err := y.ReadRefs()
 	if err != nil {
 		return nil
 	}
-	return slices.Sorted(maps.Keys(unsent))
+	return r.Unsent()
+}
+
+// Unsent is Syncer.Unsent as of this reading.
+func (r *Refs) Unsent() []string {
+	if r == nil {
+		return nil
+	}
+	var ids []string
+	for id, l := range r.of {
+		if l.Tip != "" {
+			ids = append(ids, id)
+		}
+	}
+	slices.Sort(ids)
+	return ids
 }
 
 // ofLostChain reports whether a file is of a chain that lost to somebody else's

@@ -71,8 +71,14 @@ const (
 	// case. Forty writers on a busy Windows need over 10s, and one of them can
 	// spend 5s in a single write (TJS93Y).
 	lockTimeout = 5 * time.Second
-	lockMaxWait = 60 * time.Second
 	lockStale   = 30 * time.Second
+
+	// lockGrace is how long a waiter watches a lock that looks dead before it
+	// breaks it. After the laptop slept or the clock jumped, a living holder's
+	// lock looks dead too, until its next renewal. lockLook is the most one look
+	// counts: a waiter that slept beside the holder has not watched meanwhile.
+	lockGrace = 3 * lockBeat
+	lockLook  = lockBeat / 4
 
 	// A holder renews its lock file every lockBeat, so that neither a waiter nor
 	// breakStale takes one that is slow, or waits for a second lock inside this
@@ -88,9 +94,14 @@ const (
 	lockPoll  = 64 * time.Millisecond
 )
 
+// lockMaxWait is a variable only for the test that freezes a waiter for longer.
+var lockMaxWait = 60 * time.Second
+
 var (
 	// ErrNotFound means no ticket matched.
 	ErrNotFound = errors.New("ticket: not found")
+	// ErrNotLocked means RestoreFrom found the file and could not lock its ticket.
+	ErrNotLocked = errors.New("ticket: not restored")
 	// ErrAmbiguous means an ID prefix matched more than one ticket.
 	ErrAmbiguous = errors.New("ticket: ambiguous id prefix")
 	// ErrNoStore means no .jaira directory was found.
@@ -333,7 +344,7 @@ func (s *Store) hold(idOrPrefix string) (t, file *Ticket, unlock func(), err err
 	var id string
 	path, err := s.resolve(idOrPrefix)
 	if err == nil {
-		id = IDFromFilename(filepath.Base(path))
+		id = s.lockID(path)
 	} else if x, ok := s.fromSource(idOrPrefix); ok && errors.Is(err, ErrNotFound) {
 		id = x.ID
 	} else {
@@ -1090,6 +1101,15 @@ func (s *Store) RestoreFrom(name string) (src, dst string, err error) {
 		return "", "", fmt.Errorf("%s is not in the archive or in .jaira/logbook/", base)
 	}
 
+	// A milestone is under a lock of its own, which the caller holds.
+	if home == s.TicketsDir() {
+		unlock, err := s.LockTicket(s.lockID(src))
+		if err != nil {
+			return "", "", fmt.Errorf("%w: %w", ErrNotLocked, err)
+		}
+		defer unlock()
+	}
+
 	if err := os.MkdirAll(home, 0o755); err != nil {
 		return "", "", err
 	}
@@ -1238,11 +1258,25 @@ func (s *Store) RepoStateDir() string {
 	if !ok {
 		return home
 	}
-	common := CommonGitDir(s.Root)
+	common := s.CommonGitDir()
 	if common == "" {
 		return s.stateDir()
 	}
 	return filepath.Join(home, "repo", stateKey(common))
+}
+
+// CommonGitDir is CommonGitDir for this store's root, asked of git until it
+// has answered once when EnableCache was called.
+func (s *Store) CommonGitDir() string {
+	if s.cache == nil {
+		return CommonGitDir(s.Root)
+	}
+	s.cache.mu.Lock()
+	defer s.cache.mu.Unlock()
+	if s.cache.common == "" {
+		s.cache.common = CommonGitDir(s.Root)
+	}
+	return s.cache.common
 }
 
 // CommonGitDir is the .git directory every working tree of one clone shares, as
@@ -1359,7 +1393,12 @@ func (s *Store) Paths() ([]string, error) {
 
 // List loads every ticket, reading only as much of each file as the frontmatter
 // requires.
-func (s *Store) List() ([]*Ticket, error) {
+func (s *Store) List() ([]*Ticket, error) { return s.ListFrom(s.Source) }
+
+// ListFrom is List with src in place of Source: the board lists from a state of
+// the refs it has read already, while a write in the same process still asks
+// Source for the newest one.
+func (s *Store) ListFrom(src TicketSource) ([]*Ticket, error) {
 	paths, err := s.Paths()
 	if err != nil {
 		return nil, err
@@ -1384,7 +1423,7 @@ func (s *Store) List() ([]*Ticket, error) {
 	dupes, leftovers := s.offBoardDuplicates(out)
 	problems = append(problems, dupes...)
 	out = slices.DeleteFunc(out, func(t *Ticket) bool { return leftovers[t.Path] })
-	s.newest(out)
+	newest(src, out)
 	// And then whatever the board can see without having a file for it. Added
 	// here rather than by each caller: list, next, the board and the task
 	// mirror all read through this one function, and a caller that forgot would
@@ -1393,7 +1432,7 @@ func (s *Store) List() ([]*Ticket, error) {
 	for _, t := range out {
 		have[t.ID] = true
 	}
-	out = append(out, s.extra(have)...)
+	out = append(out, extra(src, have)...)
 	// A rejected ticket is off every board, wherever its bytes are. One
 	// rejected while it lived only on its ref stays there, rejection and all:
 	// no branch carries its file to an archive. A file here that carries a
@@ -1723,11 +1762,11 @@ func hasClosingDelim(b []byte) bool {
 }
 
 // extra asks the source for tickets with no file here, skipping the ids given.
-func (s *Store) extra(have map[string]bool) []*Ticket {
-	if s.Source == nil {
+func extra(src TicketSource, have map[string]bool) []*Ticket {
+	if src == nil {
 		return nil
 	}
-	out, err := s.Source.Extra(have)
+	out, err := src.Extra(have)
 	if err != nil {
 		return nil
 	}
@@ -1741,8 +1780,8 @@ func (s *Store) extra(have map[string]bool) []*Ticket {
 // what the ref says, marked BehindRef. A change made in another worktree or by a
 // teammate then shows here at once; the file stays as it is until a write here
 // brings it up.
-func (s *Store) newest(ts []*Ticket) {
-	a, ok := s.Source.(AheadSource)
+func newest(src TicketSource, ts []*Ticket) {
+	a, ok := src.(AheadSource)
 	if !ok {
 		return
 	}
@@ -1771,7 +1810,7 @@ func (s *Store) Load(idOrPrefix string) (*Ticket, error) {
 		return nil, err
 	}
 	ts := []*Ticket{t}
-	s.newest(ts)
+	newest(s.Source, ts)
 	// A copy left behind beside its filed copy stays one, whatever the ref says.
 	if ts[0].BehindRef && s.LeftBehind(t) != nil {
 		return t, nil
@@ -1898,7 +1937,7 @@ func (s *Store) fromSource(idOrPrefix string) (*Ticket, bool) {
 		return nil, false
 	}
 	var match *Ticket
-	for _, t := range s.extra(nil) {
+	for _, t := range extra(s.Source, nil) {
 		switch {
 		case t.ID == want:
 			return t, true
@@ -2152,6 +2191,16 @@ func (s *Store) lock(id string) (func(), error) {
 	return unlock, err
 }
 
+// lockID is the id the ticket file at path is locked under: the one it declares,
+// which is what a tree without the file locks. The file may be named otherwise.
+// One that declares no usable id is locked under its name.
+func (s *Store) lockID(path string) string {
+	if id, err := s.idOf(path); err == nil && ValidID(id) {
+		return id
+	}
+	return IDFromFilename(filepath.Base(path))
+}
+
 // LockTicket takes the lock a ticket is written under: this working tree's, which
 // an older jaira knows as well, and then the clone's. A write is checked against
 // the ticket's newest state, made, and put on the local ref every tree reads;
@@ -2210,7 +2259,7 @@ func LockFile(path string) (func(), error) {
 // busy Windows a create takes seconds, the failing one too, and forty waiters
 // asking that way held up the holder's own write (5NG4KM).
 func lockFile(path string) (func(), error) {
-	start := time.Now()
+	last := time.Now()
 	mark, marked := path+".wait", false
 	defer func() {
 		if marked {
@@ -2220,24 +2269,28 @@ func lockFile(path string) (func(), error) {
 	if markFresh(mark) {
 		time.Sleep(lockYield)
 	}
-	progress := time.Now() // when the lock last showed a sign of life
+	// quiet is how long this has watched the lock without a sign of life, waited
+	// how long it has waited in all. Neither counts the time it was frozen; a look
+	// that takes seconds, as on a busy Windows, does count as waiting.
+	var quiet, waited time.Duration
 	var holder time.Time
 	backoff := 2 * time.Millisecond
 
 	for {
+		now := time.Now()
+		quiet += min(now.Sub(last), lockLook)
+		waited += min(now.Sub(last), lockTimeout)
+		last = now
 		fi, err := os.Lstat(path)
 		if err == nil {
 			err = os.ErrExist
 			if !fi.ModTime().Equal(holder) {
-				holder, progress = fi.ModTime(), time.Now()
+				holder, quiet = fi.ModTime(), 0
 			}
 		} else {
-			var f *os.File
-			f, err = os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
-			if err == nil {
-				fmt.Fprintf(f, "%d\n", os.Getpid())
-				f.Close()
-				return holdLock(path), nil
+			var token string
+			if token, err = createLock(path); err == nil {
+				return holdLock(path, token), nil
 			}
 		}
 		// On Windows a lock file the previous holder has just removed stays
@@ -2249,11 +2302,10 @@ func lockFile(path string) (func(), error) {
 		if !busy {
 			return nil, err
 		}
-		if breakStale(path) {
+		if quiet > lockGrace && breakStale(path) {
 			continue
 		}
-		waited := time.Since(start)
-		if time.Since(progress) > lockTimeout || waited > lockMaxWait {
+		if quiet > lockTimeout || waited > lockMaxWait {
 			if !os.IsExist(err) {
 				return nil, err
 			}
@@ -2268,9 +2320,40 @@ func lockFile(path string) (func(), error) {
 	}
 }
 
+// createLock makes the lock file at path, which must not exist, and returns what
+// it wrote into it. That tells the file from the next holder's: a holder frozen
+// for longer than lockStale has lost its lock, and the name is somebody else's.
+func createLock(path string) (token string, err error) {
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+	if err != nil {
+		return "", err
+	}
+	token = fmt.Sprintf("%d\n%016x\n", os.Getpid(), rand.Uint64())
+	_, err = f.WriteString(token)
+	if closeErr := f.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		// Without its token nobody would remove it.
+		os.Remove(path)
+		return "", err
+	}
+	return token, nil
+}
+
+// lostLock reports whether the lock file at path is no longer the one token was
+// written into. A file that cannot be read right now is not lost.
+func lostLock(path, token string) bool {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return os.IsNotExist(err)
+	}
+	return string(raw) != token
+}
+
 // holdLock keeps the lock file at path fresh until the returned function
-// removes it.
-func holdLock(path string) (unlock func()) {
+// removes it, and touches it no more once it is somebody else's.
+func holdLock(path, token string) (unlock func()) {
 	stop := make(chan struct{})
 	var beat sync.WaitGroup
 	beat.Go(func() {
@@ -2284,6 +2367,9 @@ func holdLock(path string) (unlock func()) {
 			case <-end:
 				return
 			case <-tick.C:
+				if lostLock(path, token) {
+					return
+				}
 				now := time.Now()
 				os.Chtimes(path, now, now)
 			}
@@ -2292,15 +2378,19 @@ func holdLock(path string) (unlock func()) {
 	return sync.OnceFunc(func() {
 		close(stop)
 		beat.Wait() // on Windows a renewal has the file open, and it could not be removed
-		removeLock(path)
+		removeLock(path, token)
 	})
 }
 
-// removeLock removes a lock file. On Windows that fails while another process,
-// a virus scanner or a backup, has the file open, and a lock left behind keeps
-// everybody out until it is stale. So it is tried again for up to lockTimeout.
-func removeLock(path string) {
+// removeLock removes the lock file token was written into. On Windows that fails
+// while another process, a virus scanner or a backup, has the file open, and a
+// lock left behind keeps everybody out until it is stale. So it is tried again
+// for up to lockTimeout.
+func removeLock(path, token string) {
 	for start := time.Now(); ; time.Sleep(10 * time.Millisecond) {
+		if lostLock(path, token) {
+			return
+		}
 		err := os.Remove(path)
 		if err == nil || os.IsNotExist(err) || time.Since(start) > lockTimeout {
 			return
@@ -2328,32 +2418,35 @@ func markFresh(mark string) bool {
 	return err == nil && time.Since(fi.ModTime()).Abs() < lockMark
 }
 
-// breakStale removes the lock file at path when its holder has died - it is
-// older than lockStale - and reports whether it did. A plain stat-then-remove
-// lets two waiters both see the dead lock, the first take a fresh one and the
-// second remove that fresh one, leaving two holders. So the break is made only
-// under <path>.break, taken with O_EXCL like the lock itself, and the lock is
-// looked at again under it: a lock somebody took in the meantime is fresh and
-// stays. A .break left by a process that died inside the few instructions it
-// holds one is broken the plain way once it is stale itself.
+// lockDead reports whether the lock file at path was last renewed more than
+// lockStale ago, or as far in the future: the clock was set back since.
+func lockDead(path string) bool {
+	fi, err := os.Stat(path)
+	return err == nil && time.Since(fi.ModTime()).Abs() > lockStale
+}
+
+// breakStale removes the lock file at path when its holder has died, as
+// lockDead tells, and reports whether it did. A plain stat-then-remove lets two
+// waiters both see the dead lock, the first take a fresh one and the second
+// remove that fresh one, leaving two holders. So the break is made only under
+// <path>.break, taken with O_EXCL like the lock itself, and the lock is looked
+// at again under it: a lock somebody took in the meantime is fresh and stays. A
+// .break left by a process that died inside the few instructions it holds one
+// is broken the plain way once it is stale itself.
 func breakStale(path string) bool {
-	if fi, err := os.Stat(path); err != nil || time.Since(fi.ModTime()) <= lockStale {
+	if !lockDead(path) {
 		return false
 	}
 	guard := path + ".break"
-	g, err := os.OpenFile(guard, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+	token, err := createLock(guard)
 	if err != nil {
-		if fi, statErr := os.Stat(guard); statErr == nil && time.Since(fi.ModTime()) > lockStale {
+		if lockDead(guard) {
 			os.Remove(guard)
 		}
 		return false
 	}
-	g.Close()
-	defer removeLock(guard)
-	if fi, err := os.Stat(path); err != nil || time.Since(fi.ModTime()) <= lockStale {
-		return false
-	}
-	return os.Remove(path) == nil
+	defer removeLock(guard, token)
+	return lockDead(path) && os.Remove(path) == nil
 }
 
 // Lock takes the store's advisory lock under a caller-chosen name, for state in

@@ -157,8 +157,9 @@ jobs:
         if: matrix.shard == 0
       # internal/cli shells out to git hundreds of times; a slow runner can take
       # far longer than go test's default limit of 600 s per package for a run
-      # that is not hanging, so the limit is raised.
-      - run: scripts/test-shard.sh ${{ matrix.shard }} ${{ matrix.shards }} ${{ matrix.race }} -timeout 20m
+      # that is not hanging, so the limit is raised. 40m: on macos-latest it
+      # took 1079 s and more than 1200 s on 2026-12-28.
+      - run: scripts/test-shard.sh ${{ matrix.shard }} ${{ matrix.shards }} ${{ matrix.race }} -timeout 40m
         shell: bash
       - run: go build ./cmd/jaira
       # Cross-compiling for Windows on the Linux runner catches what breaks at

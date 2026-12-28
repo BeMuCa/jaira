@@ -260,6 +260,29 @@ func TestAMessageNamesTicketsAndMilestones(t *testing.T) {
 	}
 }
 
+// Somebody on the people list who is not active here can be named, and their
+// conversation opens; a slug nobody has opens none.
+func TestAMessageNamesAPerson(t *testing.T) {
+	ada, _ := writers(t)
+	if out, err := runAndSend(t, ada, "people", "alias", "Berk Can", "bemuca"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if out, err := runAndSend(t, ada, "msg", "grace", "ask @bemuca, not x@bemuca"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	src, _ := pageOn(t, ada)
+	refs := messagesOf(t, src, inbox.Slug("grace")).Talk.Lines[0].Refs
+	if len(refs) != 1 || refs[0].Name != "bemuca" || refs[0].Person != inbox.Slug("Berk Can") {
+		t.Fatalf("%+v", refs)
+	}
+	if got := messagesOf(t, src, refs[0].Person); got.Talk == nil || got.Talk.With != refs[0].Person {
+		t.Errorf("their conversation is %+v", got.Talk)
+	}
+	if got := messagesOf(t, src, "nobody-00000000"); got.Talk != nil {
+		t.Errorf("a conversation with nobody: %+v", got.Talk)
+	}
+}
+
 // No address of the API gives a message or a question of a chat to somebody who
 // came through the proxy and signed nothing.
 func TestTheProxyGetsNoTextUnsigned(t *testing.T) {

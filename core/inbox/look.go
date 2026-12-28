@@ -155,12 +155,13 @@ func (b *Box) Circle(l *people.List, me []string, tickets []*ticket.Ticket, auth
 	return c, nil
 }
 
-// Ref is a ticket or a milestone a message points at with @: one of the two ids
-// is set. Name is how the message writes it.
+// Ref is a ticket, a milestone or a person a message points at with @: one of the
+// three ids is set, a person's being their inbox slug. Name is how the message writes it.
 type Ref struct {
 	Name      string `json:"name"`
 	Ticket    string `json:"ticket,omitempty"`
 	Milestone string `json:"milestone,omitempty"`
+	Person    string `json:"person,omitempty"`
 	// Label is what the board calls it, cleaned.
 	Label string `json:"label"`
 }

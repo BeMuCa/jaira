@@ -32,7 +32,8 @@ func newInboxCmd() *cobra.Command {
 		Use:   "inbox [--ack <key|id>] [--all]",
 		Short: "Show what was handed to you and acknowledge it",
 		Long: `Lists what other people handed to you since you last looked: tickets assigned
-to you, tickets taken away from you, and messages. It also lists what the board
+to you, tickets taken away from you, ticket notes that name you with @, and
+messages. It also lists what the board
 asks of you: a question on a ticket of yours, a ticket waiting for your
 acceptance, a finished ticket with no pull request or with a step still owed
 after done, a finished milestone.

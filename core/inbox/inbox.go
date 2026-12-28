@@ -67,8 +67,10 @@ const (
 	ChatQuestion Kind = "chat_question"
 
 	// Recorded from someone else's change.
-	GaveBack     Kind = "gave_back"
-	Rejected     Kind = "rejected"
+	GaveBack Kind = "gave_back"
+	Rejected Kind = "rejected"
+	// Mentioned is a note on a ticket that names the reader with @.
+	Mentioned    Kind = "mentioned"
 	NewMilestone Kind = "new_milestone"
 	NewEpic      Kind = "new_epic"
 	Roadmap      Kind = "roadmap"
@@ -121,6 +123,8 @@ func Label(k Kind) string {
 		return "given back to you"
 	case Rejected:
 		return "rejected"
+	case Mentioned:
+		return "you are mentioned"
 	case NewMilestone:
 		return "new milestone"
 	case NewEpic:
@@ -143,10 +147,10 @@ func Label(k Kind) string {
 
 // YourMove reports whether a kind asks something of the reader: a question, an
 // acceptance, a step owed after it, a ticket handed to them or back to them, a
-// rejection, a message, or a pull request that waits on them. The rest is for their information.
+// rejection, a mention, a message, or a pull request that waits on them. The rest is for their information.
 func YourMove(k Kind) bool {
 	switch k {
-	case Question, RejectRequest, Acceptance, Assigned, GaveBack, Rejected, Message, Forged, Plain, NewKey, FirstKey, WorkerNews, RefusedCommand,
+	case Question, RejectRequest, Acceptance, Assigned, GaveBack, Rejected, Mentioned, Message, Forged, Plain, NewKey, FirstKey, WorkerNews, RefusedCommand,
 		PRReady, PRComment, PRAssigned, PRReview, ChatQuestion, AfterDone:
 		return true
 	}
@@ -165,6 +169,7 @@ var sections = []struct {
 	{"OWED AFTER DONE", []Kind{AfterDone}},
 	{"HANDED TO YOU", []Kind{Assigned, GaveBack}},
 	{"REJECTED", []Kind{Rejected}},
+	{"MENTIONS", []Kind{Mentioned}},
 	{"PULL REQUESTS", []Kind{PRReady, PRComment, PRAssigned, PRReview}},
 	{"WORKERS ON OTHER COMPUTERS", []Kind{WorkerNews, RefusedCommand}},
 	{"CHAT MESSAGES", []Kind{Message}},
@@ -204,7 +209,7 @@ func Marker(k Kind) string {
 		return "!"
 	case Taken:
 		return "~"
-	case Message, Unopened, WorkerNews:
+	case Message, Unopened, WorkerNews, Mentioned:
 		return "@"
 	case PRReady, PRComment, PRMerged, PRClosed, PRAssigned, PRReview:
 		return "#"
@@ -472,7 +477,8 @@ func update(dir string, fn func(st *State, now time.Time)) error {
 	now := time.Now()
 	fn(st, now)
 	for k, t := range st.Acked {
-		if now.Sub(t) > pruneAfter && !isDerivedKey(k) {
+		// A ticket that comes back brings its old notes with it.
+		if now.Sub(t) > pruneAfter && !isDerivedKey(k) && !strings.HasPrefix(k, mentionPrefix) {
 			delete(st.Acked, k)
 		}
 	}
