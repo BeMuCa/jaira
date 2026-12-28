@@ -1,7 +1,7 @@
 ---
 id: 01MAX7H0ACS7AJ7BZSHQBT6ECP
 title: "jaira web: changing an assignee always fails since boards can be chosen"
-status: review
+status: done
 ready: true
 creator: alex
 goal: "The assignee of a ticket can be changed in 'jaira web' again, on the computer and on an unlocked device."
@@ -15,9 +15,12 @@ tags:
   - web
 blocked-by: []
 related: []
-commits: []
+commits:
+  - 0deba54638085599c8dc24dced037ef3caeb29b9
+  - 5ab5adfa51030807cb0b0dd012da8442aab215df
+  - 9d6039e8568456abcd3c68e35e865edd25e2d581
 created-at: 2026-12-28T02:26:29Z
-updated-at: 2026-12-28T02:42:48Z
+updated-at: 2026-12-28T02:51:18Z
 assignee: alex
 assigned-by: alex
 updated-by: alex
@@ -27,10 +30,21 @@ outcome-what: AssigneeSelect asks GET /api/form for board default instead of und
 outcome-why: "since R20N86 fetchForm needs a board and this caller gave none, so the field showed an error; the build reads no types, so nothing noticed"
 outcome-resolves: "DoD 1: seen in a browser on two boards; DoD 2: the check exits 1 on the old call; DoD 3: note written. Checked: error paths (check fails when svelte-check does not finish), unusual input (second board), permissions (locked device reads without error), concurrency: nothing new"
 executed-by: opus-5-6 medium
-review-summary: none
-review-gaps: "check.mjs: one command string instead of an argument list through a shell, dropped a guard for a state that cannot occur. Searched for a second caller without a board and for another type check: none. Left alone: the type errors in core/mod"
+review-summary: "The Assignee field in 'jaira web' now asks the server for the names of board 'default' instead of 'undefined'. The server answers with the same people for every board, and 'default' always exists, so the list loads on any board and the choice is written. A new 'npm run check' (svelte-check through check.mjs) type-checks the page and runs in CI; it leaves out errors inside core/mod. The Lane type is exported, vite.config.ts left the tsconfig, the page is rebuilt and a release note is added. Reviewed by running it: in headless Chromium on a scratch project a pick was saved on the default board and on a second board; the old call makes the check exit 1; 176 page tests pass; a fresh build equals the committed one."
+review-gaps: |-
+  note: limit: the write from an unlocked device was not tried, because registering a device needs a person; it uses the same field and the same request for the names
+  note: limit: npm run check does not judge core/mod, vite.config.ts or the *.test.ts files
+  note: elsewhere: core/mod/builtin/jaira-cockpit/hooks/texts.ts:328 defines a key a second time in the same object, so the earlier text is never used; there before this change
 test-verdict: "pass: at 5ab5adfa5 from a clean copy: npm ci, check, npm test (176), build all exit 0, dist identical to the committed one; go test core/web, core/release, wintrap, the core/role check and internal/cli -run 'Web|Assign' exit 0. DoD 1-3 verified: headless Chromium lists the people and saves, on two boards; the check exits 1 on fetchForm() and on fetchForm(undefined), and 1 when svelte-check is missing. Two tabs writing at once: one saved, the other told 'belongs to Ada since you opened it'. Not tested: the write from an unlocked device (registering one is refused to agents). whole suite: not run yet"
 hunt-verdict: "pass: bughunt done at 5ab5adfa5, 0 change, 0 pre-existing"
+review-verdict: "accept: all three criteria hold, the pick was saved in a browser on two boards and the check turns red on the old call; no defects found in the change. Open: the whole suite has not run yet"
+review-round: 1
+review-verdict-gaps: |-
+  note: limit: the write from an unlocked device was not tried, because registering a device needs a person; it uses the same field and the same request for the names
+  note: limit: npm run check does not judge core/mod, vite.config.ts or the *.test.ts files
+  note: elsewhere: core/mod/builtin/jaira-cockpit/hooks/texts.ts:328 defines a key a second time in the same object, so the earlier text is never used; there before this change
+review-check: "1. cd ~/projects/.worktrees/jaira-bt6ecp && go run ./cmd/jaira web  2. choose Board, then the tab 'All tickets': the open tickets stand in their lanes  3. click a ticket: the field Assignee is a list of names, with no 'no such board' error  4. pick another name (this changes the real ticket): 'Saved.' appears below the field  5. close the ticket and open it again: the new name is still there  6. pick the old name again: 'Saved.' appears"
+given-back: 0 before round 1
 ---
 
 # jaira web: changing an assignee always fails since boards can be chosen
@@ -70,3 +84,7 @@ hunt-verdict: "pass: bughunt done at 5ab5adfa5, 0 change, 0 pre-existing"
 - **2026-12-28 02:42 · alex** — bughunt: done at 5ab5adfa5 - 0 findings (0 change, 0 pre-existing) in 5 modules, first hunt; concurrency, error paths, input, permissions checked; files: .github/workflows/ci.yaml core/release/notes/BT6ECP.md core/web/ui/check.mjs core/web/ui/dist/assets/index-CcMf482b.js core/web/ui/dist/index.html core/web/ui/package-lock.json core/web/ui/package.json core/web/ui/src/entities/lane/index.ts core/web/ui/src/features/write-ticket/ui/AssigneeSelect.svelte core/web/ui/tsconfig.json
 - **2026-12-28 02:42 · alex** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-28 02:42 · alex** — waiting: review (fresh agent) since 02:42
+- **2026-12-28 02:48 · alex** — review: done at 5ab5adfa5
+- **2026-12-28 02:48 · alex** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-28 02:49 · alex** — report: 'jaira web' lists the people and saves the assignee again; new type check of the page in CI | signoff, context 132k of 1000k, cache warm 60 min after the last answer | a person tries it in the browser: https://claude.ai/artifact/V2guWjvKWUjYSnXw1QWjso ; whole suite: not run yet; branch pushed to origin, no pull request
+- **2026-12-28 02:50 · alex** — Accepted from signoff: Alex 2026-12-26 im Chat: 'можешь все принять и сделать следующий релиз'. Vom Teamlead ausgefuehrt, mit --force.

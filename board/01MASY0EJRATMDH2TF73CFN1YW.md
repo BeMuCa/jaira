@@ -29,7 +29,12 @@ related:
 follows: 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T19:42:26Z
-updated-at: 2026-12-26T19:42:26Z
+updated-at: 2026-12-28T04:13:11Z
+assignee: alex
+assigned-by: alex
+updated-by: alex
+claimed-by: NVV6MG-1108640
+claimed-at: 2026-12-28T04:13:01Z
 ---
 
 # Die Ticket-Datei im Repo ist ein Abzug des Refs: jaira schreibt sie beim Commit, die CI prueft sie
@@ -53,4 +58,4 @@ updated-at: 2026-12-26T19:42:26Z
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 ## Progress
-
+- **2026-12-28 04:13 · alex** — parent session: uds:/run/user/1001/cc-socks/1916361.sock
