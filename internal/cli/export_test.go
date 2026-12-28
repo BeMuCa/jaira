@@ -327,6 +327,7 @@ func TestAChangedHookOfJairasIsLeftAlone(t *testing.T) {
 			"on the program's line": strings.Replace(ours, "\nj='", "\necho lint; j='", 1),
 			"after the program":     strings.Replace(ours, "\n[ -x", "; echo lint\n[ -x", 1),
 			"behind the call":       strings.Replace(ours, last, strings.Replace(last, "\n", "; echo lint\n", 1), 1),
+			"for another board":     "echo lint\n" + hookScript(k, bin, "two/", ""),
 			"without the call":      strings.Replace(ours, last, "echo lint\n", 1),
 		} {
 			code(t, filepath.Dir(path), k, changed)
@@ -337,7 +338,7 @@ func TestAChangedHookOfJairasIsLeftAlone(t *testing.T) {
 			if got, _ := os.ReadFile(path); string(got) != changed {
 				t.Errorf("%s, a line %s: the hook was changed:\n%s", k, name, got)
 			}
-			if asks := strings.Contains(out, "export --hook "+k+" || true"); asks != (name == "without the call") {
+			if asks := strings.Contains(out, "export --hook "+k+" || true"); asks != (name == "without the call" || name == "for another board") {
 				t.Errorf("%s, a line %s: claim asks for the call: %v\n%s", k, name, asks, out)
 			}
 		}
@@ -530,6 +531,29 @@ func TestARestoredRejectionIsOffTheRef(t *testing.T) {
 		t.Errorf("the ref (%v):\n%s", err, b)
 	}
 	mustCLI(t, clone, "export", h)
+}
+
+func TestAHookServesTheBoardItNames(t *testing.T) {
+	for _, c := range []struct {
+		line, dir string
+		want      bool
+	}{
+		{"jaira export --hook pre-commit || true", "", true},
+		{"jaira -C './' export --hook pre-commit", "", true},
+		{"jaira export --hook pre-commit", "one/", false},
+		{"jaira -C './one/' export --hook pre-commit || true", "one/", true},
+		{"  jaira -C one export --hook pre-commit", "one/", true},
+		{`"$j" -C './one/' export --hook pre-commit`, "", false},
+		{`"$j" -C './it'\''s one/' export --hook pre-commit`, "it's one/", true},
+		{"jaira -C './one/' export --hook pre-commit", "on/", false},
+		{`jaira -C "$b" export --hook pre-commit`, "one/", true},
+		{"# jaira export --hook pre-commit", "", false},
+		{"jaira export --hook post-commit", "", false},
+	} {
+		if got := hookServes(hookPreCommit, "#!/bin/sh\n"+c.line+"\n", c.dir); got != c.want {
+			t.Errorf("%s for %q: %v", c.line, c.dir, got)
+		}
+	}
 }
 
 // One hook place, several boards in the repository: each keeps its line.

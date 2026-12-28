@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -243,6 +244,23 @@ func hookIsOurs(hook, have string) bool {
 	return exe == shQuote(strings.ReplaceAll(bare, `'\''`, "'")) && have == hookText(hook, exe, hookCalls(hook, have))
 }
 
+// hookServes says whether a hook that is not jaira's calls export for the board in
+// dir. A folder the hook works out itself is taken for the right one.
+func hookServes(hook, have, dir string) bool {
+	for _, l := range strings.Split(have, "\n") {
+		call, _, found := strings.Cut(l, "export --hook "+hook)
+		if !found || strings.HasPrefix(strings.TrimSpace(l), "#") {
+			continue
+		}
+		_, at, _ := strings.Cut(call, "-C ")
+		at = strings.Trim(strings.ReplaceAll(at, `'\''`, "'"), ` '"`)
+		if strings.Contains(at, "$") || path.Clean(at) == path.Clean(dir) {
+			return true
+		}
+	}
+	return false
+}
+
 func hookText(hook, exe string, calls []string) string {
 	return "#!/bin/sh\n# installed by jaira: a commit that carries code carries its ticket file, as the\n" +
 		"# ticket's ref has it. It never stops a commit. A " + hook + " hook of your own in\n" +
@@ -290,21 +308,21 @@ func ensureCommitHooks(s *ticket.Store, errw io.Writer) {
 	}
 	var installed []string
 	for _, hook := range []string{hookPreCommit, hookPostCommit} {
-		path := filepath.Join(dir, hook)
-		have, err := os.ReadFile(path)
-		_, lerr := os.Lstat(path)
+		file := filepath.Join(dir, hook)
+		have, err := os.ReadFile(file)
+		_, lerr := os.Lstat(file)
 		want, ours := hookScript(hook, exe, rel, string(have)), hookIsOurs(hook, string(have))
 		switch {
-		case strings.Contains(string(have), "export --hook "+hook) && !ours:
+		case !ours && hookServes(hook, string(have), rel):
 			continue // called from a hook of their own, or from ours with lines of theirs
 		case !own || lerr == nil && !ours:
 			fmt.Fprintf(errw, "jaira: this clone's %s hook is not jaira's, so commits do not carry the ticket file by themselves\n"+
-				"  add this line to %s: jaira %sexport --hook %s || true\n", hook, path, at, hook)
+				"  add this line to %s: jaira %sexport --hook %s || true\n", hook, file, at, hook)
 			continue
 		case err == nil && string(have) == want:
 			continue
 		}
-		if werr := errors.Join(os.MkdirAll(dir, 0o755), ticket.WriteAtomicExecutable(path, []byte(want))); werr != nil {
+		if werr := errors.Join(os.MkdirAll(dir, 0o755), ticket.WriteAtomicExecutable(file, []byte(want))); werr != nil {
 			fmt.Fprintf(errw, "jaira: warning: could not install the %s hook: %v\n", hook, werr)
 			continue
 		}
