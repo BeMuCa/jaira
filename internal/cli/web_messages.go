@@ -44,7 +44,7 @@ func (w *webSource) mailboard() (mailboard, error) {
 	}
 	var questions []inbox.Entry
 	for _, q := range asked {
-		e := inbox.Entry{Key: "asked:" + q.File, Kind: inbox.ChatQuestion, At: q.Asked, Title: q.Title, About: q.Ticket, Text: q.Question}
+		e := inbox.Entry{Key: inbox.ChatQuestionKey + q.File, Kind: inbox.ChatQuestion, At: q.Asked, Title: q.Title, About: q.Ticket, Text: q.Question}
 		b.asked[e.Key] = q
 		questions = append(questions, e)
 	}
@@ -88,7 +88,9 @@ func (w *webSource) Unread() (int, error) {
 // mail is the person's message box under the names they have now, nil where there
 // is none.
 func (w *webSource) mail(me []string) *inbox.Box {
+	w.mu.Lock() // actAsNow writes the names Mail reads
 	box := w.refs.Mail()
+	w.mu.Unlock()
 	if box != nil {
 		box.Me = me
 	}
@@ -115,13 +117,13 @@ func (w *webSource) Messages(with string) (web.Messages, error) {
 	if err != nil {
 		return web.Messages{}, err
 	}
-	w.publishKey(b.me)
+	box := w.mail(b.me)
+	w.publishKey(box)
 	out := web.Messages{Problems: b.problems}
 	if w.keyPublished.Swap(false) {
 		out.Said = inbox.KeyPublished
 	}
 	var c inbox.Circle
-	box := w.mail(b.me)
 	if box == nil {
 		out.Problems = append(out.Problems, noMail)
 	} else if c, err = w.circle(box, b); err != nil {
@@ -171,13 +173,15 @@ func (w *webSource) Messages(with string) (web.Messages, error) {
 	return out, nil
 }
 
-// cleanLines is inbox.Clean for a text that keeps its lines.
+// cleanLines is inbox.Clean for a text that keeps its lines and their
+// indentation.
 func cleanLines(text string) string {
 	lines := strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n")
 	for i, l := range lines {
-		lines[i] = inbox.Clean(l)
+		indent := l[:len(l)-len(strings.TrimLeft(l, " \t"))]
+		lines[i] = strings.TrimRight(indent+inbox.Clean(l), " \t")
 	}
-	return strings.TrimSpace(strings.Join(lines, "\n"))
+	return strings.Trim(strings.Join(lines, "\n"), "\n")
 }
 
 // blocked says why partner can get no message, and who has to do what about it.
@@ -202,13 +206,23 @@ func (w *webSource) blocked(box *inbox.Box, c inbox.Circle, who *people.List, pa
 }
 
 // publishKey puts this computer's message key on the people list, as opening the
-// board does: without it nobody can write to somebody who only uses the page. It
-// asks the remote, so it runs beside the page, and once in this process.
-func (w *webSource) publishKey(me []string) {
-	if me[0] == coreidentity.Unknown || w.refs.Usable() != nil || w.keyAsked.Swap(true) {
+// board does: without it nobody can write to somebody who only uses the page. As
+// long as the key is not there under the name the person has now, each look at the
+// page tries again; not while the page still asks for that name. It asks the
+// remote, so it runs beside the page.
+func (w *webSource) publishKey(box *inbox.Box) {
+	if box == nil || box.Me[0] == coreidentity.Unknown || box.Repo.Usable() != nil {
+		return
+	}
+	keys, err := box.Keys(box.Me[0])
+	if err != nil || slices.ContainsFunc(keys, func(k inbox.PersonKey) bool { return k.Here }) || openQuestion(w.s.Root).Ask != "" || w.keyGoing.Swap(true) {
 		return
 	}
 	go func() {
+		defer w.keyGoing.Store(false)
+		w.mu.Lock()
+		w.actAsNow()
+		w.mu.Unlock()
 		w.pushing.Lock()
 		defer w.pushing.Unlock()
 		if w.refs.PublishKey() {
@@ -242,7 +256,9 @@ func (w *webSource) SendMessage(o web.Outgoing) (web.SentMessage, error) {
 	text := strings.TrimSpace(o.Text)
 	mail := inbox.Mail{To: c.Name(b.who, partner), Text: text, Ask: inbox.GuessAsk(text), Lang: inbox.GuessLang(text)}
 	mail.About, mail.Ticket = gitrepo.WorkingOn(w.s)
-	// The author of a ref commit is settled under pushing (actAsNow).
+	w.mu.Lock()
+	w.actAsNow()
+	w.mu.Unlock()
 	w.pushing.Lock()
 	defer w.pushing.Unlock()
 	sent, err := box.Send(mail)

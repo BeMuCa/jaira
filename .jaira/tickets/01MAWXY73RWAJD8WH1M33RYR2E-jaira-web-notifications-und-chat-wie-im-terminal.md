@@ -1,7 +1,7 @@
 ---
 id: 01MAWXY73RWAJD8WH1M33RYR2E
 title: "jaira web: Notifications und Chat wie im Terminal, mit den Fragen aus dem Cockpit"
-status: testing
+status: critique
 ready: true
 creator: alex
 assignee: alex
@@ -24,7 +24,7 @@ related:
   - 01M6H737KDSDZK78K4KRPB664F
 commits: []
 created-at: 2026-12-27T23:38:56Z
-updated-at: 2026-12-28T02:35:41Z
+updated-at: 2026-12-28T03:08:36Z
 updated-by: alex
 claimed-by: NVV6MG-3123662
 claimed-at: 2026-12-28T02:00:57Z
@@ -33,11 +33,13 @@ outcome-what: "'jaira web' has a page Messages (/messages) with the tabs Notific
 outcome-why: "Notifications, questions and chat could be seen only in the terminal, not on a phone or in the browser."
 outcome-resolves: "One reads the same notifications as in the terminal and writes with the people of the project, on a phone and in the browser."
 review-summary: "none"
-round: 2
-back-from: critique
+round: 3
+back-from: testing
 back-by: lane
 back-count: 1
 review-gaps: "removed the unused type Drafts and the Marker branch for ChatQuestion, which only the terminal asks for and never gets; left cleanLines beside inbox.Clean, which joins lines on purpose; left askedQuestions as the one reader Summary and Messages share"
+test-verdict: "pass: affected tests green (RC=0): core/web, core/inbox and the web, msg, inbox and summary tests of internal/cli with -race, Comms and chat tests of internal/tui, 185 page tests, committed build matches; whole suite: not run yet. DoD 1-5 and 7 verified in the tree; DoD 6 in Chromium at computer and phone size with a virtual passkey, not on a physical phone. Function on a scratch board: send arrives, no key/unknown/remote gone refused with 409 and nothing kept as sent, four parallel sends each arrive once"
+hunt-verdict: "fail: bughunt done at f5e3ec87f, 4 change: the key goes on the list under the old name (blocker), publishing is not retried, an acked question comes back after 30 days, indentation is lost"
 ---
 
 # jaira web: Notifications und Chat wie im Terminal, mit den Fragen aus dem Cockpit
@@ -81,3 +83,14 @@ review-gaps: "removed the unused type Drafts and the Marker branch for ChatQuest
 - **2026-12-28 02:34 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-28 02:34 · alex** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-28 02:35 · alex** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 02:37 · alex** — waiting: bug hunt (subagent) and go test -race of core/web, core/inbox, internal/cli, internal/tui, affected parts, since 02:37. Function pass done on a throwaway board: send 200; no key and unknown person 409, empty 400, foreign origin 403, remote gone 409 and nothing kept as sent; 3 page sends and 1 'jaira msg' in parallel each arrived once; 4 parallel done marks all kept
+- **2026-12-28 02:50 · alex** — bughunt: change: blocker: internal/cli/web_messages.go:214 - class: a write of the page Messages uses who the person was when the project was opened, not who they are now; publishKey checks today's names (b.me) but refs.PublishKey builds its box from refs.Me, set once in newSyncer (refs.go:59) and never refreshed; also :248, SendMessage never calls actAsNow, so the ref commit has the old author although the comment says it is settled. Example: git has no user.name, 'jaira web' is open, the person answers the name question with 'Ada Lovelace', then opens Messages: the key goes on the shared people list under a second person 'alexander.sacharov' (the account name), Ada Lovelace has no key and nobody can write to her, while the page says the key is published. With a git name that the list links as alias the key lands right. After 'people rename ada -> Ada Lovelace' the inbox ref commit still says author ada. ran: scratch tests on openWebProject + answerFromPage + Messages, and on SendMessage (go test -overlay ./internal/cli)
+- **2026-12-28 02:50 · alex** — bughunt: change: internal/cli/web_messages.go:208 - class: the once-in-this-process mark (keyAsked) is set before the publishing and stays when it did nothing: remote offline, people list busy, or no jaira ref on the clone yet; the result is dropped. Example: Messages is opened while the remote is unreachable, the remote comes back, Messages is opened three times more: no key on the list, and nobody can write to this person until they send something themselves or 'jaira web' restarts. The board tries again with each fetch (internal/tui/refs.go:173). ran: scratch test with the bare remote moved away and back; a direct PublishKey afterwards wrote the key
+- **2026-12-28 02:51 · alex** — bughunt: change: internal/cli/web_messages.go:47 - class: a key of an entry computed on each read that is not in derivedKeyPrefixes (core/inbox/derive.go:274) loses its ack after 30 days (core/inbox/inbox.go:463); 'asked:' is the only such key. Example: a cockpit question marked done and still open comes back as unread 31 days later. ran: scratch test, ack set back by 31 days, then any inbox write
+- **2026-12-28 02:51 · alex** — bughunt: change: internal/cli/web_messages.go:175 - class: a text of several lines loses the indentation of every line, since inbox.Clean trims each; holds for chat lines, notices and options. Example: 'steps:\n  - a\n    b: 1' is shown as 'steps:\n- a\nb: 1', so YAML or code sent in a message reads wrong, though the page keeps white space (whitespace-pre-wrap); the sent message itself is intact. ran: scratch test on cleanLines
+- **2026-12-28 02:51 · alex** — hunt report: 4 findings, all change, 1 blocker, as notes on 3RYR2E | read whole: internal/cli/web_messages.go, web_source.go, web_summary.go, core/web (hub, messages, peer, phone, web, write), core/inbox (inbox, look, derive, box, chat, rows), ui pages/messages, entities/message, entities/phone, Frame, App; read as a diff only: internal/tui/inbox.go, internal/tui/model.go; only skimmed or in part: internal/cli/web.go, web_write.go; not read: the ticket form components, web_test.go, hub_test.go, core/web/messages_test.go, README and docs, the built dist | not checked: no browser and no phone was used, the UI was read only; peer.go on macOS/WSL not run; the hunter saw the ticket's story (jaira show ran before the skill was loaded), so the eyes were not fully fresh
+- **2026-12-28 02:51 · alex** — bughunt: done at f5e3ec87f - 4 findings (4 change, 0 pre-existing) in 6 modules, first hunt; concurrency, error paths, input, permissions checked; files: README.md core/inbox/inbox.go core/inbox/look.go core/release/notes/3RYR2E.md core/web/hub.go core/web/hub_test.go core/web/messages.go core/web/messages_test.go core/web/peer.go core/web/phone.go core/web/ui/dist/assets/index-4H8I5SWj.js core/web/ui/dist/assets/index-B_nFzAMj.css core/web/ui/dist/assets/index-CyFApHkQ.css core/web/ui/dist/assets/index-Dl-FVyQf.js core/web/ui/dist/assets/index-DrqEh5Wr.js core/web/ui/dist/index.html core/web/ui/src/app/App.svelte core/web/ui/src/entities/message/api/messages.ts core/web/ui/src/entities/message/index.ts core/web/ui/src/entities/message/model/types.ts core/web/ui/src/entities/phone/api/change.ts core/web/ui/src/entities/phone/index.ts core/web/ui/src/entities/phone/model/writer.svelte.ts core/web/ui/src/entities/phone/ui/UnlockButton.svelte core/web/ui/src/features/write-ticket/api/write.ts core/web/ui/src/features/write-ticket/ui/AssigneeSelect.svelte core/web/ui/src/features/write-ticket/ui/NewTicketForm.svelte core/web/ui/src/pages/messages/index.ts core/web/ui/src/pages/messages/model/draft.ts core/web/ui/src/pages/messages/model/messages.test.ts core/web/ui/src/pages/messages/model/place.ts core/web/ui/src/pages/messages/model/text.ts core/web/ui/src/pages/messages/ui/ChatView.svelte core/web/ui/src/pages/messages/ui/MessagesPage.svelte core/web/ui/src/pages/messages/ui/MilestoneView.svelte core/web/ui/src/pages/messages/ui/NoticeList.svelte core/web/ui/src/widgets/frame/model/pages.test.ts core/web/ui/src/widgets/frame/model/pages.ts core/web/ui/src/widgets/frame/ui/Frame.svelte core/web/web.go core/web/web_test.go docs/COMMANDS.md docs/PHONE.md internal/cli/web.go internal/cli/web_messages.go internal/cli/web_messages_test.go internal/cli/web_source.go internal/cli/web_summary.go internal/tui/inbox.go internal/tui/model.go
+- **2026-12-28 02:51 · alex** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-28 02:53 · alex** — waiting: go test of the fixes for the four hunt findings (key under today's name, retry, ack kept, indentation) since 02:53
+- **2026-12-28 03:08 · alex** — worked: all four hunt findings fixed at their cause: actAsNow now settles every name of the person and runs before a key or a message goes out; the key is tried at each look until it is there, never while the page asks for the name; 'asked:' acks are kept like the other derived ones; lines keep their indentation
+- **2026-12-28 03:08 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -40,12 +41,12 @@ type webSource struct {
 	pushing sync.Mutex
 
 	// Of the page Messages: who committed lately, as of authorsAt; whether this
-	// computer's message key was looked after in this process, and whether that
-	// put it on the people list and nobody was told yet.
+	// computer's message key is being put on the people list, and whether that
+	// was done and nobody was told yet.
 	authorsMu    sync.Mutex
 	authorsAt    time.Time
 	recent       []gitrepo.Author
-	keyAsked     atomic.Bool
+	keyGoing     atomic.Bool
 	keyPublished atomic.Bool
 }
 
@@ -65,14 +66,15 @@ func newWebSource(s *ticket.Store, y *refsync.Syncer) *webSource {
 // the ref syncer, the author of its ref commits included, follow, so one
 // write never carries two names. Called with w.mu held.
 func (w *webSource) actAsNow() {
-	who := coreidentity.Current(w.s.Root)
-	if who == w.s.Actor {
+	me := coreidentity.Aliases(w.s.Root)
+	who := me[0]
+	if who == w.s.Actor && slices.Equal(me, w.refs.Me) {
 		return // nobody renamed: no need to wait for a push that may be slow
 	}
 	w.pushing.Lock()
 	defer w.pushing.Unlock()
 	w.s.Actor = who
-	w.refs.Actor = who
+	w.refs.Actor, w.refs.Me = who, me
 	w.refs.Repo.AuthorName = who
 }
 

@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	coreidentity "github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/inbox"
 	"github.com/BeMuCa/jaira/core/web"
 )
@@ -234,6 +235,97 @@ func TestTheProxyGetsNoTextUnsigned(t *testing.T) {
 			if body := w.Body.String(); strings.Contains(body, "-text") || w.Code != 200 && !strings.HasPrefix(path, "messages") {
 				t.Errorf("%s as %s: %d %.300s", path, host, w.Code, body)
 			}
+		}
+	}
+}
+
+// eventually waits for what the page does beside its answer.
+func eventually(t *testing.T, what string, is func() bool) {
+	t.Helper()
+	for end := time.Now().Add(20 * time.Second); !is(); time.Sleep(50 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatalf("never: %s", what)
+		}
+	}
+}
+
+// The key belongs to the name the person has when it goes out, and it goes out as
+// soon as it can: not before they said their name, and again after the remote was
+// away.
+func TestThePagePublishesTheKeyUnderTodaysName(t *testing.T) {
+	ada, _ := twoBoards(t)
+	atKeyboard(t)
+	onComputer(t, t.TempDir())
+	createTicket(t, ada, "Makes the board a shared one")
+	src, _ := pageOn(t, ada)
+	hasKey := func(name string) bool {
+		keys, err := src.mail([]string{name}).Keys(name)
+		return err == nil && len(keys) > 0
+	}
+	idle := func() { eventually(t, "the try is over", func() bool { return !src.keyGoing.Load() }) }
+
+	messagesOf(t, src, "")
+	idle()
+	if hasKey("ada") {
+		t.Fatal("published while the page asks for the name")
+	}
+	if err := answerFromPage(ada, web.NameAnswer{Do: "set", Name: "Ada Lovelace"}); err != nil {
+		t.Fatal(err)
+	}
+	remote := strings.TrimSpace(gitOut(t, ada, "remote", "get-url", "origin"))
+	if err := os.Rename(remote, remote+".away"); err != nil {
+		t.Fatal(err)
+	}
+	messagesOf(t, src, "")
+	idle()
+	if hasKey("Ada Lovelace") {
+		t.Fatal("published with no remote")
+	}
+	if err := os.Rename(remote+".away", remote); err != nil {
+		t.Fatal(err)
+	}
+	messagesOf(t, src, "")
+	idle()
+	if !hasKey("Ada Lovelace") {
+		t.Fatal("not published once the remote was back")
+	}
+	if m := messagesOf(t, src, ""); m.Said != inbox.KeyPublished {
+		t.Errorf("said %q", m.Said)
+	}
+	if n := len(coreidentity.People(ada).Sorted()); n != 1 {
+		t.Errorf("%d people on the list; want Ada Lovelace alone", n)
+	}
+}
+
+func TestAMessageIsWrittenAsWhoThePersonIsNow(t *testing.T) {
+	ada, grace := writers(t)
+	createTicket(t, on(t, ada), "Hers", "--assignee", "grace")
+	src, _ := pageOn(t, ada)
+	if out, err := runAndSend(t, ada, "people", "rename", "ada", "Ada Lovelace"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if _, err := src.SendMessage(web.Outgoing{To: inbox.Slug("grace"), Text: "hello"}); err != nil {
+		t.Fatal(err)
+	}
+	if out := gitOut(t, ada, "for-each-ref", "--sort=-committerdate", "--count=1", "--format=%(authorname)", "refs/jaira/inbox"); strings.TrimSpace(out) != "Ada Lovelace" {
+		t.Errorf("the ref commit is by %q", out)
+	}
+	src, _ = pageOn(t, on(t, grace))
+	if _, err := runAndSend(t, grace, "fetch"); err != nil {
+		t.Fatal(err)
+	}
+	personOf(t, messagesOf(t, src, ""), "Ada Lovelace")
+}
+
+func TestATextKeepsItsLinesAndTheirIndentation(t *testing.T) {
+	for in, want := range map[string]string{
+		"steps:\n  - a\n    b: 1\n":  "steps:\n  - a\n    b: 1",
+		"\n\n\tcode\r\n\tmore  \n\n": "\tcode\n\tmore",
+		"a\x1b[31m\n \u202eb":        "a\n b",
+		"  \n ":                      "",
+	} {
+		if got := cleanLines(in); got != want {
+			t.Errorf("%q: %q; want %q", in, got, want)
 		}
 	}
 }
