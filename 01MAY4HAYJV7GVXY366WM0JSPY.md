@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T10:53:28Z
-updated-at: 2026-12-28T14:24:18Z
+updated-at: 2026-12-28T14:24:27Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -152,3 +152,4 @@ review-check: "1. cd ~/git/.worktrees/jAIra-m0jspy/bench && harness/seed-cache.s
 - **2026-12-28 14:11 · Berk** — testing: gcc is named in section 4 of bench/README.md now; that one line is the only change after the hunted commit cd53b8cda
 - **2026-12-28 14:11 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-28 14:24 · Berk** — review: done at 8b5ed258b
+- **2026-12-28 14:24 · Berk** — review finished with accept, all four fields are written. The move to signoff was refused: the last bug hunt is at cd53b8cda and HEAD is 8b5ed258b (README names gcc). Open: /jaira-role-bughunt M0JSPY over that one commit, then jaira move M0JSPY --to signoff
