@@ -1,11 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { countOf, pageOf, type Counted } from './pages.ts';
+import { countOf, pageOf, unreadOf, type Counted } from './pages.ts';
 
 test('the address says the page', () => {
   assert.equal(pageOf('/', ''), 'board');
   assert.equal(pageOf('/', '#tickets'), 'board');
   assert.equal(pageOf('/waiting', ''), 'waiting');
+  assert.equal(pageOf('/messages', '#chat'), 'messages');
   assert.equal(pageOf('/waiting', '#waiting'), 'waiting');
   assert.equal(pageOf('/waiting', '#overview'), 'overview');
 });
@@ -33,4 +34,11 @@ test('the count claims nothing that is not known', () => {
       assert.equal(text(waiting, { problem }, part(0)), '?');
     }
   }
+});
+
+test('the number beside Messages', () => {
+  assert.equal(unreadOf(undefined), undefined);
+  assert.equal(unreadOf(0), undefined);
+  assert.deepEqual(unreadOf(3), { text: '3', label: '3 unread' });
+  assert.equal(unreadOf(100)?.text, '99+');
 });

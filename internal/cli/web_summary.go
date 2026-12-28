@@ -57,8 +57,14 @@ func (w *webSource) Summary() (web.Summary, error) {
 	if out.Working, err = w.working(kinds); err != nil {
 		missing("not every ticket could be read", err)
 	}
-	if out.Questions, err = openQuestions(questionsDir(), w.mainRoot()); err != nil {
+	asked, err := askedQuestions(questionsDir(), w.mainRoot())
+	if err != nil {
 		missing("not every question could be read", err)
+	}
+	for _, q := range asked {
+		// Its first line is the question, the rest is what stands under it.
+		first, _, _ := strings.Cut(strings.TrimSpace(q.Question), "\n")
+		out.Questions = append(out.Questions, web.SummaryQuestion{Ticket: q.Ticket, Question: journal.OneLine(first), Asked: q.Asked})
 	}
 	return out, nil
 }
@@ -183,11 +189,25 @@ func (w *webSource) mainRoot() string {
 
 var notInQuestionFile = regexp.MustCompile(`[^\w.-]`)
 
-// openQuestions is what the cockpit filed for the project at root and nobody
+// askedQuestion is a question the cockpit filed. File names it: the file's name
+// without its ending.
+type askedQuestion struct {
+	File     string    `json:"-"`
+	Asked    time.Time `json:"asked"`
+	Project  string    `json:"project"`
+	Ticket   string    `json:"ticket"`
+	Title    string    `json:"title"`
+	Question string    `json:"question"`
+	Options  []string  `json:"options"`
+	Answered *string   `json:"answered"`
+	Settled  *string   `json:"settled"`
+}
+
+// askedQuestions is what the cockpit filed for the project at root and nobody
 // settled, the one asked last first. A file that cannot be read is in err, and
 // the others are still answered.
-func openQuestions(dir, root string) ([]web.SummaryQuestion, error) {
-	out := []web.SummaryQuestion{}
+func askedQuestions(dir, root string) ([]askedQuestion, error) {
+	var out []askedQuestion
 	if dir == "" {
 		return out, nil
 	}
@@ -205,14 +225,7 @@ func openQuestions(dir, root string) ([]web.SummaryQuestion, error) {
 		if f.IsDir() || filepath.Ext(path) != ".json" || !strings.Contains(f.Name(), mark) {
 			return nil
 		}
-		var q struct {
-			Asked    time.Time `json:"asked"`
-			Project  string    `json:"project"`
-			Ticket   string    `json:"ticket"`
-			Question string    `json:"question"`
-			Answered *string   `json:"answered"`
-			Settled  *string   `json:"settled"`
-		}
+		var q askedQuestion
 		b, err := os.ReadFile(path)
 		if err == nil {
 			err = json.Unmarshal(b, &q)
@@ -224,12 +237,11 @@ func openQuestions(dir, root string) ([]web.SummaryQuestion, error) {
 		if q.Settled != nil || q.Answered != nil || !sameDir(q.Project, root) {
 			return nil
 		}
-		// Its first line is the question, the rest is what stands under it.
-		first, _, _ := strings.Cut(strings.TrimSpace(q.Question), "\n")
-		out = append(out, web.SummaryQuestion{Ticket: q.Ticket, Question: journal.OneLine(first), Asked: q.Asked})
+		q.File = strings.TrimSuffix(f.Name(), ".json")
+		out = append(out, q)
 		return nil
 	})
-	slices.SortStableFunc(out, func(a, b web.SummaryQuestion) int { return b.Asked.Compare(a.Asked) })
+	slices.SortStableFunc(out, func(a, b askedQuestion) int { return b.Asked.Compare(a.Asked) })
 	return out, errors.Join(append(bad, err)...)
 }
 

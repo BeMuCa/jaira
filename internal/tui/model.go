@@ -355,7 +355,7 @@ type Model struct {
 	chatPartners []string
 	chatNames    map[string]string
 	chatMail     map[string][]inbox.ChatLine
-	chatPerson   map[string]string
+	chatPerson   inbox.Slugs
 	chatAuthors  []gitrepo.Author
 	chatLines    []inbox.ChatLine
 	chatFocus    chatFocus
@@ -363,7 +363,7 @@ type Model struct {
 	chatDrafts   map[chatKey]string
 	chatSending  bool
 	chatStatus   string
-	chatRefs     []chatRef
+	chatRefs     []inbox.Ref
 	chatRefIdx   int
 
 	// flashMsg is a line about something that arrived on its own, shown on the
