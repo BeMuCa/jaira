@@ -20,14 +20,14 @@ related:
   - 01M5GFB5KWABVZVWWDVNP5ABVR
 commits: []
 created-at: 2026-10-30T21:39:15Z
-updated-at: 2026-12-28T03:53:37Z
+updated-at: 2026-12-28T03:59:25Z
 updated-by: Berk
 claimed-by: merge-ceymk1
 claimed-at: 2026-12-28T02:58:52Z
 outcome-what: "Board type project-idea (ideas, sharpen, research, value, cut, human, signoff, done), an options file that pre-ticks value on its new tickets, a done lane without commits, and the gate rule that an agent cannot step over a lane only a person leaves, now also when it leaves a parking lane. After the merge of origin/master the ideas lane says that a new idea needs a context."
 outcome-why: "Ideas need their own route to a go/no-go a person takes; the shipped done lane asks for commits an idea never has."
 outcome-resolves: "Every item, proofs on the items; merge tried on a scratch board. Checked: concurrency (create writes file by file as on master; 4G07X9 makes it atomic), error paths, unusual input, permissions (the gate rule, unchanged)."
-review-summary: "none"
+review-summary: "Full review at 4acf67deb (90 changed lines since the last review, too many for a delta). 'jaira boards create <name> --type project-idea' now builds a board for ideas: ideas, sharpen, research, value, cut, human, signoff, done. human and signoff are the shipped lanes; done is the shipped lane without the demand for commits, because an idea has none. A new plain-text file 'options' in a board's lanes directory names the Options a new ticket starts ticked; the type uses it to switch the value check on, and one command switches it off per ticket. 'jaira update --lanes' leaves the type's own done lane alone. The gate has a new rule for every board: a move that is not the accept key cannot step over a lane only a person leaves. Since the last review the rule also holds on the way out of a parking lane: it counts from the lane the ticket was parked from, that lane included, or from the front of the board when none is known. So blocked -> done is refused, and the detour over the default board that the last review found is closed; going back to work and on to signoff still works. A person accepts the idea in signoff and it lands in done without a commit."
 review-gaps: none
 test-verdict: "pass: at 4acf67deb gofmt, vet clean; core/gate, core/move, core/release, core/lane, internal/wintrap ok; internal/cli ProjectIdea ok, red without the gate change; TestAgentCannotStepOverAHumanExitLaneByParking red without it for all six refused cases. Built binary in a scratch repo: blocked -> done exit 3, -> signoff, -> in-progress, -> todo allowed, --force allowed. Full race suite runs before the push."
 hunt-verdict: "pass: bughunt done at 4acf67deb, 1 change edge: 'jaira set <id> parked-from=done' forges the way round the gate; left, closing it is a second place (internal/cli/setfields.go) outside the agreed scope"
