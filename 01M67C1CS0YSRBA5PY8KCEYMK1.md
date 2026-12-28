@@ -20,7 +20,7 @@ related:
   - 01M5GFB5KWABVZVWWDVNP5ABVR
 commits: []
 created-at: 2026-10-30T21:39:15Z
-updated-at: 2026-12-28T03:59:31Z
+updated-at: 2026-12-28T03:59:34Z
 updated-by: Berk
 claimed-by: merge-ceymk1
 claimed-at: 2026-12-28T02:58:52Z
@@ -59,12 +59,13 @@ review-verdict-gaps: |-
   note: elsewhere: core/validate/validate.go:342 says "cannot leave the backlog yet" on a board without a backlog - new ticket
   note: elsewhere: jaira lanes show has no --board - new ticket
 review-check: |-
+  The rule that an agent cannot step over a lane only a person leaves holds on every board, and now also for blocked -> done; accepting this is Berk's decision.
   1. cd ~/git/.worktrees/jAIra-ceymk1 && export JAIRA_USER=tester T=$(mktemp -d) && export JAIRA_HOME=$T/home J=$T/jaira && go build -o $J ./cmd/jaira && mkdir $T/repo && cd $T/repo && git init -q && $J init && $J boards create ideas --type project-idea --description Ideas  -> the last lines show ideas → sharpen → research → value → cut → human → signoff → done
-  2. $J create "an idea" --board ideas --context c ; then I=<the id it prints> ; $J show $I  -> under Options stands "- [x] value"
-  3. $J move $I --to sharpen && $J set $I goal=g && $J dod $I 1 --text a && $J move $I --to research && $J set $I prior-art=none && $J move $I --to value && $J set $I value-verdict=weak && $J move $I --to cut && $J dod $I 1 --done --proof p && $J move $I --to done --what w --why y --resolves r  -> the last move is refused and names signoff
-  4. $J move $I --to signoff --what w --why y --resolves r ; then $J, open the project, press b and choose ideas, go to Human Review, press enter, then a  -> the idea is in Done, without any commit
-  5. $J create "code" --context c --goal g --dod d --assignee tester ; then C=<its id> ; $J dod $C 1 --done --proof p ; git commit -q --allow-empty -m "$C" ; $J move $C --to in-progress ; $J move $C --to blocked --reason x ; $J move $C --to done --what w --why y --resolves r  -> must be refused and name signoff; at d6f4944f0 it lands in done, which is the blocker
-  6. $J create "code two" --context c --goal g --dod d --assignee tester ; $J move <its id> --to in-progress ; in the TUI press m on it and choose Done  -> refused as well, though you are a person: decide whether you want that on your normal board
+  2. $J create "an idea" --board ideas --context c --goal g --dod d --assignee tester ; then I=<the id it prints> ; $J show $I  -> under Options stands "- [x] value"
+  3. $J dod $I 1 --done --proof p ; $J move $I --to cut ; $J move $I --to done --what w --why y --resolves r  -> the last move is refused and names signoff
+  4. $J move $I --to signoff --what w --why y --resolves r ; then $J board, press b, choose ideas, go right to Human Review, press enter, then a  -> the idea is in Done, although it has no commit
+  5. $J create "code" --context c --goal g --dod d --assignee tester ; then C=<its id> ; $J dod $C 1 --done --proof p ; git commit -q --allow-empty -m "$C" ; $J move $C --to in-progress ; $J move $C --to blocked --reason x ; $J move $C --to done --what w --why y --resolves r  -> the last move is refused and names signoff
+  6. $J move $C --to in-progress  -> works: going back to work is still free. Then in $J board press m on it and choose Done  -> refused as well, though you are a person: decide whether you want that on your normal board
 round: 5
 back-from: review
 back-by: lane
