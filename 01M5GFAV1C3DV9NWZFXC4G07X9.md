@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T10:53:10Z
+updated-at: 2026-12-28T10:53:18Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -101,6 +101,7 @@ given-back: 0 before round 18
   proof: core/lane/boardtypes.go PickableLanes, internal/tui/newboard.go renderBoardForm; TestPickableLanesStandWhereTicketsReachThem, TestBoardFormFitsItsWindow (150x40 to 30x8)
 - [x] Copying a lane or board between a repository and the catalogue refuses a symbolic link (lane file, order, description, new-tickets, board or lane directory) by path before anything is written; a board in place is still read through one; Test
   proof: core/lane/links.go noLinks, noLinksInBoard, noLinkTarget, noLinkedDirs, used in share.go, boardshare.go, boardtypes.go, defaultboard.go; TestACopyRefusesALink, TestRefreshDriftRefusesALink, TestABoardIsNotWrittenThroughALink, TestALaneIsNotWrittenThroughALink, TestTheLinkCheckGoesUpToTheRepositorysOwnJaira, TestALinkIsStillReadInPlace
+- [ ] A board can be created only in the person's own catalogue ~/.jaira/boards, from the CLI and from the TUI form, without a file written in the repository; putting it on a repository (boards create --type) and sharing it (boards publish) stay separate later steps, as for lanes; Test
 
 ## Options
 
