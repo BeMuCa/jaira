@@ -23,7 +23,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T13:12:31Z
-updated-at: 2026-12-28T01:13:43Z
+updated-at: 2026-12-28T01:13:45Z
 updated-by: Berk
 claimed-by: fix-0EJH1J
 claimed-at: 2026-12-28T01:11:36Z
@@ -31,7 +31,13 @@ outcome-what: Active Agents hat eine Spalte lane zwischen ticket und board.
 outcome-why: "Berk 28.12.: man soll sehen, in welcher Lane ein Worker steht. Name aus dem Board des Tickets, bei einer fehlenden Lane deren id, ohne Ticket ein Strich."
 outcome-resolves: "DoD 7"
 review-summary: "Delta review from 4c727aa8. Active Agents has a new column 'lane' between ticket and board. It shows the lane the agent's ticket is in, by the name that ticket's own board gives it; a lane the board no longer has is shown by its id, and a session without a ticket shows a dash. The release note names the lane, and a test covers the three cases. The rest of the window is unchanged since the full review at 4c727aa8."
-review-gaps: "lane column: the hand-written padding in renderAgents was a copy of padDisplay (view.go:1936) - now calls it. Left: wLane by display width beside len() for the other columns, because a lane name is free text and may hold non-ASCII letters."
+review-gaps: |-
+  note: edge: at 80 columns the new lane column leaves the model only a few letters when session ids or lane names are long (internal/tui/agents.go renderAgents, "cla…"); at 120 columns it fits; fix: decide which column gives way on a narrow terminal
+  note: limit: on a board without a usable remote the lane comes from the ticket file in this checkout, so a move made in another worktree is not seen, and a ticket that is only there shows a dash and ○; with a remote the newer ref is read (core/ticket/store.go newest, extra), so the earlier note that ref-only tickets show as done was wrong
+  note: edge: a session file written before the change under an uncleaned id such as lead.one.json can no longer be cleared with --clear --session lead.one and stays listed as a grey row (internal/cli/session.go); fix: delete the file by hand, or let --clear try the raw id too
+  note: limit: --role is free text, not checked against teamlead|worker|subagent
+  note: limit: nothing sets --parent/--role yet - the skills do not call checkpoint --parent, so on a real board every session is top level until they do; DoD 3 asks only for the field
+  note: elsewhere: stale sessions are listed until their file is removed - same as the old panel
 hunt-verdict: "pass: bughunt done at 048e85b5, 0 change, 0 pre-existing"
 round: 4
 back-from: signoff
