@@ -52,9 +52,14 @@ A signature of our own is needed.
    the line it stands. An alias that has a line of its own says nothing. `core/inbox/trustmodel_test.go` checks these
    rules on every short story of edits, fetches and confirmations.
 4. **No key, no message.** Without a key of the recipient, nothing is sent and the command says
-   what the recipient has to do. A machine publishes its key by itself, once per board, when the
-   board is opened or `jaira inbox` or `jaira msg` runs, and says so in one line. It does so only
-   where the board's refs are shared already; offline it tries again later.
+   what the recipient has to do. Since ZX93X2 a key on a person's line is their mailbox, and only
+   they create it: `jaira init` asks, the Chat tab offers it, `jaira mailbox on` does it. A machine
+   publishes its key by itself only for a person who has a mailbox already, from another machine, or
+   whose yes could not be carried out then: before the board's refs are shared, or offline. Someone
+   who may push and puts a key on a line can bring that person's machine to add its public key too;
+   it is told, as for any new key. `jaira mailbox off` leaves the keys and writes the token
+   `mailbox=off` on the line: without the keys, messages the person sent and nobody fetched yet would
+   be shown as forged. jaira 0.8 does not know the token and still sends; the message can be read.
 5. **Bad messages.** A line with a wrong signature or a changed ciphertext is shown
    as forged, without its content. Comms opens no chat from it.
 6. **Cleaning up.** Every write of an inbox ref is a commit without a parent, so the ref carries

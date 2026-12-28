@@ -22,7 +22,7 @@ func newBoardCmd() *cobra.Command {
 				return err
 			}
 			project.Remember(s.Root)
-			settleName(cmd, s.Root)
+			settleName(newAsker(cmd), s.Root)
 
 			m, err := tui.New(s)
 			if err != nil {

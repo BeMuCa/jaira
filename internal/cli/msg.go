@@ -35,8 +35,8 @@ any other one info; it is about the ticket or branch you have checked out; and
 the language is guessed from the text.
 
 The message is encrypted for the computers of the recipient and your own, and
-signed. The recipient needs a message key, which their jaira makes when they
-open the board or run 'jaira inbox'; without one nothing is sent. Others with
+signed. The recipient needs a mailbox, and so do you: each person creates their
+own ('jaira mailbox'), and without one nothing is sent. Others with
 this repository can see who writes to whom and when, but not the text. It leaves
 the remote 7 days after it was acknowledged, and after 28 days in any case.
 
@@ -147,8 +147,7 @@ func aboutWhat(s *ticket.Store, about string) (name, ticketID string, err error)
 	return "", "", fail(ExitNotFound, "not_found", "--about %q is neither a ticket on this board nor a branch here; nothing was sent", about)
 }
 
-// publishedKey says that this computer's key went onto the shared people list:
-// jaira did it unasked, so it is told.
+// publishedKey says that this computer's key went onto the shared people list.
 func publishedKey(did bool) {
 	if did {
 		fmt.Fprintln(os.Stderr, "jaira: "+inbox.KeyPublished)
@@ -161,7 +160,11 @@ func sendFailure(to string, sent inbox.Sent, err error) error {
 	switch {
 	case errors.Is(err, inbox.ErrNoKey):
 		return fail(ExitValidation, "no_key",
-			"%s has no message key yet, so nothing was sent. They get one when they open the board or run 'jaira inbox' with this version of jaira", to)
+			"%s has no mailbox on this board yet, so nothing was sent. Each person creates their own: in the Chat tab of the board (i, then C) or with 'jaira mailbox on'", to)
+	case errors.Is(err, inbox.ErrMailboxOff):
+		return fail(ExitValidation, "mailbox_off", "%v, so nothing was sent; only they can switch it on again", err)
+	case errors.Is(err, inbox.ErrNoMailbox):
+		return fail(ExitValidation, "no_mailbox", "%v. Nothing was sent. An agent asks the person first", err)
 	case errors.Is(err, inbox.ErrUnconfirmed):
 		return fail(ExitValidation, "unconfirmed_key",
 			"%s has only a new key %s that you have not confirmed, so nothing was sent. Ask them whether it is theirs, then: %s",

@@ -1620,8 +1620,9 @@ func (y *Syncer) Remote() *remote.Node {
 	return &remote.Node{Box: mail, Repo: y.Repo}
 }
 
-// PublishKey puts this computer's message key on the people list when it is not
-// there, and reports whether it did. It is done unasked, so it never fails
+// PublishKey puts this computer's message key on the people list when its user has a
+// mailbox and the key is not there (inbox.Box.PublishKey), and reports whether it did.
+// It is done with every fetch, so it never fails
 // loudly: offline it is tried again with the next fetch, and after a refusal, a
 // missing right to push for one, not again in this process.
 func (y *Syncer) PublishKey() bool {

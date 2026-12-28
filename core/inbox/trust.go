@@ -412,7 +412,7 @@ func firstKeyEntries(met []firstKeys, first bool, at time.Time) []Entry {
 		case f.of != "":
 			text = fmt.Sprintf("the people list now says that %s is also called %s, and the key %s counts for that name from now on. Whoever may push can write that: if you know somebody else of that name, ask them another way before you write.", f.of, f.called(), f.prints())
 		case f.listed:
-			text = fmt.Sprintf("%s was on the people list without a key and has the first one now, %s, as everybody gets it who updates jaira. It counts from now on. Whoever may push can put one there, or a name that looks like another: to be sure, compare it with them another way.", f.called(), f.prints())
+			text = fmt.Sprintf("%s was on the people list without a key and has the first one now, %s, as everybody gets one who creates a mailbox. It counts from now on. Whoever may push can put one there, or a name that looks like another: to be sure, compare it with them another way.", f.called(), f.prints())
 		}
 		out = append(out, Entry{Key: "firstkey:" + lower(f.called()) + ":" + f.prints(), Kind: FirstKey, From: f.names[0], At: at.UTC(), Text: text})
 	}
@@ -457,50 +457,6 @@ func NameOf(l *people.List, slug string) string {
 		return p.Name
 	}
 	return Unslug(slug)
-}
-
-// PublishKey puts this computer's public key on the user's line of the people
-// list, once. It reports whether it wrote. A clone with no jaira ref at all is
-// left alone: nothing of that board has left the machine yet.
-func (b *Box) PublishKey() (bool, error) {
-	if err := b.Repo.Usable(); err != nil {
-		return false, err
-	}
-	if !b.Repo.HasRefs() {
-		return false, nil
-	}
-	l, err := people.Load(b.Repo)
-	if err != nil {
-		return false, err
-	}
-	return b.publishKey(l)
-}
-
-func (b *Box) publishKey(l *people.List) (bool, error) {
-	me := b.me()
-	if me == "" {
-		return false, errNobody
-	}
-	// The keys already on the list are remembered before this one joins them.
-	if _, err := b.roster(l); err != nil {
-		return false, err
-	}
-	m, err := ensureMachine(b.Home)
-	if err != nil {
-		return false, err
-	}
-	word, wrote := m.key().Word, false
-	if p := l.Find(me); p == nil || !slices.Contains(p.Keys, word) {
-		if l, wrote, err = people.Update(b.Repo, func(l *people.List) (bool, error) { return l.AddKey(me, word) }); err != nil {
-			return false, err
-		}
-	}
-	return wrote, b.withKnown(func(k *known) error {
-		if p := l.Find(me); p != nil {
-			k.accept(standing(l, p), m.key())
-		}
-		return nil
-	})
 }
 
 // PersonKey is one key of a person, for showing.

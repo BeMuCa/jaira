@@ -240,7 +240,7 @@ run it once for the key of the old one.`,
 					return emit(w, map[string]any{"person": name, "keys": keys})
 				}
 				if len(keys) == 0 {
-					fmt.Fprintf(w, "%s has no message key yet. Opening the board or 'jaira inbox' makes one.\n", name)
+					fmt.Fprintf(w, "%s has no message key: they have not created a mailbox on this board ('jaira mailbox').\n", name)
 				}
 				for _, k := range keys {
 					state := "confirmed"
@@ -343,25 +343,31 @@ func updatePeople(change func(*people.List) (bool, error)) (*people.List, bool, 
 		return nil, false, err
 	}
 	l, changed, err := people.Update(r, change)
-	switch {
-	case err == nil:
-		return l, changed, nil
-	case errors.Is(err, people.ErrBadName):
-		return nil, false, fail(ExitUsage, "bad_name", "%v", err)
-	case errors.Is(err, people.ErrTaken):
-		return nil, false, fail(ExitValidation, "name_taken", "%v — 'jaira people' lists who has which name", err)
-	case errors.Is(err, people.ErrUnknown):
-		return nil, false, fail(ExitNotFound, "no_such_person", "%v — 'jaira people' lists them", err)
-	case errors.Is(err, people.ErrJairaName):
-		return nil, false, fail(ExitValidation, "jaira_name", "%v — 'jaira people rename' changes it", err)
-	case errors.Is(err, people.ErrNotTheirs):
-		return nil, false, fail(ExitNotFound, "no_such_alias", "%v — 'jaira people' lists who has which name", err)
-	case errors.Is(err, gitref.ErrNoRepo), errors.Is(err, gitref.ErrNoGitRepo):
-		return nil, false, fail(ExitValidation, "no_refs", "%v — the people list lives on a git ref and needs the board's remote; 'jaira share' sets one up", err)
-	case errors.Is(err, gitref.ErrOffline):
-		return nil, false, fail(ExitError, "offline", "%v — nothing was written; run it again once the remote is reachable", err)
+	if err != nil {
+		return nil, false, peopleFailure(err)
 	}
-	return nil, false, fail(ExitError, "error", "%v", err)
+	return l, changed, nil
+}
+
+// peopleFailure gives every reason the people list was not written its exit code.
+func peopleFailure(err error) error {
+	switch {
+	case errors.Is(err, people.ErrBadName):
+		return fail(ExitUsage, "bad_name", "%v", err)
+	case errors.Is(err, people.ErrTaken):
+		return fail(ExitValidation, "name_taken", "%v — 'jaira people' lists who has which name", err)
+	case errors.Is(err, people.ErrUnknown):
+		return fail(ExitNotFound, "no_such_person", "%v — 'jaira people' lists them", err)
+	case errors.Is(err, people.ErrJairaName):
+		return fail(ExitValidation, "jaira_name", "%v — 'jaira people rename' changes it", err)
+	case errors.Is(err, people.ErrNotTheirs):
+		return fail(ExitNotFound, "no_such_alias", "%v — 'jaira people' lists who has which name", err)
+	case errors.Is(err, gitref.ErrNoRepo), errors.Is(err, gitref.ErrNoGitRepo):
+		return fail(ExitValidation, "no_refs", "%v — the people list lives on a git ref and needs the board's remote; 'jaira share' sets one up", err)
+	case errors.Is(err, gitref.ErrOffline):
+		return fail(ExitError, "offline", "%v — nothing was written; run it again once the remote is reachable", err)
+	}
+	return fail(ExitError, "error", "%v", err)
 }
 
 // activePeople is identity.Active for this board: its tickets and the

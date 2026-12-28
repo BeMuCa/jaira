@@ -66,6 +66,31 @@ func isKeyWord(s string) bool {
 // repository can write any id, so nothing may be allowed because of one.
 const idKey = "id="
 
+// mailboxOff is the token of a person who switched their mailbox off. Their keys
+// stay on the line: they prove the messages the person sent before.
+const mailboxOff = "mailbox=off"
+
+// MailboxOff says whether the person switched their mailbox off.
+func (p *Person) MailboxOff() bool { return slices.Contains(p.Tokens, mailboxOff) }
+
+// SetMailbox switches the mailbox of the person name means on or off, and reports
+// whether that changed the list. Without a key there is nothing to switch off.
+func (l *List) SetMailbox(name string, on bool) bool {
+	p := l.Find(name)
+	if p == nil || p.MailboxOff() != on || !on && len(p.Keys) == 0 {
+		return false
+	}
+	p.setMailboxOff(!on)
+	return true
+}
+
+func (p *Person) setMailboxOff(off bool) {
+	p.Tokens = slices.DeleteFunc(p.Tokens, func(t string) bool { return t == mailboxOff })
+	if off {
+		p.Tokens = append(p.Tokens, mailboxOff)
+	}
+}
+
 func (p *Person) hasID() bool {
 	return slices.ContainsFunc(p.Tokens, func(t string) bool { return strings.HasPrefix(t, idKey) })
 }
@@ -467,8 +492,7 @@ func (l *List) merge(from, to *Person, id string) {
 		return
 	}
 	to.Aliases = append(append(to.Aliases, from.Name), from.Aliases...)
-	to.Tokens = append(to.Tokens, from.Tokens...)
-	to.takeKeys(from)
+	to.takeMail(from)
 	for i := range l.People {
 		// By place, not by name: a hand edit can leave two lines of one name.
 		if &l.People[i] == from {
@@ -534,9 +558,13 @@ func Fold(name string) string {
 	}, name)
 }
 
-// takeKeys adds the keys of other to p's. Whether they count for p is for each
-// reader to confirm.
-func (p *Person) takeKeys(other *Person) {
+// takeMail adds the keys and tokens of other to p's. Whether the keys count for p
+// is for each reader to confirm. The mailbox of the one person both lines are is
+// off only when no line with keys had it on.
+func (p *Person) takeMail(other *Person) {
+	on := len(p.Keys) > 0 && !p.MailboxOff() || len(other.Keys) > 0 && !other.MailboxOff()
+	p.Tokens = append(p.Tokens, other.Tokens...)
+	p.setMailboxOff(p.MailboxOff() && !on)
 	for _, w := range other.Keys {
 		if !slices.Contains(p.Keys, w) {
 			p.Keys = append(p.Keys, w)
@@ -553,8 +581,7 @@ func onlyKeys(p *Person) bool { return len(p.Keys) > 0 && len(p.Aliases) == 0 &&
 // has moved.
 func (l *List) join(p, other *Person) *Person {
 	name := p.Name
-	p.takeKeys(other)
-	p.Tokens = append(p.Tokens, other.Tokens...)
+	p.takeMail(other)
 	gone := other.Name
 	l.People = slices.DeleteFunc(l.People, func(x Person) bool { return x.Name == gone })
 	return l.Find(name)

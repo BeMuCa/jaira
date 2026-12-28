@@ -16,7 +16,6 @@ import (
 	"charm.land/lipgloss/v2"
 
 	"github.com/BeMuCa/jaira/core/gitref"
-	"github.com/BeMuCa/jaira/core/gitrepo"
 	"github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/inbox"
 	"github.com/BeMuCa/jaira/core/people"
@@ -878,7 +877,7 @@ func publishKeys(t *testing.T, boxes ...*inbox.Box) {
 		if err := b.Repo.Fetch(); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := b.PublishKey(); err != nil {
+		if _, err := b.OpenMailbox(); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -1504,12 +1503,14 @@ func withPeople(t *testing.T, content string) {
 	t.Cleanup(func() { boardPeople.Store(before) })
 }
 
-// openChat opens the Chat tab with these commits of the last 30 days.
-func openChat(t *testing.T, m *Model, authors ...gitrepo.Author) {
+// aKey is a message key: a person with one on their line has a mailbox.
+const aKey = "jaira-key-v1.age1zlj7uzclztxnjl83673sw5y72aavmud4zga6632ncn4nt84u2svq9ck9th.P6jXomPwqbn5aoZqAKOvCirk8uod9nAf70rZE52g684"
+
+// openChat opens the Chat tab.
+func openChat(t *testing.T, m *Model) {
 	t.Helper()
 	press(m, "i")
 	press(m, "C")
-	m.Update(chatAuthorsMsg{root: m.store.Root, authors: authors})
 }
 
 // chatNamesShown is the people of the Chat tab in order.
@@ -1521,26 +1522,20 @@ func chatNamesShown(m *Model) []string {
 	return out
 }
 
-// The Chat tab lists everybody the board has messages with, then everybody
-// active, each under their people-list name and once whatever name a ticket, a
-// commit or a message carries; the reader and bots are not in it.
-func TestTheChatListsEverybodyActiveOnce(t *testing.T) {
+// The Chat tab lists everybody the board has messages with, then everybody who has a
+// mailbox, each under their people-list name and once whatever name a message
+// carries. Who is only active on the board, or switched their mailbox off, is not in
+// it, and neither is the reader.
+func TestTheChatListsWhoHasAMailboxOnce(t *testing.T) {
 	t.Setenv("JAIRA_USER", "ada")
 	m := newInboxModel(t, 150, 40)
-	withPeople(t, "Sascha: alexander, sascha@example.test\nada: ada-laptop\n")
-	focusBacklog(t, m, "Rate limit the login endpoint").Assignee = "Alexander"
+	withPeople(t, "Sascha: alexander, "+aKey+"\nada: ada-laptop, "+aKey+"\nMia: mia\nbob: "+aKey+", mailbox=off\nZoe: zoe\nUli: "+aKey+"\n")
+	focusBacklog(t, m, "Rate limit the login endpoint").Assignee = "Mia"
 	repo := mailRepo(t)
 	m.refSync = mailSync(m, repo)
 	sentMessage(t, m, repo, "zoe", 1)
-	openChat(t, m,
-		gitrepo.Author{Name: "Mia Müller", Email: "mia@example.test"},
-		gitrepo.Author{Name: "Alexander", Email: "1+a@users.noreply.github.com"},
-		gitrepo.Author{Name: "Alex Web", Email: "1+a@users.noreply.github.com"},
-		gitrepo.Author{Name: "ada-laptop", Email: "x@example.test"},
-		gitrepo.Author{Name: "github-actions", Email: "41898282+github-actions[bot]@users.noreply.github.com"},
-		gitrepo.Author{Name: "ZOE", Email: "zoe@example.test"},
-	)
-	want := []string{"ZOE", "berk", "Mia Müller", "Sascha"}
+	openChat(t, m)
+	want := []string{"Zoe", "Sascha", "Uli"}
 	if got := chatNamesShown(m); !slices.Equal(got, want) {
 		t.Fatalf("the chat lists %q, want %q", got, want)
 	}
@@ -1620,13 +1615,13 @@ func TestTheFirstMessageGoesOutFromTheChat(t *testing.T) {
 	m := newInboxModel(t, 150, 40)
 	repo := mailRepo(t)
 	m.refSync = mailSync(m, repo)
-	openChat(t, m, gitrepo.Author{Name: "Grace Hopper", Email: "grace@example.test"})
-	pressKey(m, "down")
+	grace := mailOf(t, repo, "Grace Hopper")
+	publishKeys(t, m.refSync.Mail(), grace)
+	fetched(t, m)
+	openChat(t, m)
 	if out := stripANSI(m.render()); !strings.Contains(out, "▌ Grace Hopper") || !strings.Contains(out, "No messages with this person yet.") {
 		t.Fatalf("grace cannot be chosen:\n%s", out)
 	}
-	grace := mailOf(t, repo, "Grace Hopper")
-	publishKeys(t, m.refSync.Mail(), grace)
 	answer(t, m)
 	take(t, grace)
 	got, err := chatOf(grace, "ada")
@@ -1643,6 +1638,7 @@ func TestTheFirstMessageGoesOutFromTheChat(t *testing.T) {
 func TestSomebodyNewAppearsInTheOpenChat(t *testing.T) {
 	t.Setenv("JAIRA_USER", "ada")
 	m := newInboxModel(t, 150, 40)
+	withPeople(t, "ada: "+aKey+"\nberk: "+aKey+"\n")
 	repo := mailRepo(t)
 	m.refSync = mailSync(m, repo)
 	openChat(t, m)
@@ -1672,26 +1668,6 @@ func TestALongNameDoesNotPushTheConversationOut(t *testing.T) {
 	}
 }
 
-// The git history is read when Comms opens, off the key: neither the start of
-// the board nor a reload reads it.
-func TestTheHistoryIsReadWhenCommsOpens(t *testing.T) {
-	m := newInboxModel(t, 150, 40)
-	if m.chatAuthors != nil {
-		t.Errorf("the board read the authors before Comms opened: %v", m.chatAuthors)
-	}
-	cmd := press(m, "i")
-	if cmd == nil {
-		t.Fatal("opening Comms reads nothing")
-	}
-	if msg, ok := cmd().(chatAuthorsMsg); !ok || msg.root != m.store.Root {
-		t.Errorf("opening Comms returned %+v, want the authors of this board", msg)
-	}
-	m.Update(chatAuthorsMsg{root: "another board", authors: []gitrepo.Author{{Name: "eve"}}})
-	if m.chatAuthors != nil {
-		t.Errorf("the authors of another board were taken: %v", m.chatAuthors)
-	}
-}
-
 // Somebody who writes under a name only their commits tie to a listed person
 // stays apart, and the answer goes to the name they wrote under: that is the
 // inbox their computer reads.
@@ -1710,27 +1686,11 @@ func TestAnAnswerGoesToTheNameThatWrote(t *testing.T) {
 	withPeople(t, string(l.Bytes())) // as the board reads it after a fetch
 	sendTo(t, alex, "ada", "hello")
 	take(t, m.refSync.Mail())
-	openChat(t, m, gitrepo.Author{Name: "alexander", Email: "1+a@users.noreply.github.com"}, gitrepo.Author{Name: "Alex Web", Email: "1+a@users.noreply.github.com"})
+	openChat(t, m)
 	answer(t, m)
 	take(t, alex)
 	if got, err := chatOf(alex, "ada"); err != nil || len(got) != 2 {
 		t.Errorf("Alex Web's inbox: %+v, %v, want the answer (%s)", got, err, m.chatStatus)
-	}
-}
-
-// Under the reader's own git email an unknown name is the reader, and a listed
-// person is themselves: a container may give one email to everybody.
-func TestTheReadersEmailHidesNoListedPerson(t *testing.T) {
-	m := newInboxModel(t, 150, 40)
-	withPeople(t, "")
-	m.refSync = mailSync(m, mailRepo(t))
-	m.myAliases = append(m.myAliases, "dev@container.test")
-	openChat(t, m, gitrepo.Author{Name: "alexander", Email: "dev@container.test"}, gitrepo.Author{Name: "my old name", Email: "dev@container.test"})
-	// The list may learn of them while the tab is open.
-	boardPeople.Store(people.Parse([]byte("Sascha: alexander\n")))
-	m.loadInbox()
-	if got := chatNamesShown(m); !slices.Contains(got, "Sascha") || slices.Contains(got, "my old name") {
-		t.Errorf("the chat lists %q, want Sascha and not the reader's other name", got)
 	}
 }
 

@@ -345,8 +345,8 @@ type Model struct {
 	// chatRefs with chatRefIdx the open list of what a message points at (m).
 	// chatPartners are the inbox slugs of the people in the Chat tab, one per
 	// person; chatNames is what each is called, chatMail their messages, chatPerson
-	// the partner a slug of one of their names means, and chatAuthors who
-	// committed lately, read when Comms opens.
+	// the partner a slug of one of their names means. mailbox is how the reader's own
+	// one stands, and mailboxBusy that one is being created.
 	inboxEntries []inbox.Entry
 	noteRows     []noteRow
 	noteOpen     map[string]bool
@@ -362,7 +362,8 @@ type Model struct {
 	chatNames    map[string]string
 	chatMail     map[string][]inbox.ChatLine
 	chatPerson   map[string]string
-	chatAuthors  []gitrepo.Author
+	mailbox      inbox.Mailbox
+	mailboxBusy  bool
 	chatLines    []inbox.ChatLine
 	chatFocus    chatFocus
 	chatMsgIdx   int
@@ -528,7 +529,7 @@ func (m *Model) switchBoard(root string) tea.Cmd {
 	m.pending = nil
 	m.follow = nil
 	m.filter, m.input = "", ""
-	m.chatPartners, m.chatAuthors = nil, nil
+	m.chatPartners = nil
 	m.boardName = ""
 	m.projects = project.Load()
 	if err := m.reload(); err != nil {
@@ -1310,8 +1311,8 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.chatSent(msg)
 		return m, nil
 
-	case chatAuthorsMsg:
-		m.chatAuthorsRead(msg)
+	case mailboxMsg:
+		m.mailboxOpened(msg)
 		return m, nil
 
 	case refTickMsg:
@@ -2050,7 +2051,7 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.openLayer()
 	case "i":
 		// Comms: notifications for you, and the chat with your team.
-		return m, m.openComms()
+		m.openComms()
 	case "/":
 		m.mode = modeFilter
 		m.input = m.filter

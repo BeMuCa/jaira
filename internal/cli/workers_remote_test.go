@@ -34,6 +34,13 @@ func twoOfOnePerson(t *testing.T) (laptop, server, onLaptop, onServer string) {
 		t.Fatalf("no computer listed:\n%s", out)
 		return ""
 	}
+	// The first computer creates the mailbox, the second one joins it unasked.
+	if _, err := runAndSend(t, on(t, laptop), "worker", "allow"); err == nil || !strings.Contains(err.Error(), "jaira mailbox on") {
+		t.Fatalf("without a mailbox: %v", err)
+	}
+	if out, err := runAndSend(t, on(t, laptop), "mailbox", "on"); err != nil {
+		t.Fatalf("mailbox on: %v\n%s", err, out)
+	}
 	onLaptop, onServer = print(laptop), print(server)
 	for dir, fp := range map[string]string{laptop: onServer, server: onLaptop} {
 		if out, err := runAndSend(t, on(t, dir), "people", "trust", "ada", fp); err != nil {

@@ -35,9 +35,9 @@ func writers(t *testing.T) (ada, grace string) {
 	t.Setenv("JAIRA_USER", "")
 	ada, grace = twoBoards(t)
 	knowPerson(t, on(t, ada), "grace")
-	for _, dir := range []string{ada, grace, ada} {
-		if out, err := runAndSend(t, on(t, dir), "inbox"); err != nil {
-			t.Fatalf("inbox: %v\n%s", err, out)
+	for _, c := range [][]string{{ada, "mailbox", "on"}, {grace, "mailbox", "on"}, {grace, "inbox"}, {ada, "inbox"}} {
+		if out, err := runAndSend(t, on(t, c[0]), c[1:]...); err != nil {
+			t.Fatalf("%v: %v\n%s", c[1:], err, out)
 		}
 	}
 	if out, err := runCLI(t, on(t, grace), "inbox", "--all"); err != nil || !strings.Contains(out, "Acknowledged 1 ") {
@@ -148,7 +148,7 @@ func TestMsgToAPersonWithoutAKeyIsRefused(t *testing.T) {
 	knowPerson(t, on(t, ada), "carol")
 	before := gitOut(t, ada, "for-each-ref", "refs/jaira/inbox/")
 	out, err := runAndSend(t, on(t, ada), "msg", "carol", "hello")
-	if exitCode(err) != ExitValidation || !strings.Contains(err.Error(), "jaira inbox") {
+	if exitCode(err) != ExitValidation || !strings.Contains(err.Error(), "jaira mailbox on") {
 		t.Fatalf("msg to a person without a key: exit %d (%v), want %d and what to do\n%s", exitCode(err), err, ExitValidation, out)
 	}
 	if after := gitOut(t, ada, "for-each-ref", "refs/jaira/inbox/"); after != before {

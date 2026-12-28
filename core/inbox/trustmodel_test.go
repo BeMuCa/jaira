@@ -806,13 +806,8 @@ func TestMyKeyIsNotAnothersFirst(t *testing.T) {
 		}
 	}
 	edit(people.Person{Name: "ipek"})
-	if _, err := grace.PublishKey(); err != nil {
-		t.Fatal(err)
-	}
-	fetch(t, ipek)
-	if _, err := ipek.PublishKey(); err != nil {
-		t.Fatal(err)
-	}
+	publish(t, grace)
+	publish(t, ipek)
 	fetch(t, grace)
 	if ks, err := grace.Keys("ipek"); err != nil || len(ks) != 1 || !ks[0].Confirmed {
 		t.Errorf("ipek's first key: %+v, %v, want it to count", ks, err)

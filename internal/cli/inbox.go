@@ -46,8 +46,7 @@ person you already know is listed too, until 'jaira people trust' confirms it.
 An acknowledged message leaves the remote after 7 days, any message after 28;
 'jaira messages' keeps this computer's copy.
 
-The first run puts this computer's own message key on the people list, so that
-others can write to you.
+All of this works without a mailbox; only messages need one, see 'jaira mailbox'.
 
 Message text is shown with control characters and escape sequences removed. In
 --json it is kept as written, and marked written_by: human.`,

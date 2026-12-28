@@ -1964,7 +1964,7 @@ func (m *Model) renderHelp() string {
 			{"z", "draw lanes with no tickets thin and skip them with ←/→ (on by default; press again to widen them)"},
 			{"c", "stop or start the band running round the cards being worked on"},
 			{"L", "the milestone roadmap (its keys are further down)"},
-			{"i", "Comms: notifications (N) and a chat with everybody here (C), counted until selected; enter opens or unfolds, x deletes, esc closes"},
+			{"i", "Comms: notifications (N) and a chat with mailbox owners (C), counted until selected; enter opens or unfolds, x deletes, esc closes"},
 		}},
 		{"Change things", [][2]string{
 			{"n", "create a ticket, then fill it in straight away"},

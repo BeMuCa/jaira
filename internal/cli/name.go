@@ -251,34 +251,42 @@ func (a asker) name(suggested string) bool {
 // without having asked.
 const nameFetchWait = 3 * time.Second
 
+// fetchPeople fetches the people list of the board at dir and reports whether it
+// came in time.
+func fetchPeople(dir string) bool {
+	_, r := nameBoard(dir)
+	if r == nil {
+		return false
+	}
+	// It may outlive the wait, and the board then has the terminal: ssh must ask
+	// for no passphrase there.
+	r.Env = []string{"SSH_ASKPASS_REQUIRE=force"}
+	if os.Getenv("SSH_ASKPASS") == "" {
+		r.Env = append(r.Env, "SSH_ASKPASS=false")
+	}
+	fetched := make(chan error, 1)
+	go func() { fetched <- r.Fetch() }()
+	select {
+	case err := <-fetched:
+		return err == nil
+	case <-time.After(nameFetchWait):
+		return false
+	}
+}
+
 // settleName asks the person at the terminal what is open about their name, and
 // goes on without an answer: then the next start asks again. A name is a
 // nicety, so nothing that goes wrong here stops the command.
-func settleName(cmd *cobra.Command, dir string) {
+func settleName(a asker, dir string) {
 	if coreidentity.ByEnv() || !personAsks() {
 		return
 	}
 	online := false
 	if openQuestion(dir).Ask != "" || len(coreidentity.People(dir).People) == 0 {
 		// The list may know them since, and a fresh clone has none yet.
-		if _, r := nameBoard(dir); r != nil {
-			// It may outlive the wait, and the board then has the terminal:
-			// ssh must ask for no passphrase there.
-			r.Env = []string{"SSH_ASKPASS_REQUIRE=force"}
-			if os.Getenv("SSH_ASKPASS") == "" {
-				r.Env = append(r.Env, "SSH_ASKPASS=false")
-			}
-			fetched := make(chan error, 1)
-			go func() { fetched <- r.Fetch() }()
-			select {
-			case err := <-fetched:
-				online = err == nil
-			case <-time.After(nameFetchWait):
-			}
-		}
+		online = fetchPeople(dir)
 	}
 	defer func() { peopleCache = nil }()
-	a := newAsker(cmd)
 	for {
 		q := openQuestion(dir)
 		if q.Ask == askForName {

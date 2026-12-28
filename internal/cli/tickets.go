@@ -38,7 +38,10 @@ init leaves the tracked .gitignore alone. Outside a git repository the entry
 goes into .gitignore instead. 'jaira share' publishes the board.
 
 A board that is already in git — a fresh clone of a shared board — is set up
-on this machine and keeps its .gitignore exactly as it is: it stays shared.`,
+on this machine and keeps its .gitignore exactly as it is: it stays shared.
+
+At a terminal it asks a person who has no mailbox on this board whether they want
+one ('jaira mailbox'). An agent, --json and a script are never asked.`,
 		Args: noArgs(),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			s, err := ticket.At(g.dir)
@@ -152,7 +155,9 @@ on this machine and keeps its .gitignore exactly as it is: it stays shared.`,
 			case shared:
 				fmt.Fprintf(cmd.OutOrStdout(), "\nThis board is shared: it is already in git, so it was not made private.\n")
 			}
-			settleName(cmd, s.Root)
+			a := newAsker(cmd)
+			settleName(a, s.Root)
+			offerMailbox(a)
 			return nil
 		},
 	}

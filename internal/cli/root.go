@@ -282,6 +282,7 @@ Exit codes:
 		newPeopleCmd(),
 		newInboxCmd(),
 		newMsgCmd(),
+		newMailboxCmd(),
 		newMessagesCmd(),
 		newHandoverCmd(),
 		newTakeCmd(),

@@ -1,0 +1,186 @@
+package inbox
+
+import (
+	"errors"
+	"slices"
+	"testing"
+
+	"github.com/BeMuCa/jaira/core/gitref"
+	"github.com/BeMuCa/jaira/core/people"
+)
+
+func openMailbox(t *testing.T, x *Box) {
+	t.Helper()
+	if got, err := x.OpenMailbox(); got != MailboxOn || err != nil {
+		t.Fatalf("open the mailbox: %v, %v", got, err)
+	}
+}
+
+// autoPublish is what the board and jaira inbox do after each fetch, asking nobody.
+func autoPublish(t *testing.T, x *Box) bool {
+	t.Helper()
+	fetch(t, x)
+	did, err := x.PublishKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return did
+}
+
+func stands(t *testing.T, x *Box) Mailbox {
+	t.Helper()
+	fetch(t, x)
+	l, err := people.Load(x.Repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return x.Mailbox(l)
+}
+
+// Nobody gets a mailbox unasked: neither by a fetch nor by a send. Without one
+// nothing is sent to them or by them, and once they have one it works both ways.
+func TestAMailboxIsMadeByItsPersonOnly(t *testing.T) {
+	b, ada, _ := memPair(t)
+	zed := b.computer("zed", "zed")
+	if autoPublish(t, zed) || stands(t, zed) != NoMailbox {
+		t.Fatal("a fetch made a mailbox")
+	}
+	if _, err := zed.Send(mailTo("grace", "hello")); !errors.Is(err, ErrNoMailbox) {
+		t.Errorf("a send without a mailbox: %v", err)
+	}
+	if _, err := ada.Send(mailTo("zed", "hello")); !errors.Is(err, ErrNoKey) {
+		t.Errorf("a send to nobody's mailbox: %v", err)
+	}
+	if l, _ := people.Load(ada.Repo); l.Find("zed") != nil {
+		t.Errorf("zed is on the people list: %+v", l.Find("zed"))
+	}
+	openMailbox(t, zed)
+	openMailbox(t, zed) // a second yes changes nothing
+	send(t, ada, "zed", "hello")
+	if got := texts(receive(t, zed), Message); !slices.Equal(got, []string{"hello"}) {
+		t.Errorf("zed got %q", got)
+	}
+	send(t, zed, "ada", "hi")
+	if got := texts(receive(t, ada), Message); !slices.Equal(got, []string{"hi"}) {
+		t.Errorf("ada got %q", got)
+	}
+}
+
+// A mailbox that was switched off gets nothing new, on no computer of the person,
+// and no fetch switches it on. What was sent before, by them and to them, is read as
+// if nothing had happened, and switching it on again needs no confirmation.
+func TestAMailboxSwitchedOffLosesNoMessage(t *testing.T) {
+	b, ada, grace := memPair(t)
+	laptop := b.computer("laptop", "grace")
+	send(t, ada, "grace", "before")
+	send(t, grace, "ada", "mine, not fetched yet")
+	if err := grace.CloseMailbox(); err != nil {
+		t.Fatal(err)
+	}
+	for _, x := range []*Box{grace, laptop} {
+		if autoPublish(t, x) || stands(t, x) != MailboxOff {
+			t.Errorf("the mailbox is %s on %s", stands(t, x), x.Home)
+		}
+	}
+	if _, err := ada.Send(mailTo("grace", "while off")); !errors.Is(err, ErrMailboxOff) {
+		t.Errorf("a send to a mailbox that is off: %v", err)
+	}
+	if _, err := grace.Send(mailTo("ada", "while off")); !errors.Is(err, ErrNoMailbox) {
+		t.Errorf("a send from a mailbox that is off: %v", err)
+	}
+	if got := receive(t, ada); len(got) != 1 || got[0].Kind != Message || got[0].Text != "mine, not fetched yet" {
+		t.Errorf("ada got %+v, want grace's message as proven", got)
+	}
+	if got := texts(receive(t, grace), Message); !slices.Equal(got, []string{"before"}) {
+		t.Errorf("grace got %q", got)
+	}
+	openMailbox(t, grace)
+	send(t, ada, "grace", "after")
+	if got := texts(receive(t, grace), Message); !slices.Equal(got, []string{"before", "after"}) {
+		t.Errorf("grace got %q", got)
+	}
+}
+
+// Another computer of somebody who has a mailbox joins it unasked, and says so.
+func TestAnotherComputerJoinsTheMailbox(t *testing.T) {
+	b, ada, grace := memPair(t)
+	laptop := b.computer("laptop", "grace")
+	if stands(t, laptop) != MailboxOn || !autoPublish(t, laptop) || autoPublish(t, laptop) {
+		t.Fatal("the laptop did not join once")
+	}
+	keys, err := laptop.Keys("grace")
+	if err != nil || len(keys) != 2 {
+		t.Fatalf("grace's keys: %+v, %v", keys, err)
+	}
+	var news []Entry
+	for _, e := range receive(t, grace) {
+		if e.Kind == NewKey {
+			news = append(news, e)
+		}
+	}
+	if len(news) != 1 {
+		t.Errorf("the first computer is told %+v, want the one key to confirm", news)
+	}
+	send(t, ada, "grace", "hello")
+	if got := texts(receive(t, grace), Message); !slices.Equal(got, []string{"hello"}) {
+		t.Errorf("the first computer got %q", got)
+	}
+}
+
+// A yes that cannot be carried out waits for the fetch that can, and is the yes of
+// the person who gave it. Switching the mailbox off takes it back.
+func TestAMailboxIsMadeOnceTheBoardIsShared(t *testing.T) {
+	b := newMemBoard(t)
+	zed, ada := b.computer("zed", "zed"), b.computer("ada", "ada")
+	for range 2 {
+		if got, err := zed.OpenMailbox(); got != MailboxWanted || err != nil {
+			t.Fatalf("on a board nothing of which was sent: %v, %v", got, err)
+		}
+		if b.hub.writes != 0 {
+			t.Fatal("something of a private board was sent")
+		}
+	}
+	publish(t, ada)
+	other := *zed
+	other.Me = []string{"bob"}
+	if autoPublish(t, &other) || stands(t, &other) != NoMailbox {
+		t.Error("zed's yes made a mailbox for bob")
+	}
+	if !autoPublish(t, zed) || stands(t, zed) != MailboxOn || zed.wanted() {
+		t.Errorf("after the first fetch of a shared board the mailbox is %s", stands(t, zed))
+	}
+
+	bob := b.computer("bob", "bob")
+	if err := bob.want(); err != nil {
+		t.Fatal(err)
+	}
+	if err := bob.CloseMailbox(); err != nil || autoPublish(t, bob) || stands(t, bob) != NoMailbox {
+		t.Errorf("bob took the yes back: %v, %s", err, stands(t, bob))
+	}
+}
+
+// With the remote away the yes waits, and switching off says that nothing happened.
+func TestAMailboxOffline(t *testing.T) {
+	_, ada, _ := pair(t)
+	repo := repoOf(ada)
+	if err := repo.Fetch(); err != nil {
+		t.Fatal(err)
+	}
+	cut := gitref.Repo{Dir: repo.Dir, Remote: "nowhere", AuthorName: "ada", AuthorEmail: "ada@example.test"}
+	off := *ada
+	off.Repo = &cut
+	if err := off.CloseMailbox(); err == nil {
+		t.Error("switched off without a remote")
+	}
+	zed := off
+	zed.Me, zed.Dir, zed.Home = []string{"zed"}, t.TempDir(), t.TempDir()
+	if err := zed.CloseMailbox(); err != nil {
+		t.Errorf("there is nothing to switch off: %v", err)
+	}
+	if got, err := zed.OpenMailbox(); got != MailboxWanted || err != nil {
+		t.Errorf("a yes without a remote: %v, %v", got, err)
+	}
+	if off.wanted() || stands(t, ada) != MailboxOn {
+		t.Error("ada's mailbox changed")
+	}
+}

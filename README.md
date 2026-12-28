@@ -1268,6 +1268,7 @@ jaira projects add <path>  register a board (--scan searches two levels down)
 jaira whoami               the identity jaira acts as, and the state of this board; --set <name> chooses your name on this computer
 jaira people               who is who: each person's jaira name and the names that mean them (alias, rename), and their message keys (trust)
 jaira inbox                what was handed to you (tickets assigned or taken over, messages) and what the board asks of you; the board's i key shows it as Comms; --ack <key|id> or --all clears it
+jaira mailbox [on|off]     create your mailbox on this board, or switch it off: with one, others can write to you and you to them
 jaira msg <person|id> <text>  an encrypted, signed message to a person, or to the assignee of a ticket (needs the remote)
 jaira messages [<word>...]  search this computer's copy of your messages; --with <person>, --rm <key>
 jaira handover <id> <person> [--message <text>]  hand a ticket and its branch to a person, with an optional note; the branch is pushed first, so a failed push changes nothing
@@ -1312,7 +1313,7 @@ g G       first / last    m       move ticket      ?   help
 v         compact view    x       archive          r   reload
 z         hide empty lanes        q   quit
 u         only some people's tickets (space ticks, enter applies)
-i         Comms: what was handed to you and the chat with everybody active in the repository, counted in the head until the selection is on them (enter opens it or unfolds a section, x deletes it or acknowledges a chat message, ↑ ↓ move)
+i         Comms: what was handed to you and the chat with everybody who has a mailbox (o creates yours), counted in the head until the selection is on them (enter opens it or unfolds a section, x deletes it or acknowledges a chat message, ↑ ↓ move)
 M         only some milestones' tickets (space ticks, enter applies)
 l         every ticket linked to the selected one (l or esc closes it)
 L         Milestone Roadmap: bubbles filled by done/total, arrows for what comes after what

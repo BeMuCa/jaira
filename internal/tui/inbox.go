@@ -14,6 +14,7 @@ import (
 	"github.com/BeMuCa/jaira/core/gitrepo"
 	"github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/inbox"
+	"github.com/BeMuCa/jaira/core/people"
 	"github.com/BeMuCa/jaira/core/refsync"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
@@ -87,10 +88,13 @@ type chatSentMsg struct {
 	err  error
 }
 
-// chatAuthorsMsg is who committed lately to the repository of the board at root.
-type chatAuthorsMsg struct {
-	root    string
-	authors []gitrepo.Author
+// mailboxMsg is the end of creating the reader's mailbox on the board at root, with
+// the people list as it is then.
+type mailboxMsg struct {
+	root   string
+	people *people.List
+	stands inbox.Mailbox
+	err    error
 }
 
 // loadInbox reads what waits for this person: the recorded entries and the ones
@@ -359,9 +363,8 @@ func (m *Model) commsCounters(notifications, chat, sep string) string {
 // openComms opens Comms over the board on the Notification tab, every section
 // folded up, with the selection on the first entry not seen yet, which reads
 // that one, or else on the first heading, which reads none. Opening it acks nothing: an
-// entry is acked only by x on it. The command it returns reads who committed
-// lately, for the Chat tab: the git history of a big repository takes a while.
-func (m *Model) openComms() tea.Cmd {
+// entry is acked only by x on it.
+func (m *Model) openComms() {
 	m.returnTo = m.mode
 	m.mode = modeComms
 	m.commsTab = commsNotification
@@ -371,20 +374,53 @@ func (m *Model) openComms() tea.Cmd {
 	m.commsIdx, m.commsGone = max(0, slices.IndexFunc(m.noteRows, func(r noteRow) bool { return r.all == nil })), ""
 	m.loadChat()
 	m.readShown()
-	root := m.store.Root
-	return func() tea.Msg { return chatAuthorsMsg{root: root, authors: identity.RecentAuthors(root)} }
 }
 
-// chatAuthorsRead is the recent authors coming in: they join the people of an
-// open Chat tab.
-func (m *Model) chatAuthorsRead(msg chatAuthorsMsg) {
-	if msg.root != m.store.Root {
-		return
+// openMailbox is o in the Chat tab of a reader without a mailbox: it creates one, or
+// switches on the one that is off. It needs the remote, so it runs off the key and
+// reports back with mailboxMsg.
+func (m *Model) openMailbox() tea.Cmd {
+	box := m.refSync.Mail()
+	if box == nil {
+		m.chatStatus = "no mailbox created: it travels on a git ref, and this board has no repository"
+		return nil
 	}
-	m.chatAuthors = msg.authors
-	if m.mode == modeComms && m.commsTab == commsChat {
-		m.refreshChat()
-		m.readShown()
+	if m.mailboxBusy {
+		return nil
+	}
+	m.mailboxBusy, m.chatStatus = true, "creating your mailbox..."
+	root := m.store.Root
+	return func() tea.Msg {
+		stands, err := box.OpenMailbox()
+		l, lerr := people.Load(box.Repo)
+		return mailboxMsg{root: root, people: l, stands: stands, err: cmp.Or(err, lerr)}
+	}
+}
+
+// mailboxOpened is the answer coming back, with a people list that has the reader now,
+// and maybe others who came with the same fetch.
+func (m *Model) mailboxOpened(msg mailboxMsg) {
+	m.mailboxBusy = false
+	if msg.root != m.store.Root {
+		return // the other board says how it stands once it is open again
+	}
+	if msg.people != nil {
+		boardPeople.Store(msg.people)
+		if m.mode == modeComms && m.commsTab == commsChat {
+			m.refreshChat()
+			m.readShown()
+		}
+	}
+	switch {
+	case msg.err != nil:
+		m.chatStatus = "no mailbox created: " + inbox.Clean(msg.err.Error())
+	case msg.stands == inbox.MailboxOn:
+		m.chatStatus = "your mailbox is on"
+	default:
+		m.chatStatus = "no mailbox yet: the first fetch that can creates it"
+	}
+	if m.mode != modeComms || m.commsTab != commsChat {
+		m.flash(m.chatStatus)
 	}
 }
 
@@ -397,7 +433,7 @@ func (m *Model) chatAuthorsRead(msg chatAuthorsMsg) {
 // conversation, from the conversation into writing, and from writing it sends.
 // esc goes one step out the same way, and from the people closes Comms. m in a
 // conversation opens what the selected message points at with @, and x
-// acknowledges that message.
+// acknowledges that message. o creates the mailbox of a reader who has none.
 func (m *Model) keyComms(k tea.KeyPressMsg) tea.Cmd {
 	// What was on screen when the key came has been seen, whatever way the reader
 	// came to it, and so has what the key brings there.
@@ -456,6 +492,10 @@ func (m *Model) keyComms(k tea.KeyPressMsg) tea.Cmd {
 	case "m":
 		if chat && m.chatFocus == chatConversation {
 			m.openMention()
+		}
+	case "o":
+		if chat && m.chatFocus == chatPeople && m.mailbox != inbox.MailboxOn {
+			return m.openMailbox()
 		}
 	}
 	return nil
@@ -816,8 +856,8 @@ func (m *Model) chatPartner() string {
 }
 
 // loadChatPeople reads who the reader can chat with: everybody they have
-// messages with, then everybody else active here (identity.Active), each group by
-// name, and whoever a waiting message is from (addWaiting). A person is there once, whichever of their names on the people list the
+// messages with, then, with a mailbox of their own, everybody else who has one
+// (inbox.HasMailbox), each group by name, and whoever a waiting message is from (addWaiting). A person is there once, whichever of their names on the people list the
 // messages are under, and the reader is not. Nothing but that list joins two
 // names: the other side reads its inboxes by it, and an answer to a name it does
 // not have would be lost. The cursor stays on its person, who stays in the list
@@ -864,20 +904,29 @@ func (m *Model) loadChatPeople() {
 	for partner := range chats {
 		add(partner)
 	}
-	// A name the people list does not know under an email of the reader is the
-	// reader, on another computer; a listed one is who the list says, whichever
-	// email a shared computer commits with.
-	others := slices.DeleteFunc(slices.Clone(m.chatAuthors), func(a gitrepo.Author) bool { return m.isMe(a.Email) && listed.Find(a.Name) == nil })
+	m.mailbox = inbox.NoMailbox
 	if box != nil {
-		for _, name := range identity.Active(m.allTickets, others, listed) {
-			partner := inbox.Slug(name)
-			names[partner] = name
-			add(partner)
+		m.mailbox = box.Mailbox(listed)
+	}
+	if m.mailbox == inbox.MailboxOn {
+		for _, p := range listed.Sorted() {
+			if inbox.HasMailbox(&p) {
+				add(inbox.Slug(p.Name))
+			}
 		}
 	}
 	for _, partner := range m.addWaiting(chats) {
 		if !slices.Contains(partners, partner) {
 			partners = append(partners, partner)
+		}
+	}
+	for partner, lines := range chats { // who the people list does not have
+		if names[partner] == "" && len(lines) > 0 {
+			l := lines[len(lines)-1]
+			names[partner] = l.From
+			if l.Out {
+				names[partner] = l.To
+			}
 		}
 	}
 	if name, ok := m.chatNames[current]; ok && names[current] == "" {
@@ -1143,7 +1192,7 @@ func (m *Model) commsDetail(e inbox.Entry, width int) string {
 }
 
 // chatName is the name a chat partner is shown by: the one the people list has
-// now, else their tickets and commits, else the slug without the hash inbox.Slug
+// now, else their newest message, else the slug without the hash inbox.Slug
 // adds.
 func (m *Model) chatName(partner string) string {
 	if p := inbox.BySlug(boardPeople.Load(), partner); p != nil {
@@ -1165,7 +1214,20 @@ func (m *Model) chatHints() []string {
 	case m.chatFocus == chatConversation:
 		return []string{"enter write", "x acknowledge", "m open @ mention", "↑ ↓ message", "esc back"}
 	}
-	return []string{"enter open", "↑ ↓ move", "N C or shift+← → tabs", "esc close"}
+	hints := []string{"enter open", "↑ ↓ move", "N C or shift+← → tabs", "esc close"}
+	if m.mailbox == inbox.MailboxOn {
+		return hints
+	}
+	if len(m.chatPartners) == 0 {
+		hints = hints[2:]
+	}
+	switch m.mailbox {
+	case inbox.MailboxWanted:
+		return hints
+	case inbox.MailboxOff:
+		return append([]string{"o switch my mailbox on"}, hints...)
+	}
+	return append([]string{"o create my mailbox"}, hints...)
 }
 
 // chatComposer is the two lines under the conversation, as wide as it: the word
@@ -1173,7 +1235,11 @@ func (m *Model) chatHints() []string {
 // being written, with its end in view.
 func (m *Model) chatComposer() string {
 	w := m.chatWidth()
-	status := styMeta.Render(truncate(cmp.Or(m.chatStatus, m.messageFacts()), w)) + "\n"
+	off := ""
+	if m.mailbox == inbox.MailboxOff && m.chatFocus == chatPeople && len(m.chatPartners) > 0 {
+		off = "your mailbox is off, nobody can write to you: o switches it on"
+	}
+	status := styMeta.Render(truncate(cmp.Or(m.chatStatus, m.messageFacts(), off), w)) + "\n"
 	if m.chatFocus != chatTyping {
 		return status
 	}
@@ -1339,6 +1405,25 @@ func (m *Model) chatWindow(rows int) (msgs [][]string, from, to int) {
 	return msgs, from, to
 }
 
+// mailboxText is what the Chat tab says while it has nobody to list, a paragraph
+// each: what a mailbox is and the key that creates it, for a reader who has none.
+func (m *Model) mailboxText() []string {
+	var first string
+	switch m.mailbox {
+	case inbox.MailboxOn:
+		return []string{"Nobody else has a mailbox on this board yet. Each person creates their own, in their Chat tab or with 'jaira mailbox on'."}
+	case inbox.MailboxWanted:
+		return []string{inbox.MailboxLater}
+	case inbox.MailboxOff:
+		first = "Your mailbox on this board is off. Press o to switch it on again."
+	default:
+		first = "You have no mailbox on this board. Press o to create it."
+	}
+	return []string{first, inbox.MailboxUse,
+		"Messages are encrypted: only you and the person you write to can read them. This computer's public key goes next to your name on the board's people list, for all to see.",
+		"Notifications work without a mailbox. 'jaira mailbox off' switches it off."}
+}
+
 // renderChat is the Chat tab: the people on the left, each with the number of
 // unread messages from them and dimmed when there are no messages with them, and
 // on the right of a line the conversation with the one under the cursor, oldest
@@ -1347,7 +1432,12 @@ func (m *Model) chatWindow(rows int) (msgs [][]string, from, to int) {
 // the reader moves.
 func (m *Model) renderChat(rows int) string {
 	if len(m.chatPartners) == 0 {
-		return styMeta.Render("Nobody else is active in this repository yet.") + strings.Repeat("\n", rows)
+		var text []string
+		for _, p := range m.mailboxText() {
+			text = append(text, wrap(p, min(m.commsInner(), 80), 0))
+		}
+		pane := clipHeight(strings.Join(text, "\n\n"), rows)
+		return pane + strings.Repeat("\n", rows-lipgloss.Height(pane)+1)
 	}
 	start, end := fitWindow(m.chatIdx, rowCosts(len(m.chatPartners)), rows)
 	people := make([]string, 0, end-start)

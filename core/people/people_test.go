@@ -376,3 +376,42 @@ func TestANameThatLooksLikeAnotherIsRefused(t *testing.T) {
 		}
 	}
 }
+
+// Two lines that turn out to be one person: the mailbox is off only when neither line
+// with keys had it on, and the token never stands there twice.
+func TestTheMailboxOfJoinedLines(t *testing.T) {
+	for _, c := range []struct {
+		a, b string
+		off  bool
+	}{
+		{"jaira-key-1", "jaira-key-2", false},
+		{"jaira-key-1, mailbox=off", "jaira-key-2", false},
+		{"jaira-key-1", "jaira-key-2, mailbox=off", false},
+		{"jaira-key-1, mailbox=off", "jaira-key-2, mailbox=off", true},
+		{"jaira-key-1, mailbox=off", "", true},
+		{"", "jaira-key-2, mailbox=off", true},
+	} {
+		l := Parse([]byte("ada: id=a, " + c.a + "\nlaptop: " + c.b + "\n"))
+		other := *l.Find("laptop")
+		p := l.join(l.Find("ada"), &other)
+		if n := strings.Count(string(l.Bytes()), mailboxOff); p.MailboxOff() != c.off || n > 1 {
+			t.Errorf("%q with %q: off %v, want %v:\n%s", c.a, c.b, p.MailboxOff(), c.off, l.Bytes())
+		}
+	}
+}
+
+func TestSetMailbox(t *testing.T) {
+	l := Parse([]byte("ada: laptop, jaira-key-1\nbob:\n"))
+	for _, c := range []struct {
+		who         string
+		on, changed bool
+	}{{"laptop", true, false}, {"laptop", false, true}, {"ada", false, false}, {"ada", true, true}, {"bob", false, false}, {"eve", false, false}} {
+		if got := l.SetMailbox(c.who, c.on); got != c.changed {
+			t.Errorf("%s on=%v: changed %v, want %v", c.who, c.on, got, c.changed)
+		}
+	}
+	l.SetMailbox("ada", false)
+	if p := Parse(l.Bytes()).Find("ada"); !p.MailboxOff() || len(p.Keys) != 1 || len(p.Aliases) != 1 {
+		t.Errorf("read back: %+v", p)
+	}
+}

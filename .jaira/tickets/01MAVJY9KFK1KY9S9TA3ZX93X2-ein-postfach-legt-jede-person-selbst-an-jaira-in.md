@@ -1,0 +1,76 @@
+---
+id: 01MAVJY9KFK1KY9S9TA3ZX93X2
+title: "Ein Postfach legt jede Person selbst an: jaira init fragt danach, der Chat-Tab bietet es an"
+status: critique
+ready: true
+creator: Berk
+assignee: Berk
+goal: "Schreiben kann man nur Personen, die auf diesem Board selbst ein Postfach angelegt haben; wer keins hat, sieht im Chat-Tab, was es ist, und legt es dort an."
+context: |-
+  Seit 0.7.3 listet der Chat jeden, der in den letzten 30 Tagen zugewiesen, angelegt oder committet hat, auch Leute, die jaira nie benutzt haben oder doppelt vorkommen.
+  Wunsch von Berk am 27.12.2026: jede Person legt ihr Postfach mit ihrem jaira selbst an, nicht erst ein Commit. Allein an einem Projekt braucht man keinen Chat, deshalb wird gefragt statt automatisch angelegt.
+  SA3BER (Verschluesselung) legt je Rechner einen Schluessel an und traegt ihn beim ersten Start selbst in die Personenliste ein; ohne Schluessel des Empfaengers wird nicht gesendet. Dieser Eintrag ist praktisch das Postfach: hier wird aus dem automatischen Eintrag eine Entscheidung der Person.
+  Wer ein Repo mit Board klont, fuehrt kein jaira init aus; fuer diese Personen ist der Chat-Tab der Weg.
+definition-of-done: "jaira init fragt im Terminal, ob ein Postfach angelegt werden soll, mit einem Satz, wofuer es gut ist (mehrere Personen oder mehrere PCs), und der Antwort 'spaeter'; ohne Terminal, mit --json und bei Agenten wird nie gefragt und nichts angelegt; Test"
+tags:
+  - tui
+blocked-by:
+  - 01MAS4JM1N0HVYHB4WJKSA3BER
+related: []
+follows: 01MASMA07SK7MJ3G0NR74PGXHM
+commits: []
+created-at: 2026-12-27T11:07:30Z
+updated-at: 2026-12-28T00:15:09Z
+updated-by: Berk
+claimed-by: ZX93X2-worker
+claimed-at: 2026-12-27T23:48:38Z
+executed-by: opus-5-6 medium
+outcome-what: "A mailbox is created by its person: 'jaira init' asks at a terminal, the Chat tab (i, then C) explains it and o creates it, 'jaira mailbox on|off' does both. A fetch, 'jaira inbox' and 'jaira msg' no longer put a message key on the people list by themselves; only another computer of somebody with a mailbox still joins. The chat lists people with a mailbox and people there are messages with. 'jaira msg' to somebody without one, or with it off, says so and sends nothing."
+outcome-why: "The chat listed everybody who was active in 30 days, also people who never used jaira, and the key was published without asking. Alone on a project nobody needs a chat."
+outcome-resolves: "All items but the one a person sees. Class: every path that wrote the key unasked (board start, inbox, msg, worker commands) goes through Box.PublishKey, which asks for a mailbox first. Checked: concurrency (the off switch is read again on the newest list inside the leased write), error paths (offline and unshared boards keep the yes, a refusal drops it and is told), input (joined lines, token twice, two people in one clone), permissions (a key a stranger puts on a line can make that person's computer add its public key too; it is told)."
+---
+
+# Ein Postfach legt jede Person selbst an: jaira init fragt danach, der Chat-Tab bietet es an
+
+## Definition of Done
+
+- [x] jaira init fragt im Terminal, ob ein Postfach angelegt werden soll, mit einem Satz, wofuer es gut ist (mehrere Personen oder mehrere PCs), und der Antwort 'spaeter'; ohne Terminal, mit --json und bei Agenten wird nie gefragt und nichts angelegt; Test
+  proof: internal/cli/mailbox.go offerMailbox; TestInitOffersAMailbox, TestNobodyElseIsOfferedAMailbox
+- [x] Ohne Postfach zeigt i > C statt der Personen eine Erklaerung, was ein Postfach ist und was man damit kann, und eine Taste, die es anlegt; Test
+  proof: internal/tui/inbox.go mailboxText, openMailbox; TestTheChatTabOffersAMailbox
+- [x] Der Chat listet nur Personen mit Postfach und solche, mit denen es schon Nachrichten gibt; jaira msg an jemanden ohne Postfach sagt das und sendet nicht; Test
+  proof: internal/tui/inbox.go loadChatPeople, core/inbox/box.go Send; TestTheChatListsWhoHasAMailboxOnce, TestMsgToAPersonWithoutAKeyIsRefused, TestMailboxOnAndOff
+- [x] Notifications (Zuweisungen, Fragen, Abnahmen) funktionieren auch ohne Postfach; Test
+  proof: TestNotificationsNeedNoMailbox, TestAnAssignmentArrivesWithoutAMailbox
+- [x] Ein Befehl legt das Postfach an und schaltet es wieder ab, auch fuer Agenten auf Anweisung der Person; Test
+  proof: internal/cli/mailbox.go newMailboxCmd; TestMailboxOnAndOff, TestAMailboxSwitchedOffLosesNoMessage
+- [x] Wer den Chat schon benutzt, verliert beim Aktualisieren keine Nachricht; Test
+  proof: TestAnOldKeyIsAMailbox, TestAMailboxSwitchedOffLosesNoMessage; by hand from a built v0.8.1: the unread message was there after the update
+- [x] Release-Notiz in core/release/notes/<HANDLE>.md
+  proof: core/release/notes/ZX93X2.md
+- [ ] seen by a person: i, then C on a board without a mailbox (the explanation, the key o), and the question of jaira init in a terminal
+- [x] Ein zweiter Rechner derselben Person wird nicht gefragt und bekommt seinen Schluessel wie bisher; abgeschaltet bleibt abgeschaltet, auf jedem Rechner; Test
+  proof: core/inbox/mailbox.go PublishKey, core/people/people.go MailboxOff; TestAnotherComputerJoinsTheMailbox, TestAMailboxSwitchedOffLosesNoMessage
+
+## Options
+
+- [ ] brainstorm
+- [ ] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+## Progress
+- **2026-12-27 22:58 · Berk** — Berk 2026-12-27: bauen. SA3BER ist fertig und in 0.8.0. Startet nach CN3SY9/BKHK32/JAS3WT auf deren Branch feat/cn3sy9, weil beide internal/tui/inbox.go aendern. Der Schluessel auf der Personenliste ist das Postfach: heute traegt ihn das Board beim Start selbst ein (SA3BER), kuenftig erst nach dem Ja der Person. Wer schon einen Schluessel hat, hat schon ein Postfach und wird nicht gefragt.
+- **2026-12-27 22:59 · Berk** — answer: Soll ich CN3SY9, BKHK32 und JAS3WT (eigener Entwurf pro Person) jetzt zusammen von einem Agenten bauen lassen, bis zur Human-Lane? -> also ja bauen
+- **2026-12-27 23:50 · Berk** — decisions taken before the plan (nobody asked, all from the code and the start prompt; disagree at review):
+1. The mailbox belongs to the person, not to the computer: it is on when their line of the people list has a message key and is not switched off. A second computer of the same person is therefore not asked: it adds its own key as in 0.8.0, the first computer names that key in the inbox, and 'jaira people trust' confirms it as before. No message is lost: until then they are readable on the first computer.
+2. Off keeps the keys on the list and adds the token 'mailbox=off' to the line. Taking the keys off would make every message the person sent and nobody fetched yet look forged, since the recipient checks the signature with the key on the list, and an old 0.8.0 on another computer would switch it on again by itself. 0.7.2 and later keep unknown tokens.
+3. A yes that cannot be carried out now (no remote yet, offline, a board nothing of which was ever sent) is remembered in this clone and done with the next fetch.
+4. Writing needs a mailbox of one's own too: the recipient checks the signature with it. Without one nothing is sent.
+5. While off, messages that arrived stay readable in the chat; the explanation takes the place of the people where there are no messages.
+6. The commands between one's own computers (jaira worker listen, --on) use the same key, so they ask for the mailbox instead of publishing the key.
+- **2026-12-28 00:08 · Berk** — checked by hand with a built v0.8.1 beside this build: 0.8.1 keeps the token mailbox=off, still sends to a mailbox that is off (the message arrives and can be read, the help says so), and its own key joining the line does not switch the mailbox on. The Chat tab no longer reads the git history: who only commits is not listed. The names of people who are not on the list come from their messages now.
+- **2026-12-28 00:14 · Berk** — waiting: go test internal/cli, refsync, remote (own background run) since 01:14
+- **2026-12-28 00:15 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)

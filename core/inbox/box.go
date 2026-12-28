@@ -67,9 +67,11 @@ var (
 	// ErrBusy means the send lost every round to somebody else's. Nothing of it
 	// arrived.
 	ErrBusy = errors.New("the inbox kept changing on the remote while this message was sent")
-	// ErrNoKey means the recipient has published no key, so nobody could read
-	// the message but its sender.
-	ErrNoKey = errors.New("has no message key yet")
+	// ErrNoKey means the recipient has no mailbox: with no key of theirs nobody
+	// could read the message but its sender.
+	ErrNoKey = errors.New("has no mailbox on this board yet")
+	// ErrMailboxOff means the recipient switched their mailbox off.
+	ErrMailboxOff = errors.New("has switched their mailbox off")
 	// ErrUnconfirmed means every key of the recipient is one nobody confirmed.
 	ErrUnconfirmed = errors.New("has only keys you have not confirmed")
 	// ErrFull means too many messages wait in the recipient's inbox.
@@ -79,7 +81,7 @@ var (
 // Sent is what a send did.
 type Sent struct {
 	Key string
-	// Published says this computer's key went onto the people list on the way.
+	// Published says this computer's key joined the user's mailbox on the way.
 	Published bool
 	// Unconfirmed are the fingerprints of recipient keys the message was not
 	// encrypted to.
@@ -119,6 +121,9 @@ func (b *Box) Send(m Mail) (Sent, error) {
 		if err != nil {
 			return done, err
 		}
+		if p := l.Find(m.To); p != nil && p.MailboxOff() {
+			return done, fmt.Errorf("%s %w", m.To, ErrMailboxOff)
+		}
 		theirs, fresh := r.keys(m.To)
 		done.Unconfirmed = nil
 		for _, k := range fresh {
@@ -130,7 +135,11 @@ func (b *Box) Send(m Mail) (Sent, error) {
 			}
 			return done, fmt.Errorf("%s %w", m.To, ErrNoKey)
 		}
-		wrote, err := b.publishKey(l)
+		open := b.wanted()
+		if !open && !HasMailbox(l.Find(b.me())) {
+			return done, ErrNoMailbox
+		}
+		wrote, err := b.publishKey(l, open)
 		done.Published = done.Published || wrote
 		if err != nil {
 			return done, err
@@ -511,8 +520,8 @@ func TrustCommand(name, fingerprint string) string {
 
 func quote(name string) string { return "'" + strings.ReplaceAll(Clean(name), "'", `'\''`) + "'" }
 
-// KeyPublished is what a person is told when jaira put this computer's key on
-// the people list, which it does unasked.
+// KeyPublished is what a person is told when a fetch put this computer's key on
+// the people list: their mailbox is one of another computer, or was asked for before.
 const KeyPublished = "this computer's message key is on the people list now, so others can write to you ('jaira msg')"
 
 func newKeyText(name, who string, k Key, mine bool) string {

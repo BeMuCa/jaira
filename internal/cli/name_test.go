@@ -87,9 +87,9 @@ func TestTheNameIsAskedOncePerComputerAndHoldsEverywhere(t *testing.T) {
 	home, hers := os.Getenv("JAIRA_HOME"), t.TempDir()
 	onComputer(t, hers)
 	typed(t, grace, "", "people", "alias", "grace", "gh")
-	typed(t, grace, "", "inbox") // puts her key on the list
+	typed(t, grace, "", "mailbox", "on")
 	onComputer(t, home)
-	typed(t, ada, "", "fetch")
+	typed(t, ada, "", "mailbox", "on")
 	if out, err := runAndSend(t, ada, "msg", "grace", "hello"); err != nil {
 		t.Fatalf("msg: %v\n%s", err, out)
 	}
@@ -250,7 +250,7 @@ func TestASecondComputerJoinsOnAYes(t *testing.T) {
 			if got := peopleOn(t, grace); !strings.Contains(got, "id="+first) || !strings.Contains(got, "id="+coreidentity.UserID()) || strings.Count(got, "Jane:") != 1 {
 				t.Fatalf("people list:\n%s", got)
 			}
-			if out := typed(t, grace, "n\n", "init"); strings.Contains(out, "?") {
+			if out := typed(t, grace, "n\n", "init"); strings.Contains(strings.ReplaceAll(out, mailboxAsked, ""), "?") {
 				t.Fatalf("asked again:\n%s", out)
 			}
 		})
@@ -275,7 +275,7 @@ func TestANameOfSomebodyElseGivesAnotherOneHere(t *testing.T) {
 	if coreidentity.MachineName() != "Alex" || coreidentity.IsMe(grace, "Alex") || coreidentity.IsMe(grace, "vscode") {
 		t.Fatalf("computer: %q, aliases %v", coreidentity.MachineName(), coreidentity.Aliases(grace))
 	}
-	if out := typed(t, grace, "y\n", "init"); strings.Contains(out, "?") {
+	if out := typed(t, grace, "y\n", "init"); strings.Contains(strings.ReplaceAll(out, mailboxAsked, ""), "?") {
 		t.Fatalf("asked again:\n%s", out)
 	}
 	typed(t, ada, "", "fetch")
@@ -310,7 +310,7 @@ func TestAnEntryWithoutAnIDIsAdopted(t *testing.T) {
 				t.Fatalf("no answer was not asked again:\n%s", out)
 			}
 			wantCurrent(t, ada, want)
-			if out := typed(t, ada, "y\n", "init"); strings.Contains(out, "?") {
+			if out := typed(t, ada, "y\n", "init"); strings.Contains(strings.ReplaceAll(out, mailboxAsked, ""), "?") {
 				t.Fatalf("asked again:\n%s", out)
 			}
 			if !coreidentity.IsMe(ada, "Berk") || !coreidentity.IsMe(ada, "ada") {
@@ -361,7 +361,7 @@ func TestSettingTheNameNeedsNoRemote(t *testing.T) {
 	if got.Identity != "Ada Lovelace" || got.Published || got.Pending == "" {
 		t.Fatalf("%+v", got)
 	}
-	if out := typed(t, ada, "", "init"); strings.Contains(out, "?") {
+	if out := typed(t, ada, "", "init"); strings.Contains(strings.ReplaceAll(out, mailboxAsked, ""), "?") {
 		t.Fatalf("asked offline:\n%s", out)
 	}
 	if !coreidentity.IsMe(ada, "ada") {

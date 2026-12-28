@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -64,8 +63,12 @@ func remoteNode() (*remote.Node, error) {
 		_ = refs.Repo.Fetch() // a clone nobody has opened yet; without one the key says why
 	}
 	publishedKey(refs.PublishKey())
-	if _, err := node.Peers(); errors.Is(err, fs.ErrNotExist) {
-		return nil, fail(ExitError, "no_key", "this computer has no message key on the people list yet. That needs a remote it may push to, and a board with a ticket on it that was sent there")
+	keys, err := node.Box.Keys(shownName(identity()))
+	if err != nil {
+		return nil, err
+	}
+	if !slices.ContainsFunc(keys, func(k inbox.PersonKey) bool { return k.Here }) {
+		return nil, fail(ExitError, "no_key", "this computer's message key is not on the people list, and your computers know each other by it. 'jaira mailbox on' puts it there; an agent asks the person first. It needs a remote it may push to, and a board with a ticket on it that was sent there")
 	}
 	return node, nil
 }

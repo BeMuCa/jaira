@@ -170,7 +170,7 @@ func (r *rig) computer(name, me, home string) *Node {
 	c := &clone{hub: r.hub, mine: map[string]string{}}
 	must(r.t, c.Fetch())
 	b := &inbox.Box{Repo: c, Home: home, Dir: dir, Me: []string{me}, Now: func() time.Time { return r.now }}
-	_, err := b.PublishKey()
+	_, err := b.OpenMailbox()
 	must(r.t, err)
 	return &Node{Box: b, Repo: c}
 }

@@ -38,7 +38,9 @@ func twoWriters(t *testing.T) (ada, grace side) {
 	sent(t, onHome(t, ada), "makes the board a shared one")
 	for _, s := range []side{ada, grace, ada} {
 		mailIn(t, s)
-		s.syncer.PublishKey()
+		if _, err := s.syncer.Mail().OpenMailbox(); err != nil {
+			t.Fatal(err)
+		}
 	}
 	es := entriesOf(t, onHome(t, grace))
 	if len(es) != 1 || es[0].Kind != inbox.FirstKey {
@@ -127,6 +129,9 @@ func TestAKeyThatCouldNotBePublishedOfflineIsTriedAgain(t *testing.T) {
 	if err := ada.syncer.Repo.Fetch(); !errors.Is(err, gitref.ErrOffline) && !errors.Is(err, gitref.ErrNoRepo) {
 		t.Fatalf("fetch from a remote that is gone: %v", err)
 	}
+	if got, err := ada.syncer.Mail().OpenMailbox(); got != inbox.MailboxWanted || err != nil {
+		t.Errorf("a mailbox with no remote: %v, %v", got, err)
+	}
 	if ada.syncer.PublishKey() {
 		t.Error("a key was published with no remote")
 	}
@@ -138,5 +143,22 @@ func TestAKeyThatCouldNotBePublishedOfflineIsTriedAgain(t *testing.T) {
 	}
 	if ada.syncer.PublishKey() {
 		t.Error("the key was published twice")
+	}
+}
+
+// Who has no mailbox still gets everything a fetch records, and the fetch makes none.
+func TestAnAssignmentArrivesWithoutAMailbox(t *testing.T) {
+	ada, grace, _ := twoSides(t)
+	ada.syncer.Me, grace.syncer.Me = []string{"ada"}, []string{"grace"}
+	grace.syncer.IsMine = me("grace")
+	id := sent(t, onHome(t, ada), "Rate limit the login")
+	mailIn(t, grace)
+	assign(t, onHome(t, ada), id, "grace")
+	got := mailIn(t, grace)
+	if len(got) != 1 || got[0].Kind != inbox.Assigned || got[0].ID != id {
+		t.Errorf("entries %+v, want the assignment", got)
+	}
+	if grace.syncer.PublishKey() {
+		t.Error("the fetch made a mailbox")
 	}
 }

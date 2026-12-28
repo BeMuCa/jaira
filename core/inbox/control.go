@@ -22,7 +22,7 @@ func (k Key) ID() string { return strings.ReplaceAll(k.Fingerprint(), "-", "") }
 
 // MyKeys are the keys of this user's computers that count here: this computer's own
 // one, and those the user confirmed. fs.ErrNotExist means this computer has none
-// yet; see PublishKey.
+// yet; see OpenMailbox.
 func (b *Box) MyKeys() (own Key, others []Key, err error) {
 	m, err := loadMachine(b.Home)
 	if err != nil {

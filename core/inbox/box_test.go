@@ -27,7 +27,7 @@ func publish(t *testing.T, x *Box) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := x.publishKey(l); err != nil {
+	if _, err := x.publishKey(l, true); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -1651,6 +1651,9 @@ func TestASendThatLosesARaceIsMadeAgain(t *testing.T) {
 func TestTheKeyIsPublishedOnceWhereRefsAreShared(t *testing.T) {
 	b := newBoard(t)
 	ada, grace := b.computer("ada", "ada"), b.computer("grace", "grace")
+	if got, err := ada.OpenMailbox(); got != MailboxWanted || err != nil {
+		t.Fatalf("on a board without refs: %v, %v; want it for later", got, err)
+	}
 	if did, err := ada.PublishKey(); did || err != nil {
 		t.Fatalf("on a board without refs: %v, %v; want nothing done", did, err)
 	}
@@ -1966,7 +1969,10 @@ func TestAPushTheServerRefusesIsNoRace(t *testing.T) {
 	}
 	zed := b.computer("zed", "zed")
 	fetch(t, zed)
-	if _, err := zed.PublishKey(); !errors.Is(err, gitref.ErrRefused) {
-		t.Errorf("the key says %v", err)
+	if got, err := zed.OpenMailbox(); got != NoMailbox || !errors.Is(err, gitref.ErrRefused) {
+		t.Errorf("the mailbox says %v, %v", got, err)
+	}
+	if zed.wanted() {
+		t.Error("what the remote refused is tried again with every fetch")
 	}
 }
