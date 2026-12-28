@@ -92,6 +92,31 @@ func TestWebAcceptFindsCommitsOnTheRemote(t *testing.T) {
 	}
 }
 
+// Whether the press fetches is read off the ticket the move is judged on: a
+// file older than its ref may name the target lane already, and then pushed
+// code nobody hunted would pass on the branches fetched last.
+func TestWebFetchReadsTheTicketTheMoveJudges(t *testing.T) {
+	for _, stale := range []string{"signoff", "backlog"} {
+		t.Run("file says "+stale, func(t *testing.T) {
+			d := newDecidable(t, "behind", "in-progress", "ada", false)
+			if out, err := runCLI(t, d.ada, "lanes", "add", "testing"); err != nil {
+				t.Fatalf("%v\n%s", err, out)
+			}
+			server := d.server()
+			commitFile(t, server, "package x\n", "feat("+d.h+"): work")
+			gitRun(t, server, "push", "--quiet", "origin", "HEAD:refs/heads/story")
+			old := regexp.MustCompile(`(?m)^status: .*$`).ReplaceAll(d.old, []byte("status: "+stale))
+			if err := os.WriteFile(d.path, old, 0o644); err != nil {
+				t.Fatal(err)
+			}
+			ans := d.b.want(409, "POST", "/"+d.id+"/move", `{"to":"signoff","from":"in-progress","shown":"","version":`+quote(d.shown()["version"].(string))+`}`)
+			if said := fmt.Sprint(ans["refused"]); !strings.Contains(said, "needs_bughunt") {
+				t.Error(said)
+			}
+		})
+	}
+}
+
 // The list read off the remote branches: no snapshot commit, no commit scoped
 // to other tickets, one of a rebased patch's copies.
 func TestWebAcceptCommitListFromTheRemote(t *testing.T) {
@@ -388,6 +413,152 @@ func codeSays(vs gate.Violations, code string) string {
 	return ""
 }
 
+// A card of a ticket with no current file here is refused in the words of one
+// with a file: the panel edits it, so no pull is named.
+func TestWebRefusalsOfACardWithoutACurrentFile(t *testing.T) {
+	tk := &ticket.Ticket{ID: "01M7WWZWSDHK37DGGHJFDF0YD6", Status: "in-progress"}
+	const or = " — or, as the person deciding, pass --force"
+	said := map[string]string{
+		gate.CodeNotOwner:        "set the assignee in the panel, or " + pageForce,
+		gate.CodeNeedsReason:     "give the reason when you move it, or set waiting-on in the panel",
+		gate.CodeNeedsSignal:     "Add one in the panel, or " + pageForce,
+		gate.CodeStepNotChosen:   "tick the option in the panel under Edit body",
+		gate.CodeVerdictSendBack: pageForce,
+		gate.CodeNeedsBughunt:    pageForce,
+		gate.CodeHuntUncommitted: pageForce,
+	}
+	in := gate.Violations{
+		{Code: gate.CodeNotOwner, Message: "x belongs to eve — ask them, take it over, or override with --force"},
+		{Code: gate.CodeNeedsReason, Message: `lane "blocked" needs to know what x is waiting on: pass --reason "<what>"`},
+		{Code: gate.CodeNeedsSignal, Message: "no definition-of-done checklist to satisfy. Add one to the body, or pass --force to override deliberately"},
+		{Code: gate.CodeStepNotChosen, Message: "x. Skip to the next step, or tick the option with 'jaira dod DF0YD6 --option x'"},
+		{Code: gate.CodeVerdictSendBack, Message: "x" + or},
+		{Code: gate.CodeNeedsBughunt, Message: "x" + or},
+		{Code: gate.CodeHuntUncommitted, Message: "x" + or},
+	}
+	for _, v := range pageWords(in, &lane.Set{}, tk, pageAt{onRef: true}) {
+		if !strings.Contains(v.Message, said[v.Code]) || regexp.MustCompile(`'jaira |--(force|reason|option)`).MatchString(v.Message) {
+			t.Errorf("%s: %s", v.Code, v.Message)
+		}
+	}
+}
+
+// Every step a refusal names in the panel is taken there on a card without a
+// current file, through the request the panel sends, and the next press is no
+// longer refused for it.
+func TestWebRefusalPanelStepsWork(t *testing.T) {
+	for _, place := range []string{"ref", "behind"} {
+		t.Run(place, func(t *testing.T) {
+			d := newDecidable(t, place, "in-progress", "grace", true)
+			// edit is one request of the panel, on the version it shows.
+			edit := func(method, path, body string) {
+				t.Helper()
+				if method == "PATCH" {
+					body = `{"version":` + quote(d.shown()["version"].(string)) + `,` + body + `}`
+				} else {
+					body = `{` + body + `}`
+				}
+				d.b.want(200, method, "/"+d.id+path, body)
+			}
+			// press moves the card and returns what each refusal says, by code.
+			press := func(to string) map[string]string {
+				t.Helper()
+				now := d.shown()
+				code, ans := d.b.call("POST", "/"+d.id+"/move", `{"to":`+quote(to)+`,"from":`+quote(now["status"].(string))+`,"version":`+quote(now["version"].(string))+`}`)
+				said := map[string]string{}
+				if code == 200 {
+					return said
+				}
+				list, _ := ans["refused"].([]any)
+				if code != 409 || len(list) == 0 {
+					t.Fatalf("%s: %d %v", to, code, ans)
+				}
+				for _, v := range list {
+					m := v.(map[string]any)
+					said[m["code"].(string)] = m["message"].(string)
+					if strings.Contains(m["message"].(string), "jaira pull") {
+						t.Errorf("names a pull: %v", m["message"])
+					}
+				}
+				return said
+			}
+			// step presses, checks the words, takes the step and presses again.
+			step := func(to, code, words string, take func()) {
+				t.Helper()
+				if got := press(to)[code]; !strings.Contains(got, words) {
+					t.Fatalf("%s: want %q in %q", code, words, got)
+				}
+				take()
+				if got, still := press(to)[code]; still {
+					t.Fatalf("%s still refused: %s", code, got)
+				}
+			}
+			body := func(change func(string) string) {
+				t.Helper()
+				edit("PATCH", "", `"body":`+quote(change(d.shown()["body"].(string))))
+			}
+
+			edit("PATCH", "/dod/1", `"state":"todo"`)
+			edit("POST", "/dod", `"section":"plan","items":["a step"]`)
+			step("done", gate.CodeNotOwner, "set the assignee in the panel", func() { edit("PATCH", "", `"assignee":"ada"`) })
+			step("done", gate.CodeNeedsSignal, "Tick it in the panel", func() { edit("PATCH", "/dod/1", `"state":"done"`) })
+			body(func(b string) string {
+				return regexp.MustCompile(`(?ms)^## Definition of [Dd]one\n.*?(^## |\z)`).ReplaceAllString(b, "${1}")
+			})
+			step("done", gate.CodeNeedsSignal, "Add one in the panel", func() {
+				edit("POST", "/dod", `"items":["another"]`)
+				edit("PATCH", "/dod/1", `"state":"done"`)
+			})
+			// Last of the refusals of done: the press after it moves the card.
+			step("done", gate.CodePlanIncomplete, "tick the step in the panel", func() { edit("PATCH", "/dod/1", `"section":"plan","state":"done"`) })
+			step("blocked", gate.CodeNeedsReason, "set waiting-on in the panel", func() { edit("PATCH", "", `"waiting_on":"a key"`) })
+			step("pre-process", gate.CodeStepNotChosen, "tick the option in the panel under Edit body", func() {
+				body(func(b string) string { return strings.Replace(b, "- [ ] planning", "- [x] planning", 1) })
+			})
+			d.untouched()
+		})
+	}
+}
+
+// A blocked card on its ref takes the reason with the move, as the words say.
+func TestWebRefusedCardWithoutACurrentFileTakesTheReason(t *testing.T) {
+	d := newDecidable(t, "ref", "in-progress", "ada", false)
+	press := func(more string) (int, map[string]any) {
+		return d.b.call("POST", "/"+d.id+"/move", `{"to":"blocked","from":"in-progress","version":`+quote(d.shown()["version"].(string))+more+`}`)
+	}
+	code, ans := press("")
+	if said := fmt.Sprint(ans["refused"]); code != 409 || !strings.Contains(said, "give the reason when you move it") || strings.Contains(said, "jaira pull") {
+		t.Fatalf("%d %s", code, said)
+	}
+	if code, ans = press(`,"reason":"a key"`); code != 200 {
+		t.Fatalf("%d %v", code, ans)
+	}
+	d.untouched()
+}
+
+// What a refusal still names a pull for does need one, and works after it: a
+// ticket only on its ref that somebody else holds takes --steal, a file older
+// than the ref a plain pull.
+func TestWebRefusalPullStepsWork(t *testing.T) {
+	for place, steps := range map[string][]string{"ref": {"pull", "--steal"}, "behind": {"pull"}} {
+		t.Run(place, func(t *testing.T) {
+			d := newDecidable(t, place, "signoff", "grace", false)
+			add := []string{"dod", d.id, "--add", "another"}
+			if out, err := runAndSend(t, d.ada, add...); err == nil {
+				t.Fatalf("dod without a pull: %s", out)
+			}
+			if out, err := runAndSend(t, d.ada, "pull", d.id); (err == nil) != (place == "behind") {
+				t.Fatalf("plain pull: %v\n%s", err, out)
+			}
+			for _, args := range [][]string{append(steps, d.id), add} {
+				if out, err := runAndSend(t, d.ada, args...); err != nil {
+					t.Fatalf("%v: %v\n%s", args, err, out)
+				}
+			}
+		})
+	}
+}
+
 // Every refusal of a move says what the page can do. A new gate code needs a row.
 func TestWebRefusalsNameThePage(t *testing.T) {
 	ada, _ := twoBoards(t)
@@ -480,6 +651,9 @@ func TestWebRefusalsNameThePage(t *testing.T) {
 	}
 	// 'jaira set' records no commit on a ticket with no current file.
 	bare := pageWords(gated("in-progress", "done", ticket.Ticket{}, gate.Request{}, ""), lanes, tk, pageAt{onRef: true})
+	if msg := codeSays(bare, gate.CodeNeedsSignal); !strings.Contains(msg, "Add one in the panel") {
+		t.Error(msg)
+	}
 	if msg := codeSays(bare, gate.CodeNeedsCommits); strings.Contains(msg, "jaira") || !strings.Contains(msg, "then press again") {
 		t.Error(msg)
 	}

@@ -47,7 +47,7 @@ func pageWords(vs gate.Violations, lanes *lane.Set, t *ticket.Ticket, at pageAt)
 		case gate.CodeNotOwner:
 			swap(" — ask them", " — ask them, set the assignee in the panel, or "+pageForce)
 		case gate.CodeStepNotChosen:
-			swap(". Skip to the next step", ". Skip to the next step, or tick the option in the panel")
+			swap(". Skip to the next step", ". Skip to the next step, or tick the option in the panel under Edit body")
 		case gate.CodeNeedsReason:
 			swap(": pass --reason", ": give the reason when you move it, or set waiting-on in the panel")
 		case gate.CodeNeedsCommits:

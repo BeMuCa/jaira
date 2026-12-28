@@ -8,6 +8,8 @@ import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { createServer } from 'node:net';
+import { request } from 'node:http';
+import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import { basename, dirname, join, resolve } from 'node:path';
 import { chromium, firefox, type Browser, type Locator, type Page, type Route } from 'playwright';
 
@@ -103,6 +105,8 @@ beforeEach(async () => {
   await page.mouse.up(); // a failed test may have left the button down
   await page.unrouteAll({ behavior: 'ignoreErrors' }); // one may still be answering
   await page.goto(url);
+  // A form left by one test is not another's.
+  await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('jaira.new-ticket:')).forEach((k) => localStorage.removeItem(k)));
   await page.reload();
   await page.locator('section.lane').first().waitFor();
   sent = [];
@@ -1998,9 +2002,12 @@ const newTicket = () => page.getByRole('dialog', { name: 'Create ticket' });
 const ticketButton = () => newTicket().getByRole('button', { name: 'Create ticket' });
 const field = (name: RegExp) => newTicket().getByRole('textbox', { name });
 const FIELDS: [RegExp, string][] = [[/^Title/, 't'], [/^Goal/, 'g'], [/^Context/, 'c'], [/^Done when/, 'd']];
+const typeTicket = async (title: string, box = field) => {
+  for (const [name, text] of FIELDS) await box(name).fill(name.source === '^Title' ? title : text);
+};
 async function fillTicket(title: string) {
   await page.locator('header').getByRole('button', { name: 'Create ticket' }).click();
-  for (const [name, text] of FIELDS) await field(name).fill(name.source === '^Title' ? title : text);
+  await typeTicket(title);
 }
 const idOf = (title: string) => {
   const found = (JSON.parse(jaira('list', '--json')).tickets as { id: string; title: string }[]).filter((t) => t.title === title);
@@ -2184,6 +2191,13 @@ test('at 390px all three forms fit the screen and send', async (t) => {
     const dlg = page.locator('dialog[open]');
     const box = (await dlg.boundingBox())!;
     assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= 390 && box.y + box.height <= 500, `${label}: ${JSON.stringify(box)}`);
+    // At the top, above a keyboard, once it has slid in; no field small enough
+    // for iOS to zoom into. The milestone form has a frame of its own.
+    if (view !== 'roadmap') {
+      await dlg.evaluate((d) => Promise.all(d.getAnimations().map((a) => a.finished)));
+      assert.ok((await dlg.boundingBox())!.y <= 16, `${label}: not at the top`);
+      assert.deepEqual(await dlg.locator('.field').evaluateAll((all) => all.filter((f) => parseFloat(getComputedStyle(f).fontSize) < 16 || f.getBoundingClientRect().height < 44).map((f) => f.outerHTML)), [], label);
+    }
     assert.equal(await dlg.evaluate((d) => d.scrollWidth - d.clientWidth), 0, `${label} scrolls sideways`);
     const press = dlg.getByRole('button', { name: submit, exact: true });
     await press.scrollIntoViewIfNeeded();
@@ -2200,7 +2214,7 @@ test('at 390px all three forms fit the screen and send', async (t) => {
   }
 });
 
-test('through --allow-host nothing offers to create', { skip: process.env.JAIRA_E2E_BROWSER === 'firefox' }, async (t) => {
+test('through --allow-host only the board offers to create', { skip: process.env.JAIRA_E2E_BROWSER === 'firefox' }, async (t) => {
   const [own, at] = await serve(0, '--allow-host', 'jaira.test');
   t.after(() => own.kill());
   const away = await chromium.launch({ args: ['--host-resolver-rules=MAP jaira.test 127.0.0.1'] });
@@ -2211,13 +2225,23 @@ test('through --allow-host nothing offers to create', { skip: process.env.JAIRA_
   for (const view of ['board', 'epics', 'roadmap']) {
     await seen.evaluate((v) => (location.hash = location.hash.replace(/\/[a-z]+(\?.*)?$/, `/${v}`)), view);
     await seen.waitForTimeout(500);
-    assert.equal(await seen.locator('header').getByRole('button', { name: /^Create/ }).count(), 0, view);
+    const offers = view === 'board' ? 1 : 0;
+    assert.equal(await seen.locator('header').getByRole('button', { name: /^Create/ }).count(), offers, view);
     await seen.keyboard.press('n');
     await seen.waitForTimeout(300);
-    assert.equal(await seen.locator('dialog[open]').count(), 0, view);
+    assert.equal(await seen.locator('dialog[open]').count(), offers, view);
+    if (offers) {
+      // No phone is registered: what to do, and no field to type into.
+      const dlg = seen.getByRole('dialog', { name: 'Create ticket' });
+      await dlg.getByText("run 'jaira web phone add' on the computer").waitFor();
+      assert.equal(await dlg.locator('.field').count(), 0);
+      assert.ok(await dlg.getByRole('button', { name: 'Create ticket' }).isDisabled());
+      await seen.keyboard.press('Escape');
+      await dlg.waitFor({ state: 'detached' });
+    }
     await seen.keyboard.press('Control+k');
     await seen.getByRole('option', { name: /Show the keys/ }).waitFor();
-    assert.equal(await seen.getByRole('option', { name: /^Create/ }).count(), 0, view);
+    assert.equal(await seen.getByRole('option', { name: /^Create/ }).count(), offers, view);
     await seen.keyboard.press('Escape');
   }
   const empty = await freshRepo(t, 'allow-empty');
@@ -2225,7 +2249,256 @@ test('through --allow-host nothing offers to create', { skip: process.env.JAIRA_
   await seen.getByRole('complementary', { name: 'Navigation' }).getByRole('button', { name: /^allow-empty/ }).waitFor();
   await seen.evaluate((k) => (location.hash = `#/${k}/board`), empty.key);
   await seen.getByRole('heading', { name: 'No tickets on this board yet' }).waitFor();
-  assert.equal(await seen.locator('.hollow button').count(), 0);
+  assert.equal(await seen.locator('.hollow').getByRole('button', { name: 'Create ticket' }).count(), 1);
+});
+
+test('what was typed into Create ticket survives until it is created or emptied', async (t) => {
+  await home();
+  const open = () => page.locator('header').getByRole('button', { name: 'Create ticket' }).click();
+  const cancel = async () => {
+    await newTicket().getByRole('button', { name: 'Cancel' }).click();
+    await newTicket().waitFor({ state: 'detached' });
+  };
+  const title = 'kept, Grüße';
+  await fillTicket(title);
+  await field(/^Context/).fill('one\n\ntwo');
+  await page.reload();
+  await open();
+  assert.equal(await field(/^Title/).inputValue(), title);
+  assert.equal(await field(/^Context/).inputValue(), 'one\n\ntwo');
+  await cancel();
+  await open();
+  assert.equal(await field(/^Title/).inputValue(), title);
+  await page.route(TICKETS, (r) => r.fulfill({ status: 400, json: { error: 'no such thing' } }));
+  await ticketButton().click();
+  await newTicket().getByRole('alert').filter({ hasText: 'no such thing' }).waitFor();
+  await page.unrouteAll();
+  await cancel();
+  await open();
+  assert.equal(await field(/^Title/).inputValue(), title);
+  // A refusal is not a lost answer: nothing to warn about.
+  assert.equal(await newTicket().getByText('may already exist').count(), 0);
+  await page.route(TICKETS, (r) => r.abort());
+  await ticketButton().click();
+  await newTicket().getByRole('alert').filter({ hasText: 'may already exist' }).waitFor();
+  await page.unrouteAll();
+  await page.reload();
+  await open();
+  await newTicket().getByRole('alert').filter({ hasText: 'may already exist' }).waitFor();
+  // A refusal after that says nothing about the first send: the warning stays.
+  await page.route(TICKETS, (r) => r.fulfill({ status: 400, json: { error: 'no such thing' } }));
+  await ticketButton().click();
+  await newTicket().getByRole('alert').filter({ hasText: /no such thing.*may already exist/ }).waitFor();
+  await page.unrouteAll();
+  await page.reload();
+  await open();
+  await newTicket().getByRole('alert').filter({ hasText: 'may already exist' }).waitFor();
+  await cancel();
+
+  const other = await freshRepo(t, 'draft-two');
+  await other.show();
+  await page.getByRole('heading', { name: 'No tickets on this board yet' }).waitFor();
+  await open();
+  assert.equal(await field(/^Title/).inputValue(), '');
+  await cancel();
+
+  await home();
+  // An epic that is gone since the form was typed leaves it.
+  await page.evaluate(() => {
+    const [k, v] = Object.entries(localStorage).find(([k, v]) => k.startsWith('jaira.new-ticket:') && v)!;
+    localStorage.setItem(k, JSON.stringify({ ...JSON.parse(v), epic: 'gone-since' }));
+  });
+  // Not read, nobody knows that it is gone: the form names where it goes.
+  await page.route(/\/epics$/, (r) => r.fulfill({ status: 500, json: { error: 'no epics' } }));
+  await open();
+  await newTicket().getByText('The ticket goes into gone-since, as chosen before.').waitFor();
+  await cancel();
+  await page.unrouteAll();
+  await open();
+  await ticketButton().click();
+  await newTicket().waitFor({ state: 'detached' });
+  idOf(title);
+  await page.keyboard.press('Escape');
+  await open();
+  assert.equal(await field(/^Title/).inputValue(), '');
+  await typeTicket('emptied');
+  await page.route(TICKETS, (r) => r.abort());
+  await ticketButton().click();
+  await newTicket().getByRole('alert').filter({ hasText: 'may already exist' }).waitFor();
+  await page.unrouteAll();
+  // Emptied, the form forgets the send too: what is typed next is new.
+  for (const [name] of FIELDS) await field(name).fill('');
+  await typeTicket('typed after emptying');
+  await cancel();
+  await open();
+  assert.equal(await newTicket().getByText('may already exist').count(), 0);
+  for (const [name] of FIELDS) await field(name).fill('');
+  await cancel();
+  assert.deepEqual(await page.evaluate(() => Object.entries(localStorage).filter(([k, v]) => k.startsWith('jaira.new-ticket:') && v)), []);
+});
+
+test('a registered phone creates a ticket, once, whatever became of the answer', { skip: process.env.JAIRA_E2E_BROWSER === 'firefox' }, async (t) => {
+  // The passkey is the test's: 'jaira web phone add' wants a person at a terminal.
+  const passkey = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+  const id = randomBytes(16).toString('base64');
+  const registry = join(env.JAIRA_HOME!, 'phone');
+  mkdirSync(registry, { recursive: true });
+  writeFileSync(join(registry, 'phones.json'), JSON.stringify([{ name: 'e2e', host: 'board.test', id, key: passkey.publicKey.export({ type: 'spki', format: 'der' }).toString('base64'), added: new Date().toISOString() }]));
+  t.after(() => rmSync(registry, { recursive: true, force: true }));
+  const [own, at] = await serve(0, '--allow-host', 'board.test');
+  t.after(() => own.kill());
+
+  // WebAuthn wants HTTPS with no certificate fault: the browser's requests are
+  // carried to the loopback server with the Host and Origin a proxy passes on.
+  const chrome = await chromium.launch({ channel: 'chromium' });
+  t.after(() => chrome.close());
+  const context = await chrome.newContext({ viewport: { width: 390, height: 844 } });
+  const carried: string[] = [];
+  let lose = false;
+  let unclear = false;
+  let refuse = false;
+  let offline = false;
+  await context.route('https://board.test/**', async (route) => {
+    const asked = route.request();
+    const to = new URL(asked.url());
+    if (to.pathname.endsWith('/events')) return route.abort();
+    if (unclear && to.pathname.endsWith('/api/changes')) return route.fulfill({ status: 409, json: { error: 'nobody knows how it ended', kind: 'unclear' } });
+    if (refuse && to.pathname.endsWith('/api/changes')) return route.fulfill({ status: 400, json: { error: 'no such thing' } });
+    if (offline && to.pathname.endsWith('/api/changes')) return route.abort();
+    const headers = Object.fromEntries(Object.entries(await asked.allHeaders()).filter(([k]) => !k.startsWith(':') && k !== 'accept-encoding'));
+    const body = asked.postDataBuffer() ?? undefined;
+    carried.push(`${asked.url()} ${body ?? ''}`);
+    const got = await new Promise<{ status: number; headers: Record<string, string>; body: Buffer }>((done, fail) => {
+      const r = request({ host: '127.0.0.1', port: new URL(at).port, method: asked.method(), path: to.pathname + to.search, headers: { ...headers, host: 'board.test' } }, (res) => {
+        const parts: Buffer[] = [];
+        res.on('data', (c) => parts.push(c));
+        res.on('end', () => done({ status: res.statusCode!, headers: { 'content-type': String(res.headers['content-type']) }, body: Buffer.concat(parts) }));
+      });
+      r.on('error', fail);
+      r.end(body);
+    });
+    if (lose && to.pathname.endsWith('/api/changes')) return route.abort();
+    await route.fulfill(got);
+  });
+  const phone = await context.newPage();
+  phone.setDefaultTimeout(8000);
+  const cdp = await context.newCDPSession(phone);
+  await cdp.send('WebAuthn.enable');
+  const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', {
+    options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true },
+  });
+  await cdp.send('WebAuthn.addCredential', {
+    authenticatorId,
+    credential: { credentialId: id, isResidentCredential: false, rpId: 'board.test', privateKey: passkey.privateKey.export({ type: 'pkcs8', format: 'der' }).toString('base64'), signCount: 0 },
+  });
+
+  await phone.goto('https://board.test/');
+  await phone.locator('section.lane').first().waitFor({ state: 'attached' });
+  await openStart('board', phone);
+  const dlg = phone.getByRole('dialog', { name: 'Create ticket' });
+  const box = (name: RegExp) => dlg.getByRole('textbox', { name });
+  const create = dlg.getByRole('button', { name: 'Create ticket' });
+  const open = () => phone.locator('header').getByRole('button', { name: 'Create ticket' }).click();
+  const reload = async () => {
+    await phone.reload();
+    await openStart('board', phone);
+    await open();
+  };
+  const opened = async (title: string) => {
+    await dlg.waitFor({ state: 'detached' });
+    await phone.locator('aside.panel').getByRole('heading', { name: title }).waitFor();
+  };
+  const named = (title: string) => (JSON.parse(jaira('list', '--json')).tickets as { title: string }[]).filter((x) => x.title === title).length;
+  const fill = (title: string) => typeTicket(title, box);
+
+  await open();
+  const unlock = dlg.getByRole('button', { name: 'Unlock with Face ID to create' });
+  await unlock.waitFor();
+  assert.ok(await create.isDisabled());
+  await fill('from the phone');
+  await reload();
+  assert.equal(await box(/^Title/).inputValue(), 'from the phone');
+  await until(() => unlock.isEnabled(), 'Unlock stays off');
+  await unlock.click();
+  await until(() => create.isEnabled(), 'Create stays off');
+  assert.deepEqual(carried.filter((c) => c.includes('from the phone') || c.includes('from%20the%20phone')), []);
+  await create.click();
+  await opened('from the phone');
+  assert.equal(named('from the phone'), 1);
+
+  // The answer is lost after the ticket was made: pressed again, it opens.
+  await reload();
+  await fill('answer lost');
+  lose = true;
+  await create.click();
+  await dlg.getByRole('alert').filter({ hasText: 'it is made once' }).waitFor();
+  assert.equal(named('answer lost'), 1);
+  lose = false;
+  await reload();
+  assert.equal(await box(/^Title/).inputValue(), 'answer lost');
+  await until(() => create.isEnabled(), 'Create stays off');
+  await create.click();
+  await opened('answer lost');
+  assert.equal(named('answer lost'), 1);
+
+  // And edited before the next press: the first one opens, none is made.
+  await reload();
+  await fill('before the edit');
+  lose = true;
+  await create.click();
+  await dlg.getByRole('alert').filter({ hasText: 'it is made once' }).waitFor();
+  lose = false;
+  await box(/^Title/).fill('after the edit');
+  await create.click();
+  await dlg.getByRole('alert').filter({ hasText: 'is there already, with the text as it was then' }).waitFor();
+  assert.equal(named('after the edit'), 0);
+  await dlg.getByRole('button', { name: 'Open ticket' }).click();
+  await opened('before the edit');
+  await reload();
+  assert.equal(await box(/^Title/).inputValue(), 'after the edit');
+
+  // Nobody knows how it ended: the next press is a new ticket, so the form
+  // says to look first, after a reload too.
+  unclear = true;
+  await until(() => create.isEnabled(), 'Create stays off');
+  await create.click();
+  await dlg.getByRole('alert').filter({ hasText: /nobody knows how it ended.*may already exist/ }).waitFor();
+  await reload();
+  await dlg.getByRole('alert').filter({ hasText: 'may already exist' }).waitFor();
+
+  // So does the message of a session that ended meanwhile, as when another tab
+  // locks.
+  unclear = false;
+  await until(() => create.isEnabled(), 'Create stays off');
+  await phone.evaluate(() => new Promise<void>((done, fail) => {
+    const opening = indexedDB.open('jaira-phone', 3);
+    opening.onerror = () => fail(opening.error);
+    opening.onsuccess = () => {
+      const tx = opening.result.transaction('session', 'readwrite');
+      tx.objectStore('session').delete('open');
+      tx.oncomplete = () => { opening.result.close(); done(); };
+      tx.onerror = () => fail(tx.error);
+    };
+  }));
+  await create.click();
+  await dlg.getByRole('alert').filter({ hasText: /page is locked.*may already exist/ }).waitFor();
+
+  // And of a press that never reaches the server: nothing is made once, the
+  // ticket of the unclear send has another number.
+  await until(() => unlock.isEnabled(), 'Unlock stays off');
+  await unlock.click();
+  await until(() => create.isEnabled(), 'Create stays off');
+  offline = true;
+  await create.click();
+  await dlg.getByRole('alert').filter({ hasText: /did not answer.*may already exist/ }).waitFor();
+  assert.equal(await dlg.getByText('it is made once').count(), 0);
+  offline = false;
+
+  // A refusal after that keeps the warning beside it.
+  refuse = true;
+  await until(() => create.isEnabled(), 'Create stays off');
+  await create.click();
+  await dlg.getByRole('alert').filter({ hasText: /no such thing.*may already exist/ }).waitFor();
 });
 
 test('the dialog writes to the repository it was opened in', async (t) => {
@@ -6375,7 +6648,8 @@ test('Accept from the page fetches work that is only on the remote', async (t) =
   await pressAccept();
   const said = panel().getByRole('alert').filter({ hasText: 'push its branch' });
   await said.waitFor();
-  assert.doesNotMatch(await said.innerText(), /jaira (dod|pull|move|claim)|--force/);
+  // Pushing the branch and pressing again does it all: no command is named.
+  assert.doesNotMatch(await said.innerText(), /jaira (dod|set|pull|move|claim)|--force/);
   // Another clone commits the work and pushes it; the checkout never fetches.
   const other = join(root, `server-${++remotes}`);
   run('git', 'push', '-q', 'origin', 'HEAD:refs/heads/main');

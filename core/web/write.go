@@ -171,9 +171,9 @@ func (e *MoveRefusal) Error() string {
 
 func (e *MoveRefusal) Is(target error) bool { return target == ErrConflict }
 
-// Noted is what a note's, claim's or release's write did to the ticket's version. From is the one the
-// note was applied to: a write on a ref fetches first, so it may be one the
-// page never read.
+// Noted is what the write of a note, claim or release did to the ticket's
+// version. From is the one it was applied to: a write on a ref fetches first,
+// so it may be one the page never read.
 type Noted struct {
 	From string `json:"from"`
 	To   string `json:"to"`

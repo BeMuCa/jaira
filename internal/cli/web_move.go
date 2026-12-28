@@ -341,7 +341,7 @@ func (w *webSource) moveOne(id string, in web.MoveInput, fetched fetchOutcome, l
 	if onRef {
 		// Deciding takes nobody's ticket over; taking a card up claims it, as
 		// with a file. What was judged above holds for one lane only.
-		if ok && (from.RequiresHumanExit || from.RequiresQuestion) || in.Answers != "" {
+		if ok && personsLane(from) || in.Answers != "" {
 			req.ClaimOnPull = false
 		}
 		req.From = t.Status
