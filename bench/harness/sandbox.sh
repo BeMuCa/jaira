@@ -11,7 +11,7 @@ export R; . "$(dirname "$(realpath "$0")")/env.sh"
 # The login folder stays writable, because claude renews the login in it. What a run could leave there is covered, so it has to exist.
 C=$BENCH_CLAUDE_HOME; [ -e "$C/.credentials.json" ] || { echo "no login: $C/.credentials.json is missing; log in with claude or set BENCH_CLAUDE_HOME" >&2; exit 1; }
 [ ! -L "$C/projects" ] && [ ! -L "$C/skills" ] || { echo "$C/projects and $C/skills must not be symbolic links; set BENCH_CLAUDE_HOME to a folder that holds only the login" >&2; exit 1; }
-mkdir -p "$C"/{projects,skills,agents,commands,plugins,rules}
+mkdir -p "$C"/{projects,skills,agents,commands,plugins,rules,hooks,output-styles,workflows}
 [ -e "$C/CLAUDE.md" ] || [ -L "$C/CLAUDE.md" ] || : > "$C/CLAUDE.md"; [ -e "$C/settings.json" ] || [ -L "$C/settings.json" ] || echo "{}" > "$C/settings.json"
 exec unshare -Urmpu --fork --kill-child --mount-proc bash -c '
 set -e

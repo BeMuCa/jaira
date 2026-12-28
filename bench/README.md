@@ -70,11 +70,11 @@ adds up tokens, cost and time. Then blind judges grade the code.
 
 The login folder itself is writable, because `claude` renews the login in it. For its
 other parts to be covered they have to exist, so the sandbox creates missing ones there:
-an empty `CLAUDE.md`, a `settings.json` with `{}` and a few empty folders.
+an empty `CLAUDE.md`, a `settings.json` with `{}` and a few empty folders. A file with
+any other name that a run creates in `~/.claude` stays there; later runs see it empty.
 
 Your login name stays visible in `/etc/passwd`. So do the names of the files in your
-`~/.claude`, but those files and folders are
-empty. Two kinds are passed through besides the login: `policy-limits*` and
+`~/.claude`, but those files and folders are empty. Two kinds are passed through besides the login: `policy-limits*` and
 `remote-settings*`, which an organisation may set for its accounts.
 
 It keeps runs fair; it is **not** a wall against a hostile program. The network is
@@ -115,7 +115,7 @@ mkdir -p runs/ref
 cp -r base2/. runs/ref
 patch -s -d runs/ref -p1 < reference/SD2/patch.diff      # the reference solution
 harness/hidden.sh runs/ref SD2 runs/ref-result
-grep '^[0-9]* of ' runs/ref-result/hidden.log            # must say: 15 of 15, then 234 of 234
+grep -E '^[0-9]+ of ' runs/ref-result/hidden.log         # must say: 15 of 15, then 234 of 234
 ```
 
 **Try your board on the tiny set.** The queue file has one line per job.
@@ -141,7 +141,8 @@ harness/report.py SD2                                    # grades, distance to t
 ```
 
 - Use a run number that is not in `results/` yet; a job whose result exists is skipped.
-- Ctrl-C ends the queue and its agents; the same command goes on later. What a stopped
+- One queue runs in a clone at a time. Ctrl-C ends it and its agents; the same command
+  goes on later. What a stopped
   agent had cost is not known: the run then shows its cost as `≥`. Do not stop a run
   whose cost you want to compare. `runs/queue.log` says what happened.
 - `queues/sd2-exploration.txt` is the queue of the first exploration, as an example. Its
