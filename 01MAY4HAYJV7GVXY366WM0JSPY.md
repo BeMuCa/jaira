@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T10:53:28Z
-updated-at: 2026-12-28T14:11:07Z
+updated-at: 2026-12-28T14:11:10Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -141,3 +141,4 @@ review-check: "1. cd ~/git/.worktrees/jAIra-m0jspy/bench && harness/seed-cache.s
 - **2026-12-28 14:06 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-28 14:06 · Berk** — waiting: hunt round 4 (new agent) since 15:06
 - **2026-12-28 14:11 · Berk** — bughunt: change: bench/README.md:90 - edge, no blocker; class: a program the harness needs is missing from the list in section 4; example: a computer without a C compiler. go test -race needs cgo, so harness/seed-cache.sh:5, the first command of section 5, now ends with 1 there (before cd53b8cda it hid that and kept half a cache), and harness/inner/hidden.py:14 would record own_tests_race as failed for every run. Fix: name gcc in section 4; ran: go test -race ./... in a small module with no compiler on PATH (CGO_ENABLED=0, '-race requires cgo', exit 2); the two scripts themselves read, not run without a compiler
+- **2026-12-28 14:11 · Berk** — hunt report: 1 finding, change, an edge and no blocker, as a note here | read as a diff since f1b4b7726: README.md, RESULTS.md, brief.py, report.py, run-claude.sh, sandbox.sh, seed-cache.sh, series.py, state.py, testbox.sh in bench/, with their callers cell.sh, collect.py, judge.py, prepare.sh, hidden.sh; no new file, none read whole for the first time. Tried in a scratch copy with a stand-in for claude: stops by Ctrl-C, TERM and hangup before and after the session id, four crashes in a row, the queue with and without nohup, an empty agent-limit, broken AGENTS lines, a failing test in seed-cache.sh, /run and name lookup in both sandboxes, RESULTS.md written again without a difference | not checked: a real model run (not allowed), a computer whose resolv.conf points into /run (here it points into /mnt; read only). The hunt was not fully blind: the ticket was printed by mistake before the role text was read, with goal, outcome and review
