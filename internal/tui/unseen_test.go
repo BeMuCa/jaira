@@ -67,7 +67,7 @@ func TestADecisionOnAnUnseenChangeIsRefused(t *testing.T) {
 		"reject": func(m *Model) { m.startReject(m.detail); m.input = "why"; m.confirmReject() },
 		"delete": func(m *Model) { m.mode, m.input = modeDelete, ticket.Handle(m.detail.ID); m.confirmDelete() },
 		"accept": func(m *Model) { m.accept() },
-		"move":   func(m *Model) { m.returnTo, m.mode, m.moveTarget = modeDetail, modeMove, 1; m.applyMove() },
+		"move":   func(m *Model) { m.openMove(); m.moveTarget = 1; m.applyMove() },
 	} {
 		t.Run(name, func(t *testing.T) {
 			m, id := openFirst(t, ticket.FieldContext, "theirs")
