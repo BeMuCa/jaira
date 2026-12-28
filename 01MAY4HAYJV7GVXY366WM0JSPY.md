@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T10:53:28Z
-updated-at: 2026-12-28T13:21:17Z
+updated-at: 2026-12-28T13:35:12Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -30,7 +30,7 @@ outcome-what: "bench/ holds the board benchmark: start project, sets TINY, SD an
 outcome-why: "The benchmark lay on one computer without a remote, so no colleague could run or compare a board."
 outcome-resolves: "DoD 1 to 6, each with its proof; checked from a fresh clone. The 21 findings of two hunts are closed. Checked: concurrency (two queues, a step left behind), error paths (stop, kill, hang, output gone, missing programs), unusual input (queue lines, names with spaces, links), permissions (what the login folder exposes)."
 executed-by: opus-5-6 medium
-review-summary: none
+review-summary: "Adds the folder bench/, a Go module of its own that the build and tests of jaira never see. It holds a finished Go program (toolshed) as start project, the task sets TINY, SD and SD2, hidden checks, reference solutions, the arms A0 (one agent without a board) and B1 to B6 (boards), and the scripts around them. A queue script prepares a fresh copy, runs the agents in a sandbox made of Linux namespaces, collects code, tokens, cost and time, runs the hidden checks in a second sandbox without network, and starts blind judges. README explains it from the clone to the graded comparison, GRADING holds the points and the rule for 'better than the baseline', RESULTS is generated from the small files in results/. Outside bench/: a paragraph in docs/LANE-EVAL.md, line endings in .gitattributes, and the wintrap scan passes by folders with their own go.mod. Checked in a fresh clone: seed-cache works, the reference passes 15 of 15 and 234 of 234, report.py writes RESULTS.md byte for byte again, the queue runs a TINY job to a result with a stand-in for claude. No real model was run in this review; the paid TINY run of the ticket was made before the last two fix commits, which changed the sandbox."
 review-gaps: "Round 3 read the fixes of the second hunt: nothing repeated or unused; the lock per cell stays beside the lock per queue, because cell.sh can be started by hand"
 test-verdict: "pass: go build, go vet, wintrap and the shipped-version test rc=0; go test -p 2 ./... rc=0 at the first commit, no Go file changed since; DoD 1-6 verified in the tree and from a fresh clone; reference 234/234 and 15/15 on the final harness; stop, kill, hang, two queues and wrong queue lines run with a stand-in for claude. Not run: a real model on the final harness (the one allowed TINY run was at c1bbb73ec), real judges, another computer"
 hunt-verdict: "pass: bughunt done at f1b4b7726, 3 change, none a blocker (SIGHUP under nohup, a damaged arm.env or agent-limit, stops counted as crashes in two rare places), left as notes"
