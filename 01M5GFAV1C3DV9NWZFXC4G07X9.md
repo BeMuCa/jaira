@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T11:20:38Z
+updated-at: 2026-12-28T11:20:41Z
 updated-by: Berk
 claimed-by: H96YNB-3769517
 claimed-at: 2026-12-28T10:55:11Z
@@ -61,6 +61,7 @@ review-verdict-gaps: |-
   note: elsewhere: a repository path with [ in it finds no lanes, because filepath.Glob reads it as a pattern; DD66WZ item 3
   note: elsewhere: new ticket - a copy of review.md in ~/.jaira/lanes without a default-board line makes 'jaira init' set up a new board with no review lane at all and not say so (core/lane/lane.go:384 and :898, 9 lanes instead of 10). Ran at e25234039 and on master, same result
 given-back: 0 before round 18
+stop-after-fix: "true"
 ---
 
 # Boards wie Lanes behandeln: von Hand anlegen, Lanes waehlen, beschreiben, teilen und global speichern
