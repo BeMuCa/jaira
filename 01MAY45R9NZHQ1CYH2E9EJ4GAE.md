@@ -1,7 +1,7 @@
 ---
 id: 01MAY45R9NZHQ1CYH2E9EJ4GAE
 title: "Bench: dieselbe Aufgabe mit reinem Claude und mit jaira, Opus und Sonnet, jederzeit wiederholbar"
-status: backlog
+status: todo
 ready: true
 creator: alex
 assignee: alex
@@ -34,7 +34,7 @@ related:
   - 01M9DDKYDRX4GEBNNARDVB4JGA
 commits: []
 created-at: 2026-12-28T10:47:09Z
-updated-at: 2026-12-28T10:57:38Z
+updated-at: 2026-12-28T10:57:39Z
 claimed-by: NVV6MG-708462
 claimed-at: 2026-12-28T10:48:16Z
 updated-by: alex
