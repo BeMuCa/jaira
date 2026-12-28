@@ -1,0 +1,42 @@
+---
+id: 01MAY4HAYJV7GVXY366WM0JSPY
+title: "Der Board-Benchmark liegt im Repo unter bench/, mit Anleitung, Bewertungsliste und Ergebnissen, und ein Kollege kann ihn starten"
+status: backlog
+ready: false
+creator: Berk
+goal: "Ein Kollege klont das Repo, liest bench/README.md und faehrt damit einen eigenen Arm (ein Board) gegen die Baseline, ohne jemanden zu fragen."
+context: |-
+  Heute liegt der Benchmark nur auf Berks Rechner unter ~/jaira-bench (eigenes git ohne Remote). Kein Kollege kann ihn nutzen.
+  Berk am 28.12.: 'Wir wollen das benchmark projekt + erklaerung wie man damit arbeitet, also sandbox verhalten etc. Sauber beschrieben in das main mergen damit auch andere kollegen diese benutzen koennen. Auch die bewertungsliste soll da drinne stehen, damit wir vergleichen koennen.' Und: 'wir werden die Tests der boards wahrscheinlich oefters machen, daher sollten wir es sauber halten'.
+  Was drin ist: toolshed (Verleih-Programm in Go, nur Standardbibliothek) als Startprojekt base2/, Aufgabensaetze tasks/, versteckte Pruefungen hidden/, Referenzloesungen reference/, Boards als arms/, Ausfuehrung in einer Sandbox harness/.
+  Bekannt: Teile der Doku sind deutsch, das Repo ist englisch. Pfade wie ~ stehen in harness/sandbox.sh, harness/testbox.sh und Pruefungen. Mitschnitte (runs/) enthalten Kontodaten und kommen nie ins Repo. Der Benchmark laeuft gerade noch: ~/jaira-bench nur lesen.
+  Verwandt: docs/LANE-EVAL.md und scripts/lane-eval (aelterer Vergleich zweier Arbeitsweisen), TGZQRJ, VB4JGA, AE2DSP.
+  Das Repo ist oeffentlich: Aufgaben, Pruefungen und Loesungen sind nach dem Merge fuer jeden lesbar, auch fuer spaetere Modelle. Der zurueckgehaltene Satz SH darf deshalb erst nach der Bestaetigung hinein.
+definition-of-done: "bench/ enthaelt Startprojekt, Aufgaben SD und SD2, Pruefungen, Referenzen, Arme und Harness; bench/ ist ein eigenes Go-Modul, sodass go build, go vet und go test ./... des Repos unveraendert laufen"
+tags:
+  - docs
+  - lanes
+blocked-by: []
+related: []
+commits: []
+created-at: 2026-12-28T10:53:28Z
+updated-at: 2026-12-28T10:53:28Z
+---
+
+# Der Board-Benchmark liegt im Repo unter bench/, mit Anleitung, Bewertungsliste und Ergebnissen, und ein Kollege kann ihn starten
+
+## Definition of Done
+
+- [ ] bench/ enthaelt Startprojekt, Aufgaben SD und SD2, Pruefungen, Referenzen, Arme und Harness; bench/ ist ein eigenes Go-Modul, sodass go build, go vet und go test ./... des Repos unveraendert laufen
+
+## Options
+
+- [ ] brainstorm
+- [ ] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+## Progress
+
