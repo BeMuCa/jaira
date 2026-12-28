@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T10:53:28Z
-updated-at: 2026-12-28T12:23:33Z
+updated-at: 2026-12-28T12:23:36Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -69,3 +69,4 @@ review-gaps: "README names queues/ now, nothing pointed to it; removed before th
 - **2026-12-28 11:52 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-28 11:52 · Berk** — waiting: bug hunt (background agent) since 12:52
 - **2026-12-28 12:23 · Berk** — bughunt: change: blocker: bench/harness/sandbox.sh:20 - class: the login folder is mounted writable and only the entries that exist in it at the start are covered, so everything a run creates there lands in the real folder of the user; example: BENCH_CLAUDE_HOME (or ~/.claude) that holds only the login, no projects/ and no skills/, which README section 4 suggests ("only the login is used"): the transcripts go to the real projects/, prepare.sh with a board installs the jaira roles into the real skills/, a CLAUDE.md the agent writes stays there and is seen by later runs, and the run is reported with 0 tokens because collect.py and lanes.py find no transcript; confirmed: ran harness/prepare.sh, cell.sh and collect.py with a stand-in for claude and a folder with only .credentials.json: "tok 0", claude-projects empty, transcript and jaira roles in the login folder
+- **2026-12-28 12:23 · Berk** — bughunt: change: blocker: bench/harness/cell.sh:22 with bench/harness/series.py:29 - class: ending the queue does not end the cell, and nothing holds a cell for one worker; README section 5 says "Stop the queue whenever you like and start it again with the same command". Example 1, Ctrl-C: claude ends with 130, unshare and bash go on, cell.sh takes it for a crash and starts the agent again after 30 s, series.py stays alive. Example 2, kill of series.py: cell.sh and the agent go on, the same command starts a second cell.sh and a second agent in the same repository, and the run is collected and graded while the first agent still works. A paid run goes on unseen or its result is wrong; confirmed: ran series.py with a stand-in for claude, SIGINT to the process group (times: "end 1 rc=130", "start 2" 30 s later) and SIGTERM to series.py (two cell.sh on one cell, "done" logged 29 s before "end 1")
