@@ -1,8 +1,8 @@
 ---
 id: 01MASY0EJRATMDH2TF73CFN1YW
 title: "Die Ticket-Datei im Repo ist ein Abzug des Refs: jaira schreibt sie beim Commit, die CI prueft sie"
-status: backlog
-ready: false
+status: in-progress
+ready: true
 creator: Sascha
 goal: "Commits und PRs zeigen das Ticket neben dem Code, ohne dass jemand die Datei pflegt oder sie vom Ref abweicht."
 context: |-
@@ -29,12 +29,13 @@ related:
 follows: 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T19:42:26Z
-updated-at: 2026-12-28T04:13:11Z
+updated-at: 2026-12-28T04:43:05Z
 assignee: alex
 assigned-by: alex
 updated-by: alex
-claimed-by: NVV6MG-1108640
-claimed-at: 2026-12-28T04:13:01Z
+claimed-by: NVV6MG-1682294
+claimed-at: 2026-12-28T04:43:05Z
+executed-by: opus-5-6 medium
 ---
 
 # Die Ticket-Datei im Repo ist ein Abzug des Refs: jaira schreibt sie beim Commit, die CI prueft sie
@@ -47,15 +48,28 @@ claimed-at: 2026-12-28T04:13:01Z
 - [ ] In einem Checkout, der das Ticket nicht bearbeitet, hinterlaesst kein jaira-Befehl eine Ticket-Datei in git status; Test
 - [ ] CLAUDE.md (Satz 'Storage: Markdown with frontmatter, inside the repo'), der Agenten-Block und die Rollen beschreiben den neuen Weg
 - [ ] go test fuer die beruehrten Pakete gruen, mit -race; Release-Notiz unter core/release/notes/<ID>.md
+- [ ] Der Hook schreibt nie ueber einen fremden pre-commit-Hook und haelt keinen Commit auf: ohne jaira, ohne Ref, auf einem privaten Board und bei Fehlern geht der Commit durch; Test
+- [ ] Auch 'git commit <pfad>' und 'git commit -a' tragen die Ticket-Datei, und danach ist git status sauber; auch in einem verknuepften Worktree und mit Leerzeichen im Pfad; Test
+- [ ] Was nur in einer Ticket-Datei steht, geht nicht verloren: der naechste Schreibbefehl nimmt es auf den Ref, der Hook hebt die Datei vorher auf; Test
 
 ## Options
 
 - [ ] brainstorm
-- [ ] planning
+- [x] planning
 
 ## Plan
 
 <Steps, in order — filled in by the pre-process step, or by you.>
 
+- [~] core/refsync Base: liefert den Ref-Stand auch, wenn die Datei ihm gleicht; nur eine Datei mit etwas, was der Ref nie hatte, bleibt Grundlage. core/ticket mutate: schreibt dann nur den Ref, die Datei bleibt liegen; fileAway schreibt aus dem Ref
+- [ ] Die uebrigen Schreiber von Ticket-Dateien durchgehen: takeMerged, TakeRefused (fetch), create ohne Netz, sendFile; keiner aendert eine Kopie in einem fremden Checkout
+- [ ] Befehl 'jaira export [id...]': schreibt Ticket-Dateien aus dem Ref und stellt sie in den Index; --hook waehlt selbst: Ticket des Branches, Dateien in diesem Commit, Dateien, die der Branch schon traegt; nur wenn der Commit Code traegt
+- [ ] pre-commit- und post-commit-Hook je Klon einrichten (claim, pull, take, move, share), fremde Hooks und core.hooksPath ausserhalb von .git nie anfassen; Fehler halten keinen Commit auf
+- [ ] scripts/check-ticket-refs.sh mit Test und CI-Job: rot bei einem Stand, den der Ref nie hatte; gruen bei altem Stand, fehlendem Ref, Fork; an den letzten echten PRs dieses Repos gegenpruefen
+- [ ] CLAUDE.md, core/agentfile, Rollen, README, docs/COMMANDS.md, docs/AGENTS.md, Release-Notiz, shipped.sha256
+
 ## Progress
 - **2026-12-28 04:13 · alex** — parent session: uds:/run/user/1001/cc-socks/1916361.sock
+- **2026-12-28 04:16 · alex** — Offene Entscheidungen vor dem Plan: keine fuer eine Person. Aus dem Code entschieden: (1) Wer schreibt die Datei: ein pre-commit-Hook, den jaira je Klon selbst einrichtet (bei claim/pull/take/move/share), nach dem Vorbild des Merge-Treibers (internal/cli/share.go bindDriverIfShared, meldet sich laut); commit-msg geht nicht, git hat den Baum da schon geschrieben. Ein fremder Hook wird nie angefasst, jaira nennt dann die Zeile. Dahinter liegt ein Befehl, der auch von Hand geht. (2) Schreibbefehle fassen eine vorhandene Datei auf einem Ref-Board nicht mehr an; nur wenn sie etwas haelt, was der Ref nie hatte, bleibt es beim alten Weg, damit nichts verloren geht (Rest: MRBFRQ). (3) CI-Pruefung als Shell-Skript neben check-ticket-commits.sh, Refs vom Repo des PR-Ziels, ohne Schreibrecht, also auch fuer Forks. (4) pull und take legen weiter eine Datei an: sie sagen, dass dieser Checkout das Ticket bearbeitet.
+- **2026-12-28 04:17 · alex** — worked: pre-process on opus-5-6 medium (by jaira move)
+- **2026-12-28 04:37 · alex** — Stand 04:38: Kern, 'jaira export', beide Hooks und scripts/check-ticket-refs.sh stehen, mit Tests. Herausgefunden: (a) 'git commit <pfad>' nimmt einen eigenen Index, darum der zweite Hook post-commit; (b) ein Worktree eines geteilten Boards ohne Ticket-Datei nutzt das Board des Haupt-Checkouts, pull schrieb die Datei dorthin - jetzt in den Worktree (Store.InTree); (c) die CI-Pruefung an den letzten 14 gemergten PRs und 12 Branches: alles gruen; auf master hat sie 3 alte Dateien ohne Ref-Stand gefunden (01M11YYQ, 01M11YYR, 01M263PX), das ist MRBFRQ. Verworfen: Tickets des Hooks ueber claimed-by finden - die Session-ID enthaelt die ppid und ist je Bash-Aufruf eine andere. Offen: Texte, Suite.

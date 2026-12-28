@@ -1,7 +1,7 @@
 ---
 id: 01MAWXXZJE43GEMB8F5XBDA5BZ
 title: "Offene Fragen und Erinnerungen aus dem Cockpit stehen auch in den Notifications (Comms, jaira inbox) und lassen sich dort beantworten"
-status: signoff
+status: in-progress
 ready: true
 creator: alex
 assignee: alex
@@ -24,10 +24,10 @@ related:
   - 01M8AF7J4NW1AXQGMSDVB2GKN7
 commits: []
 created-at: 2026-12-27T23:38:48Z
-updated-at: 2026-12-28T03:42:20Z
+updated-at: 2026-12-28T04:55:39Z
 updated-by: alex
-claimed-by: NVV6MG-457433
-claimed-at: 2026-12-28T03:33:51Z
+claimed-by: NVV6MG-1686292
+claimed-at: 2026-12-28T04:42:47Z
 executed-by: opus-5-6 medium
 outcome-what: "Comms und 'jaira inbox' zeigen offene Chat-Fragen (neues Paket core/question, Art chat_question) und offene after-done-Schritte (after_done). Enter in Comms beantwortet eine Frage (internal/tui/inboxanswer.go); die Antwort liegt in ~/.jaira/questions/answers.json, bis ein Cockpit sie im 10-s-Takt abholt und wie einen Klick im Pane ausfuehrt (boardAnswers in register.tsx)."
 outcome-why: "Die Fragen aus dem Chat standen nur im Cockpit; wer das Board offen hatte, sah sie nicht und konnte sie dort nicht beantworten."
@@ -40,7 +40,7 @@ review-gaps: |-
   note: elsewhere: core/mod/builtin/jaira-cockpit/tests/board.test.ts - clock-heavy tests reach their 5 s limit on a loaded machine (3 timed out here at load 11 with four runs side by side, all 3 passed when their blocks ran alone; "looked for twenty times" 2.5 s here, 2.2 s on master)
 test-verdict: "pass: round 5: 'an answer given on the board' 16/16 (a cockpit that ended before sending: another waits, then passes it on once), questions/dialogs/phone 113 and 58, question, tui, wintrap, role, web 172 green; clock-heavy test as fast as master (2.79 s against 2.85 s); in runs under foreign load some clock tests hit their 5 s, on master too; item 7 left for the person; whole suite: not run yet"
 hunt-verdict: "pass: bughunt done at 7184844a9, 0 change, 0 pre-existing"
-round: 5
+round: 6
 back-from: signoff
 back-by: person
 back-count: 1
@@ -162,3 +162,5 @@ given-back: 1 before round 5
 - **2026-12-28 03:41 · alex** — review: done at 7184844a9
 - **2026-12-28 03:41 · alex** — worked: review on opus-5-6 medium (by jaira move)
 - **2026-12-28 03:42 · alex** — report: beide Kanten der Rueckgabe geschlossen: eine Antwort uebernimmt ein anderes Cockpit, wenn das erste vor dem Senden endet; der 10-s-Blick laeuft nur bei offener Frage und bremst die Tests nicht mehr (2,79 s gegen 2,85 s auf master) | signoff, context unknown | offen: Punkt 7 (Mensch) auf https://claude.ai/artifact/8o2drBnGRW8mNduo9qcepD, Seite und ~/.cache/bda5bz auf 7184844a9; whole suite: not run yet; 4 note-Zeilen
+- **2026-12-28 04:42 · alex** — Rueckgabe durch den Teamlead 2026-12-28 04:40: 3RYR2E (web: Messages) ist auf upstream/master und kollidiert. upstream/master hineinnehmen; ein Leser fuer ~/.jaira/questions und eine Art Eintrag fuer Comms, 'jaira inbox' und die Seite Messages, dort nichts doppelt; Antworten von der Seite bleibt wie auf master; Tests beider Tickets, npm run check, bug hunt ueber den Merge, zurueck nach signoff; Punkt 7 bleibt offen.
+- **2026-12-28 04:55 · alex** — waiting: gezielte Tests nach dem Merge (heavy --small, core/inbox, internal/tui, internal/cli) since 04:55

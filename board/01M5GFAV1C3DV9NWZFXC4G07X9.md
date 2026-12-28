@@ -1,7 +1,7 @@
 ---
 id: 01M5GFAV1C3DV9NWZFXC4G07X9
 title: "Boards wie Lanes behandeln: von Hand anlegen, Lanes waehlen, beschreiben, teilen und global speichern"
-status: review
+status: testing
 ready: true
 creator: berkc
 assignee: berkc
@@ -20,40 +20,43 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T04:11:41Z
+updated-at: 2026-12-28T04:49:37Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
-outcome-what: "Boards get a personal catalogue ~/.jaira/boards, boards create --lanes, publish/shared/adopt, and B in the lane settings opens a create form. After the merge of origin/master: copies carry a board's new-tickets file, every board directory is written beside its place and swapped in whole with leftover files and their modes kept, creates run under the store lock, a board with a lane that does not load or that its order does not name is not copied, picked lanes stand where 'lanes add' puts them, the form fits windows from 30x8 up with any refusal."
+outcome-what: "Boards get a personal catalogue ~/.jaira/boards, boards create --lanes, publish/shared/adopt, and B in the lane settings opens a create form. Copies carry a board's new-tickets file, are written beside their place and swapped in whole, run under the store lock, refuse a lane that does not load and refuse symbolic links by path; the form is built from today's board and fits windows from 30x8 up."
 outcome-why: "Boards could only be made by hand in one repo; Berk wants them handled like lanes. The hunts and the review after the merge found ways to lose a board or half of one."
 outcome-resolves: "DoD 1-9, proofs on the items. Checked: concurrency, error paths, unusual input, permissions; tests named on the items."
 review-summary: "none"
 review-gaps: none
-test-verdict: "pass: at a73905411 gofmt, vet, build (also GOOS=windows) clean; core/lane, internal/wintrap, internal/tui Board tests ok; internal/cli Board tests ok at 10546262b. New tests red without their fix. Built binary in scratch repos during this round: create --lanes, --type from the catalogue, publish/shared/adopt, refusals (broken lane exit 2), parallel creates (one 0, one 3); B form driven in tmux at 80x24 before the last fixes. Full race suite runs before the push."
-review-verdict: "send-back: DoD 8 - boards create --lanes silently takes the built-in lane where today's own lane file does not load, instead of refusing it by name"
-review-round: 8
+test-verdict: "pass: at 673a2fcff gofmt, vet, build (also GOOS=windows) clean; core/lane, internal/wintrap, internal/tui Board and Lane tests ok; internal/cli Board tests ok at f09fc0e31. New tests red without their fix. Built binary in scratch repos during this round: create --lanes, --type from the catalogue, publish/shared/adopt, refusals, no home directory named on stderr and in --json, parallel creates (one 0, one 3). Full race suite runs before the push."
+review-verdict: "accept: all nine definition-of-done items hold in the code and in a run of the built binary, no blocker. The one to look at is the first note, a shared board read through symbolic links: I class it as an edge because it needs a colleague who can already commit here"
+review-round: 14
 review-check: |-
-  1. cd ~/git/.worktrees/jAIra-4g07x9 && go build -o /tmp/j4g ./cmd/jaira && export JAIRA_HOME=$(mktemp -d) && cd $(mktemp -d) && git init -q && /tmp/j4g init && /tmp/j4g - the project list opens with one throwaway project
-  2. press enter, S, enter, B - the form New board shows name, description and a lane list, today's lanes ticked
-  3. type quick, tab, type small fixes, tab, space, enter - the form closes and a line says: board quick created with 9 lanes; saved to your catalogue
-  4. quit with esc and q, then run /tmp/j4g boards types - quick is listed with the source catalogue
+  1. cd ~/git/.worktrees/jAIra-4g07x9 && go build -o /tmp/j4g ./cmd/jaira && export JAIRA_USER=tester JAIRA_HOME=$(mktemp -d) && cd $(mktemp -d) && git init -q && /tmp/j4g init && /tmp/j4g - in a window of at least 30 rows the project list opens with one throwaway project
+  2. press enter, S, enter, B - the form New board shows name, description and a lane list with 10 of 13 ticked; Critique, Optimize and Testing stand unticked behind Implementing
+  3. type quick, tab, type small fixes, tab, enter - the form closes and a line says: board quick created with 10 lanes; saved to your catalogue
+  4. quit with esc and q, then run /tmp/j4g boards types - quick is listed as catalogue
   5. run /tmp/j4g boards publish quick && /tmp/j4g boards shared - quick is listed with its lanes and its path
-  6. run sed -i '2i max-rounds: zero' .jaira/lanes/review.md && /tmp/j4g boards create broken --lanes backlog,review,done --description x - it must refuse and name review.md; at 5d2279a41 it wrongly creates the board
-round: 12
-back-from: testing
-back-by: lane
-back-count: 3
+  6. run env -u HOME -u JAIRA_HOME /tmp/j4g boards create nohome --lanes backlog,done --description x - the board is created and a warning says it was not saved to your catalogue: no home directory
+round: 15
+back-from: signoff
+back-by: person
+back-count: 1
 executed-by: opus-5-6
-hunt-verdict: "pass: bughunt done at a73905411, 0 blockers, 3 change edges in the B form when lane files change while it is open: 'esc and open the form again' does not reload the lanes (leave the settings screen or untick the lane), a file that stopped loading is called gone, all lane files gone means built-in lanes"
+hunt-verdict: "pass: bughunt done at 673a2fcff, 0 blockers, 1 change edge: a lane file that does not load is missing from the B form without a word (shown unticked as the built-in lane)"
 review-verdict-gaps: |-
-  blocker: DoD 8 - a lane file of today's board that does not load is not refused when lanes are picked: CreateBoardWithLanes (core/lane/boardtypes.go, through PickableLanes) never checks it, Installable then offers the built-in lane of the same id, and the board gets that one without a word. Ran: own review.md with 'max-rounds: zero', 'boards create x --lanes backlog,review,done' exits 0, writes the shipped review lane and saves it to the catalogue; 'boards publish default' refuses the same file by name. The B form calls the same function. Fix: refuse a picked id whose file on today's board did not load, naming the file (allLanesLoaded already finds it), with a test
-  note: edge: a shared or catalogue board with an empty order file is accepted (core/lane/boardtypes.go boardType/dirLanes): 'boards adopt' exits 0 and 'boards create y --type <it>' says Board y created, exit 0, although 'jaira boards' does not list y. Fix: refuse a type that names no lane
-  note: edge: PickableLanes (core/lane/boardtypes.go) looks for the terminal lane only among today's lanes, so a catalogue lane without after: is offered behind a terminal lane that is itself only on offer: on a board without done the order is ... done blocked bb. Fix: place against today's lanes plus the ones already inserted, with a test
-  note: edge: the create form loses the typing cursor and the last character when a text of double-width characters is cut at the left (internal/tui/newboard.go:176); the saved text is whole. Fix: cut one more cell where the cut leaves the line too wide
-  note: edge: placeOver (core/lane/boardtypes.go) ignores a failed rename back; the board that was there then lies in the work directory that writeBoardDir removes. Read, not run; needs two failing renames in a row. Fix: keep the work directory and name it in the error
+  note: edge: a shared board's files are read through symbolic links (core/lane/boardshare.go readBoardDir), and new-tickets is copied without being checked: a teammate's new-tickets that links to a private file is copied by 'boards adopt' into the catalogue and by 'boards create --type' into .jaira/boards/<name>/lanes/, where it can be committed. Ran: exactly that, the linked file's text stood in the new board. No blocker in my judgement: it needs somebody who can already commit to the repository, and so change the prompts agents run there, plus two commands by the victim. Fix: refuse a shared board that holds anything but regular files, as placeInto already does, with a test
+  note: edge: B drops the warnings of the board it loads (internal/tui/newboard.go openBoardForm): with a broken review.md the form opens with 9 lanes ticked, Review stands there unticked as built-in, and nothing names the file; enter without ticking it makes a board without review. Ran. Ticking it is refused and names the file. Fix: show the load's warnings in the form's error line when it opens
+  note: edge: at 80x24 with the ten default lanes the line "board ... created" is below the window after enter, so the form just closes; a failed catalogue save is shown on the same line (internal/tui/lanes.go render). Read again, ran only at 100x34, where it shows. Fix: show the outcome where it fits, for example with m.notify
+  note: edge: createBoard (internal/tui/newboard.go) checks only that a ticked id is still on the board; when every lane file disappears while the form is open, the board is set up again from the built-ins and the new board gets those. It matches today's board by then. Read, not run
+  note: edge: placeOver (core/lane/boardtypes.go) ignores a failed rename back, and writeBoardDir then removes the work directory with the old board in it. Read, not run; needs two failing renames in a row. Fix: keep the work directory and name it in the error
+  note: edge: the command list in README.md (line 1232) knows neither --lanes nor boards publish, shared and adopt; docs/COMMANDS.md and --help do. Fix: add them there
+  note: limit: while any lane file of today's board does not load, a README.md or a second file of one id included, no lane from outside that board can be picked; on purpose, the message names the file
   note: limit: a leftover lanes directory that is a symlink is replaced by a real directory; left for the person by the ticket's notes
-  note: limit: a refusal longer than the window is cut with an ellipsis; one row stays for the focused field and the key hints stay whole
-  note: elsewhere: core/lane/boards.go:119 and core/lane/lane.go (ProjectLanesActive, readLaneDir) pass the repository path to filepath.Glob, so a path with [ finds no lanes; there before this ticket, the new globs in boardshare.go follow the same pattern
+  note: elsewhere: Installable (core/lane/order.go:197) offers the built-in lane before your own catalogue lane of the same id, so --lanes critique writes the shipped Critique although ~/.jaira/lanes/critique.md exists; 'jaira lanes add' has always done the same
+  note: elsewhere: core/lane/boards.go:119 and core/lane/lane.go (ProjectLanesActive, readLaneDir) pass the repository path to filepath.Glob, so in a path with [ jaira finds no lanes at all; 'boards publish default' there exits 0 and writes a board without lanes. Ran
+given-back: 0 before round 14
 ---
 
 # Boards wie Lanes behandeln: von Hand anlegen, Lanes waehlen, beschreiben, teilen und global speichern
@@ -78,6 +81,8 @@ review-verdict-gaps: |-
   proof: core/lane/boardtypes.go createBoardDir/writeBoardDir/placeNew/placeOver/placeInto, core/lane/boardshare.go allLanesLoaded; TestOneOfManyParallelBoardsWins, TestAFailedWriteLeavesTheBoardThatWasThere, TestABoardWithABrokenLaneIsNotCopied, TestANewBoardInADirectoryThatHoldsNoBoard
 - [x] The create form offers every lane where 'jaira lanes add' would place it (never behind the terminal lane) and keeps cursor, refusal and key hints on screen at any window size from 30x8 up; Test
   proof: core/lane/boardtypes.go PickableLanes, internal/tui/newboard.go renderBoardForm; TestPickableLanesStandWhereTicketsReachThem, TestBoardFormFitsItsWindow (150x40 to 30x8)
+- [x] Copying a lane or board between a repository and the catalogue refuses a symbolic link (lane file, order, description, new-tickets, board or lane directory) by path before anything is written; a board in place is still read through one; Test
+  proof: core/lane/links.go noLinks, noLinksInBoard, copyBytes; TestACopyRefusesALink (32 routes), TestRefreshDriftRefusesALink, TestALinkIsStillReadInPlace
 
 ## Options
 
@@ -177,3 +182,18 @@ review-verdict-gaps: |-
 - **2026-12-28 04:10 · Berk** — bughunt: change: internal/tui/newboard.go:155-161 (edge) - class: the check asks only whether the id is still on the board, not whether it is still the lane the form showed; example: the form shows an own review lane named Mine, all *.md in .jaira/lanes (or the directory) disappear while it is open, lane.Load sets today s board up again from the built-in lanes (core/lane/lane.go:689), the id is there again and the new board gets the built-in Review without a word, in the catalogue too; not marked a blocker because today s board itself is the built-in one by then, so the new board matches it, and it needs every lane file gone while the form is open; same at 10546262b; ran: go test -overlay probe, new board review.md has name: Review
 - **2026-12-28 04:10 · Berk** — hunt report: 3 findings, all change, none a blocker, notes on 4G07X9 | read whole: none; read as a diff since 10546262b: internal/tui/newboard.go, internal/tui/newboard_test.go, with the code they call in core/lane | not checked: the form in a real terminal (driven through the model in go test only), Windows, the full test suite (not run here, one was running on this worktree)
 - **2026-12-28 04:10 · Berk** — bughunt: done at a73905411 - 3 findings (3 change, 0 pre-existing) in 1 module, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/lane/boardshare.go core/lane/boardshare_test.go core/lane/boardtypes.go core/release/notes/4G07X9.md docs/COMMANDS.md internal/cli/boards.go internal/cli/boards_test.go internal/tui/lanes.go internal/tui/model.go internal/tui/newboard.go internal/tui/newboard_test.go
+- **2026-12-28 04:16 · Berk** — review: done at a73905411
+- **2026-12-28 04:16 · Berk** — review: blocker: DoD 7 - without a home directory (HOME and JAIRA_HOME unset) 'jaira boards create' exits 0, does not save the board to the catalogue and names that neither on stderr nor in catalogue_error; SaveToCatalogue (core/lane/boardshare.go:89) returns no error there. Return the error AdoptBoard gives for the same case, with a test. The edges in review-gaps can go in the same round
+- **2026-12-28 04:18 · Berk** — Answer to the review at a73905411: without a home directory the failed catalogue save is named (stderr and catalogue_error); adopt refuses two files for one lane id; the form's refusal names a way out that works and the fault of a file that stopped loading. Tests: TestSaveToCatalogueWithoutAHome, TestAdoptRefusesTwoFilesForOneLane. Left as notes: at 80x24 the 'board created' line of the lane settings is below the window, a lanes directory deleted while the form is open, two failed renames in a row.
+- **2026-12-28 04:18 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
+- **2026-12-28 04:20 · Berk** — bughunt: change: blocker: internal/tui/newboard.go:49 (with :150 and :155-164) - class: the form is built from the board on screen (model.go:1762 passes m.lanes, the lanes of m.boardName) but checked and written from today's board (lane.Load), so with any board but today's open the two disagree; example 1, wrong result without a word: board docs has its own lane review named DocsReview, the form ticks and shows DocsReview, enter reports 'board x created' and writes today's Review into boards/x/lanes/review.md and into the catalogue; example 2: board docs has a lane script today's board does not have, the form ticks it and refuses it with 'no longer on today's board; untick it, or leave the lane settings and come back', and coming back gives the same refusal again, so the new advice never helps; the ticks and the lane order are that board's too, not today's as the comment on boardForm says; ran: go test -overlay probe through the real keys (showBoard docs, S, Lanes, B, enter), both examples seen
+- **2026-12-28 04:20 · Berk** — hunt report: 1 finding, 1 change (blocker), noted on 4G07X9 | read as a diff since a73905411: core/lane/boardshare.go, core/lane/boardtypes.go, internal/tui/newboard.go and boardshare_test.go, with their callers; no module read whole | not checked: Windows and macOS, the full test suite (runs elsewhere), a catalogue directory that cannot be written
+- **2026-12-28 04:20 · Berk** — bughunt: done at f09fc0e31 - 1 finding (1 change, 0 pre-existing) in 3 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/lane/boardshare.go core/lane/boardshare_test.go core/lane/boardtypes.go core/release/notes/4G07X9.md docs/COMMANDS.md internal/cli/boards.go internal/cli/boards_test.go internal/tui/lanes.go internal/tui/model.go internal/tui/newboard.go internal/tui/newboard_test.go
+- **2026-12-28 04:21 · Berk** — Answer to the hunt at f09fc0e31: B loads today's board when the form opens and the form keeps that board, so it no longer mixes the board on screen with today's; esc and B again shows the board as it is now. Test TestBoardFormIsBuiltFromTodaysBoard.
+- **2026-12-28 04:21 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
+- **2026-12-28 04:23 · Berk** — bughunt: change: internal/tui/newboard.go:50-60 (edge) - class: B loads today's board afresh and drops that load's warnings, so a lane file of today's board that does not load is left out of the form without a word, and enter creates and catalogues a board without it; a lane with a built-in id shows as an unticked built-in one, a lane with an id of its own is not listed at all (that half: read). Example: review.md gets max-rounds: zero after the lane settings were opened, B, name, description, enter: 'board x created with 9 lanes', no review, nothing names review.md; the same after following the form's own advice 'esc and open the form again'. At f09fc0e31 both were refused and named the file, because the ticks came from the older set; a file broken before the settings opened was already left out there (read). Not a blocker: the form shows the lane unticked and the board has exactly what was ticked. ran: go test -overlay probe through the keys, on HEAD and with newboard.go of f09fc0e31
+- **2026-12-28 04:23 · Berk** — hunt report: 1 finding, 1 change (edge, no blocker), noted on 4G07X9 | read as a diff since f09fc0e31: internal/tui/newboard.go, internal/tui/newboard_test.go, with the functions they call in core/lane and internal/tui/lanes.go; read whole: none; the blocker of the last round (another board on screen) no longer happens in a probe | not checked: Windows and macOS, a real terminal (form driven through the model), the full test suite and the race suite (one runs elsewhere); the ticket's notes were on screen while looking up the last closing line, so this hunt was not blind to its story
+- **2026-12-28 04:23 · Berk** — bughunt: done at 673a2fcff - 1 finding (1 change, 0 pre-existing) in 1 module, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/lane/boardshare.go core/lane/boardshare_test.go core/lane/boardtypes.go core/release/notes/4G07X9.md docs/COMMANDS.md internal/cli/boards.go internal/cli/boards_test.go internal/tui/lanes.go internal/tui/model.go internal/tui/newboard.go internal/tui/newboard_test.go
+- **2026-12-28 04:29 · Berk** — review: done at 673a2fcff
+- **2026-12-28 04:48 · Berk** — The coordinator ruled the symlink point a blocker. All copies now go through one check in core/lane/links.go: adopt, publish, save to catalogue, create --type, create --lanes, and for single lanes adopt, publish, export, add, refresh from the catalogue and a board's first set-up. The catalogue directories themselves may still be links, their owner made them; a single lane file linked from dotfiles is refused when it is copied. README lists the new commands. Merged origin/master a4585cead, no conflicts.
+- **2026-12-28 04:49 · Berk** — worked: in-progress on opus-5-6 (by jaira move)

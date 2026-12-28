@@ -1,0 +1,46 @@
+---
+id: 01MAXFV6RHXD3H2XW51TDD66WZ
+title: "Drei Restfehler vom Board-Formular: kaputte Lane fehlt stumm, 'board created' nicht zu sehen, Pfad mit [ findet keine Lanes"
+status: backlog
+ready: false
+creator: Berk
+goal: "A person sees in the B form which lane file does not load, sees that a board was created also at 80x24, and a repository whose path contains [ loads its lanes like any other."
+context: |-
+  Three real defects left over from 4G07X9 (board catalogue and the new-board form, B in the lane settings). None loses data; the review and hunt of 28.12. reproduced all three except where said.
+
+  1. A lane file that does not load is missing from the B form without a word. Put 'max-rounds: zero' into .jaira/lanes/review.md, open the lane settings, press B: Review stands there unticked, as the built-in lane, and nothing names the broken file. Enter creates the board without it. Only ticking it is refused, with the file named. A broken lane with an id of its own is not listed at all. Cause: openBoardForm in internal/tui/newboard.go drops the warnings lane.Load returns.
+
+  2. At 80x24 the line 'board x created with 10 lanes; saved to your catalogue' is below the window, so the form just closes. A failed save to the catalogue is on the same line. It shows from 27 rows on. Place: internal/tui/lanes.go, the message of the lane settings screen; older than 4G07X9.
+
+  3. A repository path that contains [ (such as /tmp/a[b) finds no lanes: filepath.Glob reads the path as a pattern. 'jaira boards publish default' there writes a board with no lanes and exits 0. Places: hasLaneFiles in core/lane/boards.go, readLaneDir in core/lane/lane.go, and the same pattern in core/lane/boardshare.go, links.go, share.go, order.go. Older than 4G07X9. os.ReadDir and a suffix check would do.
+
+  Line numbers are left out because 4G07X9 is not on master yet; the names hold on its branch.
+definition-of-done: "The B form names every lane file of today's board that did not load, with the fault, when it opens; Test"
+tags: []
+blocked-by: []
+related: []
+follows: 01M5GFAV1C3DV9NWZFXC4G07X9
+commits: []
+created-at: 2026-12-28T04:51:52Z
+updated-at: 2026-12-28T04:51:52Z
+---
+
+# Drei Restfehler vom Board-Formular: kaputte Lane fehlt stumm, 'board created' nicht zu sehen, Pfad mit [ findet keine Lanes
+
+## Definition of Done
+
+- [ ] The B form names every lane file of today's board that did not load, with the fault, when it opens; Test
+- [ ] At 80x24 the message after creating a board is on screen, the failed catalogue save too; Test
+- [ ] A repository path with [ in it loads its lanes, and publish and create copy them; Test
+
+## Options
+
+- [ ] brainstorm
+- [ ] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+## Progress
+
