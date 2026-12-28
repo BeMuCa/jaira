@@ -139,6 +139,7 @@ harness/report.py SD2                                    # grades, distance to t
 - Use a run number that is not in `results/` yet; a job whose result exists is skipped.
 - Stop the queue whenever you like and start it again with the same command. It goes
   on where it was. `runs/queue.log` says what happened.
+- `queues/sd2-exploration.txt` is the queue of the first exploration, as an example.
 - `harness/agent-limit` is the number of agents that may run at once.
 - Judges need the code of both runs, and that stays in `runs/` on your computer. So
   run a baseline of your own; one from the table cannot be judged again.
