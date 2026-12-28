@@ -17,7 +17,7 @@ related:
   - 01M67K72RDJY2N2R2KQGATDG74
 commits: []
 created-at: 2026-11-04T21:22:37Z
-updated-at: 2026-12-28T01:11:37Z
+updated-at: 2026-12-28T01:16:42Z
 updated-by: Berk
 question: ""
 round: 2
@@ -53,3 +53,4 @@ Temperatur: das Agent-Werkzeug von Claude Code nimmt je Subagent nur Modell und 
 Wege: A) nur ein Skill jaira-role-debate <ticket> [--pairs N]: je Paar ein Pro- und ein Contra-Agent, 2 Runden, die Paare unterscheiden sich durch Modell und Effort statt Temperatur (z.B. cheap/low, cheap/high, strong/high), Speicherregel wie bei FSPJP9 (free -h, unter 2 GiB nacheinander, nie mehr als 4 zugleich), EINE Zusammenfassung als Notiz am Ticket: staerkstes Pro, staerkstes Contra, was offen bleibt. Kostet: eine SKILL.md plus shipped.sha256, kein Binary-Code; je Lauf 2xN Agenten mal 2 Runden an Tokens. B) wie A, dazu eine mitgelieferte Lane 'debate' zwischen ideas und backlog mit skill: jaira-role-debate. Kostet zusaetzlich eine Lane-Datei, haengt an ENCFVZ (muss erst gemergt sein) und aendert die Lane-Reihenfolge fuer alle Boards. C) nicht bauen: jaira-role-brainstorm um einen Gegenredner erweitern (ein Absatz), kein Schwarm. Am kleinsten, aber nicht das, was am 04.11. gewuenscht war. D) echte Temperatur ueber die API: bricht 'keine Laufzeit-Abhaengigkeit' - nicht empfohlen.
 Empfehlung: A. Der Skill laesst sich spaeter mit einer Zeile in eine Lane haengen (B), sobald ENCFVZ da ist. Gemessen am Projekt ('kleiner als paca') ist das eine Spielerei; dass sie gebaut wird und dass Modell/Effort die Temperatur ersetzt, ist Berks Entscheidung - deshalb human. Die DoD ist noch der Platzhalter und wird nach der Antwort geschrieben.
 - **2026-12-28 01:11 · Berk** — Berk 28.12.2026, Antwort: kein reiner Skill, sondern ein eigenes Board. (1) Mehrere Agenten entwickeln Ideen zu einem Thema; je Agent sind Level, Modell und Anbieter waehlbar. (2) Ein Overseer/Watchdog schaut zu: die Agenten melden ihm jede Idee, er kennt gesperrte Themen und bricht einen Agenten ab, der eines verfolgt. Er meldet auch, wenn zwei dieselbe Idee verfolgen; ob das stoert, laesst Berk offen. Einschaetzung der Session dazu: der Overseer muss GLEICHZEITIG mit dem Schwarm laufen. Eine Lane danach kann niemanden mehr abbrechen, und zwei Lanes zugleich kann ein Board heute nicht (W5DJ0A). Vorschlag: der Overseer gehoert als eigener Agent zur Schwarm-Lane, nicht als Lane dahinter.
+- **2026-12-28 01:16 · Berk** — 28.12.2026: je Agent eigenes Modell und Anbieter kommt mit 8RDZBQ (Milestone andere-ki-anbieter).
