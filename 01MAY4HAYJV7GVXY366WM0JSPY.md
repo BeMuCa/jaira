@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T10:53:28Z
-updated-at: 2026-12-28T13:12:33Z
+updated-at: 2026-12-28T13:12:37Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -110,3 +110,4 @@ back-count: 2
 - **2026-12-28 13:12 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-28 13:12 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-28 13:12 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 13:12 · Berk** — waiting: bug hunt round 3 (background agent) since 14:12
