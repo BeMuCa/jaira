@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T03:51:41Z
+updated-at: 2026-12-28T04:03:15Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -161,3 +161,4 @@ review-verdict-gaps: |-
 - **2026-12-28 03:50 · Berk** — bughunt: done at 03de7f337 - 3 findings (3 change, 0 pre-existing) in 3 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/lane/boardshare.go core/lane/boardshare_test.go core/lane/boardtypes.go core/release/notes/4G07X9.md docs/COMMANDS.md internal/cli/boards.go internal/cli/boards_test.go internal/tui/lanes.go internal/tui/model.go internal/tui/newboard.go internal/tui/newboard_test.go
 - **2026-12-28 03:51 · Berk** — Answer to the hunt at 03de7f337: only a file that does not parse or cannot be read counts as broken, under the id it names, else its file name; an id line with spaces or quotes is read too; lanes are placed by today's own terminal lane when it has one. Left: an unreadable file named differently from its id. Tests: TestPickingALaneThatDoesNotLoad, TestPickableLanesKeepToTheBoardsOwnTerminalLane.
 - **2026-12-28 03:51 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
+- **2026-12-28 04:03 · Berk** — bughunt: change: blocker: core/lane/boardtypes.go:256-265 - class: a lane file that does not parse is held against only ONE id, the one laneIDLine guesses; when that guess is not a usable id the file name is dropped, and the built-in lane stands in for the file unsaid. Example: .jaira/lanes/review.md with "id: Review" (capital R): boards create x --lanes backlog,review,done exits 0 and writes the shipped review lane, not the one in the file. Same with "id: re view", "id: &a review", an unresolved merge conflict whose first side has another id, and any file without a readable id line in its head but with a line "id: foo" in its prompt body (the regex searches the whole file, not the head). At 03de7f337 all six were refused with exit 2; 683e51e49 brought it in. ran: both builds on throwaway repos, six inputs each (old: 6x exit 2, new: 6x exit 0 with the built-in text); control "id: review" + max-rounds: zero still exit 2
