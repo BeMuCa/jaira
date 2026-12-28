@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T03:04:21Z
+updated-at: 2026-12-28T03:26:19Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -29,16 +29,16 @@ outcome-why: "Boards could only be made by hand in one repo; Berk wants them han
 outcome-resolves: "DoD 1-9, proofs on the items. Checked: concurrency, error paths, unusual input, permissions; tests named on the items."
 review-summary: "none"
 review-gaps: none
-test-verdict: "pass at 07b2fa410: affected tests green; built binary on scratch boards: create --lanes, --type from the catalogue, publish/shared/adopt with new-tickets, second publish exit 3, unknown and empty --lanes exit 2, broken lane exit 2 with the earlier publish intact, unwritable catalogue is a warning; two parallel creates: one exit 0, one exit 3; form driven in tmux at 80x24. Whole suite: run after the review on the final commit"
+test-verdict: "pass: at c52ba8a13 build, vet, gofmt clean; core/lane ok, internal/tui Board tests ok (150x40 to 30x8, 510-character refusal). Built binary at earlier commits of this round in scratch repos: create --lanes, --type from the catalogue, publish/shared/adopt, refusals, parallel creates (one 0, one 3); B form driven in tmux at 80x24. Full race suite runs before the push."
 review-verdict: "send-back: DoD 9 - at 40x10 and smaller the create form loses its key hints, at 30x8 the refusal too, though the item says any window size; the other eight items hold in code, tests and by hand"
 review-round: 5
 review-check: "1. mkdir -p /tmp/rv4g/home && cd ~/git/.worktrees/jAIra-4g07x9 && go build -o /tmp/rv4g/jaira ./cmd/jaira && export JAIRA_HOME=/tmp/rv4g/home J=/tmp/rv4g/jaira && git init -q /tmp/rv4g/a && git init -q /tmp/rv4g/b && cd /tmp/rv4g/b && $J init && cd /tmp/rv4g/a && $J init  -> two boards are set up; your own ~/.jaira is not touched  2. $J boards create video --lanes backlog,todo,in-progress,review,done --description \"Video work\" && $J boards types  -> \"Saved to your catalogue in /tmp/rv4g/home/boards/video\", and the list has a row \"video  catalogue  Video work\"  3. cd /tmp/rv4g/b && $J boards create clips --type video --description \"Clips\" && $J boards  -> clips is built in the other repository with the five lanes and is listed  4. cd /tmp/rv4g/a && $J boards publish video; $J boards publish video; $J boards shared  -> the first publish prints a path, the second is refused with \"use --force\", shared lists video with its lanes  5. JAIRA_HOME=/tmp/rv4g/home2 $J boards adopt .jaira/shared/*/boards/video  -> \"adopted /tmp/rv4g/home2/boards/video\"  6. $J, then enter on a project, S, enter on Lanes, B; type quick, tab, a description, tab, space on Critique, enter in a 40x10 window as well as a large one  -> Critique stands right after Implementing in the list; enter creates the board (q out, $J boards in that project lists quick); doing it again with the same name shows \"board already exists\" and the key hints stay visible"
-round: 7
-back-from: testing
+round: 8
+back-from: review
 back-by: lane
 back-count: 1
 executed-by: opus-5-6
-hunt-verdict: "pass: bughunt done at 07b2fa410, 1 change (edge: mode of leftover files, symlinked lanes dir), 1 pre-existing (repository path with a bracket) - both notes"
+hunt-verdict: "pass: bughunt done at c52ba8a13, 1 change edge (a cut double-width name can hide the cursor), 0 blockers; earlier edges are notes on the ticket"
 review-verdict-gaps: |-
   blocker: DoD 9 - at a small window the create form does not keep refusal and key hints on screen, though the item says "at any window size": 5 header rows are always drawn (internal/tui/newboard.go:169-201) and the overflow falls off the bottom. ran in tmux: 40x10 with a "board already exists" refusal shows no key hints; 30x8 with a bad name cuts the refusal itself too. 40x12 and larger is fine. Fix: give up header rows, then checklist rows, before the footer; add a size like 40x10 with a long refusal to TestBoardFormFitsItsWindow (smallest today 60x14, short refusal)
   note: edge: fix-now: placeInto (core/lane/boardtypes.go:402) rewrites leftover files with mode 0644, so a 0755 script in the lanes directory loses its executable bit; pass the mode of the original file. ran: run.sh was -rw-r--r-- after boards create
@@ -140,3 +140,8 @@ review-verdict-gaps: |-
 - **2026-12-28 03:00 · Berk** — bughunt: done at b24f7680d - 2 findings (2 change, 0 pre-existing) in 2 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/lane/boardshare.go core/lane/boardshare_test.go core/lane/boardtypes.go core/release/notes/4G07X9.md docs/COMMANDS.md internal/cli/boards.go internal/cli/boards_test.go internal/tui/lanes.go internal/tui/model.go internal/tui/newboard.go internal/tui/newboard_test.go
 - **2026-12-28 03:04 · Berk** — Answer to the hunt at b24f7680d: a refusal longer than the window is cut with an ellipsis, one row stays for the focused field and the hints stay whole; leftover files get their mode by chmod, so the umask no longer takes bits away. Tests: TestBoardFormFitsItsWindow (510-character refusal at every size), the leftover test with mode 0666.
 - **2026-12-28 03:04 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
+- **2026-12-28 03:23 · Berk** — bughunt: change: internal/tui/newboard.go:176 - class: a field text of double-width characters that is cut at the left to fit; TruncateLeft drops over+1 cells only where a character ends there, else one fewer, and truncate in line 181 then cuts the right end; example: a description of repeated 漢字 on a 22-column window loses the cursor and the last character typed; edge, display only, the saved text is whole; ran: go test -overlay with a render probe over widths 20-130 and heights up to 45 (no cursor for wide text, never for plain text)
+- **2026-12-28 03:23 · Berk** — hunt report: 1 finding, 1 change, 0 blockers, note on 4G07X9 | read whole: none, read as a diff since b24f7680d: core/lane/boardtypes.go internal/tui/newboard.go and their tests | not checked: the kept file mode on Windows, the form in a real terminal, windows with fewer rows than the key hints plus two
+- **2026-12-28 03:23 · Berk** — bughunt: done at c52ba8a13 - 1 finding (1 change, 0 pre-existing) in 2 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/lane/boardshare.go core/lane/boardshare_test.go core/lane/boardtypes.go core/release/notes/4G07X9.md docs/COMMANDS.md internal/cli/boards.go internal/cli/boards_test.go internal/tui/lanes.go internal/tui/model.go internal/tui/newboard.go internal/tui/newboard_test.go
+- **2026-12-28 03:26 · Berk** — The full race suite at c52ba8a13 failed in internal/wintrap (TestRepositoryIsClean): the chmod of leftover files had no Windows branch. It has one now. internal/cli hit go's default 10 minutes under -race; CI allows 20, so the suite is run with -timeout 30m.
+- **2026-12-28 03:26 · Berk** — worked: in-progress on opus-5-6 (by jaira move)

@@ -8,6 +8,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"sort"
 	"strings"
@@ -407,11 +408,14 @@ func placeInto(tmp, dst string) error {
 		if err != nil {
 			return err
 		}
-		if err := os.WriteFile(filepath.Join(tmp, e.Name()), b, 0o600); err != nil {
+		if err := os.WriteFile(filepath.Join(tmp, e.Name()), b, fi.Mode().Perm()); err != nil {
 			return err
 		}
-		if err := os.Chmod(filepath.Join(tmp, e.Name()), fi.Mode().Perm()); err != nil {
-			return err
+		// The umask may have taken bits away; Windows has neither.
+		if runtime.GOOS != "windows" {
+			if err := os.Chmod(filepath.Join(tmp, e.Name()), fi.Mode().Perm()); err != nil {
+				return err
+			}
 		}
 	}
 	return placeOver(tmp, dst)
