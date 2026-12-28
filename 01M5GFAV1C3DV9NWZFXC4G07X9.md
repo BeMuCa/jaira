@@ -20,10 +20,10 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T10:53:24Z
+updated-at: 2026-12-28T10:55:11Z
 updated-by: Berk
-claimed-by: merge-4g07x9
-claimed-at: 2026-12-28T02:23:15Z
+claimed-by: H96YNB-3769517
+claimed-at: 2026-12-28T10:55:11Z
 outcome-what: "Boards get a personal catalogue ~/.jaira/boards, boards create --lanes, publish/shared/adopt, and B in the lane settings opens a create form. Copies carry a board's new-tickets file, are written beside their place and swapped in whole, run under the store lock, refuse a lane that does not load and refuse symbolic links by path; the form is built from today's board and fits windows from 30x8 up."
 outcome-why: "Boards could only be made by hand in one repo; Berk wants them handled like lanes. The hunts and the review after the merge found ways to lose a board or half of one."
 outcome-resolves: "DoD 1-9, proofs on the items. Checked: concurrency, error paths, unusual input, permissions; tests named on the items."
