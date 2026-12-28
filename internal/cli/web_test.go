@@ -378,20 +378,7 @@ func TestWebListsOpenTicketsOfEveryBoard(t *testing.T) {
 	if out, err := runCLI(t, dir, "init"); err != nil {
 		t.Fatalf("init: %v\n%s", err, out)
 	}
-	lanes := filepath.Join(dir, ticket.DirName, "boards", "bugs", "lanes")
-	if err := os.MkdirAll(lanes, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	for name, text := range map[string]string{
-		"found.md": "---\nid: found\nname: Found\n---\n",
-		"done.md":  "---\nid: done\nname: Checking\n---\n",
-		"fixed.md": "---\nid: fixed\nname: Fixed\nterminal: true\n---\n",
-		"order":    "found\ndone\nfixed\n",
-	} {
-		if err := os.WriteFile(filepath.Join(lanes, name), []byte(text), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
+	bugsLanes(t, filepath.Join(dir, ticket.DirName, "boards", "bugs", "lanes"))
 	g.dir = dir
 	s, err := openStore()
 	if err != nil {
@@ -557,8 +544,17 @@ func TestWebListsLanesInBoardOrderWithKind(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var lanes []web.Lane
-	webGet(t, (&web.Server{Source: newWebSource(s, refs)}).Handler(), "/api/lanes", &lanes)
+	bugsLanes(t, filepath.Join(dir, ticket.DirName, "boards", "bugs", "lanes"))
+	if err := os.MkdirAll(filepath.Join(dir, ticket.DirName, "boards", "empty", "lanes"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	var boards []web.Board
+	webGet(t, (&web.Server{Source: newWebSource(s, refs)}).Handler(), "/api/boards", &boards)
+	bugs := []web.Lane{{ID: "found", Name: "Found", Kind: "work"}, {ID: "done", Name: "Checking", Kind: "work"}, {ID: "fixed", Name: "Fixed", Kind: "terminal"}}
+	if len(boards) != 2 || boards[0].Name != "default" || boards[1].Name != "bugs" || !slices.Equal(boards[1].Lanes, bugs) {
+		t.Fatalf("boards = %+v; want today's, then bugs with %+v", boards, bugs)
+	}
+	lanes := boards[0].Lanes
 	kind := map[string]string{}
 	var order []string
 	for _, l := range lanes {
@@ -865,5 +861,24 @@ func TestWebWritesUnderTheNameThePeopleListGivesNow(t *testing.T) {
 	}
 	if author := gitOut(t, ada, "log", "-1", "--format=%an", "refs/jaira/epics/later"); strings.TrimSpace(author) != "Ada Lovelace" {
 		t.Errorf("the epic's ref commit is authored by %q, want Ada Lovelace", author)
+	}
+}
+
+// bugsLanes fills dir with the lanes of a second board: found, done (which is
+// not its terminal lane) and fixed.
+func bugsLanes(t *testing.T, dir string) {
+	t.Helper()
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for name, text := range map[string]string{
+		"found.md": "---\nid: found\nname: Found\n---\n",
+		"done.md":  "---\nid: done\nname: Checking\n---\n",
+		"fixed.md": "---\nid: fixed\nname: Fixed\nterminal: true\n---\n",
+		"order":    "found\ndone\nfixed\n",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
 	}
 }

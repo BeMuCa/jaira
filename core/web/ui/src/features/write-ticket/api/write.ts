@@ -2,7 +2,8 @@ import { sign, type Open } from '@/entities/phone';
 import { projectKey, Refused, request } from '@/shared/api';
 import type { Created, NewTicket, Sending, TicketForm } from '../model/types';
 
-export const fetchForm = () => request<TicketForm>('/api/form');
+// board: the one the ticket goes on, '' to leave that to the board's template.
+export const fetchForm = (board: string) => request<TicketForm>(`/api/form?${new URLSearchParams({ board })}`);
 
 // The signature a phone puts under a write: its open session, the write's
 // number, and the time on the computer's clock.
@@ -25,8 +26,10 @@ async function change<T>(kind: 'create' | 'assign', body: unknown, { open, id, a
 }
 
 // As 'jaira create' does: same file, same lane rule, sent at once.
-export const createTicket = (t: NewTicket, by?: Signing) =>
-  by ? change<Created>('create', t, by) : request<Created>('/api/tickets', { method: 'POST', body: JSON.stringify(t) });
+export function createTicket(ticket: NewTicket, board: string, by?: Signing) {
+  const t = { ...ticket, board };
+  return by ? change<Created>('create', t, by) : request<Created>('/api/tickets', { method: 'POST', body: JSON.stringify(t) });
+}
 
 // was: who the page showed. Somebody else by now is refused.
 export const setAssignee = (id: string, assignee: string, was: string, by?: Signing) =>

@@ -21,7 +21,7 @@ import (
 // Form offers the tags 'jaira tags' lists and everybody the board knows: the
 // people list, whoever wrote or holds one of its tickets, and the person at
 // this computer, each under one name.
-func (w *webSource) Form() (web.Form, error) {
+func (w *webSource) Form(board string) (web.Form, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	lanes, err := lane.Load(w.s.Root)
@@ -38,10 +38,13 @@ func (w *webSource) Form() (web.Form, error) {
 		return web.Form{}, err
 	}
 	// Where makeTicket puts it: a template may name the board.
-	_, tpl, _, _ := templateBody(w.s, "")
-	target, err := boardLanes(w.s, tpl[ticket.FieldBoard])
+	if board == "" {
+		_, tpl, _, _ := templateBody(w.s, "")
+		board = tpl[ticket.FieldBoard]
+	}
+	target, err := boardLanes(w.s, board)
 	if err != nil {
-		return web.Form{}, err
+		return web.Form{}, webRefusal(err)
 	}
 	out := web.Form{Lane: target.NewTicketLane()}
 	for _, r := range countTags(all, lanes, reg) {
@@ -69,7 +72,8 @@ func (w *webSource) Form() (web.Form, error) {
 
 // CreateTicket makes the ticket with the call 'jaira create' makes, and sends
 // it the way that does: taken by the remote it lives on its ref, refused it
-// keeps its file and stays queued. It lands on today's board, or the one a template names, and follows
+// keeps its file and stays queued. It lands on the board the page shows, or,
+// with all of them shown, on today's or the one a template names. It follows
 // nothing: the branch this checkout is on says nothing about what somebody
 // writes in a browser.
 func (w *webSource) CreateTicket(in web.NewTicket) (web.Created, error) {
@@ -101,6 +105,7 @@ func (w *webSource) create(in web.NewTicket) (c *madeTicket, warning string, err
 	w.actAsNow()
 	c, err = makeTicket(w.s, coreidentity.People(w.s.Root), newTicket{
 		Title: in.Title, Goal: in.Goal, Context: in.Context, DoD: in.DoD, Tags: in.Tags, Assignee: in.Assignee, Follows: followsNone,
+		Board: in.Board, BoardGiven: in.Board != "",
 	}, time.Now())
 	if c == nil {
 		return nil, "", webRefusal(err)

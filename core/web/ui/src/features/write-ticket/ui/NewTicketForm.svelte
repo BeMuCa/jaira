@@ -16,7 +16,9 @@
   import { useWriter } from '../model/writer.svelte';
   import UnlockButton from './UnlockButton.svelte';
 
-  let { isShown, oncreated, onopen }: {
+  let { board, isShown, oncreated, onopen }: {
+    // The board the ticket goes on, '' with all of them shown.
+    board: string;
     // The names to choose from are read again each time the form is shown.
     isShown: boolean;
     oncreated: () => void;
@@ -50,6 +52,7 @@
   }
 
   $effect(() => {
+    void board;
     if (isShown) untrack(() => void load());
   });
   // Not while it is sent: what went through is told by the draft still reading
@@ -57,15 +60,20 @@
   function fit() {
     if (form && !busy) draft.ticket = offeredOnly(draft.ticket, form);
   }
+  // Only the last one started counts: an earlier one may be for another board.
+  let loads = 0;
   async function load() {
+    const n = ++loads;
     takeOver();
     try {
-      form = await fetchForm();
+      const read = await fetchForm(board);
+      if (n !== loads) return;
+      form = read;
       fit();
       await writer.look(form);
       unread = '';
     } catch (e) {
-      unread = (e as Error).message;
+      if (n === loads) unread = (e as Error).message;
     }
   }
 
@@ -77,8 +85,9 @@
     missing = [];
     made = undefined;
     const sent = $state.snapshot(draft);
+    const target = board;
     try {
-      made = await createTicket(sent.ticket, await writer.signing(sent.id));
+      made = await createTicket(sent.ticket, target, await writer.signing(sent.id));
       takeOver();
       // What another tab typed since is not what was sent, and stays.
       if (keptAs(draft) === keptAs(sent)) draft = newDraft(newId());
@@ -178,7 +187,7 @@
       {#if writer.access === 'locked'}<UnlockButton {writer} label="Unlock to create" />
       {:else if unread && !writer.access}<Button onclick={load}>Try again</Button>
       {:else}<Button type="submit" disabled={busy || !writer.access}>{busy ? 'Creating…' : 'Create ticket'}</Button>{/if}
-      {#if form}<span class="text-muted-foreground flex items-center gap-1.5 text-sm">It lands in <LaneBadge lane={form.lane} /></span>{/if}
+      {#if form}<span class="text-muted-foreground flex items-center gap-1.5 text-sm">It lands in <LaneBadge lane={form.lane} />{#if board}on board {board}{/if}</span>{/if}
     </div>
     </fieldset>
   </form></Card.Root>

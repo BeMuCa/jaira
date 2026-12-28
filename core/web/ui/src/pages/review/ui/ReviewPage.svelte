@@ -1,9 +1,10 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
+  import { fetchBoards, lanesOf, onBoard, settled, withBoard, type Board as ProjectBoard } from '@/entities/board';
   import { fetchEpics, type Epic } from '@/entities/epic';
   import { fetchTicket, fetchTickets, fetchUnassigned, type OpenTickets, type Ticket, type TicketDetail } from '@/entities/ticket';
   import { fetchSync, type SyncState } from '@/entities/sync';
-  import { fetchLanes, setLanes, type Lane } from '@/entities/lane';
+  import { setLanes } from '@/entities/lane';
   import { withProject, type Project } from '@/entities/project';
   import { assignToEpic, removeFromEpic } from '@/features/assign-to-epic';
   import { closeEpic, reopenEpic } from '@/features/close-epic';
@@ -21,7 +22,13 @@
   import { clock } from '@/shared/lib';
   import { tabOf, TABS } from '../model/tab';
 
-  let { project }: { project: Project } = $props();
+  let { project, board = $bindable(), boards = $bindable() }: {
+    project: Project;
+    // The board shown, '' for all of them.
+    board: string;
+    // The names to choose from, as last read here.
+    boards: string[];
+  } = $props();
 
   // The server fetches once a minute; the page rereads on the same beat, so
   // what a teammate changed shows up without a reload.
@@ -30,12 +37,12 @@
   // page whose command is gone says so before anybody drags onto it.
   const HEARTBEAT_MS = 10_000;
 
-  let epics = $state<Epic[]>([]);
-  // The tickets of each tab, undefined until its first answer: until then the
-  // page does not say there are none.
+  let allEpics = $state<Epic[]>([]);
+  // The tickets of each tab, of every board, undefined until its first answer:
+  // until then the page does not say there are none.
   let unassigned = $state<Ticket[]>();
   let opens = $state.raw<OpenTickets>();
-  let lanes = $state.raw<Lane[]>([]);
+  let known = $state.raw<ProjectBoard[]>([]);
   let tab = $state(tabOf(location.hash));
   let sync = $state<SyncState>({});
   let error = $state('');
@@ -47,8 +54,14 @@
   // opens the same list.
   let filter = $state(fromQuery(location.search));
 
-  const tickets = $derived(opens?.tickets ?? []);
-  const options = $derived(choices(tab === 'tickets' ? tickets : [...(unassigned ?? []), ...epics.flatMap((e) => e.tickets)]));
+  // Of the board shown from here on. An epic belongs to the project: it stays,
+  // and its progress counts all of it; only its list is the board's.
+  const lanes = $derived(lanesOf(known, board));
+  $effect.pre(() => setLanes(lanes));
+  const tickets = $derived(onBoard(opens?.tickets ?? [], board));
+  const loose = $derived(onBoard(unassigned ?? [], board));
+  const epics = $derived(allEpics.map((e) => ({ ...e, tickets: onBoard(e.tickets, board) })));
+  const options = $derived(choices(tab === 'tickets' ? tickets : [...loose, ...epics.flatMap((e) => e.tickets)]));
   // The keys a ticket carries are those of every epic counting it, closed
   // ones too: the key asks what was done for a task, not what is open.
   const keysOf = $derived.by(() => {
@@ -65,7 +78,7 @@
     for (const e of epics) for (const x of e.external ?? []) if (!seen.has(x.key.toUpperCase())) seen.set(x.key.toUpperCase(), x.key);
     return [...seen.values()].sort((a, b) => a.localeCompare(b));
   });
-  const shown = $derived((unassigned ?? []).filter((t) => matches(t, filter, keysOf.get(t.id))));
+  const shown = $derived(loose.filter((t) => matches(t, filter, keysOf.get(t.id))));
   const openFilter = $derived(openOnly(filter));
   const shownOpen = $derived(tickets.filter((t) => matches(t, openFilter, keysOf.get(t.id))));
   // An epic none of whose tickets match has nothing to show while a filter
@@ -80,7 +93,7 @@
   );
 
   function writeAddress() {
-    const q = withProject(toQuery(filter), project.key);
+    const q = withProject(withBoard(toQuery(filter), board), project.key);
     if (q !== location.search) history.replaceState(null, '', location.pathname + q + location.hash);
   }
   $effect(writeAddress);
@@ -104,12 +117,13 @@
     const n = ++loads;
     try {
       // The epics on both tabs: the key filter reads them.
-      const answers = await Promise.all([fetchEpics(), tab === 'tickets' ? fetchTickets() : fetchUnassigned(filed), fetchSync(), fetchLanes()]);
+      const answers = await Promise.all([fetchEpics(), tab === 'tickets' ? fetchTickets() : fetchUnassigned(filed), fetchSync(), fetchBoards()]);
       if (n !== loads) return;
-      [epics, , sync, lanes] = answers;
+      [allEpics, , sync, known] = answers;
       if ('problems' in answers[1]) opens = answers[1];
       else unassigned = answers[1];
-      setLanes(lanes);
+      boards = known.map((b) => b.name);
+      board = settled(board, boards);
       error = '';
     } catch (e) {
       if (n === loads) error = (e as Error).message;
@@ -213,15 +227,15 @@
       <ul>{#each opens.problems as p, i (i)}<li>{p}</li>{/each}</ul></details>
   {/if}
   {#if shownOpen.length > 0}
-    <Board project={project.key} {lanes} tickets={shownOpen} filter={narrows(openFilter) ? toQuery(openFilter) : ''} onopen={open} />
+    {#key board}<Board project={project.key} {lanes} tickets={shownOpen} filter={narrows(openFilter) ? toQuery(openFilter) : ''} onopen={open} />{/key}
   {:else}
-    <p class="text-muted-foreground">{!opens ? (error ? '' : 'Loading…') : narrows(openFilter) ? 'No open ticket matches the filter.' : opens.problems.length ? 'No open ticket could be read.' : 'No open ticket.'}</p>
+    <p class="text-muted-foreground">{!opens ? (error ? '' : 'Loading…') : narrows(openFilter) ? 'No open ticket matches the filter.' : opens.problems.length ? 'No open ticket could be read.' : board ? 'No open ticket on this board.' : 'No open ticket.'}</p>
   {/if}
 </Tabs.Content>
 <Tabs.Content tabindex={-1} value="epics" class="mx-auto mt-5 grid w-full max-w-7xl gap-6 text-[length:inherit] lg:grid-cols-2">
   <UnassignedList
     tickets={shown}
-    empty={!unassigned ? (error ? '' : 'Loading…') : narrows(filter) ? 'No ticket in no epic matches the filter.' : 'Every open ticket belongs to an epic.'}
+    empty={!unassigned ? (error ? '' : 'Loading…') : narrows(filter) ? 'No ticket in no epic matches the filter.' : board ? 'Every open ticket on this board belongs to an epic.' : 'Every open ticket belongs to an epic.'}
     onopen={open}
     onremove={(epic, id) => change(() => removeFromEpic(epic, id))}
   />
@@ -238,7 +252,7 @@
   />
 </Tabs.Content>
 <Tabs.Content tabindex={-1} value="new" class="mt-5 w-full max-w-3xl text-[length:inherit]">
-  <NewTicketForm isShown={tab === 'new'} oncreated={load} onopen={open} />
+  <NewTicketForm {board} isShown={tab === 'new'} oncreated={load} onopen={open} />
 </Tabs.Content>
 </Tabs.Root>
 
