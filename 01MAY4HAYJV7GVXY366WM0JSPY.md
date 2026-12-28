@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T10:53:28Z
-updated-at: 2026-12-28T13:35:19Z
+updated-at: 2026-12-28T13:35:21Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -61,6 +61,7 @@ review-verdict-gaps: |-
   note: edge: fix-now: bench/harness/cell.sh:24 - class: a stop by a person counts as a crash; cell.sh started by itself and stopped with Ctrl-C leaves "end rc=130", counted as cut, and six of them close the run as gave-up (read). Fix: take rc=130 for a stop
   note: limit: the sandbox keeps runs fair and is no wall against a hostile program: the network is open and the Claude login can be read; README section 3 says so
   note: limit: the held-back set SH is not in the repository, so a colleague can explore boards on SD2 but only the maintainer can confirm one; README section 1 says so
+review-check: "1. cd ~/git/.worktrees/jAIra-m0jspy/bench && harness/seed-cache.sh  - after about a minute the last lines say ok for every package and show the size of the cache  2. mkdir -p runs/ref && cp -r base2/. runs/ref && patch -s -d runs/ref -p1 < reference/SD2/patch.diff  - prints nothing  3. harness/hidden.sh runs/ref SD2 runs/ref-result; grep -E \"^[0-9]+ of \" runs/ref-result/hidden.log  - after about 3 minutes: 15 of 15, then 234 of 234  4. harness/report.py all --md RESULTS.md && git diff --stat RESULTS.md  - prints nothing, the table comes from the files in results/  5. read README.md from the top as a colleague would  - after section 5 you know which commands compare your board with the baseline  6. optional, costs 7 to 9 $: echo \"B4 TINY try1\" > runs/try.txt && harness/series.py runs/try.txt && harness/brief.py B4__TINY__try1  - after about 14 minutes one line with minutes, cost and \"old 15/15\""
 ---
 
 # Der Board-Benchmark liegt im Repo unter bench/, mit Anleitung, Bewertungsliste und Ergebnissen, und ein Kollege kann ihn starten
