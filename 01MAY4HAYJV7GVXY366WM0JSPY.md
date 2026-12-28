@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T10:53:28Z
-updated-at: 2026-12-28T12:57:41Z
+updated-at: 2026-12-28T12:59:08Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -32,8 +32,8 @@ outcome-resolves: "DoD 1 to 6, each with its proof; checked from a fresh clone. 
 executed-by: opus-5-6 medium
 review-summary: none
 review-gaps: "Round 2 read the hunt's fixes: brief.py lost its second place to look for hidden.json, an rm the sandbox did not need is gone; nothing else to remove. Left: the check counting stands in collect.py, report.py and brief.py, one line each, because the scripts share no module"
-test-verdict: "fail: a stopped, cut off or hanging run gives a wrong number (see the hunt)"
-hunt-verdict: "fail: bughunt done at bf58a3ec7, 13 change, blockers among them"
+test-verdict: "fail: a hanging run drops out of the table, a queue can end without its agents (see the hunt)"
+hunt-verdict: "fail: bughunt done at 8b7a4d9d5, 8 change, 2 blockers"
 round: 2
 back-from: testing
 back-by: lane
