@@ -110,13 +110,20 @@ func (s *Store) TrimLane(lane string, keep int, folder, newest string) (out []Tr
 // StampCommits writes the MergeCommits union onto the ticket and returns what
 // was written. derive may be nil, the same "no derivation on offer" convention
 // core/gate uses.
-func (s *Store) StampCommits(t *Ticket, derive func(*Ticket) []string) ([]string, error) {
+//
+// still is asked about the ticket under its lock, and an error leaves it alone: a
+// filing passes the lane it files from, or a ticket that has left it is stamped
+// and then stays on the board.
+func (s *Store) StampCommits(t *Ticket, derive func(*Ticket) []string, still ...func(*Ticket) error) ([]string, error) {
 	var derived []string
 	if derive != nil {
 		derived = derive(t)
 	}
 	var merged []string
 	if _, err := s.Mutate(t.ID, func(t *Ticket) error {
+		if err := ask(t, still); err != nil {
+			return err
+		}
 		merged = MergeCommits(derived, t.Commits)
 		return t.Doc().SetList(FieldCommits, merged)
 	}); err != nil {
@@ -192,7 +199,11 @@ func (s *Store) FileLane(lane, folder, moved string, prepare func(*Ticket) error
 			continue
 		}
 		if prepare != nil {
-			if err := prepare(t); err != nil {
+			err := prepare(t)
+			if errors.Is(err, ErrChanged) {
+				continue // moved on since the lane was read
+			}
+			if err != nil {
 				problems = append(problems, fmt.Sprintf("%s: %v", Handle(t.ID), err))
 				continue
 			}

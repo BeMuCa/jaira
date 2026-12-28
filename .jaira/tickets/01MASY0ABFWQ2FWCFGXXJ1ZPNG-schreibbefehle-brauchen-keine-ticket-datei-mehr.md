@@ -1,7 +1,7 @@
 ---
 id: 01MASY0ABFWQ2FWCFGXXJ1ZPNG
 title: "Schreibbefehle brauchen keine Ticket-Datei mehr, die Marken 'pull it' und 'behind ref' verschwinden"
-status: review
+status: critique
 ready: true
 creator: Sascha
 goal: "Jedes Ticket laesst sich aus jedem Checkout lesen und aendern, ohne vorher 'jaira pull' zu tippen."
@@ -26,24 +26,36 @@ related:
 follows: 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T19:42:22Z
-updated-at: 2026-12-28T02:02:24Z
+updated-at: 2026-12-28T02:40:23Z
 assignee: alex
 assigned-by: alex
 updated-by: alex
-claimed-by: NVV6MG-3148273
-claimed-at: 2026-12-27T22:59:34Z
+claimed-by: NVV6MG-3149654
+claimed-at: 2026-12-28T02:02:52Z
 outcome-what: "Load liest den neuesten Stand (Ref oder Datei), Mutate schreibt darauf und ohne Datei nur auf den Ref (ticket.RefStore, Syncer.Base/RecordRef/Replacing). Marken in TUI, list, show und web entfernt, claim nennt den fremden Assignee, TUI lehnt Entscheidungen auf ungesehenem Stand ab."
 outcome-why: "Der Ref ist das Ticket, die Datei nur ein Abzug: ein Schreiben von der Datei aus musste ablehnen oder Neueres ueberschreiben."
 outcome-resolves: "note, move, dod, set und claim gehen aus jedem Checkout ohne 'jaira pull', und eine alte Datei verdeckt oder ueberschreibt nichts mehr."
 executed-by: opus-5-6 medium
-review-summary: none
-round: 4
-back-from: testing
+review-summary: "A write (note, set, dod, claim, move, archive, logbook, delete) no longer needs a ticket file in the checkout. The store takes the ticket's lock, reads the newest state from its git ref, makes the change on that and puts it back on the ref; without a file here none is made. An old file no longer hides the ref or goes over it: the write brings it up to the ref, and a line only that file had is kept aside and named. Decisions made before the write (gate of a move, claim, typed delete, filing) are asked again under the lock, so somebody else's change in between is refused or judged anew instead of lost. A rejected ticket takes no write. The marks 'pull it' and 'behind ref' are gone from board, list, show and web page. A claim on somebody else's ticket leaves the assignee and says whose it is. Boards without git or remote write files as before."
+round: 5
+back-from: review
 back-by: lane
-back-count: 2
-review-gaps: "Runde 3: doppelte Pruefung in claim entfernt (claimTicket), Parameter still an Store.Archive wieder entfernt, niemand gab ihn. Stehen gelassen: Syncer.Replacing fragt HadNewest selbst statt ueber hadBefore; Syncer.Rewrite neben Store.Mutate, die Webseite braucht die sofortige Antwort des Remotes; 'jaira take' holt eine alte Datei weiter per Pull, weil das den Remote fragt"
+back-count: 1
+review-gaps: |-
+  note: edge: fix-now: core/ticket/trim.go:123 StampCommits writes commits, updated-at and updated-by before the lane is asked again, so a filing that is then refused or skipped (jaira logbook, logbook --all, a doorway lane) has already changed the ticket; fix: give StampCommits the same StillIn check inside its Mutate, pass it from the callers that file a lane, and add a test with a ticket that leaves the lane during derive
+  note: limit: core/ticket/trim.go filesInLane - logbook --all and a lane cap leave tickets without a file here alone, so one moved to done without a file is filed with jaira logbook <id>
+  note: elsewhere: core/refsync/refsync.go:2168 isStale - a file changed by hand whose updated-at equals the ref's to the second counts as current, and the next write goes over the other person's change without a word; the build before this change does the same
+  note: elsewhere: core/mod/builtin/jaira-cockpit/hooks/register.tsx:1188 ticketHere still runs jaira pull before a press on a ticket without a file, which takes the ticket over or is refused on somebody else's; the write no longer needs it - new ticket
 test-verdict: "pass: go test -race der beruehrten Pakete auf 60274ac46 gruen, dazu core/release, core/shipped, core/role (shipped), vet, gofmt, shipped-history; Binary-Probe der fuenf Befehle ohne Datei lief auf 24a87925e; whole suite: not run yet"
 hunt-verdict: "pass: bughunt done at 60274ac46, 1 change (edge, Notiz), 2 pre-existing als JJFVPQ abgelegt"
+review-verdict: "accept: all six criteria hold, no blocker; one small edge goes back as fix-now"
+review-round: 4
+review-verdict-gaps: |-
+  note: edge: fix-now: core/ticket/trim.go:123 StampCommits writes commits, updated-at and updated-by before the lane is asked again, so a filing that is then refused or skipped (jaira logbook, logbook --all, a doorway lane) has already changed the ticket; fix: give StampCommits the same StillIn check inside its Mutate, pass it from the callers that file a lane, and add a test with a ticket that leaves the lane during derive
+  note: limit: core/ticket/trim.go filesInLane - logbook --all and a lane cap leave tickets without a file here alone, so one moved to done without a file is filed with jaira logbook <id>
+  note: elsewhere: core/refsync/refsync.go:2168 isStale - a file changed by hand whose updated-at equals the ref's to the second counts as current, and the next write goes over the other person's change without a word; the build before this change does the same
+  note: elsewhere: core/mod/builtin/jaira-cockpit/hooks/register.tsx:1188 ticketHere still runs jaira pull before a press on a ticket without a file, which takes the ticket over or is refused on somebody else's; the write no longer needs it - new ticket
+review-check: "1. cd ~/projects/.worktrees/jaira-j1zpng && go build -o ~/.cache/jaira-j1zpng ./cmd/jaira && ~/.cache/jaira-j1zpng create \"probe J1ZPNG\" --goal g --context c --dod d --follows none - it prints Created and a handle, and says no file is here  2. ~/.cache/jaira-j1zpng note <handle> hello - it prints Noted, not \"pull it first\"  3. git status --short - no file of the probe ticket is listed  4. ~/.cache/jaira-j1zpng show <handle> - the note hello is there  5. ~/.cache/jaira-j1zpng list - no row carries [pull it] or [behind ref: pull it]  6. ~/.cache/jaira-j1zpng delete <handle> and type the handle - it prints Deleted, and show no longer finds it"
 ---
 
 # Schreibbefehle brauchen keine Ticket-Datei mehr, die Marken 'pull it' und 'behind ref' verschwinden
@@ -121,3 +133,10 @@ Stehen gelassen: Rewrite bleibt neben Mutate, die Webseite braucht die sofortige
 - **2026-12-28 01:57 · alex** — bughunt: done at 60274ac46 - 3 findings (1 change, 2 pre-existing) in 5 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: .jaira/tags README.md core/gate/satisfied_test.go core/lane/settle.go core/link/link.go core/link/link_test.go core/move/move.go core/move/move_test.go core/refsync/base_test.go core/refsync/local.go core/refsync/local_test.go core/refsync/refsync.go core/refsync/send_test.go core/refsync/symlink_test.go core/release/notes/J1ZPNG.md core/ticket/afterdone_test.go core/ticket/schema.go core/ticket/store.go core/ticket/store_dupe_test.go core/ticket/trim.go core/ticket/trim_test.go core/validate/validate.go core/web/ui/dist/assets/index-BGLFY-Rx.css core/web/ui/dist/assets/index-CLCMr0Ll.js core/web/ui/dist/assets/index-DhDIIZvN.css core/web/ui/dist/index.html core/web/ui/src/entities/ticket/index.ts core/web/ui/src/entities/ticket/model/behind.ts core/web/ui/src/entities/ticket/model/types.ts core/web/ui/src/entities/ticket/ui/BoardCard.svelte core/web/ui/src/entities/ticket/ui/TicketCard.svelte core/web/ui/src/widgets/ticket-details/ui/TicketDetails.svelte core/web/web.go docs/COMMANDS.md internal/cli/claim.go internal/cli/delete.go internal/cli/handover.go internal/cli/lineends_test.go internal/cli/logbook.go internal/cli/lostraces_test.go internal/cli/milestones.go internal/cli/nofile_test.go internal/cli/refs.go internal/cli/reject.go internal/cli/rejectref_test.go internal/cli/release.go internal/cli/root.go internal/cli/stalefile_test.go internal/cli/tickets.go internal/cli/web_source.go internal/cli/web_test.go internal/cli/web_write.go internal/cli/web_write_test.go internal/cli/workers_remote.go internal/tui/checklist_test.go internal/tui/edit.go internal/tui/external.go internal/tui/external_test.go internal/tui/filereminder_test.go internal/tui/model.go internal/tui/rejectref_test.go internal/tui/signoff.go internal/tui/unseen_test.go internal/tui/view.go
 - **2026-12-28 01:58 · alex** — testing: note: edge: StampCommits schreibt die Commit-Liste, bevor Logbook die Spur noch einmal fragt; ein abgelehntes oder uebersprungenes Ablegen (jaira logbook, FileLane) hat dann schon Commits und updated-at geaendert. Beispiel: Ticket geht waehrend 'jaira logbook --all' von done nach todo. Kein Verlust. Fix: StampCommits die gleiche StillIn-Pruefung mitgeben. Die zwei alten Fehler in 'jaira release' liegen als JJFVPQ.
 - **2026-12-28 02:02 · alex** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-28 02:02 · alex** — waiting: review (neuer Agent, run-lane.sh) since 02:02
+- **2026-12-28 02:17 · alex** — review: checked by hand with a build of 45510b2fd, two clones: note, dod, set, claim, move, archive and logbook without a file work and leave git status clean; an old file is brought up and its own line is kept aside. Dead end: a lost note in my first probe was no fault of this change - it needs a hand-edited file whose updated-at equals the ref's to the second, and the build before the change loses it too.
+- **2026-12-28 02:29 · alex** — review: done at 45510b2fd
+- **2026-12-28 02:29 · alex** — review: fix-now: core/ticket/trim.go:123 StampCommits writes the ticket before the lane is asked again; give it the StillIn check inside its Mutate, pass it from logbookOut, logbook --all and the doorway, and add a test
+- **2026-12-28 02:29 · alex** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-28 02:40 · alex** — fix-now aus dem Review geschlossen: StampCommits fragt unter der Sperre dieselbe Spur wie Logbook (StillIn), alle vier Aufrufer, die eine Spur ablegen, geben sie mit; archive und reject stempeln wie bisher. Test: TestFileLaneLeavesATicketAloneThatMovedOnMeanwhile. Kein stop-after-fix: 55 geaenderte Zeilen.
+- **2026-12-28 02:40 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)

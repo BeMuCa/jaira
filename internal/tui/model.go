@@ -2663,7 +2663,7 @@ func (m *Model) settleFolder() string {
 func (m *Model) settlePrepare() func(*ticket.Ticket) error {
 	derive := m.gateEnv().DeriveCommits
 	return func(tk *ticket.Ticket) error {
-		_, serr := m.store.StampCommits(tk, derive)
+		_, serr := m.store.StampCommits(tk, derive, ticket.StillIn(tk.Status))
 		return serr
 	}
 }

@@ -134,7 +134,7 @@ func logbookAll(s *ticket.Store, w, errw io.Writer) error {
 	}
 	var skipped string
 	filed, kept, err := s.FileLane(terminal.ID, logbookFolder(), "", func(t *ticket.Ticket) error {
-		_, err := s.StampCommits(t, env.DeriveCommits)
+		_, err := s.StampCommits(t, env.DeriveCommits, ticket.StillIn(terminal.ID))
 		return err
 	})
 	if err != nil {
@@ -317,7 +317,7 @@ func logbookOut(s *ticket.Store, idArg string, w io.Writer) error {
 	// Stamp before moving: this is the moment every commit is finally known,
 	// and the commits belong to the ticket record whether or not the move
 	// that follows succeeds.
-	merged, err := s.StampCommits(t, env.DeriveCommits)
+	merged, err := s.StampCommits(t, env.DeriveCommits, ticket.StillIn(term.ID))
 	if err != nil {
 		return err
 	}
