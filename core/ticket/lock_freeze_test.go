@@ -19,6 +19,7 @@ func TestLockFileFrozenWaiterProcess(t *testing.T) {
 	if path == "" {
 		t.Skip("only run by TestLockFileFrozenWaiterSparesALivingHolder")
 	}
+	lockMaxWait = 2 * lockTimeout // so that the freeze need not take a minute
 	unlock, err := lockFile(path)
 	if err != nil {
 		t.Fatal(err)
@@ -28,7 +29,8 @@ func TestLockFileFrozenWaiterProcess(t *testing.T) {
 
 // Holder and waiter are stopped together, by Ctrl-Z, a paused container or a
 // sleeping laptop, and the clock runs on. The time asleep is not time the waiter
-// watched the lock: awake again, it leaves the holder time for a renewal.
+// watched the lock: awake again, it leaves the holder time for a renewal. Nor is
+// it time the waiter waited: it goes on, however long it slept.
 func TestLockFileFrozenWaiterSparesALivingHolder(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "x.lock")
@@ -58,7 +60,7 @@ func TestLockFileFrozenWaiterSparesALivingHolder(t *testing.T) {
 	if err := waiter.Process.Signal(syscall.SIGSTOP); err != nil {
 		t.Fatal(err)
 	}
-	time.Sleep(lockGrace + lockBeat)
+	time.Sleep(2*lockTimeout + lockBeat)
 	if err := waiter.Process.Signal(syscall.SIGCONT); err != nil {
 		t.Fatal(err)
 	}

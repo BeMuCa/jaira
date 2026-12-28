@@ -21,22 +21,44 @@ related:
   - 01MASY0ABFWQ2FWCFGXXJ1ZPNG
 commits: []
 created-at: 2026-12-28T03:31:01Z
-updated-at: 2026-12-28T09:59:35Z
+updated-at: 2026-12-28T10:34:18Z
 updated-by: alex
-claimed-by: NVV6MG-3135728
-claimed-at: 2026-12-28T09:19:28Z
+claimed-by: NVV6MG-311805
+claimed-at: 2026-12-28T10:25:14Z
 outcome-what: "Die Sperrdatei traegt ein Token: Auffrischen und Freigeben fassen nur noch die eigene an, auch bei .break. Eine Sperre gilt als tot, wenn ihre Zeit mehr als 30 s zurueck oder voraus liegt, und wird erst nach 3 s ohne Lebenszeichen gebrochen. RestoreFrom nimmt die Ticket-Sperre. hold sperrt unter der ID im Kopf der Datei. jaira restore meldet eine belegte Sperre nicht mehr als not_archived."
 outcome-why: Nach Einfrieren oder Uhrsprung konnten zwei Prozesse zugleich schreiben oder eine tote Sperre blieb liegen; Restore lief neben Schreibern.
 outcome-resolves: "Alle vier Funde aus TJS93Y. Geprueft: Nebenlaeufigkeit (lebender Halter nach Uhrsprung), Fehlerwege (Token nicht schreibbar: Sperre wird entfernt und der Fehler gemeldet), Eingaben (ID kein ULID, Datei umbenannt), Rechte (ID aus der Datei wird nur als gueltige ULID Teil des Pfads)."
 executed-by: opus-5-6 medium
-review-summary: none
-review-gaps: "lockID liest die ID jetzt ueber das vorhandene idOf statt selbst; sonst nichts zu entfernen. bgrun.Hold (Betriebssystem-Sperre) bewusst nicht uebernommen: aeltere jaira kennen nur die Sperrdatei."
-hunt-verdict: "fail: done at 704bad1e4, ein mit dem Halter eingefrorener Warter bricht dessen Sperre (Blocker), dazu 2 Kanten"
-test-verdict: "fail: Bughunt-Blocker; eigene Laeufe gruen (Race der Sperrtests, wintrap, role), internal/cli steht noch in der Schlange"
-round: 2
-back-from: testing
+review-summary: "Volles Review (Sperren), kein Delta. Jede Sperrdatei traegt jetzt eine zufaellige Kennung. Der Halter liest sie vor jedem Auffrischen und vor dem Loeschen; steht dort eine andere, fasst er die Datei nicht mehr an. Eine Sperre gilt als tot, wenn ihre Zeit mehr als 30 s in der Vergangenheit oder in der Zukunft liegt. Ein Warter bricht sie aber erst, nachdem er sie 3 s ohne Lebenszeichen beobachtet hat; Zeit, in der er selbst eingefroren war, zaehlt dabei nicht. So behaelt ein lebender Halter seine Sperre nach Schlaf oder Uhrsprung. restore nimmt die Ticket-Sperre und meldet eine nicht erhaltene Sperre mit Exit 1 statt als \"nicht im Archiv\" (5). Schreiben und restore sperren unter der ID im Kopf der Datei, nicht unter der aus dem Dateinamen."
+review-gaps: |-
+  note: edge: fix-now: core/ticket/store.go:2284 - class: lockMaxWait zaehlt die Zeit mit, in der der Warter eingefroren war. Wer laenger als etwa 60 s gestoppt war, gibt nach dem Aufwachen mit Zeitueberschreitung auf, auch bei einer toten Sperre; vor dem Ticket brach er sie und lief weiter. Selbst gemessen: 2 von 2 scheitern nach 62 s SIGSTOP. Es wird nichts geschrieben. Fix: lange Luecken zwischen zwei Blicken nicht in waited zaehlen, aber mit groesserer Kappung als lockLook (etwa lockTimeout), sonst dehnt ein langsames Windows die Obergrenze
+  note: limit: ein Halter, der allein laenger als 30 s eingefroren war, verliert seine Sperre und schreibt nach dem Aufwachen trotzdem weiter; das Ticket schuetzt nur die Sperrdatei des naechsten Halters
+  note: limit: internal/cli-Tests sind nicht gelaufen (Entscheidung des Teamleads, CI des Pull Requests); restore_lock_test.go lief noch nie, der Fall "Sperrordner nicht beschreibbar" ist hier nur mit dem gebauten Programm geprueft: Exit 1
+  note: limit: Windows und echter Laptop-Schlaf sind nur gelesen, nicht ausprobiert
+  note: elsewhere: core/ticket/store.go:1114 - restore prueft nur den gleichen Dateinamen; liegt dieselbe ID unter anderem Namen auf dem Board, steht das Ticket danach zweimal da; war vor diesem Ticket so
+  note: elsewhere: CFN1YW - dort ruft RestoreFrom unrejectRef, das LockTicket selbst nimmt; nach dem Zusammenfuehren wartet restore auf seine eigene Sperre, unrejectRef muss dann ohne eigene Sperre laufen
+hunt-verdict: "pass: bughunt done at 3e3b73244, 0 Blocker, 1 change-Kante (nach ueber 60 s Schlaf gibt ein Warter auf, schreibt nichts; Notiz), Blocker der ersten Runde nachgestellt und weg (0 von 20); 1 alter Fund abgelegt als V90MCT"
+test-verdict: "pass: core/ticket ganz und die Sperrtests mit -race gruen, wintrap und role gruen (RC=0); internal/cli left to CI (Teamlead), restore_lock_test.go daher noch nicht gelaufen; DoD 1-7 im Code geprueft; am Programm gesehen: belegte Sperre und fehlende Rechte Exit 1 und Archiv unveraendert, fehlende Datei Exit 5, tote Sperre aus der Zukunft nach 3 s uebernommen, zwei restore zugleich: einer gewinnt, sechs Schreiber zugleich: alles da"
+round: 3
+back-from: review
 back-by: lane
 back-count: 1
+review-verdict: "accept: alle sieben Punkte der Definition of Done sind im Code erfuellt, kein Blocker; eine kleine Kante (60-s-Grenze nach dem Einfrieren) geht einmal als fix-now zurueck"
+review-round: 2
+review-verdict-gaps: |-
+  note: edge: fix-now: core/ticket/store.go:2284 - class: lockMaxWait zaehlt die Zeit mit, in der der Warter eingefroren war. Wer laenger als etwa 60 s gestoppt war, gibt nach dem Aufwachen mit Zeitueberschreitung auf, auch bei einer toten Sperre; vor dem Ticket brach er sie und lief weiter. Selbst gemessen: 2 von 2 scheitern nach 62 s SIGSTOP. Es wird nichts geschrieben. Fix: lange Luecken zwischen zwei Blicken nicht in waited zaehlen, aber mit groesserer Kappung als lockLook (etwa lockTimeout), sonst dehnt ein langsames Windows die Obergrenze
+  note: limit: ein Halter, der allein laenger als 30 s eingefroren war, verliert seine Sperre und schreibt nach dem Aufwachen trotzdem weiter; das Ticket schuetzt nur die Sperrdatei des naechsten Halters
+  note: limit: internal/cli-Tests sind nicht gelaufen (Entscheidung des Teamleads, CI des Pull Requests); restore_lock_test.go lief noch nie, der Fall "Sperrordner nicht beschreibbar" ist hier nur mit dem gebauten Programm geprueft: Exit 1
+  note: limit: Windows und echter Laptop-Schlaf sind nur gelesen, nicht ausprobiert
+  note: elsewhere: core/ticket/store.go:1114 - restore prueft nur den gleichen Dateinamen; liegt dieselbe ID unter anderem Namen auf dem Board, steht das Ticket danach zweimal da; war vor diesem Ticket so
+  note: elsewhere: CFN1YW - dort ruft RestoreFrom unrejectRef, das LockTicket selbst nimmt; nach dem Zusammenfuehren wartet restore auf seine eigene Sperre, unrejectRef muss dann ohne eigene Sperre laufen
+review-check: |-
+  1. cd ~/projects/.worktrees/jaira-3vfah9 && go build -o /tmp/j3vfah9 ./cmd/jaira && export HOME=$(mktemp -d) && mkdir $HOME/r && cd $HOME/r && git init -q && /tmp/j3vfah9 init && /tmp/j3vfah9 create probe --goal g --context c --dod d  - "Created ... probe" erscheint (eigenes Terminal nehmen, HOME ist dort ein Testordner)
+  2. /tmp/j3vfah9 archive $(ls .jaira/tickets | cut -d- -f1); f=$(ls .jaira/archive)  - "Archived ... probe" erscheint
+  3. for d in $(find ~/.jaira -name locks); do echo 1 > $d/${f%%-*}.lock; touch -d "1 hour" $d/${f%%-*}.lock; done  - keine Ausgabe; zwei tote Sperren mit einer Zeit in der Zukunft liegen da
+  4. time /tmp/j3vfah9 restore $f  - "Restored ..." nach etwa 6 Sekunden, kein Fehler
+  5. /tmp/j3vfah9 archive ${f%%-*}; chmod 555 $(find ~/.jaira/repo -name locks); /tmp/j3vfah9 restore $f; echo $?  - "not restored: ... permission denied" und 1, nicht 5
+  6. ls .jaira/archive  - die Datei liegt noch dort
 ---
 
 # Reste an der Ticket-Sperre: fremde Sperre geloescht, zurueckgestellte Uhr, Restore ohne Sperre
@@ -87,3 +109,19 @@ back-count: 1
 - **2026-12-28 09:57 · alex** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-28 09:59 · alex** — Bughunt-Blocker behoben: lockFile zaehlt nur Zeit, in der es wirklich hingesehen hat (lockLook, hoechstens 250 ms je Blick), Schlaf zaehlt nicht. Test mit SIGSTOP: TestLockFileFrozenWaiterSparesALivingHolder, ohne die Kappung rot. Kanten: restore meldet jeden Sperrfehler mit Exit 1 (ErrNotLocked); Release-Notiz nennt 3 s je Sperrdatei, bis etwa 6 s je Ticket. Bleibt: ein Warter, der schon wartete und ueber 60 s mitgeschlafen hat, gibt danach mit Zeitueberschreitung auf (lockMaxWait); er schreibt dann nichts.
 - **2026-12-28 09:59 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 10:00 · alex** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 10:00 · alex** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 10:00 · alex** — waiting: zweiter Bughunt (Subagent) und Testlaeufe seit 10:00
+- **2026-12-28 10:03 · alex** — bughunt: change: core/ticket/store.go:2285 - class: lockMaxWait still counts the time a waiter was frozen, while the grace (quiet) no longer does; a waiter frozen for more than about 60 s fails with 'timed out waiting for lock', exit 1, on its first looks after waking instead of watching the lock on, whether the holder is dead or alive. Nothing is written, so an edge, not a blocker. Example: dead lock file, waiter stopped 62 s, then continued. Before the ticket the same waiter broke the dead lock and went on. ran: LockFile processes with kill -STOP, sleep 62, kill -CONT: dead lock 3 of 3 fail at HEAD, 3 of 3 succeed with store.go of bfd482811; living holder frozen beside it 3 of 3 fail at HEAD
+- **2026-12-28 10:03 · alex** — hunt report: 1 finding, change, edge, as a note on 3VFAH9; the earlier blocker (holder and waiter frozen together) is gone: 0 of 20 pairs held the lock together after 35 s frozen, 8 of 20 last round | read whole: core/ticket/lock_freeze_test.go; read as a diff since 704bad1e4: core/ticket/store.go, internal/cli/archive.go, core/release/notes/3VFAH9.md, the other tests | not checked: Windows and real laptop sleep (no such machine), go test not run by this hunt. Not blind: I ran jaira show in full before I had the role text and saw goal, context, outcome and all notes, among them the implementer's remark on this same 60 s limit
+- **2026-12-28 10:04 · alex** — bughunt: done at 3e3b73244 - 1 finding (1 change, 0 pre-existing) in 8 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/release/notes/3VFAH9.md core/ticket/lock_freeze_test.go core/ticket/lock_owner_test.go core/ticket/lock_wait_test.go core/ticket/lock_windows_test.go core/ticket/store.go internal/cli/archive.go internal/cli/restore_lock_test.go
+- **2026-12-28 10:04 · alex** — waiting: go test ./internal/cli (Restore, Archive, Logbook, Reject, Lock) in der heavy-Schlange seit 10:04
+- **2026-12-28 10:23 · alex** — left to CI: go test ./internal/cli. Entscheidung des Teamleads vom 2026-12-28, weil die Schlange voll ist: die CI des Pull Requests laeuft internal/cli ganz, mit -race auf Linux und auf Windows, gemergt wird nur bei Gruen. Gilt auch fuer das Review: internal/cli dort nicht starten. Zuletzt gruen lief der Ausschnitt (Restore, Archive, Logbook, Reject, Lock) vor dem ersten Commit; der umgebaute Test restore_lock_test.go ist nur gebaut und geprueft mit go vet, noch nie gelaufen.
+- **2026-12-28 10:23 · alex** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-28 10:23 · alex** — waiting: Review (neuer Agent) seit 10:23
+- **2026-12-28 10:24 · alex** — waiting: Review-Agent review-3vfah9 (t1kg) seit 10:24; run-lane.sh brach beim Absenden ab, der Agent laeuft trotzdem, kein zweiter gestartet
+- **2026-12-28 10:29 · alex** — review: done at 3e3b73244
+- **2026-12-28 10:29 · alex** — review: fix-now: core/ticket/store.go:2284 - class: lockMaxWait zaehlt die Zeit mit, in der der Warter eingefroren war. Wer laenger als etwa 60 s gestoppt war, gibt nach dem Aufwachen mit Zeitueberschreitung auf, auch bei einer toten Sperre; vor dem Ticket brach er sie und lief weiter. Selbst gemessen: 2 von 2 scheitern nach 62 s SIGSTOP. Es wird nichts geschrieben. Fix: lange Luecken zwischen zwei Blicken nicht in waited zaehlen, aber mit groesserer Kappung als lockLook (etwa lockTimeout), sonst dehnt ein langsames Windows die Obergrenze
+- **2026-12-28 10:29 · alex** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-28 10:34 · alex** — fix-now erledigt: lockFile zaehlt waited aus den Abstaenden zweier Blicke, je hoechstens lockTimeout; Schlaf laesst einen Warter nicht mehr aufgeben. Test: TestLockFileFrozenWaiterSparesALivingHolder, lockMaxWait dort im Kindprozess verkuerzt (darum var statt const); ohne jede der beiden Kappungen rot.
+- **2026-12-28 10:34 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)

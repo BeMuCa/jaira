@@ -70,7 +70,6 @@ const (
 	// case. Forty writers on a busy Windows need over 10s, and one of them can
 	// spend 5s in a single write (TJS93Y).
 	lockTimeout = 5 * time.Second
-	lockMaxWait = 60 * time.Second
 	lockStale   = 30 * time.Second
 
 	// lockGrace is how long a waiter watches a lock that looks dead before it
@@ -93,6 +92,9 @@ const (
 	lockMark  = time.Second
 	lockPoll  = 64 * time.Millisecond
 )
+
+// lockMaxWait is a variable only for the test that freezes a waiter for longer.
+var lockMaxWait = 60 * time.Second
 
 var (
 	// ErrNotFound means no ticket matched.
@@ -2237,7 +2239,7 @@ func LockFile(path string) (func(), error) {
 // busy Windows a create takes seconds, the failing one too, and forty waiters
 // asking that way held up the holder's own write (5NG4KM).
 func lockFile(path string) (func(), error) {
-	start := time.Now()
+	last := time.Now()
 	mark, marked := path+".wait", false
 	defer func() {
 		if marked {
@@ -2247,15 +2249,17 @@ func lockFile(path string) (func(), error) {
 	if markFresh(mark) {
 		time.Sleep(lockYield)
 	}
-	// quiet is how long this has watched the lock without a sign of life.
-	var quiet time.Duration
-	last := time.Now()
+	// quiet is how long this has watched the lock without a sign of life, waited
+	// how long it has waited in all. Neither counts the time it was frozen; a look
+	// that takes seconds, as on a busy Windows, does count as waiting.
+	var quiet, waited time.Duration
 	var holder time.Time
 	backoff := 2 * time.Millisecond
 
 	for {
 		now := time.Now()
 		quiet += min(now.Sub(last), lockLook)
+		waited += min(now.Sub(last), lockTimeout)
 		last = now
 		fi, err := os.Lstat(path)
 		if err == nil {
@@ -2281,7 +2285,6 @@ func lockFile(path string) (func(), error) {
 		if quiet > lockGrace && breakStale(path) {
 			continue
 		}
-		waited := time.Since(start)
 		if quiet > lockTimeout || waited > lockMaxWait {
 			if !os.IsExist(err) {
 				return nil, err
