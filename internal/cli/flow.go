@@ -216,16 +216,19 @@ one the real move would have returned.`,
 				if t, err = ticket.Decode(t.Doc(), t.Path); err != nil {
 					return err
 				}
+				landed := false
 				left, landing, err := move.LeavesShortPath(env, t, move.Request{To: to, Force: force})
 				if err != nil {
 					return err
 				}
 				if left != "" {
 					fmt.Fprintf(cmd.ErrOrStderr(), "%s would leave the short path: %s; it would go to %s\n", ticket.Handle(t.ID), left, landing)
-					t.ShortPath, t.ShortPathWhy, to = "", "", landing
+					t.ShortPath, t.ShortPathWhy = "", ""
+					landed, to = landing != to, landing
 				}
 				req := gate.Request{
-					To: to, Question: question, Reason: reason,
+					Landed: landed,
+					To:     to, Question: question, Reason: reason,
 					Actor: identity(), ActorAliases: identityAliases(),
 					ByPerson: atATerminal(),
 				}

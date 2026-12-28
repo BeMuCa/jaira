@@ -32,6 +32,11 @@ func (l *Lane) Owes(t *ticket.Ticket) []string {
 	})
 }
 
+// chosen reports a lane that needs no option, or whose option t ticked.
+func (l *Lane) chosen(t *ticket.Ticket) bool {
+	return l.RequiresOption == "" || t.OptionSet(l.RequiresOption)
+}
+
 // HasShortPath reports a board whose lane files leave something out for a
 // ticket on the short path. One written before the key has none, and there the
 // path would change nothing.
@@ -57,6 +62,9 @@ func (s *Set) NotChecked(t *ticket.Ticket) []string {
 		return out
 	}
 	for _, l := range s.Lanes[s.workLane()+1:] {
+		if !l.chosen(t) {
+			continue
+		}
 		if l.LeftOut(t) {
 			out = append(out, l.ID)
 			continue
@@ -76,9 +84,10 @@ func (s *Set) NotChecked(t *ticket.Ticket) []string {
 // FullPathFrom is the lane a ticket that leaves the short path goes to: the
 // first one after the work that left something out, so that nothing the full
 // path checks stays unchecked. nil when the board leaves nothing out there.
-func (s *Set) FullPathFrom() *Lane {
+// A lane whose option t leaves unticked is not on its full path either.
+func (s *Set) FullPathFrom(t *ticket.Ticket) *Lane {
 	for _, l := range s.Lanes[s.workLane()+1:] {
-		if len(l.BugfixSkips) > 0 {
+		if len(l.BugfixSkips) > 0 && l.chosen(t) {
 			return l
 		}
 	}

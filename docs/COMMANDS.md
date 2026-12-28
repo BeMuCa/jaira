@@ -320,13 +320,16 @@ generated: api/client.ts
 
 - `max-lines`: lines added plus removed over the ticket's commits and the files not
   committed, without tests and generated files. 100 without the file.
-- `never`: a path that always takes the full path, read as in `.gitignore`.
+- `never`: a path that always takes the full path. With a slash inside it counts from
+  the repository root, without one at any depth, a folder with all that is in it; `*`,
+  `**` and `?` are the only wildcards. This file and the lane files count as named.
 - `generated`: a path whose lines do not count, beside lock files and `dist/`.
 
 A line nobody can read refuses the move, and `jaira validate` names it
 (`bad_bugfix_rules`).
 
-Every move past the work lane measures the change. One that does not fit puts the
+Every move past the work lane measures the change, so run it where the ticket's code
+is: a checkout that holds none of it, or lacks a commit another branch has, is refused. One that does not fit puts the
 ticket in the first lane it would have gone past, whatever lane was asked for, and
 takes it off the short path; a review that sends the work back with a blocker takes
 it off as well. The reason is a note on the ticket (`full path: ...`), on stderr,

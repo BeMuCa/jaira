@@ -101,7 +101,7 @@ func TestABoardWithoutTheKeyHasNoShortPath(t *testing.T) {
 		}
 		return []byte(strings.Join(kept, "\n"))
 	})
-	if set.HasShortPath() || set.FullPathFrom() != nil {
+	if set.HasShortPath() || set.FullPathFrom(bugfix("todo")) != nil {
 		t.Error("a board without bugfix-skips claims a short path")
 	}
 	if got := set.Next(bugfix("in-progress")).ID; got != "critique" {
@@ -109,6 +109,23 @@ func TestABoardWithoutTheKeyHasNoShortPath(t *testing.T) {
 	}
 	if !set.RunsHunts(bugfix("testing")) {
 		t.Error("the hunt was left out")
+	}
+}
+
+// A lane whose option the ticket leaves unticked is on neither path.
+func TestAnUnchosenLaneIsNoPlaceToLand(t *testing.T) {
+	set := everyLane(t, func(id string, b []byte) []byte {
+		if id == "critique" {
+			return []byte(strings.Replace(string(b), "\nid: critique\n", "\nid: critique\nrequires-option: critique\n", 1))
+		}
+		return b
+	})
+	tk := bugfix("in-progress")
+	if got := set.FullPathFrom(tk).ID; got != "optimize" {
+		t.Errorf("lands in %s, want optimize", got)
+	}
+	if got := set.NotChecked(tk); slices.Contains(got, "critique") {
+		t.Errorf("not checked: %v", got)
 	}
 }
 

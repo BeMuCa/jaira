@@ -548,7 +548,7 @@ func isCode(prefix, p string) bool {
 	return !inBoard || !isBoardData(rel)
 }
 
-// isBoardData reports a path under .jaira/ that is no lane prompt: tickets,
+// isBoardData reports a path under .jaira/ that is no rule of the board: tickets,
 // tags, milestones, settings — what the board writes, not code. Lane prompts
 // are today's board's in .jaira/lanes/ and a named board's in
 // .jaira/boards/<name>/lanes/ (core/lane boardLanesDir).
@@ -560,7 +560,7 @@ func isBoardData(p string) bool {
 	if rest == "lanes/corrections" { // jaira's own record of what it corrected
 		return true
 	}
-	if strings.HasPrefix(rest, "lanes/") {
+	if strings.HasPrefix(rest, "lanes/") || rest == "bugfix" { // what a lane does, and what the short path allows
 		return false
 	}
 	if board, ok := strings.CutPrefix(rest, "boards/"); ok {

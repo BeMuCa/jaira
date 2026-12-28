@@ -220,6 +220,9 @@ func fieldChange(s *ticket.Store, who *people.List, assignments []string, append
 					return err
 				}
 			}
+			if k == ticket.FieldBoard && t.Bugfix() {
+				pathWritten = true // the new board may have no short path
+			}
 			if k == ticket.FieldShortPath || k == ticket.FieldShortPathWhy {
 				pathWritten = true
 				if k == ticket.FieldShortPathWhy {

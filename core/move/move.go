@@ -155,6 +155,8 @@ func judgeAndMove(s *ticket.Store, env gate.Env, id string, req Request) (*Resul
 	if err != nil {
 		return nil, err
 	}
+	// The lane it leaves passed the work: landing in front of it is no send-back.
+	landed := left != "" && to != req.To
 	if left != "" {
 		req.To = to
 		copy := *gated
@@ -162,7 +164,8 @@ func judgeAndMove(s *ticket.Store, env gate.Env, id string, req Request) (*Resul
 		gated = &copy
 	}
 	vs := gate.CheckAdvance(env, gated, gate.Request{
-		To: req.To, Question: req.Question, Reason: req.Reason,
+		Landed: landed,
+		To:     req.To, Question: req.Question, Reason: req.Reason,
 		Actor: req.Actor, ActorAliases: req.ActorAliases,
 		Interactive: req.Interactive, ByPerson: req.ByPerson,
 	})
@@ -208,7 +211,7 @@ func judgeAndMove(s *ticket.Store, env gate.Env, id string, req Request) (*Resul
 				return err
 			}
 		}
-		if env.Lanes.SendsBack(t.Status, req.To) {
+		if !landed && env.Lanes.SendsBack(t.Status, req.To) {
 			// Asked in the round that ends here, before the count goes on.
 			lacks := lacksGivenBack(t, env.Lanes)
 			// On the struct too: what this move writes below belongs to the new
@@ -292,7 +295,7 @@ func LeavesShortPath(env gate.Env, t *ticket.Ticket, req Request) (why, to strin
 		return "", "", fmt.Errorf("%s is on the short path (%s), and whether its change is still small enough cannot be told: %w — fix that, or put it on the full path with 'jaira set %s %s='",
 			ticket.Handle(t.ID), t.ShortPath, err, ticket.Handle(t.ID), ticket.FieldShortPath)
 	}
-	if l := env.Lanes.FullPathFrom(); why != "" && l != nil && env.Lanes.Index(l.ID) < env.Lanes.Index(req.To) {
+	if l := env.Lanes.FullPathFrom(t); why != "" && l != nil && env.Lanes.Index(l.ID) < env.Lanes.Index(req.To) {
 		return why, l.ID, nil
 	}
 	return why, req.To, nil

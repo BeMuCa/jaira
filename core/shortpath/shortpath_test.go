@@ -63,7 +63,7 @@ func TestJudge(t *testing.T) {
 
 // A line nobody can read may be the one that names a path.
 func TestAnUnreadableRuleIsAnError(t *testing.T) {
-	for _, rules := range []string{"max-lines: many", "max-lines: 0", "never:", "never: /", "nevr: core/", "core/ticket/"} {
+	for _, rules := range []string{"max-lines: many", "max-lines: 0", "never:", "never: /", "nevr: core/", "never: lock_[a-z]*.go", "never: \"core/ticket/\"", "never: core/ticket/ # data", "never: !core/", "core/ticket/"} {
 		if _, err := Load(board(t, rules)); err == nil || !strings.Contains(err.Error(), "line 1") {
 			t.Errorf("%q: %v", rules, err)
 		}
@@ -97,11 +97,19 @@ func TestOutgrownMeasuresTheTicketsChange(t *testing.T) {
 		}
 	}
 
+	refused := func(step, want string) {
+		t.Helper()
+		if got, err := Outgrown(root, root, tk, true); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %q, %v; want the error %q", step, got, err, want)
+		}
+	}
+
 	git("init", "-q", "-b", "master")
 	write("other.go", 400)
-	git("add", "other.go")
+	git("add", "other.go", ".jaira/bugfix")
 	git("commit", "-qm", "chore: somebody else's work")
-	expect("no commit of the ticket", true, "")
+	expect("no commit of the ticket", false, "")
+	refused("nothing to measure", "no change of 52P4MZ is in this checkout")
 
 	write("ä b.go", 6)
 	git("add", "ä b.go")
@@ -124,7 +132,7 @@ func TestOutgrownMeasuresTheTicketsChange(t *testing.T) {
 	write(".jaira/lanes/corrections", 50)
 	expect("jaira's own record", true, "")
 	write(".jaira/lanes/x.md", 5)
-	expect("a lane prompt", true, "11 lines")
+	expect("a lane prompt", true, "decides what the short path leaves out")
 	if err := os.Remove(filepath.Join(root, ".jaira", "lanes", "x.md")); err != nil {
 		t.Fatal(err)
 	}
@@ -140,6 +148,42 @@ func TestOutgrownMeasuresTheTicketsChange(t *testing.T) {
 		t.Fatal(err)
 	}
 	expect("six removed again", true, "12 lines")
+
+	// The ticket's own word on the limit does not count.
+	write(".jaira/bugfix", 0)
+	if err := os.WriteFile(Path(root), []byte("max-lines: 100000\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	expect("its own limit", true, "decides what the short path leaves out")
+	git("add", "-A")
+	git("commit", "-qm", "chore: rules and the rest")
+	if err := os.WriteFile(Path(root), []byte("max-lines: 10\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	git("commit", "-qam", "chore: rules")
+
+	// A checkout without the ticket's branch cannot say how large it is.
+	git("checkout", "-qb", "work")
+	write("huge.go", 500)
+	git("add", "huge.go")
+	git("commit", "-qm", "fix(52P4MZ): huge")
+	expect("on its branch", true, "506 lines")
+	git("checkout", "-q", "master")
+	refused("another branch has more", "is on another branch")
+	// A rebased copy is no missing commit.
+	git("cherry-pick", "work")
+	expect("a copy of it here", true, "lines")
+
+	// A commit that does not name the ticket but is recorded on it counts.
+	write("silent.go", 300)
+	git("add", "silent.go")
+	git("commit", "-qm", "fix: no handle")
+	sha, err := exec.Command("git", "-C", root, "rev-parse", "HEAD").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	tk.Commits = []string{strings.TrimSpace(string(sha))}
+	expect("a recorded commit", true, "806 lines")
 
 	tk.Commits = []string{"backend@0123456789abcdef0123456789abcdef01234567"}
 	if _, err := Outgrown(root, root, tk, true); err == nil || !strings.Contains(err.Error(), "backend") {

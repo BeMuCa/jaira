@@ -134,6 +134,15 @@ func TestTheShortPathThroughTheCommands(t *testing.T) {
 	}
 	mustRun(t, dir, "set", id, "short-path=bugfix", "short-path-why=w")
 
+	// A board without a short path does not take the ticket over.
+	mustRun(t, dir, "boards", "create", "small", "--description", "x")
+	dropBugfixSkips(t, filepath.Join(dir, ".jaira", "boards", "small", "lanes"))
+	if out, err := runCLI(t, dir, "set", id, "board=small"); err == nil {
+		t.Errorf("moved to a board without a short path: %s", out)
+	}
+
+	gitIn(t, dir, "add", ".jaira/boards")
+	gitIn(t, dir, "commit", "-qm", "a second board")
 	mustRun(t, dir, "move", id, "--to", "todo")
 	mustRun(t, dir, "move", id, "--to", "in-progress")
 	if got := shownJSON(t, dir, id); got["next_lane"] != "testing" {
@@ -168,8 +177,25 @@ func TestTheShortPathThroughTheCommands(t *testing.T) {
 
 func TestABoardWithoutBugfixSkipsRefusesTheShortPath(t *testing.T) {
 	dir, _ := shortPathBoard(t)
-	files, err := filepath.Glob(filepath.Join(lane.ProjectLanesDir(dir), "*.md"))
-	if err != nil {
+	dropBugfixSkips(t, lane.ProjectLanesDir(dir))
+	out, err := runCLI(t, dir, "create", "typo", "--short-path", "bugfix", "--short-path-why", "w")
+	if err == nil || !strings.Contains(out+err.Error(), "jaira update --lanes") {
+		t.Errorf("got %v\n%s", err, out)
+	}
+}
+
+func gitIn(t *testing.T, dir string, args ...string) {
+	t.Helper()
+	if out, err := exec.Command("git", append([]string{"-C", dir}, args...)...).CombinedOutput(); err != nil {
+		t.Fatalf("git %v: %v\n%s", args, err, out)
+	}
+}
+
+// dropBugfixSkips makes the lane files what they were before the key.
+func dropBugfixSkips(t *testing.T, lanesDir string) {
+	t.Helper()
+	files, err := filepath.Glob(filepath.Join(lanesDir, "*.md"))
+	if err != nil || len(files) == 0 {
 		t.Fatal(err)
 	}
 	for _, f := range files {
@@ -186,16 +212,5 @@ func TestABoardWithoutBugfixSkipsRefusesTheShortPath(t *testing.T) {
 		if err := os.WriteFile(f, []byte(strings.Join(kept, "\n")), 0o644); err != nil {
 			t.Fatal(err)
 		}
-	}
-	out, err := runCLI(t, dir, "create", "typo", "--short-path", "bugfix", "--short-path-why", "w")
-	if err == nil || !strings.Contains(out+err.Error(), "jaira update --lanes") {
-		t.Errorf("got %v\n%s", err, out)
-	}
-}
-
-func gitIn(t *testing.T, dir string, args ...string) {
-	t.Helper()
-	if out, err := exec.Command("git", append([]string{"-C", dir}, args...)...).CombinedOutput(); err != nil {
-		t.Fatalf("git %v: %v\n%s", args, err, out)
 	}
 }

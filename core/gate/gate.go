@@ -131,6 +131,11 @@ type Request struct {
 	// require a human to release a ticket rely on it.
 	Interactive bool
 
+	// Landed marks a move core/move put into an earlier lane than the one asked
+	// for, because the ticket left the short path. The lane it leaves passed the
+	// work, so this is no send-back of that lane and max-rounds does not count it.
+	Landed bool
+
 	// ByPerson marks a move a person made — in the board, or typed at a
 	// terminal. It opens no gate a person's hand is needed for (Interactive
 	// does that); it only exempts the move from a loop lane's max-rounds,
@@ -506,7 +511,7 @@ func CheckAdvance(env Env, t *ticket.Ticket, req Request) Violations {
 	// a lane a person answers in — the very move the refusal prescribes,
 	// which on a board drawing that lane earlier is itself a send-back.
 	if cur, ok := env.Lanes.Get(t.Status); ok && !req.Interactive && !req.ByPerson &&
-		!target.AsksPerson() && env.Lanes.SendsBack(t.Status, req.To) {
+		!req.Landed && !target.AsksPerson() && env.Lanes.SendsBack(t.Status, req.To) {
 		if left, limited := cur.RoundsLeft(t); limited && left == 0 {
 			where := "the lane a person answers in"
 			if p := env.Lanes.PersonLane(cur); p != "" {

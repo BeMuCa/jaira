@@ -80,7 +80,7 @@ func Load(root string) (Rules, error) {
 	return r, nil
 }
 
-// compile reads a path the way .gitignore does: from the repository root when
+// compile reads a path much as .gitignore does: from the repository root when
 // it has a slash inside, at any depth when it has none, a folder with all that
 // is in it, * within one name and ** across folders.
 func compile(value string) (pattern, error) {
@@ -89,6 +89,10 @@ func compile(value string) (pattern, error) {
 	p = strings.TrimPrefix(strings.TrimPrefix(p, "./"), "/")
 	if p == "" {
 		return pattern{}, fmt.Errorf("a path is missing")
+	}
+	// Left as it stands, such a line would match nothing and nobody would know.
+	if strings.ContainsAny(p, "[]{}\\!\"'`") || strings.Contains(p, " #") {
+		return pattern{}, fmt.Errorf("a path takes *, ** and ? only: no brackets, no !, no quotes and no comment behind it")
 	}
 	var re strings.Builder
 	re.WriteString("^")
@@ -150,11 +154,18 @@ func matching(ps []pattern, path string) (string, bool) {
 	return "", false
 }
 
+// ownRules are the files the short path is decided by. A ticket that changes
+// them would be judged by its own word.
+var ownRules = regexp.MustCompile(`(?:^|/)\.jaira/(?:bugfix$|lanes/|boards/[^/]+/lanes/)`)
+
 // Judge says why files are too much for the short path, "" when they are not.
 // A path the board names counts whatever the file is, tests included.
 func (r Rules) Judge(files []gitrepo.ChangedFile) string {
 	lines := 0
 	for _, f := range files {
+		if ownRules.MatchString(f.Path) {
+			return fmt.Sprintf("it changes %s, which decides what the short path leaves out", f.Path)
+		}
 		if rule, hit := matching(r.never, f.Path); hit {
 			return fmt.Sprintf("it changes %s, and .jaira/bugfix says never: %s", f.Path, rule)
 		}

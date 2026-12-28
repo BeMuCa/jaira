@@ -72,10 +72,26 @@ func TestAnOutgrownChangeLandsOnTheFullPath(t *testing.T) {
 			if got.Status != c.lands || got.Bugfix() == c.leaves || (res.LeftShortPath != "") != c.leaves {
 				t.Errorf("in %s, short path %v, said %q", got.Status, got.Bugfix(), res.LeftShortPath)
 			}
+			if got.Round > 1 || got.BackCount != 0 {
+				t.Errorf("counted as a send-back: round %d, back %d", got.Round, got.BackCount)
+			}
 			if said := strings.Contains(got.Body, "full path: it changes 140 lines"); said != c.leaves {
 				t.Errorf("note on the ticket: %v, want %v\n%s", said, c.leaves, got.Body)
 			}
 		})
+	}
+}
+
+// Three returns from testing are no reason to keep a change on the short path.
+func TestTheLandingIsNotHeldToMaxRounds(t *testing.T) {
+	s, env, tk := shortPathFixture(t, "testing", map[string]string{"back-from": "testing", "back-by": "lane", "back-count": "3"})
+	env.Outgrown = func(*ticket.Ticket) (string, error) { return "it changes 140 lines", nil }
+	res, err := Move(s, env, tk.ID, Request{To: "review", Actor: "me"})
+	if err != nil || len(res.Refused) > 0 {
+		t.Fatal(err, res)
+	}
+	if got, _ := s.Load(tk.ID); got.Status != "critique" {
+		t.Errorf("in %s, want critique", got.Status)
 	}
 }
 

@@ -65,7 +65,7 @@ func (l *Lane) OnPath(t *ticket.Ticket) bool {
 	if l.RequiresBlockedReason || l.RequiresQuestion || l.LeftOut(t) {
 		return false
 	}
-	return l.RequiresOption == "" || t.OptionSet(l.RequiresOption)
+	return l.chosen(t)
 }
 
 // UnchosenAhead lists the optional lanes ahead of this ticket that its Options

@@ -22,7 +22,8 @@ type ChangedFile struct {
 // they carry other people's work — and, with uncommitted, the working tree.
 // Board data is no part of a change. Lines are summed over the commits, so
 // code written and rewritten counts twice. An error means git could not say,
-// never that nothing changed.
+// or that this checkout does not hold all of it: a part of the change is never
+// returned as the whole.
 func (r *Repo) ChangeOf(t *ticket.Ticket, uncommitted bool) ([]ChangedFile, error) {
 	for _, sha := range t.Commits {
 		if name, _, ok := ForeignCommit(sha); ok {
@@ -31,6 +32,10 @@ func (r *Repo) ChangeOf(t *ticket.Ticket, uncommitted bool) ([]ChangedFile, erro
 	}
 	shas, err := r.CommitsForTicket(t.Path, t.ID)
 	if err != nil {
+		return nil, err
+	}
+	shas = ticket.MergeCommits(shas, t.Commits)
+	if err := r.holdsAllOf(t, shas); err != nil {
 		return nil, err
 	}
 	var stats []string
@@ -93,11 +98,48 @@ func (r *Repo) ChangeOf(t *ticket.Ticket, uncommitted bool) ([]ChangedFile, erro
 			add(p, n)
 		}
 	}
+	if uncommitted && len(order) == 0 {
+		return nil, fmt.Errorf("no change of %s is in this checkout: run it where its code is", ticket.Handle(t.ID))
+	}
 	files := make([]ChangedFile, 0, len(order))
 	for _, p := range order {
 		files = append(files, ChangedFile{Path: p, Lines: lines[p]})
 	}
 	return files, nil
+}
+
+// holdsAllOf refuses a checkout that lacks code commits of t which another
+// branch has: measured there, a large change would look small. A commit that was
+// rebased keeps its author and author date, so its older copy on another branch
+// is no missing one.
+func (r *Repo) holdsAllOf(t *ticket.Ticket, shas []string) error {
+	if !ticket.ValidID(t.ID) {
+		return fmt.Errorf("the ticket's id %q is damaged", t.ID)
+	}
+	out, err := r.run("log", "--branches", "--remotes", "--not", "HEAD", "--no-merges", "--extended-regexp", "--regexp-ignore-case",
+		"--grep="+namesTicket(t.ID), "--format=%at %ae%x09%h", "--", ":/", ":(exclude).jaira")
+	if err != nil {
+		return err
+	}
+	if out = strings.TrimSpace(out); out == "" {
+		return nil
+	}
+	here := ""
+	if len(shas) > 0 {
+		if here, err = r.run(append([]string{"log", "--no-walk=unsorted", "--format=%at %ae"}, shas...)...); err != nil {
+			return err
+		}
+	}
+	have := map[string]bool{}
+	for _, l := range strings.Split(here, "\n") {
+		have[strings.TrimSpace(l)] = true
+	}
+	for _, l := range strings.Split(out, "\n") {
+		if who, sha, _ := strings.Cut(strings.TrimSpace(l), "\t"); !have[who] {
+			return fmt.Errorf("its commit %s is on another branch and not in this checkout: run it where its code is", sha)
+		}
+	}
+	return nil
 }
 
 // lineCount counts a new file's lines as git would, 0 for a binary one and
