@@ -20,12 +20,12 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T10:53:28Z
-updated-at: 2026-12-28T14:11:39Z
+updated-at: 2026-12-28T14:11:57Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
-claimed-by: H96YNB-1039510
-claimed-at: 2026-12-28T13:21:17Z
+claimed-by: H96YNB-114747
+claimed-at: 2026-12-28T14:11:57Z
 outcome-what: "bench/ holds the board benchmark: start project, sets TINY, SD and SD2, hidden checks, references, arms A0 and B1 to B6, harness, results, and README, GRADING and RESULTS in English. Program paths come from harness/env.sh. Stopped, hanging and cut-off runs give no wrong numbers, and a run that gave up is marked. docs/LANE-EVAL.md says how the two relate."
 outcome-why: "The benchmark lay on one computer without a remote, so no colleague could run or compare a board."
 outcome-resolves: "DoD 1 to 6, each with its proof; checked from a fresh clone. The findings of three hunts and the eight fix-now edges of the review are closed. Checked: concurrency (two queues, a step left behind), error paths (stop, kill, hang, output gone, missing programs, failing test in the seed), unusual input (queue lines, arm.env, agent-limit, names with spaces, links), permissions (what the login folder and /run expose)."
