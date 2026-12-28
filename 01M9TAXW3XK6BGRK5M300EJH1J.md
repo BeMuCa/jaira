@@ -23,14 +23,14 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-14T13:12:31Z
-updated-at: 2026-12-28T01:11:36Z
+updated-at: 2026-12-28T01:11:39Z
 updated-by: Berk
 claimed-by: fix-0EJH1J
 claimed-at: 2026-12-28T01:11:36Z
 outcome-what: Active Agents hat eine Spalte lane zwischen ticket und board.
 outcome-why: "Berk 28.12.: man soll sehen, in welcher Lane ein Worker steht. Name aus dem Board des Tickets, bei einer fehlenden Lane deren id, ohne Ticket ein Strich."
 outcome-resolves: "DoD 7"
-review-summary: "Full review of fef1cace..4c727aa8 (on top of feat/wfhpzt). The always-on session list under the board header is gone (renderSessions/sessionPanelHeight removed, body height no longer reserves its rows). New internal/tui/agents.go: A on the board opens a modal 'Active Agents' that lists every session of every worktree (m.workers from session.LoadAll) as a tree built from a new optional Session.Parent field, indented per depth, with columns session id, role, ticket handle, board of that ticket, model, and a ball per row: ○ grey when the session is stale, its ticket is terminal or not in this checkout; ◐ yellow when the ticket has an open question or sits in a human/requires-question lane of its own board; ● green otherwise. Rows past the window height collapse into '… N more'. esc, A or q close it and return to the covered mode. core/session gains Parent/Role (omitempty, so old files load unchanged and show at top level); jaira checkpoint gets --parent/--role and now cleans --session with the same sanitizer as the default id (CleanID), which also keeps a hand-given id inside the sessions dir. Status bar and ? help name A; release note core/release/notes/0EJH1J.md has three one-line entries. Unused Session.Age removed."
+review-summary: "none"
 review-gaps: |-
   note: edge: agentStateOf/ticketByID look the ticket up only in this checkout's files (m.allTickets <- store.List reads .jaira/tickets on disk), so a live worker in another worktree whose ticket is only on its ref or in its own worktree shows ○ done with board '-' (internal/tui/agents.go agentStateOf "t == nil -> agentDone"); fix: fall back to the ticket at w.Root before calling it gone
   note: edge: --session is now cleaned (internal/cli/session.go), so a session file written earlier under an uncleaned id such as lead.one.json can no longer be cleared with --clear --session lead.one and stays listed as a grey row; the release note tells the user the new form but not about the old file
