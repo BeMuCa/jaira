@@ -1,7 +1,7 @@
 ---
 id: 01M5GFAV1C3DV9NWZFXC4G07X9
 title: "Boards wie Lanes behandeln: von Hand anlegen, Lanes waehlen, beschreiben, teilen und global speichern"
-status: optimize
+status: testing
 ready: true
 creator: berkc
 assignee: berkc
@@ -246,3 +246,4 @@ stop-after-fix: "true"
 - **2026-12-28 11:20 · Berk** — Hunt finding closed: boards create --lanes now prints the warnings of the board it loads, so the first set-up of a repository without lanes is said; help and docs/COMMANDS.md name it. Kept: Load is on purpose the one read that writes (core/lane/lane.go), a second loader only for this flag would be a second rule. stop-after-fix set by the worker: 10 lines of code, no lock, no parser.
 - **2026-12-28 11:20 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-28 11:20 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 11:21 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
