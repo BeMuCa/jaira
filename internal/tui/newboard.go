@@ -173,8 +173,12 @@ func (ls *laneScreen) renderBoardForm(w, height int) string {
 		if f.field == i {
 			lead = stySelected.Render("▌ ")
 			// The end is where the typing happens, so that is what stays.
-			if over := lipgloss.Width(label+": "+val) + 3 - w; over > 0 {
-				val = ansi.TruncateLeft(val, over+1, "…")
+			// A cut through a double-width character leaves half of it, so the
+			// cut grows until the rest fits.
+			wide := func() int { return lipgloss.Width(label+": "+val) + 3 - w }
+			full := val
+			for cut := wide() + 1; wide() > 0 && cut <= lipgloss.Width(full); cut++ {
+				val = ansi.TruncateLeft(full, cut, "…")
 			}
 			val += "▏"
 		}

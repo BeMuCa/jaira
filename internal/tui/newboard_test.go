@@ -93,6 +93,12 @@ func TestBoardFormFitsItsWindow(t *testing.T) {
 		if out := screen(); !strings.Contains(out, "THE END") {
 			t.Errorf("%v: the end of a long description is off screen:\n%s", size, out)
 		}
+		for _, tail := range []string{"漢", "字x"} {
+			pasteInto(m, strings.Repeat("漢字", 40)+tail)
+			if out := screen(); !strings.Contains(out, tail+"▏") {
+				t.Errorf("%v: the cursor behind %q is off screen:\n%s", size, tail, out)
+			}
+		}
 		press(m, "tab")
 		for i := range f.lanes {
 			if out := screen(); !strings.Contains(out, f.lanes[i].Name+" (") {

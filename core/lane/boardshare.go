@@ -65,14 +65,19 @@ func placing(overwrite bool) func(tmp, dst string) error {
 // load only warns about a file it cannot read and goes on without that lane;
 // a copy made from it would be a shorter board that says nothing of it.
 func allLanesLoaded(root, name string, set *Set) error {
-	dir := filepath.Dir(DescriptionPath(root, name))
-	files, _ := filepath.Glob(filepath.Join(dir, "*.md"))
-	for _, f := range files {
-		if !slices.ContainsFunc(set.Lanes, func(l *Lane) bool { return l.Source == f }) {
-			return fmt.Errorf("lane file %s could not be loaded, so the board was not copied: %s", f, strings.Join(set.Warnings, "; "))
-		}
+	if files := unloadedFiles(root, name, set); len(files) > 0 {
+		return fmt.Errorf("lane file %s could not be loaded, so the board was not copied: %s", files[0], strings.Join(set.Warnings, "; "))
 	}
 	return nil
+}
+
+// unloadedFiles lists the lane files of board name of root that are not in
+// set, the board as it was loaded.
+func unloadedFiles(root, name string, set *Set) []string {
+	files, _ := filepath.Glob(filepath.Join(filepath.Dir(DescriptionPath(root, name)), "*.md"))
+	return slices.DeleteFunc(files, func(f string) bool {
+		return slices.ContainsFunc(set.Lanes, func(l *Lane) bool { return l.Source == f })
+	})
 }
 
 // SaveToCatalogue saves board name of root into the personal catalogue

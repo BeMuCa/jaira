@@ -359,6 +359,78 @@ func TestPickableLanesStandWhereTicketsReachThem(t *testing.T) {
 	}
 }
 
+// A board without a terminal lane is offered the built-in one, and a
+// catalogue lane without an anchor still goes before it.
+func TestPickableLanesOnABoardWithoutATerminalLane(t *testing.T) {
+	newCatalogueHome(t)
+	set, err := Load(newBoardRoot(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	set.Lanes = slices.DeleteFunc(set.Lanes, func(l *Lane) bool { return l.Terminal })
+	set.byID = indexByID(set.Lanes)
+	lanes, err := PickableLanes(set)
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := func(id string) int { return slices.IndexFunc(lanes, func(l *Lane) bool { return l.ID == id }) }
+	if at("script") < 0 || at("script") > at("done") {
+		t.Errorf("script at %d, done at %d, want script before it", at("script"), at("done"))
+	}
+}
+
+// A lane of today's board whose file does not load is refused when picked,
+// not replaced by the built-in lane of its id; the other lanes still make a
+// board.
+func TestPickingALaneThatDoesNotLoad(t *testing.T) {
+	newCatalogueHome(t)
+	root := newBoardRoot(t)
+	if _, err := Load(root); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"review.md", "mine.md"} {
+		file := filepath.Join(ProjectLanesDir(root), name)
+		os.Remove(filepath.Join(ProjectLanesDir(root), "review.md"))
+		if err := os.WriteFile(file, []byte("---\nid: review\nname: Review\nmax-rounds: zero\n---\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		set, err := Load(root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := CreateBoardWithLanes(root, "x", set, []string{"backlog", "review", "done"}, "d"); !errors.Is(err, ErrLanePick) || !strings.Contains(err.Error(), file) {
+			t.Errorf("%s: err = %v, want a refusal naming the file", name, err)
+		}
+		if _, err := os.Stat(boardLanesDir(root, "x")); err == nil {
+			t.Errorf("%s: the refused board was written", name)
+		}
+	}
+	set, err := Load(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := CreateBoardWithLanes(root, "y", set, []string{"backlog", "done"}, "d"); err != nil {
+		t.Errorf("a board without the broken lane: %v", err)
+	}
+}
+
+// A board whose order file names no lane is no board to adopt.
+func TestAdoptRefusesAnEmptyOrder(t *testing.T) {
+	newCatalogueHome(t)
+	dir := filepath.Join(t.TempDir(), "video")
+	if err := os.Mkdir(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for name, text := range map[string]string{orderFileName: "\n", descriptionFileName: "d"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, _, err := AdoptBoard(dir, false); err == nil || !strings.Contains(err.Error(), "names no lane") {
+		t.Errorf("err = %v, want a refusal", err)
+	}
+}
+
 // A directory without a lane file is no board, whatever else is in it: a new
 // board takes the place of what a deleted one left, keeps files that are
 // somebody's, and touches nothing when it cannot be written.

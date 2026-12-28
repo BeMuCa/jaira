@@ -8,6 +8,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"slices"
 	"sort"
@@ -128,6 +129,9 @@ func boardType(fsys fs.FS, dir, name string) (BoardType, error) {
 	if err != nil {
 		return BoardType{}, fmt.Errorf("board type %s: %w", name, err)
 	}
+	if len(strings.Fields(string(order))) == 0 {
+		return BoardType{}, fmt.Errorf("board type %s: its order file names no lane", name)
+	}
 	newTickets, err := fs.ReadFile(fsys, path.Join(dir, newTicketsFileName))
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return BoardType{}, fmt.Errorf("board type %s: %w", name, err)
@@ -227,10 +231,15 @@ func CreateBoard(root, name, typ, description string) (string, []string, error) 
 	return dir, bt.Lanes, nil
 }
 
+// laneIDLine finds the id a lane file names, also where the file as a whole
+// does not parse.
+var laneIDLine = regexp.MustCompile(`(?m)^id:[ \t]*["']?([^"'\s#]+)`)
+
 // CreateBoardWithLanes is CreateBoard with the lanes picked one by one
 // instead of a type: ids, in that order, each one a lane of set (today's
 // board) or one Installable offers — the same lanes the lane settings
-// screen shows. An id that is neither is refused before anything is written.
+// screen shows. An id that is neither, or whose file on today's board does not
+// load, is refused before anything is written.
 func CreateBoardWithLanes(root, name string, set *Set, ids []string, description string) (string, error) {
 	if len(ids) == 0 {
 		return "", fmt.Errorf("%w: a board needs at least one lane", ErrLanePick)
@@ -240,9 +249,23 @@ func CreateBoardWithLanes(root, name string, set *Set, ids []string, description
 		return "", err
 	}
 	byID := indexByID(pickable)
+	// A lane of today's board that does not load is missing from set, and the
+	// built-in lane of its id must not stand in for it unsaid.
+	broken := map[string]string{}
+	for _, f := range unloadedFiles(root, "", set) {
+		broken[strings.TrimSuffix(filepath.Base(f), ".md")] = f
+		if raw, err := os.ReadFile(f); err == nil {
+			if m := laneIDLine.FindSubmatch(raw); m != nil {
+				broken[string(m[1])] = f
+			}
+		}
+	}
 	seen := map[string]bool{}
 	raws := make([][]byte, 0, len(ids))
 	for _, id := range ids {
+		if f := broken[id]; f != "" && !slices.Contains(set.IDs(), id) {
+			return "", fmt.Errorf("%w: lane %q of today's board could not be loaded from %s: %s", ErrLanePick, id, f, strings.Join(set.Warnings, "; "))
+		}
 		l, ok := byID[id]
 		if !ok {
 			var known []string
@@ -274,9 +297,10 @@ func PickableLanes(set *Set) ([]*Lane, error) {
 		return nil, err
 	}
 	byID := indexByID(append(append([]*Lane{}, set.Lanes...), more...))
+	all := &Set{byID: byID}
 	ids := set.IDs()
 	for _, l := range more {
-		ids, _ = insertAfterAnchor(ids, l, set, more)
+		ids, _ = insertAfterAnchor(ids, l, all, more)
 	}
 	out := make([]*Lane, 0, len(ids))
 	for _, id := range ids {
