@@ -212,3 +212,45 @@ export function recordOf(a: Ask, project: string): { path: string; text: string 
     }, null, 2)}\n`,
   }
 }
+
+// An answer the person gave on the board, in Comms (BDA5BZ), as jaira keeps it
+// in ~/.jaira/questions/answers.json until a cockpit takes it (Answer in core/question).
+// question and options: the record as they saw it.
+export type BoardAnswer = { file: string; project: string; question: string; options: string[]; answer: string; at: string }
+
+// The answers to questions of this project; none where the text is not that.
+export function boardAnswersIn(text: string, project: string): BoardAnswer[] {
+  try {
+    const all = JSON.parse(text) as Partial<BoardAnswer>[] | null
+    return (Array.isArray(all) ? all : []).filter((a): a is BoardAnswer =>
+      a?.project === project && typeof a.file === 'string' && typeof a.question === 'string' && Array.isArray(a.options) && typeof a.answer === 'string' && a.answer.trim() !== '')
+  } catch {
+    return []
+  }
+}
+
+// Whether the question is the one in that record, and whether it still reads as
+// the person saw it: one asked again keeps its file and takes the new words.
+export const isRecordedAt = (a: Ask, b: BoardAnswer) => recordOf(a, b.project).path === b.file
+export function readsAs(a: Ask, b: BoardAnswer): boolean {
+  const { question, options } = JSON.parse(recordOf(a, b.project).text) as Pick<BoardAnswer, 'question' | 'options'>
+  return question === b.question && JSON.stringify(options) === JSON.stringify(b.options)
+}
+
+// The question of a record that is on no list any more - dropped to keep that
+// short, or asked in a worker's own dialog - and still open; undefined where it
+// is settled, reads differently or is no such record.
+export function askOfRecord(text: string, b: BoardAnswer): Ask | undefined {
+  try {
+    const r = JSON.parse(text) as { asked?: string | null; ticket?: string | null; title: string; question?: unknown; answered?: unknown; settled?: unknown }
+    if (r.answered != null || r.settled != null || r.question !== b.question) return undefined
+    const [question, ...body] = b.question.split('\n')
+    const a: Ask = {
+      thread: Number(/-(\d+)\.json$/.exec(b.file)?.[1] ?? 0), title: r.title, question: question!, options: b.options, written: true, askedAt: r.asked == null ? 0 : Date.parse(r.asked),
+      ...(r.ticket == null ? {} : { ticket: r.ticket }), ...(body.length > 0 ? { body: body.join('\n') } : {}),
+    }
+    return isRecordedAt(a, b) ? a : undefined
+  } catch {
+    return undefined
+  }
+}

@@ -17,6 +17,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/BeMuCa/jaira/core/question"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -58,6 +59,10 @@ const (
 	Acceptance    Kind = "acceptance"
 	PRReady       Kind = "pr_ready"
 	MilestoneDone Kind = "milestone_done"
+	AfterDone     Kind = "after_done"
+
+	// Derived from the cockpit's records on this computer (see WithChat).
+	ChatQuestion Kind = "chat_question"
 
 	// Recorded from someone else's change.
 	GaveBack     Kind = "gave_back"
@@ -106,6 +111,10 @@ func Label(k Kind) string {
 		return "pull request ready"
 	case MilestoneDone:
 		return "milestone done"
+	case AfterDone:
+		return "still owed after done"
+	case ChatQuestion:
+		return "question from a chat"
 	case GaveBack:
 		return "given back to you"
 	case Rejected:
@@ -131,12 +140,12 @@ func Label(k Kind) string {
 }
 
 // YourMove reports whether a kind asks something of the reader: a question, an
-// acceptance, a ticket handed to them or back to them, a rejection, a message,
-// or a pull request that waits on them. The rest is for their information.
+// acceptance, a step owed after it, a ticket handed to them or back to them, a
+// rejection, a message, or a pull request that waits on them. The rest is for their information.
 func YourMove(k Kind) bool {
 	switch k {
 	case Question, RejectRequest, Acceptance, Assigned, GaveBack, Rejected, Message, Forged, Plain, NewKey, FirstKey, WorkerNews, RefusedCommand,
-		PRReady, PRComment, PRAssigned, PRReview:
+		PRReady, PRComment, PRAssigned, PRReview, ChatQuestion, AfterDone:
 		return true
 	}
 	return false
@@ -148,8 +157,9 @@ var sections = []struct {
 	title string
 	kinds []Kind
 }{
-	{"QUESTIONS", []Kind{Question, RejectRequest}},
+	{"QUESTIONS", []Kind{Question, RejectRequest, ChatQuestion}},
 	{"ACCEPTANCE", []Kind{Acceptance}},
+	{"OWED AFTER DONE", []Kind{AfterDone}},
 	{"HANDED TO YOU", []Kind{Assigned, GaveBack}},
 	{"REJECTED", []Kind{Rejected}},
 	{"PULL REQUESTS", []Kind{PRReady, PRComment, PRAssigned, PRReview}},
@@ -177,8 +187,10 @@ func Section(k Kind) (order int, title string) {
 // unknown kind has a blank.
 func Marker(k Kind) string {
 	switch k {
-	case Question, RejectRequest:
+	case Question, RejectRequest, ChatQuestion:
 		return "?"
+	case AfterDone:
+		return "-"
 	case Acceptance:
 		return "*"
 	case GaveBack:
@@ -219,6 +231,10 @@ type Entry struct {
 	Ask   Ask    `json:"message_kind,omitempty"`
 	About string `json:"about,omitempty"`
 	Lang  string `json:"lang,omitempty"`
+
+	// Chat is the question of a ChatQuestion. It never leaves this computer:
+	// derived entries are written into no file.
+	Chat *question.Question `json:"-"`
 }
 
 // State is the whole inbox file: what waits, the keys already acked, the keys
@@ -435,7 +451,7 @@ func pruneRead(st *State) {
 // read keys and writes the file back atomically.
 func update(dir string, fn func(st *State, now time.Time)) error {
 	// The entries carry the text of messages.
-	if err := keepOutOfGit(dir, 0o755); err != nil {
+	if err := ticket.KeepOutOfGit(dir, 0o755); err != nil {
 		return err
 	}
 	unlock, err := ticket.LockFile(filepath.Join(dir, "inbox.lock"))

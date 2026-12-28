@@ -10854,6 +10854,103 @@ describe('answering and chats from a phone', () => {
   })
 })
 
+// BDA5BZ: an answer given on the board, in Comms, taken as a pick in the pane.
+describe('an answer given on the board', () => {
+  const LIST = 'questions:/repo'
+  const ANSWERS = '/home/a/.jaira/questions/answers.json'
+  const MERGE = { id: 1, title: 'Merge today?', lines: [], question: 'Merge today?', written: true, body: 'CI is green.', about: 'MG677R', aboutTitle: 'cache key', options: ['Yes (Recommended)', 'No'], askedAt: 900_000, lastTurn: 1, session: 'other123', askedBy: 'other123-full' }
+  const FILE = '1970-01/19700101T001500000Z-repo-1.json'
+  const RECORD = `/home/a/.jaira/questions/${FILE}`
+  const GIVEN = { file: FILE, project: '/repo', question: 'Merge today?\nCI is green.', options: ['Yes (Recommended)', 'No'], answer: 'No', at: '2026-12-28T01:00:00Z' }
+  const OPEN = { asked: '1970-01-01T00:15:00.000Z', project: '/repo', ticket: 'MG677R', title: 'cache key', question: GIVEN.question, options: GIVEN.options, recommended: 'Yes (Recommended)', answer: null, followed: null, answered: null, waited_min: null, settled: null }
+  const notes = (w: World) => ran(w, 'jaira', 'note').map(r => r.slice(2, 4))
+  const forgotten = (w: World) => ran(w, 'jaira', 'inbox', 'answer-taken').map(r => r[3])
+  const recorded = (w: World) => JSON.parse(w.files.get(RECORD)!) as Record<string, unknown>
+  async function open($: Test$, on: On, threads: object[] = [MERGE], store: Record<string, unknown> = {}) {
+    const w = world(on, { store: { [LIST]: { threads, done: [] }, ...store } })
+    await startSession($)
+    await w.clock.settle()
+    return w
+  }
+  // jaira answer-taken is played by the test: the file stays until it is told to go.
+  async function give(w: World, ...answers: object[]) {
+    w.files.set(ANSWERS, JSON.stringify(answers))
+    await w.clock.advance(10_000)
+    await w.clock.settle()
+  }
+
+  test('goes once to the session that asked, onto the ticket, into the record and off the list', async ($, on) => {
+    const w = await open($, on)
+    await give(w, GIVEN)
+    await w.clock.advance(30_000)
+    await w.clock.settle()
+    expect(w.sent.map(x => x.text)).toEqual(['jaira-cockpit: the person answered your question in another session: MG677R Merge today?: No'])
+    expect(w.submitted).toEqual([])
+    expect(notes(w)).toEqual([['MG677R', 'answer: Merge today? -> No']])
+    expect(recorded(w)).toMatchObject({ answer: 'No', settled: 'answered', followed: false })
+    expect((w.store.get(LIST) as { threads: { question?: string }[] }).threads.filter(x => x.question !== undefined)).toEqual([])
+    expect(forgotten(w)).toEqual([FILE])
+  })
+
+  test('own words go as written, a number is no option', async ($, on) => {
+    const w = await open($, on)
+    await give(w, { ...GIVEN, answer: '2' })
+    expect(w.sent.map(x => x.text)).toEqual(['jaira-cockpit: the person answered your question in another session: MG677R Merge today?: 2'])
+  })
+
+  // The records a list dropped, and those of a worker's own dialog.
+  test('a question open in its file alone is answered into this session, once over all cockpits', async ($, on) => {
+    const w = await open($, on, [])
+    w.files.set(RECORD, JSON.stringify(OPEN))
+    await give(w, GIVEN)
+    expect(w.submitted).toEqual(['MG677R Merge today?: No'])
+    expect(notes(w)).toEqual([['MG677R', 'answer: Merge today? -> No']])
+    expect(recorded(w)).toMatchObject({ asked: OPEN.asked, question: OPEN.question, answer: 'No', settled: 'answered' })
+    expect(forgotten(w)).toEqual([FILE])
+    // Read before the first one forgot it, under another time: a second look.
+    w.files.set(RECORD, JSON.stringify(OPEN))
+    await give(w, { ...GIVEN, at: '2026-12-28T01:00:01Z' })
+    expect(w.submitted).toHaveLength(1)
+    expect(notes(w)).toHaveLength(1)
+  })
+
+  const NOT_TAKEN: [string, object, object[], unknown, string][] = [
+    ['answered in the cockpit first', GIVEN, [], [{ thread: 1, title: 'cache key', ticket: 'MG677R', question: 'Merge today?', body: 'CI is green.', options: GIVEN.options, askedAt: 900_000, answeredAt: 990_000, settled: 'answered', answer: 'Yes (Recommended)' }], 'already has an answer: Yes (Recommended)'],
+    ['settled there without a word', GIVEN, [], [{ thread: 1, title: 'cache key', question: 'Merge today?', options: [], askedAt: 900_000, answeredAt: 990_000, settled: 'dismissed' }], 'no longer open'],
+    ['taken by another cockpit a moment ago', GIVEN, [], [{ thread: 1, title: 'cache key', question: 'Merge today?', options: [], askedAt: 900_000, answeredAt: 990_000, settled: 'answered', answer: 'No' }], ''],
+    ['asked again in other words', GIVEN, [{ ...MERGE, body: 'CI is red.' }], [], 'reads differently now'],
+    ['on no list and without a record', GIVEN, [], [], 'no longer open'],
+  ]
+  for (const [name, given, threads, over, why] of NOT_TAKEN) {
+    test(`changes nothing, says why and is forgotten: ${name}`, async ($, on) => {
+      const w = await open($, on, threads)
+      w.store.set(LIST, { threads, done: (over as { answeredAt: number }[]).map(a => ({ ...a, answeredAt: w.clock.now() })) })
+      const before = w.toasts.length
+      await give(w, given)
+      expect([w.sent, w.submitted, notes(w)]).toEqual([[], [], []])
+      expect(forgotten(w)).toEqual([FILE])
+      const said = w.toasts.slice(before).join()
+      if (why === '') expect(said).toBe('')
+      else expect(said).toContain(why)
+    })
+  }
+
+  test('of another project, or in a file that cannot be read, is left alone', async ($, on) => {
+    const w = await open($, on)
+    await give(w, { ...GIVEN, project: '/other/repo' }, { file: FILE, project: '/repo' })
+    w.files.set(ANSWERS, '{"half')
+    await w.clock.advance(10_000)
+    await w.clock.settle()
+    expect([w.sent, w.submitted, notes(w), forgotten(w)]).toEqual([[], [], [], []])
+  })
+
+  test('is none of a worker\'s business', async ($, on) => {
+    const w = await open($, on, [MERGE], { 'carrying:abcdef12': { ticket: 'MG677R', role: 'worker' } })
+    await give(w, GIVEN)
+    expect([w.sent, w.submitted, notes(w), forgotten(w)]).toEqual([[], [], [], []])
+  })
+})
+
 // Each view beside the window at the computer that shows the same.
 describe('the Overview on a phone', () => {
   let presses = 0

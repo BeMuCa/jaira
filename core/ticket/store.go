@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"math"
 	"math/rand/v2"
 	"os"
@@ -2206,6 +2207,19 @@ func WriteAtomic(path string, data []byte) error { return writeAtomic(path, data
 // or what people wrote to each other. It is never readable by others, not even
 // between the write and the rename.
 func WriteAtomicPrivate(path string, data []byte) error { return writeAtomic(path, data, 0o600) }
+
+// KeepOutOfGit makes dir and has git ignore all that is in it, whichever
+// repository it lies in.
+func KeepOutOfGit(dir string, mode os.FileMode) error {
+	if err := os.MkdirAll(dir, mode); err != nil {
+		return err
+	}
+	path := filepath.Join(dir, ".gitignore")
+	if _, err := os.Lstat(path); !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return WriteAtomic(path, []byte("*\n"))
+}
 
 func writeAtomic(path string, data []byte, mode os.FileMode) error {
 	// Follow a symlink to its target before writing. The tmp-file-plus-rename

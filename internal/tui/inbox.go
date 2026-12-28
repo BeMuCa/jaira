@@ -88,6 +88,7 @@ func (m *Model) loadInbox() {
 	}
 	m.inboxEntries, m.inboxMarked, m.inboxRead = nil, map[string]bool{}, map[string]bool{}
 	derived := inbox.DeriveBoard(m.store, m.allTickets, m.milestones, m.isMe, refsync.PRKnown(m.store.RepoStateDir()), time.Now())
+	derived = m.withChat(derived)
 	m.inboxEntries = inbox.Visible(*st, derived)
 	sort.SliceStable(m.inboxEntries, func(i, j int) bool {
 		a, _ := inbox.Section(m.inboxEntries[i].Kind)
@@ -122,6 +123,7 @@ func (m *Model) loadInbox() {
 	if m.mode == modeComms && m.commsTab == commsChat {
 		m.refreshChat()
 	}
+	m.checkAnswering()
 	m.readShown()
 }
 
@@ -300,6 +302,11 @@ func (m *Model) keyComms(k tea.KeyPressMsg) tea.Cmd {
 	s := cmdKey(k)
 	if m.chatRefs != nil {
 		m.keyChatRefs(s)
+		return nil
+	}
+	m.answerStatus = ""
+	if m.answering != nil {
+		m.keyAnswering(k, s)
 		return nil
 	}
 	chat := m.commsTab == commsChat
@@ -587,11 +594,19 @@ func (m *Model) selectedEntry() (inbox.Entry, bool) {
 }
 
 // openCommsEntry is enter on an entry. It removes nothing: only x does. A
-// message opens the chat with the person who wrote it; an entry about a ticket
-// opens the ticket's detail, without acking the ticket's entries.
+// message opens the chat with the person who wrote it; a chat's question is
+// answered (keyAnswering); an entry about a ticket opens the ticket's detail,
+// without acking the ticket's entries.
 func (m *Model) openCommsEntry(e inbox.Entry) {
 	if e.Kind == inbox.Message {
 		m.openChatWith(e.From)
+		return
+	}
+	if e.Chat != nil {
+		m.answering = &answering{key: e.Key, question: *e.Chat, pick: -1}
+		if len(e.Chat.Options) == 0 {
+			m.answering.pick = 0
+		}
 		return
 	}
 	if e.ID == "" {
@@ -777,7 +792,11 @@ func (m *Model) renderComms() string {
 		return b.String()
 	}
 	hints := m.commsHints()
-	b.WriteString(m.renderNotifications(m.commsRows(1 + len(hints))))
+	if m.answering != nil {
+		b.WriteString(m.renderAnswering(m.commsRows(1 + len(hints))))
+	} else {
+		b.WriteString(m.renderNotifications(m.commsRows(1 + len(hints))))
+	}
 	for _, l := range hints {
 		b.WriteString("\n" + styMeta.Render(l))
 	}
@@ -787,10 +806,17 @@ func (m *Model) renderComms() string {
 // commsHints are the footer lines of the tab shown.
 func (m *Model) commsHints() []string {
 	hints := []string{"enter open", "x del", "↑ ↓ move", "N C or shift+← → tabs", "esc close"}
-	if m.commsTab == commsChat {
+	switch {
+	case m.commsTab == commsChat:
 		hints = m.chatHints()
+	case m.answering != nil:
+		hints = m.answerHints()
 	}
-	return wrapHints(hints, max(1, m.commsInner()))
+	lines := wrapHints(hints, max(1, m.commsInner()))
+	if m.commsTab == commsNotification && m.answerStatus != "" {
+		lines = append(strings.Split(wrap(m.answerStatus, max(1, m.commsInner()), 0), "\n"), lines...)
+	}
+	return lines
 }
 
 // commsListWidth is the width of the notification list, left of the detail.
@@ -872,6 +898,8 @@ func commsRowText(e inbox.Entry) string {
 		return inbox.Clean(boardPeople.Load().Canonical(e.From)) + "  " + inbox.Clean(e.Text)
 	case e.Kind == inbox.WorkerNews:
 		return inbox.Clean(cmp.Or(ticket.Handle(e.ID), "workers")) + "  " + inbox.Clean(e.Text)
+	case e.Chat != nil:
+		return strings.TrimSpace(inbox.Clean(e.About) + "  " + inbox.Clean(e.Title))
 	case e.ID != "":
 		return inbox.Clean(ticket.Handle(e.ID)) + "  " + inbox.Clean(e.Title)
 	case inbox.AboutMessages(e.Kind):
@@ -910,6 +938,14 @@ func (m *Model) commsDetail(e inbox.Entry, width int) string {
 		}
 	}
 	b.WriteString(styLaneTitle.Render(truncate(inbox.Clean(inbox.Label(e.Kind)), width)) + "\n")
+	if e.Chat != nil {
+		field("about", e.About)
+		if !e.At.IsZero() {
+			field("at", e.At.Local().Format("2006-01-02 15:04"))
+		}
+		b.WriteString("\n" + strings.Join(questionLines(*e.Chat, width), "\n") + "\n")
+		return b.String()
+	}
 	if e.ID != "" {
 		field("ticket", ticket.Handle(e.ID)+"  "+e.Title)
 	} else {

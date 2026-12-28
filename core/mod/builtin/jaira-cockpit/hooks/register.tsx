@@ -27,7 +27,7 @@ import { executeRefusal, fieldTexts, filterWords, type Lost, overviewWords, t } 
 import { kindOf, kindOfPress, type Outcome, ROUTE } from './triage.ts'
 import { HEADS, type HeadKind, type Note, NOTES, type NoteKind, type Outcome as PhoneOutcome } from './phone-words.ts'
 import { reportRows, theirRows, workerRows, type OverviewKind, type Views } from './phone-overview.ts'
-import { answerNote, chosen, dialogAnswers, dialogQuestions, isAsShown, listedAsks, openLine, phoneReplyOf, questionsIn, recordOf, type Written } from './asks.ts'
+import { answerNote, askOfRecord, boardAnswersIn, chosen, dialogAnswers, dialogQuestions, isAsShown, isRecordedAt, listedAsks, openLine, phoneReplyOf, questionsIn, readsAs, recordOf, type BoardAnswer, type Written } from './asks.ts'
 import { answer as answerThread, answeredBy, answeredLate, answerLine, askKey, askTexts, asksOf, asksTranslatePrompt, classifyPrompt, file, filed, isSame, listThreads, moved, parseFiling, recent, seenBy, settled, tally, titled, untitled, watched, whenOf, type Ask, type Settled, type Thread } from './threads.ts'
 
 // The engine follows `$` only into functions declared in this same file, and
@@ -2844,6 +2844,74 @@ async function answerFromPhone($: EngineInterface, { text }: PhoneAsk): Promise<
   return { ok: true, answer, outcome: { kind: 'answerSent', ...(more.length > 0 ? { notes: more } : {}) } }
 }
 
+// ── what the person answered on the board (BDA5BZ) ───────────────────────
+
+// Comms leaves an answer in a file, and any cockpit of the project carries it
+// out as a pick in its own pane. Which of several does is decided by the list,
+// so each answer counts once. dealt: when jaira was last told to forget one.
+const FORGET_AGAIN_MS = 60_000
+const dealt = new Map<string, number>()
+let takingAnswers = false
+
+async function boardAnswers($: EngineInterface): Promise<void> {
+  if (takingAnswers || !board) return
+  takingAnswers = true
+  try {
+    const path = `${await questionsDir($)}/answers.json`
+    if (!(await $.fs.exists(path)) || await carries($)) return
+    for (const b of boardAnswersIn(await $.fs.read(path), await project($))) {
+      const key = `${b.file} ${b.at}`
+      const now = await $.clock.now()
+      const told = dealt.get(key)
+      if (told !== undefined && now - told < FORGET_AGAIN_MS) continue
+      dealt.set(key, now)
+      try {
+        if (told === undefined) await answerFromBoard($, b)
+      } catch {
+        // Kept for the next look: the list knows whether it was filed.
+        dealt.delete(key)
+        continue
+      }
+      await run($, ['jaira', 'inbox', 'answer-taken', b.file], board.dir)
+    }
+  } finally {
+    takingAnswers = false
+  }
+}
+
+async function answerFromBoard($: EngineInterface, b: BoardAnswer): Promise<void> {
+  const answers = new Map<string, string>()
+  const over = await change($, ts => {
+    answers.clear()
+    for (const a of asksOf(ts)) if (isRecordedAt(a, b) && readsAs(a, b)) answers.set(askKey(a), b.answer)
+    return answers.size === 0 ? ts : answerThread(ts, answers, turn)
+  }, 'answered', answers, true)
+  if (over.length > 0) return reach($, over, true)
+  if (asksOf(threads).some(a => isRecordedAt(a, b))) return say($, t.phoneAskChanged)
+  const before = done.find(a => isRecordedAt(a, b))
+  // The same answer: another cockpit took it a moment ago.
+  if (before !== undefined) return before.answer === b.answer ? undefined : say($, before.answer === undefined ? t.askGone : t.askAnswered(before.answer))
+  await answerUnlisted($, b)
+}
+
+// A question open in its file alone: the list of settled ones says which
+// cockpit answers it.
+async function answerUnlisted($: EngineInterface, b: BoardAnswer): Promise<void> {
+  const text = await $.fs.read(`${await questionsDir($)}/${b.file}`).catch(() => '')
+  const open = askOfRecord(text, b)
+  if (open === undefined) return say($, t.askGone)
+  let a: Ask | undefined
+  await commit($, (l, now) => {
+    a = l.done.some(x => isRecordedAt(x, b)) ? undefined : { ...open, answeredAt: now, settled: 'answered', answer: b.answer }
+    return a === undefined ? l : { ...l, done: recent([a, ...l.done], now) }
+  })
+  if (a === undefined) return
+  await showThreads($)
+  await record($, a)
+  noteAnswers($, [a])
+  await reach($, [a], true)
+}
+
 // Explain or Discuss on the whole ticket: the chat the button here opens.
 async function chatFromPhone($: EngineInterface, { ticket }: PhoneAsk, kind: 'explain' | 'discuss'): Promise<PhoneAnswer> {
   const w = await readWaiting($, ticket)
@@ -4158,6 +4226,7 @@ export const register: Register = (on, options) => {
       void update($, minuteAtom, n => n + 1)
     })
     $.clock.every(PHONE_EVERY_MS, () => {
+      void boardAnswers($).catch(() => undefined)
       if (hasPhones) void phoneDecisions($, share).catch(() => undefined)
     })
     return started

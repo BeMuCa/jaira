@@ -1137,7 +1137,8 @@ changes for anybody.
   block with numbered options, or asked with `AskUserQuestion`, stands there
   word for word, copied without a model. Your answer is noted on the ticket as
   `answer:`, and every question with its answer is kept on this machine under
-  `~/.jaira/questions/`.
+  `~/.jaira/questions/`. The board lists them too, in Comms (`i`), and an
+  answer given there goes the same way.
 - `/cockpit ticket <id>` opens the same tab on a ticket: its reports and what its
   agents used (`~/.jaira/metrics.csv`, one row per session, in the columns of
   `scripts/lane-eval/metrics.sh`).
@@ -1312,7 +1313,7 @@ g G       first / last    m       move ticket      ?   help
 v         compact view    x       archive          r   reload
 z         hide empty lanes        q   quit
 u         only some people's tickets (space ticks, enter applies)
-i         Comms: what was handed to you and the chat with everybody active in the repository, counted in the head until the selection is on them (enter opens it, x deletes it, ↑ ↓ move)
+i         Comms: what was handed to you and the chat with everybody active in the repository, counted in the head until the selection is on them (enter opens it or answers a chat's question, x deletes it, ↑ ↓ move)
 M         only some milestones' tickets (space ticks, enter applies)
 l         every ticket linked to the selected one (l or esc closes it)
 L         Milestone Roadmap: bubbles filled by done/total, arrows for what comes after what

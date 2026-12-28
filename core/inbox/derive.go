@@ -89,6 +89,14 @@ func Derive(in DeriveInput) []Entry {
 				From: t.UpdatedBy, At: t.UpdatedAt,
 			})
 		}
+		if owes := t.AfterDoneRefusal(); owes != nil && in.Terminal(t) {
+			steps := strings.Join(owes.Open, "; ")
+			out = append(out, Entry{
+				Key:  "after_done:" + t.ID + ":" + shortHash(steps),
+				Kind: AfterDone, ID: t.ID, Title: t.Title,
+				From: t.UpdatedBy, At: t.UpdatedAt, Text: steps,
+			})
+		}
 		if in.Terminal(t) && !inOpen[t.ID] && (in.HasPR == nil || !in.HasPR(t.ID)) {
 			out = append(out, Entry{
 				Key:  "pr_ready:" + t.ID,
@@ -203,7 +211,10 @@ func ReadGone(s *ticket.Store, read map[string]time.Time, derived []Entry, ticke
 		kind, rest, _ := strings.Cut(k, ":")
 		id, _, _ := strings.Cut(rest, ":")
 		isGone := false
-		if kind == "milestone_done" {
+		if kind+":" == chatPrefix {
+			// Its record is on this computer, not on a board that may be read in part.
+			isGone = true
+		} else if kind == "milestone_done" {
 			if m := milestones[id]; m == nil {
 				isGone = milestoneFiled(s, id)
 			} else {
@@ -271,7 +282,7 @@ func mineTicket(t *ticket.Ticket, mine func(string) bool) bool {
 
 // derivedKeyPrefixes are the key prefixes Derive gives its kinds. An acked
 // derived key is kept past pruneAfter: it is what keeps a still-true entry hidden.
-var derivedKeyPrefixes = []string{"question:", "acceptance:", "pr_ready:", "milestone_done:"}
+var derivedKeyPrefixes = []string{"question:", "acceptance:", "pr_ready:", "milestone_done:", "after_done:", chatPrefix}
 
 func isDerivedKey(k string) bool {
 	for _, p := range derivedKeyPrefixes {

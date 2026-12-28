@@ -1,19 +1,14 @@
 package cli
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io/fs"
-	"os"
-	"path/filepath"
-	"regexp"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/BeMuCa/jaira/core/journal"
 	"github.com/BeMuCa/jaira/core/lane"
+	"github.com/BeMuCa/jaira/core/question"
 	"github.com/BeMuCa/jaira/core/session"
 	"github.com/BeMuCa/jaira/core/settings"
 	"github.com/BeMuCa/jaira/core/ticket"
@@ -57,7 +52,7 @@ func (w *webSource) Summary() (web.Summary, error) {
 	if out.Working, err = w.working(kinds); err != nil {
 		missing("not every ticket could be read", err)
 	}
-	if out.Questions, err = openQuestions(questionsDir(), w.mainRoot()); err != nil {
+	if out.Questions, err = w.openQuestions(); err != nil {
 		missing("not every question could be read", err)
 	}
 	return out, nil
@@ -163,86 +158,15 @@ func eventsOf(all []journal.Entry, kinds map[string]string) (events []web.Summar
 	return events, isCut
 }
 
-// questionsDir is where the cockpit keeps each question it put to the person
-// (recordOf in its asks.ts), "" without a home directory.
-func questionsDir() string {
-	if file := settings.Path(); file != "" {
-		return filepath.Join(filepath.Dir(file), "questions")
-	}
-	return ""
-}
-
-// mainRoot is the repository's main checkout, the name the cockpit files a
-// question under whichever worktree it was asked in.
-func (w *webSource) mainRoot() string {
-	if trees := worktrees(w.s.Root); len(trees) > 0 {
-		return filepath.FromSlash(trees[0].top)
-	}
-	return w.s.Root
-}
-
-var notInQuestionFile = regexp.MustCompile(`[^\w.-]`)
-
-// openQuestions is what the cockpit filed for the project at root and nobody
-// settled, the one asked last first. A file that cannot be read is in err, and
-// the others are still answered.
-func openQuestions(dir, root string) ([]web.SummaryQuestion, error) {
+// openQuestions is what the cockpit filed for the board's project and nobody
+// answered yet, the one asked last first.
+func (w *webSource) openQuestions() ([]web.SummaryQuestion, error) {
+	all, err := question.NewReader(settings.Home(), w.s.Root).Open()
 	out := []web.SummaryQuestion{}
-	if dir == "" {
-		return out, nil
+	for _, q := range all {
+		if !q.IsAnswered {
+			out = append(out, web.SummaryQuestion{Ticket: q.Ticket, Question: journal.OneLine(q.Head()), Asked: q.Asked})
+		}
 	}
-	// The name says the project too, so that another one's files stay closed.
-	mark := notInQuestionFile.ReplaceAllString(filepath.Base(root), "_") + "-"
-	var bad []error
-	err := filepath.WalkDir(dir, func(path string, f fs.DirEntry, err error) error {
-		if errors.Is(err, fs.ErrNotExist) {
-			return nil
-		}
-		if err != nil {
-			bad = append(bad, err)
-			return nil
-		}
-		if f.IsDir() || filepath.Ext(path) != ".json" || !strings.Contains(f.Name(), mark) {
-			return nil
-		}
-		var q struct {
-			Asked    time.Time `json:"asked"`
-			Project  string    `json:"project"`
-			Ticket   string    `json:"ticket"`
-			Question string    `json:"question"`
-			Answered *string   `json:"answered"`
-			Settled  *string   `json:"settled"`
-		}
-		b, err := os.ReadFile(path)
-		if err == nil {
-			err = json.Unmarshal(b, &q)
-		}
-		if err != nil {
-			bad = append(bad, fmt.Errorf("%s: %w", f.Name(), err))
-			return nil
-		}
-		if q.Settled != nil || q.Answered != nil || !sameDir(q.Project, root) {
-			return nil
-		}
-		// Its first line is the question, the rest is what stands under it.
-		first, _, _ := strings.Cut(strings.TrimSpace(q.Question), "\n")
-		out = append(out, web.SummaryQuestion{Ticket: q.Ticket, Question: journal.OneLine(first), Asked: q.Asked})
-		return nil
-	})
-	slices.SortStableFunc(out, func(a, b web.SummaryQuestion) int { return b.Asked.Compare(a.Asked) })
-	return out, errors.Join(append(bad, err)...)
-}
-
-// sameDir also holds for one directory under two names, through a symlink.
-func sameDir(a, b string) bool {
-	a, b = filepath.Clean(filepath.FromSlash(a)), filepath.Clean(b)
-	if a == b {
-		return true
-	}
-	x, err := os.Stat(a)
-	if err != nil {
-		return false
-	}
-	y, err := os.Stat(b)
-	return err == nil && os.SameFile(x, y)
+	return out, err
 }
