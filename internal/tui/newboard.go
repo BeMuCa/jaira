@@ -184,13 +184,20 @@ func (ls *laneScreen) renderBoardForm(w, height int) string {
 	field(formDesc, "description", f.desc)
 	head = append(head, styMeta.Render(truncate(fmt.Sprintf("  lanes, in this order (%d of %d ticked):", len(f.pickedIDs()), len(f.lanes)), w)))
 
+	hints := wrapHints([]string{"tab next field", "space tick", "enter create", "esc cancel"}, max(1, w))
 	var foot []string
 	if f.err != "" {
-		for _, l := range strings.Split(wrap(f.err, w, 0), "\n") {
+		lines := strings.Split(wrap(f.err, w, 0), "\n")
+		// One row stays for the field or lane with focus.
+		if most := max(1, height-len(hints)-1); len(lines) > most {
+			lines = lines[:most]
+			lines[most-1] = truncate(lines[most-1]+" …", w)
+		}
+		for _, l := range lines {
 			foot = append(foot, styErr.Render(l))
 		}
 	}
-	for _, l := range wrapHints([]string{"tab next field", "space tick", "enter create", "esc cancel"}, max(1, w)) {
+	for _, l := range hints {
 		foot = append(foot, styMeta.Render(l))
 	}
 

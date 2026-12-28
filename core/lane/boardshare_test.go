@@ -377,7 +377,7 @@ func TestANewBoardInADirectoryThatHoldsNoBoard(t *testing.T) {
 	if err := writeBoardDir(dir, []string{"no-such-dir/lane"}, [][]byte{nil}, "x", nil, placeInto); err == nil || Description(root, "video") != "old" {
 		t.Errorf("a create that failed (%v) changed the description to %q", err, Description(root, "video"))
 	}
-	if err := os.Chmod(filepath.Join(dir, "notes.txt"), 0o700); err != nil {
+	if err := os.Chmod(filepath.Join(dir, "notes.txt"), 0o666); err != nil {
 		t.Fatal(err)
 	}
 	// So is one that finds a directory where a board has a file.
@@ -400,7 +400,7 @@ func TestANewBoardInADirectoryThatHoldsNoBoard(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, newTicketsFileName)); !os.IsNotExist(err) {
 		t.Errorf("the old rule for new tickets is still there (%v)", err)
 	}
-	if fi, err := os.Stat(filepath.Join(dir, "notes.txt")); err != nil || runtime.GOOS != "windows" && fi.Mode().Perm() != 0o700 {
+	if fi, err := os.Stat(filepath.Join(dir, "notes.txt")); err != nil || runtime.GOOS != "windows" && fi.Mode().Perm() != 0o666 {
 		t.Errorf("notes.txt did not keep its mode: %v, %v", fi, err)
 	}
 	if b, _ := os.ReadFile(filepath.Join(dir, "notes.txt")); string(b) != "mine" || Description(root, "video") != "Video" {

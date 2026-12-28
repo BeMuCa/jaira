@@ -112,5 +112,7 @@ func TestBoardFormFitsItsWindow(t *testing.T) {
 		if !strings.Contains(screen(), "Bad Name!") {
 			t.Errorf("%v: the name being typed is off screen:\n%s", size, screen())
 		}
+		f.err = "this board " + strings.Repeat("has lanes already ", 30)
+		stopped("this board has lanes")
 	}
 }
