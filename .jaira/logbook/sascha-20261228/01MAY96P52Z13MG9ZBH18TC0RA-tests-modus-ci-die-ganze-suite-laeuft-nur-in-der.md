@@ -1,7 +1,7 @@
 ---
 id: 01MAY96P52Z13MG9ZBH18TC0RA
 title: "Tests-Modus 'ci': die ganze Suite laeuft nur in der CI des Pull Requests"
-status: critique
+status: done
 ready: true
 creator: alex
 assignee: Sascha
@@ -18,37 +18,42 @@ blocked-by: []
 related:
   - 01M5MNX3NGYBHKCQ2YBQ4N1B66
   - 01MAY8X26VZYCYV52FXF52P4MZ
-commits: []
+commits:
+  - de1dc5435ac936d823a3993b0326db28d9ae0d65
+  - 10937666b92367fc5b5ea2e80cda937a237631d3
+  - a5a6b0dfee11174b556815d9211add9f350a4c56
+  - 26b269845c5cff06d8c1d8f8ff3c45b92f36c273
+  - 42b0d2644a5ce50627088ca3c34be5ebac45d771
+  - 82a13773414e42ac26f64e609702e1e44f96b0db
 created-at: 2026-12-28T12:15:02Z
-updated-at: 2026-12-28T19:45:13Z
+updated-at: 2026-12-28T19:52:26Z
 updated-by: Sascha
-claimed-by: NX2CFP-15785
-claimed-at: 2026-12-28T19:14:50Z
+claimed-by: NX2CFP-1083651
+claimed-at: 2026-12-28T19:46:48Z
 executed-by: opus-5-6 medium
 outcome-what: "New value 'ci' for .jaira/tests ('ci 10m' sets the time per package), set with 'jaira roles tests' or the settings screen; roles and lanes run only the tests of the change; 'jaira roles pr-gate --merge' and land.sh refuse until the pull request's CI is green for the checked-out commit and name the red tests"
 outcome-why: The whole suite ran here and again in the CI; workers and reviewers waited up to 50 minutes in the queue for a run the CI makes anyway
 outcome-resolves: "A board with a CI leaves the whole suite to it, and only the tests of the change run on the own machine"
-review-summary: "A board can now say 'ci' in .jaira/tests (set by 'jaira roles tests ci [--limit 10m]' or on the settings screen). The lane payload and the lane and role prompts then tell agents to run only the tests of the change plus .jaira/tests-always, to stop a package that takes longer than the limit (5m by default), and to tick a whole-suite item with the proof 'whole suite: runs in CI', so nothing waits before signoff. In exchange the merge is held: 'jaira roles pr-gate --merge', and land.sh through it, asks GitHub or GitLab and refuses until the CI is green for exactly the commit checked out; a red run names the failed jobs and tests. Where no CI tests pull requests to the default branch, 'affected' applies and jaira says why. Full review at 42b0d2644: the tests of the change pass, and against real pull requests the gate named the failed test of #396, held #398 as still running, and refused a local commit the forge does not have."
+review-summary: "Delta review from 42b0d2644 (15 changed lines in 3 files; the rest was read whole by the review before). What ships: a board can set 'jaira roles tests ci'. Then every lane and role runs only the tests of the change here, and the whole suite runs in the CI of the pull request; pr-gate --merge and land.sh refuse a merge until that CI is green for the last commit, and name the failed tests. A repository without such a CI gets 'affected' and is told why. What this round changed: land.sh builds its merge line once, after the push, with --match-head-commit and the pushed commit. Both places that hand the line to a person, and the merge land.sh does itself, now use that one commit, so a push in between makes GitHub refuse instead of merging something no CI judged. The one finding of the review before is closed."
 review-gaps: |-
-  note: edge: fix-now: core/role/builtin/jaira-teamlead/scripts/land.sh:197 - class: a merge line handed out without the checked commit. When gh refuses the merge because somebody pushed meanwhile, land.sh prints $mergeline without --match-head-commit, so pasting it merges the commit no CI has judged; line 189 has the flag, and the release note says the line carries it. Fix: put --match-head-commit and the head into the printed line here too, and assert it in core/role/land_test.go for a refused merge
   note: limit: the gate trusts any CI that runs on pull_request; whether it holds the whole suite jaira cannot tell, and docs/COMMANDS.md says so
   note: limit: a change the workflow skips by paths-ignore ends in ci_none and a person merges it on the forge; the message says so
   note: elsewhere: core/pr/forge.go:71 reads the forge from the whole URL instead of the host, and core/pr/pr.go:192 loses glab's error text; both there before this change, filed as J27MD3
-test-verdict: "pass: at 42b0d2644 vet and the affected tests green with RC=0 (settings, pr, gitrepo, wintrap, cli Roles|PRGate|LanePayload|Validate|PR|Forge, tui Settings with -race; role Land|Prompts|EveryInstalled|Forge); lane, shipped, release and core/role whole in round 1, their sources untouched since; scratch boards in rounds 1-3: each kind of CI file, forge and origin gives the mode the help names, wrong value exits 2, read-only .jaira exits 1 with the file unchanged, two writers leave one whole value. whole suite: not run yet. Not tried: a real pull request on a forge (gh and glab are stubs)"
-hunt-verdict: "pass: bughunt done at 42b0d2644, 0 change, 2 pre-existing, filed as J27MD3; rounds 1-3: 9 change findings, all fixed"
+test-verdict: "pass: at 82a137734 the tests of the fix green with RC=0 (role Land|Prompts|EveryInstalled, shipped, wintrap, shipped-history --check); everything else as tested at 42b0d2644, untouched since. whole suite: not run yet"
+hunt-verdict: "pass: stop-after-fix, no hunt in this round; last hunt at 42b0d2644 with 0 change"
 round: 5
 back-from: review
 back-by: lane
 back-count: 1
-review-verdict: "accept: all seven definition-of-done items hold in the code and no blocker found; one small fix-now edge in land.sh goes back first"
-review-round: 4
+review-verdict: "accept: the fix-now edge in land.sh is closed and asserted by the test for a refused merge; no blocker, no new finding; targeted tests green, the whole suite has not run yet and is due before the pull request"
+review-round: 5
 review-check: "1. cd ~/projects/.worktrees/jaira-8tc0ra && go run ./cmd/jaira roles tests ci --limit 10m  -> the line starts with 'tests: ci' and says 'at most 10m per package here'  2. go run ./cmd/jaira roles pr-gate --merge upstream/master  -> as long as the branch has no pull request it refuses with 'has no open pull request'; with one, it says the CI is red (and names the test), has not ended, or lets the CI check pass  3. go run ./cmd/jaira, press S and go to 'Tests in the lanes'  -> the row shows ci; enter steps it to all, affected and back to ci  4. git checkout .jaira/tests  -> the board is back on affected"
 review-verdict-gaps: |-
-  note: edge: fix-now: core/role/builtin/jaira-teamlead/scripts/land.sh:197 - class: a merge line handed out without the checked commit. When gh refuses the merge because somebody pushed meanwhile, land.sh prints $mergeline without --match-head-commit, so pasting it merges the commit no CI has judged; line 189 has the flag, and the release note says the line carries it. Fix: put --match-head-commit and the head into the printed line here too, and assert it in core/role/land_test.go for a refused merge
   note: limit: the gate trusts any CI that runs on pull_request; whether it holds the whole suite jaira cannot tell, and docs/COMMANDS.md says so
   note: limit: a change the workflow skips by paths-ignore ends in ci_none and a person merges it on the forge; the message says so
   note: elsewhere: core/pr/forge.go:71 reads the forge from the whole URL instead of the host, and core/pr/pr.go:192 loses glab's error text; both there before this change, filed as J27MD3
 stop-after-fix: "true"
+given-back: 0 before round 5
 ---
 
 # Tests-Modus 'ci': die ganze Suite laeuft nur in der CI des Pull Requests
@@ -133,3 +138,13 @@ stop-after-fix: "true"
 - **2026-12-28 19:44 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
 - **2026-12-28 19:45 · Sascha** — fix-now closed: land.sh builds the merge line once, with --match-head-commit and the pushed head; both places print it. Set stop-after-fix=true for the lean round
 - **2026-12-28 19:45 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 19:45 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 19:45 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 19:45 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-28 19:45 · Sascha** — waiting: delta review (new agent in its own tab) since 20:45
+- **2026-12-28 19:47 · Sascha** — review: done at 82a137734
+- **2026-12-28 19:47 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-28 19:47 · Sascha** — report: new tests mode 'ci' (jaira roles tests ci, or S on the board), merge gate asks the CI of exactly the last commit, land.sh uses it | signoff, context 314k of 1000k, cache warm 60 min | open: a person accepts (steps in review-check; no acceptance page made, they are four commands); whole suite: not run yet (this board is on affected, due before the pull request); the board itself is NOT switched to ci, update every computer first; follow-up J27MD3; what the worker decided alone is in the note 'decisions the ticket left open'
+needs you: accept or give back 8TC0RA in signoff, the steps are in review-check
+jaira: 8TC0RA todo -> signoff · branch: feat/8tc0ra · commits: de1dc5435..82a137734 (6) · gates: ok · notes: 3 · verdict: accept, no blocker; whole suite not run yet
+- **2026-12-28 19:50 · Sascha** — Accepted from signoff: Alex 2026-12-26 im Chat: 'можешь все принять и сделать следующий релиз'. Vom Teamlead ausgefuehrt, mit --force.
