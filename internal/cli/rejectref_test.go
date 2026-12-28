@@ -320,8 +320,8 @@ func TestPullingATicketRejectedOnItsRefTakesTheRejectionOff(t *testing.T) {
 		t.Fatal(err)
 	}
 	tk, err := s.Load(h)
-	if err != nil || tk.ReadOnly || tk.Rejected.Kind != "" {
-		t.Errorf("the pulled file: %v readOnly=%v rejected=%+v", err, tk != nil && tk.ReadOnly, tk)
+	if err != nil || tk.RefOnly || tk.Rejected.Kind != "" {
+		t.Errorf("the pulled file: %v readOnly=%v rejected=%+v", err, tk != nil && tk.RefOnly, tk)
 	}
 }
 
@@ -355,14 +355,14 @@ func TestRejectOnTheRefTakesTheAssigneeOffAndLeavesEveryBoard(t *testing.T) {
 		t.Errorf("the ref: rejection %+v, assignee %q — want the rejection and no assignee", r.Rejected, r.Assignee)
 	}
 
-	// Grace's checkout: refused as stale after a fetch, then pulled up to the
+	// Grace's checkout: refused after a fetch, then pulled up to the
 	// ref — and the card is gone from her board, while show still finds it.
 	t.Setenv("JAIRA_USER", "grace")
 	if out, err := runCLI(t, other, "fetch"); err != nil {
 		t.Fatalf("grace fetches: %v\n%s", err, out)
 	}
-	if out, err := runCLI(t, other, "note", h, "still working"); !errors.Is(err, ticket.ErrStale) {
-		t.Errorf("grace's write on the file behind the rejection was not refused as stale: %v\n%s", err, out)
+	if out, err := runCLI(t, other, "note", h, "still working"); !errors.Is(err, ticket.ErrRejected) {
+		t.Errorf("grace's write on the rejected ticket was not refused: %v\n%s", err, out)
 	}
 	out, err = runCLI(t, other, "pull", h)
 	if err != nil {
@@ -452,7 +452,7 @@ func TestATicketRejectedOnItsRefStillExistsForLinksAndCannotBeClaimed(t *testing
 	if strings.Contains(out+fmt.Sprint(err), "exists nowhere") {
 		t.Errorf("validate calls a ref-rejected blocker missing: %v\n%s", err, out)
 	}
-	// And the links view names it rejected, not "on its ref · jaira pull":
+	// And the links view names it rejected, not "on its ref":
 	// that pull would take the rejection off.
 	out, err = runCLI(t, clone, "links", a)
 	if err != nil || !strings.Contains(out, "rejected · off the board") || strings.Contains(out, "jaira pull "+b) {

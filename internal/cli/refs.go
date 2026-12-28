@@ -59,6 +59,11 @@ func newSyncer(s *ticket.Store, me []string, name func(string) string) *refsync.
 	y.Me = me
 	y.WhoIsMe = func() func(string) bool { return coreidentity.Matcher(s.Root) }
 	y.Name = name
+	y.Kept = func(id, path string) {
+		h := ticket.Handle(id)
+		_ = warnRef(map[string]any{"ticket": h, "kept": path},
+			"jaira: the file of %s here was older than its ref and held something the ref never had; the change was made on the ref's state\n  your file is kept in %s", h, path)
+	}
 	s.Recorder = y
 	// And the same syncer supplies what the board can see without having a
 	// file for it, so list, next and show are never half a board.
@@ -509,7 +514,7 @@ func rejectedAdvice(r refsync.Report, here *ticket.Store) string {
 	if r.Op == outbox.OpDelete {
 		// The file went with the command, so there is none a fetch could fill.
 		h := ticket.Handle(r.ID)
-		return "the ticket is still there, 'jaira show " + h + "' prints their version; to delete it all the same, take it first: 'jaira pull " + h + "', with --steal when it is somebody else's"
+		return "the ticket is still there, 'jaira show " + h + "' prints their version; to delete it all the same, run 'jaira delete " + h + "' again"
 	}
 	where := ""
 	if r.Root != "" && (&ticket.Store{Root: r.Root}).RealRoot() != here.RealRoot() {

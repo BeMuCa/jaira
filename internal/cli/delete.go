@@ -55,7 +55,11 @@ repair those first, or pass --force and accept the board it leaves.`,
 				}
 			}
 
+			var still []func(*ticket.Ticket) error
 			if !force {
+				// Confirmed for the ticket as it is now, not for what somebody
+				// writes while the handle is typed.
+				still = append(still, ticket.Unchanged(t))
 				// The prompt goes to stderr so --json on stdout stays parseable,
 				// and the answer is read from stdin: a caller with nothing to say
 				// gets EOF, which is not the handle, which deletes nothing.
@@ -70,7 +74,7 @@ repair those first, or pass --force and accept the board it leaves.`,
 				}
 			}
 
-			path, err := s.Delete(t.ID)
+			path, err := s.Delete(t.ID, still...)
 			if err != nil {
 				return err
 			}
@@ -79,7 +83,10 @@ repair those first, or pass --force and accept the board it leaves.`,
 					"deleted": true, "id": t.ID, "handle": handle, "path": path, "title": t.Title,
 				})
 			}
-			fmt.Fprintf(cmd.OutOrStdout(), "Deleted %s  %s\n%s is gone.\n", handle, t.Title, path)
+			fmt.Fprintf(cmd.OutOrStdout(), "Deleted %s  %s\n", handle, t.Title)
+			if path != "" {
+				fmt.Fprintf(cmd.OutOrStdout(), "%s is gone.\n", path)
+			}
 			return nil
 		},
 	}

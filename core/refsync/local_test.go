@@ -285,7 +285,7 @@ func TestALocalRefWithoutAnOutboxEntryThatLosesIsKept(t *testing.T) {
 
 // A second tree took over the unsent state before it lost. Its file has the later
 // stamp, and no outbox entry says anything about it.
-func TestAStateThatLostIsRefusedInEveryTreeThatHasIt(t *testing.T) {
+func TestAStateThatLostIsNoBaseInAnyTreeThatHasIt(t *testing.T) {
 	main, wt, id, remote := twoTrees(t)
 	setGoal(t, wt, id, "bob's")
 	if _, err := main.syncer.Pull(id, false); err != nil {
@@ -295,14 +295,12 @@ func TestAStateThatLostIsRefusedInEveryTreeThatHasIt(t *testing.T) {
 	if got, err := wt.syncer.Flush(); err != nil || len(got) != 1 || got[0].Outcome != outbox.Rejected {
 		t.Fatalf("want one refusal, got %+v, %v", got, err)
 	}
-	if _, err := main.store.Mutate(id, func(*ticket.Ticket) error { return nil }); !errors.Is(err, ticket.ErrStale) {
-		t.Fatalf("want the write refused, got %v", err)
-	}
-	p, err := main.syncer.Pull(id, false)
-	if err != nil || p.Kept == "" {
-		t.Fatalf("want ada's version taken and bob's kept: %+v, %v", p, err)
-	}
+	told := ""
+	main.syncer.Kept = func(_, path string) { told = path }
 	setGoal(t, main, id, "after")
+	if b, err := os.ReadFile(told); err != nil || !strings.Contains(string(b), "bob's") {
+		t.Errorf("bob's version is not kept: %v", err)
+	}
 	flushSent(t, main)
 	hasAdas(t, remote, id)
 }

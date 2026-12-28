@@ -127,10 +127,9 @@ func unsent(why error) web.Sending {
 // forPage is err without the name of the package it comes from.
 func forPage(err error) string { return strings.TrimPrefix(err.Error(), "gitref: ") }
 
-// SetAssignee makes the change 'jaira set <id> assignee=<name>' makes. That
-// command wants the ticket as a file here; most open tickets are on their ref
-// only, and somebody without a terminal cannot pull one, so there the same
-// change is written to the ref.
+// SetAssignee makes the change 'jaira set <id> assignee=<name>' makes. For a
+// ticket with no file here it goes straight to the remote, so the page can answer
+// with what the remote said instead of a write that waits.
 func (w *webSource) SetAssignee(id, assignee, was string) (web.Sending, error) {
 	w.mu.Lock()
 	w.actAsNow()
@@ -153,7 +152,7 @@ func (w *webSource) SetAssignee(id, assignee, was string) (web.Sending, error) {
 		return set(t)
 	}
 	t, err := w.s.Load(id)
-	onRef := err == nil && t.ReadOnly
+	onRef := err == nil && t.RefOnly
 	if err == nil && !onRef {
 		if t, err = w.s.Mutate(t.ID, change); err == nil {
 			t, err = w.s.Mutate(t.ID, refreshReady)
@@ -205,7 +204,8 @@ func webRefusal(err error) error {
 	switch {
 	case errors.As(err, &coded) && coded.code == ExitUsage:
 		return fmt.Errorf("%w: %w", err, web.ErrInvalid)
-	case errors.As(err, &coded), errors.Is(err, ticket.ErrStale), errors.Is(err, refsync.ErrUnsent):
+	case errors.As(err, &coded), errors.Is(err, ticket.ErrStale), errors.Is(err, refsync.ErrUnsent),
+		errors.Is(err, ticket.ErrRejected), errors.Is(err, ticket.ErrMoved), errors.Is(err, ticket.ErrChanged):
 		return fmt.Errorf("%w: %w", err, web.ErrConflict)
 	case errors.Is(err, gitref.ErrRaceLost):
 		return fmt.Errorf("somebody else changed the ticket at the same moment; open it again: %w", web.ErrConflict)
