@@ -893,6 +893,7 @@ for t in $tickets; do
     case "$pane" in bg-*) label="$(field ticket "$f")/$lane" ;; esac
     if [ -n "$tab" ] && [ "$label" = "$(field ticket "$f")/$lane" ]; then
       if [ -n "$dry" ]; then echo "would close $t/$lane $pane"; continue; fi
+      locked
       if ! "$herdr" tab close "$tab" >/dev/null 2>&1; then
         echo "kept $t: closing $pane failed"; failed=1; break
       fi
@@ -911,6 +912,7 @@ for t in $tickets; do
   while [ "$i" -lt "${#targs[@]}" ]; do
     w="${targs[$i]}"; s="${targs[$((i + 1))]}"; o="${targs[$((i + 2))]}"; r="${targs[$((i + 3))]}"; i=$((i + 4))
     if [ -n "$dry" ]; then echo "would tear down $w"; continue; fi
+    locked
     # timeout signals the teardown's whole process group, so what it started
     # (docker compose) goes with it; -k kills what ignores the TERM.
     rc=0; "$tbin" -k 10 "$tsecs" "$teardown" "$w" "$s" "$o" "$r" </dev/null >&2 || rc=$?
@@ -919,7 +921,6 @@ for t in $tickets; do
       echo "kept $t: teardown failed: $teardown $w $s $o $r (timed out after ${tsecs}s)"; failed=1; break
     else echo "kept $t: teardown failed: $teardown $w $s $o $r (exit $rc)"; failed=1; break; fi
   done
-  locked
   [ -z "$failed" ] || continue
 
   # Only the worktree knows its branch, and a round can stop between removing
@@ -935,6 +936,7 @@ for t in $tickets; do
   i=0
   for w in "${xwts[@]+"${xwts[@]}"}"; do
     r="${xrep[$i]}"; i=$((i + 1))
+    locked
     if [ -n "$dry" ]; then echo "would remove $w"
     # The teardown may have removed it already.
     elif [ ! -e "$w" ] && ! grep -qxF -- "worktree $w" <<<"$(git -C "$r" worktree list --porcelain)"; then continue
@@ -945,6 +947,7 @@ for t in $tickets; do
 
   for w in "${wts[@]+"${wts[@]}"}"; do
     if [ -n "$dry" ]; then echo "would remove $w"; continue; fi
+    locked
     # --force for the .jaira/ files the check above lets through.
     if git -C "$root" worktree remove --force "$w" >/dev/null; then echo "removed $w"
     else echo "kept $t: removing $w failed"; failed=1; fi
@@ -968,12 +971,14 @@ for t in $tickets; do
       [ -n "$d" ] || continue
       if scratch_used "$id" "$d"; then echo "kept $t: $d is still in use"; [ -n "$dry" ] || failed=1; continue; fi
       if [ -n "$dry" ]; then echo "would remove $d"; continue; fi
+      locked
       # Go's module cache makes its directories read-only.
       find "$d" -type d ! -perm -u+rwx -exec chmod u+rwx {} + 2>/dev/null || true
       if rm -rf "$d" 2>/dev/null; then echo "removed $d"
       else echo "kept $t: removing $d failed"; failed=1; fi
     done <<<"$(scratch_of "$w")"
   done
+  locked
   # A branch checked out in a worktree that stays — the main one, or the one
   # this runs in — stays with it.
   if [ -z "$failed" ] && git -C "$root" show-ref -q --verify "refs/heads/$branch" \
@@ -1003,8 +1008,9 @@ done
 ) 9>&- &
 body=$!
 # 'wait' returns for a signal at once, where a foreground child would hold it
-# up. The rest of the run ends first, then the lock goes with this shell, which
-# exits with 128 + the signal, as 'wait' says it.
+# up. The subshell ends first, then the lock goes with this shell, which exits
+# with 128 + the signal, as 'wait' says it. A program the subshell was waiting
+# for, a teardown say, comes to its own end without the lock.
 trap 'kill "$body" 2>/dev/null || true; wait "$body" 2>/dev/null || true' HUP INT TERM
 rc=0; wait "$body" || rc=$?
 trap - HUP INT TERM

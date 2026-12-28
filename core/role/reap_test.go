@@ -406,6 +406,8 @@ func TestReapLetsGoOfItsLockHoweverItEnds(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			r := newReapRig(t)
+			r.mergedAt(t, r.git(t, r.repo, "rev-parse", "feat/ab12cd"))
+			r.write(t, r.shown, `{"status":"done"}`)
 			bin := filepath.Join(filepath.Dir(r.closed), "bin")
 			// herdr, the first program a run asks, leaves another one behind.
 			// Where it is to hang, gh does, inside the $(...) around 'pr list'.
@@ -413,7 +415,7 @@ func TestReapLetsGoOfItsLockHoweverItEnds(t *testing.T) {
 			pid := filepath.Join(dir, "pid")
 			name, when, then := "herdr", "tab list", ""
 			if c.signal != nil {
-				name, when, then = "gh", "pr list", "wait; exit 1"
+				name, when, then = "gh", "pr list", "wait"
 			}
 			stub := filepath.Join(dir, name)
 			r.write(t, stub, `#!/usr/bin/env bash
@@ -496,6 +498,14 @@ exec "`+filepath.Join(bin, name)+`" "$@"
 			if out, err := exec.Command("perl", "-MFcntl=:flock", "-e",
 				`open(my $f, ">>", $ARGV[0]) or die; flock($f, LOCK_EX | LOCK_NB) or die "held\n"`, lock).CombinedOutput(); err != nil {
 				t.Errorf("reap.sh is gone and its lock is not free: %v %s", err, out)
+			}
+			if c.signal != nil {
+				// gh answers now that the ticket is merged: too late.
+				_ = exec.Command("kill", strings.TrimSpace(string(b))).Run()
+				<-silent
+				if _, err := os.Stat(r.wt); err != nil || r.closedTabs() != "" {
+					t.Errorf("cleared away without the lock: closed %q, worktree %v", r.closedTabs(), err)
+				}
 			}
 		})
 	}
