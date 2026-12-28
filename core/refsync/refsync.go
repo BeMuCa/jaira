@@ -30,6 +30,7 @@ import (
 	"time"
 
 	"github.com/BeMuCa/jaira/core/gitref"
+	"github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/inbox"
 	"github.com/BeMuCa/jaira/core/journal"
 	"github.com/BeMuCa/jaira/core/lane"
@@ -1674,7 +1675,8 @@ func (y *Syncer) Mail() *inbox.Box {
 	if !ok {
 		return nil
 	}
-	return &inbox.Box{Repo: y.Repo, Home: home, Dir: y.RepoState(), Me: y.Me}
+	return &inbox.Box{Repo: y.Repo, Home: home, Dir: y.RepoState(), Me: y.Me, Agent: identity.ByEnv(),
+		Held: func() []string { return identity.Held(y.Store.Root) }}
 }
 
 // Remote is this computer towards the user's other ones, or nil where Mail is.

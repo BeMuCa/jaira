@@ -203,7 +203,7 @@ const (
 )
 
 // Peers are this user's computers, this one first. Only confirmed keys are among them
-// (jaira people trust). fs.ErrNotExist means this computer has no key yet.
+// (jaira people trust --own). fs.ErrNotExist means this computer has no key yet.
 func (n *Node) Peers() ([]Peer, error) {
 	own, others, err := n.Box.MyKeys()
 	if err != nil {
@@ -234,7 +234,7 @@ func (n *Node) Find(name string) (Peer, error) {
 	if err != nil {
 		return Peer{}, err
 	}
-	id := strings.ToLower(strings.ReplaceAll(strings.TrimSpace(name), "-", ""))
+	id := inbox.TypedID(name)
 	var found []Peer
 	for _, p := range peers {
 		if p.Here {
@@ -265,7 +265,7 @@ func (n *Node) Allow(fingerprint string, yes bool) (Peer, error) {
 			return p, err
 		}
 		// A key that is off the people list can still be taken off this one.
-		p = Peer{ID: strings.ToLower(strings.ReplaceAll(strings.TrimSpace(fingerprint), "-", "")), Fingerprint: fingerprint}
+		p = Peer{ID: inbox.TypedID(fingerprint), Fingerprint: fingerprint}
 	}
 	allowed, had := map[string]string{}, false
 	err = change(filepath.Join(n.Box.Dir, allowedFile), &allowed, func() {
@@ -394,7 +394,7 @@ func (n *Node) Read() (*Inbound, error) {
 			if strangers++; strangers <= maxStrangers {
 				_, at, _ := n.Repo.ReadControl(peers[0].ID, from)
 				in.refuse("stranger:"+cut(from, 40)+":"+at, "a computer with key "+inbox.Clean(cut(from, 40))+
-					" wrote commands for this one, and it is not one of your confirmed computers. Nothing was read or started. If it is yours, confirm it first: jaira people trust", n.now())
+					" wrote commands for this one, and it is not one of your confirmed computers. Nothing was read or started. If it is yours, confirm it first: jaira people trust --own", n.now())
 			}
 			continue
 		}

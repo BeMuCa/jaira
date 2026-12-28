@@ -51,6 +51,7 @@ func TestApplyMoveClaimsTheUnassignedTicket(t *testing.T) {
 		t.Fatal(err)
 	}
 	m.selectByID(tk.ID)
+	m.openMove()
 	for i, l := range m.lanes.Lanes {
 		if l.ID == "todo" {
 			m.moveTarget = i

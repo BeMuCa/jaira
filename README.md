@@ -1009,7 +1009,7 @@ walk-through in German: **[docs/how-to-work-with-jaira.html](docs/how-to-work-wi
   the other's key, allow it, and leave the listener running:
 
   ```
-  jaira people trust <you> <fingerprint>     # on both, for the other's key
+  jaira people trust --own <you> <fingerprint> # on both, for the other's key
   jaira worker allow <fingerprint>           # on the server, for the laptop
   jaira worker listen                        # on the server, stays open
   ```

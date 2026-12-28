@@ -113,6 +113,9 @@ sent later, so the command fails and nothing is written.`,
 			for _, fp := range sent.Unconfirmed {
 				fmt.Fprintf(os.Stderr, "jaira: %s has a new key %s that you have not confirmed; the message was not encrypted to it. Ask them whether it is theirs, then: %s\n", mail.To, fp, inbox.TrustCommand(mail.To, fp))
 			}
+			if sent.NoCopy != "" {
+				fmt.Fprintln(os.Stderr, "jaira: "+sent.NoCopy)
+			}
 			if g.jsonOut {
 				out := map[string]any{"to": mail.To, "sent": true, "key": sent.Key,
 					"message_kind": string(mail.Ask), "about": mail.About, "lang": mail.Lang,

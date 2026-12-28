@@ -219,6 +219,12 @@ type Source interface {
 	// MarkNotices marks the notices with these keys read, or done, which takes
 	// them off the list. A key nothing waits under is passed over.
 	MarkNotices(keys []string, done bool) error
+	// Questions are the open questions of the chats, the one asked last first; those
+	// that could be read come with an error too.
+	Questions() ([]SummaryQuestion, error)
+	// CloseQuestions settles questions without an answer. One that is not open any
+	// more counts as closed.
+	CloseQuestions([]SeenQuestion) ClosedQuestions
 	Milestone(id string) (Milestone, error)
 	// Form is what a ticket written for board needs; "" as in NewTicket.
 	Form(board string) (Form, error)
@@ -409,6 +415,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/messages/send", messageWrite(s.sendMessage))
 	mux.HandleFunc("POST /api/messages/read", messageWrite(s.markRead))
 	mux.HandleFunc("POST /api/messages/done", messageWrite(s.markDone))
+	mux.HandleFunc("POST /api/questions", s.handleQuestions)
+	mux.HandleFunc("POST /api/questions/close", messageWrite(s.closeQuestions))
 	mux.HandleFunc("GET /api/milestones/{id}", s.handleMilestone)
 	return s.logged(s.guard(mux))
 }

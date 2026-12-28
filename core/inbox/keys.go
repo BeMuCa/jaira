@@ -80,11 +80,12 @@ func (k Key) Fingerprint() string {
 	return strings.Join(parts, "-")
 }
 
-func sameFingerprint(a, b string) bool {
-	norm := func(s string) string {
-		return strings.ToLower(strings.NewReplacer("-", "", " ", "").Replace(s))
-	}
-	return norm(a) == norm(b)
+func sameFingerprint(a, b string) bool { return TypedID(a) == TypedID(b) }
+
+// TypedID is the Key.ID of a fingerprint as a person types it: in any case, with dashes,
+// spaces or neither.
+func TypedID(fingerprint string) string {
+	return strings.ToLower(strings.NewReplacer("-", "", " ", "").Replace(strings.TrimSpace(fingerprint)))
 }
 
 // machine is this computer's secret keys.

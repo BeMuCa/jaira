@@ -81,8 +81,15 @@ func (f *fakeSource) SetAssignee(id, assignee, was string) (Sending, error) {
 func (f *fakeSource) Open() (OpenTickets, error) { return f.open, f.err }
 func (f *fakeSource) Boards() ([]Board, error)   { return nil, f.err }
 func (f *fakeSource) Waiting() (Waiting, error)  { return Waiting{Me: "ada"}, f.err }
-func (f *fakeSource) Summary() (Summary, error)  { return Summary{}, f.err }
-func (f *fakeSource) Unread() (int, error)       { return 3, f.err }
+func (f *fakeSource) Questions() ([]SummaryQuestion, error) {
+	return []SummaryQuestion{{Question: "Which one?"}}, f.err
+}
+func (f *fakeSource) CloseQuestions(seen []SeenQuestion) ClosedQuestions {
+	f.assigned = append(f.assigned, fmt.Sprintf("close:%v", seen))
+	return ClosedQuestions{Closed: len(seen), Problems: []string{}}
+}
+func (f *fakeSource) Summary() (Summary, error) { return Summary{}, f.err }
+func (f *fakeSource) Unread() (int, error)      { return 3, f.err }
 func (f *fakeSource) Messages(with string) (Messages, error) {
 	return Messages{Notices: []Notice{{Key: "k", Text: secretText}}, Talk: &Talk{With: with}}, f.err
 }

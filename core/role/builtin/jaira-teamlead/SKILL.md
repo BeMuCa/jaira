@@ -474,7 +474,8 @@ jaira worker stop <ticket-id> --on <computer>
   knows whether it still runs: say when it was last heard, never that it runs.
 - `answer` puts the text on the ticket there and clears the question. Do neither
   here as well.
-- `jaira worker allow <fingerprint>`, `jaira people trust` and `jaira worker
+- `jaira worker allow <fingerprint>`, `jaira people trust` (with
+  `--own` for a computer of theirs) and `jaira worker
   listen` are the person's, on that computer: name the command, never run it.
 
 ## No code reaches signoff without a bug hunt
