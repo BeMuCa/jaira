@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T10:53:28Z
-updated-at: 2026-12-28T13:35:24Z
+updated-at: 2026-12-28T13:35:27Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -143,3 +143,4 @@ review-check: "1. cd ~/git/.worktrees/jAIra-m0jspy/bench && harness/seed-cache.s
 - **2026-12-28 13:20 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-28 13:20 · Berk** — waiting: fresh review (new agent) since 14:20
 - **2026-12-28 13:35 · Berk** — review: done at f1b4b7726
+- **2026-12-28 13:35 · Berk** — review: fix-now: 1 cover /run in sandbox.sh and testbox.sh, keep resolv.conf; 2 show gave-up and land-failed in RESULTS.md and brief.py; 3 brief.py without added tests; 4 pipefail in seed-cache.sh; 5 SIGHUP under nohup; 6 AGENTS and agent-limit that cannot be parsed, list(run); 7 state.py: stops before a session id; 8 cell.sh: rc=130 is a stop. Details in review-gaps
