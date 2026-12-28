@@ -1,7 +1,7 @@
 ---
 id: 01M67C1CS0YSRBA5PY8KCEYMK1
 title: "Ein Board-Typ 'Projektidee': Idee rein, aehnliche Ideen recherchieren, Nutzen pruefen (abwaehlbar), weitere Schritte"
-status: review
+status: in-progress
 ready: true
 creator: berkc
 assignee: Berk
@@ -20,7 +20,7 @@ related:
   - 01M5GFB5KWABVZVWWDVNP5ABVR
 commits: []
 created-at: 2026-10-30T21:39:15Z
-updated-at: 2026-12-28T03:42:53Z
+updated-at: 2026-12-28T03:42:54Z
 updated-by: Berk
 claimed-by: merge-ceymk1
 claimed-at: 2026-12-28T02:58:52Z
@@ -61,8 +61,8 @@ review-check: |-
   4. $J move $I --to signoff --what w --why y --resolves r ; then $J, open the project, press b and choose ideas, go to Human Review, press enter, then a  -> the idea is in Done, without any commit
   5. $J create "code" --context c --goal g --dod d --assignee tester ; then C=<its id> ; $J dod $C 1 --done --proof p ; git commit -q --allow-empty -m "$C" ; $J move $C --to in-progress ; $J move $C --to blocked --reason x ; $J move $C --to done --what w --why y --resolves r  -> must be refused and name signoff; at d6f4944f0 it lands in done, which is the blocker
   6. $J create "code two" --context c --goal g --dod d --assignee tester ; $J move <its id> --to in-progress ; in the TUI press m on it and choose Done  -> refused as well, though you are a person: decide whether you want that on your normal board
-round: 4
-back-from: testing
+round: 5
+back-from: review
 back-by: lane
 back-count: 1
 executed-by: opus-5-6
