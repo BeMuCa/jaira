@@ -304,6 +304,62 @@ func TestAForeignHookIsLeftAlone(t *testing.T) {
 	}
 }
 
+// A line a person put into jaira's own hook makes the hook theirs. An untouched one
+// follows the program and gains the lines of other boards.
+func TestAChangedHookOfJairasIsLeftAlone(t *testing.T) {
+	bin := hookBin(t)
+	clone, h, id := exportBoard(t)
+	mustCLI(t, clone, "claim", h)
+	flushRefs()
+	for _, k := range []string{hookPreCommit, hookPostCommit} {
+		path := filepath.Join(clone, ".git", "hooks", k)
+		b, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ours := string(b)
+		last := ours[strings.Index(ours, hookCall):]
+		for name, changed := range map[string]string{
+			"before the first line": "echo lint\n" + ours,
+			"in the middle":         strings.Replace(ours, hookCall, "echo lint\n"+hookCall, 1),
+			"before the exit":       strings.Replace(ours, "\nexit 0\n", "\necho lint\nexit 0\n", 1),
+			"at the end":            ours + "echo lint\n",
+			"on the program's line": strings.Replace(ours, "\nj='", "\necho lint; j='", 1),
+			"after the program":     strings.Replace(ours, "\n[ -x", "; echo lint\n[ -x", 1),
+			"behind the call":       strings.Replace(ours, last, strings.Replace(last, "\n", "; echo lint\n", 1), 1),
+			"without the call":      strings.Replace(ours, last, "echo lint\n", 1),
+		} {
+			code(t, filepath.Dir(path), k, changed)
+			out, err := runCLI(t, clone, "claim", h)
+			if err != nil {
+				t.Fatalf("claim: %v\n%s", err, out)
+			}
+			if got, _ := os.ReadFile(path); string(got) != changed {
+				t.Errorf("%s, a line %s: the hook was changed:\n%s", k, name, got)
+			}
+			if asks := strings.Contains(out, "export --hook "+k+" || true"); asks != (name == "without the call") {
+				t.Errorf("%s, a line %s: claim asks for the call: %v\n%s", k, name, asks, out)
+			}
+		}
+		code(t, filepath.Dir(path), k, hookScript(k, "/gone/ja'ira", "two/", ""))
+		mustCLI(t, clone, "claim", h)
+		if got, _ := os.ReadFile(path); string(got) != hookScript(k, bin, "", hookScript(k, bin, "two/", "")) {
+			t.Errorf("%s: jaira's own hook did not follow:\n%s", k, got)
+		}
+	}
+	// A hook with a line of theirs still does jaira's part.
+	path := filepath.Join(clone, ".git", "hooks", hookPreCommit)
+	b, _ := os.ReadFile(path)
+	code(t, filepath.Dir(path), hookPreCommit, strings.Replace(string(b), hookCall, "echo lint\n"+hookCall, 1))
+	mustCLI(t, clone, "claim", h)
+	code(t, clone, "a.go", "one")
+	gitRun(t, clone, "add", "a.go")
+	gitRun(t, clone, "commit", "--quiet", "-m", "x")
+	if got := gitOut(t, clone, "show", "--name-only", "HEAD"); !strings.Contains(got, id) {
+		t.Errorf("the commit lacks the ticket file:\n%s", got)
+	}
+}
+
 // What only the file holds is not lost: a write takes a newer one onto the ref,
 // and the export keeps an older one first.
 func TestWhatOnlyTheFileHoldsIsNotLost(t *testing.T) {

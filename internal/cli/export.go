@@ -200,9 +200,6 @@ func runCommitHook(hook string, errw io.Writer) error {
 	return err
 }
 
-// hookMark tells jaira's hooks from everybody else's.
-const hookMark = "# installed by jaira"
-
 // hookExe is the program the hooks start. None from a test binary: it has no such
 // command and would run its own suite in every commit.
 var hookExe = func() string {
@@ -220,19 +217,38 @@ const hookCall = "\"$j\" -C "
 // there serves already: a repository can hold several, and has one place for it.
 func hookScript(hook, exe, dir, have string) string {
 	call := hookCall + shQuote("./"+dir) + " export --hook " + hook
-	calls := []string{}
-	for _, l := range strings.Split(have, "\n") {
-		if strings.HasPrefix(l, hookCall) {
-			calls = append(calls, l)
-		}
-	}
+	calls := hookCalls(hook, have)
 	if !slices.Contains(calls, call) {
 		calls = append(calls, call)
 	}
-	return "#!/bin/sh\n" + hookMark + ": a commit that carries code carries its ticket file, as the\n" +
+	return hookText(hook, shQuote(filepath.ToSlash(exe)), calls)
+}
+
+func hookCalls(hook, script string) (calls []string) {
+	for _, l := range strings.Split(script, "\n") {
+		if strings.HasPrefix(l, hookCall) && strings.HasSuffix(l, " export --hook "+hook) {
+			calls = append(calls, l)
+		}
+	}
+	return calls
+}
+
+// hookIsOurs says whether a hook is as jaira wrote it, for whatever program and
+// boards. One line changed or added by a person makes it theirs: git keeps no copy
+// of a hook, so what is written over is gone.
+func hookIsOurs(hook, have string) bool {
+	_, rest, _ := strings.Cut(have, "\nj=")
+	exe, _, _ := strings.Cut(rest, "\n")
+	bare := strings.TrimSuffix(strings.TrimPrefix(exe, "'"), "'")
+	return exe == shQuote(strings.ReplaceAll(bare, `'\''`, "'")) && have == hookText(hook, exe, hookCalls(hook, have))
+}
+
+func hookText(hook, exe string, calls []string) string {
+	return "#!/bin/sh\n# installed by jaira: a commit that carries code carries its ticket file, as the\n" +
 		"# ticket's ref has it. It never stops a commit. A " + hook + " hook of your own in\n" +
-		"# this place, an empty one too, is left alone.\n" +
-		"j=" + shQuote(filepath.ToSlash(exe)) + "\n" +
+		"# this place, an empty one too, is left alone, and so is this one once you\n" +
+		"# change it: keep the line that calls export.\n" +
+		"j=" + exe + "\n" +
 		"[ -x \"$j\" ] || j=jaira\n" +
 		"command -v \"$j\" >/dev/null 2>&1 || exit 0\n" +
 		strings.Join(calls, "\n") + "\n" +
@@ -277,11 +293,11 @@ func ensureCommitHooks(s *ticket.Store, errw io.Writer) {
 		path := filepath.Join(dir, hook)
 		have, err := os.ReadFile(path)
 		_, lerr := os.Lstat(path)
-		want := hookScript(hook, exe, rel, string(have))
+		want, ours := hookScript(hook, exe, rel, string(have)), hookIsOurs(hook, string(have))
 		switch {
-		case strings.Contains(string(have), "export --hook "+hook) && !strings.Contains(string(have), hookMark):
-			continue // called from a hook of their own
-		case !own || lerr == nil && !strings.Contains(string(have), hookMark):
+		case strings.Contains(string(have), "export --hook "+hook) && !ours:
+			continue // called from a hook of their own, or from ours with lines of theirs
+		case !own || lerr == nil && !ours:
 			fmt.Fprintf(errw, "jaira: this clone's %s hook is not jaira's, so commits do not carry the ticket file by themselves\n"+
 				"  add this line to %s: jaira %sexport --hook %s || true\n", hook, path, at, hook)
 			continue
