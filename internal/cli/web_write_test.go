@@ -1013,12 +1013,17 @@ func TestAWebMoveReachesTheJournalOnce(t *testing.T) {
 // be fetched, as by somebody with read access only.
 func denyPushes(t *testing.T, clone string) (allow func()) {
 	t.Helper()
+	return refusePushes(t, clone, "you may only read here")
+}
+
+func refusePushes(t *testing.T, clone, says string) (allow func()) {
+	t.Helper()
 	bare := strings.TrimSpace(gitOut(t, clone, "remote", "get-url", "origin"))
 	hook := filepath.Join(bare, "hooks", "pre-receive")
 	if err := os.MkdirAll(filepath.Dir(hook), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(hook, []byte("#!/bin/sh\necho 'you may only read here' >&2\nexit 1\n"), 0o755); err != nil {
+	if err := os.WriteFile(hook, []byte("#!/bin/sh\necho '"+says+"' >&2\nexit 1\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	return func() {
@@ -1194,5 +1199,13 @@ func TestWebAssigneeForAPhoneAndAFileThatCannotTakeOne(t *testing.T) {
 	hubOver(t, clone).want(200, "PATCH", "/"+h, `{"assignee":"ada"}`)
 	if now, _ := os.ReadFile(path); string(now) != string(before) {
 		t.Errorf("a file behind its ref was written:\n%s", now)
+	}
+}
+
+func TestCreateSaysTheRemoteDeniedIt(t *testing.T) {
+	ada, _ := twoBoards(t)
+	refusePushes(t, ada, "You are not allowed to push code to this project.")
+	if got := jsonOf(t, ada, "create", "x")["file-only-reason"]; got != "the remote does not let you write" {
+		t.Errorf("file-only-reason = %v", got)
 	}
 }
