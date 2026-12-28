@@ -190,21 +190,17 @@ func replaceText(line, text string) string {
 // section, in order. Indexes are per-section, so a definition-of-done index can
 // never address a checkbox that lives under some other heading.
 func checklistLineIndexes(lines []string, sec Section) []int {
-	headings := sec.headings()
-	inSection := false
+	return itemLines(lines, scanSections(lines), sec)
+}
+
+// itemLines is checklistLineIndexes for a body already walked.
+func itemLines(lines []string, walk []sectionLine, sec Section) []int {
 	var out []int
 	for n, line := range lines {
-		trimmed := strings.TrimSpace(line)
-		if strings.HasPrefix(trimmed, "#") {
-			heading := strings.ToLower(strings.TrimLeft(trimmed, "# "))
-			inSection = false
-			inSection = HeadingIn(heading, headings)
+		if walk[n].heading || !walk[n].in.has(sec) {
 			continue
 		}
-		if !inSection {
-			continue
-		}
-		if _, ok := parseCheckbox(trimmed); ok {
+		if _, ok := parseCheckbox(strings.TrimSpace(line)); ok {
 			out = append(out, n)
 		}
 	}
@@ -237,13 +233,7 @@ func AddItem(body string, sec Section, text string) (string, error) {
 	}
 	// Its further lines are indented, or a later paragraph would be no part of
 	// it and the next item would land in front.
-	more := strings.Split(text, "\n")
-	for i, line := range more {
-		if i > 0 && strings.TrimSpace(line) != "" && line[0] != ' ' && line[0] != '\t' {
-			more[i] = "  " + line
-		}
-	}
-	text = strings.Join(more, "\n")
+	text = indentMore(text)
 	lines := strings.Split(body, "\n")
 	idx := checklistLineIndexes(lines, sec)
 
@@ -290,10 +280,23 @@ func AddItem(body string, sec Section, text string) (string, error) {
 	return trimmed + "\n\n" + heading + "\n\n- [ ] " + text + "\n", nil
 }
 
+// indentMore indents the further lines of a text that becomes one list item, so
+// that each of them stays part of it.
+func indentMore(text string) string {
+	more := strings.Split(text, "\n")
+	for i, line := range more {
+		if i > 0 && strings.TrimSpace(line) != "" && line[0] != ' ' && line[0] != '\t' {
+			more[i] = "  " + line
+		}
+	}
+	return strings.Join(more, "\n")
+}
+
 // itemEnd is the line behind the checklist item that starts at line n. As
 // markdown has it, what follows without a blank line belongs to the item, and
 // so does what is indented behind one; a heading or another list item does not.
 func itemEnd(lines []string, n int) int {
+	walk := scanSections(lines)
 	end := n + 1
 	for i := n + 1; i < len(lines); i++ {
 		line := strings.TrimSpace(lines[i])
@@ -303,7 +306,7 @@ func itemEnd(lines []string, n int) int {
 		_, box := parseCheckbox(line)
 		indented := lines[i][0] == ' ' || lines[i][0] == '\t'
 		bullet := strings.HasPrefix(line, "- ") || strings.HasPrefix(line, "* ") || strings.HasPrefix(line, "+ ")
-		if box || strings.HasPrefix(line, "#") || !indented && (bullet || i > end) {
+		if box || walk[i].heading || !indented && (bullet || i > end) {
 			break
 		}
 		end = i + 1
@@ -321,7 +324,8 @@ func hintEnd(lines []string, n int) int {
 	} else if t == "" {
 		return n + 1
 	}
-	for i := n; i < len(lines) && (i == n || !strings.HasPrefix(strings.TrimSpace(lines[i]), "#")); i++ {
+	walk := scanSections(lines)
+	for i := n; i < len(lines) && (i == n || !walk[i].heading); i++ {
 		if strings.HasSuffix(strings.TrimSpace(lines[i]), mark) {
 			return i + 1
 		}
@@ -330,13 +334,8 @@ func hintEnd(lines []string, n int) int {
 }
 
 func sectionHeadingLine(lines []string, sec Section) int {
-	for n, line := range lines {
-		trimmed := strings.TrimSpace(line)
-		if !strings.HasPrefix(trimmed, "#") {
-			continue
-		}
-		heading := strings.ToLower(strings.TrimLeft(trimmed, "# "))
-		if HeadingIn(heading, sec.headings()) {
+	for n, line := range scanSections(lines) {
+		if line.heading && line.in.has(sec) {
 			return n
 		}
 	}

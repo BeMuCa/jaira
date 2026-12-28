@@ -19,17 +19,24 @@ export class Refused extends Error {
   }
 }
 
+// A read whose answer never comes, after a sleep or on another network, is given
+// up, or it would keep one of the six connections a browser has to one address.
+// Longer than the list of projects takes at the most (answerWithin in hub.go). A
+// write has no limit here: it may have been done.
+export const READ_MS = 15_000;
+
 export async function requestAny<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, {
+    // no-store: a browser lets a second read of one address wait for the first.
+    ...(init?.method === undefined && { signal: AbortSignal.timeout(READ_MS), cache: 'no-store' }),
     ...init,
     headers: { 'Content-Type': 'application/json', ...init?.headers },
   });
+  // One cut off halfway is no answer.
+  if (res.ok) return (await res.json()) as T;
   const body = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    if (body.error !== undefined) throw new Refused(body.error, body.kind || undefined, body);
-    throw new Error(`${res.status} ${res.statusText}`);
-  }
-  return body as T;
+  if (body.error !== undefined) throw new Refused(body.error, body.kind || undefined, body);
+  throw new Error(`${res.status} ${res.statusText}`);
 }
 
 // The project this page shows. Set once, before anything is asked for: another

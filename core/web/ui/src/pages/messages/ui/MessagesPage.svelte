@@ -5,6 +5,7 @@
   import { fetchMessages, fetchMilestone, fetchUnread, markNotices, sendMessage, CHAT_QUESTION, type Messages, type Milestone, type Notice, type Ref, type SeenQuestion } from '@/entities/message';
   import { newId, UnlockButton, useWriter } from '@/entities/phone';
   import { withProject, type Project } from '@/entities/project';
+  import { onChange } from '@/entities/sync';
   import { fetchTicket, type TicketDetail } from '@/entities/ticket';
   import { closeQuestions, CloseSeveral } from '@/features/close-questions';
   import { Refused } from '@/shared/api';
@@ -21,8 +22,8 @@
   // onunread hears how much is not read, each time it was counted.
   let { project, onunread }: { project: Project; onunread: (n: number) => void } = $props();
 
-  // The command fetches once a minute; what another page or Comms did shows
-  // sooner.
+  // A change on the board shows at once; what another page or Comms did is no
+  // change of the board.
   const REFRESH_MS = 15_000;
 
   let place = $state.raw(placeOf(location.hash));
@@ -189,6 +190,8 @@
     if (!n.read && n.kind !== CHAT_QUESTION) void mark([n.key], 'read');
   }
 
+  onChange(load);
+
   onMount(() => {
     void load();
     // The lanes give a ticket's badge its colour, and nothing else.
@@ -204,7 +207,6 @@
   $effect(() => { if (writer.access === 'open' && !data) untrack(() => void load()); });
 </script>
 
-<svelte:document onvisibilitychange={() => { if (document.visibilityState === 'visible') void load(); }} />
 <!-- Another tab wrote on: one draft for all of them. -->
 <svelte:window onstorage={(e) => { if (place.person && e.key === drafts.keyOf(place.person)) typed = drafts.read(place.person).text; }} />
 

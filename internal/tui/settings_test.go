@@ -379,7 +379,7 @@ func TestSettingsWritesNeverWipeABrokenFile(t *testing.T) {
 }
 
 // TestSettingsEnterSwitchesTheTests: one entry is which tests the
-// board's lanes run. enter flips .jaira/tests between affected and none (all),
+// board's lanes run. enter steps .jaira/tests through affected, ci and none (all),
 // and a wrong value in it is named on the row and counts as all.
 func TestSettingsEnterSwitchesTheTests(t *testing.T) {
 	m := newTestModel(t, 150, 40)
@@ -395,12 +395,14 @@ func TestSettingsEnterSwitchesTheTests(t *testing.T) {
 	if got := open(); !strings.Contains(got, "Tests in the lanes  all — the default") {
 		t.Fatalf("the row does not show the default:\n%s", got)
 	}
-	for _, want := range []string{settings.TestsAffected, settings.TestsAll} {
+	// Without a CI for pull requests ci applies as affected, says so, and the
+	// next enter still goes on to all.
+	for _, want := range []string{settings.TestsAffected, settings.TestsAffected + " — .jaira/tests says ci, but", settings.TestsAll} {
 		m.key(key("enter"))
 		if got := stripANSI(m.settingsScreen.render(150, 40)); !strings.Contains(got, "Tests in the lanes  "+want) {
 			t.Fatalf("after enter, the row does not read %q:\n%s", want, got)
 		}
-		if got, _, _ := settings.TestsFor(m.store.Root); got != want {
+		if got, _, _ := settings.TestsFor(m.store.Root); got != strings.Fields(want)[0] {
 			t.Fatalf("after enter, the board says %q, want %q", got, want)
 		}
 	}
@@ -413,6 +415,16 @@ func TestSettingsEnterSwitchesTheTests(t *testing.T) {
 	m.key(key("enter"))
 	if got, _, _ := settings.TestsFor(m.store.Root); got != settings.TestsAffected {
 		t.Errorf("enter on a wrong value: %q, want affected", got)
+	}
+	// A whole round keeps the time a board gave ci.
+	if err := settings.SetBoardTests(m.store.Root, settings.TestsCI, "10m"); err != nil {
+		t.Fatal(err)
+	}
+	for range 3 {
+		m.key(key("enter"))
+	}
+	if got, limit := settings.BoardTests(m.store.Root); got != settings.TestsCI || limit != "10m" {
+		t.Errorf("after a round: %q %q, want ci 10m", got, limit)
 	}
 }
 

@@ -1,19 +1,35 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import XIcon from '@lucide/svelte/icons/x';
-  import { NoteItem, PLACE_LABELS, badgeLane, isFiled, type TicketDetail } from '@/entities/ticket';
+  import { onChange } from '@/entities/sync';
+  import { NoteItem, PLACE_LABELS, badgeLane, fetchTicket, isFiled, type TicketDetail } from '@/entities/ticket';
   import { LaneBadge } from '@/entities/lane';
   import { AssigneeSelect } from '@/features/write-ticket';
   import { Button } from '@/shared/ui/button';
   import * as Dialog from '@/shared/ui/dialog';
   import { dateTime } from '@/shared/lib';
 
-  let { ticket, onclose, onchanged }: { ticket: TicketDetail; onclose: () => void; onchanged: () => void } = $props();
+  let { ticket: opened, onclose, onchanged }: { ticket: TicketDetail; onclose: () => void; onchanged: () => void } = $props();
+
+  // As opened, and then as it stands after each change. One that cannot be read
+  // stays as it was: the list behind says why.
+  let ticket = $state.raw(untrack(() => opened));
+  let reads = 0;
+  async function reread() {
+    const n = ++reads;
+    const now = await fetchTicket(ticket.id).catch(() => undefined);
+    if (now && n === reads) ticket = now;
+  }
+  onChange(reread);
 
   // A ticket worked over several rounds carries dozens of notes; the newest
   // ones say where it stands, so the older ones fold away until asked for.
   const SHOWN = 5;
   let all = $state(false);
-  const hidden = $derived(all ? 0 : Math.max(0, ticket.notes.length - SHOWN));
+  // Counted once: a note that comes in while the ticket is open must not fold
+  // away the one being read.
+  const older = untrack(() => Math.max(0, ticket.notes.length - SHOWN));
+  const hidden = $derived(all ? 0 : older);
   const notes = $derived(ticket.notes.slice(hidden));
 </script>
 
@@ -35,9 +51,12 @@
     </section>
   {/if}
   {#if !isFiled(ticket.place)}
-    <AssigneeSelect id={ticket.id} assignee={ticket.assignee} {onchanged} />
+    <AssigneeSelect id={ticket.id} assignee={ticket.assignee} onchanged={() => { void reread(); onchanged(); }} />
   {:else if ticket.assignee}
     <p class="text-muted-foreground">Assignee <span class="text-foreground">{ticket.assignee}</span></p>
+  {/if}
+  {#if ticket.short_path}
+    <p class="mt-3"><strong class="text-look">{ticket.short_path}: not checked: {ticket.not_checked?.join(', ')}</strong> · {ticket.short_path_why}</p>
   {/if}
   {#if ticket.goal}<h3 class="text-muted-foreground mt-3">Goal</h3><p class="whitespace-pre-line">{ticket.goal}</p>{/if}
   {#if ticket.context}<h3 class="text-muted-foreground mt-3">Context</h3><p class="whitespace-pre-line">{ticket.context}</p>{/if}

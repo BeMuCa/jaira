@@ -9,12 +9,12 @@ import (
 // until this existed the only place that explained any of it was the source.
 func TestHelpExplainsEveryCardMark(t *testing.T) {
 	// Tall enough for the whole help: the inbox line made it one row longer.
-	m := newTestModel(t, 150, 61)
+	m := newTestModel(t, 150, 62)
 	m.mode = modeHelp
 	out := stripANSI(m.render())
 
 	for _, want := range []string{
-		"○ spec", "■ blocked", "▲ asks", "◆ sign off", "◇ unworked", "✎ name",
+		"○ spec", "■ blocked", "▲ asks", "◆ sign off", "◇ unworked", "✎ name", "» bugfix",
 		"Plan 2/5", "DoD 2/5", "✓ 3", "@name",
 	} {
 		if !strings.Contains(out, want) {
@@ -25,7 +25,7 @@ func TestHelpExplainsEveryCardMark(t *testing.T) {
 	for _, want := range []string{
 		"not specified enough", "waiting on a ticket", "question is waiting",
 		"waiting for a person to accept", "has not produced what it declares",
-		"somebody else wrote this ticket last",
+		"somebody else wrote this ticket last", "fewer checks",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("the help lists a mark without saying what it means: %q missing", want)

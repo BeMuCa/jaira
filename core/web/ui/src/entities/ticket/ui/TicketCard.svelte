@@ -37,6 +37,9 @@
   {#if ticket.assignee}
     <span class="text-muted-foreground col-start-2 text-xs" title={ticket.assignee}>{shortAssignee(ticket.assignee)}</span>
   {/if}
+  {#if ticket.short_path}
+    <span class="text-look col-start-2 text-xs">{ticket.short_path}: not checked: {ticket.not_checked?.join(', ')}</span>
+  {/if}
   {#if ticket.place && ticket.place !== 'board'}
     <span class="text-muted-foreground col-start-2 text-xs">{PLACE_LABELS[ticket.place]}{#if how === 'left'}{' · left unfinished'}{/if}</span>
   {/if}

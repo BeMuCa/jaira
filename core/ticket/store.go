@@ -799,6 +799,46 @@ func (s *Store) Delete(id string, still ...func(*Ticket) error) (string, error) 
 	return t.Path, s.recordDelete(t.ID)
 }
 
+// ReferencesTo lists the tickets that point at id, as "HANDLE (field)".
+//
+// Deleting something another ticket is blocked by leaves a dependency that can
+// never clear, which 'jaira validate' reports as an error — so the CLI and the
+// board refuse it rather than quietly breaking what they just cleaned up. 'follows'
+// is reported the same way: it is not a validation error, but the chain it
+// records is the answer to "why does this ticket exist", and that is the whole
+// point of the board.
+func (s *Store) ReferencesTo(id string) ([]string, error) {
+	all, err := s.List()
+	if err != nil {
+		// A board with one unreadable ticket can still answer this question for
+		// the rest, and refusing to delete because something unrelated is
+		// damaged would be its own trap.
+		if _, ok := err.(*PartialError); !ok {
+			return nil, err
+		}
+	}
+	// A rejected ticket that points at id still points at it.
+	all = append(all, s.RejectedOffBoard()...)
+	// A file is hand-editable, so a link may be the handle rather than the id.
+	names := func(ref string) bool {
+		tail := NormalizeIDPrefix(ref)
+		return tail != "" && strings.HasSuffix(id, tail)
+	}
+	var out []string
+	for _, o := range all {
+		if o.ID == id {
+			continue
+		}
+		if slices.ContainsFunc(o.BlockedBy, names) {
+			out = append(out, Handle(o.ID)+" (blocked-by)")
+		}
+		if names(o.Follows) {
+			out = append(out, Handle(o.ID)+" (follows)")
+		}
+	}
+	return out, nil
+}
+
 // AfterDoneOpenError refuses filing a ticket whose after-done checklist still
 // has open items: what was promised after acceptance is not yet kept.
 type AfterDoneOpenError struct {

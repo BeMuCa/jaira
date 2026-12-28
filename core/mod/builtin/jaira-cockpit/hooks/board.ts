@@ -69,6 +69,9 @@ export type Waiting = {
   // The round the verdict was written in, when the ticket has moved on a
   // round since; undefined while the verdict is this round's.
   reviewedIn?: number
+  // The short path the ticket is on (short-path: bugfix), why somebody took
+  // it, and what nobody checked on it; undefined on the full path.
+  shortPath?: { name: string; why: string; notChecked: string[] }
 }
 
 export type Counts = { worker: number; review: number; person: number }
@@ -104,6 +107,9 @@ type Ticket = {
   // absent: unknown, a verdict from before jaira counted rounds).
   round?: number
   review_round?: number
+  short_path?: string
+  short_path_why?: string
+  not_checked?: string[]
   updated_at?: string
   // The tickets it waits for, by id or handle.
   blocked_by?: string[]
@@ -354,6 +360,7 @@ export function snapshotOf(
       findingsKnown: verdict === '' || sameRound(t) || reviewGaps(t) !== undefined,
       gaps: verdict === '' ? '' : reviewGaps(t) ?? '',
       ...(sameRound(t) ? {} : { reviewedIn: t.review_round }),
+      ...(t.short_path ? { shortPath: { name: t.short_path, why: oneLine(t.short_path_why), notChecked: t.not_checked ?? [] } } : {}),
     })
   }
   const ids = tickets.map(t => t.handle)
@@ -592,6 +599,10 @@ export function otherRefusal(errorJson: string, also: readonly string[] = []): s
   return others.length === 0 ? undefined : others.map(v => v.message ?? v.code).join('\n')
 }
 
+// The line that ends the notes, as jaira's ticket.NoteSpan has it: any other '#'
+// line, '#79 is the cause' among them, is text of the note.
+const NOTES_END = '## '
+
 // What a chat the band opened wrote back onto the ticket, the newest of its
 // kind, read off `jaira show --json`: an Explain chat's `explain:` note, a
 // Discuss chat's `decision:` note, up to the next note or section, and when
@@ -606,7 +617,7 @@ export function noteOf(showJson: string, kind: 'explain' | 'decision' | 'parent 
   if (at < 0) return undefined
   const stamp = lead.exec(lines[at]!)![1]!
   const rest = lines.slice(at + 1)
-  const end = rest.findIndex(l => l.startsWith('- **') || l.startsWith('#'))
+  const end = rest.findIndex(l => l.startsWith('- **') || l.startsWith(NOTES_END))
   const text = [lines[at]!.replace(lead, ''), ...(end < 0 ? rest : rest.slice(0, end))].join('\n').trim()
   return { text, at: Date.parse(`${stamp.replace(' ', 'T')}:00Z`), line: at }
 }
@@ -1257,7 +1268,7 @@ function notesIn(showJson: string): string[][] {
     if (NOTE_START.test(l)) {
       out.push([l.replace(NOTE_START, '').trim()])
       isIn = true
-    } else if (/^#+\s/.test(l)) isIn = false
+    } else if (l.startsWith(NOTES_END)) isIn = false
     else if (isIn) out.at(-1)!.push(l.trim())
   }
   return out

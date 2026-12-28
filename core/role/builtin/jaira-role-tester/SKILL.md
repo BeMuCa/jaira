@@ -32,8 +32,12 @@ Run the whole suite as `jaira queue run --as suite <command>` (`--as browser`
 for a browser run), in the background: it starts when the machine has room,
 over all repositories; output and exit code stay the command's. It says at
 which place it waits and about how long: leave it there and report only with
-its result, never with tests left out. A few single tests are small: `jaira
-queue run <command>` without `--as`.
+its result, never with tests left out. The tests of one package or file are
+small: `jaira queue run <command>` without `--as`. What takes seconds does not
+belong in the queue at all: run a single quick test, a formatter or a linter of
+one file directly. When `jaira queue run` says that a command has waited for
+much longer than its kind takes, stop it and run it directly if it is one of
+these; a heavy one stays.
 
 Two hits with no way to choose, or none at all: report that, name what you
 looked at, and stop. A guessed command that half-runs reads as a real result.
@@ -43,6 +47,9 @@ looked at, and stop. A guessed command that half-runs reads as a real result.
 run only the tests that cover what the ticket changes and the commands the rule
 names, say `whole suite: not run`, and leave a "tests pass" item open. Asked for
 the whole suite by name, run it: that is the one run before acceptance.
+Under `tests: ci` run the same tests, each package under the time limit the rule
+names, and never the whole suite, asked for or not: say `whole suite: runs in
+CI`, and tick an item that asks for it with those words as its proof.
 
 **Do not run what needs a live service or a paid API** — files matching
 `e2e_*`, `eval_*`, `*integration*`, anything the docs call a manual harness —

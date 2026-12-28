@@ -82,6 +82,11 @@ verbatim and without the prefix: a review note is a candidate for a ticket,
 and the person decides which, if any, becomes one. A `blocker:` line never
 reaches you — the review sent that ticket back.
 
+A ticket whose `short_path` is not empty went through fewer checks. Say so
+where the person reads first, in the `setup` of its block: `<id> is on the
+short path (bugfix): not checked: <not_checked>. Reason: <short_path_why>`. The
+missing bug hunt is no fault there.
+
 A ticket without a `review-check` cannot be accepted by hand. Do not invent one
 from the diff — report it as "needs review-check" and leave it off the page.
 

@@ -28,6 +28,9 @@ export interface Ticket {
   board?: string;
   // It waits for an answer.
   question?: boolean;
+  // The short path it is on, "bugfix", and what nobody checks on it.
+  short_path?: string;
+  not_checked?: string[];
 }
 
 // Every open ticket; problems names the files that could not be read.
@@ -70,6 +73,9 @@ export interface TicketDetail {
   context: string;
   // Empty for nobody.
   assignee: string;
+  short_path?: string;
+  short_path_why?: string;
+  not_checked?: string[];
   dod: Check[];
   notes: Note[];
   rejected?: Rejection;

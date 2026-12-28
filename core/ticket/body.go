@@ -36,7 +36,7 @@ func NewBody(title string, dod []string, options []BodyOption) string {
 		if strings.TrimSpace(item) == "" {
 			continue
 		}
-		b.WriteString("- [ ] " + strings.TrimSpace(item) + "\n")
+		b.WriteString("- [ ] " + indentMore(strings.TrimSpace(toLF(item))) + "\n")
 		wrote = true
 	}
 	if !wrote {
@@ -64,7 +64,7 @@ func NewBody(title string, dod []string, options []BodyOption) string {
 	// item would count as a plan, which would make the pre-process lane's
 	// promise to produce one satisfied by every ticket the moment it is created.
 	b.WriteString("\n## Plan\n\n")
-	b.WriteString("<Steps, in order — filled in by the pre-process step, or by you.>\n")
+	b.WriteString(planPlaceholder + "\n")
 	// "Progress", not "Notes": this is where 'jaira note' appends its
 	// timestamped entries, and seeding the same heading the writer targets is
 	// what keeps them landing here instead of in a second section at the end
@@ -72,6 +72,10 @@ func NewBody(title string, dod []string, options []BodyOption) string {
 	b.WriteString("\n## Progress\n\n")
 	return b.String()
 }
+
+// planPlaceholder is the line a new ticket carries under Plan. The views leave
+// it out; it stays in the file after steps are added.
+const planPlaceholder = "<Steps, in order — filled in by the pre-process step, or by you.>"
 
 // NoteHeading is the body section progress notes live under.
 //
@@ -94,27 +98,48 @@ func AppendNote(d *Doc, text string, now time.Time, who string) error {
 	}
 	// A "## " at the start of a line would end the Progress section, and the head of
 	// a pasted note would start one of its own, by whoever it names. Indented, both
-	// are text of this note.
+	// are text of this note. So is a '#' line naming a checklist: scanSections
+	// passes over what is indented among the notes.
+	lines := strings.Split(text, "\n")
+	for i, line := range lines {
+		if i > 0 && strings.HasPrefix(line, "#") && sectionsNamed(line) != 0 {
+			lines[i] = "  " + line
+		}
+	}
+	text = strings.Join(lines, "\n")
 	text = noteBreak.ReplaceAllString(text, "  $0")
 	entry := fmt.Sprintf("- **%s · %s** — %s", now.UTC().Format("2006-01-02 15:04"), who, text)
 	body := d.Body()
-	if idx := strings.Index(body, NoteHeading); idx >= 0 {
+	if _, end, ok := NoteSpan(body); ok {
 		// Append under the existing heading, after anything already there, and
 		// before whatever section follows it.
-		rest := body[idx:]
-		next := strings.Index(rest[len(NoteHeading):], "\n## ")
-		if next < 0 {
-			body = strings.TrimRight(body, "\n") + "\n" + entry + "\n"
-		} else {
-			at := idx + len(NoteHeading) + next
-			body = strings.TrimRight(body[:at], "\n") + "\n" + entry + "\n" + body[at:]
-		}
+		body = strings.TrimRight(body[:end], "\n") + "\n" + entry + "\n" + body[end:]
 	} else {
 		body = strings.TrimRight(body, "\n") + "\n\n" + NoteHeading + "\n\n" + entry + "\n"
 	}
 	d.SetBody(body)
 	return nil
 }
+
+// NoteSpan finds the Progress section of a body: the text after the heading
+// is body[start:end], and end is where the next "## " section begins (or the
+// end of the body). ok is false when there is no Progress heading. The heading
+// is a whole line in any case, trailing blanks aside: "### Progress so far" and
+// "## Progress notes" are other sections.
+func NoteSpan(body string) (start, end int, ok bool) {
+	loc := noteHeadingLine.FindStringIndex(body)
+	if loc == nil {
+		return 0, 0, false
+	}
+	start = loc[0] + len(NoteHeading)
+	end = len(body)
+	if next := strings.Index(body[start:], "\n## "); next >= 0 {
+		end = start + next
+	}
+	return start, end, true
+}
+
+var noteHeadingLine = regexp.MustCompile(`(?mi)^` + regexp.QuoteMeta(NoteHeading) + `[ \t\r]*$`)
 
 // noteBreak is what ends a note where it starts a line (see Notes).
 var noteBreak = regexp.MustCompile(`(?m)^## |` + noteStart.String())
@@ -143,14 +168,11 @@ var noteHead = regexp.MustCompile(`^- \*\*(\d{4}-\d\d-\d\d \d\d:\d\d) · (.*?)\*
 // section ends at the next heading. A dated entry written by hand in another
 // shape still counts as a note; it just has no author, and its Text is Raw.
 func Notes(body string) []Note {
-	idx := strings.Index(body, NoteHeading)
-	if idx < 0 {
+	start, end, ok := NoteSpan(body)
+	if !ok {
 		return nil
 	}
-	section := body[idx+len(NoteHeading):]
-	if next := strings.Index(section, "\n## "); next >= 0 {
-		section = section[:next]
-	}
+	section := body[start:end]
 	starts := noteStart.FindAllStringIndex(section, -1)
 	out := make([]Note, 0, len(starts))
 	for i, at := range starts {

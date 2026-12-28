@@ -210,7 +210,7 @@ func (w *webSource) Open() (web.OpenTickets, error) {
 				continue
 			}
 		}
-		out.Tickets = append(out.Tickets, card(t, boardPlace(t), who))
+		out.Tickets = append(out.Tickets, card(w.s, t, boardPlace(t), who))
 	}
 	return out, nil
 }
@@ -242,7 +242,7 @@ func (w *webSource) cards(all []*ticket.Ticket, ix *link.Index) map[string]web.T
 	// teammate's 'jaira people rename' arrives with any fetch in between.
 	who := coreidentity.People(w.s.Root)
 	for _, t := range all {
-		c := card(t, boardPlace(t), who)
+		c := card(w.s, t, boardPlace(t), who)
 		c.Done = ix.Satisfied(t.ID)
 		out[t.ID] = c
 	}
@@ -255,7 +255,7 @@ func (w *webSource) cards(all []*ticket.Ticket, ix *link.Index) map[string]web.T
 			continue
 		}
 		place := link.PlaceOf(path)
-		c := card(t, place, who)
+		c := card(w.s, t, place, who)
 		c.Done = ix.Satisfied(id)
 		if place == link.PlaceLogbook {
 			c.FiledAt, _ = ticket.LogbookFolderDay(filepath.Base(filepath.Dir(path)), time.Local)
@@ -269,8 +269,10 @@ func (w *webSource) cards(all []*ticket.Ticket, ix *link.Index) map[string]web.T
 
 // card is one ticket as the page lists it, its people under the jaira names
 // who gives them.
-func card(t *ticket.Ticket, place link.Place, who *people.List) web.Ticket {
+func card(s *ticket.Store, t *ticket.Ticket, place link.Place, who *people.List) web.Ticket {
+	short, left := shortPathOn(s, t)
 	return web.Ticket{
+		ShortPath: short, NotChecked: left,
 		ID: t.ID, Handle: ticket.Handle(t.ID), Title: t.Title, Lane: t.Status, Direct: true,
 		Place: string(place), Goal: t.Goal, Tags: t.Tags,
 		Creator: who.Canonical(t.Creator), Assignee: who.Canonical(t.Assignee), UpdatedBy: who.Canonical(t.UpdatedBy),
@@ -278,6 +280,19 @@ func card(t *ticket.Ticket, place link.Place, who *people.List) web.Ticket {
 		Board:    boardName(t),
 		Question: strings.TrimSpace(t.Question) != "",
 	}
+}
+
+// shortPathOn is the short path t is on and what its board leaves unchecked
+// for it. The lanes are read for such a ticket only.
+func shortPathOn(s *ticket.Store, t *ticket.Ticket) (string, []string) {
+	if !t.Bugfix() {
+		return "", nil
+	}
+	var left []string
+	if lanes, err := boardLanes(s, t.Board); err == nil {
+		left = lanes.NotChecked(t)
+	}
+	return ticket.ShortPathBugfix, left
 }
 
 // rejection reads what 'jaira reject' wrote onto a ticket, nil when it was
@@ -362,6 +377,9 @@ func (w *webSource) Ticket(id string) (web.TicketDetail, error) {
 	}
 	d := web.TicketDetail{ID: t.ID, Handle: ticket.Handle(t.ID), Title: t.Title, Lane: t.Status, Place: string(place), Goal: t.Goal, Context: t.Context,
 		Assignee: coreidentity.People(w.s.Root).Canonical(t.Assignee)}
+	if d.ShortPath, d.NotChecked = shortPathOn(w.s, t); d.ShortPath != "" {
+		d.ShortPathWhy = t.ShortPathWhy
+	}
 	if place == link.PlaceArchive {
 		d.Rejected = rejection(path, coreidentity.People(w.s.Root))
 	}

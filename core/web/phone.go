@@ -13,7 +13,7 @@ import (
 
 // signedPaths take a POST through the proxy: each answers only to a signature
 // or a one-time code, never to whoever merely reached the page.
-var signedPaths = map[string]bool{"/api/phone": true, "/api/phone/code": true, "/api/decisions": true, "/api/asks": true, "/api/asks/answers": true, "/api/changes": true, "/api/summary": true, "/api/workers": true, "/api/messages": true, "/api/questions": true}
+var signedPaths = map[string]bool{"/api/phone": true, "/api/phone/code": true, "/api/decisions": true, "/api/asks": true, "/api/asks/answers": true, "/api/changes": true, "/api/summary": true, "/api/workers": true, "/api/messages": true, "/api/questions": true, "/api/away": true}
 
 var errPhoneOnly = errors.New("only a page opened through --allow-host over HTTPS signs what it writes")
 
@@ -188,6 +188,8 @@ func (s *Server) handleChange(w http.ResponseWriter, r *http.Request) {
 			return carried(c.Body, s.markDone)
 		case "close":
 			return carried(c.Body, s.closeQuestions)
+		case "away":
+			return carried(c.Body, s.setAway)
 		}
 		return nil, errBody
 	})

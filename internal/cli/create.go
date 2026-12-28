@@ -24,6 +24,8 @@ type newTicket struct {
 	// not count.
 	BoardGiven bool
 	Tier, Body string
+	// ShortPath is ticket.ShortPathBugfix or "", ShortPathWhy its reason.
+	ShortPath, ShortPathWhy string
 	// Follows is a ticket, followsNone for none, or "" for the one the
 	// checked-out branch is named after.
 	Follows, Parent               string
@@ -169,6 +171,10 @@ func makeTicket(s *ticket.Store, who *people.List, n newTicket, now time.Time) (
 		ticket.FieldFollows:   followsID,
 		ticket.FieldParent:    parentID,
 		ticket.FieldModelTier: n.Tier,
+
+		ticket.FieldShortPath:    strings.TrimSpace(n.ShortPath),
+		ticket.FieldShortPathWhy: strings.TrimSpace(n.ShortPathWhy),
+
 		ticket.FieldCreatedAt: ticket.FormatTime(now),
 		ticket.FieldUpdatedAt: ticket.FormatTime(now),
 	}
@@ -233,6 +239,10 @@ func makeTicket(s *ticket.Store, who *people.List, n newTicket, now time.Time) (
 			db, _ := lane.LoadDefaultBoard()
 			body = ticket.NewBody(n.Title, n.DoD, lane.ResolveOptions(lanes, db))
 		}
+	}
+	// After the template, which may preset both.
+	if err := checkShortPath(lanes, fields[ticket.FieldShortPath], fields[ticket.FieldShortPathWhy]); err != nil {
+		return nil, err
 	}
 	t, err := gate.Create(s, lanes, fields, lists, body)
 	if t == nil {
