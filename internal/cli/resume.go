@@ -277,8 +277,8 @@ or beside it. A handover is one line: line breaks in the text are joined by
 ' / '.
 
 The receiver's 'jaira show <id> --for-lane <lane>' lists every handover under
-handovers, and marks the ones written since the ticket entered its lane as
-new. A handover that arrives while a lane is being worked is named again by
+handovers, and marks as new the ones no move of the ticket had in front of
+it yet. A handover that arrives while a lane is being worked is named again by
 the move out of that lane, so a changed one is seen before the work goes on.
 This passes on what the other ticket's worker needs to know. It does not give
 a ticket away: 'jaira handover <id> <person>' does that.
