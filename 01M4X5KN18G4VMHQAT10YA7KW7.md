@@ -1,7 +1,7 @@
 ---
 id: 01M4X5KN18G4VMHQAT10YA7KW7
 title: "Eine Bitte ueber zwei Boards wird zu zwei verlinkten Tickets mit festem Beruehrungspunkt, und ihre Agenten tauschen sich aus"
-status: in-progress
+status: critique
 ready: true
 creator: BeMuCa
 assignee: Berk
@@ -159,3 +159,4 @@ Nicht gebaut: kein Link-Zwang zwischen from und to, keine Notiz auf dem Sender, 
 - **2026-11-30 03:33 · Berk** — bughunt: done at 126ac1d3b - 0 findings in 1 module, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/ticket/handover.go core/move/move.go internal/cli/flow.go internal/cli/resume.go internal/cli/root.go internal/cli/handover_test.go core/move/handover_test.go core/ticket/handover_test.go
 - **2026-11-30 03:33 · Berk** — review: done at 126ac1d3b
 - **2026-12-28 02:48 · Berk** — Merged origin/master and sent back to in-progress: 'jaira handover <id> <person>' came to master with WQNRQN (0.7.2) and gives a ticket and its branch to a person. This ticket's command is 'jaira tell <from> --to <id> <text>' now; an overloaded handover would reassign the ticket and push a branch when --to is forgotten. The note shape 'handover from <HANDLE>: ...', the keys handovers/new_handovers and the field handovers-seen stay. The name is open for Berk. Master's 'jaira msg' is no duplicate: it goes encrypted to a person's inbox, not into a ticket's lane input.
+- **2026-12-28 02:48 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
