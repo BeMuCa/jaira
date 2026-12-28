@@ -20,15 +20,15 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T10:53:28Z
-updated-at: 2026-12-28T12:41:27Z
+updated-at: 2026-12-28T12:41:30Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
 claimed-by: H96YNB-3766661
 claimed-at: 2026-12-28T10:54:43Z
-outcome-what: "bench/ holds the board benchmark: start project, sets TINY, SD and SD2, hidden checks, references, arms A0 and B1 to B6, harness, results, and README, GRADING and RESULTS in English. Program paths come from harness/env.sh. docs/LANE-EVAL.md says how the two relate."
+outcome-what: "bench/ holds the board benchmark: start project, sets TINY, SD and SD2, hidden checks, references, arms A0 and B1 to B6, harness, results, and README, GRADING and RESULTS in English. Program paths come from harness/env.sh. The harness survives stops and cut-off runs without wrong numbers. docs/LANE-EVAL.md says how the two relate."
 outcome-why: "The benchmark lay on one computer without a remote, so no colleague could run or compare a board."
-outcome-resolves: "DoD 1 to 6, each with its proof; checked from a fresh clone. The four categories: concurrency - the queue was not changed, two queues at once are not guarded; error paths - missing go, claude, jaira and a clone in a visible folder stop with a message; unusual input - a path with a space is refused; permissions - README says what the sandbox does not protect."
+outcome-resolves: "DoD 1 to 6, each with its proof; checked from a fresh clone. The 13 findings of the first hunt are closed. Checked: concurrency (two queues on one cell), error paths (stop, kill, hang, missing programs), unusual input (names with spaces, links, unknown arms), permissions (what the login folder exposes)."
 executed-by: opus-5-6 medium
 review-summary: none
 review-gaps: "README names queues/ now, nothing pointed to it; removed before this lane: commit.sh, lanes-from-shipped.py, hidden/_lib/READY, the BASE and CACHE overrides. Left: the dense style of the harness scripts, ported as they are"
