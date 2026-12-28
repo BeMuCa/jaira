@@ -2,7 +2,7 @@
 id: 01MAY4HAYJV7GVXY366WM0JSPY
 title: "Der Board-Benchmark liegt im Repo unter bench/, mit Anleitung, Bewertungsliste und Ergebnissen, und ein Kollege kann ihn starten"
 status: backlog
-ready: false
+ready: true
 creator: Berk
 goal: "Ein Kollege klont das Repo, liest bench/README.md und faehrt damit einen eigenen Arm (ein Board) gegen die Baseline, ohne jemanden zu fragen."
 context: |-
