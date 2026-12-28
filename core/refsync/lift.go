@@ -237,7 +237,7 @@ func (l *lifting) once(o *Syncer, id, path string, raw, content []byte) (*Lifted
 	}
 	out, a, b := &Lifted{Action: LiftTaken}, ref, content
 	if !takes {
-		out.Action, a, b = LiftNoted, withoutNotes(ref), withoutNotes(content)
+		out.Action, a, b = LiftNoted, withoutNotes(ref, content), spaced(content)
 	}
 	if stampless(a) == stampless(b) {
 		return nil, nil
@@ -290,9 +290,9 @@ func noted(ref, file []byte, taken bool, checkout, kept, actor string) ([]byte, 
 	head := " and took it over.\n"
 	legend := "  '-' is what stood here before, '+' came with the file:"
 	if !taken {
-		now, was, is = ref, withoutNotes(ref), withoutNotes(file)
+		now, was, is = ref, withoutNotes(ref, file), spaced(file)
 		head = " that says something else, and left this ticket as it is.\n"
-		legend = "  '-' is only here, '+' only in the file:"
+		legend = "  '-' is only here, '+' only in the file; notes like this one that only stand here are left out:"
 	}
 	diff, err := gitrepo.TextDiff("ticket.md", was, is)
 	if err != nil {
@@ -301,6 +301,7 @@ func noted(ref, file []byte, taken bool, checkout, kept, actor string) ([]byte, 
 	if at := strings.Index(diff, "\n@@"); at >= 0 {
 		diff = diff[at+1:]
 	}
+	diff = strings.ReplaceAll(diff, "\r", "\n") // AppendNote would, and leave the rest unquoted
 	// Quoted, so that no line of it is a heading, an item or a note of this ticket.
 	lines := strings.Split(notedHead+checkout+head+"  A copy of the file: "+kept+"\n"+legend+"\n  > "+
 		strings.ReplaceAll(strings.TrimRight(diff, "\n"), "\n", "\n  > "), "\n")
@@ -321,16 +322,29 @@ func noted(ref, file []byte, taken bool, checkout, kept, actor string) ([]byte, 
 // ownNote is a note as noted writes it, and nothing somebody typed below it.
 var ownNote = regexp.MustCompile(`(?m)^- \*\*.*\*\* — ` + notedHead + `.*\n  A copy of the file: .*\n  '-' .*\n(?:  >.*(?:\n|\z))+`)
 
-// withoutNotes is a state as it was before noted wrote on it, for comparing two. Its
-// notes are no difference to show: each would have all those before it, and double the
-// ticket. AppendNote also changes the blank lines around a note, so each state gets one
-// first, and two that differ in no more come out the same.
-func withoutNotes(content []byte) []byte {
+// withoutNotes is ref, spaced, without the notes of noted that file does not have. They
+// are no difference to show: each note would have all those before it, and double the
+// ticket. Of file nothing is left out: what looks like such a note there and is none the
+// ref has was changed by somebody.
+func withoutNotes(ref, file []byte) []byte {
+	return []byte(ownNote.ReplaceAllStringFunc(string(spaced(ref)), func(n string) string {
+		if strings.Contains(string(file), n) {
+			return n
+		}
+		return ""
+	}))
+}
+
+var spacer = regexp.MustCompile(`(?m)^- \*\*0001-01-01 00:00 · jaira\*\* — spacer\n`)
+
+// spaced is a state with the blank lines AppendNote leaves behind, so that two which
+// differ in no more come out the same.
+func spaced(content []byte) []byte {
 	d, err := ticket.ParseDoc(content)
-	if err != nil || ticket.AppendNote(d, notedHead+"\n  A copy of the file: \n  '-' \n  >", time.Now(), "jaira") != nil {
+	if err != nil || ticket.AppendNote(d, "spacer", time.Time{}, "jaira") != nil {
 		return content
 	}
-	d.SetBody(ownNote.ReplaceAllString(d.Body(), ""))
+	d.SetBody(spacer.ReplaceAllString(d.Body(), ""))
 	return d.Bytes()
 }
 

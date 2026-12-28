@@ -342,6 +342,37 @@ func TestUpdateShowsWhatWasTypedBelowItsNote(t *testing.T) {
 	}
 }
 
+// Text put inside a note of update makes the file another one, whatever it looks like.
+func TestUpdateShowsWhatWasTypedIntoItsNote(t *testing.T) {
+	clone, h, id, file := liftBoard(t)
+	edit(t, file, set("goal", "first goal"))
+	update(t, clone)
+	mustCLI(t, clone, "export", h)
+	noted, _ := os.ReadFile(file)
+	for i, change := range []func(string) string{
+		func(s string) string { return s + "  > reply\n" },
+		func(s string) string {
+			return strings.Replace(s, "  > +goal: first goal", "  > +goal: first goal reply", 1)
+		},
+		func(s string) string { return s + "a\rreply\n" },
+	} {
+		mustCLI(t, clone, "note", h, fmt.Sprint("moved on ", i))
+		now := change(string(noted))
+		if now == string(noted) {
+			t.Fatal("the edit changed nothing")
+		}
+		if err := os.WriteFile(file, []byte(now), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		wantAll(t, "update", update(t, clone), "Left "+h+" as it is")
+		ref := refState(t, clone, id)
+		last := ref[strings.LastIndex(ref, "\n- **"):]
+		if !regexp.MustCompile(`(?m)^  > \+?.*reply$`).MatchString(last) || strings.Contains(last, "\nreply") {
+			t.Errorf("%d: the last note does not show the reply:\n%s", i, last)
+		}
+	}
+}
+
 // A note of update deleted by hand from a file made from the ref's state goes from the
 // ticket too, and the new note has it.
 func TestUpdateTakesTheRemovalOfItsOwnNote(t *testing.T) {
