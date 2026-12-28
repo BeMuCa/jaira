@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T02:28:34Z
+updated-at: 2026-12-28T02:28:36Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -89,3 +89,4 @@ executed-by: opus-5-6
 - **2026-12-28 02:25 · Berk** — critique round after the merge (merge-4g07x9): read the merge resolution and 1f9e4ae9f. Rejected as findings: a lock on the catalogue (lanes have none either); core/lane/defaultboard.go does not save boards, it only names lanes for init, so SaveBoard duplicates nothing on master.
 - **2026-12-28 02:28 · Berk** — bughunt: change: blocker: core/lane/boardshare.go:87 (SaveToCatalogue) - class: cleanup deletes a directory this call did not write; os.RemoveAll(dst) runs on every SaveBoard error, also when SaveBoard refused with ErrBoardExists because another process created dst after the os.Stat above. Example: two parallel "jaira boards create r1 --description x" in two repositories with the same JAIRA_HOME: one prints "Saved to your catalogue", the other deletes that copy, both exit 0. ran: 60 parallel pairs, catalogue copy gone in 30, "not saved" warning in 38
 - **2026-12-28 02:28 · Berk** — bughunt: change: blocker: core/lane/boardshare.go:31 (SaveBoard, through PublishBoard) - class: LoadBoard drops a lane it cannot read or parse and only puts it in set.Warnings; SaveBoard ignores set.Warnings and copies the shortened board as a success. Example: .jaira/boards/pub/lanes/review.md is broken, "jaira boards publish pub --force" exits 0 without a warning and replaces the good earlier publish with one that has no review lane. ran: publish, break review.md, publish --force, boards shared shows backlog, todo, done
+- **2026-12-28 02:28 · Berk** — bughunt: change: blocker: internal/tui/newboard.go:154 (createBoard; list order from core/lane/boardtypes.go PickableLanes) - class: a lane ticked in the B form that is not on the current board is always appended at the end, after the terminal lane, and the form cannot reorder, so no ticket reaches it. Example: tick Critique: order becomes ... signoff done blocked critique, and next_lane of a ticket in in-progress is review, so critique never runs. "jaira lanes add critique" places the same lane after in-progress. ran: form in tmux, then create/move/show --json on the new board
