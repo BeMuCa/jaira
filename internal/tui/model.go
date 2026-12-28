@@ -1940,7 +1940,7 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			// Not x: x is archive on the board and must keep meaning that
 			// everywhere. Shift, then the handle typed back — the only
 			// irreversible thing the board can do costs two deliberate acts.
-			if m.detail != nil && !m.refuseLogged(m.detail) {
+			if m.detail != nil && !m.refuseLogged(m.detail) && !m.refuseReferenced(m.detail) {
 				m.mode = modeDelete
 				m.input = ""
 			}
@@ -2863,6 +2863,23 @@ func (m *Model) createTicket(title string) {
 	}
 }
 
+// refuseReferenced says which tickets still point at t and reports whether any
+// do: deleting it would leave them a dangling link, as 'jaira delete' refuses.
+func (m *Model) refuseReferenced(t *ticket.Ticket) bool {
+	refs, err := m.store.ReferencesTo(t.ID)
+	if err != nil {
+		m.notify(err.Error(), true)
+		return true
+	}
+	if len(refs) == 0 {
+		return false
+	}
+	handle := ticket.Handle(t.ID)
+	m.notify(fmt.Sprintf("%s is still referenced by %s. Nothing was deleted.\n\nDelete or repair those first, or delete it anyway with:\n\n  jaira delete %s --force",
+		handle, strings.Join(refs, ", "), handle), true)
+	return true
+}
+
 // confirmDelete removes the open ticket if what was typed is its handle.
 //
 // A yes/no dialog would be wrong here. Everything else the board does is
@@ -2886,9 +2903,13 @@ func (m *Model) confirmDelete() {
 	if m.unseen(t) {
 		return
 	}
+	// Again: somebody may have linked to it while the handle was typed.
+	m.mode = modeDetail
+	if m.refuseReferenced(t) {
+		return
+	}
 	path, err := m.store.Delete(t.ID, ticket.Unchanged(t))
 	if err != nil {
-		m.mode = modeDetail
 		m.notify(err.Error(), true)
 		return
 	}

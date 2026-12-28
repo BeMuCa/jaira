@@ -5,6 +5,7 @@
   import type { Project } from '@/entities/project';
   import { live, onChange } from '@/entities/sync';
   import { closeQuestions, CloseSeveral, fetchQuestions } from '@/features/close-questions';
+  import { AwayPanel } from '@/features/set-away';
   import { Refused } from '@/shared/api';
   import { clock } from '@/shared/lib';
   import { fetchAnswers, sendAsk, sendDecision } from '../api/phone';
@@ -488,6 +489,7 @@
   {/if}
 
   {#if isOverview}
+    <AwayPanel isUnlocked={until !== undefined} />
     {#if until !== undefined}
       <OverviewView {stands} now={now + phone.ahead * 1000} askOf={(kind, before) => asks[viewKey(kind, before)]} onread={readView} onopen={openView} ontab={(shown) => (tab = shown)}>
         {#snippet summaryTab()}<SummaryView {summary} tickets={readAt ? cards : undefined} unread={problems} now={now + phone.ahead * 1000} {before} error={summaryError} />{/snippet}

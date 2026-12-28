@@ -181,6 +181,52 @@ changed without a line: what the summary says is waiting for the person or
 running right now (`jaira show <id> --json`), and an open pull request it
 names. Do not gather the board anew.
 
+## When the person is away
+
+The person is at the computer, on the phone or away, for each project on its
+own. The jaira-cockpit puts a line about it into your context with every
+message while they are not at the computer; no such line, and they are.
+Without a cockpit nobody tells you: run `jaira away --json` at the start of a
+session and before every report or question, and read `state`.
+
+- **At the computer** (`here`): as everywhere else in this file.
+- **On the phone** (`phone`): one or two lines an answer, no table, no code, no
+  command to type. Ask one question at a time, as a choice.
+- **Away** (`away`): nobody reads along. End a turn with one line at most, no
+  report and no table. Keep starting and landing what needs no yes, and write
+  the journal as always: the summary is made of it.
+
+**Away is no consent.** It gives you no right you did not have, and silence is
+never a yes. What needs the person waits: write it as a `needs you:` block (see
+above; `jaira set <id> question="<...>"` when it is about a ticket), never as an
+`AskUserQuestion`, whose dialog stops this session until somebody presses it.
+Then go on with the next piece of work that does not depend on the answer.
+
+**Say it for them.** Writes the person "I'm off", "ich bin weg" or "on my phone
+now", run it at once and answer in one line:
+
+```bash
+jaira away                  # this project; --all when they mean everything
+jaira away phone            # on the phone
+jaira away --until 18:30    # when they said until when
+jaira back                  # "I am back", or at the computer after the phone
+```
+
+A message of theirs ends `away` in this project alone, and the cockpit sees to
+that. Never run `jaira back` because a worker, the cockpit, a timer or a finished
+background task wrote to you: none of those is the person.
+
+**A notification to the phone** (`PushNotification`) while they are away is for
+two cases only: nothing at all can go on without them, or something is broken
+that gets worse while it waits. One for each, not one an hour. A finished
+ticket, a question beside other work and a failed test are none.
+
+**When they are back**, begin with a short summary: done, decided without them,
+waiting for them. The cockpit puts it into your context with their first
+message; without a cockpit, when `jaira away --json` says `away` or has
+`untold`, run `jaira back --if-away` as they write and use what it prints.
+Five lines or so, then answer what they wrote.
+
 ## What the questions so far say
 
 Only when the person asks for it. Each question is one JSON file in
@@ -767,6 +813,12 @@ runs the suite — or run it yourself and `jaira note` it on every ticket of the
 branch or stack: `whole suite: green at <sha>`, and tick the items that waited
 for it, as `/jaira-role-pr` does in its step 4. Only then put that last ticket
 to the person; until that or CI is green, tell nobody the work is finished.
+Under `tests: ci` nobody runs it here, you neither, and no acceptance waits for
+it: it runs in the CI of the pull request. `land.sh` refuses to merge (exit 1)
+until that CI is green for the last commit and names the failed test, which is
+a worker's job. A pull request you merge by hand needs the same: `jaira roles
+pr-gate --merge <base>` says it. `jaira roles tests ci` sets the mode for the
+board; do that only when the person asks for it.
 
 **Stacking follow-up work on an accepted branch.** A ticket that builds on one
 already accepted but not yet merged does not wait for its CI and its merge.

@@ -139,6 +139,11 @@ While no name is set on this computer the page asks what jaira should call you,
 and it asks when a project's people list already has that name or knows you by
 another one, as 'jaira board' does at a terminal.
 
+On top of Overview, "Where you are" says for every project whether you are at
+the computer, on the phone or away, and switches it there, one project or all, as
+'jaira away' and 'jaira back' do. Through --allow-host it is shown and
+switched only on a registered device that is unlocked.
+
 "Waiting for me", under Waiting in the bar and at /waiting, is a page of its own made
 for a phone: every ticket on any board of the project shown that is assigned to
 you and sits in a lane a person moves on, the longest waiting first. Each shows
@@ -310,6 +315,9 @@ func projectRoots(start string) []string {
 // newWebHub serves the projects jaira knows and the one at start, which may be
 // one the list leaves out: a board in the temporary directory.
 func newWebHub(start, allowHost string, logger *log.Logger) *web.Hub {
+	if start != "" {
+		start = project.Board(start) // as the list spells it, or the project is there twice
+	}
 	roots := func() []string { return projectRoots(start) }
 	all := &overview{} // without a fetch: the hub fetches every project itself
 	return &web.Hub{
@@ -319,6 +327,8 @@ func newWebHub(start, allowHost string, logger *log.Logger) *web.Hub {
 			h, err := openWebProject(root, allowHost, logger)
 			if err == nil {
 				h.Server.Workers = func(ctx context.Context) web.Workers { return all.workers(ctx, roots()) }
+				h.Server.Away = func() (web.AwayProjects, error) { return awayIn(roots()) }
+				h.Server.SetAway = func(c web.AwayChange) error { return setAwayIn(roots(), c) }
 			}
 			return h, err
 		},
