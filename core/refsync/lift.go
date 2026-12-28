@@ -215,13 +215,6 @@ func (l *lifting) once(o *Syncer, id, path string, raw, content []byte) (*Lifted
 	if err != nil {
 		return nil, err
 	}
-	if base == nil && string(head) == string(content) {
-		// From before the ticket had a ref, or from a branch the ref knows nothing of.
-		before, err := (&gitref.Repo{Dir: o.Store.Root}).Forerun(id, filepath.ToSlash(rel), tip)
-		if err != nil || before {
-			return nil, err
-		}
-	}
 	merged, beside, err := l.bring(id, o.Store.Root, base, sure, ref, content)
 	if err != nil || merged == nil {
 		return nil, err
@@ -346,10 +339,6 @@ func (l *lifting) bring(id, root string, base []byte, sure bool, ref, file []byt
 		}
 	}
 	bd, rd, fd, d := docs[0], docs[1], docs[2], docs[3]
-	known := bd
-	if !sure {
-		known = nil
-	}
 	put := func(key string, from *ticket.Doc) error {
 		if e := from.Entry(key); e != "" {
 			return d.SetEntry(key, e)
@@ -377,9 +366,9 @@ func (l *lifting) bring(id, root string, base []byte, sure bool, ref, file []byt
 			return nil, nil, err
 		}
 	}
-	// Whatever a side had and the result has not goes into the note, unless the other
-	// side is known to have changed it on purpose: it was in the base. A base found by
-	// likeness may be too new, and then what it has is no proof that the file knew it.
+	// Whatever a side had changed and the result does not say goes into the note. A
+	// base found by likeness may be too new: that the ref is as it was there is then no
+	// proof that the file knew it.
 	var lines []string
 	for _, key := range slices.Compact(slices.Sorted(slices.Values(append(rd.Keys(), fd.Keys()...)))) {
 		if key == ticket.FieldUpdatedAt || key == ticket.FieldUpdatedBy || key == merge.FieldConflicts {
@@ -388,11 +377,15 @@ func (l *lifting) bring(id, root string, base []byte, sure bool, ref, file []byt
 		for _, side := range []struct {
 			name string
 			doc  *ticket.Doc
-			base *ticket.Doc
-		}{{"file", fd, bd}, {"ref", rd, known}} {
-			if lacks(key, side.doc, d, side.base) {
+			sure bool
+		}{{"file", fd, true}, {"ref", rd, sure}} {
+			if lacks(key, side.doc, d, bd, side.sure) {
+				e := strings.TrimRight(side.doc.Entry(key), "\n")
+				if e == "" {
+					e = key + ": (taken out)"
+				}
 				lines = append(lines, "in the "+side.name+":")
-				lines = append(lines, strings.Split(strings.TrimRight(side.doc.Entry(key), "\n"), "\n")...)
+				lines = append(lines, strings.Split(e, "\n")...)
 				if !slices.Contains(beside, key) {
 					beside = append(beside, key)
 				}
@@ -420,7 +413,7 @@ func (l *lifting) bring(id, root string, base []byte, sure bool, ref, file []byt
 		lines = append(append(lines, "in the text of the file:"), lost...)
 	}
 	var gone []string
-	if known == nil {
+	if !sure {
 		gone = merge.Gone(rd.Body(), body)
 	}
 	if len(gone) > 0 {
@@ -479,33 +472,48 @@ func frontmatter(d *ticket.Doc) string {
 	return d.Frontmatter()
 }
 
-// lacks reports whether merged is without what side has under key, a value or any
-// item of a list. What base has as well does not count; base may be nil.
-func lacks(key string, side, merged, base *ticket.Doc) bool {
+// lacks reports whether side had changed what is under key, and merged does not say
+// the same. sure is false when side being as base is does not prove that the other
+// side knew it. base may be nil.
+func lacks(key string, side, merged, base *ticket.Doc, sure bool) bool {
 	entry := func(d *ticket.Doc) string {
 		if d == nil {
 			return ""
 		}
 		return strings.TrimRight(d.Entry(key), "\n")
 	}
+	blank := func(d *ticket.Doc) bool {
+		if d == nil || entry(d) == "" {
+			return true
+		}
+		if v, _, err := d.Scalar(key); err == nil {
+			return v == ""
+		}
+		v, err := d.List(key)
+		return err == nil && len(v) == 0
+	}
 	e := entry(side)
-	if e == "" || e == entry(merged) || e == entry(base) {
+	if e == entry(merged) || sure && e == entry(base) || blank(side) && (blank(merged) || blank(base)) {
 		return false
 	}
-	if v, ok, err := side.Scalar(key); ok && err == nil && v == "" {
-		return false
+	// Of two lists the merge has what either added, and that takes nothing away. Only
+	// an item that is gone, or is back, does. One that is not plain text is not looked
+	// into.
+	list := func(d *ticket.Doc) ([]string, bool) {
+		if d == nil {
+			return nil, true
+		}
+		v, err := d.List(key)
+		return v, err == nil && !strings.ContainsAny(entry(d), "#{") && !strings.Contains(strings.TrimPrefix(entry(d), key+":"), ": ")
 	}
-	items, err := side.List(key)
-	has, err2 := merged.List(key)
-	if err != nil || err2 != nil {
+	is, ok := list(side)
+	now, ok2 := list(merged)
+	was, ok3 := list(base)
+	if !ok || !ok2 || !ok3 {
 		return true
 	}
-	if base != nil {
-		if b, err := base.List(key); err == nil {
-			has = append(has, b...)
-		}
-	}
-	return slices.ContainsFunc(items, func(i string) bool { return !slices.Contains(has, i) })
+	return slices.ContainsFunc(is, func(i string) bool { return !slices.Contains(now, i) }) ||
+		slices.ContainsFunc(was, func(i string) bool { return !slices.Contains(is, i) && slices.Contains(now, i) })
 }
 
 // takenOff says why a ticket without a ref must not get one: something shows that it

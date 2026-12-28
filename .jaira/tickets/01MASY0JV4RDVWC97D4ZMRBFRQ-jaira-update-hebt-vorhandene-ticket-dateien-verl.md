@@ -26,7 +26,7 @@ related: []
 follows: 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T19:42:30Z
-updated-at: 2026-12-28T13:15:48Z
+updated-at: 2026-12-28T14:04:02Z
 assignee: alex
 assigned-by: alex
 updated-by: alex
@@ -37,13 +37,13 @@ outcome-what: "jaira update compares every ticket file of every worktree of the 
 outcome-why: since CFN1YW the file is a copy of the ref; changes an older jaira or a hand left in it would be overwritten by the next export
 outcome-resolves: "each case of the context has a test in internal/cli/updatelift_test.go; a copy is kept and named; filed or deleted tickets stay off the board; the second update writes nothing. Checked by myself: two writers (ticket lock, retry when the ref moved), error paths (one bad file does not stop the others, no network lifts nothing), unusual input (CRLF, unreadable file, subfolder board), permissions (links out of .jaira are refused). Open: item 8, after 3VFAH9 is on master"
 review-summary: none
-review-gaps: "reuses internal/cli worktrees(), Box.Keep, recordRef, Chains, lockTicket; renamed two fields that shadowed the syncer's; left board.worktrees and cli worktrees as the two there were before; nothing dead: AtHead, Beside, TakenOff, FetchBranches each have one caller in lift.go because git calls live in core/gitref"
-hunt-verdict: "fail: 3 blockers of 5 change findings at e360d87a9: conflict keys of the file, a base by likeness and tags/text, a committed file of another branch"
-test-verdict: "fail: what the hunt found breaks DoD 1; by hand all else worked"
-round: 2
+review-gaps: "round 2: the per-kind loss lists (Contested, Conflicts, likeness, status) are folded into one check, lacks(); left Forerun and TakenOff side by side, they ask git different questions; nothing dead"
+hunt-verdict: "fail: 3 blockers at 86079cfd1: undone removals and map items not noted, Forerun proves nothing after an export"
+test-verdict: "fail: see hunt-verdict; tests, gates and hand checks green"
+round: 3
 back-from: testing
 back-by: lane
-back-count: 1
+back-count: 2
 ---
 
 # jaira update hebt vorhandene Ticket-Dateien verlustfrei auf ihren Ref
@@ -51,18 +51,18 @@ back-count: 1
 ## Definition of Done
 
 - [x] Eine Datei, die neuer oder anders ist als ihr Ref, wird zusammengefuehrt; danach steht jede Aenderung aus Datei und Ref auf dem Ref; ein Test je Fall aus dem Kontext
-  proof: core/refsync/lift.go Lift, bring; internal/cli/updatelift_test.go:88 TestUpdateLiftsWhatOnlyTheFileHolds, :194 TestUpdateNamesWhatAWrongBaseWouldTakeAway, :219 TestUpdateTellsAnOldFileFromAnotherBranchs, :253 TestUpdateLeavesACopyOfTheRefAlone, :280 TestUpdateGivesATicketWithoutARefOne, :408 TestUpdateSendsWhatWaitsFirst; core/merge/body_test.go
+  proof: core/refsync/lift.go Lift, bring, lacks; core/refsync/lift_test.go TestLacks; internal/cli/updatelift_test.go:89 TestUpdateLiftsWhatOnlyTheFileHolds, :195 TestUpdateNamesWhatAWrongBaseWouldTakeAway, :221 TestUpdateTellsAnOldFileFromAnotherBranchs, :267 TestUpdateLeavesACopyOfTheRefAlone, :294 TestUpdateGivesATicketWithoutARefOne, :422 TestUpdateSendsWhatWaitsFirst; core/merge/body_test.go
 - [x] Vor jeder Zusammenfuehrung bleibt eine Kopie der Datei, und update nennt ihren Pfad
-  proof: core/refsync/lift.go once: Box.Keep before recordRef; internal/cli/updatelift_test.go:88 compares the copy with the file and finds its path in the output
+  proof: core/refsync/lift.go once: Box.Keep before recordRef; internal/cli/updatelift_test.go:89 compares the copy with the file and finds its path in the output
 - [x] Ein gelandetes oder abgelegtes Ticket kommt durch update nicht zurueck aufs Board; Test
-  proof: internal/cli/updatelift_test.go:300 TestUpdateBringsNoTicketBack, :392 TestUpdateKeepsAFiledTicketInItsLane
+  proof: internal/cli/updatelift_test.go:314 TestUpdateBringsNoTicketBack, :406 TestUpdateKeepsAFiledTicketInItsLane
 - [x] Zweimal update hintereinander aendert beim zweiten Mal nichts; --dry-run zeigt, was passieren wuerde, und schreibt nichts; Test
-  proof: internal/cli/updatelift_test.go:88: for-each-ref equal after --dry-run and after the second update, no further copy
+  proof: internal/cli/updatelift_test.go:89: for-each-ref equal after --dry-run and after the second update, no further copy
 - [x] Kommt im selben Release wie CFN1YW
   proof: the branch stands on feat/cfn1yw (c74c29a69 is an ancestor); both notes lie unreleased in core/release/notes/
 - [ ] go test fuer die beruehrten Pakete gruen, mit -race; Release-Notiz unter core/release/notes/<ID>.md
 - [x] update sieht die Dateien aller Worktrees des Klons, auch auf einem Board im Unterordner; Test
-  proof: internal/cli/updatelift_test.go:442 TestUpdateLiftsTheFilesOfEveryWorktree, for a board at the top and in sub
+  proof: internal/cli/updatelift_test.go:456 TestUpdateLiftsTheFilesOfEveryWorktree, for a board at the top and in sub
 - [x] Nach dem Einmischen von 3VFAH9: jaira restore eines abgelehnten Tickets wartet nicht auf die eigene Sperre (unrejectRef nimmt keine eigene); Test
   proof: core/ticket/store.go unrejectRef; internal/cli/export_test.go:523 TestARestoredRejectionIsOffTheRef, red with the old lock put back
 
@@ -120,3 +120,15 @@ waiting: tests of the fixes (own background run) since 12:54
 waiting: that one test (own background run) since 13:07
 - **2026-12-28 13:10 · alex** — the red test was a fault of the test: 'second' was not on the remote yet, so nothing was reworded; the code put tag and link into the note as it should.
 waiting: internal/cli TestUpdate* second half and core tests (own background runs) since 13:10
+- **2026-12-28 13:15 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 13:16 · alex** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 13:16 · alex** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 13:16 · alex** — waiting: bug hunter, round 2 over the diff since e360d87a9 (own background agent) since 13:16
+- **2026-12-28 13:53 · alex** — bughunt: change: blocker: core/refsync/lift.go:484-508 (lacks) - class: only what a side HAS and the result lacks is noted, so a removal the merge undoes goes without a word; before 86079cfd1 merge.Contested/Conflicts caught it. Places: tags, blocked-by, related (merge.mergeList unions), any unknown list, a field emptied (:495). Examples, base sure: base tags [x, k], file [k], ref [x, k, y]: ref ends with [k, x, y], no note. The other way round, ref [k] and file [x, k, y]: x is back on the ref, no note - with blocked-by a ticket is blocked again. file goal "" against ref goal "refgoal", and links [a] against [a, b, c] with base [a, b]: update reports nothing at all; ran: scratch test through secondWriter + update, each case looked up on the ref
+- **2026-12-28 13:53 · alex** — bughunt: change: blocker: core/refsync/lift.go:498-508 (lacks) - class: lists are compared by Doc.List, which gives one token per item, so items that are maps look equal whatever they hold; example: hand-written key links: base [{url: a}], ref [{url: refval}], file [{url: fileval}]: the ref keeps refval, fileval is nowhere, and update reports nothing for the file, so it does not even name a copy. Same line, smaller: a comment behind a list (tags: [x] # why x) is dropped silently, the comment scan at :405 sees whole-line comments only; before 86079cfd1 the map case was in merge.Conflicts and noted; ran: scratch test with secondWriter + update, both cases
+- **2026-12-28 13:53 · alex** — bughunt: change: blocker: core/gitref/gitref.go:1252-1291 (Forerun), used in core/refsync/lift.go:218-223 - class: a commit with a ref state that stands on the file is taken as proof that its writer had the file, but since CFN1YW jaira export and the pre-commit hook write the ref over the file without reading it, so a merge commit proves nothing; example: ticket without a ref, own line committed on branch "own" in a second worktree, another line on main; jaira note on main makes the ref; main merges "own" and the ticket file of the merge commit comes from jaira export: update then says nothing about the file in "own", and its line "written on the other branch" is not on the ref; without that merge commit the same setup is merged correctly; ran: scratch test, git merge -s ours --no-commit (standing in for a settled conflict) + jaira export + commit + update
+- **2026-12-28 13:53 · alex** — hunt report: 3 findings, all change, all blockers, as notes on MRBFRQ | read whole: none, no new file; read as a diff since e360d87a9: core/gitref/gitref.go, core/merge/body.go, body_test.go, core/refsync/lift.go, internal/cli/updatelift_test.go, AGENTS.md, CLAUDE.md, with core/merge/merge.go and internal/cli/export.go beside them | not checked: Windows, -race, Forerun through a real conflict with the pre-commit hook (only through jaira export by hand). AGENTS.md and CLAUDE.md are changed and not committed: an installed jaira 0.8.1 wrote its old section over the one of CFN1YW; committing them would take that text back. The hunter had seen the ticket text (jaira show ran before the skill was read), so this hunt was not blind to the story
+- **2026-12-28 13:53 · alex** — bughunt: done at 86079cfd1 - 3 findings (3 change, 0 pre-existing) in 5 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: AGENTS.md CLAUDE.md README.md core/gitref/gitref.go core/gitref/local.go core/merge/body.go core/merge/body_test.go core/refsync/lift.go core/refsync/lift_test.go core/refsync/local.go core/refsync/refsync.go core/release/notes/MRBFRQ.md docs/COMMANDS.md internal/cli/update.go internal/cli/updatelift.go internal/cli/updatelift_test.go
+- **2026-12-28 13:54 · alex** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-28 13:55 · alex** — Forerun is gone: a later commit on top of a file proves nothing since jaira export writes the ref into any commit. A committed file without an ancestor is merged like any other; on this repository (20 checkouts) that adds no merge at all. The note now takes every field a side had changed and the result does not say, removals and hand-written lists of maps included.
+waiting: internal/cli TestUpdate* (own background run) since 13:55

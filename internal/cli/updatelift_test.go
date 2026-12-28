@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -215,8 +216,15 @@ func TestUpdateNamesWhatAWrongBaseWouldTakeAway(t *testing.T) {
 	wantAll(t, "the ref", refState(t, clone, id), "urgent", "related: ["+id, "second, reworded", "a line of hers", "one goal")
 }
 
-// A committed file may be an old state of the ticket or one of a branch of its own.
+// A committed file may be an old state of the ticket or one of a branch of its own. That
+// the branch was merged says nothing: 'jaira export' writes the ref into the merge.
 func TestUpdateTellsAnOldFileFromAnotherBranchs(t *testing.T) {
+	for _, mergedBefore := range []bool{false, true} {
+		t.Run(fmt.Sprintf("merged %v", mergedBefore), func(t *testing.T) { oldAndOwn(t, mergedBefore) })
+	}
+}
+
+func oldAndOwn(t *testing.T, mergedBefore bool) {
 	clone, _, _, file := liftBoard(t)
 	path, id := strange(t, clone, file)
 	commit := func(dir string) {
@@ -239,8 +247,14 @@ func TestUpdateTellsAnOldFileFromAnotherBranchs(t *testing.T) {
 	commit(trees["own"])
 	edit(t, path, at(-time.Hour, "written here"))
 	commit(clone)
+	if mergedBefore {
+		mustCLI(t, clone, "note", id, "makes the ref")
+		gitRun(t, clone, "merge", "--quiet", "--no-commit", "-s", "ours", "own")
+		mustCLI(t, clone, "export", id)
+		gitRun(t, clone, "commit", "--quiet", "-m", "merge own")
+	}
 	out := update(t, clone)
-	wantAll(t, "update", out, "Put "+ticket.Handle(id)+" on a ref", "Merged into "+ticket.Handle(id))
+	wantAll(t, "update", out, "Merged into "+ticket.Handle(id))
 	if n := strings.Count(out, "Merged into"); n != 1 {
 		t.Errorf("%d files were merged:\n%s", n, out)
 	}

@@ -1246,50 +1246,6 @@ func (r *Repo) AtHead(path string) []byte {
 	return []byte(out)
 }
 
-// Forerun reports whether the ticket file at path, as committed here, came before a
-// state of the ref at tip in git's history: a commit with that state stands on one
-// with the file. Then whoever wrote the state had the file.
-func (r *Repo) Forerun(id, path, tip string) (bool, error) {
-	blob, err := r.value("rev-parse", "HEAD:./"+path)
-	if err != nil {
-		return false, err
-	}
-	objects, err := r.value("rev-list", "--objects", tip)
-	if err != nil {
-		return false, err
-	}
-	states := map[string]bool{}
-	for l := range strings.Lines(objects) {
-		states[strings.Fields(l)[0]] = true
-	}
-	log, err := r.value("log", "--format=%H", "--raw", "-m", "--no-abbrev", "--no-renames", "--branches", "--remotes", "HEAD",
-		"--", ".jaira/tickets/"+id+"*")
-	if err != nil {
-		return false, err
-	}
-	var commit string
-	var with, after []string
-	for l := range strings.Lines(log) {
-		switch f := strings.Fields(l); {
-		case len(f) == 1:
-			commit = f[0]
-		case len(f) > 4 && f[3] == blob:
-			with = append(with, commit)
-		case len(f) > 4 && states[f[3]]:
-			after = append(after, "^"+commit)
-		}
-	}
-	if len(after) == 0 {
-		return false, nil
-	}
-	for _, c := range with {
-		if left, err := r.value(append([]string{"rev-list", "-1", c}, after...)...); err != nil || left == "" {
-			return err == nil, err
-		}
-	}
-	return false, nil
-}
-
 // fetchTries bounds how often a fetch that met another one is redone.
 const fetchTries = 5
 

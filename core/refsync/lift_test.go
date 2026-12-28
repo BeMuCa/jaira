@@ -25,3 +25,38 @@ func TestApart(t *testing.T) {
 		}
 	}
 }
+
+// Every change of a side that the merge does not say is found, and no other one.
+func TestLacks(t *testing.T) {
+	doc := func(entry string) *ticket.Doc {
+		d, err := ticket.ParseDoc([]byte("---\nid: X\n" + entry + "---\n\n"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return d
+	}
+	for _, c := range []struct {
+		name, base, side, merged string
+		sure, want               bool
+	}{
+		{"unchanged", "k: a\n", "k: a\n", "k: b\n", true, false},
+		{"unchanged, base not sure", "k: a\n", "k: a\n", "k: b\n", false, true},
+		{"it stands", "k: a\n", "k: b\n", "k: b\n", true, false},
+		{"another value", "k: a\n", "k: b\n", "k: c\n", true, true},
+		{"emptied", "k: a\n", "k: \"\"\n", "k: c\n", true, true},
+		{"taken out", "k: a\n", "", "k: c\n", true, true},
+		{"never had one", "k: \"\"\n", "", "k: c\n", false, false},
+		{"another item", "k: [a]\n", "k: [a, b]\n", "k: [a, b, c]\n", true, false},
+		{"an item gone", "k: [a]\n", "k: [a, b]\n", "k: [a, c]\n", true, true},
+		{"an item is back", "k: [a, b]\n", "k: [b]\n", "k: [a, b, c]\n", true, true},
+		{"all items are back", "k: [a]\n", "k: []\n", "k: [a, c]\n", true, true},
+		{"items over lines", "k: [a]\n", "k:\n  - a\n  - b\n", "k: [b, a, c]\n", true, false},
+		{"maps", "k:\n  - {u: a}\n", "k:\n  - {u: b}\n", "k:\n  - {u: c}\n", true, true},
+		{"maps over lines", "k:\n  - u: a\n", "k:\n  - u: b\n", "k:\n  - u: c\n", true, true},
+		{"a comment", "k: [a]\n", "k: [a] # why\n", "k: [a, c]\n", true, true},
+	} {
+		if got := lacks("k", doc(c.side), doc(c.merged), doc(c.base), c.sure); got != c.want {
+			t.Errorf("%s: got %v", c.name, got)
+		}
+	}
+}
