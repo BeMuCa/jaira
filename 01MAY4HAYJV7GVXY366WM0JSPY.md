@@ -20,15 +20,15 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T10:53:28Z
-updated-at: 2026-12-28T14:06:00Z
+updated-at: 2026-12-28T14:06:03Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
 claimed-by: H96YNB-1039510
 claimed-at: 2026-12-28T13:21:17Z
-outcome-what: "bench/ holds the board benchmark: start project, sets TINY, SD and SD2, hidden checks, references, arms A0 and B1 to B6, harness, results, and README, GRADING and RESULTS in English. Program paths come from harness/env.sh. Stopped, hanging and cut-off runs give no wrong numbers. docs/LANE-EVAL.md says how the two relate."
+outcome-what: "bench/ holds the board benchmark: start project, sets TINY, SD and SD2, hidden checks, references, arms A0 and B1 to B6, harness, results, and README, GRADING and RESULTS in English. Program paths come from harness/env.sh. Stopped, hanging and cut-off runs give no wrong numbers, and a run that gave up is marked. docs/LANE-EVAL.md says how the two relate."
 outcome-why: "The benchmark lay on one computer without a remote, so no colleague could run or compare a board."
-outcome-resolves: "DoD 1 to 6, each with its proof; checked from a fresh clone. The 21 findings of two hunts are closed. Checked: concurrency (two queues, a step left behind), error paths (stop, kill, hang, output gone, missing programs), unusual input (queue lines, names with spaces, links), permissions (what the login folder exposes)."
+outcome-resolves: "DoD 1 to 6, each with its proof; checked from a fresh clone. The findings of three hunts and the eight fix-now edges of the review are closed. Checked: concurrency (two queues, a step left behind), error paths (stop, kill, hang, output gone, missing programs, failing test in the seed), unusual input (queue lines, arm.env, agent-limit, names with spaces, links), permissions (what the login folder and /run expose)."
 executed-by: opus-5-6 medium
 review-summary: "Adds the folder bench/, a Go module of its own that the build and tests of jaira never see. It holds a finished Go program (toolshed) as start project, the task sets TINY, SD and SD2, hidden checks, reference solutions, the arms A0 (one agent without a board) and B1 to B6 (boards), and the scripts around them. A queue script prepares a fresh copy, runs the agents in a sandbox made of Linux namespaces, collects code, tokens, cost and time, runs the hidden checks in a second sandbox without network, and starts blind judges. README explains it from the clone to the graded comparison, GRADING holds the points and the rule for 'better than the baseline', RESULTS is generated from the small files in results/. Outside bench/: a paragraph in docs/LANE-EVAL.md, line endings in .gitattributes, and the wintrap scan passes by folders with their own go.mod. Checked in a fresh clone: seed-cache works, the reference passes 15 of 15 and 234 of 234, report.py writes RESULTS.md byte for byte again, the queue runs a TINY job to a result with a stand-in for claude. No real model was run in this review; the paid TINY run of the ticket was made before the last two fix commits, which changed the sandbox."
 review-gaps: |-
