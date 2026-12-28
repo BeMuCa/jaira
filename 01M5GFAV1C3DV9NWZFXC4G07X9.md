@@ -1,7 +1,7 @@
 ---
 id: 01M5GFAV1C3DV9NWZFXC4G07X9
 title: "Boards wie Lanes behandeln: von Hand anlegen, Lanes waehlen, beschreiben, teilen und global speichern"
-status: in-progress
+status: critique
 ready: true
 creator: berkc
 assignee: berkc
@@ -90,3 +90,4 @@ executed-by: opus-5-6
 - **2026-10-30 02:29 · berkc** — review (fresh context): approve, no blockers. go build/vet/test ./... green; manual CLI run of boards create --lanes, types, publish/shared/adopt in a scratch repo with JAIRA_HOME matched the docs. Notes in review-gaps (CLI exit 1 when catalogue save fails after the board was written; unknown_lane code covers non-lane errors; adoptable catalogue type named default; no reorder in TUI form; PR must land after Y2C9QN).
 - **2026-10-30 21:39 · berkc** — berkc 30.10.2026: Die Taste B auf der Lane-Seite ist nicht gewuenscht - Boards bekommen eine eigene Settings-Seite unter 'Lanes' (Ticket 1Z6MRY). CLI-Teil (boards create mit Katalog, publish/shared/adopt) bleibt wie gebaut; der B-Form-Teil wird von 1Z6MRY ersetzt.
 - **2026-12-28 02:23 · Berk** — Merged origin/master (745dbba29), sent back to in-progress. Y2C9QN is on master with identical code; its ticket file and release note were dropped from this branch. Everything else of this ticket is still missing on master and stays. New on master since the old review: a board has a file new-tickets (ZTP6AP: which lanes take new tickets). SaveBoard, publish, adopt and create --type write only lanes, order and description, so a shared board silently loses that rule. Fixing that here.
+- **2026-12-28 02:25 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
