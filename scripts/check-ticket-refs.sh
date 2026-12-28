@@ -68,5 +68,6 @@ if [ "$bad" = 1 ]; then
 	echo "Nobody edits a ticket file: 'jaira set', 'note' and 'dod' write the ticket, and the"
 	echo "file is a copy. Run 'jaira export <id>' on this branch and commit the file it stages"
 	echo "together with code; for one in the logbook or the archive, take the edit back."
+	echo "Committed without a network? Any jaira command in that clone sends the ticket; run this again."
 	exit 1
 fi

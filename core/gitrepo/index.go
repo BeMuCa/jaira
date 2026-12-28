@@ -19,6 +19,12 @@ func (r *Repo) StagesOutside(path string) bool {
 	return len(r.names("diff", "--cached", "--name-only", "--no-renames", "-z", "--", ":(top)", ":(exclude)"+path)) > 0
 }
 
+// Merging reports whether the next commit is a merge that waits to be committed.
+func (r *Repo) Merging() bool {
+	_, err := r.run("rev-parse", "--quiet", "--verify", "MERGE_HEAD")
+	return err == nil
+}
+
 // InHead lists the files under path, relative to Dir, that the last commit added
 // or changed.
 func (r *Repo) InHead(path string) []string {

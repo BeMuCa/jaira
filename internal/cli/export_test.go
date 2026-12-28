@@ -189,6 +189,47 @@ func TestTheHookTakesAStagedTicketAndLeavesAFiledOne(t *testing.T) {
 	}
 }
 
+// Committing a merge by hand stages the files the other side brings. Those tickets
+// are not this branch's.
+func TestAMergeLeavesTheTicketsItBringsAlone(t *testing.T) {
+	hookBin(t)
+	clone, h, id := exportBoard(t)
+	mustCLI(t, clone, "claim", h)
+	code(t, clone, "a.go", "ours")
+	gitRun(t, clone, "add", "a.go")
+	gitRun(t, clone, "commit", "--quiet", "-m", "ours")
+	gitRun(t, clone, "checkout", "--quiet", "-b", "theirs", "HEAD~1")
+	mustCLI(t, clone, "create", "their ticket")
+	ids, err := (&gitref.Repo{Dir: clone}).List()
+	if err != nil || len(ids) != 2 {
+		t.Fatalf("%v %v", ids, err)
+	}
+	other := ids[0]
+	if other == id {
+		other = ids[1]
+	}
+	mustCLI(t, clone, "export", ticket.Handle(other))
+	code(t, clone, "a.go", "theirs")
+	gitRun(t, clone, "add", "a.go")
+	gitRun(t, clone, "commit", "--quiet", "-m", "theirs")
+	mustCLI(t, clone, "note", ticket.Handle(other), "written after their commit")
+
+	gitRun(t, clone, "checkout", "--quiet", "feat/"+strings.ToLower(h))
+	merge := exec.Command("git", "-C", clone, "merge", "theirs")
+	if out, err := merge.CombinedOutput(); err == nil {
+		t.Fatalf("no conflict:\n%s", out)
+	}
+	code(t, clone, "a.go", "both")
+	gitRun(t, clone, "add", "a.go")
+	gitRun(t, clone, "commit", "--quiet", "-m", "merge")
+	if d := gitOut(t, clone, "diff", "theirs", "HEAD", "--", ".jaira/tickets/*"+other+"*"); d != "" {
+		t.Errorf("the merge changed a ticket that is not the branch's:\n%s", d)
+	}
+	if st := gitOut(t, clone, "status", "--porcelain"); st != "" {
+		t.Errorf("git status after the merge:\n%s", st)
+	}
+}
+
 func TestTheHookNeverStopsACommit(t *testing.T) {
 	bin := hookBin(t)
 	for name, spoil := range map[string]func(t *testing.T, clone, id string){
@@ -249,7 +290,7 @@ func TestAForeignHookIsLeftAlone(t *testing.T) {
 			}
 			code(t, filepath.Dir(hook), "pre-commit", theirs)
 			out, err := runCLI(t, clone, "claim", h)
-			if err != nil || !strings.Contains(out, "jaira export --hook pre-commit") {
+			if err != nil || !strings.Contains(out, "jaira export --hook pre-commit || true") {
 				t.Errorf("claim does not name the line to add (%v):\n%s", err, out)
 			}
 			if b, _ := os.ReadFile(hook); string(b) != theirs {

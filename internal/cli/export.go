@@ -99,15 +99,20 @@ and stderr says where.`,
 }
 
 // ticketsOfCommit is the tickets the next commit here carries: the one the branch
-// is named after, and those whose file is staged. One filed away here is left out,
-// its file is the one in the logbook.
+// is named after, and those whose file is staged - but in a merge, which stages the
+// files of other people's tickets. One filed away here is left out, its file is
+// the one in the logbook.
 func ticketsOfCommit(s *ticket.Store) []string {
 	var ids []string
 	if id, _ := gitrepo.BranchTicket(s); id != "" {
 		ids = append(ids, id)
 	}
 	repo := &gitrepo.Repo{Dir: s.Root}
-	for _, f := range repo.Staged(ticketsRel) {
+	var staged []string
+	if !repo.Merging() {
+		staged = repo.Staged(ticketsRel)
+	}
+	for _, f := range staged {
 		if id := ticket.IDFromFilename(filepath.Base(f)); id != "" && !slices.Contains(ids, id) {
 			ids = append(ids, id)
 		}
@@ -244,6 +249,10 @@ func ensureCommitHooks(s *ticket.Store, errw io.Writer) {
 	if err != nil {
 		return
 	}
+	at := ""
+	if rel != "." {
+		at = "-C " + shQuote("./"+filepath.ToSlash(rel)) + " "
+	}
 	var installed []string
 	for _, hook := range []string{hookPreCommit, hookPostCommit} {
 		path, want := filepath.Join(dir, hook), hookScript(hook, exe, rel)
@@ -254,7 +263,7 @@ func ensureCommitHooks(s *ticket.Store, errw io.Writer) {
 			continue // called from a hook of their own
 		case !own || lerr == nil && !strings.Contains(string(have), hookMark):
 			fmt.Fprintf(errw, "jaira: this clone's %s hook is not jaira's, so commits do not carry the ticket file by themselves\n"+
-				"  add this line to %s: jaira export --hook %s\n", hook, path, hook)
+				"  add this line to %s: jaira %sexport --hook %s || true\n", hook, path, at, hook)
 			continue
 		case err == nil && string(have) == want:
 			continue
