@@ -1,7 +1,7 @@
 ---
 id: 01MAWXY73RWAJD8WH1M33RYR2E
 title: "jaira web: Notifications und Chat wie im Terminal, mit den Fragen aus dem Cockpit"
-status: critique
+status: done
 ready: true
 creator: alex
 assignee: alex
@@ -22,9 +22,16 @@ related:
   - 01M8MATJVWTNTWS8075FVX6N7V
   - 01MAS4JM1N0HVYHB4WJKSA3BER
   - 01M6H737KDSDZK78K4KRPB664F
-commits: []
+commits:
+  - b07d909c83cb75e8010ff4c3eae948b9ab93bb56
+  - a1abbfcf6eca6438775e9e1099de38b02a3614fd
+  - f5e3ec87f2e612e8f2facef471d623e26694eb75
+  - 3ddc731a1867b802ea44fa9d34a94e58d17a8d55
+  - ff48eba1116f65d17d33fe9af76454b4dfe23377
+  - f990c519807555a25809baf5565fb5af86a97314
+  - 1415060e6c033dfe0d7de15a921f942d768fbd05
 created-at: 2026-12-27T23:38:56Z
-updated-at: 2026-12-28T03:40:40Z
+updated-at: 2026-12-28T04:02:08Z
 updated-by: alex
 claimed-by: NVV6MG-402257
 claimed-at: 2026-12-28T03:29:28Z
@@ -32,26 +39,27 @@ executed-by: opus-5-6 medium
 outcome-what: "'jaira web' has a page Messages (/messages) with the tabs Notifications and Chat and the unread number in the bar. Notifications are Comms' own list (inbox.Look, now shared by both) with the cockpit's open questions on top; Chat sends through inbox.Box.Send like 'jaira msg'. Through --allow-host only an unlocked device reads or writes, signed; on Linux 127.0.0.1 answers only the same user. Drafts stay in the browser per person."
 outcome-why: "Notifications, questions and chat could be seen only in the terminal, not on a phone or in the browser."
 outcome-resolves: "One reads the same notifications as in the terminal and writes with the people of the project, on a phone and in the browser."
-review-summary: "Full review of all five commits. 'jaira web' gets a page /messages with two tabs and an unread number in the bar. Notifications: the list Comms builds was moved out of the terminal board into core/inbox/look.go and both now call it, so entries and order are the same; the open questions of the cockpit stand before them. An entry opens its ticket or conversation or unfolds, and the check mark acknowledges it as x does in Comms. Chat: people with their unread number, the conversation, and a send that goes through the same Box.Send as 'jaira msg'; without a key the page says what the other person has to do. Drafts are stored in the browser per project and person. @ticket and @milestone become buttons, all other text stays plain text. Through --allow-host only the number is given out unsigned; reading is a signed look, sending and marking are signed changes that count once. On Linux 127.0.0.1 answers messages only to the user jaira web runs as, or root. Opening the page publishes this computer's message key, not while the page still asks for the name. Checked here: go tests of core/web, core/inbox, wintrap, the shipped-files test, the web and message tests of internal/cli and the comms tests of internal/tui, 185 page tests, and a fresh build of the page equals the committed dist."
+review-summary: "Full review at f990c5198 (the last round changes locking, so no delta review); its one finding, a data race while sending beside a rename, is closed. What shipped: 'jaira web' has a page /messages with two tabs. Notifications lists what key i in 'jaira board' lists, in the same order, because both now read it through one function (core/inbox/look.go), and puts the open questions of the cockpit on top. An entry opens its ticket or conversation, a question unfolds; a check mark takes it off the list in both places. Chat lists the people with their unread messages and the conversation; sending uses the same code as 'jaira msg', and where somebody has no key the page says what they have to do. An unsent text is kept in the browser under the person it is for. Tickets and milestones named with @ are buttons, and text is never put in as HTML. Message and question texts go only to the own user on this computer (checked on Linux) and, through --allow-host, only to a signed request of an unlocked device; writes are signed there too. The bar shows the unread number everywhere. Opening the page publishes this computer's message key, but not while jaira still asks for the person's name."
 round: 5
 back-from: review
 back-by: lane
 back-count: 1
 review-gaps: |-
-  note: edge: fix-now: internal/cli/web_messages.go:272-273 - class: SendMessage reads the shared syncer without a lock while actAsNow (web_source.go:78) writes Repo.AuthorName. gitrepo.WorkingOn(w.s) goes there through the store, and box.Send through the Fetched hook (refsync.go:193). Reproduced for WorkingOn with go test -race; no wrong result seen. Fix: hold w.mu around WorkingOn and w.pushing around box.Send, and a test that sends beside a rename like TestMessagesAreReadBesideARename
   note: limit: definition of done 6 - the phone was an emulated one (Chromium 390x844 with a virtual passkey); no real phone has opened the page yet, so step 5 of the check is worth doing
   note: limit: a proxy that rewrites Host to 127.0.0.1, adds no forwarding header and runs as the same user or as root counts as this computer and gets the texts; the documented tailscale serve is not such a one, and web.go already judges a proxy by these headers
   note: elsewhere: B02A0Y - Box.Send and publishKey check the name before the fetch, so a key can land on the line of another person of the same name; older than this ticket and the same for jaira msg
-test-verdict: "pass: affected tests green (RC=0) at ff48eba11: all web tests of internal/cli, core/web and core/inbox with -race, Comms and chat tests of internal/tui, 185 page tests, committed build matches; whole suite: not run yet. DoD 1-5 and 7 verified in the tree; DoD 6 in Chromium at computer and phone size with a virtual passkey, not on a physical phone. Function on a scratch board: send arrives, no key/unknown/remote gone refused with 409 and nothing kept as sent, four parallel sends each arrive once"
-hunt-verdict: "pass: bughunt done at ff48eba11, third hunt; no blocker of this change, 1 change left as a note (race on a rename, no wrong result), 1 filed as B02A0Y because 'jaira msg' does the same in older code; the 6 findings of the first two hunts are fixed"
-review-verdict: "accept: no blocker, the diff meets the definition of done; one small fix-now edge (a data race while sending beside a rename) goes back once"
-review-round: 4
+  note: elsewhere: upstream/master moved on (b2195ca9f) - merging it conflicts only in the built page, core/web/ui/dist; build it anew after the merge instead of choosing a side
+test-verdict: "pass: at f990c5198 all web tests of internal/cli green with -race (RC=0); the new test that sends beside a rename is red on the code before the fix (DATA RACE 2 of 2) and green after. Unchanged since ff48eba11 and green there: core/web and core/inbox with -race, Comms and chat tests of internal/tui, 185 page tests, committed build. Whole suite: not run yet. DoD 6 in Chromium at computer and phone size with a virtual passkey, not on a physical phone"
+hunt-verdict: "pass: bughunt done at f990c5198, fourth hunt, 0 findings; the fix-now of the review is closed; B02A0Y holds the older defect"
+review-verdict: "accept: no blocker and no open edge; the diff meets the definition of done, with the phone only emulated so far. Run and green: core/web, core/inbox, internal/wintrap, the core/role version test, the message and web tests of internal/cli with -race, the Comms tests of internal/tui, 185 page tests; a fresh build of the page equals the committed one"
+review-round: 5
 review-verdict-gaps: |-
-  note: edge: fix-now: internal/cli/web_messages.go:272-273 - class: SendMessage reads the shared syncer without a lock while actAsNow (web_source.go:78) writes Repo.AuthorName. gitrepo.WorkingOn(w.s) goes there through the store, and box.Send through the Fetched hook (refsync.go:193). Reproduced for WorkingOn with go test -race; no wrong result seen. Fix: hold w.mu around WorkingOn and w.pushing around box.Send, and a test that sends beside a rename like TestMessagesAreReadBesideARename
   note: limit: definition of done 6 - the phone was an emulated one (Chromium 390x844 with a virtual passkey); no real phone has opened the page yet, so step 5 of the check is worth doing
   note: limit: a proxy that rewrites Host to 127.0.0.1, adds no forwarding header and runs as the same user or as root counts as this computer and gets the texts; the documented tailscale serve is not such a one, and web.go already judges a proxy by these headers
   note: elsewhere: B02A0Y - Box.Send and publishKey check the name before the fetch, so a key can land on the line of another person of the same name; older than this ticket and the same for jaira msg
-review-check: "1. cd ~/projects/.worktrees/jaira-3ryr2e && go run ./cmd/jaira web  2. click Messages in the bar: the tab Notifications lists the same entries in the same order as key i in 'jaira board', with open cockpit questions on top  3. click an entry about a ticket: the ticket opens; then press its check mark: it leaves the list here and in 'jaira board'  4. open Chat, choose a person, type a text and reload: the text is still there, and another person's field is empty  5. open the page on your phone through --allow-host (docs/PHONE.md): while locked only the number in the bar shows, after Unlock the messages appear  6. send a message with @ and a ticket handle to somebody with a key: it appears in the conversation and the handle opens the ticket"
+  note: elsewhere: upstream/master moved on (b2195ca9f) - merging it conflicts only in the built page, core/web/ui/dist; build it anew after the merge instead of choosing a side
+review-check: "1. cd ~/projects/.worktrees/jaira-3ryr2e && go run ./cmd/jaira web  2. click Messages in the bar: the tab Notifications lists the same entries in the same order as key i in 'jaira board', with open cockpit questions on top  3. click an entry about a ticket: the ticket opens; close it and press the entry's check mark: it leaves the list here and in 'jaira board'  4. open Chat, choose a person, type a text and reload: the text is still there, and another person's field is empty  5. open the page on your phone through --allow-host (docs/PHONE.md): while locked only the number in the bar shows, after Unlock the messages appear  6. send a message with @ and a ticket handle to somebody with a key: it appears in the conversation and the handle opens the ticket"
+given-back: 0 before round 5
 ---
 
 # jaira web: Notifications und Chat wie im Terminal, mit den Fragen aus dem Cockpit
@@ -133,3 +141,16 @@ review-check: "1. cd ~/projects/.worktrees/jaira-3ryr2e && go run ./cmd/jaira we
 - **2026-12-28 03:37 · alex** — worked: review on opus-5-6 medium (by jaira move)
 - **2026-12-28 03:38 · alex** — waiting: go test -race of the message tests over the fix-now since 03:38
 - **2026-12-28 03:40 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 03:40 · alex** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 03:40 · alex** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 03:41 · alex** — waiting: fourth bug hunt (subagent, since ff48eba11), the message tests of internal/cli, and the race test against the old code to see it turn red, since 03:41
+- **2026-12-28 03:45 · alex** — hunt report: 0 findings | read as a diff since ff48eba11: internal/cli/web_messages.go, internal/cli/web_messages_test.go, with the locks they share (web_source.go, web_write.go, inbox.Box.Send, the fetch hook ReadJournal); nothing read whole, no new file; ran: go test -race -count=5 -run 'TestMessages|TestAMessage|TestThePagePublishes|TestTheProxyGets' ./internal/cli/ (exit 0) | not tried: a remote that hangs during a send while a rename arrives - by reading, actAsNow then waits for pushing with mu held, as it already does for every other push; and the hunter saw the start of the ticket text (goal, context, first criteria) through a jaira show run before the role was loaded
+- **2026-12-28 03:45 · alex** — bughunt: done at f990c5198 - 0 findings (0 change, 0 pre-existing) in 1 module, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/inbox/derive.go core/inbox/inbox.go core/inbox/inbox_test.go core/inbox/look.go core/release/notes/3RYR2E.md core/web/hub.go core/web/hub_test.go core/web/messages.go core/web/messages_test.go core/web/peer.go core/web/phone.go core/web/ui/dist/assets/index-4H8I5SWj.js core/web/ui/dist/assets/index-B_nFzAMj.css core/web/ui/dist/assets/index-CyFApHkQ.css core/web/ui/dist/assets/index-Dl-FVyQf.js core/web/ui/dist/assets/index-DrqEh5Wr.js core/web/ui/dist/index.html core/web/ui/src/app/App.svelte core/web/ui/src/entities/message/api/messages.ts core/web/ui/src/entities/message/index.ts core/web/ui/src/entities/message/model/types.ts core/web/ui/src/entities/phone/api/change.ts core/web/ui/src/entities/phone/index.ts core/web/ui/src/entities/phone/model/writer.svelte.ts core/web/ui/src/entities/phone/ui/UnlockButton.svelte core/web/ui/src/features/write-ticket/api/write.ts core/web/ui/src/features/write-ticket/ui/AssigneeSelect.svelte core/web/ui/src/features/write-ticket/ui/NewTicketForm.svelte core/web/ui/src/pages/messages/index.ts core/web/ui/src/pages/messages/model/draft.ts core/web/ui/src/pages/messages/model/messages.test.ts core/web/ui/src/pages/messages/model/place.ts core/web/ui/src/pages/messages/model/text.ts core/web/ui/src/pages/messages/ui/ChatView.svelte core/web/ui/src/pages/messages/ui/MessagesPage.svelte core/web/ui/src/pages/messages/ui/MilestoneView.svelte core/web/ui/src/pages/messages/ui/NoticeList.svelte core/web/ui/src/widgets/frame/model/pages.test.ts core/web/ui/src/widgets/frame/model/pages.ts core/web/ui/src/widgets/frame/ui/Frame.svelte core/web/web.go core/web/web_test.go docs/COMMANDS.md docs/PHONE.md internal/cli/web.go internal/cli/web_messages.go internal/cli/web_messages_test.go internal/cli/web_source.go internal/cli/web_summary.go internal/tui/inbox.go internal/tui/model.go
+- **2026-12-28 03:45 · alex** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-28 03:45 · alex** — waiting: second review (fresh agent, run-lane.sh) since 03:45
+- **2026-12-28 03:53 · alex** — review: done at f990c5198
+- **2026-12-28 03:53 · alex** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-28 03:55 · alex** — report: 'jaira web' has the page Messages with Notifications and Chat, signed through --allow-host, drafts per person, unread number in the bar | signoff, context 324k of 1000k, cache warm 60 min after the last answer | open: a person tries it on a real phone (review-check step 5); whole suite: not run yet; merging master conflicts only in core/web/ui/dist, build it anew; B02A0Y holds the older key defect; pushed to origin feat/3ryr2e, no pull request
+- **2026-12-28 03:56 · alex** — acceptance page: https://claude.ai/artifact/13B8AsQpizVJnHxWu7QwTQ (8 steps for a person, 4 machine checks)
+- **2026-12-28 04:01 · alex** — decision (teamlead 2026-12-28): angenommen; Hunt deckt f990c5198, danach nur der Merge mit master und J1ZPNG (Konflikt allein in core/web/ui/dist, neu gebaut). Kommt nach dem Schnitt von 0.8.2 nach master. Ein echtes Handy hat die Seite noch nicht geoeffnet: Alex probiert Schritt 5 der Abnahmeseite.
+- **2026-12-28 04:01 · alex** — Accepted from signoff: Alex 2026-12-26 im Chat: 'можешь все принять и сделать следующий релиз'. Vom Teamlead ausgefuehrt, mit --force.
