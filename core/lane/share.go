@@ -205,8 +205,15 @@ func Shared(root string) (lanes []SharedLane, warnings []string, err error) {
 	}
 	var matches []string
 	for _, person := range people {
+		dir := filepath.Join(sharedDir, person.Name())
 		// An entry that is no folder has nothing to list; a linked one does.
-		files, _ := laneFilePaths(filepath.Join(sharedDir, person.Name()))
+		if fi, err := os.Stat(dir); err == nil && !fi.IsDir() {
+			continue
+		}
+		files, err := laneFilePaths(dir)
+		if err != nil {
+			warnings = append(warnings, fmt.Sprintf("could not read the shared lanes: %v", err))
+		}
 		matches = append(matches, files...)
 	}
 	sort.Strings(matches)

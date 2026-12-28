@@ -44,9 +44,11 @@ repair those first, or pass --force and accept the board it leaves.`,
 			}
 			handle := ticket.Handle(t.ID)
 
-			if refs, err := s.ReferencesTo(t.ID); err != nil {
-				return err
-			} else if len(refs) > 0 && !force {
+			unreferenced := func() error {
+				refs, err := s.ReferencesTo(t.ID)
+				if err != nil || len(refs) == 0 {
+					return err
+				}
 				return &codedError{
 					code:   ExitValidation,
 					reason: "referenced",
@@ -57,6 +59,9 @@ repair those first, or pass --force and accept the board it leaves.`,
 
 			var still []func(*ticket.Ticket) error
 			if !force {
+				if err := unreferenced(); err != nil {
+					return err
+				}
 				// Confirmed for the ticket as it is now, not for what somebody
 				// writes while the handle is typed.
 				still = append(still, ticket.Unchanged(t))
@@ -71,6 +76,10 @@ repair those first, or pass --force and accept the board it leaves.`,
 						reason:  "not_confirmed",
 						message: fmt.Sprintf("that is not %s; nothing was deleted", handle),
 					}
+				}
+				// Again: somebody may have linked to it while the handle was typed.
+				if err := unreferenced(); err != nil {
+					return err
 				}
 			}
 

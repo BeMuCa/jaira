@@ -117,6 +117,25 @@ func TestDeleteRefusesATicketOthersPointAt(t *testing.T) {
 	}
 }
 
+// A link written while the handle is typed counts as well.
+func TestDeleteRefusesALinkWrittenWhileTheHandleIsTyped(t *testing.T) {
+	m := newTestModel(t, 150, 32)
+	tk := openFirstTicket(t, m)
+	m.Update(tea.KeyPressMsg{Code: 'X', Text: "X"})
+	if m.mode != modeDelete {
+		t.Fatalf("X opened mode %v, want modeDelete", m.mode)
+	}
+	other := addTicket(t, m, "Follow-up", "backlog", time.Now().Add(time.Hour), map[string]string{ticket.FieldFollows: tk.ID}, nil)
+	typeInto(m, ticket.Handle(tk.ID))
+	m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+	if m.mode != modeMessage || !m.isErr || !strings.Contains(m.message, ticket.Handle(other)) {
+		t.Errorf("mode %v, message %q; want a refusal naming %s", m.mode, m.message, ticket.Handle(other))
+	}
+	if _, err := m.store.Load(tk.ID); err != nil {
+		t.Errorf("the ticket is gone: %v", err)
+	}
+}
+
 // esc leaves everything alone, and x must still mean archive.
 func TestDeleteCanBeCancelledAndXStillArchives(t *testing.T) {
 	m := newTestModel(t, 150, 32)

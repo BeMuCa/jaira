@@ -4,5 +4,5 @@
 - Expect `X` on the board to refuse a ticket that others still name in `blocked-by` or `follows`, as `jaira delete` does; it names them. Repair those first, or run `jaira delete <id> --force`.
 - Expect `jaira delete` to refuse as well when the other ticket names this one by its six-character handle.
 - Nothing to do after a wrong computer clock: a release check dated in the future is made again, where it used to stop until that date.
-- Expect a warning, not an error, where `.jaira/shared` cannot be read: the board's own lanes load all the same.
-- Restart a running `jaira web` once after the update: its hourly release check no longer leaves a finished process behind each time.
+- Expect a warning where `.jaira/shared` or one person's folder in it cannot be read: `jaira lanes shared` used to stay silent and show no lanes from there.
+- Restart a board that is still open in a terminal once after the update: its hourly release check no longer leaves a finished process behind each time.

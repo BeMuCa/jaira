@@ -2951,9 +2951,13 @@ func (m *Model) confirmDelete() {
 	if m.unseen(t) {
 		return
 	}
+	// Again: somebody may have linked to it while the handle was typed.
+	m.mode = modeDetail
+	if m.refuseReferenced(t) {
+		return
+	}
 	path, err := m.store.Delete(t.ID, ticket.Unchanged(t))
 	if err != nil {
-		m.mode = modeDetail
 		m.notify(err.Error(), true)
 		return
 	}

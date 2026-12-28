@@ -119,7 +119,7 @@ func Disabled() bool {
 // be the same switch a user flips to turn the whole thing off, so there is
 // one mechanism here, not two.
 //
-// The caller never waits. While the parent lives (jaira web, the TUI), a
+// The caller never waits. While the parent lives (the TUI), a
 // goroutine reaps the child, or each refresh would leave a zombie behind; a
 // parent that exits first leaves it to init. There is deliberately no attempt
 // to setsid: that needs per-OS SysProcAttr and buys only immunity from a

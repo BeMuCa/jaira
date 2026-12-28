@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-// A long-running parent ('jaira web') must not collect a zombie for each
+// A long-running parent (the board in a terminal) must not collect a zombie for each
 // refresh it spawns. A signal still reaches a zombie; only once it is reaped
 // does os.Process say it is done.
 func TestStartReapedCollectsItsChild(t *testing.T) {
