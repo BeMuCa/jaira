@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T02:28:45Z
+updated-at: 2026-12-28T02:28:47Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -94,3 +94,4 @@ executed-by: opus-5-6
 - **2026-12-28 02:28 · Berk** — bughunt: change: internal/tui/newboard.go:160 (renderBoardForm), internal/tui/lanes.go:912 - class: the form is drawn below the full lane board and never scrolls or uses the height, so whatever does not fit is cut off. Example: 80x24 with the shipped lanes shows only the first checklist row; the cursor, the error line and the key hints are off screen, so enter with a bad name looks like nothing happened. ran: tmux 80x24, 14 x j, then enter
 - **2026-12-28 02:28 · Berk** — bughunt: change: core/lane/boardtypes.go:293 (writeBoardDir) with newBoardDir:276 - class: files left in a lanes directory that has no *.md are taken over by the new board; nil newTickets writes nothing and does not remove an old new-tickets file. Example: .jaira/boards/st/lanes/ holds only new-tickets "todo: goal"; "boards create st --lanes backlog,done" exits 0 and keeps that rule, for a lane the board does not have. ran: exactly that
 - **2026-12-28 02:28 · Berk** — bughunt: change: internal/cli/boards.go:302 (boards adopt) - class: every ErrBoardExists gets the hint "use --force to overwrite", also the refusal of a shipped type name, which --force never lifts. Example: adopt of a published board named code says use --force; with --force the same message, exit 3. ran: both
+- **2026-12-28 02:28 · Berk** — bughunt: change: internal/cli/boards.go:132 - class: --lanes is tested by its value, not by whether it was given, so an empty value counts as absent. Example: boards create em --lanes "" (an unset shell variable) builds the full code board and exits 0 instead of refusing. ran: exactly that
