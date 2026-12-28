@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T04:21:58Z
+updated-at: 2026-12-28T04:23:04Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -189,3 +189,4 @@ review-verdict-gaps: |-
 - **2026-12-28 04:20 · Berk** — bughunt: done at f09fc0e31 - 1 finding (1 change, 0 pre-existing) in 3 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/lane/boardshare.go core/lane/boardshare_test.go core/lane/boardtypes.go core/release/notes/4G07X9.md docs/COMMANDS.md internal/cli/boards.go internal/cli/boards_test.go internal/tui/lanes.go internal/tui/model.go internal/tui/newboard.go internal/tui/newboard_test.go
 - **2026-12-28 04:21 · Berk** — Answer to the hunt at f09fc0e31: B loads today's board when the form opens and the form keeps that board, so it no longer mixes the board on screen with today's; esc and B again shows the board as it is now. Test TestBoardFormIsBuiltFromTodaysBoard.
 - **2026-12-28 04:21 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
+- **2026-12-28 04:23 · Berk** — bughunt: change: internal/tui/newboard.go:50-60 (edge) - class: B loads today's board afresh and drops that load's warnings, so a lane file of today's board that does not load is left out of the form without a word, and enter creates and catalogues a board without it; a lane with a built-in id shows as an unticked built-in one, a lane with an id of its own is not listed at all (that half: read). Example: review.md gets max-rounds: zero after the lane settings were opened, B, name, description, enter: 'board x created with 9 lanes', no review, nothing names review.md; the same after following the form's own advice 'esc and open the form again'. At f09fc0e31 both were refused and named the file, because the ticks came from the older set; a file broken before the settings opened was already left out there (read). Not a blocker: the form shows the lane unticked and the board has exactly what was ticked. ran: go test -overlay probe through the keys, on HEAD and with newboard.go of f09fc0e31
