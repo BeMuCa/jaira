@@ -20,12 +20,16 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T10:53:28Z
-updated-at: 2026-12-28T11:51:57Z
+updated-at: 2026-12-28T11:52:00Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
 claimed-by: H96YNB-3766661
 claimed-at: 2026-12-28T10:54:43Z
+outcome-what: "bench/ holds the board benchmark: start project, sets TINY, SD and SD2, hidden checks, references, arms A0 and B1 to B6, harness, results, and README, GRADING and RESULTS in English. Program paths come from harness/env.sh. docs/LANE-EVAL.md says how the two relate."
+outcome-why: "The benchmark lay on one computer without a remote, so no colleague could run or compare a board."
+outcome-resolves: "DoD 1 to 6, each with its proof; checked from a fresh clone. The four categories: concurrency - the queue was not changed, two queues at once are not guarded; error paths - missing go, claude, jaira and a clone in a visible folder stop with a message; unusual input - a path with a space is refused; permissions - README says what the sandbox does not protect."
+executed-by: opus-5-6 medium
 ---
 
 # Der Board-Benchmark liegt im Repo unter bench/, mit Anleitung, Bewertungsliste und Ergebnissen, und ein Kollege kann ihn starten
