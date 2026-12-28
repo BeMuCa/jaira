@@ -17,7 +17,7 @@ related:
   - 01M67K72RDJY2N2R2KQGATDG74
 commits: []
 created-at: 2026-11-04T21:22:37Z
-updated-at: 2026-12-28T01:11:26Z
+updated-at: 2026-12-28T01:11:28Z
 updated-by: Berk
 question: ""
 ---
@@ -30,6 +30,7 @@ question: ""
 - [ ] Je Agent der Schwarm-Lane sind Level, Modell und Anbieter einstellbar (haengt am Milestone fuer andere Anbieter)
 - [ ] Jeder Agent meldet eine Idee dem Overseer, bevor er sie ausarbeitet; die Meldungen stehen nachlesbar am Ticket
 - [ ] Der Overseer bekommt gesperrte Themen am Ticket oder Board und bricht einen Agenten ab, der eines verfolgt; ein Probelauf mit einem gesperrten Thema zeigt es
+- [ ] Doppelte Ideen werden am Ende zusammen genannt, nicht abgebrochen
 
 ## Options
 
