@@ -118,16 +118,20 @@ func yamlFlowList(items []string) string {
 func Materialise(root string, set *Set, ids []string) (written []string, warnings []string, err error) {
 	dir := ProjectLanesDir(root)
 	var order []string
+	raws := map[string][]byte{}
+	for _, id := range ids {
+		if l, ok := set.Get(id); ok {
+			if raws[id], err = copyBytes(l); err != nil {
+				return nil, nil, err
+			}
+		}
+	}
 	for _, id := range ids {
 		l, ok := set.Get(id)
 		if !ok {
 			warnings = append(warnings, fmt.Sprintf(
 				"default board names lane %q, which is not installed; skipped", id))
 			continue
-		}
-		raw, err := Bytes(l)
-		if err != nil {
-			return written, warnings, err
 		}
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			return written, warnings, err
@@ -136,7 +140,7 @@ func Materialise(root string, set *Set, ids []string) (written []string, warning
 		// never from the string in the default board — so a default board
 		// naming something odd cannot escape dir (T-5-07).
 		dst := filepath.Join(dir, l.ID+".md")
-		if err := os.WriteFile(dst, raw, 0o644); err != nil {
+		if err := os.WriteFile(dst, raws[id], 0o644); err != nil {
 			return written, warnings, err
 		}
 		written = append(written, dst)

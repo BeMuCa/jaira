@@ -154,11 +154,16 @@ func isShippedType(name string) bool {
 // built-in lane's otherwise. A shipped type is looked up first, then the
 // catalogue.
 func typeLanes(typ string) (BoardType, [][]byte, error) {
+	var bt BoardType
+	var err error
 	fsys, dir := fs.FS(boardTypesFS), path.Join(boardTypesDir, typ)
 	if !isShippedType(typ) && boardNameRe.MatchString(typ) && UserBoardsDir() != "" {
 		fsys, dir = os.DirFS(UserBoardsDir()), typ
+		err = noLinksInBoard(filepath.Join(UserBoardsDir(), typ))
 	}
-	bt, err := boardType(fsys, dir, typ)
+	if err == nil {
+		bt, err = boardType(fsys, dir, typ)
+	}
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
 			return BoardType{}, nil, fmt.Errorf("%w %q; 'jaira boards types' lists them", ErrNoSuchBoardType, typ)
@@ -271,7 +276,7 @@ func CreateBoardWithLanes(root, name string, set *Set, ids []string, description
 			return "", fmt.Errorf("%w: lane %q is named twice", ErrLanePick, id)
 		}
 		seen[id] = true
-		raw, err := Bytes(l)
+		raw, err := copyBytes(l)
 		if err != nil {
 			return "", err
 		}

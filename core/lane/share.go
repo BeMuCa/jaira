@@ -33,7 +33,7 @@ func Bytes(l *Lane) ([]byte, error) {
 // already-validID-constrained ID — never from the source path — so a
 // maliciously named source file cannot escape dstDir (T-5-03).
 func copyLane(l *Lane, dstDir, stampCreator string, overwrite bool) (string, error) {
-	b, err := Bytes(l)
+	b, err := copyBytes(l)
 	if err != nil {
 		return "", err
 	}
@@ -94,6 +94,9 @@ func Publish(l *Lane, dstDir, who string, overwrite bool) (string, error) {
 // lane's own id, never the source filename. It refuses to overwrite an
 // existing file unless overwrite is true.
 func Adopt(srcPath, dstDir string, overwrite bool) (*Lane, string, error) {
+	if err := noLinks(srcPath); err != nil {
+		return nil, "", err
+	}
 	b, err := os.ReadFile(srcPath)
 	if err != nil {
 		return nil, "", err
@@ -167,6 +170,9 @@ func Drift(root string, set *Set) ([]DriftEntry, error) {
 // RefreshDrift pulls the catalogue copy into the project, in the direction
 // the user asked for — nothing syncs on its own, per D-02.
 func RefreshDrift(d DriftEntry) error {
+	if err := noLinks(d.CataloguePath); err != nil {
+		return err
+	}
 	b, err := os.ReadFile(d.CataloguePath)
 	if err != nil {
 		return err

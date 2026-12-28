@@ -33,6 +33,9 @@ func SaveBoard(root, name, dst string, overwrite bool) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := noLinksInBoard(filepath.Dir(DescriptionPath(root, name))); err != nil {
+		return nil, err
+	}
 	if err := allLanesLoaded(root, name, set); err != nil {
 		return nil, err
 	}
@@ -166,6 +169,9 @@ func SharedBoards(root string) (boards []SharedBoard, warnings []string, err err
 // readBoardDir reads the board-type directory dir, with every lane it names
 // resolved and parsed.
 func readBoardDir(dir string) (BoardType, [][]byte, error) {
+	if err := noLinksInBoard(dir); err != nil {
+		return BoardType{}, nil, err
+	}
 	fsys := os.DirFS(dir)
 	bt, err := boardType(fsys, ".", filepath.Base(dir))
 	if err != nil {
