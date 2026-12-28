@@ -17,7 +17,7 @@ related:
   - 01M67K72RDJY2N2R2KQGATDG74
 commits: []
 created-at: 2026-11-04T21:22:37Z
-updated-at: 2026-12-28T01:11:21Z
+updated-at: 2026-12-28T01:11:24Z
 updated-by: Berk
 question: ""
 ---
@@ -28,6 +28,7 @@ question: ""
 
 - [ ] Ein Board-Typ fuer den Schwarm ist mit 'jaira boards create --type' anlegbar; Test
 - [ ] Je Agent der Schwarm-Lane sind Level, Modell und Anbieter einstellbar (haengt am Milestone fuer andere Anbieter)
+- [ ] Jeder Agent meldet eine Idee dem Overseer, bevor er sie ausarbeitet; die Meldungen stehen nachlesbar am Ticket
 
 ## Options
 
