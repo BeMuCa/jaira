@@ -292,3 +292,16 @@ func TestListStatusErrorHidesSecrets(t *testing.T) {
 		}
 	}
 }
+
+// TestMarketSkippedOverrideIsNamed: a refused catalogue address is named.
+func TestMarketSkippedOverrideIsNamed(t *testing.T) {
+	t.Setenv("JAIRA_MARKET_API", "http://us3r:s3cr@example.com/contents/lanes")
+	got := Skipped()
+	if !strings.HasPrefix(got, "JAIRA_MARKET_API is set but not used: ") || strings.Contains(got, "s3cr") || strings.Contains(got, "example.com") {
+		t.Errorf("Skipped() = %q", got)
+	}
+	t.Setenv("JAIRA_MARKET_API", "")
+	if got := Skipped(); got != "" {
+		t.Errorf("Skipped() = %q, want nothing for an unset variable", got)
+	}
+}

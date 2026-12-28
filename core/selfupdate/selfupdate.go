@@ -78,21 +78,66 @@ func downloadBase() string {
 // The host is read by the parser http.Client uses, so the host checked here is
 // the host that gets dialled.
 func OverrideOf(name string) string {
-	v := strings.TrimSpace(os.Getenv(name))
-	u, err := url.Parse(v)
-	if err != nil || !trusted(u) {
-		return ""
-	}
+	v, _ := readOverride(name)
 	return v
 }
+
+// SkippedOverride names a variable that is set but not used, and why; empty
+// when it is unset, blank or in use. Neither the value nor a parser error is
+// quoted: either can hold a password, and an address that does not parse cannot
+// be cleaned.
+func SkippedOverride(name string) string {
+	_, why := readOverride(name)
+	if why == "" {
+		return ""
+	}
+	return name + " is set but not used: " + why + "; jaira asks GitHub instead"
+}
+
+// readOverride is the value of a usable override, or the reason a set one is
+// refused.
+func readOverride(name string) (value, reason string) {
+	v := strings.TrimSpace(os.Getenv(name))
+	if v == "" {
+		return "", ""
+	}
+	u, err := url.Parse(v)
+	switch {
+	case err != nil:
+		return "", "it is not a valid address"
+	case trusted(u):
+		return v, ""
+	case u.Hostname() == "":
+		return "", "it names no host, write it as https://host/path"
+	case u.Scheme != "http":
+		return "", "only https is allowed"
+	case u.User != nil && trusted(&url.URL{Scheme: u.Scheme, Host: u.Host}):
+		return "", "plain http may not carry a user name"
+	}
+	return "", "plain http is only allowed for localhost, 127.0.0.1 and ::1, use https"
+}
+
+// releaseOverrides are the variables that move the release host.
+var releaseOverrides = []string{"JAIRA_RELEASE_API", "JAIRA_RELEASE_DOWNLOADS"}
 
 // Overridden reports which of the two host overrides are in effect, so a
 // command can name them before it replaces a binary with what they served.
 func Overridden() []string {
 	var out []string
-	for _, name := range []string{"JAIRA_RELEASE_API", "JAIRA_RELEASE_DOWNLOADS"} {
+	for _, name := range releaseOverrides {
 		if v := OverrideOf(name); v != "" {
 			out = append(out, name+"="+v)
+		}
+	}
+	return out
+}
+
+// Skipped is SkippedOverride for each release host variable that has one.
+func Skipped() []string {
+	var out []string
+	for _, name := range releaseOverrides {
+		if line := SkippedOverride(name); line != "" {
+			out = append(out, line)
 		}
 	}
 	return out
