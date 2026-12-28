@@ -195,7 +195,7 @@ func (m *Model) renderAgents() string {
 		}
 		c := cs[i]
 		line := fmt.Sprintf("%s %-*s  %-*s  %s  %s  %-*s  %s", m.agentStateOf(r.w.Session).ball(), wID, c.id, wRole, c.role,
-			styHandle.Render(fmt.Sprintf("%-*s", wHandle, c.handle)), c.lane+strings.Repeat(" ", wLane-lipgloss.Width(c.lane)), wBoard, c.board, styAgentic.Render(c.model))
+			styHandle.Render(fmt.Sprintf("%-*s", wHandle, c.handle)), padDisplay(c.lane, wLane), wBoard, c.board, styAgentic.Render(c.model))
 		b.WriteString(truncate(line, width) + "\n")
 	}
 	for _, l := range wrapHints([]string{"esc close", "A close"}, width) {
