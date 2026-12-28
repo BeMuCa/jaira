@@ -1,7 +1,7 @@
 ---
 id: 01M5GFAV1C3DV9NWZFXC4G07X9
 title: "Boards wie Lanes behandeln: von Hand anlegen, Lanes waehlen, beschreiben, teilen und global speichern"
-status: testing
+status: in-progress
 ready: true
 creator: berkc
 assignee: berkc
@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T05:37:09Z
+updated-at: 2026-12-28T05:37:10Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -39,8 +39,8 @@ review-check: |-
   4. quit with esc and q, then run /tmp/j4g boards types && /tmp/j4g boards publish quick && /tmp/j4g boards shared - quick is listed as catalogue, then as a shared board with its path
   5. run ln -s /etc/hostname .jaira/shared/tester/boards/quick/new-tickets; /tmp/j4g boards adopt .jaira/shared/tester/boards/quick --force - it is refused and names the new-tickets link
   6. run ln -s /tmp/j4g-outside.md .jaira/shared/tester/review.md; /tmp/j4g lanes publish review; ls /tmp/j4g-outside.md - today the file outside appears (the open blocker); once fixed, publish is refused and ls finds nothing
-round: 17
-back-from: review
+round: 18
+back-from: testing
 back-by: lane
 back-count: 1
 executed-by: opus-5-6
