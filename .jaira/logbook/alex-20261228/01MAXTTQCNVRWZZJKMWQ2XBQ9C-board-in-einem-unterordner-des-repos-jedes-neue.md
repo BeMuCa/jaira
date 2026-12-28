@@ -1,7 +1,7 @@
 ---
 id: 01MAXTTQCNVRWZZJKMWQ2XBQ9C
 title: "Board in einem Unterordner des Repos: jedes neue oder geaenderte Ticket wird als geloescht gelesen und auf dem Remote geloescht"
-status: critique
+status: done
 ready: true
 creator: alex
 assignee: alex
@@ -20,9 +20,12 @@ blocked-by: []
 related:
   - 01MASY0EJRATMDH2TF73CFN1YW
   - 01MASY05X6P152ZGE0N8MHERA9
-commits: []
+commits:
+  - 5d30b3aebdfce649fa0f41b26067664727de295e
+  - 920e0004dd59af3ed47ecbeb8eb380858fadc8d8
+  - 33b308310c6572da9e878d20af890a088237624b
 created-at: 2026-12-28T08:03:50Z
-updated-at: 2026-12-28T08:25:16Z
+updated-at: 2026-12-28T08:38:54Z
 updated-by: alex
 claimed-by: NVV6MG-1817859
 claimed-at: 2026-12-28T08:04:43Z
@@ -30,14 +33,28 @@ outcome-what: "IsDeletion (core/gitref/local.go) verlangt einen leeren Baum als 
 outcome-why: "git ls-tree zeigt in einem Unterordner nur Pfade darunter, also nichts; jeder Stand galt als Loeschung und der Ref wurde auf dem Remote geloescht."
 outcome-resolves: "DoD 1-6, siehe Belege; Bughunt-Fund zum Remote im Rezept behoben."
 executed-by: opus-5-6 medium
-review-summary: none
-review-gaps: none
+review-summary: "A board in a subfolder of the repository no longer loses tickets. Before sending, jaira asks git whether a ticket's state is a deletion. It did so with 'git ls-tree', which in a subfolder lists only that subfolder's paths, so every ticket looked empty and its ref was deleted on the remote. IsDeletion now asks for the size of the commit's tree and calls it a deletion only when git answers 0; a state git cannot read is no deletion. The other three ls-tree calls in core/gitref (two milestone readers, the listing the snapshot uses) now read from the top of the tree. New tests cover create, note, set, move, claim (online, and offline then fetch), delete, milestones, epics and the snapshot from a subfolder. The release note tells users to update and how to get lost tickets back. Checked in this review: the new tests pass, and with the old core/gitref each of them fails; a ticket lost with a 0.8.2 build came back with the recipe; a ticket 0.8.2 created offline was sent by the new build."
+review-gaps: |-
+  note: limit: a teammate still on 0.8.1 or 0.8.2 goes on deleting refs for everybody; this change cannot stop that build, the release note says to update every computer at once
+  note: limit: lost tickets come back only in the clone that wrote them and only until git gc clears the commits; the release note says so
+  note: elsewhere: core/gitref/gitref.go:1179 Landed counts a restored ticket as filed away, so a snapshot deletes its ref; there before this change, ticket CPBWXE
+  note: elsewhere: core/snapshot/snapshot.go:152 a snapshot branch deleted on the remote makes every later snapshot fail; there before this change, ticket NHE8HV
 stop-after-fix: "true"
-hunt-verdict: "fail: Rezept in core/release/notes/2XBQ9C.md nennt origin statt des Remotes des Boards"
+hunt-verdict: "pass: bughunt done at 5d30b3aeb, 1 change (Rezept nannte origin) behoben, 2 pre-existing als CPBWXE und NHE8HV abgelegt; stop-after-fix, no hunt in round 2"
 round: 2
 back-from: testing
 back-by: lane
 back-count: 1
+test-verdict: "pass: go build/vet, core/gitref, core/snapshot, core/refsync, core/release, wintrap, role-Pruefsumme und internal/cli (Subfolder, NoTicketFile, Milestone, Epic, Snapshot, Delete, Fetch) gruen (RC 0), neue Tests rot mit altem core/gitref; Binary im Board sub/deep: create auf dem Remote, zwei parallele note beide da, offline + fetch da, unlesbarer Baum gibt Exit 5 und laesst den Ref stehen; whole suite: not run yet (CI des PR)"
+review-verdict: "accept: all six criteria are met, each new test fails without the fix, and the recovery recipe brought back a ticket lost with 0.8.2; no blocker found"
+review-round: 2
+review-check: "1. cd ~/projects/.worktrees/jaira-2xbq9c && T=$(mktemp -d) && export JAIRA_HOME=$T/home JAIRA_USER=probe && go build -o $T/jaira ./cmd/jaira && git init -q --bare $T/r.git && git clone -q $T/r.git $T/c && mkdir $T/c/sub && cd $T/c/sub && $T/jaira init  - it builds this change and makes a throwaway board in a subfolder; stay in this shell  2. $T/jaira create \"in a subfolder\" && $T/jaira fetch  - it says Created and then lists the ticket  3. git ls-remote origin \"refs/jaira/tickets/*\"  - one line with the ticket id; 0.8.2 left this empty  4. $T/jaira note <the six characters from step 2> \"still here\" && $T/jaira fetch  - the ticket is listed again  5. $T/jaira show <the six characters> | grep \"still here\"  - your note is printed  6. git ls-remote origin \"refs/jaira/tickets/*\"  - still one line, with another commit in front than in step 3"
+review-verdict-gaps: |-
+  note: limit: a teammate still on 0.8.1 or 0.8.2 goes on deleting refs for everybody; this change cannot stop that build, the release note says to update every computer at once
+  note: limit: lost tickets come back only in the clone that wrote them and only until git gc clears the commits; the release note says so
+  note: elsewhere: core/gitref/gitref.go:1179 Landed counts a restored ticket as filed away, so a snapshot deletes its ref; there before this change, ticket CPBWXE
+  note: elsewhere: core/snapshot/snapshot.go:152 a snapshot branch deleted on the remote makes every later snapshot fail; there before this change, ticket NHE8HV
+given-back: 0 before round 2
 ---
 
 # Board in einem Unterordner des Repos: jedes neue oder geaenderte Ticket wird als geloescht gelesen und auf dem Remote geloescht
@@ -88,3 +105,12 @@ core/refsync ruft git nie selbst, alles geht ueber gitref.Repo.
 - **2026-12-28 08:24 · alex** — testing: aeltere Funde des Bughunts als CPBWXE (Landed/reap) und NHE8HV (Snapshot-Branch weg) abgelegt. Der change-Fund (Rezept nennt origin) ist kein Blocker, geht aber sofort zurueck: mit dem falschen Remote bliebe das Ticket verloren. stop-after-fix=true von mir gesetzt: eine Zeile Release-Notiz, kein Code.
 - **2026-12-28 08:25 · alex** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-28 08:25 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 08:25 · alex** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 08:25 · alex** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 08:25 · alex** — waiting: go test ./core/refsync und die passenden Tests aus ./internal/cli since 08:25
+- **2026-12-28 08:30 · alex** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-28 08:30 · alex** — waiting: review (eigener Tab, run-lane.sh) since 08:30
+- **2026-12-28 08:36 · alex** — review: done at 33b308310
+- **2026-12-28 08:36 · alex** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-28 08:37 · alex** — report: Board im Unterordner verliert keine Tickets mehr (IsDeletion verlangt einen leeren Baum, ls-tree mit --full-tree), Tests je Weg, Release-Notiz mit erprobtem Rezept | signoff, context 198k of 1000k, cache warm 60 min | offen: Abnahme durch eine Person (review-check, 6 Befehle), PR; whole suite: not run yet (CI des PR); CPBWXE (Snapshot loescht Ref eines zurueckgeholten Tickets) und NHE8HV neu im backlog; jaira 0.8.2 ist verfuegbar, hier laeuft 0.8.1, nichts aktualisiert
+- **2026-12-28 08:37 · alex** — Accepted from signoff: Alex 2026-12-26 im Chat: 'можешь все принять и сделать следующий релиз'. Vom Teamlead ausgefuehrt, mit --force.
