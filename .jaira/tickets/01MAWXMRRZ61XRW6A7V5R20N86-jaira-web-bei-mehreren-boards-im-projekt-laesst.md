@@ -1,7 +1,7 @@
 ---
 id: 01MAWXMRRZ61XRW6A7V5R20N86
 title: "jaira web: bei mehreren Boards im Projekt laesst sich das Board waehlen"
-status: critique
+status: testing
 ready: true
 creator: alex
 assignee: alex
@@ -19,7 +19,7 @@ related:
   - 01M6H72R30DJETQF6HNJV9S8RN
 commits: []
 created-at: 2026-12-27T23:33:46Z
-updated-at: 2026-12-27T23:51:34Z
+updated-at: 2026-12-28T00:13:07Z
 updated-by: alex
 claimed-by: NVV6MG-3726499
 claimed-at: 2026-12-27T23:35:39Z
@@ -27,6 +27,8 @@ executed-by: opus-5-6 medium
 outcome-what: "jaira web has a board choice beside the project on the page Board. A chosen board narrows All tickets, Epics and New ticket to it, stands in the address as ?board=<name>, and falls back to all boards when it is gone. GET /api/boards replaces /api/lanes; the form and the create call take a board."
 outcome-why: "With several boards the page mixed all their tickets under the lanes of today's board and gave no way to look at one. Checked: concurrency (late answers of the form for another board are dropped), error paths (unknown board is 400 and writes nothing), unusual input (unknown, malformed, wrongly cased board), permissions (the signed phone write carries the board inside the signature)."
 outcome-resolves: A person picks a board at a computer or a phone and sees only its tickets in its own lanes.
+review-summary: none
+review-gaps: "removed a field and a made-up lane in the test's fakeSource that no test read. Left: withBoard beside withProject (address.ts) - alike, but the project is always there and goes first, the board may be none; onBoard beside the Go onBoard of the CLI - other side of the wire."
 ---
 
 # jaira web: bei mehreren Boards im Projekt laesst sich das Board waehlen
@@ -64,3 +66,7 @@ outcome-resolves: A person picks a board at a computer or a phone and sees only 
 - **2026-12-27 23:46 · alex** — waiting: Go tests of core/web + internal/cli (web) and the probe build, both background runs of this session, since 23:46
 - **2026-12-27 23:48 · alex** — waiting: rebuild of the page and go test ./internal/cli (web), background runs of this session, since 23:48
 - **2026-12-27 23:51 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-27 23:51 · alex** — critique: nothing to change. Weighed: names of the boards in GET /api/projects instead of a read of its own - left, the page needs their lanes anyway and only the page Board does; the choice as one more chip in the filter bar - left, it changes which lanes are drawn, not only which tickets, and the ticket wants it beside the project.
+- **2026-12-27 23:51 · alex** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-27 23:54 · alex** — waiting: go test ./core/web in the heavy queue (background run of this session) since 23:54; then commit, testing lane with the hunter
+- **2026-12-28 00:13 · alex** — worked: optimize on opus-5-6 medium (by jaira move)
