@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T10:53:28Z
-updated-at: 2026-12-28T12:57:17Z
+updated-at: 2026-12-28T12:57:20Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -97,3 +97,4 @@ back-count: 1
 - **2026-12-28 12:41 · Berk** — waiting: bug hunt round 2 (background agent) since 13:41
 - **2026-12-28 12:57 · Berk** — bughunt: change: blocker: bench/harness/hidden.sh:10 - class: a run whose code hangs never gets a result, because the steps inside may take longer together than the outer 1800 s (inner/hidden.py: go test and go test -race up to 600 s each by Go's own limit, then 700 s for the old functions and 700 s for the set) and hidden.json is only written at the very end; collect.py then exits, the queue says FAILED on every retry and the run is missing from the table, so the worst runs of an arm drop out and its mean is too high. Example: a server that never answers a request. ran: harness/hidden.sh <base2 with ServeHTTP blocking> SD2 <out>, all time limits at one tenth: rc=137 while still in the old-function checks, no hidden.json, exit 1
 - **2026-12-28 12:57 · Berk** — bughunt: change: blocker: bench/harness/series.py:31 - class: the queue ends without its steps ending, because each step has a session of its own and only a completed stop() kills them; the paid agents go on although the queue is gone. (a) stop() logs before it kills: with a broken output pipe print raises BrokenPipeError and nothing is killed. Example: 'harness/series.py q | tee log' and one Ctrl-C, tee dies first. ran: 1 of 4 real tries left queue and agent running; with the pipe already closed also after a second Ctrl-C. (b) SIGHUP is not handled: closing the terminal ends the queue only. ran: kill -HUP <queue>, cell.sh and the agent stay. Read, not run: a queue started again then meets a prepare.sh or collect.py that is still running on the same folder; only cell.sh takes the lock
+- **2026-12-28 12:57 · Berk** — bughunt: change: bench/harness/series.py:61 - class: a passing state is treated as 'can never run'; problem() is asked again before every start and its answer goes into failed for good. Example: agent-limit lowered for a while to pause the queue (the file is read again before every start): all waiting jobs become FAILED, raising it again does not bring them back, they need a new start of the queue. ran: 3 jobs, limit 1 -> 0 -> 1: 'FAILED A0 TINY 8 needs 1 agents at once, harness/agent-limit allows 0', same for 9
