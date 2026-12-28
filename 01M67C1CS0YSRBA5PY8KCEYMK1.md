@@ -20,7 +20,7 @@ related:
   - 01M5GFB5KWABVZVWWDVNP5ABVR
 commits: []
 created-at: 2026-10-30T21:39:15Z
-updated-at: 2026-12-28T02:58:52Z
+updated-at: 2026-12-28T02:59:12Z
 updated-by: Berk
 claimed-by: merge-ceymk1
 claimed-at: 2026-12-28T02:58:52Z
@@ -229,3 +229,4 @@ Offene Fragen an berkc:
 - **2026-11-30 03:58 · Berk** — hunt report: 2 findings, both change edges (park-and-return bypass, persons refused too), notes on CEYMK1, nothing filed | follow-up hunt from cc497726e: read as a diff core/gate/gate.go (+ CheckAdvance whole around it, skipped(), move.go gate call, TUI move/accept sites, flow.go), core/lane/boardtypes/project-idea/{cut.md,order,done.md,description}, boardtypes_test.go, humanexit_test.go | ran on scratch boards: agent in-progress->done and review->done refused, review->signoff path ok, parking allowed, signoff exit still refused, idea board cut->done and human->done refused, cut->signoff ok, next_lane cut=signoff, signoff=done; 'set status=' refused; set board= keeps lane; tests: gate/move whole-package test lists, internal/cli donecommits/holdcap/stalefile, 84 TUI tests with done, all pass. Not checked: a person's TUI move live (no TTY; read only); signoff->done by a person run live (no --force allowed here; covered by TestAgentCannotStepOverAHumanExitLane Interactive case); full suite
 - **2026-11-30 03:58 · Berk** — bughunt: done at 8a7f3b93e - 2 findings (2 change, 0 pre-existing) in 3 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/lane/boards.go core/lane/boardtypes.go core/lane/defaultboard.go core/lane/lane.go core/lane/refresh.go core/lane/boardtypes/project-idea core/gate/gate.go
 - **2026-11-30 03:58 · Berk** — review: done at 8a7f3b93e
+- **2026-12-28 02:59 · Berk** — Merged origin/master (9b5c96c22): unions only, Y2C9QN's duplicate files dropped. Two things of master act on this type now: a new ticket in 'ideas' needs a context (ZTP6AP, exit 3 without), so ideas.md says so; and 'cut' runs fresh, as the last agentic lane before a person's (16XR9K). The step-over rule in core/gate/gate.go is unchanged and still Berk's decision; on the shipped board it refuses in-progress -> done, allows -> signoff, and blocked -> done still passes it.
