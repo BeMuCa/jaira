@@ -42,6 +42,9 @@ const held = sectionSet(1<<SectionDoD | 1<<SectionPlan)
 // only while neither Plan nor Definition of Done is open, any '#' line naming
 // one of those two. A box counted too often is visible and fixable, an open box
 // that passes the last lane is not.
+//
+// An indented line among the notes is text of a note (see AppendNote), whatever
+// it says, and opens nothing.
 func scanSections(lines []string) []sectionLine {
 	type open struct {
 		level int
@@ -53,6 +56,7 @@ func scanSections(lines []string) []sectionLine {
 	fenceEnd := -1             // the line that closes the code fence being walked
 	unclosed := map[byte]int{} // per sign, the shortest fence nothing below closes
 	first := true
+	notes := false    // the line stands below NoteHeading, up to the next "## "
 	var in sectionSet // the checklists open here
 	for i, line := range lines {
 		text, ok := HeadingText(line)
@@ -60,6 +64,11 @@ func scanSections(lines []string) []sectionLine {
 			if end := closingFence(lines, i, unclosed); end > i {
 				fenceEnd = end
 			}
+		}
+		notes = noteHeadingLine.MatchString(line) || notes && !strings.HasPrefix(line, "## ")
+		if notes && (strings.HasPrefix(line, " ") || strings.HasPrefix(line, "\t")) {
+			out[i].in = in
+			continue
 		}
 		trimmed := strings.TrimSpace(line)
 		var named sectionSet // what any '#' line names, heading or not

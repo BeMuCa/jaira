@@ -94,7 +94,15 @@ func AppendNote(d *Doc, text string, now time.Time, who string) error {
 	}
 	// A "## " at the start of a line would end the Progress section, and the head of
 	// a pasted note would start one of its own, by whoever it names. Indented, both
-	// are text of this note.
+	// are text of this note. So is a '#' line naming a checklist: scanSections
+	// passes over what is indented among the notes.
+	lines := strings.Split(text, "\n")
+	for i, line := range lines {
+		if i > 0 && strings.HasPrefix(line, "#") && sectionsNamed(line) != 0 {
+			lines[i] = "  " + line
+		}
+	}
+	text = strings.Join(lines, "\n")
 	text = noteBreak.ReplaceAllString(text, "  $0")
 	entry := fmt.Sprintf("- **%s · %s** — %s", now.UTC().Format("2006-01-02 15:04"), who, text)
 	body := d.Body()
