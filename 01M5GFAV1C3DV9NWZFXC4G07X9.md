@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T02:40:36Z
+updated-at: 2026-12-28T02:42:11Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -116,3 +116,4 @@ hunt-verdict: "fail: bughunt done at ca1d5542a, 1 change (placeInto is not all o
 - **2026-12-28 02:37 · Berk** — hunt report: 1 finding, change (blocker by the rule, rare trigger), as a note on 4G07X9 | read whole: none, no file is new to the list; read as a diff since e6b5b21e7 with the functions around it: core/lane/boardshare.go, core/lane/boardtypes.go, internal/cli/boards.go and their two test files; the other listed files are unchanged since | held when run: 15 rounds of 4 parallel creates into a leftover directory (one winner each), 96 parallel publish --force (none failed), publish --force beside a plain publish, creates into unwritable directories | not checked: Windows and macOS, adopt --force in parallel (same function as publish, read only), no go test run. The hunter saw the ticket story (jaira show ran before the role text was read), so this was not a blind hunt
 - **2026-12-28 02:37 · Berk** — bughunt: done at ca1d5542a - 1 finding (1 change, 0 pre-existing) in 5 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/lane/boardshare.go core/lane/boardshare_test.go core/lane/boardtypes.go core/release/notes/4G07X9.md docs/COMMANDS.md internal/cli/boards.go internal/cli/boards_test.go internal/tui/lanes.go internal/tui/model.go internal/tui/newboard.go internal/tui/newboard_test.go
 - **2026-12-28 02:40 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
+- **2026-12-28 02:42 · Berk** — bughunt: change: core/lane/boardtypes.go:391-406 (placeInto) - class: what somebody left in a lanes directory without a lane file is made anew instead of kept as it was. Examples: a leftover file with mode 0600 is 0644 after "boards create a --lanes backlog,done", a 0755 script loses its executable bit (os.WriteFile with 0o644, line 402); .jaira/boards/b/lanes that is a symlink to a directory is replaced by a real directory, exit 0 and no word about it (the directory it pointed to stays untouched), while a symlink inside the directory is refused. No content is lost, so not a blocker; ran: both creates, ls -la before and after
