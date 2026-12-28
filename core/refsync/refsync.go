@@ -2618,9 +2618,9 @@ func (y *Syncer) Release(id string, force bool) (*Released, error) {
 	return out, nil
 }
 
-// Rewrite applies change to a ticket that lives only on its ref: what
-// ticket.Store's Mutate is for one with a file. It brings no file here, so a
-// field of a ticket nobody works can be changed without taking the ticket over.
+// Rewrite applies change to a ticket that lives only on its ref, as ticket.Store's
+// Mutate does, but on the remote's state and at once: Mutate leaves the write
+// waiting for the next send.
 //
 // Synchronous like Release and Reject, for their reason. Nothing is written
 // when change refuses or the push does: gitref.ErrRaceLost says somebody else

@@ -3,6 +3,7 @@ package cli
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -487,5 +488,15 @@ func TestCreateSaysTheRemoteDeniedIt(t *testing.T) {
 	refusePushes(t, ada, "You are not allowed to push code to this project.")
 	if got := jsonOf(t, ada, "create", "x")["file-only-reason"]; got != "the remote does not let you write" {
 		t.Errorf("file-only-reason = %v", got)
+	}
+}
+
+// J1ZPNG: a write the store refuses is an answer for the person on the page, not
+// a failure of the server.
+func TestThePageHearsEveryRefusalOfAWriteAsAConflict(t *testing.T) {
+	for _, refusal := range []error{ticket.ErrStale, ticket.ErrRejected, ticket.ErrMoved} {
+		if err := webRefusal(fmt.Errorf("A3K9QP: %w", refusal)); !errors.Is(err, web.ErrConflict) {
+			t.Errorf("%v: not a conflict: %v", refusal, err)
+		}
 	}
 }

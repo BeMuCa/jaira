@@ -26,7 +26,7 @@ related:
 follows: 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T19:42:22Z
-updated-at: 2026-12-28T00:22:10Z
+updated-at: 2026-12-28T00:28:22Z
 assignee: alex
 assigned-by: alex
 updated-by: alex
@@ -36,6 +36,13 @@ outcome-what: "Load liest den neuesten Stand (Ref oder Datei), Mutate schreibt d
 outcome-why: "Der Ref ist das Ticket, die Datei nur ein Abzug: ein Schreiben von der Datei aus musste ablehnen oder Neueres ueberschreiben."
 outcome-resolves: "note, move, dod, set und claim gehen aus jedem Checkout ohne 'jaira pull', und eine alte Datei verdeckt oder ueberschreibt nichts mehr."
 executed-by: opus-5-6 medium
+review-summary: |-
+  internal/cli/web_write.go webRefusal kennt ticket.ErrRejected und ticket.ErrMoved nicht, die Seite antwortet dann mit 500 statt 409: beide auf web.ErrConflict abbilden
+  internal/cli/web_write.go SetAssignee und core/refsync/refsync.go Rewrite: die Kommentare sagen noch, 'jaira set' brauche eine Datei; sagen, was Rewrite heute unterscheidet (holt und sendet sofort, schreibt nichts, wenn der Remote ablehnt)
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
 ---
 
 # Schreibbefehle brauchen keine Ticket-Datei mehr, die Marken 'pull it' und 'behind ref' verschwinden
@@ -76,3 +83,9 @@ executed-by: opus-5-6 medium
 - **2026-12-27 23:41 · alex** — waiting: go test -race der beruehrten Pakete (jaira queue, 4 Teile parallel) since 23:41
 - **2026-12-28 00:22 · alex** — in-progress fertig. Fuer die Person: 'jaira delete' lehnte bei einer alten Datei ab, jetzt loescht es den Stand, den 'jaira show' zeigt. Im TUI wird Verschieben, Annehmen, Ablehnen, Loeschen und Speichern abgelehnt, wenn jemand das Ticket seit dem Anzeigen geaendert hat. Marke auch aus 'jaira web' entfernt (behind_ref weg). Folge-Ticket SPXYHR: Cockpit holt vor jedem Knopf noch die Datei.
 - **2026-12-28 00:22 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 00:22 · alex** — critique: internal/cli/web_write.go webRefusal kennt ticket.ErrRejected und ticket.ErrMoved nicht, die Seite antwortet dann mit 500 statt 409: beide auf web.ErrConflict abbilden
+internal/cli/web_write.go SetAssignee und core/refsync/refsync.go Rewrite: die Kommentare sagen noch, 'jaira set' brauche eine Datei; sagen, was Rewrite heute unterscheidet (holt und sendet sofort, schreibt nichts, wenn der Remote ablehnt)
+Stehen gelassen: Rewrite bleibt neben Mutate, die Webseite braucht die sofortige Antwort des Remotes.
+- **2026-12-28 00:22 · alex** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 00:23 · alex** — waiting: zwei kleine Testlaeufe in der heavy-Schlange (Web-Schreibtests, core/role shipped) since 00:23
+- **2026-12-28 00:28 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
