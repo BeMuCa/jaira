@@ -20,7 +20,7 @@ related:
   - 01M5GFB5KWABVZVWWDVNP5ABVR
 commits: []
 created-at: 2026-10-30T21:39:15Z
-updated-at: 2026-12-28T03:42:37Z
+updated-at: 2026-12-28T03:42:41Z
 updated-by: Berk
 claimed-by: merge-ceymk1
 claimed-at: 2026-12-28T02:58:52Z
@@ -55,14 +55,12 @@ review-verdict-gaps: |-
   note: elsewhere: core/validate/validate.go:342 says "cannot leave the backlog yet" on a board without a backlog - new ticket
   note: elsewhere: jaira lanes show has no --board - new ticket
 review-check: |-
-  1. In a scratch git repo without a remote: jaira init
-  2. jaira boards create ideas --type project-idea --description "Ideas"  -> "ideas -> sharpen -> research -> value -> cut -> human -> signoff -> done"
-  3. jaira create "an idea" --board ideas --context c ; jaira show <id>  -> under ## Options "- [x] value"
-  4. jaira lanes --board ideas  -> RANK 35 for cut and 40 for human
-  5. jaira create "code" --context c --goal g --dod d --assignee <you>; tick DoD 1 (jaira dod <id> 1 --done --proof p); jaira move <id> --to in-progress; then jaira move <id> --to done --what w --why y --resolves r  -> refused: lane "signoff" is a human checkpoint on the way to "done"
-  6. Decide: is that refusal on your normal board what you want? Also try it in the TUI: move a ticket from review to done with the move key - it is refused now; you must move it into signoff and press a
-  7. Optional: the same ticket via jaira move <id> --to blocked --reason x, then jaira move <id> --to done  -> it lands in done (the known gap)
-  8. Walk an idea to signoff (cut -> signoff with --what/--why/--resolves), open the TUI on board ideas, press a on it  -> it lands in done without any commits
+  1. cd ~/git/.worktrees/jAIra-ceymk1 && export JAIRA_USER=tester T=$(mktemp -d) && export JAIRA_HOME=$T/home J=$T/jaira && go build -o $J ./cmd/jaira && mkdir $T/repo && cd $T/repo && git init -q && $J init && $J boards create ideas --type project-idea --description Ideas  -> the last lines show ideas → sharpen → research → value → cut → human → signoff → done
+  2. $J create "an idea" --board ideas --context c ; then I=<the id it prints> ; $J show $I  -> under Options stands "- [x] value"
+  3. $J move $I --to sharpen && $J set $I goal=g && $J dod $I 1 --text a && $J move $I --to research && $J set $I prior-art=none && $J move $I --to value && $J set $I value-verdict=weak && $J move $I --to cut && $J dod $I 1 --done --proof p && $J move $I --to done --what w --why y --resolves r  -> the last move is refused and names signoff
+  4. $J move $I --to signoff --what w --why y --resolves r ; then $J, open the project, press b and choose ideas, go to Human Review, press enter, then a  -> the idea is in Done, without any commit
+  5. $J create "code" --context c --goal g --dod d --assignee tester ; then C=<its id> ; $J dod $C 1 --done --proof p ; git commit -q --allow-empty -m "$C" ; $J move $C --to in-progress ; $J move $C --to blocked --reason x ; $J move $C --to done --what w --why y --resolves r  -> must be refused and name signoff; at d6f4944f0 it lands in done, which is the blocker
+  6. $J create "code two" --context c --goal g --dod d --assignee tester ; $J move <its id> --to in-progress ; in the TUI press m on it and choose Done  -> refused as well, though you are a person: decide whether you want that on your normal board
 round: 4
 back-from: testing
 back-by: lane
