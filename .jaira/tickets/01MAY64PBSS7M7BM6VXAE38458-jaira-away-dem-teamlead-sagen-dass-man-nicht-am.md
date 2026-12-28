@@ -27,8 +27,8 @@ related:
   - 01MAY03HHNGAB0YECHYXDTC767
 commits: []
 created-at: 2026-12-28T11:21:31Z
-updated-at: 2026-12-28T17:26:12Z
-updated-by: alex
+updated-at: 2026-12-28T17:40:52Z
+updated-by: Sascha
 claimed-by: NVV6MG-2693271
 claimed-at: 2026-12-28T17:26:12Z
 executed-by: opus-5-6 medium
@@ -55,6 +55,7 @@ review-verdict-gaps: |-
   note: edge: a slash command the person types (/jaira-role-signoff, /compact) does not end 'away' and does not count as a sign of life, for isWriting takes over isPersonsPrompt's rule that a leading / is spawn.sh; DoD 5 says writing ends it. In a session that carries no ticket it could count; needs a decision, as board.test.ts asserts today's behaviour for /jaira-teamlead
   note: elsewhere: scripts/shipped-history.sh --check misses 93dc707ea959 (jaira-teamlead/SKILL.md), shipped with v0.8.5 after this branch was cut; upstream/master has the line, merging it brings it
 review-check: "1. cd ~/projects/.worktrees/jaira-e38458 && go build -o ~/.cache/jaira-e38458 ./cmd/jaira && ~/.cache/jaira-e38458 away --until 90m - it says you are away, with the time it ends  2. ~/.cache/jaira-e38458 journal add decided 'a test decision' - the line is added  3. ~/.cache/jaira-e38458 back - it says from when to when you were away and lists the test decision under Decided without you  4. ~/.cache/jaira-e38458 back - it says there is nothing to tell  5. ~/.cache/jaira-e38458 web, then open Overview and unfold Where you are - every project has three buttons; press Away under All projects and the head says Away, all projects  6. press At the computer under All projects - the head says At the computer"
+stop-after-fix: "true"
 ---
 
 # jaira away: dem Teamlead sagen, dass man nicht am Rechner ist
@@ -137,3 +138,4 @@ review-check: "1. cd ~/projects/.worktrees/jaira-e38458 && go build -o ~/.cache/
 - **2026-12-28 17:25 · alex** — review: done at 9815f91f2
 - **2026-12-28 17:25 · alex** — review: blocker: a failed gate: two cockpit tests that are green on master are red on this branch, every time, so the pull request's CI goes red - tests/cockpit.test.ts prompt.submit 'this session's own task notification is shortened, its wrapper kept' and 'a subagent's SendMessage reaches the conversation shortened, not only the store'. Cause: enter() (hooks/register.tsx) calls presenceLine() without a catch, and that asks $.clock.now() also while the person is at the computer; when it throws, the hook's own catch passes the message on unshortened and without the open questions. Fix: ask the clock only for 'away' and 'phone', and let a failed read of the presence cost its line alone, as withPresence already does
 - **2026-12-28 17:25 · alex** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-28 17:40 · Sascha** — in-progress: the review's blocker and its fix-now note fixed. presenceLine asks the clock only for 'away' and 'phone' and costs its line alone when a read fails; a session that carries a ticket gets a line of its own (texts.ts isNotHere): its report goes on. Master merged, which brings the missing line of the manifest. stop-after-fix set by the worker: the fix is about 20 lines, no lock and no parser. Left for the person: whether a slash command typed by hand ends 'away' (today it does not: spawn.sh types them exactly so).
