@@ -67,9 +67,6 @@ type file struct {
 	Projects map[string]entry `json:"projects,omitempty"`
 }
 
-// ErrNoHome means there is no per-user directory to keep the state in.
-var ErrNoHome = errors.New("no home directory to keep the state in")
-
 // at is e as it stands now.
 func (e entry) at(now time.Time) Stand {
 	s := Stand{State: e.State, Since: e.Since, Until: e.Until, IsAll: e.IsAll, From: e.From, To: e.To}
@@ -147,7 +144,7 @@ func Of(home, project string) (Stand, error) {
 // more; the file goes with the last entry.
 func change(home string, do func(f *file, now time.Time)) error {
 	if home == "" {
-		return ErrNoHome
+		return errors.New("no home directory to keep the state in")
 	}
 	if err := os.MkdirAll(home, 0o755); err != nil {
 		return err

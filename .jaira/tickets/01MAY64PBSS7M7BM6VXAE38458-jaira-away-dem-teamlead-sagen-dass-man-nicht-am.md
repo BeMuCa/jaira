@@ -1,7 +1,7 @@
 ---
 id: 01MAY64PBSS7M7BM6VXAE38458
 title: "jaira away: dem Teamlead sagen, dass man nicht am Rechner ist"
-status: critique
+status: testing
 ready: true
 creator: alex
 assignee: alex
@@ -27,7 +27,7 @@ related:
   - 01MAY03HHNGAB0YECHYXDTC767
 commits: []
 created-at: 2026-12-28T11:21:31Z
-updated-at: 2026-12-28T16:03:29Z
+updated-at: 2026-12-28T16:09:08Z
 updated-by: alex
 claimed-by: NVV6MG-1351608
 claimed-at: 2026-12-28T15:57:18Z
@@ -35,6 +35,8 @@ executed-by: opus-5-6 medium
 outcome-what: "jaira away [phone] and jaira back, a state per project in ~/.jaira/away.json; the cockpit tells every session, switches it and ends 'away' when the person writes; jaira web switches it for all projects; the teamlead role says how to answer in each state"
 outcome-why: "Somebody who is away got answers nobody read, and the teamlead had no way to know"
 outcome-resolves: "The teamlead goes on working, collects questions and gives a short summary on return; away is no consent"
+review-summary: none
+review-gaps: "folded parseUntil and parseTimeSince (internal/cli/journal.go) into typedTime; removed AwayProjects.At, which nobody read, and the exported ErrNoHome of core/away; left the German chat openings in hooks/presence.ts, which copy the first words of spawn.sh's prompts"
 ---
 
 # jaira away: dem Teamlead sagen, dass man nicht am Rechner ist
@@ -83,3 +85,6 @@ outcome-resolves: "The teamlead goes on working, collects questions and gives a 
 - **2026-12-28 15:57 · alex** — waiting: touched cockpit tests by name since 15:57
 - **2026-12-28 16:03 · alex** — in-progress: all ten criteria done. Not run: about half of the cockpit's own tests outside the touched blocks and the whole suite, both left to the pull request's CI.
 - **2026-12-28 16:03 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 16:03 · alex** — critique: read whole. Let stand: a second time parser beside parseTimeSince (internal/cli/journal.go) - that one reads the past, '18:30' means the next one here; a package of its own, since CLI and web both write the file; the German chat openings in hooks/presence.ts, for spawn.sh types them with a person's origin.
+- **2026-12-28 16:04 · alex** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 16:09 · alex** — worked: optimize on opus-5-6 medium (by jaira move)

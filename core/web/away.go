@@ -13,8 +13,6 @@ import (
 // AwayProjects is where the person is for each project jaira knows on this
 // computer: at it, on the phone or away.
 type AwayProjects struct {
-	// At is this computer's clock when it was read.
-	At       time.Time     `json:"at"`
 	Projects []AwayProject `json:"projects"`
 }
 

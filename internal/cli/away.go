@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -302,31 +301,9 @@ func printSection(w io.Writer, head string, lines []string) {
 
 // parseUntil reads a point in time to come the way a person types it.
 func parseUntil(v string, now time.Time) (time.Time, error) {
-	v = strings.TrimSpace(v)
-	end, isRead := time.Time{}, false
-	local := now.Local()
-	if days, ok := strings.CutSuffix(v, "d"); ok {
-		if n, err := strconv.Atoi(days); err == nil && n > 0 && n <= 366 {
-			end, isRead = now.AddDate(0, 0, n), true
-		}
-	} else if d, err := time.ParseDuration(v); err == nil {
-		end, isRead = now.Add(d), true
-	} else if t, err := time.Parse(time.RFC3339, v); err == nil {
-		end, isRead = t, true
-	} else if t, err := time.Parse("15:04", v); err == nil {
-		end, isRead = time.Date(local.Year(), local.Month(), local.Day(), t.Hour(), t.Minute(), 0, 0, time.Local), true
-		if !end.After(now) {
-			end = time.Date(local.Year(), local.Month(), local.Day()+1, t.Hour(), t.Minute(), 0, 0, time.Local)
-		}
-	} else {
-		for _, layout := range []string{"2006-01-02", "2006-01-02 15:04", "2006-01-02T15:04"} {
-			if t, err := time.ParseInLocation(layout, v, time.Local); err == nil {
-				end, isRead = t, true
-			}
-		}
-	}
+	end, ok := typedTime(v, now, 1)
 	switch {
-	case !isRead:
+	case !ok:
 		return time.Time{}, fail(ExitUsage, "usage", "--until %q is no time: use 90m, 8h, 3d, 18:30, 2026-12-29 or \"2026-12-29 18:30\"", v)
 	case !end.After(now):
 		return time.Time{}, fail(ExitUsage, "usage", "--until %q is over already", v)

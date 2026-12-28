@@ -3,7 +3,6 @@ package cli
 import (
 	"errors"
 	"slices"
-	"time"
 
 	"github.com/BeMuCa/jaira/core/away"
 	"github.com/BeMuCa/jaira/core/settings"
@@ -12,7 +11,7 @@ import (
 
 // awayIn is where the person is for each project at roots.
 func awayIn(roots []string) (web.AwayProjects, error) {
-	out := web.AwayProjects{At: time.Now().UTC(), Projects: make([]web.AwayProject, len(roots))}
+	out := web.AwayProjects{Projects: make([]web.AwayProject, len(roots))}
 	names := web.ProjectNames(roots)
 	for i, root := range roots {
 		s, err := away.Of(settings.Home(), root)
