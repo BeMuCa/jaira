@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T03:36:48Z
+updated-at: 2026-12-28T03:36:52Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -160,3 +160,4 @@ review-verdict-gaps: |-
 - **2026-12-28 03:26 · Berk** — The full race suite at c52ba8a13 failed in internal/wintrap (TestRepositoryIsClean): the chmod of leftover files had no Windows branch. It has one now. internal/cli hit go's default 10 minutes under -race; CI allows 20, so the suite is run with -timeout 30m.
 - **2026-12-28 03:26 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
 - **2026-12-28 03:36 · Berk** — review: done at 5d2279a41
+- **2026-12-28 03:36 · Berk** — review: blocker: DoD 8 - 'boards create --lanes' (CreateBoardWithLanes, core/lane/boardtypes.go; the B form too) silently takes the built-in lane where today's own lane file does not load; refuse the picked lane and name its file, with a test. The four edges in review-gaps can go in the same round
