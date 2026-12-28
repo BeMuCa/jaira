@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T04:09:14Z
+updated-at: 2026-12-28T04:10:44Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -172,3 +172,4 @@ review-verdict-gaps: |-
 - **2026-12-28 04:08 · Berk** — bughunt: done at 10546262b - 1 finding (1 change, 0 pre-existing) in 2 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/lane/boardshare.go core/lane/boardshare_test.go core/lane/boardtypes.go core/release/notes/4G07X9.md docs/COMMANDS.md internal/cli/boards.go internal/cli/boards_test.go internal/tui/lanes.go internal/tui/model.go internal/tui/newboard.go internal/tui/newboard_test.go
 - **2026-12-28 04:09 · Berk** — Answer to the hunt at 10546262b: a ticked lane that was on the board when the form opened and is gone at enter is refused by name; test TestBoardFormRefusesALaneThatIsGone.
 - **2026-12-28 04:09 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
+- **2026-12-28 04:10 · Berk** — bughunt: change: internal/tui/newboard.go:158 (with openBoardForm:49) (edge) - class: the refusal tells the person to do something that does not help: "esc and open the form again" builds the new form from ls.set, the lanes the settings screen was opened with, and nothing reloads those when B is pressed, so the gone lane is offered and ticked again and refused again, every time, and the typed name and description are lost each round; example: B, review.md removed, enter, then three times esc, B, fill in, enter = the same refusal each time; leaving the lane settings screen itself does reload the board, and unticking the lane lets the board through; nothing wrong is written; ran: go test -overlay probe on internal/tui with those keys
