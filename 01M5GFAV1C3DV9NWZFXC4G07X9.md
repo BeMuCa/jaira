@@ -1,7 +1,7 @@
 ---
 id: 01M5GFAV1C3DV9NWZFXC4G07X9
 title: "Boards wie Lanes behandeln: von Hand anlegen, Lanes waehlen, beschreiben, teilen und global speichern"
-status: in-progress
+status: critique
 ready: true
 creator: berkc
 assignee: berkc
@@ -194,3 +194,4 @@ review-verdict-gaps: |-
 - **2026-12-28 04:16 · Berk** — review: done at a73905411
 - **2026-12-28 04:16 · Berk** — review: blocker: DoD 7 - without a home directory (HOME and JAIRA_HOME unset) 'jaira boards create' exits 0, does not save the board to the catalogue and names that neither on stderr nor in catalogue_error; SaveToCatalogue (core/lane/boardshare.go:89) returns no error there. Return the error AdoptBoard gives for the same case, with a test. The edges in review-gaps can go in the same round
 - **2026-12-28 04:18 · Berk** — Answer to the review at a73905411: without a home directory the failed catalogue save is named (stderr and catalogue_error); adopt refuses two files for one lane id; the form's refusal names a way out that works and the fault of a file that stopped loading. Tests: TestSaveToCatalogueWithoutAHome, TestAdoptRefusesTwoFilesForOneLane. Left as notes: at 80x24 the 'board created' line of the lane settings is below the window, a lanes directory deleted while the form is open, two failed renames in a row.
+- **2026-12-28 04:18 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
