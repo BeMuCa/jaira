@@ -1,9 +1,13 @@
 package tui
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"charm.land/lipgloss/v2"
 
 	"github.com/BeMuCa/jaira/core/inbox"
 	"github.com/BeMuCa/jaira/core/ticket"
@@ -191,5 +195,114 @@ func TestAnOpenLogbookTicketStaysReadOnlyOverAReload(t *testing.T) {
 			t.Errorf("%s: mode %v, message %q; want the refusal", k, m.mode, m.message)
 		}
 		press(m, "esc")
+	}
+}
+
+// openOfDocs opens a ticket of the board docs, whose last lane is terminal,
+// while the default board is on the screen. Without an outcome the last lane
+// refuses it.
+func openOfDocs(t *testing.T, outcome string) *Model {
+	t.Helper()
+	t.Setenv("JAIRA_USER", "berk")
+	m := newInboxModel(t, 150, 40)
+	addBoard(t, m, "docs", "Draft", "Proof", "Published")
+	last := filepath.Join(m.store.Root, ticket.DirName, "boards", "docs", "lanes", "published.md")
+	if err := os.WriteFile(last, []byte("---\nid: published\nname: Published\nprecedence: 30\nterminal: true\n---\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	tk, err := m.store.Create(map[string]string{
+		ticket.FieldID: ticket.NewID(now), ticket.FieldTitle: "Of another board",
+		ticket.FieldStatus: "draft", ticket.FieldBoard: "docs", ticket.FieldAssignee: "berk",
+		ticket.FieldGoal: "g", ticket.FieldDoD: "d", ticket.FieldContext: "c",
+		ticket.FieldCreatedAt: ticket.FormatTime(now), ticket.FieldUpdatedAt: ticket.FormatTime(now),
+		ticket.FieldOutcomeWhat: outcome, ticket.FieldOutcomeWhy: outcome, ticket.FieldOutcomeResolves: outcome,
+	}, map[string][]string{ticket.FieldBlockedBy: nil, ticket.FieldCommits: nil}, "## Definition of Done\n\n- [x] d\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := m.reload(); err != nil {
+		t.Fatal(err)
+	}
+	m.showDetailWithoutAck(tk)
+	return m
+}
+
+// A ticket of another board is moved, forced and accepted by the lanes of its
+// own board: those of the board on the screen are not lanes it can sit in.
+func TestATicketOfAnotherBoardGoesByItsOwnLanes(t *testing.T) {
+	for _, c := range []struct {
+		name, want, outcome string
+		act                 func(m *Model)
+	}{
+		{"move", "proof", "", func(m *Model) {
+			press(m, "m")
+			if bar := stripANSI(m.statusBar()); !strings.HasSuffix(bar, "to: [Draft] Proof Published") {
+				t.Errorf("the picker offers %q, want the lanes of docs", bar)
+			}
+			press(m, "j")
+			press(m, "enter")
+		}},
+		{"force", "published", "", func(m *Model) {
+			press(m, "m")
+			press(m, "j")
+			press(m, "j")
+			press(m, "enter")
+			if m.pending == nil {
+				t.Fatalf("the last lane took it without an outcome: %s", m.message)
+			}
+			press(m, "f")
+			press(m, "y")
+		}},
+		{"accept", "published", "o", func(m *Model) { m.accept() }},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			m := openOfDocs(t, c.outcome)
+			id := m.detail.ID
+			c.act(m)
+			if tk, err := m.store.Load(id); err != nil || tk.Status != c.want {
+				t.Errorf("in %q, %v; want %s. message: %s", tk.Status, err, c.want, m.message)
+			}
+		})
+	}
+}
+
+// A lane file added while a lane is being picked does not change which one
+// enter means.
+func TestTheMovePickerKeepsItsLanesOverAReload(t *testing.T) {
+	m := openOfDocs(t, "o")
+	id := m.detail.ID
+	m.boardName = "docs"
+	if err := m.reload(); err != nil {
+		t.Fatal(err)
+	}
+	press(m, "m")
+	press(m, "j")
+	first := filepath.Join(m.store.Root, ticket.DirName, "boards", "docs", "lanes", "a.md")
+	if err := os.WriteFile(first, []byte("---\nid: a\nname: A\nprecedence: 5\n---\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.reload(); err != nil {
+		t.Fatal(err)
+	}
+	press(m, "enter")
+	if tk, err := m.store.Load(id); err != nil || tk.Status != "proof" {
+		t.Errorf("in %q, %v; want proof, the lane that was picked", tk.Status, err)
+	}
+}
+
+// However narrow the terminal, the picker shows the lane enter would move to.
+func TestTheMovePickerAlwaysShowsThePickedLane(t *testing.T) {
+	for _, w := range []int{60, 80, 120, 240} {
+		m := newTestModel(t, w, 32)
+		m.laneIdx, m.cardIdx = 0, 0
+		press(m, "m")
+		for i, l := range m.lanes.Lanes {
+			m.moveTarget = i
+			bar := stripANSI(m.statusBar())
+			if !strings.Contains(bar, "["+l.Name+"]") || !strings.HasPrefix(bar, "move "+ticket.Handle(m.moving.ID)+" to: ") || lipgloss.Width(bar) > w {
+				t.Errorf("w=%d, %s picked: %q", w, l.ID, bar)
+			}
+		}
 	}
 }

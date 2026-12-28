@@ -1196,7 +1196,7 @@ func (m *Model) header() string {
 func (m *Model) statusBar() string {
 	if m.mode == modeMove {
 		var parts []string
-		for i, l := range m.lanes.Lanes {
+		for i, l := range m.moveLanes.Lanes {
 			label := l.Name
 			if i == m.moveTarget {
 				label = stySelected.Render("[" + label + "]")
@@ -1205,11 +1205,12 @@ func (m *Model) statusBar() string {
 			}
 			parts = append(parts, label)
 		}
-		what := ""
-		if m.moving != nil {
-			what = ticket.Handle(m.moving.ID) + " "
+		// The picked lane stays on the line, whatever has to go in front of it.
+		what, first := "move "+ticket.Handle(m.moving.ID)+" to: ", 0
+		for first < m.moveTarget && lipgloss.Width(what+strings.Join(parts[first:m.moveTarget+1], " ")) >= m.width {
+			first++
 		}
-		return truncate("move "+what+"to: "+strings.Join(parts, " "), m.width)
+		return truncate(what+strings.Join(parts[first:], " "), m.width)
 	}
 	if m.mode == modeFilter {
 		return truncate(styHelpKey.Render("/")+m.input+stySelected.Render("▏"), m.width)

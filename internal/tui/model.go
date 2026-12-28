@@ -232,9 +232,11 @@ type Model struct {
 	copied bool
 
 	moveTarget int // lane index highlighted in the move picker
-	// moving is the ticket the move picker was opened for, pinned for the
-	// same reason as rejecting.
-	moving *ticket.Ticket
+	// moving is the ticket the move picker was opened for, and moveLanes the
+	// lanes of its own board, which moveTarget counts in. Both are pinned for
+	// the same reason as rejecting.
+	moving    *ticket.Ticket
+	moveLanes *lane.Set
 
 	// index answers what is linked to what, across the board, the logbook
 	// and the archive. Built once per reload rather than per render: every
@@ -1697,7 +1699,7 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		case "esc", "q":
 			m.mode = m.returnTo
 		case "j", "down", "l", "right":
-			if m.moveTarget < len(m.lanes.Lanes)-1 {
+			if m.moveTarget < len(m.moveLanes.Lanes)-1 {
 				m.moveTarget++
 			}
 		case "k", "up", "h", "left":
@@ -2413,15 +2415,38 @@ func (m *Model) openMove() {
 	if t == nil || m.refuseLogged(t) {
 		return
 	}
-	m.moving = t
+	lanes, err := m.lanesOf(t)
+	if err != nil {
+		m.notify(err.Error(), true)
+		return
+	}
+	m.moving, m.moveLanes = t, lanes
 	m.moveTarget = 0
-	for i, l := range m.lanes.Lanes {
+	for i, l := range lanes.Lanes {
 		if l.ID == t.Status {
 			m.moveTarget = i
 		}
 	}
 	m.returnTo = m.mode
 	m.mode = modeMove
+}
+
+// lanesOf is the lanes of the board t runs on. The details can show a ticket of
+// another board than the one on the screen.
+func (m *Model) lanesOf(t *ticket.Ticket) (*lane.Set, error) {
+	b := lane.BoardOf(t)
+	if b == m.boardName {
+		return m.lanes, nil
+	}
+	return lane.LoadBoard(m.store.Root, b)
+}
+
+// gateEnvFor is gateEnv against the board t runs on, as the CLI's envFor is.
+func (m *Model) gateEnvFor(t *ticket.Ticket) (gate.Env, error) {
+	lanes, err := m.lanesOf(t)
+	env := m.gateEnv()
+	env.Lanes = lanes
+	return env, err
 }
 
 // linkIndex is this reload's relation index, built on first use so a board
@@ -2494,14 +2519,14 @@ func (m *Model) prWait(n int) gate.PRWait {
 // applyMove moves the ticket the picker was opened for to the lane it points at.
 func (m *Model) applyMove() {
 	t := m.moving
-	if t == nil || m.moveTarget >= len(m.lanes.Lanes) {
+	if t == nil || m.moveTarget >= len(m.moveLanes.Lanes) {
 		m.mode = m.returnTo
 		return
 	}
 	if m.unseen(t) {
 		return
 	}
-	m.moveTo(t.ID, m.lanes.Lanes[m.moveTarget], "")
+	m.moveTo(t.ID, m.moveLanes.Lanes[m.moveTarget], "")
 }
 
 // unseen refuses to act on t when the ticket has been written since t was put on
@@ -2571,9 +2596,12 @@ func (m *Model) leaveSendBack() *sendBack {
 // why is what a person typed for a send-back out of their own lane; empty
 // until the prompt has asked for it.
 func (m *Model) moveTo(id string, target *lane.Lane, why string) {
-	env := m.gateEnv()
-
 	full, err := m.store.Load(id)
+	if err != nil {
+		m.notify(err.Error(), true)
+		return
+	}
+	env, err := m.gateEnvFor(full)
 	if err != nil {
 		m.notify(err.Error(), true)
 		return
@@ -2583,7 +2611,7 @@ func (m *Model) moveTo(id string, target *lane.Lane, why string) {
 	// what was wrong with it — the loss fe5a979 kept the follow-up ticket for.
 	// An empty reason keeps the prompt open, as reject's does.
 	note := ""
-	if m.sendsBackFromPerson(full.Status, target.ID) {
+	if sendsBackFromPerson(env.Lanes, full.Status, target.ID) {
 		if why == "" {
 			m.sendingBack = &sendBack{id: full.ID, from: full.Status, target: target, back: m.returnTo}
 			m.input = ""
@@ -2653,9 +2681,9 @@ func (m *Model) moveTo(id string, target *lane.Lane, why string) {
 // sendsBackFromPerson reports a move from a lane a person decides in — one
 // only a person may move work on from, or one a question waits in — to an
 // earlier lane: the give-back that has to say why.
-func (m *Model) sendsBackFromPerson(from, to string) bool {
-	l, ok := m.lanes.Get(from)
-	return ok && (l.RequiresHumanExit || l.RequiresQuestion) && m.lanes.SendsBack(from, to)
+func sendsBackFromPerson(lanes *lane.Set, from, to string) bool {
+	l, ok := lanes.Get(from)
+	return ok && (l.RequiresHumanExit || l.RequiresQuestion) && lanes.SendsBack(from, to)
 }
 
 // sendBackPrompt is the status line while a send-back waits for its reason.
@@ -2698,7 +2726,12 @@ func (m *Model) forceMove() {
 	if m.unseen(p.shown) {
 		return
 	}
-	res, err := move.Move(m.store, m.gateEnv(), p.ticketID, move.Request{
+	env, err := m.gateEnvFor(p.shown)
+	if err != nil {
+		m.notify(err.Error(), true)
+		return
+	}
+	res, err := move.Move(m.store, env, p.ticketID, move.Request{
 		To: p.target.ID, Actor: p.actor, ActorAliases: identity.Aliases(m.store.Root),
 		Force: true, ByPerson: true, ClaimOnPull: true, Note: p.note, Folder: m.settleFolder(), Prepare: m.settlePrepare(),
 	})

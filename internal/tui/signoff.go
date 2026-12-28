@@ -179,7 +179,12 @@ func (m *Model) accept() {
 		return
 	}
 	id := m.detail.ID
-	next := m.lanes.Terminal()
+	env, err := m.gateEnvFor(m.detail)
+	if err != nil {
+		m.notify(err.Error(), true)
+		return
+	}
+	next := env.Lanes.Terminal()
 	if next == nil {
 		m.notify("no terminal lane is installed, so there is nowhere to accept this to", true)
 		return
@@ -187,7 +192,6 @@ func (m *Model) accept() {
 	if m.unseen(m.detail) {
 		return
 	}
-	env := m.gateEnv()
 	if vs := gate.CheckAdvance(env, m.detail, gate.Request{
 		To: next.ID, Actor: identity.Current(m.store.Root),
 		ActorAliases: identity.Aliases(m.store.Root), Interactive: true,
