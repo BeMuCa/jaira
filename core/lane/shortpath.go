@@ -97,14 +97,22 @@ func (s *Set) FullPathFrom(t *ticket.Ticket) *Lane {
 
 // CameTo is the lane t has come to: the one it is in, or for a parked ticket the
 // one it parked from, since the parking lane's place on the board says nothing
-// about what t went through.
+// about what t went through. "" when a parked ticket does not say, or names a
+// lane this board lacks: the caller then has to take the strict side.
 func (s *Set) CameTo(t *ticket.Ticket) string {
-	if cur, ok := s.Get(t.Status); ok && cur.RequiresBlockedReason && t.Doc() != nil {
-		if from, _, err := t.Doc().Scalar(ticket.FieldParkedFrom); err == nil && strings.TrimSpace(from) != "" {
-			return strings.TrimSpace(from)
-		}
+	cur, ok := s.Get(t.Status)
+	if !ok || !cur.RequiresBlockedReason {
+		return t.Status
 	}
-	return t.Status
+	if t.Doc() == nil {
+		return ""
+	}
+	from, _, err := t.Doc().Scalar(ticket.FieldParkedFrom)
+	from = strings.TrimSpace(from)
+	if err != nil || s.Index(from) < 0 {
+		return ""
+	}
+	return from
 }
 
 // PastWork reports a lane after the one the work is done in.

@@ -229,6 +229,7 @@ func TestTheShortPathStaysOnPastALaneItSkipped(t *testing.T) {
 	}{
 		{"todo", "", true}, {"in-progress", "", true}, {"blocked", "in-progress", true},
 		{"testing", "", false}, {"review", "", false}, {"signoff", "", false}, {"done", "", false}, {"blocked", "testing", false},
+		{"blocked", "", false}, {"blocked", "gone", false},
 	} {
 		for _, more := range [][]string{nil, {"board=old"}} {
 			t.Run(strings.Join(append([]string{c.from, c.parked}, more...), " "), func(t *testing.T) {

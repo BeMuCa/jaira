@@ -138,3 +138,25 @@ func TestABlockerEndsTheShortPath(t *testing.T) {
 		}
 	}
 }
+
+// A ticket parked by a jaira that did not write parked-from yet, or from a lane
+// the board lacks now, is held to everything: it does not say what it went
+// through.
+func TestAParkedTicketThatDoesNotSayFromWhereIsHeldToEverything(t *testing.T) {
+	for _, from := range []string{"", "gone"} {
+		for _, to := range []string{"review", "signoff"} {
+			s, env, tk := shortPathFixture(t, "blocked", map[string]string{"parked-from": from, "red-test": "", "test-verdict": ""})
+			res, err := Move(s, env, tk.ID, Request{To: to, Actor: "me"})
+			if err != nil || len(res.Refused) == 0 {
+				t.Errorf("parked from %q, to %s: not refused (%v)", from, to, err)
+			}
+		}
+		s, env, tk := shortPathFixture(t, "blocked", map[string]string{"parked-from": from, "review-gaps": "blocker: x"})
+		if _, err := Move(s, env, tk.ID, Request{To: "in-progress", Actor: "me"}); err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := s.Load(tk.ID); got.Status != "in-progress" || got.Bugfix() {
+			t.Errorf("parked from %q with a blocker: in %s, short path %v", from, got.Status, got.Bugfix())
+		}
+	}
+}
