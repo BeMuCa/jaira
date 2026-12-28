@@ -20,14 +20,14 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T04:18:25Z
+updated-at: 2026-12-28T04:18:29Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
 outcome-what: "Boards get a personal catalogue ~/.jaira/boards, boards create --lanes, publish/shared/adopt, and B in the lane settings opens a create form. After the merge of origin/master: copies carry a board's new-tickets file, every board directory is written beside its place and swapped in whole with leftover files and their modes kept, creates run under the store lock, a board with a lane that does not load or that its order does not name is not copied, picked lanes stand where 'lanes add' puts them, the form fits windows from 30x8 up with any refusal."
 outcome-why: "Boards could only be made by hand in one repo; Berk wants them handled like lanes. The hunts and the review after the merge found ways to lose a board or half of one."
 outcome-resolves: "DoD 1-9, proofs on the items. Checked: concurrency, error paths, unusual input, permissions; tests named on the items."
-review-summary: "Full review at a73905411 (210 lines changed since the last one). A board can now be made and passed on like a lane. 'jaira boards create --lanes a,b' picks single lanes from today's board, the catalogue and the built-ins; B in the lane settings opens a form that does the same with a name, a required description and a tick list. Every new board is also copied into ~/.jaira/boards, and 'boards types' and 'boards create --type' read that folder, so any repository can build it. 'boards publish' copies a board into .jaira/shared/<you>/boards, 'boards shared' lists those, 'boards adopt' takes one into the catalogue. Each copy is written beside its place and swapped in whole, creates run under a lock, and the file new-tickets travels along. A lane file that does not load stops the copy and is named; while one is broken, no lane from outside today's board can be picked. The form loads the board afresh on enter and refuses a lane that is gone."
+review-summary: "none"
 review-gaps: |-
   blocker: DoD 7 - a board that is created but not saved to the catalogue is not always told: SaveToCatalogue (core/lane/boardshare.go:89) returns no error when there is no home directory (HOME and JAIRA_HOME unset, as in a cron job or a bare container). Ran: env -u HOME -u JAIRA_HOME jaira boards create nohome --lanes backlog,done --description d --json exits 0 with catalogue_saved false, catalogue_error empty and nothing on stderr. The board itself is right and nothing is lost. Fix: return the error AdoptBoard already gives for this ("no home directory for the board catalogue"), with a test
   note: edge: at 80x24 with the ten default lanes the line "board quick created ..." is below the window after enter, so the form just closes; a failed catalogue save is shown on the same line (internal/tui/lanes.go:963). It is visible from about 27 rows. Fix: show the outcome where it fits, for example with m.notify
