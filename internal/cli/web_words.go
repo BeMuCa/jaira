@@ -71,6 +71,8 @@ func pageWords(vs gate.Violations, lanes *lane.Set, t *ticket.Ticket, at pageAt)
 			msg := fmt.Sprintf("%s yet. Commit the change with %s in the message, %s, then press again", head, h, bring(own))
 			if !at.onRef {
 				msg += fmt.Sprintf(". To record them by hand instead: 'jaira set %s commits=<sha>[,<sha>]'", h)
+			} else {
+				msg += fmt.Sprintf(". If it is already committed without %s, %s; no commits are recorded then", h, pageForce)
 			}
 			if elsewhere {
 				other := "that branch"

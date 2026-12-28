@@ -517,6 +517,25 @@ func TestWebRefusalPanelStepsWork(t *testing.T) {
 			})
 			d.untouched()
 		})
+		// Work committed without the handle: the named override moves the card.
+		t.Run(place+" without commits", func(t *testing.T) {
+			d := newDecidable(t, place, "signoff", "ada", false)
+			press := func(more string) (int, map[string]any) {
+				now := d.shown()
+				return d.b.call("POST", "/"+d.id+"/move", `{"to":"done","from":"signoff","version":`+quote(now["version"].(string))+more+`}`)
+			}
+			code, ans := press("")
+			if said := fmt.Sprint(ans["refused"]); code != 409 || !strings.Contains(said, pageForce+"; no commits are recorded then") {
+				t.Fatalf("%d %s", code, said)
+			}
+			if code, ans = press(`,"force":true`); code != 200 {
+				t.Fatalf("Move anyway: %d %v", code, ans)
+			}
+			if now := d.shown(); now["status"] != "done" || len(fmt.Sprint(now["commits"])) > len("<nil>") {
+				t.Errorf("status %v, commits %v", now["status"], now["commits"])
+			}
+			d.untouched()
+		})
 	}
 }
 
@@ -654,7 +673,7 @@ func TestWebRefusalsNameThePage(t *testing.T) {
 	if msg := codeSays(bare, gate.CodeNeedsSignal); !strings.Contains(msg, "Add one in the panel") {
 		t.Error(msg)
 	}
-	if msg := codeSays(bare, gate.CodeNeedsCommits); strings.Contains(msg, "jaira") || !strings.Contains(msg, "then press again") {
+	if msg := codeSays(bare, gate.CodeNeedsCommits); strings.Contains(msg, "jaira") || !strings.Contains(msg, "then press again") || !strings.Contains(msg, pageForce) {
 		t.Error(msg)
 	}
 	// A hunt owed elsewhere than the served checkout says where.
