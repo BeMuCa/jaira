@@ -31,6 +31,19 @@ test('a message is cut at what it names, and nothing of it is lost', () => {
   }
 });
 
+test('a person is named with spaces and in any case, but not in an email address', () => {
+  const refs = [{ name: 'Alex', person: 'a', label: '' }, { name: 'Alex Berg', person: 'b', label: '' }, { name: 'A3K9QP', ticket: 't', label: '' }];
+  for (const [text, named] of [
+    ['hi @alex berg, and @Alex.', ['b', 'a']],
+    ['x@alex.de, x@alex, @alexander, @alex.berg and @Alex_1', []],
+    ['@Alex @A3K9QP', ['a', undefined]],
+  ] as const) {
+    const pieces = piecesOf(text, refs);
+    assert.equal(pieces.map((p) => p.text).join(''), text);
+    assert.deepEqual(pieces.filter((p) => p.ref).map((p) => p.ref?.person), named);
+  }
+});
+
 test('the sections keep the order of the notices', () => {
   const n = (key: string, section: string) => ({ key, section }) as Notice;
   assert.deepEqual(sectionsOf([n('a', 'Q'), n('b', 'Q'), n('c', 'PR')]).map((s) => [s.title, s.notices.length]), [['Q', 2], ['PR', 1]]);

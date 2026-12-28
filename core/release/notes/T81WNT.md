@@ -1,0 +1,4 @@
+- Write `@Name` in a ticket note (`jaira note <id> "@Berk please look"`) to tell a person: after their next fetch they have one entry under MENTIONS in Comms, `jaira inbox` and the Messages page of `jaira web`, and it opens the ticket. Use their jaira name or any alias on the people list; a name with spaces works as it is. An @ in code, in an email address or before a name nobody has does nothing, and neither does a note this computer had fetched before the update.
+- Read the new kind `mentioned` in `jaira inbox --json` where a script tells the kinds apart.
+- Open the conversation with a person a message names: `@Name` is coloured in Comms, and `m` on the message opens it; in `jaira web`, click it. The person named is not told and never gets the text: a message goes to the one it is written to.
+- Type `@` while writing a message in Comms to choose a person, a milestone or a ticket from a list: the arrows pick, enter or tab takes, esc closes the list.

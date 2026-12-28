@@ -365,7 +365,10 @@ type Model struct {
 	chatSending  bool
 	chatStatus   string
 	chatRefs     []inbox.Ref
-	chatRefIdx   int
+	// The suggestions for the @ being typed: the chosen one, and the place of the
+	// @, counted from 1, whose list esc closed.
+	chatPick, chatPickOff int
+	chatRefIdx            int
 	// asked reads the open questions of the chats of the board at askedRoot,
 	// answering is the one being answered in Comms, nil for none, and
 	// answerStatus what became of the last answer, until the next key.
