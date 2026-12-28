@@ -57,18 +57,20 @@ bounded() {
   o="$(mktemp)"; e="$(mktemp)"
   ( trap - INT QUIT; exec "$hc" "$@" ) >"$o" 2>"$e" &
   p=$!
-  # The watchdog: a TERM, once hc has answered, ends its sleep and it.
-  # Before its own KILL it stops listening to that TERM: the script sees hc end
-  # at once, and its TERM came before the message was written on a full machine.
-  ( s=""; trap '[ -z "$s" ] || kill "$s" 2>/dev/null; exit 0' TERM
+  # The watchdog: a USR1, once hc has answered, ends its sleep and it. Not a
+  # TERM: server.sh's undo ignores that one, everything it starts inherits so,
+  # and bash cannot trap it again - each hc then took the whole budget.
+  # Before its own KILL it stops listening to that USR1: the script sees hc end
+  # at once, and its USR1 came before the message was written on a full machine.
+  ( s=""; trap '[ -z "$s" ] || kill -KILL "$s" 2>/dev/null; exit 0' USR1
     sleep "$left" >/dev/null 2>&1 & s=$!; wait "$s"
-    trap '' TERM
+    trap '' USR1
     kill -KILL "$p" 2>/dev/null && echo "herdr-hc.sh: hc $1 gave no answer before the ${secs}s were up" >&2 ) >/dev/null &
   w=$!
   # bash's own 'Killed' line goes: callers show the last line of stderr.
   { wait "$p"; } 2>/dev/null || rc=$?
-  kill "$w" 2>/dev/null || true
-  wait "$w" 2>/dev/null || true
+  kill -USR1 "$w" 2>/dev/null || true
+  { wait "$w"; } 2>/dev/null || true
   # hc names every refusal. None at all: it could not write one, or crashed.
   if [ "$rc" != 0 ] && [ "$rc" != 137 ] && [ ! -s "$o" ] && [ ! -s "$e" ]; then
     echo "herdr-hc.sh: hc $1 failed without a word (exit $rc) and may have worked all the same: is ${TMPDIR:-/tmp} full?" >&2

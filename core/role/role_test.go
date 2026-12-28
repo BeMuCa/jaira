@@ -1289,6 +1289,35 @@ func TestHerdrHcPassesOnWhatHcSaidLast(t *testing.T) {
 	}
 }
 
+// The limit is for an hc that does not answer; one that does is not waited for
+// any longer. server.sh's undo ignores TERM, HUP and INT, and herdr-hc.sh
+// inherits that: its watchdog then slept through the whole limit after every
+// answer, and the tab of a failed start stayed open (1YAR2C).
+func TestHerdrHcIsQuickWhereSignalsAreIgnored(t *testing.T) {
+	t.Parallel()
+	bash, err := exec.LookPath("bash")
+	if err != nil {
+		t.Skipf("no bash on this machine: %v", err)
+	}
+	path := jairaPath(t)
+	bin := t.TempDir()
+	if err := os.WriteFile(filepath.Join(bin, "hc"), []byte("#!/bin/sh\necho '{}'\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	script := filepath.Join("builtin", "jaira-dispatcher", "scripts", "herdr-hc.sh")
+	const timeout = 20
+	cmd := exec.Command(bash, "-c", `trap '' TERM INT HUP; exec "$BASH" "$@"`, "undo", script, "tab", "close", "t1")
+	cmd.Env = append(os.Environ(), "HC_TERMINAL_ID=", "HC_BIN=", "JAIRA_HC_TIMEOUT="+strconv.Itoa(timeout), "PATH="+bin+string(os.PathListSeparator)+path)
+	start := time.Now()
+	out, err := cmd.CombinedOutput()
+	if err != nil || len(out) > 0 {
+		t.Errorf("tab close: %v, said %q", err, out)
+	}
+	if took := time.Since(start); took > timeout*time.Second/2 {
+		t.Errorf("took %s although hc answered at once", took)
+	}
+}
+
 // The limit is the whole call's, however often it asks hc: no hc may be given
 // time past it. SECONDS counts whole seconds, so what counts is the second an hc
 // starts in plus the time it is given.
