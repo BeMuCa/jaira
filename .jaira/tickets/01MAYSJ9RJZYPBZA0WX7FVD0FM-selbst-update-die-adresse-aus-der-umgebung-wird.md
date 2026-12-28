@@ -1,7 +1,7 @@
 ---
 id: 01MAYSJ9RJZYPBZA0WX7FVD0FM
 title: "Selbst-Update: die Adresse aus der Umgebung wird streng gelesen, https faellt nie auf http zurueck"
-status: in-progress
+status: review
 ready: true
 creator: alex
 assignee: Sascha
@@ -26,25 +26,21 @@ commits:
   - 32737edfee454cd8ab9cf0ab64050fef0faf0059
   - 1e7b0e485308b68a69e3dba2596165e85d8dfd32
   - 4c803aca261c0170979f3b43a98ae8fc98f57746
+  - 28bf3ce2be42b17fdc322bce1973e426a6740eeb
+  - 61f500b800ac52e45ce655bc3edc85f0476207c7
 created-at: 2026-12-28T17:01:00Z
-updated-at: 2026-12-28T18:45:08Z
+updated-at: 2026-12-28T18:48:52Z
 updated-by: Sascha
 claimed-by: NVV6MG-3413155
 claimed-at: 2026-12-28T18:28:23Z
-outcome-what: "Neun Commits aus PR 392 uebernommen (Autor Kinan) plus Notiz: net/url fuer die Adressen, Pruefung jeder Weiterleitung und jeder Download-Adresse, Warnung bei nicht genutzter Adresse, keine Zugangsdaten in Ausgaben"
-outcome-why: "OverrideOf las den Host von Hand (http://localhost:80@fremd galt als lokal), Weiterleitungen auf http wurden befolgt, das Passwort stand in Warnungen und Fehlern"
+outcome-what: "Neun Commits aus PR 392 (Autor Kinan) plus eigene: net/url fuer die Adressen, Pruefung jeder Weiterleitung und Download-Adresse, Warnung bei nicht genutzter Adresse, keine Zugangsdaten in Ausgaben; nach dem Review: ref vorne im Query, adopt nennt uebersprungene Lanes"
+outcome-why: "OverrideOf las den Host von Hand, Weiterleitungen auf http wurden befolgt, das Passwort stand in Warnungen und Fehlern"
 outcome-resolves: "1: readOverride/trusted; 2: CheckStep im Client und in market.fetch; 3: ShownAddress/CleanError; 4: Notiz"
 executed-by: opus-5-6 medium
-review-summary: "Die drei Adress-Variablen (JAIRA_RELEASE_API, JAIRA_RELEASE_DOWNLOADS, JAIRA_MARKET_API) werden jetzt mit net/url gelesen statt am Textanfang geprueft: https gilt, http nur fuer genau localhost, 127.0.0.1 oder ::1 und nie mit Benutzerteil. http://localhost:80@fremder.host zaehlt damit nicht mehr als eigener Computer. Beide Clients lehnen eine Weiterleitung von https auf http ab, auch auf den eigenen Computer; die Lane-Liste prueft zusaetzlich jede Download-Adresse, die der Server nennt. Eine gesetzte, aber nicht benutzte Adresse wird mit Grund auf stderr genannt. Meldungen und Fehler zeigen von der Adresse nur Schema, Host und Pfad, im Zweifel gar nichts."
-review-gaps: |-
-  note: edge: fix-now: core/market/market.go:70 - hat JAIRA_MARKET_API im Query ein @ oder %40 und schon ein eigenes ref, wird ein zweites ref hinten angehaengt; ein Server, der den ersten Wert liest, liefert main statt des Tags (nachgestellt: ?ref=main&user=bob%40corp.com&ref=v0.3.0). Fix: ref vorne einsetzen statt anhaengen, dazu ein Testfall
-  note: edge: fix-now: internal/cli/market.go:102 - adopt verwirft die Warnungen von List; eine Lane, die wegen einer http-Download-Adresse uebersprungen wurde, heisst dann "no lane in the marketplace", ohne Grund (nachgestellt). Fix: die Warnungen wie in lanes market auf stderr ausgeben, dazu ein Test
-  note: limit: https mit Benutzerteil bleibt erlaubt, das Verbot gilt nur fuer http; so steht es auch in der Release-Notiz
-  note: elsewhere: internal/cli/self.go:213 - self upgrade --json ersetzt das Programm, ohne eine wirksame fremde Adresse zu nennen; war vorher schon so, neues Ticket
-  note: elsewhere: core/selfupdate/selfupdate.go:190 - der Pfad wird hinter einen Query der eigenen Adresse geklebt, eine Adresse mit ?token=x funktioniert deshalb nicht; war vorher schon so, neues Ticket
-  note: elsewhere: internal/cli/market.go:51 und :140 - --json gibt die Download-Adresse der Liste ganz aus, samt Query und Benutzerteil; war vorher schon so, neues Ticket
-test-verdict: "pass: core/selfupdate, core/market, core/release, internal/wintrap, core/role-Pruefung und die betroffenen Tests in internal/cli gruen (RC=0); DoD 1-4 im Baum geprueft; Binary gegen lokalen Server ausprobiert, Fehlerweg exit 1 ohne Zugangsdaten; schreibt nichts, daher kein Zwei-Schreiber-Test. Ganze Suite noch nicht gelaufen: CI des Pull Requests"
-hunt-verdict: "pass: bughunt done at 61f500b80, 2 change (kein Blocker, als Notiz), 3 pre-existing (Notiz fuer die Person)"
+review-summary: "none"
+review-gaps: none
+test-verdict: "pass: core/market, core/selfupdate, core/release, internal/wintrap, core/role-Pruefung, betroffene internal/cli-Tests gruen (RC=0); beide fix-now-Kanten zu, je mit Test; DoD 1-4 erfuellt; schreibt nichts. Ganze Suite noch nicht gelaufen: CI des Pull Requests"
+hunt-verdict: "pass: bughunt done at 28bf3ce2b, 2 change (kein Blocker, als Notiz), 0 pre-existing; danach nur eine Zeile in der Release-Notiz"
 review-verdict: "accept: alle vier Punkte erfuellt und durch Tests belegt, kein Blocker; zwei kleine Kanten gehen einmal zurueck. Die ganze Testsuite lief hier nicht, sie steht vor dem Merge noch aus"
 review-round: 1
 review-verdict-gaps: |-
@@ -111,3 +107,13 @@ stop-after-fix: ""
 - **2026-12-28 18:35 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
 - **2026-12-28 18:36 · Sascha** — stop-after-fix gesetzt: zwei fix-now-Kanten, unter 50 Zeilen, weder Sperre noch Parser.
 - **2026-12-28 18:45 · Sascha** — stop-after-fix wieder geleert: mit den Tests sind es 53 Zeilen, die Grenze ist 50. Beide fix-now-Kanten zu: ref steht jetzt vorne im Query (TestThePinIsTheFirstRef, acht Query-Formen), adopt nennt die Warnungen auf stderr (TestLanesMarketAdoptSaysWhyALaneWasSkipped).
+- **2026-12-28 18:45 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 18:45 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 18:45 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 18:46 · Sascha** — waiting: bug hunt Runde 2 (Unteragent) since 18:46
+- **2026-12-28 18:47 · Sascha** — bughunt: change: core/market/market.go:72 - class: a JAIRA_MARKET_API whose query holds an @ or %40 and names a ref of its own goes out with two different refs; since the pin now stands in front, a server that reads the last value of a repeated parameter (PHP does) serves the own ref instead of the tag, and the comment at 70 "a server reads the first one" holds only for some servers; before 28bf3ce2b it was the first-value servers that went wrong; example: a released 0.3.0 with https://m.invalid/lanes?ref=main&user=bob%40corp.com asks for ?ref=v0.3.0&ref=main&user=bob%40corp.com, while without the %40 the own ref is replaced; TestThePinIsTheFirstRef reads only the first value and cannot see it. Not marked blocker: it needs an own ref, an @ and a last-value server; ran: scratch test in core/market printing Query()["ref"] = [v0.3.0 main]; the server side is read, not run
+- **2026-12-28 18:47 · Sascha** — bughunt: change: internal/cli/market.go:107 - class: plain-text warnings go to stderr under --json too, in front of the structured error that --json promises there (root.go:239), so stderr as a whole is no JSON any more; same pattern from this ticket in market.go:85 (skipped address) and self.go:120; root.go:379 and 384 hold such warnings back under --json; example: --json lanes market adopt critique, with a listing whose download_url is http://mirror.invalid/critique.md: exit 2, stderr starts with "jaira: warning: ..." and then the error object, a JSON parser fails at column 1; also with any one broken lane in the listing and a mistyped id. Not marked blocker: exit code and stdout stay right; ran: built binary against a local server, stderr parsed with python json (JSONDecodeError), same for the skipped address
+- **2026-12-28 18:47 · Sascha** — hunt report: 2 findings, both change (no blocker), as notes on FVD0FM | read whole: none anew, all files were read in the first hunt; read as a diff since 61f500b80: core/market/market.go and its test, internal/cli/market.go and override_warning_test.go, with the functions around them | not checked: a real last-value server; the full internal/cli suite (only TestLanesMarket* and TestOverride*, plus core/market and core/selfupdate, all green). The hunter had run jaira show before loading the role, so it saw the story and the earlier notes: these eyes were not fully fresh
+- **2026-12-28 18:47 · Sascha** — bughunt: done at 28bf3ce2b - 2 findings (2 change, 0 pre-existing) in 2 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/market/market.go core/market/market_test.go core/release/notes/FVD0FM.md core/selfupdate/address.go core/selfupdate/address_test.go core/selfupdate/override_test.go core/selfupdate/selfupdate.go docs/COMMANDS.md internal/cli/market.go internal/cli/override_warning_test.go internal/cli/self.go
+- **2026-12-28 18:48 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-28 18:48 · Sascha** — waiting: review Runde 2 (neuer Agent, run-lane.sh) since 18:48
