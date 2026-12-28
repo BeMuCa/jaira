@@ -5,4 +5,4 @@
 - Read stderr after `jaira claim`: on a ticket assigned to somebody else it says whose it is, `--json` has `assigned_to`, and the assignee stays; `jaira take <id>` takes the ticket over.
 - Check for the error reason `rejected` instead of `on_ref_only` in scripts: a write on a ticket rejected on its ref is refused with it, and `on_ref_only` is gone.
 - Save again when the board says somebody else changed a ticket while you typed or looked at it: nothing was written, what you typed is still there, and the screen shows the new state.
-- Repeat a command that is refused with "changed since it was read" (exit 3, reason `changed`): somebody wrote the ticket after `jaira delete` or `jaira logbook` had looked at it, and nothing was done; of two sessions that run `jaira claim` at once, one is refused.
+- Repeat a command that is refused with "changed since it was read" (exit 3, reason `changed`): somebody wrote the ticket after `jaira delete` or `jaira logbook` had looked at it, and it was neither deleted nor filed; of two sessions that run `jaira claim` at once, one is refused.

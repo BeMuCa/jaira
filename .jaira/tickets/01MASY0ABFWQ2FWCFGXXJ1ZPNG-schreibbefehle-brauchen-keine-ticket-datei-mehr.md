@@ -1,7 +1,7 @@
 ---
 id: 01MASY0ABFWQ2FWCFGXXJ1ZPNG
 title: "Schreibbefehle brauchen keine Ticket-Datei mehr, die Marken 'pull it' und 'behind ref' verschwinden"
-status: critique
+status: review
 ready: true
 creator: Sascha
 goal: "Jedes Ticket laesst sich aus jedem Checkout lesen und aendern, ohne vorher 'jaira pull' zu tippen."
@@ -26,7 +26,7 @@ related:
 follows: 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T19:42:22Z
-updated-at: 2026-12-28T01:23:10Z
+updated-at: 2026-12-28T02:02:24Z
 assignee: alex
 assigned-by: alex
 updated-by: alex
@@ -41,9 +41,9 @@ round: 4
 back-from: testing
 back-by: lane
 back-count: 2
-review-gaps: "Runde 2: Store.replacing und CheckWritable entfernt, hold liest fuer Mutate, Archive, Logbook und Delete gemeinsam. Stehen gelassen: Syncer.Replacing fragt HadNewest selbst statt ueber hadBefore (hadBefore sagt bei gleichem Inhalt nein); Syncer.Rewrite neben Store.Mutate, die Webseite braucht die sofortige Antwort des Remotes; 'jaira take' holt eine alte Datei weiter per Pull, weil das den Remote fragt"
-test-verdict: "pass: go test -race gruen (RC=0) fuer internal/cli, internal/tui, internal/wintrap und core/{ticket,refsync,move,lane,link,gate,validate,web} auf 24a87925e; danach nur webRefusal geaendert, dessen Tests gruen ohne -race; core/role shipped, core/release, shipped-history --check, npm test 172/172 und dist neu gebaut. DoD 1-6 am Baum geprueft. Mit dem Binary auf einem Probe-Board: note/set/dod/claim/move ohne Datei, git status unveraendert; 10 Schreiber gleichzeitig aus zwei Worktrees, alle 10 Notizen da; offline geschrieben und nachgesendet; Ref nicht schreibbar: exit 1, nichts geschrieben; fremdes Ticket: claim nennt grace, pull exit 3. whole suite: not run yet"
-hunt-verdict: "fail: wer ein Ticket prueft und danach schreibt (move, claim, delete, logbook), schreibt auf einen Stand, den er nicht geprueft hat"
+review-gaps: "Runde 3: doppelte Pruefung in claim entfernt (claimTicket), Parameter still an Store.Archive wieder entfernt, niemand gab ihn. Stehen gelassen: Syncer.Replacing fragt HadNewest selbst statt ueber hadBefore; Syncer.Rewrite neben Store.Mutate, die Webseite braucht die sofortige Antwort des Remotes; 'jaira take' holt eine alte Datei weiter per Pull, weil das den Remote fragt"
+test-verdict: "pass: go test -race der beruehrten Pakete auf 60274ac46 gruen, dazu core/release, core/shipped, core/role (shipped), vet, gofmt, shipped-history; Binary-Probe der fuenf Befehle ohne Datei lief auf 24a87925e; whole suite: not run yet"
+hunt-verdict: "pass: bughunt done at 60274ac46, 1 change (edge, Notiz), 2 pre-existing als JJFVPQ abgelegt"
 ---
 
 # Schreibbefehle brauchen keine Ticket-Datei mehr, die Marken 'pull it' und 'behind ref' verschwinden
@@ -61,7 +61,7 @@ hunt-verdict: "fail: wer ein Ticket prueft und danach schreibt (move, claim, del
 - [x] Ein Ticket, das jemand anderem gehoert, wechselt den Assignee durch claim oder pull nicht stillschweigend; Test
   proof: internal/cli/nofile_test.go TestClaimAndPullLeaveSomebodyElsesTicketTheirs
 - [x] go test fuer die beruehrten Pakete gruen, mit -race; Release-Notiz unter core/release/notes/<ID>.md
-  proof: go test -race: internal/cli, internal/tui, internal/wintrap, core/{ticket,refsync,move,lane,link,gate,validate,web} ok (2026-12-28 00:14); core/release/notes/J1ZPNG.md
+  proof: go test -race auf 60274ac46, 2026-12-28 01:41: internal/cli (3 Teile), internal/tui, internal/wintrap, core/{ticket,refsync,move,lane,link,gate,validate,web}, alle rc=0; Release-Note core/release/notes/J1ZPNG.md
 
 ## Options
 
@@ -111,3 +111,13 @@ Stehen gelassen: Rewrite bleibt neben Mutate, die Webseite braucht die sofortige
 - **2026-12-28 01:02 · alex** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-28 01:23 · alex** — Bughunt Runde 2 behoben, an der Ursache: wer ueber ein Ticket entscheidet, fragt unter der Sperre noch einmal. move fragt das Gate neu, wenn sich das Ticket dazwischen aendert (hoechstens 5 Mal); claim, --release und release pruefen in Mutate; delete nach getipptem Handle und logbook lehnen mit ErrChanged ab (exit 3, 'changed'); FileLane und TrimLane lassen ein weitergezogenes Ticket liegen; StampCommits vereinigt die Commits unter der Sperre. Tests: TestMoveAsksTheGateAgainWhenTheTicketChanged, TestOfTwoClaimsAtOnceOneIsRefused, TestADeleteConfirmedForAnOlderStateIsRefused.
 - **2026-12-28 01:23 · alex** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 01:23 · alex** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 01:23 · alex** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 01:23 · alex** — waiting: dritter Bughunt und go test -race der beruehrten Pakete since 01:23
+- **2026-12-28 01:57 · alex** — bughunt: change: core/ticket/trim.go:123 - class: the commit stamp is written before the lane is asked again, so a refused or skipped filing has already changed the ticket; same in internal/cli/logbook.go:320 (stamp) before :326 (StillIn); example: a ticket is sent from done to todo while "jaira logbook --all" derives its commits: it is rightly not filed, but gets the commit list, a new updated-at and updated-by, and FileLane reports nothing (filed, kept and err all empty), while the release note says "nothing was done"; edge, not a blocker: the move of the other session survives; the stamp itself is older code, the refusal after it is from 60274ac46; ran: scratch test, FileLane with a prepare whose derive moves the ticket: filed=[] kept=[] err=nil status=todo commits=[abc1234]
+- **2026-12-28 01:57 · alex** — bughunt: pre-existing: internal/cli/release.go:122 - class: releaseFromFile clears the assignee before the ticket is on its ref, and does not put it back when the push fails; example: a ticket without a ref, assignee ada, remote declines the push: "jaira release" exits 1 and the file stays here with assignee "", though the help promises "a failure leaves the ticket still yours rather than unowned"; blame: d296b37b64 (before the ticket, same order there); ran: release against a bare remote whose pre-receive hook exits 1 (exit 1, assignee: "")
+- **2026-12-28 01:57 · alex** — bughunt: pre-existing: internal/cli/release.go:62 - class: a refusal from releaseFromFile carries no NotYours, so the holder is dropped from the message; example: a ticket without a ref assigned to bob, released by ada: "is not yours to release: somebody else has it", though the help promises "refused, naming who has it"; blame: 19419ee230 and d296b37b64 (before the ticket; 60274ac46 only moved the check under the lock); ran: jaira release <id> (exit 3, no name)
+- **2026-12-28 01:57 · alex** — hunt report: 3 findings, 1 change (edge, no blocker), 2 pre-existing, all as notes on J1ZPNG | read whole: internal/cli/release.go (new in the list); read as a diff since 872d8a109: core/move, core/ticket store.go and trim.go, internal/cli claim delete handover logbook root web_write, internal/tui/model.go; the new race tests ran 5 times with -race, green | not checked: Windows file locking, and a clock that runs ahead on a second machine
+- **2026-12-28 01:57 · alex** — bughunt: done at 60274ac46 - 3 findings (1 change, 2 pre-existing) in 5 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: .jaira/tags README.md core/gate/satisfied_test.go core/lane/settle.go core/link/link.go core/link/link_test.go core/move/move.go core/move/move_test.go core/refsync/base_test.go core/refsync/local.go core/refsync/local_test.go core/refsync/refsync.go core/refsync/send_test.go core/refsync/symlink_test.go core/release/notes/J1ZPNG.md core/ticket/afterdone_test.go core/ticket/schema.go core/ticket/store.go core/ticket/store_dupe_test.go core/ticket/trim.go core/ticket/trim_test.go core/validate/validate.go core/web/ui/dist/assets/index-BGLFY-Rx.css core/web/ui/dist/assets/index-CLCMr0Ll.js core/web/ui/dist/assets/index-DhDIIZvN.css core/web/ui/dist/index.html core/web/ui/src/entities/ticket/index.ts core/web/ui/src/entities/ticket/model/behind.ts core/web/ui/src/entities/ticket/model/types.ts core/web/ui/src/entities/ticket/ui/BoardCard.svelte core/web/ui/src/entities/ticket/ui/TicketCard.svelte core/web/ui/src/widgets/ticket-details/ui/TicketDetails.svelte core/web/web.go docs/COMMANDS.md internal/cli/claim.go internal/cli/delete.go internal/cli/handover.go internal/cli/lineends_test.go internal/cli/logbook.go internal/cli/lostraces_test.go internal/cli/milestones.go internal/cli/nofile_test.go internal/cli/refs.go internal/cli/reject.go internal/cli/rejectref_test.go internal/cli/release.go internal/cli/root.go internal/cli/stalefile_test.go internal/cli/tickets.go internal/cli/web_source.go internal/cli/web_test.go internal/cli/web_write.go internal/cli/web_write_test.go internal/cli/workers_remote.go internal/tui/checklist_test.go internal/tui/edit.go internal/tui/external.go internal/tui/external_test.go internal/tui/filereminder_test.go internal/tui/model.go internal/tui/rejectref_test.go internal/tui/signoff.go internal/tui/unseen_test.go internal/tui/view.go
+- **2026-12-28 01:58 · alex** — testing: note: edge: StampCommits schreibt die Commit-Liste, bevor Logbook die Spur noch einmal fragt; ein abgelehntes oder uebersprungenes Ablegen (jaira logbook, FileLane) hat dann schon Commits und updated-at geaendert. Beispiel: Ticket geht waehrend 'jaira logbook --all' von done nach todo. Kein Verlust. Fix: StampCommits die gleiche StillIn-Pruefung mitgeben. Die zwei alten Fehler in 'jaira release' liegen als JJFVPQ.
+- **2026-12-28 02:02 · alex** — worked: testing on opus-5-6 medium (by jaira move)
