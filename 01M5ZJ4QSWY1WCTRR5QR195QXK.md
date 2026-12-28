@@ -19,7 +19,8 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-27T20:52:01Z
-updated-at: 2026-10-27T20:52:01Z
+updated-at: 2026-12-28T15:18:06Z
+updated-by: alex
 ---
 
 # Ein Worker uebergibt an einen Nachfolger, bevor ihm der Kontext ausgeht
@@ -40,4 +41,4 @@ updated-at: 2026-10-27T20:52:01Z
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 ## Progress
-
+- **2026-12-28 15:18 · alex** — Messung 2026-12-28 aus Sitzungsprotokollen (3 Tage, 677 Sitzungen, nur Zahlen; alle Modelle mit denselben Preisgewichten gerechnet, also Anteile, keine Betraege): Worker 57 %, Fehlersuchen 27 %, Reviews 14 % der Kosten. Beim Worker sind 56 % das erneute Lesen des eigenen Verlaufs; der Kontext waechst von 50 auf 250 Tausend Tokens. 26 von 117 Workern stellten 80 oder mehr Anfragen und machen 47 % der Worker-Kosten aus. Vorschlag: Uebergabe schon ab etwa 150 bis 200 Tausend Tokens oder nach einer Ruecksendung aus dem Review, nicht erst, wenn der Kontext ausgeht; 50 % des Fensters (workerContextShare) wird bei grossen Fenstern kaum erreicht. Nicht belegt: ob die Uebergabe wirklich spart, denn der Nachfolger liest Ticket und Code neu. Erst messen (Aufbau aus EJ4GAE), dann die Grenze festlegen.
