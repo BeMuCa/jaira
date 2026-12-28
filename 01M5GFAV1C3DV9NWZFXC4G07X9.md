@@ -20,7 +20,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-22T00:14:19Z
-updated-at: 2026-12-28T02:50:29Z
+updated-at: 2026-12-28T02:50:31Z
 updated-by: Berk
 claimed-by: merge-4g07x9
 claimed-at: 2026-12-28T02:23:15Z
@@ -138,3 +138,4 @@ review-verdict-gaps: |-
 - **2026-12-28 02:42 · Berk** — hunt report: 2 findings (1 change, no blocker; 1 pre-existing), as notes on 4G07X9 | read whole: none, no new file; read as a diff since ca1d5542a: core/lane/boardtypes.go, core/lane/boardshare_test.go, with the functions around them; run: leftover files, subdirectory, symlink, unwritable directory, unreadable file, write limit, 4 parallel creates on 10 leftover directories (one wins each time, nothing left behind) | not checked: Windows and macOS; a process killed between the two renames of placeOver; no test was run. The hunter saw the ticket story (jaira show ran together with loading the role), so this was not a fully blind hunt
 - **2026-12-28 02:42 · Berk** — bughunt: done at 07b2fa410 - 2 findings (1 change, 1 pre-existing) in 2 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: core/lane/boardshare.go core/lane/boardshare_test.go core/lane/boardtypes.go core/release/notes/4G07X9.md docs/COMMANDS.md internal/cli/boards.go internal/cli/boards_test.go internal/tui/lanes.go internal/tui/model.go internal/tui/newboard.go internal/tui/newboard_test.go
 - **2026-12-28 02:50 · Berk** — review: fix-now: placeInto (core/lane/boardtypes.go:402) keeps the mode of a leftover file instead of writing 0644
+- **2026-12-28 02:50 · Berk** — review: done at 07b2fa410
