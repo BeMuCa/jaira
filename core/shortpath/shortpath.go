@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/BeMuCa/jaira/core/gitrepo"
 	"github.com/BeMuCa/jaira/core/ticket"
@@ -85,7 +86,7 @@ func Load(root string) (Rules, error) {
 // it has a slash inside, at any depth when it has none, a folder with all that
 // is in it, * within one name and ** across folders.
 func compile(value string) (pattern, error) {
-	p := strings.TrimSuffix(filepath.ToSlash(value), "/")
+	p := strings.TrimRight(filepath.ToSlash(value), "/")
 	anchored := strings.Contains(p, "/")
 	if p = strings.TrimPrefix(path.Clean("/"+p), "/"); p == "" {
 		return pattern{}, fmt.Errorf("a path is missing")
@@ -94,8 +95,10 @@ func compile(value string) (pattern, error) {
 		return pattern{}, fmt.Errorf("a path counts from the repository root and has no .. in it")
 	}
 	// Left as it stands, such a line would match nothing and nobody would know.
-	if strings.ContainsAny(p, "[]{}\\!\"'`,; \t") {
-		return pattern{}, fmt.Errorf("one path a line, with *, ** and ? only: no brackets, quotes, commas, semicolons, spaces (write ? for one) and no comment behind it")
+	if i := strings.IndexFunc(p, func(c rune) bool {
+		return !unicode.IsLetter(c) && !unicode.IsMark(c) && !unicode.IsDigit(c) && !strings.ContainsRune("/._-+@*?", c)
+	}); i >= 0 {
+		return pattern{}, fmt.Errorf("one path a line, of letters, digits and / . _ - + @, with * and ? as wildcards: write ? for any other character, and no comment behind it")
 	}
 	var re strings.Builder
 	re.WriteString("^")

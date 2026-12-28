@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/ticket"
@@ -212,5 +213,39 @@ func dropBugfixSkips(t *testing.T, lanesDir string) {
 		if err := os.WriteFile(f, []byte(strings.Join(kept, "\n")), 0o644); err != nil {
 			t.Fatal(err)
 		}
+	}
+}
+
+// Taken off by hand, the path leaves no lane unchecked without a word.
+func TestTakingTheShortPathOffGoesBackToTheFirstLaneItSkipped(t *testing.T) {
+	dir, s := shortPathBoard(t)
+	for _, c := range []struct{ from, lands string }{
+		{"in-progress", "in-progress"}, {"testing", "critique"}, {"review", "critique"}, {"signoff", "critique"},
+		{"human", ""}, {"blocked", ""}, {"done", ""},
+	} {
+		t.Run(c.from, func(t *testing.T) {
+			tk, err := s.Create(map[string]string{
+				"id": ticket.NewID(time.Now()), "title": "typo", "status": c.from, "goal": "g", "context": "c", "definition-of-done": "d", "assignee": "berk",
+				"short-path": "bugfix", "short-path-why": "one word",
+			}, nil, "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			id := ticket.Handle(tk.ID)
+			out, err := runCLI(t, dir, "set", id, "short-path=")
+			got := shownJSON(t, dir, id)
+			if c.lands == "" {
+				if err == nil || got["status"] != c.from || got["short_path"] != "bugfix" {
+					t.Errorf("err %v, in %v, short path %v; want it refused\n%s", err, got["status"], got["short_path"], out)
+				}
+				return
+			}
+			if err != nil || got["status"] != c.lands || got["short_path"] != "" {
+				t.Errorf("err %v, in %v, short path %v; want %s\n%s", err, got["status"], got["short_path"], c.lands, out)
+			}
+			if said := strings.Contains(got["body"].(string), "full path: it was taken off by hand in "+c.from); said != (c.lands != c.from) {
+				t.Errorf("note on the ticket: %v", said)
+			}
+		})
 	}
 }

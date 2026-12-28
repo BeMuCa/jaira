@@ -46,6 +46,8 @@ func TestJudge(t *testing.T) {
 		{"a named folder's test", rules, []gitrepo.ChangedFile{file("core/ticket/y_test.go", 1)}, "core/ticket/y_test.go"},
 		{"a doubled slash", "never: core//ticket/", []gitrepo.ChangedFile{file("core/ticket/a.go", 1)}, "core/ticket/a.go"},
 		{"a dot in the path", "never: ./core/./ticket", []gitrepo.ChangedFile{file("core/ticket/a.go", 1)}, "core/ticket/a.go"},
+		{"two slashes behind a name", "never: ticket//", []gitrepo.ChangedFile{file("core/ticket/a.go", 1)}, "core/ticket/a.go"},
+		{"a space as ?", "never: my?docs/", []gitrepo.ChangedFile{file("my docs/ü.md", 1)}, "my docs"},
 		{"the folder elsewhere", rules, []gitrepo.ChangedFile{file("old/core/ticket/y.go", 1), file("core/tickets.go", 1)}, ""},
 		{"a name at any depth", rules, []gitrepo.ChangedFile{file("a/b/lock_unix.go", 1)}, "lock_*.go"},
 		{"** across folders", rules, []gitrepo.ChangedFile{file("db/a/b/schema.sql", 1)}, "schema.sql"},
@@ -65,7 +67,7 @@ func TestJudge(t *testing.T) {
 
 // A line nobody can read may be the one that names a path.
 func TestAnUnreadableRuleIsAnError(t *testing.T) {
-	for _, rules := range []string{"max-lines: many", "max-lines: 0", "never:", "never: /", "nevr: core/", "never: lock_[a-z]*.go", "never: \"core/ticket/\"", "never: core/ticket/ # data", "never: !core/", "never: ../core/", "never: ./", "never: core/ticket/;core/gate/", "never: core/ticket/\t# data", "never: core/ticket/, core/gate/", "never: core/ticket/ core/gate/", "core/ticket/"} {
+	for _, rules := range []string{"max-lines: many", "max-lines: 0", "never:", "never: /", "nevr: core/", "never: lock_[a-z]*.go", "never: \"core/ticket/\"", "never: core/ticket/ # data", "never: !core/", "never: core/ticket/#data", "never: core/ticket/|core/gate/", "never: core/ticket/:core/gate/", "never: (core/ticket/)", "never: ~/core/ticket", "never: ../core/", "never: ./", "never: core/ticket/;core/gate/", "never: core/ticket/\t# data", "never: core/ticket/, core/gate/", "never: core/ticket/ core/gate/", "core/ticket/"} {
 		if _, err := Load(board(t, rules)); err == nil || !strings.Contains(err.Error(), "line 1") {
 			t.Errorf("%q: %v", rules, err)
 		}

@@ -322,7 +322,7 @@ generated: api/client.ts
   committed, without tests and generated files. 100 without the file.
 - `never`: a path that always takes the full path. With a slash inside it counts from
   the repository root, without one at any depth, a folder with all that is in it; `*`,
-  `**` and `?` are the only wildcards (`?` also stands for a space). One path a line. This file and the lane files count as named.
+  `**` and `?` are the only wildcards (`?` also stands for a space or a bracket). One path a line. This file and the lane files count as named.
 - `generated`: a path whose lines do not count, beside lock files and `dist/`.
 
 A line nobody can read refuses the move, and `jaira validate` names it
@@ -336,7 +336,9 @@ seen from another checkout. One that does not fit puts the
 ticket in the first lane it would have gone past, whatever lane was asked for, and
 takes it off the short path; a review that sends the work back with a blocker takes
 it off as well. The reason is a note on the ticket (`full path: ...`), on stderr,
-and `left_short_path` under `--json`.
+and `left_short_path` under `--json`. `jaira set <id> short-path=` does the same by
+hand: a ticket already past a lane it left out goes back to that lane (`landed_in`),
+and one in a parking, question or terminal lane is refused (exit 3, `short_path_walked`).
 
 ### Which model the agents start on
 
