@@ -14,8 +14,8 @@ type Load struct {
 	Cores   float64 `json:"cores"`
 	MemMB   int     `json:"mem_mb"`
 	Seconds int     `json:"seconds"`
-	// Assumed: the cores are still the start value, because every run so far
-	// had to share a full machine.
+	// Assumed: the cores still come from the start value, because every run so
+	// far had to share a full machine or was brief; then the memory does too.
 	Assumed bool `json:"cores_assumed,omitempty"`
 }
 

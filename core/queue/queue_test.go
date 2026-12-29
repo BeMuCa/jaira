@@ -84,7 +84,7 @@ func TestAdmit(t *testing.T) {
 		"but not for ever, it may never end":                  {on(0.1, 15000), []Entry{old(4), waitingVideo}, patience, ""},
 		"a long small one that idles is not in the way":       {on(8, 15000), []Entry{old(0.1), waitingVideo}, patience, ""},
 		"small ones that wait keep their order":               {box, []Entry{waits, comes}, patienceSmall, "its turn comes after a run"},
-		"however long they have waited":                       {box, []Entry{waits, comes}, patience, "its turn comes after a run"},
+		"but not for ever, that one may be frozen":            {box, []Entry{waits, comes}, patience, ""},
 		"but not behind a suspended one":                      {box, []Entry{away(waits), comes}, 0, ""},
 		"nor a heavy one behind one":                          {box, []Entry{away(waitingVideo), suite}, 0, ""},
 		"a suspended one that runs takes no cores":            {box, []Entry{away(video), waitingVideo}, 0, ""},
@@ -363,11 +363,11 @@ func TestLearn(t *testing.T) {
 	}
 	// Out of the test cache: the next one is the real one.
 	k.learn(plan(Entry{Kind: "cached"}), load(0.1, 40, 3), box, true, false)
-	if e := plan(Entry{Kind: "cached"}); e.Expect.Cores < start(box).Cores/2 {
+	if e := plan(Entry{Kind: "cached"}); e.Expect.Cores < start(box).Cores/2 || e.Expect.MemMB < start(box).MemMB/2 {
 		t.Errorf("three seconds plan the next run with %+v", e.Expect)
 	}
 	k.learn(plan(Entry{Kind: "cached"}), load(2, 900, 150), box, true, false)
-	if e := plan(Entry{Kind: "cached"}); e.Expect.Cores != 2 {
+	if e := plan(Entry{Kind: "cached"}); e.Expect != load(2, 900, 77) {
 		t.Errorf("the first real one after a cached one is learned as %+v", e.Expect)
 	}
 	for range 20 {

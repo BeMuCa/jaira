@@ -108,12 +108,13 @@ func Run(cmd *exec.Cmd, self []string, slot *Slot) (int, error) {
 	back()
 	within.launched()
 	if err != nil {
-		if within != nil {
-			err = fmt.Errorf("%w: %v", ErrLimit, err)
-		}
 		return 0, err
 	}
 	pid := cmd.Process.Pid
+	if slot != nil {
+		slot.e.CommandPID = pid
+		slot.save()
+	}
 	tell, end := startGuard(self, pid, mark, slot)
 	defer end()
 	found := map[int]bool{pid: true}

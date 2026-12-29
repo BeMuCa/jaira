@@ -149,10 +149,10 @@ func (k known) learn(e Entry, took Load, m Machine, clean, crowded bool) {
 	tells := whole && took.Seconds > brief
 	l.Assumed = (l.Assumed || !e.Measured) && !tells && took.Cores < l.Cores
 	if tells && (e.Expect.Assumed || !e.Measured) {
-		l.Cores = took.Cores
+		l.Cores, l.MemMB = took.Cores, took.MemMB
 	}
 	l.Cores = towards(l.Cores, took.Cores, whole)
-	if !e.Measured {
+	if !e.Measured && took.Seconds > brief { // on a full machine too
 		l.MemMB = took.MemMB
 	}
 	l.MemMB = int(towards(float64(l.MemMB), float64(took.MemMB), whole))

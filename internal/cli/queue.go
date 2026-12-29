@@ -61,7 +61,7 @@ the swap, and the biggest process in a container, which no line counts. What a
 person should do something about stands behind 'warning'.
 
 --json carries running and waiting, each entry with pid, ticket, repo, command,
-kind (empty: small), queued_at, started_at, expected and used (cores, mem_mb,
+kind (empty: small), queued_at, started_at, command_pid, expected and used (cores, mem_mb,
 seconds), steady (the least it took in the last half minute; 0 before that),
 measured (expected comes from earlier runs), mistaken_for_small, limit_mb (the
 most memory it may take, 0 for no limit) and why; a waiting one also place and
@@ -175,7 +175,7 @@ cache perhaps, takes only a quarter off that. What a run took on a machine that
 was full most of the time never makes the plan smaller. It starts when that fits
 beside what runs already, other programs included; heavy runs start in the order
 they came, at low priority.
-One that is suspended with Ctrl-Z, waiting or running, holds nobody up: the
+One that is suspended with Ctrl-Z, waiting or with its command, holds nobody up: the
 others go past it, and its place is still its own when it goes on.
 
 Without --as a run is small: one always goes beside the heavy ones at once, more
@@ -525,7 +525,7 @@ func printMemory(w io.Writer, memory queue.Memory) {
 func loadText(l queue.Load) string {
 	s := fmt.Sprintf("%.1f cores, %d MB", l.Cores, l.MemMB)
 	if l.Assumed {
-		s = fmt.Sprintf("%.1f cores (assumed), %d MB", l.Cores, l.MemMB)
+		s = fmt.Sprintf("%.1f cores, %d MB (assumed)", l.Cores, l.MemMB)
 	}
 	if l.Seconds > 0 {
 		s += ", " + (time.Duration(l.Seconds) * time.Second).String()

@@ -48,16 +48,21 @@ func TestQueueGoesPastASuspendedRun(t *testing.T) {
 		t.Errorf("the one behind the suspended one ended with %d, want its own 7", code)
 	}
 	_ = asleep.Process.Signal(syscall.SIGCONT)
-	r.until(t, "the woken one runs", func(s queueState) bool { return len(s.Running) == 1 })
+	s = r.until(t, "the woken one runs", func(s queueState) bool { return len(s.Running) == 1 && s.Running[0].CommandPID != 0 })
 
-	// The same while it runs.
+	// While it runs its command has to be stopped too, or it works on.
 	_ = asleep.Process.Signal(syscall.SIGSTOP)
 	after := r.run(1, "exit7")
 	start(t, after)
+	r.until(t, "one stopped without its command is waited for", func(s queueState) bool {
+		return len(s.Waiting) == 1 && strings.Contains(s.Waiting[0].Why, "cores")
+	})
+	_ = syscall.Kill(-s.Running[0].CommandPID, syscall.SIGSTOP)
 	_ = after.Wait()
 	if code := after.ProcessState.ExitCode(); code != 7 {
 		t.Errorf("beside a suspended one that runs: exit %d, want 7", code)
 	}
+	_ = syscall.Kill(-s.Running[0].CommandPID, syscall.SIGCONT)
 	_ = asleep.Process.Signal(syscall.SIGCONT)
 	_ = os.WriteFile(go2, nil, 0o644)
 	if err := asleep.Wait(); err != nil {
@@ -94,10 +99,14 @@ func TestQueueTellsWhenThereIsNoLimit(t *testing.T) {
 		"no limit, nobody asked":      {"exit 1", []string{"true"}, 0, ""},
 		"a limit":                     {works, []string{"--memory", "50", "true"}, 0, ""},
 		"inside another":              {works, []string{r.bin, "queue", "run", "--memory", "50", "true"}, 0, noEffect},
+		"no such folder":              {works, []string{"true"}, 127, "no such file"},
 	} {
 		fake(c.systemd)
 		run := exec.Command(r.bin, append([]string{"queue", "run"}, c.args...)...)
 		run.Dir = r.repos[0]
+		if name == "no such folder" {
+			run.Args = append([]string{r.bin, "-C", "/missing"}, run.Args[1:]...)
+		}
 		run.Env = append(os.Environ(), "JAIRA_HOME="+r.home, "JAIRA_TEST_MACHINE=8 0 16000 15000", "PATH="+bin+":"+os.Getenv("PATH"))
 		var errOut bytes.Buffer
 		run.Stderr = &errOut

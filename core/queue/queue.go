@@ -59,6 +59,9 @@ type Entry struct {
 	// Check is the key its result is kept under, "" when none is kept. Two with
 	// the same one run one after the other.
 	Check string `json:"check,omitempty"`
+	// CommandPID is the process that was started for it, 0 before that and
+	// where nobody can be suspended.
+	CommandPID int `json:"command_pid"`
 	// Why is what it waits for.
 	Why string `json:"why"`
 	// away: its process is suspended, and everybody goes past it until it goes on.
@@ -263,7 +266,8 @@ func admit(m Machine, line []Entry, me int, waited time.Duration) (why string, b
 		if h := heldFor(m, line, me); h >= 0 {
 			return line[h].name() + " has waited long and goes first", true
 		}
-		if earlier >= 0 {
+		// Not for ever: that one may be frozen, which suspended does not see.
+		if earlier >= 0 && waited < patience {
 			return "its turn comes after " + line[earlier].name(), false
 		}
 		if waited >= patienceSmall && !crowding && (little < share*float64(m.Cores) || waited >= patience) {
@@ -459,6 +463,11 @@ func (s *Slot) limited(mb int) {
 		s.NoLimit()
 	}
 	s.e.LimitMB = mb
+	s.save()
+}
+
+// save writes the entry down for the others.
+func (s *Slot) save() {
 	if unlock, err := registry(s.dir); err == nil {
 		_ = write(s.entry, s.e)
 		unlock()
@@ -616,7 +625,9 @@ func live(dir, own string) ([]located, error) {
 		if b, err := os.ReadFile(p); err == nil {
 			_ = json.Unmarshal(b, &l.Entry)
 		}
-		if l.away = p != own && suspended(l.PID); l.away && l.Started == nil {
+		// 'queue run' may be stopped alone, and its command works on.
+		l.away = p != own && suspended(l.PID) && (l.Started == nil || suspended(l.CommandPID))
+		if l.away && l.Started == nil {
 			l.Why = "it is suspended, and the others go past it"
 		}
 		out = append(out, l)
