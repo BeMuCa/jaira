@@ -805,7 +805,9 @@ func TestAnOlderWorkerHereDoesNotDecide(t *testing.T) {
 			}
 			time.Sleep(1100 * time.Millisecond) // both times count whole seconds
 			laptop.must(t, "fetch")
-			laptop.must(t, "worker", "continue", laptop.handle, "--here")
+			if out := laptop.must(t, "worker", "continue", laptop.handle, "--here"); !strings.Contains(out, branch+" was not pushed, so what was done there is not here") {
+				t.Errorf("the take-over does not say what is missing:\n%s", out)
+			}
 			// Nothing is pushed there yet, and no branch here is known to hold the work.
 			if _, errOut, code := server.run("worker", "continue", server.handle, "--here"); code != 3 || server.read("a3/state") != "" || !strings.Contains(errOut, "there is no "+branch) {
 				t.Errorf("no branch: exit %d, a3 %q\n%s", code, server.read("a3/state"), errOut)
@@ -834,8 +836,8 @@ func TestAnOlderWorkerHereDoesNotDecide(t *testing.T) {
 			}
 
 			write(`{"max-workers":2}`)
-			_, errOut, code := server.run("worker", "continue", server.handle, "--here")
-			if code != 0 || server.read("a3/state") != "working" {
+			out, errOut, code := server.run("worker", "continue", server.handle, "--here")
+			if code != 0 || server.read("a3/state") != "working" || strings.Contains(out, "not pushed") {
 				t.Fatalf("exit %d, a3 %q\n%s", code, server.read("a3/state"), errOut)
 			}
 			if got := gitOf(t, wt)("rev-parse", "HEAD"); got != work {

@@ -350,7 +350,16 @@ func continueWorker(ctx context.Context, id string, o continueOpts, say io.Write
 			stopThere(node, *to, id, claim, say)
 		}
 	}
+	missing := ""
+	if to != nil {
+		if there := branchThere(id); strings.HasPrefix(there, "but ") {
+			missing = " - " + there
+		}
+	}
 	out.Went, out.Text, err = continueHere(ctx, id, nil, o.parent, say)
+	if err == nil {
+		out.Text += missing
+	}
 	return out, err
 }
 
