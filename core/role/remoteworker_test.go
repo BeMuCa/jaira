@@ -625,46 +625,89 @@ func TestAWorkerInASharedFolderIsLeftAlone(t *testing.T) {
 }
 
 // The cockpit starts a worker with --no-worktree in the worktree of the ticket's branch,
-// whatever that is called. It is the ticket's own, so a give-back goes on in it.
+// whatever that is called. It is the ticket's own, so a give-back goes on in it, and on
+// what is there. The old worker is ended only once nothing refuses the new one.
 func TestAWorkerInAWorktreeOfAnotherNameGoesOn(t *testing.T) {
 	t.Parallel()
-	server, _ := twoComputers(t, "herdr")
-	wt := filepath.Join(filepath.Dir(server.repo), ".worktrees", "shop-fix-login")
-	if b, err := exec.Command("git", "-C", server.repo, "worktree", "add", "-q", "-b", "fix-login", wt).CombinedOutput(); err != nil {
-		t.Fatalf("%v\n%s", err, b)
-	}
-	there := *server
-	there.repo = wt
-	there.must(t, "worker", "start", server.handle, "--no-worktree")
-	giveBack := func() string {
-		t.Helper()
-		server.set(t, "a1/state", "idle")
-		server.must(t, "move", server.handle, "--to", "human", "--question", "good?", "--force")
-		_, errOut, _ := server.run("move", server.handle, "--to", "in-progress")
-		return errOut
-	}
+	for _, name := range []string{"shop-fix-login", "login-", "stopped rebase"} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			server, _ := twoComputers(t, "herdr")
+			git := func(args ...string) string {
+				t.Helper()
+				b, err := exec.Command("git", args...).CombinedOutput()
+				if err != nil {
+					t.Fatalf("git %v: %v\n%s", args, err, b)
+				}
+				return strings.TrimSpace(string(b))
+			}
+			folder := name
+			if name == "login-" {
+				folder += strings.ToLower(server.handle)
+			}
+			wt := filepath.Join(filepath.Dir(server.repo), ".worktrees", folder)
+			git("-C", server.repo, "worktree", "add", "-q", "-b", "fix-login", wt)
+			there := *server
+			there.repo = wt
+			there.must(t, "worker", "start", server.handle, "--no-worktree")
+			if name == "stopped rebase" {
+				git("-C", wt, "checkout", "-q", "--detach")
+				git("-C", wt, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "--allow-empty", "-m", "half done")
+			}
+			at := git("-C", wt, "rev-parse", "HEAD")
+			giveBack := func() string {
+				t.Helper()
+				server.set(t, "a1/state", "idle")
+				server.must(t, "move", server.handle, "--to", "human", "--question", "good?", "--force")
+				_, errOut, _ := server.run("move", server.handle, "--to", "in-progress")
+				return errOut
+			}
 
-	recs, _ := filepath.Glob(filepath.Join(server.repo, ".git", "jaira", "panes", "*"))
-	if len(recs) != 1 {
-		t.Fatalf("records %v", recs)
-	}
-	f, err := os.OpenFile(recs[0], os.O_APPEND|os.O_WRONLY, 0)
-	if err == nil {
-		_, err = f.WriteString("parked=" + strconv.FormatInt(time.Now().Unix(), 10) + "\n")
-		err = errors.Join(err, f.Close())
-	}
-	if err != nil {
-		t.Fatal(err)
-	}
-	if said := giveBack(); !strings.HasPrefix(server.read("a1/request"), "continue "+server.handle) || server.read("a2/state") != "" {
-		t.Errorf("warm: typed %q, a2 %q\n%s", server.read("a1/request"), server.read("a2/state"), said)
-	}
+			recs, _ := filepath.Glob(filepath.Join(server.repo, ".git", "jaira", "panes", "*"))
+			if len(recs) != 1 {
+				t.Fatalf("records %v", recs)
+			}
+			f, err := os.OpenFile(recs[0], os.O_APPEND|os.O_WRONLY, 0)
+			if err == nil {
+				_, err = f.WriteString("parked=" + strconv.FormatInt(time.Now().Unix(), 10) + "\n")
+				err = errors.Join(err, f.Close())
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if said := giveBack(); !strings.HasPrefix(server.read("a1/request"), "continue "+server.handle) || server.read("a2/state") != "" {
+				t.Errorf("warm: typed %q, a2 %q\n%s", server.read("a1/request"), server.read("a2/state"), said)
+			}
 
-	server.env = append(server.env, "JAIRA_CACHE_WINDOW=0")
-	if said := giveBack(); server.read("a1/state") != "" || server.read("a2/state") == "" {
-		t.Errorf("cold: a1 %q, a2 %q\n%s", server.read("a1/state"), server.read("a2/state"), said)
-	}
-	if got := server.must(t, "worker", "ls", "--json"); !strings.Contains(got, "shop-fix-login") {
-		t.Errorf("the new one is not in the ticket's worktree:\n%s", got)
+			// Cold, and spawn.sh refuses whatever it is asked.
+			server.env = append(server.env, "JAIRA_CACHE_WINDOW=0")
+			settings := filepath.Join(server.home, ".jaira", "settings.json")
+			before, _ := os.ReadFile(settings)
+			if err := os.WriteFile(settings, []byte(`{"max-workers":"many"}`), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if said := giveBack(); server.read("a1/state") != "idle" || server.read("a2/state") != "" || !strings.Contains(said, "stays") {
+				t.Errorf("refused: a1 %q, a2 %q\n%s", server.read("a1/state"), server.read("a2/state"), said)
+			}
+			if len(before) == 0 {
+				before = []byte("{}")
+			}
+			if err := os.WriteFile(settings, before, 0o644); err != nil {
+				t.Fatal(err)
+			}
+
+			if said := giveBack(); server.read("a1/state") != "" || server.read("a2/state") == "" {
+				t.Errorf("cold: a1 %q, a2 %q\n%s", server.read("a1/state"), server.read("a2/state"), said)
+			}
+			var ls struct {
+				Workers []struct{ Worktree string }
+			}
+			if err := json.Unmarshal([]byte(server.must(t, "worker", "ls", "--json")), &ls); err != nil || len(ls.Workers) == 0 || ls.Workers[0].Worktree != wt {
+				t.Errorf("the new one is in %+v, want %s (%v)", ls, wt, err)
+			}
+			if got := git("-C", wt, "rev-parse", "HEAD"); got != at {
+				t.Errorf("the worktree went from %s to %s", at, got)
+			}
+		})
 	}
 }

@@ -73,6 +73,9 @@ spawn.sh --on <machine> <slug> <ticket-id> worker [repo-root]
                   done in on the ticket's board, which the cockpit works out as
                   for Give back. Without it, in-progress.
   --force         Start although this machine has no room (below).
+  --check         Start nothing and make nothing: exit 0 where a start would
+                  go ahead, else refuse as the start would. For whoever ends an
+                  agent before starting the next.
   -h, --help      This text.
 
 "max-workers" in ~/.jaira/settings.json is how many tickets may have an agent
@@ -152,6 +155,7 @@ others=""
 copy=""
 back="in-progress"
 force=""
+check=""
 starter="${JAIRA_STARTER:-auto}"
 while [ $# -gt 0 ]; do
   case "$1" in --on|--|-h|--help) ;; -*) others="$others $1" ;; esac
@@ -165,6 +169,7 @@ while [ $# -gt 0 ]; do
     --copy)        copy="${2:?--copy needs a path}"; shift 2 ;;
     --back)        back="${2:?--back needs a lane}"; shift 2 ;;
     --force)       force=1; shift ;;
+    --check)       check=1; shift ;;
     -h|--help)     usage; exit 0 ;;
     --)            shift; break ;;
     -*)            echo "unknown flag: $1" >&2; usage >&2; exit 2 ;;
@@ -623,6 +628,7 @@ case "$lane" in worker|dispatch)
   fi ;;
 esac
 
+[ -z "$check" ] || [ ! -d "$wt" ] || exit 0
 if [ ! -d "$wt" ]; then
   # A repository that knows what its worktrees need says so in an executable
   # .jaira/worktree-setup, and then spawn.sh writes nothing into the worktree
@@ -649,6 +655,13 @@ if [ ! -d "$wt" ]; then
     made_branch=""
   elif [ -n "$want_branch" ]; then
     echo "--branch $want_branch: no such branch in $root" >&2
+    exit 1
+  fi
+
+  if [ -n "$check" ]; then
+    # As 'git worktree add' refuses it: a branch stands in one worktree only.
+    git -C "$root" worktree list --porcelain | grep -qxF "branch refs/heads/$branch" || exit 0
+    echo "$branch is checked out in another worktree already: $wt cannot be made for it" >&2
     exit 1
   fi
 

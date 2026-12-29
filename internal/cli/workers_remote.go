@@ -22,6 +22,7 @@ import (
 	"github.com/BeMuCa/jaira/core/bgrun"
 	"github.com/BeMuCa/jaira/core/gitref"
 	"github.com/BeMuCa/jaira/core/gitrepo"
+	"github.com/BeMuCa/jaira/core/gitwt"
 	"github.com/BeMuCa/jaira/core/inbox"
 	"github.com/BeMuCa/jaira/core/remote"
 	"github.com/BeMuCa/jaira/core/settings"
@@ -719,15 +720,16 @@ func (remoteHost) Start(ctx context.Context, id, tip string) (string, error) {
 	if err := takeBranch(branch, tip); err != nil {
 		return "", err
 	}
-	return spawnRemote(ctx, t, branch)
+	return spawnRemote(ctx, t, startOpts{branch: branch})
 }
 
 // spawnRemote starts the worker of a ticket that is steered from another computer:
 // the ticket is what it talks over.
-func spawnRemote(ctx context.Context, t *ticket.Ticket, branch string) (string, error) {
+func spawnRemote(ctx context.Context, t *ticket.Ticket, o startOpts) (string, error) {
 	handle := ticket.Handle(t.ID)
 	var said bytes.Buffer
-	rec, err := startWorker(ctx, t, startOpts{starter: cmp.Or(os.Getenv("JAIRA_STARTER"), "auto"), lane: "worker", branch: branch, parent: "ticket", claimed: true}, &said, carriers...)
+	o.starter, o.lane, o.parent, o.claimed = cmp.Or(os.Getenv("JAIRA_STARTER"), "auto"), "worker", "ticket", true
+	rec, err := startWorker(ctx, t, o, &said, carriers...)
 	why := lastLine(said.String())
 	var code spawnExit
 	switch {
@@ -739,7 +741,7 @@ func spawnRemote(ctx context.Context, t *ticket.Ticket, branch string) (string, 
 		return where, nil
 	case errors.As(err, &code) && code == ExitValidation:
 		return "", fmt.Errorf("%w: %s", remote.ErrFull, why)
-	case errors.As(err, &code):
+	case errors.As(err, &code) && !o.check:
 		// A claude that is slow to come up has its tab, and may come up yet.
 		werr := withScripts(func(dir worker.Scripts) error {
 			had, err := findWorkers(ctx, dir, handle, carriers...)
@@ -752,6 +754,9 @@ func spawnRemote(ctx context.Context, t *ticket.Ticket, branch string) (string, 
 			return "its tab is open, but claude is not up in it yet: " + why, nil
 		}
 		return "", errors.New(cmp.Or(why, err.Error()))
+	}
+	if o.check && why != "" {
+		err = errors.New(why)
 	}
 	return "", err
 }
@@ -918,16 +923,19 @@ func (remoteHost) Answer(ctx context.Context, id, question, text string) error {
 		if err := inWorktree(ctx, rec, "pull", id); err != nil {
 			return fmt.Errorf("the answer is on the ticket, but no worker was started to read it: %w", err)
 		}
+		// All that could refuse the new one is asked before the old one is ended.
+		if rec.Shared || gitwt.MainCheckout(rec.Worktree) == "" {
+			return fmt.Errorf("the answer is on the ticket, but no worker was started to read it: %s", leftAlone(rec))
+		}
+		if _, err := spawnRemote(ctx, t, startOpts{folder: rec.Worktree, check: true}); err != nil {
+			return fmt.Errorf("the answer is on the ticket, but no worker could be started to read it; start the ticket again: %w", err)
+		}
 		if tab != "" {
 			if err := dir.Stop(ctx, rec, tab); err != nil {
 				return fmt.Errorf("the answer is on the ticket, but its worker could not be ended to start one that reads it: %w", err)
 			}
 		}
-		branch, err := exec.CommandContext(ctx, "git", "-C", rec.Worktree, "symbolic-ref", "--short", "-q", "HEAD").Output()
-		if err != nil {
-			return errors.New("the answer is on the ticket, but its worktree is on no branch, so no worker was started")
-		}
-		if _, err := spawnRemote(ctx, t, strings.TrimSpace(string(branch))); err != nil {
+		if _, err := spawnRemote(ctx, t, startOpts{folder: rec.Worktree}); err != nil {
 			return fmt.Errorf("the answer is on the ticket, but no worker could be started to read it; start the ticket again: %v", err)
 		}
 		return nil

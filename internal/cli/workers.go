@@ -17,7 +17,6 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/BeMuCa/jaira/core/bgrun"
-	"github.com/BeMuCa/jaira/core/gitrepo"
 	"github.com/BeMuCa/jaira/core/gitwt"
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/remote"
@@ -167,6 +166,10 @@ type startOpts struct {
 	noParent, noWorktree, force   bool
 	// claimed: the ticket names this computer already, see claimForStart.
 	claimed bool
+	// folder is the worktree to start in as it stands, whatever is checked out there.
+	folder string
+	// check starts nothing and says whether spawn.sh would refuse, see its --check.
+	check bool
 }
 
 // spawnExit is the exit code of a spawn.sh that started nothing, having said why.
@@ -190,13 +193,8 @@ func startWorker(ctx context.Context, t *ticket.Ticket, o startOpts, stderr io.W
 	if !o.noWorktree {
 		root = cmp.Or(gitwt.MainCheckout(root), root)
 	}
-	if o.claimed && o.branch != "" && !o.noWorktree {
-		// The cockpit starts workers in the worktree of the ticket's branch, whatever its
-		// name. The next one goes there too: git has a branch in one worktree only.
-		dir := (&gitrepo.Repo{Dir: root}).WorktreeOf(o.branch)
-		if gitwt.MainCheckout(dir) != "" && !strings.HasSuffix(dir, "-"+slug) {
-			root, o.noWorktree = dir, true
-		}
+	if o.folder != "" {
+		root, o.noWorktree, o.branch = o.folder, true, ""
 	}
 	flags := []string{"--starter", o.starter}
 	for _, f := range []struct {
@@ -209,10 +207,29 @@ func startWorker(ctx context.Context, t *ticket.Ticket, o startOpts, stderr io.W
 	for _, f := range []struct {
 		name string
 		set  bool
-	}{{"--no-parent", o.noParent}, {"--no-worktree", o.noWorktree}, {"--force", o.force}} {
+	}{{"--no-parent", o.noParent}, {"--no-worktree", o.noWorktree}, {"--force", o.force}, {"--check", o.check}} {
 		if f.set {
 			flags = append(flags, f.name)
 		}
+	}
+	spawn := func(dir worker.Scripts) (string, error) {
+		c := exec.CommandContext(ctx, "bash", append(append([]string{filepath.Join(string(dir), "spawn.sh")}, flags...),
+			"--", slug, handle, o.lane, filepath.ToSlash(root))...)
+		c.Dir = root
+		c.Env = append(os.Environ(), "JAIRA_SPAWN_FROM_BINARY=1")
+		c.Stderr = stderr
+		out, err := c.Output()
+		var code *exec.ExitError
+		if errors.As(err, &code) {
+			return "", spawnExit(code.ExitCode())
+		}
+		return strings.TrimSpace(string(out)), err
+	}
+	if o.check {
+		return none, withScripts(func(dir worker.Scripts) error {
+			_, err := spawn(dir)
+			return err
+		})
 	}
 	common, err := gitCommonDir(g.dir)
 	if err != nil {
@@ -259,17 +276,7 @@ func startWorker(ctx context.Context, t *ticket.Ticket, o startOpts, stderr io.W
 				return err
 			}
 		}
-		c := exec.CommandContext(ctx, "bash", append(append([]string{filepath.Join(string(dir), "spawn.sh")}, flags...),
-			"--", slug, handle, o.lane, filepath.ToSlash(root))...)
-		c.Dir = root
-		c.Env = append(os.Environ(), "JAIRA_SPAWN_FROM_BINARY=1")
-		c.Stderr = stderr
-		out, err := c.Output()
-		var code *exec.ExitError
-		if errors.As(err, &code) {
-			return spawnExit(code.ExitCode())
-		}
-		pane = strings.TrimSpace(string(out))
+		pane, err = spawn(dir)
 		return err
 	})
 	if err != nil {

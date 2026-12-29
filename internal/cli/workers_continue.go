@@ -596,7 +596,22 @@ func continueHere(ctx context.Context, id string, tip *string, parent string, sa
 	// prepare is all a new worker needs. It runs before the old one is ended, so that a
 	// remote that is away or a branch that does not fit leaves that one as it is.
 	var t *ticket.Ticket
-	branch := workerBranch(id)
+	branch, folder := workerBranch(id), ""
+	if last != nil && gitwt.MainCheckout(last.Worktree) != "" {
+		folder = last.Worktree // the ticket's own, whatever its name and what is checked out there
+	}
+	start := func(check bool) (string, error) {
+		o := startOpts{branch: branch, folder: folder, parent: parent, check: check}
+		if parent == "ticket" {
+			return spawnRemote(ctx, t, o)
+		}
+		if parent == "" {
+			o.parent = notedParent(t)
+		}
+		o.starter, o.lane, o.claimed = cmp.Or(os.Getenv("JAIRA_STARTER"), "auto"), "worker", true
+		rec, err := startWorker(ctx, t, o, say, carriers...)
+		return rec.Starter() + " " + rec.Pane, err
+	}
 	prepare := func() error {
 		s, err := openStore()
 		if err != nil {
@@ -605,12 +620,22 @@ func continueHere(ctx context.Context, id string, tip *string, parent string, sa
 		if why := lowDisk(); why != "" {
 			return fmt.Errorf("%w: %s", remote.ErrFull, why)
 		}
+		noBranch := false
 		if last != nil {
-			if b, err := exec.CommandContext(ctx, "git", "-C", last.Worktree, "symbolic-ref", "--short", "-q", "HEAD").Output(); err == nil {
+			b, err := exec.CommandContext(ctx, "git", "-C", last.Worktree, "symbolic-ref", "--short", "-q", "HEAD").Output()
+			var code *exec.ExitError
+			switch {
+			case err == nil:
 				branch = strings.TrimSpace(string(b))
+			case folder != "" && errors.As(err, &code) && code.ExitCode() == 1:
+				noBranch = true // a rebase that stopped: it goes on from there
+			default:
+				return fmt.Errorf("which branch %s is on cannot be told: %w", last.Worktree, err)
 			}
 		}
-		if refs.Usable() == nil {
+		if noBranch {
+			// Nothing on the remote to bring together with it.
+		} else if refs.Usable() == nil {
 			if tip == nil || branch != workerBranch(id) {
 				at, err := refs.Repo.RemoteBranch(codeRemote(), branch)
 				if err != nil {
@@ -663,6 +688,9 @@ func continueHere(ctx context.Context, id string, tip *string, parent string, sa
 				if err := prepare(); err != nil {
 					return err
 				}
+				if _, err := start(true); err != nil {
+					return fmt.Errorf("a new worker could not start, so its old one %s stays: %w", f.rec.Pane, err)
+				}
 			}
 			if err := dir.Stop(ctx, f.rec, f.tab); err != nil {
 				return fmt.Errorf("its old worker %s could not be ended, so no new one was started: %w", f.rec.Pane, err)
@@ -681,15 +709,8 @@ func continueHere(ctx context.Context, id string, tip *string, parent string, sa
 			return "", "", err
 		}
 	}
-	if parent == "ticket" {
-		how, err = spawnRemote(ctx, t, branch)
-		return "new", how, err
-	}
-	if parent == "" {
-		parent = notedParent(t)
-	}
-	rec, err := startWorker(ctx, t, startOpts{starter: cmp.Or(os.Getenv("JAIRA_STARTER"), "auto"), lane: "worker", branch: branch, parent: parent, claimed: true}, say, carriers...)
-	return "new", rec.Starter() + " " + rec.Pane, err
+	how, err = start(false)
+	return "new", how, err
 }
 
 // notedParent is the session the ticket's worker reported to so far, "" when that one is
