@@ -37,6 +37,8 @@ func TestAdmit(t *testing.T) {
 	outer, inner := run("", 1, 512, true), run("video", 3, 1000, true)
 	outer.PID, inner.Inside = 7, 7
 	outer.Used, inner.Used = load(3, 1000, 9), load(3, 1000, 9)
+	twin, twinRuns, other := run("suite", 1, 100, false), run("suite", 1, 100, true), run("suite", 1, 100, true)
+	twin.Check, twinRuns.Check, other.Check = "a", "a", "b"
 	littles := make([]Entry, 8)
 	for i := range littles {
 		littles[i] = run("", 1, 512, true)
@@ -71,6 +73,10 @@ func TestAdmit(t *testing.T) {
 		"and hides no load from outside":           {on(6, 12000), []Entry{outer, inner, run("suite", 3, 2000, false)}, 0, "cores"},
 		"one just started is not from outside":     {on(5, 12000), []Entry{video, little}, 0, ""},
 		"a machine that tells nothing":             {Machine{Cores: 8}, []Entry{video, waitingVideo}, 0, "cores"},
+		"the same check waits for its result":      {box, []Entry{twinRuns, twin}, time.Hour, "the same check runs already"},
+		"nobody waits for one that waits for it":   {box, []Entry{twinRuns, twin, suite}, 0, ""},
+		"another check does not":                   {box, []Entry{other, twin}, 0, ""},
+		"nor two that are no checks":               {box, []Entry{run("suite", 1, 100, true), run("suite", 1, 100, false)}, 0, ""},
 		"nothing known, nothing running":           {Machine{Cores: 1}, []Entry{run("suite", 0.75, 0, false)}, 0, ""},
 	} {
 		why, _ := admit(c.m, c.line, len(c.line)-1, c.waited)
@@ -254,6 +260,12 @@ func TestAhead(t *testing.T) {
 	line[2].Expect.Seconds = 0
 	if _, s := Ahead(box, line, 3); s != -1 {
 		t.Errorf("a kind never measured: %d s, want -1", s)
+	}
+
+	runs, twin := run("suite", 2, 0, true), run("suite", 2, 0, false)
+	runs.Check, twin.Check = "a", "a"
+	if ahead, _ := Ahead(box, []Entry{runs, twin, run("build", 5, 0, false)}, 2); len(ahead) != 1 {
+		t.Errorf("one that waits for its twin counts as ahead: %d", len(ahead))
 	}
 
 	// A small one counts the heavy one it is held back for, wherever that stands.

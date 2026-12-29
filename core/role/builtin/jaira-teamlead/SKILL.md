@@ -512,6 +512,11 @@ agent you start, without exception: heavy ones - suites, builds, videos - with
 `jaira queue` shows what each kind takes here, who runs and why somebody waits;
 do something about its `warning` lines before you start another worker.
 
+The proof that a suite is green is jaira's own line, never an agent's word: run
+the same `jaira queue run --as suite <command>` on the same commit. For a command
+that `.jaira/tests-once` lists, `already green` comes at once and is the proof;
+any other runs.
+
 A container runs outside the queue, whatever started it, so it needs a limit of
 its own: `docker run --memory 2g --oom-score-adj 900 ...`, or `mem_limit` and
 `oom_score_adj` in a compose file. Without them Linux ended the sessions on

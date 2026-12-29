@@ -154,8 +154,9 @@ living process. One that was killed is out of it as soon as its command is gone.
 func newQueueRunCmd() *cobra.Command {
 	var forTicket, kind string
 	var memory int
+	var again bool
 	cmd := &cobra.Command{
-		Use:   "run [--as <kind>] [--memory <MB>] [--ticket <id>] [--] <command> [args...]",
+		Use:   "run [--as <kind>] [--again] [--memory <MB>] [--ticket <id>] [--] <command> [args...]",
 		Short: "Run a command once the machine has room for it",
 		Long: `Runs a command once the machine has room for it, over all repositories. Its
 input, output and exit code are the command's own; while it has to wait, one
@@ -190,6 +191,21 @@ measured above that a quarter more than it took; one that goes over is ended as
 a whole. Either end is exit code 137 and a line that says which. --memory sets another limit. The limit
 needs Linux with systemd; 'jaira queue' says when there is none.
 
+A check runs once per commit when the project says so: list its command word for
+word in .jaira/tests-once, one per line (# comments), and commit that file.
+Listing one says that it tests the files of this commit and nothing else. How
+such a run of kind suite or browser ended is kept, and when it was green on this
+commit, jaira says so on stderr, ends with 0 and does not start it. --again
+starts it all the same. A red one always runs again, and one that is running
+already is waited for. The command has to run in the folder that holds .jaira,
+and words are what blanks separate: put a line for a shell into a script.
+The result counts for every worktree of the repository, on this machine, with
+the same version of Go and Node and the same values of CI, TZ, LANG, LC_ALL, the
+usual GO* and NODE_* variables and those .jaira/tests-env names, one per line. It
+is not kept with uncommitted changes (ticket files aside), in a repository with
+submodules, or when the command is given input on stdin. Every other command, of
+any kind, always starts, and nothing about it is kept.
+
 Everything after the command belongs to it, flags included. It is started
 directly, without a shell. The ticket shown in 'jaira queue' is the one the
 branch names, or --ticket.
@@ -203,11 +219,12 @@ Exit codes: the command's own; 128+n when signal n ended or stopped it; 127 no s
 command, 126 it cannot be started, 125 the queue itself failed.`,
 		Args: minArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runQueued(cmd, forTicket, kind, memory, args)
+			return runQueued(cmd, forTicket, kind, memory, again, args)
 		},
 	}
 	cmd.Flags().StringVar(&forTicket, "ticket", "", "the ticket this is for (default: the one the branch names)")
 	cmd.Flags().StringVar(&kind, "as", "", "the kind of a heavy run: suite, video, build, ... (default: a small run)")
+	cmd.Flags().BoolVar(&again, "again", false, "run a command of .jaira/tests-once although it was green on this commit")
 	cmd.Flags().IntVar(&memory, "memory", 0, "the most memory it may take, in MB (default: half of the machine's)")
 	cmd.Flags().SetInterspersed(false)
 	return cmd
@@ -250,7 +267,7 @@ func newQueueExecCmd() *cobra.Command {
 // kindName is what --as takes: one word, so that two spellings are not two kinds.
 var kindName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,31}$`)
 
-func runQueued(cmd *cobra.Command, forTicket, kind string, memory int, args []string) error {
+func runQueued(cmd *cobra.Command, forTicket, kind string, memory int, again bool, args []string) error {
 	kind = strings.ToLower(kind)
 	if cmd.Flags().Changed("as") && !kindName.MatchString(kind) {
 		return fail(ExitUsage, "usage", "--as %q: one word of letters, digits, - and _, like suite, video or build", kind)
@@ -275,6 +292,29 @@ func runQueued(cmd *cobra.Command, forTicket, kind string, memory int, args []st
 		return own(exitOwnFailure, errors.New("no home directory to keep the queue in"))
 	}
 	say := func(format string, a ...any) { fmt.Fprintf(cmd.ErrOrStderr(), "jaira queue: "+format+"\n", a...) }
+	var on stand
+	var whyNot string
+	// green looks at what the command would run on now, and says when a run of
+	// it was green there.
+	green := func() bool {
+		if !checkKinds[kind] {
+			return false
+		}
+		on, whyNot = checkStand(args)
+		if on.key == "" || again {
+			return false
+		}
+		r, ok := queue.LastRun(dir, on.key)
+		if !ok || r.Exit != 0 {
+			return false
+		}
+		say("already green: this command ended with exit code 0 on commit %.12s at %s; not started again (--again runs it)",
+			r.Commit, r.At.Local().Format("2006-01-02 15:04"))
+		return true
+	}
+	if green() {
+		return nil
+	}
 	var slot *queue.Slot
 	if around, covered := aroundIt(dir, kind); !covered {
 		abs, err := filepath.Abs(g.dir)
@@ -287,12 +327,15 @@ func runQueued(cmd *cobra.Command, forTicket, kind string, memory int, args []st
 			Repo: cmp.Or(gitwt.MainCheckout(top), top), Command: strings.Join(args, " "), Queued: time.Now(),
 			Inside: around, LimitMB: memory,
 		}
+		e.Check = on.key
+		waited := false
 		calm := quitQuietly()
 		slot, err = queue.Acquire(dir, e, func(e queue.Entry) {
 			if e.Mistaken {
 				say("queued as a heavy run: this command took %s before (name its kind with --as)", loadText(e.Expect))
 			}
 		}, func(e queue.Entry, ahead []queue.Entry, seconds int) {
+			waited = true
 			first := ""
 			if len(ahead) > 0 {
 				first = "; first " + entryName(ahead[0])
@@ -311,6 +354,10 @@ func runQueued(cmd *cobra.Command, forTicket, kind string, memory int, args []st
 			return own(exitOwnFailure, err)
 		}
 		defer slot.Release()
+		// The one it waited for may have been the same check.
+		if waited && green() {
+			return nil
+		}
 		c.Env = append(os.Environ(), queueEnv+"="+strconv.Itoa(os.Getpid()))
 	}
 	var self []string
@@ -328,10 +375,44 @@ func runQueued(cmd *cobra.Command, forTicket, kind string, memory int, args []st
 	case slot.OOM == queue.OverLimit:
 		say("ended for lack of memory: it went over its limit of %d MB. Run less at once (fewer workers, go test -p 1), or give it more with --memory <MB>", slot.LimitMB())
 	}
+	if checkKinds[kind] {
+		if on.key != "" {
+			// Red counts whatever happened meanwhile: it takes back a green one.
+			if code == 0 {
+				whyNot = notGreen(slot, on, args)
+			}
+			if whyNot == "" {
+				if err := queue.Keep(dir, on.key, queue.Record{Commit: on.commit, Exit: code, At: time.Now(), Machine: on.machine}); err != nil {
+					say("the result is not kept, an earlier one stays: %v", err)
+				}
+			}
+		}
+		if code == 0 && whyNot != "" {
+			say("exit code 0, but not kept for the next run: %s", whyNot)
+		}
+	}
 	if code != 0 {
 		return commandExit(code)
 	}
 	return nil
+}
+
+// notGreen is why exit code 0 of the check that began on proves nothing, "" when
+// it does.
+func notGreen(slot *queue.Slot, on stand, args []string) string {
+	switch after, why := checkStand(args); {
+	case slot == nil:
+		return "it ran as part of another run, which knows better how it ended"
+	case slot.Stopped:
+		return "it was stopped"
+	case slot.OOM != "":
+		return "Linux ended a part of it for lack of memory"
+	case why != "":
+		return why + " after it ran"
+	case after != on:
+		return "the commit or the environment changed while it ran"
+	}
+	return ""
 }
 
 // quitQuietly makes Ctrl-\ end this process as it ends any other, without the
