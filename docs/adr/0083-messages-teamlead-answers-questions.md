@@ -26,13 +26,13 @@ stranger; until now no message reached an agent for that reason (B2GKN7).
    started anew or was never reached before it read the message.
 4. **The wake line names a key, never the text.** A prompt attaches the file behind an `@path`,
    so a message could pull a private file into the answer. The session reads the text with
-   `jaira answering show`: each line quoted, the sender above, the rules below.
+   `jaira answering show`: everything the sender chose, name and subject too, on quoted lines, the rules below.
 5. **One reply per question**, to the one who asked, of the kind answer. An answer has no reply.
    The reply says that an agent wrote it. It is in English; each teamlead speaks its own user's language.
 6. **A person ends every conversation.** After 10 messages of one sender, or 30 of all, that the user
    has not looked at, no more are handed over. Two teamleads that ask each other anew stop there.
 7. **Nothing private.** The rules say to answer from the repository and its board alone. jaira refuses
-   a reply with a path of the home directory or another project, the value of an environment variable
+   a reply with a path of a home directory (also as `~/` or `$HOME`) or another project, the value of an environment variable
    (from 12 characters), or what looks like a credential.
 8. **No daemon.** The cockpit runs `jaira answering next` every 20 seconds. All sessions of a project
    together make one `git ls-remote` for the user's own inboxes in 15 seconds, and a fetch only when

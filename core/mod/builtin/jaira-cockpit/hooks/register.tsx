@@ -233,6 +233,8 @@ const TEAMLEAD_PREFIX = 'teamlead:'
 // an answer or a wake that failed. Then jaira is asked for what it has not read again.
 let isMailHeard = false
 let isAskingMail = false
+// The messages this session was woken for, or will be once it is idle.
+let mailTold = { session: '', keys: new Set<string>() }
 // Questions seen on the board and not told yet, and since when: the worker
 // that set one is given a moment to send it.
 const unasked = new Map<string, { question: string; since: number }>()
@@ -1123,9 +1125,16 @@ async function wakeForMail($: EngineInterface): Promise<void> {
     const r = await run($, ['jaira', 'answering', 'next', '--json', '--session', session, ...(isMailHeard ? [] : ['--fresh'])], board.dir, 45_000)
     const keys = r?.exitCode === 0 ? handedOf(r.stdout) : undefined
     isMailHeard = keys !== undefined
-    if (keys === undefined || keys.length === 0) return
+    if (mailTold.session !== session) mailTold = { session, keys: new Set() }
+    const told = mailTold.keys
+    const news = keys?.filter(k => !told.has(k)) ?? []
+    if (news.length === 0) return
+    for (const k of news) told.add(k)
     // Not waited for: it enters once the session is idle, which may take long.
-    void wake($, mailLine(keys), async () => void (isMailHeard = false))
+    void wake($, mailLine(news), async () => {
+      for (const k of news) told.delete(k)
+      isMailHeard = false
+    })
   } finally {
     isAskingMail = false
   }

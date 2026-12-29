@@ -8,6 +8,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -63,7 +64,7 @@ var (
 )
 
 // taken is a message that is dealt with here. Session is who got it, "" for one that
-// was there before answering was turned on.
+// was there when answering was turned on.
 type taken struct {
 	At      time.Time `json:"at"`
 	Session string    `json:"session,omitempty"`
@@ -157,7 +158,7 @@ func (a *Answering) Turn(on bool) error {
 		}
 		now := a.Box.now().UTC()
 		for _, e := range box.Entries {
-			if _, had := st.Taken[e.Key]; e.Kind == Message && !had {
+			if e.Kind == Message {
 				st.Taken[e.Key] = taken{At: now}
 			}
 		}
@@ -316,16 +317,14 @@ func (a *Answering) Handed(key string) (Stored, error) {
 	return all[i], nil
 }
 
-// Open is Handed for the session that reads it now.
-func (a *Answering) Open(key string) (Stored, error) {
-	s, err := a.Handed(key)
-	if err != nil {
-		return s, err
-	}
-	return s, a.change(func(st *answeringState) error {
-		if t, ok := st.Taken[key]; ok && !t.IsRead {
-			t.IsRead = true
-			st.Taken[key] = t
+// Shown notes that the session has the text of these messages now.
+func (a *Answering) Shown(keys ...string) error {
+	return a.change(func(st *answeringState) error {
+		for _, k := range keys {
+			if t, ok := st.Taken[k]; ok {
+				t.IsRead = true
+				st.Taken[k] = t
+			}
 		}
 		return nil
 	})
@@ -373,17 +372,38 @@ func (a *Answering) Reply(key, text string) (Stored, Sent, error) {
 	return q, sent, err
 }
 
+// homeWord is the home directory written another way than as its path.
+var homeWord = regexp.MustCompile(`(?i)(?:^|[^\w/.~])~[\w.-]*[/\\]|\$\{?(?:env:)?(?:HOME|USERPROFILE|JAIRA_HOME|(?:LOCAL)?APPDATA)\b|%(?:HOMEPATH|USERPROFILE|JAIRA_HOME|(?:LOCAL)?APPDATA)%`)
+
 // private names what in text is not from the repository, "" for nothing found. It
 // catches what is copied word for word; the rest is up to the agent.
 func (a *Answering) private(text string) string {
-	flat := strings.ReplaceAll(text, `\`, "/")
+	if homeWord.MatchString(text) {
+		return "a path in a home directory"
+	}
+	// One spelling for all: a file system may take either slash and either case, and
+	// shells on Windows write a drive in more than one way.
+	flat := func(p string) string {
+		p = strings.ToLower(strings.ReplaceAll(p, `\`, "/"))
+		if len(p) > 1 && p[1] == ':' {
+			p = p[2:]
+		}
+		return strings.TrimRight(p, "/")
+	}
 	paths := append([]string{a.Box.Home}, a.Private...)
 	if home, err := os.UserHomeDir(); err == nil {
 		paths = append(paths, home)
 	}
+	said := strings.ReplaceAll(strings.ToLower(text), `\`, "/")
 	for _, p := range paths {
-		if p = strings.TrimRight(strings.ReplaceAll(p, `\`, "/"), "/"); len(p) > 1 && strings.Contains(flat, p) {
-			return "a path on this computer"
+		real, err := filepath.EvalSymlinks(p)
+		if err != nil {
+			real = p
+		}
+		for _, p := range []string{flat(p), flat(real)} {
+			if len(p) > 1 && strings.Contains(said, p) {
+				return "a path on this computer"
+			}
 		}
 	}
 	for _, kv := range os.Environ() {

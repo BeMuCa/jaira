@@ -271,7 +271,7 @@ func (r *memRepo) InboxTips(to ...string) (string, error) {
 	var out []string
 	for ref, at := range r.hub.refs {
 		for _, slug := range to {
-			if strings.HasPrefix(ref, gitref.InboxPrefix+slug+"/") {
+			if strings.HasPrefix(ref, gitref.InboxPrefix+slug+"/") { //wintrap:ok a slug in a git refname
 				out = append(out, at.commit+"\t"+ref)
 			}
 		}

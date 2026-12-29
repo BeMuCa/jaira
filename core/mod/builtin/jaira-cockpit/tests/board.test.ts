@@ -1447,7 +1447,7 @@ describe('waiting for you', () => {
 
   test('messages that did not reach the session are asked for again', async ($, on) => {
     const w = world(on, { store: { 'teamlead:abcdef123456': true } })
-    w.mail = [handed('msg:0a1b', 'msg:2c')]
+    w.mail = [handed('msg:0a1b', 'msg:2c'), handed('msg:0a1b', 'msg:2c')]
     w.drops = true
     await startSession($)
     await w.clock.advance(20_000)
@@ -1455,6 +1455,15 @@ describe('waiting for you', () => {
     await w.clock.advance(20_000)
     await w.clock.advance(20_000)
     expect(mailRuns(w).map(a => a.includes('--fresh'))).toEqual([true, true, false])
+    expect(w.submitted).toHaveLength(2)
+  })
+
+  test('one that jaira names again after a failed answer wakes no second time', async ($, on) => {
+    const w = world(on, { store: { 'teamlead:abcdef123456': true } })
+    w.mail = [handed('msg:0a1b'), 'cut off', handed('msg:0a1b', 'msg:2c')]
+    await startSession($)
+    for (let i = 0; i < 3; i++) await w.clock.advance(20_000)
+    expect(w.submitted.map(x => /show (.*)/.exec(x)?.[1])).toEqual(['msg:0a1b', 'msg:2c'])
   })
 
   test('nothing but a key reaches the prompt, and an older jaira wakes nobody', async ($, on) => {

@@ -63,7 +63,7 @@ func TestAnsweringIsOffUntilItIsTurnedOnForAProject(t *testing.T) {
 	if keys, err := a.Take("s1", false); !errors.Is(err, ErrOff) || keys != nil {
 		t.Errorf("handed %v, %v while off", keys, err)
 	}
-	if _, err := a.Open(old); !errors.Is(err, ErrOff) {
+	if _, err := a.Handed(old); !errors.Is(err, ErrOff) {
 		t.Errorf("open: %v while off", err)
 	}
 	if _, _, err := a.Reply(old, "yes"); !errors.Is(err, ErrOff) {
@@ -89,6 +89,12 @@ func TestAnsweringIsOffUntilItIsTurnedOnForAProject(t *testing.T) {
 	}
 	if _, _, err := a.Reply(key, "yes"); !errors.Is(err, ErrOff) {
 		t.Errorf("reply: %v after it was turned off", err)
+	}
+	if err := a.Turn(true); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := a.Take("s1", true); err != nil || len(got) != 0 {
+		t.Errorf("handed %v, %v after off and on: what is there then stays the person's", got, err)
 	}
 }
 
@@ -118,7 +124,7 @@ func TestAQuestionGoesToOneSessionAndItsAnswerBackToTheAsker(t *testing.T) {
 	if !slices.Equal(got, []string{key}) {
 		t.Fatalf("six sessions were handed %v, want %s once", got, key)
 	}
-	q, err := at.Open(key)
+	q, err := at.Handed(key)
 	if err != nil || q.Text != "Готов ли AHVD53?" || q.From != "ada" || q.Lang != "ru" {
 		t.Fatalf("opened %+v, %v", q, err)
 	}
@@ -135,7 +141,7 @@ func TestAQuestionGoesToOneSessionAndItsAnswerBackToTheAsker(t *testing.T) {
 	if len(answer) != 1 {
 		t.Fatalf("the asker's teamlead was handed %v, want the answer", answer)
 	}
-	m, err := back.Open(answer[0])
+	m, err := back.Handed(answer[0])
 	if err != nil || m.Ask != AskAnswer || m.Re != key || m.From != "grace" || m.Lang != "en" ||
 		m.Text != "(written by grace's agent) Yes, AHVD53 is in signoff." {
 		t.Errorf("answer %+v, %v", m, err)
@@ -167,7 +173,7 @@ func TestOnlyQuestionsAndAnswersOfOthersAreHandedOver(t *testing.T) {
 		t.Errorf("handed %v, want nothing", got)
 	}
 	for _, key := range []string{seen, "msg:0", ""} {
-		if _, err := a.Open(key); !errors.Is(err, ErrNotHanded) {
+		if _, err := a.Handed(key); !errors.Is(err, ErrNotHanded) {
 			t.Errorf("open %q: %v", key, err)
 		}
 		if _, _, err := a.Reply(key, "yes"); !errors.Is(err, ErrNotHanded) {
@@ -196,7 +202,7 @@ func TestAMessageWaitsForATeamleadAndComesOnce(t *testing.T) {
 	is("the first, started again before it read it", a, "s1", true, true)
 	is("another, the first ended before it read it", deskOff(grace, "s1"), "s2", false, true)
 	is("that one, it never heard of it", a, "s2", true, true)
-	if _, err := a.Open(key); err != nil {
+	if err := a.Shown(key); err != nil {
 		t.Fatal(err)
 	}
 	is("the same, started again after it read it", a, "s2", true, false)
@@ -218,7 +224,7 @@ func TestTwoTeamleadsCannotGoOnWithoutAPerson(t *testing.T) {
 			i := (round + 1) % 2
 			for _, key := range next(t, b, sides[i], "s") {
 				handed++
-				if m, err := sides[i].Open(key); err != nil {
+				if m, err := sides[i].Handed(key); err != nil {
 					t.Fatal(err)
 				} else if m.Ask == AskQuestion {
 					if _, _, err := sides[i].Reply(key, "this is it"); err != nil {
@@ -282,7 +288,15 @@ func TestAReplyCarriesNothingPrivate(t *testing.T) {
 			name, value = n, v
 		}
 	}
-	a.Private = []string{"/work/other-project"}
+	real, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(real, link); err != nil {
+		link = real // Windows without the right to make one
+	}
+	a.Private = []string{"/work/other-project", link}
 	key := tell(t, ada, "grace", AskQuestion, "what do you have there?")
 	if got := next(t, b, a, "s1"); len(got) != 1 {
 		t.Fatalf("handed %v", got)
@@ -292,6 +306,12 @@ func TestAReplyCarriesNothingPrivate(t *testing.T) {
 		"it is in " + strings.ReplaceAll(home, "/", `\`) + `\notes.txt`,
 		"the keys are in " + filepath.Join(grace.Home, "private"),
 		"see /work/other-project/README.md",
+		"see " + strings.ToUpper("/work/other-project/README.md"),
+		`see D:\work\other-project\README.md`,
+		"see " + filepath.Join(real, "README.md"),
+		"the key is in ~/.ssh/id_work",
+		`it is "~/x"`, `~\notes.txt`, "~ada/notes.txt",
+		"$HOME/notes.txt", "${HOME}/notes.txt", "$env:USERPROFILE/notes.txt", `%userprofile%\notes.txt`, "$JAIRA_HOME/private",
 	} {
 		if _, _, err := a.Reply(key, text); !errors.Is(err, ErrPrivate) {
 			t.Errorf("%q: %v", text, err)
@@ -305,7 +325,7 @@ func TestAReplyCarriesNothingPrivate(t *testing.T) {
 	if _, _, err := a.Reply(key, "the password is hunter2hunter2"); !errors.Is(err, ErrSecret) {
 		t.Errorf("a password: %v", err)
 	}
-	if _, _, err := a.Reply(key, "core/inbox/answering.go has it"); err != nil {
+	if _, _, err := a.Reply(key, "core/inbox/answering.go has it, the route is /api/v1/users, about ~5 lines, HEAD~2"); err != nil {
 		t.Errorf("a path of the repository: %v", err)
 	}
 }
