@@ -34,10 +34,36 @@ func TestUsageCountsEverySecondOnce(t *testing.T) {
 	} {
 		var u usage
 		for _, look := range c.looks {
-			u.add(look)
+			u.add(look, 0)
 		}
 		if math.Abs(u.spent-c.want) > 1e-9 {
 			t.Errorf("%s: %v seconds, want %v", name, u.spent, c.want)
+		}
+	}
+}
+
+// The control group counts what the tree cannot see, the tree what runs in a
+// group of its own; whoever has seen more is right, and nothing counts twice.
+func TestUsageTakesWhatTheControlGroupSaw(t *testing.T) {
+	p := func(cpu float64) []process { return []process{{pid: 10, parent: 1, cpu: cpu}} }
+	for name, c := range map[string]struct {
+		tree, group []float64
+		want        float64
+	}{
+		"children nobody waited for":   {[]float64{1, 1, 1}, []float64{3, 6, 9}, 9},
+		"a run inside this one":        {[]float64{2, 4, 6}, []float64{0.1, 0.1, 0.1}, 6},
+		"no control group":             {[]float64{2, 4, 6}, []float64{0, 0, 0}, 6},
+		"waited for one look later":    {[]float64{0, 5, 5}, []float64{5, 5, 5}, 5},
+		"the group cannot be read now": {[]float64{1, 1, 1}, []float64{3, 0, 4}, 4},
+	} {
+		u := usage{}
+		for i := range c.tree {
+			if u.add(p(c.tree[i]), c.group[i]); u.now.Cores < 0 {
+				t.Errorf("%s: %v cores", name, u.now.Cores)
+			}
+		}
+		if math.Abs(u.total-c.want) > 1e-9 {
+			t.Errorf("%s: %v seconds, want %v", name, u.total, c.want)
 		}
 	}
 }
