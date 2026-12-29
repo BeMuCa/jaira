@@ -325,6 +325,7 @@ func openStore() (*ticket.Store, error) {
 	// and a command that forgot to set it would silently write anonymously.
 	me := coreidentity.Aliases(g.dir)
 	s.Actor = me[0]
+	s.Reassign = keepsOwner(s)
 	// In the board's own directory that is also who the refs are read for.
 	// Elsewhere, in another worktree or a repository inside this one, git may
 	// know the user under another name.

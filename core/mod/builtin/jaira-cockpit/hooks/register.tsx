@@ -4509,7 +4509,10 @@ export const register: Register = (on, options) => {
     if (isWriting(e.origin.kind, e.text)) {
       await personWrote($).catch(() => undefined)
       const leave = leaveOf(e.text, await $.clock.now())
-      if (leave !== undefined) await run($, ['jaira', 'away', ...(leave.until === '' ? [] : ['--until', leave.until])], await $.session.cwd(), 15_000, BY_PERSON)
+      if (leave !== undefined) {
+        const left = await jaira($, await $.session.cwd(), ['away', ...(leave.until === '' ? [] : ['--until', leave.until])], BY_PERSON)
+        if (!left.ok) await fail($, t.awaySwitch, left.why)
+      }
     }
     return enter($, e, next)
   }).catch(($, e, next) => next(e))

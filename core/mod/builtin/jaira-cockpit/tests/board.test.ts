@@ -11745,4 +11745,12 @@ describe('where the person is (E38458)', () => {
     await $.prompt.submit(says('go on'))
     expect(ran(w, 'jaira', 'mandate').length).toBe(before)
   })
+
+  test('leaving that jaira does not take is told, for nothing is accepted then', async ($, on) => {
+    const w = world(on)
+    await startSession($)
+    w.hangs = /jaira away --until/
+    await $.prompt.submit(says('ich bin weg bis 18:30'))
+    expect(w.opened.at(-1)).toMatchObject({ id: 'cockpit-message', title: 'Where you are failed' })
+  })
 })

@@ -547,7 +547,7 @@ func namedAreTheirs(s *ticket.Store, named []string, then string) error {
 	}
 	if len(foreign) > 0 {
 		return fail(ExitValidation, "not_owner",
-			"pr-gate: the mandate covers only the tickets of the person who gave it, and the branch carries others — %s; %s", strings.Join(foreign, ", "), then)
+			"pr-gate: the mandate covers only the tickets of the person who gave it, and the branch carries others — %s; if one of these is a name of theirs too, they add it as a line to ~/.jaira/identity; %s", strings.Join(foreign, ", "), then)
 	}
 	return nil
 }

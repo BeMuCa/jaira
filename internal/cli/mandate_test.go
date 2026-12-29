@@ -397,3 +397,56 @@ func TestPRGateOpensAndMergesUnderTheMandate(t *testing.T) {
 	callAs(t, "a terminal")
 	is("and the person lands it", "no_pull_requests", "ci_red", "ok")
 }
+
+// Whatever command writes the assignee: with the mandate on an agent takes nothing
+// off somebody else, or the mandate would accept it next.
+func TestNoAgentTakesATicketOffSomebodyUnderTheMandate(t *testing.T) {
+	t.Setenv("JAIRA_USER", "")
+	_, grace, h, _ := handOverSetup(t)
+	send := func(args ...string) {
+		t.Helper()
+		if out, err := runAndSend(t, grace, args...); err != nil {
+			t.Fatalf("%v: %v\n%s", args, err, out)
+		}
+	}
+	send("fetch")
+	send("milestone", "create", "m1", h)
+	ways := [][]string{
+		{"set", h, "assignee=grace"}, {"set", h, "assignee="}, {"take", h},
+		{"pull", h, "--steal"}, {"release", h, "--force"}, {"milestone", "assign", "m1", "grace"},
+	}
+	refused := func(what string) {
+		t.Helper()
+		for _, args := range ways {
+			_, err := runAndSend(t, grace, args...)
+			if exitCode(err) != ExitValidation || !strings.Contains(err.Error(), "belongs to ada") {
+				t.Errorf("%s, %v: %v", what, args, err)
+			}
+			if got := jsonCLI(t, grace, "show", h)["assignee"]; got != "ada" {
+				t.Fatalf("%s, %v: the ticket is %v's", what, args, got)
+			}
+		}
+	}
+	leaves(t, grace, true, false, true)
+	callAs(t, "an agent")
+	refused("only on its ref")
+	callAs(t, "a terminal")
+	leaves(t, grace, false, false, true)
+	send("pull", h, "--steal")
+	send("set", h, "assignee=ada")
+	leaves(t, grace, true, true, true)
+	callAs(t, "an agent")
+	ways = slices.DeleteFunc(ways, func(w []string) bool { return w[0] == "pull" }) // takes nothing where the file is
+	refused("a file here")
+
+	// To a third one it may go, and the person themselves takes what they want.
+	send("set", h, "assignee=carol")
+	callAs(t, "a terminal")
+	send("take", h)
+	// One's own is one's own, and without the mandate all is as ever.
+	callAs(t, "an agent")
+	send("set", h, "assignee=")
+	leaves(t, grace, false, false, true)
+	send("set", h, "assignee=ada")
+	send("take", h)
+}

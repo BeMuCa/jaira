@@ -129,6 +129,10 @@ type Store struct {
 	// not have to depend on core/identity. Empty records nothing.
 	Actor string
 
+	// Reassign is asked before a ticket changes hands, and refuses it with an
+	// error: a field set by the caller, as Actor is. Nil lets every change through.
+	Reassign func(before, after string) error
+
 	// Recorder is told about every ticket write, so a ticket can also travel
 	// on a git ref of its own and reach someone who does not have the writer's
 	// branch. It is an interface set by the caller for the same reason Actor
@@ -586,7 +590,7 @@ func (s *Store) InTree() *Store {
 	if root == s.Root {
 		return s
 	}
-	return &Store{Root: root, Actor: s.Actor}
+	return &Store{Root: root, Actor: s.Actor, Reassign: s.Reassign}
 }
 
 // IgnoreProbe names a file that need not exist, to ask git whether it ignores what
@@ -2193,6 +2197,15 @@ func (s *Store) Mutate(idOrPrefix string, fn func(*Ticket) error) (t *Ticket, er
 	return t, err
 }
 
+// MayReassign asks Reassign about a ticket that goes from before to after. For a
+// write that does not go through Mutate; Mutate asks by itself.
+func (s *Store) MayReassign(before, after string) error {
+	if s.Reassign == nil || before == after {
+		return nil
+	}
+	return s.Reassign(before, after)
+}
+
 func (s *Store) mutate(idOrPrefix string, fn func(*Ticket) error) (*Ticket, error) {
 	t, file, unlock, err := s.hold(idOrPrefix)
 	if err != nil {
@@ -2213,6 +2226,9 @@ func (s *Store) mutate(idOrPrefix string, fn func(*Ticket) error) (*Ticket, erro
 	// it: 'jaira take' (internal/cli/handover.go) writes branch and commit back,
 	// because the taker continues the work where it was left.
 	after, _, _ := t.doc.Scalar(FieldAssignee)
+	if err := s.MayReassign(before, after); err != nil {
+		return nil, err
+	}
 	if after != before {
 		for _, f := range []string{FieldHandoverMessage, FieldHandoverBranch, FieldHandoverCommit} {
 			if t.doc.Written(f) {

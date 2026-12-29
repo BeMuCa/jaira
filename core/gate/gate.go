@@ -679,7 +679,7 @@ func mandateOwes(env Env, t *ticket.Ticket, cur, target *lane.Lane, req Request)
 		if owner == "" {
 			owner = "nobody"
 		}
-		owes(CodeNotOwner, "", "%s belongs to %s, and the mandate covers only the tickets of the person who gave it", h, owner)
+		owes(CodeNotOwner, "", "%s belongs to %s, and the mandate covers only the tickets of the person who gave it (if that is a name of theirs too, they add it as a line to ~/.jaira/identity)", h, owner)
 	}
 	if strings.TrimSpace(t.Question) != "" {
 		owes(CodeNeedsHuman, ticket.FieldQuestion, "%s carries an open question", h)
