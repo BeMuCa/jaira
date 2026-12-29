@@ -189,7 +189,7 @@ func (s *Server) handleChange(w http.ResponseWriter, r *http.Request) {
 		case "close":
 			return carried(c.Body, s.closeQuestions)
 		case "away":
-			return carried(c.Body, s.setAway)
+			return carried(c.Body, s.setAwaySigned)
 		}
 		return nil, errBody
 	})

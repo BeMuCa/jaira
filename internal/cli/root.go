@@ -266,7 +266,7 @@ Exit codes:
 		newResumeCmd(),
 		newJournalCmd(),
 		newAwayCmd(),
-		newBackCmd(),
+		newBackCmd(), newMandateCmd(),
 		newMoveCmd(),
 		newNextCmd(),
 		newLanesCmd(),

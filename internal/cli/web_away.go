@@ -25,13 +25,16 @@ func awayIn(roots []string) (web.AwayProjects, error) {
 
 // setAwayIn carries out a change the page sent. The absence it ends is told by the
 // next session the person writes in, not here.
-func setAwayIn(roots []string, c web.AwayChange) error {
+func setAwayIn(roots []string, c web.AwayChange, isByPerson bool) error {
 	if c.All {
-		return away.Set(settings.Home(), "", c.State, c.Until)
+		return away.Set(settings.Home(), "", c.State, c.Until, isByPerson)
 	}
 	i := slices.IndexFunc(roots, func(root string) bool { return web.ProjectKey(root) == c.Key })
 	if i < 0 {
 		return errors.New("jaira does not know that project on this computer (any more); reload the page")
 	}
-	return away.Set(settings.Home(), roots[i], c.State, c.Until)
+	if c.Mandate != nil {
+		return away.SetMandate(settings.Home(), roots[i], *c.Mandate)
+	}
+	return away.Set(settings.Home(), roots[i], c.State, c.Until, isByPerson)
 }

@@ -7,7 +7,7 @@
   import * as Card from '@/shared/ui/card';
   import { Input } from '@/shared/ui/input';
   import { fetchAway, setAway } from '../api/away';
-  import { commonOf, STATES, summaryOf, untilOf } from '../model/away';
+  import { commonOf, mandateOf, STATES, summaryOf, untilOf } from '../model/away';
   import type { AwayChange, AwayProject, Where } from '../model/types';
 
   // isUnlocked: the page's own session is open; it is this one's too.
@@ -40,12 +40,16 @@
     }
   }
 
-  async function press(state: Where, key?: string) {
+  function press(state: Where, key?: string) {
+    const end = state === 'here' ? undefined : untilOf(until, new Date())?.toISOString();
+    const to: AwayChange = { ...(key === undefined ? { all: true as const } : { key }), state, ...(end && { until: end }) };
+    return send(to);
+  }
+
+  async function send(to: AwayChange) {
     if (isBusy) return;
     isBusy = true;
     error = '';
-    const end = state === 'here' ? undefined : untilOf(until, new Date())?.toISOString();
-    const to: AwayChange = { ...(key === undefined ? { all: true as const } : { key }), state, ...(end && { until: end }) };
     try {
       const by = await writer.signing(newId());
       loads++;
@@ -85,7 +89,7 @@
   <Card.Root size="sm" class="my-3 px-(--card-spacing)">
     <details>
       <summary class="touch:min-h-11 cursor-pointer content-center"><b>Where you are</b> <span class="text-muted-foreground">{summaryOf(projects)}</span></summary>
-      <p class="text-muted-foreground mt-2 text-sm">Away: no reports, the teamlead goes on working and collects its questions. On the phone: short answers. Being away is no consent.</p>
+      <p class="text-muted-foreground mt-2 text-sm">Away: no reports, the teamlead goes on working and collects its questions. On the phone: short answers. Being away is no consent: only where "Teamlead accepts for me" is on does it accept and merge your tickets meanwhile.</p>
       <label class="mt-3 flex items-center gap-2 text-sm">Ends by itself at <Input type="time" class="w-32" bind:value={until} /></label>
       <ul class="mt-3 grid gap-3">
         {#if projects.length > 1}
@@ -95,6 +99,11 @@
           <li>
             <p class="mb-1">{p.name}{#if p.state !== 'here' && p.until} <span class="text-muted-foreground text-sm">until {dateTime(p.until)}</span>{/if}</p>
             {@render choice(p.name, p.state, p.key)}
+            <div class="mt-1.5 flex flex-wrap items-center gap-2 text-sm">
+              <!-- On takes this device's signature; off is anybody's. -->
+              <Button size="sm" class="touch:min-h-11" variant={p.mandate ? 'default' : 'outline'} aria-pressed={p.mandate === true} disabled={isBusy || (!p.mandate && !isUnlocked)} onclick={() => send({ key: p.key, mandate: !p.mandate })}>Teamlead accepts for me</Button>
+              <span class="text-muted-foreground">{mandateOf(p)}{#if !p.mandate && !isUnlocked}{' '}Unlock this device to turn it on.{/if}</span>
+            </div>
           </li>
         {/each}
       </ul>

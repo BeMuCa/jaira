@@ -587,6 +587,10 @@ try something in the app, hand it on before you stop:
 
     /jaira-role-acceptance <id> [<id>...]
 
+No page while the person is away and lets the teamlead accept: `jaira mandate
+--json` says `"acts": true`. Then nobody opens it; make one only when the person
+asked for it.
+
 Pass every ticket of the same change that is already waiting in a human lane —
 a large fix carried as several tickets is one acceptance page, not several.
 Say which language the person was spoken to in. A `note:` line in the

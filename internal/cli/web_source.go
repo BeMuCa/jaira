@@ -272,7 +272,7 @@ func (w *webSource) cards(all []*ticket.Ticket, ix *link.Index) map[string]web.T
 func card(s *ticket.Store, t *ticket.Ticket, place link.Place, who *people.List) web.Ticket {
 	short, left := shortPathOn(s, t)
 	return web.Ticket{
-		ShortPath: short, NotChecked: left,
+		ShortPath: short, NotChecked: left, AcceptedAway: t.AcceptedAway,
 		ID: t.ID, Handle: ticket.Handle(t.ID), Title: t.Title, Lane: t.Status, Direct: true,
 		Place: string(place), Goal: t.Goal, Tags: t.Tags,
 		Creator: who.Canonical(t.Creator), Assignee: who.Canonical(t.Assignee), UpdatedBy: who.Canonical(t.UpdatedBy),
@@ -376,7 +376,7 @@ func (w *webSource) Ticket(id string) (web.TicketDetail, error) {
 		place = link.PlaceOf(path)
 	}
 	d := web.TicketDetail{ID: t.ID, Handle: ticket.Handle(t.ID), Title: t.Title, Lane: t.Status, Place: string(place), Goal: t.Goal, Context: t.Context,
-		Assignee: coreidentity.People(w.s.Root).Canonical(t.Assignee)}
+		Assignee: coreidentity.People(w.s.Root).Canonical(t.Assignee), AcceptedAway: t.AcceptedAway}
 	if d.ShortPath, d.NotChecked = shortPathOn(w.s, t); d.ShortPath != "" {
 		d.ShortPathWhy = t.ShortPathWhy
 	}

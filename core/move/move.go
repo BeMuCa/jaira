@@ -36,6 +36,9 @@ type Request struct {
 	// counts toward a loop lane's third return, and the gate never refuses
 	// it for a lane's max-rounds. Unlike Interactive it opens no other gate.
 	ByPerson bool
+	// ByMandate marks the teamlead's move for a person who is away and let it accept
+	// for them. The ticket says so when the gate let it through.
+	ByMandate bool
 	// Force writes despite refusals; what was overridden is returned, the
 	// caller says it out loud. Nothing marks the ticket itself (deliberate).
 	Force bool
@@ -91,6 +94,9 @@ type Result struct {
 	// when nothing changed. It may have landed in another lane than the one
 	// asked for: Ticket.Status says where.
 	LeftShortPath string
+	// ForPerson says that the teamlead accepted the ticket under the mandate of a
+	// person who is away.
+	ForPerson bool
 }
 
 // Moved, when set, is called after every move that wrote: the CLI's, the
@@ -167,7 +173,7 @@ func judgeAndMove(s *ticket.Store, env gate.Env, id string, req Request) (*Resul
 		Landed: landed,
 		To:     req.To, Question: req.Question, Reason: req.Reason,
 		Actor: req.Actor, ActorAliases: req.ActorAliases,
-		Interactive: req.Interactive, ByPerson: req.ByPerson,
+		Interactive: req.Interactive, ByPerson: req.ByPerson, ByMandate: req.ByMandate,
 	})
 	if len(vs) > 0 && !req.Force {
 		return &Result{Ticket: t, Refused: vs}, nil
@@ -185,6 +191,7 @@ func judgeAndMove(s *ticket.Store, env gate.Env, id string, req Request) (*Resul
 	}
 
 	from := t.Status
+	isForPerson := len(vs) == 0 && !req.Interactive && gate.Accepts(env.Lanes, from, req.To, req.ByMandate)
 	note := strings.TrimSpace(req.Note)
 	t, err = s.Mutate(t.ID, func(t *ticket.Ticket) error {
 		if err := unchanged(t); err != nil {
@@ -203,7 +210,10 @@ func judgeAndMove(s *ticket.Store, env gate.Env, id string, req Request) (*Resul
 			}
 			t.Assignee = req.Actor
 		}
-		if err := recordApproval(t, env, req); err != nil {
+		if err := recordApproval(t, env, req, isForPerson); err != nil {
+			return err
+		}
+		if err := recordForPerson(t, env.Lanes, req, isForPerson); err != nil {
 			return err
 		}
 		if left != "" {
@@ -250,7 +260,7 @@ func judgeAndMove(s *ticket.Store, env gate.Env, id string, req Request) (*Resul
 		return nil, err
 	}
 
-	res := &Result{Ticket: t, Claimed: claiming, DoDUnticked: untickedDoD(env.Lanes, t, from, req.To), LeftShortPath: left}
+	res := &Result{Ticket: t, Claimed: claiming, DoDUnticked: untickedDoD(env.Lanes, t, from, req.To), LeftShortPath: left, ForPerson: isForPerson}
 	if req.Force && len(vs) > 0 {
 		res.Overrode = vs
 	}
@@ -313,12 +323,7 @@ func foundBlocker(l *lane.Lane, t *ticket.Ticket) bool {
 	if _, back := l.SendsBackBy(t.ReviewVerdict); back {
 		return true
 	}
-	for _, line := range strings.Split(t.ReviewGaps, "\n") {
-		if strings.HasPrefix(strings.ToLower(strings.TrimLeft(line, " \t-*•")), "blocker:") {
-			return true
-		}
-	}
-	return false
+	return gate.NamesBlocker(t)
 }
 
 // clearShortPath puts the ticket on the full path and says why on it.
@@ -447,6 +452,23 @@ func recordEntry(t *ticket.Ticket, lanes *lane.Set, to string) error {
 
 const noReason = ": no reason was typed"
 
+// recordForPerson writes on the ticket that the teamlead accepted it for a person
+// who was away, and takes that off again when the work goes back.
+func recordForPerson(t *ticket.Ticket, lanes *lane.Set, req Request, isForPerson bool) error {
+	if !isForPerson {
+		if t.AcceptedAway.IsZero() || lanes.Index(req.To) >= lanes.Index(t.Status) {
+			return nil
+		}
+		t.AcceptedAway = time.Time{}
+		return t.Doc().Remove(ticket.FieldAcceptedAway)
+	}
+	t.AcceptedAway = time.Now().UTC().Truncate(time.Second)
+	if err := t.Doc().SetScalar(ticket.FieldAcceptedAway, t.AcceptedAway.Format(time.RFC3339)); err != nil {
+		return err
+	}
+	return ticket.AppendNote(t.Doc(), ticket.AcceptedAwayText, time.Now(), req.Actor)
+}
+
 // recordApproval keeps the ticket's approved list in step with the move,
 // written by the move itself so every path - the board, the cockpit's Accept,
 // a person's --force at a terminal - records it the same way, and no 'jaira
@@ -456,7 +478,7 @@ const noReason = ": no reason was typed"
 // gate reads (signoff into done) writes nothing; a move back to an
 // approved lane or before it takes that approval off, since the work it
 // approved is being redone.
-func recordApproval(t *ticket.Ticket, env gate.Env, req Request) error {
+func recordApproval(t *ticket.Ticket, env gate.Env, req Request, isForPerson bool) error {
 	from, to := env.Lanes.Index(t.Status), env.Lanes.Index(req.To)
 	if from < 0 || to < 0 {
 		return nil
@@ -468,6 +490,9 @@ func recordApproval(t *ticket.Ticket, env gate.Env, req Request) error {
 				who := env.People.Canonical(req.Actor)
 				if who == "" {
 					who = "unknown"
+				}
+				if isForPerson {
+					who = "the teamlead for " + who + ", who was away"
 				}
 				entries = ticket.WithApproval(entries, t.Status, ticket.ApprovalEntry(t.Status, who))
 			}

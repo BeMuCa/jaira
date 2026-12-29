@@ -69,6 +69,8 @@ type Ticket struct {
 	// nobody checks on it; both empty on the full path.
 	ShortPath  string   `json:"short_path,omitzero"`
 	NotChecked []string `json:"not_checked,omitempty"`
+	// AcceptedAway is when the teamlead accepted it for a person who was away.
+	AcceptedAway time.Time `json:"accepted_while_away,omitzero"`
 }
 
 // OpenTickets is every open ticket. Problems names the files that could not be
@@ -193,6 +195,8 @@ type TicketDetail struct {
 	ShortPath    string   `json:"short_path,omitzero"`
 	ShortPathWhy string   `json:"short_path_why,omitzero"`
 	NotChecked   []string `json:"not_checked,omitempty"`
+	// AcceptedAway: see Ticket.
+	AcceptedAway time.Time `json:"accepted_while_away,omitzero"`
 
 	DoD   []Check `json:"dod"`
 	Notes []Note  `json:"notes"`
@@ -296,7 +300,7 @@ type Server struct {
 	// Away is where the person is for every project, and SetAway changes it. nil:
 	// not known here.
 	Away    func() (AwayProjects, error)
-	SetAway func(AwayChange) error
+	SetAway func(c AwayChange, isByPerson bool) error
 	// Log records every error answer, failed fetch or push, and panic, with
 	// its time and cause. nil records nothing.
 	Log *log.Logger

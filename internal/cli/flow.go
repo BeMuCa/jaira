@@ -230,7 +230,8 @@ one the real move would have returned.`,
 					Landed: landed,
 					To:     to, Question: question, Reason: reason,
 					Actor: identity(), ActorAliases: identityAliases(),
-					ByPerson: atATerminal(),
+					ByPerson:  atATerminal(),
+					ByMandate: actsForPerson(s),
 				}
 				return reportDryRun(cmd, env, t, to, gate.CheckAdvance(env, t, req), force)
 			}
@@ -255,6 +256,7 @@ one the real move would have returned.`,
 					return envFor(s, t)
 				},
 				ByPerson:    atATerminal(),
+				ByMandate:   actsForPerson(s),
 				ClaimOnPull: false,
 				Folder:      logbookFolder(),
 				Prepare: func(tk *ticket.Ticket) error {
@@ -277,6 +279,11 @@ one the real move would have returned.`,
 			// rather than at their next fetch, so the user's own script gets
 			// called with it.
 			fireHook("move", s, res.Ticket)
+			if res.ForPerson {
+				if err := journalAccepted(s, res.Ticket); err != nil {
+					fmt.Fprintf(cmd.ErrOrStderr(), "warning: the summary for the person will miss %s, for the journal could not be written: %v\n", ticket.Handle(t.ID), err)
+				}
+			}
 			t = res.Ticket
 			if res.LeftShortPath != "" {
 				asked := to
@@ -323,6 +330,9 @@ one the real move would have returned.`,
 				fmt.Fprintf(cmd.OutOrStdout(), "Overrode %d gate refusal(s):\n%s\n", len(res.Overrode), bullets(res.Overrode))
 			}
 			fmt.Fprintf(cmd.OutOrStdout(), "%s → %s\n", ticket.Handle(t.ID), to)
+			if res.ForPerson {
+				fmt.Fprintln(cmd.OutOrStdout(), "Accepted for the person, who is away; the ticket says so.")
+			}
 			for _, tr := range res.Trimmed {
 				if res.Filed {
 					fmt.Fprintf(cmd.OutOrStdout(), "%s filed to the logbook — restore it with 'jaira restore %s'.\n",

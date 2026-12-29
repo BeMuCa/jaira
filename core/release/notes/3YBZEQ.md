@@ -1,0 +1,4 @@
+- Run `jaira mandate on` in a project, or press "Away: accept for me" in the cockpit's Overview, to let the teamlead accept your tickets, open their pull requests and merge them while you are away. It is off by default; once you are back you accept yourself again.
+- Say yourself that you are away, or the mandate does not count: at a terminal, with the cockpit's button, on an unlocked device in `jaira web`, or with a message that begins "I'm off", "ich bin weg" or "я ушёл". An `away` an agent set only keeps it quiet.
+- Read what was accepted for you in `jaira back` and in the summary: it names every such ticket, and the board, the page and `jaira show` mark it "accepted by the teamlead, the person was away". A ticket with a blocker, an open question or another owner still waits, and nothing merges without a green CI.
+- ! Run `jaira update --roles` and restart open Claude Code sessions: the roles and the cockpit learn about the mandate only then.

@@ -328,7 +328,7 @@ func newWebHub(start, allowHost string, logger *log.Logger) *web.Hub {
 			if err == nil {
 				h.Server.Workers = func(ctx context.Context) web.Workers { return all.workers(ctx, roots()) }
 				h.Server.Away = func() (web.AwayProjects, error) { return awayIn(roots()) }
-				h.Server.SetAway = func(c web.AwayChange) error { return setAwayIn(roots(), c) }
+				h.Server.SetAway = func(c web.AwayChange, isByPerson bool) error { return setAwayIn(roots(), c, isByPerson) }
 			}
 			return h, err
 		},

@@ -144,6 +144,11 @@ type Request struct {
 	// move is that person deciding.
 	ByPerson bool
 
+	// ByMandate marks the teamlead's move for a person who is away and let it
+	// accept for them (core/away). It opens the lane the work is accepted in,
+	// into the terminal lane alone, and only for what mandateOwes finds whole.
+	ByMandate bool
+
 	// NewAssignee accompanies a move that also hands the ticket to someone
 	// else. A hand-over is always allowed, regardless of who currently owns
 	// the ticket — otherwise an absent owner could freeze it forever.
@@ -497,12 +502,11 @@ func CheckAdvance(env Env, t *ticket.Ticket, req Request) Violations {
 	// alternative was --force for every send-back, and --force switches off
 	// every other refusal along with this one.
 	if cur, ok := env.Lanes.Get(t.Status); ok && cur.RequiresHumanExit && to > from && !req.Interactive {
-		vs = append(vs, Violation{
-			Code: CodeNeedsHuman,
-			Message: fmt.Sprintf(
-				"lane %q is a human checkpoint: open the board and sign this off, or accept it there. An agent cannot move a ticket on from it, only back to an earlier lane",
-				cur.ID),
-		})
+		if Accepts(env.Lanes, t.Status, target.ID, req.ByMandate) {
+			vs = append(vs, mandateOwes(env, t, cur, target, req)...)
+		} else {
+			vs = append(vs, needsHuman(cur))
+		}
 	}
 
 	// A loop lane that keeps finding more stops after max-rounds send-backs in
@@ -630,6 +634,81 @@ func CheckAdvance(env Env, t *ticket.Ticket, req Request) Violations {
 	}
 
 	return vs
+}
+
+func needsHuman(cur *lane.Lane) Violation {
+	return Violation{
+		Code: CodeNeedsHuman,
+		Message: fmt.Sprintf(
+			"lane %q is a human checkpoint: open the board and sign this off, or accept it there. An agent cannot move a ticket on from it, only back to an earlier lane",
+			cur.ID),
+	}
+}
+
+// Accepts reports whether a move from one lane to another is one the mandate
+// covers: out of the lane a person accepts work in, into the terminal one. A
+// person's checkpoint before the work, or one that asks, is none.
+func Accepts(lanes *lane.Set, from, to string, byMandate bool) bool {
+	cur, ok := lanes.Get(from)
+	target, known := lanes.Get(to)
+	return byMandate && ok && known && target.Terminal && acceptsWork(lanes, cur)
+}
+
+// mandateOwes is what keeps the teamlead from accepting t for a person who is
+// away. It holds more than a person's own hand has to: nobody looks again. The CI
+// is asked where the work arrives, by 'jaira roles pr-gate --merge'.
+func mandateOwes(env Env, t *ticket.Ticket, cur, target *lane.Lane, req Request) Violations {
+	var vs Violations
+	h := ticket.Handle(t.ID)
+	owes := func(code, field, format string, args ...any) {
+		vs = append(vs, Violation{Code: code, Field: field, Message: fmt.Sprintf(format, args...) + "; it waits for the person"})
+	}
+	if !req.isActor(t.Assignee) {
+		owner := env.People.Canonical(t.Assignee)
+		if owner == "" {
+			owner = "nobody"
+		}
+		owes(CodeNotOwner, "", "%s belongs to %s, and the mandate covers only the tickets of the person who gave it", h, owner)
+	}
+	if strings.TrimSpace(t.Question) != "" {
+		owes(CodeNeedsHuman, ticket.FieldQuestion, "%s carries an open question", h)
+	}
+	if complete, _ := t.DoDComplete(); !complete && !target.RequiresNonModelSignal {
+		owes(CodeNeedsSignal, ticket.FieldDoD, "the definition of done of %s is not met", h)
+	}
+	reviewed := false
+	for _, l := range env.Lanes.Lanes[:env.Lanes.Index(cur.ID)] {
+		if l.Context != lane.ContextFresh || !l.OnPath(t) {
+			continue
+		}
+		reviewed = true
+		for _, f := range OutputOwed(l, t) {
+			owes(CodeMissingProduces, f, "lane %q, the review by a fresh agent, still owes %s", l.ID, f)
+		}
+		if slices.Contains(l.OutputProduces, ticket.FieldReviewVerdict) && t.ReviewVerdict != "" && t.ReviewRound != ticket.CurrentRound(t) {
+			owes(CodeMissingProduces, ticket.FieldReviewVerdict, "the verdict of lane %q is not from round %d, the one %s is in", l.ID, ticket.CurrentRound(t), h)
+		}
+	}
+	if !reviewed {
+		owes(CodeNeedsHuman, "", "no fresh agent reviews %s on this board", h)
+	}
+	if NamesBlocker(t) {
+		owes(CodeVerdictSendBack, ticket.FieldReviewGaps, "the review of %s names a blocker", h)
+	}
+	if env.Hunt != nil && env.Lanes.RunsHunts(t) {
+		vs = append(vs, huntAgainstMove(env.Hunt(t), t, target)...)
+	}
+	return vs
+}
+
+// NamesBlocker reports a review whose gaps carry a blocker line.
+func NamesBlocker(t *ticket.Ticket) bool {
+	for _, line := range strings.Split(t.ReviewGaps, "\n") {
+		if strings.HasPrefix(strings.ToLower(strings.TrimLeft(line, " \t-*•")), "blocker:") {
+			return true
+		}
+	}
+	return false
 }
 
 // docScalar reads a field this package does not model off the ticket's

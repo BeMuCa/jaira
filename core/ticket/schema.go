@@ -238,6 +238,11 @@ const (
 	// before it, takes its entry off again.
 	FieldApproved = "approved"
 
+	// FieldAcceptedAway is when the teamlead accepted this ticket for a person who
+	// was away and had given it the mandate (core/away). 'jaira move' alone writes
+	// it, and a send-back takes it off.
+	FieldAcceptedAway = "accepted-while-away"
+
 	// The rejection is flat keys for the same reason the outcome is: one
 	// field, one line, one key for the merge driver. They are written once,
 	// by 'jaira reject', just before the ticket is archived, and are what
@@ -339,6 +344,9 @@ func (t *Ticket) Bugfix() bool {
 	return strings.TrimSpace(t.ShortPath) != "" && CheckShortPath(t.ShortPath, t.ShortPathWhy) == nil
 }
 
+// AcceptedAwayText says beside such a ticket who accepted it.
+const AcceptedAwayText = "accepted by the teamlead, the person was away"
+
 // canonicalOrder is the order in which fields are written into a new ticket.
 // Existing files are never reordered; this only shapes files jaira creates.
 var canonicalOrder = []string{
@@ -422,6 +430,8 @@ type Ticket struct {
 	// it.
 	Tags []string
 
+	// AcceptedAway is FieldAcceptedAway, zero for a ticket a person accepted.
+	AcceptedAway time.Time
 	// Approved holds the FieldApproved entries, "<lane> by <person>".
 	Approved []string
 
@@ -929,6 +939,7 @@ func decodeFields(d *Doc, f *Fields, path string) (*Ticket, error) {
 	t.ClaimedBy = str(FieldClaimedBy)
 	t.BlockedBy = list(FieldBlockedBy)
 	t.Tags = list(FieldTags)
+	t.AcceptedAway, _ = time.Parse(time.RFC3339, str(FieldAcceptedAway))
 	t.Approved = list(FieldApproved)
 	t.Related = list(FieldRelated)
 	t.Commits = list(FieldCommits)
