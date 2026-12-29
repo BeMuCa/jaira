@@ -1,7 +1,7 @@
 ---
 id: 01MAZ2J7TRA4AGGNSK3VXX4FK3
 title: "Ein Worker auf einem anderen Computer erfaehrt nicht, dass sein Ticket zurueckkam"
-status: critique
+status: testing
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -19,7 +19,7 @@ related:
   - 01MAZ18HEJ6T00CSAXSKNDA9F2
 commits: []
 created-at: 2026-12-28T19:38:15Z
-updated-at: 2026-12-29T13:45:26Z
+updated-at: 2026-12-29T14:25:22Z
 updated-by: Sascha
 claimed-by: NVV6MG-3885577
 claimed-at: 2026-12-29T10:47:18Z
@@ -27,13 +27,13 @@ outcome-what: "Neuer Befehl 'jaira worker continue'; Give back in Cockpit, Web, 
 outcome-why: "5KQQRJ lief auf einem zweiten Computer; nach dem Give back erfuhr der Worker dort nichts, und hier startete ein zweiter."
 outcome-resolves: "Der Worker macht weiter, egal wo er laeuft, und es gibt nie zwei. Geprueft: Nebenlaeufigkeit (zwei Claims zugleich, Warten auf Platz, Abbruch mitten im Start), Fehlerpfade (stumm, offline, lehnt ab, aeltere jaira, spaeter Stop), ungewoehnliche Eingabe, Rechte (kein freier Text, keine Eingabe in einen Dialog)."
 executed-by: opus-5-6 medium
-review-summary: "none: one comparison made right, with the helper that is there"
+review-summary: "none: spawn.sh writes down what only it knows, and one sentence says it everywhere"
 round: 12
 back-from: testing
 back-by: lane
 back-count: 3
-review-gaps: "round 11: nothing to remove. Left as in round 1."
-test-verdict: "pass over 096e3e495 (master 0.8.8 merged): core/role, core/remote, core/shipped, core/worker, core/release, wintrap and the affected internal/cli tests green; web build, check and test green; cockpit: every test passed on this state, but not in one run - on a machine at load 12 to 17 on 4 cores 23 tests ran over their 5 s and passed when repeated. Whole suite: not run yet"
+review-gaps: "round 12: nothing to remove. Left as in round 1."
+test-verdict: "fail: core/role TestWorkerNamesASessionItCouldNotWriteDown: exit 0, want 1 - spawn.sh hid a record it could not write"
 hunt-verdict: "fail: 464ac44f9: a worker started with --no-worktree was ended or passed over in silence by a give-back"
 question: ""
 review-verdict: "accept: every definition-of-done item is met and no blocker found; the two-clone blocker of the last review is fixed and tested. Affected tests are green except one cockpit test that hits its 5 s limit here, and on master too"
@@ -268,3 +268,13 @@ Bekannte Grenze: Worker, die ohne Herdr als Hintergrund-Session hier laufen, sie
 - **2026-12-29 13:45 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-29 13:45 · Sascha** — fixed, both blockers of 464ac44f9 by the decision of 13:39: spawn.sh writes shared=1 into the record of a worker started with --no-worktree in a folder that is not its ticket's own; a continue, a give-back and a stop from another computer leave it alone and say where it runs. So a take-over with --here does not end such a worker, the sender is told. 'worker answer' still types into it, as before. Test: core/role TestAWorkerInASharedFolderIsLeftAlone (herdr, claude-bg)
 - **2026-12-29 13:45 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-29 13:45 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-29 13:45 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-29 13:45 · Sascha** — waiting: hunter of the last correction (Subagent), allowed by the decision of 13:39; Go and cockpit tests beside it, since 13:45
+- **2026-12-29 13:59 · Sascha** — bughunt: change: core/role/builtin/jaira-dispatcher/scripts/spawn.sh:849 - class: "shared" is read off the folder name (root does not end in -<slug>), so a worker in the worktree of its own ticket's branch counts as shared whenever that worktree has another name; the cockpit starts workers exactly so by itself (register.tsx workPlace:3694 passes --no-worktree with slug <handle> and the worktree of the branch that holds the ticket's commit; board.test.ts:3323 pins /.worktrees/repo-fix-login), the person never typed --no-worktree. example: worktree shop-fix-login on branch fix-login, its warm idle worker, a give-back by jaira move, the web page, the board or another computer: "is moved, but no worker goes on with it ... left alone"; and a take-over with --here leaves it open beside the new one. At 464ac44f9 the same worker was told "continue <id>" and ended by the take-over, so this correction brought it. Not marked a blocker: jaira says it plainly, nothing is lost, and by its words the decision of 13:39 covers every --no-worktree worker; whether it meant these is the teamlead's to say. ran: scratch test in core/role with the herdr stub, at HEAD and at 464ac44f9
+- **2026-12-29 13:59 · Sascha** — bughunt: change: internal/cli/workers_continue.go:611 (prepare) - class: a continue takes the branch from the folder of the last worker, though that record says Shared; f.rec.Shared is asked only for a worker that still has its tab, never for last. So once a --no-worktree worker has ended, every continue and give-back wants a new worker on the branch the shared checkout holds, and git refuses it. example: jaira worker start <id> --no-worktree, jaira worker stop <id> (which the new message itself advises), jaira worker continue <id>: "master is already used by worktree", exit 1, each time; jaira worker start <id> right after works, on feat/<id>. With a remote, takeBranch also fast-forwards the branch of the shared checkout before that (read). With --here on such a computer continueWorker:331 has claimed the ticket and sent the stop to the computer that works it before continueHere refuses or fails, so that worker is stopped and none starts here; the same order holds for the new shared_folder refusal at :640. Not a blocker: said with an error, exit 1 or 3, no work lost, the same at 464ac44f9. ran: scratch test in core/role (exit 1 at HEAD and 464ac44f9; for --here the stop was sent and arrived, my rig had not allowed the sender, so the stopping itself is read)
+- **2026-12-29 14:00 · Sascha** — hunt report: 2 findings, both change, no blocker, as notes on XX4FK3 | nothing read whole; read as a diff since 464ac44f9: spawn.sh write_record, core/worker Record/Records, continueHere, continueAfterMove, remoteHost.Stop, remoteworker_test.go, with continueWorker, startWorker, currentWorkers, takeBranch, close-tab.sh mark and the cockpit code that starts workers; both blockers of the last reading are fixed: TestAWorkerInASharedFolderIsLeftAlone and TestAWorkerThatMovesItsOwnTicketStays pass at HEAD, herdr and claude-bg | not checked: a real Herdr or claude session, only the stubs; the full suite and the cockpit tests were not run. Whoever started me named the decision of 13:39, and the git diff of the whole commit showed me the ticket file with its last notes, so I read this knowing the last findings and that decision
+- **2026-12-29 14:00 · Sascha** — bughunt: done at 575eaab85 - fix check, 2 findings (2 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: README.md core/lane/rounds.go core/lane/rounds_test.go core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/phone-words.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/sessions.ts core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/tests/triage.test.ts core/refsync/refsync.go core/release/notes/XX4FK3.md core/remote/continue_test.go core/remote/listener.go core/remote/overview.go core/remote/remote.go core/remote/remote_test.go core/role/builtin/jaira-dispatcher/SKILL.md core/role/builtin/jaira-dispatcher/scripts/spawn.sh core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/reap_test.go core/role/remoteworker_test.go core/shipped/shipped.sha256 core/ticket/schema.go core/web/ui/dist/assets/index-D5mk0YYE.js core/web/ui/dist/index.html core/web/ui/src/pages/waiting/model/ask.ts core/web/ui/src/pages/waiting/model/decide.test.ts core/web/ui/src/pages/waiting/model/decide.ts core/web/ui/src/pages/waiting/model/message.test.ts core/web/ui/src/pages/waiting/ui/WaitingPage.svelte core/worker/worker.go docs/COMMANDS.md docs/adr/0081-sync-workers-on-another-computer-over-signed-commands.md internal/cli/board.go internal/cli/flow.go internal/cli/home.go internal/cli/workers.go internal/cli/workers_continue.go internal/cli/workers_continue_test.go internal/cli/workers_overview_test.go internal/cli/workers_remote.go internal/tui/model.go internal/tui/sendback_test.go
+- **2026-12-29 14:00 · Sascha** — both findings of the reading of 575eaab85 are no blockers and are about --no-worktree: by the decision of 13:39 they are on WQMHWG. For the teamlead: the first one also covers workers the cockpit starts in a worktree of another name; after a give-back they are left alone now, and jaira says so
+- **2026-12-29 14:00 · Sascha** — waiting: Go and cockpit tests over 575eaab85 in the machine's queue, since 13:46
+- **2026-12-29 14:25 · Sascha** — fixed: spawn.sh writes the record of a worker in one command again, so one that cannot be written fails the start (came in with 575eaab85; core/role TestWorkerNamesASessionItCouldNotWriteDown)

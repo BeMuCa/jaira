@@ -837,16 +837,16 @@ if [ -n "${HERDR_WORKSPACE_ID:-}" ]; then ws=(--workspace "$HERDR_WORKSPACE_ID")
 # repository has no git directory and no pull request to wait for: no file.
 record=""
 write_record() {
-  local common gitdir
+  local common gitdir shared=""
   [ -z "$place" ] || printf 'pane=%s\n' "$pane" >>"$place"
   if common="$(git -C "$wt" rev-parse --git-common-dir 2>/dev/null)" \
     && gitdir="$(cd "$wt" && cd "$common" && pwd)"; then
     mkdir -p "$gitdir/jaira/panes" || return 1
     record="$gitdir/jaira/panes/$(printf '%s' "$pane" | tr -c 'A-Za-z0-9_.-' '_')"
-    printf 'pane=%s\nticket=%s\nlane=%s\nworktree=%s\nherdr=%s\nsince=%s\n' \
-      "$pane" "$ticket" "$lane" "$wt" "$herdr_name" "$(date +%s)" > "$record"
     # In a folder that is not the ticket's own, others work too.
-    if [ "$wt" = "$root" ] && [ "${root%-"$slug"}" = "$root" ]; then echo shared=1 >>"$record"; fi
+    if [ "$wt" = "$root" ] && [ "${root%-"$slug"}" = "$root" ]; then shared=$'shared=1\n'; fi
+    printf 'pane=%s\nticket=%s\nlane=%s\nworktree=%s\nherdr=%s\nsince=%s\n%s' \
+      "$pane" "$ticket" "$lane" "$wt" "$herdr_name" "$(date +%s)" "$shared" > "$record"
   fi
 }
 
