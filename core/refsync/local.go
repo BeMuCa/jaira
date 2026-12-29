@@ -84,8 +84,12 @@ func (y *Syncer) heldAs(e outbox.Entry, sha string) string {
 		return e.Commit
 	}
 	content := []byte(e.Content)
-	if e.Commit == "" && y.Repo.HadAt(sha, content) { // queued by an older jaira
-		return y.Repo.Holding(e.ID, sha, content)
+	// Queued by an older jaira, or sent by one as a commit of its own. A state this
+	// write was made on is neither.
+	if y.Repo.HadAt(sha, content) {
+		if as := y.Repo.Holding(e.ID, sha, content); !y.Repo.Contains(e.Commit, as) {
+			return as
+		}
 	}
 	if now, err := y.Repo.ReadAt(e.ID, sha); err == nil && bytes.Equal(now, content) {
 		return sha
@@ -250,7 +254,10 @@ func (s sender) sendLocal(id string, op outbox.Op, content []byte) (sha string, 
 	if err != nil {
 		return "", true, err
 	}
-	if op == outbox.OpWrite && s.Repo.Contains(l.Refused, e.Commit) && s.y.heldAs(e, l.Newest()) == "" {
+	// With the ticket gone from the remote nothing tells of its chain any more, but
+	// the write was made on a state, and that is nowhere here.
+	gone := l.Newest() == "" && s.Repo.Rev(e.Commit+"^") != ""
+	if op == outbox.OpWrite && (gone || s.Repo.Contains(l.Refused, e.Commit) && s.y.heldAs(e, l.Newest()) == "") {
 		// Its chain is gone, and what was written on top of it here stands or has
 		// lost. Sent by itself it could go over that.
 		return "", true, s.lost(id, op, content, e.Commit)

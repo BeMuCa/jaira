@@ -18,24 +18,24 @@ related: []
 follows: 01MAZMR5F57KVD1AFY523VFJ3F
 commits: []
 created-at: 2026-12-29T10:16:35Z
-updated-at: 2026-12-29T20:48:45Z
+updated-at: 2026-12-29T21:33:26Z
 updated-by: Sascha
 assignee: Sascha
 assigned-by: Sascha
 claimed-by: NVV6MG-3075776
 claimed-at: 2026-12-29T18:58:57Z
-outcome-what: "tidyLocal still drops a chain whose last text the remote has, but keeps it readable under the refused ref (RefuseLocal, which now keeps earlier chains too); sendLocal never sends an entry of such a chain by itself, it is told and its text kept; after a failed push sendLocal calls a write sent when the remote's history has it (Took)."
-outcome-why: "An overtaken entry of another tree went out alone over the newer text, and a write the remote had was told as lost with the chain on top of it."
-outcome-resolves: "1: 16 cases of two trees (order, older build, text taken back, two chains). 2: contested chain in both orders, and a server refusal. 3: note file. Hunt round 1: the blocker is covered by TestAWriteAnOlderJairaSentIsNotLostLater, findings 2 and 3 by removing the code they were in."
+outcome-what: "tidyLocal still drops a chain whose last text the remote has, but keeps it readable under the refused ref (RefuseLocal, which now keeps earlier chains too); sendLocal never sends an entry of such a chain, or one whose base is nowhere here any more, by itself: it is told and its text kept. A write is called sent when the remote's history has it, also as a commit of its own (heldAs) and also after a failed push of the writes on top."
+outcome-why: "An overtaken entry of another tree went out alone over the newer text or brought a removed ticket back, and a write the remote had was told as lost."
+outcome-resolves: "1: 16 cases of two trees plus the removed ticket. 2: contested chain in both orders, server refusal, write sent by an older jaira. 3: note file."
 executed-by: opus-5-6 medium
 review-summary: none
-review-gaps: "none; left: a delete that waits in one tree and an overtaken write in another are told as lost or sent depending on who sends first (was so before, nothing goes over the remote)"
+review-gaps: "none; the refused ref is reused instead of a ref of its own for overtaken chains; left: a queued delete whose chain was taken back byte for byte has no commit on its entry and is not covered (no command writes over another tree's delete)"
 test-verdict: "pass: core/refsync all 209 tests in 4 shards RC=0, gitref, snapshot, outbox, wintrap, role RC=0, vet RC=0, -race over the concurrency tests RC=0; internal/cli ref/lost/worktree tests RC=0; DoD 1-3 verified in the tree; built binary with two worktrees: newest stands, server refusal told and queued, 6 of 6 parallel notes arrive; whole suite: not run yet"
-hunt-verdict: "fail: a chain whose text the remote took as another commit is kept, and the write that arrived is later told as lost"
-round: 2
+hunt-verdict: "fail: no blocker of the change, but both pre-existing findings are open cases of items 1 and 2"
+round: 3
 back-from: testing
 back-by: lane
-back-count: 1
+back-count: 2
 ---
 
 # Zwei Arbeitsbaeume: ein ueberholter Ticketstand geht hinaus, eine gesendete Schreibung heisst verloren
@@ -84,3 +84,15 @@ back-count: 1
 - **2026-12-29 20:20 · Sascha** — waiting: touched tests in core/refsync after the redesign since 20:20
 - **2026-12-29 20:29 · Sascha** — waiting: core/refsync in 4 shards, neighbours, internal/cli ref tests, and the new tests against the old code, since 20:29
 - **2026-12-29 20:48 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-29 20:48 · Sascha** — critique round 2: read the correction only. The three hunt findings are answered: two pieces of code they were in are gone, the chain is dropped as before. No finding.
+- **2026-12-29 20:48 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-29 20:49 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-29 20:49 · Sascha** — waiting: bug hunter round 2 (subagent) since 20:49
+- **2026-12-29 21:00 · Sascha** — bughunt: pre-existing: core/gitref/local.go:391 - class: a write that lost or was overtaken is known as such only by the refused ref, and tidyLocal deletes that ref as soon as the ticket is gone from the remote, though another tree may still have an entry waiting; core/refsync/local.go:258 then hands the entry on to be sent by itself, and one with an empty lease (written before the ticket was first on the remote) creates the ref again. Example: main creates a ticket offline, wt writes on it ("overtaken"), main writes on that, ada wins, main flushes (chain refused), the ticket is taken off the remote, a fetch runs without a send (many commands do), wt flushes: the remote has the ticket again with "goal: overtaken" and the report says sent. An entry with a lease is refused correctly. Second way in: an older jaira sent the newest text as a commit of its own, a fetch drops the chain, the ticket is deleted, a second fetch, wt flushes - 7e367aba1 did not do that one, c8efb32d7 and the state before the ticket do. blame: 92538c4fd (before the ticket); the only line of the change on the second path is local.go:405, which took the place of a DropLocal with the same result. ran: a scratch test in core/refsync on c8efb32d7, 7e367aba1 and cdafce769 (first example: same on all three)
+- **2026-12-29 21:00 · Sascha** — bughunt: pre-existing: core/refsync/local.go:253 - class: a write whose text is on the remote as another commit (older jaira) is told as lost when its entry still waits here, a fetch ran before somebody else wrote on, and the send comes after. Example: wt writes twice, the last text is pushed as a commit of its own and the entry stays (old process killed between push and bookkeeping), fetch, ada changes only the context, wt flushes: Rejected, 1 lost race, while the remote says "goal: mine". Without the fetch in between it is Sent. Nothing is lost, only the report is wrong. TestAWriteAnOlderJairaSentIsNotLostLater drops the entry first and so does not see it. Marked pre-existing because cdafce769 tells the same (there by the refused push); the verdict now comes from the new check at 253, and 7e367aba1 said Sent. ran: a scratch test in core/refsync on all three commits
+- **2026-12-29 21:09 · Sascha** — hunt report: 2 findings, 0 change, 2 pre-existing, both notes on Q912MG | read as a diff since 7e367aba1, with core/gitref/local.go, core/refsync/local.go, send.go and lost.go whole, and their callers in core/refsync/refsync.go, lift.go and core/outbox; tests of core/refsync, core/gitref and core/outbox pass at c8efb32d7 | not checked: a real older jaira binary (its send was imitated by a push of a commit of its own), Windows; the hunter saw the subjects of the two commits and the release note before reading, the git status of the session shows them
+- **2026-12-29 21:09 · Sascha** — bughunt: done at c8efb32d7 - fix check, 2 findings (0 change, 0 of them blockers, 2 pre-existing); concurrency, error paths, input, permissions checked; files: core/gitref/local.go core/refsync/local.go core/refsync/local_test.go core/refsync/symlink_test.go core/release/notes/Q912MG.md
+- **2026-12-29 21:10 · Sascha** — testing: the two pre-existing hunt findings are cases of items 1 and 2, so they are fixed here. 1: an entry whose commit stands on a state that is nowhere here any more (ticket gone from the remote, no chain) is not sent by itself. 2: heldAs also finds a write that is on the remote as a commit of its own beside it; an equal text it was made on does not count, so a write taken back stays unsent.
+- **2026-12-29 21:10 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-29 21:10 · Sascha** — teamlead: helpers from now on on sonnet, correct blockers only, edges stay notes. waiting: core/refsync shards and neighbours since 21:10
+- **2026-12-29 21:33 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
