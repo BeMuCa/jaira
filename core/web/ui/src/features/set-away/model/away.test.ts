@@ -24,6 +24,7 @@ test('a time that has passed today is tomorrow\'s', () => {
 test('the question names where they are away, in their language, and leaves out No once said for all', () => {
   assert.equal(questionOf(all('here', 'phone'), 'de'), undefined);
   assert.deepEqual(questionOf(all('away', 'phone', 'away'), 'de-AT'), { text: 'Bist du zurück? Weg in: p0, p2', yes: 'Ja, ich bin da', no: 'Nein, der Teamlead bleibt am Steuer', locked: 'Für Nein dieses Gerät entsperren.' });
+  assert.match(questionOf(all('away', 'phone', 'away').reverse(), 'en')?.text ?? '', /p0, p2$/);
   assert.equal(questionOf(all('away', 'away'), 'ru')?.text, 'Ты снова здесь? Тебя нет во всех проектах');
   assert.equal(questionOf(all('away'), 'fr')?.text, 'Are you back? Away in: p0');
   const kept = all('away', 'away').map((p) => ({ ...p, kept: true }));

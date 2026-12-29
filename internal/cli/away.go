@@ -126,6 +126,7 @@ func awayWhere(root string) ([]string, bool, error) {
 			in, isAll = append(in, p.Name), isAll || p.IsAll
 		}
 	}
+	slices.Sort(in) // the project list goes by last use, and the question would jump about
 	return in, (isAll || len(in) > 1) && len(in) == len(all.Projects), err
 }
 

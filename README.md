@@ -1198,8 +1198,8 @@ Claude Code prompt:
 Answer `y` to add the marketplace, then pick a scope.
 
 Installed this way the mod runs beside whatever `jaira` is on `PATH`, and it
-needs jaira 0.3.7 or later: Give back moves a ticket out of a person's lane
-without `--force`, which older builds refuse. With an older jaira the cockpit
+needs jaira 0.8.11 or later: it answers "Are you back?" with `jaira back
+--answer`, which older builds do not know. With an older jaira the cockpit
 says so once, with both versions, when it finds the board.
 
 ## Working with an agent

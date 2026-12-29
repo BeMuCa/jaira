@@ -24,7 +24,7 @@ export function questionOf(projects: readonly AwayProject[], language: string | 
   if (away.length === 0) return undefined;
   const w = returnWords(language);
   const isKept = away.every((p) => p.kept);
-  const where = awayWhere(w, away.map((p) => p.name), (away.length > 1 || away[0].all) && away.length === projects.length);
+  const where = awayWhere(w, away.map((p) => p.name).sort(), (away.length > 1 || away[0].all) && away.length === projects.length);
   return { text: `${isKept ? w.askAgain : w.ask} ${where}`, yes: w.yes, locked: w.locked, ...(!isKept && { no: w.no }) };
 }
 
