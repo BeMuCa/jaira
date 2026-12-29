@@ -1,7 +1,7 @@
 ---
 id: 01MB0MK6K7FS529RGHABDF2AND
 title: "Ein frischer Klon zeigt alle Tickets oder sagt, dass welche fehlen"
-status: in-progress
+status: testing
 ready: true
 creator: Sascha
 goal: "Wer klont und jaira startet, sieht dasselbe Board wie alle anderen."
@@ -24,8 +24,9 @@ commits:
   - 15d34cd0f787593853069654a0a83b37e610d89a
   - 4ed8396bb4539182bf623f60d600ffd10475651c
   - dab7bcedc29cb4d53a6a1c971fe463ed26f93421
+  - d2eb793fee1fe28f51e71710fa72a1548a567da2
 created-at: 2026-12-29T10:12:36Z
-updated-at: 2026-12-29T15:36:38Z
+updated-at: 2026-12-29T16:38:43Z
 updated-by: Sascha
 assignee: Sascha
 assigned-by: Sascha
@@ -41,8 +42,8 @@ back-from: testing
 back-by: lane
 back-count: 1
 review-gaps: "kept as it is: gitref.CommonDir beside ticket.CommonGitDir, which must go on answering \"\" with an old git because the state in ~/.jaira is keyed by it; taken out earlier: own write-and-rename, UsableBoard with its cache and lock"
-test-verdict: "fail: whole touched packages still in the queue; stopped for the correction"
-hunt-verdict: "fail: reading at dab7bcedc, 1 blocker open: with git before 2.31 and a board opened through a symlink into a subdirectory of its repository the mark lands in a wrong .git directory (core/gitref/gitref.go CommonDir); limit of readings reached again"
+test-verdict: "fail: TestOldBoardsAndOldRefsMoveToIDsWithoutAgreement, 'reading wrote: q4-24QJVY.md,q5-4VNBJ3.md'; six other packages green on be3d41fd6"
+hunt-verdict: "pass: 7 readings, last bughunt done at be3d41fd6 with 0 change; blockers of the earlier ones corrected and read again; 2 pre-existing filed (WNB8X9 and the symlink one of 'worker ls'); two notes for the person: set-url under one name, two remotes sharing one mark; no secrets hunt: the change only reads from the remote"
 question: ""
 ---
 
@@ -150,3 +151,14 @@ The answer has to be a note 'decision (teamlead 2026-12-29): hunt: ...', then cl
 The answer has to be a note 'decision (teamlead 2026-12-29): hunt: ...', then clear the question.
 - **2026-12-29 15:36 · Sascha** — decision (teamlead 2026-12-29): hunt: option 1, one line (the symlink is resolved before git is asked) and a test, one reading of it, then the closing hunt if signoff asks, the fresh review. If a further fault turns up in the part for git before 2.31, that part is taken out (option 2) without asking: such a clone then shows the line until 'jaira fetch' has worked, and docs/COMMANDS.md says so.
 - **2026-12-29 15:36 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-29 15:37 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-29 15:37 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-29 15:37 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-29 15:38 · Sascha** — waiting: reading of the one-line correction (background agent) and the touched packages through heavy (~/.cache/jaira-probes/DF2AND.*/pkgs2.txt) since 15:38, both on the merge of 0.8.9
+- **2026-12-29 15:46 · Sascha** — bughunt: pre-existing: internal/cli/workers.go:417 - class: git's relative --git-common-dir is joined onto a path that is itself a symlink, so '..' is resolved against the link's parent and not the real directory; the same gitCommonDir feeds workers.go:205 (the 'already starting' claim), workers.go:403 (worker ls/logs/stop/start) and workers_overview.go:381; example: a board in a subdirectory of the repository, opened as 'jaira -C <symlink to it> worker ls', looks for jaira/panes in a directory outside the clone and says 'No workers here' with exit 0; blame: 5667c189d7, 3e57d42930 (not commits of the change); ran: installed 0.8.9 with .git/jaira/panes made unreadable - the real path fails with permission denied (exit 1), the symlink says 'No workers here' (exit 0), so it never looked there
+- **2026-12-29 15:46 · Sascha** — hunt report: 1 finding, 0 change, 1 pre-existing, as a note here; the correction in CommonDir holds from root, subdirectory, worktree, symlinks to each, a separate git dir, inside .git and a relative GIT_DIR | read whole: core/gitref/commondir_test.go; read as a diff with its callers: core/gitref/gitref.go (CommonDir, run), core/refsync/first.go, RepoState and inTree in core/refsync/send.go, CommonGitDir in core/ticket/store.go | not checked: a real git before 2.31, the only one that reaches CommonDir in the program, and Windows, where EvalSymlinks can fail on some volumes; the test TestCommonDirIsTheClonesOwn passes here with git 2.47.3
+- **2026-12-29 15:46 · Sascha** — bughunt: done at be3d41fd6 - fix check, 1 findings (0 change, 0 of them blockers, 1 pre-existing); concurrency, error paths, input, permissions checked; files: README.md core/gitref/commondir_test.go core/gitref/gitref.go core/gitref/limit_test.go core/refsync/first.go core/refsync/first_test.go core/refsync/refsync.go core/refsync/schedule.go core/refsync/send.go core/release/notes/DF2AND.md core/ticket/store.go docs/COMMANDS.md internal/cli/fetch.go internal/cli/firstfetch_test.go internal/cli/root.go internal/tui/firstfetch_test.go internal/tui/home.go internal/tui/model.go internal/tui/refs.go internal/tui/view.go
+- **2026-12-29 15:48 · Sascha** — testing, real binary at be3d41fd6 on clones of this board: two first commands in parallel both list 332 tickets, no line; .git/jaira not writable: one line, and after 'jaira fetch' 332 tickets and no line; first command killed after 3 s on a remote that never answers: the next one takes 1 s, rc 0, one line
+- **2026-12-29 15:48 · Sascha** — waiting: the touched packages through heavy (~/.cache/jaira-probes/DF2AND.*/pkgs2.txt), nothing else open in testing, since 15:48
+- **2026-12-29 16:33 · Sascha** — waiting: internal/cli at 35 of 40 min since 16:33; the other six packages are green on be3d41fd6. If it times out (teamlead: do not repeat it whole, CI on the pull request does): only the tests in these files of internal/cli, firstfetch fetchcost resend lostraces milestoneref boardremote startupgit dryrun json hook filedaway (_test.go), the list is in ~/.cache/jaira-probes/DF2AND.*/run
+- **2026-12-29 16:38 · Sascha** — testing: class: a command that only reads changes milestone files that are here already; example: internal/cli/milestoneref_test.go:872 'reading wrote: q4-24QJVY.md,q5-4VNBJ3.md', the first fetch of 'milestone ls' ran milestone.Migrate on files from before IDs; fix: the first fetch leaves a board with such files to the background fetch, which has always moved them

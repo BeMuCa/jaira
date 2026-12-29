@@ -51,6 +51,11 @@ func firstFetch(s *ticket.Store) {
 		return
 	}
 	peopleCache = nil // the names came with it
+	if milestone.Pending(s.Root) {
+		// Files from before IDs, which the next step would move. A command that
+		// only reads leaves them; the fetch in the background moves them.
+		return
+	}
 	// A milestone is read from its file, not from its ref.
 	ms, err := fetchMilestones(s)
 	if err != nil {
