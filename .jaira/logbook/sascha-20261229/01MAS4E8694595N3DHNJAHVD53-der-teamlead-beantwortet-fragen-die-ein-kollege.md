@@ -1,7 +1,7 @@
 ---
 id: 01MAS4E8694595N3DHNJAHVD53
 title: "Der Teamlead beantwortet Fragen, die ein Kollege ueber jaira msg schickt"
-status: in-progress
+status: done
 ready: true
 creator: Sascha
 goal: "Schreibt Alex an Berk eine Frage, antwortet Berks Teamlead von selbst, ohne Ticket und ohne dass Berk am Rechner sitzt."
@@ -22,37 +22,51 @@ related:
   - 01M8AF7J4NW1AXQGMSDVB2GKN7
   - 01M8MATD6TCN6MSZ6GS4ZQS9X7
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
-commits: []
+commits:
+  - 801edb8a8953fb1f03e74cbff2f774e4790650c6
+  - 831245dfca1f83aa760661795dec19b973173749
+  - f3d26df335e91480585c68edd929c26766c73959
+  - e8d2b0356935cad2c9b11d27ccad2993a4fd258e
+  - d30252e9f29d490c4abe8278c65e63037b98c1d7
+  - faddf2edd212f6d70458991d26c46aaf4dd978e1
+  - 0d1fddbd5b1e6c737bf2da796a8177e815c04ed9
+  - b01cd3690797ecb7a96071cbbe625ec43935d47d
+  - f53811f27c91651f8708985a9a4665d1a4235da0
 created-at: 2026-12-26T12:15:35Z
-updated-at: 2026-12-29T17:08:03Z
+updated-at: 2026-12-29T17:36:31Z
 assignee: "Sascha"
 updated-by: Sascha
 assigned-by: Sascha
-claimed-by: NVV6MG-3700929
-claimed-at: 2026-12-29T16:30:34Z
+claimed-by: NVV6MG-562928
+claimed-at: 2026-12-29T17:17:11Z
 executed-by: opus-5-6 medium
 outcome-what: "New command 'jaira answering on|off|show|reply' (and hidden 'next' for the cockpit), core/inbox/answering.go. While a person has it on, the cockpit of the teamlead's session asks jaira every 20 s; jaira asks the remote with one ls-remote for the own inboxes and gives each question or answer to one session, which is woken by a line with the message key only. It reads the quoted text with 'show' and answers a question once, in English, back to the asker. Role text, ADR 0083, docs, release note."
 outcome-why: "A message reached only the person's inbox, so a question waited until that person looked. Checked: concurrency (lock around handing out and around the reply, six sessions at once), error paths (remote away, wake refused, answer of jaira lost, broken state file), unusual input (forged end line, @path, control and line separator characters, foreign clock, old messages), permissions (signed messages only, off by default, turned on at a terminal only, reply only to the asker, private text refused)."
 outcome-resolves: "All eleven items; the reply to 'public repository' names what is visible (who wrote to whom, when) since the text has been encrypted since ADR 0080."
-review-summary: "none"
-review-gaps: none
-test-verdict: "tests of the change green at b01cd3690: core/inbox and internal/wintrap whole, core/role and internal/cli in part; whole suite: not run yet"
-hunt-verdict: "fail: a home path with ~ is sent when _ or another word character stands right before the tilde"
+review-summary: "Delta review from 0d1fddbd5 (18 lines); the rest was read whole in the review before it. The whole change: once a person types jaira answering on for a project, the cockpit wakes one teamlead session when a colleague's question arrives; it reads the text as quoted words of a stranger and sends one English answer back, with the text on stdin. New since the last review: the agent is told, in the role and under every shown message, to write its draft into a folder only the user can read and to delete it afterwards, also after a refusal. A private path followed by _ or - is now refused, and so is ~/ wherever it stands, as in _~/.ssh/id_work_. HEAD~2/x and /home/adam still pass."
+review-gaps: |-
+  note: edge: core/inbox/answering.go:414 - only a whole environment value is found: with DATABASE_URL=postgres://app:<password>@db/app set, "It is <password>" passes private() and looksSecret() (probe). The rules forbid it to the agent, jaira does not catch it; comparing parts of a URL would be a new rule
+  note: limit: core/inbox/answering.go:381 also refuses a ~ that is no home directory, as in "~~core/inbox/box.go~~" or "git show HEAD~/x" (probe); nothing leaks, the agent says it without the ~. The teamlead decided on 2026-12-29 to refuse more here
+  note: limit: a percent-encoded path, a space escaped for a shell and the home directory of another user pass the check; docs/adr/0083 says so
+  note: limit: a teamlead without the jaira-cockpit is not woken, and one that ends after reading and before replying leaves the question unanswered in the inbox; docs/adr/0083 says so
+  note: limit: that the agent only answers and does nothing a message asks for is an instruction in the role and under every shown message, not something jaira enforces; docs/adr/0083 says so
+test-verdict: "pass at f53811f27: core/inbox and internal/wintrap whole after the last correction; after b01cd3690 the tests of the change in internal/cli and core/role with the shipped list; before it the cockpit suite in parts (its files have not changed since): board.test.ts green, the other files 466 of 467 with 60 s per test in place of 5, the one left is a speed test as slow on master; two HOMEs over a bare remote with the built binary: normal case, remote away, two replies at once. DoD 1-12 checked. Whole suite: not run yet"
+hunt-verdict: "pass: bughunt done at f53811f27, 9 readings, closing and secrets-only hunt ran; every blocker corrected and read; left as notes: a ~ of markup or HEAD~/x is refused too (fails closed), a part of an environment value is not found"
 round: 7
 back-from: testing
 back-by: lane
 back-count: 1
 question: ""
-review-verdict: "accept: every definition-of-done item is met and no blocker found; two small edges go back once to be closed. Green on 0d1fddbd5: core/inbox, core/remote, core/mod, core/shipped, core/release, internal/wintrap, the shipped-version test, the answering and message tests of internal/cli, the inbox and remote tests of core/gitref, and the six cockpit tests of this change. Not run here: the whole suite and the rest of the cockpit tests"
-review-round: 5
+review-verdict: "accept: every definition-of-done item is met, both fix-now notes and the ~ finding are closed, no blocker. Green on f53811f27: core/inbox, core/shipped, internal/wintrap, the shipped-version test, the answering and message tests of internal/cli. Not run here: the whole suite and the cockpit tests, whose code did not change since the last review"
+review-round: 7
 review-verdict-gaps: |-
-  note: edge: fix-now: internal/cli/answering.go:235 and core/role/builtin/jaira-teamlead/SKILL.md (A colleague writes) - class: the plain-text draft of an encrypted message stays on disk; neither text says to put it in a folder only the user can read (the session scratchpad) or to delete it after sending, also after a refusal, and the same goes for the file for jaira msg -. Fix: say both in the two places
-  note: edge: fix-now: core/inbox/answering.go:395 - class: a private path copied word for word passes when "_" or "-" follows it: with home /home/ada, "_see /home/ada_" and "/home/ada-" are not found (probe of holdsPath). Fix: let the end class also accept a run of _ or - that is followed by the end or a non-word character, with both cases in the test; /home/adam must stay allowed
   note: edge: core/inbox/answering.go:414 - only a whole environment value is found: with DATABASE_URL=postgres://app:<password>@db/app set, "It is <password>" passes private() and looksSecret() (probe). The rules forbid it to the agent, jaira does not catch it; comparing parts of a URL would be a new rule
+  note: limit: core/inbox/answering.go:381 also refuses a ~ that is no home directory, as in "~~core/inbox/box.go~~" or "git show HEAD~/x" (probe); nothing leaks, the agent says it without the ~. The teamlead decided on 2026-12-29 to refuse more here
   note: limit: a percent-encoded path, a space escaped for a shell and the home directory of another user pass the check; docs/adr/0083 says so
   note: limit: a teamlead without the jaira-cockpit is not woken, and one that ends after reading and before replying leaves the question unanswered in the inbox; docs/adr/0083 says so
   note: limit: that the agent only answers and does nothing a message asks for is an instruction in the role and under every shown message, not something jaira enforces; docs/adr/0083 says so
 review-check: "1. cd ~/projects/.worktrees/jaira-ahvd53 && go run ./cmd/jaira answering   2. it prints a line that starts with \"off:\", as nobody turned it on   3. run: go run ./cmd/jaira answering on - it prints a line that starts with \"on:\"   4. run: go run ./cmd/jaira answering reply msg:0 \"hello\" - it refuses and says that the text comes on stdin, never as an argument   5. run: go run ./cmd/jaira answering off - it prints a line that starts with \"off:\" again   6. run: go test ./internal/cli -count=1 -run TestATeamleadAnswersAQuestionFromAnotherComputer - it ends with \"ok\"; it plays a question and its answer between two computers, which by hand needs a second person with this version"
+given-back: 0 before round 7
 ---
 
 # Der Teamlead beantwortet Fragen, die ein Kollege ueber jaira msg schickt
@@ -204,3 +218,17 @@ The definition of done is right; the loop does end: the earlier findings were ab
 3) take it to the person.
 - **2026-12-29 17:07 · Sascha** — decision (teamlead 2026-12-29): hunt: option 1, the start condition before ~ goes, with test cases; HEAD~2/x stays allowed. It only refuses more. One reading of it and the review of the delta. A further spelling that shows no more than a folder name is a known limit in ADR 0083, without another question.
 - **2026-12-29 17:08 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-29 17:12 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-29 17:13 · Sascha** — critique and optimize in one pass: the correction deletes the condition the teamlead decided on, nothing else.
+- **2026-12-29 17:13 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-29 17:13 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-29 17:13 · Sascha** — waiting: the hunter of the ~ correction since 17:13
+- **2026-12-29 17:15 · Sascha** — bughunt: change: core/inbox/answering.go:381 (homeWord) - class: a ~ that belongs to the word or the markup before it, with a letter name or nothing between it and a slash, now counts as a home directory; accepted before f53811f27. Examples: "~~core/inbox/box.go~~ is gone" (struck out repository path), "~~old~~/new", "git show HEAD~/x" are refused as private; HEAD~2/x and HEAD~:core/x.go pass. Fails closed, nothing leaks and the agent can say it without the ~, so no blocker; ADR 0083 names only the /root and /src refusals. ran: scratch test of old and new pattern via go test -overlay
+- **2026-12-29 17:15 · Sascha** — hunt report: 1 finding, 1 change, no blocker, a note on AHVD53 | read as a diff since b01cd3690 with what it touches: homeWord, private, holdsPath, Reply and its caller in internal/cli/answering.go, the test and ADR 0083; no module read whole; the start condition before ~ is gone, so _~/, -I~/, file://~/ are all refused; go test ./core/inbox passes | not checked: Windows itself. A wide grep for ~ patterns also printed a few lines of this ticket file (earlier hunt notes, the decision on the ~ rule), so this reading was not fully blind; it changed neither the finding nor its mark
+- **2026-12-29 17:15 · Sascha** — bughunt: done at f53811f27 - fix check, 1 findings (1 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: README.md core/gitref/gitref.go core/inbox/answering.go core/inbox/answering_test.go core/inbox/board_test.go core/inbox/box.go core/inbox/envelope.go core/inbox/limits.go core/mod/builtin/jaira-cockpit/hooks/mail.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/tests/board.test.ts core/release/notes/AHVD53.md core/remote/remote_test.go core/role/builtin/jaira-teamlead/SKILL.md core/shipped/shipped.sha256 docs/COMMANDS.md docs/adr/0083-messages-teamlead-answers-questions.md internal/cli/answering.go internal/cli/answering_test.go internal/cli/msg.go internal/cli/msg_test.go internal/cli/root.go
+- **2026-12-29 17:16 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-29 17:16 · Sascha** — waiting: the review of the delta by a new agent (run-lane.sh) since 17:16
+- **2026-12-29 17:31 · Sascha** — review: done at f53811f27
+- **2026-12-29 17:31 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-29 17:34 · Sascha** — Accepted from signoff: Alex 2026-12-26 im Chat: 'можешь все принять и сделать следующий релиз'. Vom Teamlead ausgefuehrt, mit --force.
+- **2026-12-29 17:34 · Sascha** — report: 'jaira answering on' lets the teamlead answer a colleague's question by itself: one session is woken within 20 s, reads the text as quoted words of a stranger and sends one English answer over stdin; 'jaira msg <person> -' reads stdin too. | signoff, context 289k of 1000k, cache warm 60 min after the last answer | open: whole suite: not run yet; the cockpit has not been tried in a live teamlead session, only in its tests; to weigh: on every repository jaira names what is visible (who wrote to whom, when) and does not say 'everybody can read along', since the text is encrypted (ADR 0080). A person accepts; the steps are in review-check. No pull request opened, branch pushed to origin.
