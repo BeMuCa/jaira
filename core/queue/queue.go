@@ -234,7 +234,8 @@ func admit(m Machine, line []Entry, me int, waited time.Duration) (why string, b
 			heavy += takes
 		default:
 			little += takes
-			if l.Used.Seconds >= int(patienceSmall.Seconds()) {
+			// One that waits for the run inside it cannot end before that starts.
+			if l.Used.Seconds >= int(patienceSmall.Seconds()) && !waits[l.PID] {
 				long += takes
 			}
 		}

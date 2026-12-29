@@ -543,6 +543,26 @@ func TestARunInsideASmallOneDoesNotWaitForIt(t *testing.T) {
 	}
 }
 
+// The outer run ends only after the one inside it: when it keeps cores busy and
+// leaves too little room, the inner one still starts once it is out of patience.
+func TestARunInsideABusySmallOneStartsInTheEnd(t *testing.T) {
+	for _, m := range []Machine{{Cores: 2, Busy: 2}, {Cores: 4, Busy: 1.1}, {Cores: 4, Busy: 4}, {Cores: 8, Busy: 8}} {
+		outer, began := run("", 1, 500, true), time.Now().Add(-time.Hour)
+		outer.PID, outer.Started, outer.Measured = 7, &began, true
+		outer.Used = load(m.Busy, 500, 3600)
+		outer.Expect = outer.Used
+		inner := run("suite", start(m).Cores, 500, false)
+		inner.Inside = 7
+		line := []Entry{outer, inner}
+		if why, blocked := admit(m, line, 1, 0); why == "" || blocked {
+			t.Errorf("%+v: %q, blocked %v: want it to wait for the machine only", m, why, blocked)
+		}
+		if why, _ := admit(m, line, 1, patience); why != "" {
+			t.Errorf("%+v: it never starts: %s", m, why)
+		}
+	}
+}
+
 // When a run ends, those waiting look one after the other: each has to see what
 // the ones before it are going to take, though the machine does not show it yet.
 func TestOnlyWhatFitsTogetherStartsInOneRound(t *testing.T) {
