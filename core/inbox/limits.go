@@ -149,10 +149,28 @@ func init() {
 	}
 }
 
-// GuessLang is the language of a text nobody tagged: Russian when most letters
-// are Cyrillic, German or English by their short words, else the language of
-// this computer's locale, else English.
+// GuessLang is the language of a text nobody tagged: what its letters and words
+// say, else the language of this computer's locale, else English.
 func GuessLang(text string) string {
+	if lang := spokenLang(text); lang != "" {
+		return lang
+	}
+	for _, v := range []string{"LC_ALL", "LC_MESSAGES", "LANG"} {
+		if loc := os.Getenv(v); loc != "" {
+			lang, _, _ := strings.Cut(strings.ToLower(loc), "_")
+			lang, _, _ = strings.Cut(lang, ".")
+			if len(lang) == 2 && langTag.MatchString(lang) {
+				return lang
+			}
+			break
+		}
+	}
+	return "en"
+}
+
+// spokenLang is Russian when most letters are Cyrillic, German or English by the
+// short words, "" when the text does not say.
+func spokenLang(text string) string {
 	letters, cyrillic := 0, 0
 	for _, r := range text {
 		if unicode.IsLetter(r) {
@@ -177,15 +195,5 @@ func GuessLang(text string) string {
 	case count["en"] > count["de"]:
 		return "en"
 	}
-	for _, v := range []string{"LC_ALL", "LC_MESSAGES", "LANG"} {
-		if loc := os.Getenv(v); loc != "" {
-			lang, _, _ := strings.Cut(strings.ToLower(loc), "_")
-			lang, _, _ = strings.Cut(lang, ".")
-			if len(lang) == 2 && langTag.MatchString(lang) {
-				return lang
-			}
-			break
-		}
-	}
-	return "en"
+	return ""
 }
