@@ -46,6 +46,10 @@ func heavy(l Load, m Machine) bool {
 	return l.Seconds >= 30 && l.Cores >= max(1.5, float64(m.Cores)/2) || m.MemMB > 0 && l.MemMB >= m.MemMB/4
 }
 
+// brief is how many seconds a run takes at most that says little about the next
+// one: the tests may all have come out of a cache.
+const brief = 5
+
 // readKnown never fails: a file nobody can read is measured anew.
 func readKnown(dir string) (k known) {
 	if b, err := ticket.ReadAtomic(filepath.Join(dir, "loads.json")); err == nil {
@@ -142,8 +146,9 @@ func (k known) learn(e Entry, took Load, m Machine, clean, crowded bool) {
 		return old - (old-new)/4
 	}
 	whole := clean && !crowded
-	l.Assumed = (l.Assumed || !e.Measured) && !whole && took.Cores < l.Cores
-	if whole && (e.Expect.Assumed || !e.Measured) {
+	tells := whole && took.Seconds > brief
+	l.Assumed = (l.Assumed || !e.Measured) && !tells && took.Cores < l.Cores
+	if tells && (e.Expect.Assumed || !e.Measured) {
 		l.Cores = took.Cores
 	}
 	l.Cores = towards(l.Cores, took.Cores, whole)

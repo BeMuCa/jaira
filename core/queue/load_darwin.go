@@ -39,6 +39,13 @@ func spent(p process) (float64, bool) {
 	return float64(info.user+info.system+info.childUser+info.childSystem) / float64(hz), true
 }
 
+// suspended says that a process was stopped with Ctrl-Z or its like.
+func suspended(pid int) bool {
+	const stopped = 4 // SSTOP
+	p, err := unix.SysctlKinfoProc("kern.proc.pid", pid)
+	return err == nil && p.Proc.P_stat == stopped
+}
+
 func busyCores() (float64, bool) {
 	out, err := exec.Command("ps", "-A", "-o", "%cpu=").Output()
 	sum := 0.0

@@ -469,6 +469,24 @@ async function mark($: EngineInterface, key: string, value: unknown): Promise<vo
 async function isMarked($: EngineInterface, key: string, is: (value: unknown) => boolean): Promise<boolean> {
   return is(unstored.get(key)) || is(await $.store.get(key).catch(() => undefined))
 }
+// mark by one session alone: false where is holds already, or another session
+// wrote the key between the look and the write.
+async function markOnce($: EngineInterface, key: string, is: (value: unknown) => boolean, value: unknown): Promise<boolean> {
+  if (is(unstored.get(key))) return false
+  try {
+    const held = (await $.store.get(key, { isVersioned: true })) as { value?: unknown; version?: number } | undefined
+    // A store without versions answers the value alone, as in commit.
+    const isVersioned = held !== undefined && typeof held === 'object' && 'version' in held
+    if (is(isVersioned ? held.value : held)) return false
+    if (isVersioned) {
+      const { isSet } = await $.store.set(key, value, { ifVersion: held.version! })
+      if (isSet) unstored.delete(key)
+      return isSet
+    }
+  } catch {}
+  await mark($, key, value)
+  return true
+}
 async function unmark($: EngineInterface, key: string): Promise<void> {
   unstored.delete(key)
   await $.store.delete(key).catch(() => undefined)
@@ -962,9 +980,10 @@ async function wakeForStalled($: EngineInterface): Promise<void> {
   const root = await project($)
   for (const { id, lane, status, since } of boards.flatMap(b => stalledOf(b.lanes, b.list, tabs, now, answeredAt))) {
     const key = `${STALLED_PREFIX}${root}:${id}`
-    if (await isMarked($, key, said => typeof said === 'number' && said >= since)) continue
+    const isSaid = (said: unknown) => typeof said === 'number' && said >= since
+    if (await isMarked($, key, isSaid)) continue
     if (await othersToTell($, board.dir, id)) continue
-    await mark($, key, since)
+    if (!(await markOnce($, key, isSaid, since))) continue
     void wake($, t.toSessionStalled(id, lane, t.stalledHow(status), Math.floor((now - since) / 60_000)), () => unmark($, key))
   }
   const keys = await markedKeys($, STALLED_PREFIX)
@@ -1009,8 +1028,8 @@ async function wakeForDied($: EngineInterface): Promise<void> {
   const prefix = `${DIED_PREFIX}${root}:`
   for (const { label, id, lane } of died) {
     // Another session may have seen it in the same minute, and told it.
-    if (await isMarked($, `${prefix}${label}`, x => now - ((x as { at?: number } | undefined)?.at ?? -Infinity) < STALLED_MS)) continue
-    await mark($, `${prefix}${label}`, { at: now, id, lane, ...(oom === undefined ? {} : { oom }), told: false })
+    await markOnce($, `${prefix}${label}`, x => now - ((x as { at?: number } | undefined)?.at ?? -Infinity) < STALLED_MS,
+      { at: now, id, lane, ...(oom === undefined ? {} : { oom }), told: false })
   }
   // After the marks: a session that ends between the two says it twice, never
   // not at all. A board that could not be read keeps its agents for later.
@@ -1026,7 +1045,7 @@ async function wakeForDied($: EngineInterface): Promise<void> {
       continue
     }
     if (x.told || (await othersToTell($, board.dir, x.id))) continue
-    await mark($, key, { ...x, told: true })
+    if (!(await markOnce($, key, y => (y as typeof x | undefined)?.told === true, { ...x, told: true }))) continue
     void wake($, t.toSessionDied(x.id, label, x.lane, x.oom), () => mark($, key, { ...x, told: false }))
   }
 }
@@ -1056,10 +1075,11 @@ async function wakeForQuestions($: EngineInterface): Promise<void> {
     if (seen?.question !== a.question) unasked.set(a.id, { question: a.question, since: now })
     else if (now - seen.since >= ASK_GRACE_MS && !(await othersToTell($, board.dir, a.id))) late.push(a)
   }
-  if (late.length === 0) return
-  for (const a of late) await mark($, `${prefix}${a.id}`, a.question)
-  void wake($, t.toSessionAsked(late), async () => {
-    for (const a of late) await unmark($, `${prefix}${a.id}`)
+  const mine: typeof late = []
+  for (const a of late) if (await markOnce($, `${prefix}${a.id}`, told => told === a.question, a.question)) mine.push(a)
+  if (mine.length === 0) return
+  void wake($, t.toSessionAsked(mine), async () => {
+    for (const a of mine) await unmark($, `${prefix}${a.id}`)
   })
 }
 

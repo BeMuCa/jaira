@@ -21,6 +21,9 @@ func ticks() (busy, total uint64, ok bool) {
 	return total - of(idle), total, r != 0
 }
 
+// suspended is not known here.
+func suspended(int) bool { return false }
+
 func busyCores() (float64, bool) { return 0, false }
 
 func memory() (totalMB, freeMB int, ok bool) {

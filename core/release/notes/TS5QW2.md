@@ -1,0 +1,6 @@
+- Read the line on stderr when you give `jaira queue run --memory <MB>`: it says so when the machine cannot set a limit, or when the run is inside another one and the number has no effect.
+- Leave a run suspended with Ctrl-Z in the `jaira queue` line if you like: the others now go past it, waiting or running, and it keeps its place.
+- Take exit code 125 of `jaira queue run` for a failure of the queue also when systemd-run could not set the memory limit; that was 1 before.
+- Trust the reason behind exit code 137: a run that filled its limit with cached files is no longer said to be over it when the whole machine was full.
+- Expect a first run of five seconds or less, a cached test for example, to lower the plan of its kind by a quarter only, and small runs that all waited for ten minutes to start in the order they came.
+- Expect one line, not two, when a worker ended or stands still, or a question was asked, and two sessions with the cockpit are open.

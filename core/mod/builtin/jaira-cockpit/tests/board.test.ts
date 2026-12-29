@@ -1628,6 +1628,42 @@ describe('waiting for you', () => {
     expect(ended(w)[0]).not.toContain('(OOM)')
   })
 
+  // TS5QW2: both sessions look in the same minute, the other one a moment ahead.
+  const DIED = 'died:/repo:T8QS1Y/worker'
+  const markOf = (told: boolean) => ({ at: 1_120_000, id: 'T8QS1Y', lane: 'critique', oom: true, told })
+  const races: [string, boolean, boolean, number][] = [
+    ['the other marked it and told it', false, true, 0],
+    ['the other marked it, this one is first to tell', false, false, 1],
+    ['the other tells it between the look and the write', true, true, 0],
+  ]
+  for (const [name, isThere, told, want] of races) {
+    test(`two sessions in the same minute tell of an ended worker once: ${name}`, async ($, on) => {
+      const w = world(on, { herdr: true })
+      atWork(w)
+      await startSession($)
+      await w.clock.advance(60_000)
+      w.tabs = openTab
+      w.kills = '6 all\n3 7 /app/herdr.service\n'
+      if (isThere) w.store.set(DIED, markOf(false))
+      w.beforeSet = store => store.set(DIED, markOf(told))
+      for (let i = 0; i < 3; i++) await w.clock.advance(60_000)
+      expect(w.beforeSet).toBeUndefined()
+      expect(ended(w)).toHaveLength(want)
+    })
+  }
+
+  test('two sessions in the same minute tell of a standstill once', async ($, on) => {
+    const w = world(on, { herdr: true })
+    w.tickets.push(still('T8QS1Y', T0))
+    w.tabs = [{ tab_id: 'w1:t9', label: 'T8QS1Y/worker', agent_status: 'idle' }]
+    await startSession($)
+    for (let i = 0; i < 18; i++) await w.clock.advance(60_000)
+    w.beforeSet = store => store.set('stalled:/repo:T8QS1Y', 9_000_000)
+    for (let i = 0; i < 10; i++) await w.clock.advance(60_000)
+    expect(w.beforeSet).toBeUndefined()
+    expect(said(w)).toEqual([])
+  })
+
   test('a session in another Herdr of the same repository takes nobody off the list', async ($, on) => {
     const w = world(on, { herdr: true })
     atWork(w)

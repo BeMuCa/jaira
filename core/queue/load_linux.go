@@ -29,12 +29,7 @@ func ticks() (busy, total uint64, ok bool) {
 // spent is the processor time of a process in seconds, its ended children
 // included, finer than the whole seconds of ps.
 func spent(p process) (float64, bool) {
-	b, err := os.ReadFile(fmt.Sprintf("/proc/%d/stat", p.pid))
-	if err != nil {
-		return 0, false
-	}
-	// The name before it, in brackets, may hold anything.
-	f := strings.Fields(string(b[bytes.LastIndexByte(b, ')')+1:]))
+	f := stat(p.pid)
 	if len(f) < 15 {
 		return 0, false
 	}
@@ -44,6 +39,19 @@ func spent(p process) (float64, bool) {
 		sum += n
 	}
 	return float64(sum) / 100, true // Linux tells every program 100 a second
+}
+
+// stat is what the kernel tells about a process, from its state on.
+func stat(pid int) []string {
+	b, _ := os.ReadFile(fmt.Sprintf("/proc/%d/stat", pid))
+	// The name before it, in brackets, may hold anything.
+	return strings.Fields(string(b[bytes.LastIndexByte(b, ')')+1:]))
+}
+
+// suspended says that a process was stopped with Ctrl-Z or its like.
+func suspended(pid int) bool {
+	f := stat(pid)
+	return len(f) > 0 && f[0] == "T"
 }
 
 func busyCores() (float64, bool) { return 0, false }

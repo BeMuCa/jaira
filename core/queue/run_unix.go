@@ -106,7 +106,11 @@ func Run(cmd *exec.Cmd, self []string, slot *Slot) (int, error) {
 	back := firstToDie()
 	err = cmd.Start()
 	back()
+	within.launched()
 	if err != nil {
+		if within != nil {
+			err = fmt.Errorf("%w: %v", ErrLimit, err)
+		}
 		return 0, err
 	}
 	pid := cmd.Process.Pid
@@ -153,7 +157,7 @@ func Run(cmd *exec.Cmd, self []string, slot *Slot) (int, error) {
 			if atTerminal {
 				tell(found)
 			}
-			if slot != nil && use.add(use.exact(alive), within.spent(pid)) {
+			if slot != nil && use.add(use.exact(alive), within.spent()) {
 				slot.report(use.now)
 			}
 		case sig := <-sigs:
@@ -177,6 +181,9 @@ func Run(cmd *exec.Cmd, self []string, slot *Slot) (int, error) {
 			}
 			if cmd.ProcessState == nil {
 				return 0, err
+			}
+			if by == 0 && cmd.ProcessState.ExitCode() > 0 && within.failed() {
+				return 0, fmt.Errorf("%w: systemd-run ended with exit code %d", ErrLimit, cmd.ProcessState.ExitCode())
 			}
 			if ws, ok := cmd.ProcessState.Sys().(syscall.WaitStatus); ok && ws.Signaled() {
 				n := ws.Signal()
