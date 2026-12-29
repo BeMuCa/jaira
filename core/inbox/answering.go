@@ -6,12 +6,14 @@ import (
 	"fmt"
 	"io/fs"
 	"maps"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/BeMuCa/jaira/core/people"
 	"github.com/BeMuCa/jaira/core/ticket"
@@ -396,6 +398,37 @@ func holdsPath(text, path string) bool {
 	return path != "" && regexp.MustCompile(regexp.QuoteMeta(path)+`[_-]*(?:$|[^\w-])`).MatchString(flat(text))
 }
 
+// userinfo is what stands before the @ in a URL.
+var userinfo = regexp.MustCompile(`://([^/?#\s"',]*)@`)
+
+// urlSecrets are the user names and passwords of the URLs in value, as written and
+// decoded, without those that are ordinary words.
+func urlSecrets(value string) []string {
+	var out []string
+	for _, m := range userinfo.FindAllStringSubmatch(value, -1) {
+		user, password, _ := strings.Cut(m[1], ":")
+		for _, part := range []string{user, password} {
+			decoded, err := url.PathUnescape(part)
+			if err != nil {
+				decoded = part
+			}
+			for _, s := range []string{part, decoded} {
+				if !isWord(s) {
+					out = append(out, s)
+				}
+			}
+		}
+	}
+	return out
+}
+
+// isWord says that s is too plain to be taken for a secret: app, postgres, db_user,
+// root1. A reply would be refused for every sentence that has it.
+func isWord(s string) bool {
+	isPlain := strings.IndexFunc(s, func(r rune) bool { return !unicode.IsLetter(r) && !strings.ContainsRune("-_.", r) }) < 0
+	return len(s) < 6 || isPlain && len(s) < 12
+}
+
 // private names what in text is not from the repository, "" for nothing found. It
 // catches what is copied word for word; the rest is up to the agent.
 func (a *Answering) private(text string) string {
@@ -414,8 +447,12 @@ func (a *Answering) private(text string) string {
 	}
 	for _, kv := range os.Environ() {
 		// Shorter ones are words: a language, a terminal, a number.
-		if name, value, _ := strings.Cut(kv, "="); len(value) >= 12 && strings.Contains(text, value) {
+		name, value, _ := strings.Cut(kv, "=")
+		if len(value) >= 12 && strings.Contains(text, value) {
 			return "the value of the environment variable " + name
+		}
+		if slices.ContainsFunc(urlSecrets(value), func(s string) bool { return strings.Contains(text, s) }) {
+			return "a user name or password from a URL in the environment variable " + name
 		}
 	}
 	return ""
