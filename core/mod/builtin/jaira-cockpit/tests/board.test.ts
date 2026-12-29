@@ -277,6 +277,8 @@ const HUMAN = { handle: 'K7P2QX', title: 'tags popup', status: 'human', next_lan
 const WORKING = { handle: 'T8QS1Y', title: 'filter', status: 'in-progress', question: '', review: {} }
 
 const OLDER = "jaira: this board was set up by an older version of jaira — run 'jaira update' to bring it up to date"
+// What it says under --json in a clone that never reached the remote.
+const NOT_FETCHED = '{"remote":"origin","run":"jaira fetch","warning":"not_fetched"}'
 // What a jaira without a command answers it, `jaira boards --json` before 0.5.3.
 const NO_COMMAND = `${OLDER}\n${JSON.stringify({ error: { code: 2, message: 'jaira takes no arguments, received 1\n\nUsage: jaira [flags]', reason: 'usage' } })}`
 const EXPLANATION = (title: string) =>
@@ -562,7 +564,7 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
       return { value: { exitCode: 3, stdout: '', stderr: w.refuseDry[args[3]!]!, isStdoutTruncated: false, isStderrTruncated: false } }
     }
     if (cmd === 'jaira' && args[0] === 'move' && args.includes('--dry-run')) {
-      const error = (w.warns ? `${OLDER}\n` : '') + JSON.stringify({ error: { code: 3, reason: 'gate_refused', violations: w.refusals } })
+      const error = (w.warns ? `${OLDER}\n${NOT_FETCHED}\n` : '') + JSON.stringify({ error: { code: 3, reason: 'gate_refused', violations: w.refusals } })
       return { value: { exitCode: 3, stdout: '', stderr: error, isStdoutTruncated: false, isStderrTruncated: false } }
     }
     if (cmd === 'jaira' && args[0] === '--version') return ok(`jaira version ${w.version}\n`)
@@ -1329,7 +1331,7 @@ describe('waiting for you', () => {
     expect(ran(w, 'jaira', 'create')).toHaveLength(1)
   })
 
-  test('Accept reads the dry run past the warning an older jaira prints before it', async ($, on) => {
+  test('Accept reads the dry run past the warnings jaira prints before it', async ($, on) => {
     const w = world(on)
     w.warns = true
     await startSession($)

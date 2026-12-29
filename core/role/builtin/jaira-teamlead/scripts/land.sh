@@ -175,8 +175,9 @@ set +e
 answer="$(jaira --json roles pr-gate --merge "$base" 2>&1)"
 gate=$?
 set -e
-# The JSON alone: a notice on stderr before it would hide the reason.
-json="$(sed -n '/^{/,$p' <<<"$answer")"
+# The answer alone: a notice on stderr before it, itself JSON on one line, would
+# hide the reason.
+json="$(sed -n '/^{$/,$p' <<<"$answer")"
 reason="$(jaira json get error.reason --default "" <<<"$json" 2>/dev/null || true)"
 why="$(jaira json get error.message --default "" <<<"$json" 2>/dev/null || true)"
 [ -n "$why" ] || why="$answer"

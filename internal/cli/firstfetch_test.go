@@ -231,6 +231,27 @@ func TestAnUnreachableRemoteIsSaidUntilAFetchWorked(t *testing.T) {
 	}
 }
 
+// Scripts read the gate's two streams as one answer: an installed land.sh
+// offered a merge the gate had refused because of the line before it.
+func TestThePRGateKeepsQuietAboutMissingTickets(t *testing.T) {
+	clone, bare := freshClone(t)
+	if err := os.Rename(bare, bare+".away"); err != nil {
+		t.Fatal(err)
+	}
+	said(t, clone, "lanes") // sets the lanes up, and says so
+	stderr := stderrOf(t, func() {
+		if _, err := runCLI(t, clone, "--json", "roles", "pr-gate", "--merge", "HEAD"); err == nil {
+			t.Error("the gate let a branch without a ticket through")
+		}
+	})
+	if strings.Contains(stderr, "not_fetched") {
+		t.Errorf("said by the gate:\n%s", stderr)
+	}
+	if _, stderr := said(t, clone, "list"); !strings.Contains(stderr, missing) {
+		t.Error("the next command does not say it any more")
+	}
+}
+
 // 'jaira fetch' without a network is no error, so it has to say that it got
 // nothing.
 func TestAFetchWithoutANetworkSaysThatTicketsMayBeMissing(t *testing.T) {
