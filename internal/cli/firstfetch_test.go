@@ -220,52 +220,33 @@ func TestTheFirstFetchIsRememberedPerCloneAndRemote(t *testing.T) {
 	}
 }
 
-// Refs that came from one repository say nothing about another one, however the
-// remote was changed. No command asks the network for it, a clone with refs
+// Refs that came from a fork say nothing about the board's own remote. No command asks the network for it, a clone with refs
 // being a normal start; each says so until a fetch has worked.
 func TestAnotherRemoteIsNotTakenAsFetched(t *testing.T) {
-	for _, tc := range []struct {
-		name   string
-		change func(t *testing.T, clone, bare string)
-	}{
-		{"jaira.remote", func(t *testing.T, clone, bare string) {
-			gitRun(t, clone, "remote", "add", "upstream", bare)
-			gitRun(t, clone, "config", "jaira.remote", "upstream")
-		}},
-		{"remote set-url", func(t *testing.T, clone, bare string) {
-			gitRun(t, clone, "remote", "set-url", "origin", bare)
-		}},
-		{"remote rename and add", func(t *testing.T, clone, bare string) {
-			gitRun(t, clone, "remote", "rename", "origin", "fork")
-			gitRun(t, clone, "remote", "add", "origin", bare)
-		}},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			_, bare := freshClone(t)
-			fork := filepath.Join(filepath.Dir(bare), "fork.git")
-			gitRun(t, filepath.Dir(bare), "init", "--bare", "--quiet", fork)
-			mine := emptyClone(t, fork, filepath.Join(filepath.Dir(bare), "mine"))
-			said(t, mine, "list")
-			if out, err := runAndSend(t, mine, "create", "in the fork"); err != nil {
-				t.Fatalf("create: %v\n%s", err, out)
+	_, bare := freshClone(t)
+	fork := filepath.Join(filepath.Dir(bare), "fork.git")
+	gitRun(t, filepath.Dir(bare), "init", "--bare", "--quiet", fork)
+	mine := emptyClone(t, fork, filepath.Join(filepath.Dir(bare), "mine"))
+	said(t, mine, "list")
+	if out, err := runAndSend(t, mine, "create", "in the fork"); err != nil {
+		t.Fatalf("create: %v\n%s", err, out)
+	}
+	gitRun(t, mine, "remote", "add", "upstream", bare)
+	gitRun(t, mine, "config", "jaira.remote", "upstream")
+	log := countGit(t, false)
+	n := networkCalls(gitCallsIn(t, log, func() {
+		for range 2 {
+			if _, stderr := said(t, mine, "list"); strings.Count(stderr, missing) != 1 {
+				t.Errorf("not said:\n%s", stderr)
 			}
-			tc.change(t, mine, bare)
-			log := countGit(t, false)
-			n := networkCalls(gitCallsIn(t, log, func() {
-				for range 2 {
-					if _, stderr := said(t, mine, "list"); strings.Count(stderr, missing) != 1 {
-						t.Errorf("not said:\n%s", stderr)
-					}
-				}
-			}))
-			if len(n) != 0 {
-				t.Errorf("asked the network: %v", n)
-			}
-			said(t, mine, "fetch")
-			if out, stderr := said(t, mine, "list"); strings.Contains(stderr, missing) || !strings.Contains(out, "second") {
-				t.Errorf("after the fetch:\n%s\n%s", out, stderr)
-			}
-		})
+		}
+	}))
+	if len(n) != 0 {
+		t.Errorf("asked the network: %v", n)
+	}
+	said(t, mine, "fetch")
+	if out, stderr := said(t, mine, "list"); strings.Contains(stderr, missing) || !strings.Contains(out, "second") {
+		t.Errorf("after the fetch:\n%s\n%s", out, stderr)
 	}
 }
 

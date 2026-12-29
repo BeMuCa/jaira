@@ -95,10 +95,6 @@ type Syncer struct {
 	// to learn the same thing.
 	once   sync.Once
 	usable error
-	// board names the repository behind the remote (gitref.Repo.Board) as last
-	// asked: the open board lives on while somebody changes the remote's url.
-	boardMu sync.Mutex
-	board   string
 
 	// dirty records that this process queued something. It is what lets a read
 	// command stay entirely off the network: only a command that actually
@@ -177,11 +173,7 @@ func (y *Syncer) Usable() error {
 	if y == nil {
 		return gitref.ErrNoRepo
 	}
-	y.once.Do(func() {
-		y.boardMu.Lock()
-		defer y.boardMu.Unlock()
-		y.board, y.usable = y.Repo.UsableBoard()
-	})
+	y.once.Do(func() { y.usable = y.Repo.Usable() })
 	return y.usable
 }
 

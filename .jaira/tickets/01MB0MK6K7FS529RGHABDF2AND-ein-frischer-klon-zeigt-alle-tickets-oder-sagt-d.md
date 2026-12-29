@@ -21,8 +21,9 @@ commits:
   - 0ae302a331f35accd5f4bb3b8d7e6410a5298c2d
   - cc01e084fed323925fc2dd3f126231f8c959c987
   - 5266d62985645feefd2286f54064c8caea0a67d6
+  - 15d34cd0f787593853069654a0a83b37e610d89a
 created-at: 2026-12-29T10:12:36Z
-updated-at: 2026-12-29T14:40:52Z
+updated-at: 2026-12-29T14:48:39Z
 updated-by: Sascha
 assignee: Sascha
 assigned-by: Sascha
@@ -33,13 +34,13 @@ outcome-why: "a clone does not bring refs/jaira/*, so list and next showed 31 of
 outcome-resolves: "all five items: fresh-clone test, one stderr line, same 15 git processes and no network afterwards, board and launcher, release note"
 executed-by: opus-5-6 medium
 review-summary: "none"
-round: 5
+round: 6
 back-from: testing
 back-by: lane
-back-count: 1
+back-count: "0"
 review-gaps: "none in the corrections; first pass: own write-and-rename replaced by ticket.WriteAtomic"
-test-verdict: "fail: whole touched packages stopped for the correction, nothing red so far"
-hunt-verdict: "fail: a board that stays open keeps the repository's old name after set-url and marks the wrong one (core/refsync/refsync.go Usable)"
+test-verdict: "fail: whole touched packages still in the queue; stopped for the correction"
+hunt-verdict: "fail: a url changed while a fetch runs marks a repository nobody fetched (core/refsync/first.go markFetched)"
 ---
 
 # Ein frischer Klon zeigt alle Tickets oder sagt, dass welche fehlen
@@ -100,3 +101,13 @@ hunt-verdict: "fail: a board that stays open keeps the repository's old name aft
 - **2026-12-29 14:39 · Sascha** — hunt report: 2 findings, both change, 1 blocker, as notes on DF2AND | read as a diff since 0ae302a33 with its surroundings: core/gitref (run, Usable, boardName, Fetch, classify), core/refsync (first.go whole, refsync.go, schedule.go), internal/cli/fetch.go and root.go, internal/tui refs/model/home where they use the mark; no module read whole | not checked: Windows (kill instead of interrupt at the limit), and the board process itself - the first finding was run on the Syncer it uses, not through the TUI
 - **2026-12-29 14:39 · Sascha** — bughunt: done at 5266d6298 - fix check, 2 findings (2 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: README.md core/gitref/gitref.go core/gitref/limit_test.go core/refsync/first.go core/refsync/first_test.go core/refsync/refsync.go core/refsync/schedule.go core/refsync/send.go core/release/notes/DF2AND.md core/ticket/store.go docs/COMMANDS.md internal/cli/fetch.go internal/cli/firstfetch_test.go internal/cli/root.go internal/tui/firstfetch_test.go internal/tui/home.go internal/tui/model.go internal/tui/refs.go internal/tui/view.go
 - **2026-12-29 14:40 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-29 14:44 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-29 14:44 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-29 14:44 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-29 14:44 · Sascha** — waiting: third reading (background agent) and the touched packages through heavy (~/.cache/jaira-probes/DF2AND.*/pkgs2.txt) since 14:44
+- **2026-12-29 14:47 · Sascha** — bughunt: change: blocker: core/refsync/first.go:93 - class: the mark names the url as read after the fetch, not the one git fetched from, so a url changed while a fetch runs marks a repository nobody fetched; example: a fetch from a is running, 'git remote set-url origin b', the fetch ends: the mark says 'fetched b', the clone holds only a's refs, NeverFetched is false, so no first fetch and no warning until a later fetch from b works (never, if b is unreachable). The window is the length of one fetch. The round before got this case right for a process that asked the url before its fetch; it was wrong only for a long-lived one. Reading the url before and after the fetch and marking only when both agree covers both directions. blame: 15d34cd0f; ran: scratch test whose remote.origin.uploadpack runs set-url and then git-upload-pack (go test -overlay, exit 1: mark is b, refs are a's)
+- **2026-12-29 14:47 · Sascha** — bughunt: change: core/refsync/first.go:139 - class: a fetch that works beside FirstFetch is still reported as missing at one of its exits, the others now ask again; example: another process writes 'fetched' between the last read in NeverFetched (line 125) and the read in line 139: state is hasFetched, which is != notFetched, so ErrNotFetched is returned and the command warns that tickets may be missing although they are here. Tiny window, one false line, nothing is lost: an edge, no blocker. blame: d315c2a12; read
+- **2026-12-29 14:47 · Sascha** — hunt report: 2 findings, both change, 1 blocker, as notes on this ticket | read as a diff with everything around it: core/refsync/first.go (whole), refsync.go (Usable, New, fetch), schedule.go HoldFetch, gitref Fetch/Board/UsableBoard/run, ticket LockFile, callers in internal/cli/fetch.go, root.go, internal/tui model.go, refs.go, home.go; the three new tests pass 5 times with -race | not checked: Windows; the race at first.go:139 was read, not reproduced. The session's start text showed me the five latest commit subjects of this branch before I began, so I was not entirely without the author's frame
+- **2026-12-29 14:47 · Sascha** — bughunt: done at 15d34cd0f - fix check, 2 findings (2 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: README.md core/gitref/gitref.go core/gitref/limit_test.go core/refsync/first.go core/refsync/first_test.go core/refsync/refsync.go core/refsync/schedule.go core/refsync/send.go core/release/notes/DF2AND.md core/ticket/store.go docs/COMMANDS.md internal/cli/fetch.go internal/cli/firstfetch_test.go internal/cli/root.go internal/tui/firstfetch_test.go internal/tui/home.go internal/tui/model.go internal/tui/refs.go internal/tui/view.go
+- **2026-12-29 14:48 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-29 14:48 · Sascha** — decision (worker 2026-12-29): the mark goes back to naming the remote, not the repository behind its url. All blockers of rounds 2 and 3 came from the url: it changes under an open board and under a running fetch. The name a process fetches from never does, so the caching, the asking again and the lock around it go. What round 1 showed stays covered: 'git config jaira.remote upstream' in a clone of a fork says that tickets may be missing. Known limit: 'git remote set-url' to another repository under the same name says nothing until the next fetch, at most ten minutes later in the background, as git itself keeps the old remote-tracking branches there.

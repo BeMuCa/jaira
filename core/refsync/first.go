@@ -42,20 +42,16 @@ func (y *Syncer) fetchMark() string {
 }
 
 // readFetchMark is what the mark says, "" when there is none. A mark about
-// another repository than the one behind the remote now is otherRemote: refs of
-// one are not those of the other.
+// another remote than the one this board uses is otherRemote: refs of one are
+// not those of the other. It goes by the remote's name, which a process fetches
+// from as long as it lives; its url can change while a fetch runs.
 func (y *Syncer) readFetchMark() string {
 	b, err := ticket.ReadAtomic(y.fetchMark())
 	if err != nil {
 		return ""
 	}
-	state, board, _ := strings.Cut(strings.TrimSpace(string(b)), "\t")
-	y.boardMu.Lock()
-	defer y.boardMu.Unlock()
-	if board != y.board {
-		y.board = y.Repo.Board()
-	}
-	if board != y.board {
+	state, remote, _ := strings.Cut(strings.TrimSpace(string(b)), "\t")
+	if remote != y.Repo.RemoteName() {
 		return otherRemote
 	}
 	return state
@@ -79,22 +75,12 @@ func (y *Syncer) setFetchMark(state string) error {
 	if y.readFetchMark() == hasFetched {
 		return nil
 	}
-	y.boardMu.Lock()
-	defer y.boardMu.Unlock()
-	return ticket.WriteAtomic(path, []byte(state+"\t"+y.board+"\n"))
+	return ticket.WriteAtomic(path, []byte(state+"\t"+y.Repo.RemoteName()+"\n"))
 }
 
-// markFetched runs after every fetch that worked. git has read the remote's url
-// for it, so the name is asked again too.
+// markFetched runs after every fetch that worked.
 func (y *Syncer) markFetched() {
-	if y.Store == nil || y.Usable() != nil {
-		return
-	}
-	board := y.Repo.Board()
-	y.boardMu.Lock()
-	y.board = board
-	y.boardMu.Unlock()
-	if y.readFetchMark() != hasFetched {
+	if y.Store != nil && y.readFetchMark() != hasFetched {
 		_ = y.setFetchMark(hasFetched) // the next fetch tries again
 	}
 }
@@ -137,18 +123,16 @@ func (y *Syncer) FirstFetch(limit time.Duration) (came bool, err error) {
 	}
 	// Where no mark can be kept, every command would ask the remote again.
 	if y.readFetchMark() != notFetched {
-		return false, ErrNotFetched
+		return y.fetchedBeside(ErrNotFetched)
 	}
 	until := time.Now().Add(limit)
 	release, ok := y.HoldFetch(limit)
 	defer release()
 	// Another one may have fetched, or failed to, while this one waited.
-	switch state := y.readFetchMark(); {
-	case state == hasFetched:
-		return true, nil
-	case state != notFetched:
-		return false, ErrNotFetched
-	case !ok:
+	if y.readFetchMark() != notFetched {
+		return y.fetchedBeside(ErrNotFetched)
+	}
+	if !ok {
 		// The fetch that runs has used up the wait; the next command has none.
 		_ = y.setFetchMark(firstFailed)
 		return y.fetchedBeside(ErrNotFetched)

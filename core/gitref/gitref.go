@@ -170,30 +170,23 @@ type Repo struct {
 // use refs" is a permanent property of the checkout, while a refused push is
 // about one ticket at one moment.
 func (r *Repo) Usable() error {
-	_, err := r.UsableBoard()
-	return err
-}
-
-// UsableBoard is Usable and, with the same calls of git, what Board returns.
-func (r *Repo) UsableBoard() (string, error) {
 	out, _, err := r.run("", "rev-parse", "--is-inside-work-tree")
 	if err != nil {
 		if errors.Is(err, ErrNoGit) {
-			return "", err
+			return err
 		}
-		return "", ErrNoGitRepo
+		return ErrNoGitRepo
 	}
 	if strings.TrimSpace(out) != "true" {
-		return "", ErrNoGitRepo
+		return ErrNoGitRepo
 	}
-	url, _, err := r.run("", "remote", "get-url", r.remote())
-	if err != nil {
+	if _, _, err := r.run("", "remote", "get-url", r.remote()); err != nil {
 		if errors.Is(err, ErrNoGit) {
-			return "", err
+			return err
 		}
-		return "", fmt.Errorf("%w: %s", ErrNoRepo, r.NoRemoteHint())
+		return fmt.Errorf("%w: %s", ErrNoRepo, r.NoRemoteHint())
 	}
-	return boardName(strings.TrimSpace(url)), nil
+	return nil
 }
 
 // NoRemoteHint explains a missing remote the way somebody can act on it.

@@ -53,8 +53,9 @@ func TestAFetchThatRunsIsWaitedForOnce(t *testing.T) {
 	}
 }
 
-// twoRemotes is a clone and two repositories with one ticket ref each.
-func twoRemotes(t *testing.T) (open func() *Syncer, use func(remote string), a, b string) {
+// twoRemotes is a clone with the remotes origin and upstream, one ticket ref on
+// each. open is a process that uses one of them.
+func twoRemotes(t *testing.T) (open func(remote string) *Syncer) {
 	t.Helper()
 	root := t.TempDir()
 	t.Setenv("JAIRA_HOME", filepath.Join(root, "home"))
@@ -66,86 +67,51 @@ func twoRemotes(t *testing.T) (open func() *Syncer, use func(remote string), a, 
 		}
 		return strings.TrimSpace(string(out))
 	}
-	remote := func(name string) string {
+	clone := filepath.Join(root, "clone")
+	git("init", "--quiet", clone)
+	for _, name := range []string{"origin", "upstream"} {
 		dir := filepath.Join(root, name+".git")
 		git("init", "--bare", "--quiet", dir)
 		tree := git("-C", dir, "mktree") // empty
 		c := git("-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.test", "commit-tree", tree, "-m", name)
 		git("-C", dir, "update-ref", "refs/jaira/tickets/"+ticket.NewID(time.Now()), c)
-		return dir
+		git("-C", clone, "remote", "add", name, dir)
 	}
-	a, b = remote("a"), remote("b")
-	clone := filepath.Join(root, "clone")
-	git("clone", "--quiet", a, clone)
-	open = func() *Syncer {
+	return func(remote string) *Syncer {
 		s, err := ticket.At(clone)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return New(s, "origin", "ada")
+		return New(s, remote, "ada")
 	}
-	return open, func(remote string) { git("-C", clone, "remote", "set-url", "origin", remote) }, a, b
 }
 
-// A board that stays open sees the remote's url change under it. The mark names
-// what was fetched, whoever fetched it, and never what the board knew at its start.
-func TestAnOpenBoardMarksTheRemoteItFetched(t *testing.T) {
-	t.Run("both on the new one", func(t *testing.T) {
-		open, use, _, b := twoRemotes(t)
-		board := open()
-		for _, y := range []*Syncer{board, nil, board} {
-			if y == nil {
-				use(b)
-				y = open()
-			}
-			if err := y.Repo.Fetch(); err != nil {
-				t.Fatal(err)
-			}
-			if open().NeverFetched() || board.NeverFetched() {
-				t.Error("said to be missing right after a fetch")
-			}
-		}
-	})
-	t.Run("there and back", func(t *testing.T) {
-		open, use, a, b := twoRemotes(t)
-		use(b)
-		board := open()
-		for _, remote := range []string{b, a} {
-			use(remote)
-			if err := board.Repo.Fetch(); err != nil {
-				t.Fatal(err)
-			}
-		}
-		use(b)
-		if !open().NeverFetched() {
-			t.Error("the refs here are of the other repository, and nothing says so")
-		}
-	})
-	t.Run("not reached, then changed", func(t *testing.T) {
-		open, use, a, b := twoRemotes(t)
-		use(a + ".gone")
-		board := open()
-		if _, err := board.FirstFetch(time.Minute); err == nil {
-			t.Fatal("a remote that is not there was fetched")
-		}
-		use(b)
-		if err := open().Repo.Fetch(); err != nil {
+// A board that stays open goes on with the remote it knew while the setting
+// changes beside it. The mark names the remote whose refs are here, whoever
+// fetched last.
+func TestTheMarkNamesTheRemoteFetchedLast(t *testing.T) {
+	open := twoRemotes(t)
+	board := open("origin")
+	for _, y := range []*Syncer{board, open("upstream"), board, open("upstream")} {
+		if err := y.Repo.Fetch(); err != nil {
 			t.Fatal(err)
 		}
-		if board.NeverFetched() || open().NeverFetched() {
-			t.Error("said to be missing after a fetch that worked")
+		for _, name := range []string{"origin", "upstream"} {
+			if got, want := open(name).readFetchMark() == hasFetched, name == y.Repo.RemoteName(); got != want {
+				t.Errorf("after a fetch from %s, %s counts as fetched: %v", y.Repo.RemoteName(), name, got)
+			}
 		}
-	})
+	}
 }
 
 // A fetch that worked is not taken back by whoever failed beside it.
 func TestAFailedTryDoesNotTakeBackAFetch(t *testing.T) {
-	open, _, _, _ := twoRemotes(t)
-	y := open()
+	open := twoRemotes(t)
+	y := open("origin")
 	if !y.NeverFetched() {
 		t.Fatal("a fresh clone counts as fetched")
 	}
-	if err := open().Repo.Fetch(); err != nil {
+	if err := open("origin").Repo.Fetch(); err != nil {
 		t.Fatal(err)
 	}
 	for _, state := range []string{firstFailed, notFetched} {
