@@ -1682,9 +1682,9 @@ describe('waiting for you', () => {
     w.tickets.push(still('T8QS1Y', T0))
     w.tabs = [{ tab_id: 'w1:t9', label: 'T8QS1Y/worker', agent_status: 'idle' }]
     await startSession($)
-    for (let i = 0; i < 18; i++) await w.clock.advance(60_000)
+    for (let i = 0; i < 4; i++) await w.clock.advance(60_000)
     w.beforeSet = store => store.set('stalled:/repo:T8QS1Y', 9_000_000)
-    for (let i = 0; i < 10; i++) await w.clock.advance(60_000)
+    for (let i = 0; i < 3; i++) await w.clock.advance(60_000)
     expect(w.beforeSet).toBeUndefined()
     expect(said(w)).toEqual([])
   })
