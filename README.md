@@ -1033,8 +1033,9 @@ walk-through in German: **[docs/how-to-work-with-jaira.html](docs/how-to-work-wi
   refused and names who holds the places. Without it there is no limit. And
   `jaira queue run --as <kind> <command>` runs a heavy command - a test suite, a
   build, a video - once the computer has the cores and the memory that kind took
-  before; small runs, without `--as`, go past it, until it has waited for five
-  minutes and fits beside the heavy ones that run. `jaira queue` shows who runs,
+  before in that repository; small runs, without `--as`, go past it while cores
+  are left, until it has waited for five minutes and fits beside the heavy ones
+  that run. `jaira queue` shows who runs,
   who waits and why. While less than an eighth of the memory is free neither a
   worker nor a run starts; on Linux a run has a memory limit, and when the memory
   is full all the same, the system ends a run before a session.

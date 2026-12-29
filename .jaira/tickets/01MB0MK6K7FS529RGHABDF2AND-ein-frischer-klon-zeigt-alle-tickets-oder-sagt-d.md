@@ -1,7 +1,7 @@
 ---
 id: 01MB0MK6K7FS529RGHABDF2AND
 title: "Ein frischer Klon zeigt alle Tickets oder sagt, dass welche fehlen"
-status: in-progress
+status: done
 ready: true
 creator: Sascha
 goal: "Wer klont und jaira startet, sieht dasselbe Board wie alle anderen."
@@ -25,36 +25,47 @@ commits:
   - 4ed8396bb4539182bf623f60d600ffd10475651c
   - dab7bcedc29cb4d53a6a1c971fe463ed26f93421
   - d2eb793fee1fe28f51e71710fa72a1548a567da2
+  - be3d41fd6d87ad742257668c0b75a120700f3bd2
   - 80e2a892c64032bfe438375884c15bdfb2829bcf
   - 8d91ed97e6dfa8023904c55c54d777ee1400afdc
   - 8b87b811d28f72327d56ab7a2950467a6b11750a
+  - 9c5c9184e23fb6808584b0bf8c3416f21fb2cbaa
+  - 0d5226c15f733ad922cb874f275a59863b1d3733
 created-at: 2026-12-29T10:12:36Z
-updated-at: 2026-12-29T18:11:16Z
+updated-at: 2026-12-29T18:48:37Z
 updated-by: Sascha
 assignee: Sascha
 assigned-by: Sascha
-claimed-by: NVV6MG-519554
-claimed-at: 2026-12-29T17:14:42Z
+claimed-by: NVV6MG-2227965
+claimed-at: 2026-12-29T18:23:22Z
 outcome-what: "The first command in a clone that has never fetched refs/jaira/* fetches them once, at most 30 s (core/refsync/first.go, called from openStore); while no fetch has worked, every command, the board and the launcher say that tickets may be missing"
 outcome-why: "a clone does not bring refs/jaira/*, so list and next showed 31 of 329 tickets without a word"
 outcome-resolves: "all five items: fresh-clone test, one stderr line, same 15 git processes and no network afterwards, board and launcher, release note"
 executed-by: opus-5-6 medium
-review-summary: "none"
+review-summary: "The first jaira command in a clone that has never fetched refs/jaira/* now fetches them itself, once, waiting at most 30 seconds in all, writes the milestone files that came with it and works out again who is acting, because the people list came too. A small mark in the clone's .git directory remembers the outcome per remote name, so no later command asks the network for it. While no fetch has worked, every command prints one stderr line (a JSON line under --json) that tickets may be missing and that 'jaira fetch' gets them; the board and the launcher show the same. A --dry-run and JAIRA_NO_FETCH=1 fetch nothing and only say it. Since the last review: a first writing command and the first whoami use the name on the people list; master was merged in. Read whole at 0d5226c15, not as a delta. Tried with the built binary: fresh clone, remote gone, remote that hangs (30.3 s once, 0.2 s after), two first commands at once."
 round: 12
 back-from: testing
 back-by: lane
 back-count: 1
-review-gaps: "none new; setActor is the block of openStoreAsIs moved, not copied"
-test-verdict: "pass: on 8b87b811d 81 tests of internal/cli around fetch, clone, milestones, people and names, the core/role shipped-version check and internal/wintrap are green; core/gitref, core/refsync, core/release, core/ticket, internal/tui whole on be3d41fd6 (after it only files of internal/cli changed); whole suite: not run yet, internal/cli whole not repeated since be3d41fd6, where it had one red test, corrected since (teamlead: CI on the pull request runs it)"
-hunt-verdict: "fail: reading at 8b87b811d, 1 blocker open: the first 'jaira whoami' in a fresh clone prints git's name instead of the listed one (internal/cli/whoami.go:75); limit of readings reached again"
-question: ""
-review-verdict: "accept: all five definition-of-done items hold, tried with the built binary on fresh clones; no blocker, one small edge to close first (fix-now)"
-review-round: 10
-review-verdict-gaps: |-
-  note: edge: fix-now: internal/cli/root.go:339 with internal/cli/fetch.go:51 - who is acting is worked out before the first fetch and not again after it, so a first command that writes uses the old git name although the people list just fetched names the person; tried: list says "Robert: bob", first command "jaira create" in a fresh clone writes "creator: bob" and commits the ref as bob, with "jaira list" run before it writes Robert; fix: when the fetch brought something, ask coreidentity.Aliases again and set s.Actor, refs.Actor, refs.Me and refs.Repo.AuthorName, plus a test
+review-gaps: |-
   note: edge: core/refsync/first.go:75 - two processes on two remotes of one clone share one mark, so a board still open on the old remote can bring back the line "tickets may be missing" although all are here, until the next fetch; fix if wanted: one mark per remote
+  note: edge: internal/cli/fetch.go:50 - when a "jaira fetch" of another process ends between the moment a first command reads who is acting and the moment it reads the mark, that one command writes under the git name instead of the listed one; fix if wanted: work out the name again whenever the mark changed since the store was opened
   note: limit: the remote name stands for the repository: after "git remote set-url" to another repository no command says that tickets may be missing until a fetch has worked
   note: limit: in a fresh clone the first command, also one that only reads, merges a milestone file from before IDs into the ID file when the refs carry that same milestone; decided as option 1 by the teamlead, nothing is lost
+  note: elsewhere: internal/tui/model.go:1390 - a board opened as the very first thing in a fresh clone goes on acting under the git name until it is opened again, although its fetch brought the people list; written there as a decision before this change
+  note: elsewhere: internal/cli/fetch.go:182 with core/web/web.go:332 - a background fetch that did not reach the remote ends with exit 0, so "jaira web" shows it as a fetch that worked; there before this change
+  note: elsewhere: internal/cli/workers.go:417 - a board opened through a symlink into a subdirectory looks for its workers outside the clone; there before this change
+test-verdict: "pass: on the merge 0d5226c15 99 tests of internal/cli around fetch, clone, milestones, people, names, whoami and messages, core/gitref whole, the first-fetch tests of core/refsync, the core/role shipped-version check and internal/wintrap are green; core/refsync, core/release, core/ticket, internal/tui whole on be3d41fd6; whole suite: not run yet, internal/cli whole not repeated since be3d41fd6, where it had one red test, corrected since (teamlead: CI on the pull request runs it)"
+hunt-verdict: "pass: 10 readings, last bughunt done at 8b87b811d with 1 change; its blocker (first whoami) corrected after it with a test, not read by a hunter: the teamlead decided that the fresh review reads this delta; 2 pre-existing filed (WNB8X9, TGS7B8); known limits as notes; no secrets hunt: the change reads from the remote only"
+question: ""
+review-verdict: "accept: all five definition-of-done items hold, tried with the built binary on fresh clones; the fix-now edge of the last review is closed; no blocker"
+review-round: 12
+review-verdict-gaps: |-
+  note: edge: core/refsync/first.go:75 - two processes on two remotes of one clone share one mark, so a board still open on the old remote can bring back the line "tickets may be missing" although all are here, until the next fetch; fix if wanted: one mark per remote
+  note: edge: internal/cli/fetch.go:50 - when a "jaira fetch" of another process ends between the moment a first command reads who is acting and the moment it reads the mark, that one command writes under the git name instead of the listed one; fix if wanted: work out the name again whenever the mark changed since the store was opened
+  note: limit: the remote name stands for the repository: after "git remote set-url" to another repository no command says that tickets may be missing until a fetch has worked
+  note: limit: in a fresh clone the first command, also one that only reads, merges a milestone file from before IDs into the ID file when the refs carry that same milestone; decided as option 1 by the teamlead, nothing is lost
+  note: elsewhere: internal/tui/model.go:1390 - a board opened as the very first thing in a fresh clone goes on acting under the git name until it is opened again, although its fetch brought the people list; written there as a decision before this change
   note: elsewhere: internal/cli/fetch.go:182 with core/web/web.go:332 - a background fetch that did not reach the remote ends with exit 0, so "jaira web" shows it as a fetch that worked; there before this change
   note: elsewhere: internal/cli/workers.go:417 - a board opened through a symlink into a subdirectory looks for its workers outside the clone; there before this change
 review-check: |-
@@ -65,6 +76,7 @@ review-check: |-
   5. git remote set-url origin "$(git -C ~/df2and-clone remote get-url origin)" && ~/jaira-df2and fetch && ~/jaira-df2and list - all tickets are there and the line is gone
   6. rm -rf ~/df2and-clone ~/df2and-off ~/jaira-df2and - the trial is cleared away
 stop-after-fix: "true"
+given-back: 0 before round 12
 ---
 
 # Ein frischer Klon zeigt alle Tickets oder sagt, dass welche fehlen
@@ -228,3 +240,15 @@ The answer has to be a note 'decision (teamlead 2026-12-29): hunt: ...', then cl
 The answer has to be a note 'decision (teamlead 2026-12-29): hunt: ...', then clear the question.
 - **2026-12-29 18:10 · Sascha** — decision (teamlead 2026-12-29): hunt: option 1. The two lines move behind the opening of the board, with a test case; the fresh review reads the delta. If signoff refuses for lack of cover, one fix check of these lines, for the gate; a further edge about names or old clones found there is a known limit unless it writes a wrong name onto a ticket.
 - **2026-12-29 18:11 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-29 18:13 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-29 18:13 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-29 18:14 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-29 18:14 · Sascha** — testing: note: edge: a 'jaira fetch' of another process that ends in the instant between two reads of a first command leaves that one write under git's name (internal/cli/fetch.go:50); found by the hunt with a git wrapper, known limit
+- **2026-12-29 18:14 · Sascha** — waiting: 99 tests of internal/cli, core/gitref and the checks on the merge 0d5226c15 (~/.cache/jaira-probes/DF2AND.*/sel.txt) since 18:14, then the fresh review of the delta
+- **2026-12-29 18:22 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-29 18:22 · Sascha** — waiting: fresh review of the delta (own tab) since 18:22
+- **2026-12-29 18:44 · Sascha** — review: tests on 0d5226c15 green: core/gitref, internal/wintrap, the core/role check, and the fetch, mark, milestone, name and first-fetch tests of core/refsync, internal/tui and internal/cli; go vet clean; the whole suite was not run (tests: affected)
+- **2026-12-29 18:44 · Sascha** — review: done at 0d5226c15
+- **2026-12-29 18:44 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-29 18:47 · Sascha** — report: the first command in a clone that never fetched the board fetches it once, at most 30 s, and until a fetch has worked every command, the board and the launcher say in one line that tickets may be missing | signoff, context 201k of 1000k, cache warm 60 min after the last answer | open: a person accepts it (six steps in review-check); internal/cli whole was last run on be3d41fd6 with one red test, corrected since, and not repeated: the CI of the pull request runs it; whole suite: not run yet; 2 edges and 2 limits as notes; WNB8X9 and TGS7B8 filed for older faults. Pushed to origin feat/df2and at 0d5226c15, no pull request
+- **2026-12-29 18:48 · Sascha** — Accepted from signoff: Alex 2026-12-26 im Chat: 'можешь все принять и сделать следующий релиз'. Vom Teamlead ausgefuehrt, mit --force.
