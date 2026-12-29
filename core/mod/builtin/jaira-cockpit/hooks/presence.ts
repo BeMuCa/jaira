@@ -34,17 +34,17 @@ export function isWriting(origin: string, text: string): boolean {
   return isPersonsPrompt(origin, text) && !lead.startsWith('<hc') && !CHAT_START.test(lead)
 }
 
-// Whether a message of the person's own begins by saying that they are leaving.
+// Whether a message of the person's own says that they are leaving, and nothing else.
 // jaira believes only their word that they are away, and an agent that passes it on
-// is none, so the cockpit hears it here: a sentence of its own, with no more in it
-// than a time of day. Said another way it goes unheard, and the teamlead accepts
+// is none, so the cockpit hears it here: that sentence is the whole message, with no
+// more in it than a time of day. Said another way it goes unheard, and the teamlead accepts
 // nothing; heard wrongly it would accept beside a person who sits there.
 const LEAVES = new RegExp(
   "^\\s*(?:(?:ok|okay|so|gut|ладно|ок|всё|все)[,.!]?\\s+)?(?:"
   + "i(?:['’]m| am) (?:off|away|leaving|gone)(?: now)?"
   + "|ich bin (?:(?:jetzt|dann|mal|nun) ){0,2}weg"
   + "|(?:я )?(?:уш[её]л|ушла|ухожу|отош[её]л|отошла)"
-  + ")(?:\\s+(?:until|till|bis|до)\\s+\\d{1,2}(?:[:.]\\d{2})?(?:\\s*(?:uhr|h|am|pm))?)?\\s*(?:$|[.,;!\\n])", 'i')
+  + ")(?:\\s+(?:until|till|bis|до)\\s+\\d{1,2}(?:[:.]\\d{2})?(?:\\s*(?:uhr|h|am|pm))?)?[\\s.!]*$", 'i')
 
 export const saysAway = (text: string): boolean => LEAVES.test(text)
 

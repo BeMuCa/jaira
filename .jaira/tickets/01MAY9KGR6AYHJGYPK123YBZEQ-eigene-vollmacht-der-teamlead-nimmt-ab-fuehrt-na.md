@@ -1,7 +1,7 @@
 ---
 id: 01MAY9KGR6AYHJGYPK123YBZEQ
 title: "Eigene Vollmacht: der Teamlead nimmt ab, fuehrt nach done und merged, wenn die Person weg ist"
-status: critique
+status: in-progress
 ready: true
 creator: alex
 assignee: alex
@@ -24,7 +24,7 @@ commits:
   - d34fa3cb206eea147f0fb251c771ba8da64379b0
   - 276ef9126dff020e4ca2ffdac10fb77806affd38
 created-at: 2026-12-28T12:22:03Z
-updated-at: 2026-12-29T10:37:22Z
+updated-at: 2026-12-29T11:27:58Z
 updated-by: Sascha
 claimed-by: NVV6MG-3548354
 claimed-at: 2026-12-29T10:35:03Z
@@ -33,13 +33,13 @@ outcome-why: "the teamlead passed signoff with --force on the person's word, for
 outcome-resolves: "acts only with an away the person set (terminal, cockpit, signed device); agents are refused; definition of done, fresh review, no blocker, hunt and green CI stay required; others' tickets untouched; checked concurrency (file lock, gate re-asked on a changed ticket), error paths (unreadable state = no mandate, journal failure is said), input, permissions"
 executed-by: opus-5-6 medium
 review-summary: none
-review-gaps: "the mandate keeps no 'since when' any more: nothing read it. Looked for a second implementation: the blocker line of a review was read in core/move already, now both read gate.NamesBlocker; forAgent, atATerminal, the journal and the signed change of the page are the existing ones. Left: Accepts is asked by the gate and by the move, which writes the mark"
+review-gaps: "the mandate keeps no 'since when' any more: nothing read it. Second pass over the fix: res.ForPerson and the ForPerson callback both stay, the one for the line printed, the other for the journal before the hooks; nothing to remove"
 test-verdict: "pass so far: scratch board shows the acceptance, the refusals, two parallel moves with one mark, no mandate on an unreadable state; covering suites still queued"
-hunt-verdict: "fail: first hunt at ed840089a, 4 change, 2 blockers (a --force that carries the person's own decision is marked as the teamlead's; an unassigned ticket is claimed before the owner check)"
-round: 2
+hunt-verdict: "fail: fix check at 20cffa551, 2 change, 1 blocker (a leaving sentence that goes on counts as leaving)"
+round: 3
 back-from: testing
 back-by: lane
-back-count: 1
+back-count: 2
 ---
 
 # Eigene Vollmacht: der Teamlead nimmt ab, fuehrt nach done und merged, wenn die Person weg ist
@@ -51,7 +51,7 @@ back-count: 1
 - [x] Einschalten kann sie nur die Person: im Terminal, im Cockpit oder im Web mit entsperrtem Geraet; Aufrufe eines Agenten werden abgelehnt; Test
   proof: internal/cli/mandate_test.go TestOnlyThePersonTurnsTheMandateOn; web_away_test.go TestThePageShowsAndSetsWhereThePersonIsForAllProjects (unsigned refused), TestThroughTheProxyOnlyAnUnlockedDeviceSeesAndSetsIt (signed); board.test.ts 'the Overview turns the mandate on and off for the person'
 - [x] Rechte wirken nur, wenn die Person selbst 'weg' gesetzt oder geschrieben hat; ein vom Agenten allein gesetztes 'weg' macht nur still; Test
-  proof: core/away/away_test.go TestAnAgentNeverMakesAnAbsenceThePersons; mandate_test.go TestSignoffOpensToTheMandateAlone 'away set by an agent'; board.test.ts 'only a message of the person that begins by leaving sets away for them'
+  proof: core/away/away_test.go TestAnAgentNeverMakesAnAbsenceThePersons; mandate_test.go TestSignoffOpensToTheMandateAlone 'away set by an agent'; board.test.ts 'only a message of the person that says they leave, and no more, sets away for them'
 - [x] Mit Vollmacht: signoff -> done, Pull Request oeffnen und mergen ohne --force; ohne sie bleibt alles wie heute; Test
   proof: internal/cli/mandate_test.go TestSignoffOpensToTheMandateAlone, TestPRGateOpensAndMergesUnderTheMandate
 - [x] Pflicht bleiben: Definition of Done, Review im frischen Agenten, kein Blocker, gruene CI auf dem letzten Commit; Push am Pull Request vorbei, Loeschen von Fremdem und neue Rechte sind nicht enthalten
@@ -97,3 +97,13 @@ back-count: 1
 - **2026-12-29 10:35 · Sascha** — in-progress: the four bughunt findings are fixed at their cause. Tests: TestOnlyTheMandateMarksATicket runs every caller with --force; TestTheMandateLetsNothingUnfinishedThrough has nobody's ticket; board.test.ts 'only a message of the person that begins by leaving' has the hunter's sentences. The return race has no test of its own: the mandate is asked again inside the write (core/move/move.go) and the journal line follows before the hooks. Cockpit suite: 1369 pass, 5 fail; two were button lists that lacked the new button (fixed, blocks rerun green), three were 5 s time limits under load, which the version before this ticket hits as well (block 'waiting for you' afterwards 89 of 89).
 - **2026-12-29 10:35 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-29 10:37 · Sascha** — waiting: page build and tests after merging master with v0.8.8 (heavy queue) since 10:37
+- **2026-12-29 11:01 · Sascha** — critique: second pass, only the four findings and their fix: each is closed at its cause, nothing new. master with v0.8.8 is merged in; only the built page conflicted and was rebuilt.
+- **2026-12-29 11:01 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-29 11:01 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-29 11:02 · Sascha** — waiting: fix hunt (subagent) and internal/tui tests in three parts (heavy queue) since 11:02
+- **2026-12-29 11:25 · Sascha** — bughunt: change: blocker: core/mod/builtin/jaira-cockpit/hooks/presence.ts:47 - class: the words of leaving count although the sentence goes on after a comma, a semicolon or a line break and says something else (a condition, a question, another subject); the correction only closed "for/на" and free text after "until". Examples, all heard as "I am away": "ich bin weg, wenn du fertig bist" (not gone yet), "I'm off, right?", "Ушёл, наконец, баг с таймаутом?", "ушла, кажется, лишняя строка из конфига", "I'm gone\nfrom the list of owners?". register.tsx:4502 then runs jaira away as the person, and with the mandate on the teamlead may accept and merge beside a person who sits there, until their next message; ran: node with the LEAVES expression taken from the file, each prints true
+- **2026-12-29 11:25 · Sascha** — bughunt: change: internal/cli/flow.go:190 - class: a ticket of nobody becomes the person's through an agent's move that is not itself the acceptance, so "belongs to nobody" no longer holds it; example: unassigned ticket in signoff, mandate on, person here: an agent's "jaira move <id> --to done" is refused but the claim staged before the gate stays on the ticket; person goes away, the same command now accepts it. Every other agent move of an unassigned ticket claims it too. Not marked a blocker because claiming by moving is the board's older rule and the ticket must pass every other check; the refused move is the odd one; ran: a scratch test in internal/cli (assignee set after the refusal, then status done)
+- **2026-12-29 11:25 · Sascha** — hunt report: 2 findings, both change, 1 a blocker, as notes on 3YBZEQ | read whole: internal/tui/helpmarks_test.go, internal/cli/mandate.go, core/move/move.go, presence.ts; as a diff with callers: flow.go, mandate_test.go, board.test.ts, plus core/away, core/journal, away.go, pr-gate, gate mandateOwes, Store.Mutate; the Mandate/Signoff/Away tests of internal/cli pass | not confirmed: move.go:268 returns before ForPerson when Mutate wrote the ticket but reports ErrNotRecorded, so jaira back would not name that acceptance; my try (outbox not writable) failed before the write. Not run: the cockpit plugin tests and the tui, role, lane and shipped tests (long queue; I stopped my own run of the Go ones), so the entries of shipped.sha256 are unchecked
+- **2026-12-29 11:25 · Sascha** — bughunt: done at 20cffa551 - fix check, 2 findings (2 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: README.md core/away/away.go core/away/away_test.go core/gate/gate.go core/journal/journal.go core/mod/builtin/jaira-cockpit/hooks/presence.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/move/move.go core/release/notes/3YBZEQ.md core/role/builtin/jaira-dispatcher/SKILL.md core/role/builtin/jaira-role-pr/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/shipped/shipped.sha256 core/ticket/schema.go core/web/away.go core/web/phone.go core/web/ui/dist/assets/index-COL3_uWT.js core/web/ui/dist/assets/index-CSIcC3UF.css core/web/ui/dist/index.html core/web/ui/src/entities/ticket/model/types.ts core/web/ui/src/entities/ticket/ui/BoardCard.svelte core/web/ui/src/entities/ticket/ui/TicketCard.svelte core/web/ui/src/features/set-away/model/away.test.ts core/web/ui/src/features/set-away/model/away.ts core/web/ui/src/features/set-away/model/types.ts core/web/ui/src/features/set-away/ui/AwayPanel.svelte core/web/ui/src/pages/waiting/model/summary.ts core/web/ui/src/widgets/ticket-details/ui/TicketDetails.svelte core/web/web.go docs/COMMANDS.md docs/PHONE.md internal/cli/away.go internal/cli/flow.go internal/cli/mandate.go internal/cli/mandate_test.go internal/cli/roles.go internal/cli/roles_tests.go internal/cli/root.go internal/cli/setfields.go internal/cli/tickets.go internal/cli/web.go internal/cli/web_away.go internal/cli/web_away_test.go internal/cli/web_source.go internal/cli/web_summary.go internal/tui/helpmarks_test.go internal/tui/lanefocus.go internal/tui/view.go
+- **2026-12-29 11:26 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-29 11:27 · Sascha** — waiting: manifest and the tests of the second correction (heavy queue) since 11:27. Second correction: leaving counts only as the whole message, so no tail can change its meaning; an agent's try at accepting a ticket never claims it, refused or not

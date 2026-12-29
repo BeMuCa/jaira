@@ -185,9 +185,10 @@ one the real move would have returned.`,
 				// assignee empty, and pulling the ticket into work is the act
 				// that makes it yours. Staged before the gate so the promotion
 				// gate's assignee requirement is satisfied by the pull itself.
-				// Not one the mandate would accept: it covers the person's own
-				// tickets, and claiming makes nobody's one of them.
-				if strings.TrimSpace(t.Assignee) == "" && !(byMandate() && gate.Accepts(env.Lanes, t.Status, to, true)) {
+				// Not by an agent that would accept it: the mandate covers the person's
+				// own tickets, and a claim, which stays after a refusal, makes nobody's
+				// one of them.
+				if strings.TrimSpace(t.Assignee) == "" && (force || byPerson() || !gate.Accepts(env.Lanes, t.Status, to, true)) {
 					if err := t.Doc().SetScalar(ticket.FieldAssignee, identity()); err != nil {
 						return err
 					}
@@ -258,8 +259,8 @@ one the real move would have returned.`,
 				Reload: func() (gate.Env, error) {
 					return envFor(s, t)
 				},
-				ByPerson:    atATerminal(),
-				ByMandate:   byMandate,
+				ByPerson:  atATerminal(),
+				ByMandate: byMandate,
 				ForPerson: func(t *ticket.Ticket) {
 					if err := journalAccepted(s, t); err != nil {
 						fmt.Fprintf(cmd.ErrOrStderr(), "warning: the summary for the person will miss %s, for the journal could not be written: %v\n", ticket.Handle(t.ID), err)

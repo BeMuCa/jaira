@@ -1168,7 +1168,7 @@ changes for anybody.
 - `Away: accept for me` in the Overview, or `jaira mandate on`, lets the teamlead
   accept, open and merge your own tickets while you are away. Only you can turn it
   on, and it counts only when you said yourself that you are away: with the
-  button, `/cockpit away`, at a terminal, or as a message that begins "I'm off".
+  button, `/cockpit away`, at a terminal, or as a message that says only "I'm off".
   Each such ticket says so, and your return names them all.
 - `/cockpit ticket <id>` opens the same tab on a ticket: its reports and what its
   agents used (`~/.jaira/metrics.csv`, one row per session, in the columns of

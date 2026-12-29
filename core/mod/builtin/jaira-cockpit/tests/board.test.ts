@@ -11676,7 +11676,7 @@ describe('where the person is (E38458)', () => {
     expect(await drawn($)).not.toContain('the teamlead accepts for you')
   })
 
-  test('only a message of the person that begins by leaving sets away for them', async ($, on) => {
+  test('only a message of the person that says they leave, and no more, sets away for them', async ($, on) => {
     const w = world(on)
     await startSession($)
     const others = [
@@ -11684,10 +11684,12 @@ describe('where the person is (E38458)', () => {
       says("I'm off the opinion that it works"), says('Bin ich weg?'), says('when I am away, go on'), says('ich bin weggegangen'), says('ушёлк'),
       says('ушла на ревью задача K3'), says('Ушёл на прод старый конфиг, верни'), says("I'm leaving for you the choice of the name"),
       says("I'm away for a week from Monday, plan for it"), says('ich bin weg bis 3 Tickets fertig sind'),
+      says('Ich bin weg, mach weiter'), says('ich bin weg, wenn du fertig bist'), says("I'm off, right?"), says('ушла, кажется, лишняя строка'),
+      says("I'm gone\nfrom the list of owners?"), says("I'm off. The lamp is broken"), says('ich bin weg; oder?'), says('ушёл?'),
     ]
     for (const m of others) await $.prompt.submit(m)
     expect(w.asPerson).toEqual([])
-    const leaving = ["I'm off", 'ok, I am leaving now.', 'Ich bin dann mal weg, mach weiter', 'ich bin weg bis 18:30', 'Я ушёл', 'ухожу!', 'ушла до 18:30.', "I'm away until 6 pm"]
+    const leaving = ["I'm off", 'ok, I am leaving now.', 'Ich bin dann mal weg', 'ich bin weg bis 18:30', 'Я ушёл', 'ухожу!', 'ушла до 18:30.', "I'm away until 6 pm"]
     for (const [i, text] of leaving.entries()) {
       await $.prompt.submit(says(text))
       expect(w.asPerson.length).toBe(i + 1)
