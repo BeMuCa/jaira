@@ -298,6 +298,9 @@ CI on a forge jaira cannot name is, reason no_forge, until git config
 jaira.forge names it.`,
 		Args: exactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			// An installed land.sh reads both streams from the first '{' on: with
+			// the not_fetched line there it offers a merge the gate refused.
+			saidNotFetched = true
 			s, err := openStore()
 			if err != nil {
 				return err

@@ -25,11 +25,14 @@ package gitref
 
 import (
 	"bytes"
+	"context"
 	"encoding/hex"
 	"errors"
 	"fmt"
 	"maps"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"sort"
 	"strings"
@@ -154,6 +157,10 @@ type Repo struct {
 
 	// Env is added to the environment of every git this Repo runs.
 	Env []string
+
+	// Until, when set, is when every git this Repo runs has to be through; a
+	// fetch that is not ends as ErrOffline.
+	Until time.Time
 }
 
 // Usable reports whether this working tree can carry tickets on refs at all:
@@ -181,6 +188,25 @@ func (r *Repo) Usable() error {
 		return fmt.Errorf("%w: %s", ErrNoRepo, r.NoRemoteHint())
 	}
 	return nil
+}
+
+// CommonDir is the .git directory every working tree of the clone shares, "" when
+// git names none. Unlike ticket.CommonGitDir it also answers with a git before
+// 2.31; the state in ~/.jaira stays keyed by that one.
+func (r *Repo) CommonDir() string {
+	dir, err := r.value("rev-parse", "--git-common-dir")
+	if err != nil || dir == "" {
+		return ""
+	}
+	if dir = filepath.FromSlash(dir); filepath.IsAbs(dir) {
+		return dir
+	}
+	// Relative to where git stands, which is behind any symlink in Dir.
+	real, err := filepath.EvalSymlinks(r.Dir)
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(real, dir)
 }
 
 // NoRemoteHint explains a missing remote the way somebody can act on it.
@@ -239,7 +265,23 @@ func (r *Repo) run(stdin string, args ...string) (string, string, error) {
 	if _, err := exec.LookPath("git"); err != nil {
 		return "", "", ErrNoGit
 	}
-	cmd := exec.Command("git", append([]string{"-C", r.Dir}, args...)...)
+	ctx := context.Background()
+	if !r.Until.IsZero() {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithDeadline(ctx, r.Until)
+		defer cancel()
+	}
+	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", r.Dir}, args...)...)
+	if !r.Until.IsZero() {
+		// Asked first, so git takes its lock files away; Windows knows only the kill.
+		cmd.Cancel = func() error {
+			if cmd.Process.Signal(os.Interrupt) == nil {
+				return nil
+			}
+			return cmd.Process.Kill()
+		}
+		cmd.WaitDelay = 2 * time.Second
+	}
 	name, email := r.author()
 	cmd.Env = append(cmd.Environ(),
 		"GIT_AUTHOR_NAME="+name, "GIT_AUTHOR_EMAIL="+email,
@@ -258,6 +300,12 @@ func (r *Repo) run(stdin string, args ...string) (string, string, error) {
 	var out, errb bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errb
 	err := cmd.Run()
+	if errors.Is(err, exec.ErrWaitDelay) {
+		err = nil // git was through; something it left running, an ssh master, holds its output
+	}
+	if err != nil && ctx.Err() != nil {
+		return "", "timed out: the remote did not answer in time", err
+	}
 	return out.String(), errb.String(), err
 }
 

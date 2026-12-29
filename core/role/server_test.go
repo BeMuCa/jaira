@@ -1109,7 +1109,7 @@ func TestServerWatchBringsTheBranchHereForAccepting(t *testing.T) {
 	jaira(r.here, "init")
 	var made struct{ Handle string }
 	out := jaira(r.here, "create", "x", "--goal", "g", "--context", "c", "--dod", "d", "--assignee", "t", "--json")
-	if err := json.Unmarshal([]byte(out[strings.Index(out, "{"):]), &made); err != nil || made.Handle == "" {
+	if err := json.Unmarshal([]byte(out[strings.Index(out, "{\n"):]), &made); err != nil || made.Handle == "" {
 		t.Fatalf("create: %v %s", err, out)
 	}
 	id := made.Handle
@@ -1309,7 +1309,7 @@ func newSharedRig(t *testing.T) *sharedRig {
 	r.git(t, r.there, "pull", "-q", "origin", "master")
 	out := s.jaira(t, r.here, "create", "x", "--goal", "g", "--context", "c", "--dod", "d", "--assignee", "Someone Ä", "--json")
 	var made struct{ Handle string }
-	if err := json.Unmarshal([]byte(out[strings.Index(out, "{"):]), &made); err != nil || made.Handle == "" {
+	if err := json.Unmarshal([]byte(out[strings.Index(out, "{\n"):]), &made); err != nil || made.Handle == "" {
 		t.Fatalf("create: %v %s", err, out)
 	}
 	s.id, s.slug = made.Handle, strings.ToLower(made.Handle)
