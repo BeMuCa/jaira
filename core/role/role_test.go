@@ -726,9 +726,8 @@ func TestPRFilesTheTicketsAwayBeforeThePush(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := string(body)
-	pull := strings.Index(text, "jaira pull <ID>\njaira logbook <ID>")
-	if pull < 0 {
-		t.Error("jaira-role-pr must run jaira pull <ID> right before jaira logbook <ID>: a file older than the ref is refused")
+	if !strings.Contains(text, "jaira fetch\njaira logbook <ID>") || strings.Contains(text, "jaira pull <ID>") {
+		t.Error("jaira-role-pr must run jaira fetch right before jaira logbook <ID>, and no jaira pull: the logbook writes the file from the ref (CFN1YW), and the last move may be from another machine")
 	}
 	file := strings.Index(text, "jaira logbook <ID>")
 	commit := strings.Index(text, `chore(<ID>): file the ticket away`)
@@ -736,8 +735,10 @@ func TestPRFilesTheTicketsAwayBeforeThePush(t *testing.T) {
 	if file < 0 || commit < 0 || push < 0 || file > push || commit > push {
 		t.Errorf("jaira-role-pr must run jaira logbook <ID> and commit chore(<ID>): file the ticket away before ## Push the branch (at %d, %d, %d)", file, commit, push)
 	}
-	if strings.Contains(text, "Push what is committed and leave that file alone") || !strings.Contains(text, "Leave that file alone here: **File the finished tickets away**") {
-		t.Error("jaira-role-pr's 'Before you push anything' must point at the logbook step instead of leaving the ticket file alone without exception")
+	_, before, _ := strings.Cut(text, "## Before you push anything")
+	before, _, _ = strings.Cut(before, "\n## ")
+	if strings.Contains(text, "leave that file alone") || !strings.Contains(strings.Join(strings.Fields(before), " "), "**File the finished tickets away** below commits the final state") {
+		t.Error("jaira-role-pr's 'Before you push anything' must point at the logbook step for the ticket's final state")
 	}
 	if strings.Contains(text, "git add .jaira/") || !strings.Contains(text, `git add -A -- ':(glob).jaira/**/*<ID>-*.md'`) {
 		t.Error("jaira-role-pr must stage the filed ticket by its own path, never .jaira/ whole")

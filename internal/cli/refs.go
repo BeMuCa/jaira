@@ -161,8 +161,14 @@ func sendFile(y *refsync.Syncer, t *ticket.Ticket) error {
 		return errors.New("the write waits to be sent")
 	}
 	// Another flush of this board may have taken it along: two tickets created at
-	// once, and the first to send sends both.
-	if y.Repo.Had(t.ID, bytes.ReplaceAll(t.Doc().Bytes(), []byte("\r\n"), []byte("\n"))) {
+	// once, and the first to send sends both. Whether that one lost is asked first:
+	// a write that takes the one before it back within a second is, byte for byte,
+	// a state the ref has had.
+	content := bytes.ReplaceAll(t.Doc().Bytes(), []byte("\r\n"), []byte("\n"))
+	if y.Box.Lost(t.ID, outbox.OpWrite, content) {
+		return fmt.Errorf("the write is %s: %w", outbox.Rejected, gitref.ErrRaceLost)
+	}
+	if y.Repo.Had(t.ID, content) {
 		return nil
 	}
 	if y.Box.Refused(t.ID) != "" {
