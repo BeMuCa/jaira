@@ -136,24 +136,10 @@ func startOn(cmd *cobra.Command, t *ticket.Ticket, on string) error {
 			return fail(ExitValidation, "not_sent", "the file of %s here is not what is on its ref, which is what the worker there would read. Run 'jaira fetch', look at the ticket and start it again", handle)
 		}
 	}
-	err = withScripts(func(dir worker.Scripts) error {
-		had, err := findWorkers(cmd.Context(), dir, handle, carriers...)
-		if err == nil && slices.ContainsFunc(had, found.runs) {
-			return fail(ExitValidation, "already_running", "%s has a worker on this computer: 'jaira worker stop %s' first", handle, handle)
-		}
+	if to, err := findPeer(refs.Remote(), on); err != nil {
 		return err
-	})
-	if err != nil {
+	} else if err := noSecond(cmd.Context(), t.ID, to); err != nil {
 		return err
-	}
-	if node, peers := myComputers(); node != nil {
-		p, err := workedElsewhere(node, peers, t.ID)
-		if err != nil {
-			return err
-		}
-		if to, terr := findPeer(node, on); terr == nil && p != nil && p.ID != to.ID && runsOn(node, *p, handle) {
-			return fail(ExitValidation, "runs_elsewhere", "%s has a worker on %s: 'jaira worker stop %s --on %s' first", handle, p.Called(), handle, p.Called())
-		}
 	}
 	branch := workerBranch(t.ID)
 	tip, err := refs.Repo.RemoteBranch(codeRemote(), branch)
@@ -181,7 +167,7 @@ func statusOn(cmd *cobra.Command, on string) error {
 	if err != nil {
 		return err
 	}
-	e, err := awaitReply(cmd.Context(), refs.Remote(), id, 2*time.Minute)
+	e, err := awaitReply(cmd.Context(), refs.Remote(), id, 2*time.Minute, func(remote.Kind) bool { return true })
 	switch {
 	case err != nil:
 		return err
@@ -754,7 +740,11 @@ func (remoteHost) Stop(ctx context.Context, id string) error {
 			}
 			errs = append(errs, dir.Stop(ctx, f.rec, f.tab))
 		}
-		return errors.Join(errs...)
+		if err := errors.Join(errs...); err != nil {
+			return err
+		}
+		_ = releaseWorker(ctx, id) // else the ticket names this computer until the next start
+		return nil
 	})
 }
 

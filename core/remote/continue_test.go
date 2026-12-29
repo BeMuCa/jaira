@@ -1,6 +1,7 @@
 package remote
 
 import (
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -28,6 +29,35 @@ func TestAContinueReachesTheWorkerOnce(t *testing.T) {
 	r.tick()
 	r.told()
 	r.ran("continue " + one)
+}
+
+// Its sender heard nothing and sent it once more, before this computer was back.
+func TestARepeatedContinueIsTheSameOne(t *testing.T) {
+	r := newRig(t)
+	r.host.stand = back
+	r.send(r.laptop, goOn(one))
+	r.send(r.laptop, goOn(one))
+	r.tick()
+	r.told(Taken, Continued, Continued)
+	r.ran("continue " + one)
+	// Moved since: that is for another give-back.
+	r.host.claimed[one] = State{Blob: strings.Repeat("d", 40), Stand: "00000000000000bb"}
+	r.send(r.laptop, goOn(one))
+	r.tick()
+	r.told(Changed)
+}
+
+// The ticket is this computer's from Taken on, so its standstill is told as well.
+func TestAContinueThatFailedIsWatched(t *testing.T) {
+	r := newRig(t)
+	r.host.stand, r.host.fail = back, errors.New("it waits at a dialog")
+	r.host.looks[one] = Look{Lane: "in-progress", Agentic: true}
+	r.send(r.laptop, goOn(one))
+	r.tick()
+	r.told(Taken, Refused)
+	r.now = r.now.Add(StillAfter)
+	r.tick()
+	r.told(Still)
 }
 
 func TestAContinueIsForTheTicketAsItWasGivenBack(t *testing.T) {

@@ -154,7 +154,7 @@ func claimForStart(id string) error {
 	if err != nil {
 		return err
 	}
-	if p != nil {
+	if p != nil && !hasLeft(node, *p, id) {
 		return fail(ExitValidation, "runs_elsewhere", "%s is worked on another computer of yours, %s: 'jaira worker continue %s' has it go on there, 'jaira worker continue %s --here' takes it over", handle, p.Called(), handle, handle)
 	}
 	_, blob, err := ticketOnRef(id)
@@ -170,6 +170,72 @@ func claimForStart(id string) error {
 		return err
 	}
 	return bringUp(id)
+}
+
+// hasLeft says whether the computer the ticket names told, once a worker had time to
+// come up there, that it runs none of it: that one ended, or never started.
+func hasLeft(node *remote.Node, p remote.Peer, id string) bool {
+	t, _, err := ticketOnRef(id)
+	if err != nil || t == nil {
+		return false
+	}
+	_, since := workerOn(t)
+	all, err := node.Computers()
+	i := slices.IndexFunc(all, func(c remote.Computer) bool { return c.ID == p.ID })
+	return err == nil && i >= 0 && toldItLeft(all[i], ticket.Handle(id), since)
+}
+
+func toldItLeft(c remote.Computer, handle string, since time.Time) bool {
+	return c.Problem == "" && c.Listed.After(since.Add(5*time.Minute)) && !listsCarrier(c, handle)
+}
+
+// releaseWorker takes this computer off the ticket, once no worker of it runs here any
+// more: another one may start it then. A ticket that names another one stays as it is.
+func releaseWorker(ctx context.Context, id string) error {
+	node, peers := myComputers()
+	if node == nil {
+		return nil
+	}
+	if running, err := runsHere(ctx, ticket.Handle(id)); err != nil || running {
+		return err
+	}
+	flushRefs()
+	if err := refs.Repo.Fetch(); err != nil {
+		return err
+	}
+	t, blob, err := ticketOnRef(id)
+	if err != nil || t == nil {
+		return err
+	}
+	if on, _ := workerOn(t); on != peers[0].ID {
+		return nil
+	}
+	if _, err := refs.RewriteAt(id, blob, func(t *ticket.Ticket) error { return t.Doc().Remove(ticket.FieldWorkerOn) }); err != nil {
+		return err
+	}
+	return bringUp(id)
+}
+
+// noSecond refuses to have the computer to work a ticket while a worker of it runs on
+// this one, or on a third.
+func noSecond(ctx context.Context, id string, to remote.Peer) error {
+	handle := ticket.Handle(id)
+	running, err := runsHere(ctx, handle)
+	if err != nil {
+		return err
+	}
+	if running {
+		return fail(ExitValidation, "already_running", "%s has a worker on this computer: 'jaira worker stop %s' first", handle, handle)
+	}
+	node, peers := myComputers()
+	p, err := workedElsewhere(node, peers, id)
+	if err != nil {
+		return err
+	}
+	if p != nil && p.ID != to.ID && runsOn(node, *p, handle) {
+		return fail(ExitValidation, "runs_elsewhere", "%s has a worker on %s: 'jaira worker stop %s --on %s' first", handle, p.Called(), handle, p.Called())
+	}
+	return nil
 }
 
 // bringUp takes what was written on the ref into the file here, where there is one: a
@@ -209,7 +275,7 @@ func continueWorker(ctx context.Context, id string, o continueOpts, say io.Write
 	out := continued{Ticket: ticket.Handle(id)}
 	flushRefs() // the other computer reads the ticket off the remote
 	node, peers := myComputers()
-	var to *remote.Peer
+	var to, before *remote.Peer // before: the one it leaves, with --on
 	switch {
 	case o.on != "":
 		n, err := remoteNode()
@@ -218,6 +284,15 @@ func continueWorker(ctx context.Context, id string, o continueOpts, say io.Write
 		}
 		p, err := findPeer(n, o.on)
 		if err != nil {
+			return out, err
+		}
+		if err := refs.Repo.Fetch(); err != nil {
+			return out, fail(ExitError, "offline", "%v - nothing was sent", err)
+		}
+		if err := noSecond(ctx, id, p); err != nil {
+			return out, err
+		}
+		if before, err = workedElsewhere(n, peers, id); err != nil {
 			return out, err
 		}
 		node, to = n, &p
@@ -240,7 +315,11 @@ func continueWorker(ctx context.Context, id string, o continueOpts, say io.Write
 		return out, err
 	}
 	if to != nil && !o.here {
-		return askToContinue(ctx, node, *to, id, out, say)
+		out, err := askToContinue(ctx, node, *to, id, out, say)
+		if err == nil && out.Went == "there" && before != nil && before.ID != to.ID {
+			stopThere(node, *before, id, say) // it told of none, and may be silent since
+		}
+		return out, err
 	}
 	if o.elsewhere {
 		out.Went = "here"
@@ -263,15 +342,20 @@ func continueWorker(ctx context.Context, id string, o continueOpts, say io.Write
 			}
 		}
 		if to != nil {
-			// Its worker, and a continue that waits there, go as soon as it hears of it.
-			if _, err := node.Send(*to, remote.Command{Op: remote.Stop, Ticket: id}); err != nil {
-				fmt.Fprintf(say, "jaira: %s could not be told to stop its worker of %s: %v\n", to.Called(), out.Ticket, err)
-			}
+			stopThere(node, *to, id, say)
 		}
 	}
 	var err error
 	out.Went, out.Text, err = continueHere(ctx, id, nil, o.parent, say)
 	return out, err
+}
+
+// stopThere tells a computer that lost the ticket to stop its worker. That one, and a
+// continue that waits there, go as soon as it hears of it.
+func stopThere(node *remote.Node, p remote.Peer, id string, say io.Writer) {
+	if _, err := node.Send(p, remote.Command{Op: remote.Stop, Ticket: id}); err != nil {
+		fmt.Fprintf(say, "jaira: %s could not be told to stop its worker of %s: %v\n", p.Called(), ticket.Handle(id), err)
+	}
 }
 
 // withAnAgent refuses a ticket no worker may go on with: one that is with a person, or
@@ -335,7 +419,8 @@ func askToContinue(ctx context.Context, node *remote.Node, to remote.Peer, id st
 		return out, fail(ExitError, "error", "%v - %s was not told", err, out.On)
 	}
 	fmt.Fprintf(say, "jaira: asked %s to go on with %s, waiting up to %d seconds for its answer\n", out.On, out.Ticket, int(continueWait.Seconds()))
-	e, err := awaitReply(ctx, node, sent, continueWait)
+	// Taken says that somebody is there; whether the worker goes on comes after it.
+	e, err := awaitReply(ctx, node, sent, continueWait, func(k remote.Kind) bool { return k != remote.Taken })
 	here := fmt.Sprintf("'jaira worker continue %s --here' goes on on this computer instead, %s", out.Ticket, branchThere(id))
 	switch {
 	case err != nil:
@@ -344,10 +429,15 @@ func askToContinue(ctx context.Context, node *remote.Node, to remote.Peer, id st
 		out.Went = "silent"
 		out.Text = fmt.Sprintf("%s does not answer: it is off, or 'jaira worker listen' does not run there. It goes on with %s by itself if it is back within the hour. %s", out.On, out.Ticket, here)
 		return out, nil
-	case e.Event.Kind != remote.Taken:
+	case e.Event.Kind == remote.Continued:
+		out.Text = "its worker goes on on " + out.On
+	case e.Event.Kind == remote.Taken, e.Event.Kind == remote.Waiting:
+		out.Text = out.On + " has taken it: " + e.Event.String() + ". What becomes of it comes into 'jaira inbox'"
+	default:
+		_ = bringUp(id) // it may have taken the ticket before it failed
 		return out, fail(ExitValidation, "refused", "%s: %s. %s", out.On, e.Event, here)
 	}
-	out.Went, out.Text = "there", "its worker goes on on "+out.On
+	out.Went = "there"
 	return out, bringUp(id)
 }
 
@@ -360,9 +450,9 @@ func branchThere(id string) string {
 	return "with " + branch + " as it was pushed last"
 }
 
-// awaitReply waits for what the other computer answers to the command with this ID, nil
-// when nothing came in time.
-func awaitReply(ctx context.Context, node *remote.Node, id string, within time.Duration) (*remote.Got, error) {
+// awaitReply waits for what the other computer answers to the command with this ID, up
+// to the first answer that is the last one, and returns the newest that came in time.
+func awaitReply(ctx context.Context, node *remote.Node, id string, within time.Duration, isLast func(remote.Kind) bool) (got *remote.Got, err error) {
 	for deadline := time.Now().Add(within); time.Now().Before(deadline); {
 		select {
 		case <-ctx.Done():
@@ -376,11 +466,20 @@ func awaitReply(ctx context.Context, node *remote.Node, id string, within time.D
 		if err != nil {
 			return nil, err
 		}
-		if i := slices.IndexFunc(in.Events, func(e remote.Got) bool { return e.Event.For == id }); i >= 0 {
-			return &in.Events[i], inbox.Ack(node.Box.Dir, "worker:"+in.Events[i].ID)
+		for i, e := range in.Events {
+			if e.Event.For != id {
+				continue
+			}
+			got = &in.Events[i]
+			if err := inbox.Ack(node.Box.Dir, "worker:"+e.ID); err != nil {
+				return nil, err
+			}
+			if isLast(e.Event.Kind) {
+				return got, nil
+			}
 		}
 	}
-	return nil, nil
+	return got, nil
 }
 
 // continueHere has the ticket's worker on this computer go on: the one that runs, while
@@ -409,6 +508,40 @@ func continueHere(ctx context.Context, id string, tip *string, parent string, sa
 		if err := inWorktree(ctx, *last, "pull", id); err != nil {
 			return "", "", err
 		}
+	}
+	// prepare is all a new worker needs. It runs before the old one is ended, so that a
+	// remote that is away or a branch that does not fit leaves that one as it is.
+	var t *ticket.Ticket
+	branch := workerBranch(id)
+	prepare := func() error {
+		s, err := openStore()
+		if err != nil {
+			return err
+		}
+		if why := lowDisk(); why != "" {
+			return fmt.Errorf("%w: %s", remote.ErrFull, why)
+		}
+		if last != nil {
+			if b, err := exec.CommandContext(ctx, "git", "-C", last.Worktree, "symbolic-ref", "--short", "-q", "HEAD").Output(); err == nil {
+				branch = strings.TrimSpace(string(b))
+			}
+		}
+		if refs.Usable() == nil {
+			if tip == nil || branch != workerBranch(id) {
+				at, err := refs.Repo.RemoteBranch(codeRemote(), branch)
+				if err != nil {
+					return err
+				}
+				tip = &at
+			}
+			if err := takeBranch(branch, *tip); err != nil {
+				return err
+			}
+		} else if refs.Repo.Rev("refs/heads/"+branch) == "" {
+			branch = "" // no remote to take it from: spawn.sh makes it
+		}
+		t, err = s.Load(id)
+		return err
 	}
 	same := false
 	err = withScripts(func(dir worker.Scripts) error {
@@ -439,6 +572,11 @@ func continueHere(ctx context.Context, id string, tip *string, parent string, sa
 				same, how = true, "the worker that carried it, "+f.rec.Pane
 				return nil
 			}
+			if t == nil {
+				if err := prepare(); err != nil {
+					return err
+				}
+			}
 			if err := dir.Stop(ctx, f.rec, f.tab); err != nil {
 				return fmt.Errorf("its old worker %s could not be ended, so no new one was started: %w", f.rec.Pane, err)
 			}
@@ -451,43 +589,38 @@ func continueHere(ctx context.Context, id string, tip *string, parent string, sa
 	if same {
 		return "same", how, nil
 	}
-	s, err := openStore()
-	if err != nil {
-		return "", "", err
-	}
-	t, err := s.Load(id)
-	if err != nil {
-		return "", "", err
-	}
-	if why := lowDisk(); why != "" {
-		return "", "", fmt.Errorf("%w: %s", remote.ErrFull, why)
-	}
-	branch := workerBranch(id)
-	if last != nil {
-		if b, err := exec.CommandContext(ctx, "git", "-C", last.Worktree, "symbolic-ref", "--short", "-q", "HEAD").Output(); err == nil {
-			branch = strings.TrimSpace(string(b))
-		}
-	}
-	if refs.Usable() == nil {
-		if tip == nil || branch != workerBranch(id) {
-			at, err := refs.Repo.RemoteBranch(codeRemote(), branch)
-			if err != nil {
-				return "", "", err
-			}
-			tip = &at
-		}
-		if err := takeBranch(branch, *tip); err != nil {
+	if t == nil {
+		if err := prepare(); err != nil {
 			return "", "", err
 		}
-	} else if refs.Repo.Rev("refs/heads/"+branch) == "" {
-		branch = "" // no remote to take it from: spawn.sh makes it
 	}
 	if parent == "ticket" {
 		how, err = spawnRemote(ctx, t, branch)
 		return "new", how, err
 	}
+	if parent == "" {
+		parent = notedParent(t)
+	}
 	rec, err := startWorker(ctx, t, startOpts{starter: cmp.Or(os.Getenv("JAIRA_STARTER"), "auto"), lane: "worker", branch: branch, parent: parent, claimed: true}, say, carriers...)
 	return "new", rec.Starter() + " " + rec.Pane, err
+}
+
+// notedParent is the session the ticket's worker reported to so far, "" when that one is
+// gone. Whoever gives a ticket back may be a session that ends right after it.
+func notedParent(t *ticket.Ticket) string {
+	parent := ""
+	for _, n := range ticket.Notes(t.Body) {
+		if rest, ok := strings.CutPrefix(strings.TrimSpace(n.Text), "parent session:"); ok {
+			if f := strings.Fields(strings.ReplaceAll(rest, "`", "")); len(f) > 0 {
+				parent = f[0]
+			}
+		}
+	}
+	sock, ok := strings.CutPrefix(parent, "uds:")
+	if _, err := os.Stat(sock); !ok || err != nil {
+		return ""
+	}
+	return parent
 }
 
 // continueOverSSH hands a ticket that 'spawn.sh --on' started on another machine to the

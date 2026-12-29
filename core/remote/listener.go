@@ -1,6 +1,7 @@
 package remote
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"errors"
@@ -123,6 +124,15 @@ type outgoing struct {
 	Event Event  `json:"event"`
 }
 
+// claim is the StandID a Continue was for, and the one the ticket has since. The same
+// command sent once more, before its sender saw that, is for the first.
+type claim struct {
+	Was string `json:"was"`
+	Is  string `json:"is"`
+	// Where is the worker that went on for it, "" while none has.
+	Where string `json:"where,omitempty"`
+}
+
 type listenState struct {
 	// Clone is the Box.Dir of the clone it is about: its workers are there.
 	Clone  string            `json:"clone"`
@@ -131,6 +141,8 @@ type listenState struct {
 	Out    []outgoing        `json:"out"`
 	// Shown is what each computer was told last about all workers here.
 	Shown map[string]shown `json:"shown,omitempty"`
+	// Claims is, by ticket, the last Continue that made it this computer's.
+	Claims map[string]claim `json:"claims,omitempty"`
 }
 
 // Listener carries out what allowed computers ask of this one. One at a time runs in a
@@ -465,6 +477,16 @@ func (l *Listener) do(ctx context.Context, j job) error {
 		if err != nil {
 			return err
 		}
+		if c := l.st.Claims[id]; j.Cmd.Op == Continue && !j.Claimed && c.Is == at.Stand && c.Was == j.Cmd.Stand {
+			if c.Where != "" {
+				l.reply(j, Continued, c.Where)
+				return nil
+			}
+			if err := l.claimed(j, at); err != nil {
+				return err
+			}
+			j.Cmd.Stand, j.Claimed = at.Stand, true
+		}
 		what := differs(j.Cmd, at)
 		if what == "" && !j.Claimed {
 			switch at, err = l.Host.Claim(ctx, id, at.Blob); {
@@ -487,10 +509,18 @@ func (l *Listener) do(ctx context.Context, j job) error {
 			carry, told = l.Host.Continue, Continued
 		}
 		where, err := carry(ctx, id, at.Tip)
+		// The ticket is this computer's after a Continue that failed as well, with the
+		// worker it could not reach: how that stands is news too.
+		if err == nil || j.Cmd.Op == Continue && ctx.Err() == nil && !errors.Is(err, ErrFull) && !errors.Is(err, gitref.ErrOffline) {
+			l.follow(j)
+		}
 		if err != nil {
 			return err
 		}
-		l.follow(j)
+		if c, ok := l.st.Claims[id]; ok && j.Cmd.Op == Continue {
+			c.Where = cmp.Or(where, "its worker")
+			l.st.Claims[id] = c
+		}
 		l.reply(j, told, where)
 	case Stop:
 		waited := l.withdraw(j)
@@ -560,6 +590,10 @@ func (l *Listener) claimed(j job, at State) error {
 		l.st.Jobs[i].Cmd.Blob = at.Blob
 		return l.save()
 	}
+	if l.st.Claims == nil {
+		l.st.Claims = map[string]claim{}
+	}
+	l.st.Claims[j.Cmd.Ticket] = claim{Was: j.Cmd.Stand, Is: at.Stand}
 	l.st.Jobs[i].Cmd.Stand = at.Stand
 	l.reply(j, Taken, "")
 	if err := l.save(); err != nil {

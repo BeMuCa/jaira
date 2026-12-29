@@ -347,6 +347,36 @@ func TestAGiveBackOnAnotherComputer(t *testing.T) {
 			if got := running(); !slices.Equal(got, []string{last}) {
 				t.Errorf("running %v, want only the laptop's, %s", got, last)
 			}
+
+			// No second one there while this one runs.
+			if _, errOut, code := laptop.run("worker", "continue", laptop.handle, on); code != 3 || !strings.Contains(errOut, "has a worker on this computer") {
+				t.Errorf("continue --on: exit %d\n%s", code, errOut)
+			}
+
+			// A new one cannot start on a branch that went two ways: the old one stays.
+			branch := "feat/" + strings.ToLower(laptop.handle)
+			git := func(args ...string) string {
+				t.Helper()
+				b, err := exec.Command("git", append([]string{"-C", laptop.repo}, args...)...).CombinedOutput()
+				if err != nil {
+					t.Fatalf("git %v: %v\n%s", args, err, b)
+				}
+				return strings.TrimSpace(string(b))
+			}
+			git("-C", filepath.Join(filepath.Dir(laptop.repo), ".worktrees", "shop-"+strings.ToLower(laptop.handle)), "commit", "-q", "--allow-empty", "-m", "here")
+			git("push", "-q", "-f", "origin", git("commit-tree", "origin/master^{tree}", "-p", "origin/master", "-m", "there")+":refs/heads/"+branch)
+			laptop.env = append(laptop.env, "JAIRA_CACHE_WINDOW=0")
+			server.set(t, last+"/state", "idle")
+			if _, errOut, code := laptop.run("worker", "continue", laptop.handle); code == 0 || !strings.Contains(errOut, "different commits") {
+				t.Errorf("continue on a branch that went two ways: exit %d\n%s", code, errOut)
+			}
+			if got := running(); !slices.Equal(got, []string{last}) {
+				t.Errorf("running %v, want still %s", got, last)
+			}
+
+			// Stopped by hand, it is nobody's.
+			laptop.must(t, "worker", "stop", laptop.handle)
+			server.must(t, "worker", "claim", server.handle)
 		})
 	}
 }

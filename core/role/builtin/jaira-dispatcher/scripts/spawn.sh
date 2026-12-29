@@ -387,17 +387,6 @@ if [ -n "$want_branch" ] && [ "$wt" != "$root" ] && [ -d "$wt" ]; then
   fi
 fi
 
-# A ticket another computer of the person works gets no second worker here, and
-# this one is written down for theirs. Before anything is made. 'jaira worker'
-# did it already; a jaira that does not know the question (exit 2) asks nothing.
-case "$lane" in worker|dispatch)
-  if [ -z "$force" ] && [ -z "${JAIRA_SPAWN_FROM_BINARY:-}" ]; then
-    rc=0
-    said="$(jaira -C "$root" worker claim "$ticket" 2>&1 >/dev/null </dev/null)" || rc=$?
-    if [ "$rc" = 3 ]; then echo "$said" >&2; exit 1; fi
-  fi ;;
-esac
-
 # A place among the workers of this machine, where the person set a limit
 # (usage above). Before anything is made. A jaira from before the setting
 # answers nothing, which is no limit.
@@ -565,6 +554,18 @@ take_place() {
   exec 7>&-
 }
 case "$lane" in explain|discuss|pr) ;; *) take_place ;; esac
+
+# A ticket another computer of the person works gets no second worker here, and
+# this one is written down for theirs. After the place, so that none is written
+# down that found no room. 'jaira worker' did it already; a jaira that does not
+# know the question (exit 2) asks nothing.
+case "$lane" in worker|dispatch)
+  if [ -z "$force" ] && [ -z "${JAIRA_SPAWN_FROM_BINARY:-}" ]; then
+    rc=0
+    said="$(jaira -C "$root" worker claim "$ticket" 2>&1 >/dev/null </dev/null)" || rc=$?
+    if [ "$rc" = 3 ]; then echo "$said" >&2; exit 1; fi
+  fi ;;
+esac
 
 # Agents put probe repositories and test builds where Claude Code keeps its
 # session folders, /tmp unless CLAUDE_CODE_TMPDIR names another place; on many

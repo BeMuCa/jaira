@@ -2,11 +2,14 @@ package cli
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/BeMuCa/jaira/core/remote"
+	"github.com/BeMuCa/jaira/core/ticket"
 )
 
 // workedOn puts a new ticket of the laptop's into in-progress, as worked on the
@@ -125,6 +128,49 @@ func TestATicketWithAPersonGetsNoWorker(t *testing.T) {
 		}
 		if _, err := runAndSend(t, laptop, "worker", "continue", id); err == nil || !strings.Contains(err.Error(), "no worker goes on") {
 			t.Errorf("in %s: %v", to[0], err)
+		}
+	}
+}
+
+// A computer that listed its workers well after it was written onto the ticket, and none
+// of the ticket among them, keeps nobody else from starting one.
+func TestATicketWhoseWorkerEndedIsFree(t *testing.T) {
+	since := time.Date(2026, 12, 29, 3, 0, 0, 0, time.UTC)
+	of := func(state string) []remote.Worker {
+		return []remote.Worker{{Ticket: "ABC123", Role: "worker", State: state}}
+	}
+	for name, c := range map[string]struct {
+		told remote.Computer
+		want bool
+	}{
+		"none any more":    {remote.Computer{Listed: since.Add(time.Hour)}, true},
+		"its claude ended": {remote.Computer{Listed: since.Add(time.Hour), Workers: of("gone")}, true},
+		"still there":      {remote.Computer{Listed: since.Add(time.Hour), Workers: of("idle")}, false},
+		"told before":      {remote.Computer{Listed: since.Add(-time.Hour)}, false},
+		"may be starting":  {remote.Computer{Listed: since.Add(time.Minute)}, false},
+		"never told":       {remote.Computer{}, false},
+		"not all listed":   {remote.Computer{Listed: since.Add(time.Hour), Problem: "3 more workers run there"}, false},
+	} {
+		if got := toldItLeft(c.told, "ABC123", since); got != c.want {
+			t.Errorf("%s: %v", name, got)
+		}
+	}
+}
+
+func TestNotedParent(t *testing.T) {
+	sock := filepath.Join(t.TempDir(), "1.sock")
+	if err := os.WriteFile(sock, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	note := func(text string) string { return "- **2026-12-29 03:00 · t** — " + text + "\n" }
+	for body, want := range map[string]string{
+		note("parent session: uds:/gone") + note("parent session: `uds:"+sock+"`"): "uds:" + sock,
+		note("parent session: uds:"+sock) + note("parent session: uds:/gone"):      "",
+		note("parent session: ticket"):                                             "",
+		note("something else"):                                                     "",
+	} {
+		if got := notedParent(&ticket.Ticket{Body: "## Progress\n\n" + body}); got != want {
+			t.Errorf("%q: got %q", body, got)
 		}
 	}
 }
