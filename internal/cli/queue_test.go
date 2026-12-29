@@ -30,6 +30,27 @@ func TestQueueHelperCommand(t *testing.T) {
 		fmt.Fprintf(os.Stdout, "out %s\n", in)
 		fmt.Fprint(os.Stderr, "err\n")
 		os.Exit(7)
+	case "count", "countred", "dirty", "dirtyred", "stopsitself", "stopsatonce": // leave a line; dirty also a file in the repository
+		f, _ := os.OpenFile(arg, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+		fmt.Fprintln(f, what)
+		f.Close()
+		if strings.HasPrefix(what, "dirty") {
+			_ = os.WriteFile("left.txt", nil, 0o644)
+		}
+		if strings.HasPrefix(what, "stops") { // stops the run it is in, and says all went well
+			sigs := make(chan os.Signal, 1)
+			signal.Notify(sigs, syscall.SIGTERM)
+			pid, _ := strconv.Atoi(os.Getenv(queueEnv))
+			run, _ := os.FindProcess(pid)
+			_ = run.Signal(syscall.SIGTERM)
+			if what == "stopsitself" {
+				<-sigs
+			}
+		}
+		if strings.HasSuffix(what, "red") {
+			os.Exit(3)
+		}
+		os.Exit(0)
 	case "hold": // until the file is there
 		for i := 0; i < 1200; i++ {
 			if _, err := os.Stat(arg); err == nil {
@@ -141,7 +162,7 @@ type queueRig struct {
 
 func newQueueRig(t *testing.T) *queueRig {
 	t.Helper()
-	r := &queueRig{bin: filepath.Join(t.TempDir(), "jaira"), home: t.TempDir()}
+	r := &queueRig{bin: filepath.Join(t.TempDir(), "jaira")}
 	if runtime.GOOS == "windows" {
 		r.bin += ".exe"
 	}
@@ -155,7 +176,27 @@ func newQueueRig(t *testing.T) *queueRig {
 			t.Fatalf("%v\n%s", err, out)
 		}
 	}
+	r.ownLine(t)
 	return r
+}
+
+// ownLine gives r a line of its own that t removes only once it is empty: a
+// stopped run writes there after its command is gone, what it took and its own
+// way out, and leaves the line last of all.
+func (r *queueRig) ownLine(t *testing.T) {
+	t.Helper()
+	home := t.TempDir()
+	r.home = home
+	t.Cleanup(func() {
+		in := queueRig{bin: r.bin, home: home, repos: r.repos}
+		for i := 0; i < 600; i++ {
+			if s := in.state(t); len(s.Running)+len(s.Waiting) == 0 {
+				return
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+		t.Errorf("still in the line 30 s after the end: %+v", in.state(t))
+	})
 }
 
 // run is 'jaira queue run --as suite' of the helper command, in repository repo.
@@ -441,7 +482,7 @@ func TestQueueStoppedRunLeavesNothingRunning(t *testing.T) {
 		t.Run(fmt.Sprintf("%s %s terminal=%v leader=%v", s.how, s.tree, s.terminal, s.leader), func(t *testing.T) {
 			t.Parallel()
 			r := *built
-			r.home = t.TempDir() // a line of its own
+			r.ownLine(t)
 			beat := filepath.Join(t.TempDir(), "beat")
 			read := func() string { b, _ := os.ReadFile(beat); return string(b) }
 			c := r.run(0, s.tree+"="+beat)
@@ -528,7 +569,7 @@ bash -c 'trap "echo second >\"$0\"; exit" TERM; echo >"$0.two"; while :; do slee
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			r := *built
-			r.home = t.TempDir()
+			r.ownLine(t)
 			file := filepath.Join(t.TempDir(), "file")
 			script := c.script
 			if strings.HasPrefix(name, "cleans up for 3 s, SIGINT") {
