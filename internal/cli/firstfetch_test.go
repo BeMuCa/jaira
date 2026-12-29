@@ -129,6 +129,36 @@ func TestAnOldMilestoneFileHidesNoneFromTheRefs(t *testing.T) {
 	}
 }
 
+// The people list comes with the first fetch: a first command that writes does
+// it under the name the list has for this person, not under git's.
+func TestTheFirstWriteInAFreshCloneUsesTheListedName(t *testing.T) {
+	t.Setenv("JAIRA_USER", "")
+	ada := cloneWithRemotes(t, "")
+	ticketIn(t, ada, "first")
+	mustCLI(t, ada, "people", "alias", "Grace Hopper", "grace")
+	bare := strings.TrimSpace(gitOut(t, ada, "remote", "get-url", "origin"))
+	clone := emptyClone(t, bare, filepath.Join(filepath.Dir(ada), "grace"))
+	if out, err := runAndSend(t, clone, "create", "hers"); err != nil {
+		t.Fatalf("create: %v\n%s", err, out)
+	}
+	rows, _ := jsonCLI(t, clone, "list")["tickets"].([]any)
+	for _, r := range rows {
+		row := r.(map[string]any)
+		if row["title"] != "hers" {
+			continue
+		}
+		ref := gitref.Prefix + row["id"].(string)
+		if raw := gitOut(t, clone, "grep", "-h", "^creator:", ref); !strings.Contains(raw, "Grace Hopper") {
+			t.Errorf("written as %s", raw)
+		}
+		if who := gitOut(t, clone, "log", "-1", "--format=%an", ref); strings.TrimSpace(who) != "Grace Hopper" {
+			t.Errorf("the ref is committed by %s", who)
+		}
+		return
+	}
+	t.Errorf("the new ticket is not listed: %v", rows)
+}
+
 // A remote no jaira has written to yet is asked once as well, not by every
 // command until somebody writes the first ticket.
 func TestARemoteWithoutTicketsIsAskedOnce(t *testing.T) {

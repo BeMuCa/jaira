@@ -26,26 +26,49 @@ commits:
   - dab7bcedc29cb4d53a6a1c971fe463ed26f93421
   - d2eb793fee1fe28f51e71710fa72a1548a567da2
   - 80e2a892c64032bfe438375884c15bdfb2829bcf
+  - 8d91ed97e6dfa8023904c55c54d777ee1400afdc
 created-at: 2026-12-29T10:12:36Z
-updated-at: 2026-12-29T16:57:15Z
+updated-at: 2026-12-29T17:56:37Z
 updated-by: Sascha
 assignee: Sascha
 assigned-by: Sascha
-claimed-by: NVV6MG-2237067
-claimed-at: 2026-12-29T13:00:59Z
+claimed-by: NVV6MG-519554
+claimed-at: 2026-12-29T17:14:42Z
 outcome-what: "The first command in a clone that has never fetched refs/jaira/* fetches them once, at most 30 s (core/refsync/first.go, called from openStore); while no fetch has worked, every command, the board and the launcher say that tickets may be missing"
 outcome-why: "a clone does not bring refs/jaira/*, so list and next showed 31 of 329 tickets without a word"
 outcome-resolves: "all five items: fresh-clone test, one stderr line, same 15 git processes and no network afterwards, board and launcher, release note"
 executed-by: opus-5-6 medium
-review-summary: "none"
-round: 10
-back-from: testing
+review-summary: "A git clone does not bring the refs the tickets travel on, so a fresh clone showed only part of the board. Now the first command that opens the board in such a clone fetches them itself, waits at most 30 seconds, and writes the milestone files that came along. A small file in the clone's .git directory remembers, per remote name, whether a fetch has ever worked, so later commands ask no network. Until one has worked, every command says in one line on stderr that tickets may be missing and that 'jaira fetch' gets them; the board and the launcher show the same. A dry run and JAIRA_NO_FETCH fetch nothing and only say it. Full review at 8d91ed97e."
+round: 11
+back-from: review
 back-by: lane
 back-count: 1
-review-gaps: "kept as it is: gitref.CommonDir beside ticket.CommonGitDir, which must go on answering \"\" with an old git because the state in ~/.jaira is keyed by it; taken out earlier: own write-and-rename, UsableBoard with its cache and lock"
-test-verdict: "pass: core/gitref, core/refsync, core/release, core/ticket, internal/wintrap, internal/tui whole on be3d41fd6 (after it only internal/cli/fetch.go changed); internal/cli whole on be3d41fd6 had one red test, corrected in 80e2a892c, there the 61 tests of the touched files are green (209.7s); core/role shipped-version check and internal/wintrap green on 80e2a892c; whole suite: not run yet, internal/cli whole not repeated on 80e2a892c (teamlead: CI on the pull request runs it)"
-hunt-verdict: "fail: reading at 80e2a892c, 1 blocker open: a fresh clone that holds a milestone file from before IDs answers its first command without the milestones that came on refs, and says nothing (internal/cli/fetch.go:54); limit of readings reached again"
+review-gaps: |-
+  note: edge: fix-now: internal/cli/root.go:339 with internal/cli/fetch.go:51 - who is acting is worked out before the first fetch and not again after it, so a first command that writes uses the old git name although the people list just fetched names the person; tried: list says "Robert: bob", first command "jaira create" in a fresh clone writes "creator: bob" and commits the ref as bob, with "jaira list" run before it writes Robert; fix: when the fetch brought something, ask coreidentity.Aliases again and set s.Actor, refs.Actor, refs.Me and refs.Repo.AuthorName, plus a test
+  note: edge: core/refsync/first.go:75 - two processes on two remotes of one clone share one mark, so a board still open on the old remote can bring back the line "tickets may be missing" although all are here, until the next fetch; fix if wanted: one mark per remote
+  note: limit: the remote name stands for the repository: after "git remote set-url" to another repository no command says that tickets may be missing until a fetch has worked
+  note: limit: in a fresh clone the first command, also one that only reads, merges a milestone file from before IDs into the ID file when the refs carry that same milestone; decided as option 1 by the teamlead, nothing is lost
+  note: elsewhere: internal/cli/fetch.go:182 with core/web/web.go:332 - a background fetch that did not reach the remote ends with exit 0, so "jaira web" shows it as a fetch that worked; there before this change
+  note: elsewhere: internal/cli/workers.go:417 - a board opened through a symlink into a subdirectory looks for its workers outside the clone; there before this change
+test-verdict: "pass: core/gitref, core/refsync, core/release, core/ticket, internal/wintrap, internal/tui whole on be3d41fd6 (after it only files of internal/cli changed); on 8d91ed97e the 62 tests of internal/cli around fetch, clone, milestones and the line, the core/role shipped-version check and internal/wintrap are green; real binary on clones of this board tried at be3d41fd6; whole suite: not run yet, internal/cli whole not repeated since be3d41fd6, where it had one red test, corrected since (teamlead: CI on the pull request runs it)"
+hunt-verdict: "pass: 9 readings, last bughunt done at 8d91ed97e with 1 change, no blocker; blockers of the earlier ones corrected and read again; 2 pre-existing filed (WNB8X9, TGS7B8); no closing hunt (teamlead: only if signoff refuses without it); no secrets hunt: the change reads from the remote only"
 question: ""
+review-verdict: "accept: all five definition-of-done items hold, tried with the built binary on fresh clones; no blocker, one small edge to close first (fix-now)"
+review-round: 10
+review-verdict-gaps: |-
+  note: edge: fix-now: internal/cli/root.go:339 with internal/cli/fetch.go:51 - who is acting is worked out before the first fetch and not again after it, so a first command that writes uses the old git name although the people list just fetched names the person; tried: list says "Robert: bob", first command "jaira create" in a fresh clone writes "creator: bob" and commits the ref as bob, with "jaira list" run before it writes Robert; fix: when the fetch brought something, ask coreidentity.Aliases again and set s.Actor, refs.Actor, refs.Me and refs.Repo.AuthorName, plus a test
+  note: edge: core/refsync/first.go:75 - two processes on two remotes of one clone share one mark, so a board still open on the old remote can bring back the line "tickets may be missing" although all are here, until the next fetch; fix if wanted: one mark per remote
+  note: limit: the remote name stands for the repository: after "git remote set-url" to another repository no command says that tickets may be missing until a fetch has worked
+  note: limit: in a fresh clone the first command, also one that only reads, merges a milestone file from before IDs into the ID file when the refs carry that same milestone; decided as option 1 by the teamlead, nothing is lost
+  note: elsewhere: internal/cli/fetch.go:182 with core/web/web.go:332 - a background fetch that did not reach the remote ends with exit 0, so "jaira web" shows it as a fetch that worked; there before this change
+  note: elsewhere: internal/cli/workers.go:417 - a board opened through a symlink into a subdirectory looks for its workers outside the clone; there before this change
+review-check: |-
+  1. cd ~/projects/.worktrees/jaira-df2and && go build -o ~/jaira-df2and ./cmd/jaira && git clone "$(git remote get-url upstream)" ~/df2and-clone && cd ~/df2and-clone && ~/jaira-df2and list - the whole board is listed, with no line that tickets may be missing
+  2. ~/jaira-df2and list - the same list again, at once
+  3. git clone "$(git remote get-url origin)" ~/df2and-off && cd ~/df2and-off && git remote set-url origin http://127.0.0.1:1/none && ~/jaira-df2and list - one line says tickets may be missing here and names jaira fetch
+  4. ~/jaira-df2and board - the same warning stands at the bottom of the board; q closes it
+  5. git remote set-url origin "$(git -C ~/df2and-clone remote get-url origin)" && ~/jaira-df2and fetch && ~/jaira-df2and list - all tickets are there and the line is gone
+  6. rm -rf ~/df2and-clone ~/df2and-off ~/jaira-df2and - the trial is cleared away
 ---
 
 # Ein frischer Klon zeigt alle Tickets oder sagt, dass welche fehlen
@@ -178,3 +201,19 @@ The answer has to be a note 'decision (teamlead 2026-12-29): hunt: ...', then cl
 The answer has to be a note 'decision (teamlead 2026-12-29): hunt: ...', then clear the question.
 - **2026-12-29 16:56 · Sascha** — decision (teamlead 2026-12-29): hunt: option 1. The first fetch writes what the refs bring and moves no old milestone file; a test with an old file beside a ref. One reading of it, then merge, fresh review. No closing hunt unless signoff refuses without it, then once.
 - **2026-12-29 16:57 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-29 16:59 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-29 17:00 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-29 17:00 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-29 17:00 · Sascha** — waiting: reading of the milestone correction (background agent) and the chosen internal/cli tests (~/.cache/jaira-probes/DF2AND.*/sel.txt) since 17:00
+- **2026-12-29 17:07 · Sascha** — bughunt: change: internal/cli/fetch.go:72 - class: a command that only reads still merges, deletes and queues for sending a milestone file from before IDs, whenever the refs carry that same milestone; the comment above (lines 62-65) says such files are not moved. IncomingMilestones does it itself, without Migrate: adoptOld/removeOthers(false) in core/refsync/refsync.go, and the RenamedTo branch there removes the old file too. Example: fresh clone with an edited old-plan.md (color 77), remote has old-plan under its ID ref (color 45); 'jaira list' or 'jaira milestone ls' leaves only old-plan-HTP299.md with color 77, old-plan.md is gone, nothing is said, and the outbox is dirty, so the read command also sends. Before 8d91ed97e milestone.Pending returned early and left the file. No data lost (the edit is in the ID file), so not a blocker. The test TestAnOldMilestoneFileHidesNoneFromTheRefs only has an old file whose milestone is on no ref; ran: scratch test in internal/cli via go test -overlay (old-plan.md gone, refs.Dirty() true for both commands)
+- **2026-12-29 17:07 · Sascha** — hunt report: 1 finding, 1 change, 0 blockers, as a note on DF2AND | read whole: internal/cli/fetch.go, core/refsync/first.go, core/milestone/migrate.go; read as a diff with what it touches: internal/cli/firstfetch_test.go, IncomingMilestones, FetchMilestones, CatchUpMilestones and publishUnsent in core/refsync/refsync.go, migrateHeld and warnIfRecordOnly in internal/cli/milestones.go | not checked: the full test suite was not run, only TestTheFirstCommandInAFreshCloneShowsTheWholeBoard and TestAnOldMilestoneFileHidesNoneFromTheRefs (both pass); the RenamedTo branch was read, not run. The task start showed me the branch's recent commit subjects before the hunt began
+- **2026-12-29 17:08 · Sascha** — bughunt: done at 8d91ed97e - fix check, 1 findings (1 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: README.md core/gitref/commondir_test.go core/gitref/gitref.go core/gitref/limit_test.go core/refsync/first.go core/refsync/first_test.go core/refsync/refsync.go core/refsync/schedule.go core/refsync/send.go core/release/notes/DF2AND.md core/ticket/store.go docs/COMMANDS.md internal/cli/fetch.go internal/cli/firstfetch_test.go internal/cli/root.go internal/tui/firstfetch_test.go internal/tui/home.go internal/tui/model.go internal/tui/refs.go internal/tui/view.go
+- **2026-12-29 17:08 · Sascha** — testing: note: limit: in a fresh clone the first command, also one that only reads, merges a milestone file from before IDs into the same milestone's ID file when the refs carry that one, removes the old file and queues an edit it held. Nothing is lost; the background fetch did the same moments later before this ticket too. Part of option 1 as the teamlead decided it, not corrected; the comment at internal/cli/fetch.go:62 speaks only of files whose milestone is on no ref
+- **2026-12-29 17:08 · Sascha** — testing: TestAnOldMilestoneFileHidesNoneFromTheRefs is red on the fetch.go of 80e2a892c (go test -overlay) and green on 8d91ed97e
+- **2026-12-29 17:08 · Sascha** — waiting: the chosen internal/cli tests on 8d91ed97e (~/.cache/jaira-probes/DF2AND.*/sel.txt) since 17:08, then the review
+- **2026-12-29 17:13 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-29 17:13 · Sascha** — waiting: fresh review (own tab, run-lane.sh) since 17:13
+- **2026-12-29 17:56 · Sascha** — review: tests on 8d91ed97e green: core/refsync (in four parts; whole it ran into go's 10 minute limit on the loaded machine, no test had failed), core/gitref, internal/wintrap, the core/role check, the first-fetch tests of internal/cli and internal/tui
+- **2026-12-29 17:56 · Sascha** — review: done at 8d91ed97e
+- **2026-12-29 17:56 · Sascha** — review: fix-now: internal/cli/fetch.go firstFetch - after a first fetch that brought refs, work out who is acting again (s.Actor, refs.Actor, refs.Me, refs.Repo.AuthorName), so the first writing command in a fresh clone uses the name on the people list and not the git name; with a test
+- **2026-12-29 17:56 · Sascha** — worked: review on opus-5-6 medium (by jaira move)

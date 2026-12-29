@@ -50,7 +50,10 @@ func firstFetch(s *ticket.Store) {
 	if !came {
 		return
 	}
-	peopleCache = nil // the names came with it
+	// The people list came with it, and may know this person by another name.
+	peopleCache = nil
+	refs.Me = setActor(s)
+	refs.Actor, refs.Repo.AuthorName = s.Actor, s.Actor
 	conflicts, err := firstMilestones(s)
 	if err != nil {
 		warnRef(map[string]any{"error": err.Error()},
