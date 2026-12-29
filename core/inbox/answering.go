@@ -392,7 +392,7 @@ func holdsPath(text, path string) bool {
 	}
 	// Whatever stands before it counts, a mount or a drive: with a path like /src that
 	// refuses web/src/x too, which is a detour for the agent and not a leak.
-	return path != "" && regexp.MustCompile(regexp.QuoteMeta(path)+`(?:$|[^\w-])`).MatchString(flat(text))
+	return path != "" && regexp.MustCompile(regexp.QuoteMeta(path)+`[_-]*(?:$|[^\w-])`).MatchString(flat(text))
 }
 
 // private names what in text is not from the repository, "" for nothing found. It
