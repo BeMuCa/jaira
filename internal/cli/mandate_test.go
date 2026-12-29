@@ -3,9 +3,7 @@ package cli
 import (
 	"errors"
 	"fmt"
-	"os"
 	"os/exec"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -153,18 +151,23 @@ func TestSignoffOpensToTheMandateAlone(t *testing.T) {
 // peopleSay puts lines on the board's people list, as anybody who may push can.
 func peopleSay(t *testing.T, dir, lines string) {
 	t.Helper()
-	file := filepath.Join(t.TempDir(), "people")
-	if err := os.WriteFile(file, []byte(lines), 0o644); err != nil {
-		t.Fatal(err)
+	// Everything goes in on stdin and only stdout comes back: a path would be
+	// filtered by core.autocrlf, and git's warning about it would end up in the id.
+	git := func(stdin string, args ...string) string {
+		t.Helper()
+		cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)
+		cmd.Stdin = strings.NewReader(stdin)
+		var errOut strings.Builder
+		cmd.Stderr = &errOut
+		out, err := cmd.Output()
+		if err != nil {
+			t.Fatalf("git %s: %v\n%s", strings.Join(args, " "), err, errOut.String())
+		}
+		return strings.TrimSpace(string(out))
 	}
-	blob := strings.TrimSpace(gitOut(t, dir, "hash-object", "-w", file))
-	cmd := exec.Command("git", "-C", dir, "mktree")
-	cmd.Stdin = strings.NewReader("100644 blob " + blob + "\t" + gitref.PeopleFile + "\n")
-	tree, err := cmd.Output()
-	if err != nil {
-		t.Fatal(err)
-	}
-	gitRun(t, dir, "update-ref", gitref.PeopleRef, strings.TrimSpace(gitOut(t, dir, "commit-tree", strings.TrimSpace(string(tree)), "-m", "people")))
+	blob := git(lines, "hash-object", "-w", "--stdin")
+	tree := git("100644 blob "+blob+"\t"+gitref.PeopleFile+"\n", "mktree")
+	gitRun(t, dir, "update-ref", gitref.PeopleRef, git("", "commit-tree", tree, "-m", "people"))
 }
 
 // Both make Berk's tickets the person's for every other command: Berk as another
