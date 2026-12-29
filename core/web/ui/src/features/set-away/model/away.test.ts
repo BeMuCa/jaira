@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { commonOf, mandateOf, summaryOf, untilOf } from './away.ts';
+import { commonOf, mandateOf, questionOf, summaryOf, untilOf } from './away.ts';
 import type { AwayProject, Where } from './types.ts';
 
 const all = (...states: Where[]): AwayProject[] => states.map((state, i) => ({ key: `p-${i}`, name: `p${i}`, state, all: false }));
@@ -19,6 +19,16 @@ test('a time that has passed today is tomorrow\'s', () => {
   assert.deepEqual(untilOf('07:30', now), new Date(2027, 0, 1, 7, 30));
   assert.deepEqual(untilOf('18:00', now), new Date(2027, 0, 1, 18, 0));
   assert.equal(untilOf('', now), undefined);
+});
+
+test('the question names where they are away, in their language, and leaves out No once said for all', () => {
+  assert.equal(questionOf(all('here', 'phone'), 'de'), undefined);
+  assert.deepEqual(questionOf(all('away', 'phone', 'away'), 'de-AT'), { text: 'Bist du zurück? Weg in: p0, p2', yes: 'Ja, ich bin da', no: 'Nein, der Teamlead bleibt am Steuer' });
+  assert.equal(questionOf(all('away', 'away'), 'ru')?.text, 'Ты снова здесь? Тебя нет во всех проектах');
+  assert.equal(questionOf(all('away'), 'fr')?.text, 'Are you back? Away in: p0');
+  const kept = all('away', 'away').map((p) => ({ ...p, kept: true }));
+  assert.deepEqual(questionOf(kept, 'en-GB'), { text: 'The teamlead stays in charge. Are you back? Away in: all projects', yes: "Yes, I'm here" });
+  assert.ok(questionOf([kept[0], all('away')[0]], 'en')?.no);
 });
 
 test('the mandate says when it does not count', () => {

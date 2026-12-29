@@ -302,7 +302,7 @@ const WORKTREES = 'worktree /repo\nHEAD 1\nbranch refs/heads/master\n\nworktree 
 // `jaira away` and `jaira back` on a machine that keeps the state in w.where: what
 // internal/cli/away_test.go holds them to, as far as the cockpit reads it.
 const AWAY_FILE = '/home/a/.jaira/away.json'
-type Where = { state: string; mandate?: boolean; by_person?: boolean; all?: boolean; until?: string; untold?: { from: string }[] }
+type Where = { state: string; mandate?: boolean; by_person?: boolean; all?: boolean; until?: string; kept?: boolean; away_in?: string[]; away_everywhere?: boolean; untold?: { from: string }[] }
 function setWhere(w: World, to: Where) {
   w.where = to
   w.files.set(AWAY_FILE, '{}')
@@ -318,8 +318,13 @@ function whereabouts(w: World, args: string[]) {
     if (args[1] !== '--json') setWhere(w, { mandate: was.mandate, by_person: w.asPerson.at(-1) === args.join(' '), state: args[1] === 'phone' ? 'phone' : 'away', all: args.includes('--all'), ...(args[1] === 'phone' ? {} : { untold: [{ from: '2026-12-28T10:00:00Z' }] }) })
     return ok(JSON.stringify(w.where ?? { state: 'here', all: false }))
   }
-  const stays = args.includes('--if-away') && was.state === 'phone'
-  setWhere(w, { mandate: was.mandate, state: stays ? 'phone' : 'here' })
+  if (args.includes('no')) {
+    setWhere(w, was.state === 'away' ? { ...was, kept: true } : was)
+    return ok(JSON.stringify({ text: '' }))
+  }
+  const stays = args.includes('--if-away') && (was.state === 'phone' || was.kept === true)
+  if (stays) return ok(JSON.stringify({ text: '' }))
+  setWhere(w, { mandate: was.mandate, state: 'here' })
   return ok(JSON.stringify({ text: was.untold === undefined ? '' : 'You were away from 11:00 to 15:00.\nDone:\n  12:00 T8QS1Y The export works\n' }))
 }
 const SPAWN = '/repo/.claude/skills/jaira-dispatcher/scripts/spawn.sh'
@@ -11804,16 +11809,109 @@ describe('where the person is (E38458)', () => {
 
   test('the band shows it and brings the person back, with what happened in a pane', async ($, on) => {
     const w = world(on)
-    setWhere(w, { ...AWAY, all: true })
+    setWhere(w, { ...AWAY, all: true, away_in: ['jaira', 'shop'] })
     await startSession($)
-    expect(await drawn($)).toContain('Where you are: away (all projects)')
-    const band = await $.ui.mount(BAND)
-    expect(await band.find({ key: 'presence-here-all' })).toBeDefined()
-    await band.press({ key: 'presence-here' })
-    await w.clock.settle()
-    expect(ran(w, 'jaira', 'back')).toEqual([['jaira', 'back', '--json', '@/repo']])
-    expect(w.opened.map(o => o.title)).toContain('While you were away')
+    expect(await drawn($)).toContain('Are you back? Away in: jaira, shop')
     expect(await drawn($)).not.toContain('Where you are')
+    const band = await $.ui.mount(BAND)
+    for (const key of ['presence-here', 'presence-here-all']) expect(await band.find({ key })).toBeUndefined()
+    await band.press({ key: 'presence-yes' })
+    await w.clock.settle()
+    expect(ran(w, 'jaira', 'back')).toEqual([['jaira', 'back', '--answer', 'yes', '--json', '@/repo']])
+    expect(w.opened.map(o => o.title)).toContain('While you were away')
+    expect(await drawn($)).not.toContain('Are you back')
+  })
+
+  // 1CKBK7
+  for (const [language, ask, yes, no, where, again] of [
+    [undefined, 'Are you back?', "Yes, I'm here", 'No, the teamlead stays in charge', 'Away in: all projects', 'The teamlead stays in charge. Are you back?'],
+    ['Deutsch', 'Bist du zurück?', 'Ja, ich bin da', 'Nein, der Teamlead bleibt am Steuer', 'Weg in: allen Projekten', 'Der Teamlead bleibt am Steuer. Bist du zurück?'],
+    ['русский', 'Ты снова здесь?', 'Да, я здесь', 'Нет, тимлид остаётся за главного', 'Тебя нет во всех проектах', 'Тимлид остаётся за главного. Ты снова здесь?'],
+  ] as const) {
+    test(`the question on the band and in the Overview, two answers and after No the way back (${language ?? 'no language'})`, async ($, on) => {
+      const w = world(on)
+      if (language !== undefined) w.files.set('/home/a/.jaira/settings.json', JSON.stringify({ language }))
+      setWhere(w, { ...AWAY, away_in: ['jaira', 'shop'], away_everywhere: true, mandate: true, by_person: true })
+      await startSession($)
+      expect(await drawn($)).toContain(`${ask} ${where}`)
+      for (const [mount, at] of [[OVERVIEW, 'where'], [BAND, 'presence']] as const) {
+        const ui = await $.ui.mount(mount)
+        const buttons = await ui.findAll({ type: 'Button' })
+        expect(buttons.map(b => b.key).filter(k => /-(?:yes|no|here|here-all)$/.test(k ?? ''))).toEqual([`${at}-yes`, `${at}-no`])
+        expect(buttons.map(b => b.props.label)).toEqual(expect.arrayContaining([yes, no]))
+        if (at === 'presence') await ui.press({ key: 'presence-no' })
+        await w.clock.settle()
+      }
+      // No keeps all as it was, and turns nothing on.
+      expect(w.where).toMatchObject({ state: 'away', kept: true, mandate: true, by_person: true })
+      expect(w.asPerson).toEqual(['back --answer no --json'])
+      expect(await drawn($)).toContain(`${again} ${where}`)
+      const band = await $.ui.mount(BAND)
+      expect(await band.find({ key: 'presence-no' })).toBeUndefined()
+      await band.press({ key: 'presence-yes' })
+      await w.clock.settle()
+      expect(w.where?.state).toBe('here')
+    })
+  }
+
+  test('writing while away asks; No holds for every later message, with or without the mandate', async ($, on) => {
+    const w = world(on)
+    w.answer = 'No, the teamlead stays in charge'
+    await startSession($)
+    for (const [i, mandate] of [true, false].entries()) {
+      setWhere(w, { ...AWAY, away_in: ['jaira'], mandate, by_person: true })
+      await $.prompt.submit(says('take the second option'))
+      expect(w.asked).toHaveLength(i + 1)
+      expect(w.asked.at(-1)).toContain('Are you back? Away in: jaira')
+      await $.prompt.submit(says('and the docs too', 'bridge'))
+      expect(w.asked).toHaveLength(i + 1)
+      expect(w.where).toMatchObject({ state: 'away', kept: true, mandate })
+      expect(last(w)).toContain(mandate ? 'lets you accept for them' : 'being away is no consent')
+      expect(last(w)).toContain('stays away on purpose')
+      await $.prompt.submit(says('Ticket T8QS1Y: green.', 'peer'))
+      expect(last(w)).not.toContain('stays away on purpose')
+    }
+    expect(ran(w, 'jaira', 'mandate')).toEqual([])
+    expect(ran(w, 'jaira', 'back', '--if-away')).toEqual([])
+    // It is no question of the teamlead's, and stands on no list.
+    expect([...w.files.keys()].filter(f => f.includes('/questions/'))).toEqual([])
+  })
+
+  test('Yes to it ends away everywhere, and the model gets what happened', async ($, on) => {
+    const w = world(on)
+    w.answer = "Yes, I'm here"
+    setWhere(w, { ...AWAY, away_in: ['jaira', 'shop'] })
+    await startSession($)
+    await $.prompt.submit(says('hello'))
+    expect(ran(w, 'jaira', 'back')).toEqual([['jaira', 'back', '--answer', 'yes', '--json', '@/repo']])
+    expect(last(w)).toContain('T8QS1Y The export works')
+  })
+
+  test('an answer jaira does not take: Yes still ends away here, No is told and asked again', async ($, on) => {
+    const w = world(on)
+    w.hangs = /--answer/
+    await startSession($)
+    setWhere(w, AWAY)
+    w.answer = "Yes, I'm here"
+    await $.prompt.submit(says('hello'))
+    expect(w.where?.state).toBe('here')
+    setWhere(w, AWAY)
+    w.answer = 'No, the teamlead stays in charge'
+    for (const n of [2, 3]) {
+      await $.prompt.submit(says('go on'))
+      expect(w.asked).toHaveLength(n)
+      expect(w.where?.state).toBe('away')
+    }
+    expect(w.opened.at(-1)).toMatchObject({ title: 'Where you are failed' })
+  })
+
+  test('who writes that they leave is not asked whether they are back', async ($, on) => {
+    const w = world(on)
+    setWhere(w, AWAY)
+    await startSession($)
+    await $.prompt.submit(says('ich bin weg'))
+    expect(w.asked).toEqual([])
+    expect(w.where).toMatchObject({ state: 'away', by_person: true })
   })
 
   test('the Overview sets it for this project and for all', async ($, on) => {
@@ -11854,7 +11952,8 @@ describe('where the person is (E38458)', () => {
     await startSession($)
     await $.prompt.submit(says('Ticket T8QS1Y: green.', 'peer'))
     expect(last(w)).toMatch(/the person is away until \d\d\.\d\d\. \d\d:\d\d: write/)
-    expect(await drawn($)).toMatch(/Where you are: away until \d\d\.\d\d\. \d\d:\d\d/)
+    const pane = await $.ui.mount(OVERVIEW)
+    expect((await pane.find({ key: 'overview-where' }))?.text).toMatch(/Where you are: away until \d\d\.\d\d\. \d\d:\d\d/)
   })
 
   test('after a long silence away is offered and never set by itself', { timeoutMs: 20_000 }, async ($, on) => {
@@ -11885,7 +11984,7 @@ describe('where the person is (E38458)', () => {
     await pane.press({ key: 'where-away' })
     await w.clock.settle()
     expect(w.asPerson).toEqual(['mandate on', 'away'])
-    expect(await drawn($)).toContain('Where you are: away · the teamlead accepts for you')
+    expect((await pane.find({ key: 'overview-where' }))?.text).toContain('Where you are: away · the teamlead accepts for you')
     await $.prompt.submit(says('Ticket T8QS1Y: green.', 'peer'))
     expect(last(w)).toContain('the person is away and lets you accept for them')
     await pane.press({ key: 'where-mandate' })

@@ -47,6 +47,9 @@ type Stand struct {
 	// Mandate says that the person let the teamlead accept and merge for them while
 	// they are away. See IsActing.
 	Mandate bool `json:"mandate"`
+	// IsKept says that the person, asked whether they are back, said no: what they
+	// write does not end this absence.
+	IsKept bool `json:"kept"`
 	// Untold are the absences no session has told about yet, oldest first. While
 	// the person is away the last is the one that goes on.
 	Untold []Absence `json:"untold,omitempty"`
@@ -71,8 +74,10 @@ type entry struct {
 	Until time.Time `json:"until,omitzero"`
 	IsAll bool      `json:"all,omitempty"`
 	// IsByPerson is as in Stand.
-	IsByPerson bool      `json:"by_person,omitempty"`
-	Untold     []Absence `json:"untold,omitempty"`
+	IsByPerson bool `json:"by_person,omitempty"`
+	// IsKept is as in Stand.
+	IsKept bool      `json:"kept,omitempty"`
+	Untold []Absence `json:"untold,omitempty"`
 }
 
 // file is away.json. A project's own entry stands before All.
@@ -85,12 +90,12 @@ type file struct {
 
 // at is e as it stands now.
 func (e entry) at(now time.Time) Stand {
-	s := Stand{State: e.State, Since: e.Since, Until: e.Until, IsAll: e.IsAll, IsByPerson: e.IsByPerson, Untold: slices.Clone(e.Untold)}
+	s := Stand{State: e.State, Since: e.Since, Until: e.Until, IsAll: e.IsAll, IsByPerson: e.IsByPerson, IsKept: e.IsKept, Untold: slices.Clone(e.Untold)}
 	if !e.Until.IsZero() && !now.Before(e.Until) {
 		if e.State == Away {
 			s.endAbsence(e.Until)
 		}
-		s.State, s.Since, s.Until, s.IsByPerson = Here, e.Until, time.Time{}, false
+		s.State, s.Since, s.Until, s.IsByPerson, s.IsKept = Here, e.Until, time.Time{}, false, false
 	}
 	s.Untold = slices.DeleteFunc(s.Untold, func(a Absence) bool { return !a.To.IsZero() && now.Sub(a.To) > toldFor })
 	return s
@@ -135,7 +140,7 @@ func turned(s Stand, state State, until, now time.Time, isAll, isByPerson bool) 
 	case s.State == Away:
 		s.endAbsence(now)
 	}
-	return entry{State: state, Since: since, Until: until, IsAll: isAll, IsByPerson: isByPerson && state != Here, Untold: s.Untold}
+	return entry{State: state, Since: since, Until: until, IsAll: isAll, IsByPerson: isByPerson && state != Here, IsKept: s.IsKept && state == Away, Untold: s.Untold}
 }
 
 func path(home string) string { return filepath.Join(home, "away.json") }
@@ -225,7 +230,7 @@ func Set(home, project string, state State, until time.Time, isByPerson bool) er
 		for p, e := range f.Projects {
 			own := turned(e.at(now), state, until, now, true, isByPerson)
 			// One that has other absences to tell about than the rest, or was set by somebody else, stays.
-			if own.IsByPerson == all.IsByPerson && slices.EqualFunc(own.Untold, all.Untold, Absence.equal) {
+			if own.IsByPerson == all.IsByPerson && own.IsKept == all.IsKept && slices.EqualFunc(own.Untold, all.Untold, Absence.equal) {
 				delete(f.Projects, p)
 			} else {
 				f.Projects[p] = own
@@ -238,22 +243,70 @@ func Set(home, project string, state State, until time.Time, isByPerson bool) er
 // Back brings the person back to project and returns the absences nobody was
 // told about yet. They stay on file until Told, so a return cut off before it was
 // read loses nothing. With isWriting only Away ends: writing is what one does on the
-// phone too.
+// phone too, and it ends no absence the person said goes on.
 func Back(home, project string, isWriting bool) ([]Absence, error) {
 	var was []Absence
 	err := change(home, func(f *file, now time.Time) {
 		s := f.of(project, now)
-		if s.State != Here && !(isWriting && s.State == Phone) {
+		if s.State != Here && !(isWriting && (s.State == Phone || s.IsKept)) {
 			e := turned(s, Here, time.Time{}, now, false, false)
 			f.Projects[project] = e
 			s = e.at(now)
 		}
-		was = s.Untold
+		was = slices.DeleteFunc(s.Untold, func(a Absence) bool { return a.To.IsZero() })
 	})
 	if err != nil {
 		return nil, err
 	}
 	return was, nil
+}
+
+// Answer carries out what the person said when asked whether they are back, in every
+// project they are away in. Yes ends it there and leaves what happened to be told. No
+// keeps it on though they write; the mandate and who set the absence stay as they
+// are. That No is theirs is the caller's to know: an agent's would let the mandate go
+// on beside a person who is back.
+func Answer(home string, isBack bool) error {
+	return change(home, func(f *file, now time.Time) {
+		answered := func(e entry) entry {
+			s := e.at(now)
+			if s.State != Away {
+				return e
+			}
+			if isBack {
+				return turned(s, Here, time.Time{}, now, e.IsAll, false)
+			}
+			e.IsKept = true
+			return e
+		}
+		for p, e := range f.Projects {
+			f.Projects[p] = answered(e)
+		}
+		if f.All != nil {
+			all := answered(*f.All)
+			f.All = &all
+		}
+	})
+}
+
+// In are the projects with an entry of their own that the person is away in, sorted.
+// Every other is as away.json says for all.
+func In(home string) ([]string, error) {
+	if home == "" {
+		return nil, nil
+	}
+	f, err := read(home)
+	if err != nil {
+		return nil, err
+	}
+	var in []string
+	for p := range f.Projects {
+		if f.of(p, time.Now()).State == Away {
+			in = append(in, p)
+		}
+	}
+	slices.Sort(in)
+	return in, nil
 }
 
 // Told takes the absences that Back returned off the file, once they were told. One
@@ -262,7 +315,7 @@ func Told(home, project string, was []Absence) error {
 	return change(home, func(f *file, now time.Time) {
 		s := f.of(project, now)
 		s.Untold = slices.DeleteFunc(s.Untold, func(a Absence) bool { return slices.ContainsFunc(was, a.equal) })
-		f.Projects[project] = entry{State: s.State, Since: s.Since, Until: s.Until, IsAll: s.IsAll, IsByPerson: s.IsByPerson, Untold: s.Untold}
+		f.Projects[project] = entry{State: s.State, Since: s.Since, Until: s.Until, IsAll: s.IsAll, IsByPerson: s.IsByPerson, IsKept: s.IsKept, Untold: s.Untold}
 	})
 }
 

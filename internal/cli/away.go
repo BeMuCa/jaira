@@ -88,7 +88,11 @@ repository and on no ref. All worktrees of a repository are one project.
 				return err
 			}
 			if g.jsonOut {
-				return emit(cmd.OutOrStdout(), awayJSON{Project: root, Stand: s})
+				in, isEverywhere, err := awayWhere(root)
+				if err != nil {
+					return err
+				}
+				return emit(cmd.OutOrStdout(), awayJSON{Project: root, Stand: s, AwayIn: in, IsAwayEverywhere: isEverywhere})
 			}
 			fmt.Fprintln(cmd.OutOrStdout(), standLine(s, web.ProjectNames([]string{root})[0]))
 			if s.Mandate {
@@ -105,10 +109,27 @@ repository and on no ref. All worktrees of a repository are one project.
 type awayJSON struct {
 	Project string `json:"project"`
 	away.Stand
+	// AwayIn names every project the person is away in, and IsAwayEverywhere says
+	// that those are all there are, more than one.
+	AwayIn           []string `json:"away_in"`
+	IsAwayEverywhere bool     `json:"away_everywhere"`
+}
+
+// awayWhere is AwayIn and IsAwayEverywhere of awayJSON, seen from the project at root.
+func awayWhere(root string) ([]string, bool, error) {
+	all, err := awayIn(projectRoots(root))
+	in := []string{}
+	for _, p := range all.Projects {
+		if p.State == away.Away {
+			in = append(in, p.Name)
+		}
+	}
+	return in, len(in) > 1 && len(in) == len(all.Projects), err
 }
 
 func newBackCmd() *cobra.Command {
 	var isAll, isWriting bool
+	var answer string
 	cmd := &cobra.Command{
 		Use:   "back",
 		Short: "Say that you are at the computer again, and read what happened meanwhile",
@@ -119,11 +140,39 @@ once per project, also one that ended by itself at --until; the others tell thei
 when you write there or run 'jaira back' in them.
 
 --if-away ends only 'away' and leaves 'phone' as it is. It is what a session runs
-when the person writes again; where nobody was away it changes and prints nothing.`,
+when the person writes again; where nobody was away it changes and prints nothing.
+
+--answer says what the person answered to "are you back?", for every project they
+are away in; 'phone' stays as it is. 'yes' ends it there. 'no' keeps it on, and
+'jaira mandate' as it is, though they go on writing (--if-away then ends nothing),
+until 'jaira back', 'yes' or --until. Only a person says 'no', at a terminal, in the
+cockpit or on an unlocked device: an agent is refused (exit 3, person_only).`,
 		Args: noArgs(),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if isAll && isWriting {
 				return fail(ExitUsage, "usage", "back: --if-away is about this project only; leave out --all")
+			}
+			if cmd.Flags().Changed("answer") {
+				switch {
+				case isAll || isWriting:
+					return fail(ExitUsage, "usage", "back: --answer is about every project you are away in; leave out --all and --if-away")
+				case answer != "yes" && answer != "no":
+					return fail(ExitUsage, "usage", "back: --answer %q is neither yes nor no", answer)
+				case answer == "no" && !byPerson():
+					return fail(ExitValidation, "person_only",
+						"only the person says that they stay away: 'jaira back --answer no' at a terminal, the cockpit, or an unlocked device in 'jaira web'")
+				}
+				if err := away.Answer(settings.Home(), answer == "yes"); err != nil {
+					return err
+				}
+				if answer == "no" {
+					if g.jsonOut {
+						return emit(cmd.OutOrStdout(), returnedNothing(awayProject()))
+					}
+					fmt.Fprintln(cmd.OutOrStdout(), "Where you are away it goes on, also when you write. 'jaira back' ends it.")
+					return nil
+				}
+				isWriting = true // what follows is about this project, and leaves the phone
 			}
 			if isAll {
 				if err := away.Set(settings.Home(), "", away.Here, time.Time{}, false); err != nil {
@@ -135,7 +184,8 @@ when the person writes again; where nobody was away it changes and prints nothin
 			if err != nil {
 				return err
 			}
-			out := returned{Project: root, Away: append([]away.Absence{}, was...), Accepted: []string{}, Done: []string{}, Decided: []string{}, Stuck: []string{}, Waiting: []string{}, Problems: []string{}}
+			out := returnedNothing(root)
+			out.Away = append(out.Away, was...)
 			if len(was) > 0 {
 				out.read()
 				out.Text = out.text(time.Now())
@@ -146,6 +196,8 @@ when the person writes again; where nobody was away it changes and prints nothin
 				err = emit(w, out)
 			case out.Text != "":
 				_, err = fmt.Fprint(w, out.Text)
+			case answer == "yes":
+				_, err = fmt.Fprintln(w, "You are back wherever you were away.")
 			case !isWriting:
 				_, err = fmt.Fprintln(w, "You are at the computer. Nothing to tell: you were not away.")
 			}
@@ -157,6 +209,7 @@ when the person writes again; where nobody was away it changes and prints nothin
 	}
 	cmd.Flags().BoolVar(&isAll, "all", false, "for every project on this computer")
 	cmd.Flags().BoolVar(&isWriting, "if-away", false, "end only 'away', not 'phone': for a session whose person writes again")
+	cmd.Flags().StringVar(&answer, "answer", "", "the person's answer to \"are you back?\", for every project they are away in: yes or no")
 	return cmd
 }
 
@@ -205,6 +258,11 @@ type returned struct {
 	// Problems are what could not be read, a line each.
 	Problems []string `json:"problems"`
 	Text     string   `json:"text"`
+}
+
+// returnedNothing has its lists as [] and not null under --json.
+func returnedNothing(root string) returned {
+	return returned{Project: root, Away: []away.Absence{}, Accepted: []string{}, Done: []string{}, Decided: []string{}, Stuck: []string{}, Waiting: []string{}, Problems: []string{}}
 }
 
 // read fills r from the journal, the open questions and the board, each on its own.

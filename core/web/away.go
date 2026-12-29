@@ -33,9 +33,18 @@ type AwayChange struct {
 	// Mandate turns the mandate of the project under Key on or off, and then State
 	// is empty: one change is one thing.
 	Mandate *bool `json:"mandate,omitempty"`
+	// Back answers "are you back?" for every project the person is away in, and then
+	// everything else is empty.
+	Back *bool `json:"back,omitempty"`
 }
 
 func (c AwayChange) check() error {
+	if c.Back != nil {
+		if c != (AwayChange{Back: c.Back}) {
+			return badForm{text: `want {"back": true or false} and nothing beside it`}
+		}
+		return nil
+	}
 	if c.Mandate != nil {
 		if c.Key == "" || c.All || c.State != "" || !c.Until.IsZero() {
 			return badForm{text: `want {"key": "<a project>", "mandate": true or false}`}
@@ -88,10 +97,13 @@ func (s *Server) handleAway(w http.ResponseWriter, r *http.Request) {
 
 // setAway carries out what the page on this computer sent. No device signed it, so
 // an agent may have: it turns no mandate on, and the 'away' it sets gives none
-// anything to act on.
+// anything to act on. Nor does it say that the person stays away while they write.
 func (s *Server) setAway(c AwayChange) (any, error) {
 	if c.Mandate != nil && *c.Mandate {
 		return nil, badForm{text: "only you turn this on: unlock this device first, or run 'jaira mandate on' at a terminal"}
+	}
+	if c.Back != nil && !*c.Back {
+		return nil, badForm{text: "only you say that you stay away: unlock this device first, or answer in the cockpit"}
 	}
 	return s.changeAway(c, false)
 }

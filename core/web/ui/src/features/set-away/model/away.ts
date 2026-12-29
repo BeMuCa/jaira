@@ -1,3 +1,4 @@
+import { awayWhere, returnWords } from '../../../../../../mod/builtin/jaira-cockpit/hooks/return-words.ts';
 import type { AwayProject, Where } from './types';
 
 export const STATES: readonly [Where, string][] = [['here', 'At the computer'], ['phone', 'On the phone'], ['away', 'Away']];
@@ -14,6 +15,17 @@ export function summaryOf(projects: readonly AwayProject[]): string {
   if (common !== undefined) return projects.length === 1 ? labelOf(common) : `${labelOf(common)}, all projects`;
   return STATES.map(([s, label]) => [label, projects.filter((p) => p.state === s).length] as const)
     .filter(([, n]) => n > 0).map(([label, n]) => `${label}: ${n}`).join(' · ');
+}
+
+// The question whether they are back, undefined where they are away in no project. no
+// is left out once they said it for all of those.
+export function questionOf(projects: readonly AwayProject[], language: string | undefined): { text: string; yes: string; no?: string } | undefined {
+  const away = projects.filter((p) => p.state === 'away');
+  if (away.length === 0) return undefined;
+  const w = returnWords(language);
+  const isKept = away.every((p) => p.kept);
+  const where = awayWhere(w, away.map((p) => p.name), away.length > 1 && away.length === projects.length);
+  return { text: `${isKept ? w.askAgain : w.ask} ${where}`, yes: w.yes, ...(!isKept && { no: w.no }) };
 }
 
 // What the mandate of a project does now.

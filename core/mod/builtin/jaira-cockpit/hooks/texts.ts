@@ -410,6 +410,7 @@ export const t = {
   isNotHere: (until: string) => `the person is not at the computer${until}: questions to them wait; your report to the teamlead and its status line go on as always; being away is no consent and gives no new right`,
   isAtComputer: 'the person is at the computer again: answer as usual',
   isBack: (what: string) => `the person is back. Begin your answer with a short summary of this, in their language - every ticket accepted for them, done, decided without them, waiting for them -, then answer what they wrote:\n${what}`,
+  writesAway: 'the person wrote this themselves and stays away on purpose: answer it in one or two lines, then go on as before',
   until: (clock: string) => ` until ${clock}`,
   whereYouAre: 'Where you are:',
   atComputer: 'at the computer',
@@ -431,6 +432,7 @@ export const t = {
   silentFor: (min: number) => `Nothing written for ${min} min:`,
   awayTitle: 'While you were away',
   awaySwitch: 'Where you are',
+  backHeader: 'Away',
   // J5PZMF: an answer goes to the session that asked, wherever it was given.
   askSent: 'Your answer went to the session that asked.',
   askerGone: (why: string) => `The session that asked could not be reached, so your answer stays in this one: ${oneLine(why).slice(0, 160)}`,
