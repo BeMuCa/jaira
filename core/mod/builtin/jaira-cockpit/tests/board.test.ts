@@ -1553,6 +1553,7 @@ describe('waiting for you', () => {
     const w = world(on, { herdr: true })
     w.tickets.push(still('T8QS1Y', T0))
     w.bodies.T8QS1Y = '- **2026-11-20 10:00 · Alex** — parent session: uds:/run/lead.sock\n'
+    w.me = { identity: 'Alex', aliases: [] }
     w.tabs = [{ tab_id: 'w1:t9', label: 'T8QS1Y/worker', agent_status: 'idle' }]
     w.files.set('/run/lead.sock', '')
     await startSession($)
@@ -3380,6 +3381,7 @@ describe('give back', () => {
   test('the new worker reports to the parent session the ticket names, and the teamlead hears who took it', async ($, on) => {
     const w = world(on, { herdr: true })
     w.bodies.MG677R = `## Progress\n- **2026-11-19 09:00 · Alex** — parent session: uds:/run/old.sock\n${PARENT}`
+    w.me = { identity: 'Alex', aliases: [] }
     await startSession($)
     await giveBack($, w)
     expect(spawned(w)).toEqual([['--no-worktree', '--parent', 'uds:/run/lead.sock', 'mg677r', 'MG677R', 'worker', '/.worktrees/repo-mg677r']])
@@ -3388,9 +3390,18 @@ describe('give back', () => {
     expect(inPassing(w)).toEqual(['jaira-cockpit: MG677R given back: beheben: dazu: der Branch fehlt im Schluessel, worker new MG677R/worker (pane w1:p42, on feat/mg677r) (Person, Cockpit; signoff -> in-progress)'])
   })
 
+  test('a parent session named in another author\'s note, or with nobody to tell who I am, gets nothing', async ($, on) => {
+    const w = world(on, { herdr: true })
+    w.bodies.MG677R = PARENT
+    await startSession($)
+    await giveBack($, w)
+    expect(spawned(w).flat()).not.toContain('uds:/run/lead.sock')
+  })
+
   test('a parent session that is gone: this session takes the reports, never no parent at once', async ($, on) => {
     const w = world(on, { herdr: true })
     w.bodies.MG677R = PARENT
+    w.me = { identity: 'Alex', aliases: [] }
     w.deadParents = ['uds:/run/lead.sock']
     await startSession($)
     await giveBack($, w)
@@ -4774,6 +4785,7 @@ describe('a ticket that waits for somebody', () => {
     w.tickets = [SIGNOFF]
     asks(w, { question: 'A or B?' })
     w.bodies.T8QS1Y = '- **2026-11-20 10:00 · Alex** — parent session: uds:/run/lead.sock\n'
+    w.me = { identity: 'Alex', aliases: [] }
     w.files.set('/run/lead.sock', '')
     await startSession($)
     await minutes(w, 10)
@@ -5192,6 +5204,7 @@ describe('the wake that keeps the cache warm', () => {
     w.tickets = [WORKING]
     w.tabs = [{ tab_id: 'w1:t9', label: 'T8QS1Y/worker', agent_status: 'working' }]
     w.bodies.T8QS1Y = OWN
+    w.me = { identity: 'Alex', aliases: [] }
     w.usage.tokens = 200_000
     await startSession($)
     await answer($)
@@ -5204,7 +5217,9 @@ describe('the wake that keeps the cache warm', () => {
     w.tickets.push({ handle: 'A3K9QP', title: 'stands', status: 'critique', updated_at: '1970-01-01T00:16:00Z' })
     w.tabs.push({ tab_id: 'w1:t8', label: 'A3K9QP/worker', agent_status: 'idle' })
     w.bodies.K7P2QX = OWN
+    w.me = { identity: 'Alex', aliases: [] }
     w.bodies.A3K9QP = OWN
+    w.me = { identity: 'Alex', aliases: [] }
     // Both told before, long ago: only the cache is left to wake for.
     await go(w, 25)
     await answer($)
@@ -5280,7 +5295,7 @@ describe('the wake that keeps the cache warm', () => {
     ['nothing runs and nothing is asked', w => { w.tabs = [] }],
     ['the worker only waits', w => { w.tabs[0]!.agent_status = 'idle' }],
     ['only a chat the person opened is at work', w => { w.tabs[0]!.label = 'T8QS1Y/discuss' }],
-    ['the ticket reports to another session', w => { w.bodies.T8QS1Y = '- **2026-12-22 10:00 · Alex** — parent session: uds:/run/lead.sock\n' }],
+    ['the ticket reports to another session', w => { w.me = { identity: 'Alex', aliases: [] }; w.bodies.T8QS1Y = '- **2026-12-22 10:00 · Alex** — parent session: uds:/run/lead.sock\n' }],
     ['the ticket names no parent session', w => { w.bodies.T8QS1Y = '' }],
     ['the cache lives five minutes, on a subscription too', w => { w.cache.ttl = '5m' }],
     ['the engine calls the cache cold', w => { w.cache.isCold = true }],

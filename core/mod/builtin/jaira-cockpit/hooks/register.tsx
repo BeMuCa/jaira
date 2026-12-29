@@ -1177,7 +1177,8 @@ async function eachMinute($: EngineInterface, threshold: number, nudgeLimit: num
 async function parentOf($: EngineInterface, dir: string, id: string): Promise<string> {
   // Only a note written under the person's own name: anybody on the board writes
   // notes, and the address is where a worker's questions go.
-  const names = await askMe($, dir)
+  // Where jaira does not say who that is, no note counts.
+  const names = await askMe($, dir) ?? []
   return (await noteOn($, dir, id, 'parent session', names))?.text.split(/\s/)[0]?.replace(/`/g, '') ?? ''
 }
 
@@ -3638,7 +3639,7 @@ async function goOnHere($: EngineInterface, id: string, dir: string): Promise<Ha
   const isSilent = first?.went === 'silent'
   const r = isSilent ? await run($, ['jaira', 'worker', 'continue', id, '--here', ...to, '--json'], dir, 300_000) : asked
   const said = r?.exitCode === 0 ? parse<{ went?: string; text?: string; on?: string }>(withoutWarnings(r.stdout)) : undefined
-  if (said?.went === 'there') return { who: 'there', note: { kind: 'onItsComputer' }, why: said.text ?? 'that one took it', worker: `on ${said.on} (another computer: it reports by 'jaira inbox')`, text: '' }
+  if (said?.went === 'there') return { who: 'there', note: { kind: 'onItsComputer' }, why: 'that one took it', worker: `on ${said.on} (another computer: it reports by 'jaira inbox')`, text: '' }
   if (said?.went === 'same' || said?.went === 'new') {
     const who = said.went === 'same' ? 'old' : 'new'
     return { who, note: { kind: who === 'old' ? 'sameWorker' : 'newWorker' }, why: `${isSilent ? 'the other computer did not answer; ' : ''}${said.text ?? ''}`, worker: said.text ?? '', text: '' }

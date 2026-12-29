@@ -1,7 +1,7 @@
 ---
 id: 01MB0Y5V700SP6NQV11HWQMHWG
 title: "Worker auf dem anderen Rechner: fuenf Raender aus dem Review von XX4FK3"
-status: optimize
+status: in-progress
 ready: true
 creator: Sascha
 goal: "Beim Fortsetzen, Stoppen und Uebernehmen zwischen zwei Rechnern geht keine Arbeit verloren und nichts bleibt still liegen."
@@ -21,7 +21,7 @@ related: []
 follows: 01MAZ2J7TRA4AGGNSK3VXX4FK3
 commits: []
 created-at: 2026-12-29T13:00:04Z
-updated-at: 2026-12-29T21:47:25Z
+updated-at: 2026-12-29T21:57:26Z
 updated-by: Sascha
 assignee: Sascha
 assigned-by: Sascha
@@ -32,6 +32,13 @@ outcome-what: "Go on here asks the other computer again; a stop right after a st
 outcome-why: "XX4FK3's review left these edges where work was lost or left lying between two computers"
 outcome-resolves: the five edges of the ticket context and the two points about continue --here
 review-summary: "none"
+review-gaps: short commit now gitrepo.ShortSHA (was a local closure); no dead code; branchThere (cli) and branchStand (listener) say different things and stay two
+test-verdict: "fail: core/role TestEveryInstalledFileIsAShippedVersion red - shipped.sha256 lacks 4 cockpit files"
+hunt-verdict: "fail: bughunt at 8a9839a99, 4 change, 2 blockers (--force advice skips the claim; other computer's text in a ticket note)"
+round: 2
+back-from: testing
+back-by: lane
+back-count: 1
 ---
 
 # Worker auf dem anderen Rechner: fuenf Raender aus dem Review von XX4FK3
@@ -83,3 +90,13 @@ review-summary: "none"
 - **2026-12-29 21:44 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
 - **2026-12-29 21:44 · Sascha** — critique: drop job.Looked (listener.go), use coreidentity.Matcher(g.dir) alone (workers_continue.go). Let stand: spawn.sh --check runs once more on every local start (same path continue already takes, leaves no place file, on_exit removes it); on a full machine a ticket worked elsewhere now says 'no room' before 'worked elsewhere'; the cockpit keeps any author while jaira whoami says nothing, as its other lists do.
 - **2026-12-29 21:47 · Sascha** — worked: critique on sonnet-5-6 medium (by jaira move)
+- **2026-12-29 21:48 · Sascha** — worked: optimize on sonnet-5-6 medium (by jaira move)
+- **2026-12-29 21:48 · Sascha** — waiting: bug hunt agent and the gate run in the jaira queue since 21:48
+- **2026-12-29 21:56 · Sascha** — bughunt: change: blocker: internal/cli/workers_continue.go:665-672 - class: a recommended recovery command that skips the claim on the ticket (the callers at :735, :752 and :818 all carry it); example: a take-over refused for worktree_gone/shared_folder/no_branch now says "jaira worker start <id> --force", but --force skips claimForStart (workers.go:274) and spawn.sh's worker claim, so the ticket keeps naming the other computer, that one is never told to stop, and both work it (a later "worker continue" still routes there); it also drops max-workers, the memory floor and the other-clone check; ran: scratch go test on a copy (worker start <id> --force after workedOn on server: workerOn(ticketOnRef) is still the server)
+- **2026-12-29 21:56 · Sascha** — bughunt: change: blocker: core/mod/builtin/jaira-cockpit/hooks/register.tsx:3641 (noted at :3108 and :3459/:1573 via h.why) - class: private text of another computer written into a ticket note that everybody on the board remote reads, against the rule stated at NOTED above goOnHere; example: the other computer answers, so why=said.text = "its worker goes on on <computer name>: <pane>; ..." or "<name> has taken it: waiting ... no room ... (other tickets and repo names)" and goOnFromPhone or give-back runs jaira note with it; elsewhere() passes the fixed "that one took it" for the same case; read
+- **2026-12-29 21:56 · Sascha** — bughunt: change: core/mod/builtin/jaira-cockpit/hooks/register.tsx:3637-3640 - class: an act made longer than the phone waits for it; example: computer off: goOnHere now first waits continueWait=100s plus fetches (up to 180s), then runs --here (up to 300s, starts a worker), while core/web/ui/src/pages/waiting/model/ask.ts:39 gives up at ACT_ANSWERED_S=180 and says the cockpit gave no answer although the take-over still happens; read (not timed)
+- **2026-12-29 21:56 · Sascha** — bughunt: change: core/mod/builtin/jaira-cockpit/hooks/register.tsx:1180-1181 and board.ts:698 - class: a filter that fails open; example: "jaira whoami --json" fails or names nobody, askMe returns undefined, noteOf(by=undefined) then accepts a "parent session:" note of any author and that address gets the worker's questions (spawnWorker passes any session name, not only uds:); read
+- **2026-12-29 21:56 · Sascha** — hunt report: 4 findings, all change (2 blockers), notes on WQMHWG | read whole: core/remote/listener.go, internal/cli/workers.go, workers_continue.go, the remote-facing part of workers_remote.go, the cockpit paths touched by the change (register.tsx, board.ts around them), the spawn.sh start and --check path; rest of register.tsx/board.ts/board.test.ts (large) read only around the change and as diff | not checked: the built web bundle core/web/ui/dist (not rebuilt to compare), no TS mod tests run, phone timing not measured
+- **2026-12-29 21:56 · Sascha** — bughunt: done at 8a9839a99 - first hunt, 4 findings (4 change, 2 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/phone-words.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/release/notes/WQMHWG.md core/remote/continue_test.go core/remote/listener.go core/remote/remote_test.go core/web/ui/dist/assets/index-UGdIOUgS.js core/web/ui/dist/index.html core/web/ui/src/pages/waiting/model/message.test.ts internal/cli/workers.go internal/cli/workers_continue.go internal/cli/workers_continue_test.go internal/cli/workers_remote.go
+- **2026-12-29 21:57 · Sascha** — testing: class: gate and hunt blockers; example: see bughunt notes and shipped_test; fix: all four hunt findings at their cause (no --force advice, fixed why for 'there', longer page deadline for continue-here, parent note filter closed when whoami says nothing), regenerate shipped.sha256
+- **2026-12-29 21:57 · Sascha** — worked: testing on sonnet-5-6 medium (by jaira move)

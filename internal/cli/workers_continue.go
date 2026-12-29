@@ -652,6 +652,17 @@ func ranElsewhere(id string) (time.Time, error) {
 // pushed and is not here is fetched first: a start takes the branch as it is here.
 func startAnew(id string) string {
 	handle, branch := ticket.Handle(id), workerBranch(id)
+	// While the ticket names another computer a plain start is refused, and a forced
+	// one would leave the ticket with that computer, whose worker nobody stops.
+	if node, peers, err := myComputers(); err == nil {
+		if p, err := workedElsewhere(node, peers, id); err == nil && p != nil {
+			again := fmt.Sprintf("run 'jaira worker continue %s --here' again", handle)
+			if refs.Repo.Rev("refs/heads/"+branch) == "" {
+				return fmt.Sprintf("start over from this commit with 'git branch %s', then %s", branch, again)
+			}
+			return again
+		}
+	}
 	fetch := ""
 	if refs.Usable() == nil {
 		at, err := refs.Repo.RemoteBranch(codeRemote(), branch)
@@ -662,14 +673,7 @@ func startAnew(id string) string {
 			fetch = fmt.Sprintf("'git fetch %s %s:%s', then ", codeRemote(), branch, branch)
 		}
 	}
-	start := "jaira worker start " + handle
-	// A plain start is refused while the ticket names another computer.
-	if node, peers, err := myComputers(); err == nil {
-		if p, err := workedElsewhere(node, peers, id); err == nil && p != nil {
-			start += " --force"
-		}
-	}
-	return fmt.Sprintf("start a new one with %s'%s', and --branch <branch> if its work is not on %s", fetch, start, branch)
+	return fmt.Sprintf("start a new one with %s'jaira worker start %s', and --branch <branch> if its work is not on %s", fetch, handle, branch)
 }
 
 // goOn is how a ticket goes on here: over ssh, by telling the worker tell, or with a new
