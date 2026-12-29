@@ -75,7 +75,7 @@ func (j judgement) leaseOf(known bool) string {
 // heldAs is the commit an outbox entry's write is in the history of sha as, "" when
 // it is not in there. The bytes do not say it: a write that takes the one before it
 // back within a second has those of an earlier state, which was sent when this one is
-// not. A write sha lacks nothing of counts as held in sha itself.
+// not. An entry that changed nothing counts as held in sha itself.
 func (y *Syncer) heldAs(e outbox.Entry, sha string) string {
 	if sha == "" {
 		return ""
@@ -88,27 +88,19 @@ func (y *Syncer) heldAs(e outbox.Entry, sha string) string {
 		return y.Repo.Holding(e.ID, sha, content)
 	}
 	now, err := y.Repo.ReadAt(e.ID, sha)
-	if err == nil && (bytes.Equal(now, content) || y.addsNothing(e, now)) {
+	if err == nil && (bytes.Equal(now, content) || y.changedNothing(e)) {
 		return sha
 	}
 	return ""
 }
 
-// addsNothing reports whether now already says all that an entry's write changed. A
-// chain that ends in the text the remote has is taken away unsent (gitref.tidyLocal),
-// so a write that changed nothing, as filing a ticket, is in no history. One whose
-// chain was refused went with it, whatever it changed.
-func (y *Syncer) addsNothing(e outbox.Entry, now []byte) bool {
-	l, err := y.Repo.Local(e.ID)
-	if err != nil || e.Commit == "" || y.Repo.Contains(l.Refused, e.Commit) {
-		return false
-	}
-	was, err := y.Repo.ReadAt(e.ID, e.Commit+"^")
-	if err != nil {
-		return false
-	}
-	merged, err := mergeApart(y.Repo.Dir, was, []byte(e.Content), now)
-	return err == nil && bytes.Equal(merged, now)
+// changedNothing reports whether an entry has nothing to lose, as after filing a
+// ticket: no write since its lease changed a byte. Such a chain is taken away unsent
+// (gitref.tidyLocal) and is in no history. Every write counts and not the last one
+// alone: the entry stands for all that its tree has not sent, and one taken back was
+// a change too.
+func (y *Syncer) changedNothing(e outbox.Entry) bool {
+	return e.Lease != "" && e.Commit != "" && y.Repo.SameSince(e.ID, e.Lease, e.Commit)
 }
 
 // writeLocal puts a write on the local ref and returns its commit; nil content is a

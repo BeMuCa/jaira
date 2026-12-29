@@ -1074,22 +1074,62 @@ func TestALostWriteWhoseTextTheRefHadBeforeIsTold(t *testing.T) {
 	}
 }
 
-// Taken back before it was sent, and somebody else changed another field: nothing of
-// the write is missing on the remote, so there is nothing to tell.
-func TestAWriteTakenBackGoesWithAChangeToAnotherField(t *testing.T) {
-	_, wt, id, remote := twoTrees(t)
-	setGoal(t, wt, id, "second")
-	flushSent(t, wt)
-	now := onRemote(t, remote, id)
-	record(t, wt, id, []byte(strings.Replace(now, "second", "third", 1)))
-	record(t, wt, id, []byte(now))
-	elsewhereSets(t, remote, id, map[string]string{ticket.FieldContext: "ada's context"})
-	flushSent(t, wt)
-	if lost := wt.syncer.LostRaces(); len(lost) != 0 {
-		t.Errorf("told: %+v", lost)
-	}
-	if now := onRemote(t, remote, id); !strings.Contains(now, "second") || !strings.Contains(now, "ada's context") {
-		t.Errorf("one of the two changes is gone:\n%s", now)
+// An entry stands for every write its tree has not sent. The last one may be on the
+// remote by somebody else's hand; the one before it is lost all the same, whatever
+// became of the ref since the chain was refused.
+func TestAnEarlierWriteOfTheEntryIsLostToo(t *testing.T) {
+	for name, between := range map[string]bool{
+		"another chain refused since":              false,
+		"refused while the last write was on hand": true,
+	} {
+		t.Run(name, func(t *testing.T) {
+			main, wt, id, remote := twoTrees(t)
+			setGoal(t, wt, id, "wt's")
+			first := local(t, wt, id)
+			last, err := wt.syncer.Repo.ReadAt(id, first.Tip)
+			if err != nil {
+				t.Fatal(err)
+			}
+			d, err := ticket.ParseDoc(last)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := d.SetScalar(ticket.FieldContext, "ada's context"); err != nil {
+				t.Fatal(err)
+			}
+			refuse := func() {
+				t.Helper()
+				elsewhere(t, remote, id)
+				if err := main.syncer.Repo.Fetch(); err != nil {
+					t.Fatal(err)
+				}
+				if err := main.syncer.Repo.RefuseLocal(id, local(t, main, id)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if between {
+				if _, err := wt.syncer.Base(id, nil); err != nil {
+					t.Fatal(err)
+				}
+				refuse()
+				record(t, wt, id, d.Bytes())
+			} else {
+				record(t, wt, id, d.Bytes())
+				refuse()
+				// The main tree goes on and loses again.
+				record(t, main, id, []byte(strings.Replace(onRemote(t, remote, id), "ada's", "main's", 1)))
+				if err := main.syncer.Repo.RefuseLocal(id, local(t, main, id)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			got, err := wt.syncer.Flush()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(got) != 1 || got[0].Outcome != outbox.Rejected || got[0].Kept == "" {
+				t.Errorf("want it rejected and kept: %+v", got)
+			}
+		})
 	}
 }
 
@@ -1113,6 +1153,17 @@ func TestNoWriteGoesOverALostOneThatIsNotToldYet(t *testing.T) {
 	var stale *refsync.StaleError
 	if _, err := wt.syncer.Base(id, nil); !errors.As(err, &stale) || !stale.Unsent {
 		t.Errorf("a new write is let through: %v", err)
+	}
+	// Nor does a pull take the file away, which holds the write by its bytes.
+	file, err := wt.store.LoadFile(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file.Path, []byte(old), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := wt.syncer.Pull(id, true); !errors.Is(err, refsync.ErrUnsent) {
+		t.Errorf("a pull goes over it: %v", err)
 	}
 }
 

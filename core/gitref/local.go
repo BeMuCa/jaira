@@ -287,6 +287,16 @@ func (r *Repo) Contains(tip, sha string) bool {
 	return err == nil
 }
 
+// SameSince reports whether no state made on since, up to tip, has other bytes than
+// the one before it.
+func (r *Repo) SameSince(id, since, tip string) bool {
+	if !r.Contains(tip, since) {
+		return false
+	}
+	out, _, err := r.run("", "rev-list", "--full-history", "--max-count=1", since+".."+tip, "--", ":(top)"+id+".md")
+	return err == nil && strings.TrimSpace(out) == ""
+}
+
 // SharedState is the last state both the chain here and the remote's ref come
 // from, "" when there is none. A state here whose bytes are the remote's counts:
 // an older jaira sends what waits as a commit of its own.

@@ -2393,7 +2393,7 @@ func (y *Syncer) refresh(id, path string) (*Pulled, error) {
 	}
 	// Written on by another tree since, the write that waits is part of what the
 	// file takes over.
-	if e, pending := y.Pending(id); pending && !y.Repo.HadNewest(id, []byte(e.Content)) {
+	if e, pending := y.Pending(id); pending && y.heldAs(e, refs.Newest()) == "" {
 		return out, fmt.Errorf("%w: nothing was overwritten, and the ref has moved on since (%s here, %s on the ref)",
 			ErrUnsent, stateOf(file), stateOf(ref))
 	}

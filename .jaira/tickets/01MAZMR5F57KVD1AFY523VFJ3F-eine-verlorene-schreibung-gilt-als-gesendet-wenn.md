@@ -1,7 +1,7 @@
 ---
 id: 01MAZMR5F57KVD1AFY523VFJ3F
 title: "Eine verlorene Schreibung gilt als gesendet, wenn der Ref denselben Text schon einmal hatte"
-status: testing
+status: critique
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -18,16 +18,22 @@ related:
   - 01MASY0EJRATMDH2TF73CFN1YW
 commits: []
 created-at: 2026-12-29T00:56:04Z
-updated-at: 2026-12-29T05:28:01Z
+updated-at: 2026-12-29T05:50:57Z
 updated-by: Sascha
 claimed-by: NVV6MG-803606
 claimed-at: 2026-12-29T04:56:58Z
-outcome-what: "Eine wartende Schreibung merkt sich ihren Commit in der lokalen Kette (outbox.Entry.commit). sendLocal, settleLocal, Base und jaira update fragen danach (heldAs) statt nach gleichem Text."
+outcome-what: "Eine wartende Schreibung merkt sich ihren Commit in der lokalen Kette (outbox.Entry.commit). sendLocal, settleLocal, Base, jaira pull und jaira update fragen danach (heldAs) statt nach gleichem Text. Eine Kette ohne jede Textaenderung seit der Lease gilt als gesendet (changedNothing)."
 outcome-why: "Gleicher Text hiess 'gesendet'. Nahm eine Schreibung die vorige in derselben Sekunde zurueck und verlor, erfuhr es niemand."
 outcome-resolves: "Punkt 1+2: der neue Test war rot und ist gruen. Punkt 3: Liste in der Notiz. Punkt 4: Release-Notiz. Geprueft: zwei Sender zugleich, Abbruch zwischen Ablehnen und Melden, Eintraege aelterer Versionen ohne Commit (weiter Textvergleich); Rechte nicht beruehrt."
 executed-by: opus-5-6 medium
 review-summary: none
 review-gaps: "gitref.WriteLocal entfernt (nur noch Tests riefen es), moveLocal und PutLocal zu einem zusammengelegt; superseded/waiting bleiben beide: einer liefert den Eintrag, der andere nur ja/nein"
+test-verdict: "pass: betroffene Tests gruen (RC=0): core/refsync ganz, internal/cli mit Ref-Bezug (207 Tests), outbox/gitref/snapshot/release/wintrap mit -race, role. Punkte 1-4 im Baum geprueft. Am Programm: Rennen zweier Schreiber - einer gesendet, der andere abgelehnt und gemeldet; Remote lehnt Push ab - bleibt in der Warteschlange, geht spaeter raus. Der Fall in genau einer Sekunde nur im Test, nicht am Programm. whole suite: not run yet"
+hunt-verdict: "fail: addsNothing vergleicht nur die letzte Schreibung des Eintrags; eine fruehere verlorene gilt als gesendet"
+round: 2
+back-from: testing
+back-by: lane
+back-count: 1
 ---
 
 # Eine verlorene Schreibung gilt als gesendet, wenn der Ref denselben Text schon einmal hatte
@@ -37,7 +43,7 @@ review-gaps: "gitref.WriteLocal entfernt (nur noch Tests riefen es), moveLocal u
 - [x] Ein Test ohne Zeitabhaengigkeit stellt den Fall in sendLocal nach und ist vor der Aenderung rot; zeigt er, dass der Fall nicht eintreten kann, steht das als Notiz hier und das Ticket wird zur Ablehnung vorgelegt
   proof: TestALostWriteWhoseTextTheRefHadBeforeIsTold (core/refsync/local_test.go); vor der Aenderung in 3 von 3 Faellen rot: 'is sent'
 - [x] Eine verlorene Schreibung wird als verloren gemeldet, auch wenn der Ref denselben Text schon hatte
-  proof: heldAs in core/refsync/local.go, benutzt in sendLocal; derselbe Test, dazu TestNoWriteGoesOverALostOneThatIsNotToldYet
+  proof: heldAs + changedNothing in core/refsync/local.go; TestALostWriteWhoseTextTheRefHadBeforeIsTold, TestAnEarlierWriteOfTheEntryIsLostToo, TestNoWriteGoesOverALostOneThatIsNotToldYet
 - [x] Alle weiteren Stellen, die mit Had oder HadAt 'gesendet' schliessen, sind geprueft und in der Notiz genannt
   proof: Notiz 'Had/HadAt geprueft (Punkt 3)' auf diesem Ticket
 - [x] core/release/notes/<ID>.md
@@ -64,3 +70,13 @@ Eine Schreibung, der auf dem Remote nichts fehlt (Ablegen ohne Textaenderung), g
 - **2026-12-29 05:26 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-29 05:26 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-29 05:28 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-29 05:28 · Sascha** — waiting: bug hunt (Agent) und Tests since 05:28
+- **2026-12-29 05:31 · Sascha** — testing: note: am echten Programm nicht in einer Sekunde nachstellbar (12 Versuche, alt und neu, Rechner voll); die Tests zeichnen deshalb die Bytes direkt auf. Beobachtet, alt wie neu: Nimmt jemand seine nicht gesendete Aenderung in einer SPAETEREN Sekunde zurueck und hat inzwischen ein anderer dasselbe Feld geaendert, fuehrt mergeLocal beide still zusammen: gegen die gemeinsame Basis ist die Ruecknahme keine Aenderung. Kein Textvergleich, nicht Teil dieses Tickets; der Mensch kann es bei der Abnahme anders sehen.
+- **2026-12-29 05:48 · Sascha** — bughunt: change: blocker: core/refsync/local.go:101 (addsNothing, used by heldAs at :91) - class: a lost write is called sent because only the entry's LAST commit is compared with the remote (diff e.Commit^ to e.Content), while the entry stands for every unsent write of its tree (a second write supersedes the first entry). The guard at :103 asks only whether the one refused ref contains e.Commit, and that fails in two ways: (a) the refused ref was overwritten by a later refusal; (b) the chain was refused after Base and before Record, so e.Commit was never in it, only its parent was. Example (a): tree wt sets goal "wt's", then context "ada's context"; ada sends another goal and the same context; the main tree's Flush (board and web flush only their own tree) refuses the shared chain, main writes again and is refused again; wt's Flush then reports sent, no LostRace, nothing kept, and the goal "wt's" is not on the remote. Example (b): Base, RefuseLocal by another send, Record of the second write: same result. ran: scratch tests of both, in core/refsync, go test -run Probe: both fail at 73617e4ae (report sent, 0 told for wt), both pass at f3d62dfed~1 (rejected and kept)
+- **2026-12-29 05:48 · Sascha** — bughunt: pre-existing: core/refsync/refsync.go:2396 (refresh) - class: a waiting write is taken for part of the ref because its BYTES are somewhere in the ref's history, not because its commit is; Base (:2300), lift and sendLocal ask heldAs, this place still asks HadNewest. Example: wt puts a ticket back to a text the ref had before; the main tree's Flush has the shared chain refused; 'jaira pull' in wt then overwrites the file with the ref's version (Kept empty, no ErrUnsent). The file now equals the ref, so Base (:2296, first branch) lets the next write through, that write replaces the queue entry, and the lost one is never told. blame: 92538c4fd (before the ticket), Base's first branch faf9694dc (before the ticket). ran: scratch test Pull + Mutate + Flush: reports sent, 0 told for wt, the same at 73617e4ae and at f3d62dfed~1
+- **2026-12-29 05:48 · Sascha** — hunt report: 2 findings, 1 of them change (a blocker), both as notes on 3VFJ3F | read whole: core/refsync (local, lost, send, lift, refsync), core/gitref/local.go, core/outbox (outbox, track, adopt), the note file and the diff of the tests; not read: gitref.go and the smaller refsync files (epic, road, prpoll, mentions, journal) | not confirmed, read only: a write that went out by itself (sender.push, a commit other than e.Commit), whose process died before the queue entry was settled and whose field somebody changed afterwards, would now be told as rejected although the remote had taken it; not reproduced
+- **2026-12-29 05:48 · Sascha** — bughunt: done at 73617e4ae - first hunt, 2 findings (1 change, 1 of them blockers, 1 pre-existing); concurrency, error paths, input, permissions checked; files: core/gitref/local.go core/gitref/subfolder_test.go core/outbox/outbox.go core/refsync/lift.go core/refsync/local.go core/refsync/local_test.go core/refsync/lost.go core/refsync/refsync.go core/refsync/send.go core/release/notes/3VFJ3F.md
+- **2026-12-29 05:49 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-29 05:49 · Sascha** — Entscheidung (worker): addsNothing (Merge gegen den Remote) faellt weg. Neu: nur eine Kette, die seit der Lease keine einzige Textaenderung hat, gilt als gesendet. Folge: in derselben Sekunde zurueckgenommen + anderer aendert ANDERES Feld -> wird als abgelehnt gemeldet statt still; lieber einmal zu viel. Dazu refresh (jaira pull), das noch HadNewest fragt: gehoert zu Punkt 3, war uebersehen.
+- **2026-12-29 05:50 · Sascha** — Punkt 3, Nachtrag: refresh (jaira pull, refsync.go) fragte HadNewest nach dem Text, jetzt heldAs; Test rot vor der Aenderung. MilestoneHad: Dateien von Milestones, dort bleibt eine abgelehnte Schreibung in der Warteschlange - nicht betroffen.
+- **2026-12-29 05:50 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
