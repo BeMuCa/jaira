@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path/filepath"
+	"runtime"
 	"sync"
 	"testing"
 	"time"
@@ -30,6 +32,14 @@ func TestRecords(t *testing.T) {
 	for i := range 20 {
 		if r, ok := LastRun(dir, fmt.Sprint(i)); !ok || r.Exit != i {
 			t.Errorf("%d: %+v, %v", i, r, ok)
+		}
+	}
+	for _, f := range []string{recordsPath(dir), filepath.Join(dir, "loads.json")} {
+		if err := readKnown(dir).write(dir); err != nil {
+			t.Fatal(err)
+		}
+		if fi, err := os.Stat(f); err != nil || runtime.GOOS != "windows" && fi.Mode().Perm() != 0o600 {
+			t.Errorf("%s: %v, %v; others can read it", f, fi, err)
 		}
 	}
 	full := map[string]Record{}

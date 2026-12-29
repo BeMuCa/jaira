@@ -44,7 +44,8 @@ func LastRun(dir, key string) (Record, bool) {
 }
 
 // Keep writes down how the check with that key ended, over what was there. The
-// key stands for the command, which may carry a password and is not kept.
+// key stands for the command, which may carry a password and is not kept; a
+// short one can be guessed from it, so the file is for its owner only.
 func Keep(dir, key string, r Record) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
@@ -69,5 +70,5 @@ func Keep(dir, key string, r Record) error {
 	if err != nil {
 		return err
 	}
-	return ticket.WriteAtomic(recordsPath(dir), append(b, '\n'))
+	return ticket.WriteAtomicPrivate(recordsPath(dir), append(b, '\n'))
 }

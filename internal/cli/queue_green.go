@@ -2,6 +2,7 @@ package cli
 
 import (
 	"cmp"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -14,6 +15,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/BeMuCa/jaira/core/gitwt"
 	"github.com/BeMuCa/jaira/core/settings"
@@ -49,13 +51,13 @@ func checkStand(args []string) (s stand, why string) {
 	if top == "" {
 		return stand{}, ""
 	}
-	output := func(dir, name string, args ...string) (string, error) {
-		c := exec.Command(name, args...)
-		c.Dir = dir
+	git := func(args ...string) (string, error) {
+		c := exec.Command("git", args...)
+		c.Dir = top
 		out, err := c.Output()
 		return strings.TrimSpace(string(out)), err
 	}
-	commit, err := output(top, "git", "rev-parse", "--verify", "-q", "HEAD")
+	commit, err := git("rev-parse", "--verify", "-q", "HEAD")
 	if err != nil {
 		return stand{}, "" // no commit yet
 	}
@@ -86,7 +88,7 @@ func checkStand(args []string) (s stand, why string) {
 		}
 		names = append(names, more...)
 	}
-	changed, err := output(top, "git", status...)
+	changed, err := git(status...)
 	if err != nil {
 		return stand{}, "git status failed: " + err.Error()
 	}
@@ -114,13 +116,29 @@ func checkStand(args []string) (s stand, why string) {
 	if err != nil {
 		return stand{}, err.Error()
 	}
-	// Where one is not installed or fails, it is so the next time too. In the
-	// folder of the command: go.mod and .nvmrc choose the version.
-	goes, _ := output(abs, "go", "env", "GOVERSION", "GOOS", "GOARCH", "CGO_ENABLED", "GOFLAGS", "GOEXPERIMENT")
-	node, _ := output(abs, "node", "--version")
+	tools := []string{}
+	for _, tool := range [][]string{
+		{"go", "env", "GOVERSION", "GOOS", "GOARCH", "CGO_ENABLED", "GOFLAGS", "GOEXPERIMENT"},
+		{"node", "--version"},
+	} {
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		c := exec.CommandContext(ctx, tool[0], tool[1:]...)
+		c.WaitDelay = time.Second // for what it started
+		c.Dir = abs               // .nvmrc chooses the version
+		// The one installed, without a download: another that go.mod asks for
+		// is part of the commit.
+		c.Env = append(os.Environ(), "GOTOOLCHAIN=local")
+		out, _ := c.Output() // not installed, or failing, is so the next time too
+		late := ctx.Err() != nil
+		cancel()
+		if late {
+			return stand{}, tool[0] + " does not say its version"
+		}
+		tools = append(tools, string(out))
+	}
 	b, err := json.Marshal([]any{
 		cmp.Or(gitwt.MainCheckout(top), top), rel, args, files, commit,
-		host, runtime.GOOS, runtime.GOARCH, goes, node, env,
+		host, runtime.GOOS, runtime.GOARCH, tools, env,
 	})
 	if err != nil {
 		return stand{}, err.Error()

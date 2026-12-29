@@ -307,8 +307,8 @@ func runQueued(cmd *cobra.Command, forTicket, kind string, memory int, again boo
 		if !ok || r.Exit != 0 {
 			return false
 		}
-		say("already green: this command ended with exit code 0 on commit %.12s at %s on %s; not started again (--again runs it)",
-			r.Commit, r.At.Local().Format("2006-01-02 15:04"), r.Machine)
+		say("already green: this command ended with exit code 0 on commit %.12s at %s; not started again (--again runs it)",
+			r.Commit, r.At.Local().Format("2006-01-02 15:04"))
 		return true
 	}
 	if green() {

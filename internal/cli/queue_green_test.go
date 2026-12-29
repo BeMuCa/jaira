@@ -225,6 +225,12 @@ func TestCheckStandIsOfOneEnvironment(t *testing.T) {
 		return s.key
 	}
 	is("checks.sh", "one")
+	is("go", "$GOTOOLCHAIN > "+filepath.Join(bin, "asked"))
+	key()
+	if b, _ := os.ReadFile(filepath.Join(bin, "asked")); string(b) != "local\n" {
+		t.Errorf("go may download another version: GOTOOLCHAIN=%q", b)
+	}
+	is("go", "go1.26.1")
 	first := key()
 	for what, set := range map[string][2]func(){
 		"machine": {func() { hostname = func() (string, error) { return "elsewhere", nil } }, func() { hostname = host }},
