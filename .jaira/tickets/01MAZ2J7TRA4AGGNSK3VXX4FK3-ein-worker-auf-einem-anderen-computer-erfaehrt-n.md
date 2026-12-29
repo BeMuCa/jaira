@@ -19,7 +19,7 @@ related:
   - 01MAZ18HEJ6T00CSAXSKNDA9F2
 commits: []
 created-at: 2026-12-28T19:38:15Z
-updated-at: 2026-12-29T18:17:09Z
+updated-at: 2026-12-29T19:20:03Z
 updated-by: Sascha
 claimed-by: NVV6MG-3472949
 claimed-at: 2026-12-29T16:16:41Z
@@ -27,13 +27,13 @@ outcome-what: "Neuer Befehl 'jaira worker continue'; Give back in Cockpit, Web, 
 outcome-why: "5KQQRJ lief auf einem zweiten Computer; nach dem Give back erfuhr der Worker dort nichts, und hier startete ein zweiter."
 outcome-resolves: "Der Worker macht weiter, egal wo er laeuft, und es gibt nie zwei. Geprueft: Nebenlaeufigkeit (zwei Claims zugleich, Warten auf Platz, Abbruch mitten im Start), Fehlerpfade (stumm, offline, lehnt ab, aeltere jaira, spaeter Stop), ungewoehnliche Eingabe, Rechte (kein freier Text, keine Eingabe in einen Dialog)."
 executed-by: opus-5-6 medium
-review-summary: "none: the claim compares what the listener compares already"
-round: 18
+review-summary: "none: one line, from the function the silent answer uses already"
+round: 19
 back-from: testing
 back-by: lane
-back-count: 1
-review-gaps: "round 18: nothing to remove. Left as in round 1."
-test-verdict: "pass over f29a3eef4 (master 0.8.9 merged): core/role (affected), core/remote, core/shipped, core/worker, core/release, wintrap, internal/cli (affected) green; build, vet, vet for Windows and the web checks green. Cockpit: its code has not changed since 096e3e495, where every test passed though not in one run; 17 that ran over 5 s at load 17 were green alone. Whole suite: not run yet"
+back-count: 2
+review-gaps: "round 19: nothing to remove. Left as in round 1."
+test-verdict: "fail over ccef9aee3: two cockpit tests of the standstill run at the 5 s limit"
 hunt-verdict: "fail: 9be3d4ff7: a take-over does not say that work was not pushed"
 question: ""
 review-verdict: "accept: every definition-of-done item is met and no blocker found; the three blockers of the closing hunt are fixed and tested. Affected Go and web tests are green at f29a3eef4. internal/tui as a whole hit its 10 minute limit on the loaded machine, its send-back and move tests are green; the cockpit tests were not run again, nothing under core/mod changed since 096e3e495. The whole suite is still to run before the pull request"
@@ -361,3 +361,10 @@ Bekannte Grenze: Worker, die ohne Herdr als Hintergrund-Session hier laufen, sie
 - **2026-12-29 18:16 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-29 18:17 · Sascha** — fixed by the teamlead's decision: 'continue --here' says when no feat/<id> was pushed, that what was done there is not here (test in TestAnOlderWorkerHereDoesNotDecide). The other finding of 18:13 is on WQMHWG
 - **2026-12-29 18:17 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-29 18:19 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-29 18:20 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-29 18:21 · Sascha** — waiting: affected Go tests and the cockpit tests over the merge with AHVD53 (test runs) since 18:21
+- **2026-12-29 18:42 · Sascha** — waiting: board.test.ts of the cockpit in four parts (one run was killed after 10 minutes) since 18:42
+- **2026-12-29 19:19 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-29 19:19 · Sascha** — fixed: the two cockpit tests of the standstill went through 30 to 55 minutes of clock, made for the old 20 minutes; 11 to 22 are enough for 5, and they take 1 to 1.5 s instead of 5. Only a test file
+- **2026-12-29 19:20 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)

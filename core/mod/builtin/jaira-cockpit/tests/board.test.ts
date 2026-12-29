@@ -1526,11 +1526,11 @@ describe('waiting for you', () => {
     for (let i = 0; i < 3; i++) await w.clock.advance(60_000)
     expect(said(w)).toHaveLength(1)
     expect(said(w)[0]).toMatch(/^jaira-cockpit: T8QS1Y stands still in critique: its worker's tab is idle and nothing new came for 5 min\./)
-    for (let i = 0; i < 26; i++) await w.clock.advance(60_000)
+    for (let i = 0; i < 8; i++) await w.clock.advance(60_000)
     expect(said(w)).toHaveLength(1)
     // The ticket moves, and stops again.
-    w.tickets.splice(w.tickets.findIndex(x => (x as { handle: string }).handle === 'T8QS1Y'), 1, still('T8QS1Y', '1970-01-01T00:49:00Z'))
-    for (let i = 0; i < 22; i++) await w.clock.advance(60_000)
+    w.tickets.splice(w.tickets.findIndex(x => (x as { handle: string }).handle === 'T8QS1Y'), 1, still('T8QS1Y', '1970-01-01T00:31:00Z'))
+    for (let i = 0; i < 7; i++) await w.clock.advance(60_000)
     expect(said(w)).toHaveLength(2)
   })
 
@@ -1556,7 +1556,7 @@ describe('waiting for you', () => {
     w.tabs = [{ tab_id: 'w1:t9', label: 'T8QS1Y/worker', agent_status: 'idle' }]
     w.files.set('/run/lead.sock', '')
     await startSession($)
-    for (let i = 0; i < 30; i++) await w.clock.advance(60_000)
+    for (let i = 0; i < 10; i++) await w.clock.advance(60_000)
     expect(said(w)).toEqual([])
     w.files.delete('/run/lead.sock')
     await w.clock.advance(60_000)
