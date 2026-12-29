@@ -25,7 +25,7 @@ func TestAFetchEndsAtItsLimit(t *testing.T) {
 		}
 	}
 	start := time.Now()
-	err := (&Repo{Dir: dir, Limit: 300 * time.Millisecond}).Fetch()
+	err := (&Repo{Dir: dir, Until: start.Add(300 * time.Millisecond)}).Fetch()
 	if !errors.Is(err, ErrOffline) {
 		t.Errorf("got %v, want ErrOffline", err)
 	}
@@ -40,10 +40,10 @@ func TestWhatGitLeavesRunningIsNoFailure(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("the alias is a shell command")
 	}
-	for _, limit := range []time.Duration{0, time.Minute} {
-		r := &Repo{Dir: t.TempDir(), Limit: limit}
+	for _, until := range []time.Time{{}, time.Now().Add(time.Minute)} {
+		r := &Repo{Dir: t.TempDir(), Until: until}
 		if out, errb, err := r.run("", "-c", "alias.x=!sleep 4 & echo done", "x"); err != nil || out != "done\n" {
-			t.Errorf("limit %s: %q, %q, %v", limit, out, errb, err)
+			t.Errorf("until %s: %q, %q, %v", until, out, errb, err)
 		}
 	}
 }

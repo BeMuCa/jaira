@@ -1,7 +1,7 @@
 ---
 id: 01MB0MK6K7FS529RGHABDF2AND
 title: "Ein frischer Klon zeigt alle Tickets oder sagt, dass welche fehlen"
-status: optimize
+status: in-progress
 ready: true
 creator: Sascha
 goal: "Wer klont und jaira startet, sieht dasselbe Board wie alle anderen."
@@ -18,8 +18,9 @@ related: []
 commits:
   - d315c2a1243c557087bf27c4a512d4eb704820e7
   - 17153a8ba5afd3a3f6ffc62bfc2864d1ab7089c1
+  - 0ae302a331f35accd5f4bb3b8d7e6410a5298c2d
 created-at: 2026-12-29T10:12:36Z
-updated-at: 2026-12-29T14:02:35Z
+updated-at: 2026-12-29T14:15:02Z
 updated-by: Sascha
 assignee: Sascha
 assigned-by: Sascha
@@ -30,10 +31,13 @@ outcome-why: "a clone does not bring refs/jaira/*, so list and next showed 31 of
 outcome-resolves: "all five items: fresh-clone test, one stderr line, same 15 git processes and no network afterwards, board and launcher, release note"
 executed-by: opus-5-6 medium
 review-summary: "none"
-round: 2
-back-from: critique
+round: 3
+back-from: testing
 back-by: lane
 back-count: 1
+review-gaps: "replaced the own write-and-rename in core/refsync/first.go by ticket.WriteAtomic/ReadAtomic; left the 3 s people fetch of settleName (internal/cli/name.go) alone: it serves the name question before a board opens and marks a fetch that worked through the same hook"
+test-verdict: "fail: whole touched packages not through yet, stopped for the correction; the real binary did what the ticket asks"
+hunt-verdict: "fail: refs of another remote count as fetched from this one (core/refsync/first.go NeverFetched)"
 ---
 
 # Ein frischer Klon zeigt alle Tickets oder sagt, dass welche fehlen
@@ -72,3 +76,13 @@ back-count: 1
 - **2026-12-29 14:01 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-29 14:02 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-29 14:02 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-29 14:03 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-29 14:04 · Sascha** — testing, real binary at 0ae302a33 on clones of this board: two first commands in parallel both list 329 tickets, no warning, one mark left; unreachable remote: rc 0 and one line, the second command does not try again; 'jaira fetch' after the remote is back ends the line, 329 tickets; .git read-only: rc 0, 32 tickets and the line
+- **2026-12-29 14:04 · Sascha** — waiting: bug hunt (background agent) and the touched packages through heavy (~/.cache/jaira-probes/DF2AND.*/pkgs2.txt) since 14:04
+- **2026-12-29 14:14 · Sascha** — bughunt: change: blocker: core/refsync/first.go:89 (NeverFetched, case "") - class: where the mark is not about the remote used now, any ref under refs/jaira/ counts as "fetched from this remote", also refs that came from another remote or were made here; the same goes for a remote whose URL changes under the same name, because readFetchMark (first.go:51) compares the name only. Example: a fork is origin and holds one ticket of its own, then git config jaira.remote upstream (the command jaira itself advises): the mark becomes "fetched<TAB>upstream" although upstream was never asked, jaira list shows 1 ticket, the ticket on upstream is missing and no line says so. No background fetch started within the next seconds either, the 10-minute stamp of the old remote still holds. With an unreachable new remote it stays silent for good: the mark says fetched, so nothing ever warns. Against the comment at first.go:45-46 "refs of one remote are not those of another". TestTheFirstFetchIsRememberedPerCloneAndRemote covers only a fork without any jaira ref. ran: probe clone with fork+upstream, jaira list twice, exit 0, no stderr, cat .git/jaira/first-fetch = "fetched upstream"; same with remote dead (http://127.0.0.1:1/none) = "fetched dead"; same silence after git remote set-url origin <other repository>
+- **2026-12-29 14:14 · Sascha** — bughunt: change: internal/cli/root.go:324 (openStore -> firstFetch -> fetchMilestones, internal/cli/fetch.go:53) - class: a command run with --dry-run writes into the working tree when it is the first in a clone; g.dryRun is not asked, although root.go:232 says such a command promised to write nothing and nudgeIfStale holds off for it. Holds for every command with --dry-run that opens the store (move, update, sync-tasks, ...). Example: jaira update --dry-run in a fresh clone fetches, writes .jaira/milestones/round-one-R060G3.md and then prints "nothing was written (--dry-run)"; FetchMilestones also runs milestone.Migrate, which moves old files and queues writes. ran: jaira update --dry-run in a fresh clone, then ls .jaira/milestones (file there)
+- **2026-12-29 14:14 · Sascha** — bughunt: change: core/refsync/first.go:109 (FirstFetch) - class: the limit is given to each wait on its own, not to the command: HoldFetch waits up to limit, then Fetch gets the full limit again (gitref.Repo.Limit is per git process, plus 2 s WaitDelay), so the first command can take twice the "at most 30 seconds" of the release note and docs/COMMANDS.md. Example: a background fetch hangs and ends after 24 s without a mark, then the first jaira list waits 30 s more on the same dead remote. ran: hanging uploadpack, jaira fetch --background ended by SIGINT after 25 s, jaira list beside it took 56 s
+- **2026-12-29 14:14 · Sascha** — hunt report: 3 findings, all change, 1 of them a blocker, as notes on DF2AND | read whole: core/gitref/gitref.go and local.go, core/refsync/first.go, schedule.go, send.go, core/bgrun, internal/cli/fetch.go and root.go, internal/tui/refs.go, the new tests; read in the parts around the change and its callers only, not whole: core/refsync/refsync.go, core/ticket/store.go, internal/tui/home.go, model.go, view.go, internal/cli/refs.go, README.md, docs/COMMANDS.md | not blind: the diff I printed held the ticket file, so I read its goal, context, definition of done and outcome, and commit subjects stood in my start context. Not confirmed: a second first-command that waits for the lock returns "nothing to do" (first.go:113) while the first one is still writing the milestone files, so it could list too few; 12 of 12 parallel runs with 26 milestones were right. Not tried: Windows (kill instead of interrupt), a real ssh or https remote, the test suite
+- **2026-12-29 14:14 · Sascha** — bughunt: done at 0ae302a33 - first hunt, 3 findings (3 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: README.md core/gitref/gitref.go core/gitref/limit_test.go core/refsync/first.go core/refsync/first_test.go core/refsync/refsync.go core/refsync/schedule.go core/refsync/send.go core/release/notes/DF2AND.md core/ticket/store.go docs/COMMANDS.md internal/cli/fetch.go internal/cli/firstfetch_test.go internal/cli/root.go internal/tui/firstfetch_test.go internal/tui/home.go internal/tui/model.go internal/tui/refs.go internal/tui/view.go
+- **2026-12-29 14:14 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-29 14:15 · Sascha** — correction: the mark names the repository behind the remote, not the remote's name. A clone whose mark is about another repository and that has refs says the line and starts no network itself (teamlead: a normal start asks the network only in a clone with no refs/jaira at all); the background fetch or 'jaira fetch' ends it. Known limit: a clone with refs from before this version has no mark, and its refs are taken as fetched.

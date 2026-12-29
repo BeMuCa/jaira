@@ -35,18 +35,19 @@ var saidNotFetched bool
 // firstFetch brings the board's tickets into a clone that has never fetched
 // them, and says so when they may be missing.
 func firstFetch(s *ticket.Store) {
-	if refsync.FetchDisabled() {
+	// The fetch writes milestone files, and a dry run promised to write nothing.
+	if g.dryRun || refsync.FetchDisabled() {
 		if refs.NeverFetched() {
 			sayNotFetched(nil)
 		}
 		return
 	}
-	tried, err := refs.FirstFetch(firstFetchLimit)
+	came, err := refs.FirstFetch(firstFetchLimit)
 	if err != nil {
 		sayNotFetched(err)
 		return
 	}
-	if !tried {
+	if !came {
 		return
 	}
 	peopleCache = nil // the names came with it

@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -25,7 +26,9 @@ func TestABoardInAFreshCloneShowsAllOrSaysSo(t *testing.T) {
 		t.Fatal(err)
 	}
 	bob, _ := refClone(t, root, bare, "bob")
-	run(t, bob.Root, "git", "remote", "set-url", "origin", "http://127.0.0.1:1/none")
+	if err := os.Rename(bare, bare+".away"); err != nil {
+		t.Fatal(err)
+	}
 
 	home := func() string {
 		h := &Home{width: 120, height: 40, entries: []HomeEntry{describe(bob.Root, catalogue(t), true)}}
@@ -45,7 +48,9 @@ func TestABoardInAFreshCloneShowsAllOrSaysSo(t *testing.T) {
 		t.Errorf("the launcher does not say it:\n%s", out)
 	}
 
-	run(t, bob.Root, "git", "remote", "set-url", "origin", bare)
+	if err := os.Rename(bare+".away", bare); err != nil {
+		t.Fatal(err)
+	}
 	m.Update(fetchRefs(m.refSync)())
 	if out := m.render(); strings.Contains(out, missing) || !strings.Contains(out, "seen by all") {
 		t.Errorf("after a fetch that worked:\n%s", out)

@@ -35,9 +35,9 @@ func TestAFetchThatRunsIsWaitedForOnce(t *testing.T) {
 	const wait = 3 * time.Second // well above what a loaded machine needs for the call that does not wait
 	for i, want := range []bool{true, false} {
 		start := time.Now()
-		tried, err := open().FirstFetch(wait)
-		if tried || !errors.Is(err, ErrNotFetched) {
-			t.Errorf("call %d: tried %v, err %v", i+1, tried, err)
+		came, err := open().FirstFetch(wait)
+		if came || !errors.Is(err, ErrNotFetched) {
+			t.Errorf("call %d: came %v, err %v", i+1, came, err)
 		}
 		if waited := time.Since(start) >= wait; waited != want {
 			t.Errorf("call %d waited: %v, want %v", i+1, waited, want)

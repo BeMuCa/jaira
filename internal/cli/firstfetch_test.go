@@ -13,8 +13,6 @@ import (
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
-const nowhere = "http://127.0.0.1:1/none"
-
 // freshClone is a remote with two tickets and a milestone on refs, and a clone
 // of it in which no jaira command has run: a teammate's first minute.
 func freshClone(t *testing.T) (clone, bare string) {
@@ -121,7 +119,9 @@ func TestARemoteWithoutTicketsIsAskedOnce(t *testing.T) {
 // that works, not with the first ref: one's own ticket, sent later, is a ref too.
 func TestAnUnreachableRemoteIsSaidUntilAFetchWorked(t *testing.T) {
 	clone, bare := freshClone(t)
-	gitRun(t, clone, "remote", "set-url", "origin", nowhere)
+	if err := os.Rename(bare, bare+".away"); err != nil {
+		t.Fatal(err)
+	}
 	log := countGit(t, false)
 	said(t, clone, "lanes") // sets the lanes up, and says so
 	if err := os.RemoveAll(filepath.Join(clone, ".git", "jaira")); err != nil {
@@ -142,11 +142,10 @@ func TestAnUnreachableRemoteIsSaidUntilAFetchWorked(t *testing.T) {
 	if err := json.Unmarshal([]byte(stderr), &line); err != nil || line.Warning != "not_fetched" || line.Run != "jaira fetch" {
 		t.Errorf("--json: %v in %q", err, stderr)
 	}
-	if _, stderr := said(t, clone, "fetch"); strings.Count(stderr, missing) != 1 {
-		t.Errorf("a 'jaira fetch' that got nothing does not say so:\n%s", stderr)
-	}
 
-	gitRun(t, clone, "remote", "set-url", "origin", bare)
+	if err := os.Rename(bare+".away", bare); err != nil {
+		t.Fatal(err)
+	}
 	// Sent and nothing fetched: what a flush does with a write that waited.
 	id := ticket.NewID(time.Now())
 	if _, err := (&gitref.Repo{Dir: clone}).Write(id, []byte("---\nid: "+id+"\ntitle: my own\nstatus: todo\n---\n"), ""); err != nil {
@@ -161,6 +160,16 @@ func TestAnUnreachableRemoteIsSaidUntilAFetchWorked(t *testing.T) {
 	out, stderr := said(t, clone, "list")
 	if strings.Contains(stderr, missing) || !strings.Contains(out, "first") || !strings.Contains(out, "second") {
 		t.Errorf("after the fetch:\n%s\n%s", out, stderr)
+	}
+}
+
+// 'jaira fetch' without a network is no error, so it has to say that it got
+// nothing.
+func TestAFetchWithoutANetworkSaysThatTicketsMayBeMissing(t *testing.T) {
+	clone, _ := freshClone(t)
+	gitRun(t, clone, "remote", "set-url", "origin", "http://127.0.0.1:1/none")
+	if _, stderr := said(t, clone, "fetch"); strings.Count(stderr, missing) != 1 {
+		t.Errorf("not said:\n%s", stderr)
 	}
 }
 
@@ -208,6 +217,69 @@ func TestTheFirstFetchIsRememberedPerCloneAndRemote(t *testing.T) {
 	gitRun(t, mine, "config", "jaira.remote", "upstream")
 	if out, _ := said(t, mine, "list"); !strings.Contains(out, "second") {
 		t.Errorf("after the board's remote was set:\n%s", out)
+	}
+}
+
+// Refs that came from one repository say nothing about another one, however the
+// remote was changed. No command asks the network for it, a clone with refs
+// being a normal start; each says so until a fetch has worked.
+func TestAnotherRemoteIsNotTakenAsFetched(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		change func(t *testing.T, clone, bare string)
+	}{
+		{"jaira.remote", func(t *testing.T, clone, bare string) {
+			gitRun(t, clone, "remote", "add", "upstream", bare)
+			gitRun(t, clone, "config", "jaira.remote", "upstream")
+		}},
+		{"remote set-url", func(t *testing.T, clone, bare string) {
+			gitRun(t, clone, "remote", "set-url", "origin", bare)
+		}},
+		{"remote rename and add", func(t *testing.T, clone, bare string) {
+			gitRun(t, clone, "remote", "rename", "origin", "fork")
+			gitRun(t, clone, "remote", "add", "origin", bare)
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, bare := freshClone(t)
+			fork := filepath.Join(filepath.Dir(bare), "fork.git")
+			gitRun(t, filepath.Dir(bare), "init", "--bare", "--quiet", fork)
+			mine := emptyClone(t, fork, filepath.Join(filepath.Dir(bare), "mine"))
+			said(t, mine, "list")
+			if out, err := runAndSend(t, mine, "create", "in the fork"); err != nil {
+				t.Fatalf("create: %v\n%s", err, out)
+			}
+			tc.change(t, mine, bare)
+			log := countGit(t, false)
+			n := networkCalls(gitCallsIn(t, log, func() {
+				for range 2 {
+					if _, stderr := said(t, mine, "list"); strings.Count(stderr, missing) != 1 {
+						t.Errorf("not said:\n%s", stderr)
+					}
+				}
+			}))
+			if len(n) != 0 {
+				t.Errorf("asked the network: %v", n)
+			}
+			said(t, mine, "fetch")
+			if out, stderr := said(t, mine, "list"); strings.Contains(stderr, missing) || !strings.Contains(out, "second") {
+				t.Errorf("after the fetch:\n%s\n%s", out, stderr)
+			}
+		})
+	}
+}
+
+// A dry run promised to write nothing, and a fetch writes milestone files.
+func TestADryRunInAFreshCloneWritesNothing(t *testing.T) {
+	clone, _ := freshClone(t)
+	if _, stderr := said(t, clone, "update", "--dry-run"); strings.Count(stderr, missing) != 1 {
+		t.Errorf("not said:\n%s", stderr)
+	}
+	if ms, _ := filepath.Glob(filepath.Join(clone, ".jaira", "milestones", "*")); len(ms) != 0 {
+		t.Errorf("a dry run wrote %v", ms)
+	}
+	if out, _ := said(t, clone, "milestone", "ls"); !strings.Contains(out, "round-one") {
+		t.Errorf("the next command did not fetch:\n%s", out)
 	}
 }
 

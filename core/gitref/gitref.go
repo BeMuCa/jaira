@@ -157,9 +157,9 @@ type Repo struct {
 	// Env is added to the environment of every git this Repo runs.
 	Env []string
 
-	// Limit, when set, ends every git this Repo runs after that long; a fetch
-	// that ran into it is ErrOffline.
-	Limit time.Duration
+	// Until, when set, is when every git this Repo runs has to be through; a
+	// fetch that is not ends as ErrOffline.
+	Until time.Time
 }
 
 // Usable reports whether this working tree can carry tickets on refs at all:
@@ -170,23 +170,30 @@ type Repo struct {
 // use refs" is a permanent property of the checkout, while a refused push is
 // about one ticket at one moment.
 func (r *Repo) Usable() error {
+	_, err := r.UsableBoard()
+	return err
+}
+
+// UsableBoard is Usable and, with the same calls of git, what Board returns.
+func (r *Repo) UsableBoard() (string, error) {
 	out, _, err := r.run("", "rev-parse", "--is-inside-work-tree")
 	if err != nil {
 		if errors.Is(err, ErrNoGit) {
-			return err
+			return "", err
 		}
-		return ErrNoGitRepo
+		return "", ErrNoGitRepo
 	}
 	if strings.TrimSpace(out) != "true" {
-		return ErrNoGitRepo
+		return "", ErrNoGitRepo
 	}
-	if _, _, err := r.run("", "remote", "get-url", r.remote()); err != nil {
+	url, _, err := r.run("", "remote", "get-url", r.remote())
+	if err != nil {
 		if errors.Is(err, ErrNoGit) {
-			return err
+			return "", err
 		}
-		return fmt.Errorf("%w: %s", ErrNoRepo, r.NoRemoteHint())
+		return "", fmt.Errorf("%w: %s", ErrNoRepo, r.NoRemoteHint())
 	}
-	return nil
+	return boardName(strings.TrimSpace(url)), nil
 }
 
 // NoRemoteHint explains a missing remote the way somebody can act on it.
@@ -246,13 +253,13 @@ func (r *Repo) run(stdin string, args ...string) (string, string, error) {
 		return "", "", ErrNoGit
 	}
 	ctx := context.Background()
-	if r.Limit > 0 {
+	if !r.Until.IsZero() {
 		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, r.Limit)
+		ctx, cancel = context.WithDeadline(ctx, r.Until)
 		defer cancel()
 	}
 	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", r.Dir}, args...)...)
-	if r.Limit > 0 {
+	if !r.Until.IsZero() {
 		// Asked first, so git takes its lock files away; Windows knows only the kill.
 		cmd.Cancel = func() error {
 			if cmd.Process.Signal(os.Interrupt) == nil {
@@ -284,7 +291,7 @@ func (r *Repo) run(stdin string, args ...string) (string, string, error) {
 		err = nil // git was through; something it left running, an ssh master, holds its output
 	}
 	if err != nil && ctx.Err() != nil {
-		return "", fmt.Sprintf("timed out after %s", r.Limit), err
+		return "", "timed out: the remote did not answer in time", err
 	}
 	return out.String(), errb.String(), err
 }
