@@ -93,9 +93,9 @@ const (
 
 // apart is how long after one small run that went out of patience the next may:
 // those held back together run out of it together, and what the first one takes
-// has to show before another comes on top. None goes that way while small ones
-// alone take share of the cores, which is as good as all of them: these end,
-// unlike what else may fill the machine.
+// has to show before another comes on top. While small ones alone
+// take share of the cores, which is as good as all of them, that is after
+// patience only: most of these end, unlike what else may fill the machine.
 const apart = 30 * time.Second
 
 // steadyFor is how many seconds Entry.Steady goes back.
@@ -188,9 +188,8 @@ func admit(m Machine, line []Entry, me int, waited time.Duration) (why string, b
 	if twinRuns(line, e) {
 		return "the same check runs already", true
 	}
-	// What the heavy runs take, the small ones, those of them past patienceSmall,
-	// and what all of them were seen to use.
-	heavy, little, long, ours := 0.0, 0.0, 0.0, 0.0
+	// What the heavy runs take, the small ones, and what all were seen to use.
+	heavy, little, ours := 0.0, 0.0, 0.0
 	mem, heavies := m.FreeMB-m.FloorMB, 0
 	crowding := false        // a small one just started out of patience
 	earlier := -1            // the small one that has waited longest
@@ -234,25 +233,19 @@ func admit(m Machine, line []Entry, me int, waited time.Duration) (why string, b
 			heavy += takes
 		default:
 			little += takes
-			// One that waits for the run inside it cannot end before that starts.
-			if l.Used.Seconds >= int(patienceSmall.Seconds()) && !waits[l.PID] {
-				long += takes
-			}
 		}
 	}
 	taken := heavy + little
 	if !e.Heavy() && little == 0 {
 		taken = 0 // one small run always goes beside the heavy ones
 	}
-	// Small ones that go on and on are in the way like a heavy one.
-	filled := heavies > 0 || long >= small.Cores
 	free := max(0, float64(m.Cores)-taken-max(0, m.Busy-ours))
 	if e.Heavy() {
-		if !filled && waited >= patience {
+		if heavies == 0 && waited >= patience {
 			return "", false
 		}
 		if need := min(e.Expect.Cores, share*float64(m.Cores)); need > free {
-			return fmt.Sprintf("needs %.1f cores, %.1f of %d are free", need, free, m.Cores), filled
+			return fmt.Sprintf("needs %.1f cores, %.1f of %d are free", need, free, m.Cores), heavies > 0
 		}
 	} else {
 		// blocked, because this is no waiting for the machine.
@@ -263,7 +256,7 @@ func admit(m Machine, line []Entry, me int, waited time.Duration) (why string, b
 		if earlier >= 0 && waited < patience {
 			return "its turn comes after " + line[earlier].name(), false
 		}
-		if waited >= patienceSmall && !crowding && little < share*float64(m.Cores) {
+		if waited >= patienceSmall && !crowding && (little < share*float64(m.Cores) || waited >= patience) {
 			return "", false
 		}
 		if free <= 0 {
@@ -271,7 +264,7 @@ func admit(m Machine, line []Entry, me int, waited time.Duration) (why string, b
 		}
 	}
 	if need := min(e.Expect.MemMB, m.MemMB*4/5); m.MemMB > 0 && need > mem {
-		return fmt.Sprintf("needs %d MB of memory, %d MB are free", need, max(0, mem)), e.Heavy() && filled
+		return fmt.Sprintf("needs %d MB of memory, %d MB are free", need, max(0, mem)), e.Heavy() && heavies > 0
 	}
 	return "", false
 }

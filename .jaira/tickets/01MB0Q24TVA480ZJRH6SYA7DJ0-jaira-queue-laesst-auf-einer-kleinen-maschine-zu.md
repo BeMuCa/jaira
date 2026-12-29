@@ -23,25 +23,38 @@ related: []
 commits:
   - a5b1f581089ce3f077886227390560c6b701dcb2
 created-at: 2026-12-29T10:55:42Z
-updated-at: 2026-12-29T17:08:46Z
+updated-at: 2026-12-29T18:00:36Z
 updated-by: Sascha
 assignee: Sascha
 assigned-by: Sascha
-claimed-by: NVV6MG-846268
-claimed-at: 2026-12-29T14:53:01Z
-outcome-what: "The queue counts heavy runs for a second small one, counts a small one as planned until two minutes and then with what it took lately, keeps small ones in order (ten minutes at most behind a suspended one), and no longer lets a run just started hide outside load. It learns per repository and kind (kept 30 days), never lower from a full machine, however short the run, and counts orphans through the control group."
+claimed-by: NVV6MG-921259
+claimed-at: 2026-12-29T17:38:38Z
+outcome-what: "The queue counts heavy runs for a second small one, counts a small one as planned until two minutes and then with what it took lately, keeps small ones in order (ten minutes at most behind a suspended one), and no longer lets a run just started hide outside load. A heavy run inside a small one never waits for ever for it. It learns per repository and kind (kept 30 days), never lower from a full machine, however short the run, and counts orphans through the control group."
 outcome-why: "On 4 cores 8 runs started together, load 26: the plan was too low, shared by all repositories, and small runs were let loose beside the heavy ones."
-outcome-resolves: "All seven items, each with a test; measurement in the notes. Checked: concurrency (nested runs, one round), error paths, unusual input (runs shorter than a look), permissions."
+outcome-resolves: "All seven items, each with a test; measurement in the notes. Checked: concurrency (nested runs, one round), error paths, unusual input, permissions."
 executed-by: opus-5-6 medium
-review-summary: "none"
-round: 5
-back-from: testing
-back-by: lane
+review-summary: "Full review of the whole diff at 485db0efe. The queue now adds up what heavy runs, small runs and programs outside it take, and gives a small run room only while a core is left: one always goes beside the heavy ones, further ones wait in the order they came. Those out of patience after two minutes start 30 seconds apart and only until small ones take three quarters of the cores. A small run that lasts longer than two minutes counts with what it took in the last half minute, so nothing heavy that does not fit starts beside it. Plans are kept per repository and kind; the old machine-wide entries are still read, with three quarters of the cores as the least. A run on a full machine never lowers a plan. On Linux with systemd the processor time comes from the control group too, which sees short-lived orphans. 'jaira queue' shows the kinds per repository, --json has the new field repos. In the model of the reported server the old code let up to 19.4 cores of 4 be wanted at once, the new one at most 4.9."
+round: 6
+back-from: signoff
+back-by: person
 back-count: 1
-review-gaps: "the correction removed Slot.work and Slot.peakMB (Slot.last already holds the looks) and the stat of foreign folders; known.Kinds stays, read only, for files of older versions; the model test looks every two seconds (52 s to 12 s)"
-test-verdict: "pass: race run of core/queue, internal/cli -run Queue, wintrap, shipped files, core/release exit 0; vet for Linux, Windows, macOS, build ok; DoD 1-7 checked in the tree, the model test fails against the code before; by hand: old and broken loads.json, a failing command (exit 1, teaches nothing), two runs ending at once both kept, nested runs. whole suite: not run (tests: affected)"
-hunt-verdict: "fail: a heavy run inside a small one that keeps a core busy waits for ever (queue.go:237-247); limit of four readings, asked the teamlead"
+review-gaps: |-
+  note: edge: core/queue/learn.go:146 - the first clean run of a kind in a repository replaces the assumed three quarters of the cores whole, however short it was: a suite answered from the test cache, or 'sleep 3', plans the next real one with about 0 cores; needs a rule for how long a run must be to count as a measurement
+  note: edge: core/queue/queue.go:518 - the rate seen on a free machine is capped at the old plan, so a run that took 2.9 cores for 60 s and then shared a full machine for 50 s is learned as 1.7 cores with --as suite and not remembered as heavy without --as; no plan gets smaller by it; needs a rule that tells a short peak from a long load
+  note: limit: core/queue/learn.go:18 - an older jaira that writes loads.json drops the field repos, so every kind starts again at three quarters of the cores; that is the safe side and is measured again
+  note: limit: core/queue/queue.go:248 - a small run that takes a core or more without end keeps a heavy one that does not fit beside it waiting without end, as a heavy run does; the help and docs/COMMANDS.md say so
+test-verdict: "pass: at 485db0efe (upstream/master 0.8.9 merged): race run of core/queue, model and measuring tests, internal/cli -run Queue, wintrap, shipped files, core/release, vet for Linux, Windows, macOS, shipped-history, check-ticket-commits: exit 0. DoD 1-7 checked in the tree; the model test fails against the code before, the last test against the commit before it. By hand on an earlier build of this branch: old and broken loads.json, a failing command (exit 1, teaches nothing), two runs ending at once both kept, nested runs. whole suite: not run here, CI runs it (teamlead)"
+hunt-verdict: "pass: bughunt done at 485db0efe, 0 findings; five readings, the last allowed by the teamlead's decision; open as notes: queue.go mixed runs learned light, an older jaira drops 'repos' from loads.json; no permissions or secrets touched"
 question: ""
+review-check: "1. cd ~/projects/.worktrees/jaira-ya7dj0 && mkdir -p /tmp/ya7dj0 && go build -o /tmp/ya7dj0/jaira ./cmd/jaira  2. In the same terminal: export HOME=/tmp/ya7dj0 JAIRA_TEST_MACHINE='4 0 16000 12000' - from now on it uses an empty queue of its own and believes in 4 idle cores  3. for i in 1 2; do /tmp/ya7dj0/jaira queue run --as suite sleep 20 & done; for i in 1 2 3; do /tmp/ya7dj0/jaira queue run sleep 20 & done - three lines say 'waiting'  4. /tmp/ya7dj0/jaira queue - one suite and one small run are running, the second suite and two small ones wait, each with its reason  5. After a minute run /tmp/ya7dj0/jaira queue again - it is free and a line 'kind suite in jaira-ya7dj0 took ...' or 'in jaira took ...' names the repository  6. Close the terminal and delete /tmp/ya7dj0"
+review-verdict: "accept: all seven criteria are met, no blocker; core/queue, internal/cli -run Queue, wintrap and the shipped-files test are green at 485db0efe, the model test fails on the old code; the whole suite is still to run before acceptance; behaviour on macOS and Windows only vetted"
+review-round: 5
+review-verdict-gaps: |-
+  note: edge: core/queue/learn.go:146 - the first clean run of a kind in a repository replaces the assumed three quarters of the cores whole, however short it was: a suite answered from the test cache, or 'sleep 3', plans the next real one with about 0 cores; needs a rule for how long a run must be to count as a measurement
+  note: edge: core/queue/queue.go:518 - the rate seen on a free machine is capped at the old plan, so a run that took 2.9 cores for 60 s and then shared a full machine for 50 s is learned as 1.7 cores with --as suite and not remembered as heavy without --as; no plan gets smaller by it; needs a rule that tells a short peak from a long load
+  note: limit: core/queue/learn.go:18 - an older jaira that writes loads.json drops the field repos, so every kind starts again at three quarters of the cores; that is the safe side and is measured again
+  note: limit: core/queue/queue.go:248 - a small run that takes a core or more without end keeps a heavy one that does not fit beside it waiting without end, as a heavy run does; the help and docs/COMMANDS.md say so
+given-back: 0 before round 5
 ---
 
 # jaira queue laesst auf einer kleinen Maschine zu viele Laeufe zugleich los
@@ -119,3 +132,14 @@ question: ""
 - **2026-12-29 17:07 · Sascha** — question to the teamlead (parent session: uds:/run/user/1001/cc-socks/2189739.sock): limit of four readings, one blocker open: a heavy run started inside a small one never starts when the small one keeps a core or more busy beside it and the plan does not fit; before the change it started after ten minutes. 1. (Recommended) correct once more: a small run whose inner one waits does not count as 'long' (one condition in admit and a test), then one more reading. 2. take the cause out: long small runs no longer stop the patience of a heavy one; simpler, but then a heavy one starts beside a long small one after ten minutes, which weakens item 7. 3. keep it as a known limit. The second finding (an older jaira drops 'repos' from loads.json, measured anew) I would leave as a note in all cases.
 - **2026-12-29 17:08 · Sascha** — decision (teamlead 2026-12-29): hunt: option 1. A small run whose inner run waits does not count as long; one condition and a test that would hang without it. One reading, the closing hunt once if signoff asks, the fresh review. If another way to wait for ever turns up, the rule for long small runs (definition of done item 7, a teamlead's item) is taken out without asking and item 7 is ticked as superseded: a queue that never lets somebody start is worse than one that is too full.
 - **2026-12-29 17:08 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-29 17:09 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-29 17:10 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-29 17:10 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-29 17:10 · Sascha** — waiting: bug hunt over the last correction (background agent) since 17:10
+- **2026-12-29 17:37 · Sascha** — hunt report: 0 findings | read as a fix: the hunk in admit (core/queue/queue.go) and its test, with their callers try, starved, heldFor, Ahead, report, learn.go, run_unix.go and aroundIt/runQueued in internal/cli/queue.go; go test ./core/queue is green, and the new test fails when the added condition is taken out; admit probed with a second waiting or running heavy run and a second long small one | not checked: a real nested run through the ten minutes of patience, only admit with set times; the start context of the session showed the subject lines of the last commits before the hunt began
+- **2026-12-29 17:37 · Sascha** — bughunt: done at 485db0efe - fix check, 0 findings (0 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: README.md core/queue/crowd_test.go core/queue/learn.go core/queue/limit_linux.go core/queue/limit_linux_test.go core/queue/limit_other.go core/queue/queue.go core/queue/queue_test.go core/queue/run_unix.go core/queue/run_unix_test.go core/release/notes/YA7DJ0.md docs/COMMANDS.md internal/cli/queue.go
+- **2026-12-29 17:37 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-29 17:38 · Sascha** — waiting: fresh review (new agent) since 17:38
+- **2026-12-29 17:59 · Sascha** — review: done at 485db0efe
+- **2026-12-29 17:59 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-29 18:00 · Sascha** — applied the teamlead's decision after the review: its note on queue.go:248 is another way to wait for ever (a small run that takes a core without end holds a heavy one for good), so the rule for long small runs goes: after ten minutes a heavy one starts beside them. Same class on the small side, found by looking for it: small runs that fill 3/4 of the cores without end held other small ones for good; that ends after ten minutes too.

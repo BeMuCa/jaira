@@ -79,12 +79,13 @@ func TestAdmit(t *testing.T) {
 		"a second small one needs room beside the heavy one":  {box, []Entry{run("video", 7, 500, true), run("", 1, 100, true), little}, 0, "all 8 cores"},
 		"a small one counts as planned while it starts":       {on(0.4, 15000), []Entry{quiet, quiet, quiet, quiet, waitingVideo}, 0, "cores"},
 		"a long small one counts with what it took":           {on(0.1, 15000), []Entry{old(4), waitingVideo}, 0, "cores"},
-		"and no patience starts a heavy one beside it":        {on(0.1, 15000), []Entry{old(4), waitingVideo}, time.Hour, "cores"},
+		"but not for ever, it may never end":                  {on(0.1, 15000), []Entry{old(4), waitingVideo}, patience, ""},
 		"a long small one that idles is not in the way":       {on(8, 15000), []Entry{old(0.1), waitingVideo}, patience, ""},
 		"small ones that wait keep their order":               {box, []Entry{waits, comes}, patienceSmall, "its turn comes after a run"},
 		"but not behind a suspended one for ever":             {box, []Entry{waits, comes}, patience, ""},
 		"one that has not looked yet holds nobody up":         {box, []Entry{comes, little}, 0, ""},
-		"no patience when small ones fill the machine":        {on(8, 15000), append(slices.Clone(littles), little), time.Hour, "all 8 cores"},
+		"no patience when small ones fill the machine":        {on(8, 15000), append(slices.Clone(littles), little), patience - time.Second, "all 8 cores"},
+		"but not for ever then either":                        {on(8, 15000), append(slices.Clone(littles), little), patience, ""},
 		"many small ones at once fill it":                     {box, append(littles, little), 0, "all 8 cores"},
 		"more than the machine has still starts":              {box, []Entry{run("suite", 40, 99999, false)}, 0, ""},
 		"a run inside another is counted once":                {on(3, 12000), []Entry{outer, inner, run("suite", 5, 2000, false)}, 0, ""},
@@ -500,7 +501,7 @@ func TestALongSmallRunCountsWithWhatItTook(t *testing.T) {
 	if err != nil || len(line) != 1 || !line[0].Measured || line[0].Expect.Cores < 1.8 || line[0].Expect.MemMB != 700 || line[0].Heavy() {
 		t.Fatalf("%+v, %v", line, err)
 	}
-	if why, _ := admit(s.meter.last, append(line, run("suite", 3, 500, false)), 1, time.Hour); !strings.Contains(why, "cores") {
+	if why, _ := admit(s.meter.last, append(line, run("suite", 3, 500, false)), 1, patience-time.Second); !strings.Contains(why, "cores") {
 		t.Errorf("a heavy one starts beside it: %q", why)
 	}
 }
