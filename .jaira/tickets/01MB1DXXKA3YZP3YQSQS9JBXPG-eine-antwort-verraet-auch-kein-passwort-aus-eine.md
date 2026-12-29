@@ -1,7 +1,7 @@
 ---
 id: 01MB1DXXKA3YZP3YQSQS9JBXPG
 title: Eine Antwort verraet auch kein Passwort aus einer Verbindungsadresse
-status: in-progress
+status: testing
 ready: true
 creator: Sascha
 goal: Eine Antwort des Teamleads enthaelt auch keinen Teil einer geheimen Umgebungsvariable.
@@ -16,20 +16,20 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-29T17:35:21Z
-updated-at: 2026-12-29T21:24:34Z
+updated-at: 2026-12-29T21:33:08Z
 updated-by: Sascha
 assignee: Sascha
 assigned-by: Sascha
 claimed-by: NVV6MG-2009781
 claimed-at: 2026-12-29T21:13:41Z
 executed-by: sonnet-5-6 medium
-outcome-what: "private() sucht auch Benutzer und Passwort jeder URL in Umgebungsvariablen, roh und dekodiert"
+outcome-what: "private() sucht auch Benutzer und Passwort jeder URL in Umgebungsvariablen, auch mit Komma, Anfuehrung oder Slash im Passwort"
 outcome-why: "Die Pruefung fand nur ganze Werte, ein einzelnes Passwort ging durch"
 outcome-resolves: "DoD 1-3: Teile werden einzeln gesucht, gewoehnliche Woerter nicht, Release-Note liegt bei"
 review-summary: none
 review-gaps: none
 test-verdict: "pass: core/inbox reply tests, wintrap, role check green (exit 0), vet clean"
-hunt-verdict: "fail: a password with comma, quote or slash in a URL is not found (answering.go:402)"
+hunt-verdict: "fail: a password that begins with # ? / (or digits before them) is not found (answering.go:414)"
 round: 2
 back-from: testing
 back-by: lane
@@ -72,3 +72,12 @@ back-count: 1
 - **2026-12-29 21:23 · Sascha** — bughunt: done at a5511f04f - first hunt, 4 findings (3 change, 1 of them blockers, 1 pre-existing); concurrency, error paths, input, permissions checked; files: core/inbox/answering.go core/inbox/answering_test.go core/release/notes/9JBXPG.md
 - **2026-12-29 21:24 · Sascha** — testing: class: userinfo holds characters the pattern excluded; example: postgres://app:abcd,EF12gh@db -> reply passes; fix: cut the value at every :// and take everything up to an @, unless the authority is a plain host:port; test over the characters. Hunter's other two change notes (short/plain passwords, scheme-less proxy, oauth2) are edges, left for the person; only the release-note wording is corrected along
 - **2026-12-29 21:24 · Sascha** — worked: testing on sonnet-5-6 medium (by jaira move)
+- **2026-12-29 21:30 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
+- **2026-12-29 21:31 · Sascha** — critique round 2: kein Befund. testing: note: edge: class: URL, deren Passwort '/', '?' oder '#' enthaelt und deren Kopf wie host:port aussieht (app:12/34@db, Token ab/cd@host) wird uebersprungen; fix: hostPort-Ausnahme enger
+- **2026-12-29 21:31 · Sascha** — worked: critique on sonnet-5-6 medium (by jaira move)
+- **2026-12-29 21:31 · Sascha** — worked: optimize on sonnet-5-6 medium (by jaira move)
+- **2026-12-29 21:31 · Sascha** — waiting: bug hunt, fix check (subagent, sonnet) since 21:31
+- **2026-12-29 21:32 · Sascha** — bughunt: change: blocker: core/inbox/answering.go:414 (with hostPort :402) - class: the "URL plainly begins with its host" shortcut fires whenever the text before the first / ? # looks like host or host:digits, although that / ? # may stand inside the password, so no userinfo is taken and the password goes out in the reply; example: JT_Z=postgres://app:#Secr3tPassw0rd@db/app and a reply "It is #Secr3tPassw0rd" is accepted; same for a password starting with ? or / , for digits before them (2024#Secr3tPassw0rd, 1/Secr3tPassw0rd), and by the same pattern for a user-only token with a slash (https://abc/def123456@host, read); the doc comment at :404 promises any character; the test at answering_test.go:370 only has these characters after letters, which is the one case that works; ran: go test -overlay <scratch test> -run TestZHunt ./core/inbox/ (a.private returned "" for all five passwords)
+- **2026-12-29 21:32 · Sascha** — hunt report: 1 finding (1 change, 1 blocker), a note on 9JBXPG | read as a diff since a5511f04f: core/inbox/answering.go (file printed whole), answering_test.go, release note | nothing left unchecked; the spawn context showed me the two commit subjects of the ticket before the hunt
+- **2026-12-29 21:32 · Sascha** — bughunt: done at 89c6b2fd1 - fix check, 1 findings (1 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/inbox/answering.go core/inbox/answering_test.go core/release/notes/9JBXPG.md
+- **2026-12-29 21:33 · Sascha** — testing: class: die Ausnahme 'URL beginnt mit Host' raet falsch, wenn /?# im Passwort steht; example: postgres://app:#Secr3t@db; fix: Ausnahme ganz weg, jedes @ zaehlt; nur ein Name mit Punkt vor einem pfadartigen Rest wird nicht als Benutzer gesucht

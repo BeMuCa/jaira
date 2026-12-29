@@ -398,37 +398,17 @@ func holdsPath(text, path string) bool {
 	return path != "" && regexp.MustCompile(regexp.QuoteMeta(path)+`[_-]*(?:$|[^\w-])`).MatchString(flat(text))
 }
 
-// hostPort is an authority that names a host and nothing else.
-var hostPort = regexp.MustCompile(`^(\[[^\]]*\]|[^:@]*)(:\d*)?$`)
-
-// userinfos are what may stand before the @ of the URLs in value. A password may be
-// written with any character, a comma or a slash too, so every @ up to the next URL
-// is taken for the end of one, unless the URL plainly begins with its host.
-func userinfos(value string) []string {
-	var out []string
-	for _, rest := range strings.Split(value, "://")[1:] {
-		head := rest
-		if i := strings.IndexAny(rest, "/?#"); i >= 0 {
-			head = rest[:i]
-		}
-		if !strings.Contains(head, "@") && hostPort.MatchString(head) {
-			continue
-		}
-		for i, r := range rest {
-			if r == '@' {
-				out = append(out, rest[:i])
-			}
-		}
-	}
-	return out
-}
+// hostName is a URL that begins with a name with a dot and no @ before its path.
+var hostName = regexp.MustCompile(`^[^:/?#@]*\.[^@/?#]*([/?#]|$)`)
 
 // urlSecrets are the user names and passwords of the URLs in value, as written and
-// decoded, without those that are ordinary words.
+// decoded, without those that are ordinary words. A password may be written with any
+// character, a comma or a slash too, so every @ up to the next URL is taken for the
+// end of one. Where the URL begins with a host name, what stands before the first
+// colon is that host and no user.
 func urlSecrets(value string) []string {
 	var out []string
-	for _, info := range userinfos(value) {
-		user, password, _ := strings.Cut(info, ":")
+	add := func(user, password string) {
 		for _, part := range []string{user, password} {
 			decoded, err := url.PathUnescape(part)
 			if err != nil {
@@ -439,6 +419,18 @@ func urlSecrets(value string) []string {
 					out = append(out, s)
 				}
 			}
+		}
+	}
+	for _, rest := range strings.Split(value, "://")[1:] {
+		for i, r := range rest {
+			if r != '@' {
+				continue
+			}
+			user, password, _ := strings.Cut(rest[:i], ":")
+			if hostName.MatchString(rest) {
+				user = ""
+			}
+			add(user, password)
 		}
 	}
 	return out
