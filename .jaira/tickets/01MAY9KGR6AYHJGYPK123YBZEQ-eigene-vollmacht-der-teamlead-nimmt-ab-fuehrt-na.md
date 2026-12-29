@@ -1,7 +1,7 @@
 ---
 id: 01MAY9KGR6AYHJGYPK123YBZEQ
 title: "Eigene Vollmacht: der Teamlead nimmt ab, fuehrt nach done und merged, wenn die Person weg ist"
-status: in-progress
+status: critique
 ready: true
 creator: alex
 assignee: alex
@@ -22,8 +22,9 @@ related:
   - 01M55VN02AXPN8W084A3VW1WB1
 commits:
   - d34fa3cb206eea147f0fb251c771ba8da64379b0
+  - 276ef9126dff020e4ca2ffdac10fb77806affd38
 created-at: 2026-12-28T12:22:03Z
-updated-at: 2026-12-29T10:35:03Z
+updated-at: 2026-12-29T10:37:22Z
 updated-by: Sascha
 claimed-by: NVV6MG-3548354
 claimed-at: 2026-12-29T10:35:03Z
@@ -93,3 +94,6 @@ back-count: 1
 - **2026-12-29 06:29 · Sascha** — bughunt: done at ed840089a - first hunt, 4 findings (4 change, 2 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: README.md core/away/away.go core/away/away_test.go core/gate/gate.go core/journal/journal.go core/mod/builtin/jaira-cockpit/hooks/presence.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/move/move.go core/release/notes/3YBZEQ.md core/role/builtin/jaira-dispatcher/SKILL.md core/role/builtin/jaira-role-pr/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/shipped/shipped.sha256 core/ticket/schema.go core/web/away.go core/web/phone.go core/web/ui/dist/assets/index-CSIcC3UF.css core/web/ui/dist/assets/index-nRGnvrKj.js core/web/ui/dist/index.html core/web/ui/src/entities/ticket/model/types.ts core/web/ui/src/entities/ticket/ui/BoardCard.svelte core/web/ui/src/entities/ticket/ui/TicketCard.svelte core/web/ui/src/features/set-away/model/away.test.ts core/web/ui/src/features/set-away/model/away.ts core/web/ui/src/features/set-away/model/types.ts core/web/ui/src/features/set-away/ui/AwayPanel.svelte core/web/ui/src/pages/waiting/model/summary.ts core/web/ui/src/widgets/ticket-details/ui/TicketDetails.svelte core/web/web.go docs/COMMANDS.md docs/PHONE.md internal/cli/away.go internal/cli/flow.go internal/cli/mandate.go internal/cli/mandate_test.go internal/cli/roles.go internal/cli/roles_tests.go internal/cli/root.go internal/cli/setfields.go internal/cli/tickets.go internal/cli/web.go internal/cli/web_away.go internal/cli/web_away_test.go internal/cli/web_source.go internal/cli/web_summary.go internal/tui/lanefocus.go internal/tui/view.go
 - **2026-12-29 06:30 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-29 06:41 · Sascha** — waiting: page build and tests of the fix (heavy queue) since 06:41; fixed at the cause: a --force move is never the mandate's, an unassigned ticket is not claimed under it, the mandate is asked again as the move is written and the journal line follows at once, an away sentence may only end in a time of day
+- **2026-12-29 10:35 · Sascha** — in-progress: the four bughunt findings are fixed at their cause. Tests: TestOnlyTheMandateMarksATicket runs every caller with --force; TestTheMandateLetsNothingUnfinishedThrough has nobody's ticket; board.test.ts 'only a message of the person that begins by leaving' has the hunter's sentences. The return race has no test of its own: the mandate is asked again inside the write (core/move/move.go) and the journal line follows before the hooks. Cockpit suite: 1369 pass, 5 fail; two were button lists that lacked the new button (fixed, blocks rerun green), three were 5 s time limits under load, which the version before this ticket hits as well (block 'waiting for you' afterwards 89 of 89).
+- **2026-12-29 10:35 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-29 10:37 · Sascha** — waiting: page build and tests after merging master with v0.8.8 (heavy queue) since 10:37

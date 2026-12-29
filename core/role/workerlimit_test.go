@@ -12,6 +12,7 @@ import (
 // limitRig is one machine: a Herdr, a ~/.jaira and two repositories.
 type limitRig struct {
 	scripts, home, state, bin, path string
+	machine                         string // as JAIRA_TEST_MACHINE has it
 	repos                           [2]string
 }
 
@@ -20,7 +21,7 @@ func newLimitRig(t *testing.T, settings string) *limitRig {
 	if _, err := exec.LookPath("bash"); err != nil {
 		t.Skipf("no bash on this machine: %v", err)
 	}
-	r := &limitRig{home: t.TempDir(), state: t.TempDir(), bin: t.TempDir(), path: jairaPath(t)}
+	r := &limitRig{home: t.TempDir(), state: t.TempDir(), bin: t.TempDir(), path: jairaPath(t), machine: "8 0 16000 15000"}
 	dir := t.TempDir()
 	if _, err := install(dir, false, true, false); err != nil {
 		t.Fatal(err)
@@ -79,7 +80,7 @@ func (r *limitRig) script(name string, args ...string) (int, string) {
 	c := exec.Command("bash", append([]string{filepath.Join(r.scripts, name)}, args...)...)
 	c.Env = append(os.Environ(), "JAIRA_HOME="+r.home, "HERDR_ENV=1", "HERDR_BIN_PATH="+filepath.Join(r.bin, "herdr"),
 		"HERDR_WORKSPACE_ID=", "JAIRA_SPAWN_PAUSE=0", "JAIRA_LANE_TIMEOUT=1", "CLAUDE_CODE_MESSAGING_SOCKET=",
-		"PATH="+r.bin+string(os.PathListSeparator)+r.path)
+		"JAIRA_TEST_MACHINE="+r.machine, "PATH="+r.bin+string(os.PathListSeparator)+r.path)
 	out, _ := c.CombinedOutput()
 	return c.ProcessState.ExitCode(), string(out)
 }
@@ -315,4 +316,30 @@ func TestWorkerLimitSetting(t *testing.T) {
 	want(t, "first under the limit", code, 0, out)
 	code, out = r.spawn(0, "EEEEEE", "worker")
 	want(t, "second under the limit", code, 3, out, "no room")
+}
+
+// Under the floor of free memory nobody starts, limit or not; a person's chat
+// does, and --force is still a person's word.
+func TestNoAgentStartsWithoutMemory(t *testing.T) {
+	t.Parallel()
+	for name, settings := range map[string]string{"no limit set": `{}`, "a limit with room": `{"max-workers": 5}`} {
+		r := newLimitRig(t, settings)
+		r.machine = "8 0 16000 1999"
+		for _, lane := range []string{"worker", "dispatch", "review"} {
+			code, out := r.spawn(0, "AAAAAA", lane)
+			want(t, name+": "+lane, code, 3, out, "no room: only 1999 MB of memory are free", "below 2000 MB")
+		}
+		if _, err := os.Stat(filepath.Join(filepath.Dir(r.repos[0]), ".worktrees", "shop-aaaaaa")); !os.IsNotExist(err) || r.tabs() != 0 {
+			t.Errorf("%s: the refused start made something: worktree %v, %d tabs", name, err, r.tabs())
+		}
+		code, out := r.script("run-lane.sh", "AAAAAA", "critique", r.repos[0])
+		want(t, name+": run-lane", code, 6, out, "no room")
+		code, out = r.spawn(0, "AAAAAA", "explain", "--no-worktree")
+		want(t, name+": a chat", code, 0, out)
+		code, out = r.spawn(1, "BBBBBB", "worker", "--force")
+		want(t, name+": forced", code, 0, out)
+		r.machine = "8 0 16000 2000"
+		code, out = r.spawn(0, "AAAAAA", "worker")
+		want(t, name+": enough again", code, 0, out)
+	}
 }

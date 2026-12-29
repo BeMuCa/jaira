@@ -503,10 +503,22 @@ limits the tickets with an open agent over all repositories. `spawn.sh` exits 3
 with `no room` and names who holds the places: nothing was started. Tell the
 person in one line which ticket waits, and start it again when one of yours is
 finished, or after 20 minutes. Never close a worker you did not start;
-`--force` only on the person's word. Heavy runs - suites, builds, videos - wait
-by themselves in `jaira queue run --as <kind>` until the machine has room;
-`jaira queue` shows what each kind takes here, who runs and why somebody waits.
-Render a video yourself only through it: `jaira queue run --as video <command>`.
+`--force` only on the person's word. The same `no room` comes while less than an
+eighth of the memory is free, with or without that limit.
+
+Tests, builds and npm runs go through `jaira queue run`, yours and those of every
+agent you start, without exception: heavy ones - suites, builds, videos - with
+`--as <kind>`, where they wait until the machine has room, a quick one without.
+`jaira queue` shows what each kind takes here, who runs and why somebody waits;
+do something about its `warning` lines before you start another worker.
+
+A container runs outside the queue, whatever started it, so it needs a limit of
+its own: `docker run --memory 2g --oom-score-adj 900 ...`, or `mem_limit` and
+`oom_score_adj` in a compose file. Without them Linux ended the sessions on
+2026-12-28 and left the containers that had filled the memory.
+
+When the cockpit says that a worker `has ended` for lack of memory, look at `jaira
+queue` first, then start a new one: what the old one did is on the ticket.
 
 ## Here, or on the person's server
 
