@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"slices"
 	"strings"
@@ -112,9 +113,9 @@ func checkStand(args []string) (s stand, why string) {
 	if err != nil {
 		return stand{}, err.Error()
 	}
-	files, err := argFiles(abs, args)
-	if err != nil {
-		return stand{}, err.Error()
+	files, why := argFiles(top, abs, args)
+	if why != "" {
+		return stand{}, why
 	}
 	tools := []string{}
 	for _, tool := range [][]string{
@@ -145,34 +146,88 @@ func checkStand(args []string) (s stand, why string) {
 	return stand{key: hex.EncodeToString(sum[:]), commit: commit, files: files, machine: host}, ""
 }
 
-// argFiles is the hash of every file args name, --flag=file too: a script in a
-// temporary folder is no part of the commit, and it changes between two runs.
-func argFiles(dir string, args []string) (string, error) {
+// leadsAway is what in a shell line goes somewhere this process cannot follow: a
+// variable, the output of a command, cd without a folder, a blank after a
+// backslash. The $ that ends a pattern of go test -run is none of them.
+var leadsAway = regexp.MustCompile("\\$[A-Za-z_{(@*0-9]|`|\\\\\\s|(^|[\\s;&|(])cd\\s*($|[;&|)-])")
+
+// argPaths is every path arg may name: itself, the value of --flag=path, -Cpath,
+// and each word of it, because it may be a line for a shell.
+func argPaths(arg string) []string {
+	seps := " \t\r\n'\"`;&|()<>=,{}"
+	if runtime.GOOS != "windows" { // there it is part of a path
+		seps += ":"
+	}
+	_, value, _ := strings.Cut(arg, "=")
+	paths := append([]string{arg, value}, strings.FieldsFunc(arg, func(r rune) bool { return strings.ContainsRune(seps, r) })...)
+	paths = append(paths, strings.FieldsFunc(arg, func(r rune) bool { return r == '\'' || r == '"' })...)
+	for _, p := range paths {
+		if len(p) > 2 && p[0] == '-' && p[1] != '-' {
+			paths = append(paths, p[2:])
+		}
+	}
+	return paths
+}
+
+// argFiles is the hash of every file args name: a script in a temporary folder
+// is no part of the commit, and it changes between two runs. why says that args
+// lead out of the working tree at top, where neither its commit nor its changes
+// say what runs. dir is the folder of the command.
+func argFiles(top, dir string, args []string) (files, why string) {
+	home, _ := os.UserHomeDir()
+	if real, err := filepath.EvalSymlinks(top); err == nil {
+		top = real
+	}
 	sums := map[string]string{}
-	for _, a := range args {
-		_, value, _ := strings.Cut(a, "=")
-		for _, name := range []string{a, value} {
-			p := name
+	for _, arg := range args {
+		if m := leadsAway.FindString(arg); m != "" {
+			return "", fmt.Sprintf("nobody can say where %q on its command line leads", strings.TrimSpace(m))
+		}
+		for _, name := range argPaths(arg) {
+			p := strings.TrimSuffix(name, "/...") // of go: a folder and those below
+			if p == "" || p == os.DevNull {
+				continue
+			}
+			if p == "~" || strings.HasPrefix(p, "~/") {
+				p = home + p[1:]
+			}
 			if !filepath.IsAbs(p) {
 				p = filepath.Join(dir, p)
 			}
-			if fi, err := os.Stat(p); name == "" || err != nil || !fi.Mode().IsRegular() {
-				continue
+			if real, err := filepath.EvalSymlinks(p); err == nil {
+				p = real
 			}
-			f, err := os.Open(p)
-			if err != nil {
-				return "", err
+			in, err := filepath.Rel(top, p)
+			inside := err == nil && filepath.IsLocal(in)
+			if !inside && strings.ContainsAny(p, "*?[") {
+				return "", name + " on its command line is outside this working tree"
 			}
-			h := sha256.New()
-			_, err = io.Copy(h, f)
-			f.Close()
-			if err != nil {
-				return "", err
+			fi, err := os.Stat(p)
+			switch {
+			case err != nil:
+				if !inside {
+					sums[name] = "missing"
+				}
+			case fi.IsDir():
+				if !inside || gitwt.Top(p) != top {
+					return "", name + " on its command line is outside this working tree; run it from there"
+				}
+			case fi.Mode().IsRegular():
+				f, err := os.Open(p)
+				if err != nil {
+					return "", err.Error()
+				}
+				h := sha256.New()
+				_, err = io.Copy(h, f)
+				f.Close()
+				if err != nil {
+					return "", err.Error()
+				}
+				sums[name] = hex.EncodeToString(h.Sum(nil))
 			}
-			sums[name] = hex.EncodeToString(h.Sum(nil))
 		}
 	}
-	return fmt.Sprint(sums), nil // sorted by name
+	return fmt.Sprint(sums), "" // sorted by name
 }
 
 // hasInput says that something but a terminal or the null device feeds f.

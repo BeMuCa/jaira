@@ -250,3 +250,70 @@ func TestCheckStandIsOfOneEnvironment(t *testing.T) {
 		}
 	}
 }
+
+// What the arguments lead to is in the key, or nothing is kept.
+func TestArgFilesStayInTheTree(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the lines are for a POSIX shell")
+	}
+	top, away := t.TempDir(), filepath.Join(t.TempDir(), "a b")
+	for _, d := range []string{filepath.Join(top, ".git"), filepath.Join(top, "sub"), filepath.Join(top, "nested", ".git"), away} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	plain := filepath.Dir(away)
+	script := filepath.Join(plain, "x.sh")
+	if err := os.Symlink(plain, filepath.Join(top, "link")); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{
+		{"bash", "-c", "cd " + plain + " && sh check.sh"},
+		{"bash", "-c", "cd '" + away + "' && sh check.sh"},
+		{"bash", "-c", "cd " + plain + "/a\\ b && sh check.sh"},
+		{"bash", "-c", "cd ../" + filepath.Base(plain) + " ; cd .. && sh check.sh"},
+		{"bash", "-c", "cd link && sh check.sh"},
+		{"bash", "-c", "cd nested;sh check.sh"},
+		{"bash", "-c", "cd $WT && sh check.sh"},
+		{"bash", "-c", "cd `cat where` && sh check.sh"},
+		{"bash", "-c", "cd && sh check.sh"},
+		{"bash", "-c", "cd - ; sh check.sh"},
+		{"bash", "-c", "cd ~ && sh check.sh"},
+		{"bash", "-c", "for f in " + plain + "/*.sh; do sh f; done"},
+		{"env", "-C", plain, "sh", "check.sh"},
+		{"make", "-C" + plain},
+		{"npm", "--prefix=" + plain, "test"},
+		{"go", "test", "../..."},
+	} {
+		if files, why := argFiles(top, top, args); why == "" {
+			t.Errorf("%q is kept: %s", args, files)
+		}
+	}
+	for _, args := range [][]string{
+		{"go", "test", "-race", "-run", "^(TestA|TestB)$", "./...", "./sub/..."},
+		{"bash", "-c", "cd sub && go test ./... 2>/dev/null; exit $?"},
+		{"go", "-C", "sub", "test", "example.com/shop/..."},
+		{"task", "test", "URL=http://localhost:3000/x"},
+	} {
+		if _, why := argFiles(top, top, args); why != "" {
+			t.Errorf("%q is not kept: %s", args, why)
+		}
+	}
+	// A script counts with its content wherever it is named.
+	for _, args := range [][]string{{"sh", script}, {"bash", "-c", "sh " + script + " && true"}, {"x", "--with=" + script}} {
+		var was string
+		for _, text := range []string{"", "exit 0", "exit 1"} {
+			if text != "" {
+				if err := os.WriteFile(script, []byte(text), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			files, why := argFiles(top, top, args)
+			if files == was || why != "" {
+				t.Errorf("%q with %q: %s, %s", args, text, files, why)
+			}
+			was = files
+		}
+		os.Remove(script)
+	}
+}
