@@ -172,6 +172,19 @@ func TestQueueRunsAGreenCheckOnce(t *testing.T) {
 	put("sub/.jaira/tests-env", "export SUB_DB\n")
 	git("commit", "-qam", "no name")
 	look("no name of a variable", sub("SUB_DB=a"), true, 0, "is no name of a variable")
+	git("rm", "-q", "--cached", "sub/.jaira/tests-env")
+	put(".git/info/exclude", "away\ntests-env\n")
+	git("commit", "-qm", "ignored")
+	look("variables that are not committed", sub("SUB_DB=a"), true, 0, "tests-env is no plain file of this commit")
+	if err := os.Remove(filepath.Join(repo, "sub/.jaira/tests-env")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("names", filepath.Join(repo, "sub/.jaira/tests-env")); err == nil {
+		put("sub/.jaira/names", "SUB_DB\n")
+		git("add", "-f", "sub")
+		git("commit", "-qm", "a link")
+		look("a link to the variables", sub("SUB_DB=a"), true, 0, "tests-env is no plain file of this commit")
+	}
 	look("at the top", r.run(0, count), true, 0, "")
 
 	// Another worktree of the same repository on the same commit.

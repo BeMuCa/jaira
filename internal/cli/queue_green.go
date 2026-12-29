@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -72,13 +73,18 @@ func checkStand(args []string) (s stand, why string) {
 		return stand{}, "" // no commit yet
 	}
 	// Whoever lists a command says that it tests this tree and nothing else.
-	if !slices.ContainsFunc(committed(git, "tests-once"), func(line string) bool {
+	listed, _ := committed(git, abs, "tests-once")
+	if !slices.ContainsFunc(listed, func(line string) bool {
 		return slices.Equal(strings.Fields(line), args)
 	}) {
 		return stand{}, ""
 	}
 	names := slices.Clone(checkEnv)
-	for _, n := range committed(git, "tests-env") {
+	more, err := committed(git, abs, "tests-env")
+	if err != nil {
+		return stand{}, err.Error()
+	}
+	for _, n := range more {
 		if !envName.MatchString(n) {
 			return stand{}, fmt.Sprintf("%q in .jaira/tests-env is no name of a variable", n)
 		}
@@ -148,16 +154,31 @@ func checkStand(args []string) (s stand, why string) {
 	return stand{key: hex.EncodeToString(sum[:]), commit: commit, machine: host}, ""
 }
 
-// committed is what the file name in .jaira of the folder holds on HEAD, one
-// entry per line, blank lines and # comments left out; none without the file.
-func committed(git func(...string) (string, error), name string) (entries []string) {
-	text, _ := git("show", "HEAD:./"+ticket.DirName+"/"+name)
+// committed is what the file name in .jaira of the folder abs holds on HEAD, one
+// entry per line, blank lines and # comments left out; none without the file. One
+// that is there in any other way - a link, ignored by git - is an error.
+func committed(git func(...string) (string, error), abs, name string) (entries []string, err error) {
+	path := ticket.DirName + "/" + name
+	entry, err := git("ls-tree", "HEAD", path)
+	if err != nil {
+		return nil, fmt.Errorf("git ls-tree failed: %w", err)
+	}
+	if _, err := os.Lstat(filepath.Join(abs, path)); entry == "" && errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if !strings.HasPrefix(entry, "100") {
+		return nil, errors.New(path + " is no plain file of this commit")
+	}
+	text, err := git("show", "HEAD:./"+path)
+	if err != nil {
+		return nil, fmt.Errorf("git show failed: %w", err)
+	}
 	for _, line := range strings.Split(strings.TrimPrefix(text, "\uFEFF"), "\n") {
 		if line = strings.TrimSpace(line); line != "" && !strings.HasPrefix(line, "#") {
 			entries = append(entries, line)
 		}
 	}
-	return entries
+	return entries, nil
 }
 
 // hasInput says that something but a terminal or the null device feeds f.
