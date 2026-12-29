@@ -75,6 +75,12 @@ func TestQueueRunsAGreenCheckOnce(t *testing.T) {
 	look("uncommitted", r.run(0, count), true, 0, "not kept for the next run: the working tree has uncommitted changes")
 	look("uncommitted again", r.run(0, count), true, 0, "not kept")
 	git("commit", "-qam", "two")
+	git("update-index", "--skip-worktree", "a.txt")
+	look("a file git hides", r.run(0, count), true, 0, "told to hide changes")
+	git("update-index", "--no-skip-worktree", "a.txt")
+	git("update-index", "--assume-unchanged", "a.txt")
+	look("another way to hide it", r.run(0, count), true, 0, "told to hide changes")
+	git("update-index", "--no-assume-unchanged", "a.txt")
 	left := func() { os.Remove(filepath.Join(repo, "left.txt")) }
 	look("changed while it ran", r.run(0, "dirty="+ran), true, 0, "uncommitted changes after it ran")
 	left()
@@ -93,6 +99,21 @@ func TestQueueRunsAGreenCheckOnce(t *testing.T) {
 	look("does not leave the green before it", r.run(0, count), true, 0, "")
 	if runtime.GOOS != "windows" {
 		look("stopped, and exits 0", r.run(0, "stopsitself="+ran, "--again"), true, 0, "it was stopped")
+		look("stopped as it ends", r.run(0, "stopsatonce="+ran, "--again"), true, 0, "it was stopped")
+	}
+
+	// A folder reached by a link is in the repository it really lies in.
+	if err := os.Symlink(r.repos[1], filepath.Join(repo, "away")); err == nil {
+		put(".git/info/exclude", "away\n")
+		linked := r.run(0, count)
+		linked.Dir = filepath.Join(repo, "away")
+		linked.Env = append(linked.Env, "PWD="+linked.Dir)
+		look("by a link", linked, true, 0, "")
+		linked = r.run(0, count)
+		linked.Dir = filepath.Join(repo, "away")
+		linked.Env = append(linked.Env, "PWD="+linked.Dir)
+		look("by a link again", linked, true, 0, "")
+		os.Remove(filepath.Join(repo, "away"))
 	}
 
 	// A board in a folder of the repository.
@@ -110,6 +131,9 @@ func TestQueueRunsAGreenCheckOnce(t *testing.T) {
 	look("a board below again", sub("SUB_DB=a"), false, 0, already)
 	look("its variable", sub("SUB_DB=b"), true, 0, "")
 	git("checkout", "-q", ".")
+	put("sub/.jaira/tests-env", "export SUB_DB\n")
+	git("commit", "-qam", "no name")
+	look("no name of a variable", sub("SUB_DB=a"), true, 0, "is no name of a variable")
 	look("at the top", r.run(0, count), true, 0, "")
 
 	// Another worktree of the same repository on the same commit.
@@ -225,6 +249,7 @@ func TestCheckStandIsOfOneEnvironment(t *testing.T) {
 		return s.key
 	}
 	is("checks.sh", "one")
+	is("checks.sh.conf", "y")
 	for _, tool := range []string{"go", "node"} {
 		is(tool, "broken; exit 1")
 		if s, why := checkStand([]string{"task", "test"}); s.key != "" || !strings.Contains(why, tool+" does not say its version") {
@@ -237,7 +262,7 @@ func TestCheckStandIsOfOneEnvironment(t *testing.T) {
 		"machine": {func() { hostname = func() (string, error) { return "elsewhere", nil } }, func() { hostname = host }},
 		"go":      {func() { is("go", "go1.27.0") }, func() { is("go", "go1.26.1") }},
 		"script":  {func() { is("checks.sh", "two") }, func() { is("checks.sh", "one") }},
-		"config":  {func() { is("checks.sh.conf", "x") }, func() { os.Remove(script + ".conf") }},
+		"config":  {func() { is("checks.sh.conf", "x") }, func() { is("checks.sh.conf", "y") }},
 		"node":    {func() { is("node", "v26.0.0") }, func() { is("node", "v24.1.0") }},
 	} {
 		set[0]()
@@ -251,62 +276,72 @@ func TestCheckStandIsOfOneEnvironment(t *testing.T) {
 	}
 }
 
-// What the arguments lead to is in the key, or nothing is kept.
+// Only a plain command is kept, whose arguments stay in the tree or name a file.
 func TestArgFilesStayInTheTree(t *testing.T) {
 	if runtime.GOOS == "windows" {
-		t.Skip("the lines are for a POSIX shell")
+		t.Skip("the paths are those of a POSIX system")
 	}
-	top, away := t.TempDir(), filepath.Join(t.TempDir(), "a b")
-	for _, d := range []string{filepath.Join(top, ".git"), filepath.Join(top, "sub"), filepath.Join(top, "nested", ".git"), away} {
+	real := func(dir string) string {
+		d, err := filepath.EvalSymlinks(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return d
+	}
+	top, away := real(t.TempDir()), real(t.TempDir())
+	for _, d := range []string{filepath.Join(top, ".git"), filepath.Join(top, "sub"), filepath.Join(top, "nested", ".git")} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
-	plain := filepath.Dir(away)
-	script := filepath.Join(plain, "x.sh")
-	if err := os.Symlink(plain, filepath.Join(top, "link")); err != nil {
+	script := filepath.Join(away, "x.sh")
+	if err := os.Symlink(away, filepath.Join(top, "link")); err != nil {
 		t.Fatal(err)
 	}
 	for _, args := range [][]string{
-		{"bash", "-c", "cd " + plain + " && sh check.sh"},
-		{"bash", "-c", "cd '" + away + "' && sh check.sh"},
-		{"bash", "-c", "cd " + plain + "/a\\ b && sh check.sh"},
-		{"bash", "-c", "cd ../" + filepath.Base(plain) + " ; cd .. && sh check.sh"},
-		{"bash", "-c", "cd link && sh check.sh"},
-		{"bash", "-c", "cd nested;sh check.sh"},
-		{"bash", "-c", "cd $WT && sh check.sh"},
-		{"bash", "-c", "cd `cat where` && sh check.sh"},
-		{"bash", "-c", "cd && sh check.sh"},
-		{"bash", "-c", "cd - ; sh check.sh"},
-		{"bash", "-c", "cd ~ && sh check.sh"},
-		{"bash", "-c", "for f in " + plain + "/*.sh; do sh f; done"},
-		{"env", "-C", plain, "sh", "check.sh"},
-		{"make", "-C" + plain},
-		{"npm", "--prefix=" + plain, "test"},
+		{"bash", "-c", "true"},
+		{"bash", "-ec", "./check.sh"},
+		{"x", "cd sub && cd ../../other && sh check.sh"},
+		{"x", "cd;sh"},
+		{"x", "$WT/check.sh"},
+		{"x", "`cat where`"},
+		{"x", "require('/x')"},
+		{"sh", "/dev/zero"},
+		{"sh", "args.sh", "@" + away + "/check.sh"},
+		{"sh", "link/*.sh"},
+		{"sh", "link"},
+		{"sh", "nested"},
+		{"sh", "sub/../../x/check.sh"},
+		{"sh", away + "/*.sh"},
+		{"env", "-C", away, "sh", "check.sh"},
+		{"env", "PYTHONPATH=lib:" + away, "x"},
+		{"make", "-C" + away},
+		{"make", "-C../other"},
+		{"npm", "--prefix=" + away, "test"},
+		{"x", "~/check.sh"},
 		{"go", "test", "../..."},
+		{"go", "test", ".."},
 	} {
 		if files, why := argFiles(top, top, args); why == "" {
 			t.Errorf("%q is kept: %s", args, files)
 		}
 	}
 	for _, args := range [][]string{
-		{"go", "test", "-race", "-run", "^(TestA|TestB)$", "./...", "./sub/..."},
-		{"bash", "-c", "cd sub && go test ./... 2>/dev/null; exit $?"},
-		{"go", "-C", "sub", "test", "example.com/shop/..."},
-		{"task", "test", "URL=http://localhost:3000/x"},
+		{"go", "test", "-race", "-p", "2", "-run", "^(TestA|TestB.*)$", "./...", "./sub/..."},
+		{"go", "-C", "sub", "test", "example.com/shop/...", "-coverprofile=cover.out"},
+		{"task", "test:all", "URL=http://localhost:3000/x", "OUT=/dev/null"},
+		{"npx", "playwright", "test", "sub/a.spec.ts"},
 	} {
 		if _, why := argFiles(top, top, args); why != "" {
 			t.Errorf("%q is not kept: %s", args, why)
 		}
 	}
-	// A script counts with its content wherever it is named.
-	for _, args := range [][]string{{"sh", script}, {"bash", "-c", "sh " + script + " && true"}, {"x", "--with=" + script}} {
-		var was string
-		for _, text := range []string{"", "exit 0", "exit 1"} {
-			if text != "" {
-				if err := os.WriteFile(script, []byte(text), 0o644); err != nil {
-					t.Fatal(err)
-				}
+	// A script outside counts with its content.
+	for _, args := range [][]string{{"sh", script}, {script}, {"x", "--with=" + script}, {"x", "-f" + script}} {
+		was := ""
+		for _, text := range []string{"exit 0", "exit 1"} {
+			if err := os.WriteFile(script, []byte(text), 0o644); err != nil {
+				t.Fatal(err)
 			}
 			files, why := argFiles(top, top, args)
 			if files == was || why != "" {
@@ -314,6 +349,5 @@ func TestArgFilesStayInTheTree(t *testing.T) {
 			}
 			was = files
 		}
-		os.Remove(script)
 	}
 }

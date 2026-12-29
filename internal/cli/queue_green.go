@@ -36,6 +36,11 @@ var checkEnv = []string{
 	"NODE_ENV", "NODE_OPTIONS", "NODE_PATH",
 }
 
+var (
+	envName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+	hidden  = regexp.MustCompile(`(?m)^[Sa-z] `)
+)
+
 var hostname = os.Hostname // a test is on another machine with it
 
 // stand is what a check ran on. Two with the same key are the same check.
@@ -45,6 +50,9 @@ type stand struct{ key, commit, files, machine string }
 // holds for nobody else, and why says the reason, "" outside a repository.
 func checkStand(args []string) (s stand, why string) {
 	abs, err := filepath.Abs(g.dir)
+	if err == nil {
+		abs, err = filepath.EvalSymlinks(abs) // the tree the command really runs in
+	}
 	if err != nil {
 		return stand{}, err.Error()
 	}
@@ -87,6 +95,11 @@ func checkStand(args []string) (s stand, why string) {
 		if err != nil {
 			return stand{}, err.Error()
 		}
+		for _, n := range more {
+			if !envName.MatchString(n) {
+				return stand{}, fmt.Sprintf("%q in .jaira/tests-env is no name of a variable", n)
+			}
+		}
 		names = append(names, more...)
 	}
 	changed, err := git(status...)
@@ -95,6 +108,14 @@ func checkStand(args []string) (s stand, why string) {
 	}
 	if changed != "" {
 		return stand{}, "the working tree has uncommitted changes"
+	}
+	// S and a small letter are files whose changes git was told not to show.
+	listed, err := git("ls-files", "-v")
+	if err != nil {
+		return stand{}, "git ls-files failed: " + err.Error()
+	}
+	if hidden.MatchString(listed) {
+		return stand{}, "git is told to hide changes of some files (git ls-files -v)"
 	}
 	if hasInput(os.Stdin) {
 		return stand{}, "it is given input, which nobody compares (</dev/null gives it none)"
@@ -146,73 +167,45 @@ func checkStand(args []string) (s stand, why string) {
 	return stand{key: hex.EncodeToString(sum[:]), commit: commit, files: files, machine: host}, ""
 }
 
-// leadsAway is what in a shell line goes somewhere this process cannot follow: a
-// variable, the output of a command, cd without a folder, a blank after a
-// backslash. The $ that ends a pattern of go test -run is none of them.
-var leadsAway = regexp.MustCompile("\\$[A-Za-z_{(@*0-9]|`|\\\\\\s|(^|[\\s;&|(])cd\\s*($|[;&|)-])")
+// notPlain is an argument that is more than a name, a flag or a pattern: a line
+// for a shell or another interpreter, or something one of them expands. Where it
+// leads nobody here can say.
+var notPlain = regexp.MustCompile("^-[A-Za-z]{0,3}c$|[\\s;&<>'\"`\\\\]|\\$[A-Za-z_{(@*0-9]")
 
-// argPaths is every path arg may name: itself, the value of --flag=path, -Cpath,
-// and each word of it, because it may be a line for a shell.
-func argPaths(arg string) []string {
-	seps := " \t\r\n'\"`;&|()<>=,{}"
-	if runtime.GOOS != "windows" { // there it is part of a path
-		seps += ":"
-	}
-	_, value, _ := strings.Cut(arg, "=")
-	paths := append([]string{arg, value}, strings.FieldsFunc(arg, func(r rune) bool { return strings.ContainsRune(seps, r) })...)
-	paths = append(paths, strings.FieldsFunc(arg, func(r rune) bool { return r == '\'' || r == '"' })...)
-	for _, p := range paths {
-		if len(p) > 2 && p[0] == '-' && p[1] != '-' {
-			paths = append(paths, p[2:])
-		}
-	}
-	return paths
-}
+// leadsOut is a path in an argument that may leave the working tree: absolute,
+// upwards, of a home folder, or behind an @.
+var leadsOut = regexp.MustCompile(`(^|=|,|^-[A-Za-z])(/|~|@)|:(/[^/]|~|@)|(^|[=,:/]|^-[A-Za-z])\.\.(/|$)`)
 
 // argFiles is the hash of every file args name: a script in a temporary folder
-// is no part of the commit, and it changes between two runs. why says that args
-// lead out of the working tree at top, where neither its commit nor its changes
-// say what runs. dir is the folder of the command.
+// is no part of the commit, and it changes between two runs. why says that one
+// of args may lead out of the working tree at top, where neither its commit nor
+// its changes say what runs; what is not understood counts as that. dir is the
+// folder of the command, and both are free of links.
 func argFiles(top, dir string, args []string) (files, why string) {
-	home, _ := os.UserHomeDir()
-	if real, err := filepath.EvalSymlinks(top); err == nil {
-		top = real
-	}
 	sums := map[string]string{}
-	for _, arg := range args {
-		if m := leadsAway.FindString(arg); m != "" {
-			return "", fmt.Sprintf("nobody can say where %q on its command line leads", strings.TrimSpace(m))
+	for i, arg := range args {
+		if i > 0 && notPlain.MatchString(arg) {
+			return "", fmt.Sprintf("%.40q may lead anywhere; only a plain command is kept, so put a line for a shell into a script", arg)
 		}
-		for _, name := range argPaths(arg) {
-			p := strings.TrimSuffix(name, "/...") // of go: a folder and those below
-			if p == "" || p == os.DevNull {
+		_, value, _ := strings.Cut(arg, "=")
+		names := []string{arg, value}
+		if len(arg) > 2 && arg[0] == '-' && arg[1] != '-' {
+			names = append(names, arg[2:])
+		}
+		named := false // one of names is a file, or the null device
+		for _, name := range names {
+			if name == "" {
 				continue
 			}
-			if p == "~" || strings.HasPrefix(p, "~/") {
-				p = home + p[1:]
-			}
+			p := name
 			if !filepath.IsAbs(p) {
 				p = filepath.Join(dir, p)
 			}
-			if real, err := filepath.EvalSymlinks(p); err == nil {
-				p = real
-			}
-			in, err := filepath.Rel(top, p)
-			inside := err == nil && filepath.IsLocal(in)
-			if !inside && strings.ContainsAny(p, "*?[") {
-				return "", name + " on its command line is outside this working tree"
-			}
 			fi, err := os.Stat(p)
 			switch {
-			case err != nil:
-				if !inside {
-					sums[name] = "missing"
-				}
-			case fi.IsDir():
-				if !inside || gitwt.Top(p) != top {
-					return "", name + " on its command line is outside this working tree; run it from there"
-				}
-			case fi.Mode().IsRegular():
+			case name == os.DevNull:
+				named = true
+			case err == nil && fi.Mode().IsRegular():
 				f, err := os.Open(p)
 				if err != nil {
 					return "", err.Error()
@@ -223,11 +216,36 @@ func argFiles(top, dir string, args []string) (files, why string) {
 				if err != nil {
 					return "", err.Error()
 				}
-				sums[name] = hex.EncodeToString(h.Sum(nil))
+				sums[name], named = hex.EncodeToString(h.Sum(nil)), true
+			case err == nil && !fi.IsDir():
+				return "", name + " on its command line is no file that can be compared"
+			case !filepath.IsAbs(name) && !within(top, p):
+				return "", name + " on its command line is outside this working tree; run it from there"
 			}
+		}
+		if !named && (filepath.IsAbs(arg) || filepath.IsAbs(value) || leadsOut.MatchString(arg)) {
+			return "", arg + " on its command line may lead out of this working tree; run it from the folder it tests"
 		}
 	}
 	return fmt.Sprint(sums), "" // sorted by name
+}
+
+// within says that p, or the last folder above it that exists, belongs to the
+// working tree at top, and to no other one inside it.
+func within(top, p string) bool {
+	for {
+		if real, err := filepath.EvalSymlinks(p); err == nil {
+			if fi, err := os.Stat(real); err != nil || !fi.IsDir() {
+				real = filepath.Dir(real)
+			}
+			return gitwt.Top(real) == top
+		}
+		up := filepath.Dir(p)
+		if up == p {
+			return false
+		}
+		p = up
+	}
 }
 
 // hasInput says that something but a terminal or the null device feeds f.

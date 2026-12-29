@@ -165,9 +165,9 @@ func Run(cmd *exec.Cmd, self []string, slot *Slot) (int, error) {
 		case err := <-done:
 			if stopped != nil {
 				<-stopped
-			} else if atTerminal {
+			} else {
 				// The command may be gone before the signal that ended
-				// it arrives here.
+				// it arrives here, or both came at once.
 				select {
 				case sig := <-sigs:
 					by = sig.(syscall.Signal)

@@ -30,20 +30,22 @@ func TestQueueHelperCommand(t *testing.T) {
 		fmt.Fprintf(os.Stdout, "out %s\n", in)
 		fmt.Fprint(os.Stderr, "err\n")
 		os.Exit(7)
-	case "count", "countred", "dirty", "dirtyred", "stopsitself": // leave a line; dirty also a file in the repository
+	case "count", "countred", "dirty", "dirtyred", "stopsitself", "stopsatonce": // leave a line; dirty also a file in the repository
 		f, _ := os.OpenFile(arg, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
 		fmt.Fprintln(f, what)
 		f.Close()
 		if strings.HasPrefix(what, "dirty") {
 			_ = os.WriteFile("left.txt", nil, 0o644)
 		}
-		if what == "stopsitself" { // stops the run it is in, and says all went well
+		if strings.HasPrefix(what, "stops") { // stops the run it is in, and says all went well
 			sigs := make(chan os.Signal, 1)
 			signal.Notify(sigs, syscall.SIGTERM)
 			pid, _ := strconv.Atoi(os.Getenv(queueEnv))
 			run, _ := os.FindProcess(pid)
 			_ = run.Signal(syscall.SIGTERM)
-			<-sigs
+			if what == "stopsitself" {
+				<-sigs
+			}
 		}
 		if strings.HasSuffix(what, "red") {
 			os.Exit(3)

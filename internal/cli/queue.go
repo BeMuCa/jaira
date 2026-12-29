@@ -198,14 +198,14 @@ A red one always runs again, and one that is running already is waited for. The
 result counts for every worktree of the repository, on this machine, with the
 same version of Go and Node and the same values of CI, TZ, LANG, LC_ALL, the
 usual GO* and NODE_* variables and those .jaira/tests-env names, one per line.
-It is not kept with uncommitted changes (ticket files aside), when the command is
-given input on stdin, or when its arguments lead out of the working tree: cd or
--C to another folder, a variable or $(...) in a line for a shell. Run it from the
-folder it tests. A file the command names, a script in /tmp say, counts with its
-content, so one that names a report it writes runs again; other files outside the
-repository and those git ignores are not looked at, and a pipe without pipefail
-is green whatever its first command said. Runs of any other kind, and small ones,
-always start.
+It is not kept with uncommitted changes (ticket files aside), or when the command
+is given input on stdin. And only a plain command is kept: a line for a shell
+(bash -c), a variable, or an argument that leads out of the working tree, as cd
+and -C do, makes it run every time. Run it from the folder it tests, and put a
+longer line into a script. A file the command names, a script in /tmp say, counts
+with its content, so one that names a report it writes runs again; other files
+outside the repository and those git ignores are not looked at. Runs of any other
+kind, and small ones, always start.
 
 Everything after the command belongs to it, flags included. It is started
 directly, without a shell. The ticket shown in 'jaira queue' is the one the
