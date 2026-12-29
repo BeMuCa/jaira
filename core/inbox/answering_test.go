@@ -341,6 +341,7 @@ func TestAReplyCarriesNothingPrivate(t *testing.T) {
 		"see " + filepath.Join(real, "README.md"),
 		"the key is in ~/.ssh/id_work",
 		`it is "~/x"`, `~\notes.txt`, "~ada/notes.txt",
+		"see _~/.ssh/id_work_", "__~/clients/acme__", "~~~/clients/acme~~", "-I~/clients/acme", "file://~/clients/acme",
 		"$HOME/notes.txt", "${HOME}/notes.txt", "$env:USERPROFILE/notes.txt", `%userprofile%\notes.txt`, "$JAIRA_HOME/private", `$env:HOMEPATH\x`,
 	} {
 		if _, _, err := a.Reply(key, text); !errors.Is(err, ErrPrivate) {
@@ -355,7 +356,7 @@ func TestAReplyCarriesNothingPrivate(t *testing.T) {
 	if _, _, err := a.Reply(key, "the password is hunter2hunter2"); !errors.Is(err, ErrSecret) {
 		t.Errorf("a password: %v", err)
 	}
-	if _, _, err := a.Reply(key, "core/inbox/answering.go has it, the route is /api/v1/users, about ~5/10 done, /srcs/x, /work/other-projects, /work/other-project-two, HEAD~2"); err != nil {
+	if _, _, err := a.Reply(key, "core/inbox/answering.go has it, the route is /api/v1/users, about ~5/10 done, /srcs/x, /work/other-projects, /work/other-project-two, HEAD~2, HEAD~2/x"); err != nil {
 		t.Errorf("a path of the repository: %v", err)
 	}
 }

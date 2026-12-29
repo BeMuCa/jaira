@@ -376,8 +376,9 @@ func (a *Answering) Reply(key, text string) (Stored, Sent, error) {
 	return q, sent, err
 }
 
-// homeWord is the home directory written another way than as its path.
-var homeWord = regexp.MustCompile(`(?i)(?:^|[^\w/.~])~(?:[a-z_][\w.-]*)?[/\\]|\$\{?(?:env:)?(?:HOME|HOMEPATH|USERPROFILE|JAIRA_HOME|(?:LOCAL)?APPDATA)\b|%(?:HOMEPATH|USERPROFILE|JAIRA_HOME|(?:LOCAL)?APPDATA)%`)
+// homeWord is the home directory written another way than as its path. A name after ~
+// begins with no digit, so HEAD~2/x is none.
+var homeWord = regexp.MustCompile(`(?i)~(?:[a-z_][\w.-]*)?[/\\]|\$\{?(?:env:)?(?:HOME|HOMEPATH|USERPROFILE|JAIRA_HOME|(?:LOCAL)?APPDATA)\b|%(?:HOMEPATH|USERPROFILE|JAIRA_HOME|(?:LOCAL)?APPDATA)%`)
 
 // separators are the ways to write one between two folders, doubled as in JSON too.
 var separators = regexp.MustCompile(`[/\\]+(?:\.[/\\]+)*`)
