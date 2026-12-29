@@ -272,7 +272,10 @@ func (l *List) Alias(person, alias string) (bool, error) {
 		l.People = append(l.People, Person{Name: person})
 		p = &l.People[len(l.People)-1]
 	}
-	p.Aliases = append(p.Aliases, alias)
+	// A joined line can carry the person's own name, which is no other name.
+	if !same(alias, p.Name) {
+		p.Aliases = append(p.Aliases, alias)
+	}
 	return true, nil
 }
 
@@ -469,13 +472,19 @@ func (l *List) merge(from, to *Person, id string) {
 	to.Aliases = append(append(to.Aliases, from.Name), from.Aliases...)
 	to.Tokens = append(to.Tokens, from.Tokens...)
 	to.takeKeys(from)
+	i := l.place(from)
+	l.People = slices.Delete(l.People, i, i+1)
+}
+
+// place is where the line p points at stands. Lines are told apart by place,
+// never by name: a hand edit can leave two lines of one name.
+func (l *List) place(p *Person) int {
 	for i := range l.People {
-		// By place, not by name: a hand edit can leave two lines of one name.
-		if &l.People[i] == from {
-			l.People = slices.Delete(l.People, i, i+1)
-			return
+		if &l.People[i] == p {
+			return i
 		}
 	}
+	return -1
 }
 
 // Check says why name cannot be a jaira name, or nil.
@@ -552,10 +561,12 @@ func onlyKeys(p *Person) bool { return len(p.Keys) > 0 && len(p.Aliases) == 0 &&
 // join moves the keys of other to p, drops other's line and returns p, which
 // has moved.
 func (l *List) join(p, other *Person) *Person {
-	name := p.Name
 	p.takeKeys(other)
 	p.Tokens = append(p.Tokens, other.Tokens...)
-	gone := other.Name
-	l.People = slices.DeleteFunc(l.People, func(x Person) bool { return x.Name == gone })
-	return l.Find(name)
+	at, gone := l.place(p), l.place(other)
+	l.People = slices.Delete(l.People, gone, gone+1)
+	if at > gone {
+		at--
+	}
+	return &l.People[at]
 }
