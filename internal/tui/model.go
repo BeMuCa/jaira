@@ -79,6 +79,13 @@ const (
 
 // Model is the board's state.
 type Model struct {
+	// GoOn has the worker of a ticket go on that was given back, on whichever computer it
+	// runs, and returns what the person has to know. It may take minutes, so it runs off
+	// the update loop. nil does nothing.
+	GoOn func(root, id string) (problem string)
+	// givenBack is the ticket GoOn is due for.
+	givenBack string
+
 	store *ticket.Store
 	lanes *lane.Set
 
@@ -1279,6 +1286,22 @@ func tick() tea.Cmd {
 
 // Update satisfies tea.Model.
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	next, cmd := m.update(msg)
+	if m.givenBack == "" {
+		return next, cmd
+	}
+	id, root, goOn := m.givenBack, m.store.Root, m.GoOn
+	m.givenBack = ""
+	if goOn == nil {
+		return next, cmd
+	}
+	return next, tea.Batch(cmd, func() tea.Msg { return wentOnMsg{id: id, problem: goOn(root, id)} })
+}
+
+// wentOnMsg is what became of the worker of a ticket that was given back.
+type wentOnMsg struct{ id, problem string }
+
+func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
@@ -1341,6 +1364,12 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case refTickMsg:
 		return m, tea.Batch(fetchRefs(m.refSync), refTick())
+
+	case wentOnMsg:
+		if msg.problem != "" {
+			m.notify(fmt.Sprintf("%s is given back, but no worker goes on with it:\n\n%s", ticket.Handle(msg.id), msg.problem), true)
+		}
+		return m, nil
 
 	case refRejectedMsg:
 		m.refRejected(msg)
@@ -2651,6 +2680,9 @@ func (m *Model) moveTo(id string, target *lane.Lane, why string) {
 		trimMsg = strings.TrimSpace(left + "\n\n" + trimMsg)
 	}
 	trimErr := res.SettleErr
+	if env.Lanes.GivesBack(full.Status, res.Ticket.Status) {
+		m.givenBack = full.ID
+	}
 	m.finishMove(full.ID)
 	if m.mode == modeMessage {
 		// finishMove has worse news of its own; do not paper over it.
@@ -2736,6 +2768,9 @@ func (m *Model) forceMove() {
 
 	trimMsg := settleMessage(res.Trimmed, res.Kept, res.Filed, res.Holds, p.target.ID)
 	trimErr := res.SettleErr
+	if env.Lanes.GivesBack(p.shown.Status, res.Ticket.Status) {
+		m.givenBack = p.ticketID
+	}
 	m.finishMove(p.ticketID)
 	if m.mode == modeMessage {
 		// finishMove has worse news of its own; do not paper over it.

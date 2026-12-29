@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { carried, choicesOf, executeText, isCockpitGone, isMovedSince, marksOf, outcomeOf, payloadOf, planOf, type Choice } from './decide.ts';
+import { carried, choicesOf, executeText, isCockpitGone, isLeftSilent, isMovedSince, marksOf, outcomeOf, payloadOf, planOf, type Choice } from './decide.ts';
 import type { Decided } from '../../../entities/phone/model/types.ts';
 import { normalCode } from '../../../entities/phone/model/passkey.ts';
 import { cardsOf, type Answer } from './waiting.ts';
@@ -162,4 +162,13 @@ test('Execute names its step from the press on, and is not offered again while t
   assert.equal(label(slow, false, at + 31), 'Execute');
   // Right after it, by a clock that lags by less than a second.
   assert.equal(label(slow, false, at + 29.5), 'Execute');
+});
+
+test('a give-back whose computer did not answer offers to go on here, until something newer is known', () => {
+  const d: Decided = { ticket: 'AAAAAA', state: 'done', received: '2026-12-28T10:00:00Z', moved: true, text: '', outcome: { kind: 'givenBack', notes: [{ kind: 'computerSilent', what: 'box' }] } };
+  assert.equal(isLeftSilent(d, d, false), true);
+  assert.equal(isLeftSilent(d, { ...d }, false), false);
+  assert.equal(isLeftSilent(d, d, true), false);
+  const other: Decided = { ...d, outcome: { kind: 'givenBack', notes: [{ kind: 'sameWorker' }] } };
+  assert.equal(isLeftSilent(other, other, false), false);
 });

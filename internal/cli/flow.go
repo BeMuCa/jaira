@@ -32,6 +32,7 @@ func newMoveCmd() *cobra.Command {
 		commitsFrom              string
 		force                    bool
 		dryRun                   bool
+		noContinue               bool
 		fromLane                 string
 	)
 	cmd := &cobra.Command{
@@ -47,6 +48,11 @@ to exactly the same rules.
 
 Moving to a lane the ticket is already in succeeds and changes nothing, so this
 command is safe to retry.
+
+Moved back out of a lane a person owns into one an agent works, the ticket's
+worker goes on, on whichever computer it runs, as with 'jaira worker continue'.
+Only where jaira started one for it; --no-continue leaves it alone. When that
+computer does not answer within two minutes, stderr says how to go on here.
 
 --dry-run answers "would this be refused, and why" without writing anything: the
 same fields are staged in memory, the same gates run, and the exit code is the
@@ -296,6 +302,12 @@ one the real move would have returned.`,
 					res.DoDUnticked, ticket.Handle(t.ID))
 			}
 
+			// Not from the board or the page: both have their own way to the worker.
+			var goesOn *continued
+			if known && !noContinue && env.Lanes.GivesBack(from.ID, t.Status) {
+				goesOn = continueAfterMove(cmd.Context(), t.ID, false, cmd.ErrOrStderr())
+			}
+
 			if g.jsonOut {
 				out := map[string]any{
 					"ticket": ticketJSON(t, env.Lanes), "moved": true,
@@ -304,6 +316,9 @@ one the real move would have returned.`,
 				}
 				if res.LeftShortPath != "" {
 					out["left_short_path"] = res.LeftShortPath
+				}
+				if goesOn != nil {
+					out["worker"] = goesOn
 				}
 				if res.Filed {
 					out["filed_on_entry"] = true
@@ -354,6 +369,7 @@ one the real move would have returned.`,
 	f.StringVar(&commitsFrom, "commits-from", "",
 		"a directory in another git repository holding this ticket's code: record its commits naming the ticket as <repo>@<sha>")
 	f.BoolVar(&force, "force", false, "override gate refusals; recorded in the output")
+	f.BoolVar(&noContinue, "no-continue", false, "do not have the ticket's worker go on after a move back out of a person's lane")
 	f.BoolVar(&dryRun, "dry-run", false, "run the gates and report, writing nothing")
 	f.StringVar(&fromLane, "from-lane", "",
 		"read this lane's structured output as JSON on stdin and validate it against the lane's contract")

@@ -31,6 +31,7 @@ func newBoardCmd() *cobra.Command {
 			// Board switches happen inside the program (Model.switchBoard):
 			// restarting the process per switch dropped the alternate screen
 			// for a frame, flashing the terminal through on every switch.
+			m.GoOn = goOnFromBoard
 			return runBoard(m)
 		},
 	}

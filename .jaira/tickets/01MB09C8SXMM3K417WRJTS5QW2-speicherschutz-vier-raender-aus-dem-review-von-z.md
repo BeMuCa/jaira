@@ -1,7 +1,7 @@
 ---
 id: 01MB09C8SXMM3K417WRJTS5QW2
 title: "Speicherschutz: vier Raender aus dem Review von ZZAX2Y"
-status: in-progress
+status: signoff
 ready: true
 creator: Sascha
 goal: jaira queue und der Hinweis auf beendete Worker sagen nie etwas Falsches und verschweigen kein fehlendes Limit.
@@ -21,7 +21,7 @@ related: []
 follows: 01MAZ9FD31GA2AXXG7MGZZAX2Y
 commits: []
 created-at: 2026-12-29T06:56:34Z
-updated-at: 2026-12-29T20:23:01Z
+updated-at: 2026-12-29T20:49:26Z
 updated-by: Sascha
 assignee: Sascha
 assigned-by: Sascha
@@ -29,35 +29,34 @@ claimed-by: NVV6MG-121633
 claimed-at: 2026-12-29T19:59:58Z
 outcome-what: "The queue says when --memory sets no limit, cleans foreign names before printing, reads the cause of a kill from the kernel's count of limit kills, gives 125 when systemd-run fails, goes past a run suspended with Ctrl-Z unless its command works on, and keeps most of the start plan after a first run of five seconds. The cockpit writes its 'told' marks by version, so one session tells."
 outcome-why: "The queue and the line about ended workers said wrong things or kept silent: no limit without a word, 'own limit' on a full machine, two wake-ups, a line blocked by Ctrl-Z."
-outcome-resolves: "All seven items, each with its test as proof; what stays is in the notes: small runs may lose their order after ten minutes, a short peak on a full machine is learned a little too light."
+outcome-resolves: "All seven items, each with its test as proof; both fix-now edges of the first review are closed in the last commit. What stays is in the notes."
 executed-by: opus-5-6 medium
-review-summary: "Read whole, no delta. The queue now prints one stderr line when --memory sets no limit (no systemd, or a run inside another run). It tells 'over its own limit' from 'machine full' by the kernel's count of limit kills in the group above the run, not by peak memory. 'queue exec' reports over an inherited pipe that it started, so a systemd-run that fails gives exit 125 and not the command's 1. A run whose process is stopped (Ctrl-Z) is passed by, waiting or running, unless its command still works; the entry carries command_pid for that. A first run of five seconds or less takes only a quarter off the start plan. Container names, tickets, folders and commands are cleaned before printing. In the cockpit the 'told' marks are written against the version they were read at, so of two sessions one speaks. Ran green: core/queue, shipped, release, wintrap, the role check, all TestQueue*, vet for Linux, darwin and windows, 69 cockpit tests around questions, ended workers and two sessions."
+review-summary: "Delta review from 19862b231, 8 changed lines, both findings of the previous review looked at. The plan of a kind now keeps memory that lies above the start value (a quarter of the machine) when a lighter run follows, also when a failed run showed it; a new case in TestLearn covers that. The --memory line now says that no limit of that size could be set here, and names systemd only as what a limit needs in general. The whole change, reviewed before: the queue says when --memory sets no limit, cleans names before it prints them, takes the cause of exit code 137 from the kernel's count of limit kills, gives 125 when systemd-run fails, goes past a run suspended with Ctrl-Z, and of two cockpit sessions only one tells about an ended worker."
 review-gaps: |-
-  note: edge: fix-now: core/queue/learn.go:153 - class: memory a longer run took is dropped at once instead of by a quarter; a first run of 3 s, a failed one with 9000 MB, a clean one with 900 MB plan 3010, 9000, 900 MB (run). Fix: take the memory over only while the plan is not above start(m).MemMB, plus this case in TestLearn
-  note: edge: fix-now: internal/cli/queue.go:378 - class: a wrong reason; --memory 99999999999999 on a machine with systemd says a limit needs Linux with systemd (run), a probe that ran out of its 10 s would too. Fix: say that no such limit could be set here, and name systemd only as what it needs in general
+  note: edge: core/queue/learn.go:153 - class: memory a long run took is dropped at once instead of by a quarter, now below the start value; first run on a full machine 150 s with 3500 MB (start 4000), then a clean one with 900 MB plans 900 MB, before the last commit 2850 MB (run). Fix: ask for both, Seconds <= brief and MemMB <= start(m).MemMB, plus this case in TestLearn; a failed run of 3500 MB after a brief first one still needs a measured flag per number
   note: edge: core/queue/queue.go:76 - class: only the first process of the command is asked whether it is stopped; bash -c "timeout 25 ..." suspended works on inside timeout, and a second --as suite started beside it (run). Needs a look at the whole tree
   note: limit: core/queue/limit_linux.go cause - a run ended by a full machine is called over its limit when another run hits its own limit within the two seconds since the last look; the group of the run is gone by then
   note: limit: register.tsx markOnce - on a Claude Code whose store has no versions two sessions can still both speak; the write is a plain one there
   note: elsewhere: core/queue/run_unix.go whole - time spent suspended counts as time worked, so such a run teaches too few cores; there before this change (c17cf60f3), new ticket
   note: elsewhere: core/queue/queue.go registry - a process stopped in the moment it holds registry.lock stops the whole line until it is woken; rare (one hit in 729 stops, by the bug hunt), there before this change (805f91567), new ticket
-test-verdict: "pass: core/queue, core/shipped, core/role, core/release, wintrap and all TestQueue* green at 19862b231, vet of core/queue for darwin, windows, freebsd; cockpit (unchanged since 82a05bcd2): 937 of 942 of board.test.ts green in four parts, the 5 others hit the 5 s limit while the machine was full and pass alone, as fast as on the old code; DoD 1-7 verified; tried by hand on the first commit: Ctrl-Z in a terminal, two runs over the limit at once, files at the limit, no systemd. whole suite: not run yet"
-hunt-verdict: "pass: closing hunt done at 19862b231, no blocker left; the open edges (learning after mixed or suspended runs, a part of the command in its own process group, the reason named for a refused --memory number) and one pre-existing (registry lock held by a suspended run) are notes for the person; no permissions or secrets touched, so no second hunter"
+test-verdict: "pass: core/queue, core/release, core/role, wintrap, TestQueue(Ends|Tells|Goes|Does) green after the two fix-now edges; tried: --memory 99999999999999 names no wrong reason any more, exit 0; the rest was tested at 19862b231 (all TestQueue*, 937 of 942 of board.test.ts in four parts, the 5 others pass alone). whole suite: not run yet"
+hunt-verdict: "pass: stop-after-fix, no hunt in round 4; closing hunt done at 19862b231 without a blocker"
 round: 4
 back-from: review
 back-by: lane
 back-count: 1
-review-verdict: "accept: all seven definition-of-done items hold in the code and in the tests; no blocker, two small edges go back once"
-review-round: 3
+review-verdict: "accept: delta review from 19862b231, both fix-now findings are answered, all seven definition-of-done items stand, no blocker; one new small edge in the memory plan. Green: core/queue, internal/wintrap, the shipped-files test, internal/cli -run Queue; the whole suite has not run here"
+review-round: 4
 review-check: "1. cd ~/projects/.worktrees/jaira-ts5qw2 && go build -o ~/.cache/jaira-ts5qw2 ./cmd/jaira && ~/.cache/jaira-ts5qw2 queue run --as suite sleep 300  2. press Ctrl-Z: the shell says the job is stopped  3. in the same terminal run ~/.cache/jaira-ts5qw2 queue run --as suite true: it does not wait for the stopped run (other work on the machine may still hold it)  4. type fg, then Ctrl-C: the first run goes on and then ends  5. run ~/.cache/jaira-ts5qw2 queue run --memory 60 python3 -c 'x=bytearray(200<<20)'; echo $?: a line says it went over its limit of 60 MB, then 137  6. run PATH=/bin-none ~/.cache/jaira-ts5qw2 queue run --memory 50 /bin/true: a line says --memory 50 has no effect"
 review-verdict-gaps: |-
-  note: edge: fix-now: core/queue/learn.go:153 - class: memory a longer run took is dropped at once instead of by a quarter; a first run of 3 s, a failed one with 9000 MB, a clean one with 900 MB plan 3010, 9000, 900 MB (run). Fix: take the memory over only while the plan is not above start(m).MemMB, plus this case in TestLearn
-  note: edge: fix-now: internal/cli/queue.go:378 - class: a wrong reason; --memory 99999999999999 on a machine with systemd says a limit needs Linux with systemd (run), a probe that ran out of its 10 s would too. Fix: say that no such limit could be set here, and name systemd only as what it needs in general
+  note: edge: core/queue/learn.go:153 - class: memory a long run took is dropped at once instead of by a quarter, now below the start value; first run on a full machine 150 s with 3500 MB (start 4000), then a clean one with 900 MB plans 900 MB, before the last commit 2850 MB (run). Fix: ask for both, Seconds <= brief and MemMB <= start(m).MemMB, plus this case in TestLearn; a failed run of 3500 MB after a brief first one still needs a measured flag per number
   note: edge: core/queue/queue.go:76 - class: only the first process of the command is asked whether it is stopped; bash -c "timeout 25 ..." suspended works on inside timeout, and a second --as suite started beside it (run). Needs a look at the whole tree
   note: limit: core/queue/limit_linux.go cause - a run ended by a full machine is called over its limit when another run hits its own limit within the two seconds since the last look; the group of the run is gone by then
   note: limit: register.tsx markOnce - on a Claude Code whose store has no versions two sessions can still both speak; the write is a plain one there
   note: elsewhere: core/queue/run_unix.go whole - time spent suspended counts as time worked, so such a run teaches too few cores; there before this change (c17cf60f3), new ticket
   note: elsewhere: core/queue/queue.go registry - a process stopped in the moment it holds registry.lock stops the whole line until it is woken; rare (one hit in 729 stops, by the bug hunt), there before this change (805f91567), new ticket
 stop-after-fix: "true"
+given-back: 0 before round 4
 ---
 
 # Speicherschutz: vier Raender aus dem Review von ZZAX2Y
@@ -141,3 +140,11 @@ stop-after-fix: "true"
 - **2026-12-29 20:20 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
 - **2026-12-29 20:21 · Sascha** — stop-after-fix set by the worker: two small fix-now edges, no lock, no parser
 - **2026-12-29 20:23 · Sascha** — waiting: TestQueue(Ends|Tells|Goes|Does) after the fix-now since 20:23
+- **2026-12-29 20:24 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-29 20:24 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-29 20:24 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-29 20:24 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-29 20:24 · Sascha** — waiting: second review agent since 20:24
+- **2026-12-29 20:36 · Sascha** — waiting: go test ./internal/cli -run Queue of the review, in the queue since 20:30; summary and gaps are written, verdict and move follow it
+- **2026-12-29 20:49 · Sascha** — review: done at e915c7b8f
+- **2026-12-29 20:49 · Sascha** — worked: review on opus-5-6 medium (by jaira move)

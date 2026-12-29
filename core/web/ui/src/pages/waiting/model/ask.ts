@@ -5,10 +5,10 @@ import { messageOf, kindOf, type HeadKind, type Message, type Outcome } from './
 import type { OverviewKind } from '../../../../../../mod/builtin/jaira-cockpit/hooks/phone-overview.ts';
 import { t } from '../../../../../../mod/builtin/jaira-cockpit/hooks/texts.ts';
 
-export type Kind = 'translate' | 'explain' | 'prepared' | 'questions' | 'answer' | 'explain-ticket' | 'discuss' | OverviewKind;
-export const LABELS = { translate: t.translate, translating: t.translating, original: t.original, explain: t.explain, explaining: t.explaining, explainAll: t.explainAll, discuss: t.discuss };
+export type Kind = 'translate' | 'explain' | 'prepared' | 'questions' | 'answer' | 'explain-ticket' | 'discuss' | 'continue-here' | OverviewKind;
+export const LABELS = { translate: t.translate, translating: t.translating, original: t.original, explain: t.explain, explaining: t.explaining, explainAll: t.explainAll, discuss: t.discuss, goOnHere: t.goOnHere };
 // What an ask of these starts goes on whether or not the page hears of it.
-const ACTS: ReadonlySet<Kind> = new Set<Kind>(['answer', 'explain-ticket', 'discuss']);
+const ACTS: ReadonlySet<Kind> = new Set<Kind>(['answer', 'explain-ticket', 'discuss', 'continue-here']);
 
 // One press. at is this phone's clock, in seconds; answer is what the cockpit
 // said, or why there is nothing. lostAt is since when jaira web did not answer;

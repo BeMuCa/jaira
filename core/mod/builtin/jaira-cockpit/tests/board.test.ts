@@ -249,6 +249,11 @@ type World = {
   // A move without an answer in time (J5PZMF): it went through all the same,
   // it did not, or the ticket cannot be read afterwards either.
   moveHangs?: 'went' | 'not' | 'unread'
+  // What jaira worker continue --elsewhere, and --here, answers: exit code,
+  // stdout, stderr. noFlag: a jaira older than --no-continue.
+  elsewhere?: [number, string, string?]
+  goesOnHere?: [number, string, string?]
+  noFlag?: boolean
   // The store fails this many more reads, then works.
   storeFailsGets?: number
   // What went to another session, and why it is refused there.
@@ -553,6 +558,7 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
     if (cmd === 'jaira' && args[0] === 'lanes') return ok(JSON.stringify(w.oldJaira ? { lanes: LANES.lanes.map(({ human_exit, requires_question, ...l }) => l) } : LANES))
     if (cmd === 'jaira' && args[0] === 'list' && w.listFails) return refuse('jaira: timed out')
     if (cmd === 'jaira' && args[0] === 'list') return ok(JSON.stringify({ count: w.tickets.length, tickets: w.tickets }))
+    if (cmd === 'jaira' && w.noFlag && args.includes('--no-continue')) return refuse('jaira: unknown flag: --no-continue')
     if (cmd === 'jaira' && args[0] === 'move' && w.movedFirst && !args.includes('--dry-run')) return ok(`${args[1]} is already in ${args[3]}\n`)
     if (cmd === 'jaira' && args[0] === 'move' && args[3] === 'in-progress' && w.moveFails !== undefined) return { value: { exitCode: 3, stdout: '', stderr: w.moveFails, isStdoutTruncated: false, isStderrTruncated: false } }
     if (cmd === 'jaira' && args[0] === 'move' && !args.includes('--dry-run') && w.failMoveTo === args[3]) {
@@ -564,6 +570,10 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
     if (cmd === 'jaira' && args[0] === 'move' && args.includes('--dry-run')) {
       const error = (w.warns ? `${OLDER}\n` : '') + JSON.stringify({ error: { code: 3, reason: 'gate_refused', violations: w.refusals } })
       return { value: { exitCode: 3, stdout: '', stderr: error, isStdoutTruncated: false, isStderrTruncated: false } }
+    }
+    if (cmd === 'jaira' && args[0] === 'worker' && args[1] === 'continue') {
+      const [code, stdout, stderr = ''] = (args.includes('--here') ? w.goesOnHere : w.elsewhere) ?? [0, '{"went":"here","on":""}']
+      return { value: { exitCode: code, stdout, stderr, isStdoutTruncated: false, isStderrTruncated: false } }
     }
     if (cmd === 'jaira' && args[0] === '--version') return ok(`jaira version ${w.version}\n`)
     if (cmd === 'jaira' && args[0] === 'self' && args.includes('--check')) {
@@ -1511,17 +1521,32 @@ describe('waiting for you', () => {
     w.tickets.push(still('T8QS1Y', T0))
     w.tabs = [{ tab_id: 'w1:t9', label: 'T8QS1Y/worker', agent_status: 'idle' }]
     await startSession($)
-    for (let i = 0; i < 18; i++) await w.clock.advance(60_000)
+    for (let i = 0; i < 4; i++) await w.clock.advance(60_000)
     expect(said(w)).toEqual([])
-    for (let i = 0; i < 10; i++) await w.clock.advance(60_000)
+    for (let i = 0; i < 3; i++) await w.clock.advance(60_000)
     expect(said(w)).toHaveLength(1)
-    expect(said(w)[0]).toMatch(/^jaira-cockpit: T8QS1Y stands still in critique: its worker's tab is idle and nothing new came for 20 min\./)
-    for (let i = 0; i < 5; i++) await w.clock.advance(60_000)
+    expect(said(w)[0]).toMatch(/^jaira-cockpit: T8QS1Y stands still in critique: its worker's tab is idle and nothing new came for 5 min\./)
+    for (let i = 0; i < 8; i++) await w.clock.advance(60_000)
     expect(said(w)).toHaveLength(1)
     // The ticket moves, and stops again.
-    w.tickets.splice(w.tickets.findIndex(x => (x as { handle: string }).handle === 'T8QS1Y'), 1, still('T8QS1Y', '1970-01-01T00:49:00Z'))
-    for (let i = 0; i < 22; i++) await w.clock.advance(60_000)
+    w.tickets.splice(w.tickets.findIndex(x => (x as { handle: string }).handle === 'T8QS1Y'), 1, still('T8QS1Y', '1970-01-01T00:31:00Z'))
+    for (let i = 0; i < 7; i++) await w.clock.advance(60_000)
     expect(said(w)).toHaveLength(2)
+  })
+
+  test('a worker whose newest note says what it waits for has twenty minutes', async ($, on) => {
+    const w = world(on, { herdr: true })
+    w.tickets.push(still('T8QS1Y', T0), still('T8QS2Y', T0))
+    w.bodies.T8QS1Y = '- **2026-11-20 10:00 · Alex** — plan done\n- **2026-11-20 10:05 · Alex** — waiting: the test run since 10:05\n'
+    w.bodies.T8QS2Y = '- **2026-11-20 10:00 · Alex** — waiting: the test run since 10:00\n- **2026-11-20 10:05 · Alex** — it is red\n'
+    w.tabs = ['T8QS1Y', 'T8QS2Y'].map((id, i) => ({ tab_id: `w1:t${i + 8}`, label: `${id}/worker`, agent_status: 'idle' }))
+    await startSession($)
+    for (let i = 0; i < 15; i++) await w.clock.advance(60_000)
+    expect(said(w)).toHaveLength(1)
+    expect(said(w)[0]).toContain('T8QS2Y')
+    for (let i = 0; i < 8; i++) await w.clock.advance(60_000)
+    expect(said(w)).toHaveLength(2)
+    expect(said(w)[1]).toMatch(/T8QS1Y .* for 20 min/)
   })
 
   test('a standstill is left to the ticket\'s parent session while that listens', async ($, on) => {
@@ -1531,7 +1556,7 @@ describe('waiting for you', () => {
     w.tabs = [{ tab_id: 'w1:t9', label: 'T8QS1Y/worker', agent_status: 'idle' }]
     w.files.set('/run/lead.sock', '')
     await startSession($)
-    for (let i = 0; i < 30; i++) await w.clock.advance(60_000)
+    for (let i = 0; i < 10; i++) await w.clock.advance(60_000)
     expect(said(w)).toEqual([])
     w.files.delete('/run/lead.sock')
     await w.clock.advance(60_000)
@@ -3175,7 +3200,7 @@ describe('give back', () => {
     await startSession($)
     await giveBack($, w)
     expect(ran(w, 'jaira', 'note', 'MG677R')[0]?.[3]).toBe('Given back from signoff: beheben:\ndazu: der Branch fehlt im Schluessel')
-    expect(ran(w, 'jaira', 'move', 'MG677R')[0]).toEqual(['jaira', 'move', 'MG677R', '--to', 'in-progress', '@/.worktrees/repo-mg677r'])
+    expect(ran(w, 'jaira', 'move', 'MG677R')[0]).toEqual(['jaira', 'move', 'MG677R', '--to', 'in-progress', '--no-continue', '@/.worktrees/repo-mg677r'])
     // The move first: the note is written only once the ticket went back.
     const at = (verb: string) => w.ran.findIndex(r => r[0] === 'jaira' && r[1] === verb && r[2] === 'MG677R')
     expect(at('move')).toBeLessThan(at('note'))
@@ -3224,6 +3249,64 @@ describe('give back', () => {
   // By the record spawn.sh --on left, its worker runs on another machine: the
   // local tabs are never asked, and server.sh alone finds or starts it there.
   const THERE = '/repo/.git/jaira/server/MG677R'
+
+  // XX4FK3: a ticket another computer of the person works.
+  const SILENT = JSON.stringify({ ticket: 'MG677R', on: 'box', went: 'silent', text: 'box does not answer: it is off.' })
+  const NO_ANSWER = 'jaira: asked box to go on\n' + JSON.stringify({ error: { code: 1, reason: 'no_answer', message: 'box does not answer: it is off.' } }, null, 2)
+  const noneHere = (w: World) => {
+    expect(ran(w, 'bash', SPAWN)).toEqual([])
+    expect(ran(w, 'herdr', 'pane', 'send-text')).toEqual([])
+  }
+
+  test('a ticket worked on another computer goes back to that one, once the reason is on it', async ($, on) => {
+    const w = world(on, { herdr: true })
+    w.elsewhere = [0, JSON.stringify({ ticket: 'MG677R', on: 'box', went: 'there', text: 'its worker goes on on box' })]
+    await startSession($)
+    await giveBack($, w)
+    expect(ran(w, 'jaira', 'worker', 'continue')).toEqual([['jaira', 'worker', 'continue', 'MG677R', '--elsewhere', '--json', expect.any(String)]])
+    const at = (what: (r: string[]) => boolean) => w.ran.findIndex(what)
+    expect(at(r => r[1] === 'worker')).toBeGreaterThan(at(r => r[1] === 'note' && r[3]!.startsWith('Given back')))
+    noneHere(w)
+    expect(ran(w, 'jaira', 'note', 'MG677R').at(-1)?.[3]).toBe('cockpit: given back to its worker on another computer - that one took it')
+  })
+
+  for (const [choice, goesOn] of [['Go on here', true], ['Leave it there', false]] as const) {
+    test(`a computer that does not answer: ${choice}`, async ($, on) => {
+      const w = world(on, { herdr: true })
+      w.elsewhere = [1, SILENT, NO_ANSWER]
+      w.goesOnHere = [0, JSON.stringify({ went: 'new', text: 'herdr w1:p42' })]
+      w.answer = choice
+      await startSession($)
+      await giveBack($, w)
+      expect(w.asked).toHaveLength(1)
+      expect(w.asked[0]).toContain('MG677R back in in-progress. box does not answer: it is off.')
+      const here = ran(w, 'jaira', 'worker', 'continue', 'MG677R', '--here')
+      expect(here).toHaveLength(goesOn ? 1 : 0)
+      if (goesOn) expect(here[0]).toContain(`uds:${SOCKET}`)
+      noneHere(w)
+      expect(ran(w, 'jaira', 'note', 'MG677R').at(-1)?.[3]).toMatch(goesOn ? /given back to a new worker - the other computer did not answer; herdr w1:p42/ : /given back to nobody .* - the other computer does not answer$/)
+    })
+  }
+
+  test('a computer that refuses gets no worker beside it here', async ($, on) => {
+    const w = world(on, { herdr: true })
+    w.elsewhere = [3, '', JSON.stringify({ error: { code: 3, reason: 'refused', message: 'box: changed' } })]
+    await startSession($)
+    await giveBack($, w)
+    noneHere(w)
+    expect(ran(w, 'jaira', 'note', 'MG677R').at(-1)?.[3]).toBe('cockpit: given back to nobody (no worker started) - the other computer refused it')
+    expect(w.toasts.at(-1)).toContain('box: changed')
+  })
+
+  test('a jaira that knows neither the command nor --no-continue gives back as before', async ($, on) => {
+    const w = world(on, { herdr: true })
+    w.elsewhere = [2, '', 'jaira: unknown flag: --elsewhere']
+    w.noFlag = true
+    await startSession($)
+    await giveBack($, w)
+    expect(ran(w, 'jaira', 'move', 'MG677R').map(r => r.includes('--no-continue'))).toEqual([true, false])
+    expect(ran(w, 'jaira', 'note', 'MG677R').at(-1)?.[3]).toMatch(/given back to (a new|the old) worker/)
+  })
   for (const [name, answer, whom] of [['its worker there', 'old build/t1', 'the old worker'], ['a new worker there', 'AB: a note\nnew build/t2', 'a new worker']] as const) {
     test(`a ticket that runs on another machine goes back to ${name}`, async ($, on) => {
       const w = world(on, { herdr: true })
@@ -11155,6 +11238,21 @@ describe('answering and chats from a phone', () => {
       expect(told(w)[1]).toMatchObject({ ok: false, answer: expect.stringContaining('still at work'), came: 'busy' })
     })
   }
+
+  // XX4FK3: the button under a give-back whose computer did not answer.
+  test('Go on here starts it on this computer, or says why not', async ($, on) => {
+    const w = await open($, on)
+    w.goesOnHere = [0, JSON.stringify({ went: 'new', text: 'herdr w1:p42' })]
+    await press(w, ask('continue-here', { ticket: 'MG677R' }))
+    expect(told(w)).toMatchObject([{ ok: true, came: 'goesOnHere', answer: 'MG677R goes on on this computer, with a new worker' }])
+    w.goesOnHere = [3, '', 'jaira: asked\n' + JSON.stringify({ error: { code: 3, reason: 'other_clone', message: 'its worker runs in /home/a/shop' } }, null, 2)]
+    await press(w, ask('continue-here', { ticket: 'MG677R' }))
+    expect(told(w)[1]).toMatchObject({ ok: false, came: 'unclear', answer: 'its worker runs in /home/a/shop' })
+    expect(ran(w, 'jaira', 'note', 'MG677R').map(r => r[3])).toEqual([
+      'cockpit: goes on on this computer with a new worker - the other computer did not answer; herdr w1:p42',
+      'cockpit: going on on this computer failed - its worker runs in another clone on this computer',
+    ])
+  })
 
   test('a chat that does not open, and one with nothing to talk about, say why', async ($, on) => {
     const w = await open($, on, undefined, w => { w.hangs = /^bash .*spawn\.sh/ })

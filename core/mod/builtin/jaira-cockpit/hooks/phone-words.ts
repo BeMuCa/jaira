@@ -37,6 +37,7 @@ export const HEADS = {
   givenBack: { look: 'back', head: 'Given back' },
   answerSent: { look: 'good', head: 'Answer sent' },
   chatOpened: { look: 'good', head: 'Chat opened' },
+  goesOnHere: { look: 'good', head: 'Goes on here' },
   // Moved, by a cockpit that does not say more.
   moved: { look: 'good', head: 'Ticket moved' },
   // Nothing was done: press again.
@@ -83,6 +84,7 @@ const tells = (line: string): Line => ({ line: () => line, isWarning: false })
 export const NOTES = {
   workerAtDialog: warns('Worker waits for your approval'),
   tellWorker: warns('Tell its worker yourself'),
+  computerSilent: warns(name => `${inWords(name, 3)} does not answer`),
   noWorker: warns('No worker started'),
   noteLost: warns('Note not saved'),
   questionStays: warns('Question still on the ticket'),
@@ -99,6 +101,7 @@ export const NOTES = {
   landStarted: tells('Its branch is being landed'),
   newWorker: tells('New worker started'),
   sameWorker: tells('Same worker goes on'),
+  onItsComputer: tells('Goes on on its own computer'),
   finishing: tells('Finishing the rest'),
 } satisfies Record<string, Line>
 export type NoteKind = keyof typeof NOTES
