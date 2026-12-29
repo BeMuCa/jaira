@@ -311,17 +311,26 @@ export function diedOf(lanesJson: string, listJson: string, tabs: readonly Tab[]
 export type Kills = Record<string, number>
 
 // Prints them, a line each; the arguments are groups to look at besides those
-// of the sessions that run now. Prints nothing where there is no /proc.
-export const KILLS_SCRIPT = `sed -n 's/^oom_kill \\(.*\\)/\\1 all/p' /proc/vmstat 2>/dev/null
+// of the sessions that run now. The number of its folder is part of a group's
+// name: started again, it has another one and counts from 0. Prints nothing
+// where there is no /proc.
+export const KILLS_SCRIPT = `count() { while read -r k n; do [ "$k" != oom_kill ] || printf '%s %s\\n' "$n" "$2"; done 2>/dev/null <"$1"; }
+[ ! -r /proc/vmstat ] || count /proc/vmstat all
 { printf '%s\\n' "$@"; grep -lx claude /proc/[0-9]*/comm 2>/dev/null | while read -r f; do sed -n 's/^0:://p' "\${f%comm}cgroup" 2>/dev/null; done; } |
-  sort -u | while read -r g; do [ -z "$g" ] || sed -n "s|^oom_kill \\(.*\\)|\\1 $g|p" "/sys/fs/cgroup$g/memory.events" 2>/dev/null; done`
+  sort -u | while read -r g; do f=/sys/fs/cgroup$g; [ -z "$g" ] || [ ! -r "$f/memory.events" ] || count "$f/memory.events" "$(stat -c %i "$f") $g"; done
+exit 0`
+
+// The groups among them, as the script takes them.
+export function groupsOf(kills: Kills): string[] {
+  return Object.keys(kills).filter(g => g !== 'all').map(g => g.slice(g.indexOf(' ') + 1))
+}
 
 export function killsOf(printed: string): Kills {
   return Object.fromEntries([...printed.matchAll(/^(\d+) (.+)$/gm)].map(([, n, group]) => [group!, Number(n)]))
 }
 
 // Whether Linux ended a process of a group sessions run in between the two. A
-// group that is gone went with all it held: then the machine's count has to do,
+// group that is gone, or was started again, went with all it held: then the machine's count has to do,
 // as where the system tells of no groups.
 export function hasRunOut(before: Kills, now: Kills): boolean {
   const all = (now.all ?? 0) > (before.all ?? Infinity)

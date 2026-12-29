@@ -1,7 +1,7 @@
 ---
 id: 01MAZ9FD31GA2AXXG7MGZZAX2Y
 title: "Schlange und Worker-Grenze schuetzen den Speicher nicht: am 2026-12-28 hat Linux Sessions beendet"
-status: testing
+status: critique
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -19,7 +19,7 @@ related:
   - 01MAY96P52Z13MG9ZBH18TC0RA
 commits: []
 created-at: 2026-12-28T21:39:02Z
-updated-at: 2026-12-29T02:32:35Z
+updated-at: 2026-12-29T03:18:11Z
 updated-by: Sascha
 claimed-by: NVV6MG-883559
 claimed-at: 2026-12-28T23:57:02Z
@@ -29,12 +29,12 @@ outcome-resolves: "DoD 1-3 by core/queue and spawn.sh with their tests, 4 and 8 
 executed-by: opus-5-6 medium
 review-summary: none
 review-gaps: "removed: the limit was worked out twice per run, systemd-run looked up twice; a comment moved back to its function; left: ReadMemory reads /proc/meminfo a second time for the swap, the line's own reading (Machine) is polled twice a second and needs none of it"
-test-verdict: "pass: wintrap, shipped files, core/queue, internal/cli TestQueue* and the worker limit tests green (RC=0), the cockpit's own tests green; seen by hand: floor holds a run back, one of two parallel runs over its limit ends with 137 and the other goes on, kill -9 of jaira leaves nothing, without systemd or its bus it runs without a limit and jaira queue warns, --memory 0 exits 2; whole suite: not run yet"
-hunt-verdict: "fail: a worker ended for lack of memory is told of with the wrong reason, or not at all, when one board read failed in that minute (register.tsx wakeForDied)"
-round: 2
+test-verdict: "pass: core/queue, wintrap, shipped files green (RC=0), cockpit and web page tests green, vet for macOS and Windows; seen by hand: a run over its limit ends with 137 and raises the machine's count 103 to 105, the sessions' group stays at 5; whole suite: not run yet"
+hunt-verdict: "fail: the memory reason is lost when the sessions' control group is started again under its name, and when one count could not be taken (board.ts hasRunOut, register.tsx killsNow)"
+round: 3
 back-from: testing
 back-by: lane
-back-count: 1
+back-count: 2
 ---
 
 # Schlange und Worker-Grenze schuetzen den Speicher nicht: am 2026-12-28 hat Linux Sessions beendet
@@ -96,3 +96,13 @@ back-count: 1
 - **2026-12-29 02:23 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-29 02:29 · Sascha** — waiting: wintrap and shipped-files tests after the optimize edit (heavy) since 02:29
 - **2026-12-29 02:32 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-29 02:34 · Sascha** — waiting: bug hunt, round 2 (background agent) since 02:34
+- **2026-12-29 02:35 · Sascha** — bughunt: change: blocker: core/mod/builtin/jaira-cockpit/hooks/board.ts:329 - class: a control group that was started again under the same name counts from 0, and hasRunOut compares that new count with the old group's (now[g] > before[g]), so the kill is not seen; only a group that is missing falls back to the machine's count. Example: Linux ends the whole Herdr unit, teamlead and worker with it; the unit starts again under its old name (herdr.service), its oom_kill is 0, before it was 0 or more, the machine's count rose from 5 to 9: the tabs are gone, so the teamlead that starts again is told nothing at all. The existing test 'a teamlead ended along with its worker' passes only because it prints no group, although the teamlead itself runs in one. ran: systemd-run --user --unit=<same name> twice with an OOM kill in each: the group's oom_kill starts at 0 both times while /proc/vmstat goes 106 to 107; board.test.ts copy with store {all:5, /app/herdr.service:0} and kills '9 all, 0 /app/herdr.service': 0 messages, expected 1. Not checked: whether Herdr App's hc-hold-<hash> keeps its name over a restart
+- **2026-12-29 02:35 · Sascha** — bughunt: change: blocker: core/mod/builtin/jaira-cockpit/hooks/register.tsx:1006 (with killsNow, register.tsx:976, and hasRunOut, board.ts:327) - class: a count that could not be taken (the script over its 15 s, or not started) becomes {} and is judged and stored like a real one, so the last good count is lost and the next rise has nothing to be compared with. The same holds where only the second count of a look fails: the first, already risen, is stored and the kill is used up. A machine out of memory is where it times out. Example: the count fails for a look, then the worker is killed and the counts go 5 to 6 and 2 to 3: with the tab open the teamlead is told 'there is no sign that the memory ran out', with the tab gone nothing is said. ran: board.test.ts copy, kills undefined for two minutes, then the rise (tab open: wrong reason; tab gone: 0 messages; control without the failed count: 1 message with OOM); the case of only the second count failing: read
+- **2026-12-29 02:35 · Sascha** — bughunt: change: core/mod/builtin/jaira-cockpit/hooks/board.ts:317 - class: the group's name is put into the replacement of a sed command, where a backslash is an escape; systemd writes special characters in unit names as \x2d and the like, so GNU sed prints another name than the group has. Example: /user.slice/a\x2db.scope is printed as /user.slice/a-b.scope; that name goes into the store and back in as an argument, and once no claude runs in the group any more its file is not found: the group counts as gone and the machine's count decides, which also holds runs over their own limit, so a worker closed in that minute gets the OOM reason. An edge: groups without such characters (hc-hold-*.service) are fine. ran: the sed line with that name (prints a-b.scope); the effect on the message: read
+- **2026-12-29 02:35 · Sascha** — hunt report: 3 findings, all change, 2 of them blockers, as notes on ZZAX2Y | read whole: tests/triage.test.ts only in its changed part plus an overview (new to the list, a test file); read as a diff since 4775ca505: board.ts, register.tsx (with the functions they call), board.test.ts, limit_linux.go and its test; core/web/ui/dist and shipped.sha256 not read | not checked: a real restart of Herdr, macOS and Windows, two Herdrs with the same binary path (the alive list is keyed by that path). The hunter had opened the whole ticket with jaira show, so this hunt was not blind to its story
+- **2026-12-29 02:35 · Sascha** — bughunt: done at 80e122712 - 3 findings (3 change, 0 pre-existing) in 5 modules, follow-up hunt; concurrency, error paths, input, permissions checked; files: README.md core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/tests/triage.test.ts core/queue/limit_linux.go core/queue/limit_linux_test.go core/queue/limit_other.go core/queue/load.go core/queue/memory.go core/queue/memory_linux.go core/queue/memory_linux_test.go core/queue/memory_other.go core/queue/queue.go core/queue/queue_test.go core/queue/run_unix.go core/release/notes/ZZAX2Y.md core/role/builtin/jaira-dispatcher/scripts/spawn.sh core/role/builtin/jaira-role-acceptance/SKILL.md core/role/builtin/jaira-role-bughunt/SKILL.md core/role/builtin/jaira-role-lane/SKILL.md core/role/builtin/jaira-role-pr/SKILL.md core/role/builtin/jaira-role-tester/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/main_test.go core/role/workerlimit_test.go core/shipped/shipped.sha256 core/web/ui/dist/assets/index-BhLqRgw_.js core/web/ui/dist/index.html docs/COMMANDS.md internal/cli/queue.go internal/cli/queue_test.go
+- **2026-12-29 02:36 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-29 02:38 · Sascha** — fixed after hunt 2, by class: the inode of a control group is part of its name, so one started again is another group and the machine's count decides; a count that failed judges nothing and stores nothing, the next good one does; the script no longer passes a group's name through sed. Seen on a unit started twice under a name with \x2d.
+- **2026-12-29 02:38 · Sascha** — waiting: the cockpit's whole tests and the web page build after the fix (heavy) since 02:38
+- **2026-12-29 03:18 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)

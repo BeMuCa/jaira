@@ -3,7 +3,7 @@ import type { ElementTable, EngineInterface, PromptSubmitInput, PromptSubmitResu
 import type { BoardView, CacheState, Presence, ThreadTally } from '../types'
 import {
   acceptTreeFor, asksOfTicket, type Board, type Boards, boardArgs, errorOf, inLogbook, type Missing, withBoard, type Asks, questionsOf, runningOf, branchesFor, carrierFor, type Carrier, commitNaming, defaultBranchOf, remoteFor, type Forge, newWorktreeFor, worktreeOfBranch, pendingOf, ticketsNamed, originOf, hasPullRequest, onHost, repoViewCommand, targetRepoOf,
-  aliveIn, diedOf, explanationNotes, explanationOf, huntOf, isOlder, lightOf, lanesOf, MIN_JAIRA, otherBoardsOf, owedOf, STALLED_MS, stalledOf, unblockedBy, pullRequestsCommand, stepAfterAccept, type StepAfterAccept, hasRunOut, KILLS_SCRIPT, killsOf, type Kills, noteOf, whoOf, mainRepoOf, otherRefusal, ownTreeFor, questionChoices, diskOf, snapshotOf, versionOf, withoutWarnings, upwards, worktreeFor,
+  aliveIn, diedOf, explanationNotes, explanationOf, huntOf, isOlder, lightOf, lanesOf, MIN_JAIRA, otherBoardsOf, owedOf, STALLED_MS, stalledOf, unblockedBy, pullRequestsCommand, stepAfterAccept, type StepAfterAccept, groupsOf, hasRunOut, KILLS_SCRIPT, killsOf, type Kills, noteOf, whoOf, mainRepoOf, otherRefusal, ownTreeFor, questionChoices, diskOf, snapshotOf, versionOf, withoutWarnings, upwards, worktreeFor,
   offeredRelease, parse, upgradeCheckOf, lanesBetween, prWhenOf, pullRequestsIn, pullRequestsOf, sameAddress,
   clipLines, commitsOf, titleOf, createdHandle, DIFF_LINES, notePaths, decisionLines, executionOf, chosenItems, decisionWaits, phoneAskOf, phoneDecisionOf, type PhoneAsk, type PhoneDecision, waitsForAnswer, oneLine, decisionsOf, followTitle, gapItems, answered, isSeenLimit, markNew, returnedOf, turnOf, languageOf, NOTE_MARK, reasonOf, reasonPrompt, releaseLines, rephrasedOf, seenItemsOf, seenProof, seenToTick, type SeenItem, standOf, storyOf, translatePrompt,
   IN_TURN, type Action, type Agent, type Reached, type GapItem, type Hunt, type HuntState, type Returned, type Story, type NoteClass, type Option, type Waiting,
@@ -217,7 +217,7 @@ const REAP_EVERY_MS = 10 * 60_000
 // isWhole: no board was left out for a read that failed. at, asked: when it
 // was taken, and which questions were marked as told by then - what came after
 // it, it says nothing about.
-let lastLook: { boards: Board[]; isWhole: boolean; tabs: Tab[]; listed: boolean; bin: string | undefined; kills: { before: Kills; after: Kills }; at: number; asked: string[] } | undefined
+let lastLook: { boards: Board[]; isWhole: boolean; tabs: Tab[]; listed: boolean; bin: string | undefined; kills: { before: Kills; after: Kills } | undefined; at: number; asked: string[] } | undefined
 // The look wakeForDied judged last, as judged below.
 let judgedAlive: typeof lastLook
 // The look wakeForQuestions judged last: where the board is no longer read, an
@@ -850,7 +850,8 @@ async function refreshBoard($: EngineInterface): Promise<void> {
   // Before the tabs and after: one ended between the two is in either.
   const before = await killsNow($)
   const { bin, tabs, listed, agents } = await agentsOf($, board.dir)
-  const kills = { before, after: await killsNow($) }
+  const after = await killsNow($)
+  const kills = before && after && { before, after }
   await askMe($, board.dir)
   const view: BoardView = { waiting: [], theirs: [], counts: { worker: 0, review: 0, person: 0 } }
   const isWhole = missing.length === 0
@@ -970,10 +971,11 @@ async function kept<T>($: EngineInterface, key: string): Promise<T | undefined> 
 async function aliveKeyOf($: EngineInterface, bin: string | undefined): Promise<string> {
   return `${ALIVE_PREFIX}${await project($)}:${bin ?? ''}`
 }
-async function killsNow($: EngineInterface): Promise<Kills> {
+// undefined: it could not be counted, as on a machine out of memory.
+async function killsNow($: EngineInterface): Promise<Kills | undefined> {
   const known = await kept<Alive>($, await aliveKeyOf($, await herdr($)))
-  const groups = Object.keys(known?.kills ?? {}).filter(g => g !== 'all')
-  return killsOf((await run($, ['sh', '-c', KILLS_SCRIPT, 'sh', ...groups], board!.dir))?.stdout ?? '')
+  const counted = await run($, ['sh', '-c', KILLS_SCRIPT, 'sh', ...groupsOf(known?.kills ?? {})], board!.dir)
+  return counted?.exitCode === 0 ? killsOf(counted.stdout) : undefined
 }
 
 // An agent that ended in the middle of its ticket wakes the teamlead within two
@@ -991,7 +993,10 @@ async function wakeForDied($: EngineInterface): Promise<void> {
   const root = await project($)
   const aliveKey = await aliveKeyOf($, lastLook.bin)
   const before = await kept<Alive>($, aliveKey)
-  const oom = before !== undefined && hasRunOut(before.kills, kills.after)
+  // Counted before and not this time: the next look that can says who ended and
+  // why. Never counted, as on Windows: said without a reason.
+  if (kills === undefined && before?.kills.all !== undefined) return
+  const oom = before !== undefined && kills !== undefined && hasRunOut(before.kills, kills.after)
   const died = boards.flatMap(b => diedOf(b.lanes, b.list, tabs, before?.labels ?? [], oom))
   const prefix = `${DIED_PREFIX}${root}:`
   for (const { label, id, lane } of died) {
@@ -1003,7 +1008,7 @@ async function wakeForDied($: EngineInterface): Promise<void> {
   // not at all. A board that could not be read keeps its agents for later.
   const alive = aliveIn(tabs)
   const unread = isWhole ? [] : (before?.labels ?? []).filter(l => !alive.includes(l) && !died.some(d => d.label === l))
-  await mark($, aliveKey, { labels: [...alive, ...unread], kills: kills.before } satisfies Alive)
+  await mark($, aliveKey, { labels: [...alive, ...unread], kills: kills?.before ?? {} } satisfies Alive)
   for (const key of await markedKeys($, prefix)) {
     const label = key.slice(prefix.length)
     const x = await kept<{ at: number; id: string; lane: string; oom: boolean; told: boolean }>($, key)
