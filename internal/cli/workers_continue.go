@@ -364,56 +364,69 @@ func withAnAgent(id string) error {
 	return nil
 }
 
-// noOtherClone refuses a ticket whose worker runs in another clone on this computer: the
-// ticket names the computer, and each clone knows only the workers it started itself.
-func noOtherClone(ctx context.Context, handle string) error {
+// clone is another clone on this computer, with its records of one ticket's agents.
+type clone struct {
+	dir  string
+	recs []worker.Record
+}
+
+// otherClones are those that have such records. A ticket names the computer, and each
+// clone knows only the workers it started itself.
+func otherClones(handle string) ([]clone, error) {
 	// spawn.sh writes every repository it starts something in down there.
 	b, err := os.ReadFile(filepath.Join(settings.WorkersDir(), "repos"))
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil
+		return nil, nil
 	}
 	if err != nil {
-		return err
+		return nil, err
 	}
 	here, err := gitCommonDir(g.dir)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	for _, clone := range strings.Split(string(b), "\n") {
-		clone = strings.TrimSpace(clone)
-		if clone == "" {
+	var out []clone
+	for _, dir := range strings.Split(string(b), "\n") {
+		dir = strings.TrimSpace(dir)
+		if dir == "" {
 			continue
 		}
-		common, err := gitCommonDir(clone)
+		common, err := gitCommonDir(dir)
 		if err != nil || sameDir(common, here) {
 			continue // deleted since, or this one
 		}
 		recs, err := worker.Records(common)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		recs = slices.DeleteFunc(recs, func(r worker.Record) bool {
-			return r.Handle() != handle || !slices.Contains(carriers, r.Lane)
-		})
-		if len(recs) == 0 {
-			continue
+		recs = slices.DeleteFunc(recs, func(r worker.Record) bool { return r.Handle() != handle })
+		if len(recs) > 0 {
+			out = append(out, clone{dir, recs})
 		}
-		err = withScripts(func(dir worker.Scripts) error {
+	}
+	return out, nil
+}
+
+// noOtherClone refuses a ticket whose worker runs in another clone on this computer.
+func noOtherClone(ctx context.Context, handle string) error {
+	clones, err := otherClones(handle)
+	if err != nil || len(clones) == 0 {
+		return err
+	}
+	return withScripts(func(dir worker.Scripts) error {
+		for _, c := range clones {
+			recs := slices.DeleteFunc(c.recs, func(r worker.Record) bool { return !slices.Contains(carriers, r.Lane) })
 			for i, l := range lookAll(ctx, dir, recs) {
 				switch {
 				case l.err != nil:
-					return fail(ExitError, "no_answer", "%s in %s: %v\nso whether a worker of %s runs in that clone cannot be told", recs[i].Pane, clone, l.err, handle)
+					return fail(ExitError, "no_answer", "%s in %s: %v\nso whether a worker of %s runs in that clone cannot be told", recs[i].Pane, c.dir, l.err, handle)
 				case found{recs[i], l}.runs():
-					return fail(ExitValidation, "other_clone", "%s has a worker in another clone on this computer, %s: go on or stop it there", handle, clone)
+					return fail(ExitValidation, "other_clone", "%s has a worker in another clone on this computer, %s: go on or stop it there", handle, c.dir)
 				}
 			}
-			return nil
-		})
-		if err != nil {
-			return err
 		}
-	}
-	return nil
+		return nil
+	})
 }
 
 func sameDir(a, b string) bool {

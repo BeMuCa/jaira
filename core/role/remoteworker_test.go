@@ -426,19 +426,7 @@ func TestAWorkerInAnotherCloneIsTheOnlyOne(t *testing.T) {
 	t.Parallel()
 	server, laptop := twoComputers(t, "claude-bg")
 	on := "--on=" + laptop.starter
-	other := *server
-	other.repo = filepath.Join(filepath.Dir(server.repo), "second", "shop")
-	for _, args := range [][]string{
-		{"clone", "-q", filepath.Join(filepath.Dir(filepath.Dir(server.repo)), "origin.git"), other.repo},
-		{"-C", other.repo, "config", "user.name", "t"},
-		{"-C", other.repo, "config", "user.email", "t@example.invalid"},
-	} {
-		if b, err := exec.Command("git", args...).CombinedOutput(); err != nil {
-			t.Fatalf("git %v: %v\n%s", args, err, b)
-		}
-	}
-	other.must(t, "init")
-	other.must(t, "fetch")
+	other := secondClone(t, server)
 	other.must(t, "worker", "start", other.handle)
 	only := func() {
 		t.Helper()
@@ -473,10 +461,55 @@ func TestAWorkerInAnotherCloneIsTheOnlyOne(t *testing.T) {
 		}
 	}
 	only()
-	// Its worker ended, and the ticket is free for any clone here.
-	server.set(t, "a1/state", "stopped")
-	server.must(t, "worker", "start", server.handle)
-	if got := server.read("a2/state"); got != "working" {
-		t.Errorf("a2 %q", got)
+	server.must(t, "worker", "listen", "--once")
+	if got := laptop.must(t, "inbox"); strings.Contains(got, "its worker is gone") {
+		t.Errorf("a worker of another clone is told as gone:\n%s", got)
 	}
+	// Taken over from the laptop: the stop reaches the clone that does not listen.
+	laptop.must(t, "worker", "continue", laptop.handle, "--here")
+	server.must(t, "worker", "listen", "--once")
+	if a, b := server.read("a1/state"), server.read("a2/state"); a != "stopped" || b != "working" {
+		t.Errorf("after the take-over a1 %q, a2 %q", a, b)
+	}
+}
+
+// Two clones that start the same ticket at the same time: one waits for the other, or
+// is refused, by the command and by spawn.sh itself.
+func TestTwoClonesStartATicketOnce(t *testing.T) {
+	t.Parallel()
+	server, _ := twoComputers(t, "claude-bg")
+	other := secondClone(t, server)
+	server.must(t, "fetch")
+	codes := make(chan int, 2)
+	for i, r := range []*workerRig{server, other} {
+		go func() {
+			time.Sleep(time.Duration(i) * 700 * time.Millisecond)
+			_, _, code := r.run("worker", "start", r.handle)
+			codes <- code
+		}()
+	}
+	if a, b := <-codes, <-codes; a+b != 3 {
+		t.Errorf("exit %d and %d, want one refused", a, b)
+	}
+	if a, b := server.read("a1/state"), server.read("a2/state"); a != "working" || b != "" {
+		t.Errorf("a1 %q, a2 %q", a, b)
+	}
+}
+
+func secondClone(t *testing.T, server *workerRig) *workerRig {
+	t.Helper()
+	other := *server
+	other.repo = filepath.Join(filepath.Dir(server.repo), "second", "shop")
+	for _, args := range [][]string{
+		{"clone", "-q", filepath.Join(filepath.Dir(filepath.Dir(server.repo)), "origin.git"), other.repo},
+		{"-C", other.repo, "config", "user.name", "t"},
+		{"-C", other.repo, "config", "user.email", "t@example.invalid"},
+	} {
+		if b, err := exec.Command("git", args...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, b)
+		}
+	}
+	other.must(t, "init")
+	other.must(t, "fetch")
+	return &other
 }

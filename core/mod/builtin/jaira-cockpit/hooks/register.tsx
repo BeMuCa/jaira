@@ -2985,7 +2985,7 @@ async function goOnFromPhone($: EngineInterface, { ticket: id }: PhoneAsk): Prom
   await once($, id, async () => {
     const h = await goOnHere($, id, dir)
     const isOn = h.who === 'old' || h.who === 'new'
-    said = isOn ? { ok: true, answer: t.phoneGoesOn(id, h.who), outcome: { kind: 'goesOnHere' } } : no('unclear', h.why)
+    said = isOn ? { ok: true, answer: t.phoneGoesOn(id, h.who), outcome: { kind: 'goesOnHere' } } : no('unclear', h.text)
     await jaira($, dir, ['note', id, `cockpit: ${isOn ? `goes on on this computer with ${t.whom(h.who)}` : 'going on on this computer failed'} - ${h.why}`])
     await refreshBoard($)
   })
@@ -3483,7 +3483,7 @@ async function elsewhere($: EngineInterface, id: string, dir: string, round: Rou
     if (r.exitCode === 0) return undefined
     const { message = '', reason = '' } = refusalOf(r.stderr)
     const text = message || `jaira exited ${r.exitCode}`
-    return { ...none(text), why: NOT_NAMED[reason] ?? text }
+    return { ...none(text), why: forNote(reason) }
   }
   const silent = { ...none(said.text ?? ''), why: 'the other computer does not answer', note: { kind: 'computerSilent', what: said.on ?? '' } } as const
   // The page on the phone has a button of its own for it.
@@ -3500,11 +3500,13 @@ const refusalOf = (stderr: string): { message?: string; reason?: string } => {
 }
 // Everybody on the board's remote reads a ticket's notes: what a person's computers
 // and folders are called, and what one of them said, stays in the toast.
-const NOT_NAMED: Record<string, string> = { refused: 'the other computer refused it', other_clone: 'its worker runs in another clone on this computer', runs_elsewhere: 'another computer works it' }
+const NOTED: Record<string, string> = { refused: 'the other computer refused it', other_clone: 'its worker runs in another clone on this computer', runs_elsewhere: 'another computer works it', changed: 'the ticket was changed meanwhile', with_a_person: 'it is with a person', at_dialog: 'its worker waits at a dialog', at_work: 'its worker is at work', offline: 'the remote is away' }
+const forNote = (reason = '') => NOTED[reason] ?? 'jaira refused it, for a reason shown to the person'
 
 // The ticket goes on on this computer, though another one works it: jaira writes
-// that down first, and tells the other one to stop its worker.
-async function goOnHere($: EngineInterface, id: string, dir: string): Promise<Handed> {
+// that down first, and tells the other one to stop its worker. text is what went
+// wrong in its words, for the person alone.
+async function goOnHere($: EngineInterface, id: string, dir: string): Promise<Handed & { text: string }> {
   const own = await $.env.get('CLAUDE_CODE_MESSAGING_SOCKET')
   const listens = async (parent: string) => parent.startsWith('uds:') && await $.fs.exists(parent.slice(4)).catch(() => false)
   let parent: string | undefined
@@ -3513,10 +3515,12 @@ async function goOnHere($: EngineInterface, id: string, dir: string): Promise<Ha
   const said = r?.exitCode === 0 ? parse<{ went?: string; text?: string }>(withoutWarnings(r.stdout)) : undefined
   if (said?.went === 'same' || said?.went === 'new') {
     const who = said.went === 'same' ? 'old' : 'new'
-    return { who, note: { kind: who === 'old' ? 'sameWorker' : 'newWorker' }, why: `the other computer did not answer; ${said.text ?? ''}`, worker: said.text ?? '' }
+    return { who, note: { kind: who === 'old' ? 'sameWorker' : 'newWorker' }, why: `the other computer did not answer; ${said.text ?? ''}`, worker: said.text ?? '', text: '' }
   }
-  const why = r === undefined ? 'jaira worker continue --here gave no answer in time' : refusalOf(r.stderr).message || `jaira exited ${r.exitCode}`
-  return { who: 'unsure', why, worker: `none for sure: ${why} - look with 'jaira worker ls' before you start one`, note: { kind: 'noWorker' }, said: t.lookFirst(id, why) }
+  const refusal = r === undefined ? {} : refusalOf(r.stderr)
+  const text = r === undefined ? 'jaira worker continue --here gave no answer in time' : refusal.message || `jaira exited ${r.exitCode}`
+  const why = r === undefined ? text : forNote(refusal.reason)
+  return { who: 'unsure', why, text, worker: `none for sure: ${text} - look with 'jaira worker ls' before you start one`, note: { kind: 'noWorker' }, said: t.lookFirst(id, text) }
 }
 
 // Types text into the tab of the worker that carries a ticket, when one

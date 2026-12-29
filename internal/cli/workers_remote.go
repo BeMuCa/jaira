@@ -624,13 +624,18 @@ func (remoteHost) Lost(_ context.Context, id string) bool {
 		return false
 	}
 	recs, err := workerRecords(g.dir)
+	clones, cerr := otherClones(ticket.Handle(id))
+	for _, c := range clones {
+		recs = append(recs, c.recs...)
+	}
+	slices.SortStableFunc(recs, func(a, b worker.Record) int { return b.Since.Compare(a.Since) })
 	r := carrierIn(recs, ticket.Handle(id))
-	return err == nil && r != nil && r.Since.Before(since)
+	return errors.Join(err, cerr) == nil && r != nil && r.Since.Before(since)
 }
 
 func (remoteHost) Continue(ctx context.Context, id, tip string) (string, error) {
 	if err := noOtherClone(ctx, ticket.Handle(id)); err != nil {
-		return "", err
+		return "", remote.NotMine{Err: err}
 	}
 	_, how, err := continueHere(ctx, id, &tip, "ticket", io.Discard)
 	return how, err
@@ -789,6 +794,18 @@ func (remoteHost) Stop(ctx context.Context, id string) error {
 		had, err := currentWorkers(ctx, dir, handle)
 		if err != nil {
 			return err
+		}
+		// The ticket names the computer, and only one of its clones listens.
+		clones, err := otherClones(handle)
+		if err != nil {
+			return err
+		}
+		for _, c := range clones {
+			for i, l := range lookAll(ctx, dir, c.recs) {
+				if l.err != nil || l.tab != "" {
+					had = append(had, found{c.recs[i], l})
+				}
+			}
 		}
 		if len(had) == 0 {
 			return remote.ErrNoWorker

@@ -77,6 +77,13 @@ var ErrFull = errors.New("no room")
 // ErrLost means somebody wrote the ticket in between.
 var ErrLost = errors.New("the ticket was changed just now")
 
+// NotMine is why a Continue did nothing about a worker the listener cannot look at: it
+// runs in another clone on this computer.
+type NotMine struct{ Err error }
+
+func (e NotMine) Error() string { return e.Err.Error() }
+func (e NotMine) Unwrap() error { return e.Err }
+
 // ErrNoWorker means no worker of the ticket runs here.
 var ErrNoWorker = errors.New("no worker of it that jaira started runs here")
 
@@ -527,7 +534,8 @@ func (l *Listener) do(ctx context.Context, j job) error {
 		where, err := carry(ctx, id, at.Tip)
 		// The ticket is this computer's after a Continue that failed as well, with the
 		// worker it could not reach: how that stands is news too.
-		if err == nil || j.Cmd.Op == Continue && ctx.Err() == nil && !errors.Is(err, ErrFull) && !errors.Is(err, gitref.ErrOffline) {
+		var notMine NotMine
+		if err == nil || j.Cmd.Op == Continue && ctx.Err() == nil && !errors.As(err, &notMine) && !errors.Is(err, ErrFull) && !errors.Is(err, gitref.ErrOffline) {
 			l.follow(j)
 		}
 		if err != nil {

@@ -10990,12 +10990,12 @@ describe('answering and chats from a phone', () => {
     w.goesOnHere = [0, JSON.stringify({ went: 'new', text: 'herdr w1:p42' })]
     await press(w, ask('continue-here', { ticket: 'MG677R' }))
     expect(told(w)).toMatchObject([{ ok: true, came: 'goesOnHere', answer: 'MG677R goes on on this computer, with a new worker' }])
-    w.goesOnHere = [3, '', 'jaira: asked\n' + JSON.stringify({ error: { code: 3, message: 'it waits at a dialog' } }, null, 2)]
+    w.goesOnHere = [3, '', 'jaira: asked\n' + JSON.stringify({ error: { code: 3, reason: 'other_clone', message: 'its worker runs in /home/a/shop' } }, null, 2)]
     await press(w, ask('continue-here', { ticket: 'MG677R' }))
-    expect(told(w)[1]).toMatchObject({ ok: false, came: 'unclear', answer: 'it waits at a dialog' })
+    expect(told(w)[1]).toMatchObject({ ok: false, came: 'unclear', answer: 'its worker runs in /home/a/shop' })
     expect(ran(w, 'jaira', 'note', 'MG677R').map(r => r[3])).toEqual([
       'cockpit: goes on on this computer with a new worker - the other computer did not answer; herdr w1:p42',
-      'cockpit: going on on this computer failed - it waits at a dialog',
+      'cockpit: going on on this computer failed - its worker runs in another clone on this computer',
     ])
   })
 

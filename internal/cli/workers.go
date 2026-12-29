@@ -21,6 +21,7 @@ import (
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/remote"
 	"github.com/BeMuCa/jaira/core/role"
+	"github.com/BeMuCa/jaira/core/settings"
 	"github.com/BeMuCa/jaira/core/ticket"
 	"github.com/BeMuCa/jaira/core/worker"
 )
@@ -215,6 +216,14 @@ func startWorker(ctx context.Context, t *ticket.Ticket, o startOpts, stderr io.W
 	defer release()
 	if !ok {
 		return none, fail(ExitValidation, "already_starting", "another start for %s is still at it", handle)
+	}
+	if slices.Contains(carriers, o.lane) {
+		// The same for the other clones on this computer, see otherClones.
+		release, ok := bgrun.Hold(filepath.Join(settings.WorkersDir(), "spawning", claimName(handle, o.lane)), 2*time.Minute, 20*time.Minute)
+		defer release()
+		if !ok {
+			return none, fail(ExitValidation, "already_starting", "another start for %s is still at it, in another clone on this computer", handle)
+		}
 	}
 	var pane string
 	err = withScripts(func(dir worker.Scripts) error {

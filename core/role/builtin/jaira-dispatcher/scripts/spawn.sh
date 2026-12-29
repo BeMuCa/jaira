@@ -387,6 +387,23 @@ if [ -n "$want_branch" ] && [ "$wt" != "$root" ] && [ -d "$wt" ]; then
   fi
 fi
 
+# The claim above keeps one clone from two workers of a ticket. This one does it
+# for all clones on this computer, until this script ends and the record of its
+# tab can be read: held in the same way, through fd 6.
+one_per_computer() {
+  local rc=0 f="$dir/spawning/${claim##*/}"
+  [ -n "${claim:-}" ] || return 0
+  if ! { mkdir -p "$dir/spawning" && exec 6>>"$f"; } 2>/dev/null; then
+    echo "cannot open the claim $f: is $dir writable?" >&2; exit 1
+  fi
+  if command -v flock >/dev/null 2>&1; then
+    flock -n 6 || rc=$?
+  elif command -v perl >/dev/null 2>&1; then
+    perl -MFcntl=:flock -e 'open(my $f, ">>&=", 6) or exit 2; flock($f, LOCK_EX | LOCK_NB) or exit 1' || rc=$?
+  fi
+  [ "$rc" = 0 ] || { echo "$ticket is being started in another clone on this computer right now: no second one" >&2; exit 1; }
+}
+
 # A place among the workers of this machine, where the person set a limit
 # (usage above). Before anything is made. A jaira from before the setting
 # answers nothing, which is no limit.
@@ -405,6 +422,7 @@ take_place() {
   # Written with or without a limit: where to look for the tabs that are open
   # already on the day one is set.
   { mkdir -p "$dir" && { grep -qxF "$repo" "$dir/repos" || printf '%s\n' "$repo" >>"$dir/repos"; }; } 2>/dev/null || true
+  case "$lane" in worker|dispatch) [ -n "${JAIRA_SPAWN_FROM_BINARY:-}" ] || one_per_computer ;; esac
   [ "$max" -gt 0 ] || return 0
   # The handle, the last six characters of a full id.
   handle() {
@@ -469,17 +487,17 @@ take_place() {
   ticket_done() {
     local w shown rc=0
     w="$(field worktree "$1")"; [ -d "$w" ] || w="$(field repo "$1")"
-    shown="$(jaira -C "$w" show "$(field ticket "$1")" --json 2>/dev/null 7>&- 8>&-)" || rc=$?
+    shown="$(jaira -C "$w" show "$(field ticket "$1")" --json 2>/dev/null 7>&- 6>&- 8>&-)" || rc=$?
     [ "$rc" != 5 ] || return 0
     [ "$rc" = 0 ] || return 1
     [ "$("$(cd "$(dirname "$0")" && pwd)/person-lane.sh" "$w" "$(jaira json get board --default "" <<<"$shown")" \
-      "$(jaira json get status --default "" <<<"$shown")" 7>&- 8>&-)" = terminal ]
+      "$(jaira json get status --default "" <<<"$shown")" 7>&- 6>&- 8>&-)" = terminal ]
   }
   # What Herdr says about a pane or a tab, {} when it says there is none; fails
   # when it says nothing. Its not_found is read as in reap.sh.
   ask() {
-    said="$("$bin" "$1" get "$2" 2>/dev/null 7>&- 8>&-)" && return 0
-    said="$("$bin" "$1" get "$2" 2>&1 7>&- 8>&-)" && return 0
+    said="$("$bin" "$1" get "$2" 2>/dev/null 7>&- 6>&- 8>&-)" && return 0
+    said="$("$bin" "$1" get "$2" 2>&1 7>&- 6>&- 8>&-)" && return 0
     case "$said" in *'"not_found"'*|*'"'"$1"'_not_found"'*) said="{}" ;; *) return 1 ;; esac
   }
   # An agent for a lane, started out of the ticket's own worktree, belongs to
@@ -510,7 +528,7 @@ take_place() {
             claude-bg) k="$(cd "$(dirname "$0")" && pwd)/claude-bg.sh" ;;
           esac
           bin="$k"
-          list="$("$bin" tab list 2>/dev/null 7>&- 8>&-)" || mute=1
+          list="$("$bin" tab list 2>/dev/null 7>&- 6>&- 8>&-)" || mute=1
         fi
         [ -z "$mute" ] || { unsure=1; continue; }
         # By its label, because an id is handed out again after a restart, and
@@ -563,7 +581,8 @@ case "$lane" in worker|dispatch)
   if [ -z "$force" ] && [ -z "${JAIRA_SPAWN_FROM_BINARY:-}" ]; then
     rc=0
     said="$(jaira -C "$root" worker claim "$ticket" 2>&1 >/dev/null </dev/null)" || rc=$?
-    if [ "$rc" = 3 ]; then echo "$said" >&2; exit 1; fi
+    # 1: whether one runs cannot be told, which is no yes.
+    if [ "$rc" = 3 ] || [ "$rc" = 1 ]; then echo "$said" >&2; exit 1; fi
   fi ;;
 esac
 
@@ -699,9 +718,9 @@ if [ ! -d "$wt" ]; then
   # offset lock held through an inherited fd 9.
   rc=0
   if [ -n "$made_branch" ]; then
-    git -C "$root" worktree add "$wt" -b "$branch" >&2 8>&- 9>&- || rc=$?
+    git -C "$root" worktree add "$wt" -b "$branch" >&2 6>&- 8>&- 9>&- || rc=$?
   else
-    git -C "$root" worktree add "$wt" "$branch" >&2 8>&- 9>&- || rc=$?
+    git -C "$root" worktree add "$wt" "$branch" >&2 6>&- 8>&- 9>&- || rc=$?
   fi
   if [ "$rc" != 0 ]; then
     rm -rf "$wt"
@@ -720,7 +739,7 @@ if [ ! -d "$wt" ]; then
     # opens — a worktree left standing would skip the setup on the next try,
     # since only a missing directory is set up.
     rc=0
-    "$setup" "$wt" "$slug" "$off" "$root" >&2 8>&- || rc=$?
+    "$setup" "$wt" "$slug" "$off" "$root" >&2 6>&- 8>&- || rc=$?
     if [ "$rc" != 0 ]; then
       git -C "$root" worktree remove --force "$wt" >&2 || true
       [ -z "$made_branch" ] || git -C "$root" branch -D "$branch" >&2 || true
@@ -813,7 +832,7 @@ if [ "$starter" = herdr ]; then
 # JSON is read with 'jaira json get', never python3: on Windows python3 is
 # missing or the Store's stub, which prints "Python" and exits 49 (issue #79),
 # and jq is not everywhere either. jaira is on every machine that has the roles.
-created="$("$herdr" tab create ${ws[@]+"${ws[@]}"} --cwd "$cwd" --label "$ticket/$lane" --no-focus 8>&-)"
+created="$("$herdr" tab create ${ws[@]+"${ws[@]}"} --cwd "$cwd" --label "$ticket/$lane" --no-focus 6>&- 8>&-)"
 pane="$(jaira json get result.root_pane.pane_id <<<"$created")"
 tab="$(jaira json get result.tab.tab_id --default "" <<<"$created" 2>/dev/null || true)"
 
@@ -985,7 +1004,7 @@ if [ "$starter" = claude-bg ]; then
   request="$by_ticket"; [ -n "$request" ] || request="$(role_request)"
   said="$(mktemp)"; rc=0
   ( cd "$wt" && exec claude --bg --name "$ticket/$lane" ${model:+--model "$model"} ${effort:+--effort "$effort"} "$request" ) \
-    </dev/null >"$said" 2>&1 7>&- 8>&- 9>&- || rc=$?
+    </dev/null >"$said" 2>&1 7>&- 6>&- 8>&- 9>&- || rc=$?
   id="$(sed -n 's/.*claude stop \([A-Za-z0-9]\{1,\}\).*/\1/p' "$said" | head -1)"
   if [ "$rc" != 0 ] || [ -z "$id" ]; then
     cat "$said" >&2
@@ -1010,7 +1029,7 @@ if [ "$starter" = claude-bg ]; then
   exit 0
 fi
 
-"$herdr" pane run "$pane" "$start" >/dev/null 8>&-
+"$herdr" pane run "$pane" "$start" >/dev/null 6>&- 8>&-
 
 # The state hook reports idle a few seconds after startup.
 for _ in $(seq 20); do
