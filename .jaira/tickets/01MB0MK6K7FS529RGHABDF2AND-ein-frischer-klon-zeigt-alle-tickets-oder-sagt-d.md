@@ -19,8 +19,9 @@ commits:
   - d315c2a1243c557087bf27c4a512d4eb704820e7
   - 17153a8ba5afd3a3f6ffc62bfc2864d1ab7089c1
   - 0ae302a331f35accd5f4bb3b8d7e6410a5298c2d
+  - cc01e084fed323925fc2dd3f126231f8c959c987
 created-at: 2026-12-29T10:12:36Z
-updated-at: 2026-12-29T14:15:02Z
+updated-at: 2026-12-29T14:18:09Z
 updated-by: Sascha
 assignee: Sascha
 assigned-by: Sascha
@@ -30,9 +31,9 @@ outcome-what: "The first command in a clone that has never fetched refs/jaira/* 
 outcome-why: "a clone does not bring refs/jaira/*, so list and next showed 31 of 329 tickets without a word"
 outcome-resolves: "all five items: fresh-clone test, one stderr line, same 15 git processes and no network afterwards, board and launcher, release note"
 executed-by: opus-5-6 medium
-review-summary: "none"
-round: 3
-back-from: testing
+review-summary: "core/refsync/first.go markFetched: the repository's name is learned in Usable, which a fetch through Repo alone (settleName, internal/cli/name.go) need not have called - ask Usable there"
+round: 4
+back-from: critique
 back-by: lane
 back-count: 1
 review-gaps: "replaced the own write-and-rename in core/refsync/first.go by ticket.WriteAtomic/ReadAtomic; left the 3 s people fetch of settleName (internal/cli/name.go) alone: it serves the name question before a board opens and marks a fetch that worked through the same hook"
@@ -86,3 +87,6 @@ hunt-verdict: "fail: refs of another remote count as fetched from this one (core
 - **2026-12-29 14:14 · Sascha** — bughunt: done at 0ae302a33 - first hunt, 3 findings (3 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: README.md core/gitref/gitref.go core/gitref/limit_test.go core/refsync/first.go core/refsync/first_test.go core/refsync/refsync.go core/refsync/schedule.go core/refsync/send.go core/release/notes/DF2AND.md core/ticket/store.go docs/COMMANDS.md internal/cli/fetch.go internal/cli/firstfetch_test.go internal/cli/root.go internal/tui/firstfetch_test.go internal/tui/home.go internal/tui/model.go internal/tui/refs.go internal/tui/view.go
 - **2026-12-29 14:14 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-29 14:15 · Sascha** — correction: the mark names the repository behind the remote, not the remote's name. A clone whose mark is about another repository and that has refs says the line and starts no network itself (teamlead: a normal start asks the network only in a clone with no refs/jaira at all); the background fetch or 'jaira fetch' ends it. Known limit: a clone with refs from before this version has no mark, and its refs are taken as fetched.
+- **2026-12-29 14:17 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-29 14:18 · Sascha** — critique: core/refsync/first.go markFetched: the repository's name is learned in Usable, which a fetch through Repo alone (settleName, internal/cli/name.go) need not have called - ask Usable there
+- **2026-12-29 14:18 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)

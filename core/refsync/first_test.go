@@ -44,7 +44,7 @@ func TestAFetchThatRunsIsWaitedForOnce(t *testing.T) {
 		}
 	}
 	release()
-	if _, err := open().Incoming(); err != nil {
+	if err := open().Repo.Fetch(); err != nil { // as the question for a name does
 		t.Fatal(err)
 	}
 	if open().NeverFetched() {

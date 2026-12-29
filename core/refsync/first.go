@@ -69,7 +69,8 @@ func (y *Syncer) writeFetchMark(state string) error {
 
 // markFetched runs after every fetch that worked.
 func (y *Syncer) markFetched() {
-	if y.Store != nil && y.readFetchMark() != hasFetched {
+	// Usable knows the repository's name, and a fetch through Repo has not asked it.
+	if y.Store != nil && y.Usable() == nil && y.readFetchMark() != hasFetched {
 		_ = y.writeFetchMark(hasFetched) // the next fetch tries again
 	}
 }
