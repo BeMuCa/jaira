@@ -25,19 +25,15 @@ func TestOnlyAnEmptyTreeIsADeletion(t *testing.T) {
 	top, _ := twoClones(t)
 	for name, r := range map[string]*gitref.Repo{"top": top, "subfolder": inSub(t, top)} {
 		t.Run(name, func(t *testing.T) {
-			kept, err := r.WriteLocal("01"+name, []byte(ticket), gitref.Local{}, "")
+			kept, err := r.NewState("01"+name, []byte(ticket), gitref.Local{})
 			if err != nil {
 				t.Fatal(err)
 			}
-			l, err := r.Local("01" + name)
+			deleted, err := r.NewState("01"+name, nil, gitref.Local{Tip: kept})
 			if err != nil {
 				t.Fatal(err)
 			}
-			deleted, err := r.WriteLocal("01"+name, nil, l, "")
-			if err != nil {
-				t.Fatal(err)
-			}
-			broken, err := r.WriteLocal("02"+name, []byte("the tree of "+name), gitref.Local{}, "")
+			broken, err := r.NewState("02"+name, []byte("the tree of "+name), gitref.Local{})
 			if err != nil {
 				t.Fatal(err)
 			}
