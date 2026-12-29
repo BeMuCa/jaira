@@ -15,6 +15,7 @@ import {
   ALL_REPORTS, projectKeys, reportArgs, reportId, REPORTS_SHOWN, reportsIn, reportTickets, reportTranslatePrompt, rewriteRow, showReport, stamp, ticketOfKey, TICKETS, VIEW_START, type Report, type Reports, type ViewAt,
 } from './filter.ts'
 import { AT_COMPUTER, isWriting, presenceOf, returnOf, SILENT_MS } from './presence.ts'
+import { handedOf, isTeamleadStart, MAIL_EVERY_MS, mailLine, TEAMLEAD_SKILL } from './mail.ts'
 import { body, peerAddress, peerName, peerText, source } from './frame.ts'
 import { add, appended, emptyTotals, row, rowsOf, type Totals } from './metrics.ts'
 import { COLORS, cycled, HATS, NO_FILTER, overviewOf, pickOf, prsOf, stoneOf, workerKey, workersOf, type Overview } from './overview.ts'
@@ -227,6 +228,13 @@ const STALLED_PREFIX = 'stalled:'
 const ALIVE_PREFIX = 'alive:'
 const DIED_PREFIX = 'died:'
 const ASKED_PREFIX = 'asked:'
+const TEAMLEAD_PREFIX = 'teamlead:'
+// Whether everything jaira gave this session was heard here: not at its start, nor after
+// an answer or a wake that failed. Then jaira is asked for what it has not read again.
+let isMailHeard = false
+let isAskingMail = false
+// The messages this session was woken for, or will be once it is idle.
+let mailTold = { session: '', keys: new Set<string>() }
 // Questions seen on the board and not told yet, and since when: the worker
 // that set one is given a moment to send it.
 const unasked = new Map<string, { question: string; since: number }>()
@@ -1114,6 +1122,42 @@ async function isNudgeDue($: EngineInterface, threshold: number, limit: number):
     now, cache: usage.promptCache, threshold, limit, sent: nudges,
     tokens: usage.context.tokens ?? 0, percentUsed: usage.rateLimits.map(w => w.percentUsed),
   })
+}
+
+// Messages of colleagues wake the teamlead's session, and no other of the person's.
+// jaira gives each to one session; nobody asks the model whether there are any.
+async function wakeForMail($: EngineInterface): Promise<void> {
+  if (isAskingMail || !board) return
+  isAskingMail = true
+  try {
+    if (await carries($)) return
+    const session = await fullId($)
+    if (session === undefined || (await $.store.get(TEAMLEAD_PREFIX + session)) !== true) return
+    // Set before the wait, so that a wake that fails meanwhile still counts.
+    const fresh = isMailHeard ? [] : ['--fresh']
+    isMailHeard = true
+    const r = await run($, ['jaira', 'answering', 'next', '--json', '--session', session, ...fresh], board.dir, 45_000)
+    const keys = r?.exitCode === 0 ? handedOf(r.stdout) : undefined
+    if (keys === undefined) isMailHeard = false
+    if (mailTold.session !== session) mailTold = { session, keys: new Set() }
+    const told = mailTold.keys
+    const news = keys?.filter(k => !told.has(k)) ?? []
+    if (news.length === 0) return
+    for (const k of news) told.add(k)
+    // Not waited for: it enters once the session is idle, which may take long.
+    void wake($, mailLine(news), async () => {
+      for (const k of news) told.delete(k)
+      isMailHeard = false
+    })
+  } finally {
+    isAskingMail = false
+  }
+}
+
+async function isTeamleadNow($: EngineInterface): Promise<void> {
+  const session = await fullId($)
+  if (session === undefined || (await carries($))) return
+  await $.store.set(TEAMLEAD_PREFIX + session, true)
 }
 
 // The minute's steps, one after the other: one that fails does not take the
@@ -4467,6 +4511,8 @@ export const register: Register = (on, options) => {
     // from last are plenty.
     const carryingKeys = (await $.store.keys()).filter(k => k.startsWith(CARRYING_PREFIX))
     for (const old of carryingKeys.slice(0, Math.max(0, carryingKeys.length - 50))) await $.store.delete(old)
+    const teamleadKeys = (await $.store.keys()).filter(k => k.startsWith(TEAMLEAD_PREFIX))
+    for (const old of teamleadKeys.slice(0, Math.max(0, teamleadKeys.length - 50))) await $.store.delete(old)
     // Every session keeps its threads; the 20 heard from last are enough.
     const threadKeys = (await $.store.keys()).filter(k => k.startsWith(THREADS_PREFIX))
     for (const old of threadKeys.slice(0, Math.max(0, threadKeys.length - THREAD_SESSIONS))) await $.store.delete(old)
@@ -4525,6 +4571,7 @@ export const register: Register = (on, options) => {
       void readPresence($).catch(() => undefined)
       void update($, minuteAtom, n => n + 1)
     })
+    $.clock.every(MAIL_EVERY_MS, () => void wakeForMail($).catch(() => undefined))
     $.clock.every(PHONE_EVERY_MS, () => {
       if (asksOf(threads).length > 0 || done.some(a => a.sending !== undefined)) void boardAnswers($).catch(() => undefined)
       if (hasPhones) void phoneDecisions($, share).catch(() => undefined)
@@ -4563,6 +4610,7 @@ export const register: Register = (on, options) => {
       return withPresence($, e, next)
     }
     if (isCarrying) return withPresence($, e, next)
+    if (!AGENT_ORIGINS.has(e.origin.kind) && isTeamleadStart(e.text)) await isTeamleadNow($).catch(() => undefined)
     if (AGENT_ORIGINS.has(e.origin.kind)) {
       // A background task of this session always reports in its own block.
       if (e.origin.kind === 'task-notification' && !NOTIFICATION.test(e.text)) return enter($, e, next)
@@ -4622,6 +4670,7 @@ export const register: Register = (on, options) => {
       return { result: await reports($, `${typeof ticket === 'string' ? ticket : ''}${all === true ? ' all' : ''}`) }
     }
     if (e.tool === 'mcp__jaira-cockpit__workers') return { result: await workers($, share) }
+    if (e.tool === 'Skill' && e.agentId === undefined && e.skill === TEAMLEAD_SKILL) await isTeamleadNow($).catch(() => undefined)
     totals = { ...totals, tools: totals.tools + 1 }
     // The cockpit's own cache guard asks through the same tool.
     if (e.tool === 'AskUserQuestion' && !e.questions.some(q => q.header === t.guardHeader)) {
