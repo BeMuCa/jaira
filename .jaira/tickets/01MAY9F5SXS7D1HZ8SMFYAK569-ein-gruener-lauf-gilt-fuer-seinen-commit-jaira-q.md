@@ -21,23 +21,24 @@ commits:
   - 230faa1cccfc355b52b1c0c6867a1a1aa33e0f09
   - 006dc875a17da11529db162493ab70830904d6ee
   - 230faa1cc
+  - eaebf948c2e48b485d970e3c7eb1a07d569f56c8
 created-at: 2026-12-28T12:19:40Z
-updated-at: 2026-12-29T09:11:24Z
+updated-at: 2026-12-29T09:20:53Z
 updated-by: Sascha
 claimed-by: NVV6MG-4013702
 claimed-at: 2026-12-29T07:48:33Z
 outcome-what: "jaira queue run keeps how a suite or browser run ended (commit, exit code, time, machine) and does not start the same command again where it was green, --again does; a second one waits for the first; queue tests wait until the line is empty"
 outcome-why: "workers, lane agents and the teamlead ran the same checks on the same commit several times, each waiting in the queue; a stopped run still wrote into the folder its test removed"
-outcome-resolves: "DoD 1-7. Checked: concurrency (registry lock, 20 writers, twins of a light kind), error paths (broken file means run again, unwritable is said), unusual input (stdin, script outside the repository), permissions (command and variables only as a hash)"
+outcome-resolves: "DoD 1-7, and the five findings of the first hunt (one of them, reports named as arguments, by a true message only). Checked: concurrency, error paths, unusual input, permissions"
 executed-by: opus-5-6 medium
 review-summary: none
 review-gaps: "read .jaira/tests-env through settings.TestsEnv, which shares its line reader with TestsAlways (was a second parser without the BOM case); left: the drop-the-oldest loop in green.go beside the one in learn.go (other types, five lines)"
-round: 3
+round: 4
 back-from: testing
 back-by: lane
-back-count: 1
-hunt-verdict: "fail: 3 blockers (stopped run kept as green, red with a changed tree leaves the old green, tests-env looked up at the wrong place), 2 edges"
-test-verdict: "fail: not finished, sent back by the hunt"
+back-count: 2
+hunt-verdict: "fail: tests-env of a tree without a tickets folder is not read; the estimate counts twins"
+test-verdict: "fail: tests green, sent back by the hunt"
 ---
 
 # Ein gruener Lauf gilt fuer seinen Commit: 'jaira queue run' schreibt ihn auf, der Naechste verlaesst sich darauf
@@ -92,3 +93,11 @@ test-verdict: "fail: not finished, sent back by the hunt"
 - **2026-12-29 08:41 · Sascha** — bughunt: done at 8cfabdd98 - first hunt, 5 findings (5 change, 3 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: .jaira/lanes/review.md .jaira/lanes/testing.md core/lane/builtin/27-testing.md core/lane/builtin/40-review.md core/queue/green.go core/queue/green_test.go core/queue/queue.go core/queue/queue_test.go core/release/notes/YAK569.md core/role/builtin/jaira-role-tester/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/settings/settings.go core/shipped/lanes/review.d298e2ce002812bf.md.gz core/shipped/lanes/testing.020ae318d15ee29a.md.gz core/shipped/shipped.sha256 docs/COMMANDS.md internal/cli/queue.go internal/cli/queue_green.go internal/cli/queue_green_test.go internal/cli/queue_test.go
 - **2026-12-29 08:46 · Sascha** — corrected after the hunt: a stopped run, one that lost a process to memory, and one inside another run are never kept as green; red is kept whatever the tree did; board and tests-env come from ticket.Discover; a run that waits for its twin no longer holds the line. Left on purpose: a file the arguments name counts with its content even when the command writes it - input and output cannot be told apart, and running again is the safe side; the message now says so
 - **2026-12-29 08:46 · Sascha** — waiting: tests of the corrections, in heavy, since 08:46
+- **2026-12-29 09:11 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-29 09:11 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-29 09:11 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-29 09:11 · Sascha** — waiting: second bug hunt (agent) and the test runs over the correction since 09:11
+- **2026-12-29 09:20 · Sascha** — bughunt: change: blocker: internal/cli/queue_green.go:64-71 - class: .jaira/tests-env of the tree that is tested is not read when its .jaira has no tickets directory (git drops an empty one, e.g. after the last ticket file went to the logbook): ticket.Discover then gives the main checkout, whose tests-env may be older or missing, or ErrNoStore in a clone without .jaira/.gitattributes. No warning, the named variables are just not in the key, so a red check is reported green. Before eaebf948c TestsEnv(top) read it. Examples: (1) linked worktree whose commit has tests-env with SHOP_DB and no tickets, main checkout has tickets and no tests-env; (2) plain repository with only .jaira/tests-env. ran in both: SHOP_DB=a jaira queue run --as suite -- sh -c "...", then SHOP_DB=b: "already green", exit 0, not started; in (1) the command was "test $SHOP_DB = a", which fails with b. Control with an empty .jaira/tickets directory: b runs. The tests-env of the tested tree has to count whether or not that tree holds a board; where both exist, naming the variables of both is the safe side.
+- **2026-12-29 09:20 · Sascha** — bughunt: change: core/queue/queue.go:299-321 - class: Ahead does not know the rule admit and starved now have (a run that waits for its twin holds back nobody), so place, wait_seconds and the "waiting, N ahead" line count twins that the run goes past; example: suite A runs, the same suite waits for it, a build comes: admit lets the build go next, but it is told "waiting, 2 ahead" and shown at place 3, and a measured twin adds its whole duration to the estimate (that last part: read). Only what is shown is wrong, the order is right. ran: two equal "queue run --as suite -- sleep 12" and one --as build, then jaira queue
+- **2026-12-29 09:20 · Sascha** — hunt report: 2 findings, both change, 1 blocker, as notes on YAK569 | read whole: core/queue/run_unix.go, run_windows.go, also queue.go, green.go, internal/cli/queue.go, queue_green.go; read as a diff: the tests, docs/COMMANDS.md; touched by it: ticket.Discover, settings.TestsEnv, gitwt.Top/MainCheckout, limit_linux.go | not checked: the Windows path (run_windows.go) and a stop at a real terminal were only read; the test suite was not run, that is the testing lane
+- **2026-12-29 09:20 · Sascha** — bughunt: done at eaebf948c - fix check, 2 findings (2 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: .jaira/lanes/review.md .jaira/lanes/testing.md core/lane/builtin/27-testing.md core/lane/builtin/40-review.md core/queue/green.go core/queue/green_test.go core/queue/queue.go core/queue/queue_test.go core/queue/run_unix.go core/queue/run_windows.go core/release/notes/YAK569.md core/role/builtin/jaira-role-tester/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/settings/settings.go core/shipped/lanes/review.d298e2ce002812bf.md.gz core/shipped/lanes/testing.020ae318d15ee29a.md.gz core/shipped/shipped.sha256 docs/COMMANDS.md internal/cli/queue.go internal/cli/queue_green.go internal/cli/queue_green_test.go internal/cli/queue_test.go

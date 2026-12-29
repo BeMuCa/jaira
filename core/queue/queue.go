@@ -300,7 +300,7 @@ func Ahead(m Machine, line []Entry, me int) (ahead []Entry, seconds int) {
 	held := heldFor(m, line, me)
 	running, queued, unknown := 0, 0, !line[me].Heavy()
 	for i, l := range line {
-		if i != held && (i == me || l.Heavy() != line[me].Heavy() || l.Started == nil && i > me) {
+		if i != held && (i == me || l.Heavy() != line[me].Heavy() || l.Started == nil && (i > me || twinRuns(line, l))) {
 			continue
 		}
 		ahead = append(ahead, l)

@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 
 	"github.com/BeMuCa/jaira/core/gitwt"
@@ -60,19 +61,30 @@ func checkStand(args []string) (s stand, why string) {
 	}
 	status := []string{"--no-optional-locks", "status", "--porcelain", "--untracked-files=normal",
 		"--ignore-submodules=none", "--", ":/"}
-	var names []string
+	// Every list that may be meant: those of the tree itself, whether or not it
+	// holds a board, and that of the board its tickets are on.
+	roots := []string{top}
+	for d := abs; d != top; d = filepath.Dir(d) {
+		roots = append(roots, d)
+	}
 	switch board, err := ticket.Discover(abs); {
 	case errors.Is(err, ticket.ErrNoStore):
 	case err != nil:
 		return stand{}, err.Error()
 	default:
-		if names, err = settings.TestsEnv(board.Root); err != nil {
-			return stand{}, err.Error()
-		}
+		roots = append(roots, board.Root)
 		// jaira writes the ticket files itself, on every move of a ticket.
 		if in, err := filepath.Rel(top, board.WorkTree()); err == nil && filepath.IsLocal(in) {
 			status = append(status, ":(exclude,top,literal)"+filepath.ToSlash(filepath.Join(in, ticket.DirName, "tickets")))
 		}
+	}
+	names := slices.Clone(checkEnv)
+	for _, root := range roots {
+		more, err := settings.TestsEnv(root)
+		if err != nil {
+			return stand{}, err.Error()
+		}
+		names = append(names, more...)
 	}
 	changed, err := output(top, "git", status...)
 	if err != nil {
@@ -89,7 +101,7 @@ func checkStand(args []string) (s stand, why string) {
 		return stand{}, err.Error()
 	}
 	env := map[string]string{}
-	for _, n := range append(names, checkEnv...) {
+	for _, n := range names {
 		if v, ok := os.LookupEnv(n); ok {
 			env[n] = v
 		}

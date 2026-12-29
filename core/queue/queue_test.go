@@ -262,6 +262,12 @@ func TestAhead(t *testing.T) {
 		t.Errorf("a kind never measured: %d s, want -1", s)
 	}
 
+	runs, twin := run("suite", 2, 0, true), run("suite", 2, 0, false)
+	runs.Check, twin.Check = "a", "a"
+	if ahead, _ := Ahead(box, []Entry{runs, twin, run("build", 5, 0, false)}, 2); len(ahead) != 1 {
+		t.Errorf("one that waits for its twin counts as ahead: %d", len(ahead))
+	}
+
 	// A small one counts the heavy one it is held back for, wherever that stands.
 	late := run("suite", 2, 0, false)
 	late.Queued = time.Now().Add(-overdue)

@@ -119,6 +119,22 @@ func TestQueueRunsAGreenCheckOnce(t *testing.T) {
 	c.Dir = other
 	look("another worktree", c, false, 0, already)
 
+	// A list counts without a board beside it, and beside the board's own.
+	git("rm", "-rq", "--cached", ".jaira/tickets")
+	put(".git/info/exclude", ".jaira/tickets\n")
+	put(".jaira/tests-env", "SHOP_DB\nSHOP_KEY\n")
+	git("add", ".")
+	git("commit", "-qm", "a list and no tickets")
+	listed := filepath.Join(t.TempDir(), "listed")
+	git("worktree", "add", "-q", "--detach", listed, "HEAD")
+	put(".jaira/tests-env", "SHOP_MAIN\n")
+	at := func(env string) *exec.Cmd { c := with(r.run(0, count), env); c.Dir = listed; return c }
+	look("a list without a board", at("SHOP_KEY=a"), true, 0, "")
+	look("a list without a board again", at("SHOP_KEY=a"), false, 0, already)
+	look("its own variable", at("SHOP_KEY=b"), true, 0, "")
+	look("that of the main checkout", with(at("SHOP_KEY=a"), "SHOP_MAIN=b"), true, 0, "")
+	git("checkout", "-q", ".")
+
 	// One without a board of its own has that of the main checkout.
 	git("rm", "-rq", "--cached", ".jaira")
 	put(".git/info/exclude", ".jaira\n")
