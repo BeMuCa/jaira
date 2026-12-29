@@ -388,3 +388,17 @@ func TestMsgWithNoReachableRemoteWritesNothing(t *testing.T) {
 		t.Fatalf("a message with no remote was reported sent:\n%s", out)
 	}
 }
+
+func TestMsgReadsItsTextFromStdin(t *testing.T) {
+	ada, grace := writers(t)
+	const text = "What does `echo ran` or $(echo ran) do?"
+	if out, err := runCLIStdin(t, on(t, ada), text+"\n", "msg", "grace", "-"); err != nil {
+		t.Fatalf("msg: %v\n%s", err, out)
+	}
+	if out, err := runCLI(t, on(t, grace), "inbox"); err != nil || !strings.Contains(out, text) {
+		t.Errorf("inbox: %v\n%s, want the text as it was", err, out)
+	}
+	if out, err := runCLIStdin(t, on(t, ada), " \n", "msg", "grace", "-"); exitCode(err) != ExitUsage {
+		t.Errorf("an empty stdin: %v\n%s", err, out)
+	}
+}

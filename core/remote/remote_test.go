@@ -32,11 +32,12 @@ type clone struct {
 	mine map[string]string
 }
 
-func (c *clone) Usable() error                     { return nil }
-func (c *clone) HasRefs() bool                     { return true }
-func (c *clone) Board() string                     { return "board" }
-func (c *clone) Rev(rev string) string             { return c.mine[rev] }
-func (c *clone) ListInboxPairs() ([]string, error) { return nil, nil }
+func (c *clone) Usable() error                       { return nil }
+func (c *clone) HasRefs() bool                       { return true }
+func (c *clone) Board() string                       { return "board" }
+func (c *clone) Rev(rev string) string               { return c.mine[rev] }
+func (c *clone) ListInboxPairs() ([]string, error)   { return nil, nil }
+func (c *clone) InboxTips(...string) (string, error) { return "", nil }
 func (c *clone) ReadInbox(string, string) ([]byte, string, error) {
 	return nil, "", gitref.ErrNoRef
 }

@@ -23,6 +23,7 @@ type Repo interface {
 	ReadInbox(to, from string) ([]byte, string, error)
 	WriteInbox(to, from string, content []byte, lease string) (string, error)
 	ListInboxPairs() ([]string, error)
+	InboxTips(to ...string) (string, error)
 	HasRefs() bool
 	Board() string
 	Rev(rev string) string
@@ -237,15 +238,21 @@ type pairRef struct {
 	err      error
 }
 
-// pairs reads the inbox refs of this user, under every name l gives them: they may
-// have been renamed since Me was read.
-func (b *Box) pairs(l *people.List) ([]pairRef, error) {
+// slugs are the inboxes of this user, under every name l gives them.
+func (b *Box) slugs(l *people.List) map[string]bool {
 	mine := map[string]bool{}
 	for _, me := range b.Me {
 		for _, n := range append(l.Names(me), me) {
 			mine[Slug(n)] = true
 		}
 	}
+	return mine
+}
+
+// pairs reads the inbox refs of this user, under every name l gives them: they may
+// have been renamed since Me was read.
+func (b *Box) pairs(l *people.List) ([]pairRef, error) {
+	mine := b.slugs(l)
 	names, err := b.Repo.ListInboxPairs()
 	if err != nil {
 		return nil, err

@@ -29,6 +29,9 @@ type Mail struct {
 	Ticket string `json:"ticket,omitempty"`
 	Lang   string `json:"lang"`
 	Text   string `json:"text"`
+	// Re is the key of the question a teamlead's answer is to (Answering.Reply); ""
+	// for everything a person sends.
+	Re string `json:"re,omitempty"`
 }
 
 // envelope is one line of an inbox ref: everything anyone with the repository
