@@ -12,8 +12,8 @@
   import { fetchSummary } from '../api/summary';
   import { fetchWaiting } from '../api/waiting';
   import { fetchWorkers } from '../api/workers';
-  import { answered, askedMessage, askPayload, inReach, keyOf, lookPayload, ofKey, readerOf, settled, unsent, type Answer, type Asked, type Kind } from '../model/ask';
-  import { carried, decidedMessage, isCockpitGone, isMovedSince, isOnItsWay, marksOf, outcomeOf, payloadOf, type Marked } from '../model/decide';
+  import { answered, askedMessage, askPayload, inReach, keyOf, LABELS, lookPayload, ofKey, readerOf, settled, stepText, unsent, type Answer, type Asked, type Kind } from '../model/ask';
+  import { carried, decidedMessage, isCockpitGone, isLeftSilent, isMovedSince, isOnItsWay, marksOf, outcomeOf, payloadOf, type Marked } from '../model/decide';
   import { listFailed, messageOf } from '../model/message';
   import { isFresh, isView, withAnswer, type OverviewKind, type Stands, type Tab, VIEWS } from '../model/overview';
   import { reasonOn, translationOf, type Prepared } from '../model/prepared';
@@ -485,6 +485,13 @@
     <PhoneBar project={project.name} info={phone.info} {until} isReady={phone.isReady} onunlock={phone.unlock} onlock={lock} onregistered={readPhone} />
     {#each isOverview ? [] : decided.slice(0, DECIDED_SHOWN) as d (d.ticket + d.received)}
       <MessageCard message={decidedMessage(d, isCockpitGone(phone.info), project.name, cards.find((c) => c.key === d.ticket)?.round)} />
+      {#if until !== undefined && isLeftSilent(d, lastOn(d.ticket), cards.some((c) => c.key === d.ticket))}
+        {@const goesOn = asks[keyOf('continue-here', d.ticket, d.received)]}
+        {#if goesOn && goesOn.state !== 'asking'}<MessageCard message={askedMessage(goesOn, d.ticket.slice(-6))} />{/if}
+        {#if goesOn?.state !== 'done'}
+          <Button variant="outline" disabled={goesOn?.state === 'asking'} onclick={() => void ask('continue-here', d.ticket, d.received, '')}>{goesOn?.state === 'asking' ? stepText(goesOn, 'starting…') : LABELS.goOnHere}</Button>
+        {/if}
+      {/if}
     {/each}
   {/if}
 

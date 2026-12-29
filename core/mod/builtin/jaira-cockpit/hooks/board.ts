@@ -249,7 +249,16 @@ export function questionsOf(listJson: string, me?: readonly string[]): { id: str
 }
 
 // How long a worker may stand still before the teamlead hears of it.
-export const STALLED_MS = 20 * 60_000
+export const STALLED_MS = 5 * 60_000
+// The same where the newest note on the ticket says what the worker waits for.
+export const WAITS_MS = 20 * 60_000
+
+// Whether the newest note on a ticket, off `jaira show --json`, starts with
+// 'waiting:', as a worker writes before it ends a turn to wait.
+export function isWaitingNoted(showJson: string): boolean {
+  const heads = (parse<{ body?: string }>(withoutWarnings(showJson))?.body ?? '').split('\n').filter(l => /^- \*\*\d{4}-\d\d-\d\d \d\d:\d\d · [^*]*\*\* — /.test(l))
+  return /\*\* — waiting:/.test(heads.at(-1) ?? '')
+}
 
 export type Stalled = { id: string; lane: string; status: string; since: number }
 
