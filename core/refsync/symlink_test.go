@@ -250,14 +250,20 @@ func TestAWriteTheTreeHasMovedOnFromIsNotSentOverTheNewerOne(t *testing.T) {
 				t.Fatal(err)
 			}
 
+			// The earlier write goes along in the history, below the newer one. A
+			// delete has no such place and is told.
+			want := outbox.Rejected
+			if op == outbox.OpWrite {
+				want = outbox.Sent
+			}
 			now := at(t, link.dir)
-			if got, err := now.syncer.Flush(); err != nil || len(got) != 1 || got[0].Outcome != outbox.Rejected {
-				t.Fatalf("%s, in old %v: want it told as refused, got %+v, %v", op, waitsInOld, got, err)
+			if got, err := now.syncer.Flush(); err != nil || len(got) != 1 || got[0].Outcome != want {
+				t.Fatalf("%s, in old %v: want it %s, got %+v, %v", op, waitsInOld, want, got, err)
 			}
 			if !strings.Contains(onRemote(t, remote, id), "later") {
 				t.Errorf("%s, in old %v: the older write went over the newer one", op, waitsInOld)
 			}
-			if op == outbox.OpWrite && !kept(t, now.syncer.Box, id, "earlier") {
+			if op == outbox.OpWrite && !strings.Contains(run(t, remote, "git", "log", "-m", "-p", gitref.RefName(id)), "goal: earlier") {
 				t.Error("the older text is gone")
 			}
 		}

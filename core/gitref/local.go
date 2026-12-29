@@ -387,8 +387,9 @@ func (r *Repo) tidyLocal() bool {
 				_ = r.DropLocal(id, l)
 			}
 		default:
-			ours := r.blobAt(id, l.Tip)
-			if r.Contains(l.Confirmed, l.Tip) || ours != "" && ours == r.blobAt(id, l.Confirmed) {
+			// The same text at the end is not enough: a write before it may be another
+			// tree's, whose entry would then go out by itself, over the newer state.
+			if r.Took(id, l.Confirmed, l.Tip) {
 				_ = r.DropLocal(id, l)
 			}
 		}
