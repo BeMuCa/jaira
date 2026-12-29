@@ -21,7 +21,7 @@ related: []
 follows: 01MAZ2J7TRA4AGGNSK3VXX4FK3
 commits: []
 created-at: 2026-12-29T13:00:04Z
-updated-at: 2026-12-29T22:35:08Z
+updated-at: 2026-12-29T22:55:26Z
 updated-by: Sascha
 assignee: Sascha
 assigned-by: Sascha
@@ -32,13 +32,14 @@ outcome-what: "Go on here asks the other computer again; a stop right after a st
 outcome-why: "XX4FK3's review left these edges where work was lost or left lying between two computers"
 outcome-resolves: the five edges of the ticket context and the two points about continue --here
 review-summary: "none"
-review-gaps: "none: the hunt fixes add no duplicate or dead code (read)"
-test-verdict: "pass at 4e806bb60: build and vet ok; core/remote (-race), affected internal/cli, wintrap, installed-files test ok; web build/check/203 tests ok; cockpit 71 related tests ok, whole board.test.ts exceeds the 600s limit here, whole suite runs in CI. DoD 1-8 checked against their tests. Failure paths: full machine, refused take-over (nothing claimed), silent computer. Two writers: the claim is the existing lease on the ref (second claim ErrLost)."
-hunt-verdict: "fail: bughunt at 8a9839a99, 4 change, 2 blockers (--force advice skips the claim; other computer's text in a ticket note)"
-round: 3
+review-gaps: "none: the second hunt's fixes add one helper (remember) with two callers, nothing duplicate or dead"
+test-verdict: "pass at b6ad577c2: core/remote, affected internal/cli, installed-files, wintrap ok; web check and 203 tests ok; cockpit 71 related tests ok; whole suite: runs in CI"
+hunt-verdict: "fail: limit of four readings - 1 blocker (board.ts i flag makes note kinds case-insensitive), 1 edge (advice loops while the other computer is silent)"
+round: 4
 back-from: testing
 back-by: lane
-back-count: 2
+back-count: 1
+question: ""
 ---
 
 # Worker auf dem anderen Rechner: fuenf Raender aus dem Review von XX4FK3
@@ -116,3 +117,14 @@ back-count: 2
 - **2026-12-29 22:34 · Sascha** — bughunt: done at 4e806bb60 - closing hunt, 3 findings (2 change, 1 of them blockers, 1 pre-existing); concurrency, error paths, input, permissions checked; files: core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/phone-words.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/release/notes/WQMHWG.md core/remote/continue_test.go core/remote/listener.go core/remote/remote_test.go core/shipped/shipped.sha256 core/web/ui/dist/assets/index-B8-sjEqf.js core/web/ui/dist/index.html core/web/ui/src/pages/waiting/model/ask.test.ts core/web/ui/src/pages/waiting/model/ask.ts core/web/ui/src/pages/waiting/model/message.test.ts internal/cli/workers.go internal/cli/workers_continue.go internal/cli/workers_continue_test.go internal/cli/workers_remote.go
 - **2026-12-29 22:35 · Sascha** — testing: class: (1) advice that repeats the refusal when another computer holds the ticket - name only 'worker continue' (go on there) there; (2) a stop after an answer that started a new worker is refused (context item 1); (3) cockpit compares note authors case-sensitively
 - **2026-12-29 22:35 · Sascha** — worked: testing on sonnet-5-6 medium (by jaira move)
+- **2026-12-29 22:49 · Sascha** — worked: optimize on sonnet-5-6 medium (by jaira move)
+- **2026-12-29 22:49 · Sascha** — waiting: fix-check hunt (fourth reading) since 22:49
+- **2026-12-29 22:53 · Sascha** — bughunt: change: blocker: core/mod/builtin/jaira-cockpit/hooks/board.ts:699 - class: the i flag added for names also makes the note kind (explain:, decision:, parent session:) case-insensitive, while internal/cli/web_waiting.go:192 (decisionNotes) stays case-sensitive; also in the built web bundle; example: an explain note with options, then any note starting "Decision: unrelated remark" - explanationNotes now returns decided="unrelated remark", so the choice is no longer offered as open, and the web page, fed by decisionNotes, still shows it open; "Explain: ..." prose likewise replaces the explanation; ran: node --experimental-strip-types on explanationNotes with such a body (returns decided set)
+- **2026-12-29 22:53 · Sascha** — bughunt: change: internal/cli/workers_continue.go:659 - class: refusal advice whose every named command leads back to the same refusal when the other computer is off; the comment at :655 (nothing this computer can do changes what rests on its own record) is wrong: a local branch passes the no_branch check; example: no feat/<id> here or on origin, holder silent: continue --here says push it there or continue <id>, continue <id> says no answer, use --here, --here refuses again; the advice removed in this round (git branch <branch>, then --here) got past it; ran: scratch test in a copy of the sources (--here, plain, --here, then git branch and --here)
+- **2026-12-29 22:54 · Sascha** — hunt report: 2 findings, both change (1 blocker), as notes on WQMHWG | read as a diff since 4e806bb60 with the code around each hunk; the built bundle index-D-utM2f4.js was compared with the previous one and differs only by the i flag, not read whole line by line | not checked: the go and web test suites were not run (only a scratch test of the take-over refusal); the Answer/stop fix was checked by reading only, no defect worth a finding
+- **2026-12-29 22:54 · Sascha** — bughunt: done at b6ad577c2 - fix check, 2 findings (2 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/phone-words.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/release/notes/WQMHWG.md core/remote/continue_test.go core/remote/listener.go core/remote/remote_test.go core/shipped/shipped.sha256 core/web/ui/dist/assets/index-D-utM2f4.js core/web/ui/dist/index.html core/web/ui/src/pages/waiting/model/ask.test.ts core/web/ui/src/pages/waiting/model/ask.ts core/web/ui/src/pages/waiting/model/message.test.ts internal/cli/workers.go internal/cli/workers_continue.go internal/cli/workers_continue_test.go internal/cli/workers_remote.go
+- **2026-12-29 22:54 · Sascha** — limit of four readings. Findings of reading 4, verbatim in the bughunt notes: (blocker) board.ts:699 - the i flag I added for names also makes 'Decision:'/'Explain:' prose count as note kinds; (edge) workers_continue.go:659 - with the other computer silent and no branch anywhere, every named command leads back to a refusal.
+Not the definition of done: both come from my own last corrections, the loop is not reading deeper into old code.
+Options: (1, recommended) take the cause out: drop the i flag, compare only the author name without case (about 3 lines, one test); the edge stays a note, or also restore 'git branch <branch>' for the silent case only if you want it. (2) correct once more and fix the edge too. (3) keep as known limit: not sensible, the blocker is 1 flag.
+- **2026-12-29 22:54 · Sascha** — decision (teamlead 2026-12-29): hunt: option 1 - drop the 'i' flag, compare only the author name without case (3 lines); the continue --here loop with a silent other computer stays a note. No further hunt reading after it.
+- **2026-12-29 22:55 · Sascha** — worked: testing on sonnet-5-6 medium (by jaira move)

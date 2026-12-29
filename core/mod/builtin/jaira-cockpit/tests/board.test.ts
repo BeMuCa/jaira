@@ -1,6 +1,6 @@
 import type { On, SessionRateLimit } from 'claude-code'
 import { describe, expect, mock, test } from 'claude-code/testing'
-import { answered, decisionLines, acceptTreeFor, questionChoices, backLaneOf, carrierFor, originOf, onHost, pendingOf, classOf, clipLines, commitNaming, commitsOf, executionOf, followTitle, gapItems, notePaths, explanationNotes, type GapItem, KILLS_SCRIPT, languageOf, lightOf, reasonOf, reasonPrompt, releaseLines, rephrasedOf, returnedOf, seenToTick, snapshotOf, storyOf, translatePrompt, type Waiting } from '../hooks/board.ts'
+import { noteOf, answered, decisionLines, acceptTreeFor, questionChoices, backLaneOf, carrierFor, originOf, onHost, pendingOf, classOf, clipLines, commitNaming, commitsOf, executionOf, followTitle, gapItems, notePaths, explanationNotes, type GapItem, KILLS_SCRIPT, languageOf, lightOf, reasonOf, reasonPrompt, releaseLines, rephrasedOf, returnedOf, seenToTick, snapshotOf, storyOf, translatePrompt, type Waiting } from '../hooks/board.ts'
 import { HAIKU_RULES, MESSAGE_BYTES } from '../hooks/haiku.ts'
 import { reportLine } from '../hooks/digest.ts'
 import { register } from '../hooks/register.tsx'
@@ -3396,6 +3396,12 @@ describe('give back', () => {
     await startSession($)
     await giveBack($, w)
     expect(spawned(w).flat()).not.toContain('uds:/run/lead.sock')
+  })
+
+  test('parent session: a name is taken without case, the kind of a note is not', async () => {
+    const shown = (line: string) => JSON.stringify({ body: `## Progress\n- **2026-11-20 10:00 · ${line}` })
+    expect(noteOf(shown('alex** — parent session: uds:/run/lead.sock'), 'parent session', ['Alex'])?.text).toBe('uds:/run/lead.sock')
+    expect(noteOf(shown('Alex** — Decision: unrelated remark'), 'decision')).toBeUndefined()
   })
 
   test('a parent session that is gone: this session takes the reports, never no parent at once', async ($, on) => {

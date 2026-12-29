@@ -695,12 +695,17 @@ const NOTES_END = '## '
 // there is none yet.
 // by: only the notes written under one of these names count.
 export function noteOf(showJson: string, kind: 'explain' | 'decision' | 'parent session', by?: string[]): { text: string; at: number; line: number } | undefined {
-  const who = by === undefined ? '[^*]*' : `(?:${by.map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`
-  const lead = new RegExp(`^- \\*\\*(\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d) · ${who}\\*\\* — ${kind}:\\s*`, 'i') // jaira takes no notice of the case of a name
+  const lead = new RegExp(`^- \\*\\*(\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d) · ([^*]*)\\*\\* — ${kind}:\\s*`)
+  // As jaira compares names: without case and outer blanks.
+  const names = by?.map(n => n.trim().toLowerCase())
+  const isLead = (line: string) => {
+    const who = lead.exec(line)?.[2]
+    return who !== undefined && (names === undefined || names.includes(who.trim().toLowerCase()))
+  }
   const body = parse<{ body?: string }>(withoutWarnings(showJson))?.body ?? ''
   const lines = body.split('\n')
   let at = -1
-  for (let i = 0; i < lines.length; i++) if (lead.test(lines[i]!)) at = i
+  for (let i = 0; i < lines.length; i++) if (isLead(lines[i]!)) at = i
   if (at < 0) return undefined
   const stamp = lead.exec(lines[at]!)![1]!
   const rest = lines.slice(at + 1)
