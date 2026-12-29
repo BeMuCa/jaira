@@ -1,7 +1,7 @@
 ---
 id: 01MB0Q24TVA480ZJRH6SYA7DJ0
 title: jaira queue laesst auf einer kleinen Maschine zu viele Laeufe zugleich los
-status: optimize
+status: in-progress
 ready: true
 creator: Sascha
 goal: "Die Schlange startet nur, was die Maschine wirklich traegt; die Last bleibt in der Naehe der Kernzahl."
@@ -23,7 +23,7 @@ related: []
 commits:
   - a5b1f581089ce3f077886227390560c6b701dcb2
 created-at: 2026-12-29T10:55:42Z
-updated-at: 2026-12-29T15:13:39Z
+updated-at: 2026-12-29T16:26:49Z
 updated-by: Sascha
 assignee: Sascha
 assigned-by: Sascha
@@ -34,10 +34,13 @@ outcome-why: "On 4 cores 8 runs started together, load 26: the plan was too low,
 outcome-resolves: "All seven items, each with a test; measurement in the note. Checked: concurrency, error paths, unusual input, permissions."
 executed-by: opus-5-6 medium
 review-summary: "none"
-round: 2
-back-from: critique
+round: 3
+back-from: testing
 back-by: lane
 back-count: 1
+review-gaps: "the model test looks every two seconds instead of twice a second (52 s to 10 s); nothing duplicated: Entry.Steady is the least of 30 s and no average, so Slot sums its own; known.Kinds stays, read only, for files of older versions"
+test-verdict: "pass: race run of core/queue, internal/cli Queue, wintrap, shipped files, vet on three systems, build: exit 0; DoD 1-7 checked; behaviour by hand, see note"
+hunt-verdict: "fail: a run inside a small one waits for past load of the outer one; a few free looks raise the plan"
 ---
 
 # jaira queue laesst auf einer kleinen Maschine zu viele Laeufe zugleich los
@@ -79,3 +82,14 @@ back-count: 1
 - **2026-12-29 15:11 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-29 15:13 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-29 15:13 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-29 15:16 · Sascha** — correction to 'measured': the model test was shortened since; its numbers now, before -> after: 11.0 -> 6.0, 19.4 -> 4.9, 9.7 -> 6.0, 7.3 -> 4.8, light suites 3.0 -> 3.0 (most cores wanted at once of 4).
+- **2026-12-29 15:16 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-29 15:16 · Sascha** — waiting: bug hunt (background agent) since 15:16
+- **2026-12-29 15:27 · Sascha** — testing: by hand with the built binary (home of its own): old loads.json read and kept, repos written; a failing command exits 1 and teaches nothing; a broken loads.json is measured anew, exit 0; two runs that end side by side both land in repos. Seen: note: edge: the first clean run of a kind in a repository replaces the assumed 3/4 of the cores whole, so 'sleep 3' as suite plans the next suite with 0.0 cores until a real one ends (was so before for the whole machine). Green so far: wintrap, shipped files, build, vet for Linux, Windows, macOS; waiting: race runs of core/queue, internal/cli Queue, and the bug hunt since 15:27
+- **2026-12-29 16:25 · Sascha** — bughunt: change: blocker: core/queue/queue.go:486 with 218,223,229-233,241,248 - class: a run started inside a small one waits for the past load of the very run that waits for it. The tree of the small outer run includes its nested run, so after two minutes the outer's plan becomes the average and the peak memory of that nested run; once the nested one ends, around[] no longer skips the outer, and it is charged with max(plan, used) although it only sits there waiting. As long >= 1 core also makes it 'filled', blocked is true and patience never starts. Example: 'jaira queue run -- bash ci.sh' whose script runs 'jaira queue run --as a X' and then 'jaira queue run --as b Y'. The wait grows with the length of X: X at 3 of 4 cores for 600 s holds an unmeasured Y for 1200 s on an idle machine. The peak memory of X stays reserved for as long as the script lives. Second place, same class: line 223 counts the idle outer with 1 core in its first two minutes, so on 2 or 3 cores a first nested heavy run (needs 1.5 or 2.25) does not fit beside it. ran: both binaries with JAIRA_TEST_MACHINE='4 0 16000 12000', X = three busy loops for 130 s: new one 'needs 3.0 cores, 2.1 of 4 are free' with 0.0 cores busy, Y not started after 100 s (timeout, exit 124); the build before the change started Y within 2 s. The 1200 s and the 2-core case ran as a scratch test of admit and report.
+- **2026-12-29 16:25 · Sascha** — bughunt: change: blocker: core/queue/queue.go:495-498 with 464-469 - class: the average over the looks at a not-full machine replaces the average of the run, however few those looks are. One look of 2 s is enough, and crowded() (learn.go:117) calls a look not crowded whenever the run itself takes 3/4 of the cores, so on a full machine it is the peaks that are kept and the light looks that are dropped. Example: a small 'go test ./x' that compiles 2 s at 3.6 of 4 cores and then takes 0.5 for 60 s on a full machine: average 0.6, learned 3.6. heavy() pairs that peak with the whole 62 s, so the command is written down as mistaken for small and stands in the heavy line next time, although it was light. The same with --as suite: a plan of 1.0 core jumps to 3.6 at once and comes down only by a quarter per run on a machine that is not full, so nothing runs beside it until then. ran: scratch test with report() and learn(), machine '4 0' then '4 4': next planned Cores:3.6 mistaken=true; for the kind Cores:3.6.
+- **2026-12-29 16:25 · Sascha** — bughunt: change: core/queue/learn.go:79 - class: 'the most it took in any repository' is taken by cores alone, memory and time come along from that one repository. Example: suite in a: 3 cores, 500 MB, 10 s; in b: 2 cores, 8000 MB, 900 s; 'kinds' in jaira queue --json then says 500 MB and 10 s, against what the help, docs/COMMANDS.md and the release note promise. Only shown, no plan uses it, so no blocker. ran: scratch test of kinds().
+- **2026-12-29 16:25 · Sascha** — bughunt: change: core/queue/learn.go:62-66 - class: file access to foreign folders under the lock of the whole machine. Every run that ends does os.Stat on every repository ever measured while it holds registry.lock (learn, queue.go:499-504). Example: one of them lies on a network drive that does not answer: the stat hangs, and with it every start, look and end in the queue, and 'jaira queue' itself, for all repositories. No blocker: needs a dead mount. read.
+- **2026-12-29 16:25 · Sascha** — hunt report: 4 findings, all change, 2 of them blockers, as notes on YA7DJ0 | read whole: core/queue, internal/cli/queue.go; read as a diff only, although due whole: README.md, docs/COMMANDS.md; not read: the queue tests in internal/cli, the end of queue_green.go | not checked: macOS and Windows (read only), a hanging network drive (not tried). The git status given to me at the start showed the subjects of the ticket's commits, and a diffstat part of the ticket's file name; I read nothing else of it
+- **2026-12-29 16:25 · Sascha** — bughunt: done at 0d5a7feb4 - first hunt, 4 findings (4 change, 2 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: README.md core/queue/crowd_test.go core/queue/learn.go core/queue/limit_linux.go core/queue/limit_linux_test.go core/queue/limit_other.go core/queue/queue.go core/queue/queue_test.go core/queue/run_unix.go core/queue/run_unix_test.go core/release/notes/YA7DJ0.md docs/COMMANDS.md internal/cli/queue.go
+- **2026-12-29 16:26 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)

@@ -2,7 +2,7 @@ package queue
 
 import (
 	"encoding/json"
-	"os"
+	"maps"
 	"path/filepath"
 	"time"
 
@@ -15,12 +15,12 @@ type known struct {
 	// read, for a repository that has not measured the kind itself.
 	Kinds map[string]Load `json:"kinds,omitempty"`
 	// Repos is what each kind took in each repository, by the path of it.
-	Repos map[string]map[string]Load `json:"repos"`
+	Repos map[string]map[string]dated `json:"repos"`
 	// Commands are those started as small that were not, by Entry.key.
-	Commands map[string]mistaken `json:"commands"`
+	Commands map[string]dated `json:"commands"`
 }
 
-type mistaken struct {
+type dated struct {
 	Load
 	At time.Time `json:"at"`
 }
@@ -28,6 +28,11 @@ type mistaken struct {
 // maxCommands bounds the file: a script in a temporary folder has a new name
 // every time.
 const maxCommands = 200
+
+// keep is how long a repository's measurement stays without a new one, or every
+// clone in a temporary folder would stay. Whether the folder is still there is
+// not asked: on a network drive that hangs, the whole line would.
+const keep = 30 * 24 * time.Hour
 
 // start is what a named run is taken for before the first one was measured:
 // enough that no second heavy one runs beside it.
@@ -50,18 +55,19 @@ func readKnown(dir string) (k known) {
 		k.Kinds = map[string]Load{}
 	}
 	if k.Repos == nil {
-		k.Repos = map[string]map[string]Load{}
+		k.Repos = map[string]map[string]dated{}
 	}
 	if k.Commands == nil {
-		k.Commands = map[string]mistaken{}
+		k.Commands = map[string]dated{}
 	}
 	return k
 }
 
 func (k known) write(dir string) error {
-	for repo := range k.Repos {
-		if _, err := os.Stat(repo); repo != "" && os.IsNotExist(err) {
-			delete(k.Repos, repo) // or every clone in a temporary folder stays
+	for repo, kinds := range k.Repos {
+		maps.DeleteFunc(kinds, func(_ string, l dated) bool { return !l.At.IsZero() && time.Since(l.At) > keep })
+		if len(kinds) == 0 {
+			delete(k.Repos, repo)
 		}
 	}
 	b, err := json.MarshalIndent(k, "", "  ")
@@ -76,9 +82,9 @@ func (k known) kinds() map[string]Load {
 	most := map[string]Load{}
 	for _, kinds := range k.Repos {
 		for kind, l := range kinds {
-			if was, ok := most[kind]; !ok || l.Cores > was.Cores {
-				most[kind] = l
-			}
+			was, ok := most[kind]
+			most[kind] = Load{Cores: max(l.Cores, was.Cores), MemMB: max(l.MemMB, was.MemMB), Seconds: max(l.Seconds, was.Seconds),
+				Assumed: l.Assumed && (was.Assumed || !ok)}
 		}
 	}
 	for kind, l := range k.Kinds {
@@ -92,8 +98,8 @@ func (k known) kinds() map[string]Load {
 // expect fills in what e is going to take.
 func (k known) expect(e *Entry, m Machine) {
 	if e.Kind != "" {
-		e.Expect, e.Measured = k.Repos[e.Repo][e.Kind]
-		if e.Measured {
+		if l, ok := k.Repos[e.Repo][e.Kind]; ok {
+			e.Expect, e.Measured = l.Load, true
 			return
 		}
 		if e.Expect, e.Measured = k.Kinds[e.Kind]; !e.Measured {
@@ -153,9 +159,9 @@ func (k known) learn(e Entry, took Load, m Machine, clean, crowded bool) {
 	}
 	if e.Kind != "" {
 		if k.Repos[e.Repo] == nil {
-			k.Repos[e.Repo] = map[string]Load{}
+			k.Repos[e.Repo] = map[string]dated{}
 		}
-		k.Repos[e.Repo][e.Kind] = l
+		k.Repos[e.Repo][e.Kind] = dated{l, time.Now()}
 		return
 	}
 	if !e.Mistaken {
@@ -165,7 +171,7 @@ func (k known) learn(e Entry, took Load, m Machine, clean, crowded bool) {
 		delete(k.Commands, e.key())
 		return
 	}
-	k.Commands[e.key()] = mistaken{l, time.Now()}
+	k.Commands[e.key()] = dated{l, time.Now()}
 	for len(k.Commands) > maxCommands {
 		oldest := ""
 		for c, v := range k.Commands {

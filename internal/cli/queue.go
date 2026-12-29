@@ -190,7 +190,7 @@ that turns out heavy is remembered: the same command stands in line the next
 time. Nobody waits for the machine for ever:
 after ten minutes (a small one: two) the next one starts, a heavy one only when
 no other heavy one runs and no small ones that go on and on, small ones 30
-seconds apart and only until they fill all cores. While less than an
+seconds apart and only until they take three quarters of the cores. While less than an
 eighth of the memory is free nothing starts, however long it has waited.
 
 Memory: when the machine runs out of it, Linux ends such a run first, before any

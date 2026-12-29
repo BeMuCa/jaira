@@ -420,12 +420,17 @@ func TestLearnedForEachRepository(t *testing.T) {
 	if kinds := readKnown(dir).kinds(); kinds["suite"] != load(5, 9000, 60) || kinds["video"].Cores != 7 {
 		t.Errorf("the most of each kind: %+v", kinds)
 	}
-	if err := os.Remove(tiny); err != nil {
+	learn(tiny, load(1, 9500, 900))
+	if kinds := readKnown(dir).kinds(); kinds["suite"].Cores != 5 || kinds["suite"].MemMB != 9500 || kinds["suite"].Seconds <= 60 {
+		t.Errorf("the most of each kind is the most of each number: %+v", kinds["suite"])
+	}
+	k := readKnown(dir)
+	k.Repos[tiny]["suite"] = dated{load(1, 1, 1), time.Now().Add(-keep - time.Hour)}
+	if err := k.write(dir); err != nil {
 		t.Fatal(err)
 	}
-	learn(big, load(5, 9000, 60))
-	if repos := readKnown(dir).Repos; len(repos) != 1 {
-		t.Errorf("a repository that is gone is kept: %+v", repos)
+	if repos := readKnown(dir).Repos; len(repos) != 1 || len(repos[big]) != 1 {
+		t.Errorf("one nobody ran for long is kept: %+v", repos)
 	}
 }
 
@@ -441,12 +446,14 @@ func TestAFullMachineTeachesNoLightRuns(t *testing.T) {
 		"full for a third of it": {[]string{free, free, full}, []float64{4, 4, 0.1}, 4},
 		"never full":             {[]string{free, free, free}, []float64{2, 2, 2}, 3.5},
 		"light where it could":   {[]string{free, free, full}, []float64{2, 2, 1}, 3.5},
+		"peaks alone where free": {[]string{free, full, full}, []float64{7.5, 0.5, 0.5}, 4},
+		"peaks for half of it":   {[]string{free, full}, []float64{7.5, 0.5}, 4},
 		"more than planned":      {[]string{full, full, full}, []float64{5, 5, 5}, 5},
 	} {
 		dir := t.TempDir()
 		t.Setenv(machineEnv, free)
 		k := readKnown(dir)
-		k.Repos[""] = map[string]Load{"suite": load(4, 1000, 6)}
+		k.Repos[""] = map[string]dated{"suite": {Load: load(4, 1000, 6)}}
 		if err := k.write(dir); err != nil {
 			t.Fatal(err)
 		}
@@ -486,11 +493,49 @@ func TestALongSmallRunCountsWithWhatItTook(t *testing.T) {
 	}
 	s.report(load(0, 100, end))
 	line, err := List(dir)
-	if err != nil || len(line) != 1 || !line[0].Measured || line[0].Expect.Cores < 1.9 || line[0].Expect.MemMB != 700 || line[0].Heavy() {
+	if err != nil || len(line) != 1 || !line[0].Measured || line[0].Expect.Cores < 1.8 || line[0].Expect.MemMB != 700 || line[0].Heavy() {
 		t.Fatalf("%+v, %v", line, err)
 	}
 	if why, _ := admit(s.meter.last, append(line, run("suite", 3, 500, false)), 1, time.Hour); !strings.Contains(why, "cores") {
 		t.Errorf("a heavy one starts beside it: %q", why)
+	}
+}
+
+// Two seconds of compiling on a free machine and a light minute on a full one do
+// not make a small run a heavy one.
+func TestAPeakDoesNotMakeASmallRunHeavy(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv(machineEnv, "4 0 16000 12000")
+	s, err := Acquire(dir, Entry{PID: 1, Command: "go test ./x", Queued: time.Now()}, func(Entry) {}, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.report(load(3.6, 100, 2))
+	t.Setenv(machineEnv, "4 4 16000 12000")
+	for at := 4; at <= 62; at += 2 {
+		s.report(load(0.5, 100, at))
+	}
+	s.learn(load(0.6, 100, 62), true)
+	s.Release()
+	if k := readKnown(dir); len(k.Commands) != 0 {
+		t.Errorf("remembered as heavy: %+v", k.Commands)
+	}
+}
+
+// A script that runs one queued command after the other only sits there while
+// the next one waits: that one must not wait for what the script or the command
+// before it took.
+func TestARunInsideASmallOneDoesNotWaitForIt(t *testing.T) {
+	for _, m := range []Machine{{Cores: 4, MemMB: 16000, FreeMB: 12000}, {Cores: 2, MemMB: 16000, FreeMB: 12000}} {
+		for _, minutes := range []int{0, 1, 3} {
+			outer, began := run("", 3, 6000, true), time.Now().Add(-time.Duration(minutes)*time.Minute)
+			outer.PID, outer.Started, outer.Used = 7, &began, load(0, 10, 60*minutes)
+			inner := run("suite", start(m).Cores, 6500, false)
+			inner.Inside = 7
+			if why, _ := admit(m, []Entry{outer, inner}, 1, 0); why != "" {
+				t.Errorf("%d cores, after %d minutes: %s", m.Cores, minutes, why)
+			}
+		}
 	}
 }
 
@@ -500,7 +545,7 @@ func TestOnlyWhatFitsTogetherStartsInOneRound(t *testing.T) {
 	t.Setenv(machineEnv, "4 1 16000 12000") // one core is taken outside
 	dir := t.TempDir()
 	k := readKnown(dir)
-	k.Repos[""] = map[string]Load{"suite": load(1.5, 500, 100)}
+	k.Repos[""] = map[string]dated{"suite": {Load: load(1.5, 500, 100)}}
 	if err := k.write(dir); err != nil {
 		t.Fatal(err)
 	}
@@ -680,7 +725,7 @@ func TestThePlanFollowsWhatIsLearnedWhileWaiting(t *testing.T) {
 		starts  bool
 	}{{load(7, 100, 9), false}, {load(1, 100, 9), true}} {
 		k := readKnown(dir)
-		k.Repos[""] = map[string]Load{"suite": c.learned}
+		k.Repos[""] = map[string]dated{"suite": {Load: c.learned}}
 		if err := k.write(dir); err != nil {
 			t.Fatal(err)
 		}

@@ -94,7 +94,8 @@ const (
 // apart is how long after one small run that went out of patience the next may:
 // those held back together run out of it together, and what the first one takes
 // has to show before another comes on top. None goes that way while small ones
-// alone take all cores: these end, unlike what else may fill the machine.
+// alone take share of the cores, which is as good as all of them: these end,
+// unlike what else may fill the machine.
 const apart = 30 * time.Second
 
 // steadyFor is how many seconds Entry.Steady goes back.
@@ -134,11 +135,9 @@ type Slot struct {
 	// full machine then.
 	looks, crowded int
 	last           []Load // those of the last steadyFor seconds
-	// What all looks saw: the seconds of processor time, those of the looks at a
-	// machine that was not full with the time these cover, the most memory.
-	work, freeWork float64
-	freeSeconds    int
-	peakMB         int
+	// The processor time seen while the machine was not full, and how long that was.
+	freeWork    float64
+	freeSeconds int
 }
 
 // Acquire joins the line in dir and returns once it is e's turn. joined is
@@ -196,8 +195,12 @@ func admit(m Machine, line []Entry, me int, waited time.Duration) (why string, b
 	crowding := false        // a small one just started out of patience
 	earlier := -1            // the small one that has waited longest
 	around := map[int]bool{} // runs whose load is that of one inside them
+	waits := map[int]bool{}  // runs that sit there until one inside them starts
 	for _, l := range line {
-		around[l.Inside] = around[l.Inside] || l.Started != nil && l.Inside != 0
+		if l.Inside != 0 {
+			around[l.Inside] = around[l.Inside] || l.Started != nil
+			waits[l.Inside] = waits[l.Inside] || l.Started == nil
+		}
 	}
 	for i, l := range line {
 		if l.Started == nil {
@@ -220,6 +223,9 @@ func admit(m Machine, line []Entry, me int, waited time.Duration) (why string, b
 		// One not looked at yet uses nobody knows what. Taken for its plan here,
 		// it would hide as much of what programs outside the queue use.
 		ours += l.Used.Cores
+		if waits[l.PID] {
+			l.Expect = l.Used // or the one inside waits for what waits for it
+		}
 		takes := max(l.Expect.Cores, l.Used.Cores)
 		mem -= max(0, l.Expect.MemMB-l.Used.MemMB) // what it has is not free any more
 		switch {
@@ -256,7 +262,7 @@ func admit(m Machine, line []Entry, me int, waited time.Duration) (why string, b
 		if earlier >= 0 && waited < patience {
 			return "its turn comes after " + line[earlier].name(), false
 		}
-		if waited >= patienceSmall && !crowding && little < float64(m.Cores) {
+		if waited >= patienceSmall && !crowding && little < share*float64(m.Cores) {
 			return "", false
 		}
 		if free <= 0 {
@@ -459,8 +465,6 @@ func (s *Slot) LimitMB() int { return s.e.LimitMB }
 func (s *Slot) report(used Load) {
 	since := used.Seconds - s.e.Used.Seconds
 	s.looks++
-	s.work += used.Cores * float64(since)
-	s.peakMB = max(s.peakMB, used.MemMB)
 	if crowded(s.meter.read(), used) {
 		s.crowded++
 	} else {
@@ -482,8 +486,13 @@ func (s *Slot) report(used Load) {
 		s.e.Used, s.e.Steady = used, steady
 		if !s.e.Heavy() && used.Seconds >= int(patienceSmall.Seconds()) {
 			// Not what a small run is taken for: from now on it counts with
-			// what it took so far.
-			s.e.Expect, s.e.Measured = Load{Cores: s.work / float64(used.Seconds), MemMB: s.peakMB}, true
+			// what it took lately, a short dip left out.
+			took := Load{}
+			for _, l := range s.last {
+				took.Cores += l.Cores / float64(len(s.last))
+				took.MemMB = max(took.MemMB, l.MemMB)
+			}
+			s.e.Expect, s.e.Measured = took, true
 		}
 		_ = write(s.entry, s.e)
 		unlock()
@@ -492,14 +501,16 @@ func (s *Slot) report(used Load) {
 
 // learn keeps what the command took for the next one of its kind.
 func (s *Slot) learn(took Load, clean bool) {
-	if s.crowded > 0 && s.freeSeconds > 0 {
-		// The time it had to share a full machine does not make it lighter.
-		took.Cores = max(took.Cores, s.freeWork/float64(s.freeSeconds))
-	}
 	if unlock, err := registry(s.dir); err == nil {
 		k := readKnown(s.dir)
 		k.expect(&s.e, s.meter.last) // others may have ended meanwhile
-		k.learn(s.e, took, s.meter.last, clean, 2*s.crowded > s.looks)
+		crowded := 2*s.crowded > s.looks
+		if !crowded && s.freeSeconds > 0 {
+			// The time it had to share a full machine does not make it lighter.
+			// Nor heavier: what is left out are light looks, more than peaks.
+			took.Cores = max(took.Cores, min(s.e.Expect.Cores, s.freeWork/float64(s.freeSeconds)))
+		}
+		k.learn(s.e, took, s.meter.last, clean, crowded)
 		_ = k.write(s.dir)
 		unlock()
 	}
@@ -519,7 +530,14 @@ func (s *Slot) Release() {
 // what it takes in each repository.
 func Status(dir string) (m Machine, kinds map[string]Load, repos map[string]map[string]Load) {
 	k := readKnown(dir)
-	return new(meter).read(), k.kinds(), k.Repos
+	repos = map[string]map[string]Load{}
+	for repo, of := range k.Repos {
+		repos[repo] = map[string]Load{}
+		for kind, l := range of {
+			repos[repo][kind] = l.Load
+		}
+	}
+	return new(meter).read(), k.kinds(), repos
 }
 
 // List returns everybody in the line in dir, those running first.
