@@ -649,9 +649,15 @@ func needsHuman(cur *lane.Lane) Violation {
 // covers: out of the lane a person accepts work in, into the terminal one. A
 // person's checkpoint before the work, or one that asks, is none.
 func Accepts(lanes *lane.Set, from, to string, byMandate bool) bool {
-	cur, ok := lanes.Get(from)
 	target, known := lanes.Get(to)
-	return byMandate && ok && known && target.Terminal && acceptsWork(lanes, cur)
+	return byMandate && known && target.Terminal && AwaitsAcceptance(lanes, from)
+}
+
+// AwaitsAcceptance reports whether a ticket in the lane id waits for a person to
+// accept its work.
+func AwaitsAcceptance(lanes *lane.Set, id string) bool {
+	l, ok := lanes.Get(id)
+	return ok && acceptsWork(lanes, l)
 }
 
 // mandateOwes is what keeps the teamlead from accepting t for a person who is

@@ -185,10 +185,10 @@ one the real move would have returned.`,
 				// assignee empty, and pulling the ticket into work is the act
 				// that makes it yours. Staged before the gate so the promotion
 				// gate's assignee requirement is satisfied by the pull itself.
-				// Not by an agent that would accept it: the mandate covers the person's
-				// own tickets, and a claim, which stays after a refusal, makes nobody's
-				// one of them.
-				if strings.TrimSpace(t.Assignee) == "" && (force || byPerson() || !gate.Accepts(env.Lanes, t.Status, to, true)) {
+				// No move of an agent claims one that waits for acceptance, whatever
+				// lane it names and even when it is refused: the mandate covers the
+				// person's own tickets, and only they can say that it is theirs.
+				if strings.TrimSpace(t.Assignee) == "" && (byPerson() || !gate.AwaitsAcceptance(env.Lanes, t.Status)) {
 					if err := t.Doc().SetScalar(ticket.FieldAssignee, identity()); err != nil {
 						return err
 					}

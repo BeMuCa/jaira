@@ -160,12 +160,16 @@ func TestTheMandateLetsNothingUnfinishedThrough(t *testing.T) {
 	}{
 		{"somebody else's", set(ticket.FieldAssignee, "berk"), "belongs to berk"},
 		{"nobody's", set(ticket.FieldAssignee, ""), "belongs to nobody"},
-		{"nobody's, tried while the person was here", func(t *testing.T, dir, h string) {
+		{"nobody's, after other moves", func(t *testing.T, dir, h string) {
 			set(ticket.FieldAssignee, "")(t, dir, h)
 			callAs(t, "an agent")
-			if _, err := runCLI(t, dir, "move", h, "--to", "done"); err == nil {
-				t.Error("let through while the person was here")
+			for _, args := range [][]string{{"--to", "done"}, {"--to", "blocked", "--reason", "r"}, {"--to", "signoff", "--question", "q"}, {"--to", "signoff", "--note", "n"}} {
+				_, _ = runCLI(t, dir, append([]string{"move", h}, args...)...)
+				if got := jsonCLI(t, dir, "show", h)["assignee"]; got != nil && got != "" {
+					t.Errorf("claimed by %v: %v", args, got)
+				}
 			}
+			set(ticket.FieldQuestion, "")(t, dir, h)
 		}, "belongs to nobody"},
 		{"an open question", set(ticket.FieldQuestion, "which?"), "open question"},
 		{"a blocker", set(ticket.FieldReviewGaps, "note: a\n- blocker: b"), "names a blocker"},
@@ -192,7 +196,7 @@ func TestTheMandateLetsNothingUnfinishedThrough(t *testing.T) {
 			if got := jsonCLI(t, dir, "show", h)["accepted_while_away"]; got != nil {
 				t.Errorf("marked: %v", got)
 			}
-			if got := jsonCLI(t, dir, "show", h)["assignee"]; tc.name == "nobody's" && got != "" && got != nil {
+			if got := jsonCLI(t, dir, "show", h)["assignee"]; strings.HasPrefix(tc.name, "nobody's") && got != "" && got != nil {
 				t.Errorf("claimed by the refused move: %v", got)
 			}
 		})
