@@ -19,7 +19,13 @@ related: []
 follows: 01MAS5JXDE9600FQYV8J0BF3AG
 commits: []
 created-at: 2026-12-26T15:38:29Z
-updated-at: 2026-12-26T15:38:29Z
+updated-at: 2026-12-29T09:29:25Z
+rejected-kind: obsolete
+rejected-why: "Schon erledigt mit NP4YQC. Alex am 2026-12-29 im Chat: 'Тикеты можешь реджектен'."
+rejected-by: Sascha
+rejected-at: "2026-12-29T09:29:25Z"
+assignee: ""
+updated-by: Sascha
 ---
 
 # Lanes and sessions are found in a repository whose path has glob characters

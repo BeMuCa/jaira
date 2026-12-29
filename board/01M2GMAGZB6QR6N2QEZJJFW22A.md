@@ -30,9 +30,13 @@ related:
   - 01M2E248SM9X1JRZBNTHC9V7ZV
 commits: []
 created-at: 2026-09-14T18:54:26Z
-updated-at: 2026-09-14T18:54:47Z
+updated-at: 2026-12-29T09:29:34Z
 assignee: ""
-updated-by: Alexander Sacharov
+updated-by: Sascha
+rejected-kind: obsolete
+rejected-why: "Erledigt: jaira liefert diese Lanes mit. Alex am 2026-12-29 im Chat: 'Тикеты можешь реджектен'."
+rejected-by: Sascha
+rejected-at: "2026-12-29T09:29:34Z"
 ---
 
 # Die drei Schleifen-Lanes liegen nur auf einem Rechner, obwohl sie die Fehler finden

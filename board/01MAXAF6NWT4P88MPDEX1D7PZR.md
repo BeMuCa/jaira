@@ -17,7 +17,13 @@ related: []
 follows: 01MAX302MYZ6T24CN2C2TJS93Y
 commits: []
 created-at: 2026-12-28T03:17:56Z
-updated-at: 2026-12-28T03:17:56Z
+updated-at: 2026-12-29T09:29:55Z
+rejected-kind: obsolete
+rejected-why: "Schon erledigt mit 3VFAH9. Alex am 2026-12-29 im Chat: 'Тикеты можешь реджектен'."
+rejected-by: Sascha
+rejected-at: "2026-12-29T09:29:55Z"
+assignee: ""
+updated-by: Sascha
 ---
 
 # Eine umbenannte Ticketdatei wird unter einer falschen ID gesperrt und gemeldet

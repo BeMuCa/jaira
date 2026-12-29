@@ -11,7 +11,13 @@ related: []
 follows: 01M865XBRDFR99ENKNMKWV2J2W
 commits: []
 created-at: 2026-11-24T11:22:44Z
-updated-at: 2026-11-24T11:22:44Z
+updated-at: 2026-12-29T09:29:42Z
+rejected-kind: obsolete
+rejected-why: "Schon erledigt mit AA2C3G. Alex am 2026-12-29 im Chat: 'Тикеты можешь реджектен'."
+rejected-by: Sascha
+rejected-at: "2026-12-29T09:29:42Z"
+assignee: ""
+updated-by: Sascha
 ---
 
 # core/identity TestCurrentHonoursJairaUserAboveEverything liest den echt…

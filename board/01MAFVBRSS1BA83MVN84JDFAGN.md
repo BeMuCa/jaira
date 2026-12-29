@@ -4,7 +4,7 @@ title: "Offene Tickets leben nur noch auf ihrem Ref; die Datei im Repo entsteht 
 status: ideas
 ready: false
 creator: Sascha
-assignee: Sascha
+assignee: ""
 context: |-
   Idee (Alex und Berk, 22.12.2026): offene Tickets sollen ganz aus den Dateien im Repo heraus und nur noch auf ihrem Ref leben. Das ist Weg B aus AMJB8G, dort steht die ganze Abwaegung.
   Was heute stoert: ein Ticket liegt zweimal, als Datei im Checkout und auf dem Ref. Die Datei haengt hinterher, Befehle lehnen ab ('pull it first'), und Kopien verdecken den neuen Stand.
@@ -22,8 +22,12 @@ related: []
 follows: 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-22T21:43:47Z
-updated-at: 2026-12-26T19:43:23Z
+updated-at: 2026-12-29T09:30:08Z
 updated-by: Sascha
+rejected-kind: obsolete
+rejected-why: "Erledigt mit CFN1YW (Version 0.8.7). Alex am 2026-12-29 im Chat: 'Тикеты можешь реджектен'."
+rejected-by: Sascha
+rejected-at: "2026-12-29T09:30:08Z"
 ---
 
 # Offene Tickets leben nur noch auf ihrem Ref; die Datei im Repo entsteht erst zum PR, nach signoff

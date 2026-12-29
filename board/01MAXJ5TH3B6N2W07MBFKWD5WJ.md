@@ -19,10 +19,14 @@ related: []
 follows: 01MASY0EJRATMDH2TF73CFN1YW
 commits: []
 created-at: 2026-12-28T05:32:37Z
-updated-at: 2026-12-28T08:19:30Z
-assignee: alex
+updated-at: 2026-12-29T09:29:30Z
+assignee: ""
 assigned-by: alex
-updated-by: alex
+updated-by: Sascha
+rejected-kind: obsolete
+rejected-why: "Schon erledigt mit 2XBQ9C. Alex am 2026-12-29 im Chat: 'Тикеты можешь реджектен'."
+rejected-by: Sascha
+rejected-at: "2026-12-29T09:29:30Z"
 ---
 
 # Auf einem Board im Unterordner eines Repos loescht jaira create das neue Ticket

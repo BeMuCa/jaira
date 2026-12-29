@@ -4,7 +4,7 @@ title: Eine Release-Adresse mit Benutzerteil gilt faelschlich als lokal und wird
 status: backlog
 ready: true
 creator: Sascha
-assignee: Sascha
+assignee: ""
 goal: "http ist fuer JAIRA_RELEASE_API und JAIRA_RELEASE_DOWNLOADS nur erlaubt, wenn der wirkliche Host der eigene Rechner ist."
 context: |-
   JAIRA_RELEASE_API=http://localhost:80@evil.example/x wird angenommen, obwohl der Host evil.example ist, unverschluesselt.
@@ -21,7 +21,12 @@ related: []
 follows: 01MAKXYTGRBH51XAH0DYXP80GG
 commits: []
 created-at: 2026-12-24T17:29:28Z
-updated-at: 2026-12-24T17:29:28Z
+updated-at: 2026-12-29T09:29:21Z
+rejected-kind: obsolete
+rejected-why: "Schon erledigt mit FVD0FM. Alex am 2026-12-29 im Chat: 'Тикеты можешь реджектен'."
+rejected-by: Sascha
+rejected-at: "2026-12-29T09:29:21Z"
+updated-by: Sascha
 ---
 
 # Eine Release-Adresse mit Benutzerteil gilt faelschlich als lokal und wird ueber http angenommen

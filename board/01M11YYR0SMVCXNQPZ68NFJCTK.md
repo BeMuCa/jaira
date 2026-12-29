@@ -18,8 +18,8 @@ blocked-by: []
 commits:
   - 6c5d81b28e18049c24bafd21a1d639c263474a32
 created-at: 2026-08-27T15:55:56Z
-updated-at: 2026-11-30T11:44:31Z
-updated-by: Berk
+updated-at: 2026-12-29T03:49:54Z
+updated-by: Sascha
 rejected-kind: duplicate
 rejected-why: "geht in BGZ0SW auf: das Ticket-Schema dort deckt ab, was eine Lane-Datei setzen darf. Abgelehnt auf Berks Wort (30.11.)."
 rejected-by: Berk
@@ -46,4 +46,28 @@ related:
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 ## Progress
-
+- **2026-12-29 03:49 · Sascha** — jaira update found a ticket file in the checkout jaira that says something else, and left this ticket as it is.
+  A copy of the file: ~/.jaira/state/jaira-ed66db56/outbox/refused/01M11YYR0SMVCXNQPZ68NFJCTK-20261229T034954.119389703.md
+  '-' is only here, '+' only in the file; notes like this one that only stand here are left out:
+  > @@ -15,19 +15,9 @@ context: |-
+  >    Vorschlag: das Schema als Tabelle in docs/LANES.md plus 'jaira lanes template' daraus erzeugt, und validate warnt bei unbekannten Feldern. Kein JSON-Schema-Werkzeug - kein Leser dafuer.
+  >  definition-of-done: "docs/LANES.md nennt jedes Frontmatter-Feld mit Typ, Pflicht und Bedeutung; 'jaira lanes template' und die Tabelle stimmen ueberein (Test); 'jaira validate' warnt bei einem unbekannten Feld in einer Lane-Datei"
+  >  blocked-by: []
+  > -commits:
+  > -  - 6c5d81b28e18049c24bafd21a1d639c263474a32
+  > +commits: []
+  >  created-at: 2026-08-27T15:55:56Z
+  > -updated-at: 2026-11-30T11:44:31Z
+  > -updated-by: Berk
+  > -rejected-kind: duplicate
+  > -rejected-why: "geht in BGZ0SW auf: das Ticket-Schema dort deckt ab, was eine Lane-Datei setzen darf. Abgelehnt auf Berks Wort (30.11.)."
+  > -rejected-by: Berk
+  > -rejected-at: "2026-11-30T11:44:31Z"
+  > -rejected-duplicate-of: 01M4X5J1QRR70AM2B2JPBGZ0SW
+  > -rejected-linked: "true"
+  > -related:
+  > -  - 01M4X5J1QRR70AM2B2JPBGZ0SW
+  > +updated-at: 2026-08-27T15:55:56Z
+  >  ---
+  >  
+  >  # Ein Schema sagt, was eine Lane-Datei setzen darf

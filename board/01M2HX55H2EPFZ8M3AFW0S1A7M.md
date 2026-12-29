@@ -12,9 +12,9 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-09-15T06:48:02Z
-updated-at: 2026-09-15T06:48:36Z
+updated-at: 2026-12-29T09:29:38Z
 assignee: ""
-updated-by: Alexander Sacharov
+updated-by: Sascha
 context: |-
   Nach 'jaira self update' haengen die Lanes eines Boards zurueck. Sie aktualisieren sich nicht mit dem Binary: eine Lane-Datei ist die Lane, und das Board behaelt die Fassung, die einmal geschrieben wurde.
 
@@ -27,6 +27,10 @@ context: |-
   Seit dem 2026-09-15 liegen die Lane-Dateien dieses Boards unter git (Commit 42d8253) statt in .gitignore. Damit reisen sie mit dem Zweig, und ein Sammelbefehl aendert etwas, das andere sehen - ein weiterer Grund, dass er sagt was er tut, statt es zu tun.
 
   Nicht Teil dieses Tickets, aber die groessere Frage dahinter: 'jaira update' verspricht in seiner eigenen Hilfe, das Setup eines Boards auf den Stand des installierten Binaries zu bringen, regeneriert aber nur den Textblock in CLAUDE.md und AGENTS.md. Rollen und Lanes gehoeren genauso dazu.
+rejected-kind: obsolete
+rejected-why: "Erledigt mit NH788Q (jaira update --lanes). Alex am 2026-12-29 im Chat: 'Тикеты можешь реджектен'."
+rejected-by: Sascha
+rejected-at: "2026-12-29T09:29:38Z"
 ---
 
 # jaira lanes use --all bringt alle Lanes eines Boards auf den Stand des Binaries
