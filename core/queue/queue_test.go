@@ -74,6 +74,7 @@ func TestAdmit(t *testing.T) {
 		"one just started is not from outside":     {on(5, 12000), []Entry{video, little}, 0, ""},
 		"a machine that tells nothing":             {Machine{Cores: 8}, []Entry{video, waitingVideo}, 0, "cores"},
 		"the same check waits for its result":      {box, []Entry{twinRuns, twin}, time.Hour, "the same check runs already"},
+		"nobody waits for one that waits for it":   {box, []Entry{twinRuns, twin, suite}, 0, ""},
 		"another check does not":                   {box, []Entry{other, twin}, 0, ""},
 		"nor two that are no checks":               {box, []Entry{run("suite", 1, 100, true), run("suite", 1, 100, false)}, 0, ""},
 		"nothing known, nothing running":           {Machine{Cores: 1}, []Entry{run("suite", 0.75, 0, false)}, 0, ""},

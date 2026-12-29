@@ -200,9 +200,10 @@ same version of Go and Node and the same values of CI, TZ, LANG, LC_ALL, the
 usual GO* and NODE_* variables and those .jaira/tests-env names, one per line.
 It is not kept with uncommitted changes (ticket files aside), or when the command
 is given input on stdin. A file the command names, a script in /tmp say, counts
-with its content; other files outside the repository and those git ignores are
-not looked at, and a pipe without pipefail is green whatever its first command
-said. Runs of any other kind, and small ones, always start.
+with its content, so one that names a report it writes runs again; other files
+outside the repository and those git ignores are not looked at, and a pipe
+without pipefail is green whatever its first command said. Runs of any other
+kind, and small ones, always start.
 
 Everything after the command belongs to it, flags included. It is started
 directly, without a shell. The ticket shown in 'jaira queue' is the one the
@@ -377,20 +378,44 @@ func runQueued(cmd *cobra.Command, forTicket, kind string, memory int, again boo
 	}
 	if checkKinds[kind] {
 		if on.key != "" {
-			if after, _ := checkStand(args); after != on {
-				on.key, whyNot = "", "the working tree or the commit changed while it ran"
-			} else if err := queue.Keep(dir, on.key, queue.Record{Commit: on.commit, Exit: code, At: time.Now(), Machine: on.machine}); err != nil {
-				whyNot = err.Error()
+			// Red counts whatever happened meanwhile: it takes back a green one.
+			if code == 0 {
+				whyNot = notGreen(slot, on, args)
+			}
+			if whyNot == "" {
+				if err := queue.Keep(dir, on.key, queue.Record{Commit: on.commit, Exit: code, At: time.Now(), Machine: on.machine}); err != nil {
+					say("the result is not kept, an earlier one stays: %v", err)
+				}
 			}
 		}
 		if code == 0 && whyNot != "" {
-			say("green, but not kept for the next run: %s", whyNot)
+			say("exit code 0, but not kept for the next run: %s", whyNot)
 		}
 	}
 	if code != 0 {
 		return commandExit(code)
 	}
 	return nil
+}
+
+// notGreen is why exit code 0 of the check that began on proves nothing, "" when
+// it does.
+func notGreen(slot *queue.Slot, on stand, args []string) string {
+	switch after, why := checkStand(args); {
+	case slot == nil:
+		return "it ran as part of another run, which knows better how it ended"
+	case slot.Stopped:
+		return "it was stopped"
+	case slot.OOM != "":
+		return "Linux ended a part of it for lack of memory"
+	case why != "":
+		return why + " after it ran"
+	case after.commit == on.commit && after.files != on.files:
+		return "a file named on the command line changed while it ran"
+	case after != on:
+		return "the commit or the environment changed while it ran"
+	}
+	return ""
 }
 
 // quitQuietly makes Ctrl-\ end this process as it ends any other, without the

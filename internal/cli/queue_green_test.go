@@ -43,7 +43,7 @@ func TestQueueRunsAGreenCheckOnce(t *testing.T) {
 		if got := runs() > before; got != started || c.ProcessState.ExitCode() != exit {
 			t.Errorf("%s: started %v, exit %d, want %v and %d; said %q", what, got, c.ProcessState.ExitCode(), started, exit, said.String())
 		}
-		if says != "" && !strings.Contains(said.String(), says) || says == "" && strings.Contains(said.String(), "green") {
+		if says != "" && !strings.Contains(said.String(), says) || says == "" && strings.Contains(said.String(), "kept") {
 			t.Errorf("%s said %q, want %q", what, said.String(), says)
 		}
 	}
@@ -53,6 +53,7 @@ func TestQueueRunsAGreenCheckOnce(t *testing.T) {
 	look("no commit yet", r.run(0, count), true, 0, "")
 	put("a.txt", "1")
 	put(".jaira/tests-env", "# ours\nSHOP_DB\n")
+	put(".jaira/tickets/first.md", "x")
 	git("add", ".")
 	git("commit", "-qm", "one")
 	look("the first", r.run(0, count), true, 0, "")
@@ -74,8 +75,9 @@ func TestQueueRunsAGreenCheckOnce(t *testing.T) {
 	look("uncommitted", r.run(0, count), true, 0, "not kept for the next run: the working tree has uncommitted changes")
 	look("uncommitted again", r.run(0, count), true, 0, "not kept")
 	git("commit", "-qam", "two")
-	look("changed while it ran", r.run(0, "dirty="+ran), true, 0, "changed while it ran")
-	os.Remove(filepath.Join(repo, "left.txt"))
+	left := func() { os.Remove(filepath.Join(repo, "left.txt")) }
+	look("changed while it ran", r.run(0, "dirty="+ran), true, 0, "uncommitted changes after it ran")
+	left()
 	piped := r.run(0, count)
 	piped.Stdin = strings.NewReader("echo hello")
 	look("given input", piped, true, 0, "it is given input")
@@ -86,6 +88,29 @@ func TestQueueRunsAGreenCheckOnce(t *testing.T) {
 	look("green after red", r.run(0, count), true, 0, "")
 	look("red after green", r.run(0, "countred="+ran, "--again"), true, 3, "")
 	look("after that", r.run(0, count), true, 0, "")
+	look("red that leaves a file", r.run(0, "dirtyred="+ran, "--again"), true, 3, "")
+	left()
+	look("does not leave the green before it", r.run(0, count), true, 0, "")
+	if runtime.GOOS != "windows" {
+		look("stopped, and exits 0", r.run(0, "stopsitself="+ran, "--again"), true, 0, "it was stopped")
+	}
+
+	// A board in a folder of the repository.
+	put("sub/.jaira/tests-env", "SUB_DB\n")
+	put("sub/.jaira/tickets/x.md", "x")
+	git("add", ".")
+	git("commit", "-qm", "three")
+	put("sub/.jaira/tickets/x.md", "y")
+	sub := func(env string) *exec.Cmd {
+		c := with(r.run(0, count), env)
+		c.Dir = filepath.Join(repo, "sub")
+		return c
+	}
+	look("a board below", sub("SUB_DB=a"), true, 0, "")
+	look("a board below again", sub("SUB_DB=a"), false, 0, already)
+	look("its variable", sub("SUB_DB=b"), true, 0, "")
+	git("checkout", "-q", ".")
+	look("at the top", r.run(0, count), true, 0, "")
 
 	// Another worktree of the same repository on the same commit.
 	other := filepath.Join(t.TempDir(), "other")
@@ -93,6 +118,17 @@ func TestQueueRunsAGreenCheckOnce(t *testing.T) {
 	c := r.run(0, count)
 	c.Dir = other
 	look("another worktree", c, false, 0, already)
+
+	// One without a board of its own has that of the main checkout.
+	git("rm", "-rq", "--cached", ".jaira")
+	put(".git/info/exclude", ".jaira\n")
+	git("commit", "-qm", "four")
+	bare := filepath.Join(t.TempDir(), "bare")
+	git("worktree", "add", "-q", "--detach", bare, "HEAD")
+	in := func(env string) *exec.Cmd { c := with(r.run(0, count), env); c.Dir = bare; return c }
+	look("the main checkout's board", in("SHOP_DB=a"), true, 0, "")
+	look("the main checkout's board again", in("SHOP_DB=a"), false, 0, already)
+	look("its variable there", in("SHOP_DB=b"), true, 0, "")
 
 	b, err := os.ReadFile(filepath.Join(r.home, "queue", "runs.json"))
 	if err != nil || strings.Contains(string(b), "TestQueueHelperCommand") {

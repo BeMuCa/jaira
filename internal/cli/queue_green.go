@@ -5,6 +5,8 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -33,7 +35,7 @@ var checkEnv = []string{
 var hostname = os.Hostname // a test is on another machine with it
 
 // stand is what a check ran on. Two with the same key are the same check.
-type stand struct{ key, commit, machine string }
+type stand struct{ key, commit, files, machine string }
 
 // checkStand is what the command args would run on now. Without a key its result
 // holds for nobody else, and why says the reason, "" outside a repository.
@@ -56,9 +58,23 @@ func checkStand(args []string) (s stand, why string) {
 	if err != nil {
 		return stand{}, "" // no commit yet
 	}
-	// jaira writes the ticket files itself, on every move of a ticket.
-	changed, err := output(top, "git", "--no-optional-locks", "status", "--porcelain", "--untracked-files=normal",
-		"--ignore-submodules=none", "--", ":/", ":(exclude,top)"+ticket.DirName+"/tickets")
+	status := []string{"--no-optional-locks", "status", "--porcelain", "--untracked-files=normal",
+		"--ignore-submodules=none", "--", ":/"}
+	var names []string
+	switch board, err := ticket.Discover(abs); {
+	case errors.Is(err, ticket.ErrNoStore):
+	case err != nil:
+		return stand{}, err.Error()
+	default:
+		if names, err = settings.TestsEnv(board.Root); err != nil {
+			return stand{}, err.Error()
+		}
+		// jaira writes the ticket files itself, on every move of a ticket.
+		if in, err := filepath.Rel(top, board.WorkTree()); err == nil && filepath.IsLocal(in) {
+			status = append(status, ":(exclude,top,literal)"+filepath.ToSlash(filepath.Join(in, ticket.DirName, "tickets")))
+		}
+	}
+	changed, err := output(top, "git", status...)
 	if err != nil {
 		return stand{}, "git status failed: " + err.Error()
 	}
@@ -67,10 +83,6 @@ func checkStand(args []string) (s stand, why string) {
 	}
 	if hasInput(os.Stdin) {
 		return stand{}, "it is given input, which nobody compares (</dev/null gives it none)"
-	}
-	names, err := settings.TestsEnv(top)
-	if err != nil {
-		return stand{}, err.Error()
 	}
 	host, err := hostname()
 	if err != nil {
@@ -102,12 +114,12 @@ func checkStand(args []string) (s stand, why string) {
 		return stand{}, err.Error()
 	}
 	sum := sha256.Sum256(b)
-	return stand{key: hex.EncodeToString(sum[:]), commit: commit, machine: host}, ""
+	return stand{key: hex.EncodeToString(sum[:]), commit: commit, files: files, machine: host}, ""
 }
 
 // argFiles is the hash of every file args name, --flag=file too: a script in a
 // temporary folder is no part of the commit, and it changes between two runs.
-func argFiles(dir string, args []string) (map[string]string, error) {
+func argFiles(dir string, args []string) (string, error) {
 	sums := map[string]string{}
 	for _, a := range args {
 		_, value, _ := strings.Cut(a, "=")
@@ -121,18 +133,18 @@ func argFiles(dir string, args []string) (map[string]string, error) {
 			}
 			f, err := os.Open(p)
 			if err != nil {
-				return nil, err
+				return "", err
 			}
 			h := sha256.New()
 			_, err = io.Copy(h, f)
 			f.Close()
 			if err != nil {
-				return nil, err
+				return "", err
 			}
 			sums[name] = hex.EncodeToString(h.Sum(nil))
 		}
 	}
-	return sums, nil
+	return fmt.Sprint(sums), nil // sorted by name
 }
 
 // hasInput says that something but a terminal or the null device feeds f.

@@ -25,6 +25,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"time"
 )
@@ -125,6 +126,9 @@ type Slot struct {
 	next  time.Time // since when nobody but the machine is in its way
 	// OOM says afterwards whether Linux ended the command for lack of memory.
 	OOM OutOfMemory
+	// Stopped says afterwards that the command was stopped from outside. What
+	// it exits with, 0 too, is then no result.
+	Stopped bool
 	// How often the command was looked at, and how often it had to share a
 	// full machine then.
 	looks, crowded int
@@ -176,10 +180,8 @@ func admit(m Machine, line []Entry, me int, waited time.Duration) (why string, b
 		// However long it waits: what runs already needs the rest.
 		return fmt.Sprintf("only %d MB of memory are free, and below %d MB nothing starts", m.FreeMB, m.FloorMB), false
 	}
-	for _, l := range line {
-		if e.Check != "" && l.Check == e.Check && l.Started != nil {
-			return "the same check runs already; when it is green this one need not run", true
-		}
+	if twinRuns(line, e) {
+		return "the same check runs already; when it is green this one need not run", true
 	}
 	ours, taken, mem, heavies := 0.0, 0.0, m.FreeMB-m.FloorMB, 0
 	crowding := false        // a small one just started out of patience
@@ -189,7 +191,8 @@ func admit(m Machine, line []Entry, me int, waited time.Duration) (why string, b
 	}
 	for i, l := range line {
 		if l.Started == nil {
-			if i < me && e.Heavy() && l.Heavy() {
+			// One that waits for its twin takes nothing from those behind it.
+			if i < me && e.Heavy() && l.Heavy() && !twinRuns(line, l) {
 				return "its turn comes after " + l.name(), true
 			}
 			continue
@@ -244,6 +247,11 @@ func admit(m Machine, line []Entry, me int, waited time.Duration) (why string, b
 	return "", false
 }
 
+// twinRuns says that the same check as e runs already.
+func twinRuns(line []Entry, e Entry) bool {
+	return e.Check != "" && slices.ContainsFunc(line, func(l Entry) bool { return l.Started != nil && l.Check == e.Check })
+}
+
 // heldFor is the place in line of the overdue heavy run the small line[me] lets
 // go first, -1 when there is none. Not for longer than patience: the small ones
 // in its way then do not end soon.
@@ -265,7 +273,7 @@ func starved(m Machine, line []Entry) int {
 	next, at := -1, -1
 	m.Busy, m.FreeMB = 0, m.MemMB
 	for i, l := range line {
-		if !l.Heavy() || l.Started == nil && next >= 0 {
+		if !l.Heavy() || l.Started == nil && (next >= 0 || twinRuns(line, l)) {
 			continue
 		}
 		if l.Started == nil {

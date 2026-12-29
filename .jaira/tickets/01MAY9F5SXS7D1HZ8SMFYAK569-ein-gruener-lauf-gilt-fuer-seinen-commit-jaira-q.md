@@ -19,21 +19,25 @@ related:
   - 01MAY96P52Z13MG9ZBH18TC0RA
 commits:
   - 230faa1cccfc355b52b1c0c6867a1a1aa33e0f09
+  - 006dc875a17da11529db162493ab70830904d6ee
+  - 230faa1cc
 created-at: 2026-12-28T12:19:40Z
-updated-at: 2026-12-29T08:33:42Z
+updated-at: 2026-12-29T09:11:24Z
 updated-by: Sascha
 claimed-by: NVV6MG-4013702
 claimed-at: 2026-12-29T07:48:33Z
-outcome-what: "jaira queue run keeps how a suite or browser run ended (commit, exit code, time, machine) and does not start the same command again where it was green; --again does"
-outcome-why: "workers, lane agents and the teamlead ran the same checks on the same commit several times, each waiting in the queue"
-outcome-resolves: "DoD 1-6: record, skip, --again, environment, only the run writes, roles and docs. Checked: concurrency (registry lock, 20 writers; second look after the wait), error paths (broken file means run again, unwritable is said), unusual input (stdin, script outside the repository), permissions (command and variables only as a hash)"
+outcome-what: "jaira queue run keeps how a suite or browser run ended (commit, exit code, time, machine) and does not start the same command again where it was green, --again does; a second one waits for the first; queue tests wait until the line is empty"
+outcome-why: "workers, lane agents and the teamlead ran the same checks on the same commit several times, each waiting in the queue; a stopped run still wrote into the folder its test removed"
+outcome-resolves: "DoD 1-7. Checked: concurrency (registry lock, 20 writers, twins of a light kind), error paths (broken file means run again, unwritable is said), unusual input (stdin, script outside the repository), permissions (command and variables only as a hash)"
 executed-by: opus-5-6 medium
 review-summary: none
 review-gaps: "read .jaira/tests-env through settings.TestsEnv, which shares its line reader with TestsAlways (was a second parser without the BOM case); left: the drop-the-oldest loop in green.go beside the one in learn.go (other types, five lines)"
-round: 2
-back-from: optimize
+round: 3
+back-from: testing
 back-by: lane
 back-count: 1
+hunt-verdict: "fail: 3 blockers (stopped run kept as green, red with a changed tree leaves the old green, tests-env looked up at the wrong place), 2 edges"
+test-verdict: "fail: not finished, sent back by the hunt"
 ---
 
 # Ein gruener Lauf gilt fuer seinen Commit: 'jaira queue run' schreibt ihn auf, der Naechste verlaesst sich darauf
@@ -41,11 +45,11 @@ back-count: 1
 ## Definition of Done
 
 - [x] 'jaira queue run' haelt nach einem Lauf Befehl, Commit, Exitcode, Zeit und Rechner fest; bei ungespeicherten Aenderungen im Arbeitsbaum gilt der Eintrag nicht; Test
-  proof: core/queue/green.go Record, Keep; internal/cli/queue_green_test.go TestQueueRunsAGreenCheckOnce (uncommitted, changed while it ran); the command only as a hash
+  proof: core/queue/green.go Record, Keep; internal/cli/queue.go notGreen; TestQueueRunsAGreenCheckOnce (uncommitted, changed while it ran, stopped); the command only as a hash
 - [x] Laeuft derselbe Befehl auf demselben Commit noch einmal, sagt jaira, dass er schon gruen war, und startet ihn nicht; ein Schalter erzwingt ihn; Test
   proof: internal/cli/queue.go runQueued green(), --again; core/queue/queue.go admit (Entry.Check); TestQueueRunsAGreenCheckOnce, TestQueueCheckThatWaitedForItselfDoesNotRun, TestAdmit
 - [x] Andere Umgebung (Rechner, Version von Go/Node, Umgebungsvariablen einer Liste) macht den Eintrag ungueltig; ein roter Lauf wird nie uebersprungen; Test
-  proof: internal/cli/queue_green.go checkStand; TestCheckStandIsOfOneEnvironment (machine, go, node, script), internal/cli/queue_green_test.go TestQueueRunsAGreenCheckOnce (variables, red)
+  proof: internal/cli/queue_green.go checkStand; TestCheckStandIsOfOneEnvironment (machine, go, node, script), TestQueueRunsAGreenCheckOnce (variables, boards below and in the main checkout, red)
 - [x] Nur der Lauf selbst schreibt den Eintrag, kein Befehl fuer Agenten
   proof: queue.Keep has one caller, runQueued in internal/cli/queue.go, after the command ended
 - [x] testing, review, Tester- und Teamlead-Rolle nehmen den Eintrag als Beleg; docs/COMMANDS.md und core/release/notes/<ID>.md
@@ -76,3 +80,15 @@ back-count: 1
 - **2026-12-29 08:26 · Sascha** — optimize: TestQueueCheckThatWaitedForItselfDoesNotRun went red under load: when a run ends its kind is learned as light, so a waiting twin starts before the result is kept; twins of a light kind also ran side by side. Not a cleanup: an entry carries the key of its check, and a twin waits while it runs
 - **2026-12-29 08:27 · Sascha** — waiting: queue and settings tests after the twin fix, in heavy, since 08:27
 - **2026-12-29 08:33 · Sascha** — item 7 measured: right after the command's child is silent the folder still holds '.jaira-tmp-*' (loads.json being written) and the run's own entry, gone 81 ms later; on a slow CI machine that met RemoveAll. After kill -9 a dead entry file stays until the next look at the line, as designed. No process stays behind. The wait is in the rig (ownLine), so every queue test has it, and one that leaves something in the line for 30 s now fails
+- **2026-12-29 08:34 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-29 08:34 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-29 08:34 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-29 08:40 · Sascha** — bughunt: change: blocker: internal/cli/queue.go:382 - class: a run that did not get to its end but exits 0 is kept as green. queue.Run returns only the exit code and drops that it was stopped (core/queue/run_unix.go:141 itself says "a stopped command may still exit 0" and does not learn from it), and Keep looks neither at that nor at slot.OOM. Example: a suite script with trap "exit 0" on TERM/INT is stopped by kill -TERM after 4 s, before its failing end; the next call says "already green" and ends with 0, though the whole run would exit 1. Same pattern, read only: slot.OOM set (a child ended for memory, memory.events path in limit_linux.go) while the parent exits 0. ran: jaira queue run --as suite bash t2.sh & kill -TERM $!; then the same command again (exit 0, already green)
+- **2026-12-29 08:40 · Sascha** — bughunt: change: blocker: internal/cli/queue.go:380 - class: a red run whose result cannot be kept leaves the earlier green record standing. When the tree changes during the run, on.key is emptied and Keep is skipped for red as well as for green; the stale green is neither overwritten nor removed, and nothing is said (line 386 speaks only for code 0). Example: green on a commit, then --again ends with 3 and leaves snapshot.txt behind (failing tests often write such files); remove the file, run the command again: "already green", exit 0. ran: exactly that in a scratch repository (0, 3, then already green with 0)
+- **2026-12-29 08:40 · Sascha** — bughunt: change: blocker: internal/cli/queue_green.go:71 - class: board files are looked up at the top of the git working tree, not where the board is (ticket.Discover: subfolder, or the main checkout for a linked worktree without a board of its own). A missing tests-env is silently "no names", so another value of a listed variable is taken for the same check. Examples, .jaira/tests-env names SHOP_DB, suite passes only with SHOP_DB=a: (1) board not shared, in a linked worktree: SHOP_DB=a green, then SHOP_DB=b "already green", exit 0, while the main checkout runs it and gets 1; (2) board in sub/.jaira, command run in sub: the same false green. Same root at queue_green.go:61: the exclude of .jaira/tickets is fixed to the top, so in (2) a changed ticket file means "uncommitted changes" and nothing is kept. ran: both cases in scratch repositories
+- **2026-12-29 08:40 · Sascha** — bughunt: change: core/queue/queue.go:180 - class: a run that waits for its twin keeps its place at the head of the line, and every later heavy run of any repository waits behind it (line 192), although it would fit beside what runs. Example: suite A runs, a second A waits for it, suite B of another repository needs 1 of 7 free cores: without the second A it starts, with it "its turn comes after suite"; the 10 minutes of patience do not help, and a hanging A holds up all heavy runs. ran: scratch test calling admit with [A running, B] and [A running, A waiting, B] (starts / blocked)
+- **2026-12-29 08:40 · Sascha** — bughunt: change: internal/cli/queue_green.go:114 - class: a file the command WRITES and names as an argument counts as input, so its new content makes it another check: such a suite is never kept, however often it is green, and the message wrongly says the working tree or the commit changed. Example: go test -coverprofile=cover.out ./..., or a report file as --flag=file, with the file ignored by git. ran: a command that writes cover.out, named as --coverprofile=cover.out, three times in a row (started all three times, "not kept" each time)
+- **2026-12-29 08:41 · Sascha** — hunt report: 5 findings, all change, 3 of them blockers, all as notes on YAK569 | read whole: core/queue green.go, queue.go, learn.go, run_unix.go, limit_linux.go, internal/cli queue.go and queue_green.go, green_test.go and queue_green_test.go; read as a diff: queue_test.go in both packages, settings.go, COMMANDS.md, lane and role texts; checked by hash only: the shipped lane copies | not checked: Windows and macOS, a real out-of-memory end with exit code 0 (read only), the full test suites were not run
+- **2026-12-29 08:41 · Sascha** — bughunt: done at 8cfabdd98 - first hunt, 5 findings (5 change, 3 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: .jaira/lanes/review.md .jaira/lanes/testing.md core/lane/builtin/27-testing.md core/lane/builtin/40-review.md core/queue/green.go core/queue/green_test.go core/queue/queue.go core/queue/queue_test.go core/release/notes/YAK569.md core/role/builtin/jaira-role-tester/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/settings/settings.go core/shipped/lanes/review.d298e2ce002812bf.md.gz core/shipped/lanes/testing.020ae318d15ee29a.md.gz core/shipped/shipped.sha256 docs/COMMANDS.md internal/cli/queue.go internal/cli/queue_green.go internal/cli/queue_green_test.go internal/cli/queue_test.go
+- **2026-12-29 08:46 · Sascha** — corrected after the hunt: a stopped run, one that lost a process to memory, and one inside another run are never kept as green; red is kept whatever the tree did; board and tests-env come from ticket.Discover; a run that waits for its twin no longer holds the line. Left on purpose: a file the arguments name counts with its content even when the command writes it - input and output cannot be told apart, and running again is the safe side; the message now says so
+- **2026-12-29 08:46 · Sascha** — waiting: tests of the corrections, in heavy, since 08:46
