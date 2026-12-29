@@ -845,7 +845,7 @@ func TestHubAddsARootTheProjectListDoesNotKnow(t *testing.T) {
 	events := readEvents(t, resp.Body)
 	expect(t, events, 3*time.Second, func(s string) bool { return strings.HasPrefix(s, ": ") }, "the stream's greeting")
 
-	extra := filepath.Join(t.TempDir(), "extra")
+	extra := filepath.Join(project.Canonical(t.TempDir()), "extra")
 	if err := os.MkdirAll(extra, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -892,7 +892,7 @@ func TestHubAddRefusesWhatTheGuardOrTheBodyForbids(t *testing.T) {
 	f := newFixture(t, "alpha")
 	f.hub.Reconcile()
 	h := f.hub.Handler()
-	dir := t.TempDir()
+	dir := project.Canonical(t.TempDir())
 	notBoard := filepath.Join(dir, "plain")
 	if err := os.MkdirAll(notBoard, 0o755); err != nil {
 		t.Fatal(err)
@@ -945,7 +945,7 @@ func TestHubAddRefusesWhatTheGuardOrTheBodyForbids(t *testing.T) {
 func TestHubDropsAnAddedRootWhoseDirectoryIsGone(t *testing.T) {
 	f := newFixture(t, "alpha")
 	f.hub.Reconcile()
-	extra := filepath.Join(t.TempDir(), "extra")
+	extra := filepath.Join(project.Canonical(t.TempDir()), "extra")
 	if err := os.MkdirAll(extra, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -967,7 +967,7 @@ func TestHubConcurrentAddsBesideTheRescanKeepEveryRoot(t *testing.T) {
 	f := newFixture(t, "alpha")
 	f.hub.Reconcile()
 	h := f.hub.Handler()
-	base := t.TempDir()
+	base := project.Canonical(t.TempDir())
 	const n = 12
 	var roots []string
 	for i := range n {
@@ -1109,7 +1109,7 @@ func TestHubAddRefusesAPathInsideAServedBoard(t *testing.T) {
 	}
 	f.rootOf[inside] = f.root("alpha")
 	w := postRepo(t, f.hub.Handler(), rootBody(inside))
-	if w.Code != http.StatusUnprocessableEntity || !strings.Contains(w.Body.String(), f.root("alpha")) {
+	if w.Code != http.StatusUnprocessableEntity || !strings.Contains(strings.ReplaceAll(w.Body.String(), `\\`, `\`), f.root("alpha")) {
 		t.Fatalf("POST %s: %d %s", inside, w.Code, w.Body)
 	}
 	if repos := f.repos(); len(repos) != 1 || len(f.hub.added) != 0 {
@@ -1184,9 +1184,10 @@ func TestHubHidesLocalPathsFromTheProxy(t *testing.T) {
 	f.hub.Start, f.hub.AllowHost = root, host
 	f.hub.Reconcile()
 	_, hd := f.hub.repo(httptest.NewRecorder(), ProjectKey(root))
-	hd.LocalDirs = func() []string { return []string{"/srv/git/beta", ""} }
+	remote := filepath.Join(project.Canonical(t.TempDir()), "beta")
+	hd.LocalDirs = func() []string { return []string{remote, ""} }
 	src := hd.Server.Source.(*fakeSource)
-	in := filepath.Join(root, ".jaira") + " and " + root + "-two and /srv/git/beta."
+	in := filepath.Join(root, ".jaira") + " and " + root + "-two and " + remote + "."
 	src.waiting = &Waiting{Me: "ada", Problems: []string{in}, Tickets: []WaitingTicket{{Ticket: map[string]any{"review_gaps": in}}}}
 	hd.Server.Refused = func() []string { return []string{in} }
 	ask := func(host, path string, v any) {
