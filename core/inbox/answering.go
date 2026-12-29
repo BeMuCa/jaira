@@ -390,15 +390,9 @@ func holdsPath(text, path string) bool {
 	if len(path) > 1 && path[1] == ':' {
 		path = path[2:]
 	}
-	if path == "" {
-		return false
-	}
-	start := ""
-	if strings.Count(path, "/") < 2 {
-		// One folder, as /root or /src, is also the end of many a path of a repository.
-		start = `(?:^|[^\w.-])`
-	}
-	return regexp.MustCompile(start + regexp.QuoteMeta(path) + `(?:$|[^\w-])`).MatchString(flat(text))
+	// Whatever stands before it counts, a mount or a drive: with a path like /src that
+	// refuses web/src/x too, which is a detour for the agent and not a leak.
+	return path != "" && regexp.MustCompile(regexp.QuoteMeta(path)+`(?:$|[^\w-])`).MatchString(flat(text))
 }
 
 // private names what in text is not from the repository, "" for nothing found. It

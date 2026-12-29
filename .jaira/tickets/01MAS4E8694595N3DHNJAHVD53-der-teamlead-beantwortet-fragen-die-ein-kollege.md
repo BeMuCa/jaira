@@ -24,7 +24,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:15:35Z
-updated-at: 2026-12-29T13:59:54Z
+updated-at: 2026-12-29T14:20:30Z
 assignee: "Sascha"
 updated-by: Sascha
 assigned-by: Sascha
@@ -35,13 +35,13 @@ outcome-what: "New command 'jaira answering on|off|show|reply' (and hidden 'next
 outcome-why: "A message reached only the person's inbox, so a question waited until that person looked. Checked: concurrency (lock around handing out and around the reply, six sessions at once), error paths (remote away, wake refused, answer of jaira lost, broken state file), unusual input (forged end line, @path, control and line separator characters, foreign clock, old messages), permissions (signed messages only, off by default, turned on at a terminal only, reply only to the asker, private text refused)."
 outcome-resolves: "All eleven items; the reply to 'public repository' names what is visible (who wrote to whom, when) since the text has been encrypted since ADR 0080."
 review-summary: none
-review-gaps: "second pass: the two switches in answeringFailure are one now. Left as before: read/change-under-lock of answering.json next to the one in core/remote (that package imports core/inbox); spokenLang split out of GuessLang."
-test-verdict: "fail: see hunt-verdict; the function on two HOMEs, wintrap and the Go tests of the change were green"
-hunt-verdict: "fail: turning on in a second clone takes messages from the first; a wake dropped during a poll is forgotten"
-round: 3
+review-gaps: "third pass: nothing to remove in the correction. From before: one switch in answeringFailure; left: read/change-under-lock of answering.json next to the one in core/remote (that package imports core/inbox); spokenLang split out of GuessLang."
+test-verdict: "fail: see hunt-verdict; tests of the change green"
+hunt-verdict: "fail: a one-folder private path with a drive or mount in front of it is sent"
+round: 4
 back-from: testing
 back-by: lane
-back-count: 2
+back-count: 3
 ---
 
 # Der Teamlead beantwortet Fragen, die ein Kollege ueber jaira msg schickt
@@ -118,3 +118,15 @@ back-count: 2
 - **2026-12-29 13:58 · Sascha** — hunt report: 4 findings, all change, 2 blockers, as notes on AHVD53 | read as a diff with callers and callees: core/inbox/answering.go, internal/cli/answering.go, wakeForMail and wake in register.tsx, their tests, ADR 0083; nothing read whole | not checked: the Go suites of core/inbox, core/shipped and internal/cli did not get their turn in the queue and were stopped; Windows paths were tried on Linux only
 - **2026-12-29 13:58 · Sascha** — bughunt: done at 831245dfc - fix check, 4 findings (4 change, 2 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: README.md core/gitref/gitref.go core/inbox/answering.go core/inbox/answering_test.go core/inbox/board_test.go core/inbox/box.go core/inbox/envelope.go core/inbox/limits.go core/mod/builtin/jaira-cockpit/hooks/mail.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/tests/board.test.ts core/release/notes/AHVD53.md core/remote/remote_test.go core/role/builtin/jaira-teamlead/SKILL.md core/shipped/shipped.sha256 docs/COMMANDS.md docs/adr/0083-messages-teamlead-answers-questions.md internal/cli/answering.go internal/cli/answering_test.go internal/cli/root.go
 - **2026-12-29 13:59 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-29 14:06 · Sascha** — the four findings of the second hunt are corrected: 'aside' is a list per project, so a second clone takes nothing from the first; the cockpit sets its flag before it asks, so a wake dropped meanwhile stays known; one-folder paths (/root, /src) count only at the start of a path, '~5/10' is no home; doubled and dotted separators are one. Known limit in ADR 0083: percent-encoded paths and home directories of other users.
+- **2026-12-29 14:06 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-29 14:06 · Sascha** — critique: third pass, read the correction only: all four are answered; the per-project list replaced a special case (Session empty) in the message table.
+- **2026-12-29 14:06 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-29 14:06 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-29 14:06 · Sascha** — waiting: bug hunter of the second correction and the cockpit suite in 8 parts since 14:06
+- **2026-12-29 14:18 · Sascha** — bughunt: change: blocker: core/inbox/answering.go:397 - class: a private path of ONE folder (project root, home or JAIRA_HOME such as D:\src, C:\jaira, /root) is not found when a word character stands right before it, because the new start boundary [^\w.-] also rejects the drive or mount in front; so the reply is sent instead of refused. Example: project at D:\src, reply "see /d/src/x" (how Git Bash prints it) or "see /mnt/d/src/x" (WSL) passes, while "D:\src\x" is refused; also "-I/src/x" for /src and "//wsl$/debian/root/x" for /root. Two-folder paths are caught in the same spellings (/c/work/other/x), and the check before f3d26df33 (plain substring) caught all of these. The comment on holdsPath promises the drive spellings; the test covers them only for a two-folder path. Blame: 397-401 f3d26df33. ran: scratch test calling holdsPath through go test -overlay (false for all four)
+- **2026-12-29 14:19 · Sascha** — bughunt: change: core/inbox/answering.go:388 - class: a private path with a space, written with a shell escape, is not found; flat turns the escaping backslash into a slash. Example: project /work/my project, reply "cd /work/my\ project/x" passes, "/work/my project/x" is refused. Not a blocker: it needs a space in the root and an escaped spelling, and it was so before this correction too (backslash replaced the same way). ran: scratch test calling holdsPath through go test -overlay (false)
+- **2026-12-29 14:19 · Sascha** — hunt report: 2 findings, both change, 1 blocker, as notes on AHVD53 | read as a diff with what it touches: core/inbox/answering.go (whole file), internal/cli/answering.go, core/inbox/box.go, core/session Running, core/project Load/Board, hooks/mail.ts, and wake/wakeForMail/run/carries in register.tsx; per-project Aside and the wake race were traced and hold | not checked: the cockpit tests were not run (read only), nothing tried on real Windows or WSL; commit subjects of the branch were in the session context before the hunt began
+- **2026-12-29 14:19 · Sascha** — bughunt: done at f3d26df33 - fix check, 2 findings (2 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: README.md core/gitref/gitref.go core/inbox/answering.go core/inbox/answering_test.go core/inbox/board_test.go core/inbox/box.go core/inbox/envelope.go core/inbox/limits.go core/mod/builtin/jaira-cockpit/hooks/mail.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/tests/board.test.ts core/release/notes/AHVD53.md core/remote/remote_test.go core/role/builtin/jaira-teamlead/SKILL.md core/shipped/shipped.sha256 docs/COMMANDS.md docs/adr/0083-messages-teamlead-answers-questions.md internal/cli/answering.go internal/cli/answering_test.go internal/cli/root.go
+- **2026-12-29 14:20 · Sascha** — third send-back from testing; the counter stays as it is, so a fourth one is the teamlead's to decide. Correction: the start boundary for one-folder paths goes, no guard is added; a private path is refused wherever it stands in a reply. Cost: with a home or project like /root or /src a reply that names cli/root.go or web/src/x is refused, and the agent says it without the slash.
+- **2026-12-29 14:20 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
