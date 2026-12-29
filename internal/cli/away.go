@@ -43,8 +43,9 @@ phone; --all says it for every project on this computer:
   phone  answers of one or two lines, no tables, questions only as a choice
 
 It ends with 'jaira back', at --until, or when you write in a session of that
-project where the cockpit runs - in that project alone, also after --all. Writing
-does not end 'phone'. jaira never sets it by itself.
+project where the cockpit runs - in that project alone, also after --all. The
+cockpit asks first whether you are back; after a No, writing does not end it ('jaira
+back --answer'). Writing does not end 'phone'. jaira never sets it by itself.
 
 Being away is no consent: what needs your yes waits for it. Only 'jaira mandate on'
 lets the teamlead accept and merge meanwhile, and only while you set 'away'

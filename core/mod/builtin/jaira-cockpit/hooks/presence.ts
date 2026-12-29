@@ -28,8 +28,8 @@ export const returnOf = (json: string): string => (parse<{ text?: string }>(json
 // it, and it arrives as if the person had.
 const CHAT_START = /^(?:Erklaere mir in einfachen Worten das Review zu Ticket |Ticket \S+ wartet auf eine Entscheidung von mir|Lies die Datei ".*" ganz und tu, was darin steht\.)/
 
-// Whether the person wrote this themselves, which ends 'away' unless they say it goes on. Not what an agent, a
-// timer or the cockpit sent, nor what another tab typed (<hc>).
+// Whether the person wrote this themselves, which ends 'away' unless they say that it
+// goes on. Not what an agent, a timer or the cockpit sent, nor what another tab typed (<hc>).
 export function isWriting(origin: string, text: string): boolean {
   const lead = text.trimStart()
   return isPersonsPrompt(origin, text) && !lead.startsWith('<hc') && !CHAT_START.test(lead)
