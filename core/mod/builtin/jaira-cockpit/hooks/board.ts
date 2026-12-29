@@ -304,11 +304,29 @@ export function diedOf(lanesJson: string, listJson: string, tabs: readonly Tab[]
   })
 }
 
-// How many processes Linux has ended for lack of memory since it started, out
-// of /proc/vmstat; undefined where nothing tells.
-export function oomKills(vmstat: string): number | undefined {
-  const n = /^oom_kill (\d+)$/m.exec(vmstat)?.[1]
-  return n === undefined ? undefined : Number(n)
+// How many processes Linux has ended for lack of memory, by the control group
+// they were in: those Claude Code sessions run in, and under `all` every one of
+// the machine. That one also counts what went over a limit of its own, a run of
+// the queue or a container, which says nothing about the memory of the machine.
+export type Kills = Record<string, number>
+
+// Prints them, a line each; the arguments are groups to look at besides those
+// of the sessions that run now. Prints nothing where there is no /proc.
+export const KILLS_SCRIPT = `sed -n 's/^oom_kill \\(.*\\)/\\1 all/p' /proc/vmstat 2>/dev/null
+{ printf '%s\\n' "$@"; grep -lx claude /proc/[0-9]*/comm 2>/dev/null | while read -r f; do sed -n 's/^0:://p' "\${f%comm}cgroup" 2>/dev/null; done; } |
+  sort -u | while read -r g; do [ -z "$g" ] || sed -n "s|^oom_kill \\(.*\\)|\\1 $g|p" "/sys/fs/cgroup$g/memory.events" 2>/dev/null; done`
+
+export function killsOf(printed: string): Kills {
+  return Object.fromEntries([...printed.matchAll(/^(\d+) (.+)$/gm)].map(([, n, group]) => [group!, Number(n)]))
+}
+
+// Whether Linux ended a process of a group sessions run in between the two. A
+// group that is gone went with all it held: then the machine's count has to do,
+// as where the system tells of no groups.
+export function hasRunOut(before: Kills, now: Kills): boolean {
+  const all = (now.all ?? 0) > (before.all ?? Infinity)
+  const groups = Object.keys(before).filter(g => g !== 'all')
+  return groups.length === 0 ? all : groups.some(g => (now[g] === undefined ? all : now[g]! > before[g]!))
 }
 
 // The tickets an agent works on right now, by their Herdr tabs; a chat the

@@ -1,6 +1,6 @@
 import type { On } from 'claude-code'
 import { describe, expect, mock, test } from 'claude-code/testing'
-import { stalledOf } from '../hooks/board.ts'
+import { hasRunOut, killsOf, stalledOf } from '../hooks/board.ts'
 import { digest, reportLine } from '../hooks/digest.ts'
 import { body, peerText } from '../hooks/frame.ts'
 import { capped, clipReport, HELD_PER_TICKET, heldOf, listReports, REPORT_CHARS, REPORTS_PER_TICKET, type Report } from '../hooks/filter.ts'
@@ -468,4 +468,19 @@ describe('stalledOf', () => {
     { name: 'a ticket without a time', o: { at: 'never' } },
   ]
   for (const c of quiet) test(`nothing to say: ${c.name}`, () => expect(look(c.o)).toEqual([]))
+})
+
+describe('hasRunOut', () => {
+  const cases: [string, string, string, boolean][] = [
+    ['a session was ended', '5 all\n2 /a', '6 all\n3 /a', true],
+    ['a run went over its own limit', '5 all\n2 /a', '7 all\n2 /a', false],
+    ['one of two groups', '5 all\n2 /a\n0 /b', '6 all\n2 /a\n1 /b', true],
+    ['the group went as a whole', '5 all\n2 /a', '6 all', true],
+    ['the group was closed, no kill', '5 all\n2 /a', '5 all', false],
+    ['a restart of the machine', '5 all\n2 /a', '0 all\n0 /b', false],
+    ['a system without groups', '5 all', '6 all', true],
+    ['a group nobody knew before', '5 all\n2 /a', '6 all\n2 /a\n1 /b', false],
+    ['nothing told', '', '', false],
+  ]
+  for (const [name, before, now, ranOut] of cases) test(name, () => expect(hasRunOut(killsOf(before), killsOf(now))).toBe(ranOut))
 })

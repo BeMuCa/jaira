@@ -1,7 +1,7 @@
 ---
 id: 01MAZ9FD31GA2AXXG7MGZZAX2Y
 title: "Schlange und Worker-Grenze schuetzen den Speicher nicht: am 2026-12-28 hat Linux Sessions beendet"
-status: testing
+status: critique
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -19,7 +19,7 @@ related:
   - 01MAY96P52Z13MG9ZBH18TC0RA
 commits: []
 created-at: 2026-12-28T21:39:02Z
-updated-at: 2026-12-29T01:44:55Z
+updated-at: 2026-12-29T02:22:41Z
 updated-by: Sascha
 claimed-by: NVV6MG-883559
 claimed-at: 2026-12-28T23:57:02Z
@@ -29,6 +29,12 @@ outcome-resolves: "DoD 1-3 by core/queue and spawn.sh with their tests, 4 and 8 
 executed-by: opus-5-6 medium
 review-summary: none
 review-gaps: "removed: the limit was worked out twice per run, systemd-run looked up twice; left: ReadMemory reads /proc/meminfo a second time for the swap, the line's own reading (Machine) is polled twice a second and needs none of it"
+test-verdict: "pass: wintrap, shipped files, core/queue, internal/cli TestQueue* and the worker limit tests green (RC=0), the cockpit's own tests green; seen by hand: floor holds a run back, one of two parallel runs over its limit ends with 137 and the other goes on, kill -9 of jaira leaves nothing, without systemd or its bus it runs without a limit and jaira queue warns, --memory 0 exits 2; whole suite: not run yet"
+hunt-verdict: "fail: a worker ended for lack of memory is told of with the wrong reason, or not at all, when one board read failed in that minute (register.tsx wakeForDied)"
+round: 2
+back-from: testing
+back-by: lane
+back-count: 1
 ---
 
 # Schlange und Worker-Grenze schuetzen den Speicher nicht: am 2026-12-28 hat Linux Sessions beendet
@@ -76,3 +82,13 @@ review-gaps: "removed: the limit was worked out twice per run, systemd-run looke
 - **2026-12-29 01:31 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-29 01:41 · Sascha** — waiting: queue tests of internal/cli after the optimize edits (heavy) since 01:41
 - **2026-12-29 01:44 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-29 01:45 · Sascha** — waiting: bug hunt (background agent) and the always-run checks since 01:45
+- **2026-12-29 01:50 · Sascha** — bughunt: change: blocker: core/mod/builtin/jaira-cockpit/hooks/register.tsx:968 - class: wakeForDied reads the kill counter (/proc/vmstat) fresh but judges it against an older tab list, and stores the new counter, so the kill is used up before the dead agent is seen. This happens whenever refreshBoard returns early or throws (line 847: the default board could not be read) and lastLook stays the old one, and also when Linux ends the worker between the tab list and the vmstat read of one look (the jaira show loop of refreshBoard lies between them). A machine out of memory is where jaira reads time out. Example: worker killed, one failed "jaira list" in that minute, next minute fine: with the tab still open the teamlead is told "there is no sign that the memory ran out"; with the tab gone nothing is said at all. wakeForQuestions guards against an old look (judged), this one does not. ran: board.test.ts copy with listFails=true for one minute and oom_kill 5 to 6 (tab open: wrong reason; tab gone: 0 messages; control without the failed read: 1 message)
+- **2026-12-29 01:50 · Sascha** — bughunt: change: core/mod/builtin/jaira-cockpit/hooks/register.tsx:976 - class: every rise of oom_kill in /proc/vmstat counts as "the machine ran out of memory", but the kernel counts kills by a control group limit there too, those of the new run limit (core/queue/limit_linux.go) and of docker --memory included. Example: a test goes over its own --memory on a machine with 12 GB free, and in the same minute a teamlead closes the tab of a worker in an agentic lane: it is told that the worker ended for lack of memory (diedOf reports a gone tab only because oom is true); a claude that exited by itself gets the OOM reason as well. ran: systemd-run --user --scope -p MemoryMax=30M -p OOMPolicy=kill on a 200 MB python with 12.6 GB free: oom_kill 74 to 76; the effect of the rise on the message: read, and the existing test with tabs=[] and oom_kill 9
+- **2026-12-29 01:50 · Sascha** — bughunt: change: core/queue/limit_linux.go:111 - class: a command line with a secret in its arguments is now kept: systemd-run without --description makes the whole command line the description of the scope, and systemd writes it into the journal, which stays on disk and which members of adm and systemd-journal can read. queue.go:65 hashes the command for exactly this reason ("it may carry a password"), and its queue entry is 0600 and goes with the run. Example: jaira queue run -- echo TOKENPROBE-88 leaves "Started jaira-run-....scope - [systemd-run] /usr/bin/echo TOKENPROBE-88." A --description of its own would hold it back. Not marked as a blocker: while the command runs, ps shows the same to every user. ran: jaira queue run -- echo TOKENPROBE-88; journalctl --user
+- **2026-12-29 01:50 · Sascha** — bughunt: change: core/mod/builtin/jaira-cockpit/hooks/register.tsx:987 - class: the list alive:<repo> is shared by all sessions of a repository, but each one overwrites it with only the tabs its own Herdr shows. Example: one session in Herdr (HERDR_ENV) and one in the Herdr App (hc) on the same repository: the second writes labels=[] every minute, so the next look of the first finds nobody in "before", and a worker that ended in its Herdr is never reported; if the kill counter rose, the second reports living workers of the first as ended, because their tabs are not in its list. read: aliveIn(tabs) and the mark of aliveKey, herdr() picks one of the two per session; not run with two Herdrs
+- **2026-12-29 01:50 · Sascha** — hunt report: 4 findings, all change, 1 of them a blocker, as notes on ZZAX2Y | read whole: core/queue (without tests and Windows/macOS locks), internal/cli/queue.go; in part: spawn.sh, register.tsx, board.ts and texts.ts (the changed functions and what they call), roles and docs as a diff; the built core/web/ui/dist and shipped.sha256 were not read | not checked: macOS and Windows, systemd before 253/255, a real full machine, two Herdrs side by side. The hunter had opened the whole ticket with jaira show before the role was loaded, so this hunt was not blind to its story
+- **2026-12-29 01:50 · Sascha** — bughunt: done at 4775ca505 - 4 findings (4 change, 0 pre-existing) in 5 modules, first hunt; concurrency, error paths, input, permissions checked; files: README.md core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/queue/limit_linux.go core/queue/limit_linux_test.go core/queue/limit_other.go core/queue/load.go core/queue/memory.go core/queue/memory_linux.go core/queue/memory_linux_test.go core/queue/memory_other.go core/queue/queue.go core/queue/queue_test.go core/queue/run_unix.go core/release/notes/ZZAX2Y.md core/role/builtin/jaira-dispatcher/scripts/spawn.sh core/role/builtin/jaira-role-acceptance/SKILL.md core/role/builtin/jaira-role-bughunt/SKILL.md core/role/builtin/jaira-role-lane/SKILL.md core/role/builtin/jaira-role-pr/SKILL.md core/role/builtin/jaira-role-tester/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/main_test.go core/role/workerlimit_test.go core/shipped/shipped.sha256 core/web/ui/dist/assets/index-BhLqRgw_.js core/web/ui/dist/index.html docs/COMMANDS.md internal/cli/queue.go internal/cli/queue_test.go
+- **2026-12-29 01:51 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-29 01:58 · Sascha** — fixed after the hunt, each by its class: the kill counter now belongs to the look that lists the tabs (read before and after), an old look judges nothing; it counts kills in the control groups sessions run in, not every one of the machine; the list of who is alive is one per Herdr; the scope has a description of its own instead of the command line.
+- **2026-12-29 02:22 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)

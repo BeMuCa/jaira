@@ -1,6 +1,9 @@
 package queue
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 func TestWhichMemoryRanOut(t *testing.T) {
 	for peak, want := range map[string]OutOfMemory{
@@ -10,6 +13,16 @@ func TestWhichMemoryRanOut(t *testing.T) {
 	} {
 		if got := causeOf(peak, 100); got != want {
 			t.Errorf("peak %q of 100 MB: %q, want %q", peak, got, want)
+		}
+	}
+}
+
+// systemd writes the description of a scope into the journal, and without one
+// that is the whole command line, passwords included.
+func TestTheJournalGetsNoCommand(t *testing.T) {
+	for _, flags := range scopeFlags(100) {
+		if !slices.Contains(flags, "--description=a run of jaira queue") {
+			t.Errorf("no description in %q", flags)
 		}
 	}
 }

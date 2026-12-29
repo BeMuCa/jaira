@@ -3,7 +3,7 @@ import type { ElementTable, EngineInterface, PromptSubmitInput, PromptSubmitResu
 import type { BoardView, CacheState, Presence, ThreadTally } from '../types'
 import {
   acceptTreeFor, asksOfTicket, type Board, type Boards, boardArgs, errorOf, inLogbook, type Missing, withBoard, type Asks, questionsOf, runningOf, branchesFor, carrierFor, type Carrier, commitNaming, defaultBranchOf, remoteFor, type Forge, newWorktreeFor, worktreeOfBranch, pendingOf, ticketsNamed, originOf, hasPullRequest, onHost, repoViewCommand, targetRepoOf,
-  aliveIn, diedOf, explanationNotes, explanationOf, huntOf, isOlder, lightOf, lanesOf, MIN_JAIRA, otherBoardsOf, owedOf, STALLED_MS, stalledOf, unblockedBy, pullRequestsCommand, stepAfterAccept, type StepAfterAccept, noteOf, oomKills, whoOf, mainRepoOf, otherRefusal, ownTreeFor, questionChoices, diskOf, snapshotOf, versionOf, withoutWarnings, upwards, worktreeFor,
+  aliveIn, diedOf, explanationNotes, explanationOf, huntOf, isOlder, lightOf, lanesOf, MIN_JAIRA, otherBoardsOf, owedOf, STALLED_MS, stalledOf, unblockedBy, pullRequestsCommand, stepAfterAccept, type StepAfterAccept, hasRunOut, KILLS_SCRIPT, killsOf, type Kills, noteOf, whoOf, mainRepoOf, otherRefusal, ownTreeFor, questionChoices, diskOf, snapshotOf, versionOf, withoutWarnings, upwards, worktreeFor,
   offeredRelease, parse, upgradeCheckOf, lanesBetween, prWhenOf, pullRequestsIn, pullRequestsOf, sameAddress,
   clipLines, commitsOf, titleOf, createdHandle, DIFF_LINES, notePaths, decisionLines, executionOf, chosenItems, decisionWaits, phoneAskOf, phoneDecisionOf, type PhoneAsk, type PhoneDecision, waitsForAnswer, oneLine, decisionsOf, followTitle, gapItems, answered, isSeenLimit, markNew, returnedOf, turnOf, languageOf, NOTE_MARK, reasonOf, reasonPrompt, releaseLines, rephrasedOf, seenItemsOf, seenProof, seenToTick, type SeenItem, standOf, storyOf, translatePrompt,
   IN_TURN, type Action, type Agent, type Reached, type GapItem, type Hunt, type HuntState, type Returned, type Story, type NoteClass, type Option, type Waiting,
@@ -217,7 +217,9 @@ const REAP_EVERY_MS = 10 * 60_000
 // isWhole: no board was left out for a read that failed. at, asked: when it
 // was taken, and which questions were marked as told by then - what came after
 // it, it says nothing about.
-let lastLook: { boards: Board[]; isWhole: boolean; tabs: Tab[]; listed: boolean; at: number; asked: string[] } | undefined
+let lastLook: { boards: Board[]; isWhole: boolean; tabs: Tab[]; listed: boolean; bin: string | undefined; kills: { before: Kills; after: Kills }; at: number; asked: string[] } | undefined
+// The look wakeForDied judged last, as judged below.
+let judgedAlive: typeof lastLook
 // The look wakeForQuestions judged last: where the board is no longer read, an
 // old one says nothing new about what is still asked.
 let judged: typeof lastLook
@@ -845,7 +847,10 @@ async function refreshBoard($: EngineInterface): Promise<void> {
   const { boards, missing } = await readBoards($, board.dir)
   // Without the default board the band keeps what it last showed.
   if (missing.some(m => m.name === 'default')) return
+  // Before the tabs and after: one ended between the two is in either.
+  const before = await killsNow($)
   const { bin, tabs, listed, agents } = await agentsOf($, board.dir)
+  const kills = { before, after: await killsNow($) }
   await askMe($, board.dir)
   const view: BoardView = { waiting: [], theirs: [], counts: { worker: 0, review: 0, person: 0 } }
   const isWhole = missing.length === 0
@@ -857,7 +862,7 @@ async function refreshBoard($: EngineInterface): Promise<void> {
     view.counts.review += other.counts.review
     view.counts.person += other.counts.person
   }
-  lastLook = { boards, isWhole, tabs, listed, at, asked }
+  lastLook = { boards, isWhole, tabs, listed, bin, kills, at, asked }
   await update($, boardAtom, () => view)
   await settleNotice($, boards, isWhole)
   await settleMoved($, board.dir, boards.map(b => b.list))
@@ -963,17 +968,29 @@ async function wakeForStalled($: EngineInterface): Promise<void> {
 // works. Who was alive is kept in the store all sessions share, so one that was
 // ended along with its workers, and starts again, still learns of them. Whose it
 // is to say goes as for a worker that stands still.
+type Alive = { labels: string[]; kills: Kills }
+async function kept<T>($: EngineInterface, key: string): Promise<T | undefined> {
+  return (unstored.get(key) ?? (await $.store.get(key).catch(() => undefined))) as T | undefined
+}
+// One for each Herdr: a session sees the tabs of its own alone.
+async function aliveKeyOf($: EngineInterface, bin: string | undefined): Promise<string> {
+  return `${ALIVE_PREFIX}${await project($)}:${bin ?? ''}`
+}
+async function killsNow($: EngineInterface): Promise<Kills> {
+  const known = await kept<Alive>($, await aliveKeyOf($, await herdr($)))
+  const groups = Object.keys(known?.kills ?? {}).filter(g => g !== 'all')
+  return killsOf((await run($, ['sh', '-c', KILLS_SCRIPT, 'sh', ...groups], board!.dir))?.stdout ?? '')
+}
 async function wakeForDied($: EngineInterface): Promise<void> {
   if (await carries($)) return
-  if (!board || lastLook === undefined || !lastLook.listed) return
-  const { boards, tabs, at: now, isWhole } = lastLook
+  // An old look, where the board could not be read since, says nothing new.
+  if (!board || lastLook === undefined || !lastLook.listed || lastLook === judgedAlive) return
+  judgedAlive = lastLook
+  const { boards, tabs, at: now, isWhole, kills } = lastLook
   const root = await project($)
-  const kept = async <T,>(key: string) => (unstored.get(key) ?? (await $.store.get(key).catch(() => undefined))) as T | undefined
-  const vmstat = await run($, ['cat', '/proc/vmstat'], board.dir)
-  const kills = vmstat?.exitCode === 0 ? oomKills(vmstat.stdout) : undefined
-  const aliveKey = `${ALIVE_PREFIX}${root}`
-  const before = await kept<{ labels: string[]; kills?: number }>(aliveKey)
-  const oom = kills !== undefined && before?.kills !== undefined && kills > before.kills
+  const aliveKey = await aliveKeyOf($, lastLook.bin)
+  const before = await kept<Alive>($, aliveKey)
+  const oom = before !== undefined && hasRunOut(before.kills, kills.after)
   const died = boards.flatMap(b => diedOf(b.lanes, b.list, tabs, before?.labels ?? [], oom))
   const prefix = `${DIED_PREFIX}${root}:`
   for (const { label, id, lane } of died) {
@@ -985,10 +1002,10 @@ async function wakeForDied($: EngineInterface): Promise<void> {
   // not at all. A board that could not be read keeps its agents for later.
   const alive = aliveIn(tabs)
   const unread = isWhole ? [] : (before?.labels ?? []).filter(l => !alive.includes(l) && !died.some(d => d.label === l))
-  await mark($, aliveKey, { labels: [...alive, ...unread], ...(kills === undefined ? {} : { kills }) })
+  await mark($, aliveKey, { labels: [...alive, ...unread], kills: kills.before } satisfies Alive)
   for (const key of await markedKeys($, prefix)) {
     const label = key.slice(prefix.length)
-    const x = await kept<{ at: number; id: string; lane: string; oom: boolean; told: boolean }>(key)
+    const x = await kept<{ at: number; id: string; lane: string; oom: boolean; told: boolean }>($, key)
     // Started again, or too long ago to be news to anybody.
     if (x === undefined || alive.includes(label) || now - x.at > 24 * 60 * 60_000) {
       await unmark($, key)

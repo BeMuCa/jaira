@@ -58,7 +58,9 @@ func systemctl(args ...string) string {
 // scopeFlags are the ways to ask systemd for a scope with a limit, the best one
 // first: before version 253 a scope has no OOMPolicy.
 func scopeFlags(mb int) [][]string {
-	limit := []string{"--user", "--scope", "--quiet", "-p", fmt.Sprintf("MemoryMax=%dM", mb), "-p", "MemorySwapMax=0"}
+	limit := []string{"--user", "--scope", "--quiet",
+		// Else it is the whole command line, which may carry a password, in the journal.
+		"--description=a run of jaira queue", "-p", fmt.Sprintf("MemoryMax=%dM", mb), "-p", "MemorySwapMax=0"}
 	return [][]string{append(slices.Clone(limit), "-p", "OOMPolicy=kill"), limit}
 }
 
