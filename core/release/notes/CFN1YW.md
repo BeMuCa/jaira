@@ -1,0 +1,6 @@
+- ! Stop staging ticket files: a commit that carries code gets the file of its ticket from a git hook that `jaira claim`, `pull`, `take` and `share` install in your clone. If the project has a `pre-commit` or `post-commit` hook of its own, add the line jaira prints to it.
+- ! Do not edit files under `.jaira/tickets/` on a board with a remote; use `jaira set`, `dod` and `note`. The file is a copy of the ticket's ref, and write commands no longer change it, so `git status` stays clean.
+- Run `jaira export <id>` to stage the file of a second ticket on your branch; the hook only knows the ticket the branch is named after and those whose file is staged.
+- `jaira logbook` and `jaira archive` write the filed ticket from its ref; you need no `jaira pull` first.
+- Pull a ticket in a worktree and its file is written there, also when no ticket file was in the worktree before.
+- `jaira create` without a network leaves no file on your disk any more: the ticket is on its ref in your clone, and the next jaira command that reaches the remote sends it.

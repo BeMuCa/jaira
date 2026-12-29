@@ -84,8 +84,8 @@ func (y *Syncer) writeLocal(id string, content []byte, was gitref.Local, known b
 }
 
 // putLocal is writeLocal that says gitref.ErrMoved when somebody else wrote first.
-func (y *Syncer) putLocal(id string, content []byte, was gitref.Local, known bool) error {
-	_, err := y.Repo.WriteLocal(id, content, was, baseOf(was, known))
+func (y *Syncer) putLocal(id string, content []byte, was gitref.Local, known bool, beside ...string) error {
+	_, err := y.Repo.WriteLocal(id, content, was, baseOf(was, known), beside...)
 	if !errors.Is(err, gitref.ErrMoved) {
 		return err
 	}
@@ -95,7 +95,7 @@ func (y *Syncer) putLocal(id string, content []byte, was gitref.Local, known boo
 	}
 	if on := was.Newest(); now.Tip == "" && y.Repo.Contains(now.Confirmed, on) {
 		// What this write was made on has been sent in the meantime.
-		_, err = y.Repo.WriteLocal(id, content, gitref.Local{Confirmed: on, Base: now.Base}, on)
+		_, err = y.Repo.WriteLocal(id, content, gitref.Local{Confirmed: on, Base: now.Base}, on, beside...)
 	}
 	return err
 }
@@ -183,10 +183,8 @@ func (y *Syncer) mergeLocal(id string, was gitref.Local) error {
 			}
 		}
 	}
-	if _, err := y.Repo.MergeLocal(id, merged, was); err != nil {
-		return err
-	}
-	return y.takeMerged(id, ours, merged)
+	_, err = y.Repo.MergeLocal(id, merged, was)
+	return err
 }
 
 // mergeApart merges two states that changed different fields.
@@ -205,34 +203,6 @@ func mergeApart(root string, base, ours, theirs []byte) ([]byte, error) {
 		return nil, errContested
 	}
 	return res.Merged, nil
-}
-
-// takeMerged puts the merged state into this tree's file while the file still is
-// the state that was merged. Any other file is behind the ref now, and the next
-// write says so. The caller holds the ticket's lock.
-func (y *Syncer) takeMerged(id string, ours, merged []byte) error {
-	path, ok := y.localPath(id)
-	if !ok || bytes.Equal(ours, merged) {
-		return nil
-	}
-	have, err := os.ReadFile(path)
-	if err != nil || !sameText(have, ours) {
-		return nil
-	}
-	t, ok := decodeTicket(id, merged)
-	if !ok {
-		return nil
-	}
-	dst := filepath.Join(filepath.Dir(path), ticket.Filename(id, t.Title))
-	if err := ticket.WriteAtomic(dst, merged); err != nil {
-		return err
-	}
-	if dst != path {
-		if err := os.Remove(path); err != nil {
-			return err
-		}
-	}
-	return y.Box.Hold(id, merged)
 }
 
 // lockTicket is the lock every write of a ticket here is made under, for a tree

@@ -1,7 +1,7 @@
 ---
 id: 01MAY9HGH2NHQPDDJY8PESGK5H
 title: "Der Bughunt laeuft nicht leer: nach der ersten Runde nur noch die Korrektur pruefen"
-status: critique
+status: done
 ready: true
 creator: alex
 assignee: alex
@@ -18,36 +18,53 @@ tags:
 blocked-by: []
 related:
   - 01MAY8X26VZYCYV52FXF52P4MZ
-commits: []
+commits:
+  - 970d85f235ab2b04c870b33a92ca55b13a7a3ef7
+  - 2a4a1db78e90e29ebefdebb902dc47a6bc1f25c8
+  - 5c3c10146422a6ee9fd710aa9754f111c4062058
+  - d0f2f4597a639fd123a2216daa97558bf56a15e8
+  - 8ac15a5a1b7b769f300245ff0058410abdea2878
+  - d2382a08a74dd843d0356033bb5ef5448ee6543f
+  - 8001be3a09b43035b2b29fa26986dd88e042a62e
+  - 7469813bb65c130882e5e27f6fb9b9a3a2fc2ca2
+  - f1665670574b9d70a0158cedd024ee8acf536f68
 created-at: 2026-12-28T12:20:57Z
-updated-at: 2026-12-29T00:22:53Z
+updated-at: 2026-12-29T01:04:41Z
 updated-by: Sascha
-claimed-by: NVV6MG-2594155
-claimed-at: 2026-12-28T21:59:34Z
+claimed-by: NVV6MG-1361134
+claimed-at: 2026-12-29T00:30:05Z
 question: ""
 outcome-what: "Neuer Befehl 'jaira hunt <id>' rechnet aus Notizen und git, welche Lesung faellig ist: erste Jagd ganz, danach nur die Korrektur, nach einem Blocker eine Abschlussjagd ueber alles (bei Rechten und Geheimnissen mit zweitem Jaeger), nach vier Lesungen mit offenem Blocker entscheidet der Teamlead. Das Gate vor signoff verlangt die Abschlussjagd. Lanes und Rollen folgen dem Befehl."
 outcome-why: Bisher begann jede Korrektur eine neue ganze Runde; 127 von 204 Tickets hatten drei oder mehr Jagden.
 outcome-resolves: "Nach dem Beheben der Funde wird nur noch die Korrektur gelesen, dann kommt das Ticket weiter."
 executed-by: opus-5-6 medium
-review-summary: "none"
-review-gaps: "none: three one-line corrections"
-test-verdict: "pass: nach der letzten Korrektur go test core/gitrepo (Hunt), core/gate, core/shipped, internal/cli (Hunt, Documented) und alle core/role-Tests, die Rollentexte lesen, gruen; ganze Suite: not run yet"
-hunt-verdict: "fail: bughunt done at 8001be3a0, 1 blocker (jaira-teamlead SKILL.md:572), Grenze der Lesungen erreicht"
+review-summary: "Volles Review (seit 8ac15a5a1 kam master 0.8.6 dazu, zu gross fuer ein Delta). Ein neuer Befehl 'jaira hunt <id>' liest aus den Notizen und aus git ab, was ein Bughunter als Naechstes lesen soll: die ganze Aenderung einmal, danach nur jede Korrektur (eine neue Datei ganz), und nach einem gefundenen Blocker die ganze Aenderung noch einmal. Findet nach vier Lesungen die letzte noch einen Blocker, haelt er an, bis Teamlead oder Person eine Notiz 'decision (...): hunt: ...' schreibt. Der Wechsel nach signoff wird verweigert, solange die Abschlussjagd fehlt. Testing-Lane, Worker, Dispatcher, Teamlead, signoff und Abnahme fragen jetzt diesen Befehl, statt den Commit der letzten Jagd mit dem Branch-Kopf zu vergleichen; damit ist der Blocker des vorigen Reviews behoben, ein Merge von master verlangt keine neue Jagd mehr. Geloeschte Dateien werden genannt. Nachgestellt auf einem Probe-Board mit den Lanes dieses Boards; Tests gruen: core/gitrepo, core/gate, core/lane, core/shipped, internal/wintrap, internal/cli (Hunt, ShortPath, Command), core/role (installierte Dateien)."
+review-gaps: |-
+  note: edge: core/gitrepo/hunt.go, HuntPlan (rev-list --no-merges) - Code, der erst beim Loesen eines Merge-Konflikts nach der letzten Jagd entstand, gilt als gelesen: nachgestellt, der Merge nennt das Ticket und seine Datei weicht von beiden Eltern ab, jaira hunt sagt trotzdem "nothing". Merges des Tickets mitzaehlen genuegt, codeOf nennt bei ihnen nur solche Dateien; das Gate muesste dasselbe tun
+  note: edge: core/gate/gate.go huntAgainstMove, core/gitrepo/hunt.go newestHunt - das Gate kennt den offenen Blocker nicht: findet die Abschlussjagd einen und niemand behebt ihn, sagt jaira hunt "blocker" oder "limit", der Wechsel nach signoff meldet aber keine fehlende Jagd (nachgestellt); nur hunt-verdict und die Rollen halten ihn auf
+  note: edge: core/gitrepo/hunt.go readHunts - stirbt ein Jaeger nach seiner Blocker-Notiz und vor der Schlusszeile, zaehlt der inzwischen behobene Blocker fuer die naechste saubere Jagd, und jaira hunt sagt "blocker"; eine decision-Notiz loest es
+  note: edge: core/gitrepo/hunt.go decisionByAgent - die Grenze erkennt Agenten an einer Namensliste; "jaira-role-lane", "testing" oder "lane worker" heben sie auf, obwohl das nur Teamlead oder Person darf
+  note: limit: die Dateiliste der Schlusszeile trennt an Leerzeichen; ein Pfad mit Leerzeichen gilt als unbekannt und wird noch einmal ganz gelesen, also zu viel statt zu wenig
+  note: limit: das Cockpit zeigt weiter nur bughunt.state; dass eine Abschlussjagd fehlt, sagen erst jaira hunt, closing_due im Brief und das Gate
+  note: elsewhere: core/gitrepo/git.go HuntCoverage, vorher schon so - eine nach der Jagd committete neue Datei laesst bughunt auf ok und das Gate offen; jaira hunt nennt sie als fix
+test-verdict: "pass: nach dem Merge von 0.8.6 go test core/gitrepo, core/gate, core/move, core/lane, core/shipped, core/release, internal/cli (Auswahl), core/role (Tests der Rollentexte) gruen; go vet ./... und shipped-history --check gruen; ganze Suite: not run yet"
+hunt-verdict: "pass: bughunt done at f16656705, 0 Funde, Merge-Zeilen mitgelesen; Abschlussjagd lief bei 8ac15a5a1; jaira hunt sagt nothing"
 round: 6
 back-from: testing
 back-by: lane
 back-count: 1
-review-verdict: "send-back: DoD 2 - nach einem Merge von master verlangen signoff- und Teamlead-Rolle eine Jagd auf HEAD, die jaira hunt nicht mehr faellig nennt und der Jaeger nicht schreibt"
-review-round: 3
-review-check: "1. cd ~/projects/.worktrees/jaira-esgk5h && go run ./cmd/jaira hunt ESGK5H  2. nach 'read:' steht ein Wort (nothing, wenn alles gelesen ist, fix nach einer neuen Korrektur), darunter die Zahl der Lesungen, die Blocker-Regel und die Commits; Titel, Ziel und Notizen stehen nicht da  3. go run ./cmd/jaira hunt N3KZX0 im selben Ordner: ein anderes Ticket, dessen letzte Lesung einen Blocker fand - es steht 'read: blocker' da und keine Schlusszeile fuer einen Jaeger  4. go run ./cmd/jaira hunt --help: jedes der acht Woerter ist mit einem Satz erklaert"
+review-verdict: "accept: alle sieben DoD-Punkte sind erfuellt, der Blocker des vorigen Reviews ist behoben; kein Blocker, vier Raender als Notiz"
+review-round: 6
+review-check: "1. cd ~/projects/.worktrees/jaira-esgk5h && go run ./cmd/jaira hunt ESGK5H  2. es steht 'read: nothing' da, obwohl nach der Jagd master hineinkam, darunter die Zahl der Lesungen, die Blocker-Regel und die Commits; Titel, Ziel und Notizen stehen nicht da  3. go run ./cmd/jaira hunt N3KZX0 im selben Ordner: solange der Blocker dieses Tickets nicht behoben ist, steht 'read: blocker' da und keine Schlusszeile fuer einen Jaeger  4. go run ./cmd/jaira hunt --help: jedes der acht Woerter ist mit einem Satz erklaert"
 review-verdict-gaps: |-
-  blocker: DoD 2 - nach einem Merge von master (oder jedem Commit ohne neuen Code des Tickets) nehmen signoff- und Teamlead-Rolle die Abdeckung nicht mehr an, und nichts kann das beheben: jaira hunt sagt "nothing" und die Jaeger-Rolle schreibt dann keine Notiz (jaira-role-bughunt/SKILL.md, "any other word"), aber jaira-role-signoff/SKILL.md:126-129 wertet einen aelteren sha als rot und empfiehlt zurueckgeben, und jaira-teamlead/SKILL.md:491-522 startet wieder einen Jaeger. Vorher schrieb der Folgejaeger auch ohne Diff eine Zeile. Nachgestellt: Jagd ueber feat, master hineingemischt, dann jaira hunt "nothing", bughunt.state ok, HEAD ein anderer. Behebung: beide Rollen nehmen im Worktree des Tickets "read: nothing" als Abdeckung, wie das Gate, nicht den Vergleich mit HEAD; bughunt.state allein reicht nicht, es bleibt bei einer neuen Datei ok; stop-after-fix mit "fix" bleibt erlaubt; Hashes in core/shipped nachziehen
-  note: edge: fix-now: internal/cli/hunt.go printHunt, core/gitrepo/hunt.go:169 - bei first und closing nennt jaira hunt geloeschte Dateien nicht, ein entfernter Schutz steht auf keiner Liste; eine Zeile "deleted by the change:" mit den Dateien aus all, die nicht auf der Platte sind, und ein Test
-  note: edge: core/gate/gate.go:665, core/gitrepo/hunt.go:287 - das Gate kennt den offenen Blocker nicht: findet die Abschlussjagd einen und niemand behebt ihn, sagt jaira hunt "blocker" oder "limit", der Wechsel nach signoff geht trotzdem durch; nur hunt-verdict haelt ihn auf
-  note: edge: core/gitrepo/hunt.go:85 - stirbt ein Jaeger nach seiner Blocker-Notiz und vor der Schlusszeile, zaehlt der inzwischen behobene Blocker fuer die naechste saubere Jagd, und jaira hunt sagt "blocker"; eine decision-Notiz loest es
-  note: edge: core/gitrepo/hunt.go:60 - die Grenze erkennt Agenten an einer Namensliste; "jaira-role-lane", "testing" oder "lane worker" heben sie auf, obwohl das nur Teamlead oder Person darf
+  note: edge: core/gitrepo/hunt.go, HuntPlan (rev-list --no-merges) - Code, der erst beim Loesen eines Merge-Konflikts nach der letzten Jagd entstand, gilt als gelesen: nachgestellt, der Merge nennt das Ticket und seine Datei weicht von beiden Eltern ab, jaira hunt sagt trotzdem "nothing". Merges des Tickets mitzaehlen genuegt, codeOf nennt bei ihnen nur solche Dateien; das Gate muesste dasselbe tun
+  note: edge: core/gate/gate.go huntAgainstMove, core/gitrepo/hunt.go newestHunt - das Gate kennt den offenen Blocker nicht: findet die Abschlussjagd einen und niemand behebt ihn, sagt jaira hunt "blocker" oder "limit", der Wechsel nach signoff meldet aber keine fehlende Jagd (nachgestellt); nur hunt-verdict und die Rollen halten ihn auf
+  note: edge: core/gitrepo/hunt.go readHunts - stirbt ein Jaeger nach seiner Blocker-Notiz und vor der Schlusszeile, zaehlt der inzwischen behobene Blocker fuer die naechste saubere Jagd, und jaira hunt sagt "blocker"; eine decision-Notiz loest es
+  note: edge: core/gitrepo/hunt.go decisionByAgent - die Grenze erkennt Agenten an einer Namensliste; "jaira-role-lane", "testing" oder "lane worker" heben sie auf, obwohl das nur Teamlead oder Person darf
   note: limit: die Dateiliste der Schlusszeile trennt an Leerzeichen; ein Pfad mit Leerzeichen gilt als unbekannt und wird noch einmal ganz gelesen, also zu viel statt zu wenig
-  note: elsewhere: core/gitrepo/git.go:388 (HuntCoverage), vorher schon so - eine nach der Jagd committete neue Datei laesst bughunt auf ok und das Gate offen; jaira hunt nennt sie als fix
+  note: limit: das Cockpit zeigt weiter nur bughunt.state; dass eine Abschlussjagd fehlt, sagen erst jaira hunt, closing_due im Brief und das Gate
+  note: elsewhere: core/gitrepo/git.go HuntCoverage, vorher schon so - eine nach der Jagd committete neue Datei laesst bughunt auf ok und das Gate offen; jaira hunt nennt sie als fix
+given-back: 0 before round 6
 ---
 
 # Der Bughunt laeuft nicht leer: nach der ersten Runde nur noch die Korrektur pruefen
@@ -207,3 +224,14 @@ Nebenbei: um 23:25 hat jemand anders .jaira/lanes/brainstorm, critique, optimize
 - **2026-12-28 23:57 · Sascha** — decision (teamlead 2026-12-28): hunt: one correction allowed for jaira-teamlead SKILL.md:572, and the check of that fix together with the lines resolved in the merge of 0.8.6
 - **2026-12-28 23:58 · Sascha** — Merge von master (0.8.6): Konflikte in git.go, hunt.go, tickets.go, testing-Lane, signoff- und Abnahme-Rolle geloest, beide Seiten behalten; der kurze Weg (not_checked nennt die Jagd) bleibt ohne Jagd. waiting: Tests vor dem Merge-Commit since 23:58
 - **2026-12-29 00:22 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-29 00:23 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-29 00:23 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-29 00:24 · Sascha** — waiting: Jaeger (Subagent, Pruefung der erlaubten Korrektur und der aufgeloesten Merge-Zeilen, Stand f16656705) since 00:24
+- **2026-12-29 00:27 · Sascha** — hunt report: 0 findings | read as a diff: jaira-teamlead/SKILL.md, shipped.sha256 and the resolved conflicts of merge f16656705 (testing lane, git.go, hunt.go, acceptance and signoff roles, tickets.go), with the functions around them and their callers in gate, web and lane; nothing read whole | not checked: the whole suite; run green: core/shipped, core/gitrepo -run Hunt, core/gate -run 'Hunt|Short', internal/cli -run 'Hunt|ShortPath|Commands'. The starter also named the merge conflicts and said the affected packages were green; the start context showed the ticket file names and commit subjects
+- **2026-12-29 00:27 · Sascha** — bughunt: done at f16656705 - fix check, 0 findings (0 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: .jaira/lanes/in-progress.md .jaira/lanes/pre-process.md .jaira/lanes/testing.md README.md core/gate/bughunt_test.go core/gate/gate.go core/gitrepo/git.go core/gitrepo/hunt.go core/gitrepo/huntplan_test.go core/lane/builtin/15-pre-process.md core/lane/builtin/20-in-progress.md core/lane/builtin/27-testing.md core/release/notes/ESGK5H.md core/release/notes/PX0WQ0.md core/role/builtin/jaira-dispatcher/SKILL.md core/role/builtin/jaira-role-acceptance/SKILL.md core/role/builtin/jaira-role-bughunt/SKILL.md core/role/builtin/jaira-role-signoff/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/shipped/lanes/in-progress.c5d0a157966c6f63.md.gz core/shipped/lanes/in-progress.cbcb1a094e1c9855.md.gz core/shipped/lanes/pre-process.9c33b8d593532e5a.md.gz core/shipped/lanes/pre-process.9f28ce0bf2dd1bd5.md.gz core/shipped/lanes/testing.137c29b644e72cde.md.gz core/shipped/lanes/testing.33cf2e60461cb0ed.md.gz core/shipped/lanes/testing.7a4cc019c3f90a1f.md.gz core/shipped/lanes/testing.c4cd9cfe4ba2c2e0.md.gz core/shipped/shipped.sha256 docs/COMMANDS.md internal/cli/hunt.go internal/cli/hunt_test.go internal/cli/root.go internal/cli/tickets.go
+- **2026-12-29 00:28 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-29 00:28 · Sascha** — waiting: zweites Review (je Ticket ein neuer Tab) since 00:28
+- **2026-12-29 01:02 · Sascha** — review: done at f16656705
+- **2026-12-29 01:02 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-29 01:03 · Sascha** — report: neuer Befehl 'jaira hunt'; nach der ersten Jagd wird nur die Korrektur gelesen, nach einem Blocker eine Abschlussjagd, ab der vierten Lesung mit Blocker entscheidet der Teamlead; der Jaeger sieht Dateien und Commits, nicht das Ticket (PX0WQ0) | signoff (ESGK5H und PX0WQ0), context 315k of 1000k, cache warm 60 min nach der letzten Antwort | offen: ganze Suite: not run yet; nichts gepusht; eine Person nimmt ab; Raender in review-gaps
+- **2026-12-29 01:04 · Sascha** — Accepted from signoff: Alex 2026-12-26 im Chat: 'можешь все принять и сделать следующий релиз'. Vom Teamlead ausgefuehrt, mit --force.
