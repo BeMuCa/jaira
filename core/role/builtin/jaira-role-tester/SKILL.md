@@ -42,7 +42,8 @@ memory: report that, it is no failing test.
 
 `already green: ... on commit <commit>` instead of a run is a result: the same
 command passed on this commit. Report that line as the proof; `--again` only
-when you doubt it. Commit first, or nothing is kept.
+when you doubt it. Only commands `.jaira/tests-once` lists are kept, and only
+from a committed tree.
 
 A container runs outside the queue, whatever started it, so it needs a limit of
 its own: `docker run --memory 2g --oom-score-adj 900 ...`, or `mem_limit` and

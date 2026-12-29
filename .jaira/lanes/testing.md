@@ -103,9 +103,9 @@ Then your three passes, in this order:
    `test-verdict`; it is the CI's, no failure. Never start the whole suite and
    never wait for it. An item that asks for it is ticked, and holds nothing up:
    `jaira dod <handle> <n> --done --proof "whole suite: runs in CI"`.
-   A suite or browser run through `jaira queue run --as suite|browser` that was
-   green on this commit is not run again: its line `already green: ...` is the
-   proof, quote it in `test-verdict`.
+   A command that `.jaira/tests-once` lists is not run again where it was green
+   on this commit: the line `already green: ...` of `jaira queue run --as suite`
+   is the proof, quote it in `test-verdict`.
    Red here ends the pass — record the failing output verbatim, never a
    summary of it.
 2. **The demand.** Take the definition of done item by item and verify each one

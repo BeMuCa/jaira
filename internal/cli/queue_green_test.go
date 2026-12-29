@@ -10,16 +10,16 @@ import (
 	"testing"
 )
 
-// byName calls the helper of c by its name, through PATH: a program named with a
-// path outside the tree is not kept.
-func byName(c *exec.Cmd) *exec.Cmd {
-	for i, a := range c.Args {
-		if a == os.Args[0] {
-			c.Args[i] = filepath.Base(a)
-		}
+// once lists the helper as the rig runs it in .jaira/tests-once of repo.
+func once(t *testing.T, repo string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Join(repo, ".jaira"), 0o755); err != nil {
+		t.Fatal(err)
 	}
-	c.Env = append(c.Env, "PATH="+filepath.Dir(os.Args[0])+string(os.PathListSeparator)+os.Getenv("PATH"))
-	return c
+	line := "# ours\r\n\n  " + os.Args[0] + "  -test.run=^TestQueueHelperCommand$\r\n"
+	if err := os.WriteFile(filepath.Join(repo, ".jaira", "tests-once"), []byte(line), 0o644); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // A check runs once per commit and environment, and only a green one counts.
@@ -48,7 +48,6 @@ func TestQueueRunsAGreenCheckOnce(t *testing.T) {
 	// look runs c and says whether its command was started.
 	look := func(what string, c *exec.Cmd, started bool, exit int, says string) {
 		t.Helper()
-		byName(c)
 		before := runs()
 		var said bytes.Buffer
 		c.Stderr = &said
@@ -68,11 +67,22 @@ func TestQueueRunsAGreenCheckOnce(t *testing.T) {
 	put(".jaira/tests-env", "# ours\nSHOP_DB\n")
 	put(".jaira/tickets/first.md", "x")
 	git("add", ".")
+	git("commit", "-qm", "no list")
+	look("not listed", r.run(0, count), true, 0, "")
+	look("not listed again", r.run(0, count), true, 0, "")
+	once(t, repo)
+	look("a list that is not committed", r.run(0, count), true, 0, "")
+	if _, err := os.Stat(filepath.Join(r.home, "queue", "runs.json")); !os.IsNotExist(err) {
+		t.Errorf("something is kept of a command nobody listed: %v", err)
+	}
+	git("add", ".")
 	git("commit", "-qm", "one")
 	look("the first", r.run(0, count), true, 0, "")
 	look("the second", r.run(0, count), false, 0, already)
 	look("--again", r.run(0, count, "--again"), true, 0, "")
-	look("other arguments", func() *exec.Cmd { c := r.run(0, count); c.Args = append(c.Args, "-test.v"); return c }(), true, 0, "")
+	longer := func() *exec.Cmd { c := r.run(0, count); c.Args = append(c.Args, "-test.v"); return c }
+	look("one word more than the list has", longer(), true, 0, "")
+	look("that again", longer(), true, 0, "")
 	look("another kind", r.small(0, count, "--as", "build"), true, 0, "")
 	look("small", r.small(0, count), true, 0, "")
 
@@ -90,11 +100,20 @@ func TestQueueRunsAGreenCheckOnce(t *testing.T) {
 	look("uncommitted again", r.run(0, count), true, 0, "not kept")
 	git("commit", "-qam", "two")
 	git("update-index", "--skip-worktree", "a.txt")
-	look("a file git hides", r.run(0, count), true, 0, "told to hide changes")
+	look("a file git hides", r.run(0, count), true, 0, "told to hide")
 	git("update-index", "--no-skip-worktree", "a.txt")
 	git("update-index", "--assume-unchanged", "a.txt")
-	look("another way to hide it", r.run(0, count), true, 0, "told to hide changes")
+	look("another way to hide it", r.run(0, count), true, 0, "told to hide")
 	git("update-index", "--no-assume-unchanged", "a.txt")
+	git("update-index", "--add", "--cacheinfo", "160000,"+strings.Repeat("1", 40)+",lib")
+	git("commit", "-qm", "a submodule")
+	if err := os.Mkdir(filepath.Join(repo, "lib"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	look("a submodule", r.run(0, count), true, 0, "a submodule")
+	look("a submodule again", r.run(0, count), true, 0, "a submodule")
+	git("rm", "-q", "--cached", "lib")
+	git("commit", "-qm", "none")
 	left := func() { os.Remove(filepath.Join(repo, "left.txt")) }
 	look("changed while it ran", r.run(0, "dirty="+ran), true, 0, "uncommitted changes after it ran")
 	left()
@@ -130,19 +149,24 @@ func TestQueueRunsAGreenCheckOnce(t *testing.T) {
 		os.Remove(filepath.Join(repo, "away"))
 	}
 
-	// A board in a folder of the repository.
-	put("sub/.jaira/tests-env", "SUB_DB\n")
-	put("sub/.jaira/tickets/x.md", "x")
-	git("add", ".")
-	git("commit", "-qm", "three")
-	put("sub/.jaira/tickets/x.md", "y")
+	// A folder of the repository has its own list.
 	sub := func(env string) *exec.Cmd {
 		c := with(r.run(0, count), env)
 		c.Dir = filepath.Join(repo, "sub")
 		return c
 	}
-	look("a board below", sub("SUB_DB=a"), true, 0, "")
-	look("a board below again", sub("SUB_DB=a"), false, 0, already)
+	put("sub/.jaira/tests-env", "SUB_DB\n")
+	put("sub/.jaira/tickets/x.md", "x")
+	git("add", ".")
+	git("commit", "-qm", "three")
+	look("a folder without a list", sub("SUB_DB=a"), true, 0, "")
+	look("a folder without a list again", sub("SUB_DB=a"), true, 0, "")
+	once(t, filepath.Join(repo, "sub"))
+	git("add", ".")
+	git("commit", "-qm", "four")
+	put("sub/.jaira/tickets/x.md", "y")
+	look("a list below", sub("SUB_DB=a"), true, 0, "")
+	look("a list below again", sub("SUB_DB=a"), false, 0, already)
 	look("its variable", sub("SUB_DB=b"), true, 0, "")
 	git("checkout", "-q", ".")
 	put("sub/.jaira/tests-env", "export SUB_DB\n")
@@ -156,33 +180,6 @@ func TestQueueRunsAGreenCheckOnce(t *testing.T) {
 	c := r.run(0, count)
 	c.Dir = other
 	look("another worktree", c, false, 0, already)
-
-	// A list counts without a board beside it, and beside the board's own.
-	git("rm", "-rq", "--cached", ".jaira/tickets")
-	put(".git/info/exclude", ".jaira/tickets\n")
-	put(".jaira/tests-env", "SHOP_DB\nSHOP_KEY\n")
-	git("add", ".")
-	git("commit", "-qm", "a list and no tickets")
-	listed := filepath.Join(t.TempDir(), "listed")
-	git("worktree", "add", "-q", "--detach", listed, "HEAD")
-	put(".jaira/tests-env", "SHOP_MAIN\n")
-	at := func(env string) *exec.Cmd { c := with(r.run(0, count), env); c.Dir = listed; return c }
-	look("a list without a board", at("SHOP_KEY=a"), true, 0, "")
-	look("a list without a board again", at("SHOP_KEY=a"), false, 0, already)
-	look("its own variable", at("SHOP_KEY=b"), true, 0, "")
-	look("that of the main checkout", with(at("SHOP_KEY=a"), "SHOP_MAIN=b"), true, 0, "")
-	git("checkout", "-q", ".")
-
-	// One without a board of its own has that of the main checkout.
-	git("rm", "-rq", "--cached", ".jaira")
-	put(".git/info/exclude", ".jaira\n")
-	git("commit", "-qm", "four")
-	bare := filepath.Join(t.TempDir(), "bare")
-	git("worktree", "add", "-q", "--detach", bare, "HEAD")
-	in := func(env string) *exec.Cmd { c := with(r.run(0, count), env); c.Dir = bare; return c }
-	look("the main checkout's board", in("SHOP_DB=a"), true, 0, "")
-	look("the main checkout's board again", in("SHOP_DB=a"), false, 0, already)
-	look("its variable there", in("SHOP_DB=b"), true, 0, "")
 
 	b, err := os.ReadFile(filepath.Join(r.home, "queue", "runs.json"))
 	if err != nil || strings.Contains(string(b), "TestQueueHelperCommand") {
@@ -199,10 +196,13 @@ func TestQueueRunsAGreenCheckOnce(t *testing.T) {
 // Two of the same check at once: the second waits, and then need not run.
 func TestQueueCheckThatWaitedForItselfDoesNotRun(t *testing.T) {
 	r := newQueueRig(t)
-	c := exec.Command("git", "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "--allow-empty", "-m", "one")
-	c.Dir = r.repos[0]
-	if out, err := c.CombinedOutput(); err != nil {
-		t.Fatalf("%v\n%s", err, out)
+	once(t, r.repos[0])
+	for _, args := range [][]string{{"add", "."}, {"-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", "one"}} {
+		c := exec.Command("git", args...)
+		c.Dir = r.repos[0]
+		if out, err := c.CombinedOutput(); err != nil {
+			t.Fatalf("%v\n%s", err, out)
+		}
 	}
 	// So light a kind that two would run side by side.
 	if err := os.MkdirAll(filepath.Join(r.home, "queue"), 0o755); err != nil {
@@ -212,10 +212,10 @@ func TestQueueCheckThatWaitedForItselfDoesNotRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	done := filepath.Join(t.TempDir(), "done")
-	first := byName(r.run(0, "hold="+done))
+	first := r.run(0, "hold="+done)
 	start(t, first)
 	r.until(t, "the first runs", func(s queueState) bool { return len(s.Running) == 1 })
-	second := byName(r.run(0, "exit7")) // would end with 7
+	second := r.run(0, "exit7") // would end with 7
 	var said bytes.Buffer
 	second.Stderr = &said
 	start(t, second)
@@ -234,7 +234,13 @@ func TestCheckStandIsOfOneEnvironment(t *testing.T) {
 		t.Skip("the stand-ins for go and node are shell scripts")
 	}
 	repo, bin := t.TempDir(), t.TempDir()
-	for _, args := range [][]string{{"init", "-q"}, {"-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "--allow-empty", "-m", "one"}} {
+	if err := os.Mkdir(filepath.Join(repo, ".jaira"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repo, ".jaira", "tests-once"), []byte("task test\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"init", "-q"}, {"add", "."}, {"-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", "one"}} {
 		c := exec.Command("git", args...)
 		c.Dir = repo
 		if out, err := c.CombinedOutput(); err != nil {
@@ -255,21 +261,12 @@ func TestCheckStandIsOfOneEnvironment(t *testing.T) {
 	t.Cleanup(func() { g.dir, hostname = was, host })
 	key := func() string {
 		t.Helper()
-		s, why := checkStand([]string{"bash", "checks.sh", "--config=checks.conf"})
+		s, why := checkStand([]string{"task", "test"})
 		if s.key == "" {
 			t.Fatalf("no key: %s", why)
 		}
 		return s.key
 	}
-	put := func(name, text string) {
-		t.Helper()
-		if err := os.WriteFile(filepath.Join(repo, name), []byte(text), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	put(".git/info/exclude", "checks.*\n") // what git ignores is in no commit
-	put("checks.sh", "one")
-	put("checks.conf", "y")
 	for _, tool := range []string{"go", "node"} {
 		is(tool, "broken; exit 1")
 		if s, why := checkStand([]string{"task", "test"}); s.key != "" || !strings.Contains(why, tool+" does not say its version") {
@@ -281,8 +278,6 @@ func TestCheckStandIsOfOneEnvironment(t *testing.T) {
 	for what, set := range map[string][2]func(){
 		"machine": {func() { hostname = func() (string, error) { return "elsewhere", nil } }, func() { hostname = host }},
 		"go":      {func() { is("go", "go1.27.0") }, func() { is("go", "go1.26.1") }},
-		"script":  {func() { put("checks.sh", "two") }, func() { put("checks.sh", "one") }},
-		"config":  {func() { put("checks.conf", "x") }, func() { put("checks.conf", "y") }},
 		"node":    {func() { is("node", "v26.0.0") }, func() { is("node", "v24.1.0") }},
 	} {
 		set[0]()
@@ -292,95 +287,6 @@ func TestCheckStandIsOfOneEnvironment(t *testing.T) {
 		set[1]()
 		if key() != first {
 			t.Errorf("%s: not the same check again", what)
-		}
-	}
-}
-
-// Only a plain command is kept, whose arguments stay in the tree or name a file.
-func TestArgFilesStayInTheTree(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("the paths are those of a POSIX system")
-	}
-	real := func(dir string) string {
-		d, err := filepath.EvalSymlinks(dir)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return d
-	}
-	top, away := real(t.TempDir()), real(t.TempDir())
-	for _, d := range []string{filepath.Join(top, ".git"), filepath.Join(top, "sub"), filepath.Join(top, "nested", ".git")} {
-		if err := os.MkdirAll(d, 0o755); err != nil {
-			t.Fatal(err)
-		}
-	}
-	script := filepath.Join(away, "x.sh")
-	if err := os.Symlink(away, filepath.Join(top, "link")); err != nil {
-		t.Fatal(err)
-	}
-	for _, args := range [][]string{
-		{"bash", "-c", "true"},
-		{"bash", "-ec", "./check.sh"},
-		{"x", "cd sub && cd ../../other && sh check.sh"},
-		{"x", "cd;sh"},
-		{"x", "$WT/check.sh"},
-		{"x", "`cat where`"},
-		{"x", "require('/x')"},
-		{"sh", "/dev/zero"},
-		{"sh", "args.sh", "@" + away + "/check.sh"},
-		{"sh", "link/*.sh"},
-		{"sh", "link"},
-		{"sh", "nested"},
-		{"sh", "sub/../../x/check.sh"},
-		{"sh", away + "/*.sh"},
-		{"env", "-C", away, "sh", "check.sh"},
-		{"env", "PYTHONPATH=lib:" + away, "x"},
-		{"make", "-C" + away},
-		{"make", "-C../other"},
-		{"npm", "--prefix=" + away, "test"},
-		{"x", "~/check.sh"},
-		{"go", "test", "../..."},
-		{"go", "test", ".."},
-		{"make", "-sC" + away, "test"},
-		{"make", "-sC../other", "test"},
-		{"make", "-sCnested", "test"},
-		{"env", "MAKEFLAGS=-C" + away, "make"},
-		{"node", "--import", "file://" + away + "/t.mjs", "ok.mjs"},
-		{"sh", script},
-		{script},
-		{"../other/run"},
-		{"nested/run"},
-		{"sh", "nested/t.sh"},
-		{"task", "-t", script},
-		{"x", "--config=" + script},
-		{"x", "OUT=/dev/null:" + away},
-	} {
-		if files, why := argFiles(top, top, args); why == "" {
-			t.Errorf("%q is kept: %s", args, files)
-		}
-	}
-	for _, args := range [][]string{
-		{"go", "test", "-race", "-p", "2", "-run", "^(TestA|TestB.*)$", "./...", "./sub/..."},
-		{"go", "-C", "sub", "test", "example.com/shop/...", "-coverprofile=cover.out"},
-		{"task", "test:all", "URL=http://localhost:3000/x", "OUT=/dev/null"},
-		{"npx", "playwright", "test", "sub/a.spec.ts"},
-	} {
-		if _, why := argFiles(top, top, args); why != "" {
-			t.Errorf("%q is not kept: %s", args, why)
-		}
-	}
-	// One in the tree that git may ignore counts with its content.
-	for _, args := range [][]string{{"sh", "x.sh"}, {"./x.sh"}, {"x", "--with=x.sh"}, {"x", "-fx.sh"}} {
-		was := ""
-		for _, text := range []string{"exit 0", "exit 1"} {
-			if err := os.WriteFile(filepath.Join(top, "x.sh"), []byte(text), 0o644); err != nil {
-				t.Fatal(err)
-			}
-			files, why := argFiles(top, top, args)
-			if files == was || why != "" {
-				t.Errorf("%q with %q: %s, %s", args, text, files, why)
-			}
-			was = files
 		}
 	}
 }

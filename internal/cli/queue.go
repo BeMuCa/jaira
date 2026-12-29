@@ -191,21 +191,20 @@ measured above that a quarter more than it took; one that goes over is ended as
 a whole. Either end is exit code 137 and a line that says which. --memory sets another limit. The limit
 needs Linux with systemd; 'jaira queue' says when there is none.
 
-A check runs once per commit: how a run of kind suite or browser ended is kept,
-and when the same command in the same folder was green on this commit, jaira says
-so on stderr, ends with 0 and does not start it. --again starts it all the same.
-A red one always runs again, and one that is running already is waited for. The
-result counts for every worktree of the repository, on this machine, with the
-same version of Go and Node and the same values of CI, TZ, LANG, LC_ALL, the
-usual GO* and NODE_* variables and those .jaira/tests-env names, one per line.
-It is not kept with uncommitted changes (ticket files aside), or when the command
-is given input on stdin. And only a plain command is kept: a line for a shell
-(bash -c), a variable, or an argument that names anything outside the working
-tree, a folder, a script or a configuration, makes it run every time. Run it from
-the folder it tests, and put a longer line into a script. A file in the tree that
-the command names counts with its content, so one that names a report it writes
-runs again; other files git ignores, and what the command reads outside, are not
-looked at. Runs of any other kind, and small ones, always start.
+A check runs once per commit when the project says so: list its command word for
+word in .jaira/tests-once, one per line (# comments), and commit that file.
+Listing one says that it tests the files of this commit and nothing else. How
+such a run of kind suite or browser ended is kept, and when it was green on this
+commit, jaira says so on stderr, ends with 0 and does not start it. --again
+starts it all the same. A red one always runs again, and one that is running
+already is waited for. The command has to run in the folder that holds .jaira,
+and words are what blanks separate: put a line for a shell into a script.
+The result counts for every worktree of the repository, on this machine, with
+the same version of Go and Node and the same values of CI, TZ, LANG, LC_ALL, the
+usual GO* and NODE_* variables and those .jaira/tests-env names, one per line. It
+is not kept with uncommitted changes (ticket files aside), in a repository with
+submodules, or when the command is given input on stdin. Every other command, of
+any kind, always starts, and nothing about it is kept.
 
 Everything after the command belongs to it, flags included. It is started
 directly, without a shell. The ticket shown in 'jaira queue' is the one the
@@ -225,7 +224,7 @@ command, 126 it cannot be started, 125 the queue itself failed.`,
 	}
 	cmd.Flags().StringVar(&forTicket, "ticket", "", "the ticket this is for (default: the one the branch names)")
 	cmd.Flags().StringVar(&kind, "as", "", "the kind of a heavy run: suite, video, build, ... (default: a small run)")
-	cmd.Flags().BoolVar(&again, "again", false, "run a suite or browser check although it was green on this commit")
+	cmd.Flags().BoolVar(&again, "again", false, "run a command of .jaira/tests-once although it was green on this commit")
 	cmd.Flags().IntVar(&memory, "memory", 0, "the most memory it may take, in MB (default: half of the machine's)")
 	cmd.Flags().SetInterspersed(false)
 	return cmd
@@ -410,8 +409,6 @@ func notGreen(slot *queue.Slot, on stand, args []string) string {
 		return "Linux ended a part of it for lack of memory"
 	case why != "":
 		return why + " after it ran"
-	case after.commit == on.commit && after.files != on.files:
-		return "a file named on the command line changed while it ran"
 	case after != on:
 		return "the commit or the environment changed while it ran"
 	}
