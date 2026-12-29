@@ -1,7 +1,7 @@
 ---
 id: 01MB0MK6K7FS529RGHABDF2AND
 title: "Ein frischer Klon zeigt alle Tickets oder sagt, dass welche fehlen"
-status: in-progress
+status: optimize
 ready: true
 creator: Sascha
 goal: "Wer klont und jaira startet, sieht dasselbe Board wie alle anderen."
@@ -17,8 +17,9 @@ blocked-by: []
 related: []
 commits:
   - d315c2a1243c557087bf27c4a512d4eb704820e7
+  - 17153a8ba5afd3a3f6ffc62bfc2864d1ab7089c1
 created-at: 2026-12-29T10:12:36Z
-updated-at: 2026-12-29T14:01:03Z
+updated-at: 2026-12-29T14:02:35Z
 updated-by: Sascha
 assignee: Sascha
 assigned-by: Sascha
@@ -28,7 +29,7 @@ outcome-what: "The first command in a clone that has never fetched refs/jaira/* 
 outcome-why: "a clone does not bring refs/jaira/*, so list and next showed 31 of 329 tickets without a word"
 outcome-resolves: "all five items: fresh-clone test, one stderr line, same 15 git processes and no network afterwards, board and launcher, release note"
 executed-by: opus-5-6 medium
-review-summary: "core/gitref/gitref.go run: WaitDelay applies to every git, so one that worked but left a child holding its output (ssh ControlPersist, gc) becomes an error after 2 s - set Cancel and WaitDelay only with Limit, and take ErrWaitDelay as success; core/refsync/first.go: errors.Join is cut apart again by TrimPrefix in internal/cli/fetch.go - return the fetch's own error; internal/cli/fetch.go: a made-up FetchTask to read the switch - a refsync.FetchDisabled like snapshot.Disabled"
+review-summary: "none"
 round: 2
 back-from: critique
 back-by: lane
@@ -69,3 +70,5 @@ back-count: 1
 - **2026-12-29 14:00 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-29 14:00 · Sascha** — critique: core/gitref/gitref.go run: WaitDelay applies to every git, so one that worked but left a child holding its output (ssh ControlPersist, gc) becomes an error after 2 s - set Cancel and WaitDelay only with Limit, and take ErrWaitDelay as success; core/refsync/first.go: errors.Join is cut apart again by TrimPrefix in internal/cli/fetch.go - return the fetch's own error; internal/cli/fetch.go: a made-up FetchTask to read the switch - a refsync.FetchDisabled like snapshot.Disabled
 - **2026-12-29 14:01 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-29 14:02 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-29 14:02 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)

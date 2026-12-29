@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/BeMuCa/jaira/core/ticket"
 )
 
 // A clone does not bring refs/jaira/*, and most tickets live only there. Until
@@ -40,7 +42,7 @@ func (y *Syncer) fetchMark() string {
 // readFetchMark is what the mark says about the remote this board uses now, ""
 // when it says nothing: refs of one remote are not those of another.
 func (y *Syncer) readFetchMark() string {
-	b, err := os.ReadFile(y.fetchMark())
+	b, err := ticket.ReadAtomic(y.fetchMark())
 	if err != nil {
 		return ""
 	}
@@ -59,22 +61,7 @@ func (y *Syncer) writeFetchMark(state string) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	// Renamed into place: a reader beside this one never sees half of it.
-	f, err := os.CreateTemp(filepath.Dir(path), "first-fetch-*")
-	if err != nil {
-		return err
-	}
-	_, err = f.WriteString(state + "\t" + y.Repo.RemoteName() + "\n")
-	if cerr := f.Close(); err == nil {
-		err = cerr
-	}
-	if err == nil {
-		err = os.Rename(f.Name(), path)
-	}
-	if err != nil {
-		os.Remove(f.Name())
-	}
-	return err
+	return ticket.WriteAtomic(path, []byte(state+"\t"+y.Repo.RemoteName()+"\n"))
 }
 
 // markFetched runs after every fetch that worked.
