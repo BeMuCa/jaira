@@ -71,6 +71,16 @@ type Entry struct {
 // Heavy says that e stands in line instead of passing it by.
 func (e Entry) Heavy() bool { return e.Kind != "" || e.Mistaken }
 
+// suspended says that Ctrl-Z or its like has stopped e. 'queue run' may be
+// stopped alone: while its command works on, e counts as it did.
+func (e Entry) suspended() bool {
+	if state(e.PID) != "T" {
+		return false
+	}
+	// Not started yet, stopped too, ended, or ended and forgotten.
+	return e.Started == nil || e.CommandPID == 0 || slices.Contains([]string{"T", "Z", ""}, state(e.CommandPID))
+}
+
 // key recognises the command of e again without keeping it: it may carry a
 // password.
 func (e Entry) key() string {
@@ -266,7 +276,7 @@ func admit(m Machine, line []Entry, me int, waited time.Duration) (why string, b
 		if h := heldFor(m, line, me); h >= 0 {
 			return line[h].name() + " has waited long and goes first", true
 		}
-		// Not for ever: that one may be frozen, which suspended does not see.
+		// Not for ever: that one may be frozen, which state does not see.
 		if earlier >= 0 && waited < patience {
 			return "its turn comes after " + line[earlier].name(), false
 		}
@@ -625,8 +635,7 @@ func live(dir, own string) ([]located, error) {
 		if b, err := os.ReadFile(p); err == nil {
 			_ = json.Unmarshal(b, &l.Entry)
 		}
-		// 'queue run' may be stopped alone, and its command works on.
-		l.away = p != own && suspended(l.PID) && (l.Started == nil || suspended(l.CommandPID))
+		l.away = p != own && l.suspended()
 		if l.away && l.Started == nil {
 			l.Why = "it is suspended, and the others go past it"
 		}

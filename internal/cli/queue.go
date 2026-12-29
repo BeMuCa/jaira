@@ -175,7 +175,7 @@ cache perhaps, takes only a quarter off that. What a run took on a machine that
 was full most of the time never makes the plan smaller. It starts when that fits
 beside what runs already, other programs included; heavy runs start in the order
 they came, at low priority.
-One that is suspended with Ctrl-Z, waiting or with its command, holds nobody up: the
+One that is suspended with Ctrl-Z holds nobody up, unless its command works on: the
 others go past it, and its place is still its own when it goes on.
 
 Without --as a run is small: one always goes beside the heavy ones at once, more
@@ -525,7 +525,7 @@ func printMemory(w io.Writer, memory queue.Memory) {
 func loadText(l queue.Load) string {
 	s := fmt.Sprintf("%.1f cores, %d MB", l.Cores, l.MemMB)
 	if l.Assumed {
-		s = fmt.Sprintf("%.1f cores, %d MB (assumed)", l.Cores, l.MemMB)
+		s = fmt.Sprintf("%.1f cores, %d MB (partly assumed)", l.Cores, l.MemMB)
 	}
 	if l.Seconds > 0 {
 		s += ", " + (time.Duration(l.Seconds) * time.Second).String()

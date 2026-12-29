@@ -48,10 +48,13 @@ func stat(pid int) []string {
 	return strings.Fields(string(b[bytes.LastIndexByte(b, ')')+1:]))
 }
 
-// suspended says that a process was stopped with Ctrl-Z or its like.
-func suspended(pid int) bool {
-	f := stat(pid)
-	return len(f) > 0 && f[0] == "T"
+// state is the letter ps has for what a process does: T suspended, Z ended and
+// not waited for yet; "" when there is none.
+func state(pid int) string {
+	if f := stat(pid); len(f) > 0 {
+		return f[0]
+	}
+	return ""
 }
 
 func busyCores() (float64, bool) { return 0, false }

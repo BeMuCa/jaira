@@ -62,9 +62,16 @@ func TestQueueGoesPastASuspendedRun(t *testing.T) {
 	if code := after.ProcessState.ExitCode(); code != 7 {
 		t.Errorf("beside a suspended one that runs: exit %d, want 7", code)
 	}
-	_ = syscall.Kill(-s.Running[0].CommandPID, syscall.SIGCONT)
-	_ = asleep.Process.Signal(syscall.SIGCONT)
+	// Its command goes on and ends, and nobody is there to notice.
 	_ = os.WriteFile(go2, nil, 0o644)
+	_ = syscall.Kill(-s.Running[0].CommandPID, syscall.SIGCONT)
+	after = r.run(1, "exit7")
+	start(t, after)
+	_ = after.Wait()
+	if code := after.ProcessState.ExitCode(); code != 7 {
+		t.Errorf("beside a suspended one whose command has ended: exit %d, want 7", code)
+	}
+	_ = asleep.Process.Signal(syscall.SIGCONT)
 	if err := asleep.Wait(); err != nil {
 		t.Error(err)
 	}

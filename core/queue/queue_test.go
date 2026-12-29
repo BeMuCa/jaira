@@ -370,6 +370,19 @@ func TestLearn(t *testing.T) {
 	if e := plan(Entry{Kind: "cached"}); e.Expect != load(2, 900, 77) {
 		t.Errorf("the first real one after a cached one is learned as %+v", e.Expect)
 	}
+	k.learn(plan(Entry{Kind: "burst"}), load(7, 40, 3), box, true, false)
+	if e := plan(Entry{Kind: "burst"}); !e.Expect.Assumed {
+		t.Errorf("a brief first run with many cores passes for a measurement: %+v", e.Expect)
+	}
+	k.learn(plan(Entry{Kind: "burst"}), load(2, 900, 150), box, true, false)
+	if e := plan(Entry{Kind: "burst"}); e.Expect.Cores != 2 || e.Expect.MemMB != 900 {
+		t.Errorf("the first real one after a brief one is learned as %+v", e.Expect)
+	}
+	k.learn(plan(Entry{Kind: "shared"}), load(1, 9000, 150), box, true, true)
+	k.learn(plan(Entry{Kind: "shared"}), load(2, 900, 150), box, true, false)
+	if e := plan(Entry{Kind: "shared"}); e.Expect.Cores != 2 || e.Expect.MemMB < 6000 {
+		t.Errorf("memory measured on a full machine is gone after one lighter run: %+v", e.Expect)
+	}
 	for range 20 {
 		k.learn(plan(Entry{Kind: "short"}), load(0.1, 40, 3), box, true, false)
 	}

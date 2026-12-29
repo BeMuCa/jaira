@@ -21,24 +21,24 @@ related: []
 follows: 01MAZ9FD31GA2AXXG7MGZZAX2Y
 commits: []
 created-at: 2026-12-29T06:56:34Z
-updated-at: 2026-12-29T19:10:11Z
+updated-at: 2026-12-29T19:30:29Z
 updated-by: Sascha
 assignee: Sascha
 assigned-by: Sascha
 claimed-by: NVV6MG-2703321
 claimed-at: 2026-12-29T18:34:13Z
-outcome-what: "The queue says when --memory sets no limit, cleans foreign names before printing, reads the cause of a kill from the kernel's count of limit kills, gives 125 when systemd-run fails, goes past suspended runs, and does not plan from a first run of five seconds. The cockpit writes its 'told' marks by version, so one session tells."
+outcome-what: "The queue says when --memory sets no limit, cleans foreign names before printing, reads the cause of a kill from the kernel's count of limit kills, gives 125 when systemd-run fails, goes past a run suspended with Ctrl-Z, and keeps most of the start plan after a first run of five seconds. The cockpit writes its 'told' marks by version, so one session tells."
 outcome-why: "The queue and the line about ended workers said wrong things or kept silent: no limit without a word, 'own limit' on a full machine, two wake-ups, a line blocked by Ctrl-Z."
-outcome-resolves: "All seven items, each with its test as proof; --again in nested runs is said in the help, the short-peak edge of queue.go stays as it was."
+outcome-resolves: "All seven items, each with its test as proof; what stays is in the notes: small runs may lose their order after ten minutes, a short peak on a full machine is learned a little too light."
 executed-by: opus-5-6 medium
 review-summary: none
 review-gaps: "removed while writing: MemoryPeak/memory.peak judgement, the /proc cgroup parsing in spent, the ten-minute exception for small runs behind a suspended one; markOnce has the versioned write of commit() in register.tsx, left apart because commit retries and works on the list"
 test-verdict: "pass: core/queue, core/shipped, core/role, core/release, core/mod, wintrap and all TestQueue* green, vet for darwin and windows; cockpit: 937 of 942 of board.test.ts green in four parts, the 5 others hit the 5 s limit while the machine was full and pass alone, as fast as on the old code; DoD 1-7 verified; tried by hand: Ctrl-Z in a terminal, two runs over the limit at once, files at the limit, no systemd. whole suite: not run yet"
-hunt-verdict: "fail: a first run of five seconds or less lowers the memory plan of its kind to next to nothing"
-round: 2
+hunt-verdict: "fail: a suspended run whose command has ended still holds the heavy runs"
+round: 3
 back-from: testing
 back-by: lane
-back-count: 1
+back-count: 2
 ---
 
 # Speicherschutz: vier Raender aus dem Review von ZZAX2Y
@@ -58,7 +58,7 @@ back-count: 1
 - [x] core/release/notes/<ID>.md und core/shipped/shipped.sha256 stimmen
   proof: core/release/notes/TS5QW2.md; scripts/shipped-history.sh --check
 - [x] Ein angehaltener Lauf (Ctrl-Z) in der Schlange haelt niemanden ohne Ende auf; Test
-  proof: core/queue/queue.go admit (away); internal/cli/queue_unix_test.go TestQueueGoesPastASuspendedRun; TestAdmit
+  proof: core/queue/queue.go live and admit (away); internal/cli/queue_unix_test.go TestQueueGoesPastASuspendedRun (waiting, and running with its command stopped); TestAdmit
 
 ## Options
 
@@ -92,3 +92,12 @@ back-count: 1
 - **2026-12-29 19:07 · Sascha** — hunt report: 5 findings, 4 of them change (1 blocker), all as notes on TS5QW2 | read whole: core/queue without tests except limit_linux_test.go and memory_linux_test.go, internal/cli/queue.go, internal/cli/queue_unix_test.go; read in part: register.tsx (mark/markOnce, wakeForStalled, wakeForDied, wakeForQuestions, commit) and its new tests, queue_test.go of both packages, shipped.sha256 not read | not checked: macOS and Windows code only read, not run; what the real Claude Code store answers for a missing key with isVersioned (markOnce falls back to an unguarded write if that is undefined); the plugin and Go test suites were not run. Seen before the hunt, from the session's git status: the commit subject of 82a05bcd2, and in a diff --stat the ticket's file name
 - **2026-12-29 19:07 · Sascha** — bughunt: done at d8aa012c3 - first hunt, 5 findings (4 change, 1 of them blockers, 1 pre-existing); concurrency, error paths, input, permissions checked; files: core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/tests/board.test.ts core/queue/learn.go core/queue/limit_linux.go core/queue/limit_linux_test.go core/queue/limit_other.go core/queue/load_darwin.go core/queue/load_linux.go core/queue/load_other.go core/queue/load_windows.go core/queue/memory_linux.go core/queue/queue.go core/queue/queue_test.go core/queue/run_unix.go core/release/notes/TS5QW2.md core/shipped/shipped.sha256 internal/cli/queue.go internal/cli/queue_unix_test.go
 - **2026-12-29 19:10 · Sascha** — answers to the hunt: memory plan after a brief first run fixed; a running suspended run is passed only when its command is stopped too (new command_pid in the entry); a failed start keeps its own code; the ten-minute bound for small runs is back, because a frozen process does not show as suspended - so the YA7DJ0 edge 'small runs that all waited ten minutes lose their order' stays as it was. What the store answers for a missing key could not be read out of Claude Code; the write that decides (told: false -> true) is always on a key that exists, so it is guarded either way. waiting: go tests since 19:10
+- **2026-12-29 19:19 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-29 19:19 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-29 19:19 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-29 19:20 · Sascha** — waiting: bug hunt of the correction, tests of it since 19:20
+- **2026-12-29 19:29 · Sascha** — bughunt: change: blocker: core/queue/queue.go:629 - class: 'queue run' is suspended while its command is not there to be suspended, because it has ended (a zombie, state Z, that the stopped parent cannot reap) or was not started yet (Started set, command_pid 0, while the memory limit is set up); suspended(CommandPID) is false for both, so the entry counts with its whole plan although nothing works, and no heavy run starts until somebody wakes it (patience does not help while heavies > 0); its twin check waits as well. Example: at a terminal 'jaira queue run --as suite timeout 60 sleep 5', Ctrl-Z after 2 s: timeout has its own group and ends by itself, then the next --as suite waits on a free machine ('needs 6.0 cores, 2.0 of 8 are free', 0.0 busy). Same with stdin not a terminal. Before 17097cca3 the line asked only suspended(PID) and went past it. ran: that command under script(1), and 'queue run --as suite sleep 4 </dev/null' + kill -STOP: the second run ends in timeout 20 with exit 124, ps shows ZN <defunct>; after kill -CONT the next one starts. The command_pid 0 half: read
+- **2026-12-29 19:29 · Sascha** — bughunt: change: core/queue/learn.go:150-152 - class: one flag, Assumed, stands for two numbers, but cores and memory are measured at different times, so one of them is treated wrongly. (a) memory was measured, cores not: a first run on a full machine that took 9000 MB, then a clear one of 900 MB, and the plan falls to 900 MB at once instead of by a quarter (the new l.MemMB = took.MemMB in line 152); loadText also calls that measured memory (assumed). (b) cores came from a brief run, memory not: a first run of 3 s with 7 of 8 cores and 40 MB gives 7 cores, 3010 MB, Assumed false, so it is shown without (assumed), and the first real run (2 cores, 900 MB) lowers it only to 5.8 cores, 2482 MB, against the release note. ran: scratch test through go test -overlay calling learn with these loads
+- **2026-12-29 19:29 · Sascha** — bughunt: pre-existing: core/queue/queue.go:639 (registry), lock_unix.go:20 - class: registry.lock is taken with a blocking flock without a time limit, so a process suspended in the moment it holds the lock stops everybody: every waiting run, every running one at its next report, and 'jaira queue' itself. Example: a waiting run looks every 500 ms and is stopped with SIGSTOP inside try(). Rare: hit at try 729 of stopping one waiting run at random moments. blame: 805f91567 (before the ticket). ran: loop of kill -STOP, flock -w 1 registry.lock, kill -CONT; at the hit 'timeout 5 jaira queue' exits 124
+- **2026-12-29 19:29 · Sascha** — hunt report: 3 findings, 2 of them change (1 blocker), 1 pre-existing, all as notes on TS5QW2 | whole: core/queue (queue.go, learn.go, load.go, load_linux.go, limit_linux.go, run_unix.go, run_windows.go), internal/cli/queue.go, queue_test.go; the rest of the listed files as the diff since d8aa012c3 or not at all where unchanged | not checked: macOS and Windows were not run, only read; the state command_pid 0 was not made to happen; the full test suite was not run
+- **2026-12-29 19:29 · Sascha** — bughunt: done at 17097cca3 - fix check, 3 findings (2 change, 1 of them blockers, 1 pre-existing); concurrency, error paths, input, permissions checked; files: core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/tests/board.test.ts core/queue/learn.go core/queue/limit_linux.go core/queue/limit_linux_test.go core/queue/limit_other.go core/queue/load.go core/queue/load_darwin.go core/queue/load_linux.go core/queue/load_other.go core/queue/load_windows.go core/queue/memory_linux.go core/queue/queue.go core/queue/queue_test.go core/queue/run_unix.go core/release/notes/TS5QW2.md core/shipped/shipped.sha256 internal/cli/queue.go internal/cli/queue_test.go internal/cli/queue_unix_test.go
