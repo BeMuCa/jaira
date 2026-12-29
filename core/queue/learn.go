@@ -2,6 +2,7 @@ package queue
 
 import (
 	"encoding/json"
+	"os"
 	"path/filepath"
 	"time"
 
@@ -10,7 +11,11 @@ import (
 
 // known is loads.json: what the runs on this machine have taken so far.
 type known struct {
-	Kinds map[string]Load `json:"kinds"`
+	// Kinds is from when a kind was one thing for all repositories. It is only
+	// read, for a repository that has not measured the kind itself.
+	Kinds map[string]Load `json:"kinds,omitempty"`
+	// Repos is what each kind took in each repository, by the path of it.
+	Repos map[string]map[string]Load `json:"repos"`
 	// Commands are those started as small that were not, by Entry.key.
 	Commands map[string]mistaken `json:"commands"`
 }
@@ -44,6 +49,9 @@ func readKnown(dir string) (k known) {
 	if k.Kinds == nil {
 		k.Kinds = map[string]Load{}
 	}
+	if k.Repos == nil {
+		k.Repos = map[string]map[string]Load{}
+	}
 	if k.Commands == nil {
 		k.Commands = map[string]mistaken{}
 	}
@@ -51,6 +59,11 @@ func readKnown(dir string) (k known) {
 }
 
 func (k known) write(dir string) error {
+	for repo := range k.Repos {
+		if _, err := os.Stat(repo); repo != "" && os.IsNotExist(err) {
+			delete(k.Repos, repo) // or every clone in a temporary folder stays
+		}
+	}
 	b, err := json.MarshalIndent(k, "", "  ")
 	if err != nil {
 		return err
@@ -58,12 +71,36 @@ func (k known) write(dir string) error {
 	return ticket.WriteAtomicPrivate(filepath.Join(dir, "loads.json"), append(b, '\n'))
 }
 
+// kinds is the most each kind took in any repository.
+func (k known) kinds() map[string]Load {
+	most := map[string]Load{}
+	for _, kinds := range k.Repos {
+		for kind, l := range kinds {
+			if was, ok := most[kind]; !ok || l.Cores > was.Cores {
+				most[kind] = l
+			}
+		}
+	}
+	for kind, l := range k.Kinds {
+		if _, ok := most[kind]; !ok {
+			most[kind] = l
+		}
+	}
+	return most
+}
+
 // expect fills in what e is going to take.
 func (k known) expect(e *Entry, m Machine) {
 	if e.Kind != "" {
-		e.Expect, e.Measured = k.Kinds[e.Kind]
-		if !e.Measured {
+		e.Expect, e.Measured = k.Repos[e.Repo][e.Kind]
+		if e.Measured {
+			return
+		}
+		if e.Expect, e.Measured = k.Kinds[e.Kind]; !e.Measured {
 			e.Expect = start(m)
+		} else if least := start(m).Cores; e.Expect.Cores < least {
+			// The small runs of another repository may have lowered it.
+			e.Expect.Cores, e.Expect.Assumed = least, true
 		}
 		return
 	}
@@ -82,8 +119,8 @@ func crowded(m Machine, used Load) bool {
 
 // learn takes in what e took. More counts at once, less only by a quarter. A
 // run that failed or was stopped may have ended early, so it can only show
-// more, and so can the cores of one on a crowded machine: planned with the
-// little they were given, ever more of a kind would start side by side.
+// more, and so can one on a crowded machine: planned with the little they were
+// given, ever more of a kind would start side by side.
 func (k known) learn(e Entry, took Load, m Machine, clean, crowded bool) {
 	if e.Kind != "" && !e.Measured && !clean {
 		return // the start value is no measurement
@@ -107,7 +144,7 @@ func (k known) learn(e Entry, took Load, m Machine, clean, crowded bool) {
 	if !e.Measured {
 		l.MemMB = took.MemMB
 	}
-	l.MemMB = int(towards(float64(l.MemMB), float64(took.MemMB), clean))
+	l.MemMB = int(towards(float64(l.MemMB), float64(took.MemMB), whole))
 	if clean {
 		l.Seconds = took.Seconds
 		if e.Measured && e.Expect.Seconds > 0 {
@@ -115,7 +152,10 @@ func (k known) learn(e Entry, took Load, m Machine, clean, crowded bool) {
 		}
 	}
 	if e.Kind != "" {
-		k.Kinds[e.Kind] = l
+		if k.Repos[e.Repo] == nil {
+			k.Repos[e.Repo] = map[string]Load{}
+		}
+		k.Repos[e.Repo][e.Kind] = l
 		return
 	}
 	if !e.Mistaken {

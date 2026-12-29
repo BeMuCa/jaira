@@ -39,6 +39,14 @@ func TestAdmit(t *testing.T) {
 	outer.Used, inner.Used = load(3, 1000, 9), load(3, 1000, 9)
 	twin, twinRuns, other := run("suite", 1, 100, false), run("suite", 1, 100, true), run("suite", 1, 100, true)
 	twin.Check, twinRuns.Check, other.Check = "a", "a", "b"
+	// A small one that has run for three minutes and took that much.
+	old := func(cores float64) Entry {
+		e, began := run("", cores, 300, true), time.Now().Add(-3*time.Minute)
+		e.Started, e.Measured, e.Used = &began, true, load(0.1, 300, 180) // idle just now
+		return e
+	}
+	quiet, waits, comes := run("", 1, 512, true), run("", 1, 512, false), run("", 1, 512, false)
+	quiet.Used, waits.Why = load(0.1, 50, 4), "all 8 cores are taken"
 	littles := make([]Entry, 8)
 	for i := range littles {
 		littles[i] = run("", 1, 512, true)
@@ -49,35 +57,44 @@ func TestAdmit(t *testing.T) {
 		waited time.Duration
 		why    string // "" starts
 	}{
-		"a heavy one alone":                        {box, []Entry{waitingVideo}, 0, ""},
-		"two videos are too much together":         {box, []Entry{video, waitingVideo}, 0, "cores"},
-		"and stay so however long it takes":        {box, []Entry{video, waitingVideo}, time.Hour, "cores"},
-		"a suite fits beside a video":              {box, []Entry{video, suite}, 0, ""},
-		"nobody overtakes an earlier heavy one":    {box, []Entry{video, waitingVideo, suite}, time.Hour, "its turn comes after video of AB12CD"},
-		"a small one goes past them all":           {box, []Entry{video, waitingVideo, little}, 0, ""},
-		"what a run uses is not counted twice":     {on(5, 12000), []Entry{used, suite}, 0, ""},
-		"a heavy one's cores do not stop a small":  {on(8, 12000), []Entry{func() Entry { e := used; e.Used.Cores = 8; return e }(), little}, 0, ""},
-		"programs outside the queue count":         {on(5, 15000), []Entry{waitingVideo}, 0, "cores"},
-		"but not for ever":                         {on(8, 15000), []Entry{waitingVideo}, patience, ""},
-		"memory taken outside counts":              {on(0, 3000), []Entry{waitingVideo}, 0, "memory"},
-		"memory a run will still take counts":      {on(0, 5500), []Entry{run("build", 1, 3000, true), suite}, 0, "memory"},
-		"a small one waits on a full machine":      {on(8, 15000), []Entry{little}, 0, "all 8 cores"},
-		"a small one waits for memory":             {on(0, 2400), []Entry{little}, 0, "needs 512 MB"},
-		"but not for ever either":                  {on(8, 2400), []Entry{little}, patienceSmall, ""},
-		"under the floor a small one never starts": {on(0, 1999), []Entry{little}, time.Hour, "below 2000 MB nothing starts"},
-		"nor does a heavy one":                     {on(0, 1999), []Entry{waitingVideo}, time.Hour, "below 2000 MB nothing starts"},
-		"nor one that takes next to nothing":       {on(0, 1999), []Entry{run("", 0, 0, false)}, time.Hour, "below 2000 MB nothing starts"},
-		"many small ones at once fill it":          {box, append(littles, little), 0, "all 8 cores"},
-		"more than the machine has still starts":   {box, []Entry{run("suite", 40, 99999, false)}, 0, ""},
-		"a run inside another is counted once":     {on(3, 12000), []Entry{outer, inner, run("suite", 5, 2000, false)}, 0, ""},
-		"and hides no load from outside":           {on(6, 12000), []Entry{outer, inner, run("suite", 3, 2000, false)}, 0, "cores"},
-		"one just started is not from outside":     {on(5, 12000), []Entry{video, little}, 0, ""},
-		"a machine that tells nothing":             {Machine{Cores: 8}, []Entry{video, waitingVideo}, 0, "cores"},
-		"the same check waits for its result":      {box, []Entry{twinRuns, twin}, time.Hour, "the same check runs already"},
-		"nobody waits for one that waits for it":   {box, []Entry{twinRuns, twin, suite}, 0, ""},
-		"another check does not":                   {box, []Entry{other, twin}, 0, ""},
-		"nor two that are no checks":               {box, []Entry{run("suite", 1, 100, true), run("suite", 1, 100, false)}, 0, ""},
-		"nothing known, nothing running":           {Machine{Cores: 1}, []Entry{run("suite", 0.75, 0, false)}, 0, ""},
+		"a heavy one alone":                                   {box, []Entry{waitingVideo}, 0, ""},
+		"two videos are too much together":                    {box, []Entry{video, waitingVideo}, 0, "cores"},
+		"and stay so however long it takes":                   {box, []Entry{video, waitingVideo}, time.Hour, "cores"},
+		"a suite fits beside a video":                         {box, []Entry{video, suite}, 0, ""},
+		"nobody overtakes an earlier heavy one":               {box, []Entry{video, waitingVideo, suite}, time.Hour, "its turn comes after video of AB12CD"},
+		"a small one goes past them all":                      {box, []Entry{video, waitingVideo, little}, 0, ""},
+		"what a run uses is not counted twice":                {on(5, 12000), []Entry{used, suite}, 0, ""},
+		"a heavy one's cores do not stop a small":             {on(8, 12000), []Entry{func() Entry { e := used; e.Used.Cores = 8; return e }(), little}, 0, ""},
+		"programs outside the queue count":                    {on(5, 15000), []Entry{waitingVideo}, 0, "cores"},
+		"but not for ever":                                    {on(8, 15000), []Entry{waitingVideo}, patience, ""},
+		"memory taken outside counts":                         {on(0, 3000), []Entry{waitingVideo}, 0, "memory"},
+		"memory a run will still take counts":                 {on(0, 5500), []Entry{run("build", 1, 3000, true), suite}, 0, "memory"},
+		"a small one waits on a full machine":                 {on(8, 15000), []Entry{little}, 0, "all 8 cores"},
+		"a small one waits for memory":                        {on(0, 2400), []Entry{little}, 0, "needs 512 MB"},
+		"but not for ever either":                             {on(8, 2400), []Entry{little}, patienceSmall, ""},
+		"under the floor a small one never starts":            {on(0, 1999), []Entry{little}, time.Hour, "below 2000 MB nothing starts"},
+		"nor does a heavy one":                                {on(0, 1999), []Entry{waitingVideo}, time.Hour, "below 2000 MB nothing starts"},
+		"nor one that takes next to nothing":                  {on(0, 1999), []Entry{run("", 0, 0, false)}, time.Hour, "below 2000 MB nothing starts"},
+		"a program outside is not hidden by one just started": {on(5, 15000), []Entry{run("suite", 2, 500, true), run("suite", 2, 500, false)}, 0, "needs 2.0 cores, 1.0"},
+		"a second small one needs room beside the heavy one":  {box, []Entry{run("video", 7, 500, true), run("", 1, 100, true), little}, 0, "all 8 cores"},
+		"a small one counts as planned while it starts":       {on(0.4, 15000), []Entry{quiet, quiet, quiet, quiet, waitingVideo}, 0, "cores"},
+		"a long small one counts with what it took":           {on(0.1, 15000), []Entry{old(4), waitingVideo}, 0, "cores"},
+		"and no patience starts a heavy one beside it":        {on(0.1, 15000), []Entry{old(4), waitingVideo}, time.Hour, "cores"},
+		"a long small one that idles is not in the way":       {on(8, 15000), []Entry{old(0.1), waitingVideo}, patience, ""},
+		"small ones that wait keep their order":               {box, []Entry{waits, comes}, time.Hour, "its turn comes after a run"},
+		"one that has not looked yet holds nobody up":         {box, []Entry{comes, little}, 0, ""},
+		"no patience when small ones fill the machine":        {on(8, 15000), append(slices.Clone(littles), little), time.Hour, "all 8 cores"},
+		"many small ones at once fill it":                     {box, append(littles, little), 0, "all 8 cores"},
+		"more than the machine has still starts":              {box, []Entry{run("suite", 40, 99999, false)}, 0, ""},
+		"a run inside another is counted once":                {on(3, 12000), []Entry{outer, inner, run("suite", 5, 2000, false)}, 0, ""},
+		"and hides no load from outside":                      {on(6, 12000), []Entry{outer, inner, run("suite", 3, 2000, false)}, 0, "cores"},
+		"one just started is not from outside":                {on(5, 12000), []Entry{video, little}, 0, ""},
+		"a machine that tells nothing":                        {Machine{Cores: 8}, []Entry{video, waitingVideo}, 0, "cores"},
+		"the same check waits for its result":                 {box, []Entry{twinRuns, twin}, time.Hour, "the same check runs already"},
+		"nobody waits for one that waits for it":              {box, []Entry{twinRuns, twin, suite}, 0, ""},
+		"another check does not":                              {box, []Entry{other, twin}, 0, ""},
+		"nor two that are no checks":                          {box, []Entry{run("suite", 1, 100, true), run("suite", 1, 100, false)}, 0, ""},
+		"nothing known, nothing running":                      {Machine{Cores: 1}, []Entry{run("suite", 0.75, 0, false)}, 0, ""},
 	} {
 		why, _ := admit(c.m, c.line, len(c.line)-1, c.waited)
 		if (why == "") != (c.why == "") || !strings.Contains(why, c.why) {
@@ -361,6 +378,151 @@ func TestLearn(t *testing.T) {
 	}
 }
 
+// What a kind takes is learned for each repository. What an older version learned
+// for all of them together still says how much memory and time, but its cores
+// only count when they are more than an unknown run gets.
+func TestLearnedForEachRepository(t *testing.T) {
+	dir, big, tiny := t.TempDir(), t.TempDir(), t.TempDir()
+	old := `{"kinds": {"suite": {"cores": 0.98, "mem_mb": 9000, "seconds": 60}, "video": {"cores": 7, "mem_mb": 100, "seconds": 9}}}`
+	if err := os.WriteFile(filepath.Join(dir, "loads.json"), []byte(old), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	plan := func(repo, kind string) Entry {
+		e := Entry{Repo: repo, Kind: kind}
+		readKnown(dir).expect(&e, box)
+		return e
+	}
+	learn := func(repo string, took Load) {
+		t.Helper()
+		k := readKnown(dir)
+		k.learn(plan(repo, "suite"), took, box, true, false)
+		if err := k.write(dir); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if e := plan(big, "suite"); !e.Measured || e.Expect != (Load{Cores: 6, MemMB: 9000, Seconds: 60, Assumed: true}) {
+		t.Errorf("an old entry is planned as %+v", e)
+	}
+	if e := plan(big, "video"); e.Expect != load(7, 100, 9) {
+		t.Errorf("an old entry above the start is planned as %+v", e)
+	}
+	learn(big, load(5, 9000, 60))
+	for range 5 {
+		learn(tiny, load(0.1, 10, 1))
+	}
+	if e := plan(big, "suite"); e.Expect != load(5, 9000, 60) {
+		t.Errorf("tiny runs elsewhere made it %+v", e.Expect)
+	}
+	if e := plan(tiny, "suite"); e.Expect.Cores != 0.1 {
+		t.Errorf("the first measurement in a repository counts as %+v", e.Expect)
+	}
+	if kinds := readKnown(dir).kinds(); kinds["suite"] != load(5, 9000, 60) || kinds["video"].Cores != 7 {
+		t.Errorf("the most of each kind: %+v", kinds)
+	}
+	if err := os.Remove(tiny); err != nil {
+		t.Fatal(err)
+	}
+	learn(big, load(5, 9000, 60))
+	if repos := readKnown(dir).Repos; len(repos) != 1 {
+		t.Errorf("a repository that is gone is kept: %+v", repos)
+	}
+}
+
+// Whatever part of a run shared a full machine, the plan does not sink for it.
+func TestAFullMachineTeachesNoLightRuns(t *testing.T) {
+	const free, full = "8 2 16000 15000", "8 8 16000 15000"
+	for name, c := range map[string]struct {
+		looks []string // the machine at each
+		took  []float64
+		want  float64
+	}{
+		"full all the time":      {[]string{full, full, full}, []float64{1, 1, 1}, 4},
+		"full for a third of it": {[]string{free, free, full}, []float64{4, 4, 0.1}, 4},
+		"never full":             {[]string{free, free, free}, []float64{2, 2, 2}, 3.5},
+		"light where it could":   {[]string{free, free, full}, []float64{2, 2, 1}, 3.5},
+		"more than planned":      {[]string{full, full, full}, []float64{5, 5, 5}, 5},
+	} {
+		dir := t.TempDir()
+		t.Setenv(machineEnv, free)
+		k := readKnown(dir)
+		k.Repos[""] = map[string]Load{"suite": load(4, 1000, 6)}
+		if err := k.write(dir); err != nil {
+			t.Fatal(err)
+		}
+		s, err := Acquire(dir, Entry{PID: 1, Kind: "suite", Queued: time.Now()}, func(Entry) {}, nil, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		sum := 0.0
+		for i, m := range c.looks {
+			t.Setenv(machineEnv, m)
+			s.report(load(c.took[i], 1000, 2*(i+1)))
+			sum += c.took[i]
+		}
+		s.learn(load(sum/float64(len(c.looks)), 1000, 6), true)
+		s.Release()
+		if got := readKnown(dir).Repos[""]["suite"]; got.Cores != c.want || got.MemMB != 1000 {
+			t.Errorf("%s: planned with %+v, want %v cores", name, got, c.want)
+		}
+	}
+}
+
+// A small run counts with what it took once it has run for patienceSmall.
+func TestALongSmallRunCountsWithWhatItTook(t *testing.T) {
+	t.Setenv(machineEnv, "4 2 16000 12000")
+	dir := t.TempDir()
+	s, err := Acquire(dir, Entry{PID: 1, Command: "go test ./core/role", Queued: time.Now()}, func(Entry) {}, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Release()
+	end := int(patienceSmall.Seconds())
+	for at := 2; at < end; at += 2 {
+		s.report(load(2, 700, at))
+	}
+	if s.e.Expect != small {
+		t.Errorf("before that it counts as %+v", s.e.Expect)
+	}
+	s.report(load(0, 100, end))
+	line, err := List(dir)
+	if err != nil || len(line) != 1 || !line[0].Measured || line[0].Expect.Cores < 1.9 || line[0].Expect.MemMB != 700 || line[0].Heavy() {
+		t.Fatalf("%+v, %v", line, err)
+	}
+	if why, _ := admit(s.meter.last, append(line, run("suite", 3, 500, false)), 1, time.Hour); !strings.Contains(why, "cores") {
+		t.Errorf("a heavy one starts beside it: %q", why)
+	}
+}
+
+// When a run ends, those waiting look one after the other: each has to see what
+// the ones before it are going to take, though the machine does not show it yet.
+func TestOnlyWhatFitsTogetherStartsInOneRound(t *testing.T) {
+	t.Setenv(machineEnv, "4 1 16000 12000") // one core is taken outside
+	dir := t.TempDir()
+	k := readKnown(dir)
+	k.Repos[""] = map[string]Load{"suite": load(1.5, 500, 100)}
+	if err := k.write(dir); err != nil {
+		t.Fatal(err)
+	}
+	started := map[string]int{}
+	for i := range 10 {
+		kind := []string{"suite", ""}[i%2]
+		s := &Slot{dir: dir, e: Entry{PID: i + 1, Kind: kind, Queued: time.Now()}}
+		if err := s.join(s.e); err != nil {
+			t.Fatal(err)
+		}
+		defer s.Release()
+		if _, _, err := s.try(); err != nil {
+			t.Fatal(err)
+		}
+		if s.e.Started != nil {
+			started[kind]++
+		}
+	}
+	if started["suite"] != 1 || started[""] != 2 {
+		t.Errorf("into 3 free cores went %d suites of 1.5 and %d small ones", started["suite"], started[""])
+	}
+}
+
 func TestCrowded(t *testing.T) {
 	for _, c := range []struct {
 		busy, cores float64
@@ -489,7 +651,7 @@ func measured(t *testing.T, what string, mb int) {
 	// not, and the looks saw all of it. Half leaves room for whole seconds. The
 	// highest look would not do: on a full machine that of the command alone,
 	// without its children, comes near the average.
-	took, shown := readKnown(dir).Kinds["burn"], <-live
+	took, shown := readKnown(dir).Repos[""]["burn"], <-live
 	work := took.Cores * float64(took.Seconds)
 	if took.MemMB < mb || took.Cores > 3 || took.Seconds < 4 || work < leastSpent/2 {
 		t.Errorf("learned: %+v", took)
@@ -517,7 +679,7 @@ func TestThePlanFollowsWhatIsLearnedWhileWaiting(t *testing.T) {
 		starts  bool
 	}{{load(7, 100, 9), false}, {load(1, 100, 9), true}} {
 		k := readKnown(dir)
-		k.Kinds["suite"] = c.learned
+		k.Repos[""] = map[string]Load{"suite": c.learned}
 		if err := k.write(dir); err != nil {
 			t.Fatal(err)
 		}
