@@ -1,13 +1,13 @@
 ---
 id: "0081"
-title: Workers on another computer are steered by four signed commands over git refs
+title: Workers on another computer are steered by five signed commands over git refs
 status: accepted
 date: 27.12.2026
 deciders: [Alex]
 affects: core/remote, core/inbox/control.go, core/gitref, internal/cli/workers_remote.go
 ---
 
-# 0081 — Workers on another computer are steered by four signed commands over git refs
+# 0081 — Workers on another computer are steered by five signed commands over git refs
 
 ## Context
 
@@ -31,7 +31,7 @@ server, so who may send one, and what it may say, is the whole question.
 2. **Two hand-made decisions on the target.** The sender's key must be confirmed as the same
    person's (`jaira people trust --own`), and allowed for this clone (`jaira worker allow`, at a terminal
    only). Both are read again for each command, also for one that waited.
-3. **Four commands**: start, stop, status, answer. Fields are checked strictly; an unknown command or
+3. **Five commands**: start, stop, status, answer, continue. Fields are checked strictly; an unknown command or
    field is refused. No field reaches a shell. An answer goes onto the ticket as a note, and into the
    worker's tab goes a fixed line that names the ticket, because a tab whose claude has just ended
    is a shell.
@@ -56,7 +56,22 @@ server, so who may send one, and what it may say, is the whole question.
 10. **A tab whose claude is not up yet counts as running** for three minutes, so a second start does not
    put two agents into one worktree.
 
+11. **The ticket names the computer that works it** (`worker-on`: key fingerprint and time), where the
+   person has more than one. It is written on the ticket's ref only while that is as it was read, so of
+   two computers that want the ticket at one moment one loses, and starts nothing. This is what keeps
+   a ticket at one worker; a list of running workers is always older than the question.
+12. **Continue** carries the ticket and its stand - a hash of lane, round and `worker-on` - and no text.
+   A note written after the give-back does not change the stand, a move or a take-over does. The target
+   says `taken` before it starts anything, so the sender knows within two minutes whether somebody is
+   there.
+13. **Taking over** (`continue --here`) writes the ticket's `worker-on` first and then sends a stop. A
+   stop counts however late it comes when the ticket names another computer by then.
+
 ## Known limits
+
+- A computer whose worker runs while its listener does not cannot be told to stop. After a take-over
+  that worker goes on until the listener runs again, or it reads the ticket.
+- What the silent computer did not push is not there after a take-over; jaira says so.
 
 - Whoever may push to the remote can delete or hold back commands and news. They cannot write them.
 - They can also change the code, and the CLAUDE.md, that the worker reads. The tip pins the

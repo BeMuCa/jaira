@@ -1,0 +1,6 @@
+- Give a ticket back in the cockpit, in `jaira web`, on the board or with `jaira move` and its worker goes on, on whichever of your computers it runs; you no longer have to know which, and `jaira move --no-continue` leaves the worker alone.
+- Run `jaira worker continue <id> [--on <computer>]` to have a ticket's worker go on by hand: the one that ran while its context is warm, else a new one on the same branch.
+- When a computer is off or does not listen, you are told within two minutes: press `Go on here` in the cockpit or in `jaira web`, or run `jaira worker continue <id> --here`; only what was pushed there comes along.
+- ! Update jaira on all your computers before you give a ticket back across them: an older `jaira worker listen` refuses the new command.
+- Expect a second worker for one ticket to be refused with exit 3 when another computer of yours works it; the ticket's new field `worker-on` names that computer, never edit it by hand.
+- Look at a worker as soon as you hear that it stands still: the teamlead is now told after 5 minutes instead of 20, and after 20 only while the newest note starts with `waiting:`.

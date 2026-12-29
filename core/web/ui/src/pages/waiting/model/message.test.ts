@@ -15,7 +15,7 @@ const LONG = 'the size of the export is missing in the header, and nobody can se
 // What Alex agreed on 2026-12-24, kind by kind: the head and the line.
 const AGREED: Record<keyof typeof HEADS, [string, string]> = {
   sent: ['Sent', ''], sentNoCockpit: ['Sent', 'Open a cockpit in shop'], working: ['Working on it', ''],
-  accepted: ['Accepted', ''], givenBack: ['Given back', ''], answerSent: ['Answer sent', ''], chatOpened: ['Chat opened', ''], moved: ['Ticket moved', ''],
+  accepted: ['Accepted', ''], givenBack: ['Given back', ''], answerSent: ['Answer sent', ''], chatOpened: ['Chat opened', ''], goesOnHere: ['Goes on here', ''], moved: ['Ticket moved', ''],
   busy: ['Busy', 'Press again in a moment'], again: ['Not done', 'Press again'], locked: ['Locked', 'Unlock the page first'], notVerified: ['Not confirmed', 'Press again; a security key needs a PIN'],
   noLanguage: ['No language set', 'Set your language on the computer'], cockpitOld: ['Cockpit too old', 'Restart its session on the computer'], noBoard: ['Board not read', 'Press again'], notRead: ['Not read', 'Press Reload to try again'],
   decided: ['Already decided', 'Now in shop'], textChanged: ['Text has changed', 'Reload and look again'], lookAgain: ['Text has changed', 'Look again, your input is kept'], answerLeft: ['Question has changed', 'Your answer may not have arrived'],

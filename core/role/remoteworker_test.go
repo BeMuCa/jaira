@@ -7,8 +7,10 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 // twoComputers is a server with stubs for Herdr and claude, and a laptop: one person,
@@ -239,6 +241,111 @@ func TestAWorkerOnAnotherComputer(t *testing.T) {
 			laptop.news(t, "not started, the ticket is not what you saw")
 			if after := strings.Count(server.read("calls"), "tab create") + strings.Count(server.read("calls"), "--bg"); after != before {
 				t.Error("a changed ticket was started")
+			}
+		})
+	}
+}
+
+// A ticket given back on the laptop, whose worker runs on the server: the worker that is
+// warm goes on, a cold one makes room for a new one, and taken over by the laptop none is
+// left on the server. There are never two.
+func TestAGiveBackOnAnotherComputer(t *testing.T) {
+	t.Parallel()
+	for _, starter := range []string{"herdr", "claude-bg"} {
+		t.Run(starter, func(t *testing.T) {
+			t.Parallel()
+			server, laptop := twoComputers(t, starter)
+			on := "--on=" + laptop.starter
+			listen := func() { t.Helper(); server.must(t, "worker", "listen", "--once") }
+			running := func() (out []string) {
+				for _, a := range []string{"a1", "a2", "a3", "a4"} {
+					if st := server.read(a + "/state"); st != "" && st != "stopped" {
+						out = append(out, a)
+					}
+				}
+				return out
+			}
+			wt := filepath.Join(filepath.Dir(server.repo), ".worktrees", "shop-"+strings.ToLower(server.handle))
+			there := *server
+			there.repo = wt
+			// giveBack has the worker hand the ticket over and the laptop give it back.
+			giveBack := func() string {
+				t.Helper()
+				server.set(t, running()[0]+"/state", "idle")
+				there.must(t, "pull", server.handle)
+				there.must(t, "move", server.handle, "--to", "human", "--question", "good?", "--force")
+				laptop.must(t, "fetch")
+				said := make(chan string)
+				go func() {
+					_, errOut, _ := laptop.run("move", laptop.handle, "--to", "in-progress")
+					said <- errOut
+				}()
+				for {
+					select {
+					case out := <-said:
+						return out
+					default:
+						listen()
+					}
+				}
+			}
+
+			laptop.must(t, "worker", "start", laptop.handle, on)
+			listen()
+			laptop.must(t, "fetch")
+			laptop.must(t, "pull", laptop.handle)
+			laptop.must(t, "move", laptop.handle, "--to", "in-progress", "--force")
+
+			// Parked a moment ago.
+			recs, _ := filepath.Glob(filepath.Join(server.repo, ".git", "jaira", "panes", "*"))
+			if len(recs) != 1 {
+				t.Fatalf("records %v", recs)
+			}
+			b, err := os.ReadFile(recs[0])
+			if err != nil {
+				t.Fatal(err)
+			}
+			b = append(b, "parked="+strconv.FormatInt(time.Now().Unix(), 10)+"\n"...)
+			if err := os.WriteFile(recs[0], b, 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if out := giveBack(); !strings.Contains(out, "goes on on ") {
+				t.Fatalf("the move said\n%s", out)
+			}
+			want := "a1"
+			if starter == "claude-bg" { // nothing can be typed there
+				want = "a2"
+			} else if got := server.read("a1/request"); !strings.HasPrefix(got, "continue "+server.handle+": read the ticket") {
+				t.Errorf("typed %q", got)
+			}
+			if got := running(); !slices.Equal(got, []string{want}) {
+				t.Fatalf("running %v, want %s", got, want)
+			}
+			if got := there.must(t, "show", server.handle, "--json"); !strings.Contains(got, `"status": "in-progress"`) {
+				t.Errorf("the worker's copy of the ticket is old:\n%s", got)
+			}
+
+			// Its cache is cold now.
+			server.env = append(server.env, "JAIRA_CACHE_WINDOW=0")
+			giveBack()
+			next := map[string]string{"a1": "a2", "a2": "a3"}[want]
+			if got := running(); !slices.Equal(got, []string{next}) {
+				t.Fatalf("running %v, want a new one, %s", got, next)
+			}
+			if got := server.read(next + "/label"); got != server.handle+"/worker" {
+				t.Errorf("labelled %q", got)
+			}
+
+			// The laptop takes it over.
+			server.set(t, next+"/state", "idle")
+			laptop.must(t, "worker", "continue", laptop.handle, "--here")
+			if _, errOut, code := server.run("worker", "start", server.handle); code != 3 {
+				t.Errorf("a start on the server: exit %d\n%s", code, errOut)
+			}
+			listen()
+			last := map[string]string{"a2": "a3", "a3": "a4"}[next]
+			if got := running(); !slices.Equal(got, []string{last}) {
+				t.Errorf("running %v, want only the laptop's, %s", got, last)
 			}
 		})
 	}

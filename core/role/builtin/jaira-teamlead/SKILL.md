@@ -542,12 +542,13 @@ their computers by name; one takes starts while `jaira worker listen` runs on it
 jaira worker start <ticket-id> --on <computer>
 jaira worker watch                                     # with run_in_background
 jaira worker answer <ticket-id> "<the answer>" --on <computer>
+jaira worker continue <ticket-id>                      # given back: goes on where it runs
 jaira worker ls --on <computer>
 jaira worker stop <ticket-id> --on <computer>
 ```
 
 - `watch` ends with the first news: started, waiting for room, refused, a new
-  lane, a question, a dialog, done, gone. Act on its lines, then start it again.
+  lane, a question, a dialog, standing still, going on, done, gone. Act on its lines, then start it again.
   The same lines are in `jaira inbox`.
 - `not started, the ticket is not what you saw`: `jaira fetch`, read the ticket,
   ask the person when what changed matters, then start it again.
@@ -556,6 +557,16 @@ jaira worker stop <ticket-id> --on <computer>
   knows whether it still runs: say when it was last heard, never that it runs.
 - `answer` puts the text on the ticket there and clears the question. Do neither
   here as well.
+- A ticket that is given back goes on by itself, on the computer that worked it:
+  Give back in the cockpit and in `jaira web` does it, and `jaira move <id> --to <lane>`
+  out of a person's lane. Write the reason with `jaira note` before you move it. Never
+  start a second worker for it here.
+- `no_answer`, or `does not answer`: that computer is off or nobody listens there.
+  The ticket goes on there by itself when it is back within the hour. Ask the
+  person before you take it over with `jaira worker continue <id> --here`: what was
+  not pushed there is missing here.
+- `stands still`: nothing new for 5 minutes in an agent's lane. Read the last note,
+  then `jaira worker continue <id>`.
 - `jaira worker allow <fingerprint>`, `jaira people trust` (with
   `--own` for a computer of theirs) and `jaira worker
   listen` are the person's, on that computer: name the command, never run it.

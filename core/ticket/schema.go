@@ -196,6 +196,12 @@ const (
 	// Absent, or of another round: an older jaira moved it in, unknown.
 	FieldGivenBack = "given-back"
 
+	// FieldWorkerOn is the computer of a person that works the ticket, and since when:
+	// "<fingerprint of its message key> <RFC 3339>". Written on the ref by
+	// compare-and-swap before a worker starts, so of two computers one starts it. Only
+	// a person with more than one confirmed computer gets it. Absent: not known.
+	FieldWorkerOn = "worker-on"
+
 	// FieldParent is the ticket this one is a part of — the child names the
 	// parent, never the other way round. A parent field on the child is the
 	// only direction that can always be written: the parent may be in the

@@ -999,9 +999,12 @@ walk-through in German: **[docs/how-to-work-with-jaira.html](docs/how-to-work-wi
 
   Then, on the laptop, `jaira worker start <id> --on <server>` starts the ticket
   as you see it, and its question and its end arrive in `jaira inbox`.
-  `jaira worker answer <id> <text> --on <server>` answers it. Only starting,
-  stopping, asking for the state and answering exist, and nothing you write is
-  run there. Allowing a computer lets whoever holds it run an agent on the other
+  `jaira worker answer <id> <text> --on <server>` answers it. Give the ticket
+  back, in the cockpit, in `jaira web` or with `jaira move`, and its worker goes on
+  there. When that computer does not answer within two minutes you are told, and
+  `jaira worker continue <id> --here` goes on on this one. Only starting,
+  stopping, going on, asking for the state and answering exist, and nothing you
+  write is run there. Allowing a computer lets whoever holds it run an agent on the other
   one: allow only your own, and `jaira worker allow --rm <fingerprint>` when one
   is lost.
   `jaira worker overview` shows the workers of all your projects on all your

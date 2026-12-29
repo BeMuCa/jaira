@@ -387,6 +387,17 @@ if [ -n "$want_branch" ] && [ "$wt" != "$root" ] && [ -d "$wt" ]; then
   fi
 fi
 
+# A ticket another computer of the person works gets no second worker here, and
+# this one is written down for theirs. Before anything is made. 'jaira worker'
+# did it already; a jaira that does not know the question (exit 2) asks nothing.
+case "$lane" in worker|dispatch)
+  if [ -z "$force" ] && [ -z "${JAIRA_SPAWN_FROM_BINARY:-}" ]; then
+    rc=0
+    said="$(jaira -C "$root" worker claim "$ticket" 2>&1 >/dev/null </dev/null)" || rc=$?
+    if [ "$rc" = 3 ]; then echo "$said" >&2; exit 1; fi
+  fi ;;
+esac
+
 # A place among the workers of this machine, where the person set a limit
 # (usage above). Before anything is made. A jaira from before the setting
 # answers nothing, which is no limit.

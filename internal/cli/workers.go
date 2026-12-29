@@ -52,7 +52,7 @@ projects, and those of your other computers. Needs bash.`,
 		Args: noArgs(),
 		RunE: func(cmd *cobra.Command, _ []string) error { return listWorkers(cmd, false) },
 	}
-	cmd.AddCommand(newWorkerStartCmd(), newWorkerLsCmd(), newWorkerLogsCmd(), newWorkerStopCmd(),
+	cmd.AddCommand(newWorkerStartCmd(), newWorkerLsCmd(), newWorkerLogsCmd(), newWorkerStopCmd(), newWorkerContinueCmd(), newWorkerClaimCmd(),
 		newWorkerOverviewCmd(), newWorkerAnswerCmd(), newWorkerWatchCmd(), newWorkerListenCmd(), newWorkerAllowCmd())
 	return cmd
 }
@@ -163,6 +163,8 @@ when the same is running for the ticket already.
 type startOpts struct {
 	starter, lane, branch, parent string
 	noParent, noWorktree, force   bool
+	// claimed: the ticket names this computer already, see claimForStart.
+	claimed bool
 }
 
 // spawnExit is the exit code of a spawn.sh that started nothing, having said why.
@@ -228,6 +230,11 @@ func startWorker(ctx context.Context, t *ticket.Ticket, o startOpts, stderr io.W
 		}
 		if i := slices.IndexFunc(had, func(f found) bool { return f.err != nil }); i >= 0 && !o.force {
 			return fail(ExitError, "no_answer", "%s: %v\nso whether an earlier agent of %s still runs cannot be told; --force starts one anyway", had[i].rec.Pane, had[i].err, handle)
+		}
+		if !o.claimed && !o.force && slices.Contains(carriers, o.lane) {
+			if err := claimForStart(t.ID); err != nil {
+				return err
+			}
 		}
 		c := exec.CommandContext(ctx, "bash", append(append([]string{filepath.Join(string(dir), "spawn.sh")}, flags...),
 			"--", slug, handle, o.lane, filepath.ToSlash(root))...)
@@ -379,6 +386,22 @@ start that waits there out of the queue.`,
 	cmd.Flags().StringVar(&on, "on", "", "another computer of yours")
 	cmd.Flags().StringVar(&laneName, "lane", "", "which of several agents of the ticket: worker, dispatch, or a lane's id")
 	return cmd
+}
+
+// newWorkerClaimCmd is what spawn.sh asks before it starts a worker by itself.
+func newWorkerClaimCmd() *cobra.Command {
+	return &cobra.Command{Use: "claim <id>", Short: "Say that this computer works a ticket, for spawn.sh", Hidden: true, Args: exactArgs(1),
+		RunE: func(_ *cobra.Command, args []string) error {
+			s, err := openStore()
+			if err != nil {
+				return err
+			}
+			t, err := s.Load(args[0])
+			if err != nil {
+				return err
+			}
+			return claimForStart(t.ID)
+		}}
 }
 
 // withScripts hands f the dispatcher role's scripts as this binary carries
@@ -562,6 +585,8 @@ type workerRow struct {
 	since    time.Time
 	over     bool // the ticket is with a person, or finished
 	person   bool // it is with a person
+	agentic  bool // it is in a lane an agent works
+	waiting  bool // its newest note says what the worker waits for
 	replaced bool // the same was started for the ticket again since
 }
 
@@ -654,6 +679,9 @@ func workerRows(ctx context.Context, s *ticket.Store, recs []worker.Record, all 
 			if t != nil {
 				row.Title, row.Lane, row.Question = t.Title, t.Status, t.Question
 				finished = false
+				if notes := ticket.Notes(t.Doc().Body()); len(notes) > 0 {
+					row.waiting = strings.HasPrefix(strings.TrimSpace(notes[len(notes)-1].Text), "waiting:")
+				}
 				lanes, known := boards[t.Board]
 				if !known {
 					// Without its lanes a ticket reads as neither finished nor
@@ -664,6 +692,7 @@ func workerRows(ctx context.Context, s *ticket.Store, recs []worker.Record, all 
 				if lanes != nil {
 					if ln, ok := lanes.Get(t.Status); ok {
 						finished, person = ln.Terminal, ln.RequiresHumanExit || ln.RequiresQuestion
+						row.agentic = ln.Agentic
 					}
 				}
 			}

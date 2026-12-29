@@ -35,6 +35,8 @@ type Record struct {
 	Worktree string
 	Herdr    string // hc, claude-bg, or the path of the herdr binary
 	Since    time.Time
+	// Parked is when close-tab.sh left its tab open for a give-back, zero for never.
+	Parked time.Time
 }
 
 // Handle is the ticket's six characters. spawn.sh takes a handle in either case
@@ -90,6 +92,9 @@ func Records(common string) ([]Record, error) {
 			r.Since = time.Unix(s, 0)
 		} else if st, err := os.Stat(f); err == nil {
 			r.Since = st.ModTime().Truncate(time.Second) // written before since= was, which counts whole seconds
+		}
+		if s, err := strconv.ParseInt(kv["parked"], 10, 64); err == nil {
+			r.Parked = time.Unix(s, 0)
 		}
 		out = append(out, r)
 	}
@@ -229,6 +234,45 @@ func (s Scripts) Look(ctx context.Context, r Record) (state Agent, tab string, e
 		return Working, pane.Tab, nil
 	}
 	return Idle, pane.Tab, nil
+}
+
+// CacheFor is how long the prompt cache of a worker lasts after its last answer:
+// JAIRA_CACHE_WINDOW in seconds, as close-tab.sh reads it, else an hour.
+func CacheFor() time.Duration {
+	if n, err := strconv.Atoi(os.Getenv("JAIRA_CACHE_WINDOW")); err == nil && n >= 0 {
+		return time.Duration(n) * time.Second
+	}
+	return time.Hour
+}
+
+// Warm says whether an agent whose turn is over still has its prompt cache. Since when
+// it is idle only Herdr App knows; elsewhere it is when the worker parked its tab.
+// Known by neither, it is cold.
+func (s Scripts) Warm(ctx context.Context, r Record) bool {
+	since := r.Parked
+	if b, err := s.Call(ctx, r, "pane", "get", r.Pane); err == nil {
+		var p struct {
+			Result struct {
+				Pane struct {
+					Ms int64 `json:"status_ms"`
+				} `json:"pane"`
+			} `json:"result"`
+		}
+		if json.Unmarshal(b, &p) == nil && p.Result.Pane.Ms > 0 {
+			if at := time.UnixMilli(p.Result.Pane.Ms); at.After(since) {
+				since = at
+			}
+		}
+	}
+	return !since.IsZero() && time.Since(since) < CacheFor()
+}
+
+// Busy is what busy.sh says still runs in the worktree, "" for nothing.
+func (s Scripts) Busy(ctx context.Context, worktree string) string {
+	ctx, cancel := context.WithTimeout(ctx, askFor)
+	defer cancel()
+	out, _ := exec.CommandContext(ctx, "bash", filepath.Join(string(s), "busy.sh"), worktree).Output()
+	return strings.TrimSpace(string(out))
 }
 
 // Tail is the last n lines the agent's terminal shows, as plain text. A run of

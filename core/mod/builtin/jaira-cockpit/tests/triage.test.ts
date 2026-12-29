@@ -463,8 +463,8 @@ describe('stalledOf', () => {
     { name: 'a lane no agent works', o: { status: 'todo' } },
     { name: 'a lane a person owns', o: { status: 'signoff' } },
     { name: 'a lane the board lacks', o: { status: 'gone' } },
-    { name: 'news on the ticket 19 minutes ago', o: { at: '2026-12-22T09:41:00Z' } },
-    { name: 'a turn that ended 5 minutes ago', o: { answered: NOW - 5 * 60_000 } },
+    { name: 'news on the ticket 4 minutes ago', o: { at: '2026-12-22T09:56:00Z' } },
+    { name: 'a turn that ended 4 minutes ago', o: { answered: NOW - 4 * 60_000 } },
     { name: 'a ticket without a time', o: { at: 'never' } },
   ]
   for (const c of quiet) test(`nothing to say: ${c.name}`, () => expect(look(c.o)).toEqual([]))

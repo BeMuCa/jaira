@@ -1,0 +1,196 @@
+package remote
+
+import (
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/BeMuCa/jaira/core/ticket"
+)
+
+const back = "00000000000000aa"
+
+func goOn(id string) Command { return Command{Op: Continue, Ticket: id, Stand: back} }
+
+func TestAContinueReachesTheWorkerOnce(t *testing.T) {
+	r := newRig(t)
+	r.host.stand = back
+	// The sender has its answer while the worker is still being started.
+	var early []Event
+	r.host.atStart = func() { early = r.news() }
+	r.send(r.laptop, goOn(one))
+	r.tick()
+	if len(early) != 1 || early[0].Kind != Taken {
+		t.Errorf("told while it starts: %+v", early)
+	}
+	r.told(Continued)
+	r.tick()
+	r.told()
+	r.ran("continue " + one)
+}
+
+func TestAContinueIsForTheTicketAsItWasGivenBack(t *testing.T) {
+	for name, change := range map[string]func(*host){
+		"moved since":                   func(h *host) { h.stand = "00000000000000bb" },
+		"gone":                          func(h *host) { h.blob = "" },
+		"taken over at the same moment": func(h *host) { h.lost = true },
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := newRig(t)
+			r.host.stand = back
+			change(r.host)
+			r.send(r.laptop, goOn(one))
+			r.tick()
+			if got := r.told(Changed); !strings.Contains(got[0].Text, "Nothing was started") {
+				t.Errorf("told %q", got[0].Text)
+			}
+			r.ran()
+		})
+	}
+	t.Run("a note since then", func(t *testing.T) {
+		r := newRig(t)
+		r.host.stand, r.host.blob = back, strings.Repeat("c", 40)
+		r.send(r.laptop, goOn(one))
+		r.tick()
+		r.told(Taken, Continued)
+	})
+}
+
+// What waits for room was written onto the ticket by this computer; that is no change by
+// somebody else, and a take-over in the meantime is one.
+func TestAContinueWaitsForRoom(t *testing.T) {
+	for name, takenOver := range map[string]bool{"room again": false, "taken over": true} {
+		for _, c := range []Command{goOn(one), start(one)} {
+			t.Run(name+" "+string(c.Op), func(t *testing.T) {
+				r := newRig(t)
+				r.host.stand, r.host.full = back, true
+				r.send(r.laptop, c)
+				r.tick()
+				r.tick()
+				first := []Kind{Taken, Waiting}
+				if c.Op == Start {
+					first = first[1:]
+				}
+				r.told(first...)
+				if r.host.claims != 1 {
+					t.Errorf("claimed %d times", r.host.claims)
+				}
+				must(t, r.l.Open()) // a new listener knows it too
+				if takenOver {
+					r.host.stand, r.host.blob, r.host.claimed = "00000000000000bb", strings.Repeat("d", 40), nil
+				}
+				r.host.full = false
+				r.tick()
+				if takenOver {
+					r.told(Changed)
+					r.ran()
+					return
+				}
+				r.told(map[Op]Kind{Start: Started, Continue: Continued}[c.Op])
+				r.ran(string(c.Op) + " " + one)
+			})
+		}
+	}
+}
+
+func TestAStopTakesAContinueOut(t *testing.T) {
+	r := newRig(t)
+	r.host.stand, r.host.fail = back, ErrNoWorker
+	r.send(r.laptop, goOn(one))
+	r.send(r.laptop, Command{Op: Stop, Ticket: one})
+	r.tick()
+	r.told(Stopped)
+	r.ran("stop " + one)
+}
+
+// A computer that was off while another one took the ticket over ends its own worker,
+// however late it hears of it. A worker nobody took over is left alone by a late stop.
+func TestALateStopEndsOnlyAWorkerThatWasTakenOver(t *testing.T) {
+	for _, moved := range []bool{true, false} {
+		r := &rig{}
+		t.Run(map[bool]string{true: "taken over", false: "still its own"}[moved], func(t *testing.T) {
+			r = newRig(t)
+			r.host.moved = moved
+			r.send(r.laptop, Command{Op: Stop, Ticket: one})
+			r.now = r.now.Add(5 * time.Hour)
+			r.tick()
+			if moved {
+				r.told(Stopped)
+				r.ran("stop " + one)
+				return
+			}
+			r.told(Refused)
+			r.ran()
+		})
+	}
+}
+
+func TestAWorkerThatStandsStillIsTold(t *testing.T) {
+	idle := Look{Lane: "in-progress", Agentic: true}
+	for name, c := range map[string]struct {
+		look  Look
+		after time.Duration
+		want  []Kind
+	}{
+		"idle":               {idle, StillAfter, []Kind{Still}},
+		"not yet":            {idle, StillAfter - time.Minute, nil},
+		"at work":            {Look{Lane: "in-progress", Agentic: true, Working: true}, time.Hour, nil},
+		"says it waits":      {Look{Lane: "in-progress", Agentic: true, Waits: true}, StillAfter, nil},
+		"waits for long":     {Look{Lane: "in-progress", Agentic: true, Waits: true}, WaitsAfter, []Kind{Still}},
+		"no agent's lane":    {Look{Lane: "todo"}, time.Hour, nil},
+		"with a person":      {Look{Lane: "signoff", Over: true}, time.Hour, []Kind{Done}},
+		"asks":               {Look{Lane: "in-progress", Agentic: true, Question: "red?"}, time.Hour, []Kind{Question}},
+		"stands at a dialog": {Look{Lane: "in-progress", Agentic: true, Dialog: true}, time.Hour, []Kind{Dialog}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := newRig(t)
+			r.host.looks[one] = c.look
+			r.send(r.laptop, start(one))
+			r.tick()
+			r.now = r.now.Add(c.after)
+			r.tick()
+			r.tick()
+			got := r.told(append([]Kind{Started}, c.want...)...)
+			if slices.Contains(c.want, Still) && !strings.Contains(got[1].String(), "stands still in in-progress") {
+				t.Errorf("reads %q", got[1])
+			}
+		})
+	}
+}
+
+func TestAContinueCarriesNoText(t *testing.T) {
+	for name, c := range map[string]Command{
+		"text":     {Op: Continue, Ticket: one, Stand: back, Text: "rm -rf /"},
+		"question": {Op: Continue, Ticket: one, Stand: back, Question: "x"},
+		"no stand": {Op: Continue, Ticket: one},
+		"a word":   {Op: Continue, Ticket: one, Stand: "$(id) $(id) $(i)"},
+		"all":      {Op: Continue, Stand: back},
+	} {
+		if c.Check() == nil {
+			t.Errorf("%s was let through", name)
+		}
+	}
+	if err := goOn(one).Check(); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestStandID(t *testing.T) {
+	of := func(front string) string {
+		d, err := ticket.ParseDoc([]byte("---\nid: " + one + "\ntitle: x\nstatus: in-progress\n" + front + "---\n\n## Progress\n"))
+		must(t, err)
+		tk, err := ticket.Decode(d, "")
+		must(t, err)
+		return StandID(tk)
+	}
+	was := of("round: 2\n")
+	if of("round: 2\nquestion: red?\n") != was {
+		t.Error("another field changes it")
+	}
+	for _, other := range []string{"round: 3\n", "round: 2\nworker-on: abcd 2026-12-28T10:00:00Z\n"} {
+		if of(other) == was {
+			t.Errorf("the same with %q", other)
+		}
+	}
+}

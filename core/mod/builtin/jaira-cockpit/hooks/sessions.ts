@@ -197,7 +197,8 @@ export function acceptedMessage(ticket: string, lane: string, to: string): strin
 
 // Who carries a ticket on after Give back or Accept. unsure: spawn.sh failed
 // but may have left a worker starting in its tab.
-export type Who = 'old' | 'new' | 'none' | 'unsure'
+// there: another computer of the person took the ticket, with whichever of the two it has.
+export type Who = 'old' | 'new' | 'there' | 'none' | 'unsure'
 
 export function isExpired(record: SessionRecord, now: number): boolean {
   return now - record.updatedAt > RECORD_MAX_AGE_MS

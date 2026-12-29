@@ -79,6 +79,13 @@ const (
 
 // Model is the board's state.
 type Model struct {
+	// GoOn has the worker of a ticket go on that was given back, on whichever computer it
+	// runs, and returns what the person has to know. It may take minutes, so it runs off
+	// the update loop. nil does nothing.
+	GoOn func(root, id string) (problem string)
+	// givenBack is the ticket GoOn is due for.
+	givenBack string
+
 	store *ticket.Store
 	lanes *lane.Set
 
@@ -1279,6 +1286,22 @@ func tick() tea.Cmd {
 
 // Update satisfies tea.Model.
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	next, cmd := m.update(msg)
+	if m.givenBack == "" {
+		return next, cmd
+	}
+	id, root, goOn := m.givenBack, m.store.Root, m.GoOn
+	m.givenBack = ""
+	if goOn == nil {
+		return next, cmd
+	}
+	return next, tea.Batch(cmd, func() tea.Msg { return wentOnMsg{id: id, problem: goOn(root, id)} })
+}
+
+// wentOnMsg is what became of the worker of a ticket that was given back.
+type wentOnMsg struct{ id, problem string }
+
+func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
@@ -1341,6 +1364,12 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case refTickMsg:
 		return m, tea.Batch(fetchRefs(m.refSync), refTick())
+
+	case wentOnMsg:
+		if msg.problem != "" {
+			m.notify(fmt.Sprintf("%s is given back, but no worker goes on with it:\n\n%s", ticket.Handle(msg.id), msg.problem), true)
+		}
+		return m, nil
 
 	case refRejectedMsg:
 		m.refRejected(msg)
@@ -2651,6 +2680,7 @@ func (m *Model) moveTo(id string, target *lane.Lane, why string) {
 		trimMsg = strings.TrimSpace(left + "\n\n" + trimMsg)
 	}
 	trimErr := res.SettleErr
+	m.gaveBack(note, res.Ticket, env.Lanes)
 	m.finishMove(full.ID)
 	if m.mode == modeMessage {
 		// finishMove has worse news of its own; do not paper over it.
@@ -2674,6 +2704,14 @@ func (m *Model) moveTo(id string, target *lane.Lane, why string) {
 func sendsBackFromPerson(lanes *lane.Set, from, to string) bool {
 	l, ok := lanes.Get(from)
 	return ok && (l.RequiresHumanExit || l.RequiresQuestion) && lanes.SendsBack(from, to)
+}
+
+// gaveBack has the ticket's worker go on once the reason is on the ticket: note is
+// that of a send-back, empty for every other move.
+func (m *Model) gaveBack(note string, t *ticket.Ticket, lanes *lane.Set) {
+	if l, ok := lanes.Get(t.Status); note != "" && ok && l.Agentic && !l.RequiresHumanExit && !l.RequiresQuestion {
+		m.givenBack = t.ID
+	}
 }
 
 // sendBackPrompt is the status line while a send-back waits for its reason.
@@ -2736,6 +2774,7 @@ func (m *Model) forceMove() {
 
 	trimMsg := settleMessage(res.Trimmed, res.Kept, res.Filed, res.Holds, p.target.ID)
 	trimErr := res.SettleErr
+	m.gaveBack(p.note, res.Ticket, env.Lanes)
 	m.finishMove(p.ticketID)
 	if m.mode == modeMessage {
 		// finishMove has worse news of its own; do not paper over it.

@@ -349,11 +349,16 @@ func TestALookThatWasCutOffIsNoNews(t *testing.T) {
 // toldHost is a computer with these workers and nothing to carry out.
 type toldHost struct{ workers []remote.Worker }
 
-func (toldHost) State(context.Context, string) (string, string, error) { return "", "", nil }
-func (toldHost) Start(context.Context, string, string) (string, error) { return "", nil }
-func (toldHost) Stop(context.Context, string) error                    { return nil }
-func (toldHost) Answer(context.Context, string, string, string) error  { return nil }
-func (toldHost) Status(context.Context) (string, error)                { return "", nil }
+func (toldHost) State(context.Context, string) (remote.State, error) { return remote.State{}, nil }
+func (toldHost) Claim(context.Context, string, string) (remote.State, error) {
+	return remote.State{}, nil
+}
+func (toldHost) Lost(context.Context, string) bool                        { return false }
+func (toldHost) Continue(context.Context, string, string) (string, error) { return "", nil }
+func (toldHost) Start(context.Context, string, string) (string, error)    { return "", nil }
+func (toldHost) Stop(context.Context, string) error                       { return nil }
+func (toldHost) Answer(context.Context, string, string, string) error     { return nil }
+func (toldHost) Status(context.Context) (string, error)                   { return "", nil }
 func (h toldHost) Look(context.Context, []string) (map[string]remote.Look, []remote.Worker, error) {
 	return nil, h.workers, nil
 }

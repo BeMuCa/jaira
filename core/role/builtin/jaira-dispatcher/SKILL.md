@@ -558,6 +558,12 @@ Stop and report the moment any of these is true:
   looks from inside
 - a worker touched a file outside its worktree, or outside its lane
 
+A ticket a person gives back from there comes to you again by itself: a line
+starting `continue <ID>:` is typed into your tab, or a new dispatcher starts on
+the same branch. It is `jaira worker continue <id>` that does it, on whichever
+computer you run. Read the ticket again, the newest notes say why, and carry on in
+the lane it is in.
+
 ## Do not swallow what the human should hear
 
 Report **per lane**, not only at the end. When a lane finishes, write one line
