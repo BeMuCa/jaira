@@ -122,10 +122,8 @@ type job struct {
 	Begun   bool `json:"begun,omitempty"`
 	Told    bool `json:"told,omitempty"`
 	Claimed bool `json:"claimed,omitempty"`
-	// Tip is the branch on the remote as it was when this computer first looked,
-	// which Looked says it did.
-	Tip    string `json:"tip,omitempty"`
-	Looked bool   `json:"looked,omitempty"`
+	// Tip is the branch on the remote as this computer first saw it pushed.
+	Tip string `json:"tip,omitempty"`
 }
 
 // made is a claim a command made on a ticket, and who sent the command when.
@@ -522,9 +520,8 @@ func (l *Listener) do(ctx context.Context, j job) error {
 		if err != nil {
 			return err
 		}
-		if i := l.job(j.ID); !l.st.Jobs[i].Looked {
-			l.st.Jobs[i].Looked, l.st.Jobs[i].Tip = true, at.Tip
-			j.Looked, j.Tip = true, at.Tip
+		if j.Tip == "" {
+			j.Tip, l.st.Jobs[l.job(j.ID)].Tip = at.Tip, at.Tip
 		}
 		if c := l.st.Claims[id]; j.Cmd.Op == Continue && !j.Claimed && c.Is == at.Stand && c.Was == j.Cmd.Stand {
 			if c.Where != "" {

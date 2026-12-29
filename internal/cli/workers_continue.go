@@ -823,8 +823,7 @@ func mayContinue(ctx context.Context, id string, tip *string, parent string, say
 	case refs.Repo.Rev("refs/heads/"+p.o.branch) == "":
 		p.o.branch = "" // no remote to take it from: spawn.sh makes it
 	}
-	names := coreidentity.Matcher(g.dir)
-	p.mine = func(who string) bool { return who == s.Actor || names(who) }
+	p.mine = coreidentity.Matcher(g.dir)
 	if p.t, err = s.Load(id); err != nil {
 		return p, err
 	}

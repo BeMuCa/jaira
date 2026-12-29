@@ -1,7 +1,7 @@
 ---
 id: 01MB0Y5V700SP6NQV11HWQMHWG
 title: "Worker auf dem anderen Rechner: fuenf Raender aus dem Review von XX4FK3"
-status: in-progress
+status: critique
 ready: true
 creator: Sascha
 goal: "Beim Fortsetzen, Stoppen und Uebernehmen zwischen zwei Rechnern geht keine Arbeit verloren und nichts bleibt still liegen."
@@ -21,27 +21,39 @@ related: []
 follows: 01MAZ2J7TRA4AGGNSK3VXX4FK3
 commits: []
 created-at: 2026-12-29T13:00:04Z
-updated-at: 2026-12-29T21:22:12Z
+updated-at: 2026-12-29T21:44:58Z
 updated-by: Sascha
 assignee: Sascha
 assigned-by: Sascha
 claimed-by: NVV6MG-2002836
 claimed-at: 2026-12-29T21:13:13Z
 executed-by: sonnet-5-6 medium
+outcome-what: "Go on here asks the other computer again; a stop right after a start reaches that worker; a start without room claims nothing; a continue names the branch commit; a parent address counts only from one's own note; startAnew names --force where needed"
+outcome-why: "XX4FK3's review left these edges where work was lost or left lying between two computers"
+outcome-resolves: the five edges of the ticket context and the two points about continue --here
+review-summary: "core/remote/listener.go job.Looked is not needed: branchStand ignores an empty earlier tip, so 'if Tip == \"\"' does the same; internal/cli/workers_continue.go 'who == s.Actor ||' repeats what identity.Matcher already matches - use the Matcher alone"
 ---
 
 # Worker auf dem anderen Rechner: fuenf Raender aus dem Review von XX4FK3
 
 ## Definition of Done
 
-- [ ] Punkt 3 zuerst: beim Druck wird der Stand des anderen Rechners neu gefragt; Test
-- [ ] Ein Stop gleich nach einem Start trifft den neuen Worker; Test
-- [ ] Ohne freien Platz bleibt kein worker-on stehen; Test
-- [ ] Ein Continue nennt den Commit und sagt, wenn der Branch weiter ist; Test
-- [ ] Eine Adresse gilt nur, wenn sie zu einer Sitzung derselben Person gehoert; Test
-- [ ] core/release/notes/<ID>.md
-- [ ] 'continue --here' prueft alles, was hier ablehnen kann, bevor es den Worker auf dem anderen Rechner stoppt; Test
-- [ ] Wird 'continue --here' abgelehnt, nennt die Meldung nur Befehle, die in dieser Lage auch gehen; Test
+- [x] Punkt 3 zuerst: beim Druck wird der Stand des anderen Rechners neu gefragt; Test
+  proof: register.tsx goOnHere asks again before --here; test 'Go on here asks the other computer again and takes nothing from one that answers'
+- [x] Ein Stop gleich nach einem Start trifft den neuen Worker; Test
+  proof: listener.go replaced; TestAStopRightAfterAStartIsForThatWorker
+- [x] Ohne freien Platz bleibt kein worker-on stehen; Test
+  proof: workers.go startWorker checks spawn.sh before claiming; TestAStartWithoutRoomClaimsNothing
+- [x] Ein Continue nennt den Commit und sagt, wenn der Branch weiter ist; Test
+  proof: listener.go branchStand; TestAContinueNamesTheCommit
+- [x] Eine Adresse gilt nur, wenn sie zu einer Sitzung derselben Person gehoert; Test
+  proof: workers_continue.go notedParent, board.ts noteOf by; TestNotedParent (another author's note ignored)
+- [x] core/release/notes/<ID>.md
+  proof: core/release/notes/WQMHWG.md
+- [x] 'continue --here' prueft alles, was hier ablehnen kann, bevor es den Worker auf dem anderen Rechner stoppt; Test
+  proof: workers_continue.go mayContinue before claim (XX4FK3); TestARefusedTakeOverStopsNobodyAndNamesCommandsThatWork, TestARefusedContinueClaimsNothing
+- [x] Wird 'continue --here' abgelehnt, nennt die Meldung nur Befehle, die in dieser Lage auch gehen; Test
+  proof: startAnew names --force where the ticket names another computer; TestARefusedTakeOverStopsNobodyAndNamesCommandsThatWork
 
 ## Options
 
@@ -67,3 +79,6 @@ executed-by: sonnet-5-6 medium
 - **2026-12-29 21:13 · Sascha** — parent session: uds:/run/user/1001/cc-socks/2189739.sock
 - **2026-12-29 21:15 · Sascha** — decisions (worker, no open question for a person): (1) Go on here asks the other computer again with a plain 'worker continue' and takes over only when it stays silent. (2) a Stop sent by the same computer after the command that made our claim is for that worker. (3) a local start checks room (spawn.sh --check) before it claims. (4) the listener's reply to a Continue names the branch commit and says when it moved. (5) a noted parent address counts only from a note written under my own name. Left out, needs new rules: branch= in the worker record, every --no-worktree point, ranElsewhere before every claim. Items 7 and 8 were mostly done in XX4FK3: one case left, startAnew names 'worker start' which is refused while the ticket names another computer.
 - **2026-12-29 21:22 · Sascha** — waiting: Go tests, web build and cockpit tests in the jaira queue (other tickets run ahead) since 21:22
+- **2026-12-29 21:44 · Sascha** — in-progress done: go test core/remote all, internal/cli worker tests; web build/check/test 202 ok; cockpit: 61 filtered tests ok, the whole board.test.ts runs longer than the 600s limit on this loaded machine - runs in CI. The web 'Go on here' can now wait up to 100s for the other computer before it takes over.
+- **2026-12-29 21:44 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
+- **2026-12-29 21:44 · Sascha** — critique: drop job.Looked (listener.go), use coreidentity.Matcher(g.dir) alone (workers_continue.go). Let stand: spawn.sh --check runs once more on every local start (same path continue already takes, leaves no place file, on_exit removes it); on a full machine a ticket worked elsewhere now says 'no room' before 'worked elsewhere'; the cockpit keeps any author while jaira whoami says nothing, as its other lists do.
