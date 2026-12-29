@@ -1,7 +1,7 @@
 ---
 id: 01MAZ9FD31GA2AXXG7MGZZAX2Y
 title: "Schlange und Worker-Grenze schuetzen den Speicher nicht: am 2026-12-28 hat Linux Sessions beendet"
-status: signoff
+status: done
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -17,9 +17,17 @@ blocked-by: []
 related:
   - 01MAY9FFTE3N2BF49QGX5KQQRJ
   - 01MAY96P52Z13MG9ZBH18TC0RA
-commits: []
+commits:
+  - 97b50349485d2188de4ea214e7a090cdd7991e6d
+  - 4775ca5057127067c823c4366c66a8b3385e6d01
+  - cfe62acca64598936fae7c6c32d8c695ff8e4680
+  - 80e1227122d203f11fa68cde1ce5e0716d61ec04
+  - 29863cb517c3868ffb3296a1777989220771866d
+  - 59c1a8a79646cde0de7374525acd8b4816d0c910
+  - 1fec81822a6c7c3e951486f231e8c30f15b44c7a
+  - 6a60d5ef260eaca85238e237eadfcadea19002d3
 created-at: 2026-12-28T21:39:02Z
-updated-at: 2026-12-29T06:57:58Z
+updated-at: 2026-12-29T07:46:24Z
 updated-by: Sascha
 claimed-by: NVV6MG-2248877
 claimed-at: 2026-12-29T06:22:48Z
@@ -182,3 +190,7 @@ given-back: 0 before round 5
 - **2026-12-29 06:41 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
 - **2026-12-29 06:52 · Sascha** — waiting: go vet for Linux and Windows before the push (heavy) since 06:52
 - **2026-12-29 06:57 · Sascha** — waiting: checks of the merge with master (heavy) since 06:57
+- **2026-12-29 07:44 · Sascha** — ready: 6a60d5ef2
+- **2026-12-29 07:44 · Sascha** — report: jaira queue runs die before sessions and have a memory limit, nothing starts below an eighth of free memory, jaira queue warns, the cockpit tells of an ended worker with the reason; master 0.8.7 merged (no conflict came up), pushed to origin | signoff, context 260k of 1000k, cache warm 60 min | whole suite: not run yet, CI runs it; jaira hunt says 'read: limit' until the teamlead's decision on the known limit (jaira file that may be run but not read) is a note 'decision (teamlead <date>): hunt: ...'
+- **2026-12-29 07:44 · Sascha** — decision (teamlead 2026-12-29): hunt: known limit: a jaira file that may be run but not read (0711) starts no run under a memory limit; a usual install is 0755. The merge with master (6a60d5ef2) was read by the worker and CI runs the whole suite.
+- **2026-12-29 07:45 · Sascha** — Accepted from signoff: Alex 2026-12-26 im Chat: 'можешь все принять и сделать следующий релиз'. Vom Teamlead ausgefuehrt, mit --force.
