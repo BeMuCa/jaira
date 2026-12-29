@@ -13,8 +13,8 @@ Prints the first three paths of <dir>'s worktree that are not committed and
 that no ref holds, separated by spaces; nothing when there are none.
 
 Not counted: files under .jaira/tickets/ and .jaira/milestones/ that exist,
-whether untracked, staged or modified. The board's refs hold them, and a lane
-that changed no code leaves the ticket file modified until the next commit.
+whether untracked, staged or modified. The board's refs hold them; the file is
+a copy, and the next commit that carries code brings it up to date.
 
 Counted: everything else, .jaira/ included. Lanes, tags and the logbook are on
 no ref, and neither is a ticket deleted by a 'jaira logbook' not yet committed.

@@ -121,20 +121,22 @@ func startOn(cmd *cobra.Command, t *ticket.Ticket, on string) error {
 	if blob == "" {
 		return fail(ExitValidation, "not_on_ref", "%s is not on its ref, so the other computer cannot see it: jaira fetch sends it", handle)
 	}
-	if !t.RefOnly && !t.BehindRef {
-		// What the person saw is the file here, and the worker there gets the ref.
-		raw, err := os.ReadFile(t.Path)
-		if err != nil {
-			return err
-		}
-		sent, _, err := refs.Repo.Read(t.ID)
-		if err != nil {
-			return err
-		}
-		lf := func(b []byte) []byte { return bytes.ReplaceAll(b, []byte("\r\n"), []byte("\n")) }
-		if !bytes.Equal(lf(raw), lf(sent)) {
-			return fail(ExitValidation, "not_sent", "the file of %s here is not what is on its ref, which is what the worker there would read. Run 'jaira fetch', look at the ticket and start it again", handle)
-		}
+	// What the person saw is the newest state here, or a file that is no copy of
+	// it, and the worker there gets what the remote has.
+	shown, _, err := refs.Repo.ReadNewest(t.ID)
+	if err == nil && !t.RefOnly && !t.BehindRef {
+		shown, err = os.ReadFile(t.Path)
+	}
+	if err != nil {
+		return err
+	}
+	sent, _, err := refs.Repo.Read(t.ID)
+	if err != nil {
+		return err
+	}
+	lf := func(b []byte) []byte { return bytes.ReplaceAll(b, []byte("\r\n"), []byte("\n")) }
+	if !bytes.Equal(lf(shown), lf(sent)) {
+		return fail(ExitValidation, "not_sent", "%s as it stands here is not what is on its ref, which is what the worker there would read. Run 'jaira fetch', look at the ticket and start it again", handle)
 	}
 	err = withScripts(func(dir worker.Scripts) error {
 		had, err := findWorkers(cmd.Context(), dir, handle, "worker", "dispatch")
