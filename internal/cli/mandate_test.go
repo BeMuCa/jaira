@@ -159,6 +159,7 @@ func TestTheMandateLetsNothingUnfinishedThrough(t *testing.T) {
 		want string
 	}{
 		{"somebody else's", set(ticket.FieldAssignee, "berk"), "belongs to berk"},
+		{"nobody's", set(ticket.FieldAssignee, ""), "belongs to nobody"},
 		{"an open question", set(ticket.FieldQuestion, "which?"), "open question"},
 		{"a blocker", set(ticket.FieldReviewGaps, "note: a\n- blocker: b"), "names a blocker"},
 		{"sent back", set(ticket.FieldReviewVerdict, "send-back"), "send-back"},
@@ -191,15 +192,22 @@ func TestTheMandateLetsNothingUnfinishedThrough(t *testing.T) {
 // Overruled by hand it is that hand's acceptance, not the mandate's; and nobody
 // writes the mark by hand.
 func TestOnlyTheMandateMarksATicket(t *testing.T) {
-	dir, h := inSignoff(t)
-	leaves(t, dir, true, true, true)
-	if _, err := runCLI(t, dir, "set", h, ticket.FieldAcceptedAway+"=2026-12-29T10:00:00Z"); exitCode(err) != ExitUsage {
-		t.Errorf("set by hand: %v", err)
-	}
-	callAs(t, "a terminal")
-	mustCLI(t, dir, "move", h, "--to", "done", "--force")
-	if got := jsonCLI(t, dir, "show", h)["accepted_while_away"]; got != nil {
-		t.Errorf("the person's own: %v", got)
+	for name := range callers {
+		t.Run(name, func(t *testing.T) {
+			dir, h := inSignoff(t)
+			leaves(t, dir, true, true, true)
+			if _, err := runCLI(t, dir, "set", h, ticket.FieldAcceptedAway+"=2026-12-29T10:00:00Z"); exitCode(err) != ExitUsage {
+				t.Errorf("set by hand: %v", err)
+			}
+			callAs(t, name)
+			mustCLI(t, dir, "move", h, "--to", "done", "--force")
+			if got := jsonCLI(t, dir, "show", h); got["status"] != "done" || got["accepted_while_away"] != nil {
+				t.Errorf("status %v, accepted %v", got["status"], got["accepted_while_away"])
+			}
+			if out, err := runCLI(t, dir, "back"); err != nil || strings.Contains(out, "Accepted for you") {
+				t.Errorf("the return: %v\n%s", err, out)
+			}
+		})
 	}
 }
 

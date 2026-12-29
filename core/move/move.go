@@ -36,9 +36,14 @@ type Request struct {
 	// counts toward a loop lane's third return, and the gate never refuses
 	// it for a lane's max-rounds. Unlike Interactive it opens no other gate.
 	ByPerson bool
-	// ByMandate marks the teamlead's move for a person who is away and let it accept
-	// for them. The ticket says so when the gate let it through.
-	ByMandate bool
+	// ByMandate reports whether the teamlead makes this move for a person who is away
+	// and let it accept for them; nil is no. It is asked again as the move is
+	// written, for they may be back by then. A move with Force is never one: it
+	// needs no mandate, and it is how a person's own decision is carried out.
+	ByMandate func() bool
+	// ForPerson is called with a ticket accepted that way as soon as it is written,
+	// before anything slow.
+	ForPerson func(*ticket.Ticket)
 	// Force writes despite refusals; what was overridden is returned, the
 	// caller says it out loud. Nothing marks the ticket itself (deliberate).
 	Force bool
@@ -169,11 +174,12 @@ func judgeAndMove(s *ticket.Store, env gate.Env, id string, req Request) (*Resul
 		copy.ShortPath, copy.ShortPathWhy = "", ""
 		gated = &copy
 	}
+	byMandate := !req.Force && req.ByMandate != nil && req.ByMandate()
 	vs := gate.CheckAdvance(env, gated, gate.Request{
 		Landed: landed,
 		To:     req.To, Question: req.Question, Reason: req.Reason,
 		Actor: req.Actor, ActorAliases: req.ActorAliases,
-		Interactive: req.Interactive, ByPerson: req.ByPerson, ByMandate: req.ByMandate,
+		Interactive: req.Interactive, ByPerson: req.ByPerson, ByMandate: byMandate,
 	})
 	if len(vs) > 0 && !req.Force {
 		return &Result{Ticket: t, Refused: vs}, nil
@@ -191,11 +197,14 @@ func judgeAndMove(s *ticket.Store, env gate.Env, id string, req Request) (*Resul
 	}
 
 	from := t.Status
-	isForPerson := len(vs) == 0 && !req.Interactive && gate.Accepts(env.Lanes, from, req.To, req.ByMandate)
+	isForPerson := len(vs) == 0 && !req.Interactive && gate.Accepts(env.Lanes, from, req.To, byMandate)
 	note := strings.TrimSpace(req.Note)
 	t, err = s.Mutate(t.ID, func(t *ticket.Ticket) error {
 		if err := unchanged(t); err != nil {
 			return err
+		}
+		if isForPerson && !req.ByMandate() {
+			return ticket.ErrChanged // judged again, now without it
 		}
 		if len(derived) > 0 {
 			merged := ticket.MergeCommits(derived, t.Commits)
@@ -258,6 +267,10 @@ func judgeAndMove(s *ticket.Store, env gate.Env, id string, req Request) (*Resul
 	})
 	if err != nil {
 		return nil, err
+	}
+
+	if isForPerson && req.ForPerson != nil {
+		req.ForPerson(t)
 	}
 
 	res := &Result{Ticket: t, Claimed: claiming, DoDUnticked: untickedDoD(env.Lanes, t, from, req.To), LeftShortPath: left, ForPerson: isForPerson}

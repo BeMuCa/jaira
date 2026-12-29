@@ -155,6 +155,7 @@ one the real move would have returned.`,
 			// Apply the outcome and question fields first: a gate may require
 			// them, and requiring two commands to satisfy one move would be a
 			// poor contract for an agent.
+			byMandate := func() bool { return !force && actsForPerson(s) }
 			staged := func(t *ticket.Ticket) error {
 				set := func(field, val string) error {
 					if val == "" {
@@ -184,7 +185,9 @@ one the real move would have returned.`,
 				// assignee empty, and pulling the ticket into work is the act
 				// that makes it yours. Staged before the gate so the promotion
 				// gate's assignee requirement is satisfied by the pull itself.
-				if strings.TrimSpace(t.Assignee) == "" {
+				// Not one the mandate would accept: it covers the person's own
+				// tickets, and claiming makes nobody's one of them.
+				if strings.TrimSpace(t.Assignee) == "" && !(byMandate() && gate.Accepts(env.Lanes, t.Status, to, true)) {
 					if err := t.Doc().SetScalar(ticket.FieldAssignee, identity()); err != nil {
 						return err
 					}
@@ -231,7 +234,7 @@ one the real move would have returned.`,
 					To:     to, Question: question, Reason: reason,
 					Actor: identity(), ActorAliases: identityAliases(),
 					ByPerson:  atATerminal(),
-					ByMandate: actsForPerson(s),
+					ByMandate: byMandate(),
 				}
 				return reportDryRun(cmd, env, t, to, gate.CheckAdvance(env, t, req), force)
 			}
@@ -256,7 +259,12 @@ one the real move would have returned.`,
 					return envFor(s, t)
 				},
 				ByPerson:    atATerminal(),
-				ByMandate:   actsForPerson(s),
+				ByMandate:   byMandate,
+				ForPerson: func(t *ticket.Ticket) {
+					if err := journalAccepted(s, t); err != nil {
+						fmt.Fprintf(cmd.ErrOrStderr(), "warning: the summary for the person will miss %s, for the journal could not be written: %v\n", ticket.Handle(t.ID), err)
+					}
+				},
 				ClaimOnPull: false,
 				Folder:      logbookFolder(),
 				Prepare: func(tk *ticket.Ticket) error {
@@ -279,11 +287,6 @@ one the real move would have returned.`,
 			// rather than at their next fetch, so the user's own script gets
 			// called with it.
 			fireHook("move", s, res.Ticket)
-			if res.ForPerson {
-				if err := journalAccepted(s, res.Ticket); err != nil {
-					fmt.Fprintf(cmd.ErrOrStderr(), "warning: the summary for the person will miss %s, for the journal could not be written: %v\n", ticket.Handle(t.ID), err)
-				}
-			}
 			t = res.Ticket
 			if res.LeftShortPath != "" {
 				asked := to

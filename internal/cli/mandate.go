@@ -3,7 +3,6 @@ package cli
 import (
 	"fmt"
 	"os"
-	"time"
 
 	"github.com/spf13/cobra"
 
@@ -108,5 +107,5 @@ func journalAccepted(s *ticket.Store, t *ticket.Ticket) error {
 	if err != nil {
 		return err
 	}
-	return j.Add(journal.Entry{At: time.Now(), Kind: journal.Accepted, Tickets: []string{ticket.Handle(t.ID)}, Text: t.Title, By: s.Actor})
+	return j.Add(journal.Entry{At: t.AcceptedAway, Kind: journal.Accepted, Tickets: []string{ticket.Handle(t.ID)}, Text: t.Title, By: s.Actor})
 }

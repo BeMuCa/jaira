@@ -36,14 +36,15 @@ export function isWriting(origin: string, text: string): boolean {
 
 // Whether a message of the person's own begins by saying that they are leaving.
 // jaira believes only their word that they are away, and an agent that passes it on
-// is none, so the cockpit hears it here. Said another way it goes unheard: the
-// teamlead then keeps quiet and accepts nothing.
+// is none, so the cockpit hears it here: a sentence of its own, with no more in it
+// than a time of day. Said another way it goes unheard, and the teamlead accepts
+// nothing; heard wrongly it would accept beside a person who sits there.
 const LEAVES = new RegExp(
   "^\\s*(?:(?:ok|okay|so|gut|ладно|ок|всё|все)[,.!]?\\s+)?(?:"
   + "i(?:['’]m| am) (?:off|away|leaving|gone)(?: now)?"
   + "|ich bin (?:(?:jetzt|dann|mal|nun) ){0,2}weg"
   + "|(?:я )?(?:уш[её]л|ушла|ухожу|отош[её]л|отошла)"
-  + ")(?=\\s*(?:$|[.,;!\\n])|\\s+(?:until|till|for|bis|до|на)\\s)", 'i')
+  + ")(?:\\s+(?:until|till|bis|до)\\s+\\d{1,2}(?:[:.]\\d{2})?(?:\\s*(?:uhr|h|am|pm))?)?\\s*(?:$|[.,;!\\n])", 'i')
 
 export const saysAway = (text: string): boolean => LEAVES.test(text)
 

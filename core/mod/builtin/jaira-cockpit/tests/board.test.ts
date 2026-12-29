@@ -6804,7 +6804,7 @@ describe('the overview', () => {
     const texts = (await pane.findAll({ type: 'Text' })).map(x => x.text)
     // Queue is the open tab: one section beneath the other, each heading a fold button with its count.
     const labels = (await pane.findAll({ type: 'Button' } as never)).map(b => (b.props as { label: string }).label)
-    expect(labels).toEqual(['Queue', 'Log', 'Workers', 'Reports', 'Close', 'Phone', 'Phone everywhere', 'Away', 'Away everywhere', '▾ In work (1)', '▾ Queue (1)', '▾ Put back (2)'])
+    expect(labels).toEqual(['Queue', 'Log', 'Workers', 'Reports', 'Close', 'Phone', 'Phone everywhere', 'Away', 'Away everywhere', 'Away: accept for me', '▾ In work (1)', '▾ Queue (1)', '▾ Put back (2)'])
     expect((await pane.findAll({ type: 'Box' })).filter(b => 'width' in b.props)).toEqual([])
     expect(texts).not.toContain('Created and put back, last 7 days')
     expect(texts).toContain('T8QS1Y | in-progress | filter')
@@ -6965,7 +6965,7 @@ describe('the overview', () => {
     await (await $.ui.mount(BAND)).press({ key: 'overview' })
     const pane = await $.ui.mount(OVERVIEW)
     const labels = (await pane.findAll({ type: 'Button' } as never)).map(b => (b.props as { label: string }).label)
-    expect(labels.slice(9)).toEqual(['▾ Owed after done (1)', '▾ In work (1)', '▾ Queue (0)', '▾ Put back (0)'])
+    expect(labels.slice(10)).toEqual(['▾ Owed after done (1)', '▾ In work (1)', '▾ Queue (0)', '▾ Put back (0)'])
     const texts = (await pane.findAll({ type: 'Text' })).map(x => x.text)
     expect(texts).toContain('D1D1D1 | done | finished')
     expect(texts).toContain('  Alex: upload the video; announce it')
@@ -11556,10 +11556,12 @@ describe('where the person is (E38458)', () => {
     const others = [
       says("I'm off", 'peer'), says('ich bin weg', 'plugin'), says('<hc from="t3">ich bin weg</hc>'),
       says("I'm off the opinion that it works"), says('Bin ich weg?'), says('when I am away, go on'), says('ich bin weggegangen'), says('ушёлк'),
+      says('ушла на ревью задача K3'), says('Ушёл на прод старый конфиг, верни'), says("I'm leaving for you the choice of the name"),
+      says("I'm away for a week from Monday, plan for it"), says('ich bin weg bis 3 Tickets fertig sind'),
     ]
     for (const m of others) await $.prompt.submit(m)
     expect(w.asPerson).toEqual([])
-    const leaving = ["I'm off", 'ok, I am leaving now.', 'Ich bin dann mal weg, mach weiter', 'ich bin weg bis 18:30', 'Я ушёл', 'ухожу!']
+    const leaving = ["I'm off", 'ok, I am leaving now.', 'Ich bin dann mal weg, mach weiter', 'ich bin weg bis 18:30', 'Я ушёл', 'ухожу!', 'ушла до 18:30.', "I'm away until 6 pm"]
     for (const [i, text] of leaving.entries()) {
       await $.prompt.submit(says(text))
       expect(w.asPerson.length).toBe(i + 1)
