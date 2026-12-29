@@ -125,7 +125,8 @@ func (d *decidable) untouched() {
 }
 
 // written says a write made no file where there was none, and brought an old one
-// up to the ref with a copy of what only it held.
+// up to a state of the ref with a copy of what only it held. A write after that
+// one leaves the file, a mere copy by then, as it is.
 func (d *decidable) written() {
 	d.t.Helper()
 	if d.path == "" {
@@ -136,8 +137,13 @@ func (d *decidable) written() {
 	if len(files) != 1 {
 		d.t.Fatalf("files %v", files)
 	}
-	if now, _ := os.ReadFile(files[0]); strings.TrimSpace(string(now)) != strings.TrimSpace(d.onRef()) {
-		d.t.Errorf("the file:\n%s\nthe ref:\n%s", now, d.onRef())
+	now, _ := os.ReadFile(files[0])
+	onRef := d.onRef()
+	had := func(sha string) bool {
+		return strings.TrimSpace(gitOut(d.t, d.bare, "show", sha+":"+d.id+".md")) == strings.TrimSpace(string(now))
+	}
+	if !slices.ContainsFunc(strings.Fields(gitOut(d.t, d.bare, "rev-list", gitref.RefName(d.id))), had) {
+		d.t.Errorf("the file:\n%s\nthe ref:\n%s", now, onRef)
 	}
 	if kept := d.kept(); !slices.Contains(kept, string(d.old)) {
 		d.t.Errorf("no copy of the old file among %q", kept)
@@ -260,7 +266,7 @@ var halfFailures = []halfFailure{
 // waits says a failed push is no refusal: a write on an old file is on the file
 // and waits, see TestWebWriteOnAnOldFileWaits.
 func waits(place, failure string) bool {
-	return place == "behind" && (failure == "push denied" || failure == "lost race")
+	return place == "behind" && (failure == "push denied" || failure == "lost race" || failure == "offline")
 }
 
 // Whatever refuses or fails a decision leaves the ref and the file as they were
@@ -621,7 +627,7 @@ func TestWebDecisionLeavesALostOrQueuedWriteAlone(t *testing.T) {
 			}
 			d.old, _ = os.ReadFile(d.path)
 			before := d.sha()
-			if behind := d.shown()["behind-ref"] == true; behind != (place == "lost race") {
+			if behind := d.shown()["behind-ref"] == true; !behind {
 				t.Fatalf("behind %v", behind)
 			}
 			if place == "lost race" {
@@ -1058,6 +1064,7 @@ func newManyPlaces(t *testing.T, places ...string) *manyPlaces {
 				t.Fatal(err)
 			}
 		case "file":
+			current(t, ada, id)
 		default:
 			if err := os.Remove(path); err != nil {
 				t.Fatal(err)
@@ -1233,4 +1240,76 @@ func TestWebClaimNamesTheVersionItWasAppliedTo(t *testing.T) {
 	if from := ans["noted"].(map[string]any)["from"]; from == was {
 		t.Errorf("noted from %v, the version before the note", from)
 	}
+}
+
+// A write queued here that the ref has moved past: the page shows this side, so
+// no decision goes over what the other wrote.
+func TestWebDecidesNothingOverAnOvertakenWrite(t *testing.T) {
+	for _, place := range []string{"file", "behind"} {
+		for _, op := range []string{"accept", "archive", "logbook", "delete", "reject"} {
+			t.Run(place+"/"+op, func(t *testing.T) {
+				lane := "signoff"
+				if op == "logbook" {
+					lane = "done"
+				}
+				d := newDecidable(t, place, lane, "ada", true)
+				gitRun(t, d.ada, "remote", "set-url", "origin", d.bare+"-gone")
+				d.b.want(200, "POST", "/"+d.id+"/notes", `{"text":"queued here"}`)
+				gitRun(t, d.ada, "remote", "set-url", "origin", d.bare)
+				d.teammate("context=DO NOT ACCEPT")
+				ref := gitref.RefName(d.id)
+				gitRun(t, d.ada, "fetch", "--quiet", "origin", "+"+ref+":"+ref)
+				version := `"version":` + quote(d.shown()["version"].(string))
+				method, path, body := "POST", "/"+op, `{`+version+`}`
+				switch op {
+				case "accept":
+					path, body = "/move", `{"to":"done","from":"signoff","shown":"",`+version+`}`
+				case "delete":
+					method, path, body = "DELETE", "", `{"confirm":`+quote(d.h)+`,`+version+`}`
+				case "reject":
+					body = `{"why":"no",` + version + `}`
+				}
+				if code, ans := d.b.call(method, "/"+d.id+path, body); code != 409 {
+					t.Errorf("%d %v; want 409", code, ans["error"])
+				}
+			})
+		}
+	}
+}
+
+// What a teammate wrote and nobody here has fetched counts as well: the lane's
+// File away leaves a ticket sent back on the board, and an answer is refused.
+func TestWebDecidesNothingOverAnUnfetchedWrite(t *testing.T) {
+	for _, queued := range []bool{true, false} {
+		t.Run(fmt.Sprintf("file away, queued %v", queued), func(t *testing.T) {
+			d := newDecidable(t, "file", "done", "ada", true)
+			if queued {
+				gitRun(t, d.ada, "remote", "set-url", "origin", d.bare+"-gone")
+			}
+			d.b.want(200, "POST", "/"+d.id+"/notes", `{"text":"mine"}`)
+			gitRun(t, d.ada, "remote", "set-url", "origin", d.bare)
+			t.Setenv("JAIRA_USER", "grace")
+			for _, args := range [][]string{{"fetch"}, {"move", d.id, "--to", "in-progress", "--force"}} {
+				if out, err := runAndSend(t, d.grace, args...); err != nil {
+					t.Fatalf("%v: %v\n%s", args, err, out)
+				}
+			}
+			t.Setenv("JAIRA_USER", "")
+			ans := d.b.logbook(200, "POST", `{"board":"","ids":`+idList(d.id)+`}`)
+			if len(titles(ans)) != 0 || !strings.Contains(keptText(ans), d.h) {
+				t.Errorf("filed %v, kept %q; want it kept", titles(ans), keptText(ans))
+			}
+		})
+	}
+	t.Run("answer", func(t *testing.T) {
+		d := newDecidable(t, "file", "human", "ada", false)
+		gitRun(t, d.ada, "remote", "set-url", "origin", d.bare+"-gone")
+		d.b.want(200, "POST", "/"+d.id+"/notes", `{"text":"queued here"}`)
+		gitRun(t, d.ada, "remote", "set-url", "origin", d.bare)
+		d.teammate("context=THE FACTS CHANGED")
+		path, body := d.decision("answer stays")
+		if code, ans := d.b.call("POST", path, body); code != 409 {
+			t.Errorf("%d %v; want 409", code, ans["error"])
+		}
+	})
 }

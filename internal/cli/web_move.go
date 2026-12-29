@@ -172,7 +172,7 @@ func (w *webSource) inOwnTree(env gate.Env, at *pageAt) gate.Env {
 // unseen refuses a decision on a file whose queued write the ref has moved
 // past: the page shows the file, and the person has not seen what the ref says.
 func (w *webSource) unseen(t *ticket.Ticket) error {
-	if offRef(t) || !w.y.Overtaken(t) {
+	if !w.y.Overtaken(t) {
 		return nil
 	}
 	return fmt.Errorf("%s: a write here has not been sent and the ticket changed on the remote since; nothing was written — it is being sent now; read the ticket and press again: %w",
@@ -253,8 +253,9 @@ func (w *webSource) moveOne(id string, in web.MoveInput, fetched fetchOutcome, l
 	if onRef && in.Version == "" {
 		return res, unread(t)
 	}
-	// Writing the ref fetches too: refused here, before that one could hang.
-	if onRef && fetched.offline {
+	// Writing the ref fetches too: refused here, before that one could hang. A copy
+	// of the ticket queues its write where the remote only is out of reach.
+	if t.RefOnly && fetched.offline {
 		return res, fmt.Errorf("%s can only be written on its ref here, and the remote could not be reached for a card before it, so it was not asked again\n  nothing was written; try again when the remote is reachable", ticket.Handle(t.ID))
 	}
 	if onRef && fetched.noAnswer {
@@ -287,6 +288,9 @@ func (w *webSource) moveOne(id string, in web.MoveInput, fetched fetchOutcome, l
 
 	// Asked inside the write, of the ticket that is written.
 	check := func(t *ticket.Ticket) error {
+		if err := w.unseen(t); err != nil {
+			return err
+		}
 		if err := edit.CheckVersion(t, in.Version); err != nil {
 			return err
 		}
@@ -386,7 +390,7 @@ func (f fetchOutcome) say(vs gate.Violations) gate.Violations {
 	}
 	for i := range vs {
 		switch vs[i].Code {
-		case gate.CodeNeedsCommits, gate.CodeNeedsBughunt, gate.CodeHuntUncommitted:
+		case gate.CodeNeedsCommits, gate.CodeNeedsBughunt, gate.CodeNeedsClosing, gate.CodeHuntUncommitted:
 			vs[i].Message += fmt.Sprintf(". The branches could not be fetched (%s), so this was judged on what was fetched last", f.problem)
 		}
 	}

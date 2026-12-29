@@ -13,12 +13,23 @@
   } = $props();
 
   const other = $derived(people.find((p) => p.id === person));
+  const NEAR_PX = 48;
 
-  // The newest message is in view when a conversation opens and when one comes.
+  // The newest message is in view when a conversation opens, when one is sent, and
+  // when one comes while the end is on screen: whoever reads further up stays there.
+  let list = $state<HTMLElement>();
   let end = $state<HTMLElement>();
-  $effect(() => {
-    void person;
-    if (talk?.lines.length) untrack(() => void tick().then(() => end?.scrollIntoView({ block: 'nearest' })));
+  const newest = $derived(talk?.lines.length ? `${talk.with} ${talk.lines.length} ${talk.lines.at(-1)!.at ?? ''}` : '');
+  let shownOf = '';
+  $effect.pre(() => {
+    if (newest === '') return;
+    untrack(() => {
+      const isOther = shownOf !== talk!.with;
+      shownOf = talk!.with;
+      const bottom = Math.min(innerHeight, list?.getBoundingClientRect().bottom ?? 0);
+      const isAtEnd = !!end && end.getBoundingClientRect().top <= bottom + NEAR_PX;
+      if (isOther || isAtEnd || talk!.lines.at(-1)!.out) void tick().then(() => end?.scrollIntoView({ block: 'nearest' }));
+    });
   });
   function key(e: KeyboardEvent) {
     if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey) || e.isComposing) return;
@@ -45,7 +56,7 @@
         <h2>{other?.name ?? 'This person is not on the board any more'}</h2>
       </div>
       {#if talk}
-        <ol class="lines">
+        <ol bind:this={list} class="lines">
           {#each talk.lines as l, i (i)}
             <li class="line" class:out={l.out}>
               <span class="sub">{l.out ? 'You' : l.from}{#if l.at}{' · '}<time datetime={l.at}>{dateTime(l.at)}</time>{/if}{#if l.about}{' · '}about {l.about}{/if}</span>

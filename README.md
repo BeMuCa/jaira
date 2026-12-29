@@ -98,7 +98,7 @@ mixes committed content with scratch state.
 - **Several milestones at once.** `M` on the board opens the milestone picker.
   Tick milestones with space and press enter to see the tickets of all of them.
   - Use case: look at the tickets of two releases side by side.
-- **Tickets are markdown files in git.** One call files a complete ticket:
+- **Tickets are markdown in git.** One call files a complete ticket:
   `jaira create <title> --goal … --context … --dod …`. Then
   `jaira dod <id> <n> --done --proof "<file:line or test>"` ticks a criterion
   and says what makes it true.
@@ -277,6 +277,11 @@ lanes and lists what changed since the version that last ran there. Commit
 that section along with your next change, or leave it — it is only the agents'
 copy of the rules.
 
+It also looks for what only a ticket file holds — a change typed into it, or
+written by an older jaira — in every worktree of the clone. The ticket takes the
+file over when it has not changed since; else it stays as it is. Either way it
+gets a note with the difference, and the file is copied first and the copy named.
+
 That is all a plain `jaira update` writes. Right after the jaira-section line it
 prints a line for each part that is behind — roles, lanes — naming the switch
 that brings it up:
@@ -397,9 +402,10 @@ updated-by: berk
 - [ ] reviewed and merged
 ```
 
-The file format *is* the API. It is hand-editable, and writing one field rewrites
-only that field's bytes, so a lane change shows up in git as a one-line diff, not
-a reformatted file.
+The file format *is* the API. Writing one field rewrites only that field's bytes,
+so a lane change shows up in git as a one-line diff, not a reformatted file. On a
+board with a remote the file in a commit is a copy of the ticket's ref, so change
+a ticket with `jaira`, not in the file (see below).
 
 Three details are load-bearing:
 
@@ -654,14 +660,25 @@ changed holds it back until `jaira resolve`. The next command says which, and
 where your version is kept. This is also why the board and the git merge driver can write tickets
 at all — neither may block on a network.
 
-**The ticket file stays in the code commit as well**, and the two answer
-different questions:
+**The code commit carries the ticket file as well**, as a copy of the ref that
+jaira makes: `jaira claim`, `pull`, `take` and `share` install a `pre-commit` and
+a `post-commit` hook in this clone, and a commit that carries code gets the file
+of the ticket its branch is named after (`feat/a3k9qp`) and of every ticket whose
+file is staged. Nobody stages it, and no other command leaves a ticket file for
+`git status` to report. A hook of your own is never written over, nor is
+jaira's once you add a line to it: jaira looks for its own line there and prints
+it where it is missing, to be added as it stands. The hook never stops a commit.
+`jaira export <id>` does the same by hand — needed for a second ticket on one
+branch. A project can have its CI refuse a ticket file that was never a state of
+its ref, as this one does with `scripts/check-ticket-refs.sh`.
+
+The two answer different questions:
 
 | | File in the commit | Ref |
 |---|---|---|
 | Answers | what this change was, and why | where the ticket stands now, and with whom |
 | Read by | the reviewer of the diff | the board, notifications, another machine |
-| Changes | once, with the code | on every move, claim, note |
+| Changes | with the next commit that carries code | on every move, claim, note |
 | Lives | permanently, in the history | while the ticket is on the board |
 
 On the board it is one story per ticket, not two panes to compare: the local
@@ -782,7 +799,7 @@ sequenceDiagram
     A->>R: jaira pull  (same ticket)
     R-->>A: refused: "grace has it"
     Note over A: nothing written on Ada's disk
-    B->>B: work, commit the ticket with the code
+    B->>B: work, commit the code (jaira adds the ticket)
     B->>R: jaira move --to review
     B->>R: jaira release  (optional)
     Note over B: assignee cleared, file removed:<br/>anybody can pull it again
@@ -1063,8 +1080,11 @@ walk-through in German: **[docs/how-to-work-with-jaira.html](docs/how-to-work-wi
   refused and names who holds the places. Without it there is no limit. And
   `jaira queue run --as <kind> <command>` runs a heavy command - a test suite, a
   build, a video - once the computer has the cores and the memory that kind took
-  before; small runs, without `--as`, go past it. `jaira queue` shows who runs,
-  who waits and why.
+  before; small runs, without `--as`, go past it, until it has waited for five
+  minutes and fits beside the heavy ones that run. `jaira queue` shows who runs,
+  who waits and why. While less than an eighth of the memory is free neither a
+  worker nor a run starts; on Linux a run has a memory limit, and when the memory
+  is full all the same, the system ends a run before a session.
 - Every question either of them puts to you comes as a choice of two to four
   options, the recommended one first, rather than a paragraph to answer.
 - `jaira roles list` shows the roles the binary you run carries.
@@ -1190,13 +1210,18 @@ changes for anybody.
   `answer:`, and every question with its answer is kept on this machine under
   `~/.jaira/questions/`. The board lists them too, in Comms (`i`), and an
   answer given there goes the same way.
+- Away or on the phone: switch it in the Overview or with `/cockpit
+  away|phone|back [all]`, as `jaira away` does. Every session hears it with each
+  message until you write in the project again, and then gets a short summary of
+  what happened to tell you. After 45 minutes without a word from you the frame
+  offers it; it never sets it by itself.
 - `/cockpit ticket <id>` opens the same tab on a ticket: its reports and what its
   agents used (`~/.jaira/metrics.csv`, one row per session, in the columns of
   `scripts/lane-eval/metrics.sh`).
 - In a session that carries a ticket — the worker, lane or dispatcher a
   `spawn.sh` tab starts — the mod only writes the session's record and
-  metrics: messages to it arrive as written, and it has no frame, threads or
-  cache guard.
+  metrics: messages to it arrive as written, with one line beside them while you
+  are away or on the phone, and it has no frame, threads or cache guard.
 
 Every text is in English, whatever Claude Code's `language` setting. In a project without a board, or without `jaira` on `PATH`, the
 board parts stay out of sight and the rest works as usual — so the mod is
@@ -1291,6 +1316,7 @@ jaira epic <cmd>           create, add, rm, show — an epic lives on its own re
 jaira road ls              the roadmap swimlanes and the milestones each lists
 jaira road <cmd>           create, add, rm, set — a road is a swimlane, kept on its own ref
 jaira dod <id> <n>         mark a checklist item --doing / --done / --todo / --superseded
+jaira hunt <id>            what a bug hunter reads next: files and commits of the change, not the ticket
 jaira note <id> <text>     record what you worked out, so a later session can pick it up
 jaira receipt <id> <result> record that a receipt-required lane's side effect happened, once per round
 jaira validate             check every ticket on the board for damage
@@ -1304,9 +1330,12 @@ jaira delete <id>          remove a ticket's file for good (type the handle back
 jaira move <id> --to ...   move lanes, applying the gates
 jaira next                 the next actionable ticket
 jaira resume               work left in progress, with everything recorded about it
+jaira away [phone]         say you are not at the computer, so nobody writes you reports
+jaira back                 you are again: what happened meanwhile, once
 jaira journal              what happened in this project, and a summary of where it stands
 jaira fetch                fetch the tickets travelling on their own git refs
 jaira pull <id>            take a ticket over and put it on your disk
+jaira export <id>          stage a copy of the ticket for the next commit
 jaira release <id>         hand a ticket back so somebody else can take it
 jaira snapshot             write the board's backup branch and clear landed refs
 jaira claim <id>           take a 30-minute lease on a ticket
@@ -1546,9 +1575,9 @@ getting weaker.
 the ticket rides in the same commits as the code, and the branch arrives through
 a pull request — which is what makes the diff readable: the change and what it
 was for in one place. It rides with the code and never alone: a lane that
-changed no code — critique, testing, review — commits nothing at all, and leaves
-the ticket file for the next commit that carries code — or, when none follows,
-for the commit that files it away with `jaira logbook` — so the branch shows the
+changed no code — critique, testing, review — commits nothing at all: the next
+commit that carries code takes the ticket along — or, when none follows, the
+commit that files it away with `jaira logbook` — so the branch shows the
 work rather than one entry per lane that passed over it.
 
 The pull request belongs to the maintainer from the moment it exists. An agent

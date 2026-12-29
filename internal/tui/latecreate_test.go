@@ -23,10 +23,10 @@ func (f *failingWrite) Base(string, *ticket.Ticket) (*ticket.Ticket, error) {
 	}
 	return nil, nil
 }
-func (f *failingWrite) RecordRef(string, []byte) error   { return nil }
-func (f *failingWrite) Replacing(*ticket.Ticket) error   { return nil }
-func (f *failingWrite) RecordFiled(string, []byte) error { return nil }
-func (f *failingWrite) RecordDelete(string) error        { return nil }
+func (f *failingWrite) RecordRef(string, []byte) error         { return nil }
+func (f *failingWrite) Replacing(*ticket.Ticket) (bool, error) { return false, nil }
+func (f *failingWrite) RecordFiled(string, []byte) error       { return nil }
+func (f *failingWrite) RecordDelete(string) error              { return nil }
 
 // written checks that one ticket was made, is open, and is named by the message
 // with what failed; it returns after the message is closed.

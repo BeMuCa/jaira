@@ -53,6 +53,19 @@ func filedConflict(t *testing.T, args func(h string) []string, theirs func(bare,
 func offChain(t *testing.T, dir, id string) {
 	t.Helper()
 	gitRun(t, dir, "update-ref", "-d", gitref.LocalRoot+"tickets/"+id)
+	// That jaira wrote the file as well.
+	s, err := ticket.At(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, ok := outbox.At(s).Pending(id)
+	f, err := s.LoadFile(id)
+	if !ok || e.Op != outbox.OpWrite || err != nil {
+		return
+	}
+	if err := os.WriteFile(f.Path, []byte(e.Content), 0o644); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // refusedBefore is what jaira 0.6.16 left where a background send met a
@@ -296,9 +309,13 @@ func TestAConflictMetByAnotherTicketsCommandIsTold(t *testing.T) {
 				gitRun(t, clone, "remote", "set-url", "origin", "http://127.0.0.1:1/none")
 				mustCLI(t, clone, args...) // no network: it stays a file, and note is what sends it
 				gitRun(t, clone, "remote", "set-url", "origin", bare)
-				for _, tk := range mustList(t, clone) {
-					if tk.ID != id {
-						other = tk.ID
+				refs, err := (&gitref.Repo{Dir: clone}).States() // unsent ones too
+				if err != nil {
+					t.Fatal(err)
+				}
+				for x := range refs {
+					if x != id {
+						other = x
 					}
 				}
 				args = []string{"note", other, "on its own ticket alone"}
@@ -315,15 +332,6 @@ func TestAConflictMetByAnotherTicketsCommandIsTold(t *testing.T) {
 			}
 		})
 	}
-}
-
-func mustList(t *testing.T, dir string) []*ticket.Ticket {
-	t.Helper()
-	all, err := ticketStore(t, dir).List()
-	if err != nil {
-		t.Fatal(err)
-	}
-	return all
 }
 
 // The page shows a refused write with its next step, for as long as it is on

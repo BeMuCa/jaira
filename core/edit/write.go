@@ -1,6 +1,9 @@
 package edit
 
 import (
+	"errors"
+
+	"github.com/BeMuCa/jaira/core/gitref"
 	"github.com/BeMuCa/jaira/core/refsync"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
@@ -43,14 +46,15 @@ func Write(s *ticket.Store, y *refsync.Syncer, id, ifVersion, doing, again strin
 
 // LoadFresh is the ticket id names, for a write that is judged by what the person
 // was shown. A file older than its ref was shown as the ref had it, so the remote
-// is asked first: a teammate's write since then has to refuse this one. doing and
-// again are as for Write.
+// is asked first: a teammate's write since then has to refuse this one. Without a
+// network the state here is the newest there is; the write waits, and its send
+// brings the two together. doing and again are as for Write.
 func LoadFresh(s *ticket.Store, y *refsync.Syncer, id, doing, again string) (*ticket.Ticket, error) {
 	t, err := s.Load(id)
 	if err != nil || !t.BehindRef {
 		return t, err
 	}
-	if err := y.FetchBehind(t.ID); err != nil {
+	if err := y.FetchBehind(t.ID); err != nil && !errors.Is(err, gitref.ErrOffline) && !errors.Is(err, gitref.ErrNoRepo) {
 		return nil, refWriteErr(ticket.Handle(t.ID), doing, again, err)
 	}
 	return s.Load(t.ID)

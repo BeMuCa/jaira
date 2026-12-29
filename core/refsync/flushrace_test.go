@@ -107,7 +107,8 @@ func TestAWriteMeetingAnotherFlushIsNotStale(t *testing.T) {
 func TestAPullMeetingAFlushKeepsTheSentWrite(t *testing.T) {
 	ada, _, id, remote := bothHold(t)
 	setField(t, ada, id, "goal", "queued")
-	before := fileOf(t, ada, id)
+	before := newestText(t, ada, id)
+	put(t, ticketPath(t, ada, id), before)
 	err := meetingAFlush(t, ada, func() error {
 		_, err := ada.syncer.Pull(id, false)
 		return err
@@ -126,7 +127,7 @@ func TestAPullMeetingAFlushKeepsTheSentWrite(t *testing.T) {
 func TestAHandEditOnAWriteBeingSentIsNotHeld(t *testing.T) {
 	ada, _, id, remote := bothHold(t)
 	setField(t, ada, id, "goal", "queued")
-	put(t, ticketPath(t, ada, id), fileOf(t, ada, id)+"- MINE\n")
+	put(t, ticketPath(t, ada, id), newestText(t, ada, id)+"- MINE\n")
 	err := meetingAFlush(t, ada, func() error {
 		_, err := ada.store.Mutate(id, setting("external", "ADA"))
 		return err
@@ -186,7 +187,7 @@ func TestAPullDoesNotWriteAnEarlierStateOverALaterWrite(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	has(t, "the file", fileOf(t, ada, id), "goal: LATER")
+	has(t, "the newest state here", newestText(t, ada, id), "goal: LATER")
 	has(t, "the remote", remoteOf(t, remote, id), "goal: LATER", "TEAM")
 }
 

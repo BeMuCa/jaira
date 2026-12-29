@@ -551,22 +551,33 @@ func patchSides(patch string) (before, after string) {
 // subdirectory of it (init and share support that), so its .jaira/ is
 // matched below the board's own prefix; a path outside the board's
 // directory is code.
-func (r *Repo) anyCode(list string) bool {
-	prefix, _ := r.run("rev-parse", "--show-prefix")
-	prefix = strings.TrimSpace(prefix)
+func (r *Repo) anyCode(list string) bool { return len(r.codeIn(list)) > 0 }
+
+// codeIn is git's NUL-separated list of paths without the board data in it.
+func (r *Repo) codeIn(list string) []string {
+	prefix := r.boardPrefix()
+	var code []string
 	for _, p := range strings.Split(list, "\x00") {
-		if p = strings.TrimSpace(p); p == "" {
-			continue
-		}
-		rel, inBoard := strings.CutPrefix(p, prefix)
-		if !inBoard || !isBoardData(rel) {
-			return true
+		if p = strings.TrimSpace(p); p != "" && isCode(prefix, p) {
+			code = append(code, p)
 		}
 	}
-	return false
+	return code
 }
 
-// isBoardData reports a path under .jaira/ that is no lane prompt: tickets,
+// boardPrefix is the board's directory below the repository root, "" at it.
+func (r *Repo) boardPrefix() string {
+	prefix, _ := r.run("rev-parse", "--show-prefix")
+	return strings.TrimSpace(prefix)
+}
+
+// isCode reports one path that is no data of the board at prefix.
+func isCode(prefix, p string) bool {
+	rel, inBoard := strings.CutPrefix(p, prefix)
+	return !inBoard || !isBoardData(rel)
+}
+
+// isBoardData reports a path under .jaira/ that is no rule of the board: tickets,
 // tags, milestones, settings — what the board writes, not code. Lane prompts
 // are today's board's in .jaira/lanes/ and a named board's in
 // .jaira/boards/<name>/lanes/ (core/lane boardLanesDir).
@@ -575,7 +586,10 @@ func isBoardData(p string) bool {
 	if !ok {
 		return false
 	}
-	if strings.HasPrefix(rest, "lanes/") {
+	if rest == "lanes/corrections" { // jaira's own record of what it corrected
+		return true
+	}
+	if strings.HasPrefix(rest, "lanes/") || rest == "bugfix" { // what a lane does, and what the short path allows
 		return false
 	}
 	if board, ok := strings.CutPrefix(rest, "boards/"); ok {

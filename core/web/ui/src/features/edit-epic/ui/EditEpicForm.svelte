@@ -14,7 +14,7 @@
 
   const fieldsOf = (e: Epic): EpicFields => ({ title: e.title, description: e.description, body: e.body });
 
-  // What the editor opened on. The page reloads the epics every minute; the
+  // What the editor opened on. The page reloads the epics on every change; the
   // form keeps this, so a save is checked against what the person read.
   const opened = untrack(() => fieldsOf(epic));
   let base = $state(opened);

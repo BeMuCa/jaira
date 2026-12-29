@@ -10,6 +10,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -106,6 +107,25 @@ func TestQueueHelperCommand(t *testing.T) {
 			}
 			time.Sleep(50 * time.Millisecond)
 		}
+		os.Exit(0)
+	case "oomscore": // its own, and that of a child
+		own, _ := os.ReadFile("/proc/self/oom_score_adj")
+		below, _ := exec.Command("cat", "/proc/self/oom_score_adj").Output()
+		fmt.Print(strings.TrimSpace(string(own)), " ", strings.TrimSpace(string(below)))
+		os.Exit(0)
+	case "eat", "childeats": // so many MB
+		if what == "childeats" { // and says itself that all went well
+			c := exec.Command(os.Args[0], "-test.run=^TestQueueHelperCommand$")
+			c.Env = append(os.Environ(), "JAIRA_TEST_COMMAND=eat="+arg)
+			_ = c.Run()
+			os.Exit(0)
+		}
+		mb, _ := strconv.Atoi(arg)
+		held := make([]byte, mb<<20)
+		for i := range held {
+			held[i] = 1
+		}
+		fmt.Print("ate ", len(held)>>20)
 		os.Exit(0)
 	case "nice":
 		out, _ := exec.Command("ps", "-o", "ni=", "-p", fmt.Sprint(os.Getpid())).Output()
@@ -253,6 +273,101 @@ func TestQueueRunsAtLowPriority(t *testing.T) {
 	var ni int
 	if _, scan := fmt.Sscan(string(out), &ni); err != nil || scan != nil || ni < 10 {
 		t.Errorf("the command runs at nice %q (%v), want 10 or more", out, err)
+	}
+}
+
+// Out of memory, Linux ends the highest score first: that has to be the run,
+// never the session that started it.
+func TestQueueRunsDieBeforeSessions(t *testing.T) {
+	b, err := os.ReadFile("/proc/self/oom_score_adj")
+	if err != nil {
+		t.Skip("Linux only")
+	}
+	var session, run, below int
+	_, _ = fmt.Sscan(string(b), &session)
+	r := newQueueRig(t)
+	for name, c := range map[string]*exec.Cmd{"heavy": r.run(0, "oomscore"), "small": r.small(0, "oomscore")} {
+		out, err := c.Output()
+		if _, scan := fmt.Sscan(string(out), &run, &below); err != nil || scan != nil || run != below || run < 900 || run < session {
+			t.Errorf("%s: the run and its child have %q (%v), this session %d", name, out, err, session)
+		}
+	}
+}
+
+func TestQueueEndsARunOverItsLimit(t *testing.T) {
+	r := newQueueRig(t)
+	shown := exec.Command(r.bin, "queue", "--json")
+	shown.Env = append(os.Environ(), "JAIRA_HOME="+r.home)
+	var machine struct {
+		Memory struct {
+			Limited bool `json:"runs_limited"`
+		}
+	}
+	if out, err := shown.Output(); err != nil || json.Unmarshal(out, &machine) != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+	if !machine.Memory.Limited {
+		t.Skip("no systemd for this person here")
+	}
+	for name, c := range map[string]struct {
+		run  *exec.Cmd
+		over bool
+	}{
+		"the usual limit is enough":     {r.run(0, "eat=50"), false},
+		"over --memory":                 {r.run(0, "eat=400", "--memory", "150"), true},
+		"a small run":                   {r.small(0, "eat=400", "--memory", "150"), true},
+		"the child of one that exits 0": {r.run(0, "childeats=400", "--memory", "150"), true},
+	} {
+		var out, errOut bytes.Buffer
+		c.run.Stdout, c.run.Stderr = &out, &errOut
+		_ = c.run.Run()
+		code, said := c.run.ProcessState.ExitCode(), errOut.String()
+		if c.over && (code != 137 || !strings.Contains(said, "went over its limit of 150 MB")) || !c.over && (code != 0 || said != "" || out.String() != "ate 50") {
+			t.Errorf("%s: exit %d, stdout %q, stderr %q", name, code, out.String(), said)
+		}
+	}
+	if s := r.state(t); s.Kinds["suite"].MemMB > 200 {
+		t.Errorf("a run over its limit taught more than the limit: %+v", s.Kinds["suite"])
+	}
+}
+
+// With a limit another program starts the command, and what cannot be started
+// still ends as in a shell; so does one with arguments that look like flags.
+func TestQueueSaysWhatCannotBeStarted(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("scripts and formats are different there")
+	}
+	r := newQueueRig(t)
+	dir := t.TempDir()
+	for name, c := range map[string]struct {
+		text string
+		mode os.FileMode
+		args []string
+		code int
+		out  string
+	}{
+		"no-interpreter": {"#!/no/such/interpreter\n", 0o755, nil, 127, ""},
+		"no-format":      {"echo a shell read this\n", 0o755, nil, 126, ""},
+		"not-executable": {"#!/bin/sh\necho ran\n", 0o644, nil, 126, ""},
+		"flags":          {"#!/bin/sh\necho \"$@\"\n", 0o755, []string{"--help", "-x", "--", "a b"}, 0, "--help -x -- a b\n"},
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(c.text), c.mode); err != nil {
+			t.Fatal(err)
+		}
+		for _, limited := range []bool{true, false} {
+			run := exec.Command(r.bin, append([]string{"queue", "run", "--", "./" + name}, c.args...)...)
+			run.Dir = dir
+			run.Env = append(os.Environ(), "JAIRA_HOME="+r.home, "JAIRA_TEST_MACHINE=8 0 16000 12000")
+			if !limited {
+				run.Env = append(run.Env, "PATH=/nowhere") // no systemd-run
+			}
+			var out, errOut bytes.Buffer
+			run.Stdout, run.Stderr = &out, &errOut
+			_ = run.Run()
+			if code := run.ProcessState.ExitCode(); code != c.code || out.String() != c.out || (code != 0) != strings.Contains(errOut.String(), "jaira queue: ") {
+				t.Errorf("%s, limited %v: exit %d, stdout %q, stderr %q", name, limited, code, out.String(), errOut.String())
+			}
+		}
 	}
 }
 
@@ -645,6 +760,43 @@ func TestQueueSmallRunsPassTheHeavyOnes(t *testing.T) {
 	}
 	if k := r.state(t).Kinds["video"]; k.Seconds < 1 {
 		t.Errorf("the video was not measured: %+v", k)
+	}
+}
+
+// One that waits for much longer than its kind takes says so, once, and how to
+// go without the queue; one never measured has nothing to compare with.
+func TestQueueWarnsOfALongWait(t *testing.T) {
+	r := newQueueRig(t)
+	dir := filepath.Join(r.home, "queue")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	loads := `{"kinds": {"video": {"cores": 6, "mem_mb": 100, "seconds": 100}, "build": {"cores": 6, "mem_mb": 100, "seconds": 1}}}`
+	if err := os.WriteFile(filepath.Join(dir, "loads.json"), []byte(loads), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	done := filepath.Join(t.TempDir(), "done")
+	t.Cleanup(func() { _ = os.WriteFile(done, nil, 0o644) })
+	start(t, r.run(0, "hold="+done, "--as", "video"))
+	r.until(t, "the video runs", func(s queueState) bool { return len(s.Running) == 1 })
+	var said [2]bytes.Buffer
+	var waits [2]*exec.Cmd
+	for i, kind := range []string{"build", "unknown"} {
+		waits[i] = r.run(0, "hold="+done, "--as", kind)
+		waits[i].Stderr = &said[i]
+		start(t, waits[i])
+		r.until(t, kind+" waits", func(s queueState) bool { return len(s.Waiting) == i+1 })
+	}
+	time.Sleep(5 * time.Second) // more than three times the second a build takes
+	_ = os.WriteFile(done, nil, 0o644)
+	for i, want := range []int{1, 0} {
+		if err := waits[i].Wait(); err != nil {
+			t.Error(err)
+		}
+		text := said[i].String()
+		if strings.Count(text, "a run of kind build takes about 1s; ") != want || strings.Count(text, "without 'jaira queue run'") != want {
+			t.Errorf("run %d said %q", i, text)
+		}
 	}
 }
 

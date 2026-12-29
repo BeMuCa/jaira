@@ -132,12 +132,18 @@ func (w *webSource) SetAssignee(id, assignee, was string) error {
 
 func (w *webSource) AddNote(id string, n web.NoteInput) (*web.Noted, error) {
 	defer w.begin()()
+	current := w.current(id)
 	change, err := edit.NoteChange(n.Text, w.s.Actor, time.Now(), func(t *ticket.Ticket) error {
 		if err := move.CheckFrom(t, n.From); err != nil {
 			return err
 		}
+		if n.Answers != "" {
+			if err := w.unseen(t); err != nil {
+				return err
+			}
+		}
 		// An answer is a decision.
-		if n.Answers != "" && n.Version == "" && offRef(t) {
+		if n.Answers != "" && n.Version == "" && offRef(t) && !current(t) {
 			return unread(t)
 		}
 		if err := edit.CheckVersion(t, n.Version); err != nil {
@@ -339,6 +345,9 @@ func (w *webSource) Reject(id string, r web.Reject) error {
 		return webErr(err)
 	}
 	check := func(t *ticket.Ticket) error {
+		if err := w.unseen(t); err != nil {
+			return err
+		}
 		if err := move.CheckFrom(t, r.From); err != nil {
 			return err
 		}
@@ -357,20 +366,30 @@ func (w *webSource) Reject(id string, r web.Reject) error {
 	return w.saved(webErr(pageErr(t, err)))
 }
 
+// current remembers the ticket as the page shows it now and says of the one a
+// write is made on whether it is still that, shown from a current file. The page
+// names no version for such a card, and the write is made on the ref all the same.
+func (w *webSource) current(id string) func(*ticket.Ticket) bool {
+	was, err := w.s.Load(id)
+	return func(t *ticket.Ticket) bool {
+		return err == nil && !offRef(was) && was.Version() == t.Version()
+	}
+}
+
 // filing judges the ticket an Archive, File away or Delete takes: it has to be
 // the one the person was shown. Of one shown as its ref has it a version has to
 // be named.
-func (w *webSource) filing(f web.Filing) func(*ticket.Ticket) error {
+func (w *webSource) filing(id string, f web.Filing) func(*ticket.Ticket) error {
+	current := w.current(id)
 	return func(t *ticket.Ticket) error {
 		if err := move.CheckFrom(t, f.From); err != nil {
 			return err
 		}
-		if offRef(t) {
-			if f.Version == "" {
-				return unread(t)
-			}
-		} else if err := w.unseen(t); err != nil {
+		if err := w.unseen(t); err != nil {
 			return err
+		}
+		if offRef(t) && f.Version == "" && !current(t) {
+			return unread(t)
 		}
 		return edit.CheckVersion(t, f.Version)
 	}
@@ -378,7 +397,7 @@ func (w *webSource) filing(f web.Filing) func(*ticket.Ticket) error {
 
 func (w *webSource) Archive(id string, f web.Filing) error {
 	defer w.begin()()
-	return w.filedAway(id, edit.ArchiveAnywhere(w.s, w.y, id, w.inOwnTree(gate.Env{}, nil).DeriveCommits, w.filing(f)))
+	return w.filedAway(id, edit.ArchiveAnywhere(w.s, w.y, id, w.inOwnTree(gate.Env{}, nil).DeriveCommits, w.filing(id, f)))
 }
 
 // filedAway is what an Archive or File away answers.
@@ -398,14 +417,14 @@ func (w *webSource) Restore(id string) error {
 
 func (w *webSource) Logbook(id string, f web.Filing) error {
 	defer w.begin()()
-	return w.filedAway(id, edit.LogbookAnywhere(w.s, w.y, id, coreidentity.LogbookFolder(w.s.Actor, time.Now()), w.inOwnTree(gate.Env{}, nil).DeriveCommits, w.filing(f)))
+	return w.filedAway(id, edit.LogbookAnywhere(w.s, w.y, id, coreidentity.LogbookFolder(w.s.Actor, time.Now()), w.inOwnTree(gate.Env{}, nil).DeriveCommits, w.filing(id, f)))
 }
 
 func (w *webSource) Delete(id, confirm string, f web.Filing) error {
 	defer w.begin()()
 	// Loaded first: after the delete there is nothing left to word it from.
 	t, lerr := w.s.Load(id)
-	err := edit.DeleteAnywhere(w.s, w.y, id, confirm, w.filing(f))
+	err := edit.DeleteAnywhere(w.s, w.y, id, confirm, w.filing(id, f))
 	if err != nil && lerr == nil {
 		err = pageErr(t, err)
 	}

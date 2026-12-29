@@ -726,9 +726,8 @@ func TestPRFilesTheTicketsAwayBeforeThePush(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := string(body)
-	pull := strings.Index(text, "jaira pull <ID>\njaira logbook <ID>")
-	if pull < 0 {
-		t.Error("jaira-role-pr must run jaira pull <ID> right before jaira logbook <ID>: a file older than the ref is refused")
+	if !strings.Contains(text, "jaira fetch\njaira logbook <ID>") || strings.Contains(text, "jaira pull <ID>") {
+		t.Error("jaira-role-pr must run jaira fetch right before jaira logbook <ID>, and no jaira pull: the logbook writes the file from the ref (CFN1YW), and the last move may be from another machine")
 	}
 	file := strings.Index(text, "jaira logbook <ID>")
 	commit := strings.Index(text, `chore(<ID>): file the ticket away`)
@@ -736,8 +735,10 @@ func TestPRFilesTheTicketsAwayBeforeThePush(t *testing.T) {
 	if file < 0 || commit < 0 || push < 0 || file > push || commit > push {
 		t.Errorf("jaira-role-pr must run jaira logbook <ID> and commit chore(<ID>): file the ticket away before ## Push the branch (at %d, %d, %d)", file, commit, push)
 	}
-	if strings.Contains(text, "Push what is committed and leave that file alone") || !strings.Contains(text, "Leave that file alone here: **File the finished tickets away**") {
-		t.Error("jaira-role-pr's 'Before you push anything' must point at the logbook step instead of leaving the ticket file alone without exception")
+	_, before, _ := strings.Cut(text, "## Before you push anything")
+	before, _, _ = strings.Cut(before, "\n## ")
+	if strings.Contains(text, "leave that file alone") || !strings.Contains(strings.Join(strings.Fields(before), " "), "**File the finished tickets away** below commits the final state") {
+		t.Error("jaira-role-pr's 'Before you push anything' must point at the logbook step for the ticket's final state")
 	}
 	if strings.Contains(text, "git add .jaira/") || !strings.Contains(text, `git add -A -- ':(glob).jaira/**/*<ID>-*.md'`) {
 		t.Error("jaira-role-pr must stage the filed ticket by its own path, never .jaira/ whole")
@@ -893,7 +894,7 @@ esac
 	cmd := spawnOn(bash, "Linux", spawn, "--no-worktree", "--no-parent", "ab12cd", "AB12CD", "review")
 	cmd.Dir = t.TempDir()
 	cmd.Env = append(os.Environ(), "TMPDIR="+t.TempDir(), "HERDR_ENV=", "HERDR_BIN_PATH=", "HERDR_WORKSPACE_ID=",
-		"HC_TERMINAL_ID=t1", "HC_BIN=", "PATH="+bin+string(os.PathListSeparator)+path)
+		"HC_TERMINAL_ID=t1", "HC_BIN=", "JAIRA_HC_TIMEOUT=60", "PATH="+bin+string(os.PathListSeparator)+path)
 	out, err := cmd.Output()
 	if err != nil {
 		t.Fatalf("spawn.sh in Herdr App: %v\n%s", err, out)
@@ -988,8 +989,10 @@ fi
 			if c.label != "" {
 				args = append(args, "--label", c.label)
 			}
+			// 60: this hc always answers, and ten calls of it took a slow Windows runner
+			// past the 5 s of the default (4DRBA8).
 			cmd := exec.Command(bash, args...)
-			cmd.Env = append(os.Environ(), "HC_TERMINAL_ID=", "HC_BIN=", "PATH="+bin+string(os.PathListSeparator)+path)
+			cmd.Env = append(os.Environ(), "HC_TERMINAL_ID=", "HC_BIN=", "JAIRA_HC_TIMEOUT=60", "PATH="+bin+string(os.PathListSeparator)+path)
 			out, err := cmd.Output()
 			if c.fail != (err != nil) {
 				t.Fatalf("herdr-hc.sh tab create: err %v, want failure %v\n%s", err, c.fail, out)
@@ -1072,7 +1075,7 @@ fi
 			hangs := c.lsHangs || c.hang != ""
 			timeout := "60"
 			if hangs {
-				timeout = "2"
+				timeout = "3" // hc ls still has to answer in it
 			}
 			cmd := exec.Command(bash, script, "tab", "list")
 			cmd.Env = append(os.Environ(), "HC_TERMINAL_ID=", "HC_BIN=", "JAIRA_HC_TIMEOUT="+timeout, "PATH="+bin+string(os.PathListSeparator)+path)
@@ -1091,8 +1094,8 @@ fi
 			cmd.Stderr = &stderr
 			start := time.Now()
 			out, err := cmd.Output()
-			if took := time.Since(start); hangs && took > 5*time.Second {
-				t.Errorf("tab list took %s of a 2 s budget: a hung hc was not cut off", took)
+			if took := time.Since(start); hangs && took > 12*time.Second { // a deadline each: 15 s for five
+				t.Errorf("tab list took %s of a 3 s budget: a hung hc was not cut off", took)
 			}
 			code := 0
 			if ee, ok := err.(*exec.ExitError); ok {
@@ -1199,15 +1202,15 @@ func TestHerdrHcCutsOffAnHcThatDoesNotAnswer(t *testing.T) {
 			hc := `#!/usr/bin/env bash
 printf '%s\n' "$1" >> '` + calls + `'
 hang=' ` + c.hang + ` '
-if [ "$1" = run ] && [[ "$hang" == *" run-taken "* ]]; then echo '{"error":{"kind":"name_taken"}}' >&2; sleep 12; fi
-if [[ "$hang" == *" $1 "* ]]; then sleep 12; fi
+if [ "$1" = run ] && [[ "$hang" == *" run-taken "* ]]; then echo '{"error":{"kind":"name_taken"}}' >&2; sleep 24; fi
+if [[ "$hang" == *" $1 "* ]]; then sleep 24; fi
 echo '{"address":"t9","labels":{},"status":{"state":"idle"}}'
 `
 			if err := os.WriteFile(filepath.Join(bin, "hc"), []byte(hc), 0o755); err != nil {
 				t.Fatal(err)
 			}
-			const timeout = 4
-			// Without the limit the script waits for hc's 12 s and works.
+			const timeout = 8
+			// Without the limit the script waits for hc's 24 s and works.
 			cmd := exec.Command(bash, append([]string{script}, c.args...)...)
 			cmd.Env = append(os.Environ(), "HC_TERMINAL_ID=t1", "JAIRA_HERDR_SPACE=", "HC_BIN=", "JAIRA_HC_TIMEOUT="+strconv.Itoa(timeout), "PATH="+bin+string(os.PathListSeparator)+path)
 			var stderr strings.Builder
@@ -1215,7 +1218,7 @@ echo '{"address":"t9","labels":{},"status":{"state":"idle"}}'
 			start := time.Now()
 			out, err := cmd.Output()
 			// secs+1 is the promise; the rest is for a full machine's process starts.
-			if took := time.Since(start); took > (timeout+4)*time.Second {
+			if took := time.Since(start); took > (timeout+8)*time.Second {
 				t.Errorf("took %s of a %d s budget", took, timeout)
 			}
 			if c.ok != (err == nil) {
@@ -1260,11 +1263,12 @@ func TestHerdrHcPassesOnWhatHcSaidLast(t *testing.T) {
 		args                 []string
 	}{
 		{"watchdog ended early", refuse, `kill() { [ -z "$(trap -p EXIT)" ] || echo set >"$BASH_ENV.trap"; builtin kill "$@"; }`, `"not_found"`, []string{"tab", "close", "t1"}},
-		{"long pause", `echo '{"error":{"kind":"running"}}' >&2; exit 3`, `sleep() { [ "$1" != 1 ] || set -- 5; command sleep "$@"; }`, `"running"`, []string{"tab", "close", "t1"}},
+		// The clock is set forward by the whole limit; nobody waits for it.
+		{"long pause", `echo '{"error":{"kind":"running"}}' >&2; exit 3`, `sleep() { if [ "$1" = 1 ]; then SECONDS=$((SECONDS + 60)); else command sleep "$@"; fi; }`, `"running"`, []string{"tab", "close", "t1"}},
 		// Mute from its second rm on: not_found is the answer, nobody asks again.
 		{"mute after not_found", `[ "$1" = rm ] || exit 0; [ ! -e "$0.asked" ] || exec sleep 9; : >"$0.asked"; ` + refuse, "", `"not_found"`, []string{"tab", "close", "t1"}},
 		{"silent pane get", "exit 1", "", "hc get failed without a word", []string{"pane", "get", "t1"}},
-		{"silent tab close", "exit 1", "", "hc rm failed without a word", []string{"tab", "close", "t1"}},
+		{"silent tab close", "exit 1", `sleep() { [ "$1" = 1 ] || command sleep "$@"; }`, "hc rm failed without a word", []string{"tab", "close", "t1"}},
 		{"silent tab create", "exit 1", "", "hc run failed without a word", []string{"tab", "create"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -1277,7 +1281,7 @@ func TestHerdrHcPassesOnWhatHcSaidLast(t *testing.T) {
 				}
 			}
 			cmd := exec.Command(bash, append([]string{script}, c.args...)...)
-			cmd.Env = append(os.Environ(), "HC_TERMINAL_ID=", "HC_BIN=", "JAIRA_HC_TIMEOUT=3", "BASH_ENV="+env, "PATH="+bin+string(os.PathListSeparator)+path)
+			cmd.Env = append(os.Environ(), "HC_TERMINAL_ID=", "HC_BIN=", "JAIRA_HC_TIMEOUT=60", "BASH_ENV="+env, "PATH="+bin+string(os.PathListSeparator)+path)
 			out, err := cmd.CombinedOutput()
 			if err == nil || !strings.Contains(string(out), c.said) || strings.Contains(string(out), "not asked") {
 				t.Errorf("err %v, output %q; want a failure that says %q", err, out, c.said)
@@ -1305,7 +1309,7 @@ func TestHerdrHcIsQuickWhereSignalsAreIgnored(t *testing.T) {
 		t.Fatal(err)
 	}
 	script := filepath.Join("builtin", "jaira-dispatcher", "scripts", "herdr-hc.sh")
-	const timeout = 20
+	const timeout = 60
 	cmd := exec.Command(bash, "-c", `trap '' TERM INT HUP; exec "$BASH" "$@"`, "undo", script, "tab", "close", "t1")
 	cmd.Env = append(os.Environ(), "HC_TERMINAL_ID=", "HC_BIN=", "JAIRA_HC_TIMEOUT="+strconv.Itoa(timeout), "PATH="+bin+string(os.PathListSeparator)+path)
 	start := time.Now()
@@ -1319,8 +1323,9 @@ func TestHerdrHcIsQuickWhereSignalsAreIgnored(t *testing.T) {
 }
 
 // The limit is the whole call's, however often it asks hc: no hc may be given
-// time past it. SECONDS counts whole seconds, so what counts is the second an hc
-// starts in plus the time it is given.
+// time past it: the second it starts in plus the time it is given. The clock is the
+// test's own and only the pause between two tries moves it. On the real one a slow
+// machine let a second pass between the script's sum and what is noted here (4DRBA8).
 func TestHerdrHcGivesNoHcTimePastTheLimit(t *testing.T) {
 	t.Parallel()
 	bash, err := exec.LookPath("bash")
@@ -1331,9 +1336,16 @@ func TestHerdrHcGivesNoHcTimePastTheLimit(t *testing.T) {
 	bin := t.TempDir()
 	env, given := filepath.Join(bin, "log.sh"), filepath.Join(bin, "given")
 	for f, text := range map[string]string{
-		filepath.Join(bin, "hc"): "#!/bin/sh\necho '{\"error\":{\"kind\":\"running\"}}' >&2; exit 3\n",
-		// Only the watchdog sleeps in a subshell; the pause between tries does not.
-		env: `sleep() { [ "$BASH_SUBSHELL" = 0 ] || echo "$SECONDS $1" >>'` + given + `'; command sleep "$@"; }` + "\n",
+		// Answers only once its time is noted: the watchdog ends with the answer.
+		filepath.Join(bin, "hc"): "#!/bin/sh\nuntil [ -e \"$0.noted\" ]; do sleep 0.05; done; rm \"$0.noted\"\necho '{\"error\":{\"kind\":\"running\"}}' >&2; exit 3\n",
+		// Once unset, SECONDS is a variable like any other. Only the watchdog sleeps
+		// in a subshell, and here longer than any answer takes; the pause does not.
+		env: `unset SECONDS; SECONDS=0
+sleep() {
+  if [ "$BASH_SUBSHELL" = 0 ]; then SECONDS=$((SECONDS + $1)); return; fi
+  echo "$SECONDS $1" >>'` + given + `'; : >'` + filepath.Join(bin, "hc.noted") + `'; command sleep 60
+}
+`,
 	} {
 		if err := os.WriteFile(f, []byte(text), 0o755); err != nil {
 			t.Fatal(err)
@@ -1358,8 +1370,7 @@ func TestHerdrHcGivesNoHcTimePastTheLimit(t *testing.T) {
 			past++
 		}
 	}
-	// One may be off: a second can pass between the sum and the sleep.
-	if past > 1 {
+	if past > 0 {
 		t.Errorf("%d hc calls were given time past %d s (second, time given):\n%s", past, timeout, b)
 	}
 }
@@ -1377,7 +1388,7 @@ func TestHerdrHcDoesNotWaitForAnHcSomebodyElseKilled(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(bin, "hc"), []byte("#!/usr/bin/env bash\nkill -KILL $$\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	const timeout = 20
+	const timeout = 60
 	cmd := exec.Command(bash, filepath.Join("builtin", "jaira-dispatcher", "scripts", "herdr-hc.sh"), "tab", "get", "t1")
 	cmd.Env = append(os.Environ(), "HC_TERMINAL_ID=", "HC_BIN=", "JAIRA_HC_TIMEOUT="+strconv.Itoa(timeout), "PATH="+bin+string(os.PathListSeparator)+path)
 	start := time.Now()
@@ -1404,7 +1415,7 @@ func TestHerdrHcLeavesCtrlCToWhatItStarts(t *testing.T) {
 		t.Fatal(err)
 	}
 	cmd := exec.Command(bash, filepath.Join("builtin", "jaira-dispatcher", "scripts", "herdr-hc.sh"), "tab", "create")
-	cmd.Env = append(os.Environ(), "HC_TERMINAL_ID=", "HC_BIN=", "PATH="+bin+string(os.PathListSeparator)+path)
+	cmd.Env = append(os.Environ(), "HC_TERMINAL_ID=", "HC_BIN=", "JAIRA_HC_TIMEOUT=60", "PATH="+bin+string(os.PathListSeparator)+path)
 	out, _ := cmd.CombinedOutput() // this hc ends itself, unless it cannot
 	if _, err := os.Stat(ignored); err == nil {
 		t.Errorf("hc was started with Ctrl-C ignored: %s", out)

@@ -100,7 +100,7 @@ one the real move would have returned.`,
 				if !ok {
 					return fail(ExitUsage, "no_such_lane", "no lane %q is installed", fromLane)
 				}
-				out, missing, err := readLaneOutput(cmd.InOrStdin(), l.OutputProduces)
+				out, missing, err := readLaneOutput(cmd.InOrStdin(), l.Owes(t))
 				if err != nil {
 					return fail(ExitValidation, "bad_lane_output", "%v", err)
 				}
@@ -215,8 +215,19 @@ one the real move would have returned.`,
 				if t, err = ticket.Decode(t.Doc(), t.Path); err != nil {
 					return err
 				}
+				landed := false
+				left, landing, err := move.LeavesShortPath(env, t, move.Request{To: to, Force: force})
+				if err != nil {
+					return err
+				}
+				if left != "" {
+					fmt.Fprintf(cmd.ErrOrStderr(), "%s would leave the short path: %s; it would go to %s\n", ticket.Handle(t.ID), left, landing)
+					t.ShortPath, t.ShortPathWhy = "", ""
+					landed, to = landing != to, landing
+				}
 				req := gate.Request{
-					To: to, Question: question, Reason: reason,
+					Landed: landed,
+					To:     to, Question: question, Reason: reason,
 					Actor: identity(), ActorAliases: identityAliases(),
 					ByPerson: atATerminal(),
 				}
@@ -266,6 +277,15 @@ one the real move would have returned.`,
 			// called with it.
 			fireHook("move", s, res.Ticket)
 			t = res.Ticket
+			if res.LeftShortPath != "" {
+				asked := to
+				to = t.Status
+				fmt.Fprintf(cmd.ErrOrStderr(), "%s left the short path: %s. It is in %s", ticket.Handle(t.ID), res.LeftShortPath, to)
+				if to != asked {
+					fmt.Fprintf(cmd.ErrOrStderr(), ", not in %s", asked)
+				}
+				fmt.Fprintln(cmd.ErrOrStderr(), ", and every lane counts again.")
+			}
 			// On stderr in both modes: --json keeps stdout to the data, and the
 			// warning is for whoever drives the move, not for a parser.
 			if res.DoDUnticked > 0 {
@@ -280,6 +300,9 @@ one the real move would have returned.`,
 					"ticket": ticketJSON(t, env.Lanes), "moved": true,
 					"overridden": force && len(res.Overrode) > 0,
 					"trimmed":    trimmedJSON(res.Trimmed),
+				}
+				if res.LeftShortPath != "" {
+					out["left_short_path"] = res.LeftShortPath
 				}
 				if res.Filed {
 					out["filed_on_entry"] = true
@@ -838,9 +861,7 @@ func showForLane(cmd *cobra.Command, s *ticket.Store, env gate.Env, t *ticket.Ti
 
 	run := laneRunFor(s.Root, t, l)
 	missing = append(missing, run.missing...)
-	tests, testsSource, _ := settings.TestsFor(s.Root)
-	always, _ := settings.TestsAlways(s.Root) // an error is in testsSource
-	testsRule := settings.TestsRule(tests, always)
+	tests, testsSource, testsRule := settings.TestsHere(s.Root)
 	// The model a tier runs on is the board's or the machine's setting, not
 	// the ticket's, so it is read here and carried beside the tier. A lane with
 	// no tier has no model to carry.
@@ -888,9 +909,15 @@ func showForLane(cmd *cobra.Command, s *ticket.Store, env gate.Env, t *ticket.Ti
 			"prompt":   l.Prompt,
 			"input":    fields,
 			"diff":     diff,
-			"produces": l.OutputProduces,
-			"missing":  missing,
-			"complete": len(missing) == 0,
+			"produces": append([]string{}, l.Owes(t)...),
+			// Beside blocker_rule for the same reason: the short path the
+			// ticket is on, and what nobody checks on it.
+			"short_path":     shortPathJSON(t),
+			"short_path_why": t.ShortPathWhy,
+			"red_test":       t.RedTest,
+			"not_checked":    env.Lanes.NotChecked(t),
+			"missing":        missing,
+			"complete":       len(missing) == 0,
 		}
 		// Only for a lane that declares max-rounds: a "rounds_left" beside a
 		// lane with no limit would read as a limit of zero.
@@ -982,6 +1009,10 @@ func showForLane(cmd *cobra.Command, s *ticket.Store, env gate.Env, t *ticket.Ti
 	if t.StopAfterFix {
 		fmt.Fprintf(w, "stop-after-fix: a round after a fix runs the tests only, no new bug hunt\n")
 	}
+	if t.Bugfix() {
+		fmt.Fprintf(w, "short path: %s, because %s; not checked: %s\n", t.ShortPath, t.ShortPathWhy, strings.Join(env.Lanes.NotChecked(t), ", "))
+		fmt.Fprintf(w, "red test: %s\n", dash(t.RedTest))
+	}
 	if t.BackFrom != "" {
 		fmt.Fprintf(w, "round %d, sent back from %s (%s), %d in a row from that lane\n", ticket.CurrentRound(t), t.BackFrom, t.BackBy, t.BackCount)
 	}
@@ -1044,9 +1075,9 @@ func showForLane(cmd *cobra.Command, s *ticket.Store, env gate.Env, t *ticket.Ti
 		}
 		fmt.Fprintln(w)
 	}
-	if len(l.OutputProduces) > 0 {
+	if owed := l.Owes(t); len(owed) > 0 {
 		fmt.Fprintf(w, "## Must produce\n\n")
-		for _, p := range l.OutputProduces {
+		for _, p := range owed {
 			fmt.Fprintf(w, "- %s\n", p)
 		}
 		fmt.Fprintln(w)

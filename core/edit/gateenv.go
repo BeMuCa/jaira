@@ -7,6 +7,7 @@ import (
 	"github.com/BeMuCa/jaira/core/gitrepo"
 	"github.com/BeMuCa/jaira/core/link"
 	"github.com/BeMuCa/jaira/core/people"
+	"github.com/BeMuCa/jaira/core/shortpath"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -58,6 +59,10 @@ func GateEnv(s *ticket.Store, board string, ppl *people.List, pr func(int) gate.
 		// Asks git only for a move into a lane a person releases.
 		Hunt: func(t *ticket.Ticket) gate.HuntReport {
 			return gate.HuntReport(repo.HuntCheck(t))
+		},
+		// Asks git only for a ticket on the short path that is moved on.
+		Outgrown: func(t *ticket.Ticket) (string, error) {
+			return shortpath.Outgrown(s.Root, s.WorkTree(), t, true)
 		},
 	}, all, warnings, nil
 }

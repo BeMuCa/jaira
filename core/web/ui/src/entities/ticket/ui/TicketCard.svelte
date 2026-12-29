@@ -31,6 +31,7 @@
       `lane ${badgeLane(ticket)}`,
       ticket.board && `board ${ticket.board}`,
       ticket.assignee && `assignee ${ticket.assignee}`,
+      ticket.short_path && `${ticket.short_path}, not checked: ${ticket.not_checked?.join(', ')}`,
       place,
       how === 'left' && 'left unfinished',
       how === 'rejected' && `rejected: ${ticket.rejected}${ticket.rejected_why ? ` – ${ticket.rejected_why}` : ''}`,
@@ -72,6 +73,7 @@
     {/if}
   {/if}
   {#if place}<span class="mark" class:where={how === 'rejected' || how === 'left'}>{MARKS[ticket.place] ?? place}</span>{/if}
+  {#if ticket.short_path}<span class="mark warn">{ticket.short_path}</span>{/if}
   {#if how === 'left'}<span class="mark">unfinished</span>{/if}
   {#if how === 'rejected'}<span class="mark bad">rejected</span>{/if}
   {#if ticket.assignee}<span class="who">{shortAssignee(ticket.assignee)}</span>{/if}

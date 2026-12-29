@@ -154,6 +154,9 @@
       {#if locked}<p class="flag">{locked}</p>{/if}
       {#if noticeOf(repo, ticket.id)}<p class="flag err" role="status">{noticeOf(repo, ticket.id)}</p>{/if}
       <Unqueued {repo} id={ticket.id} />
+      {#if ticket.short_path}
+        <p class="flag">{ticket.short_path}: not checked: {ticket.not_checked?.join(', ')}{ticket.short_path_why ? ` - ${ticket.short_path_why}` : ''}</p>
+      {/if}
       {#if ticket.rejected?.kind}
         <p class="flag err">Rejected: {ticket.rejected.kind}{ticket.rejected.why ? ` - ${ticket.rejected.why}` : ''}</p>
       {/if}

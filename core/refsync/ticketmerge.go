@@ -133,6 +133,10 @@ func (y *Syncer) mergeRefusedTicket(rep *Report) {
 	}
 	ours := []byte(e.Content)
 	var file []byte
+	// A mere copy of an earlier state: a conflict is written into it, because
+	// 'jaira resolve' and every write after it go on from the file.
+	var copyPath string
+	var copied []byte
 	if path != "" {
 		if file, err = os.ReadFile(path); err != nil {
 			fail(err)
@@ -148,6 +152,9 @@ func (y *Syncer) mergeRefusedTicket(rep *Report) {
 		} else {
 			// Not a continuation of the queued write (checked out, reverted):
 			// left as it is, for 'jaira pull' to replace.
+			if y.hadText(id, file) {
+				copyPath, copied = path, file
+			}
 			path = ""
 			file = nil
 		}
@@ -194,10 +201,13 @@ func (y *Syncer) mergeRefusedTicket(rep *Report) {
 		}
 	}
 	out := res.Merged
-	if bytes.Contains(ours, []byte("\r\n")) {
+	if bytes.Contains(ours, []byte("\r\n")) || !same && bytes.Contains(copied, []byte("\r\n")) {
 		out = bytes.ReplaceAll(out, []byte("\n"), []byte("\r\n"))
 	}
 
+	if !same && copyPath != "" {
+		path, file = copyPath, copied
+	}
 	// A ticket with no file here is only requeued, except on a conflict:
 	// 'jaira resolve' needs a file.
 	if path == "" && len(fields) > 0 && !onBoard && y.Store.FiledAwayIDs()[id] == "" {

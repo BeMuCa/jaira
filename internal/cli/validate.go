@@ -9,15 +9,17 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/spf13/cobra"
+
 	"github.com/BeMuCa/jaira/core/board"
 	"github.com/BeMuCa/jaira/core/gitref"
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/link"
 	"github.com/BeMuCa/jaira/core/road"
 	"github.com/BeMuCa/jaira/core/settings"
+	"github.com/BeMuCa/jaira/core/shortpath"
 	"github.com/BeMuCa/jaira/core/ticket"
 	"github.com/BeMuCa/jaira/core/validate"
-	"github.com/spf13/cobra"
 )
 
 func newValidateCmd() *cobra.Command {
@@ -32,8 +34,8 @@ where damage from a hand edit, a bad merge, or an agent writing something
 unexpected actually shows up — a ticket with an unparseable id, a lane that is
 not installed, a dependency on something that is not there, a file under
 .jaira/ whose name is not valid UTF-8 (macOS cannot check it out; the line
-quotes its exact name for a shell), a .jaira/tests that says neither all nor
-affected, a .jaira/tests-always that cannot be read, or a line of
+quotes its exact name for a shell), a .jaira/tests that says neither all,
+affected nor ci, or ci where no CI runs on pull requests, a .jaira/tests-always that cannot be read, or a line of
 .jaira/models, or an entry under "models" in ~/.jaira/settings.json, that names
 no kind of agent, no model or no effort.
 
@@ -114,6 +116,14 @@ because capture is meant to be cheap. Use --strict to fail on those too.`,
 				problems = append(problems, validate.Problem{
 					Code: "bad_tests", Severity: validate.SeverityWarning,
 					Path: settings.BoardTestsPath(s.Root), Message: "which tests the lanes run: " + source,
+				})
+			}
+
+			// Every move of a ticket on the short path fails on this file.
+			if _, err := shortpath.Load(s.Root); err != nil {
+				problems = append(problems, validate.Problem{
+					Code: "bad_bugfix_rules", Severity: validate.SeverityError,
+					Path: shortpath.Path(s.Root), Message: "what the short path allows: " + err.Error(),
 				})
 			}
 

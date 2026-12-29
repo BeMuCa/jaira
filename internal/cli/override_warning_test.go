@@ -220,3 +220,26 @@ func TestOverrideErrorsHideThePassword(t *testing.T) {
 		}
 	}
 }
+
+// TestLanesMarketAdoptSaysWhyALaneWasSkipped: a lane that is listed but was not
+// fetched is missing from the choice, and stderr names the reason.
+func TestLanesMarketAdoptSaysWhyALaneWasSkipped(t *testing.T) {
+	t.Setenv("JAIRA_HOME", t.TempDir())
+	t.Setenv("JAIRA_MARKET_API", "https://mirror.invalid/lanes")
+	prev := http.DefaultTransport
+	t.Cleanup(func() { http.DefaultTransport = prev })
+	http.DefaultTransport = memoryHost(func(*http.Request) (int, []byte) {
+		return 200, []byte(`[{"name":"critique.md","path":"lanes/critique.md","type":"file","download_url":"http://mirror.invalid/critique.md"}]`)
+	})
+	root := newRoot("test")
+	var out bytes.Buffer
+	root.SetOut(&out)
+	root.SetErr(&out)
+	root.SetArgs([]string{"-C", t.TempDir(), "lanes", "market", "adopt", "critique"})
+	if err := root.Execute(); err == nil {
+		t.Fatal("no error for a lane that was skipped")
+	}
+	if got := out.String(); !strings.Contains(got, "lanes/critique.md") || !strings.Contains(got, "refused to go from ") {
+		t.Errorf("the reason is not named: %s", got)
+	}
+}

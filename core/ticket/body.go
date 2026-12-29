@@ -40,7 +40,7 @@ func NewBody(title string, dod []string, options []BodyOption) string {
 		if strings.TrimSpace(item) == "" {
 			continue
 		}
-		b.WriteString("- [ ] " + strings.TrimSpace(item) + "\n")
+		b.WriteString("- [ ] " + indentMore(strings.TrimSpace(toLF(item))) + "\n")
 		wrote = true
 	}
 	if !wrote {
@@ -110,7 +110,7 @@ func AppendNote(d *Doc, text string, now time.Time, who string) error {
 	text = noteBreak.ReplaceAllString(text, "  $0")
 	entry := fmt.Sprintf("- **%s · %s** — %s", now.UTC().Format("2006-01-02 15:04"), who, text)
 	body := d.Body()
-	if _, end, ok := noteSpan(body); ok {
+	if _, end, ok := NoteSpan(body); ok {
 		// Append under the existing heading, after anything already there, and
 		// before whatever section follows it.
 		body = strings.TrimRight(body[:end], "\n") + "\n" + entry + "\n" + body[end:]
@@ -121,13 +121,12 @@ func AppendNote(d *Doc, text string, now time.Time, who string) error {
 	return nil
 }
 
-// noteSpan finds the Progress section of a body: the text after the heading
+// NoteSpan finds the Progress section of a body: the text after the heading
 // is body[start:end], and end is where the next "## " section begins (or the
 // end of the body). ok is false when there is no Progress heading. The heading
-// is a whole line, trailing blanks aside: "### Progress so far" and
-// "## Progress notes" are other sections. start is just past the heading
-// text, so StripNotes can cut back from it by len(NoteHeading).
-func noteSpan(body string) (start, end int, ok bool) {
+// is a whole line in any case, trailing blanks aside: "### Progress so far" and
+// "## Progress notes" are other sections.
+func NoteSpan(body string) (start, end int, ok bool) {
 	loc := noteHeadingLine.FindStringIndex(body)
 	if loc == nil {
 		return 0, 0, false
@@ -140,7 +139,7 @@ func noteSpan(body string) (start, end int, ok bool) {
 	return start, end, true
 }
 
-var noteHeadingLine = regexp.MustCompile(`(?m)^` + regexp.QuoteMeta(NoteHeading) + `[ \t\r]*$`)
+var noteHeadingLine = regexp.MustCompile(`(?mi)^` + regexp.QuoteMeta(NoteHeading) + `[ \t\r]*$`)
 
 // noteBreak is what ends a note where it starts a line (see Notes).
 var noteBreak = regexp.MustCompile(`(?m)^## |` + noteStart.String())
@@ -169,7 +168,7 @@ var noteHead = regexp.MustCompile(`^- \*\*(\d{4}-\d\d-\d\d \d\d:\d\d) · (.*?)\*
 // section ends at the next heading. A dated entry written by hand in another
 // shape still counts as a note; it just has no author, and its Text is Raw.
 func Notes(body string) []Note {
-	start, end, ok := noteSpan(body)
+	start, end, ok := NoteSpan(body)
 	if !ok {
 		return nil
 	}

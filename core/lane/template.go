@@ -30,6 +30,8 @@ requires-outcome: false          # defaults to the value of terminal if this key
 requires-nonmodel-signal: false  # defaults to the value of terminal if this key is absent.
 requires-human-exit: false       # true means no agent may move a ticket on out of this lane; back to an earlier lane is allowed.
 requires-option: ""              # names a ticket Options entry; the lane only applies if it is ticked.
+bugfix-skips: []                 # what a ticket on the short path (short-path: bugfix) leaves out here: lane for the whole
+                                  # lane, or the outputs it does not owe. Not for a fresh, person or terminal lane.
 rejects-to: ""                   # the lane work goes back to when this one finds it wanting: the loop's
                                   # back edge. Must name an installed lane, and not this one. A list —
                                   # [in-progress, human] — declares two back edges: a flaw goes back to

@@ -132,27 +132,30 @@ const agentNote = "## Task tracking: jaira\n" +
 	"  exist at all — so the handle in the subject line is what the list is actually\n" +
 	"  built from. Leave it out and the list stays empty and the move into the last\n" +
 	"  lane is refused\n" +
-	"- **the ticket rides with the code, never on its own.** Move the ticket first,\n" +
-	"  then `git add` the changed file under `.jaira/tickets/` alongside your source\n" +
-	"  changes and commit them together. A reviewer then sees the change and what it\n" +
-	"  was for in one place, instead of a diff whose ticket is still in whatever\n" +
-	"  state the last commit left it. On a board not shared yet (`.jaira/` stays out\n" +
-	"  of git from `jaira init` until `jaira share`) there is no ticket file to add\n" +
-	"  or commit — commit the code alone, and the handle in its subject is the\n" +
-	"  whole link. The next point holds there all the more; only its sentences\n" +
-	"  about the ticket file fall away\n" +
+	"- **the ticket rides with the code, and jaira puts it there.** Move the ticket\n" +
+	"  first, then `git add` your source changes and commit. The file under\n" +
+	"  `.jaira/tickets/` is a copy of the ticket's ref: a git hook that `jaira claim`\n" +
+	"  and `jaira pull` install writes it into that commit, so a reviewer sees the\n" +
+	"  change and what it was for in one place. Never write, stage or repair that\n" +
+	"  file yourself. The hook takes the ticket the branch is named after\n" +
+	"  (`feat/a3k9qp`) and every ticket whose file you staged; for a second ticket on\n" +
+	"  the branch, or where `claim` says a hook of the project's own is in the way,\n" +
+	"  `jaira export <id>` writes and stages the file, to be committed with code. On\n" +
+	"  a board without a remote the file is the ticket itself: `git add` it with your\n" +
+	"  code. On a board not shared yet (`.jaira/` stays out of git from `jaira init`\n" +
+	"  until `jaira share`) there is no ticket file in a commit, and the handle in\n" +
+	"  its subject is the whole link\n" +
 	"- **a lane that changed no code commits nothing.** critique, testing and review\n" +
 	"  leave a note and a lane change and no source change; a commit carrying only\n" +
 	"  that is bookkeeping, and a branch with one of them per lane hides the work\n" +
-	"  inside it. Leave the ticket file modified in the worktree — the next commit\n" +
-	"  that carries code takes it along; if no further code commit follows, the\n" +
-	"  commit that files the ticket away with `jaira logbook <id>` carries its\n" +
-	"  final state. Nothing is lost by waiting: the lane's writes are already on\n" +
-	"  the ticket. A ticket you create commits nothing either: it travels on its\n" +
-	"  ref, everybody sees it there, and `jaira pull <id>` brings it into the\n" +
-	"  branch that works it. Only when `jaira create` reports it as a file on your\n" +
-	"  disk — the board has no usable remote — commit it, or nobody but you knows\n" +
-	"  it exists\n" +
+	"  inside it. Nothing is lost by waiting: the lane's writes are on the ticket's\n" +
+	"  ref already, the next commit that carries code takes them along, and if none\n" +
+	"  follows, the commit that files the ticket away with `jaira logbook <id>`\n" +
+	"  carries its final state. A ticket you create commits nothing either: it\n" +
+	"  travels on its ref, everybody sees it there, and `jaira pull <id>` brings it\n" +
+	"  into the branch that works it. Only when `jaira create` reports it as a file\n" +
+	"  on your disk — the board has no usable remote — commit it, or nobody but you\n" +
+	"  knows it exists\n" +
 	"- `jaira logbook <id>` — once a ticket reaches the terminal lane, stamps its\n" +
 	"  commits and files it under `.jaira/logbook/<you>-<date>/`, taking it off the\n" +
 	"  board. `jaira restore <file>` brings it back\n" +

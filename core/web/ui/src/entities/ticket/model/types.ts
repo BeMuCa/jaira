@@ -28,6 +28,9 @@ export interface Ticket {
   board?: string;
   // It waits for an answer.
   question?: boolean;
+  // The short path it is on, "bugfix", and what nobody checks on it.
+  short_path?: string;
+  not_checked?: string[];
 }
 
 export type Place = 'board' | 'ref' | 'logbook' | 'archive' | 'unknown';

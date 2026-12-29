@@ -28,8 +28,9 @@ func DropLeadingTitle(rest string) string {
 // or nothing at all. "#79 is the cause" is a line a person typed. A name glued
 // to the signs counts when it begins with definition of done or after done, the
 // two sections that must never get lost, or when two or more signs carry nothing
-// but a section name: "##Plan" is a heading, "#plan" is not. scanSections may
-// still open Plan or Definition of Done on a line that is no heading.
+// but a section name: "##Plan" is a heading, "#plan" is not. scanSections lets
+// such a glued name open a section but end none, and may still open Plan or
+// Definition of Done on a line that is no heading.
 func HeadingText(line string) (string, bool) {
 	line = strings.TrimSpace(line)
 	rest := strings.TrimLeft(line, "#")
@@ -43,8 +44,8 @@ func HeadingText(line string) (string, bool) {
 // BareSectionName reports whether a heading's text is only the name of a section
 // jaira itself writes: with nothing under it, it says nothing.
 func BareSectionName(heading string) bool {
-	return isOneOf(heading, slices.Concat(PlanHeadings(), DoDHeadings(), AfterDoneHeadings(),
-		OptionHeadings(), []string{strings.TrimLeft(NoteHeading, "# "), "notes"}))
+	return isOneOf(heading, slices.Concat(planHeadings, dodHeadings, afterDoneHeadings,
+		optionHeadings, []string{strings.TrimLeft(NoteHeading, "# "), "notes"}))
 }
 
 // isOneOf matches a heading whole, in any case, a dash or underscore as a space.
@@ -72,27 +73,18 @@ func StripChecklistSections(body string) string {
 		return 0, false
 	}
 
-	// Mark first: a later proof line under one item replaces the earlier one,
-	// as in checklistUnder, so the earlier one is prose again.
+	// A proof belongs to the item right above it, as in checklistIn.
 	drawn := make([]bool, len(lines))
-	hasItem := false
-	proofAt := 0 // 1-based line of the last item's proof
 	for i, line := range lines {
-		if walk[i].heading || noteStart.MatchString(line) {
-			hasItem = false
-			continue
-		}
-		if _, ok := kindOf(walk[i].in); !ok {
+		if _, ok := kindOf(walk[i].in); !ok || walk[i].heading {
 			continue
 		}
 		trimmed := strings.TrimSpace(line)
 		if _, ok := parseCheckbox(trimmed); ok {
-			drawn[i], hasItem, proofAt = true, true, 0
-		} else if hasItem && isProofLine(trimmed) {
-			if proofAt > 0 {
-				drawn[proofAt-1] = false
+			drawn[i] = true
+			if i+1 < len(lines) && isProofLine(strings.TrimSpace(lines[i+1])) {
+				drawn[i+1] = true
 			}
-			drawn[i], proofAt = true, i+1
 		} else if trimmed == planPlaceholder {
 			drawn[i] = true
 		}
@@ -132,7 +124,7 @@ func StripChecklistSections(body string) string {
 // renders them on their own (Notes) would otherwise show twice. Text before the
 // first note is no note and stays; the heading goes when nothing stands there.
 func StripNotes(body string) string {
-	start, end, ok := noteSpan(body)
+	start, end, ok := NoteSpan(body)
 	if !ok {
 		return body
 	}

@@ -2,9 +2,10 @@ package cli
 
 import (
 	"fmt"
+	"os"
+
 	"github.com/BeMuCa/jaira/core/board"
 	"github.com/BeMuCa/jaira/core/gitrepo"
-	"os"
 
 	"github.com/spf13/cobra"
 
@@ -128,6 +129,7 @@ You still have to commit. jaira does not commit on your behalf.`,
 				return err
 			}
 			installed, driverErr := ensureMergeDriver(s.Root)
+			ensureCommitHooks(s, cmd.ErrOrStderr())
 			// RemoveIgnore takes out jaira's own entries only. A rule a person
 			// wrote, such as an unanchored .jaira/ in info/exclude that covers
 			// every board in the repository, stays, and keeps this one out of git.

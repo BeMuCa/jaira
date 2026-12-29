@@ -16,8 +16,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/BeMuCa/jaira/core/boardwatch"
 	"github.com/BeMuCa/jaira/core/phone"
 	"github.com/BeMuCa/jaira/core/release"
+	"github.com/BeMuCa/jaira/core/ticket"
 )
 
 // fakeBoard is a repository's board data for the hub tests.
@@ -65,7 +67,10 @@ func (f *fakeBoard) set(fp string, open int, err error) {
 	f.fp, f.open, f.err = fp, open, err
 	f.mu.Unlock()
 }
-func (f *fakeBoard) WatchDirs() []string { return f.dirs }
+func (f *fakeBoard) Watch() (<-chan []string, func(), error) {
+	// No board lies in dirs: only the files right in them count.
+	return boardwatch.Watch(&ticket.Store{Root: filepath.Join(f.dirs[0], "no-board")}, f.dirs...)
+}
 
 type fixture struct {
 	t      *testing.T

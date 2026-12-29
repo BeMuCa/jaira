@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/BeMuCa/jaira/core/gitref"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -308,12 +309,13 @@ func TestHandoverWithNoRemoteWritesNothing(t *testing.T) {
 // the board in dir, or "" when no ticket file has one.
 func ticketLine(t *testing.T, dir, prefix string) string {
 	t.Helper()
-	files, err := filepath.Glob(filepath.Join(dir, ".jaira", "tickets", "*.md"))
+	repo := &gitref.Repo{Dir: dir}
+	ids, err := repo.List()
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, f := range files {
-		b, err := os.ReadFile(f)
+	for _, id := range ids {
+		b, _, err := repo.ReadNewest(id)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -396,7 +398,7 @@ func TestHandoverMessageReachesTheReceiverAndANewHandoverClearsIt(t *testing.T) 
 	head := strings.TrimSpace(gitOut(t, ada, "rev-parse", "HEAD"))
 	const want = "please review the branch"
 	if line := ticketLine(t, ada, "handover-message:"); line != "handover-message: "+want {
-		t.Errorf("ticket file line %q, want the collapsed message", line)
+		t.Errorf("ticket line %q, want the collapsed message", line)
 	}
 	got := assignedEntry(t, grace, head)
 	if got["text"] != want || got["branch"] != branch || got["commit"] != head {

@@ -180,7 +180,7 @@ func TestARejectedWriteNamesWhoWasQuicker(t *testing.T) {
 		t.Fatalf("load: %v", err)
 	}
 	if tk.Status != "review" || tk.Assignee != "grace" {
-		t.Errorf("the local file is %q / %q, want grace's version merged in", tk.Status, tk.Assignee)
+		t.Errorf("the ticket is %q / %q, want grace's version merged in", tk.Status, tk.Assignee)
 	}
 }
 
@@ -346,6 +346,17 @@ func TestReconcileMergesFieldByFieldRatherThanTakingTheNewerSide(t *testing.T) {
 		return tk.Doc().SetList(ticket.FieldTags, []string{"cli"})
 	}); err != nil {
 		t.Fatalf("ada mutate: %v", err)
+	}
+	mine, _, err := ada.syncer.Repo.ReadNewest(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := ada.store.LoadFile(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(f.Path, mine, 0o644); err != nil {
+		t.Fatal(err)
 	}
 	if err := ada.syncer.Repo.Fetch(); err != nil {
 		t.Fatalf("ada fetch: %v", err)
@@ -949,7 +960,7 @@ func TestPullPutsAnUnsentWriteBackOverAnOldFile(t *testing.T) {
 	if err != nil {
 		t.Fatalf("mutate: %v", err)
 	}
-	raw, err := os.ReadFile(tk.Path)
+	raw, _, err := ada.syncer.Repo.ReadNewest(id)
 	if err != nil {
 		t.Fatal(err)
 	}

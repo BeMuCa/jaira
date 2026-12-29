@@ -118,7 +118,7 @@ func patchChange(s *ticket.Store, who *people.List, as []Assignment, body *strin
 				return err
 			}
 		}
-		reviewWritten := false
+		reviewWritten, pathWritten, pathWhy := false, false, ""
 		if body != nil {
 			t.Doc().SetBody(*body)
 		}
@@ -250,8 +250,26 @@ func patchChange(s *ticket.Store, who *people.List, as []Assignment, body *strin
 					return err
 				}
 			}
+			if k == ticket.FieldBoard && t.Bugfix() {
+				// The new board may leave out less, or have no short path.
+				if err := mayLeaveShortPath(s, t); err != nil {
+					return err
+				}
+				pathWritten = true
+			}
+			if k == ticket.FieldShortPath || k == ticket.FieldShortPathWhy {
+				pathWritten = true
+				if k == ticket.FieldShortPathWhy {
+					pathWhy = strings.TrimSpace(v)
+				}
+			}
 			if k == ticket.FieldReviewVerdict || k == ticket.FieldReviewGaps {
 				reviewWritten = true
+			}
+		}
+		if pathWritten {
+			if err := settleShortPath(s, t, pathWhy); err != nil {
+				return err
 			}
 		}
 		if reviewWritten {

@@ -1190,7 +1190,7 @@ func TestWebAssigneeForAPhoneAndAFileThatCannotTakeOne(t *testing.T) {
 	if err := set("a\x00b", "ada"); !errors.Is(err, web.ErrInvalid) {
 		t.Errorf("NUL: %v", err)
 	}
-	b.want(200, "POST", "/"+id+"/archive", ``)
+	b.want(200, "POST", "/"+id+"/archive", b.named(id, ``))
 	b.want(404, "PATCH", "/"+id, `{"assignee":"ada"}`)
 
 	clone, h, path, _ := staleOnDisk(t)
@@ -1214,6 +1214,31 @@ func TestThePageHearsEveryRefusalOfAWriteAsAConflict(t *testing.T) {
 	for _, refusal := range []error{ticket.ErrStale, ticket.ErrRejected, ticket.ErrMoved, ticket.ErrChanged} {
 		if err := webErr(fmt.Errorf("A3K9QP: %w", refusal)); !errors.Is(err, web.ErrConflict) {
 			t.Errorf("%v: not a conflict: %v", refusal, err)
+		}
+	}
+}
+
+// A ticket may have been rejected, or moved into a lane this board does not
+// have, since the page last fetched.
+func TestTheTicketTheRemoteHoldsIsTheOneThatIsChecked(t *testing.T) {
+	ada, grace := twoBoards(t)
+	rejected, moved := createTicket(t, ada, "rejected"), createTicket(t, ada, "moved")
+	if out, err := runCLI(t, grace, "fetch"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if out, err := runAndSend(t, grace, "reject", rejected, "--force", "--why", "no"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if _, err := webSrc(t, grace).y.Rewrite(moved, func(t *ticket.Ticket) error { return t.Doc().SetScalar(ticket.FieldStatus, "elsewhere") }); err != nil {
+		t.Fatal(err)
+	}
+	src := webSrc(t, ada)
+	for name, id := range map[string]string{"rejected": rejected, "in an unknown lane": moved} {
+		if err := src.SetAssignee(id, "ada", ""); !errors.Is(err, web.ErrConflict) {
+			t.Errorf("%s: %v; want a conflict", name, err)
+		}
+		if raw := gitOut(t, ada, "show", gitref.RefName(id)+":"+id+".md"); strings.Contains(raw, "assignee: ada") {
+			t.Errorf("%s, and assigned:\n%s", name, raw)
 		}
 	}
 }

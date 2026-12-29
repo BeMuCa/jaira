@@ -26,6 +26,8 @@ type Spec struct {
 	// Question, Mode and BlockedReason are written with the ticket, so a
 	// caller that has them needs no second write that could fail on its own.
 	Question, Mode, BlockedReason string
+	// ShortPath is ticket.ShortPathBugfix or "", ShortPathWhy its reason.
+	ShortPath, ShortPathWhy string
 }
 
 // Created is a ticket that was made, with what the caller says about it.
@@ -67,6 +69,7 @@ func Create(s *ticket.Store, who *people.List, sp Spec, now time.Time) (*Created
 	clean("the body", &sp.Body)
 	line("the assignee", &sp.Assignee)
 	line("the tier", &sp.Tier)
+	clean("the short path's reason", &sp.ShortPathWhy)
 	clean("the question", &sp.Question)
 	clean("the waiting-on reason", &sp.BlockedReason)
 	if err == nil {
@@ -182,6 +185,8 @@ func Create(s *ticket.Store, who *people.List, sp Spec, now time.Time) (*Created
 		ticket.FieldQuestion:      sp.Question,
 		ticket.FieldMode:          sp.Mode,
 		ticket.FieldBlockedReason: sp.BlockedReason,
+		ticket.FieldShortPath:     strings.TrimSpace(sp.ShortPath),
+		ticket.FieldShortPathWhy:  strings.TrimSpace(sp.ShortPathWhy),
 		ticket.FieldCreatedAt:     ticket.FormatTime(now),
 		ticket.FieldUpdatedAt:     ticket.FormatTime(now),
 	}
@@ -239,6 +244,10 @@ func Create(s *ticket.Store, who *people.List, sp Spec, now time.Time) (*Created
 			db, _ := lane.LoadDefaultBoard()
 			body = ticket.NewBody(title, dods, lane.ResolveOptions(lanes, db))
 		}
+	}
+	// After the template, which may preset both.
+	if err := checkShortPath(lanes, fields[ticket.FieldShortPath], fields[ticket.FieldShortPathWhy]); err != nil {
+		return nil, err
 	}
 	t, err := gate.Create(s, lanes, fields, lists, body)
 	if t == nil {

@@ -281,6 +281,14 @@ in-progress and repeats until it has nothing left to say. Run it to silence. Do
 not shortcut it because the worker sounded confident: the loop ending is the
 evidence, its tone is not.
 
+**A ticket on the short path** (`short_path: bugfix` in `jaira show <id> --json`)
+has fewer lanes: `next_lane` goes past what `not_checked` names, and where that
+names the bug hunt you start none. Read the lane off the board after every
+move: a change that grew too big, or a review that found a blocker, puts the
+ticket back on the full path (`left_short_path` in the move's `--json`), and it
+may be in another lane than the one named. Carry on from there, and never set
+the short path again.
+
 ### The bug hunt runs inside testing
 
 The `testing` lane starts the bug hunt itself — a background agent beside its
@@ -294,15 +302,23 @@ all, as on a board fresh from `jaira init`, or an older one not yet updated —
 still gets its hunt, from you. Read it off the ticket's own board:
 `jaira show <id> --for-lane testing --json` lists the lane's outputs under
 `produces`; no `hunt-verdict` there, or exit 2 with `no_such_lane`, means the
-hunt is yours. Then, when the ticket changed
+hunt is yours. Then, when `not_checked` does
+not name the bug hunt, the ticket changed
 code (anything outside `.jaira/`) and the next lane is the fresh one, or a
 lane a person owns, start one more agent before you move it there, with the id
 and nothing else:
 
-    Agent(subagent_type: "claude", prompt: "Read the jaira-role-bughunt skill and hunt ticket <id>.")
+    Agent(subagent_type: "claude", prompt: "jaira-role-bughunt for <id>. Read that skill first and nothing before it: it says what to read.")
 
-A `change` finding sends the ticket back to `in-progress` and the loop runs to
-silence again, with a new hunt before it leaves; a `pre-existing` one goes to
+Which reading is due says `jaira hunt <id>`, not you: the whole change once, then
+only each correction, and one closing hunt over everything if any hunt found a
+blocker. Start one while it says `first`, `fix` or `closing`; at `limit` ask the
+teamlead, without one the person. The closing hunt of a change that touches
+permissions, secrets, or what leaves the repository or the machine has a second
+hunter, started before it and alone: the same line with `<id>, secrets only`.
+
+A `change` finding that is a blocker sends the ticket back to `in-progress`, and
+its correction is read before the ticket leaves; a `pre-existing` one goes to
 the person as a note when it is the ticket's own subject, or into a ticket of
 its own with `--follows <id>` when it is not. Where `jaira boards` lists more
 than one board, pass `--board <name>` too: the board its subject belongs to, not
@@ -514,6 +530,8 @@ Where `jaira roles list --json` says `tests: affected`, those gates are the
 tests `tests_rule` there names. The whole suite is `/jaira-role-pr`'s or the
 teamlead's, once, before the last ticket is accepted: until it or CI is green on the branch's last commit,
 report the ticket as `whole suite: not run yet`, never as finished.
+Under `tests: ci` nobody starts the whole suite here, and no lane waits for it:
+report `whole suite: runs in CI`. The merge waits for that run.
 
 ## When to stop and hand back
 

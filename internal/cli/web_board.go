@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/BeMuCa/jaira/core/boardwatch"
 	"github.com/BeMuCa/jaira/core/epic"
 	"github.com/BeMuCa/jaira/core/filter"
 	"github.com/BeMuCa/jaira/core/gate"
@@ -41,6 +42,18 @@ func openWebRepo(root string) (*web.Handle, error) {
 	srv := &web.Server{Source: src, Phones: phonesOf(src.s)}
 	srv.Name = func() any { return openQuestion(src.root) }
 	srv.AnswerName = func(a web.NameAnswer) error { return answerFromPage(src.root, a) }
+	srv.Watch = func(changed func()) (func(), error) {
+		changes, stop, err := boardwatch.Watch(src.s)
+		if err != nil {
+			return nil, err
+		}
+		go func() {
+			for range changes {
+				changed()
+			}
+		}()
+		return stop, nil
+	}
 	if src.y.Usable() == nil {
 		srv.Fetch = func() error {
 			// The fetch below is told to start nothing in the background, so the
@@ -73,6 +86,12 @@ func (w *webSource) localDirs() []string {
 		}
 	}
 	return dirs
+}
+
+// Watch follows WatchDirs and the refs of the clone, where a write lands that
+// leaves the ticket's file as it is.
+func (w *webSource) Watch() (<-chan []string, func(), error) {
+	return boardwatch.Watch(w.s, w.WatchDirs()...)
 }
 
 // WatchDirs are the directories a change in which the page shows live: the

@@ -390,8 +390,8 @@ func TestWebEventsCarryACLIWriteWithinASecond(t *testing.T) {
 		t.Fatalf("note: %v\n%s", err, out)
 	}
 	got := wait("data: ", time.Second)
-	if !strings.Contains(got, web.ProjectKey(project.Canonical(ada))) || !strings.Contains(got, ".md") {
-		t.Errorf("event %s does not name the repo and the ticket file", got)
+	if !strings.Contains(got, web.ProjectKey(project.Canonical(ada))) || !strings.Contains(got, "refs/jaira") {
+		t.Errorf("event %s does not name the repo and its ticket refs", got)
 	}
 }
 

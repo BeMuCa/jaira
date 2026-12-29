@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -123,5 +124,18 @@ func TestListShowsTheDoDCounter(t *testing.T) {
 	}
 	if !strings.Contains(out, "[DoD 2/2]") {
 		t.Errorf("a superseded item is not counted as settled:\n%s", out)
+	}
+}
+
+// A line of a note that only starts with '#' hides none of the notes after it.
+func TestNotesAreReadPastALineThatIsNoSection(t *testing.T) {
+	for _, line := range []string{"#79 is the cause", "# Prompt", "  ## Indented"} {
+		body := "## progress\n\n- first\n" + line + "\n- second\n\n## Else\n\n- no note\n"
+		if got := progressNotes(body); !slices.Equal(got, []string{"first", "second"}) {
+			t.Errorf("%q: progressNotes = %q", line, got)
+		}
+		if out, hidden := trimNotes(body, 1); hidden != 1 || strings.Contains(out, "first") || !strings.Contains(out, "- no note") {
+			t.Errorf("%q: %d hidden\n%s", line, hidden, out)
+		}
 	}
 }

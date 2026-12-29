@@ -18,7 +18,6 @@ import (
 	"github.com/BeMuCa/jaira/core/filter"
 	"github.com/BeMuCa/jaira/core/project"
 	"github.com/BeMuCa/jaira/core/session"
-	"github.com/BeMuCa/jaira/core/watch"
 )
 
 // Board is what the board page needs of one repository's board in one read:
@@ -88,8 +87,9 @@ type BoardSource interface {
 	Detail(id string) (map[string]any, error)
 	// Scan is cheap: the 2 s rescan runs it for every repository.
 	Scan() (Scanned, error)
-	// WatchDirs are the directories whose changes the page shows live.
-	WatchDirs() []string
+	// Watch names the files of what changed that the page shows live, a burst at
+	// a time, until stop is called (see boardwatch.Watch).
+	Watch() (changes <-chan []string, stop func(), err error)
 }
 
 // Handle is one opened repository.
@@ -216,6 +216,7 @@ type repoEntry struct {
 
 	stopFetch chan struct{}
 	stopWatch chan struct{}
+	ended     chan struct{} // closed when the handle is served no more
 	closeFsn  func()
 
 	lookMu  sync.Mutex
@@ -296,12 +297,16 @@ func (e *repoEntry) stop() {
 	e.detach()
 }
 
-// detach stops the fetch loop and the watcher of the current handle. Called
+// detach stops the fetch loop, the watcher and the open streams of the current handle. Called
 // with e.mu held.
 func (e *repoEntry) detach() {
 	if e.stopFetch != nil {
 		close(e.stopFetch)
 		e.stopFetch = nil
+	}
+	if e.ended != nil {
+		close(e.ended)
+		e.ended = nil
 	}
 	if e.stopWatch != nil {
 		close(e.stopWatch)
@@ -321,6 +326,8 @@ func (e *repoEntry) attach(h *Hub, opened *Handle) {
 		opened.Server.Log = h.Log
 	}
 	opened.Server.AllowHost = h.AllowHost
+	e.ended = make(chan struct{})
+	opened.Server.ended = e.ended
 	e.api = opened.Server.apiMux()
 	e.err = ""
 	if h.FetchEvery > 0 && opened.Server.Fetch != nil {
@@ -576,7 +583,7 @@ func recoverRepo[T any](f func() (T, error)) (v T, err error) {
 
 // watch forwards the file watcher's bursts as events. Called with e.mu held.
 func (e *repoEntry) watch(h *Hub, hd *Handle) {
-	ch, closeFn, err := watch.Watch(hd.Board.WatchDirs()...)
+	ch, closeFn, err := hd.Board.Watch()
 	if err != nil {
 		h.logf("repo %s: no file watcher (%v); the %s rescan carries it", e.name, err, h.rescanEvery())
 	}
@@ -605,7 +612,11 @@ func (e *repoEntry) watch(h *Hub, hd *Handle) {
 			select {
 			case <-stop:
 				return
-			case paths := <-ch:
+			case paths, ok := <-ch:
+				if !ok {
+					ch = nil // stopped: stop is closed too, or about to be
+					continue
+				}
 				sort.Strings(paths)
 				look(paths, true)
 			case <-again:

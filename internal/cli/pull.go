@@ -51,7 +51,7 @@ working offline but a consequence of it: with no route to the remote there is
 no ref to read, so there is nothing to take over.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			s, err := openStore()
+			s, err := openTreeStore()
 			if err != nil {
 				return err
 			}
@@ -86,6 +86,7 @@ no ref to read, so there is nothing to take over.`,
 				return err
 			}
 
+			ensureCommitHooks(s, cmd.ErrOrStderr())
 			if wt := pullWorktree(s, id, false); wt != "" && !g.jsonOut {
 				fmt.Fprintln(cmd.OutOrStdout(), wt)
 			}
@@ -134,7 +135,7 @@ no ref to read, so there is nothing to take over.`,
 			}
 			fmt.Fprintf(cmd.OutOrStdout(), "%s is yours: %s\n", ticket.Handle(got.ID), got.Title)
 			fmt.Fprintf(cmd.OutOrStdout(), "  %s\n", got.Path)
-			fmt.Fprintf(cmd.OutOrStdout(), "  commit it with the work, so the change and what it was for arrive together\n")
+			fmt.Fprintf(cmd.OutOrStdout(), "  a commit that carries code takes it along, so the change and what it was for arrive together\n")
 			return nil
 		},
 	}

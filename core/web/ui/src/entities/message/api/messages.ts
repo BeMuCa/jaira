@@ -1,5 +1,5 @@
 import { change, sign, type Signing } from '@/entities/phone';
-import { request } from '@/shared/api';
+import { READ_MS, request } from '@/shared/api';
 import type { Messages, Milestone } from '../model/types';
 
 const of = (project: string, path: string) => `/p/${encodeURIComponent(project)}/api/${path}`;
@@ -13,7 +13,8 @@ export const fetchUnread = (project: string) => request<{ unread: number }>(of(p
 export async function fetchMessages(project: string, person: string, by?: Signing): Promise<Messages> {
   const path = of(project, `messages?${new URLSearchParams({ with: person })}`);
   if (!by) return request(path);
-  return request(path, post(await sign(by.open, 'look', project, JSON.stringify({ ids: [], last: [], at: by.at }))));
+  const signed = await sign(by.open, 'look', project, JSON.stringify({ ids: [], last: [], at: by.at }));
+  return request(path, { ...post(signed), signal: AbortSignal.timeout(READ_MS) });
 }
 
 export const sendMessage = (project: string, to: string, text: string, by?: Signing) =>

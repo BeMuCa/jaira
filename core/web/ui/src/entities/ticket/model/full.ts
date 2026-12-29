@@ -78,6 +78,9 @@ export interface FullTicket {
   follows: string;
   question: string;
   outcome: { what: string; why: string; resolves: string };
+  short_path?: string;
+  short_path_why?: string;
+  not_checked?: string[] | null;
   review: { summary: string; gaps: string; verdict: string; check: string };
   plan_items: Item[] | null;
   dod_items: Item[] | null;

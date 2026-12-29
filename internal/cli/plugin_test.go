@@ -12,7 +12,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/BeMuCa/jaira/core/release"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -58,7 +57,7 @@ func TestUnknownCommandStartsTheInstalledPlugin(t *testing.T) {
 	t.Chdir(dir)
 	seen := filepath.Join(t.TempDir(), "seen")
 	installPlugin(t, "jira", `printf '%s|' "$@" > `+seen+`; echo "$JAIRA_ROOT $JAIRA_BOARD $JAIRA_VERSION" >> `+seen+`; exit 4`)
-	release.Current = "9.9.9"
+	setCurrent(t, "9.9.9")
 
 	code, ok := runPlugin(newRoot("test"), []string{"jira", "pull", "--board", "ops", "--json"})
 	if !ok || code != 4 {

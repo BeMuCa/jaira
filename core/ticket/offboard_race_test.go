@@ -92,7 +92,7 @@ func (r *atCheck) RecordFiled(string, []byte) error      { return nil }
 func (r *atCheck) RecordDelete(string) error             { return nil }
 func (r *atCheck) Base(string, *Ticket) (*Ticket, error) { r.fire(!r.written); return nil, nil }
 func (r *atCheck) RecordRef(string, []byte) error        { return nil }
-func (r *atCheck) Replacing(*Ticket) error               { return nil }
+func (r *atCheck) Replacing(*Ticket) (bool, error)       { return false, nil }
 
 func TestAWriteWhileLeavingTheBoard(t *testing.T) {
 	for _, op := range offboard {

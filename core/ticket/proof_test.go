@@ -214,15 +214,14 @@ func TestProofInANoteIsNotTheItemsProof(t *testing.T) {
 		proofs []string // of the Plan items
 		stays  int      // "from the note" left in the stripped body
 	}{
-		"reported body":       {reported, []string{"real"}, 1},
-		"crlf":                {strings.ReplaceAll(reported, "\n", "\r\n"), []string{"real"}, 1},
-		"note without proof":  {head + "  proof: real\n\n- **2026-01-01 10:00 · Ada** — note\n", []string{"real"}, 0},
-		"two notes":           {reported + note, []string{"real"}, 2},
-		"note between items":  {head + "  proof: real\n" + note + "- [ ] two\n  proof: second\n", []string{"real", "second"}, 1},
-		"hand-written shape":  {head + "  proof: real\n- **2026-01-01 10:00 Ada** wrote\nproof: from the note\n", []string{"real"}, 1},
-		"item without proof":  {head + "\n" + note, []string{""}, 1},
-		"later proof wins":    {head + "  proof: old\n  text\n  proof: real\n", []string{"real"}, 0},
-		"old one stays prose": {head + "  proof: from the note\n  proof: real\n", []string{"real"}, 1},
+		"reported body":      {reported, []string{"real"}, 1},
+		"crlf":               {strings.ReplaceAll(reported, "\n", "\r\n"), []string{"real"}, 1},
+		"note without proof": {head + "  proof: real\n\n- **2026-01-01 10:00 · Ada** — note\n", []string{"real"}, 0},
+		"two notes":          {reported + note, []string{"real"}, 2},
+		"note between items": {head + "  proof: real\n" + note + "- [ ] two\n  proof: second\n", []string{"real", "second"}, 1},
+		"hand-written shape": {head + "  proof: real\n- **2026-01-01 10:00 Ada** wrote\nproof: from the note\n", []string{"real"}, 1},
+		"item without proof": {head + "\n" + note, []string{""}, 1},
+		"only the next line": {head + "  proof: real\n  text\n  proof: from the note\n", []string{"real"}, 1},
 	} {
 		var got []string
 		for _, it := range ParsePlanItems(tc.body) {
@@ -239,7 +238,7 @@ func TestProofInANoteIsNotTheItemsProof(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
-		if got := ParsePlanItems(written)[0].Proof; tc.proofs[0] != "" && name != "later proof wins" && name != "old one stays prose" &&
+		if got := ParsePlanItems(written)[0].Proof; tc.proofs[0] != "" &&
 			(got != "rewritten" || strings.Contains(written, "proof: real") || strings.Count(written, "from the note") != strings.Count(tc.body, "from the note")) {
 			t.Errorf("%s: rewrite gave %q in %q", name, got, written)
 		}

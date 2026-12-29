@@ -277,7 +277,7 @@ func TestAnUnsentWriteGoesOutFromAnotherTree(t *testing.T) {
 // conflict is what jaira up to 0.8.1 left after bob's write in wt lost against one
 // of ada's, several writes deep, with the later stamp on bob's side: his version
 // kept, the ticket marked, nothing queued. This build merges or holds the write.
-func conflict(t *testing.T, remote string, wt side, id string) {
+func conflict(t *testing.T, remote string, wt side, id string) (kept string) {
 	t.Helper()
 	setGoal(t, wt, id, "bob's first")
 	setGoal(t, wt, id, "bob's second")
@@ -292,12 +292,14 @@ func conflict(t *testing.T, remote string, wt side, id string) {
 	if !ok {
 		t.Fatal("nothing queued")
 	}
-	if _, err := wt.syncer.Box.Refuse(id, []byte(e.Content)); err != nil {
+	kept, err := wt.syncer.Box.Refuse(id, []byte(e.Content))
+	if err != nil {
 		t.Fatal(err)
 	}
 	if err := wt.syncer.Box.Settle(e); err != nil {
 		t.Fatal(err)
 	}
+	return kept
 }
 
 // beaten reports whether a write was judged as losing to somebody else: merged
@@ -485,7 +487,17 @@ func TestARefusalEndsWhenTheFileIsCurrentAgain(t *testing.T) {
 // One refused file nobody can read does not keep the others from theirs.
 func TestABrokenRefusedFileDoesNotStopTheOthers(t *testing.T) {
 	_, wt, id, remote := twoTrees(t)
-	conflict(t, remote, wt, id)
+	lost, err := os.ReadFile(conflict(t, remote, wt, id))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := wt.store.LoadFile(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(f.Path, lost, 0o644); err != nil {
+		t.Fatal(err)
+	}
 	broken := "01AAAAAAAAAAAAAAAAAAAAAAAA"
 	if err := os.WriteFile(filepath.Join(wt.store.TicketsDir(), broken+"-x.md"), []byte("<<<<<<< ours\n"), 0o644); err != nil {
 		t.Fatal(err)
@@ -647,6 +659,7 @@ func TestASupersededDeleteLeavesTheNewerWriteAlone(t *testing.T) {
 	}
 	setGoal(t, wt, id, "first")
 	flushSent(t, wt)
+	put(t, ticketPath(t, wt, id), newestText(t, wt, id))
 	rewindRef(t, wt, id, old)
 	if err := wt.syncer.RecordDelete(id); err != nil {
 		t.Fatal(err)

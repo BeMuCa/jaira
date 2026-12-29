@@ -30,6 +30,8 @@ func bothHold(t *testing.T) (ada, grace side, id, remote string) {
 		return nil
 	})
 	sent(t, ada)
+	// A write leaves the file as it is; the next code commit brings it up.
+	gitPull(t, ada, id)
 	gitPull(t, grace, id)
 	if err := grace.syncer.Repo.Fetch(); err != nil {
 		t.Fatal(err)
@@ -67,6 +69,37 @@ func offChain(t *testing.T, s side, id string) {
 	t.Helper()
 	l := local(t, s, id)
 	if err := s.syncer.Repo.DropLocal(id, l); err != nil {
+		t.Fatal(err)
+	}
+	asOlderBuild(t, s, id)
+}
+
+// newestText is the newest state of the ticket in s's clone, sent or not.
+func newestText(t *testing.T, s side, id string) string {
+	t.Helper()
+	b, err := s.syncer.Repo.ReadAt(id, local(t, s, id).Newest())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+// asOlderBuild puts the queued write into the ticket file, where a jaira from
+// before writes went onto the ref alone left it.
+func asOlderBuild(t *testing.T, s side, id string) {
+	t.Helper()
+	e, ok := s.syncer.Pending(id)
+	paths, _ := filepath.Glob(filepath.Join(s.store.TicketsDir(), id+"*.md"))
+	if !ok || e.Op != outbox.OpWrite || len(paths) != 1 {
+		return
+	}
+	content := e.Content
+	if old, err := os.ReadFile(paths[0]); err != nil {
+		t.Fatal(err)
+	} else if strings.Contains(string(old), "\r\n") {
+		content = strings.ReplaceAll(content, "\n", "\r\n")
+	}
+	if err := os.WriteFile(paths[0], []byte(content), 0o644); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -265,7 +298,7 @@ func TestATeammatesSlowClockDoesNotMakeAnOldFileCurrent(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Written on the ref's state, not on the file it has moved past.
-	has(t, "the file", fileOf(t, ada, id), "goal: X", "# shared, as grace has it")
+	has(t, "the ref", newestText(t, ada, id), "goal: X", "# shared, as grace has it")
 }
 
 func TestAWriteOnAFileThatCameByGitPullIsSent(t *testing.T) {
@@ -340,13 +373,18 @@ func TestATicketTakenOffTheBoardIsSaidSo(t *testing.T) {
 		t.Fatal(err)
 	}
 	setField(t, ada, id, "goal", "X")
-	if r := one(t, ada); !r.OffBoard {
+	r := one(t, ada)
+	if !r.OffBoard {
 		t.Fatalf("want gone, got %+v", r)
 	}
 	if _, ok := ada.syncer.Pending(id); ok {
 		t.Error("the write stayed queued")
 	}
-	has(t, "ada's file", fileOf(t, ada, id), "goal: X")
+	kept, err := os.ReadFile(r.Kept)
+	if err != nil {
+		t.Fatal(err)
+	}
+	has(t, "the kept version", string(kept), "goal: X")
 }
 
 func TestARefusalWithoutAMoveKeepsTheWrite(t *testing.T) {
@@ -780,7 +818,11 @@ func TestASentButUnsettledWriteUndoesNothing(t *testing.T) {
 					}
 					// The push lands, the entry cannot be settled.
 					_, _ = ada.syncer.Flush()
-					has(t, "the remote", remoteOf(t, remote, id), "goal: MINE")
+					// A write the queue did not take is on the ref all the same, and
+					// goes out with it.
+					if after || !plain {
+						has(t, "the remote", remoteOf(t, remote, id), "goal: MINE")
+					}
 					if team {
 						pull()
 						setField(t, grace, id, "question", "graces")
@@ -795,7 +837,7 @@ func TestASentButUnsettledWriteUndoesNothing(t *testing.T) {
 					setField(t, ada, id, "title", "one more")
 					flush(t, ada)
 					flush(t, ada)
-					for what, doc := range map[string]string{"the file": fileOf(t, ada, id), "the remote": remoteOf(t, remote, id)} {
+					for what, doc := range map[string]string{"the clone": newestText(t, ada, id), "the remote": remoteOf(t, remote, id)} {
 						has(t, what, doc, "goal: ORIG", "status: todo", "one more")
 						if team {
 							has(t, what, doc, "question: graces")
@@ -876,7 +918,7 @@ func TestAMergeWaitsForTheQueueBeforeItWritesTheFile(t *testing.T) {
 				setField(t, ada, id, "goal", "later")
 				flush(t, ada)
 				flush(t, ada)
-				has(t, "the file", fileOf(t, ada, id), "- HAND EDIT", "status: todo", "context: TEAM", "goal: later")
+				has(t, "the clone", newestText(t, ada, id), "- HAND EDIT", "status: todo", "context: TEAM", "goal: later")
 				has(t, "the remote", remoteOf(t, remote, id), "- HAND EDIT", "status: todo", "context: TEAM", "goal: later")
 			})
 		}
@@ -914,4 +956,33 @@ func TestAMergeWhoseOldFileCannotBeRecordedSaysWhatHappened(t *testing.T) {
 			has(t, "the report", r.TicketLine(), "could not be recorded")
 		})
 	}
+}
+
+// A refused write that merges without a conflict shows here at once, and the
+// next write is made on it: the file, a copy, is brought up to the merge.
+func TestAMergeWithoutAConflictShowsInACopy(t *testing.T) {
+	ada, grace, id, _ := bothHold(t)
+	ada.store.Source = ada.syncer
+	tags := func(s side, v ...string) {
+		t.Helper()
+		write(t, s, id, func(tk *ticket.Ticket) error { return tk.Doc().SetList(ticket.FieldTags, v) })
+	}
+	tags(ada, "x")
+	sent(t, ada)
+	gitPull(t, ada, id)
+	fetch(t, grace)
+	gitPull(t, grace, id)
+	tags(grace, "x", "y")
+	sent(t, grace)
+	setField(t, ada, id, "goal", "MINE")
+	tags(ada, "z")
+	one(t, ada)
+	got, err := ada.store.Load(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Goal != "MINE" || !slices.Contains(got.Tags, "y") {
+		t.Errorf("shown: goal %q, tags %v", got.Goal, got.Tags)
+	}
+	setField(t, ada, id, "context", "next")
 }

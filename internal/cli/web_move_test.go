@@ -26,15 +26,23 @@ func (b *writeBoard) setLane(id, lane string) {
 
 func (b *writeBoard) load(id string) *ticket.Ticket {
 	b.t.Helper()
-	s, err := ticket.At(b.dir)
-	if err != nil {
-		b.t.Fatal(err)
-	}
-	tk, err := s.Load(id)
+	// With the refs behind it: a write leaves a file that is a copy as it is.
+	tk, err := webSrc(b.t, b.dir).s.Load(id)
 	if err != nil {
 		b.t.Fatal(err)
 	}
 	return tk
+}
+
+// named is body with the version the panel shows, as the page sends it with
+// everything that decides about a ticket.
+func (b *writeBoard) named(id, body string) string {
+	b.t.Helper()
+	v := `"version":` + quote(b.want(200, "GET", "/"+id, "")["version"].(string))
+	if body == "" {
+		return "{" + v + "}"
+	}
+	return strings.TrimSuffix(body, "}") + "," + v + "}"
 }
 
 func needs(ans map[string]any) string { return fmt.Sprint(ans["needs"]) }
@@ -374,20 +382,21 @@ func TestWebBulkMoveReportsWhatCouldNotBeQueued(t *testing.T) {
 		}
 	}
 
-	ans = b.want(200, "POST", "/move", `{"ids":["`+one+`"],"to":"human","note":"typed","question":""}`)
+	ans = b.want(200, "POST", "/move", `{"to":"human","note":"typed","question":"","version":{"`+one+`":`+quote(b.want(200, "GET", "/"+one, "")["version"].(string))+`},"ids":["`+one+`"]}`)
 	r := ans["results"].([]any)[0].(map[string]any)
 	if r["moved"] != false || r["refusal"] == nil {
 		t.Errorf("want a refusal, got %v", r)
 	}
 
-	// A refused single move keeps the typed text, so it says what was not queued.
-	ans = b.want(409, "POST", "/"+two+"/move", `{"to":"human","what":"typed"}`)
+	// A refused single move of a ticket whose file is a copy writes nothing, so
+	// there is nothing it could not queue.
+	ans = b.want(409, "POST", "/"+two+"/move", b.named(two, `{"to":"human","what":"typed"}`))
 	lost, _ := ans["unqueued"].(map[string]any)
-	if ans["refused"] == nil || lost[two] == nil || lost[two] != ans["not_queued"] || queuedIn(ans, two) {
-		t.Errorf("refused single move: %v; want the refusal and %s unqueued", ans, two)
+	if ans["refused"] == nil || lost[two] != nil || ans["not_queued"] != nil || queuedIn(ans, two) {
+		t.Errorf("refused single move: %v; want the refusal alone", ans)
 	}
 
-	ans = b.want(200, "POST", "/"+two+"/move", `{"to":"done","force":true}`)
+	ans = b.want(200, "POST", "/"+two+"/move", b.named(two, `{"to":"done","force":true}`))
 	text := fmt.Sprint(ans["not_queued"])
 	lost, _ = ans["unqueued"].(map[string]any)
 	if lost[two] == nil || lost[old] == nil {

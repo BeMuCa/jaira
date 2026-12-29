@@ -175,8 +175,11 @@ there; then it has two tabs. No cockpit has to be open.
 
 **Overview** at the top shows, once the page is unlocked, first a Summary and then
 what the cockpit's Overview window shows. It only reads: nothing on the board and
-no worker changes.
+no worker changes. The one thing you switch there stands above it:
 
+- **Where you are** says for every project of the computer whether you are at the
+  computer, on the phone or away, with a switch for each and for all, as `jaira
+  away` does. It needs no Claude Code session, only `jaira web`.
 - **Summary** says where the project stands when you come back after hours, in four
   parts. It needs no Claude Code session on the computer, only `jaira web`.
   - *Now*: the sentence a teamlead session wrote last and how old it is, then the

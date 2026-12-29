@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { request } from './http.ts';
+import { READ_MS, request } from './http.ts';
 
 const answering = (body: BodyInit | null, status: number) => {
   globalThis.fetch = async () => new Response(body, { status });
@@ -53,4 +53,24 @@ test('a signed change sent before says what became of it: the same one, or anoth
   await assert.rejects(request('/x'), { made: { id: 'N' }, before: undefined });
   answering('{"error":"sent before","before":{"id":"N"}}', 409);
   await assert.rejects(request('/x'), { made: undefined, before: { id: 'N' } });
+});
+
+// Runs act with a fetch that notes what it was called with and answers as given.
+async function sent(answer: () => Response, act: () => Promise<unknown>): Promise<RequestInit> {
+  const real = globalThis.fetch;
+  let init: RequestInit = {};
+  globalThis.fetch = async (_, i) => { init = i ?? {}; return answer(); };
+  try { await act(); } finally { globalThis.fetch = real; }
+  return init;
+}
+const json = () => new Response('{"a":1}');
+
+test('a read has a time limit, a write has none but its own', async (t) => {
+  const limits: number[] = [];
+  t.mock.method(AbortSignal, 'timeout', (ms: number) => { limits.push(ms); return new AbortController().signal; });
+  assert.ok((await sent(json, () => request('/api/x'))).signal);
+  assert.deepEqual(limits, [READ_MS]);
+  assert.equal((await sent(json, () => request('/api/x', { method: 'POST' }))).signal, undefined);
+  const own = new AbortController().signal;
+  assert.equal((await sent(json, () => request('/api/x', { method: 'POST', signal: own }))).signal, own);
 });

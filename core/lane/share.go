@@ -200,13 +200,23 @@ func Shared(root string) (lanes []SharedLane, warnings []string, err error) {
 	}
 	sharedDir := filepath.Join(root, ticket.DirName, ticket.SharedSubdir)
 	people, err := os.ReadDir(sharedDir)
-	if err != nil && !os.IsNotExist(err) {
+	// Windows has one error for "no such path" and "not a folder", so
+	// IsNotExist holds for a file in the folder's place as well: Stat tells.
+	_, statErr := os.Stat(sharedDir)
+	if err != nil && (!os.IsNotExist(err) || statErr == nil) {
 		warnings = append(warnings, fmt.Sprintf("could not read the shared lanes: %v", err))
 	}
 	var matches []string
 	for _, person := range people {
+		dir := filepath.Join(sharedDir, person.Name())
 		// An entry that is no folder has nothing to list; a linked one does.
-		files, _ := laneFilePaths(filepath.Join(sharedDir, person.Name()))
+		if fi, err := os.Stat(dir); err == nil && !fi.IsDir() {
+			continue
+		}
+		files, err := laneFilePaths(dir)
+		if err != nil {
+			warnings = append(warnings, fmt.Sprintf("could not read the shared lanes: %v", err))
+		}
 		matches = append(matches, files...)
 	}
 	sort.Strings(matches)

@@ -120,9 +120,9 @@ func TestAWriteWithoutAFileIsMadeAgainWhenTheRefMoved(t *testing.T) {
 	}
 }
 
-// A file older than the ref: with bytes the ref once had it is just brought up,
-// with a line of somebody's own it is kept first, and told.
-func TestAnOldFileIsBroughtUpAndWhatOnlyItHasIsKept(t *testing.T) {
+// A file older than the ref: with bytes the ref once had it is a copy and stays,
+// with a line of somebody's own it is kept, told and brought up.
+func TestAWriteLeavesACopyAloneAndKeepsWhatOnlyTheFileHas(t *testing.T) {
 	for name, byHand := range map[string]string{"an earlier state": "", "changed by hand": "only here\n"} {
 		t.Run(name, func(t *testing.T) {
 			_, wt, id, remote := wiredTrees(t)
@@ -132,7 +132,7 @@ func TestAnOldFileIsBroughtUpAndWhatOnlyItHasIsKept(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			old, err := os.ReadFile(f.Path)
+			old, _, err := wt.syncer.Repo.ReadNewest(id)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -159,8 +159,12 @@ func TestAnOldFileIsBroughtUpAndWhatOnlyItHasIsKept(t *testing.T) {
 			if !strings.Contains(now, "newer") || !strings.Contains(now, "added") || strings.Contains(now, "only here") {
 				t.Errorf("the write was not made on the ref's state:\n%s", now)
 			}
-			if have, err := os.ReadFile(f.Path); err != nil || string(have) != now {
-				t.Errorf("the file was not brought up: %v\n%s", err, have)
+			want := string(old)
+			if byHand != "" {
+				want = now
+			}
+			if have, err := os.ReadFile(f.Path); err != nil || string(have) != want {
+				t.Errorf("the file: %v\n%s\nwant:\n%s", err, have, want)
 			}
 			if (told != "") != (byHand != "") {
 				t.Errorf("told %q", told)

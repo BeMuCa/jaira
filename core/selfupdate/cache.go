@@ -158,10 +158,15 @@ func spawnCheck(exe string) error {
 	cmd := exec.Command(exe, "self", "upgrade", "--check", "--json")
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = devNull, devNull, devNull
 	cmd.Env = append(os.Environ(), "JAIRA_NO_UPDATE_CHECK=1")
+	return startReaped(cmd)
+}
+
+// startReaped starts cmd and collects it when it ends, without waiting here.
+func startReaped(cmd *exec.Cmd) error {
 	if err := cmd.Start(); err != nil {
 		return err
 	}
-	go cmd.Wait()
+	go func() { _ = cmd.Wait() }()
 	return nil
 }
 

@@ -1262,6 +1262,55 @@ func (r *Repo) Landed(id string, branches []string) string {
 	return ""
 }
 
+// TakenOff says how git's history shows that a ticket without a ref once left the
+// board, "" when it does not: filed away on any branch, in a snapshot of the board,
+// which holds nothing but tickets that had a ref, or its file removed by a commit.
+func (r *Repo) TakenOff(id string) (string, error) {
+	log := func(args ...string) ([]string, error) {
+		out, err := r.value(append([]string{"log", "--format=%H", "--no-renames", "--branches", "--remotes"}, args...)...)
+		return strings.Fields(out), err
+	}
+	filed, err := log("-1", "--", ".jaira/logbook/*/"+id+"*", ".jaira/archive/"+id+"*")
+	if err != nil {
+		return "", err
+	}
+	if len(filed) > 0 {
+		return "filed away in commit " + filed[0][:10], nil
+	}
+	snap, err := log("-1", "--", ":(top)board/"+id+".md") // snapshot.Dir
+	if err != nil {
+		return "", err
+	}
+	if len(snap) > 0 {
+		return "it had a ref, as the board's snapshot shows, and has none now", nil
+	}
+	removed, err := log("--diff-filter=D", "--", ".jaira/tickets/"+id+"*")
+	if err != nil {
+		return "", err
+	}
+	for _, c := range removed {
+		// A new title gives the file a new name in the same commit.
+		out, err := r.value("ls-tree", "-r", "--name-only", c, "--", ".jaira/tickets/")
+		if err != nil {
+			return "", err
+		}
+		if !strings.Contains(out, id) {
+			return "its file was removed in commit " + c[:10], nil
+		}
+	}
+	return "", nil
+}
+
+// AtHead is the file at path, seen from Dir, in the commit checked out here, nil when
+// it has none.
+func (r *Repo) AtHead(path string) []byte {
+	out, _, err := r.run("", "cat-file", "blob", "HEAD:./"+path)
+	if err != nil {
+		return nil
+	}
+	return []byte(out)
+}
+
 // fetchTries bounds how often a fetch that met another one is redone.
 const fetchTries = 5
 

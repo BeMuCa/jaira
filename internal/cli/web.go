@@ -115,9 +115,21 @@ it at once; every minute the command fetches, so what a teammate sorted arrives
 without a reload. The page shows when it last synchronised. A push that fails
 stays queued and goes out with the next change.
 
+An open page shows a change within a second, whoever made it: an agent, the
+terminal or a fetch. What you typed, what is open and where you scrolled stay.
+On a file system that reports no changes (a Windows drive in WSL2) it takes up
+to a minute. When this command stops, the page says "Offline", and connects again
+by itself once the command runs on the same port. A tab in the background asks
+for nothing until you look at it.
+
 While no name is set on this computer the page asks what jaira should call you,
 and it asks when a repository's people list already has that name or knows you
 by another one, as 'jaira board' does at a terminal.
+
+On top of Overview, "Where you are" says for every project whether you are at
+the computer, on the phone or away, and switches it there, one project or all, as
+'jaira away' and 'jaira back' do. Through --allow-host it is shown and
+switched only on a registered device that is unlocked.
 
 "Waiting for me", linked in the sidebar and at /waiting, is a page of its own
 made for a phone, with a switch between the repositories: every ticket on any
@@ -347,6 +359,8 @@ func newWebHub(start, allowHost string, logger *log.Logger) *web.Hub {
 			h, err := openWebRepo(root)
 			if err == nil {
 				h.Server.Workers = func(ctx context.Context) web.Workers { return all.workers(ctx, roots()) }
+				h.Server.Away = func() (web.AwayProjects, error) { return awayIn(roots()) }
+				h.Server.SetAway = func(c web.AwayChange) error { return setAwayIn(roots(), c) }
 			}
 			return h, err
 		},

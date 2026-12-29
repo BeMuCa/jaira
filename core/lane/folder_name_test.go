@@ -134,6 +134,28 @@ func TestLaneFolderLinksFoldersAndAbsence(t *testing.T) {
 	}
 }
 
+// One person's folder that cannot be read is a warning; the others still show.
+func TestSharedNamesAPersonsFolderItCannotRead(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("a mode does not keep a reader out of a folder on Windows")
+	}
+	root := t.TempDir()
+	sharedDir := filepath.Join(root, ticket.DirName, ticket.SharedSubdir)
+	writeLane(t, filepath.Join(sharedDir, "ada"), "a.md", laneText("a"))
+	bob := filepath.Dir(writeLane(t, filepath.Join(sharedDir, "bob"), "b.md", laneText("b")))
+	if err := os.Chmod(bob, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(bob, 0o755) })
+	if _, err := os.ReadDir(bob); err == nil {
+		t.Skip("the mode does not keep this user out")
+	}
+	shared, warnings, err := Shared(root)
+	if err != nil || len(shared) != 1 || len(warnings) != 1 || !strings.Contains(warnings[0], bob) {
+		t.Errorf("Shared = %+v, %q, %v; want ada's lane and one warning naming %s", shared, warnings, err, bob)
+	}
+}
+
 // A file in place of the shared folder cannot be listed, on any system and for
 // any user. That is a warning, and the board's own lanes still load.
 func TestSharedFolderThatCannotBeListedIsAWarning(t *testing.T) {

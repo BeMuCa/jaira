@@ -17,16 +17,18 @@
   // The notifications and the chat of one project; App mounts one for each. at
   // is where in the page, as the address says. onunread hears how much is not
   // read, each time it was counted.
-  let { project, at, onat, onopen, onunread }: {
+  let { project, rev, at, onat, onopen, onunread }: {
     project: string;
+    // Another one each time the board was read again.
+    rev: unknown;
     at: string;
     onat: (at: string, replace?: boolean) => void;
     onopen: (ticket: string) => void;
     onunread: (n: number) => void;
   } = $props();
 
-  // The command fetches once a minute; what another page or Comms did shows
-  // sooner.
+  // A change on the board shows at once; what another page or Comms did is no
+  // change of the board.
   const REFRESH_MS = 15_000;
 
   // From outside only an unlocked device reads and writes: it signs both.
@@ -197,6 +199,13 @@
     if (n.ticket) onopen(n.ticket);
     if (!n.read && n.kind !== CHAT_QUESTION) void mark([n.key], 'read');
   }
+
+  let seen = untrack(() => rev);
+  $effect(() => {
+    if (rev === seen) return;
+    seen = rev;
+    untrack(() => void load());
+  });
 
   onMount(() => {
     const t = setInterval(() => { if (document.visibilityState === 'visible') void load(); }, REFRESH_MS);

@@ -334,7 +334,7 @@ test('a retry whose request fails as a whole keeps the field, its text, Retry an
 // A teammate wrote the ticket and this clone fetched: the file is older than
 // its ref. The note is nowhere but in the dialog. The drag saw a current file
 // and named no version, so the first retry is refused and the next one lands.
-test('a retry on a file older than its ref keeps the note and lands on the next press', async (t) => {
+test('a move of a ticket written meanwhile keeps the note and lands on the next press', async (t) => {
   const bare = join(root, 'origin.git');
   run('git', 'init', '-q', '--bare', bare);
   run('git', 'remote', 'add', 'origin', bare);
@@ -349,8 +349,7 @@ test('a retry on a file older than its ref keeps the note and lands on the next 
   await drag(id, 'todo');
   const note = dialog().getByLabel('What is still open');
   await note.fill('a long note');
-  const current = readFileSync(file(id), 'utf8');
-  writeFileSync(file(id), current.replace(/^updated-at: .*$/m, 'updated-at: 2000-01-01T00:00:00Z'));
+  jaira('note', id, 'from another session');
   await button('Move it').click();
   await dialog().getByText('read it again').waitFor();
   assert.equal(await note.inputValue(), 'a long note');
@@ -6572,11 +6571,10 @@ test('Messages on a phone: locked until unlocked, one column, and a message sent
 test('no page error in any of it', () => assert.deepEqual(errors, []));
 
 // What this checkout holds of a ticket after a write of the page: nothing where it
-// lay only on its ref, else one file, brought up to the ref.
+// lay only on its ref, else one file, which may stay the older copy it was.
 function assertSettled(id: string, place: string) {
   const files = readdirSync(join(repo, '.jaira', 'tickets')).filter((f) => f.startsWith(id));
   assert.equal(files.length, place === 'ref' ? 0 : 1, `${place}: ${files}`);
-  if (place !== 'ref') assert.equal(show(id)['behind-ref'], false, `${place}: the file here is still old`);
 }
 
 // A board with a remote and a server of its own, and tickets that have no
@@ -7100,6 +7098,15 @@ for (const place of ['ref', 'behind'] as const) {
     await b.open(id);
     run('git', 'remote', 'set-url', 'origin', `${b.bare}-gone`);
     await saveBox('Goal', 'typed while away');
+    if (place === 'behind') { // it has a file here, so the write waits for the remote
+      await until(() => show(id).goal === 'typed while away', 'goal');
+      run('git', 'remote', 'set-url', 'origin', b.bare);
+      await panel().getByLabel('New Done when item').fill('item once back');
+      await panel().getByLabel('New Done when item').press('Enter');
+      await until(() => /typed while away[^]*item once back/.test(run('git', '-C', b.bare, 'show', `refs/jaira/tickets/${id}:${id}.md`)), 'the ref');
+      settled();
+      return;
+    }
     await panel().getByText('nothing was written', { exact: false }).first().waitFor();
     await panel().getByLabel('New Done when item').fill('item while away');
     await panel().getByLabel('New Done when item').press('Enter');

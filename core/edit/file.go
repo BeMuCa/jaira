@@ -168,6 +168,10 @@ func Delete(s *ticket.Store, id string, force bool, ask func(*ticket.Ticket) str
 		if err := confirmHandle(t, ask(t)); err != nil {
 			return nil, "", err
 		}
+		// Again: somebody may have linked to it while the handle was typed.
+		if err := unreferenced(s, t, force); err != nil {
+			return nil, "", err
+		}
 	}
 	path, err = s.Delete(t.ID, still...)
 	return t, path, err

@@ -31,6 +31,7 @@
     <span class="num"><b class="mono">{card.id}</b> · {roundText(card.round)}</span>
     {#if card.lastBack}<span class={['back', !open && 'short']}>↩ {LAST_BACK} {card.lastBack}</span>{/if}
     <span class="light"><span aria-hidden="true">●</span> {lightText(card.light, tr)}</span>
+    {#if card.shortPath}<span class="tone-look mark strong">{card.shortPath.left}</span>{/if}
     <span class="title">{tr(card.title)}</span>
     <span class="meta muted">
       <span>{card.lane}{card.board ? ` (${card.board})` : ''}</span>
@@ -62,6 +63,7 @@
       {#if card.what}<p><b class="tone-good mark">Done:</b> {tr(card.what)}</p>{/if}
       {#if card.why}<p><b class="tone-look mark">Why:</b> {tr(card.why)}</p>{/if}
       {#if card.question && !card.isAsking}<p class="tone-look mark">? {card.question}</p>{/if}
+      {#if card.shortPath}<p><b class="tone-look mark">Why the short path:</b> {tr(card.shortPath.why)}</p>{/if}
       <p class="muted">{card.hunt} · review: {card.verdict || 'none yet'}</p>
       {#if card.notesLost}<p class="muted">The notes of that review were not kept: a later lane rewrote them.</p>{/if}
       {#if card.notes.length > 0 && !decide}
@@ -85,7 +87,7 @@
   .back, .mark { color: var(--tone, var(--info-t)); }
   .back { color: var(--info-t); }
   .short { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .light { font-weight: 600; }
+  .light, .strong { font-weight: 600; }
   .light span { color: var(--tone); }
   .title { font-size: 1.15rem; line-height: 1.3; font-weight: 600; }
   .meta { display: flex; flex-wrap: wrap; gap: 0.1rem 0.75rem; font-size: 0.95rem; }

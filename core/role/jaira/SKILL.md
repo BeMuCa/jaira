@@ -318,41 +318,43 @@ change satisfies the definition of done. A reviewer reads it instead of the code
 `--executed-by` records which model did the work. The `assignee` stays the human
 who owns the outcome — never reassign a ticket to a model.
 
-**The ticket rides with the code, never on its own.** Move it first, then stage
-the changed file under `.jaira/tickets/` alongside your source changes and commit
-them together:
+**The ticket rides with the code, and jaira puts it there.** Move it first, then
+commit your source changes:
 
 ```bash
 jaira move <handle> --to review --what "..." --why "..." --resolves "..." --commits "$(git rev-parse HEAD)"
-git add .jaira/tickets/ <the files you changed>
+git add <the files you changed>
 git commit
 ```
 
-A reviewer reading that commit then sees the change *and* what it was for. Split
-across two commits, they get a diff whose ticket is still in whatever state the
-previous commit left it, and have to go looking.
+The file under `.jaira/tickets/` is a copy of the ticket's ref. A git hook that
+`jaira claim` and `jaira pull` install writes it into that commit, so a reviewer
+sees the change *and* what it was for. Never write, stage or repair that file
+yourself. The hook takes the ticket the branch is named after and every ticket
+whose file you staged. For a second ticket on the branch, or where `claim` says a
+hook of the project's own is in the way, run `jaira export <id>`: it writes and
+stages the file, to be committed with code.
 
-On a board not shared yet — `jaira init` keeps `.jaira/` out of git until
-`jaira share` — there is no ticket file to add or commit: commit the code alone,
-and the handle in its subject is the whole link. The next rule holds there all
-the more; only its sentences about the ticket file fall away.
+On a board without a remote the file is the ticket itself: `git add` it with your
+code. On a board not shared yet — `jaira init` keeps `.jaira/` out of git until
+`jaira share` — no commit carries a ticket file, and the handle in its subject is
+the whole link.
 
 **A lane that changed no code commits nothing.** critique, testing and review
 leave a note and a lane change and no source change; a commit carrying only that
-is bookkeeping, and a branch with one per lane hides the work inside it. Leave
-the ticket file modified in the worktree — the next commit that carries code
-takes it along, and if no further code commit follows, the commit that files the
-ticket away with `jaira logbook <id>` carries its final state. Nothing is lost
-by waiting: the commit list is derived from the ticket id in the commit message
-as much as from the ticket file's history, so name the handle in every subject
-(`fix(A3K9QP): …`) and the list fills itself in. A ticket you create commits
-nothing either: it travels on its ref, everybody sees it there, and `jaira pull
-<id>` brings it into the branch that works it. Only when `jaira create` reports
-it as a file on your disk — the board has no usable remote — commit it, or
-nobody but you knows it exists.
+is bookkeeping, and a branch with one per lane hides the work inside it. Their
+writes are on the ref already: the next commit that carries code takes them
+along, and if none follows, the commit that files the ticket away with `jaira
+logbook <id>` carries its final state. The commit list is derived from the ticket
+id in the commit message as much as from the ticket file's history, so name the
+handle in every subject (`fix(A3K9QP): …`) and the list fills itself in. A ticket
+you create commits nothing either: it travels on its ref, everybody sees it
+there, and `jaira pull <id>` brings it into the branch that works it. Only when
+`jaira create` reports it as a file on your disk — the board has no usable remote
+— commit it, or nobody but you knows it exists.
 
-jaira never commits for you. It reads git (`Diff`, `Commits`, `HeadSHA`) and
-writes only files — staging is yours, deliberately.
+jaira never commits for you. Its hook adds the ticket file to a commit you make,
+and nothing else: staging your code is yours, deliberately.
 
 ## The lanes
 

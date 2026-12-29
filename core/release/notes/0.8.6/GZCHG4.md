@@ -1,0 +1,3 @@
+- `jaira web`: do not reload the page to see what changed: a ticket an agent, the terminal or a fetch changes shows within a second, in the open ticket too; what you typed, what is open and where you scrolled stay.
+- `jaira web`: when the command stops, every page says "Offline" and since when; start it again on the same port and the page connects and reads everything by itself.
+- `jaira web`: leave tabs open in the background, they ask the command for nothing until you look at them again.

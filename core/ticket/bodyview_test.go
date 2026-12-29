@@ -23,10 +23,10 @@ func TestStripChecklistSectionsKeepsProse(t *testing.T) {
 				"## Definition of Done", "dod before", "dod after", "## After done", "after prose"},
 			gone: []string{"item ", "proof three"},
 		},
-		"the earlier of two proofs stays": {
+		"the later of two proofs stays": {
 			body: "## Plan\n\n- [x] item\n  proof: first\n  proof: second\n",
-			want: []string{"## Plan", "proof: first"},
-			gone: []string{"second"},
+			want: []string{"## Plan", "proof: second"},
+			gone: []string{"first"},
 		},
 		"a proof with no item above it stays": {
 			body: "## Plan\n\nproof: orphan\n- [ ] item\n",

@@ -8,6 +8,9 @@ export type Counts = { worker: number; review: number; person: number }
 // session so a hot reload keeps it.
 export type BoardView = { waiting: Waiting[]; theirs: Waiting[]; counts: Counts }
 export type CacheState = { tokens: number; lastAnswerAt: number | null; ttl: number }
+// Where the person is for this project: this mirrors hooks/presence.ts. isUntold: an
+// absence no session told about yet.
+export type Presence = { state: 'here' | 'phone' | 'away'; until?: number; isAll?: true; isUntold?: true }
 export type ThreadTally = { questions: number; stale: number }
 // One open question of the session's threads: this mirrors hooks/threads.ts Ask.
 export type Ask = { thread: number; ticket?: string; title: string; question: string; options: string[]; askedAt?: number; body?: string; written?: true; askedBy?: string; answeredAt?: number; settled?: 'answered' | 'dismissed' | 'moved' | 'replaced'; answer?: string }

@@ -2,7 +2,9 @@
   import { onMount } from 'svelte';
   import { elsewhereText, fetchProjects, projectHref, projectIn, withProject, type Project, type Projects } from '@/entities/project';
   import { watchUnread } from '@/entities/message';
+  import { goLive, live } from '@/entities/sync';
   import { useProject } from '@/shared/api';
+  import { clock } from '@/shared/lib';
   import { emptyRoute, format } from '@/shared/lib/route';
   import WaitingPage from './WaitingPage.svelte';
 
@@ -25,6 +27,7 @@
   // What is not read in Messages; undefined while nobody knows.
   let unread = $state<number>();
   $effect(() => { if (shown) return watchUnread(shown.key, (n) => (unread = n)); });
+  $effect(() => { if (shown) return goLive(shown.key); });
   const title = $derived(isOverview ? 'Overview' : 'Waiting for me');
 
   async function load() {
@@ -102,6 +105,11 @@
     <p class="tone-bad why" role="alert">{current.name} cannot be opened: {current.error}</p>
   {:else if known && key !== '' && !current}
     <p class="tone-bad why" role="alert">jaira does not know the project {key} on this computer (any more). Choose another one, or run <code>jaira board</code> in its folder.</p>
+  {/if}
+
+  <!-- Not where the list above says why there is no answer. -->
+  {#if live.lostSince && current && !current.error}
+    <p class="tone-bad why" role="alert">Offline: jaira web has not answered since {clock(live.lostSince)}. Is the command still running? What you see may be out of date; it is read again as soon as jaira web answers.</p>
   {/if}
 
   {#if shown}<WaitingPage project={shown} {isOverview} />{/if}

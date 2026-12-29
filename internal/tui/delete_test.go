@@ -76,6 +76,70 @@ func TestDeleteRemovesTheTicketWhenTheHandleMatches(t *testing.T) {
 	}
 }
 
+// The board refuses what 'jaira delete' refuses: a ticket others still point at.
+func TestDeleteRefusesATicketOthersPointAt(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		link func(id string) (map[string]string, map[string][]string)
+	}{
+		{"blocked-by", func(id string) (map[string]string, map[string][]string) {
+			return nil, map[string][]string{ticket.FieldBlockedBy: {id}}
+		}},
+		{"blocked-by", func(id string) (map[string]string, map[string][]string) {
+			return nil, map[string][]string{ticket.FieldBlockedBy: {ticket.Handle(id)}}
+		}},
+		{"follows", func(id string) (map[string]string, map[string][]string) {
+			return map[string]string{ticket.FieldFollows: id}, nil
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := newTestModel(t, 150, 32)
+			tk := openFirstTicket(t, m)
+			fields, lists := tc.link(tk.ID)
+			other := addTicket(t, m, "Points at it", "backlog", time.Now().Add(time.Hour), fields, lists)
+			if err := m.reload(); err != nil {
+				t.Fatal(err)
+			}
+
+			m.Update(tea.KeyPressMsg{Code: 'X', Text: "X"})
+			if m.mode != modeMessage || !m.isErr {
+				t.Fatalf("X opened mode %v, want a refusal", m.mode)
+			}
+			for _, want := range []string{ticket.Handle(other) + " (" + tc.name + ")", "jaira delete " + ticket.Handle(tk.ID) + " --force"} {
+				if !strings.Contains(m.message, want) {
+					t.Errorf("refusal %q does not say %q", m.message, want)
+				}
+			}
+			if _, err := m.store.Load(tk.ID); err != nil {
+				t.Errorf("the ticket is gone: %v", err)
+			}
+			m.Update(tea.KeyPressMsg{Code: tea.KeyEsc})
+			if m.mode != modeDetail || m.detail == nil || m.detail.ID != tk.ID {
+				t.Errorf("closing the refusal left mode %v, want the ticket still open", m.mode)
+			}
+		})
+	}
+}
+
+// A link written while the handle is typed counts as well.
+func TestDeleteRefusesALinkWrittenWhileTheHandleIsTyped(t *testing.T) {
+	m := newTestModel(t, 150, 32)
+	tk := openFirstTicket(t, m)
+	m.Update(tea.KeyPressMsg{Code: 'X', Text: "X"})
+	if m.mode != modeDelete {
+		t.Fatalf("X opened mode %v, want modeDelete", m.mode)
+	}
+	other := addTicket(t, m, "Follow-up", "backlog", time.Now().Add(time.Hour), map[string]string{ticket.FieldFollows: tk.ID}, nil)
+	typeInto(m, ticket.Handle(tk.ID))
+	m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+	if m.mode != modeMessage || !m.isErr || !strings.Contains(m.message, ticket.Handle(other)) {
+		t.Errorf("mode %v, message %q; want a refusal naming %s", m.mode, m.message, ticket.Handle(other))
+	}
+	if _, err := m.store.Load(tk.ID); err != nil {
+		t.Errorf("the ticket is gone: %v", err)
+	}
+}
+
 // esc leaves everything alone, and x must still mean archive.
 func TestDeleteCanBeCancelledAndXStillArchives(t *testing.T) {
 	m := newTestModel(t, 150, 32)
@@ -108,46 +172,5 @@ func TestDeleteCanBeCancelledAndXStillArchives(t *testing.T) {
 		if o.ID == sel.ID {
 			t.Error("x left the ticket on the board")
 		}
-	}
-}
-
-// A ticket another one points at is refused as in the CLI and the web: a
-// dangling link is an error validate reports and a blocker that never clears.
-func TestDeleteRefusesAReferencedTicketInTheBoard(t *testing.T) {
-	for _, field := range []string{ticket.FieldBlockedBy, ticket.FieldFollows} {
-		t.Run(field, func(t *testing.T) {
-			m := newTestModel(t, 150, 32)
-			tk := openFirstTicket(t, m)
-			fields := map[string]string{
-				ticket.FieldID:     ticket.NewID(time.Now()),
-				ticket.FieldTitle:  "points at the other",
-				ticket.FieldStatus: "backlog",
-			}
-			lists := map[string][]string{}
-			if field == ticket.FieldFollows {
-				fields[field] = tk.ID
-			} else {
-				lists[field] = []string{tk.ID}
-			}
-			dependent, err := m.store.Create(fields, lists, "")
-			if err != nil {
-				t.Fatal(err)
-			}
-
-			m.Update(tea.KeyPressMsg{Code: 'X', Text: "X"})
-			typeInto(m, ticket.Handle(tk.ID))
-			m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
-
-			if _, err := m.store.Load(tk.ID); err != nil {
-				t.Fatalf("a referenced ticket was deleted: %v", err)
-			}
-			if !strings.Contains(m.message, ticket.Handle(dependent.ID)) || strings.Contains(m.message, "--force") {
-				t.Errorf("message = %q, want it to name %s and not offer --force", m.message, ticket.Handle(dependent.ID))
-			}
-			m.Update(tea.KeyPressMsg{Code: tea.KeyEsc})
-			if m.mode != modeDetail || m.detail == nil || m.detail.ID != tk.ID {
-				t.Errorf("closing the message left mode %v, want the ticket still open", m.mode)
-			}
-		})
 	}
 }

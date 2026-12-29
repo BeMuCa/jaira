@@ -52,6 +52,19 @@ func (d *decidable) checkout() string {
 		gitOut(d.t, d.ada, "status", "--porcelain", "--", ".", ":(exclude).jaira")
 }
 
+// current brings the ticket's file up to its ref, as the next code commit does.
+func current(t *testing.T, dir, id string) {
+	t.Helper()
+	s := webSrc(t, dir).s
+	tk, err := s.Load(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(tk.Path, tk.Doc().Bytes(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // held is the ticket as the remote and ada's disk hold it.
 func (d *decidable) held() string {
 	out := d.sha()
@@ -224,8 +237,8 @@ func TestWebAcceptStartsAnotherFetchAfterTheDeadline(t *testing.T) {
 	}
 }
 
-// Offline a file is judged on what was fetched last and the answer says so; a
-// ticket on its ref writes nothing.
+// Offline a ticket with a file is judged on what was fetched last and the answer
+// says so; one on its ref alone writes nothing.
 func TestWebAcceptOffline(t *testing.T) {
 	for _, place := range places {
 		for _, commit := range []bool{true, false} {
@@ -237,8 +250,8 @@ func TestWebAcceptOffline(t *testing.T) {
 				code, ans := d.b.call("POST", path, body)
 				said := fmt.Sprint(ans["error"], ans["refused"])
 				switch {
-				case place != "file":
-					// Not current here: written on the ref or not at all.
+				case place == "ref":
+					// No file here: written on the ref or not at all.
 					if code == 200 || !strings.Contains(said, "nothing was written") || d.held() != before {
 						t.Errorf("%d %v", code, ans)
 					}
@@ -285,6 +298,8 @@ func (d *decidable) open(place string, plan bool) {
 		if out, err := runCLI(d.t, d.ada, "fetch"); err != nil {
 			d.t.Fatalf("fetch: %v\n%s", err, out)
 		}
+	} else {
+		current(d.t, d.ada, d.id)
 	}
 }
 
@@ -358,7 +373,7 @@ func TestWebAcceptRefusedTicksNothing(t *testing.T) {
 				before := d.held()
 				code, ans := d.b.call("POST", path, body)
 				said := fmt.Sprint(ans["error"], ans["refused"])
-				if c.name == "offline" && place == "file" {
+				if c.name == "offline" && place != "ref" {
 					c.says = "what was fetched last"
 				}
 				if code == 200 || !strings.Contains(said, c.says) {
@@ -425,6 +440,7 @@ func TestWebRefusalsOfACardWithoutACurrentFile(t *testing.T) {
 		gate.CodeStepNotChosen:   "tick the option in the panel under Edit body",
 		gate.CodeVerdictSendBack: pageForce,
 		gate.CodeNeedsBughunt:    pageForce,
+		gate.CodeNeedsClosing:    pageForce,
 		gate.CodeHuntUncommitted: pageForce,
 	}
 	in := gate.Violations{
@@ -434,6 +450,7 @@ func TestWebRefusalsOfACardWithoutACurrentFile(t *testing.T) {
 		{Code: gate.CodeStepNotChosen, Message: "x. Skip to the next step, or tick the option with 'jaira dod DF0YD6 --option x'"},
 		{Code: gate.CodeVerdictSendBack, Message: "x" + or},
 		{Code: gate.CodeNeedsBughunt, Message: "x" + or},
+		{Code: gate.CodeNeedsClosing, Message: "x" + or},
 		{Code: gate.CodeHuntUncommitted, Message: "x" + or},
 	}
 	for _, v := range pageWords(in, &lane.Set{}, tk, pageAt{onRef: true}) {
@@ -665,10 +682,11 @@ func TestWebRefusalsNameThePage(t *testing.T) {
 	}
 	// Codes the page shows as core/gate words them: no command in them, or one
 	// only an agent meets (max_rounds: the page's move is a person's) or the
-	// page cannot replace (a receipt).
+	// page cannot replace (a receipt, the red test of the short path). A closing
+	// hunt is worded like a hunt: TestWebRefusalsOfACardWithoutACurrentFile.
 	plain := []string{gate.CodeMissingField, gate.CodeBlocked, gate.CodeUnknownLane, gate.CodeNoSuchLane, gate.CodeMissingOutcome,
 		gate.CodeNeedsQuestion, gate.CodeSelfBlock, gate.CodeWaitsOnPR, gate.CodeMissingProduces, gate.CodeNeedsHuman,
-		gate.CodeNeedsReceipt, gate.CodeMaxRounds, gate.CodeVerdictSendBack, gate.CodeNeedsApproval}
+		gate.CodeNeedsReceipt, gate.CodeNeedsRedTest, gate.CodeShortPathJump, gate.CodeNeedsClosing, gate.CodeMaxRounds, gate.CodeVerdictSendBack, gate.CodeNeedsApproval}
 	src, err := os.ReadFile("../../core/gate/gate.go")
 	if err != nil {
 		t.Fatal(err)

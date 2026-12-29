@@ -156,5 +156,8 @@ func lostDigest(op Op, content []byte) string {
 // ClearRefused ends a refusal of a ticket whose file has no version to take
 // over. The kept version stays where it is.
 func (b *Box) ClearRefused(id string) error {
+	if b.Refused(id) == "" {
+		return nil // nothing to lift, and no reason to wait for the queue's lock
+	}
 	return b.editTrack(id, func(t *track) { t.Refused = "" })
 }

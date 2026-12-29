@@ -24,7 +24,9 @@ func sentTicket(t *testing.T, ada side, title string) (string, *ticket.Ticket) {
 	if _, err := ada.syncer.Flush(); err != nil {
 		t.Fatalf("flush: %v", err)
 	}
-	f, err := ada.store.Load(id)
+	path := ticketPath(t, ada, id)
+	put(t, path, newestText(t, ada, id)) // as the next code commit does
+	f, err := ticket.LoadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}

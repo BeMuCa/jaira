@@ -25,10 +25,18 @@ export class Refused extends HttpError {
   }
 }
 
+// A read whose answer never comes, after a sleep or on another network, is given
+// up, or it would keep one of the six connections a browser has to one address.
+// Longer than the list of projects takes at the most (answerWithin in hub.go). A
+// write has no limit here: it may have been done.
+export const READ_MS = 15_000;
+
 // The one place the page talks to 'jaira web'. Every endpoint answers JSON, and
 // an error answers {"error": "..."} with a non-2xx status.
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, {
+    // no-store: a browser lets a second read of one address wait for the first.
+    ...(init?.method === undefined && { signal: AbortSignal.timeout(READ_MS), cache: 'no-store' }),
     ...init,
     headers: { 'Content-Type': 'application/json', ...init?.headers },
   });
@@ -51,7 +59,11 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
 let project: string | undefined;
 export const useProject = (key: string) => { project = key; };
 
-export async function projectRequest<T>(path: string, init?: RequestInit): Promise<T> {
+export function projectKey(): string {
   if (project === undefined) throw new Error('no project is chosen');
-  return request(`/p/${encodeURIComponent(project)}${path}`, init);
+  return project;
+}
+
+export async function projectRequest<T>(path: string, init?: RequestInit): Promise<T> {
+  return request(`/p/${encodeURIComponent(projectKey())}${path}`, init);
 }

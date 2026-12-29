@@ -33,6 +33,9 @@ func TestRemoveDeletesTheFileThatHoldsTheLane(t *testing.T) {
 				writeLane(t, dir, f, "---\nid: "+id+"\nname: "+id+"\n---\nprompt\n")
 			}
 			writeLane(t, dir, orderFileName, "human\nreview\n")
+			rule := NewTicketsPath(root, "")
+			const open = "human: goal\nreview: goal\n"
+			writeLane(t, filepath.Dir(rule), filepath.Base(rule), open)
 			store, err := ticket.At(root)
 			if err != nil {
 				t.Fatal(err)
@@ -54,6 +57,9 @@ func TestRemoveDeletesTheFileThatHoldsTheLane(t *testing.T) {
 				}
 				if strings.Contains(err.Error(), "cannot be removed") {
 					t.Errorf("refusal %q reads as an occupied lane", err)
+				}
+				if b, _ := os.ReadFile(rule); string(b) != open {
+					t.Errorf("new-tickets changed: %q", b)
 				}
 				if b, _ := os.ReadFile(orderPath(root)); string(b) != "human\nreview\n" {
 					t.Errorf("order file changed: %q", b)

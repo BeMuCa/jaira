@@ -81,7 +81,7 @@ func TestAnEqualStampNeverPutsAnOldFileOverTheRef(t *testing.T) {
 						run(t, ada.dir, "git", "commit", "--quiet", "--allow-empty", "-m", "first")
 						writer = worktreeOf(t, ada, "ada2")
 						setField(t, ada, id, "goal", "UNSENT")
-						old = fileOf(t, ada, id) + "- MINE\n"
+						old = newestText(t, ada, id) + "- MINE\n"
 					}
 					put(t, ticketPath(t, writer, id), old)
 					onRef(t, grace, id, func(c string) string {
@@ -123,7 +123,7 @@ func TestAHandEditOnTheCurrentStateIsSent(t *testing.T) {
 					sent(t, ada)
 					setField(t, ada, id, "goal", "second")
 					sent(t, ada)
-					file = fm(t, fileOf(t, ada, id), "goal", "MINE")
+					file = fm(t, newestText(t, ada, id), "goal", "MINE")
 				}
 				put(t, ticketPath(t, ada, id), file)
 				if fetched {
@@ -250,8 +250,8 @@ func TestAWriteAfterAnOlderBuildDropsNothing(t *testing.T) {
 			setField(t, ada, id, "assignee", "one")
 			setField(t, ada, id, "assignee", "two")
 			sent(t, ada)
-			if !strings.Contains(fileOf(t, ada, id), ".001Z") {
-				t.Fatalf("no fraction:\n%s", fileOf(t, ada, id))
+			if now := newestText(t, ada, id); !strings.Contains(now, ".001Z") {
+				t.Fatalf("no fraction:\n%s", now)
 			}
 			nextSecond()
 			onRef(t, grace, id, func(c string) string {

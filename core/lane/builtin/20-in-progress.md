@@ -69,6 +69,23 @@ the next example of a mistake that was fixed for one example only. So:
   `angenommen:` was accepted as it is, and what stands under `Folge-Ticket:`
   has a ticket of its own — leave both alone, small edges or not.
 
+## On the short path
+
+`short_path: bugfix` in this lane's payload means the lanes in `not_checked`
+do not run, so nobody after you finds what they would have found:
+
+- **Write the test first and see it fail.** Then fix, see it pass, and name it:
+  `jaira set <id> red-test="<test>: <how it failed without the change>"`.
+  Nobody reviews the ticket before that field is filled.
+- **Keep the change small.** jaira measures it on every move past this lane.
+  Over the board's limit, or in a path `.jaira/bugfix` names, the ticket goes
+  back to the full path by itself: `jaira move` says so, and names the lane
+  the ticket is in now. Carry on from that lane.
+- **Leave the short path yourself** as soon as the fix changes ticket data,
+  refs, locks, keys or permissions, or something people are used to:
+  `jaira set <id> short-path=`, with a note saying why. Never put a ticket on
+  it: that is the teamlead's call, or a person's.
+
 ## The third return from the same lane
 
 jaira counts the returns itself. `back` in this lane's payload
@@ -129,7 +146,9 @@ or a person, and names the lane that person answers in. `rounds_left` in that la
 remain.
 
 Work committed after the bug hunt read it is not covered by that hunt:
-`bughunt` in `jaira show <id> --brief` reads `fail` until the next hunt.
+`bughunt` in `jaira show <id> --brief` reads `fail` until a fresh agent has read
+the correction; `jaira hunt <id>` says which reading is due. Does it say
+`read: limit`, correct nothing: the teamlead or a person decides first.
 
 ## Progress notes
 

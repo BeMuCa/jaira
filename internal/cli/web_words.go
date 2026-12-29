@@ -103,7 +103,7 @@ func pageWords(vs gate.Violations, lanes *lane.Set, t *ticket.Ticket, at pageAt)
 			swap(". Do that work", ". Do that work and tick the step in the panel")
 		case gate.CodeVerdictSendBack:
 			swap("pass --force", pageForce)
-		case gate.CodeNeedsBughunt, gate.CodeHuntUncommitted:
+		case gate.CodeNeedsBughunt, gate.CodeNeedsClosing, gate.CodeHuntUncommitted:
 			const or = " — or, as the person deciding, "
 			switch {
 			case at.owed == nil:

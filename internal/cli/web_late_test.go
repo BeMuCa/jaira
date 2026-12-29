@@ -3,8 +3,6 @@ package cli
 import (
 	"errors"
 	"fmt"
-	"github.com/BeMuCa/jaira/core/milestone"
-	"github.com/BeMuCa/jaira/core/web"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -12,6 +10,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/BeMuCa/jaira/core/milestone"
+	"github.com/BeMuCa/jaira/core/web"
 
 	"github.com/BeMuCa/jaira/core/outbox"
 	"github.com/BeMuCa/jaira/core/ticket"
@@ -106,11 +107,7 @@ func TestWebReportsATicketWriteThatCouldNotBeQueued(t *testing.T) {
 	keepDone(t, ada, 10)
 	b := hubOver(t, ada)
 	read := func(id string) string {
-		data, err := os.ReadFile(b.load(id).Path)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return string(data)
+		return string(b.load(id).Doc().Bytes())
 	}
 	type write struct {
 		what, method, path, body string
@@ -129,7 +126,10 @@ func TestWebReportsATicketWriteThatCouldNotBeQueued(t *testing.T) {
 			func(id string) bool { return b.load(id).ClaimedBy == "" }},
 		{"move", "POST", "/move", `{"to":"todo"}`, nil, func(id string) bool { return b.load(id).Status == "todo" }},
 		{"archive", "POST", "/archive", "", nil, func(id string) bool { return fmt.Sprint(filesOf(t, ada, id)) == "[archive]" }},
-		{"logbook", "POST", "/logbook", "", func(id string) { b.want(200, "POST", "/"+id+"/move", `{"to":"done","force":true}`) },
+		{"logbook", "POST", "/logbook", "", func(id string) {
+			b.want(200, "POST", "/"+id+"/move", `{"to":"done","force":true}`)
+			current(t, ada, id)
+		},
 			func(id string) bool { return fmt.Sprint(filesOf(t, ada, id)) == "[logbook]" }},
 		{"reject", "POST", "/reject", `{"why":"not worth it"}`, nil, func(id string) bool { return fmt.Sprint(filesOf(t, ada, id)) == "[archive]" }},
 		{"delete", "DELETE", "", "", nil, func(id string) bool { return len(filesOf(t, ada, id)) == 0 }},
@@ -153,7 +153,7 @@ func TestWebReportsATicketWriteThatCouldNotBeQueued(t *testing.T) {
 			t.Errorf("%s: the answer holds no ticket: %v", w.what, ans)
 		}
 		if !w.landed(id) {
-			t.Errorf("%s: the change is not on disk", w.what)
+			t.Errorf("%s: the change is not here", w.what)
 		}
 	}
 }
@@ -219,8 +219,8 @@ func TestWebUnqueuedTicketWriteReachesTheOtherCloneAsAdvised(t *testing.T) {
 		ans := b.want(200, method, "/"+id+path, body)
 		checkUnqueued(t, path, id, ans)
 		repair()
-		if h := ticket.Handle(id); method == "PATCH" {
-			want := "If it is held then, 'jaira resolve " + h + "' shows both sides and 'jaira resolve " + h + " --take-ours' keeps this one and sends it."
+		if method == "PATCH" {
+			want := "It is sent with the next write that goes out."
 			if text := fmt.Sprint(ans["not_queued"]); !strings.HasSuffix(text, want) {
 				t.Errorf("not_queued = %q; want it to end %q", text, want)
 			}
@@ -245,9 +245,6 @@ func TestWebUnqueuedTicketWriteReachesTheOtherCloneAsAdvised(t *testing.T) {
 		unqueued(t, ada, b, id, "PATCH", "", `{"goal":"the new goal"}`)
 		cli(ada, "fetch")
 		cli(grace, "fetch")
-		if out := cli(grace, "show", id); strings.Contains(out, "the new goal") {
-			t.Fatalf("grace has the unqueued edit already; the advice assumes she does not:\n%s", out)
-		}
 		time.Sleep(1100 * time.Millisecond) // the stamp has second resolution: equal stamps hide a held write
 		ans := b.want(200, "POST", "/"+id+"/notes", `{"text":"one more"}`)
 		if strings.Contains(fmt.Sprint(ans["push_error"]), "held") {
@@ -458,17 +455,16 @@ func waitsAs(t *testing.T, b *writeBoard, grace, id, state string) {
 	jsonOf(t, grace, "pull", id)
 	field := map[string]string{"merged": "context", "held": "goal"}[state]
 	say(t, grace, "set", id, field+"=TEAM")
-	if state == "held" {
-		b.want(200, "PATCH", "/"+id, `{"goal":"MINE"}`)
-	} else {
+	// Offline: the page would fetch the teammate's write before its own.
+	bare := strings.TrimSpace(gitOut(t, b.dir, "remote", "get-url", "origin"))
+	gitRun(t, b.dir, "remote", "set-url", "origin", "http://127.0.0.1:1/none")
+	b.want(200, "PATCH", "/"+id, `{"goal":"MINE"}`)
+	if state == "merged" {
 		// On the local ref it would be merged and sent in one go.
-		bare := strings.TrimSpace(gitOut(t, b.dir, "remote", "get-url", "origin"))
-		gitRun(t, b.dir, "remote", "set-url", "origin", "http://127.0.0.1:1/none")
-		b.want(200, "PATCH", "/"+id, `{"goal":"MINE"}`)
 		offChain(t, b.dir, id)
-		gitRun(t, b.dir, "remote", "set-url", "origin", bare)
-		say(t, b.dir, "fetch")
 	}
+	gitRun(t, b.dir, "remote", "set-url", "origin", bare)
+	say(t, b.dir, "fetch")
 	s, err := ticket.At(b.dir)
 	if err != nil {
 		t.Fatal(err)
@@ -518,7 +514,7 @@ func TestWebUnqueuedWriteOverAMergedOrHeldEntry(t *testing.T) {
 					if got := b.load(ids[i]).Goal; got != "saved" {
 						t.Errorf("%s: goal after pull = %q", w.what, got)
 					}
-					checkUnqueued(t, w.what, ids[i], b.want(200, w.method, "/"+ids[i]+w.path, w.body))
+					checkUnqueued(t, w.what, ids[i], b.want(200, w.method, "/"+ids[i]+w.path, b.named(ids[i], w.body)))
 				}
 			})
 		}
@@ -554,13 +550,17 @@ func TestWebNotQueuedAdviceOverAWaitingEntry(t *testing.T) {
 				want := "superseded by events"
 				if what == "note" {
 					text := fmt.Sprint(ans["not_queued"])
-					if !strings.Contains(text, "that queues all of it. It is then sent or held, and it can be held although nobody else wrote.") {
+					says := "that queues all of it. It is then sent or held, and it can be held although nobody else wrote."
+					if state == "nothing" { // it is on the ref, on top of what was there
+						says = "It is sent with the next write that goes out."
+					}
+					if !strings.Contains(text, says) {
 						t.Errorf("not_queued = %q", text)
 					}
 					ans = b.want(200, "POST", "/"+id+"/notes", `{"text":"one more"}`)
 					held := strings.Contains(fmt.Sprint(ans["push_error"]), "held")
-					if state == "nothing" && !held {
-						t.Errorf("push_error = %v; the text says it can be held", ans["push_error"])
+					if state == "nothing" && held {
+						t.Errorf("push_error = %v; nobody else wrote", ans["push_error"])
 					}
 					if held {
 						say(t, ada, "resolve", id, "--take-ours")

@@ -438,7 +438,7 @@
         {#if messagesOf}
           <!-- Keyed on the project, as the Epics view on the repo. -->
           {#key messagesOf}
-            <MessagesPage project={messagesOf} at={route.at} onat={(at, replace) => go({ at }, replace)} onopen={(id) => go({ ticket: id })} onunread={(n) => (unread = n)} />
+            <MessagesPage project={messagesOf} rev={live.data} at={route.at} onat={(at, replace) => go({ at }, replace)} onopen={(id) => go({ ticket: id })} onunread={(n) => (unread = n)} />
           {/key}
         {:else if repoInfo?.error}
           {@render cannotOpen()}

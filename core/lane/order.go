@@ -473,8 +473,8 @@ func Remove(root string, set *Set, store *ticket.Store, id string) (string, erro
 	if err != nil {
 		return "", err
 	}
-	path := l.Source
-	if len(files) == 1 { // none: already gone, only the order file is left to clean
+	path := l.Source // already gone: only the order file is left to clean
+	if len(files) == 1 {
 		path = files[0]
 		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
 			return "", err

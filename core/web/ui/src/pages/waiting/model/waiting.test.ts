@@ -81,6 +81,12 @@ test('the filter: a question is no acceptance', () => {
   assert.deepEqual([ids('all'), ids('acceptance'), ids('questions')], [['AAAAAA', 'BBBBBB'], ['AAAAAA'], ['BBBBBB']]);
 });
 
+test('a ticket on the short path says what nobody checked, and its missing hunt is no fault', () => {
+  const [card] = cardsOf(answer(ticket({ short_path: 'bugfix', short_path_why: 'one word', not_checked: ['critique', 'bug hunt'], bughunt: { state: 'skipped', at: '' } })));
+  assert.deepEqual([card!.shortPath, card!.light.color], [{ left: 'bugfix: not checked: critique, bug hunt', why: 'one word' }, 'green']);
+  assert.equal(cardsOf(answer(ticket({ short_path: '', not_checked: [] })))[0]!.shortPath, null);
+});
+
 // Round: how often a person had it for acceptance. The number of the agents' own
 // loops (round in jaira show) is another one.
 const GIVEN = 'Given back from signoff: beheben:\n- note: edge: no test\ndazu: and the size\nangenommen:\n- note: limit: slow';

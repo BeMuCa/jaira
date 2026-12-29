@@ -252,6 +252,9 @@ func (y *Syncer) adopted() error {
 // exactly that file, or nothing was approved. A ticket with no ref yet leases
 // the empty string, meaning "I expect this ref not to exist". On top of a write
 // that waits here it is the state that one was made on.
+//
+// A ref holds LF whatever the file here has: the history is searched by bytes, and
+// a state that differs in line endings alone would not be found again.
 func (y *Syncer) Record(id string, content []byte) error {
 	return y.record(id, content, false)
 }
@@ -264,6 +267,7 @@ func (y *Syncer) record(id string, content []byte, filed bool) error {
 		// would show "unsent" forever.
 		return nil
 	}
+	content = toLF(content)
 	j, err := y.judge(id)
 	if err != nil {
 		return err
@@ -351,14 +355,19 @@ func toLF(b []byte) []byte { return bytes.ReplaceAll(b, []byte("\r\n"), []byte("
 // The ref comes first and has to take the write: there is no file that would hold
 // it. A process that dies before the queue entry is there loses nothing, a state
 // without one is sent as well (sendOrphans).
-func (y *Syncer) RecordRef(id string, content []byte) error {
+func (y *Syncer) RecordRef(id string, content []byte) error { return y.recordRef(id, content) }
+
+// recordRef is RecordRef; beside are the states content was made from beside the
+// ref's own.
+func (y *Syncer) recordRef(id string, content []byte, beside ...string) error {
+	content = toLF(content)
 	j, err := y.judge(id)
 	if err != nil {
 		return err
 	}
 	old, waits := y.Box.Pending(id)
 	known := !waits || old.Lease == ""
-	if err := y.putLocal(id, content, j.refs, known); errors.Is(err, gitref.ErrMoved) {
+	if err := y.putLocal(id, content, j.refs, known, beside...); errors.Is(err, gitref.ErrMoved) {
 		return ticket.ErrMoved
 	} else if err != nil {
 		return err
@@ -377,28 +386,29 @@ func (y *Syncer) RecordRef(id string, content []byte) error {
 
 // Replacing keeps a ticket file that gives way to the ref's state when it holds
 // something the ref never had - a version that lost a race, a change made by
-// hand - and says where (Kept). It satisfies ticket.RefStore.
-func (y *Syncer) Replacing(file *ticket.Ticket) error {
+// hand - and says where (Kept). own is false for a mere copy, a state the ref has
+// or had. It satisfies ticket.RefStore.
+func (y *Syncer) Replacing(file *ticket.Ticket) (own bool, err error) {
 	if y == nil || y.Usable() != nil {
-		return nil
+		return false, nil
 	}
 	have, lost := file.Doc().Bytes(), y.Box.Refused(file.ID)
 	if lost != "" {
 		// The refusal has told where it is, unless the file has gone on since.
 		if told, err := os.ReadFile(lost); err == nil && sameText(told, have) {
-			return y.Box.ClearRefused(file.ID)
+			return true, y.Box.ClearRefused(file.ID)
 		}
 	}
-	if !y.Repo.HadNewest(file.ID, have) && !y.Repo.HadNewest(file.ID, toLF(have)) {
+	if own = !y.hadText(file.ID, have); own {
 		path, err := y.Box.Keep(file.ID, have)
 		if err != nil {
-			return err
+			return false, err
 		}
 		if y.Kept != nil {
 			y.Kept(file.ID, path)
 		}
 	}
-	return y.Box.ClearRefused(file.ID)
+	return own, y.Box.ClearRefused(file.ID)
 }
 
 // RecordDelete queues the removal of a ticket's ref, for a ticket that has been
@@ -2399,13 +2409,19 @@ func (y *Syncer) hadBefore(id string, file, ref []byte, sha string) bool {
 	return v
 }
 
+// hadText reports whether the ref has or had a file, line endings aside.
+func (y *Syncer) hadText(id string, file []byte) bool {
+	lf := toLF(file)
+	return y.Repo.HadNewest(id, file) || len(lf) != len(file) && y.Repo.HadNewest(id, lf)
+}
+
 // sameText reports whether two files differ in nothing but line endings.
 func sameText(a, b []byte) bool { return bytes.Equal(toLF(a), toLF(b)) }
 
-// Base is the state a write of a ticket is made on: nil for the file, when it is
-// the ticket's newest state, and otherwise the one on the ref - there is no file
-// (file is nil), it is older, or it holds a version that lost to somebody else's
-// write. It satisfies ticket.RefStore, so every write through the store asks it.
+// Base is the state a write of a ticket is made on: the one on the ref, or nil for
+// the file, when that holds something newer the ref never had - a change made by
+// hand, a ticket that has no ref yet. A file that lost to somebody else's write is
+// not newer. It satisfies ticket.RefStore, so every write through the store asks it.
 //
 // The newest state here is the yardstick, not the remote: it is what the write is
 // put on top of. Reading local refs also keeps a write off the network.
@@ -2471,7 +2487,10 @@ func (y *Syncer) Base(id string, file *ticket.Ticket) (*ticket.Ticket, error) {
 		}
 		onFile = !off
 	default:
-		onFile = !y.isStale(file, ref, content, l.Newest()) && !(refused && !sameText(file.Doc().Bytes(), content))
+		onFile = !refused && !y.isStale(file, ref, content, l.Newest())
+	}
+	if onFile && ref != nil && sameText(file.Doc().Bytes(), content) {
+		onFile = false // a copy of the newest state: the write goes onto the ref all the same
 	}
 	if onFile {
 		ref = nil
@@ -2676,13 +2695,14 @@ func (y *Syncer) refresh(id, path string) (*Pulled, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Taken off the ref by whoever won: there is no version to take, and the
+	// state here may be the one that was refused.
+	if out.RefGone = refs.Confirmed == "" && y.Box.Refused(id) != ""; out.RefGone {
+		return out, y.Box.ClearRefused(id)
+	}
 	ref, content, sha := y.refTicket(id)
 	lost := y.ofLostChain(refs, file.Doc().Bytes())
 	if !y.isStale(file, ref, content, sha) && !(lost && ref != nil) {
-		if y.Box.Refused(id) == "" {
-			return out, nil
-		}
-		out.RefGone = refs.Confirmed == ""
 		return out, y.Box.ClearRefused(id)
 	}
 	// Written on by another tree since, the write that waits is part of what the
@@ -2941,6 +2961,67 @@ func (y *Syncer) Pull(id string, steal bool) (*Pulled, error) {
 		return nil, err
 	}
 	return &Pulled{ID: id, Title: title, Path: path, TakenFrom: stolenFrom, Unrejected: unrejected}, nil
+}
+
+// Export writes the ticket's file here as its ref has it, sent or not, for a commit
+// to carry, and returns its path. A file that holds something the ref never had is
+// kept first (Kept). gitref.ErrNoRef when there is nothing to write.
+func (y *Syncer) Export(id string) (string, error) {
+	if y == nil || y.Store == nil {
+		return "", errors.New("refsync: no board here")
+	}
+	unlock, err := y.lockTicket(id)
+	if err != nil {
+		return "", err
+	}
+	defer unlock()
+	if at := y.Store.FiledAwayIDs()[id]; at != "" {
+		return "", fmt.Errorf("the ticket is filed away here: %s", at)
+	}
+	content, _, err := y.Repo.ReadNewest(id)
+	if err != nil {
+		return "", err
+	}
+	t := ticketOf(id, content)
+	if t == nil {
+		return "", fmt.Errorf("refsync: the ref for %s does not carry that ticket", id)
+	}
+	if t.Rejected.Kind != "" {
+		return "", ticket.ErrRejected
+	}
+	path, ok := y.localPath(id)
+	if !ok {
+		path = filepath.Join(y.Store.TicketsDir(), ticket.Filename(id, t.Title))
+	}
+	if err := ticket.InBoard(y.Store.Root, path); err != nil {
+		return "", err
+	}
+	if ok {
+		have, err := os.ReadFile(path)
+		if err != nil {
+			return "", err
+		}
+		if sameText(have, content) {
+			return path, nil
+		}
+		if file, err := y.Store.LoadFile(id); err == nil {
+			_, err = y.Replacing(file)
+			if err != nil {
+				return "", err
+			}
+		} else if kept, err := y.Box.Keep(id, have); err != nil { // no ticket any more
+			return "", err
+		} else if y.Kept != nil {
+			y.Kept(id, kept)
+		}
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return "", err
+	}
+	if err := ticket.WriteAtomic(path, content); err != nil {
+		return "", err
+	}
+	return path, y.Box.Hold(id, content)
 }
 
 // Released reports what a release did.
@@ -3328,9 +3409,9 @@ func (r *Refs) Ahead(files []*ticket.Ticket) map[string]*ticket.Ticket {
 			// A write still queued here is not behind: pull refuses it
 			// (ErrUnsent) and the next send settles it, so the card keeps
 			// the file and its unsent mark rather than asking for a pull
-			// that will not happen. With a local ref the write is part of
-			// what the ref says, and another tree may have written on.
-			if e, pending := y.Pending(f.ID); pending && !y.Repo.HadAt(l.Tip, []byte(e.Content)) {
+			// that will not happen. Where the newest state here was made on
+			// the write, sent or not, it is part of what the ref says.
+			if e, pending := y.Pending(f.ID); pending && !y.Repo.HadAt(l.Newest(), []byte(e.Content)) {
 				continue
 			}
 			out[f.ID] = e.t.Clone()

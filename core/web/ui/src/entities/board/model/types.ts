@@ -61,6 +61,9 @@ export interface BoardTicket {
   question?: string;
   blocked_by?: string[] | null;
   blocked_reason?: string;
+  // The short path it is on, "bugfix" or '', and what nobody checks on it.
+  short_path?: string;
+  not_checked?: string[] | null;
   [field: string]: unknown;
 }
 

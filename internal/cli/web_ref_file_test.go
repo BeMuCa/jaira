@@ -391,6 +391,7 @@ func TestWebWriteOnAnOldFileWaits(t *testing.T) {
 	}{
 		{"push denied", func(d *decidable) { denyPushes(d.t, d.ada) }, false},
 		{"lost race", raceOnPush, true},
+		{"offline", func(d *decidable) { gitRun(d.t, d.ada, "remote", "set-url", "origin", d.bare+"-gone") }, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			d := newDecidable(t, "behind", "in-progress", "grace", false)

@@ -33,7 +33,11 @@ func (w *webSource) Waiting() (web.Waiting, error) {
 			dir = own
 		}
 		out.Tickets[i].Commit = workCommit(w.s.Root, own, ticket.Handle(t.ID))
-		if hunt, known := huntIn(dir, t); known {
+		leftOut := false
+		if lanes, err := boardLanes(w.s, t.Board); err == nil {
+			leftOut = lanes.HuntLeftOut(t)
+		}
+		if hunt, known := huntIn(dir, t, leftOut); known {
 			out.Tickets[i].Ticket["bughunt"] = hunt
 		}
 	}
@@ -258,8 +262,8 @@ func ticketsTree(trees []worktree, handle string) string {
 // when none finished. known is false where that checkout does not hold the
 // hunt's commit: jaira says fail there, which says nothing about the code, and
 // the cockpit shows it as unknown.
-func huntIn(dir string, t *ticket.Ticket) (hunt *gitrepo.Hunt, known bool) {
-	hunt = (&gitrepo.Repo{Dir: dir}).LastHunt(t)
+func huntIn(dir string, t *ticket.Ticket, leftOut bool) (hunt *gitrepo.Hunt, known bool) {
+	hunt = (&gitrepo.Repo{Dir: dir}).LastHunt(t, leftOut)
 	if hunt != nil && hunt.State == gitrepo.HuntFail && hunt.At != "" &&
 		exec.Command("git", "-C", dir, "merge-base", "--is-ancestor", hunt.At, "HEAD").Run() != nil {
 		return nil, false

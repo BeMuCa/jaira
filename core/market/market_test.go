@@ -409,3 +409,22 @@ func TestReleasedBuildHidesAMisreadUserPart(t *testing.T) {
 		t.Errorf("err = %v, want the address", err)
 	}
 }
+
+// TestThePinIsTheFirstRef: whatever the query of the override holds, the tag of
+// this build is the ref a server reads.
+func TestThePinIsTheFirstRef(t *testing.T) {
+	setVersion(t, "0.3.0")
+	for _, query := range []string{
+		"", "?t=1", "?ref=main", "?user=bob@corp.com", "?user=bob%40corp.com",
+		"?ref=main&user=bob@corp.com", "?ref=main&user=bob%40corp.com", "?user=bob%40corp.com&ref=main",
+	} {
+		t.Setenv("JAIRA_MARKET_API", "https://mirror.invalid/lanes"+query)
+		u, err := url.Parse(apiBase())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := u.Query().Get("ref"); got != "v0.3.0" {
+			t.Errorf("%q: ref = %q in %s", query, got, u)
+		}
+	}
+}

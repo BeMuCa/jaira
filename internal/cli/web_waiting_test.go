@@ -67,18 +67,11 @@ func TestWebWaitingListsMyTicketsOfEveryBoard(t *testing.T) {
 	}()
 	edit := func(id, field, value string) {
 		t.Helper()
-		_, path, err := s.LoadAnywhere(id)
+		tk, path, err := s.LoadAnywhere(id)
 		if err != nil {
 			t.Fatal(err)
 		}
-		raw, err := os.ReadFile(path)
-		if err != nil {
-			t.Fatal(err)
-		}
-		d, err := ticket.ParseDoc(raw)
-		if err != nil {
-			t.Fatal(err)
-		}
+		d := tk.Doc() // the ref's state, which the file may be behind
 		if err := d.SetScalar(field, value); err != nil {
 			t.Fatal(err)
 		}
@@ -220,18 +213,18 @@ func TestHuntIsReadInTheBoardsDirectoryOfTheTicketsWorktree(t *testing.T) {
 			root := filepath.Join(repo, filepath.FromSlash(sub))
 			tree := ticketsTree(worktrees(root), "A3K9QP")
 			tk := &ticket.Ticket{ID: "01M11YYQZQ4HW090F77EA3K9QP", Body: ticket.NoteHeading + "\n- **2026-12-20 10:00 · ada** — bughunt: done at " + at + " - 0 findings\n"}
-			if h, known := huntIn(tree, tk); !known || h == nil || h.State != gitrepo.HuntOK {
+			if h, known := huntIn(tree, tk, false); !known || h == nil || h.State != gitrepo.HuntOK {
 				t.Errorf("own worktree %s: %+v, %v; want ok", tree, h, known)
 			}
-			if h, known := huntIn(root, tk); known {
+			if h, known := huntIn(root, tk, false); known {
 				t.Errorf("checkout without the commit: %+v; want unknown", h)
 			}
 			commit(own, sub+"/a.go", "fix(A3K9QP): code after the hunt")
-			if h, known := huntIn(tree, tk); !known || h == nil || h.State != gitrepo.HuntFail {
+			if h, known := huntIn(tree, tk, false); !known || h == nil || h.State != gitrepo.HuntFail {
 				t.Errorf("code after the hunt: %+v, %v; want fail", h, known)
 			}
 			tk.Body = ""
-			if h, known := huntIn(tree, tk); !known || h != nil {
+			if h, known := huntIn(tree, tk, false); !known || h != nil {
 				t.Errorf("no hunt: %+v, %v; want none, known", h, known)
 			}
 		})

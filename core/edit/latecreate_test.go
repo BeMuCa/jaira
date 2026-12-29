@@ -25,10 +25,10 @@ func (f *failingWrite) Base(string, *ticket.Ticket) (*ticket.Ticket, error) {
 	}
 	return nil, nil
 }
-func (f *failingWrite) RecordRef(string, []byte) error   { return nil }
-func (f *failingWrite) Replacing(*ticket.Ticket) error   { return nil }
-func (f *failingWrite) RecordFiled(string, []byte) error { return nil }
-func (f *failingWrite) RecordDelete(string) error        { return nil }
+func (f *failingWrite) RecordRef(string, []byte) error         { return nil }
+func (f *failingWrite) Replacing(*ticket.Ticket) (bool, error) { return false, nil }
+func (f *failingWrite) RecordFiled(string, []byte) error       { return nil }
+func (f *failingWrite) RecordDelete(string) error              { return nil }
 
 // Create hands back a ticket exactly when its file is on the disk: beside the
 // error when a later step failed.

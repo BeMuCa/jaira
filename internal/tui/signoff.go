@@ -81,6 +81,12 @@ func (m *Model) signOffBody(w int) string {
 	// the person does rather than reads, so it is what they see before anything
 	// else. Each step goes on its own line.
 	declared("try it", ticket.FieldReviewCheck, oneStepPerLine(t.ReviewCheck))
+	// Whoever accepts this has to know what nobody looked at.
+	if t.Bugfix() {
+		section("short path", t.ShortPath+": "+t.ShortPathWhy)
+		section("not checked", strings.Join(m.lanesShown(t).NotChecked(t), ", "))
+		section("red test", t.RedTest)
+	}
 	// Before the seven questions, not among them: a tag says which subject the
 	// work belongs to, which is context for every answer below rather than one
 	// of them.

@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -12,6 +13,7 @@ import (
 
 	coreidentity "github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/ticket"
+	"github.com/BeMuCa/jaira/core/web"
 )
 
 // logbook is the path of the logbook endpoints beside b.base.
@@ -282,7 +284,7 @@ func TestWebPlacesDoNotDependOnWhereTheRepositoryLies(t *testing.T) {
 }
 
 // The answer names every asked ticket that did not move, judged by the view the
-// sweep took: the newer of file and ref. A handle means the same as the id.
+// sweep took: the ref, unless the file is newer. A handle means the same as the id.
 func TestWebFileAwayNamesATicketWhoseFileAndRefDisagree(t *testing.T) {
 	for _, c := range []struct{ name, ref, file string }{
 		{"ref moved back", "todo", "done"},
@@ -305,6 +307,14 @@ func TestWebFileAwayNamesATicketWhoseFileAndRefDisagree(t *testing.T) {
 			}
 			fileSays(t, tk.Path, c.file, "2026-09-10T08:00:00Z")
 			ans, err := src.FileAway("", []string{tk.ID})
+			if c.ref == "done" {
+				// Filed as the ref has it; the older file is kept, and that is said.
+				var said *web.RecordedError
+				if len(ans.Filed) != 1 || !errors.As(err, &said) || !strings.Contains(err.Error(), "a copy is in") {
+					t.Errorf("filed %v kept %q, %v; want it filed and the file kept", ans.Filed, ans.Kept, err)
+				}
+				return
+			}
 			if err != nil {
 				t.Fatal(err)
 			}

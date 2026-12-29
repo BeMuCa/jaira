@@ -57,20 +57,24 @@ const msAdvice = ". Fix that and wait for the next fetch: if the change is gone 
 // it is not seen and turn the older file into the ticket.
 func (r *lateRecorder) Base(id string, file *ticket.Ticket) (*ticket.Ticket, error) {
 	base, err := r.Syncer.Base(id, file)
-	if err != nil || file == nil || base != nil {
+	if err != nil || file == nil {
 		return base, err
+	}
+	on := file
+	if base != nil {
+		on = base
 	}
 	all, err := r.Syncer.Store.List()
 	if _, err := partial(err); err != nil {
 		return nil, err
 	}
 	for _, x := range oncePerTicket(all) {
-		if x.ID == id && !x.RefOnly && !x.BehindRef && x.Path != file.Path && x.UpdatedAt.After(file.UpdatedAt) {
+		if x.ID == id && !x.RefOnly && !x.BehindRef && x.Path != file.Path && x.UpdatedAt.After(on.UpdatedAt) {
 			return nil, fmt.Errorf("%s is in two files, %s and the newer %s: remove the older one by hand, then change it again: %w",
 				ticket.Handle(id), filepath.Base(file.Path), filepath.Base(x.Path), web.ErrConflict)
 		}
 	}
-	return nil, nil
+	return base, nil
 }
 
 func (r *lateRecorder) Record(id string, content []byte) error {
