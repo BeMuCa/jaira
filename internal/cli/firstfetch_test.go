@@ -130,13 +130,18 @@ func TestAnOldMilestoneFileHidesNoneFromTheRefs(t *testing.T) {
 }
 
 // The people list comes with the first fetch: a first command that writes does
-// it under the name the list has for this person, not under git's.
+// it under the name the list has for this person, not under git's, and the first
+// whoami says that name.
 func TestTheFirstWriteInAFreshCloneUsesTheListedName(t *testing.T) {
 	t.Setenv("JAIRA_USER", "")
 	ada := cloneWithRemotes(t, "")
 	ticketIn(t, ada, "first")
 	mustCLI(t, ada, "people", "alias", "Grace Hopper", "grace")
 	bare := strings.TrimSpace(gitOut(t, ada, "remote", "get-url", "origin"))
+	asks := emptyClone(t, bare, filepath.Join(filepath.Dir(ada), "asks"))
+	if who := jsonCLI(t, asks, "whoami")["identity"]; who != "Grace Hopper" {
+		t.Errorf("the first whoami says %v", who)
+	}
 	clone := emptyClone(t, bare, filepath.Join(filepath.Dir(ada), "grace"))
 	if out, err := runAndSend(t, clone, "create", "hers"); err != nil {
 		t.Fatalf("create: %v\n%s", err, out)
