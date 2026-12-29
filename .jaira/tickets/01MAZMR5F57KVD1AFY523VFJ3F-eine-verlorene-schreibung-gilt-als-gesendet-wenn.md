@@ -18,7 +18,7 @@ related:
   - 01MASY0EJRATMDH2TF73CFN1YW
 commits: []
 created-at: 2026-12-29T00:56:04Z
-updated-at: 2026-12-29T06:27:37Z
+updated-at: 2026-12-29T07:04:19Z
 updated-by: Sascha
 claimed-by: NVV6MG-803606
 claimed-at: 2026-12-29T04:56:58Z
@@ -27,13 +27,13 @@ outcome-why: "Gleicher Text hiess 'gesendet'. Nahm eine Schreibung die vorige in
 outcome-resolves: "Punkt 1+2: der neue Test war rot und ist gruen. Punkt 3: Liste in der Notiz. Punkt 4: Release-Notiz. Geprueft: zwei Sender zugleich, Abbruch zwischen Ablehnen und Melden, Eintraege aelterer Versionen ohne Commit (weiter Textvergleich); Rechte nicht beruehrt."
 executed-by: opus-5-6 medium
 review-summary: none
-review-gaps: "gitref.WriteLocal entfernt (nur noch Tests riefen es), moveLocal und PutLocal zusammengelegt; Runde 2: addsNothing samt Merge durch changedNothing ersetzt, sonst nichts"
-test-verdict: "pass: betroffene Tests gruen (RC=0): core/refsync ganz, internal/cli mit Ref-Bezug (207 Tests), outbox/gitref/snapshot/release/wintrap mit -race, role. Punkte 1-4 im Baum geprueft. Am Programm: Rennen zweier Schreiber - einer gesendet, der andere abgelehnt und gemeldet; Remote lehnt Push ab - bleibt in der Warteschlange, geht spaeter raus. Der Fall in genau einer Sekunde nur im Test, nicht am Programm. whole suite: not run yet"
-hunt-verdict: "fail: changedNothing zaehlt Schreibungen mit, die der Remote schon hat; ein Ablegen ohne Aenderung danach gilt faelschlich als verloren"
-round: 3
+review-gaps: "gitref.WriteLocal entfernt (nur noch Tests riefen es), moveLocal und PutLocal zusammengelegt; Runde 3: addsNothing, changedNothing und SameSince durch eine Regel (gitref.Took) ersetzt"
+test-verdict: "pass: Stand ccfee6201, betroffene Tests gruen (RC=0): core/refsync ganz, internal/cli mit Ref-Bezug (207 Tests), gitref/snapshot/release/wintrap, role. Punkte 1-4 im Baum geprueft. Am Programm (Runde 1): Rennen zweier Schreiber - einer gesendet, der andere abgelehnt und gemeldet; Remote lehnt Push ab - bleibt in der Warteschlange, geht spaeter raus. Der Fall in genau einer Sekunde nur im Test, nicht am Programm. whole suite: not run yet"
+hunt-verdict: "fail: Took liest eine leere git-Antwort als 'gesendet'; GIT_LITERAL_PATHSPECS macht sie immer leer"
+round: 4
 back-from: testing
 back-by: lane
-back-count: 2
+back-count: "0"
 ---
 
 # Eine verlorene Schreibung gilt als gesendet, wenn der Ref denselben Text schon einmal hatte
@@ -89,3 +89,13 @@ Eine Schreibung, der auf dem Remote nichts fehlt (Ablegen ohne Textaenderung), g
 - **2026-12-29 06:26 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-29 06:26 · Sascha** — Entscheidung (worker): eine Regel statt Sonderfaellen (gitref.Took): eine Schreibung ist in sha, wenn jeder Commit bis zu ihrem, der Bytes aendert, in der Geschichte von sha liegt (rev-list commit ^sha -- Datei ist leer). Die Lease wird nicht gefragt: sie kann aelter sein als das, was der Remote schon hat.
 - **2026-12-29 06:27 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-29 06:27 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-29 06:28 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-29 06:28 · Sascha** — waiting: bug hunt (Agent) und Tests since 06:28
+- **2026-12-29 07:02 · Sascha** — bughunt: change: blocker: core/gitref/local.go:298 - class: a git call whose EMPTY answer means 'the remote has the write' uses pathspec magic, which the inherited environment can switch off; run() passes the caller's environment on. Example: with GIT_LITERAL_PATHSPECS=1 exported (also what 'git --literal-pathspecs' hands its hooks and children) ':(top)<id>.md' matches no file, rev-list prints nothing, Took says true for every write, and a write that lost to somebody else is reported as sent, taken off the queue and neither told nor kept. Rare trigger, but silent loss of the write, hence blocker by the rule. The pathspec came in with 870549b0e (SameSince) and Took now carries every heldAs answer. Same magic without that consequence checked: core/gitref/gitref.go:1206, core/gitrepo/index.go:19. ran: GIT_LITERAL_PATHSPECS=1 go test ./core/refsync -run 'TestALostWriteWhose|TestAnEarlierWrite' (all 5 cases fail: 'is sent', '0 told, want 1'; they need the variable set)
+- **2026-12-29 07:02 · Sascha** — bughunt: pre-existing: core/refsync/local.go:298-329 - class: when a chain is contested, the entry being sent is told as lost without asking whether the remote already has ITS write, so the verdict depends on which tree sends first. Example: wt's write is pushed and its command dies before the bookkeeping (entry still queued), the main tree writes the goal on top, ada changes the goal on the remote; wt sends first -> wt's write is told lost, taken=false, and its file marked refused, though it is in the remote's history; main sends first -> wt's is 'sent' (l.Tip is empty then and line 255 asks heldAs). Same with the ticket filed as it is in between. No data lost, a false 'lost'. blame: 92538c4fd1, fb02cb826c, 24dd44d333 (before the ticket). ran: scratch test through go test -overlay, SendLocal + setGoal(main) + elsewhereSets(goal) + FlushAll from either tree
+- **2026-12-29 07:02 · Sascha** — hunt report: 2 findings, 1 change (blocker), 1 pre-existing, both notes on 3VFJ3F | read as a correction since 870549b0e: Took, heldAs and every caller (sendLocal, settleLocal, Lift.once, Base, refresh); core/refsync/local.go, send.go, lost.go, lift.go, core/gitref/local.go, core/outbox/outbox.go read along whole | not checked: the whole core/refsync suite, it hit go's 600 s default timeout on the loaded server and gave no verdict (gitref and outbox pass). The session's start text showed me the subjects of the last commits of the branch, so I was not fully blind to what the change is for
+- **2026-12-29 07:02 · Sascha** — bughunt: done at ccfee6201 - fix check, 2 findings (1 change, 1 of them blockers, 1 pre-existing); concurrency, error paths, input, permissions checked; files: core/gitref/local.go core/gitref/subfolder_test.go core/outbox/outbox.go core/refsync/lift.go core/refsync/local.go core/refsync/local_test.go core/refsync/lost.go core/refsync/refsync.go core/refsync/send.go core/release/notes/3VFJ3F.md
+- **2026-12-29 07:03 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-29 07:03 · Sascha** — decision (worker 2026-12-29): der Pfadfilter (pathspec) in gitref.Took faellt weg, nicht die Umgebung wird abgesichert. Took geht die fehlenden Commits durch und vergleicht den Text mit dem Stand davor; was sich nicht lesen laesst, zaehlt als Aenderung. Damit kann keine leere git-Antwort mehr 'gesendet' heissen. Ziel und Punkte des Tickets bleiben gleich.
+- **2026-12-29 07:04 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)

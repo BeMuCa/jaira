@@ -290,13 +290,21 @@ func (r *Repo) Contains(tip, sha string) bool {
 // Took reports whether the history of sha has every write up to the state commit that
 // changed a byte. It is Contains, but for a write that changed nothing, as filing a
 // ticket: tidyLocal takes that one away unsent. An earlier write that is missing
-// counts, for it was not sent either.
+// counts, for it was not sent either, and so does a state that cannot be read.
 func (r *Repo) Took(id, sha, commit string) bool {
 	if sha == "" || commit == "" {
 		return false
 	}
-	out, _, err := r.run("", "rev-list", "--full-history", "--max-count=1", commit, "^"+sha, "--", ":(top)"+id+".md")
-	return err == nil && strings.TrimSpace(out) == ""
+	out, _, err := r.run("", "rev-list", commit, "^"+sha)
+	if err != nil {
+		return false
+	}
+	for _, c := range strings.Fields(out) {
+		if now := r.blobAt(id, c); now == "" || now != r.blobAt(id, c+"^") {
+			return false
+		}
+	}
+	return true
 }
 
 // SharedState is the last state both the chain here and the remote's ref come
