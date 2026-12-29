@@ -153,7 +153,7 @@ func Run(cmd *exec.Cmd, self []string, slot *Slot) (int, error) {
 			if atTerminal {
 				tell(found)
 			}
-			if slot != nil && use.add(use.exact(alive)) {
+			if slot != nil && use.add(use.exact(alive), within.spent(pid)) {
 				slot.report(use.now)
 			}
 		case sig := <-sigs:
@@ -423,6 +423,7 @@ type usage struct {
 	began, last time.Time
 	tree        map[int]process // at the last look
 	spent       float64         // seconds of all of them, those gone included
+	total       float64         // the same, with what only the control group saw
 	peakMB      int
 	now         Load
 }
@@ -456,8 +457,11 @@ func (u *usage) exact(alive []process) (look []process) {
 	return look
 }
 
-// add takes in one look; false when ps told nothing.
-func (u *usage) add(alive []process) bool {
+// add takes in one look; false when ps told nothing. group is the time the
+// control group of the run has counted so far, 0 without one: the tree misses
+// what came and went between two looks and was waited for by nobody in it. The
+// group misses a run inside this one, which has its own.
+func (u *usage) add(alive []process, group float64) bool {
 	if len(alive) == 0 {
 		return false
 	}
@@ -491,8 +495,10 @@ func (u *usage) add(alive []process) bool {
 	if since.IsZero() {
 		since = u.began
 	}
-	cores := spent / max(0.1, at.Sub(since).Seconds())
 	u.last, u.tree, u.spent = at, tree, u.spent+spent
+	total := max(u.total, u.spent, group)
+	cores := (total - u.total) / max(0.1, at.Sub(since).Seconds())
+	u.total = total
 	u.peakMB = max(u.peakMB, kb/1024)
 	u.now = Load{Cores: cores, MemMB: kb / 1024, Seconds: max(1, int(at.Sub(u.began).Seconds()))}
 	return true
@@ -502,7 +508,7 @@ func (u *usage) add(alive []process) bool {
 // well. The kernel's own count has the processes too short-lived for ps.
 func (u *usage) whole(end *os.ProcessState) (Load, bool) {
 	took := time.Since(u.began).Seconds()
-	spent, peak, clean := u.spent, u.peakMB, false
+	spent, peak, clean := u.total, u.peakMB, false
 	if end != nil {
 		clean = end.Success()
 		spent = max(spent, (end.UserTime() + end.SystemTime()).Seconds())

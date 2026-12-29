@@ -40,6 +40,31 @@ func firstToDie() (back func()) {
 type scope struct {
 	unit string
 	mb   int
+	stat string // its cpu.stat, once found
+}
+
+// spent is the processor time in seconds everything in s has used, those that
+// ended included, whoever waited for them; 0 when the system does not tell.
+func (s *scope) spent(pid int) float64 {
+	if s == nil {
+		return 0
+	}
+	if s.stat == "" {
+		b, _ := os.ReadFile(fmt.Sprintf("/proc/%d/cgroup", pid))
+		_, group, _ := strings.Cut(string(b), "0::")
+		group, _, _ = strings.Cut(group, "\n")
+		// Until systemd has moved it, it is in the group of this process.
+		at, _, found := strings.Cut(group, "/"+s.unit)
+		if !found {
+			return 0
+		}
+		s.stat = filepath.Join("/sys/fs/cgroup", at, s.unit, "cpu.stat")
+	}
+	b, _ := os.ReadFile(s.stat)
+	_, usec, _ := strings.Cut(string(b), "usage_usec ")
+	usec, _, _ = strings.Cut(usec, "\n")
+	n, _ := strconv.ParseFloat(usec, 64)
+	return n / 1e6
 }
 
 // systemctl asks the person's own systemd, which may hang with the rest of a

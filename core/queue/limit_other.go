@@ -13,4 +13,6 @@ func limiting(int) []string { return nil }
 
 func limit(*exec.Cmd, []string, int) *scope { return nil }
 
+func (s *scope) spent(int) float64 { return 0 }
+
 func (s *scope) ended() OutOfMemory { return "" }
