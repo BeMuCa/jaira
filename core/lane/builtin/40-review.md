@@ -65,6 +65,9 @@ Write four things, in this order:
      ticket is accepted. Under `tests: ci` neither is one ticked with the proof
      `whole suite: runs in CI`, nor a package the testing lane left to the CI:
      the merge waits for that run. You start neither, and wait for neither.
+     To see for yourself that a suite was green, run the command the
+     `test-verdict` names as it stands there, `jaira queue run --as suite ...`
+     included: `already green: ...` on this commit is the proof.
    - `note: edge:` — a real gap in this change that one short round closes:
      a missing guard, a test of the neighbouring case, a simpler form. Name
      the class and the fix in the line, so whoever carries the ticket can

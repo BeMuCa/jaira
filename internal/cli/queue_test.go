@@ -30,6 +30,17 @@ func TestQueueHelperCommand(t *testing.T) {
 		fmt.Fprintf(os.Stdout, "out %s\n", in)
 		fmt.Fprint(os.Stderr, "err\n")
 		os.Exit(7)
+	case "count", "countred", "dirty": // leave a line; dirty also a file in the repository
+		f, _ := os.OpenFile(arg, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+		fmt.Fprintln(f, what)
+		f.Close()
+		if what == "dirty" {
+			_ = os.WriteFile("left.txt", nil, 0o644)
+		}
+		if what == "countred" {
+			os.Exit(3)
+		}
+		os.Exit(0)
 	case "hold": // until the file is there
 		for i := 0; i < 1200; i++ {
 			if _, err := os.Stat(arg); err == nil {
