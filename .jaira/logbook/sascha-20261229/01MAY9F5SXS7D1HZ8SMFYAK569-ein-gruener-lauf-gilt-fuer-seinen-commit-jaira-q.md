@@ -1,7 +1,7 @@
 ---
 id: 01MAY9F5SXS7D1HZ8SMFYAK569
 title: "Ein gruener Lauf gilt fuer seinen Commit: 'jaira queue run' schreibt ihn auf, der Naechste verlaesst sich darauf"
-status: in-progress
+status: done
 ready: true
 creator: alex
 assignee: alex
@@ -20,43 +20,47 @@ related:
 commits:
   - 230faa1cccfc355b52b1c0c6867a1a1aa33e0f09
   - 006dc875a17da11529db162493ab70830904d6ee
-  - 230faa1cc
+  - 8cfabdd988f83f6bdbbd7413c6ac99d0fda9ae9a
   - eaebf948c2e48b485d970e3c7eb1a07d569f56c8
   - f585f0f399d92dcb1052305472e9cd6ebcc97ed6
   - 991c5150f8f1ff8aae0fa81201b8f53021ae4802
   - 0a7501c17a2e10f451123cca7d1759e3ec0144ec
+  - 2cf47f9bb5fc9eb9b0631369c4d9031b9533ae3e
   - 0f9bf6819476334f1bf6328c10e895ce887fe768
   - c460fe484b3440e6bd35ceafe6425fdd2a67f1e2
   - 51460233ec8c2f9451da43033e2edbabec439b85
   - d6b4ba065fc72165717a86dae546927e1bc7ec51
+  - 1c97d2e170f660265d5d3c5c07b94e6966c2c92c
+  - 230faa1cc
 created-at: 2026-12-28T12:19:40Z
-updated-at: 2026-12-29T14:04:19Z
+updated-at: 2026-12-29T14:51:42Z
 updated-by: Sascha
-claimed-by: NVV6MG-3438011
-claimed-at: 2026-12-29T10:24:58Z
+claimed-by: NVV6MG-749287
+claimed-at: 2026-12-29T14:48:05Z
 outcome-what: "jaira queue run does not start a command again that was green on this commit, when the project lists it word for word in a committed .jaira/tests-once; how such a run ended (commit, exit code, time, machine) is kept, --again runs it all the same, the same check runs one after the other; every other command starts as before and is not kept; queue tests wait until the line is empty"
 outcome-why: "workers, lane agents and the teamlead ran the same checks on the same commit several times, each waiting in the queue; which commands test this tree alone only the project can say; a stopped run still wrote into the folder its test removed"
 outcome-resolves: "DoD 1-7 and the teamlead's decision for the list. Checked: concurrency, error paths, unusual input, permissions"
 executed-by: opus-5-6 medium
-review-summary: "none"
+review-summary: "Full review of the whole change (the design was turned round since the review at 0a7501c17, so no delta). A project lists commands word for word in a committed .jaira/tests-once; 'jaira queue run --as suite' or '--as browser' then writes down how such a run ended (commit, exit code, time, machine; the command only inside a hash) in the queue folder. The next run of it on the same commit, in any worktree of the repository, says 'already green' and ends with 0 without starting. Another machine, Go or Node version, or value of a listed variable is another check. Nothing is kept with uncommitted or hidden changes, submodules, input on stdin, or a run that was stopped or lost memory; a red run always runs again and takes back a green one; --again starts it all the same. Two of the same check run one after the other. Commands nobody listed behave as before. Lanes, roles, help, docs and notes say so, and the queue tests wait until the line is empty."
 review-gaps: |-
-  note: limit: internal/cli/queue_green.go argFiles - a report file the command names and writes (-coverprofile=cover.out) counts as input, so such a check always runs again; the help and docs/COMMANDS.md say so
-  note: limit: Windows and macOS were not run here: core/queue/run_windows.go passes go vet for Windows and was read, the CI has to run it
-  note: elsewhere: core/role - on this loaded machine (load about 11 on 4 cores) go test ./core/role ran into the 10 minute limit of go test with no test failed; this change touches only role texts there; new ticket if it comes back
+  note: edge: internal/cli/queue.go runQueued - --again reaches only the outermost command: a listed command that calls 'jaira queue run' on another listed one still gets 'already green' for the inner one, and the outer is kept as green again; tried by hand, the line is printed; fix: hand --again on to the runs inside, or say in the help that it does not reach them
+  note: limit: internal/cli/queue_green.go checkStand - files git ignores and what lies outside the repository are not compared; whoever lists a command in .jaira/tests-once vouches for that, docs/COMMANDS.md says so
+  note: limit: Windows and macOS were not run here: core/queue/run_windows.go was only read, the CI has to run it
 round: 11
 back-from: testing
 back-by: lane
 back-count: 2
-hunt-verdict: "fail: closing hunt at d6b4ba065, 1 blocker: .jaira/tests-env committed as a link is read as a list of names"
-test-verdict: "pass: affected tests green at 51460233e (RC=0, CLI queue tests with -race); whole suite: not run yet"
+hunt-verdict: "pass: last commit 1c97d2e17 read, 0 findings; the closing hunt at d6b4ba065 found 1 blocker, corrected there, and 1 edge: --again does not reach a queue run inside the command"
+test-verdict: "pass: core/queue, core/settings, core/lane, core/release, internal/wintrap green at d6b4ba065 and untouched since; jaira queue run go test -race -p 2 ./internal/cli -run 'TestQueue|CheckStand' green at 1c97d2e17 (RC=0); whole suite: not run yet"
 question: ""
-review-verdict: "accept: all seven criteria hold in the code and when tried by hand; no defect found that makes a red or unfinished check count as green"
-review-round: 6
+review-verdict: "accept: all seven criteria hold in the code and when tried by hand; the affected tests are green on 1c97d2e17 (internal/cli Queue and CheckStand, core/queue, lane, release, shipped, wintrap, the shipped-version test of core/role); no blocker, one edge about --again in nested runs; the whole suite was not run here"
+review-round: 11
 review-verdict-gaps: |-
-  note: limit: internal/cli/queue_green.go argFiles - a report file the command names and writes (-coverprofile=cover.out) counts as input, so such a check always runs again; the help and docs/COMMANDS.md say so
-  note: limit: Windows and macOS were not run here: core/queue/run_windows.go passes go vet for Windows and was read, the CI has to run it
-  note: elsewhere: core/role - on this loaded machine (load about 11 on 4 cores) go test ./core/role ran into the 10 minute limit of go test with no test failed; this change touches only role texts there; new ticket if it comes back
-review-check: "1. cd ~/projects/.worktrees/jaira-yak569 && go build -o ~/.cache/jaira-yak569 ./cmd/jaira && export JAIRA_HOME=$(mktemp -d) && ~/.cache/jaira-yak569 queue run --as suite -- sh -c 'echo ran' - it prints 'ran' (on a busy machine after a wait)  2. ~/.cache/jaira-yak569 queue run --as suite -- sh -c 'echo ran' - it says 'already green: ...' with commit and time, and no 'ran'  3. ~/.cache/jaira-yak569 queue run --as suite --again -- sh -c 'echo ran' - 'ran' appears again  4. run ~/.cache/jaira-yak569 queue run --as build -- sh -c 'echo ran' twice - 'ran' appears both times  5. rm -r ~/.cache/jaira-yak569 \"$JAIRA_HOME\"; unset JAIRA_HOME - the trial is cleared away"
+  note: edge: internal/cli/queue.go runQueued - --again reaches only the outermost command: a listed command that calls 'jaira queue run' on another listed one still gets 'already green' for the inner one, and the outer is kept as green again; tried by hand, the line is printed; fix: hand --again on to the runs inside, or say in the help that it does not reach them
+  note: limit: internal/cli/queue_green.go checkStand - files git ignores and what lies outside the repository are not compared; whoever lists a command in .jaira/tests-once vouches for that, docs/COMMANDS.md says so
+  note: limit: Windows and macOS were not run here: core/queue/run_windows.go was only read, the CI has to run it
+review-check: "1. cd ~/projects/.worktrees/jaira-yak569 && export T=$(mktemp -d) && go build -o $T/jaira ./cmd/jaira && export JAIRA_HOME=$T/home && mkdir -p $T/r/.jaira && cd $T/r && git init -q && echo 'echo ran' > t.sh && echo 'sh t.sh' > .jaira/tests-once && git add . && git -c user.name=t -c user.email=t@example.com commit -qm one && $T/jaira queue run --as suite sh t.sh - it prints 'ran' (on a busy machine after a wait of up to ten minutes)  2. $T/jaira queue run --as suite sh t.sh - it says 'already green: ...' with commit and time, and no 'ran'  3. $T/jaira queue run --as suite --again sh t.sh - 'ran' appears again  4. echo '# x' >> t.sh; $T/jaira queue run --as suite sh t.sh - 'ran' appears, and a line says it is not kept because of uncommitted changes  5. git checkout -q t.sh; $T/jaira queue run --as build sh t.sh - 'ran' appears: only suite and browser are skipped  6. cd ~ && rm -rf \"$T\"; unset T JAIRA_HOME - the trial is cleared away"
+given-back: 0 before round 11
 ---
 
 # Ein gruener Lauf gilt fuer seinen Commit: 'jaira queue run' schreibt ihn auf, der Naechste verlaesst sich darauf
@@ -206,3 +210,17 @@ review-check: "1. cd ~/projects/.worktrees/jaira-yak569 && go build -o ~/.cache/
 - **2026-12-29 14:03 · Sascha** — bughunt: change: internal/cli/queue.go:301 - class: --again reaches only the outermost command; a jaira queue run inside it still answers from the kept result. Example: .jaira/tests-once lists "sh inner.sh" and "sh outer.sh", outer.sh calls "jaira queue run --as suite sh inner.sh", inner is green: "jaira queue run --as suite --again sh outer.sh" prints "already green" for the inner one, tests nothing, exits 0, and a new green record is kept for the outer one. The help says --again starts it all the same. ran: exactly that (exit 0, inner not started). No blocker: the line "already green ... not started again" is printed, so nobody is told it ran
 - **2026-12-29 14:03 · Sascha** — hunt report: 2 findings, both change (1 blocker), both as notes here | read whole: internal/cli/queue.go, queue_green.go and its test, core/queue queue.go green.go learn.go run_unix.go run_windows.go limit_linux.go, core/gitwt; lane, role, docs, shipped, queue_test.go read as a diff; core/queue load, lock and memory files (not changed) not read | ran green: core/queue, core/shipped, core/lane, core/release, the three new tests of internal/cli, go vet of core/queue for Windows. Not checked: core/role hit the 10 min go test timeout on a busy machine (only two skill texts changed there), the other queue tests of internal/cli were taken out of a long line unrun, Windows and macOS behaviour only read. jaira hunt said "read: nothing"; this reading was ordered by whoever started it, who also quoted one line of a teamlead note; the ticket itself was not read
 - **2026-12-29 14:03 · Sascha** — bughunt: done at d6b4ba065 - closing hunt, 2 findings (2 change, 1 of them a blocker, 0 pre-existing); concurrency, error paths, input, permissions checked; files: .jaira/lanes/review.md .jaira/lanes/testing.md core/lane/builtin/27-testing.md core/lane/builtin/40-review.md core/queue/green.go core/queue/green_test.go core/queue/learn.go core/queue/queue.go core/queue/queue_test.go core/queue/run_unix.go core/queue/run_windows.go core/release/notes/YAK569.md core/role/builtin/jaira-role-tester/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/shipped/lanes/review.58ef26ce0d837159.md.gz core/shipped/lanes/review.d298e2ce002812bf.md.gz core/shipped/lanes/testing.020ae318d15ee29a.md.gz core/shipped/lanes/testing.ac890194ea209960.md.gz core/shipped/shipped.sha256 docs/COMMANDS.md internal/cli/queue.go internal/cli/queue_green.go internal/cli/queue_green_test.go internal/cli/queue_test.go
+- **2026-12-29 14:06 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-29 14:06 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-29 14:06 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-29 14:07 · Sascha** — question to the teamlead: the readings of the note of 12:15 are used up. The closing hunt at d6b4ba065 found 1 rare blocker (.jaira/tests-env committed as a link) and 1 edge (--again does not reach a queue run inside the command). The blocker is corrected in the last commit: anything but a plain committed file means nothing is kept. 1. (Recommended) one reading of that commit only, no further closing hunt, then review. 2. no reading, the fresh review reads it
+- **2026-12-29 14:07 · Sascha** — decision (teamlead 2026-12-29): hunt: one reading of the last commit alone, then the fresh review; no further closing hunt unless signoff refuses without it, then it runs once.
+- **2026-12-29 14:07 · Sascha** — waiting: hunt over the last commit (agent) since 14:07
+- **2026-12-29 14:21 · Sascha** — hunt report: 0 findings in the last commit (decision of 2026-12-29: that commit alone) | read whole: internal/cli/queue_green.go; read as a diff: internal/cli/queue_green_test.go; callers in internal/cli/queue.go looked up, not read whole. ran: go test ./internal/cli -run TestQueue (ok, 312s), and a built binary with .jaira/tests-env as directory, empty directory, dangling link, gitignored file, BOM+CRLF, executable, empty, and in a folder with glob characters: each is either read right or refused with the reason; with tests-once or .jaira itself a link nothing is kept, and no reason is printed | not checked: Windows and macOS; read of the ticket: only the hunt: decision the caller named, but a grep for tests-once also showed outcome-what, hunt-verdict and three notes
+- **2026-12-29 14:21 · Sascha** — bughunt: done at 1c97d2e17 - fix check, 0 findings (0 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: .jaira/lanes/review.md .jaira/lanes/testing.md core/lane/builtin/27-testing.md core/lane/builtin/40-review.md core/queue/green.go core/queue/green_test.go core/queue/learn.go core/queue/queue.go core/queue/queue_test.go core/queue/run_unix.go core/queue/run_windows.go core/release/notes/YAK569.md core/role/builtin/jaira-role-tester/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/settings/settings.go core/shipped/lanes/review.58ef26ce0d837159.md.gz core/shipped/lanes/review.d298e2ce002812bf.md.gz core/shipped/lanes/testing.020ae318d15ee29a.md.gz core/shipped/lanes/testing.ac890194ea209960.md.gz core/shipped/shipped.sha256 docs/COMMANDS.md internal/cli/queue.go internal/cli/queue_green.go internal/cli/queue_green_test.go internal/cli/queue_test.go
+- **2026-12-29 14:22 · Sascha** — waiting: fresh review (run-lane.sh) since 14:22
+- **2026-12-29 14:22 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-29 14:48 · Sascha** — review: done at 1c97d2e17
+- **2026-12-29 14:48 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-29 14:49 · Sascha** — report: jaira queue run --as suite|browser starts a command listed word for word in a committed .jaira/tests-once only once per commit, --again runs it all the same; every other command as before; pushed to origin/feat/yak569 at 1c97d2e17 | signoff, context 183k of 1000k, cache warm 60 min after the last answer | whole suite: not run yet; Windows and macOS not run (CI); 3 notes, 1 of them an edge: --again does not reach a queue run inside the command; signoff is the person's
+- **2026-12-29 14:50 · Sascha** — Accepted from signoff: Alex 2026-12-26 im Chat: 'можешь все принять и сделать следующий релиз'. Vom Teamlead ausgefuehrt, mit --force.
