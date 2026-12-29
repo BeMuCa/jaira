@@ -1,7 +1,7 @@
 ---
 id: 01MAZ2J7TRA4AGGNSK3VXX4FK3
 title: "Ein Worker auf einem anderen Computer erfaehrt nicht, dass sein Ticket zurueckkam"
-status: critique
+status: optimize
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -19,7 +19,7 @@ related:
   - 01MAZ18HEJ6T00CSAXSKNDA9F2
 commits: []
 created-at: 2026-12-28T19:38:15Z
-updated-at: 2026-12-29T03:38:59Z
+updated-at: 2026-12-29T03:40:06Z
 updated-by: Sascha
 claimed-by: NVV6MG-1882279
 claimed-at: 2026-12-29T01:08:07Z
@@ -27,13 +27,12 @@ outcome-what: "Neuer Befehl 'jaira worker continue'; Give back in Cockpit, Web, 
 outcome-why: "5KQQRJ lief auf einem zweiten Computer; nach dem Give back erfuhr der Worker dort nichts, und hier startete ein zweiter."
 outcome-resolves: "Der Worker macht weiter, egal wo er laeuft, und es gibt nie zwei. Geprueft: Nebenlaeufigkeit (zwei Claims zugleich, Warten auf Platz, Abbruch mitten im Start), Fehlerpfade (stumm, offline, lehnt ab, aeltere jaira, spaeter Stop), ungewoehnliche Eingabe, Rechte (kein freier Text, keine Eingabe in einen Dialog)."
 executed-by: opus-5-6 medium
-review-summary: |-
-  internal/cli/workers_continue.go withAnAgent lets a ticket in a lane with RequiresQuestion (human) through; refuse that one too
-  internal/cli/workers_continue.go wasGivenBack and internal/tui/model.go sendsBackFromPerson+gaveBack say the same rule twice, and the first compares indexes instead of using lane.Set.SendsBack; one method in core/lane for both
+review-summary: none
 round: 2
 back-from: critique
 back-by: lane
 back-count: 1
+review-gaps: "folded: who carries a ticket (carriers, carrierIn) and whether another computer lists its worker (listsCarrier) stand once; dropped texts.silentAsk; unexported worker.cacheFor. Left: refusalText beside errorOf in the cockpit (errorOf cuts at 200 characters, the way out stands behind that); the four older 'lane of a person' checks in gate, move, tui, cli; the cockpit's own hand-over of workers that run here."
 ---
 
 # Ein Worker auf einem anderen Computer erfaehrt nicht, dass sein Ticket zurueckkam
@@ -93,3 +92,6 @@ Bekannte Grenze: Worker, die ohne Herdr als Hintergrund-Session hier laufen, sie
 - **2026-12-29 03:31 · Sascha** — critique: 1) internal/cli/workers_continue.go withAnAgent lets a ticket in a lane with RequiresQuestion (human) through; refuse that one too. 2) internal/cli/workers_continue.go wasGivenBack and internal/tui/model.go sendsBackFromPerson+gaveBack say the same rule twice, and the first compares indexes instead of using lane.Set.SendsBack; one method in core/lane for both. Angesehen und so gelassen: das Cockpit uebergibt hier laufende Worker weiter selbst (handOver, war schon da) und fragt jaira nur nach anderen Computern; 'jaira move' wartet bis 100 s, dokumentiert und mit --no-continue abschaltbar.
 - **2026-12-29 03:31 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-29 03:38 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-29 03:39 · Sascha** — critique 2: beide Punkte behoben (lane.Set.GivesBack; withAnAgent nimmt personsLane), nichts Neues.
+- **2026-12-29 03:39 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-29 03:40 · Sascha** — waiting: Tests nach optimize (internal/cli, core/role) seit 03:40

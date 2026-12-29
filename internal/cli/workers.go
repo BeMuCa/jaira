@@ -119,7 +119,7 @@ when the same is running for the ticket already.
 			// that is not on the ticket's board would leave it without any.
 			roles := []string{laneName}
 			if laneName == "worker" || laneName == "dispatch" {
-				roles = []string{"worker", "dispatch"} // either carries the whole ticket
+				roles = carriers // either carries the whole ticket
 			} else {
 				lanes, err := boardLanes(s, t.Board)
 				if err != nil {

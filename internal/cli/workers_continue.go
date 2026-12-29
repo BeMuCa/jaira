@@ -31,6 +31,22 @@ var continueWait = 100 * time.Second
 // carriers are the agents that carry a whole ticket.
 var carriers = []string{"worker", "dispatch"}
 
+// carrierIn is the newest record of an agent that carries the ticket, nil for none.
+func carrierIn(recs []worker.Record, handle string) *worker.Record {
+	i := slices.IndexFunc(recs, func(r worker.Record) bool { return r.Handle() == handle && slices.Contains(carriers, r.Lane) })
+	if i < 0 {
+		return nil
+	}
+	return &recs[i]
+}
+
+// listsCarrier says whether that computer told of a running worker of the ticket last.
+func listsCarrier(c remote.Computer, handle string) bool {
+	return slices.ContainsFunc(c.Workers, func(w remote.Worker) bool {
+		return w.Ticket == handle && slices.Contains(carriers, w.Role) && w.State != "gone"
+	})
+}
+
 // ticketOnRef is the ticket as the remote has it, by the last fetch, and its blob.
 func ticketOnRef(id string) (*ticket.Ticket, string, error) {
 	blobs, err := refs.Repo.BlobsOf([]string{id})
@@ -117,10 +133,8 @@ func workedElsewhere(node *remote.Node, peers []remote.Peer, id string) (*remote
 		return nil, err
 	}
 	for _, c := range all {
-		for _, w := range c.Workers {
-			if w.Ticket == ticket.Handle(id) && slices.Contains(carriers, w.Role) && w.State != "gone" {
-				return &c.Peer, nil
-			}
+		if listsCarrier(c, ticket.Handle(id)) {
+			return &c.Peer, nil
 		}
 	}
 	return nil, nil
@@ -284,7 +298,7 @@ func withAnAgent(id string) error {
 // runsHere says whether a worker of the ticket runs on this computer.
 func runsHere(ctx context.Context, handle string) (runs bool, err error) {
 	recs, err := workerRecords(g.dir)
-	if err != nil || !slices.ContainsFunc(recs, func(r worker.Record) bool { return r.Handle() == handle && slices.Contains(carriers, r.Lane) }) {
+	if err != nil || carrierIn(recs, handle) == nil {
 		return false, err
 	}
 	err = withScripts(func(dir worker.Scripts) error {
@@ -386,14 +400,14 @@ func continueHere(ctx context.Context, id string, tip *string, parent string, sa
 	if err != nil {
 		return "", "", err
 	}
-	var last *worker.Record
-	if i := slices.IndexFunc(recs, func(r worker.Record) bool { return r.Handle() == handle && slices.Contains(carriers, r.Lane) }); i >= 0 && gitwt.Top(recs[i].Worktree) == recs[i].Worktree {
-		last = &recs[i]
-		if refs.Usable() == nil {
-			// First of all: what it goes on from is the ticket as it is now.
-			if err := inWorktree(ctx, *last, "pull", id); err != nil {
-				return "", "", err
-			}
+	last := carrierIn(recs, handle)
+	if last != nil && gitwt.Top(last.Worktree) != last.Worktree {
+		last = nil // its worktree is gone
+	}
+	if last != nil && refs.Usable() == nil {
+		// First of all: what it goes on from is the ticket as it is now.
+		if err := inWorktree(ctx, *last, "pull", id); err != nil {
+			return "", "", err
 		}
 	}
 	same := false

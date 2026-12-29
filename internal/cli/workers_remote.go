@@ -137,7 +137,7 @@ func startOn(cmd *cobra.Command, t *ticket.Ticket, on string) error {
 		}
 	}
 	err = withScripts(func(dir worker.Scripts) error {
-		had, err := findWorkers(cmd.Context(), dir, handle, "worker", "dispatch")
+		had, err := findWorkers(cmd.Context(), dir, handle, carriers...)
 		if err == nil && slices.ContainsFunc(had, found.runs) {
 			return fail(ExitValidation, "already_running", "%s has a worker on this computer: 'jaira worker stop %s' first", handle, handle)
 		}
@@ -171,9 +171,7 @@ func startOn(cmd *cobra.Command, t *ticket.Ticket, on string) error {
 func runsOn(node *remote.Node, p remote.Peer, handle string) bool {
 	all, _ := node.Computers()
 	return slices.ContainsFunc(all, func(c remote.Computer) bool {
-		return c.ID == p.ID && slices.ContainsFunc(c.Workers, func(w remote.Worker) bool {
-			return w.Ticket == handle && slices.Contains(carriers, w.Role) && w.State != "gone"
-		})
+		return c.ID == p.ID && listsCarrier(c, handle)
 	})
 }
 
@@ -582,10 +580,8 @@ func (remoteHost) Lost(_ context.Context, id string) bool {
 		return false
 	}
 	recs, err := workerRecords(g.dir)
-	i := slices.IndexFunc(recs, func(r worker.Record) bool {
-		return r.Handle() == ticket.Handle(id) && slices.Contains(carriers, r.Lane)
-	})
-	return err == nil && i >= 0 && recs[i].Since.Before(since)
+	r := carrierIn(recs, ticket.Handle(id))
+	return err == nil && r != nil && r.Since.Before(since)
 }
 
 func (remoteHost) Continue(ctx context.Context, id, tip string) (string, error) {
@@ -690,7 +686,7 @@ func spawnRemote(ctx context.Context, t *ticket.Ticket, branch string) (string, 
 	case errors.As(err, &code):
 		// A claude that is slow to come up has its tab, and may come up yet.
 		werr := withScripts(func(dir worker.Scripts) error {
-			had, err := findWorkers(ctx, dir, handle, "worker", "dispatch")
+			had, err := findWorkers(ctx, dir, handle, carriers...)
 			if err == nil && !slices.ContainsFunc(had, found.runs) {
 				err = errors.New("no worker")
 			}
