@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/remote"
 )
 
@@ -120,34 +119,12 @@ func TestATicketWorkedElsewhereGetsNoWorkerHere(t *testing.T) {
 func TestATicketWithAPersonGetsNoWorker(t *testing.T) {
 	laptop, _, _, onServer := twoOfOnePerson(t)
 	id := workedOn(t, laptop, onServer)
-	if out, err := runAndSend(t, laptop, "move", id, "--to", "done", "--force"); err != nil {
-		t.Fatalf("%v\n%s", err, out)
-	}
-	if _, err := runAndSend(t, laptop, "worker", "continue", id); err == nil || !strings.Contains(err.Error(), "no worker goes on") {
-		t.Errorf("%v", err)
-	}
-}
-
-func TestWasGivenBack(t *testing.T) {
-	set, err := lane.LoadBoard(t.TempDir(), "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	person := ""
-	for _, l := range set.Lanes {
-		if l.RequiresHumanExit || l.RequiresQuestion {
-			person = l.ID
+	for _, to := range [][]string{{"human", "--question", "red?"}, {"done"}} {
+		if out, err := runAndSend(t, laptop, append([]string{"move", id, "--force", "--to"}, to...)...); err != nil {
+			t.Fatalf("%v\n%s", err, out)
 		}
-	}
-	if person == "" {
-		t.Skip("no lane of a person in the built-in ones")
-	}
-	for _, c := range []struct {
-		from, to string
-		want     bool
-	}{{person, "in-progress", true}, {person, "backlog", false}, {person, "done", false}, {"in-progress", "todo", false}, {"nowhere", "in-progress", false}} {
-		if got := wasGivenBack(set, c.from, c.to); got != c.want {
-			t.Errorf("%s -> %s: %v", c.from, c.to, got)
+		if _, err := runAndSend(t, laptop, "worker", "continue", id); err == nil || !strings.Contains(err.Error(), "no worker goes on") {
+			t.Errorf("in %s: %v", to[0], err)
 		}
 	}
 }

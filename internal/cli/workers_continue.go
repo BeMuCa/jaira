@@ -18,7 +18,6 @@ import (
 	"github.com/BeMuCa/jaira/core/gitref"
 	"github.com/BeMuCa/jaira/core/gitwt"
 	"github.com/BeMuCa/jaira/core/inbox"
-	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/remote"
 	"github.com/BeMuCa/jaira/core/ticket"
 	"github.com/BeMuCa/jaira/core/worker"
@@ -276,7 +275,7 @@ func withAnAgent(id string) error {
 	if err != nil {
 		return err
 	}
-	if l, ok := lanes.Get(t.Status); ok && (l.Terminal || l.RequiresHumanExit) {
+	if l, ok := lanes.Get(t.Status); ok && (l.Terminal || personsLane(l)) {
 		return fail(ExitValidation, "with_a_person", "%s is in %s, where no worker goes on: move it back first", ticket.Handle(id), t.Status)
 	}
 	return nil
@@ -377,8 +376,11 @@ func awaitReply(ctx context.Context, node *remote.Node, id string, within time.D
 func continueHere(ctx context.Context, id string, tip *string, parent string, say io.Writer) (went, how string, err error) {
 	handle := ticket.Handle(id)
 	if done, how, err := continueOverSSH(ctx, handle); done {
-		went, _, _ = strings.Cut(how, " ")
-		return went, how, err
+		who, where, _ := strings.Cut(how, " ")
+		if went = "new"; who == "old" {
+			went = "same"
+		}
+		return went, "its worker on another machine, " + where, err
 	}
 	recs, err := workerRecords(g.dir)
 	if err != nil {
@@ -598,15 +600,6 @@ there, silent) and text.`,
 	f.BoolVar(&o.givenBack, "given-back", false, "only if jaira knows a worker of it, and print only what went wrong; for the board")
 	_ = f.MarkHidden("given-back")
 	return cmd
-}
-
-// wasGivenBack says whether a move took a ticket back out of a lane a person owns, into
-// one an agent works.
-func wasGivenBack(lanes *lane.Set, from, to string) bool {
-	f, ok := lanes.Get(from)
-	t, known := lanes.Get(to)
-	return ok && known && (f.RequiresHumanExit || f.RequiresQuestion) && t.Agentic && !t.RequiresHumanExit && !t.RequiresQuestion &&
-		lanes.Index(to) < lanes.Index(from)
 }
 
 // continueAfterMove has the worker of a ticket that was given back go on. Only where

@@ -183,7 +183,6 @@ export const t = {
   lookFirst: (head: string, why: string) => `${head}; ${oneLine(why)} - look there before you start a worker`,
   carrier: (who: Who) => (who === 'old' ? 'the worker that carried it' : who === 'there' ? 'its worker on another computer' : 'a new worker'),
   // Offered where the computer that works a ticket does not answer.
-  silentAsk: (why: string) => oneLine(why),
   silentHeader: 'No answer',
   goOnHere: 'Go on here',
   leaveThere: 'Leave it there',

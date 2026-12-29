@@ -19,14 +19,21 @@ related:
   - 01MAZ18HEJ6T00CSAXSKNDA9F2
 commits: []
 created-at: 2026-12-28T19:38:15Z
-updated-at: 2026-12-29T03:30:39Z
+updated-at: 2026-12-29T03:38:59Z
 updated-by: Sascha
 claimed-by: NVV6MG-1882279
 claimed-at: 2026-12-29T01:08:07Z
-outcome-what: "Neuer Befehl 'jaira worker continue'; Give back in Cockpit, Web, TUI-Board und 'jaira move' ruft ihn auf. Das Ticket nennt im Feld worker-on den Computer, der es bearbeitet; geschrieben wird es per Compare-and-Swap auf dem Ref. Ein stummer Computer wird nach 100 s gemeldet, 'Go on here' / --here uebernimmt. Stillstand meldet jaira nach 5 statt 20 Minuten."
+outcome-what: "Neuer Befehl 'jaira worker continue'; Give back in Cockpit, Web, TUI-Board und 'jaira move' ruft ihn auf. Das Ticket nennt im Feld worker-on den Computer, der es bearbeitet; geschrieben wird es per Compare-and-Swap auf dem Ref. Ein stummer Computer wird nach 100 s gemeldet, 'Go on here' / --here uebernimmt. Stillstand meldet jaira nach 5 statt 20 Minuten. Die Regel 'zurueckgegeben' steht einmal in lane.Set.GivesBack."
 outcome-why: "5KQQRJ lief auf einem zweiten Computer; nach dem Give back erfuhr der Worker dort nichts, und hier startete ein zweiter."
-outcome-resolves: "Der Worker macht weiter, egal wo er laeuft, und es gibt nie zwei. Geprueft: Nebenlaeufigkeit (zwei Claims zugleich: einer verliert; Warten auf Platz; Abbruch mitten im Start), Fehlerpfade (Computer stumm, offline, lehnt ab, aeltere jaira, spaeter Stop), ungewoehnliche Eingabe (Stand kein Hash, Text im Befehl), Rechte (kein freier Text, keine Eingabe in einen Dialog)."
+outcome-resolves: "Der Worker macht weiter, egal wo er laeuft, und es gibt nie zwei. Geprueft: Nebenlaeufigkeit (zwei Claims zugleich, Warten auf Platz, Abbruch mitten im Start), Fehlerpfade (stumm, offline, lehnt ab, aeltere jaira, spaeter Stop), ungewoehnliche Eingabe, Rechte (kein freier Text, keine Eingabe in einen Dialog)."
 executed-by: opus-5-6 medium
+review-summary: |-
+  internal/cli/workers_continue.go withAnAgent lets a ticket in a lane with RequiresQuestion (human) through; refuse that one too
+  internal/cli/workers_continue.go wasGivenBack and internal/tui/model.go sendsBackFromPerson+gaveBack say the same rule twice, and the first compares indexes instead of using lane.Set.SendsBack; one method in core/lane for both
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
 ---
 
 # Ein Worker auf einem anderen Computer erfaehrt nicht, dass sein Ticket zurueckkam
@@ -38,7 +45,7 @@ executed-by: opus-5-6 medium
 - [x] Uebertragen wird nur 'lies das Ticket und mach weiter', kein freier Text; der Grund steht als Notiz am Ticket; Test
   proof: core/remote TestAContinueCarriesNoText; the typed line is fixed in continueHere, the reason stays a note
 - [x] Give back im Cockpit, im Web und 'jaira move' aus signoff oder human zurueck rufen das selbst auf; die Person muss nicht wissen, wo der Worker laeuft; Test
-  proof: cockpit board.test.ts 'a ticket worked on another computer goes back to that one' (the web decision runs the same givingBack); jaira move: core/role TestAGiveBackOnAnotherComputer, internal/cli TestWasGivenBack
+  proof: core/lane TestGivesBack; cockpit board.test.ts 'a ticket worked on another computer goes back to that one' (the web decision runs the same givingBack); jaira move: core/role TestAGiveBackOnAnotherComputer; TUI: TestSendBackHasTheWorkerGoOn
 - [x] Der Empfaenger holt erst das Ticket und prueft, dass es noch im genannten Stand ist; sonst tut er nichts und meldet es; Test
   proof: core/remote TestAContinueIsForTheTicketAsItWasGivenBack (moved, gone, taken over: nothing starts, sender told)
 - [x] Ist der Computer aus oder laeuft dort kein listen, sagt es Cockpit, Web und Terminal nach hoechstens 2 Minuten und bietet an, hier weiterzumachen (Branch vom Remote); Test
@@ -83,3 +90,6 @@ Bekannte Grenze: Worker, die ohne Herdr als Hintergrund-Session hier laufen, sie
 - **2026-12-29 03:14 · Sascha** — Tests gruen: core/remote, core/refsync (875 s, das go-Limit von 600 s reicht auf der vollen Maschine nicht), core/ticket, core/worker, core/shipped, core/release, wintrap, core/role (Worker), internal/cli (Worker), Cockpit 1378 in vier Teilen, Web 202. Grenzen: die TUI ruft 'continue' beim Zurueckschieben nicht auf (DoD nennt Cockpit, Web, jaira move); claude-bg-Worker ohne Herdr sieht die 5-Minuten-Pruefung des Cockpits nicht. waiting: internal/cli Move-Tests seit 03:14
 - **2026-12-29 03:19 · Sascha** — Nachgezogen: auch das Zurueckschicken auf dem TUI-Board ruft den Worker (tui.Model.GoOn -> 'jaira worker continue --given-back', eigener Prozess); die frueher genannte TUI-Grenze gilt nicht mehr. waiting: internal/tui und internal/cli seit 03:19
 - **2026-12-29 03:30 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-29 03:31 · Sascha** — critique: 1) internal/cli/workers_continue.go withAnAgent lets a ticket in a lane with RequiresQuestion (human) through; refuse that one too. 2) internal/cli/workers_continue.go wasGivenBack and internal/tui/model.go sendsBackFromPerson+gaveBack say the same rule twice, and the first compares indexes instead of using lane.Set.SendsBack; one method in core/lane for both. Angesehen und so gelassen: das Cockpit uebergibt hier laufende Worker weiter selbst (handOver, war schon da) und fragt jaira nur nach anderen Computern; 'jaira move' wartet bis 100 s, dokumentiert und mit --no-continue abschaltbar.
+- **2026-12-29 03:31 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-29 03:38 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)

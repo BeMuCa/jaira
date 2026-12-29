@@ -259,13 +259,3 @@ func TestSendBackHasTheWorkerGoOn(t *testing.T) {
 		}
 	}
 }
-
-func TestOnlyASendBackHasTheWorkerGoOn(t *testing.T) {
-	m, _ := signoffModel(t)
-	m.GoOn = func(string, string) string { t.Error("asked"); return "" }
-	m.givenBack = ""
-	m.gaveBack("", m.detail, m.lanes)
-	if m.givenBack != "" {
-		t.Error("a plain move counts as a give-back")
-	}
-}

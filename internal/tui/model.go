@@ -2680,7 +2680,9 @@ func (m *Model) moveTo(id string, target *lane.Lane, why string) {
 		trimMsg = strings.TrimSpace(left + "\n\n" + trimMsg)
 	}
 	trimErr := res.SettleErr
-	m.gaveBack(note, res.Ticket, env.Lanes)
+	if env.Lanes.GivesBack(full.Status, res.Ticket.Status) {
+		m.givenBack = full.ID
+	}
 	m.finishMove(full.ID)
 	if m.mode == modeMessage {
 		// finishMove has worse news of its own; do not paper over it.
@@ -2704,14 +2706,6 @@ func (m *Model) moveTo(id string, target *lane.Lane, why string) {
 func sendsBackFromPerson(lanes *lane.Set, from, to string) bool {
 	l, ok := lanes.Get(from)
 	return ok && (l.RequiresHumanExit || l.RequiresQuestion) && lanes.SendsBack(from, to)
-}
-
-// gaveBack has the ticket's worker go on once the reason is on the ticket: note is
-// that of a send-back, empty for every other move.
-func (m *Model) gaveBack(note string, t *ticket.Ticket, lanes *lane.Set) {
-	if l, ok := lanes.Get(t.Status); note != "" && ok && l.Agentic && !l.RequiresHumanExit && !l.RequiresQuestion {
-		m.givenBack = t.ID
-	}
 }
 
 // sendBackPrompt is the status line while a send-back waits for its reason.
@@ -2774,7 +2768,9 @@ func (m *Model) forceMove() {
 
 	trimMsg := settleMessage(res.Trimmed, res.Kept, res.Filed, res.Holds, p.target.ID)
 	trimErr := res.SettleErr
-	m.gaveBack(p.note, res.Ticket, env.Lanes)
+	if env.Lanes.GivesBack(p.shown.Status, res.Ticket.Status) {
+		m.givenBack = p.ticketID
+	}
 	m.finishMove(p.ticketID)
 	if m.mode == modeMessage {
 		// finishMove has worse news of its own; do not paper over it.

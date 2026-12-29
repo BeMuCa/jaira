@@ -304,7 +304,7 @@ one the real move would have returned.`,
 
 			// Not from the board or the page: both have their own way to the worker.
 			var goesOn *continued
-			if known && !noContinue && wasGivenBack(env.Lanes, from.ID, t.Status) {
+			if known && !noContinue && env.Lanes.GivesBack(from.ID, t.Status) {
 				goesOn = continueAfterMove(cmd.Context(), t.ID, false, cmd.ErrOrStderr())
 			}
 

@@ -236,9 +236,9 @@ func (s Scripts) Look(ctx context.Context, r Record) (state Agent, tab string, e
 	return Idle, pane.Tab, nil
 }
 
-// CacheFor is how long the prompt cache of a worker lasts after its last answer:
+// cacheFor is how long the prompt cache of a worker lasts after its last answer:
 // JAIRA_CACHE_WINDOW in seconds, as close-tab.sh reads it, else an hour.
-func CacheFor() time.Duration {
+func cacheFor() time.Duration {
 	if n, err := strconv.Atoi(os.Getenv("JAIRA_CACHE_WINDOW")); err == nil && n >= 0 {
 		return time.Duration(n) * time.Second
 	}
@@ -264,7 +264,7 @@ func (s Scripts) Warm(ctx context.Context, r Record) bool {
 			}
 		}
 	}
-	return !since.IsZero() && time.Since(since) < CacheFor()
+	return !since.IsZero() && time.Since(since) < cacheFor()
 }
 
 // Busy is what busy.sh says still runs in the worktree, "" for nothing.

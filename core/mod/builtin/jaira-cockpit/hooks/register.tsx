@@ -3483,7 +3483,7 @@ async function elsewhere($: EngineInterface, id: string, dir: string, round: Rou
   const silent = { ...none(said.text ?? ''), note: { kind: 'computerSilent', what: said.on ?? '' } } as const
   // The page on the phone has a button of its own for it.
   if (forPhone.has(id)) return silent
-  const choice = await $.ui.ask(t.silentAsk(`${round.head}. ${said.text}`), { options: [t.goOnHere, t.leaveThere], header: t.silentHeader }).catch(() => undefined)
+  const choice = await $.ui.ask(oneLine(`${round.head}. ${said.text}`), { options: [t.goOnHere, t.leaveThere], header: t.silentHeader }).catch(() => undefined)
   return choice === t.goOnHere ? goOnHere($, id, dir) : silent
 }
 
