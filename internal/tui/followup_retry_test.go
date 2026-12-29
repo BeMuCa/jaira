@@ -3,6 +3,7 @@ package tui
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -148,6 +149,9 @@ func TestFollowUpWithARefusedModeWritesNoTicket(t *testing.T) {
 // Once the ticket is written the draft is gone: a board that cannot be read
 // again is said over the open ticket, and no further save makes a second one.
 func TestFollowUpIsClosedOnceWrittenEvenIfTheReloadFails(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("a file where the milestones folder belongs reads as no folder there, so the reload does not fail")
+	}
 	m := newTestModel(t, 140, 40)
 	src := openATicket(t, m)
 	before := ticketCount(t, m)

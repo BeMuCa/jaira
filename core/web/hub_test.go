@@ -18,6 +18,7 @@ import (
 
 	"github.com/BeMuCa/jaira/core/boardwatch"
 	"github.com/BeMuCa/jaira/core/phone"
+	"github.com/BeMuCa/jaira/core/project"
 	"github.com/BeMuCa/jaira/core/release"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
@@ -85,7 +86,7 @@ type fixture struct {
 
 func newFixture(t *testing.T, names ...string) *fixture {
 	f := &fixture{t: t, boards: map[string]*fakeBoard{}, failed: map[string]error{}, opens: map[string]int{}, rootOf: map[string]string{}}
-	base := t.TempDir()
+	base := project.Canonical(t.TempDir()) // as the hub spells it: Windows has short names in TEMP
 	for _, n := range names {
 		f.add(filepath.Join(base, n))
 	}
@@ -271,6 +272,43 @@ func TestHubAllowHostReadsEveryProjectAndNeverWrites(t *testing.T) {
 	var got []RepoInfo
 	if err := json.Unmarshal(ask("GET", "/api/repos").Body.Bytes(), &got); err != nil || len(got) != 2 || got[0].Root != "" || got[1].Root != "" {
 		t.Errorf("repos = %+v, %v; want both, without their paths", got, err)
+	}
+}
+
+// Whoever closed the hub may remove the folders: no scan reads them any more.
+func TestHubCloseWaitsForTheScanUnderWay(t *testing.T) {
+	f := newFixture(t, "alpha")
+	f.hub.Reconcile()
+	e, hd := f.hub.repo(httptest.NewRecorder(), ProjectKey(f.root("alpha")))
+	b := f.boards[f.root("alpha")]
+	hold := make(chan struct{})
+	b.mu.Lock()
+	b.hold = hold
+	before := b.scans
+	b.mu.Unlock()
+	scans := func() int { b.mu.Lock(); defer b.mu.Unlock(); return b.scans }
+	go f.hub.look(e, hd, false)
+	for deadline := time.Now().Add(5 * time.Second); scans() == before; time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("no scan started")
+		}
+	}
+	closed := make(chan struct{})
+	go func() { f.hub.Close(); close(closed) }()
+	select {
+	case <-closed:
+		t.Error("Close returned over a running scan")
+	case <-time.After(100 * time.Millisecond):
+	}
+	close(hold)
+	select {
+	case <-closed:
+	case <-time.After(5 * time.Second):
+		t.Fatal("Close hangs after the scan ended")
+	}
+	f.hub.look(e, hd, false)
+	if got := scans(); got != before+1 {
+		t.Errorf("%d scans after Close, want none", got-before-1)
 	}
 }
 

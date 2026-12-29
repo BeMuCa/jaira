@@ -389,7 +389,7 @@ func TestWebEventsCarryACLIWriteWithinASecond(t *testing.T) {
 	if out, err := runCLI(t, ada, "note", a, "written from another terminal"); err != nil {
 		t.Fatalf("note: %v\n%s", err, out)
 	}
-	got := wait("data: ", time.Second)
+	got := strings.ReplaceAll(wait("data: ", time.Second), `\\`, "/") // JSON doubles the one Windows has
 	if !strings.Contains(got, web.ProjectKey(project.Canonical(ada))) || !strings.Contains(got, "refs/jaira") {
 		t.Errorf("event %s does not name the repo and its ticket refs", got)
 	}

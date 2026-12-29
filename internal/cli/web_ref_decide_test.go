@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -852,8 +853,11 @@ func TestWebNoteAnswersTheVersionItWasAppliedTo(t *testing.T) {
 func hookLog(t *testing.T) func() string {
 	t.Helper()
 	log := filepath.Join(t.TempDir(), "hook.log")
-	script := filepath.Join(t.TempDir(), "hook.sh")
-	if err := os.WriteFile(script, []byte("#!/bin/sh\necho \"$JAIRA_EVENT $JAIRA_TICKET $JAIRA_STATUS $JAIRA_ACTOR\" >> "+log+"\n"), 0o755); err != nil {
+	script, body := filepath.Join(t.TempDir(), "hook.sh"), "#!/bin/sh\necho \"$JAIRA_EVENT $JAIRA_TICKET $JAIRA_STATUS $JAIRA_ACTOR\" >> "+log+"\n"
+	if runtime.GOOS == "windows" {
+		script, body = filepath.Join(t.TempDir(), "hook.cmd"), "@>>\""+log+"\" echo %JAIRA_EVENT% %JAIRA_TICKET% %JAIRA_STATUS% %JAIRA_ACTOR%\r\n"
+	}
+	if err := os.WriteFile(script, []byte(body), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if err := settings.Save(settings.Settings{Hook: script}); err != nil {
@@ -861,7 +865,7 @@ func hookLog(t *testing.T) func() string {
 	}
 	return func() string {
 		raw, _ := os.ReadFile(log)
-		return string(raw)
+		return strings.ReplaceAll(string(raw), "\r\n", "\n")
 	}
 }
 

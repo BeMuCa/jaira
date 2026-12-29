@@ -273,7 +273,9 @@ func (h *Hub) init() {
 	}
 }
 
-// Close stops every watcher and fetch loop and ends the event streams.
+// Close stops every watcher and fetch loop and ends the event streams. It
+// returns once no scan runs: one that goes on reads folders its caller may be
+// removing, which Windows refuses.
 func (h *Hub) Close() {
 	h.init()
 	h.closing.Do(func() {
@@ -287,6 +289,10 @@ func (h *Hub) Close() {
 		h.mu.Unlock()
 		for _, e := range entries {
 			e.stop()
+		}
+		for _, e := range entries {
+			e.scanning.Lock() // the scan under way; look starts no other
+			e.scanning.Unlock()
 		}
 	})
 }
@@ -478,6 +484,12 @@ func (h *Hub) openEntry(e *repoEntry) (changed bool) {
 func (h *Hub) look(e *repoEntry, hd *Handle, hold bool) (sc Scanned, listing, moved, held bool) {
 	e.scanning.Lock()
 	defer e.scanning.Unlock()
+	e.mu.Lock()
+	stopped := e.ended == nil
+	e.mu.Unlock()
+	if stopped {
+		return Scanned{}, false, false, false
+	}
 	sc, err := recoverRepo(hd.Board.Scan)
 	e.mu.Lock()
 	defer e.mu.Unlock()

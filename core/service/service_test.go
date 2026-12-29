@@ -200,7 +200,7 @@ func TestInstallEachOS(t *testing.T) {
 		}
 		var want []string
 		for _, w := range tc.want {
-			w = strings.ReplaceAll(w, "{file}", m.File())
+			w = strings.ReplaceAll(w, "{file}", filepath.ToSlash(m.File()))
 			w = strings.ReplaceAll(w, "{home}", filepath.ToSlash(m.Home))
 			want = append(want, w)
 		}

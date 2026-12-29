@@ -16,6 +16,7 @@ package testhome
 import (
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -44,8 +45,16 @@ func Run(m *testing.M) int {
 		os.Unsetenv(k)
 	}
 	isolateGit()
+	if err := os.WriteFile(filepath.Join(home, ".gitconfig"), []byte(noMaintenance), 0o644); err != nil {
+		panic(err)
+	}
 	return m.Run()
 }
+
+// noMaintenance is the user's git config of a test: git fetch and git push
+// otherwise leave a maintenance process behind that writes into the repository
+// while the test removes it.
+const noMaintenance = "[gc]\n\tauto = 0\n[maintenance]\n\tauto = false\n[receive]\n\tautogc = false\n"
 
 // gitRepoVars make git pick a repository regardless of the directory it is
 // run in: exported by a git hook or a wrapper, they turn 'git -C <temp dir>'
