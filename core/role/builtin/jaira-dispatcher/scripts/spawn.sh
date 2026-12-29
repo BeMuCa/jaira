@@ -389,19 +389,22 @@ fi
 
 # The claim above keeps one clone from two workers of a ticket. This one does it
 # for all clones on this computer, until this script ends and the record of its
-# tab can be read: held in the same way, through fd 6.
+# tab can be read: held in the same way, through fd 6. It waits, because what
+# holds it may be a ticket of another repository with the same handle; whether
+# one of this ticket runs by then 'jaira worker claim' says below.
 one_per_computer() {
-  local rc=0 f="$dir/spawning/${claim##*/}"
+  local rc=0 f
   [ -n "${claim:-}" ] || return 0
+  f="$dir/spawning/${claim##*/}"
   if ! { mkdir -p "$dir/spawning" && exec 6>>"$f"; } 2>/dev/null; then
     echo "cannot open the claim $f: is $dir writable?" >&2; exit 1
   fi
   if command -v flock >/dev/null 2>&1; then
-    flock -n 6 || rc=$?
+    flock -w 120 6 || rc=$?
   elif command -v perl >/dev/null 2>&1; then
-    perl -MFcntl=:flock -e 'open(my $f, ">>&=", 6) or exit 2; flock($f, LOCK_EX | LOCK_NB) or exit 1' || rc=$?
+    perl -MFcntl=:flock -e 'alarm 120; open(my $f, ">>&=", 6) or exit 2; flock($f, LOCK_EX) or exit 1' || rc=$?
   fi
-  [ "$rc" = 0 ] || { echo "$ticket is being started in another clone on this computer right now: no second one" >&2; exit 1; }
+  [ "$rc" = 0 ] || { echo "$ticket is still being started in another clone on this computer: no second one" >&2; exit 1; }
 }
 
 # A place among the workers of this machine, where the person set a limit
@@ -581,8 +584,7 @@ case "$lane" in worker|dispatch)
   if [ -z "$force" ] && [ -z "${JAIRA_SPAWN_FROM_BINARY:-}" ]; then
     rc=0
     said="$(jaira -C "$root" worker claim "$ticket" 2>&1 >/dev/null </dev/null)" || rc=$?
-    # 1: whether one runs cannot be told, which is no yes.
-    if [ "$rc" = 3 ] || [ "$rc" = 1 ]; then echo "$said" >&2; exit 1; fi
+    if [ "$rc" = 3 ]; then echo "$said" >&2; exit 1; fi
   fi ;;
 esac
 

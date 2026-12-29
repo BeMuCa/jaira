@@ -19,7 +19,7 @@ related:
   - 01MAZ18HEJ6T00CSAXSKNDA9F2
 commits: []
 created-at: 2026-12-28T19:38:15Z
-updated-at: 2026-12-29T07:39:23Z
+updated-at: 2026-12-29T09:04:38Z
 updated-by: Sascha
 claimed-by: NVV6MG-3326987
 claimed-at: 2026-12-29T07:12:22Z
@@ -27,13 +27,13 @@ outcome-what: "Neuer Befehl 'jaira worker continue'; Give back in Cockpit, Web, 
 outcome-why: "5KQQRJ lief auf einem zweiten Computer; nach dem Give back erfuhr der Worker dort nichts, und hier startete ein zweiter."
 outcome-resolves: "Der Worker macht weiter, egal wo er laeuft, und es gibt nie zwei. Geprueft: Nebenlaeufigkeit (zwei Claims zugleich, Warten auf Platz, Abbruch mitten im Start), Fehlerpfade (stumm, offline, lehnt ab, aeltere jaira, spaeter Stop), ungewoehnliche Eingabe, Rechte (kein freier Text, keine Eingabe in einen Dialog)."
 executed-by: opus-5-6 medium
-review-summary: "none: noOtherClone stands beside runsHere and is asked by every start and continue"
-round: 7
+review-summary: "none: otherClones is the one place that knows the clones of this computer; start, continue and stop ask it"
+round: 8
 back-from: testing
 back-by: lane
-back-count: 1
-review-gaps: "round 5: nothing to remove. Left as in round 1."
-test-verdict: "pass: affected tests green over 6729a3c11 (core/remote, core/role two computers incl. taken back, core/worker, shipped, wintrap, internal/cli); core/lane, ticket, release, internal/tui and cockpit 1378 over earlier commits, their code unchanged since; vet also for windows; DoD 1-8 checked in the tree. By hand with two clones: 6 of 6 simultaneous claims went to one computer. Whole suite: not run yet."
+back-count: 2
+review-gaps: "round 6: nothing to remove. Left as in round 1."
+test-verdict: "fail: core/role: spawn.sh outside a repository stopped on an unset claim, and refused where the board could not be asked; corrected, core/role green"
 hunt-verdict: "fail: 36c226600: a stop reaches only the clone that listens; two clones starting at one moment both start; a refusal for another clone is followed as a gone worker"
 question: ""
 review-verdict: "send-back: DoD 7 - two clones on one computer still give two working workers for one ticket, also through the new continue"
@@ -210,3 +210,10 @@ Bekannte Grenze: Worker, die ohne Herdr als Hintergrund-Session hier laufen, sie
 - **2026-12-29 07:36 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-29 07:39 · Sascha** — fixed, the three blockers of 36c226600 and its two edges: a stop from another computer ends the worker in any clone here (otherClones); one start per ticket and computer, by a lock both 'jaira worker start' and spawn.sh take; a refusal for another clone is not followed; spawn.sh stops where it cannot be told whether one runs; a note quotes no refusal. Tests: core/role TestAWorkerInAnotherCloneIsTheOnlyOne, TestTwoClonesStartATicketOnce. As decided the fresh review reads it, no hunter
 - **2026-12-29 07:39 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-29 07:40 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-29 07:41 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-29 07:41 · Sascha** — waiting: affected tests over the merged state, Go and cockpit, since 07:41
+- **2026-12-29 08:40 · Sascha** — waiting: whole core/role package after the change of the per-computer lock in spawn.sh (test run) since 08:40
+- **2026-12-29 09:04 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-29 09:04 · Sascha** — fixed: the per-computer claim of spawn.sh waits up to 2 minutes instead of refusing (another repository may have a ticket with the same handle), takes none outside a repository, and only exit 3 of 'worker claim' stops a start - what cannot be told now is exit 3
+- **2026-12-29 09:04 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)

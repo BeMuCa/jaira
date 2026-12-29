@@ -94,7 +94,7 @@ func myComputers() (*remote.Node, []remote.Peer, error) {
 	case errors.Is(err, fs.ErrNotExist):
 		return nil, nil, nil
 	case err != nil:
-		return nil, nil, fmt.Errorf("which computers of yours there are cannot be told: %w", err)
+		return nil, nil, fail(ExitValidation, "unreadable", "which computers of yours there are cannot be told, so nothing is started: %v", err)
 	case len(peers) < 2:
 		return nil, nil, nil
 	}
@@ -419,7 +419,7 @@ func noOtherClone(ctx context.Context, handle string) error {
 			for i, l := range lookAll(ctx, dir, recs) {
 				switch {
 				case l.err != nil:
-					return fail(ExitError, "no_answer", "%s in %s: %v\nso whether a worker of %s runs in that clone cannot be told", recs[i].Pane, c.dir, l.err, handle)
+					return fail(ExitValidation, "no_answer", "%s in %s: %v\nso whether a worker of %s runs in that clone cannot be told", recs[i].Pane, c.dir, l.err, handle)
 				case found{recs[i], l}.runs():
 					return fail(ExitValidation, "other_clone", "%s has a worker in another clone on this computer, %s: go on or stop it there", handle, c.dir)
 				}

@@ -191,8 +191,8 @@ func TestADamagedPeerFileRefusesAStart(t *testing.T) {
 	if err != nil || broken == 0 {
 		t.Fatalf("broke %d files: %v", broken, err)
 	}
-	if _, err := runAndSend(t, laptop, "worker", "claim", id); err == nil {
-		t.Error("a ticket worked elsewhere was claimed")
+	if _, err := runAndSend(t, laptop, "worker", "claim", id); exitCode(err) != ExitValidation { // what stops spawn.sh
+		t.Errorf("a ticket worked elsewhere was claimed: %v", err)
 	}
 	if out, err := runAndSend(t, laptop, "worker", "continue", id, "--here"); err == nil {
 		t.Errorf("continue --here went on\n%s", out)
