@@ -1531,6 +1531,7 @@ describe('waiting for you', () => {
     await w.clock.advance(60_000)
     await w.clock.advance(60_000)
     expect(ended(w)).toHaveLength(1)
+    expect(ended(w)[0]).not.toContain('memory ran out')
     expect(ended(w)[0]).not.toContain('(OOM)')
   })
 

@@ -314,10 +314,22 @@ export type Kills = Record<string, number>
 // of the sessions that run now. The number of its folder is part of a group's
 // name: started again, it has another one and counts from 0. Prints nothing
 // where there is no /proc.
-export const KILLS_SCRIPT = `count() { while read -r k n; do [ "$k" != oom_kill ] || printf '%s %s\\n' "$n" "$2"; done 2>/dev/null <"$1"; }
-[ ! -r /proc/vmstat ] || count /proc/vmstat all
-{ printf '%s\\n' "$@"; grep -lx claude /proc/[0-9]*/comm 2>/dev/null | while read -r f; do sed -n 's/^0:://p' "\${f%comm}cgroup" 2>/dev/null; done; } |
-  sort -u | while read -r g; do f=/sys/fs/cgroup$g; [ -z "$g" ] || [ ! -r "$f/memory.events" ] || count "$f/memory.events" "$(stat -c %i "$f") $g"; done
+// It starts nothing but stat, and says so when that fails: half a count is none.
+export const KILLS_SCRIPT = `exec 2>/dev/null
+count() { while read -r k n; do [ "$k" != oom_kill ] || printf '%s %s\\n' "$n" "$2"; done <"$1"; }
+group() {
+  f=/sys/fs/cgroup$1
+  [ -n "$1" ] && [ -r "$f/memory.events" ] || return 0
+  i=$(stat -c %i "$f") || { [ ! -e "$f" ] && return 0; exit 1; }
+  count "$f/memory.events" "$i $1"
+}
+[ -r /proc/vmstat ] || exit 0
+count /proc/vmstat all
+for g; do group "$g"; done
+for c in /proc/[0-9]*/comm; do
+  read -r n <"$c" && [ "$n" = claude ] && [ -r "\${c%comm}cgroup" ] || continue
+  while read -r l; do case $l in 0::*) group "\${l#0::}" ;; esac; done <"\${c%comm}cgroup"
+done
 exit 0`
 
 // The groups among them, as the script takes them.
@@ -329,11 +341,13 @@ export function killsOf(printed: string): Kills {
   return Object.fromEntries([...printed.matchAll(/^(\d+) (.+)$/gm)].map(([, n, group]) => [group!, Number(n)]))
 }
 
-// Whether Linux ended a process of a group sessions run in between the two. A
-// group that is gone, or was started again, went with all it held: then the machine's count has to do,
-// as where the system tells of no groups.
-export function hasRunOut(before: Kills, now: Kills): boolean {
-  const all = (now.all ?? 0) > (before.all ?? Infinity)
+// Whether Linux ended a process of a group sessions run in between the two;
+// undefined where one of them was not counted. A group that is gone, or was
+// started again, went with all it held: then the machine's count has to do, as
+// where the system tells of no groups.
+export function hasRunOut(before: Kills | undefined, now: Kills | undefined): boolean | undefined {
+  if (before?.all === undefined || now?.all === undefined) return undefined
+  const all = now.all > before.all
   const groups = Object.keys(before).filter(g => g !== 'all')
   return groups.length === 0 ? all : groups.some(g => (now[g] === undefined ? all : now[g]! > before[g]!))
 }

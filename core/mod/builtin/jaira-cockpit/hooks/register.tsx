@@ -996,13 +996,13 @@ async function wakeForDied($: EngineInterface): Promise<void> {
   // Counted before and not this time: the next look that can says who ended and
   // why. Never counted, as on Windows: said without a reason.
   if (kills === undefined && before?.kills.all !== undefined) return
-  const oom = before !== undefined && kills !== undefined && hasRunOut(before.kills, kills.after)
-  const died = boards.flatMap(b => diedOf(b.lanes, b.list, tabs, before?.labels ?? [], oom))
+  const oom = hasRunOut(before?.kills, kills?.after)
+  const died = boards.flatMap(b => diedOf(b.lanes, b.list, tabs, before?.labels ?? [], oom === true))
   const prefix = `${DIED_PREFIX}${root}:`
   for (const { label, id, lane } of died) {
     // Another session may have seen it in the same minute, and told it.
     if (await isMarked($, `${prefix}${label}`, x => now - ((x as { at?: number } | undefined)?.at ?? -Infinity) < STALLED_MS)) continue
-    await mark($, `${prefix}${label}`, { at: now, id, lane, oom, told: false })
+    await mark($, `${prefix}${label}`, { at: now, id, lane, ...(oom === undefined ? {} : { oom }), told: false })
   }
   // After the marks: a session that ends between the two says it twice, never
   // not at all. A board that could not be read keeps its agents for later.
@@ -1011,7 +1011,7 @@ async function wakeForDied($: EngineInterface): Promise<void> {
   await mark($, aliveKey, { labels: [...alive, ...unread], kills: kills?.before ?? {} } satisfies Alive)
   for (const key of await markedKeys($, prefix)) {
     const label = key.slice(prefix.length)
-    const x = await kept<{ at: number; id: string; lane: string; oom: boolean; told: boolean }>($, key)
+    const x = await kept<{ at: number; id: string; lane: string; oom?: boolean; told: boolean }>($, key)
     // Started again, or too long ago to be news to anybody.
     if (x === undefined || alive.includes(label) || now - x.at > 24 * 60 * 60_000) {
       await unmark($, key)

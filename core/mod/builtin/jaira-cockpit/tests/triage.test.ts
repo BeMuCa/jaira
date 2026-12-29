@@ -471,7 +471,7 @@ describe('stalledOf', () => {
 })
 
 describe('hasRunOut', () => {
-  const cases: [string, string, string, boolean][] = [
+  const cases: [string, string, string, boolean | undefined][] = [
     ['a session was ended', '5 all\n2 1 /a', '6 all\n3 1 /a', true],
     ['a run went over its own limit', '5 all\n2 1 /a', '7 all\n2 1 /a', false],
     ['one of two groups', '5 all\n2 1 /a\n0 2 /b', '6 all\n2 1 /a\n1 2 /b', true],
@@ -481,7 +481,9 @@ describe('hasRunOut', () => {
     ['a restart of the machine', '5 all\n2 1 /a', '0 all\n0 2 /b', false],
     ['a system without groups', '5 all', '6 all', true],
     ['a group nobody knew before', '5 all\n2 1 /a', '6 all\n2 1 /a\n1 2 /b', false],
-    ['nothing told', '', '', false],
+    ['nothing counted', '', '', undefined],
+    ['not counted before', '', '6 all\n3 1 /a', undefined],
+    ['not counted now', '5 all\n2 1 /a', '', undefined],
   ]
   for (const [name, before, now, ranOut] of cases) test(name, () => expect(hasRunOut(killsOf(before), killsOf(now))).toBe(ranOut))
 })
