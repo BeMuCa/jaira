@@ -96,19 +96,21 @@ reads, and reports what it finds to the dispatcher that started it:
   `worked: <lane> on ...`, by which a person compares models
 - the ticket's code lives in a second repository? Add `--commits-from <dir of
   that repository>` to the move, or its commits stay off the ticket
-- **did you change code?** Then commit it and the ticket file together:
-  `git add` the files you changed and `.jaira/tickets/<this ticket>.md` by path
-  — never `-A`, another session may be working in the same worktree — and name
-  the ticket id in the commit subject, `fix(A3K9QP): …`. That handle is what
+- **did you change code?** Then commit it: `git add` the files you changed by
+  path — never `-A`, another session may be working in the same worktree — and
+  name the ticket id in the commit subject, `fix(A3K9QP): …`. That handle is what
   jaira derives the ticket's commit list from; without it the move into the last
-  lane is refused. On a board not shared yet (`.jaira/` out of git until
-  `jaira share`) there is no ticket file to add: `git add` the code alone.
+  lane is refused. The ticket file is not yours to write or stage: it is a copy
+  of the ticket's ref, and jaira's git hook puts it into the commit. `git show
+  --stat` lacks it on a shared board? Run `jaira export <id>`, which stages it,
+  and let your next commit with code take it along. On a board without a remote
+  the file is the ticket itself: `git add` it by path with the code.
 - **did you change no code? Then commit nothing.** A lane that only left a note
   and a lane change has nothing to show a reviewer, and a commit for that alone
   turns the branch history into one entry per lane with the actual work buried
-  in it. Leave the ticket file modified in the worktree; the next commit that
-  carries code takes it along; if no further code commit follows, the commit
-  that files the ticket away with `jaira logbook <id>` carries its final state.
+  in it. What you wrote is on the ticket's ref; the next commit that carries code
+  takes it along; if no further code commit follows, the commit that files the
+  ticket away with `jaira logbook <id>` carries its final state.
 - **the version and the changelog** belong to whoever the board says:
   `jaira roles list --json | jaira json get release`. `teamlead` — the
   board's `.jaira/release` says so — means you touch neither: no version
@@ -227,8 +229,8 @@ git diff --cached -- :/ ':(exclude,top).jaira/tickets'
 `git diff` is the work in progress, `--cached` anything already staged, and
 `git status --short` the new files neither of them shows — read a `??` line's
 file with `cat`. The pathspec is what keeps that readable: the worker beside
-you rewrites the ticket file with every `jaira dod` and every `jaira note`, so
-without it you get hundreds of lines of the ticket's own prose around the few
+you may rewrite the ticket file with every `jaira dod` and every `jaira note` —
+on a board without a remote the file is the ticket — and without it you get hundreds of lines of the ticket's own prose around the few
 lines of code you came to judge. `:/` is the repository root and `,top` anchors
 the exclusion there, so all three commands say the same thing from any
 directory.
@@ -258,9 +260,9 @@ git status --short -- :/ ':(exclude,top).jaira/tickets'
 git diff -- :/ ':(exclude,top).jaira/tickets'
 ```
 
-The pathspec is not decoration either. From your first `jaira dod` onwards the
-ticket file under `.jaira/tickets/` is modified and stays modified for the rest
-of the lane, so a bare `git status --short` is never empty again: every later
+The pathspec is not decoration either. On a board without a remote the ticket
+file under `.jaira/tickets/` is modified from your first `jaira dod` onwards and
+stays so for the rest of the lane, so a bare `git status --short` is never empty again: every later
 item would pause, and what you would put in front of the person is the ticket's
 own diff. Excluding that one directory is what keeps "no code, no pause" true
 after the first item. `:/` is the repository root, so both commands say the same
@@ -291,8 +293,8 @@ Late is the expensive time to disagree with a shape. That is the whole reason
 the mode exists.
 
 The mode does not take the commit away from you. Commit by the ordinary
-rules, at the end of the lane — ticket handle in the subject, ticket file in
-the same commit — and not item by item: until then the lane's work stays in
+rules, at the end of the lane — ticket handle in the subject — and not item by
+item: until then the lane's work stays in
 `worktree_diff`, where the critique beside you reads it. A commit line handed back instead left the ticket's
 commit list empty until the person pasted it, and the move into the last lane
 was refused meanwhile. A lane that changed no code commits nothing, in this

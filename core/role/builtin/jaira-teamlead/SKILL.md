@@ -573,31 +573,38 @@ which owes `hunt-verdict` for it. That reader has no ticket in its head; the lan
 and the review all read the change through one, and miss what came along with
 copied or moved code.
 
-So when a ticket you dispatched arrives in signoff or a human lane, look for its
-closing line before you report it. The line names the commit it hunted, and
-that has to be the head of the ticket's branch now — a line from an earlier
-round does not cover code a later round changed:
+So when a ticket you dispatched arrives in signoff or a human lane, ask before
+you report it, in the ticket's worktree or on its branch:
 
 ```bash
-jaira show <id> | grep -E -- "— bughunt: done at [0-9a-f]{7,} " | tail -n 1   # the hunt's closing note
-git rev-parse <the ticket's branch>                       # the commit that ships
+jaira hunt <id>
 ```
 
-The note's sha covers the commit when it is a prefix of that full sha — two
-clones abbreviate to different lengths, so never compare two short forms.
+`read: nothing` means the change is covered: it was read whole once, after that a
+fresh agent read each correction, and after a blocker the whole change once
+more. Do not ask for another hunt because the commit in the last note is not the
+head: a merge from master moves the head and changes nothing the hunt read.
+`read: fix` is enough on a ticket with `stop-after-fix`. `read: missing` says
+that no code of the ticket is in this checkout: go to its branch — not
+necessarily `feat/<id>`; `jaira-role-signoff` holds the lookup — or, where the
+ticket changed nothing outside `.jaira/`, there is nothing to hunt.
 
-The ticket's branch is the one whose name carries its handle as a segment —
-not necessarily `feat/<id>`; `jaira-role-signoff` holds the lookup, which
-takes the copy every other local and remote copy leads up to. No such branch,
-or copies that diverged with none leading on from the rest: the commit is
-unknown, and so is the hunt's cover.
-
-No such line naming that commit, on a ticket whose diff touches anything
-outside `.jaira/`: the hunt was skipped. Do not report the ticket as ready. Start the hunt yourself —
-`Agent(subagent_type: "claude", prompt: "Read the jaira-role-bughunt skill and
-hunt ticket <id>.")` with the id and nothing else — and tell the human what it
+Any other word: do not report the ticket as ready. `blocker`: its blocker was
+never corrected, give it back. `commit`: work is not committed yet. `first`,
+`fix` or `closing`: a hunt was skipped. Start it yourself —
+`Agent(subagent_type: "claude", prompt: "jaira-role-bughunt for <id>. Read that skill first and nothing before it: it says what to read.")`
+with the id and nothing else — and tell the human what it
 found beside the review: a finding is work to give back, which is their call
 in that lane.
+
+**The limit is yours to decide.** Four readings and still a blocker: `jaira hunt
+<id>` says `limit`, and the worker asks you before it corrects anything more.
+Read the open blockers and choose one: take the cause out or make the change
+smaller, allow this one correction, or keep the blocker as a known limit that
+the person reads at signoff. Write it down as
+`jaira note <id> "decision (teamlead <date>): hunt: ..."` — that note is what lets the
+hunts go on, once — then clear the question and tell the worker. A security hole
+or lost data is never a known limit on your word: that goes to the person.
 
 ## Report to the human
 
@@ -648,10 +655,10 @@ fine to accept. The shape is the one `/jaira-role-signoff <id>...` produces;
 run it, or write the same yourself:
 
 1. one status line, ✅, ❌ or `?` per check — the checks and how to read each are
-   the role's, so the two lists cannot drift: DoD x/y, tests, bug hunt on the
-   branch head, blockers, review verdict, returns from signoff — each bound to
-   the branch's head commit; a CI run for an older commit is `?`, a hunt for
-   one is ❌, never ✅
+   the role's, so the two lists cannot drift: DoD x/y, tests, bug hunt,
+   blockers, review verdict, returns from signoff — for the branch's head
+   commit: a CI run for an older one is `?`, and whether the hunt covers it
+   says `jaira hunt <id>`, never the commit in its note
 2. one table, a row per open note — the note in one plain sentence and one
    mark, in the four words the review lane writes and the cockpit colours
    by: 🔴 blocker (`blocker:` — wrong result, lost data, crash, security),
@@ -876,7 +883,7 @@ open after-done step is refused (exit 3): keep the step or hand it off first.
 The commit after
 `jaira logbook <id>` carries the ticket file it removed from `.jaira/tickets/`
 and the file it wrote under `.jaira/logbook/` — the two paths it prints — and
-only those:
+only those (leave the first out where the branch never carried the file):
 
 ```bash
 git add -A -- .jaira/tickets/<ticket file> .jaira/logbook/<the file it wrote>

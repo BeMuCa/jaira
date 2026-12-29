@@ -125,7 +125,7 @@ func TestAnOlderFetchLosesNothingUnsent(t *testing.T) {
 }
 
 // Another machine changed another field. Both changes are on the remote
-// afterwards and in the file here, also when an older jaira has put the ticket's
+// afterwards and in the state here, also when an older jaira has put the ticket's
 // ref on the other machine's state already: leased on that, the push would go
 // over it.
 func TestChangesToDifferentFieldsAreBroughtTogether(t *testing.T) {
@@ -138,11 +138,11 @@ func TestChangesToDifferentFieldsAreBroughtTogether(t *testing.T) {
 			olderFetch(t, wt)
 		}
 		flushSent(t, wt)
-		f, err := wt.store.Load(id)
+		here, _, err := wt.syncer.Repo.ReadNewest(id)
 		if err != nil {
 			t.Fatal(err)
 		}
-		for where, b := range map[string]string{"remote": onRemote(t, remote, id), "file": string(f.Doc().Bytes())} {
+		for where, b := range map[string]string{"remote": onRemote(t, remote, id), "ref here": string(here)} {
 			if !strings.Contains(b, "ada's context") || !strings.Contains(b, "bob's") {
 				t.Errorf("fetched %v: a change is missing on the %s:\n%s", fetched, where, b)
 			}
