@@ -376,3 +376,46 @@ func TestAGiveBackOnAnotherComputer(t *testing.T) {
 		})
 	}
 }
+
+// Taken over, taken back, and taken over again, while the server hears of it late: what
+// was sent for an earlier worker of it neither ends a later one nor starts a second.
+func TestATicketTakenBackKeepsItsWorker(t *testing.T) {
+	t.Parallel()
+	server, laptop := twoComputers(t, "claude-bg")
+	on := "--on=" + laptop.starter
+	listen := func() { t.Helper(); server.must(t, "worker", "listen", "--once") }
+	is := func(want ...string) {
+		t.Helper()
+		for i, w := range want {
+			if got := server.read("a" + strconv.Itoa(i+1) + "/state"); got != w {
+				t.Fatalf("a%d is %q, want %q", i+1, got, w)
+			}
+		}
+	}
+	laptop.must(t, "worker", "start", laptop.handle, on)
+	listen()
+	server.set(t, "a1/state", "idle")
+	laptop.must(t, "worker", "continue", laptop.handle, "--here")
+	is("idle", "working")
+
+	// The server never heard of it, and takes it back.
+	server.must(t, "worker", "continue", server.handle, "--here")
+	is("stopped", "working", "working")
+	listen()
+	is("stopped", "working", "working")
+	laptop.news(t, "a later one works the ticket here")
+
+	// Over to the laptop once more. An answer sent to the server comes too late.
+	server.set(t, "a2/state", "stopped")
+	laptop.must(t, "worker", "continue", laptop.handle, "--here")
+	is("stopped", "stopped", "working", "working")
+	laptop.must(t, "pull", laptop.handle)
+	laptop.must(t, "set", laptop.handle, "question=red or blue?")
+	laptop.must(t, "worker", "answer", laptop.handle, "red", on)
+	listen()
+	is("stopped", "stopped", "stopped", "working", "")
+	laptop.news(t, "is worked on another computer by now")
+	if got := laptop.must(t, "show", laptop.handle, "--json"); !strings.Contains(got, `"question": "red or blue?"`) {
+		t.Errorf("the question is gone:\n%s", got)
+	}
+}

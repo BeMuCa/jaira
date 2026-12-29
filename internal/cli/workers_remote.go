@@ -158,11 +158,11 @@ func startOn(cmd *cobra.Command, t *ticket.Ticket, on string) error {
 }
 
 // runsOn says whether that computer listed a worker of the ticket last.
-func runsOn(node *remote.Node, p remote.Peer, handle string) bool {
-	all, _ := node.Computers()
+func runsOn(node *remote.Node, p remote.Peer, handle string) (bool, error) {
+	all, err := node.Computers()
 	return slices.ContainsFunc(all, func(c remote.Computer) bool {
 		return c.ID == p.ID && listsCarrier(c, handle)
-	})
+	}), err
 }
 
 // statusOn asks another computer how its workers do, and waits for the answer.
@@ -556,6 +556,62 @@ func (remoteHost) Claim(_ context.Context, id, blob string) (remote.State, error
 	return stateOnRef(id)
 }
 
+func (remoteHost) Claimed(_ context.Context, id string) (claim string, since time.Time) {
+	_ = refs.Repo.Fetch() // what this computer wrote itself is here without it
+	t, _, err := ticketOnRef(id)
+	if err != nil || t == nil {
+		return "", since
+	}
+	peers, err := refs.Remote().Peers()
+	if on, at := workerOn(t); err == nil && on == peers[0].ID {
+		return remote.ClaimID(t), at
+	}
+	return "", since
+}
+
+// ownClaim writes this computer onto the ticket unless it names another one of the
+// user's: what a worker started here needs, whatever asks for it.
+func ownClaim(id string) error {
+	for try := 1; ; try++ {
+		flushRefs()
+		if err := refs.Repo.Fetch(); err != nil {
+			return err
+		}
+		if err := namesNoOther(id); err != nil {
+			return err
+		}
+		_, blob, err := ticketOnRef(id)
+		if err != nil || blob == "" {
+			return err
+		}
+		peers, err := refs.Remote().Peers()
+		if err != nil {
+			return err
+		}
+		// Lost to a note as well as to a claim: which of the two, the next look says.
+		if err := claimWorker(id, blob, peers[0]); !errors.Is(err, remote.ErrLost) || try == 3 {
+			return errors.Join(err, bringUp(id))
+		}
+	}
+}
+
+// namesNoOther refuses a ticket that names another computer of the user's, by what the
+// last fetch brought.
+func namesNoOther(id string) error {
+	t, _, err := ticketOnRef(id)
+	if err != nil || t == nil {
+		return err
+	}
+	_, peers, err := myComputers()
+	on, _ := workerOn(t)
+	for _, p := range peers {
+		if p.ID == on && !p.Here {
+			return fmt.Errorf("%s is worked on another computer by now, %s", ticket.Handle(id), p.Called())
+		}
+	}
+	return err
+}
+
 func (remoteHost) Lost(_ context.Context, id string) bool {
 	if refs.Repo.Fetch() != nil {
 		return false
@@ -785,6 +841,12 @@ func (remoteHost) Answer(ctx context.Context, id, question, text string) error {
 	if _, err := os.Stat(rec.Worktree); err != nil {
 		return errors.New("the worktree of its worker is gone, so the answer was not noted: start the ticket again")
 	}
+	if err := refs.Repo.Fetch(); err != nil {
+		return fmt.Errorf("the answer was not noted: %w", err)
+	}
+	if err := namesNoOther(id); err != nil {
+		return fmt.Errorf("the answer was not noted: %w", err)
+	}
 	handle := ticket.Handle(id)
 	return withScripts(func(dir worker.Scripts) error {
 		state, _, err := dir.Look(ctx, rec)
@@ -819,6 +881,12 @@ func (remoteHost) Answer(ctx context.Context, id, question, text string) error {
 				return fmt.Errorf("the answer is on the ticket, but its worker could not be told: %w", err)
 			}
 			return nil
+		}
+		if err := ownClaim(id); err != nil {
+			return fmt.Errorf("the answer is on the ticket, but no worker was started to read it: %w", err)
+		}
+		if err := inWorktree(ctx, rec, "pull", id); err != nil {
+			return fmt.Errorf("the answer is on the ticket, but no worker was started to read it: %w", err)
 		}
 		if tab != "" {
 			if err := dir.Stop(ctx, rec, tab); err != nil {

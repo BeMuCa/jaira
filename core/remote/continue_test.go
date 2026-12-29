@@ -224,3 +224,41 @@ func TestStandID(t *testing.T) {
 		}
 	}
 }
+
+// A take-over sends its stop by itself. The computer it is for may have the ticket back
+// by the time it hears of it, with a worker that stop was never about.
+func TestAStopEndsOnlyTheWorkerItIsFor(t *testing.T) {
+	const old, later = "00000000000000c1", "00000000000000c2"
+	for name, c := range map[string]struct {
+		stop, now string
+		claimed   time.Duration // after the stop was sent
+		want      Kind
+	}{
+		"that worker":                   {old, old, -time.Hour, Stopped},
+		"a later one":                   {old, later, time.Minute, Refused},
+		"named by nobody":               {old, "", 0, Stopped},
+		"without a claim, that one":     {"", old, -time.Minute, Stopped},
+		"without a claim, a later":      {"", later, time.Minute, Refused},
+		"without a claim, by nobody":    {"", "", 0, Stopped},
+		"that worker, by a wrong clock": {old, old, time.Hour, Stopped},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := newRig(t)
+			r.host.claim, r.host.since = c.now, r.now.Add(c.claimed)
+			r.send(r.laptop, Command{Op: Stop, Ticket: one, Claim: c.stop})
+			r.tick()
+			got := r.told(c.want)
+			if c.want == Refused {
+				r.ran()
+				if !strings.Contains(got[0].Text, "a later one") {
+					t.Errorf("told %q", got[0].Text)
+				}
+				return
+			}
+			r.ran("stop " + one)
+		})
+	}
+	if (Command{Op: Stop, Ticket: one, Claim: "$(id)"}).Check() == nil || (Command{Op: Status, Claim: old}).Check() == nil {
+		t.Error("a claim that is none was let through")
+	}
+}

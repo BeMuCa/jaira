@@ -71,6 +71,9 @@ server, so who may send one, and what it may say, is the whole question.
    runs at the sender's, keeps `--on` from being sent.
 13. **Taking over** (`continue --here`) writes the ticket's `worker-on` first and then sends a stop. A
    stop counts however late it comes when the ticket names another computer by then.
+   A stop names the claim it is for (a hash of `worker-on`), so a computer that has the ticket back by
+   then keeps its later worker. An answer is refused by a computer the ticket does not name any more,
+   and one that starts a worker claims the ticket first, as every other start does.
 
 ## Known limits
 

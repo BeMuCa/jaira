@@ -70,6 +70,8 @@ type Command struct {
 	// Stand is the StandID a Continue is for. Not the blob: a note written after the
 	// ticket was given back changes nothing about who has to work it.
 	Stand string `json:"stand,omitempty"`
+	// Claim is the ClaimID a Stop is for, "" where the ticket named no computer.
+	Claim string `json:"claim,omitempty"`
 	// Question is the QuestionID an Answer is for, and Text the answer.
 	Question string `json:"question,omitempty"`
 	Text     string `json:"text,omitempty"`
@@ -104,6 +106,10 @@ func (c Command) Check() error {
 			return fmt.Errorf("an answer has at most %d characters", MaxText)
 		}
 	case Stop:
+		only.Claim = c.Claim
+		if c.Claim != "" && !stand.MatchString(c.Claim) {
+			return errors.New("it does not say which worker it is for")
+		}
 	case Status:
 		only.Ticket = ""
 	default:
@@ -124,6 +130,16 @@ func QuestionID(question string) string { return shortID(strings.TrimSpace(quest
 func shortID(s string) string {
 	sum := sha256.Sum256([]byte(s))
 	return hex.EncodeToString(sum[:8])
+}
+
+// ClaimID names the claim of a computer on a ticket: which one works it since when. ""
+// for none.
+func ClaimID(t *ticket.Ticket) string {
+	on, _, _ := t.Doc().Scalar(ticket.FieldWorkerOn)
+	if on == "" {
+		return ""
+	}
+	return shortID(on)
 }
 
 // StandID names where a ticket stands: its lane, its round, and which computer it is

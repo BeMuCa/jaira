@@ -107,6 +107,8 @@ type host struct {
 	claimed map[string]State // by ticket, as Claim left it; else blob and stand
 	lost    bool             // the ticket is written between State and Claim
 	moved   bool             // Lost
+	claim   string           // Claimed
+	since   time.Time
 	full    bool
 	status  string
 	fail    error
@@ -140,6 +142,9 @@ func (h *host) Claim(ctx context.Context, id, blob string) (State, error) {
 	return h.State(ctx, id)
 }
 func (h *host) Lost(context.Context, string) bool { return h.moved }
+func (h *host) Claimed(context.Context, string) (string, time.Time) {
+	return h.claim, h.since
+}
 func (h *host) Continue(_ context.Context, id, tip string) (string, error) {
 	if h.full {
 		return "", fmt.Errorf("%w: 1 of 1 workers", ErrFull)

@@ -49,6 +49,9 @@ type Host interface {
 	// Lost says whether the ticket was claimed by another computer after its worker here
 	// was started.
 	Lost(ctx context.Context, id string) bool
+	// Claimed is the ClaimID of the ticket and since when, "" where it does not name
+	// this computer.
+	Claimed(ctx context.Context, id string) (claim string, since time.Time)
 	// Start starts the ticket's worker at that tip. An error wrapping ErrFull means
 	// there is no room and nothing was made.
 	Start(ctx context.Context, id, tip string) (where string, err error)
@@ -57,7 +60,8 @@ type Host interface {
 	Continue(ctx context.Context, id, tip string) (how string, err error)
 	// Stop ends every agent of the ticket. ErrNoWorker means there was none.
 	Stop(ctx context.Context, id string) error
-	// Answer hands an answer to the worker that asked the question with this ID.
+	// Answer hands an answer to the worker that asked the question with this ID, while
+	// the ticket names no other computer.
 	Answer(ctx context.Context, id, question, text string) error
 	// Status is a line about all workers.
 	Status(ctx context.Context) (string, error)
@@ -390,6 +394,17 @@ func (l *Listener) stale(j job) string {
 	return ""
 }
 
+// replaced says that a stop is for an earlier worker than the one the ticket has here
+// now, "" for no: a take-over sends its stop by itself, and this computer may have taken
+// the ticket back before it heard of it.
+func (l *Listener) replaced(ctx context.Context, j job) string {
+	claim, since := l.Host.Claimed(ctx, j.Cmd.Ticket)
+	if claim == "" || claim == j.Cmd.Claim || j.Cmd.Claim == "" && !since.After(j.At) {
+		return ""
+	}
+	return "the worker it was for is gone, and a later one works the ticket here. Send it again to stop that one"
+}
+
 // work goes through the queue once, in order. Starts that find no room stay in it.
 func (l *Listener) work(ctx context.Context) error {
 	if err := l.look(); err != nil {
@@ -532,7 +547,14 @@ func (l *Listener) do(ctx context.Context, j job) error {
 		}
 		// However late it comes, it keeps the start before it from starting. A worker that
 		// runs may be a later one - unless the ticket went to another computer since.
-		if why := l.stale(j); why != "" && !l.Host.Lost(ctx, id) {
+		why := l.stale(j)
+		if why != "" && l.Host.Lost(ctx, id) {
+			why = ""
+		}
+		if why == "" {
+			why = l.replaced(ctx, j)
+		}
+		if why != "" {
 			if waited {
 				why = "its start was taken out of the queue; for a worker that runs, " + why
 			}

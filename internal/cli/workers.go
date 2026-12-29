@@ -364,7 +364,15 @@ start that waits there out of the queue.`,
 				if err != nil {
 					return err
 				}
-				_, err = sendCommand(cmd, on, remote.Command{Op: remote.Stop, Ticket: t.ID})
+				stop := remote.Command{Op: remote.Stop, Ticket: t.ID}
+				if refs.Usable() == nil && refs.Repo.Fetch() == nil { // the worker there now, not one of an hour ago
+					if t, _, err := ticketOnRef(t.ID); err != nil {
+						return err
+					} else if t != nil {
+						stop.Claim = remote.ClaimID(t)
+					}
+				}
+				_, err = sendCommand(cmd, on, stop)
 				return err
 			}
 			return withScripts(func(dir worker.Scripts) error {

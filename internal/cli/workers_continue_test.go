@@ -175,3 +175,26 @@ func TestAStartElsewhereNeedsAHome(t *testing.T) {
 		}
 	}
 }
+
+// Which computers there are cannot be read: that is not the same as none.
+func TestADamagedPeerFileRefusesAStart(t *testing.T) {
+	laptop, _, _, onServer := twoOfOnePerson(t)
+	id := workedOn(t, laptop, onServer)
+	var broken int
+	err := filepath.WalkDir(os.Getenv("JAIRA_HOME"), func(path string, d os.DirEntry, err error) error {
+		if err == nil && d.Name() == "remote-names.json" || err == nil && d.Name() == "known-keys.json" {
+			broken++
+			return os.WriteFile(path, []byte("{"), 0o600)
+		}
+		return err
+	})
+	if err != nil || broken == 0 {
+		t.Fatalf("broke %d files: %v", broken, err)
+	}
+	if _, err := runAndSend(t, laptop, "worker", "claim", id); err == nil {
+		t.Error("a ticket worked elsewhere was claimed")
+	}
+	if out, err := runAndSend(t, laptop, "worker", "continue", id, "--here"); err == nil {
+		t.Errorf("continue --here went on\n%s", out)
+	}
+}

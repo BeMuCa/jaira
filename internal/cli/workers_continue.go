@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net"
 	"os"
 	"os/exec"
@@ -78,20 +79,25 @@ func workerOn(t *ticket.Ticket) (id string, since time.Time) {
 }
 
 // myComputers are this user's computers, this one first; nil where there is no other
-// one, or none can be asked.
-func myComputers() (*remote.Node, []remote.Peer) {
+// one, or this one has no key to talk to it.
+func myComputers() (*remote.Node, []remote.Peer, error) {
 	if refs.Usable() != nil {
-		return nil, nil
+		return nil, nil, nil
 	}
 	node := refs.Remote()
 	if node == nil {
-		return nil, nil
+		return nil, nil, nil
 	}
 	peers, err := node.Peers()
-	if err != nil || len(peers) < 2 {
-		return nil, nil
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return nil, nil, nil
+	case err != nil:
+		return nil, nil, fmt.Errorf("which computers of yours there are cannot be told: %w", err)
+	case len(peers) < 2:
+		return nil, nil, nil
 	}
-	return node, peers
+	return node, peers, nil
 }
 
 // claimWorker writes onto the ticket that this computer works it from now on. With a
@@ -144,9 +150,9 @@ func workedElsewhere(node *remote.Node, peers []remote.Peer, id string) (*remote
 // claimForStart refuses a start here of a ticket that another computer works, and else
 // writes down that this one does. Without the remote it goes on with what is known.
 func claimForStart(id string) error {
-	node, peers := myComputers()
+	node, peers, err := myComputers()
 	if node == nil {
-		return nil
+		return err
 	}
 	handle := ticket.Handle(id)
 	flushRefs()
@@ -184,12 +190,18 @@ func noSecond(ctx context.Context, id string, to remote.Peer) error {
 	if running {
 		return fail(ExitValidation, "already_running", "%s has a worker on this computer: 'jaira worker stop %s' first", handle, handle)
 	}
-	node, peers := myComputers()
-	p, err := workedElsewhere(node, peers, id)
+	node, peers, err := myComputers()
 	if err != nil {
 		return err
 	}
-	if p != nil && p.ID != to.ID && runsOn(node, *p, handle) {
+	p, err := workedElsewhere(node, peers, id)
+	if err != nil || p == nil || p.ID == to.ID {
+		return err
+	}
+	switch runs, err := runsOn(node, *p, handle); {
+	case err != nil:
+		return err
+	case runs:
 		return fail(ExitValidation, "runs_elsewhere", "%s has a worker on %s: 'jaira worker stop %s --on %s' first", handle, p.Called(), handle, p.Called())
 	}
 	return nil
@@ -231,7 +243,10 @@ type continueOpts struct {
 func continueWorker(ctx context.Context, id string, o continueOpts, say io.Writer) (continued, error) {
 	out := continued{Ticket: ticket.Handle(id)}
 	flushRefs() // the other computer reads the ticket off the remote
-	node, peers := myComputers()
+	node, peers, err := myComputers()
+	if err != nil {
+		return out, err
+	}
 	var to, before *remote.Peer // before: the one it leaves, with --on
 	switch {
 	case o.on != "":
@@ -261,8 +276,8 @@ func continueWorker(ctx context.Context, id string, o continueOpts, say io.Write
 		if err != nil {
 			return out, err
 		}
-		if running {
-			break
+		if running && namesNoOther(id) == nil {
+			break // one that lost the ticket and has not heard of it yet does not count
 		}
 		if to, err = workedElsewhere(node, peers, id); err != nil {
 			return out, err
@@ -271,10 +286,17 @@ func continueWorker(ctx context.Context, id string, o continueOpts, say io.Write
 	if err := withAnAgent(id); err != nil {
 		return out, err
 	}
+	// What a computer that loses the ticket is told to stop, and no later worker.
+	claim := ""
+	if t, _, err := ticketOnRef(id); err != nil {
+		return out, err
+	} else if t != nil {
+		claim = remote.ClaimID(t)
+	}
 	if to != nil && !o.here {
 		out, err := askToContinue(ctx, node, *to, id, out, say)
 		if err == nil && out.Went == "there" && before != nil && before.ID != to.ID {
-			stopThere(node, *before, id, say) // it told of none, and may be silent since
+			stopThere(node, *before, id, claim, say) // it told of none, and may be silent since
 		}
 		return out, err
 	}
@@ -299,18 +321,17 @@ func continueWorker(ctx context.Context, id string, o continueOpts, say io.Write
 			}
 		}
 		if to != nil {
-			stopThere(node, *to, id, say)
+			stopThere(node, *to, id, claim, say)
 		}
 	}
-	var err error
 	out.Went, out.Text, err = continueHere(ctx, id, nil, o.parent, say)
 	return out, err
 }
 
 // stopThere tells a computer that lost the ticket to stop its worker. That one, and a
 // continue that waits there, go as soon as it hears of it.
-func stopThere(node *remote.Node, p remote.Peer, id string, say io.Writer) {
-	if _, err := node.Send(p, remote.Command{Op: remote.Stop, Ticket: id}); err != nil {
+func stopThere(node *remote.Node, p remote.Peer, id, claim string, say io.Writer) {
+	if _, err := node.Send(p, remote.Command{Op: remote.Stop, Ticket: id, Claim: claim}); err != nil {
 		fmt.Fprintf(say, "jaira: %s could not be told to stop its worker of %s: %v\n", p.Called(), ticket.Handle(id), err)
 	}
 }
@@ -731,14 +752,17 @@ func continueAfterMove(ctx context.Context, id string, byPerson bool, stderr io.
 		}
 		known = true
 	}
+	got := continued{Ticket: handle}
 	if !known {
-		node, peers := myComputers()
-		p, err := workedElsewhere(node, peers, id)
-		if err != nil || p == nil {
+		node, peers, cannot := myComputers()
+		p, cannotTell := workedElsewhere(node, peers, id)
+		if err = errors.Join(cannot, cannotTell); err == nil && p == nil {
 			return nil
 		}
 	}
-	got, err := continueWorker(ctx, id, continueOpts{}, stderr)
+	if err == nil {
+		got, err = continueWorker(ctx, id, continueOpts{}, stderr)
+	}
 	if err == nil {
 		err = got.silentErr()
 	}
