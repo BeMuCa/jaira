@@ -128,7 +128,8 @@ func Run(cmd *exec.Cmd, self []string, slot *Slot) (int, error) {
 			if slot.OOM = within.ended(); slot.OOM == OverLimit {
 				took.MemMB = slot.stoppedAt()
 			}
-			slot.learn(took, clean && by == 0) // a stopped command may still exit 0
+			slot.Stopped = by != 0
+			slot.learn(took, clean && !slot.Stopped) // a stopped command may still exit 0
 		}()
 	}
 
@@ -164,9 +165,9 @@ func Run(cmd *exec.Cmd, self []string, slot *Slot) (int, error) {
 		case err := <-done:
 			if stopped != nil {
 				<-stopped
-			} else if atTerminal {
+			} else {
 				// The command may be gone before the signal that ended
-				// it arrives here.
+				// it arrives here, or both came at once.
 				select {
 				case sig := <-sigs:
 					by = sig.(syscall.Signal)

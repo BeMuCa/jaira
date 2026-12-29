@@ -40,6 +40,11 @@ has waited for much longer than its kind takes, stop it if it is one of these; a
 heavy one stays. One that ends with 137 and "went over its limit" took too much
 memory: report that, it is no failing test.
 
+`already green: ... on commit <commit>` instead of a run is a result: the same
+command passed on this commit. Report that line as the proof; `--again` only
+when you doubt it. Only commands `.jaira/tests-once` lists are kept, and only
+from a committed tree.
+
 A container runs outside the queue, whatever started it, so it needs a limit of
 its own: `docker run --memory 2g --oom-score-adj 900 ...`, or `mem_limit` and
 `oom_score_adj` in a compose file. Without them Linux ended the sessions on
