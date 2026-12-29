@@ -1353,12 +1353,15 @@ func (s *Store) OldStateDir() string {
 // Falls back to the per-tree directory when git cannot answer — a board outside
 // a repository has one working tree anyway, so there the two are the same
 // directory.
-func (s *Store) RepoStateDir() string {
+func (s *Store) RepoStateDir() string { return s.RepoStateDirIn(s.CommonGitDir()) }
+
+// RepoStateDirIn is RepoStateDir for a caller that has asked git for the
+// CommonGitDir already.
+func (s *Store) RepoStateDirIn(common string) string {
 	home, ok := s.stateHome()
 	if !ok {
 		return home
 	}
-	common := s.CommonGitDir()
 	if common == "" {
 		return s.stateDir()
 	}

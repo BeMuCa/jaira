@@ -309,6 +309,9 @@ no pull request then either, and --land leaves such a ticket to the person at a
 terminal (reason accepted_away). --json says by_mandate.`,
 		Args: exactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			// An installed land.sh reads both streams from the first '{' on: with
+			// the not_fetched line there it offers a merge the gate refused.
+			saidNotFetched = true
 			s, err := openStore()
 			if err != nil {
 				return err

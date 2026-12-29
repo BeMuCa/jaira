@@ -661,8 +661,11 @@ function sameRound(t: Ticket): boolean {
 // anything else it prints; that line is no part of an answer or an error.
 const OLDER_BUILD = /^jaira: this board was set up by an older version.*$\n?/gm
 
+// So does one in a clone that never fetched its tickets, under --json as JSON.
+const NOT_FETCHED = /^(?:jaira: warning: tickets may be missing here:|\{(?=.*"warning":"not_fetched")).*$\n?/gm
+
 export function withoutWarnings(text: string): string {
-  return text.replace(OLDER_BUILD, '').trim()
+  return text.replace(OLDER_BUILD, '').replace(NOT_FETCHED, '').trim()
 }
 
 // What stops a move besides the person's own exit, read off the error

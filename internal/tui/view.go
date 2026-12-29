@@ -1250,9 +1250,11 @@ func (m *Model) statusBar() string {
 			lines[i] = styMeta.Render(l)
 		}
 	}
-	if m.refused != "" {
+	for _, warn := range []string{m.refused, m.notFetchedLine()} {
 		// A line of its own: it stays until it is dealt with.
-		lines = append([]string{truncate(styWarn.Render("⚠ "+m.refused), m.width)}, lines...)
+		if warn != "" {
+			lines = append([]string{truncate(styWarn.Render("⚠ "+warn), m.width)}, lines...)
+		}
 	}
 	return strings.Join(append(news, lines...), "\n")
 }

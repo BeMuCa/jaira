@@ -211,6 +211,7 @@ f9c52dbe3205accd2ea96b6411767230df279247f58ffc44bf7a0aebeddfd775  core/mod/built
 1f600091ded60cf2f498cf945a645bf517d9a2069f567d0d28f5ca7a5a22d08c  core/mod/builtin/jaira-cockpit/hooks/board.ts
 2161105b7b359038b0eb3053f690eab3d449be219bf61538bef7d2a6e17aa40e  core/mod/builtin/jaira-cockpit/hooks/board.ts
 2204d0b764b951621fa2fccbfd24d5b6d21213c44671255fd951a35dbf75d598  core/mod/builtin/jaira-cockpit/hooks/board.ts
+256f1539eaf8f42ee294d090a4949de9e4853284de734718f3a1d44b90106c28  core/mod/builtin/jaira-cockpit/hooks/board.ts
 29f162e5b60ad6b251103f0509c2e1776bc991ed3b0103728feb95e7e8d40b45  core/mod/builtin/jaira-cockpit/hooks/board.ts
 2c3f9da768cf1268bc96d1e94c6c777f4302c3e43f6e268cf488c47e04e4b04a  core/mod/builtin/jaira-cockpit/hooks/board.ts
 2cec4f4322cda6019cfc123f29ffc3d06b7ab8ae0b8b85031a2529a9bf0e6e9b  core/mod/builtin/jaira-cockpit/hooks/board.ts
@@ -2000,6 +2001,7 @@ ff716823f61e436a93dc4ea19cb2e61efa5655c23612082eb1292028756359ef  core/role/buil
 c2d4de1a86f83574e58fde2e4f7f84cc334fda3e4f453664c69e12ce259abd33  core/role/builtin/jaira-teamlead/scripts/land.sh
 cceace92864839c19bd4646c772cf743928369fa308dfe475a96c0813ca910fb  core/role/builtin/jaira-teamlead/scripts/land.sh
 d590146c92f50ac2dd6183e178140540a147f2de6e10cc7c7b527d3845c2b77a  core/role/builtin/jaira-teamlead/scripts/land.sh
+fcb8e8ea307cde75269634ee7ce4797044d78581c578e8366a35b0f62462a4c8  core/role/builtin/jaira-teamlead/scripts/land.sh
 05375c75a648561f12b4f0fce296562bd6bff0e7bb3f4fe6ebc9be65c94e83ec  core/role/builtin/jaira-worker/SKILL.md
 075340ef48a95e2d9ef2c2db12c8c2481f455799982ba6f20d8ced6b154c93b2  core/role/builtin/jaira-worker/SKILL.md
 079cdcbef2656d30dafea01295d52a109eb68cd54c87945cb128f3f27a7ba998  core/role/builtin/jaira-worker/SKILL.md
