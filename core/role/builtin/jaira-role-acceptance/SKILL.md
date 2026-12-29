@@ -85,7 +85,13 @@ reaches you — the review sent that ticket back.
 A ticket whose change no bug hunt covers is not ready for a person. In its
 worktree, `jaira hunt <id>` has to say `read: nothing`, or `read: fix` on a
 ticket with `stop-after-fix`. Anything else: leave the ticket off the page and
-report what is due. A ticket that changed nothing outside `.jaira/` needs none.
+report what is due. A ticket that changed nothing outside `.jaira/` needs none,
+nor does one whose `not_checked` names the bug hunt.
+
+A ticket whose `short_path` is not empty went through fewer checks. Say so
+where the person reads first, in the `setup` of its block: `<id> is on the
+short path (bugfix): not checked: <not_checked>. Reason: <short_path_why>`. The
+missing bug hunt is no fault there.
 
 A ticket without a `review-check` cannot be accepted by hand. Do not invent one
 from the diff — report it as "needs review-check" and leave it off the page.

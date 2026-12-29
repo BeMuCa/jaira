@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/url"
+	"slices"
 	"strconv"
 )
 
@@ -23,7 +24,9 @@ type glMR struct {
 	SourceProjectID int    `json:"source_project_id"`
 	SHA             string `json:"sha"`
 	HeadPipeline    *struct {
-		Status string `json:"status"`
+		Status  string `json:"status"`
+		SHA     string `json:"sha"`
+		Project int    `json:"project_id"`
 	} `json:"head_pipeline"`
 	Assignees []glUser `json:"assignees"`
 }
@@ -101,6 +104,22 @@ func readGitLab(call func(...string) ([]byte, error), origin string, q Query) (*
 		if q.Number == 0 {
 			if err := get(mr, &m); err != nil {
 				return nil, err
+			}
+		}
+		// After a push GitLab goes on naming the older commit's pipeline until
+		// the new one is created, which with [skip ci] is never. A pipeline for
+		// the merged result has a merge commit of its own, with the head among
+		// its parents. Any other commit's result says nothing about the head.
+		if p := m.HeadPipeline; p != nil && p.SHA != "" && p.SHA != m.SHA {
+			from := project
+			if p.Project != 0 {
+				from = "projects/" + strconv.Itoa(p.Project)
+			}
+			var c struct {
+				Parents []string `json:"parent_ids"`
+			}
+			if err := get(from+"/repository/commits/"+p.SHA, &c); err != nil || !slices.Contains(c.Parents, m.SHA) {
+				p.Status = "" // pending, see gitlabCI
 			}
 		}
 		discussions, err := pages[glDiscussion](call, mr+"/discussions?per_page=100")

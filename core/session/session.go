@@ -9,6 +9,7 @@ package session
 import (
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
@@ -42,16 +43,18 @@ func Path(s *ticket.Store, id string) string {
 
 // Load reads every session file for this working tree.
 func Load(s *ticket.Store) ([]Session, error) {
-	matches, err := filepath.Glob(filepath.Join(s.SessionsDir(), "*.json"))
+	dir := s.SessionsDir()
+	// The folder is no part of the pattern: a [ in its name would match nothing.
+	names, err := fs.Glob(os.DirFS(dir), "*.json")
 	if err != nil {
 		return nil, err
 	}
 	var out []Session
-	for _, m := range matches {
-		if filepath.Base(m) == "task-map.json" {
+	for _, name := range names {
+		if name == "task-map.json" {
 			continue
 		}
-		b, err := os.ReadFile(m)
+		b, err := os.ReadFile(filepath.Join(dir, name))
 		if err != nil {
 			continue
 		}
@@ -60,7 +63,7 @@ func Load(s *ticket.Store) ([]Session, error) {
 			continue
 		}
 		if sess.ID == "" {
-			sess.ID = filepath.Base(m)
+			sess.ID = name
 		}
 		out = append(out, sess)
 	}

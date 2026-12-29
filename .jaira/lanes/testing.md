@@ -8,6 +8,7 @@ agentic: true
 model-tier: cheap
 rejects-to: in-progress
 max-rounds: 3
+bugfix-skips: hunt-verdict
 input-requires: [goal, definition-of-done, outcome-what, outcome-resolves, diff]
 output-produces: [test-verdict, hunt-verdict]
 creator: BeMuCa
@@ -74,6 +75,14 @@ parsing command output): there it is read, opt-out or not, because a
 small fix in either is where a new defect hides. The closing hunt is never
 skipped.
 
+**The short path has no hunt at all.** `short_path: bugfix` in the payload, and
+`hunt-verdict` missing from its `produces`: start no hunt and write no
+`hunt-verdict`. In its place check `red-test`: the test it names exists and
+covers the fault the goal names, and it fails without the change. Try that in
+a copy, never in this worktree: `git worktree add --detach <new folder> HEAD`,
+bring the test over, take the fix out there, run the test, remove the folder.
+A test that stays green without the fix is a finding.
+
 It changes nothing and moves nothing; it leaves one `bughunt:` note per
 verified finding and a closing `bughunt: done at <commit>` line. Do not wait for
 it: run your own passes now, yourself. Where your harness cannot start a background agent, run the hunt yourself
@@ -89,6 +98,11 @@ Then your three passes, in this order:
    below). `tests: affected` — only the tests that cover what this ticket
    changes and the commands `tests_rule` names, in every round; a definition-of-done item that asks for the
    whole suite then stays open, named in `test-verdict`, and is no finding.
+   `tests: ci` — the same tests as `affected`, each package under the time
+   limit `tests_rule` names: stop one that takes longer and name it in
+   `test-verdict`; it is the CI's, no failure. Never start the whole suite and
+   never wait for it. An item that asks for it is ticked, and holds nothing up:
+   `jaira dod <handle> <n> --done --proof "whole suite: runs in CI"`.
    Red here ends the pass — record the failing output verbatim, never a
    summary of it.
 2. **The demand.** Take the definition of done item by item and verify each one
@@ -189,7 +203,8 @@ alone never starts a round.
   `git diff --name-only <commit>` touches and the new files
   `git ls-files --others --exclude-standard` lists (a diff does not show a
   file nobody added yet), and passes 2 and 3 cover only those, so the loop ends; the whole suite ran in the first
-  round (under `tests: affected` it runs before the last ticket is accepted) and runs
+  round (under `tests: affected` it runs before the last ticket is accepted, under
+  `tests: ci` in CI alone) and runs
   again in CI. When that commit is not an ancestor of `HEAD`
   (`git merge-base --is-ancestor <commit> HEAD` exits non-zero — the branch
   was rebased; the old commit may still exist, but a diff against it lists

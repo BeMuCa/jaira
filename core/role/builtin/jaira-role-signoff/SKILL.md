@@ -122,7 +122,10 @@ work, so a reading `jaira hunt` still names as due was not done, and that is ❌
   `.jaira/` changed between that commit and the head — of the stack's top
   branch, where `$head` is an ancestor of it. An open DoD item that asks for the whole
   suite is named as waiting for that run, not as missing work. For the last
-  ticket of a branch or stack, never recommend accept before the run is green
+  ticket of a branch or stack, never recommend accept before the run is green.
+  Under `tests: ci` this check reads `whole suite: runs in CI` as long as no run
+  for the head has ended: it is neither `?` nor a reason to wait, because the merge
+  waits for it. A red run for the head is ❌ all the same, a green one ✅
 - **bug hunt on HEAD** — ask `jaira hunt <id>` in the ticket's worktree or on
   its branch, and never compare the commit in a hunt's note with `$head`: a merge
   from master moves the head and changes nothing the hunt read. `read: nothing`
@@ -143,6 +146,11 @@ work, so a reading `jaira hunt` still names as due was not done, and that is ❌
   from the commits the current checkout can reach, so run it in the
   ticket's worktree or on its branch; from `master` before the merge it
   finds none, and the check rightly stays `?`
+  A ticket on the short path has none either: where `not_checked` in `jaira
+  show <id> --json` names the bug hunt, the check is `–`, not ❌
+- **short path** — only when `short_path` in that JSON is not empty: `bugfix,
+  not checked: <not_checked>`, and `short_path_why` as the reason. The person
+  accepts with fewer checks behind the work and has to read that here
 - **blocker** — none, or how many 🔴 the table below holds
 - **review** — `.review.verdict`
 - **returns from signoff** — how many are noted (see return rule 2)
@@ -209,7 +217,7 @@ line comes first: the table only sorts notes, and a red check is no note.
 0. **A ❌ on the status line → give back, whatever the table says.** Tests
    failed at the head: give back with the failing run's link. `jaira
    hunt` names a reading that is due: give back so it runs — the change is not
-   done without it. A `?` is not a ❌, but it is not a ✅ either: never
+   done without it, except on the short path, where the hunt reads `–`. A `?` is not a ❌, but it is not a ✅ either: never
    recommend accept over it without saying which check is unknown and what
    settles it (push and wait for CI, run the hunt), and put that in the
    recommendation's reason.

@@ -1,7 +1,7 @@
 ---
 id: 01MAY9HGH2NHQPDDJY8PESGK5H
 title: "Der Bughunt laeuft nicht leer: nach der ersten Runde nur noch die Korrektur pruefen"
-status: in-progress
+status: critique
 ready: true
 creator: alex
 assignee: alex
@@ -20,7 +20,7 @@ related:
   - 01MAY8X26VZYCYV52FXF52P4MZ
 commits: []
 created-at: 2026-12-28T12:20:57Z
-updated-at: 2026-12-28T23:57:26Z
+updated-at: 2026-12-29T00:22:53Z
 updated-by: Sascha
 claimed-by: NVV6MG-2594155
 claimed-at: 2026-12-28T21:59:34Z
@@ -204,3 +204,6 @@ Nebenbei: um 23:25 hat jemand anders .jaira/lanes/brainstorm, critique, optimize
 - **2026-12-28 23:56 · Sascha** — decision (teamlead 2026-12-28): one correction allowed for jaira-teamlead SKILL.md:572, because DoD 2 names that role; then one check of the changed lines, no further hunt, then review.
 - **2026-12-28 23:57 · Sascha** — parent session: uds:/run/user/1001/cc-socks/2189739.sock (neue Adresse)
 - **2026-12-28 23:57 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-28 23:57 · Sascha** — decision (teamlead 2026-12-28): hunt: one correction allowed for jaira-teamlead SKILL.md:572, and the check of that fix together with the lines resolved in the merge of 0.8.6
+- **2026-12-28 23:58 · Sascha** — Merge von master (0.8.6): Konflikte in git.go, hunt.go, tickets.go, testing-Lane, signoff- und Abnahme-Rolle geloest, beide Seiten behalten; der kurze Weg (not_checked nennt die Jagd) bleibt ohne Jagd. waiting: Tests vor dem Merge-Commit since 23:58
+- **2026-12-29 00:22 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)

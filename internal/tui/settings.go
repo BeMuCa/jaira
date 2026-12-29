@@ -115,7 +115,7 @@ var settingsEntries = []settingsEntry{
 	},
 	{
 		name:   "Tests in the lanes",
-		desc:   "all: the whole suite in the first round of testing; affected: only the tests of what a ticket changes, the quick checks .jaira/tests-always names, and the whole suite once before the last ticket is accepted. For everybody on this board (.jaira/tests). enter switches",
+		desc:   "all: the whole suite in the first round of testing; affected: only the tests of what a ticket changes, the quick checks .jaira/tests-always names, and the whole suite once before the last ticket is accepted; ci: like affected, but the whole suite runs only in the CI of the pull request. For everybody on this board (.jaira/tests). enter switches",
 		action: settingsActionTests,
 	},
 	{
@@ -181,6 +181,9 @@ type settingsScreen struct {
 	tests       string
 	testsSource string
 	testsErr    string
+	// testsLimit is the time behind ci in the file, kept so that stepping
+	// round to ci again writes it back.
+	testsLimit string
 
 	// board is the board shown, whose lanes New tickets is about; newTickets
 	// is that screen while it is open, newTicketsErr why it did not open.
@@ -230,15 +233,24 @@ func newSettingsScreen(root, board string) *settingsScreen {
 	return s
 }
 
-// switchTests flips the board's tests file between all and affected and saves
-// at once. It reads the file again first, as stepChatModel does; a value that
-// is neither counts as all.
+// switchTests moves the board's tests file on to the next of all, affected and
+// ci and saves at once. It reads the file again first, as stepChatModel does,
+// and steps from what the file says, not from what applies: ci in a repository
+// without one applies as affected, and would step to ci again. A value that is
+// none of them counts as all.
 func (s *settingsScreen) switchTests() string {
 	if s.root == "" {
 		return settingsActionNone
 	}
-	cur, _, _ := settings.TestsFor(s.root)
-	if err := settings.SetBoardTests(s.root, stepAfter(settings.TestsChoices, cur)); err != nil {
+	cur, limit := settings.BoardTests(s.root)
+	if cur == settings.TestsCI {
+		s.testsLimit = limit
+	}
+	next, limit := stepAfter(settings.TestsChoices, cur), ""
+	if next == settings.TestsCI && s.testsLimit != settings.TestsLimitDefault {
+		limit = s.testsLimit
+	}
+	if err := settings.SetBoardTests(s.root, next, limit); err != nil {
 		s.testsErr = err.Error()
 		return settingsActionNone
 	}

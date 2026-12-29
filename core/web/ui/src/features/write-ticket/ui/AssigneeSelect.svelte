@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { newId, UnlockButton, useWriter } from '@/entities/phone';
   import { Refused } from '@/shared/api';
   import * as NativeSelect from '@/shared/ui/native-select';
@@ -21,6 +21,11 @@
   // svelte-ignore state_referenced_locally
   let picked = $state(assignee);
   let busy = $state(false);
+  // Changed elsewhere while the ticket is open; not over a choice being saved.
+  $effect(() => {
+    const a = assignee;
+    untrack(() => { if (!busy) now = picked = a; });
+  });
   let said = $state('');
   let error = $state('');
   // Why the names could not be read; over with the next good read.

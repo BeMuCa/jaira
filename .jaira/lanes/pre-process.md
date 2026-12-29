@@ -9,6 +9,7 @@ model-tier: strong
 input-requires: [goal, definition-of-done, context]
 output-produces: [plan]
 requires-option: planning
+bugfix-skips: lane
 description: Working out how the change will be made. Only for tickets whose Options tick "planning".
 ---
 # Prompt

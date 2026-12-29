@@ -893,6 +893,10 @@ func (m *Model) renderCard(t *ticket.Ticket, w int, selected bool) string {
 		flags = append(flags, m.logbookFlag(t))
 	}
 	env := m.gateEnv()
+	// Fewer checks than its neighbours, so it says so before anything else.
+	if t.Bugfix() {
+		flags = append(flags, styWarn.Render("» "+t.ShortPath))
+	}
 	if !gate.Ready(t) {
 		flags = append(flags, styWarn.Render("○ spec"))
 	}
@@ -1055,6 +1059,10 @@ func renderBodySections(b *strings.Builder, body string, width int) {
 			}
 		}
 		if !filled {
+			// A heading saying more than a section's name is text of its own.
+			if label != "" && !ticket.BareSectionName(label) {
+				b.WriteString("\n" + styleLines(styMeta, wrap(strings.ToLower(label), width, 0)) + "\n")
+			}
 			label, content = "", nil
 			return
 		}
@@ -1070,7 +1078,12 @@ func renderBodySections(b *strings.Builder, body string, width int) {
 			l = strings.TrimPrefix(l, "- ")
 			lead := strings.Repeat(" ", 13)
 			if first {
-				lead = styMeta.Render(fmt.Sprintf("%-12s", strings.ToLower(label))) + " "
+				name := strings.ToLower(label)
+				lead = styMeta.Render(fmt.Sprintf("%-12s", name)) + " "
+				if lipgloss.Width(name) > 12 {
+					// Wider than its column: a line of its own, or the text beside it overflows.
+					lead = styleLines(styMeta, wrap(name, width, 0)) + "\n" + strings.Repeat(" ", 13)
+				}
 				first = false
 			}
 			b.WriteString(lead + wrap(l, max(10, width-14), 13) + "\n")
@@ -1078,10 +1091,9 @@ func renderBodySections(b *strings.Builder, body string, width int) {
 		label, content = "", nil
 	}
 	for _, line := range strings.Split(body, "\n") {
-		trimmed := strings.TrimSpace(line)
-		if strings.HasPrefix(trimmed, "#") {
+		if heading, ok := ticket.HeadingText(line); ok {
 			flush()
-			label = strings.TrimSpace(strings.TrimLeft(trimmed, "# "))
+			label = heading
 			continue
 		}
 		content = append(content, line)
@@ -1106,33 +1118,6 @@ func dropLeadingTitle(rest string) string {
 		break
 	}
 	return rest
-}
-
-// stripChecklistSections removes the sections rendered above, so the remaining
-// body can be shown without printing the same checklists twice in two formats.
-func stripChecklistSections(body string) string {
-	var out []string
-	skipping := false
-	for _, line := range strings.Split(body, "\n") {
-		trimmed := strings.TrimSpace(line)
-		if strings.HasPrefix(trimmed, "#") {
-			heading := strings.ToLower(strings.TrimLeft(trimmed, "# "))
-			skipping = false
-			for _, hs := range [][]string{ticket.PlanHeadings(), ticket.DoDHeadings(), ticket.AfterDoneHeadings()} {
-				if ticket.HeadingIn(heading, hs) {
-					skipping = true
-					break
-				}
-			}
-			if skipping {
-				continue
-			}
-		}
-		if !skipping {
-			out = append(out, line)
-		}
-	}
-	return strings.TrimSpace(strings.Join(out, "\n"))
 }
 
 // boardProjectLine is a single line of numbered board names above the
@@ -1535,6 +1520,11 @@ func (m *Model) detailBody(t *ticket.Ticket, width int) string {
 	// ticket is worked rather than what it says. Without it the mode is
 	// writable from this pane's editor and readable only in --json.
 	row("mode", t.Mode)
+	if t.Bugfix() {
+		row("short path", t.ShortPath+": "+t.ShortPathWhy)
+		row("unchecked", strings.Join(lanes.NotChecked(t), ", "))
+		row("red test", t.RedTest)
+	}
 	// A base row, shown whenever the ticket carries tags: what subject a ticket
 	// belongs to is read as often as who owns it, and a tag nothing displays is
 	// a tag nobody reuses. Plain text, not coloured — the colours in .jaira/tags
@@ -1656,7 +1646,7 @@ func (m *Model) detailBody(t *ticket.Ticket, width int) string {
 	renderChecklist(&b, "done when", t.DoDItems, width)
 	renderChecklist(&b, "after done", t.AfterDoneItems, width)
 
-	renderBodySections(&b, dropLeadingTitle(stripChecklistSections(t.Body)), width)
+	renderBodySections(&b, dropLeadingTitle(ticket.StripChecklistSections(t.Body)), width)
 	return b.String()
 }
 
@@ -2005,6 +1995,7 @@ func (m *Model) renderHelp() string {
 		{styAsks.Render("▲ asks"), "a question is waiting for you to answer it"},
 		{styReview.Render("◆ sign off"), "finished work waiting for a person to accept it"},
 		{styAgentic.Render("◇ unworked"), "its lane has not produced what it declares yet"},
+		{styWarn.Render("» bugfix"), "on the short path: fewer checks, the details name them"},
 		{styAsks.Render("✎ name"), "somebody else wrote this ticket last"},
 		{styMeta.Render("Plan 2/5"), "checklist progress: settled steps of the plan"},
 		{styMeta.Render("DoD 2/5"), "the same for the definition of done; [-] counts as settled"},

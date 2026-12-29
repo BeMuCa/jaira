@@ -92,6 +92,9 @@ type recorder struct {
 	body   bytes.Buffer
 }
 
+// Unwrap is how http.ResponseController reaches the flush under it.
+func (r *recorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
+
 func (r *recorder) WriteHeader(status int) {
 	if r.status == 0 {
 		r.status = status

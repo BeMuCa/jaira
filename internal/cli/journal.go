@@ -342,28 +342,42 @@ func openJournal() (*journal.Journal, error) {
 
 // parseTimeSince reads a point in time the way a person types it.
 func parseTimeSince(v string, now time.Time) (time.Time, error) {
+	if t, ok := typedTime(v, now, -1); ok {
+		return t, nil
+	}
+	return time.Time{}, fail(ExitUsage, "usage", "--since %q is no time: use 90m, 8h, 3d, 14:30, 2026-12-26 or \"2026-12-26 14:30\"", v)
+}
+
+// typedTime reads a point in time as a person types it. A span (90m, 3d) counts from
+// now, back with toward -1 and ahead with 1; ahead, a time of day that has passed is
+// tomorrow's.
+func typedTime(v string, now time.Time, toward int) (time.Time, bool) {
 	v = strings.TrimSpace(v)
 	if days, ok := strings.CutSuffix(v, "d"); ok {
 		if n, err := strconv.Atoi(days); err == nil && n >= 0 {
-			return now.AddDate(0, 0, -n), nil
+			return now.AddDate(0, 0, toward*n), true
 		}
 	}
 	if d, err := time.ParseDuration(v); err == nil && d >= 0 {
-		return now.Add(-d), nil
+		return now.Add(time.Duration(toward) * d), true
 	}
 	if t, err := time.Parse(time.RFC3339, v); err == nil {
-		return t, nil
+		return t, true
 	}
-	local := now.Local()
 	if t, err := time.ParseInLocation("15:04", v, time.Local); err == nil {
-		return time.Date(local.Year(), local.Month(), local.Day(), t.Hour(), t.Minute(), 0, 0, time.Local), nil
+		local := now.Local()
+		at := time.Date(local.Year(), local.Month(), local.Day(), t.Hour(), t.Minute(), 0, 0, time.Local)
+		if toward > 0 && !at.After(now) {
+			at = at.AddDate(0, 0, 1)
+		}
+		return at, true
 	}
 	for _, layout := range []string{"2006-01-02", "2006-01-02 15:04", "2006-01-02T15:04"} {
 		if t, err := time.ParseInLocation(layout, v, time.Local); err == nil {
-			return t, nil
+			return t, true
 		}
 	}
-	return time.Time{}, fail(ExitUsage, "usage", "--since %q is no time: use 90m, 8h, 3d, 14:30, 2026-12-26 or \"2026-12-26 14:30\"", v)
+	return time.Time{}, false
 }
 
 func printEntries(w io.Writer, entries []journal.Entry) {

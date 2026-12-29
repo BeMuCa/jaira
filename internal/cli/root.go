@@ -26,6 +26,7 @@ import (
 	"github.com/BeMuCa/jaira/core/milestone"
 	"github.com/BeMuCa/jaira/core/people"
 	"github.com/BeMuCa/jaira/core/release"
+	"github.com/BeMuCa/jaira/core/shortpath"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -264,6 +265,8 @@ Exit codes:
 		newReceiptCmd(),
 		newResumeCmd(),
 		newJournalCmd(),
+		newAwayCmd(),
+		newBackCmd(),
 		newMoveCmd(),
 		newNextCmd(),
 		newLanesCmd(),
@@ -418,6 +421,10 @@ func loadBoardEnv(s *ticket.Store, board string) (gate.Env, []*ticket.Ticket, er
 		// Asks git only for a move into a lane a person releases.
 		Hunt: func(t *ticket.Ticket) gate.HuntReport {
 			return gate.HuntReport(repo.HuntCheck(t))
+		},
+		// Asks git only for a ticket on the short path that is moved on.
+		Outgrown: func(t *ticket.Ticket) (string, error) {
+			return shortpath.Outgrown(s.Root, s.WorkTree(), t, true)
 		},
 	}, all, nil
 }

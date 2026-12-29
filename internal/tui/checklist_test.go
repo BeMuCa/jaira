@@ -207,3 +207,40 @@ func TestCardAsksNobodyToPull(t *testing.T) {
 		}
 	}
 }
+
+// Prose typed between checklist items shows in the detail view, items once and
+// the Plan placeholder never.
+func TestDetailKeepsChecklistProse(t *testing.T) {
+	m := newTestModel(t, 150, 80)
+	m.detail = withChecklists("## Plan\n\n<Steps, in order — filled in by the pre-process step, or by you.>\nplan prose\n- [ ] plan item\n\n" +
+		"## Definition of Done\n\n- [ ] dod item\n  dod prose\n\n## After done\n\n- [ ] after item\nafter prose\n")
+	m.detail.AfterDoneItems = ticket.ParseAfterDoneItems(m.detail.Body)
+	out := stripANSI(m.renderDetail())
+	for _, w := range []string{"plan prose", "plan item", "dod prose", "dod item", "after prose", "after item"} {
+		if n := strings.Count(out, w); n != 1 {
+			t.Errorf("%q appears %d times, want 1:\n%s", w, n, out)
+		}
+	}
+	if strings.Contains(out, "<Steps") {
+		t.Errorf("placeholder shown:\n%s", out)
+	}
+}
+
+// A label wider than the label column must not push its first line past the pane.
+func TestDetailProseUnderLongLabelFits(t *testing.T) {
+	m := newTestModel(t, 150, 80)
+	prose := strings.Repeat("prose ", 40)
+	m.detail = withChecklists("## Definition of Done\n\n" + prose + "\n- [ ] dod item\n\n" +
+		"## Definition of Done, as agreed with the operations team before the release freeze began\n\n" + prose + "\n")
+	for _, w := range []int{60, 80, 100} {
+		out := stripANSI(m.detailBody(m.detail, w))
+		if n := strings.Count(out, "prose"); n != 80 {
+			t.Errorf("width %d: %d words of prose, want 80:\n%s", w, n, out)
+		}
+		for _, line := range strings.Split(out, "\n") {
+			if (strings.Contains(line, "prose") || strings.Contains(line, "freeze")) && lipgloss.Width(line) > w {
+				t.Errorf("width %d: line is %d cols: %q", w, lipgloss.Width(line), line)
+			}
+		}
+	}
+}

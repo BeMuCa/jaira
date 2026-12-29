@@ -1,7 +1,7 @@
 ---
 id: 01MAY9HR864S7FZYGCXTPX0WQ0
 title: Der Bughunter bekommt nur Handle und Rolle und liest das Ticket nicht vorher
-status: in-progress
+status: critique
 ready: true
 creator: alex
 assignee: alex
@@ -14,7 +14,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T12:21:05Z
-updated-at: 2026-12-28T23:57:32Z
+updated-at: 2026-12-29T00:22:56Z
 updated-by: Sascha
 claimed-by: NVV6MG-2594346
 claimed-at: 2026-12-28T21:59:35Z
@@ -89,3 +89,4 @@ review-check: "1. cd ~/projects/.worktrees/jaira-esgk5h && go run ./cmd/jaira hu
 - **2026-12-28 23:16 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-28 23:16 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-28 23:57 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-29 00:22 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
