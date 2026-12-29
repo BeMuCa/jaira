@@ -1,7 +1,7 @@
 ---
 id: 01MAY9KGR6AYHJGYPK123YBZEQ
 title: "Eigene Vollmacht: der Teamlead nimmt ab, fuehrt nach done und merged, wenn die Person weg ist"
-status: in-progress
+status: testing
 ready: true
 creator: alex
 assignee: alex
@@ -26,8 +26,9 @@ commits:
   - 16a931078a03a442d884cb8c19fa2f813e374738
   - 2881ec458ea645c4fc2620ab4fe6dcb9e041d29d
   - 7a22320496b2557e1ae2bd2a1f9fe9f18398dd1b
+  - 7d86e20cf7c70162ed35714f75f58d38ba1532d8
 created-at: 2026-12-28T12:22:03Z
-updated-at: 2026-12-29T15:22:50Z
+updated-at: 2026-12-29T15:44:23Z
 updated-by: Sascha
 claimed-by: NVV6MG-2456233
 claimed-at: 2026-12-29T13:16:48Z
@@ -36,9 +37,9 @@ outcome-why: "the teamlead passed signoff with --force on the person's word, for
 outcome-resolves: "acts only with an away the person set (terminal, cockpit, signed device); agents are refused; definition of done, fresh review, no blocker, hunt and green CI stay required; others' tickets untouched; checked concurrency (file lock, gate re-asked on a changed ticket), error paths (unreadable state = no mandate, journal failure is said), input, permissions"
 executed-by: opus-5-6 medium
 review-summary: none
-review-gaps: "the mandate keeps no 'since when' any more: nothing read it. Last pass, over the ownership correction: identity.Own builds on Held, which existed for the inbox's trust; the gate and pr-gate ask the same function; nothing to remove"
+review-gaps: "the mandate keeps no 'since when' any more: nothing read it. Ownership asks one function in the gate, pr-gate and the store (identity.Own). Nothing further to remove"
 test-verdict: "pass: go tests RC=0 on the tree merged with v0.8.8 (core/away gate move journal web ticket validate mod role shipped release, internal/tui whole, internal/cli the covering tests); after the third correction again core/gate, core/move and the covering tests of internal/cli. Page 202 of 202, no type errors, manifest check clean. Cockpit: whole suite 1369 of 1374, two of the five fixed, three are 5 s limits under load that the version before hits too; affected blocks green afterwards. DoD 1-9 verified in the tree. Scratch board: accepted under the mandate and named on return; without away exit 3; nobody's ticket exit 3; a person's --force unmarked; unreadable away.json = no mandate; two parallel moves leave one mark. Whole internal/cli and core/role not run: CI"
-hunt-verdict: "fail: fix check at 7a2232049, 3 change, 1 blocker (an agent may write somebody else's ticket onto the person with jaira set or take, and the mandate then accepts it)"
+hunt-verdict: "fail: fix check at 7d86e20cf, 2 change, 1 blocker (reject --force and then pull take a ticket off somebody else past the new rule)"
 round: 6
 back-from: testing
 back-by: lane
@@ -163,3 +164,16 @@ question: ""
 Left either way: a ticket of nobody (decided), and one reassigned while the mandate was off
 - **2026-12-29 15:22 · Sascha** — decision (teamlead 2026-12-29): hunt: option 1. While the mandate is on, an agent takes no ticket off somebody else, neither onto the person nor onto nobody; set and take refuse with exit 3. The two small ones go with it. Then one reading, the closing hunt and the review. Where it ends: the mandate protects against a mistake and against what others write to the shared board, not against an agent that edits refs or files on purpose, which its role forbids. A further way that needs such a deliberate act is a known limit, named in docs/COMMANDS.md; no further correction and no question for it.
 - **2026-12-29 15:22 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-29 15:32 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-29 15:32 · Sascha** — critique: over the correction at 1b0a18007. Let stand: the hook Store.Reassign beside Actor and Recorder - the assignee is written by six commands (set, take, handover, release, milestone assign, pull --steal), and one question at the store and in refsync covers them, where a check per command had missed four
+- **2026-12-29 15:32 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-29 15:33 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-29 15:33 · Sascha** — waiting: fix hunt (subagent), tests of the tree merged with v0.8.9 and the cockpit board tests with a 60 s limit (heavy queue) since 15:33
+- **2026-12-29 15:43 · Sascha** — bughunt: change: blocker: core/refsync/refsync.go:2850 - class: a write that empties or changes the assignee without going through Store.Mutate and without asking MayReassign; Pull and Release ask, Syncer.Reject does not (Syncer.Rewrite does not either, but only the web page calls it, for a person). Example: mandate on, person away by their own word, ticket of ada on its ref only: as an agent "jaira take" is refused with not_owner, but "jaira reject <id> --force --why x" clears the assignee, and "jaira pull <id>" after it finds no holder, takes the rejection off and makes the ticket the person's, lane unchanged. The owner check of the mandate (gate.go mandateOwes) then passes for a ticket that was somebody else's, against "whatever the command" in docs/COMMANDS.md. Marked change although the line in Reject is older: the guard that misses it, and the mandate that makes it matter, are of this change. Not run: the final move to done. ran: scratch test in internal/cli on handOverSetup, leaves(true,true,true), callAs agent: take refused, reject exit 0, pull exit 0, show says assignee grace
+- **2026-12-29 15:43 · Sascha** — bughunt: change: internal/cli/milestones.go:633 - class: a loop of single writes where the new refusal can come after some are done, and the answer does not say which; example: mandate on, an agent runs "jaira milestone assign m1 grace" on a milestone with one free ticket and one of ada: the free one is assigned to grace, then the command ends with not_owner (exit 3) and prints nothing about the one it has written, so exit 3 reads as nothing changed. ran: scratch test in internal/cli: error not_owner, empty output, free ticket now of grace, the other still of ada
+- **2026-12-29 15:43 · Sascha** — hunt report: 2 findings, both change, 1 of them a blocker, as notes on 3YBZEQ | read whole: core/refsync/refsync.go, core/ticket/store.go; as a diff with callers: core/gate/gate.go, cockpit register.tsx and board.test.ts, internal/cli mandate, mandate_test, roles, root, docs/COMMANDS.md, plus every writer of the assignee (handover, release, reject, pull, milestones, flow, web_write, core/move) | not checked: the cockpit tests were not run, only read; shipped.sha256 was not verified beyond the hash of register.tsx; the last step of the blocker (move to done under the mandate after reject and pull) was read, not run
+- **2026-12-29 15:43 · Sascha** — bughunt: done at 7d86e20cf - fix check, 2 findings (2 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: README.md core/away/away.go core/away/away_test.go core/gate/gate.go core/identity/identity.go core/journal/journal.go core/mod/builtin/jaira-cockpit/hooks/presence.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/move/move.go core/refsync/refsync.go core/release/notes/3YBZEQ.md core/role/builtin/jaira-dispatcher/SKILL.md core/role/builtin/jaira-role-pr/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/shipped/shipped.sha256 core/ticket/schema.go core/ticket/store.go core/web/away.go core/web/phone.go core/web/ui/dist/assets/index-BN1q1sAX.js core/web/ui/dist/assets/index-CSIcC3UF.css core/web/ui/dist/index.html core/web/ui/src/entities/ticket/model/types.ts core/web/ui/src/entities/ticket/ui/BoardCard.svelte core/web/ui/src/entities/ticket/ui/TicketCard.svelte core/web/ui/src/features/set-away/model/away.test.ts core/web/ui/src/features/set-away/model/away.ts core/web/ui/src/features/set-away/model/types.ts core/web/ui/src/features/set-away/ui/AwayPanel.svelte core/web/ui/src/pages/waiting/model/summary.ts core/web/ui/src/widgets/ticket-details/ui/TicketDetails.svelte core/web/web.go docs/COMMANDS.md docs/PHONE.md internal/cli/away.go internal/cli/flow.go internal/cli/mandate.go internal/cli/mandate_test.go internal/cli/roles.go internal/cli/roles_tests.go internal/cli/root.go internal/cli/setfields.go internal/cli/tickets.go internal/cli/web.go internal/cli/web_away.go internal/cli/web_away_test.go internal/cli/web_source.go internal/cli/web_summary.go internal/tui/helpmarks_test.go internal/tui/lanefocus.go internal/tui/view.go
+- **2026-12-29 15:43 · Sascha** — limit of readings, for the teamlead. Open: 'jaira reject <id> --force' clears the assignee past the new rule, and 'jaira pull <id>' then makes the ticket the person's (ran up to there; the move to done only read). reject --force is a deliberate command the agent's rules forbid, but it edits neither refs nor files, so your note does not clearly cover it.
+1) (recommended) one line: Syncer.Reject asks MayReassign like Pull and Release; the hunter listed every writer of the assignee and this is the only one left that an agent reaches. With it 'milestone assign' checks all tickets before it writes the first. Then one reading and the closing hunt
+2) known limit in docs/COMMANDS.md, straight on to the closing hunt
+- **2026-12-29 15:44 · Sascha** — decision (teamlead 2026-12-29): hunt: option 2, known limit by the decision of 15:22: 'jaira reject --force' is forbidden to an agent by its role, so this way needs a deliberate act. It is named in docs/COMMANDS.md; the closing hunt and the review follow.
