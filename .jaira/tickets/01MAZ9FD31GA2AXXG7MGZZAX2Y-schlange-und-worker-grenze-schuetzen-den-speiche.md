@@ -1,7 +1,7 @@
 ---
 id: 01MAZ9FD31GA2AXXG7MGZZAX2Y
 title: "Schlange und Worker-Grenze schuetzen den Speicher nicht: am 2026-12-28 hat Linux Sessions beendet"
-status: critique
+status: testing
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -19,7 +19,7 @@ related:
   - 01MAY96P52Z13MG9ZBH18TC0RA
 commits: []
 created-at: 2026-12-28T21:39:02Z
-updated-at: 2026-12-29T01:31:10Z
+updated-at: 2026-12-29T01:44:55Z
 updated-by: Sascha
 claimed-by: NVV6MG-883559
 claimed-at: 2026-12-28T23:57:02Z
@@ -27,6 +27,8 @@ outcome-what: "jaira queue run starts its command at oom_score_adj 900 and, wher
 outcome-why: "On 2026-12-28 Linux ended the teamlead and workers, because sessions had a higher oom score than the tests and containers that filled the memory, nothing held a run's memory, and nobody was told."
 outcome-resolves: "DoD 1-3 by core/queue and spawn.sh with their tests, 4 and 8 by the role texts and 'jaira queue', 5 by its warning lines, 6 by wakeForDied in the cockpit, 7 by docs/COMMANDS.md and the release note."
 executed-by: opus-5-6 medium
+review-summary: none
+review-gaps: "removed: the limit was worked out twice per run, systemd-run looked up twice; left: ReadMemory reads /proc/meminfo a second time for the swap, the line's own reading (Machine) is polled twice a second and needs none of it"
 ---
 
 # Schlange und Worker-Grenze schuetzen den Speicher nicht: am 2026-12-28 hat Linux Sessions beendet
@@ -70,3 +72,7 @@ executed-by: opus-5-6 medium
 - **2026-12-29 00:25 · Sascha** — waiting: cockpit tests in six parts, queue tests, web build (all in 'heavy' behind another project's 12 min run) since 00:25. Found out: board.test.ts as one file goes over the test runner's 600 s on this loaded machine, on master too, and single tests with 28+ minutes of clock time over their 5 s; so it is run here as six files.
 - **2026-12-29 01:31 · Sascha** — in-progress done. Checked: Go tests of core/queue, core/shipped, internal/wintrap green, and of core/role and internal/cli those that touch this change; the cockpit's tests green, 49 of 926 only when run again apart, because they go over their 5 s on this loaded machine (load 10-18 on 4 cores; the standstill test does so on master too). Known limits: no reason for sessions without Herdr (claude --bg) and none on macOS; without lingering, systemd ends a limited run when the person logs out.
 - **2026-12-29 01:31 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-29 01:31 · Sascha** — critique: nothing sent back. Let stand: each run asks systemd once with a trial scope (about 40 ms) whether a limit holds, because only the control group itself shows it; the docker paragraph stands in four roles, as the probes paragraph does, since each role is installed and read alone; 'jaira worker listen' already takes exit 3 of spawn.sh as 'waits for room'.
+- **2026-12-29 01:31 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-29 01:41 · Sascha** — waiting: queue tests of internal/cli after the optimize edits (heavy) since 01:41
+- **2026-12-29 01:44 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)

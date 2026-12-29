@@ -405,11 +405,9 @@ func (s *Slot) limitMB() int {
 // for what it needs, the limit itself would grow with every such run.
 func (s *Slot) stoppedAt() int { return s.e.LimitMB * 4 / 5 }
 
-// limited writes down whether the limit holds here.
-func (s *Slot) limited(holds bool) {
-	if s.e.LimitMB = s.limitMB(); !holds {
-		s.e.LimitMB = 0
-	}
+// limited writes down the limit that holds, 0 for none.
+func (s *Slot) limited(mb int) {
+	s.e.LimitMB = mb
 	if unlock, err := registry(s.dir); err == nil {
 		_ = write(s.entry, s.e)
 		unlock()

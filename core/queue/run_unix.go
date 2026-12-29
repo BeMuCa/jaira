@@ -98,8 +98,11 @@ func Run(cmd *exec.Cmd, guard []string, slot *Slot) (int, error) {
 	}
 	var within *scope
 	if slot != nil {
-		within = limit(cmd, slot.limitMB())
-		slot.limited(within != nil)
+		mb := slot.limitMB()
+		if within = limit(cmd, mb); within == nil {
+			mb = 0
+		}
+		slot.limited(mb)
 	}
 	back := firstToDie()
 	err = cmd.Start()

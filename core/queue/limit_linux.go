@@ -105,10 +105,7 @@ func limit(cmd *exec.Cmd, mb int) *scope {
 	if flags == nil {
 		return nil
 	}
-	path, err := exec.LookPath("systemd-run")
-	if err != nil {
-		return nil
-	}
+	path, _ := exec.LookPath("systemd-run") // limiting has just run it
 	s := &scope{unit: fmt.Sprintf("jaira-run-%d-%d.scope", os.Getpid(), time.Now().UnixNano()), mb: mb}
 	args := append([]string{path}, flags...)
 	args = append(args, "--unit", s.unit, "--", command)
