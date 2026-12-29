@@ -1,0 +1,1 @@
+- Read the line jaira prints after a send again: a ticket write that somebody else beat is now always reported as rejected and kept, also when it had put the ticket back, within the same second, to a text the ref had carried before; until now jaira called such a write sent.

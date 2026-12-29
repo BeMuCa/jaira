@@ -213,7 +213,7 @@ func (l *lifting) once(o *Syncer, id, path string, raw, content []byte) (*Lifted
 		}
 		for _, tree := range []*Syncer{l.Syncer, o} {
 			e, waits := tree.Box.Pending(id)
-			if waits && (e.Op == outbox.OpDelete || !l.Repo.HadAt(tip, []byte(e.Content))) {
+			if waits && (e.Op == outbox.OpDelete || l.heldAs(e, tip) == "") {
 				// Whoever queued it knew nothing of the local refs. What becomes of it
 				// is up to the send.
 				return &Lifted{Action: LiftLeft, Why: "a write made here has not been sent; run 'jaira fetch', then 'jaira update' again"}, nil
