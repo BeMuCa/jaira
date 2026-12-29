@@ -64,7 +64,8 @@ ticket. Without a parent, a background subagent sends it to `main` with
 
 Never send a `waiting:` line to the parent or to `main`: it wakes a session
 for a whole turn to tell it that nothing is wanted. The cockpit watches your tab and the ticket,
-and wakes the teamlead itself when both stand still for 20 minutes.
+and wakes the teamlead itself when both stand still: after 5 minutes, or after
+20 when your newest note starts with `waiting:`. So write that note first.
 
 What comes back is the hand-back, whatever shape it arrives in: a
 task-notification, an agent's message, or a text that starts with
@@ -573,6 +574,9 @@ send no message to any session you happen to see here — it is not your teamlea
   — check that, then go on. The teamlead clears the question. Sent from another
   computer with `jaira worker answer`, the line only says that it is on the
   ticket: read the newest `answer:` note, the question is cleared already.
+- **`continue <ID>: ...`** is typed when the ticket was given back, by `jaira worker
+  continue`. The line says nothing else: run `jaira pull <ID>`, read the newest
+  notes, they say why, and go on in the lane the ticket is in.
 - **What the person decided in the cockpit** — a give-back, an acceptance, an
   answer — is typed here as well and starts with `[jaira-cockpit]` or
   `jaira-cockpit:`. It holds when the ticket says the same in a note: run

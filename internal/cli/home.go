@@ -62,6 +62,7 @@ func openBoardAt(dir string) error {
 	if err != nil {
 		return err
 	}
+	m.GoOn = goOnFromBoard
 	return runBoard(m)
 }
 

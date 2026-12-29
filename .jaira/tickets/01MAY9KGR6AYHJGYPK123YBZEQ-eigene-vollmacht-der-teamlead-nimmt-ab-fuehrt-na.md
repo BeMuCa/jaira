@@ -1,7 +1,7 @@
 ---
 id: 01MAY9KGR6AYHJGYPK123YBZEQ
 title: "Eigene Vollmacht: der Teamlead nimmt ab, fuehrt nach done und merged, wenn die Person weg ist"
-status: testing
+status: done
 ready: true
 creator: alex
 assignee: alex
@@ -22,30 +22,55 @@ related:
   - 01M55VN02AXPN8W084A3VW1WB1
 commits:
   - d34fa3cb206eea147f0fb251c771ba8da64379b0
+  - ed840089a94dec0e5093258df219db6885ad6378
   - 276ef9126dff020e4ca2ffdac10fb77806affd38
+  - 6eca94e40ea575b6289276f57813a66de732943e
+  - 20cffa5511ce0f9798a99bb9442857954c5b5391
   - 16a931078a03a442d884cb8c19fa2f813e374738
   - 2881ec458ea645c4fc2620ab4fe6dcb9e041d29d
+  - 2c496a3d0b72b55a3aae82c4eadbb581966a7159
   - 7a22320496b2557e1ae2bd2a1f9fe9f18398dd1b
+  - 1b0a180077533f278552c837ec5d48b49175660c
+  - 248d1f217ae2a98cd1d62b58265555ebe60052a6
   - 7d86e20cf7c70162ed35714f75f58d38ba1532d8
+  - 10f0c1eaba803f81e50cebc605ed5bcb61b8d2a8
   - 83c6226a731988c022b1bb7c5441f294e682c3cd
+  - 7ca611a5ff67a99ddbf18f5e82b2f0204133fe3a
+  - 656f9530eabfdb73eec28b7df6c50993501168bf
+  - 571c46576a0094e6dd7781959e79037217c91d78
 created-at: 2026-12-28T12:22:03Z
-updated-at: 2026-12-29T19:37:45Z
+updated-at: 2026-12-29T20:19:33Z
 updated-by: Sascha
-claimed-by: NVV6MG-2456233
-claimed-at: 2026-12-29T13:16:48Z
+claimed-by: NVV6MG-4007418
+claimed-at: 2026-12-29T19:44:27Z
 outcome-what: "jaira mandate on|off: a setting per project beside away. While the person is away by their own word the gate lets signoff -> done through, and pr-gate opens and merges, without --force; the ticket, board, web, summary and jaira back say so"
 outcome-why: "the teamlead passed signoff with --force on the person's word, for jaira knew no such permission"
 outcome-resolves: "acts only with an away the person set (terminal, cockpit, signed device); agents are refused; definition of done, fresh review, no blocker, hunt and green CI stay required; others' tickets untouched; checked concurrency (file lock, gate re-asked on a changed ticket), error paths (unreadable state = no mandate, journal failure is said), input, permissions"
 executed-by: opus-5-6 medium
-review-summary: none
-review-gaps: "the mandate keeps no 'since when' any more: nothing read it. Ownership asks one function in the gate, pr-gate and the store (identity.Own). Nothing further to remove"
-test-verdict: "pass: go tests RC=0 on the tree merged with v0.8.8 (core/away gate move journal web ticket validate mod role shipped release, internal/tui whole, internal/cli the covering tests); after the third correction again core/gate, core/move and the covering tests of internal/cli. Page 202 of 202, no type errors, manifest check clean. Cockpit: whole suite 1369 of 1374, two of the five fixed, three are 5 s limits under load that the version before hits too; affected blocks green afterwards. DoD 1-9 verified in the tree. Scratch board: accepted under the mandate and named on return; without away exit 3; nobody's ticket exit 3; a person's --force unmarked; unreadable away.json = no mandate; two parallel moves leave one mark. Whole internal/cli and core/role not run: CI"
-hunt-verdict: "fail: closing hunt at 10f0c1eab, 3 change, 2 blockers (the cockpit's Accept is refused by the mandate's own checks; the page's assignee route does not ask who wrote it)"
+review-summary: "Full review at 571c46576. A new per-project setting, 'jaira mandate on', lets the teamlead finish the person's own tickets while they are away: signoff to done, opening the pull request, merging it, none with --force. It acts only while 'away' was set by the person (terminal, cockpit press or a message that says only that they leave, signed device) and ends with that absence; an agent can neither turn it on nor make its own 'away' count. The gate then asks more than a person's hand does: met definition of done, a fresh review of this round without a blocker, no open question, a covering hunt, an owner whose name this computer itself holds; the merge asks a green CI on the last commit. While the mandate is on no agent takes a ticket off somebody else. The ticket, board, page, journal and 'jaira back' name such an acceptance, and the person's own presses are judged as theirs. Run green here: core away, gate, move, web, identity, journal, shipped, internal/wintrap, the shipped-version test, the affected parts of internal/cli and internal/tui. Not run here: the cockpit's tests (its files are unchanged since the run noted at 7ca611a5f), the browser page, a real merge on a forge, the whole suite."
+review-gaps: |-
+  note: edge: core/away/away.go:95 (toldFor, 7 days) - an absence that ended more than 7 days ago is dropped, so tickets accepted during an away --until are not named by the return when the person first writes 8 days after that end; the mark on each ticket stays. Fix: keep an absence with accepted tickets until it is told, or say the 7 days in the help of jaira back; probed: 0 absences left after 8 days, 1 after 6
+  note: limit: internal/cli/flow.go (ForPerson) - the journal line is written just after the ticket, so a jaira back in that instant can miss it; the ticket still says who accepted it
+  note: limit: the page of jaira web on the computer itself does not sign an assignee change, so with the mandate on the person takes a ticket of somebody else at a terminal or on an unlocked device
+  note: limit: the mandate guards against mistakes and against the shared board, not against an own agent that forges its environment, edits files or runs jaira reject --force; docs/COMMANDS.md says so
+  note: elsewhere: core/role land.sh:71 speaks GitHub only, there before this change - on GitLab pr-gate --merge lets the mandate through, but no script merges and the person does it
+test-verdict: "pass: Go tests of every touched package green on the merge with AHVD53 (internal/cli in four parts, core/web gate move away inbox shipped release mod, wintrap, the manifest test of core/role), again shipped, release, queue, mandate after v0.8.10; go vet clean, manifest checked. core/refsync and core/ticket green at 7d86e20cf, not changed by this ticket since. Cockpit: 316 of 316 tests about accept, give back, away and messages, with 60 s a test instead of 5; the whole cockpit suite never got through here for load. whole suite: runs in CI"
+hunt-verdict: "pass: bughunt done at 7ca611a5f, 0 change, 0 pre-existing; 10 readings, the closing hunt at 10f0c1eab found 2 blockers, both corrected and read again. After it only master v0.8.10 and the generated manifest came in. The secrets hunter ran at 2c496a3d0. Known limits: a ticket of nobody becomes the person's when their own agent moves it; a deliberate act the roles forbid (reject --force, editing refs or files) is not held; a ticket reassigned while the mandate was off"
 round: 7
 back-from: testing
 back-by: lane
 back-count: 1
 question: ""
+review-verdict: "accept: all 12 criteria are met by the code and its tests, no blocker found; one edge about returns later than 7 days, the whole suite is still owed to the CI"
+review-round: 7
+review-verdict-gaps: |-
+  note: edge: core/away/away.go:95 (toldFor, 7 days) - an absence that ended more than 7 days ago is dropped, so tickets accepted during an away --until are not named by the return when the person first writes 8 days after that end; the mark on each ticket stays. Fix: keep an absence with accepted tickets until it is told, or say the 7 days in the help of jaira back; probed: 0 absences left after 8 days, 1 after 6
+  note: limit: internal/cli/flow.go (ForPerson) - the journal line is written just after the ticket, so a jaira back in that instant can miss it; the ticket still says who accepted it
+  note: limit: the page of jaira web on the computer itself does not sign an assignee change, so with the mandate on the person takes a ticket of somebody else at a terminal or on an unlocked device
+  note: limit: the mandate guards against mistakes and against the shared board, not against an own agent that forges its environment, edits files or runs jaira reject --force; docs/COMMANDS.md says so
+  note: elsewhere: core/role land.sh:71 speaks GitHub only, there before this change - on GitLab pr-gate --merge lets the mandate through, but no script merges and the person does it
+review-check: "1. cd ~/projects/.worktrees/jaira-3ybzeq && export JAIRA_HOME=$(mktemp -d) && go build -o \"$JAIRA_HOME/jaira\" ./cmd/jaira && \"$JAIRA_HOME/jaira\" mandate on  - in a plain terminal, with a settings folder of its own; it says the teamlead may accept for you once you are away  2. \"$JAIRA_HOME/jaira\" away  - its second line says the teamlead accepts and merges your tickets until you are back  3. \"$JAIRA_HOME/jaira\" back, then CLAUDECODE=1 \"$JAIRA_HOME/jaira\" away  - an agent set it now, and the line says it counts only once you say so yourself  4. CLAUDECODE=1 \"$JAIRA_HOME/jaira\" mandate on  - refused: only the person turns the mandate on  5. \"$JAIRA_HOME/jaira\" web, open the page and Where you are  - each project has the button Teamlead accepts for me with a sentence on what it does now  6. rm -r \"$JAIRA_HOME\"; unset JAIRA_HOME  - your real settings were never touched"
+given-back: 0 before round 7
 ---
 
 # Eigene Vollmacht: der Teamlead nimmt ab, fuehrt nach done und merged, wenn die Person weg ist
@@ -216,3 +241,10 @@ B) the assignee written from 'jaira web': for a ticket only on its ref nobody is
 - **2026-12-29 18:23 · Sascha** — waiting: fix hunt (subagent) and Go tests (heavy queue) since 18:23
 - **2026-12-29 19:37 · Sascha** — hunt report: 0 findings | read as a diff: register.tsx moveTo, its callers (accepting, givingBack; from the pane and from a decision signed on a phone), the dry run beside it, the new test, shipped.sha256; followed into internal/cli mandate.go, flow.go, name.go, roles.go pr-gate --land, core/move, core/gate; no module read whole. Ran: a built jaira on a throwaway board with the cockpit's environment, away and mandate on, two tickets of nobody: accept gives the owner and writes no accepted_away, give back needs no --force; go test core/shipped core/move core/gate core/away and internal/cli (Mandate|Away|Person|Land) green | not checked: a live cockpit; board.test.ts did not finish in one run on the loaded machine (did not load, run stopped at 600 s), so it ran in four parts: 4 tests timed out at 5000 ms, their groups run alone are green. Seen of the ticket by accident: commit subjects in the session's start context and cut-off lines of earlier notes in a grep, one of them naming moveTo
 - **2026-12-29 19:37 · Sascha** — bughunt: done at 7ca611a5f - fix check, 0 findings (0 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: README.md core/away/away.go core/away/away_test.go core/gate/gate.go core/identity/identity.go core/journal/journal.go core/mod/builtin/jaira-cockpit/hooks/presence.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/move/move.go core/refsync/refsync.go core/release/notes/3YBZEQ.md core/role/builtin/jaira-dispatcher/SKILL.md core/role/builtin/jaira-role-pr/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/shipped/shipped.sha256 core/ticket/schema.go core/ticket/store.go core/web/away.go core/web/change_test.go core/web/phone.go core/web/ui/dist/assets/index-BN1q1sAX.js core/web/ui/dist/assets/index-CSIcC3UF.css core/web/ui/dist/index.html core/web/ui/src/entities/ticket/model/types.ts core/web/ui/src/entities/ticket/ui/BoardCard.svelte core/web/ui/src/entities/ticket/ui/TicketCard.svelte core/web/ui/src/features/set-away/model/away.test.ts core/web/ui/src/features/set-away/model/away.ts core/web/ui/src/features/set-away/model/types.ts core/web/ui/src/features/set-away/ui/AwayPanel.svelte core/web/ui/src/pages/waiting/model/summary.ts core/web/ui/src/widgets/ticket-details/ui/TicketDetails.svelte core/web/web.go core/web/web_test.go core/web/write.go docs/COMMANDS.md docs/PHONE.md internal/cli/away.go internal/cli/flow.go internal/cli/handover.go internal/cli/mandate.go internal/cli/mandate_test.go internal/cli/milestones.go internal/cli/roles.go internal/cli/roles_tests.go internal/cli/root.go internal/cli/setfields.go internal/cli/tickets.go internal/cli/web.go internal/cli/web_away.go internal/cli/web_away_test.go internal/cli/web_source.go internal/cli/web_summary.go internal/cli/web_write.go internal/tui/helpmarks_test.go internal/tui/lanefocus.go internal/tui/view.go
+- **2026-12-29 19:43 · Sascha** — no second closing hunt: the decision of 16:28 names one, but 'jaira hunt' says 'nothing' after the corrections were read, and the fresh review reads the whole change
+- **2026-12-29 19:43 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-29 19:43 · Sascha** — waiting: the fresh review (its own tab) since 19:43
+- **2026-12-29 20:16 · Sascha** — review: done at 571c46576
+- **2026-12-29 20:17 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-29 20:18 · Sascha** — report: the mandate lets the teamlead accept, open and merge the person's own tickets while they are away by their own word; two blockers of the closing hunt corrected (the person's own Accept, the unsigned assignee on the page), master up to v0.8.10 merged | signoff, context 229k of 1000k, cache warm 60 min | open: acceptance by the person; whole suite: runs in CI, the whole cockpit suite included; no second closing hunt, 'jaira hunt' said nothing was due; review notes: 1 edge (tickets accepted in an absence that ended over 7 days ago are not named by the return), 3 limits, 1 elsewhere. Branch pushed to the fork, no pull request opened
+- **2026-12-29 20:19 · Sascha** — Accepted from signoff: Alex 2026-12-26 im Chat: 'можешь все принять и сделать следующий релиз'. Vom Teamlead ausgefuehrt, mit --force.

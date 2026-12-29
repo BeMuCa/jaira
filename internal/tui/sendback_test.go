@@ -217,3 +217,45 @@ func TestSendBackAfterAMessageFinishesCleanly(t *testing.T) {
 	m.Update(tea.KeyPressMsg{Code: tea.KeyEsc})
 	m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 }
+
+// The ticket's worker goes on after a send-back that landed, with the reason on the
+// ticket by then; the person hears of it only when it does not.
+func TestSendBackHasTheWorkerGoOn(t *testing.T) {
+	for _, problem := range []string{"", "box does not answer"} {
+		m, tk := signoffModel(t)
+		var reason, asked string
+		m.GoOn = func(root, id string) string {
+			asked = id
+			got, err := m.store.Load(id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			reason = got.Doc().Body()
+			return problem
+		}
+		pickLane(t, m, "in-progress")
+		typeInto(m, "DoD 2 fehlt")
+		if asked != "" {
+			t.Fatal("asked before the move")
+		}
+		_, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+		if cmd == nil {
+			t.Fatal("nothing goes on")
+		}
+		msg := cmd()
+		if all, ok := msg.(tea.BatchMsg); ok {
+			for _, c := range all {
+				if w, ok := c().(wentOnMsg); ok {
+					msg = w
+				}
+			}
+		}
+		m.Update(msg)
+		if asked != tk.ID || !strings.Contains(reason, "DoD 2 fehlt") {
+			t.Errorf("asked for %q with %q on the ticket", asked, reason)
+		}
+		if said := strings.Contains(m.message, "no worker goes on"); said != (problem != "") {
+			t.Errorf("problem %q, told %q", problem, m.message)
+		}
+	}
+}
