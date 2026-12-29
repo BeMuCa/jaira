@@ -337,8 +337,8 @@ func TestAContinueNamesTheCommit(t *testing.T) {
 	for name, c := range map[string]struct {
 		was, now, want string
 	}{
-		"as it was":      {was, was, "feat/x is at 111111111"},
-		"pushed further": {was, now, "feat/x is at 222222222, pushed further since the command came (it was at 111111111)"},
+		"as it was":      {was, was, "feat/x is at 1111111"},
+		"pushed further": {was, now, "feat/x is at 2222222, pushed further since the command came (it was at 1111111)"},
 		"not pushed":     {"", "", "feat/x is not pushed"},
 	} {
 		t.Run(name, func(t *testing.T) {

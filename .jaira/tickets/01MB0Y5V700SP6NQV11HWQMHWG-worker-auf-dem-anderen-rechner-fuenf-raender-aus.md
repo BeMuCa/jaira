@@ -1,7 +1,7 @@
 ---
 id: 01MB0Y5V700SP6NQV11HWQMHWG
 title: "Worker auf dem anderen Rechner: fuenf Raender aus dem Review von XX4FK3"
-status: critique
+status: optimize
 ready: true
 creator: Sascha
 goal: "Beim Fortsetzen, Stoppen und Uebernehmen zwischen zwei Rechnern geht keine Arbeit verloren und nichts bleibt still liegen."
@@ -21,7 +21,7 @@ related: []
 follows: 01MAZ2J7TRA4AGGNSK3VXX4FK3
 commits: []
 created-at: 2026-12-29T13:00:04Z
-updated-at: 2026-12-29T21:44:58Z
+updated-at: 2026-12-29T21:47:25Z
 updated-by: Sascha
 assignee: Sascha
 assigned-by: Sascha
@@ -31,7 +31,7 @@ executed-by: sonnet-5-6 medium
 outcome-what: "Go on here asks the other computer again; a stop right after a start reaches that worker; a start without room claims nothing; a continue names the branch commit; a parent address counts only from one's own note; startAnew names --force where needed"
 outcome-why: "XX4FK3's review left these edges where work was lost or left lying between two computers"
 outcome-resolves: the five edges of the ticket context and the two points about continue --here
-review-summary: "core/remote/listener.go job.Looked is not needed: branchStand ignores an empty earlier tip, so 'if Tip == \"\"' does the same; internal/cli/workers_continue.go 'who == s.Actor ||' repeats what identity.Matcher already matches - use the Matcher alone"
+review-summary: "none"
 ---
 
 # Worker auf dem anderen Rechner: fuenf Raender aus dem Review von XX4FK3
@@ -82,3 +82,4 @@ review-summary: "core/remote/listener.go job.Looked is not needed: branchStand i
 - **2026-12-29 21:44 · Sascha** — in-progress done: go test core/remote all, internal/cli worker tests; web build/check/test 202 ok; cockpit: 61 filtered tests ok, the whole board.test.ts runs longer than the 600s limit on this loaded machine - runs in CI. The web 'Go on here' can now wait up to 100s for the other computer before it takes over.
 - **2026-12-29 21:44 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
 - **2026-12-29 21:44 · Sascha** — critique: drop job.Looked (listener.go), use coreidentity.Matcher(g.dir) alone (workers_continue.go). Let stand: spawn.sh --check runs once more on every local start (same path continue already takes, leaves no place file, on_exit removes it); on a full machine a ticket worked elsewhere now says 'no room' before 'worked elsewhere'; the cockpit keeps any author while jaira whoami says nothing, as its other lists do.
+- **2026-12-29 21:47 · Sascha** — worked: critique on sonnet-5-6 medium (by jaira move)

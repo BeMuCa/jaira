@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/BeMuCa/jaira/core/gitref"
+	"github.com/BeMuCa/jaira/core/gitrepo"
 	"github.com/BeMuCa/jaira/core/inbox"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
@@ -689,14 +690,13 @@ func (l *Listener) claimed(j job, at State) error {
 // branchStand says what a worker that goes on has of the branch, and whether that was
 // pushed to since this computer first looked, when it was at was.
 func branchStand(at State, was string) string {
-	short := func(commit string) string { return commit[:min(len(commit), 9)] }
 	switch {
 	case at.Tip == "":
 		return at.Branch + " is not pushed"
 	case was != "" && was != at.Tip:
-		return fmt.Sprintf("%s is at %s, pushed further since the command came (it was at %s)", at.Branch, short(at.Tip), short(was))
+		return fmt.Sprintf("%s is at %s, pushed further since the command came (it was at %s)", at.Branch, gitrepo.ShortSHA(at.Tip), gitrepo.ShortSHA(was))
 	}
-	return at.Branch + " is at " + short(at.Tip)
+	return at.Branch + " is at " + gitrepo.ShortSHA(at.Tip)
 }
 
 func differs(c Command, at State) string {
