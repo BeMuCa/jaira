@@ -133,7 +133,7 @@ is taken the way 'jaira pull --steal' takes it, and is written here as a file.
 Taking a ticket you already hold does nothing.`,
 		Args: exactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			s, err := openStore()
+			s, err := openTreeStore()
 			if err != nil {
 				return err
 			}
@@ -195,6 +195,7 @@ Taking a ticket you already hold does nothing.`,
 					prev = got.TakenFrom
 				}
 			}
+			ensureCommitHooks(s, cmd.ErrOrStderr())
 			wt := pullWorktree(s, id, true)
 			if g.jsonOut {
 				return emit(cmd.OutOrStdout(), map[string]any{"id": ticket.Handle(id), "assignee": me, "from": shownName(prev)})

@@ -146,7 +146,9 @@ or a person, and names the lane that person answers in. `rounds_left` in that la
 remain.
 
 Work committed after the bug hunt read it is not covered by that hunt:
-`bughunt` in `jaira show <id> --brief` reads `fail` until the next hunt.
+`bughunt` in `jaira show <id> --brief` reads `fail` until a fresh agent has read
+the correction; `jaira hunt <id>` says which reading is due. Does it say
+`read: limit`, correct nothing: the teamlead or a person decides first.
 
 ## Progress notes
 

@@ -262,7 +262,7 @@ follows is on another one.`,
 			// On a board with a remote the ticket travels on its ref and the
 			// file stays away until somebody pulls it into work. See
 			// fileOnRefOnly for why.
-			onRefOnly, why := fileOnRefOnly(refs, t)
+			onRefOnly, why := newOnRef(refs, t)
 			firePlugins("create", s, t, "", lanes, shownName)
 			targetLane, _ := lanes.Get(target)
 			skipped, emptyInputs := skippedByCreate(lanes, t, targetLane)
@@ -287,7 +287,9 @@ follows is on another one.`,
 				// Both modes are named, and the file mode says why. An agent
 				// that only sees "on-ref-only": false learns nothing it can act
 				// on, which is how seventeen tickets went to disk unnoticed.
-				if !onRefOnly && why != nil {
+				if onRefOnly && why != nil {
+					payload["unsent-reason"] = noRefReason(why)
+				} else if why != nil {
 					payload["file-only-reason"] = noRefReason(why)
 				}
 				return emit(cmd.OutOrStdout(), payload)
@@ -318,7 +320,9 @@ follows is on another one.`,
 				fmt.Fprintf(cmd.OutOrStdout(), "New on this board: %s. Run 'jaira tags' before naming a tag, and reuse one for the same subject.\n",
 					strings.Join(added, ", "))
 			}
-			if onRefOnly {
+			if onRefOnly && why != nil {
+				fmt.Fprintf(cmd.OutOrStdout(), "On its ref in this clone, no file here. Nobody else sees it yet: %s; the next jaira command that reaches it sends the ticket\n", noRefReason(why))
+			} else if onRefOnly {
 				fmt.Fprintf(cmd.OutOrStdout(), "On its ref, no file here: every command works on it, 'jaira pull %s' takes it over\n", ticket.Handle(t.ID))
 			} else if why != nil {
 				// The other mode says so too. Silence here is what cost an hour:
@@ -707,7 +711,9 @@ the files it read, fail when one did, unknown when a file it read is changed
 and not committed - committing the hunted work after the hunt turns it fail
 until the next hunt - and skipped on a stop-after-fix
 or short-path ticket whose hunt does not cover HEAD; null without a finished hunt, except
-on such a ticket, where it is skipped with an empty at), the newest four notes as notes_last (without the "worked:" notes of a move) and how many
+on such a ticket, where it is skipped with an empty at; closing_due:
+a hunt found a blocker and the whole change was not read once more since, see
+'jaira hunt'), the newest four notes as notes_last (without the "worked:" notes of a move) and how many
 there are as notes_total.`,
 		Args: exactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {

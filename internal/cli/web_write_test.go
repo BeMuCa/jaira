@@ -466,6 +466,44 @@ func TestAWriteAnotherFlushTookAlong(t *testing.T) {
 	}
 }
 
+// The stamp has seconds: a write that takes the one before it back at once is a
+// state the ref has had, and lost all the same when somebody else wrote first.
+func TestALostWriteThatSaysWhatTheRefOnceSaidIsLost(t *testing.T) {
+	ada, grace := twoBoards(t)
+	id := createTicket(t, ada, "shared")
+	if out, err := runAndSend(t, ada, "pull", id); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	src, _ := pageOn(t, ada)
+	first, err := src.s.Load(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := src.s.Mutate(id, func(t *ticket.Ticket) error { return t.Doc().SetScalar(ticket.FieldAssignee, "Linus") }); err != nil {
+		t.Fatal(err)
+	}
+	if err := src.push(); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := runCLI(t, grace, "fetch"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	_, theirs := pageOn(t, grace)
+	if w := webDo(t, theirs, "PATCH", "/api/tickets/"+id, `{"assignee":"grace","was":"Linus"}`); w.Code != 200 {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+	if err := src.refs.Record(id, first.Doc().Bytes()); err != nil {
+		t.Fatal(err)
+	}
+	if !src.refs.Repo.Had(id, first.Doc().Bytes()) {
+		t.Fatal("the ref never had this state, so the test shows nothing")
+	}
+	_ = src.push()
+	if err := sendFile(src.refs, first); !errors.Is(err, gitref.ErrRaceLost) {
+		t.Errorf("lost in the other push: %v; want a lost race", err)
+	}
+}
+
 // refuseOnly makes the bare remote of clone refuse one ticket's ref.
 func refuseOnly(t *testing.T, clone, id string) {
 	t.Helper()

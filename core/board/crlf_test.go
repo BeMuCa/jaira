@@ -2,6 +2,7 @@ package board
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -102,5 +103,27 @@ func TestAnLFBlockInACRLFFileBecomesCRLF(t *testing.T) {
 	}
 	if ok, stale := NoteIsCurrent(root, nil); !ok {
 		t.Errorf("drifted straight after the update: %v", stale)
+	}
+}
+
+// Git reads a blank line that ends in CRLF as a pattern that matches every path
+// with a slash at the end. It ignores nothing, and hides no rule that does.
+func TestABlankLineInACRLFGitignoreIgnoresNothing(t *testing.T) {
+	root := t.TempDir()
+	if out, err := exec.Command("git", "-C", root, "init", "--quiet").CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v\n%s", err, out)
+	}
+	for text, want := range map[string]string{
+		"*.log\n\n/.jaira/milestones/\n": "",
+		"/.jaira/\n\n*.log\n":            ".gitignore:1:/.jaira/",
+	} {
+		if err := os.WriteFile(filepath.Join(root, ".gitignore"), []byte(crlf(text)), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		for _, path := range []string{".jaira/", ".jaira/tickets/"} {
+			if by, err := GitIgnores(root, path); err != nil || by != want {
+				t.Errorf("%q: %s is ignored by %q (%v), want %q", text, path, by, err, want)
+			}
+		}
 	}
 }
