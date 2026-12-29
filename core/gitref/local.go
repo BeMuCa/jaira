@@ -160,15 +160,6 @@ func (r *Repo) IsDeletion(sha string) bool {
 // ErrMoved means a ref under LocalRoot is no longer where the caller read it.
 var ErrMoved = errors.New("gitref: another process wrote the ticket here in between")
 
-// WriteLocal is NewState and PutLocal in one.
-func (r *Repo) WriteLocal(id string, content []byte, was Local, base string) (string, error) {
-	commit, err := r.NewState(id, content, was)
-	if err != nil {
-		return "", err
-	}
-	return commit, r.PutLocal(id, commit, was, base)
-}
-
 // NewState makes the commit of a new state on top of the one was names, on no ref
 // yet; nil content is the ticket's deletion. beside are further states content was
 // made from (Beside), part of the ref's history once the commit is.
@@ -176,18 +167,10 @@ func (r *Repo) NewState(id string, content []byte, was Local, beside ...string) 
 	return r.localCommit(id, content, append([]string{was.Newest()}, beside...)...)
 }
 
-// PutLocal makes a commit of NewState the newest state here, for every working tree
-// of this clone to see. base is the state of the remote the chain stands on from now
-// on. ErrMoved when somebody else here wrote since was was read; nothing is written
-// then.
-func (r *Repo) PutLocal(id, commit string, was Local, base string) error {
-	return r.moveLocal(id, commit, was, base)
-}
-
 // Beside puts a state no ref has into git, for NewState to take along.
 func (r *Repo) Beside(id string, content []byte) (string, error) { return r.localCommit(id, content) }
 
-// MergeLocal is WriteLocal for content that brings the state here and the one
+// MergeLocal is NewState and PutLocal for content that brings the state here and the one
 // the remote has together. Both are its parents, the remote's first: that is the
 // line the ref's history is read along.
 func (r *Repo) MergeLocal(id string, content []byte, was Local) (string, error) {
@@ -195,7 +178,7 @@ func (r *Repo) MergeLocal(id string, content []byte, was Local) (string, error) 
 	if err != nil {
 		return "", err
 	}
-	return commit, r.moveLocal(id, commit, was, was.Confirmed)
+	return commit, r.PutLocal(id, commit, was, was.Confirmed)
 }
 
 func (r *Repo) localCommit(id string, content []byte, parents ...string) (string, error) {
@@ -221,7 +204,11 @@ func (r *Repo) localCommit(id string, content []byte, parents ...string) (string
 	return r.value(args...)
 }
 
-func (r *Repo) moveLocal(id, commit string, was Local, base string) error {
+// PutLocal makes a commit of NewState the newest state here, for every working tree
+// of this clone to see. base is the state of the remote the chain stands on from now
+// on. ErrMoved when somebody else here wrote since was was read; nothing is written
+// then.
+func (r *Repo) PutLocal(id, commit string, was Local, base string) error {
 	cmds := []string{"create " + localPrefix + id + " " + commit}
 	if was.Tip != "" {
 		cmds[0] = "update " + localPrefix + id + " " + commit + " " + was.Tip

@@ -1,7 +1,7 @@
 ---
 id: 01MAZMR5F57KVD1AFY523VFJ3F
 title: "Eine verlorene Schreibung gilt als gesendet, wenn der Ref denselben Text schon einmal hatte"
-status: critique
+status: testing
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -18,7 +18,7 @@ related:
   - 01MASY0EJRATMDH2TF73CFN1YW
 commits: []
 created-at: 2026-12-29T00:56:04Z
-updated-at: 2026-12-29T05:26:17Z
+updated-at: 2026-12-29T05:28:01Z
 updated-by: Sascha
 claimed-by: NVV6MG-803606
 claimed-at: 2026-12-29T04:56:58Z
@@ -26,6 +26,8 @@ outcome-what: "Eine wartende Schreibung merkt sich ihren Commit in der lokalen K
 outcome-why: "Gleicher Text hiess 'gesendet'. Nahm eine Schreibung die vorige in derselben Sekunde zurueck und verlor, erfuhr es niemand."
 outcome-resolves: "Punkt 1+2: der neue Test war rot und ist gruen. Punkt 3: Liste in der Notiz. Punkt 4: Release-Notiz. Geprueft: zwei Sender zugleich, Abbruch zwischen Ablehnen und Melden, Eintraege aelterer Versionen ohne Commit (weiter Textvergleich); Rechte nicht beruehrt."
 executed-by: opus-5-6 medium
+review-summary: none
+review-gaps: "gitref.WriteLocal entfernt (nur noch Tests riefen es), moveLocal und PutLocal zu einem zusammengelegt; superseded/waiting bleiben beide: einer liefert den Eintrag, der andere nur ja/nein"
 ---
 
 # Eine verlorene Schreibung gilt als gesendet, wenn der Ref denselben Text schon einmal hatte
@@ -60,3 +62,5 @@ sendFile (internal/cli/refs.go) fragt seit PR 405 zuerst Box.Lost, bleibt.
 Eine Schreibung, der auf dem Remote nichts fehlt (Ablegen ohne Textaenderung), gilt weiter als gesendet: addsNothing. Ohne das wurden 3 vorhandene Tests rot, weil gitref.tidyLocal eine Kette ohne Unterschied wegnimmt.
 - **2026-12-29 05:16 · Sascha** — waiting: Tests refsync/cli/rest ueber jaira queue (Hintergrund) since 05:16
 - **2026-12-29 05:26 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-29 05:26 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-29 05:28 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)

@@ -125,7 +125,8 @@ func (y *Syncer) writeLocal(id string, content []byte, was gitref.Local, known b
 	return commit, err
 }
 
-// putLocal is writeLocal for a commit of gitref.NewState that says gitref.ErrMoved when somebody else wrote first.
+// putLocal is writeLocal for a commit gitref.NewState has made. It says
+// gitref.ErrMoved when somebody else wrote first.
 func (y *Syncer) putLocal(id, commit string, was gitref.Local, known bool) error {
 	err := y.Repo.PutLocal(id, commit, was, baseOf(was, known))
 	if !errors.Is(err, gitref.ErrMoved) {
