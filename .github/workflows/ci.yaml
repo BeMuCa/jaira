@@ -163,7 +163,9 @@ jobs:
     #
     # windows-latest is split into eight shards (scripts/test-shard.sh): there
     # a third of internal/cli took more than 40 minutes on 2026-12-29, and its
-    # tests cannot run in parallel inside one process. -race runs on Linux only: a
+    # tests cannot run in parallel inside one process. macos-latest is split into
+    # two: whole, internal/cli hit the 60 minute limit there the same day, 905 of
+    # its 1031 tests done. -race runs on Linux only: a
     # data race is not platform specific, and the detector multiplies the run
     # time on the two slow runners. fail-fast is off so that a red macOS does
     # not cancel Windows before it has said anything.
@@ -172,7 +174,8 @@ jobs:
       matrix:
         include:
           - { os: ubuntu-latest, shard: 0, shards: 1, race: -race }
-          - { os: macos-latest, shard: 0, shards: 1, race: "" }
+          - { os: macos-latest, shard: 0, shards: 2, race: "" }
+          - { os: macos-latest, shard: 1, shards: 2, race: "" }
           - { os: windows-latest, shard: 0, shards: 8, race: "" }
           - { os: windows-latest, shard: 1, shards: 8, race: "" }
           - { os: windows-latest, shard: 2, shards: 8, race: "" }
