@@ -260,10 +260,19 @@ func (l *List) Alias(person, alias string) (bool, error) {
 		if p != nil && other == p {
 			return false, nil
 		}
-		if p == nil || !onlyKeys(other) {
+		if p == nil {
 			return false, fmt.Errorf("%w: %q is a name of %s", ErrTaken, alias, other.Name)
 		}
-		p = l.join(p, other)
+		// Every other line going by alias is joined, or none: one left behind
+		// would keep the name.
+		for i := range l.People {
+			if q := &l.People[i]; q != p && goesBy(q, alias) && !onlyKeys(q) {
+				return false, fmt.Errorf("%w: %q is a name of %s", ErrTaken, alias, q.Name)
+			}
+		}
+		for ; other != nil && other != p; other = l.Find(alias) {
+			p = l.join(p, other)
+		}
 	}
 	if p == nil {
 		if same(person, alias) {
@@ -272,8 +281,8 @@ func (l *List) Alias(person, alias string) (bool, error) {
 		l.People = append(l.People, Person{Name: person})
 		p = &l.People[len(l.People)-1]
 	}
-	// A joined line can carry the person's own name, which is no other name.
-	if !same(alias, p.Name) {
+	// After a join the line may go by alias already.
+	if !goesBy(p, alias) {
 		p.Aliases = append(p.Aliases, alias)
 	}
 	return true, nil
@@ -518,6 +527,9 @@ func unseen(r rune) bool {
 }
 
 func same(a, b string) bool { return strings.EqualFold(strings.TrimSpace(a), strings.TrimSpace(b)) }
+
+// goesBy says whether name is the jaira name or an alias of p.
+func goesBy(p *Person, name string) bool { return same(p.Name, name) || containsFold(p.Aliases, name) }
 
 func containsFold(list []string, v string) bool {
 	return slices.ContainsFunc(list, func(x string) bool { return same(x, v) })
