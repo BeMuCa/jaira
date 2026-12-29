@@ -843,11 +843,12 @@ func continueAfterMove(ctx context.Context, id string, byPerson bool, stderr io.
 	}
 	known := startedOverSSH(common, handle)
 	recs, _ := workerRecords(g.dir)
+	here, _ := filepath.Abs(g.dir) // "." without -C
 	for _, r := range recs {
 		if r.Handle() != handle || !slices.Contains(carriers, r.Lane) {
 			continue
 		}
-		if !byPerson && !atATerminal() && r.Worktree != "" && gitwt.Top(g.dir) == r.Worktree {
+		if !byPerson && !atATerminal() && r.Worktree != "" && sameDir(gitwt.Top(here), r.Worktree) {
 			return nil // the worker itself moves its ticket on
 		}
 		known = true

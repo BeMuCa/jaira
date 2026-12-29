@@ -554,3 +554,34 @@ func TestAWorkerOfAnotherBoardIsLeftAlone(t *testing.T) {
 		})
 	}
 }
+
+// A worker whose person answered in its own tab moves its ticket on by itself, with a
+// plain 'jaira move' in its worktree: that is no give-back, and it stays the only one.
+func TestAWorkerThatMovesItsOwnTicketStays(t *testing.T) {
+	t.Parallel()
+	for _, starter := range []string{"herdr", "claude-bg"} {
+		t.Run(starter, func(t *testing.T) {
+			t.Parallel()
+			server, _ := twoComputers(t, starter)
+			server.must(t, "worker", "start", server.handle)
+			server.set(t, "a1/state", "idle")
+			wt := filepath.Join(filepath.Dir(server.repo), ".worktrees", "shop-"+strings.ToLower(server.handle))
+			sub := filepath.Join(wt, "sub")
+			if err := os.Mkdir(sub, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			for _, dir := range []string{wt, sub} {
+				for _, args := range [][]string{{"pull", server.handle}, {"move", server.handle, "--to", "human", "--question", "good?", "--force"}, {"move", server.handle, "--to", "in-progress"}} {
+					c := exec.Command(server.jaira, args...)
+					c.Dir, c.Env = dir, server.env
+					if b, err := c.CombinedOutput(); err != nil || strings.Contains(string(b), "goes on") {
+						t.Errorf("%v in %s: %v\n%s", args, dir, err, b)
+					}
+				}
+			}
+			if a, b := server.read("a1/state"), server.read("a2/state"); a != "idle" || b != "" {
+				t.Errorf("a1 %q, a2 %q", a, b)
+			}
+		})
+	}
+}

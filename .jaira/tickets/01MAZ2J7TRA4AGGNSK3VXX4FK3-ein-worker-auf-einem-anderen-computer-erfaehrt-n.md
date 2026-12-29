@@ -19,7 +19,7 @@ related:
   - 01MAZ18HEJ6T00CSAXSKNDA9F2
 commits: []
 created-at: 2026-12-28T19:38:15Z
-updated-at: 2026-12-29T13:16:52Z
+updated-at: 2026-12-29T13:27:20Z
 updated-by: Sascha
 claimed-by: NVV6MG-3885577
 claimed-at: 2026-12-29T10:47:18Z
@@ -27,14 +27,14 @@ outcome-what: "Neuer Befehl 'jaira worker continue'; Give back in Cockpit, Web, 
 outcome-why: "5KQQRJ lief auf einem zweiten Computer; nach dem Give back erfuhr der Worker dort nichts, und hier startete ein zweiter."
 outcome-resolves: "Der Worker macht weiter, egal wo er laeuft, und es gibt nie zwei. Geprueft: Nebenlaeufigkeit (zwei Claims zugleich, Warten auf Platz, Abbruch mitten im Start), Fehlerpfade (stumm, offline, lehnt ab, aeltere jaira, spaeter Stop), ungewoehnliche Eingabe, Rechte (kein freier Text, keine Eingabe in einen Dialog)."
 executed-by: opus-5-6 medium
-review-summary: "none: the give-back asks otherClones, the one place that knows the clones of this computer"
-round: 10
+review-summary: "none: the board is compared by the name jaira has already, in the one place that lists the clones"
+round: 11
 back-from: testing
 back-by: lane
-back-count: 1
-review-gaps: "round 9: nothing to remove. Left as in round 1."
+back-count: 2
+review-gaps: "round 10: nothing to remove. Left as in round 1."
 test-verdict: "pass over 096e3e495 (master 0.8.8 merged): core/role, core/remote, core/shipped, core/worker, core/release, wintrap and the affected internal/cli tests green; web build, check and test green; cockpit: every test passed on this state, but not in one run - on a machine at load 12 to 17 on 4 cores 23 tests ran over their 5 s and passed when repeated. Whole suite: not run yet"
-hunt-verdict: "fail: 4fabdec91, secrets hunt: a stop reached a clone of another board; without a home directory the list of clones was read out of the repository"
+hunt-verdict: "fail: 9dc5d8c28, closing hunt: a worker that moves its own ticket on with a plain 'jaira move' was taken for a give-back"
 question: ""
 review-verdict: "accept: every definition-of-done item is met and no blocker found; the two-clone blocker of the last review is fixed and tested. Affected tests are green except one cockpit test that hits its 5 s limit here, and on master too"
 review-round: 8
@@ -246,3 +246,13 @@ Bekannte Grenze: Worker, die ohne Herdr als Hintergrund-Session hier laufen, sie
 - **2026-12-29 13:16 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-29 13:16 · Sascha** — fixed, both blockers of the secrets hunt: otherClones takes only clones whose Repo.Board() (the name the inbox and the listener use already) is this one's, for start, stop and Lost alike; where a remote is missing a start is refused and a worker is never stopped, the sender hears why; without a home directory there is no list of clones and no lock file. Tests: core/role TestAWorkerOfAnotherBoardIsLeftAlone, internal/cli TestNoHomeReadsNoClonesFromTheRepository
 - **2026-12-29 13:16 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-29 13:17 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-29 13:17 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-29 13:17 · Sascha** — waiting: closing hunter (Subagent); Go and cockpit tests beside it, since 13:17
+- **2026-12-29 13:22 · Sascha** — bughunt: change: blocker: internal/cli/workers_continue.go:850 - class: a relative directory compared with the absolute worktree of a record; g.dir is "." unless -C is given (root.go:241) and gitwt.Top(".") returns ".", so 'the worker itself moves its ticket on' never matches in a plain 'jaira move' and continueAfterMove works on the caller itself. Example: a worker whose person answered in its own tab runs 'jaira move <id> --to in-progress' out of human in its worktree. Herdr reports it idle: its own tab is closed and a second worker started; working (read, not run): 'continue <id>: ... it was given back' is typed into its own tab; claude-bg at work: it is told 'is moved, but no worker goes on with it'. With '-C <absolute worktree>' the guard holds. Only this place compares Top(g.dir); workers.go:184 makes it absolute first. blame: 94af63817 (this change). ran: scratch test on the twoComputers rig, 'worker start', then the moves with the worktree as working directory: herdr stub (idle) a1 gone and a2 running, claude-bg false 'no worker goes on'; the same with -C <abs>: neither
+- **2026-12-29 13:23 · Sascha** — bughunt: change: internal/cli/workers_continue.go:612 - class: a refusal of spawn.sh that prepare() does not ask about before the old worker is ended; prepare checks disk, branch and ticket only, though its comment says it is all a new worker needs. Example: a cold idle worker, and less free memory than the floor of 'jaira queue': 'jaira worker continue' closes the old tab (line 670), then spawn.sh has_memory ends with exit 3, which holds for a ticket with a place too, and nobody carries the ticket. It is said, and from another computer it waits in the queue, but on this computer the old worker is gone and none starts later. Edge, not a blocker. read
+- **2026-12-29 13:23 · Sascha** — hunt report: 2 findings, both change, 1 of them a blocker, as notes on XX4FK3 | read whole: core/remote (remote.go, listener.go), core/worker/worker.go, core/lane/rounds.go, internal/cli workers.go, workers_continue.go, workers_remote.go, the new tests; spawn.sh nearly whole; read as the diff of the whole change with its surroundings: cockpit hooks, refsync, schema, tui, flow.go, home.go, board.go, web page sources, skills, docs | not checked: the built web bundle in core/web/ui/dist, core/remote/overview.go and the cockpit tests were not read; no real Herdr or claude, only the stubs of the rig; no full test suite run; the hunter saw some commit subjects, the release note and the ADR of the ticket before reading the code
+- **2026-12-29 13:23 · Sascha** — bughunt: done at 9dc5d8c28 - closing hunt, 2 findings (2 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: README.md core/lane/rounds.go core/lane/rounds_test.go core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/phone-words.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/sessions.ts core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/tests/triage.test.ts core/refsync/refsync.go core/release/notes/XX4FK3.md core/remote/continue_test.go core/remote/listener.go core/remote/overview.go core/remote/remote.go core/remote/remote_test.go core/role/builtin/jaira-dispatcher/SKILL.md core/role/builtin/jaira-dispatcher/scripts/spawn.sh core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/reap_test.go core/role/remoteworker_test.go core/shipped/shipped.sha256 core/ticket/schema.go core/web/ui/dist/assets/index-D5mk0YYE.js core/web/ui/dist/index.html core/web/ui/src/pages/waiting/model/ask.ts core/web/ui/src/pages/waiting/model/decide.test.ts core/web/ui/src/pages/waiting/model/decide.ts core/web/ui/src/pages/waiting/model/message.test.ts core/web/ui/src/pages/waiting/ui/WaitingPage.svelte core/worker/worker.go docs/COMMANDS.md docs/adr/0081-sync-workers-on-another-computer-over-signed-commands.md internal/cli/board.go internal/cli/flow.go internal/cli/home.go internal/cli/workers.go internal/cli/workers_continue.go internal/cli/workers_continue_test.go internal/cli/workers_overview_test.go internal/cli/workers_remote.go internal/tui/model.go internal/tui/sendback_test.go
+- **2026-12-29 13:27 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-29 13:27 · Sascha** — fixed, the blocker of the closing hunt: continueAfterMove makes the directory absolute before it compares it with the worker's worktree; core/role TestAWorkerThatMovesItsOwnTicketStays fails without it (herdr and claude-bg). Its second finding is no blocker and stays a note: 'worker continue' ends an idle cold worker before spawn.sh finds too little free memory; it is said, but nobody carries the ticket until it is started again
+- **2026-12-29 13:27 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
