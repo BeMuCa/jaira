@@ -835,6 +835,14 @@ func continueAfterMove(ctx context.Context, id string, byPerson bool, stderr io.
 	}
 	got := continued{Ticket: handle}
 	if !known {
+		// In another clone on this computer: refused below, which names the clone.
+		var clones []clone
+		clones, err = otherClones(handle)
+		known = err != nil || slices.ContainsFunc(clones, func(c clone) bool {
+			return slices.ContainsFunc(c.recs, func(r worker.Record) bool { return slices.Contains(carriers, r.Lane) })
+		})
+	}
+	if !known {
 		node, peers, cannot := myComputers()
 		p, cannotTell := workedElsewhere(node, peers, id)
 		if err = errors.Join(cannot, cannotTell); err == nil && p == nil {

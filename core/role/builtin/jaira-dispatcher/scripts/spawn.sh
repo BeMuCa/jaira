@@ -604,7 +604,7 @@ case "$lane" in explain|discuss|pr) ;; *) has_memory; take_place ;; esac
 case "$lane" in worker|dispatch)
   if [ -z "$force" ] && [ -z "${JAIRA_SPAWN_FROM_BINARY:-}" ]; then
     rc=0
-    said="$(jaira -C "$root" worker claim "$ticket" 2>&1 >/dev/null </dev/null)" || rc=$?
+    said="$(jaira -C "$root" worker claim "$ticket" 2>&1 >/dev/null </dev/null 6>&- 8>&-)" || rc=$?
     if [ "$rc" = 3 ]; then echo "$said" >&2; exit 1; fi
   fi ;;
 esac

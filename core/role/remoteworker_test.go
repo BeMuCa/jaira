@@ -443,6 +443,13 @@ func TestAWorkerInAnotherCloneIsTheOnlyOne(t *testing.T) {
 		}
 		only()
 	}
+	// Given back in the clone without the worker: said, not passed over in silence.
+	server.must(t, "move", server.handle, "--to", "human", "--question", "good?", "--force")
+	if _, errOut, _ := server.run("move", server.handle, "--to", "in-progress"); !strings.Contains(errOut, "no worker goes on with it") ||
+		!strings.Contains(errOut, "another clone on this computer, "+other.repo) {
+		t.Errorf("given back in the other clone:\n%s", errOut)
+	}
+	only()
 	// Asked from the laptop, where the clone without the worker listens.
 	laptop.must(t, "fetch")
 	said := make(chan string)

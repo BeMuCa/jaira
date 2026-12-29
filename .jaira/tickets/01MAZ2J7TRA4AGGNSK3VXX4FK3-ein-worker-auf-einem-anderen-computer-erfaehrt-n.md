@@ -19,36 +19,46 @@ related:
   - 01MAZ18HEJ6T00CSAXSKNDA9F2
 commits: []
 created-at: 2026-12-28T19:38:15Z
-updated-at: 2026-12-29T09:04:38Z
+updated-at: 2026-12-29T13:03:26Z
 updated-by: Sascha
-claimed-by: NVV6MG-3326987
-claimed-at: 2026-12-29T07:12:22Z
+claimed-by: NVV6MG-3885577
+claimed-at: 2026-12-29T10:47:18Z
 outcome-what: "Neuer Befehl 'jaira worker continue'; Give back in Cockpit, Web, TUI-Board und 'jaira move' ruft ihn auf. Das Ticket nennt im Feld worker-on den Computer, der es bearbeitet; geschrieben wird es per Compare-and-Swap auf dem Ref. Ein stummer Computer wird nach 100 s gemeldet, 'Go on here' / --here uebernimmt. Stillstand meldet jaira nach 5 statt 20 Minuten. Die Regel 'zurueckgegeben' steht einmal in lane.Set.GivesBack."
 outcome-why: "5KQQRJ lief auf einem zweiten Computer; nach dem Give back erfuhr der Worker dort nichts, und hier startete ein zweiter."
 outcome-resolves: "Der Worker macht weiter, egal wo er laeuft, und es gibt nie zwei. Geprueft: Nebenlaeufigkeit (zwei Claims zugleich, Warten auf Platz, Abbruch mitten im Start), Fehlerpfade (stumm, offline, lehnt ab, aeltere jaira, spaeter Stop), ungewoehnliche Eingabe, Rechte (kein freier Text, keine Eingabe in einen Dialog)."
 executed-by: opus-5-6 medium
-review-summary: "none: otherClones is the one place that knows the clones of this computer; start, continue and stop ask it"
-round: 8
-back-from: testing
+review-summary: "Full review at 096e3e495 (locks changed, so no delta). A new command, 'jaira worker continue <id>', has the worker of a ticket go on: it types a fixed line into the worker that runs while its context is warm, else it ends that one and starts a new one on the same branch. Each ticket now names the computer that works it (field worker-on), written on its ref only if nobody else wrote in between, so of two computers one starts a worker and the other is refused. If the ticket names another computer, a signed 'continue' goes there with the ticket's id and a hash of where it stands, no text; the listener there fetches the ticket, refuses if it was moved, else claims it and answers. Without an answer the sender is told within two minutes and is offered to go on here, which claims the ticket first and sends the old computer a stop. Give back in the cockpit and on the page, sending back on the board, and 'jaira move' out of a person's lane call this by themselves. New since the last review: a worker in another clone on the same computer counts too, two clones starting at once are kept apart by one lock per computer, a stop from outside reaches every clone, a written claim is remembered when the step after it fails, and ticket notes no longer name a computer or quote it. A worker that stands still is told after 5 minutes instead of 20."
+round: 9
+back-from: review
 back-by: lane
-back-count: 2
-review-gaps: "round 6: nothing to remove. Left as in round 1."
-test-verdict: "fail: core/role: spawn.sh outside a repository stopped on an unset claim, and refused where the board could not be asked; corrected, core/role green"
-hunt-verdict: "fail: 36c226600: a stop reaches only the clone that listens; two clones starting at one moment both start; a refusal for another clone is followed as a gone worker"
-question: ""
-review-verdict: "send-back: DoD 7 - two clones on one computer still give two working workers for one ticket, also through the new continue"
-review-round: 5
-review-verdict-gaps: |-
-  blocker: DoD 7 - two clones of the repository on one computer give two working workers for one ticket: worker-on names only the computer, workedElsewhere (internal/cli/workers_continue.go:131) returns nothing for this computer, and runsHere/startWorker look only at the records of the clone they run in. Ran on two clones with claude-bg: worker started in clone B, then "worker start", "worker continue" in clone A, and "worker continue" on the laptop with listen in clone A - each exit 0, a1 and a2 both working. Fix: when the ticket names this computer and this clone has no record of the worker, look at the other clones here (the place files of max-workers name repo and worktree) and refuse, naming that clone
-  note: edge: fix-now: core/remote/listener.go:507 with internal/cli/workers_remote.go:545 - Claim writes worker-on and then fails in bringUp or RemoteBranch: Claimed is not recorded, so the retry sees its own write as a change, answers "changed", starts nothing, and the ticket names this computer. Fix: record the claim before the steps that can fail
-  note: edge: fix-now: core/mod/builtin/jaira-cockpit/hooks/register.tsx (elsewhere, goOnFromPhone, givingBack) - the name of the other computer and its error text go into a ticket note everybody on the remote can read. Fix: the note says "another computer", the name stays in the toast
-  note: edge: a "worker stop --on" sent right after an answer, start or continue is refused as "for an earlier worker" and the worker runs on; the sender is told and sends it again (core/remote/listener.go:400)
-  note: edge: a start that finds no room leaves worker-on naming that computer, because startWorker claims before spawn.sh counts places (internal/cli/workers.go:234); a start elsewhere is refused until --here
+back-count: 1
+review-gaps: |-
+  note: edge: missing case - given back with jaira move or on the board in a clone other than the one its worker runs in, same computer, nothing goes on and nothing is said: continueAfterMove looks only at this clone's records, and workedElsewhere returns nothing for this computer (internal/cli/workers_continue.go:826-842). Ran on two clones: exit 0, no output, while a plain "worker continue" there is refused and names the clone. Fix: count otherClones as known, so that refusal is shown; the cockpit and the page do show it
+  note: edge: missing guard - spawn.sh calls "jaira worker claim" without closing fd 6 and 8 (spawn.sh, below take_place), against its own rule; that jaira may leave a background fetch behind, which then keeps both start locks of the ticket, so starting it again meanwhile is refused as "still being started". By reading, not run. Fix: 6>&- 8>&- on that line
+  note: edge: a "worker stop --on" sent right after an answer, start or continue is refused as "for an earlier worker" and the worker runs on; the sender is told and sends it again (core/remote/listener.go:408)
+  note: edge: a start that finds no room leaves worker-on naming that computer, because startWorker claims before spawn.sh counts places (internal/cli/workers.go, claimForStart in startWorker); a start elsewhere is refused until --here
   note: edge: "Go on here" on the page is not checked again when pressed: a computer that came back meanwhile loses its running worker and what it did not push (core/web/ui/src/pages/waiting/model/decide.ts isLeftSilent)
-  note: edge: a Continue does not carry the tip of the branch, so one that waits for room starts on whatever was pushed since, and nobody is told; ADR 0081 says the tip pins the branch (core/remote/listener.go:636)
-  note: edge: notedParent takes the address from any "parent session:" note and checks only that something listens there, not that it is a session of this user (internal/cli/workers_continue.go:588)
+  note: edge: a Continue does not carry the tip of the branch, so one that waits for room starts on whatever was pushed since, and nobody is told (core/remote/listener.go:643)
+  note: edge: notedParent takes the address from any "parent session:" note and checks only that something listens there, not that it is a session of this user (internal/cli/workers_continue.go:669)
   note: limit: after a take-over the old worker goes on until the listener there runs again; ADR 0081 says so
   note: limit: without the remote a start here goes on with what the last fetch brought, so two computers can start one ticket while one of them is offline
+  note: elsewhere: core/mod/builtin/jaira-cockpit/tests/board.test.ts:8249 - "a pull request that never appears is looked for twenty times" passes its 5 s limit on this loaded machine, on master 8052eb056 just as here (2 of 2 runs each); the merge should wait for a green CI run
+test-verdict: "pass over 096e3e495 (master 0.8.8 merged): core/role, core/remote, core/shipped, core/worker, core/release, wintrap and the affected internal/cli tests green; web build, check and test green; cockpit: every test passed on this state, but not in one run - on a machine at load 12 to 17 on 4 cores 23 tests ran over their 5 s and passed when repeated. Whole suite: not run yet"
+hunt-verdict: "pass: 7 readings, the limit. The three blockers of the reading of 36c226600 are corrected in 3b5aa472b and bfa290214; no hunter has read these two, the fresh review does, by the teamlead's decision of 2026-12-29"
+question: ""
+review-verdict: "accept: every definition-of-done item is met and no blocker found; the two-clone blocker of the last review is fixed and tested. Affected tests are green except one cockpit test that hits its 5 s limit here, and on master too"
+review-round: 8
+review-verdict-gaps: |-
+  note: edge: missing case - given back with jaira move or on the board in a clone other than the one its worker runs in, same computer, nothing goes on and nothing is said: continueAfterMove looks only at this clone's records, and workedElsewhere returns nothing for this computer (internal/cli/workers_continue.go:826-842). Ran on two clones: exit 0, no output, while a plain "worker continue" there is refused and names the clone. Fix: count otherClones as known, so that refusal is shown; the cockpit and the page do show it
+  note: edge: missing guard - spawn.sh calls "jaira worker claim" without closing fd 6 and 8 (spawn.sh, below take_place), against its own rule; that jaira may leave a background fetch behind, which then keeps both start locks of the ticket, so starting it again meanwhile is refused as "still being started". By reading, not run. Fix: 6>&- 8>&- on that line
+  note: edge: a "worker stop --on" sent right after an answer, start or continue is refused as "for an earlier worker" and the worker runs on; the sender is told and sends it again (core/remote/listener.go:408)
+  note: edge: a start that finds no room leaves worker-on naming that computer, because startWorker claims before spawn.sh counts places (internal/cli/workers.go, claimForStart in startWorker); a start elsewhere is refused until --here
+  note: edge: "Go on here" on the page is not checked again when pressed: a computer that came back meanwhile loses its running worker and what it did not push (core/web/ui/src/pages/waiting/model/decide.ts isLeftSilent)
+  note: edge: a Continue does not carry the tip of the branch, so one that waits for room starts on whatever was pushed since, and nobody is told (core/remote/listener.go:643)
+  note: edge: notedParent takes the address from any "parent session:" note and checks only that something listens there, not that it is a session of this user (internal/cli/workers_continue.go:669)
+  note: limit: after a take-over the old worker goes on until the listener there runs again; ADR 0081 says so
+  note: limit: without the remote a start here goes on with what the last fetch brought, so two computers can start one ticket while one of them is offline
+  note: elsewhere: core/mod/builtin/jaira-cockpit/tests/board.test.ts:8249 - "a pull request that never appears is looked for twenty times" passes its 5 s limit on this loaded machine, on master 8052eb056 just as here (2 of 2 runs each); the merge should wait for a green CI run
 review-check: "1. on both computers: cd ~/projects/.worktrees/jaira-xx4fk3 && go build -o ~/jaira-xx4fk3 ./cmd/jaira && ~/jaira-xx4fk3 worker continue --help - the help of the new command appears  2. on the server, in the repository: ~/jaira-xx4fk3 worker listen - it says \"listening as\"  3. on the laptop: start a ticket with ~/jaira-xx4fk3 worker start <id> --on <server>, and once it waits in signoff run ~/jaira-xx4fk3 move <id> --to in-progress - within two minutes it says \"goes on on <server>\"  4. on the server: ~/jaira-xx4fk3 worker ls - exactly one worker of the ticket runs  5. end the listener, give the ticket back once more - after at most two minutes the laptop says the server does not answer and names --here  6. in a second clone on the server: ~/jaira-xx4fk3 worker continue <id> while the worker runs - it is refused and names the other clone"
 ---
 
@@ -217,3 +227,20 @@ Bekannte Grenze: Worker, die ohne Herdr als Hintergrund-Session hier laufen, sie
 - **2026-12-29 09:04 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-29 09:04 · Sascha** — fixed: the per-computer claim of spawn.sh waits up to 2 minutes instead of refusing (another repository may have a ticket with the same handle), takes none outside a repository, and only exit 3 of 'worker claim' stops a start - what cannot be told now is exit 3
 - **2026-12-29 09:04 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-29 09:08 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-29 09:08 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-29 09:08 · Sascha** — waiting: affected tests over the merge of 0.8.8, Go and cockpit (test run) since 09:08
+- **2026-12-29 10:46 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-29 10:46 · Sascha** — waiting: the fresh review (new agent, run-lane.sh) since 10:46
+- **2026-12-29 10:46 · Sascha** — the 10:46 note 'worked: critique' is wrong, it was testing: 'jaira show' and 'move' read an older copy of this ticket there, its ref said testing since 09:08
+- **2026-12-29 12:58 · Sascha** — review: tests at 096e3e495: core/remote, lane, worker, release, shipped, refsync, internal/tui, internal/wintrap, web green; core/role and internal/cli green for the affected names; cockpit 466 passed plus triage 276, board.test.ts run in four parts, 938 of 939 green, the one left hits its 5 s limit on master as well. First runs of refsync, core/role and board.test.ts hit 10 minutes under load and were run again in parts
+- **2026-12-29 12:58 · Sascha** — review: done at 096e3e495
+- **2026-12-29 12:59 · Sascha** — question to the teamlead: the review accepts 096e3e495, but the move to signoff is refused: it needs a bug hunt that covers HEAD, and the last one read 36c226600. 'jaira hunt' says limit (7 readings), and the decision of 07:26 was that no other hunter reads the correction. Options:
+1. (Recommended) allow one more reading, only of what changed since 36c226600, with a new note 'decision (teamlead <date>): hunt: ...'; it satisfies the gate, and only a blocker sends the ticket back
+2. a person moves it with --force on the strength of this review, which read the change whole; no hunt covers the last correction then
+3. first close the two new small edges (give-back from another clone, fd 6 and 8 in spawn.sh), then one hunt over all of it; costs one more round
+- **2026-12-29 12:59 · Sascha** — decision (teamlead 2026-12-29): hunt: the two small edges are closed (give-back from another clone says who runs it; fd 6 and 8 closed on 'worker claim' in spawn.sh), nothing else. Then the closing hunt over the whole change, once, so that it covers the head for the gate. A blocker in the take-over or stop between two computers: that part is taken out into a ticket of its own instead of being corrected again. The review of 096e3e495 stands; a fresh one reads only what changed after it.
+- **2026-12-29 12:59 · Sascha** — the worker's recommendation on the question of 12:59 is option 3, not 1: the first edge is against the goal (given back in another clone of the same computer: nothing goes on and nothing is said) and closes in a few lines, the second is one line in spawn.sh; the hunt has to run anyway and would then cover the last state. 1. (Recommended) close both edges, one hunt of everything since 36c226600, a short review of the delta. 2. one hunt of 096e3e495 as it is, the edges stay notes. 3. a person moves it with --force, no hunt covers the last correction
+- **2026-12-29 13:03 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-29 13:03 · Sascha** — fixed, the two edges of the decision of 12:59: a give-back in another clone of the same computer says which clone its worker runs in (continueAfterMove asks otherClones; core/role TestAWorkerInAnotherCloneIsTheOnlyOne fails without it); spawn.sh closes fd 6 and 8 on 'worker claim'
+- **2026-12-29 13:03 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
