@@ -446,6 +446,8 @@ func TestAFullMachineTeachesNoLightRuns(t *testing.T) {
 		"full for a third of it": {[]string{free, free, full}, []float64{4, 4, 0.1}, 4},
 		"never full":             {[]string{free, free, free}, []float64{2, 2, 2}, 3.5},
 		"light where it could":   {[]string{free, free, full}, []float64{2, 2, 1}, 3.5},
+		"full, over at once":     {[]string{full}, nil, 4},
+		"free, over at once":     {[]string{free}, nil, 3.05},
 		"peaks alone where free": {[]string{free, full, full}, []float64{7.5, 0.5, 0.5}, 4},
 		"peaks for half of it":   {[]string{free, full}, []float64{7.5, 0.5}, 4},
 		"more than planned":      {[]string{full, full, full}, []float64{5, 5, 5}, 5},
@@ -464,10 +466,12 @@ func TestAFullMachineTeachesNoLightRuns(t *testing.T) {
 		sum := 0.0
 		for i, m := range c.looks {
 			t.Setenv(machineEnv, m)
-			s.report(load(c.took[i], 1000, 2*(i+1)))
-			sum += c.took[i]
+			if c.took != nil {
+				s.report(load(c.took[i], 1000, 2*(i+1)))
+				sum += c.took[i]
+			}
 		}
-		s.learn(load(sum/float64(len(c.looks)), 1000, 6), true)
+		s.learn(load(max(0.2, sum/float64(len(c.looks))), 1000, 6), true)
 		s.Release()
 		if got := readKnown(dir).Repos[""]["suite"]; got.Cores != c.want || got.MemMB != 1000 {
 			t.Errorf("%s: planned with %+v, want %v cores", name, got, c.want)

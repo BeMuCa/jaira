@@ -501,6 +501,12 @@ func (s *Slot) report(used Load) {
 
 // learn keeps what the command took for the next one of its kind.
 func (s *Slot) learn(took Load, clean bool) {
+	if s.looks == 0 { // over before the first one
+		s.looks++
+		if crowded(s.meter.read(), took) {
+			s.crowded++
+		}
+	}
 	if unlock, err := registry(s.dir); err == nil {
 		k := readKnown(s.dir)
 		k.expect(&s.e, s.meter.last) // others may have ended meanwhile

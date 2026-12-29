@@ -23,24 +23,24 @@ related: []
 commits:
   - a5b1f581089ce3f077886227390560c6b701dcb2
 created-at: 2026-12-29T10:55:42Z
-updated-at: 2026-12-29T16:26:49Z
+updated-at: 2026-12-29T16:37:52Z
 updated-by: Sascha
 assignee: Sascha
 assigned-by: Sascha
 claimed-by: NVV6MG-846268
 claimed-at: 2026-12-29T14:53:01Z
-outcome-what: "The queue counts heavy runs for a second small one, counts a small one as planned until two minutes and then with what it took, keeps small ones in order (ten minutes at most behind a suspended one), and no longer lets a run just started hide outside load. It learns per repository and kind, never lower from a full machine, and counts orphans through the control group."
+outcome-what: "The queue counts heavy runs for a second small one, counts a small one as planned until two minutes and then with what it took lately, keeps small ones in order (ten minutes at most behind a suspended one), and no longer lets a run just started hide outside load. It learns per repository and kind (kept 30 days), never lower from a full machine, and counts orphans through the control group."
 outcome-why: "On 4 cores 8 runs started together, load 26: the plan was too low, shared by all repositories, and small runs were let loose beside the heavy ones."
-outcome-resolves: "All seven items, each with a test; measurement in the note. Checked: concurrency, error paths, unusual input, permissions."
+outcome-resolves: "All seven items, each with a test; measurement in the notes. Checked: concurrency (nested runs, one round), error paths, unusual input, permissions."
 executed-by: opus-5-6 medium
 review-summary: "none"
-round: 3
+round: 4
 back-from: testing
 back-by: lane
-back-count: 1
-review-gaps: "the model test looks every two seconds instead of twice a second (52 s to 10 s); nothing duplicated: Entry.Steady is the least of 30 s and no average, so Slot sums its own; known.Kinds stays, read only, for files of older versions"
+back-count: 2
+review-gaps: "the correction removed Slot.work and Slot.peakMB (Slot.last already holds the looks) and the stat of foreign folders; known.Kinds stays, read only, for files of older versions; the model test looks every two seconds (52 s to 12 s)"
 test-verdict: "pass: race run of core/queue, internal/cli Queue, wintrap, shipped files, vet on three systems, build: exit 0; DoD 1-7 checked; behaviour by hand, see note"
-hunt-verdict: "fail: a run inside a small one waits for past load of the outer one; a few free looks raise the plan"
+hunt-verdict: "fail: a run shorter than the first look lowers the plan on a full machine, against item 2"
 ---
 
 # jaira queue laesst auf einer kleinen Maschine zu viele Laeufe zugleich los
@@ -52,7 +52,7 @@ hunt-verdict: "fail: a run inside a small one waits for past load of the outer o
 - [x] Was ein Lauf auf einer vollen Maschine verbraucht hat, senkt den Plan nicht; Test
   proof: core/queue/queue_test.go TestAFullMachineTeachesNoLightRuns, TestLearn
 - [x] Gelernt wird je Repo und Art, nicht ueber alle Repos; alte Eintraege bleiben lesbar; Test
-  proof: core/queue/queue_test.go TestLearnedForEachRepository (old kinds entry read, per repository learned)
+  proof: core/queue/queue_test.go TestLearnedForEachRepository
 - [x] Kurzlebige Kindprozesse zaehlen mit, wo die Kontrollgruppe das hergibt; Test
   proof: core/queue/limit_linux_test.go TestTheControlGroupSeesShortLivedOrphans; core/queue/run_unix_test.go TestUsageTakesWhatTheControlGroupSaw
 - [x] Wird Platz frei, startet in einer Runde nur, was zusammen passt; Test
@@ -93,3 +93,14 @@ hunt-verdict: "fail: a run inside a small one waits for past load of the outer o
 - **2026-12-29 16:25 · Sascha** — hunt report: 4 findings, all change, 2 of them blockers, as notes on YA7DJ0 | read whole: core/queue, internal/cli/queue.go; read as a diff only, although due whole: README.md, docs/COMMANDS.md; not read: the queue tests in internal/cli, the end of queue_green.go | not checked: macOS and Windows (read only), a hanging network drive (not tried). The git status given to me at the start showed the subjects of the ticket's commits, and a diffstat part of the ticket's file name; I read nothing else of it
 - **2026-12-29 16:25 · Sascha** — bughunt: done at 0d5a7feb4 - first hunt, 4 findings (4 change, 2 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: README.md core/queue/crowd_test.go core/queue/learn.go core/queue/limit_linux.go core/queue/limit_linux_test.go core/queue/limit_other.go core/queue/queue.go core/queue/queue_test.go core/queue/run_unix.go core/queue/run_unix_test.go core/release/notes/YA7DJ0.md docs/COMMANDS.md internal/cli/queue.go
 - **2026-12-29 16:26 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-29 16:33 · Sascha** — after hunt 1, all 4 findings fixed at the cause: a run whose inner one waits counts only with what it uses now, and a long small run with the average of the last 30 s, not of its life; the share of a free machine can only keep a plan, never raise it; 'kinds' is the most of each number; a repository is forgotten after 30 days instead of a stat under the lock. Found on the way: on a crowded machine small runs never add up to all cores (outside programs take some), so no patience from 3/4 of them on. Model now: 11.0 -> 4.8, 19.4 -> 4.9, 9.7 -> 4.8, 7.3 -> 4.8, 3.0 -> 3.0 cores wanted.
+- **2026-12-29 16:33 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-29 16:33 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-29 16:33 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-29 16:34 · Sascha** — waiting: second bug hunt (background agent) since 16:34
+- **2026-12-29 16:37 · Sascha** — bughunt: change: core/queue/queue.go:511 - class: a run that takes more than its plan while the machine is free, and shares a full machine for up to half of its looks, is measured with the average that the full time pulled down, because the free-time rate is capped at the old plan (s.e.Expect.Cores); for a run without --as that plan is 1 core, always below what heavy() asks (1.5 or more), so there the correction can never matter; example, 4 cores: 60 s at 2.9 cores on a free machine, then 50 s at 0.3 on a full one: without --as it is not remembered as heavy, though docs/COMMANDS.md says half the cores for 30 seconds is; with --as suite and a plan of 1 core the plan becomes 1.72, not about 2.9. The cap is there against short peaks, but it cannot tell 2 s from 60 s. Not a blocker: no plan gets smaller by it, and after two minutes a small run counts with its real use; ran: go test -overlay with a scratch test over Acquire, report, learn (Commands stays empty, suite 1.718)
+- **2026-12-29 16:37 · Sascha** — bughunt: change: core/queue/queue.go:507 - class: a run that ends before the first look (2 s, 1 s at a terminal) has looks = 0, so crowded is always false and a run on a full machine lowers the plan, against the release note and docs/COMMANDS.md ("What a run took while the machine was full never makes the plan smaller"); example, 4 cores all busy, suite planned with 3 cores: four clean 1 s runs that got 0.2 cores each (a suite answered from the go test cache) take the plan to 2.3, 1.78, 1.38, 1.09, and then suites start side by side until one long run is measured. Marked change because line 507 decides it; before the ticket such a run lowered the plan too. Not a blocker: it needs several very short runs in a row and one long run puts it right; ran: go test -overlay with a scratch test over Acquire, learn
+- **2026-12-29 16:37 · Sascha** — hunt report: 2 findings, both change, no blocker, as notes here | nothing read whole as a hunt target: read the correction since 0d5a7feb4 with core/queue/learn.go, queue.go, load.go, run_unix.go, limit_linux.go and internal/cli/queue.go around it; a script with two queued heavy steps, alone and twice side by side, ran through with the built binary (exit 0) | not checked: macOS and Windows, and a real machine under full load (the machine was set through JAIRA_TEST_MACHINE). The commit subjects of the branch were in the session context at the start, so not entirely without the frame
+- **2026-12-29 16:37 · Sascha** — bughunt: done at 27186b53f - fix check, 2 findings (2 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: README.md core/queue/crowd_test.go core/queue/learn.go core/queue/limit_linux.go core/queue/limit_linux_test.go core/queue/limit_other.go core/queue/queue.go core/queue/queue_test.go core/queue/run_unix.go core/queue/run_unix_test.go core/release/notes/YA7DJ0.md docs/COMMANDS.md internal/cli/queue.go
+- **2026-12-29 16:37 · Sascha** — decision (worker 2026-12-29): hunt 2, queue.go:507 is corrected, it leaves item 2 unmet. queue.go:511 stays as edge: a mixed run can be learned too light by design, because peaks alone would else make light runs heavy (hunt 1); it never lowers a plan, and past two minutes the run counts with its real use.
+- **2026-12-29 16:37 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
