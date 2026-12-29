@@ -806,6 +806,10 @@ func TestAnOlderWorkerHereDoesNotDecide(t *testing.T) {
 			time.Sleep(1100 * time.Millisecond) // both times count whole seconds
 			laptop.must(t, "fetch")
 			laptop.must(t, "worker", "continue", laptop.handle, "--here")
+			// Nothing is pushed there yet, and no branch here is known to hold the work.
+			if _, errOut, code := server.run("worker", "continue", server.handle, "--here"); code != 3 || server.read("a3/state") != "" || !strings.Contains(errOut, "there is no "+branch) {
+				t.Errorf("no branch: exit %d, a3 %q\n%s", code, server.read("a3/state"), errOut)
+			}
 			there := gitOf(t, filepath.Join(filepath.Dir(laptop.repo), ".worktrees", "shop-"+strings.ToLower(laptop.handle)))
 			there("commit", "-q", "--allow-empty", "-m", "the work")
 			there("push", "-q", "origin", "HEAD:refs/heads/"+branch)
@@ -838,6 +842,37 @@ func TestAnOlderWorkerHereDoesNotDecide(t *testing.T) {
 				t.Errorf("it works on %s, the laptop pushed %s", got, work)
 			}
 		})
+	}
+}
+
+// Another computer takes the ticket over while this one still looks at its workers: the
+// look fetches, and still the claim here is for the ticket as it was before.
+func TestATakeOverDuringTheChecksWins(t *testing.T) {
+	t.Parallel()
+	server, laptop := twoComputers(t, "claude-bg")
+	server.must(t, "worker", "start", server.handle)
+	server.must(t, "worker", "stop", server.handle)
+	laptop.must(t, "fetch")
+	bin := filepath.Join(filepath.Dir(server.state), "bin", "claude")
+	if err := os.Rename(bin, bin+"-stub"); err != nil {
+		t.Fatal(err)
+	}
+	once := filepath.Join(server.state, "once")
+	for file, text := range map[string]string{
+		bin: "#!/usr/bin/env bash\nif [ \"$1\" = agents ] && mv '" + once + "' '" + once + ".now' 2>/dev/null; then bash '" + once + ".now' >&2; fi\nexec '" + bin + "-stub' \"$@\"\n",
+		once: "export HOME='" + laptop.home + "' JAIRA_HOME='" + filepath.Join(laptop.home, ".jaira") + "'\n" +
+			"cd '" + laptop.repo + "' && '" + laptop.jaira + "' worker continue " + laptop.handle + " --here\n",
+	} {
+		if err := os.WriteFile(file, []byte(text), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, errOut, code := server.run("worker", "continue", server.handle)
+	if code != 3 || !strings.Contains(errOut, "was changed just now") {
+		t.Errorf("exit %d\n%s", code, errOut)
+	}
+	if a, b := server.read("a2/state"), server.read("a3/state"); a != "working" || b != "" {
+		t.Errorf("a2 %q, a3 %q, want only the laptop's", a, b)
 	}
 }
 

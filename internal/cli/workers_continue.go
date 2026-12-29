@@ -252,6 +252,17 @@ func continueWorker(ctx context.Context, id string, o continueOpts, say io.Write
 		return out, err
 	}
 	var to, before *remote.Peer // before: the one it leaves, with --on
+	// Where the ticket stands as the fetch below brought it, before anything is checked:
+	// it is not claimed when that is another by then, whoever fetched it meanwhile. claim
+	// is what a computer that loses the ticket is told to stop, and no later worker.
+	stand, claim := "", ""
+	read := func() error {
+		t, _, err := ticketOnRef(id)
+		if t != nil {
+			stand, claim = remote.StandID(t), remote.ClaimID(t)
+		}
+		return err
+	}
 	switch {
 	case o.on != "":
 		n, err := remoteNode()
@@ -265,6 +276,9 @@ func continueWorker(ctx context.Context, id string, o continueOpts, say io.Write
 		if err := refs.Repo.Fetch(); err != nil {
 			return out, fail(ExitError, "offline", "%v - nothing was sent", err)
 		}
+		if err := read(); err != nil {
+			return out, err
+		}
 		if err := noSecond(ctx, id, p); err != nil {
 			return out, err
 		}
@@ -275,6 +289,9 @@ func continueWorker(ctx context.Context, id string, o continueOpts, say io.Write
 	case node != nil:
 		if err := refs.Repo.Fetch(); err != nil && o.here {
 			return out, fail(ExitError, "offline", "%v - nothing was started: whether %s is worked elsewhere, and what was done there, is on the remote", err, out.Ticket)
+		}
+		if err := read(); err != nil {
+			return out, err
 		}
 		running, err := runsHere(ctx, out.Ticket)
 		if err != nil {
@@ -289,13 +306,6 @@ func continueWorker(ctx context.Context, id string, o continueOpts, say io.Write
 	}
 	if err := withAnAgent(id); err != nil {
 		return out, err
-	}
-	// What a computer that loses the ticket is told to stop, and no later worker.
-	claim := ""
-	if t, _, err := ticketOnRef(id); err != nil {
-		return out, err
-	} else if t != nil {
-		claim = remote.ClaimID(t)
 	}
 	if to != nil && !o.here {
 		out, err := askToContinue(ctx, node, *to, id, out, say)
@@ -316,12 +326,17 @@ func continueWorker(ctx context.Context, id string, o continueOpts, say io.Write
 		if _, err := mayContinue(ctx, id, nil, o.parent, say); err != nil {
 			return out, err
 		}
-		_, blob, err := ticketOnRef(id)
+		// The checks may have written the ticket themselves, so its blob says nothing.
+		t, blob, err := ticketOnRef(id)
 		if err != nil {
 			return out, err
 		}
-		if blob != "" {
-			switch err := claimWorker(id, blob, peers[0]); {
+		if t != nil {
+			err := remote.ErrLost
+			if remote.StandID(t) == stand {
+				err = claimWorker(id, blob, peers[0])
+			}
+			switch {
 			case errors.Is(err, remote.ErrLost):
 				return out, fail(ExitValidation, "changed", "%s was changed just now, maybe because its worker goes on elsewhere; nothing was started. Look at it and run this again", out.Ticket)
 			case err != nil && (to != nil || !errors.Is(err, gitref.ErrOffline)):
@@ -689,13 +704,14 @@ func mayContinue(ctx context.Context, id string, tip *string, parent string, say
 	}
 	old := func(r worker.Record) bool { return r.Since.Before(elsewhere) }
 	last := carrierIn(recs, handle)
+	outdated := last != nil && old(*last)
 	switch {
 	case last == nil:
-	case old(*last):
+	case outdated:
 		last = nil
 	case gitwt.Top(last.Worktree) != last.Worktree:
 		// Which branch it was on nobody wrote down.
-		return p, fail(ExitValidation, "worktree_gone", "the worktree of its last worker, %s, is gone: %s", last.Worktree, startAnew(id))
+		return p, fail(ExitValidation, "worktree_gone", "the worktree of its last worker, %s, is gone: %s", last.Worktree, "'git worktree prune', then "+startAnew(id))
 	}
 
 	var had []found
@@ -712,7 +728,7 @@ func mayContinue(ctx context.Context, id string, tip *string, parent string, say
 			}
 		}
 		if last != nil && inMainCheckout(*last) {
-			return fail(ExitValidation, "shared_folder", "its last worker %s was started with --no-worktree in %s, which may be on any branch by now: %s", last.Pane, last.Worktree, startAnew(id))
+			return fail(ExitValidation, "shared_folder", "its last worker %s was started with --no-worktree in %s, which may be on any branch by now: check out another branch there if it is on %s, then %s", last.Pane, last.Worktree, workerBranch(id), startAnew(id))
 		}
 		for _, f := range had {
 			switch {
@@ -776,6 +792,9 @@ func mayContinue(ctx context.Context, id string, tip *string, parent string, say
 				return p, err
 			}
 			tip = &at
+		}
+		if outdated && *tip == "" && refs.Repo.Rev("refs/heads/"+p.o.branch) == "" {
+			return p, fail(ExitValidation, "no_branch", "%s ran here and on another computer, and there is no %s, here or on %s, so which branch its work is on cannot be told: push it there, or %s", handle, p.o.branch, codeRemote(), startAnew(id))
 		}
 		if err := takeBranch(p.o.branch, *tip); err != nil {
 			return p, err

@@ -520,6 +520,12 @@ func (l *Listener) do(ctx context.Context, j job) error {
 			if refused = l.Host.MayContinue(ctx, id, at.Tip); errors.Is(refused, ErrFull) {
 				refused = nil
 			}
+			if refused == nil { // the check may have written the ticket, and took its time
+				if at, err = l.Host.State(ctx, id); err != nil {
+					return err
+				}
+				what = differs(j.Cmd, at)
+			}
 		}
 		if what == "" && !j.Claimed && refused == nil {
 			switch at, err = l.Host.Claim(ctx, id, at.Blob); {
