@@ -136,7 +136,11 @@ func startOn(cmd *cobra.Command, t *ticket.Ticket, on string) error {
 			return fail(ExitValidation, "not_sent", "the file of %s here is not what is on its ref, which is what the worker there would read. Run 'jaira fetch', look at the ticket and start it again", handle)
 		}
 	}
-	if to, err := findPeer(refs.Remote(), on); err != nil {
+	node, err := remoteNode()
+	if err != nil {
+		return err
+	}
+	if to, err := findPeer(node, on); err != nil {
 		return err
 	} else if err := noSecond(cmd.Context(), t.ID, to); err != nil {
 		return err
@@ -740,11 +744,7 @@ func (remoteHost) Stop(ctx context.Context, id string) error {
 			}
 			errs = append(errs, dir.Stop(ctx, f.rec, f.tab))
 		}
-		if err := errors.Join(errs...); err != nil {
-			return err
-		}
-		_ = releaseWorker(ctx, id) // else the ticket names this computer until the next start
-		return nil
+		return errors.Join(errs...)
 	})
 }
 

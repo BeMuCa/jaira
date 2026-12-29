@@ -98,10 +98,8 @@ type Computer struct {
 	Peer
 	// Heard is when it wrote last, by its own clock; zero for never, or not for a
 	// week. Quiet says that this is too long ago to go by.
-	Heard time.Time
-	Quiet bool
-	// Listed is when it told of its Workers last, by its own clock.
-	Listed  time.Time
+	Heard   time.Time
+	Quiet   bool
 	Workers []Worker
 	// Problem is what is wrong with what it told, "" for nothing.
 	Problem string
@@ -135,7 +133,6 @@ func (n *Node) Computers() ([]Computer, error) {
 				c.Heard = g.At
 			}
 			if g.Event.Kind == Workers {
-				c.Listed = g.At
 				c.Workers, c.Problem = g.Event.Workers, inbox.Clean(g.Event.Text)
 			}
 		}

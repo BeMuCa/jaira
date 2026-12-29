@@ -60,8 +60,8 @@ server, so who may send one, and what it may say, is the whole question.
    person has more than one. It is written on the ticket's ref only while that is as it was read, so of
    two computers that want the ticket at one moment one loses, and starts nothing. This is what keeps
    a ticket at one worker; a list of running workers is always older than the question.
-   It comes off with `jaira worker stop` and where a start found no room. A computer that listed its
-   workers more than 5 minutes after it was written on, and none of the ticket, holds nobody back.
+   It stays after the worker ended: taking it off would change the ticket under a start that is on its
+   way, and a list of workers covers one clone, not the computer. `--here` takes such a ticket over.
 12. **Continue** carries the ticket and its stand - a hash of lane, round and `worker-on` - and no text.
    A note written after the give-back does not change the stand, a move or a take-over does. The target
    says `taken` before it starts anything, so the sender knows within two minutes whether somebody is

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -154,7 +155,7 @@ func claimForStart(id string) error {
 	if err != nil {
 		return err
 	}
-	if p != nil && !hasLeft(node, *p, id) {
+	if p != nil {
 		return fail(ExitValidation, "runs_elsewhere", "%s is worked on another computer of yours, %s: 'jaira worker continue %s' has it go on there, 'jaira worker continue %s --here' takes it over", handle, p.Called(), handle, handle)
 	}
 	_, blob, err := ticketOnRef(id)
@@ -167,50 +168,6 @@ func claimForStart(id string) error {
 	case errors.Is(err, gitref.ErrOffline):
 		return nil
 	case err != nil:
-		return err
-	}
-	return bringUp(id)
-}
-
-// hasLeft says whether the computer the ticket names told, once a worker had time to
-// come up there, that it runs none of it: that one ended, or never started.
-func hasLeft(node *remote.Node, p remote.Peer, id string) bool {
-	t, _, err := ticketOnRef(id)
-	if err != nil || t == nil {
-		return false
-	}
-	_, since := workerOn(t)
-	all, err := node.Computers()
-	i := slices.IndexFunc(all, func(c remote.Computer) bool { return c.ID == p.ID })
-	return err == nil && i >= 0 && toldItLeft(all[i], ticket.Handle(id), since)
-}
-
-func toldItLeft(c remote.Computer, handle string, since time.Time) bool {
-	return c.Problem == "" && c.Listed.After(since.Add(5*time.Minute)) && !listsCarrier(c, handle)
-}
-
-// releaseWorker takes this computer off the ticket, once no worker of it runs here any
-// more: another one may start it then. A ticket that names another one stays as it is.
-func releaseWorker(ctx context.Context, id string) error {
-	node, peers := myComputers()
-	if node == nil {
-		return nil
-	}
-	if running, err := runsHere(ctx, ticket.Handle(id)); err != nil || running {
-		return err
-	}
-	flushRefs()
-	if err := refs.Repo.Fetch(); err != nil {
-		return err
-	}
-	t, blob, err := ticketOnRef(id)
-	if err != nil || t == nil {
-		return err
-	}
-	if on, _ := workerOn(t); on != peers[0].ID {
-		return nil
-	}
-	if _, err := refs.RewriteAt(id, blob, func(t *ticket.Ticket) error { return t.Doc().Remove(ticket.FieldWorkerOn) }); err != nil {
 		return err
 	}
 	return bringUp(id)
@@ -617,9 +574,14 @@ func notedParent(t *ticket.Ticket) string {
 		}
 	}
 	sock, ok := strings.CutPrefix(parent, "uds:")
-	if _, err := os.Stat(sock); !ok || err != nil {
+	if !ok {
 		return ""
 	}
+	conn, err := net.DialTimeout("unix", sock, time.Second) // one that was killed leaves its file
+	if err != nil {
+		return ""
+	}
+	_ = conn.Close()
 	return parent
 }
 
@@ -741,7 +703,7 @@ there, silent) and text.`,
 	f := cmd.Flags()
 	f.StringVar(&o.on, "on", "", "another computer of yours, instead of the one that works it")
 	f.BoolVar(&o.here, "here", false, "go on on this computer, though another one works it")
-	f.StringVar(&o.parent, "parent", "", "the session a new worker here reports to (default: this one)")
+	f.StringVar(&o.parent, "parent", "", "the session a new worker here reports to (default: the one its ticket names while that runs, else this one)")
 	f.BoolVar(&o.elsewhere, "elsewhere", false, "only if another computer works it; for the cockpit")
 	_ = f.MarkHidden("elsewhere")
 	f.BoolVar(&o.givenBack, "given-back", false, "only if jaira knows a worker of it, and print only what went wrong; for the board")

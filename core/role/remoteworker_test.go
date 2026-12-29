@@ -373,10 +373,6 @@ func TestAGiveBackOnAnotherComputer(t *testing.T) {
 			if got := running(); !slices.Equal(got, []string{last}) {
 				t.Errorf("running %v, want still %s", got, last)
 			}
-
-			// Stopped by hand, it is nobody's.
-			laptop.must(t, "worker", "stop", laptop.handle)
-			server.must(t, "worker", "claim", server.handle)
 		})
 	}
 }

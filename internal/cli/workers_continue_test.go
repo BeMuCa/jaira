@@ -2,6 +2,7 @@ package cli
 
 import (
 	"errors"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
@@ -132,45 +133,45 @@ func TestATicketWithAPersonGetsNoWorker(t *testing.T) {
 	}
 }
 
-// A computer that listed its workers well after it was written onto the ticket, and none
-// of the ticket among them, keeps nobody else from starting one.
-func TestATicketWhoseWorkerEndedIsFree(t *testing.T) {
-	since := time.Date(2026, 12, 29, 3, 0, 0, 0, time.UTC)
-	of := func(state string) []remote.Worker {
-		return []remote.Worker{{Ticket: "ABC123", Role: "worker", State: state}}
-	}
-	for name, c := range map[string]struct {
-		told remote.Computer
-		want bool
-	}{
-		"none any more":    {remote.Computer{Listed: since.Add(time.Hour)}, true},
-		"its claude ended": {remote.Computer{Listed: since.Add(time.Hour), Workers: of("gone")}, true},
-		"still there":      {remote.Computer{Listed: since.Add(time.Hour), Workers: of("idle")}, false},
-		"told before":      {remote.Computer{Listed: since.Add(-time.Hour)}, false},
-		"may be starting":  {remote.Computer{Listed: since.Add(time.Minute)}, false},
-		"never told":       {remote.Computer{}, false},
-		"not all listed":   {remote.Computer{Listed: since.Add(time.Hour), Problem: "3 more workers run there"}, false},
-	} {
-		if got := toldItLeft(c.told, "ABC123", since); got != c.want {
-			t.Errorf("%s: %v", name, got)
-		}
-	}
-}
-
 func TestNotedParent(t *testing.T) {
-	sock := filepath.Join(t.TempDir(), "1.sock")
-	if err := os.WriteFile(sock, nil, 0o600); err != nil {
+	dir, err := os.MkdirTemp("", "s") // t.TempDir is too long for a socket on some systems
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(dir)
+	sock := filepath.Join(dir, "1.sock")
+	l, err := net.Listen("unix", sock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	dead := filepath.Join(filepath.Dir(sock), "2.sock")
+	if err := os.WriteFile(dead, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	note := func(text string) string { return "- **2026-12-29 03:00 · t** — " + text + "\n" }
 	for body, want := range map[string]string{
 		note("parent session: uds:/gone") + note("parent session: `uds:"+sock+"`"): "uds:" + sock,
 		note("parent session: uds:"+sock) + note("parent session: uds:/gone"):      "",
+		note("parent session: uds:" + dead):                                        "",
 		note("parent session: ticket"):                                             "",
 		note("something else"):                                                     "",
 	} {
 		if got := notedParent(&ticket.Ticket{Body: "## Progress\n\n" + body}); got != want {
 			t.Errorf("%q: got %q", body, got)
+		}
+	}
+}
+
+func TestAStartElsewhereNeedsAHome(t *testing.T) {
+	laptop, _, _, onServer := twoOfOnePerson(t)
+	id := workedOn(t, laptop, "")
+	t.Setenv("HOME", "")
+	t.Setenv("USERPROFILE", "")
+	t.Setenv("JAIRA_HOME", "")
+	for _, what := range []string{"start", "continue"} {
+		if _, err := runAndSend(t, laptop, "worker", what, id, "--on", onServer); err == nil || !strings.Contains(err.Error(), "no home directory") {
+			t.Errorf("%s: %v", what, err)
 		}
 	}
 }

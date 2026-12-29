@@ -244,9 +244,6 @@ func startWorker(ctx context.Context, t *ticket.Ticket, o startOpts, stderr io.W
 		out, err := c.Output()
 		var code *exec.ExitError
 		if errors.As(err, &code) {
-			if code.ExitCode() == ExitValidation && !o.claimed {
-				_ = releaseWorker(ctx, t.ID) // no room, and nothing was made
-			}
 			return spawnExit(code.ExitCode())
 		}
 		pane = strings.TrimSpace(string(out))
@@ -377,13 +374,6 @@ start that waits there out of the queue.`,
 				}
 				if err := dir.Stop(cmd.Context(), r, tab); err != nil {
 					return err
-				}
-				if s, err := openStore(); err == nil && slices.Contains(carriers, r.Lane) {
-					if t, err := s.Load(r.Handle()); err == nil {
-						if err := releaseWorker(cmd.Context(), t.ID); err != nil {
-							fmt.Fprintf(cmd.ErrOrStderr(), "jaira: %s still names this computer as the one that works it: %v\n", r.Handle(), err)
-						}
-					}
 				}
 				if g.jsonOut {
 					return emit(cmd.OutOrStdout(), map[string]any{"stopped": r.Pane, "ticket": r.Handle(), "role": r.Lane})
