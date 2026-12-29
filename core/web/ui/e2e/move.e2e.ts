@@ -6657,6 +6657,8 @@ test('a card on its ref or behind it is dragged, moved, bulk moved and claimed l
   await until(claimed, 'never claimed');
   await panel().getByRole('button', { name: 'Release', exact: true }).click();
   await until(() => !claimed(), 'never released');
+  // The ref has it before the page does, and a move of the version before is refused.
+  await panel().getByRole('button', { name: 'Claim', exact: true }).waitFor();
   await panel().getByRole('button', { name: /^Move/ }).click();
   await picker().getByRole('button', { name: 'Backlog', exact: true }).click();
   await onDisk(onRef.id, 'backlog');
