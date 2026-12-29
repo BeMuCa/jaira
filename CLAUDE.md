@@ -26,7 +26,7 @@ The stack decision and its research live in [docs/STACK.md](docs/STACK.md); the 
 
 
 <!-- jaira:start -->
-<!-- jaira:version 0.8.0 -->
+<!-- jaira:version 0.8.7 -->
 ## Task tracking: jaira
 
 This repository has a jaira board (`.jaira/`). Multi-step work is tracked
@@ -134,27 +134,30 @@ Working a ticket:
   exist at all — so the handle in the subject line is what the list is actually
   built from. Leave it out and the list stays empty and the move into the last
   lane is refused
-- **the ticket rides with the code, never on its own.** Move the ticket first,
-  then `git add` the changed file under `.jaira/tickets/` alongside your source
-  changes and commit them together. A reviewer then sees the change and what it
-  was for in one place, instead of a diff whose ticket is still in whatever
-  state the last commit left it. On a board not shared yet (`.jaira/` stays out
-  of git from `jaira init` until `jaira share`) there is no ticket file to add
-  or commit — commit the code alone, and the handle in its subject is the
-  whole link. The next point holds there all the more; only its sentences
-  about the ticket file fall away
+- **the ticket rides with the code, and jaira puts it there.** Move the ticket
+  first, then `git add` your source changes and commit. The file under
+  `.jaira/tickets/` is a copy of the ticket's ref: a git hook that `jaira claim`
+  and `jaira pull` install writes it into that commit, so a reviewer sees the
+  change and what it was for in one place. Never write, stage or repair that
+  file yourself. The hook takes the ticket the branch is named after
+  (`feat/a3k9qp`) and every ticket whose file you staged; for a second ticket on
+  the branch, or where `claim` says a hook of the project's own is in the way,
+  `jaira export <id>` writes and stages the file, to be committed with code. On
+  a board without a remote the file is the ticket itself: `git add` it with your
+  code. On a board not shared yet (`.jaira/` stays out of git from `jaira init`
+  until `jaira share`) there is no ticket file in a commit, and the handle in
+  its subject is the whole link
 - **a lane that changed no code commits nothing.** critique, testing and review
   leave a note and a lane change and no source change; a commit carrying only
   that is bookkeeping, and a branch with one of them per lane hides the work
-  inside it. Leave the ticket file modified in the worktree — the next commit
-  that carries code takes it along; if no further code commit follows, the
-  commit that files the ticket away with `jaira logbook <id>` carries its
-  final state. Nothing is lost by waiting: the lane's writes are already on
-  the ticket. A ticket you create commits nothing either: it travels on its
-  ref, everybody sees it there, and `jaira pull <id>` brings it into the
-  branch that works it. Only when `jaira create` reports it as a file on your
-  disk — the board has no usable remote — commit it, or nobody but you knows
-  it exists
+  inside it. Nothing is lost by waiting: the lane's writes are on the ticket's
+  ref already, the next commit that carries code takes them along, and if none
+  follows, the commit that files the ticket away with `jaira logbook <id>`
+  carries its final state. A ticket you create commits nothing either: it
+  travels on its ref, everybody sees it there, and `jaira pull <id>` brings it
+  into the branch that works it. Only when `jaira create` reports it as a file
+  on your disk — the board has no usable remote — commit it, or nobody but you
+  knows it exists
 - `jaira logbook <id>` — once a ticket reaches the terminal lane, stamps its
   commits and files it under `.jaira/logbook/<you>-<date>/`, taking it off the
   board. `jaira restore <file>` brings it back

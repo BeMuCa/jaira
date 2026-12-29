@@ -24,6 +24,9 @@ func Run(cmd *exec.Cmd, _ []string, slot *Slot) (int, error) {
 	signal.Notify(sigs, os.Interrupt)
 	defer signal.Stop(sigs)
 
+	if slot != nil {
+		slot.limited(0) // no limit is set here
+	}
 	priority := uint32(windows.BELOW_NORMAL_PRIORITY_CLASS)
 	if slot != nil && !slot.e.Heavy() {
 		priority = windows.NORMAL_PRIORITY_CLASS // before the heavy ones
