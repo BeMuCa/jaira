@@ -1,1 +1,1 @@
-- A teamlead reply is now refused when it holds the user name or password of a URL from an environment variable; reword it without them.
+- A teamlead reply is now refused when it holds a user name or password of a URL from an environment variable (short or plain words excepted); reword it without them.

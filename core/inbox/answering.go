@@ -398,15 +398,37 @@ func holdsPath(text, path string) bool {
 	return path != "" && regexp.MustCompile(regexp.QuoteMeta(path)+`[_-]*(?:$|[^\w-])`).MatchString(flat(text))
 }
 
-// userinfo is what stands before the @ in a URL.
-var userinfo = regexp.MustCompile(`://([^/?#\s"',]*)@`)
+// hostPort is an authority that names a host and nothing else.
+var hostPort = regexp.MustCompile(`^(\[[^\]]*\]|[^:@]*)(:\d*)?$`)
+
+// userinfos are what may stand before the @ of the URLs in value. A password may be
+// written with any character, a comma or a slash too, so every @ up to the next URL
+// is taken for the end of one, unless the URL plainly begins with its host.
+func userinfos(value string) []string {
+	var out []string
+	for _, rest := range strings.Split(value, "://")[1:] {
+		head := rest
+		if i := strings.IndexAny(rest, "/?#"); i >= 0 {
+			head = rest[:i]
+		}
+		if !strings.Contains(head, "@") && hostPort.MatchString(head) {
+			continue
+		}
+		for i, r := range rest {
+			if r == '@' {
+				out = append(out, rest[:i])
+			}
+		}
+	}
+	return out
+}
 
 // urlSecrets are the user names and passwords of the URLs in value, as written and
 // decoded, without those that are ordinary words.
 func urlSecrets(value string) []string {
 	var out []string
-	for _, m := range userinfo.FindAllStringSubmatch(value, -1) {
-		user, password, _ := strings.Cut(m[1], ":")
+	for _, info := range userinfos(value) {
+		user, password, _ := strings.Cut(info, ":")
 		for _, part := range []string{user, password} {
 			decoded, err := url.PathUnescape(part)
 			if err != nil {

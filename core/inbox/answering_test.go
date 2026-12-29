@@ -367,13 +367,18 @@ func TestAReplyCarriesNoPartOfAURLInTheEnvironment(t *testing.T) {
 	t.Setenv("JT_TOKEN", "https://ghp_Ab12Cd34@github.com/x/y")
 	t.Setenv("JT_LIST", "amqp://guest:guest@h1,amqp://worker-7f3:correcthorsebattery@h2")
 	t.Setenv("JT_AT", "mysql://postgres:p@ss9word@db/postgres")
+	odd := []string{"abcd,EF12gh", "abcd'EF12gh", `abcd"EF12gh`, "abcd EF12gh", "abcd/EF12gh", "abcd#EF12gh", "abcd?EF12gh"}
+	for i, pw := range odd {
+		t.Setenv(fmt.Sprintf("JT_ODD%d", i), "postgres://app:"+pw+"@db/app")
+	}
+	t.Setenv("JT_PATH", "https://registry.example.com:8080/@scope/pkg")
 	a := &Answering{Box: &Box{Home: t.TempDir()}}
-	for _, secret := range []string{"s3cr3t-pw", "p%40ssw0rd", "p@ssw0rd", "ghp_Ab12Cd34", "worker-7f3", "correcthorsebattery", "p@ss9word"} {
+	for _, secret := range append(odd, "s3cr3t-pw", "p%40ssw0rd", "p@ssw0rd", "ghp_Ab12Cd34", "worker-7f3", "correcthorsebattery", "p@ss9word") {
 		if got := a.private("It is " + secret); !strings.Contains(got, "URL in the environment variable JT_") {
 			t.Errorf("%q: %q", secret, got)
 		}
 	}
-	if got := a.private("The app uses the postgres db at cache; guest and github are fine."); got != "" {
+	if got := a.private("The app uses the postgres db at cache; guest and github are fine, so is registry.example.com."); got != "" {
 		t.Errorf("ordinary words: %q", got)
 	}
 }
