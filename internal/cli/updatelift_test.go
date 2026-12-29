@@ -44,7 +44,11 @@ func set(key, value string) func(string) string {
 	line := regexp.MustCompile(`(?m)^` + key + `:.*\n`)
 	return func(s string) string {
 		s = line.ReplaceAllString(s, "")
-		return strings.Replace(s, "\n---\n", "\n"+key+": "+value+"\n---\n", 1)
+		end := "\n---\n"
+		if !strings.Contains(s, end) {
+			end = "\n---\r\n" // git checked it out on Windows
+		}
+		return strings.Replace(s, end, "\n"+key+": "+value+end, 1)
 	}
 }
 
@@ -287,7 +291,7 @@ func TestUpdateReplacesNothingWithoutAWord(t *testing.T) {
 		t.Fatal(err)
 	}
 	dry := update(t, clone, "--dry-run")
-	wantAll(t, "the dry run", dry, "Would take over the file of "+h+": "+file, "Would leave "+h+" as it is and note on it how its file differs: "+tree)
+	wantAll(t, "the dry run", dry, "Would take over the file of "+h+": "+resolved(t, file), "Would leave "+h+" as it is and note on it how its file differs: "+resolved(t, tree))
 	wantAll(t, "update", update(t, clone), "Took over the file of "+h, "Left "+h+" as it is")
 	wantAll(t, "the ref", refState(t, clone, id), "\ntyped line", "gained since", "  > +typed there")
 }
@@ -413,8 +417,8 @@ func TestUpdatePutsTheNewestFileOnTheRef(t *testing.T) {
 		return set("updated-at", time.Now().UTC().Add(time.Hour).Format(time.RFC3339))(set("goal", "newer goal")(s))
 	})
 	h := ticket.Handle(id)
-	wantAll(t, "the dry run", update(t, clone, "--dry-run"), "Would put "+h+" on a ref, it has none: "+tree, "Would leave "+h)
-	wantAll(t, "update", update(t, clone), "Put "+h+" on a ref, it had none: "+tree, "Left "+h+" as it is")
+	wantAll(t, "the dry run", update(t, clone, "--dry-run"), "Would put "+h+" on a ref, it has none: "+resolved(t, tree), "Would leave "+h)
+	wantAll(t, "update", update(t, clone), "Put "+h+" on a ref, it had none: "+resolved(t, tree), "Left "+h+" as it is")
 	wantAll(t, "the ref", refState(t, clone, id), "\ngoal: newer goal")
 }
 

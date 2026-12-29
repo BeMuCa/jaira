@@ -589,6 +589,11 @@ func (s *Store) InTree() *Store {
 	return &Store{Root: root, Actor: s.Actor}
 }
 
+// IgnoreProbe names a file that need not exist, to ask git whether it ignores what
+// is in a folder. Asked for the folder, with a slash at the end, git says yes for
+// every blank line of a .gitignore that ends in CRLF, as Windows checks it out.
+const IgnoreProbe = "jaira-ignore-probe"
+
 func (s *Store) findBranchRoot() string {
 	if fi, err := os.Stat(filepath.Join(s.tree, DirName)); err != nil || !fi.IsDir() {
 		return s.Root
@@ -597,7 +602,8 @@ func (s *Store) findBranchRoot() string {
 	// every failure keep the file on Root, which outlives the worktree.
 	// --no-index: a board still in the index is otherwise never reported,
 	// although every new file written into it is ignored.
-	err := exec.Command("git", "-C", s.tree, "check-ignore", "-q", "--no-index", DirName+"/"+LogbookSubdir+"/").Run()
+	// Asked for a file in the folder and not for the folder itself: see IgnoreProbe.
+	err := exec.Command("git", "-C", s.tree, "check-ignore", "-q", "--no-index", DirName+"/"+LogbookSubdir+"/"+IgnoreProbe).Run()
 	var exit *exec.ExitError
 	if errors.As(err, &exit) && exit.ExitCode() == 1 {
 		return s.tree
