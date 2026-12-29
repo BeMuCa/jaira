@@ -160,20 +160,31 @@ func (r *Repo) IsDeletion(sha string) bool {
 // ErrMoved means a ref under LocalRoot is no longer where the caller read it.
 var ErrMoved = errors.New("gitref: another process wrote the ticket here in between")
 
-// WriteLocal puts a new state on top of the one was names, for every working
-// tree of this clone to see; nil content is the ticket's deletion. base is the
-// state of the remote the chain stands on from now on. ErrMoved when somebody
-// else here wrote since was was read; nothing is written then. beside are further
-// states content was made from (Beside), part of the ref's history from then on.
-func (r *Repo) WriteLocal(id string, content []byte, was Local, base string, beside ...string) (string, error) {
-	commit, err := r.localCommit(id, content, append([]string{was.Newest()}, beside...)...)
+// WriteLocal is NewState and PutLocal in one.
+func (r *Repo) WriteLocal(id string, content []byte, was Local, base string) (string, error) {
+	commit, err := r.NewState(id, content, was)
 	if err != nil {
 		return "", err
 	}
-	return commit, r.moveLocal(id, commit, was, base)
+	return commit, r.PutLocal(id, commit, was, base)
 }
 
-// Beside puts a state no ref has into git, for WriteLocal to take along.
+// NewState makes the commit of a new state on top of the one was names, on no ref
+// yet; nil content is the ticket's deletion. beside are further states content was
+// made from (Beside), part of the ref's history once the commit is.
+func (r *Repo) NewState(id string, content []byte, was Local, beside ...string) (string, error) {
+	return r.localCommit(id, content, append([]string{was.Newest()}, beside...)...)
+}
+
+// PutLocal makes a commit of NewState the newest state here, for every working tree
+// of this clone to see. base is the state of the remote the chain stands on from now
+// on. ErrMoved when somebody else here wrote since was was read; nothing is written
+// then.
+func (r *Repo) PutLocal(id, commit string, was Local, base string) error {
+	return r.moveLocal(id, commit, was, base)
+}
+
+// Beside puts a state no ref has into git, for NewState to take along.
 func (r *Repo) Beside(id string, content []byte) (string, error) { return r.localCommit(id, content) }
 
 // MergeLocal is WriteLocal for content that brings the state here and the one

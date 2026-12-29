@@ -264,16 +264,19 @@ func (y *Syncer) record(id string, content []byte, filed bool) error {
 	// yet that it is gone there.
 	e, waits := y.Box.Pending(id)
 	known := !waits || e.Lease == ""
-	if filed {
-		err = y.Box.QueueFiled(id, content, j.leaseOf(known), y.Actor)
-	} else {
-		err = y.Box.Queue(id, outbox.OpWrite, content, j.leaseOf(known), y.Actor)
-	}
-	if err != nil {
+	commit, cerr := y.Repo.NewState(id, content, j.refs)
+	// Queued even without a commit: the entry alone is sent as well.
+	if err := y.Box.QueueWrite(id, content, commit, j.leaseOf(known), y.Actor, filed); err != nil {
 		return err
 	}
 	y.dirty = true
-	return y.writeLocal(id, content, j.refs, known)
+	if cerr != nil {
+		return cerr
+	}
+	if err := y.putLocal(id, commit, j.refs, known); !errors.Is(err, gitref.ErrMoved) {
+		return err
+	}
+	return nil // as in writeLocal
 }
 
 // RecordRef is Record for a ticket that has no file here. It satisfies
@@ -294,13 +297,17 @@ func (y *Syncer) recordRef(id string, content []byte, beside ...string) error {
 	}
 	e, waits := y.Box.Pending(id)
 	known := !waits || e.Lease == ""
-	if err := y.putLocal(id, content, j.refs, known, beside...); errors.Is(err, gitref.ErrMoved) {
+	commit, err := y.Repo.NewState(id, content, j.refs, beside...)
+	if err != nil {
+		return err
+	}
+	if err := y.putLocal(id, commit, j.refs, known); errors.Is(err, gitref.ErrMoved) {
 		return ticket.ErrMoved
 	} else if err != nil {
 		return err
 	}
 	y.dirty = true
-	if err := y.Box.Queue(id, outbox.OpWrite, content, j.leaseOf(known), y.Actor); err != nil {
+	if err := y.Box.QueueWrite(id, content, commit, j.leaseOf(known), y.Actor, false); err != nil {
 		return fmt.Errorf("%w: %w", ticket.ErrNotRecorded, err)
 	}
 	// Made on the version that won, so nothing is left of the refusal.
@@ -358,7 +365,8 @@ func (y *Syncer) RecordDelete(id string) error {
 		return err
 	}
 	y.dirty = true
-	return y.writeLocal(id, nil, j.refs, false)
+	_, err = y.writeLocal(id, nil, j.refs, false)
+	return err
 }
 
 // RecordFiled queues a ticket's final state for its ref, for a ticket that has
@@ -2289,7 +2297,7 @@ func (y *Syncer) Base(id string, file *ticket.Ticket) (*ticket.Ticket, error) {
 		// A copy of the newest state: the write goes onto the ref all the same.
 	} else if file != nil && !refused && !y.isStale(file, ref, content) {
 		ref = nil
-	} else if waits && ref != nil && e.Op == outbox.OpWrite && !y.Repo.HadAt(l.Newest(), []byte(e.Content)) {
+	} else if waits && ref != nil && e.Op == outbox.OpWrite && y.heldAs(e, l.Newest()) == "" {
 		return nil, &StaleError{ID: id, Unsent: true}
 	}
 	y.judged.Store(id, judgement{lease, l})

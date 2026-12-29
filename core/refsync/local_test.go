@@ -997,7 +997,7 @@ func TestAQueuedWriteIsFoundWithoutItsCommandEnding(t *testing.T) {
 	for name, queue := range map[string]func(b *outbox.Box) error{
 		"ticket": func(b *outbox.Box) error { return b.Queue("01A", outbox.OpWrite, []byte("x"), "", "bob") },
 		"delete": func(b *outbox.Box) error { return b.Queue("01A", outbox.OpDelete, nil, "abc", "bob") },
-		"filed":  func(b *outbox.Box) error { return b.QueueFiled("01A", []byte("x"), "", "bob") },
+		"filed":  func(b *outbox.Box) error { return b.QueueWrite("01A", []byte("x"), "", "", "bob", true) },
 		"milestone": func(b *outbox.Box) error {
 			return b.QueueMilestone("m", "m.md", outbox.OpWrite, []byte("x"), "", "bob")
 		},
@@ -1016,5 +1016,109 @@ func TestAQueuedWriteIsFoundWithoutItsCommandEnding(t *testing.T) {
 				t.Error("the other tree does not see it")
 			}
 		})
+	}
+}
+
+// A write that takes an earlier one back within a second is, byte for byte, a state
+// the ref has had. That state was sent, this write was not: beaten, it is told as any
+// other. The writes are recorded as bytes, so no clock has a say in it.
+func TestALostWriteWhoseTextTheRefHadBeforeIsTold(t *testing.T) {
+	for name, c := range map[string]struct {
+		lose func(t *testing.T, main, wt side, id string, old, now []byte)
+		told int
+	}{
+		"another tree's send had the chain refused": {func(t *testing.T, main, wt side, id string, old, now []byte) {
+			record(t, wt, id, old)
+			record(t, main, id, []byte(strings.Replace(string(now), "second", "third", 1)))
+		}, 2},
+		"taken back before anything was sent": {func(t *testing.T, _, wt side, id string, _, now []byte) {
+			record(t, wt, id, []byte(strings.Replace(string(now), "second", "third", 1)))
+			record(t, wt, id, now)
+		}, 1},
+		"filed": {func(t *testing.T, main, wt side, id string, old, now []byte) {
+			if err := wt.syncer.RecordFiled(id, old); err != nil {
+				t.Fatal(err)
+			}
+			record(t, main, id, []byte(strings.Replace(string(now), "second", "third", 1)))
+		}, 2},
+	} {
+		t.Run(name, func(t *testing.T) {
+			main, wt, id, remote := twoTrees(t)
+			setGoal(t, main, id, "first")
+			flushSent(t, main)
+			old := []byte(onRemote(t, remote, id))
+			setGoal(t, main, id, "second")
+			flushSent(t, main)
+			c.lose(t, main, wt, id, old, []byte(onRemote(t, remote, id)))
+			elsewhere(t, remote, id)
+
+			got, _, err := main.syncer.FlushAll()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(got) != c.told {
+				t.Errorf("%d reports, want %d", len(got), c.told)
+			}
+			for _, r := range got {
+				if r.Outcome != outbox.Rejected {
+					t.Errorf("the write of %q is %s: %v", r.Root, r.Outcome, r.Err)
+				}
+			}
+			if n := len(main.syncer.LostRaces()); n != c.told {
+				t.Errorf("%d told, want %d", n, c.told)
+			}
+			if !strings.Contains(onRemote(t, remote, id), "ada's") {
+				t.Error("her write is gone")
+			}
+		})
+	}
+}
+
+// Taken back before it was sent, and somebody else changed another field: nothing of
+// the write is missing on the remote, so there is nothing to tell.
+func TestAWriteTakenBackGoesWithAChangeToAnotherField(t *testing.T) {
+	_, wt, id, remote := twoTrees(t)
+	setGoal(t, wt, id, "second")
+	flushSent(t, wt)
+	now := onRemote(t, remote, id)
+	record(t, wt, id, []byte(strings.Replace(now, "second", "third", 1)))
+	record(t, wt, id, []byte(now))
+	elsewhereSets(t, remote, id, map[string]string{ticket.FieldContext: "ada's context"})
+	flushSent(t, wt)
+	if lost := wt.syncer.LostRaces(); len(lost) != 0 {
+		t.Errorf("told: %+v", lost)
+	}
+	if now := onRemote(t, remote, id); !strings.Contains(now, "second") || !strings.Contains(now, "ada's context") {
+		t.Errorf("one of the two changes is gone:\n%s", now)
+	}
+}
+
+// The chain was refused and its entry is not told yet: a send can die in between. A
+// write made now would take the entry's place, and nobody would hear of it.
+func TestNoWriteGoesOverALostOneThatIsNotToldYet(t *testing.T) {
+	_, wt, id, remote := twoTrees(t)
+	setGoal(t, wt, id, "first")
+	flushSent(t, wt)
+	old := []byte(onRemote(t, remote, id))
+	setGoal(t, wt, id, "second")
+	flushSent(t, wt)
+	record(t, wt, id, old)
+	elsewhere(t, remote, id)
+	if err := wt.syncer.Repo.Fetch(); err != nil {
+		t.Fatal(err)
+	}
+	if err := wt.syncer.Repo.RefuseLocal(id, local(t, wt, id)); err != nil {
+		t.Fatal(err)
+	}
+	var stale *refsync.StaleError
+	if _, err := wt.syncer.Base(id, nil); !errors.As(err, &stale) || !stale.Unsent {
+		t.Errorf("a new write is let through: %v", err)
+	}
+}
+
+func record(t *testing.T, s side, id string, content []byte) {
+	t.Helper()
+	if err := s.syncer.Record(id, content); err != nil {
+		t.Fatal(err)
 	}
 }
