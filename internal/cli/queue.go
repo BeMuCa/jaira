@@ -200,12 +200,12 @@ same version of Go and Node and the same values of CI, TZ, LANG, LC_ALL, the
 usual GO* and NODE_* variables and those .jaira/tests-env names, one per line.
 It is not kept with uncommitted changes (ticket files aside), or when the command
 is given input on stdin. And only a plain command is kept: a line for a shell
-(bash -c), a variable, or an argument that leads out of the working tree, as cd
-and -C do, makes it run every time. Run it from the folder it tests, and put a
-longer line into a script. A file the command names, a script in /tmp say, counts
-with its content, so one that names a report it writes runs again; other files
-outside the repository and those git ignores are not looked at. Runs of any other
-kind, and small ones, always start.
+(bash -c), a variable, or an argument that names anything outside the working
+tree, a folder, a script or a configuration, makes it run every time. Run it from
+the folder it tests, and put a longer line into a script. A file in the tree that
+the command names counts with its content, so one that names a report it writes
+runs again; other files git ignores, and what the command reads outside, are not
+looked at. Runs of any other kind, and small ones, always start.
 
 Everything after the command belongs to it, flags included. It is started
 directly, without a shell. The ticket shown in 'jaira queue' is the one the
@@ -328,9 +328,7 @@ func runQueued(cmd *cobra.Command, forTicket, kind string, memory int, again boo
 			Repo: cmp.Or(gitwt.MainCheckout(top), top), Command: strings.Join(args, " "), Queued: time.Now(),
 			Inside: around, LimitMB: memory,
 		}
-		if !again {
-			e.Check = on.key
-		}
+		e.Check = on.key
 		waited := false
 		calm := quitQuietly()
 		slot, err = queue.Acquire(dir, e, func(e queue.Entry) {

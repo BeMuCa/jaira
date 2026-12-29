@@ -1,7 +1,7 @@
 ---
 id: 01MAY9F5SXS7D1HZ8SMFYAK569
 title: "Ein gruener Lauf gilt fuer seinen Commit: 'jaira queue run' schreibt ihn auf, der Naechste verlaesst sich darauf"
-status: testing
+status: in-progress
 ready: true
 creator: alex
 assignee: alex
@@ -26,25 +26,26 @@ commits:
   - 991c5150f8f1ff8aae0fa81201b8f53021ae4802
   - 0a7501c17a2e10f451123cca7d1759e3ec0144ec
   - 0f9bf6819476334f1bf6328c10e895ce887fe768
+  - c460fe484b3440e6bd35ceafe6425fdd2a67f1e2
 created-at: 2026-12-28T12:19:40Z
-updated-at: 2026-12-29T11:42:07Z
+updated-at: 2026-12-29T11:58:05Z
 updated-by: Sascha
 claimed-by: NVV6MG-3438011
 claimed-at: 2026-12-29T10:24:58Z
-outcome-what: "jaira queue run keeps how a suite or browser run ended (commit, exit code, time, machine) and does not start the same command again where it was green, --again does; a second one waits for the first; nothing is kept where the arguments lead out of the tree; queue tests wait until the line is empty"
+outcome-what: "jaira queue run keeps how a suite or browser run ended (commit, exit code, time, machine) and does not start the same command again where it was green, --again does; a second one waits for the first; only a plain command inside a clean tree is kept, everything else just runs; queue tests wait until the line is empty"
 outcome-why: "workers, lane agents and the teamlead ran the same checks on the same commit several times, each waiting in the queue; a stopped run still wrote into the folder its test removed"
-outcome-resolves: "DoD 1-7, the findings of all hunts and the teamlead's decisions. Checked: concurrency, error paths, unusual input, permissions"
+outcome-resolves: "DoD 1-7, the findings of all hunts and the teamlead's decisions. Checked: concurrency (40 stops at once with the end: none kept), error paths, unusual input, permissions"
 executed-by: opus-5-6 medium
 review-summary: "none"
 review-gaps: |-
   note: limit: internal/cli/queue_green.go argFiles - a report file the command names and writes (-coverprofile=cover.out) counts as input, so such a check always runs again; the help and docs/COMMANDS.md say so
   note: limit: Windows and macOS were not run here: core/queue/run_windows.go passes go vet for Windows and was read, the CI has to run it
   note: elsewhere: core/role - on this loaded machine (load about 11 on 4 cores) go test ./core/role ran into the 10 minute limit of go test with no test failed; this change touches only role texts there; new ticket if it comes back
-round: 7
-back-from: review
+round: 9
+back-from: testing
 back-by: lane
-back-count: 1
-hunt-verdict: "fail: closing hunt at 0f9bf6819, 4 blockers: paths in a shell line, a folder reached by a link, files git hides, a stop that came with the end"
+back-count: 2
+hunt-verdict: "fail: closing hunt at c460fe484, 3 blockers: a file of another tree, flags written together and file URLs, git variables"
 test-verdict: "pass: queue, settings, wintrap, shipped-version and all CLI queue tests green at 0a7501c17 (RC=0); DoD 1-7 checked in the tree; built binary on scratch repositories: two at once run once, red runs again, --again runs, unwritable result is said, no such command 127, broken file starts over, another Go by go env -w or a go.work above runs again, a broken go keeps nothing. Whole suite: not run yet"
 question: ""
 review-verdict: "accept: all seven criteria hold in the code and when tried by hand; no defect found that makes a red or unfinished check count as green"
@@ -168,3 +169,14 @@ review-check: "1. cd ~/projects/.worktrees/jaira-yak569 && go build -o ~/.cache/
 - **2026-12-29 11:40 · Sascha** — hunt report: 5 findings, all change, 4 blockers, all notes on YAK569 | read whole: core/queue green.go, queue.go, learn.go, run_unix.go, run_windows.go, limit_linux.go, green_test.go, internal/cli queue.go, queue_green.go, queue_green_test.go, core/gitwt; read as the diff of the change, not whole: core/settings/settings.go, core/queue/queue_test.go, internal/cli/queue_test.go, the lanes, the skills, docs/COMMANDS.md, shipped.sha256; the two new .gz copies were not opened; the other files of core/queue (load, memory, lock) not read | not checked: Windows behaviour (no Windows here; from reading, %VAR% in a cmd line is not caught by leadsAway); the test suite was not run; whoever started me told me the scope (closing hunt over the whole change, per a teamlead decision), I did not read that note, and saw recent commit subjects in the session header
 - **2026-12-29 11:40 · Sascha** — bughunt: done at 0f9bf6819 - closing hunt, 5 findings (5 change, 4 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: .jaira/lanes/review.md .jaira/lanes/testing.md core/lane/builtin/27-testing.md core/lane/builtin/40-review.md core/queue/green.go core/queue/green_test.go core/queue/learn.go core/queue/queue.go core/queue/queue_test.go core/queue/run_unix.go core/queue/run_windows.go core/release/notes/YAK569.md core/role/builtin/jaira-role-tester/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/settings/settings.go core/shipped/lanes/review.d298e2ce002812bf.md.gz core/shipped/lanes/testing.020ae318d15ee29a.md.gz core/shipped/shipped.sha256 docs/COMMANDS.md internal/cli/queue.go internal/cli/queue_green.go internal/cli/queue_green_test.go internal/cli/queue_test.go
 - **2026-12-29 11:42 · Sascha** — decision (worker 2026-12-29), as the teamlead ordered - keep nothing instead of a finer key: reading paths out of shell lines is the cause of these findings, so it goes. Only a plain command is kept: no line for a shell (-c), no blanks, quotes or expansions in an argument, and every path in it has to end in the tree or be a file that can be hashed
+- **2026-12-29 11:48 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-29 11:48 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-29 11:48 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-29 11:48 · Sascha** — waiting: closing hunt over the whole change (agent; allowed by the teamlead's hunt note of 11:27) and tests since 11:48
+- **2026-12-29 11:53 · Sascha** — bughunt: change: blocker: internal/cli/queue_green.go:208 - class: a regular file on the command line that belongs to another working tree (other worktree, other clone, nested ignored repository) counts only with its own content, although it decides which tree is tested; a folder there is refused (within), a file is not, relative or absolute. Same class for every tool that works from the folder of its script or config: task -t, cargo --manifest-path, playwright/vitest --config, python manage.py. Example: in worktree A 'jaira queue run --as suite task -t /B/Taskfile.yml test' green, then B broken: 'already green', exit 0, really 201; the same with 'sh /B/t.sh', 'sh ../B/t.sh' and 'sh N/t.sh' (N a nested ignored repository); ran: two scratch repositories, exit codes compared with --again
+- **2026-12-29 11:53 · Sascha** — bughunt: change: blocker: internal/cli/queue_green.go:180 - class: leadsOut knows a path only after certain characters, so an argument that leads out in another spelling is taken for a name in the tree and kept: (a) short flags written together with a value attached, (b) file:// URLs (':(/[^/]' skips '://'). Example: in A 'make -sC/B test' and 'make -sC../B test' (while -C/B is refused), and 'node --import file:///B/t.mjs ok.mjs': green, then B broken: 'already green', exit 0, really 2, 2 and 1; ran: two scratch repositories, exit codes compared with --again
+- **2026-12-29 11:53 · Sascha** — bughunt: change: blocker: internal/cli/queue_green.go:69 - class: the git calls of checkStand inherit git's own variables, which change what 'status' answers; example: with GIT_LITERAL_PATHSPECS=1 the pathspec ':/' matches nothing, so a changed tracked file counts as clean: 'already green', exit 0, on a dirty tree. Blocker by the rule (wrong result), but rare: somebody has to set the variable; ran: GIT_LITERAL_PATHSPECS=1 jaira queue run --as suite sh t.sh after changing a tracked file (exit 0, not started)
+- **2026-12-29 11:53 · Sascha** — bughunt: change: internal/cli/queue.go:345 - class: a run with --again carries no check key, so nobody waits for it and it waits for nobody, while help and docs/COMMANDS.md say a running check is waited for; both write the same record and the one that ends last wins. Example: --again runs and goes red while a plain run of the same command, started beside it, ends green later: the red one is overwritten and the next says 'already green'. Needs a flaky check, so an edge; read
+- **2026-12-29 11:56 · Sascha** — hunt report: 4 findings, all change, 3 of them blockers, as notes on YAK569 | read whole: internal/cli/queue.go, queue_green.go with its test, core/queue (queue, green, learn, run_unix, run_windows); as a diff: settings.go, queue_test.go, lanes, roles, docs, release note, shipped.sha256 | not checked: the test suites (12th in the queue, withdrawn; not run on this commit by this hunt), Windows and macOS only read, the shipped .gz files not unpacked, limit_*/load_*/memory_* of core/queue not read (unchanged). Read of the ticket besides the hunt command: the 'decision ... hunt:' notes, and in the same output one earlier 'bughunt: done' line; commit subjects and the ticket's file name were in the session start; the starter also said that this is the closing hunt
+- **2026-12-29 11:56 · Sascha** — bughunt: done at c460fe484 - closing hunt, 4 findings (4 change, 3 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: .jaira/lanes/review.md .jaira/lanes/testing.md core/lane/builtin/27-testing.md core/lane/builtin/40-review.md core/queue/green.go core/queue/green_test.go core/queue/learn.go core/queue/queue.go core/queue/queue_test.go core/queue/run_unix.go core/queue/run_windows.go core/release/notes/YAK569.md core/role/builtin/jaira-role-tester/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/settings/settings.go core/shipped/lanes/review.d298e2ce002812bf.md.gz core/shipped/lanes/testing.020ae318d15ee29a.md.gz core/shipped/shipped.sha256 docs/COMMANDS.md internal/cli/queue.go internal/cli/queue_green.go internal/cli/queue_green_test.go internal/cli/queue_test.go
+- **2026-12-29 11:58 · Sascha** — decision (worker 2026-12-29), as the teamlead ordered: files outside the tree are no longer hashed into the key, they make the run be kept nowhere - a script or config there decides which tree is tested. Any / or .. that may lead out does the same, in every spelling. git is asked without GIT_* variables. A run with --again takes its turn after the same check, so the last result written is the last run

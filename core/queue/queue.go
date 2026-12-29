@@ -56,8 +56,8 @@ type Entry struct {
 	// LimitMB is the most memory it may take: until it starts what the caller
 	// asked for, 0 for the usual limit; then what holds, 0 for none.
 	LimitMB int `json:"limit_mb"`
-	// Check is the key its result is kept under, "" when it does not wait for
-	// the result of another one.
+	// Check is the key its result is kept under, "" when none is kept. Two with
+	// the same one run one after the other.
 	Check string `json:"check,omitempty"`
 	// Why is what it waits for.
 	Why string `json:"why"`
@@ -181,7 +181,7 @@ func admit(m Machine, line []Entry, me int, waited time.Duration) (why string, b
 		return fmt.Sprintf("only %d MB of memory are free, and below %d MB nothing starts", m.FreeMB, m.FloorMB), false
 	}
 	if twinRuns(line, e) {
-		return "the same check runs already; when it is green this one need not run", true
+		return "the same check runs already", true
 	}
 	ours, taken, mem, heavies := 0.0, 0.0, m.FreeMB-m.FloorMB, 0
 	crowding := false        // a small one just started out of patience

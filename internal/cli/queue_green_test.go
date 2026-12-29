@@ -10,6 +10,18 @@ import (
 	"testing"
 )
 
+// byName calls the helper of c by its name, through PATH: a program named with a
+// path outside the tree is not kept.
+func byName(c *exec.Cmd) *exec.Cmd {
+	for i, a := range c.Args {
+		if a == os.Args[0] {
+			c.Args[i] = filepath.Base(a)
+		}
+	}
+	c.Env = append(c.Env, "PATH="+filepath.Dir(os.Args[0])+string(os.PathListSeparator)+os.Getenv("PATH"))
+	return c
+}
+
 // A check runs once per commit and environment, and only a green one counts.
 func TestQueueRunsAGreenCheckOnce(t *testing.T) {
 	r := newQueueRig(t)
@@ -36,6 +48,7 @@ func TestQueueRunsAGreenCheckOnce(t *testing.T) {
 	// look runs c and says whether its command was started.
 	look := func(what string, c *exec.Cmd, started bool, exit int, says string) {
 		t.Helper()
+		byName(c)
 		before := runs()
 		var said bytes.Buffer
 		c.Stderr = &said
@@ -73,6 +86,7 @@ func TestQueueRunsAGreenCheckOnce(t *testing.T) {
 	look("ticket files", func() *exec.Cmd { put(".jaira/tickets/x.md", "x"); return r.run(0, count) }(), false, 0, already)
 	put("a.txt", "2")
 	look("uncommitted", r.run(0, count), true, 0, "not kept for the next run: the working tree has uncommitted changes")
+	look("uncommitted, and git told to look elsewhere", with(r.run(0, count), "GIT_LITERAL_PATHSPECS=1"), true, 0, "uncommitted changes")
 	look("uncommitted again", r.run(0, count), true, 0, "not kept")
 	git("commit", "-qam", "two")
 	git("update-index", "--skip-worktree", "a.txt")
@@ -198,10 +212,10 @@ func TestQueueCheckThatWaitedForItselfDoesNotRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	done := filepath.Join(t.TempDir(), "done")
-	first := r.run(0, "hold="+done)
+	first := byName(r.run(0, "hold="+done))
 	start(t, first)
 	r.until(t, "the first runs", func(s queueState) bool { return len(s.Running) == 1 })
-	second := r.run(0, "exit7") // would end with 7
+	second := byName(r.run(0, "exit7")) // would end with 7
 	var said bytes.Buffer
 	second.Stderr = &said
 	start(t, second)
@@ -239,17 +253,23 @@ func TestCheckStandIsOfOneEnvironment(t *testing.T) {
 	was, host := g.dir, hostname
 	g.dir = repo
 	t.Cleanup(func() { g.dir, hostname = was, host })
-	script := filepath.Join(bin, "checks.sh")
 	key := func() string {
 		t.Helper()
-		s, why := checkStand([]string{"bash", script, "--config=" + script + ".conf"})
+		s, why := checkStand([]string{"bash", "checks.sh", "--config=checks.conf"})
 		if s.key == "" {
 			t.Fatalf("no key: %s", why)
 		}
 		return s.key
 	}
-	is("checks.sh", "one")
-	is("checks.sh.conf", "y")
+	put := func(name, text string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(repo, name), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put(".git/info/exclude", "checks.*\n") // what git ignores is in no commit
+	put("checks.sh", "one")
+	put("checks.conf", "y")
 	for _, tool := range []string{"go", "node"} {
 		is(tool, "broken; exit 1")
 		if s, why := checkStand([]string{"task", "test"}); s.key != "" || !strings.Contains(why, tool+" does not say its version") {
@@ -261,8 +281,8 @@ func TestCheckStandIsOfOneEnvironment(t *testing.T) {
 	for what, set := range map[string][2]func(){
 		"machine": {func() { hostname = func() (string, error) { return "elsewhere", nil } }, func() { hostname = host }},
 		"go":      {func() { is("go", "go1.27.0") }, func() { is("go", "go1.26.1") }},
-		"script":  {func() { is("checks.sh", "two") }, func() { is("checks.sh", "one") }},
-		"config":  {func() { is("checks.sh.conf", "x") }, func() { is("checks.sh.conf", "y") }},
+		"script":  {func() { put("checks.sh", "two") }, func() { put("checks.sh", "one") }},
+		"config":  {func() { put("checks.conf", "x") }, func() { put("checks.conf", "y") }},
 		"node":    {func() { is("node", "v26.0.0") }, func() { is("node", "v24.1.0") }},
 	} {
 		set[0]()
@@ -321,6 +341,19 @@ func TestArgFilesStayInTheTree(t *testing.T) {
 		{"x", "~/check.sh"},
 		{"go", "test", "../..."},
 		{"go", "test", ".."},
+		{"make", "-sC" + away, "test"},
+		{"make", "-sC../other", "test"},
+		{"make", "-sCnested", "test"},
+		{"env", "MAKEFLAGS=-C" + away, "make"},
+		{"node", "--import", "file://" + away + "/t.mjs", "ok.mjs"},
+		{"sh", script},
+		{script},
+		{"../other/run"},
+		{"nested/run"},
+		{"sh", "nested/t.sh"},
+		{"task", "-t", script},
+		{"x", "--config=" + script},
+		{"x", "OUT=/dev/null:" + away},
 	} {
 		if files, why := argFiles(top, top, args); why == "" {
 			t.Errorf("%q is kept: %s", args, files)
@@ -336,11 +369,11 @@ func TestArgFilesStayInTheTree(t *testing.T) {
 			t.Errorf("%q is not kept: %s", args, why)
 		}
 	}
-	// A script outside counts with its content.
-	for _, args := range [][]string{{"sh", script}, {script}, {"x", "--with=" + script}, {"x", "-f" + script}} {
+	// One in the tree that git may ignore counts with its content.
+	for _, args := range [][]string{{"sh", "x.sh"}, {"./x.sh"}, {"x", "--with=x.sh"}, {"x", "-fx.sh"}} {
 		was := ""
 		for _, text := range []string{"exit 0", "exit 1"} {
-			if err := os.WriteFile(script, []byte(text), 0o644); err != nil {
+			if err := os.WriteFile(filepath.Join(top, "x.sh"), []byte(text), 0o644); err != nil {
 				t.Fatal(err)
 			}
 			files, why := argFiles(top, top, args)

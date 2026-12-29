@@ -31,7 +31,7 @@ var checkKinds = map[string]bool{"suite": true, "browser": true}
 // checkEnv are the variables that change what a check finds, whatever the
 // project. A board adds its own in .jaira/tests-env, one name per line.
 var checkEnv = []string{
-	"CI", "TZ", "LANG", "LC_ALL",
+	"CI", "TZ", "LANG", "LC_ALL", "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE",
 	"CGO_ENABLED", "GOARCH", "GODEBUG", "GOEXPERIMENT", "GOFLAGS", "GOMAXPROCS", "GOOS", "GOTOOLCHAIN", "GOWORK",
 	"NODE_ENV", "NODE_OPTIONS", "NODE_PATH",
 }
@@ -63,6 +63,8 @@ func checkStand(args []string) (s stand, why string) {
 	git := func(args ...string) (string, error) {
 		c := exec.Command("git", args...)
 		c.Dir = top
+		// Its variables choose another repository or another answer.
+		c.Env = slices.DeleteFunc(os.Environ(), func(v string) bool { return strings.HasPrefix(strings.ToUpper(v), "GIT_") })
 		out, err := c.Output()
 		return strings.TrimSpace(string(out)), err
 	}
@@ -172,59 +174,62 @@ func checkStand(args []string) (s stand, why string) {
 // leads nobody here can say.
 var notPlain = regexp.MustCompile("^-[A-Za-z]{0,3}c$|[\\s;&<>'\"`\\\\]|\\$[A-Za-z_{(@*0-9]")
 
-// leadsOut is a path in an argument that may leave the working tree: absolute,
-// upwards, of a home folder, or behind an @.
-var leadsOut = regexp.MustCompile(`(^|=|,|^-[A-Za-z])(/|~|@)|:(/[^/]|~|@)|(^|[=,:/]|^-[A-Za-z])\.\.(/|$)`)
+// leadsOut is an argument that may name something outside the working tree: a
+// path from the root or upwards, a home folder, what stands behind an @, and any
+// of them written onto a flag. A web address, taken out before, is none.
+var (
+	leadsOut = regexp.MustCompile(`(^|[^\w.*)\]}-])/|(^|[^.])\.\.($|[^.])|(^|[=,:])[~@]|(^|[=,:])-[^=]*[/~@]`)
+	webHost  = regexp.MustCompile(`\bhttps?://`)
+)
 
-// argFiles is the hash of every file args name: a script in a temporary folder
-// is no part of the commit, and it changes between two runs. why says that one
-// of args may lead out of the working tree at top, where neither its commit nor
-// its changes say what runs; what is not understood counts as that. dir is the
-// folder of the command, and both are free of links.
+// argFiles is the hash of every file args name: one that git ignores is no part
+// of the commit, and it changes between two runs. why says that one of args may
+// lead out of the working tree at top. A script or a configuration there
+// decides which tree is tested, and neither the commit nor the changes here say
+// what runs; so what is not understood counts as that, too. dir is the folder of
+// the command, and both are free of links.
 func argFiles(top, dir string, args []string) (files, why string) {
 	sums := map[string]string{}
 	for i, arg := range args {
 		if i > 0 && notPlain.MatchString(arg) {
 			return "", fmt.Sprintf("%.40q may lead anywhere; only a plain command is kept, so put a line for a shell into a script", arg)
 		}
-		_, value, _ := strings.Cut(arg, "=")
-		names := []string{arg, value}
-		if len(arg) > 2 && arg[0] == '-' && arg[1] != '-' {
-			names = append(names, arg[2:])
+		seen := webHost.ReplaceAllString(strings.TrimSuffix("="+arg, "="+os.DevNull), "")
+		if filepath.IsAbs(arg) && arg != os.DevNull || leadsOut.MatchString(strings.TrimPrefix(seen, "=")) {
+			return "", arg + " on its command line may lead out of this working tree; run it from the folder it tests"
 		}
-		named := false // one of names is a file, or the null device
+		names := append([]string{arg}, strings.FieldsFunc(arg, func(r rune) bool { return strings.ContainsRune("=,:", r) })...)
+		if strings.HasPrefix(arg, "-") { // -Cfolder, -sCfolder
+			for at := 2; at < len(arg); at++ {
+				names = append(names, arg[at:])
+			}
+		}
 		for _, name := range names {
-			if name == "" {
-				continue
+			if i == 0 && !strings.Contains(name, "/") || filepath.IsAbs(name) {
+				continue // a program of the PATH; the null device
 			}
-			p := name
-			if !filepath.IsAbs(p) {
-				p = filepath.Join(dir, p)
-			}
-			fi, err := os.Stat(p)
-			switch {
-			case name == os.DevNull:
-				named = true
-			case err == nil && fi.Mode().IsRegular():
-				f, err := os.Open(p)
-				if err != nil {
-					return "", err.Error()
-				}
-				h := sha256.New()
-				_, err = io.Copy(h, f)
-				f.Close()
-				if err != nil {
-					return "", err.Error()
-				}
-				sums[name], named = hex.EncodeToString(h.Sum(nil)), true
-			case err == nil && !fi.IsDir():
-				return "", name + " on its command line is no file that can be compared"
-			case !filepath.IsAbs(name) && !within(top, p):
+			p := filepath.Join(dir, name)
+			if !within(top, p) {
 				return "", name + " on its command line is outside this working tree; run it from there"
 			}
-		}
-		if !named && (filepath.IsAbs(arg) || filepath.IsAbs(value) || leadsOut.MatchString(arg)) {
-			return "", arg + " on its command line may lead out of this working tree; run it from the folder it tests"
+			fi, err := os.Stat(p)
+			if err != nil || fi.IsDir() {
+				continue
+			}
+			if !fi.Mode().IsRegular() {
+				return "", name + " on its command line is no file that can be compared"
+			}
+			f, err := os.Open(p)
+			if err != nil {
+				return "", err.Error()
+			}
+			h := sha256.New()
+			_, err = io.Copy(h, f)
+			f.Close()
+			if err != nil {
+				return "", err.Error()
+			}
+			sums[name] = hex.EncodeToString(h.Sum(nil))
 		}
 	}
 	return fmt.Sprint(sums), "" // sorted by name
