@@ -384,7 +384,9 @@ func TestUpdateShowsWhatWasTypedIntoItsNote(t *testing.T) {
 func TestUpdateTakesTheRemovalOfItsOwnNote(t *testing.T) {
 	clone, h, id, file := liftBoard(t)
 	before, _ := os.ReadFile(file)
-	edit(t, file, set("goal", "first goal"))
+	// By somebody else, as update writes its own name: within one second the file without
+	// the note is otherwise, byte for byte, the one taken here, and a known state is left alone.
+	edit(t, file, func(s string) string { return set("updated-by", "somebody")(set("goal", "first goal")(s)) })
 	update(t, clone)
 	mustCLI(t, clone, "export", h)
 	gitRun(t, clone, "commit", "--quiet", "-am", "with the note")
