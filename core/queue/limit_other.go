@@ -11,6 +11,6 @@ type scope struct{}
 
 func limiting(int) []string { return nil }
 
-func limit(*exec.Cmd, int) *scope { return nil }
+func limit(*exec.Cmd, []string, int) *scope { return nil }
 
 func (s *scope) ended() OutOfMemory { return "" }

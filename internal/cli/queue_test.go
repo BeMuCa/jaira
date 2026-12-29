@@ -331,6 +331,46 @@ func TestQueueEndsARunOverItsLimit(t *testing.T) {
 	}
 }
 
+// With a limit another program starts the command, and what cannot be started
+// still ends as in a shell; so does one with arguments that look like flags.
+func TestQueueSaysWhatCannotBeStarted(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("scripts and formats are different there")
+	}
+	r := newQueueRig(t)
+	dir := t.TempDir()
+	for name, c := range map[string]struct {
+		text string
+		mode os.FileMode
+		args []string
+		code int
+		out  string
+	}{
+		"no-interpreter": {"#!/no/such/interpreter\n", 0o755, nil, 127, ""},
+		"no-format":      {"echo a shell read this\n", 0o755, nil, 126, ""},
+		"not-executable": {"#!/bin/sh\necho ran\n", 0o644, nil, 126, ""},
+		"flags":          {"#!/bin/sh\necho \"$@\"\n", 0o755, []string{"--help", "-x", "--", "a b"}, 0, "--help -x -- a b\n"},
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(c.text), c.mode); err != nil {
+			t.Fatal(err)
+		}
+		for _, limited := range []bool{true, false} {
+			run := exec.Command(r.bin, append([]string{"queue", "run", "--", "./" + name}, c.args...)...)
+			run.Dir = dir
+			run.Env = append(os.Environ(), "JAIRA_HOME="+r.home, "JAIRA_TEST_MACHINE=8 0 16000 12000")
+			if !limited {
+				run.Env = append(run.Env, "PATH=/nowhere") // no systemd-run
+			}
+			var out, errOut bytes.Buffer
+			run.Stdout, run.Stderr = &out, &errOut
+			_ = run.Run()
+			if code := run.ProcessState.ExitCode(); code != c.code || out.String() != c.out || (code != 0) != strings.Contains(errOut.String(), "jaira queue: ") {
+				t.Errorf("%s, limited %v: exit %d, stdout %q, stderr %q", name, limited, code, out.String(), errOut.String())
+			}
+		}
+	}
+}
+
 // Six at once out of two repositories, each of a kind never measured: it is
 // taken for most of the machine, so never two at a time.
 func TestQueueRunsTheUnmeasuredOneAtATime(t *testing.T) {

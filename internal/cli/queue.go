@@ -147,7 +147,7 @@ living process. One that was killed is out of it as soon as its command is gone.
 			return nil
 		},
 	}
-	cmd.AddCommand(newQueueRunCmd(), newQueueGuardCmd())
+	cmd.AddCommand(newQueueRunCmd(), newQueueGuardCmd(), newQueueExecCmd())
 	return cmd
 }
 
@@ -231,6 +231,22 @@ func newQueueGuardCmd() *cobra.Command {
 	}
 }
 
+// newQueueExecCmd is what 'jaira queue run' starts inside the memory limit of a
+// run, never a person: it becomes the command, or says why it cannot.
+func newQueueExecCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:                "exec <file> <name> [argument...]",
+		Hidden:             true,
+		DisableFlagParsing: true, // they are the command's
+		Args:               minArgs(2),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			err := &fs.PathError{Op: "exec", Path: args[0], Err: syscall.Exec(args[0], args[1:], os.Environ())}
+			fmt.Fprintf(cmd.ErrOrStderr(), "jaira queue: %v\n", err)
+			return commandExit(startCode(err))
+		},
+	}
+}
+
 // kindName is what --as takes: one word, so that two spellings are not two kinds.
 var kindName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,31}$`)
 
@@ -297,11 +313,11 @@ func runQueued(cmd *cobra.Command, forTicket, kind string, memory int, args []st
 		defer slot.Release()
 		c.Env = append(os.Environ(), queueEnv+"="+strconv.Itoa(os.Getpid()))
 	}
-	var guard []string
-	if self, err := os.Executable(); err == nil {
-		guard = []string{self, "queue", "guard"}
+	var self []string
+	if exe, err := os.Executable(); err == nil {
+		self = []string{exe, "queue"}
 	}
-	code, err := queue.Run(c, guard, slot)
+	code, err := queue.Run(c, self, slot)
 	if err != nil {
 		return own(startCode(err), err)
 	}

@@ -11,8 +11,6 @@ import (
 	"strings"
 	"syscall"
 	"time"
-
-	"golang.org/x/sys/unix"
 )
 
 // oomScore is what a run is started at, of 1000. Out of memory, Linux ends the
@@ -87,21 +85,13 @@ func limiting(mb int) []string {
 }
 
 // limit puts cmd into a scope that may take mb of memory and no swap; nil when
-// this machine cannot. systemd-run becomes the command: its process id, its
-// group and its input stay what they are without it.
-func limit(cmd *exec.Cmd, mb int) *scope {
-	if mb <= 0 {
+// this machine cannot. systemd-run becomes 'jaira queue exec' and that the
+// command: its process id, its group and its input stay what they are without
+// them. In between because systemd-run says of a command that cannot be started
+// only 1, and gives a file it cannot run to sh.
+func limit(cmd *exec.Cmd, self []string, mb int) *scope {
+	if mb <= 0 || len(self) == 0 || cmd.Err != nil {
 		return nil
-	}
-	command := cmd.Path
-	at := command
-	if !filepath.IsAbs(command) {
-		// Relative to the directory cmd starts in, as without systemd-run.
-		command = "./" + strings.TrimPrefix(command, "./")
-		at = filepath.Join(cmd.Dir, command)
-	}
-	if st, err := os.Stat(at); err != nil || st.IsDir() || unix.Access(at, unix.X_OK) != nil {
-		return nil // for the start to fail with the reason
 	}
 	flags := limiting(mb)
 	if flags == nil {
@@ -110,8 +100,10 @@ func limit(cmd *exec.Cmd, mb int) *scope {
 	path, _ := exec.LookPath("systemd-run") // limiting has just run it
 	s := &scope{unit: fmt.Sprintf("jaira-run-%d-%d.scope", os.Getpid(), time.Now().UnixNano()), mb: mb}
 	args := append([]string{path}, flags...)
-	args = append(args, "--unit", s.unit, "--", command)
-	cmd.Path, cmd.Args = path, append(args, cmd.Args[1:]...)
+	// This very program, also when an update has replaced its file since.
+	args = append(args, "--unit", s.unit, "--", fmt.Sprintf("/proc/%d/exe", os.Getpid()))
+	args = append(append(args, self[1:]...), "exec", cmd.Path)
+	cmd.Path, cmd.Args = path, append(args, cmd.Args...)
 	return s
 }
 

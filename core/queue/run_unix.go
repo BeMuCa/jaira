@@ -54,8 +54,7 @@ const markEnv = "JAIRA_QUEUE_RUN"
 // The command gets a process group of its own, and stopping this process stops
 // everything the command started: a test run is a tree, and ending only its
 // root left the tests running beside whoever came next. That holds for kill -9
-// too: guard is the command line of a process that calls Guard, to which the
-// command's process id is added. It holds slot's entry, and so its turn, along
+// too: self is the command line of 'jaira queue', whose guard calls Guard. It holds slot's entry, and so its turn, along
 // with this process, so the next one waits, and sees for whom, until the tree
 // is gone.
 // slot is nil inside another run. At a terminal the command stays in the group
@@ -63,7 +62,7 @@ const markEnv = "JAIRA_QUEUE_RUN"
 // terminal sends ends the command at the same moment as it gets here, too late
 // to read the tree, so there the tree is read every second and remembered, for
 // what marked cannot see.
-func Run(cmd *exec.Cmd, guard []string, slot *Slot) (int, error) {
+func Run(cmd *exec.Cmd, self []string, slot *Slot) (int, error) {
 	sigs := make(chan os.Signal, 4)
 	defer signal.Stop(sigs)
 	for _, sig := range []os.Signal{syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP, syscall.SIGQUIT} {
@@ -99,7 +98,7 @@ func Run(cmd *exec.Cmd, guard []string, slot *Slot) (int, error) {
 	var within *scope
 	if slot != nil {
 		mb := slot.limitMB()
-		if within = limit(cmd, mb); within == nil {
+		if within = limit(cmd, self, mb); within == nil {
 			mb = 0
 		}
 		slot.limited(mb)
@@ -111,7 +110,7 @@ func Run(cmd *exec.Cmd, guard []string, slot *Slot) (int, error) {
 		return 0, err
 	}
 	pid := cmd.Process.Pid
-	tell, end := startGuard(guard, pid, mark, slot)
+	tell, end := startGuard(self, pid, mark, slot)
 	defer end()
 	found := map[int]bool{pid: true}
 	// Only at a terminal does a stop reach what the ticks have found.
@@ -194,12 +193,12 @@ func Run(cmd *exec.Cmd, guard []string, slot *Slot) (int, error) {
 // notices by its input, which the kernel closes with this process; tell writes
 // the tree known so far there. When it cannot be started the command runs all
 // the same.
-func startGuard(line []string, command int, mark string, slot *Slot) (tell func(found map[int]bool), end func()) {
+func startGuard(self []string, command int, mark string, slot *Slot) (tell func(found map[int]bool), end func()) {
 	tell, end = func(map[int]bool) {}, func() {}
-	if len(line) == 0 {
+	if len(self) == 0 {
 		return tell, end
 	}
-	g := exec.Command(line[0], append(line[1:len(line):len(line)], strconv.Itoa(command))...)
+	g := exec.Command(self[0], append(slices.Clone(self[1:]), "guard", strconv.Itoa(command))...)
 	g.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	if slot != nil {
 		// A lock belongs to the open file, whoever has it open.
