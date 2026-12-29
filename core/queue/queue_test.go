@@ -37,6 +37,8 @@ func TestAdmit(t *testing.T) {
 	outer, inner := run("", 1, 512, true), run("video", 3, 1000, true)
 	outer.PID, inner.Inside = 7, 7
 	outer.Used, inner.Used = load(3, 1000, 9), load(3, 1000, 9)
+	twin, twinRuns, other := run("suite", 1, 100, false), run("suite", 1, 100, true), run("suite", 1, 100, true)
+	twin.Check, twinRuns.Check, other.Check = "a", "a", "b"
 	littles := make([]Entry, 8)
 	for i := range littles {
 		littles[i] = run("", 1, 512, true)
@@ -71,6 +73,9 @@ func TestAdmit(t *testing.T) {
 		"and hides no load from outside":           {on(6, 12000), []Entry{outer, inner, run("suite", 3, 2000, false)}, 0, "cores"},
 		"one just started is not from outside":     {on(5, 12000), []Entry{video, little}, 0, ""},
 		"a machine that tells nothing":             {Machine{Cores: 8}, []Entry{video, waitingVideo}, 0, "cores"},
+		"the same check waits for its result":      {box, []Entry{twinRuns, twin}, time.Hour, "the same check runs already"},
+		"another check does not":                   {box, []Entry{other, twin}, 0, ""},
+		"nor two that are no checks":               {box, []Entry{run("suite", 1, 100, true), run("suite", 1, 100, false)}, 0, ""},
 		"nothing known, nothing running":           {Machine{Cores: 1}, []Entry{run("suite", 0.75, 0, false)}, 0, ""},
 	} {
 		why, _ := admit(c.m, c.line, len(c.line)-1, c.waited)

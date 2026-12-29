@@ -194,14 +194,15 @@ needs Linux with systemd; 'jaira queue' says when there is none.
 A check runs once per commit: how a run of kind suite or browser ended is kept,
 and when the same command in the same folder was green on this commit, jaira says
 so on stderr, ends with 0 and does not start it. --again starts it all the same.
-A red one always runs again. The result counts for every worktree of the
-repository, on this machine, with the same version of Go and Node and the same
-values of CI, TZ, LANG, LC_ALL, the usual GO* and NODE_* variables and those
-.jaira/tests-env names, one per line. It is not kept with uncommitted changes
-(ticket files aside), or when the command is given input on stdin. A file the
-command names, a script in /tmp say, counts with its content; other files outside
-the repository and those git ignores are not looked at, and a pipe without pipefail is green whatever its
-first command said. Runs of any other kind, and small ones, always start.
+A red one always runs again, and one that is running already is waited for. The
+result counts for every worktree of the repository, on this machine, with the
+same version of Go and Node and the same values of CI, TZ, LANG, LC_ALL, the
+usual GO* and NODE_* variables and those .jaira/tests-env names, one per line.
+It is not kept with uncommitted changes (ticket files aside), or when the command
+is given input on stdin. A file the command names, a script in /tmp say, counts
+with its content; other files outside the repository and those git ignores are
+not looked at, and a pipe without pipefail is green whatever its first command
+said. Runs of any other kind, and small ones, always start.
 
 Everything after the command belongs to it, flags included. It is started
 directly, without a shell. The ticket shown in 'jaira queue' is the one the
@@ -323,6 +324,9 @@ func runQueued(cmd *cobra.Command, forTicket, kind string, memory int, again boo
 			PID: os.Getpid(), Kind: kind, Ticket: cmp.Or(strings.ToUpper(forTicket), queueTicket()),
 			Repo: cmp.Or(gitwt.MainCheckout(top), top), Command: strings.Join(args, " "), Queued: time.Now(),
 			Inside: around, LimitMB: memory,
+		}
+		if !again {
+			e.Check = on.key
 		}
 		waited := false
 		calm := quitQuietly()

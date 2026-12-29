@@ -114,6 +114,13 @@ func TestQueueCheckThatWaitedForItselfDoesNotRun(t *testing.T) {
 	if out, err := c.CombinedOutput(); err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
+	// So light a kind that two would run side by side.
+	if err := os.MkdirAll(filepath.Join(r.home, "queue"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(r.home, "queue", "loads.json"), []byte(`{"kinds":{"suite":{"cores":0.1,"mem_mb":10,"seconds":60}}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	done := filepath.Join(t.TempDir(), "done")
 	first := r.run(0, "hold="+done)
 	start(t, first)

@@ -5,9 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"io"
-	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -15,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/BeMuCa/jaira/core/gitwt"
+	"github.com/BeMuCa/jaira/core/settings"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -69,7 +68,7 @@ func checkStand(args []string) (s stand, why string) {
 	if hasInput(os.Stdin) {
 		return stand{}, "it is given input, which nobody compares (</dev/null gives it none)"
 	}
-	names, err := boardEnv(top)
+	names, err := settings.TestsEnv(top)
 	if err != nil {
 		return stand{}, err.Error()
 	}
@@ -143,22 +142,4 @@ func hasInput(f *os.File) bool {
 		return false
 	}
 	return !fi.Mode().IsRegular() || fi.Size() > 0
-}
-
-// boardEnv is the names in .jaira/tests-env; blank lines and # comments are
-// left out.
-func boardEnv(top string) (names []string, err error) {
-	b, err := os.ReadFile(filepath.Join(top, ticket.DirName, "tests-env"))
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	for _, l := range strings.Split(string(b), "\n") {
-		if l = strings.TrimSpace(l); l != "" && !strings.HasPrefix(l, "#") {
-			names = append(names, l)
-		}
-	}
-	return names, nil
 }

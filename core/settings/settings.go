@@ -602,20 +602,32 @@ func BoardTestsAlwaysPath(root string) string {
 // TestsAlways returns the commands BoardTestsAlwaysPath names, none without
 // the file.
 func TestsAlways(root string) ([]string, error) {
-	b, err := os.ReadFile(BoardTestsAlwaysPath(root))
+	return listFile(BoardTestsAlwaysPath(root))
+}
+
+// TestsEnv returns the variables .jaira/tests-env names, whose value changes
+// what the tests of the board at root find; none without the file.
+func TestsEnv(root string) ([]string, error) {
+	return listFile(filepath.Join(root, ticket.DirName, "tests-env"))
+}
+
+// listFile reads one entry per line, blank lines and # comments left out; none
+// without the file.
+func listFile(path string) ([]string, error) {
+	b, err := os.ReadFile(path)
 	if os.IsNotExist(err) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	var cmds []string
+	var entries []string
 	for _, line := range strings.Split(strings.TrimPrefix(string(b), "\uFEFF"), "\n") {
 		if line = strings.TrimSpace(line); line != "" && !strings.HasPrefix(line, "#") {
-			cmds = append(cmds, line)
+			entries = append(entries, line)
 		}
 	}
-	return cmds, nil
+	return entries, nil
 }
 
 // SetBoardTests writes the board's choice; TestsAll removes the file, because
