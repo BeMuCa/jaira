@@ -1,7 +1,7 @@
 ---
 id: 01MB0MK6K7FS529RGHABDF2AND
 title: "Ein frischer Klon zeigt alle Tickets oder sagt, dass welche fehlen"
-status: testing
+status: in-progress
 ready: true
 creator: Sascha
 goal: "Wer klont und jaira startet, sieht dasselbe Board wie alle anderen."
@@ -25,8 +25,9 @@ commits:
   - 4ed8396bb4539182bf623f60d600ffd10475651c
   - dab7bcedc29cb4d53a6a1c971fe463ed26f93421
   - d2eb793fee1fe28f51e71710fa72a1548a567da2
+  - 80e2a892c64032bfe438375884c15bdfb2829bcf
 created-at: 2026-12-29T10:12:36Z
-updated-at: 2026-12-29T16:38:43Z
+updated-at: 2026-12-29T16:57:15Z
 updated-by: Sascha
 assignee: Sascha
 assigned-by: Sascha
@@ -37,13 +38,13 @@ outcome-why: "a clone does not bring refs/jaira/*, so list and next showed 31 of
 outcome-resolves: "all five items: fresh-clone test, one stderr line, same 15 git processes and no network afterwards, board and launcher, release note"
 executed-by: opus-5-6 medium
 review-summary: "none"
-round: 8
+round: 10
 back-from: testing
 back-by: lane
 back-count: 1
 review-gaps: "kept as it is: gitref.CommonDir beside ticket.CommonGitDir, which must go on answering \"\" with an old git because the state in ~/.jaira is keyed by it; taken out earlier: own write-and-rename, UsableBoard with its cache and lock"
-test-verdict: "fail: TestOldBoardsAndOldRefsMoveToIDsWithoutAgreement, 'reading wrote: q4-24QJVY.md,q5-4VNBJ3.md'; six other packages green on be3d41fd6"
-hunt-verdict: "pass: 7 readings, last bughunt done at be3d41fd6 with 0 change; blockers of the earlier ones corrected and read again; 2 pre-existing filed (WNB8X9 and the symlink one of 'worker ls'); two notes for the person: set-url under one name, two remotes sharing one mark; no secrets hunt: the change only reads from the remote"
+test-verdict: "pass: core/gitref, core/refsync, core/release, core/ticket, internal/wintrap, internal/tui whole on be3d41fd6 (after it only internal/cli/fetch.go changed); internal/cli whole on be3d41fd6 had one red test, corrected in 80e2a892c, there the 61 tests of the touched files are green (209.7s); core/role shipped-version check and internal/wintrap green on 80e2a892c; whole suite: not run yet, internal/cli whole not repeated on 80e2a892c (teamlead: CI on the pull request runs it)"
+hunt-verdict: "fail: reading at 80e2a892c, 1 blocker open: a fresh clone that holds a milestone file from before IDs answers its first command without the milestones that came on refs, and says nothing (internal/cli/fetch.go:54); limit of readings reached again"
 question: ""
 ---
 
@@ -162,3 +163,18 @@ The answer has to be a note 'decision (teamlead 2026-12-29): hunt: ...', then cl
 - **2026-12-29 15:48 · Sascha** — waiting: the touched packages through heavy (~/.cache/jaira-probes/DF2AND.*/pkgs2.txt), nothing else open in testing, since 15:48
 - **2026-12-29 16:33 · Sascha** — waiting: internal/cli at 35 of 40 min since 16:33; the other six packages are green on be3d41fd6. If it times out (teamlead: do not repeat it whole, CI on the pull request does): only the tests in these files of internal/cli, firstfetch fetchcost resend lostraces milestoneref boardremote startupgit dryrun json hook filedaway (_test.go), the list is in ~/.cache/jaira-probes/DF2AND.*/run
 - **2026-12-29 16:38 · Sascha** — testing: class: a command that only reads changes milestone files that are here already; example: internal/cli/milestoneref_test.go:872 'reading wrote: q4-24QJVY.md,q5-4VNBJ3.md', the first fetch of 'milestone ls' ran milestone.Migrate on files from before IDs; fix: the first fetch leaves a board with such files to the background fetch, which has always moved them
+- **2026-12-29 16:40 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-29 16:40 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-29 16:40 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-29 16:40 · Sascha** — waiting: reading of the milestone correction (background agent) and the chosen internal/cli tests (~/.cache/jaira-probes/DF2AND.*/sel.txt) since 16:40
+- **2026-12-29 16:47 · Sascha** — waiting: only the reading of the milestone correction (background agent), the tests on 80e2a892c are green, since 16:47
+- **2026-12-29 16:55 · Sascha** — bughunt: change: blocker: internal/cli/fetch.go:54 - class: where a milestone file from before IDs lies in the clone, the first command drops every milestone that came on refs, not only the move of old files, says nothing, and answers from the incomplete disk. FirstFetch has set the mark to fetched, so no 'tickets may be missing' line either; only the background fetch, after the command, writes them. Example: fresh clone with committed .jaira/milestones/old-plan.md and round-one on its ref. 'jaira milestone ls' shows only old-plan (--json: count 1), exit 0, stderr silent; 4s later the same command shows both. Same path: 'jaira list --milestone round-one' as first command (No tickets match, exit 0; read: milestone unknown on disk) and 'jaira logbook round-one' (not found, exit 5; 4s later it files it) - logbook writes, but migrateHeld does not fetch the refs' files. 'milestone set' is fine, migrateMilestones fetches again. Control: without the old file the first ls and the first logbook are right. blame: 80e2a892c. ran: built binary, bare remote, fresh clone per command
+- **2026-12-29 16:55 · Sascha** — hunt report: 1 finding (1 change, blocker), as a note on DF2AND | read as a diff: internal/cli/fetch.go against be3d41fd6, with its callers openStore, maybeFetch, migrateMilestones, migrateHeld, and FirstFetch, FetchMilestones, IncomingMilestones, Pending, Migrate; core/refsync/first.go, schedule.go and core/milestone/migrate.go whole | not checked: case-insensitive file systems; no test suite run, only the built binary. The starting context showed me the last commit subjects, and I read core/release/notes/DF2AND.md, so I knew roughly what the change is for
+- **2026-12-29 16:55 · Sascha** — bughunt: done at 80e2a892c - fix check, 1 findings (1 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: README.md core/gitref/commondir_test.go core/gitref/gitref.go core/gitref/limit_test.go core/refsync/first.go core/refsync/first_test.go core/refsync/refsync.go core/refsync/schedule.go core/refsync/send.go core/release/notes/DF2AND.md core/ticket/store.go docs/COMMANDS.md internal/cli/fetch.go internal/cli/firstfetch_test.go internal/cli/root.go internal/tui/firstfetch_test.go internal/tui/home.go internal/tui/model.go internal/tui/refs.go internal/tui/view.go
+- **2026-12-29 16:56 · Sascha** — question to the teamlead, jaira hunt says read: limit again; nothing is corrected until answered. The decisions of today cover a .git that cannot be written and git before 2.31; this is neither. Open blocker, made by my own correction 80e2a892c: a fresh clone with a committed milestone file from before IDs (old-plan.md) and other milestones on refs. The first command skips writing ALL milestone files, so 'milestone ls' shows only old-plan, 'list --milestone round-one' finds nothing, 'logbook round-one' exits 5; no line; right a few seconds later, after the background fetch. Tickets are not affected, nothing is lost.
+1) (Recommended) leave out only the move: the first fetch writes the files the refs carry (IncomingMilestones under the milestone lock) and skips only Migrate and the publishing after it. A few lines and a test with an old file beside a ref; one more reading. An old file whose milestone is on an ID ref already is merged into that one, as the background fetch does.
+2) let the first fetch move old files too, as the background fetch does a moment later: takes 80e2a892c back, but 'milestone ls' then writes once in a fresh clone, against docs ('milestone ls' moves nothing), and TestOldBoardsAndOldRefsMoveToIDsWithoutAgreement has to change.
+3) known limit as it is.
+The answer has to be a note 'decision (teamlead 2026-12-29): hunt: ...', then clear the question.
+- **2026-12-29 16:56 · Sascha** — decision (teamlead 2026-12-29): hunt: option 1. The first fetch writes what the refs bring and moves no old milestone file; a test with an old file beside a ref. One reading of it, then merge, fresh review. No closing hunt unless signoff refuses without it, then once.
+- **2026-12-29 16:57 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)

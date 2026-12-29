@@ -51,18 +51,26 @@ func firstFetch(s *ticket.Store) {
 		return
 	}
 	peopleCache = nil // the names came with it
-	if milestone.Pending(s.Root) {
-		// Files from before IDs, which the next step would move. A command that
-		// only reads leaves them; the fetch in the background moves them.
-		return
-	}
-	// A milestone is read from its file, not from its ref.
-	ms, err := fetchMilestones(s)
+	conflicts, err := firstMilestones(s)
 	if err != nil {
 		warnRef(map[string]any{"error": err.Error()},
 			"jaira: warning: the milestones could not be written here: %v", err)
 	}
-	reportConflicts(ms.Conflicts)
+	reportConflicts(conflicts)
+}
+
+// firstMilestones writes the files of the milestones that came on refs: one is
+// read from its file, not from its ref. Files from before IDs are not moved, as
+// fetchMilestones would: the command may only read, and the fetch in the
+// background moves them.
+func firstMilestones(s *ticket.Store) ([]milestone.Conflict, error) {
+	unlock, err := s.Lock(milestone.LockName)
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
+	_, _, _, conflicts, err := refs.IncomingMilestones(s.Root)
+	return conflicts, warnIfRecordOnly(err)
 }
 
 // sayNotFetched is the one line about a clone that may not show every ticket.

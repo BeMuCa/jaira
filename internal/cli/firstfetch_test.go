@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/BeMuCa/jaira/core/gitref"
+	"github.com/BeMuCa/jaira/core/milestone"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -93,6 +94,36 @@ func TestTheFirstCommandInAFreshCloneShowsTheWholeBoard(t *testing.T) {
 			}
 			if n := networkCalls(gitCallsIn(t, log, func() { said(t, clone, tc.args...) })); len(n) != 0 {
 				t.Errorf("the second command asks the network: %v", n)
+			}
+		})
+	}
+}
+
+// A milestone file from before IDs in the clone is left as it is by a command
+// that only reads, and hides none of the milestones that came on refs.
+func TestAnOldMilestoneFileHidesNoneFromTheRefs(t *testing.T) {
+	for _, tc := range []struct{ name, want string }{
+		{"milestone ls", "round-one"},
+		{"list --milestone round-one", ""},
+		{"logbook round-one", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			clone, _ := freshClone(t)
+			const old = "---\ncolor: 45\n---\n\n# old-plan\n"
+			oldMilestoneFiles(t, clone, map[string]string{"old-plan.md": old})
+			out, stderr := said(t, clone, strings.Fields(tc.name)...)
+			if !strings.Contains(out, tc.want) || strings.Contains(out+stderr, "unknown") {
+				t.Errorf("round-one is not found:\n%s%s", out, stderr)
+			}
+			if strings.HasPrefix(tc.name, "logbook") {
+				return // a write, which moves old files
+			}
+			b, err := os.ReadFile(filepath.Join(milestone.Dir(clone), "old-plan.md"))
+			if err != nil || string(b) != old {
+				t.Errorf("a command that only reads changed old-plan.md: %v\n%s", err, b)
+			}
+			if names := milestoneDirNames(t, clone); !strings.Contains(names, "round-one-") {
+				t.Errorf("round-one has no file: %s", names)
 			}
 		})
 	}
