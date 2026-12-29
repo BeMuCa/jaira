@@ -3,7 +3,7 @@ import type { ElementTable, EngineInterface, PromptSubmitInput, PromptSubmitResu
 import type { BoardView, CacheState, Presence, ThreadTally } from '../types'
 import {
   acceptTreeFor, asksOfTicket, type Board, type Boards, boardArgs, errorOf, inLogbook, type Missing, withBoard, type Asks, questionsOf, runningOf, branchesFor, carrierFor, type Carrier, commitNaming, defaultBranchOf, remoteFor, type Forge, newWorktreeFor, worktreeOfBranch, pendingOf, ticketsNamed, originOf, hasPullRequest, onHost, repoViewCommand, targetRepoOf,
-  aliveIn, diedOf, explanationNotes, explanationOf, huntOf, isOlder, lightOf, lanesOf, MIN_JAIRA, otherBoardsOf, owedOf, STALLED_MS, stalledOf, unblockedBy, pullRequestsCommand, stepAfterAccept, type StepAfterAccept, groupsOf, hasRunOut, KILLS_SCRIPT, killsOf, type Kills, noteOf, whoOf, mainRepoOf, otherRefusal, ownTreeFor, questionChoices, diskOf, snapshotOf, versionOf, withoutWarnings, upwards, worktreeFor,
+  aliveIn, diedOf, explanationNotes, explanationOf, huntOf, isOlder, lightOf, lanesOf, MIN_JAIRA, otherBoardsOf, owedOf, STALLED_MS, stalledOf, isWaitingNoted, WAITS_MS, unblockedBy, pullRequestsCommand, stepAfterAccept, type StepAfterAccept, groupsOf, hasRunOut, KILLS_SCRIPT, killsOf, type Kills, noteOf, whoOf, mainRepoOf, otherRefusal, ownTreeFor, questionChoices, diskOf, snapshotOf, versionOf, withoutWarnings, upwards, worktreeFor,
   offeredRelease, parse, upgradeCheckOf, lanesBetween, prWhenOf, pullRequestsIn, pullRequestsOf, sameAddress,
   clipLines, commitsOf, titleOf, createdHandle, DIFF_LINES, notePaths, decisionLines, executionOf, chosenItems, decisionWaits, phoneAskOf, phoneDecisionOf, type PhoneAsk, type PhoneDecision, waitsForAnswer, oneLine, decisionsOf, followTitle, gapItems, answered, isSeenLimit, markNew, returnedOf, turnOf, languageOf, NOTE_MARK, reasonOf, reasonPrompt, releaseLines, rephrasedOf, seenItemsOf, seenProof, seenToTick, type SeenItem, standOf, storyOf, translatePrompt,
   IN_TURN, type Action, type Agent, type Reached, type GapItem, type Hunt, type HuntState, type Returned, type Story, type NoteClass, type Option, type Waiting,
@@ -963,12 +963,21 @@ async function wakeForStalled($: EngineInterface): Promise<void> {
   for (const { id, lane, status, since } of boards.flatMap(b => stalledOf(b.lanes, b.list, tabs, now, answeredAt))) {
     const key = `${STALLED_PREFIX}${root}:${id}`
     if (await isMarked($, key, said => typeof said === 'number' && said >= since)) continue
+    if (await mayStillWait($, id, now - since)) continue
     if (await othersToTell($, board.dir, id)) continue
     await mark($, key, since)
     void wake($, t.toSessionStalled(id, lane, t.stalledHow(status), Math.floor((now - since) / 60_000)), () => unmark($, key))
   }
   const keys = await markedKeys($, STALLED_PREFIX)
   for (const old of keys.slice(0, Math.max(0, keys.length - 100))) await unmark($, old)
+}
+
+// Whether a worker that stands still for so long said it would wait: then it
+// has until WAITS_MS. A ticket that cannot be read counts as one that did not.
+async function mayStillWait($: EngineInterface, id: string, still: number): Promise<boolean> {
+  if (!board || still >= WAITS_MS) return false
+  const shown = await run($, ['jaira', 'show', id, '--json'], await ticketDir($, board, id))
+  return shown?.exitCode === 0 && isWaitingNoted(shown.stdout)
 }
 
 type Alive = { labels: string[]; kills: Kills }
@@ -1088,7 +1097,9 @@ async function keepWarm($: EngineInterface, threshold: number, limit: number): P
   }
   if (running.length + asked.length === 0) return
   const records = await readRecords($).catch(() => [])
-  const still = await mine(look.boards.flatMap(b => stalledOf(b.lanes, b.list, look.tabs, at, id => carrierOf(records, id)?.lastAnswerAt)))
+  const quiet = await mine(look.boards.flatMap(b => stalledOf(b.lanes, b.list, look.tabs, at, id => carrierOf(records, id)?.lastAnswerAt)))
+  const waits = await Promise.all(quiet.map(x => mayStillWait($, x.id, at - x.since)))
+  const still = quiet.filter((_, i) => !waits[i])
   // Asked again last, with no wait between it and the sending: meanwhile the
   // person may have started a turn, or another line may have woken the session.
   if (!(await isNudgeDue($, threshold, limit))) return
@@ -2786,6 +2797,7 @@ async function phoneAnswer($: EngineInterface, ask: PhoneAsk, share: number): Pr
     case 'answer': return answerFromPhone($, ask)
     case 'explain-ticket': return chatFromPhone($, ask, 'explain')
     case 'discuss': return chatFromPhone($, ask, 'discuss')
+    case 'continue-here': return goOnFromPhone($, ask)
     case 'overview-workers': return workersForPhone($, share)
     case 'overview-board': return boardForPhone($)
     case 'overview-prs': return prsForPhone($)
@@ -2842,7 +2854,7 @@ async function phoneAsks($: EngineInterface, share: number): Promise<void> {
 }
 
 // The asks that start something: one that broke may have done it.
-const ACTS: ReadonlySet<string> = new Set(['answer', 'explain-ticket', 'discuss'])
+const ACTS: ReadonlySet<string> = new Set(['answer', 'explain-ticket', 'discuss', 'continue-here'])
 
 async function answerPhone($: EngineInterface, dir: string, ask: PhoneAsk, share: number): Promise<void> {
   let said: PhoneAnswer
@@ -3075,6 +3087,21 @@ async function chatFromPhone($: EngineInterface, { ticket }: PhoneAsk, kind: 'ex
   if (kind === 'discuss' && w.question === '') return no('decided', t.phoneNoQuestion(w.id))
   let said = no('busy', t.phoneChatBusy(w.id))
   await once($, w.id, () => openChat($, w.id, kind, w.backTo, (answer, came) => { said = came === 'chatOpened' ? { ok: true, answer, outcome: { kind: came } } : no(came, answer) }))
+  return said
+}
+
+// Go on here, under a give-back whose computer did not answer.
+async function goOnFromPhone($: EngineInterface, { ticket: id }: PhoneAsk): Promise<PhoneAnswer> {
+  if (!board) return no('noBoard', t.phoneNoBoard)
+  const { dir } = board
+  let said = no('busy', t.phoneBusy(id))
+  await once($, id, async () => {
+    const h = await goOnHere($, id, dir)
+    const isOn = h.who === 'old' || h.who === 'new'
+    said = isOn ? { ok: true, answer: t.phoneGoesOn(id, h.who), outcome: { kind: 'goesOnHere' } } : no('unclear', h.text)
+    await jaira($, dir, ['note', id, `cockpit: ${isOn ? `goes on on this computer with ${t.whom(h.who)}` : 'going on on this computer failed'} - ${h.why}`])
+    await refreshBoard($)
+  })
   return said
 }
 
@@ -3405,7 +3432,10 @@ async function givingBack($: EngineInterface, id: string, lane: string, to: stri
   // Back to an earlier lane needs no --force since jaira 0.3.7 (MIN_JAIRA),
   // so any other refusal of the move still stops it. The move goes first: a
   // note written before a refused move would say the ticket went back.
-  const moved = await moveTo($, dir, id, to)
+  // The worker is handed the ticket below, once the reason is on it. A jaira
+  // that knows no --no-continue does nothing of its own after a move.
+  let moved = await moveTo($, dir, id, to, '--no-continue')
+  if (!moved.ok && /unknown flag: --no-continue/.test(moved.why)) moved = await moveTo($, dir, id, to)
   if (movedBefore(moved, id, to)) return movedFirst($, t.giveBack, id, to)
   if (!moved.ok) return fail($, `${t.giveBack} ${id}`, moved.why, moved.isUnknown ? { kind: 'unclear' } : { kind: 'refused', what: moved.why })
   await onMoved?.()
@@ -3465,6 +3495,8 @@ async function handOver($: EngineInterface, id: string, round: Round, share: num
     const [who, where = ''] = r.out.split(' ')
     return { who: who === 'old' ? 'old' : 'new', note: { kind: who === 'old' ? 'sameWorker' : 'newWorker' }, why: `its worker runs on another machine, in ${where}`, worker: `${where} (another machine: keep server.sh watch running)` }
   }
+  const away = await elsewhere($, id, dir, round, none, unsure)
+  if (away !== undefined) return away
   const bin = await herdr($)
   // No Herdr: nobody to hand it to from here; the board says where it is.
   if (bin === undefined) return none('no Herdr in this session')
@@ -3546,6 +3578,62 @@ async function handOver($: EngineInterface, id: string, round: Round, share: num
   if (after?.exitCode === 0 && left === undefined) return none(failed, `${why}; ${where}; `)
   const look = left === undefined ? 'whether a tab came up could not be read' : `tab ${left.label} is open`
   return unsure(`${why}; ${where}; ${failed}; ${look}`, `${failed}; ${look}`)
+}
+
+// A ticket another computer of the person works goes on there: jaira finds which,
+// and asks it. undefined for one that is worked here, and from a jaira that does
+// not know the command. It waits up to 100 seconds for that computer's answer.
+async function elsewhere($: EngineInterface, id: string, dir: string, round: Round, none: (reason: string) => Handed, unsure: (why: string, reason: string) => Handed): Promise<Handed | undefined> {
+  const r = await run($, ['jaira', 'worker', 'continue', id, '--elsewhere', '--json'], dir, 180_000)
+  if (r === undefined) {
+    const reason = 'jaira did not say in time whether another computer works it'
+    return unsure(reason, reason)
+  }
+  if (r.exitCode === 2) return undefined
+  const said = parse<{ on?: string; went?: string; text?: string }>(withoutWarnings(r.stdout))
+  if (said?.went === 'there') return { who: 'there', note: { kind: 'onItsComputer' }, why: 'that one took it', worker: `on ${said.on} (another computer: it reports by 'jaira inbox')` }
+  if (said?.went !== 'silent') {
+    if (r.exitCode === 0) return undefined
+    const { message = '', reason = '' } = refusalOf(r.stderr)
+    const text = message || `jaira exited ${r.exitCode}`
+    return { ...none(text), why: forNote(reason) }
+  }
+  const silent = { ...none(said.text ?? ''), why: 'the other computer does not answer', note: { kind: 'computerSilent', what: said.on ?? '' } } as const
+  // The page on the phone has a button of its own for it.
+  if (forPhone.has(id)) return silent
+  const choice = await $.ui.ask(oneLine(`${round.head}. ${said.text}`), { options: [t.goOnHere, t.leaveThere], header: t.silentHeader }).catch(() => undefined)
+  return choice === t.goOnHere ? goOnHere($, id, dir) : silent
+}
+
+// The reason in what jaira prints with --json when it refuses.
+const refusalOf = (stderr: string): { message?: string; reason?: string } => {
+  // What it says while it waits stands above the reason.
+  const json = stderr.slice(Math.max(0, stderr.search(/^\{/m)))
+  return parse<{ error?: { message?: string; reason?: string } }>(json)?.error ?? { message: withoutWarnings(stderr).trim() }
+}
+// Everybody on the board's remote reads a ticket's notes: what a person's computers
+// and folders are called, and what one of them said, stays in the toast.
+const NOTED: Record<string, string> = { refused: 'the other computer refused it', other_clone: 'its worker runs in another clone on this computer', runs_elsewhere: 'another computer works it', changed: 'the ticket was changed meanwhile', with_a_person: 'it is with a person', at_dialog: 'its worker waits at a dialog', at_work: 'its worker is at work', offline: 'the remote is away' }
+const forNote = (reason = '') => NOTED[reason] ?? 'jaira refused it, for a reason shown to the person'
+
+// The ticket goes on on this computer, though another one works it: jaira writes
+// that down first, and tells the other one to stop its worker. text is what went
+// wrong in its words, for the person alone.
+async function goOnHere($: EngineInterface, id: string, dir: string): Promise<Handed & { text: string }> {
+  const own = await $.env.get('CLAUDE_CODE_MESSAGING_SOCKET')
+  const listens = async (parent: string) => parent.startsWith('uds:') && await $.fs.exists(parent.slice(4)).catch(() => false)
+  let parent: string | undefined
+  for (const p of [await parentOf($, dir, id), `uds:${own ?? ''}`]) if (parent === undefined && await listens(p)) parent = p
+  const r = await run($, ['jaira', 'worker', 'continue', id, '--here', ...(parent === undefined ? [] : ['--parent', parent]), '--json'], dir, 300_000)
+  const said = r?.exitCode === 0 ? parse<{ went?: string; text?: string }>(withoutWarnings(r.stdout)) : undefined
+  if (said?.went === 'same' || said?.went === 'new') {
+    const who = said.went === 'same' ? 'old' : 'new'
+    return { who, note: { kind: who === 'old' ? 'sameWorker' : 'newWorker' }, why: `the other computer did not answer; ${said.text ?? ''}`, worker: said.text ?? '', text: '' }
+  }
+  const refusal = r === undefined ? {} : refusalOf(r.stderr)
+  const text = r === undefined ? 'jaira worker continue --here gave no answer in time' : refusal.message || `jaira exited ${r.exitCode}`
+  const why = r === undefined ? text : forNote(refusal.reason)
+  return { who: 'unsure', why, text, worker: `none for sure: ${text} - look with 'jaira worker ls' before you start one`, note: { kind: 'noWorker' }, said: t.lookFirst(id, text) }
 }
 
 // Types text into the tab of the worker that carries a ticket, when one

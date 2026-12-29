@@ -2732,6 +2732,19 @@ func (y *Syncer) Rewrite(id string, change func(*ticket.Ticket) error) (*ticket.
 	if _, ok := y.localPath(id); ok {
 		return nil, fmt.Errorf("refsync: %s has a file here; change it through the store", ticket.Handle(id))
 	}
+	return y.RewriteAt(id, "", change)
+}
+
+// RewriteAt is Rewrite for a ticket that may have a file here as well: that is older
+// than the ref afterwards, until a Pull. With a blob it writes only while the remote
+// still has the ticket at that one; else it is gitref.ErrRaceLost.
+func (y *Syncer) RewriteAt(id, blob string, change func(*ticket.Ticket) error) (*ticket.Ticket, error) {
+	if y == nil || y.Store == nil {
+		return nil, errors.New("refsync: no board here")
+	}
+	if err := y.Usable(); err != nil {
+		return nil, err
+	}
 	if _, ok := y.Pending(id); ok {
 		return nil, fmt.Errorf("%w: send it first ('jaira fetch' sends what is queued)", ErrUnsent)
 	}
@@ -2747,6 +2760,15 @@ func (y *Syncer) Rewrite(id string, change func(*ticket.Ticket) error) (*ticket.
 	}
 	if err != nil {
 		return nil, err
+	}
+	if blob != "" {
+		now, err := y.Repo.BlobsOf([]string{id})
+		if err != nil {
+			return nil, err
+		}
+		if now[id] != blob {
+			return nil, gitref.ErrRaceLost
+		}
 	}
 	d, err := ticket.ParseDoc(content)
 	if err != nil {

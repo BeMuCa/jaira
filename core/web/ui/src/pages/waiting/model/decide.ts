@@ -107,6 +107,12 @@ export function decidedMessage(d: Decided, isGone: boolean, project: string, rou
   }
 }
 
+// Whether the ticket went back to a computer that does not answer: the page then
+// offers to go on on the one its cockpit runs on. Only the last decision on a
+// ticket says where it is now, and one that waits for the person again is over.
+export const isLeftSilent = (d: Decided, last: Decided | undefined, isWaitingHere: boolean) =>
+  d === last && !isWaitingHere && d.state === 'done' && (d.outcome?.notes ?? []).some((n) => n.kind === 'computerSilent');
+
 // What became of the decision sent about a ticket at that time, on the
 // computer's clock: undefined until it is over, then whether the ticket moved.
 // decisions are the oldest first, and no second one is filed while one is on
