@@ -99,8 +99,14 @@ func (s sender) send(id string, op outbox.Op, content []byte, lease string) (str
 // again, after this one listed the outbox. Sending it now would put an older
 // state over a newer one.
 func (s sender) superseded(id string, op outbox.Op, content []byte) bool {
+	_, ok := s.waiting(id, op, content)
+	return !ok
+}
+
+// waiting is the queued entry while it is still the one being sent.
+func (s sender) waiting(id string, op outbox.Op, content []byte) (outbox.Entry, bool) {
 	e, ok := s.y.Box.Pending(id)
-	return !ok || e.Op != op || e.Content != string(content)
+	return e, ok && e.Op == op && e.Content == string(content)
 }
 
 // elsewhere is the answer for an entry that is superseded. One that another send
