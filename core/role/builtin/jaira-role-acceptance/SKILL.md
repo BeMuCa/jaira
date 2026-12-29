@@ -95,7 +95,7 @@ from the diff — report it as "needs review-check" and leave it off the page.
 A step is **machine** when it is a command whose result is text: a test runner
 (`task test:*`, `npx vitest`, `pytest`, `go test`), `grep`, `ls`, `git diff
 --stat`, `uv lock --check`, a read-only `curl` GET, a read-only SQL `select`.
-Run it now, in the ticket's worktree. Record `status` (`pass`/`fail`), a
+Run it now, in the ticket's worktree, a test through `jaira queue run <command>`. Record `status` (`pass`/`fail`), a
 one-line `summary` (`5 passed`, `no output`), the last ~40 lines as `output`,
 and the time as `ran_at`.
 

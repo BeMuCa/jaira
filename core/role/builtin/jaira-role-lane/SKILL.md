@@ -353,6 +353,18 @@ from the prompt:
 
 Whether N agents make sense on a lane is the person's call, not yours.
 
+## Tests, builds and npm runs
+
+Every one goes through `jaira queue run`, without exception, and so do those of
+every agent you start: with `--as suite`, `build` or `browser` when it is heavy,
+without `--as` when it is quick, which then starts at once. Only a formatter or a
+linter of one file is run directly. One beside the queue is counted by nobody,
+and memory that is full ends sessions. A container runs outside the queue,
+whatever started it, so it needs a limit of its own: `docker run --memory 2g
+--oom-score-adj 900 ...`, or `mem_limit` and `oom_score_adj` in a compose file.
+Without them Linux ended the sessions on 2026-12-28 and left the containers that
+had filled the memory.
+
 ## Probes and test builds
 
 Probe repositories, copies of the sources and test builds are yours to clear

@@ -38,6 +38,8 @@ type World = {
   phoneAsks?: unknown[]
   answerFits?: number
   tabs: { tab_id: string; label: string; agent_status?: string }[]
+  // What /proc/vmstat says; unset, there is none.
+  vmstat?: string
   // The old worker's pane went away after the tab list was read.
   paneGone: boolean
   // What each `herdr pane get` answers as the pane's agent_status, in order;
@@ -674,6 +676,7 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
     if (cmd === 'jaira' && (args[0] === 'away' || args[0] === 'back')) return whereabouts(w, args)
     if (cmd === 'jaira' && args[0] === 'next' && w.nextFails) return failed('jaira: board unreadable')
     if (cmd === 'jaira' && args[0] === 'next') return ok(JSON.stringify({ count: w.next.length, tickets: (args.includes('--board') ? w.boards[args[args.indexOf('--board') + 1]!]?.next ?? [] : w.next).map(x => (typeof x === 'string' ? { handle: x } : x)) }))
+    if (cmd === 'cat' && args[0] === '/proc/vmstat') return w.vmstat === undefined ? failed('cat: /proc/vmstat: No such file or directory') : ok(w.vmstat)
     if (cmd === 'herdr' && args[0] === 'tab' && args[1] === 'list' && w.tabsFail !== undefined) return failed(w.tabsFail)
     if (cmd === 'herdr' && args[0] === 'tab' && args[1] === 'list' && w.tabsIncomplete !== undefined) return { value: { exitCode: 3, stdout: JSON.stringify({ result: { tabs: w.tabs } }), stderr: w.tabsIncomplete, isStdoutTruncated: false, isStderrTruncated: false } }
     if (cmd === 'herdr' && args[0] === 'tab' && args[1] === 'list') return ok(JSON.stringify({ result: { tabs: w.tabs } }))
@@ -1440,6 +1443,74 @@ describe('waiting for you', () => {
     await w.clock.advance(60_000)
     expect(said(w)).toHaveLength(1)
   })
+
+  // ZZAX2Y: on 2026-12-28 Linux ended workers and the teamlead, and nobody said so.
+  const ended = (w: World) => w.submitted.filter(x => x.includes('has ended while'))
+  const atWork = (w: World, label = 'T8QS1Y/worker') => {
+    w.tickets.push(still('T8QS1Y', T0))
+    w.tabs = [{ tab_id: 'w1:t9', label, agent_status: 'working' }]
+    w.vmstat = 'nr_free_pages 1\noom_kill 5\n'
+  }
+
+  test('a worker Linux ended for lack of memory is told of within two minutes, with the reason, once', async ($, on) => {
+    const w = world(on, { herdr: true })
+    atWork(w)
+    await startSession($)
+    await w.clock.advance(60_000)
+    expect(ended(w)).toEqual([])
+    w.tabs = [{ tab_id: 'w1:t9', label: 'T8QS1Y/worker', agent_status: '-' }]
+    w.vmstat = 'nr_free_pages 1\noom_kill 6\n'
+    for (let i = 0; i < 4; i++) await w.clock.advance(60_000)
+    expect(ended(w)).toHaveLength(1)
+    expect(ended(w)[0]).toMatch(/^jaira-cockpit: T8QS1Y\/worker has ended while T8QS1Y is in critique: Linux ended processes on this machine for lack of memory \(OOM\)/)
+  })
+
+  test('one started again that ends again is news once more, without a reason where there was memory', async ($, on) => {
+    const w = world(on, { herdr: true })
+    atWork(w)
+    w.store.set('died:/repo:T8QS1Y/worker', { at: 1_000_000, id: 'T8QS1Y', lane: 'critique', oom: true, told: true })
+    await startSession($)
+    await w.clock.advance(60_000)
+    w.tabs = [{ tab_id: 'w1:t10', label: 'T8QS1Y/worker', agent_status: '-' }]
+    await w.clock.advance(60_000)
+    await w.clock.advance(60_000)
+    expect(ended(w)).toHaveLength(1)
+    expect(ended(w)[0]).toContain('no sign that the memory ran out')
+  })
+
+  test('a teamlead ended along with its worker learns of it when it starts again', async ($, on) => {
+    const w = world(on, { herdr: true })
+    atWork(w)
+    const key = 'alive:/repo'
+    w.store.set(key, { labels: ['T8QS1Y/worker'], kills: 5 })
+    // Its tab went with the whole Herdr.
+    w.tabs = []
+    w.vmstat = 'oom_kill 9\n'
+    await startSession($)
+    await w.clock.advance(60_000)
+    await w.clock.advance(60_000)
+    expect(ended(w)).toHaveLength(1)
+    expect(ended(w)[0]).toContain('(OOM)')
+  })
+
+  const unremarkable: [string, (w: World) => void, string?][] = [
+    ['closed with its tab, no memory trouble', w => { w.tabs = [] }],
+    ['a review whose tab closed while memory ran out', w => { w.tabs = []; w.vmstat = 'oom_kill 6\n' }, 'T8QS1Y/review'],
+    ['its ticket is with a person', w => { w.tabs = [{ tab_id: 'w1:t9', label: 'T8QS1Y/worker', agent_status: '-' }]; w.tickets = [{ handle: 'T8QS1Y', title: 'x', status: 'signoff', updated_at: T0 }] }],
+    ['Herdr did not answer', w => { w.tabsFail = 'herdr: timed out'; w.vmstat = 'oom_kill 6\n' }],
+    ['a chat a person closed', w => { w.tabs = [{ tab_id: 'w1:t9', label: 'T8QS1Y/explain', agent_status: '-' }] }, 'T8QS1Y/explain'],
+  ]
+  for (const [name, happens, label] of unremarkable) {
+    test(`no word of an agent that ended: ${name}`, async ($, on) => {
+      const w = world(on, { herdr: true })
+      atWork(w, label)
+      await startSession($)
+      await w.clock.advance(60_000)
+      happens(w)
+      for (let i = 0; i < 4; i++) await w.clock.advance(60_000)
+      expect(ended(w)).toEqual([])
+    })
+  }
 
   test('a held message shows in the frame by ticket, until its pane was read', async ($, on) => {
     const w = world(on, { herdr: true })

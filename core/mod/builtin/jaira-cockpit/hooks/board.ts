@@ -276,6 +276,41 @@ export function stalledOf(lanesJson: string, listJson: string, tabs: readonly Ta
   return out
 }
 
+// The tabs in which an agent of a ticket is alive, by label; a chat the person
+// opened is none. A tab whose claude has ended stays open without a state.
+export function aliveIn(tabs: readonly Tab[]): string[] {
+  return tabs.filter(x => ALIVE.has(x.agent_status ?? '')).map(x => x.label).filter(l => /^[^/]+\/./.test(l) && !PERSONS_TABS.has(l.split('/')[1]!))
+}
+const ALIVE = new Set(['working', 'idle', 'done', 'blocked'])
+
+export type Died = { id: string; lane: string; label: string }
+
+// The agents that were alive at an earlier look and ended while their ticket is
+// still in a lane an agent works. One that is closed on purpose takes its tab
+// with it, so a tab that is gone counts only for the agent carrying the ticket,
+// and only where Linux ended processes for lack of memory meanwhile (oom).
+export function diedOf(lanesJson: string, listJson: string, tabs: readonly Tab[], before: readonly string[], oom: boolean): Died[] {
+  const lanes = new Map((parse<{ lanes: Lane[] }>(lanesJson)?.lanes ?? []).map(l => [l.id, l]))
+  const tickets = new Map((parse<{ tickets: Ticket[] }>(listJson)?.tickets ?? []).map(t => [t.handle, t]))
+  const alive = new Set(aliveIn(tabs))
+  return before.filter(l => !alive.has(l)).flatMap(label => {
+    const [id = '', kind = ''] = label.split('/')
+    const t = tickets.get(id)
+    const lane = lanes.get(t?.status ?? '')
+    if (t === undefined || lane === undefined || !lane.agentic || lane.terminal === true || isPersons(lane)) return []
+    const isCarrier = kind === 'worker' || kind === 'dispatch'
+    if (!tabs.some(x => x.label === label) && !(isCarrier && oom)) return []
+    return [{ id, lane: t.status, label }]
+  })
+}
+
+// How many processes Linux has ended for lack of memory since it started, out
+// of /proc/vmstat; undefined where nothing tells.
+export function oomKills(vmstat: string): number | undefined {
+  const n = /^oom_kill (\d+)$/m.exec(vmstat)?.[1]
+  return n === undefined ? undefined : Number(n)
+}
+
 // The tickets an agent works on right now, by their Herdr tabs; a chat the
 // person opened from the band is no work.
 export function runningOf(listJson: string, tabs: readonly Tab[]): { id: string; lane: string }[] {

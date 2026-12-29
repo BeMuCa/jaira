@@ -47,6 +47,10 @@ const markEnv = "JAIRA_QUEUE_RUN"
 // SIGKILL, n is still the signal of the stop. The turn lasts until the command
 // is gone.
 //
+// On Linux it is the first to go when the machine runs out of memory, and it
+// has a limit of its own where systemd can set one; slot.OOM says afterwards
+// whether memory ended it.
+//
 // The command gets a process group of its own, and stopping this process stops
 // everything the command started: a test run is a tree, and ending only its
 // root left the tests running beside whoever came next. That holds for kill -9
@@ -92,7 +96,15 @@ func Run(cmd *exec.Cmd, guard []string, slot *Slot) (int, error) {
 	if err != nil || now < nice { // root could raise it, too
 		_ = syscall.Setpriority(syscall.PRIO_PROCESS, 0, nice)
 	}
-	if err := cmd.Start(); err != nil {
+	var within *scope
+	if slot != nil {
+		within = limit(cmd, slot.limitMB())
+		slot.limited(within != nil)
+	}
+	back := firstToDie()
+	err = cmd.Start()
+	back()
+	if err != nil {
 		return 0, err
 	}
 	pid := cmd.Process.Pid
@@ -111,6 +123,9 @@ func Run(cmd *exec.Cmd, guard []string, slot *Slot) (int, error) {
 	if slot != nil {
 		defer func() {
 			took, clean := use.whole(cmd.ProcessState)
+			if slot.OOM = within.ended(); slot.OOM == OverLimit {
+				took.MemMB = slot.stoppedAt()
+			}
 			slot.learn(took, clean && by == 0) // a stopped command may still exit 0
 		}()
 	}

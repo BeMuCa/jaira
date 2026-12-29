@@ -10,6 +10,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -106,6 +107,25 @@ func TestQueueHelperCommand(t *testing.T) {
 			}
 			time.Sleep(50 * time.Millisecond)
 		}
+		os.Exit(0)
+	case "oomscore": // its own, and that of a child
+		own, _ := os.ReadFile("/proc/self/oom_score_adj")
+		below, _ := exec.Command("cat", "/proc/self/oom_score_adj").Output()
+		fmt.Print(strings.TrimSpace(string(own)), " ", strings.TrimSpace(string(below)))
+		os.Exit(0)
+	case "eat", "childeats": // so many MB
+		if what == "childeats" { // and says itself that all went well
+			c := exec.Command(os.Args[0], "-test.run=^TestQueueHelperCommand$")
+			c.Env = append(os.Environ(), "JAIRA_TEST_COMMAND=eat="+arg)
+			_ = c.Run()
+			os.Exit(0)
+		}
+		mb, _ := strconv.Atoi(arg)
+		held := make([]byte, mb<<20)
+		for i := range held {
+			held[i] = 1
+		}
+		fmt.Print("ate ", len(held)>>20)
 		os.Exit(0)
 	case "nice":
 		out, _ := exec.Command("ps", "-o", "ni=", "-p", fmt.Sprint(os.Getpid())).Output()
@@ -253,6 +273,61 @@ func TestQueueRunsAtLowPriority(t *testing.T) {
 	var ni int
 	if _, scan := fmt.Sscan(string(out), &ni); err != nil || scan != nil || ni < 10 {
 		t.Errorf("the command runs at nice %q (%v), want 10 or more", out, err)
+	}
+}
+
+// Out of memory, Linux ends the highest score first: that has to be the run,
+// never the session that started it.
+func TestQueueRunsDieBeforeSessions(t *testing.T) {
+	b, err := os.ReadFile("/proc/self/oom_score_adj")
+	if err != nil {
+		t.Skip("Linux only")
+	}
+	var session, run, below int
+	_, _ = fmt.Sscan(string(b), &session)
+	r := newQueueRig(t)
+	for name, c := range map[string]*exec.Cmd{"heavy": r.run(0, "oomscore"), "small": r.small(0, "oomscore")} {
+		out, err := c.Output()
+		if _, scan := fmt.Sscan(string(out), &run, &below); err != nil || scan != nil || run != below || run < 900 || run < session {
+			t.Errorf("%s: the run and its child have %q (%v), this session %d", name, out, err, session)
+		}
+	}
+}
+
+func TestQueueEndsARunOverItsLimit(t *testing.T) {
+	r := newQueueRig(t)
+	shown := exec.Command(r.bin, "queue", "--json")
+	shown.Env = append(os.Environ(), "JAIRA_HOME="+r.home)
+	var machine struct {
+		Memory struct {
+			Limited bool `json:"runs_limited"`
+		}
+	}
+	if out, err := shown.Output(); err != nil || json.Unmarshal(out, &machine) != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+	if !machine.Memory.Limited {
+		t.Skip("no systemd for this person here")
+	}
+	for name, c := range map[string]struct {
+		run  *exec.Cmd
+		over bool
+	}{
+		"the usual limit is enough":     {r.run(0, "eat=50"), false},
+		"over --memory":                 {r.run(0, "eat=400", "--memory", "150"), true},
+		"a small run":                   {r.small(0, "eat=400", "--memory", "150"), true},
+		"the child of one that exits 0": {r.run(0, "childeats=400", "--memory", "150"), true},
+	} {
+		var out, errOut bytes.Buffer
+		c.run.Stdout, c.run.Stderr = &out, &errOut
+		_ = c.run.Run()
+		code, said := c.run.ProcessState.ExitCode(), errOut.String()
+		if c.over && (code != 137 || !strings.Contains(said, "went over its limit of 150 MB")) || !c.over && (code != 0 || said != "" || out.String() != "ate 50") {
+			t.Errorf("%s: exit %d, stdout %q, stderr %q", name, code, out.String(), said)
+		}
+	}
+	if s := r.state(t); s.Kinds["suite"].MemMB > 200 {
+		t.Errorf("a run over its limit taught more than the limit: %+v", s.Kinds["suite"])
 	}
 }
 
