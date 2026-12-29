@@ -29,6 +29,8 @@ stranger; until now no message reached an agent for that reason (B2GKN7).
    `jaira answering show`: everything the sender chose, name and subject too, on quoted lines, the rules below.
 5. **One reply per question**, to the one who asked, of the kind answer. An answer has no reply.
    The reply says that an agent wrote it. It is in English; each teamlead speaks its own user's language.
+   Its text comes on stdin and never as an argument: an answer quotes what the asker chose, and a
+   shell runs what stands in backticks or `$(...)`.
 6. **A person ends every conversation.** After 10 messages of one sender, or 30 of all, that the user
    has not looked at, no more are handed over. Two teamleads that ask each other anew stop there.
 7. **Nothing private.** The rules say to answer from the repository and its board alone. jaira refuses

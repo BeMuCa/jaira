@@ -3,6 +3,7 @@ package cli
 import (
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"slices"
 	"strings"
@@ -26,7 +27,9 @@ func newMsgCmd() *cobra.Command {
 
 The first argument is a person's name, or a ticket id: a ticket sends to its
 assignee, and the message says which ticket it is about. The text is kept as
-written; a reader sees it with control characters removed.
+written; a reader sees it with control characters removed. With - as the text it is
+read from stdin: use that for a text that quotes a command, since in double quotes
+the shell runs what stands in backticks or $(...).
 
 Every message says what it wants (--kind question, answer, info or request),
 which ticket or branch it is about (--about) and the language of its text
@@ -47,7 +50,15 @@ Sending needs the remote. A message that cannot be pushed is not kept to be
 sent later, so the command fails and nothing is written.`,
 		Args: minArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			text := strings.TrimSpace(strings.Join(args[1:], " "))
+			text := strings.Join(args[1:], " ")
+			if text == "-" {
+				raw, err := io.ReadAll(cmd.InOrStdin())
+				if err != nil {
+					return err
+				}
+				text = string(raw)
+			}
+			text = strings.TrimSpace(text)
 			if text == "" {
 				return fail(ExitUsage, "empty_message", "a message needs text")
 			}
