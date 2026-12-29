@@ -1,7 +1,7 @@
 ---
 id: 01MAZ2J7TRA4AGGNSK3VXX4FK3
 title: "Ein Worker auf einem anderen Computer erfaehrt nicht, dass sein Ticket zurueckkam"
-status: testing
+status: critique
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -19,7 +19,7 @@ related:
   - 01MAZ18HEJ6T00CSAXSKNDA9F2
 commits: []
 created-at: 2026-12-28T19:38:15Z
-updated-at: 2026-12-29T14:25:22Z
+updated-at: 2026-12-29T14:32:22Z
 updated-by: Sascha
 claimed-by: NVV6MG-3885577
 claimed-at: 2026-12-29T10:47:18Z
@@ -27,12 +27,12 @@ outcome-what: "Neuer Befehl 'jaira worker continue'; Give back in Cockpit, Web, 
 outcome-why: "5KQQRJ lief auf einem zweiten Computer; nach dem Give back erfuhr der Worker dort nichts, und hier startete ein zweiter."
 outcome-resolves: "Der Worker macht weiter, egal wo er laeuft, und es gibt nie zwei. Geprueft: Nebenlaeufigkeit (zwei Claims zugleich, Warten auf Platz, Abbruch mitten im Start), Fehlerpfade (stumm, offline, lehnt ab, aeltere jaira, spaeter Stop), ungewoehnliche Eingabe, Rechte (kein freier Text, keine Eingabe in einen Dialog)."
 executed-by: opus-5-6 medium
-review-summary: "none: spawn.sh writes down what only it knows, and one sentence says it everywhere"
-round: 12
+review-summary: "none: one line of spawn.sh put right"
+round: 13
 back-from: testing
 back-by: lane
-back-count: 3
-review-gaps: "round 12: nothing to remove. Left as in round 1."
+back-count: 1
+review-gaps: "round 13: nothing to remove. Left as in round 1."
 test-verdict: "fail: core/role TestWorkerNamesASessionItCouldNotWriteDown: exit 0, want 1 - spawn.sh hid a record it could not write"
 hunt-verdict: "fail: 464ac44f9: a worker started with --no-worktree was ended or passed over in silence by a give-back"
 question: ""
@@ -278,3 +278,8 @@ Bekannte Grenze: Worker, die ohne Herdr als Hintergrund-Session hier laufen, sie
 - **2026-12-29 14:00 · Sascha** — both findings of the reading of 575eaab85 are no blockers and are about --no-worktree: by the decision of 13:39 they are on WQMHWG. For the teamlead: the first one also covers workers the cockpit starts in a worktree of another name; after a give-back they are left alone now, and jaira says so
 - **2026-12-29 14:00 · Sascha** — waiting: Go and cockpit tests over 575eaab85 in the machine's queue, since 13:46
 - **2026-12-29 14:25 · Sascha** — fixed: spawn.sh writes the record of a worker in one command again, so one that cannot be written fails the start (came in with 575eaab85; core/role TestWorkerNamesASessionItCouldNotWriteDown)
+- **2026-12-29 14:26 · Sascha** — question to the teamlead: testing sent back a third time, jaira refuses the move. Finding: core/role TestWorkerNamesASessionItCouldNotWriteDown, exit 0, want 1 - my line for shared=1 stood last in write_record of spawn.sh and hid a failed write. Corrected in 8d1c083dc, committed while the ticket stayed in testing; the affected core/role tests are green again. The definition of done is right and the loop is not endless: this was a slip in the last correction. 1. (Recommended) back-count=0 and one reading of 8d1c083dc (5 lines), then tests, review, push. 2. back-count=0 and no reading by a hunter: a decision note says that the fresh review reads these lines. 3. stop here, a person decides
+- **2026-12-29 14:26 · Sascha** — decision (teamlead 2026-12-29): hunt: the --no-worktree rule of 13:39 meant the shared main checkout, not a ticket's own worktree under another name. shared=1 is therefore written only where the folder is the repository's main checkout, not by the folder's name; workers the cockpit starts in a worktree such as repo-fix-login go on after a give-back as before 575eaab85. One reading of this correction together with 8d1c083dc, the closing hunt once if signoff asks for it, then the fresh review. The other --no-worktree points stay on WQMHWG.
+- **2026-12-29 14:32 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-29 14:32 · Sascha** — fixed by the decision of 14:26: shared=1 only where the folder is the main checkout (its git directory is the common one). With it, found by the new test: a cold worker in a worktree such as shop-fix-login was ended and the new one refused by git, which has a branch in one worktree only - startWorker now starts it in that worktree. Test: core/role TestAWorkerInAWorktreeOfAnotherNameGoesOn, warm and cold
+- **2026-12-29 14:32 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)

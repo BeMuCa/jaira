@@ -2,6 +2,7 @@ package role
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -620,5 +621,50 @@ func TestAWorkerInASharedFolderIsLeftAlone(t *testing.T) {
 			server.must(t, "worker", "listen", "--once")
 			alone("the take-over", laptop.must(t, "inbox"), "working") // the laptop's own
 		})
+	}
+}
+
+// The cockpit starts a worker with --no-worktree in the worktree of the ticket's branch,
+// whatever that is called. It is the ticket's own, so a give-back goes on in it.
+func TestAWorkerInAWorktreeOfAnotherNameGoesOn(t *testing.T) {
+	t.Parallel()
+	server, _ := twoComputers(t, "herdr")
+	wt := filepath.Join(filepath.Dir(server.repo), ".worktrees", "shop-fix-login")
+	if b, err := exec.Command("git", "-C", server.repo, "worktree", "add", "-q", "-b", "fix-login", wt).CombinedOutput(); err != nil {
+		t.Fatalf("%v\n%s", err, b)
+	}
+	there := *server
+	there.repo = wt
+	there.must(t, "worker", "start", server.handle, "--no-worktree")
+	giveBack := func() string {
+		t.Helper()
+		server.set(t, "a1/state", "idle")
+		server.must(t, "move", server.handle, "--to", "human", "--question", "good?", "--force")
+		_, errOut, _ := server.run("move", server.handle, "--to", "in-progress")
+		return errOut
+	}
+
+	recs, _ := filepath.Glob(filepath.Join(server.repo, ".git", "jaira", "panes", "*"))
+	if len(recs) != 1 {
+		t.Fatalf("records %v", recs)
+	}
+	f, err := os.OpenFile(recs[0], os.O_APPEND|os.O_WRONLY, 0)
+	if err == nil {
+		_, err = f.WriteString("parked=" + strconv.FormatInt(time.Now().Unix(), 10) + "\n")
+		err = errors.Join(err, f.Close())
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	if said := giveBack(); !strings.HasPrefix(server.read("a1/request"), "continue "+server.handle) || server.read("a2/state") != "" {
+		t.Errorf("warm: typed %q, a2 %q\n%s", server.read("a1/request"), server.read("a2/state"), said)
+	}
+
+	server.env = append(server.env, "JAIRA_CACHE_WINDOW=0")
+	if said := giveBack(); server.read("a1/state") != "" || server.read("a2/state") == "" {
+		t.Errorf("cold: a1 %q, a2 %q\n%s", server.read("a1/state"), server.read("a2/state"), said)
+	}
+	if got := server.must(t, "worker", "ls", "--json"); !strings.Contains(got, "shop-fix-login") {
+		t.Errorf("the new one is not in the ticket's worktree:\n%s", got)
 	}
 }

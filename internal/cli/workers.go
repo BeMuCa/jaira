@@ -17,6 +17,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/BeMuCa/jaira/core/bgrun"
+	"github.com/BeMuCa/jaira/core/gitrepo"
 	"github.com/BeMuCa/jaira/core/gitwt"
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/remote"
@@ -188,6 +189,14 @@ func startWorker(ctx context.Context, t *ticket.Ticket, o startOpts, stderr io.W
 	root = cmp.Or(gitwt.Top(root), root)
 	if !o.noWorktree {
 		root = cmp.Or(gitwt.MainCheckout(root), root)
+	}
+	if o.claimed && o.branch != "" && !o.noWorktree {
+		// The cockpit starts workers in the worktree of the ticket's branch, whatever its
+		// name. The next one goes there too: git has a branch in one worktree only.
+		dir := (&gitrepo.Repo{Dir: root}).WorktreeOf(o.branch)
+		if gitwt.MainCheckout(dir) != "" && !strings.HasSuffix(dir, "-"+slug) {
+			root, o.noWorktree = dir, true
+		}
 	}
 	flags := []string{"--starter", o.starter}
 	for _, f := range []struct {

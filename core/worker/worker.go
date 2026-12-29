@@ -37,7 +37,7 @@ type Record struct {
 	Since    time.Time
 	// Parked is when close-tab.sh left its tab open for a give-back, zero for never.
 	Parked time.Time
-	// Shared: started with --no-worktree in a folder that is not its ticket's own.
+	// Shared: started with --no-worktree in the main checkout, where others work too.
 	Shared bool
 }
 

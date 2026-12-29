@@ -560,8 +560,8 @@ func awaitReply(ctx context.Context, node *remote.Node, id string, within time.D
 	return got, nil
 }
 
-// leftAlone says that a worker started with --no-worktree is neither told nor ended: its
-// folder is not its ticket's own, and no new worker could take its branch over.
+// leftAlone says that a worker started with --no-worktree in the main checkout is neither
+// told nor ended: others work in that folder, and no new worker could take its branch over.
 func leftAlone(r worker.Record) string {
 	return fmt.Sprintf("its worker %s was started with --no-worktree in %s, so it is left alone: go on or stop it there", r.Pane, r.Worktree)
 }

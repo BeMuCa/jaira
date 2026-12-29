@@ -843,8 +843,8 @@ write_record() {
     && gitdir="$(cd "$wt" && cd "$common" && pwd)"; then
     mkdir -p "$gitdir/jaira/panes" || return 1
     record="$gitdir/jaira/panes/$(printf '%s' "$pane" | tr -c 'A-Za-z0-9_.-' '_')"
-    # In a folder that is not the ticket's own, others work too.
-    if [ "$wt" = "$root" ] && [ "${root%-"$slug"}" = "$root" ]; then shared=$'shared=1\n'; fi
+    # In the main checkout others work too. A linked worktree has a git directory of its own.
+    if [ "$(cd "$wt" && cd "$(git rev-parse --git-dir)" && pwd)" = "$gitdir" ]; then shared=$'shared=1\n'; fi
     printf 'pane=%s\nticket=%s\nlane=%s\nworktree=%s\nherdr=%s\nsince=%s\n%s' \
       "$pane" "$ticket" "$lane" "$wt" "$herdr_name" "$(date +%s)" "$shared" > "$record"
   fi
