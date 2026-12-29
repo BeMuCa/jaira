@@ -23,23 +23,25 @@ commits:
   - 230faa1cc
   - eaebf948c2e48b485d970e3c7eb1a07d569f56c8
   - f585f0f399d92dcb1052305472e9cd6ebcc97ed6
+  - 991c5150f8f1ff8aae0fa81201b8f53021ae4802
 created-at: 2026-12-28T12:19:40Z
-updated-at: 2026-12-29T09:39:18Z
+updated-at: 2026-12-29T10:01:54Z
 updated-by: Sascha
 claimed-by: NVV6MG-4013702
 claimed-at: 2026-12-29T07:48:33Z
 outcome-what: "jaira queue run keeps how a suite or browser run ended (commit, exit code, time, machine) and does not start the same command again where it was green, --again does; a second one waits for the first; queue tests wait until the line is empty"
 outcome-why: "workers, lane agents and the teamlead ran the same checks on the same commit several times, each waiting in the queue; a stopped run still wrote into the folder its test removed"
-outcome-resolves: "DoD 1-7 and the findings of two hunts (reports named as arguments: by a true message only). Checked: concurrency, error paths, unusual input, permissions"
+outcome-resolves: "DoD 1-7 and the findings of three hunts and the secrets hunt (reports named as arguments: by a true message only). Checked: concurrency, error paths, unusual input, permissions"
 executed-by: opus-5-6 medium
 review-summary: none
 review-gaps: "read .jaira/tests-env through settings.TestsEnv, which shares its line reader with TestsAlways (was a second parser without the BOM case); left: the drop-the-oldest loop in green.go beside the one in learn.go (other types, five lines)"
-round: 5
+round: 6
 back-from: testing
 back-by: lane
-back-count: 3
-hunt-verdict: "fail: runs.json readable by others, its hash can be guessed; host name in a line that gets quoted; go env may use the network"
-test-verdict: "fail: tests green, sent back by the secrets hunt"
+back-count: 1
+hunt-verdict: "fail: limit of four readings, 1 blocker open: go env -w GOTOOLCHAIN or a go.work above the repository changes the Go version and not the key"
+test-verdict: "fail: queue, settings, wintrap and shipped tests green at 991c5150f (RC=0), binary exercised at f585f0f39; held by the hunt"
+question: ""
 ---
 
 # Ein gruener Lauf gilt fuer seinen Commit: 'jaira queue run' schreibt ihn auf, der Naechste verlaesst sich darauf
@@ -114,3 +116,12 @@ test-verdict: "fail: tests green, sent back by the secrets hunt"
 - **2026-12-29 09:38 · Sascha** — bughunt: change: internal/cli/queue_green.go:119-120 - class: looking up tool versions may use the network, for any suite or browser command, before the line and without a time limit; example: go.mod says go 1.99.0, the command is 'true', and 'go env' asks GOPROXY for golang.org/toolchain/@v/v0.0.1-go1.99.0.linux-amd64.zip, once before and once after the run; --as build asks nothing. A proxy that does not answer holds the command up. No blocker: what leaves is the version go.mod names. Fix: GOTOOLCHAIN=local for this one call (go.mod is part of the commit, GOTOOLCHAIN of the environment is in the key) and a timeout. ran: with GOPROXY set to a local server that logs requests
 - **2026-12-29 09:38 · Sascha** — hunt report: secrets only, 3 findings, all change, as notes here | read whole: core/queue/green.go, queue.go, run_unix.go, run_windows.go, limit_linux.go, internal/cli/queue.go, queue_green.go and its test; lane, role, docs and settings files as diff; core/shipped archives only searched for secrets | not checked: Windows and macOS (no such machine), queue_test.go not read; whoever started it named only the id and 'secrets only', but the project's CLAUDE.md, commit subjects in the session's git status and, through a grep over .jaira, the cut-off start of four earlier bughunt notes were seen
 - **2026-12-29 09:38 · Sascha** — secrets hunt: done at f585f0f39 - 3 findings (3 change, 1 of them a blocker); all 12 questions answered
+- **2026-12-29 09:45 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-29 09:45 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-29 09:45 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-29 09:45 · Sascha** — waiting: closing hunt (agent) and tests since 09:45
+- **2026-12-29 10:00 · Sascha** — bughunt: change: blocker: internal/cli/queue_green.go:130 - class: the Go version a check really runs with is chosen outside both the environment and the commit, and GOTOOLCHAIN=local hides that choice from the key, so a green result of one Go version is taken for another (the help promises "the same version of Go"); before this correction GOVERSION in the key was the version chosen. Example: "go env -w GOTOOLCHAIN=go1.26.11" (kept in the go env file, not in the environment) after a green run: the key stays the same. Same class, only read: a go or toolchain line in a go.work above the repository, which is in no commit. The comment "another that go.mod asks for is part of the commit" holds for go.mod only. ran: built binary, own HOME, a go1.26.11 stub in PATH that exits 1: "jaira queue run --as suite go vet ./..." rc=0; go env -w GOTOOLCHAIN=go1.26.11; "go vet ./..." directly rc=1; the same queue run again: "already green", rc=0, not started. TestCheckStandIsOfOneEnvironment asserts only that go is asked with GOTOOLCHAIN=local, so it does not see this
+- **2026-12-29 10:00 · Sascha** — hunt report: 1 finding, 1 of them change (a blocker), as a note on YAK569 | read whole: core/queue/learn.go, green.go, queue.go, internal/cli/queue.go, queue_green.go; read as a diff: green_test.go, queue_green_test.go | not checked: a real download of another Go version (a stub stood in for it), the go.work case (read only), Windows file rights
+- **2026-12-29 10:00 · Sascha** — bughunt: done at 991c5150f - fix check, 1 findings (1 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: .jaira/lanes/review.md .jaira/lanes/testing.md core/lane/builtin/27-testing.md core/lane/builtin/40-review.md core/queue/green.go core/queue/green_test.go core/queue/learn.go core/queue/queue.go core/queue/queue_test.go core/queue/run_unix.go core/queue/run_windows.go core/release/notes/YAK569.md core/role/builtin/jaira-role-tester/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/settings/settings.go core/shipped/lanes/review.d298e2ce002812bf.md.gz core/shipped/lanes/testing.020ae318d15ee29a.md.gz core/shipped/shipped.sha256 docs/COMMANDS.md internal/cli/queue.go internal/cli/queue_green.go internal/cli/queue_green_test.go internal/cli/queue_test.go
+- **2026-12-29 10:00 · Sascha** — question to the teamlead: limit of four hunt readings, testing sent back 3 times. Open blocker, caused by my last correction: GOTOOLCHAIN=local hides which Go a check really runs with, so after 'go env -w GOTOOLCHAIN=...' a green of another Go version counts. DoD is right (item 3 asks for the Go version); the loop was ending, each round found less. 1. (Recommended) take the cause out: drop GOTOOLCHAIN=local, keep the 20 s limit. go then names the version it really uses, as before. Known limit: asking may download the toolchain go.mod names, which the check itself would download anyway. Then one check of the correction, the closing hunt, review. 2. Keep it as it is and accept the blocker as a known limit. 3. Take the Go and Node versions out of the key and narrow DoD 3
+- **2026-12-29 10:01 · Sascha** — decision (teamlead 2026-12-29): hunt: drop GOTOOLCHAIN=local again, so that the key names the Go version the run really uses; a download that go.mod asks for would come with the run anyway. Then one reading of this correction, no closing hunt beyond it, and the review. When Go or Node cannot be asked, the run is started and nothing is kept.

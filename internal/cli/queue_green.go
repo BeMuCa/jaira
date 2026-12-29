@@ -124,15 +124,13 @@ func checkStand(args []string) (s stand, why string) {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		c := exec.CommandContext(ctx, tool[0], tool[1:]...)
 		c.WaitDelay = time.Second // for what it started
-		c.Dir = abs               // .nvmrc chooses the version
-		// The one installed, without a download: another that go.mod asks for
-		// is part of the commit.
-		c.Env = append(os.Environ(), "GOTOOLCHAIN=local")
-		out, _ := c.Output() // not installed, or failing, is so the next time too
-		late := ctx.Err() != nil
+		// Asked as the command would find it: go.mod, a go.work above, the go
+		// env file and .nvmrc choose the version there.
+		c.Dir = abs
+		out, err := c.Output()
 		cancel()
-		if late {
-			return stand{}, tool[0] + " does not say its version"
+		if err != nil && !errors.Is(err, exec.ErrNotFound) { // not installed is an answer
+			return stand{}, tool[0] + " does not say its version: " + err.Error()
 		}
 		tools = append(tools, string(out))
 	}
