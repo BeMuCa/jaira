@@ -15,6 +15,7 @@ import (
 	"github.com/BeMuCa/jaira/core/board"
 	"github.com/BeMuCa/jaira/core/gitrepo"
 	"github.com/BeMuCa/jaira/core/gitwt"
+	coreidentity "github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/pr"
 	"github.com/BeMuCa/jaira/core/role"
@@ -532,7 +533,7 @@ func acceptedAway(s *ticket.Store, named []string) []string {
 // namedAreTheirs refuses a branch that carries a ticket of somebody else: the
 // mandate is one person's, for their own tickets.
 func namedAreTheirs(s *ticket.Store, named []string, then string) error {
-	me := identityAliases()
+	me := coreidentity.Own(s.Root)
 	var foreign []string
 	for _, h := range named {
 		t, _, err := s.LoadAnywhere(h)
@@ -540,7 +541,7 @@ func namedAreTheirs(s *ticket.Store, named []string, then string) error {
 			continue // nowhere here: the lanes below refuse it
 		}
 		owner := strings.TrimSpace(t.Assignee)
-		if !slices.ContainsFunc(me, func(a string) bool { return strings.EqualFold(strings.TrimSpace(a), owner) }) {
+		if !slices.ContainsFunc(me, func(a string) bool { return coreidentity.Same(a, owner) }) {
 			foreign = append(foreign, h+" ("+cmp.Or(peopleList().Canonical(owner), "nobody")+")")
 		}
 	}

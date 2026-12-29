@@ -44,9 +44,24 @@ const LEAVES = new RegExp(
   + "i(?:['’]m| am) (?:off|away|leaving|gone)(?: now)?"
   + "|ich bin (?:(?:jetzt|dann|mal|nun) ){0,2}weg"
   + "|(?:я )?(?:уш[её]л|ушла|ухожу|отош[её]л|отошла)"
-  + ")(?:\\s+(?:until|till|bis|до)\\s+\\d{1,2}(?:[:.]\\d{2})?(?:\\s*(?:uhr|h|am|pm))?)?[\\s.!]*$", 'i')
+  + ")(?:\\s+(?:until|till|bis|до)\\s+(?<h>\\d{1,2})(?:[:.](?<m>\\d{2}))?(?:\\s*(?:uhr|h|(?<half>am|pm)))?)?[\\s.!]*$", 'i')
 
-export const saysAway = (text: string): boolean => LEAVES.test(text)
+// What the person said about leaving: undefined for nothing, else until when, as
+// jaira reads it, '' for an open end. An hour that could be meant twice a day is the
+// next of the two: a mandate may end early, never go on longer than they said.
+export function leaveOf(text: string, now: number): { until: string } | undefined {
+  const said = LEAVES.exec(text)?.groups
+  if (said === undefined) return undefined
+  if (said.h === undefined) return { until: '' }
+  const [h, m] = [Number(said.h), Number(said.m ?? 0)]
+  const half = said.half?.toLowerCase()
+  if (m > 59 || h > (half === undefined ? 24 : 12) || (half !== undefined && h === 0)) return undefined
+  const at = new Date(now).getHours() * 60 + new Date(now).getMinutes()
+  const hours = half !== undefined ? [h % 12 + (half === 'pm' ? 12 : 0)] : h > 12 || h === 0 ? [h % 24] : [h % 12, h % 12 + 12]
+  const away = (t: number) => (t - at + 1440) % 1440 || 1440
+  const end = hours.map(x => x * 60 + m).sort((a, b) => away(a) - away(b))[0]!
+  return { until: `${String(Math.floor(end / 60)).padStart(2, '0')}:${String(end % 60).padStart(2, '0')}` }
+}
 
 // Set on a jaira command that the person's own press or message started: jaira takes
 // it for theirs (internal/cli/mandate.go). The others are an agent's marks, which

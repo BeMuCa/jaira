@@ -149,6 +149,11 @@ type Request struct {
 	// into the terminal lane alone, and only for what mandateOwes finds whole.
 	ByMandate bool
 
+	// OwnNames are the names whose tickets the mandate covers: identity.Own, for
+	// Actor and ActorAliases follow the people list, which others write too. None is
+	// empty.
+	OwnNames []string
+
 	// NewAssignee accompanies a move that also hands the ticket to someone
 	// else. A hand-over is always allowed, regardless of who currently owns
 	// the ticket — otherwise an absent owner could freeze it forever.
@@ -669,7 +674,7 @@ func mandateOwes(env Env, t *ticket.Ticket, cur, target *lane.Lane, req Request)
 	owes := func(code, field, format string, args ...any) {
 		vs = append(vs, Violation{Code: code, Field: field, Message: fmt.Sprintf(format, args...) + "; it waits for the person"})
 	}
-	if !req.isActor(t.Assignee) {
+	if !slices.ContainsFunc(req.OwnNames, func(n string) bool { return strings.EqualFold(strings.TrimSpace(n), strings.TrimSpace(t.Assignee)) }) {
 		owner := env.People.Canonical(t.Assignee)
 		if owner == "" {
 			owner = "nobody"

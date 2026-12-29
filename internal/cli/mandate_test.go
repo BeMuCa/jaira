@@ -3,13 +3,16 @@ package cli
 import (
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/BeMuCa/jaira/core/away"
+	"github.com/BeMuCa/jaira/core/gitref"
 	"github.com/BeMuCa/jaira/core/journal"
 	"github.com/BeMuCa/jaira/core/project"
 	"github.com/BeMuCa/jaira/core/settings"
@@ -147,6 +150,52 @@ func TestSignoffOpensToTheMandateAlone(t *testing.T) {
 }
 
 // Whatever a person would still have to look at keeps the ticket where it is.
+// peopleSay puts lines on the board's people list, as anybody who may push can.
+func peopleSay(t *testing.T, dir, lines string) {
+	t.Helper()
+	file := filepath.Join(t.TempDir(), "people")
+	if err := os.WriteFile(file, []byte(lines), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	blob := strings.TrimSpace(gitOut(t, dir, "hash-object", "-w", file))
+	cmd := exec.Command("git", "-C", dir, "mktree")
+	cmd.Stdin = strings.NewReader("100644 blob " + blob + "\t" + gitref.PeopleFile + "\n")
+	tree, err := cmd.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	gitRun(t, dir, "update-ref", gitref.PeopleRef, strings.TrimSpace(gitOut(t, dir, "commit-tree", strings.TrimSpace(string(tree)), "-m", "people")))
+}
+
+// Both make Berk's tickets the person's for every other command: Berk as another
+// name of the person, and the person as another name of Berk.
+var widened = map[string]string{
+	"berk is an alias of the person": "Alexander Sacharov: berk\n",
+	"the person is an alias of berk": "berk: Alexander Sacharov\n",
+}
+
+func TestThePeopleListNeverWidensTheMandate(t *testing.T) {
+	for name, lines := range widened {
+		t.Run(name, func(t *testing.T) {
+			dir, h := inSignoff(t)
+			change(t, dir, h, func(d interface{ SetScalar(k, v string) error }) error {
+				return d.SetScalar(ticket.FieldAssignee, "berk")
+			})
+			peopleSay(t, dir, lines)
+			leaves(t, dir, true, true, true)
+			callAs(t, "an agent")
+			for _, args := range [][]string{{"--dry-run"}, {}} {
+				if _, err := runCLI(t, dir, append([]string{"move", h, "--to", "done"}, args...)...); err == nil || !strings.Contains(err.Error(), "the mandate covers only") {
+					t.Errorf("%v: %v", args, err)
+				}
+			}
+			if got := jsonCLI(t, dir, "show", h); got["status"] != "signoff" || got["accepted_while_away"] != nil {
+				t.Errorf("status %v, accepted %v", got["status"], got["accepted_while_away"])
+			}
+		})
+	}
+}
+
 func TestTheMandateLetsNothingUnfinishedThrough(t *testing.T) {
 	set := func(k, v string) func(*testing.T, string, string) {
 		return func(t *testing.T, dir, h string) {
@@ -325,6 +374,11 @@ func TestPRGateOpensAndMergesUnderTheMandate(t *testing.T) {
 		t.Fatal(err)
 	}
 	is("a ticket of somebody else", "not_owner", "not_owner", "not_none")
+	for name, lines := range widened {
+		peopleSay(t, dir, lines)
+		is(name, "not_owner", "not_owner", "not_none")
+	}
+	gitRun(t, dir, "update-ref", "-d", gitref.PeopleRef)
 
 	// Back again, and the board lets agents merge: the CI is still asked for what
 	// nobody but the teamlead accepted.

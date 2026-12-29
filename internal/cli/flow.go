@@ -15,6 +15,7 @@ import (
 
 	"github.com/BeMuCa/jaira/core/gate"
 	"github.com/BeMuCa/jaira/core/gitrepo"
+	coreidentity "github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/move"
 	"github.com/BeMuCa/jaira/core/role"
@@ -235,7 +236,7 @@ one the real move would have returned.`,
 					To:     to, Question: question, Reason: reason,
 					Actor: identity(), ActorAliases: identityAliases(),
 					ByPerson:  atATerminal(),
-					ByMandate: byMandate(),
+					ByMandate: byMandate(), OwnNames: coreidentity.Own(g.dir),
 				}
 				return reportDryRun(cmd, env, t, to, gate.CheckAdvance(env, t, req), force)
 			}
@@ -260,7 +261,7 @@ one the real move would have returned.`,
 					return envFor(s, t)
 				},
 				ByPerson:  atATerminal(),
-				ByMandate: byMandate,
+				ByMandate: byMandate, OwnNames: coreidentity.Own(g.dir),
 				ForPerson: func(t *ticket.Ticket) {
 					if err := journalAccepted(s, t); err != nil {
 						fmt.Fprintf(cmd.ErrOrStderr(), "warning: the summary for the person will miss %s, for the journal could not be written: %v\n", ticket.Handle(t.ID), err)

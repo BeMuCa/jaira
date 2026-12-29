@@ -33,7 +33,8 @@ stays for the next time.
 
 Still asked of every ticket: a definition of done that is met, a review by a
 fresh agent without a blocker, no open question, and at the merge a green CI on
-the last commit. Tickets of somebody else are not touched. The ticket says
+the last commit. Tickets of somebody else are not touched; the
+shared people list adds no names to yours here. The ticket says
 "` + ticket.AcceptedAwayText + `", and 'jaira back' names them all.
 
 Only a person turns it on, at a terminal, in the cockpit or on an unlocked device;

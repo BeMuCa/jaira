@@ -11,7 +11,8 @@ export type CacheState = { tokens: number; lastAnswerAt: number | null; ttl: num
 // Where the person is for this project: this mirrors hooks/presence.ts. isUntold: an
 // absence no session told about yet. hasMandate: the teamlead may accept for them while
 // they are away; isActing: it does now, for they said so themselves.
-export type Presence = { state: 'here' | 'phone' | 'away'; until?: number; isAll?: true; isUntold?: true; hasMandate?: true; isActing?: true }
+// isUnread: somebody set it once and jaira did not answer.
+export type Presence = { state: 'here' | 'phone' | 'away'; until?: number; isAll?: true; isUntold?: true; hasMandate?: true; isActing?: true; isUnread?: true }
 export type ThreadTally = { questions: number; stale: number }
 // One open question of the session's threads: this mirrors hooks/threads.ts Ask.
 export type Ask = { thread: number; ticket?: string; title: string; question: string; options: string[]; askedAt?: number; body?: string; written?: true; askedBy?: string; answeredAt?: number; settled?: 'answered' | 'dismissed' | 'moved' | 'replaced'; answer?: string }

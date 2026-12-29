@@ -6,6 +6,7 @@ import { reportLine } from '../hooks/digest.ts'
 import { register } from '../hooks/register.tsx'
 import { durationOf, prsOf, stoneSize } from '../hooks/overview.ts'
 import { heldLabel } from '../hooks/filter.ts'
+import { leaveOf } from '../hooks/presence.ts'
 import { overviewWords } from '../hooks/texts.ts'
 import { ANSWERED_MS, answer as answerThread, askKey, answerLine, asksOf, asksTranslatePrompt, classifyPrompt, file, moved, parseFiling, recent, settled, titled, untitled, watched, whenOf, type Filing, type Thread } from '../hooks/threads.ts'
 
@@ -11695,5 +11696,53 @@ describe('where the person is (E38458)', () => {
       expect(w.asPerson.length).toBe(i + 1)
       expect(w.where).toMatchObject({ state: 'away', by_person: true })
     }
+    expect(w.asPerson.filter(x => x.includes('--until'))).toEqual(['away --until 18:30', 'away --until 18:30', 'away --until 18:00'])
+  })
+
+  test('an end time is the next hour the words can mean, and one that is none is no leaving', () => {
+    const at = (h: number, m = 0) => new Date(2026, 11, 29, h, m).getTime()
+    const until = (text: string, now: number) => leaveOf(`ich bin weg bis ${text}`, now)?.until
+    expect(leaveOf('ich bin weg', at(10))).toEqual({ until: '' })
+    const TABLE: [string, number, string | undefined][] = [
+      ['18:30', at(10), '18:30'], ['18 Uhr', at(10), '18:00'], ['6:30', at(17), '18:30'], ['6:30', at(19), '06:30'], ['6:30', at(3), '06:30'],
+      ['12', at(10), '12:00'], ['12', at(13), '00:00'], ['12 am', at(10), '00:00'], ['12 pm', at(13), '12:00'], ['6 am', at(3), '06:00'],
+      ['0:15', at(23), '00:15'], ['24', at(20), '00:00'], ['6:00', at(18), '06:00'],
+      ['25', at(10), undefined], ['18:75', at(10), undefined], ['18 pm', at(10), undefined], ['0 am', at(10), undefined],
+    ]
+    for (const [text, now, want] of TABLE) expect([text, until(text, now)]).toEqual([text, want])
+  })
+
+  test('what jaira does not say or write never leaves the teamlead accepting beside the person', async ($, on) => {
+    const w = world(on)
+    const said = async () => {
+      const ui = await $.ui.mount(MESSAGE('Accepting while you are away failed'))
+      const text = (await ui.find({ type: 'Box' }))!.text
+      await ui.unmount()
+      return text
+    }
+    const acting = { ...AWAY, mandate: true, by_person: true }
+    setWhere(w, acting)
+    await startSession($)
+    // Not read: they are taken as back all the same.
+    w.hangs = /jaira away --json/
+    await $.prompt.submit(says('go on'))
+    expect(w.where).toMatchObject({ state: 'here', mandate: true })
+    // Not written: the mandate goes, and they are told.
+    setWhere(w, acting)
+    w.hangs = /jaira back/
+    await $.prompt.submit(says('go on'))
+    expect(w.where).toMatchObject({ state: 'away', mandate: false })
+    expect(await said()).toContain('accepts nothing for you any more')
+    // Neither.
+    setWhere(w, acting)
+    w.hangs = /jaira (?:back|mandate)/
+    await $.prompt.submit(says('go on'))
+    expect(await said()).toContain('may still accept for you')
+    // Without the mandate nothing stands that has to go.
+    setWhere(w, AWAY)
+    w.hangs = /jaira back/
+    const before = ran(w, 'jaira', 'mandate').length
+    await $.prompt.submit(says('go on'))
+    expect(ran(w, 'jaira', 'mandate').length).toBe(before)
   })
 })

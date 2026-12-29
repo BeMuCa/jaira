@@ -41,6 +41,8 @@ type Request struct {
 	// written, for they may be back by then. A move with Force is never one: it
 	// needs no mandate, and it is how a person's own decision is carried out.
 	ByMandate func() bool
+	// OwnNames is as in gate.Request.
+	OwnNames []string
 	// ForPerson is called with a ticket accepted that way as soon as it is written,
 	// before anything slow.
 	ForPerson func(*ticket.Ticket)
@@ -179,7 +181,7 @@ func judgeAndMove(s *ticket.Store, env gate.Env, id string, req Request) (*Resul
 		Landed: landed,
 		To:     req.To, Question: req.Question, Reason: req.Reason,
 		Actor: req.Actor, ActorAliases: req.ActorAliases,
-		Interactive: req.Interactive, ByPerson: req.ByPerson, ByMandate: byMandate,
+		Interactive: req.Interactive, ByPerson: req.ByPerson, ByMandate: byMandate, OwnNames: req.OwnNames,
 	})
 	if len(vs) > 0 && !req.Force {
 		return &Result{Ticket: t, Refused: vs}, nil

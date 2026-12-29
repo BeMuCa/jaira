@@ -14,7 +14,7 @@ import {
   agentName, AGENT_ORIGINS, asideOf, capped, clipReport, fitTranslations, heldLabel, heldOf, DIGESTED, isAgentReport, isAside, isUnread, isUnscoped, keyOf, listReports, NOTIFICATION,
   ALL_REPORTS, projectKeys, reportArgs, reportId, REPORTS_SHOWN, reportsIn, reportTickets, reportTranslatePrompt, rewriteRow, showReport, stamp, ticketOfKey, TICKETS, VIEW_START, type Report, type Reports, type ViewAt,
 } from './filter.ts'
-import { AT_COMPUTER, BY_PERSON, isWriting, presenceOf, returnOf, saysAway, SILENT_MS } from './presence.ts'
+import { AT_COMPUTER, BY_PERSON, isWriting, leaveOf, presenceOf, returnOf, SILENT_MS } from './presence.ts'
 import { body, peerAddress, peerName, peerText, source } from './frame.ts'
 import { add, appended, emptyTotals, row, rowsOf, type Totals } from './metrics.ts'
 import { COLORS, cycled, HATS, NO_FILTER, overviewOf, pickOf, prsOf, stoneOf, workerKey, workersOf, type Overview } from './overview.ts'
@@ -4213,11 +4213,12 @@ async function enter($: EngineInterface, e: PromptSubmitInput, next: (e: PromptS
 
 // Read again for every message and every minute: the web, another session or a
 // terminal may have set it. jaira is asked only where its file is there. What
-// cannot be read, an older jaira included, counts as at the computer.
+// cannot be read, an older jaira included, counts as at the computer, and unread.
 async function readPresence($: EngineInterface): Promise<Presence> {
   let now = AT_COMPUTER
   try {
     await $.fs.read(`${await jairaHome($)}/away.json`)
+    now = { ...AT_COMPUTER, isUnread: true }
     const said = await run($, ['jaira', 'away', '--json'], await $.session.cwd(), 5_000)
     if (said?.exitCode === 0) now = presenceOf(withoutWarnings(said.stdout))
   } catch {}
@@ -4245,13 +4246,21 @@ async function presenceLine($: EngineInterface, isWorker = false): Promise<{ lin
 }
 
 // The person wrote here: 'away' is over in this project, and only here. What
-// happened meanwhile goes to the model with their words.
+// happened meanwhile goes to the model with their words. Where that cannot be written
+// the mandate goes off, for it would act beside them; and they are told.
 async function personWrote($: EngineInterface): Promise<void> {
   wroteAt = await $.clock.now()
   const now = await readPresence($)
-  if (now.state !== 'away' && now.isUntold !== true) return
-  const said = await run($, ['jaira', 'back', '--if-away', '--json'], await $.session.cwd(), 15_000)
-  if (said?.exitCode === 0) returning = returnOf(withoutWarnings(said.stdout)) || returning
+  if (now.state !== 'away' && now.isUntold !== true && now.isUnread !== true) return
+  const dir = await $.session.cwd()
+  const said = await run($, ['jaira', 'back', '--if-away', '--json'], dir, 15_000)
+  if (said?.exitCode === 0) {
+    returning = returnOf(withoutWarnings(said.stdout)) || returning
+    return
+  }
+  if (now.isUnread !== true && now.isActing !== true) return
+  const off = await run($, ['jaira', 'mandate', 'off'], dir, 15_000)
+  await fail($, t.mandateSwitch, off?.exitCode === 0 ? t.mandateCut : t.mandateStuck)
 }
 
 // A press or /cockpit sets it. Back shows what happened in a pane; the text is
@@ -4499,7 +4508,8 @@ export const register: Register = (on, options) => {
     personSaid = isPersonsPrompt(e.origin.kind, e.text) ? { text: e.text, saw: threads } : undefined
     if (isWriting(e.origin.kind, e.text)) {
       await personWrote($).catch(() => undefined)
-      if (saysAway(e.text)) await run($, ['jaira', 'away'], await $.session.cwd(), 15_000, BY_PERSON)
+      const leave = leaveOf(e.text, await $.clock.now())
+      if (leave !== undefined) await run($, ['jaira', 'away', ...(leave.until === '' ? [] : ['--until', leave.until])], await $.session.cwd(), 15_000, BY_PERSON)
     }
     return enter($, e, next)
   }).catch(($, e, next) => next(e))

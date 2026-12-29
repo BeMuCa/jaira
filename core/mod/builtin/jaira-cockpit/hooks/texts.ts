@@ -420,6 +420,8 @@ export const t = {
   mandateOn: 'Away: accept for me',
   mandateOff: 'Away: accept nothing',
   mandateSwitch: 'Accepting while you are away',
+  mandateCut: "jaira could not write that you are back, so the teamlead accepts nothing for you any more; 'jaira mandate on' turns it on again",
+  mandateStuck: "jaira could not write that you are back, and the teamlead may still accept for you: run 'jaira back' at a terminal",
   silentFor: (min: number) => `Nothing written for ${min} min:`,
   awayTitle: 'While you were away',
   awaySwitch: 'Where you are',

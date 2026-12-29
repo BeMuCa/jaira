@@ -1,7 +1,7 @@
 ---
 id: 01MAY9KGR6AYHJGYPK123YBZEQ
 title: "Eigene Vollmacht: der Teamlead nimmt ab, fuehrt nach done und merged, wenn die Person weg ist"
-status: testing
+status: in-progress
 ready: true
 creator: alex
 assignee: alex
@@ -26,7 +26,7 @@ commits:
   - 16a931078a03a442d884cb8c19fa2f813e374738
   - 2881ec458ea645c4fc2620ab4fe6dcb9e041d29d
 created-at: 2026-12-28T12:22:03Z
-updated-at: 2026-12-29T13:16:48Z
+updated-at: 2026-12-29T14:05:24Z
 updated-by: Sascha
 claimed-by: NVV6MG-2456233
 claimed-at: 2026-12-29T13:16:48Z
@@ -37,11 +37,11 @@ executed-by: opus-5-6 medium
 review-summary: none
 review-gaps: "the mandate keeps no 'since when' any more: nothing read it. Last pass, over the third correction, together with critique: Accepts and the claim now share gate.AwaitsAcceptance; nothing to remove"
 test-verdict: "pass: go tests RC=0 on the tree merged with v0.8.8 (core/away gate move journal web ticket validate mod role shipped release, internal/tui whole, internal/cli the covering tests); after the third correction again core/gate, core/move and the covering tests of internal/cli. Page 202 of 202, no type errors, manifest check clean. Cockpit: whole suite 1369 of 1374, two of the five fixed, three are 5 s limits under load that the version before hits too; affected blocks green afterwards. DoD 1-9 verified in the tree. Scratch board: accepted under the mandate and named on return; without away exit 3; nobody's ticket exit 3; a person's --force unmarked; unreadable away.json = no mandate; two parallel moves leave one mark. Whole internal/cli and core/role not run: CI"
-hunt-verdict: "fail: fix check at 2881ec458, 1 change, a blocker (an unowned ticket is claimed on its way into signoff); limit of four readings reached"
-round: 4
+hunt-verdict: "fail: secrets hunt at 2c496a3d0, 4 change, 1 blocker (the shared people list decides whose ticket it is)"
+round: 5
 back-from: testing
 back-by: lane
-back-count: 3
+back-count: 1
 question: ""
 ---
 
@@ -67,6 +67,7 @@ question: ""
   proof: internal/cli/mandate_test.go TestTheMandateLetsNothingUnfinishedThrough 'somebody else's', TestPRGateOpensAndMergesUnderTheMandate 'a ticket of somebody else'
 - [x] core/shipped/shipped.sha256 stimmt; docs/COMMANDS.md und core/release/notes/<ID>.md
   proof: scripts/shipped-history.sh --check passes; TestEveryCommandIsDocumented passes; core/release/notes/3YBZEQ.md
+- [ ] Ob ein Ticket der Person gehoert, entscheiden unter der Vollmacht nur die Namen, die dieser Rechner selbst haelt; die gemeinsame Personenliste erweitert das nie; Test im Tor, in pr-gate und beim Merge
 
 ## Options
 
@@ -131,3 +132,16 @@ question: ""
 2) let an unowned ticket count as the mover's and take the special rule out: ends the findings, but loosens a check; my session's permission check denied exactly this edit, so I will not make it without the person's word
 3) correct once more: while the mandate acts, no agent's move claims in any lane; one claimed before the person left still gets through
 - **2026-12-29 13:16 · Sascha** — decision (teamlead 2026-12-29): hunt: known limit: a ticket that belonged to nobody becomes the person's when their own agent works it, and the mandate then accepts it. Tickets of another person stay untouched, which is what Alex decided. No further correction; the limit stands in hunt-verdict, in docs/COMMANDS.md in one sentence, and is told to Alex.
+- **2026-12-29 13:19 · Sascha** — waiting: secrets-only hunt (subagent), then the closing hunt; tests of the merged tree (heavy queue) since 13:19
+- **2026-12-29 13:56 · Sascha** — bughunt: change: blocker: internal/cli/roles.go:535 (namedAreTheirs) and core/gate/gate.go:672 (mandateOwes, fed by identityAliases() in internal/cli/flow.go:236 and the move request below it) - class: whose ticket it is, is decided by names from the shared people list (refs/jaira/people), which everybody who may push can write, so somebody else can widen the mandate to their own tickets; core/identity Held() exists for exactly this and says the list has no say in who the person is. example: Bob pushes 'jaira people alias Alex Bob'; from the next fetch Alex's teamlead accepts Bob's ticket and may open its pull request, though the docs say tickets of others stay untouched. ran: scratch board with a bare remote, mandate on + away by the person, agent env: jaira move <Bob's ticket> --to done was refused not_owner; after Bob's alias was pushed and fetched the same command went to done, 'Accepted for the person', and jaira roles pr-gate origin/master said an agent may open it. --merge uses the same check and stopped here only because the probe has no forge
+- **2026-12-29 13:56 · Sascha** — bughunt: change: internal/cli/flow.go:191 (guards move alone) against internal/cli/handover.go:167 (jaira take) and internal/cli/setfields.go:226 (jaira set assignee=) - class: the rule that no agent makes a ticket waiting for acceptance the person's holds for move only, the other writers of assignee skip it; example: agent env, mandate counting, Carol's ticket in signoff: jaira move is refused not_owner, jaira take <id> then jaira move <id> --to done accepts it 'for the person'; the same with jaira set <id> assignee=Alex. ran: both on a scratch board (exit to done, accepted note written). Not marked a blocker: it takes a deliberate extra command of the person's own agent, which the role forbids
+- **2026-12-29 13:56 · Sascha** — bughunt: change: core/mod/builtin/jaira-cockpit/hooks/register.tsx:4502 with the time in LEAVES, hooks/presence.ts:47 - class: consent that outlasts what the person said; the cockpit accepts a message with an end time but drops the time; example: 'ich bin weg bis 18:30' runs a bare 'jaira away' by the person, without --until, so the mandate goes on after 18:30 until they write again. Only a teamlead that runs 'jaira away --until 18:30' itself afterwards puts the end back; in any other session nobody does. read
+- **2026-12-29 13:56 · Sascha** — bughunt: change: core/mod/builtin/jaira-cockpit/hooks/register.tsx:4249-4255 (personWrote) and 4217-4226 (readPresence) - class: a failed read or a failed 'jaira back' is swallowed and taken as fine, so the mandate stays in force beside a person who is there; example: on a loaded machine 'jaira away --json' passes its 5 s limit, readPresence answers 'here', personWrote returns without running 'jaira back', and nothing tells the person; jaira move and pr-gate go on accepting and merging until a later message gets through. The same when 'jaira back --if-away' times out or finds the lock held. The lines are older than the change, but before it a missed return only kept the teamlead quiet; now it leaves a right standing, hence change. read
+- **2026-12-29 13:56 · Sascha** — hunt report: secrets hunt, 4 findings, all change, 1 blocker, as notes here | read: core/away, core/web/away.go, mandate.go, away.go, web_away.go and land.sh whole; the rest of the listed files as the change against master plus the paths it reaches (identity, people, journal, ticket writes, signed web changes), not whole; the built page bundle and the tests were not read in full | not checked: a real merge on a forge and the live cockpit (both read only). Not blind: the session start showed five commit subjects, and one grep printed an earlier bughunt note of this ticket (mandate.go:97, --force)
+- **2026-12-29 13:56 · Sascha** — secrets hunt: done at 2c496a3d0 - 4 findings (4 change, 1 of them a blocker); all 12 questions answered
+- **2026-12-29 13:57 · Sascha** — needs the teamlead: the secrets hunt found a blocker and testing has used its three send-backs. The definition of done is right; this is a new class, not the old one read deeper: criterion 8 (tickets of somebody else untouched) is broken. Whose ticket it is, is asked of the shared people list, which everybody with push rights writes: Bob adds himself as an alias of Alex, and Alex's teamlead accepts and merges Bob's tickets.
+1) (recommended) correct it, only stricter: under the mandate, ownership is asked of identity.Held, the names this computer holds itself, in core/gate mandateOwes and in pr-gate namedAreTheirs. In the same round the two cockpit findings: 'weg bis 18:30' passes --until, and a failed read of the presence when the person writes still runs 'jaira back'. 'jaira take' and 'jaira set assignee=' by the person's own agent stay a known limit
+2) correct the blocker alone, the rest stays notes
+- **2026-12-29 13:57 · Sascha** — decision (teamlead 2026-12-29): hunt: option 1. Under the mandate, whose ticket it is follows only the names this computer holds itself, in the gate, in pr-gate and at the merge alike; the shared list never widens it. Also corrected: 'weg bis' keeps its end time, and a presence that cannot be read switches the mandate off. Then one reading of the fix, the closing hunt and the review; this note allows them.
+- **2026-12-29 13:58 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-29 14:05 · Sascha** — waiting: tests of the ownership correction and the whole cockpit suite (heavy queue) since 14:05. Done: identity.Own (the names held here, minus those the list gives to somebody else) decides in mandateOwes and in pr-gate, for open and merge; the actor's own name is not used either, for the list can rename it. 'weg bis' passes --until, an hour with two meanings is the next one. A presence that cannot be read counts as back; where 'jaira back' cannot be written, the mandate goes off and the person is told
