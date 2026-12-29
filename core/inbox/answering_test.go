@@ -213,6 +213,32 @@ func TestAMessageWaitsForATeamleadAndComesOnce(t *testing.T) {
 }
 
 // However eagerly two teamleads ask each other, it ends until a person looks.
+func TestTurningItOnInAnotherCloneTakesNothingAway(t *testing.T) {
+	b, ada, grace := memPair(t)
+	a := desk(t, grace)
+	given := tell(t, ada, "grace", AskQuestion, "Готов ли тикет?")
+	if got := next(t, b, a, "s1"); !slices.Equal(got, []string{given}) {
+		t.Fatalf("handed %v", got)
+	}
+	waiting := tell(t, ada, "grace", AskQuestion, "А второй?")
+	receive(t, grace)
+
+	other := deskOff(grace)
+	other.Project = "/clone"
+	if err := other.Turn(true); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := other.Take("s2", true); err != nil || len(got) != 0 {
+		t.Errorf("the other clone handed %v, %v that was there before", got, err)
+	}
+	if _, err := a.Handed(given); err != nil {
+		t.Errorf("what the first clone's session holds: %v", err)
+	}
+	if got, err := a.Take("s1", true); err != nil || !slices.Equal(got, []string{given, waiting}) {
+		t.Errorf("the first clone handed %v, %v, want both", got, err)
+	}
+}
+
 func TestTwoTeamleadsCannotGoOnWithoutAPerson(t *testing.T) {
 	b, ada, grace := memPair(t)
 	sides := []*Answering{desk(t, ada), desk(t, grace)}
@@ -296,7 +322,7 @@ func TestAReplyCarriesNothingPrivate(t *testing.T) {
 	if err := os.Symlink(real, link); err != nil {
 		link = real // Windows without the right to make one
 	}
-	a.Private = []string{"/work/other-project", link}
+	a.Private = []string{"/work/other-project", "/src", link}
 	key := tell(t, ada, "grace", AskQuestion, "what do you have there?")
 	if got := next(t, b, a, "s1"); len(got) != 1 {
 		t.Fatalf("handed %v", got)
@@ -308,10 +334,12 @@ func TestAReplyCarriesNothingPrivate(t *testing.T) {
 		"see /work/other-project/README.md",
 		"see " + strings.ToUpper("/work/other-project/README.md"),
 		`see D:\work\other-project\README.md`,
+		`see "D:\\work\\other-project\\README.md"`, "see /work//other-project/x", "see /work/./other-project",
+		"see /mnt/d/work/other-project/x", "it is in /src/x", `it is in C:\src`,
 		"see " + filepath.Join(real, "README.md"),
 		"the key is in ~/.ssh/id_work",
 		`it is "~/x"`, `~\notes.txt`, "~ada/notes.txt",
-		"$HOME/notes.txt", "${HOME}/notes.txt", "$env:USERPROFILE/notes.txt", `%userprofile%\notes.txt`, "$JAIRA_HOME/private",
+		"$HOME/notes.txt", "${HOME}/notes.txt", "$env:USERPROFILE/notes.txt", `%userprofile%\notes.txt`, "$JAIRA_HOME/private", `$env:HOMEPATH\x`,
 	} {
 		if _, _, err := a.Reply(key, text); !errors.Is(err, ErrPrivate) {
 			t.Errorf("%q: %v", text, err)
@@ -325,7 +353,7 @@ func TestAReplyCarriesNothingPrivate(t *testing.T) {
 	if _, _, err := a.Reply(key, "the password is hunter2hunter2"); !errors.Is(err, ErrSecret) {
 		t.Errorf("a password: %v", err)
 	}
-	if _, _, err := a.Reply(key, "core/inbox/answering.go has it, the route is /api/v1/users, about ~5 lines, HEAD~2"); err != nil {
+	if _, _, err := a.Reply(key, "core/inbox/answering.go has it, the route is /api/v1/users, about ~5/10 done, web/src/main.ts, /srcs/x, HEAD~2"); err != nil {
 		t.Errorf("a path of the repository: %v", err)
 	}
 }

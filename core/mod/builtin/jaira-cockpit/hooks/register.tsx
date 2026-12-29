@@ -1122,9 +1122,12 @@ async function wakeForMail($: EngineInterface): Promise<void> {
     if (await carries($)) return
     const session = await fullId($)
     if (session === undefined || (await $.store.get(TEAMLEAD_PREFIX + session)) !== true) return
-    const r = await run($, ['jaira', 'answering', 'next', '--json', '--session', session, ...(isMailHeard ? [] : ['--fresh'])], board.dir, 45_000)
+    // Set before the wait, so that a wake that fails meanwhile still counts.
+    const fresh = isMailHeard ? [] : ['--fresh']
+    isMailHeard = true
+    const r = await run($, ['jaira', 'answering', 'next', '--json', '--session', session, ...fresh], board.dir, 45_000)
     const keys = r?.exitCode === 0 ? handedOf(r.stdout) : undefined
-    isMailHeard = keys !== undefined
+    if (keys === undefined) isMailHeard = false
     if (mailTold.session !== session) mailTold = { session, keys: new Set() }
     const told = mailTold.keys
     const news = keys?.filter(k => !told.has(k)) ?? []

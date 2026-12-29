@@ -148,7 +148,8 @@ type World = {
   // checkout it runs in, by directory ('@/...'); any other answers 1.
   contains: Record<string, string[]>
   // What each `jaira answering next --json` prints, in turn; then nothing new.
-  mail: string[]
+  mail: (string | Promise<string>)[]
+  dropsLater?: Promise<void>
   // What the plugin submitted to this session's conversation itself.
   submitted: string[]
   // How often the board's answers were looked for.
@@ -456,6 +457,7 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
   on('prompt.submit', ($, e) => {
     if (e.origin.kind === 'plugin') w.submitted.push(e.text)
     w.contexts.push([...(e.context ?? [])])
+    if (w.dropsLater) return w.dropsLater.then(() => ({ drop: 'refused beneath' }))
     if (w.drops) return { drop: 'refused beneath' }
     return { text: e.text, origin: e.origin }
   })
@@ -511,7 +513,10 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
       if (w.tabAfterSpawn !== undefined) w.tabs = [w.tabAfterSpawn]
       return refuse(w.spawnFails)
     }
-    if (cmd === 'jaira' && args[0] === 'answering') return args[1] === 'next' ? ok(w.mail.shift() ?? JSON.stringify({ on: true, keys: [] })) : ok()
+    if (cmd === 'jaira' && args[0] === 'answering') {
+      const mail = w.mail.shift() ?? JSON.stringify({ on: true, keys: [] })
+      return typeof mail === 'string' ? ok(mail) : mail.then(ok)
+    }
     if (cmd === 'jaira' && args[0] === 'pull') {
       if (w.pullFails !== undefined) return refuse(w.pullFails)
       delete w.disk[here]
@@ -1455,6 +1460,25 @@ describe('waiting for you', () => {
     await w.clock.advance(20_000)
     await w.clock.advance(20_000)
     expect(mailRuns(w).map(a => a.includes('--fresh'))).toEqual([true, true, false])
+    expect(w.submitted).toHaveLength(2)
+  })
+
+  test('a wake that fails while jaira is asked again is not forgotten', async ($, on) => {
+    const w = world(on, { store: { 'teamlead:abcdef123456': true } })
+    let answer = (_: string) => {}
+    let drop = () => {}
+    w.mail = [handed('msg:0a1b'), new Promise<string>(r => (answer = r)), handed('msg:0a1b')]
+    w.dropsLater = new Promise<void>(r => (drop = r))
+    await startSession($)
+    await w.clock.advance(20_000)
+    await w.clock.advance(20_000)
+    drop()
+    await w.clock.settle()
+    w.dropsLater = undefined
+    answer(handed())
+    await w.clock.settle()
+    await w.clock.advance(20_000)
+    expect(mailRuns(w).map(a => a.includes('--fresh'))).toEqual([true, false, true])
     expect(w.submitted).toHaveLength(2)
   })
 

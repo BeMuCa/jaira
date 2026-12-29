@@ -63,8 +63,7 @@ var (
 	ErrNotEnglish = errors.New("a reply is in English")
 )
 
-// taken is a message that is dealt with here. Session is who got it, "" for one that
-// was there when answering was turned on.
+// taken is a message that was given to a session.
 type taken struct {
 	At      time.Time `json:"at"`
 	Session string    `json:"session,omitempty"`
@@ -77,6 +76,8 @@ type answeringState struct {
 	On     map[string]time.Time `json:"on,omitempty"`     // by project
 	Looked map[string]looked    `json:"looked,omitempty"` // by project
 	Taken  map[string]taken     `json:"taken,omitempty"`  // by message key
+	// Aside are the messages that were in the inbox when answering was turned on, by project.
+	Aside map[string][]string `json:"aside,omitempty"`
 }
 
 type looked struct {
@@ -104,6 +105,9 @@ func (a *Answering) read() (answeringState, error) {
 	}
 	if st.Taken == nil {
 		st.Taken = map[string]taken{}
+	}
+	if st.Aside == nil {
+		st.Aside = map[string][]string{}
 	}
 	return st, nil
 }
@@ -147,6 +151,7 @@ func (a *Answering) Turn(on bool) error {
 	return a.change(func(st *answeringState) error {
 		if !on {
 			delete(st.On, a.Project)
+			delete(st.Aside, a.Project)
 			return nil
 		}
 		if _, was := st.On[a.Project]; was {
@@ -156,13 +161,12 @@ func (a *Answering) Turn(on bool) error {
 		if err != nil {
 			return err
 		}
-		now := a.Box.now().UTC()
 		for _, e := range box.Entries {
 			if e.Kind == Message {
-				st.Taken[e.Key] = taken{At: now}
+				st.Aside[a.Project] = append(st.Aside[a.Project], e.Key)
 			}
 		}
-		st.On[a.Project] = now
+		st.On[a.Project] = a.Box.now().UTC()
 		return nil
 	})
 }
@@ -249,11 +253,11 @@ func (a *Answering) Take(session string, isFresh bool) ([]string, error) {
 		unseen, all := map[string]int{}, 0
 		for _, e := range box.Entries {
 			t, had := st.Taken[e.Key]
-			if had && !t.IsRead && t.Session != "" && a.isLost(t.Session, session, isFresh) {
+			if had && !t.IsRead && a.isLost(t.Session, session, isFresh) {
 				delete(st.Taken, e.Key)
 				continue
 			}
-			if _, seen := box.Read[e.Key]; had && t.Session != "" && !seen {
+			if _, seen := box.Read[e.Key]; had && !seen {
 				unseen[t.From]++
 				all++
 			}
@@ -265,7 +269,7 @@ func (a *Answering) Take(session string, isFresh bool) ([]string, error) {
 			_, had := st.Taken[e.Key]
 			// At is the sender's clock.
 			age := now.Sub(e.At)
-			if had || e.Kind != Message || e.Ask != AskQuestion && e.Ask != AskAnswer || isReplied[e.Key] ||
+			if had || slices.Contains(st.Aside[a.Project], e.Key) || e.Kind != Message || e.Ask != AskQuestion && e.Ask != AskAnswer || isReplied[e.Key] ||
 				age > unreadFor || age < -24*time.Hour || a.Box.isMe(l, e.From) {
 				continue
 			}
@@ -303,7 +307,7 @@ func (a *Answering) Handed(key string) (Stored, error) {
 	if _, on := st.On[a.Project]; !on {
 		return Stored{}, ErrOff
 	}
-	if st.Taken[key].Session == "" {
+	if _, was := st.Taken[key]; !was || slices.Contains(st.Aside[a.Project], key) {
 		return Stored{}, ErrNotHanded
 	}
 	all, err := History(a.Box.Home, a.Box.Repo.Board())
@@ -373,7 +377,29 @@ func (a *Answering) Reply(key, text string) (Stored, Sent, error) {
 }
 
 // homeWord is the home directory written another way than as its path.
-var homeWord = regexp.MustCompile(`(?i)(?:^|[^\w/.~])~[\w.-]*[/\\]|\$\{?(?:env:)?(?:HOME|USERPROFILE|JAIRA_HOME|(?:LOCAL)?APPDATA)\b|%(?:HOMEPATH|USERPROFILE|JAIRA_HOME|(?:LOCAL)?APPDATA)%`)
+var homeWord = regexp.MustCompile(`(?i)(?:^|[^\w/.~])~(?:[a-z_][\w.-]*)?[/\\]|\$\{?(?:env:)?(?:HOME|HOMEPATH|USERPROFILE|JAIRA_HOME|(?:LOCAL)?APPDATA)\b|%(?:HOMEPATH|USERPROFILE|JAIRA_HOME|(?:LOCAL)?APPDATA)%`)
+
+// separators are the ways to write one between two folders, doubled as in JSON too.
+var separators = regexp.MustCompile(`[/\\]+(?:\.[/\\]+)*`)
+
+// holdsPath says whether text names path or something in it. Either slash and either
+// case count, and a drive may be written in more than one way.
+func holdsPath(text, path string) bool {
+	flat := func(s string) string { return separators.ReplaceAllString(strings.ToLower(s), "/") }
+	path = strings.TrimRight(flat(path), "/")
+	if len(path) > 1 && path[1] == ':' {
+		path = path[2:]
+	}
+	if path == "" {
+		return false
+	}
+	start := ""
+	if strings.Count(path, "/") < 2 {
+		// One folder, as /root or /src, is also the end of many a path of a repository.
+		start = `(?:^|[^\w.-])`
+	}
+	return regexp.MustCompile(start + regexp.QuoteMeta(path) + `(?:$|[^\w-])`).MatchString(flat(text))
+}
 
 // private names what in text is not from the repository, "" for nothing found. It
 // catches what is copied word for word; the rest is up to the agent.
@@ -381,29 +407,14 @@ func (a *Answering) private(text string) string {
 	if homeWord.MatchString(text) {
 		return "a path in a home directory"
 	}
-	// One spelling for all: a file system may take either slash and either case, and
-	// shells on Windows write a drive in more than one way.
-	flat := func(p string) string {
-		p = strings.ToLower(strings.ReplaceAll(p, `\`, "/"))
-		if len(p) > 1 && p[1] == ':' {
-			p = p[2:]
-		}
-		return strings.TrimRight(p, "/")
-	}
 	paths := append([]string{a.Box.Home}, a.Private...)
 	if home, err := os.UserHomeDir(); err == nil {
 		paths = append(paths, home)
 	}
-	said := strings.ReplaceAll(strings.ToLower(text), `\`, "/")
 	for _, p := range paths {
 		real, err := filepath.EvalSymlinks(p)
-		if err != nil {
-			real = p
-		}
-		for _, p := range []string{flat(p), flat(real)} {
-			if len(p) > 1 && strings.Contains(said, p) {
-				return "a path on this computer"
-			}
+		if holdsPath(text, p) || err == nil && holdsPath(text, real) {
+			return "a path on this computer"
 		}
 	}
 	for _, kv := range os.Environ() {

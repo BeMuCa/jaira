@@ -24,7 +24,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:15:35Z
-updated-at: 2026-12-29T13:34:29Z
+updated-at: 2026-12-29T13:59:54Z
 assignee: "Sascha"
 updated-by: Sascha
 assigned-by: Sascha
@@ -35,13 +35,13 @@ outcome-what: "New command 'jaira answering on|off|show|reply' (and hidden 'next
 outcome-why: "A message reached only the person's inbox, so a question waited until that person looked. Checked: concurrency (lock around handing out and around the reply, six sessions at once), error paths (remote away, wake refused, answer of jaira lost, broken state file), unusual input (forged end line, @path, control and line separator characters, foreign clock, old messages), permissions (signed messages only, off by default, turned on at a terminal only, reply only to the asker, private text refused)."
 outcome-resolves: "All eleven items; the reply to 'public repository' names what is visible (who wrote to whom, when) since the text has been encrypted since ADR 0080."
 review-summary: none
-review-gaps: "removed before the first commit: 'answering release' (asking with --fresh does the same) and an unused on-flag in mail.ts. Left: the small read/change-under-lock of answering.json next to the one in core/remote, whose package imports core/inbox; GuessLang split into spokenLang plus locale instead of a second language guess."
-test-verdict: "pass so far: function on two HOMEs seen; cockpit suite still queued"
-hunt-verdict: "fail: a home path in another spelling is sent, and sender-chosen text stands outside the quoted block"
-round: 2
+review-gaps: "second pass: the two switches in answeringFailure are one now. Left as before: read/change-under-lock of answering.json next to the one in core/remote (that package imports core/inbox); spokenLang split out of GuessLang."
+test-verdict: "fail: see hunt-verdict; the function on two HOMEs, wintrap and the Go tests of the change were green"
+hunt-verdict: "fail: turning on in a second clone takes messages from the first; a wake dropped during a poll is forgotten"
+round: 3
 back-from: testing
 back-by: lane
-back-count: 1
+back-count: 2
 ---
 
 # Der Teamlead beantwortet Fragen, die ein Kollege ueber jaira msg schickt
@@ -105,3 +105,16 @@ back-count: 1
 - **2026-12-29 13:23 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-29 13:26 · Sascha** — waiting: affected tests of the correction after the first hunt (queue) since 13:26; then commit, critique, optimize, testing with the hunt of the fix
 - **2026-12-29 13:34 · Sascha** — waiting: the bug hunter (background agent) and the cockpit suite in 8 parts since 13:34
+- **2026-12-29 13:38 · Sascha** — after the first hunt all five findings are corrected at their cause: everything the sender chose stands on quoted lines and jaira's own lines name nothing of it; a home path is refused in any spelling (~, $HOME, %USERPROFILE%, symlink, case, slash); turning on sets aside everything in the inbox; a message counts as read once it is printed, one bad key does not lose the others; the cockpit remembers what it woke for.
+- **2026-12-29 13:38 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-29 13:38 · Sascha** — critique: second pass, read the correction only: each of the five findings is answered. Let stand: homeWord also refuses a harmless '~/x' in a reply, the agent is told and says it another way.
+- **2026-12-29 13:38 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-29 13:38 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-29 13:39 · Sascha** — waiting: bug hunter of the correction (background agent) and the cockpit suite in 8 parts, one after the other, since 13:39
+- **2026-12-29 13:57 · Sascha** — bughunt: change: blocker: core/inbox/answering.go:160 (Turn) - class: turning answering on in one project overwrites what a session of another project already holds. answering.json is one file for all projects of this computer, Taken goes by message key alone, and Turn(true) now sets Session "" also on a key that was handed over (the correction removed the !had guard). Example: two clones of one board on one computer; clone A has answering on and s1 was handed a question; the person runs jaira answering on in clone B: in A, show and reply say "no session was given a message with this key", and Take with --fresh gives nothing, so the question is never answered although A was on all the time. Off and on in the SAME project must still leave it to the person, so the fix has to tell projects apart. ran: scratch test in core/inbox, second Box with the same Home and another Dir: A fresh take [], show and reply ErrNotHanded
+- **2026-12-29 13:58 · Sascha** — bughunt: change: blocker: core/mod/builtin/jaira-cockpit/hooks/register.tsx:1127 (wakeForMail) - class: a failed wake is forgotten when a poll is under way: the undo of wake sets isMailHeard=false, then the older poll, started without --fresh, returns and sets it back to true. told is emptied, but jaira names the keys only for --fresh, so the message never wakes this session again until a later poll fails or the session restarts. Example: wake for msg:0a1b is pending, a poll runs (up to 45 s, every 20 s), the prompt is dropped, the poll answers. The line is from 801edb8a8, the correction touched this same path and left it. ran: claude plugin test on a copy with the drop landing inside a held poll: --fresh of the runs is [true,false,false,false,false], expected true on the third
+- **2026-12-29 13:58 · Sascha** — bughunt: change: core/inbox/answering.go:376 and :404 (private) - class: a path is compared without a boundary, so repository paths and plain words are refused as private. Examples: home /root refuses "internal/cli/root.go"; another project at /src or D:\app (the drive is cut off now) refuses "web/src/main.ts" and "cmd/app/main.go"; "about ~5/10 done" counts as a home directory. Such a teamlead cannot name those files in any answer. Fails closed, nothing leaks. ran: scratch test of private()
+- **2026-12-29 13:58 · Sascha** — bughunt: change: core/inbox/answering.go:376-409 (private) - class: a home path in a spelling that is not normalised still passes: doubled or escaped separators, dot segments, percent-encoding, HOMEPATH as a shell variable, home directories of other users. Examples that pass with home /home/zed: "C:\\home\\zed\\x" with doubled backslashes as copied from JSON, "/home//zed/x", "/home/./zed/x", "file://%2Fhome%2Fzed", "$env:HOMEPATH\x", "/home/bob/x". The one copied word for word in practice is the JSON form of a Windows path. It shows a user name or a folder to the one who asked, no secret by itself. ran: scratch test of private()
+- **2026-12-29 13:58 · Sascha** — hunt report: 4 findings, all change, 2 blockers, as notes on AHVD53 | read as a diff with callers and callees: core/inbox/answering.go, internal/cli/answering.go, wakeForMail and wake in register.tsx, their tests, ADR 0083; nothing read whole | not checked: the Go suites of core/inbox, core/shipped and internal/cli did not get their turn in the queue and were stopped; Windows paths were tried on Linux only
+- **2026-12-29 13:58 · Sascha** — bughunt: done at 831245dfc - fix check, 4 findings (4 change, 2 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: README.md core/gitref/gitref.go core/inbox/answering.go core/inbox/answering_test.go core/inbox/board_test.go core/inbox/box.go core/inbox/envelope.go core/inbox/limits.go core/mod/builtin/jaira-cockpit/hooks/mail.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/tests/board.test.ts core/release/notes/AHVD53.md core/remote/remote_test.go core/role/builtin/jaira-teamlead/SKILL.md core/shipped/shipped.sha256 docs/COMMANDS.md docs/adr/0083-messages-teamlead-answers-questions.md internal/cli/answering.go internal/cli/answering_test.go internal/cli/root.go
+- **2026-12-29 13:59 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)

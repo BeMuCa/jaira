@@ -41,7 +41,8 @@ stranger; until now no message reached an agent for that reason (B2GKN7).
 ## Known limits
 
 - A teamlead without the cockpit is not woken; the messages wait in the inbox.
-- What an agent may read it can put into its own words. Point 7 catches copies, not a retelling.
+- What an agent may read it can put into its own words. Point 7 catches copies, not a retelling, a
+  percent-encoded path or the home directory of another user.
 - That an agent only answers is an instruction to it. jaira gives the message no other way to act, but
   the session has its user's permissions.
 - An agent that acknowledges messages itself takes the brake of point 6 away. Its rules forbid it.
