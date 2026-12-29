@@ -127,7 +127,8 @@ func (f file) whereabouts(project string, now time.Time) Stand {
 }
 
 // turned is the entry that takes a stand to state. An agent that sets again what
-// the person set leaves it the person's as long as it does not last longer.
+// the person set leaves it the person's as long as it does not last longer; their No
+// to being back holds as long.
 func turned(s Stand, state State, until, now time.Time, isAll, isByPerson bool) entry {
 	since := now
 	isLonger := !s.Until.IsZero() && (until.IsZero() || until.After(s.Until))
@@ -140,7 +141,7 @@ func turned(s Stand, state State, until, now time.Time, isAll, isByPerson bool) 
 	case s.State == Away:
 		s.endAbsence(now)
 	}
-	return entry{State: state, Since: since, Until: until, IsAll: isAll, IsByPerson: isByPerson && state != Here, IsKept: s.IsKept && state == Away, Untold: s.Untold}
+	return entry{State: state, Since: since, Until: until, IsAll: isAll, IsByPerson: isByPerson && state != Here, IsKept: s.IsKept && state == Away && (isByPerson || !isLonger), Untold: s.Untold}
 }
 
 func path(home string) string { return filepath.Join(home, "away.json") }

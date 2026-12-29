@@ -248,6 +248,20 @@ func TestOnlyThePersonSaysThatTheyStayAway(t *testing.T) {
 	}
 }
 
+func TestAwayForAllIsEverywhereWithOneKnownProject(t *testing.T) {
+	dir := awayBoard(t)
+	for _, c := range []struct {
+		args         []string
+		isEverywhere bool
+	}{{[]string{"away"}, false}, {[]string{"away", "--all"}, true}} {
+		mustCLI(t, dir, c.args...)
+		if got := readAway(t, dir); got.IsAwayEverywhere != c.isEverywhere {
+			t.Errorf("%v: %+v", c.args, got)
+		}
+		mustCLI(t, dir, "back", "--all")
+	}
+}
+
 func TestTheAnswerNamesAndEndsEveryAbsence(t *testing.T) {
 	base := webHome(t)
 	ada, bo, cy := soloBoard(t, base, "ada"), soloBoard(t, base, "bo"), soloBoard(t, base, "cy")

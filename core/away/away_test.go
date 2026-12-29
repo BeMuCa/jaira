@@ -461,7 +461,21 @@ func TestNoHoldsForThatAbsenceAlone(t *testing.T) {
 		}
 		set(t, home, "/a", Away, time.Now().Add(time.Hour))
 		if !state(t, home, "/a").IsKept {
-			t.Errorf("%s: a new end time lost the No", name)
+			t.Errorf("%s: a sooner end lost the No", name)
+		}
+		for _, until := range []time.Time{time.Now().Add(2 * time.Hour), {}} {
+			set(t, home, "/a", Away, until)
+			if state(t, home, "/a").IsKept {
+				t.Errorf("%s: an agent stretched the No to %v", name, until)
+			}
+			set(t, home, "/a", Away, time.Now().Add(time.Hour))
+			if err := Answer(home, false); err != nil {
+				t.Fatal(err)
+			}
+			if err := Set(home, "/a", Away, until, true); err != nil || !state(t, home, "/a").IsKept {
+				t.Errorf("%s: the person's own later end lost the No: %v", name, err)
+			}
+			set(t, home, "/a", Away, time.Now().Add(time.Hour))
 		}
 		if err := end(home); err != nil {
 			t.Fatal(err)

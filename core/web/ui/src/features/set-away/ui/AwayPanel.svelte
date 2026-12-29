@@ -94,7 +94,7 @@
       {#if question.no}
         <!-- No takes this device's signature: the mandate goes on by it. -->
         <Button size="sm" class="touch:min-h-11" variant="outline" disabled={isBusy || !isUnlocked} onclick={() => send({ back: false })}>{question.no}</Button>
-        {#if !isUnlocked}<span class="text-muted-foreground text-sm">Unlock this device to say No.</span>{/if}
+        {#if !isUnlocked}<span class="text-muted-foreground text-sm">{question.locked}</span>{/if}
       {/if}
     </div>
   </Card.Root>

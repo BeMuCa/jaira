@@ -19,13 +19,13 @@ export function summaryOf(projects: readonly AwayProject[]): string {
 
 // The question whether they are back, undefined where they are away in no project. no
 // is left out once they said it for all of those.
-export function questionOf(projects: readonly AwayProject[], language: string | undefined): { text: string; yes: string; no?: string } | undefined {
+export function questionOf(projects: readonly AwayProject[], language: string | undefined): { text: string; yes: string; no?: string; locked: string } | undefined {
   const away = projects.filter((p) => p.state === 'away');
   if (away.length === 0) return undefined;
   const w = returnWords(language);
   const isKept = away.every((p) => p.kept);
-  const where = awayWhere(w, away.map((p) => p.name), away.length > 1 && away.length === projects.length);
-  return { text: `${isKept ? w.askAgain : w.ask} ${where}`, yes: w.yes, ...(!isKept && { no: w.no }) };
+  const where = awayWhere(w, away.map((p) => p.name), (away.length > 1 || away[0].all) && away.length === projects.length);
+  return { text: `${isKept ? w.askAgain : w.ask} ${where}`, yes: w.yes, locked: w.locked, ...(!isKept && { no: w.no }) };
 }
 
 // What the mandate of a project does now.

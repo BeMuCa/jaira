@@ -264,7 +264,7 @@ export const t = {
   noteOn: (id: string) => `Note on ${id}`,
   copyNotRemoved: (id: string, path: string, { why, isUnknown }: Lost) => `${id}: the copy pulled into the main checkout ${isUnknown ? 'may still be there and hide' : 'is still there and hides'} its ref (${oneLine(why)}); remove it: git clean -fqx -- ${shellQuoted(path)}`,
   noteLost: (id: string, { why, isUnknown }: Lost, note: string, to: string) => `${id} moved to ${to}, but ${isUnknown ? 'look on the ticket whether the note with your reason is there' : 'the note with your reason was not written'}: ${why}\n${isUnknown ? 'Only if it is not, add' : 'Add'} it by hand: jaira note ${id} '${note.replaceAll("'", `'\\''`)}'`,
-  tooOld: (installed: string, needed: string) => `jaira ${installed} is too old for this cockpit: it needs ${needed} or later. Give back will be refused until you update jaira.`,
+  tooOld: (installed: string, needed: string) => `jaira ${installed} is too old for this cockpit: it needs ${needed} or later. Some buttons will fail until you update jaira.`,
   released: (latest: string, installed: string) => `jaira ${latest} is released (this is ${installed})`,
   update: 'Update',
   dismiss: 'Dismiss',

@@ -369,7 +369,7 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
     mail: [],
     refusals: [{ code: 'needs_human', message: 'lane "signoff" is a human checkpoint' }],
     warns: false,
-    version: '0.3.7',
+    version: '0.8.11',
     noteFails: false,
     toasts: [],
     disk: {},
@@ -397,7 +397,7 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
     toasts: [],
     prListFails: false,
     nextFails: false,
-    latest: '0.3.7',
+    latest: '0.8.11',
     upgradeFails: false,
     dryRunExit: 0,
     remotes: 'origin\tgit@github.com:acme/repo.git (fetch)\norigin\tgit@github.com:acme/repo.git (push)\nupstream\thttps://github.com/upstream/repo.git (fetch)\n',
@@ -3711,17 +3711,17 @@ describe('the commit that is a ticket\'s own', () => {
 describe('the jaira it runs beside', () => {
   test('one older than the cockpit needs is said once, with the version installed and the one needed', async ($, on) => {
     const w = world(on)
-    w.version = '0.3.6'
+    w.version = '0.8.10'
     await startSession($)
     await answer($)
     await answer($)
     expect(ran(w, 'jaira', '--version')).toHaveLength(1)
     expect(w.toasts.filter(x => x.includes('too old'))).toEqual([
-      'jaira 0.3.6 is too old for this cockpit: it needs 0.3.7 or later. Give back will be refused until you update jaira.',
+      'jaira 0.8.10 is too old for this cockpit: it needs 0.8.11 or later. Some buttons will fail until you update jaira.',
     ])
   })
 
-  for (const version of ['0.3.7', '0.10.0', 'dev']) {
+  for (const version of ['0.8.11', '0.10.0', 'dev']) {
     test(`jaira ${version} is not warned about`, async ($, on) => {
       const w = world(on)
       w.version = version
@@ -3743,7 +3743,7 @@ describe('the jaira it runs beside', () => {
 describe('a newer jaira release', () => {
   const UPGRADE = (title: string) =>
     ({ plugin: 'jaira-cockpit', surface: 'terminal', component: 'Pane', requestId: 'cockpit-upgrade', props: { title, isFocused: true, bodyColumns: 80, placement: 'dock', scroll: { offset: 0, bodyRows: 20 }, view: {} } }) as never
-  const TITLE = 'Update jaira 0.5.1 -> 0.6.0?'
+  const TITLE = 'Update jaira 0.9.1 -> 0.9.6?'
   // The release cache as the hourly check leaves it.
   const released = (w: World, latest: string, at = CACHE) => w.files.set(at, JSON.stringify({ checked_at: '2026-10-16T09:00:00Z', latest }))
   // Every jaira command that could write: the binary and the setup.
@@ -3752,11 +3752,11 @@ describe('a newer jaira release', () => {
 
   test('notice shown: a release newer than the jaira installed gets a line with Update and Dismiss', async ($, on) => {
     const w = world(on)
-    w.version = '0.5.1'
-    released(w, '0.6.0')
+    w.version = '0.9.1'
+    released(w, '0.9.6')
     await startSession($)
     const ui = await $.ui.mount(BAND)
-    expect(await ui.find({ type: 'Text', text: /^jaira 0\.6\.0 is released \(this is 0\.5\.1\)/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /^jaira 0\.9\.6 is released \(this is 0\.9\.1\)/ })).toBeDefined()
     expect((await ui.find({ key: 'release-update' }))?.text).toBe('[ Update ]')
     expect(await ui.find({ key: 'release-dismiss' })).toBeDefined()
     // The cache is read, nothing more: no check of its own, nothing written.
@@ -3764,10 +3764,10 @@ describe('a newer jaira release', () => {
   })
 
   for (const [name, version, cache] of [
-    ['the same version', '0.6.0', '0.6.0'],
-    ['a cache older than the jaira installed', '0.6.0', '0.5.1'],
-    ['a cache never written', '0.5.1', undefined],
-    ['a dev build', 'dev', '0.6.0'],
+    ['the same version', '0.9.6', '0.9.6'],
+    ['a cache older than the jaira installed', '0.9.6', '0.9.1'],
+    ['a cache never written', '0.9.1', undefined],
+    ['a dev build', 'dev', '0.9.6'],
   ] as const) {
     test(`no notice: ${name}`, async ($, on) => {
       const w = world(on)
@@ -3781,35 +3781,35 @@ describe('a newer jaira release', () => {
 
   test('no notice: JAIRA_NO_UPDATE_CHECK=1, even with a cache naming a newer release', async ($, on) => {
     const w = world(on, { env: { HOME: '/home/a', JAIRA_NO_UPDATE_CHECK: '1' } })
-    w.version = '0.5.1'
-    released(w, '0.6.0')
+    w.version = '0.9.1'
+    released(w, '0.9.6')
     await startSession($)
     expect(await offered($)).toBeUndefined()
   })
 
   test('the cache is read where JAIRA_HOME puts it', async ($, on) => {
     const w = world(on, { env: { HOME: '/home/a', JAIRA_HOME: '/srv/jaira' } })
-    w.version = '0.5.1'
-    released(w, '0.6.0', '/srv/jaira/update-check.json')
+    w.version = '0.9.1'
+    released(w, '0.9.6', '/srv/jaira/update-check.json')
     await startSession($)
     expect(await offered($)).toBeDefined()
   })
 
   test('Update path with preview: the check and the dry run first, shown in a pane; nothing is written before the yes', async ($, on) => {
     const w = world(on)
-    w.version = '0.5.1'
-    w.latest = '0.6.0'
-    released(w, '0.6.0')
+    w.version = '0.9.1'
+    w.latest = '0.9.6'
+    released(w, '0.9.6')
     await startSession($)
     await (await $.ui.mount(BAND)).press({ key: 'release-update' })
     expect(writes(w)).toEqual(['self upgrade --check --json', 'update --roles --lanes --dry-run'])
     expect(w.opened).toEqual([{ id: 'cockpit-upgrade', title: TITLE, focus: true }])
     const pane = await $.ui.mount(UPGRADE(TITLE))
-    expect(await pane.find({ type: 'Text', text: /^Nothing has been written yet\. Update runs 'jaira self upgrade' \(0\.5\.1 -> 0\.6\.0\), then 'jaira update --roles --lanes'/ })).toBeDefined()
+    expect(await pane.find({ type: 'Text', text: /^Nothing has been written yet\. Update runs 'jaira self upgrade' \(0\.9\.1 -> 0\.9\.6\), then 'jaira update --roles --lanes'/ })).toBeDefined()
     // The dry run's own words, the older-board warning taken off.
     expect(await pane.find({ type: 'Text', text: 'skills in /repo/.claude/skills: 3 would be updated\nlanes: critique would be updated\nnothing was written (--dry-run)' })).toBeDefined()
     expect(await pane.find({ type: 'Text', text: /older version/ })).toBeUndefined()
-    expect((await pane.find({ key: 'upgrade-confirm' }))?.props.label).toBe('Update to 0.6.0')
+    expect((await pane.find({ key: 'upgrade-confirm' }))?.props.label).toBe('Update to 0.9.6')
     // An Enter pressed once too often lands on Cancel.
     expect((await pane.find({ key: 'upgrade-cancel' }))?.props.autoFocus).toBe(true)
     await pane.press({ key: 'upgrade-cancel' })
@@ -3821,30 +3821,30 @@ describe('a newer jaira release', () => {
 
   test('the yes in the pane upgrades the binary, then the skills and lane files, and the notice goes', async ($, on) => {
     const w = world(on)
-    w.version = '0.5.1'
-    w.latest = '0.6.0'
-    released(w, '0.6.0')
+    w.version = '0.9.1'
+    w.latest = '0.9.6'
+    released(w, '0.9.6')
     await startSession($)
     await (await $.ui.mount(BAND)).press({ key: 'release-update' })
     await (await $.ui.mount(UPGRADE(TITLE))).press({ key: 'upgrade-confirm' })
     expect(writes(w)).toEqual(['self upgrade --check --json', 'update --roles --lanes --dry-run', 'self upgrade', 'update --roles --lanes'])
     expect(w.closed).toContain('cockpit-upgrade')
-    expect(w.opened.at(-1)).toEqual({ id: 'cockpit-message', title: 'jaira updated to 0.6.0', focus: true })
-    const result = await $.ui.mount(MESSAGE('jaira updated to 0.6.0'))
-    expect(await result.find({ type: 'Text', text: /^upgraded jaira 0\.5\.1 -> 0\.6\.0[\s\S]*lanes: critique updated$/ })).toBeDefined()
+    expect(w.opened.at(-1)).toEqual({ id: 'cockpit-message', title: 'jaira updated to 0.9.6', focus: true })
+    const result = await $.ui.mount(MESSAGE('jaira updated to 0.9.6'))
+    expect(await result.find({ type: 'Text', text: /^upgraded jaira 0\.9\.1 -> 0\.9\.6[\s\S]*lanes: critique updated$/ })).toBeDefined()
     // What self upgrade says on stderr is shown too: a release host override
     // must never pass quietly.
     expect(await result.find({ type: 'Text', text: /\nwarning: release host overridden by JAIRA_RELEASE_API=http:\/\/127\.0\.0\.1:8765\/api\n/ })).toBeDefined()
-    // jaira is asked again which it is: 0.6.0 now, nothing left to offer.
+    // jaira is asked again which it is: 0.9.6 now, nothing left to offer.
     expect(await offered($)).toBeUndefined()
   })
 
   test('a dry run that gives no preview is shown as the error it is, and no update is offered', async ($, on) => {
     const w = world(on)
-    w.version = '0.5.1'
-    w.latest = '0.6.0'
+    w.version = '0.9.1'
+    w.latest = '0.9.6'
     w.dryRunExit = 2
-    released(w, '0.6.0')
+    released(w, '0.9.6')
     await startSession($)
     await (await $.ui.mount(BAND)).press({ key: 'release-update' })
     expect(writes(w)).toEqual(['self upgrade --check --json', 'update --roles --lanes --dry-run'])
@@ -3856,10 +3856,10 @@ describe('a newer jaira release', () => {
 
   test('a dry run that would leave an edited file alone is a preview, and the update is offered', async ($, on) => {
     const w = world(on)
-    w.version = '0.5.1'
-    w.latest = '0.6.0'
+    w.version = '0.9.1'
+    w.latest = '0.9.6'
     w.dryRunExit = 3
-    released(w, '0.6.0')
+    released(w, '0.9.6')
     await startSession($)
     await (await $.ui.mount(BAND)).press({ key: 'release-update' })
     expect(w.opened).toEqual([{ id: 'cockpit-upgrade', title: TITLE, focus: true }])
@@ -3870,10 +3870,10 @@ describe('a newer jaira release', () => {
 
   test('an upgrade jaira refuses is shown whole, and the setup is not touched', async ($, on) => {
     const w = world(on)
-    w.version = '0.5.1'
-    w.latest = '0.6.0'
+    w.version = '0.9.1'
+    w.latest = '0.9.6'
     w.upgradeFails = true
-    released(w, '0.6.0')
+    released(w, '0.9.6')
     await startSession($)
     await (await $.ui.mount(BAND)).press({ key: 'release-update' })
     await (await $.ui.mount(UPGRADE(TITLE))).press({ key: 'upgrade-confirm' })
@@ -3885,43 +3885,43 @@ describe('a newer jaira release', () => {
 
   test('a check that finds nothing newer opens no pane and takes the notice away', async ($, on) => {
     const w = world(on)
-    w.version = '0.5.1'
-    released(w, '0.6.0')
+    w.version = '0.9.1'
+    released(w, '0.9.6')
     await startSession($)
     // Upgraded in a terminal meanwhile.
-    w.version = '0.6.0'
-    w.latest = '0.6.0'
+    w.version = '0.9.6'
+    w.latest = '0.9.6'
     await (await $.ui.mount(BAND)).press({ key: 'release-update' })
     expect(writes(w)).toEqual(['self upgrade --check --json'])
     expect(w.opened).toEqual([])
-    expect(w.toasts).toContain('jaira 0.6.0 is already the latest release')
+    expect(w.toasts).toContain('jaira 0.9.6 is already the latest release')
     expect(await offered($)).toBeUndefined()
   })
 
   test('Dismiss hides exactly that version; the next release is offered again', async ($, on) => {
     const w = world(on)
-    w.version = '0.5.1'
-    released(w, '0.6.0')
+    w.version = '0.9.1'
+    released(w, '0.9.6')
     await startSession($)
     await (await $.ui.mount(BAND)).press({ key: 'release-dismiss' })
-    expect(w.store.get('dismissed-release')).toBe('0.6.0')
-    expect(w.toasts).toContain('jaira 0.6.0 dismissed: the band offers the next release again')
+    expect(w.store.get('dismissed-release')).toBe('0.9.6')
+    expect(w.toasts).toContain('jaira 0.9.6 dismissed: the band offers the next release again')
     expect(await offered($)).toBeUndefined()
     // A minute on the cache is read again: the same version stays hidden.
     await w.clock.advance(60_000)
     await w.clock.settle()
     expect(await offered($)).toBeUndefined()
-    released(w, '0.6.1')
+    released(w, '0.9.7')
     await w.clock.advance(60_000)
     await w.clock.settle()
-    expect(await (await $.ui.mount(BAND)).find({ type: 'Text', text: /^jaira 0\.6\.1 is released \(this is 0\.5\.1\)/ })).toBeDefined()
+    expect(await (await $.ui.mount(BAND)).find({ type: 'Text', text: /^jaira 0\.9\.7 is released \(this is 0\.9\.1\)/ })).toBeDefined()
     expect(writes(w)).toEqual([])
   })
 
   test('a dismissed version stays hidden in the next session', async ($, on) => {
-    const w = world(on, { store: { 'dismissed-release': '0.6.0' } })
-    w.version = '0.5.1'
-    released(w, '0.6.0')
+    const w = world(on, { store: { 'dismissed-release': '0.9.6' } })
+    w.version = '0.9.1'
+    released(w, '0.9.6')
     await startSession($)
     expect(await offered($)).toBeUndefined()
   })
@@ -11873,8 +11873,13 @@ describe('where the person is (E38458)', () => {
     }
     expect(ran(w, 'jaira', 'mandate')).toEqual([])
     expect(ran(w, 'jaira', 'back', '--if-away')).toEqual([])
-    // It is no question of the teamlead's, and stands on no list.
-    expect([...w.files.keys()].filter(f => f.includes('/questions/'))).toEqual([])
+    // It is no question of the teamlead's, and stands on no list; the teamlead's own
+    // under the same header does.
+    const kept = () => [...w.files.keys()].filter(f => f.includes('/questions/'))
+    expect(kept()).toEqual([])
+    await $.tool.call({ tool: 'AskUserQuestion', questions: [{ question: 'Merge while you are away?', header: 'Away', multiSelect: false, options: [{ label: 'Yes', description: '' }, { label: 'No', description: '' }] }] } as never)
+    await w.clock.settle()
+    expect(kept()).not.toEqual([])
   })
 
   test('Yes to it ends away everywhere, and the model gets what happened', async ($, on) => {

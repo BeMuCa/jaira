@@ -3431,7 +3431,7 @@ async function givingBack($: EngineInterface, id: string, lane: string, to: stri
     await fail($, `${t.giveBack} ${id}`, away.text, away.reason)
     return refreshBoard($)
   }
-  // Back to an earlier lane needs no --force since jaira 0.3.7 (MIN_JAIRA),
+  // Back to an earlier lane needs no --force since jaira 0.3.7,
   // so any other refusal of the move still stops it. The move goes first: a
   // note written before a refused move would say the ticket went back.
   // The worker is handed the ticket below, once the reason is on it. A jaira
@@ -4395,10 +4395,12 @@ async function answerBack($: EngineInterface, isBack: boolean): Promise<string |
 
 // Asked before their message goes on. undefined where nobody answered: a -p run, or
 // the question dismissed.
+let askingBack = ''
 async function askBack($: EngineInterface, now: Presence): Promise<boolean | undefined> {
   const w = await askWords($)
   try {
-    const said = await $.ui.ask(askedOf(w, now), { options: [w.yes, w.no], header: t.backHeader })
+    askingBack = askedOf(w, now)
+    const said = await $.ui.ask(askingBack, { options: [w.yes, w.no], header: t.backHeader })
     return said === w.yes ? true : said === w.no ? false : undefined
   } catch {
     return undefined
@@ -4757,7 +4759,7 @@ export const register: Register = (on, options) => {
     totals = { ...totals, tools: totals.tools + 1 }
     // The cockpit's own cache guard, and its question whether they are back, ask
     // through the same tool.
-    if (e.tool === 'AskUserQuestion' && !e.questions.some(q => q.header === t.guardHeader || q.header === t.backHeader)) {
+    if (e.tool === 'AskUserQuestion' && !e.questions.some(q => q.header === t.guardHeader || (q.header === t.backHeader && q.question === askingBack))) {
       const settle = await dialog($, e).catch(() => undefined)
       const answered = await next(e)
       await settle?.(answered.result).catch(() => undefined)

@@ -8,6 +8,8 @@ type Words = {
   askAgain: string
   yes: string
   no: string
+  // Beside No on the page of a device that is locked.
+  locked: string
   // Where they are away: the names, or every project.
   where: (names: string) => string
   everywhere: string
@@ -18,6 +20,7 @@ const EN: Words = {
   askAgain: 'The teamlead stays in charge. Are you back?',
   yes: "Yes, I'm here",
   no: 'No, the teamlead stays in charge',
+  locked: 'Unlock this device to say No.',
   where: names => `Away in: ${names}`,
   everywhere: 'Away in: all projects',
 }
@@ -26,6 +29,7 @@ const DE: Words = {
   askAgain: 'Der Teamlead bleibt am Steuer. Bist du zurück?',
   yes: 'Ja, ich bin da',
   no: 'Nein, der Teamlead bleibt am Steuer',
+  locked: 'Für Nein dieses Gerät entsperren.',
   where: names => `Weg in: ${names}`,
   everywhere: 'Weg in: allen Projekten',
 }
@@ -34,6 +38,7 @@ const RU: Words = {
   askAgain: 'Тимлид остаётся за главного. Ты снова здесь?',
   yes: 'Да, я здесь',
   no: 'Нет, тимлид остаётся за главного',
+  locked: 'Чтобы ответить «Нет», разблокируй это устройство.',
   where: names => `Тебя нет в: ${names}`,
   everywhere: 'Тебя нет во всех проектах',
 }

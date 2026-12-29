@@ -110,8 +110,9 @@ repository and on no ref. All worktrees of a repository are one project.
 type awayJSON struct {
 	Project string `json:"project"`
 	away.Stand
-	// AwayIn names every project the person is away in, and IsAwayEverywhere says
-	// that those are all there are, more than one.
+	// AwayIn names every known project the person is away in. IsAwayEverywhere says
+	// that they are away in all: in each of several, or by --all, which holds in
+	// repositories no list names too.
 	AwayIn           []string `json:"away_in"`
 	IsAwayEverywhere bool     `json:"away_everywhere"`
 }
@@ -119,13 +120,13 @@ type awayJSON struct {
 // awayWhere is AwayIn and IsAwayEverywhere of awayJSON, seen from the project at root.
 func awayWhere(root string) ([]string, bool, error) {
 	all, err := awayIn(projectRoots(root))
-	in := []string{}
+	in, isAll := []string{}, false
 	for _, p := range all.Projects {
 		if p.State == away.Away {
-			in = append(in, p.Name)
+			in, isAll = append(in, p.Name), isAll || p.IsAll
 		}
 	}
-	return in, len(in) > 1 && len(in) == len(all.Projects), err
+	return in, (isAll || len(in) > 1) && len(in) == len(all.Projects), err
 }
 
 func newBackCmd() *cobra.Command {
