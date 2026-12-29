@@ -1,7 +1,7 @@
 ---
 id: 01MAY9KGR6AYHJGYPK123YBZEQ
 title: "Eigene Vollmacht: der Teamlead nimmt ab, fuehrt nach done und merged, wenn die Person weg ist"
-status: in-progress
+status: testing
 ready: true
 creator: alex
 assignee: alex
@@ -27,8 +27,9 @@ commits:
   - 2881ec458ea645c4fc2620ab4fe6dcb9e041d29d
   - 7a22320496b2557e1ae2bd2a1f9fe9f18398dd1b
   - 7d86e20cf7c70162ed35714f75f58d38ba1532d8
+  - 83c6226a731988c022b1bb7c5441f294e682c3cd
 created-at: 2026-12-28T12:22:03Z
-updated-at: 2026-12-29T17:21:16Z
+updated-at: 2026-12-29T17:33:03Z
 updated-by: Sascha
 claimed-by: NVV6MG-2456233
 claimed-at: 2026-12-29T13:16:48Z
@@ -201,3 +202,13 @@ B) the assignee written from 'jaira web': for a ticket only on its ref nobody is
 - **2026-12-29 16:29 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-29 16:42 · Sascha** — correction of the closing hunt's two blockers. The cockpit's own command run on a real board (berk's ticket in signoff, mandate acting): unmarked not_owner and what mandateOwes adds, with the mark of the press exactly the same refusals as with the mandate off. The page asks in one place (webSource.SetAssignee, isByPerson from the signed route), its store asks nothing by itself. Side effect: the page at 127.0.0.1 never signs, so there giving Berk's ticket to oneself is refused while the mandate is on; terminal or an unlocked device do it
 - **2026-12-29 16:42 · Sascha** — waiting: tests of the correction and the page build (heavy queue) since 16:42
+- **2026-12-29 17:23 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-29 17:24 · Sascha** — critique: over the correction at 83c6226a7. Let stand: the page's store asks nothing by itself (Reassign nil), because the process does not know who sent a request; SetAssignee is the only way of the page that changes an owner
+- **2026-12-29 17:24 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-29 17:24 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-29 17:24 · Sascha** — waiting: fix hunt (subagent) since 17:24
+- **2026-12-29 17:31 · Sascha** — bughunt: change: core/mod/builtin/jaira-cockpit/hooks/register.tsx:1299 (moveTo, called at 1483 and 1493) with internal/cli/flow.go:192 - class: a write the person pressed for in the cockpit is run without BY_PERSON, so it is judged as an agent's; the correction marked only the dry run (1469), not the move it stands for, so the two differ. Example: a ticket without an assignee waits in signoff, the person presses Accept: the dry run stages their name, the real "move --force" is an agent's, flow.go:192 claims nothing, and the ticket is done with assignee "". Before flow.go:192 was narrowed every move filled the name in. Under the mandate "pr-gate --merge" then refuses it as not_owner (nobody), though the person accepted it (roles.go:544, read). Not a blocker: only a ticket that belongs to nobody in signoff, nothing is accepted wrongly, and the merge fails closed. ran: scratch board, jaira move <id> --to done --force with CLAUDECODE=1 (exit 0, assignee "") against the same with JAIRA_PRESSED_BY_PERSON=1 and the agent marks empty (exit 0, assignee "Ann"); that the cockpit passes no env there: read
+- **2026-12-29 17:32 · Sascha** — hunt report: 1 finding, 1 of them change, a note on this ticket | read whole: core/web/write.go, internal/cli/handover.go, internal/cli/milestones.go, internal/cli/web_write.go; core/web/change_test.go and core/web/web_test.go only as a diff, mandate_test.go in parts; read as a diff with callers and callees: phone.go, web.go, mandate.go, root.go, web_source.go, register.tsx (accept and give-back path), Store.Mutate, refsync Pull and Release, move and gate | not checked: no test suite was run by me, and the press itself was not driven in a live cockpit, only the two commands it runs; I had seen the subject lines of the last five commits (session start), otherwise nothing of the ticket
+- **2026-12-29 17:32 · Sascha** — bughunt: done at 83c6226a7 - fix check, 1 findings (1 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: README.md core/away/away.go core/away/away_test.go core/gate/gate.go core/identity/identity.go core/journal/journal.go core/mod/builtin/jaira-cockpit/hooks/presence.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/move/move.go core/refsync/refsync.go core/release/notes/3YBZEQ.md core/role/builtin/jaira-dispatcher/SKILL.md core/role/builtin/jaira-role-pr/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/shipped/shipped.sha256 core/ticket/schema.go core/ticket/store.go core/web/away.go core/web/change_test.go core/web/phone.go core/web/ui/dist/assets/index-BN1q1sAX.js core/web/ui/dist/assets/index-CSIcC3UF.css core/web/ui/dist/index.html core/web/ui/src/entities/ticket/model/types.ts core/web/ui/src/entities/ticket/ui/BoardCard.svelte core/web/ui/src/entities/ticket/ui/TicketCard.svelte core/web/ui/src/features/set-away/model/away.test.ts core/web/ui/src/features/set-away/model/away.ts core/web/ui/src/features/set-away/model/types.ts core/web/ui/src/features/set-away/ui/AwayPanel.svelte core/web/ui/src/pages/waiting/model/summary.ts core/web/ui/src/widgets/ticket-details/ui/TicketDetails.svelte core/web/web.go core/web/web_test.go core/web/write.go docs/COMMANDS.md docs/PHONE.md internal/cli/away.go internal/cli/flow.go internal/cli/handover.go internal/cli/mandate.go internal/cli/mandate_test.go internal/cli/milestones.go internal/cli/roles.go internal/cli/roles_tests.go internal/cli/root.go internal/cli/setfields.go internal/cli/tickets.go internal/cli/web.go internal/cli/web_away.go internal/cli/web_away_test.go internal/cli/web_source.go internal/cli/web_summary.go internal/cli/web_write.go internal/tui/helpmarks_test.go internal/tui/lanefocus.go internal/tui/view.go
+- **2026-12-29 17:32 · Sascha** — waiting: the closing hunt (subagent) since 17:32
+- **2026-12-29 17:33 · Sascha** — waiting: Go tests at 83c6226a7 (heavy queue) since 17:33
