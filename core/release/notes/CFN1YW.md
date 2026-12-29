@@ -4,3 +4,4 @@
 - `jaira logbook` and `jaira archive` write the filed ticket from its ref; you need no `jaira pull` first.
 - Pull a ticket in a worktree and its file is written there, also when no ticket file was in the worktree before.
 - `jaira create` without a network leaves no file on your disk any more: the ticket is on its ref in your clone, and the next jaira command that reaches the remote sends it.
+- On Windows, run `jaira logbook` in a worktree of a shared board as anywhere else: the filed ticket lands in that worktree, no longer in the main checkout when `.gitignore` has a blank line and git checks it out with CRLF.

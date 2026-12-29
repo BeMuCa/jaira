@@ -137,14 +137,17 @@ func TestTheHookWorksInALinkedWorktreeWithASpaceInItsPath(t *testing.T) {
 // A shared board without any ticket file is checked out without the folder, and
 // the main checkout's is used there. The file belongs into this one all the same.
 func TestPullWritesTheFileIntoTheWorktreeItRunsIn(t *testing.T) {
-	clone, h, _ := exportBoard(t)
-	flushRefs()
-	gitRun(t, clone, "checkout", "--quiet", "-")
-	wt := filepath.Join(filepath.Dir(clone), "wt")
-	gitRun(t, clone, "worktree", "add", "--quiet", wt, "feat/"+strings.ToLower(h))
-	mustCLI(t, wt, "pull", h)
-	if len(ticketFiles(t, clone)) != 0 || len(ticketFiles(t, wt)) != 1 {
-		t.Errorf("main checkout: %v, worktree: %v", ticketFiles(t, clone), ticketFiles(t, wt))
+	for _, crlf := range []string{"false", "true"} { // true is what git for Windows sets
+		clone, h, _ := exportBoard(t)
+		flushRefs()
+		gitRun(t, clone, "config", "core.autocrlf", crlf)
+		gitRun(t, clone, "checkout", "--quiet", "-")
+		wt := filepath.Join(filepath.Dir(clone), "wt")
+		gitRun(t, clone, "worktree", "add", "--quiet", wt, "feat/"+strings.ToLower(h))
+		mustCLI(t, wt, "pull", h)
+		if len(ticketFiles(t, clone)) != 0 || len(ticketFiles(t, wt)) != 1 {
+			t.Errorf("autocrlf %s: main checkout: %v, worktree: %v", crlf, ticketFiles(t, clone), ticketFiles(t, wt))
+		}
 	}
 }
 
