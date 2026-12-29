@@ -79,8 +79,8 @@ type entry struct {
 type file struct {
 	All      *entry           `json:"all,omitempty"`
 	Projects map[string]entry `json:"projects,omitempty"`
-	// Mandates are the projects with the mandate on, and since when.
-	Mandates map[string]time.Time `json:"mandates,omitempty"`
+	// Mandates are the projects with the mandate on.
+	Mandates map[string]bool `json:"mandates,omitempty"`
 }
 
 // at is e as it stands now.
@@ -107,7 +107,7 @@ func (s Stand) isNothing() bool { return s.State == Here && len(s.Untold) == 0 }
 
 func (f file) of(project string, now time.Time) Stand {
 	s := f.whereabouts(project, now)
-	_, s.Mandate = f.Mandates[project]
+	s.Mandate = f.Mandates[project]
 	return s
 }
 
@@ -269,16 +269,14 @@ func Told(home, project string, was []Absence) error {
 // SetMandate turns the mandate for project on or off. Whether the person does it is
 // the caller's to know: an agent may only turn it off.
 func SetMandate(home, project string, isOn bool) error {
-	return change(home, func(f *file, now time.Time) {
+	return change(home, func(f *file, _ time.Time) {
 		if !isOn {
 			delete(f.Mandates, project)
 			return
 		}
 		if f.Mandates == nil {
-			f.Mandates = map[string]time.Time{}
+			f.Mandates = map[string]bool{}
 		}
-		if _, ok := f.Mandates[project]; !ok {
-			f.Mandates[project] = now
-		}
+		f.Mandates[project] = true
 	})
 }
