@@ -85,6 +85,11 @@ them has ended.
 Tabs opened before the limit was set count too, in every repository a worker was
 started in since this jaira came.
 
+While less than an eighth of this machine's memory is free ('jaira queue' says
+how much) no agent starts either, with or without that limit and even for a
+ticket that holds a place: exit 3 as well, nothing made. <explain>, <discuss>
+and <pr>, which a person opens, start all the same.
+
 Less than 1 GB free where Claude Code keeps its session folders (/tmp, or
 CLAUDE_CODE_TMPDIR) is said in one line on stderr when a <worker> or
 <dispatch> starts; the start goes on.
@@ -574,7 +579,23 @@ take_place() {
     "$self" "$repo" "$wt" "$(date +%Y-%m-%dT%H:%M)" "$ticket/$lane" "$herdr_name" "$$" >"$place"
   exec 7>&-
 }
-case "$lane" in explain|discuss|pr) ;; *) take_place ;; esac
+# Below its floor of free memory a machine takes nobody more, with or without
+# max-workers: the next step is Linux ending sessions. A jaira from before the
+# floor names none, which is no limit; nor does a system that tells no memory.
+has_memory() {
+  local said free least
+  [ -z "$force" ] || return 0
+  said="$(jaira -C "$root" queue --json 2>/dev/null)" || return 0
+  free="$(jaira json get machine.free_mb --default 0 <<<"$said" 2>/dev/null || true)"
+  least="$(jaira json get machine.min_free_mb --default 0 <<<"$said" 2>/dev/null || true)"
+  case "$free$least" in ""|*[!0-9]*) return 0 ;; esac
+  [ "$free" -lt "$least" ] || return 0
+  echo "no room: only $free MB of memory are free on this machine, and below $least MB no agent starts:" \
+       "not starting $lane for $ticket. 'jaira queue' shows what takes it; start it again later, --force starts it anyway" >&2
+  no_room=1
+  exit 3
+}
+case "$lane" in explain|discuss|pr) ;; *) has_memory; take_place ;; esac
 
 # A ticket another computer of the person works gets no second worker here, and
 # this one is written down for theirs. After the place, so that none is written

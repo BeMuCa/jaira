@@ -1,0 +1,7 @@
+- ! Run every test, build and npm run through `jaira queue run`, a single quick test without `--as`; only a formatter or a linter of one file still goes directly. The roles now say so: `jaira update --roles` brings them.
+- ! Give a run that needs more than half of the machine's memory `--memory <MB>`: on Linux with systemd `jaira queue run` now ends one that goes over its limit, with exit code 137 and a line that names the limit. A kind measured above half keeps a quarter more than it took.
+- ! Start containers with `docker run --memory <limit> --oom-score-adj 900`: `jaira queue` does not count them, and without it Linux ends your sessions before them.
+- Expect nothing to start while less than an eighth of the memory is free: `jaira queue run` waits, `jaira worker start` and `spawn.sh` exit 3 with `no room` (`--force` starts all the same).
+- Expect Linux to end a run of `jaira queue run` before any session when the memory is full: it now has `oom_score_adj` 900.
+- Read the `warning` lines of `jaira queue`: little free memory, many files in a tmpfs such as /tmp, no swap, no limit for runs, a big container without one. It also names the biggest process in a container; `--json` has `memory`, `warnings`, `limit_mb` and `machine.min_free_mb`.
+- Expect the cockpit to tell the teamlead within two minutes when a worker in a Herdr tab has ended in the middle of its ticket, and whether Linux ended processes for lack of memory at that time.

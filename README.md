@@ -1035,7 +1035,9 @@ walk-through in German: **[docs/how-to-work-with-jaira.html](docs/how-to-work-wi
   build, a video - once the computer has the cores and the memory that kind took
   before; small runs, without `--as`, go past it, until it has waited for five
   minutes and fits beside the heavy ones that run. `jaira queue` shows who runs,
-  who waits and why.
+  who waits and why. While less than an eighth of the memory is free neither a
+  worker nor a run starts; on Linux a run has a memory limit, and when the memory
+  is full all the same, the system ends a run before a session.
 - Every question either of them puts to you comes as a choice of two to four
   options, the recommended one first, rather than a paragraph to answer.
 - `jaira roles list` shows the roles the binary you run carries.

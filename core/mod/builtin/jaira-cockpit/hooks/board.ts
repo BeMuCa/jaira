@@ -285,6 +285,82 @@ export function stalledOf(lanesJson: string, listJson: string, tabs: readonly Ta
   return out
 }
 
+// The tabs in which an agent of a ticket is alive, by label; a chat the person
+// opened is none. A tab whose claude has ended stays open without a state.
+export function aliveIn(tabs: readonly Tab[]): string[] {
+  return tabs.filter(x => ALIVE.has(x.agent_status ?? '')).map(x => x.label).filter(l => /^[^/]+\/./.test(l) && !PERSONS_TABS.has(l.split('/')[1]!))
+}
+const ALIVE = new Set(['working', 'idle', 'done', 'blocked'])
+
+export type Died = { id: string; lane: string; label: string }
+
+// The agents that were alive at an earlier look and ended while their ticket is
+// still in a lane an agent works. One that is closed on purpose takes its tab
+// with it, so a tab that is gone counts only for the agent carrying the ticket,
+// and only where Linux ended processes for lack of memory meanwhile (oom).
+export function diedOf(lanesJson: string, listJson: string, tabs: readonly Tab[], before: readonly string[], oom: boolean): Died[] {
+  const lanes = new Map((parse<{ lanes: Lane[] }>(lanesJson)?.lanes ?? []).map(l => [l.id, l]))
+  const tickets = new Map((parse<{ tickets: Ticket[] }>(listJson)?.tickets ?? []).map(t => [t.handle, t]))
+  const alive = new Set(aliveIn(tabs))
+  return before.filter(l => !alive.has(l)).flatMap(label => {
+    const [id = '', kind = ''] = label.split('/')
+    const t = tickets.get(id)
+    const lane = lanes.get(t?.status ?? '')
+    if (t === undefined || lane === undefined || !lane.agentic || lane.terminal === true || isPersons(lane)) return []
+    const isCarrier = kind === 'worker' || kind === 'dispatch'
+    if (!tabs.some(x => x.label === label) && !(isCarrier && oom)) return []
+    return [{ id, lane: t.status, label }]
+  })
+}
+
+// How many processes Linux has ended for lack of memory, by the control group
+// they were in: those Claude Code sessions run in, and under `all` every one of
+// the machine. That one also counts what went over a limit of its own, a run of
+// the queue or a container, which says nothing about the memory of the machine.
+export type Kills = Record<string, number>
+
+// Prints them, a line each; the arguments are groups to look at besides those
+// of the sessions that run now. The number of its folder is part of a group's
+// name: started again, it has another one and counts from 0. Prints nothing
+// where there is no /proc.
+// It starts nothing but stat, and says so when that fails: half a count is none.
+export const KILLS_SCRIPT = `exec 2>/dev/null
+count() { while read -r k n; do [ "$k" != oom_kill ] || printf '%s %s\\n' "$n" "$2"; done <"$1"; }
+group() {
+  f=/sys/fs/cgroup$1
+  [ -n "$1" ] && [ -r "$f/memory.events" ] || return 0
+  i=$(stat -c %i "$f") || { [ ! -e "$f" ] && return 0; exit 1; }
+  count "$f/memory.events" "$i $1"
+}
+[ -r /proc/vmstat ] || exit 0
+count /proc/vmstat all
+for g; do group "$g"; done
+for c in /proc/[0-9]*/comm; do
+  read -r n <"$c" && [ "$n" = claude ] && [ -r "\${c%comm}cgroup" ] || continue
+  while read -r l; do case $l in 0::*) group "\${l#0::}" ;; esac; done <"\${c%comm}cgroup"
+done
+exit 0`
+
+// The groups among them, as the script takes them.
+export function groupsOf(kills: Kills): string[] {
+  return Object.keys(kills).filter(g => g !== 'all').map(g => g.slice(g.indexOf(' ') + 1))
+}
+
+export function killsOf(printed: string): Kills {
+  return Object.fromEntries([...printed.matchAll(/^(\d+) (.+)$/gm)].map(([, n, group]) => [group!, Number(n)]))
+}
+
+// Whether Linux ended a process of a group sessions run in between the two;
+// undefined where one of them was not counted. A group that is gone, or was
+// started again, went with all it held: then the machine's count has to do, as
+// where the system tells of no groups.
+export function hasRunOut(before: Kills | undefined, now: Kills | undefined): boolean | undefined {
+  if (before?.all === undefined || now?.all === undefined) return undefined
+  const all = now.all > before.all
+  const groups = Object.keys(before).filter(g => g !== 'all')
+  return groups.length === 0 ? all : groups.some(g => (now[g] === undefined ? all : now[g]! > before[g]!))
+}
+
 // The tickets an agent works on right now, by their Herdr tabs; a chat the
 // person opened from the band is no work.
 export function runningOf(listJson: string, tabs: readonly Tab[]): { id: string; lane: string }[] {

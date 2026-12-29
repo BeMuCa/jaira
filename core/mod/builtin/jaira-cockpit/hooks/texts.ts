@@ -463,6 +463,8 @@ export const t = {
   // The line that wakes the teamlead for a worker nothing moves any more.
   toSessionStalled: (id: string, lane: string, how: string, minutes: number) =>
     `jaira-cockpit: ${id} stands still in ${lane}: its worker's tab is ${how} and nothing new came for ${minutes} min. Read its last note (jaira show ${id} --json), then tell the worker to go on or start a new one.`,
+  toSessionDied: (id: string, label: string, lane: string, oom: boolean | undefined) =>
+    `jaira-cockpit: ${label} has ended while ${id} is in ${lane}: ${oom ? 'Linux ended processes on this machine for lack of memory (OOM) at that time' : 'its tab is open, but no claude runs in it any more' + (oom === false ? '; there is no sign that the memory ran out' : '')}. ${oom ? "Look at 'jaira queue' first: a new worker needs memory too. " : ''}What it did is on the ticket (jaira show ${id} --json) and in its worktree; start a new one to go on.`,
   stalledHow: (status: string) => (status === 'blocked' ? 'held at an approval dialog' : status === '-' ? 'open but its claude has ended' : 'idle'),
   paneReports: 'Reports',
   // The Reports tab: the tickets that have some, one ticket's, or all.

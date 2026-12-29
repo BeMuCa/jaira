@@ -355,7 +355,9 @@ stops stops the push: report what stopped it and push nothing.
    as `jaira queue run --as suite <command>` (`--as build` for a build), in
    the background: it starts when the machine has room, exit code unchanged,
    and says how long it waits; leave it in the queue, and push only with its
-   result. A generated file or
+   result. Every other test, build or npm run goes through `jaira queue run`
+   without `--as`, and a `docker run` gets `--memory 2g --oom-score-adj 900`:
+   no queue counts a container. A generated file or
    checksum list that has to change with the code is the gate nobody
    remembers; one local run names it. Under `tests: affected`
    (`jaira roles list --json`) this is the one place the full suite runs: the

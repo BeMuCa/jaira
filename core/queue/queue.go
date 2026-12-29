@@ -52,6 +52,9 @@ type Entry struct {
 	Mistaken bool `json:"mistaken_for_small"`
 	// Inside is the process id of the small run this one was started in.
 	Inside int `json:"inside,omitempty"`
+	// LimitMB is the most memory it may take: until it starts what the caller
+	// asked for, 0 for the usual limit; then what holds, 0 for none.
+	LimitMB int `json:"limit_mb"`
 	// Why is what it waits for.
 	Why string `json:"why"`
 }
@@ -101,6 +104,14 @@ func tooLong(e Entry, waited time.Duration) bool {
 	return e.Measured && e.Expect.Seconds > 0 && waited >= 3*time.Duration(e.Expect.Seconds)*time.Second
 }
 
+// OutOfMemory is why Linux ended a run for lack of memory, "" when it did not.
+type OutOfMemory string
+
+const (
+	OverLimit   OutOfMemory = "limit"   // it went over its own limit
+	MachineFull OutOfMemory = "machine" // it was the first to go on a full machine
+)
+
 // Slot is a place in the line, and the turn. Release gives it back.
 type Slot struct {
 	dir   string
@@ -109,6 +120,8 @@ type Slot struct {
 	entry *os.File
 	meter meter
 	next  time.Time // since when nobody but the machine is in its way
+	// OOM says afterwards whether Linux ended the command for lack of memory.
+	OOM OutOfMemory
 	// How often the command was looked at, and how often it had to share a
 	// full machine then.
 	looks, crowded int
@@ -156,7 +169,11 @@ func Acquire(dir string, e Entry, joined func(Entry), waiting func(e Entry, ahea
 // is a heavy run instead.
 func admit(m Machine, line []Entry, me int, waited time.Duration) (why string, blocked bool) {
 	e := line[me]
-	ours, taken, mem, heavies := 0.0, 0.0, m.FreeMB-m.MemMB/20, 0
+	if m.FreeMB < m.FloorMB {
+		// However long it waits: what runs already needs the rest.
+		return fmt.Sprintf("only %d MB of memory are free, and below %d MB nothing starts", m.FreeMB, m.FloorMB), false
+	}
+	ours, taken, mem, heavies := 0.0, 0.0, m.FreeMB-m.FloorMB, 0
 	crowding := false        // a small one just started out of patience
 	around := map[int]bool{} // runs whose load is that of one inside them
 	for _, l := range line {
@@ -370,6 +387,35 @@ func (s *Slot) try() (line []Entry, me int, err error) {
 	}
 	return line, me, write(s.entry, s.e)
 }
+
+// limitMB is the most memory the command may take: half of the machine, more
+// when its kind is known to need more, or what the caller said.
+func (s *Slot) limitMB() int {
+	if s.e.LimitMB > 0 {
+		return s.e.LimitMB
+	}
+	mb := s.meter.last.MemMB / 2
+	if s.e.Measured {
+		mb = max(mb, min(s.e.Expect.MemMB*5/4, s.meter.last.MemMB*4/5))
+	}
+	return mb
+}
+
+// stoppedAt is the memory to learn from a run that went over its limit. Taken
+// for what it needs, the limit itself would grow with every such run.
+func (s *Slot) stoppedAt() int { return s.e.LimitMB * 4 / 5 }
+
+// limited writes down the limit that holds, 0 for none.
+func (s *Slot) limited(mb int) {
+	s.e.LimitMB = mb
+	if unlock, err := registry(s.dir); err == nil {
+		_ = write(s.entry, s.e)
+		unlock()
+	}
+}
+
+// LimitMB is the limit the command ran with, 0 for none.
+func (s *Slot) LimitMB() int { return s.e.LimitMB }
 
 // report writes down what the command takes at the moment.
 func (s *Slot) report(used Load) {

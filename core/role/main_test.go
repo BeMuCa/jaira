@@ -17,6 +17,8 @@ import (
 // here answers at once, so the script tests run it without those pauses.
 func TestMain(m *testing.M) {
 	os.Setenv("JAIRA_SPAWN_PAUSE", "0")
+	// A machine with memory to spare: on a full one spawn.sh starts nobody.
+	os.Setenv("JAIRA_TEST_MACHINE", "8 0 16000 15000")
 	dropWindowsPath()
 	code := testhome.Run(m)
 	if built.dir != "" {

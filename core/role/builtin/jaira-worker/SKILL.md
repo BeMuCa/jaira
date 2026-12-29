@@ -296,10 +296,13 @@ space left on device".
 `reap.sh` removes the session's scratch folder after the merge; that can be days
 away, and it never looks into `~/.cache/jaira-probes`.
 
-### Heavy runs go through the queue
+### Tests, builds and npm runs go through the queue
 
-A heavy run goes through `jaira queue run --as <kind> <command>`, in testing
-and before a push. Name the kind by what it is, the same word every time:
+Every test, every build and every npm run goes through `jaira queue run`, in
+every lane and without exception; tell it to every agent you start. A run beside
+the queue is one nobody counts, and memory that is full ends sessions, yours
+among them. A heavy one names its kind with `--as <kind>`, the same word every
+time:
 
 - `suite` — a whole test suite, a race run
 - `build` — a full build
@@ -308,14 +311,21 @@ and before a push. Name the kind by what it is, the same word every time:
 
 jaira measures every run and starts the next of its kind once that fits into
 the free cores and memory, over all repositories; output and exit code stay the
-command's. The tests of one package or file are small: `jaira queue run
-<command>` without `--as` starts them at once, unless the machine is full.
-`jaira queue` shows what each kind took here, who runs, and why somebody waits.
+command's. The tests of one package or file, and a single quick test, are small:
+`jaira queue run <command>` without `--as` starts them at once, unless the
+machine is full. `jaira queue` shows what each kind took here, who runs, why
+somebody waits, and warns when memory gets short.
 
-What takes seconds does not belong in the queue at all: run a formatter, a
-linter of one file or a single quick test directly, never as `build` or `suite`. When `jaira queue run` says that a command has waited
-for much longer than its kind takes, check that: one of these you stop and run
-directly, a heavy one stays.
+Only a formatter or a linter of one file is run directly. When `jaira queue run`
+says that a command has waited for much longer than its kind takes, check that:
+one of these you stop and run directly, a quick test you start again without
+`--as`, a heavy one stays. A run that ends with 137 and "went over its limit"
+took too much memory: run less at once; `--memory <MB>` only when it needs it.
+
+A container runs outside the queue, whatever started it, so it needs a limit of
+its own: `docker run --memory 2g --oom-score-adj 900 ...`, or `mem_limit` and
+`oom_score_adj` in a compose file. Without them Linux ended the sessions on
+2026-12-28 and left the containers that had filled the memory.
 
 Start a heavy run in the background: it says at which place it waits and about
 how long. While it waits, leave it in the queue and go on with work that does
