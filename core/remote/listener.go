@@ -628,7 +628,14 @@ func (l *Listener) do(ctx context.Context, j job) error {
 		delete(l.st.Made, id)
 		l.reply(j, Stopped, "")
 	case Answer:
-		if err := l.Host.Answer(ctx, id, j.Cmd.Question, j.Cmd.Text); err != nil {
+		was, _ := l.Host.Claimed(ctx, id)
+		err := l.Host.Answer(ctx, id, j.Cmd.Question, j.Cmd.Text)
+		// It may have started a new worker, which claims anew: a stop sent after the
+		// answer is for that one.
+		if now, _ := l.Host.Claimed(ctx, id); now != was {
+			l.remember(j, now)
+		}
+		if err != nil {
 			return err
 		}
 		if t := l.st.Tracks[id]; t != nil {
@@ -661,13 +668,7 @@ func (l *Listener) do(ctx context.Context, j job) error {
 func (l *Listener) claimed(j job, at State) error {
 	i := l.job(j.ID)
 	l.st.Jobs[i].Claimed = true
-	// The same claim again is a command sent once more: the first one made it.
-	if at.Claim != "" && l.st.Made[j.Cmd.Ticket].Claim != at.Claim {
-		if l.st.Made == nil {
-			l.st.Made = map[string]made{}
-		}
-		l.st.Made[j.Cmd.Ticket] = made{From: j.From, At: j.At, Claim: at.Claim}
-	}
+	l.remember(j, at.Claim)
 	if j.Cmd.Op == Start {
 		l.st.Jobs[i].Cmd.Blob = at.Blob
 		return l.save()
@@ -685,6 +686,18 @@ func (l *Listener) claimed(j job, at State) error {
 		l.log("not told yet: %v", err) // it waits for the next Tick
 	}
 	return nil
+}
+
+// remember keeps which command made the claim. The same claim again is a command sent
+// once more: the first one made it.
+func (l *Listener) remember(j job, claim string) {
+	if claim == "" || l.st.Made[j.Cmd.Ticket].Claim == claim {
+		return
+	}
+	if l.st.Made == nil {
+		l.st.Made = map[string]made{}
+	}
+	l.st.Made[j.Cmd.Ticket] = made{From: j.From, At: j.At, Claim: claim}
 }
 
 // branchStand says what a worker that goes on has of the branch, and whether that was

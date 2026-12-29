@@ -652,15 +652,11 @@ func ranElsewhere(id string) (time.Time, error) {
 // pushed and is not here is fetched first: a start takes the branch as it is here.
 func startAnew(id string) string {
 	handle, branch := ticket.Handle(id), workerBranch(id)
-	// While the ticket names another computer a plain start is refused, and a forced
-	// one would leave the ticket with that computer, whose worker nobody stops.
+	// While another computer holds the ticket a start here is refused, and nothing this
+	// computer can do changes what rests on its own record: go on there.
 	if node, peers, err := myComputers(); err == nil {
 		if p, err := workedElsewhere(node, peers, id); err == nil && p != nil {
-			again := fmt.Sprintf("run 'jaira worker continue %s --here' again", handle)
-			if refs.Repo.Rev("refs/heads/"+branch) == "" {
-				return fmt.Sprintf("start over from this commit with 'git branch %s', then %s", branch, again)
-			}
-			return again
+			return fmt.Sprintf("have it go on there with 'jaira worker continue %s'", handle)
 		}
 	}
 	fetch := ""

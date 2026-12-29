@@ -3,4 +3,4 @@
 - 'worker start' on a full machine no longer writes this computer onto the ticket.
 - The answer to a continue on another computer names the commit the ticket's branch is at, and says when it was pushed further meanwhile.
 - A worker takes over a 'parent session:' address only from a note written under your own name.
-- Where 'worker continue --here' is refused for a ticket another computer holds, do what it names and run it again: it no longer names 'worker start', which is refused there.
+- Where 'worker continue --here' is refused for a ticket another computer holds, it names 'worker continue <id>' (go on there) instead of 'worker start', which is refused there.

@@ -356,3 +356,18 @@ func TestAContinueNamesTheCommit(t *testing.T) {
 		})
 	}
 }
+
+// An answer may start a new worker, which claims the ticket anew: a stop sent after it
+// is for that one.
+func TestAStopRightAfterAnAnswerIsForThatWorker(t *testing.T) {
+	r := newRig(t)
+	r.host.claim, r.host.since = "00000000000000c1", r.now
+	r.host.cut = func() { r.host.claim, r.host.since = "00000000000000c2", r.now.Add(time.Minute) }
+	r.send(r.laptop, Command{Op: Answer, Ticket: one, Question: "00000000000000aa", Text: "yes"})
+	r.tick()
+	r.told(Answered)
+	r.host.cut = nil
+	r.send(r.laptop, Command{Op: Stop, Ticket: one, Claim: "00000000000000c1"})
+	r.tick()
+	r.told(Stopped)
+}

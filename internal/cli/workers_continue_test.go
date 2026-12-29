@@ -283,8 +283,8 @@ func TestARefusedTakeOverStopsNobodyAndNamesCommandsThatWork(t *testing.T) {
 	id := workedOn(t, laptop, onServer)
 	recordWorker(t, laptop, ticket.Handle(id), "idle")
 	_, err := runAndSend(t, laptop, "worker", "continue", id, "--here")
-	again := "jaira worker continue " + ticket.Handle(id) + " --here"
-	if exitCode(err) != ExitValidation || !strings.Contains(err.Error(), again) || !strings.Contains(err.Error(), "git branch ") || strings.Contains(err.Error(), "worker start") {
+	there := "'jaira worker continue " + ticket.Handle(id) + "'"
+	if exitCode(err) != ExitValidation || !strings.Contains(err.Error(), there) || strings.Contains(err.Error(), "worker start") {
 		t.Errorf("continue --here: %v", err)
 	}
 	tk, _, err := ticketOnRef(id)
