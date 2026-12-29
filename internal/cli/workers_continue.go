@@ -312,6 +312,10 @@ func continueWorker(ctx context.Context, id string, o continueOpts, say io.Write
 		return out, nil
 	}
 	if node != nil {
+		// Before the claim, and before another computer is told to stop.
+		if _, err := mayContinue(ctx, id, nil, o.parent, say); err != nil {
+			return out, err
+		}
 		_, blob, err := ticketOnRef(id)
 		if err != nil {
 			return out, err
@@ -563,7 +567,7 @@ func awaitReply(ctx context.Context, node *remote.Node, id string, within time.D
 // leftAlone says that a worker started with --no-worktree in the main checkout is neither
 // told nor ended: others work in that folder, and no new worker could take its branch over.
 func leftAlone(r worker.Record) string {
-	return fmt.Sprintf("its worker %s was started with --no-worktree in %s, so it is left alone: go on or stop it there, or start a new one with 'jaira worker start %s' once it has ended", r.Pane, r.Worktree, r.Handle())
+	return fmt.Sprintf("its worker %s was started with --no-worktree in %s, so it is left alone: go on or stop it there", r.Pane, r.Worktree)
 }
 
 // inMainCheckout says so also of a record from before shared= was written.
@@ -576,110 +580,127 @@ func inMainCheckout(r worker.Record) bool {
 	return err != nil
 }
 
-// continueHere has the ticket's worker on this computer go on: the one that runs, while
-// going on with it is cheaper than a new one that reads everything again, else a new one
-// on its branch. tip is the branch on the remote, nil to ask for it. For one steered
-// from another computer parent is "ticket".
-func continueHere(ctx context.Context, id string, tip *string, parent string, say io.Writer) (went, how string, err error) {
-	handle := ticket.Handle(id)
-	if done, how, err := continueOverSSH(ctx, handle); done {
-		who, where, _ := strings.Cut(how, " ")
-		if went = "new"; who == "old" {
-			went = "same"
+// ranElsewhere is since when the ticket was last worked on another computer, as this
+// clone saw it, zero for never: the ticket names only the computer of now. What it names
+// is written down here, before a claim replaces it.
+func ranElsewhere(id string) (time.Time, error) {
+	common, err := gitCommonDir(g.dir)
+	if err != nil {
+		return time.Time{}, err
+	}
+	file := filepath.Join(common, "jaira", "elsewhere", ticket.Handle(id))
+	var known time.Time
+	switch b, err := os.ReadFile(file); {
+	case err == nil:
+		if known, err = time.Parse(time.RFC3339, strings.TrimSpace(string(b))); err != nil {
+			return known, fmt.Errorf("%s: %w", file, err)
 		}
-		return went, "its worker on another machine, " + where, err
+	case !errors.Is(err, fs.ErrNotExist):
+		return known, err
+	}
+	node, peers, err := myComputers()
+	if err != nil || node == nil {
+		return known, err
+	}
+	t, _, err := ticketOnRef(id)
+	if err != nil || t == nil {
+		return known, err
+	}
+	on, since := workerOn(t)
+	if on == "" || on == peers[0].ID || !since.After(known) {
+		return known, nil
+	}
+	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+		return since, err
+	}
+	tmp := fmt.Sprintf("%s.%d", file, os.Getpid())
+	if err := os.WriteFile(tmp, []byte(since.UTC().Format(time.RFC3339)+"\n"), 0o644); err != nil {
+		return since, err
+	}
+	return since, os.Rename(tmp, file)
+}
+
+// startAnew is the way on for a ticket whose last work cannot be found from here. What was
+// pushed and is not here is fetched first: a start takes the branch as it is here.
+func startAnew(id string) string {
+	handle, branch := ticket.Handle(id), workerBranch(id)
+	fetch := ""
+	if refs.Usable() == nil {
+		at, err := refs.Repo.RemoteBranch(codeRemote(), branch)
+		if err != nil {
+			return fmt.Sprintf("once %s is reachable, fetch %s from it and run 'jaira worker start %s'", codeRemote(), branch, handle)
+		}
+		if at != "" && !isAncestor(at, "refs/heads/"+branch) {
+			fetch = fmt.Sprintf("'git fetch %s %s:%s', then ", codeRemote(), branch, branch)
+		}
+	}
+	return fmt.Sprintf("start a new one with %s'jaira worker start %s', and --branch <branch> if its work is not on %s", fetch, handle, branch)
+}
+
+// goOn is how a ticket goes on here: over ssh, by telling the worker tell, or with a new
+// one after those in stop are ended.
+type goOn struct {
+	ssh  bool
+	how  string // set when nothing is left to do or tell says it
+	tell *found
+	stop []found
+	t    *ticket.Ticket
+	o    startOpts
+}
+
+// start starts the new worker; with check it only says whether that would be refused.
+func (p goOn) start(ctx context.Context, check bool, say io.Writer) (string, error) {
+	o := p.o
+	o.check = check
+	if o.parent == "ticket" {
+		return spawnRemote(ctx, p.t, o)
+	}
+	if o.parent == "" {
+		o.parent = notedParent(p.t)
+	}
+	o.starter, o.lane, o.claimed = cmp.Or(os.Getenv("JAIRA_STARTER"), "auto"), "worker", true
+	rec, err := startWorker(ctx, p.t, o, say, carriers...)
+	return rec.Starter() + " " + rec.Pane, err
+}
+
+// mayContinue holds every reason not to have a ticket go on here, and is asked before the
+// ticket is claimed and before any worker is told or ended, here or elsewhere. It brings
+// the ticket and its branch up to date and changes nothing else. tip is as for
+// continueHere.
+//
+// It never guesses where the work is: the folder is the one of the last worker here, and
+// where a later one ran on another computer, the ticket's own branch as it was pushed.
+func mayContinue(ctx context.Context, id string, tip *string, parent string, say io.Writer) (p goOn, err error) {
+	handle := ticket.Handle(id)
+	common, err := gitCommonDir(g.dir)
+	if err != nil {
+		return p, err
+	}
+	if startedOverSSH(common, handle) {
+		return goOn{ssh: true}, nil
 	}
 	recs, err := workerRecords(g.dir)
 	if err != nil {
-		return "", "", err
+		return p, err
 	}
+	elsewhere, err := ranElsewhere(id)
+	if err != nil {
+		return p, err
+	}
+	old := func(r worker.Record) bool { return r.Since.Before(elsewhere) }
 	last := carrierIn(recs, handle)
-	gone := last != nil && gitwt.Top(last.Worktree) != last.Worktree
-	if gone {
+	switch {
+	case last == nil:
+	case old(*last):
 		last = nil
+	case gitwt.Top(last.Worktree) != last.Worktree:
+		// Which branch it was on nobody wrote down.
+		return p, fail(ExitValidation, "worktree_gone", "the worktree of its last worker, %s, is gone: %s", last.Worktree, startAnew(id))
 	}
-	if last != nil && inMainCheckout(*last) {
-		return "", "", fail(ExitValidation, "shared_folder", "%s", leftAlone(*last))
-	}
-	if last != nil && refs.Usable() == nil {
-		// First of all: what it goes on from is the ticket as it is now.
-		if err := inWorktree(ctx, *last, "pull", id); err != nil {
-			return "", "", err
-		}
-	}
-	// prepare is all a new worker needs. It runs before the old one is ended, so that a
-	// remote that is away or a branch that does not fit leaves that one as it is.
-	var t *ticket.Ticket
-	branch, folder := workerBranch(id), ""
-	if last != nil {
-		folder = last.Worktree // the ticket's own, whatever its name and what is checked out there
-	}
-	start := func(check bool) (string, error) {
-		o := startOpts{branch: branch, folder: folder, parent: parent, check: check}
-		if parent == "ticket" {
-			return spawnRemote(ctx, t, o)
-		}
-		if parent == "" {
-			o.parent = notedParent(t)
-		}
-		o.starter, o.lane, o.claimed = cmp.Or(os.Getenv("JAIRA_STARTER"), "auto"), "worker", true
-		rec, err := startWorker(ctx, t, o, say, carriers...)
-		return rec.Starter() + " " + rec.Pane, err
-	}
-	prepare := func() error {
-		s, err := openStore()
-		if err != nil {
-			return err
-		}
-		if why := lowDisk(); why != "" {
-			return fmt.Errorf("%w: %s", remote.ErrFull, why)
-		}
-		// Which branch it was on nobody wrote down; a new one would lack its work.
-		lost := func() error {
-			return fail(ExitValidation, "worktree_gone", "the worktree of its last worker is gone and there is no branch %s: start one with 'jaira worker start %s', and --branch <branch> if its work is on another", branch, handle)
-		}
-		noBranch := false
-		if last != nil {
-			b, err := exec.CommandContext(ctx, "git", "-C", last.Worktree, "symbolic-ref", "--short", "-q", "HEAD").Output()
-			var code *exec.ExitError
-			switch {
-			case err == nil:
-				branch = strings.TrimSpace(string(b))
-			case folder != "" && errors.As(err, &code) && code.ExitCode() == 1:
-				noBranch = true // a rebase that stopped: it goes on from there
-			default:
-				return fmt.Errorf("which branch %s is on cannot be told: %w", last.Worktree, err)
-			}
-		}
-		if noBranch {
-			// Nothing on the remote to bring together with it.
-		} else if refs.Usable() == nil {
-			if tip == nil || branch != workerBranch(id) {
-				at, err := refs.Repo.RemoteBranch(codeRemote(), branch)
-				if err != nil {
-					return err
-				}
-				tip = &at
-			}
-			if gone && *tip == "" && refs.Repo.Rev("refs/heads/"+branch) == "" {
-				return lost()
-			}
-			if err := takeBranch(branch, *tip); err != nil {
-				return err
-			}
-		} else if refs.Repo.Rev("refs/heads/"+branch) == "" {
-			if gone {
-				return lost()
-			}
-			branch = "" // no remote to take it from: spawn.sh makes it
-		}
-		t, err = s.Load(id)
-		return err
-	}
-	same := false
+
+	var had []found
 	err = withScripts(func(dir worker.Scripts) error {
-		had, err := currentWorkers(ctx, dir, handle, carriers...)
-		if err != nil {
+		if had, err = currentWorkers(ctx, dir, handle, carriers...); err != nil {
 			return err
 		}
 		for _, f := range had {
@@ -690,32 +711,117 @@ func continueHere(ctx context.Context, id string, tip *string, parent string, sa
 				return fail(ExitValidation, "shared_folder", "%s", leftAlone(f.rec))
 			}
 		}
+		if last != nil && inMainCheckout(*last) {
+			return fail(ExitValidation, "shared_folder", "its last worker %s was started with --no-worktree in %s, which may be on any branch by now: %s", last.Pane, last.Worktree, startAnew(id))
+		}
 		for _, f := range had {
 			switch {
 			case f.agent == worker.Blocked:
 				return fail(ExitValidation, "at_dialog", "its worker %s waits at a dialog, which only a person answers on that computer; nothing was started", f.rec.Pane)
 			case f.agent == worker.Starting:
-				same, how = true, f.rec.Pane+" is starting and reads the ticket"
+				p.how = f.rec.Pane + " is starting and reads the ticket"
 				return nil
-			case f.agent == worker.Working && f.rec.Herdr == worker.ClaudeBG:
+			case f.agent == worker.Working && (f.rec.Herdr == worker.ClaudeBG || old(f.rec)):
 				return fail(ExitValidation, "at_work", "its worker %s is at work and cannot be told anything; nothing was started. Run this again once its turn is over", f.rec.Pane)
+			case old(f.rec): // it knows nothing of the work done elsewhere since
 			case f.agent == worker.Working, f.runs() && f.rec.Herdr != worker.ClaudeBG && (dir.Warm(ctx, f.rec) || dir.Busy(ctx, f.rec.Worktree) != ""):
-				// Never a word of the ticket: should claude end at this moment, a shell
-				// reads the line.
-				if err := dir.Type(ctx, f.rec, "continue "+handle+": read the ticket on the board again, it was given back - the newest notes say why - and go on in the lane it is in"); err != nil {
-					return fmt.Errorf("its worker %s could not be told, and no other was started: %w", f.rec.Pane, err)
-				}
-				same, how = true, "the worker that carried it, "+f.rec.Pane
+				p.tell, p.how = &f, "the worker that carried it, "+f.rec.Pane
 				return nil
 			}
-			if t == nil {
-				if err := prepare(); err != nil {
-					return err
-				}
-				if _, err := start(true); err != nil {
-					return fmt.Errorf("a new worker could not start, so its old one %s stays: %w", f.rec.Pane, err)
-				}
+		}
+		p.stop = had
+		return nil
+	})
+	if err != nil {
+		return p, err
+	}
+	if last != nil && refs.Usable() == nil {
+		// What it goes on from is the ticket as it is now.
+		if err := inWorktree(ctx, *last, "pull", id); err != nil {
+			return p, err
+		}
+	}
+	if p.how != "" {
+		return p, nil
+	}
+
+	s, err := openStore()
+	if err != nil {
+		return p, err
+	}
+	if why := lowDisk(); why != "" {
+		return p, fmt.Errorf("%w: %s", remote.ErrFull, why)
+	}
+	p.o = startOpts{branch: workerBranch(id), parent: parent}
+	noBranch := false
+	if last != nil {
+		p.o.folder = last.Worktree // the ticket's own, whatever its name and what is checked out there
+		b, err := exec.CommandContext(ctx, "git", "-C", last.Worktree, "symbolic-ref", "--short", "-q", "HEAD").Output()
+		var code *exec.ExitError
+		switch {
+		case err == nil:
+			p.o.branch = strings.TrimSpace(string(b))
+		case errors.As(err, &code) && code.ExitCode() == 1:
+			noBranch = true // a rebase that stopped: it goes on from there
+		default:
+			return p, fmt.Errorf("which branch %s is on cannot be told: %w", last.Worktree, err)
+		}
+	}
+	switch {
+	case noBranch: // nothing on the remote to bring together with it
+	case refs.Usable() == nil:
+		if tip == nil || p.o.branch != workerBranch(id) {
+			at, err := refs.Repo.RemoteBranch(codeRemote(), p.o.branch)
+			if err != nil {
+				return p, err
 			}
+			tip = &at
+		}
+		if err := takeBranch(p.o.branch, *tip); err != nil {
+			return p, err
+		}
+	case refs.Repo.Rev("refs/heads/"+p.o.branch) == "":
+		p.o.branch = "" // no remote to take it from: spawn.sh makes it
+	}
+	if p.t, err = s.Load(id); err != nil {
+		return p, err
+	}
+	if _, err := p.start(ctx, true, say); err != nil {
+		if len(p.stop) > 0 {
+			err = fmt.Errorf("a new worker could not start, so its old one %s stays: %w", p.stop[0].rec.Pane, err)
+		}
+		return p, err
+	}
+	return p, nil
+}
+
+// continueHere has the ticket's worker on this computer go on: the one that runs, while
+// going on with it is cheaper than a new one that reads everything again, else a new one
+// on its branch. tip is the branch on the remote, nil to ask for it. For one steered
+// from another computer parent is "ticket".
+func continueHere(ctx context.Context, id string, tip *string, parent string, say io.Writer) (went, how string, err error) {
+	handle := ticket.Handle(id)
+	p, err := mayContinue(ctx, id, tip, parent, say)
+	if err != nil {
+		return "", "", err
+	}
+	if p.ssh {
+		how, err := continueOverSSH(ctx, handle)
+		who, where, _ := strings.Cut(how, " ")
+		if went = "new"; who == "old" {
+			went = "same"
+		}
+		return went, "its worker on another machine, " + where, err
+	}
+	err = withScripts(func(dir worker.Scripts) error {
+		if p.tell != nil {
+			// Never a word of the ticket: should claude end at this moment, a shell
+			// reads the line.
+			if err := dir.Type(ctx, p.tell.rec, "continue "+handle+": read the ticket on the board again, it was given back - the newest notes say why - and go on in the lane it is in"); err != nil {
+				return fmt.Errorf("its worker %s could not be told, and no other was started: %w", p.tell.rec.Pane, err)
+			}
+		}
+		for _, f := range p.stop {
 			if err := dir.Stop(ctx, f.rec, f.tab); err != nil {
 				return fmt.Errorf("its old worker %s could not be ended, so no new one was started: %w", f.rec.Pane, err)
 			}
@@ -725,15 +831,10 @@ func continueHere(ctx context.Context, id string, tip *string, parent string, sa
 	if err != nil {
 		return "", "", err
 	}
-	if same {
-		return "same", how, nil
+	if p.how != "" {
+		return "same", p.how, nil
 	}
-	if t == nil {
-		if err := prepare(); err != nil {
-			return "", "", err
-		}
-	}
-	how, err = start(false)
+	how, err = p.start(ctx, false, say)
 	return "new", how, err
 }
 
@@ -761,15 +862,11 @@ func notedParent(t *ticket.Ticket) string {
 }
 
 // continueOverSSH hands a ticket that 'spawn.sh --on' started on another machine to the
-// script that reaches it. done is false for every other ticket.
-func continueOverSSH(ctx context.Context, handle string) (done bool, how string, err error) {
-	common, err := gitCommonDir(g.dir)
-	if err != nil || !startedOverSSH(common, handle) {
-		return false, "", nil
-	}
+// script that reaches it.
+func continueOverSSH(ctx context.Context, handle string) (how string, err error) {
 	root, err := filepath.Abs(g.dir)
 	if err != nil {
-		return true, "", err
+		return "", err
 	}
 	err = withScripts(func(dir worker.Scripts) error {
 		var said strings.Builder
@@ -783,7 +880,7 @@ func continueOverSSH(ctx context.Context, handle string) (done bool, how string,
 		how = lastLine(string(out))
 		return nil
 	})
-	return true, how, err
+	return how, err
 }
 
 func startedOverSSH(common, handle string) bool {

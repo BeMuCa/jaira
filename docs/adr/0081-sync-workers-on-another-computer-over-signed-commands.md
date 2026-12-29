@@ -71,7 +71,11 @@ server, so who may send one, and what it may say, is the whole question.
    never stopped, and the sender is told so. The same holds for a worker started with `--no-worktree`
    in the main checkout: a continue or a stop from another computer leaves it alone.
    A new worker starts in the worktree of the last one, on whatever is checked out there, and the last
-   one is ended only after `spawn.sh --check` found nothing that refuses the new one.
+   one is ended only after `spawn.sh --check` found nothing that refuses the new one. Every refusal is
+   in one function (`mayContinue`), asked before the claim and before any stop, here or elsewhere. It
+   does not guess: a last worker whose worktree is gone, or that ran in the main checkout, is refused
+   with the `jaira worker start` line. One from before the ticket ran on another computer
+   (`jaira/elsewhere/<ID>` in the git directory) does not count; the pushed branch does.
 12. **Continue** carries the ticket and its stand - a hash of lane, round and `worker-on` - and no text.
    A note written after the give-back does not change the stand, a move or a take-over does. The target
    says `taken` before it starts anything, so the sender knows within two minutes whether somebody is

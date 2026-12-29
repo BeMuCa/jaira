@@ -355,6 +355,7 @@ func (toldHost) Claim(context.Context, string, string) (remote.State, error) {
 }
 func (toldHost) Lost(context.Context, string) bool                        { return false }
 func (toldHost) Claimed(context.Context, string) (string, time.Time)      { return "", time.Time{} }
+func (toldHost) MayContinue(context.Context, string, string) error        { return nil }
 func (toldHost) Continue(context.Context, string, string) (string, error) { return "", nil }
 func (toldHost) Start(context.Context, string, string) (string, error)    { return "", nil }
 func (toldHost) Stop(context.Context, string) error                       { return nil }

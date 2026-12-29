@@ -637,6 +637,14 @@ func (remoteHost) Lost(_ context.Context, id string) bool {
 	return errors.Join(err, cerr) == nil && r != nil && r.Since.Before(since)
 }
 
+func (remoteHost) MayContinue(ctx context.Context, id, tip string) error {
+	if err := noOtherClone(ctx, ticket.Handle(id)); err != nil {
+		return remote.NotMine{Err: err}
+	}
+	_, err := mayContinue(ctx, id, &tip, "ticket", io.Discard)
+	return err
+}
+
 func (remoteHost) Continue(ctx context.Context, id, tip string) (string, error) {
 	if err := noOtherClone(ctx, ticket.Handle(id)); err != nil {
 		return "", remote.NotMine{Err: err}

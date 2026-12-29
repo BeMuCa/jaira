@@ -713,7 +713,8 @@ func TestAWorkerInAWorktreeOfAnotherNameGoesOn(t *testing.T) {
 }
 
 // Where the work of the last worker is not known, nothing is started on a guess: it ran
-// in the main checkout, which is on any branch by now, or its worktree is gone.
+// in the main checkout, which is on any branch by now, or its worktree is gone, though a
+// branch of the ticket's name may be left from an earlier one.
 func TestAContinueThatCannotTellTheBranchIsRefused(t *testing.T) {
 	t.Parallel()
 	for name, start := range map[string][]string{
@@ -723,37 +724,145 @@ func TestAContinueThatCannotTellTheBranchIsRefused(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			server, _ := twoComputers(t, "claude-bg")
-			git := func(args ...string) string {
-				t.Helper()
-				b, err := exec.Command("git", append([]string{"-C", server.repo}, args...)...).CombinedOutput()
-				if err != nil {
-					t.Fatalf("git %v: %v\n%s", args, err, b)
-				}
-				return strings.TrimSpace(string(b))
-			}
+			server, laptop := twoComputers(t, "claude-bg")
+			branch := "feat/" + strings.ToLower(server.handle)
+			git := gitOf(t, server.repo)
 			git("branch", "fix-login")
+			git("branch", branch)
 			server.must(t, append([]string{"worker", "start", server.handle}, start...)...)
 			server.must(t, "worker", "stop", server.handle)
-			if start == nil || start[0] == "--branch" {
+			if name != "main checkout" {
 				git("worktree", "remove", "--force", filepath.Join(filepath.Dir(server.repo), ".worktrees", "shop-"+strings.ToLower(server.handle)))
 			}
 			git("push", "-q", "origin", git("commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "newer")+":refs/heads/master")
 			at := git("rev-parse", "HEAD")
 
-			_, errOut, code := server.run("worker", "continue", server.handle)
-			if name == "own branch" {
-				if code != 0 || server.read("a2/state") != "working" {
-					t.Errorf("exit %d, a2 %q\n%s", code, server.read("a2/state"), errOut)
+			refused := func(want string, args ...string) {
+				t.Helper()
+				_, errOut, code := server.run(append([]string{"worker", "continue", server.handle}, args...)...)
+				if code != 3 || server.read("a2/state") != "" || !strings.Contains(errOut, want) {
+					t.Errorf("exit %d, a2 %q, want %q\n%s", code, server.read("a2/state"), want, errOut)
 				}
-				return
 			}
-			if code != 3 || server.read("a2/state") != "" || !strings.Contains(errOut, "jaira worker start "+server.handle) {
-				t.Errorf("exit %d, a2 %q\n%s", code, server.read("a2/state"), errOut)
-			}
+			refused("with 'jaira worker start " + server.handle)
+			// What was pushed since is not left out by the start it names.
+			git("push", "-q", "origin", git("commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "pushed")+":refs/heads/"+branch)
+			refused("'git fetch origin " + branch + ":" + branch + "', then 'jaira worker start " + server.handle)
 			if got := git("rev-parse", "HEAD"); got != at {
 				t.Errorf("the main checkout went from %s to %s", at, got)
 			}
+
+			// From the laptop: it is not claimed for the server either.
+			laptop.must(t, "fetch")
+			said := make(chan string)
+			go func() {
+				_, errOut, _ := laptop.run("worker", "continue", laptop.handle, "--on="+laptop.starter)
+				said <- errOut
+			}()
+			for out := ""; out == ""; {
+				select {
+				case out = <-said:
+					if !strings.Contains(out, "jaira worker start "+server.handle) || server.read("a2/state") != "" {
+						t.Errorf("a2 %q, the laptop heard\n%s", server.read("a2/state"), out)
+					}
+				default:
+					server.must(t, "worker", "listen", "--once")
+				}
+			}
 		})
+	}
+}
+
+// A ticket that ran on another computer since goes on from what was pushed there, not from
+// the last worker of this one. And while anything refuses it here, the other computer
+// keeps the ticket and its worker.
+func TestAnOlderWorkerHereDoesNotDecide(t *testing.T) {
+	t.Parallel()
+	for name, start := range map[string][]string{
+		"main checkout": {"--no-worktree"},
+		"other branch":  {"--branch", "fix-login"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			server, laptop := twoComputers(t, "claude-bg")
+			branch := "feat/" + strings.ToLower(server.handle)
+			git := gitOf(t, server.repo)
+			git("branch", "fix-login")
+			server.must(t, append([]string{"worker", "start", server.handle}, start...)...)
+			server.must(t, "worker", "stop", server.handle)
+			wt := filepath.Join(filepath.Dir(server.repo), ".worktrees", "shop-"+strings.ToLower(server.handle))
+			if name == "other branch" {
+				// Its folder is where the next one goes, so this one stood elsewhere.
+				git("worktree", "move", wt, wt+"-old")
+				recs, _ := filepath.Glob(filepath.Join(server.repo, ".git", "jaira", "panes", "*"))
+				b, err := os.ReadFile(recs[0])
+				if err == nil {
+					err = os.WriteFile(recs[0], []byte(strings.ReplaceAll(string(b), wt+"\n", wt+"-old\n")), 0o644)
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			time.Sleep(1100 * time.Millisecond) // both times count whole seconds
+			laptop.must(t, "fetch")
+			laptop.must(t, "worker", "continue", laptop.handle, "--here")
+			there := gitOf(t, filepath.Join(filepath.Dir(laptop.repo), ".worktrees", "shop-"+strings.ToLower(laptop.handle)))
+			there("commit", "-q", "--allow-empty", "-m", "the work")
+			there("push", "-q", "origin", "HEAD:refs/heads/"+branch)
+			work := there("rev-parse", "HEAD")
+
+			settings := filepath.Join(server.home, ".jaira", "settings.json")
+			write := func(text string) {
+				t.Helper()
+				if err := os.WriteFile(settings, []byte(text), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			on := func() string { return regexp.MustCompile(`(?m)^worker-on:.*$`).FindString(ticketOnRemote(t, server)) }
+			before := on()
+			write(`{"max-workers":"many"}`)
+			if _, errOut, code := server.run("worker", "continue", server.handle, "--here"); code == 0 || server.read("a3/state") != "" {
+				t.Errorf("no start possible: exit %d, a3 %q\n%s", code, server.read("a3/state"), errOut)
+			}
+			laptop.must(t, "worker", "listen", "--once")
+			if got := on(); before == "" || got != before || server.read("a2/state") != "working" {
+				t.Errorf("a refused take-over: claimed %q, was %q; the laptop's worker is %q", got, before, server.read("a2/state"))
+			}
+
+			write(`{"max-workers":2}`)
+			_, errOut, code := server.run("worker", "continue", server.handle, "--here")
+			if code != 0 || server.read("a3/state") != "working" {
+				t.Fatalf("exit %d, a3 %q\n%s", code, server.read("a3/state"), errOut)
+			}
+			if got := gitOf(t, wt)("rev-parse", "HEAD"); got != work {
+				t.Errorf("it works on %s, the laptop pushed %s", got, work)
+			}
+		})
+	}
+}
+
+func ticketOnRemote(t *testing.T, r *workerRig) string {
+	t.Helper()
+	r.must(t, "fetch")
+	git := gitOf(t, r.repo)
+	for _, ref := range strings.Fields(git("ls-remote", "origin", "refs/jaira/tickets/*")) {
+		if strings.HasSuffix(ref, r.handle) {
+			id := ref[strings.LastIndex(ref, "/")+1:]
+			git("fetch", "-q", "origin", ref)
+			return git("show", "FETCH_HEAD:"+id+".md")
+		}
+	}
+	t.Fatal("the ticket is not on the remote")
+	return ""
+}
+
+func gitOf(t *testing.T, dir string) func(args ...string) string {
+	return func(args ...string) string {
+		t.Helper()
+		b, err := exec.Command("git", append([]string{"-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.invalid"}, args...)...).CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, b)
+		}
+		return strings.TrimSpace(string(b))
 	}
 }

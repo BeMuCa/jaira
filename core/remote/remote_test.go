@@ -118,6 +118,7 @@ type host struct {
 	blind   error // of Look
 	atStart func()
 	cut     func() // ends the listener
+	refuses error  // of MayContinue
 }
 
 func (h *host) State(_ context.Context, id string) (State, error) {
@@ -147,6 +148,7 @@ func (h *host) Lost(context.Context, string) bool { return h.moved }
 func (h *host) Claimed(context.Context, string) (string, time.Time) {
 	return h.claim, h.since
 }
+func (h *host) MayContinue(context.Context, string, string) error { return h.refuses }
 func (h *host) Continue(_ context.Context, id, tip string) (string, error) {
 	if h.full {
 		return "", fmt.Errorf("%w: 1 of 1 workers", ErrFull)

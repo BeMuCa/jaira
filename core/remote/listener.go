@@ -56,6 +56,9 @@ type Host interface {
 	// Start starts the ticket's worker at that tip. An error wrapping ErrFull means
 	// there is no room and nothing was made.
 	Start(ctx context.Context, id, tip string) (where string, err error)
+	// MayContinue is the error Continue would refuse with, asked before Claim. It ends
+	// and starts nothing.
+	MayContinue(ctx context.Context, id, tip string) error
 	// Continue has the ticket's worker go on, the one that runs or a new one on its
 	// branch, and says which. ErrFull as for Start.
 	Continue(ctx context.Context, id, tip string) (how string, err error)
@@ -511,7 +514,14 @@ func (l *Listener) do(ctx context.Context, j job) error {
 			j.Cmd.Stand, j.Claimed = at.Stand, true
 		}
 		what := differs(j.Cmd, at)
-		if what == "" && !j.Claimed {
+		var refused error
+		if what == "" && !j.Claimed && j.Cmd.Op == Continue {
+			// Without room it waits here, and is this computer's meanwhile.
+			if refused = l.Host.MayContinue(ctx, id, at.Tip); errors.Is(refused, ErrFull) {
+				refused = nil
+			}
+		}
+		if what == "" && !j.Claimed && refused == nil {
 			switch at, err = l.Host.Claim(ctx, id, at.Blob); {
 			case errors.Is(err, ErrLost):
 				what = ErrLost.Error()
@@ -531,9 +541,12 @@ func (l *Listener) do(ctx context.Context, j job) error {
 		if j.Cmd.Op == Continue {
 			carry, told = l.Host.Continue, Continued
 		}
-		where, err := carry(ctx, id, at.Tip)
-		// The ticket is this computer's after a Continue that failed as well, with the
-		// worker it could not reach: how that stands is news too.
+		where, err := "", refused
+		if refused == nil {
+			where, err = carry(ctx, id, at.Tip)
+		}
+		// After a Continue that failed as well there may be a worker here that it could
+		// not reach: how that stands is news too.
 		var notMine NotMine
 		if err == nil || j.Cmd.Op == Continue && ctx.Err() == nil && !errors.As(err, &notMine) && !errors.Is(err, ErrFull) && !errors.Is(err, gitref.ErrOffline) {
 			l.follow(j)

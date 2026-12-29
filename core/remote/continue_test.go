@@ -2,6 +2,7 @@ package remote
 
 import (
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -59,6 +60,27 @@ func TestAContinueThatFailedIsWatched(t *testing.T) {
 	r.now = r.now.Add(StillAfter)
 	r.tick()
 	r.told(Still)
+}
+
+// Whatever is certain to be refused leaves the ticket with the computer that has it; one
+// that only finds no room takes it and waits.
+func TestARefusedContinueClaimsNothing(t *testing.T) {
+	r := newRig(t)
+	r.host.stand, r.host.refuses = back, errors.New("its worktree is gone")
+	r.send(r.laptop, goOn(one))
+	r.tick()
+	r.told(Refused)
+	r.ran()
+	if r.host.claims != 0 {
+		t.Errorf("claimed %d times", r.host.claims)
+	}
+	r.host.refuses, r.host.full = fmt.Errorf("%w: 1 of 1 workers", ErrFull), true
+	r.send(r.laptop, goOn(one))
+	r.tick()
+	r.told(Taken, Waiting)
+	if r.host.claims != 1 {
+		t.Errorf("claimed %d times", r.host.claims)
+	}
 }
 
 func TestAContinueIsForTheTicketAsItWasGivenBack(t *testing.T) {
