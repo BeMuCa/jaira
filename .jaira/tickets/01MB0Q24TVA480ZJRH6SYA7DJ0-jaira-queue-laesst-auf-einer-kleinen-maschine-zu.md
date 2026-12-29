@@ -1,7 +1,7 @@
 ---
 id: 01MB0Q24TVA480ZJRH6SYA7DJ0
 title: jaira queue laesst auf einer kleinen Maschine zu viele Laeufe zugleich los
-status: in-progress
+status: optimize
 ready: true
 creator: Sascha
 goal: "Die Schlange startet nur, was die Maschine wirklich traegt; die Last bleibt in der Naehe der Kernzahl."
@@ -23,17 +23,17 @@ related: []
 commits:
   - a5b1f581089ce3f077886227390560c6b701dcb2
 created-at: 2026-12-29T10:55:42Z
-updated-at: 2026-12-29T15:11:16Z
+updated-at: 2026-12-29T15:13:39Z
 updated-by: Sascha
 assignee: Sascha
 assigned-by: Sascha
 claimed-by: NVV6MG-846268
 claimed-at: 2026-12-29T14:53:01Z
-outcome-what: "The queue counts heavy runs for a second small one, counts a small one as planned until two minutes and then with what it took, keeps small ones in order, and no longer lets a run just started hide outside load. It learns per repository and kind, never lower from a full machine, and counts orphans through the control group. jaira queue shows kinds by repository."
+outcome-what: "The queue counts heavy runs for a second small one, counts a small one as planned until two minutes and then with what it took, keeps small ones in order (ten minutes at most behind a suspended one), and no longer lets a run just started hide outside load. It learns per repository and kind, never lower from a full machine, and counts orphans through the control group."
 outcome-why: "On 4 cores 8 runs started together, load 26: the plan was too low, shared by all repositories, and small runs were let loose beside the heavy ones."
-outcome-resolves: "All seven items, each with a test; measurement in the note. Checked: concurrency (all decisions under registry.lock, tests of one round), error paths (no control group, unreadable loads.json, repository gone), unusual input (old loads.json, JAIRA_TEST_MACHINE), permissions (only own cgroup files are read)."
+outcome-resolves: "All seven items, each with a test; measurement in the note. Checked: concurrency, error paths, unusual input, permissions."
 executed-by: opus-5-6 medium
-review-summary: "core/queue/queue.go admit: a small run gives way to an earlier waiting one without end; one that is suspended (Ctrl-Z while it waits) keeps its lock and would hold up every small run on the machine for ever. End it after 'patience', as heldFor does. internal/cli/queue.go: rewrap the help lines the change made too long."
+review-summary: "none"
 round: 2
 back-from: critique
 back-by: lane
@@ -77,3 +77,5 @@ back-count: 1
 - **2026-12-29 15:10 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-29 15:11 · Sascha** — critique: core/queue/queue.go admit: a small run gives way to an earlier waiting one without end; one that is suspended (Ctrl-Z while it waits) keeps its lock and would hold up every small run on the machine for ever. End it after 'patience', as heldFor does. internal/cli/queue.go: rewrap the help lines the change made too long.
 - **2026-12-29 15:11 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-29 15:13 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-29 15:13 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)

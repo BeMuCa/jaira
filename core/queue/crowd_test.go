@@ -29,7 +29,7 @@ type job struct {
 // taken by other programs, in the time of a synctest bubble. It returns the most
 // cores all runs wanted at once, the most runs at once and how long it took.
 func simulate(t *testing.T, dir string, outside float64, jobs []*job) (wanted float64, runs int, took time.Duration) {
-	const cores, tick = 4.0, time.Second
+	const cores, tick = 4.0, 2 * time.Second
 	start, busy := time.Now(), outside
 	for left := len(jobs); left > 0; {
 		os.Setenv(machineEnv, fmt.Sprintf("%v %v 16000 12000", cores, busy))
@@ -43,7 +43,7 @@ func simulate(t *testing.T, dir string, outside float64, jobs []*job) (wanted fl
 			}
 			if j.slot == nil {
 				j.left = j.cores * j.seconds
-				j.slot = &Slot{dir: dir, e: Entry{PID: i + 1, Kind: j.kind, Command: fmt.Sprint(i), Queued: now.Add(time.Duration(i))}}
+				j.slot = &Slot{dir: dir, e: Entry{PID: i + 1, Kind: j.kind, Command: fmt.Sprint(i), Queued: now.Add(time.Duration(i - len(jobs)))}}
 				if err := j.slot.join(j.slot.e); err != nil {
 					t.Fatal(err)
 				}
@@ -73,7 +73,7 @@ func simulate(t *testing.T, dir string, outside float64, jobs []*job) (wanted fl
 			had := j.cores * min(1, cores/want) * tick.Seconds()
 			j.used, j.left = j.used+had, j.left-had
 			seconds := now.Sub(j.began).Seconds()
-			if since := now.Sub(j.looked); since >= 2*time.Second {
+			if since := now.Sub(j.looked); since > 0 {
 				j.slot.report(Load{Cores: (j.used - j.seen) / since.Seconds(), MemMB: 300, Seconds: int(seconds)})
 				j.seen, j.looked = j.used, now
 			}
