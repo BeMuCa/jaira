@@ -55,7 +55,7 @@ func (k known) write(dir string) error {
 	if err != nil {
 		return err
 	}
-	return ticket.WriteAtomic(filepath.Join(dir, "loads.json"), append(b, '\n'))
+	return ticket.WriteAtomicPrivate(filepath.Join(dir, "loads.json"), append(b, '\n'))
 }
 
 // expect fills in what e is going to take.
