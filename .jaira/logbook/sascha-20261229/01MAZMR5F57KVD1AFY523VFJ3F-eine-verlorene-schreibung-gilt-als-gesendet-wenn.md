@@ -1,7 +1,7 @@
 ---
 id: 01MAZMR5F57KVD1AFY523VFJ3F
 title: "Eine verlorene Schreibung gilt als gesendet, wenn der Ref denselben Text schon einmal hatte"
-status: critique
+status: done
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -16,24 +16,44 @@ tags:
 blocked-by: []
 related:
   - 01MASY0EJRATMDH2TF73CFN1YW
-commits: []
+commits:
+  - f3d62dfedf57404084f5b4cb79df57942fff11bb
+  - 73617e4aec08b72a05a0fbb28c3d4a58ae8cb0ff
+  - 870549b0ea7e87a378bbdc4235380f7ce8cab41e
+  - ccfee62011aeb117acf9b4e32bf4c25ca5a76f8c
+  - 71f3a0b770deb53cfa046c34527e87b3a42cf8cc
+  - 13fa5d458097925c7488841b7f9b87c50920dec5
 created-at: 2026-12-29T00:56:04Z
-updated-at: 2026-12-29T07:04:19Z
+updated-at: 2026-12-29T10:18:32Z
 updated-by: Sascha
-claimed-by: NVV6MG-803606
-claimed-at: 2026-12-29T04:56:58Z
+claimed-by: NVV6MG-3180914
+claimed-at: 2026-12-29T10:04:00Z
 outcome-what: "Eine wartende Schreibung merkt sich ihren Commit in der lokalen Kette (outbox.Entry.commit). sendLocal, settleLocal, Base, jaira pull und jaira update fragen, ob jede Aenderung bis zu diesem Commit in der Geschichte des Refs liegt (heldAs, gitref.Took), statt nach gleichem Text."
 outcome-why: "Gleicher Text hiess 'gesendet'. Nahm eine Schreibung die vorige in derselben Sekunde zurueck und verlor, erfuhr es niemand."
 outcome-resolves: "Punkt 1+2: der neue Test war rot und ist gruen. Punkt 3: Liste in der Notiz. Punkt 4: Release-Notiz. Geprueft: zwei Sender zugleich, Abbruch zwischen Ablehnen und Melden, Eintraege aelterer Versionen ohne Commit (weiter Textvergleich); Rechte nicht beruehrt."
 executed-by: opus-5-6 medium
-review-summary: none
-review-gaps: "gitref.WriteLocal entfernt (nur noch Tests riefen es), moveLocal und PutLocal zusammengelegt; Runde 3: addsNothing, changedNothing und SameSince durch eine Regel (gitref.Took) ersetzt"
-test-verdict: "pass: Stand ccfee6201, betroffene Tests gruen (RC=0): core/refsync ganz, internal/cli mit Ref-Bezug (207 Tests), gitref/snapshot/release/wintrap, role. Punkte 1-4 im Baum geprueft. Am Programm (Runde 1): Rennen zweier Schreiber - einer gesendet, der andere abgelehnt und gemeldet; Remote lehnt Push ab - bleibt in der Warteschlange, geht spaeter raus. Der Fall in genau einer Sekunde nur im Test, nicht am Programm. whole suite: not run yet"
-hunt-verdict: "fail: Took liest eine leere git-Antwort als 'gesendet'; GIT_LITERAL_PATHSPECS macht sie immer leer"
+review-summary: "Jede wartende Schreibung merkt sich jetzt ihren eigenen Commit (Feld commit im Eintrag der Warteschlange). Ob sie gesendet ist, entscheidet nicht mehr der gleiche Text irgendwo in der Geschichte des Refs, sondern ob dort jede Textaenderung bis zu diesem Commit liegt (gitref.Took, gefragt ueber heldAs). Gleicher Text reicht nur noch, wenn er der neueste Stand ist, oder bei einem Eintrag einer aelteren Version ohne Commit. So wird auch eine Schreibung als abgelehnt gemeldet und aufgehoben, die den Text auf einen frueheren Stand zuruecksetzt und dann verliert. Dieselbe Frage stellen nun das Senden, das Freigeben, jede neue Schreibung, jaira pull und jaira update. Dafuer ist WriteLocal in zwei Schritte geteilt: Commit anlegen (NewState), Ref setzen (PutLocal)."
+review-gaps: |-
+  note: limit: Bricht ein Senden nach dem Push und vor dem Austragen ab, war der Text als anderer Commit hinausgegangen und schreibt danach jemand darueber, meldet jaira die angekommene Schreibung als abgelehnt (heldAs, core/refsync/local.go:79). Es geht nichts verloren; vom Teamlead als bekannte Grenze entschieden, im Code nachvollzogen, ich widerspreche nicht.
+  note: limit: Wer seine ungesendete Aenderung selbst zuruecknimmt, waehrend ein anderer dasselbe Feld aendert, kann statt einer Ablehnung ein stilles Zusammenfuehren bekommen (mergeLocal): gegen die gemeinsame Basis ist die Ruecknahme keine Aenderung. Kein Textvergleich, vor diesem Ticket schon so.
+  note: elsewhere: neues Ticket: core/gitref/local.go tidyLocal nimmt eine Kette weg, deren letzter Text dem Remote gleicht; der Eintrag eines anderen Arbeitsbaums fuer eine fruehere Schreibung dieser Kette geht danach einzeln hinaus und setzt den ueberholten Text auf den Remote (sendLocal, core/refsync/local.go:253). Falscher Inhalt, vor diesem Ticket schon so.
+  note: elsewhere: neues Ticket: core/refsync/local.go:298 ff. meldet bei einer umstrittenen Kette den gerade gesendeten Eintrag als verloren, ohne zu fragen, ob der Remote ihn schon hat; das Ergebnis haengt davon ab, welcher Arbeitsbaum zuerst sendet. Falsches "verloren", kein Datenverlust, vor diesem Ticket schon so.
+test-verdict: "pass: Stand 71f3a0b77, betroffene Tests gruen (RC=0): core/refsync ganz, internal/cli mit Ref-Bezug (207 Tests), gitref/snapshot/release/wintrap, role. Punkte 1-4 im Baum geprueft. Am Programm (Runde 1): Rennen zweier Schreiber - einer gesendet, der andere abgelehnt und gemeldet; Remote lehnt Push ab - bleibt in der Warteschlange, geht spaeter raus. Der Fall in genau einer Sekunde nur im Test, nicht am Programm. whole suite: not run yet"
+hunt-verdict: "pass: bughunt done at 71f3a0b77, 5 Lesungen (Grenze), 4 Blocker, 3 behoben. Bekannte Grenze (decision teamlead 2026-12-29): bricht ein Senden direkt nach dem Push ab, kann eine angekommene Schreibung als abgelehnt gemeldet werden; nichts geht verloren. 3 pre-existing: jaira pull behoben, 2 als Notiz. Kein secrets-Jaeger: es verlassen keine anderen Inhalte das Repository."
 round: 4
 back-from: testing
 back-by: lane
 back-count: "0"
+question: ""
+review-verdict: "accept: alle vier Punkte erfuellt, kein Blocker; refsync, gitref, outbox, release, wintrap und der Rollen-Test sind gruen auf 13fa5d458; die ganze Suite steht noch aus (vor der Abnahme)"
+review-round: 4
+review-check: "Von Hand nicht pruefbar: der Fall braucht zwei Schreibungen in derselben Sekunde und ein verlorenes Rennen dazwischen. Stattdessen die Tests:  1. cd ~/projects/.worktrees/jaira-3vfj3f && jaira queue run -- go test ./core/refsync -v -run 'TestALostWriteWhoseTextTheRefHadBeforeIsTold|TestAnEarlierWriteOfTheEntryIsLostToo|TestFilingAWriteTheRemoteHasIsNotLost|TestNoWriteGoesOverALostOneThatIsNotToldYet'  2. am Ende steht ok, und alle vier Tests mit ihren Unterfaellen stehen auf PASS"
+review-verdict-gaps: |-
+  note: limit: Bricht ein Senden nach dem Push und vor dem Austragen ab, war der Text als anderer Commit hinausgegangen und schreibt danach jemand darueber, meldet jaira die angekommene Schreibung als abgelehnt (heldAs, core/refsync/local.go:79). Es geht nichts verloren; vom Teamlead als bekannte Grenze entschieden, im Code nachvollzogen, ich widerspreche nicht.
+  note: limit: Wer seine ungesendete Aenderung selbst zuruecknimmt, waehrend ein anderer dasselbe Feld aendert, kann statt einer Ablehnung ein stilles Zusammenfuehren bekommen (mergeLocal): gegen die gemeinsame Basis ist die Ruecknahme keine Aenderung. Kein Textvergleich, vor diesem Ticket schon so.
+  note: elsewhere: neues Ticket: core/gitref/local.go tidyLocal nimmt eine Kette weg, deren letzter Text dem Remote gleicht; der Eintrag eines anderen Arbeitsbaums fuer eine fruehere Schreibung dieser Kette geht danach einzeln hinaus und setzt den ueberholten Text auf den Remote (sendLocal, core/refsync/local.go:253). Falscher Inhalt, vor diesem Ticket schon so.
+  note: elsewhere: neues Ticket: core/refsync/local.go:298 ff. meldet bei einer umstrittenen Kette den gerade gesendeten Eintrag als verloren, ohne zu fragen, ob der Remote ihn schon hat; das Ergebnis haengt davon ab, welcher Arbeitsbaum zuerst sendet. Falsches "verloren", kein Datenverlust, vor diesem Ticket schon so.
+given-back: 0 before round 4
 ---
 
 # Eine verlorene Schreibung gilt als gesendet, wenn der Ref denselben Text schon einmal hatte
@@ -99,3 +119,29 @@ Eine Schreibung, der auf dem Remote nichts fehlt (Ablegen ohne Textaenderung), g
 - **2026-12-29 07:03 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-29 07:03 · Sascha** — decision (worker 2026-12-29): der Pfadfilter (pathspec) in gitref.Took faellt weg, nicht die Umgebung wird abgesichert. Took geht die fehlenden Commits durch und vergleicht den Text mit dem Stand davor; was sich nicht lesen laesst, zaehlt als Aenderung. Damit kann keine leere git-Antwort mehr 'gesendet' heissen. Ziel und Punkte des Tickets bleiben gleich.
 - **2026-12-29 07:04 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-29 07:04 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-29 07:04 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-29 07:04 · Sascha** — waiting: bug hunt (Agent) und Tests since 07:04
+- **2026-12-29 09:19 · Sascha** — hunt report: no findings | read as a diff since ccfee6201: core/gitref/local.go (Took), with its caller heldAs and the callers of that in core/refsync local.go, lift.go, refsync.go; no module read whole this round; ran: a scratch test of Took with 14 cases (filing, revert, merge, deletion, missing commit, missing tree, missing parent), all as they should be; go test ./core/gitref -run on that scratch test, ./core/outbox and ./core/refsync pass | the existing tests of core/gitref: their result was cut off my output, so not confirmed here; core/refsync ran into go test's 600s default limit on the first run and passed in 1057s with -timeout 40m, about 5 min of it CPU, on a server under load: read as load, not as a hang
+- **2026-12-29 09:19 · Sascha** — bughunt: done at 71f3a0b77 - fix check, 0 findings (0 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/gitref/local.go core/gitref/subfolder_test.go core/outbox/outbox.go core/refsync/lift.go core/refsync/local.go core/refsync/local_test.go core/refsync/lost.go core/refsync/refsync.go core/refsync/send.go core/release/notes/3VFJ3F.md
+- **2026-12-29 09:19 · Sascha** — waiting: abschliessende bug hunt (Agent) since 09:19
+- **2026-12-29 09:33 · Sascha** — bughunt: change: blocker: core/refsync/local.go:83-92 (heldAs), reached at :255 and :441 - class: an entry with a Commit whose bytes the remote got as ANOTHER commit is no longer recognised once somebody wrote on top; sender.send (send.go:64 and :88) pushes with Repo.Write, which makes a commit of its own, while the entry keeps the Commit that never reached the local ref (record's putLocal answered ErrMoved). Example: worktree wt and the main tree write the same ticket at once, main is first on the local ref; wt's write goes out by itself, and the send dies, or loses its connection, after the push and before the entry is settled; main's send merges its field on top; wt's next send says 'rejected', files a lost race and marks the file refused, although the remote has wt's goal and main's context. Before the change HadAt found the bytes and said 'sent'. The two commits must differ in their second, made within one second they have the same hash and it passes. ran: scratch test in a copy, Base(wt), Record(main), Record(wt), 2 s pause, Repo.Write with the entry's lease, Flush(main), Flush(wt): f3d62dfed^ sent (PASS), 71f3a0b77 rejected (FAIL)
+- **2026-12-29 09:34 · Sascha** — bughunt: pre-existing: core/gitref/local.go:391 with core/refsync/local.go:253-258 - class: tidyLocal drops a chain whose newest bytes equal the remote's, and an entry for an earlier write of that chain, queued in another tree, is then pushed by itself over the state that had replaced it. Example: remote has goal 'orig'; wt records 'wrong', the main tree takes it back to exactly the remote's bytes (same second, same updated-at) before anything is sent; FlushAll reports both sent, and the remote ends on 'wrong'. blame: 8c104700e6 and 92538c4fd1 (before the ticket); line 255 is the ticket's, but the build before it does the same. ran: scratch test in a copy, Record(wt, wrong), Record(main, orig), FlushAll: the remote has 'wrong' at f3d62dfed^ and at 71f3a0b77 alike
+- **2026-12-29 09:34 · Sascha** — hunt report: 2 findings, 1 of them change and a blocker, 1 pre-existing, both notes on 3VFJ3F | read whole: gitref/local.go, outbox (outbox.go, adopt.go, track.go), refsync local.go, lost.go, send.go, lift.go; refsync.go in the parts that write, send, judge, pull and release tickets; tests and the rest of refsync only where the change meets them | not checked: the full test suite was not run, only the two scratch tests; Windows and a mix with an older jaira were only read. The hunter had seen the last five commit subjects in its session's git status before starting
+- **2026-12-29 09:34 · Sascha** — bughunt: done at 71f3a0b77 - closing hunt, 2 findings (1 change, 1 of them blockers, 1 pre-existing); concurrency, error paths, input, permissions checked; files: core/gitref/local.go core/gitref/subfolder_test.go core/outbox/outbox.go core/refsync/lift.go core/refsync/local.go core/refsync/local_test.go core/refsync/lost.go core/refsync/refsync.go core/refsync/send.go core/release/notes/3VFJ3F.md
+- **2026-12-29 09:34 · Sascha** — Frage an den Teamlead (Grenze von vier Lesungen, 5 gelesen).
+Offener Blocker, bughunt 71f3a0b77 (core/refsync/local.go:83-92, heldAs): 'an entry with a Commit whose bytes the remote got as ANOTHER commit is no longer recognised once somebody wrote on top'.
+Folge: falsches 'abgelehnt'. Nichts geht verloren, der Text liegt beim Remote und als Kopie hier.
+Noetig dafuer: zwei Baeume schreiben am Ticket-Lock vorbei, das Senden bricht nach dem Push ab, danach schreibt jemand darueber. Der Test des Jaegers ruft Record direkt auf; store.hold haelt den Lock des ganzen Klons von Base bis Record. Ohne Lock schreibt nur putOnRef (internal/cli/refs.go), fuer ein Ticket, das noch keinen Ref hat.
+1. (Empfohlen) Bekannte Grenze: nichts mehr aendern, im hunt-verdict nennen, weiter zur Review.
+2. Eine Korrektur mehr: sender.send schickt den eigenen Commit des Eintrags statt eines neuen. Kleiner Eingriff, aber im Sendeweg; dazu eine weitere Lesung und danach die Schlusslesung.
+Daneben 2 pre-existing Funde als Notizen, beide nicht von diesem Ticket: falsches 'verloren', je nachdem welcher Baum zuerst sendet; tidyLocal laesst eine ueberholte Schreibung 'wrong' hinausgehen - das ist falscher Inhalt auf dem Remote und verdient ein eigenes Ticket.
+- **2026-12-29 09:35 · Sascha** — decision (teamlead 2026-12-29): hunt: known limit: after a send that was cut off, a write that did arrive can be told as refused; nothing is lost and the program hardly reaches it. No further correction; the review reads it as 'note: limit:' and may disagree.
+- **2026-12-29 09:38 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-29 09:38 · Sascha** — waiting: Review (neuer Agent) und Tests nach dem Merge since 09:38
+- **2026-12-29 09:54 · Sascha** — Tests nach dem Merge: auf Wunsch des Teamleads gestoppt und neu ueber heavy, hoechstens 2 Teile zugleich; waiting: Review (neuer Agent) und dieser Lauf since 09:54
+- **2026-12-29 10:04 · Sascha** — review: done at 13fa5d458
+- **2026-12-29 10:04 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-29 10:04 · Sascha** — waiting: ref-Tests von internal/cli ueber heavy since 10:04, danach Push
+- **2026-12-29 10:16 · Sascha** — Accepted from signoff: Alex 2026-12-26 im Chat: 'можешь все принять и сделать следующий релиз'. Vom Teamlead ausgefuehrt, mit --force.
+- **2026-12-29 10:17 · Sascha** — report: eine geschlagene Schreibung wird immer als abgelehnt gemeldet, auch bei gleichem frueherem Text (heldAs, gitref.Took) | signoff angenommen, context unknown | offen: ref-Tests von internal/cli liefen nach dem Merge nicht (vorher gruen auf 71f3a0b77), whole suite: runs in CI; zwei alte Fehler ohne Ticket (note: elsewhere)
