@@ -1340,7 +1340,7 @@ async function jaira($: EngineInterface, cwd: string, args: string[], env?: Reco
 // A press's move. Where jaira gave no answer the ticket says whether it went
 // through: in `to` it did, and the press goes on from there (J5PZMF).
 async function moveTo($: EngineInterface, dir: string, id: string, to: string, ...flags: string[]): Promise<Done> {
-  const done = await jaira($, dir, ['move', id, '--to', to, ...flags])
+  const done = await jaira($, dir, ['move', id, '--to', to, ...flags], BY_PERSON)
   if (done.ok || done.isUnknown !== true) return done
   await say($, t.moveUnknown(id, to))
   const shown = await run($, ['jaira', 'show', id, '--json'], dir)

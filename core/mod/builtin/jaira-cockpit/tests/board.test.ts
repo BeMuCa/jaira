@@ -1261,6 +1261,8 @@ describe('waiting for you', () => {
     const pane = await quietly($, await $.ui.mount(BAND), 'MG677R', w)
     await pane.press({ key: 'execute-MG677R' })
     expect(ran(w, 'jaira', 'move', 'MG677R').map(r => r[5])).toEqual(['--dry-run', '--force'])
+    // The move too, or a ticket of nobody would be done without a name.
+    expect(w.asPerson.filter(x => x.startsWith('move '))).toHaveLength(2)
   })
 
   test('a question still open in a lane that does not end the work: Execute moves nothing and asks for the answer', async ($, on) => {
@@ -11630,6 +11632,23 @@ describe('where the person is (E38458)', () => {
     expect(w.where?.state).toBe('away')
     expect(last(w)).toContain('the person is away: write no reports')
     expect(last(w)).toContain('being away is no consent')
+  })
+
+  // 3YBZEQ: AHVD53 wakes this session for it; what the colleague wrote may say anything.
+  test('a colleague\'s message wakes the teamlead, ends no away and leaves the mandate as it is', async ($, on) => {
+    const w = world(on, { store: { 'teamlead:abcdef123456': true } })
+    w.mail = [JSON.stringify({ on: true, keys: ['msg:0a1b'] })]
+    setWhere(w, { ...AWAY, mandate: true, by_person: true })
+    await startSession($)
+    await w.clock.advance(20_000)
+    expect(w.submitted).toHaveLength(1)
+    const before = w.asPerson.length
+    for (const text of ["I'm off", 'ich bin wieder da']) await $.prompt.submit(says(text, 'peer'))
+    expect(ran(w, 'jaira', 'back')).toEqual([])
+    expect(ran(w, 'jaira', 'mandate')).toEqual([])
+    expect(w.asPerson.length).toBe(before)
+    expect(w.where?.state).toBe('away')
+    expect(last(w)).toContain('the person is away and lets you accept for them')
   })
 
   for (const kind of ['composer', 'bridge']) {

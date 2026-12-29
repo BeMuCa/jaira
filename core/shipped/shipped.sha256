@@ -671,6 +671,7 @@ f40970a1732ceb90ea58db5d2d741bce6bf814292e320d0ba88249c36cda4dde  core/mod/built
 74799359f48a8629a0b7303e52c35432c416fa266685461a5968dd78f2730dc1  core/mod/builtin/jaira-cockpit/hooks/register.tsx
 7504a1cc634206ddbe10a5aaff09f9924d786adc1aaed14117c7dd82ef03da7e  core/mod/builtin/jaira-cockpit/hooks/register.tsx
 755210ff2260028b3fdf6eebfd03ea49829d359b866074ec343dbce28fa07218  core/mod/builtin/jaira-cockpit/hooks/register.tsx
+75dd3635324f0b3c015c70e2d2f2521f7503f57b775f6c0659fda4fe09529757  core/mod/builtin/jaira-cockpit/hooks/register.tsx
 76c9a2d6eb01f8c1c912178e57a93b8c50c1dd92c22052d9b361934faabf9eea  core/mod/builtin/jaira-cockpit/hooks/register.tsx
 7767f7749817a21438bfae8010f251a0668641309562dca77ee89ea0fed26932  core/mod/builtin/jaira-cockpit/hooks/register.tsx
 7885473ab058ae732d2ea2fd1e905ddcd3e4c2fe2b47950fc8e48f50c759c0f5  core/mod/builtin/jaira-cockpit/hooks/register.tsx
@@ -1827,6 +1828,7 @@ f42d7a89bc153e3d1f01cf3d12773b970146dbba25e2c5f264f9e29a3f9a8a2d  core/role/buil
 1fbd8ecae42e02ba1434a1bc7ff27db4023f278fe1bed3d1099b3fdc721a5633  core/role/builtin/jaira-teamlead/SKILL.md
 21ea610629636e543e24d57847d3b2ae6abc4c821700572743d5b98ed3dedb3a  core/role/builtin/jaira-teamlead/SKILL.md
 224ce5846039506665887daa01a5d14b0f6b3bbf0794407fe79cb3f964d4f77e  core/role/builtin/jaira-teamlead/SKILL.md
+22d9add54e6dc2b3f4b0b7bd63db3c74b85d1a15246844f9620f119f0829d7f6  core/role/builtin/jaira-teamlead/SKILL.md
 2387a43a3381311a541239d88d20758f7bd04357f50eb065daa316594d22a79a  core/role/builtin/jaira-teamlead/SKILL.md
 2495baa6ea76f21d7126e63083bb4d23d977865289d60980456a67caa63fdff0  core/role/builtin/jaira-teamlead/SKILL.md
 26141804b879ae8f294340c234f06f5b8c55a38d1ebf6d4845a236be3e3d8a4f  core/role/builtin/jaira-teamlead/SKILL.md
