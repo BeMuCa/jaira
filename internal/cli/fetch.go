@@ -35,7 +35,7 @@ var saidNotFetched bool
 // firstFetch brings the board's tickets into a clone that has never fetched
 // them, and says so when they may be missing.
 func firstFetch(s *ticket.Store) {
-	if refsync.FetchTask("", "", 0).Disabled() {
+	if refsync.FetchDisabled() {
 		if refs.NeverFetched() {
 			sayNotFetched(nil)
 		}
@@ -67,8 +67,8 @@ func sayNotFetched(why error) {
 	saidNotFetched = true
 	payload := map[string]any{"warning": "not_fetched", "remote": refs.Repo.RemoteName(), "run": "jaira fetch"}
 	reason := ""
-	if why != nil && why != refsync.ErrNotFetched {
-		reason = strings.ReplaceAll(strings.TrimPrefix(why.Error(), refsync.ErrNotFetched.Error()+"\n"), "\n", " ")
+	if why != nil && !errors.Is(why, refsync.ErrNotFetched) {
+		reason = strings.ReplaceAll(why.Error(), "\n", " ")
 		payload["error"] = reason
 		reason = " (" + reason + ")"
 	}

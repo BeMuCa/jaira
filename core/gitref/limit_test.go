@@ -33,3 +33,17 @@ func TestAFetchEndsAtItsLimit(t *testing.T) {
 		t.Errorf("took %s", took)
 	}
 }
+
+// A git that worked and left something running that holds its output, as an ssh
+// master connection does, has worked: with a limit and without one.
+func TestWhatGitLeavesRunningIsNoFailure(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the alias is a shell command")
+	}
+	for _, limit := range []time.Duration{0, time.Minute} {
+		r := &Repo{Dir: t.TempDir(), Limit: limit}
+		if out, errb, err := r.run("", "-c", "alias.x=!sleep 4 & echo done", "x"); err != nil || out != "done\n" {
+			t.Errorf("limit %s: %q, %q, %v", limit, out, errb, err)
+		}
+	}
+}

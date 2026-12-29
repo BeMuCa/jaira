@@ -110,7 +110,7 @@ func (y *Syncer) NeverFetched() bool {
 // costs no command any time, and the fetches in the background go on trying.
 //
 // tried reports that this call asked the remote. err is nil when nothing is
-// missing, and wraps ErrNotFetched otherwise.
+// missing, otherwise what the fetch failed on or, without one, ErrNotFetched.
 func (y *Syncer) FirstFetch(limit time.Duration) (tried bool, err error) {
 	if !y.NeverFetched() {
 		return false, nil
@@ -136,7 +136,7 @@ func (y *Syncer) FirstFetch(limit time.Duration) (tried bool, err error) {
 	r.Limit = limit
 	if err := r.Fetch(); err != nil {
 		_ = y.writeFetchMark(firstFailed)
-		return true, errors.Join(ErrNotFetched, err)
+		return true, err
 	}
 	return true, nil
 }

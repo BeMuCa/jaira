@@ -40,6 +40,10 @@ func FetchTask(stateDir, boardRoot string, every time.Duration) bgrun.Task {
 	}
 }
 
+// FetchDisabled reports whether fetching by itself is switched off for this
+// process.
+func FetchDisabled() bool { return bgrun.Task{DisableEnv: FetchDisableEnv}.Disabled() }
+
 // fetchLock is held by the one background fetch a repository runs at a time.
 // stateDir is the repository's (RepoState), so every worktree of a clone, the
 // board and 'jaira web' meet at the same file.

@@ -252,14 +252,16 @@ func (r *Repo) run(stdin string, args ...string) (string, string, error) {
 		defer cancel()
 	}
 	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", r.Dir}, args...)...)
-	// Asked first, so git takes its lock files away; Windows knows only the kill.
-	cmd.Cancel = func() error {
-		if cmd.Process.Signal(os.Interrupt) == nil {
-			return nil
+	if r.Limit > 0 {
+		// Asked first, so git takes its lock files away; Windows knows only the kill.
+		cmd.Cancel = func() error {
+			if cmd.Process.Signal(os.Interrupt) == nil {
+				return nil
+			}
+			return cmd.Process.Kill()
 		}
-		return cmd.Process.Kill()
+		cmd.WaitDelay = 2 * time.Second
 	}
-	cmd.WaitDelay = 2 * time.Second
 	name, email := r.author()
 	cmd.Env = append(cmd.Environ(),
 		"GIT_AUTHOR_NAME="+name, "GIT_AUTHOR_EMAIL="+email,
@@ -278,6 +280,9 @@ func (r *Repo) run(stdin string, args ...string) (string, string, error) {
 	var out, errb bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errb
 	err := cmd.Run()
+	if errors.Is(err, exec.ErrWaitDelay) {
+		err = nil // git was through; something it left running, an ssh master, holds its output
+	}
 	if err != nil && ctx.Err() != nil {
 		return "", fmt.Sprintf("timed out after %s", r.Limit), err
 	}
