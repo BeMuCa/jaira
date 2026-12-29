@@ -38,6 +38,7 @@ export const HEADS = {
   answerSent: { look: 'good', head: 'Answer sent' },
   chatOpened: { look: 'good', head: 'Chat opened' },
   goesOnHere: { look: 'good', head: 'Goes on here' },
+  goesOnThere: { look: 'good', head: 'Goes on there' },
   // Moved, by a cockpit that does not say more.
   moved: { look: 'good', head: 'Ticket moved' },
   // Nothing was done: press again.

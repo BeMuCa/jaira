@@ -305,3 +305,54 @@ func TestAClaimThatWasWrittenIsRemembered(t *testing.T) {
 		})
 	}
 }
+
+// The sender of a stop sent right after a start may not have seen the claim the start
+// made: it is for that worker all the same, and for no later one.
+func TestAStopRightAfterAStartIsForThatWorker(t *testing.T) {
+	for name, later := range map[string]bool{"that worker": false, "a later one": true} {
+		t.Run(name, func(t *testing.T) {
+			r := newRig(t)
+			r.send(r.laptop, start(one))
+			r.tick()
+			r.told(Started)
+			r.host.claim, r.host.since = r.host.claimed[one].Claim, r.now.Add(time.Minute)
+			if later {
+				r.host.claim = "00000000000000c9"
+			}
+			r.send(r.laptop, Command{Op: Stop, Ticket: one})
+			r.tick()
+			if later {
+				r.told(Refused)
+				r.ran("start " + one)
+				return
+			}
+			r.told(Stopped)
+			r.ran("start "+one, "stop "+one)
+		})
+	}
+}
+
+func TestAContinueNamesTheCommit(t *testing.T) {
+	const was, now = "1111111111111111111111111111111111111111", "2222222222222222222222222222222222222222"
+	for name, c := range map[string]struct {
+		was, now, want string
+	}{
+		"as it was":      {was, was, "feat/x is at 111111111"},
+		"pushed further": {was, now, "feat/x is at 222222222, pushed further since the command came (it was at 111111111)"},
+		"not pushed":     {"", "", "feat/x is not pushed"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := newRig(t)
+			r.host.stand, r.host.tip, r.host.full = back, c.was, true
+			r.send(r.laptop, goOn(one))
+			r.tick()
+			r.told(Taken, Waiting)
+			r.host.tip, r.host.full = c.now, false
+			r.tick()
+			got := r.told(Continued)
+			if !strings.HasSuffix(got[0].Text, c.want) {
+				t.Errorf("told %q, want %q", got[0].Text, c.want)
+			}
+		})
+	}
+}

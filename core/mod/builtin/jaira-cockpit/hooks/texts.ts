@@ -187,6 +187,7 @@ export const t = {
   goOnHere: 'Go on here',
   leaveThere: 'Leave it there',
   phoneGoesOn: (id: string, who: Who) => `${id} goes on on this computer, with ${t.carrier(who)}`,
+  phoneGoesOnThere: (id: string) => `${id}: the other computer answers again, it goes on there`,
   whom: (who: Who) => (who === 'old' ? 'the old worker' : who === 'there' ? t.carrier(who) : who === 'new' ? 'a new worker' : who === 'none' ? 'nobody (no worker started)' : 'nobody for sure'),
   workerIs: (who: Who, worker: string) =>
     `worker ${who === 'old' ? 'that carried it ' : who === 'new' ? 'new ' : ''}${oneLine(worker)}`,

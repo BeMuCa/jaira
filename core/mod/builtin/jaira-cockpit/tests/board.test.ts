@@ -11206,6 +11206,7 @@ describe('answering and chats from a phone', () => {
   // XX4FK3: the button under a give-back whose computer did not answer.
   test('Go on here starts it on this computer, or says why not', async ($, on) => {
     const w = await open($, on)
+    w.elsewhere = [1, JSON.stringify({ went: 'silent', on: 'server' })]
     w.goesOnHere = [0, JSON.stringify({ went: 'new', text: 'herdr w1:p42' })]
     await press(w, ask('continue-here', { ticket: 'MG677R' }))
     expect(told(w)).toMatchObject([{ ok: true, came: 'goesOnHere', answer: 'MG677R goes on on this computer, with a new worker' }])
@@ -11216,6 +11217,15 @@ describe('answering and chats from a phone', () => {
       'cockpit: goes on on this computer with a new worker - the other computer did not answer; herdr w1:p42',
       'cockpit: going on on this computer failed - its worker runs in another clone on this computer',
     ])
+  })
+
+  // WQMHWG: the computer may be back by the time the button is pressed.
+  test('Go on here asks the other computer again and takes nothing from one that answers', async ($, on) => {
+    const w = await open($, on)
+    w.elsewhere = [0, JSON.stringify({ went: 'there', on: 'server', text: 'its worker goes on on server' })]
+    await press(w, ask('continue-here', { ticket: 'MG677R' }))
+    expect(told(w)).toMatchObject([{ ok: true, came: 'goesOnThere' }])
+    expect(ran(w, 'jaira', 'worker', 'continue').filter(r => r.includes('--here'))).toEqual([])
   })
 
   test('a chat that does not open, and one with nothing to talk about, say why', async ($, on) => {

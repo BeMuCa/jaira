@@ -19,6 +19,7 @@ import (
 
 	"github.com/BeMuCa/jaira/core/gitref"
 	"github.com/BeMuCa/jaira/core/gitwt"
+	coreidentity "github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/inbox"
 	"github.com/BeMuCa/jaira/core/remote"
 	"github.com/BeMuCa/jaira/core/settings"
@@ -537,6 +538,9 @@ func askToContinue(ctx context.Context, node *remote.Node, to remote.Peer, id st
 		return out, nil
 	case e.Event.Kind == remote.Continued:
 		out.Text = "its worker goes on on " + out.On
+		if e.Event.Text != "" {
+			out.Text += ": " + e.Event.Text
+		}
 	case e.Event.Kind == remote.Taken, e.Event.Kind == remote.Waiting:
 		out.Text = out.On + " has taken it: " + e.Event.String() + ". What becomes of it comes into 'jaira inbox'"
 	default:
@@ -658,7 +662,14 @@ func startAnew(id string) string {
 			fetch = fmt.Sprintf("'git fetch %s %s:%s', then ", codeRemote(), branch, branch)
 		}
 	}
-	return fmt.Sprintf("start a new one with %s'jaira worker start %s', and --branch <branch> if its work is not on %s", fetch, handle, branch)
+	start := "jaira worker start " + handle
+	// A plain start is refused while the ticket names another computer.
+	if node, peers, err := myComputers(); err == nil {
+		if p, err := workedElsewhere(node, peers, id); err == nil && p != nil {
+			start += " --force"
+		}
+	}
+	return fmt.Sprintf("start a new one with %s'%s', and --branch <branch> if its work is not on %s", fetch, start, branch)
 }
 
 // goOn is how a ticket goes on here: over ssh, by telling the worker tell, or with a new
@@ -669,6 +680,7 @@ type goOn struct {
 	tell *found
 	stop []found
 	t    *ticket.Ticket
+	mine func(who string) bool // whether a note's author is this person
 	o    startOpts
 }
 
@@ -680,7 +692,7 @@ func (p goOn) start(ctx context.Context, check bool, say io.Writer) (string, err
 		return spawnRemote(ctx, p.t, o)
 	}
 	if o.parent == "" {
-		o.parent = notedParent(p.t)
+		o.parent = notedParent(p.t, p.mine)
 	}
 	o.starter, o.lane, o.claimed = cmp.Or(os.Getenv("JAIRA_STARTER"), "auto"), "worker", true
 	rec, err := startWorker(ctx, p.t, o, say, carriers...)
@@ -811,6 +823,8 @@ func mayContinue(ctx context.Context, id string, tip *string, parent string, say
 	case refs.Repo.Rev("refs/heads/"+p.o.branch) == "":
 		p.o.branch = "" // no remote to take it from: spawn.sh makes it
 	}
+	names := coreidentity.Matcher(g.dir)
+	p.mine = func(who string) bool { return who == s.Actor || names(who) }
 	if p.t, err = s.Load(id); err != nil {
 		return p, err
 	}
@@ -867,10 +881,15 @@ func continueHere(ctx context.Context, id string, tip *string, parent string, sa
 }
 
 // notedParent is the session the ticket's worker reported to so far, "" when that one is
-// gone. Whoever gives a ticket back may be a session that ends right after it.
-func notedParent(t *ticket.Ticket) string {
+// gone. Whoever gives a ticket back may be a session that ends right after it. Only a
+// note written under this person counts: anybody on the board writes notes, and the
+// address is where the worker's questions go.
+func notedParent(t *ticket.Ticket, mine func(who string) bool) string {
 	parent := ""
 	for _, n := range ticket.Notes(t.Body) {
+		if !mine(n.Author) {
+			continue
+		}
 		if rest, ok := strings.CutPrefix(strings.TrimSpace(n.Text), "parent session:"); ok {
 			if f := strings.Fields(strings.ReplaceAll(rest, "`", "")); len(f) > 0 {
 				parent = f[0]

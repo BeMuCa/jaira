@@ -693,8 +693,10 @@ const NOTES_END = '## '
 // Discuss chat's `decision:` note, up to the next note or section, and when
 // it was written (jaira stamps notes to the minute, in UTC). undefined when
 // there is none yet.
-export function noteOf(showJson: string, kind: 'explain' | 'decision' | 'parent session'): { text: string; at: number; line: number } | undefined {
-  const lead = new RegExp(`^- \\*\\*(\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d) · [^*]*\\*\\* — ${kind}:\\s*`)
+// by: only the notes written under one of these names count.
+export function noteOf(showJson: string, kind: 'explain' | 'decision' | 'parent session', by?: string[]): { text: string; at: number; line: number } | undefined {
+  const who = by === undefined ? '[^*]*' : `(?:${by.map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`
+  const lead = new RegExp(`^- \\*\\*(\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d) · ${who}\\*\\* — ${kind}:\\s*`)
   const body = parse<{ body?: string }>(withoutWarnings(showJson))?.body ?? ''
   const lines = body.split('\n')
   let at = -1

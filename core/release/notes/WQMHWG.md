@@ -1,0 +1,6 @@
+- "Go on here" asks the other computer once more before it takes the ticket over: one that is back keeps it, so wait up to two minutes for the answer.
+- 'worker stop --on' sent right after your start or continue now ends that worker instead of being refused as meant for an earlier one.
+- 'worker start' on a full machine no longer writes this computer onto the ticket.
+- The answer to a continue on another computer names the commit the ticket's branch is at, and says when it was pushed further meanwhile.
+- A worker takes over a 'parent session:' address only from a note written under your own name.
+- Where 'worker continue --here' is refused for a ticket another computer holds, it now names 'jaira worker start <id> --force', which works there.

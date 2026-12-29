@@ -1175,7 +1175,10 @@ async function eachMinute($: EngineInterface, threshold: number, nudgeLimit: num
 
 // The address of the session a ticket reports to; '' for none.
 async function parentOf($: EngineInterface, dir: string, id: string): Promise<string> {
-  return (await noteOn($, dir, id, 'parent session'))?.text.split(/\s/)[0]?.replace(/`/g, '') ?? ''
+  // Only a note written under the person's own name: anybody on the board writes
+  // notes, and the address is where a worker's questions go.
+  const names = await askMe($, dir)
+  return (await noteOn($, dir, id, 'parent session', names))?.text.split(/\s/)[0]?.replace(/`/g, '') ?? ''
 }
 
 // Whether the ticket's parent session is another one and still listens: what
@@ -1258,9 +1261,9 @@ async function upgradeJaira($: EngineInterface, dir: string, to: string): Promis
   await show($, t.upgraded(to), withoutWarnings(`${up.stdout}\n${up.stderr}\n${setup === undefined ? 'jaira update did not run' : `${setup.stdout}\n${setup.stderr}`}`))
 }
 
-async function noteOn($: EngineInterface, dir: string, id: string, kind: 'explain' | 'decision' | 'parent session') {
+async function noteOn($: EngineInterface, dir: string, id: string, kind: 'explain' | 'decision' | 'parent session', by?: string[]) {
   const shown = await run($, ['jaira', 'show', id, '--json'], dir)
-  return shown?.exitCode === 0 ? noteOf(shown.stdout, kind) : undefined
+  return shown?.exitCode === 0 ? noteOf(shown.stdout, kind, by) : undefined
 }
 
 // Where a ticket's work lives: running jaira anywhere else answers "on its
@@ -3098,8 +3101,11 @@ async function goOnFromPhone($: EngineInterface, { ticket: id }: PhoneAsk): Prom
   await once($, id, async () => {
     const h = await goOnHere($, id, dir)
     const isOn = h.who === 'old' || h.who === 'new'
-    said = isOn ? { ok: true, answer: t.phoneGoesOn(id, h.who), outcome: { kind: 'goesOnHere' } } : no('unclear', h.text)
-    await jaira($, dir, ['note', id, `cockpit: ${isOn ? `goes on on this computer with ${t.whom(h.who)}` : 'going on on this computer failed'} - ${h.why}`])
+    const isThere = h.who === 'there'
+    said = isOn ? { ok: true, answer: t.phoneGoesOn(id, h.who), outcome: { kind: 'goesOnHere' } }
+      : isThere ? { ok: true, answer: t.phoneGoesOnThere(id), outcome: { kind: 'goesOnThere' } }
+      : no('unclear', h.text)
+    await jaira($, dir, ['note', id, `cockpit: ${isOn ? `goes on on this computer with ${t.whom(h.who)}` : isThere ? 'goes on on its own computer, which answers again' : 'going on on this computer failed'} - ${h.why}`])
     await refreshBoard($)
   })
   return said
@@ -3624,14 +3630,21 @@ async function goOnHere($: EngineInterface, id: string, dir: string): Promise<Ha
   const listens = async (parent: string) => parent.startsWith('uds:') && await $.fs.exists(parent.slice(4)).catch(() => false)
   let parent: string | undefined
   for (const p of [await parentOf($, dir, id), `uds:${own ?? ''}`]) if (parent === undefined && await listens(p)) parent = p
-  const r = await run($, ['jaira', 'worker', 'continue', id, '--here', ...(parent === undefined ? [] : ['--parent', parent]), '--json'], dir, 300_000)
-  const said = r?.exitCode === 0 ? parse<{ went?: string; text?: string }>(withoutWarnings(r.stdout)) : undefined
+  const to = parent === undefined ? [] : ['--parent', parent]
+  // Asked again first: the press may come long after that computer was silent,
+  // and a take-over loses what it has not pushed since it is back.
+  const asked = await run($, ['jaira', 'worker', 'continue', id, ...to, '--json'], dir, 180_000)
+  const first = asked === undefined ? undefined : parse<{ went?: string }>(withoutWarnings(asked.stdout))
+  const isSilent = first?.went === 'silent'
+  const r = isSilent ? await run($, ['jaira', 'worker', 'continue', id, '--here', ...to, '--json'], dir, 300_000) : asked
+  const said = r?.exitCode === 0 ? parse<{ went?: string; text?: string; on?: string }>(withoutWarnings(r.stdout)) : undefined
+  if (said?.went === 'there') return { who: 'there', note: { kind: 'onItsComputer' }, why: said.text ?? 'that one took it', worker: `on ${said.on} (another computer: it reports by 'jaira inbox')`, text: '' }
   if (said?.went === 'same' || said?.went === 'new') {
     const who = said.went === 'same' ? 'old' : 'new'
-    return { who, note: { kind: who === 'old' ? 'sameWorker' : 'newWorker' }, why: `the other computer did not answer; ${said.text ?? ''}`, worker: said.text ?? '', text: '' }
+    return { who, note: { kind: who === 'old' ? 'sameWorker' : 'newWorker' }, why: `${isSilent ? 'the other computer did not answer; ' : ''}${said.text ?? ''}`, worker: said.text ?? '', text: '' }
   }
   const refusal = r === undefined ? {} : refusalOf(r.stderr)
-  const text = r === undefined ? 'jaira worker continue --here gave no answer in time' : refusal.message || `jaira exited ${r.exitCode}`
+  const text = r === undefined ? `jaira worker continue${isSilent ? ' --here' : ''} gave no answer in time` : refusal.message || `jaira exited ${r.exitCode}`
   const why = r === undefined ? text : forNote(refusal.reason)
   return { who: 'unsure', why, text, worker: `none for sure: ${text} - look with 'jaira worker ls' before you start one`, note: { kind: 'noWorker' }, said: t.lookFirst(id, text) }
 }
