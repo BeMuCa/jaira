@@ -179,4 +179,20 @@ func TestTypingAnAtSuggests(t *testing.T) {
 	if got := inserts("ask @berk @gr"); !slices.Equal(got, []string{"grace"}) {
 		t.Errorf("the next @ suggests %q", got)
 	}
+
+	// A ticket whose handle starts with what is typed is suggested, behind the
+	// people ("berk" among them by now: it is a chat partner).
+	now := time.Now()
+	if _, err := m.store.Create(map[string]string{
+		ticket.FieldID: ticket.NewID(now)[:20] + "BESBC6", ticket.FieldTitle: "Handle like a name",
+		ticket.FieldStatus: "backlog", ticket.FieldCreatedAt: ticket.FormatTime(now), ticket.FieldUpdatedAt: ticket.FormatTime(now),
+	}, nil, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.reload(); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(inserts("ask @be"), ","); got != "berk,Berk Can,Berk Cansu,BESBC6" {
+		t.Errorf("with the ticket BESBC6, @be suggests %q", got)
+	}
 }
