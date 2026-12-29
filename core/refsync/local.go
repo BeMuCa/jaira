@@ -203,11 +203,6 @@ func (y *Syncer) mergeLocal(id string, was gitref.Local) error {
 			return err
 		}
 		if !bytes.Equal(base, theirs) {
-			if bytes.Equal(base, ours) {
-				// Writes that end where they began: merged, theirs would stand and
-				// nobody would hear that the last one here does not.
-				return errContested
-			}
 			if merged, err = mergeApart(y.Repo.Dir, base, ours, theirs); err != nil {
 				return err
 			}
@@ -255,6 +250,11 @@ func (s sender) sendLocal(id string, op outbox.Op, content []byte) (sha string, 
 	if err != nil {
 		return "", true, err
 	}
+	if op == outbox.OpWrite && s.Repo.Contains(l.Refused, e.Commit) && s.y.heldAs(e, l.Newest()) == "" {
+		// Its chain is gone, and what was written on top of it here stands or has
+		// lost. Sent by itself it could go over that.
+		return "", true, s.lost(id, op, content, e.Commit)
+	}
 	if l.Tip == "" {
 		// Another tree of this clone may have sent it with a write of its own.
 		if op == outbox.OpWrite && s.y.heldAs(e, l.Confirmed) != "" {
@@ -265,10 +265,9 @@ func (s sender) sendLocal(id string, op outbox.Op, content []byte) (sha string, 
 	if op == outbox.OpDelete && !s.Repo.IsDeletion(l.Tip) {
 		// Queued by an older jaira, or another tree wrote in the same moment.
 		// Only a state this tree had is deleted with it; any other one stays
-		// here, and Departed says so. Nor is one deleted that this tree may have
-		// written after the deletion.
+		// here, and Departed says so.
 		tip, err := s.Repo.ReadAt(id, l.Tip)
-		if err != nil || e.Contested || !s.y.Box.Held(id, tip) {
+		if err != nil || !s.y.Box.Held(id, tip) {
 			return "", false, nil
 		}
 		if _, err := s.y.writeLocal(id, nil, l, false); err != nil {
@@ -302,7 +301,7 @@ func (s sender) sendLocal(id string, op outbox.Op, content []byte) (sha string, 
 	}
 	if err != nil && op == outbox.OpWrite {
 		// What failed may be the writes on top of this one, which the remote has.
-		if now, lerr := s.Repo.Local(id); lerr == nil && s.y.heldAs(e, now.Confirmed) != "" {
+		if now, lerr := s.Repo.Local(id); lerr == nil && s.Repo.Took(id, now.Confirmed, e.Commit) {
 			return now.Confirmed, true, s.y.tellFiled(id, now.Confirmed, content)
 		}
 	}
