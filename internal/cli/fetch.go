@@ -26,6 +26,56 @@ var background bool
 // errFetchRunning ends a background fetch that found another one running.
 var errFetchRunning = errors.New("another background fetch of this repository is running")
 
+// firstFetchLimit is how long the first command in a clone waits for the remote.
+const firstFetchLimit = 30 * time.Second
+
+// saidNotFetched keeps a command that opens its store twice to one line.
+var saidNotFetched bool
+
+// firstFetch brings the board's tickets into a clone that has never fetched
+// them, and says so when they may be missing.
+func firstFetch(s *ticket.Store) {
+	if refsync.FetchTask("", "", 0).Disabled() {
+		if refs.NeverFetched() {
+			sayNotFetched(nil)
+		}
+		return
+	}
+	tried, err := refs.FirstFetch(firstFetchLimit)
+	if err != nil {
+		sayNotFetched(err)
+		return
+	}
+	if !tried {
+		return
+	}
+	peopleCache = nil // the names came with it
+	// A milestone is read from its file, not from its ref.
+	ms, err := fetchMilestones(s)
+	if err != nil {
+		warnRef(map[string]any{"error": err.Error()},
+			"jaira: warning: the milestones could not be written here: %v", err)
+	}
+	reportConflicts(ms.Conflicts)
+}
+
+// sayNotFetched is the one line about a clone that may not show every ticket.
+func sayNotFetched(why error) {
+	if saidNotFetched {
+		return
+	}
+	saidNotFetched = true
+	payload := map[string]any{"warning": "not_fetched", "remote": refs.Repo.RemoteName(), "run": "jaira fetch"}
+	reason := ""
+	if why != nil && why != refsync.ErrNotFetched {
+		reason = strings.ReplaceAll(strings.TrimPrefix(why.Error(), refsync.ErrNotFetched.Error()+"\n"), "\n", " ")
+		payload["error"] = reason
+		reason = " (" + reason + ")"
+	}
+	warnRef(payload, "jaira: warning: tickets may be missing here: this clone has not fetched them from %q yet%s; 'jaira fetch' gets them",
+		refs.Repo.RemoteName(), reason)
+}
+
 // newFetchCmd is the read half of ticket refs: one round trip, no branch, no
 // checkout, no merge.
 func newFetchCmd() *cobra.Command {
@@ -78,7 +128,7 @@ A ticket newly assigned to you also raises a desktop notification, unless
 notifications are turned off in ~/.jaira/settings.json ("notify-off": true).`,
 		Args: noArgs(),
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			s, err := openStore()
+			s, err := openStoreAsIs()
 			if err != nil {
 				return err
 			}
@@ -129,6 +179,9 @@ notifications are turned off in ~/.jaira/settings.json ("notify-off": true).`,
 					ticket.Handle(p.ID), p.Was, p.Now, p.Kept)
 			}
 			arrivals, err := refs.Incoming()
+			if refs.NeverFetched() {
+				sayNotFetched(nil) // an unreachable remote is no error to Incoming
+			}
 			if err != nil {
 				return err
 			}

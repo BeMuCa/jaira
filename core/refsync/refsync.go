@@ -147,9 +147,11 @@ type Syncer struct {
 	adoptMu  sync.Mutex
 	adoptErr error
 
-	// repoState is RepoState's answer, asked of git once.
+	// repoState is RepoState's answer and commonDir the .git directory every
+	// working tree of the clone shares, asked of git once.
 	repoStateOnce sync.Once
 	repoState     string
+	commonDir     string
 }
 
 type extraEntry struct {
@@ -195,7 +197,10 @@ func New(s *ticket.Store, remote, actor string) *Syncer {
 	// The journal is a record beside the board: a failure to write it is no
 	// failure of the fetch, and 'jaira journal' reads the refs again and says
 	// what is wrong.
-	repo.Fetched = func() { _ = y.ReadJournal() }
+	repo.Fetched = func() {
+		_ = y.ReadJournal()
+		y.markFetched()
+	}
 	// Here because every command and the board build a syncer before they read
 	// any of that state.
 	y.adoptErr = y.adopt(s)

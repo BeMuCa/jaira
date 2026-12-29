@@ -168,7 +168,8 @@ func (y *Syncer) waitingDir() string { return filepath.Join(y.RepoState(), "wait
 func (y *Syncer) RepoState() string {
 	y.repoStateOnce.Do(func() {
 		if y.repoState == "" {
-			y.repoState = y.Store.RepoStateDir()
+			y.commonDir = y.Store.CommonGitDir()
+			y.repoState = y.Store.RepoStateDirIn(y.commonDir)
 		}
 	})
 	return y.repoState
@@ -288,6 +289,7 @@ func (y *Syncer) inTree(root string) *Syncer {
 	s := &ticket.Store{Root: root, Actor: y.Actor}
 	o := New(s, y.Repo.Remote, y.Actor)
 	o.Repo, o.IsMine, o.Name, o.repoState, o.filed = y.Repo, y.IsMine, y.Name, y.RepoState(), y.filed
+	o.commonDir = y.commonDir
 	if _, err := os.Stat(root); err != nil {
 		o.Store = nil
 	}

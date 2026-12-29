@@ -1,0 +1,2 @@
+- Run any jaira command in a fresh clone and read the whole board: the first one fetches the tickets on `refs/jaira/*` by itself, once and for at most 30 seconds; until now `jaira list` showed only the tickets that have a file, without a word about the rest.
+- Run `jaira fetch` when a command, the board or the launcher says that tickets may be missing here: this clone has never reached the remote (`--json`: a line with `"warning": "not_fetched"` on stderr).

@@ -342,6 +342,10 @@ type Model struct {
 	// file (refusedLine).
 	refused string
 
+	// notFetched says that this clone has never fetched the board's refs, so
+	// tickets may be missing on it (notFetchedLine).
+	notFetched bool
+
 	// inboxEntries is what waits for this person (core/inbox), by section and
 	// newest first in each, inboxMarked the ids a card shows the mark for, and
 	// inboxRead the keys of the entries already looked at. All are read on
@@ -500,6 +504,7 @@ func New(s *ticket.Store) (*Model, error) {
 	// Queued, not sent: nothing in the update loop may wait for a network, so
 	// the board files the write and a command with a route sends it.
 	m.refSync = newSyncer(s, m.me)
+	m.notFetched = m.refSync.NeverFetched()
 	m.refSync.Kept = m.keptFile
 	s.Recorder = m.refSync
 	// The board lists every 2 seconds, so it is the one reader worth a cache of
@@ -536,6 +541,7 @@ func (m *Model) switchBoard(root string) tea.Cmd {
 	// Mutations from the board record who made them, the same as the CLI's.
 	m.refreshPeople()
 	m.refSync = newSyncer(s, m.me)
+	m.notFetched = m.refSync.NeverFetched()
 	m.refs, m.roads = nil, nil // of the board left behind
 	m.refSync.Kept = m.keptFile
 	s.Recorder = m.refSync

@@ -236,6 +236,7 @@ Exit codes:
 		f := cmd.Flags().Lookup("dry-run")
 		g.dryRun = f != nil && f.Value.String() == "true"
 		peopleCache = nil
+		saidNotFetched = false
 	}
 	root.PersistentFlags().BoolVar(&g.jsonOut, "json", false, "emit JSON on stdout and structured errors on stderr")
 	root.PersistentFlags().StringVarP(&g.dir, "dir", "C", ".", "run as if jaira was started in this directory")
@@ -315,7 +316,18 @@ Exit codes:
 // where a stale board is nudged toward 'jaira update', since this is the one
 // path every command goes through — including the first command a teammate
 // runs after cloning.
+//
+// In a clone that has never fetched the board it also does that, once.
 func openStore() (*ticket.Store, error) {
+	s, err := openStoreAsIs()
+	if err == nil {
+		firstFetch(s)
+	}
+	return s, err
+}
+
+// openStoreAsIs is openStore for 'jaira fetch', which fetches by itself.
+func openStoreAsIs() (*ticket.Store, error) {
 	s, err := ticket.Discover(g.dir)
 	if err != nil {
 		return nil, err

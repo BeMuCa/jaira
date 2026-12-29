@@ -10,7 +10,7 @@ is fine. Across sessions it is not: what each sub-task was *for* and where it go
 to both evaporate, and there is no artifact left to reconstruct them from.
 
 jaira makes that state durable and visible. Tickets travel with the code: a
-teammate clones, runs `jaira fetch`, and sees the same board. No server, no
+teammate clones, runs `jaira`, and sees the same board. No server, no
 accounts, no setup.
 
 ```
@@ -306,9 +306,12 @@ A teammate then joins with nothing but the README:
 ```bash
 git clone <the repository> && cd <it>
 # install jaira as above, then:
-jaira fetch     # brings in the tickets that travel on their own refs
 jaira           # opens the board
 ```
+
+The tickets travel on refs of their own, which a clone does not bring. The first
+command fetches them, once; when the remote cannot be reached, every command
+says that tickets may be missing until a `jaira fetch` has worked.
 
 There is nothing to set up: jaira recognises the clone as a shared board, also
 when no ticket came with it, and binds the field-aware merge driver on the first

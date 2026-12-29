@@ -25,10 +25,12 @@ package gitref
 
 import (
 	"bytes"
+	"context"
 	"encoding/hex"
 	"errors"
 	"fmt"
 	"maps"
+	"os"
 	"os/exec"
 	"slices"
 	"sort"
@@ -154,6 +156,10 @@ type Repo struct {
 
 	// Env is added to the environment of every git this Repo runs.
 	Env []string
+
+	// Limit, when set, ends every git this Repo runs after that long; a fetch
+	// that ran into it is ErrOffline.
+	Limit time.Duration
 }
 
 // Usable reports whether this working tree can carry tickets on refs at all:
@@ -239,7 +245,21 @@ func (r *Repo) run(stdin string, args ...string) (string, string, error) {
 	if _, err := exec.LookPath("git"); err != nil {
 		return "", "", ErrNoGit
 	}
-	cmd := exec.Command("git", append([]string{"-C", r.Dir}, args...)...)
+	ctx := context.Background()
+	if r.Limit > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, r.Limit)
+		defer cancel()
+	}
+	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", r.Dir}, args...)...)
+	// Asked first, so git takes its lock files away; Windows knows only the kill.
+	cmd.Cancel = func() error {
+		if cmd.Process.Signal(os.Interrupt) == nil {
+			return nil
+		}
+		return cmd.Process.Kill()
+	}
+	cmd.WaitDelay = 2 * time.Second
 	name, email := r.author()
 	cmd.Env = append(cmd.Environ(),
 		"GIT_AUTHOR_NAME="+name, "GIT_AUTHOR_EMAIL="+email,
@@ -258,6 +278,9 @@ func (r *Repo) run(stdin string, args ...string) (string, string, error) {
 	var out, errb bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errb
 	err := cmd.Run()
+	if err != nil && ctx.Err() != nil {
+		return "", fmt.Sprintf("timed out after %s", r.Limit), err
+	}
 	return out.String(), errb.String(), err
 }
 
