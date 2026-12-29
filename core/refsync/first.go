@@ -50,13 +50,20 @@ func (y *Syncer) readFetchMark() string {
 		return ""
 	}
 	state, board, _ := strings.Cut(strings.TrimSpace(string(b)), "\t")
+	y.boardMu.Lock()
+	defer y.boardMu.Unlock()
+	if board != y.board {
+		y.board = y.Repo.Board()
+	}
 	if board != y.board {
 		return otherRemote
 	}
 	return state
 }
 
-func (y *Syncer) writeFetchMark(state string) error {
+// setFetchMark writes the mark. That a fetch has worked stays: whoever failed
+// beside it, or looked before it was through, does not take it back.
+func (y *Syncer) setFetchMark(state string) error {
 	path := y.fetchMark()
 	if path == "" {
 		return os.ErrNotExist
@@ -64,14 +71,31 @@ func (y *Syncer) writeFetchMark(state string) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
+	unlock, err := ticket.LockFile(path + ".lock")
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	if y.readFetchMark() == hasFetched {
+		return nil
+	}
+	y.boardMu.Lock()
+	defer y.boardMu.Unlock()
 	return ticket.WriteAtomic(path, []byte(state+"\t"+y.board+"\n"))
 }
 
-// markFetched runs after every fetch that worked.
+// markFetched runs after every fetch that worked. git has read the remote's url
+// for it, so the name is asked again too.
 func (y *Syncer) markFetched() {
-	// Usable knows the repository's name, and a fetch through Repo has not asked it.
-	if y.Store != nil && y.Usable() == nil && y.readFetchMark() != hasFetched {
-		_ = y.writeFetchMark(hasFetched) // the next fetch tries again
+	if y.Store == nil || y.Usable() != nil {
+		return
+	}
+	board := y.Repo.Board()
+	y.boardMu.Lock()
+	y.board = board
+	y.boardMu.Unlock()
+	if y.readFetchMark() != hasFetched {
+		_ = y.setFetchMark(hasFetched) // the next fetch tries again
 	}
 }
 
@@ -87,18 +111,18 @@ func (y *Syncer) NeverFetched() bool {
 	case "", otherRemote:
 		switch {
 		case !y.Repo.HasRefs():
-			_ = y.writeFetchMark(notFetched)
+			_ = y.setFetchMark(notFetched)
 		case state == "":
 			// Fetched before there was a mark.
-			_ = y.writeFetchMark(hasFetched)
+			_ = y.setFetchMark(hasFetched)
 			return false
 		default:
 			// These refs are of the remote used before. A clone that has some asks
 			// no network on its own command: it says so until a fetch has worked.
-			_ = y.writeFetchMark(firstFailed)
+			_ = y.setFetchMark(firstFailed)
 		}
 	}
-	return true
+	return y.readFetchMark() != hasFetched // a fetch beside this may have worked by now
 }
 
 // FirstFetch fetches the refs when this clone never has, and waits for it no
@@ -126,14 +150,23 @@ func (y *Syncer) FirstFetch(limit time.Duration) (came bool, err error) {
 		return false, ErrNotFetched
 	case !ok:
 		// The fetch that runs has used up the wait; the next command has none.
-		_ = y.writeFetchMark(firstFailed)
-		return false, ErrNotFetched
+		_ = y.setFetchMark(firstFailed)
+		return y.fetchedBeside(ErrNotFetched)
 	}
 	r := *y.Repo
 	r.Until = until
 	if err := r.Fetch(); err != nil {
-		_ = y.writeFetchMark(firstFailed)
-		return false, err
+		_ = y.setFetchMark(firstFailed)
+		return y.fetchedBeside(err)
 	}
 	return true, nil
+}
+
+// fetchedBeside is FirstFetch's answer when its own try failed: another fetch,
+// 'jaira fetch' say, may have worked meanwhile.
+func (y *Syncer) fetchedBeside(why error) (came bool, err error) {
+	if y.readFetchMark() == hasFetched {
+		return true, nil
+	}
+	return false, why
 }

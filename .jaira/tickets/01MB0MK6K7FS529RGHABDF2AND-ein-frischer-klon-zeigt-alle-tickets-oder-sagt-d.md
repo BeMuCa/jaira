@@ -20,8 +20,9 @@ commits:
   - 17153a8ba5afd3a3f6ffc62bfc2864d1ab7089c1
   - 0ae302a331f35accd5f4bb3b8d7e6410a5298c2d
   - cc01e084fed323925fc2dd3f126231f8c959c987
+  - 5266d62985645feefd2286f54064c8caea0a67d6
 created-at: 2026-12-29T10:12:36Z
-updated-at: 2026-12-29T14:18:09Z
+updated-at: 2026-12-29T14:40:52Z
 updated-by: Sascha
 assignee: Sascha
 assigned-by: Sascha
@@ -31,14 +32,14 @@ outcome-what: "The first command in a clone that has never fetched refs/jaira/* 
 outcome-why: "a clone does not bring refs/jaira/*, so list and next showed 31 of 329 tickets without a word"
 outcome-resolves: "all five items: fresh-clone test, one stderr line, same 15 git processes and no network afterwards, board and launcher, release note"
 executed-by: opus-5-6 medium
-review-summary: "core/refsync/first.go markFetched: the repository's name is learned in Usable, which a fetch through Repo alone (settleName, internal/cli/name.go) need not have called - ask Usable there"
-round: 4
-back-from: critique
+review-summary: "none"
+round: 5
+back-from: testing
 back-by: lane
 back-count: 1
-review-gaps: "replaced the own write-and-rename in core/refsync/first.go by ticket.WriteAtomic/ReadAtomic; left the 3 s people fetch of settleName (internal/cli/name.go) alone: it serves the name question before a board opens and marks a fetch that worked through the same hook"
-test-verdict: "fail: whole touched packages not through yet, stopped for the correction; the real binary did what the ticket asks"
-hunt-verdict: "fail: refs of another remote count as fetched from this one (core/refsync/first.go NeverFetched)"
+review-gaps: "none in the corrections; first pass: own write-and-rename replaced by ticket.WriteAtomic"
+test-verdict: "fail: whole touched packages stopped for the correction, nothing red so far"
+hunt-verdict: "fail: a board that stays open keeps the repository's old name after set-url and marks the wrong one (core/refsync/refsync.go Usable)"
 ---
 
 # Ein frischer Klon zeigt alle Tickets oder sagt, dass welche fehlen
@@ -90,3 +91,12 @@ hunt-verdict: "fail: refs of another remote count as fetched from this one (core
 - **2026-12-29 14:17 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-29 14:18 · Sascha** — critique: core/refsync/first.go markFetched: the repository's name is learned in Usable, which a fetch through Repo alone (settleName, internal/cli/name.go) need not have called - ask Usable there
 - **2026-12-29 14:18 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-29 14:18 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-29 14:18 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-29 14:18 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-29 14:20 · Sascha** — waiting: bug hunt of the correction (background agent) and the touched packages through heavy (~/.cache/jaira-probes/DF2AND.*/pkgs2.txt) since 14:20
+- **2026-12-29 14:39 · Sascha** — bughunt: change: blocker: core/refsync/refsync.go:179 - class: a long-lived Syncer caches the repository name (y.board, sync.Once) while git fetch reads the remote url anew each time, so after the url changes markFetched (first.go:71) and NeverFetched (first.go:84-98) write the mark under the OLD repository name; reachable from the open board, whose one syncer (internal/tui/model.go:506) fetches on a timer; example 1: board open on A, "git remote set-url origin B", jaira fetch marks B, the next board fetch overwrites it with "fetched A", and every new command says tickets may be missing although B was just fetched - again after each board fetch; example 2 (silent): board opened on B, url set to A, the board fetches A (prunes the refs of B, the mark still says "fetched B"), url set back to B: only refs of A are here and NeverFetched says false, so tickets are missing without a word; ran: scratch test in core/refsync with two bare remotes, one Syncer kept across set-url and a new one per command (example 1: NeverFetched true, want false; example 2: refs [a.git] under remote B, NeverFetched false, want true)
+- **2026-12-29 14:39 · Sascha** — bughunt: change: core/refsync/first.go:135 - class: the mark is read, then written later without looking again, so a state another process wrote in between is lost; also first.go:90, :98 and :129; example: FirstFetch runs into its limit on a slow remote while a "jaira fetch" beside it (foreground, takes no HoldFetch) has worked: "failed" goes over "fetched", and commands say tickets may be missing until the next fetch works, although all refs are here; no blocker: a false warning that the next fetch ends; ran: scratch test in core/refsync, upload-pack slowed for the first fetch only, FirstFetch(4s) beside Repo.Fetch() (refs present, NeverFetched true, want false)
+- **2026-12-29 14:39 · Sascha** — hunt report: 2 findings, both change, 1 blocker, as notes on DF2AND | read as a diff since 0ae302a33 with its surroundings: core/gitref (run, Usable, boardName, Fetch, classify), core/refsync (first.go whole, refsync.go, schedule.go), internal/cli/fetch.go and root.go, internal/tui refs/model/home where they use the mark; no module read whole | not checked: Windows (kill instead of interrupt at the limit), and the board process itself - the first finding was run on the Syncer it uses, not through the TUI
+- **2026-12-29 14:39 · Sascha** — bughunt: done at 5266d6298 - fix check, 2 findings (2 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: README.md core/gitref/gitref.go core/gitref/limit_test.go core/refsync/first.go core/refsync/first_test.go core/refsync/refsync.go core/refsync/schedule.go core/refsync/send.go core/release/notes/DF2AND.md core/ticket/store.go docs/COMMANDS.md internal/cli/fetch.go internal/cli/firstfetch_test.go internal/cli/root.go internal/tui/firstfetch_test.go internal/tui/home.go internal/tui/model.go internal/tui/refs.go internal/tui/view.go
+- **2026-12-29 14:40 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
