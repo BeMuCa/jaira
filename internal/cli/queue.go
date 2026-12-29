@@ -375,7 +375,7 @@ func runQueued(cmd *cobra.Command, forTicket, kind string, memory int, again boo
 		}
 		if memory > 0 {
 			slot.NoLimit = func() {
-				say("--memory %d has no effect, the command runs without a limit: that needs Linux with systemd and a session of your own", memory)
+				say("--memory %d has no effect, the command runs without a limit: none of that size could be set here (a limit needs Linux with systemd and a session of your own)", memory)
 			}
 		}
 		c.Env = append(os.Environ(), queueEnv+"="+strconv.Itoa(os.Getpid()))

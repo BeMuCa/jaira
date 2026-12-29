@@ -150,7 +150,7 @@ func (k known) learn(e Entry, took Load, m Machine, clean, crowded bool) {
 	l.Assumed = (l.Assumed || !e.Measured) && !tells
 	if tells && (e.Expect.Assumed || !e.Measured) {
 		l.Cores = took.Cores
-		if e.Expect.Seconds <= brief { // only a brief run so far, or none
+		if e.Expect.MemMB <= start(m).MemMB { // above it a run has shown it
 			l.MemMB = took.MemMB
 		}
 	}

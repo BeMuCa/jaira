@@ -383,6 +383,12 @@ func TestLearn(t *testing.T) {
 	if e := plan(Entry{Kind: "shared"}); e.Expect.Cores != 2 || e.Expect.MemMB < 6000 {
 		t.Errorf("memory measured on a full machine is gone after one lighter run: %+v", e.Expect)
 	}
+	k.learn(plan(Entry{Kind: "failed"}), load(0.1, 40, 3), box, true, false)
+	k.learn(plan(Entry{Kind: "failed"}), load(1, 9000, 150), box, false, false)
+	k.learn(plan(Entry{Kind: "failed"}), load(2, 900, 150), box, true, false)
+	if e := plan(Entry{Kind: "failed"}); e.Expect.MemMB < 6000 {
+		t.Errorf("memory a failed run took is gone after one lighter run: %+v", e.Expect)
+	}
 	for range 20 {
 		k.learn(plan(Entry{Kind: "short"}), load(0.1, 40, 3), box, true, false)
 	}
