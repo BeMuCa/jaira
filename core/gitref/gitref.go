@@ -198,10 +198,15 @@ func (r *Repo) CommonDir() string {
 	if err != nil || dir == "" {
 		return ""
 	}
-	if dir = filepath.FromSlash(dir); !filepath.IsAbs(dir) {
-		dir = filepath.Join(r.Dir, dir)
+	if dir = filepath.FromSlash(dir); filepath.IsAbs(dir) {
+		return dir
 	}
-	return dir
+	// Relative to where git stands, which is behind any symlink in Dir.
+	real, err := filepath.EvalSymlinks(r.Dir)
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(real, dir)
 }
 
 // NoRemoteHint explains a missing remote the way somebody can act on it.

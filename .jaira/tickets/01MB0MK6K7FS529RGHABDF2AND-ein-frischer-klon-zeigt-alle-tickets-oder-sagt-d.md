@@ -23,8 +23,9 @@ commits:
   - 5266d62985645feefd2286f54064c8caea0a67d6
   - 15d34cd0f787593853069654a0a83b37e610d89a
   - 4ed8396bb4539182bf623f60d600ffd10475651c
+  - dab7bcedc29cb4d53a6a1c971fe463ed26f93421
 created-at: 2026-12-29T10:12:36Z
-updated-at: 2026-12-29T15:09:47Z
+updated-at: 2026-12-29T15:36:38Z
 updated-by: Sascha
 assignee: Sascha
 assigned-by: Sascha
@@ -35,13 +36,13 @@ outcome-why: "a clone does not bring refs/jaira/*, so list and next showed 31 of
 outcome-resolves: "all five items: fresh-clone test, one stderr line, same 15 git processes and no network afterwards, board and launcher, release note"
 executed-by: opus-5-6 medium
 review-summary: "none"
-round: 7
+round: 8
 back-from: testing
 back-by: lane
 back-count: 1
-review-gaps: "the last correction took out UsableBoard, the cached repository name and its lock; earlier: own write-and-rename replaced by ticket.WriteAtomic"
+review-gaps: "kept as it is: gitref.CommonDir beside ticket.CommonGitDir, which must go on answering \"\" with an old git because the state in ~/.jaira is keyed by it; taken out earlier: own write-and-rename, UsableBoard with its cache and lock"
 test-verdict: "fail: whole touched packages still in the queue; stopped for the correction"
-hunt-verdict: "fail: closing hunt at 4ed8396bb, 1 blocker open: where .git/jaira/first-fetch cannot be kept (git before 2.31, or not writable) the line 'tickets may be missing' never ends; limit of readings reached"
+hunt-verdict: "fail: reading at dab7bcedc, 1 blocker open: with git before 2.31 and a board opened through a symlink into a subdirectory of its repository the mark lands in a wrong .git directory (core/gitref/gitref.go CommonDir); limit of readings reached again"
 question: ""
 ---
 
@@ -135,3 +136,17 @@ question: ""
 The answer has to be a note 'decision (teamlead 2026-12-29): hunt: ...', then clear the question.
 - **2026-12-29 15:08 · Sascha** — decision (teamlead 2026-12-29): hunt: option 1, one correction of about 20 lines: the mark is kept with old git too; where it cannot be written, ticket refs that are here count as fetched and the line stays away; the failed try is noted before it starts. No other new rule. One reading of the correction, the closing hunt once if signoff asks for it, then the fresh review. What is still open after that about clones whose .git cannot be written is a known limit.
 - **2026-12-29 15:09 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-29 15:13 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-29 15:13 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-29 15:13 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-29 15:14 · Sascha** — waiting: reading of the decided correction (background agent) since 15:14
+- **2026-12-29 15:35 · Sascha** — bughunt: change: blocker: core/gitref/gitref.go:201 - class: git answers --git-common-dir relative to the real directory, and CommonDir joins it lexically onto r.Dir, so a root spelled through a symlink into a subdirectory of the repository gives a .git directory that is not the clone's (only with git before 2.31, where core/refsync/send.go:174 uses it); example: links/one -> clones/one/sub and links/two -> clones/two/sub both get links/.git, jaira creates links/.git/jaira/first-fetch there, and after "jaira -C links/one list" the first "jaira -C links/two list" says "No tickets match.", exit 0, no fetch and no warning, although its remote has a ticket; by its real path the same clone shows it. Resolving r.Dir first (EvalSymlinks) or running git in the resolved root covers the class; ran: two clones with a git wrapper that answers --path-format like git before 2.31, binary built from dab7bcedc
+- **2026-12-29 15:35 · Sascha** — hunt report: 1 finding, 1 change (blocker), noted on DF2AND | read as a diff since 4ed8396bb with its surroundings: core/refsync/first.go whole, send.go, schedule.go, New and fetch in refsync.go, Fetch/HasRefs/run in gitref.go, LockFile and CommonGitDir in ticket/store.go, bgrun.Hold, boardwatch, the callers in internal/cli and internal/tui; no module read whole | not checked: a real git before 2.31 (only a wrapper that imitates it), Windows, the test suites (not run). While looking for my own build output I also saw output of other probes and tests on this ticket in the shared task directory; the finding does not rest on it
+- **2026-12-29 15:35 · Sascha** — bughunt: done at dab7bcedc - fix check, 1 findings (1 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: README.md core/gitref/gitref.go core/gitref/limit_test.go core/refsync/first.go core/refsync/first_test.go core/refsync/refsync.go core/refsync/schedule.go core/refsync/send.go core/release/notes/DF2AND.md core/ticket/store.go docs/COMMANDS.md internal/cli/fetch.go internal/cli/firstfetch_test.go internal/cli/root.go internal/tui/firstfetch_test.go internal/tui/home.go internal/tui/model.go internal/tui/refs.go internal/tui/view.go
+- **2026-12-29 15:35 · Sascha** — question to the teamlead, jaira hunt says read: limit again; nothing is corrected until answered. The decision of 15:08 covers a .git that cannot be written; this is another case, so it is not taken as covered. Open blocker, only git before 2.31 AND a board opened through a symlink into a subdirectory of its repository: CommonDir (core/gitref/gitref.go) joins git's relative answer onto the symlink's path, so the mark goes into a .git directory jaira makes beside the link, and a second such clone says nothing about its missing tickets.
+1) (Recommended) one line: resolve the symlink before asking git, plus a test; one more reading.
+2) take the old-git part out again (gitref.CommonDir): with git before 2.31 no mark is kept, so refs that are here count as fetched; a fresh clone there fetches nothing by itself and says the line until 'jaira fetch' brings a ticket.
+3) known limit as it is.
+The answer has to be a note 'decision (teamlead 2026-12-29): hunt: ...', then clear the question.
+- **2026-12-29 15:36 · Sascha** — decision (teamlead 2026-12-29): hunt: option 1, one line (the symlink is resolved before git is asked) and a test, one reading of it, then the closing hunt if signoff asks, the fresh review. If a further fault turns up in the part for git before 2.31, that part is taken out (option 2) without asking: such a clone then shows the line until 'jaira fetch' has worked, and docs/COMMANDS.md says so.
+- **2026-12-29 15:36 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
