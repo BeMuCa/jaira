@@ -19,6 +19,8 @@ import (
 	"time"
 
 	"github.com/charmbracelet/x/term"
+
+	"golang.org/x/sys/unix"
 )
 
 // What a command runs at: behind everything a person is doing, and a heavy one
@@ -358,8 +360,10 @@ func marked(mark string) (pids []int) {
 }
 
 // works says that the command of e, or something it started, is neither stopped
-// nor ended. What is in a process group of its own gets no Ctrl-Z. Once the
-// command itself has ended the turn is over, whatever it left behind.
+// nor ended. What is in a process group of its own gets no Ctrl-Z. A session of
+// its own is a helper's, which waits there for work (a guard of ours, a build
+// daemon), and does not count. Once the command itself has ended the turn is
+// over, whatever it left behind.
 func (e Entry) works() bool {
 	switch state(e.CommandPID) {
 	case "Z", "":
@@ -372,7 +376,14 @@ func (e Entry) works() bool {
 	for _, pid := range marked(e.mark()) {
 		found[pid] = true
 	}
-	return slices.ContainsFunc(below(e.CommandPID, found), func(p process) bool { return !p.stopped })
+	session, _ := unix.Getsid(e.CommandPID)
+	return slices.ContainsFunc(below(e.CommandPID, found), func(p process) bool {
+		if p.stopped {
+			return false
+		}
+		its, err := unix.Getsid(p.pid)
+		return err == nil && its == session
+	})
 }
 
 type process struct {

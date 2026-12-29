@@ -147,12 +147,13 @@ func (k known) learn(e Entry, took Load, m Machine, clean, crowded bool) {
 	}
 	whole, long := clean && !crowded, took.Seconds > brief
 	// An assumed number is one until a long run has shown it: what that took
-	// counts as it is, unless the run may have been cut short below it.
+	// counts as it is, unless the run may have been cut short below it. Memory
+	// above the number was really taken, however brief the run.
 	l.Assumed, l.MemAssumed = l.Assumed || !e.Measured, l.MemAssumed || !e.Measured
 	if l.Assumed && long && (whole || took.Cores >= l.Cores) {
 		l.Cores, l.Assumed = took.Cores, false
 	}
-	if l.MemAssumed && long && (clean || took.MemMB >= l.MemMB) { // on a full machine too
+	if l.MemAssumed && (long && clean || took.MemMB >= l.MemMB) { // on a full machine too
 		l.MemMB, l.MemAssumed = took.MemMB, false
 	}
 	l.Cores = towards(l.Cores, took.Cores, whole)

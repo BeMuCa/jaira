@@ -108,6 +108,38 @@ func TestQueueWaitsForThePartThatWorksOn(t *testing.T) {
 	}
 }
 
+// A helper that has a session of its own and waits there is no work.
+func TestQueueGoesPastAStoppedRunWithAHelper(t *testing.T) {
+	if _, err := exec.LookPath("setsid"); err != nil {
+		t.Skip("no setsid here")
+	}
+	r := newQueueRig(t)
+	first := r.run(0, "")
+	first.Args = []string{r.bin, "queue", "run", "--as", "suite", "bash", "-c", "setsid sleep 60 & while :; do sleep 0.2; done"}
+	start(t, first)
+	s := r.until(t, "it runs", func(s queueState) bool { return len(s.Running) == 1 && s.Running[0].CommandPID != 0 })
+	time.Sleep(500 * time.Millisecond) // until bash has started it
+	_ = first.Process.Signal(syscall.SIGSTOP)
+	_ = syscall.Kill(-s.Running[0].CommandPID, syscall.SIGSTOP)
+	after := r.run(1, "exit7")
+	start(t, after)
+	ended := make(chan struct{})
+	go func() { _ = after.Wait(); close(ended) }()
+	select {
+	case <-ended:
+		if code := after.ProcessState.ExitCode(); code != 7 {
+			t.Errorf("the next one ended with %d, want 7", code)
+		}
+	case <-time.After(20 * time.Second):
+		t.Error("the next one waits for a helper that sleeps")
+	}
+	_ = syscall.Kill(-s.Running[0].CommandPID, syscall.SIGCONT)
+	_ = first.Process.Signal(syscall.SIGCONT)
+	_ = first.Process.Signal(syscall.SIGTERM)
+	_ = first.Wait()
+	<-ended
+}
+
 // What systemd-run does when it works in the probe and then not is the queue's
 // failure and not the command's; the command's own 1 stays a 1. Whoever asked
 // for a limit hears it when there is none.

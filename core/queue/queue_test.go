@@ -401,6 +401,7 @@ func TestLearn(t *testing.T) {
 	}{
 		"memory on a full machine":     {[]Load{load(1, 3500, 150)}, true, true, 2, 2850, true, false},
 		"a failed one after a brief":   {[]Load{brief, load(1, 3500, 150)}, false, false, 2, 2850, true, false},
+		"more than assumed in a brief": {[]Load{load(1, 9000, 4)}, true, false, 2, 6975, true, false},
 		"cores of a failed one":        {[]Load{brief, load(7.5, 100, 150)}, false, false, 6.125, 900, false, true},
 		"only brief ones":              {[]Load{brief, brief}, true, false, 2, 900, true, true},
 		"a full machine after a brief": {[]Load{brief, load(1, 900, 150)}, true, true, 2, 900, true, false},
