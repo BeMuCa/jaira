@@ -1172,6 +1172,11 @@ changes for anybody.
   message until you write in the project again, and then gets a short summary of
   what happened to tell you. After 45 minutes without a word from you the frame
   offers it; it never sets it by itself.
+- `Away: accept for me` in the Overview, or `jaira mandate on`, lets the teamlead
+  accept, open and merge your own tickets while you are away. Only you can turn it
+  on, and it counts only when you said yourself that you are away: with the
+  button, `/cockpit away`, at a terminal, or as a message that says only "I'm off".
+  Each such ticket says so, and your return names them all.
 - `/cockpit ticket <id>` opens the same tab on a ticket: its reports and what its
   agents used (`~/.jaira/metrics.csv`, one row per session, in the columns of
   `scripts/lane-eval/metrics.sh`).
@@ -1287,6 +1292,7 @@ jaira move <id> --to ...   move lanes, applying the gates
 jaira next                 the next actionable ticket
 jaira resume               work left in progress, with everything recorded about it
 jaira away [phone]         say you are not at the computer, so nobody writes you reports
+jaira mandate [on|off]     let the teamlead accept and merge for you while you are away
 jaira back                 you are again: what happened meanwhile, once
 jaira journal              what happened in this project, and a summary of where it stands
 jaira fetch                fetch the tickets travelling on their own git refs

@@ -76,8 +76,9 @@ func TestATeamleadAnswersAQuestionFromAnotherComputer(t *testing.T) {
 		}
 	}
 	// Whatever they chose, their name too, is on quoted lines only.
+	// The key is jaira's, random hex, and may spell "ada" by chance.
 	for _, l := range strings.Split(out, "\n") {
-		if !strings.HasPrefix(l, "> ") && strings.Contains(l, "ada") {
+		if !strings.HasPrefix(l, "> ") && strings.Contains(strings.ReplaceAll(l, keys[0], ""), "ada") {
 			t.Errorf("outside the quote: %q", l)
 		}
 	}

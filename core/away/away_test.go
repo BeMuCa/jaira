@@ -21,7 +21,7 @@ func state(t *testing.T, home, project string) Stand {
 
 func set(t *testing.T, home, project string, s State, until time.Time) {
 	t.Helper()
-	if err := Set(home, project, s, until); err != nil {
+	if err := Set(home, project, s, until, false); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -274,7 +274,7 @@ func TestADamagedFileIsNamedAndLeftAlone(t *testing.T) {
 	if s, err := Of(home, "/a"); err == nil || s.State != Here {
 		t.Errorf("Of = %+v, %v", s, err)
 	}
-	if err := Set(home, "/a", Away, time.Time{}); err == nil {
+	if err := Set(home, "/a", Away, time.Time{}, false); err == nil {
 		t.Error("overwrote a file it could not read")
 	}
 }
@@ -287,7 +287,7 @@ func TestManyWritersLoseNothing(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			if err := Set(home, p, Away, time.Time{}); err != nil {
+			if err := Set(home, p, Away, time.Time{}, false); err != nil {
 				t.Error(err)
 			}
 		}()
@@ -297,5 +297,103 @@ func TestManyWritersLoseNothing(t *testing.T) {
 		if state(t, home, p).State != Away {
 			t.Errorf("%s was lost", p)
 		}
+	}
+}
+
+// The mandate counts only beside an 'away' the person set, in each of the four
+// combinations, and ends with the absence; the setting itself stays.
+func TestTheMandateActsOnlyWhileThePersonIsAwayByTheirOwnWord(t *testing.T) {
+	for _, tc := range []struct {
+		name               string
+		mandate            bool
+		state              State
+		isByPerson, isActs bool
+	}{
+		{"neither", false, Here, true, false},
+		{"away alone", false, Away, true, false},
+		{"the mandate alone", true, Here, true, false},
+		{"both", true, Away, true, true},
+		{"both, away set by an agent", true, Away, false, false},
+		{"on the phone", true, Phone, true, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			home := t.TempDir()
+			if err := SetMandate(home, "/a", tc.mandate); err != nil {
+				t.Fatal(err)
+			}
+			if err := Set(home, "/a", tc.state, time.Time{}, tc.isByPerson); err != nil {
+				t.Fatal(err)
+			}
+			if s := state(t, home, "/a"); s.IsActing() != tc.isActs || s.Mandate != tc.mandate {
+				t.Errorf("%+v acts=%v, want %v", s, s.IsActing(), tc.isActs)
+			}
+			if s := state(t, home, "/b"); s.Mandate || s.IsActing() {
+				t.Errorf("another project has it too: %+v", s)
+			}
+			if _, err := Back(home, "/a", true); err != nil {
+				t.Fatal(err)
+			}
+			if tc.state == Phone {
+				return
+			}
+			if s := state(t, home, "/a"); s.IsActing() || s.Mandate != tc.mandate {
+				t.Errorf("back again: %+v", s)
+			}
+		})
+	}
+}
+
+// An agent that passes the person's word on may say when it ends, and never makes
+// it last longer.
+func TestAnAgentNeverMakesAnAbsenceThePersons(t *testing.T) {
+	soon, later := time.Now().Add(time.Hour), time.Now().Add(2*time.Hour)
+	for _, tc := range []struct {
+		name         string
+		first, again time.Time
+		isPersons    bool
+	}{
+		{"the same", time.Time{}, time.Time{}, true},
+		{"shorter", time.Time{}, soon, true},
+		{"longer", soon, later, false},
+		{"without an end", soon, time.Time{}, false},
+	} {
+		for _, target := range []string{"/a", ""} {
+			t.Run(tc.name+" for "+target, func(t *testing.T) {
+				home := t.TempDir()
+				if err := Set(home, target, Away, tc.first, true); err != nil {
+					t.Fatal(err)
+				}
+				if err := Set(home, target, Away, tc.again, false); err != nil {
+					t.Fatal(err)
+				}
+				if s := state(t, home, "/a"); s.IsByPerson != tc.isPersons {
+					t.Errorf("%+v, want by person %v", s, tc.isPersons)
+				}
+			})
+		}
+	}
+	home := t.TempDir()
+	set(t, home, "/a", Away, time.Time{})
+	if s := state(t, home, "/a"); s.IsByPerson {
+		t.Errorf("an agent's is the person's: %+v", s)
+	}
+	if err := Set(home, "/a", Away, soon, true); err != nil {
+		t.Fatal(err)
+	}
+	if s := state(t, home, "/a"); !s.IsByPerson {
+		t.Errorf("the person's word after it is not: %+v", s)
+	}
+}
+
+func TestTheMandateEndsWithUntil(t *testing.T) {
+	home := t.TempDir()
+	if err := SetMandate(home, "/a", true); err != nil {
+		t.Fatal(err)
+	}
+	if err := Set(home, "/a", Away, time.Now().Add(-time.Minute), true); err != nil {
+		t.Fatal(err)
+	}
+	if s := state(t, home, "/a"); s.IsActing() {
+		t.Errorf("over, and it acts: %+v", s)
 	}
 }

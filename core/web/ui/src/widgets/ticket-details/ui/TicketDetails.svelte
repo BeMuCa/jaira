@@ -55,6 +55,9 @@
   {:else if ticket.assignee}
     <p class="text-muted-foreground">Assignee <span class="text-foreground">{ticket.assignee}</span></p>
   {/if}
+  {#if ticket.accepted_while_away}
+    <p class="mt-3"><strong class="text-look">Accepted by the teamlead, the person was away</strong> · {dateTime(ticket.accepted_while_away)}</p>
+  {/if}
   {#if ticket.short_path}
     <p class="mt-3"><strong class="text-look">{ticket.short_path}: not checked: {ticket.not_checked?.join(', ')}</strong> · {ticket.short_path_why}</p>
   {/if}

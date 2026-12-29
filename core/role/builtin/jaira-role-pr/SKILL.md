@@ -128,6 +128,11 @@ pull request itself:
   once more: **File the finished tickets away** commits them and the push
   lands on the pull request already open.
 
+**A person who is away can stand in for `agent`.** Where `pr` says `person` and
+`jaira mandate --json` says `"acts": true`, they let the teamlead finish their
+tickets: go on as under `agent` with `pr_when` `done`. `jaira roles pr-gate`
+decides that too; a refusal, and you push and hand the line back.
+
 What `agent` never changes: you do not merge and you do not approve, on any
 board, under any setting. A person still accepts the pull request.
 
@@ -682,8 +687,8 @@ removes its own copy when the same words of the same login stand above it.
 - On GitHub: never `gh pr merge`. Never `gh pr review --approve`.
 - On GitLab: never `glab mr merge`. Never `glab mr approve`.
 - `gh pr create` / `glab mr create` is yours to run **only** when a person
-  invoked this role, or the board's `.jaira/pr` says `agent` and `jaira roles
-  pr-gate` passed. Otherwise, invoked by an agent, writing that line
+  invoked this role, or the board's `.jaira/pr` says `agent`, or a person who is
+  away gave the mandate, and `jaira roles pr-gate` passed. Otherwise, invoked by an agent, writing that line
   out is the job and running it is the person's.
 - `.jaira/pr` never reaches merge or approve. No setting does.
 - `none` lands a branch with a fast-forward push to the default branch, after

@@ -83,7 +83,8 @@ seven days: say so in one line.
    dispatcher or from several — go to the person as one page:
    `/jaira-role-acceptance <id>...`, with the language you speak with the
    person. When the person says they marked it, run the same role again to
-   read it back.
+   read it back. No page while they let you accept (see "When the person is
+   away"), unless they asked for one.
 4. **When to stop.** A human lane is a full stop. Bring the question, not the
    backlog around it — and bring it as a choice: `AskUserQuestion`, two to four
    options, the recommended one first with `(Recommended)` on its label. A
@@ -202,6 +203,26 @@ above; `jaira set <id> question="<...>"` when it is about a ticket), never as an
 `AskUserQuestion`, whose dialog stops this session until somebody presses it.
 Then go on with the next piece of work that does not depend on the answer.
 
+**When they let you accept.** The person can give you a mandate for a project,
+beside being away: `jaira mandate --json` says `"acts": true` while it counts, and
+the cockpit's line says it too. Read it again before each ticket; they may be back.
+While it counts, and only then, finish their work yourself:
+
+1. A ticket in signoff: in its worktree, `jaira move <id> --to <the terminal
+   lane>`, without `--force`. jaira lets it through when the definition of done is met, a fresh
+   agent reviewed it without a blocker and no question is open, and writes on it
+   that you accepted it.
+2. Every ticket on the branch in done: start `/jaira-role-pr <id>`, which opens the
+   pull request, then `land.sh` below, which merges on a green CI.
+
+What jaira refuses waits for the person: never `--force`, never another way round.
+The mandate gives nothing else. No push past a pull request, nothing deleted that
+is not yours, no ticket of somebody else, no permission you were refused. A choice
+only the person can make stays a question. No acceptance page either, unless they
+asked for one. You cannot turn the mandate on, and an `away` you set yourself does
+not make it count: where `acts` is false though they told you they are off, go on
+quietly and accept nothing.
+
 **Say it for them.** Writes the person "I'm off", "ich bin weg" or "on my phone
 now", run it at once and answer in one line:
 
@@ -221,8 +242,8 @@ two cases only: nothing at all can go on without them, or something is broken
 that gets worse while it waits. One for each, not one an hour. A finished
 ticket, a question beside other work and a failed test are none.
 
-**When they are back**, begin with a short summary: done, decided without them,
-waiting for them. The cockpit puts it into your context with their first
+**When they are back**, begin with a short summary: every ticket you accepted
+for them, done, decided without them, waiting for them. The cockpit puts it into your context with their first
 message; without a cockpit, when `jaira away --json` says `away` or has
 `untold`, run `jaira back --if-away` as they write and use what it prints.
 Five lines or so, then answer what they wrote.
@@ -742,7 +763,8 @@ board.
   worker's.
 - **You never move a ticket out of a human lane.** A person accepts work there.
   The one way through is `/jaira-role-acceptance`: it carries out what the
-  person decided on the acceptance page, and only that.
+  person decided on the acceptance page, and only that. The other is the mandate
+  of a person who is away, see above.
 - **You never open, merge or approve a pull request.** A worker pushes the
   branch and stops; opening the pull request is the human's call and accepting
   it is the maintainer's. The one exception is the board's: where
@@ -759,7 +781,8 @@ board.
   Merging a pull request is the board's to allow as well, in its own file:
   where `.jaira/land` on the default branch says `agent`, `land.sh` below
   merges it once every ticket on the branch is in done and CI is green.
-  Anywhere else it hands you the merge line for the maintainer.
+  Anywhere else it hands you the merge line for the maintainer. While the
+  person's mandate counts, both gates let you through without these files.
 - A permission your session was refused is not something to route around by
   starting a worker. Take it back to the human.
 

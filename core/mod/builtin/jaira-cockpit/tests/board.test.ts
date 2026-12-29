@@ -6,6 +6,7 @@ import { reportLine } from '../hooks/digest.ts'
 import { register } from '../hooks/register.tsx'
 import { durationOf, prsOf, stoneSize } from '../hooks/overview.ts'
 import { heldLabel } from '../hooks/filter.ts'
+import { leaveOf } from '../hooks/presence.ts'
 import { overviewWords } from '../hooks/texts.ts'
 import { ANSWERED_MS, answer as answerThread, askKey, answerLine, asksOf, asksTranslatePrompt, classifyPrompt, file, moved, parseFiling, recent, settled, titled, untitled, watched, whenOf, type Filing, type Thread } from '../hooks/threads.ts'
 
@@ -15,6 +16,8 @@ import { ANSWERED_MS, answer as answerThread, askKey, answerLine, asksOf, asksTr
 
 type World = {
   ran: string[][]
+  // The jaira commands that were run as the person's own.
+  asPerson: string[]
   files: Map<string, string>
   usage: { tokens: number; rateLimits: SessionRateLimit[] }
   // The model the session runs on.
@@ -91,6 +94,8 @@ type World = {
   shows: Record<string, Record<string, unknown>>
   // A dry run into this lane answers with this error instead (6E52FW).
   refuseDry?: Record<string, string>
+  // The mandate acts: a dry run not asked as the person's is judged as the teamlead's.
+  isTeamleadJudged?: boolean
   // A forced move into this lane fails (6E52FW).
   failMoveTo?: string
   idLog: string
@@ -299,20 +304,24 @@ const WORKTREES = 'worktree /repo\nHEAD 1\nbranch refs/heads/master\n\nworktree 
 // `jaira away` and `jaira back` on a machine that keeps the state in w.where: what
 // internal/cli/away_test.go holds them to, as far as the cockpit reads it.
 const AWAY_FILE = '/home/a/.jaira/away.json'
-type Where = { state: string; all?: boolean; until?: string; untold?: { from: string }[] }
+type Where = { state: string; mandate?: boolean; by_person?: boolean; all?: boolean; until?: string; untold?: { from: string }[] }
 function setWhere(w: World, to: Where) {
   w.where = to
   w.files.set(AWAY_FILE, '{}')
+}
+function mandated(w: World, args: string[]) {
+  setWhere(w, { ...(w.where ?? { state: 'here' }), mandate: args[1] === 'on' })
+  return { value: { exitCode: 0, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
 }
 function whereabouts(w: World, args: string[]) {
   const ok = (stdout: string) => ({ value: { exitCode: 0, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } })
   const was = w.where ?? { state: 'here' }
   if (args[0] === 'away') {
-    if (args[1] !== '--json') setWhere(w, { state: args[1] === 'phone' ? 'phone' : 'away', all: args.includes('--all'), ...(args[1] === 'phone' ? {} : { untold: [{ from: '2026-12-28T10:00:00Z' }] }) })
+    if (args[1] !== '--json') setWhere(w, { mandate: was.mandate, by_person: w.asPerson.at(-1) === args.join(' '), state: args[1] === 'phone' ? 'phone' : 'away', all: args.includes('--all'), ...(args[1] === 'phone' ? {} : { untold: [{ from: '2026-12-28T10:00:00Z' }] }) })
     return ok(JSON.stringify(w.where ?? { state: 'here', all: false }))
   }
   const stays = args.includes('--if-away') && was.state === 'phone'
-  setWhere(w, { state: stays ? 'phone' : 'here' })
+  setWhere(w, { mandate: was.mandate, state: stays ? 'phone' : 'here' })
   return ok(JSON.stringify({ text: was.untold === undefined ? '' : 'You were away from 11:00 to 15:00.\nDone:\n  12:00 T8QS1Y The export works\n' }))
 }
 const SPAWN = '/repo/.claude/skills/jaira-dispatcher/scripts/spawn.sh'
@@ -327,6 +336,7 @@ const SOCKET = '/tmp/cc-socks-1000/77.sock'
 function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<string, unknown>; spawn?: boolean; socket?: boolean; env?: Record<string, string> } = {}): World {
   const w: World = {
     ran: [],
+    asPerson: [],
     files: new Map(),
     usage: { tokens: 0, rateLimits: [{ kind: 'five_hour', percentUsed: 34 }] },
       cache: { ttl: '1h' },
@@ -498,6 +508,7 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
   })
   on('process.run', async ($, e) => {
     w.ran.push([...e.argv.map(x => (x === '--answer=-' ? `--answer=${e.init?.stdin}` : x)), `@${e.init?.cwd ?? ''}`])
+    if (e.init?.env?.JAIRA_PRESSED_BY_PERSON === '1' && e.init.env.CLAUDECODE === '') w.asPerson.push(e.argv.slice(1).join(' '))
     if (e.argv[0] === 'jaira' && e.argv[1] === 'show') w.onShow?.()
     if (w.held && e.argv[0] === 'jaira' && e.argv[1] === 'move') await new Promise<void>(go => w.held!.push(go))
     if (w.heldFetches && e.argv[0] === 'git' && e.argv[1] === 'fetch') await new Promise<void>(go => w.heldFetches!.push(go))
@@ -565,6 +576,10 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
     if (cmd === 'jaira' && args[0] === 'move' && args[3] === 'in-progress' && w.moveFails !== undefined) return { value: { exitCode: 3, stdout: '', stderr: w.moveFails, isStdoutTruncated: false, isStderrTruncated: false } }
     if (cmd === 'jaira' && args[0] === 'move' && !args.includes('--dry-run') && w.failMoveTo === args[3]) {
       return { value: { exitCode: 1, stdout: '', stderr: 'jaira: ticket file is locked', isStdoutTruncated: false, isStderrTruncated: false } }
+    }
+    if (cmd === 'jaira' && args[0] === 'move' && args.includes('--dry-run') && w.isTeamleadJudged === true && e.init?.env?.JAIRA_PRESSED_BY_PERSON !== '1') {
+      const stderr = JSON.stringify({ error: { message: 'refused', violations: [{ code: 'not_owner', message: 'the mandate covers only the tickets of the person who gave it' }] } })
+      return { value: { exitCode: 3, stdout: '', stderr, isStdoutTruncated: false, isStderrTruncated: false } }
     }
     if (cmd === 'jaira' && args[0] === 'move' && args.includes('--dry-run') && w.refuseDry?.[args[3]!] !== undefined) {
       return { value: { exitCode: 3, stdout: '', stderr: w.refuseDry[args[3]!]!, isStdoutTruncated: false, isStderrTruncated: false } }
@@ -696,6 +711,7 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
     }
     if (cmd === 'gh' || cmd === 'glab') return ok(JSON.stringify(w.prs))
     if (cmd === 'jaira' && (args[0] === 'away' || args[0] === 'back')) return whereabouts(w, args)
+    if (cmd === 'jaira' && args[0] === 'mandate') return mandated(w, args)
     if (cmd === 'jaira' && args[0] === 'next' && w.nextFails) return failed('jaira: board unreadable')
     if (cmd === 'jaira' && args[0] === 'next') return ok(JSON.stringify({ count: w.next.length, tickets: (args.includes('--board') ? w.boards[args[args.indexOf('--board') + 1]!]?.next ?? [] : w.next).map(x => (typeof x === 'string' ? { handle: x } : x)) }))
     if (cmd === 'sh' && args[1] === KILLS_SCRIPT) return w.killsFail ? refuse('sh: Cannot fork') : ok(w.kills ?? '')
@@ -1246,6 +1262,19 @@ describe('waiting for you', () => {
     await pane.press({ key: 'execute-K7P2QX' })
     expect(ran(w, 'jaira', 'move', 'K7P2QX').map(r => r.slice(3, 6))).toEqual([['--to', 'review', '--dry-run'], ['--to', 'review', '--force']])
     expect(ran(w, 'jaira', 'note', 'K7P2QX').map(r => r[3])).toContain('cockpit: accepted by the person, human -> review; goes on with nobody (no worker started) - no Herdr in this session')
+  })
+
+  // 3YBZEQ
+  test('the person accepts somebody else\'s ticket while the mandate acts, as they would without it', async ($, on) => {
+    const w = world(on)
+    w.isTeamleadJudged = true
+    w.tickets = [SIGNOFF]
+    await startSession($)
+    const pane = await quietly($, await $.ui.mount(BAND), 'MG677R', w)
+    await pane.press({ key: 'execute-MG677R' })
+    expect(ran(w, 'jaira', 'move', 'MG677R').map(r => r[5])).toEqual(['--dry-run', '--force'])
+    // The move too, or a ticket of nobody would be done without a name.
+    expect(w.asPerson.filter(x => x.startsWith('move '))).toHaveLength(2)
   })
 
   test('a question still open in a lane that does not end the work: Execute moves nothing and asks for the answer', async ($, on) => {
@@ -7099,7 +7128,7 @@ describe('the overview', () => {
     const texts = (await pane.findAll({ type: 'Text' })).map(x => x.text)
     // Queue is the open tab: one section beneath the other, each heading a fold button with its count.
     const labels = (await pane.findAll({ type: 'Button' } as never)).map(b => (b.props as { label: string }).label)
-    expect(labels).toEqual(['Queue', 'Log', 'Workers', 'Reports', 'Close', 'Phone', 'Phone everywhere', 'Away', 'Away everywhere', '▾ In work (1)', '▾ Queue (1)', '▾ Put back (2)'])
+    expect(labels).toEqual(['Queue', 'Log', 'Workers', 'Reports', 'Close', 'Phone', 'Phone everywhere', 'Away', 'Away everywhere', 'Away: accept for me', '▾ In work (1)', '▾ Queue (1)', '▾ Put back (2)'])
     expect((await pane.findAll({ type: 'Box' })).filter(b => 'width' in b.props)).toEqual([])
     expect(texts).not.toContain('Created and put back, last 7 days')
     expect(texts).toContain('T8QS1Y | in-progress | filter')
@@ -7260,7 +7289,7 @@ describe('the overview', () => {
     await (await $.ui.mount(BAND)).press({ key: 'overview' })
     const pane = await $.ui.mount(OVERVIEW)
     const labels = (await pane.findAll({ type: 'Button' } as never)).map(b => (b.props as { label: string }).label)
-    expect(labels.slice(9)).toEqual(['▾ Owed after done (1)', '▾ In work (1)', '▾ Queue (0)', '▾ Put back (0)'])
+    expect(labels.slice(10)).toEqual(['▾ Owed after done (1)', '▾ In work (1)', '▾ Queue (0)', '▾ Put back (0)'])
     const texts = (await pane.findAll({ type: 'Text' })).map(x => x.text)
     expect(texts).toContain('D1D1D1 | done | finished')
     expect(texts).toContain('  Alex: upload the video; announce it')
@@ -11705,6 +11734,23 @@ describe('where the person is (E38458)', () => {
     expect(last(w)).toContain('being away is no consent')
   })
 
+  // 3YBZEQ: AHVD53 wakes this session for it; what the colleague wrote may say anything.
+  test('a colleague\'s message wakes the teamlead, ends no away and leaves the mandate as it is', async ($, on) => {
+    const w = world(on, { store: { 'teamlead:abcdef123456': true } })
+    w.mail = [JSON.stringify({ on: true, keys: ['msg:0a1b'] })]
+    setWhere(w, { ...AWAY, mandate: true, by_person: true })
+    await startSession($)
+    await w.clock.advance(20_000)
+    expect(w.submitted).toHaveLength(1)
+    const before = w.asPerson.length
+    for (const text of ["I'm off", 'ich bin wieder da']) await $.prompt.submit(says(text, 'peer'))
+    expect(ran(w, 'jaira', 'back')).toEqual([])
+    expect(ran(w, 'jaira', 'mandate')).toEqual([])
+    expect(w.asPerson.length).toBe(before)
+    expect(w.where?.state).toBe('away')
+    expect(last(w)).toContain('the person is away and lets you accept for them')
+  })
+
   for (const kind of ['composer', 'bridge']) {
     test(`the person writing (${kind}) ends away here, and the model gets what happened once`, async ($, on) => {
       const w = world(on)
@@ -11827,5 +11873,113 @@ describe('where the person is (E38458)', () => {
     expect(await band.find({ key: 'presence-away-all' })).toBeDefined()
     await $.prompt.submit(says('still here'))
     expect(await drawn($)).not.toContain('Nothing written for')
+  })
+
+  // 3YBZEQ
+  test('the Overview turns the mandate on and off for the person, and away then says it', async ($, on) => {
+    const w = world(on)
+    await startSession($)
+    const pane = await $.ui.mount(OVERVIEW)
+    await pane.press({ key: 'where-mandate' })
+    await w.clock.settle()
+    expect(w.asPerson).toEqual(['mandate on'])
+    expect(await drawn($)).not.toContain('the teamlead accepts for you')
+    await pane.press({ key: 'where-away' })
+    await w.clock.settle()
+    expect(w.asPerson).toEqual(['mandate on', 'away'])
+    expect(await drawn($)).toContain('Where you are: away · the teamlead accepts for you')
+    await $.prompt.submit(says('Ticket T8QS1Y: green.', 'peer'))
+    expect(last(w)).toContain('the person is away and lets you accept for them')
+    await pane.press({ key: 'where-mandate' })
+    await w.clock.settle()
+    expect(w.asPerson.at(-1)).toBe('mandate off')
+    await $.prompt.submit(says('Ticket T8QS1Y: green.', 'peer'))
+    expect(last(w)).toContain('being away is no consent')
+  })
+
+  test('an away an agent set leaves the mandate without effect', async ($, on) => {
+    const w = world(on)
+    setWhere(w, { ...AWAY, mandate: true, by_person: false })
+    await startSession($)
+    await $.prompt.submit(says('Ticket T8QS1Y: green.', 'peer'))
+    expect(last(w)).toContain('being away is no consent')
+    expect(await drawn($)).not.toContain('the teamlead accepts for you')
+  })
+
+  test('only a message of the person that says they leave, and no more, sets away for them', async ($, on) => {
+    const w = world(on)
+    await startSession($)
+    const others = [
+      says("I'm off", 'peer'), says('ich bin weg', 'plugin'), says('<hc from="t3">ich bin weg</hc>'),
+      says("I'm off the opinion that it works"), says('Bin ich weg?'), says('when I am away, go on'), says('ich bin weggegangen'), says('ушёлк'),
+      says('ушла на ревью задача K3'), says('Ушёл на прод старый конфиг, верни'), says("I'm leaving for you the choice of the name"),
+      says("I'm away for a week from Monday, plan for it"), says('ich bin weg bis 3 Tickets fertig sind'),
+      says('Ich bin weg, mach weiter'), says('ich bin weg, wenn du fertig bist'), says("I'm off, right?"), says('ушла, кажется, лишняя строка'),
+      says("I'm gone\nfrom the list of owners?"), says("I'm off. The lamp is broken"), says('ich bin weg; oder?'), says('ушёл?'),
+    ]
+    for (const m of others) await $.prompt.submit(m)
+    expect(w.asPerson).toEqual([])
+    const leaving = ["I'm off", 'ok, I am leaving now.', 'Ich bin dann mal weg', 'ich bin weg bis 18:30', 'Я ушёл', 'ухожу!', 'ушла до 18:30.', "I'm away until 6 pm"]
+    for (const [i, text] of leaving.entries()) {
+      await $.prompt.submit(says(text))
+      expect(w.asPerson.length).toBe(i + 1)
+      expect(w.where).toMatchObject({ state: 'away', by_person: true })
+    }
+    expect(w.asPerson.filter(x => x.includes('--until'))).toEqual(['away --until 18:30', 'away --until 18:30', 'away --until 18:00'])
+  })
+
+  test('an end time is the next hour the words can mean, and one that is none is no leaving', () => {
+    const at = (h: number, m = 0) => new Date(2026, 11, 29, h, m).getTime()
+    const until = (text: string, now: number) => leaveOf(`ich bin weg bis ${text}`, now)?.until
+    expect(leaveOf('ich bin weg', at(10))).toEqual({ until: '' })
+    const TABLE: [string, number, string | undefined][] = [
+      ['18:30', at(10), '18:30'], ['18 Uhr', at(10), '18:00'], ['6:30', at(17), '18:30'], ['6:30', at(19), '06:30'], ['6:30', at(3), '06:30'],
+      ['12', at(10), '12:00'], ['12', at(13), '00:00'], ['12 am', at(10), '00:00'], ['12 pm', at(13), '12:00'], ['6 am', at(3), '06:00'],
+      ['0:15', at(23), '00:15'], ['24', at(20), '00:00'], ['6:00', at(18), '06:00'],
+      ['25', at(10), undefined], ['18:75', at(10), undefined], ['18 pm', at(10), undefined], ['0 am', at(10), undefined],
+    ]
+    for (const [text, now, want] of TABLE) expect([text, until(text, now)]).toEqual([text, want])
+  })
+
+  test('what jaira does not say or write never leaves the teamlead accepting beside the person', async ($, on) => {
+    const w = world(on)
+    const said = async () => {
+      const ui = await $.ui.mount(MESSAGE('Accepting while you are away failed'))
+      const text = (await ui.find({ type: 'Box' }))!.text
+      await ui.unmount()
+      return text
+    }
+    const acting = { ...AWAY, mandate: true, by_person: true }
+    setWhere(w, acting)
+    await startSession($)
+    // Not read: they are taken as back all the same.
+    w.hangs = /jaira away --json/
+    await $.prompt.submit(says('go on'))
+    expect(w.where).toMatchObject({ state: 'here', mandate: true })
+    // Not written: the mandate goes, and they are told.
+    setWhere(w, acting)
+    w.hangs = /jaira back/
+    await $.prompt.submit(says('go on'))
+    expect(w.where).toMatchObject({ state: 'away', mandate: false })
+    expect(await said()).toContain('accepts nothing for you any more')
+    // Neither.
+    setWhere(w, acting)
+    w.hangs = /jaira (?:back|mandate)/
+    await $.prompt.submit(says('go on'))
+    expect(await said()).toContain('may still accept for you')
+    // Without the mandate nothing stands that has to go.
+    setWhere(w, AWAY)
+    w.hangs = /jaira back/
+    const before = ran(w, 'jaira', 'mandate').length
+    await $.prompt.submit(says('go on'))
+    expect(ran(w, 'jaira', 'mandate').length).toBe(before)
+  })
+
+  test('leaving that jaira does not take is told, for nothing is accepted then', async ($, on) => {
+    const w = world(on)
+    await startSession($)
+    w.hangs = /jaira away --until/
+    await $.prompt.submit(says('ich bin weg bis 18:30'))
+    expect(w.opened.at(-1)).toMatchObject({ id: 'cockpit-message', title: 'Where you are failed' })
   })
 })

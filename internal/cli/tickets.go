@@ -445,7 +445,7 @@ func managedField(k string) bool {
 		ticket.FieldCreator, ticket.FieldClaimedBy, ticket.FieldClaimedAt,
 		// An approval preset by a template would let every new ticket
 		// through a requires-approval gate no person opened.
-		ticket.FieldApproved:
+		ticket.FieldApproved, ticket.FieldAcceptedAway:
 		return true
 	}
 	return false
@@ -853,6 +853,9 @@ func printDetail(w io.Writer, t *ticket.Ticket, env gate.Env, notesLast int, kid
 	row("blockers", t.BlockerRule)
 	if t.StopAfterFix {
 		row("after fix", "tests only, no new bug hunt")
+	}
+	if !t.AcceptedAway.IsZero() {
+		row("accepted", ticket.AcceptedAwayText+", "+t.AcceptedAway.Local().Format("2006-01-02 15:04"))
 	}
 	if t.Bugfix() {
 		row("short path", t.ShortPath+": "+t.ShortPathWhy)
@@ -1647,6 +1650,8 @@ func ticketJSONAs(t *ticket.Ticket, lanes *lane.Set, name func(string) string) m
 		// is acceptable, and what nobody checks on it.
 		"short_path":     shortPathJSON(t),
 		"short_path_why": t.ShortPathWhy,
+		// When the teamlead accepted it for a person who was away, else null.
+		"accepted_while_away": nonZero(t.AcceptedAway),
 		// The test that fails without the change, which the short path owes.
 		"red_test":    t.RedTest,
 		"not_checked": lanes.NotChecked(t),

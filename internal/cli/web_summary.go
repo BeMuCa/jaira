@@ -126,7 +126,7 @@ func eventsOf(all []journal.Entry, kinds map[string]string) (events []web.Summar
 				if at, ok := last[id]; !ok || !e.At.Before(all[at].At) {
 					last[id] = i
 				}
-			case journal.Done, journal.Merged:
+			case journal.Done, journal.Merged, journal.Accepted:
 				isTold[id] = true
 			}
 		}

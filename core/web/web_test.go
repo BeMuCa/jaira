@@ -74,7 +74,10 @@ func (f *fakeSource) CreateTicket(n NewTicket) (Created, error) {
 	f.assigned = append(f.assigned, fmt.Sprintf("ticket:%+v", n))
 	return Created{ID: "N", Handle: "N", Sending: Sending{Local: true}}, f.err
 }
-func (f *fakeSource) SetAssignee(id, assignee, was string) (Sending, error) {
+func (f *fakeSource) SetAssignee(id, assignee, was string, isByPerson bool) (Sending, error) {
+	if isByPerson {
+		id += " signed"
+	}
 	f.assigned = append(f.assigned, was+">"+assignee+"@"+id)
 	return Sending{Local: true}, f.err
 }

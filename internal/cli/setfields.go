@@ -139,6 +139,10 @@ func fieldChange(s *ticket.Store, who *people.List, assignments []string, append
 				return fail(ExitUsage, "approved_by_move",
 					"approved is written when a person moves the ticket out of a requires-human-exit lane; it cannot be set")
 			}
+			if k == ticket.FieldAcceptedAway {
+				return fail(ExitUsage, "accepted_by_move",
+					"%s is written when the teamlead accepts a ticket under the person's mandate; it cannot be set", k)
+			}
 			if listFields[k] {
 				var items []string
 				for _, p := range strings.Split(v, ",") {

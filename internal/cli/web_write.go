@@ -130,13 +130,14 @@ func forPage(err error) string { return strings.TrimPrefix(err.Error(), "gitref:
 // SetAssignee makes the change 'jaira set <id> assignee=<name>' makes. For a
 // ticket with no file here it goes straight to the remote, so the page can answer
 // with what the remote said instead of a write that waits.
-func (w *webSource) SetAssignee(id, assignee, was string) (web.Sending, error) {
+func (w *webSource) SetAssignee(id, assignee, was string, isByPerson bool) (web.Sending, error) {
 	w.mu.Lock()
 	w.actAsNow()
 	who := coreidentity.People(w.s.Root)
 	var lanes *lane.Set
 	var landed string
 	set := fieldChange(w.s, who, []string{ticket.FieldAssignee + "=" + assignee}, false, &landed)
+	mayTake := keepsOwner(w.s, func() bool { return isByPerson })
 	// Every check is in here, because the ticket this runs on is the one that
 	// is written: what the page loaded may be from before the last fetch.
 	change := func(t *ticket.Ticket) (err error) {
@@ -148,6 +149,9 @@ func (w *webSource) SetAssignee(id, assignee, was string) (web.Sending, error) {
 		}
 		if now := who.Canonical(t.Assignee); !strings.EqualFold(now, who.Canonical(was)) {
 			return fmt.Errorf("%s belongs to %s since you opened it; open it again: %w", ticket.Handle(t.ID), cmp.Or(now, "nobody"), web.ErrConflict)
+		}
+		if err := mayTake(t.Assignee, who.Canonical(assignee)); err != nil {
+			return err
 		}
 		return set(t)
 	}

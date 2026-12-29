@@ -2509,6 +2509,9 @@ func (y *Syncer) Pull(id string, steal bool) (*Pulled, error) {
 		}
 		return out, fmt.Errorf("%w: %s has it", ErrTaken, holder)
 	}
+	if err := y.Store.MayReassign(holder, y.Actor); err != nil {
+		return nil, err
+	}
 	stolenFrom := ""
 	if h := strings.TrimSpace(holder); h != "" && !y.isMe(h) {
 		// Taken with --steal. Recorded on the ticket itself, because the ref is
@@ -2695,6 +2698,9 @@ func (y *Syncer) Release(id string, force bool) (*Released, error) {
 			out.NotYours = w
 		}
 		return out, fmt.Errorf("%w: %s has it", ErrTaken, holder)
+	}
+	if err := y.Store.MayReassign(holder, ""); err != nil {
+		return nil, err
 	}
 	if err := d.SetScalar(ticket.FieldAssignee, ""); err != nil {
 		return nil, err

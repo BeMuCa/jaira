@@ -31,6 +31,8 @@ export interface Ticket {
   // The short path it is on, "bugfix", and what nobody checks on it.
   short_path?: string;
   not_checked?: string[];
+  // When the teamlead accepted it for a person who was away.
+  accepted_while_away?: string;
 }
 
 // Every open ticket; problems names the files that could not be read.
@@ -76,6 +78,7 @@ export interface TicketDetail {
   short_path?: string;
   short_path_why?: string;
   not_checked?: string[];
+  accepted_while_away?: string;
   dod: Check[];
   notes: Note[];
   rejected?: Rejection;

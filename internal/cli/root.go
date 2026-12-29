@@ -267,7 +267,7 @@ Exit codes:
 		newResumeCmd(),
 		newJournalCmd(),
 		newAwayCmd(),
-		newBackCmd(),
+		newBackCmd(), newMandateCmd(),
 		newMoveCmd(),
 		newNextCmd(),
 		newLanesCmd(),
@@ -334,6 +334,7 @@ func openStoreAsIs() (*ticket.Store, error) {
 		return nil, err
 	}
 	me := setActor(s)
+	s.Reassign = keepsOwner(s, byPerson)
 	// Every write through this store is also queued for the ticket's own ref,
 	// so a ticket reaches whoever it was assigned to without a shared branch.
 	attachRefs(s, me)

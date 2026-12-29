@@ -15,6 +15,7 @@ import (
 
 	"github.com/BeMuCa/jaira/core/gate"
 	"github.com/BeMuCa/jaira/core/gitrepo"
+	coreidentity "github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/move"
 	"github.com/BeMuCa/jaira/core/role"
@@ -161,6 +162,7 @@ one the real move would have returned.`,
 			// Apply the outcome and question fields first: a gate may require
 			// them, and requiring two commands to satisfy one move would be a
 			// poor contract for an agent.
+			byMandate := func() bool { return !force && actsForPerson(s) }
 			staged := func(t *ticket.Ticket) error {
 				set := func(field, val string) error {
 					if val == "" {
@@ -190,7 +192,10 @@ one the real move would have returned.`,
 				// assignee empty, and pulling the ticket into work is the act
 				// that makes it yours. Staged before the gate so the promotion
 				// gate's assignee requirement is satisfied by the pull itself.
-				if strings.TrimSpace(t.Assignee) == "" {
+				// No move of an agent claims one that waits for acceptance, whatever
+				// lane it names and even when it is refused: the mandate covers the
+				// person's own tickets, and only they can say that it is theirs.
+				if strings.TrimSpace(t.Assignee) == "" && (byPerson() || !gate.AwaitsAcceptance(env.Lanes, t.Status)) {
 					if err := t.Doc().SetScalar(ticket.FieldAssignee, identity()); err != nil {
 						return err
 					}
@@ -236,7 +241,8 @@ one the real move would have returned.`,
 					Landed: landed,
 					To:     to, Question: question, Reason: reason,
 					Actor: identity(), ActorAliases: identityAliases(),
-					ByPerson: atATerminal(),
+					ByPerson:  atATerminal(),
+					ByMandate: byMandate(), OwnNames: coreidentity.Own(g.dir),
 				}
 				return reportDryRun(cmd, env, t, to, gate.CheckAdvance(env, t, req), force)
 			}
@@ -260,7 +266,13 @@ one the real move would have returned.`,
 				Reload: func() (gate.Env, error) {
 					return envFor(s, t)
 				},
-				ByPerson:    atATerminal(),
+				ByPerson:  atATerminal(),
+				ByMandate: byMandate, OwnNames: coreidentity.Own(g.dir),
+				ForPerson: func(t *ticket.Ticket) {
+					if err := journalAccepted(s, t); err != nil {
+						fmt.Fprintf(cmd.ErrOrStderr(), "warning: the summary for the person will miss %s, for the journal could not be written: %v\n", ticket.Handle(t.ID), err)
+					}
+				},
 				ClaimOnPull: false,
 				Folder:      logbookFolder(),
 				Prepare: func(tk *ticket.Ticket) error {
@@ -338,6 +350,9 @@ one the real move would have returned.`,
 				fmt.Fprintf(cmd.OutOrStdout(), "Overrode %d gate refusal(s):\n%s\n", len(res.Overrode), bullets(res.Overrode))
 			}
 			fmt.Fprintf(cmd.OutOrStdout(), "%s → %s\n", ticket.Handle(t.ID), to)
+			if res.ForPerson {
+				fmt.Fprintln(cmd.OutOrStdout(), "Accepted for the person, who is away; the ticket says so.")
+			}
 			for _, tr := range res.Trimmed {
 				if res.Filed {
 					fmt.Fprintf(cmd.OutOrStdout(), "%s filed to the logbook — restore it with 'jaira restore %s'.\n",

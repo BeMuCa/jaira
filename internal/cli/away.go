@@ -46,7 +46,10 @@ It ends with 'jaira back', at --until, or when you write in a session of that
 project where the cockpit runs - in that project alone, also after --all. Writing
 does not end 'phone'. jaira never sets it by itself.
 
-Being away is no consent: what needs your yes waits for it.
+Being away is no consent: what needs your yes waits for it. Only 'jaira mandate on'
+lets the teamlead accept and merge meanwhile, and only while you set 'away'
+yourself: in a terminal, in the cockpit or on an unlocked device. One an agent
+set only keeps it quiet ("by_person": false under --json).
 
 The state is yours, for this computer: it lies in ~/.jaira/away.json, in no
 repository and on no ref. All worktrees of a repository are one project.
@@ -76,7 +79,7 @@ repository and on no ref. All worktrees of a repository are one project.
 				if isAll {
 					target = ""
 				}
-				if err := away.Set(settings.Home(), target, state, end); err != nil {
+				if err := away.Set(settings.Home(), target, state, end, byPerson()); err != nil {
 					return err
 				}
 			}
@@ -88,6 +91,9 @@ repository and on no ref. All worktrees of a repository are one project.
 				return emit(cmd.OutOrStdout(), awayJSON{Project: root, Stand: s})
 			}
 			fmt.Fprintln(cmd.OutOrStdout(), standLine(s, web.ProjectNames([]string{root})[0]))
+			if s.Mandate {
+				fmt.Fprintln(cmd.OutOrStdout(), mandateLine(s))
+			}
 			return nil
 		},
 	}
@@ -120,7 +126,7 @@ when the person writes again; where nobody was away it changes and prints nothin
 				return fail(ExitUsage, "usage", "back: --if-away is about this project only; leave out --all")
 			}
 			if isAll {
-				if err := away.Set(settings.Home(), "", away.Here, time.Time{}); err != nil {
+				if err := away.Set(settings.Home(), "", away.Here, time.Time{}, false); err != nil {
 					return err
 				}
 			}
@@ -129,7 +135,7 @@ when the person writes again; where nobody was away it changes and prints nothin
 			if err != nil {
 				return err
 			}
-			out := returned{Project: root, Away: append([]away.Absence{}, was...), Done: []string{}, Decided: []string{}, Stuck: []string{}, Waiting: []string{}, Problems: []string{}}
+			out := returned{Project: root, Away: append([]away.Absence{}, was...), Accepted: []string{}, Done: []string{}, Decided: []string{}, Stuck: []string{}, Waiting: []string{}, Problems: []string{}}
 			if len(was) > 0 {
 				out.read()
 				out.Text = out.text(time.Now())
@@ -189,11 +195,13 @@ func standLine(s away.Stand, name string) string {
 type returned struct {
 	Project string `json:"project"`
 	// Away are the absences this tells about, oldest first.
-	Away    []away.Absence `json:"away"`
-	Done    []string       `json:"done"`
-	Decided []string       `json:"decided"`
-	Stuck   []string       `json:"stuck"`
-	Waiting []string       `json:"waiting"`
+	Away []away.Absence `json:"away"`
+	// Accepted are the tickets the teamlead accepted for the person, all of them.
+	Accepted []string `json:"accepted"`
+	Done     []string `json:"done"`
+	Decided  []string `json:"decided"`
+	Stuck    []string `json:"stuck"`
+	Waiting  []string `json:"waiting"`
 	// Problems are what could not be read, a line each.
 	Problems []string `json:"problems"`
 	Text     string   `json:"text"`
@@ -221,13 +229,21 @@ func (r *returned) read() {
 	if j != nil {
 		all, err := j.Since(r.Away[0].From)
 		missing(err)
+		inAbsence := func(at time.Time) bool {
+			return slices.ContainsFunc(r.Away, func(a away.Absence) bool { return !at.Before(a.From) && !at.After(a.To) })
+		}
+		for _, e := range all { // off the whole journal: eventsOf is cut
+			if e.Kind == journal.Accepted && inAbsence(e.At) {
+				r.Accepted = append(r.Accepted, eventLine(e, time.Now()))
+			}
+		}
 		kinds, _ := src.laneKinds()
 		events, _ := eventsOf(all, kinds)
 		slices.Reverse(events) // oldest first, as it happened
 		now := time.Now()
 		for _, e := range events {
 			// What came between or after them was done or decided with the person there.
-			if !slices.ContainsFunc(r.Away, func(a away.Absence) bool { return !e.At.Before(a.From) && !e.At.After(a.To) }) {
+			if e.Kind == journal.Accepted || !inAbsence(e.At) {
 				continue
 			}
 			line := eventLine(e.Entry, now)
@@ -293,6 +309,9 @@ func (r *returned) text(now time.Time) string {
 		if more > 0 {
 			fmt.Fprintf(&b, "  and %d more\n", more)
 		}
+	}
+	if len(r.Accepted) > 0 {
+		printSection(&b, "Accepted for you by the teamlead", r.Accepted)
 	}
 	section("Done", r.Done, true)
 	section("Decided without you", r.Decided, true)
