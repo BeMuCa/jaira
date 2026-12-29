@@ -1464,8 +1464,9 @@ async function accepting($: EngineInterface, w: Waiting, to: string, share: numb
   // are tried from where the ticket is first, so an open definition-of-done
   // item opens no pull request either. The approvals the chain itself writes
   // are not there yet, so that refusal is left to the step that writes them.
+  // Asked as the person's: under the mandate it would be judged as the teamlead's.
   const refusalTo = async (lane: string, also: readonly string[] = []) => {
-    const dry = await run($, ['jaira', 'move', w.id, '--to', lane, '--dry-run', '--json'], dir, 30_000)
+    const dry = await run($, ['jaira', 'move', w.id, '--to', lane, '--dry-run', '--json'], dir, 30_000, BY_PERSON)
     return dry === undefined ? t.gatesUnread : dry.exitCode === 0 ? undefined : otherRefusal(dry.stderr || dry.stdout, also)
   }
   const chained = (w.acceptVia ?? []).length > 0

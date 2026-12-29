@@ -430,6 +430,26 @@ func TestNoAgentTakesATicketOffSomebodyUnderTheMandate(t *testing.T) {
 	leaves(t, grace, true, false, true)
 	callAs(t, "an agent")
 	refused("only on its ref")
+	// The page asks per request, not who started its server.
+	page := func(what string) {
+		t.Helper()
+		for _, who := range []string{"an agent", "a terminal"} {
+			callAs(t, who)
+			src, h1 := pageOn(t, grace)
+			full := jsonCLI(t, grace, "show", h)["id"].(string)
+			if w := webDo(t, h1, "PATCH", "/api/tickets/"+full, `{"assignee":"grace","was":"ada"}`); w.Code != 409 || !strings.Contains(w.Body.String(), "belongs to ada") {
+				t.Errorf("%s, server of %s, unsigned: %d %s", what, who, w.Code, w.Body)
+			}
+			if _, err := src.SetAssignee(full, "grace", "ada", true); err != nil {
+				t.Errorf("%s, server of %s, signed: %v", what, who, err)
+			}
+			if _, err := src.SetAssignee(full, "ada", "grace", false); err != nil {
+				t.Errorf("%s: one's own given away: %v", what, err)
+			}
+		}
+		callAs(t, "an agent")
+	}
+	page("only on its ref")
 	callAs(t, "a terminal")
 	leaves(t, grace, false, false, true)
 	send("pull", h, "--steal")
@@ -438,6 +458,25 @@ func TestNoAgentTakesATicketOffSomebodyUnderTheMandate(t *testing.T) {
 	callAs(t, "an agent")
 	ways = slices.DeleteFunc(ways, func(w []string) bool { return w[0] == "pull" }) // takes nothing where the file is
 	refused("a file here")
+	page("a file here")
+
+	// Refused before anything is written: no branch pushed, no ticket given away.
+	send("create", "of nobody")
+	free := handleFromList(t, grace, "of nobody")
+	send("milestone", "create", "m2", free, h)
+	if _, err := runAndSend(t, grace, "milestone", "assign", "m2", "grace"); exitCode(err) != ExitValidation {
+		t.Errorf("m2: %v", err)
+	}
+	if got := jsonCLI(t, grace, "show", free)["assignee"]; got != nil && got != "" {
+		t.Errorf("refused, and %s is %v's", free, got)
+	}
+	gitRun(t, grace, "checkout", "-q", "-b", "feat/refused")
+	if _, err := runAndSend(t, grace, "handover", h, "grace"); exitCode(err) != ExitValidation {
+		t.Errorf("handover: %v", err)
+	}
+	if got := gitOut(t, grace, "ls-remote", "origin", "refs/heads/feat/refused"); got != "" {
+		t.Errorf("refused, and the branch is pushed: %s", got)
+	}
 
 	// To a third one it may go, and the person themselves takes what they want.
 	send("set", h, "assignee=carol")

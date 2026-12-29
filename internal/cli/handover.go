@@ -47,10 +47,14 @@ branch a person can take over.`,
 			id := resolveID(s, args[0])
 			// Before the commit and the push below: neither is of any use on a
 			// ticket that then takes no write.
-			if _, err := s.Writable(id); err != nil {
+			held, err := s.Writable(id)
+			if err != nil {
 				return err
 			}
 			who := peopleList().Canonical(args[1])
+			if err := s.MayReassign(held.Assignee, who); err != nil {
+				return err
+			}
 			repo := gitrepo.Repo{Dir: s.Root}
 			branch := repo.Branch()
 			if branch == "" {

@@ -107,9 +107,10 @@ func actsForPerson(s *ticket.Store) bool {
 
 // keepsOwner refuses an agent, while the mandate is on, to take a ticket off somebody
 // else, onto the person or onto nobody: the mandate would then accept it for them.
-func keepsOwner(s *ticket.Store) func(before, after string) error {
+// isPerson says whether the write is the person's own.
+func keepsOwner(s *ticket.Store, isPerson func() bool) func(before, after string) error {
 	return func(before, after string) error {
-		if strings.TrimSpace(before) == "" || byPerson() {
+		if strings.TrimSpace(before) == "" || isPerson() {
 			return nil
 		}
 		own := coreidentity.Own(s.Root)
@@ -124,7 +125,7 @@ func keepsOwner(s *ticket.Store) func(before, after string) error {
 			return nil // unreadable is no mandate either
 		}
 		return fail(ExitValidation, "not_owner",
-			"the ticket belongs to %s, and while 'jaira mandate' is on no agent takes a ticket off somebody else: the person does it at a terminal, or turns the mandate off first; if %s is a name of theirs too, they add it as a line to ~/.jaira/identity",
+			"the ticket belongs to %s, and while 'jaira mandate' is on no agent takes a ticket off somebody else: the person does it at a terminal or on the page of an unlocked device, or turns the mandate off first; if %s is a name of theirs too, they add it as a line to ~/.jaira/identity",
 			shownName(before), strings.TrimSpace(before))
 	}
 }

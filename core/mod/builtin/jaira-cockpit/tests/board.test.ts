@@ -94,6 +94,8 @@ type World = {
   shows: Record<string, Record<string, unknown>>
   // A dry run into this lane answers with this error instead (6E52FW).
   refuseDry?: Record<string, string>
+  // The mandate acts: a dry run not asked as the person's is judged as the teamlead's.
+  isTeamleadJudged?: boolean
   // A forced move into this lane fails (6E52FW).
   failMoveTo?: string
   idLog: string
@@ -557,6 +559,10 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
     if (cmd === 'jaira' && args[0] === 'move' && args[3] === 'in-progress' && w.moveFails !== undefined) return { value: { exitCode: 3, stdout: '', stderr: w.moveFails, isStdoutTruncated: false, isStderrTruncated: false } }
     if (cmd === 'jaira' && args[0] === 'move' && !args.includes('--dry-run') && w.failMoveTo === args[3]) {
       return { value: { exitCode: 1, stdout: '', stderr: 'jaira: ticket file is locked', isStdoutTruncated: false, isStderrTruncated: false } }
+    }
+    if (cmd === 'jaira' && args[0] === 'move' && args.includes('--dry-run') && w.isTeamleadJudged === true && e.init?.env?.JAIRA_PRESSED_BY_PERSON !== '1') {
+      const stderr = JSON.stringify({ error: { message: 'refused', violations: [{ code: 'not_owner', message: 'the mandate covers only the tickets of the person who gave it' }] } })
+      return { value: { exitCode: 3, stdout: '', stderr, isStdoutTruncated: false, isStderrTruncated: false } }
     }
     if (cmd === 'jaira' && args[0] === 'move' && args.includes('--dry-run') && w.refuseDry?.[args[3]!] !== undefined) {
       return { value: { exitCode: 3, stdout: '', stderr: w.refuseDry[args[3]!]!, isStdoutTruncated: false, isStderrTruncated: false } }
@@ -1235,6 +1241,17 @@ describe('waiting for you', () => {
     await pane.press({ key: 'execute-K7P2QX' })
     expect(ran(w, 'jaira', 'move', 'K7P2QX').map(r => r.slice(3, 6))).toEqual([['--to', 'review', '--dry-run'], ['--to', 'review', '--force']])
     expect(ran(w, 'jaira', 'note', 'K7P2QX').map(r => r[3])).toContain('cockpit: accepted by the person, human -> review; goes on with nobody (no worker started) - no Herdr in this session')
+  })
+
+  // 3YBZEQ
+  test('the person accepts somebody else\'s ticket while the mandate acts, as they would without it', async ($, on) => {
+    const w = world(on)
+    w.isTeamleadJudged = true
+    w.tickets = [SIGNOFF]
+    await startSession($)
+    const pane = await quietly($, await $.ui.mount(BAND), 'MG677R', w)
+    await pane.press({ key: 'execute-MG677R' })
+    expect(ran(w, 'jaira', 'move', 'MG677R').map(r => r[5])).toEqual(['--dry-run', '--force'])
   })
 
   test('a question still open in a lane that does not end the work: Execute moves nothing and asks for the answer', async ($, on) => {

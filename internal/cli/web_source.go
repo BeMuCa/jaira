@@ -56,6 +56,8 @@ func newWebSource(s *ticket.Store, y *refsync.Syncer) *webSource {
 	// does, not through the command's peopleList: the server runs for hours,
 	// serves other boards beside this one, and a push flushes outside w.mu.
 	root := s.Root
+	// Who asks is known per request, not for the process: SetAssignee asks.
+	s.Reassign = nil
 	y.Name = func(who string) string { return coreidentity.People(root).Canonical(who) }
 	return &webSource{s: s, refs: y}
 }

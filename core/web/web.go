@@ -246,8 +246,9 @@ type Source interface {
 	// there is no ticket.
 	CreateTicket(NewTicket) (Created, error)
 	// SetAssignee gives a ticket to somebody, or to nobody. was is who the
-	// page showed; somebody else by now is refused with ErrConflict.
-	SetAssignee(ticketID, assignee, was string) (Sending, error)
+	// page showed; somebody else by now is refused with ErrConflict. isByPerson: an
+	// unlocked device signed it; anything else may be an agent's.
+	SetAssignee(ticketID, assignee, was string, isByPerson bool) (Sending, error)
 	CreateEpic(name, title, description string) error
 	SetEpic(name string, edit EpicEdit) error
 	// Assign puts a ticket into epic; with from set it takes it out of that
