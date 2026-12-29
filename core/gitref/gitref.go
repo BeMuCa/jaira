@@ -32,6 +32,7 @@ import (
 	"maps"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"sort"
 	"strings"
@@ -187,6 +188,20 @@ func (r *Repo) Usable() error {
 		return fmt.Errorf("%w: %s", ErrNoRepo, r.NoRemoteHint())
 	}
 	return nil
+}
+
+// CommonDir is the .git directory every working tree of the clone shares, "" when
+// git names none. Unlike ticket.CommonGitDir it also answers with a git before
+// 2.31; the state in ~/.jaira stays keyed by that one.
+func (r *Repo) CommonDir() string {
+	dir, err := r.value("rev-parse", "--git-common-dir")
+	if err != nil || dir == "" {
+		return ""
+	}
+	if dir = filepath.FromSlash(dir); !filepath.IsAbs(dir) {
+		dir = filepath.Join(r.Dir, dir)
+	}
+	return dir
 }
 
 // NoRemoteHint explains a missing remote the way somebody can act on it.

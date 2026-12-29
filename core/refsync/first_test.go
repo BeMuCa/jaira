@@ -2,8 +2,10 @@ package refsync
 
 import (
 	"errors"
+	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -124,5 +126,75 @@ func TestAFailedTryDoesNotTakeBackAFetch(t *testing.T) {
 	}
 	if came, err := y.fetchedBeside(ErrNotFetched); !came || err != nil {
 		t.Errorf("came %v, err %v", came, err)
+	}
+}
+
+// Two first commands at once: the one that waits for the other's fetch has it.
+func TestTwoFirstFetchesBothSeeTheRefs(t *testing.T) {
+	open := twoRemotes(t)
+	got := make(chan error, 2)
+	for range 2 {
+		y := open("origin")
+		go func() {
+			came, err := y.FirstFetch(time.Minute)
+			if err == nil && !came && !y.Repo.HasRefs() {
+				err = errors.New("nothing missing, and no refs here")
+			}
+			got <- err
+		}()
+	}
+	for range 2 {
+		if err := <-got; err != nil {
+			t.Error(err)
+		}
+	}
+}
+
+// A command killed while it waited had the one try: the next asks nothing.
+func TestAKilledFirstFetchIsNotTriedAgain(t *testing.T) {
+	open := twoRemotes(t)
+	if err := open("origin").setFetchMark(firstTrying); err != nil {
+		t.Fatal(err)
+	}
+	y := open("origin")
+	if _, err := y.FirstFetch(time.Minute); !errors.Is(err, ErrNotFetched) {
+		t.Errorf("err %v, want ErrNotFetched", err)
+	}
+	if y.Repo.HasRefs() {
+		t.Error("it fetched again")
+	}
+}
+
+// Where the mark cannot be written no fetch could end the line, so refs that
+// are here count as fetched.
+func TestWithoutAMarkTheRefsSayIt(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("needs a directory this user cannot write")
+	}
+	for _, before := range []string{"", notFetched, firstFailed} {
+		open := twoRemotes(t)
+		y := open("origin")
+		if before != "" {
+			if err := y.setFetchMark(before); err != nil {
+				t.Fatal(err)
+			}
+		}
+		dir := filepath.Dir(y.fetchMark())
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(dir, 0o555); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { os.Chmod(dir, 0o755) })
+		if !open("origin").NeverFetched() {
+			t.Errorf("mark %q: no refs, and nothing says so", before)
+		}
+		if err := y.Repo.Fetch(); err != nil {
+			t.Fatal(err)
+		}
+		if open("origin").NeverFetched() {
+			t.Errorf("mark %q: said to be missing after a fetch that worked", before)
+		}
 	}
 }

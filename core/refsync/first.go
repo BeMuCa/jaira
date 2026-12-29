@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -20,6 +21,9 @@ import (
 const (
 	// notFetched: no fetch has worked, and FirstFetch has not tried yet.
 	notFetched = "not fetched"
+	// firstTrying: FirstFetch is at it. With nobody holding the fetch lock it was
+	// killed over it, and that was the one try.
+	firstTrying = "trying"
 	// firstFailed: FirstFetch has tried. It does not do so again.
 	firstFailed = "failed"
 	// hasFetched: a fetch has worked, whoever started it.
@@ -27,6 +31,9 @@ const (
 	// otherRemote is never written, see readFetchMark.
 	otherRemote = "other"
 )
+
+// fetchMarks is the order a mark goes through, never back.
+var fetchMarks = []string{notFetched, firstTrying, firstFailed, hasFetched}
 
 // ErrNotFetched means this clone has never fetched the board's refs, so
 // tickets may be missing here.
@@ -57,8 +64,9 @@ func (y *Syncer) readFetchMark() string {
 	return state
 }
 
-// setFetchMark writes the mark. That a fetch has worked stays: whoever failed
-// beside it, or looked before it was through, does not take it back.
+// setFetchMark writes the mark, or leaves one that is as far already: whoever
+// failed beside a fetch that worked, or looked before it was through, does not
+// take that back. An error means that no mark can be kept here.
 func (y *Syncer) setFetchMark(state string) error {
 	path := y.fetchMark()
 	if path == "" {
@@ -72,7 +80,7 @@ func (y *Syncer) setFetchMark(state string) error {
 		return err
 	}
 	defer unlock()
-	if y.readFetchMark() == hasFetched {
+	if slices.Index(fetchMarks, y.readFetchMark()) >= slices.Index(fetchMarks, state) {
 		return nil
 	}
 	return ticket.WriteAtomic(path, []byte(state+"\t"+y.Repo.RemoteName()+"\n"))
@@ -91,22 +99,25 @@ func (y *Syncer) NeverFetched() bool {
 	if y == nil || y.Store == nil || y.Usable() != nil {
 		return false
 	}
-	switch state := y.readFetchMark(); state {
-	case hasFetched:
+	state := y.readFetchMark()
+	switch {
+	case state == hasFetched:
 		return false
-	case "", otherRemote:
-		switch {
-		case !y.Repo.HasRefs():
-			_ = y.setFetchMark(notFetched)
-		case state == "":
-			// Fetched before there was a mark.
-			_ = y.setFetchMark(hasFetched)
-			return false
-		default:
-			// These refs are of the remote used before. A clone that has some asks
-			// no network on its own command: it says so until a fetch has worked.
-			_ = y.setFetchMark(firstFailed)
-		}
+	case state != "" && state != otherRemote:
+	case !y.Repo.HasRefs():
+		state = notFetched
+	case state == "":
+		// Fetched before there was a mark.
+		_ = y.setFetchMark(hasFetched)
+		return false
+	default:
+		// These refs are of the remote used before. A clone that has some asks
+		// no network on its own command: it says so until a fetch has worked.
+		state = firstFailed
+	}
+	if y.setFetchMark(state) != nil {
+		// No fetch could end the line here, so the refs have to say it.
+		return !y.Repo.HasRefs()
 	}
 	return y.readFetchMark() != hasFetched // a fetch beside this may have worked by now
 }
@@ -122,18 +133,15 @@ func (y *Syncer) FirstFetch(limit time.Duration) (came bool, err error) {
 		return false, nil
 	}
 	// Where no mark can be kept, every command would ask the remote again.
-	if y.readFetchMark() != notFetched {
+	if state := y.readFetchMark(); state != notFetched && state != firstTrying {
 		return y.fetchedBeside(ErrNotFetched)
 	}
 	until := time.Now().Add(limit)
 	release, ok := y.HoldFetch(limit)
 	defer release()
-	// Another one may have fetched, or failed to, while this one waited.
-	if y.readFetchMark() != notFetched {
-		return y.fetchedBeside(ErrNotFetched)
-	}
-	if !ok {
-		// The fetch that runs has used up the wait; the next command has none.
+	// Not ok: the fetch that runs has used up the wait, the next command has none.
+	// Otherwise another one may have fetched while this one waited, or failed to.
+	if !ok || y.readFetchMark() != notFetched || y.setFetchMark(firstTrying) != nil {
 		_ = y.setFetchMark(firstFailed)
 		return y.fetchedBeside(ErrNotFetched)
 	}

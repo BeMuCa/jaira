@@ -65,17 +65,19 @@ const missing = "tickets may be missing here"
 // what everybody else sees, and no later one asks the network again.
 func TestTheFirstCommandInAFreshCloneShowsTheWholeBoard(t *testing.T) {
 	for _, tc := range []struct {
-		name string
-		args []string
-		want []string
+		name   string
+		args   []string
+		want   []string
+		oldGit bool // before 2.31, without --path-format
 	}{
-		{"list", []string{"list"}, []string{"first", "second"}},
-		{"list --json", []string{"list", "--json"}, []string{"first", "second"}},
-		{"milestone ls", []string{"milestone", "ls"}, []string{"round-one"}},
+		{"list", []string{"list"}, []string{"first", "second"}, false},
+		{"list --json", []string{"list", "--json"}, []string{"first", "second"}, false},
+		{"milestone ls", []string{"milestone", "ls"}, []string{"round-one"}, false},
+		{"list, git before 2.31", []string{"list"}, []string{"first", "second"}, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			clone, _ := freshClone(t)
-			log := countGit(t, false)
+			log := countGit(t, tc.oldGit)
 			var out, stderr string
 			first := gitCallsIn(t, log, func() { out, stderr = said(t, clone, tc.args...) })
 			for _, w := range tc.want {

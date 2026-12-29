@@ -170,6 +170,9 @@ func (y *Syncer) RepoState() string {
 		if y.repoState == "" {
 			y.commonDir = y.Store.CommonGitDir()
 			y.repoState = y.Store.RepoStateDirIn(y.commonDir)
+			if y.commonDir == "" {
+				y.commonDir = y.Repo.CommonDir() // git before 2.31
+			}
 		}
 	})
 	return y.repoState
