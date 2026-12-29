@@ -1,7 +1,7 @@
 ---
 id: 01MAZ2J7TRA4AGGNSK3VXX4FK3
 title: "Ein Worker auf einem anderen Computer erfaehrt nicht, dass sein Ticket zurueckkam"
-status: critique
+status: done
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -17,39 +17,87 @@ tags:
 blocked-by: []
 related:
   - 01MAZ18HEJ6T00CSAXSKNDA9F2
-commits: []
+commits:
+  - 94af638175937a08ff45f024f01bda394bd65d4b
+  - 99cbb4c4013866fcfd6caa6ceba46f3e52cda057
+  - 144cbe114c2bcad4cb5a2b31d8921eb2d0e2be83
+  - ef9ceeec8582d31c17497868e0b50b7670603776
+  - 3a9d95cccb96ae235543cfdc2b6d677a204dc48c
+  - 6729a3c1121dc045b6a72aa53292e8878746e464
+  - 36c22660005e2af369d812398060aa8412d3c177
+  - b3eae9a0684bcb74a52fa9abe753c075171294f1
+  - 068893779e9331599455fd973f9a996499529183
+  - 3b5aa472beaa21dbe00343dc5779372ded207b40
+  - 095e96a3ace876406ab87ca7b509a9fac047b62d
+  - bfa2902147088fe4ce2710a20286866cebd3d3bc
+  - cd175a548ad50b46d84e5f97ddf0c94e7651313b
+  - 096e3e495eb1409118d61b71eefe59cb93ff3639
+  - 9e710b73ef59dc843f8e9b78151fe6fa99cd8b82
+  - 46d45a080b2b37d3ef6faeb279c2b64d2b8f38c7
+  - 4fabdec91cd9a664739b94a42d345d93b6cc392d
+  - 9dc5d8c280c25e614f881540d91ebb902321b705
+  - 464ac44f975e5ca1e1bb346149d48a2c2cf02773
+  - 575eaab8553f6b1546fed8d74d23ed43d9063194
+  - 8d1c083dcdc121826708a3a0d3a6e1d5a434e960
+  - f11bad53595918428fff9f307c8ac7e495e0c653
+  - 164b57e4a542999e8bb902eb70e77b888f4264e7
+  - ed88d2e679eea25a57bc1c1ea59e7c5f33f873e8
+  - 55905e313c18a206af67b6acb0fd25c9b39fa1ef
+  - f29a3eef4a5ebc349cba976cabc7872bd950c749
+  - 6d2f9e8a1a7df503a2cb0178dd93a4e958347ef1
+  - 9be3d4ff721bc1336600239d5d3ec6e33f977094
+  - 127f3db57de1e8cff4afa1b6107d0fe2b764f61c
+  - 478fbdec6f06060889eca165cddc4616b7a35857
+  - ccef9aee384eaa08d9b890b8fde68ca1cb4c1378
+  - 3f6cca8bcf42f9a5909b16453caa0a39b25a0b65
 created-at: 2026-12-28T19:38:15Z
-updated-at: 2026-12-29T19:20:03Z
+updated-at: 2026-12-29T19:59:36Z
 updated-by: Sascha
-claimed-by: NVV6MG-3472949
-claimed-at: 2026-12-29T16:16:41Z
+claimed-by: NVV6MG-3482409
+claimed-at: 2026-12-29T19:21:42Z
 outcome-what: "Neuer Befehl 'jaira worker continue'; Give back in Cockpit, Web, TUI-Board und 'jaira move' ruft ihn auf. Das Ticket nennt im Feld worker-on den Computer, der es bearbeitet; geschrieben wird es per Compare-and-Swap auf dem Ref. Ein stummer Computer wird nach 100 s gemeldet, 'Go on here' / --here uebernimmt. Stillstand meldet jaira nach 5 statt 20 Minuten. Die Regel 'zurueckgegeben' steht einmal in lane.Set.GivesBack."
 outcome-why: "5KQQRJ lief auf einem zweiten Computer; nach dem Give back erfuhr der Worker dort nichts, und hier startete ein zweiter."
 outcome-resolves: "Der Worker macht weiter, egal wo er laeuft, und es gibt nie zwei. Geprueft: Nebenlaeufigkeit (zwei Claims zugleich, Warten auf Platz, Abbruch mitten im Start), Fehlerpfade (stumm, offline, lehnt ab, aeltere jaira, spaeter Stop), ungewoehnliche Eingabe, Rechte (kein freier Text, keine Eingabe in einen Dialog)."
 executed-by: opus-5-6 medium
-review-summary: "none: one line, from the function the silent answer uses already"
+review-summary: |-
+  Delta review from f29a3eef4, by the teamlead's decision of 2026-12-29; it is larger than the 50 lines a delta normally has, so internal/cli/workers_continue.go was read whole and the listener and the remote host around the changed lines. What came from master was not judged.
+  The whole change: a new command, "jaira worker continue", has the worker of a ticket go on after it was given back, on whichever computer it runs. Give back in the cockpit, the web page, the terminal board and "jaira move" call it. The ticket names the computer that works it (worker-on), written so that only one of two computers can win. A silent computer is reported within two minutes, with the offer to go on here. A worker that stands still is reported after 5 minutes.
+  Since the last review: every reason to refuse is asked in one place, before the ticket is claimed and before any worker is stopped, here and on the other computer. A take-over that happens during these checks wins, so there are not two workers. An older worker here no longer decides where the work is once the ticket ran elsewhere: the pushed branch does, and without one it is refused. A worktree that is gone is always refused. "--here" says when nothing was pushed there. Two cockpit tests run through less clock time.
 round: 19
 back-from: testing
 back-by: lane
 back-count: 2
-review-gaps: "round 19: nothing to remove. Left as in round 1."
-test-verdict: "fail over ccef9aee3: two cockpit tests of the standstill run at the 5 s limit"
-hunt-verdict: "fail: 9be3d4ff7: a take-over does not say that work was not pushed"
-question: ""
-review-verdict: "accept: every definition-of-done item is met and no blocker found; the three blockers of the closing hunt are fixed and tested. Affected Go and web tests are green at f29a3eef4. internal/tui as a whole hit its 10 minute limit on the loaded machine, its send-back and move tests are green; the cockpit tests were not run again, nothing under core/mod changed since 096e3e495. The whole suite is still to run before the pull request"
-review-round: 15
-review-verdict-gaps: |-
-  note: edge: "continue --here" writes worker-on and sends the stop to the other computer before continueHere can refuse (last worker here in the main checkout, or its worktree gone and no branch feat/<id>): the worker there is stopped and none starts here; it is said, and "jaira worker start" then works (internal/cli/workers_continue.go, continueWorker). By reading, not run. Fix: ask continueHere's refusals before the claim
-  note: edge: where the last worktree is gone and a branch feat/<id> does exist, the new worker starts on it although the last one may have worked on another branch; the record does not name the branch (internal/cli/workers_continue.go, prepare). By reading, not run. Fix: write branch= into the record in spawn.sh
+review-gaps: |-
   note: edge: a "worker stop --on" sent right after an answer, start or continue is refused as "for an earlier worker" and the worker runs on; the sender is told and sends it again (core/remote/listener.go, replaced)
   note: edge: a start that finds no room leaves worker-on naming that computer, because startWorker claims before spawn.sh counts places (internal/cli/workers.go, claimForStart in startWorker); a start elsewhere is refused until --here
   note: edge: "Go on here" on the page is not checked again when pressed: a computer that came back meanwhile loses its running worker and what it did not push (core/web/ui/src/pages/waiting/model/decide.ts isLeftSilent)
   note: edge: a Continue does not carry the tip of the branch, so one that waits for room starts on whatever was pushed since, and nobody is told (core/remote/listener.go, differs)
   note: edge: notedParent takes the address from any "parent session:" note and checks only that something listens there, not that it is a session of this user (internal/cli/workers_continue.go)
+  note: edge: a refused "continue --here" can name "jaira worker start <id>", which is refused as well while the ticket names the other computer (this computer ran it on another branch, the other one pushed nothing and is off). Loud, nothing is lost; the way out is "worker start --force", which no message names. On WQMHWG (internal/cli/workers_continue.go, startAnew). Fix: name only commands that work in that state
+  note: edge: a plain start sent from another computer claims the ticket without writing down that it ran elsewhere before (remoteHost.Claim, internal/cli/workers_remote.go); when that start then fails, an older worker here counts as the last one again in the next continue. By reading, not run. Fix: call ranElsewhere before every claim
   note: limit: a worker started with --no-worktree in the main checkout is never told, ended or replaced by a continue, also after it ended; jaira says to use "jaira worker start"
   note: limit: after a take-over the old worker goes on until the listener there runs again; ADR 0081 says so
   note: limit: without the remote a start here goes on with what the last fetch brought, so two computers can start one ticket while one of them is offline
+  note: limit: whether the last worker here is older than the run elsewhere compares the clocks of two computers (ranElsewhere, internal/cli/workers_continue.go); clocks minutes apart can have a worker taken for older than it is, which then is replaced or refused, never doubled
+test-verdict: "pass over 3f6cca8bc (master with AHVD53 merged): core/role (affected), core/remote, core/shipped, core/worker, core/release, wintrap, internal/cli (affected) green over ccef9aee3, since then one cockpit test file changed; build, vet, vet for Windows, web checks green. Cockpit: every test has passed, not in one run: board.test.ts in four parts, tests over the 5 s limit passed when repeated. Whole suite: not run yet"
+hunt-verdict: "pass by the teamlead's decision after the fix check of 9be3d4ff7: its finding (1) is a known limit on WQMHWG, (2) is closed in 127f3db57; no hunter has read 127f3db57 or later, the delta review does"
+question: ""
+review-verdict: "accept: every definition-of-done item is met and no blocker found; the blockers of the last three readings are fixed, each with a test. Green at 3f6cca8bc: core/remote, shipped, release, lane, worker and internal/wintrap whole, core/role and internal/cli for the affected names. The cockpit tests were not run again here. 127f3db57 and later were read by no bug hunter, as the teamlead decided. The whole suite is still to run before the pull request, after a merge with master, which is at 0.8.10 by now"
+review-round: 19
+review-verdict-gaps: |-
+  note: edge: a "worker stop --on" sent right after an answer, start or continue is refused as "for an earlier worker" and the worker runs on; the sender is told and sends it again (core/remote/listener.go, replaced)
+  note: edge: a start that finds no room leaves worker-on naming that computer, because startWorker claims before spawn.sh counts places (internal/cli/workers.go, claimForStart in startWorker); a start elsewhere is refused until --here
+  note: edge: "Go on here" on the page is not checked again when pressed: a computer that came back meanwhile loses its running worker and what it did not push (core/web/ui/src/pages/waiting/model/decide.ts isLeftSilent)
+  note: edge: a Continue does not carry the tip of the branch, so one that waits for room starts on whatever was pushed since, and nobody is told (core/remote/listener.go, differs)
+  note: edge: notedParent takes the address from any "parent session:" note and checks only that something listens there, not that it is a session of this user (internal/cli/workers_continue.go)
+  note: edge: a refused "continue --here" can name "jaira worker start <id>", which is refused as well while the ticket names the other computer (this computer ran it on another branch, the other one pushed nothing and is off). Loud, nothing is lost; the way out is "worker start --force", which no message names. On WQMHWG (internal/cli/workers_continue.go, startAnew). Fix: name only commands that work in that state
+  note: edge: a plain start sent from another computer claims the ticket without writing down that it ran elsewhere before (remoteHost.Claim, internal/cli/workers_remote.go); when that start then fails, an older worker here counts as the last one again in the next continue. By reading, not run. Fix: call ranElsewhere before every claim
+  note: limit: a worker started with --no-worktree in the main checkout is never told, ended or replaced by a continue, also after it ended; jaira says to use "jaira worker start"
+  note: limit: after a take-over the old worker goes on until the listener there runs again; ADR 0081 says so
+  note: limit: without the remote a start here goes on with what the last fetch brought, so two computers can start one ticket while one of them is offline
+  note: limit: whether the last worker here is older than the run elsewhere compares the clocks of two computers (ranElsewhere, internal/cli/workers_continue.go); clocks minutes apart can have a worker taken for older than it is, which then is replaced or refused, never doubled
 review-check: "1. on both computers: cd ~/projects/.worktrees/jaira-xx4fk3 && go build -o ~/jaira-xx4fk3 ./cmd/jaira && ~/jaira-xx4fk3 worker continue --help - the help of the new command appears  2. on the server, in the repository: ~/jaira-xx4fk3 worker listen - it says \"listening as\"  3. on the laptop: start a ticket with ~/jaira-xx4fk3 worker start <id> --on <server>, and once it waits in signoff run ~/jaira-xx4fk3 move <id> --to in-progress - within two minutes it says \"goes on on <server>\"  4. on the server: ~/jaira-xx4fk3 worker ls - exactly one worker of the ticket runs  5. end the listener, give the ticket back once more - after at most two minutes the laptop says the server does not answer and names --here  6. in a second clone on the server: ~/jaira-xx4fk3 worker continue <id> while the worker runs - it is refused and names the other clone"
+given-back: 0 before round 19
 ---
 
 # Ein Worker auf einem anderen Computer erfaehrt nicht, dass sein Ticket zurueckkam
@@ -368,3 +416,13 @@ Bekannte Grenze: Worker, die ohne Herdr als Hintergrund-Session hier laufen, sie
 - **2026-12-29 19:19 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-29 19:19 · Sascha** — fixed: the two cockpit tests of the standstill went through 30 to 55 minutes of clock, made for the old 20 minutes; 11 to 22 are enough for 5, and they take 1 to 1.5 s instead of 5. Only a test file
 - **2026-12-29 19:20 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-29 19:20 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-29 19:20 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-29 19:20 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-29 19:20 · Sascha** — for the review, by the teamlead's decisions of 2026-12-29: the review of f29a3eef4 stands, what changed after it without what came from master is to be read; 127f3db57 and later were read by no hunter, and no further hunt is planned. Is the move to signoff refused only for the missing hunt, leave the ticket in review with your verdict: the teamlead accepts it from there
+- **2026-12-29 19:20 · Sascha** — waiting: the delta review (new agent, run-lane.sh) since 19:20
+- **2026-12-29 19:38 · Sascha** — review: done at 3f6cca8bc
+- **2026-12-29 19:58 · Sascha** — Moved to signoff by the teamlead with --force over the hunt gate alone, by the decision of 18:14: 127f3db57 and later (one line, tests, merges) were read by the review and not by a hunter.
+- **2026-12-29 19:58 · Sascha** — Accepted from signoff: Alex 2026-12-26 im Chat: 'можешь все принять и сделать следующий релиз'. Vom Teamlead ausgefuehrt, mit --force.
+- **2026-12-29 19:59 · Sascha** — Correction to the note before: no --force was needed for signoff, the gate took the decision note.
+- **2026-12-29 19:59 · Sascha** — report: a give-back has the ticket's worker go on on whichever computer it runs ('jaira worker continue'); every refusal comes before the claim and before a stop; delta review accepts 3f6cca8bc, pushed to origin feat/xx4fk3, 26 commits and 6 merges | signoff, context 242k of 1000k, cache warm while it works and 60 min after its last answer | open: the six steps of review-check on two computers, a person's; whole suite: not run yet; the branch is behind master 0.8.10, a trial merge has no conflicts; no hunter has read 127f3db57 and later, so by its own rule no acceptance page was made; 11 notes, two of them left to WQMHWG

@@ -51,8 +51,9 @@ func newQueueCmd() *cobra.Command {
 		Short: "Show which heavy commands run on this machine, what they take, and who waits",
 		Long: `Shows the heavy commands of this machine, all repositories together: which run,
 which wait, in order, and why; what each was planned with and what it takes now;
-how much of the machine is free, and what each kind of run took here so far -
-which is what the next one will cost. 'jaira queue run <command>' joins it.
+how much of the machine is free, and what each kind of run took so far in each
+repository - which is what the next one there will cost. 'jaira queue run
+<command>' joins it.
 
 On Linux it also shows what else holds memory: files in a tmpfs such as /tmp,
 the swap, and the biggest process in a container, which no line counts. What a
@@ -64,9 +65,10 @@ seconds), steady (the least it took in the last half minute; 0 before that),
 measured (expected comes from earlier runs), mistaken_for_small, limit_mb (the
 most memory it may take, 0 for no limit) and why; a waiting one also place and
 wait_seconds (null when nobody can say). machine is the computer, with
-min_free_mb, below which nothing starts; kinds what each kind took; memory, null
-but on Linux, has tmpfs_mb, tmpfs, swap_mb, container and runs_limited; warnings
-is a list of sentences.
+min_free_mb, below which nothing starts; repos what each kind took in each
+repository, kinds the most it took in any; memory, null but on Linux, has
+tmpfs_mb, tmpfs, swap_mb, container and runs_limited; warnings is a list of
+sentences.
 
 There is no service: the line is ~/.jaira/queue, and a place in it belongs to a
 living process. One that was killed is out of it as soon as its command is gone.`,
@@ -76,7 +78,7 @@ living process. One that was killed is out of it as soon as its command is gone.
 			if err != nil {
 				return err
 			}
-			machine, kinds := queue.Status(settings.QueueDir())
+			machine, kinds, repos := queue.Status(settings.QueueDir())
 			memory, told := queue.ReadMemory()
 			warnings := []string{}
 			if told {
@@ -102,7 +104,7 @@ living process. One that was killed is out of it as soon as its command is gone.
 			}
 			w := cmd.OutOrStdout()
 			if g.jsonOut {
-				out := map[string]any{"running": running, "waiting": waiting, "machine": machine, "kinds": kinds, "memory": nil, "warnings": warnings}
+				out := map[string]any{"running": running, "waiting": waiting, "machine": machine, "kinds": kinds, "repos": repos, "memory": nil, "warnings": warnings}
 				if told {
 					out["memory"] = memory
 				}
@@ -138,8 +140,10 @@ living process. One that was killed is out of it as soon as its command is gone.
 				}
 				fmt.Fprintln(w)
 			}
-			for _, k := range slices.Sorted(maps.Keys(kinds)) {
-				fmt.Fprintf(w, "kind     %s took %s\n", k, loadText(kinds[k]))
+			for _, repo := range slices.Sorted(maps.Keys(repos)) {
+				for _, k := range slices.Sorted(maps.Keys(repos[repo])) {
+					fmt.Fprintf(w, "kind     %s in %s took %s\n", k, filepath.Base(repo), loadText(repos[repo][k]))
+				}
 			}
 			for _, s := range warnings {
 				fmt.Fprintf(w, "warning  %s\n", s)
@@ -172,18 +176,22 @@ without --as. Only a formatter or a linter of one file is run directly.
 
 --as names the kind of a heavy run: suite, video, build, or a word of your own.
 jaira measures the cores, the memory and the time every run takes, its children
-included, and plans the next one of that kind with it; the first is taken for
-most of the machine. It starts when that fits beside what runs already, other
+included, and plans the next one of that kind in the same repository with it; the
+first is taken for most of the machine. What a run took on a full machine never
+makes the plan smaller. It starts when that fits beside what runs already, other
 programs included; heavy runs start in the order they came, at low priority.
 
-Without --as a run is small: it starts at once, before the heavy ones, unless
-the machine is full, or a heavy one has waited for five minutes and fits beside
+Without --as a run is small: one always goes beside the heavy ones at once, more
+as long as cores are left, in the order they came. None starts when the machine
+is full, or when a heavy one has waited for five minutes and fits beside
 the heavy ones that run: then it waits until that one has started, ten minutes at
-most. One that turns out heavy is remembered, and the same
-command stands in line the next time. Nobody waits for the machine for ever:
-after ten minutes (a small one: two) the next one starts, a heavy one only when
-no other heavy one runs, small ones five seconds apart. While less than an
-eighth of the memory is free nothing starts, however long it has waited.
+most. One that still runs after two minutes counts with what it takes, and one
+that turns out heavy is remembered: the same command stands in line the next
+time. Nobody waits for the machine for ever: after ten minutes (a small one: two)
+the next one starts, a heavy one only when no other heavy one runs, small ones 30
+seconds apart, and after ten minutes too while small ones take three quarters of
+the cores. While less than an eighth of the memory is free nothing starts,
+however long it has waited.
 
 Memory: when the machine runs out of it, Linux ends such a run first, before any
 session. And a run may take half of the machine's memory, no swap, and a kind
