@@ -22,7 +22,6 @@ import (
 	"github.com/BeMuCa/jaira/core/bgrun"
 	"github.com/BeMuCa/jaira/core/gitref"
 	"github.com/BeMuCa/jaira/core/gitrepo"
-	"github.com/BeMuCa/jaira/core/gitwt"
 	"github.com/BeMuCa/jaira/core/inbox"
 	"github.com/BeMuCa/jaira/core/remote"
 	"github.com/BeMuCa/jaira/core/settings"
@@ -924,7 +923,7 @@ func (remoteHost) Answer(ctx context.Context, id, question, text string) error {
 			return fmt.Errorf("the answer is on the ticket, but no worker was started to read it: %w", err)
 		}
 		// All that could refuse the new one is asked before the old one is ended.
-		if rec.Shared || gitwt.MainCheckout(rec.Worktree) == "" {
+		if inMainCheckout(rec) {
 			return fmt.Errorf("the answer is on the ticket, but no worker was started to read it: %s", leftAlone(rec))
 		}
 		if _, err := spawnRemote(ctx, t, startOpts{folder: rec.Worktree, check: true}); err != nil {

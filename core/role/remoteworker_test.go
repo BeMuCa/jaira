@@ -711,3 +711,49 @@ func TestAWorkerInAWorktreeOfAnotherNameGoesOn(t *testing.T) {
 		})
 	}
 }
+
+// Where the work of the last worker is not known, nothing is started on a guess: it ran
+// in the main checkout, which is on any branch by now, or its worktree is gone.
+func TestAContinueThatCannotTellTheBranchIsRefused(t *testing.T) {
+	t.Parallel()
+	for name, start := range map[string][]string{
+		"main checkout": {"--no-worktree"},
+		"other branch":  {"--branch", "fix-login"},
+		"own branch":    nil,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			server, _ := twoComputers(t, "claude-bg")
+			git := func(args ...string) string {
+				t.Helper()
+				b, err := exec.Command("git", append([]string{"-C", server.repo}, args...)...).CombinedOutput()
+				if err != nil {
+					t.Fatalf("git %v: %v\n%s", args, err, b)
+				}
+				return strings.TrimSpace(string(b))
+			}
+			git("branch", "fix-login")
+			server.must(t, append([]string{"worker", "start", server.handle}, start...)...)
+			server.must(t, "worker", "stop", server.handle)
+			if start == nil || start[0] == "--branch" {
+				git("worktree", "remove", "--force", filepath.Join(filepath.Dir(server.repo), ".worktrees", "shop-"+strings.ToLower(server.handle)))
+			}
+			git("push", "-q", "origin", git("commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "newer")+":refs/heads/master")
+			at := git("rev-parse", "HEAD")
+
+			_, errOut, code := server.run("worker", "continue", server.handle)
+			if name == "own branch" {
+				if code != 0 || server.read("a2/state") != "working" {
+					t.Errorf("exit %d, a2 %q\n%s", code, server.read("a2/state"), errOut)
+				}
+				return
+			}
+			if code != 3 || server.read("a2/state") != "" || !strings.Contains(errOut, "jaira worker start "+server.handle) {
+				t.Errorf("exit %d, a2 %q\n%s", code, server.read("a2/state"), errOut)
+			}
+			if got := git("rev-parse", "HEAD"); got != at {
+				t.Errorf("the main checkout went from %s to %s", at, got)
+			}
+		})
+	}
+}

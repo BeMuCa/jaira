@@ -563,7 +563,17 @@ func awaitReply(ctx context.Context, node *remote.Node, id string, within time.D
 // leftAlone says that a worker started with --no-worktree in the main checkout is neither
 // told nor ended: others work in that folder, and no new worker could take its branch over.
 func leftAlone(r worker.Record) string {
-	return fmt.Sprintf("its worker %s was started with --no-worktree in %s, so it is left alone: go on or stop it there", r.Pane, r.Worktree)
+	return fmt.Sprintf("its worker %s was started with --no-worktree in %s, so it is left alone: go on or stop it there, or start a new one with 'jaira worker start %s' once it has ended", r.Pane, r.Worktree, r.Handle())
+}
+
+// inMainCheckout says so also of a record from before shared= was written.
+func inMainCheckout(r worker.Record) bool {
+	if r.Shared {
+		return true
+	}
+	// Only a linked worktree has one, that of a bare repository too.
+	_, err := os.Stat(filepath.Join(gitwt.Dir(r.Worktree), "commondir"))
+	return err != nil
 }
 
 // continueHere has the ticket's worker on this computer go on: the one that runs, while
@@ -584,8 +594,12 @@ func continueHere(ctx context.Context, id string, tip *string, parent string, sa
 		return "", "", err
 	}
 	last := carrierIn(recs, handle)
-	if last != nil && gitwt.Top(last.Worktree) != last.Worktree {
-		last = nil // its worktree is gone
+	gone := last != nil && gitwt.Top(last.Worktree) != last.Worktree
+	if gone {
+		last = nil
+	}
+	if last != nil && inMainCheckout(*last) {
+		return "", "", fail(ExitValidation, "shared_folder", "%s", leftAlone(*last))
 	}
 	if last != nil && refs.Usable() == nil {
 		// First of all: what it goes on from is the ticket as it is now.
@@ -597,7 +611,7 @@ func continueHere(ctx context.Context, id string, tip *string, parent string, sa
 	// remote that is away or a branch that does not fit leaves that one as it is.
 	var t *ticket.Ticket
 	branch, folder := workerBranch(id), ""
-	if last != nil && gitwt.MainCheckout(last.Worktree) != "" {
+	if last != nil {
 		folder = last.Worktree // the ticket's own, whatever its name and what is checked out there
 	}
 	start := func(check bool) (string, error) {
@@ -619,6 +633,10 @@ func continueHere(ctx context.Context, id string, tip *string, parent string, sa
 		}
 		if why := lowDisk(); why != "" {
 			return fmt.Errorf("%w: %s", remote.ErrFull, why)
+		}
+		// Which branch it was on nobody wrote down; a new one would lack its work.
+		lost := func() error {
+			return fail(ExitValidation, "worktree_gone", "the worktree of its last worker is gone and there is no branch %s: start one with 'jaira worker start %s', and --branch <branch> if its work is on another", branch, handle)
 		}
 		noBranch := false
 		if last != nil {
@@ -643,10 +661,16 @@ func continueHere(ctx context.Context, id string, tip *string, parent string, sa
 				}
 				tip = &at
 			}
+			if gone && *tip == "" && refs.Repo.Rev("refs/heads/"+branch) == "" {
+				return lost()
+			}
 			if err := takeBranch(branch, *tip); err != nil {
 				return err
 			}
 		} else if refs.Repo.Rev("refs/heads/"+branch) == "" {
+			if gone {
+				return lost()
+			}
 			branch = "" // no remote to take it from: spawn.sh makes it
 		}
 		t, err = s.Load(id)

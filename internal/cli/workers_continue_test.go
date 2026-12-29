@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/BeMuCa/jaira/core/remote"
 	"github.com/BeMuCa/jaira/core/ticket"
+	"github.com/BeMuCa/jaira/core/worker"
 )
 
 // workedOn puts a new ticket of the laptop's into in-progress, as worked on the
@@ -211,5 +213,27 @@ func TestNoHomeReadsNoClonesFromTheRepository(t *testing.T) {
 	}
 	if got, err := otherClones("ABC123"); got != nil || err != nil {
 		t.Errorf("%v, %v", got, err)
+	}
+}
+
+// The worktrees of a bare repository are linked ones as well.
+func TestOnlyTheMainCheckoutIsShared(t *testing.T) {
+	dir := t.TempDir()
+	main, bare := filepath.Join(dir, "main"), filepath.Join(dir, "bare.git")
+	for _, args := range [][]string{
+		{"init", "-q", main},
+		{"-C", main, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "--allow-empty", "-m", "one"},
+		{"-C", main, "worktree", "add", "-q", "-b", "a", filepath.Join(dir, "linked")},
+		{"clone", "-q", "--bare", main, bare},
+		{"-C", bare, "worktree", "add", "-q", "-b", "b", filepath.Join(dir, "of-bare")},
+	} {
+		if b, err := exec.Command("git", args...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, b)
+		}
+	}
+	for name, want := range map[string]bool{"main": true, "linked": false, "of-bare": false} {
+		if got := inMainCheckout(worker.Record{Worktree: filepath.Join(dir, name)}); got != want {
+			t.Errorf("%s: %v", name, got)
+		}
 	}
 }
