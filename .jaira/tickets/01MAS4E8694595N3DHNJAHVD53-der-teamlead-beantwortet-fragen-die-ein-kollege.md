@@ -1,7 +1,7 @@
 ---
 id: 01MAS4E8694595N3DHNJAHVD53
 title: "Der Teamlead beantwortet Fragen, die ein Kollege ueber jaira msg schickt"
-status: in-progress
+status: testing
 ready: true
 creator: Sascha
 goal: "Schreibt Alex an Berk eine Frage, antwortet Berks Teamlead von selbst, ohne Ticket und ohne dass Berk am Rechner sitzt."
@@ -24,7 +24,7 @@ related:
   - 01M5GFB0CEC5NVDXHQWSAMJB8G
 commits: []
 created-at: 2026-12-26T12:15:35Z
-updated-at: 2026-12-29T14:41:12Z
+updated-at: 2026-12-29T15:28:55Z
 assignee: "Sascha"
 updated-by: Sascha
 assigned-by: Sascha
@@ -35,7 +35,7 @@ outcome-what: "New command 'jaira answering on|off|show|reply' (and hidden 'next
 outcome-why: "A message reached only the person's inbox, so a question waited until that person looked. Checked: concurrency (lock around handing out and around the reply, six sessions at once), error paths (remote away, wake refused, answer of jaira lost, broken state file), unusual input (forged end line, @path, control and line separator characters, foreign clock, old messages), permissions (signed messages only, off by default, turned on at a terminal only, reply only to the asker, private text refused)."
 outcome-resolves: "All eleven items; the reply to 'public repository' names what is visible (who wrote to whom, when) since the text has been encrypted since ADR 0080."
 review-summary: none
-review-gaps: "the start boundary for one-folder paths is gone. Left: read/change-under-lock of answering.json next to the one in core/remote (that package imports core/inbox); spokenLang split out of GuessLang."
+review-gaps: "nothing to remove in the correction; the splitting of quoted lines is in one place now. Left: read/change-under-lock of answering.json next to the one in core/remote (that package imports core/inbox); spokenLang split out of GuessLang."
 test-verdict: "pass so far at e8d2b0356: core/inbox and wintrap whole, tests of the change in internal/cli and core/role green; two HOMEs over a bare remote seen; cockpit suite parts 1-2 of 8 green (325 tests), the rest queued; whole suite: not run yet"
 hunt-verdict: "fail: the prescribed reply command puts the answer into double quotes, so the shell runs what it quotes"
 round: 5
@@ -71,7 +71,8 @@ question: ""
   proof: register.tsx wakeForMail; board.test.ts 'only a teamlead session asks for messages, and is woken without their text' (no prompt while there is none)
 - [x] Laeuft keine Teamlead-Session, geht nichts verloren: die Nachricht wartet und kommt beim naechsten Start genau einmal an; Test
   proof: core/inbox/answering_test.go TestAMessageWaitsForATeamleadAndComesOnce
-- [ ] Der Text einer Antwort kommt nur ueber stdin oder eine Datei, nie als Argument der Shell; ein Text mit Backticks und $(...) kommt unveraendert an und fuehrt nichts aus; Test
+- [x] Der Text einer Antwort kommt nur ueber stdin oder eine Datei, nie als Argument der Shell; ein Text mit Backticks und $(...) kommt unveraendert an und fuehrt nichts aus; Test
+  proof: internal/cli/answering.go newAnsweringReplyCmd reads stdin and refuses an argument; TestATeamleadAnswersAQuestionFromAnotherComputer (backticks and $(...) arrive as written); with the built binary and a real shell nothing ran; jira msg reads '-': TestMsgReadsItsTextFromStdin
 
 ## Options
 
@@ -159,3 +160,14 @@ The definition of done is right; the loop does end: the earlier findings were ab
 - **2026-12-29 14:39 · Sascha** — decision (teamlead 2026-12-29): hunt: option 1. The answer never passes through the shell as an argument: 'reply' takes the text only from stdin or a file and refuses it as an argument. The rules name a file written with the Write tool first, a quoted heredoc second, because a line of the text can end a heredoc. One reading of this correction, the closing hunt once if signoff asks for it, then the fresh review; this note allows them.
 - **2026-12-29 14:40 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-29 14:41 · Sascha** — waiting: tests of the correction 'text over stdin' and the cockpit parts since 14:41. Looked at every line the cockpit and the roles hand to the teamlead: the wake line holds only keys; the one other place was 'jira msg <person> "<question>"' in the teamlead role, so jaira msg reads '-' from stdin now and the role names that.
+- **2026-12-29 14:45 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-29 14:46 · Sascha** — critique: read the correction only: it deletes the text argument, the rules and the role name the file first. Let stand: jaira msg keeps its text argument for a person who types, '-' is the way for an agent.
+- **2026-12-29 14:46 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-29 14:46 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-29 14:46 · Sascha** — waiting: the hunter of the correction and cockpit parts 3-8 since 14:46
+- **2026-12-29 15:06 · Sascha** — bughunt: change: core/role/builtin/jaira-teamlead/SKILL.md:582 - class: the draft of an encrypted message stays behind as a plain file; also line 597 (question sent with jaira msg -) and internal/cli/answering.go:235 (the rules under a shown message). The agent is told to write the text into "a new file outside the repository", but not that the folder must be private to the user, nor to delete the file after sending. Example: an answer written to /tmp/answer.txt has mode 0664 under umask 0002, so every local account can read it for as long as it lies there, also when jaira refused the reply because it held something private; jaira itself keeps its copies under ~/.jaira/private. Not a blocker: it needs a second account on the computer and a folder open to it; the session scratchpad is 0700. ran: a file made with the Write tool, then namei -l (0664, protected only by the 0700 folder above it)
+- **2026-12-29 15:06 · Sascha** — hunt report: 1 finding, 1 change, 0 blockers, a note on AHVD53 | read whole: internal/cli/msg.go, internal/cli/msg_test.go, internal/cli/answering.go, core/inbox/answering.go, envelope.go, limits.go; the rest as a diff since e8d2b0356; tests green: internal/cli (Msg, Answer, Teamlead, Quote, Command), core/shipped, core/inbox, 24 tests of core/role on role texts and install | not checked: core/role as a whole package, it ran into its timeout twice (10 and 6 min) at load 15 with no failed test; Windows PowerShell, which has no < redirect
+- **2026-12-29 15:06 · Sascha** — bughunt: done at d30252e9f - fix check, 1 findings (1 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: README.md core/gitref/gitref.go core/inbox/answering.go core/inbox/answering_test.go core/inbox/board_test.go core/inbox/box.go core/inbox/envelope.go core/inbox/limits.go core/mod/builtin/jaira-cockpit/hooks/mail.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/tests/board.test.ts core/release/notes/AHVD53.md core/remote/remote_test.go core/role/builtin/jaira-teamlead/SKILL.md core/shipped/shipped.sha256 docs/COMMANDS.md docs/adr/0083-messages-teamlead-answers-questions.md internal/cli/answering.go internal/cli/answering_test.go internal/cli/msg.go internal/cli/msg_test.go internal/cli/root.go
+- **2026-12-29 15:06 · Sascha** — testing: note: edge: the draft file of an answer stays in plain text where the agent wrote it; the session scratchpad is 0700, another folder may not be. Hunt: nothing more due. waiting: cockpit parts 5-8 and the other cockpit test files since 15:06
+- **2026-12-29 15:18 · Sascha** — Alex told Berk themselves that we took this ticket over (chat, 2026-12-29).
+- **2026-12-29 15:28 · Sascha** — merged upstream/master (0.8.9), no conflict. waiting: tests after the merge and the last cockpit parts since 15:28
