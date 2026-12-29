@@ -550,10 +550,8 @@ func (remoteHost) Claim(_ context.Context, id, blob string) (remote.State, error
 	if err := claimWorker(id, blob, peers[0]); err != nil {
 		return remote.State{}, err
 	}
-	if err := bringUp(id); err != nil {
-		return remote.State{}, err
-	}
-	return stateOnRef(id)
+	at, err := stateOnRef(id)
+	return at, errors.Join(err, bringUp(id))
 }
 
 func (remoteHost) Claimed(_ context.Context, id string) (claim string, since time.Time) {
@@ -631,6 +629,9 @@ func (remoteHost) Lost(_ context.Context, id string) bool {
 }
 
 func (remoteHost) Continue(ctx context.Context, id, tip string) (string, error) {
+	if err := noOtherClone(ctx, ticket.Handle(id)); err != nil {
+		return "", err
+	}
 	_, how, err := continueHere(ctx, id, &tip, "ticket", io.Discard)
 	return how, err
 }

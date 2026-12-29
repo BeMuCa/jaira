@@ -21,6 +21,7 @@ import (
 	"github.com/BeMuCa/jaira/core/gitwt"
 	"github.com/BeMuCa/jaira/core/inbox"
 	"github.com/BeMuCa/jaira/core/remote"
+	"github.com/BeMuCa/jaira/core/settings"
 	"github.com/BeMuCa/jaira/core/ticket"
 	"github.com/BeMuCa/jaira/core/worker"
 )
@@ -190,6 +191,9 @@ func noSecond(ctx context.Context, id string, to remote.Peer) error {
 	if running {
 		return fail(ExitValidation, "already_running", "%s has a worker on this computer: 'jaira worker stop %s' first", handle, handle)
 	}
+	if err := noOtherClone(ctx, handle); err != nil {
+		return err
+	}
 	node, peers, err := myComputers()
 	if err != nil {
 		return err
@@ -300,6 +304,9 @@ func continueWorker(ctx context.Context, id string, o continueOpts, say io.Write
 		}
 		return out, err
 	}
+	if err := noOtherClone(ctx, out.Ticket); err != nil {
+		return out, err
+	}
 	if o.elsewhere {
 		out.Went = "here"
 		return out, nil
@@ -355,6 +362,67 @@ func withAnAgent(id string) error {
 		return fail(ExitValidation, "with_a_person", "%s is in %s, where no worker goes on: move it back first", ticket.Handle(id), t.Status)
 	}
 	return nil
+}
+
+// noOtherClone refuses a ticket whose worker runs in another clone on this computer: the
+// ticket names the computer, and each clone knows only the workers it started itself.
+func noOtherClone(ctx context.Context, handle string) error {
+	// spawn.sh writes every repository it starts something in down there.
+	b, err := os.ReadFile(filepath.Join(settings.WorkersDir(), "repos"))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	here, err := gitCommonDir(g.dir)
+	if err != nil {
+		return err
+	}
+	for _, clone := range strings.Split(string(b), "\n") {
+		clone = strings.TrimSpace(clone)
+		if clone == "" {
+			continue
+		}
+		common, err := gitCommonDir(clone)
+		if err != nil || sameDir(common, here) {
+			continue // deleted since, or this one
+		}
+		recs, err := worker.Records(common)
+		if err != nil {
+			return err
+		}
+		recs = slices.DeleteFunc(recs, func(r worker.Record) bool {
+			return r.Handle() != handle || !slices.Contains(carriers, r.Lane)
+		})
+		if len(recs) == 0 {
+			continue
+		}
+		err = withScripts(func(dir worker.Scripts) error {
+			for i, l := range lookAll(ctx, dir, recs) {
+				switch {
+				case l.err != nil:
+					return fail(ExitError, "no_answer", "%s in %s: %v\nso whether a worker of %s runs in that clone cannot be told", recs[i].Pane, clone, l.err, handle)
+				case found{recs[i], l}.runs():
+					return fail(ExitValidation, "other_clone", "%s has a worker in another clone on this computer, %s: go on or stop it there", handle, clone)
+				}
+			}
+			return nil
+		})
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func sameDir(a, b string) bool {
+	x, err := os.Stat(a)
+	if err != nil {
+		return false
+	}
+	y, err := os.Stat(b)
+	return err == nil && os.SameFile(x, y)
 }
 
 // runsHere says whether a worker of the ticket runs on this computer.

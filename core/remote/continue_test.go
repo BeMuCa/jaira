@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/BeMuCa/jaira/core/gitref"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -260,5 +261,25 @@ func TestAStopEndsOnlyTheWorkerItIsFor(t *testing.T) {
 	}
 	if (Command{Op: Stop, Ticket: one, Claim: "$(id)"}).Check() == nil || (Command{Op: Status, Claim: old}).Check() == nil {
 		t.Error("a claim that is none was let through")
+	}
+}
+
+// The remote goes away right after the ticket was written: the next try knows its own
+// write from somebody else's.
+func TestAClaimThatWasWrittenIsRemembered(t *testing.T) {
+	for _, c := range []Command{goOn(one), start(one)} {
+		t.Run(string(c.Op), func(t *testing.T) {
+			r := newRig(t)
+			r.host.stand, r.host.cutOff = back, gitref.ErrOffline
+			r.send(r.laptop, c)
+			r.tick()
+			r.ran()
+			r.host.cutOff = nil
+			r.tick()
+			r.ran(string(c.Op) + " " + one)
+			if r.host.claims != 1 {
+				t.Errorf("claimed %d times", r.host.claims)
+			}
+		})
 	}
 }

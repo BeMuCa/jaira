@@ -44,7 +44,8 @@ type Host interface {
 	State(ctx context.Context, id string) (State, error)
 	// Claim writes onto the ticket that this computer works it from now on, if it is
 	// still at blob on the remote, and returns the state after that. ErrLost means it is
-	// not, and nothing was written: of two computers one gets it.
+	// not, and nothing was written: of two computers one gets it. Another error with a
+	// Blob in the State came after the ticket was written: it is this computer's.
 	Claim(ctx context.Context, id, blob string) (State, error)
 	// Lost says whether the ticket was claimed by another computer after its worker here
 	// was started.
@@ -507,12 +508,12 @@ func (l *Listener) do(ctx context.Context, j job) error {
 			switch at, err = l.Host.Claim(ctx, id, at.Blob); {
 			case errors.Is(err, ErrLost):
 				what = ErrLost.Error()
-			case err != nil:
-				return err
-			default:
-				if err := l.claimed(j, at); err != nil {
+			case at.Blob != "":
+				if err := errors.Join(l.claimed(j, at), err); err != nil {
 					return err
 				}
+			case err != nil:
+				return err
 			}
 		}
 		if what != "" {

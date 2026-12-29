@@ -3478,9 +3478,14 @@ async function elsewhere($: EngineInterface, id: string, dir: string, round: Rou
   }
   if (r.exitCode === 2) return undefined
   const said = parse<{ on?: string; went?: string; text?: string }>(withoutWarnings(r.stdout))
-  if (said?.went === 'there') return { who: 'there', note: { kind: 'onItsComputer' }, why: said.text ?? '', worker: `on ${said.on} (another computer: it reports by 'jaira inbox')` }
-  if (said?.went !== 'silent') return r.exitCode === 0 ? undefined : none(refusalText(r.stderr) || `jaira exited ${r.exitCode}`)
-  const silent = { ...none(said.text ?? ''), note: { kind: 'computerSilent', what: said.on ?? '' } } as const
+  if (said?.went === 'there') return { who: 'there', note: { kind: 'onItsComputer' }, why: 'that one took it', worker: `on ${said.on} (another computer: it reports by 'jaira inbox')` }
+  if (said?.went !== 'silent') {
+    if (r.exitCode === 0) return undefined
+    const { message = '', reason = '' } = refusalOf(r.stderr)
+    const text = message || `jaira exited ${r.exitCode}`
+    return { ...none(text), why: NOT_NAMED[reason] ?? text }
+  }
+  const silent = { ...none(said.text ?? ''), why: 'the other computer does not answer', note: { kind: 'computerSilent', what: said.on ?? '' } } as const
   // The page on the phone has a button of its own for it.
   if (forPhone.has(id)) return silent
   const choice = await $.ui.ask(oneLine(`${round.head}. ${said.text}`), { options: [t.goOnHere, t.leaveThere], header: t.silentHeader }).catch(() => undefined)
@@ -3488,11 +3493,14 @@ async function elsewhere($: EngineInterface, id: string, dir: string, round: Rou
 }
 
 // The reason in what jaira prints with --json when it refuses.
-const refusalText = (stderr: string) => {
+const refusalOf = (stderr: string): { message?: string; reason?: string } => {
   // What it says while it waits stands above the reason.
   const json = stderr.slice(Math.max(0, stderr.search(/^\{/m)))
-  return parse<{ error?: { message?: string } }>(json)?.error?.message ?? withoutWarnings(stderr).trim()
+  return parse<{ error?: { message?: string; reason?: string } }>(json)?.error ?? { message: withoutWarnings(stderr).trim() }
 }
+// Everybody on the board's remote reads a ticket's notes: what a person's computers
+// and folders are called, and what one of them said, stays in the toast.
+const NOT_NAMED: Record<string, string> = { refused: 'the other computer refused it', other_clone: 'its worker runs in another clone on this computer', runs_elsewhere: 'another computer works it' }
 
 // The ticket goes on on this computer, though another one works it: jaira writes
 // that down first, and tells the other one to stop its worker.
@@ -3507,7 +3515,7 @@ async function goOnHere($: EngineInterface, id: string, dir: string): Promise<Ha
     const who = said.went === 'same' ? 'old' : 'new'
     return { who, note: { kind: who === 'old' ? 'sameWorker' : 'newWorker' }, why: `the other computer did not answer; ${said.text ?? ''}`, worker: said.text ?? '' }
   }
-  const why = r === undefined ? 'jaira worker continue --here gave no answer in time' : refusalText(r.stderr) || `jaira exited ${r.exitCode}`
+  const why = r === undefined ? 'jaira worker continue --here gave no answer in time' : refusalOf(r.stderr).message || `jaira exited ${r.exitCode}`
   return { who: 'unsure', why, worker: `none for sure: ${why} - look with 'jaira worker ls' before you start one`, note: { kind: 'noWorker' }, said: t.lookFirst(id, why) }
 }
 

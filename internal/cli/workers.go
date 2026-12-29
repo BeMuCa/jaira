@@ -231,6 +231,11 @@ func startWorker(ctx context.Context, t *ticket.Ticket, o startOpts, stderr io.W
 		if i := slices.IndexFunc(had, func(f found) bool { return f.err != nil }); i >= 0 && !o.force {
 			return fail(ExitError, "no_answer", "%s: %v\nso whether an earlier agent of %s still runs cannot be told; --force starts one anyway", had[i].rec.Pane, had[i].err, handle)
 		}
+		if !o.force && slices.Contains(carriers, o.lane) {
+			if err := noOtherClone(ctx, handle); err != nil {
+				return err
+			}
+		}
 		if !o.claimed && !o.force && slices.Contains(carriers, o.lane) {
 			if err := claimForStart(t.ID); err != nil {
 				return err
@@ -399,13 +404,16 @@ start that waits there out of the queue.`,
 // newWorkerClaimCmd is what spawn.sh asks before it starts a worker by itself.
 func newWorkerClaimCmd() *cobra.Command {
 	return &cobra.Command{Use: "claim <id>", Short: "Say that this computer works a ticket, for spawn.sh", Hidden: true, Args: exactArgs(1),
-		RunE: func(_ *cobra.Command, args []string) error {
+		RunE: func(cmd *cobra.Command, args []string) error {
 			s, err := openStore()
 			if err != nil {
 				return err
 			}
 			t, err := s.Load(args[0])
 			if err != nil {
+				return err
+			}
+			if err := noOtherClone(cmd.Context(), ticket.Handle(t.ID)); err != nil {
 				return err
 			}
 			return claimForStart(t.ID)

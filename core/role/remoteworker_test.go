@@ -419,3 +419,64 @@ func TestATicketTakenBackKeepsItsWorker(t *testing.T) {
 		t.Errorf("the question is gone:\n%s", got)
 	}
 }
+
+// Two clones on one computer: the ticket names the computer, the records are each
+// clone's own.
+func TestAWorkerInAnotherCloneIsTheOnlyOne(t *testing.T) {
+	t.Parallel()
+	server, laptop := twoComputers(t, "claude-bg")
+	on := "--on=" + laptop.starter
+	other := *server
+	other.repo = filepath.Join(filepath.Dir(server.repo), "second", "shop")
+	for _, args := range [][]string{
+		{"clone", "-q", filepath.Join(filepath.Dir(filepath.Dir(server.repo)), "origin.git"), other.repo},
+		{"-C", other.repo, "config", "user.name", "t"},
+		{"-C", other.repo, "config", "user.email", "t@example.invalid"},
+	} {
+		if b, err := exec.Command("git", args...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, b)
+		}
+	}
+	other.must(t, "init")
+	other.must(t, "fetch")
+	other.must(t, "worker", "start", other.handle)
+	only := func() {
+		t.Helper()
+		if a, b := server.read("a1/state"), server.read("a2/state"); a != "working" || b != "" {
+			t.Fatalf("a1 %q, a2 %q", a, b)
+		}
+	}
+	only()
+	server.must(t, "fetch")
+	for _, args := range [][]string{{"start"}, {"claim"}, {"continue"}, {"continue", "--here"}, {"continue", "--elsewhere"}} {
+		_, errOut, code := server.run(append([]string{"worker", args[0], server.handle}, args[1:]...)...)
+		if code != 3 || !strings.Contains(errOut, "another clone on this computer, "+other.repo) {
+			t.Errorf("%v: exit %d\n%s", args, code, errOut)
+		}
+		only()
+	}
+	// Asked from the laptop, where the clone without the worker listens.
+	laptop.must(t, "fetch")
+	said := make(chan string)
+	go func() {
+		_, errOut, code := laptop.run("worker", "continue", laptop.handle, on)
+		said <- strconv.Itoa(code) + errOut
+	}()
+	for out := ""; out == ""; {
+		select {
+		case out = <-said:
+			if !strings.HasPrefix(out, "3") || !strings.Contains(out, "another clone") {
+				t.Errorf("the laptop heard %s", out)
+			}
+		default:
+			server.must(t, "worker", "listen", "--once")
+		}
+	}
+	only()
+	// Its worker ended, and the ticket is free for any clone here.
+	server.set(t, "a1/state", "stopped")
+	server.must(t, "worker", "start", server.handle)
+	if got := server.read("a2/state"); got != "working" {
+		t.Errorf("a2 %q", got)
+	}
+}

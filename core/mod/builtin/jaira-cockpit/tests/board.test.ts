@@ -3012,7 +3012,7 @@ describe('give back', () => {
     const at = (what: (r: string[]) => boolean) => w.ran.findIndex(what)
     expect(at(r => r[1] === 'worker')).toBeGreaterThan(at(r => r[1] === 'note' && r[3]!.startsWith('Given back')))
     noneHere(w)
-    expect(ran(w, 'jaira', 'note', 'MG677R').at(-1)?.[3]).toBe('cockpit: given back to its worker on another computer - its worker goes on on box')
+    expect(ran(w, 'jaira', 'note', 'MG677R').at(-1)?.[3]).toBe('cockpit: given back to its worker on another computer - that one took it')
   })
 
   for (const [choice, goesOn] of [['Go on here', true], ['Leave it there', false]] as const) {
@@ -3029,7 +3029,7 @@ describe('give back', () => {
       expect(here).toHaveLength(goesOn ? 1 : 0)
       if (goesOn) expect(here[0]).toContain(`uds:${SOCKET}`)
       noneHere(w)
-      expect(ran(w, 'jaira', 'note', 'MG677R').at(-1)?.[3]).toMatch(goesOn ? /given back to a new worker - the other computer did not answer; herdr w1:p42/ : /given back to nobody .* - box does not answer/)
+      expect(ran(w, 'jaira', 'note', 'MG677R').at(-1)?.[3]).toMatch(goesOn ? /given back to a new worker - the other computer did not answer; herdr w1:p42/ : /given back to nobody .* - the other computer does not answer$/)
     })
   }
 
@@ -3039,7 +3039,8 @@ describe('give back', () => {
     await startSession($)
     await giveBack($, w)
     noneHere(w)
-    expect(ran(w, 'jaira', 'note', 'MG677R').at(-1)?.[3]).toBe('cockpit: given back to nobody (no worker started) - box: changed')
+    expect(ran(w, 'jaira', 'note', 'MG677R').at(-1)?.[3]).toBe('cockpit: given back to nobody (no worker started) - the other computer refused it')
+    expect(w.toasts.at(-1)).toContain('box: changed')
   })
 
   test('a jaira that knows neither the command nor --no-continue gives back as before', async ($, on) => {
