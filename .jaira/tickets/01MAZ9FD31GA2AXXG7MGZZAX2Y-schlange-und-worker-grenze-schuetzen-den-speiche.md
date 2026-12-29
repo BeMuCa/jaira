@@ -1,7 +1,7 @@
 ---
 id: 01MAZ9FD31GA2AXXG7MGZZAX2Y
 title: "Schlange und Worker-Grenze schuetzen den Speicher nicht: am 2026-12-28 hat Linux Sessions beendet"
-status: critique
+status: testing
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -19,7 +19,7 @@ related:
   - 01MAY96P52Z13MG9ZBH18TC0RA
 commits: []
 created-at: 2026-12-28T21:39:02Z
-updated-at: 2026-12-29T02:22:41Z
+updated-at: 2026-12-29T02:32:35Z
 updated-by: Sascha
 claimed-by: NVV6MG-883559
 claimed-at: 2026-12-28T23:57:02Z
@@ -28,7 +28,7 @@ outcome-why: "On 2026-12-28 Linux ended the teamlead and workers, because sessio
 outcome-resolves: "DoD 1-3 by core/queue and spawn.sh with their tests, 4 and 8 by the role texts and 'jaira queue', 5 by its warning lines, 6 by wakeForDied in the cockpit, 7 by docs/COMMANDS.md and the release note."
 executed-by: opus-5-6 medium
 review-summary: none
-review-gaps: "removed: the limit was worked out twice per run, systemd-run looked up twice; left: ReadMemory reads /proc/meminfo a second time for the swap, the line's own reading (Machine) is polled twice a second and needs none of it"
+review-gaps: "removed: the limit was worked out twice per run, systemd-run looked up twice; a comment moved back to its function; left: ReadMemory reads /proc/meminfo a second time for the swap, the line's own reading (Machine) is polled twice a second and needs none of it"
 test-verdict: "pass: wintrap, shipped files, core/queue, internal/cli TestQueue* and the worker limit tests green (RC=0), the cockpit's own tests green; seen by hand: floor holds a run back, one of two parallel runs over its limit ends with 137 and the other goes on, kill -9 of jaira leaves nothing, without systemd or its bus it runs without a limit and jaira queue warns, --memory 0 exits 2; whole suite: not run yet"
 hunt-verdict: "fail: a worker ended for lack of memory is told of with the wrong reason, or not at all, when one board read failed in that minute (register.tsx wakeForDied)"
 round: 2
@@ -92,3 +92,7 @@ back-count: 1
 - **2026-12-29 01:51 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-29 01:58 · Sascha** — fixed after the hunt, each by its class: the kill counter now belongs to the look that lists the tabs (read before and after), an old look judges nothing; it counts kills in the control groups sessions run in, not every one of the machine; the list of who is alive is one per Herdr; the scope has a description of its own instead of the command line.
 - **2026-12-29 02:22 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-29 02:23 · Sascha** — critique, round 2: the four findings of the hunt are answered at their cause; nothing new. Let stand: a kill that falls between the first count and the tab list is counted for one more minute, so a tab closed in that minute may carry the memory reason.
+- **2026-12-29 02:23 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-29 02:29 · Sascha** — waiting: wintrap and shipped-files tests after the optimize edit (heavy) since 02:29
+- **2026-12-29 02:32 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)

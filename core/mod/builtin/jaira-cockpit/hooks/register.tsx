@@ -962,12 +962,6 @@ async function wakeForStalled($: EngineInterface): Promise<void> {
   for (const old of keys.slice(0, Math.max(0, keys.length - 100))) await unmark($, old)
 }
 
-// An agent that ended in the middle of its ticket wakes the teamlead within two
-// minutes, with the reason where Linux ended it for lack of memory: nothing
-// else says so, and the 20 minutes of a standstill are long for a ticket nobody
-// works. Who was alive is kept in the store all sessions share, so one that was
-// ended along with its workers, and starts again, still learns of them. Whose it
-// is to say goes as for a worker that stands still.
 type Alive = { labels: string[]; kills: Kills }
 async function kept<T>($: EngineInterface, key: string): Promise<T | undefined> {
   return (unstored.get(key) ?? (await $.store.get(key).catch(() => undefined))) as T | undefined
@@ -981,6 +975,13 @@ async function killsNow($: EngineInterface): Promise<Kills> {
   const groups = Object.keys(known?.kills ?? {}).filter(g => g !== 'all')
   return killsOf((await run($, ['sh', '-c', KILLS_SCRIPT, 'sh', ...groups], board!.dir))?.stdout ?? '')
 }
+
+// An agent that ended in the middle of its ticket wakes the teamlead within two
+// minutes, with the reason where Linux ended it for lack of memory: nothing
+// else says so, and the 20 minutes of a standstill are long for a ticket nobody
+// works. Who was alive is kept in the store all sessions share, so one that was
+// ended along with its workers, and starts again, still learns of them. Whose it
+// is to say goes as for a worker that stands still.
 async function wakeForDied($: EngineInterface): Promise<void> {
   if (await carries($)) return
   // An old look, where the board could not be read since, says nothing new.
