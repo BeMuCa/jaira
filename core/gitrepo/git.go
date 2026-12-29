@@ -526,14 +526,18 @@ func patchSides(patch string) (before, after string) {
 // subdirectory of it (init and share support that), so its .jaira/ is
 // matched below the board's own prefix; a path outside the board's
 // directory is code.
-func (r *Repo) anyCode(list string) bool {
+func (r *Repo) anyCode(list string) bool { return len(r.codeIn(list)) > 0 }
+
+// codeIn is git's NUL-separated list of paths without the board data in it.
+func (r *Repo) codeIn(list string) []string {
 	prefix := r.boardPrefix()
+	var code []string
 	for _, p := range strings.Split(list, "\x00") {
 		if p = strings.TrimSpace(p); p != "" && isCode(prefix, p) {
-			return true
+			code = append(code, p)
 		}
 	}
-	return false
+	return code
 }
 
 // boardPrefix is the board's directory below the repository root, "" at it.

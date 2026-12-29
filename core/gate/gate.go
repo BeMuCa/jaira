@@ -44,6 +44,7 @@ const (
 	CodeVerdictSendBack = "verdict_sends_back"
 	CodeNeedsBughunt    = "needs_bughunt"
 	CodeHuntUncommitted = "hunt_uncommitted"
+	CodeNeedsClosing    = "needs_closing_hunt"
 	// CodeNeedsApproval: the lane requires-approval of a lane the ticket
 	// was never let out of by a person.
 	CodeNeedsApproval = "needs_approval"
@@ -236,6 +237,8 @@ type HuntReport struct {
 	State       string
 	At          string
 	Head        string
+	// ClosingDue: a hunt found a blocker and no closing hunt ran since.
+	ClosingDue bool
 }
 
 // CheckAdvance decides whether t may move to req.To.
@@ -724,7 +727,15 @@ func huntAgainstMove(r HuntReport, t *ticket.Ticket, target *lane.Lane) Violatio
 	var msg string
 	switch r.State {
 	case "ok", "skipped":
-		return nil
+		if !r.ClosingDue {
+			return nil
+		}
+		return Violations{{
+			Code: CodeNeedsClosing,
+			Message: fmt.Sprintf(
+				"a bug hunt found a blocker on %s, and since then only the corrections were read: lane %q needs one closing hunt over the whole change. Run /jaira-role-bughunt %s ('jaira hunt %s' says what it reads; a role that does not know that command is updated by 'jaira update --roles --lanes'), then try this move again — or, as the person deciding, pass --force",
+				h, target.ID, h, h),
+		}}
 	case "unknown":
 		return Violations{{
 			Code: CodeHuntUncommitted,
