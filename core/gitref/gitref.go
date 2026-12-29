@@ -664,8 +664,8 @@ func (r *Repo) RemoteBranch(remote, branch string) (string, error) {
 	return sha, err
 }
 
-func (r *Repo) lsRemote(pattern string) (string, error) {
-	out, errb, err := r.run("", "ls-remote", r.remote(), pattern)
+func (r *Repo) lsRemote(patterns ...string) (string, error) {
+	out, errb, err := r.run("", append([]string{"ls-remote", r.remote()}, patterns...)...)
 	if errors.Is(err, ErrNoGit) {
 		return "", err
 	}
@@ -710,6 +710,16 @@ func boardName(url string) string {
 		}
 	}
 	return strings.TrimSuffix(strings.TrimRight(rest, "/"), ".git")
+}
+
+// InboxTips asks the remote where the inboxes of the recipients with these slugs
+// stand, and fetches nothing. Two equal answers mean nothing was written in between.
+func (r *Repo) InboxTips(to ...string) (string, error) {
+	patterns := make([]string, len(to))
+	for i, slug := range to {
+		patterns[i] = InboxPrefix + slug + "/*"
+	}
+	return r.lsRemote(patterns...)
 }
 
 // ListInboxPairs returns every inbox ref the clone has, as "<recipient>/<sender>"

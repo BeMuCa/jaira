@@ -195,6 +195,7 @@ type hub struct {
 	mu     sync.Mutex
 	refs   map[string]memRef
 	writes int
+	looks  int // how often InboxTips was asked
 }
 
 // memRepo is a clone of a hub. It answers as gitref.Repo does, see
@@ -261,6 +262,22 @@ func (r *memRepo) WriteInbox(to, from string, content []byte, lease string) (str
 	delete(r.hub.refs, ref)
 	delete(r.refs, ref)
 	return "", nil
+}
+
+func (r *memRepo) InboxTips(to ...string) (string, error) {
+	r.hub.mu.Lock()
+	defer r.hub.mu.Unlock()
+	r.hub.looks++
+	var out []string
+	for ref, at := range r.hub.refs {
+		for _, slug := range to {
+			if strings.HasPrefix(ref, gitref.InboxPrefix+slug+"/") {
+				out = append(out, at.commit+"\t"+ref)
+			}
+		}
+	}
+	slices.Sort(out)
+	return strings.Join(out, "\n"), nil
 }
 
 func (r *memRepo) ListInboxPairs() ([]string, error) {

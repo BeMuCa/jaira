@@ -147,6 +147,8 @@ type World = {
   // The commits `git merge-base --is-ancestor <commit> HEAD` finds in the
   // checkout it runs in, by directory ('@/...'); any other answers 1.
   contains: Record<string, string[]>
+  // What each `jaira answering next --json` prints, in turn; then nothing new.
+  mail: string[]
   // What the plugin submitted to this session's conversation itself.
   submitted: string[]
   // How often the board's answers were looked for.
@@ -343,6 +345,7 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
     filled: [],
     store: new Map(Object.entries(opts.store ?? {})),
     status: [],
+    mail: [],
     refusals: [{ code: 'needs_human', message: 'lane "signoff" is a human checkpoint' }],
     warns: false,
     version: '0.3.7',
@@ -508,6 +511,7 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
       if (w.tabAfterSpawn !== undefined) w.tabs = [w.tabAfterSpawn]
       return refuse(w.spawnFails)
     }
+    if (cmd === 'jaira' && args[0] === 'answering') return args[1] === 'next' ? ok(w.mail.shift() ?? JSON.stringify({ on: true, keys: [] })) : ok()
     if (cmd === 'jaira' && args[0] === 'pull') {
       if (w.pullFails !== undefined) return refuse(w.pullFails)
       delete w.disk[here]
@@ -1405,6 +1409,62 @@ describe('waiting for you', () => {
     expect(ran(w, 'bash', REAP)).toHaveLength(1)
     await w.clock.advance(60_000)
     expect(ran(w, 'bash', REAP)).toHaveLength(2)
+  })
+
+  // AHVD53: a colleague's question, which jaira hands to one session.
+  const mailRuns = (w: World) => w.ran.filter(a => a[0] === 'jaira' && a[1] === 'answering')
+  const handed = (...keys: string[]) => JSON.stringify({ on: true, keys })
+  const typed = (text: string) => ({ text, origin: { kind: 'composer' } }) as never
+
+  test('only a teamlead session asks for messages, and is woken without their text', async ($, on) => {
+    const w = world(on)
+    w.mail = [handed(), handed('msg:0a1b'), handed()]
+    await startSession($)
+    await $.prompt.submit(typed('what about jaira-teamlead?'))
+    await w.clock.advance(20_000)
+    expect(mailRuns(w)).toEqual([])
+    await $.prompt.submit(typed('/jaira-teamlead'))
+    await w.clock.advance(20_000)
+    expect(mailRuns(w)).toEqual([['jaira', 'answering', 'next', '--json', '--session', 'abcdef123456', '--fresh', '@/repo']])
+    expect(w.submitted).toEqual([])
+    for (let i = 0; i < 2; i++) await w.clock.advance(20_000)
+    expect(mailRuns(w)).toHaveLength(3)
+    expect(mailRuns(w).slice(1).some(a => a.includes('--fresh'))).toBe(false)
+    expect(w.submitted).toHaveLength(1)
+    expect(w.submitted[0]).toMatch(/^jaira-cockpit: a message of a colleague came .* jaira answering show msg:0a1b\n/)
+  })
+
+  test('the skill makes a session the teamlead too, and an agent\'s session is none', async ($, on) => {
+    const w = world(on)
+    await startSession($)
+    await $.tool.call({ tool: 'Skill', skill: 'jaira-teamlead' } as never).catch(() => undefined)
+    await w.clock.advance(20_000)
+    expect(mailRuns(w)).toHaveLength(1)
+    await $.prompt.submit(typed('/jaira-worker T8QS1Y'))
+    await w.clock.advance(60_000)
+    expect(mailRuns(w)).toHaveLength(1)
+  })
+
+  test('messages that did not reach the session are asked for again', async ($, on) => {
+    const w = world(on, { store: { 'teamlead:abcdef123456': true } })
+    w.mail = [handed('msg:0a1b', 'msg:2c')]
+    w.drops = true
+    await startSession($)
+    await w.clock.advance(20_000)
+    w.drops = false
+    await w.clock.advance(20_000)
+    await w.clock.advance(20_000)
+    expect(mailRuns(w).map(a => a.includes('--fresh'))).toEqual([true, true, false])
+  })
+
+  test('nothing but a key reaches the prompt, and an older jaira wakes nobody', async ($, on) => {
+    const w = world(on, { store: { 'teamlead:abcdef123456': true } })
+    w.mail = ['jaira: unknown command', handed('@/etc/passwd', 'msg:0a; rm'), JSON.stringify({ keys: ['msg:0a'] })]
+    await startSession($)
+    for (let i = 0; i < 3; i++) await w.clock.advance(20_000)
+    // Whatever failed may have been an answer with messages in it.
+    expect(mailRuns(w).map(a => a.includes('--fresh'))).toEqual([true, true, false])
+    expect(w.submitted).toEqual([])
   })
 
   // W4KK5T: a worker that stands still wakes the teamlead, once per standstill.

@@ -1,0 +1,3 @@
+- Run `jaira answering on` at a terminal to let your teamlead answer questions colleagues send you with `jaira msg` in this project, also while you are away: it is off until you do, needs the jaira-cockpit in the teamlead's session, and `jaira answering off` ends it.
+- Look at your messages in Comms or acknowledge them with `jaira inbox --ack`: after 10 messages of one person you have not looked at, your teamlead gets no more of theirs until you do.
+- ! Run `jaira update --roles` and start your teamlead again with `/jaira-teamlead`: a session started before this version is not woken by messages.
