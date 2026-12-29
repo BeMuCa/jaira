@@ -75,32 +75,22 @@ func (j judgement) leaseOf(known bool) string {
 // heldAs is the commit an outbox entry's write is in the history of sha as, "" when
 // it is not in there. The bytes do not say it: a write that takes the one before it
 // back within a second has those of an earlier state, which was sent when this one is
-// not. An entry that changed nothing counts as held in sha itself.
+// not. Only for the newest state they are enough, it says what the write says.
 func (y *Syncer) heldAs(e outbox.Entry, sha string) string {
 	if sha == "" {
 		return ""
 	}
-	if y.Repo.Contains(sha, e.Commit) {
+	if y.Repo.Took(e.ID, sha, e.Commit) {
 		return e.Commit
 	}
 	content := []byte(e.Content)
 	if e.Commit == "" && y.Repo.HadAt(sha, content) { // queued by an older jaira
 		return y.Repo.Holding(e.ID, sha, content)
 	}
-	now, err := y.Repo.ReadAt(e.ID, sha)
-	if err == nil && (bytes.Equal(now, content) || y.changedNothing(e)) {
+	if now, err := y.Repo.ReadAt(e.ID, sha); err == nil && bytes.Equal(now, content) {
 		return sha
 	}
 	return ""
-}
-
-// changedNothing reports whether an entry has nothing to lose, as after filing a
-// ticket: no write since its lease changed a byte. Such a chain is taken away unsent
-// (gitref.tidyLocal) and is in no history. Every write counts and not the last one
-// alone: the entry stands for all that its tree has not sent, and one taken back was
-// a change too.
-func (y *Syncer) changedNothing(e outbox.Entry) bool {
-	return e.Lease != "" && e.Commit != "" && y.Repo.SameSince(e.ID, e.Lease, e.Commit)
 }
 
 // writeLocal puts a write on the local ref and returns its commit; nil content is a

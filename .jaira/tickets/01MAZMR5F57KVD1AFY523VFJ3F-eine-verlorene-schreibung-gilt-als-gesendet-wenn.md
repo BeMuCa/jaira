@@ -18,22 +18,22 @@ related:
   - 01MASY0EJRATMDH2TF73CFN1YW
 commits: []
 created-at: 2026-12-29T00:56:04Z
-updated-at: 2026-12-29T05:50:57Z
+updated-at: 2026-12-29T06:27:37Z
 updated-by: Sascha
 claimed-by: NVV6MG-803606
 claimed-at: 2026-12-29T04:56:58Z
-outcome-what: "Eine wartende Schreibung merkt sich ihren Commit in der lokalen Kette (outbox.Entry.commit). sendLocal, settleLocal, Base, jaira pull und jaira update fragen danach (heldAs) statt nach gleichem Text. Eine Kette ohne jede Textaenderung seit der Lease gilt als gesendet (changedNothing)."
+outcome-what: "Eine wartende Schreibung merkt sich ihren Commit in der lokalen Kette (outbox.Entry.commit). sendLocal, settleLocal, Base, jaira pull und jaira update fragen, ob jede Aenderung bis zu diesem Commit in der Geschichte des Refs liegt (heldAs, gitref.Took), statt nach gleichem Text."
 outcome-why: "Gleicher Text hiess 'gesendet'. Nahm eine Schreibung die vorige in derselben Sekunde zurueck und verlor, erfuhr es niemand."
 outcome-resolves: "Punkt 1+2: der neue Test war rot und ist gruen. Punkt 3: Liste in der Notiz. Punkt 4: Release-Notiz. Geprueft: zwei Sender zugleich, Abbruch zwischen Ablehnen und Melden, Eintraege aelterer Versionen ohne Commit (weiter Textvergleich); Rechte nicht beruehrt."
 executed-by: opus-5-6 medium
 review-summary: none
-review-gaps: "gitref.WriteLocal entfernt (nur noch Tests riefen es), moveLocal und PutLocal zu einem zusammengelegt; superseded/waiting bleiben beide: einer liefert den Eintrag, der andere nur ja/nein"
+review-gaps: "gitref.WriteLocal entfernt (nur noch Tests riefen es), moveLocal und PutLocal zusammengelegt; Runde 2: addsNothing samt Merge durch changedNothing ersetzt, sonst nichts"
 test-verdict: "pass: betroffene Tests gruen (RC=0): core/refsync ganz, internal/cli mit Ref-Bezug (207 Tests), outbox/gitref/snapshot/release/wintrap mit -race, role. Punkte 1-4 im Baum geprueft. Am Programm: Rennen zweier Schreiber - einer gesendet, der andere abgelehnt und gemeldet; Remote lehnt Push ab - bleibt in der Warteschlange, geht spaeter raus. Der Fall in genau einer Sekunde nur im Test, nicht am Programm. whole suite: not run yet"
-hunt-verdict: "fail: addsNothing vergleicht nur die letzte Schreibung des Eintrags; eine fruehere verlorene gilt als gesendet"
-round: 2
+hunt-verdict: "fail: changedNothing zaehlt Schreibungen mit, die der Remote schon hat; ein Ablegen ohne Aenderung danach gilt faelschlich als verloren"
+round: 3
 back-from: testing
 back-by: lane
-back-count: 1
+back-count: 2
 ---
 
 # Eine verlorene Schreibung gilt als gesendet, wenn der Ref denselben Text schon einmal hatte
@@ -43,7 +43,7 @@ back-count: 1
 - [x] Ein Test ohne Zeitabhaengigkeit stellt den Fall in sendLocal nach und ist vor der Aenderung rot; zeigt er, dass der Fall nicht eintreten kann, steht das als Notiz hier und das Ticket wird zur Ablehnung vorgelegt
   proof: TestALostWriteWhoseTextTheRefHadBeforeIsTold (core/refsync/local_test.go); vor der Aenderung in 3 von 3 Faellen rot: 'is sent'
 - [x] Eine verlorene Schreibung wird als verloren gemeldet, auch wenn der Ref denselben Text schon hatte
-  proof: heldAs + changedNothing in core/refsync/local.go; TestALostWriteWhoseTextTheRefHadBeforeIsTold, TestAnEarlierWriteOfTheEntryIsLostToo, TestNoWriteGoesOverALostOneThatIsNotToldYet
+  proof: heldAs in core/refsync/local.go, Took in core/gitref/local.go; TestALostWriteWhoseTextTheRefHadBeforeIsTold, TestAnEarlierWriteOfTheEntryIsLostToo, TestNoWriteGoesOverALostOneThatIsNotToldYet, TestFilingAWriteTheRemoteHasIsNotLost
 - [x] Alle weiteren Stellen, die mit Had oder HadAt 'gesendet' schliessen, sind geprueft und in der Notiz genannt
   proof: Notiz 'Had/HadAt geprueft (Punkt 3)' auf diesem Ticket
 - [x] core/release/notes/<ID>.md
@@ -80,3 +80,12 @@ Eine Schreibung, der auf dem Remote nichts fehlt (Ablegen ohne Textaenderung), g
 - **2026-12-29 05:49 · Sascha** — Entscheidung (worker): addsNothing (Merge gegen den Remote) faellt weg. Neu: nur eine Kette, die seit der Lease keine einzige Textaenderung hat, gilt als gesendet. Folge: in derselben Sekunde zurueckgenommen + anderer aendert ANDERES Feld -> wird als abgelehnt gemeldet statt still; lieber einmal zu viel. Dazu refresh (jaira pull), das noch HadNewest fragt: gehoert zu Punkt 3, war uebersehen.
 - **2026-12-29 05:50 · Sascha** — Punkt 3, Nachtrag: refresh (jaira pull, refsync.go) fragte HadNewest nach dem Text, jetzt heldAs; Test rot vor der Aenderung. MilestoneHad: Dateien von Milestones, dort bleibt eine abgelehnte Schreibung in der Warteschlange - nicht betroffen.
 - **2026-12-29 05:50 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-29 05:51 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-29 05:51 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-29 05:51 · Sascha** — waiting: bug hunt (Agent) und Tests since 05:51
+- **2026-12-29 06:25 · Sascha** — bughunt: change: blocker: core/refsync/local.go:103 (changedNothing) and core/gitref/local.go:296 (SameSince) - class: an entry whose lease is older than writes the remote has meanwhile taken; the whole range lease..commit counts as unsent, although part of it is in the history of the sha that is asked about, so a last write that changed nothing is told as lost. Same answer in every caller of heldAs: local.go:265, :288, :302, :451, lift.go:216, and Base/refresh in refsync.go:2300, :2396 (there it would refuse as unsent). Example: tree wt writes W offline, another tree's send (its own Flush, or settleLocal of a release) or a push killed before its bookkeeping puts W on the remote, wt's entry keeps the lease from before W; wt files the ticket with the same bytes, tidyLocal takes that commit away, a teammate then changes another field. wt's flush: Rejected, 'somebody else wrote it', a refused mark and a kept copy, although W is in the remote's history and nothing is lost; expected Sent with the Taken notice. Also when the ticket is judged by Base before another tree's chain X is sent and filed after it: the lease is then the base of X. Brought in by 870549b0e. ran: scratch test, 3 ways in (Base before the send, sent by the other tree's Release, killed after the push) + RecordFiled + elsewhereSets + Flush: all 3 Rejected at 870549b0e, all 3 Sent/taken with core/refsync of 73617e4ae; the control with a normal settle is Sent in both. What is missing: the writes the asked sha already contains are not left out of the range
+- **2026-12-29 06:25 · Sascha** — hunt report: 1 finding, a change and a blocker, as a note on 3VFJ3F | read whole: core/gitref/local.go, core/refsync/local.go; read as the correction and what it touches: record/recordRef, Base, refresh, Pull, Flush in core/refsync/refsync.go, send.go, lost.go, lift.go, core/outbox queue/settle/track | not checked: Base and Lift giving the wrong answer were read, not run; the full test suite was not run
+- **2026-12-29 06:25 · Sascha** — bughunt: done at 870549b0e - fix check, 1 findings (1 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/gitref/local.go core/gitref/subfolder_test.go core/outbox/outbox.go core/refsync/lift.go core/refsync/local.go core/refsync/local_test.go core/refsync/lost.go core/refsync/refsync.go core/refsync/send.go core/release/notes/3VFJ3F.md
+- **2026-12-29 06:26 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-29 06:26 · Sascha** — Entscheidung (worker): eine Regel statt Sonderfaellen (gitref.Took): eine Schreibung ist in sha, wenn jeder Commit bis zu ihrem, der Bytes aendert, in der Geschichte von sha liegt (rev-list commit ^sha -- Datei ist leer). Die Lease wird nicht gefragt: sie kann aelter sein als das, was der Remote schon hat.
+- **2026-12-29 06:27 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)

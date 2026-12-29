@@ -1133,6 +1133,39 @@ func TestAnEarlierWriteOfTheEntryIsLostToo(t *testing.T) {
 	}
 }
 
+// The remote has the entry's write, and the queue does not know: another send took it
+// along, or one died before its bookkeeping. Filing the ticket as it is adds nothing,
+// so nothing is lost when somebody else goes on; only what the file lacks is told.
+func TestFilingAWriteTheRemoteHasIsNotLost(t *testing.T) {
+	for name, send := range map[string]func(t *testing.T, main, wt side, id string){
+		"sent by another tree": func(t *testing.T, main, _ side, id string) {
+			if _, err := main.syncer.Release(id, true); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"killed after the push": func(t *testing.T, _, wt side, id string) {
+			l := local(t, wt, id)
+			if err := wt.syncer.Repo.SendLocal(id, l); err != nil {
+				t.Fatal(err)
+			}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			main, wt, id, remote := twoTrees(t)
+			setGoal(t, wt, id, "wt's")
+			send(t, main, wt, id)
+			if err := wt.syncer.RecordFiled(id, []byte(onRemote(t, remote, id))); err != nil {
+				t.Fatal(err)
+			}
+			elsewhereSets(t, remote, id, map[string]string{ticket.FieldContext: "ada's context"})
+			flushSent(t, wt)
+			if lost := wt.syncer.LostRaces(); len(lost) != 1 || !lost[0].Taken {
+				t.Errorf("want her change told, and the write as taken: %+v", lost)
+			}
+		})
+	}
+}
+
 // The chain was refused and its entry is not told yet: a send can die in between. A
 // write made now would take the entry's place, and nobody would hear of it.
 func TestNoWriteGoesOverALostOneThatIsNotToldYet(t *testing.T) {

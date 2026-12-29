@@ -287,13 +287,15 @@ func (r *Repo) Contains(tip, sha string) bool {
 	return err == nil
 }
 
-// SameSince reports whether no state made on since, up to tip, has other bytes than
-// the one before it.
-func (r *Repo) SameSince(id, since, tip string) bool {
-	if !r.Contains(tip, since) {
+// Took reports whether the history of sha has every write up to the state commit that
+// changed a byte. It is Contains, but for a write that changed nothing, as filing a
+// ticket: tidyLocal takes that one away unsent. An earlier write that is missing
+// counts, for it was not sent either.
+func (r *Repo) Took(id, sha, commit string) bool {
+	if sha == "" || commit == "" {
 		return false
 	}
-	out, _, err := r.run("", "rev-list", "--full-history", "--max-count=1", since+".."+tip, "--", ":(top)"+id+".md")
+	out, _, err := r.run("", "rev-list", "--full-history", "--max-count=1", commit, "^"+sha, "--", ":(top)"+id+".md")
 	return err == nil && strings.TrimSpace(out) == ""
 }
 
