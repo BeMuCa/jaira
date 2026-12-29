@@ -33,11 +33,17 @@ for a browser run), in the background: it starts when the machine has room,
 over all repositories; output and exit code stay the command's. It says at
 which place it waits and about how long: leave it there and report only with
 its result, never with tests left out. The tests of one package or file are
-small: `jaira queue run <command>` without `--as`. What takes seconds does not
-belong in the queue at all: run a single quick test, a formatter or a linter of
-one file directly. When `jaira queue run` says that a command has waited for
-much longer than its kind takes, stop it and run it directly if it is one of
-these; a heavy one stays.
+small: `jaira queue run <command>` without `--as`, and so is a single quick
+test. No test, build or npm run goes beside the queue; only a formatter or a
+linter of one file is run directly. When `jaira queue run` says that a command
+has waited for much longer than its kind takes, stop it if it is one of these; a
+heavy one stays. One that ends with 137 and "went over its limit" took too much
+memory: report that, it is no failing test.
+
+A container runs outside the queue, whatever started it, so it needs a limit of
+its own: `docker run --memory 2g --oom-score-adj 900 ...`, or `mem_limit` and
+`oom_score_adj` in a compose file. Without them Linux ended the sessions on
+2026-12-28 and left the containers that had filled the memory.
 
 Two hits with no way to choose, or none at all: report that, name what you
 looked at, and stop. A guessed command that half-runs reads as a real result.

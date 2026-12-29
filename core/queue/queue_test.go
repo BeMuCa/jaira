@@ -13,7 +13,7 @@ import (
 )
 
 // box is a machine of 8 cores and 16 GB with nothing else on it.
-var box = Machine{Cores: 8, MemMB: 16000, FreeMB: 15000}
+var box = Machine{Cores: 8, MemMB: 16000, FreeMB: 15000, FloorMB: 2000}
 
 func load(cores float64, mb, seconds int) Load {
 	return Load{Cores: cores, MemMB: mb, Seconds: seconds}
@@ -47,28 +47,31 @@ func TestAdmit(t *testing.T) {
 		waited time.Duration
 		why    string // "" starts
 	}{
-		"a heavy one alone":                       {box, []Entry{waitingVideo}, 0, ""},
-		"two videos are too much together":        {box, []Entry{video, waitingVideo}, 0, "cores"},
-		"and stay so however long it takes":       {box, []Entry{video, waitingVideo}, time.Hour, "cores"},
-		"a suite fits beside a video":             {box, []Entry{video, suite}, 0, ""},
-		"nobody overtakes an earlier heavy one":   {box, []Entry{video, waitingVideo, suite}, time.Hour, "its turn comes after video of AB12CD"},
-		"a small one goes past them all":          {box, []Entry{video, waitingVideo, little}, 0, ""},
-		"what a run uses is not counted twice":    {on(5, 12000), []Entry{used, suite}, 0, ""},
-		"a heavy one's cores do not stop a small": {on(8, 12000), []Entry{func() Entry { e := used; e.Used.Cores = 8; return e }(), little}, 0, ""},
-		"programs outside the queue count":        {on(5, 15000), []Entry{waitingVideo}, 0, "cores"},
-		"but not for ever":                        {on(8, 15000), []Entry{waitingVideo}, patience, ""},
-		"memory taken outside counts":             {on(0, 3000), []Entry{waitingVideo}, 0, "memory"},
-		"memory a run will still take counts":     {on(0, 5500), []Entry{run("build", 1, 3000, true), suite}, 0, "memory"},
-		"a small one waits on a full machine":     {on(8, 15000), []Entry{little}, 0, "all 8 cores"},
-		"a small one waits for memory":            {on(0, 900), []Entry{little}, 0, "memory"},
-		"but not for ever either":                 {on(8, 0), []Entry{little}, patienceSmall, ""},
-		"many small ones at once fill it":         {box, append(littles, little), 0, "all 8 cores"},
-		"more than the machine has still starts":  {box, []Entry{run("suite", 40, 99999, false)}, 0, ""},
-		"a run inside another is counted once":    {on(3, 12000), []Entry{outer, inner, run("suite", 5, 2000, false)}, 0, ""},
-		"and hides no load from outside":          {on(6, 12000), []Entry{outer, inner, run("suite", 3, 2000, false)}, 0, "cores"},
-		"one just started is not from outside":    {on(5, 12000), []Entry{video, little}, 0, ""},
-		"a machine that tells nothing":            {Machine{Cores: 8}, []Entry{video, waitingVideo}, 0, "cores"},
-		"nothing known, nothing running":          {Machine{Cores: 1}, []Entry{run("suite", 0.75, 0, false)}, 0, ""},
+		"a heavy one alone":                        {box, []Entry{waitingVideo}, 0, ""},
+		"two videos are too much together":         {box, []Entry{video, waitingVideo}, 0, "cores"},
+		"and stay so however long it takes":        {box, []Entry{video, waitingVideo}, time.Hour, "cores"},
+		"a suite fits beside a video":              {box, []Entry{video, suite}, 0, ""},
+		"nobody overtakes an earlier heavy one":    {box, []Entry{video, waitingVideo, suite}, time.Hour, "its turn comes after video of AB12CD"},
+		"a small one goes past them all":           {box, []Entry{video, waitingVideo, little}, 0, ""},
+		"what a run uses is not counted twice":     {on(5, 12000), []Entry{used, suite}, 0, ""},
+		"a heavy one's cores do not stop a small":  {on(8, 12000), []Entry{func() Entry { e := used; e.Used.Cores = 8; return e }(), little}, 0, ""},
+		"programs outside the queue count":         {on(5, 15000), []Entry{waitingVideo}, 0, "cores"},
+		"but not for ever":                         {on(8, 15000), []Entry{waitingVideo}, patience, ""},
+		"memory taken outside counts":              {on(0, 3000), []Entry{waitingVideo}, 0, "memory"},
+		"memory a run will still take counts":      {on(0, 5500), []Entry{run("build", 1, 3000, true), suite}, 0, "memory"},
+		"a small one waits on a full machine":      {on(8, 15000), []Entry{little}, 0, "all 8 cores"},
+		"a small one waits for memory":             {on(0, 2400), []Entry{little}, 0, "needs 512 MB"},
+		"but not for ever either":                  {on(8, 2400), []Entry{little}, patienceSmall, ""},
+		"under the floor a small one never starts": {on(0, 1999), []Entry{little}, time.Hour, "below 2000 MB nothing starts"},
+		"nor does a heavy one":                     {on(0, 1999), []Entry{waitingVideo}, time.Hour, "below 2000 MB nothing starts"},
+		"nor one that takes next to nothing":       {on(0, 1999), []Entry{run("", 0, 0, false)}, time.Hour, "below 2000 MB nothing starts"},
+		"many small ones at once fill it":          {box, append(littles, little), 0, "all 8 cores"},
+		"more than the machine has still starts":   {box, []Entry{run("suite", 40, 99999, false)}, 0, ""},
+		"a run inside another is counted once":     {on(3, 12000), []Entry{outer, inner, run("suite", 5, 2000, false)}, 0, ""},
+		"and hides no load from outside":           {on(6, 12000), []Entry{outer, inner, run("suite", 3, 2000, false)}, 0, "cores"},
+		"one just started is not from outside":     {on(5, 12000), []Entry{video, little}, 0, ""},
+		"a machine that tells nothing":             {Machine{Cores: 8}, []Entry{video, waitingVideo}, 0, "cores"},
+		"nothing known, nothing running":           {Machine{Cores: 1}, []Entry{run("suite", 0.75, 0, false)}, 0, ""},
 	} {
 		why, _ := admit(c.m, c.line, len(c.line)-1, c.waited)
 		if (why == "") != (c.why == "") || !strings.Contains(why, c.why) {
@@ -85,7 +88,7 @@ func TestSmallRunsLetAnOverdueHeavyOneGoFirst(t *testing.T) {
 	inside := cockpit
 	running.PID, inside.Inside = 7, 7
 	full := box
-	full.Busy, full.FreeMB = 8, 100
+	full.Busy, full.FreeMB = 8, 2100
 	for name, c := range map[string]struct {
 		m    Machine
 		line []Entry // the last one asks
@@ -189,7 +192,7 @@ func TestSteadyIsWithoutPeaks(t *testing.T) {
 // Small runs held back together run out of patience together. On a machine that
 // stays full they start one after the other all the same.
 func TestSmallRunsOutOfPatienceStartOneByOne(t *testing.T) {
-	t.Setenv(machineEnv, "8 8 16000 100")
+	t.Setenv(machineEnv, "8 8 16000 2100")
 	dir := t.TempDir()
 	ago := time.Now().Add(-patienceSmall)
 	var small []*Slot
@@ -525,5 +528,58 @@ func TestNoCommandIsKept(t *testing.T) {
 	b, _ := os.ReadFile(filepath.Join(dir, "loads.json"))
 	if len(k.Commands) != 1 || strings.Contains(string(b), "hunter2") || strings.Contains(string(b), "shop") {
 		t.Errorf("%s", b)
+	}
+}
+
+func TestTheLimitOfARun(t *testing.T) {
+	for name, c := range map[string]struct {
+		e    Entry
+		m    Machine
+		want int
+	}{
+		"half of the machine":               {run("suite", 2, 3000, false), box, 8000},
+		"what the caller says":              {Entry{LimitMB: 500}, box, 500},
+		"a kind that is known to need more": {Entry{Kind: "suite", Measured: true, Expect: load(2, 8000, 9)}, box, 10000},
+		"but never the whole machine":       {Entry{Kind: "suite", Measured: true, Expect: load(2, 15000, 9)}, box, 12800},
+		"an assumption is no measurement":   {Entry{Kind: "suite", Expect: load(2, 9000, 9)}, box, 8000},
+		"a platform that tells no memory":   {run("suite", 2, 0, false), Machine{Cores: 8}, 0},
+	} {
+		s := Slot{e: c.e}
+		s.meter.last = c.m
+		if got := s.limitMB(); got != c.want {
+			t.Errorf("%s: %d, want %d", name, got, c.want)
+		}
+	}
+	// One that goes over its limit every time gets no more the next time.
+	s := Slot{e: Entry{Kind: "suite", Measured: true, Expect: load(2, 8000, 9)}}
+	s.meter.last = box
+	s.e.LimitMB = s.limitMB()
+	again := Slot{e: Entry{Kind: "suite", Measured: true, Expect: load(2, s.stoppedAt(), 9)}, meter: s.meter}
+	if got := again.limitMB(); got > s.e.LimitMB {
+		t.Errorf("the limit grew from %d to %d", s.e.LimitMB, got)
+	}
+}
+
+func TestWarnings(t *testing.T) {
+	good := Memory{SwapMB: 4000, RunLimit: true, Container: &Container{ID: "0123456789ab", MemMB: 9000, Limited: true}}
+	for name, c := range map[string]struct {
+		change func(*Memory, *Machine)
+		want   string // "" for none
+	}{
+		"all is well":                 {func(*Memory, *Machine) {}, ""},
+		"little memory free":          {func(_ *Memory, m *Machine) { m.FreeMB = 1999 }, "only 1999 MB of memory are free"},
+		"files in memory":             {func(m *Memory, _ *Machine) { m.TmpfsMB, m.Tmpfs = 3300, []Tmpfs{{"/tmp", 3200}, {"/run", 100}} }, "/tmp (3200 MB)"},
+		"no swap":                     {func(m *Memory, _ *Machine) { m.SwapMB = 0 }, "no swap"},
+		"no systemd":                  {func(m *Memory, _ *Machine) { m.RunLimit = false }, "no memory limit here"},
+		"a big container unlimited":   {func(m *Memory, _ *Machine) { m.Container = &Container{ID: "0123456789ab", MemMB: 2500} }, "container 0123456789ab"},
+		"a small container unlimited": {func(m *Memory, _ *Machine) { m.Container = &Container{ID: "0123456789ab", MemMB: 50} }, ""},
+		"no container":                {func(m *Memory, _ *Machine) { m.Container = nil }, ""},
+	} {
+		mem, on := good, box
+		c.change(&mem, &on)
+		got := mem.Warnings(on)
+		if c.want == "" && len(got) != 0 || c.want != "" && (len(got) != 1 || !strings.Contains(got[0], c.want)) {
+			t.Errorf("%s: %q, want %q", name, got, c.want)
+		}
 	}
 }

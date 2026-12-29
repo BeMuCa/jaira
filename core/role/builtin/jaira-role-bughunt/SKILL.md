@@ -164,6 +164,11 @@ written onto a ticket costs someone an hour to disprove. For each one:
 - drop it if the path cannot be reached, or if a guard elsewhere already
   holds. Say nothing about the ones you dropped.
 
+**Every test, build or npm run you start goes through `jaira queue run`**, without
+exception: with `--as suite` or `build` when it is heavy, without `--as` when it is
+quick, which then starts at once. A container runs outside the queue, so give
+`docker run` a limit: `--memory 2g --oom-score-adj 900`.
+
 **Clear away what you tried it with.** Probe repositories, copies of the sources and test builds are yours to clear
 away: nobody else knows they are finished, and on 2026-12-26 such leftovers
 had filled a server's `/tmp` and made tests of every project fail with "no
