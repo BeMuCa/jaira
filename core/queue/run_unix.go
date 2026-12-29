@@ -77,7 +77,10 @@ func Run(cmd *exec.Cmd, self []string, slot *Slot) (int, error) {
 		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	}
 
-	mark := fmt.Sprintf("%d-%d", os.Getpid(), time.Now().UnixNano())
+	mark := Entry{PID: os.Getpid(), Queued: time.Now()}.mark()
+	if slot != nil {
+		mark = slot.e.mark()
+	}
 	cmd.Env = append(cmd.Environ(), markEnv+"="+strings.TrimSpace(os.Getenv(markEnv)+" "+mark))
 
 	// On Linux a priority belongs to the thread, and a new process gets that
@@ -354,10 +357,29 @@ func marked(mark string) (pids []int) {
 	return pids
 }
 
+// works says that the command of e, or something it started, is neither stopped
+// nor ended. What is in a process group of its own gets no Ctrl-Z. Once the
+// command itself has ended the turn is over, whatever it left behind.
+func (e Entry) works() bool {
+	switch state(e.CommandPID) {
+	case "Z", "":
+		return false
+	case "T":
+	default:
+		return true
+	}
+	found := map[int]bool{e.CommandPID: true}
+	for _, pid := range marked(e.mark()) {
+		found[pid] = true
+	}
+	return slices.ContainsFunc(below(e.CommandPID, found), func(p process) bool { return !p.stopped })
+}
+
 type process struct {
 	pid, parent, group int
 	kb                 int     // of memory
 	cpu                float64 // seconds, with those of its ended children
+	stopped            bool    // with Ctrl-Z or its like
 }
 
 // below adds to found every process under one of them or in root's group, takes
@@ -377,7 +399,7 @@ func below(root int, found map[int]bool) (alive []process) {
 		var p process
 		var stat, cpu string
 		if n, _ := fmt.Sscan(line, &p.pid, &p.parent, &p.group, &stat, &p.kb, &cpu); n >= 4 && !strings.HasPrefix(stat, "Z") {
-			p.cpu = cpuSeconds(cpu)
+			p.cpu, p.stopped = cpuSeconds(cpu), strings.HasPrefix(stat, "T")
 			all = append(all, p)
 		}
 	}

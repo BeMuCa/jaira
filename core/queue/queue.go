@@ -72,14 +72,13 @@ type Entry struct {
 func (e Entry) Heavy() bool { return e.Kind != "" || e.Mistaken }
 
 // suspended says that Ctrl-Z or its like has stopped e. 'queue run' may be
-// stopped alone: while its command works on, e counts as it did.
+// stopped alone: while a part of its command works on, e counts as it did.
 func (e Entry) suspended() bool {
-	if state(e.PID) != "T" {
-		return false
-	}
-	// Not started yet, stopped too, ended, or ended and forgotten.
-	return e.Started == nil || e.CommandPID == 0 || slices.Contains([]string{"T", "Z", ""}, state(e.CommandPID))
+	return state(e.PID) == "T" && (e.Started == nil || e.CommandPID == 0 || !e.works())
 }
+
+// mark names the run of e in the environment of everything it starts.
+func (e Entry) mark() string { return fmt.Sprintf("%d-%d", e.PID, e.Queued.UnixNano()) }
 
 // key recognises the command of e again without keeping it: it may carry a
 // password.

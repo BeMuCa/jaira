@@ -389,6 +389,34 @@ func TestLearn(t *testing.T) {
 	if e := plan(Entry{Kind: "failed"}); e.Expect.MemMB < 6000 {
 		t.Errorf("memory a failed run took is gone after one lighter run: %+v", e.Expect)
 	}
+	// Whatever a long run has shown goes down by a quarter, below the start value
+	// too, and what none has shown goes at once: each number for itself.
+	brief, light := load(0.1, 40, 3), load(2, 900, 150)
+	for name, c := range map[string]struct {
+		first            []Load
+		clean, crowded   bool // the last of them
+		cores            float64
+		mem              int
+		coresGo, memGoes bool // still assumed before the light one
+	}{
+		"memory on a full machine":     {[]Load{load(1, 3500, 150)}, true, true, 2, 2850, true, false},
+		"a failed one after a brief":   {[]Load{brief, load(1, 3500, 150)}, false, false, 2, 2850, true, false},
+		"cores of a failed one":        {[]Load{brief, load(7.5, 100, 150)}, false, false, 6.125, 900, false, true},
+		"only brief ones":              {[]Load{brief, brief}, true, false, 2, 900, true, true},
+		"a full machine after a brief": {[]Load{brief, load(1, 900, 150)}, true, true, 2, 900, true, false},
+	} {
+		for i, took := range c.first {
+			last := i == len(c.first)-1
+			k.learn(plan(Entry{Kind: name}), took, box, c.clean || !last, c.crowded && last)
+		}
+		if e := plan(Entry{Kind: name}); e.Expect.Assumed != c.coresGo || e.Expect.MemAssumed != c.memGoes {
+			t.Errorf("%s: %+v before the light one", name, e.Expect)
+		}
+		k.learn(plan(Entry{Kind: name}), light, box, true, false)
+		if e := plan(Entry{Kind: name}); e.Expect.Cores != c.cores || e.Expect.MemMB != c.mem || e.Expect.Assumed || e.Expect.MemAssumed {
+			t.Errorf("%s: %+v after the light one, want %v cores, %d MB", name, e.Expect, c.cores, c.mem)
+		}
+	}
 	for range 20 {
 		k.learn(plan(Entry{Kind: "short"}), load(0.1, 40, 3), box, true, false)
 	}

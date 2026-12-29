@@ -117,5 +117,8 @@ func killOnClose(job windows.Handle, on bool) {
 		uintptr(unsafe.Pointer(&info)), uint32(unsafe.Sizeof(info)))
 }
 
+// works is never asked here: nothing is suspended.
+func (e Entry) works() bool { return true }
+
 // Guard is never started here; see Run.
 func Guard(io.Reader, int) {}

@@ -77,6 +77,37 @@ func TestQueueGoesPastASuspendedRun(t *testing.T) {
 	}
 }
 
+// Ctrl-Z reaches the group of the terminal only. What the command has put into
+// one of its own works on, with a parent in the tree or without.
+func TestQueueWaitsForThePartThatWorksOn(t *testing.T) {
+	r := newQueueRig(t)
+	for name, script := range map[string]string{
+		"in the tree": `set -m; while :; do sleep 0.2; done & wait`,
+		"an orphan":   `set -m; (while :; do sleep 0.2; done &); set +m; while :; do sleep 0.2; done`,
+	} {
+		first := r.run(0, "")
+		first.Args = []string{r.bin, "queue", "run", "--as", "suite", "bash", "-c", script}
+		start(t, first)
+		s := r.until(t, name+": it runs", func(s queueState) bool { return len(s.Running) == 1 && s.Running[0].CommandPID != 0 })
+		time.Sleep(500 * time.Millisecond) // until bash has started it
+		_ = first.Process.Signal(syscall.SIGSTOP)
+		_ = syscall.Kill(-s.Running[0].CommandPID, syscall.SIGSTOP)
+		after := r.run(1, "exit7")
+		start(t, after)
+		r.until(t, name+": the next one waits for it", func(s queueState) bool {
+			return len(s.Waiting) == 1 && strings.Contains(s.Waiting[0].Why, "cores")
+		})
+		_ = syscall.Kill(-s.Running[0].CommandPID, syscall.SIGCONT)
+		_ = first.Process.Signal(syscall.SIGCONT)
+		_ = first.Process.Signal(syscall.SIGTERM)
+		_ = first.Wait()
+		_ = after.Wait()
+		if code := after.ProcessState.ExitCode(); code != 7 {
+			t.Errorf("%s: the next one ended with %d, want 7", name, code)
+		}
+	}
+}
+
 // What systemd-run does when it works in the probe and then not is the queue's
 // failure and not the command's; the command's own 1 stays a 1. Whoever asked
 // for a limit hears it when there is none.

@@ -2,5 +2,5 @@
 - Leave a run suspended with Ctrl-Z in the `jaira queue` line if you like: the others now go past it, waiting or running, and it keeps its place.
 - Take exit code 125 of `jaira queue run` for a failure of the queue also when systemd-run could not set the memory limit; that was 1 before.
 - Trust the reason behind exit code 137: a run that filled its limit with cached files is no longer said to be over it when the whole machine was full.
-- Expect a first run of five seconds or less, a cached test for example, to lower the plan of its kind by a quarter only; until a longer one its numbers are marked `(partly assumed)`.
+- Expect a first run of five seconds or less, a cached test for example, to lower the plan of its kind by a quarter only; until a longer one its numbers are marked `(assumed)`, and `mem_assumed` in `--json`.
 - Expect one line, not two, when a worker ended or stands still, or a question was asked, and two sessions with the cockpit are open.

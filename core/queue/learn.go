@@ -88,7 +88,7 @@ func (k known) kinds() map[string]Load {
 		for kind, l := range kinds {
 			was, ok := most[kind]
 			most[kind] = Load{Cores: max(l.Cores, was.Cores), MemMB: max(l.MemMB, was.MemMB), Seconds: max(l.Seconds, was.Seconds),
-				Assumed: l.Assumed && (was.Assumed || !ok)}
+				Assumed: l.Assumed && (was.Assumed || !ok), MemAssumed: l.MemAssumed && (was.MemAssumed || !ok)}
 		}
 	}
 	for kind, l := range k.Kinds {
@@ -145,19 +145,17 @@ func (k known) learn(e Entry, took Load, m Machine, clean, crowded bool) {
 		}
 		return old - (old-new)/4
 	}
-	whole := clean && !crowded
-	tells := whole && took.Seconds > brief
-	l.Assumed = (l.Assumed || !e.Measured) && !tells
-	if tells && (e.Expect.Assumed || !e.Measured) {
-		l.Cores = took.Cores
-		if e.Expect.MemMB <= start(m).MemMB { // above it a run has shown it
-			l.MemMB = took.MemMB
-		}
+	whole, long := clean && !crowded, took.Seconds > brief
+	// An assumed number is one until a long run has shown it: what that took
+	// counts as it is, unless the run may have been cut short below it.
+	l.Assumed, l.MemAssumed = l.Assumed || !e.Measured, l.MemAssumed || !e.Measured
+	if l.Assumed && long && (whole || took.Cores >= l.Cores) {
+		l.Cores, l.Assumed = took.Cores, false
+	}
+	if l.MemAssumed && long && (clean || took.MemMB >= l.MemMB) { // on a full machine too
+		l.MemMB, l.MemAssumed = took.MemMB, false
 	}
 	l.Cores = towards(l.Cores, took.Cores, whole)
-	if !e.Measured && took.Seconds > brief { // on a full machine too
-		l.MemMB = took.MemMB
-	}
 	l.MemMB = int(towards(float64(l.MemMB), float64(took.MemMB), whole))
 	if clean {
 		l.Seconds = took.Seconds

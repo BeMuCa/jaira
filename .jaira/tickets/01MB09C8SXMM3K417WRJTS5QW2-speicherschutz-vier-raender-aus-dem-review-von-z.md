@@ -1,7 +1,7 @@
 ---
 id: 01MB09C8SXMM3K417WRJTS5QW2
 title: "Speicherschutz: vier Raender aus dem Review von ZZAX2Y"
-status: signoff
+status: in-progress
 ready: true
 creator: Sascha
 goal: jaira queue und der Hinweis auf beendete Worker sagen nie etwas Falsches und verschweigen kein fehlendes Limit.
@@ -21,12 +21,12 @@ related: []
 follows: 01MAZ9FD31GA2AXXG7MGZZAX2Y
 commits: []
 created-at: 2026-12-29T06:56:34Z
-updated-at: 2026-12-29T20:49:26Z
+updated-at: 2026-12-29T20:59:51Z
 updated-by: Sascha
 assignee: Sascha
 assigned-by: Sascha
-claimed-by: NVV6MG-121633
-claimed-at: 2026-12-29T19:59:58Z
+claimed-by: NVV6MG-1659993
+claimed-at: 2026-12-29T20:57:35Z
 outcome-what: "The queue says when --memory sets no limit, cleans foreign names before printing, reads the cause of a kill from the kernel's count of limit kills, gives 125 when systemd-run fails, goes past a run suspended with Ctrl-Z unless its command works on, and keeps most of the start plan after a first run of five seconds. The cockpit writes its 'told' marks by version, so one session tells."
 outcome-why: "The queue and the line about ended workers said wrong things or kept silent: no limit without a word, 'own limit' on a full machine, two wake-ups, a line blocked by Ctrl-Z."
 outcome-resolves: "All seven items, each with its test as proof; both fix-now edges of the first review are closed in the last commit. What stays is in the notes."
@@ -41,9 +41,9 @@ review-gaps: |-
   note: elsewhere: core/queue/queue.go registry - a process stopped in the moment it holds registry.lock stops the whole line until it is woken; rare (one hit in 729 stops, by the bug hunt), there before this change (805f91567), new ticket
 test-verdict: "pass: core/queue, core/release, core/role, wintrap, TestQueue(Ends|Tells|Goes|Does) green after the two fix-now edges; tried: --memory 99999999999999 names no wrong reason any more, exit 0; the rest was tested at 19862b231 (all TestQueue*, 937 of 942 of board.test.ts in four parts, the 5 others pass alone). whole suite: not run yet"
 hunt-verdict: "pass: stop-after-fix, no hunt in round 4; closing hunt done at 19862b231 without a blocker"
-round: 4
-back-from: review
-back-by: lane
+round: 5
+back-from: signoff
+back-by: person
 back-count: 1
 review-verdict: "accept: delta review from 19862b231, both fix-now findings are answered, all seven definition-of-done items stand, no blocker; one new small edge in the memory plan. Green: core/queue, internal/wintrap, the shipped-files test, internal/cli -run Queue; the whole suite has not run here"
 review-round: 4
@@ -55,7 +55,7 @@ review-verdict-gaps: |-
   note: limit: register.tsx markOnce - on a Claude Code whose store has no versions two sessions can still both speak; the write is a plain one there
   note: elsewhere: core/queue/run_unix.go whole - time spent suspended counts as time worked, so such a run teaches too few cores; there before this change (c17cf60f3), new ticket
   note: elsewhere: core/queue/queue.go registry - a process stopped in the moment it holds registry.lock stops the whole line until it is woken; rare (one hit in 729 stops, by the bug hunt), there before this change (805f91567), new ticket
-stop-after-fix: "true"
+stop-after-fix: ""
 given-back: 0 before round 4
 ---
 
@@ -77,6 +77,10 @@ given-back: 0 before round 4
   proof: core/release/notes/TS5QW2.md; scripts/shipped-history.sh --check
 - [x] Ein angehaltener Lauf (Ctrl-Z) in der Schlange haelt niemanden ohne Ende auf; Test
   proof: core/queue/queue.go live and admit (away); internal/cli/queue_unix_test.go TestQueueGoesPastASuspendedRun (waiting, and running with its command stopped); TestAdmit
+- [x] Der gelernte Speicher faellt je Lauf hoechstens um ein Viertel, auch nach einem langen Lauf auf voller Maschine; Test
+  proof: core/queue/learn.go learn (MemAssumed); core/queue/queue_test.go TestLearn (memory on a full machine, a failed one after a brief)
+- [x] Ob ein Lauf steht, sagt sein ganzer Prozessbaum: bash -c 'timeout 25 ...' wird richtig erkannt; Test
+  proof: core/queue/run_unix.go works; internal/cli/queue_unix_test.go TestQueueWaitsForThePartThatWorksOn
 
 ## Options
 
@@ -148,3 +152,17 @@ given-back: 0 before round 4
 - **2026-12-29 20:36 · Sascha** — waiting: go test ./internal/cli -run Queue of the review, in the queue since 20:30; summary and gaps are written, verdict and move follow it
 - **2026-12-29 20:49 · Sascha** — review: done at e915c7b8f
 - **2026-12-29 20:49 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-29 20:55 · Sascha** — after signoff was reached: merged master (0.8.10, XX4FK3). One conflict in register.tsx wakeForStalled, two neighbouring lines, both kept (mayStillWait of XX4FK3, isSaid/markOnce of this ticket); the standstill test follows master's new five minutes. Green after it: core/queue, core/shipped, core/release, role check, the 35 cockpit tests around it (one of them hit the 5 s limit on the full machine and passed alone). No review has read this merge.
+- **2026-12-29 20:56 · Sascha** — report: jaira queue names a missing limit, the right cause of 137, gives 125 for systemd-run, cleans foreign names, goes past Ctrl-Z; the cockpit tells of an ended worker once | signoff, context 309k of 1000k, cache warm 60 min after the last answer | open: acceptance by a person (https://claude.ai/artifact/T9XqoaLN9FDhxy4qTkrDFi); whole suite: not run yet; the merge of master after the review was read by no reviewer; branch not pushed; 6 notes in review-gaps, two of them (time spent suspended, registry.lock) for new tickets
+- **2026-12-29 20:56 · Sascha** — Given back from signoff: beheben:
+- note: edge: core/queue/learn.go:153 - class: memory a long run took is dropped at once instead of by a quarter, now below the start value; first run on a full machine 150 s with 3500 MB (start 4000), then a clean one with 900 MB plans 900 MB, before the last commit 2850 MB (run). Fix: ask for both, Seconds <= brief and MemMB <= start(m).MemMB, plus this case in TestLearn; a failed run of 3500 MB after a brief first one still needs a measured flag per number
+- note: edge: core/queue/queue.go:76 - class: only the first process of the command is asked whether it is stopped; bash -c "timeout 25 ..." suspended works on inside timeout, and a second --as suite started beside it (run). Needs a look at the whole tree
+angenommen:
+- note: limit: core/queue/limit_linux.go cause - a run ended by a full machine is called over its limit when another run hits its own limit within the two seconds since the last look; the group of the run is gone by then
+- note: limit: register.tsx markOnce - on a Claude Code whose store has no versions two sessions can still both speak; the write is a plain one there
+- note: elsewhere: core/queue/run_unix.go whole - time spent suspended counts as time worked, so such a run teaches too few cores; there before this change (c17cf60f3), new ticket
+- note: elsewhere: core/queue/queue.go registry - a process stopped in the moment it holds registry.lock stops the whole line until it is woken; rare (one hit in 729 stops, by the bug hunt), there before this change (805f91567), new ticket
+- **2026-12-29 20:56 · Sascha** — cockpit: given back to nobody (no worker started) - the old worker is at work in its tab; nothing recorded reaches its pane, tell it in tab TS5QW2/worker - no second worker started
+- **2026-12-29 20:57 · Sascha** — Alex gave it back from signoff with 'beheben' and no further text (2026-12-29 20:56). Read as: fix the two edges of review-gaps here - 1. memory a long run took falls by a quarter at most, not at once (learn.go:153, case in TestLearn); 2. whether a run is suspended is asked of its whole tree, not of the first process only (queue.go:76), as long as that stays a few lines. The two older faults (time suspended, registry.lock) are on 3ZWDH6.
+- **2026-12-29 20:57 · Sascha** — given back with two notes to fix, taken on: 1. Load gets a second flag, mem_assumed: a number stays assumed until a run of more than five seconds has shown it, each for itself. 2. A suspended run counts as such only when nothing of its command works any more: the tree and everything that carries the mark of the run, so orphans too; the mark is now made of the entry (pid and queued_at), so others can look for it. stop-after-fix cleared: the change is no longer tiny.
+- **2026-12-29 20:59 · Sascha** — items 8 and 9 built, about 25 lines for item 9; tried in a terminal with bash -c 'timeout 25 ...'. waiting: TestQueue* since 20:59

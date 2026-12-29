@@ -14,9 +14,11 @@ type Load struct {
 	Cores   float64 `json:"cores"`
 	MemMB   int     `json:"mem_mb"`
 	Seconds int     `json:"seconds"`
-	// Assumed: the cores still come from the start value, because every run so
-	// far had to share a full machine or was brief; then the memory does in part too.
-	Assumed bool `json:"cores_assumed,omitempty"`
+	// Assumed: the cores still come from the start value. No run of more than a
+	// few seconds has shown them yet: all were brief, or had to share a full
+	// machine. MemAssumed is the same for the memory.
+	Assumed    bool `json:"cores_assumed,omitempty"`
+	MemAssumed bool `json:"mem_assumed,omitempty"`
 }
 
 // Machine is what the computer has and what is taken of it, by the queue's runs
