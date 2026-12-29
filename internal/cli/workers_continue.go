@@ -560,6 +560,12 @@ func awaitReply(ctx context.Context, node *remote.Node, id string, within time.D
 	return got, nil
 }
 
+// leftAlone says that a worker started with --no-worktree is neither told nor ended: its
+// folder is not its ticket's own, and no new worker could take its branch over.
+func leftAlone(r worker.Record) string {
+	return fmt.Sprintf("its worker %s was started with --no-worktree in %s, so it is left alone: go on or stop it there", r.Pane, r.Worktree)
+}
+
 // continueHere has the ticket's worker on this computer go on: the one that runs, while
 // going on with it is cheaper than a new one that reads everything again, else a new one
 // on its branch. tip is the branch on the remote, nil to ask for it. For one steered
@@ -630,6 +636,9 @@ func continueHere(ctx context.Context, id string, tip *string, parent string, sa
 		for _, f := range had {
 			if f.err != nil {
 				return fmt.Errorf("whether %s still runs cannot be told, so nothing was started: %w", f.rec.Pane, f.err)
+			}
+			if f.rec.Shared {
+				return fail(ExitValidation, "shared_folder", "%s", leftAlone(f.rec))
 			}
 		}
 		for _, f := range had {
@@ -848,7 +857,8 @@ func continueAfterMove(ctx context.Context, id string, byPerson bool, stderr io.
 		if r.Handle() != handle || !slices.Contains(carriers, r.Lane) {
 			continue
 		}
-		if !byPerson && !atATerminal() && r.Worktree != "" && sameDir(gitwt.Top(here), r.Worktree) {
+		// In a folder others share it may be any of them: said below.
+		if !byPerson && !atATerminal() && !r.Shared && r.Worktree != "" && sameDir(gitwt.Top(here), r.Worktree) {
 			return nil // the worker itself moves its ticket on
 		}
 		known = true

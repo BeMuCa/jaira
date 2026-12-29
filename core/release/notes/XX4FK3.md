@@ -4,3 +4,4 @@
 - ! Update jaira on all your computers before you give a ticket back across them: an older `jaira worker listen` refuses the new command.
 - Expect a second worker for one ticket to be refused with exit 3 when another computer of yours, or another clone on this one, works it; the ticket's new field `worker-on` names that computer, never edit it by hand.
 - Look at a worker as soon as you hear that it stands still: the teamlead is now told after 5 minutes instead of 20, and after 20 only while the newest note starts with `waiting:`.
+- Go on by hand with a worker you started with `--no-worktree`: a give-back, `jaira worker continue` and a stop from another computer leave it alone and say where it runs.

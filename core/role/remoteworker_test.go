@@ -585,3 +585,40 @@ func TestAWorkerThatMovesItsOwnTicketStays(t *testing.T) {
 		})
 	}
 }
+
+// A worker started with --no-worktree sits in a folder others use: a give-back from there
+// is not its own move, and it is neither told nor ended, from here or another computer.
+func TestAWorkerInASharedFolderIsLeftAlone(t *testing.T) {
+	t.Parallel()
+	for _, starter := range []string{"herdr", "claude-bg"} {
+		t.Run(starter, func(t *testing.T) {
+			t.Parallel()
+			server, laptop := twoComputers(t, starter)
+			server.must(t, "worker", "start", server.handle, "--no-worktree")
+			server.set(t, "a1/state", "idle")
+			alone := func(what, said, second string) {
+				t.Helper()
+				if !strings.Contains(said, "--no-worktree") || !strings.Contains(said, server.repo) {
+					t.Errorf("%s said\n%s", what, said)
+				}
+				if a, b := server.read("a1/state"), server.read("a2/state"); a != "idle" || b != second {
+					t.Errorf("%s: a1 %q, a2 %q", what, a, b)
+				}
+			}
+			server.must(t, "move", server.handle, "--to", "human", "--question", "good?", "--force")
+			_, errOut, _ := server.run("move", server.handle, "--to", "in-progress")
+			alone("the give-back", errOut, "")
+			_, errOut, code := server.run("worker", "continue", server.handle)
+			if code != 3 {
+				t.Errorf("continue: exit %d", code)
+			}
+			alone("continue", errOut, "")
+
+			server.must(t, "fetch")
+			laptop.must(t, "fetch")
+			laptop.must(t, "worker", "continue", laptop.handle, "--here")
+			server.must(t, "worker", "listen", "--once")
+			alone("the take-over", laptop.must(t, "inbox"), "working") // the laptop's own
+		})
+	}
+}

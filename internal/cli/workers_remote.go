@@ -824,6 +824,10 @@ func (remoteHost) Stop(ctx context.Context, id string) error {
 				errs = append(errs, fmt.Errorf("%s: %w", f.rec.Pane, f.err))
 				continue
 			}
+			if f.rec.Shared {
+				errs = append(errs, errors.New(leftAlone(f.rec)))
+				continue
+			}
 			errs = append(errs, dir.Stop(ctx, f.rec, f.tab))
 		}
 		return errors.Join(errs...)

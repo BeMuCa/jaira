@@ -37,6 +37,8 @@ type Record struct {
 	Since    time.Time
 	// Parked is when close-tab.sh left its tab open for a give-back, zero for never.
 	Parked time.Time
+	// Shared: started with --no-worktree in a folder that is not its ticket's own.
+	Shared bool
 }
 
 // Handle is the ticket's six characters. spawn.sh takes a handle in either case
@@ -82,7 +84,7 @@ func Records(common string) ([]Record, error) {
 				kv[k] = v
 			}
 		}
-		r := Record{Pane: kv["pane"], Ticket: kv["ticket"], Lane: kv["lane"], Worktree: kv["worktree"], Herdr: kv["herdr"]}
+		r := Record{Pane: kv["pane"], Ticket: kv["ticket"], Lane: kv["lane"], Worktree: kv["worktree"], Herdr: kv["herdr"], Shared: kv["shared"] == "1"}
 		// server-<ID> is no terminal: server.sh writes it for reap.sh, for the
 		// worktree of a ticket brought home from another machine.
 		if r.Pane == "" || r.Ticket == "" || strings.HasPrefix(r.Pane, "server-") {
