@@ -628,7 +628,9 @@ func (remoteHost) Lost(_ context.Context, id string) bool {
 	recs, err := workerRecords(g.dir)
 	clones, cerr := otherClones(ticket.Handle(id))
 	for _, c := range clones {
-		recs = append(recs, c.recs...)
+		if !c.unsure {
+			recs = append(recs, c.recs...)
+		}
 	}
 	slices.SortStableFunc(recs, func(a, b worker.Record) int { return b.Since.Compare(a.Since) })
 	r := carrierIn(recs, ticket.Handle(id))
@@ -802,17 +804,21 @@ func (remoteHost) Stop(ctx context.Context, id string) error {
 		if err != nil {
 			return err
 		}
+		var errs []error
 		for _, c := range clones {
 			for i, l := range lookAll(ctx, dir, c.recs) {
-				if l.err != nil || l.tab != "" {
+				switch {
+				case l.err == nil && l.tab == "":
+				case c.unsure:
+					errs = append(errs, fmt.Errorf("an agent of %s in %s is not stopped: whether that is a clone of this board cannot be told, a remote is missing", handle, c.dir))
+				default:
 					had = append(had, found{c.recs[i], l})
 				}
 			}
 		}
-		if len(had) == 0 {
+		if len(had) == 0 && len(errs) == 0 {
 			return remote.ErrNoWorker
 		}
-		var errs []error
 		for _, f := range had {
 			if f.err != nil {
 				errs = append(errs, fmt.Errorf("%s: %w", f.rec.Pane, f.err))

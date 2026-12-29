@@ -66,6 +66,9 @@ server, so who may send one, and what it may say, is the whole question.
    the person's other clones on this computer too (`~/.jaira/workers/repos`) and refuses, naming the clone.
    Two clones that start at the same time are kept apart by a lock beside that file, and a stop that
    comes from another computer ends the worker in whichever clone it runs.
+   A clone of the same board is one whose remote has the same host and path; a fork or a mirror is
+   another board and is left alone. Where a remote is missing it cannot be told: a worker there is
+   never stopped, and the sender is told so.
 12. **Continue** carries the ticket and its stand - a hash of lane, round and `worker-on` - and no text.
    A note written after the give-back does not change the stand, a move or a take-over does. The target
    says `taken` before it starts anything, so the sender knows within two minutes whether somebody is

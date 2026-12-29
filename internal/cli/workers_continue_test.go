@@ -198,3 +198,18 @@ func TestADamagedPeerFileRefusesAStart(t *testing.T) {
 		t.Errorf("continue --here went on\n%s", out)
 	}
 }
+
+// Without a home directory there is no list of clones, and a file of that name in the
+// repository is not one.
+func TestNoHomeReadsNoClonesFromTheRepository(t *testing.T) {
+	t.Chdir(t.TempDir())
+	for _, name := range []string{"HOME", "USERPROFILE", "JAIRA_HOME"} {
+		t.Setenv(name, "")
+	}
+	if err := os.Mkdir("repos", 0o755); err != nil { // reading it would fail
+		t.Fatal(err)
+	}
+	if got, err := otherClones("ABC123"); got != nil || err != nil {
+		t.Errorf("%v, %v", got, err)
+	}
+}

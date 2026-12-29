@@ -520,3 +520,37 @@ func secondClone(t *testing.T, server *workerRig) *workerRig {
 	other.must(t, "fetch")
 	return &other
 }
+
+// A fork or a mirror has the same tickets and is another board: its worker is neither in
+// the way nor stopped. Without a remote that cannot be told, so it is said.
+func TestAWorkerOfAnotherBoardIsLeftAlone(t *testing.T) {
+	t.Parallel()
+	for name, change := range map[string][]string{
+		"mirror":    {"set-url", "origin", "https://mirror.invalid/shop.git"},
+		"no remote": {"remove", "origin"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			server, laptop := twoComputers(t, "claude-bg")
+			other := secondClone(t, server)
+			other.must(t, "worker", "start", other.handle)
+			if b, err := exec.Command("git", append([]string{"-C", other.repo, "remote"}, change...)...).CombinedOutput(); err != nil {
+				t.Fatalf("%v\n%s", err, b)
+			}
+			server.must(t, "fetch")
+			_, errOut, code := server.run("worker", "claim", server.handle)
+			if unsure := name == "no remote"; unsure != (code == 3 && strings.Contains(errOut, "cannot be told")) || !unsure && code != 0 {
+				t.Errorf("claim: exit %d\n%s", code, errOut)
+			}
+			laptop.must(t, "fetch")
+			laptop.must(t, "worker", "continue", laptop.handle, "--here")
+			server.must(t, "worker", "listen", "--once")
+			if a := server.read("a1/state"); a != "working" {
+				t.Errorf("the worker of the other board is %q", a)
+			}
+			if got := laptop.must(t, "inbox"); name == "no remote" && !strings.Contains(got, "is not stopped") {
+				t.Errorf("the sender heard\n%s", got)
+			}
+		})
+	}
+}

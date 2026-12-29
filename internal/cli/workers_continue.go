@@ -368,13 +368,25 @@ func withAnAgent(id string) error {
 type clone struct {
 	dir  string
 	recs []worker.Record
+	// unsure: whether it is one of this board cannot be told, a remote is missing.
+	unsure bool
 }
 
-// otherClones are those that have such records. A ticket names the computer, and each
-// clone knows only the workers it started itself.
+// boardAt names the board of the clone at dir, "" where it has no remote.
+func boardAt(dir string) string {
+	return (&gitref.Repo{Dir: dir, Remote: settings.Load().RemoteFor(dir)}).Board()
+}
+
+// otherClones are those of this board that have such records. A ticket names the
+// computer, and each clone knows only the workers it started itself. A fork or a mirror
+// has the same tickets and is another board.
 func otherClones(handle string) ([]clone, error) {
+	workers := settings.WorkersDir()
+	if workers == "" {
+		return nil, nil // no home directory: nothing is written down, see below
+	}
 	// spawn.sh writes every repository it starts something in down there.
-	b, err := os.ReadFile(filepath.Join(settings.WorkersDir(), "repos"))
+	b, err := os.ReadFile(filepath.Join(workers, "repos"))
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}
@@ -386,6 +398,7 @@ func otherClones(handle string) ([]clone, error) {
 		return nil, err
 	}
 	var out []clone
+	board := boardAt(g.dir)
 	for _, dir := range strings.Split(string(b), "\n") {
 		dir = strings.TrimSpace(dir)
 		if dir == "" {
@@ -400,8 +413,12 @@ func otherClones(handle string) ([]clone, error) {
 			return nil, err
 		}
 		recs = slices.DeleteFunc(recs, func(r worker.Record) bool { return r.Handle() != handle })
-		if len(recs) > 0 {
-			out = append(out, clone{dir, recs})
+		if len(recs) == 0 {
+			continue
+		}
+		theirs := boardAt(dir)
+		if unsure := board == "" || theirs == ""; unsure || theirs == board {
+			out = append(out, clone{dir, recs, unsure})
 		}
 	}
 	return out, nil
@@ -420,6 +437,8 @@ func noOtherClone(ctx context.Context, handle string) error {
 				switch {
 				case l.err != nil:
 					return fail(ExitValidation, "no_answer", "%s in %s: %v\nso whether a worker of %s runs in that clone cannot be told", recs[i].Pane, c.dir, l.err, handle)
+				case found{recs[i], l}.runs() && c.unsure:
+					return fail(ExitValidation, "other_clone", "%s has a worker in %s, and whether that is a clone of this board cannot be told, a remote is missing: go on or stop it there", handle, c.dir)
 				case found{recs[i], l}.runs():
 					return fail(ExitValidation, "other_clone", "%s has a worker in another clone on this computer, %s: go on or stop it there", handle, c.dir)
 				}
@@ -839,7 +858,7 @@ func continueAfterMove(ctx context.Context, id string, byPerson bool, stderr io.
 		var clones []clone
 		clones, err = otherClones(handle)
 		known = err != nil || slices.ContainsFunc(clones, func(c clone) bool {
-			return slices.ContainsFunc(c.recs, func(r worker.Record) bool { return slices.Contains(carriers, r.Lane) })
+			return !c.unsure && slices.ContainsFunc(c.recs, func(r worker.Record) bool { return slices.Contains(carriers, r.Lane) })
 		})
 	}
 	if !known {
