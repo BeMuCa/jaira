@@ -252,7 +252,8 @@ func admit(m Machine, line []Entry, me int, waited time.Duration) (why string, b
 		if h := heldFor(m, line, me); h >= 0 {
 			return line[h].name() + " has waited long and goes first", true
 		}
-		if earlier >= 0 {
+		// Not for ever: that one may be suspended.
+		if earlier >= 0 && waited < patience {
 			return "its turn comes after " + line[earlier].name(), false
 		}
 		if waited >= patienceSmall && !crowding && little < float64(m.Cores) {

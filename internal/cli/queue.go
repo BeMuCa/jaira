@@ -52,7 +52,8 @@ func newQueueCmd() *cobra.Command {
 		Long: `Shows the heavy commands of this machine, all repositories together: which run,
 which wait, in order, and why; what each was planned with and what it takes now;
 how much of the machine is free, and what each kind of run took so far in each
-repository - which is what the next one there will cost. 'jaira queue run <command>' joins it.
+repository - which is what the next one there will cost. 'jaira queue run
+<command>' joins it.
 
 On Linux it also shows what else holds memory: files in a tmpfs such as /tmp,
 the swap, and the biggest process in a container, which no line counts. What a
@@ -65,8 +66,9 @@ measured (expected comes from earlier runs), mistaken_for_small, limit_mb (the
 most memory it may take, 0 for no limit) and why; a waiting one also place and
 wait_seconds (null when nobody can say). machine is the computer, with
 min_free_mb, below which nothing starts; repos what each kind took in each
-repository, kinds the most it took in any; memory, null but on Linux, has tmpfs_mb, tmpfs, swap_mb, container and runs_limited; warnings
-is a list of sentences.
+repository, kinds the most it took in any; memory, null but on Linux, has
+tmpfs_mb, tmpfs, swap_mb, container and runs_limited; warnings is a list of
+sentences.
 
 There is no service: the line is ~/.jaira/queue, and a place in it belongs to a
 living process. One that was killed is out of it as soon as its command is gone.`,
@@ -180,10 +182,12 @@ makes the plan smaller. It starts when that fits beside what runs already, other
 programs included; heavy runs start in the order they came, at low priority.
 
 Without --as a run is small: one always goes beside the heavy ones at once, more
-as long as cores are left; but not when the machine is full, or a heavy one has waited for five minutes and fits beside
+as long as cores are left, in the order they came. None starts when the machine
+is full, or when a heavy one has waited for five minutes and fits beside
 the heavy ones that run: then it waits until that one has started, ten minutes at
 most. One that still runs after two minutes counts with what it takes, and one
-that turns out heavy is remembered: the same command stands in line the next time. Nobody waits for the machine for ever:
+that turns out heavy is remembered: the same command stands in line the next
+time. Nobody waits for the machine for ever:
 after ten minutes (a small one: two) the next one starts, a heavy one only when
 no other heavy one runs and no small ones that go on and on, small ones 30
 seconds apart and only until they fill all cores. While less than an
