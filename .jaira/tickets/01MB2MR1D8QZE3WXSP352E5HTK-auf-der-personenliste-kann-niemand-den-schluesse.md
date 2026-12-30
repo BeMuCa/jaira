@@ -1,7 +1,7 @@
 ---
 id: 01MB2MR1D8QZE3WXSP352E5HTK
 title: Auf der Personenliste kann niemand den Schluessel einer anderen Person mitnehmen oder entfernen
-status: in-progress
+status: testing
 ready: true
 creator: Berk
 assignee: Berk
@@ -25,8 +25,9 @@ commits:
   - e8aa38e78d8a22309c1d119ec3d2830803171415
   - b5df4364a7846a6eea63859ff9a88dc56e1c69a5
   - 82392089771ad8b65d89408584d39966af9e7650
+  - afaf86764fcc8797427507ee9cd5ea8119bd0ea5
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T07:36:28Z
+updated-at: 2026-12-30T07:37:05Z
 updated-by: Berk
 claimed-by: 2E5HTK-worker
 claimed-at: 2026-12-30T07:32:34Z
@@ -42,7 +43,7 @@ review-gaps: |-
   note: limit: 'jaira whoami --join' carries only a name: where the person asked about gives it up, somebody else takes exactly it and a fetch runs before the answer, the yes joins the stranger's line with this computer's id, and with its key where that stood on a shared line (internal/cli/name.go joinName). Follow-up BBP583, due before EH2M43.
   note: limit: the check of the shown line counts the asker's own key as a sign of it, so a line where only that key is left passes as the same one (core/people/people.go Is); BBP583.
   note: limit: 'jaira whoami --set <name> --join' that is refused says nothing was changed, though the name of the computer is set (internal/cli/name.go errLineChanged).
-  note: limit: a key stays on a shared line unsaid where the computer's git name was changed before 'jaira whoami --set', or where the key file could not be read during a fetch: the line is looked for under today's git name (core/people/people.go Of, Unsaid). The other person sees the key and can take it off with 'jaira people distrust'.
+  note: limit: a computer whose git name was changed, or whose key file could not be read during a fetch, gets a line of its own at a fetch and is not asked about the shared line its key still stands on; the next 'jaira whoami --set' takes the key along, and the other person sees it and can take it off (core/people/people.go Unsaid).
   note: pre-existing: a key taken off a line counts again without a word for a clone that knew it, when somebody who may push puts it back under the same name (core/inbox/trust.go keysOf). Wants a ticket of its own before EH2M43, on the person's word.
   note: pre-existing: names of the people list reach the terminal with their control characters ('jaira people', 'jaira whoami'); this change adds one such line (internal/cli/name.go lineAnswers).
 test-verdict: "fail: stopped for the hunt"
@@ -70,8 +71,8 @@ question: ""
   proof: core/release/notes/2E5HTK.md
 - [x] jaira people alias nimmt keine Zeile mit dem Schluessel eines anderen Rechners mehr mit: es lehnt ab (Exit 3) und sagt, was auf jenem Rechner zu tun ist; Test
   proof: core/people/people.go Alias (ErrOtherKey); TestALineOfKeysIsTakenByItsComputerOnly, TestUnaliasTakesANameOffAndCountsItsTickets
-- [x] Wer sich von einer geteilten Zeile aus 0.8 unter eigenem Namen anmeldet, nimmt seinen Schluessel mit, solange der Git-Name des Rechners noch auf diese Zeile zeigt: er steht danach nicht mehr auf ihr, und beide behalten ihr Postfach; Test
-  proof: core/people/people.go Claim, leave, Unsaid; TestTwoPeopleLeaveASharedLineWithTheirOwnKey, TestAKeyMovesOnlyWhenThePersonSaysWhoTheyAre, TestJoinNeverTakesTheLineOneStandsOn
+- [x] Wer sich von einer geteilten Zeile aus 0.8 unter eigenem Namen anmeldet, nimmt seinen Schluessel mit, auch wenn der Git-Name inzwischen ein anderer ist: er steht danach auf keiner Zeile mehr, auf der ein anderer Rechner steht, und beide behalten ihr Postfach; Test
+  proof: core/people/people.go Of, Claim, leave; TestAComputerTakesOnlyItsOwnKey, TestTwoPeopleLeaveASharedLineWithTheirOwnKey, TestAKeyIsFoundUnderAnOldGitName, TestAKeyMovesOnlyWhenThePersonSaysWhoTheyAre
 
 ## Options
 
@@ -168,3 +169,7 @@ question: ""
 - **2026-12-30 07:10 · Berk** — Closing hunt, proposal: 1. people.List.Of also names every line that has this computer's key and somebody else beside it, whatever git calls the computer today; a line with that key alone stays out, it may be of an agent under JAIRA_USER. 2. writeName tells keys left behind only once the list was written. 3. leave takes mailbox=off along only from a line without another computer's id. Three places, a test each, one reading. The limit note about the changed git name goes then.
 - **2026-12-30 07:32 · Berk** — decision (teamlead 2026-12-30): hunt: option 1, all three corrected in one small commit with a test each: this computer's key is found on every line where somebody else stands too; success is told only after the list was written; 'off' is taken along only from a line without another computer's id. The first breaks criteria of this ticket. One reading of that commit, back-count may be set to 0 once for it, then the fresh review. Findings of that reading that are not a leak, lost data or a crash are notes. Decided by the teamlead session, not by Berk.
 - **2026-12-30 07:36 · Berk** — back-count set to 0 once for the three corrections, citing 'decision (teamlead 2026-12-30): hunt: option 1, all three corrected'.
+- **2026-12-30 07:36 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
+- **2026-12-30 07:36 · Berk** — critique and optimize in one pass over 4 files changed, 53 insertions(+), 6 deletions(-), read before this note: one finding, fixed in the same commit: with more lines found, linking at a fetch would have moved a key unasked; Claim with Link leaves no line at all now, with a test. Nothing to remove.
+- **2026-12-30 07:37 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
+- **2026-12-30 07:37 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
