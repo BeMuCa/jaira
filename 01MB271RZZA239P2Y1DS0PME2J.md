@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:22Z
-updated-at: 2026-12-30T06:31:54Z
+updated-at: 2026-12-30T06:36:56Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -31,6 +31,7 @@ claimed-at: 2026-12-30T06:31:29Z
 - [ ] jaira create und jaira set warnen auf stderr, wenn das Ziel auf ein anderes Ticket verweist statt es zu sagen ('Dasselbe wie', 'same as', 'wie Ticket 8'); das Ticket wird trotzdem angelegt; Test
 - [ ] Ein Ziel, das nur eine Ticket-ID erwaehnt, aber allein verstaendlich ist, loest keine Warnung aus; Test
 - [ ] Release-Notiz in core/release/notes/<HANDLE>.md
+- [ ] Annahmeregel: lieber keine Warnung als eine falsche. Eine Aehnlichkeit mit einem Ticket ('dasselbe wie Ticket 8') zaehlt ueberall im Ziel, ein blosses 'wie Ticket 8' nur am Anfang, ein Handle nur, wenn es das Ticket gibt
 
 ## Options
 
