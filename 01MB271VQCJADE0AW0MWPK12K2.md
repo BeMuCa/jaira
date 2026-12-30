@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:25Z
-updated-at: 2026-12-30T12:49:28Z
+updated-at: 2026-12-30T12:49:31Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -27,14 +27,15 @@ outcome-resolves: "Each item names its test. Checked myself: concurrency (a tick
 executed-by: opus-5-6 low
 review-summary: "On the board, H opens a window on a card or in the open ticket: choose a person, write a message or leave it empty, enter hands the ticket over, esc writes nothing. T does the same for taking a ticket from whoever holds it. No branch is pushed there. On the command line 'jaira handover --no-branch' hands over the ticket alone, and 'jaira take --message' and 'jaira pull --steal --message' say why it was taken. All of them keep the text in the one field handover-message and in the progress note, so the other person reads it under HANDED TO YOU or TAKEN OVER and later on the ticket in the row 'message'. A ticket that changed hands while the message was typed is left alone and the text stays. A field may now start with '-' or '?', and a tab in it is kept. The role jaira says when to hand over and that a message belongs to it. Full review, driven by hand as two people on a throwaway board."
 review-gaps: |-
-  note: known limits, left on the word of the teamlead decision of 2026-12-30 (at the end of the hunts only lost data, unwanted writes, leaks, crashes and broken criteria are corrected):
-  note: while the window of H or T is open, an error that arrives in the background closes it and the message typed so far is gone; nothing was sent.
-  note: when two people take the same ticket one after the other between two fetches, its first holder sees the second one's message, which was meant for the first taker.
-  note: H takes the branch of an earlier 'jaira handover' off the ticket and the window does not say so; the branch still stands in the notes.
-  note: 'jaira pull --steal --message' of a rejected ticket whose file is here names 'jaira take', which then refuses it; plain 'jaira pull' says the way back.
-  note: older than this change: 'jaira take' beside a change that was not sent yet can say 'already yours' or lose against the remote when it is sent; jaira reports the loss then.
-  note: older than this change: control characters in a text are printed as they are by 'jaira show', in the message as in title and goal.
-  note: older than this change: a ticket filed in somebody's logbook can be taken over without a word about it.
+  note: edge: while the window of H or T is open, an error that arrives in the background closes it and the message typed so far is gone; nothing was sent. Fix: a case modeHand in notify (internal/tui/model.go), as modeSettle has.
+  note: edge: when two people take the same ticket one after the other between two fetches, its first holder sees the second one's message, which was meant for the first taker.
+  note: edge: 'jaira pull --steal --message' of a rejected ticket whose file is here names 'jaira take', which then refuses it; plain 'jaira pull' says the way back.
+  note: limit: the three edges above are left on the word of the teamlead decision of 2026-12-30 (at the end of the hunts only lost data, unwanted writes, leaks, crashes and broken criteria are corrected).
+  note: limit: H takes the branch of an earlier 'jaira handover' off the ticket and the window does not say so; the branch still stands in the notes.
+  note: elsewhere: older than this change: 'jaira take' beside a change that was not sent yet can say 'already yours' or lose against the remote when it is sent; jaira reports the loss then.
+  note: elsewhere: older than this change: control characters in a text are printed as they are by 'jaira show', in the message as in title and goal.
+  note: elsewhere: older than this change: a ticket filed in somebody's logbook can be taken over without a word about it.
+  note: elsewhere: older than this change, core/refsync/refsync.go assignmentEntries: a ticket a person creates for themselves is listed under their own HANDED TO YOU, without a sender, until somebody changes it (seen on the demo board).
 round: 4
 back-from: testing
 back-by: lane
