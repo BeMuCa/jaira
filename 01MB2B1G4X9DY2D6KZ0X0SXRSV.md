@@ -16,7 +16,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:07Z
-updated-at: 2026-12-30T06:42:35Z
+updated-at: 2026-12-30T06:42:39Z
 updated-by: Berk
 claimed-by: 0SXRSV-worker
 claimed-at: 2026-12-30T06:18:41Z
@@ -90,3 +90,4 @@ back-count: 2
 - **2026-12-30 06:39 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-30 06:42 · Berk** — bughunt: change: internal/tui/inbox.go:518 - class: draftTo cuts the draft to 2000 bytes before inbox.Clean drops what is invisible, so a draft whose first 2000 bytes are only escape sequences, control or format characters counts as no draft in all its callers (keyComms enter, loadChatPeople Kept, chatHints, chatComposer, chatLabel); example: pasting "\x1b[0m" + 2100 spaces + "real words" (a copied terminal screen) gives draftTo "" while the line holds "real words": no draft mark, enter skips the "press enter again" guard, and a partner listed only for the draft drops out of the list, the text staying in memory unseen; not a blocker: needs such a paste, nothing is deleted; ran: scratch test through tea.PasteMsg + loadChat in internal/tui (3 of 3 such inputs, plain text is fine)
 - **2026-12-30 06:42 · Berk** — hunt report: 1 finding, 1 change, as a note on 0SXRSV | read whole: core/inbox/look.go; as a diff since fd2ae7ba8 with the functions around it and their callers: internal/tui/inbox.go, internal/tui/inbox_test.go (also chatmention.go, web_messages.go circle/Messages, insertText) ; internal/tui chat tests with -race and core/inbox tests pass | not checked: a real terminal, the full suite. Not fully blind: the session context I was started with quoted messages of the person to the coordinator, one of them about enter on a chat draft; nothing of the ticket itself was read
+- **2026-12-30 06:42 · Berk** — bughunt: done at 9b7672942 - fix check, 1 findings (1 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/inbox/look.go core/release/notes/0SXRSV.md internal/tui/inbox.go internal/tui/inbox_test.go internal/tui/model.go internal/tui/view.go
