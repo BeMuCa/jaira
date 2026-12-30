@@ -16,7 +16,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:17Z
-updated-at: 2026-12-30T05:31:17Z
+updated-at: 2026-12-30T05:31:19Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -64,3 +64,4 @@ review-gaps: none
 - **2026-12-30 05:29 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-30 05:30 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-30 05:31 · Berk** — bughunt: change: internal/tui/model.go:1064 (leaveEmptyLane, called at 1057, 1628, 1632) - class: it only asks whether a filter is set, not whether this action changed it or whether the filter emptied the lane, so the cursor jumps off an empty lane the person stepped onto on purpose; also through ticks.go:83 (u/M then enter). Examples, with z (empty lanes drawn whole): filter lane:todo, right to the empty lane 3, then / and esc with nothing typed moves the cursor to lane 2; u and enter with nothing ticked does the same. A filter that hides nothing (a single space, or "tag:" without a value) moves it from the already empty lane 3 to 4. Not a blocker: only the selection moves, one arrow key brings it back; ran: scratch test in internal/tui through go test -overlay (3 -> 2, 3 -> 2, 3 -> 4, 3 -> 4)
+- **2026-12-30 05:31 · Berk** — bughunt: pre-existing: internal/tui/model.go:2372 (notify, called at 1408 for a failed background fetch) - class: a filter comes into force without enter, esc or a picker, so the cursor stays on the folded lane it emptied; also internal/tui/boardwindow.go:81 (another board shown while a filter is set puts the cursor on lane 0, with hits or without; read only). Example: cursor on lane 9, type /Refactor, a background fetch fails before enter: the message takes the keys, enter closes it, the board is back with filter "Refactor" and the cursor on lane 9 with 0 cards, the only hit being in lane 2; blame: 95a04de58f, daa30f5a8c (before the ticket); ran: scratch test in internal/tui through go test -overlay
