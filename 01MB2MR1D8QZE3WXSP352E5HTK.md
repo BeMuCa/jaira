@@ -1,7 +1,7 @@
 ---
 id: 01MB2MR1D8QZE3WXSP352E5HTK
 title: Auf der Personenliste kann niemand den Schluessel einer anderen Person mitnehmen oder entfernen
-status: testing
+status: in-progress
 ready: true
 creator: Berk
 assignee: Berk
@@ -47,10 +47,10 @@ review-gaps: |-
   note: pre-existing: names of the people list reach the terminal with their control characters ('jaira people', 'jaira whoami'); this change adds one such line (internal/cli/name.go lineAnswers).
 test-verdict: "fail: stopped for the hunt"
 hunt-verdict: "fail: closing hunt at 7ec5d2d7a: a key stays on another person's line when the git name was changed first; a refused push is told as done"
-round: 6
+round: 7
 back-from: testing
 back-by: lane
-back-count: "0"
+back-count: 1
 question: ""
 ---
 
