@@ -1,7 +1,7 @@
 ---
 id: 01MB271VQCJADE0AW0MWPK12K2
 title: "Ein Ticket auf dem Board uebergeben, mit einer Nachricht an den Empfaenger"
-status: todo
+status: in-progress
 ready: true
 creator: Berk
 goal: "Wer ein Ticket an jemanden abgibt, kann das direkt auf dem Board tun und einen Satz dazu schreiben, den der Empfaenger bei der Uebergabe liest."
@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:25Z
-updated-at: 2026-12-30T10:24:14Z
+updated-at: 2026-12-30T10:24:15Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
