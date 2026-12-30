@@ -19,7 +19,7 @@ related: []
 follows: 01MAVJY9KFK1KY9S9TA3ZX93X2
 commits: []
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T05:30:09Z
+updated-at: 2026-12-30T05:30:12Z
 updated-by: Berk
 claimed-by: 2E5HTK-worker
 claimed-at: 2026-12-30T05:26:41Z
@@ -56,3 +56,4 @@ claimed-at: 2026-12-30T05:26:41Z
 
 ## Progress
 - **2026-12-30 05:30 · Berk** — Klasse: ein Schluessel wechselt die Zeile der Personenliste oder verschwindet von ihr, ohne dass der Rechner, dem er gehoert, es sagt. Regel, in core/people: ein Befehl bewegt nur den Schluessel des Rechners, auf dem er laeuft. Entfernen darf ihn ausserdem, wer nach der Postfach-Regel auf der Zeile steht (id oder eigener Schluessel).
+- **2026-12-30 05:30 · Berk** — Durchsicht aller Befehle, die Schluessel auf der Liste aendern: 1. mailbox on / das Nachtragen beim Holen (Box.publishKey): nur der eigene Schluessel, nur auf eine Zeile nach Box.line; bleibt. 2. mailbox off: aendert keinen Schluessel, nur das Zeichen, Regel Box.line; bleibt. 3. whoami --join (auch Frage am Terminal und jaira web): nahm die ganze Zeile mit; jetzt nur den eigenen Schluessel, fremde bleiben und werden genannt. 4. whoami --set/--here und das Verknuepfen beim Holen: gaben dem Rechner eine neue Zeile und liessen seinen Schluessel auf der fremden; jetzt geht er mit. Benennt --set die eigene Zeile um, bleiben alle Schluessel darauf (es ist dieselbe Zeile) und fremde werden genannt. 5. people alias: nahm eine Zeile mit fremden Schluesseln mit; jetzt nur, wenn alle Schluessel darauf die des eigenen Rechners sind, sonst Exit 3. 6. people trust --own: setzt nur eine Unterschrift; auf der neuesten Liste nur noch dort, wo der eigene Schluessel steht. 7. people distrust: fragte nur den Namen; jetzt Box.holds, dieselbe Regel wie das Postfach. Die eigene Unterschrift nimmt es ueberall weg. 8. people rename, unalias: aendern Namen, keine Schluessel; bleiben.
