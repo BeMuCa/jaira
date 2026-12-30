@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:03:57Z
-updated-at: 2026-12-30T08:12:38Z
+updated-at: 2026-12-30T08:12:41Z
 updated-by: Berk
 claimed-by: C1QSWR-worker
 claimed-at: 2026-12-30T07:57:31Z
@@ -84,3 +84,4 @@ back-count: 1
 - **2026-12-30 08:06 · Berk** — bughunt: done at c96d3d096 - first hunt, 2 findings (2 change, 2 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/inbox/derive.go core/inbox/expiry.go core/inbox/expiry_test.go core/inbox/inbox.go core/inbox/inbox_test.go core/inbox/look.go core/release/notes/C1QSWR.md core/settings/settings.go docs/COMMANDS.md internal/cli/inbox.go internal/cli/web_messages.go internal/cli/web_messages_test.go internal/tui/inbox.go internal/tui/noteexpiry_test.go internal/tui/settings.go internal/tui/view.go
 - **2026-12-30 08:07 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-30 08:12 · Berk** — fixed, two rules: (1) what cannot be read or is no number of days counts as never, because an entry that is over does not come back; (2) when a state the board implied has ended, all its times go, the expiry too, on the board, the page and in jaira inbox alike, so the same state is news when it comes again. 'mail cannot be read here' stays until that is over.
+- **2026-12-30 08:12 · Berk** — note: known limit: a ticket sent back and finished again while nobody looked in between is not told apart from one that stayed done, because its key does not say when it was finished. 'What your other computers wrote cannot be read' goes away like the rest and comes back only 30 days after a fetch last met it, as after x.
