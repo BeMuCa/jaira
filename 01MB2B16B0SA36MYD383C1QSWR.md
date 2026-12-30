@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:03:57Z
-updated-at: 2026-12-30T08:02:39Z
+updated-at: 2026-12-30T08:02:42Z
 updated-by: Berk
 claimed-by: C1QSWR-worker
 claimed-at: 2026-12-30T07:57:31Z
@@ -42,6 +42,7 @@ claimed-at: 2026-12-30T07:57:31Z
   proof: internal/cli/web_messages_test.go TestWhatIsOverIsGoneEverywhere (ticket and message are still there)
 - [x] Release-Notiz in core/release/notes/<HANDLE>.md
   proof: core/release/notes/C1QSWR.md
+- [ ] seen by a person: the two rows in the settings (S), and that the entry seen 4 days ago and the one arrived 31 days ago are not on the demo board
 
 ## Options
 
