@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:15Z
-updated-at: 2026-12-30T05:49:50Z
+updated-at: 2026-12-30T05:49:53Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -88,3 +88,4 @@ review-check: "1. cd ~/code/X_General/jaira-GZ9QM1 && D=$(mktemp -d) && PATH=$HO
 - **2026-12-30 05:46 · Berk** — bughunt: done at ea30a99d1 - first hunt, 2 findings (1 change, 0 of them blockers, 1 pre-existing); concurrency, error paths, input, permissions checked; files: core/release/notes/DNKCYF.md internal/tui/fitwindow_test.go internal/tui/model.go internal/tui/reject.go internal/tui/reject_test.go internal/tui/rejectref_test.go internal/tui/view.go
 - **2026-12-30 05:47 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-30 05:49 · Berk** — review: done at ea30a99d1
+- **2026-12-30 05:49 · Berk** — review: fix-now: internal/tui/reject.go:77 - put [ y reject ] and [ x cancel ] on two lines when they do not fit the window width (terminal under 38 columns), and add a narrow size to TestTheRejectWindowSaysWhatHappens
