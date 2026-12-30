@@ -57,9 +57,10 @@ type Request struct {
 	// the move, so a person's send-back and the reason for it land together
 	// or not at all. Empty writes none.
 	Note string
-	// Answered says that this move carries what the person did about the question of
-	// the ticket (Note says what): the question is taken off in the same write.
-	Answered bool
+	// Answers is the ticket as the person saw it when they dealt with its question (Note
+	// says how): the question is taken off in the same write. A ticket that asks
+	// something else by then is not moved, see ErrAsksElse.
+	Answers *ticket.Ticket
 	// Stage is applied and PERSISTED before the gate runs — the CLI stages
 	// outcome, question and commits this way, and a refused move keeps them:
 	// requiring two commands to satisfy one move would be a poor contract for
@@ -108,6 +109,9 @@ type Result struct {
 	// person who is away.
 	ForPerson bool
 }
+
+// ErrAsksElse refuses a move with Request.Answers of a ticket whose question changed.
+var ErrAsksElse = errors.New("the ticket asks something else now, so it was not moved")
 
 // Moved, when set, is called after every move that wrote: the CLI's, the
 // TUI's and any later caller's alike, so a plugin subscribed to moves hears
@@ -257,7 +261,10 @@ func judgeAndMove(s *ticket.Store, env gate.Env, id string, req Request) (*Resul
 				return err
 			}
 		}
-		if req.Answered {
+		if a := req.Answers; a != nil {
+			if t.Question != a.Question || t.QuestionKind != a.QuestionKind {
+				return ErrAsksElse
+			}
 			if err := t.Doc().Remove(ticket.FieldQuestion); err != nil {
 				return err
 			}

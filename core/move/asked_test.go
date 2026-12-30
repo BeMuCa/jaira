@@ -1,6 +1,7 @@
 package move
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/BeMuCa/jaira/core/ticket"
@@ -39,14 +40,33 @@ func TestMoveRecordsTheLaneATicketAsksFrom(t *testing.T) {
 // Only a move that carries what the person did takes the question off.
 func TestAnAnsweredMoveTakesTheQuestionOff(t *testing.T) {
 	s, env := fullBoard(t)
-	for _, answered := range []bool{true, false} {
+	for _, answers := range []*ticket.Ticket{{Question: "test it", QuestionKind: ticket.KindTask}, nil} {
 		tk := mk(t, s, map[string]string{ticket.FieldStatus: "human", ticket.FieldAssignee: "berk", ticket.FieldQuestion: "task: test it"})
-		res, err := Move(s, env, tk.ID, Request{To: "in-progress", Actor: "berk", Force: true, Answered: answered, Note: "done"})
+		res, err := Move(s, env, tk.ID, Request{To: "in-progress", Actor: "berk", Force: true, Answers: answers, Note: "done"})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if gone := res.Ticket.Question == ""; gone != answered {
-			t.Errorf("answered %v left the question %q", answered, res.Ticket.Question)
+		if gone := res.Ticket.Question == ""; gone != (answers != nil) {
+			t.Errorf("answered %v left the question %q", answers != nil, res.Ticket.Question)
+		}
+	}
+}
+
+// A question another session put there meanwhile is neither answered nor lost.
+func TestAnAnswerToAnotherQuestionMovesNothing(t *testing.T) {
+	s, env := fullBoard(t)
+	for now, seen := range map[string]*ticket.Ticket{
+		"delete the data?": {Question: "which?", QuestionKind: ticket.KindQuestion},
+		"task: test it":    {Question: "test it", QuestionKind: ticket.KindInfo},
+	} {
+		tk := mk(t, s, map[string]string{ticket.FieldStatus: "human", ticket.FieldAssignee: "berk", ticket.FieldQuestion: now})
+		_, err := Move(s, env, tk.ID, Request{To: "in-progress", Actor: "berk", Force: true, Answers: seen, Note: "answer: left"})
+		if !errors.Is(err, ErrAsksElse) {
+			t.Fatalf("%q: %v", now, err)
+		}
+		got, err := s.Load(tk.ID)
+		if err != nil || got.Status != "human" || ticket.JoinQuestion(got.QuestionKind, got.Question) != now || len(ticket.Notes(got.Body)) != 0 {
+			t.Errorf("%q: in %s, asks %q, %v", now, got.Status, got.Question, err)
 		}
 	}
 }

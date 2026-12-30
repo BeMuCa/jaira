@@ -504,7 +504,8 @@ type pendingMove struct {
 	refusals gate.Violations
 	confirm  bool
 	note     string // the send-back reason, written with the forced move
-	answered bool   // note is what the person did about the question, which goes
+	// answers is move.Request.Answers: note is what the person did about its question
+	answers *ticket.Ticket
 }
 
 // sendBack is a move out of a person's lane waiting for its reason: which
@@ -2674,9 +2675,9 @@ func (m *Model) moveTo(id string, target *lane.Lane, why string) {
 	// what was wrong with it — the loss fe5a979 kept the follow-up ticket for.
 	// An empty reason keeps the prompt open, as reject's does.
 	note := ""
-	answered := m.settling != nil
-	if answered {
-		note = why
+	var answers *ticket.Ticket
+	if m.settling != nil {
+		answers, note = m.settling.t, why
 	} else if sendsBackFromPerson(env.Lanes, full.Status, target.ID) {
 		if why == "" {
 			m.sendingBack = &sendBack{id: full.ID, from: full.Status, target: target, back: m.returnTo}
@@ -2706,7 +2707,7 @@ func (m *Model) moveTo(id string, target *lane.Lane, why string) {
 			claiming: claiming,
 			refusals: vs,
 			note:     note,
-			answered: answered,
+			answers:  answers,
 		}
 		var b strings.Builder
 		fmt.Fprintf(&b, "Cannot move to %s:\n\n", target.Name)
@@ -2720,7 +2721,7 @@ func (m *Model) moveTo(id string, target *lane.Lane, why string) {
 	// pre-check above and here, so it lands the same verdict and writes.
 	res, err := move.Move(m.store, env, full.ID, move.Request{
 		To: target.ID, Actor: me, ActorAliases: identity.Aliases(m.store.Root), ByPerson: true,
-		ClaimOnPull: true, Note: note, Answered: answered, Folder: m.settleFolder(), Prepare: m.settlePrepare(),
+		ClaimOnPull: true, Note: note, Answers: answers, Folder: m.settleFolder(), Prepare: m.settlePrepare(),
 	})
 	if err != nil {
 		m.notify(err.Error(), true)
@@ -2808,7 +2809,7 @@ func (m *Model) forceMove() {
 	}
 	res, err := move.Move(m.store, env, p.ticketID, move.Request{
 		To: p.target.ID, Actor: p.actor, ActorAliases: identity.Aliases(m.store.Root),
-		Force: true, ByPerson: true, ClaimOnPull: true, Note: p.note, Answered: p.answered, Folder: m.settleFolder(), Prepare: m.settlePrepare(),
+		Force: true, ByPerson: true, ClaimOnPull: true, Note: p.note, Answers: p.answers, Folder: m.settleFolder(), Prepare: m.settlePrepare(),
 	})
 	if err != nil {
 		m.notify(err.Error(), true)
