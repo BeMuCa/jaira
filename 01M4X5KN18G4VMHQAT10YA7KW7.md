@@ -20,8 +20,8 @@ related:
   - 01M4WS20HSNGR8XKP3RCF914QH
 commits: []
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-12-28T05:55:22Z
-updated-by: Berk
+updated-at: 2026-12-30T02:10:29Z
+updated-by: BeMuCa
 claimed-by: merge-ya7kw7
 claimed-at: 2026-12-28T04:47:25Z
 outcome-what: "A ticket can hand another what it needs: 'jaira tell <from> --to <id> <text>' (was 'jaira handover' until the merge of origin/master) writes one cleaned note on the receiver; show --for-lane lists handovers, new ones marked; jaira move names those that came in mid-lane; the teamlead skill says how one request becomes two linked tickets with a touch point."
@@ -195,3 +195,4 @@ Nicht gebaut: kein Link-Zwang zwischen from und to, keine Notiz auf dem Sender, 
 - **2026-12-28 05:20 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
 - **2026-12-28 05:21 · Berk** — bughunt: done at 7aaae6689 - 0 new findings in 1 module, follow-up hunt (only the help text of jaira tell changed since 2451433ee); concurrency, error paths, input, permissions checked; files: README.md core/merge/handovers_test.go core/merge/merge.go core/move/handover_test.go core/move/move.go core/release/notes/YA7KW7.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/shipped/shipped.sha256 core/ticket/handover.go core/ticket/handover_test.go docs/COMMANDS.md internal/cli/flow.go internal/cli/handover_test.go internal/cli/resume.go internal/cli/root.go internal/cli/tell_test.go
 - **2026-12-28 05:23 · Berk** — review: done at 7aaae6689
+- **2026-12-30 02:10 · BeMuCa** — Accepted by Berk in chat on 2026-12-30, in answer to 'M0JSPY und YA7KW7 annehmen?': "L711 ja beides"
