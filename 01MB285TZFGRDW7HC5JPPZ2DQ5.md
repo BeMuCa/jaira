@@ -1,7 +1,7 @@
 ---
 id: 01MB285TZFGRDW7HC5JPPZ2DQ5
 title: "In den Notifications sieht man sofort, was zu welchem Abschnitt gehoert und ob er offen ist"
-status: in-progress
+status: critique
 ready: true
 creator: Berk
 assignee: Berk
@@ -65,3 +65,4 @@ executed-by: opus-5-6 medium
 - **2026-12-30 02:04 · Berk** — Berk am 30.12.2026: nicht in hell und dunkelgrau unterteilen, alles hell lassen.
 - **2026-12-30 06:01 · Berk** — decision (worker 2026-12-30): the grey line says '2 seen, enter shows', not 'older': hidden are the entries already seen, and one of them can be newer than an unseen one below. It is a row of its own, so enter works on it as on the heading. A section with nothing below has the arrow to the right and its count, no such line.
 - **2026-12-30 06:01 · Berk** — decision (worker 2026-12-30): enter on a heading first shows what is hidden and folds up only when nothing is. Before, enter on a folded section whose entries were all visible did nothing you could see.
+- **2026-12-30 06:02 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
