@@ -1,7 +1,7 @@
 ---
 id: 01MB2B1G4X9DY2D6KZ0X0SXRSV
 title: Im Chat sieht man einen angefangenen Entwurf und schreibt mit einem Enter daran weiter
-status: testing
+status: review
 ready: true
 creator: Berk
 assignee: Berk
@@ -95,3 +95,4 @@ back-count: 2
 - **2026-12-30 06:49 · Berk** — bughunt: change: internal/tui/inbox.go:897 (missing reload at :635-646) - class: a draft set outside loadChatPeople puts nobody into the people list, which only loadChatPeople builds; example: write to somebody who is listed only because a mention led to them, enter, go back to the people and move away while it is sent, and the send fails: the line says 'the text waits in the chat with them', but they are not in the list and no 'draft' mark is shown until the next key that moves or the next reload. The text is not lost, so not a blocker. Marked change although chatSent is older and did not reload before either: that whoever has a draft stays in the list is what these commits brought in; ran: overlay probe, list after the failure [bob], after one arrow key [bob zed]
 - **2026-12-30 06:49 · Berk** — hunt report: 2 findings, both change, none a blocker, both notes on 0SXRSV | read whole: core/inbox/look.go, internal/tui/inbox.go, internal/tui/chatmention.go, the release note; in internal/tui/model.go, internal/tui/view.go and inbox_test.go only the changed parts and the functions they meet (paste, board switch, send result, truncate); truncate compared with its old form on 60000 random strings, no difference; Chat, Draft, Comms and Circle tests of internal/tui and core/inbox pass | not checked: a send over a real remote, a real terminal; the rest of model.go, view.go and core/inbox was not read. The starting prompt carried messages of the user that name other tickets and a draft that enter does not go on with
 - **2026-12-30 06:49 · Berk** — bughunt: done at 9b7672942 - closing hunt, 2 findings (2 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/inbox/look.go core/release/notes/0SXRSV.md internal/tui/inbox.go internal/tui/inbox_test.go internal/tui/model.go internal/tui/view.go
+- **2026-12-30 06:49 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
