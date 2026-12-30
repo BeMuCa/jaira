@@ -319,3 +319,24 @@ func TestBranchesNamingTicket(t *testing.T) {
 		t.Errorf("invalid id: got %v", got)
 	}
 }
+
+// Commits of one second, as a rebase makes them, stay oldest first, also when
+// the ticket file rides in only some of them.
+func TestCommitsForTicketKeepsTheOrderOfOneSecond(t *testing.T) {
+	dir, repo := fixtureRepo(t)
+	id := "01KZTT3XZ2YQBX93TTSR7BVRCT"
+	file := ".jaira/tickets/" + id + "-t.md"
+	when := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	var want []string
+	for i := range 6 {
+		files := map[string]string{"a": fmt.Sprint(i)}
+		if i%2 == 0 {
+			files[file] = fmt.Sprint(i)
+		}
+		want = append(want, fixtureCommit(t, dir, files, fmt.Sprintf("feat(%s): %d", ticket.Handle(id), i), when))
+	}
+	got, err := repo.CommitsForTicket(filepath.Join(dir, file), id)
+	if err != nil || strings.Join(got, " ") != strings.Join(want, " ") {
+		t.Errorf("got %v, %v, want %v", got, err, want)
+	}
+}

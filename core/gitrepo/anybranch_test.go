@@ -200,6 +200,23 @@ func TestCommitsOnAnyBranch(t *testing.T) {
 			tk.Commits = []string{a[:12], strings.ToUpper(b[:12]), gone, "api@" + gone}
 			return []string{a, b, gone, "api@" + gone}
 		}, true, nil},
+		{"a newer copy on a branch of the older of two here", func(r repoT, tk *ticket.Ticket) []string {
+			a := r.commit("a", "feat("+handle+"): a")
+			b := r.commit("b", "feat("+handle+"): b")
+			r.git("checkout", "-q", "-b", "release/1", "master~2")
+			r.git("cherry-pick", a)
+			r.git("checkout", "-q", "master")
+			return []string{a, b}
+		}, true, nil},
+		{"a file named HEAD", func(r repoT, tk *ticket.Ticket) []string {
+			a := r.commit("HEAD", "feat("+handle+"): a")
+			return []string{a}
+		}, true, nil},
+		{"an id written in small letters", func(r repoT, tk *ticket.Ticket) []string {
+			tk.ID = strings.ToLower(tk.ID)
+			r.git("update-ref", "refs/jaira/tickets/"+anyBranchID, "HEAD")
+			return []string{r.commit("a", "feat("+handle+"): a")}
+		}, true, nil},
 		{"HEAD without a commit", func(r repoT, tk *ticket.Ticket) []string {
 			a := r.commit("a", "feat("+handle+"): a")
 			r.git("checkout", "-q", "--orphan", "fresh")
@@ -262,11 +279,14 @@ func TestCommitsOnAnyBranchKeepsTheOrderOfOneSecond(t *testing.T) {
 	for _, n := range []string{"a", "b", "c", "d", "e", "f"} {
 		want = append(want, fixtureCommit(t, dir, map[string]string{n: n}, "feat("+ticket.Handle(anyBranchID)+"): "+n, when.Add(time.Hour)))
 	}
-	if out, err := exec.Command("git", "-C", dir, "checkout", "-q", "-b", "here", base).CombinedOutput(); err != nil {
-		t.Fatalf("checkout: %v\n%s", err, out)
-	}
-	if got, err := repo.CommitsOnAnyBranch(&ticket.Ticket{ID: anyBranchID}); err != nil || !slices.Equal(got.SHAs, want) {
-		t.Errorf("got %v, %v, want %v", got.SHAs, err, want)
+	// All on HEAD, half of them on a branch on top of HEAD, all on another branch.
+	for where, next := range []string{want[2], base, base} {
+		if got, err := repo.CommitsOnAnyBranch(&ticket.Ticket{ID: anyBranchID}); err != nil || !slices.Equal(got.SHAs, want) {
+			t.Errorf("round %d: got %v, %v, want %v", where, got.SHAs, err, want)
+		}
+		if out, err := exec.Command("git", "-C", dir, "checkout", "-q", "-B", "here", next).CombinedOutput(); err != nil {
+			t.Fatalf("checkout: %v\n%s", err, out)
+		}
 	}
 }
 

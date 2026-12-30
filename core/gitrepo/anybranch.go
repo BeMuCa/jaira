@@ -40,8 +40,9 @@ func (r *Repo) CommitsOnAnyBranch(t *ticket.Ticket) (TicketCommits, error) {
 	}
 	branchOf := map[string]string{}
 	// The rebased commits of a branch often share one second. git keeps the
-	// order they are given in then, so they go in as the log lists them.
-	ask := slices.Clone(here)
+	// order they are given in then, so they go in newest first, as it lists
+	// them, and before those on HEAD: nothing on HEAD builds on them.
+	var ask []string
 	if ticket.ValidID(t.ID) {
 		// --ignore-missing is for a HEAD without a commit. origin/HEAD is a
 		// second name for a branch that is listed anyway.
@@ -53,6 +54,10 @@ func (r *Repo) CommitsOnAnyBranch(t *ticket.Ticket) (TicketCommits, error) {
 			ask = append(ask, c.sha)
 			branchOf[c.sha] = c.branch
 		}
+	}
+
+	for _, sha := range slices.Backward(here) {
+		ask = append(ask, sha)
 	}
 
 	var recorded []string
@@ -69,7 +74,7 @@ func (r *Repo) CommitsOnAnyBranch(t *ticket.Ticket) (TicketCommits, error) {
 		found.SHAs = recorded
 		return found, nil
 	}
-	out, err := r.run(append([]string{"log", "--ignore-missing", "--no-walk=sorted", "--format=%H%x00%an%x00%ae%x00%at%x00%s"}, ask...)...)
+	out, err := r.run(append([]string{"log", "--ignore-missing", "--no-walk=sorted", "--format=%H%x00%an%x00%ae%x00%at%x00%s"}, append(ask, "--")...)...)
 	if err != nil {
 		return found, err
 	}
@@ -114,6 +119,9 @@ func (r *Repo) CommitsOnAnyBranch(t *ticket.Ticket) (TicketCommits, error) {
 			shas[i] = sha
 		}
 	}
+
+	// A copy took the place of the one it replaced; back to git's order.
+	slices.SortFunc(shas, func(a, b string) int { return slices.Index(known, a) - slices.Index(known, b) })
 
 	var away []string // the ones only a branch holds, newest first
 	for _, sha := range shas {
@@ -163,7 +171,8 @@ var snapshotSubject = regexp.MustCompile(`^board: [0-9]+ ticket\(s\)`)
 func (r *Repo) namedOffHead(ticketID string, args ...string) ([]namedCommit, error) {
 	args = append([]string{"log", "--source", "--format=%H%x00%S%x00%s",
 		"--extended-regexp", "--regexp-ignore-case", "--grep=" + namesTicket(ticketID)}, args...)
-	out, err := r.run(args...)
+	// The closing -- keeps a file named HEAD from making HEAD ambiguous.
+	out, err := r.run(append(args, "--")...)
 	if err != nil {
 		return nil, err
 	}
@@ -210,7 +219,7 @@ func (r *Repo) claimedByOthers(subject, ticketID string, revs ...string) bool {
 			words[i] = ticket.Handle(w)
 		}
 	}
-	if slices.Contains(words, ticket.Handle(ticketID)) {
+	if slices.Contains(words, strings.ToUpper(ticket.Handle(ticketID))) {
 		return false
 	}
 	return slices.ContainsFunc(words, func(w string) bool { return handleShape.MatchString(w) && r.isTicket(w, revs...) })
