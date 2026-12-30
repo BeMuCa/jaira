@@ -26,7 +26,8 @@ import {
   acceptedMessage, backMessage, carrierOf, carrierTab, chooseWorker, claudeIn, DEFAULT_CONTEXT_SHARE, workerStands, isExpired, RECORD_PREFIX, selfLine, startOf, tabsOf, ticketAt,
   workerLines, type Who, type Role, type SessionRecord, type Tab,
 } from './sessions.ts'
-import { executeRefusal, fieldTexts, filterWords, type Lost, overviewWords, t } from './texts.ts'
+import { executeRefusal, filterWords, type Lost, overviewWords, t } from './texts.ts'
+import { executeLabelOf, fieldWords, refusalText, type Words, wordsFor } from './words.ts'
 import { kindOf, kindOfPress, type Outcome, ROUTE } from './triage.ts'
 import { HEADS, type HeadKind, type Note, NOTES, type NoteKind, type Outcome as PhoneOutcome } from './phone-words.ts'
 import { reportRows, theirRows, workerRows, type OverviewKind, type Views } from './phone-overview.ts'
@@ -1977,6 +1978,9 @@ async function settingsJson($: EngineInterface): Promise<string | undefined> {
   }
 }
 
+// The main buttons' and the Acceptance pane's words, in the person's language.
+const wordsNow = async ($: EngineInterface) => wordsFor(languageOf(await settingsJson($)))
+
 // Each press's own mark in the lock: two presses in the same millisecond -
 // the band's Acceptance, then Execute in its pane - must not free each
 // other's lock when the first one's BUSY_MS runs out.
@@ -2486,6 +2490,7 @@ async function toRead($: EngineInterface, w: Waiting): Promise<ToRead & { items:
 // head and history are read once, on opening: the ticket, its commits, its
 // release note and its pull request do not change while a person reads.
 async function openAcceptance($: EngineInterface, w: Waiting): Promise<void> {
+  const m = await wordsNow($)
   if (!board) return
   await update($, givingAtom, () => w.id)
   await update($, typedAtom, () => '')
@@ -2504,8 +2509,8 @@ async function openAcceptance($: EngineInterface, w: Waiting): Promise<void> {
   const seen = json === undefined || waitsForAnswer(w) ? [] : seenItemsOf(json)
   await update($, seenAtom, () => (seen.length === 0 ? null : { id: w.id, items: seen }))
   await update($, storyAtom, () => ({ id: w.id, ...(story !== undefined ? { story } : {}), ...(language !== undefined ? { language } : {}), ...(returned !== undefined ? { returned } : {}), ...(json !== undefined ? { turn: turnOf(json, w.questionLanes ?? []) } : {}), release: [], pr: false }))
-  const opened = await $.ui.open({ id: ACCEPTANCE, title: t.acceptanceOf(w.id), focus: true, closeOnEscape: true })
-  if (!opened.isPlaced) return fail($, t.acceptanceOf(w.id), t.noRoom)
+  const opened = await $.ui.open({ id: ACCEPTANCE, title: m.acceptanceOf(w.id), focus: true, closeOnEscape: true })
+  if (!opened.isPlaced) return fail($, m.acceptanceOf(w.id), m.noRoom)
   // The rest fills in while the pane is up, outside the row's lock: Execute
   // pressed meanwhile is not lost to a lock the reading still holds.
   void readStory($, w)
@@ -2631,7 +2636,7 @@ async function execute($: EngineInterface, w: Waiting, typed: string, share: num
     await update($, refusalAtom, () => ({ id: w.id, text }))
   }
   await update($, refusalAtom, () => null)
-  await carryOut($, w, what, share, refuse, () => closeAcceptance($, w.id))
+  await carryOut($, w, what, share, refuse, () => closeAcceptance($, w.id), await wordsNow($))
 }
 
 // What the person chose about a ticket, in the pane or signed on a phone.
@@ -2639,11 +2644,11 @@ type Chosen = { items: readonly GapItem[]; seen: readonly SeenItem[]; typed: str
 // How the ticket moved, as the phone's head says it.
 type Moved = 'accepted' | 'givenBack' | 'answerSent'
 
-async function carryOut($: EngineInterface, w: Waiting, { items, seen, typed, canType }: Chosen, share: number, refuse: Refused, onMoved: (how: Moved) => Promise<void>): Promise<void> {
+async function carryOut($: EngineInterface, w: Waiting, { items, seen, typed, canType }: Chosen, share: number, refuse: Refused, onMoved: (how: Moved) => Promise<void>, words?: Words): Promise<void> {
   const unticked = seen.filter(x => !x.checked).map(x => x.text)
   const e = executionOf(items, typed, w.acceptTo, unticked.length, waitsForAnswer(w))
   const refusal = executeRefusal(w, e, unticked, canType)
-  if (refusal !== undefined) return refuse(refusal.text, refusal.reason)
+  if (refusal !== undefined) return refuse(words === undefined ? refusal.text : refusalText(words, w, e, unticked, canType)!, refusal.reason)
   // The pane closes once the ticket moved, as for Accept: a refusal before
   // that leaves the person's marks in it.
   // PYR4JK: words typed while the ticket waits on its question are the
@@ -4469,9 +4474,9 @@ async function setMandate($: EngineInterface, isOn: boolean): Promise<void> {
 }
 
 // The buttons to anywhere the person is not, here and in all projects.
-function presenceButtons($: EngineInterface, { Button }: Pick<ElementTable, 'Button'>, at: string, states: readonly Presence['state'][]) {
-  const one = { here: t.setBack, phone: t.setPhone, away: t.setAway }
-  const all = { here: t.setBackAll, phone: t.setPhoneAll, away: t.setAwayAll }
+function presenceButtons($: EngineInterface, { Button }: Pick<ElementTable, 'Button'>, at: string, states: readonly Presence['state'][], m: Words) {
+  const one = { here: m.here, phone: m.phone, away: m.away }
+  const all = { here: m.hereAll, phone: m.phoneAll, away: m.awayAll }
   return states.flatMap(s => [
     <Button key={`${at}-${s}`} label={one[s]} onPress={() => void once($, 'presence', async () => { await setPresence($, s, false) })} />,
     <Button key={`${at}-${s}-all`} label={all[s]} onPress={() => void once($, 'presence', async () => { await setPresence($, s, true) })} />,
@@ -4828,6 +4833,7 @@ export const register: Register = (on, options) => {
     if (head.length === 0 && waiting.length === 0 && decisions.length === 0 && !hasCache && !hasThreads && held.length === 0 && notice === null && release === null && presence.state === 'here' && !isOffered) return next(e)
     const table = $.ui.resolve(e)
     const { Box, Button, Text } = table
+    const m = await wordsNow($)
     const question = presence.state === 'away' ? await backQuestion($, table, 'presence', presence) : null
     const plain = e.surface === 'terminal' ? true : undefined
     const bracketed = (label: string) => (plain ? `[ ${label} ]` : label)
@@ -4841,7 +4847,7 @@ export const register: Register = (on, options) => {
     // As many of the held tickets as fit on one line, one at least; the rest
     // are a press away. 4: the frame's own columns, and a button's brackets.
     const heldRoom = e.props.bodyColumns - 4 - t.heldTitle.length - 1
-    const heldWidth = (rows: typeof held) => rows.reduce((n, x) => n + t.heldCount(x.id, x.n, x.byModel).length + 4, 0) + (held.length > rows.length ? t.more(held.length - rows.length).length + 4 : 0)
+    const heldWidth = (rows: typeof held) => rows.reduce((n, x) => n + t.heldCount(x.id, x.n, x.byModel).length + 4, 0) + (held.length > rows.length ? m.more(held.length - rows.length).length + 4 : 0)
     const heldShown = [BAND_TICKETS, 2, 1].map(n => held.slice(0, n)).find(rows => rows.length <= 1 || heldWidth(rows) <= heldRoom)!
     const shown = expanded ? waiting : waiting.slice(0, BAND_TICKETS)
     // A ticket's marks, in the theme's colours: a green tick or a red cross
@@ -4866,10 +4872,10 @@ export const register: Register = (on, options) => {
     // A frame of its own, so the band reads as the cockpit's and not as chat.
     return (
       <Box flexDirection="column" borderStyle="round" borderDimColor paddingX={1}>
-        <Box flexDirection="row">
+        <Box flexDirection="row" flexWrap="wrap">
           <Box flexShrink={0}><Text bold color="claude">{t.bandTitle}</Text></Box>
           {head.length > 0 ? <Text dimColor wrap="truncate-end">{'   '}{head.join(SEP)}</Text> : null}
-          {board ? <Button key="overview" label={overviewWords.button} onPress={() => void openOverview($, board!.dir)} /> : null}
+          {board ? <Button key="overview" label={m.overview} onPress={() => void openOverview($, board!.dir)} /> : null}
         </Box>
         {/* What just happened on top, this person's own work below it. No
             blank line and no heading between: a mod's height is limited, and
@@ -4877,16 +4883,16 @@ export const register: Register = (on, options) => {
             the Overview. */}
         {notice !== null ? <Text dimColor wrap="truncate-end">{notice}</Text> : null}
         {presence.state === 'away' ? question : presence.state === 'phone'
-          ? <Box key="presence" flexDirection="row" flexWrap="wrap"><Text bold color="warning">{whereLine(presence, now)} </Text>{presenceButtons($, table, 'presence', ['here'])}</Box>
+          ? <Box key="presence" flexDirection="row" flexWrap="wrap"><Text bold color="warning">{whereLine(presence, now)} </Text>{presenceButtons($, table, 'presence', ['here'], m)}</Box>
           : isOffered
-            ? <Box key="presence-offer" flexDirection="row" flexWrap="wrap"><Text dimColor>{t.silentFor(Math.floor(silent / 60_000))} </Text>{presenceButtons($, table, 'presence', ['away'])}</Box>
+            ? <Box key="presence-offer" flexDirection="row" flexWrap="wrap"><Text dimColor>{t.silentFor(Math.floor(silent / 60_000))} </Text>{presenceButtons($, table, 'presence', ['away'], m)}</Box>
             : null}
         {release !== null && board
           ? (
-            <Box flexDirection="row">
+            <Box flexDirection="row" flexWrap="wrap">
               <Text color="warning" wrap="truncate-end">{t.released(release.latest, release.installed)}{' '}</Text>
-              <Button key="release-update" label={t.update} plain={plain} onPress={() => void once($, RELEASE, () => previewUpgrade($, board!.dir))}><Text color="success" dimColor={busy[RELEASE] !== undefined}>{bracketed(t.update)}</Text></Button>
-              <Button key="release-dismiss" label={t.dismiss} onPress={() => void dismissRelease($, release.latest)} />
+              <Button key="release-update" label={m.update} plain={plain} onPress={() => void once($, RELEASE, () => previewUpgrade($, board!.dir))}><Text color="success" dimColor={busy[RELEASE] !== undefined}>{bracketed(m.update)}</Text></Button>
+              <Button key="release-dismiss" label={m.skipRelease} onPress={() => void dismissRelease($, release.latest)} />
             </Box>
           )
           : null}
@@ -4894,7 +4900,7 @@ export const register: Register = (on, options) => {
             verdict, the notes and the question are a press on Verdict away. */}
         {shown.map(w => (
           <Box key={`row-${w.id}`} flexDirection="column">
-            <Box flexDirection="row">
+            <Box flexDirection="row" flexWrap="wrap">
               <Text wrap="truncate-end">
                 <Text bold>{w.id}</Text>{SEP}{w.lane}{SEP}{marks(w, hunts[w.id]?.state)}{' '}
               </Text>
@@ -4904,15 +4910,15 @@ export const register: Register = (on, options) => {
                   terminal gets them plain and in the label's colour. */}
               {/* One button for Accept, Give back and the verdict: the
                   Acceptance pane shows the ticket and does what is chosen in it. */}
-              <Button key={`acceptance-${w.id}`} label={t.acceptance} plain={plain} onPress={() => void once($, w.id, () => openAcceptance($, w))}><Text color="claude" dimColor={busy[w.id] !== undefined}>{bracketed(t.acceptance)}</Text></Button>
+              <Button key={`acceptance-${w.id}`} label={m.viewAcceptance} plain={plain} onPress={() => void once($, w.id, () => openAcceptance($, w))}><Text color="claude" dimColor={busy[w.id] !== undefined}>{bracketed(m.viewAcceptance)}</Text></Button>
               {explained[w.id] !== undefined
-                ? <Button key={`read-${w.id}`} label={t.readExplanation} onPress={() => void readExplanation($, w.id, explained[w.id]!)} />
+                ? <Button key={`read-${w.id}`} label={m.readExplanation} onPress={() => void readExplanation($, w.id, explained[w.id]!)} />
                 : null}
               {w.question !== '' && explained[w.id] === undefined
-                ? <Button key={`answer-${w.id}`} label={t.answer} onPress={() => void readQuestion($, w.id, w.question)} />
+                ? <Button key={`answer-${w.id}`} label={m.answer} onPress={() => void readQuestion($, w.id, w.question)} />
                 : null}
               {w.question !== ''
-                ? <Button key={`discuss-${w.id}`} label={t.discuss} onPress={() => void once($, w.id, () => openChat($, w.id, 'discuss', w.backTo))} />
+                ? <Button key={`discuss-${w.id}`} label={m.discuss} onPress={() => void once($, w.id, () => openChat($, w.id, 'discuss', w.backTo))} />
                 : null}
             </Box>
           </Box>
@@ -4922,16 +4928,16 @@ export const register: Register = (on, options) => {
             <Box flexDirection="row">
               <Button
                 key={expanded ? 'fewer' : 'more'}
-                label={expanded ? t.fewer : t.more(waiting.length - BAND_TICKETS)}
+                label={expanded ? m.fewer : m.more(waiting.length - BAND_TICKETS)}
                 onPress={() => void toggleMore($, !expanded)}
               />
             </Box>
           )
           : null}
         {decisions.map(([id, text]) => (
-          <Box key={`decided-${id}`} flexDirection="row">
+          <Box key={`decided-${id}`} flexDirection="row" flexWrap="wrap">
             <Text><Text bold>{id}</Text>{SEP}{t.decided}{' '}</Text>
-            <Button key={`decision-${id}`} label={t.readDecision} onPress={() => void readDecision($, id, text)} />
+            <Button key={`decision-${id}`} label={m.readDecision} onPress={() => void readDecision($, id, text)} />
           </Box>
         ))}
         {held.length > 0
@@ -4939,7 +4945,7 @@ export const register: Register = (on, options) => {
             <Box flexDirection="row">
               <Box flexShrink={0}><Text dimColor>{t.heldTitle} </Text></Box>
               {heldShown.map(x => <Button key={`held-${x.id}`} label={t.heldCount(x.id, x.n, x.byModel)} onPress={() => void openReports($, x.id)} />)}
-              {held.length > heldShown.length ? <Button key="held-more" label={t.more(held.length - heldShown.length)} onPress={() => void openReports($, null)} /> : null}
+              {held.length > heldShown.length ? <Button key="held-more" label={m.more(held.length - heldShown.length)} onPress={() => void openReports($, null)} /> : null}
             </Box>
           )
           : null}
@@ -4958,7 +4964,7 @@ export const register: Register = (on, options) => {
                   for you' pane lists them and answers them. Left lying alone
                   is only said. */}
               {counts.questions > 0
-                ? <Button key="asks" hotkey="q" label={t.threadsOpen(counts.questions, counts.stale)} plain={plain} onPress={() => void openAsks($)}><Text color="warning">{bracketed(t.threadsOpen(counts.questions, counts.stale))}</Text></Button>
+                ? <Button key="asks" hotkey="q" label={m.openQuestions(counts.questions, counts.stale)} plain={plain} onPress={() => void openAsks($)}><Text color="warning">{bracketed(m.openQuestions(counts.questions, counts.stale))}</Text></Button>
                 : hasThreads ? <Text key="threads" color="warning">{t.threadsOpen(counts.questions, counts.stale)}</Text> : null}
             </Box>
           )
@@ -4983,6 +4989,7 @@ export const register: Register = (on, options) => {
     const unseen = seen.filter(x => !x.checked).length
     const tick = (n: number) =>
       void update($, seenAtom, c => (c === null || c.id !== w.id ? c : { ...c, items: c.items.map(x => (x.n === n ? { ...x, checked: !x.checked } : x)) }))
+    const m = await wordsNow($)
     const story = await read($, storyAtom)
     const s = story?.id === w.id ? story : undefined
     const typed = await read($, typedAtom)
@@ -5004,11 +5011,11 @@ export const register: Register = (on, options) => {
     // presses at once. Execute then reads 'running…', dim, and a press on it
     // or Enter in the field does nothing (N5ZZP6): the label is the answer.
     const busy = (await read($, busyAtom))[w.id] !== undefined
-    const executeLabel = busy ? t.running : t.execute
-    const late = { text: t.stillRunning(w.id, BUSY_MS / 1000), lane: w.lane }
+    const executeLabel = busy ? m.running : executeLabelOf(m, exec.step, w.acceptTo ?? '', w.backTo)
+    const late = { text: m.stillRunning(w.id, BUSY_MS / 1000), lane: w.lane }
     const go = () => void once($, w.id, async () => execute($, w, await read($, typedAtom), share, Input !== undefined), late)
     // A choice's button: the chosen one bold in its colour, the others dim.
-    const CHOICES: [GapItem['choice'], string, 'success' | 'error' | 'suggestion'][] = [['accept', t.choiceOk, 'success'], ['now', t.choiceFix, 'error'], ['later', t.choiceTicket, 'suggestion']]
+    const CHOICES: [GapItem['choice'], string, 'success' | 'error' | 'suggestion'][] = [['accept', m.choiceOk, 'success'], ['now', m.choiceFix, 'error'], ['later', m.choiceTicket, 'suggestion']]
     const story_ = s?.story
     const turn = s?.turn
     // V7Q8J5: what became of the points the person gave back, and the limits
@@ -5019,13 +5026,13 @@ export const register: Register = (on, options) => {
     const limits = items.filter(folds).length
     const isDrawn = (x: GapItem) => s?.showsLimits === true || !folds(x)
     const firstDrawn = items.findIndex(isDrawn)
-    const POINT = { fixed: [t.pointFixed, 'success', ''], stays: [t.pointStays, 'error', t.staysNoWhy], unclear: [t.pointUnclear, 'warning', t.unclearNoWhy] } as const
+    const POINT = { fixed: [m.pointFixed, 'success', ''], stays: [m.pointStays, 'error', m.staysNoWhy], unclear: [m.pointUnclear, 'warning', m.unclearNoWhy] } as const
     // What the ticket went through is side information, drawn dim; the line
     // that says where it stands - DoD, bug hunt, review - stays bright.
     const history: { line: string; dim: boolean }[] = [
-      ...(story_ !== undefined ? [{ line: [t.pass(story_.round), ...(story_.back !== undefined ? [t.backFrom(story_.back.count, story_.back.from)] : []), ...(story_.created !== undefined ? [t.age(now - story_.created)] : [])].join(SEP), dim: true }] : []),
-      { line: [...(story_ !== undefined && story_.dod.total > 0 ? [t.dodCount(story_.dod.done, story_.dod.total, story_.dod.superseded)] : []), t.huntOnHead(hunt?.state ?? ''), t.review(w.verdict)].join(SEP), dim: false },
-      ...((s?.commits?.commits ?? 0) > 0 || s?.pr ? [{ line: [...((s?.commits?.commits ?? 0) > 0 ? [t.commitsFiles(s!.commits!.commits, s!.commits!.files)] : []), ...(s?.pr ? [t.prOpen] : [])].join(SEP), dim: true }] : []),
+      ...(story_ !== undefined ? [{ line: [m.pass(story_.round), ...(story_.back !== undefined ? [m.backFrom(story_.back.count, story_.back.from)] : []), ...(story_.created !== undefined ? [m.age(now - story_.created)] : [])].join(SEP), dim: true }] : []),
+      { line: [...(story_ !== undefined && story_.dod.total > 0 ? [m.dodCount(story_.dod.done, story_.dod.total, story_.dod.superseded)] : []), m.huntOnHead(hunt?.state ?? ''), m.review(w.verdict)].join(SEP), dim: false },
+      ...((s?.commits?.commits ?? 0) > 0 || s?.pr ? [{ line: [...((s?.commits?.commits ?? 0) > 0 ? [m.commitsFiles(s!.commits!.commits, s!.commits!.files)] : []), ...(s?.pr ? [m.prOpen] : [])].join(SEP), dim: true }] : []),
     ]
     // MK8HD2: the pane reads in blocks, for a reader who skims. Each block
     // opens with its title in colour and a dim rule to the pane's edge (the
@@ -5046,86 +5053,86 @@ export const register: Register = (on, options) => {
     )
     return (
       <Box flexDirection="column">
-        {headRow({ Box, Button }, 'acceptance-head', { key: 'acceptance-close', label: t.close, onPress: () => void closeAcceptance($) })}
+        {headRow({ Box, Button }, 'acceptance-head', { key: 'acceptance-close', label: m.close, onPress: () => void closeAcceptance($) })}
         {/* RQ4TKC: which ticket this is, and how often it lay here. */}
-        <Text key="turn" wrap="truncate-end"><Text bold color="claude">{w.id}</Text>{turn === undefined ? '' : ` · ${t.round(turn.round)}`}</Text>
-        {turn !== undefined && turn.lastBack !== '' ? <Text key="last-back" color="warning" wrap="truncate-end">{t.lastBack} {turn.lastBack}</Text> : null}
+        <Text key="turn" wrap="truncate-end"><Text bold color="claude">{w.id}</Text>{turn === undefined ? '' : ` · ${m.round(turn.round)}`}</Text>
+        {turn !== undefined && turn.lastBack !== '' ? <Text key="last-back" color="warning" wrap="truncate-end">{m.lastBack} {turn.lastBack}</Text> : null}
         <Text key="light" wrap="wrap">
-          <Text bold color={LIGHT_COLOUR[light.color]}>● {t.light[light.color]}</Text>
-          : {first === undefined ? t.lightAccept : tr(t.lightReason(first))}{light.reasons.length > 1 ? t.lightMore(light.reasons.length - 1) : ''}
+          <Text bold color={LIGHT_COLOUR[light.color]}>● {m.light[light.color]}</Text>
+          : {first === undefined ? m.lightAccept : tr(m.lightReason(first))}{light.reasons.length > 1 ? m.lightMore(light.reasons.length - 1) : ''}
         </Text>
-        {w.shortPath !== undefined ? <Text key="short-path" wrap="wrap"><Text bold color="warning">{t.notChecked(w.shortPath.name, w.shortPath.notChecked)}</Text>{` · ${t.shortPathWhy} ${tr(w.shortPath.why)}`}</Text> : null}
+        {w.shortPath !== undefined ? <Text key="short-path" wrap="wrap"><Text bold color="warning">{m.notChecked(w.shortPath.name, w.shortPath.notChecked)}</Text>{` · ${m.shortPathWhy} ${tr(w.shortPath.why)}`}</Text> : null}
         <Text key="title" bold wrap="wrap">{tr(story_?.title || w.title)}</Text>
         {/* PYR4JK: the question the ticket waits on comes first - it is what
             the person is here for. One that no longer holds the work up stays
             below, beside what was done. */}
-        {asking ? field('question', t.question, 'warning', w.question) : null}
-        {(story_?.goal || w.goal) ? field('goal', t.goal, 'suggestion', tr(story_?.goal || w.goal)) : null}
-        {story_?.what ? field('what', t.done, 'success', tr(story_.what)) : null}
-        {story_?.why ? field('why', t.why, 'warning', tr(story_.why)) : null}
+        {asking ? field('question', m.question, 'warning', w.question) : null}
+        {(story_?.goal || w.goal) ? field('goal', m.goal, 'suggestion', tr(story_?.goal || w.goal)) : null}
+        {story_?.what ? field('what', m.done, 'success', tr(story_.what)) : null}
+        {story_?.why ? field('why', m.why, 'warning', tr(story_.why)) : null}
         {w.question !== '' && !asking ? <Text key="question" color="warning" wrap="wrap">? {w.question}</Text> : null}
-        {returned !== undefined && (returned.isStale || returned.points.length > 0 || returned.unmatched !== undefined) ? section('returned-head', t.returnedHeading) : null}
-        {returned?.isStale ? <Text key="returned-stale" color="warning" wrap="wrap">{t.returnedStale}</Text> : null}
-        {returned?.unmatched !== undefined ? <Text key="returned-unmatched" wrap="wrap"><Text color="warning">{t.returnedUnmatched}</Text> {tr(returned.unmatched)}</Text> : null}
+        {returned !== undefined && (returned.isStale || returned.points.length > 0 || returned.unmatched !== undefined) ? section('returned-head', m.returnedHeading) : null}
+        {returned?.isStale ? <Text key="returned-stale" color="warning" wrap="wrap">{m.returnedStale}</Text> : null}
+        {returned?.unmatched !== undefined ? <Text key="returned-unmatched" wrap="wrap"><Text color="warning">{m.returnedUnmatched}</Text> {tr(returned.unmatched)}</Text> : null}
         {(returned?.points ?? []).map((p, i) => {
           const [label, colour, noWhy] = POINT[p.state]
           const why = p.why !== '' ? tr(p.why) : returned?.isStale ? '' : noWhy
           return (
             <Box key={`point-${w.id}-${i}`} flexDirection="column">
               <Text wrap="wrap"><Text bold color={colour}>{label}</Text> {tr(p.text)}</Text>
-              {why !== '' ? <Text wrap="wrap">{`  ${t.pointWhy} ${why}`}</Text> : null}
+              {why !== '' ? <Text wrap="wrap">{`  ${m.pointWhy} ${why}`}</Text> : null}
             </Box>
           )
         })}
-        {section('history-head', t.historyHeading)}
-        <Text key="history-where" dimColor wrap="wrap">{[w.id, w.lane, ...(w.reviewedIn !== undefined ? [t.reviewedIn(w.reviewedIn)] : [])].join(SEP)}</Text>
+        {section('history-head', m.historyHeading)}
+        <Text key="history-where" dimColor wrap="wrap">{[w.id, w.lane, ...(w.reviewedIn !== undefined ? [m.reviewedIn(w.reviewedIn)] : [])].join(SEP)}</Text>
         {history.map(({ line, dim }, i) => <Text key={`history-${i}`} wrap="wrap" dimColor={dim}>{line}</Text>)}
-        {(s?.release.length ?? 0) > 0 ? section('release-head', t.releaseNote) : null}
+        {(s?.release.length ?? 0) > 0 ? section('release-head', m.releaseNote) : null}
         {(s?.release ?? []).map((line, i) => <Text key={`release-${i}`} wrap="wrap">{line}</Text>)}
         {/* DKMG91: what only the person can tick, apart and above the review
             notes; Accept ticks these on the ticket before it moves it. */}
-        {seen.length > 0 ? section('seen-head', t.checkYourself) : null}
+        {seen.length > 0 ? section('seen-head', m.checkYourself) : null}
         {seen.map((x, i) => (
           <Button key={`seen-${w.id}-${x.n}`} label={x.text} plain {...(i === 0 ? { autoFocus: true as const } : {})} onPress={() => tick(x.n)}>
             <Text wrap="wrap" {...(x.checked ? { color: 'success' } : {})}>{`${x.checked ? '[✓]' : '[ ]'} ${x.n}. ${x.text}`}</Text>
           </Button>
         ))}
-        {items.length > 0 ? section('notes-head', t.notesChoose) : null}
-        {returned !== undefined && !returned.tellsNew && !returned.isStale && items.length > 0 ? <Text key="new-unknown" dimColor wrap="wrap">{t.newUnknown}</Text> : null}
-        {!w.findingsKnown ? <Text dimColor wrap="wrap">{t.notesNotKept}</Text> : null}
+        {items.length > 0 ? section('notes-head', m.notesChoose) : null}
+        {returned !== undefined && !returned.tellsNew && !returned.isStale && items.length > 0 ? <Text key="new-unknown" dimColor wrap="wrap">{m.newUnknown}</Text> : null}
+        {!w.findingsKnown ? <Text dimColor wrap="wrap">{m.notesNotKept}</Text> : null}
         {items.map((x, i) => !isDrawn(x) ? null : (
           <Box key={`note-${w.id}-${i}`} flexDirection="column" marginTop={i > firstDrawn ? 1 : 0}>
             <Text key={`text-${w.id}-${i}`} wrap="wrap">
-              {`${NOTE_MARK[x.cls]} `}{x.isNew ? <Text bold color="warning">{`${t.isNew} `}</Text> : null}{tr(x.text)}
-              {x.earlier !== undefined ? <Text dimColor>{` ${t.decidedBefore}`}</Text> : null}
+              {`${NOTE_MARK[x.cls]} `}{x.isNew ? <Text bold color="warning">{`${m.isNew} `}</Text> : null}{tr(x.text)}
+              {x.earlier !== undefined ? <Text dimColor>{` ${m.decidedBefore}`}</Text> : null}
             </Text>
-            <Box flexDirection="row">
+            <Box flexDirection="row" flexWrap="wrap">
               {CHOICES.map(([c, label, colour], j) => (
                 <Button key={`${c}-${w.id}-${i}`} label={label} plain {...(i === firstDrawn && j === 0 && seen.length === 0 && !asking ? { autoFocus: true as const } : {})} onPress={() => choose(i, c)}>
                   <Text {...(x.choice === c ? { bold: true, color: colour } : { dimColor: true })}>{x.choice === c ? `[•${label}]` : `[ ${label} ]`}</Text>
                 </Button>
               ))}
-              <Button key={`why-${w.id}-${i}`} label={t.explainNote} onPress={() => void explainNote($, w.id, story_?.title || w.title, x.text)} />
+              <Button key={`why-${w.id}-${i}`} label={m.whyNote} onPress={() => void explainNote($, w.id, story_?.title || w.title, x.text)} />
             </Box>
-            {reasons[x.text] !== undefined ? <Text dimColor wrap="wrap">{`  ${reasons[x.text] === '' ? t.explaining : reasons[x.text]}`}</Text> : null}
+            {reasons[x.text] !== undefined ? <Text dimColor wrap="wrap">{`  ${reasons[x.text] === '' ? m.explaining : reasons[x.text]}`}</Text> : null}
           </Box>
         ))}
         {limits > 0
           ? (
             <Box marginTop={firstDrawn < 0 ? 0 : 1}>
-              <Button key={`limits-${w.id}`} label={t.seenLimits(limits, s?.showsLimits === true)} plain {...(firstDrawn < 0 && seen.length === 0 && !asking ? { autoFocus: true as const } : {})} onPress={() => void update($, storyAtom, x => (x?.id !== w.id ? x : { ...x, showsLimits: x.showsLimits !== true }))}>
-                <Text dimColor wrap="wrap">{t.seenLimits(limits, s?.showsLimits === true)}</Text>
+              <Button key={`limits-${w.id}`} label={m.seenLimits(limits, s?.showsLimits === true)} plain {...(firstDrawn < 0 && seen.length === 0 && !asking ? { autoFocus: true as const } : {})} onPress={() => void update($, storyAtom, x => (x?.id !== w.id ? x : { ...x, showsLimits: x.showsLimits !== true }))}>
+                <Text dimColor wrap="wrap">{m.seenLimits(limits, s?.showsLimits === true)}</Text>
               </Button>
             </Box>
           )
           : null}
-        <Box marginTop={1}><Text bold wrap="wrap">{t.summary(exec.step, exec.fix, exec.followUps, w.acceptTo ?? '', w.acceptEnds)}</Text></Box>
+        <Box marginTop={1}><Text bold wrap="wrap">{m.summary(exec.step, exec.fix, exec.followUps, w.acceptTo ?? '', w.acceptEnds)}</Text></Box>
         {refusal?.id === w.id ? <Text key="refusal" color="error" wrap="wrap">{refusal.text}</Text> : null}
         {Input !== undefined
           ? (
             <Input
               key={`typed-${w.id}`}
-              {...fieldTexts(asking, exec.asksWhy, items.length > 0)}
+              {...fieldWords(m, asking, exec.asksWhy, items.length > 0)}
               submitLabel={executeLabel}
               {...((items.length === 0 || asking) && seen.length === 0 ? { autoFocus: true as const } : {})}
               onInput={(text: string) => void update($, typedAtom, () => text)}
@@ -5138,17 +5145,17 @@ export const register: Register = (on, options) => {
                 // not even the nothing-to-fix notice.
                 if (busy) return
                 const plan = executionOf(items, text, w.acceptTo, unseen, asking)
-                if ((plan.step === 'accept' || plan.step === 'needSeen') && !plan.asksWhy) return void say($, t.nothingToFix(w.id))
+                if ((plan.step === 'accept' || plan.step === 'needSeen') && !plan.asksWhy) return void say($, m.nothingToFix(w.id))
                 void once($, w.id, () => execute($, w, text, share), late)
               }}
             />
           )
           : null}
-        <Box flexDirection="row">
+        <Box flexDirection="row" flexWrap="wrap">
           <Button key={`execute-${w.id}`} label={executeLabel} onPress={go}><Text bold dimColor={busy}>{executeLabel}</Text></Button>
-          <Button key={`explain-all-${w.id}`} label={t.explainAll} onPress={() => void once($, w.id, () => openChat($, w.id, 'explain'))} />
+          <Button key={`explain-all-${w.id}`} label={m.explainAll} onPress={() => void once($, w.id, () => openChat($, w.id, 'explain'))} />
           {s?.language !== undefined
-            ? <Button key={`translate-${w.id}`} hotkey="t" label={said !== undefined ? t.original : translating ? t.translating : t.translate} onPress={() => void translate($, w)} />
+            ? <Button key={`translate-${w.id}`} hotkey="t" label={said !== undefined ? m.original : translating ? m.translating : m.translate} onPress={() => void translate($, w)} />
             : null}
         </Box>
       </Box>
@@ -5268,6 +5275,7 @@ export const register: Register = (on, options) => {
   // the question, its options one row each. A digit picks an option, counted
   // down the whole pane, so the first nine are a key away.
   on('ui.render', { component: 'Pane', requestId: ASKS }, async ($, e) => {
+    const m = await wordsNow($)
     const asks = await read($, asksAtom)
     const now = await $.clock.now()
     // Pruned as it is drawn too: a pane left open over a day drops what aged.
@@ -5324,9 +5332,9 @@ export const register: Register = (on, options) => {
                 </Button>
               )
             })}
-            <Box flexDirection="row" columnGap={1}>
-              <Button key={`ask-${a.thread}-chat`} label={t.answerInChat} {...(a.options.length === 0 && i === 0 ? { autoFocus: true as const } : {})} onPress={() => void answerInChat($, a)} />
-              <Button key={`ask-${a.thread}-done`} label={t.asksDone} {...(i === 0 ? { hotkey: 'x' } : {})} onPress={() => void dismissAsk($, a)} />
+            <Box flexDirection="row" flexWrap="wrap" columnGap={1}>
+              <Button key={`ask-${a.thread}-chat`} label={m.answerInChat} {...(a.options.length === 0 && i === 0 ? { autoFocus: true as const } : {})} onPress={() => void answerInChat($, a)} />
+              <Button key={`ask-${a.thread}-done`} label={m.dropQuestion} {...(i === 0 ? { hotkey: 'x' } : {})} onPress={() => void dismissAsk($, a)} />
             </Box>
           </Box>
         ))}
@@ -5351,12 +5359,13 @@ export const register: Register = (on, options) => {
 
   on('ui.render', { component: 'Pane', requestId: OVERVIEW }, async ($, e) => {
     const elements = $.ui.resolve(e)
+    const m = await wordsNow($)
     const tab = await read($, overviewTabAtom)
     const reports = { unread: await read($, unreadReportsAtom), body: tab === 'reports' ? await reportsTab($, elements) : null }
     const presence = await read($, presenceAtom)
     const { Box, Text } = elements
     const isAway = presence.state === 'away'
-    const row = <Box key="overview-where" flexDirection="row" flexWrap="nowrap"><Text wrap="truncate-end">{whereLine(presence, await $.clock.now())} </Text>{presenceButtons($, elements, 'where', (['here', 'phone', 'away'] as const).filter(s => s !== presence.state && !(isAway && s === 'here')))}<elements.Button key="where-mandate" label={presence.hasMandate ? t.mandateOff : t.mandateOn} onPress={() => void once($, 'presence', async () => { await setMandate($, presence.hasMandate !== true) })} /></Box>
+    const row = <Box key="overview-where" flexDirection="row" flexWrap="wrap"><Text wrap="truncate-end">{whereLine(presence, await $.clock.now())} </Text>{presenceButtons($, elements, 'where', (['here', 'phone', 'away'] as const).filter(s => s !== presence.state && !(isAway && s === 'here')), m)}<elements.Button key="where-mandate" label={presence.hasMandate ? m.mandateOff : m.mandateOn} onPress={() => void once($, 'presence', async () => { await setMandate($, presence.hasMandate !== true) })} /></Box>
     const where = isAway ? <Box key="overview-away" flexDirection="column">{await backQuestion($, elements, 'where', presence)}{row}</Box> : row
     const unread = await read($, overviewReadingAtom) ? overviewWords.reading : overviewDir === undefined ? t.workersNoBoard : overviewWords.unread
     return drawOverview(elements, where, await read($, overviewAtom) ?? unread, reports, await read($, overviewPrsAtom), { rows: (await read($, overviewAtom))?.theirs ?? [], open: await read($, theirsOpenAtom) }, { tab, folded: await read($, overviewFoldedAtom), people: await read($, overviewPeopleAtom), lanes: await read($, overviewLanesAtom), kinds: await read($, overviewKindsAtom) }, {
@@ -5367,6 +5376,7 @@ export const register: Register = (on, options) => {
       },
       tab: tab => void showTab($, tab),
       theirs: () => void update($, theirsOpenAtom, open => !open),
+      discussLabel: m.discuss,
       discuss: w => void once($, w.id, () => openChat($, w.id, 'discuss', w.backTo)),
       fold: key => void update($, overviewFoldedAtom, f => ({ ...f, [key]: !f[key] })),
       person: name => void update($, overviewPeopleAtom, p => cycled(p, name)),
