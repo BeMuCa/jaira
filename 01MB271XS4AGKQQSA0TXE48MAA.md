@@ -1,7 +1,7 @@
 ---
 id: 01MB271XS4AGKQQSA0TXE48MAA
 title: "Aus einer Notification zu jedem Ticket springen, das darin vorkommt"
-status: review
+status: in-progress
 ready: true
 creator: Berk
 goal: "Wer in den Notifications eine Ticket-ID liest, kommt mit einer Taste zu diesem Ticket und mit esc zurueck."
@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:27Z
-updated-at: 2026-12-30T07:51:07Z
+updated-at: 2026-12-30T07:51:08Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -31,8 +31,8 @@ review-gaps: |-
   note: elsewhere: internal/tui/model.go:2034 - a key in the ticket detail that opens another ticket uses store.Load: a blocker in the logbook gives "not found", or its left-behind file opens; there before this change, new ticket
 test-verdict: "pass: go test ./internal/tui -run 'TestM|Chosen|Chat|Mention|Comms|Inbox|Logbook|Enter|Answer|Missing' green, the new tests fail without the corrections; real board in tmux: m on the entry naming two tickets lists both, enter opens the second, esc leads back to the entry; m on the question from a chat lists three. Failure path: an unknown or filed ticket is named in the footer, nothing opens. Writes nothing new. Item 6 left for the person; whole suite: not run (tests: affected)"
 hunt-verdict: "pass: closing hunt done at 39fd2b8cf, 3 readings, 1 blocker found and fixed, 1 small change finding as a note, 1 pre-existing (b on a blocker opens a file left behind); nothing on permissions or secrets"
-round: 2
-back-from: testing
+round: 3
+back-from: review
 back-by: lane
 back-count: 1
 review-verdict: "accept: criteria 1 to 5 hold in the code, the tests and on the demo board, 6 is the person's; no blocker, one small edge goes back to be closed first"
@@ -97,3 +97,4 @@ review-check: "1. cd ~/code/X_General/jaira-GZ9QM1 && PATH=$HOME/.local/go/bin:$
 - **2026-12-30 07:45 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-30 07:51 · Berk** — review: done at 39fd2b8cf
 - **2026-12-30 07:51 · Berk** — review: fix-now: internal/tui/notetickets.go:92 - when LoadAnywhere found the ticket, take the place for the footer from t.Rejected and link.PlaceOf(path) instead of the index of the last reload; test: build the index, archive the ticket, then m and enter name the archive
+- **2026-12-30 07:51 · Berk** — worked: review on opus-5-6 medium (by jaira move)
