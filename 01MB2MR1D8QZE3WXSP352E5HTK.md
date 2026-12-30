@@ -1,7 +1,7 @@
 ---
 id: 01MB2MR1D8QZE3WXSP352E5HTK
 title: Auf der Personenliste kann niemand den Schluessel einer anderen Person mitnehmen oder entfernen
-status: optimize
+status: testing
 ready: true
 creator: Berk
 assignee: Berk
@@ -139,3 +139,4 @@ question: ""
 - **2026-12-30 06:35 · Berk** — back-count set to 0 once more for the root fix, citing 'decision (teamlead 2026-12-30): hunt: root fix, option 1'. Terminal and agents checked for the same class: they carried the line by its name only. Now every yes carries the line as it was shown (people.Person.Is: same id or key, or neither had any and the same name) and is refused with exit 3 line_changed where the name has another line by now.
 - **2026-12-30 06:36 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
 - **2026-12-30 06:36 · Berk** — worked: critique on opus-5-6 low (by jaira move)
+- **2026-12-30 06:36 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
