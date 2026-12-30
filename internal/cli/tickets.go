@@ -214,7 +214,7 @@ func goalPointsAway(t *ticket.Ticket, known func(handle string) bool) string {
 
 // warnOfGoal prints goalPointsAway on stderr, so an agent reading --json is told as well.
 func warnOfGoal(cmd *cobra.Command, s *ticket.Store, t *ticket.Ticket) {
-	known := func(handle string) bool { _, err := s.Load(handle); return err == nil }
+	known := func(handle string) bool { return handlesOf(s)(handle) } // reads the board, so only when asked
 	if note := goalPointsAway(t, known); note != "" {
 		fmt.Fprintln(cmd.ErrOrStderr(), note)
 	}
