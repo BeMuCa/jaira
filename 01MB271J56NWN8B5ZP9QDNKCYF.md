@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:15Z
-updated-at: 2026-12-30T05:35:23Z
+updated-at: 2026-12-30T05:35:25Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -47,6 +47,7 @@ claimed-at: 2026-12-30T05:35:19Z
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 - [ ] a window with two steps in reject.go: reason, then the buttons y and x
+- [ ] say where the ticket goes, by file or ref only
 
 ## Progress
 
