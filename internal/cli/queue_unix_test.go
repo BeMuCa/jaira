@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"syscall"
 	"testing"
@@ -171,6 +172,15 @@ func TestQueueTellsWhenThereIsNoLimit(t *testing.T) {
 		"inside another":              {works, []string{r.bin, "queue", "run", "--memory", "50", "true"}, 0, noEffect},
 		"no such folder":              {works, []string{"true"}, 127, "no such file"},
 	} {
+		// Only Linux asks systemd-run: elsewhere no run has a limit, whatever it does.
+		if runtime.GOOS != "linux" {
+			switch name {
+			case "systemd-run fails":
+				c.code, c.said = 0, ""
+			case "systemd-run fails otherwise", "a limit":
+				c.code, c.said = 0, noEffect
+			}
+		}
 		fake(c.systemd)
 		run := exec.Command(r.bin, append([]string{"queue", "run"}, c.args...)...)
 		run.Dir = r.repos[0]
