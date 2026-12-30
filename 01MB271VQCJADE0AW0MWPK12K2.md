@@ -15,10 +15,12 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:25Z
-updated-at: 2026-12-30T10:24:05Z
+updated-at: 2026-12-30T10:24:07Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
+claimed-by: 98KPD2-worker
+claimed-at: 2026-12-30T10:24:07Z
 ---
 
 # Ein Ticket auf dem Board uebergeben, mit einer Nachricht an den Empfaenger
