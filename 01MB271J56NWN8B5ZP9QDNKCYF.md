@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:15Z
-updated-at: 2026-12-30T05:36:14Z
+updated-at: 2026-12-30T05:36:17Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -42,6 +42,7 @@ claimed-at: 2026-12-30T05:35:19Z
   proof: internal/tui/reject_test.go TestTheRejectWindowSaysWhatHappens at 60x24 and 60x14; fitwindow_test.go TestEveryScreenFitsTheTerminal/reject
 - [x] Release-Notiz in core/release/notes/<HANDLE>.md; Hilfe (?) stimmt
   proof: core/release/notes/DNKCYF.md; help line in internal/tui/view.go ('R: a window asks, then rejects it with a reason')
+- [ ] seen by a person: the window of R on the demo board, once with y and x typed into the reason
 
 ## Options
 
