@@ -21,7 +21,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:01Z
-updated-at: 2026-12-30T13:21:26Z
+updated-at: 2026-12-30T13:22:23Z
 updated-by: Berk
 claimed-by: 7ZB172-worker
 claimed-at: 2026-12-30T12:32:21Z
@@ -59,6 +59,7 @@ review-check: |-
   4. Auf "Fetch the refs" Enter druecken, 10m loeschen, 5s tippen, Enter - es wird abgelehnt, in Rot steht "at least 1m" mit dem Grund
   5. 5s loeschen, 3m tippen, Enter - die Zeile zeigt "every 3m (default 10m)", ohne Neustart
   6. Pfeil runter auf "Journal of merges and releases", Enter - nichts oeffnet sich, und "Cannot be changed" nennt den Grund
+stop-after-fix: "true"
 ---
 
 # Eine Settings-Seite zeigt alles, was jaira regelmaessig von selbst tut, und wie oft
