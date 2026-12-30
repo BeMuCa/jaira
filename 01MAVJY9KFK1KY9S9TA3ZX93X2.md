@@ -20,7 +20,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:30Z
-updated-at: 2026-12-30T01:22:04Z
+updated-at: 2026-12-30T01:22:06Z
 updated-by: Berk
 claimed-by: ZX93X2-worker
 claimed-at: 2026-12-27T23:48:38Z
@@ -103,3 +103,4 @@ back-count: 1
 - **2026-12-30 01:15 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-30 01:15 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-30 01:22 · Berk** — bughunt: change: blocker: core/inbox/mailbox.go:221-232 (publishKey), also :49 Mailbox and :160 CloseMailbox (read) - class: b.me() is the name from before the fetch, but Link works on the list that came with it. Where that list ties this computer to a line of another name (one under its git name, without an id), LinkEntry puts the id on that line and AddKey(me) opens a second line under the chosen name with the key and no id; after that the person acts as the first line. Example: jaira name igor, git name igorgit; the name was chosen while offline, meanwhile the list got a line igorgit (another computer's 'mailbox on', or 'jaira people alias'). 'jaira mailbox on' says on, the list has 'igor: key' and 'igorgit: id'; the next 'jaira mailbox' says none. With a mailbox on at the other computer, 'jaira msg igor' of somebody else says 'Sent to igor' and the message never shows in the reader's 'jaira inbox'. The same comes from a kept yes through 'jaira fetch' (internal/cli/fetch.go:208-212: linkName first, then PublishKey with the refs.Me from before) and 'jaira inbox'. It is the rest of the first blocker of the earlier hunt; ran: this build on a throwaway board, three homes, all three ways
+- **2026-12-30 01:22 · Berk** — bughunt: change: core/inbox/mailbox.go:66-78 (Wanted, want) - class: a kept yes is found again only by the name the person had then, and the chosen name is not among a person's names once the list has them under another; so it is dropped without a word and the file mailbox-wanted stays. Example 1: yes given offline as igor, a line igorgit without id arrives, the background fetch links it: 'jaira mailbox' says none, 'jaira fetch' creates nothing. Example 2: igor belongs to somebody else: 'jaira fetch' says 'could not be created yet' once, the next 'jaira mailbox' says none instead of pending. Not marked a blocker: 'jaira mailbox' does tell that there is none, and asking again works; ran: throwaway board, both examples
