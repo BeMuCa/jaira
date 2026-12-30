@@ -17,10 +17,12 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:20Z
-updated-at: 2026-12-30T00:55:08Z
+updated-at: 2026-12-30T09:26:11Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
+claimed-by: 98KPD2-worker
+claimed-at: 2026-12-30T09:26:11Z
 ---
 
 # Die Human-Lane unterscheidet Frage, Aufgabe und Information
