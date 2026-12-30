@@ -1,7 +1,7 @@
 ---
 id: 01MB2MR1D8QZE3WXSP352E5HTK
 title: Auf der Personenliste kann niemand den Schluessel einer anderen Person mitnehmen oder entfernen
-status: critique
+status: optimize
 ready: true
 creator: Berk
 assignee: Berk
@@ -210,3 +210,4 @@ question: ""
 | people alias | Never takes a line of keys, exit 3 | Alias |
 - **2026-12-30 07:55 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
 - **2026-12-30 07:55 · Berk** — critique and optimize of 163183e3b, diff read first: 'off' is decided once, before the id goes; the guard for Link is where the lines are left. Nothing to remove.
+- **2026-12-30 07:55 · Berk** — worked: critique on opus-5-6 low (by jaira move)
