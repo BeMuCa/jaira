@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:27Z
-updated-at: 2026-12-30T07:05:47Z
+updated-at: 2026-12-30T07:05:50Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -48,4 +48,4 @@ claimed-at: 2026-12-30T07:03:16Z
 - [x] help and release note
 
 ## Progress
-
+- **2026-12-30 07:05 · Berk** — decision (worker 2026-12-30): a name counts without @, in either case and inside a branch (feat/a3k9qp), but only if such a ticket exists here. The entry's own ticket comes first. A ticket in the logbook opens to be read while the board shows it (logbook days); an older one, an archived or a rejected one is named in the footer with 'jaira show <id>', because the board's edit keys would act on a detail opened from there.
