@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:03:57Z
-updated-at: 2026-12-30T09:13:26Z
+updated-at: 2026-12-30T09:18:27Z
 updated-by: Berk
 claimed-by: C1QSWR-worker
 claimed-at: 2026-12-30T09:12:50Z
@@ -26,7 +26,7 @@ outcome-what: "A notification leaves by itself 3 days after it was looked at or 
 outcome-why: "Entries stayed until x was pressed, and nothing recorded when one was seen or came in."
 outcome-resolves: "core/inbox/expiry.go (Current, Keep), used by Look and by jaira inbox; settings.NotificationLimits. Checked: concurrency (all writes under the inbox lock, three commands at once on a real board), error paths (read-only folder: error, nothing half written; a failed write is tried again), input (no times, times ahead, negative and huge numbers), permissions (file stays private)."
 executed-by: opus-5-6 medium
-review-summary: "none"
+review-summary: "Delta review from 4684f75b4 (15 changed lines, two files). A settings file that is there but cannot be reached now counts as unreadable, so no notification is taken away: NotificationLimits uses the default 3 and 30 days only when nothing lies at the path at all, not even a link. Before, a settings.json that is a link to a file that is away for a moment counted as no file, and entries went for good although the file said never. Checked: the new test case fails with the old code; in a real run with both days 0, two old entries stay with the link intact, dangling and back, and leave only when no settings file is there. The whole change, as the review before read it: entries leave 3 days after they were looked at or 30 days after they arrived, the same on the board, in jaira inbox and in jaira web; what is open stays; both times are rows in the settings."
 review-gaps: none
 test-verdict: "pass: core/settings whole green after the last correction; earlier rounds as noted. Whole suite at c96d3d096: 53 of 54 parts green, core/role has 12 failing tests that fail the same way on the base e86fb847b (exit status 128 from git in remoteworker_test.go); after that commit only core/inbox, core/settings, internal/tui and internal/cli changed, and their affected tests are green. Item 8 left for the person"
 hunt-verdict: "pass: closing hunt done at 4684f75b4 and a secrets hunt before it; the fifth blocker is a known limit by decision (teamlead 2026-12-30); stop-after-fix, no hunt in round 4"
