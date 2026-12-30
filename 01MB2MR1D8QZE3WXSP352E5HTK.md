@@ -26,7 +26,7 @@ commits:
   - b5df4364a7846a6eea63859ff9a88dc56e1c69a5
   - 82392089771ad8b65d89408584d39966af9e7650
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T06:36:11Z
+updated-at: 2026-12-30T06:36:13Z
 updated-by: Berk
 claimed-by: 2E5HTK-worker
 claimed-at: 2026-12-30T05:26:41Z
@@ -38,6 +38,7 @@ review-summary: none
 review-gaps: |-
   removed people.goesBy, whose last caller went with the joining in 'people alias'; merge and join are one path now (leave). Left: list.join as a function of its own, a test reads the mailbox rule through it.
   note: limit: jaira web asks whether a shared line is yours, but its yes does not work there: the page answers with the two terminal commands. A yes on the page needs core/web to send which line it showed (internal/cli/name.go answerFromPage).
+  note: limit: a line of the people list whose name has an invisible character cannot be answered with yes, as jaira refuses such a name; nothing wrong is written, 'jaira people rename' gets out of it (core/people/people.go Claim).
 test-verdict: "fail: stopped for the hunt"
 hunt-verdict: "fail: the page's yes carries no line, so it can join another one than it showed"
 round: 6
