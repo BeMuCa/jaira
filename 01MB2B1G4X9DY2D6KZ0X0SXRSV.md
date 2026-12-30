@@ -16,7 +16,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:07Z
-updated-at: 2026-12-30T06:59:06Z
+updated-at: 2026-12-30T06:59:09Z
 updated-by: Berk
 claimed-by: 0SXRSV-worker
 claimed-at: 2026-12-30T06:57:10Z
@@ -114,3 +114,4 @@ review-check: "1. cd ~/code/X_General/jaira-GZ9QM1 && PATH=$HOME/.local/go/bin:$
 - **2026-12-30 06:59 · Berk** — bughunt: change: internal/tui/inbox.go:651 - class: the chat list is read again after a failed send only while the Chat tab is on the screen, so coming back to it by a way that loads nothing shows the old list; example: send to zed (listed only for that text), move to bob, open a ticket from bob's message with m, the send fails: the board says "the text waits in the chat with them", esc goes back to Comms on the Chat tab and zed is not in the list until the next reload or arrow among the people. The text is kept, nothing is lost: an edge, no blocker; ran: scratch test (showDetailWithoutAck, chatSentMsg with err for zed, esc -> chatPartners=[bob], zed listed=false)
 - **2026-12-30 06:59 · Berk** — bughunt: change: internal/tui/inbox.go:518 - class: draftTo cleans the text in pieces cut at byte 2000, so what lies across a cut is read wrongly; examples: 666 zero-width spaces + "日" gives "" (the draft is not marked, the whole text cleans to "日"); 666 zero-width spaces + ESC[0m gives "[" and an OSC title of 3000 letters gives its letters, though the whole text cleans to "" (a draft mark on a text with nothing to see). Going on over invisible pieces also makes drawing grow with the text again: 300000 zero-width spaces + "x" draw in 0.77s, 30000 in 75ms. Only pasted invisible text of about 2000 bytes and more gets there, and the text itself stays whole: an edge, no blocker; ran: scratch test comparing draftTo with inbox.Clean of the whole text
 - **2026-12-30 06:59 · Berk** — hunt report: 2 findings, both change, no blocker, as notes on 0SXRSV | read whole: core/inbox/look.go; read as a diff with the functions around it, their callers and the other writers of the drafts: internal/tui/inbox.go, internal/tui/inbox_test.go, parts of internal/tui/chatmention.go and model.go | not checked: a paste with escape sequences from a real terminal (the drafts were set directly); the full suite was not run, only the draft tests, which pass
+- **2026-12-30 06:59 · Berk** — bughunt: done at 61b8aa116 - fix check, 2 findings (2 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/inbox/look.go core/release/notes/0SXRSV.md internal/tui/inbox.go internal/tui/inbox_test.go internal/tui/model.go internal/tui/view.go
