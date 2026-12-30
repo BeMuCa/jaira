@@ -1,0 +1,2 @@
+- Open a ticket that waits for you and read its code beside it even when its commits sit on a branch named after another ticket: the diff now finds commits naming the ticket on every local and remote branch, shows only those of this ticket, and names the branch above them.
+- Read `No code found` beside a ticket as either of two things: its code is still on another computer, or the ticket has no code; the advice to push a branch is gone.

@@ -1,0 +1,177 @@
+package gitrepo
+
+import (
+	"os/exec"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/BeMuCa/jaira/core/ticket"
+)
+
+const anyBranchID = "01KZTT3XZ2YQBX93TTSR7BVRCT"
+
+// CommitsOnAnyBranch over the ways the commits of a ticket can lie. Every case
+// starts on master with one commit; build returns the shas it wants, oldest
+// first.
+func TestCommitsOnAnyBranch(t *testing.T) {
+	handle := ticket.Handle(anyBranchID)
+	type repoT struct {
+		git    func(args ...string) string
+		commit func(name, message string) string
+	}
+	cases := []struct {
+		name     string
+		build    func(r repoT, tk *ticket.Ticket) []string
+		here     bool
+		branches []string
+	}{
+		{"nothing names it", func(r repoT, tk *ticket.Ticket) []string { return nil }, false, nil},
+		{"jaira's snapshot branch lists it", func(r repoT, tk *ticket.Ticket) []string {
+			r.git("checkout", "-q", "-b", "jaira/board")
+			r.commit("board/"+anyBranchID+".md", "board: 1 ticket(s), +1\n\nadded   "+anyBranchID)
+			r.git("checkout", "-q", "master")
+			return nil
+		}, false, nil},
+		{"branch of another ticket", func(r repoT, tk *ticket.Ticket) []string {
+			r.git("checkout", "-q", "-b", "feat/other")
+			a := r.commit("a", "feat("+handle+"): a")
+			r.commit("b", "feat(ZZZZZ9): b")
+			c := r.commit("c", "fix(ZZZZZ9, "+handle+"): both")
+			r.git("checkout", "-q", "master")
+			return []string{a, c}
+		}, false, []string{"feat/other"}},
+		{"only a remote branch", func(r repoT, tk *ticket.Ticket) []string {
+			r.git("checkout", "-q", "-b", "tmp")
+			a := r.commit("a", "feat("+handle+"): a")
+			r.git("update-ref", "refs/remotes/origin/feat/other", a)
+			r.git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/feat/other")
+			r.git("checkout", "-q", "master")
+			r.git("branch", "-q", "-D", "tmp")
+			return []string{a}
+		}, false, []string{"origin/feat/other"}},
+		{"local and remote of one branch, another cut from its middle", func(r repoT, tk *ticket.Ticket) []string {
+			r.git("checkout", "-q", "-b", "feat/other")
+			a := r.commit("a", "feat("+handle+"): a")
+			r.git("branch", "feat/cut")
+			b := r.commit("b", "feat("+handle+"): b")
+			r.git("update-ref", "refs/remotes/origin/feat/other", b)
+			r.git("checkout", "-q", "feat/cut")
+			r.commit("z", "feat(ZZZZZ9): newest tip")
+			r.git("checkout", "-q", "master")
+			return []string{a, b}
+		}, false, []string{"feat/other"}},
+		{"two branches", func(r repoT, tk *ticket.Ticket) []string {
+			r.git("checkout", "-q", "-b", "feat/one")
+			a := r.commit("a", "feat("+handle+"): a")
+			r.git("checkout", "-q", "-b", "feat/two", "master")
+			b := r.commit("b", "feat("+handle+"): b")
+			r.git("checkout", "-q", "master")
+			return []string{a, b}
+		}, false, []string{"feat/two", "feat/one"}},
+		{"part here, part on a branch", func(r repoT, tk *ticket.Ticket) []string {
+			a := r.commit("a", "feat("+handle+"): a")
+			r.git("checkout", "-q", "-b", "feat/other")
+			b := r.commit("b", "fix("+handle+"): b")
+			r.git("checkout", "-q", "master")
+			return []string{a, b}
+		}, true, []string{"feat/other"}},
+		{"rebased copy here", func(r repoT, tk *ticket.Ticket) []string {
+			r.git("checkout", "-q", "-b", "feat/other")
+			r.commit("a", "feat("+handle+"): a")
+			r.git("checkout", "-q", "master")
+			r.commit("m", "unrelated")
+			r.git("cherry-pick", "feat/other")
+			return []string{r.git("rev-parse", "HEAD")}
+		}, true, nil},
+		{"rebased copy on a second branch, the old one recorded", func(r repoT, tk *ticket.Ticket) []string {
+			r.git("checkout", "-q", "-b", "feat/old")
+			tk.Commits = []string{r.commit("a", "feat("+handle+"): a")}
+			r.git("checkout", "-q", "-b", "feat/new", "master")
+			r.commit("m", "unrelated")
+			r.git("cherry-pick", "feat/old")
+			r.git("checkout", "-q", "master")
+			return []string{r.git("rev-parse", "feat/new")}
+		}, false, []string{"feat/new"}},
+		{"a merge of the branch", func(r repoT, tk *ticket.Ticket) []string {
+			r.git("checkout", "-q", "-b", "feat/other")
+			a := r.commit("a", "feat("+handle+"): a")
+			r.git("checkout", "-q", "-b", "round", "master")
+			r.git("merge", "-q", "--no-ff", "-m", "Merge: feat("+handle+"): a", "feat/other")
+			r.git("branch", "-q", "-D", "feat/other")
+			r.git("checkout", "-q", "master")
+			return []string{a}
+		}, false, []string{"round"}},
+		{"named in passing", func(r repoT, tk *ticket.Ticket) []string {
+			r.git("checkout", "-q", "-b", "feat/other")
+			r.commit("a", "feat(ZZZZZ9): undo what "+handle+" did")
+			r.commit("b", "feat(ZZZZZ9): b\n\nfollows "+handle)
+			c := r.commit("c", "a subject without a ticket\n\nfor "+handle)
+			r.git("checkout", "-q", "master")
+			return []string{c}
+		}, false, []string{"feat/other"}},
+		{"recorded, abbreviated, and one git cannot show", func(r repoT, tk *ticket.Ticket) []string {
+			a := r.commit("a", "feat("+handle+"): a")
+			b := r.commit("b", "names nothing")
+			gone := strings.Repeat("0123456789", 4)
+			tk.Commits = []string{a[:12], strings.ToUpper(b[:12]), gone, "api@" + gone}
+			return []string{a, b, gone, "api@" + gone}
+		}, true, nil},
+		{"HEAD without a commit", func(r repoT, tk *ticket.Ticket) []string {
+			a := r.commit("a", "feat("+handle+"): a")
+			r.git("checkout", "-q", "--orphan", "fresh")
+			return []string{a}
+		}, false, []string{"master"}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			dir, repo := fixtureRepo(t)
+			when := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+			r := repoT{
+				git: func(args ...string) string {
+					t.Helper()
+					out, err := exec.Command("git", append([]string{"-C", dir}, args...)...).CombinedOutput()
+					if err != nil {
+						t.Fatalf("git %s: %v\n%s", strings.Join(args, " "), err, out)
+					}
+					return strings.TrimSpace(string(out))
+				},
+				commit: func(name, message string) string {
+					t.Helper()
+					when = when.Add(time.Hour)
+					return fixtureCommit(t, dir, map[string]string{name: name + "\n"}, message, when)
+				},
+			}
+			r.commit("base", "base")
+			r.git("branch", "-M", "master")
+			tk := &ticket.Ticket{ID: anyBranchID}
+			want := c.build(r, tk)
+			got, err := repo.CommitsOnAnyBranch(tk)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(got.SHAs, want) || got.Here != c.here || !slices.Equal(got.Branches, c.branches) {
+				t.Errorf("got %+v, want %v here=%v branches=%v", got, want, c.here, c.branches)
+			}
+		})
+	}
+}
+
+// What is written onto a ticket stays what HEAD reaches: CommitsForTicket does
+// not see a branch that is not checked out, and CommitsOnAnyBranch does.
+func TestCommitsForTicketStaysOnHEAD(t *testing.T) {
+	dir, repo := fixtureRepo(t)
+	when := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	base := fixtureCommit(t, dir, map[string]string{"base": "x"}, "base", when)
+	away := fixtureCommit(t, dir, map[string]string{"a": "a"}, "feat("+ticket.Handle(anyBranchID)+"): a", when.Add(time.Hour))
+	if out, err := exec.Command("git", "-C", dir, "checkout", "-q", "-b", "here", base).CombinedOutput(); err != nil {
+		t.Fatalf("checkout: %v\n%s", err, out)
+	}
+	if shas, err := repo.CommitsForTicket("", anyBranchID); err != nil || len(shas) != 0 {
+		t.Errorf("CommitsForTicket = %v, %v, want nothing from another branch", shas, err)
+	}
+	if got, err := repo.CommitsOnAnyBranch(&ticket.Ticket{ID: anyBranchID}); err != nil || !slices.Equal(got.SHAs, []string{away}) {
+		t.Errorf("CommitsOnAnyBranch = %+v, %v, want %s", got, err, away)
+	}
+}

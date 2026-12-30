@@ -3,7 +3,9 @@ package tui
 import (
 	"errors"
 	"io/fs"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -409,7 +411,7 @@ func TestUnshowableCommitIsDiffUnavailableNotNoChanges(t *testing.T) {
 	tk.Commits = []string{"0123456789abcdef0123456789abcdef01234567"}
 
 	_, _, _, notice := ticketDiff(root, tk)
-	if notice.head != "Diff unavailable" || !notice.bad {
+	if notice.head != "Diff unavailable" || !notice.bad || !strings.Contains(strings.Join(notice.lines, "\n"), "not in this repository") {
 		t.Errorf("notice = %+v, want the red Diff unavailable state", notice)
 	}
 }
@@ -582,6 +584,70 @@ func runGit(t *testing.T, dir string, args ...string) {
 	}
 }
 
+// commitFile writes name with text and commits it under message.
+func commitFile(t *testing.T, root, name, text, message string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(root, name), []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	runGit(t, root, "add", name)
+	runGit(t, root, "commit", "-q", "-m", message)
+}
+
+// headerPaths is the path of each file a diff shows.
+func headerPaths(rows []diffRow) []string {
+	var paths []string
+	for _, r := range rows {
+		if r.kind == 'H' {
+			paths = append(paths, r.path)
+		}
+	}
+	return paths
+}
+
+// Several tickets on one branch that is not checked out: the diff shows the
+// commits of the open ticket alone and names the branch they are on. Once a
+// branch carries the ticket's own name, that branch against the base is shown,
+// commits that name no ticket included.
+func TestTicketDiffFindsCommitsOnABranchOfAnotherName(t *testing.T) {
+	root := t.TempDir()
+	runGit(t, root, "init", "-q")
+	runGit(t, root, "commit", "-q", "--allow-empty", "-m", "base")
+	runGit(t, root, "branch", "-M", "master")
+	tk := waitingTicket("signoff")
+	handle := ticket.Handle(tk.ID)
+	runGit(t, root, "checkout", "-q", "-b", "feat/round-one")
+	commitFile(t, root, "mine.go", "package a\n", "feat("+handle+"): mine")
+	commitFile(t, root, "other.go", "package a\n", "feat(ZZZZZ9): other, unlike "+handle)
+	runGit(t, root, "checkout", "-q", "master")
+
+	rows, note, dir, notice := ticketDiff(root, tk)
+	if got := headerPaths(rows); !slices.Equal(got, []string{"mine.go"}) {
+		t.Errorf("files = %v, notice %+v, want mine.go alone", got, notice)
+	}
+	if want := "commits naming " + handle + " on feat/round-one"; note != want {
+		t.Errorf("note = %q, want %q", note, want)
+	}
+	if dir != root {
+		t.Errorf("dir = %q, want the checkout %q while no worktree holds the branch", dir, root)
+	}
+
+	wt := filepath.Join(t.TempDir(), "wt")
+	runGit(t, root, "worktree", "add", "-q", wt, "feat/round-one")
+	if _, _, dir, _ = ticketDiff(root, tk); filepath.Base(dir) != "wt" {
+		t.Errorf("dir = %q, want the worktree that holds the branch", dir)
+	}
+
+	own := "feat/" + strings.ToLower(handle)
+	runGit(t, root, "checkout", "-q", "-b", own)
+	commitFile(t, root, "own.go", "package a\n", "names no ticket")
+	runGit(t, root, "checkout", "-q", "master")
+	rows, note, _, _ = ticketDiff(root, tk)
+	if got := headerPaths(rows); !slices.Equal(got, []string{"own.go"}) || note != own+" → master" {
+		t.Errorf("own branch: files = %v, note = %q, want own.go and %q", got, note, own+" → master")
+	}
+}
+
 // ticketDiff says why a ticket has no rows: no branch names it and no commit
 // does, or the branch that names it is already level with the base.
 func TestTicketDiffSaysWhyThereAreNoRows(t *testing.T) {
@@ -593,8 +659,14 @@ func TestTicketDiffSaysWhyThereAreNoRows(t *testing.T) {
 	handle := ticket.Handle(tk.ID)
 
 	_, _, _, notice := ticketDiff(root, tk)
-	if notice.head != "No diff yet" || len(notice.lines) == 0 || !strings.Contains(notice.lines[0], "no branch named after "+handle) {
-		t.Errorf("no branch: notice = %+v", notice)
+	text := strings.Join(notice.lines, "\n")
+	for _, want := range []string{"no commit on any branch here belongs to " + handle, "still on another computer", "this ticket has no code"} {
+		if notice.head != "No code found" || !strings.Contains(text, want) {
+			t.Errorf("no commit: notice = %+v, want %q", notice, want)
+		}
+	}
+	if strings.Contains(text, "push") {
+		t.Errorf("no commit: notice = %+v advises to push, though the ticket may have no code", notice)
 	}
 	runGit(t, root, "branch", "feat/"+strings.ToLower(handle)+"-x")
 	_, _, _, notice = ticketDiff(root, tk)

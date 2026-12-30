@@ -122,7 +122,12 @@ func (r *Repo) CommitsForTicket(ticketPath, ticketID string) ([]string, error) {
 // names the ticket: its ULID or its handle, bounded as a reference. The id
 // must be a ValidID — nothing in it is escaped.
 func namesTicket(ticketID string) string {
-	return fmt.Sprintf(`(^|[^0-9A-Za-z])(%s|%s)([^0-9A-Za-z]|$)`, ticketID, ticket.Handle(ticketID))
+	return asReference(ticketID + "|" + ticket.Handle(ticketID))
+}
+
+// asReference bounds the --extended-regexp alternatives in ids as a reference.
+func asReference(ids string) string {
+	return fmt.Sprintf(`(^|[^0-9A-Za-z])(%s)([^0-9A-Za-z]|$)`, ids)
 }
 
 // BranchesNamingTicket names the local branches that hold a commit naming the
