@@ -1,7 +1,7 @@
 ---
 id: 01MB271G1ZVNEK8SQC88MFVY5G
 title: Der Diff neben einem Ticket findet auch Commits auf einem Sammel-Branch
-status: testing
+status: in-progress
 ready: true
 creator: Berk
 goal: "Wer ein Ticket oeffnet, das auf Abnahme wartet, sieht rechts immer dessen Code-Aenderungen, oder liest dort den wahren Grund, warum es keine gibt."
@@ -21,7 +21,7 @@ commits:
   - cf5a3b239d069069e03b1b7766b9e2896f41ea4d
   - ba6c5d38fca9f7ca029a81521b84dd2f26e3e301
 created-at: 2026-12-30T00:54:13Z
-updated-at: 2026-12-30T01:30:46Z
+updated-at: 2026-12-30T01:30:47Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -32,10 +32,10 @@ outcome-why: "Gesucht wurde nur ein Branch mit dem Ticketnamen, sonst HEAD. Lage
 outcome-resolves: "R68J0X, 3ADC5S, BKHK32 und JAS3WT zeigen im echten Repo ihren Code. Geprueft: gleichzeitige Aenderung (nur lesend), Fehlerwege (git-Fehler erscheint als rote Meldung), ungewoehnliche Eingaben (HEAD ohne Commit, kaputte ID, fehlende und abgekuerzte Commits, Kopien), Rechte (nur gepruefte IDs gehen an git). Offen fuer die Person: der Punkt 'seen by a person'."
 executed-by: opus-5-6 medium
 review-summary: none
-round: 4
+round: 5
 back-from: testing
 back-by: lane
-back-count: 2
+back-count: 3
 review-gaps: "Entfernt: eine unnoetige Listenkopie in CommitsOnAnyBranch. Gelassen: CommitsForTicket als eigene erste Suche, damit das Stempeln auf Tickets unberuehrt bleibt; BranchesNamingTicket als eigene Funktion, sie nennt alle Branches fuer eine Ablehnung und keine Commits."
 test-verdict: "pass: core/gitrepo, internal/tui, core/release, internal/wintrap und der Manifest-Test gruen (RC=0) auf 8d8891b71, vet fuer Windows und macOS sauber; whole suite: not run yet. DoD 1-6 im Baum geprueft, 7 bleibt fuer die Person. Auf dem Demo-Board im Terminal (180 breit) gesehen: Code vom fremden Branch mit Branchname, eigener Branch wie bisher, 'No code found' ohne Commit. Fehlerweg: kaputte Branch-Refs und flacher Klon stoeren die Suche nicht; jaira move nach done stempelt keine Commits fremder Branches (exit 3). Schreibt nichts, daher keine zwei Schreiber."
 hunt-verdict: "fail: bughunt done at ba6c5d38f, 1 Blocker (sameLines)"
@@ -111,3 +111,4 @@ hunt-verdict: "fail: bughunt done at ba6c5d38f, 1 Blocker (sameLines)"
 - **2026-12-30 01:30 · Berk** — bughunt: change: core/gitrepo/anybranch.go:224 - class: another ticket's commit is taken for this one's when that ticket is known only by a file that is not in the commit itself (no ref, not on this disk): isTicket looks in the tree of the commit, not of the branch that holds it. Example: no remote; on branch work, commit 1 "fix(YYYYY8): x" mentions this ticket in its text, commit 2 adds .jaira/tickets/...YYYYY8-t.md; seen from master, commit 1 is shown as this ticket's code. An edge, not a blocker: it needs the code committed before the ticket file, and it shows too much, not too little. ran: scratch test through go test -overlay (1 commit returned, 0 expected; the same at cf5a3b239)
 - **2026-12-30 01:30 · Berk** — hunt report: 2 findings, both change, 1 blocker, as notes on MFVY5G | read as a diff: anybranch.go and anybranch_test.go since cf5a3b239, with the functions they call in derive.go, named.go, git.go, branchdiff.go and the caller ticketDiff in diffpane.go; no module read whole (fix check) | not checked: the tui tests were not run, git other than the installed version was not tried
 - **2026-12-30 01:30 · Berk** — bughunt: done at ba6c5d38f - fix check, 2 findings (2 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/gitrepo/anybranch.go core/gitrepo/anybranch_test.go core/gitrepo/derive.go core/gitrepo/derive_test.go core/release/notes/MFVY5G.md internal/tui/diffpane.go internal/tui/diffpane_test.go
+- **2026-12-30 01:30 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
