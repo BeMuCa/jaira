@@ -289,6 +289,14 @@ func TestBranchesNamingTicket(t *testing.T) {
 		t.Fatalf("no commits naming it: got %v, %v", got, err)
 	}
 
+	// jaira's snapshot branch lists every ticket by its full id and holds no work.
+	git("checkout", "-q", "-b", "jaira/board")
+	fixtureCommit(t, dir, map[string]string{"board/x.md": "1"}, "board: 1 ticket(s), +1\n\nadded   "+id, base.Add(time.Minute))
+	git("checkout", "-q", "master")
+	if got, err := repo.BranchesNamingTicket(id); err != nil || len(got) != 0 {
+		t.Errorf("snapshot branch: got %v, %v; want none", got, err)
+	}
+
 	// The work sits on another ticket's branch, not on master.
 	git("checkout", "-q", "-b", "feat/other")
 	fixtureCommit(t, dir, map[string]string{"b": "1"}, fmt.Sprintf("fix(%s): the follow-up's work", h), base.Add(time.Hour))
@@ -309,5 +317,26 @@ func TestBranchesNamingTicket(t *testing.T) {
 	// An id this tool never wrote names nothing.
 	if got, _ := repo.BranchesNamingTicket(".*"); len(got) != 0 {
 		t.Errorf("invalid id: got %v", got)
+	}
+}
+
+// Commits of one second, as a rebase makes them, stay oldest first, also when
+// the ticket file rides in only some of them.
+func TestCommitsForTicketKeepsTheOrderOfOneSecond(t *testing.T) {
+	dir, repo := fixtureRepo(t)
+	id := "01KZTT3XZ2YQBX93TTSR7BVRCT"
+	file := ".jaira/tickets/" + id + "-t.md"
+	when := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	var want []string
+	for i := range 6 {
+		files := map[string]string{"a": fmt.Sprint(i)}
+		if i%2 == 0 {
+			files[file] = fmt.Sprint(i)
+		}
+		want = append(want, fixtureCommit(t, dir, files, fmt.Sprintf("feat(%s): %d", ticket.Handle(id), i), when))
+	}
+	got, err := repo.CommitsForTicket(filepath.Join(dir, file), id)
+	if err != nil || strings.Join(got, " ") != strings.Join(want, " ") {
+		t.Errorf("got %v, %v, want %v", got, err, want)
 	}
 }

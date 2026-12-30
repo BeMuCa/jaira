@@ -344,10 +344,10 @@ type paneNotice struct {
 
 // ticketDiff assembles the diff of one ticket. The branch named after the
 // ticket is compared with the base branch, which is what a pull request shows;
-// when no branch carries the handle (merged and deleted, say), the commits that
-// name the handle on this checkout stand in. note says where the diff came
-// from, notice says why there are no rows, and dir is the checkout 'o' opens
-// files in.
+// when no branch carries the handle (several tickets on one branch, or merged
+// and deleted), the commits that name the handle stand in, whatever branch they
+// are on. note says where the diff came from, notice says why there are no
+// rows, and dir is the checkout 'o' opens files in.
 func ticketDiff(root string, t *ticket.Ticket) (rows []diffRow, note, dir string, notice paneNotice) {
 	repo := &gitrepo.Repo{Dir: root}
 	handle := ticket.Handle(t.ID)
@@ -369,29 +369,43 @@ func ticketDiff(root string, t *ticket.Ticket) (rows []diffRow, note, dir string
 		return rows, note, dir, notice
 	}
 	dir = root
-	shas, err := repo.CommitsForTicket(t.Path, t.ID)
+	found, err := repo.CommitsOnAnyBranch(t)
 	if err != nil {
 		return nil, "", dir, paneNotice{head: "Diff unavailable", lines: []string{err.Error()}, bad: true}
 	}
-	shas = ticket.MergeCommits(shas, t.Commits)
-	if len(shas) == 0 {
-		return nil, "", dir, paneNotice{head: "No diff yet", lines: []string{
-			"no branch named after " + handle + ", and no commit names it",
-			"push a branch feat/" + handle + "-… to see it here",
+	if len(found.SHAs) == 0 {
+		return nil, "", dir, paneNotice{head: "No code found", lines: []string{
+			"no commit on any branch here belongs to " + handle,
+			"",
+			"either its code is still on another computer,",
+			"or this ticket has no code",
 		}}
 	}
-	patch, unavailable := repo.Diff(shas)
-	if len(unavailable) == len(shas) {
+	patch, unavailable := repo.Diff(found.SHAs)
+	if len(unavailable) == len(found.SHAs) {
 		// Repo.Diff has no error return: a commit git cannot show comes back as
 		// a placeholder line the parser drops, so with none left it is not "no changes".
 		return nil, "", dir, paneNotice{head: "Diff unavailable", lines: []string{
-			"git cannot show the commits naming " + handle + " on this checkout: " + strings.Join(unavailable, " "),
+			"the commits recorded on " + handle + " are not in this repository",
+			"they are on another computer, or a rebase replaced them",
+			strings.Join(unavailable, " "),
 		}, bad: true}
 	}
-	note = "commits naming " + handle + " on this checkout"
+	places := found.Branches
+	if found.Here {
+		places = append([]string{"this checkout"}, places...)
+	} else if len(places) == 1 {
+		if wt := repo.WorktreeOf(places[0]); wt != "" {
+			dir = wt
+		}
+	}
+	note = "commits recorded on " + handle
+	if len(places) > 0 {
+		note = "commits naming " + handle + " on " + strings.Join(places, ", ")
+	}
 	rows = parseDiff(patch)
 	if len(rows) == 0 {
-		notice = paneNotice{head: "No changes", lines: []string{"the commits naming " + handle + " on this checkout change nothing"}}
+		notice = paneNotice{head: "No changes", lines: []string{"the " + note + " change no code"}}
 	}
 	return rows, note, dir, notice
 }

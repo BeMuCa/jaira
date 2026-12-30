@@ -2,6 +2,7 @@ package gitrepo
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -35,7 +36,16 @@ func (r *Repo) CommitsForTicket(ticketPath, ticketID string) ([]string, error) {
 		return nil, nil
 	}
 
-	found := map[string]bool{}
+	// In the order git lists them, newest first: commits of one second, which a
+	// rebase makes, keep that order below.
+	var shas []string
+	add := func(out string) {
+		for _, line := range strings.Split(out, "\n") {
+			if sha := strings.TrimSpace(line); sha != "" && !slices.Contains(shas, sha) {
+				shas = append(shas, sha)
+			}
+		}
+	}
 
 	// First source: every commit that touched the ticket file, followed
 	// through renames so a `git mv`d ticket does not lose its history. An
@@ -43,11 +53,7 @@ func (r *Repo) CommitsForTicket(ticketPath, ticketID string) ([]string, error) {
 	// no ticket file, and only the commit messages there name the ticket.
 	if ticketPath != "" {
 		if out, err := r.run("log", "--format=%H", "--follow", "--", ticketPath); err == nil {
-			for _, line := range strings.Split(out, "\n") {
-				if sha := strings.TrimSpace(line); sha != "" {
-					found[sha] = true
-				}
-			}
+			add(out)
 		}
 	}
 
@@ -69,21 +75,14 @@ func (r *Repo) CommitsForTicket(ticketPath, ticketID string) ([]string, error) {
 	// ULID is uppercase Crockford base32 and nobody types it that way, the
 	// same reason ticket.NormalizeIDPrefix exists.
 	if out, err := r.run("log", "--format=%H", "--extended-regexp", "--regexp-ignore-case", "--grep="+namesTicket(ticketID)); err == nil {
-		for _, line := range strings.Split(out, "\n") {
-			if sha := strings.TrimSpace(line); sha != "" {
-				found[sha] = true
-			}
-		}
+		// These first: they are nearly all of them, so their order counts.
+		touched := shas
+		shas = nil
+		add(out)
+		add(strings.Join(touched, "\n"))
 	}
 
-	if len(found) == 0 {
-		return nil, nil
-	}
-	shas := make([]string, 0, len(found))
-	for sha := range found {
-		shas = append(shas, sha)
-	}
-	if len(shas) == 1 {
+	if len(shas) <= 1 {
 		return shas, nil
 	}
 
@@ -139,17 +138,15 @@ func (r *Repo) BranchesNamingTicket(ticketID string) ([]string, error) {
 	if !ticket.ValidID(ticketID) {
 		return nil, nil
 	}
-	out, err := r.run("log", "--branches", "--not", "HEAD", "--format=%H", "--extended-regexp", "--regexp-ignore-case", "--grep="+namesTicket(ticketID))
+	named, err := r.namedOffHead(ticketID, "--branches", "--not", "HEAD")
 	if err != nil {
 		return nil, err
 	}
 	// Newest first; the first 64 are plenty to name the branches and keep the
 	// one git branch call below its argument limit on any platform.
 	args := []string{"branch", "--format=%(refname:short)"}
-	for _, line := range strings.Split(out, "\n") {
-		if sha := strings.TrimSpace(line); sha != "" && len(args) < 2+2*64 {
-			args = append(args, "--contains", sha)
-		}
+	for _, c := range named[:min(len(named), 64)] {
+		args = append(args, "--contains", c.sha)
 	}
 	if len(args) == 2 {
 		return nil, nil
