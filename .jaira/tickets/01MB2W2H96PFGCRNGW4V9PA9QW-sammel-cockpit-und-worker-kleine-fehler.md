@@ -1,7 +1,7 @@
 ---
 id: 01MB2W2H96PFGCRNGW4V9PA9QW
 title: "Sammel: Cockpit und Worker - kleine Fehler"
-status: in-progress
+status: testing
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -57,7 +57,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T07:01:47Z
-updated-at: 2026-12-30T15:55:12Z
+updated-at: 2026-12-30T16:22:51Z
 updated-by: Sascha
 worker-on: "73ae-5413-18d7-ffe3-8431 2026-12-30T13:07:42Z"
 claimed-by: NVV6MG-3690466
@@ -70,12 +70,13 @@ review-summary: "none"
 review-gaps: |-
   note: edge: plain Herdr cut off between paste and Enter leaves the text unentered; the cockpit then says unsure or old without pressing Enter
   note: edge: the Go watch and the cockpit each keep their own 5/20 minute constants
-test-verdict: "pass: cli continue/worker/watch/question tests ok; spawn halt-lift and shipped-version tests ok; wintrap ok; earlier cockpit 1449 ok and unchanged since. Known red, not from this change: core/role TestLandMergesOnlyWhereTheBoardLetsIt (fixed in batch/3 by 2424bb148)"
-hunt-verdict: "fail: the halt lift is dead in continue and fires on a signal in spawn.sh"
+test-verdict: "pass: cli continue/worker/watch/halt/stand/question tests ok; spawn and shipped-version tests ok; wintrap ok; cockpit 1449 ok (board.test.ts in three parts). Known red, not from this change: core/role TestLandMergesOnlyWhereTheBoardLetsIt (fixed in batch/3 by 2424bb148)"
+hunt-verdict: "fail: one blocker open - a halt: note also mutes a worker started or continued after it, until the next note; hunt is at its limit, teamlead asked"
 round: 4
 back-from: testing
 back-by: lane
-back-count: 1
+back-count: "0"
+question: ""
 ---
 
 # Sammel: Cockpit und Worker - kleine Fehler
@@ -99,7 +100,7 @@ back-count: 1
 - [x] [ZR70QP] Wartet der Worker in 'jaira queue', gilt das nicht als Stillstand; Test
   proof: workers_watch_test.go TestAWorkerWaitingInTheQueueDoesNotStandStill
 - [x] [ZR70QP] Ein gewollter Halt steht am Ticket und wird weder hier noch im Cockpit gemeldet; Test
-  proof: 'halt:' note: workers_watch_test.go halted cases; board.test.ts 'a worker halted on purpose…'; board.ts isHaltNoted
+  proof: 'halt:' as the newest note: workers_watch.go haltedAt, board.ts isHaltNoted; TestWhatAWatchedWorkerShows halted cases, TestAHaltDoesNotCountForALaterWorker; board.test.ts 'a worker halted on purpose…'
 - [x] [ZR70QP] Bis es endet, kostet es keine Tokens; server.sh watch und dieser Befehl teilen sich die Regeln
   proof: no tokens: a Go loop; server.sh there_state/look ask 'jaira worker stands' (same ticketStands)
 - [x] [A082SE] Ein Befehl zeigt die offenen Fragen des Projekts und schliesst eine mit der Antwort der Person; die Antwort steht wie sonst als 'answer:' am Ticket; Test
@@ -159,3 +160,14 @@ back-count: 1
 - **2026-12-30 15:53 · Sascha** — bughunt: done at 8c9748cb2 - fix check, 2 findings (2 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: README.md core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/threads.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/question/question.go core/release/notes/9PA9QW.md core/role/builtin/jaira-dispatcher/scripts/herdr-hc.sh core/role/builtin/jaira-dispatcher/scripts/server.sh core/role/builtin/jaira-dispatcher/scripts/spawn.sh core/role/builtin/jaira-teamlead/SKILL.md core/role/server_test.go core/role/spawnpane_test.go core/shipped/shipped.sha256 docs/COMMANDS.md internal/cli/questions.go internal/cli/questions_test.go internal/cli/root.go internal/cli/workers.go internal/cli/workers_continue.go internal/cli/workers_remote.go internal/cli/workers_remote_test.go internal/cli/workers_watch.go internal/cli/workers_watch_test.go
 - **2026-12-30 15:53 · Sascha** — decision (worker 2026-12-30): all automatic lifting of 'halt:' goes (spawn.sh trap, continue, the resume:/answer:/given-back list) - every hunt finding came from it. New rule: a halt holds while it is the ticket's newest note, and the Go watch does not count it for a worker started after it. Nothing writes a note to lift it.
 - **2026-12-30 15:55 · Sascha** — waiting: tests of the simplified halt rule in jaira queue (background) since 15:55
+- **2026-12-30 16:06 · Sascha** — waiting: bug hunt of the simplified halt rule (sonnet agent) since 16:06
+- **2026-12-30 16:21 · Sascha** — bughunt: change: blocker: internal/cli/workers.go:829 - class: a halt: note mutes a worker that was started or told to go on after it, because nothing ends it but a later note or (in watch alone) a start in a later minute; a dialog, gone tab or standstill of that worker is then never told until it writes a note itself, which a stuck one does not. Places: (1) workers.go:829 compares the start with the minute of the note plus 1 min, so a new worker started up to 59 s after "halt: swap the model" counts as halted; (2) internal/cli/workers_watch.go:261 "worker stands --halted", asked by server.sh:519, ignores the start time altogether, so a worker restarted with spawn.sh --on stays muted for tab gone / claude ended / stands still; (3) core/mod/builtin/jaira-cockpit/hooks/board.ts:265, used at register.tsx:1001 and :1067, has no start time either; (4) internal/cli/workers_continue.go about :869, "worker continue" types into the running worker and writes no note, its start time is old, so all three stay muted. Example: note halt:, start a worker 1 s later: row.halted=true; ran: copy of HEAD, go test ./internal/cli -run AHaltDoesNot with the case since=+1s added (row.halted=true) and, at since=+1h, stands --halted still prints halt; (3) and (4) read
+- **2026-12-30 16:21 · Sascha** — hunt report: 1 finding, 1 change (a blocker), note on 9PA9QW | read as a diff since 8c9748cb2 with the code around the hunks: internal/cli watch/continue/remote, spawn.sh, teamlead SKILL.md, cockpit board.ts and register.tsx callers, server.sh watch; core/shipped tests pass | not checked: cockpit tests not run, no live Herdr or second machine; core/role fails here only in TestLandMergesOnlyWhereTheBoardLetsIt (origin is not on github.com), which no commit of the change touches
+- **2026-12-30 16:21 · Sascha** — bughunt: done at 4c135d7f8 - fix check, 1 findings (1 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: README.md core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/threads.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/question/question.go core/release/notes/9PA9QW.md core/role/builtin/jaira-dispatcher/scripts/herdr-hc.sh core/role/builtin/jaira-dispatcher/scripts/server.sh core/role/builtin/jaira-dispatcher/scripts/spawn.sh core/role/builtin/jaira-teamlead/SKILL.md core/role/server_test.go core/role/spawnpane_test.go core/shipped/shipped.sha256 docs/COMMANDS.md internal/cli/questions.go internal/cli/questions_test.go internal/cli/root.go internal/cli/workers.go internal/cli/workers_continue.go internal/cli/workers_remote.go internal/cli/workers_remote_test.go internal/cli/workers_watch.go internal/cli/workers_watch_test.go
+- **2026-12-30 16:22 · Sascha** — question to the teamlead (hunt at limit after 4 readings, one blocker open):
+  finding (verbatim short): internal/cli/workers.go:829 - a halt: note mutes a worker that was started or told to go on after it, until a later note; also 'worker stands --halted' (server.sh), board.ts isHaltNoted, 'worker continue'.
+  why: the DoD asks only that a wanted halt is not reported; nothing on the ticket can say reliably that the halt is over, and every automatic lifting we tried produced new findings (two rounds).
+  1 (Recommended) keep the code, make it a stated limit: teamlead skill and docs say 'after starting or continuing a halted worker, write a note'; no new hunt.
+  2 halt silences only 'stands still'; a dialog and a gone tab are always told (more code, needs one more hunt reading; a deliberately closed tab is then told once).
+  3 take halt: out of this ticket into its own one (DoD item 9 superseded).
+- **2026-12-30 16:22 · Sascha** — decision (teamlead 2026-12-30): hunt: option 1 - named limit: a 'halt:' note also silences a worker started or continued after it, until a newer note is on the ticket. Write it into the release note or docs in one line, then on to review.
