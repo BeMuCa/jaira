@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:27Z
-updated-at: 2026-12-30T07:50:50Z
+updated-at: 2026-12-30T07:50:53Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -35,6 +35,11 @@ round: 2
 back-from: testing
 back-by: lane
 back-count: 1
+review-verdict: "accept: criteria 1 to 5 hold in the code, the tests and on the demo board, 6 is the person's; no blocker, one small edge goes back to be closed first"
+review-round: 2
+review-verdict-gaps: |-
+  note: edge: fix-now: internal/tui/notetickets.go:92 - the footer takes the place from the index of the last reload although LoadAnywhere just returned the file: archive a ticket elsewhere while Comms is open, and m and enter say "not on this board, nor filed away here" until the next reload (reproduced); fix: when err == nil take the place from t.Rejected and link.PlaceOf(path), the index only when nothing was found, plus a test that archives after the index is built
+  note: elsewhere: internal/tui/model.go:2034 - a key in the ticket detail that opens another ticket uses store.Load: a blocker in the logbook gives "not found", or its left-behind file opens; there before this change, new ticket
 ---
 
 # Aus einer Notification zu jedem Ticket springen, das darin vorkommt
