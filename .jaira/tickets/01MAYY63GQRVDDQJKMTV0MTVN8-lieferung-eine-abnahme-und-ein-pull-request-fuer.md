@@ -18,7 +18,7 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-12-28T18:21:43Z
-updated-at: 2026-12-30T21:15:22Z
+updated-at: 2026-12-30T21:23:29Z
 updated-by: Sascha
 worker-on: "73ae-5413-18d7-ffe3-8431 2026-12-30T19:00:07Z"
 claimed-by: NVV6MG-4112402
@@ -27,31 +27,31 @@ outcome-what: "New 'jaira ship branch' (merge commits, no squash, conflict names
 outcome-why: Accept started one PR per ticket although a shipment leaves together.
 outcome-resolves: DoD 1-6 ticked with tests; the web page has no Accept all button (its Execute runs through the same cockpit path).
 executed-by: sonnet-5-6 medium
-review-summary: "A shipment is now accepted as one and leaves on one branch. New 'jaira ship branch <name>' merges the members' branches into jaira-ship-<name> without squash (or names the one branch that already holds all), refusing on conflict, on ambiguous branches and when a member's commit would be missing. New 'jaira ship accept <name> [--yes]' lists title and open notes and moves the tickets. The cockpit shows 'N of M accepted', has a two-press 'Accept all', opens no pull request until all are accepted, then uses the combined branch, and takes a ticket given back out of the shipment. PR and teamlead roles, docs and release note say so."
+review-summary: "Full review at cb4bf2521 (75+ changed lines since cb898ce04, so no delta). New 'jaira ship branch' merges the members' branches into jaira-ship-<name> without squash and refuses a result that lacks a member's commit; new 'jaira ship accept' lists title and notes and, after asking every gate first, moves all, a person's run forcing past the signoff checkpoint only. The cockpit shows 'N of M accepted', opens one pull request after the last acceptance, has a two-press Accept all and takes a given-back ticket out. The earlier blocker is fixed; the all-gates-first order opened a new one for members that block each other."
 review-gaps: |-
-  blocker: DoD 2 / DoD 5 - 'jaira ship accept <name> --yes' can never accept from signoff, not even for a person at a terminal: internal/cli/ship_deliver.go:179 runs move without --force, and core/gate/gate.go:535 refuses every non-forced forward move out of a human lane (reproduced in a scratch board: needs_human). Docs and release note say it accepts. Fix: for a person (byPerson) force past the needs_human checkpoint only, after a dry run showing no other refusal (as the cockpit does), and add a test where --yes succeeds
-  note: edge: core/gitrepo/combine.go:264 - for a member whose branch is not named after it, a commit also held by another member's branch (after the conflict was merged as told) makes 'ship branch' refuse with several branches; prefer the branch that holds only its own work, or say the rename in the conflict message
-  note: limit: a member named only in merge subjects of a branch not named after it is not found (combine.go, --no-merges); the run lists it under without
+  blocker: DoD 2 - a shipment with a blocked-by between two members can never be accepted as one: internal/cli/ship_deliver.go:204 dry-runs every move before any lands, so the dependent ticket is refused as blocked by a member still in signoff (either direction, reproduced for a person at a terminal). Fix: order todo so a blocker comes before what it blocks, let the pre-check pass a CodeBlocked whose dependencies are all earlier in todo, and add that test; the cockpit's acceptShip (register.tsx, loop over mine) needs the same order, it now stops at the first dependent
+  note: limit: ship accept moves one ticket after another with no rollback; a move that fails after the pre-check leaves the earlier ones accepted
+  note: limit: a member named only in merge subjects of a branch not named after it is not found; the run lists it under without
   note: limit: a rebased member's old commit on an old jaira-ship-* branch is refused with ship_missing; delete the stale branch
   note: limit: ship branch needs git 2.38 (merge-tree --write-tree)
   note: limit: the web page has no Accept all button
-test-verdict: "pass: build, wintrap, gitrepo, shipped, cli TestShip green at cb898ce04; cockpit: all 975 board tests (4 chunks) + 471 others green before the last text-only changes, 518 subset green after; item 7 left for the person; whole suite: not run yet"
-hunt-verdict: "pass: narrow reading done at cb898ce04, 0 blockers, 1 known limit; closing hunt not run by teamlead decision 2026-12-30, the fresh review reads the whole diff"
-round: 7
+test-verdict: "pass: at cb4bf2521 cli TestShip/PRGate/Group/Workers, shipped, release, wintrap green; gitrepo and cockpit unchanged since their last green run; item 7 left for the person; whole suite: not run yet"
+hunt-verdict: "pass: fix reading of cb4bf2521 done, 0 blockers; a move failing after the dry runs leaves earlier tickets accepted"
+round: 8
 back-from: review
 back-by: lane
-back-count: 1
+back-count: 2
 question: ""
-review-verdict: "send-back: DoD 2 - 'jaira ship accept --yes' is refused for every ticket in signoff, a person's included, because it moves without --force"
-review-round: 6
+review-verdict: "send-back: DoD 2 - 'ship accept --yes' and Accept all cannot accept a shipment whose members block each other"
+review-round: 7
 review-verdict-gaps: |-
-  blocker: DoD 2 / DoD 5 - 'jaira ship accept <name> --yes' can never accept from signoff, not even for a person at a terminal: internal/cli/ship_deliver.go:179 runs move without --force, and core/gate/gate.go:535 refuses every non-forced forward move out of a human lane (reproduced in a scratch board: needs_human). Docs and release note say it accepts. Fix: for a person (byPerson) force past the needs_human checkpoint only, after a dry run showing no other refusal (as the cockpit does), and add a test where --yes succeeds
-  note: edge: core/gitrepo/combine.go:264 - for a member whose branch is not named after it, a commit also held by another member's branch (after the conflict was merged as told) makes 'ship branch' refuse with several branches; prefer the branch that holds only its own work, or say the rename in the conflict message
-  note: limit: a member named only in merge subjects of a branch not named after it is not found (combine.go, --no-merges); the run lists it under without
+  blocker: DoD 2 - a shipment with a blocked-by between two members can never be accepted as one: internal/cli/ship_deliver.go:204 dry-runs every move before any lands, so the dependent ticket is refused as blocked by a member still in signoff (either direction, reproduced for a person at a terminal). Fix: order todo so a blocker comes before what it blocks, let the pre-check pass a CodeBlocked whose dependencies are all earlier in todo, and add that test; the cockpit's acceptShip (register.tsx, loop over mine) needs the same order, it now stops at the first dependent
+  note: limit: ship accept moves one ticket after another with no rollback; a move that fails after the pre-check leaves the earlier ones accepted
+  note: limit: a member named only in merge subjects of a branch not named after it is not found; the run lists it under without
   note: limit: a rebased member's old commit on an old jaira-ship-* branch is refused with ship_missing; delete the stale branch
   note: limit: ship branch needs git 2.38 (merge-tree --write-tree)
   note: limit: the web page has no Accept all button
-review-check: "1. cd ~/projects/.worktrees/jaira-0mtvn8 && go build -o ~/.cache/jaira-0mtvn8/jaira ./cmd/jaira && PATH=\"$HOME/.cache/jaira-0mtvn8:$PATH\" claude --plugin-dir core/mod/builtin/jaira-cockpit  (the installed cockpit switched off)  2. have two shipped tickets waiting in signoff: the band shows 'name: 0 of 2 accepted' and fits the row  3. press 'Accept all (name)': a pane lists both tickets with their notes, nothing moves  4. press 'Confirm': both go to done and one pull request starts"
+review-check: "1. cd ~/projects/.worktrees/jaira-0mtvn8 && go build -o ~/.cache/jaira-0mtvn8/jaira ./cmd/jaira && PATH=\"$HOME/.cache/jaira-0mtvn8:$PATH\" claude --plugin-dir core/mod/builtin/jaira-cockpit  (the installed cockpit switched off)  2. have two shipped tickets waiting in signoff: the band shows \"name: 0 of 2 accepted\" and fits the row  3. press \"Accept all (name)\": a pane lists both tickets with their notes, nothing moves  4. press \"Confirm\": both go to done and one pull request starts"
 ---
 
 # Lieferung: eine Abnahme und ein Pull Request fuer alle ihre Tickets, auch im Cockpit
@@ -144,3 +144,12 @@ review-check: "1. cd ~/projects/.worktrees/jaira-0mtvn8 && go build -o ~/.cache/
 - **2026-12-30 21:15 · Sascha** — review: done at cb898ce04
 - **2026-12-30 21:15 · Sascha** — review: blocker - 'jaira ship accept <name> --yes' can never accept from signoff (ship_deliver.go:179 moves without --force, gate.go:535 refuses); fix for a person only, past needs_human only, with a success test
 - **2026-12-30 21:15 · Sascha** — worked: review on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 21:19 · Sascha** — waiting: hunt reading of the review fix cb4bf2521 (background agent, haiku) since 21:19
+- **2026-12-30 21:20 · Sascha** — bughunt: change: internal/cli/ship_deliver.go:214-220 - class: several writes after a dry-run pre-check, with no rollback; the check is a snapshot taken before any move lands, so a later real move can still fail or find a new gate and the run stops with the earlier tickets already accepted; example: 3 tickets in signoff, move of ticket 2 fails on a write error after ticket 1 is done, ticket 3 stays in signoff, and the Long text of 'ship accept' says 'one refusal means nothing moves'; the old 'those accepted before stay accepted' sentence was removed by this commit; not a blocker (each move is a lawful gate pass, the error is returned with the handle); ran: read
+- **2026-12-30 21:20 · Sascha** — hunt report: 1 finding (1 change, 0 blockers, 0 pre-existing), notes on 0MTVN8 | modules read as the diff of cb4bf2521 with the functions around it: internal/cli/ship_deliver.go (accept loop, move closure), internal/cli/mandate.go byPerson, internal/cli/name.go forAgent, internal/cli/flow.go atATerminal and move dry-run/force path, core/gate/gate.go Holds and IsPersons, core/move/move.go Holds call; not read whole | force path checked for rights: force is set only when byPerson() and every violation is needs_human, and gate.Holds lets force past a needs_human checkpoint only for a person (IsPersons), so an agent running ship accept --yes gets no force and is refused as before; byPerson needs no agent env and a terminal or JAIRA_PRESSED_BY_PERSON=1, the same test move --force already uses, so no new hole; not checked: a live run of the new test, a concurrent write failure (read only)
+- **2026-12-30 21:20 · Sascha** — bughunt: done at cb4bf2521 - fix check, 1 finding (1 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/gitrepo/branchdiff.go core/gitrepo/combine.go core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/hooks/words.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/tests/words.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/release/notes/0MTVN8.md core/role/builtin/jaira-role-pr/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/shipped/shipped.sha256 docs/COMMANDS.md internal/cli/ship.go internal/cli/ship_deliver.go internal/cli/ship_deliver_test.go
+- **2026-12-30 21:20 · Sascha** — worked: testing on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 21:20 · Sascha** — waiting: fresh review agent, second round (Herdr tab) since 21:20
+- **2026-12-30 21:23 · Sascha** — review: done at cb4bf2521
+- **2026-12-30 21:23 · Sascha** — review: blocker - members of one shipment that are blocked-by each other: 'ship accept --yes' dry-runs all before the first move and refuses the dependent one (ship_deliver.go:204); Accept all in the cockpit goes in band order. Order by dependency in both, let the pre-check pass blockers earlier in the run, add a test (rig: 'jaira set <a> blocked-by=<b>' in TestShipAcceptFromSignoffIsThePersons).
+- **2026-12-30 21:23 · Sascha** — worked: review on sonnet-5-6 medium (by jaira move)

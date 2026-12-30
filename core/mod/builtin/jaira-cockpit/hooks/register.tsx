@@ -3,7 +3,7 @@ import type { ElementTable, EngineInterface, PromptSubmitInput, PromptSubmitResu
 import type { BoardView, CacheState, Presence, ThreadTally } from '../types'
 import {
   acceptTreeFor, asksOfTicket, type Board, type Boards, boardArgs, errorOf, inLogbook, type Missing, withBoard, type Asks, questionsOf, runningOf, branchesFor, carrierFor, type Carrier, commitNaming, defaultBranchOf, remoteFor, type Forge, newWorktreeFor, worktreeOfBranch, pendingOf, ticketsNamed, originOf, hasPullRequest, onHost, repoViewCommand, targetRepoOf,
-  aliveIn, diedOf, explanationNotes, explanationOf, huntOf, isOlder, lightOf, lanesOf, MIN_JAIRA, otherBoardsOf, owedOf, STALLED_MS, stalledOf, isWaitingNoted, WAITS_MS, unblockedBy, pullRequestsCommand, stepAfterAccept, type StepAfterAccept, groupsOf, hasRunOut, KILLS_SCRIPT, killsOf, type Kills, noteOf, whoOf, mainRepoOf, otherRefusal, ownTreeFor, questionChoices, diskOf, snapshotOf, versionOf, withoutWarnings, upwards, worktreeFor,
+  aliveIn, diedOf, explanationNotes, explanationOf, huntOf, isOlder, lightOf, lanesOf, MIN_JAIRA, otherBoardsOf, owedOf, STALLED_MS, stalledOf, isWaitingNoted, WAITS_MS, inBlockerOrder, unblockedBy, pullRequestsCommand, stepAfterAccept, type StepAfterAccept, groupsOf, hasRunOut, KILLS_SCRIPT, killsOf, type Kills, noteOf, whoOf, mainRepoOf, otherRefusal, ownTreeFor, questionChoices, diskOf, snapshotOf, versionOf, withoutWarnings, upwards, worktreeFor,
   offeredRelease, parse, upgradeCheckOf, lanesBetween, prWhenOf, pullRequestsIn, pullRequestsOf, sameAddress,
   clipLines, commitsOf, titleOf, createdHandle, DIFF_LINES, notePaths, decisionLines, executionOf, chosenItems, decisionWaits, phoneAskOf, phoneDecisionOf, type PhoneAsk, type PhoneDecision, waitsForAnswer, oneLine, decisionsOf, followTitle, gapItems, answered, isSeenLimit, markNew, returnedOf, turnOf, languageOf, NOTE_MARK, reasonOf, reasonPrompt, releaseLines, rephrasedOf, seenItemsOf, seenProof, seenToTick, type SeenItem, standOf, storyOf, translatePrompt,
   IN_TURN, type Action, type Agent, type Reached, type GapItem, type Hunt, type HuntState, type Returned, type Story, type NoteClass, type Option, type Waiting,
@@ -1894,7 +1894,13 @@ async function acceptShip($: EngineInterface, name: string, share: number): Prom
   }
   await update($, confirmShipAtom, () => null)
   await $.ui.close({ id: MESSAGE })
+  const blockedBy = new Map<string, string[]>()
   for (const w of mine) {
+    const r = await run($, ['jaira', 'show', w.id, '--json'], board.dir)
+    const ids = parse<{ blocked_by?: string[] }>(withoutWarnings(r?.stdout ?? ''))?.blocked_by ?? []
+    blockedBy.set(w.id, ids.map(b => b.slice(-6).toUpperCase()))
+  }
+  for (const w of inBlockerOrder(mine, blockedBy)) {
     await once($, w.id, () => accept($, w, share))
     // A refusal stops the run: it is on screen, and the rest stays waiting.
     const now = await run($, ['jaira', 'show', w.id, '--json'], board.dir)

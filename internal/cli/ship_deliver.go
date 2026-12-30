@@ -131,6 +131,8 @@ checkout: run it on the shipment's branch ('jaira ship branch <name>').`,
 			type open struct {
 				id, to string
 				force  bool
+				// The members it waits for, by handle.
+				after []string
 			}
 			type named struct {
 				Handle   string   `json:"handle"`
@@ -166,7 +168,7 @@ checkout: run it on the shipment's branch ('jaira ship branch <name>').`,
 				case t.Question != "":
 					waiting = append(waiting, m.Handle+" (asks a question; once it is answered, 'jaira set "+m.Handle+" question=')")
 				}
-				todo = append(todo, open{id: t.ID, to: term.ID})
+				todo = append(todo, open{id: t.ID, to: term.ID, after: t.BlockedBy})
 				n := named{Handle: m.Handle, Title: m.Title, Lane: m.Lane, Question: t.Question, Notes: openNotes(t)}
 				listed = append(listed, n)
 				fmt.Fprintf(w, "%s  %-12s %s\n", n.Handle, n.Lane, n.Title)
@@ -196,20 +198,63 @@ checkout: run it on the shipment's branch ('jaira ship branch <name>').`,
 				c.SilenceErrors, c.SilenceUsage = true, true
 				return c.ExecuteContext(cmd.Context())
 			}
+			// A member that blocks another is accepted before it.
+			members := map[string]bool{}
+			for _, o := range todo {
+				members[ticket.Handle(o.id)] = true
+			}
+			for i := range todo {
+				todo[i].after = slices.DeleteFunc(slices.Clone(todo[i].after), func(dep string) bool { return !members[ticket.Handle(dep)] })
+			}
+			placed := map[string]bool{}
+			order := make([]open, 0, len(todo))
+			for len(order) < len(todo) {
+				before := len(order)
+				for _, o := range todo {
+					if !placed[ticket.Handle(o.id)] && !slices.ContainsFunc(o.after, func(dep string) bool { return !placed[ticket.Handle(dep)] }) {
+						placed[ticket.Handle(o.id)] = true
+						order = append(order, o)
+					}
+				}
+				if len(order) == before {
+					// They block each other in a circle: the gate says so.
+					for _, o := range todo {
+						if !placed[ticket.Handle(o.id)] {
+							o.after = nil
+							order = append(order, o)
+						}
+					}
+				}
+			}
+			todo = order
 			// Every gate is asked before the first move: a shipment is accepted
 			// as one. A person's own acceptance is the one refusal --force
 			// answers, as in the cockpit, and only where it is the only one.
 			for i, o := range todo {
 				err := move(o, io.Discard, "--dry-run")
+				if err == nil {
+					continue
+				}
+				// The members before it are still where they were: one refusal
+				// for each of them is answered by the order.
 				var refused *codedError
-				switch {
-				case err == nil:
-				case byPerson() && errors.As(err, &refused) && len(refused.violations) > 0 &&
-					!slices.ContainsFunc(refused.violations, func(v gate.Violation) bool { return v.Code != gate.CodeNeedsHuman }):
-					todo[i].force = true
-				default:
+				waits, needsPerson, other := len(o.after), false, false
+				if errors.As(err, &refused) {
+					for _, v := range refused.violations {
+						switch {
+						case v.Code == gate.CodeBlocked && waits > 0:
+							waits--
+						case v.Code == gate.CodeNeedsHuman && byPerson():
+							needsPerson = true
+						default:
+							other = true
+						}
+					}
+				}
+				if refused == nil || len(refused.violations) == 0 || other {
 					return fmt.Errorf("%s: nothing moved: %w", ticket.Handle(o.id), err)
 				}
+				todo[i].force = needsPerson
 			}
 			for _, o := range todo {
 				var extra []string

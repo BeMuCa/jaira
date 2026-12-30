@@ -1786,3 +1786,19 @@ export function reasonOf(answer: string): string | undefined {
   const line = oneLine(answer)
   return line === '' ? undefined : line.length <= 400 ? line : `${line.slice(0, 399).trimEnd()}…`
 }
+
+// A shipment is accepted in the order its members wait for each other: one
+// that blocks another goes first. A circle keeps the order it had.
+export function inBlockerOrder<T extends { id: string }>(items: readonly T[], blockedBy: ReadonlyMap<string, readonly string[]>): T[] {
+  const members = new Set(items.map(x => x.id))
+  const placed = new Set<string>()
+  const out: T[] = []
+  while (out.length < items.length) {
+    const ready = items.filter(x => !placed.has(x.id) && (blockedBy.get(x.id) ?? []).every(b => !members.has(b) || placed.has(b)))
+    for (const x of ready.length > 0 ? ready : items.filter(x => !placed.has(x.id))) {
+      placed.add(x.id)
+      out.push(x)
+    }
+  }
+  return out
+}

@@ -250,7 +250,7 @@ func TestShipBranchRefusesToDropAFixOnTheCombinedBranch(t *testing.T) {
 
 // From signoff a person's own run accepts, and an agent's does not.
 func TestShipAcceptFromSignoffIsThePersons(t *testing.T) {
-	for name, person := range map[string]bool{"agent": false, "person": true} {
+	for name, person := range map[string]bool{"agent": false, "person": true, "person, the first blocked by the second": true} {
 		t.Run(name, func(t *testing.T) {
 			dir, a, b, git := shipRig(t)
 			for _, id := range []string{a, b} {
@@ -259,6 +259,9 @@ func TestShipAcceptFromSignoffIsThePersons(t *testing.T) {
 				mustCLI(t, dir, "set", id, "outcome-what=w", "outcome-why=y", "outcome-resolves=r")
 				mustCLI(t, dir, "dod", id, "1", "--done", "--proof", "p")
 				mustCLI(t, dir, "move", id, "--to", "signoff", "--force")
+			}
+			if strings.Contains(name, "blocked") {
+				mustCLI(t, dir, "set", a, "blocked-by="+b)
 			}
 			// The gates ask for the commits: they are all on the shipment's branch.
 			jsonOf(t, dir, "ship", "branch", "s1", "--base", "main")

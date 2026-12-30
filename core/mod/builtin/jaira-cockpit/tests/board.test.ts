@@ -12247,6 +12247,16 @@ describe('a shipment', () => {
     expect(w.ran.filter(r => r.includes('--force')).map(r => r[2])).toEqual(['MG677R', 'AB12CD'])
   })
 
+  test('Accept all moves the ticket that blocks another first', async ($, on) => {
+    const w = world(on, { herdr: true })
+    shipped(w, 0)
+    w.tickets = [{ ...(w.tickets[0] as object), blocked_by: ['01M21PJ9TQZGG6XTHCPAAB12CD'] }, w.tickets[1]!]
+    await startSession($)
+    await (await $.ui.mount(BAND)).press({ key: 'ship-s1' })
+    await (await $.ui.mount(BAND)).press({ key: 'ship-s1' })
+    expect(w.ran.filter(r => r.includes('--force')).map(r => r[2])).toEqual(['AB12CD', 'MG677R'])
+  })
+
   test('a ticket given back leaves the shipment so the others go on', async ($, on) => {
     const w = world(on, { herdr: true })
     shipped(w, 0)
