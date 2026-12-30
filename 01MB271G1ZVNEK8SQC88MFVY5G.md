@@ -1,7 +1,7 @@
 ---
 id: 01MB271G1ZVNEK8SQC88MFVY5G
 title: Der Diff neben einem Ticket findet auch Commits auf einem Sammel-Branch
-status: optimize
+status: testing
 ready: true
 creator: Berk
 goal: "Wer ein Ticket oeffnet, das auf Abnahme wartet, sieht rechts immer dessen Code-Aenderungen, oder liest dort den wahren Grund, warum es keine gibt."
@@ -93,3 +93,4 @@ hunt-verdict: "fail: bughunt done at 8d8891b71, 2 Blocker (Kopie-Erkennung, frem
 - **2026-12-30 01:19 · Berk** — Kante, bleibt: Wurde ein Branch als ein Squash-Commit nach master gebracht und lebt er unter fremdem Namen weiter, zeigt der Diff den Code zweimal. Nichts fehlt, die Zeile darueber nennt beide Orte.
 - **2026-12-30 01:20 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-30 01:20 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-30 01:20 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
