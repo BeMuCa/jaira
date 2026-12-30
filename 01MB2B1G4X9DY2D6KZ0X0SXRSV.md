@@ -16,7 +16,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:07Z
-updated-at: 2026-12-30T06:19:08Z
+updated-at: 2026-12-30T06:19:11Z
 updated-by: Berk
 claimed-by: 0SXRSV-worker
 claimed-at: 2026-12-30T06:18:41Z
@@ -42,7 +42,7 @@ claimed-at: 2026-12-30T06:18:41Z
 
 - [x] show the draft dimmed under the conversation and mark its person in the list
 - [x] one enter from the person into the draft, without a second one sending it
-- [ ] tests and release note
+- [x] tests and release note
 
 ## Progress
 
