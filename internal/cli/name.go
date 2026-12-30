@@ -202,6 +202,7 @@ func writeName(dir, name string, how people.How, shown *people.Person) (otherKey
 		return did, err
 	})
 	if err != nil {
+		clear(others.Left) // nothing was written, so nothing moved
 		return others, err
 	}
 	if p := l.ByID(me.ID); p != nil {

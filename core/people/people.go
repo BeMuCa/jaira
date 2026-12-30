@@ -464,11 +464,19 @@ func (p *Person) Is(q *Person) bool {
 	return slices.ContainsFunc(theirs, func(m string) bool { return slices.Contains(mine, m) })
 }
 
-// Of are the lines me stands on: the one with their id, and one git's names find that
-// has their key. The same key elsewhere is somebody's who shares the home directory.
+// Of are the lines me stands on: the one with their id, one git's names find that has their
+// key, and every other one with their key and another computer's beside it, as git may have
+// called me something else then. Their key alone on a line is somebody's who shares the home
+// directory, such as an agent under JAIRA_USER.
 func (l *List) Of(me Me) []*Person {
+	lines := []*Person{l.ByID(me.ID), l.ByGit(me)}
+	for i := range l.People {
+		if l.People[i].Shared(me) {
+			lines = append(lines, &l.People[i])
+		}
+	}
 	var out []*Person
-	for _, p := range []*Person{l.ByID(me.ID), l.ByGit(me)} {
+	for _, p := range lines {
 		if p != nil && p.Has(me) && !slices.Contains(out, p) {
 			out = append(out, p)
 		}
@@ -526,8 +534,8 @@ func (l *List) Claim(me Me, name string, how How) (bool, error) {
 		p = &l.People[len(l.People)-1]
 	}
 	// An entry only git's name found stays: that name can be shared, and
-	// nobody asked whether its person is this one.
-	for from := l.leaving(me, p); from != nil; from = l.leaving(me, p) {
+	// nobody asked whether its person is this one. Link leaves no line at all.
+	for from := l.leaving(me, p); from != nil && how != Link; from = l.leaving(me, p) {
 		p = l.leave(from, p, me)
 	}
 	if !slices.Contains(p.Tokens, idKey+me.ID) {
@@ -568,7 +576,8 @@ func (l *List) leave(from, to *Person, me Me) *Person {
 	if i := slices.Index(from.Keys, me.Key); i >= 0 {
 		from.Keys = slices.Delete(from.Keys, i, i+1)
 		to.takeMail(&Person{Keys: []string{me.Key}})
-		to.setMailboxOff(to.MailboxOff() || from.MailboxOff())
+		// With another id there the off is about whoever that is.
+		to.setMailboxOff(to.MailboxOff() || from.MailboxOff() && !from.HasID())
 	}
 	return to
 }

@@ -690,6 +690,35 @@ func TestTwoComputersWithOneChosenNameAreNotSplit(t *testing.T) {
 	}
 }
 
+// He changed git's name before he says who he is: his key is found on the shared line all
+// the same. And where the remote refuses the list, nothing is said to have moved.
+func TestAKeyIsFoundUnderAnOldGitName(t *testing.T) {
+	ada, bob, _ := oldSharedLine(t)
+	his := ownPrint(t, bob, "dev")
+	gitRun(t, bob, "config", "user.name", "bob")
+	remote := strings.TrimSpace(gitOut(t, bob, "remote", "get-url", "origin"))
+	hook := filepath.Join(remote, "hooks", "pre-receive")
+	if err := os.WriteFile(hook, []byte("#!/bin/sh\nexit 1\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	before := peopleOn(t, bob)
+	if out := typed(t, on(t, bob), "", "whoami", "--set", "Bob"); strings.Contains(out, "send it again") || !strings.Contains(out, "does not have it yet") || peopleOn(t, bob) != before {
+		t.Errorf("told as done though the remote refused it:\n%s", out)
+	}
+	if err := os.Remove(hook); err != nil {
+		t.Fatal(err)
+	}
+	if out := typed(t, bob, "", "whoami", "--set", "Bob"); !strings.Contains(out, "send it again") {
+		t.Errorf("not said that the key has moved:\n%s", out)
+	}
+	if ownPrint(t, bob, "Bob") != his || strings.Count(lineOf(t, bob, "dev"), "jaira-key-v1.") != 1 {
+		t.Errorf("his key is not on his line alone:\n%s", peopleOn(t, bob))
+	}
+	for _, dir := range []string{ada, bob} {
+		wantMailbox(t, dir, "on")
+	}
+}
+
 // Who only shares a git name with a line takes no key off it, and is told what to do.
 func TestDistrustLeavesTheLineOfSomebodyElse(t *testing.T) {
 	anna, _ := sharedBoard(t)
