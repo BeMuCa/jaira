@@ -16,6 +16,7 @@ import (
 // is refused too - and a milestone holding the filed ticket counts it as
 // finished.
 func TestCommandsThatJudgeATicketSeeACopyLeftBehindAsFiled(t *testing.T) {
+	pressed(t)
 	dir := emptyStore(t)
 	h := mkTicket(t, dir, "filed elsewhere")
 	if out, err := runCLI(t, dir, "milestone", "create", "m4", h); err != nil {

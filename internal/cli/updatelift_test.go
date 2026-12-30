@@ -655,6 +655,7 @@ func TestUpdateBringsNoTicketBack(t *testing.T) {
 // Filed away with its ref still there: what the file has goes to the ref, and the
 // ticket stays in the lane it was filed in.
 func TestUpdateKeepsAFiledTicketInItsLane(t *testing.T) {
+	pressed(t)
 	clone, h, id, file := liftBoard(t)
 	b, _ := os.ReadFile(file)
 	mustCLI(t, clone, "move", h, "--to", "done", "--force")

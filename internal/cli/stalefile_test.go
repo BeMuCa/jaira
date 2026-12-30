@@ -78,6 +78,7 @@ func onRef(t *testing.T, clone, path string) string {
 // the ref, over the lanes and notes made since. Every write starts from the
 // ref's state now, brings the file up to it, and keeps what only the file had.
 func TestAWriteOnAnOldFileStartsFromItsRef(t *testing.T) {
+	pressed(t)
 	for name, c := range map[string]struct {
 		args []string
 		want string

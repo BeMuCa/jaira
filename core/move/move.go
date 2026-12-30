@@ -36,10 +36,12 @@ type Request struct {
 	// counts toward a loop lane's third return, and the gate never refuses
 	// it for a lane's max-rounds. Unlike Interactive it opens no other gate.
 	ByPerson bool
+	// ForAgent is as in gate.Request.
+	ForAgent bool
 	// ByMandate reports whether the teamlead makes this move for a person who is away
 	// and let it accept for them; nil is no. It is asked again as the move is
-	// written, for they may be back by then. A move with Force is never one: it
-	// needs no mandate, and it is how a person's own decision is carried out.
+	// written, for they may be back by then. A move with Force needs it only to
+	// take a ticket out of a person's checkpoint.
 	ByMandate func() bool
 	// OwnNames is as in gate.Request.
 	OwnNames []string
@@ -176,14 +178,16 @@ func judgeAndMove(s *ticket.Store, env gate.Env, id string, req Request) (*Resul
 		copy.ShortPath, copy.ShortPathWhy = "", ""
 		gated = &copy
 	}
-	byMandate := !req.Force && req.ByMandate != nil && req.ByMandate()
-	vs := gate.CheckAdvance(env, gated, gate.Request{
+	isActing := req.ByMandate != nil && req.ByMandate()
+	byMandate := !req.Force && isActing
+	asked := gate.Request{
 		Landed: landed,
 		To:     req.To, Question: req.Question, Reason: req.Reason,
 		Actor: req.Actor, ActorAliases: req.ActorAliases,
-		Interactive: req.Interactive, ByPerson: req.ByPerson, ByMandate: byMandate, OwnNames: req.OwnNames,
-	})
-	if len(vs) > 0 && !req.Force {
+		Interactive: req.Interactive, ByPerson: req.ByPerson, ForAgent: req.ForAgent, ByMandate: byMandate, IsActing: isActing, OwnNames: req.OwnNames,
+	}
+	vs := gate.CheckAdvance(env, gated, asked)
+	if vs.Holds(req.Force, asked.IsPersons()) {
 		return &Result{Ticket: t, Refused: vs}, nil
 	}
 
@@ -199,7 +203,10 @@ func judgeAndMove(s *ticket.Store, env gate.Env, id string, req Request) (*Resul
 	}
 
 	from := t.Status
-	isForPerson := len(vs) == 0 && !req.Interactive && gate.Accepts(env.Lanes, from, req.To, byMandate)
+	// Forced out of a checkpoint by the teamlead, it is accepted for the person
+	// too, and they are told the same way.
+	isForPerson := len(vs) == 0 && !req.Interactive && gate.Accepts(env.Lanes, from, req.To, byMandate) ||
+		req.Force && !asked.IsPersons() && slices.ContainsFunc(vs, func(v gate.Violation) bool { return v.ByMandate })
 	note := strings.TrimSpace(req.Note)
 	t, err = s.Mutate(t.ID, func(t *ticket.Ticket) error {
 		if err := unchanged(t); err != nil {

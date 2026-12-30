@@ -17,6 +17,7 @@ import (
 // 8FE2EG the gate found them and the move wrote nothing, and the later
 // stamp, run from another checkout, wrote an empty list.
 func TestMoveToDoneInAWorktreeWritesTheBranchCommits(t *testing.T) {
+	pressed(t)
 	if !gitrepo.Available() {
 		t.Skip("git is not on PATH")
 	}

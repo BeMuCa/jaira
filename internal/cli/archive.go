@@ -78,6 +78,13 @@ should never have existed. It asks for the handle typed back first.`,
 			if err != nil {
 				return err
 			}
+			// An archived ticket leaves the board of whoever holds it, so under the
+			// mandate it is asked like 'reject'.
+			// Asked again on the state that goes.
+			holder := func(t *ticket.Ticket) error { return s.MayReassign(t.Assignee, "") }
+			if err := holder(t); err != nil {
+				return err
+			}
 			// Stamp what git can find before the ticket leaves the board —
 			// the same moment 'jaira logbook' stamps at. Best-effort here:
 			// archive has never required commits and must not start
@@ -85,7 +92,7 @@ should never have existed. It asks for the handle typed back first.`,
 			if env, _, envErr := loadEnv(s); envErr == nil {
 				_, _ = s.StampCommits(t, env.DeriveCommits)
 			}
-			dst, err := s.Archive(args[0])
+			dst, err := s.ArchiveIf(args[0], holder)
 			if err != nil {
 				return err
 			}

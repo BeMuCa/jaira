@@ -216,6 +216,8 @@ While it counts, and only then, finish their work yourself:
    pull request, then `land.sh` below, which merges on a green CI.
 
 What jaira refuses waits for the person: never `--force`, never another way round.
+(jaira lets an agent's `--force` out of signoff while `acts` is true, and only
+then; it skips every check above, so it is for the person to ask for.)
 The mandate gives nothing else. No push past a pull request, nothing deleted that
 is not yours, no ticket of somebody else, no permission you were refused. A choice
 only the person can make stays a question. No acceptance page either, unless they

@@ -195,8 +195,8 @@ checks you (Face ID, Touch ID, Windows Hello, a security key's PIN) once and
 stays open for 12 hours or until "Lock", in all projects; every Execute is
 signed on the device, for that ticket of that project as it was shown and once
 only. An open cockpit in that project checks the signature again, carries the
-decision out and answers on the page; without one the decision waits. Known limit: a program running as your user can still call
-'jaira move --force'; the signature protects the page, not the machine.
+decision out and answers on the page; without one the decision waits. Known limit: a program running as your user can still pass
+itself off as you at the command line; the signature protects the page, not the machine.
 
 Once unlocked, the device also reads and writes Messages, writes a new ticket and
 changes the assignee of an open one, as on this computer. The device signs the whole content,

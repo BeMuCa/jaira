@@ -157,7 +157,7 @@ def plan(data_path, db_path):
             for p in seen:
                 print(f"# {tid}: for the person - {p['text']}")
             ticks = "".join(f"jaira dod {tid} {p['n']} --done --proof {shlex.quote('<what I saw, where>')} && " for p in seen)
-            print(f"{ticks}jaira move {tid} --to {t['next_lane']} --force" + ("   # the person runs this line" if seen else ""))
+            print(f"{ticks}jaira move {tid} --to {t['next_lane']} --force" + ("   # the person runs this line in a terminal of their own" if seen else ""))
             if comment:
                 print(f"jaira note {tid} {shlex.quote(f'acceptance (round {rnd}), accepted: {comment}')}")
         elif s["verdict"] == "fail":

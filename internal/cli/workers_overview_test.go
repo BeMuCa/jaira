@@ -61,6 +61,7 @@ func rowOf(t *testing.T, got web.Workers, handle string) web.WorkerRow {
 }
 
 func TestTheOverviewHoldsAllProjectsAndNamesWhatItCannotRead(t *testing.T) {
+	pressed(t)
 	skipOnWindows(t)
 	one, two := twoBoards(t)
 	works, waits := ticket.Handle(createTicket(t, one, "Exports")), ticket.Handle(createTicket(t, two, "Imports"))

@@ -16,6 +16,7 @@ import (
 // hand: the commits there that name the ticket are recorded as
 // "<repo>@<sha>", and the directory is written nowhere on the ticket.
 func TestMoveToDoneWithCommitsFromASecondRepository(t *testing.T) {
+	pressed(t)
 	if !gitrepo.Available() {
 		t.Skip("git is not on PATH")
 	}

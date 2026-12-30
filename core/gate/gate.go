@@ -61,6 +61,9 @@ type Violation struct {
 	Code    string `json:"code"`
 	Field   string `json:"field,omitempty"`
 	Message string `json:"message"`
+	// ByMandate marks a person's checkpoint that --force opens to the teamlead
+	// accepting for them.
+	ByMandate bool `json:"-"`
 }
 
 func (v Violation) String() string { return v.Message }
@@ -114,6 +117,14 @@ type Request struct {
 	// Reason accompanies a move into a lane that will not take a ticket without
 	// knowing what it is waiting on.
 	Reason string
+
+	// ForAgent marks a move an agent makes, at a terminal or not: ByPerson
+	// then only says whom it is recorded as, and no person's checkpoint opens.
+	ForAgent bool
+
+	// IsActing reports that the person is away and has the mandate on. ByMandate
+	// is the same for a move without --force.
+	IsActing bool
 
 	// Actor is who is performing the move.
 	Actor string
@@ -252,6 +263,18 @@ type HuntReport struct {
 	ClosingDue bool
 	// Open: the newest hunt found a blocker nobody settled.
 	Open bool
+}
+
+// IsPersons reports a move a person makes, the only one that may go past a
+// person's checkpoint.
+func (r Request) IsPersons() bool { return r.Interactive || r.ByPerson && !r.ForAgent }
+
+// owns reports a ticket of the person themselves, by the names this computer
+// holds for them: the mandate covers no other.
+func (r Request) owns(t *ticket.Ticket) bool {
+	return slices.ContainsFunc(r.OwnNames, func(n string) bool {
+		return strings.EqualFold(strings.TrimSpace(n), strings.TrimSpace(t.Assignee))
+	})
 }
 
 // CheckAdvance decides whether t may move to req.To.
@@ -513,8 +536,17 @@ func CheckAdvance(env Env, t *ticket.Ticket, req Request) Violations {
 		if Accepts(env.Lanes, t.Status, target.ID, req.ByMandate) {
 			vs = append(vs, mandateOwes(env, t, cur, target, req)...)
 		} else {
-			vs = append(vs, needsHuman(cur))
+			v := needsHuman(cur)
+			v.ByMandate = req.owns(t) && Accepts(env.Lanes, t.Status, target.ID, req.IsActing)
+			vs = append(vs, v)
 		}
+	}
+
+	// A person's lane holds only if nobody can walk past it either: a move from
+	// an earlier lane to a later one would leave it never entered, and so never
+	// left by a person.
+	if !req.IsPersons() && !parking {
+		vs = append(vs, passedHumanLanes(env.Lanes, t, to)...)
 	}
 
 	// A loop lane that keeps finding more stops after max-rounds send-backs in
@@ -644,13 +676,52 @@ func CheckAdvance(env Env, t *ticket.Ticket, req Request) Violations {
 	return vs
 }
 
+// asAPerson tells a person who is refused all the same what to change: a
+// command counts as theirs only with the terminal on both ends and no agent's
+// session variables set.
+const asAPerson = "A person runs it at a terminal of their own, not inside an agent's session, without a pipe or redirect"
+
 func needsHuman(cur *lane.Lane) Violation {
 	return Violation{
 		Code: CodeNeedsHuman,
 		Message: fmt.Sprintf(
-			"lane %q is a human checkpoint: open the board and sign this off, or accept it there. An agent cannot move a ticket on from it, only back to an earlier lane",
+			"lane %q is a human checkpoint: open the board and sign this off, or accept it there. An agent cannot move a ticket on from it, only back to an earlier lane. An agent's --force opens it only while the person is away with 'jaira mandate' on. "+asAPerson+", with --force",
 			cur.ID),
 	}
+}
+
+// passedHumanLanes refuses a move to position to that goes past a lane only a
+// person may leave, on the ticket's path and not yet approved. A parked ticket
+// counts from the lane it was parked from, that lane included: it has not left
+// it. Where nobody knows that lane, every such lane before the target counts.
+func passedHumanLanes(lanes *lane.Set, t *ticket.Ticket, to int) Violations {
+	came := lanes.CameTo(t)
+	start := lanes.Index(came) + 1
+	if came != t.Status {
+		start = max(lanes.Index(came), 0)
+	}
+	var vs Violations
+	for i := start; i < to; i++ {
+		l := lanes.Lanes[i]
+		if !l.RequiresHumanExit || !l.OnPath(t) || t.ApprovedIn(l.ID) {
+			continue
+		}
+		vs = append(vs, Violation{
+			Code: CodeNeedsHuman,
+			Message: fmt.Sprintf(
+				"this move goes past lane %q, a human checkpoint: move the ticket into it, and a person moves it on from there. An agent's --force does not change that. "+asAPerson,
+				l.ID),
+		})
+	}
+	return vs
+}
+
+// Holds reports whether the refusals stop the move. force overrides them all,
+// except that a person's checkpoint opens only to a person, and to the teamlead
+// accepting while they are away with the mandate on.
+func (vs Violations) Holds(force, isPerson bool) bool {
+	return len(vs) > 0 && (!force ||
+		!isPerson && slices.ContainsFunc(vs, func(v Violation) bool { return v.Code == CodeNeedsHuman && !v.ByMandate }))
 }
 
 // Accepts reports whether a move from one lane to another is one the mandate
@@ -677,7 +748,7 @@ func mandateOwes(env Env, t *ticket.Ticket, cur, target *lane.Lane, req Request)
 	owes := func(code, field, format string, args ...any) {
 		vs = append(vs, Violation{Code: code, Field: field, Message: fmt.Sprintf(format, args...) + "; it waits for the person"})
 	}
-	if !slices.ContainsFunc(req.OwnNames, func(n string) bool { return strings.EqualFold(strings.TrimSpace(n), strings.TrimSpace(t.Assignee)) }) {
+	if !req.owns(t) {
 		owner := env.People.Canonical(t.Assignee)
 		if owner == "" {
 			owner = "nobody"
