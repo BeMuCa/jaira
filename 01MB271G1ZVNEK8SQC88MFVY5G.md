@@ -22,7 +22,7 @@ commits:
   - ba6c5d38fca9f7ca029a81521b84dd2f26e3e301
   - c8649a014177e82a4c65a33cb05550a3819f9584
 created-at: 2026-12-30T00:54:13Z
-updated-at: 2026-12-30T01:38:30Z
+updated-at: 2026-12-30T01:38:36Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -125,3 +125,4 @@ question: "limit of four readings. Offen: (a) Von mehreren per Skript in derselb
 - **2026-12-30 01:37 · Berk** — bughunt: change: core/gitrepo/anybranch.go:188 - class: two different versions of a binary file count as the same patch, because git show prints only "Binary files ... differ" and the index line, the one that tells them apart, is dropped; example: i.png committed and merged to HEAD, then replaced on feat/x with git commit --amend (keeps author, time, subject): result is 1 commit, branches=[], nothing says feat/x holds a newer image. Not marked a blocker: the diff could not show the image content anyway, only the commit and its branch are missing; ran: go test -overlay probe TestHunt4/P2 (n=1, expected 2)
 - **2026-12-30 01:37 · Berk** — hunt report: 4 findings, all change, 2 of them blockers, notes on MFVY5G | read as a diff since ba6c5d38f: core/gitrepo/anybranch.go and anybranch_test.go, with the caller ticketDiff in internal/tui/diffpane.go and the helpers MergeBase, Diff, CommitsForTicket, namesTicket, BranchSegments; no module read whole; the AnyBranch and CommitsForTicket tests pass at c8649a014 | not checked: rev-list with an ambiguous branch name (line 135) only read, not run; speed on a large repository not measured; the prompt named only the id, place and machine limits, but it carried older user messages and recent commit subjects of the repository as background; probe files left in the session scratchpad on instruction
 - **2026-12-30 01:37 · Berk** — bughunt: done at c8649a014 - fix check, 4 findings (4 change, 2 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/gitrepo/anybranch.go core/gitrepo/anybranch_test.go core/gitrepo/derive.go core/gitrepo/derive_test.go core/release/notes/MFVY5G.md internal/tui/diffpane.go internal/tui/diffpane_test.go
+- **2026-12-30 01:38 · Berk** — needs you: Entscheidung zur Hunt-Grenze, siehe Frage am Ticket. Gebraucht wird die Notiz 'decision (teamlead 2026-12-30): hunt: ...'.
