@@ -36,6 +36,8 @@ type Request struct {
 	// counts toward a loop lane's third return, and the gate never refuses
 	// it for a lane's max-rounds. Unlike Interactive it opens no other gate.
 	ByPerson bool
+	// ForAgent is as in gate.Request.
+	ForAgent bool
 	// ByMandate reports whether the teamlead makes this move for a person who is away
 	// and let it accept for them; nil is no. It is asked again as the move is
 	// written, for they may be back by then. A move with Force is never one: it
@@ -177,13 +179,14 @@ func judgeAndMove(s *ticket.Store, env gate.Env, id string, req Request) (*Resul
 		gated = &copy
 	}
 	byMandate := !req.Force && req.ByMandate != nil && req.ByMandate()
-	vs := gate.CheckAdvance(env, gated, gate.Request{
+	asked := gate.Request{
 		Landed: landed,
 		To:     req.To, Question: req.Question, Reason: req.Reason,
 		Actor: req.Actor, ActorAliases: req.ActorAliases,
-		Interactive: req.Interactive, ByPerson: req.ByPerson, ByMandate: byMandate, OwnNames: req.OwnNames,
-	})
-	if len(vs) > 0 && !req.Force {
+		Interactive: req.Interactive, ByPerson: req.ByPerson, ForAgent: req.ForAgent, ByMandate: byMandate, OwnNames: req.OwnNames,
+	}
+	vs := gate.CheckAdvance(env, gated, asked)
+	if vs.Holds(req.Force, asked.IsPersons()) {
 		return &Result{Ticket: t, Refused: vs}, nil
 	}
 

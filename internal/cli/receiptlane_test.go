@@ -196,6 +196,7 @@ func TestLanesShowNamesTheSkillScriptAndReceipt(t *testing.T) {
 // new round whose script never ran, and a receipt keyed to that round would
 // let it leave without its side effect.
 func TestReceiptRefusedWhenTheTicketMovedBeforeTheWrite(t *testing.T) {
+	pressed(t)
 	dir, h := receiptBoard(t, map[string]string{"send": sendLane}, "send")
 	s, err := ticket.At(dir)
 	if err != nil {

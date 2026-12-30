@@ -78,6 +78,11 @@ should never have existed. It asks for the handle typed back first.`,
 			if err != nil {
 				return err
 			}
+			// An archived ticket leaves the board of whoever holds it, so under the
+			// mandate it is asked like 'reject'.
+			if err := s.MayReassign(t.Assignee, ""); err != nil {
+				return err
+			}
 			// Stamp what git can find before the ticket leaves the board —
 			// the same moment 'jaira logbook' stamps at. Best-effort here:
 			// archive has never required commits and must not start

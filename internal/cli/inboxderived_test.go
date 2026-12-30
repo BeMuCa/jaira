@@ -69,6 +69,7 @@ func TestInboxDerivesOverEveryBoard(t *testing.T) {
 // A done ticket waits for a pull request only until the poll record knows one
 // for it; the record is written here as the poll leaves it.
 func TestAKnownPullRequestSilencesPRReady(t *testing.T) {
+	pressed(t)
 	t.Setenv("JAIRA_USER", "berk")
 	dir, id := dodTestStore(t)
 	h := ticket.Handle(id)

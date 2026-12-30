@@ -230,10 +230,9 @@ Three things, deliberately:
 - **Move work on out of the human review lane.** It is a human checkpoint. A review agent writes
   `review-summary`, `review-gaps` and `review-verdict`, then moves the ticket to
   human review and stops; a person accepts the work in the board or raises a
-  follow-up. Attempting the move exits 3. When the person has reviewed the work
-  and says so, the agent may finish the acceptance on their behalf with
-  `--force`, which is reported in that command's output rather than written to
-  the ticket — the decision stays human, only the keystroke is delegated.
+  follow-up. Attempting the move exits 3, with `--force` too, and so does a move
+  from an earlier lane that goes past the checkpoint. The person accepts in the
+  board, the cockpit or `jaira web`, or runs the move in a terminal of their own.
   Sending the work back to an earlier lane is not an acceptance and is not
   refused: `jaira move <id> --to in-progress` needs no `--force`.
 - **Close a ticket without meeting its definition of done.** Every criterion must

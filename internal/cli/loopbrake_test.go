@@ -335,6 +335,7 @@ func TestMoveBackOutOfSignoffSaysThePersonGaveItBack(t *testing.T) {
 // Back into signoff out of done is a round of its own, and what is given back
 // from there counts once, announced or not.
 func TestGivenBackAfterDoneWasTakenBack(t *testing.T) {
+	pressed(t)
 	const size = "Given back from signoff: the size is missing"
 	for _, tc := range []struct {
 		name  string

@@ -407,7 +407,8 @@ you cannot review. Acquiring a definition of done is the price of admission to a
 run.
 
 `REVIEW` is a **human checkpoint**: no agent may move a ticket on out of it —
-sending it back to an earlier lane is allowed, since that accepts nothing. The
+sending it back to an earlier lane is allowed, since that accepts nothing.
+Nor may an agent move a ticket past it, and `--force` opens neither. The
 review agent writes its verdict and stops; you accept the work in the board, or
 raise a follow-up ticket that carries the context across and links back.
 

@@ -57,7 +57,13 @@ repair those first, or pass --force and accept the board it leaves.`,
 				}
 			}
 
-			var still []func(*ticket.Ticket) error
+			// A deleted ticket leaves the board of whoever holds it, so under the
+			// mandate it is asked like 'reject', again on the state that goes.
+			holder := func(t *ticket.Ticket) error { return s.MayReassign(t.Assignee, "") }
+			if err := holder(t); err != nil {
+				return err
+			}
+			still := []func(*ticket.Ticket) error{holder}
 			if !force {
 				if err := unreferenced(); err != nil {
 					return err

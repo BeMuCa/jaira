@@ -1,10 +1,12 @@
 package gitrepo
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -155,21 +157,43 @@ func (r *Repo) persons(t *ticket.Ticket) []string {
 	return names
 }
 
-// JoinHuntFiles writes the file list of a closing line: a space in a name is
-// escaped, so the list splits back into the same names.
+// JoinHuntFiles writes the file list of a closing line. The line is pasted into
+// a shell command inside quotes, so whatever a shell could read in a name —
+// and whatever would break the line or the list — is written as %XX; a space is
+// escaped. The list splits back into the same names.
 func JoinHuntFiles(files []string) string {
 	escaped := make([]string, len(files))
 	for i, f := range files {
-		escaped[i] = strings.ReplaceAll(f, " ", `\ `)
+		var b strings.Builder
+		for len(f) > 0 {
+			r, n := utf8.DecodeRuneInString(f)
+			switch {
+			case r == ' ':
+				b.WriteString(`\ `)
+			case strings.ContainsRune("$`\"'\\!%", r), r == utf8.RuneError && n == 1, !unicode.IsPrint(r):
+				for _, c := range []byte(f[:n]) {
+					fmt.Fprintf(&b, "%%%02X", c)
+				}
+			default:
+				b.WriteString(f[:n])
+			}
+			f = f[n:]
+		}
+		escaped[i] = b.String()
 	}
 	return strings.Join(escaped, " ")
 }
+
+var huntEscape = regexp.MustCompile(`%[0-9A-F]{2}`)
 
 func splitHuntFiles(list string) []string {
 	const space = "\x00"
 	files := strings.Fields(strings.ReplaceAll(list, `\ `, space))
 	for i := range files {
-		files[i] = strings.ReplaceAll(files[i], space, " ")
+		files[i] = huntEscape.ReplaceAllStringFunc(strings.ReplaceAll(files[i], space, " "), func(e string) string {
+			c, _ := strconv.ParseUint(e[1:], 16, 8)
+			return string([]byte{byte(c)})
+		})
 	}
 	return files
 }

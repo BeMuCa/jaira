@@ -136,7 +136,7 @@ func TestMoveSettlesTheDoorway(t *testing.T) {
 	}
 	tk := mk(t, s, map[string]string{ticket.FieldStatus: "signoff"})
 	res, err := Move(s, env, tk.ID, Request{
-		To: "done", Actor: "berk", Force: true, Folder: "bc-20260906",
+		To: "done", Actor: "berk", Force: true, ByPerson: true, Folder: "bc-20260906",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -155,7 +155,7 @@ func TestMoveIntoDoneFilesNothingByItself(t *testing.T) {
 	s, env := fixture(t)
 	tk := mk(t, s, map[string]string{ticket.FieldStatus: "signoff"})
 	res, err := Move(s, env, tk.ID, Request{
-		To: "done", Actor: "berk", Force: true, Folder: "bc-20260906",
+		To: "done", Actor: "berk", Force: true, ByPerson: true, Folder: "bc-20260906",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -344,6 +344,11 @@ func fullBoard(t *testing.T) (*ticket.Store, gate.Env) {
 		if err := os.WriteFile(filepath.Join(lane.ProjectLanesDir(s.Root), filepath.Base(f)), b, 0o644); err != nil {
 			t.Fatal(err)
 		}
+	}
+	// In board order: a lane left after signoff would put it in every move's way.
+	if err := lane.SaveOrder(s.Root, []string{"backlog", "brainstorm", "todo", "pre-process", "in-progress",
+		"critique", "optimize", "testing", "human", "review", "signoff", "done", "blocked"}); err != nil {
+		t.Fatal(err)
 	}
 	if env.Lanes, err = lane.Load(s.Root); err != nil {
 		t.Fatal(err)
@@ -538,7 +543,7 @@ func TestMoveIntoDoneWritesTheCommitsItsGateFound(t *testing.T) {
 	derived := []string{"aaaa0001", "aaaa0002"}
 	env.DeriveCommits = func(*ticket.Ticket) []string { return derived }
 
-	if _, err := Move(s, env, tk.ID, Request{To: "done", Actor: "berk", Force: true}); err != nil {
+	if _, err := Move(s, env, tk.ID, Request{To: "done", Actor: "berk", Force: true, ByPerson: true}); err != nil {
 		t.Fatal(err)
 	}
 	after, err := s.Load(tk.ID)
@@ -562,7 +567,7 @@ func TestMoveIntoDoneWritesTheCommitsItsGateFound(t *testing.T) {
 			t.Fatalf("gate refused commits it could derive: %s", v.Message)
 		}
 	}
-	if _, err := Move(s, env, bare.ID, Request{To: "done", Actor: "berk", Force: true}); err != nil {
+	if _, err := Move(s, env, bare.ID, Request{To: "done", Actor: "berk", Force: true, ByPerson: true}); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := s.Load(bare.ID); strings.Join(got.Commits, ",") != strings.Join(derived, ",") {

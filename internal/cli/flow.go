@@ -241,7 +241,7 @@ one the real move would have returned.`,
 					Landed: landed,
 					To:     to, Question: question, Reason: reason,
 					Actor: identity(), ActorAliases: identityAliases(),
-					ByPerson:  atATerminal(),
+					ByPerson: atATerminal() || byPerson(), ForAgent: !byPerson(),
 					ByMandate: byMandate(), OwnNames: coreidentity.Own(g.dir),
 				}
 				return reportDryRun(cmd, env, t, to, gate.CheckAdvance(env, t, req), force)
@@ -266,7 +266,7 @@ one the real move would have returned.`,
 				Reload: func() (gate.Env, error) {
 					return envFor(s, t)
 				},
-				ByPerson:  atATerminal(),
+				ByPerson: atATerminal() || byPerson(), ForAgent: !byPerson(),
 				ByMandate: byMandate, OwnNames: coreidentity.Own(g.dir),
 				ForPerson: func(t *ticket.Ticket) {
 					if err := journalAccepted(s, t); err != nil {
@@ -434,7 +434,7 @@ func contains(xs []string, v string) bool {
 // exactly as it branches on the move itself — the only difference is the line
 // saying nothing was written.
 func reportDryRun(cmd *cobra.Command, env gate.Env, t *ticket.Ticket, to string, vs gate.Violations, force bool) error {
-	if len(vs) > 0 && !force {
+	if vs.Holds(force, byPerson()) {
 		return &codedError{
 			code:       refusalCode(vs),
 			reason:     "gate_refused",

@@ -43,6 +43,16 @@ func callAs(t *testing.T, name string) {
 	t.Cleanup(func() { atATerminal = was })
 }
 
+// pressed makes the commands of this test the person's own, as the cockpit's are:
+// only theirs takes a ticket out of or past a person's checkpoint.
+func pressed(t *testing.T) {
+	t.Helper()
+	for _, k := range []string{"CLAUDECODE", "CLAUDE_SESSION_ID", "JAIRA_SESSION_ID"} {
+		t.Setenv(k, "")
+	}
+	t.Setenv(pressedEnv, "1")
+}
+
 func TestOnlyThePersonTurnsTheMandateOn(t *testing.T) {
 	for name, who := range callers {
 		t.Run(name, func(t *testing.T) {
@@ -266,8 +276,15 @@ func TestOnlyTheMandateMarksATicket(t *testing.T) {
 				t.Errorf("set by hand: %v", err)
 			}
 			callAs(t, name)
-			mustCLI(t, dir, "move", h, "--to", "done", "--force")
-			if got := jsonCLI(t, dir, "show", h); got["status"] != "done" || got["accepted_while_away"] != nil {
+			// An agent's --force opens nothing: the ticket stays where it was.
+			want := "signoff"
+			if callers[name].isPerson {
+				want = "done"
+			}
+			if _, err := runCLI(t, dir, "move", h, "--to", "done", "--force"); (err == nil) != callers[name].isPerson {
+				t.Errorf("forced: %v", err)
+			}
+			if got := jsonCLI(t, dir, "show", h); got["status"] != want || got["accepted_while_away"] != nil {
 				t.Errorf("status %v, accepted %v", got["status"], got["accepted_while_away"])
 			}
 			if out, err := runCLI(t, dir, "back"); err != nil || strings.Contains(out, "Accepted for you") {
@@ -492,6 +509,31 @@ func TestNoAgentTakesATicketOffSomebodyUnderTheMandate(t *testing.T) {
 	leaves(t, grace, false, false, true)
 	send("set", h, "assignee=ada")
 	send("take", h)
+
+	// Archiving and deleting take a ticket off the board just as well.
+	for _, args := range [][]string{{"archive"}, {"delete", "--force"}} {
+		for _, c := range []struct {
+			who                string
+			isMandate, refused bool
+		}{{"an agent", true, true}, {"an agent", false, false}, {"a terminal", true, false}} {
+			callAs(t, "a terminal")
+			title := args[0] + " by " + c.who + fmt.Sprint(c.isMandate)
+			send("create", title)
+			other := handleFromList(t, grace, title)
+			send("set", other, "assignee=ada")
+			leaves(t, grace, c.isMandate, true, true)
+			callAs(t, c.who)
+			_, err := runAndSend(t, grace, append([]string{args[0], other}, args[1:]...)...)
+			if refused := exitCode(err) == ExitValidation; refused != c.refused || !c.refused && err != nil {
+				t.Errorf("%s by %s, mandate %v: %v", args[0], c.who, c.isMandate, err)
+			}
+			if c.refused {
+				if got := jsonCLI(t, grace, "show", other)["assignee"]; got != "ada" {
+					t.Errorf("refused, and %s is %v's", other, got)
+				}
+			}
+		}
+	}
 
 	// Rejecting another's ticket: the person always, an agent only without the mandate.
 	for _, c := range []struct {
