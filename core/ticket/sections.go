@@ -49,7 +49,9 @@ const held = sectionSet(1<<SectionDoD | 1<<SectionPlan)
 // rollout") is a heading or text, as its form says; where it is glued to its
 // signs or quoted, a plan name in it opens nothing below Options or After done.
 // A name of Definition of Done or After done counts there with more words too:
-// the move into the last lane and the logbook wait for those.
+// the move into the last lane and the logbook wait for those. A quoted line
+// below After done opens only Definition of Done, and the boxes below it stay in
+// After done as well, so both wait.
 //
 // An indented line among the notes is text of a note (see AppendNote), whatever
 // it says, and opens nothing.
@@ -135,8 +137,9 @@ func scanSections(lines []string) []sectionLine {
 			isHeading = ok && named&gates != 0
 		case quoted:
 			// Except below Options, for the reason given at the level-one case,
-			// and below After done, where the last lane would miss the boxes.
-			isHeading = level >= 2 && in&(1<<SectionOptions|1<<SectionAfterDone) != 0 && opens
+			// and a Definition of Done below After done, which the last lane
+			// would miss.
+			isHeading = level >= 2 && opens && (in.has(SectionOptions) || in.has(SectionAfterDone) && named.has(SectionDoD))
 		case level == 1 && in != 0 && stack[len(stack)-1].level > 1:
 			// Below a "## " section level one is a comment in a block nobody closed
 			// far more often than a heading. Below Options one that names a checklist
@@ -168,7 +171,13 @@ func scanSections(lines []string) []sectionLine {
 			out[i].sub = stays
 			if !stays {
 				// The first heading, saying more than a section name, is a title: it holds no subheadings.
-				stack = append(stack, open{level, named, level == 1 && !own && first})
+				opened := named
+				if quoted {
+					// Nothing leaves After done on a quoted line: the logbook
+					// still waits for the boxes below it.
+					opened |= in & (1 << SectionAfterDone)
+				}
+				stack = append(stack, open{level, opened, level == 1 && !own && first})
 			}
 			first = false
 		}

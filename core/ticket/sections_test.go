@@ -97,6 +97,9 @@ var sectionBodies = map[string]struct {
 	"proof below a remark":                           {"## Definition of Done\n- [ ] a\n  proof: x\n- [ ] b\nremark\nproof: no\n- [ ] c\n\nproof: no\n", [4]string{"a(x) b c"}},
 	"second proof":                                   {"## Definition of Done\n- [ ] a\n  proof: x\n  proof: y\n", [4]string{"a(x)"}},
 	"fenced level-one plan comment":                  {"## Definition of Done\n```sh\n# plan\n```\n- [ ] a\n", [4]string{"a"}},
+	"quoted plan in an after-done item":              {"## After done\n- [ ] upload\n  ## Plan\n- [ ] tag\n", [4]string{"", "", "", "upload tag"}},
+	"quoted plan in a comment below after done":      {"## After done\n- [ ] upload\n<!--\n## Plan:\n-->\n- [ ] tag\n", [4]string{"", "", "", "upload tag"}},
+	"quoted done in an after-done item":              {"## After done\n- [ ] upload\n  ## Definition of Done\n- [ ] tag\n", [4]string{"tag", "", "", "upload tag"}},
 	"#Plan below options opens the plan":             {"## Options\n- [x] o\n#Plan\n- [ ] p\n", [4]string{"", "p", "o"}},
 	"#plan below options opens the plan":             {"## Options\n- [x] o\n#plan\n- [ ] p\n", [4]string{"", "p", "o"}},
 	"##Plan: below options opens the plan":           {"## Options\n- [x] o\n##Plan:\n- [ ] p\n", [4]string{"", "p", "o"}},
@@ -108,10 +111,10 @@ var sectionBodies = map[string]struct {
 	"quoted fence below options":                     {"## Options\n- [x] o\n```\n## Plan the rollout\n```\n- [x] q\n", [4]string{"", "", "o q"}},
 	"quoted comment below options":                   {"## Options\n- [x] o\n<!--\n## steps to skip\n-->\n- [x] q\n", [4]string{"", "", "o q"}},
 	"quoted item text below options":                 {"## Options\n- [x] o\n  ## why: see the plan\n- [x] q\n", [4]string{"", "", "o q"}},
-	"quoted ##Definition of Done below after done":   {"## After done\n- [ ] x\n```\n##Definition of Done\n- [ ] a\n```\n", [4]string{"a", "", "", "x"}},
-	"quoted ##/tDefinition of Done below after done": {"## After done\n- [ ] x\n```\n##\tDefinition of Done\n- [ ] a\n```\n", [4]string{"a", "", "", "x"}},
-	"quoted ##Definition of Done: below after done":  {"## After done\n- [ ] x\n```\n##Definition of Done:\n- [ ] a\n```\n", [4]string{"a", "", "", "x"}},
-	"quoted ##Plan below after done":                 {"## After done\n- [ ] x\n```\n##Plan\n- [ ] a\n```\n", [4]string{"", "a", "", "x"}},
+	"quoted ##Definition of Done below after done":   {"## After done\n- [ ] x\n```\n##Definition of Done\n- [ ] a\n```\n", [4]string{"a", "", "", "x a"}},
+	"quoted ##/tDefinition of Done below after done": {"## After done\n- [ ] x\n```\n##\tDefinition of Done\n- [ ] a\n```\n", [4]string{"a", "", "", "x a"}},
+	"quoted ##Definition of Done: below after done":  {"## After done\n- [ ] x\n```\n##Definition of Done:\n- [ ] a\n```\n", [4]string{"a", "", "", "x a"}},
+	"quoted ##Plan below after done":                 {"## After done\n- [ ] x\n```\n##Plan\n- [ ] a\n```\n", [4]string{"", "", "", "x a"}},
 }
 
 func parseAll(body string) [4][]DoDItem {
@@ -216,6 +219,16 @@ func TestCheckboxReadersAndWritersAgree(t *testing.T) {
 				t.Errorf("%s: add to %s: got %q, want %q", name, sec, got, want)
 			}
 		}
+	}
+}
+
+// An indented heading that keeps the section belongs to the item, so the next
+// item goes below all of it.
+func TestAddItemKeepsAnItemWithAQuotedHeadingWhole(t *testing.T) {
+	item := "- [ ] upload\n  ## Definition of Done\n  section"
+	got, err := AddItem("## After done\n"+item+"\n", SectionAfterDone, "tag")
+	if err != nil || !strings.Contains(got, item+"\n- [ ] tag") {
+		t.Errorf("%v\n%s", err, got)
 	}
 }
 
