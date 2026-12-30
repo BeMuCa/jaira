@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:27Z
-updated-at: 2026-12-30T07:53:26Z
+updated-at: 2026-12-30T07:53:34Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -25,7 +25,7 @@ outcome-what: "m on a notification opens the ticket it names, in every section a
 outcome-why: "Only the ticket an entry is about could be opened, and on a question from a chat enter is taken by the answer."
 outcome-resolves: "internal/tui/notetickets.go, wired into keyComms and openChatRef. Checked: nothing is written but the seen mark as before; a ticket that cannot be read shows its error; input: no name, twice the same, whole ID, branch, more tickets than lines; text of others only leads to tickets that exist here."
 executed-by: opus-5-6 medium
-review-summary: "In the Notification tab, m now collects every ticket an entry is about or names (its own ID, title, text, branch, and the question and options of a chat) and keeps only tickets that exist here. One opens straight away, several show the 'open which?' list the chat already had, which now scrolls in a low window. esc returns to the same entry. Enter and the chat's m use the same opening step: board and ref-only tickets open, a ticket in the logbook days the board shows opens read-only, an older, archived or rejected one stays in Comms and the footer says where it is and which command reads it. A stale file left beside a filed ticket is no longer opened. Seen on the demo board in a real terminal: comment with two tickets, chat question with three, esc back both times, enter still answers the question."
+review-summary: "none"
 review-gaps: |-
   note: edge: fix-now: internal/tui/notetickets.go:92 - the footer takes the place from the index of the last reload although LoadAnywhere just returned the file: archive a ticket elsewhere while Comms is open, and m and enter say "not on this board, nor filed away here" until the next reload (reproduced); fix: when err == nil take the place from t.Rejected and link.PlaceOf(path), the index only when nothing was found, plus a test that archives after the index is built
   note: elsewhere: internal/tui/model.go:2034 - a key in the ticket detail that opens another ticket uses store.Load: a blocker in the logbook gives "not found", or its left-behind file opens; there before this change, new ticket
