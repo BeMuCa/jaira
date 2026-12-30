@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:03:57Z
-updated-at: 2026-12-30T08:02:26Z
+updated-at: 2026-12-30T08:02:29Z
 updated-by: Berk
 claimed-by: C1QSWR-worker
 claimed-at: 2026-12-30T07:57:31Z
@@ -34,7 +34,8 @@ claimed-at: 2026-12-30T07:57:31Z
   proof: core/inbox/expiry_test.go TestWhatIsOpenDoesNotExpire; a settled question leaves by itself as before (core/inbox/derive.go)
 - [x] Beide Fristen stehen in den Settings (S), in Tagen, 0 heisst nie; ungueltige Werte werden erklaert; Test
   proof: internal/tui/noteexpiry_test.go TestSettingsHaveHowLongNotificationsStay
-- [ ] Ein verschwundener Eintrag kommt nicht als neu zurueck, auch nicht nach jaira fetch; Test
+- [x] Ein verschwundener Eintrag kommt nicht als neu zurueck, auch nicht nach jaira fetch; Test
+  proof: core/inbox/expiry_test.go TestAnExpiredEntryDoesNotComeBack; internal/cli/web_messages_test.go TestWhatIsOverIsGoneEverywhere
 - [ ] Board, jaira inbox und jaira web zeigen dasselbe; Test
 - [ ] Tickets und Nachrichten selbst werden nie geloescht; Test
 - [ ] Release-Notiz in core/release/notes/<HANDLE>.md
