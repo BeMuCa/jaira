@@ -1,7 +1,7 @@
 ---
 id: 01MAVJY9KFK1KY9S9TA3ZX93X2
 title: "Ein Postfach legt jede Person selbst an: jaira init fragt danach, der Chat-Tab bietet es an"
-status: testing
+status: in-progress
 ready: true
 creator: Berk
 assignee: Berk
@@ -32,10 +32,10 @@ review-summary: "none"
 review-gaps: "the second list of who can be chatted with (Chat tab and jaira web) is one function now, inbox.CircleOf; the reading of the recent authors in both went with its last caller, 'jaira people' still uses it. Left: identity.LinkEntry beside cli linkName, since one runs inside the leased write of the key and refuses a taken name, the other pushes on its own and is silent"
 test-verdict: "pass on 25501991c: all changed packages whole, by hand two writers, a refused push, offline"
 hunt-verdict: "fail: bughunt done at 06fc6ece2, 1 change, no blocker (the first message under a new name does not warn)"
-round: 5
+round: 6
 back-from: testing
 back-by: lane
-back-count: 2
+back-count: 3
 ---
 
 # Ein Postfach legt jede Person selbst an: jaira init fragt danach, der Chat-Tab bietet es an
@@ -123,3 +123,4 @@ back-count: 2
 - **2026-12-30 01:57 · Berk** — bughunt: change: core/inbox/trust.go:440 - class: code that has a freshly fetched people list and still asks who the user is by the old names (b.Me / b.me()) while the mailbox now goes by the new ones (meOn); also core/inbox/trust.go:373 (isMe) and core/inbox/box.go:282 (slugs), read only; example: no jaira name set here, the fetched list has the person under another name by their email only, with a key of their other computer. The first 'jaira msg' now succeeds and says nothing, though the other computer cannot read it; the second one gives the warning 'the people list has you as ...' (roster.unheld and apart stay empty because b.me() is not on the list). The notice in 'jaira inbox' is one fetch late too, as it was before the correction. Before the correction the first msg was refused with 'you have no mailbox', so sending without the warning is new. Not marked a blocker: the message reaches its recipient, only the warning is missing, once. ran: scratch test with two computers and a recipient, on this code and with name.go of 25501991c
 - **2026-12-30 01:57 · Berk** — hunt report: 1 finding, a change and no blocker, as a note here | read as a diff: core/identity/name.go and internal/cli/mailbox_test.go, with NamesOn, its one caller, and what uses meOn in core/inbox and core/people; mailbox, name, people and msg tests of internal/cli pass | not checked: the board and jaira web by hand, the tests of the other packages, the full suite; the two further places in the finding were read, not triggered
 - **2026-12-30 01:57 · Berk** — bughunt: done at 06fc6ece2 - fix check, 1 findings (1 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: README.md core/identity/identity.go core/identity/name.go core/inbox/box.go core/inbox/box_test.go core/inbox/chat.go core/inbox/control.go core/inbox/derive.go core/inbox/inbox.go core/inbox/inbox_test.go core/inbox/look.go core/inbox/mailbox.go core/inbox/mailbox_test.go core/inbox/trust.go core/inbox/trustmodel_test.go core/people/people.go core/people/people_test.go core/refsync/mail_test.go core/refsync/refsync.go core/release/notes/ZX93X2.md core/remote/remote_test.go core/web/messages.go core/web/ui/dist/assets/index-CzB2FZvu.js core/web/ui/dist/index.html core/web/ui/src/entities/message/model/types.ts core/web/ui/src/pages/messages/ui/MessagesPage.svelte docs/COMMANDS.md docs/adr/0080-sync-messages-are-encrypted-and-signed.md internal/cli/answering.go internal/cli/board.go internal/cli/fetch.go internal/cli/home.go internal/cli/inbox.go internal/cli/mailbox.go internal/cli/mailbox_test.go internal/cli/msg.go internal/cli/msg_test.go internal/cli/name.go internal/cli/name_test.go internal/cli/people.go internal/cli/root.go internal/cli/tickets.go internal/cli/web.go internal/cli/web_messages.go internal/cli/web_messages_test.go internal/cli/web_source.go internal/cli/workers_remote.go internal/cli/workers_remote_test.go internal/tui/inbox.go internal/tui/inbox_test.go internal/tui/inboxanswer.go internal/tui/inboxanswer_test.go internal/tui/mailbox_test.go internal/tui/model.go internal/tui/movedetail_test.go internal/tui/refs.go internal/tui/view.go
+- **2026-12-30 01:59 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
