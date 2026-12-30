@@ -1,7 +1,7 @@
 ---
 id: 01MB2MR1D8QZE3WXSP352E5HTK
 title: Auf der Personenliste kann niemand den Schluessel einer anderen Person mitnehmen oder entfernen
-status: in-progress
+status: critique
 ready: true
 creator: Berk
 assignee: Berk
@@ -72,3 +72,4 @@ outcome-resolves: "One rule in core/people (Person.Has, List.leave) and Box.hold
 - **2026-12-30 05:30 · Berk** — Entscheidung (Worker, vom Betreuer zu bestaetigen): 'people alias' uebernimmt die Zeile eines anderen Rechners nicht mehr, auch wenn es derselbe Mensch ist. Die Liste kann beides nicht unterscheiden, und ein neuer Klon verschluesselt sofort an jeden Schluessel, der auf der Zeile steht. Preis: der andere Rechner fuehrt einmal 'jaira whoami --set <Name>' und '--join' aus. Verworfen: --set auf einer geteilten Zeile aufzuteilen statt umzubenennen; das haette zwei Rechner eines Menschen still getrennt.
 - **2026-12-30 05:30 · Berk** — worked: pre-process on opus-5-6 medium (by jaira move)
 - **2026-12-30 05:49 · Berk** — Vor dem Wechsel liest writeName noch die Nachrichten der geteilten Zeile (takeSharedMail): danach holt dieser Rechner den Posteingang jener Zeile nicht mehr. Was man selbst von der geteilten Zeile verschickt hat und noch niemand geholt hat, gilt danach als nicht bewiesen; der Schluessel muesste dafuer auf der fremden Zeile bleiben, und genau das soll er nicht. whoami sagt es.
+- **2026-12-30 05:49 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
