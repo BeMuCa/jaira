@@ -1,7 +1,7 @@
 ---
 id: 01MB271MGA79W6CQPVSHGZ9QM1
 title: "Nach dem Filtern steht die Auswahl nie auf einer eingeklappten Lane, solange eine offene Treffer hat"
-status: review
+status: signoff
 ready: true
 creator: Berk
 goal: "Wer das Board filtert und enter drueckt, steht auf einer Lane mit Treffern und kann sofort weiterarbeiten."
@@ -40,6 +40,7 @@ review-verdict-gaps: |-
   note: elsewhere: internal/tui/model.go:2353 (notify) - a failed background fetch while a filter is being typed closes the filter line; the typed filter stays and the cursor sits on the emptied lane (run: lane 9, no card selected). There before this change; new ticket
   note: elsewhere: internal/tui/boardwindow.go:81 (showBoard) - switching boards with a filter set puts the cursor on lane 0, with hits or without (read, not run). There before this change; new ticket
 review-check: "1. cd ~/code/X_General/jaira-GZ9QM1 && PATH=$HOME/.local/go/bin:$PATH go run ./cmd/jaira  2. go with the left arrow to the leftmost lane that holds cards - its frame is highlighted  3. press /, type GZ9QM1, press enter - the cursor is on the card GZ9QM1 in its lane, not on an emptied lane  4. press enter - that ticket opens; esc closes it  5. press /, clear the line with backspace, type zzzzzz, press enter - no card is left and the cursor stays on the same lane  6. press esc - all cards are back and the arrows step from lane to lane as before"
+given-back: 0 before round 1
 ---
 
 # Nach dem Filtern steht die Auswahl nie auf einer eingeklappten Lane, solange eine offene Treffer hat
@@ -82,3 +83,4 @@ review-check: "1. cd ~/code/X_General/jaira-GZ9QM1 && PATH=$HOME/.local/go/bin:$
 - **2026-12-30 05:31 · Berk** — hunt report, replaces the one before: internal/tui/model.go is now read whole (its rest was read after the closing line), no further finding; findings stay 2 (1 change, no blocker, 1 pre-existing) | read whole: model.go, filterlane_test.go, release note, ticks.go; the rest of internal/tui only where it writes the filter or laneIdx | not checked: the full test suite and a real terminal; the boardwindow.go case is read, not run; unconfirmed: keptFile (model.go:1267) writes the flash line without a lock, and I did not establish whether the background fetch or ref reject can reach it off the update loop
 - **2026-12-30 05:32 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-30 05:34 · Berk** — review: done at 4ffbff383
+- **2026-12-30 05:34 · Berk** — worked: review on opus-5-6 medium (by jaira move)
