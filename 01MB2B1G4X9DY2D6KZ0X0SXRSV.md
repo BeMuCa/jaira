@@ -16,7 +16,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:07Z
-updated-at: 2026-12-30T06:57:10Z
+updated-at: 2026-12-30T06:57:12Z
 updated-by: Berk
 claimed-by: 0SXRSV-worker
 claimed-at: 2026-12-30T06:57:10Z
@@ -111,3 +111,4 @@ review-check: "1. cd ~/code/X_General/jaira-GZ9QM1 && PATH=$HOME/.local/go/bin:$
 - **2026-12-30 06:54 · Berk** — review: done at 9b7672942
 - **2026-12-30 06:54 · Berk** — review: fix-now: (1) inbox.go:518 draftTo: a draft that begins with 2000 invisible bytes counts as none; (2) inbox.go:1244 chatLabel: the draft mark overruns a narrow column (34-38 columns, 12 unread) and the messages stay unread; (3) inbox.go:632 chatSent: after a failed send the people list is not reloaded. Fixes stand in review-gaps, each with a test
 - **2026-12-30 06:55 · Berk** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-30 06:57 · Berk** — claim taken back from GFSJHW-3618458, the session of the finished review agent of this ticket
