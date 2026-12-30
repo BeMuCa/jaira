@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:25Z
-updated-at: 2026-12-30T11:07:12Z
+updated-at: 2026-12-30T11:07:16Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -73,3 +73,4 @@ back-count: 1
 - **2026-12-30 11:07 · Berk** — bughunt: change: blocker: internal/cli/pull.go:97 - class: the new --steal check reads the holder from the local state, which after refresh can be this clone's own unsent write and not what the remote holds; example: grace takes the ticket, ada (not fetched) runs 'jaira set <id> goal=x' while the remote is unreachable, then online 'jaira pull --steal <id> --message m': exit 0, 'the message was not written: the ticket was taken from nobody' + 'was behind its ref and is up to date now' (was/now identical), ada's next show and grace both say assignee grace - not taken, message gone. ran: real binary, two clones, bare remote with set-url to a missing path for the set. 'jaira take' has the same hole at handover.go:168-177 (older code)
 - **2026-12-30 11:07 · Berk** — bughunt: change: internal/cli/pull.go:97-102 - class: a ticket rejected on its ref, file still here: --steal now goes on into TakeOver, which refuses; example: grace takes and rejects, ada 'jaira pull --steal <id>' fails with 'ticket: rejected, and off the board (...)' and prints nothing about the file refresh had just brought up, so the hint 'delete this file and pull again' that plain 'pull' prints is lost (without a local file, --steal takes the ticket and takes the rejection off). ran: scratch test in a copy of internal/cli, two clones
 - **2026-12-30 11:07 · Berk** — bughunt: change: internal/cli/pull.go:97 and handover.go:128-132 - class: nothing to take over still reports 'taken from nobody'; examples: (1) unassigned ticket with its file here: 'pull --steal <id> --message m' leaves it unassigned (--steal claims only from another person) and says 'the ticket was taken from nobody'; (2) 'take <id> --message m' or 'pull --steal' on a ticket already yours says the same, though nothing was taken. ran: scratch test (1); read (2)
+- **2026-12-30 11:07 · Berk** — bughunt: pre-existing: core/ticket/frontmatter.go:718-737 - class: a value with a tab and none of the quoted characters is written bare, and reading it drops the tab (list items too); example: 'jaira set <id> goal=<col1 TAB col2>' stores the tab on the ref, 'jaira show' says col1col2. blame: needsQuoting lines older than the ticket (06a0bc87, 5111da0d). ran: real binary; fuzz over SetScalar/SetList/NewDoc, tab was the only loss beyond a value that is only a line break
