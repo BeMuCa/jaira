@@ -21,7 +21,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:01Z
-updated-at: 2026-12-30T11:03:20Z
+updated-at: 2026-12-30T11:15:36Z
 updated-by: Berk
 claimed-by: 7ZB172-worker
 claimed-at: 2026-12-30T11:03:08Z
@@ -31,7 +31,8 @@ claimed-at: 2026-12-30T11:03:08Z
 
 ## Definition of Done
 
-- [ ] Settings (S) hat einen Eintrag fuer wiederkehrende Aufgaben; die Seite nennt je Aufgabe in einem Satz, was sie tut, den Abstand und wann sie zuletzt lief; Test
+- [x] Settings (S) hat einen Eintrag fuer wiederkehrende Aufgaben; die Seite nennt je Aufgabe in einem Satz, was sie tut, den Abstand und wann sie zuletzt lief; Test
+  proof: internal/tui/recurring.go renderRecurring; TestThePageTellsEveryTaskItsIntervalItsLastRunAndWhatStartsIt
 - [ ] Abstaende sind dort aenderbar und gelten ohne Neustart des Boards; ein Untergrenze je Aufgabe schuetzt Rechner und Server und wird erklaert; Test
 - [ ] Aufgaben, die sich nicht aendern lassen, stehen trotzdem da, mit dem Grund
 - [ ] Die Aufgaben des Cockpits stehen mit auf der Seite und lesen dieselbe Einstellung; Test
