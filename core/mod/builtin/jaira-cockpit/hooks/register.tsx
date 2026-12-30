@@ -847,6 +847,40 @@ async function askMe($: EngineInterface, dir: string): Promise<string[] | undefi
   return me
 }
 
+// The marks and explanations of the tickets that wait for the person and are on
+// show: read wherever the rows change, not only with the board. Whichever read
+// started last counts.
+let markLooks = 0
+async function readMarks($: EngineInterface): Promise<void> {
+  if (!board) return
+  const look = ++markLooks
+  const { dir, repo } = board
+  // What an Explain chat wrote back onto the tickets the band shows, Explain
+  // or not: an explanation stays readable after a later round, only asking
+  // for a new one waits for that round's verdict.
+  const waiting = (await read($, boardAtom))?.waiting ?? []
+  const band = bandRows((await read($, talkAtom)).rows, waiting, BAND_TICKETS, { talk: await read($, talkOpenAtom), waiting: await read($, expandedAtom) })
+  // The one in the Acceptance pane too: what is accepted by must not go with its row.
+  const giving = await read($, givingAtom)
+  const ids = new Set([...band.talked, ...band.waiting].map(x => x.id).concat(giving ?? []))
+  const shownIds = waiting.filter(w => ids.has(w.id))
+  const explained: Record<string, { text: string; decided?: string }> = {}
+  // The newest bug hunt of each, as jaira works it out against the checkout
+  // the ticket's code is in: its own worktree, where there is one.
+  const hunts: Record<string, HuntState> = {}
+  const trees = shownIds.length > 0 ? await run($, ['git', 'worktree', 'list', '--porcelain'], dir) : undefined
+  for (const w of shownIds) {
+    const shown = await run($, ['jaira', 'show', w.id, '--json'], dir)
+    const notes = shown?.exitCode === 0 ? explanationNotes(shown.stdout) : undefined
+    if (notes !== undefined) explained[w.id] = notes
+    const hunt = await huntIn($, w.id, trees?.exitCode === 0 ? worktreeFor(trees.stdout, w.id, repo) : repo)
+    if (hunt !== undefined) hunts[w.id] = hunt
+  }
+  if (look !== markLooks) return
+  await update($, explainedAtom, () => explained)
+  await update($, huntsAtom, () => hunts)
+}
+
 async function refreshBoard($: EngineInterface): Promise<void> {
   if (await carries($)) return
   if (board === undefined) {
@@ -883,26 +917,8 @@ async function refreshBoard($: EngineInterface): Promise<void> {
   await update($, boardAtom, () => view)
   await settleNotice($, boards, isWhole)
   await settleMoved($, board.dir, boards.map(b => b.list))
-  // What an Explain chat wrote back onto the tickets the band shows, Explain
-  // or not: an explanation stays readable after a later round, only asking
-  // for a new one waits for that round's verdict.
   await showTalk($)
-  const band = bandRows((await read($, talkAtom)).rows, view.waiting, BAND_TICKETS, { talk: await read($, talkOpenAtom), waiting: await read($, expandedAtom) })
-  const shownIds = [...band.talked.flatMap(x => view.waiting.filter(w => w.id === x.id)), ...band.waiting]
-  const explained: Record<string, { text: string; decided?: string }> = {}
-  // The newest bug hunt of each, as jaira works it out against the checkout
-  // the ticket's code is in: its own worktree, where there is one.
-  const hunts: Record<string, HuntState> = {}
-  const trees = shownIds.length > 0 ? await run($, ['git', 'worktree', 'list', '--porcelain'], board.dir) : undefined
-  for (const w of shownIds) {
-    const shown = await run($, ['jaira', 'show', w.id, '--json'], board.dir)
-    const notes = shown?.exitCode === 0 ? explanationNotes(shown.stdout) : undefined
-    if (notes !== undefined) explained[w.id] = notes
-    const hunt = await huntIn($, w.id, trees?.exitCode === 0 ? worktreeFor(trees.stdout, w.id, board.repo) : board.repo)
-    if (hunt !== undefined) hunts[w.id] = hunt
-  }
-  await update($, explainedAtom, () => explained)
-  await update($, huntsAtom, () => hunts)
+  await readMarks($)
   // A chat has done its part once its note is on the ticket — stamped to the
   // minute, so from the minute it was opened: an Explain chat's explanation,
   // a Discuss chat's decision, which the band then offers to read. A Discuss
@@ -2076,8 +2092,8 @@ async function settingsJson($: EngineInterface): Promise<string | undefined> {
   }
 }
 
-// The documents pasted into the prompt box since the last message went out: a
-// message arrives with them already in its text.
+// The last documents pasted into the prompt box: a message arrives with them
+// already in its text, one called back from the history as well.
 let pasted: string[] = []
 let talkLooks = 0
 
@@ -2105,11 +2121,13 @@ async function showTalk($: EngineInterface): Promise<void> {
 async function talkOf($: EngineInterface, said: { prompt: string[] } | { answer: string[] }): Promise<void> {
   await update($, talkAtom, now => ({ ...now, ...said }))
   await showTalk($)
+  await readMarks($)
 }
 
 async function openTalk($: EngineInterface, open: boolean): Promise<void> {
   await update($, talkOpenAtom, () => open)
   if (open) await showTalk($)
+  await readMarks($)
 }
 
 // The one step of a row, as the person's: from the lane the row showed, and
@@ -4805,7 +4823,6 @@ export const register: Register = (on, options) => {
     personSaid = isPersonsPrompt(e.origin.kind, e.text) ? { text: e.text, saw: threads } : undefined
     if (isWriting(e.origin.kind, e.text)) {
       const prompt = handlesIn(e.text, pasted)
-      pasted = []
       $.clock.after(0, () => void talkOf($, { prompt }).catch(() => undefined))
       await personWrote($).catch(() => undefined)
       const leave = leaveOf(e.text, await $.clock.now())

@@ -1824,6 +1824,35 @@ describe('waiting for you', () => {
     expect(await talkedRows($)).toHaveLength(3)
   })
 
+  for (const by of ['message', 'answer']) test(`a waiting ticket the ${by} brings up has its marks at once`, async ($, on) => {
+    const w = world(on)
+    const five = ['A', 'B', 'C', 'D', 'E'].map(x => ({ ...SIGNOFF, handle: `S1GN0${x}` }))
+    w.tickets = five
+    w.hunts = Object.fromEntries(five.map(x => [x.handle, { at: 'abc1234', state: 'ok' }]))
+    await startSession($)
+    if (by === 'message') await wrote($, w, 'S1GN0E')
+    else {
+      await answer($, 'S1GN0E waits')
+      await w.clock.settle()
+    }
+    expect(await (await $.ui.mount(BAND)).find({ type: 'Text', text: /^S1GN0E .*bughunt ✓/ })).toBeDefined()
+  })
+
+  test('the ticket open in the Acceptance pane keeps its hunt when the talk moves on', async ($, on) => {
+    const w = world(on)
+    const five = ['A', 'B', 'C', 'D', 'E'].map(x => ({ ...SIGNOFF, handle: `S1GN0${x}` }))
+    w.tickets = five
+    w.hunts = Object.fromEntries(five.map(x => [x.handle, { at: 'abc1234', state: 'ok' }]))
+    await startSession($)
+    await wrote($, w, 'S1GN0E')
+    await (await $.ui.mount(BAND)).press({ key: 'acceptance-S1GN0E' })
+    const mounted = await $.ui.mount(ACCEPT('Acceptance of S1GN0E'))
+    const pane = async () => (await mounted.findAll({ type: 'Text' })).map(x => x.text).join('\n')
+    const before = await pane()
+    await wrote($, w, 'S1GN0A S1GN0B S1GN0C')
+    expect(await pane()).toBe(before)
+  })
+
   test('a pasted document, a quote and an agent\'s report put no ticket there', async ($, on) => {
     const w = world(on)
     w.tickets = [WORKING]
@@ -1837,8 +1866,10 @@ describe('waiting for you', () => {
     await wrote($, w, 'jaira: B4CKL6 testing -> signoff', 'peer')
     await wrote($, w, '<task-notification>\n<result>T8QS1Y</result>\n</task-notification>', 'task-notification')
     expect(await talkedRows($)).toEqual([])
-    // The document is forgotten with the message it went out in.
-    await wrote($, w, doc)
+    // Called back from the history it comes without a paste, and is no word of theirs either.
+    await wrote($, w, `${doc}\nnochmal`)
+    expect(await talkedRows($)).toEqual([])
+    await wrote($, w, 'dann B4CKL6')
     expect(await talkedRows($)).toEqual(['B4CKL6'])
   })
 

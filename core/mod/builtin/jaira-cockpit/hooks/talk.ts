@@ -8,9 +8,24 @@ import { isPersons, parse } from './board.ts'
 // to next by a press, and what the gate there still asks for.
 export type Talked = { id: string; board?: string; title: string; goal: string; lane: string; step?: { to: string; missing?: string } }
 
-// Text somebody else wrote and that stands in a message: code and output
-// between fences, quoted lines, and what tags frame, as an agent's report is.
-const QUOTED = [/^ {0,3}(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^ {0,3}\1[`~]*[ \t]*$|$(?![\s\S]))/gm, /<([a-z][\w-]*)(?:\s[^<>]*)?>[\s\S]*?<\/\1>/gi, /^[ \t]*>.*$/gm]
+// What of a text is the writer's own. Somebody else's is code and output between
+// fences, in a list too, quoted lines, and what tags frame, as an agent's report is.
+function ownOf(text: string): string {
+  const own: string[] = []
+  let fence = ''
+  for (const line of text.split('\n')) {
+    const bare = line.trim()
+    if (fence !== '') {
+      if (/^(`+|~+)$/.test(bare) && bare.startsWith(fence)) fence = ''
+      continue
+    }
+    // Backticks later in its line make it code inside a sentence, not a fence.
+    const inside = line.replace(/^(?:\s|[-*+]\s|\d+[.)]\s)+/, '')
+    fence = /^(?:`{3,}(?!.*`)|~{3,})/.exec(inside)?.[0] ?? ''
+    if (fence === '' && !inside.startsWith('>')) own.push(line)
+  }
+  return own.join('\n').replace(/<([a-z][\w-]*)(?:\s[^<>]*)?>[\s\S]*?<\/\1>/gi, '\n')
+}
 
 // A paste of one line is something the person says, an id most of all; a longer
 // one is a document.
@@ -19,12 +34,12 @@ export const isDocument = (pasted: string): boolean => pasted.trim().includes('\
 // The handles a text names, once each, in its order; what was pasted into it
 // left out. Whether there is such a ticket is not asked here.
 export function handlesIn(text: string, pasted: readonly string[] = []): string[] {
-  const line = (x: string) => x.replace(/\r\n?/g, '\n')
-  let own = line(text)
+  // The box may trim a line or turn a tab into spaces.
+  const plain = (x: string) => x.replace(/\r\n?/g, '\n').replace(/[^\S\n]+/g, ' ').replace(/ ?\n ?/g, '\n').trim()
+  let own = plain(text)
   // The longest first: a short one may stand inside it.
-  for (const p of [...pasted].map(line).sort((a, b) => b.length - a.length)) if (p !== '') own = own.split(p).join('\n')
-  for (const q of QUOTED) own = own.replace(q, '\n')
-  return [...new Set([...own.matchAll(/(?<![\p{L}\p{N}])[0-9A-Z]{6}(?![\p{L}\p{N}])/giu)].map(m => m[0].toUpperCase()))]
+  for (const p of pasted.map(plain).sort((a, b) => b.length - a.length)) if (p !== '') own = own.split(p).join('\n')
+  return [...new Set([...ownOf(own).matchAll(/(?<![\p{L}\p{N}])[0-9A-Z]{6}(?![\p{L}\p{N}])/giu)].map(m => m[0].toUpperCase()))]
 }
 
 type Lane = Parameters<typeof isPersons>[0]

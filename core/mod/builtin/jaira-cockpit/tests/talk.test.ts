@@ -12,6 +12,10 @@ describe('handlesIn', () => {
     ['nothing in an empty text', '', []],
     ['not out of a code block', 'look\n```\nMG677R\n```\nat K7P2QX', ['K7P2QX']],
     ['nor out of one that is never closed', 'K7P2QX\n~~~sh\nMG677R\nT8QS1Y', ['K7P2QX']],
+    ['nor out of one in a list, and what follows it counts', '- ```\n  MG677R\n  ```\nfix K7P2QX', ['K7P2QX']],
+    ['nor out of one deeper in', '1. a\n    - b\n        ```sh\n        MG677R\n        ```\nK7P2QX', ['K7P2QX']],
+    ['but code inside a sentence opens none', '```npm test``` fails on MG677R\nfix K7P2QX', ['MG677R', 'K7P2QX']],
+    ['a longer fence is closed by one as long', '````\n```\nMG677R\n```\n````\nK7P2QX', ['K7P2QX']],
     ['nor out of a quote', '> MG677R is done\nand K7P2QX', ['K7P2QX']],
     ['nor out of an agent\'s report', '<task-notification id="1">\nMG677R\n<result>T8QS1Y</result>\n</task-notification>\nK7P2QX', ['K7P2QX']],
   ] as [string, string, string[]][]) test(name, () => expect(handlesIn(text)).toEqual(ids))
@@ -20,6 +24,7 @@ describe('handlesIn', () => {
     const doc = 'Report\r\nMG677R is red\r\nK7P2QX too'
     expect(isDocument(doc)).toBe(true)
     expect(handlesIn(`T8QS1Y:\n${doc.replaceAll('\r\n', '\n')}\nand A3K9QP`, [doc])).toEqual(['T8QS1Y', 'A3K9QP'])
+    expect(handlesIn('see this:\nRow  one\n  MG677R x', ['Row\tone  \n\tMG677R x\n\n'])).toEqual([])
     expect(handlesIn('MG677R a\nMG677R a\nb', ['MG677R a', 'MG677R a\nb'])).toEqual([])
   })
   test('an id pasted alone is the person\'s own word', () => {
