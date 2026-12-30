@@ -1,7 +1,7 @@
 ---
 id: 01MB2B16B0SA36MYD383C1QSWR
 title: "Alte Notifications verschwinden von selbst, die Fristen stehen in den Settings"
-status: testing
+status: in-progress
 ready: true
 creator: Berk
 assignee: Berk
@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:03:57Z
-updated-at: 2026-12-30T08:17:34Z
+updated-at: 2026-12-30T08:17:35Z
 updated-by: Berk
 claimed-by: C1QSWR-worker
 claimed-at: 2026-12-30T07:57:31Z
@@ -30,10 +30,10 @@ review-summary: none
 review-gaps: "ForgetRead went into Keep, one write for all marks"
 test-verdict: "pass: see the next round"
 hunt-verdict: "fail: the expiry of a board state came back in another worktree or outlived it (2 blockers, the same class as before)"
-round: 2
+round: 3
 back-from: testing
 back-by: lane
-back-count: 1
+back-count: 2
 ---
 
 # Alte Notifications verschwinden von selbst, die Fristen stehen in den Settings
@@ -94,3 +94,4 @@ back-count: 1
 - **2026-12-30 08:16 · Berk** — bughunt: change: core/inbox/expiry.go:27 - class: a fault that every fetch finds again expires while it still lasts, and from then on it is silent; the correction exempts mail:unreadable: only. Same pattern: control:failed: (core/refsync/refsync.go:1894, what the other computers wrote cannot be read) and the RefusedCommand entry "unreadable:<from>" (core/remote/remote.go:448; read, its final key not followed); example: control:failed seen 3 days ago or 30 days old goes away, and RecordFetch keeps refreshing Expired with every failing fetch, so it is never said again. Not a blocker: it was listed for its time, and nothing of it is lost; ran: scratch test in core/inbox: a control:failed entry 31 days old expires, the next RecordFetch with the same key adds 0
 - **2026-12-30 08:16 · Berk** — hunt report: 4 findings, all change, 2 of them blockers, as notes on C1QSWR | read whole: core/settings/settings_test.go, core/inbox/expiry.go, inbox.go, look.go, derive.go; read as a diff with callers and callees: core/settings/settings.go, internal/cli/inbox.go, web_messages.go, internal/tui/inbox.go, settings.go and the tests | not checked: the worktree case on a board whose tickets travel on refs (only run with ticket files in both worktrees, no remote); Windows; the package test suites were not run, only scratch tests
 - **2026-12-30 08:16 · Berk** — bughunt: done at 8e96dad7b - fix check, 4 findings (4 change, 2 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/inbox/derive.go core/inbox/expiry.go core/inbox/expiry_test.go core/inbox/inbox.go core/inbox/inbox_test.go core/inbox/look.go core/release/notes/C1QSWR.md core/settings/settings.go core/settings/settings_test.go docs/COMMANDS.md internal/cli/inbox.go internal/cli/web_messages.go internal/cli/web_messages_test.go internal/tui/inbox.go internal/tui/noteexpiry_test.go internal/tui/settings.go internal/tui/view.go
+- **2026-12-30 08:17 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
