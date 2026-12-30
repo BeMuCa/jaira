@@ -16,7 +16,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:07Z
-updated-at: 2026-12-30T06:57:17Z
+updated-at: 2026-12-30T06:57:25Z
 updated-by: Berk
 claimed-by: 0SXRSV-worker
 claimed-at: 2026-12-30T06:57:10Z
@@ -24,7 +24,7 @@ outcome-what: "A message begun and not sent stands dimmed under the conversation
 outcome-why: "The draft was kept but invisible until the second enter, so it looked lost."
 outcome-resolves: "draftTo, keyComms, chatComposer and chatLabel in internal/tui/inbox.go. Checked: a double enter does not send; input: blanks only, control characters cleaned for the screen; nothing is written to disk, permissions unchanged."
 executed-by: opus-5-6 medium
-review-summary: "In the Chat tab a text that was begun and not sent now stands dimmed as 'draft: ...' under the conversation as soon as its person is selected, and that person's row carries the word 'draft'. Enter on such a person goes straight into the line with the cursor at the end, instead of into the conversation first; esc still leads to the conversation. Because two enters used to lead into an empty line, the enter right after the opening one does not send but says 'press enter again to send this'; typing, pasting or taking a suggestion lifts that. Whoever has a draft stays in the people list, sorted like everybody else, also without a mailbox or a message (Kept in core/inbox/look.go). truncate in view.go now cuts a very long text down before it measures it, so a pasted log no longer hangs the board. Full review of the three commits; tried in a real terminal on the demo board."
+review-summary: "none"
 review-gaps: |-
   note: edge: fix-now: internal/tui/inbox.go:518 - draftTo cuts to 2000 bytes before Clean drops what is invisible, so a paste that begins with an escape sequence and 2100 blanks counts as no draft: no mark, one enter opens the conversation, somebody listed only for the draft leaves the list (reproduced). Fix: when the cut start cleans to nothing and the text is longer, clean the whole text; add that case to a test
   note: edge: fix-now: internal/tui/inbox.go:1244 - the draft mark is added even where the column has no room: with 12 unread messages and a draft, at 34 to 38 columns, the lines run 2 to 5 columns past the box and selecting the person leaves all 12 unread, without a draft they are read (reproduced). Fix: leave the word draft out where name, count and mark do not fit the two fifths; add a test at 36 columns
