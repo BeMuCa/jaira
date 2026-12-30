@@ -16,7 +16,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:13Z
-updated-at: 2026-12-30T01:05:30Z
+updated-at: 2026-12-30T01:05:32Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -32,7 +32,8 @@ claimed-at: 2026-12-30T00:56:46Z
   proof: TestCommitsOnAnyBranch (core/gitrepo, 13 Lagen), TestTicketDiffFindsCommitsOnABranchOfAnotherName (internal/tui)
 - [x] Auf einem Sammel-Branch zeigt der Diff nur die Commits dieses Tickets, nicht die der anderen; Test
   proof: TestTicketDiffFindsCommitsOnABranchOfAnotherName: other.go eines anderen Tickets fehlt; TestCommitsOnAnyBranch/named_in_passing
-- [ ] Gibt es keinen Commit, sagt die Meldung verstaendlich beides: der Code liegt noch auf einem anderen Rechner, oder das Ticket hat keinen Code; Test
+- [x] Gibt es keinen Commit, sagt die Meldung verstaendlich beides: der Code liegt noch auf einem anderen Rechner, oder das Ticket hat keinen Code; Test
+  proof: TestTicketDiffSaysWhyThereAreNoRows; nicht vorhandene notierte Commits: TestUnshowableCommitIsDiffUnavailableNotNoChanges
 - [ ] Ein Ticket mit eigenem Branch verhaelt sich wie bisher; Test
 - [ ] Das Oeffnen eines Tickets wird im jaira-Repo nicht spuerbar langsamer; Messung als Notiz
 - [ ] Release-Notiz in core/release/notes/<HANDLE>.md
