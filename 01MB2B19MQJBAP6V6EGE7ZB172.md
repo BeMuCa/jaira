@@ -21,7 +21,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:01Z
-updated-at: 2026-12-30T14:06:16Z
+updated-at: 2026-12-30T14:06:22Z
 updated-by: Berk
 claimed-by: GFSJHW-1878999
 claimed-at: 2026-12-30T13:32:57Z
@@ -158,3 +158,4 @@ stop-after-fix: ""
 - **2026-12-30 14:00 · Berk** — testing: note: edge: an interval that is no whole number of minutes (90s) for the cockpit's pull requests or cleaning up counts as the whole minute below it, never under the floor. testing: note: edge: when cockpit-runs.json cannot be written, or two cockpits write in one second, a time of a last run is lost until the next run. testing: note: edge: on a board without a remote the page says 'Look at the refs in the clone' ran, though git was not asked. All display only, or at most half a minute early; no blocker, so nothing is changed after the last reading.
 - **2026-12-30 14:00 · Berk** — worked: testing on opus-5-6 low (by jaira move)
 - **2026-12-30 14:06 · Berk** — review: ran at 7393457f1 with a TMPDIR of over 80 characters: internal/tui whole, core/settings, core/shipped, internal/wintrap, core/role (shipped version) green. Scratch probe of the page at 60x16, 80x16, 40x24, 80x24, 20x24, every row: as high with the unreadable entry as without. Not run: macOS and Windows themselves, the cockpit suite (unchanged since 753fc9f5f).
+- **2026-12-30 14:06 · Berk** — review: done at 7393457f1
