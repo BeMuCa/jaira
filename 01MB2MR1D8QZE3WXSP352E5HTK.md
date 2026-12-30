@@ -26,7 +26,7 @@ commits:
   - b5df4364a7846a6eea63859ff9a88dc56e1c69a5
   - 82392089771ad8b65d89408584d39966af9e7650
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T06:39:59Z
+updated-at: 2026-12-30T06:40:02Z
 updated-by: Berk
 claimed-by: 2E5HTK-worker
 claimed-at: 2026-12-30T05:26:41Z
@@ -145,3 +145,4 @@ question: ""
 - **2026-12-30 06:39 · Berk** — bughunt: change: core/people/people.go:456-465 (Person.Is) - class: the asker's own key counts as a mark of the shown line, though it says nothing about whose line that is (marks calls OtherKeys(Me{}), so me's key is among them); a line where only that key is left passes as the same one. Example: Bob is shown 'Ada L' with Ada's id and key and his own key; Ada joins another line and takes hers along, Grace joins 'Ada L'; Bob's yes from before still passes and puts his id beside Grace's, with both keys on the line. Not marked a blocker because Grace must first join a line that carries only Bob's key; the result is the same as in the blocker, a yes about Ada joins Grace. ran: scratch test via go test -overlay (joinLine with the question asked before, err nil, joined)
 - **2026-12-30 06:39 · Berk** — bughunt: change: internal/cli/name.go:142 with 523-527 and 548 - class: the refusal says 'nothing was changed' after --set has already written the name of this computer, which holds on every board. Example: computer called Bob, stale clone, 'jaira whoami --set Robin --join' exits with the line-changed error and 'so nothing was changed', but the name of the computer is Robin now. ran: scratch test via go test -overlay
 - **2026-12-30 06:39 · Berk** — hunt report: 3 findings, all change, 1 blocker, notes on 2E5HTK | read as a diff: core/people/people.go and internal/cli/name.go (both also read in full for their callers), core/people/people_test.go, internal/cli/mailbox_test.go; followed into core/people/store.go, internal/cli/whoami.go, core/identity/identity.go, core/web/web.go, ChooseName.svelte | not checked: the full internal/cli suite (another run was going on; only TestAYesIsAbout, TestJoinNever, TestJoinMeans ran, all pass), the page in a real browser, the uncommitted work of another ticket
+- **2026-12-30 06:40 · Berk** — bughunt: done at 823920897 - fix check, 3 findings (3 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/identity/identity.go core/inbox/mailbox.go core/inbox/trust.go core/people/keys_test.go core/people/people.go core/people/people_test.go core/release/notes/2E5HTK.md docs/COMMANDS.md docs/adr/0080-sync-messages-are-encrypted-and-signed.md internal/cli/fetch.go internal/cli/mailbox_test.go internal/cli/name.go internal/cli/people.go internal/cli/people_test.go internal/cli/whoami.go
