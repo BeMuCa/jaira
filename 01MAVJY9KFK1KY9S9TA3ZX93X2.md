@@ -20,7 +20,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:30Z
-updated-at: 2026-12-30T03:20:39Z
+updated-at: 2026-12-30T03:20:43Z
 updated-by: Berk
 claimed-by: GFSJHW-460808
 claimed-at: 2026-12-30T03:20:28Z
@@ -56,6 +56,13 @@ review-verdict-gaps: |-
   note: 'jaira mailbox maybe' and 'jaira mailbox on off' end with exit 1, not 2 as for other bad arguments (internal/cli/mailbox.go:45).
   note: a name with control characters, put on the people list by hand by somebody who may push, is printed raw by 'jaira fetch' and others while a mailbox is pending (internal/cli/msg.go:168), as 'jaira people' does already on master (internal/cli/people.go:499, 502).
   note: the web page shows the state of the mailbox and names the command, it has no button to create one. Not run on Windows or macOS.
+review-check: |-
+  1. cd ~/code/X_General/jaira-ZX93X2 && go build -o ~/jaira-demo/jaira-zx9 ./cmd/jaira && ~/jaira-demo/demo-zx9.sh   It builds this change and a throwaway board, you are ada. 'jaira init' says in two sentences what a mailbox is good for and asks 'Create your mailbox now? [yes/later]'. Type later: it says how to create one later.
+  2. Open a second terminal and run the line ending in grace-writes.sh that the script printed at the top. It says that ada has no mailbox and that nothing was sent.
+  3. Back in the first terminal press enter: the board opens. Press i: the ticket grace assigned to you is listed, without any mailbox.
+  4. Press C: instead of people you read what a mailbox is and that o creates it.
+  5. Press o: after a moment it says 'your mailbox is on', and bob and grace appear, but not mia, who has none.
+  6. Run grace-writes.sh in the second terminal again: now it says Sent. In the first terminal leave with q and start the board again if the message is not there yet: grace has one unread message.
 ---
 
 # Ein Postfach legt jede Person selbst an: jaira init fragt danach, der Chat-Tab bietet es an
