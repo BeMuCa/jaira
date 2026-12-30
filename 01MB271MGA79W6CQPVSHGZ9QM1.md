@@ -16,7 +16,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:17Z
-updated-at: 2026-12-30T05:32:51Z
+updated-at: 2026-12-30T05:32:55Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -29,6 +29,7 @@ executed-by: opus-5-6 medium
 review-summary: none
 review-gaps: none
 test-verdict: "pass: go test ./internal/tui -run 'Filter|Arrows|Fold|Lane|Layer' green, wintrap and shipped-version checks green; DoD 1-5 verified in the tree; real board in tmux: filter Alpha moved the selection off the emptied Todo lane to Backlog, filter Beta then enter opened the only hit. Writes nothing, so no failure path or second writer applies. whole suite: not run (tests: affected)"
+hunt-verdict: "pass: bughunt done at 4ffbff383, 1 change (no blocker: esc or a picker with an unchanged filter also leaves an empty lane; known limit), 1 pre-existing (note for the person)"
 ---
 
 # Nach dem Filtern steht die Auswahl nie auf einer eingeklappten Lane, solange eine offene Treffer hat
