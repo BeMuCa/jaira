@@ -24,7 +24,7 @@ commits:
   - 4ee17805ad0790d0885bb2832ce5d999e7318b2b
   - e8aa38e78d8a22309c1d119ec3d2830803171415
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T06:23:54Z
+updated-at: 2026-12-30T06:23:58Z
 updated-by: Berk
 claimed-by: 2E5HTK-worker
 claimed-at: 2026-12-30T05:26:41Z
@@ -40,6 +40,7 @@ round: 4
 back-from: testing
 back-by: lane
 back-count: 3
+question: "Limit of four readings, one wrongly attributed message from the web page open: correct it once more (recommended), also change core/web, or keep it as a known limit?"
 ---
 
 # Auf der Personenliste kann niemand den Schluessel einer anderen Person mitnehmen oder entfernen
