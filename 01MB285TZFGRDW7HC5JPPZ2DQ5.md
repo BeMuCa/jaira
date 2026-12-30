@@ -21,7 +21,7 @@ related: []
 follows: 01MAVJYVV2K84W0D10DQCN3SY9
 commits: []
 created-at: 2026-12-30T01:14:04Z
-updated-at: 2026-12-30T06:01:41Z
+updated-at: 2026-12-30T06:01:44Z
 updated-by: Berk
 claimed-by: PZ2DQ5-worker
 claimed-at: 2026-12-30T05:59:11Z
@@ -40,7 +40,8 @@ claimed-at: 2026-12-30T05:59:11Z
 - [ ] seen by a person: Notifications auf dem Demo-Board
 - [x] Release-Notiz in core/release/notes/<HANDLE>.md
   proof: core/release/notes/PZ2DQ5.md
-- [ ] Alle Abschnitte und Meldungen sind gleich hell; Grau trennt nicht mehr zwischen 'du bist dran' und 'nur zur Info'; Test
+- [x] Alle Abschnitte und Meldungen sind gleich hell; Grau trennt nicht mehr zwischen 'du bist dran' und 'nur zur Info'; Test
+  proof: internal/tui/inbox_test.go TestTheNotificationListIsInSectionsByKind (no row dimmed but the count of the hidden)
 
 ## Options
 
