@@ -1,7 +1,7 @@
 ---
 id: 01MB2MR1D8QZE3WXSP352E5HTK
 title: Auf der Personenliste kann niemand den Schluessel einer anderen Person mitnehmen oder entfernen
-status: critique
+status: optimize
 ready: true
 creator: Berk
 assignee: Berk
@@ -26,7 +26,7 @@ commits:
   - b5df4364a7846a6eea63859ff9a88dc56e1c69a5
   - 82392089771ad8b65d89408584d39966af9e7650
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T06:36:10Z
+updated-at: 2026-12-30T06:36:11Z
 updated-by: Berk
 claimed-by: 2E5HTK-worker
 claimed-at: 2026-12-30T05:26:41Z
@@ -137,3 +137,4 @@ question: ""
 - **2026-12-30 06:31 · Berk** — decision (teamlead 2026-12-30): hunt: root fix, option 1. While this computer's key stands on a line that is not provably its own, a yes on the jaira web page joins nothing and sends nothing; the page names the terminal command. back-count may be set to 0 once more for this. One reading of this fix, then the closing hunt and the secrets reading. A yes that works on the page (it sends the line it showed, jaira refuses any other) is a follow-up. Decided by the teamlead session, not by Berk.
 - **2026-12-30 06:35 · Berk** — back-count set to 0 once more for the root fix, citing 'decision (teamlead 2026-12-30): hunt: root fix, option 1'. Terminal and agents checked for the same class: they carried the line by its name only. Now every yes carries the line as it was shown (people.Person.Is: same id or key, or neither had any and the same name) and is refused with exit 3 line_changed where the name has another line by now.
 - **2026-12-30 06:36 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
+- **2026-12-30 06:36 · Berk** — worked: critique on opus-5-6 low (by jaira move)
