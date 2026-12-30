@@ -1,7 +1,7 @@
 ---
 id: 01MB2B19MQJBAP6V6EGE7ZB172
 title: "Eine Settings-Seite zeigt alles, was jaira regelmaessig von selbst tut, und wie oft"
-status: testing
+status: review
 ready: true
 creator: Berk
 assignee: Berk
@@ -152,3 +152,4 @@ stop-after-fix: ""
 - **2026-12-30 13:59 · Berk** — hunt report: 3 findings, all change, no blocker, as notes on 7ZB172 | read whole: register.tsx, intervals.ts, core/settings/recurring.go (from the list on), internal/tui/recurring.go, internal/tui/refs.go, core/bgrun; as a diff with callers: internal/cli/fetch.go, internal/tui/model.go, recurring_test.go, shipped.sha256 | NOT read whole although listed: board.test.ts (12490 lines: its head, the interval tests and the pull request tests only); the other files on the closing line were not read again in this round; the whole cockpit suite was stopped after about 5 minutes without a result, so it is not confirmed green here; core/refsync and internal/cli tests not run (they hang on this machine)
 - **2026-12-30 13:59 · Berk** — bughunt: done at 7393457f1 - fix check, 3 findings (3 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: README.md core/bgrun/bgrun.go core/mod/builtin/jaira-cockpit/hooks/intervals.ts core/mod/builtin/jaira-cockpit/hooks/mail.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/tests/intervals.test.ts core/refsync/prpoll.go core/release/notes/7ZB172.md core/selfupdate/cache.go core/settings/recurring.go core/settings/recurring_test.go core/settings/settings.go core/settings/settings_test.go core/shipped/shipped.sha256 docs/COMMANDS.md internal/cli/fetch.go internal/cli/fetchcost_test.go internal/cli/refs.go internal/cli/web.go internal/cli/workers_remote.go internal/tui/idle_test.go internal/tui/model.go internal/tui/recurring.go internal/tui/recurring_test.go internal/tui/refs.go internal/tui/refwatch_test.go internal/tui/settings.go internal/tui/updatecheck.go
 - **2026-12-30 14:00 · Berk** — testing: note: edge: an interval that is no whole number of minutes (90s) for the cockpit's pull requests or cleaning up counts as the whole minute below it, never under the floor. testing: note: edge: when cockpit-runs.json cannot be written, or two cockpits write in one second, a time of a last run is lost until the next run. testing: note: edge: on a board without a remote the page says 'Look at the refs in the clone' ran, though git was not asked. All display only, or at most half a minute early; no blocker, so nothing is changed after the last reading.
+- **2026-12-30 14:00 · Berk** — worked: testing on opus-5-6 low (by jaira move)
