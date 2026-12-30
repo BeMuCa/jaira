@@ -1,7 +1,7 @@
 ---
 id: 01MB271XS4AGKQQSA0TXE48MAA
 title: "Aus einer Notification zu jedem Ticket springen, das darin vorkommt"
-status: critique
+status: optimize
 ready: true
 creator: Berk
 goal: "Wer in den Notifications eine Ticket-ID liest, kommt mit einer Taste zu diesem Ticket und mit esc zurueck."
@@ -62,3 +62,4 @@ review-summary: none
 - **2026-12-30 07:05 · Berk** — decision (worker 2026-12-30): a name counts without @, in either case and inside a branch (feat/a3k9qp), but only if such a ticket exists here. The entry's own ticket comes first. A ticket in the logbook opens to be read while the board shows it (logbook days); an older one, an archived or a rejected one is named in the footer with 'jaira show <id>', because the board's edit keys would act on a detail opened from there.
 - **2026-12-30 07:05 · Berk** — decision (worker 2026-12-30): enter on such a notification now does the same instead of a 'not found' window, and stays in Comms.
 - **2026-12-30 07:06 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-30 07:06 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
