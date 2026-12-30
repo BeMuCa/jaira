@@ -28,7 +28,7 @@ commits:
   - afaf86764fcc8797427507ee9cd5ea8119bd0ea5
   - 661811ddf6ceb846b0b99a9ae842dc551fe98b14
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T07:51:54Z
+updated-at: 2026-12-30T07:51:58Z
 updated-by: Berk
 claimed-by: 2E5HTK-worker
 claimed-at: 2026-12-30T07:32:34Z
@@ -54,7 +54,7 @@ round: 8
 back-from: testing
 back-by: lane
 back-count: 1
-question: ""
+question: "Two lines complete the decided rule for 'off' and for linking. Make them and let the fresh review read them instead of another hunt (recommended), one more hunt reading, or keep both as limits?"
 ---
 
 # Auf der Personenliste kann niemand den Schluessel einer anderen Person mitnehmen oder entfernen
