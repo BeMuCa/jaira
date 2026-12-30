@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:22Z
-updated-at: 2026-12-30T06:37:40Z
+updated-at: 2026-12-30T06:37:43Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -53,4 +53,4 @@ claimed-at: 2026-12-30T06:31:29Z
 - [x] Release-Notiz, Pruefsummen, Kopie der Rolle in .claude
 
 ## Progress
-
+- **2026-12-30 06:37 · Berk** — Der eigene Block dieses Repositorys in AGENTS.md und CLAUDE.md ist nicht mitgeaendert: kein Test vergleicht ihn, und das installierte 0.8.10 schriebe ihn zurueck. Er kommt mit dem naechsten 'jaira update'. Das Board, die Seite und 'jaira epic|milestone' warnen nicht: verlangt sind create und set.
