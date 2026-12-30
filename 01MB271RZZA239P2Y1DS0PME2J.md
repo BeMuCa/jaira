@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:22Z
-updated-at: 2026-12-30T06:37:36Z
+updated-at: 2026-12-30T06:37:40Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -35,7 +35,8 @@ claimed-at: 2026-12-30T06:31:29Z
   proof: TestAGoalThatPointsAwayIsWarnedAbout
 - [x] Release-Notiz in core/release/notes/<HANDLE>.md
   proof: core/release/notes/0PME2J.md
-- [ ] Annahmeregel: lieber keine Warnung als eine falsche. Eine Aehnlichkeit mit einem Ticket ('dasselbe wie Ticket 8') zaehlt ueberall im Ziel, ein blosses 'wie Ticket 8' nur am Anfang, ein Handle nur, wenn es das Ticket gibt
+- [x] Annahmeregel: lieber keine Warnung als eine falsche. Eine Aehnlichkeit mit einem Ticket ('dasselbe wie Ticket 8') zaehlt ueberall im Ziel, ein blosses 'wie Ticket 8' nur am Anfang, ein Handle nur, wenn es das Ticket gibt
+  proof: TestAGoalThatPointsAwayIsWarnedAbout
 
 ## Options
 
