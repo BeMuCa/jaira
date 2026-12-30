@@ -21,7 +21,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:01Z
-updated-at: 2026-12-30T12:34:30Z
+updated-at: 2026-12-30T12:38:42Z
 updated-by: Berk
 claimed-by: 7ZB172-worker
 claimed-at: 2026-12-30T12:32:21Z
@@ -104,3 +104,4 @@ back-count: 2
 - **2026-12-30 12:34 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
 - **2026-12-30 12:34 · Berk** — worked: critique on opus-5-6 low (by jaira move)
 - **2026-12-30 12:34 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
+- **2026-12-30 12:38 · Berk** — bughunt: change: internal/tui/recurring.go:181 - edge, no blocker - class: the page of recurring tasks grows past a small terminal when the new EveryProblem line stands above the list, since it takes 2-3 lines from the chosen row, which keepInView (newtickets.go:130) never cuts; example: {"every":"often"} at 60x16, rows fetch, other-computers and cockpit-messages (3 of 24) come out higher than 16 lines, after a refused save 11 rows do; at 40x24 row fetch; without the problem line none does, and 80x16 and 80x24 are fine. The new test looks at the first row at 60x20 only; ran: scratch test counting the lines of settingsScreen.render for every row, with and without the bad entry
