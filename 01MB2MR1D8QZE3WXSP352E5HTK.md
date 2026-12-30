@@ -1,0 +1,45 @@
+---
+id: 01MB2MR1D8QZE3WXSP352E5HTK
+title: Auf der Personenliste kann niemand den Schluessel einer anderen Person mitnehmen oder entfernen
+status: backlog
+ready: true
+creator: Berk
+assignee: Berk
+goal: "Nur die Person selbst aendert, welche Schluessel zu ihr gehoeren, damit niemand sonst ihre verschluesselten Nachrichten lesen oder ihren Empfang stoeren kann."
+context: |-
+  Gefunden am 30.12.2026 in der letzten Fehlersuche zu ZX93X2, mit Probe-Tests nachgestellt; beides gab es schon vor ZX93X2. Betroffen sind nur Leute, die in das Repo pushen duerfen.
+  1. Stehen aus 0.8 die Schluessel zweier Personen auf einer Zeile und eine fuehrt 'jaira whoami --join' aus, wandert auch der fremde Schluessel mit (core/people/people.go).
+  2. 'jaira people distrust' von jemandem mit demselben Git-Namen entfernt den Schluessel der anderen Person (Disown in core/inbox/trust.go).
+  Faellig vor dem naechsten Release und vor EH2M43, weil dort ein Schluessel einen Rechner steuern darf.
+definition-of-done: whoami --join nimmt nur den Schluessel des eigenen Rechners mit; ein fremder bleibt zurueck und wird genannt; Test
+tags:
+  - cli
+blocked-by: []
+related: []
+follows: 01MAVJY9KFK1KY9S9TA3ZX93X2
+commits: []
+created-at: 2026-12-30T04:53:43Z
+updated-at: 2026-12-30T04:53:43Z
+---
+
+# Auf der Personenliste kann niemand den Schluessel einer anderen Person mitnehmen oder entfernen
+
+## Definition of Done
+
+- [ ] whoami --join nimmt nur den Schluessel des eigenen Rechners mit; ein fremder bleibt zurueck und wird genannt; Test
+- [ ] people distrust aendert eine Zeile nur, wenn sie nach derselben Regel wie beim Postfach zum eigenen Rechner gehoert; sonst sagt es, was zu tun ist; Test
+- [ ] Alle Befehle, die Schluessel auf der Liste aendern, sind durchgesehen und stehen mit ihrer Regel als Notiz am Ticket
+- [ ] Zwei Rechner derselben Person behalten beide ihr Postfach; Test
+- [ ] Release-Notiz in core/release/notes/<HANDLE>.md
+
+## Options
+
+- [ ] brainstorm
+- [ ] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+## Progress
+
