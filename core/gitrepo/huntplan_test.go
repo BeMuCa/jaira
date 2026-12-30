@@ -66,7 +66,7 @@ func TestHuntPlan(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			at := time.Date(2026, 12, 28, 8, 0, 0, 0, time.UTC)
 			dir, repo := fixtureRepo(t)
-			tk := &ticket.Ticket{ID: id, StopAfterFix: tc.skipFixes, Body: ticket.NoteHeading + "\n"}
+			tk := &ticket.Ticket{ID: id, Assignee: "James Hunter", StopAfterFix: tc.skipFixes, Body: ticket.NoteHeading + "\n"}
 			fixtureCommit(t, dir, map[string]string{"other.go": "x"}, "start", at)
 			for i, s := range tc.steps {
 				at = at.Add(time.Minute)
@@ -84,7 +84,11 @@ func TestHuntPlan(t *testing.T) {
 							t.Fatal(err)
 						}
 						kind := map[string]string{done: "fix check", closing: "closing hunt"}[n]
-						n = "bughunt: done at " + p.Head[:9] + " - " + kind + ", 0 findings; files:"
+						count := "0 findings"
+						if slices.Contains(s.notes, blocker) {
+							count = "1 findings (1 change, 1 of them blockers, 0 pre-existing)"
+						}
+						n = "bughunt: done at " + p.Head[:9] + " - " + kind + ", " + count + "; files:"
 						for _, f := range p.Files {
 							n += " " + f
 						}
