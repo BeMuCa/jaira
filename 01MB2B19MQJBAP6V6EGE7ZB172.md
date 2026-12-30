@@ -21,7 +21,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:01Z
-updated-at: 2026-12-30T13:22:24Z
+updated-at: 2026-12-30T13:26:31Z
 updated-by: Berk
 claimed-by: 7ZB172-worker
 claimed-at: 2026-12-30T12:32:21Z
@@ -137,3 +137,4 @@ stop-after-fix: "true"
 - **2026-12-30 13:21 · Berk** — review: done at de2ead851
 - **2026-12-30 13:21 · Berk** — review: fix-now: three edges, details in review-gaps. 1. Last run is noted where a timer fires, not where the task runs (internal/tui/refs.go:176, model.go:1377 and :1391, register.tsx:974). 2. The minute timer skips intervals by a few ms (register.tsx:2478 and :972). 3. The web-fetch sentence promises 10 minutes for the other projects also when the interval is longer (core/settings/recurring.go, core/web/hub.go:176).
 - **2026-12-30 13:21 · Berk** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-30 13:26 · Berk** — round 4, lean (stop-after-fix set): the three fix-now edges of the review, 33 lines, no lock and no parser. The schedule of the fetch reads its own mark (fetch-tried), so a board without a remote does not try with every tick.
