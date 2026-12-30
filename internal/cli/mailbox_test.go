@@ -164,19 +164,21 @@ func TestTheMailboxIsUnderTheChosenName(t *testing.T) {
 // the mailbox stands. Without git there is nothing to wait for.
 func TestAKeptYesIsCarriedOut(t *testing.T) {
 	for _, cmd := range []string{"fetch", "mailbox", "inbox"} {
-		ada, _ := sharedBoard(t)
-		on(t, ada)
-		url := strings.TrimSpace(gitOut(t, ada, "remote", "get-url", "origin"))
-		gitRun(t, ada, "remote", "remove", "origin")
-		wantYes := typed(t, ada, "", "mailbox", "on")
-		if !strings.Contains(wantYes, "first fetch that can") {
-			t.Errorf("without a remote: %s", wantYes)
-		}
-		gitRun(t, ada, "remote", "add", "origin", url)
-		typed(t, ada, "", cmd)
-		if n := strings.Count(peopleOn(t, ada), "jaira-key-v1."); n != 1 {
-			t.Errorf("after %s there are %d keys", cmd, n)
-		}
+		t.Run(cmd, func(t *testing.T) {
+			ada, _ := sharedBoard(t)
+			on(t, ada)
+			url := strings.TrimSpace(gitOut(t, ada, "remote", "get-url", "origin"))
+			gitRun(t, ada, "remote", "remove", "origin")
+			wantYes := typed(t, ada, "", "mailbox", "on")
+			if !strings.Contains(wantYes, "first fetch that can") {
+				t.Errorf("without a remote: %s", wantYes)
+			}
+			gitRun(t, ada, "remote", "add", "origin", url)
+			typed(t, ada, "", cmd)
+			if n := strings.Count(peopleOn(t, ada), "jaira-key-v1."); n != 1 {
+				t.Errorf("after %s there are %d keys", cmd, n)
+			}
+		})
 	}
 	atKeyboard(t)
 	plain := t.TempDir()
