@@ -41,7 +41,8 @@ use it, and what ends it.
    key, and one that was talked into something must not get a second computer with it.
 6. **Once, soon, and here.** A message is given to one session, under the lock and in the record of
    ADR 0083. It counts if it was written after the release and at most an hour ago, for a remote of the
-   same path, and the first reading is the only one it may be carried out for.
+   same path. That is asked again when the session reads it, and the first reading is the only one it may be
+   carried out for. What a busy session reads too late stays an ordinary message.
 7. **The text never enters a prompt.** The wake line names the key, `jaira steer show` prints the text
    in a quote with the rules under it. So an `@path` attaches no file and a leading `/` runs no
    command, in any version of Claude Code. And whether the message counts, and on which level, is
@@ -62,7 +63,7 @@ use it, and what ends it.
 - `off` does not stop work that has begun.
 - Two computers that are both the recipient, with the same key released on both, carry a message out twice.
 - The path of a remote is compared without its host, for the sake of ssh aliases: a repository of the
-  same path on another server counts as the same.
+  same path on another server counts as the same, and so does one that differs in capitals alone.
 - Whoever may push can delete such messages, end the release by touching the list, and see that and when
   the two write to each other. They cannot write one.
 - A clock that is more than an hour behind, or behind the time of the release, makes messages ordinary ones.

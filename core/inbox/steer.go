@@ -20,7 +20,7 @@ import (
 // line, nor its own copy who wrote them. docs/adr/0084 has the rules and their reasons.
 
 const (
-	// steerFor is how long after it was typed a message is given out to be carried
+	// steerFor is how long after it was typed a message may be read to be carried
 	// out. Nobody can hold one back and let it out much later.
 	steerFor = time.Hour
 	// steerAhead is how far ahead of this computer's clock the other one's may be.
@@ -48,6 +48,9 @@ type release struct {
 	// Sig is this computer's signature of the above and the project: a file somebody
 	// else wrote, or one from another computer or project, releases nothing.
 	Sig string `json:"sig"`
+	// Past are the messages that were here at the release already and that the other
+	// computer's clock dates after it.
+	Past []string `json:"past,omitempty"`
 	// Seen is the commit of the people list up to which the key never left it.
 	Seen string `json:"seen"`
 }
@@ -75,7 +78,8 @@ type steered struct {
 	now  time.Time
 }
 
-// has says whether the message with this key may be given out now.
+// has says whether the message with this key may be carried out, if nobody read it yet.
+// It is asked when the message is given out and again when it is read.
 func (s *steered) has(key string) bool {
 	if s == nil {
 		return false
@@ -83,7 +87,7 @@ func (s *steered) has(key string) bool {
 	m, ok := s.msgs[key]
 	_, isDone := s.done[key]
 	age := s.now.Sub(m.At)
-	return ok && !isDone && age <= steerFor && age >= -steerAhead
+	return ok && !isDone && !m.At.Before(s.At) && !slices.Contains(s.Past, key) && age <= steerFor && age >= -steerAhead
 }
 
 // steering is the release of this project if it counts, nil if there is none. One that
@@ -125,8 +129,7 @@ func (a *Answering) check(s *steered) (why string, err error) {
 		return "the release was not made on this computer for this project", nil
 	}
 	s.key = key
-	now := a.Box.Repo.Rev(gitref.PeopleRef)
-	lists, isKnown, err := a.Box.Repo.PeopleSince(s.Seen, now)
+	now, lists, isKnown, err := a.Box.Repo.PeopleSince(s.Seen)
 	if err != nil {
 		return "", err
 	}
@@ -167,7 +170,7 @@ func (r *roster) holder(key Key) string {
 
 // open reads what the released key signed for this user off the inbox refs. Left out is
 // an answer, which would have two computers command each other in turn, what was written
-// before the release or for another board, and what the user deleted.
+// for another board, and what the user deleted.
 func (a *Answering) open(s *steered) error {
 	s.msgs = map[string]Mail{}
 	l, err := people.Load(a.Box.Repo)
@@ -204,7 +207,7 @@ func (a *Answering) open(s *steered) error {
 			}
 			m, _, err := me.open(e, p.to, p.from, []Key{s.key}, nil)
 			key := e.key(p.to, p.from)
-			if err != nil || m.Ask == AskAnswer || m.Board == "" || m.Board != board || m.At.Before(s.At) || deleted[key] {
+			if err != nil || m.Ask == AskAnswer || m.Board == "" || !strings.EqualFold(m.Board, board) || deleted[key] {
 				continue
 			}
 			s.msgs[key] = m
@@ -222,7 +225,11 @@ func (a *Answering) Allow(fingerprint string, isDirect bool) (name string, key K
 	if err := a.receive(); err != nil {
 		return "", key, err
 	}
-	seen := a.Box.Repo.Rev(gitref.PeopleRef) // before the list is read: what changes meanwhile is checked later
+	// Before the list is read: what changes meanwhile is checked later.
+	seen := a.Box.Repo.Rev(gitref.PeopleRef)
+	if seen == "" {
+		return "", key, errors.New("git did not say where the people list stands; run it again")
+	}
 	l, err := people.Load(a.Box.Repo)
 	if err != nil {
 		return "", key, err
@@ -253,6 +260,15 @@ func (a *Answering) Allow(fingerprint string, isDirect bool) (name string, key K
 	}
 	return name, key, a.change(func(st *answeringState) error {
 		rel := release{Key: key.Word, Direct: isDirect, At: a.Box.now().UTC(), Seen: seen}
+		here := &steered{release: rel, key: key}
+		if err := a.open(here); err != nil {
+			return err
+		}
+		for k, m := range here.msgs {
+			if !m.At.Before(rel.At) {
+				rel.Past = append(rel.Past, k)
+			}
+		}
 		rel.Sig = b64.EncodeToString(ed25519.Sign(m.sign, rel.payload(a.Project)))
 		st.Release[a.Project] = rel
 		return nil
@@ -367,7 +383,8 @@ type Instruction struct {
 }
 
 // Instruction reads a message that was given to a session, under the release as it is
-// at this moment. The first time is the one it may be carried out.
+// at this moment. The first time is the one it may be carried out, and that time it has
+// to count still, as when it was given out.
 func (a *Answering) Instruction(key string) (Instruction, error) {
 	var out Instruction
 	// A session that was busy reads it late: the key may have gone off the list since.
@@ -387,7 +404,7 @@ func (a *Answering) Instruction(key string) (Instruction, error) {
 func given(st *answeringState, s *steered, key string) (Instruction, error) {
 	m, isThere := s.msgs[key]
 	t := st.Taken[key]
-	if _, isDone := s.done[key]; !isThere || !t.IsSteer || isDone && !t.IsRead {
+	if !isThere || !t.IsSteer || !t.IsRead && !s.has(key) {
 		return Instruction{}, ErrNoInstruction
 	}
 	return Instruction{Key: key, Mail: m, From: s.who(), IsDirect: s.Direct && m.Typed, WasRead: t.IsRead}, nil

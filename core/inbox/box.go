@@ -27,7 +27,7 @@ type Repo interface {
 	HasRefs() bool
 	Board() string
 	Rev(rev string) string
-	PeopleSince(since, now string) (files [][]byte, isKnown bool, err error)
+	PeopleSince(since string) (now string, files [][]byte, isKnown bool, err error)
 }
 
 // Box is one person's messages in one clone. The command line, the board and a

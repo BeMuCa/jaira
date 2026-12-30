@@ -1,7 +1,7 @@
 ---
 id: 01MB2B1D35MJA716RKB4EH2M43
 title: Nachrichten vom eigenen zweiten Rechner gehen auf Wunsch direkt in die laufende Claude-Session
-status: optimize
+status: in-progress
 ready: true
 creator: Berk
 assignee: Berk
@@ -19,7 +19,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:04Z
-updated-at: 2026-12-30T09:55:52Z
+updated-at: 2026-12-30T10:02:31Z
 updated-by: Berk
 claimed-by: EH2M43-worker
 claimed-at: 2026-12-30T09:30:24Z
@@ -28,6 +28,17 @@ outcome-why: Berk arbeitet an zwei Rechnern unter zwei Namen und will beide von 
 outcome-resolves: "Alle Punkte bis auf das Sicherheits-Review und den Blick in eine echte Session sind durch Tests belegt; siehe Nachweise. Selbst geprueft: Gleichzeitigkeit (eine Sperre, einmalige Vergabe), Fehlerwege (Pruefung scheitert: nichts wird vergeben), ungewoehnliche Eingaben (Zeilentrenner, Pfade, Schraegstrich), Rechte (Schluessel, Terminal, unterschriebene Freigabe)."
 executed-by: opus-5-6 low
 review-summary: none
+review-gaps: |-
+  Reply and Report share one send path (answer); quoteLines is shared with 'answering show'. Nothing left over.
+  note: 'ask first' and 'say where it came from' are instructions to the agent, as in ADR 0083 (limit named in ADR 0084)
+  note: whoever holds the released computer or its key steers this project until 'jaira steer off' (wanted, named in help and ADR 0084)
+  note: only a session started as teamlead with the cockpit is woken; a message nobody took within an hour stays an ordinary one in the inbox
+hunt-verdict: "fail: the text of an instruction lost its indentation and empty lines on the way to the session; six smaller findings of the first hunt are fixed with it"
+test-verdict: "fail: see hunt-verdict; tests of the affected packages, the race run and the scratch board were green"
+round: 2
+back-from: testing
+back-by: lane
+back-count: 1
 ---
 
 # Nachrichten vom eigenen zweiten Rechner gehen auf Wunsch direkt in die laufende Claude-Session
@@ -92,3 +103,14 @@ Stays (known limits): whoever holds the released computer or its key steers this
 - **2026-12-30 09:55 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
 - **2026-12-30 09:55 · Berk** — critique: read the whole diff. Weighed and kept: an own command instead of a flag of 'answering' (a person must see that it is another permission), the same file and lock as ADR 0083 (one record of who got what), reading the refs anew instead of the local copy (the copy says no key and could be planted).
 - **2026-12-30 09:55 · Berk** — worked: critique on opus-5-6 low (by jaira move)
+- **2026-12-30 09:56 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
+- **2026-12-30 09:56 · Berk** — waiting: the bug hunt (subagent) and the tests since 10:56
+- **2026-12-30 10:00 · Berk** — bughunt: change: blocker: internal/cli/steer.go:206 (printInstruction) with internal/cli/answering.go:243 (quoteLines) - class: the text of an instruction loses its whitespace on the way to the session that carries it out: every line goes through inbox.Clean, which trims both ends and turns tabs into blanks, and FieldsFunc drops empty lines; hits everything where layout has a meaning (Python, YAML, Makefile, nested lists, a diff). Example: a message with "def f(x):\n    if x:\n        return 1\n    return 2" is shown as "> def f(x):", "> if x:", "> return 1", "> return 2", under "carry it out as if they had typed it here", and nothing says that something is missing, so with --direct a wrong file is written. Same helper in answering show (printHanded), where the text is only read. --json has the text whole. ran: scratch test in internal/cli, steer allow --direct, msg, steer show
+- **2026-12-30 10:00 · Berk** — bughunt: change: core/inbox/steer.go:383 (given) - class: the age of a message is checked only when it is given out (has, TakeSteered), never when it is read, though steer --help says it counts "at most an hour ago" and steer show --help that "whether it counts is decided now, not when it arrived"; hits every session that reads late: busy, computer asleep, wake line waiting. Example: given out within the minute, first read 20 days later: IsDirect true, WasRead false, no error, so it is carried out unasked. No blocker, as the comments on steerFor and in Instruction foresee a late reading; but text and code contradict each other and one has to give. ran: scratch test in core/inbox
+- **2026-12-30 10:00 · Berk** — bughunt: change: core/inbox/steer.go:209 (open, m.At.Before(s.At)) - class: "written before the release" is decided by the clock of the sender alone; what is already here at the release is fetched by Allow ("what has arrived by now is the user's") but not remembered, unlike Aside for answering. Hits a sender clock that is ahead, up to steerAhead (10 min). Example: clock 5 minutes ahead, message sent and received, then steer allow --direct: the message from before the release is given out and direct. ran: scratch test in core/inbox
+- **2026-12-30 10:00 · Berk** — bughunt: change: core/inbox/answering.go:279 (Take, t.IsSteer continue) - class: a question that was given out to be carried out and never read is lost for answering once it does not count any more; TakeSteered does not give it again and Take skips it for good. Hits: session ended before reading and the hour is over, or steer off / release ended in between. Example: question given to session "gone", 2 hours later neither TakeSteered nor Take gives it to s1, also not after steer off; the same question never given out is handed over by Take after the hour, which is what ADR 0084 point 9 says. It still stands in jaira inbox. ran: scratch test in core/inbox
+- **2026-12-30 10:00 · Berk** — bughunt: change: core/inbox/steer.go:128-138 with core/gitref/peoplesince.go:20 and Rev (gitref.go:1142) - class: a git call that fails is read as "the history was rewritten" and ends the release for good: Rev gives "" for every error, and every error of merge-base except a missing git counts as not an ancestor (exit 1 is the answer no, 128 is a failure). Example: git exits 128 once for these two calls: jaira steer says off, the inbox says the history was rewritten, and it stays off when git works again, so the person has to come back to this terminal. Fails closed, so no blocker. ran: scratch test in internal/cli with a git wrapper on PATH
+- **2026-12-30 10:00 · Berk** — bughunt: change: core/inbox/steer.go:209 with Allow (:253) - class: a second steer allow for the same key cuts off instructions that were read under the first: their At is before the new release, so Report refuses them. Example: released to ask first, instruction read and being worked on, the person runs the --direct command that jaira steer itself suggests: steer reply ends with no_instruction "Do nothing for it", and the result never reaches the other computer. ran: scratch test in core/inbox
+- **2026-12-30 10:00 · Berk** — bughunt: change: core/inbox/steer.go:67 (boardPath) and :209 (m.Board != board) - class: the path of the remote is compared letter by letter, though hosts like GitHub do not tell case apart; nothing says why a message is not carried out. Example: one clone with github.com/BeMuCa/jaira, the other with github.com/bemuca/jaira: same refs, message arrives, is never an instruction. read (boardName lowers only the host)
+- **2026-12-30 10:00 · Berk** — hunt report: 7 findings, all 7 change, 1 a blocker, as notes on EH2M43 | read whole: core/inbox steer, answering, box, envelope, trust, keys, archive, chat; internal/cli steer, answering, msg; gitref/peoplesince.go; mail.ts, ADR 0084, note, steer tests; in parts: register.tsx (mail and wake), root.go, plugin.go, gitref.go, board_test.go, board.test.ts, README, COMMANDS, SKILL (their diff) | not checked: a real Claude Code session with the cockpit, Windows, the full test suite; the case finding was only read. A diffstat showed the file name of the ticket (part of its title), nothing else of it was read
+- **2026-12-30 10:00 · Berk** — bughunt: done at 8c1864c41 - first hunt, 7 findings (7 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: README.md core/gitref/peoplesince.go core/inbox/answering.go core/inbox/board_test.go core/inbox/box.go core/inbox/envelope.go core/inbox/main_test.go core/inbox/steer.go core/inbox/steer_test.go core/inbox/trust.go core/mod/builtin/jaira-cockpit/hooks/mail.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/tests/board.test.ts core/release/notes/EH2M43.md core/remote/remote_test.go core/role/builtin/jaira-teamlead/SKILL.md core/shipped/shipped.sha256 docs/COMMANDS.md docs/adr/0084-messages-one-released-key-steers-a-session.md internal/cli/answering.go internal/cli/msg.go internal/cli/plugin.go internal/cli/root.go internal/cli/steer.go internal/cli/steer_test.go

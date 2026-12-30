@@ -277,6 +277,9 @@ func (a *Answering) Take(session string, isFresh bool) ([]string, error) {
 		for _, e := range box.Entries {
 			t, had := st.Taken[e.Key]
 			if t.IsSteer {
+				if !t.IsRead && !toSteer.has(e.Key) {
+					delete(st.Taken, e.Key) // nobody will carry it out: a message like any other
+				}
 				continue
 			}
 			if had && !t.IsRead && a.isLost(t.Session, session, isFresh) {

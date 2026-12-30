@@ -81,7 +81,7 @@ func (c *clone) ReadPeople() ([]byte, string, error) { return c.read(gitref.Peop
 func (c *clone) WritePeople(b []byte, lease string) (string, error) {
 	return c.write(gitref.PeopleRef, b, lease)
 }
-func (c *clone) PeopleSince(string, string) ([][]byte, bool, error) { return nil, true, nil }
+func (c *clone) PeopleSince(string) (string, [][]byte, bool, error) { return "", nil, true, nil }
 func (c *clone) ReadControl(to, from string) ([]byte, string, error) {
 	return c.read(gitref.ControlRefName(to, from))
 }

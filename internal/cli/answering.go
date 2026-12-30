@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"regexp"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -240,9 +241,18 @@ func printHanded(w io.Writer, m inbox.Stored) error {
 	return err
 }
 
+// lineEnd is every way a text can begin a new line, and shownWord what stands between
+// the blanks of one.
+var (
+	lineEnd   = regexp.MustCompile("\r\n|[\n\r\v\f\u0085\u2028\u2029]")
+	shownWord = regexp.MustCompile(`[^ \t]+`)
+)
+
+// quoteLines writes text as quoted lines, made safe to print as inbox.Clean does it, with
+// the blanks, tabs and empty lines it has: in a piece of code they mean something.
 func quoteLines(b *strings.Builder, text string) {
-	for _, l := range strings.FieldsFunc(text, func(r rune) bool { return strings.ContainsRune("\n\r\v\f\u0085\u2028\u2029", r) }) {
-		fmt.Fprintln(b, "> "+inbox.Clean(l))
+	for _, l := range lineEnd.Split(text, -1) {
+		fmt.Fprintln(b, "> "+shownWord.ReplaceAllStringFunc(l, inbox.Clean))
 	}
 }
 

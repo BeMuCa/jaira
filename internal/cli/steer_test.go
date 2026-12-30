@@ -151,6 +151,15 @@ func TestAMessageFromTheReleasedComputerIsCarriedOut(t *testing.T) {
 	}
 }
 
+// Layout is part of what is asked for.
+func TestTheTextKeepsItsLayout(t *testing.T) {
+	var b strings.Builder
+	quoteLines(&b, "a:\r\n\n\tif x:\n    - b  c \n\x1b[31m  red\x1b[0m\t|\u202ex")
+	if want := "> a:\n> \n> \tif x:\n>     - b  c \n>   red\t|x\n"; b.String() != want {
+		t.Errorf("%q, want %q", b.String(), want)
+	}
+}
+
 // What an agent sends signs with the same key, and is put to the person all the same.
 func TestWhatNoPersonTypedIsPutToThePersonFirst(t *testing.T) {
 	ada, grace := writers(t)

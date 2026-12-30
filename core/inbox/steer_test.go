@@ -224,6 +224,7 @@ func TestWhatIsNoInstruction(t *testing.T) {
 		want   bool
 	}{
 		"as it should be":          {want: true},
+		"another spelling":         {want: true, change: func(_ *board, m *Mail) { m.Board = "BOARD" }},
 		"a question":               {want: true, change: func(_ *board, m *Mail) { m.Ask = AskQuestion }},
 		"clock five minutes ahead": {want: true, change: func(b *board, m *Mail) { m.At = b.now.Add(5 * time.Minute) }},
 		"an answer":                {change: func(_ *board, m *Mail) { m.Ask = AskAnswer }},
@@ -489,6 +490,94 @@ func TestWhichKeysCanBeReleased(t *testing.T) {
 	}
 	if _, _, err := grace.Disown(fingerprintOf(t, ada)); !errors.Is(err, ErrNoSuchKey) || releases(t, grace) != 0 {
 		t.Errorf("distrust: %v with %d releases, want it over", err, releases(t, grace))
+	}
+}
+
+// Given out in time and read too late, or not at all: nothing is carried out, and a
+// question is one for the teamlead again.
+func TestAnInstructionNobodyReadInTimeIsAMessageAgain(t *testing.T) {
+	for name, end := range map[string]func(b *board, a *Answering) error{
+		"an hour later":  func(b *board, _ *Answering) error { b.now = b.now.Add(61 * time.Minute); return nil },
+		"turned off":     func(_ *board, a *Answering) error { return a.Forbid() },
+		"released again": func(b *board, a *Answering) error { return nil },
+	} {
+		t.Run(name, func(t *testing.T) {
+			b, ada, grace := memPair(t)
+			a := steerDesk(t, b, ada, grace, true)
+			if err := a.Turn(true); err != nil {
+				t.Fatal(err)
+			}
+			m := order("Baue X?")
+			m.Ask = AskQuestion
+			key := put(t, ada, "ada", m)
+			if got := steers(t, b, a, "s1"); len(got) != 1 {
+				t.Fatalf("handed %v", got)
+			}
+			if err := end(b, a); err != nil {
+				t.Fatal(err)
+			}
+			if name == "released again" {
+				steerDesk(t, b, ada, grace, true)
+			}
+			if in, err := a.Instruction(key); err == nil {
+				t.Errorf("still an instruction: %+v", in)
+			}
+			if got, err := a.Take("s1", false); err != nil || !slices.Equal(got, []string{key}) {
+				t.Errorf("answering was handed %v, %v, want %s", got, err, key)
+			}
+			if got := steers(t, b, a, "s1"); len(got) != 0 {
+				t.Errorf("handed %v once more", got)
+			}
+		})
+	}
+}
+
+// What came before the release stays the user's also when the other clock is ahead, and
+// what is being worked on goes on over a second release of the same key.
+func TestTheReleaseDividesBeforeFromAfter(t *testing.T) {
+	b, ada, grace := memPair(t)
+	early := order("too early")
+	early.At = b.now.Add(5 * time.Minute)
+	put(t, ada, "ada", early)
+	a := steerDesk(t, b, ada, grace, false)
+	if got := steers(t, b, a, "s1"); len(got) != 0 {
+		t.Fatalf("handed %v, which was here before the release", got)
+	}
+	key := put(t, ada, "ada", order("Baue X"))
+	if got := steers(t, b, a, "s1"); !slices.Equal(got, []string{key}) {
+		t.Fatalf("handed %v, want %s", got, key)
+	}
+	if _, err := a.Instruction(key); err != nil {
+		t.Fatal(err)
+	}
+	steerDesk(t, b, ada, grace, true)
+	if in, err := a.Instruction(key); err != nil || !in.WasRead {
+		t.Errorf("%+v, %v", in, err)
+	}
+	if _, err := a.Report(key, "fertig"); err != nil {
+		t.Errorf("the result of what was read before: %v", err)
+	}
+}
+
+// brokenRepo is a repository whose git fails at the history of the people list.
+type brokenRepo struct{ Repo }
+
+func (brokenRepo) PeopleSince(string) (string, [][]byte, bool, error) {
+	return "", nil, false, errors.New("git: out of memory")
+}
+
+func TestAGitThatFailsEndsNoRelease(t *testing.T) {
+	b, ada, grace := memPair(t)
+	a := steerDesk(t, b, ada, grace, true)
+	key := put(t, ada, "ada", order("Baue X"))
+	sound := grace.Repo
+	grace.Repo = brokenRepo{sound}
+	if got, err := a.TakeSteered("s1", false); err == nil || len(got) != 0 {
+		t.Errorf("handed %v, %v unchecked", got, err)
+	}
+	grace.Repo = sound
+	if got := steers(t, b, a, "s1"); !slices.Equal(got, []string{key}) {
+		t.Errorf("handed %v once git works again, want %s", got, key)
 	}
 }
 

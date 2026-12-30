@@ -249,7 +249,8 @@ func (r *memRepo) WritePeople(content []byte, lease string) (string, error) {
 	return r.write(gitref.PeopleRef, content, lease)
 }
 
-func (r *memRepo) PeopleSince(since, now string) ([][]byte, bool, error) {
+func (r *memRepo) PeopleSince(since string) (string, [][]byte, bool, error) {
+	now := r.refs[gitref.PeopleRef].commit
 	r.hub.mu.Lock()
 	defer r.hub.mu.Unlock()
 	at := func(commit string) int {
@@ -257,13 +258,13 @@ func (r *memRepo) PeopleSince(since, now string) ([][]byte, bool, error) {
 	}
 	from, to := at(since), at(now)
 	if from < 0 || to < from {
-		return nil, false, nil
+		return now, nil, false, nil
 	}
 	var out [][]byte
 	for _, p := range r.hub.people[from+1 : to+1] {
 		out = append(out, p.content)
 	}
-	return out, true, nil
+	return now, out, true, nil
 }
 
 func (r *memRepo) ReadInbox(to, from string) ([]byte, string, error) {
