@@ -1,7 +1,7 @@
 ---
 id: 01MB2B16B0SA36MYD383C1QSWR
 title: "Alte Notifications verschwinden von selbst, die Fristen stehen in den Settings"
-status: critique
+status: optimize
 ready: true
 creator: Berk
 assignee: Berk
@@ -69,3 +69,4 @@ review-summary: none
 - **2026-12-30 08:02 · Berk** — decision (worker 2026-12-30): what stays until settled is a question, a reject request, an acceptance, a step owed after done, a question from a chat, a key not confirmed and the reader's own line on the people list; the teamlead proposed questions and acceptances, the others are open in the same way. 'Pull request ready' and 'milestone done' follow the times.
 - **2026-12-30 08:02 · Berk** — decision (worker 2026-12-30): an expired entry is not marked as acknowledged, because acknowledging takes the message it may be about off the remote after 7 days. Chat messages never expire here.
 - **2026-12-30 08:02 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-30 08:02 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
