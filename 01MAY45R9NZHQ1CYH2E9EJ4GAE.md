@@ -34,7 +34,7 @@ related:
   - 01M9DDKYDRX4GEBNNARDVB4JGA
 commits: []
 created-at: 2026-12-28T10:47:09Z
-updated-at: 2026-12-30T18:47:06Z
+updated-at: 2026-12-30T18:59:32Z
 claimed-by: NVV6MG-708462
 claimed-at: 2026-12-28T10:48:16Z
 updated-by: Sascha
@@ -154,3 +154,4 @@ Edges: concurrency = flock and one run; failure half way = set aside; unusual in
 - **2026-12-28 15:18 · alex** — Zusaetzlicher Vergleich, wenn der Aufbau steht: derselbe Auftrag mit einem Worker bis zum Ende und mit Uebergabe an einen neuen bei etwa 150 bis 200 Tausend Tokens (Grund und Zahlen: Notiz an 195QXK). Kein Probelauf ohne Wort von Alex.
 - **2026-12-30 13:17 · Sascha** — The person, 2026-12-30: once all other tickets are done and they are not back, go on working on the benchmarks.
 - **2026-12-30 18:47 · Sascha** — The person, 2026-12-30: do not run the benchmark (limit is needed). They think about the metrics for a fair comparison first.
+- **2026-12-30 18:59 · Sascha** — Idea (the person, 2026-12-30: keep as an idea in the benchmark): measure on real work, no extra runs - jaira counts per accepted ticket tokens, send-backs, questions to the person, bugs after release.
