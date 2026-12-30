@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:20Z
-updated-at: 2026-12-30T09:36:58Z
+updated-at: 2026-12-30T09:37:02Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -33,7 +33,8 @@ claimed-at: 2026-12-30T09:26:11Z
   proof: internal/cli/questionkind_test.go TestTheKindOfAQuestionIsAFlag, TestSetWritesAQuestionWithItsKind
 - [x] Karte, Ticket-Ansicht und Notifications nennen die Art: 'wartet auf deine Antwort', 'wartet auf deine Erledigung', 'zur Kenntnis'; Test
   proof: internal/tui/settle_test.go TestTheBoardSaysWhatIsAskedOfYou; core/inbox/derive_test.go TestATaskAndAnInformationAreNoQuestions
-- [ ] Eine Frage wird beantwortet, eine Aufgabe als erledigt gemeldet (mit optionalem Text), eine Information mit einer Taste bestaetigt; danach laeuft das Ticket weiter; Test
+- [x] Eine Frage wird beantwortet, eine Aufgabe als erledigt gemeldet (mit optionalem Text), eine Information mit einer Taste bestaetigt; danach laeuft das Ticket weiter; Test
+  proof: internal/tui/settle_test.go TestAnAnswerSendsTheTicketOn; core/move/asked_test.go
 - [ ] Die Rollen- und Lane-Texte sagen dem Agenten, wann er welche Art nimmt
 - [ ] Bestehende Tickets und eine aeltere jaira-Version lesen das Ticket weiter ohne Fehler; Test
 - [ ] Release-Notiz in core/release/notes/<HANDLE>.md
