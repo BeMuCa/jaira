@@ -302,9 +302,8 @@ not count. This computer's own key is refused with exit 3.`,
 				return emit(w, map[string]any{"person": name, "fingerprint": args[1], "confirmed": len(done.Against) == 0, "own": own, "signed": done.Signed, "against": done.Against})
 			}
 			if len(done.Against) > 0 {
-				var against, off []string
+				var against []string
 				for _, n := range done.Against {
-					off = append(off, inbox.UnaliasCommand(args[0], n))
 					against = append(against, inbox.Written(n))
 				}
 				fmt.Fprintf(w, "Key %s does not count for %s yet: their line on the people list also has the name %s, for which this key is not confirmed. "+
@@ -312,7 +311,8 @@ not count. This computer's own key is refused with exit 3.`,
 					args[1], inbox.Clean(args[0]), strings.Join(against, ", "), inbox.Clean(args[0]))
 				if own {
 					// --own does not add a key to a name with somebody else's, held or not.
-					fmt.Fprintf(w, "To make this key count, take the name off your line: %s, and run this again.\n", strings.Join(off, "; "))
+					// The names are anybody's who may push: none goes into a command to paste.
+					fmt.Fprintln(w, "To make this key count, take that name off your line with 'jaira people unalias <your name> <that name>', and run this again.")
 				}
 				return nil
 			}
@@ -382,8 +382,8 @@ that is not among yours is refused with exit 5, this computer's with exit 3.`,
 			}
 			fmt.Fprintf(w, "Key %s is no computer of yours any more, here. Run the same on your other computers and clones.\n", args[0])
 			for _, name := range left {
-				fmt.Fprintf(w, "It still stands on the line of %s. If that line is yours, %s, and run this again; if not, it is theirs: confirm it there again with %s\n",
-					inbox.Written(name), tellName(), inbox.TrustCommand(name, args[0]))
+				fmt.Fprintf(w, "It still stands on the line of %s. If that line is yours, %s, and run this again. If not, confirm it there again only once they told you another way that it is theirs: "+
+					"'jaira people trust <their name> <fingerprint>'.\n", inbox.Written(name), tellName())
 			}
 			if len(signed) > 0 {
 				fmt.Fprintf(w, "It has signed these keys, which may count only because of it: %s. Check each on its computer; for one that is not yours, run: jaira people distrust <fingerprint>\n", strings.Join(signed, ", "))

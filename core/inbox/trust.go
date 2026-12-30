@@ -461,7 +461,7 @@ func (b *Box) unheldText(p *people.Person) string {
 	case hidden(lower(p.Name)):
 		return text + "The name has characters that may not show: if the line is yours, give it another one."
 	}
-	return text + fmt.Sprintf("If that is your name, run here: jaira whoami --set %[1]s for every board of this computer, or jaira whoami --here %[1]s for this board only. "+
+	return text + fmt.Sprintf("If that is your name, run here: jaira whoami --set %s (for this board only: --here instead of --set). "+
 		"If it is not, run nothing: somebody put your name on their line, ask them.", quote(p.Name))
 }
 

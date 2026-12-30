@@ -539,11 +539,6 @@ func TrustOwnCommand(name, fingerprint string) string {
 	return "jaira people trust --own -- " + quote(name) + " " + oneWord(fingerprint)
 }
 
-// UnaliasCommand takes a name off a person's line, ready to paste.
-func UnaliasCommand(person, name string) string {
-	return "jaira people unalias -- " + quote(person) + " " + quote(name)
-}
-
 // oneWord is a fingerprint as typed, which may have spaces, as one argument.
 func oneWord(fingerprint string) string { return strings.Join(strings.Fields(fingerprint), "-") }
 

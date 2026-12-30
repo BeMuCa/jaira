@@ -101,9 +101,6 @@ func TestACommandToPasteTakesOneWordPerArgument(t *testing.T) {
 	if got, want := TrustCommand("Ada L", " ab12 cd34 "), "jaira people trust -- 'Ada L' ab12-cd34"; got != want {
 		t.Errorf("%q, want %q", got, want)
 	}
-	if got, want := UnaliasCommand("Ada L", "o'n"), `jaira people unalias -- 'Ada L' 'o'\''n'`; got != want {
-		t.Errorf("%q, want %q", got, want)
-	}
 }
 
 // The way the answer to 'trust --own' gives for a name with another's key: once the

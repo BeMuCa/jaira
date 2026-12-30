@@ -435,7 +435,7 @@ func TestALineUnderANameNotHeldIsSaid(t *testing.T) {
 	if len(es) != 1 || !strings.Contains(es[0].Text, "jaira whoami --set 'ada'") {
 		t.Fatalf("notices %+v, want one with the command", es)
 	}
-	if !strings.Contains(es[0].Text, "jaira whoami --here 'ada'") {
+	if !strings.Contains(es[0].Text, "--here instead of --set") {
 		t.Errorf("notice %q does not say how to hold the name on this board alone", es[0].Text)
 	}
 	if _, others, err := one.MyKeys(); err != nil || len(others) != 0 {
