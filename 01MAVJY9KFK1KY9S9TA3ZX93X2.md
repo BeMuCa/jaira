@@ -20,7 +20,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:30Z
-updated-at: 2026-12-30T05:21:01Z
+updated-at: 2026-12-30T05:21:10Z
 updated-by: Berk
 claimed-by: GFSJHW-1874852
 claimed-at: 2026-12-30T05:20:43Z
@@ -208,3 +208,4 @@ review-check: |-
 - **2026-12-30 04:52 · Berk** — bughunt: done at fcfc4fd82 - fix check, 3 findings (1 change, 0 of them blockers, 2 pre-existing); concurrency, error paths, input, permissions checked; files: core/identity/identity.go core/inbox/box.go core/inbox/keys.go core/inbox/mailbox.go core/people/people.go docs/COMMANDS.md internal/cli/mailbox.go internal/cli/mailbox_test.go internal/tui/inbox.go
 - **2026-12-30 04:53 · Berk** — decision (teamlead 2026-12-30): hunt: fix (1) here: a joined line is off when either line was off. (2) and (3) are older than this ticket and go into a follow-up that is due before the next release and before EH2M43. This closes the hunt for good: the changed condition is read by the fresh review, no further hunter. Decided by the teamlead session, not by Berk.
 - **2026-12-30 05:20 · Berk** — review: done at e86fb847b
+- **2026-12-30 05:21 · Berk** — review accepts e86fb847b; the move to signoff was refused: the lane needs a bug hunt that covers HEAD, the last one is at fcfc4fd82, and e86fb847b changed core/people/people.go. 1. /jaira-role-bughunt ZX93X2 on that one commit, then the move (recommended, small: one condition). 2. A person passes --force, as the hunt was left out on purpose. The review did not force it and wrote no hunt note.
