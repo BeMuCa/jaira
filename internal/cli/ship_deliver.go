@@ -152,7 +152,7 @@ those accepted before stay accepted.`,
 				case !gate.AwaitsAcceptance(lanes, t.Status):
 					waiting = append(waiting, m.Handle+" ("+m.Lane+")")
 				case t.Question != "":
-					waiting = append(waiting, m.Handle+" (asks a question)")
+					waiting = append(waiting, m.Handle+" (asks a question; once it is answered, 'jaira set "+m.Handle+" question=')")
 				}
 				todo = append(todo, open{t.ID, term.ID})
 				n := named{Handle: m.Handle, Title: m.Title, Lane: m.Lane, Question: t.Question, Notes: openNotes(t)}

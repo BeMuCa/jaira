@@ -1,7 +1,7 @@
 ---
 id: 01MAYY63GQRVDDQJKMTV0MTVN8
 title: "Lieferung: eine Abnahme und ein Pull Request fuer alle ihre Tickets, auch im Cockpit"
-status: in-progress
+status: testing
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -18,7 +18,7 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-12-28T18:21:43Z
-updated-at: 2026-12-30T20:39:10Z
+updated-at: 2026-12-30T20:52:07Z
 updated-by: Sascha
 worker-on: "73ae-5413-18d7-ffe3-8431 2026-12-30T19:00:07Z"
 claimed-by: NVV6MG-1838849
@@ -28,7 +28,7 @@ outcome-why: Accept started one PR per ticket although a shipment leaves togethe
 outcome-resolves: DoD 1-6 ticked with tests; the web page has no Accept all button (its Execute runs through the same cockpit path).
 executed-by: sonnet-5-6 medium
 review-summary: none
-review-gaps: "removed the unused Member type in core/gitrepo/combine.go; left: cockpit ticketBranch (TS) and Go memberBranch resolve a ticket's branch twice in two languages, no shared call today"
+review-gaps: "none: later pass read only the correction of the hunt findings; nothing duplicated or unused"
 test-verdict: "pass: build, wintrap, shipped, gitrepo, role shipped-versions, cli Ship/PRGate tests RC=0; cockpit blocks green; missing base exit 2, unknown ship exit 5, two parallel ship branch: one refused with lock error"
 hunt-verdict: "fail: 8 change findings, 6 blockers (bughunt notes)"
 round: 2
@@ -85,3 +85,10 @@ back-count: 1
 - **2026-12-30 20:38 · Sascha** — hunt report: 8 findings (8 change, 6 blockers), notes on 0MTVN8 | read whole: ship.go, ship_deliver.go and test, combine.go, branchdiff.go, core/ship; cockpit (board.ts, register.tsx, texts, words) and roles read as diff plus the functions it calls, not whole | not checked: cockpit findings are by reading only, no mod tests run; register.tsx and board.ts were not read whole
 - **2026-12-30 20:38 · Sascha** — bughunt: done at 344725a29 - first hunt, 8 findings (8 change, 6 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/gitrepo/branchdiff.go core/gitrepo/combine.go core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/hooks/words.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/tests/words.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/release/notes/0MTVN8.md core/role/builtin/jaira-role-pr/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/shipped/shipped.sha256 docs/COMMANDS.md internal/cli/ship.go internal/cli/ship_deliver.go internal/cli/ship_deliver_test.go
 - **2026-12-30 20:39 · Sascha** — worked: testing on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 20:49 · Sascha** — fixed all 8 bughunt findings: stranger = handles only on the combined branch; newer remote copy wins, diverged refuses; question blocks Accept all and ship accept; jaira-ship worktree is nobody's own; member without commits holds the PR; unread shipment holds; acceptance read before the move; ship accept --json one document. Cockpit green: 975 board (4 chunks) + 471 others.
+- **2026-12-30 20:49 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 20:50 · Sascha** — waiting: bug hunter, fix round (background agent) since 20:50
+- **2026-12-30 20:51 · Sascha** — bughunt: change: blocker: core/gitrepo/combine.go:213-257 - class: memberBranch's commit fallback takes exactly one commit, the newest naming the handle, and the commit Combine itself writes ('chore(<handle>): merge <branch> into jaira-ship-<name>') is such a commit; its only holders are filtered out, so it returns '' instead of going on to older commits (the loop before bfbb32e19 did go on). Same pattern where a combined branch was merged into another member's branch: the handle resolves to that member's branch and the own branch's later state is lost when the chore commit is newer. example: A on feat/<a>, B on fix-second (not named after it): first 'jaira ship branch s1' gives jaira-ship-s1 with both, a second run over a second later gives {branch: feat/<a>, merged: false, without: [B]}, exit 0 - a PR opened from that lacks B; the cockpit refuses with 'no branch holds commits of B' for good. ran: scratch go test on shipRig calling 'ship branch' twice after sleeping 1.1s (second answer as above)
+- **2026-12-30 20:52 · Sascha** — bughunt: change: internal/cli/ship_deliver.go:154 and core/mod/builtin/jaira-cockpit/hooks/register.tsx:1883 - class: Accept all treats any non-empty question field as open, but jaira move never clears the field, so a question asked and answered in an earlier lane still counts; example: a ticket moved to human with --question, then on to signoff without 'jaira set <id> question=': 'jaira move <id> --to done' by a person goes through, 'jaira ship accept <name> --yes' refuses 'asks a question' and only suggests 'ship rm'. Not a blocker (refusal with a workaround); read
+- **2026-12-30 20:52 · Sascha** — hunt report: 2 findings (2 change, 1 blocker, 0 pre-existing), notes on 0MTVN8 | read as a diff since 344725a29: combine.go, ship_deliver.go and its test, cockpit board.ts, register.tsx, texts.ts, board.test.ts, shipped.sha256, with the functions around each hunk | not run: the cockpit vitest tests and the full Go suite
+- **2026-12-30 20:52 · Sascha** — bughunt: done at bfbb32e19 - fix check, 2 findings (2 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/gitrepo/branchdiff.go core/gitrepo/combine.go core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/hooks/words.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/tests/words.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/release/notes/0MTVN8.md core/role/builtin/jaira-role-pr/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/shipped/shipped.sha256 docs/COMMANDS.md internal/cli/ship.go internal/cli/ship_deliver.go internal/cli/ship_deliver_test.go

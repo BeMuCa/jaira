@@ -1880,7 +1880,7 @@ async function acceptShip($: EngineInterface, name: string, share: number): Prom
   const why = sh.tickets.filter(m => !m.done).flatMap(m => {
     const w = mine.find(x => x.id === m.handle)
     if (w === undefined || !w.acceptEnds || w.acceptTo === null) return [`${m.handle} is in ${m.lane}, not waiting for you`]
-    if (w.question !== '') return [`${m.handle} asks a question`]
+    if (w.question !== '') return [`${m.handle} asks a question (answered: 'jaira set ${m.handle} question=')`]
     return w.blockers.length > 0 ? [`${m.handle} has a blocker`] : []
   })
   if (why.length > 0) return say($, t.shipNotReady(name, why), { kind: 'notYet' })

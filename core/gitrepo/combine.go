@@ -1,7 +1,6 @@
 package gitrepo
 
 import (
-	"cmp"
 	"errors"
 	"fmt"
 	"slices"
@@ -210,48 +209,50 @@ func (r *Repo) memberBranch(handle, base string) (string, error) {
 	if len(named) > 0 {
 		return full(named[0]), nil
 	}
-	log, err := r.run("log", "--branches", "--remotes", "--not", base, "--format=%H %s", "--")
+	// Without merges: the merge commits Combine writes name a member and sit
+	// on no branch of its own.
+	log, err := r.run("log", "--branches", "--remotes", "--no-merges", "--not", base, "--format=%H %s", "--")
 	if err != nil {
 		return "", err
 	}
-	var alone, shared string
+	var alone, shared []string
 	for _, line := range strings.Split(log, "\n") {
 		sha, subject, ok := strings.Cut(line, " ")
-		if !ok || strings.HasPrefix(subject, "jaira:") {
+		if !ok {
 			continue
 		}
 		switch named := HandlesInSubjects(subject); {
-		case slices.Equal(named, []string{handle}) && alone == "":
-			alone = sha
-		case slices.Contains(named, handle) && shared == "":
-			shared = sha
+		case slices.Equal(named, []string{handle}):
+			alone = append(alone, sha)
+		case slices.Contains(named, handle):
+			shared = append(shared, sha)
 		}
 	}
-	sha := cmp.Or(alone, shared)
-	if sha == "" {
-		return "", nil
-	}
-	holders, err := r.run("for-each-ref", "--contains", sha, "--format=%(refname)", "refs/heads", "refs/remotes")
-	if err != nil {
-		return "", err
-	}
-	var local, remote []string
-	for _, ref := range strings.Fields(holders) {
+	// The newest commit a branch of a member's holds: one that only a
+	// combined branch holds any more says nothing.
+	for _, sha := range append(alone, shared...) {
+		holders, err := r.run("for-each-ref", "--contains", sha, "--format=%(refname)", "refs/heads", "refs/remotes")
+		if err != nil {
+			return "", err
+		}
+		var local, remote []string
+		for _, ref := range strings.Fields(holders) {
+			switch {
+			case strings.HasSuffix(ref, "/HEAD") || strings.Contains(ref, "/"+CombinedPrefix): //wintrap:ok git refnames
+			case strings.HasPrefix(ref, "refs/heads/"):
+				local = append(local, ref)
+			default:
+				remote = append(remote, ref)
+			}
+		}
 		switch {
-		case strings.HasSuffix(ref, "/HEAD") || strings.Contains(ref, "/"+CombinedPrefix): //wintrap:ok git refnames
-		case strings.HasPrefix(ref, "refs/heads/"):
-			local = append(local, ref)
-		default:
-			remote = append(remote, ref)
+		case len(local) > 1:
+			return "", fmt.Errorf("%s is on several branches, name one after it: %s", handle, strings.Join(local, ", "))
+		case len(local) == 1:
+			return r.newest(local[0])
+		case len(remote) > 0:
+			return remote[0], nil
 		}
-	}
-	switch {
-	case len(local) > 1:
-		return "", fmt.Errorf("%s is on several branches, name one after it: %s", handle, strings.Join(local, ", "))
-	case len(local) == 1:
-		return r.newest(local[0])
-	case len(remote) > 0:
-		return remote[0], nil
 	}
 	return "", nil
 }

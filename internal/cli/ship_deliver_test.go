@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // shipRig is a repository with two shipped tickets, each with a commit on its
@@ -154,5 +155,19 @@ func TestShipAcceptAsJSONIsOneDocument(t *testing.T) {
 	got := jsonOf(t, dir, "ship", "accept", "s1")
 	if len(got["tickets"].([]any)) != 2 {
 		t.Errorf("got %v", got)
+	}
+}
+
+func TestShipBranchRunTwiceKeepsAMemberOnABranchNotNamedAfterIt(t *testing.T) {
+	dir, a, b, git := shipRig(t)
+	shipCommit(t, dir, git, a, "a.txt", "a\n")
+	shipCommit(t, dir, git, b, "b.txt", "b\n")
+	git("branch", "-m", "feat/"+strings.ToLower(b), "fix-second")
+	jsonOf(t, dir, "ship", "branch", "s1", "--base", "main")
+	// The merge commit Combine wrote is now newer than the member's own.
+	time.Sleep(1100 * time.Millisecond)
+	got := jsonOf(t, dir, "ship", "branch", "s1", "--base", "main")
+	if got["branch"] != "jaira-ship-s1" || got["without"] != nil {
+		t.Errorf("second run: %v", got)
 	}
 }
