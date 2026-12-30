@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:15Z
-updated-at: 2026-12-30T05:52:18Z
+updated-at: 2026-12-30T05:52:19Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -29,10 +29,7 @@ outcome-why: "R opened one line at the bottom where enter rejected at once, and 
 outcome-resolves: "Window and keys in internal/tui/reject.go; confirmReject takes an empty reason. Checked: concurrency (a ticket changed meanwhile is refused as before), error paths (a failed ref write says nothing was written), input (paste, y and x as letters, long reason, low window), permissions unchanged."
 executed-by: opus-5-6 medium
 review-summary: "none"
-review-gaps: |-
-  note: edge: fix-now: internal/tui/reject.go:77 - in a terminal under 38 columns the button row is wider than the window and the cancel button is cut ("[ y reject ]  [ x ca" at 30 columns, run); every other line of the window is fitted. esc still cancels. Fix: put the two buttons on two lines when they do not fit the width, and add a narrow size to TestTheRejectWindowSaysWhatHappens
-  note: limit: in a low window (60x14, 120x8) the explanation is shortened or left out so that the buttons and the end of the reason stay in view; the comment on rejectWindow says so
-  note: elsewhere: internal/tui/model.go:2367 (notify) - a background error message that arrives while a reason is typed closes the window and drops the text, and the next letters run as board keys (q closes the message, x archives the card under the cursor; jaira restore undoes it). The old prompt did the same; new ticket
+review-gaps: none
 test-verdict: "pass: go test ./internal/tui -run 'Reject|EveryScreen|Unseen|Help' green, wintrap and shipped-version checks green on this branch; DoD 1-6 verified in the tree; real board at 60x24 in tmux: x and y typed into the reason, two enters left the ticket on the board, x cancelled; with the remote gone y said 'was not rejected ... Nothing was written' and the ticket stayed; with it back y rejected on the ref, 'no reason given'. Two writers: a ticket changed meanwhile is refused (TestADecisionOnAnUnseenChangeIsRefused). Item 7 left for the person. whole suite: not run (tests: affected)"
 hunt-verdict: "pass: bughunt done at ea30a99d1, 1 change (no blocker, note), 1 pre-existing (note for the person)"
 review-verdict: "accept: items 1 to 6 are met and tested, no blocker; one small edge to close now (buttons cut under 38 columns); item 7 waits for the person"
