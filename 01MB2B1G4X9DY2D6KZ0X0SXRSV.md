@@ -16,7 +16,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:07Z
-updated-at: 2026-12-30T09:19:20Z
+updated-at: 2026-12-30T09:19:34Z
 updated-by: Berk
 claimed-by: 0SXRSV-worker
 claimed-at: 2026-12-30T06:57:10Z
@@ -121,3 +121,4 @@ given-back: 0 before round 4
 - **2026-12-30 06:59 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-30 07:02 · Berk** — review: done at 61b8aa116
 - **2026-12-30 07:02 · Berk** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-30 09:19 · Berk** — report: drafts are seen and go on with one enter | signoff, context unknown | open: seen by a person, notes in review-gaps
