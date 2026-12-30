@@ -1,7 +1,7 @@
 ---
 id: 01MAVJY9KFK1KY9S9TA3ZX93X2
 title: "Ein Postfach legt jede Person selbst an: jaira init fragt danach, der Chat-Tab bietet es an"
-status: testing
+status: in-progress
 ready: true
 creator: Berk
 assignee: Berk
@@ -32,10 +32,10 @@ review-summary: "none"
 review-gaps: "the second list of who can be chatted with (Chat tab and jaira web) is one function now, inbox.CircleOf; the reading of the recent authors in both went with its last caller, 'jaira people' still uses it. Left: identity.LinkEntry beside cli linkName, since one runs inside the leased write of the key and refuses a taken name, the other pushes on its own and is silent"
 test-verdict: "pass on 25501991c: all changed packages whole, by hand two writers, a refused push, offline"
 hunt-verdict: "fail: bughunt done at 25501991c, 1 blocker (a person the fetched list knows only by git email gets a second line)"
-round: 4
+round: 5
 back-from: testing
 back-by: lane
-back-count: 1
+back-count: 2
 ---
 
 # Ein Postfach legt jede Person selbst an: jaira init fragt danach, der Chat-Tab bietet es an
@@ -116,3 +116,4 @@ back-count: 1
 - **2026-12-30 01:47 · Berk** — hunt report: 1 finding, change and blocker, as a note here | read whole: core/identity/identity.go, internal/tui/inboxanswer.go, also core/inbox/mailbox.go, core/identity/name.go, core/people/people.go; read as a diff with callers: core/inbox/box.go, core/refsync/refsync.go, the tests; inboxanswer_test.go was read only in its changed part, not whole | not checked: the web page and the TUI chat were not driven by hand, only read; no run on Windows or macOS; tests run: Mailbox|KeptYes in internal/cli, Answer|Cursor|Mailbox in internal/tui, Mailbox in core/inbox, all pass
 - **2026-12-30 01:48 · Berk** — hunt report, correction: internal/tui/inboxanswer_test.go was read whole after all, no finding
 - **2026-12-30 01:48 · Berk** — bughunt: done at 25501991c - fix check, 1 finding (1 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: README.md core/identity/identity.go core/identity/name.go core/inbox/box.go core/inbox/box_test.go core/inbox/chat.go core/inbox/control.go core/inbox/derive.go core/inbox/inbox.go core/inbox/inbox_test.go core/inbox/look.go core/inbox/mailbox.go core/inbox/mailbox_test.go core/inbox/trust.go core/inbox/trustmodel_test.go core/people/people.go core/people/people_test.go core/refsync/mail_test.go core/refsync/refsync.go core/release/notes/ZX93X2.md core/remote/remote_test.go core/web/messages.go core/web/ui/dist/assets/index-CzB2FZvu.js core/web/ui/dist/index.html core/web/ui/src/entities/message/model/types.ts core/web/ui/src/pages/messages/ui/MessagesPage.svelte docs/COMMANDS.md docs/adr/0080-sync-messages-are-encrypted-and-signed.md internal/cli/answering.go internal/cli/board.go internal/cli/fetch.go internal/cli/home.go internal/cli/inbox.go internal/cli/mailbox.go internal/cli/mailbox_test.go internal/cli/msg.go internal/cli/msg_test.go internal/cli/name.go internal/cli/name_test.go internal/cli/people.go internal/cli/root.go internal/cli/tickets.go internal/cli/web.go internal/cli/web_messages.go internal/cli/web_messages_test.go internal/cli/web_source.go internal/cli/workers_remote.go internal/cli/workers_remote_test.go internal/tui/inbox.go internal/tui/inbox_test.go internal/tui/inboxanswer.go internal/tui/inboxanswer_test.go internal/tui/mailbox_test.go internal/tui/model.go internal/tui/movedetail_test.go internal/tui/refs.go internal/tui/view.go
+- **2026-12-30 01:48 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
