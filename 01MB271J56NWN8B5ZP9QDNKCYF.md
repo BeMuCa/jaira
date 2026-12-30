@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:15Z
-updated-at: 2026-12-30T05:36:02Z
+updated-at: 2026-12-30T05:36:05Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -34,7 +34,8 @@ claimed-at: 2026-12-30T05:35:19Z
   proof: internal/tui/reject_test.go TestTheRejectWindowSaysWhatHappens
 - [x] y und x lassen sich in der Begruendung normal tippen und loesen dort nichts aus; esc bricht ueberall ab; Test
   proof: internal/tui/reject_test.go TestRejectKeysBeforeAndOnTheButtons
-- [ ] Ohne Begruendung geht es auch; das Archiv sagt dann, dass keine angegeben wurde; Test
+- [x] Ohne Begruendung geht es auch; das Archiv sagt dann, dass keine angegeben wurde; Test
+  proof: internal/tui/reject_test.go TestRejectWithoutAReasonSaysSo
 - [ ] Nichts wird vor der zweiten Taste geschrieben; Test, auch fuer ein Ticket nur auf seinem Ref
 - [ ] Bei 60 Spalten bleibt das Fenster lesbar
 - [ ] Release-Notiz in core/release/notes/<HANDLE>.md; Hilfe (?) stimmt
