@@ -16,7 +16,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:07Z
-updated-at: 2026-12-30T06:24:39Z
+updated-at: 2026-12-30T06:25:17Z
 updated-by: Berk
 claimed-by: 0SXRSV-worker
 claimed-at: 2026-12-30T06:18:41Z
@@ -26,6 +26,8 @@ outcome-resolves: "draftTo, keyComms, chatComposer and chatLabel in internal/tui
 executed-by: opus-5-6 medium
 review-summary: none
 review-gaps: none
+test-verdict: "pass: see the next round"
+hunt-verdict: "fail: a very long draft hangs the board on every redraw (blocker), two smaller ones"
 ---
 
 # Im Chat sieht man einen angefangenen Entwurf und schreibt mit einem Enter daran weiter
