@@ -1,7 +1,7 @@
 ---
 id: 01MB271J56NWN8B5ZP9QDNKCYF
 title: "Beim Ablehnen mit R fragt ein Fenster nach und erklaert, was passiert"
-status: review
+status: signoff
 ready: true
 creator: Berk
 goal: "Wer auf dem Board R drueckt, sieht erst ein Fenster, das erklaert, was Ablehnen bewirkt, und lehnt nur mit einer zweiten, bewussten Taste ab."
@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:15Z
-updated-at: 2026-12-30T05:58:15Z
+updated-at: 2026-12-30T05:58:16Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -47,6 +47,7 @@ back-from: review
 back-by: lane
 back-count: 1
 stop-after-fix: "true"
+given-back: 0 before round 2
 ---
 
 # Beim Ablehnen mit R fragt ein Fenster nach und erklaert, was passiert
@@ -101,3 +102,4 @@ stop-after-fix: "true"
 - **2026-12-30 05:52 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-30 05:52 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-30 05:58 · Berk** — review: done at 9059d7cfa
+- **2026-12-30 05:58 · Berk** — worked: review on opus-5-6 medium (by jaira move)
