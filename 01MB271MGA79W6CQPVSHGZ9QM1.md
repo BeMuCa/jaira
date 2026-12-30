@@ -16,7 +16,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:17Z
-updated-at: 2026-12-30T05:32:59Z
+updated-at: 2026-12-30T05:34:23Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -26,7 +26,7 @@ outcome-what: "Setting a filter (enter, esc, or a picker) moves the selection of
 outcome-why: "rebuild and clampCursor only keep the lane index in range, so the selection stayed on a folded lane while others had hits."
 outcome-resolves: "leaveEmptyLane in internal/tui/model.go, called where a filter is set and not on reload; checked: concurrency none (no writes), error paths none, unusual input (no hit, no filter, one hit), permissions none."
 executed-by: opus-5-6 medium
-review-summary: none
+review-summary: "When a filter is set on the board - enter or esc in the / line, the u and M pickers, or b on a milestone - and the lane under the cursor holds no hit, the cursor jumps to the first card of the nearest lane that has one; of two equally near lanes it takes the right one. If the current lane still has a hit, or no lane has one, the cursor stays. Only these moments move it: arrows, typing in the filter and the background reload work as before, so a person can still step onto an empty lane. That solves the problem because the old code only kept the lane number in range and never looked whether the lane was empty. Checked: the new tests fail without the change and pass with it; the filter, lane and arrow tests of the board pass."
 review-gaps: none
 test-verdict: "pass: go test ./internal/tui -run 'Filter|Arrows|Fold|Lane|Layer' green, wintrap and shipped-version checks green; DoD 1-5 verified in the tree; real board in tmux: filter Alpha moved the selection off the emptied Todo lane to Backlog, filter Beta then enter opened the only hit. Writes nothing, so no failure path or second writer applies. whole suite: not run (tests: affected)"
 hunt-verdict: "pass: bughunt done at 4ffbff383, 1 change (no blocker: esc or a picker with an unchanged filter also leaves an empty lane; known limit), 1 pre-existing (note for the person)"
