@@ -1,7 +1,7 @@
 ---
 id: 01MB271J56NWN8B5ZP9QDNKCYF
 title: "Beim Ablehnen mit R fragt ein Fenster nach und erklaert, was passiert"
-status: testing
+status: review
 ready: true
 creator: Berk
 goal: "Wer auf dem Board R drueckt, sieht erst ein Fenster, das erklaert, was Ablehnen bewirkt, und lehnt nur mit einer zweiten, bewussten Taste ab."
@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:15Z
-updated-at: 2026-12-30T05:47:08Z
+updated-at: 2026-12-30T05:47:09Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -76,3 +76,4 @@ hunt-verdict: "pass: bughunt done at ea30a99d1, 1 change (no blocker, note), 1 p
 - **2026-12-30 05:46 · Berk** — bughunt: change: internal/tui/reject.go:77 - class: the button row is not fitted to the window width, unlike every other line of the window; example: in a terminal under 38 columns the row is cut, "[ y reject ]  [ x ca" at 30 columns, so the cancel button is unreadable (the esc cancel hint below it stays); no blocker, nothing is written wrongly; ran: scratch go test rendering View() at 20 to 150 columns by 6 to 40 rows (cut at 20 and 30, whole from 38 up)
 - **2026-12-30 05:46 · Berk** — hunt report: 2 findings, 1 change (no blocker), 1 pre-existing, both notes on DNKCYF | read whole: the 7 listed files; read in part: modal.go, keylayout.go, paste.go, refs.go, Store.Reject and Syncer.Reject | not checked: the rest of the internal/tui package was not read whole; no real terminal was driven, only the model through go test; the full suite was not run
 - **2026-12-30 05:46 · Berk** — bughunt: done at ea30a99d1 - first hunt, 2 findings (1 change, 0 of them blockers, 1 pre-existing); concurrency, error paths, input, permissions checked; files: core/release/notes/DNKCYF.md internal/tui/fitwindow_test.go internal/tui/model.go internal/tui/reject.go internal/tui/reject_test.go internal/tui/rejectref_test.go internal/tui/view.go
+- **2026-12-30 05:47 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
