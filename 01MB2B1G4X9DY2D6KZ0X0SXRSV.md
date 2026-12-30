@@ -1,7 +1,7 @@
 ---
 id: 01MB2B1G4X9DY2D6KZ0X0SXRSV
 title: Im Chat sieht man einen angefangenen Entwurf und schreibt mit einem Enter daran weiter
-status: review
+status: in-progress
 ready: true
 creator: Berk
 assignee: Berk
@@ -32,10 +32,10 @@ review-gaps: |-
   note: limit: a draft lives only while the board is open, as before; the third enter in a row sends it, as the release note says
 test-verdict: "pass: go test ./internal/tui -run 'Chat|Draft|Mention|Suggest|Comms|Inbox|Conversation|EveryScreen|Everybody|Resumed|List' and core/inbox -run 'Circle|Partner|Slug|Look' green; real board in tmux (build before the two corrections): draft shown dimmed, 'bob  draft' in the list, one enter into the line, the second enter says 'press enter again to send this'. A failed send puts its text back (TestEachConversationKeepsItsOwnDraft, chatSent). No file is written, so no two writers. Item 5 left for the person; whole suite: not run (tests: affected)"
 hunt-verdict: "pass: closing hunt done at 9b7672942, 4 readings, 2 blockers found and fixed; left as notes: 2000 invisible characters at the start of a draft, a column too wide under 40 columns, a failed send to somebody unlisted shows after the next key. The closing hunt read model.go, view.go and inbox_test.go only where the change touches them; the hunt of GZ9QM1 had read model.go whole. Nothing on permissions or secrets"
-round: 3
-back-from: testing
+round: 4
+back-from: review
 back-by: lane
-back-count: 2
+back-count: 1
 review-verdict: "accept: DoD 1-4 are met by code and tests, no blocker; three small edges marked fix-now go back once. DoD 5 is the person's and open"
 review-round: 3
 review-verdict-gaps: |-
@@ -110,3 +110,4 @@ review-check: "1. cd ~/code/X_General/jaira-GZ9QM1 && PATH=$HOME/.local/go/bin:$
 - **2026-12-30 06:49 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-30 06:54 · Berk** — review: done at 9b7672942
 - **2026-12-30 06:54 · Berk** — review: fix-now: (1) inbox.go:518 draftTo: a draft that begins with 2000 invisible bytes counts as none; (2) inbox.go:1244 chatLabel: the draft mark overruns a narrow column (34-38 columns, 12 unread) and the messages stay unread; (3) inbox.go:632 chatSent: after a failed send the people list is not reloaded. Fixes stand in review-gaps, each with a test
+- **2026-12-30 06:55 · Berk** — worked: review on opus-5-6 medium (by jaira move)
