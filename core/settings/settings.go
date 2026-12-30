@@ -51,7 +51,7 @@ type Settings struct {
 	// MaxWorkers is "max-workers": how many workers may run on this computer at
 	// once, over all repositories. WorkerLimit reads it raw and says why a value
 	// is no good; this field only lets 'jaira worker max' write it.
-	MaxWorkers int `json:"max-workers,omitempty"`
+	MaxWorkers WorkerCount `json:"max-workers,omitempty"`
 
 	// Notify turns the desktop notification for an assignment off. It is
 	// phrased as the negative so that the zero value — a file that does not
@@ -351,6 +351,21 @@ func (l *Language) UnmarshalJSON(b []byte) error {
 		v = ""
 	}
 	*l = Language(strings.TrimSpace(v))
+	return nil
+}
+
+// WorkerCount is the max-workers setting. Anything that is no whole number reads as
+// none, so that one mistyped value does not take every other setting with it;
+// WorkerLimit reads the file itself and says what is wrong.
+type WorkerCount int
+
+// UnmarshalJSON takes a JSON whole number and reads every other value as none.
+func (n *WorkerCount) UnmarshalJSON(b []byte) error {
+	var v int
+	if json.Unmarshal(b, &v) != nil {
+		v = 0
+	}
+	*n = WorkerCount(v)
 	return nil
 }
 

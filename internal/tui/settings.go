@@ -462,7 +462,7 @@ func (s *settingsScreen) saveMaxWorkers() string {
 		s.err = "a number of workers, 1 or more"
 		return settingsActionNone
 	}
-	if _, err := settings.Update(func(cur *settings.Settings) { cur.MaxWorkers = n }); err != nil {
+	if _, err := settings.Update(func(cur *settings.Settings) { cur.MaxWorkers = settings.WorkerCount(n) }); err != nil {
 		s.err = err.Error()
 		return settingsActionNone
 	}

@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -29,12 +30,23 @@ func unitWord(s string) string {
 	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`, "%", "%%", "$", "$$").Replace(s) + `"`
 }
 
-// listenUnit is the service that runs the listener of the clone at root. PATH is
-// kept, or the service would not find git and claude.
-func listenUnit(exe, root, path string) string {
-	return "[Unit]\nDescription=jaira worker listen\n\n[Service]\n" +
-		"Environment=" + strings.ReplaceAll(unitWord("PATH="+path), "$$", "$") + "\n" +
-		"ExecStart=" + unitWord(exe) + " -C " + unitWord(root) + " worker listen\n" +
+// settleFor is how long a service gets to fall over before it counts as running.
+var settleFor = 3 * time.Second
+
+// unitEnv are the variables the listener needs as setup had them: where git, claude
+// and ssh are, and where jaira keeps its settings and keys.
+var unitEnv = []string{"PATH", "JAIRA_HOME", "SSH_AUTH_SOCK", "JAIRA_STARTER"}
+
+// listenUnit is the service that runs the listener of the clone at root.
+func listenUnit(exe, root string, env map[string]string) string {
+	out := "[Unit]\nDescription=jaira worker listen\n\n[Service]\n"
+	for _, k := range unitEnv {
+		if v := env[k]; v != "" {
+			// $ means nothing in Environment=, so it is not doubled there.
+			out += "Environment=" + strings.ReplaceAll(unitWord(k+"="+v), "$$", "$") + "\n"
+		}
+	}
+	return out + "ExecStart=" + unitWord(exe) + " -C " + unitWord(root) + " worker listen\n" +
 		"Restart=on-failure\nRestartSec=30\n\n[Install]\nWantedBy=default.target\n"
 }
 
@@ -55,7 +67,13 @@ func installListen(cmd *cobra.Command, node *remote.Node) error {
 	if err != nil {
 		return err
 	}
-	if strings.ContainsAny(exe+root+os.Getenv("PATH"), "\n\r") {
+	env := map[string]string{}
+	all := exe + root
+	for _, k := range unitEnv {
+		env[k] = os.Getenv(k)
+		all += env[k]
+	}
+	if strings.ContainsAny(all, "\n\r") {
 		return fail(ExitValidation, "bad_path", "a path with a line break cannot go into a service file")
 	}
 	dir, err := os.UserConfigDir()
@@ -68,18 +86,27 @@ func installListen(cmd *cobra.Command, node *remote.Node) error {
 	}
 	sum := sha256.Sum256([]byte(root))
 	name := "jaira-listen-" + hex.EncodeToString(sum[:4]) + ".service"
-	if err := ticket.WriteAtomic(filepath.Join(dir, name), []byte(listenUnit(exe, root, os.Getenv("PATH")))); err != nil {
+	if err := ticket.WriteAtomic(filepath.Join(dir, name), []byte(listenUnit(exe, root, env))); err != nil {
 		return err
+	}
+	// Its own unit may hold the lock already; a listener in a terminal would let the
+	// new one exit at once.
+	if systemctl("is-active", "--quiet", name) != nil {
+		release := holdListen(node)
+		if release == nil {
+			return fail(ExitValidation, "listening", "'jaira worker listen' runs here already, in a terminal or another clone: end it, then run this again")
+		}
+		release()
 	}
 	for _, args := range [][]string{{"daemon-reload"}, {"enable", "--now", name}} {
 		if err := systemctl(args...); err != nil {
 			return fail(ExitError, "error", "%v", err)
 		}
 	}
-	w := cmd.OutOrStdout()
-	if release := holdListen(node); release != nil {
-		release()
+	time.Sleep(settleFor)
+	if err := systemctl("is-active", "--quiet", name); err != nil {
+		return fail(ExitError, "not_running", "%s was set up but does not run; see: journalctl --user -u %s", name, name)
 	}
-	fmt.Fprintf(w, "Done. 'jaira worker listen' runs as %s on %s and starts after login. Its output: journalctl --user -u %s\n", name, hostName(), name)
+	fmt.Fprintf(cmd.OutOrStdout(), "Done. 'jaira worker listen' runs as %s on %s and starts after login. Its output: journalctl --user -u %s\n", name, hostName(), name)
 	return nil
 }

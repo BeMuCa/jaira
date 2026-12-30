@@ -19,26 +19,47 @@ related:
   - 01MAZ0W76FQQP7KTD9BZY1ZRXJ
 commits: []
 created-at: 2026-12-28T19:15:29Z
-updated-at: 2026-12-30T13:42:30Z
+updated-at: 2026-12-30T15:04:36Z
 updated-by: Sascha
 claimed-by: NX2CFP-59277
 claimed-at: 2026-12-30T13:30:10Z
+outcome-what: "jaira worker setup [--send|--check|--autostart], jaira worker max, settings row for max-workers"
+outcome-why: a second computer took seven commands and a script
+outcome-resolves: "one command per side, code compared by the person, at most two questions; --check names what is missing"
+executed-by: sonnet-5-6 medium
+review-summary: none
+review-gaps: none
+test-verdict: "pass: affected tests green (internal/cli, internal/tui, core/queue, core/settings, core/release, wintrap, role shipped), vet, windows+darwin ok; binary: setup and max from a pipe exit 3, --check runs, flag clash exit 2. DoD 10 left for the person. whole suite: not run yet"
+hunt-verdict: "fail: 4 blockers in the first reading (name/key order, max-workers type, --check on sender, searchable code)"
+round: 2
+back-from: testing
+back-by: lane
+back-count: 1
 ---
 
 # Einen zweiten Computer einrichten: ein Befehl auf jeder Seite, keine Skripte
 
 ## Definition of Done
 
-- [ ] 'jaira worker setup' auf dem neuen Computer fuehrt durch alles: Name, Remote, Schluessel, Erlaubnis, Zahl der Worker; es macht selbst, was es kann, fragt nur das Offene und startet am Ende listen; Test
-- [ ] Beide Seiten zeigen denselben kurzen Code; die Person vergleicht ihn und bestaetigt auf jeder Seite einmal; ohne diese Bestaetigung wird nichts erlaubt; Test
-- [ ] Nur am Terminal: ein Agent, eine Pipe oder ein anderer Computer bekommt eine Absage; Test
-- [ ] Die Zahl der Worker laesst sich mit einem Befehl und auf der Settings-Seite setzen; Vorschlag nach Kernen und freiem Speicher; Test
-- [ ] Jeder Schritt sagt, auf welchem Computer man ist; auf dem falschen sagt er es, statt Erfolg zu melden; Test
-- [ ] Ein zweiter Lauf macht dort weiter, wo der erste stehen blieb, und aendert Fertiges nicht; Test
-- [ ] 'jaira worker setup --check' sagt je Punkt, was fehlt, mit dem naechsten Befehl; Test
-- [ ] Auf Wunsch laeuft listen nach dem Anmelden von selbst (systemd --user, sonst sagt es, dass es nicht geht)
+- [x] 'jaira worker setup' auf dem neuen Computer fuehrt durch alles: Name, Remote, Schluessel, Erlaubnis, Zahl der Worker; es macht selbst, was es kann, fragt nur das Offene und startet am Ende listen; Test
+  proof: TestWorkerSetupPairsTwoComputers; internal/cli/workers_pair.go setupRun (starts listen at the end)
+- [x] Beide Seiten zeigen denselben kurzen Code; die Person vergleicht ihn und bestaetigt auf jeder Seite einmal; ohne diese Bestaetigung wird nichts erlaubt; Test
+  proof: TestWorkerSetupPairsTwoComputers (same code both sides, no y allows nothing)
+- [x] Nur am Terminal: ein Agent, eine Pipe oder ein anderer Computer bekommt eine Absage; Test
+  proof: TestWorkerSetupIsPersonOnly; internal/cli/workers_pair.go requirePerson; another computer can only send the five ops of core/remote
+- [x] Die Zahl der Worker laesst sich mit einem Befehl und auf der Settings-Seite setzen; Vorschlag nach Kernen und freiem Speicher; Test
+  proof: TestSetWorkerLimitKeepsOtherSettings, TestSettingsSetsMaxWorkers, core/queue TestSuggestedWorkers
+- [x] Jeder Schritt sagt, auf welchem Computer man ist; auf dem falschen sagt er es, statt Erfolg zu melden; Test
+  proof: TestWorkerSetupPairsTwoComputers (wrong computer); internal/cli/workers_pair.go checkSide
+- [x] Ein zweiter Lauf macht dort weiter, wo der erste stehen blieb, und aendert Fertiges nicht; Test
+  proof: TestWorkerSetupPairsTwoComputers (second run asks nothing)
+- [x] 'jaira worker setup --check' sagt je Punkt, was fehlt, mit dem naechsten Befehl; Test
+  proof: TestWorkerSetupPairsTwoComputers (--check); internal/cli/workers_pair.go setupCheck
+- [x] Auf Wunsch laeuft listen nach dem Anmelden von selbst (systemd --user, sonst sagt es, dass es nicht geht)
+  proof: TestListenUnitQuotesPaths, TestAutostartWithoutSystemdSaysSo; internal/cli/workers_autostart.go installListen
 - [x] docs/COMMANDS.md und core/release/notes/<ID>.md
-  proof: docs/COMMANDS.md (worker setup, worker max rows); core/release/notes/NDA9F2.md
+  proof: docs/COMMANDS.md rows 'worker setup' and 'worker max'; core/release/notes/NDA9F2.md
+- [ ] seen by a person: on two real computers run 'jaira worker setup', 'setup --send', 'setup' again - same code, listen starts; on a Linux one '--autostart' and a reboot
 
 ## Options
 
@@ -62,3 +83,19 @@ claimed-at: 2026-12-30T13:30:10Z
 8. Without setup --check writing anything: one line per point (name, remote, key, pairing, allowed, max-workers, listener) with the next command; --json too.
 - **2026-12-30 13:31 · Sascha** — waiting: in-progress lane agent on haiku (tab) since 14:31
 - **2026-12-30 13:42 · Sascha** — Stand 2026-12-30 (Haiku in-progress): committed 45792ce11 'worker max' (settings.Settings.MaxWorkers, internal/cli/workers_setup.go; tests TestSuggestedWorkers, TestSetWorkerLimitKeepsOtherSettings) and 03c3dd62c 'worker setup' + '--send' + '--check' (internal/cli/workers_pair.go; tests TestPairCodeSameOnBothSides, TestWorkerSetupIsPersonOnly). Full internal/cli suite green (349s). OPEN: 8 autostart (systemd --user unit) not written; 4 TUI settings page not done (CLI only); 6 resume is partly by design (every run reads real state) but no test; the reverse refusal (setup on a computer that sends) is not done; 1/2/5/7 not proven end to end on two computers - only pairCode and the terminal refusals are tested; --check also publishes this computer's key to the people list via openStore (existing side effect of opening the board), not stated in the DoD. Next: wire the TUI page or leave as note; write the 2-computer test; then --doing/--done per item with --proof.
+- **2026-12-30 14:58 · Sascha** — in-progress: haiku left 2 commits and stopped half way (resume failed with no_other, --check published the key, no name question, no autostart, no TUI row); worker finished it on sonnet. Code is 16 hex of 200k-times SHA-256 over both fingerprints (80 bit each). Not proven: two real computers, real systemd. Whole suite: not run yet.
+- **2026-12-30 14:58 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 14:58 · Sascha** — critique+optimize on sonnet (teamlead: no opus). Kept: one file for the two sides, listener reused, memory read reused from core/queue. Own-work judging; the fresh review is the independent look.
+- **2026-12-30 14:59 · Sascha** — waiting: bug hunt (subagent) since 15:59
+- **2026-12-30 15:03 · Sascha** — bughunt: change: blocker: internal/cli/workers_pair.go:238 (setupName) with workers_remote.go:66 and workers_pair.go:284 - class: the person's name is asked or changed after the key was already published under the old name and after the Box took its Me once at openStore; so one person under two git names never pairs. example: laptop git name ada, new computer git name grace; server types ada at the question, yet its key stays on the grace line and jaira still calls it grace; both sides end in no_other and the server asks the same question on every run (4 runs on server, 3 on laptop; answering with Enter on the laptop). Also the laptop, which has the right name, is asked whether it is grace. ran: scratch go test with the twoBoards harness, server typed ada, laptop pressed Enter, repeated
+- **2026-12-30 15:03 · Sascha** — bughunt: change: blocker: core/settings/settings.go:54 - class: a new typed field makes a value of the wrong type fail the whole settings file, so every other setting is dropped; example: {"remote":"upstream","hook":"/h.sh","max-workers":"3"} now loads with remote and hook empty (refs go to origin, hook silent), settings.Update and therefore 'jaira worker max 3' and every TUI settings save refuse with 'does not parse'; before this change only max-workers was refused. Same for 2.5 or true. Language has a lenient type for exactly this reason. ran: scratch test settings.Load() + setWorkerLimit(3)
+- **2026-12-30 15:03 · Sascha** — bughunt: change: blocker: internal/cli/workers_pair.go:440 (setupCheck, also :448 and :463) - class: --check ignores the side file and reports the new-computer points on the computer that sends; example: after a complete pairing, --check on the laptop says 'allowed: no computer may start workers here -> jaira worker setup', plus max-workers and listener missing; following that advice exits wrong_computer. ran: scratch test, setup --send then setup --check then setup on the sender
+- **2026-12-30 15:03 · Sascha** — bughunt: change: blocker: internal/cli/workers_pair.go:34 (pairCode, :27-42) - class: a 64-bit short code with no commitment, over keys that are public on the people list beforehand, can be searched offline; example: somebody with push right adds key A2 to the server's view and A1 to the laptop's with code(laptopKey,A1) == code(serverKey,A2); both screens show the same code, the person answers y, the attacker may start workers on the server. Cost is a birthday search of about 2^33 codes x 200000 SHA-256 = about 2^51 hashes, hours to days on GPUs, so the comment 'cannot be searched for' is wrong. Longer code (>=112 bits shown) or a commit-then-reveal step closes it. read; cost computed, not run
+- **2026-12-30 15:03 · Sascha** — bughunt: change: internal/cli/workers_pair.go:323 (notAllowed, :159) - class: setup on a computer offers every confirmed, not yet allowed computer for 'may start workers here', asking only about codes; example: with a second worker computer, both workers are asked about each other (signatures by the laptop make them confirmed), the code asked about is one the sending computer never shows, a rerun of setup on the first worker asks again although a second run should ask nothing, and y lets one worker computer run agents on the other; a computer removed with 'jaira worker allow --rm' is offered again, too. The prompt never says that y grants this. ran: scratch test with three clones
+- **2026-12-30 15:03 · Sascha** — bughunt: change: internal/cli/workers_pair.go:240 and :406 - class: identity() is never empty (falls back to git name, USER, then 'unknown'), so the 'no name yet' branches are dead: setup never asks 'Your name', --check never says name missing; example: no jaira name and no git user.name -> the key goes under the OS user name, or with no USER either, 'unknown' and a PublishKey error. read: core/identity/identity.go currentIn/raw
+- **2026-12-30 15:03 · Sascha** — bughunt: change: internal/cli/workers_autostart.go:36 and :74-83 - class: the service neither gets the environment setup ran in (only PATH: no JAIRA_HOME, SSH_AUTH_SOCK, JAIRA_STARTER) nor is checked to be up before 'Done ... runs' (the holdListen result at :80 is ignored); example: with JAIRA_HOME set, the service reads ~/.jaira, finds no max-workers or key and restarts every 30s while setup said it runs; same message when a listener already runs in a terminal and the service exits at once. read
+- **2026-12-30 15:03 · Sascha** — bughunt: change: internal/cli/workers_pair.go:372 and :96 - class: which side a computer is on is guessed from signals that do not say it; example: a laptop that already lets another computer start workers on it is refused 'setup --send' (wrong_computer) and cannot add a server; and as the side is kept only after success, 'jaira worker setup' typed on the laptop before any successful run goes through and lets the server start agents on the laptop. read
+- **2026-12-30 15:03 · Sascha** — bughunt: change: internal/cli/workers_pair.go:132 and :384 - class: the send side reports more than happened; example: the signature does not reach the remote and jaira says 'run this again', but the key is confirmed locally by then so a rerun asks nothing and never signs; and 'setup --send' before the new computer ran says 'Done here' with exit 0 when any other confirmed computer exists. read
+- **2026-12-30 15:03 · Sascha** — hunt report: 9 findings, all change, 4 blockers, notes on NDA9F2 | read whole: the 13 listed files; read in part: core/inbox trust/keys, core/remote, core/identity, internal/cli name.go and workers_remote.go | not checked: real systemd and a real second computer (tests stub both), the code-search attack was costed, not run; commit subjects of the change were in my session's start context
+- **2026-12-30 15:03 · Sascha** — bughunt: done at 6c434a174 - first hunt, 9 findings (9 change, 4 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/queue/suggest.go core/queue/suggest_test.go core/release/notes/NDA9F2.md core/settings/settings.go docs/COMMANDS.md internal/cli/workers.go internal/cli/workers_autostart.go internal/cli/workers_pair.go internal/cli/workers_pair_test.go internal/cli/workers_setup.go internal/cli/workers_setup_test.go internal/tui/settings.go internal/tui/settings_workers_test.go
+- **2026-12-30 15:04 · Sascha** — hunt: 4 blockers + 5 smaller, all of this change, all taken

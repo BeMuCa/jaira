@@ -41,8 +41,8 @@ func TestPairCodeSameOnBothSides(t *testing.T) {
 	if other := pairCode(a, "9999-2222-3333-4444-5555"); other == c1 {
 		t.Fatalf("a different key gives the same code %s", c1)
 	}
-	if !regexp.MustCompile(`^[0-9A-F]{4}(-[0-9A-F]{4}){3}$`).MatchString(c1) {
-		t.Fatalf("code %q is not XXXX-XXXX-XXXX-XXXX", c1)
+	if !regexp.MustCompile(`^[0-9A-F]{5}-[0-9A-F]{5} [0-9A-F]{5}-[0-9A-F]{5}$`).MatchString(c1) {
+		t.Fatalf("code %q is not two halves", c1)
 	}
 }
 

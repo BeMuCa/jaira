@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"os/exec"
 	"strings"
 	"testing"
 
@@ -18,9 +19,9 @@ func setup(t *testing.T, dir, typed string, args ...string) (string, error) {
 		t.Setenv(k, "")
 	}
 	// The listener at the end would run until ended.
-	old := systemctl
-	systemctl = func(...string) error { return nil }
-	t.Cleanup(func() { systemctl = old })
+	old, wait := systemctl, settleFor
+	systemctl, settleFor = func(...string) error { return nil }, 0
+	t.Cleanup(func() { systemctl, settleFor = old, wait })
 	var out strings.Builder
 	cmd := newRoot("test")
 	cmd.SetContext(context.Background())
@@ -34,7 +35,7 @@ func setup(t *testing.T, dir, typed string, args ...string) (string, error) {
 
 func codeOf(out string) string {
 	_, rest, _ := strings.Cut(out, "code: ")
-	code, _, _ := strings.Cut(rest, " ")
+	code, _, _ := strings.Cut(rest, " - ")
 	return code
 }
 
@@ -110,10 +111,47 @@ func TestAutostartWithoutSystemdSaysSo(t *testing.T) {
 }
 
 func TestListenUnitQuotesPaths(t *testing.T) {
-	got := listenUnit("/opt/my tools/jaira", `/home/a/50% "done"`, "/usr/bin")
-	for _, want := range []string{`ExecStart="/opt/my tools/jaira" -C "/home/a/50%% \"done\"" worker listen`, `Environment="PATH=/usr/bin"`} {
+	got := listenUnit("/opt/my tools/jaira", `/home/a/50% "done"`, map[string]string{"PATH": "/usr/bin", "JAIRA_HOME": "/j$h"})
+	for _, want := range []string{`ExecStart="/opt/my tools/jaira" -C "/home/a/50%% \"done\"" worker listen`, `Environment="PATH=/usr/bin"`, `Environment="JAIRA_HOME=/j$h"`} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %s in\n%s", want, got)
 		}
+	}
+}
+
+// One person under two git names: the new computer is asked who they are before its
+// key goes anywhere, and the pair comes together. The sender is never asked.
+func TestWorkerSetupPairsUnderTwoGitNames(t *testing.T) {
+	laptop, server := twoBoards(t)
+	t.Setenv("JAIRA_USER", "")
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	for dir, name := range map[string]string{laptop: "ada", server: "grace"} {
+		for k, v := range map[string]string{"user.name": name, "user.email": name + "@example.org"} {
+			if out, err := exec.Command("git", "-C", dir, "config", k, v).CombinedOutput(); err != nil {
+				t.Fatal(err, string(out))
+			}
+		}
+	}
+	typedAtTerminal(t, true)
+	knowPerson(t, on(t, laptop), "linus")
+	// The laptop has its key up already, as opening the board does.
+	if out, err := runAndSend(t, on(t, laptop), "worker", "allow"); err != nil {
+		t.Fatal(err, out)
+	}
+
+	first, err := setup(t, server, "ada\ny\n", "--autostart")
+	if err != nil {
+		t.Fatalf("new computer: %v\n%s", err, first)
+	}
+	sent, err := setup(t, laptop, "y\n", "--send")
+	if err != nil || strings.Contains(sent, "If one of these is you") {
+		t.Fatalf("send: %v\n%s", err, sent)
+	}
+	if codeOf(sent) == "" || codeOf(sent) != codeOf(first) {
+		t.Errorf("codes differ:\n%s\n%s", first, sent)
+	}
+	out, err := setup(t, laptop, "", "--check")
+	if err != nil || !strings.Contains(out, "nothing to allow") || strings.Contains(out, "max-workers") {
+		t.Errorf("check on the sender advises what it refuses: %v\n%s", err, out)
 	}
 }

@@ -15,7 +15,7 @@ func setWorkerLimit(n int) error {
 	if n < 1 {
 		return fail(ExitUsage, "bad_value", "max-workers has to be 1 or more, not %d", n)
 	}
-	_, err := settings.Update(func(s *settings.Settings) { s.MaxWorkers = n })
+	_, err := settings.Update(func(s *settings.Settings) { s.MaxWorkers = settings.WorkerCount(n) })
 	return err
 }
 

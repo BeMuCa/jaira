@@ -24,23 +24,28 @@ import (
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
-// pairRounds is how many times the pairing code is hashed: slow enough that the code
-// cannot be searched for, fast enough to show at once.
+// pairRounds is how many times each half of the pairing code is hashed: it makes a
+// search for a key with the same half slow, and the code still shows at once.
 const pairRounds = 200000
 
-// pairCode is the short code both computers show for one pair of keys. It is the same
-// whichever computer computes it, because the two fingerprints are sorted first.
-// A person compares it on both screens; equal codes mean nobody stood between them.
+// pairCode is the code both computers show for one pair of keys. It has one half for
+// each key, 40 bits each, in the order of the fingerprints, so both show the same.
+// Halves, not one hash over both: somebody who puts keys of their own between the two
+// computers would have to find a key with the same half as each real one (about 2^58
+// hashes each), where one hash over both only asks for any two that collide.
 func pairCode(a, b string) string {
 	fps := []string{a, b}
 	slices.Sort(fps)
-	sum := []byte(strings.Join(fps, "\n"))
-	for range pairRounds {
-		h := sha256.Sum256(sum)
-		sum = h[:]
+	var s string
+	for _, fp := range fps {
+		sum := []byte("jaira pair v1\n" + fp)
+		for range pairRounds {
+			h := sha256.Sum256(sum)
+			sum = h[:]
+		}
+		s += strings.ToUpper(hex.EncodeToString(sum[:5]))
 	}
-	s := strings.ToUpper(hex.EncodeToString(sum[:8]))
-	return s[0:4] + "-" + s[4:8] + "-" + s[8:12] + "-" + s[12:16]
+	return s[0:5] + "-" + s[5:10] + " " + s[10:15] + "-" + s[15:20]
 }
 
 // pairState is what this computer knows about its pairing, read fresh every time so
@@ -122,7 +127,11 @@ func confirmPairs(w io.Writer, r *bufio.Reader, node *remote.Node, st pairState,
 	done := 0
 	for _, fp := range cands {
 		fmt.Fprintf(w, "other computer: %s\ncode: %s - the same code must show on that computer\n", fp, pairCode(st.here, fp))
-		if !askYes(r, w, "Does the other computer show the same code?") {
+		question := "Does the other computer show the same code?"
+		if allow {
+			question = "Does the other computer show the same code, and may it start agents on THIS computer (" + hostName() + ")?"
+		}
+		if !askYes(r, w, question) {
 			fmt.Fprintf(w, "not confirmed. Nothing is allowed for %s.\n", fp)
 			continue
 		}
@@ -216,14 +225,10 @@ A person runs these at a terminal; --check runs anywhere.`,
 			if err := refs.Usable(); err != nil {
 				return fail(ExitValidation, "no_refs", "%v - your computers talk over the board's remote", err)
 			}
-			node, err := remoteNode()
-			if err != nil {
-				return err
-			}
 			if send {
-				return setupSend(cmd, node)
+				return setupSend(cmd)
 			}
-			return setupRun(cmd, node, autostart)
+			return setupRun(cmd, autostart)
 		},
 	}
 	cmd.Flags().BoolVar(&send, "send", false, "on the computer you already use: confirm the new one from here")
@@ -232,30 +237,32 @@ A person runs these at a terminal; --check runs anywhere.`,
 	return cmd
 }
 
-// setupName is the jaira name of this person. It asks only when that is open: when
-// there is none, or when no other key stands under it although the board's people
-// list knows keys under other names - the same person under another git name.
-func setupName(r *bufio.Reader, w io.Writer, node *remote.Node) (string, error) {
+// setupName settles the jaira name of this person before this computer's key goes
+// onto a line. It asks only when that is open: when nothing names them, or, on the
+// new computer, when no other key stands under the name although the board's people
+// list knows keys under other names - the same person under another git name. The
+// computer already in use is never asked that: its name is the one to join.
+func setupName(r *bufio.Reader, w io.Writer, box *inbox.Box, side string) (string, error) {
 	name := identity()
-	if name == "" {
+	if name == "" || name == coreidentity.Unknown {
 		fmt.Fprint(w, "Your name on the board's people list: ")
 		line, _ := r.ReadString('\n')
 		if name = strings.TrimSpace(line); name == "" {
 			return "", fail(ExitValidation, "no_name", "no name given; nothing was set up")
 		}
-		if err := coreidentity.SetMachineName(name); err != nil {
-			return "", err
-		}
-		peopleCache = nil
+		return name, takeName(name)
 	}
-	keys, err := node.Box.Keys(name)
+	if side != sideRun {
+		return name, nil
+	}
+	keys, err := box.Keys(name)
 	if err != nil {
 		return "", err
 	}
 	if slices.ContainsFunc(keys, func(k inbox.PersonKey) bool { return !k.Here }) {
 		return name, nil
 	}
-	l, err := people.Load(node.Box.Repo)
+	l, err := people.Load(box.Repo)
 	if err != nil {
 		return "", err
 	}
@@ -275,52 +282,75 @@ func setupName(r *bufio.Reader, w io.Writer, node *remote.Node) (string, error) 
 	if typed == "" {
 		return name, nil
 	}
-	if !slices.ContainsFunc(others, func(o string) bool { return strings.EqualFold(o, typed) }) {
+	i := slices.IndexFunc(others, func(o string) bool { return strings.EqualFold(o, typed) })
+	if i < 0 {
 		return "", fail(ExitValidation, "no_name", "%q is none of them; nothing was changed", typed)
 	}
-	if err := coreidentity.SetMachineName(typed); err != nil {
-		return "", err
+	return others[i], takeName(others[i])
+}
+
+// takeName is 'jaira whoami --set <name> --join': the name of this computer, and the
+// yes that the entry which has it is this person.
+func takeName(name string) error {
+	if err := coreidentity.SetMachineName(name); err != nil {
+		return fail(ExitError, "error", "%v", err)
 	}
 	if err := joinName(g.dir); err != nil {
-		return "", fail(ExitError, "error", "%v", err)
+		return fail(ExitError, "error", "%v", err)
 	}
 	peopleCache = nil
-	return typed, nil
+	return nil
 }
 
 // setupState is the common start of both sides: the side, the name, this computer's
-// key on the list, and what is open now.
-func setupState(cmd *cobra.Command, r *bufio.Reader, node *remote.Node, side string) (pairState, error) {
+// key on the list, and what is open now. The key is published last: it goes onto the
+// line of the name, which has to be settled by then.
+func setupState(cmd *cobra.Command, r *bufio.Reader, side string) (*remote.Node, pairState, error) {
+	var none pairState
+	node := refs.Remote()
+	if node == nil {
+		return nil, none, fail(ExitError, "no_home", "there is no home directory to keep this computer's key in")
+	}
 	if err := checkSide(node, side); err != nil {
-		return pairState{}, err
+		return nil, none, err
 	}
 	// The other computer's key and signature are on the remote, not here yet.
 	if err := refs.Repo.Fetch(); err != nil {
-		return pairState{}, fail(ExitError, "offline", "%v - both computers meet on the board's remote; run it again once it answers", err)
+		return nil, none, fail(ExitError, "offline", "%v - both computers meet on the board's remote; run it again once it answers", err)
 	}
 	peopleCache = nil
-	name, err := setupName(r, cmd.OutOrStdout(), node)
+	name, err := setupName(r, cmd.OutOrStdout(), node.Box, side)
 	if err != nil {
-		return pairState{}, err
+		return nil, none, err
 	}
-	if _, err := node.Box.PublishKey(); err != nil {
-		return pairState{}, fail(ExitError, "error", "%v", err)
+	// The store again: who this computer acts as is taken once, when it is opened.
+	if _, err := openStore(); err != nil {
+		return nil, none, err
+	}
+	if node, err = remoteNode(); err != nil {
+		return nil, none, err
 	}
 	st, err := readPairState(node, name)
 	if err != nil {
-		return st, fail(ExitError, "error", "%v", err)
+		return nil, st, fail(ExitError, "error", "%v", err)
 	}
-	return st, nil
+	return node, st, nil
 }
 
-func setupRun(cmd *cobra.Command, node *remote.Node, autostart bool) error {
+func setupRun(cmd *cobra.Command, autostart bool) error {
 	w, r := cmd.OutOrStdout(), bufio.NewReader(cmd.InOrStdin())
-	st, err := setupState(cmd, r, node, sideRun)
+	node, st, err := setupState(cmd, r, sideRun)
 	if err != nil {
 		return err
 	}
 	fmt.Fprintf(w, "this computer: %s, %s (the NEW one, which runs workers)\n", hostName(), st.here)
-	cands := append(st.waiting(), st.notAllowed()...)
+	// A computer confirmed but not allowed is offered only while none is allowed: a
+	// run that stopped between the two. Later ones are other computers that run
+	// workers, or ones the person took back.
+	cands := st.waiting()
+	if len(st.allowed) == 0 {
+		cands = append(cands, st.notAllowed()...)
+	}
 	done, err := confirmPairs(w, r, node, st, cands, true)
 	if err != nil {
 		return err
@@ -363,16 +393,22 @@ func setupRun(cmd *cobra.Command, node *remote.Node, autostart bool) error {
 	return listen.RunE(listen, nil)
 }
 
-func setupSend(cmd *cobra.Command, node *remote.Node) error {
+func setupSend(cmd *cobra.Command) error {
 	w, r := cmd.OutOrStdout(), bufio.NewReader(cmd.InOrStdin())
-	st, err := setupState(cmd, r, node, sideSend)
+	node, st, err := setupState(cmd, r, sideSend)
 	if err != nil {
 		return err
 	}
-	if len(st.allowed) > 0 {
-		return fail(ExitValidation, "wrong_computer", "this computer (%s) already lets %s start workers here: --send is for the computer you already use, not the one that runs them", hostName(), st.allowed[0].Called())
-	}
 	fmt.Fprintf(w, "this computer: %s, %s (the one you already use)\n", hostName(), st.here)
+	// Confirmed before: confirming again signs what did not reach the remote then.
+	var before []string
+	for _, peer := range st.others {
+		if _, err := node.Box.Confirm(st.name, peer.Fingerprint, true, nil); err != nil {
+			fmt.Fprintf(w, "warning: %s is confirmed here, but not signed for the others: %v - run this again\n", peer.Fingerprint, err)
+			continue
+		}
+		before = append(before, peer.Fingerprint)
+	}
 	cands := st.waiting()
 	done, err := confirmPairs(w, r, node, st, cands, false)
 	if err != nil {
@@ -387,19 +423,23 @@ func setupSend(cmd *cobra.Command, node *remote.Node) error {
 	if err := keepSide(node, sideSend); err != nil {
 		return err
 	}
+	if done == 0 {
+		fmt.Fprintf(w, "No new key is waiting. Confirmed before: %s. For a new computer, run 'jaira worker setup' on it first, then this again.\n", strings.Join(before, ", "))
+		return nil
+	}
 	fmt.Fprintln(w, "Done here. On the new computer run, if not done yet: jaira worker setup")
 	return nil
+}
+
+type point struct {
+	Point  string `json:"point"`
+	Status string `json:"status"`
+	Next   string `json:"next"`
 }
 
 // setupCheck says for each point of the pairing what is missing. It publishes and
 // confirms nothing.
 func setupCheck(cmd *cobra.Command) error {
-	w := cmd.OutOrStdout()
-	type point struct {
-		Point  string `json:"point"`
-		Status string `json:"status"`
-		Next   string `json:"next"`
-	}
 	var pts []point
 	add := func(p, status, next string) { pts = append(pts, point{p, status, next}) }
 	name := identity()
@@ -436,6 +476,12 @@ func setupCheck(cmd *cobra.Command) error {
 	default:
 		add("pairing", pair, "")
 	}
+	if node != nil {
+		if b, _ := os.ReadFile(filepath.Join(node.Box.Dir, sideFile)); strings.TrimSpace(string(b)) == sideSend {
+			add("side", "starts workers on your other computers; nothing to allow or to run here", "")
+			return printPoints(cmd, pts)
+		}
+	}
 	if len(st.allowed) == 0 {
 		add("allowed", "no computer may start workers here", "jaira worker setup")
 	} else {
@@ -462,6 +508,11 @@ func setupCheck(cmd *cobra.Command) error {
 	} else {
 		add("listener", "does not run", "jaira worker listen")
 	}
+	return printPoints(cmd, pts)
+}
+
+func printPoints(cmd *cobra.Command, pts []point) error {
+	w := cmd.OutOrStdout()
 	if g.jsonOut {
 		return emit(w, map[string]any{"computer": hostName(), "points": pts})
 	}
