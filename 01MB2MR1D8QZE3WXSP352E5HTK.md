@@ -28,7 +28,7 @@ commits:
   - afaf86764fcc8797427507ee9cd5ea8119bd0ea5
   - 661811ddf6ceb846b0b99a9ae842dc551fe98b14
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T07:51:58Z
+updated-at: 2026-12-30T07:52:10Z
 updated-by: Berk
 claimed-by: 2E5HTK-worker
 claimed-at: 2026-12-30T07:32:34Z
@@ -193,3 +193,4 @@ question: "Two lines complete the decided rule for 'off' and for linking. Make t
 - **2026-12-30 07:51 · Berk** — hunt report: 2 findings, both change, 1 of them a blocker, as notes here | read as a fix: the diff of 661811ddf, core/people/people.go, internal/cli/name.go and whoami.go around it, core/identity (Lookup, LinkEntry), publishKey and the mailbox rules in core/inbox/mailbox.go; the way out jaira names for a key elsewhere was read and its test read, not run | not checked: the page in a real browser, the race of two clones at a fetch, no suite run; tickets.go, goal_test.go and the rest of 0PME2J not read, so they are left out of files: below, and HEAD moved on to 88c7ec8fe meanwhile, so the closing line names the commit that was read. I was told that decision notes and note: lines name known limits and read them after the diff, before confirming the findings; I saw commit subjects and a few other notes with them
 - **2026-12-30 07:51 · Berk** — bughunt: done at 661811ddf - fix check, 2 findings (2 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/people/people.go core/people/people_test.go core/release/notes/2E5HTK.md docs/COMMANDS.md internal/cli/fetch.go internal/cli/mailbox_test.go internal/cli/name.go internal/cli/whoami.go
 - **2026-12-30 07:51 · Berk** — Reading of 661811ddf: the fallback of the 07:42 decision (back to 7ec5d2d7a) does not remove the finding, the fault is there as well. It is the decision's own rule done incompletely: 'off' is carried only where the key moves too. Fix: carry it outside that condition (core/people/people.go leave). Second, an edge: the comment at Link says it moves no key, which holds only with the guard 'how != Link' that 661811ddf took out again: put it back. Two lines, two rows in the test table.
+- **2026-12-30 07:52 · Berk** — decision (teamlead 2026-12-30): hunt: option 1. The two lines that complete the decided rule for 'off' and for linking are made, with a test each; the fresh review reads them, no further hunt. If jaira's gate insists on a reading of that commit, one hunter reads only that diff, and only a leak, lost data or a crash is fixed. back-count may be set to 0 for it. Decided by the teamlead session, not by Berk.
