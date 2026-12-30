@@ -31,7 +31,7 @@ commits:
   - f363d4b7e8787526e8339054a2b8b68d74c0490f
   - 9e66033a34b115d9fb40f23db3724624d8f87647
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T08:52:53Z
+updated-at: 2026-12-30T08:52:57Z
 updated-by: Berk
 claimed-by: 2E5HTK-review
 claimed-at: 2026-12-30T08:52:52Z
@@ -240,3 +240,4 @@ review-verdict-gaps: |-
 - **2026-12-30 07:55 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
 - **2026-12-30 07:58 · Berk** — waiting: full run of the affected tests since 08:58
 - **2026-12-30 08:42 · Berk** — worked: testing on opus-5-6 low (by jaira move)
+- **2026-12-30 08:52 · Berk** — review: the second blocker lies inside the rule decided at 07:42 ('off' comes along with the own id or no id). It is not one of the named limits, and it is what the teamlead calls a blocker (a mailbox switched on without the person's yes), so it goes back; whether to fix it or let it stand as a limit is the teamlead's to say. The first one is independent of that rule.
