@@ -16,7 +16,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:07Z
-updated-at: 2026-12-30T06:54:51Z
+updated-at: 2026-12-30T06:54:55Z
 updated-by: Berk
 claimed-by: GFSJHW-3618458
 claimed-at: 2026-12-30T06:50:12Z
@@ -108,3 +108,4 @@ review-check: "1. cd ~/code/X_General/jaira-GZ9QM1 && PATH=$HOME/.local/go/bin:$
 - **2026-12-30 06:49 · Berk** — hunt report: 2 findings, both change, none a blocker, both notes on 0SXRSV | read whole: core/inbox/look.go, internal/tui/inbox.go, internal/tui/chatmention.go, the release note; in internal/tui/model.go, internal/tui/view.go and inbox_test.go only the changed parts and the functions they meet (paste, board switch, send result, truncate); truncate compared with its old form on 60000 random strings, no difference; Chat, Draft, Comms and Circle tests of internal/tui and core/inbox pass | not checked: a send over a real remote, a real terminal; the rest of model.go, view.go and core/inbox was not read. The starting prompt carried messages of the user that name other tickets and a draft that enter does not go on with
 - **2026-12-30 06:49 · Berk** — bughunt: done at 9b7672942 - closing hunt, 2 findings (2 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/inbox/look.go core/release/notes/0SXRSV.md internal/tui/inbox.go internal/tui/inbox_test.go internal/tui/model.go internal/tui/view.go
 - **2026-12-30 06:49 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-30 06:54 · Berk** — review: done at 9b7672942
