@@ -88,6 +88,11 @@ const (
 	PRReview     Kind = "pr_review_requested"
 )
 
+// fromQuestionField reports the kinds that stand for what a ticket has in its question field.
+func fromQuestionField(k Kind) bool {
+	return k == Question || k == RejectRequest || k == Task || k == Info
+}
+
 // Label is the short text a person sees for a kind. An unknown kind reads as
 // its own name.
 func Label(k Kind) string {

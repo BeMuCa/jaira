@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:20Z
-updated-at: 2026-12-30T09:38:00Z
+updated-at: 2026-12-30T09:46:44Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -26,12 +26,13 @@ claimed-at: 2026-12-30T09:26:11Z
 outcome-what: "The question field carries a kind (question, task, info), chosen with --kind on move and set; card, open ticket, compact view, Notifications, inbox and --json show it apart from the text. Key a in the open ticket answers, reports done or confirms, writes a note, clears the question and moves the ticket back to the lane it asked from (new field asked-from)."
 outcome-why: "An agent that needed the person to do something had only a question field, so a task was shown as a question, and an answered ticket had to be moved on by hand."
 outcome-resolves: "Tests per item are named as proofs. Checked myself: concurrency (the answer holds only for the question it was typed under; question and lane change in one write), error paths (a refused move keeps the text), unusual input (texts that start like a kind, many lines, very long, low window), permissions (no gate changed; the person's move goes through the same gate as m)."
-executed-by: opus-5-6 medium
-review-summary: "internal/tui/settle.go: seven switches over the kind, each with a word or two; one table of words per kind instead, read by a function askWords(t)"
-round: 2
-back-from: critique
+executed-by: opus-5-6 low
+review-summary: "none"
+round: 3
+back-from: testing
 back-by: lane
 back-count: 1
+review-gaps: "none removed: the edit form, the lane contract and 'jaira set' all go through SetQuestion/JoinQuestion. Left: seven files read t.Question as text and need no kind."
 ---
 
 # Die Human-Lane unterscheidet Frage, Aufgabe und Information
@@ -68,3 +69,11 @@ back-count: 1
 - **2026-12-30 09:37 · Berk** — note for the person who looks after the cockpit and the web page: --json has question_kind (question, task, info). Both show the text of a task and an information as an open question today; they should say 'to do' or 'to note' instead.
 - **2026-12-30 09:37 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-30 09:37 · Berk** — critique: internal/tui/settle.go: seven switches over the kind, each with a word or two; one table of words per kind instead, read by a function askWords(t)
+- **2026-12-30 09:39 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
+- **2026-12-30 09:39 · Berk** — waiting: bug hunt (subagent) since 10:39
+- **2026-12-30 09:46 · Berk** — bughunt: change: core/inbox/chatquestion.go:30 - class: a consumer that lists the kinds 'question' and 'reject_request' by hand was not told about the new kinds task and info; example: a chat question and a ticket's '--kind task' (or info) question with the same text are listed twice, and after the chat question is answered the task entry stays, where a kind 'question' one is dropped; ran: scratch test of WithChat in a copy (question: 1 entry open, 0 answered; task and info: 2 open, 1 answered)
+- **2026-12-30 09:46 · Berk** — bughunt: change: internal/cli/flow.go:150-156 - class: a kind with no question text is treated as a typed --kind, also when it came out of --from-lane JSON; example: lane output {"question":"","question_kind":"question"} moving a ticket that asks nothing exits 2 with '--kind says what --question is' though no --kind was passed (the field was ignored before), and on a ticket with a leftover question it re-kinds that old text; ran: echo '<that JSON>' | jaira move <id> --to todo --from-lane human (exit 2)
+- **2026-12-30 09:46 · Berk** — bughunt: change: core/mod/builtin/jaira-cockpit/hooks/board.ts:230,248,434 - class: readers of question in --json get the text without its kind and do not read question_kind (also jaira workers: internal/cli/workers.go:726); example: '--kind task --question "Test the login"' reaches the teamlead session as 'question: Test the login ... ask the person unless it is yours to decide' and the band says it waits for an answer to its question; read (no question_kind anywhere in core/mod/builtin/jaira-cockpit/hooks)
+- **2026-12-30 09:46 · Berk** — hunt report: 3 findings, all change, 0 blockers, as bughunt notes on 98KPD2 | read: the whole diffs of 381fe839 and 2c52943e (settle.go, question.go in full), judgeAndMove to the end of move.go, the move command in flow.go; cockpit hooks/types only as the diff of merge dd52a2f7, docs and role texts as diffs | not read whole: the large files (register.tsx, board.ts, model.go, view.go, tickets.go) and the other listed files, nor the listed test files; no run of the cockpit or of a mixed-version remote answer; seen beyond the id: ticket file names in git --stat output
+- **2026-12-30 09:46 · Berk** — bughunt: done at 2c52943e4 - first hunt, 3 findings (3 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: .claude/skills/jaira/SKILL.md .jaira/lanes/human.md core/inbox/derive.go core/inbox/derive_test.go core/inbox/inbox.go core/lane/builtin/30-human.md core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/move/asked_test.go core/move/move.go core/release/notes/98KPD2.md core/role/builtin/jaira-dispatcher/SKILL.md core/role/builtin/jaira-role-lane/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/jaira/SKILL.md core/shipped/lanes/human.1405837caab89c83.md.gz core/shipped/shipped.sha256 core/ticket/decode_once_test.go core/ticket/question.go core/ticket/question_test.go core/ticket/schema.go docs/COMMANDS.md internal/cli/claim.go internal/cli/flow.go internal/cli/questionkind_test.go internal/cli/setfields.go internal/cli/tickets.go internal/cli/web_write.go internal/tui/edit.go internal/tui/followup.go internal/tui/helpmarks_test.go internal/tui/lanefocus.go internal/tui/modal.go internal/tui/model.go internal/tui/pipeline.go internal/tui/settle.go internal/tui/settle_test.go internal/tui/view.go
+- **2026-12-30 09:46 · Berk** — testing: findings 1 (chatquestion.go lists the kinds by hand) and 2 (kind of an empty question in --from-lane) go back to be fixed; finding 3 is the cockpit's, another worker's files, and stays a note.

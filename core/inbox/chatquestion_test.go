@@ -23,8 +23,9 @@ func TestAQuestionInTheChatAndOnItsTicketIsListedOnce(t *testing.T) {
 		{"the same words about another ticket", "A3K9QP", "Which way?", "Which way?", 2},
 		{"about no ticket", "", "Which way?", "Which way?", 2},
 	} {
-		for _, isAnswered := range []bool{false, true} {
-			tk := &ticket.Ticket{ID: id, Assignee: "me", Status: laneHuman, Question: c.field}
+		for i := range 2 * len(ticket.QuestionKinds) {
+			isAnswered, kind := i%2 == 1, ticket.QuestionKinds[i/2]
+			tk := &ticket.Ticket{ID: id, Assignee: "me", Status: laneHuman, Question: c.field, QuestionKind: kind}
 			derived := Derive(DeriveInput{Tickets: []*ticket.Ticket{tk}, Mine: func(string) bool { return true }, Terminal: func(*ticket.Ticket) bool { return false }})
 			got := WithChat(derived, []question.Question{{File: "f.json", Ticket: c.ticket, Text: c.chat, IsAnswered: isAnswered}}, []*ticket.Ticket{tk})
 			want := c.want
@@ -32,7 +33,7 @@ func TestAQuestionInTheChatAndOnItsTicketIsListedOnce(t *testing.T) {
 				want--
 			}
 			if len(got) != want {
-				t.Errorf("%s, answered %v: %+v, want %d", c.name, isAnswered, got, want)
+				t.Errorf("%s, %s, answered %v: %+v, want %d", c.name, kind, isAnswered, got, want)
 			}
 		}
 	}

@@ -27,7 +27,7 @@ func WithChat(derived []Entry, asked []question.Question, tickets []*ticket.Tick
 		return derived
 	}
 	out := slices.DeleteFunc(slices.Clone(derived), func(e Entry) bool {
-		return (e.Kind == Question || e.Kind == RejectRequest) && slices.ContainsFunc(asked, func(q question.Question) bool {
+		return fromQuestionField(e.Kind) && slices.ContainsFunc(asked, func(q question.Question) bool {
 			return strings.EqualFold(q.Ticket, ticket.Handle(e.ID)) && sameQuestion(q.Head(), e.Text) &&
 				(q.Answered.IsZero() || !e.At.After(q.Answered.Add(noteTime)))
 		})

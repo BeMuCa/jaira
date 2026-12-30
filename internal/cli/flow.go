@@ -134,7 +134,7 @@ one the real move would have returned.`,
 				}
 				if question == "" {
 					question = out.Question
-					if kindName == "" {
+					if kindName == "" && question != "" {
 						kindName = out.QuestionKind
 					}
 				}

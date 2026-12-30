@@ -67,3 +67,24 @@ func TestSetWritesAQuestionWithItsKind(t *testing.T) {
 		t.Errorf("a refused call wrote %v in %v", got["question"], got["status"])
 	}
 }
+
+// The output of a lane may name a kind; without a question it says nothing.
+func TestALaneOutputCarriesTheKind(t *testing.T) {
+	t.Setenv("JAIRA_USER", "berk")
+	dir := boardHere(t)
+	for _, c := range []struct{ out, to, kind, text string }{
+		{`{"question":"test it","question_kind":"task"}`, "human", "task", "test it"},
+		{`{"question":"","question_kind":"task"}`, "todo", "question", "an older one"},
+	} {
+		id := ticket.Handle(createTicket(t, dir, "A ticket", "--assignee", "berk"))
+		if out, err := runCLI(t, dir, "set", id, "question=an older one"); err != nil {
+			t.Fatalf("%v\n%s", err, out)
+		}
+		if out, err := runCLIStdin(t, dir, c.out, "move", id, "--to", c.to, "--from-lane", "backlog"); err != nil {
+			t.Fatalf("%s: %v\n%s", c.out, err, out)
+		}
+		if got := jsonOf(t, dir, "show", id); got["status"] != c.to || got["question"] != c.text || got["question_kind"] != c.kind {
+			t.Errorf("%s: in %v, %v %v", c.out, got["status"], got["question_kind"], got["question"])
+		}
+	}
+}
