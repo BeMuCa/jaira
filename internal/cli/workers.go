@@ -17,6 +17,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/BeMuCa/jaira/core/bgrun"
+	"github.com/BeMuCa/jaira/core/gitref"
 	"github.com/BeMuCa/jaira/core/gitwt"
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/remote"
@@ -472,13 +473,9 @@ func workerRecords(dir string) ([]worker.Record, error) {
 }
 
 func gitCommonDir(dir string) (string, error) {
-	b, err := exec.Command("git", "-C", dir, "rev-parse", "--git-common-dir").Output()
-	if err != nil {
+	common := (&gitref.Repo{Dir: dir}).CommonDir()
+	if common == "" {
 		return "", fail(ExitError, "no_repository", "%s is in no git repository", dir)
-	}
-	common := filepath.FromSlash(strings.TrimSpace(string(b)))
-	if !filepath.IsAbs(common) {
-		common = filepath.Join(dir, common)
 	}
 	return common, nil
 }

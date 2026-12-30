@@ -797,3 +797,44 @@ func TestCloseTabStopsABackgroundSession(t *testing.T) {
 		t.Errorf("herdr was asked about a background session:\n%s", calls)
 	}
 }
+
+// ls, logs and stop see the clone's workers however the path to it is spelled.
+// Through a link to a subdirectory, git's relative answer leads elsewhere when
+// joined onto the link.
+func TestWorkerCommandsThroughSymlinks(t *testing.T) {
+	t.Parallel()
+	r := newWorkerRig(t, "claude-bg")
+	repo, links := r.repo, t.TempDir()
+	sub, wt := filepath.Join(repo, "a", "b"), filepath.Join(filepath.Dir(repo), "side")
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := exec.Command("git", "-C", repo, "worktree", "add", "-q", wt).CombinedOutput(); err != nil {
+		t.Fatalf("worktree add: %v\n%s", err, b)
+	}
+	// A board of its own in the subdirectory: through a link to a directory
+	// without one, no command finds the board above it.
+	if err := os.CopyFS(filepath.Join(sub, ".jaira"), os.DirFS(filepath.Join(repo, ".jaira"))); err != nil {
+		t.Fatal(err)
+	}
+	dirs := []string{repo, sub, wt}
+	for i, to := range []string{repo, sub, wt} {
+		link := filepath.Join(links, strconv.Itoa(i))
+		if err := os.Symlink(to, link); err != nil {
+			t.Fatal(err)
+		}
+		dirs = append(dirs, link)
+	}
+	for _, dir := range dirs {
+		r.repo = repo
+		r.must(t, "worker", "start", r.handle, "--no-parent")
+		r.repo = dir
+		if got := r.ls(t); len(got) != 1 || got[0].State == "gone" {
+			t.Fatalf("ls in %s: %+v, want the one worker", dir, got)
+		}
+		if got := r.must(t, "worker", "logs", r.handle, "-n", "1"); got != "line three\n" {
+			t.Errorf("logs in %s: %q", dir, got)
+		}
+		r.must(t, "worker", "stop", r.handle)
+	}
+}

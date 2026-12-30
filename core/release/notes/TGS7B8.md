@@ -1,0 +1,1 @@
+- jaira worker commands now find the workers when the board is opened through a symlink into its repository
