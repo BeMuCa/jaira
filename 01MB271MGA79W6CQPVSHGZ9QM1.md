@@ -16,7 +16,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:17Z
-updated-at: 2026-12-30T05:34:23Z
+updated-at: 2026-12-30T05:34:25Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -27,7 +27,10 @@ outcome-why: "rebuild and clampCursor only keep the lane index in range, so the 
 outcome-resolves: "leaveEmptyLane in internal/tui/model.go, called where a filter is set and not on reload; checked: concurrency none (no writes), error paths none, unusual input (no hit, no filter, one hit), permissions none."
 executed-by: opus-5-6 medium
 review-summary: "When a filter is set on the board - enter or esc in the / line, the u and M pickers, or b on a milestone - and the lane under the cursor holds no hit, the cursor jumps to the first card of the nearest lane that has one; of two equally near lanes it takes the right one. If the current lane still has a hit, or no lane has one, the cursor stays. Only these moments move it: arrows, typing in the filter and the background reload work as before, so a person can still step onto an empty lane. That solves the problem because the old code only kept the lane number in range and never looked whether the lane was empty. Checked: the new tests fail without the change and pass with it; the filter, lane and arrow tests of the board pass."
-review-gaps: none
+review-gaps: |-
+  note: edge: internal/tui/model.go:1064 - with empty lanes drawn whole (z), a filter left unchanged also moves the cursor off an empty lane stepped onto on purpose: / then esc with nothing typed, or u then enter with nothing ticked (run: lane 3 -> 2). One arrow key undoes it. Fix: skip the jump when esc or a picker leaves the filter as it was; needs a choice, because enter is asked to jump always
+  note: elsewhere: internal/tui/model.go:2353 (notify) - a failed background fetch while a filter is being typed closes the filter line; the typed filter stays and the cursor sits on the emptied lane (run: lane 9, no card selected). There before this change; new ticket
+  note: elsewhere: internal/tui/boardwindow.go:81 (showBoard) - switching boards with a filter set puts the cursor on lane 0, with hits or without (read, not run). There before this change; new ticket
 test-verdict: "pass: go test ./internal/tui -run 'Filter|Arrows|Fold|Lane|Layer' green, wintrap and shipped-version checks green; DoD 1-5 verified in the tree; real board in tmux: filter Alpha moved the selection off the emptied Todo lane to Backlog, filter Beta then enter opened the only hit. Writes nothing, so no failure path or second writer applies. whole suite: not run (tests: affected)"
 hunt-verdict: "pass: bughunt done at 4ffbff383, 1 change (no blocker: esc or a picker with an unchanged filter also leaves an empty lane; known limit), 1 pre-existing (note for the person)"
 ---
