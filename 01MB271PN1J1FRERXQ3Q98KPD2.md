@@ -1,7 +1,7 @@
 ---
 id: 01MB271PN1J1FRERXQ3Q98KPD2
 title: "Die Human-Lane unterscheidet Frage, Aufgabe und Information"
-status: review
+status: signoff
 ready: true
 creator: Berk
 goal: "Ein Mensch sieht bei einem Ticket, das auf ihn wartet, sofort, ob er etwas beantworten, etwas tun oder nur etwas zur Kenntnis nehmen soll."
@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:20Z
-updated-at: 2026-12-30T10:23:36Z
+updated-at: 2026-12-30T10:23:37Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -52,6 +52,7 @@ review-check: |-
   5. Mit Esc zurück, "Switch the old export off" öffnen und einmal a drücken: Es kommt kein Fenster; das Ticket steht sofort in "in-progress", unter "progress" steht "read and confirmed".
   6. Mit Esc zurück und i drücken: In den Notifications steht keines der drei Tickets mehr als Frage, Aufgabe oder Information. Zum Beenden Esc, dann q; die nächste Rückfrage des Skripts mit Strg+C abbrechen.
 stop-after-fix: "true"
+given-back: 0 before round 4
 ---
 
 # Die Human-Lane unterscheidet Frage, Aufgabe und Information
@@ -106,3 +107,4 @@ stop-after-fix: "true"
 - **2026-12-30 10:15 · Berk** — worked: review on opus-5-6 medium (by jaira move)
 - **2026-12-30 10:17 · Berk** — set stop-after-fix: the correction is about 20 lines, no lock, no parser. An answer now names the question it is for, and the move refuses inside its write when the ticket asks something else (move.ErrAsksElse).
 - **2026-12-30 10:23 · Berk** — review: done at afc421f05
+- **2026-12-30 10:23 · Berk** — worked: review on opus-5-6 medium (by jaira move)
