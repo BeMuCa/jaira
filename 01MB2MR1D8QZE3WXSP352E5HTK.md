@@ -17,13 +17,17 @@ tags:
 blocked-by: []
 related: []
 follows: 01MAVJY9KFK1KY9S9TA3ZX93X2
-commits: []
+commits:
+  - d51065173449239da99b819256a73793b4fe51c3
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T05:49:21Z
+updated-at: 2026-12-30T05:49:25Z
 updated-by: Berk
 claimed-by: 2E5HTK-worker
 claimed-at: 2026-12-30T05:26:41Z
-executed-by: opus-5-6 medium
+executed-by: opus-5-6 low
+outcome-what: "A computer moves or removes only its own message key on the people list: whoami --join/--set/--here take only that key along and name the others, people alias takes no line of keys, people distrust and trust --own ask on the newest list whether this computer stands on the line."
+outcome-why: "Keys of two people can stand on one line since 0.8; join, alias and distrust went by the name alone, so one could take or remove the other's key."
+outcome-resolves: "One rule in core/people (Person.Has, List.leave) and Box.holds; tests per item. Checked: a lost race runs the change again on the newer list, offline changes nothing, a computer without a key, damaged key words, two lines of one name."
 ---
 
 # Auf der Personenliste kann niemand den Schluessel einer anderen Person mitnehmen oder entfernen
