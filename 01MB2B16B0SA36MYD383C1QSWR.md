@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:03:57Z
-updated-at: 2026-12-30T08:02:30Z
+updated-at: 2026-12-30T08:02:32Z
 updated-by: Berk
 claimed-by: C1QSWR-worker
 claimed-at: 2026-12-30T07:57:31Z
@@ -36,7 +36,8 @@ claimed-at: 2026-12-30T07:57:31Z
   proof: internal/tui/noteexpiry_test.go TestSettingsHaveHowLongNotificationsStay
 - [x] Ein verschwundener Eintrag kommt nicht als neu zurueck, auch nicht nach jaira fetch; Test
   proof: core/inbox/expiry_test.go TestAnExpiredEntryDoesNotComeBack; internal/cli/web_messages_test.go TestWhatIsOverIsGoneEverywhere
-- [ ] Board, jaira inbox und jaira web zeigen dasselbe; Test
+- [x] Board, jaira inbox und jaira web zeigen dasselbe; Test
+  proof: internal/cli/web_messages_test.go TestWhatIsOverIsGoneEverywhere; internal/tui/noteexpiry_test.go TestTheBoardDropsWhatIsOver
 - [ ] Tickets und Nachrichten selbst werden nie geloescht; Test
 - [ ] Release-Notiz in core/release/notes/<HANDLE>.md
 
