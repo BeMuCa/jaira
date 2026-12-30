@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:15Z
-updated-at: 2026-12-30T05:49:47Z
+updated-at: 2026-12-30T05:49:50Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -87,3 +87,4 @@ review-check: "1. cd ~/code/X_General/jaira-GZ9QM1 && D=$(mktemp -d) && PATH=$HO
 - **2026-12-30 05:46 · Berk** — hunt report: 2 findings, 1 change (no blocker), 1 pre-existing, both notes on DNKCYF | read whole: the 7 listed files; read in part: modal.go, keylayout.go, paste.go, refs.go, Store.Reject and Syncer.Reject | not checked: the rest of the internal/tui package was not read whole; no real terminal was driven, only the model through go test; the full suite was not run
 - **2026-12-30 05:46 · Berk** — bughunt: done at ea30a99d1 - first hunt, 2 findings (1 change, 0 of them blockers, 1 pre-existing); concurrency, error paths, input, permissions checked; files: core/release/notes/DNKCYF.md internal/tui/fitwindow_test.go internal/tui/model.go internal/tui/reject.go internal/tui/reject_test.go internal/tui/rejectref_test.go internal/tui/view.go
 - **2026-12-30 05:47 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-30 05:49 · Berk** — review: done at ea30a99d1
