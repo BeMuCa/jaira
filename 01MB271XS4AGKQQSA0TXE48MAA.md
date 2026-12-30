@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:27Z
-updated-at: 2026-12-30T07:06:02Z
+updated-at: 2026-12-30T07:06:05Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -27,7 +27,8 @@ claimed-at: 2026-12-30T07:03:16Z
 
 ## Definition of Done
 
-- [ ] m auf einem Eintrag oeffnet das genannte Ticket; bei mehreren erscheint die Auswahl wie im Chat; Test
+- [x] m auf einem Eintrag oeffnet das genannte Ticket; bei mehreren erscheint die Auswahl wie im Chat; Test
+  proof: internal/tui/notetickets_test.go TestMOpensTheTicketANotificationNames, TestMOnAChatQuestionListsItsTickets
 - [ ] Das gilt fuer alle Abschnitte, auch fuer Fragen aus Chats; Test
 - [ ] esc fuehrt zurueck zum selben Eintrag; Test
 - [ ] Tickets im Logbook, im Archiv oder nur auf dem Ref oeffnen sich lesend oder sagen, wo sie liegen; Test
