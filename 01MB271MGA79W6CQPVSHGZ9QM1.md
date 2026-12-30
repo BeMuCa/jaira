@@ -16,7 +16,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:17Z
-updated-at: 2026-12-30T05:34:37Z
+updated-at: 2026-12-30T05:35:14Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -84,3 +84,4 @@ given-back: 0 before round 1
 - **2026-12-30 05:32 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-30 05:34 · Berk** — review: done at 4ffbff383
 - **2026-12-30 05:34 · Berk** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-30 05:35 · Berk** — report: a filter moves the selection off a lane it emptied | signoff, context unknown | open: 3 notes, none a blocker; whole suite: not run yet
