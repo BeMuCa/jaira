@@ -1,7 +1,7 @@
 ---
 id: 01MB285TZFGRDW7HC5JPPZ2DQ5
 title: "In den Notifications sieht man sofort, was zu welchem Abschnitt gehoert und ob er offen ist"
-status: optimize
+status: testing
 ready: true
 creator: Berk
 assignee: Berk
@@ -69,3 +69,4 @@ review-gaps: "noteRow.kind() went with the dimming; inbox.YourMove stays, the pa
 - **2026-12-30 06:01 · Berk** — decision (worker 2026-12-30): enter on a heading first shows what is hidden and folds up only when nothing is. Before, enter on a folded section whose entries were all visible did nothing you could see.
 - **2026-12-30 06:02 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-30 06:03 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-30 06:03 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
