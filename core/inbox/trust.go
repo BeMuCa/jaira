@@ -370,7 +370,7 @@ type roster struct {
 // isMe says whether name is one the user goes by on the list now. The list decides
 // that, so it is for showing only: what a key may do is up to owned.
 func (b *Box) isMe(l *people.List, name string) bool {
-	return slices.ContainsFunc(b.Me, func(m string) bool { return l.Same(m, name) })
+	return slices.ContainsFunc(b.namesOn(l), func(m string) bool { return l.Same(m, name) })
 }
 
 // owned says whether p, a line of l, is the user's own: this computer itself holds the
@@ -437,7 +437,7 @@ func (b *Box) roster(l *people.List) (*roster, error) {
 			r.fresh[n] = append(r.fresh[n], fresh...)
 		}
 		r.ours = append(slices.Clone(k.mine), k.own)
-		if p := l.Find(b.me()); p != nil && !b.owned(l, k, p) {
+		if p := l.Find(b.meOn(l)); p != nil && !b.owned(l, k, p) {
 			r.unheld = p
 			r.apart = slices.ContainsFunc(p.Keys, func(w string) bool { key, ok := parseKey(w); return ok && key.Word != k.own })
 		}

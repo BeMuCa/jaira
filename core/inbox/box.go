@@ -69,13 +69,16 @@ var errNobody = errors.New("nobody to write as: set git's user.name first")
 func (b *Box) me() string { return first(b.Me) }
 
 // meOn is me on the list l.
-func (b *Box) meOn(l *people.List) string {
+func (b *Box) meOn(l *people.List) string { return first(b.namesOn(l)) }
+
+// namesOn is Me on the list l.
+func (b *Box) namesOn(l *people.List) []string {
 	if b.Names != nil {
 		if names := b.Names(l); names != nil {
-			return first(names)
+			return names
 		}
 	}
-	return b.me()
+	return b.Me
 }
 
 func first(names []string) string {
@@ -279,7 +282,7 @@ type pairRef struct {
 // slugs are the inboxes of this user, under every name l gives them.
 func (b *Box) slugs(l *people.List) map[string]bool {
 	mine := map[string]bool{}
-	for _, me := range b.Me {
+	for _, me := range b.namesOn(l) {
 		for _, n := range append(l.Names(me), me) {
 			mine[Slug(n)] = true
 		}

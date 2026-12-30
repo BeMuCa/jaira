@@ -290,3 +290,28 @@ func TestAKeptYesOutlivesATakenName(t *testing.T) {
 		t.Errorf("%d keys, want one of each", n)
 	}
 }
+
+// Under a name the list came with only now the first message already says that the
+// person's other computers cannot read it.
+func TestTheFirstMessageUnderANewNameSaysWhoCannotReadIt(t *testing.T) {
+	ada, grace := sharedBoard(t)
+	typed(t, on(t, grace), "", "mailbox", "on")
+	laptop := ada + "-laptop"
+	gitRun(t, filepath.Dir(ada), "clone", "--quiet", strings.TrimSpace(gitOut(t, ada, "remote", "get-url", "origin")), laptop)
+	gitRun(t, laptop, "config", "user.name", "laptop user")
+	gitRun(t, laptop, "config", "user.email", "ada@example.test")
+	gitRun(t, laptop, "checkout", "--quiet", "-b", "talk")
+	gitRun(t, laptop, "commit", "--quiet", "--allow-empty", "-m", "start")
+	typed(t, on(t, laptop), "", "init") // fetches a list without them
+
+	if out, err := runAndSend(t, on(t, ada), "people", "alias", "Ada L", "ada@example.test"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	typed(t, ada, "", "mailbox", "on")
+	on(t, laptop)
+	for i := range 2 {
+		if said := stderrOf(t, func() { typed(t, laptop, "", "msg", "grace", "hello", "--about", "talk") }); !strings.Contains(said, "no other computer of yours counts here") {
+			t.Errorf("message %d says %q", i+1, said)
+		}
+	}
+}
