@@ -688,6 +688,7 @@ f40970a1732ceb90ea58db5d2d741bce6bf814292e320d0ba88249c36cda4dde  core/mod/built
 6be309d723bcd03a4c741e7fcabfd8962af08fafa8d40a126b1e9317bc2dd5f5  core/mod/builtin/jaira-cockpit/hooks/register.tsx
 6e4e777560972000bae5ed02d7522eb8bf3bd6c55af4fc7d8778cb43847ca8df  core/mod/builtin/jaira-cockpit/hooks/register.tsx
 6e65875e5bb42d1bb716c7c707555601e6a6db879d083baa830196951154e40c  core/mod/builtin/jaira-cockpit/hooks/register.tsx
+6ece2d520f86827fffc371e1cf792c2ab613629840a1bf6cd46eff3c521c0e4c  core/mod/builtin/jaira-cockpit/hooks/register.tsx
 6f502f9ba71e298f04218f2305c4ae8efc082ab6306539c2cee40bd670a22c13  core/mod/builtin/jaira-cockpit/hooks/register.tsx
 6f5979ac1d3e0b3d98ac696ec2fefcec64153026e0fad75359a0b7105974bacf  core/mod/builtin/jaira-cockpit/hooks/register.tsx
 7040919fe1b3e07c0579ffcb5c41fb5921e8ad108862b52978a367292ddf41c8  core/mod/builtin/jaira-cockpit/hooks/register.tsx
@@ -1036,6 +1037,7 @@ f8d935b46bd3b6dab1d2bb87365a48e5f9be87be39827c3f72a72a036e4e68d7  core/mod/built
 88d9a44ac2c8833816c3314f47a4deeb3efc2adf738eafe7c1057e7cf94cebd3  core/mod/builtin/jaira-cockpit/hooks/texts.ts
 8acddb4e75e34568c0a635e5518a5bac6b55f0d27f47f08c43fc7c7b9449a948  core/mod/builtin/jaira-cockpit/hooks/texts.ts
 8ccf5186e36f45fefe77f919fa432614e2a6b1960c3fc6d8fa33abcef3e8711b  core/mod/builtin/jaira-cockpit/hooks/texts.ts
+8d623d2699f1972760c14b218eed89ed325d13d25b110f29499be9ec5f3997b2  core/mod/builtin/jaira-cockpit/hooks/texts.ts
 9071dc199b8d9b924b465923e0160885f2fed57668a7f6f2e4b87902de36ef71  core/mod/builtin/jaira-cockpit/hooks/texts.ts
 90f0d128d272fcc89974a407e89e3f68204ce4a8edc1da28afe46e9815964f55  core/mod/builtin/jaira-cockpit/hooks/texts.ts
 91100c8fce80fe53dcd628c7c2829a59561ffa9f54ffee5c297ad29f60fb12f5  core/mod/builtin/jaira-cockpit/hooks/texts.ts
@@ -1583,6 +1585,7 @@ d14efa5e9d690dcd9fbdbd64ed211c4defd9fa9699af5bff23a3ff6d52858ef6  core/role/buil
 d48d26121bf8291069778357181c030a2e67a9be229dbeb9474396210f4998c9  core/role/builtin/jaira-dispatcher/scripts/spawn.sh
 d4df0509ea201c13f95e8b811ca9985cfae0e59188366fd6934eb0fa59fe5090  core/role/builtin/jaira-dispatcher/scripts/spawn.sh
 d8ef88174db59c915d9a5078d47a76fff7ba6986eb388209cddb6194c00328c0  core/role/builtin/jaira-dispatcher/scripts/spawn.sh
+d995809a7853b7b8e05e30fd6e339384d5ea84c6f460943fcfbbc035c7baf1f9  core/role/builtin/jaira-dispatcher/scripts/spawn.sh
 dc1c47881c12d3a5a458a96d9d022c2c98f5e997bc08bdf97f00126b34e9f96a  core/role/builtin/jaira-dispatcher/scripts/spawn.sh
 e263bb02cb157b7e93e061f2f14794c1ebb4d7315f32934453e43b78ba85f51b  core/role/builtin/jaira-dispatcher/scripts/spawn.sh
 e5affcba867ee942388cd26602340e534e4afa7ab5cca0780631dff93b479881  core/role/builtin/jaira-dispatcher/scripts/spawn.sh
@@ -1938,6 +1941,7 @@ f42d7a89bc153e3d1f01cf3d12773b970146dbba25e2c5f264f9e29a3f9a8a2d  core/role/buil
 511dcaa4d4bfc06582767a84610da6de913aaee710c00e885c237811ab9f0719  core/role/builtin/jaira-teamlead/SKILL.md
 56cc8cbe7891bbf21a9499554976a1d7e472b99a74e245664724558e4ab16ae3  core/role/builtin/jaira-teamlead/SKILL.md
 59df958726e656a4a9cb8e927bf50f30a72a0cc5557109a07f72714e93348fc0  core/role/builtin/jaira-teamlead/SKILL.md
+5af348e0d62ea08f4f055d486485c15543c311c1818ebc6f10ee605cba74105d  core/role/builtin/jaira-teamlead/SKILL.md
 5b09cd70fd1a35676ed2762952f607d9628a6fec084a52c646f510554613a5f1  core/role/builtin/jaira-teamlead/SKILL.md
 5c10a598e7c7f52acc78b62b13493aac587a16ed7a765a33c31f8d10dfb59ee8  core/role/builtin/jaira-teamlead/SKILL.md
 5c457c4eb88a7b2c554fc2d7f2d48add829eb988b2674e2eeac1f8f7e43326be  core/role/builtin/jaira-teamlead/SKILL.md
@@ -2193,4 +2197,3 @@ ed2fa361d7ca067dc83b00effc018df51e076e9b7ff08bba8caa94854f759497  core/role/jair
 eff9100ae0307b5363b8ceaea70501723bee8eef2eef3c12e9417472c5bc3884  core/role/jaira/SKILL.md
 f7edf0c6cbbba221c42eedf7d29ff01620bcb540961975a688e11b28591520f8  core/role/jaira/SKILL.md
 ff3723b545abc2ca383efd8ea3ee8164f094912881a5051b732580015cb4c65e  core/role/jaira/SKILL.md
-d995809a7853b7b8e05e30fd6e339384d5ea84c6f460943fcfbbc035c7baf1f9  core/role/builtin/jaira-dispatcher/scripts/spawn.sh
