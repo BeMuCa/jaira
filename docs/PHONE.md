@@ -173,7 +173,10 @@ on the board and no worker changes. The one thing you switch there stands above 
 
 - **Where you are** says for every project of the computer whether you are at the
   computer, on the phone or away, with a switch for each and for all, as `jaira
-  away` does. It needs no Claude Code session, only `jaira web`. **Teamlead accepts
+  away` does. While you are away anywhere it asks above that whether you are back,
+  in your browser's language (English, German, Russian): Yes ends it in every
+  project it names, No leaves the teamlead in charge though you write, and takes
+  an unlocked device. It needs no Claude Code session, only `jaira web`. **Teamlead accepts
   for me** beside each project is `jaira mandate`: an unlocked device turns it on,
   on the computer itself too, and only an "away" from an unlocked device makes it
   count.

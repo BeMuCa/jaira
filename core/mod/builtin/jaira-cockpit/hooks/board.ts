@@ -1134,11 +1134,11 @@ export function upwards(cwd: string): string[] {
   return dirs
 }
 
-// The oldest jaira the cockpit relies on: Give back moves a ticket back out
-// of a person's lane without --force, which jaira refuses before 0.3.7. The
+// The oldest jaira the cockpit relies on: 'jaira back --answer', which carries
+// the answer to "are you back?", came after 0.8.10. The
 // mod also installs on its own from the marketplace, beside any jaira, so
 // this is the one place that says which one it needs.
-export const MIN_JAIRA = '0.3.7'
+export const MIN_JAIRA = '0.8.11'
 
 // The version `jaira --version` printed (`jaira version 0.3.7`), or undefined
 // where it names none — a build from source says `dev`, which is no release

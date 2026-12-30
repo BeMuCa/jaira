@@ -1,0 +1,5 @@
+- Answer "Are you back?" with "Yes, I'm here" or "No, the teamlead stays in charge": this question replaces "Back" and "Back everywhere" in the cockpit while you are away, and stands on the Overview of `jaira web` too. It names the projects you are away in, and Yes ends it in all of them.
+- Write while you are away and the cockpit asks the same before your message goes on. No keeps you away, with `jaira mandate` as it was, however much you write; dismiss the question and your message ends "away" in that project, as before.
+- Set `"language"` in `~/.jaira/settings.json` to read that question in German or Russian; `jaira web` takes your browser's language.
+- Use `jaira back --answer yes|no` to answer it at a terminal; `jaira away --json` now also says `kept`, `away_in` and `away_everywhere`.
+- ! Run `jaira update --roles` and restart open Claude Code sessions: the cockpit asks the question only then.

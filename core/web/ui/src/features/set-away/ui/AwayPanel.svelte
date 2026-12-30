@@ -7,7 +7,7 @@
   import * as Card from '@/shared/ui/card';
   import { Input } from '@/shared/ui/input';
   import { fetchAway, setAway } from '../api/away';
-  import { commonOf, mandateOf, STATES, summaryOf, untilOf } from '../model/away';
+  import { commonOf, mandateOf, questionOf, STATES, summaryOf, untilOf } from '../model/away';
   import type { AwayChange, AwayProject, Where } from '../model/types';
 
   // isUnlocked: the page's own session is open; it is this one's too.
@@ -21,6 +21,7 @@
   // When away or the phone ends by itself, as a time of day; '' for never.
   let until = $state('');
   const writer = useWriter();
+  const question = $derived(questionOf(projects ?? [], navigator.language));
 
   // Only the load started last may write the panel.
   let loads = 0;
@@ -85,6 +86,19 @@
   </div>
 {/snippet}
 
+{#if question}
+  <Card.Root size="sm" class="my-3 gap-2 px-(--card-spacing)">
+    <p class="font-semibold">{question.text}</p>
+    <div class="flex flex-wrap items-center gap-1.5">
+      <Button size="sm" class="touch:min-h-11" disabled={isBusy} onclick={() => send({ back: true })}>{question.yes}</Button>
+      {#if question.no}
+        <!-- No takes this device's signature: the mandate goes on by it. -->
+        <Button size="sm" class="touch:min-h-11" variant="outline" disabled={isBusy || !isUnlocked} onclick={() => send({ back: false })}>{question.no}</Button>
+        {#if !isUnlocked}<span class="text-muted-foreground text-sm">{question.locked}</span>{/if}
+      {/if}
+    </div>
+  </Card.Root>
+{/if}
 {#if projects && projects.length > 0}
   <Card.Root size="sm" class="my-3 px-(--card-spacing)">
     <details>

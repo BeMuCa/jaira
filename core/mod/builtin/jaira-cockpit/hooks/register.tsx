@@ -14,6 +14,7 @@ import {
   agentName, AGENT_ORIGINS, asideOf, capped, clipReport, fitTranslations, heldLabel, heldOf, DIGESTED, isAgentReport, isAside, isUnread, isUnscoped, keyOf, listReports, NOTIFICATION,
   ALL_REPORTS, projectKeys, reportArgs, reportId, REPORTS_SHOWN, reportsIn, reportTickets, reportTranslatePrompt, rewriteRow, showReport, stamp, ticketOfKey, TICKETS, VIEW_START, type Report, type Reports, type ViewAt,
 } from './filter.ts'
+import { awayWhere, returnWords } from './return-words.ts'
 import { AT_COMPUTER, BY_PERSON, isWriting, leaveOf, presenceOf, returnOf, SILENT_MS } from './presence.ts'
 import { handedOf, isTeamleadStart, MAIL_EVERY_MS, mailLine, TEAMLEAD_SKILL } from './mail.ts'
 import { body, peerAddress, peerName, peerText, source } from './frame.ts'
@@ -3430,7 +3431,7 @@ async function givingBack($: EngineInterface, id: string, lane: string, to: stri
     await fail($, `${t.giveBack} ${id}`, away.text, away.reason)
     return refreshBoard($)
   }
-  // Back to an earlier lane needs no --force since jaira 0.3.7 (MIN_JAIRA),
+  // Back to an earlier lane needs no --force since jaira 0.3.7,
   // so any other refusal of the move still stops it. The move goes first: a
   // note written before a refused move would say the ticket went back.
   // The worker is handed the ticket below, once the reason is on it. A jaira
@@ -4325,6 +4326,7 @@ async function enter($: EngineInterface, e: PromptSubmitInput, next: (e: PromptS
   const back = returning
   if (back !== '') news.push(t.isBack(back))
   if (where !== undefined && (back === '' || told !== '')) news.push(where)
+  if (where !== undefined && isWriting(e.origin.kind, e.text) && (await read($, presenceAtom)).isKept) news.push(t.writesAway)
   const aside = await takeAside($)
   if (aside === undefined && news.length === 0) return next(e)
   let entered = false
@@ -4378,13 +4380,55 @@ async function presenceLine($: EngineInterface, isWorker = false): Promise<{ lin
   }
 }
 
-// The person wrote here: 'away' is over in this project, and only here. What
+const askWords = async ($: EngineInterface) => returnWords(languageOf(await settingsJson($)))
+const askedOf = (w: ReturnType<typeof returnWords>, p: Presence) => `${p.isKept ? w.askAgain : w.ask} ${awayWhere(w, p.awayIn ?? [], p.isEverywhere === true)}`
+
+// The person's answer to whether they are back, for every project they are away in.
+// Yes hands back what happened in this one.
+async function answerBack($: EngineInterface, isBack: boolean): Promise<string | undefined> {
+  const done = await jaira($, await $.session.cwd(), ['back', '--answer', isBack ? 'yes' : 'no', '--json'], BY_PERSON)
+  if (!done.ok) await fail($, t.awaySwitch, done.why)
+  wroteAt = await $.clock.now()
+  await readPresence($)
+  return done.ok ? returnOf(done.out) : undefined
+}
+
+// Asked before their message goes on. undefined where nobody answered: a -p run, or
+// the question dismissed.
+let askingBack = ''
+async function askBack($: EngineInterface, now: Presence): Promise<boolean | undefined> {
+  const w = await askWords($)
+  try {
+    askingBack = askedOf(w, now)
+    const said = await $.ui.ask(askingBack, { options: [w.yes, w.no], header: t.backHeader })
+    return said === w.yes ? true : said === w.no ? false : undefined
+  } catch {
+    return undefined
+  }
+}
+
+// The person wrote here: they are asked whether they are back, unless their message
+// says that they leave or they said No before. Without an answer 'away' is over in this
+// project, and only here. What
 // happened meanwhile goes to the model with their words. Where that cannot be written
 // the mandate goes off, for it would act beside them; and they are told.
-async function personWrote($: EngineInterface): Promise<void> {
+async function personWrote($: EngineInterface, isLeaving: boolean): Promise<void> {
   wroteAt = await $.clock.now()
   const now = await readPresence($)
   if (now.state !== 'away' && now.isUntold !== true && now.isUnread !== true) return
+  if (now.state === 'away' && now.isKept === true) return
+  if (now.state === 'away' && !isLeaving) {
+    const isBack = await askBack($, now)
+    if (isBack === false) {
+      await answerBack($, false)
+      return
+    }
+    const what = isBack === undefined ? undefined : await answerBack($, true)
+    if (what !== undefined) {
+      returning = what || returning
+      return
+    }
+  }
   const dir = await $.session.cwd()
   const said = await run($, ['jaira', 'back', '--if-away', '--json'], dir, 15_000)
   if (said?.exitCode === 0) {
@@ -4432,6 +4476,23 @@ function presenceButtons($: EngineInterface, { Button }: Pick<ElementTable, 'But
     <Button key={`${at}-${s}`} label={one[s]} onPress={() => void once($, 'presence', async () => { await setPresence($, s, false) })} />,
     <Button key={`${at}-${s}-all`} label={all[s]} onPress={() => void once($, 'presence', async () => { await setPresence($, s, true) })} />,
   ])
+}
+
+// The question in place of the state while they are away, on the band and in the
+// Overview; after a No only the way back is left of it.
+async function backQuestion($: EngineInterface, { Box, Button, Text }: Pick<ElementTable, 'Box' | 'Button' | 'Text'>, at: string, presence: Presence) {
+  const w = await askWords($)
+  const press = (isBack: boolean) => () => void once($, 'presence', async () => {
+    const what = await answerBack($, isBack)
+    if (what) await show($, t.awayTitle, what)
+  })
+  return (
+    <Box key={`${at}-back`} flexDirection="row" flexWrap="wrap">
+      <Text bold color="warning">{askedOf(w, presence)} </Text>
+      <Button key={`${at}-yes`} label={w.yes} onPress={press(true)} />
+      {presence.isKept ? null : <Button key={`${at}-no`} label={w.no} onPress={press(false)} />}
+    </Box>
+  )
 }
 
 // ── the hooks ────────────────────────────────────────────────────────────
@@ -4644,8 +4705,8 @@ export const register: Register = (on, options) => {
     if (held !== undefined) return held
     personSaid = isPersonsPrompt(e.origin.kind, e.text) ? { text: e.text, saw: threads } : undefined
     if (isWriting(e.origin.kind, e.text)) {
-      await personWrote($).catch(() => undefined)
       const leave = leaveOf(e.text, await $.clock.now())
+      await personWrote($, leave !== undefined).catch(() => undefined)
       if (leave !== undefined) {
         const left = await jaira($, await $.session.cwd(), ['away', ...(leave.until === '' ? [] : ['--until', leave.until])], BY_PERSON)
         if (!left.ok) await fail($, t.awaySwitch, left.why)
@@ -4696,8 +4757,9 @@ export const register: Register = (on, options) => {
     if (e.tool === 'mcp__jaira-cockpit__workers') return { result: await workers($, share) }
     if (e.tool === 'Skill' && e.agentId === undefined && e.skill === TEAMLEAD_SKILL) await isTeamleadNow($).catch(() => undefined)
     totals = { ...totals, tools: totals.tools + 1 }
-    // The cockpit's own cache guard asks through the same tool.
-    if (e.tool === 'AskUserQuestion' && !e.questions.some(q => q.header === t.guardHeader)) {
+    // The cockpit's own cache guard, and its question whether they are back, ask
+    // through the same tool.
+    if (e.tool === 'AskUserQuestion' && !e.questions.some(q => q.header === t.guardHeader || (q.header === t.backHeader && q.question === askingBack))) {
       const settle = await dialog($, e).catch(() => undefined)
       const answered = await next(e)
       await settle?.(answered.result).catch(() => undefined)
@@ -4766,6 +4828,7 @@ export const register: Register = (on, options) => {
     if (head.length === 0 && waiting.length === 0 && decisions.length === 0 && !hasCache && !hasThreads && held.length === 0 && notice === null && release === null && presence.state === 'here' && !isOffered) return next(e)
     const table = $.ui.resolve(e)
     const { Box, Button, Text } = table
+    const question = presence.state === 'away' ? await backQuestion($, table, 'presence', presence) : null
     const plain = e.surface === 'terminal' ? true : undefined
     const bracketed = (label: string) => (plain ? `[ ${label} ]` : label)
     // The session line: context, cache, the advice, threads; what asks for
@@ -4813,7 +4876,7 @@ export const register: Register = (on, options) => {
             the head line says how many wait. The teammates' tickets are in
             the Overview. */}
         {notice !== null ? <Text dimColor wrap="truncate-end">{notice}</Text> : null}
-        {presence.state !== 'here'
+        {presence.state === 'away' ? question : presence.state === 'phone'
           ? <Box key="presence" flexDirection="row" flexWrap="wrap"><Text bold color="warning">{whereLine(presence, now)} </Text>{presenceButtons($, table, 'presence', ['here'])}</Box>
           : isOffered
             ? <Box key="presence-offer" flexDirection="row" flexWrap="wrap"><Text dimColor>{t.silentFor(Math.floor(silent / 60_000))} </Text>{presenceButtons($, table, 'presence', ['away'])}</Box>
@@ -5292,7 +5355,9 @@ export const register: Register = (on, options) => {
     const reports = { unread: await read($, unreadReportsAtom), body: tab === 'reports' ? await reportsTab($, elements) : null }
     const presence = await read($, presenceAtom)
     const { Box, Text } = elements
-    const where = <Box key="overview-where" flexDirection="row" flexWrap="nowrap"><Text wrap="truncate-end">{whereLine(presence, await $.clock.now())} </Text>{presenceButtons($, elements, 'where', (['here', 'phone', 'away'] as const).filter(s => s !== presence.state))}<elements.Button key="where-mandate" label={presence.hasMandate ? t.mandateOff : t.mandateOn} onPress={() => void once($, 'presence', async () => { await setMandate($, presence.hasMandate !== true) })} /></Box>
+    const isAway = presence.state === 'away'
+    const row = <Box key="overview-where" flexDirection="row" flexWrap="nowrap"><Text wrap="truncate-end">{whereLine(presence, await $.clock.now())} </Text>{presenceButtons($, elements, 'where', (['here', 'phone', 'away'] as const).filter(s => s !== presence.state && !(isAway && s === 'here')))}<elements.Button key="where-mandate" label={presence.hasMandate ? t.mandateOff : t.mandateOn} onPress={() => void once($, 'presence', async () => { await setMandate($, presence.hasMandate !== true) })} /></Box>
+    const where = isAway ? <Box key="overview-away" flexDirection="column">{await backQuestion($, elements, 'where', presence)}{row}</Box> : row
     const unread = await read($, overviewReadingAtom) ? overviewWords.reading : overviewDir === undefined ? t.workersNoBoard : overviewWords.unread
     return drawOverview(elements, where, await read($, overviewAtom) ?? unread, reports, await read($, overviewPrsAtom), { rows: (await read($, overviewAtom))?.theirs ?? [], open: await read($, theirsOpenAtom) }, { tab, folded: await read($, overviewFoldedAtom), people: await read($, overviewPeopleAtom), lanes: await read($, overviewLanesAtom), kinds: await read($, overviewKindsAtom) }, {
       close: () => {
