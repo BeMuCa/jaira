@@ -27,7 +27,7 @@ commits:
   - 82392089771ad8b65d89408584d39966af9e7650
   - afaf86764fcc8797427507ee9cd5ea8119bd0ea5
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T07:42:27Z
+updated-at: 2026-12-30T07:42:30Z
 updated-by: Berk
 claimed-by: 2E5HTK-worker
 claimed-at: 2026-12-30T07:32:34Z
@@ -52,7 +52,7 @@ round: 7
 back-from: testing
 back-by: lane
 back-count: 1
-question: ""
+question: "The last correction guesses about lines git's name does not find and broke two things. Take the guess out and say it instead (recommended), or keep moving the key and accept the two faults?"
 ---
 
 # Auf der Personenliste kann niemand den Schluessel einer anderen Person mitnehmen oder entfernen
