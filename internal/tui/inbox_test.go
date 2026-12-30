@@ -1811,6 +1811,27 @@ func TestEnterOnTheHiddenCountShowsThem(t *testing.T) {
 	}
 }
 
+// When the last entry above the count of the hidden leaves by itself, the count goes
+// with it, and the selection onto the heading, where enter shows them just as well.
+func TestTheSelectionGoesFromTheHiddenCountToTheHeading(t *testing.T) {
+	m := oldAndNew(t)
+	press(m, "i")
+	pressKey(m, "down")
+	if err := inbox.Ack(m.store.RepoStateDir(), "fresh"); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.reload(); err != nil {
+		t.Fatal(err)
+	}
+	if r, ok := m.selectedNote(); !ok || r.id() != "heading:TAKEN OVER" {
+		t.Fatalf("the selection is on %q (%v)", r.id(), ok)
+	}
+	press(m, "enter")
+	if m.noteIndex("seen") < 0 {
+		t.Errorf("enter shows nothing: %s", noteIDs(m))
+	}
+}
+
 // In a window with few lines the blank lines and the line about the hidden ones
 // take none from the selected row: it is on the screen wherever the cursor is.
 func TestTheSelectedNotificationIsInALowWindow(t *testing.T) {
@@ -1819,6 +1840,11 @@ func TestTheSelectedNotificationIsInALowWindow(t *testing.T) {
 		inbox.Entry{Key: "ms", Kind: inbox.NewMilestone, Title: "q4", At: time.Now().UTC()},
 		inbox.Entry{Key: "ep", Kind: inbox.PRComment, Title: "c", At: time.Now().UTC()})
 	press(m, "i")
+	m.commsIdx = m.noteIndex("ep")
+	detail := strings.TrimRight(stripANSI(m.commsDetail(m.noteRows[m.commsIdx].entry, 40)), "\n")
+	if out := stripANSI(m.renderNotifications(lipgloss.Height(detail))); strings.Contains(out, "…") {
+		t.Errorf("a detail that just fits loses its end:\n%s", out)
+	}
 	for rows := 1; rows < 14; rows++ {
 		for i := range m.noteRows {
 			m.commsIdx = i

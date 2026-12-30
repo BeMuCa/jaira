@@ -116,6 +116,9 @@ func (m *Model) loadInbox() {
 	}
 	m.layNotes()
 	m.commsGone = ""
+	if title, ok := strings.CutPrefix(selected, "hidden:"); ok && m.noteIndex(selected) < 0 {
+		selected = "heading:" + title // it counts the hidden ones where nothing else is listed
+	}
 	if i := m.noteIndex(selected); i >= 0 {
 		m.commsIdx = i
 	} else if selected != "" {
@@ -1027,7 +1030,7 @@ func (m *Model) renderNotifications(rows int) string {
 			wrap(fmt.Sprintf("%d in this section, %d new", len(r.all), unseen), width, 0) + "\n" +
 			styMeta.Render(wrap(does, width, 0))
 	}
-	return lipgloss.JoinHorizontal(lipgloss.Top, strings.Join(list, "\n"), "   ", clipHeight(detail, rows)) + "\n"
+	return lipgloss.JoinHorizontal(lipgloss.Top, strings.Join(list, "\n"), "   ", clipHeight(strings.TrimRight(detail, "\n"), rows)) + "\n"
 }
 
 // unseenIn is how many of these entries are not looked at yet.
