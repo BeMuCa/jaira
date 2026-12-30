@@ -17,7 +17,7 @@ related: []
 commits:
   - 1807b625a7631c7614686bfd6a03c8c23a105712
 created-at: 2026-12-30T00:54:13Z
-updated-at: 2026-12-30T01:06:17Z
+updated-at: 2026-12-30T01:06:19Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -62,3 +62,4 @@ review-summary: core/gitrepo/derive.go BranchesNamingTicket sucht auf fremden Br
 - **2026-12-30 01:05 · Berk** — Messung im jaira-Repo (4479 Commits, 145 Branches), bestes von 5 Laeufen, alle wartenden Tickets ohne eigenen Branch: vorher 59-99 ms, jetzt 74-119 ms, also 4 bis 52 ms mehr je Oeffnen. Tickets mit eigenem Branch gehen den alten Weg. Von Hand geprueft, nur lesend: R68J0X und 3ADC5S zeigen Code von origin/feat/wfhpzt, JAS3WT und BKHK32 von feat/cn3sy9.
 - **2026-12-30 01:05 · Berk** — Falle: jairas Sicherungsbranch jaira/board nennt in seinen Commits jedes Ticket mit der langen ID. Eine Suche nach der langen ID auf allen Branches zeigte darum bei fast jedem Ticket rund 50 fremde Dateien. Auf anderen Branches wird deshalb nur nach dem Kuerzel gesucht; ein Code-Commit mit nur der langen ID kommt in diesem Repo ausserhalb von HEAD nicht vor.
 - **2026-12-30 01:05 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-30 01:06 · Berk** — critique: core/gitrepo/derive.go BranchesNamingTicket sucht auf fremden Branches noch nach der langen ID und nennt darum jaira/board als Ort der Arbeit (gemessen mit 01MAYSJ2YDZT2GK7RWE45AVTFV); wie CommitsOnAnyBranch nur das Kuerzel suchen
