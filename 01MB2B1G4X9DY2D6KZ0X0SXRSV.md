@@ -16,7 +16,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:07Z
-updated-at: 2026-12-30T06:59:33Z
+updated-at: 2026-12-30T07:02:37Z
 updated-by: Berk
 claimed-by: 0SXRSV-worker
 claimed-at: 2026-12-30T06:57:10Z
@@ -24,7 +24,7 @@ outcome-what: "A message begun and not sent stands dimmed under the conversation
 outcome-why: "The draft was kept but invisible until the second enter, so it looked lost."
 outcome-resolves: "draftTo, keyComms, chatComposer and chatLabel in internal/tui/inbox.go. Checked: a double enter does not send; input: blanks only, control characters cleaned for the screen; nothing is written to disk, permissions unchanged."
 executed-by: opus-5-6 medium
-review-summary: "none"
+review-summary: "A message begun in the Chat tab and not sent is now visible: it stands dimmed as 'draft: ...' under the conversation as soon as its person is selected, and the people list says 'draft' beside everybody who has one, where the column has room. Enter on such a person opens the line at the end of the text; the enter right after it only says 'press enter again to send this', so the old habit of two enters sends nothing. Whoever has a draft stays in the list, sorted like the others (core/inbox/look.go, Around.Kept), also after a send that failed. truncate in view.go no longer slows down on a long text. Full review: the last round is 59 changed lines. The three edges of the previous review are closed as asked, each with a test; two narrow leftovers are in the gaps."
 review-gaps: none
 test-verdict: "pass: after the third correction go test ./internal/tui -run 'Chat|Draft|Mention|Suggest|Comms|Inbox|Conversation|EveryScreen|Everybody|Resumed|List' green; earlier rounds as noted, real board in tmux included. Item 5 left for the person; whole suite: not run (tests: affected)"
 hunt-verdict: "pass: bughunt done at 61b8aa116 (reading 5, no blocker, 2 small ones as notes); closing hunt done at 9b7672942; 2 blockers found and fixed in all"
