@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:15Z
-updated-at: 2026-12-30T05:52:30Z
+updated-at: 2026-12-30T05:58:00Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -28,7 +28,7 @@ outcome-what: "R opens a window: ID, title, where the ticket goes and how it com
 outcome-why: "R opened one line at the bottom where enter rejected at once, and nothing said what happens to the ticket."
 outcome-resolves: "Window and keys in internal/tui/reject.go; confirmReject takes an empty reason. Checked: concurrency (a ticket changed meanwhile is refused as before), error paths (a failed ref write says nothing was written), input (paste, y and x as letters, long reason, low window), permissions unchanged."
 executed-by: opus-5-6 medium
-review-summary: "none"
+review-summary: "Delta review from ea30a99d1 (13 changed lines), on top of the full first review. R opens a window that names the ticket, says where it goes and how it comes back, and takes a reason; enter leads to the buttons, only y there rejects, x or esc cancels. New since the first review: where the window is too narrow for both buttons on one line they stand under each other, so cancel is no longer cut at 30 columns, and the window test has a 30x24 case. That answers the one fix-now finding."
 review-gaps: none
 test-verdict: "pass: go test ./internal/tui -run 'Reject|EveryScreen|Unseen' green after the fix, 30x24 included; item 7 left for the person; whole suite: not run"
 hunt-verdict: "pass: stop-after-fix, no hunt in round 2"
