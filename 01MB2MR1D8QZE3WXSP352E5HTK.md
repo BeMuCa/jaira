@@ -1,7 +1,7 @@
 ---
 id: 01MB2MR1D8QZE3WXSP352E5HTK
 title: Auf der Personenliste kann niemand den Schluessel einer anderen Person mitnehmen oder entfernen
-status: critique
+status: optimize
 ready: true
 creator: Berk
 assignee: Berk
@@ -23,7 +23,7 @@ commits:
   - 69b894cf97d95eea77ea203f45d9f9bcec5eb2c2
   - 4ee17805ad0790d0885bb2832ce5d999e7318b2b
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T06:08:52Z
+updated-at: 2026-12-30T06:08:53Z
 updated-by: Berk
 claimed-by: 2E5HTK-worker
 claimed-at: 2026-12-30T05:26:41Z
@@ -103,3 +103,4 @@ back-count: 2
 - **2026-12-30 06:05 · Berk** — Root of both: somebody whose key is on a line with another person's id, and who has not answered yet, was treated as deciding for that line. Rule now, Box.decides: switching the mailbox and taking keys off needs this computer's id on the line, or a line without any id; the own key alone only reads and sends. --join and the question mean the chosen name first where the list has it.
 - **2026-12-30 06:08 · Berk** — Durchsicht, neuester Stand: mailbox on/off und people distrust fragen Box.decides (eigene id auf der Zeile, oder eigener Schluessel auf einer Zeile ganz ohne id). Lesen, senden und das Nachtragen des eigenen Schluessels fragen Box.holds. Holen und Verknuepfen bewegen keinen Schluessel. Der Rest der ersten Durchsicht gilt.
 - **2026-12-30 06:08 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
+- **2026-12-30 06:08 · Berk** — worked: critique on opus-5-6 low (by jaira move)
