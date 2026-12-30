@@ -21,7 +21,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:01Z
-updated-at: 2026-12-30T11:15:47Z
+updated-at: 2026-12-30T11:15:50Z
 updated-by: Berk
 claimed-by: 7ZB172-worker
 claimed-at: 2026-12-30T11:03:08Z
@@ -39,7 +39,8 @@ claimed-at: 2026-12-30T11:03:08Z
   proof: Recurring.Fixed in core/settings/recurring.go; TestEveryRecurringTaskSaysWhatAPersonNeeds, and the page test looks for each reason
 - [x] Die Aufgaben des Cockpits stehen mit auf der Seite und lesen dieselbe Einstellung; Test
   proof: core/mod/builtin/jaira-cockpit/hooks/intervals.ts; TestTheCockpitHasTheSameIntervals; cockpit test 'an interval changed in the settings counts within a minute'
-- [ ] Ein Test schlaegt an, wenn eine neue wiederkehrende Aufgabe in keiner Liste steht
+- [x] Ein Test schlaegt an, wenn eine neue wiederkehrende Aufgabe in keiner Liste steht
+  proof: core/settings/recurring_test.go TestEveryTimerIsOnThePageOrSaysWhyNot
 - [ ] Release-Notiz in core/release/notes/<HANDLE>.md
 - [ ] Je Aufgabe steht dort auch, was sie ausserhalb des Abstands ausloest, z. B. Refs holen: beim Start des Boards und bei Befehlen wie pull, msg, handover und reject; Test
 
