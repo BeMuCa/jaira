@@ -32,7 +32,7 @@ commits:
   - 9e66033a34b115d9fb40f23db3724624d8f87647
   - f59585f2d6ff57595f1fde3a14329a093a3c9049
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T09:21:49Z
+updated-at: 2026-12-30T09:22:15Z
 updated-by: Berk
 claimed-by: 2E5HTK-review
 claimed-at: 2026-12-30T09:16:50Z
@@ -274,3 +274,4 @@ review-verdict-gaps: |-
 - **2026-12-30 09:20 · Berk** — bughunt: done at f59585f2d - fix check, 1 findings (1 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: .claude/skills/jaira/SKILL.md .jaira/lanes/brainstorm.md core/board/announce.go core/board/announce_test.go core/identity/identity.go core/inbox/box.go core/inbox/mailbox.go core/inbox/trust.go core/lane/builtin/05-brainstorm.md core/people/keys_test.go core/people/people.go core/people/people_test.go core/release/notes/0PME2J.md core/release/notes/2E5HTK.md core/role/builtin/jaira-role-brainstorm/SKILL.md core/role/jaira/SKILL.md core/shipped/lanes/brainstorm.0d6a105f8d5178d8.md.gz core/shipped/shipped.sha256 docs/COMMANDS.md docs/adr/0080-sync-messages-are-encrypted-and-signed.md internal/cli/fetch.go internal/cli/goal_test.go internal/cli/mailbox_test.go internal/cli/msg.go internal/cli/name.go internal/cli/people.go internal/cli/people_test.go internal/cli/tickets.go internal/cli/whoami.go
 - **2026-12-30 09:21 · Berk** — The verdict in review-verdict is the fresh reviewer's, for f59585f2d; the move to signoff is only carried out here, after the hunt the gate asked for.
 - **2026-12-30 09:21 · Berk** — The gate refuses signoff: after a hunt found a blocker it wants one closing hunt over the whole change. The one of 07:10 at 7ec5d2d7a read the whole change but found blockers and is recorded as a fix check, as jaira hunt named it then. Options: 1. (Recommended) one closing hunt over the whole change at f59585f2d, only a leak, lost data or a crash is fixed. 2. A person passes --force.
+- **2026-12-30 09:22 · Berk** — decision (teamlead 2026-12-30): hunt: option 1. One closing hunt over the whole change at f59585f2d, because jaira's gate asks for it and the last whole reading was before the final corrections. Only a leak, lost data or a crash is fixed, the rest are notes. No --force. If it finds one of these, the ticket goes to Berk with the finding instead of another round. Decided by the teamlead session, not by Berk.
