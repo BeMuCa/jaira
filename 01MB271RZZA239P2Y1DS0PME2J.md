@@ -21,7 +21,7 @@ commits:
   - 683c90a3c462472f91fb07e73367124d25f4869f
   - 88c7ec8fe200308c1dac34bfe425a4e7470c72fa
 created-at: 2026-12-30T00:54:22Z
-updated-at: 2026-12-30T07:52:53Z
+updated-at: 2026-12-30T07:57:40Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -107,3 +107,4 @@ blocker-rule: ""
 - **2026-12-30 07:52 · Berk** — bughunt: change: internal/cli/tickets.go:204 - class: a pointer goal whose narrowing names something with . , : ; in it is no longer warned about, because narrowing words exclude those characters and must reach the end; example: 'Like ticket 8, but for Node.js', 'Wie Ticket 8, nur ohne .jaira/lanes' (both matched the pattern of 683c90a3c). Effect: a missing hint only. Not a blocker. ran: go test -overlay probe of goalPointsAway (warns=false)
 - **2026-12-30 07:52 · Berk** — hunt report: 2 findings, both change, 0 blockers, as bughunt notes on 0PME2J | read as a diff since 683c90a3c: internal/cli/tickets.go (pointer, goalPointsAway, warnOfGoal and its 2 callers), internal/cli/goal_test.go; the 2 goal tests pass | not checked: the rest of internal/cli (no suite run, another one was going on); no concurrency, error-path or permission surface in the correction
 - **2026-12-30 07:52 · Berk** — bughunt: done at 88c7ec8fe - fix check, 2 findings (2 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: .claude/skills/jaira/SKILL.md .jaira/lanes/brainstorm.md core/board/announce.go core/board/announce_test.go core/lane/builtin/05-brainstorm.md core/release/notes/0PME2J.md core/role/builtin/jaira-role-brainstorm/SKILL.md core/role/jaira/SKILL.md core/shipped/lanes/brainstorm.0d6a105f8d5178d8.md.gz core/shipped/shipped.sha256 internal/cli/goal_test.go internal/cli/tickets.go
+- **2026-12-30 07:57 · Berk** — bughunt: change: internal/cli/tickets.go:200 - class: the likeness branch takes "to" after "same", so a goal whose "to #N / to ticket N" only names where something goes or who gets it is warned about as pointing away, though it says itself what is wanted ("to" belongs to "identical to"); example: "Everybody gets the same access to #12", "Add the same label to ticket 8", "Move the same file as ticket 8" is the neighbouring "as" case; a hint on stderr only, the goal is written - not a blocker; ran: the regex copied from tickets.go in a probe program, and jaira create --goal "Everybody gets the same access to #12" (warns, exit 0)
