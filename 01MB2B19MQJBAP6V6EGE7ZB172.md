@@ -1,7 +1,7 @@
 ---
 id: 01MB2B19MQJBAP6V6EGE7ZB172
 title: "Eine Settings-Seite zeigt alles, was jaira regelmaessig von selbst tut, und wie oft"
-status: optimize
+status: testing
 ready: true
 creator: Berk
 assignee: Berk
@@ -103,3 +103,4 @@ back-count: 2
 - **2026-12-30 12:34 · Berk** — round 3: the three findings of f73c09743 fixed at one place (everyEntries in core/settings/recurring.go). The hunter of that reading was cut off by the usage limit after its closing line; its findings were checked against the code before the fix.
 - **2026-12-30 12:34 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
 - **2026-12-30 12:34 · Berk** — worked: critique on opus-5-6 low (by jaira move)
+- **2026-12-30 12:34 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
