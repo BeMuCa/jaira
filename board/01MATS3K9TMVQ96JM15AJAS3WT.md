@@ -1,7 +1,7 @@
 ---
 id: 01MATS3K9TMVQ96JM15AJAS3WT
 title: Im Chat hat jede Unterhaltung ihren eigenen Entwurf; Text fuer A steht nicht in der Zeile von B
-status: signoff
+status: done
 ready: true
 creator: Berk
 assignee: Berk
@@ -16,9 +16,13 @@ tags:
 blocked-by: []
 related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
-commits: []
+commits:
+  - cf419e9fbf60149f696c288517b5a18e338582d8
+  - 413c724e3a3b2a3f4e82b5f1863d173fdf6b6203
+  - f5212aab59a86888adc6bb3100029a5349d49691
+  - c2964600c9a96bb4fbae3127c1e93ec1db9fc073
 created-at: 2026-12-27T03:36:01Z
-updated-at: 2026-12-27T23:45:04Z
+updated-at: 2026-12-30T02:17:27Z
 updated-by: Berk
 claimed-by: CN3SY9-worker
 claimed-at: 2026-12-27T22:58:17Z
@@ -69,3 +73,5 @@ given-back: 0 before round 1
 - **2026-12-27 23:25 · Berk** — waiting: fresh review of feat/cn3sy9 for CN3SY9, BKHK32 and JAS3WT (background agent) since 00:25
 - **2026-12-27 23:33 · Berk** — review: done at 413c724e3
 - **2026-12-27 23:45 · Berk** — bughunt: done at cf419e9fb - 9 findings (9 change, 2 of them blockers, 0 pre-existing) over feat/cn3sy9 (CN3SY9, BKHK32, JAS3WT), first hunt; concurrency, error paths, input, permissions checked; files: README.md core/inbox/derive.go core/inbox/derive_test.go core/inbox/inbox.go core/inbox/inbox_test.go core/release/notes/BKHK32.md core/release/notes/CN3SY9.md internal/cli/inbox.go internal/tui/inbox.go internal/tui/inbox_test.go internal/tui/model.go internal/tui/view.go (the one hunt over the branch, copied from CN3SY9 where its findings are; none was about the drafts)
+- **2026-12-30 02:15 · Berk** — Berk am 30.12.2026: 'JAS3WT annehmen', nach der Demo ('hab ich gesehen'). Den unsichtbaren Entwurf loest 0SXRSV.
+- **2026-12-30 02:17 · Berk** — answer: Nimmst du JAS3WT an, wenn der Rest über 0SXRSV kommt? -> JAS3WT annehmen

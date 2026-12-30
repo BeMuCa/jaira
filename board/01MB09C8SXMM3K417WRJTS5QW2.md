@@ -1,7 +1,7 @@
 ---
 id: 01MB09C8SXMM3K417WRJTS5QW2
 title: "Speicherschutz: vier Raender aus dem Review von ZZAX2Y"
-status: review
+status: done
 ready: true
 creator: Sascha
 goal: jaira queue und der Hinweis auf beendete Worker sagen nie etwas Falsches und verschweigen kein fehlendes Limit.
@@ -19,26 +19,58 @@ tags:
 blocked-by: []
 related: []
 follows: 01MAZ9FD31GA2AXXG7MGZZAX2Y
-commits: []
+commits:
+  - 82a05bcd21c3844690e4d1192e766576680d787c
+  - d8aa012c3c56ee412623ffc88afc75ea065f643f
+  - 17097cca315554bfee1ada730948a9e5f8850490
+  - 19862b2317ff91285471f20e4d8a44ae91216982
+  - e915c7b8f41068318d3ea6be42649f38b8021ed2
+  - 2e3bc2aeeea790d57f4577947e6e950cb1462c1e
+  - 5478a1a94db102a296b7ad2e7e4be1cd91ff4016
+  - 71cfc4b3c3b7ac6cc20c3ae134d5017202aa24ff
+  - 5954f89e32e20f99413b2509839c90dec97979a9
 created-at: 2026-12-29T06:56:34Z
-updated-at: 2026-12-29T19:59:58Z
+updated-at: 2026-12-30T07:29:52Z
 updated-by: Sascha
 assignee: Sascha
 assigned-by: Sascha
-claimed-by: NVV6MG-121633
-claimed-at: 2026-12-29T19:59:58Z
-outcome-what: "The queue says when --memory sets no limit, cleans foreign names before printing, reads the cause of a kill from the kernel's count of limit kills, gives 125 when systemd-run fails, goes past a run suspended with Ctrl-Z unless its command works on, and keeps most of the start plan after a first run of five seconds. The cockpit writes its 'told' marks by version, so one session tells."
+claimed-by: NVV6MG-2469425
+claimed-at: 2026-12-29T21:33:00Z
+outcome-what: "The queue says when --memory sets no limit, cleans foreign names before printing, reads the cause of a kill from the kernel's count of limit kills, gives 125 when systemd-run fails, goes past a run suspended with Ctrl-Z unless a part of its process tree works on, and marks cores and memory as assumed, each for itself, until a run of more than five seconds has shown them. The cockpit writes its 'told' marks by version, so one session tells."
 outcome-why: "The queue and the line about ended workers said wrong things or kept silent: no limit without a word, 'own limit' on a full machine, two wake-ups, a line blocked by Ctrl-Z."
-outcome-resolves: "All seven items, each with its test as proof; what stays is in the notes: small runs may lose their order after ten minutes, a short peak on a full machine is learned a little too light."
-executed-by: opus-5-6 medium
-review-summary: none
-review-gaps: "removed while writing: MemoryPeak/memory.peak judgement, the /proc cgroup parsing in spent, the ten-minute exception for small runs behind a suspended one; markOnce has the versioned write of commit() in register.tsx, left apart because commit retries and works on the list"
-test-verdict: "pass: core/queue, core/shipped, core/role, core/release, wintrap and all TestQueue* green at 19862b231, vet of core/queue for darwin, windows, freebsd; cockpit (unchanged since 82a05bcd2): 937 of 942 of board.test.ts green in four parts, the 5 others hit the 5 s limit while the machine was full and pass alone, as fast as on the old code; DoD 1-7 verified; tried by hand on the first commit: Ctrl-Z in a terminal, two runs over the limit at once, files at the limit, no systemd. whole suite: not run yet"
-hunt-verdict: "pass: closing hunt done at 19862b231, no blocker left; the open edges (learning after mixed or suspended runs, a part of the command in its own process group, the reason named for a refused --memory number) and one pre-existing (registry lock held by a suspended run) are notes for the person; no permissions or secrets touched, so no second hunter"
-round: 3
+outcome-resolves: "All nine items, each with its test as proof; the two older faults (time suspended, registry.lock) are on 3ZWDH6."
+executed-by: sonnet-5-6 medium
+review-summary: "Full review of the whole change at 5954f89e3. 'jaira queue run' says on stderr when --memory sets no limit, cleans foreign names before printing, reads the cause of exit 137 from the kernel's count of limit kills, and gives 125 when systemd-run fails. A run suspended with Ctrl-Z is passed by, waiting or running, unless a part of its command in the same session still works. Learned cores and memory each carry their own 'assumed' mark until a run has shown them, so a shown value falls by a quarter at most. The cockpit writes its 'told' marks against the version it read, so only one of two sessions speaks."
+review-gaps: |-
+  note: edge: core/queue/learn.go:90 (kinds) - "kinds" in "jaira queue --json" can show a maximum that was only assumed without cores_assumed or mem_assumed, when another repository measured a smaller one; shown only, no plan uses it. Fix: take each flag from the repository that gave the maximum
+  note: limit: core/queue/learn.go:148 - cores a run of five seconds or less took above the plan stay assumed, so the next long run replaces them at once; only memory counts as shown by a brief run
+  note: limit: core/queue/run_unix.go works - a suspended run is passed by also when a part of it in a session of its own does real work (setsid), and waited for while an idle part of the same session sleeps in a process group of its own
+  note: limit: core/queue/limit_linux.go cause - a run ended by a full machine is called over its limit when another run hits its own limit within the two seconds since the last look; the group of the run is gone by then
+  note: limit: register.tsx markOnce - on a Claude Code whose store has no versions two sessions can still both speak; the write is a plain one there
+  note: elsewhere: core/queue/run_unix.go whole - time spent suspended counts as time worked, so such a run teaches too few cores; there before this change (c17cf60f3), new ticket
+  note: elsewhere: core/queue/queue.go registry - a process stopped in the moment it holds registry.lock stops the whole line until it is woken; rare (one hit in 729 stops, by the bug hunt), there before this change (805f91567), new ticket
+  note: edge: docs/COMMANDS.md:71 - mem_assumed also ends with a run of a few seconds that took more than the assumed memory, the text says only a longer run does
+test-verdict: "pass: core/queue, core/shipped, core/release, internal/wintrap, role check, internal/cli TestQueue(Waits|Goes) after the last correction, all TestQueue* before it; whole suite: not run yet"
+hunt-verdict: "fix check at 71cfc4b3c: 1 blocker and 2 edges, closed in 5954f89e3, 1 edge left as a note; the correction itself was read by no hunter (limit, teamlead's decision), the review reads it"
+round: 6
 back-from: testing
 back-by: lane
-back-count: 2
+back-count: "0"
+review-verdict: "accept: all nine definition-of-done items stand, both points given back are fixed, no blocker. Green on 5954f89e3: core/queue, internal/wintrap, the shipped-files and release tests, internal/cli -run Queue, shipped-history --check, vet for linux, darwin and windows, freebsd build. Not run by this review: the cockpit tests and the whole suite"
+review-round: 6
+review-check: "1. cd ~/projects/.worktrees/jaira-ts5qw2 && go build -o ~/.cache/jaira-ts5qw2 ./cmd/jaira && ~/.cache/jaira-ts5qw2 queue run --as suite sleep 300  2. press Ctrl-Z: the shell says the job is stopped  3. in the same terminal run ~/.cache/jaira-ts5qw2 queue run --as suite true: it does not wait for the stopped run (other work on the machine may still hold it)  4. type fg, then Ctrl-C: the first run goes on and then ends  5. run ~/.cache/jaira-ts5qw2 queue run --memory 60 python3 -c 'x=bytearray(200<<20)'; echo $?: a line says it went over its limit of 60 MB, then 137  6. run PATH=/bin-none ~/.cache/jaira-ts5qw2 queue run --memory 50 /bin/true: a line says --memory 50 has no effect"
+review-verdict-gaps: |-
+  note: edge: core/queue/learn.go:90 (kinds) - "kinds" in "jaira queue --json" can show a maximum that was only assumed without cores_assumed or mem_assumed, when another repository measured a smaller one; shown only, no plan uses it. Fix: take each flag from the repository that gave the maximum
+  note: limit: core/queue/learn.go:148 - cores a run of five seconds or less took above the plan stay assumed, so the next long run replaces them at once; only memory counts as shown by a brief run
+  note: limit: core/queue/run_unix.go works - a suspended run is passed by also when a part of it in a session of its own does real work (setsid), and waited for while an idle part of the same session sleeps in a process group of its own
+  note: limit: core/queue/limit_linux.go cause - a run ended by a full machine is called over its limit when another run hits its own limit within the two seconds since the last look; the group of the run is gone by then
+  note: limit: register.tsx markOnce - on a Claude Code whose store has no versions two sessions can still both speak; the write is a plain one there
+  note: elsewhere: core/queue/run_unix.go whole - time spent suspended counts as time worked, so such a run teaches too few cores; there before this change (c17cf60f3), new ticket
+  note: elsewhere: core/queue/queue.go registry - a process stopped in the moment it holds registry.lock stops the whole line until it is woken; rare (one hit in 729 stops, by the bug hunt), there before this change (805f91567), new ticket
+  note: edge: docs/COMMANDS.md:71 - mem_assumed also ends with a run of a few seconds that took more than the assumed memory, the text says only a longer run does
+stop-after-fix: ""
+given-back: 1 before round 6
+question: ""
 ---
 
 # Speicherschutz: vier Raender aus dem Review von ZZAX2Y
@@ -59,6 +91,10 @@ back-count: 2
   proof: core/release/notes/TS5QW2.md; scripts/shipped-history.sh --check
 - [x] Ein angehaltener Lauf (Ctrl-Z) in der Schlange haelt niemanden ohne Ende auf; Test
   proof: core/queue/queue.go live and admit (away); internal/cli/queue_unix_test.go TestQueueGoesPastASuspendedRun (waiting, and running with its command stopped); TestAdmit
+- [x] Der gelernte Speicher faellt je Lauf hoechstens um ein Viertel, auch nach einem langen Lauf auf voller Maschine; Test
+  proof: core/queue/learn.go learn (MemAssumed); core/queue/queue_test.go TestLearn (memory on a full machine, a failed one after a brief)
+- [x] Ob ein Lauf steht, sagt sein ganzer Prozessbaum: bash -c 'timeout 25 ...' wird richtig erkannt; Test
+  proof: core/queue/run_unix.go works; internal/cli/queue_unix_test.go TestQueueWaitsForThePartThatWorksOn
 
 ## Options
 
@@ -117,3 +153,70 @@ back-count: 2
 - **2026-12-29 19:58 · Sascha** — bughunt: done at 19862b231 - closing hunt, 3 findings (3 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/tests/board.test.ts core/queue/learn.go core/queue/limit_linux.go core/queue/limit_linux_test.go core/queue/limit_other.go core/queue/load.go core/queue/load_darwin.go core/queue/load_linux.go core/queue/load_other.go core/queue/load_windows.go core/queue/memory_linux.go core/queue/queue.go core/queue/queue_test.go core/queue/run_unix.go core/release/notes/TS5QW2.md core/shipped/shipped.sha256 internal/cli/queue.go internal/cli/queue_test.go internal/cli/queue_unix_test.go
 - **2026-12-29 19:59 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-29 19:59 · Sascha** — waiting: review agent since 19:59
+- **2026-12-29 20:20 · Sascha** — review: done at 19862b231
+- **2026-12-29 20:20 · Sascha** — review: fix-now: 1. core/queue/learn.go:153 keep memory a longer run took (take it over only while the plan is not above start(m).MemMB), with a case in TestLearn. 2. internal/cli/queue.go:378 the --memory line names a wrong reason when systemd is there and refuses the number. Nothing else goes back.
+- **2026-12-29 20:20 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-29 20:21 · Sascha** — stop-after-fix set by the worker: two small fix-now edges, no lock, no parser
+- **2026-12-29 20:23 · Sascha** — waiting: TestQueue(Ends|Tells|Goes|Does) after the fix-now since 20:23
+- **2026-12-29 20:24 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-29 20:24 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-29 20:24 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-29 20:24 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-29 20:24 · Sascha** — waiting: second review agent since 20:24
+- **2026-12-29 20:36 · Sascha** — waiting: go test ./internal/cli -run Queue of the review, in the queue since 20:30; summary and gaps are written, verdict and move follow it
+- **2026-12-29 20:49 · Sascha** — review: done at e915c7b8f
+- **2026-12-29 20:49 · Sascha** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-29 20:55 · Sascha** — after signoff was reached: merged master (0.8.10, XX4FK3). One conflict in register.tsx wakeForStalled, two neighbouring lines, both kept (mayStillWait of XX4FK3, isSaid/markOnce of this ticket); the standstill test follows master's new five minutes. Green after it: core/queue, core/shipped, core/release, role check, the 35 cockpit tests around it (one of them hit the 5 s limit on the full machine and passed alone). No review has read this merge.
+- **2026-12-29 20:56 · Sascha** — report: jaira queue names a missing limit, the right cause of 137, gives 125 for systemd-run, cleans foreign names, goes past Ctrl-Z; the cockpit tells of an ended worker once | signoff, context 309k of 1000k, cache warm 60 min after the last answer | open: acceptance by a person (https://claude.ai/artifact/T9XqoaLN9FDhxy4qTkrDFi); whole suite: not run yet; the merge of master after the review was read by no reviewer; branch not pushed; 6 notes in review-gaps, two of them (time spent suspended, registry.lock) for new tickets
+- **2026-12-29 20:56 · Sascha** — Given back from signoff: beheben:
+- note: edge: core/queue/learn.go:153 - class: memory a long run took is dropped at once instead of by a quarter, now below the start value; first run on a full machine 150 s with 3500 MB (start 4000), then a clean one with 900 MB plans 900 MB, before the last commit 2850 MB (run). Fix: ask for both, Seconds <= brief and MemMB <= start(m).MemMB, plus this case in TestLearn; a failed run of 3500 MB after a brief first one still needs a measured flag per number
+- note: edge: core/queue/queue.go:76 - class: only the first process of the command is asked whether it is stopped; bash -c "timeout 25 ..." suspended works on inside timeout, and a second --as suite started beside it (run). Needs a look at the whole tree
+angenommen:
+- note: limit: core/queue/limit_linux.go cause - a run ended by a full machine is called over its limit when another run hits its own limit within the two seconds since the last look; the group of the run is gone by then
+- note: limit: register.tsx markOnce - on a Claude Code whose store has no versions two sessions can still both speak; the write is a plain one there
+- note: elsewhere: core/queue/run_unix.go whole - time spent suspended counts as time worked, so such a run teaches too few cores; there before this change (c17cf60f3), new ticket
+- note: elsewhere: core/queue/queue.go registry - a process stopped in the moment it holds registry.lock stops the whole line until it is woken; rare (one hit in 729 stops, by the bug hunt), there before this change (805f91567), new ticket
+- **2026-12-29 20:56 · Sascha** — cockpit: given back to nobody (no worker started) - the old worker is at work in its tab; nothing recorded reaches its pane, tell it in tab TS5QW2/worker - no second worker started
+- **2026-12-29 20:57 · Sascha** — Alex gave it back from signoff with 'beheben' and no further text (2026-12-29 20:56). Read as: fix the two edges of review-gaps here - 1. memory a long run took falls by a quarter at most, not at once (learn.go:153, case in TestLearn); 2. whether a run is suspended is asked of its whole tree, not of the first process only (queue.go:76), as long as that stays a few lines. The two older faults (time suspended, registry.lock) are on 3ZWDH6.
+- **2026-12-29 20:57 · Sascha** — given back with two notes to fix, taken on: 1. Load gets a second flag, mem_assumed: a number stays assumed until a run of more than five seconds has shown it, each for itself. 2. A suspended run counts as such only when nothing of its command works any more: the tree and everything that carries the mark of the run, so orphans too; the mark is now made of the entry (pid and queued_at), so others can look for it. stop-after-fix cleared: the change is no longer tiny.
+- **2026-12-29 20:59 · Sascha** — items 8 and 9 built, about 25 lines for item 9; tried in a terminal with bash -c 'timeout 25 ...'. waiting: TestQueue* since 20:59
+- **2026-12-29 21:03 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-29 21:03 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-29 21:03 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-29 21:03 · Sascha** — waiting: bug hunt of items 8, 9 and the merge since 21:03
+- **2026-12-29 21:10 · Sascha** — decision (teamlead 2026-12-29): hunters and reviewers from now on on sonnet, one reading of the correction and one review, edges become notes and start no further round. The hunter of items 8 and 9 was already running, it is left to finish.
+- **2026-12-29 21:10 · Sascha** — bughunt: change: blocker: core/queue/run_unix.go:375 (works, asked by core/queue/queue.go:77) - class: any process of the run in a session or group of its own that merely sleeps counts as work, so a run fully suspended with Ctrl-Z holds up every heavy run behind it; jaira itself starts such a process: the guard of a 'jaira queue run' inside the command (startGuard, run_unix.go: Setsid, and it inherits the outer JAIRA_QUEUE_RUN mark and is below the command). Example 1: at a terminal 'jaira queue run --as suite -- bash -c "jaira queue run sleep 60; true"', then Ctrl-Z: all are T but the inner 'queue guard' (S), and the next --as suite waits. Example 2: any idle helper, 'bash -c "setsid sleep 60 & sleep 50; true"' (a build daemon, a language server). Before 71cfc4b3c the state of the command alone decided, so both were passed. ran: bash in a pty, Ctrl-Z, then 'timeout 12 jaira queue run --as suite -- true' with JAIRA_TEST_MACHINE='8 0 16000 16000': plain 'sleep 60' exit 0 after 0.3s; example 1 and example 2 exit 124, 'needs 6.0 cores, 2.0 of 8 are free'
+- **2026-12-29 21:10 · Sascha** — bughunt: change: core/queue/learn.go:148-157 - class: a brief run (5 s or less) that took more than the start value was really measured, but stays marked assumed, so the next long run replaces it at once instead of lowering it by a quarter; the same for the cores and the memory. Example: 8 cores/16000 MB, first run 7.5 cores, 9000 MB in 4 s, shown as (assumed); then a clean run of 150 s with 2 cores, 900 MB: planned with 2 cores and 900 MB, not 6.1 and 6975. ran: scratch test calling learn twice, go test -overlay ./core/queue
+- **2026-12-29 21:10 · Sascha** — bughunt: change: core/queue/learn.go:90-91 (kinds) - class: the maximum over repositories may come from an assumed number while the flag says measured, for cores_assumed and mem_assumed alike: the flag is and-ed over the repositories instead of taken from the one that gave the maximum. Example: repository a measured 2 cores/900 MB, b had only a brief run, 4.5 cores/3010 MB both assumed: 'kinds' in 'jaira queue --json' says 4.5 cores/3010 MB without either flag. Shown only, no plan uses it. ran: scratch test, go test -overlay ./core/queue
+- **2026-12-29 21:10 · Sascha** — bughunt: change: docs/COMMANDS.md:71 - class: the description of the --json fields was not taken along; example: it says cores_assumed is set 'when every run so far had to share a full machine', but a kind with only brief runs has it too, and mem_assumed is not named at all (nor is command_pid, which the help of 'jaira queue' has). read: core/queue/load.go:17-21, core/queue/queue.go Entry.CommandPID
+- **2026-12-29 21:10 · Sascha** — hunt report: 4 findings, all change, 1 a blocker, as notes on TS5QW2 | read whole: core/queue/run_windows.go; learn.go, run_unix.go, queue.go, load.go, limit_linux.go and internal/cli/queue.go read around the correction; the cockpit test, the queue tests and the release note as a diff | not checked: macOS and Windows, only read; the test suites were not run by this hunt; the lead gave nothing but the id, but the session's start text showed the subjects of the last five commits, two of them of this ticket
+- **2026-12-29 21:10 · Sascha** — bughunt: done at 71cfc4b3c - fix check, 4 findings (4 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/tests/board.test.ts core/queue/learn.go core/queue/limit_linux.go core/queue/limit_linux_test.go core/queue/limit_other.go core/queue/load.go core/queue/load_darwin.go core/queue/load_linux.go core/queue/load_other.go core/queue/load_windows.go core/queue/memory_linux.go core/queue/queue.go core/queue/queue_test.go core/queue/run_unix.go core/queue/run_windows.go core/release/notes/TS5QW2.md core/shipped/shipped.sha256 internal/cli/queue.go internal/cli/queue_test.go internal/cli/queue_unix_test.go
+- **2026-12-29 21:16 · Sascha** — answers to the fifth hunt (5954f89e3): blocker closed - a process in a session of its own (guard of an inner queue run, a build daemon) is no work of a suspended run, one in a process group only (timeout) is; tried in a pty for all three. Memory above the plan counts after a brief run too, else item 8 was broken. COMMANDS.md corrected. Left as a note: 'kinds' in --json can show an assumed maximum without its flag (learn.go kinds), shown only. jaira hunt says limit; by the teamlead's decision of today no sixth reading, the review reads this correction.
+- **2026-12-29 21:17 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-29 21:17 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-29 21:17 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-29 21:17 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-29 21:17 · Sascha** — waiting: review agent since 21:17
+- **2026-12-29 21:33 · Sascha** — review: given back 1: fixed - core/queue/learn.go learn keeps MemAssumed per number; a long clean run or memory above the plan clears it, after that it falls by a quarter; TestLearn has the full-machine and the failed-after-brief case
+- **2026-12-29 21:33 · Sascha** — review: given back 2: fixed - core/queue/run_unix.go works asks the whole tree and the marked orphans of the same session; TestQueueWaitsForThePartThatWorksOn
+- **2026-12-29 21:33 · Sascha** — review: done at 5954f89e3
+- **2026-12-29 21:33 · Sascha** — review: accept, but the move to signoff is refused: the gate wants a bug hunt covering HEAD 5954f89e3, the last one is at 71cfc4b3c, and the teamlead decided on a sixth reading: none. Options: 1. (recommended) one short fix check by /jaira-role-bughunt on sonnet, limited to 71cfc4b3c..5954f89e3, then move to signoff - costs one more agent, nothing is forced. 2. a person moves it with 'jaira move TS5QW2 --to signoff --force' - no further agent, 5954f89e3 is then read by this review only.
+- **2026-12-29 21:34 · Sascha** — cockpit tests: register.tsx and board.test.ts are unchanged since the 35 tests after the merge were green; the review did not need to run them again. Question to the teamlead sent: a sixth reading on sonnet of 71cfc4b3c..5954f89e3, or a person's --force.
+- **2026-12-29 21:34 · Sascha** — decision (teamlead 2026-12-29): hunt: one short fix check on sonnet, only 71cfc4b3c..5954f89e3; edges become notes, no further reading after it, also if it finds only edges or the gate still says limit.
+- **2026-12-29 21:34 · Sascha** — waiting: bug hunt (fix check, sonnet) since 21:34
+- **2026-12-29 21:43 · Sascha** — bughunt: change: core/queue/run_unix.go:379-385 - class: work in a session of its own is taken for an idle helper, so a suspended run whose work sits there stops counting and the next heavy run starts beside it; examples: 'setsid -w <tests>' (ran), by reading also 'script -c <tests>' and a runner that spawns workers with Node's detached: true and waits. Not a blocker in my reading: needs Ctrl-Z (command root stopped) plus work in a new session, and the comment states it as the chosen trade-off; 71cfc4b3c counted it. ran: go test -overlay scratch test on e.works() with the command group SIGSTOPped (setsid -w child running: false; set -m child in a new group: true)
+- **2026-12-29 21:43 · Sascha** — bughunt: change: docs/COMMANDS.md:71 - class: documented meaning of a --json field left behind by the new rule; 'mem_assumed while no run of more than a few seconds has shown that number' is false since core/queue/learn.go:156: a run of 4 s that took more than the assumed memory clears it (the new row 'more than assumed in a brief' in core/queue/queue_test.go expects just that). Holds for cores_assumed only. Not a blocker. read
+- **2026-12-29 21:43 · Sascha** — hunt report: 2 findings, both change, neither a blocker, notes on TS5QW2 | read as a diff only (71cfc4b3c..5954f89e3, teamlead's limit), with the code around the hunks in core/queue run_unix.go, learn.go, queue.go; docs/COMMANDS.md was listed 'read whole' and was read only at its changed line | not checked: the two-run scenario end to end (the machine had no room for the probe's first heavy run), so the session finding rests on works() called directly; getsid behaviour on macOS not run (darwin and freebsd builds of core/queue pass)
+- **2026-12-29 21:43 · Sascha** — bughunt: done at 5954f89e3 - fix check, 2 findings (2 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/tests/board.test.ts core/queue/learn.go core/queue/limit_linux.go core/queue/limit_linux_test.go core/queue/limit_other.go core/queue/load.go core/queue/load_darwin.go core/queue/load_linux.go core/queue/load_other.go core/queue/load_windows.go core/queue/memory_linux.go core/queue/queue.go core/queue/queue_test.go core/queue/run_unix.go core/queue/run_windows.go core/release/notes/TS5QW2.md core/shipped/shipped.sha256 docs/COMMANDS.md internal/cli/queue.go internal/cli/queue_test.go internal/cli/queue_unix_test.go
+- **2026-12-29 21:44 · Sascha** — worked: review on sonnet-5-6 medium (by jaira move)
+- **2026-12-29 21:44 · Sascha** — report: learned memory falls by a quarter at most per run, a suspended run is judged by its whole process tree; an idle helper in a session of its own does not hold the line | signoff, context 154k of 1000k, cache warm 60 min after the last answer | open: acceptance by a person (https://claude.ai/artifact/T9XqoaLN9FDhxy4qTkrDFi); 8 notes, no blocker; whole suite: not run yet; pushed to origin at 5954f89e3, no pull request; master is ahead again and merges clean
+- **2026-12-30 07:29 · Sascha** — Accepted from signoff: angenommen:
+- note: edge: core/queue/learn.go:90 (kinds) - "kinds" in "jaira queue --json" can show a maximum that was only assumed without cores_assumed or mem_assumed, when another repository measured a smaller one; shown only, no plan uses it. Fix: take each flag from the repository that gave the maximum
+- note: edge: docs/COMMANDS.md:71 - mem_assumed also ends with a run of a few seconds that took more than the assumed memory, the text says only a longer run does
+- note: limit: core/queue/learn.go:148 - cores a run of five seconds or less took above the plan stay assumed, so the next long run replaces them at once; only memory counts as shown by a brief run
+- note: limit: core/queue/run_unix.go works - a suspended run is passed by also when a part of it in a session of its own does real work (setsid), and waited for while an idle part of the same session sleeps in a process group of its own
+- note: limit: core/queue/limit_linux.go cause - a run ended by a full machine is called over its limit when another run hits its own limit within the two seconds since the last look; the group of the run is gone by then
+- note: limit: register.tsx markOnce - on a Claude Code whose store has no versions two sessions can still both speak; the write is a plain one there
+- note: elsewhere: core/queue/run_unix.go whole - time spent suspended counts as time worked, so such a run teaches too few cores; there before this change (c17cf60f3), new ticket
+- note: elsewhere: core/queue/queue.go registry - a process stopped in the moment it holds registry.lock stops the whole line until it is woken; rare (one hit in 729 stops, by the bug hunt), there before this change (805f91567), new ticket
+- **2026-12-30 07:29 · Sascha** — cockpit: accepted by the person, signoff -> done

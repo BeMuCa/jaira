@@ -1,7 +1,7 @@
 ---
 id: 01MAVJYVV2K84W0D10DQCN3SY9
 title: Die Abschnitte der Notifications sind zugeklappt und zeigen dann nur das Neue
-status: signoff
+status: done
 ready: true
 creator: Berk
 assignee: Berk
@@ -15,9 +15,13 @@ tags:
   - tui
 blocked-by: []
 related: []
-commits: []
+commits:
+  - f064a39229ba77cad06e8e4357c8ce29db13ddc1
+  - 413c724e3a3b2a3f4e82b5f1863d173fdf6b6203
+  - f5212aab59a86888adc6bb3100029a5349d49691
+  - c2964600c9a96bb4fbae3127c1e93ec1db9fc073
 created-at: 2026-12-27T11:07:48Z
-updated-at: 2026-12-28T00:37:40Z
+updated-at: 2026-12-30T01:14:17Z
 updated-by: Berk
 claimed-by: CN3SY9-worker
 claimed-at: 2026-12-27T22:58:13Z
@@ -115,3 +119,5 @@ hunt report: 9 findings, all change, all in this one note as asked | read whole:
 - **2026-12-27 23:43 · Berk** — review: done at f5212aab5
 - **2026-12-27 23:44 · Berk** — After the second review one line changed: readShown lays the conversation out only while something from this person is unread (it cost 84 ms per key at 1000 messages). It is the fix that review proposed and tried; the Comms tests pass after it, no agent reviewed the commit itself.
 - **2026-12-28 00:37 · Berk** — Whole test suite at c2964600c: go vet clean, every package green. core/refsync hung in the normal run (master hangs the same: this machine never refuses 127.0.0.1:1); all its tests pass in an own network namespace, and those that need a normal user pass outside it. The look by a person is still open.
+- **2026-12-30 00:53 · Berk** — Berk am 30.12.2026: 'CN3SY9: annehmen'. Im selben Text fragt Berk noch, wie man die Demo startet: angenommen auf Wort, ohne die Demo gesehen zu haben.
+- **2026-12-30 01:14 · Berk** — Berk am 30.12.2026: Demo gesehen. Drei Wuensche zum Aussehen (Einrueckung, Abstand, Pfeil) stehen im Folge-Ticket; CN3SY9 bleibt angenommen.

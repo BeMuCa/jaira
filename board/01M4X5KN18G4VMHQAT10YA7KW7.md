@@ -1,7 +1,7 @@
 ---
 id: 01M4X5KN18G4VMHQAT10YA7KW7
 title: "Eine Bitte ueber zwei Boards wird zu zwei verlinkten Tickets mit festem Beruehrungspunkt, und ihre Agenten tauschen sich aus"
-status: signoff
+status: done
 ready: true
 creator: BeMuCa
 assignee: Berk
@@ -18,10 +18,26 @@ blocked-by: []
 related:
   - 01M4X5JKRN4AV3KX56SES0EG0M
   - 01M4WS20HSNGR8XKP3RCF914QH
-commits: []
+commits:
+  - a4a91f028d31d46f06aa7a222cb1ea917beda57b
+  - e8592d8d5128d0964e887ece52d595a9ab752bb1
+  - 25da8e367c2a377815847d6734e522f4cedbd753
+  - 71f3c2acf0b0d51b5e547d3ad665e2a548d4bce7
+  - 68c1327e61bec95d4c25889223863d2b3a4d1e29
+  - afd70e4b8131461661a560084a3a25e6e81722d3
+  - 126ac1d3bc409509bf36079f36858c2133fbadeb
+  - a2ce992f2a8b5c5a7b46658f325f01ec5b2aae13
+  - c39833f462527344efd1db93a4e893b599f080ad
+  - 8502a226d989597b3aad79738d6c6f1ab5899b5f
+  - f06e538a902d90ec4a637da485b8fc69c42d94f0
+  - 2451433ee50f73b30387c647e2484d995f749998
+  - 781ff8ea1934f2d272b41fdd458ce4d1c1e24716
+  - 7aaae66897bb92472b4c6363718042847915327b
+  - 8d68d17ede1da4359511b2924335d2e0ab01c5cd
+  - 859c89fa5bf1c47e4a91fdd94df999658f326015
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-12-28T05:55:22Z
-updated-by: Berk
+updated-at: 2026-12-30T04:02:29Z
+updated-by: BeMuCa
 claimed-by: merge-ya7kw7
 claimed-at: 2026-12-28T04:47:25Z
 outcome-what: "A ticket can hand another what it needs: 'jaira tell <from> --to <id> <text>' (was 'jaira handover' until the merge of origin/master) writes one cleaned note on the receiver; show --for-lane lists handovers, new ones marked; jaira move names those that came in mid-lane; the teamlead skill says how one request becomes two linked tickets with a touch point."
@@ -195,3 +211,4 @@ Nicht gebaut: kein Link-Zwang zwischen from und to, keine Notiz auf dem Sender, 
 - **2026-12-28 05:20 · Berk** — worked: in-progress on opus-5-6 (by jaira move)
 - **2026-12-28 05:21 · Berk** — bughunt: done at 7aaae6689 - 0 new findings in 1 module, follow-up hunt (only the help text of jaira tell changed since 2451433ee); concurrency, error paths, input, permissions checked; files: README.md core/merge/handovers_test.go core/merge/merge.go core/move/handover_test.go core/move/move.go core/release/notes/YA7KW7.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/shipped/shipped.sha256 core/ticket/handover.go core/ticket/handover_test.go docs/COMMANDS.md internal/cli/flow.go internal/cli/handover_test.go internal/cli/resume.go internal/cli/root.go internal/cli/tell_test.go
 - **2026-12-28 05:23 · Berk** — review: done at 7aaae6689
+- **2026-12-30 02:10 · BeMuCa** — Accepted by Berk in chat on 2026-12-30, in answer to 'M0JSPY und YA7KW7 annehmen?': "L711 ja beides"

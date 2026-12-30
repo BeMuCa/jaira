@@ -39,7 +39,7 @@ commits:
   - 3bd196da7c84e4bbcc6da228ee4c56c57211cb58
   - c74c29a69ddbb5709c7366d9e3885502d35e6634
 created-at: 2026-12-26T19:42:26Z
-updated-at: 2026-12-28T23:26:24Z
+updated-at: 2026-12-30T07:30:24Z
 assignee: alex
 assigned-by: alex
 updated-by: Sascha
@@ -233,4 +233,4 @@ B. AGENTS.md und CLAUDE.md sind geaendert und nicht committet: der jaira-Block s
 1. (Empfehlung) Beide Funktionen behalten, AGENTS.md und CLAUDE.md auf den Commit-Stand zuruecksetzen, dann ganze Suite, Push und PR.
 2. Nur den Konflikt so loesen; die beiden Dateien bleiben uncommittet liegen und kommen nicht in den PR.
 3. Nichts tun; ein Mensch oder der Worker des Tickets loest beides, danach laeuft diese Rolle neu.
-- **2026-12-28 19:05 · Sascha** — decision (teamlead 2026-12-28): kein eigener Pull Request. Der Branch steckt ganz in feat/mrbfrq und geht mit MRBFRQ in einem Pull Request auf master; allein ausgeliefert fehlt die Migration.
+- **2026-12-30 07:30 · Sascha** — answer: Оставить обе функции в `core/ticket/store.go`, сбросить незакоммиченные правки в `AGENTS.md` и `CLAUDE.md`, а после зелёных тестов запушить ветку и открыть PR в BeMuCa/jaira? -> Если это ещё релевантно то да.

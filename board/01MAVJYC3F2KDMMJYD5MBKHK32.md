@@ -1,7 +1,7 @@
 ---
 id: 01MAVJYC3F2KDMMJYD5MBKHK32
 title: "Die Eingabezeile im Chat steht unter der Unterhaltung, nicht unter der Personenliste"
-status: signoff
+status: done
 ready: true
 creator: Berk
 assignee: Berk
@@ -16,9 +16,14 @@ tags:
 blocked-by: []
 related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
-commits: []
+commits:
+  - aeaa2c3ed45c97314008a0308245205e661e39f2
+  - 15861994e56d6129e03d614bf0e0929d046579a0
+  - 413c724e3a3b2a3f4e82b5f1863d173fdf6b6203
+  - f5212aab59a86888adc6bb3100029a5349d49691
+  - c2964600c9a96bb4fbae3127c1e93ec1db9fc073
 created-at: 2026-12-27T11:07:32Z
-updated-at: 2026-12-28T00:37:45Z
+updated-at: 2026-12-30T02:05:39Z
 updated-by: Berk
 claimed-by: CN3SY9-worker
 claimed-at: 2026-12-27T22:58:15Z
@@ -55,7 +60,8 @@ given-back: 0 before round 3
   proof: TestTheComposerIsUnderTheConversation at 45, 60 and 150 columns; TestALongNameDoesNotPushTheConversationOut
 - [x] Release-Notiz in core/release/notes/<HANDLE>.md
   proof: core/release/notes/BKHK32.md
-- [ ] seen by a person: Eingabe im Chat ansehen
+- [x] seen by a person: Eingabe im Chat ansehen
+  proof: Berk am 30.12.2026 nach der Demo demo-cn3.sh: 'ich mag den neuen chat layout'
 - [x] Eigene Nachrichten stehen rechtsbuendig, die der anderen Person linksbuendig, auch mehrzeilig; Test
   proof: chatMessages; TestOwnMessagesAreOnTheRightWithTheirTimes
 - [x] Ganz rechts steht je Nachricht der Zeitstempel in einer eigenen Spalte (heute Uhrzeit, sonst Datum und Uhrzeit); Test
@@ -88,3 +94,5 @@ given-back: 0 before round 3
 - **2026-12-27 23:37 · Berk** — Esc from the conversation to the people drops the place in a tall message, so its end is in view again (TestAMessageBelowTheWindowStaysUnread). stop-after-fix set, see CN3SY9.
 - **2026-12-27 23:43 · Berk** — review: done at f5212aab5
 - **2026-12-28 00:37 · Berk** — Whole test suite at c2964600c: go vet clean, every package green. core/refsync hung in the normal run (master hangs the same: this machine never refuses 127.0.0.1:1); all its tests pass in an own network namespace, and those that need a normal user pass outside it. The look by a person is still open.
+- **2026-12-30 02:04 · Berk** — Berk am 30.12.2026 nach der Demo: 'ich mag den neuen chat layout'. Damit angenommen.
+- **2026-12-30 02:05 · Berk** — answer: BKHK32 (Chat-Layout) und JAS3WT (eigener Entwurf pro Person) hast du in der Demo vermutlich auch gesehen: annehmen? -> ich mag den neuen chat layout.

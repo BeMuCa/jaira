@@ -1,0 +1,46 @@
+---
+id: 01MB2B16B0SA36MYD383C1QSWR
+title: "Alte Notifications verschwinden von selbst, die Fristen stehen in den Settings"
+status: backlog
+ready: true
+creator: Berk
+assignee: Berk
+goal: "Die Notifications bleiben ohne Aufraeumen kurz: Gesehenes verschwindet nach 3 Tagen, alles andere nach 30 Tagen, und jede Person kann beide Fristen aendern."
+context: |-
+  Berk am 30.12.2026: automatisches Loeschen einfuehren, Zeiten in den Settings aenderbar, Standard 3 Tage nach dem Ansehen und 30 Tage nach dem Eintreffen. Ein frueheres Ticket dazu war nicht auffindbar.
+  Heute bleibt ein Eintrag stehen, bis man x drueckt; core/inbox/inbox.go kennt nur pruneAfter = 30 Tage. Welche Eintraege das betrifft und ob der Zeitpunkt des Ansehens gespeichert ist, zuerst pruefen: read in inbox.json haelt offenbar die Zeit des Eintrags, nicht die des Ansehens.
+  Vorschlag des Teamleads, Berk kann widersprechen: eine Frage oder Abnahme, die noch offen ist, verschwindet nicht, sonst geht eine Aufgabe still verloren.
+  Chat-Nachrichten sind nicht gemeint, sie haben eigene Fristen (7 und 28 Tage auf dem Remote, eigene Kopie bleibt).
+definition-of-done: "3 Tage nach dem Ansehen oder 30 Tage nach dem Eintreffen verschwindet ein Eintrag, je nachdem, was zuerst kommt; Test mit gestellter Uhr"
+tags:
+  - tui
+blocked-by: []
+related: []
+commits: []
+created-at: 2026-12-30T02:03:57Z
+updated-at: 2026-12-30T02:03:57Z
+---
+
+# Alte Notifications verschwinden von selbst, die Fristen stehen in den Settings
+
+## Definition of Done
+
+- [ ] 3 Tage nach dem Ansehen oder 30 Tage nach dem Eintreffen verschwindet ein Eintrag, je nachdem, was zuerst kommt; Test mit gestellter Uhr
+- [ ] Offene Fragen und Abnahmen bleiben, bis sie erledigt sind; danach gelten die Fristen; Test
+- [ ] Beide Fristen stehen in den Settings (S), in Tagen, 0 heisst nie; ungueltige Werte werden erklaert; Test
+- [ ] Ein verschwundener Eintrag kommt nicht als neu zurueck, auch nicht nach jaira fetch; Test
+- [ ] Board, jaira inbox und jaira web zeigen dasselbe; Test
+- [ ] Tickets und Nachrichten selbst werden nie geloescht; Test
+- [ ] Release-Notiz in core/release/notes/<HANDLE>.md
+
+## Options
+
+- [ ] brainstorm
+- [ ] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+## Progress
+

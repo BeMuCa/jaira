@@ -1,0 +1,95 @@
+---
+id: 01MB2W2H96PFGCRNGW4V9PA9QW
+title: "Sammel: Cockpit und Worker - kleine Fehler"
+status: backlog
+ready: true
+creator: Sascha
+assignee: Sascha
+goal: "Cockpit und Worker melden Start, Stillstand und Fragen richtig."
+context: |
+  Zusammengelegt am 2026-12-30 auf Wunsch der Person: was zusammen gemacht werden kann, wird zusammen gemacht (ein Worker, ein Review, ein PR).
+  Jeder Teil unten war ein eigenes Ticket; die Punkte der Checkliste tragen seine Nummer.
+
+  ## RY612E - Give back im Cockpit ersetzt einen Worker, obwohl er die Nachricht vielleicht bekommen hat
+  Ziel: Nach Give back arbeitet genau ein Worker am Ticket, auch wenn das Terminal langsam antwortet.
+  Fund der Review von 1YAR2C am 2026-12-28; aelter als 1YAR2C.
+  core/mod/builtin/jaira-cockpit/hooks/register.tsx:3368 liest jeden Fehler von 'pane send-text' als 'die Nachricht kam nicht an', schliesst den Tab des wartenden Workers und startet einen neuen.
+  Ein abgebrochenes 'hc send' kann aber angekommen sein: dann hat der alte Worker schon angefangen und sein Tab wird mitten in der Arbeit geschlossen.
+  Seit 1YAR2C sagt herdr-hc.sh in diesem Fall 'may have worked all the same' und endet mit 137.
+
+  ## AE5NR7 - spawn.sh meldet auf einem vollen Rechner einen Fehlstart, obwohl der Worker laeuft
+  Ziel: Startet ein Worker, sagt spawn.sh das auch und nennt seinen Tab; niemand startet aus Versehen einen zweiten.
+  Seit 0.8.3 (1YAR2C) bricht herdr-hc.sh jedes 'hc send' nach JAIRA_HC_TIMEOUT = 5 s ab.
+  Am 2026-12-28 um 10:09 auf dem Server bei Last 16: spawn.sh endete mit 'hc send may have worked all the same ... look before you repeat it' und gab keinen Tab aus. Der Worker hatte den Auftrag aber bekommen und arbeitete.
+  Stelle: core/role/builtin/jaira-dispatcher/scripts/spawn.sh, 'pane send-text' (etwa Zeile 1091); der Fehler bricht das Skript ab.
+  Wer den Fehler liest, startet leicht einen zweiten Worker auf dasselbe Ticket. RY612E ist derselbe Fall beim Give back im Cockpit.
+
+  ## ZR70QP - 'jaira worker watch <id>': melden, wenn ein Worker steht
+  Ziel: Bleibt ein Worker stehen, erfaehrt es der Teamlead in Minuten, ohne selbst nachzusehen.
+  Rueckmeldung eines anderen Teamleads vom 2026-12-28, auf Alex' Frage, was an jaira besser werden soll.
+  Ein Worker, der ohne Frage aufhoert, faellt nicht auf. Zweimal in zwei Tagen: einmal etwa eine Stunde (ein Lane-Agent hatte gefragt und war beendet, der Worker wartete auf ihn), einmal 26 Minuten (der Worker meldete 'nicht fertig' und stand).
+  Er hat sich dafuer ein eigenes Skript geschrieben. Fuer den zweiten Rechner gibt es das schon: 'server.sh watch'. Das Cockpit meldet einen Stillstand nach 20 Minuten, aber auch dann, wenn der Teamlead ihn gewollt hat (EJ4GAE am selben Tag).
+
+  ## A082SE - Eine erledigte Frage schliessen: Befehl fuer den Teamlead, mit der Antwort
+  Ziel: Antwortet die Person frei im Chat, schliesst der Teamlead die Frage mit dieser Antwort; die Liste der offenen Fragen stimmt.
+  Rueckmeldung eines anderen Teamleads vom 2026-12-28: sieben oder acht laengst erledigte Fragen kommen dort mit jedem Prompt als 'open questions to the person' mit. Dasselbe hier am selben Tag (27 offene Dateien, Alex fragte selbst danach).
+  DTC767 gibt der Person im Web einen Knopf dafuer. Dem Teamlead fehlt ein Befehl: antwortet die Person mit eigenen Worten, bleibt der Eintrag stehen.
+
+  ## JW9GMN - Cockpit: eine Frage, die gleich nach dem Schliessen neu gestellt wird, geht nicht verloren
+  Ziel: Jede neu gestellte Frage erreicht die Person.
+  Zwei Funde aus dem Review von DTC767 (2026-12-28):
+  1. register.tsx, closeFromBoard: stellt eine Session dieselbe Frage neu, nachdem sie im Web geschlossen wurde, aber bevor das Cockpit das uebernimmt (etwa 10 s), verschwindet auch die neue. Vorschlag des Reviews: den Zeitpunkt der letzten Frage am Thread behalten und aeltere Schliessungen uebergehen; touchedAt taugt dafuer nicht.
+  2. threads.ts, settled (etwa Zeile 370), schon frueher so: eine Frage, die beantwortet und in derselben Runde wortgleich neu gestellt wird, gilt als nie erledigt; ihre Antwort wird nicht festgehalten.
+
+  ## C8XD38 - jaira worker start --on verlangt einen Push, obwohl nur der andere Rechner weiter ist
+  Ziel: 'jaira worker start --on' nennt nur dann fehlende Commits, wenn hier wirklich welche liegen, die origin nicht hat.
+  'jaira worker start <id> --on <Rechner>' weigert sich mit 'has commits here that origin does not have: push it first', obwohl hier nichts fehlt. Der Rat hilft nicht: ein Push wuerde abgelehnt, weil origin weiter ist.
+  Es passiert, wenn der Worker auf dem anderen Rechner neue Commits gepusht hat und hier noch der aeltere Zweig liegt. Ausweg heute: 'git fetch' von Hand, danach geht der Start.
+  Nachgestellt am 2026-12-28 mit einem Scratch-Test im Paket internal/cli (zwei Klone, ein gemeinsames Remote): vor 'git fetch' die Weigerung, danach wird der Start gesendet.
+  Ursache: internal/cli/workers_remote.go Zeile 154 mit isAncestor (Zeile 50). 'git merge-base --is-ancestor' scheitert, weil der neue Commit hier unbekannt ist, und jeder git-Fehler wird als 'kein Vorfahr' gelesen. takeBranch in derselben Datei holt den Zweig vorher.
+  Gefunden von einem Bughunt-Agenten bei der Probe zu ESGK5H.
+definition-of-done: "[RY612E] Endet das Senden mit dieser Meldung, sieht das Cockpit nach, ob der Worker arbeitet, bevor es seinen Tab schliesst; Test"
+tags:
+  - cli
+  - cockpit
+  - roles
+blocked-by: []
+related: []
+commits: []
+created-at: 2026-12-30T07:01:47Z
+updated-at: 2026-12-30T07:01:47Z
+---
+
+# Sammel: Cockpit und Worker - kleine Fehler
+
+## Definition of Done
+
+- [ ] [RY612E] Endet das Senden mit dieser Meldung, sieht das Cockpit nach, ob der Worker arbeitet, bevor es seinen Tab schliesst; Test
+- [ ] [RY612E] Eine klare Absage (Tab weg, Dialog offen) startet weiter einen neuen Worker; Test
+- [ ] [AE5NR7] Endet das Senden mit 137, sieht spawn.sh nach, ob der Agent im Tab arbeitet: dann gibt es den Tab aus und endet mit 0; Test
+- [ ] [AE5NR7] Arbeitet er nicht, nennt der Fehler den Tab und sagt, dass er offen ist; Test
+- [ ] [AE5NR7] Das Senden eines Auftrags hat mehr Zeit als eine Abfrage (z.B. 30 s, wie server.sh)
+- [ ] [AE5NR7] RY612E ist mitgeloest oder die gemeinsame Stelle ist dort genannt
+- [ ] [ZR70QP] 'jaira worker watch <id>...' endet mit einer Zeile, wenn der Worker fragt, in einer Lane der Person steht, seinen Tab verliert, oder untaetig ist und weder Ticket, Dateien noch Warteschlange sich bewegen; Test je Fall
+- [ ] [ZR70QP] Wartet der Worker in 'jaira queue', gilt das nicht als Stillstand; Test
+- [ ] [ZR70QP] Ein gewollter Halt steht am Ticket und wird weder hier noch im Cockpit gemeldet; Test
+- [ ] [ZR70QP] Bis es endet, kostet es keine Tokens; server.sh watch und dieser Befehl teilen sich die Regeln
+- [ ] [A082SE] Ein Befehl zeigt die offenen Fragen des Projekts und schliesst eine mit der Antwort der Person; die Antwort steht wie sonst als 'answer:' am Ticket; Test
+- [ ] [A082SE] Als Antwort gilt nur, was die Person gesagt hat: der Eintrag nennt, dass der Teamlead sie eingetragen hat; ein 'Ja' zu einer Freigabe entsteht dadurch nicht
+- [ ] [A082SE] Die Zeile 'open questions to the person' laesst geschlossene sofort weg; Test
+- [ ] [JW9GMN] Beide Faelle mit Test: die neue Frage steht in Cockpit, Web und Comms, die Antwort auf die alte ist festgehalten
+- [ ] [C8XD38] Ist origin nur weiter, wird der Start gesendet; liegen hier wirklich eigene Commits, bleibt die Weigerung; Test fuer beides und fuer auseinandergelaufene Zweige
+- [ ] [C8XD38] Ein git-Fehler wird als Fehler genannt und nicht als fehlender Push
+- [ ] core/release/notes/<ID>.md
+
+## Options
+
+- [ ] brainstorm
+- [ ] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+## Progress
+

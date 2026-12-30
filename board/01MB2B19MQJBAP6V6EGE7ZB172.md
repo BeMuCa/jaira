@@ -1,0 +1,50 @@
+---
+id: 01MB2B19MQJBAP6V6EGE7ZB172
+title: "Eine Settings-Seite zeigt alles, was jaira regelmaessig von selbst tut, und wie oft"
+status: backlog
+ready: true
+creator: Berk
+assignee: Berk
+goal: "Eine Person sieht an einer Stelle, was jaira im Hintergrund wiederholt, in welchem Abstand, und kann den Abstand aendern."
+context: |-
+  Berk am 30.12.2026: alles, was in jaira wiederholt passiert, zum Beispiel Refs holen, soll in den Settings unter einem Eintrag stehen, mit Abstand und aenderbar. Ein frueheres Ticket dazu war nicht auffindbar.
+  Heute im Code (0.8.10):
+  - einstellbar nur in settings.json: Refs holen fetch-every (10 min), Snapshot snapshot-every (72 h)
+  - fest: Board neu lesen 2 s (tickEvery), alles neu einlesen 15 min, PR-Stand 15 min (core/refsync/prpoll.go), Update-Pruefung 1 h (core/selfupdate)
+  - fest im Cockpit: Nachrichten 20 s, Fragen 2 s, Handy 10 s, PRs 5 min, Aufraeumen fertiger Tabs 10 min
+  - jaira worker watch 20 s, im Aufruf waehlbar
+  Die Liste vor dem Bau am Code vervollstaendigen.
+definition-of-done: "Settings (S) hat einen Eintrag fuer wiederkehrende Aufgaben; die Seite nennt je Aufgabe in einem Satz, was sie tut, den Abstand und wann sie zuletzt lief; Test"
+tags:
+  - tui
+blocked-by: []
+related: []
+commits: []
+created-at: 2026-12-30T02:04:01Z
+updated-at: 2026-12-30T02:16:48Z
+updated-by: Berk
+---
+
+# Eine Settings-Seite zeigt alles, was jaira regelmaessig von selbst tut, und wie oft
+
+## Definition of Done
+
+- [ ] Settings (S) hat einen Eintrag fuer wiederkehrende Aufgaben; die Seite nennt je Aufgabe in einem Satz, was sie tut, den Abstand und wann sie zuletzt lief; Test
+- [ ] Abstaende sind dort aenderbar und gelten ohne Neustart des Boards; ein Untergrenze je Aufgabe schuetzt Rechner und Server und wird erklaert; Test
+- [ ] Aufgaben, die sich nicht aendern lassen, stehen trotzdem da, mit dem Grund
+- [ ] Die Aufgaben des Cockpits stehen mit auf der Seite und lesen dieselbe Einstellung; Test
+- [ ] Ein Test schlaegt an, wenn eine neue wiederkehrende Aufgabe in keiner Liste steht
+- [ ] Release-Notiz in core/release/notes/<HANDLE>.md
+- [ ] Je Aufgabe steht dort auch, was sie ausserhalb des Abstands ausloest, z. B. Refs holen: beim Start des Boards und bei Befehlen wie pull, msg, handover und reject; Test
+
+## Options
+
+- [ ] brainstorm
+- [ ] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+## Progress
+- **2026-12-30 02:16 · Berk** — Berk am 30.12.2026: hatte bei den Refs den Eindruck, dass oefter geholt wird als alle 10 Minuten. Stimmt: das Board holt beim Start und dann alle fetch-every; dazu holen viele Befehle selbst (pull, msg, handover, reject, people, worker --on). Der Abstand allein erklaert der Person also nicht, wann etwas passiert.

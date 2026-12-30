@@ -1,8 +1,8 @@
 ---
 id: 01MB0Y5V700SP6NQV11HWQMHWG
 title: "Worker auf dem anderen Rechner: fuenf Raender aus dem Review von XX4FK3"
-status: backlog
-ready: false
+status: done
+ready: true
 creator: Sascha
 goal: "Beim Fortsetzen, Stoppen und Uebernehmen zwischen zwei Rechnern geht keine Arbeit verloren und nichts bleibt still liegen."
 context: |-
@@ -19,24 +19,67 @@ tags:
 blocked-by: []
 related: []
 follows: 01MAZ2J7TRA4AGGNSK3VXX4FK3
-commits: []
+commits:
+  - cbd942f4961238583cd0a5b799daea665bd1607d
+  - ba138878613b182f100185ceffa9c585d0c8fee6
+  - 8a9839a9925dbb7c62f6f84e6127d7441c329763
+  - 4e806bb60b8055d9ad6d86891f1890450960f8b0
+  - b6ad577c29c37b692dddfa9e9c6b061e4e907e16
+  - f5344fe85f7110c3cac504c2fb8bf0c9c108285e
+  - 110dbfc60b4bc08c8b14c18021edb0208d3cd807
 created-at: 2026-12-29T13:00:04Z
-updated-at: 2026-12-29T19:58:53Z
+updated-at: 2026-12-30T00:11:29Z
 updated-by: Sascha
+assignee: Sascha
+assigned-by: Sascha
+claimed-by: NVV6MG-381265
+claimed-at: 2026-12-29T23:09:09Z
+executed-by: sonnet-5-6 medium
+outcome-what: "Go on here asks the other computer again; a stop right after a start reaches that worker; a start without room claims nothing; a continue names the branch commit; a parent address counts only from one's own note; startAnew names --force where needed"
+outcome-why: "XX4FK3's review left these edges where work was lost or left lying between two computers"
+outcome-resolves: the five edges of the ticket context and the two points about continue --here
+review-summary: "Full review of all six commits. Go on here (cockpit) first asks the other computer again and takes over only when it stays silent; the page waits longer for that. The listener applies a stop sent right after the same sender's start, continue or answer to the new worker. A local start asks spawn.sh for room before it claims. The reply to a continue names the branch commit and says when it moved. A 'parent session:' note counts only when written under your own name (CLI and cockpit). The refusal of 'continue --here' names 'worker continue' while another computer holds the ticket. Left out on purpose: branch in the worker record, --no-worktree cases, noting 'ran elsewhere' before every claim. I did not run the cockpit's mod tests (over 10 minutes; CI runs them)."
+review-gaps: |-
+  note: edge: class: advice that repeats the same refusal; with the other computer silent and no feat/<id> here or on origin, every command the refusal of 'continue --here' names leads back to a refusal; fix: name 'git branch <branch>', then --here, for the silent case (workers_continue.go startAnew); kept by teamlead decision 2026-12-29
+  note: limit: a branch that was not pushed when a waiting continue was first seen and is pushed later is named with its commit, without saying it moved (the extra field was dropped by critique)
+  note: limit: branch= in the worker record, the --no-worktree cases and ranElsewhere before every claim are left out, as they need new rules
+test-verdict: "pass at HEAD: core/remote (-race earlier), affected internal/cli, installed-files, wintrap ok; web build, check and 203 tests ok; cockpit 123 related tests ok; whole suite: runs in CI. DoD 1-8 checked against their tests; failure paths: full machine, refused take-over, silent computer; two writers: the claim is a lease on the ref"
+hunt-verdict: "pass: four readings, both first-round blockers and the later ones fixed; the last (i flag) removed per decision (teamlead 2026-12-29), no further reading; secrets-only hunt 0 findings; open edge: advice loop with a silent computer (note); pre-existing answer-then-stop case fixed"
+round: 4
+back-from: testing
+back-by: lane
+back-count: "0"
+question: ""
+review-verdict: "accept: the eight criteria are met and I found no blocker; one known edge in a refusal message stays, by the teamlead's decision"
+review-round: 4
+review-verdict-gaps: |-
+  note: edge: class: advice that repeats the same refusal; with the other computer silent and no feat/<id> here or on origin, every command the refusal of 'continue --here' names leads back to a refusal; fix: name 'git branch <branch>', then --here, for the silent case (workers_continue.go startAnew); kept by teamlead decision 2026-12-29
+  note: limit: a branch that was not pushed when a waiting continue was first seen and is pushed later is named with its commit, without saying it moved (the extra field was dropped by critique)
+  note: limit: branch= in the worker record, the --no-worktree cases and ranElsewhere before every claim are left out, as they need new rules
+review-check: "1. cd ~/projects/.worktrees/jaira-wqmhwg && jaira queue run --as suite -- go test ./core/remote -run 'StopRightAfterAStart|ContinueNamesTheCommit' -v  (both show PASS)  2. jaira queue run --as suite -- go test ./internal/cli -run 'StartWithoutRoom|RefusedTakeOver|NotedParent' -v  (all show PASS)  3. 'Go on here' itself needs two real computers, one with its listener off and then on again; without them the cockpit test 'Go on here asks the other computer again' covers it"
+given-back: 0 before round 4
 ---
 
 # Worker auf dem anderen Rechner: fuenf Raender aus dem Review von XX4FK3
 
 ## Definition of Done
 
-- [ ] Punkt 3 zuerst: beim Druck wird der Stand des anderen Rechners neu gefragt; Test
-- [ ] Ein Stop gleich nach einem Start trifft den neuen Worker; Test
-- [ ] Ohne freien Platz bleibt kein worker-on stehen; Test
-- [ ] Ein Continue nennt den Commit und sagt, wenn der Branch weiter ist; Test
-- [ ] Eine Adresse gilt nur, wenn sie zu einer Sitzung derselben Person gehoert; Test
-- [ ] core/release/notes/<ID>.md
-- [ ] 'continue --here' prueft alles, was hier ablehnen kann, bevor es den Worker auf dem anderen Rechner stoppt; Test
-- [ ] Wird 'continue --here' abgelehnt, nennt die Meldung nur Befehle, die in dieser Lage auch gehen; Test
+- [x] Punkt 3 zuerst: beim Druck wird der Stand des anderen Rechners neu gefragt; Test
+  proof: register.tsx goOnHere asks again before --here; test 'Go on here asks the other computer again and takes nothing from one that answers'
+- [x] Ein Stop gleich nach einem Start trifft den neuen Worker; Test
+  proof: listener.go replaced; TestAStopRightAfterAStartIsForThatWorker
+- [x] Ohne freien Platz bleibt kein worker-on stehen; Test
+  proof: workers.go startWorker checks spawn.sh before claiming; TestAStartWithoutRoomClaimsNothing
+- [x] Ein Continue nennt den Commit und sagt, wenn der Branch weiter ist; Test
+  proof: listener.go branchStand; TestAContinueNamesTheCommit
+- [x] Eine Adresse gilt nur, wenn sie zu einer Sitzung derselben Person gehoert; Test
+  proof: workers_continue.go notedParent, board.ts noteOf by; TestNotedParent (another author's note ignored)
+- [x] core/release/notes/<ID>.md
+  proof: core/release/notes/WQMHWG.md
+- [x] 'continue --here' prueft alles, was hier ablehnen kann, bevor es den Worker auf dem anderen Rechner stoppt; Test
+  proof: workers_continue.go mayContinue before claim (XX4FK3); TestARefusedTakeOverStopsNobodyAndNamesCommandsThatWork, TestARefusedContinueClaimsNothing
+- [x] Wird 'continue --here' abgelehnt, nennt die Meldung nur Befehle, die in dieser Lage auch gehen; Test
+  proof: startAnew names --force where the ticket names another computer; TestARefusedTakeOverStopsNobodyAndNamesCommandsThatWork
 
 ## Options
 
@@ -58,3 +101,66 @@ updated-by: Sascha
 - **2026-12-29 17:15 · Sascha** — Aus dem Review von XX4FK3: der Eintrag des Workers nennt seinen Branch nicht (spawn.sh: branch= dazuschreiben); fehlt der Worktree, startet der neue sonst auf feat/<id>, obwohl der letzte woanders gearbeitet haben kann.
 - **2026-12-29 17:36 · Sascha** — done in XX4FK3: 'continue --here' asks every refusal before it claims and stops (mayContinue), with a test; and a worktree that is gone is always refused, no feat/<id> is guessed any more
 - **2026-12-29 19:58 · Sascha** — Aus dem letzten Review von XX4FK3 dazu: ein einfacher Start von einem anderen Rechner schreibt nicht auf, dass das Ticket vorher woanders lief (remoteHost.Claim, workers_remote.go): scheitert er, zaehlt beim naechsten continue wieder ein aelterer Worker hier als letzter. Loesung: ranElsewhere vor jedem Claim fragen.
+- **2026-12-29 21:12 · Sascha** — Teamlead 2026-12-29: branched from master with XX4FK3. Order of worth: items about lost work first (Go on here asks again, --here checks everything before it stops the other one, the branch in the record), then the messages. Leave out what needs a new rule and say so in a note. Subagents (hunter, reviewer) on sonnet, mechanical ones on haiku. Correct blockers only, edges become notes without another round. While building only the touched tests, through 'heavy'; CI runs the whole suite.
+- **2026-12-29 21:13 · Sascha** — parent session: uds:/run/user/1001/cc-socks/2189739.sock
+- **2026-12-29 21:15 · Sascha** — decisions (worker, no open question for a person): (1) Go on here asks the other computer again with a plain 'worker continue' and takes over only when it stays silent. (2) a Stop sent by the same computer after the command that made our claim is for that worker. (3) a local start checks room (spawn.sh --check) before it claims. (4) the listener's reply to a Continue names the branch commit and says when it moved. (5) a noted parent address counts only from a note written under my own name. Left out, needs new rules: branch= in the worker record, every --no-worktree point, ranElsewhere before every claim. Items 7 and 8 were mostly done in XX4FK3: one case left, startAnew names 'worker start' which is refused while the ticket names another computer.
+- **2026-12-29 21:22 · Sascha** — waiting: Go tests, web build and cockpit tests in the jaira queue (other tickets run ahead) since 21:22
+- **2026-12-29 21:44 · Sascha** — in-progress done: go test core/remote all, internal/cli worker tests; web build/check/test 202 ok; cockpit: 61 filtered tests ok, the whole board.test.ts runs longer than the 600s limit on this loaded machine - runs in CI. The web 'Go on here' can now wait up to 100s for the other computer before it takes over.
+- **2026-12-29 21:44 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
+- **2026-12-29 21:44 · Sascha** — critique: drop job.Looked (listener.go), use coreidentity.Matcher(g.dir) alone (workers_continue.go). Let stand: spawn.sh --check runs once more on every local start (same path continue already takes, leaves no place file, on_exit removes it); on a full machine a ticket worked elsewhere now says 'no room' before 'worked elsewhere'; the cockpit keeps any author while jaira whoami says nothing, as its other lists do.
+- **2026-12-29 21:47 · Sascha** — worked: critique on sonnet-5-6 medium (by jaira move)
+- **2026-12-29 21:48 · Sascha** — worked: optimize on sonnet-5-6 medium (by jaira move)
+- **2026-12-29 21:48 · Sascha** — waiting: bug hunt agent and the gate run in the jaira queue since 21:48
+- **2026-12-29 21:56 · Sascha** — bughunt: change: blocker: internal/cli/workers_continue.go:665-672 - class: a recommended recovery command that skips the claim on the ticket (the callers at :735, :752 and :818 all carry it); example: a take-over refused for worktree_gone/shared_folder/no_branch now says "jaira worker start <id> --force", but --force skips claimForStart (workers.go:274) and spawn.sh's worker claim, so the ticket keeps naming the other computer, that one is never told to stop, and both work it (a later "worker continue" still routes there); it also drops max-workers, the memory floor and the other-clone check; ran: scratch go test on a copy (worker start <id> --force after workedOn on server: workerOn(ticketOnRef) is still the server)
+- **2026-12-29 21:56 · Sascha** — bughunt: change: blocker: core/mod/builtin/jaira-cockpit/hooks/register.tsx:3641 (noted at :3108 and :3459/:1573 via h.why) - class: private text of another computer written into a ticket note that everybody on the board remote reads, against the rule stated at NOTED above goOnHere; example: the other computer answers, so why=said.text = "its worker goes on on <computer name>: <pane>; ..." or "<name> has taken it: waiting ... no room ... (other tickets and repo names)" and goOnFromPhone or give-back runs jaira note with it; elsewhere() passes the fixed "that one took it" for the same case; read
+- **2026-12-29 21:56 · Sascha** — bughunt: change: core/mod/builtin/jaira-cockpit/hooks/register.tsx:3637-3640 - class: an act made longer than the phone waits for it; example: computer off: goOnHere now first waits continueWait=100s plus fetches (up to 180s), then runs --here (up to 300s, starts a worker), while core/web/ui/src/pages/waiting/model/ask.ts:39 gives up at ACT_ANSWERED_S=180 and says the cockpit gave no answer although the take-over still happens; read (not timed)
+- **2026-12-29 21:56 · Sascha** — bughunt: change: core/mod/builtin/jaira-cockpit/hooks/register.tsx:1180-1181 and board.ts:698 - class: a filter that fails open; example: "jaira whoami --json" fails or names nobody, askMe returns undefined, noteOf(by=undefined) then accepts a "parent session:" note of any author and that address gets the worker's questions (spawnWorker passes any session name, not only uds:); read
+- **2026-12-29 21:56 · Sascha** — hunt report: 4 findings, all change (2 blockers), notes on WQMHWG | read whole: core/remote/listener.go, internal/cli/workers.go, workers_continue.go, the remote-facing part of workers_remote.go, the cockpit paths touched by the change (register.tsx, board.ts around them), the spawn.sh start and --check path; rest of register.tsx/board.ts/board.test.ts (large) read only around the change and as diff | not checked: the built web bundle core/web/ui/dist (not rebuilt to compare), no TS mod tests run, phone timing not measured
+- **2026-12-29 21:56 · Sascha** — bughunt: done at 8a9839a99 - first hunt, 4 findings (4 change, 2 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/phone-words.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/release/notes/WQMHWG.md core/remote/continue_test.go core/remote/listener.go core/remote/remote_test.go core/web/ui/dist/assets/index-UGdIOUgS.js core/web/ui/dist/index.html core/web/ui/src/pages/waiting/model/message.test.ts internal/cli/workers.go internal/cli/workers_continue.go internal/cli/workers_continue_test.go internal/cli/workers_remote.go
+- **2026-12-29 21:57 · Sascha** — testing: class: gate and hunt blockers; example: see bughunt notes and shipped_test; fix: all four hunt findings at their cause (no --force advice, fixed why for 'there', longer page deadline for continue-here, parent note filter closed when whoami says nothing), regenerate shipped.sha256
+- **2026-12-29 21:57 · Sascha** — worked: testing on sonnet-5-6 medium (by jaira move)
+- **2026-12-29 22:03 · Sascha** — worked: optimize on sonnet-5-6 medium (by jaira move)
+- **2026-12-29 22:03 · Sascha** — waiting: fix-check bug hunt agent since 22:03
+- **2026-12-29 22:27 · Sascha** — bughunt: change: internal/cli/workers_continue.go:659 - class: advice that runs into the same refusal again (startAnew now names 'worker continue --here' again, also for the two refusals that rest on the worker record here, which that command does not change: workers_continue.go:739 worktree_gone, :756 shared_folder); example: the ticket names the other computer, this one has a newer worker record (started with --force after that claim) whose worktree is gone: 'continue --here' says prune, git branch, run it again, and the second run gives the identical refusal, also after prune. Narrow, not a blocker; ran: scratch test in internal/cli (two 'continue --here' runs, both exit 3 with the same text); the shared_folder case: read
+- **2026-12-29 22:27 · Sascha** — hunt report: 1 finding (change, not a blocker), a note on WQMHWG | read whole: shipped.sha256 (current cockpit files listed), ask.ts, ask.test.ts, dist/index-B8 (compared to the previous bundle: renames plus the 500 s wait only); rest as diff since 8a9839a99 | not checked: whole core/role suite hit go test's 600 s timeout under load in closetab_test.go (its shipped tests pass), cockpit board tests not run, internal/cli only the take-over test and my probe; commit subjects were visible to me in the session's git status snapshot, ticket text was not read
+- **2026-12-29 22:27 · Sascha** — bughunt: done at 4e806bb60 - fix check, 1 findings (1 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/phone-words.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/release/notes/WQMHWG.md core/remote/continue_test.go core/remote/listener.go core/remote/remote_test.go core/shipped/shipped.sha256 core/web/ui/dist/assets/index-B8-sjEqf.js core/web/ui/dist/index.html core/web/ui/src/pages/waiting/model/ask.test.ts core/web/ui/src/pages/waiting/model/ask.ts core/web/ui/src/pages/waiting/model/message.test.ts internal/cli/workers.go internal/cli/workers_continue.go internal/cli/workers_continue_test.go internal/cli/workers_remote.go
+- **2026-12-29 22:27 · Sascha** — testing: note: edge: advice that repeats the same refusal; startAnew names 'worker continue --here' again for worktree_gone/shared_folder, which rest on the worker record here (needs a forced start after another computer's claim); fix: name 'jaira worker stop' / prune of the record there - left, not a blocker
+- **2026-12-29 22:28 · Sascha** — waiting: secrets-only hunt, then the closing hunt, since 22:28
+- **2026-12-29 22:29 · Sascha** — hunt report: secrets only, 0 findings | diffs of register.tsx, board.test.ts, release note, workers_continue.go and its test; ask.ts, ask.test.ts, bundle (scan for private paths, keys, new URLs), shipped.sha256 | listener.go and other files of the first reading were not in this hunter's list; only saw the ticket file's name in a diffstat, not its content
+- **2026-12-29 22:29 · Sascha** — secrets hunt: done at 4e806bb60 - 0 findings (0 change, 0 of them blockers); all 12 questions answered
+- **2026-12-29 22:34 · Sascha** — bughunt: change: blocker: internal/cli/workers_continue.go:655-664 - class: refusal advice that cannot change the condition that refused, so following it repeats the refusal; the callers are workers_continue.go:739 (worktree gone) and :756 (last worker in the main checkout). Example: the ticket names another computer (or another one lists a worker) and the last local record, newer than that claim, points to a removed worktree: "git worktree prune, git branch feat/x, run continue --here again" - the record stays, so run 2 and 3 are refused the same way, with no command named that works. The release note line "do what it names and run it again" is not true there. Same spot, second half: "git branch <branch>" is advised whenever the branch is missing locally, without looking at the remote; for a pushed branch this creates it at HEAD instead of the pushed tip (read). ran: scratch test on a copy, record with worktree=/nonexistent/wt, followed the advice three times, same refusal each time (the message only dropped the git branch part)
+- **2026-12-29 22:34 · Sascha** — bughunt: change: core/mod/builtin/jaira-cockpit/hooks/board.ts:699 - class: one rule with two comparisons; the Go side matches the note author case-insensitively and trimmed (identity.Same), the cockpit matches the exact spelling. Example: a parent note written as "alex" while jaira whoami says "Alex" is taken by the CLI and ignored by the cockpit (read)
+- **2026-12-29 22:34 · Sascha** — bughunt: pre-existing: core/remote/listener.go:425-435 - class: a stop sent right after a command of the same sender that wrote a new claim is refused as meant for an earlier worker; start and continue are now covered by Made, answer is not (workers_remote.go:927 ownClaim). Example: worker answer --on X starts a new worker there, worker stop --on X right after, before the new claim was fetched, is refused (read)
+- **2026-12-29 22:34 · Sascha** — hunt report: 3 findings, notes on this ticket | read whole: workers_continue.go, workers.go, workers_remote.go, listener.go, ask.ts, release note; as the diff plus callers and surroundings only: register.tsx, board.ts, texts.ts, phone-words.ts, the test files | not checked: those cockpit modules in full (about 8000 lines), the minified web bundle beyond the new constant and text, no web or cockpit tests run; secrets were not a separate subject
+- **2026-12-29 22:34 · Sascha** — bughunt: done at 4e806bb60 - closing hunt, 3 findings (2 change, 1 of them blockers, 1 pre-existing); concurrency, error paths, input, permissions checked; files: core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/phone-words.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/release/notes/WQMHWG.md core/remote/continue_test.go core/remote/listener.go core/remote/remote_test.go core/shipped/shipped.sha256 core/web/ui/dist/assets/index-B8-sjEqf.js core/web/ui/dist/index.html core/web/ui/src/pages/waiting/model/ask.test.ts core/web/ui/src/pages/waiting/model/ask.ts core/web/ui/src/pages/waiting/model/message.test.ts internal/cli/workers.go internal/cli/workers_continue.go internal/cli/workers_continue_test.go internal/cli/workers_remote.go
+- **2026-12-29 22:35 · Sascha** — testing: class: (1) advice that repeats the refusal when another computer holds the ticket - name only 'worker continue' (go on there) there; (2) a stop after an answer that started a new worker is refused (context item 1); (3) cockpit compares note authors case-sensitively
+- **2026-12-29 22:35 · Sascha** — worked: testing on sonnet-5-6 medium (by jaira move)
+- **2026-12-29 22:49 · Sascha** — worked: optimize on sonnet-5-6 medium (by jaira move)
+- **2026-12-29 22:49 · Sascha** — waiting: fix-check hunt (fourth reading) since 22:49
+- **2026-12-29 22:53 · Sascha** — bughunt: change: blocker: core/mod/builtin/jaira-cockpit/hooks/board.ts:699 - class: the i flag added for names also makes the note kind (explain:, decision:, parent session:) case-insensitive, while internal/cli/web_waiting.go:192 (decisionNotes) stays case-sensitive; also in the built web bundle; example: an explain note with options, then any note starting "Decision: unrelated remark" - explanationNotes now returns decided="unrelated remark", so the choice is no longer offered as open, and the web page, fed by decisionNotes, still shows it open; "Explain: ..." prose likewise replaces the explanation; ran: node --experimental-strip-types on explanationNotes with such a body (returns decided set)
+- **2026-12-29 22:53 · Sascha** — bughunt: change: internal/cli/workers_continue.go:659 - class: refusal advice whose every named command leads back to the same refusal when the other computer is off; the comment at :655 (nothing this computer can do changes what rests on its own record) is wrong: a local branch passes the no_branch check; example: no feat/<id> here or on origin, holder silent: continue --here says push it there or continue <id>, continue <id> says no answer, use --here, --here refuses again; the advice removed in this round (git branch <branch>, then --here) got past it; ran: scratch test in a copy of the sources (--here, plain, --here, then git branch and --here)
+- **2026-12-29 22:54 · Sascha** — hunt report: 2 findings, both change (1 blocker), as notes on WQMHWG | read as a diff since 4e806bb60 with the code around each hunk; the built bundle index-D-utM2f4.js was compared with the previous one and differs only by the i flag, not read whole line by line | not checked: the go and web test suites were not run (only a scratch test of the take-over refusal); the Answer/stop fix was checked by reading only, no defect worth a finding
+- **2026-12-29 22:54 · Sascha** — bughunt: done at b6ad577c2 - fix check, 2 findings (2 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/phone-words.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/release/notes/WQMHWG.md core/remote/continue_test.go core/remote/listener.go core/remote/remote_test.go core/shipped/shipped.sha256 core/web/ui/dist/assets/index-D-utM2f4.js core/web/ui/dist/index.html core/web/ui/src/pages/waiting/model/ask.test.ts core/web/ui/src/pages/waiting/model/ask.ts core/web/ui/src/pages/waiting/model/message.test.ts internal/cli/workers.go internal/cli/workers_continue.go internal/cli/workers_continue_test.go internal/cli/workers_remote.go
+- **2026-12-29 22:54 · Sascha** — limit of four readings. Findings of reading 4, verbatim in the bughunt notes: (blocker) board.ts:699 - the i flag I added for names also makes 'Decision:'/'Explain:' prose count as note kinds; (edge) workers_continue.go:659 - with the other computer silent and no branch anywhere, every named command leads back to a refusal.
+Not the definition of done: both come from my own last corrections, the loop is not reading deeper into old code.
+Options: (1, recommended) take the cause out: drop the i flag, compare only the author name without case (about 3 lines, one test); the edge stays a note, or also restore 'git branch <branch>' for the silent case only if you want it. (2) correct once more and fix the edge too. (3) keep as known limit: not sensible, the blocker is 1 flag.
+- **2026-12-29 22:54 · Sascha** — decision (teamlead 2026-12-29): hunt: option 1 - drop the 'i' flag, compare only the author name without case (3 lines); the continue --here loop with a silent other computer stays a note. No further hunt reading after it.
+- **2026-12-29 22:55 · Sascha** — worked: testing on sonnet-5-6 medium (by jaira move)
+- **2026-12-29 23:07 · Sascha** — testing: note: edge (kept by decision teamlead 2026-12-29): with the other computer silent and no feat/<id> anywhere, every command the refusal of 'continue --here' names leads back to a refusal; 'git branch <branch>' and then '--here' gets past it (workers_continue.go startAnew)
+- **2026-12-29 23:08 · Sascha** — worked: optimize on sonnet-5-6 medium (by jaira move)
+- **2026-12-29 23:08 · Sascha** — worked: testing on sonnet-5-6 medium (by jaira move)
+- **2026-12-29 23:08 · Sascha** — waiting: fresh review agent (lane review) since 23:08
+- **2026-12-29 23:37 · Sascha** — review: done at f5344fe85
+- **2026-12-29 23:37 · Sascha** — question (review): the move to signoff is refused - the gate wants a bug hunt that covers HEAD f5344fe85; the last hunt read b6ad577c2, and the teamlead decided 'no further hunt reading' after it. The review itself is done and written (accept, no blocker; 'review: done at f5344fe85'), it read the f5344fe85 change too but is not a recorded hunt. Options:
+1. (recommended) allow one narrow hunt of the f5344fe85 diff only, then move to signoff: one small agent run, the gate is met honestly.
+2. the person moves it past the gate with --force: no extra reading, the gate stays unmet on record (not mine to pass).
+- **2026-12-29 23:38 · Sascha** — decision (teamlead 2026-12-29): hunt: no further hunt reading for f5344fe85 (small fix of the decided blocker); the review reads that delta, edges become notes.
+- **2026-12-29 23:39 · Sascha** — move review -> signoff tried after the decision 23:38 and refused again by the gate (needs a bug hunt covering HEAD). --force is the person's, a hunt note I write myself would be false. Branch feat/wqmhwg pushed to origin, no PR. Options: (1, recommended) one narrow hunt of the f5344fe85 diff, then I move it; (2) a person runs 'jaira move WQMHWG --to signoff --force'.
+- **2026-12-29 23:39 · Sascha** — report: five edges between two computers fixed, review accepts, branch pushed | review, context unknown | needs the gate decision
+- **2026-12-29 23:39 · Sascha** — decision (teamlead 2026-12-29): hunt: one narrow hunt of f5344fe85 allowed (the gate asks for it); edges become notes, nothing after it.
+- **2026-12-30 00:08 · Sascha** — bughunt: change: core/mod/builtin/jaira-cockpit/hooks/board.ts:698 - edge, not a blocker: class: an author name the TS note pattern cannot capture ([^*]*) while Go (core/ticket/body.go:164, .*?) can; example: a person named 'Al*x' - their own 'parent session:' note is not found, so a new worker reports to the asking session instead of the noted teamlead; the reading before (b6ad577c2) matched such a name; ran: node with that pattern (false for 'Al*x', true for 'Alex')
+- **2026-12-30 00:08 · Sascha** — hunt report: 1 finding (1 change, 0 blockers), note on WQMHWG | read as a diff: cockpit board.ts and its test, shipped.sha256, index.html; index-DL9BFwGZ.js not read as minified text but rebuilt from current sources, byte-identical to committed dist | cockpit tests: second run 1415 pass; first run had 1 failure whose name my output cut off, it did not repeat, cause unchecked; Go tests not run (no Go file changed since b6ad577c2)
+- **2026-12-30 00:08 · Sascha** — bughunt: done at f5344fe85 - fix check, 1 findings (1 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/phone-words.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/release/notes/WQMHWG.md core/remote/continue_test.go core/remote/listener.go core/remote/remote_test.go core/shipped/shipped.sha256 core/web/ui/dist/assets/index-DL9BFwGZ.js core/web/ui/dist/index.html core/web/ui/src/pages/waiting/model/ask.test.ts core/web/ui/src/pages/waiting/model/ask.ts core/web/ui/src/pages/waiting/model/message.test.ts internal/cli/workers.go internal/cli/workers_continue.go internal/cli/workers_continue_test.go internal/cli/workers_remote.go
+- **2026-12-30 00:08 · Sascha** — worked: review on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 00:08 · Sascha** — report: five edges between two computers fixed, review accepts, last narrow hunt 0 blockers, branch pushed to origin, no PR | signoff, context unknown | a person's acceptance; open edges: advice loop with a silent computer, a '*' in a person's name is not matched by the cockpit
+- **2026-12-30 00:09 · Sascha** — Accepted from signoff: Alex 2026-12-29 'можешь все принять'. Done by the teamlead with --force; batch PR from feat/wqmhwg.
