@@ -599,7 +599,7 @@ ticket.`,
 				for _, t := range out {
 					row := ticketJSON(t, env.Lanes)
 					row["milestones"] = strOrEmpty(ms.Names(t.ID))
-					if sh, ok := shipments[t.ShipsWith]; ok && t.ShipsWith != "" {
+					if sh, ok := shipments[t.ShipsWith]; ok {
 						row["shipment"] = map[string]any{"name": sh.Name, "done": sh.Done, "total": sh.Total}
 					}
 					row["waiting_on"] = gate.Waiting(env, t)
@@ -680,7 +680,7 @@ func printTable(w io.Writer, ts []*ticket.Ticket, env gate.Env, shipments map[st
 			if done, total := settledCount(t.DoDItems); total > 0 {
 				flags += fmt.Sprintf(" [DoD %d/%d]", done, total)
 			}
-			if sh, ok := shipments[t.ShipsWith]; ok && t.ShipsWith != "" {
+			if sh, ok := shipments[t.ShipsWith]; ok {
 				flags += fmt.Sprintf(" [ships %s %d/%d]", sh.Name, sh.Done, sh.Total)
 			}
 			if !gate.Ready(t) {

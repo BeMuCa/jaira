@@ -199,11 +199,10 @@ func (w *webSource) Open() (web.OpenTickets, error) {
 	}
 	who := coreidentity.People(w.s.Root)
 	boards := map[string]*lane.Set{}
-	ix, _, err := boardIndex(w.s)
+	shipments, err := shipmentsOf(w.s, all)
 	if err != nil {
 		return out, err
 	}
-	shipments := ship.ByName(ix)
 	for _, t := range oncePerTicket(all) {
 		lanes, seen := boards[t.Board]
 		if !seen {
@@ -287,7 +286,7 @@ func (w *webSource) cards(all []*ticket.Ticket, ix *link.Index) map[string]web.T
 // webShipment is the shipment of t as the page shows it, nil for none.
 func webShipment(all map[string]ship.Shipment, t *ticket.Ticket) *web.Shipment {
 	sh, ok := all[t.ShipsWith]
-	if !ok || t.ShipsWith == "" {
+	if !ok {
 		return nil
 	}
 	return &web.Shipment{Name: sh.Name, Done: sh.Done, Total: sh.Total}
@@ -406,13 +405,11 @@ func (w *webSource) Ticket(id string) (web.TicketDetail, error) {
 	if d.ShortPath, d.NotChecked = shortPathOn(w.s, t); d.ShortPath != "" {
 		d.ShortPathWhy = t.ShortPathWhy
 	}
-	if t.ShipsWith != "" {
-		ix, _, err := boardIndex(w.s)
-		if err != nil {
-			return web.TicketDetail{}, err
-		}
-		d.Shipment = webShipment(ship.ByName(ix), t)
+	shipments, err := shipmentsOf(w.s, []*ticket.Ticket{t})
+	if err != nil {
+		return web.TicketDetail{}, err
 	}
+	d.Shipment = webShipment(shipments, t)
 	if place == link.PlaceArchive {
 		d.Rejected = rejection(path, coreidentity.People(w.s.Root))
 	}

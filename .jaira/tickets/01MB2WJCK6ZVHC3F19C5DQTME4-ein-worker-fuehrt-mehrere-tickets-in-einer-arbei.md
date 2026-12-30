@@ -1,7 +1,7 @@
 ---
 id: 01MB2WJCK6ZVHC3F19C5DQTME4
 title: Ein Worker fuehrt mehrere Tickets in einer Arbeitskopie
-status: in-progress
+status: optimize
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -14,7 +14,7 @@ related: []
 follows: 01MAYY5W8QY2FQPEAEN9M9JEDZ
 commits: []
 created-at: 2026-12-30T07:10:26Z
-updated-at: 2026-12-30T09:01:27Z
+updated-at: 2026-12-30T09:05:36Z
 updated-by: Sascha
 claimed-by: NVV6MG-2629813
 claimed-at: 2026-12-30T07:38:29Z
@@ -22,11 +22,12 @@ executed-by: sonnet-5-6 medium
 outcome-what: "'jaira worker start A B' and spawn.sh --also start one worker in one worktree for several tickets (one shipment, record line also=, one place); close-tab keeps the tab while any of them is unfinished; worker, role-lane, bughunt and teamlead roles say how a group is worked."
 outcome-why: "Related small tickets each cost a worker, a worktree, a hunt and a review of their own."
 outcome-resolves: "DoD 1-4 ticked: each ticket keeps its own checklist and lanes; hunt notes count for every member; one reviewer moves each ticket and passes each gate. Checked concurrency (already-running check over all tickets), error paths (two shipments refused), unusual input, permissions (no new ones)."
-review-summary: "internal/cli/workers.go: group after the --check of startWorker"
+review-summary: "none"
 round: 2
 back-from: critique
 back-by: lane
 back-count: 1
+review-gaps: "optimize: the web reads shipments only when a ticket is in one (was a board index on every page load); dropped three redundant empty-name checks and one unused variable in HuntPlan. Left: shipmentsOf/idsOf/shortHandles have no existing twin; rest of the diff reuses tag.Normalize, link.Index.Satisfied and the hunt plan."
 ---
 
 # Ein Worker fuehrt mehrere Tickets in einer Arbeitskopie
@@ -57,3 +58,5 @@ back-count: 1
 - **2026-12-30 09:00 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
 - **2026-12-30 09:01 · Sascha** — critique: (1) internal/cli/ship.go writeShip checks the lane while writing, so a read-only ticket late in the list leaves a half-written shipment, and the lane sentence sits on shipFree's comment - check all before the first write. (2) internal/cli/workers.go groups the tickets before the room check, so 'no room, exit 3, nothing made' leaves them shipped - group after --check, before the claim.
 - **2026-12-30 09:01 · Sascha** — worked: critique on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 09:02 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 09:02 · Sascha** — worked: critique on sonnet-5-6 medium (by jaira move)

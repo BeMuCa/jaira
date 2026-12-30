@@ -203,7 +203,7 @@ done stays.`,
 func shipOpen(ix *link.Index, name string) []*ticket.Ticket {
 	var out []*ticket.Ticket
 	for _, t := range ix.All() {
-		if name != "" && t.ShipsWith == name && t.Rejected.Kind == "" && !ix.Satisfied(t.ID) {
+		if t.ShipsWith == name && t.Rejected.Kind == "" && !ix.Satisfied(t.ID) {
 			out = append(out, t)
 		}
 	}
