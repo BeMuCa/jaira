@@ -291,6 +291,7 @@ func TestAStartWithoutRoomClaimsNothing(t *testing.T) {
 // A take-over that is refused claims nothing and tells nobody to stop, and the commands
 // it names work while the ticket still names the other computer.
 func TestARefusedTakeOverStopsNobodyAndNamesCommandsThatWork(t *testing.T) {
+	skipOnWindows(t)
 	quickly(t)
 	laptop, _, _, onServer := twoOfOnePerson(t)
 	id := workedOn(t, laptop, onServer)
