@@ -32,7 +32,7 @@ commits:
   - 9e66033a34b115d9fb40f23db3724624d8f87647
   - f59585f2d6ff57595f1fde3a14329a093a3c9049
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T09:22:15Z
+updated-at: 2026-12-30T09:22:17Z
 updated-by: Berk
 claimed-by: 2E5HTK-review
 claimed-at: 2026-12-30T09:16:50Z
@@ -66,7 +66,7 @@ round: 10
 back-from: review
 back-by: lane
 back-count: "0"
-question: "The gate wants one closing hunt over the whole change before signoff: start it (recommended), or a person's --force?"
+question: ""
 review-check: "1. In einem Terminal: ~/jaira-demo/demo-2e5.sh  Es oeffnet ein Wegwerf-Board, nichts Echtes wird beruehrt, bauen musst du nichts. Anna und Bob stehen dort zusammen auf der Zeile \"dev\", mit zwei Schluesseln (jaira-key-...).  2. grace people alias grace dev  Es wird abgelehnt: \"only the computer a message key belongs to takes it to another line\". Niemand kann die Schluessel anderer an sich nehmen.  3. anna whoami --set Anna  Antwort \"On this board you are Anna.\" und ein Hinweis, dass auf ihrer Zeile noch der Schluessel eines anderen Rechners steht.  4. bob msg grace hallo  Es wird abgelehnt: \"nothing was sent, as it would go out under a name that may be somebody else's\". Bob hat noch nicht gesagt, wer er ist, und schreibt deshalb nicht unter Annas Namen.  5. bob whoami --set Bob ; list ; anna mailbox ; bob mailbox  Jetzt gibt es eine Zeile Anna und eine Zeile Bob mit je genau einem Schluessel, und beide Postfaecher sind \"on\".  6. exit und das Skript aus Schritt 1 neu starten, dann: bob mailbox off ; anna whoami --set Anna ; bob whoami --set Bob ; bob mailbox  Am Ende steht \"Your mailbox on this board is off\": Bob hat sein Postfach abgeschaltet, und es geht nicht von allein wieder an. Mit exit verlassen, das loescht das Board."
 review-verdict: "accept: both blockers of the last review are fixed and seen in the running program; the code matches the updated rule, no blocker left"
 review-round: 10
