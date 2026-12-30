@@ -89,3 +89,10 @@ test('a button names its step from the press on, before anything answered', () =
   assert.equal(stepText(sent, 'explaining…'), 'waiting for the cockpit…');
   assert.equal(stepText(settled(sent, got({ state: 'taken' }), 102, 'shop'), 'explaining…'), 'explaining…');
 });
+
+// It asks the other computer before it takes over, which is longer than opening a chat.
+test('continue-here: waited for as long as both steps may take', () => {
+  const at = (now: number) => settled({ ...pressed, kind: 'continue-here' }, got({ state: 'taken' }), now, 'shop').state;
+  assert.equal(at(580), 'asking');
+  assert.equal(at(700), 'failed');
+});
