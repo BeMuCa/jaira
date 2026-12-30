@@ -1,7 +1,7 @@
 ---
 id: 01MB271RZZA239P2Y1DS0PME2J
 title: "Ziel eines Tickets ist allein verstaendlich, ohne andere Tickets oder Berichte zu kennen"
-status: review
+status: signoff
 ready: true
 creator: Berk
 goal: "Ein Mensch, der nur Titel und Ziel eines Tickets liest, weiss, was am Ende anders ist und fuer wen."
@@ -21,7 +21,7 @@ commits:
   - 683c90a3c462472f91fb07e73367124d25f4869f
   - 88c7ec8fe200308c1dac34bfe425a4e7470c72fa
 created-at: 2026-12-30T00:54:22Z
-updated-at: 2026-12-30T08:36:52Z
+updated-at: 2026-12-30T08:36:54Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -64,6 +64,7 @@ review-check: |-
   4. Dasselbe beim Ändern, <ID> ist die ID aus Schritt 3: grace set <ID> goal="Wie Ticket 8, nur fuer Windows" - der Hinweis kommt wieder, danach "Updated <ID>".
   5. Ein Ticket nur erwähnen, mit derselben ID: grace set <ID> goal="Niemand verliert mehr Text, gefunden in <ID>" - es kommt "Updated <ID>" und kein Hinweis "the goal of".
   6. Die Regel, die Agenten lesen: grep -A3 "stands on its own" $(dirname $(dirname $(which grace)))/grace/AGENTS.md - vier Zeilen mit einem schlechten Beispiel (Bad) und einem guten (Good). Danach exit: das Board wird gelöscht.
+given-back: 0 before round 5
 ---
 
 # Ziel eines Tickets ist allein verstaendlich, ohne andere Tickets oder Berichte zu kennen
@@ -137,3 +138,4 @@ review-check: |-
 - **2026-12-30 07:58 · Berk** — waiting: full run of the affected tests since 08:58
 - **2026-12-30 08:32 · Berk** — worked: testing on opus-5-6 low (by jaira move)
 - **2026-12-30 08:36 · Berk** — review: done at 163183e3b
+- **2026-12-30 08:36 · Berk** — worked: review on opus-5-6 medium (by jaira move)
