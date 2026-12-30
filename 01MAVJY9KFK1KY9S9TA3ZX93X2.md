@@ -20,7 +20,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:30Z
-updated-at: 2026-12-30T03:20:56Z
+updated-at: 2026-12-30T03:49:11Z
 updated-by: Berk
 claimed-by: GFSJHW-460808
 claimed-at: 2026-12-30T03:20:28Z
@@ -180,3 +180,4 @@ review-check: |-
 - **2026-12-30 03:20 · Berk** — review: done at 52a282e91
 - **2026-12-30 03:20 · Berk** — review: blocker: core/inbox/mailbox.go:192 (PublishKey, joining; Send reaches it at core/inbox/box.go:155) - a key goes on the list without the person's yes. Ran on a throwaway board: anna (git name dev, jaira name anna, mailbox on), then a second home with git name dev, another email and no jaira name runs only 'jaira inbox': 'this computer's message key is on the people list now', and anna's line on the remote has two keys. jaira itself says there that anna is 'a name this computer does not know as yours'. Way out: join unasked only a line that is known as this person's, by this computer's id on it, by no id on it at all, or by its name being one this computer holds (Box.owned, core/inbox/trust.go:383); else publish nothing and point to 'jaira whoami'. Item 9 stays true: a second computer that ran 'jaira whoami --set anna --join' has its id on the line and joined unasked, tried too. An explicit 'mailbox on' and a kept yes are not touched by this. What speaks against it: a second computer of the same person that has not said its name, on a line called otherwise, then gets its key only after 'jaira whoami'; whoever weighs that higher decides that this is a known limit. The hunt note of 03:14 saw this class for off only.
 - **2026-12-30 03:20 · Berk** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-30 03:49 · Berk** — Correction for the review: Box.line takes a line of the people list for the user's only when it carries this computer's id, nobody's id, a name this computer holds, or this computer's key already. Otherwise 'jaira mailbox' says none, on and off refuse (ErrOtherLine) and point to 'jaira whoami'. A second computer that has another name than its line joins after 'jaira whoami --join', once, still without being asked for the mailbox. Test TestAGitNameAloneIsNotThePerson fails on the old code. This also removes the 'mailbox off' finding of the closing hunt.
