@@ -1,7 +1,7 @@
 ---
 id: 01MB271RZZA239P2Y1DS0PME2J
 title: "Ziel eines Tickets ist allein verstaendlich, ohne andere Tickets oder Berichte zu kennen"
-status: optimize
+status: testing
 ready: true
 creator: Berk
 goal: "Ein Mensch, der nur Titel und Ziel eines Tickets liest, weiss, was am Ende anders ist und fuer wen."
@@ -71,3 +71,4 @@ review-gaps: "own lookup of a handle replaced by handlesOf (internal/cli/pr.go),
 - **2026-12-30 06:39 · Berk** — critique: the pattern has words that point at no ticket ('other ticket systems', 'item 12' of a cart). Take out other/andere and item/nummer/nr; keep ticket, issue, point/punkt, #8, a known handle and the last/previous ticket.
 - **2026-12-30 06:39 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
 - **2026-12-30 06:40 · Berk** — worked: critique on opus-5-6 low (by jaira move)
+- **2026-12-30 06:40 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
