@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:25Z
-updated-at: 2026-12-30T11:26:37Z
+updated-at: 2026-12-30T11:26:46Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -85,3 +85,4 @@ back-count: 3
 - **2026-12-30 11:18 · Berk** — testing: finding 1 of the third hunt is the same kind of fault as in the second: 'pull --steal' of a ticket whose file is here judges the holder from this clone's state while a write waits unsent. It goes back; the correction takes that path out instead of adding a check. The count of returns stays as it is.
 - **2026-12-30 11:24 · Berk** — waiting: closing hunt over the whole change (subagent) since 12:24. 'jaira hunt' says 0 readings so far although three were made (af9cc769d, 98aedd6df, 95ddb0d06); counted by hand this is the fourth and last.
 - **2026-12-30 11:26 · Berk** — bughunt: change: internal/cli/handover.go:177-179 (and :130-132) - class: take states a reason for dropping --message that it has not checked against the remote; example: ada's file holds a write made offline, grace took the ticket meanwhile, 'jaira take <id> --message "need it"' prints 'already yours' + 'the message was not written: there was nobody to tell', exit 0, while the remote names grace. Edge, not a blocker: the wrong 'already yours' itself is older (next note); ran: two scratch clones with a bare remote moved away for the offline 'set'
+- **2026-12-30 11:26 · Berk** — bughunt: change: internal/cli/pull.go:69-76 - class: the file_here refusal names 'jaira take' as the way without looking at the ticket's state; example: ticket rejected on its ref with the file here, 'jaira pull --steal <id> --message x' exits 2 'take it over with jaira take', and that take exits 3 'rejected, and off the board' without saying the way back (plain 'jaira pull <id>' says it: delete the file and pull again). Edge, not a blocker: nothing is written or lost; ran: two scratch clones
