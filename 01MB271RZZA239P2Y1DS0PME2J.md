@@ -20,7 +20,7 @@ commits:
   - 7ec5d2d7ab06e7992d91e0ec8e0d372e8d4293a9
   - 683c90a3c462472f91fb07e73367124d25f4869f
 created-at: 2026-12-30T00:54:22Z
-updated-at: 2026-12-30T07:38:24Z
+updated-at: 2026-12-30T07:38:27Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -91,3 +91,4 @@ blocker-rule: "a warning on a goal that says itself what is wanted, or a ticket 
 - **2026-12-30 07:12 · Berk** — bughunt: done at 7ec5d2d7a - fix check, 1 findings (1 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: .claude/skills/jaira/SKILL.md .jaira/lanes/brainstorm.md core/board/announce.go core/board/announce_test.go core/lane/builtin/05-brainstorm.md core/release/notes/0PME2J.md core/role/builtin/jaira-role-brainstorm/SKILL.md core/role/jaira/SKILL.md core/shipped/lanes/brainstorm.0d6a105f8d5178d8.md.gz core/shipped/shipped.sha256 internal/cli/goal_test.go internal/cli/tickets.go
 - **2026-12-30 07:37 · Berk** — Second false alarm of one kind, so the cause goes: class: the warning looked at how a goal begins and not at what it says after the reference. Rule now: it warns only where nothing of its own follows: the goal ends at the reference, or goes on with 'ohne/fuer/without/for' (also after nur, aber, but, only, just).
 - **2026-12-30 07:38 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
+- **2026-12-30 07:38 · Berk** — critique and optimize in one pass over the fix (under 50 lines), diff read first: the rule moved to what follows the reference, for both ways to point; nothing to shorten or reuse.
