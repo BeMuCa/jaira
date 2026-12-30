@@ -1,7 +1,7 @@
 ---
 id: 01M4X5KN18G4VMHQAT10YA7KW7
 title: "Eine Bitte ueber zwei Boards wird zu zwei verlinkten Tickets mit festem Beruehrungspunkt, und ihre Agenten tauschen sich aus"
-status: signoff
+status: done
 ready: true
 creator: BeMuCa
 assignee: Berk
@@ -18,9 +18,23 @@ blocked-by: []
 related:
   - 01M4X5JKRN4AV3KX56SES0EG0M
   - 01M4WS20HSNGR8XKP3RCF914QH
-commits: []
+commits:
+  - a4a91f028d31d46f06aa7a222cb1ea917beda57b
+  - e8592d8d5128d0964e887ece52d595a9ab752bb1
+  - 25da8e367c2a377815847d6734e522f4cedbd753
+  - 71f3c2acf0b0d51b5e547d3ad665e2a548d4bce7
+  - 68c1327e61bec95d4c25889223863d2b3a4d1e29
+  - afd70e4b8131461661a560084a3a25e6e81722d3
+  - 126ac1d3bc409509bf36079f36858c2133fbadeb
+  - a2ce992f2a8b5c5a7b46658f325f01ec5b2aae13
+  - c39833f462527344efd1db93a4e893b599f080ad
+  - 8502a226d989597b3aad79738d6c6f1ab5899b5f
+  - f06e538a902d90ec4a637da485b8fc69c42d94f0
+  - 781ff8ea1934f2d272b41fdd458ce4d1c1e24716
+  - 2451433ee50f73b30387c647e2484d995f749998
+  - 7aaae66897bb92472b4c6363718042847915327b
 created-at: 2026-10-14T12:18:47Z
-updated-at: 2026-12-30T02:10:34Z
+updated-at: 2026-12-30T02:10:36Z
 updated-by: BeMuCa
 claimed-by: merge-ya7kw7
 claimed-at: 2026-12-28T04:47:25Z
