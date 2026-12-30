@@ -20,7 +20,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:30Z
-updated-at: 2026-12-30T03:14:53Z
+updated-at: 2026-12-30T03:15:23Z
 updated-by: Berk
 claimed-by: ZX93X2-worker
 claimed-at: 2026-12-27T23:48:38Z
@@ -29,9 +29,15 @@ outcome-what: "A mailbox is created by its person: 'jaira init' asks at a termin
 outcome-why: "The chat listed everybody who was active in 30 days, also people who never used jaira, and the key was published without asking. Alone on a project nobody needs a chat."
 outcome-resolves: "All items but the one a person sees. Class: every path that wrote the key unasked goes through Box.PublishKey, which asks for a mailbox first. Checked: concurrency (off is read again on the newest list inside the leased write and once more before a message goes out; a kept yes never undoes an off), error paths (offline and unshared boards keep the yes, a refused push keeps it and is told, no git repository is an error), input (joined lines, token twice, two people in one clone, a name not linked yet), permissions (a key a stranger puts on a line can make that person's computer add its public key too; it is told)."
 review-summary: "none"
-review-gaps: "the second list of who can be chatted with (Chat tab and jaira web) is one function now, inbox.CircleOf; the reading of the recent authors in both went with its last caller, 'jaira people' still uses it. Left: identity.LinkEntry beside cli linkName, since one runs inside the leased write of the key and refuses a taken name, the other pushes on its own and is silent"
-test-verdict: "pass on 25501991c: all changed packages whole, by hand two writers, a refused push, offline"
-hunt-verdict: "fail: bughunt done at 6c5f2e832, 2 change, 1 blocker (box.go:169), limit of readings reached, asked the teamlead"
+review-gaps: |-
+  note: with two people sharing one jaira home on one computer, one key stands on both lines and counts for neither: a message between them is refused with "has no mailbox on this board yet". Before, only the second one was.
+  note: who has only a git name that is also the git name on somebody else's line, and no chosen jaira name, is taken for that person: 'jaira mailbox off' then switches the other person's mailbox off (core/inbox/mailbox.go:165). Senders are told, the other person is not; 'jaira mailbox on' brings it back.
+  note: the kept yes is one file per clone: another user of the same clone (an agent with JAIRA_USER) can remove it (core/inbox/mailbox.go:239, :162, :77). Nothing is created then, and nothing says so; 'jaira mailbox on' again.
+  note: 'jaira mailbox maybe' and 'jaira mailbox on off' end with exit 1, not 2 as for other bad arguments (internal/cli/mailbox.go:45).
+  note: a name with control characters, put on the people list by hand by somebody who may push, is printed raw by 'jaira fetch' and others while a mailbox is pending (internal/cli/msg.go:168), as 'jaira people' does already on master (internal/cli/people.go:499, 502).
+  note: the web page shows the state of the mailbox and names the command, it has no button to create one. Not run on Windows or macOS.
+test-verdict: "pass: at 52a282e91 internal/cli whole (6 parts), core/inbox, people, identity, remote, refsync, web, release, internal/tui, wintrap and the role manifest all exit 0; the new test for a list changing between two fetches fails on the old code in all three cases. An earlier run in 3 parts hit the 10 minute limit under load. By hand on a throwaway board: two people on two computers, not joined, each with a mailbox, see each other in the chat before the first message and write both ways."
+hunt-verdict: "pass: 7 readings, the closing one over the whole change and a secrets hunt in two halves, all at 52a282e91: 0 blockers; 4 findings of the change and 1 older one are known limits by the teamlead decision of 2026-12-30 and stand in review-gaps."
 round: 7
 back-from: testing
 back-by: lane
