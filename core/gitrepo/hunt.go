@@ -39,8 +39,9 @@ type Hunt struct {
 	// ClosingDue: a hunt found a blocker, and the whole change was not read
 	// once more since (HuntPlan).
 	ClosingDue bool `json:"closing_due"`
-	// Open: the newest hunt found a blocker that no later hunt and no
-	// decision settled, or the limit of readings holds.
+	// Open: the newest hunt found a blocker that no later hunt, no decision
+	// and, with stop-after-fix, no committed correction settled; or the limit
+	// of readings holds.
 	Open bool `json:"-"`
 }
 
@@ -257,19 +258,9 @@ func (r *Repo) HuntPlan(t *ticket.Ticket) (Plan, error) {
 	var since []string
 	reached := false
 	if log.reads > 0 {
-		_, err := r.run("merge-base", "--is-ancestor", log.at, "HEAD")
-		if reached = err == nil; reached {
-			// A merge of the ticket counts: codeOf lists of it only what
-			// differs from every parent, so what its resolution wrote.
-			later, err := r.run("rev-list", log.at+"..HEAD")
-			if err != nil {
-				return p, err
-			}
-			newer := strings.Fields(later)
-			since, err = r.codeOf(slices.DeleteFunc(slices.Clone(commits), func(sha string) bool { return !slices.Contains(newer, sha) }))
-			if err != nil {
-				return p, err
-			}
+		since, reached, err = r.codeSince(log.at, commits)
+		if err != nil {
+			return p, err
 		}
 	}
 	due := log.found && !log.closed
@@ -310,6 +301,42 @@ func (r *Repo) HuntPlan(t *ticket.Ticket) (Plan, error) {
 		}
 	}
 	return p, nil
+}
+
+// codeSince lists the files those of commits changed that came after the
+// commit a hunt ran at. reached is false where HEAD does not contain it
+// (rebased, amended): nothing can be said then about what came after. A merge
+// of the ticket counts: codeOf lists of it only what differs from every
+// parent, so what its resolution wrote.
+func (r *Repo) codeSince(at string, commits []string) (files []string, reached bool, err error) {
+	if _, err := r.run("merge-base", "--is-ancestor", at, "HEAD"); err != nil {
+		return nil, false, nil
+	}
+	later, err := r.run("rev-list", at+"..HEAD")
+	if err != nil {
+		return nil, true, err
+	}
+	newer := strings.Fields(later)
+	files, err = r.codeOf(slices.DeleteFunc(slices.Clone(commits), func(sha string) bool { return !slices.Contains(newer, sha) }))
+	return files, true, err
+}
+
+// blockerOpen reports a blocker of the newest hunt that nothing settled. A
+// ticket with stop-after-fix runs no hunt over its correction, so there a
+// commit of its code settles it; the limit of readings only a decision lifts.
+func (r *Repo) blockerOpen(t *ticket.Ticket, log huntLog) bool {
+	switch {
+	case log.overdue && log.reads >= MaxHuntReads:
+		return true
+	case !log.open || !t.StopAfterFix:
+		return log.open
+	}
+	commits, err := r.CommitsForTicket(t.Path, t.ID)
+	if err != nil {
+		return true
+	}
+	since, _, err := r.codeSince(log.at, commits)
+	return err != nil || len(since) == 0
 }
 
 // codeOf lists the files these commits changed, without board data. Of a merge
@@ -362,7 +389,7 @@ func (r *Repo) newestHunt(t *ticket.Ticket) *Hunt {
 		return nil
 	}
 	h := &Hunt{At: log.at, State: HuntOK, ClosingDue: log.found && !log.closed,
-		Open: log.open || log.overdue && log.reads >= MaxHuntReads}
+		Open: r.blockerOpen(t, log)}
 	switch state, err := r.HuntCoverage(log.at, t.ID, log.files); {
 	case err != nil || state == HuntUnknown:
 		h.State = HuntUnsure

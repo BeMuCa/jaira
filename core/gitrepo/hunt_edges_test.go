@@ -116,3 +116,33 @@ func TestHuntFilesWithSpaces(t *testing.T) {
 		t.Errorf("%q read back as %q", line, got)
 	}
 }
+
+// With stop-after-fix only a commit of the ticket's code settles a blocker: a
+// reworded commit leaves the hunt's commit behind and corrects nothing.
+func TestOpenBlockerUnderStopAfterFix(t *testing.T) {
+	const id = "01MAZN7BB5AGJK131NKVH52JTE"
+	at := time.Date(2026, 12, 29, 8, 0, 0, 0, time.UTC)
+	dir, repo := fixtureRepo(t)
+	fixtureCommit(t, dir, map[string]string{"other.go": "x"}, "start", at)
+	head := fixtureCommit(t, dir, map[string]string{"a.go": "a"}, "fix(H52JTE): a", at.Add(time.Minute))
+	tk := &ticket.Ticket{ID: id, StopAfterFix: true, Body: huntNotes("bughunt: change: blocker: a.go:1 - wrong",
+		"bughunt: done at "+head[:9]+" - closing hunt, 1 findings (1 change, 1 of them blockers); files: a.go")}
+	open := func(want bool, step string) {
+		t.Helper()
+		if got := repo.HuntCheck(tk); got.Open != want {
+			t.Errorf("%s: %+v, want open %v", step, got, want)
+		}
+	}
+	open(true, "at the hunt")
+	if err := exec.Command("git", "-C", dir, "commit", "-q", "--amend", "-m", "fix(H52JTE): reworded").Run(); err != nil {
+		t.Fatal(err)
+	}
+	open(true, "reworded")
+	if err := exec.Command("git", "-C", dir, "reset", "-q", "--hard", head).Run(); err != nil {
+		t.Fatal(err)
+	}
+	fixtureCommit(t, dir, map[string]string{"new.go": "n"}, "fix(H52JTE): correction", at.Add(2*time.Minute))
+	open(false, "corrected")
+	tk.StopAfterFix = false
+	open(true, "without stop-after-fix a hunt reads it first")
+}

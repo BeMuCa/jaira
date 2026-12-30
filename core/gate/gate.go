@@ -820,9 +820,7 @@ func huntAgainstMove(r HuntReport, t *ticket.Ticket, target *lane.Lane) Violatio
 	var msg string
 	switch r.State {
 	case "ok", "skipped":
-		// skipped means the code moved on since the hunt, so a correction
-		// exists that the ticket chose not to have read.
-		if r.Open && r.State == "ok" {
+		if r.Open {
 			return Violations{{
 				Code: CodeOpenBlocker,
 				Message: fmt.Sprintf(

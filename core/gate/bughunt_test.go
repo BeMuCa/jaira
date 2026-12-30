@@ -43,7 +43,7 @@ func TestSignoffNeedsHuntOnHEAD(t *testing.T) {
 		{"stop-after-fix does not skip the closing hunt", HuntReport{CodeChanged: true, State: "skipped", Head: "c3728ba70", ClosingDue: true}, CodeNeedsClosing, nil},
 		{"blocker open", HuntReport{CodeChanged: true, State: "ok", At: "c3728ba70", Head: "c3728ba70", Open: true, ClosingDue: true}, CodeOpenBlocker,
 			[]string{"found a blocker", "c3728ba70", "hunt: ...", "--force"}},
-		{"blocker open, corrected under stop-after-fix", HuntReport{CodeChanged: true, State: "skipped", Head: "c3728ba70", Open: true}, "", nil},
+		{"blocker open, stop-after-fix", HuntReport{CodeChanged: true, State: "skipped", At: "c3728ba70", Head: "c3728ba70", Open: true}, CodeOpenBlocker, nil},
 		{"no code changed", HuntReport{}, "", nil},
 		{"no code changed, stale hunt", HuntReport{State: "fail", At: "10e5c341c"}, "", nil},
 	}
