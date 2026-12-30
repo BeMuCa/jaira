@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:27Z
-updated-at: 2026-12-30T07:36:20Z
+updated-at: 2026-12-30T07:38:04Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -80,3 +80,4 @@ back-count: 1
 - **2026-12-30 07:36 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-30 07:36 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-30 07:36 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-30 07:38 · Berk** — bughunt: pre-existing: internal/tui/model.go:2034 - class: the detail opens another ticket with store.Load, which sees only the board and takes a file left behind beside its filed copy; example: b on a ticket blocked by one filed in the logbook, with an older file of it still under tickets/, shows the old file in review instead of the filed one in done; without the old file b says 'ticket: not found' although the blocker is in the logbook; blame: 7deb8b94d9, cca6f9e01a (before the ticket); ran: scratch test through go test -overlay that presses b in both cases
