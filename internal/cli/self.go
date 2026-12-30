@@ -118,9 +118,9 @@ pins (or downgrades to) an exact release.`,
 
 			ctx := context.Background()
 			// Before the first request, so it also shows when GitHub then
-			// fails; on stderr, so it does not disturb --json.
+			// fails.
 			for _, line := range selfupdate.Skipped() {
-				warn.add("warning: " + line)
+				warn.add("warning: ", line)
 			}
 			client := selfupdate.New()
 
@@ -232,7 +232,7 @@ pins (or downgrades to) an exact release.`,
 				warnSetupFailed(&failed, rel.Version, code, err)
 				for _, text := range []string{setupErr.String(), failed.String()} {
 					if strings.TrimSpace(text) != "" {
-						warn.add(text)
+						warn.add("", text)
 					}
 				}
 				if len(warn.list) > 0 {

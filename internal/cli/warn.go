@@ -15,12 +15,14 @@ type warner struct {
 	list []string
 }
 
-func (w *warner) add(line string) {
+// add prints prefix and text for a person; JSON keeps the text alone, its field
+// says already that it is a warning.
+func (w *warner) add(prefix, text string) {
 	if g.jsonOut {
-		w.list = append(w.list, strings.TrimSpace(line))
+		w.list = append(w.list, strings.TrimSpace(text))
 		return
 	}
-	fmt.Fprintln(w.cmd.ErrOrStderr(), line)
+	fmt.Fprintln(w.cmd.ErrOrStderr(), prefix+text)
 }
 
 // onError carries the warnings into the JSON error object of a command that

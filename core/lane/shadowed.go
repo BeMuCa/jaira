@@ -10,8 +10,9 @@ import (
 
 // Shadowed says, one line per file, which catalogue lanes a person wrote are
 // passed over by 'jaira lanes add': Installable offers the built-in of an id
-// before it looks into the catalogue. With ids, only those lanes. A file that is the built-in, or an older
-// version of it jaira shipped, is nobody's own text and is not named.
+// before it looks into the catalogue. With ids, only those lanes. A file that
+// is the built-in, or an older version of it jaira shipped, is nobody's own
+// text and is not named.
 func Shadowed(ids ...string) []string {
 	builtins, err := Builtins()
 	if err != nil {

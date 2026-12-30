@@ -73,7 +73,7 @@ Needs the network. Without it the command says so and nothing changes.`,
 				fmt.Fprintf(w, "\n%d lane(s). 'jaira lanes market adopt <id>' puts one in your catalogue.\n", len(entries))
 			}
 			for _, line := range warnings {
-				warn.add("jaira: warning: " + line)
+				warn.add("jaira: warning: ", line)
 			}
 			return nil
 		},
@@ -85,7 +85,7 @@ Needs the network. Without it the command says so and nothing changes.`,
 // warnSkippedMarket names a market address that is set but not used.
 func warnSkippedMarket(warn *warner) {
 	if line := market.Skipped(); line != "" {
-		warn.add("warning: " + line)
+		warn.add("warning: ", line)
 	}
 }
 
@@ -110,7 +110,7 @@ a teammate's file. Refuses to overwrite an existing catalogue entry unless
 			}
 			// A skipped lane is missing below, and only its warning says why.
 			for _, line := range warnings {
-				warn.add("jaira: warning: " + line)
+				warn.add("jaira: warning: ", line)
 			}
 			var pick *market.Entry
 			var ids []string

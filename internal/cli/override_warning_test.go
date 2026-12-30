@@ -56,7 +56,8 @@ func fakeGitHub(t *testing.T) {
 func wantNamedOnce(t *testing.T, args []string, stdout, stderr string, names ...string) {
 	t.Helper()
 	for _, name := range names {
-		if n := strings.Count(stdout+stderr, "warning: "+name+" is set but not used: "); n != 1 {
+		// A person reads "warning: NAME ...", JSON holds the text without that word.
+		if n := strings.Count(stdout+stderr, name+" is set but not used: "); n != 1 {
 			t.Errorf("%v: %s named %d times: %s%s", args, name, n, stdout, stderr)
 		}
 	}
