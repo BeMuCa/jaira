@@ -1,7 +1,7 @@
 ---
 id: 01MB2MR1D8QZE3WXSP352E5HTK
 title: Auf der Personenliste kann niemand den Schluessel einer anderen Person mitnehmen oder entfernen
-status: critique
+status: optimize
 ready: true
 creator: Berk
 assignee: Berk
@@ -27,7 +27,7 @@ commits:
   - 82392089771ad8b65d89408584d39966af9e7650
   - afaf86764fcc8797427507ee9cd5ea8119bd0ea5
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T07:37:00Z
+updated-at: 2026-12-30T07:37:01Z
 updated-by: Berk
 claimed-by: 2E5HTK-worker
 claimed-at: 2026-12-30T07:32:34Z
@@ -171,3 +171,4 @@ question: ""
 - **2026-12-30 07:36 · Berk** — back-count set to 0 once for the three corrections, citing 'decision (teamlead 2026-12-30): hunt: option 1, all three corrected'.
 - **2026-12-30 07:36 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
 - **2026-12-30 07:36 · Berk** — critique and optimize in one pass over 4 files changed, 53 insertions(+), 6 deletions(-), read before this note: one finding, fixed in the same commit: with more lines found, linking at a fetch would have moved a key unasked; Claim with Link leaves no line at all now, with a test. Nothing to remove.
+- **2026-12-30 07:37 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
