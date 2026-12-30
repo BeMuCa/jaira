@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:20Z
-updated-at: 2026-12-30T09:37:02Z
+updated-at: 2026-12-30T09:37:05Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -35,7 +35,8 @@ claimed-at: 2026-12-30T09:26:11Z
   proof: internal/tui/settle_test.go TestTheBoardSaysWhatIsAskedOfYou; core/inbox/derive_test.go TestATaskAndAnInformationAreNoQuestions
 - [x] Eine Frage wird beantwortet, eine Aufgabe als erledigt gemeldet (mit optionalem Text), eine Information mit einer Taste bestaetigt; danach laeuft das Ticket weiter; Test
   proof: internal/tui/settle_test.go TestAnAnswerSendsTheTicketOn; core/move/asked_test.go
-- [ ] Die Rollen- und Lane-Texte sagen dem Agenten, wann er welche Art nimmt
+- [x] Die Rollen- und Lane-Texte sagen dem Agenten, wann er welche Art nimmt
+  proof: core/role/jaira/SKILL.md section The lanes; jaira-worker, jaira-role-lane, jaira-dispatcher; core/lane/builtin/30-human.md
 - [ ] Bestehende Tickets und eine aeltere jaira-Version lesen das Ticket weiter ohne Fehler; Test
 - [ ] Release-Notiz in core/release/notes/<HANDLE>.md
 - [ ] Board, Notifications und --json zeigen Art und Text getrennt, ohne das Praefix; genau eine Stelle im Code liest und schreibt es; eine Frage, deren Text zufaellig mit 'task:' oder 'info:' anfaengt, bleibt eine Frage; Test
