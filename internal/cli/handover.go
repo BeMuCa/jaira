@@ -3,6 +3,7 @@ package cli
 import (
 	"errors"
 	"fmt"
+	"io"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -56,6 +57,9 @@ branch a person can take over. Not with --no-branch.`,
 				return err
 			}
 			who := peopleList().Canonical(args[1])
+			if who == "" {
+				return fail(ExitUsage, "usage", "whom is it handed to? The name is empty")
+			}
 			if err := s.MayReassign(held.Assignee, who); err != nil {
 				return err
 			}
@@ -121,6 +125,13 @@ branch a person can take over. Not with --no-branch.`,
 	return cmd
 }
 
+// tellUnwritten says that a message for the previous holder of a ticket had no reader.
+func tellUnwritten(w io.Writer, message, prev string) {
+	if message != "" && prev == "" {
+		fmt.Fprintln(w, "the message was not written: the ticket was taken from nobody")
+	}
+}
+
 func newTakeCmd() *cobra.Command {
 	var message string
 	cmd := &cobra.Command{
@@ -165,6 +176,7 @@ stays on the ticket. Where nobody held it there is nobody to tell, and it is dro
 			if t, lerr := s.Load(id); lerr == nil && !t.RefOnly {
 				if peopleList().Same(t.Assignee, me) {
 					fmt.Fprintf(cmd.OutOrStdout(), "%s is already yours\n", ticket.Handle(id))
+					tellUnwritten(cmd.ErrOrStderr(), message, "")
 					return nil
 				}
 				if prev, err = s.TakeOver(id, message, shownName); err != nil {
@@ -186,9 +198,7 @@ stays on the ticket. Where nobody held it there is nobody to tell, and it is dro
 			}
 			ensureCommitHooks(s, cmd.ErrOrStderr())
 			wt := pullWorktree(s, id, true)
-			if message != "" && prev == "" {
-				fmt.Fprintln(cmd.ErrOrStderr(), "the message was not written: nobody held the ticket")
-			}
+			tellUnwritten(cmd.ErrOrStderr(), message, prev)
 			if g.jsonOut {
 				return emit(cmd.OutOrStdout(), map[string]any{"id": ticket.Handle(id), "assignee": me, "from": shownName(prev)})
 			}

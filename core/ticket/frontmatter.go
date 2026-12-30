@@ -722,6 +722,10 @@ func needsQuoting(v string) bool {
 	if strings.ContainsAny(v, quotedChars) {
 		return true
 	}
+	// These start a list, a key, or the end of the document.
+	if strings.HasPrefix(v, "-") || strings.HasPrefix(v, "?") || strings.HasPrefix(v, "...") {
+		return true
+	}
 	switch strings.ToLower(v) {
 	case "true", "false", "null", "~", "yes", "no", "on", "off":
 		return true

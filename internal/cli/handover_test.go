@@ -492,6 +492,32 @@ func TestTakingATicketTellsTheHolderWhy(t *testing.T) {
 	}
 }
 
+// A clone that has the ticket as a file takes it over all the same.
+func TestStealTakesATicketWhoseFileIsHere(t *testing.T) {
+	t.Setenv("JAIRA_USER", "")
+	ada, grace, h, _ := handOverSetup(t)
+	if out, err := runAndSend(t, grace, "take", h); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if out, err := runCLI(t, grace, "inbox", "--all"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if out, err := runAndSend(t, ada, "pull", "--steal", h, "--message", "- I need it"); err != nil || !strings.Contains(out, "taken over from grace") {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if got := inboxText(t, grace, "taken"); got != "- I need it" {
+		t.Errorf("grace reads %q", got)
+	}
+}
+
+func TestHandingOverToNobodyIsRefused(t *testing.T) {
+	t.Setenv("JAIRA_USER", "")
+	ada, _, h, _ := handOverSetup(t)
+	if out, err := runCLI(t, ada, "handover", h, " ", "--no-branch"); err == nil {
+		t.Errorf("it went through:\n%s", out)
+	}
+}
+
 func TestAMessageOfAPlainPullIsRefused(t *testing.T) {
 	t.Setenv("JAIRA_USER", "")
 	_, grace, h, _ := handOverSetup(t)

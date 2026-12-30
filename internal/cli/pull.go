@@ -92,9 +92,16 @@ no ref to read, so there is nothing to take over.`,
 			}
 
 			ensureCommitHooks(s, cmd.ErrOrStderr())
-			if message != "" && got.TakenFrom == "" {
-				fmt.Fprintln(cmd.ErrOrStderr(), "the message was not written: this took the ticket from nobody")
+			// A file that was here already is only brought up to the ref: --steal takes the
+			// ticket all the same.
+			if t, lerr := s.Load(id); steal && lerr == nil && t.Assignee != "" && !peopleList().Same(t.Assignee, s.Actor) {
+				prev, terr := s.TakeOver(id, message, shownName)
+				if terr != nil {
+					return terr
+				}
+				got = &refsync.Pulled{ID: id, Title: t.Title, Path: t.Path, TakenFrom: shownName(prev), Kept: got.Kept}
 			}
+			tellUnwritten(cmd.ErrOrStderr(), message, got.TakenFrom)
 			if wt := pullWorktree(s, id, false); wt != "" && !g.jsonOut {
 				fmt.Fprintln(cmd.OutOrStdout(), wt)
 			}
@@ -123,6 +130,9 @@ no ref to read, so there is nothing to take over.`,
 				return nil
 			}
 			if got.TakenFrom != "" {
+				if got.Kept != "" {
+					fmt.Fprintf(cmd.OutOrStdout(), "your version of the file, which was never sent, is kept in %s\n", got.Kept)
+				}
 				// Loud on purpose: the other person's board still says the
 				// ticket is theirs until they fetch, and the only record of
 				// why it stopped being is the note this wrote on the ticket.

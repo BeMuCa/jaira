@@ -335,3 +335,38 @@ func TestRemoveTakesTheWholeEntry(t *testing.T) {
 		t.Errorf("got\n%q\nwant\n%q", d.String(), want)
 	}
 }
+
+// Any text a person types comes back as it was typed, whatever YAML makes of its start, in a
+// field that is new, one that is written over, a list and a new ticket.
+func TestAnyTextRoundTrips(t *testing.T) {
+	for _, start := range []string{"-", "- ", "--", "---", "?", "? ", "...", "=", "<<", "~", "|", "> ", "%", "@", "`", "!", "&a", "*a", "#", "[", "{", ",", "0x1", ".", "+", "\t", "\\", "\"", "'"} {
+		for _, text := range []string{start, start + "tests are red", start + "a: b"} {
+			d, err := ParseDoc([]byte("---\nid: A\nold: here\n---\n"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, field := range []string{"new", "old"} {
+				if err := d.SetScalar(field, text); err != nil {
+					t.Fatalf("%q in %s: %v", text, field, err)
+				}
+			}
+			if err := d.SetList("list", []string{text}); err != nil {
+				t.Fatalf("%q in a list: %v", text, err)
+			}
+			made := NewDoc(map[string]string{FieldID: "A", "new": text, "old": text}, map[string][]string{"list": {text}}, "")
+			for name, doc := range map[string]*Doc{"written": d, "made": made} {
+				got, err := ParseDoc(doc.Bytes())
+				if err != nil {
+					t.Errorf("%q %s: %v\n%s", text, name, err, doc.Bytes())
+					continue
+				}
+				a, _, _ := got.Scalar("new")
+				b, _, _ := got.Scalar("old")
+				l, _ := got.List("list")
+				if a != text || b != text || len(l) != 1 || l[0] != text {
+					t.Errorf("%q %s came back as %q, %q, %q", text, name, a, b, l)
+				}
+			}
+		}
+	}
+}
