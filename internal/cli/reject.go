@@ -73,6 +73,11 @@ for one rejected on its ref, 'jaira pull' does, and says so.`,
 						handle, lane, handle, lane),
 				}
 			}
+			// A rejection takes the ticket off whoever holds it, so under the
+			// mandate it is asked like 'set' and 'take'.
+			if err := s.MayReassign(t.Assignee, ""); err != nil {
+				return err
+			}
 			// Resolved before anything is stamped or written, so a wrong
 			// original leaves the ticket exactly as it was.
 			if duplicateOf != "" {
