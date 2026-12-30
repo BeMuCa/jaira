@@ -16,7 +16,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:07Z
-updated-at: 2026-12-30T06:54:55Z
+updated-at: 2026-12-30T06:54:59Z
 updated-by: Berk
 claimed-by: GFSJHW-3618458
 claimed-at: 2026-12-30T06:50:12Z
@@ -109,3 +109,4 @@ review-check: "1. cd ~/code/X_General/jaira-GZ9QM1 && PATH=$HOME/.local/go/bin:$
 - **2026-12-30 06:49 · Berk** — bughunt: done at 9b7672942 - closing hunt, 2 findings (2 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/inbox/look.go core/release/notes/0SXRSV.md internal/tui/inbox.go internal/tui/inbox_test.go internal/tui/model.go internal/tui/view.go
 - **2026-12-30 06:49 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-30 06:54 · Berk** — review: done at 9b7672942
+- **2026-12-30 06:54 · Berk** — review: fix-now: (1) inbox.go:518 draftTo: a draft that begins with 2000 invisible bytes counts as none; (2) inbox.go:1244 chatLabel: the draft mark overruns a narrow column (34-38 columns, 12 unread) and the messages stay unread; (3) inbox.go:632 chatSent: after a failed send the people list is not reloaded. Fixes stand in review-gaps, each with a test
