@@ -233,7 +233,7 @@ can carry on rather than starting by working out where things were left.`,
 					fmt.Fprintf(w, "    mode: %s\n", i.t.Mode)
 				}
 				for _, n := range i.notes {
-					fmt.Fprintf(w, "    %s\n", n)
+					fmt.Fprintf(w, "    %s\n", strings.ReplaceAll(n, "\n", "\n    "))
 				}
 				fmt.Fprintln(w)
 			}
@@ -243,17 +243,11 @@ can carry on rather than starting by working out where things were left.`,
 	}
 }
 
-// progressNotes reads the entries under the Progress heading.
+// progressNotes reads the notes under the Progress heading, each whole.
 func progressNotes(body string) []string {
-	start, end, ok := ticket.NoteSpan(body)
-	if !ok {
-		return nil
-	}
 	var out []string
-	for _, line := range strings.Split(body[start:end], "\n") {
-		if trimmed := strings.TrimSpace(line); strings.HasPrefix(trimmed, "- ") {
-			out = append(out, strings.TrimPrefix(trimmed, "- "))
-		}
+	for _, n := range ticket.Notes(body) {
+		out = append(out, strings.TrimPrefix(n.Raw, "- "))
 	}
 	return out
 }

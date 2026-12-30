@@ -163,6 +163,21 @@ var noteStart = regexp.MustCompile(`(?m)^- \*\*\d{4}-\d\d-\d\d \d\d:\d\d `)
 // noteHead is the heading AppendNote writes: "- **<date> <time> · <who>** — ".
 var noteHead = regexp.MustCompile(`^- \*\*(\d{4}-\d\d-\d\d \d\d:\d\d) · (.*?)\*\* — `)
 
+// NoteStarts is where each progress note of a body starts, oldest first: the
+// offsets of the dated headings in the Progress section. A list inside a note
+// starts none.
+func NoteStarts(body string) []int {
+	start, end, ok := NoteSpan(body)
+	if !ok {
+		return nil
+	}
+	var out []int
+	for _, at := range noteStart.FindAllStringIndex(body[start:end], -1) {
+		out = append(out, start+at[0])
+	}
+	return out
+}
+
 // Notes reads the progress notes back out of a body, oldest first, the order
 // AppendNote adds them in. Text before the first note is not a note, and the
 // section ends at the next heading. A dated entry written by hand in another

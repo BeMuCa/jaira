@@ -43,6 +43,14 @@ const held = sectionSet(1<<SectionDoD | 1<<SectionPlan)
 // A box counted too often is visible and fixable, an open box that passes the
 // last lane is not.
 //
+// Which '#' line opens a checklist is one rule. A line that is nothing but a
+// section name behind its signs, a colon allowed ("#Plan", "##Vorgehen:"), is
+// meant as that section. A line saying more ("#12 see the plan", "## Plan the
+// rollout") is a heading or text, as its form says; where it is glued to its
+// signs or quoted, a plan name in it opens nothing below Options or After done.
+// A name of Definition of Done or After done counts there with more words too:
+// the move into the last lane and the logbook wait for those.
+//
 // An indented line among the notes is text of a note (see AppendNote), whatever
 // it says, and opens nothing.
 //
@@ -111,19 +119,24 @@ func scanSections(lines []string) []sectionLine {
 			item = indent
 		}
 		level := len(trimmed) - len(strings.TrimLeft(trimmed, "#"))
-		glued := ok && level < len(trimmed) && trimmed[level] != ' ' && trimmed[level] != '\t'
+		glued := level > 0 && level < len(trimmed) && trimmed[level] != ' ' && trimmed[level] != '\t'
+		name := strings.TrimRight(strings.TrimSpace(trimmed[level:]), ": \t")
+		bare := level > 0 && BareSectionName(name)
+		// opens: the line may open a checklist where no heading of its own would.
+		opens := ok && named&gates != 0 || bare && named&(held|gates) != 0
 		isHeading := ok
 		switch {
 		case glued && !quoted && in != 0 && !stack[len(stack)-1].title:
 			// "##Progress" is no heading and ends nothing. It only opens Plan or
 			// Definition of Done below Options or After done, or their boxes would be
 			// missed by the move into the last lane, and After done below Options.
-			isHeading = in&held == 0 && named&(held|gates) != 0
+			isHeading = in&held == 0 && opens
 		case quoted && in == 0:
 			isHeading = ok && named&gates != 0
 		case quoted:
-			// Except below Options, for the reason given at the level-one case.
-			isHeading = ok && level >= 2 && in.has(SectionOptions) && named&(held|gates) != 0
+			// Except below Options, for the reason given at the level-one case,
+			// and below After done, where the last lane would miss the boxes.
+			isHeading = level >= 2 && in&(1<<SectionOptions|1<<SectionAfterDone) != 0 && opens
 		case level == 1 && in != 0 && stack[len(stack)-1].level > 1:
 			// Below a "## " section level one is a comment in a block nobody closed
 			// far more often than a heading. Below Options one that names a checklist
@@ -137,6 +150,9 @@ func scanSections(lines []string) []sectionLine {
 				stack = stack[:len(stack)-1]
 			}
 			out[i].heading = true
+			if bare && (glued || quoted) {
+				text = name
+			}
 			// own: the heading opens what it names whatever stands above it. That
 			// is the notes, and a bare section name. Inside a gate section the bare
 			// name needs level one or two, as jaira writes it: "### Steps" there is
