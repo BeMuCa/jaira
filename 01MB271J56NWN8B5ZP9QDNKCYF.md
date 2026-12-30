@@ -18,7 +18,10 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:15Z
-updated-at: 2026-12-30T00:54:15Z
+updated-at: 2026-12-30T00:55:02Z
+assignee: Berk
+assigned-by: Berk
+updated-by: Berk
 ---
 
 # Beim Ablehnen mit R fragt ein Fenster nach und erklaert, was passiert
