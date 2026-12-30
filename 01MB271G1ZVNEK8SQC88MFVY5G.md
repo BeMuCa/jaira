@@ -23,7 +23,7 @@ commits:
   - c8649a014177e82a4c65a33cb05550a3819f9584
   - 557617e0a9d345b58da3d31b5f905da7f106d586
 created-at: 2026-12-30T00:54:13Z
-updated-at: 2026-12-30T02:10:22Z
+updated-at: 2026-12-30T02:10:45Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -184,3 +184,4 @@ given-back: 0 before round 6
 - **2026-12-30 02:10 · Berk** — review: die nachgestellten Kanten sind keine fix-now-Runde, weil die Entscheidung des Teamleads von 01:44 die Korrekturen schliesst; sie stehen als note: limit: in review-gaps
 - **2026-12-30 02:10 · Berk** — review: done at 557617e0a
 - **2026-12-30 02:10 · Berk** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-30 02:10 · Berk** — report: Diff neben dem Ticket findet Commits auf allen Branches | signoff, context unknown | offen: DoD 7 (Person), whole suite not run yet, Grenzen in review-gaps
