@@ -538,8 +538,11 @@ func TestAKeyMovesOnlyWhenThePersonSaysWhoTheyAre(t *testing.T) {
 		if after := lineOf(t, bob, "Ada L"); after != before {
 			t.Errorf("her line was\n%s\nand is\n%s", before, after)
 		}
-		if q := openQuestion(bob); q.Ask != askIfYou || q.Here != "Ada L" {
+		if q := askedHere(bob); q.Ask != askIfLine || q.Here != "Ada L" {
 			t.Errorf("not asked whether he is her: %+v", q)
+		}
+		if q := openQuestion(bob); q.Ask != "" {
+			t.Errorf("the page asks what it cannot answer: %+v", q)
 		}
 		said := ""
 		if answer == "keyboard" {
@@ -569,12 +572,30 @@ func TestJoinMeansTheChosenName(t *testing.T) {
 	if _, err := runAndSend(t, on(t, bob), "whoami", "--set", "Bob"); exitCode(err) != ExitValidation {
 		t.Fatalf("a name on the list: %v", err)
 	}
-	if q := openQuestion(bob); q.Here != "Bob" {
+	if q := askedHere(bob); q.Here != "Bob" {
 		t.Errorf("asked about %+v", q)
 	}
 	typed(t, bob, "", "whoami", "--join")
 	if ownPrint(t, bob, "Bob") != his || strings.Count(lineOf(t, bob, "Ada L"), "id=") != 1 {
 		t.Errorf("he joined another line:\n%s", peopleOn(t, bob))
+	}
+}
+
+// The same where the list has nobody of that name, and where this clone does not know yet
+// that it has: the line he stands on is never taken for the one he named.
+func TestJoinNeverTakesTheLineOneStandsOn(t *testing.T) {
+	for _, known := range []bool{false, true} {
+		ada, bob, grace := oldSharedLine(t)
+		his := ownPrint(t, bob, "dev")
+		typed(t, on(t, ada), "", "whoami", "--set", "Ada L")
+		typed(t, on(t, bob), "", "fetch")
+		if known {
+			typed(t, on(t, grace), "", "people", "alias", "Bob", "bob@example.test")
+		}
+		typed(t, on(t, bob), "", "whoami", "--set", "Bob", "--join")
+		if ownPrint(t, bob, "Bob") != his || strings.Count(lineOf(t, bob, "Ada L"), "id=") != 1 {
+			t.Errorf("known %v: he joined another line:\n%s", known, peopleOn(t, bob))
+		}
 	}
 }
 
@@ -599,7 +620,7 @@ func TestTwoComputersWithOneChosenNameAreNotSplit(t *testing.T) {
 		typed(t, on(t, dir), "", "fetch")
 		wantMailbox(t, dir, "on")
 	}
-	typed(t, on(t, laptop), "", "whoami", "--join")
+	typed(t, on(t, laptop), "y\n", "init")
 	if line := lineOf(t, laptop, "dev"); strings.Count(line, "id=") != 2 || strings.Count(line, "jaira-key-v1.") != 2 || lineOf(t, laptop, "Ada") != "" {
 		t.Errorf("not one line with both computers:\n%s", peopleOn(t, laptop))
 	}

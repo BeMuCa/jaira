@@ -29,6 +29,7 @@ const (
 	askForName   = "name"   // no name is set on this computer
 	askIfYou     = "taken"  // the board's people list has the name; is that them?
 	askForRename = "rename" // they go by another name on this board
+	askIfLine    = "line"   // their key is on a line about somebody; is that them?
 )
 
 // nameQuestion is the one thing to ask the person about their name, for the
@@ -71,18 +72,28 @@ func openQuestion(dir string) nameQuestion {
 	}
 	list, me := coreidentity.Lookup(dir)
 	mine, named := list.Entry(me), list.Find(q.Name)
-	unsaid := list.Unsaid(me)
 	switch {
 	case named != nil && named != mine:
 		// With an entry of their own already they said that it is not them.
 		if list.ByID(me.ID) == nil {
 			q.Ask, q.Here = askIfYou, named.Name
 		}
-	case unsaid != nil:
-		q.Ask, q.Here = askIfYou, unsaid.Name
 	case mine != nil && mine.Name != q.Name:
 		if s, _ := nameBoard(dir); s != nil && !keepsName(s, q.Name) {
 			q.Ask, q.Here = askForRename, mine.Name
+		}
+	}
+	return q
+}
+
+// askedHere is openQuestion and askIfLine, which the page cannot ask: a yes there names
+// no line, and would join the one with the chosen name.
+func askedHere(dir string) nameQuestion {
+	q := openQuestion(dir)
+	if q.Ask == "" && q.Name != "" {
+		list, me := coreidentity.Lookup(dir)
+		if p := list.Unsaid(me); p != nil {
+			q.Ask, q.Here = askIfLine, p.Name
 		}
 	}
 	return q
@@ -224,14 +235,12 @@ func nameHere(dir, name string) (otherKeys, error) {
 	return others, keepName(dir)
 }
 
-// joinName puts the person on the entry openQuestion asks about, else on the one that has
-// the name of this computer.
+// joinName puts the person on the entry that has the name of this computer.
 // The entry keeps the name it shows: joining was a yes to who they are.
-func joinName(dir string) (otherKeys, error) {
-	name := coreidentity.MachineName()
-	if q := openQuestion(dir); q.Ask == askIfYou {
-		name = q.Here
-	}
+func joinName(dir string) (otherKeys, error) { return joinLine(dir, coreidentity.MachineName()) }
+
+// joinLine puts the person on the entry called name, which they were shown or chose.
+func joinLine(dir, name string) (otherKeys, error) {
 	others, err := writeName(dir, name, people.Join)
 	if err != nil {
 		return others, err
@@ -370,13 +379,13 @@ func settleName(a asker, dir string) {
 		return
 	}
 	online := false
-	if openQuestion(dir).Ask != "" || len(coreidentity.People(dir).People) == 0 {
+	if askedHere(dir).Ask != "" || len(coreidentity.People(dir).People) == 0 {
 		// The list may know them since, and a fresh clone has none yet.
 		online = fetchPeople(dir)
 	}
 	defer func() { peopleCache = nil }()
 	for {
-		q := openQuestion(dir)
+		q := askedHere(dir)
 		if q.Ask == askForName {
 			if !a.name(q.Suggested) {
 				return
@@ -394,10 +403,10 @@ func settleName(a asker, dir string) {
 				a.say("jaira: not on this board's people list yet: %v", err)
 			}
 			return
-		case askIfYou:
+		case askIfYou, askIfLine:
 			switch a.yesNo("%q is already on this board's people list%s. Is that you?", q.Here, alsoCalled(dir, q.Here)) {
 			case "y":
-				others, err = joinName(dir)
+				others, err = joinLine(dir, q.Here)
 			case "n":
 				name, _ := a.line("Your name on this board (elsewhere you stay %s): ", q.Name)
 				if name == "" {
@@ -446,19 +455,26 @@ func nudgeForName() {
 	if personAsks() {
 		return
 	}
-	q := openQuestion(g.dir)
+	q := askedHere(g.dir)
 	line := ""
 	switch q.Ask {
 	case askForName:
 		line = "no jaira name is set on this computer - ask the person what jaira should call them, then run 'jaira whoami --set <name>'; do not make one up"
 	case askIfYou:
 		line = fmt.Sprintf("%q is already on this board's people list%s - ask the person whether that is them; on yes run 'jaira whoami --join', on no ask for another name and run 'jaira whoami --here <name>'", q.Here, alsoCalled(g.dir, q.Here))
+	case askIfLine:
+		line = fmt.Sprintf("the message key of this computer is on the line %q of this board's people list%s - ask the person whether that is them; %s", q.Here, alsoCalled(g.dir, q.Here), lineAnswers(q))
 	case askForRename:
 		line = fmt.Sprintf("the person is %q on this board and %q on this computer - ask them whether to rename them here; on yes run: jaira whoami --set=%s - on no: jaira whoami --here=%s", q.Here, q.Name, shellWord(q.Name), shellWord(q.Here))
 	default:
 		return
 	}
 	fmt.Fprintf(os.Stderr, "jaira: %s\n", line)
+}
+
+// lineAnswers are the commands that answer askIfLine.
+func lineAnswers(q nameQuestion) string {
+	return fmt.Sprintf("yes: jaira whoami --set=%s, then jaira whoami --join - no: jaira whoami --here <another name>", shellWord(q.Here))
 }
 
 // startsSession is the PostRun of the commands an agent's session starts with.

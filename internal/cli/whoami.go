@@ -127,7 +127,11 @@ before a ticket is written rather than after.`,
 			fmt.Fprintf(w, "Alias file:  %s\n", dash(path))
 			if name := coreidentity.MachineName(); name != "" {
 				fmt.Fprintf(w, "Chosen name: %s (%s)\n", name, coreidentity.NamePath())
-				if q := openQuestion(g.dir); q.Ask == askIfYou {
+				switch q := askedHere(g.dir); q.Ask {
+				case askIfLine:
+					fmt.Fprintf(w, "             not used here: your message key is on the line %q of this board's people list%s. Is that you?\n", q.Here, alsoCalled(g.dir, q.Here))
+					fmt.Fprintf(w, "             %s\n", lineAnswers(q))
+				case askIfYou:
 					fmt.Fprintf(w, "             not used here: %q is on this board's people list%s. Is that you?\n", q.Here, alsoCalled(g.dir, q.Here))
 					fmt.Fprintf(w, "             yes: jaira whoami --join, no: jaira whoami --here <another name>\n")
 				}

@@ -21,8 +21,9 @@ commits:
   - d51065173449239da99b819256a73793b4fe51c3
   - b886aa676c67a5c50041c541142f3f3cbe92594a
   - 69b894cf97d95eea77ea203f45d9f9bcec5eb2c2
+  - 4ee17805ad0790d0885bb2832ce5d999e7318b2b
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T06:05:06Z
+updated-at: 2026-12-30T06:15:28Z
 updated-by: Berk
 claimed-by: 2E5HTK-worker
 claimed-at: 2026-12-30T05:26:41Z
@@ -33,11 +34,11 @@ outcome-resolves: "One rule in core/people (Person.Has, List.leave) and Box.hold
 review-summary: none
 review-gaps: "removed people.goesBy, whose last caller went with the joining in 'people alias'; merge and join are one path now (leave). Left: list.join as a function of its own, a test reads the mailbox rule through it."
 test-verdict: "fail: stopped for the hunt"
-hunt-verdict: "fail: --join takes the shared line instead of the chosen name; who has not said who they are switches the other's mailbox"
-round: 3
+hunt-verdict: "fail: --join guesses the line"
+round: 4
 back-from: testing
 back-by: lane
-back-count: 2
+back-count: 3
 ---
 
 # Auf der Personenliste kann niemand den Schluessel einer anderen Person mitnehmen oder entfernen
@@ -47,7 +48,7 @@ back-count: 2
 - [x] whoami --join nimmt nur den Schluessel des eigenen Rechners mit; ein fremder bleibt zurueck und wird genannt; Test
   proof: core/people/people.go leave; TestAComputerTakesOnlyItsOwnKey, TestTwoPeopleLeaveASharedLineWithTheirOwnKey
 - [x] people distrust aendert eine Zeile nur, wenn sie nach derselben Regel wie beim Postfach zum eigenen Rechner gehoert; sonst sagt es, was zu tun ist; Test
-  proof: core/inbox/mailbox.go holds, core/inbox/trust.go Disown; TestDistrustLeavesTheLineOfSomebodyElse
+  proof: core/inbox/mailbox.go decides, core/inbox/trust.go Disown; TestDistrustLeavesTheLineOfSomebodyElse, TestDistrustNeedsMoreThanAKeyBesideAnID
 - [x] Alle Befehle, die Schluessel auf der Liste aendern, sind durchgesehen und stehen mit ihrer Regel als Notiz am Ticket
   proof: note 'Durchsicht aller Befehle' on this ticket
 - [x] Zwei Rechner derselben Person behalten beide ihr Postfach; Test
@@ -100,3 +101,12 @@ back-count: 2
 - **2026-12-30 06:03 · Berk** — hunt report: 2 findings, both change and both blockers, as notes on 2E5HTK | read whole: core/identity (identity.go; name.go in part), core/people/people.go, internal/cli/name.go, core/inbox/mailbox.go; read as a diff with callers: fetch.go, whoami.go, the tests, release note, ADR 0080 | not checked: the full internal/cli suite (another run was going on), only single scratch tests; mailbox on over a line switched off was read, not run; the web page was read, not opened in a browser
 - **2026-12-30 06:03 · Berk** — bughunt: done at 9e66033a3 - fix check, 2 findings (2 change, 2 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/identity/identity.go core/inbox/mailbox.go core/inbox/trust.go core/people/keys_test.go core/people/people.go core/people/people_test.go core/release/notes/2E5HTK.md docs/COMMANDS.md docs/adr/0080-sync-messages-are-encrypted-and-signed.md internal/cli/fetch.go internal/cli/mailbox_test.go internal/cli/name.go internal/cli/people.go internal/cli/people_test.go internal/cli/whoami.go
 - **2026-12-30 06:05 · Berk** — Root of both: somebody whose key is on a line with another person's id, and who has not answered yet, was treated as deciding for that line. Rule now, Box.decides: switching the mailbox and taking keys off needs this computer's id on the line, or a line without any id; the own key alone only reads and sends. --join and the question mean the chosen name first where the list has it.
+- **2026-12-30 06:08 · Berk** — Durchsicht, neuester Stand: mailbox on/off und people distrust fragen Box.decides (eigene id auf der Zeile, oder eigener Schluessel auf einer Zeile ganz ohne id). Lesen, senden und das Nachtragen des eigenen Schluessels fragen Box.holds. Holen und Verknuepfen bewegen keinen Schluessel. Der Rest der ersten Durchsicht gilt.
+- **2026-12-30 06:08 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
+- **2026-12-30 06:08 · Berk** — worked: critique on opus-5-6 low (by jaira move)
+- **2026-12-30 06:08 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
+- **2026-12-30 06:14 · Berk** — bughunt: change: blocker: internal/cli/name.go:230 (joinName, with openQuestion :74-82) - class: which line a yes joins is worked out again from the local people list at the moment of joining, not from what the person said, so where it differs they are put on another human's line without a word. Three examples, all starting with this computer's key on 'Ada L', which has another computer's id (Unsaid). (1) stale list: 'Bob' was added on the remote and is not fetched here; 'jaira whoami --set Bob --join' puts his id on 'Ada L', exit 0, 'On this board you are Ada L', though the list has Bob. (2) nobody is called Bob: the same command also joins 'Ada L', the line he just said is not his name. (3) page: it asks about 'Ada L' (chosen name 'Ada'), a fetch brings a line 'Ada' of somebody else, then the yes (web.NameAnswer{Do: join} carries no line) puts his id and key on 'Ada'; the line printed by nudgeForName for an agent (yes = 'whoami --join') has the same gap, read only. Effect: wrong identity on the shared list, and the key can then read that line's messages. Before the ticket joinName always took the chosen name. A fix has to carry the line that was meant (the --set name, or the one the question showed) into joinName and refuse when it is not that one any more. blame: 69b894cf9, 4ee17805a; ran: scratch tests by overlay in internal/cli (whoami --set Bob --join with and without a Bob line; answerFromPage join after a fetch), list printed after each
+- **2026-12-30 06:14 · Berk** — bughunt: change: internal/cli/name.go:76-82 - class: with the key on somebody's id line (Unsaid) AND the chosen name on another line, only the chosen name is asked about, so the question can never be answered with the line they really stand on; example: chosen name 'Bob' is taken, the person is 'Ada L': at 'jaira init' n, then 'Ada L' says 'name belongs to another person' and asks about Bob again, and 'whoami --here "Ada L"' exits 3 without naming a way. Way out exists: 'whoami --set "Ada L"' then '--join', which changes the name on every board. Edge, nothing wrong is written. blame: 4ee17805a (order of the two cases); ran: scratch test by overlay, typed n / Ada L at init
+- **2026-12-30 06:14 · Berk** — hunt report: 2 findings, both change, 1 of them a blocker, as notes here | read as a diff since 9e66033a3 with its surroundings: core/inbox/mailbox.go, core/people/people.go and internal/cli/whoami.go whole or nearly, Confirm and Disown in core/inbox/trust.go, the name question in internal/cli/name.go, 'people distrust', core/identity; Box.decides holds in CloseMailbox, publishKey and Disown | not checked: the page in a real browser (its answer was called in Go), the TUI mailbox key (read only), no full suite run; the agent line of the first finding is read, not run
+- **2026-12-30 06:14 · Berk** — bughunt: done at 4ee17805a - fix check, 2 findings (2 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/identity/identity.go core/inbox/mailbox.go core/inbox/trust.go core/people/keys_test.go core/people/people.go core/people/people_test.go core/release/notes/2E5HTK.md docs/COMMANDS.md docs/adr/0080-sync-messages-are-encrypted-and-signed.md internal/cli/fetch.go internal/cli/mailbox_test.go internal/cli/name.go internal/cli/people.go internal/cli/people_test.go internal/cli/whoami.go
+- **2026-12-30 06:15 · Berk** — decision (worker 2026-12-30): class: a yes joins a line that was worked out again instead of the one the person named; found twice, so the cause goes: --join and the page's yes mean the chosen name and nothing else, as before this ticket. The question about a line that has this computer's key and somebody else's id is one of its own (askIfLine): only the keyboard, which shows the line and carries it into the answer, joins it; an agent is told --set <that name> and --join, or --here <name>; the page does not ask it (note for the person).
