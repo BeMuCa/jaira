@@ -19,7 +19,7 @@ commits:
   - e077f9f3679e4e34ba2793f2a69e36c13c74ecf3
   - 7ec5d2d7ab06e7992d91e0ec8e0d372e8d4293a9
 created-at: 2026-12-30T00:54:22Z
-updated-at: 2026-12-30T06:52:57Z
+updated-at: 2026-12-30T07:12:12Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -85,3 +85,4 @@ blocker-rule: "a warning on a goal that says itself what is wanted, or a ticket 
 - **2026-12-30 06:52 · Berk** — critique and optimize in one pass over the fix (2 files changed, 13 insertions(+), 4 deletions(-)): read as the answer to the hunt's two findings; the start branch lost its free words instead of getting exceptions, nothing left over. Known and let stand, by the acceptance rule: a lower-case handle and a second pointer after an unknown one give no warning.
 - **2026-12-30 06:52 · Berk** — worked: critique on opus-5-6 low (by jaira move)
 - **2026-12-30 06:52 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
+- **2026-12-30 07:12 · Berk** — bughunt: change: blocker: internal/cli/tickets.go:199 - class: a goal that opens with a citation of a ticket (as/wie/see, now also with in/bei) and then states in full what is wanted is warned about, because the start alternative never looks at what follows the reference; example: "Wie in Ticket 8 beschrieben, uebersteht die Anmeldung jetzt einen Neustart" (also "As in ticket 8 reported, the export no longer drops empty lines", "Wie in ZX93X2 gefunden, geht beim Speichern nichts mehr verloren"; the in/bei forms are new with 7ec5d2d7a). Older in this change, same class: "As #12 asked, everybody can start a worker in a plain window", "See #12 and its follow-ups in one view"; and on the likeness alternative (line 198) "Sub-tickets close at the same time as ticket 8 closes". The test expects silence for the same citation at the end ("..., wie in ZX93X2"). Effect is a stderr hint only, the goal is written. ran: go test -overlay probe calling goalPointsAway (all six warned)
