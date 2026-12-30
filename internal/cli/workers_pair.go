@@ -428,11 +428,11 @@ func setupSend(cmd *cobra.Command) error {
 	case done == 0 && len(st.others) == 0:
 		return fail(ExitValidation, "no_other", "no new computer's key is on the board. Run 'jaira worker setup' on the new computer first, then this again")
 	}
-	if err := keepSide(node, sideSend); err != nil {
-		return err
-	}
 	if done == 0 && len(before) == 0 {
 		return fail(ExitError, "not_signed", "no new key is waiting, and none confirmed before could be signed again: see the warnings above")
+	}
+	if err := keepSide(node, sideSend); err != nil {
+		return err
 	}
 	if done == 0 {
 		fmt.Fprintf(w, "No new key is waiting. Confirmed before: %s. For a new computer, run 'jaira worker setup' on it first, then this again.\n", strings.Join(before, ", "))

@@ -19,7 +19,7 @@ related:
   - 01MAZ0W76FQQP7KTD9BZY1ZRXJ
 commits: []
 created-at: 2026-12-28T19:15:29Z
-updated-at: 2026-12-30T15:30:46Z
+updated-at: 2026-12-30T15:41:39Z
 updated-by: Sascha
 claimed-by: NX2CFP-59277
 claimed-at: 2026-12-30T13:30:10Z
@@ -29,12 +29,12 @@ outcome-resolves: "one command per side, code compared by the person, at most tw
 executed-by: sonnet-5-6 medium
 review-summary: none
 review-gaps: none
-test-verdict: "pass: internal/cli green, vet ok after the second fix. DoD 10 left for the person. whole suite: not run yet"
+test-verdict: "pass: internal/cli, vet, windows vet, wintrap, role shipped green. DoD 10 left for the person, 8 moved to FXNEPE. whole suite: not run yet"
 hunt-verdict: "fail: third reading, 3 blockers: autostart service (kills workers on restart; lacks JAIRA_USER/branch prefix) and --send stopping on an old computer's Confirm error"
-round: 3
+round: 4
 back-from: testing
 back-by: lane
-back-count: "0"
+back-count: 1
 question: ""
 ---
 
@@ -56,11 +56,11 @@ question: ""
   proof: TestWorkerSetupPairsTwoComputers (second run asks nothing)
 - [x] 'jaira worker setup --check' sagt je Punkt, was fehlt, mit dem naechsten Befehl; Test
   proof: TestWorkerSetupPairsTwoComputers (--check); internal/cli/workers_pair.go setupCheck
-- [x] Auf Wunsch laeuft listen nach dem Anmelden von selbst (systemd --user, sonst sagt es, dass es nicht geht)
-  proof: TestListenUnitQuotesPaths, TestAutostartWithoutSystemdSaysSo; internal/cli/workers_autostart.go installListen
+- [-] Auf Wunsch laeuft listen nach dem Anmelden von selbst (systemd --user, sonst sagt es, dass es nicht geht)
+  proof: moved to FXNEPE (decision teamlead 2026-12-30)
 - [x] docs/COMMANDS.md und core/release/notes/<ID>.md
   proof: docs/COMMANDS.md rows 'worker setup' and 'worker max'; core/release/notes/NDA9F2.md
-- [ ] seen by a person: on two real computers run 'jaira worker setup', 'setup --send', 'setup' again - same code, listen starts; on a Linux one '--autostart' and a reboot
+- [ ] seen by a person: on two real computers run 'jaira worker setup', 'setup --send', 'setup' again - same code on both, listen starts
 
 ## Options
 
@@ -119,3 +119,8 @@ question: ""
 - **2026-12-30 15:29 · Sascha** — third round, asking (not fixing). Findings, verbatim in the bughunt notes of 15:28: (1) autostart unit: default KillMode=control-group, a restart kills the workers the listener started; (2) 'setup --send' stops on any Confirm error of an already confirmed computer, so no new one can be confirmed; (3) the unit lacks env the listener reads (JAIRA_USER, JAIRA_BRANCH_PREFIX); plus one smaller: SSH_AUTH_SOCK. Why the loop goes on: the DoD is right, but a systemd service is a second environment and each round finds one more difference; it cannot be tried here with real workers. (2) is my own regression from round 2, a five-line fix.
 Options: A (Recommended) take --autostart out of this ticket (DoD 8 moves to a follow-up ticket, to be tried on a real Linux box), fix (2), then the remaining hunt and review. B keep it and fix all four (KillMode=process, pass the env, refuse what cannot be passed), one more round, more findings likely, still unproven on real systemd. Code on origin/feat/nda9f2 is at 083630c81 and green on internal/cli; whole suite not run yet.
 - **2026-12-30 15:30 · Sascha** — answer: decision (teamlead 2026-12-30): hunt: A - move autostart (DoD 8) into its own follow-up ticket, mark it superseded here with that proof, fix the --send blocker. Then on to review and signoff; only data loss or a rights hole still blocks.
+- **2026-12-30 15:39 · Sascha** — teamlead answer A done. The --send fix has no test of its own (needs a key under a second name of the same person).
+- **2026-12-30 15:39 · Sascha** — waiting: fourth bug hunt reading (subagent) since 16:39
+- **2026-12-30 15:41 · Sascha** — bughunt: change: internal/cli/workers_pair.go:431 - class: state is stored before the check that can still refuse the command; example: 'worker setup --send' with no waiting key where every already confirmed one fails Confirm (its key under another of your names, or signature not pushed) exits 1 (not_signed) but has already written worker-setup-side=send, so a later 'worker setup' there is refused as wrong_computer and --check says nothing to allow or run here; fix direction: keepSide after the done==0 && len(before)==0 check; read (not reproduced)
+- **2026-12-30 15:41 · Sascha** — hunt report: 1 finding, change, not a blocker, note on NDA9F2 | read as a diff: workers_autostart.go (deleted, no caller or doc left), workers_pair.go and its test, docs/COMMANDS.md, release note; around it: Confirm, PublishKey, Keys, Peers, Allow | the finding was not reproduced; go test ./internal/cli -run WorkerSetup passed in a copy, the full suite was not run; commit subjects were visible to me in the session's git status
+- **2026-12-30 15:41 · Sascha** — bughunt: done at 23bd34bdd - fix check, 1 findings (1 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/queue/suggest.go core/queue/suggest_test.go core/release/notes/NDA9F2.md core/settings/settings.go core/settings/settings_test.go docs/COMMANDS.md internal/cli/workers.go internal/cli/workers_pair.go internal/cli/workers_pair_test.go internal/cli/workers_setup.go internal/cli/workers_setup_test.go internal/tui/settings.go internal/tui/settings_workers_test.go
