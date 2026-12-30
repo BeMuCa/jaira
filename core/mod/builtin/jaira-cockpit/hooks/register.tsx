@@ -877,7 +877,11 @@ async function readMarks($: EngineInterface): Promise<void> {
     if (hunt !== undefined) hunts[w.id] = hunt
   }
   if (look !== markLooks) return
-  await update($, explainedAtom, () => explained)
+  // A decision picked since this read began is kept, where it answers the same text.
+  await update($, explainedAtom, now => Object.fromEntries(Object.entries(explained).map(([id, x]) => {
+    const picked = now[id]?.text === x.text ? now[id].decided : undefined
+    return [id, x.decided === undefined && picked !== undefined ? { ...x, decided: picked } : x]
+  })))
   await update($, huntsAtom, () => hunts)
 }
 
@@ -4821,9 +4825,12 @@ export const register: Register = (on, options) => {
     const held = await guarded($, e.text, e.origin.kind, threshold, usdPerMTok)
     if (held !== undefined) return held
     personSaid = isPersonsPrompt(e.origin.kind, e.text) ? { text: e.text, saw: threads } : undefined
-    if (isWriting(e.origin.kind, e.text)) {
+    // A command the person types names tickets like any other message of theirs.
+    if (isWriting(e.origin.kind, e.text.trimStart().replace(/^\//, ''))) {
       const prompt = handlesIn(e.text, pasted)
       $.clock.after(0, () => void talkOf($, { prompt }).catch(() => undefined))
+    }
+    if (isWriting(e.origin.kind, e.text)) {
       await personWrote($).catch(() => undefined)
       const leave = leaveOf(e.text, await $.clock.now())
       if (leave !== undefined) {

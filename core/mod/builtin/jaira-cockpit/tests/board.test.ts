@@ -1853,6 +1853,33 @@ describe('waiting for you', () => {
     expect(await pane()).toBe(before)
   })
 
+  test('a command the person types names its tickets too; what the cockpit or another tab types names none', async ($, on) => {
+    const w = world(on)
+    w.tickets = [WORKING]
+    ideas(w, BACKLOG)
+    await startSession($)
+    await wrote($, w, 'T8QS1Y')
+    await wrote($, w, '/some-skill B4CKL6')
+    expect(await talkedRows($)).toEqual(['B4CKL6'])
+    await wrote($, w, '[jaira-cockpit] T8QS1Y goes on')
+    await wrote($, w, '<hc from="x">T8QS1Y')
+    expect(await talkedRows($)).toEqual(['B4CKL6'])
+  })
+
+  test('a decision picked while the marks are being read stays picked', async ($, on) => {
+    const w = world(on)
+    // The ticket as a read that began before the pick has it: without the decision.
+    w.bodies.MG677R = '## Progress\n\n- **2026-11-20 18:00 · Alex** — explain: One key for all branches?\n1) one key\n2) a key each\nRecommendation: 2 - they never mix'
+    await startSession($)
+    await (await $.ui.mount(BAND)).press({ key: 'read-MG677R' })
+    const pane = await $.ui.mount(EXPLANATION('Explanation of MG677R'))
+    await pane.press({ key: 'pick-MG677R-2' })
+    await wrote($, w, 'und MG677R?')
+    await (await $.ui.mount(BAND)).press({ key: 'read-MG677R' })
+    expect(await pane.find({ type: 'Text', text: /^Decided:/ })).toBeDefined()
+    expect(await pane.find({ key: 'pick-MG677R-2' })).toBeUndefined()
+  })
+
   test('a pasted document, a quote and an agent\'s report put no ticket there', async ($, on) => {
     const w = world(on)
     w.tickets = [WORKING]
