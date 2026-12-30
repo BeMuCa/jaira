@@ -1,0 +1,1 @@
+- A picture in a note that `jaira web` shows is now a link instead of being loaded, unless the note carries it itself (`data:image/`); click the link to see it.
