@@ -1,7 +1,7 @@
 ---
 id: 01MAVJY9KFK1KY9S9TA3ZX93X2
 title: "Ein Postfach legt jede Person selbst an: jaira init fragt danach, der Chat-Tab bietet es an"
-status: in-progress
+status: critique
 ready: true
 creator: Berk
 assignee: Berk
@@ -20,7 +20,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:30Z
-updated-at: 2026-12-30T05:14:01Z
+updated-at: 2026-12-30T05:14:02Z
 updated-by: Berk
 claimed-by: GFSJHW-460808
 claimed-at: 2026-12-30T03:20:28Z
