@@ -243,7 +243,8 @@ A finding never becomes a ticket of its own from you.
 
 A ticket in a shipment (`jaira ship`) is read with all its open members:
 `jaira hunt` lists their common change, and your `bughunt:` notes are written on
-each of them by `jaira note` itself. Write them once, on the id you were given.
+each of them by `jaira note` itself, the closing line only where its file list
+covers the ticket's code. Write them once, on the id you were given.
 
 **Given paths only** — one ticket per finding, filed so someone who never met
 you can act on it (`jaira create` with `--goal`, `--context`, `--dod`; the

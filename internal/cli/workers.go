@@ -194,18 +194,31 @@ type startOpts struct {
 	check bool
 }
 
-// groupForStart puts the tickets one worker gets into one shipment. It runs
-// once nothing refuses the start any more, and a second call changes nothing.
-func groupForStart(id string, also []string) error {
-	if len(also) == 0 {
-		return nil
-	}
+// groupForStart puts the tickets one worker gets into one shipment and returns
+// what takes out again those it put in; nil where all were in it.
+func groupForStart(id string, also []string) (undo func(), err error) {
 	s, err := openStore()
 	if err != nil {
-		return err
+		return nil, err
 	}
-	_, err = groupTickets(s, append([]string{id}, also...))
-	return err
+	var fresh []string
+	for _, ref := range append([]string{id}, also...) {
+		t, err := s.Load(ref)
+		if err != nil {
+			return nil, err
+		}
+		if t.ShipsWith == "" {
+			fresh = append(fresh, t.ID)
+		}
+	}
+	if _, err := groupTickets(s, append([]string{id}, also...)); err != nil {
+		return nil, err
+	}
+	if len(fresh) == 0 {
+		return nil, nil
+	}
+	// What cannot be undone stays grouped: the refusal of the start says more.
+	return func() { _ = writeShip(s, fresh, "", nil) }, nil
 }
 
 // spawnExit is the exit code of a spawn.sh that started nothing, having said why.
@@ -276,47 +289,57 @@ func startWorker(ctx context.Context, t *ticket.Ticket, o startOpts, stderr io.W
 	}
 	// Looking and starting are one step, under the claim every spawn.sh
 	// takes: one called by a teamlead or the cockpit writes its record
-	// only once its tab is open, so nobody sees it before.
-	release, ok := bgrun.Hold(filepath.Join(common, "jaira", "spawning", claimName(handle, o.lane)), 2*time.Minute, 20*time.Minute)
-	defer release()
-	if !ok {
-		return none, fail(ExitValidation, "already_starting", "another start for %s is still at it", handle)
-	}
-	if workers := settings.WorkersDir(); workers != "" && slices.Contains(carriers, o.lane) {
-		// The same for the other clones on this computer, see otherClones.
-		release, ok := bgrun.Hold(filepath.Join(workers, "spawning", claimName(handle, o.lane)), 2*time.Minute, 20*time.Minute)
+	// only once its tab is open, so nobody sees it before. Every ticket the
+	// worker carries is claimed, in one order for everybody.
+	all := append([]string{handle}, o.also...)
+	for _, h := range slices.Sorted(slices.Values(all)) {
+		release, ok := bgrun.Hold(filepath.Join(common, "jaira", "spawning", claimName(h, o.lane)), 2*time.Minute, 20*time.Minute)
 		defer release()
 		if !ok {
-			return none, fail(ExitValidation, "already_starting", "another start for %s is still at it, in another clone on this computer", handle)
+			return none, fail(ExitValidation, "already_starting", "another start for %s is still at it", h)
 		}
+		if workers := settings.WorkersDir(); workers != "" && slices.Contains(carriers, o.lane) {
+			// The same for the other clones on this computer, see otherClones.
+			release, ok := bgrun.Hold(filepath.Join(workers, "spawning", claimName(h, o.lane)), 2*time.Minute, 20*time.Minute)
+			defer release()
+			if !ok {
+				return none, fail(ExitValidation, "already_starting", "another start for %s is still at it, in another clone on this computer", h)
+			}
+		}
+	}
+	// The tickets of one worker go out together. A start that fails after
+	// this takes them out again.
+	undo := func() {}
+	group := func() error {
+		if len(o.also) == 0 {
+			return nil
+		}
+		u, err := groupForStart(t.ID, o.also)
+		if err == nil && u != nil {
+			undo = u
+		}
+		return err
 	}
 	var pane string
 	err = withScripts(func(dir worker.Scripts) error {
 		// Two of them would write into one worktree.
-		had, err := findWorkers(ctx, dir, handle, roles...)
-		if err != nil {
-			return err
-		}
-		if i := slices.IndexFunc(had, func(f found) bool { return f.agent != worker.Gone }); i >= 0 {
-			r := had[i].rec
-			return fail(ExitValidation, "already_running", "%s/%s runs already, as %s: 'jaira worker logs %s' shows it, 'jaira worker stop %s' ends it",
-				handle, r.Lane, r.Pane, r.Pane, r.Pane)
-		}
-		if i := slices.IndexFunc(had, func(f found) bool { return f.err != nil }); i >= 0 && !o.force {
-			return fail(ExitError, "no_answer", "%s: %v\nso whether an earlier agent of %s still runs cannot be told; --force starts one anyway", had[i].rec.Pane, had[i].err, handle)
-		}
-		if !o.force && slices.Contains(carriers, o.lane) {
-			if err := noOtherClone(ctx, handle); err != nil {
-				return err
-			}
-		}
-		for _, h := range o.also {
+		for _, h := range all {
 			had, err := findWorkers(ctx, dir, h, roles...)
 			if err != nil {
 				return err
 			}
 			if i := slices.IndexFunc(had, func(f found) bool { return f.agent != worker.Gone }); i >= 0 {
-				return fail(ExitValidation, "already_running", "%s is worked already, by %s: 'jaira worker stop %s' ends it", h, had[i].rec.Pane, had[i].rec.Pane)
+				r := had[i].rec
+				return fail(ExitValidation, "already_running", "%s/%s runs already, as %s: 'jaira worker logs %s' shows it, 'jaira worker stop %s' ends it",
+					h, r.Lane, r.Pane, r.Pane, r.Pane)
+			}
+			if i := slices.IndexFunc(had, func(f found) bool { return f.err != nil }); i >= 0 && !o.force {
+				return fail(ExitError, "no_answer", "%s: %v\nso whether an earlier agent of %s still runs cannot be told; --force starts one anyway", had[i].rec.Pane, had[i].err, h)
+			}
+			if !o.force && slices.Contains(carriers, o.lane) {
+				if err := noOtherClone(ctx, h); err != nil {
+					return err
+				}
 			}
 		}
 		if !o.claimed && !o.force && slices.Contains(carriers, o.lane) {
@@ -325,7 +348,7 @@ func startWorker(ctx context.Context, t *ticket.Ticket, o startOpts, stderr io.W
 			if _, err := spawn(dir, "--check"); err != nil {
 				return err
 			}
-			if err := groupForStart(t.ID, o.also); err != nil {
+			if err := group(); err != nil {
 				return err
 			}
 			for _, id := range append([]string{t.ID}, o.also...) {
@@ -334,13 +357,14 @@ func startWorker(ctx context.Context, t *ticket.Ticket, o startOpts, stderr io.W
 				}
 			}
 		}
-		if err := groupForStart(t.ID, o.also); err != nil {
+		if err := group(); err != nil {
 			return err
 		}
 		pane, err = spawn(dir)
 		return err
 	})
 	if err != nil {
+		undo()
 		return none, err
 	}
 	rec := worker.Record{Pane: pane, Ticket: handle, Lane: o.lane}
@@ -578,8 +602,12 @@ func findWorkers(ctx context.Context, dir worker.Scripts, id string, roles ...st
 			handle = ticket.Handle(t.ID)
 		}
 	}
+	// One record per ticket: asked by its pane, an agent is one agent.
+	seen := map[string]bool{}
 	recs = slices.DeleteFunc(recs, func(r worker.Record) bool {
-		return r.Pane != id && !r.Covers(handle) || len(roles) > 0 && !slices.Contains(roles, r.Lane)
+		drop := r.Pane != id && r.Handle() != handle || len(roles) > 0 && !slices.Contains(roles, r.Lane) || seen[r.Pane]
+		seen[r.Pane] = seen[r.Pane] || !drop
+		return drop
 	})
 	var out []found
 	for i, l := range lookAll(ctx, dir, recs) {

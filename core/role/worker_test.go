@@ -837,6 +837,12 @@ func TestWorkerStartsOneForSeveralTickets(t *testing.T) {
 					t.Errorf("%s: ships with %q, its own checklist %v", h, shown.ShipsWith, strings.Contains(shown.Body, "## Definition of Done"))
 				}
 			}
+			ls := r.must(t, "worker", "ls", "--json")
+			for _, h := range []string{r.handle, second.Handle} {
+				if !strings.Contains(ls, `"ticket":"`+h+`"`) && !strings.Contains(ls, `"ticket": "`+h+`"`) {
+					t.Errorf("'worker ls' does not list %s:\n%s", h, ls)
+				}
+			}
 			if _, errOut, code := r.run("worker", "start", second.Handle, "--no-parent"); code != 3 || !strings.Contains(errOut, "runs already") {
 				t.Errorf("a second worker for the second ticket: exit %d\n%s", code, errOut)
 			}

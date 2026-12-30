@@ -542,6 +542,19 @@ func TestReapKeepsWhatIsNotFinished(t *testing.T) {
 				r.git(t, r.wt, "commit", "-q", "-am", "later")
 			}, "kept AB12CD: feat/ab12cd is not at the merged head",
 		},
+		"its worker carries an unfinished ticket": {
+			func(t *testing.T, r *reapRig) {
+				r.mergedAt(t, r.git(t, r.repo, "rev-parse", "feat/ab12cd"))
+				r.write(t, r.shown, `{"status":"done"}`)
+				r.write(t, r.shown+".EF34GH", `{"status":"in-progress"}`)
+				rec := r.records(t)[0]
+				b, err := os.ReadFile(rec)
+				if err != nil {
+					t.Fatal(err)
+				}
+				r.write(t, rec, string(b)+"also=EF34GH\n")
+			}, "kept AB12CD: its worker carries EF34GH too, which is not done",
+		},
 		"given back": {
 			func(t *testing.T, r *reapRig) {
 				r.mergedAt(t, r.git(t, r.repo, "rev-parse", "feat/ab12cd"))

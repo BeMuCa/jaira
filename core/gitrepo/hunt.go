@@ -79,6 +79,46 @@ func IsHuntNote(text string) bool {
 	return strings.HasPrefix(text, "bughunt:") || secretsDone.MatchString(text) || decision.MatchString(text)
 }
 
+// ClosingLineReads reports whether the hunt a closing line ends read the code
+// of t: every commit of t is one the line's commit descends from, and every
+// file they touch that is there at that commit is listed. Any other note reads
+// true. A ticket without code here was read by nobody.
+func (r *Repo) ClosingLineReads(text string, t *ticket.Ticket) (bool, error) {
+	text = strings.TrimSpace(text)
+	done := huntDone.FindStringSubmatch(text)
+	if done == nil {
+		return true, nil
+	}
+	at := strings.LastIndex(text, "files: ")
+	if at < 0 {
+		return false, nil
+	}
+	listed := splitHuntFiles(text[at+len("files: "):])
+	commits, err := r.CommitsForTicket(t.Path, t.ID)
+	if err != nil {
+		return false, err
+	}
+	code, err := r.codeOf(commits)
+	if err != nil || len(code) == 0 {
+		return false, err
+	}
+	for _, c := range commits {
+		if _, err := r.run("merge-base", "--is-ancestor", c, done[1]); err != nil {
+			return false, nil
+		}
+	}
+	there, err := r.run(append([]string{"-c", "core.quotePath=false", "ls-tree", "-r", "--name-only", "--full-tree", "-z", done[1], "--"}, code...)...)
+	if err != nil {
+		return false, err
+	}
+	for _, f := range strings.Split(there, "\x00") {
+		if f != "" && !slices.Contains(listed, f) {
+			return false, nil
+		}
+	}
+	return true, nil
+}
+
 // MaxHuntReads is how often agents read a ticket's change before a blocker in
 // it goes to the teamlead instead of into another correction.
 const MaxHuntReads = 4

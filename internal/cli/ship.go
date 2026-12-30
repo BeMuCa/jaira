@@ -28,7 +28,7 @@ members, and its notes are written on each of them.`,
 		Args: noArgs(),
 		RunE: func(cmd *cobra.Command, _ []string) error { return listShips(cmd) },
 	}
-	cmd.AddCommand(newShipCreateCmd(), newShipAddCmd(), newShipRmCmd(), newShipLsCmd(), newShipShowCmd(), newShipGroupCmd())
+	cmd.AddCommand(newShipCreateCmd(), newShipAddCmd(), newShipRmCmd(), newShipLsCmd(), newShipShowCmd())
 	return cmd
 }
 
@@ -332,22 +332,20 @@ func shipmentsOf(s *ticket.Store, ts []*ticket.Ticket) (map[string]ship.Shipment
 	return ship.ByName(ix), nil
 }
 
-// newShipGroupCmd is what spawn.sh and 'jaira worker start' ask before one
-// worker carries several tickets: they go out in one shipment.
-func newShipGroupCmd() *cobra.Command {
-	return &cobra.Command{
-		Use:    "group <id> <id>...",
-		Short:  "Put tickets one worker carries into one shipment, for spawn.sh",
-		Hidden: true,
-		Args:   minArgs(2),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			s, err := openStore()
-			if err != nil {
-				return err
-			}
-			_, err = groupTickets(s, args)
-			return err
-		},
+// freeShipName is base, or base-2 and so on: a new group never joins a
+// shipment that happens to carry the name, say one its first ticket left.
+func freeShipName(s *ticket.Store, base string) (string, error) {
+	ix, _, err := boardIndex(s)
+	if err != nil {
+		return "", err
+	}
+	taken := ship.ByName(ix)
+	name := base
+	for i := 2; ; i++ {
+		if _, ok := taken[name]; !ok {
+			return name, nil
+		}
+		name = fmt.Sprintf("%s-%d", base, i)
 	}
 }
 
@@ -371,7 +369,10 @@ func groupTickets(s *ticket.Store, refs []string) (string, error) {
 		full = append(full, t.ID)
 	}
 	if name == "" {
-		name = strings.ToLower(ticket.Handle(full[0]))
+		var err error
+		if name, err = freeShipName(s, strings.ToLower(ticket.Handle(full[0]))); err != nil {
+			return "", err
+		}
 	}
 	return name, writeShip(s, full, name, func(t *ticket.Ticket) error { return shipFree(t, name) })
 }

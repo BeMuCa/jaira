@@ -792,6 +792,9 @@ func mayContinue(ctx context.Context, id string, tip *string, parent string, say
 	p.o = startOpts{branch: workerBranch(id), parent: parent}
 	noBranch := false
 	if last != nil {
+		if last.Also != "" {
+			p.o.also = strings.Split(last.Also, ",") // the worker that goes on carries them too
+		}
 		p.o.folder = last.Worktree // the ticket's own, whatever its name and what is checked out there
 		b, err := exec.CommandContext(ctx, "git", "-C", last.Worktree, "symbolic-ref", "--short", "-q", "HEAD").Output()
 		var code *exec.ExitError

@@ -32,9 +32,11 @@ type Record struct {
 	Pane   string // the tab's pane, or bg-<id> of a background session
 	Ticket string // as it was handed to spawn.sh: see Handle
 	Lane   string // worker, dispatch, or the one lane it was started on
-	// Also are the further tickets one worker carries beside Ticket, comma
-	// separated: one string keeps a Record comparable.
-	Also     string
+	// Also are the other tickets the same agent carries, comma separated: one
+	// string keeps a Record comparable. Records gives one Record per ticket.
+	Also string
+	// Started is the ticket the tab is labelled with, where that is not Ticket.
+	Started  string
 	Worktree string
 	Herdr    string // hc, claude-bg, or the path of the herdr binary
 	Since    time.Time
@@ -47,13 +49,6 @@ type Record struct {
 // Handle is the ticket's six characters. spawn.sh takes a handle in either case
 // or a full id, and labels the tab with what it was given.
 func (r Record) Handle() string { return ticket.Handle(strings.ToUpper(r.Ticket)) }
-
-// Covers reports whether r was started for the ticket with this handle.
-func (r Record) Covers(handle string) bool {
-	return strings.EqualFold(r.Handle(), handle) || slices.ContainsFunc(strings.Split(r.Also, ","), func(a string) bool {
-		return strings.EqualFold(ticket.Handle(strings.ToUpper(a)), handle)
-	})
-}
 
 // ClaudeBG is what a record of a background session has in Herdr.
 const ClaudeBG = "claude-bg"
@@ -108,7 +103,7 @@ func Records(common string) ([]Record, error) {
 		if s, err := strconv.ParseInt(kv["parked"], 10, 64); err == nil {
 			r.Parked = time.Unix(s, 0)
 		}
-		out = append(out, r)
+		out = append(out, perTicket(r)...)
 	}
 	slices.SortFunc(out, func(a, b Record) int {
 		return cmp.Or(b.Since.Compare(a.Since), cmp.Compare(a.Pane, b.Pane))
@@ -229,7 +224,7 @@ func (s Scripts) Look(ctx context.Context, r Record) (state Agent, tab string, e
 		if err := json.Unmarshal(b, &t); err != nil {
 			return Gone, "", fmt.Errorf("%s answered something else than JSON: %w", r.Starter(), err)
 		}
-		if t.Result.Tab.Label != r.Ticket+"/"+r.Lane {
+		if t.Result.Tab.Label != cmp.Or(r.Started, r.Ticket)+"/"+r.Lane {
 			return Gone, "", nil
 		}
 	}
@@ -319,4 +314,20 @@ func (s Scripts) Type(ctx context.Context, r Record, line string) error {
 	time.Sleep(time.Second) // as spawn.sh: an Enter that comes too soon is lost
 	_, err := s.Call(ctx, r, "pane", "send-keys", r.Pane, "enter")
 	return err
+}
+
+// perTicket is r once for each ticket it carries, the one it was started on
+// first: whoever looks for the worker of a ticket finds it under every one.
+func perTicket(r Record) []Record {
+	out := []Record{r}
+	if r.Also == "" {
+		return out
+	}
+	all := append([]string{r.Ticket}, strings.Split(r.Also, ",")...)
+	for i := 1; i < len(all); i++ {
+		c := r
+		c.Started, c.Ticket, c.Also = r.Ticket, all[i], strings.Join(slices.Delete(slices.Clone(all), i, i+1), ",")
+		out = append(out, c)
+	}
+	return out
 }

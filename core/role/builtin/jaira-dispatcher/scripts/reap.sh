@@ -781,6 +781,14 @@ for t in $tickets; do
   elif [ "$rc" != 5 ]; then
     echo "kept $t: jaira show $t failed (exit $rc)"; continue
   fi
+  # A worker of several tickets stays until the last one is done.
+  open=""
+  for more in $(for f in "${recs[@]+"${recs[@]}"}"; do field also "$f" | tr ',' ' '; done); do
+    rc=0; shown="$(jaira -C "$root" show "$more" --json 2>/dev/null)" || rc=$?
+    [ "$rc" = 5 ] || { [ "$rc" = 0 ] && [ "$(jaira json get status --default "" <<<"$shown")" = done ]; } \
+      || { open="$more"; break; }
+  done
+  if [ -n "$open" ]; then echo "kept $t: its worker carries $open too, which is not done"; continue; fi
 
   # A squash or rebase merge leaves the branch unmerged in git's eyes, so the
   # pull request's head is the measure: anything past it was never merged. A

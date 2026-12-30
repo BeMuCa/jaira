@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/BeMuCa/jaira/core/gitref"
+	"github.com/BeMuCa/jaira/core/ticket"
 )
 
 func shipsWith(t *testing.T, dir, id string) string {
@@ -246,5 +247,56 @@ func TestOneReviewOverAGroupPassesTheGateOfEveryTicket(t *testing.T) {
 		if got := jsonCLI(t, dir, "show", h)["status"]; got != "signoff" {
 			t.Errorf("%s is in %v, want signoff", h, got)
 		}
+	}
+}
+
+// A closing line counts only for a ticket whose code it lists: a member the
+// hunter did not read stays unread.
+func TestAClosingLineIsNotCopiedToUnreadCode(t *testing.T) {
+	dir, _, commit := prGateFixture(t)
+	var hs []string
+	for _, title := range []string{"first", "second"} {
+		hs = append(hs, fmt.Sprint(jsonCLI(t, dir, "create", title, "--goal", "g", "--context", "c", "--dod", "d")["handle"]))
+	}
+	mustCLI(t, dir, "ship", "create", "batch", hs[0], hs[1])
+	commit("feat(" + hs[0] + "): a")
+	head := strings.TrimSpace(gitOut(t, dir, "rev-parse", "--short", "HEAD"))
+	line := "bughunt: done at " + head + " - 0 findings; files: nothing.go"
+	for _, when := range []string{"before it has code", "with code the line does not list"} {
+		out, err := runCLI(t, dir, "note", hs[0], line)
+		if err != nil || !strings.Contains(out, "Not on "+hs[1]) {
+			t.Fatalf("%s: %v\n%s", when, err, out)
+		}
+		commit("feat(" + hs[1] + "): b")
+	}
+	if out, _ := runCLI(t, dir, "show", hs[1]); strings.Contains(out, "bughunt:") {
+		t.Errorf("an unread member got the closing line:\n%s", out)
+	}
+}
+
+// A new group does not join the shipment its first ticket left behind.
+func TestANewGroupNeverTakesAnExistingName(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("JAIRA_HOME", t.TempDir())
+	t.Setenv("JAIRA_USER", "ada")
+	gitRun(t, dir, "init", "-q")
+	mustCLI(t, dir, "init")
+	a, b, c := createTicket(t, dir, "a"), createTicket(t, dir, "b"), createTicket(t, dir, "c")
+	s, err := ticket.At(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	was := g.dir
+	g.dir = dir
+	defer func() { g.dir = was }()
+	first, err := groupTickets(s, []string{a, b})
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustCLI(t, dir, "ship", "rm", first, a[len(a)-6:])
+	g.dir = dir
+	second, err := groupTickets(s, []string{a, c})
+	if err != nil || second == first {
+		t.Fatalf("the new group is %q, the old one %q: %v", second, first, err)
 	}
 }

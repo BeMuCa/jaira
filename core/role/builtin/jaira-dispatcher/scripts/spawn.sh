@@ -204,6 +204,20 @@ fi
 if [ "$parent" = ticket ] && [ "$lane" != worker ]; then
   echo "--parent ticket goes with the lane worker only" >&2; exit 2
 fi
+# Several tickets need a claim and a check each, and one shipment: that is
+# 'jaira worker start', which comes back here with JAIRA_SPAWN_FROM_BINARY.
+if [ ${#also[@]} -gt 0 ] && [ -z "${JAIRA_SPAWN_FROM_BINARY:-}" ]; then
+  [ -z "$copy" ] && [ -z "$check" ] || { echo "--also does not go with --copy or --check" >&2; exit 2; }
+  flags=(--starter "$starter")
+  [ -z "$want_branch" ] || flags+=(--branch "$want_branch")
+  [ -z "$parent" ] || flags+=(--parent "$parent")
+  [ -z "$no_parent" ] || flags+=(--no-parent)
+  [ -z "$no_worktree" ] || flags+=(--no-worktree)
+  [ -z "$force" ] || flags+=(--force)
+  said="$(jaira -C "$root" worker start --json "${flags[@]}" -- "$ticket" "${also[@]}" </dev/null)" || exit $?
+  jaira json get worker <<<"$said"
+  exit 0
+fi
 
 # 3 is the one code that says "no room, nothing was made", and run-lane.sh
 # acts on it: any other command that ends this script with a 3 leaves as 1.
@@ -485,8 +499,8 @@ take_place() {
         c="$(cat "$f" 2>/dev/null)" || continue
         t="$(got ticket)"; l="$(got lane)"; h="$(got herdr)"
         case "$l" in ""|explain|discuss|pr) continue ;; esac
-        printf 'ticket=%s\nrepo=%s\nworktree=%s\nsince=%s\nlabel=%s\nherdr=%s\npid=\npane=%s\n' \
-          "$(handle "$t")" "$r" "$(got worktree)" \
+        printf 'ticket=%s\nalso=%s\nrepo=%s\nworktree=%s\nsince=%s\nlabel=%s\nherdr=%s\npid=\npane=%s\n' \
+          "$(handle "$t")" "$(got also)" "$r" "$(got worktree)" \
           "$(date -r "$f" +%Y-%m-%dT%H:%M 2>/dev/null || date +%Y-%m-%dT%H:%M)" \
           "$t/$l" "${h:-$old_herdr}" "$(got pane)" >"$dir/tab-$(handle "$t")-${f##*/}.place"
       done
@@ -509,11 +523,17 @@ take_place() {
   ticket_done() {
     local w shown rc=0
     w="$(field worktree "$1")"; [ -d "$w" ] || w="$(field repo "$1")"
-    shown="$(jaira -C "$w" show "$(field ticket "$1")" --json 2>/dev/null 7>&- 6>&- 8>&-)" || rc=$?
+    shown="$(jaira -C "$w" show "${2:-$(field ticket "$1")}" --json 2>/dev/null 7>&- 6>&- 8>&-)" || rc=$?
     [ "$rc" != 5 ] || return 0
     [ "$rc" = 0 ] || return 1
     [ "$("$(cd "$(dirname "$0")" && pwd)/person-lane.sh" "$w" "$(jaira json get board --default "" <<<"$shown")" \
       "$(jaira json get status --default "" <<<"$shown")" 7>&- 6>&- 8>&-)" = terminal ]
+  }
+  # A worker of several tickets holds its place until the last one is done.
+  all_done() {
+    local t
+    ticket_done "$1" || return 1
+    for t in $(field also "$1" | tr ',' ' '); do ticket_done "$1" "$t" || return 1; done
   }
   # What Herdr says about a pane or a tab, {} when it says there is none; fails
   # when it says nothing. Its not_found is read as in reap.sh.
@@ -567,7 +587,7 @@ take_place() {
             *)
               ask tab "$(jaira json get result.pane.tab_id --default "" <<<"$said" 2>/dev/null || true)" || { unsure=1; continue; }
               if [ "$k" = "$p" ] || [ "$(jaira json get result.tab.label --default "" <<<"$said" 2>/dev/null || true)" = "$label" ]; then
-                ticket_done "$f" || continue
+                all_done "$f" || continue
               fi ;;
           esac
         fi
@@ -589,8 +609,8 @@ take_place() {
     fi
   fi
   place="$dir/$$-$RANDOM.place"
-  printf 'ticket=%s\nrepo=%s\nworktree=%s\nsince=%s\nlabel=%s\nherdr=%s\npid=%s\n' \
-    "$self" "$repo" "$wt" "$(date +%Y-%m-%dT%H:%M)" "$ticket/$lane" "$herdr_name" "$$" >"$place"
+  printf 'ticket=%s\nalso=%s\nrepo=%s\nworktree=%s\nsince=%s\nlabel=%s\nherdr=%s\npid=%s\n' \
+    "$self" "$(IFS=,; printf '%s' "${also[*]-}")" "$repo" "$wt" "$(date +%Y-%m-%dT%H:%M)" "$ticket/$lane" "$herdr_name" "$$" >"$place"
   exec 7>&-
 }
 # Below its floor of free memory a machine takes nobody more, with or without
@@ -615,19 +635,8 @@ case "$lane" in explain|discuss|pr) ;; *) has_memory; take_place ;; esac
 # this one is written down for theirs. After the place, so that none is written
 # down that found no room. 'jaira worker' did it already; a jaira that does not
 # know the question (exit 2) asks nothing.
-# One worker carries them, so they go out together. 'jaira worker start' has
-# done this itself.
-if [ ${#also[@]} -gt 0 ] && [ -z "$check" ] && [ -z "${JAIRA_SPAWN_FROM_BINARY:-}" ]; then
-  jaira -C "$root" ship group "$ticket" "${also[@]}" </dev/null 6>&- 8>&- >&2 || { echo "the tickets could not be put into one shipment: no worker started" >&2; exit 1; }
-fi
-
 case "$lane" in worker|dispatch)
   if [ -z "$force" ] && [ -z "${JAIRA_SPAWN_FROM_BINARY:-}" ]; then
-    for more in ${also[@]+"${also[@]}"}; do
-      rc=0
-      said="$(jaira -C "$root" worker claim "$more" 2>&1 >/dev/null </dev/null 6>&- 8>&-)" || rc=$?
-      if [ "$rc" = 3 ]; then echo "$said" >&2; exit 1; fi
-    done
     rc=0
     said="$(jaira -C "$root" worker claim "$ticket" 2>&1 >/dev/null </dev/null 6>&- 8>&-)" || rc=$?
     if [ "$rc" = 3 ]; then echo "$said" >&2; exit 1; fi

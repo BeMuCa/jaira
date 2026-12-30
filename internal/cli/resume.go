@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -33,7 +34,8 @@ you were doing first, short concrete lines with one point each, names and paths
 rather than adjectives, no jargon and no preamble.
 
 A bug hunt's notes ('bughunt: ...', 'secrets hunt: ...', 'decision (...): hunt:
-...') are written on every open ticket of the shipment as well ('jaira ship').`,
+...') are written on every open ticket of the shipment as well ('jaira ship'),
+the closing line only on a ticket whose code it lists.`,
 		Args: minArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			s, err := openStore()
@@ -45,29 +47,42 @@ A bug hunt's notes ('bughunt: ...', 'secrets hunt: ...', 'decision (...): hunt:
 				return fail(ExitUsage, "usage", "a note with no text records nothing")
 			}
 			who := identity()
+			add := func(t *ticket.Ticket) error { return ticket.AppendNote(t.Doc(), text, time.Now(), who) }
 
-			t, err := s.Mutate(args[0], func(t *ticket.Ticket) error {
-				return ticket.AppendNote(t.Doc(), text, time.Now(), who)
-			})
-			if err != nil {
-				return err
-			}
 			// A bug hunt reads the change of a whole shipment, so what it says
 			// counts for every member: the gate reads each ticket's own notes.
-			var alsoNoted []string
+			// The members first, so that a failed one is run again as a whole.
+			var alsoNoted, notRead []string
 			if gitrepo.IsHuntNote(text) {
+				t, err := s.Load(args[0])
+				if err != nil {
+					return err
+				}
 				mates, err := shipMates(s, t)
 				if err != nil {
 					return err
 				}
+				repo := &gitrepo.Repo{Dir: s.Root}
 				for _, m := range mates {
-					if _, err := s.Mutate(m.ID, func(t *ticket.Ticket) error {
-						return ticket.AppendNote(t.Doc(), text, time.Now(), who)
-					}); err != nil {
-						return fail(ExitError, "note_shipment", "noted on %s, but not on %s of its shipment: %v", ticket.Handle(t.ID), ticket.Handle(m.ID), err)
+					read, err := repo.ClosingLineReads(text, m)
+					if err != nil {
+						return err
+					}
+					if !read {
+						notRead = append(notRead, ticket.Handle(m.ID))
+						continue
+					}
+					if !slices.ContainsFunc(ticket.Notes(m.Body), func(n ticket.Note) bool { return strings.TrimSpace(n.Text) == text }) {
+						if _, err := s.Mutate(m.ID, add); err != nil {
+							return fail(ExitError, "note_shipment", "not noted on %s of its shipment, nor on %s: %v", ticket.Handle(m.ID), ticket.Handle(t.ID), err)
+						}
 					}
 					alsoNoted = append(alsoNoted, ticket.Handle(m.ID))
 				}
+			}
+			t, err := s.Mutate(args[0], add)
+			if err != nil {
+				return err
 			}
 			if g.jsonOut {
 				env, err := envFor(s, t)
@@ -79,6 +94,9 @@ A bug hunt's notes ('bughunt: ...', 'secrets hunt: ...', 'decision (...): hunt:
 			fmt.Fprintf(cmd.OutOrStdout(), "Noted on %s.\n", ticket.Handle(t.ID))
 			for _, h := range alsoNoted {
 				fmt.Fprintf(cmd.OutOrStdout(), "Noted on %s too: it ships with %s.\n", h, ticket.Handle(t.ID))
+			}
+			for _, h := range notRead {
+				fmt.Fprintf(cmd.OutOrStdout(), "Not on %s: its code is not all in this reading; 'jaira hunt %s' says what is due.\n", h, h)
 			}
 			return nil
 		},
