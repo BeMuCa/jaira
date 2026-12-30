@@ -6,7 +6,7 @@ import {
   aliveIn, diedOf, ticketsIn, explanationNotes, explanationOf, huntOf, isOlder, lightOf, lanesOf, MIN_JAIRA, otherBoardsOf, owedOf, STALLED_MS, stalledOf, isWaitingNoted, WAITS_MS, unblockedBy, pullRequestsCommand, stepAfterAccept, type StepAfterAccept, groupsOf, hasRunOut, KILLS_SCRIPT, killsOf, type Kills, noteOf, whoOf, mainRepoOf, otherRefusal, ownTreeFor, questionChoices, diskOf, snapshotOf, versionOf, withoutWarnings, upwards, worktreeFor,
   offeredRelease, parse, upgradeCheckOf, lanesBetween, prWhenOf, pullRequestsIn, pullRequestsOf, sameAddress,
   clipLines, commitsOf, titleOf, createdHandle, DIFF_LINES, notePaths, decisionLines, executionOf, chosenItems, decisionWaits, phoneAskOf, phoneDecisionOf, type PhoneAsk, type PhoneDecision, waitsForAnswer, oneLine, decisionsOf, followTitle, gapItems, answered, isSeenLimit, markNew, returnedOf, turnOf, languageOf, NOTE_MARK, reasonOf, reasonPrompt, releaseLines, rephrasedOf, seenItemsOf, seenProof, seenToTick, type SeenItem, standOf, storyOf, translatePrompt,
-  IN_TURN, type Action, type Agent, type Reached, type GapItem, type Hunt, type HuntState, type Returned, type Story, type NoteClass, type Option, type Waiting,
+  IN_TURN, type Action, type Agent, type Reached, type GapItem, type Hunt, type HuntState, type Returned, type Story, type NoteClass, type Option, type Waiting, WORKING,
 } from './board.ts'
 import { cacheView, DEFAULT_NUDGES, dollars, guard, isPersonsPrompt, nudgeDue, ttlMs, windowsUsed } from './cache.ts'
 import { digest, reportLine, statusLineOf, ticketOf } from './digest.ts'
@@ -19,7 +19,7 @@ import { handedOf, isTeamleadStart, MAIL_EVERY_MS, mailLine, TEAMLEAD_SKILL } fr
 import { body, peerAddress, peerName, peerText, source } from './frame.ts'
 import { add, appended, emptyTotals, row, rowsOf, type Totals } from './metrics.ts'
 import { COLORS, cycled, HATS, NO_FILTER, overviewOf, pickOf, prsOf, stoneOf, workerKey, workersOf, type Overview } from './overview.ts'
-import { cpuBelow, cpuOf, isAtWork, lookOf, progressWords, type Run, runOf, RUNS_SCRIPT, type RunsLook, toHear, waitingAgents, standing, type Watch, withRun } from './progress.ts'
+import { cpuBelow, cpuOf, inTurn, isAtWork, lookOf, progressWords, type Run, runOf, RUNS_SCRIPT, type RunsLook, toHear, waitingAgents, standing, type Watch, withRun } from './progress.ts'
 import { HAIKU, HAIKU_ANSWER_TOKENS, HAIKU_RULES, HAIKU_TIMEOUT_MS, fitsHaiku, haikuPrompt, isFiled, isHaikuOn, isMeasured } from './haiku.ts'
 import { drawOverview, headRow, type OverviewTab } from './overview-pane.tsx'
 import {
@@ -1024,26 +1024,29 @@ async function watchAgents($: EngineInterface, boards: Board[]): Promise<void> {
   if (Object.keys(runs).some(id => !agents.some(a => a.id === id))) {
     await update($, runsAtom, all => Object.fromEntries(Object.entries(all).filter(([id]) => agents.some(a => a.id === id))))
   }
+  const now = await $.clock.now()
+  const next = new Map(agents.flatMap(a => {
+    const w = watches.get(a.id)
+    return w !== undefined && WORKING.has(a.status) ? [[a.id, inTurn(w, now)] as const] : []
+  }))
   const waiting = waitingAgents(agents)
   if (waiting.length === 0) {
-    watches = new Map()
+    watches = next
     return
   }
   const files = waiting.flatMap(a => (runs[a.id] ?? []).flatMap(r => (r.path === undefined ? [] : [r.path])))
   const look = await lookAtRuns($, files)
   // Without a look nothing is known of the runs: neither progress nor none.
   if (look === undefined) return
-  const now = await $.clock.now()
   const isCpuKnown = look.procs.length > 0
   const tickets = boards.flatMap(b => ticketsIn(b.list))
-  const next = new Map<string, Watch>()
   for (const a of waiting) {
     const said = `${a.description} ${a.name ?? ''}`
     const own = tickets.filter(x => said.includes(x.id))
     const holders = (r: Run) => look.holders.get(files.indexOf(r.path ?? '')) ?? []
     const live = (runs[a.id] ?? []).filter(r => (r.until === undefined ? !isCpuKnown || r.path === undefined || holders(r).length > 0 : r.until > now))
     const w = standing(watches.get(a.id), {
-      at: now, waits: true, ends: live.some(r => r.until !== undefined),
+      at: now, ends: live.some(r => r.until !== undefined),
       work: live.map(r => `${r.id}:${look.sizes.get(files.indexOf(r.path ?? '')) ?? ''}`).join(' '),
       ticket: own.map(x => x.updated).join(' '),
       cpu: cpuOf(look, live.flatMap(holders)),

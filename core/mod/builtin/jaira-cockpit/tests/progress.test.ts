@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'claude-code/testing'
-import { cpuBelow, cpuOf, lookOf, runOf, standing, STILL_MS, toHear, waitingAgents, withRun, type Watch } from '../hooks/progress.ts'
+import { cpuBelow, cpuOf, inTurn, lookOf, runOf, standing, STILL_MS, toHear, waitingAgents, withRun, type Watch } from '../hooks/progress.ts'
 
 const MIN = 60_000
 const proc = (pid: number, parent: number, session: number, ticks: number) => `p ${pid} S ${parent} ${pid} ${session} 0 -1 4194304 1 2 3 4 ${ticks} 0 0 0 20 0 1 0`
@@ -18,7 +18,7 @@ describe('the look at the processes', () => {
 })
 
 describe('standing', () => {
-  const seen = (at: number, over: object = {}) => ({ at, work: 'b1:10', ticket: 'x', cpu: 0, waits: true, ends: false, ...over })
+  const seen = (at: number, over: object = {}) => ({ at, work: 'b1:10', ticket: 'x', cpu: 0, ends: false, ...over })
   // The state after looking once a minute, over(i) being what look i saw.
   const after = (minutes: number, over: (i: number) => object = () => ({}), from?: Watch) => {
     let w = from
@@ -35,7 +35,6 @@ describe('standing', () => {
     ['a new run', (i: number) => ({ work: `b${Math.floor(i / 15)}:0` })],
     ['a ticket that changes', (i: number) => ({ ticket: `t${Math.floor(i / 15)}` })],
     ['a wait that ends by itself', () => ({ ends: true })],
-    ['an agent that is in its turn', () => ({ waits: false })],
   ] as const) test(`${name}: two days disturb nobody`, () => {
     let w: Watch | undefined
     for (let i = 0; i < 2 * 24 * 60; i++) {
@@ -52,6 +51,8 @@ describe('standing', () => {
     const told = { ...after(20), still: 0, told: 1 as const }
     expect(toHear(after(18, () => ({}), told))).toBe(undefined)
     expect(toHear(after(19, () => ({}), told))).toBe('person')
+    // Its answer to the line, a turn of its own, is none either.
+    expect(toHear(after(20, () => ({}), inTurn(told, told.at + MIN)))).toBe('person')
     const noted = after(20, () => ({ ticket: 'noted' }), told)
     expect(toHear(noted)).toBe('person')
     expect(toHear(after(500, () => ({ ticket: 'noted' }), { ...noted, told: 2 }))).toBe(undefined)

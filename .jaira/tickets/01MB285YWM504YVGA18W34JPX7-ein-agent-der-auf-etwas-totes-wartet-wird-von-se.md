@@ -18,11 +18,19 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T01:14:08Z
-updated-at: 2026-12-30T02:35:28Z
+updated-at: 2026-12-30T02:36:31Z
 updated-by: Berk
 claimed-by: 34JPX7-worker
 claimed-at: 2026-12-30T02:17:03Z
 executed-by: opus-5-6 medium
+outcome-what: "The cockpit looks once a minute at each waiting background agent of the session: runs it left behind (output size, CPU time of the process tree), child agents, ticket. 20 min without progress: a message to the agent with what it waits for and since when; 20 more without work: band notice and a line to the session for the person. Tab workers whose runs use CPU are no longer called still. Both roles demand a look before 'still working'."
+outcome-why: Only workers with a Herdr tab were watched; one background agent waited two days for a hung test.
+outcome-resolves: "The harness state 'waiting on its own background work' is now checked for progress instead of believed. Checked: concurrency (overlapping minutes guarded), error paths (a failed look says nothing, a throw after the tool call cannot rerun it), input (missing files, cut lines), permissions (reads /proc only)."
+review-summary: "core/mod/builtin/jaira-cockpit/hooks/register.tsx watchAgents drops the record of an agent that is in its turn, so one that answers the message is told again every 20 min and the person never: keep the record (still 0) while the agent lives; with that, standing()'s waits parameter in progress.ts is always true - remove it"
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
 ---
 
 # Ein Agent, der auf etwas Totes wartet, wird von selbst geweckt
@@ -55,3 +63,6 @@ executed-by: opus-5-6 medium
 - **2026-12-30 02:18 · Berk** — found: what the cockpit sees of a background subagent without a tab: $.agent.list() gives id, name, description, parentId, status (waiting = ended its turn, held on background work it owns), tokenCount; the tool.call hook sees its Bash calls (agentId, run_in_background) and the result with the task id and output path. Not in the API: a list of an agent's background tasks, their CPU time - that needs /proc by the output file. A subagent of ANOTHER session is not visible at all.
 - **2026-12-30 02:22 · Berk** — decision (worker 2026-12-30): judged once a minute by the cockpit's timer, for subagents of this session in status waiting without a live child agent. Progress = a new or ended run, a growing output file, CPU time of the run's process tree >= 1% of the look, a ticket change. 20 min without any -> message to the agent ($.session.send to its id); another 20 min without work -> the person (band notice + line to the main session), once. 20 not 5 min, because a run in jaira queue may wait 10 min silently and disturbing a working agent is worse. A Monitor with a deadline ends by itself and counts as progress. Suspended machine: one look counts 2 min at most.
 - **2026-12-30 02:22 · Berk** — decision (worker 2026-12-30): a worker in a Herdr tab is not reported while the runs under its claude process use CPU (pid from its uds:<pid>.sock). CPU is read from /proc: on macOS/Windows only output and ticket count. Files: new hooks/progress.ts (rules), register.tsx (calls), texts.ts, types, role texts, note.
+- **2026-12-30 02:35 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-30 02:36 · Berk** — critique: core/mod/builtin/jaira-cockpit/hooks/register.tsx watchAgents drops the record of an agent that is in its turn, so one that answers the message is told again every 20 min and the person never: keep the record (still 0) while the agent lives; with that, standing()'s waits parameter in progress.ts is always true - remove it
+- **2026-12-30 02:36 · Berk** — worked: critique on opus-5-6 medium (by jaira move)

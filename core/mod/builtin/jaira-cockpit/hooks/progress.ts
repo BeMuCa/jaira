@@ -97,11 +97,11 @@ export function waitingAgents<A extends Agent>(agents: readonly A[]): A[] {
 // heard of it since its runs last did something, first the agent, then the person.
 export type Watch = { at: number; movedAt: number; still: number; work: string; ticket: string; cpu: number; told: 0 | 1 | 2 }
 
-export function standing(before: Watch | undefined, now: Pick<Watch, 'at' | 'work' | 'ticket' | 'cpu'> & { waits: boolean; ends: boolean }): Watch {
-  const { waits, ends, ...seen } = now
+export function standing(before: Watch | undefined, now: Pick<Watch, 'at' | 'work' | 'ticket' | 'cpu'> & { ends: boolean }): Watch {
+  const { ends, ...seen } = now
   if (before === undefined) return { ...seen, movedAt: now.at, still: 0, told: 0 }
   const works = ends || now.work !== before.work || isAtWork(before, now)
-  const moved = works || !waits || now.ticket !== before.ticket
+  const moved = works || now.ticket !== before.ticket
   return {
     ...seen,
     movedAt: moved ? now.at : before.movedAt,
@@ -110,6 +110,10 @@ export function standing(before: Watch | undefined, now: Pick<Watch, 'at' | 'wor
     told: works ? 0 : before.told,
   }
 }
+
+// The same agent while it is in its turn: it stands no longer, but what it was
+// told stays told, or its answer alone would start all over.
+export const inTurn = (w: Watch, now: number): Watch => ({ ...w, still: 0, movedAt: now })
 
 // Whose turn it is to hear of it, if anybody's.
 export const toHear = (w: Watch): 'agent' | 'person' | undefined => (w.still < STILL_MS || w.told === 2 ? undefined : w.told === 0 ? 'agent' : 'person')

@@ -1625,6 +1625,10 @@ describe('waiting for you', () => {
     expect(toAgent(w)[0]).toMatch(/has not moved since .*\d\d:\d\d: for 20 min no new output, no CPU time used.*It waits for: "go test \.\/\.\.\." \(started .*\d\d:\d\d\)/)
     // Nothing but a script a minute until here: no line to any model.
     expect(toPerson(w)).toEqual([])
+    // It answers in a turn of its own and waits on for the same run.
+    w.agents[0]!.status = 'running'
+    await minutes(w, 1)
+    w.agents[0]!.status = 'waiting'
     await minutes(w, 21)
     expect(toPerson(w)).toHaveLength(1)
     expect(toPerson(w)[0]).toMatch(/^jaira-cockpit: the background agent builder \(T8QS1Y\) stands still since .*Tell the person now/)
