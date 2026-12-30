@@ -16,7 +16,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:07Z
-updated-at: 2026-12-30T06:54:47Z
+updated-at: 2026-12-30T06:54:51Z
 updated-by: Berk
 claimed-by: GFSJHW-3618458
 claimed-at: 2026-12-30T06:50:12Z
@@ -43,6 +43,7 @@ review-verdict-gaps: |-
   note: edge: fix-now: internal/tui/inbox.go:1244 - the draft mark is added even where the column has no room: with 12 unread messages and a draft, at 34 to 38 columns, the lines run 2 to 5 columns past the box and selecting the person leaves all 12 unread, without a draft they are read (reproduced). Fix: leave the word draft out where name, count and mark do not fit the two fifths; add a test at 36 columns
   note: edge: fix-now: internal/tui/inbox.go:632 - after a failed send chatSent puts the text back as a draft but does not reload the list, so somebody listed only for the draft is missing until the next key that moves, while the line says the text waits in the chat with them (reproduced: list [bob], after a reload [bob zed]). Fix: reload the people there too, keeping the selected message; add a test
   note: limit: a draft lives only while the board is open, as before; the third enter in a row sends it, as the release note says
+review-check: "1. cd ~/code/X_General/jaira-GZ9QM1 && PATH=$HOME/.local/go/bin:$PATH go build -o ~/jaira-demo/jaira-0sx ./cmd/jaira && sed s/jaira-tui6/jaira-0sx/ ~/jaira-demo/demo-tui6.sh > ~/jaira-demo/demo-0sx.sh && bash ~/jaira-demo/demo-0sx.sh  (a throwaway board; wait for 'enter opens the board', press enter)  2. press i, then C (capital), enter, enter, type: half a thou - it stands in the line under the conversation with bob  3. press esc twice - under the conversation stands dimmed 'draft: half a thou', and the list says 'bob  draft'  4. press arrow down, then arrow up - on grace no draft is shown, back on bob it is there again  5. press enter once - the line is open with '> half a thou_', the cursor at its end  6. press enter - nothing is sent, above the line stands 'press enter again to send this'; type: ght and press enter - 'half a thought' stands in the conversation and the word draft is gone"
 ---
 
 # Im Chat sieht man einen angefangenen Entwurf und schreibt mit einem Enter daran weiter
