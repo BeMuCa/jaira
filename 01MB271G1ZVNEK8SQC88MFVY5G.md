@@ -19,7 +19,7 @@ commits:
   - 6102b25ac04099a1a6a0115a075c78970db3c853
   - 8d8891b716acb010086808ad43c26a4d61507c7e
 created-at: 2026-12-30T00:54:13Z
-updated-at: 2026-12-30T01:10:13Z
+updated-at: 2026-12-30T01:13:52Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -75,3 +75,4 @@ review-gaps: "Entfernt: eine unnoetige Listenkopie in CommitsOnAnyBranch. Gelass
 - **2026-12-30 01:09 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-30 01:09 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-30 01:10 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-30 01:13 · Berk** — bughunt: change: blocker: core/gitrepo/anybranch.go:109-117 - class: two different commits of one branch that share author, author second and subject are taken for a rebased copy, and one is dropped; the switch keeps both only when both are on HEAD (rank 2), not when both lie on one other branch (rank 1), nor when one is an ancestor of the other. Example: feat/round holds one.go as 'feat(X): a' and two.go committed with 'git commit -C HEAD' (reuses message and author date), or two scripted 'fix(X): review findings' in one second: the pane shows two.go alone and says nothing, so a person accepts code they never saw. ran: scratch test through ticketDiff (files=[two.go]) and CommitsOnAnyBranch (1 of 2 on a branch, 2 of 2 on HEAD). No such pair is in this repository's own history today.
