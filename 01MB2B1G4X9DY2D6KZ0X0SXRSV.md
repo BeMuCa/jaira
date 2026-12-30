@@ -16,7 +16,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:07Z
-updated-at: 2026-12-30T06:48:57Z
+updated-at: 2026-12-30T06:49:01Z
 updated-by: Berk
 claimed-by: 0SXRSV-worker
 claimed-at: 2026-12-30T06:18:41Z
@@ -92,3 +92,4 @@ back-count: 2
 - **2026-12-30 06:42 · Berk** — hunt report: 1 finding, 1 change, as a note on 0SXRSV | read whole: core/inbox/look.go; as a diff since fd2ae7ba8 with the functions around it and their callers: internal/tui/inbox.go, internal/tui/inbox_test.go (also chatmention.go, web_messages.go circle/Messages, insertText) ; internal/tui chat tests with -race and core/inbox tests pass | not checked: a real terminal, the full suite. Not fully blind: the session context I was started with quoted messages of the person to the coordinator, one of them about enter on a chat draft; nothing of the ticket itself was read
 - **2026-12-30 06:42 · Berk** — bughunt: done at 9b7672942 - fix check, 1 findings (1 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/inbox/look.go core/release/notes/0SXRSV.md internal/tui/inbox.go internal/tui/inbox_test.go internal/tui/model.go internal/tui/view.go
 - **2026-12-30 06:48 · Berk** — bughunt: change: internal/tui/inbox.go:1244 - class: a fixed suffix on a people row that the two-fifths limit of the column does not cover (max(1, ...) on the next line keeps one letter and adds the suffix whole); example: a person with 12 unread messages and a draft, terminal 34 to 38 columns wide: the column is 18 instead of 11-12 wide, the Chat tab's lines run 2 to 6 columns past the box, and selecting that person leaves all 12 messages unread, because readShown finds the conversation too narrow; without the draft they are read and at 36 and 38 columns nothing runs over. From 40 columns on it is fine, so not a blocker; ran: go test with an overlay probe over widths 34-50, with and without a draft
+- **2026-12-30 06:49 · Berk** — bughunt: change: internal/tui/inbox.go:897 (missing reload at :635-646) - class: a draft set outside loadChatPeople puts nobody into the people list, which only loadChatPeople builds; example: write to somebody who is listed only because a mention led to them, enter, go back to the people and move away while it is sent, and the send fails: the line says 'the text waits in the chat with them', but they are not in the list and no 'draft' mark is shown until the next key that moves or the next reload. The text is not lost, so not a blocker. Marked change although chatSent is older and did not reload before either: that whoever has a draft stays in the list is what these commits brought in; ran: overlay probe, list after the failure [bob], after one arrow key [bob zed]
