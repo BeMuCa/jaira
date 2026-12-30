@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:27Z
-updated-at: 2026-12-30T07:50:57Z
+updated-at: 2026-12-30T07:51:01Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -95,3 +95,4 @@ review-check: "1. cd ~/code/X_General/jaira-GZ9QM1 && PATH=$HOME/.local/go/bin:$
 - **2026-12-30 07:44 · Berk** — hunt report: 1 finding (1 change, 0 blockers), a note on E48MAA | read whole: notetickets.go, notetickets_test.go, inbox.go, the release note; of inbox_test.go and view.go only the changed hunks and the helpers they use, of the rest of internal/tui, core/ticket, core/link, core/inbox, core/refsync and core/remote only the functions the change calls or is called by | not checked: the ref-only half of the finding (30 s) was read, not run; no real terminal, only rendered output at widths 10-200 and heights 4-29 (no crash); the touched tests pass with -race -count=3, the whole suite was not run
 - **2026-12-30 07:44 · Berk** — bughunt: done at 39fd2b8cf - closing hunt, 1 findings (1 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/release/notes/E48MAA.md internal/tui/inbox.go internal/tui/inbox_test.go internal/tui/notetickets.go internal/tui/notetickets_test.go internal/tui/view.go
 - **2026-12-30 07:45 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-30 07:51 · Berk** — review: done at 39fd2b8cf
