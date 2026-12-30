@@ -5,8 +5,10 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -14,6 +16,7 @@ import (
 
 	"github.com/BeMuCa/jaira/core/gitref"
 	coreidentity "github.com/BeMuCa/jaira/core/identity"
+	"github.com/BeMuCa/jaira/core/inbox"
 	"github.com/BeMuCa/jaira/core/people"
 	"github.com/BeMuCa/jaira/core/refsync"
 	"github.com/BeMuCa/jaira/core/settings"
@@ -119,53 +122,127 @@ func keepName(dir string) error {
 // errNoList means there is no people list here to be on.
 var errNoList = errors.New("there is no board with a remote here")
 
+// otherKeys are message keys of other computers that writeName met, by fingerprint.
+type otherKeys struct {
+	// Beside are on the person's line, whose messages they can read.
+	Beside []string `json:"beside"`
+	// Left are on the lines this computer stood on before, by name.
+	Left map[string][]string `json:"left"`
+}
+
+// lines says them to the person.
+func (k otherKeys) lines() []string {
+	var out []string
+	for _, name := range slices.Sorted(maps.Keys(k.Left)) {
+		out = append(out, fmt.Sprintf("Message keys of other computers stay on the line %s, only this computer's came along: %s. If one is yours, run on that computer: jaira whoami --set <name>, then jaira whoami --join.\n"+
+			"What you sent from that line and nobody fetched yet does not count as yours any more: send it again.",
+			inbox.Written(name), strings.Join(k.Left[name], ", ")))
+	}
+	if len(k.Beside) > 0 {
+		out = append(out, fmt.Sprintf("Message keys of other computers on your line, which can read what is written to you: %s. If one is not yours, run: jaira people distrust <fingerprint>.", strings.Join(k.Beside, ", ")))
+	}
+	return out
+}
+
 // writeName writes the person at this computer onto the people list of the
 // board at dir, under name and with their user id.
-func writeName(dir, name string, how people.How) error {
+func writeName(dir, name string, how people.How) (otherKeys, error) {
+	others := otherKeys{Beside: []string{}, Left: map[string][]string{}}
 	s, r := nameBoard(dir)
 	if s == nil {
-		return errNoList
+		return others, errNoList
 	}
 	if _, err := coreidentity.EnsureUserID(); err != nil {
-		return err
+		return others, err
 	}
 	_, me := coreidentity.Lookup(dir)
 	r.AuthorName = name
-	_, _, err := people.Update(r, func(l *people.List) (bool, error) { return l.Claim(me, name, how) })
-	return err
+	if err := takeSharedMail(s, r, me); err != nil {
+		return others, err
+	}
+	l, _, err := people.Update(r, func(l *people.List) (bool, error) {
+		clear(others.Left) // a lost race runs this again
+		was := map[string][]string{}
+		for _, p := range l.Of(me) {
+			was[p.Name] = inbox.Fingerprints(p.OtherKeys(me))
+		}
+		did, err := l.Claim(me, name, how)
+		for name, keys := range was {
+			if p := l.Find(name); p != nil && !p.Has(me) && len(keys) > 0 {
+				others.Left[p.Name] = keys
+			}
+		}
+		return did, err
+	})
+	if err != nil {
+		return others, err
+	}
+	if p := l.ByID(me.ID); p != nil && p.Has(people.Me{Key: me.Key}) {
+		others.Beside = inbox.Fingerprints(p.OtherKeys(me))
+	}
+	return others, nil
+}
+
+// takeSharedMail reads the messages to a line that other computers stand on too, before
+// this one may leave it: afterwards they are not this person's to fetch.
+func takeSharedMail(s *ticket.Store, r *gitref.Repo, me people.Me) error {
+	if err := r.Fetch(); err != nil {
+		return err
+	}
+	l, err := people.Load(r)
+	if err != nil {
+		return err
+	}
+	for _, p := range l.Of(me) {
+		box := newSyncer(s, nil, shownName).Mail()
+		if box == nil || !p.Shared(me) {
+			continue
+		}
+		box.Me, box.Names = append([]string{p.Name}, p.Aliases...), nil
+		got, err := box.Receive()
+		if err != nil {
+			return err
+		}
+		if _, err := inbox.Record(box.Dir, got.Entries...); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // nameHere gives the person a name of their own on this board only.
-func nameHere(dir, name string) error {
-	if err := writeName(dir, strings.TrimSpace(name), people.Rename); err != nil {
-		return err
+func nameHere(dir, name string) (otherKeys, error) {
+	others, err := writeName(dir, strings.TrimSpace(name), people.Rename)
+	if err != nil {
+		return others, err
 	}
-	return keepName(dir)
+	return others, keepName(dir)
 }
 
 // joinName puts the person on the entry that has the name of this computer.
 // The entry keeps the name it shows: joining was a yes to who they are.
-func joinName(dir string) error {
-	if err := writeName(dir, coreidentity.MachineName(), people.Join); err != nil {
-		return err
+func joinName(dir string) (otherKeys, error) {
+	others, err := writeName(dir, coreidentity.MachineName(), people.Join)
+	if err != nil {
+		return others, err
 	}
-	return keepName(dir)
+	return others, keepName(dir)
 }
 
 // linkName puts the name of this computer on the people list of the board at
 // dir where that takes no answer: nobody has the name, or the entry is found
 // by git and nobody's id is on it. Anything else is left for openQuestion.
-func linkName(dir string) error {
+func linkName(dir string) (otherKeys, error) {
 	name := coreidentity.MachineName()
 	if name == "" || coreidentity.ByEnv() {
-		return nil
+		return otherKeys{}, nil
 	}
 	list, me := coreidentity.Lookup(dir)
 	if list.ByID(me.ID) != nil {
-		return nil
+		return otherKeys{}, nil
 	}
 	if p := list.Find(name); p != nil && p != list.Entry(me) {
-		return nil
+		return otherKeys{}, nil
 	}
 	return writeName(dir, name, people.Link)
 }
@@ -298,9 +375,12 @@ func settleName(a asker, dir string) {
 		if !online {
 			return
 		}
-		err := linkName(dir)
+		others, err := linkName(dir)
 		switch q.Ask {
 		case "":
+			for _, line := range others.lines() {
+				a.say("%s", line)
+			}
 			if err != nil {
 				a.say("jaira: not on this board's people list yet: %v", err)
 			}
@@ -308,25 +388,28 @@ func settleName(a asker, dir string) {
 		case askIfYou:
 			switch a.yesNo("%q is already on this board's people list%s. Is that you?", q.Here, alsoCalled(dir, q.Here)) {
 			case "y":
-				err = joinName(dir)
+				others, err = joinName(dir)
 			case "n":
 				name, _ := a.line("Your name on this board (elsewhere you stay %s): ", q.Name)
 				if name == "" {
 					return
 				}
-				err = nameHere(dir, name)
+				others, err = nameHere(dir, name)
 			default:
 				return
 			}
 		case askForRename:
 			switch a.yesNo("On this board you are %q. Rename to %s? %q stays yours as an alias.", q.Here, q.Name, q.Here) {
 			case "y":
-				err = writeName(dir, q.Name, people.Rename)
+				others, err = writeName(dir, q.Name, people.Rename)
 			case "n":
 				err = keepName(dir)
 			default:
 				return
 			}
+		}
+		for _, line := range others.lines() {
+			a.say("%s", line)
 		}
 		if err != nil {
 			a.say("%v", err)
@@ -403,16 +486,17 @@ func (f nameFlags) run(cmd *cobra.Command) error {
 		}
 	}
 	name := coreidentity.MachineName()
+	var others otherKeys
 	var err error
 	switch {
 	case cmd.Flags().Changed("here"):
-		err = nameHere(g.dir, f.here)
+		others, err = nameHere(g.dir, f.here)
 	case name == "":
 		return fail(ExitUsage, "no_name", "no name is set on this computer; set it with 'jaira whoami --set <name>'")
 	case f.join:
-		err = joinName(g.dir)
+		others, err = joinName(g.dir)
 	default:
-		err = writeName(g.dir, name, people.Rename)
+		others, err = writeName(g.dir, name, people.Rename)
 	}
 	peopleCache = nil
 	if errors.Is(err, people.ErrTaken) && !cmd.Flags().Changed("here") {
@@ -427,7 +511,7 @@ func (f nameFlags) run(cmd *cobra.Command) error {
 		}
 	}
 	if g.jsonOut {
-		out := map[string]any{"identity": identity(), "name": name, "name_file": coreidentity.NamePath(), "published": pending == nil}
+		out := map[string]any{"identity": identity(), "name": name, "name_file": coreidentity.NamePath(), "published": pending == nil, "other_keys": others}
 		if pending != nil {
 			out["pending"] = pending.Error()
 		}
@@ -442,6 +526,9 @@ func (f nameFlags) run(cmd *cobra.Command) error {
 		fmt.Fprintf(w, "The people list does not have it yet: %v. jaira sees to it when you next use a board.\n", pending)
 	default:
 		fmt.Fprintf(w, "On this board you are %s.\n", identity())
+	}
+	for _, line := range others.lines() {
+		fmt.Fprintln(w, line)
 	}
 	return nil
 }
@@ -468,14 +555,14 @@ func answerFromPage(dir string, a web.NameAnswer) error {
 	case "set":
 		if err = coreidentity.SetMachineName(a.Name); err == nil {
 			// What fails here is asked again, or done by the next fetch.
-			_ = linkName(dir)
+			_, _ = linkName(dir)
 		}
 	case "join":
-		err = joinName(dir)
+		_, err = joinName(dir)
 	case "here":
-		err = nameHere(dir, a.Name)
+		_, err = nameHere(dir, a.Name)
 	case "rename":
-		err = writeName(dir, coreidentity.MachineName(), people.Rename)
+		_, err = writeName(dir, coreidentity.MachineName(), people.Rename)
 	case "keep":
 		err = keepName(dir)
 	default:

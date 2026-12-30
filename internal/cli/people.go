@@ -3,6 +3,7 @@ package cli
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -68,10 +69,11 @@ func newPeopleAliasCmd() *cobra.Command {
 name or any name they already have; a name nobody has yet starts a new person
 under it.
 
-A name that already means somebody else is refused with exit 3. One line is
-taken over: a name that stands there with message keys and no other name, which
-is what jaira lists by itself for a computer whose git name it does not know. Its
-keys count for others again once they confirm them.`,
+A name that already means somebody else is refused with exit 3. So is a name that
+stands there with message keys only, which jaira lists by itself for a computer
+whose git name it does not know: whoever has a key on a person's line reads what
+is written to them, so only that computer takes its key there, with 'jaira whoami
+--set <name>' and then 'jaira whoami --join'.`,
 		Args: cobra.MinimumNArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			l, changed, err := updatePeople(func(l *people.List) (bool, error) {
@@ -114,8 +116,8 @@ changes. <name> may be their jaira name or any name they have.
 Tickets are not rewritten: one that carries the name as assignee or creator is
 nobody's on the list afterwards, and the answer says how many there are.
 
-Message keys stay on the line too, also one that came with the name when 'alias'
-took over a line of keys: the list does not say whose a key is. The answer says
+Message keys stay on the line too, also one that came with the name when a
+computer joined the line: the list does not say whose a key is. The answer says
 how many there are; whoever holds one can read what is sent to <name>.
 
 Either all the names go or none. The jaira name itself is refused with exit 3
@@ -159,7 +161,7 @@ and the id or message key of a computer with exit 2.`,
 			}
 			if keys > 0 {
 				fmt.Fprintf(w, "Message keys still on the line of %s: %d. If one came with a name taken off, its computer can read messages to %s: "+
-					"'jaira people trust <name>' lists them, and only an edit of %s takes one off.\n", p.Name, keys, p.Name, gitref.PeopleRef)
+					"'jaira people trust <name>' lists them, and %s takes one off with 'jaira people distrust <fingerprint>'.\n", p.Name, keys, p.Name, p.Name)
 			}
 			return nil
 		},
@@ -335,6 +337,10 @@ func newPeopleDistrustCmd() *cobra.Command {
 line of the people list, and out of 'jaira worker allow'. No signature brings it
 back; only 'jaira people trust --own' does.
 
+Your line is one under your name that this computer stands on, by its user id or
+its own key. Another one may be somebody's who has the same git name: the key
+stays there, and the answer says what to do.
+
 Run it on each of your computers, and in each clone, where the key counts: each
 keeps its own record. Somebody else's key on their own line is left alone. A key
 that is not among yours is refused with exit 5, this computer's with exit 3.`,
@@ -353,7 +359,8 @@ that is not among yours is refused with exit 5, this computer's with exit 3.`,
 			peopleCache = nil
 			off, left, err := box.Disown(args[0])
 			if err == nil || errors.Is(err, inbox.ErrNotSigned) {
-				if _, err := refs.Remote().Allow(args[0], false); err != nil && !errors.Is(err, remote.ErrNoPeer) {
+				// Without a key of its own a computer obeys nobody.
+				if _, err := refs.Remote().Allow(args[0], false); err != nil && !errors.Is(err, remote.ErrNoPeer) && !errors.Is(err, fs.ErrNotExist) {
 					return fail(ExitError, "error", "the key counts as yours no more, but it may still start workers here: %v - run it again", err)
 				}
 			}
@@ -373,7 +380,8 @@ that is not among yours is refused with exit 5, this computer's with exit 3.`,
 			}
 			fmt.Fprintf(w, "Key %s is no computer of yours any more, here. Run the same on your other computers and clones.\n", args[0])
 			for _, name := range left {
-				fmt.Fprintf(w, "It still stands on the line of %s. If that line is yours, %s, and run this again; if not, it is theirs.\n", inbox.Written(name), tellName())
+				fmt.Fprintf(w, "It still stands on the line of %s, which this computer does not know as yours. If that line is yours, %s; "+
+					"then run 'jaira whoami --join' and this again. If not, the key is theirs.\n", inbox.Written(name), tellName())
 			}
 			return nil
 		},
@@ -449,6 +457,8 @@ func peopleFailure(err error) error {
 		return fail(ExitUsage, "bad_name", "%v", err)
 	case errors.Is(err, people.ErrTaken):
 		return fail(ExitValidation, "name_taken", "%v — 'jaira people' lists who has which name", err)
+	case errors.Is(err, people.ErrOtherKey):
+		return fail(ExitValidation, "other_key", "%v. Run on that computer: jaira whoami --set <name>, then jaira whoami --join", err)
 	case errors.Is(err, people.ErrUnknown):
 		return fail(ExitNotFound, "no_such_person", "%v — 'jaira people' lists them", err)
 	case errors.Is(err, people.ErrJairaName):

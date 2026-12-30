@@ -97,10 +97,14 @@ A signature of our own is needed.
   keep the text, and once a clone's URL is changed only messages still on the ref are listed.
 - The 28 days are counted by each clone from its own fetches, at most seven days per fetch, so
   that no wrong clock deletes an unread message. A message may therefore stay longer.
-- jaira lists a computer's git name with its key by itself. `jaira people alias` joins such a
-  line to its person; the others must then confirm the keys once.
+- jaira lists a computer's git name with its key by itself. Only that computer takes the key to
+  another line (`people.List.Claim`, for `jaira whoami --set`, `--join` and `--here`), as a key on a
+  person's line reads what is written to them; the others must then confirm the key once. Keys of
+  other computers stay on the line. What was sent under the old line and nobody fetched yet is shown
+  as forged once the key has left it.
 - A key stays on the list until somebody takes it off: `jaira people distrust` on the user's own
-  line, by hand on another.
+  line, by hand on another. Their own is one under their name that this computer stands on, by its
+  user id or its own key, as for the mailbox (`Box.holds`): two people can share a git name.
 - Whoever may push can delete messages, and can put a key in the list before anybody has seen
   that person's first one.
 - An inbox ref is named by a slug, and a second name with the same slug can be made. While the

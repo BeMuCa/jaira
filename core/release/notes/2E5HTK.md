@@ -1,0 +1,6 @@
+- > New: a message key on the people list is moved only by the computer it belongs to
+- ! If you and somebody else share a git name since jaira 0.8, each run `jaira whoami --set <your name>` once, then `jaira whoami --join` where it says the name is on the list: your own key moves to your line, the other one stays and is named. Until then you can read each other's messages.
+- Send again what you wrote under the shared name and nobody fetched yet: after your key has moved, it does not count as yours any more.
+- Run `jaira whoami --set <name>` and `jaira whoami --join` on the other computer instead of `jaira people alias` when the name you want to add stands on the list with only message keys: `alias` refuses that now with exit 3, as whoever has a key on a line reads its messages.
+- Expect `jaira people distrust` to leave a line alone that has your name but not your computer: it may be somebody else's with the same git name, and the answer says what to run if it is yours.
+- Read `other_keys` in `jaira whoami --set|--join|--here --json` for the keys of other computers on your line (`beside`) and on the lines you left (`left`).

@@ -333,18 +333,66 @@ func TestUnknownTokensSurviveEveryRewrite(t *testing.T) {
 // The keys go where the names go, or the person's messages would no longer open.
 func TestJoiningTakesTheKeysAlong(t *testing.T) {
 	l := Parse([]byte("Bernd: laptop, id=mine, jaira-key-B\nBerk: b, id=pc, jaira-key-A\nwb: seen=1, jaira-key-C\nbox: id=x, jaira-key-D\n"))
-	if _, err := l.Claim(Me{ID: "mine", Git: "laptop"}, "Berk", Join); err != nil {
+	if _, err := l.Claim(Me{ID: "mine", Git: "laptop", Key: "jaira-key-B"}, "Berk", Join); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := l.Alias("Berk", "wb"); err != nil {
-		t.Fatal(err)
+	if _, err := l.Alias("Berk", "wb"); !errors.Is(err, ErrOtherKey) {
+		t.Errorf("the key of another computer was taken along: %v", err)
 	}
 	if _, err := l.Alias("Berk", "box"); !errors.Is(err, ErrTaken) {
 		t.Errorf("a line somebody's id is on was joined: %v", err)
 	}
-	want := header + "Berk: b, Bernd, laptop, wb, id=pc, id=mine, seen=1, jaira-key-A, jaira-key-B, jaira-key-C\nbox: id=x, jaira-key-D\n"
+	// The computer itself takes its line along, with what a later jaira put there.
+	if _, err := l.Claim(Me{ID: "wb1", Git: "wb", Key: "jaira-key-C"}, "Berk", Join); err != nil {
+		t.Fatal(err)
+	}
+	want := header + "Berk: b, Bernd, laptop, wb, id=pc, id=mine, seen=1, id=wb1, jaira-key-A, jaira-key-B, jaira-key-C\nbox: id=x, jaira-key-D\n"
 	if got := string(Parse(l.Bytes()).Bytes()); got != want {
 		t.Errorf("the list is\n%s", got)
+	}
+}
+
+// A computer moves its own key and no other one, whatever it does to go by another name:
+// jaira 0.8 put the keys of everybody with one git name on one line.
+func TestAComputerTakesOnlyItsOwnKey(t *testing.T) {
+	const berk = "Berk: id=pc, jaira-key-P\n"
+	for _, c := range []struct {
+		what, file, name string
+		how              How
+		want             string
+	}{
+		{"joins, nobody's id there", berk + "dev: jaira-key-M, jaira-key-O\n", "Berk", Join,
+			"Berk: id=pc, id=mine, jaira-key-M, jaira-key-P\ndev: jaira-key-O\n"},
+		{"joins, its id there", berk + "dev: d, id=mine, jaira-key-M, jaira-key-O\n", "Berk", Join,
+			"Berk: id=pc, id=mine, jaira-key-M, jaira-key-P\ndev: d, jaira-key-O\n"},
+		{"joins, both ids there", berk + "dev: id=mine, id=o, jaira-key-M, jaira-key-O\n", "Berk", Join,
+			"Berk: id=pc, id=mine, jaira-key-M, jaira-key-P\ndev: id=o, jaira-key-O\n"},
+		{"joins, only the other's key there", berk + "dev: id=mine, jaira-key-O\n", "Berk", Join,
+			"Berk: id=pc, id=mine, jaira-key-P\ndev: jaira-key-O\n"},
+		{"joins, never stood there", berk + "dev: jaira-key-O\n", "Berk", Join,
+			"Berk: id=pc, id=mine, jaira-key-P\ndev: jaira-key-O\n"},
+		{"joins with a line of its own", berk + "dev: jaira-key-M\n", "Berk", Join,
+			"Berk: dev, id=pc, id=mine, jaira-key-M, jaira-key-P\n"},
+		{"joins, off before", berk + "dev: mailbox=off, jaira-key-M, jaira-key-O\n", "Berk", Join,
+			"Berk: id=pc, mailbox=off, id=mine, jaira-key-M, jaira-key-P\ndev: mailbox=off, jaira-key-O\n"},
+		{"is somebody else", "Anna: dev, id=o, jaira-key-M, jaira-key-O\n", "Bob", Rename,
+			"Anna: dev, id=o, jaira-key-O\nBob: id=mine, jaira-key-M\n"},
+		{"is somebody else, linked", "Anna: dev, id=o, jaira-key-M, jaira-key-O\n", "Bob", Link,
+			"Anna: dev, id=o, jaira-key-O\nBob: id=mine, jaira-key-M\n"},
+		{"renames the line of its two computers", "dev: jaira-key-M, jaira-key-O\n", "Berk", Rename,
+			"Berk: dev, id=mine, jaira-key-M, jaira-key-O\n"},
+	} {
+		l := Parse([]byte(c.file))
+		me := Me{ID: "mine", Git: "dev", Key: "jaira-key-M"}
+		if _, err := l.Claim(me, c.name, c.how); err != nil {
+			t.Errorf("%s: %v", c.what, err)
+		}
+		if got := string(l.Bytes()); got != header+c.want {
+			t.Errorf("%s: the list is\n%s", c.what, got)
+		}
+		if again, err := l.Claim(me, l.ByID("mine").Name, Join); again || err != nil {
+			t.Errorf("%s: a second time: %v, %v", c.what, again, err)
+		}
 	}
 }
 
@@ -353,7 +401,7 @@ func TestJoiningTakesTheKeysAlong(t *testing.T) {
 // that only git's name found: "vscode" is everybody's in a container.
 func TestJoiningTakesTheOldEntryAlong(t *testing.T) {
 	for _, c := range []struct{ file, want string }{
-		{"Bernd: laptop, id=mine, key=k1\nBerk: b, id=pc\n", "Berk: b, Bernd, laptop, id=pc, key=k1, id=mine\n"},
+		{"Bernd: laptop, id=mine, key=k1\nBerk: b, id=pc\n", "Berk: b, Bernd, laptop, id=pc, id=mine, key=k1\n"},
 		{"Berk: b, id=pc\nBernd: laptop\n", "Berk: b, id=pc, id=mine\nBernd: laptop\n"},
 		{"Bernd: laptop, id=mine\nBernd: other, id=else\nBerk: b\n", "Berk: b, Bernd, laptop, id=mine\nBernd: other, id=else\n"},
 		{"Berk: b, id=pc\nBerk: laptop, id=mine\n", "Berk: b, Berk, laptop, id=pc, id=mine\n"},
@@ -415,40 +463,21 @@ func TestSetMailbox(t *testing.T) {
 	}
 }
 
-// Joining a line of keys drops that line and no other, also where a hand edit
-// left a second line of the same name.
+// Joining a line drops that line and no other, also where a hand edit left a second one
+// of the same name.
 func TestJoiningDropsOnlyTheJoinedLine(t *testing.T) {
 	const k = KeyPrefix + "v1.k"
-	for _, c := range []struct{ file, person, alias, want string }{
-		{"alice: al\nbob: " + k + "\nbob: robert, id=abc123\n", "alice", "bob", ""},
-		{"alice: al\nBOB: robert, id=abc123\nbob: " + k + "\n", "alice", "robert", ""},
-		{"bob: " + k + "\nbob: robert\n", "robert", "bob", "bob: robert, " + k + "\n"},
-		{"Bob: robert\nbob: " + k + "\n", "robert", "bob", ""},
-		{"bob: " + k + "\nBob: robert\n", "robert", "bob", "Bob: robert, " + k + "\n"},
-		{"bob: robert\nbob: " + k + "\nalice: al\n", "al", "bob", ""},
-		{"alice: al\ncarl: bob\nbob: " + k + "\n", "alice", "bob", ""},
-		{"alice: al\nbob: " + k + "\nBob: " + k + "2\n", "alice", "bob",
-			"alice: al, bob, " + k + ", " + k + "2\n"},
-		{"alice: al, bob\nbob: " + k + "\n", "alice", "bob", "alice: al, bob, " + k + "\n"},
+	for _, c := range []struct{ file, want string }{
+		{"alice: al\nbob: id=mine, " + k + "\nbob: robert, id=x\n", "alice: al, bob, id=mine, " + k + "\nbob: robert, id=x\n"},
+		{"bob: robert, id=x\nBOB: id=mine, " + k + "\nalice: al\n", "alice: al, BOB, id=mine, " + k + "\nbob: robert, id=x\n"},
+		{"alice: al, bob\nbob: " + k + "\n", "alice: al, bob, bob, id=mine, " + k + "\n"},
 	} {
 		l := Parse([]byte(c.file))
-		_, err := l.Alias(c.person, c.alias)
-		if c.want == "" {
-			// Another person goes by the name, or it is p's already.
-			if got := string(l.Bytes()); got != string(Parse([]byte(c.file)).Bytes()) {
-				t.Errorf("%q: changed to %q (%v)", c.file, got, err)
-			}
-			continue
-		}
-		if err != nil {
+		if _, err := l.Claim(Me{ID: "mine", Git: "bob", Key: k}, "al", Join); err != nil {
 			t.Errorf("%q: %v", c.file, err)
-			continue
 		}
 		if got := string(l.Bytes()); got != header+c.want {
 			t.Errorf("%q became %q", c.file, got)
-		}
-		if l.Canonical(c.alias) != l.Canonical(c.person) {
-			t.Errorf("%q: %s still means %s", c.file, c.alias, l.Canonical(c.alias))
 		}
 	}
 }

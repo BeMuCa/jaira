@@ -623,6 +623,17 @@ func (b *Box) Keys(name string) ([]PersonKey, error) {
 	return out, nil
 }
 
+// Fingerprints are those of the message keys among the words of a line.
+func Fingerprints(words []string) []string {
+	out := []string{}
+	for _, w := range words {
+		if k, ok := parseKey(w); ok {
+			out = append(out, k.Fingerprint())
+		}
+	}
+	return out
+}
+
 // ErrNoSuchKey means the person has no key with that fingerprint.
 var ErrNoSuchKey = errors.New("no key with that fingerprint")
 
@@ -743,8 +754,10 @@ func (b *Box) Confirm(name, fingerprint string, own bool, before func(person str
 	if err != nil || m.key().Word == key.Word || !slices.Contains(p.Keys, m.key().Word) {
 		return done, nil // no key of its own on the list to sign with
 	}
-	_, _, err = people.Update(b.Repo, func(l *people.List) (bool, error) {
-		if now := l.Find(p.Name); now != nil && endorsed(key, now.Keys, []Key{m.key()}) {
+	l, _, err = people.Update(b.Repo, func(l *people.List) (bool, error) {
+		// The list is newer: the line may have changed hands, or lost one of the two keys.
+		now := l.Find(p.Name)
+		if now == nil || !slices.Contains(now.Keys, m.key().Word) || !slices.Contains(now.Keys, key.Word) || endorsed(key, now.Keys, []Key{m.key()}) {
 			return false, nil
 		}
 		return l.AddKey(p.Name, m.endorse(key))
@@ -752,15 +765,17 @@ func (b *Box) Confirm(name, fingerprint string, own bool, before func(person str
 	if err != nil {
 		return done, fmt.Errorf("%w: %w", ErrNotSigned, err)
 	}
-	done.Signed = true
+	now := l.Find(p.Name)
+	done.Signed = now != nil && endorsed(key, now.Keys, []Key{m.key()})
 	return done, nil
 }
 
 // Disown is the user's word that the key with this fingerprint is of no computer of
 // theirs: it stops counting as one here, whatever signed it, and goes off their lines
-// of the people list with the signatures of it. This computer's signature goes off every
-// line. With ErrNotSigned the list was not reached, and the rest is done. off says
-// whether the list changed, left are the people on whose lines the key still stands.
+// of the people list with the signatures of it, where this computer holds the line. Its
+// own signature goes off every line. With ErrNotSigned the list was not reached, and the
+// rest is done. off says whether the list changed, left are the people on whose lines the
+// key still stands.
 func (b *Box) Disown(fingerprint string) (off bool, left []string, err error) {
 	l, err := people.Load(b.Repo)
 	if err != nil {
@@ -777,13 +792,12 @@ func (b *Box) Disown(fingerprint string) (off bool, left []string, err error) {
 		return false, nil, err
 	}
 	var key Key
-	lines := map[string]bool{}
+	held := &known{held: sync.OnceValue(b.held)}
 	if err := b.withKnown(func(k *known) error {
 		words := slices.Concat(k.mine, k.refused)
 		for i := range l.People {
 			if p := &l.People[i]; b.owned(l, k, p) {
 				words = append(words, p.Keys...)
-				lines[lower(p.Name)] = true
 			}
 		}
 		if key = keyWith(&people.Person{Keys: words}, fingerprint); key.Word == "" {
@@ -796,12 +810,12 @@ func (b *Box) Disown(fingerprint string) (off bool, left []string, err error) {
 	}
 	// goes says whether the word w has to go off the line p: on the user's own lines the
 	// key and every signature of it, and this computer's signature wherever it stands.
-	goes := func(p *people.Person, w string) bool {
+	goes := func(p *people.Person, mine bool, w string) bool {
 		var by []Key
 		if m != nil {
 			by = append(by, m.key())
 		}
-		if lines[lower(p.Name)] {
+		if mine {
 			if w == key.Word {
 				return true
 			}
@@ -816,7 +830,8 @@ func (b *Box) Disown(fingerprint string) (off bool, left []string, err error) {
 	clean := func(l *people.List) (did bool) {
 		for i := range l.People {
 			p := &l.People[i]
-			stay := slices.DeleteFunc(slices.Clone(p.Keys), func(w string) bool { return goes(p, w) })
+			mine := b.owned(l, held, p) && b.holds(p) // on this list, which may be newer
+			stay := slices.DeleteFunc(slices.Clone(p.Keys), func(w string) bool { return goes(p, mine, w) })
 			did = did || len(stay) != len(p.Keys)
 			p.Keys = stay
 		}

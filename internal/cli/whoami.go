@@ -54,6 +54,10 @@ says that person is you, for a second computer, and --here <name> gives you
 another name on this board only. --here also keeps the name you have here after
 you changed the one of the computer.
 
+The message key of this computer goes to that line with you. Keys of other
+computers stay where they are, and the answer names them: only a command on the
+computer a key belongs to takes it to another line.
+
 The user id proves nothing: whoever may push to the repository can write any id
 into the list. jaira allows nothing because of one.
 

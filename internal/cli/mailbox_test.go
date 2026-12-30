@@ -399,24 +399,131 @@ func TestAGitNameAloneIsNotThePerson(t *testing.T) {
 	})
 }
 
-// jaira 0.8 put the key of every computer on the line git's name led to, without an id.
-// Both computers of such a person keep the mailbox, and nothing is asked of them.
-func TestTwoComputersOfAnOlderJairaKeepTheMailbox(t *testing.T) {
-	ada, grace := sharedBoard(t)
+// oldSharedLine is a board after jaira 0.8, which put the key of every computer on the
+// line git's name led to, without an id: two computers with the git name dev, and grace.
+func oldSharedLine(t *testing.T) (ada, laptop, grace string) {
+	t.Helper()
+	ada, grace = sharedBoard(t)
 	typed(t, on(t, grace), "", "mailbox", "on")
 	gitRun(t, on(t, ada), "config", "user.name", "dev")
 	typed(t, ada, "", "mailbox", "on")
-	laptop := ada + "-laptop"
+	laptop = ada + "-laptop"
 	gitRun(t, filepath.Dir(ada), "clone", "--quiet", strings.TrimSpace(gitOut(t, ada, "remote", "get-url", "origin")), laptop)
 	gitRun(t, laptop, "config", "user.name", "dev")
 	typed(t, on(t, laptop), "", "init")
 	t.Setenv("JAIRA_USER", "dev") // is taken at its word, as 0.8 took git's name
 	typed(t, laptop, "", "inbox")
 	t.Setenv("JAIRA_USER", "")
-	before := peopleOn(t, laptop)
-	if line := strings.Split(before, "\ndev: ")[1]; strings.Count(strings.SplitN(line, "\n", 2)[0], "jaira-key-v1.") != 2 || strings.Contains(strings.SplitN(line, "\n", 2)[0], "id=") {
-		t.Fatalf("not the line of 0.8:\n%s", before)
+	if line := lineOf(t, laptop, "dev"); strings.Count(line, "jaira-key-v1.") != 2 || strings.Contains(line, "id=") {
+		t.Fatalf("not the line of 0.8:\n%s", line)
 	}
+	return ada, laptop, grace
+}
+
+// lineOf is the line of the people list that is called name, "" for none.
+func lineOf(t *testing.T, dir, name string) string {
+	t.Helper()
+	for _, line := range strings.Split(peopleOn(t, dir), "\n") {
+		if strings.HasPrefix(line, name+":") {
+			return line
+		}
+	}
+	return ""
+}
+
+// ownPrint is the fingerprint of the key of the computer at dir.
+func ownPrint(t *testing.T, dir, name string) string {
+	t.Helper()
+	for _, k := range jsonCLI(t, on(t, dir), "people", "trust", name)["keys"].([]any) {
+		if k := k.(map[string]any); k["this_computer"] == true {
+			return k["fingerprint"].(string)
+		}
+	}
+	t.Fatalf("no key of this computer on the line %s", name)
+	return ""
+}
+
+// Two people whose keys stand on one line since 0.8: each says who they are, on a line
+// there already or a new one, and takes the own key along only. The other key is named.
+func TestTwoPeopleLeaveASharedLineWithTheirOwnKey(t *testing.T) {
+	for _, joins := range []bool{true, false} {
+		ada, bob, grace := oldSharedLine(t)
+		his, hers := ownPrint(t, bob, "dev"), ownPrint(t, ada, "dev")
+		if out, err := runAndSend(t, on(t, grace), "msg", "dev", "to whoever that is"); err != nil {
+			t.Fatalf("%v\n%s", err, out)
+		}
+		typed(t, on(t, bob), "", "fetch")
+		if joins {
+			typed(t, on(t, grace), "", "people", "alias", "Bob", "bob@example.test")
+			if _, err := runAndSend(t, on(t, bob), "whoami", "--set", "Bob"); exitCode(err) != ExitValidation {
+				t.Fatalf("a name on the list: %v", err)
+			}
+		} else {
+			// She is first, so the shared line is hers when he says who he is.
+			if out := typed(t, on(t, ada), "", "whoami", "--set", "Ada L"); !strings.Contains(out, "on your line") || !strings.Contains(out, his) {
+				t.Errorf("his key on her line is not named:\n%s", out)
+			}
+		}
+		args := []string{"whoami", "--set", "Bob"}
+		if joins {
+			args = []string{"whoami", "--join"}
+		}
+		out := typed(t, on(t, bob), "", args...)
+		if !strings.Contains(out, "stay on the line") || !strings.Contains(out, hers) || strings.Contains(out, his) {
+			t.Errorf("joins %v: her key is not named as left:\n%s", joins, out)
+		}
+		if out := typed(t, bob, "", "messages"); !strings.Contains(out, "to whoever that is") {
+			t.Errorf("joins %v: the message to the shared line is lost for him:\n%s", joins, out)
+		}
+		typed(t, on(t, ada), "", "fetch")
+		if p, q := ownPrint(t, bob, "Bob"), ownPrint(t, ada, "dev"); p != his || q != hers {
+			t.Errorf("joins %v: keys %s and %s, want %s and %s", joins, p, q, his, hers)
+		}
+		for _, name := range []string{"Bob", "dev", "Ada L"} {
+			if n := strings.Count(lineOf(t, ada, name), "jaira-key-v1."); n > 1 {
+				t.Errorf("joins %v: %d keys on the line %s:\n%s", joins, n, name, peopleOn(t, ada))
+			}
+		}
+		for _, dir := range []string{ada, bob} {
+			wantMailbox(t, dir, "on")
+		}
+	}
+}
+
+// Who only shares a git name with a line takes no key off it, and is told what to do.
+func TestDistrustLeavesTheLineOfSomebodyElse(t *testing.T) {
+	anna, _ := sharedBoard(t)
+	gitRun(t, on(t, anna), "config", "user.name", "dev")
+	typed(t, anna, "", "mailbox", "on")
+	fp := ownPrint(t, anna, "dev")
+	bob := anna + "-bob"
+	gitRun(t, filepath.Dir(anna), "clone", "--quiet", strings.TrimSpace(gitOut(t, anna, "remote", "get-url", "origin")), bob)
+	gitRun(t, bob, "config", "user.name", "dev")
+	typed(t, on(t, bob), "", "init")
+	before := peopleOn(t, bob)
+	out := typed(t, bob, "", "people", "distrust", fp)
+	if !strings.Contains(out, "whoami --set") || !strings.Contains(out, "whoami --join") {
+		t.Errorf("not said what to do:\n%s", out)
+	}
+	if after := peopleOn(t, bob); after != before {
+		t.Errorf("the list was\n%s\nand is\n%s", before, after)
+	}
+	wantMailbox(t, anna, "on")
+	// Once the person said that the line is theirs, the key goes.
+	if _, err := runAndSend(t, on(t, bob), "whoami", "--set", "dev"); exitCode(err) != ExitValidation {
+		t.Fatalf("whoami --set: %v", err)
+	}
+	typed(t, bob, "", "whoami", "--join")
+	if out := typed(t, bob, "", "people", "distrust", fp); strings.Contains(out, "still stands") {
+		t.Errorf("their own line keeps the key:\n%s", out)
+	}
+}
+
+// Both computers of a person whose line is from jaira 0.8 keep the mailbox, and nothing is
+// asked of them.
+func TestTwoComputersOfAnOlderJairaKeepTheMailbox(t *testing.T) {
+	ada, laptop, _ := oldSharedLine(t)
+	before := peopleOn(t, laptop)
 	for _, dir := range []string{ada, laptop} {
 		wantMailbox(t, on(t, dir), "on")
 		typed(t, dir, "", "inbox")

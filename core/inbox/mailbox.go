@@ -57,15 +57,23 @@ var ErrOtherLine = errors.New("the people list of this board has your name on an
 
 // line is the user's line of l, or nil, also where theirs is it only as ErrOtherLine says.
 func (b *Box) line(l *people.List) *people.Person {
-	p := l.Find(b.meOn(l))
-	if p == nil || b.ID == nil || l.ByID(b.ID()) == p || !p.HasID() && len(p.Keys) == 0 {
-		return p
-	}
-	// A key this computer put there before is on the list already.
-	if m, err := loadMachine(b.Home); err == nil && slices.Contains(p.Keys, m.key().Word) {
+	if p := l.Find(b.meOn(l)); p != nil && b.holds(p) {
 		return p
 	}
 	return nil
+}
+
+// holds says whether p, a line under a name of the user's, is one this computer may change
+// the keys and the mailbox of: it stands there itself, or nobody does yet.
+func (b *Box) holds(p *people.Person) bool {
+	if b.ID == nil || !p.HasID() && len(p.Keys) == 0 {
+		return true
+	}
+	me := people.Me{ID: b.ID()}
+	if m, err := loadMachine(b.Home); err == nil {
+		me.Key = m.key().Word
+	}
+	return p.Has(me)
 }
 
 // otherLine is ErrOtherLine where it holds on l.
