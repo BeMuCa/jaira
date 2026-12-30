@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/BeMuCa/jaira/core/inbox"
+	"github.com/BeMuCa/jaira/core/milestone"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -114,7 +115,13 @@ func TestTypingAnAtSuggests(t *testing.T) {
 	t.Setenv("JAIRA_USER", "ada")
 	m := newInboxModel(t, 120, 35)
 	withPeople(t, "Berk Can: bemuca\nBerk Cansu: cansu\ngrace: grace@example.test\nada: ada@example.test\n")
-	if _, err := m.createMilestone("q4-release", "", nil); err != nil {
+	// The ID is fixed like the ticket handles: a rolled one can start with
+	// what is typed below.
+	if _, err := milestone.Create(m.store.Root, m.store, m.refSync, func([]*milestone.Milestone) (*milestone.Milestone, error) {
+		ms := milestone.New("q4-release", 0, time.Now())
+		ms.ID = "7MXQZZ"
+		return ms, nil
+	}); err != nil {
 		t.Fatal(err)
 	}
 	if err := m.reload(); err != nil {
