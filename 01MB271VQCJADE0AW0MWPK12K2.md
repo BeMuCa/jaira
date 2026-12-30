@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:25Z
-updated-at: 2026-12-30T10:47:09Z
+updated-at: 2026-12-30T10:47:12Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -29,7 +29,8 @@ claimed-at: 2026-12-30T10:24:07Z
 
 - [x] Eine Taste im Ticket und auf der Karte oeffnet ein Fenster: Person aus der Personenliste waehlen, Nachricht (optional), uebergeben oder abbrechen; Test
   proof: internal/tui/hand_test.go TestHandingATicketOverOnTheBoard, TestHandingOverCanBeCancelled
-- [ ] Der Empfaenger sieht die Nachricht unter HANDED TO YOU und am Ticket; Test
+- [x] Der Empfaenger sieht die Nachricht unter HANDED TO YOU und am Ticket; Test
+  proof: internal/tui/hand_test.go TestHandingATicketOverOnTheBoard; internal/cli/handover_test.go TestHandoverWithoutABranch (inbox and show)
 - [ ] Eine Uebergabe ohne Branch geht auch auf der Kommandozeile mit Nachricht; Test
 - [ ] Agenten kennen den Befehl: die Rolle jaira sagt, wann man uebergibt und dass eine Nachricht dazugehoert
 - [ ] Release-Notiz in core/release/notes/<HANDLE>.md; Hilfe (?) stimmt
