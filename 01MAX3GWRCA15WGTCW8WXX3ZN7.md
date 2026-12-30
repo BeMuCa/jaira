@@ -5,7 +5,7 @@ status: backlog
 ready: true
 creator: Berk
 assignee: Berk
-goal: "Dasselbe wie Ticket 8 ohne Herdr, als Gegenstück zu `claude --bg`."
+goal: "Ein Agent mit einem anderen KI-Tool als Claude Code (z. B. Codex oder OpenCode) kann ein Ticket im Hintergrund bearbeiten und Code schreiben, ohne dass das Terminal-Programm Herdr installiert ist, auch unter Windows."
 context: |-
   Ohne Herdr gibt es heute nur Claude Code im Hintergrund.
   - Berk am 28.12.2026: Ueberall, wo man ein Modell waehlt, soll man auch den Anbieter waehlen koennen, auch pro parallelem Agenten und durch die Agenten-Session.
@@ -21,7 +21,7 @@ related: []
 follows: 01M8P4BKHPQAX67KMHAV6VXHQ2
 commits: []
 created-at: 2026-12-28T01:16:31Z
-updated-at: 2026-12-30T00:54:30Z
+updated-at: 2026-12-30T00:54:32Z
 updated-by: Berk
 ---
 
