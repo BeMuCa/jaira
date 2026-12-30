@@ -934,7 +934,7 @@ func (remoteHost) Answer(ctx context.Context, id, question, text string) error {
 		if inMainCheckout(rec) {
 			return fmt.Errorf("the answer is on the ticket, but no worker was started to read it: %s", leftAlone(rec))
 		}
-		also, err := stillCarried(s, t, rec.Also)
+		also, err := stillCarried(s, rec.Also)
 		if err != nil {
 			return fmt.Errorf("the answer is on the ticket, but no worker was started to read it: %w", err)
 		}

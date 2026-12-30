@@ -223,21 +223,23 @@ func shipMates(s *ticket.Store, t *ticket.Ticket) ([]*ticket.Ticket, error) {
 }
 
 // stillCarried is which of the further tickets of a worker, as its record names
-// them, the worker that takes over for t carries too: those still open in the
-// same shipment. One that is done, rejected, filed away or was taken out of the
-// shipment is left alone.
-func stillCarried(s *ticket.Store, t *ticket.Ticket, also string) ([]string, error) {
+// them, the worker that takes over carries too: those not done, rejected or
+// filed away. Shipments do not come into it: taking a ticket out of one says
+// what goes out together, not who works on it.
+func stillCarried(s *ticket.Store, also string) ([]string, error) {
 	if also == "" {
 		return nil, nil
 	}
-	mates, err := shipMates(s, t)
+	ix, _, err := boardIndex(s)
 	if err != nil {
 		return nil, err
 	}
 	var out []string
 	for _, more := range strings.Split(also, ",") {
 		h := ticket.Handle(strings.ToUpper(more))
-		if slices.ContainsFunc(mates, func(m *ticket.Ticket) bool { return ticket.Handle(m.ID) == h }) {
+		if slices.ContainsFunc(ix.All(), func(t *ticket.Ticket) bool {
+			return ticket.Handle(t.ID) == h && t.Rejected.Kind == "" && !ix.Satisfied(t.ID)
+		}) {
 			out = append(out, h)
 		}
 	}

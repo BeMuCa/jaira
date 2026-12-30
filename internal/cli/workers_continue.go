@@ -828,7 +828,7 @@ func mayContinue(ctx context.Context, id string, tip *string, parent string, say
 		return p, err
 	}
 	if last != nil {
-		if p.o.also, err = stillCarried(s, p.t, last.Also); err != nil {
+		if p.o.also, err = stillCarried(s, last.Also); err != nil {
 			return p, err
 		}
 	}

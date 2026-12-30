@@ -14,7 +14,7 @@ related: []
 follows: 01MAYY5W8QY2FQPEAEN9M9JEDZ
 commits: []
 created-at: 2026-12-30T07:10:26Z
-updated-at: 2026-12-30T10:05:52Z
+updated-at: 2026-12-30T10:38:04Z
 updated-by: Sascha
 claimed-by: NVV6MG-2629813
 claimed-at: 2026-12-30T07:38:29Z
@@ -23,13 +23,14 @@ outcome-what: "'jaira worker start A B' and spawn.sh --also start one worker in 
 outcome-why: "Related small tickets each cost a worker, a worktree, a hunt and a review of their own."
 outcome-resolves: "DoD 1-4 ticked: each ticket keeps its own checklist and lanes; hunt notes count for every member; one reviewer moves each ticket and passes each gate. Checked concurrency (already-running check over all tickets), error paths (two shipments refused), unusual input, permissions (no new ones)."
 review-summary: "none"
-round: 5
+round: 6
 back-from: testing
 back-by: lane
-back-count: 1
-review-gaps: "second pass: nothing duplicated or dead in the correction; ship group command and Record.Covers removed with it. Left: startWorker keeps its own claim loop, spawn.sh delegates to it for several tickets."
-test-verdict: "fail: bug hunt found 3 blockers in the restart of a multi-ticket worker"
-hunt-verdict: "fail: bughunt done at 6545af835, 6 change findings, 3 blockers"
+back-count: 2
+review-gaps: "third pass: one helper (stillCarried, on shipMates) for both restart paths, timesNoted for the retry rule; nothing else to remove"
+test-verdict: "fail: a restarted worker drops its other tickets once the asked one left the shipment (bughunt 5048ddbac)"
+hunt-verdict: "fail: bughunt done at 5048ddbac, 1 change finding, 1 blocker"
+question: ""
 ---
 
 # Ein Worker fuehrt mehrere Tickets in einer Arbeitskopie
@@ -73,3 +74,9 @@ hunt-verdict: "fail: bughunt done at 6545af835, 6 change findings, 3 blockers"
 - **2026-12-30 09:45 · Sascha** — worked: optimize on sonnet-5-6 medium (by jaira move)
 - **2026-12-30 10:05 · Sascha** — testing: bug hunt 6545af835, 6 change findings (see bughunt notes on M9JEDZ). Fix: one function says which tickets a restarted worker still carries (same shipment, not done, not rejected, loadable), used by every restart path; --also works with --parent ticket; a rejected carried ticket counts as finished in reap/close-tab/spawn; spawn.sh keeps exit 3 for 'no room' only; a note is skipped on a member only when the member is ahead of the asked ticket.
 - **2026-12-30 10:05 · Sascha** — worked: testing on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 10:22 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 10:22 · Sascha** — worked: critique on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 10:22 · Sascha** — worked: optimize on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 10:36 · Sascha** — testing would now send this back a third time. One blocker left: internal/cli/ship.go stillCarried filters a restarted worker's tickets by the asked ticket's shipment, so after 'ship rm' of that ticket the others lose their worker. I would drop the shipment filter (restart carries every not-done, not-rejected ticket and never regroups). (1) do that round (recommended) (2) keep it as a known limit. Note: resetting back-count was blocked by the harness here; I did not reset it.
+- **2026-12-30 10:37 · Sascha** — decision (teamlead 2026-12-30): one more round: drop the shipment filter in ship.go stillCarried - a restart carries every not-done, not-rejected ticket of the worker and never regroups; test for 'ship rm' of the asked ticket.
+- **2026-12-30 10:38 · Sascha** — worked: testing on sonnet-5-6 medium (by jaira move)

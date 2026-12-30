@@ -308,10 +308,11 @@ func startWorker(ctx context.Context, t *ticket.Ticket, o startOpts, stderr io.W
 		}
 	}
 	// The tickets of one worker go out together. A start that fails after
-	// this takes them out again.
+	// this takes them out again. A restart, in the folder of the worker it
+	// takes over from, leaves shipments as a person set them since.
 	undo := func() {}
 	group := func() error {
-		if len(o.also) == 0 {
+		if len(o.also) == 0 || o.folder != "" {
 			return nil
 		}
 		u, err := groupForStart(t.ID, o.also)
