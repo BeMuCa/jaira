@@ -1,7 +1,7 @@
 ---
 id: 01MB271G1ZVNEK8SQC88MFVY5G
 title: Der Diff neben einem Ticket findet auch Commits auf einem Sammel-Branch
-status: testing
+status: in-progress
 ready: true
 creator: Berk
 goal: "Wer ein Ticket oeffnet, das auf Abnahme wartet, sieht rechts immer dessen Code-Aenderungen, oder liest dort den wahren Grund, warum es keine gibt."
@@ -33,10 +33,10 @@ outcome-why: "Gesucht wurde nur ein Branch mit dem Ticketnamen, sonst HEAD. Lage
 outcome-resolves: "R68J0X, 3ADC5S, BKHK32 und JAS3WT zeigen im echten Repo ihren Code. Geprueft: gleichzeitige Aenderung (nur lesend), Fehlerwege (git-Fehler erscheint als rote Meldung), ungewoehnliche Eingaben (HEAD ohne Commit, kaputte ID, fehlende und abgekuerzte Commits, Kopien), Rechte (nur gepruefte IDs gehen an git). Offen fuer die Person: der Punkt 'seen by a person'."
 executed-by: opus-5-6 medium
 review-summary: none
-round: 5
+round: 6
 back-from: testing
 back-by: lane
-back-count: "0"
+back-count: 1
 review-gaps: "Entfernt: eine unnoetige Listenkopie in CommitsOnAnyBranch. Gelassen: CommitsForTicket als eigene erste Suche, damit das Stempeln auf Tickets unberuehrt bleibt; BranchesNamingTicket als eigene Funktion, sie nennt alle Branches fuer eine Ablehnung und keine Commits."
 test-verdict: "pass: core/gitrepo, internal/tui, core/release, internal/wintrap und der Manifest-Test gruen (RC=0) auf 8d8891b71, vet fuer Windows und macOS sauber; whole suite: not run yet. DoD 1-6 im Baum geprueft, 7 bleibt fuer die Person. Auf dem Demo-Board im Terminal (180 breit) gesehen: Code vom fremden Branch mit Branchname, eigener Branch wie bisher, 'No code found' ohne Commit. Fehlerweg: kaputte Branch-Refs und flacher Klon stoeren die Suche nicht; jaira move nach done stempelt keine Commits fremder Branches (exit 3). Schreibt nichts, daher keine zwei Schreiber."
 hunt-verdict: "fail: Schluss-Hunt done at c8649a014, 1 neuer Blocker laut Regel (Reihenfolge der Patches), Entscheidung offen"
@@ -137,3 +137,4 @@ question: "limit, Schluss-Hunt. Neu: Hat ein Commit auf dem ausgecheckten Branch
 - **2026-12-30 01:43 · Berk** — bughunt: done at c8649a014 - closing hunt, 5 findings (5 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/gitrepo/anybranch.go core/gitrepo/anybranch_test.go core/gitrepo/derive.go core/gitrepo/derive_test.go core/release/notes/MFVY5G.md internal/tui/diffpane.go internal/tui/diffpane_test.go
 - **2026-12-30 01:44 · Berk** — needs you: Entscheidung zum Schluss-Hunt, siehe Frage am Ticket. Die Notiz vom 01:39 deckt nur (a) und (b) ab. Gebraucht wird eine neue 'decision (teamlead 2026-12-30): hunt: ...'.
 - **2026-12-30 01:44 · Berk** — decision (teamlead 2026-12-30): hunt: 1. One last correction with a test: patches in the right order (core/gitrepo/anybranch.go:113), plus the file named HEAD and the lower-case id. It is a regression of this change and would mislead whoever reviews the diff. One hunter then reads only that correction. This closes the hunt: after it, only missing code, a crash or a wrong order in an ordinary repository is fixed; every other finding is accepted as a known limit and goes into review-gaps as a note: line, and the fresh review follows without another decision. Decided by the teamlead session, not by Berk.
+- **2026-12-30 01:45 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
