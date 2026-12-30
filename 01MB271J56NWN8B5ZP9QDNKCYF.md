@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:15Z
-updated-at: 2026-12-30T05:35:59Z
+updated-at: 2026-12-30T05:36:02Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -32,7 +32,8 @@ claimed-at: 2026-12-30T05:35:19Z
 
 - [x] R oeffnet ein Fenster mit ID und Titel, einem Satz, wohin das Ticket geht und wie man es zurueckholt, einem Feld fuer die Begruendung und den Knoepfen ablehnen (y) und abbrechen (x); Test
   proof: internal/tui/reject_test.go TestTheRejectWindowSaysWhatHappens
-- [ ] y und x lassen sich in der Begruendung normal tippen und loesen dort nichts aus; esc bricht ueberall ab; Test
+- [x] y und x lassen sich in der Begruendung normal tippen und loesen dort nichts aus; esc bricht ueberall ab; Test
+  proof: internal/tui/reject_test.go TestRejectKeysBeforeAndOnTheButtons
 - [ ] Ohne Begruendung geht es auch; das Archiv sagt dann, dass keine angegeben wurde; Test
 - [ ] Nichts wird vor der zweiten Taste geschrieben; Test, auch fuer ein Ticket nur auf seinem Ref
 - [ ] Bei 60 Spalten bleibt das Fenster lesbar
