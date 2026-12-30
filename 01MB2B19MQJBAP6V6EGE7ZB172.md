@@ -1,7 +1,7 @@
 ---
 id: 01MB2B19MQJBAP6V6EGE7ZB172
 title: "Eine Settings-Seite zeigt alles, was jaira regelmaessig von selbst tut, und wie oft"
-status: review
+status: signoff
 ready: true
 creator: Berk
 assignee: Berk
@@ -21,7 +21,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:01Z
-updated-at: 2026-12-30T14:06:27Z
+updated-at: 2026-12-30T14:06:29Z
 updated-by: Berk
 claimed-by: GFSJHW-1878999
 claimed-at: 2026-12-30T13:32:57Z
@@ -60,6 +60,7 @@ review-check: |-
   5. 5s loeschen, 3m tippen, Enter - die Zeile zeigt "every 3m (default 10m)", ohne Neustart
   6. Pfeil runter auf "Journal of merges and releases", Enter - nichts oeffnet sich, und "Cannot be changed" nennt den Grund
 stop-after-fix: ""
+given-back: 0 before round 5
 ---
 
 # Eine Settings-Seite zeigt alles, was jaira regelmaessig von selbst tut, und wie oft
@@ -159,3 +160,4 @@ stop-after-fix: ""
 - **2026-12-30 14:00 · Berk** — worked: testing on opus-5-6 low (by jaira move)
 - **2026-12-30 14:06 · Berk** — review: ran at 7393457f1 with a TMPDIR of over 80 characters: internal/tui whole, core/settings, core/shipped, internal/wintrap, core/role (shipped version) green. Scratch probe of the page at 60x16, 80x16, 40x24, 80x24, 20x24, every row: as high with the unreadable entry as without. Not run: macOS and Windows themselves, the cockpit suite (unchanged since 753fc9f5f).
 - **2026-12-30 14:06 · Berk** — review: done at 7393457f1
+- **2026-12-30 14:06 · Berk** — worked: review on opus-5-6 medium (by jaira move)
