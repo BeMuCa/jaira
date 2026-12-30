@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:03:57Z
-updated-at: 2026-12-30T08:35:16Z
+updated-at: 2026-12-30T08:35:21Z
 updated-by: Berk
 claimed-by: C1QSWR-worker
 claimed-at: 2026-12-30T07:57:31Z
@@ -28,7 +28,7 @@ outcome-resolves: "core/inbox/expiry.go (Current, Keep), used by Look and by jai
 executed-by: opus-5-6 medium
 review-summary: none
 review-gaps: "ForgetRead went into Keep, one write for all marks; the expiry of derived entries went out again"
-test-verdict: "pass: see the next round"
+test-verdict: "pass: core/inbox, core/settings, core/release whole and go test ./internal/tui -run 'Settings|TheBoardDrops|Inbox|Comms|Notif|Section', ./internal/cli -run 'Inbox|WhatIsOver|Notices|Page' green at 4684f75b4; real board: the entry seen 4 days ago and the one arrived 31 days ago are gone, their neighbours stay, 0 keeps all; three commands at once leave one state; a read-only folder gives an error, exit 1 and an unchanged file. Item 8 left for the person"
 hunt-verdict: "fail: the expiry of a board state came back in another worktree or outlived it (2 blockers, the same class as before)"
 round: 3
 back-from: testing
