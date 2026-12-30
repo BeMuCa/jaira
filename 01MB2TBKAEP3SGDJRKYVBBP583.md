@@ -18,7 +18,7 @@ related: []
 follows: 01MB2MR1D8QZE3WXSP352E5HTK
 commits: []
 created-at: 2026-12-30T06:31:47Z
-updated-at: 2026-12-30T06:31:59Z
+updated-at: 2026-12-30T06:41:53Z
 updated-by: Berk
 ---
 
@@ -29,6 +29,7 @@ updated-by: Berk
 - [ ] Das Ja nennt den gezeigten Eintrag; hat er sich seitdem geaendert, wird nichts verbunden und die Seite fragt neu; Test
 - [ ] Nach dem Ja lassen sich Nachrichten auf der Seite senden; Test
 - [ ] Release-Notiz in core/release/notes/<HANDLE>.md
+- [ ] Auch 'jaira whoami --join' im Terminal und durch Agenten nennt den gezeigten Eintrag eindeutig, nicht nur den Namen; hat inzwischen jemand anders diesen Namen, wird nichts verbunden; Test
 
 ## Options
 
