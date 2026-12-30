@@ -16,7 +16,7 @@ export function whereOf(t: Pick<Ticket, 'place' | 'rejected'>): Where {
 // Which date the from-to range reads.
 export type DateField = 'created' | 'updated' | 'filed';
 
-// One value picked in a lane, tag, person or where filter: the ticket must
+// One value picked in a lane, tag, person, assignee or where filter: the ticket must
 // carry it, or, with not, must not.
 export interface Chip {
   value: string;
@@ -25,7 +25,7 @@ export interface Chip {
 
 // The filters that take chips. Each name is its key in the address; the
 // values it excludes go under not-<name>.
-const CHIPPED = ['lane', 'tag', 'person', 'where', 'key'] as const;
+const CHIPPED = ['lane', 'tag', 'person', 'assignee', 'where', 'key'] as const;
 
 // What the page filters by. Every field set narrows the list further: the
 // filters are ANDed, as 'jaira list' ANDs its flags. Within one chipped filter
@@ -37,6 +37,8 @@ export interface Filter {
   tag: Chip[];
   // Creator, assignee or whoever changed it last.
   person: Chip[];
+  // The assignee alone: who the ticket is on.
+  assignee: Chip[];
   // Board, logbook, archive or rejected. None picked shows what the board
   // shows: open tickets, and the filed ones only inside their epic.
   where: Chip[];
@@ -49,7 +51,7 @@ export interface Filter {
   to: string;
 }
 
-export const emptyFilter = (): Filter => ({ q: '', lane: [], tag: [], person: [], where: [], key: [], date: 'created', from: '', to: '' });
+export const emptyFilter = (): Filter => ({ q: '', lane: [], tag: [], person: [], assignee: [], where: [], key: [], date: 'created', from: '', to: '' });
 
 const DATES: DateField[] = ['created', 'updated', 'filed'];
 
@@ -89,7 +91,7 @@ export function toQuery(f: Filter): string {
 
 // Whether anything narrows the list.
 export const narrows = (f: Filter) =>
-  !!(f.q || f.lane.length || f.tag.length || f.person.length || f.where.length || f.key.length || f.from || f.to);
+  !!(f.q || f.lane.length || f.tag.length || f.person.length || f.assignee.length || f.where.length || f.key.length || f.from || f.to);
 
 // The filter where only open tickets are listed: a place picked for the filed
 // ones, whose control is not shown there, does not count.
@@ -153,6 +155,7 @@ export function matches(t: Ticket, f: Filter, keys: string[] = []): boolean {
   if (!passes(f.lane, [t.lane])) return false;
   if (!passes(f.tag, t.tags ?? [])) return false;
   if (!passes(f.person, [t.creator, t.assignee, t.updated_by])) return false;
+  if (!passes(f.assignee, [t.assignee])) return false;
   if (!passes(f.where, [whereOf(t)])) return false;
   if (f.from || f.to) {
     // A ticket with no such date (never filed, or filed before it was
@@ -168,11 +171,13 @@ export function choices(tickets: Ticket[]) {
   const lanes = new Set<string>();
   const tags = new Set<string>();
   const people = new Set<string>();
+  const assignees = new Set<string>();
   for (const t of tickets) {
+    if (t.assignee) assignees.add(t.assignee);
     if (t.lane) lanes.add(t.lane);
     for (const g of t.tags ?? []) tags.add(g);
     for (const p of [t.creator, t.assignee, t.updated_by]) if (p) people.add(p);
   }
   const sorted = (s: Set<string>) => [...s].sort((a, b) => a.localeCompare(b));
-  return { lanes: sorted(lanes), tags: sorted(tags), people: sorted(people) };
+  return { lanes: sorted(lanes), tags: sorted(tags), people: sorted(people), assignees: sorted(assignees) };
 }
