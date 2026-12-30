@@ -16,7 +16,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:17Z
-updated-at: 2026-12-30T05:28:47Z
+updated-at: 2026-12-30T05:28:50Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -48,4 +48,4 @@ claimed-at: 2026-12-30T05:26:44Z
 - [x] release note
 
 ## Progress
-
+- **2026-12-30 05:28 · Berk** — decision (worker 2026-12-30): esc in the filter line and the pickers (user, tag, milestone) leave the emptied lane too - they set the same filter. A plain reload never moves the cursor, or the arrows could not stay on an empty lane.
