@@ -1,7 +1,7 @@
 ---
 id: 01MAYY5W8QY2FQPEAEN9M9JEDZ
 title: "Lieferung: Tickets, die zusammen getestet, abgenommen und gemergt werden, tragen ein Feld"
-status: in-progress
+status: done
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -18,9 +18,23 @@ blocked-by: []
 related:
   - 01MAY96P52Z13MG9ZBH18TC0RA
   - 01MAY8X26VZYCYV52FXF52P4MZ
-commits: []
+commits:
+  - c251ee4780d9b040b8dd596cf03d28757156bcc1
+  - 17d755f1d64cad52ab14ed17ec8c2d960f21f577
+  - e392dd8b44629f64267a9b5b45b5186a275a641d
+  - d2ea6b6e2ee270a60d39855c1585517342ba0401
+  - 7d1447986ad0b2db934918b4598d4bf9c63d3172
+  - 795f9c845e120fdfe7a7c8a8a33f465873d4e097
+  - 6545af8351600e8d531336f48e088d00fe6debf6
+  - 5048ddbacb746c1490991ddeffb0f95516d5ff59
+  - 0060778c3fd0d7345ba326e933a5bff6d5e3f88f
+  - 2104f4a12955830d8739df602b1b59bd42eea6fb
+  - 6d647c24f0b40919e7da09ab775003f8ac20f369
+  - 24eecd06c33649a1dca6a9468000b3a3a1acc04f
+  - 087d2b906969cc33517ed18af41579d8c1f8bd03
+  - 9a1c728b76eb99fe45f4e04045f583f35a44fea0
 created-at: 2026-12-28T18:21:36Z
-updated-at: 2026-12-30T12:09:07Z
+updated-at: 2026-12-30T12:34:16Z
 updated-by: Sascha
 worker-on: "73ae-5413-18d7-ffe3-8431 2026-12-30T07:11:12Z"
 claimed-by: NVV6MG-1937610
@@ -29,25 +43,30 @@ executed-by: sonnet-5-6 medium
 outcome-what: "Frontmatter field ships-with (one shipment per ticket), 'jaira ship create/add/rm/ls/show', shipment with 'done of total' on board, show, list --json and web; hunt over a shipment reads all members' commits and mirrors hunt notes; teamlead role says what goes together; COMMANDS.md, README, release note."
 outcome-why: "Tickets that are tested, accepted and merged together had no place on the board saying so, so each was hunted and accepted alone."
 outcome-resolves: "DoD 1-6 ticked with proofs: one scalar field means two clones lose nothing and a ticket is in one shipment by construction; 'ship rm' takes out blocked-by dependents. Checked concurrency (two clones), error paths (refusal other shipment, exit 3), unusual input (names normalised like tags, rejected tickets not counted), permissions (no new writes outside the ticket store). Whole suite: not run (tests: affected)."
-review-summary: "Full review of the common change (upstream/master..24eecd06c). Each ticket has a new field ships-with; 'jaira ship create/add/rm/ls/show' writes and shows it; board, show, list, --json and web show the shipment and how many of its tickets are done. 'ship rm' also takes out open members that are blocked-by the removed one. A bug hunt on a member reads the change of all open members; its notes are copied to them, the closing line only onto a ticket whose code it lists. The teamlead and worker roles say what goes together."
+review-summary: "A ticket can now say what it ships with: one field, ships-with, so it is in one shipment at most and two clones adding tickets lose none. 'jaira ship create/add/rm/ls/show' write and show it; board, 'show', 'list' and the web page say how many of the shipment are done. A bug hunt on one member reads the change of all open members and its notes are written on each; 'ship rm' also takes out what is blocked-by the removed ticket. Since the last review 'ship rm' re-checks each ticket under its lock. Delta from 24eecd06c was 9 lines; because it adds a check under the lock, the whole non-test Go, script and role diff was read again (the web bundle only searched for its new texts)."
 round: 8
 back-from: review
 back-by: lane
 back-count: 1
 review-gaps: |-
-  note: edge: fix-now: internal/cli/ship.go (newShipRmCmd) calls writeShip with no check under the lock: a ticket another session moved to a different shipment in between is cleared all the same; fix: pass a check that t.ShipsWith is still the named shipment
+  note: edge: internal/cli/ship.go writeShip: if another session moves a later ticket between the first check and its lock, 'ship rm' or 'ship add' refuses naming only that one, while the earlier ones are already written and not reported
+  note: edge: no test covers the new re-check under the lock in 'ship rm'
   note: limit: "at most 5" and "nothing risky with something harmless" are teamlead role text only; jaira does not enforce them
   note: limit: findings and hunt decisions are copied to every open member whatever files they concern; only the closing line is matched against the member's code
-test-verdict: "pass: covering tests green (internal/cli ship/hunt/note run incl. new linked-worktree test, core/role shipped, wintrap, vet). Whole suite: not run yet."
-hunt-verdict: "pass: bughunt done at 6d647c24f (closing), its one blocker fixed after it by the teamlead's decision of 11:46, no further hunt; 3 edges of the group worker are known limits."
+test-verdict: "pass: changed code only - internal/cli ship/worker/hunt tests, core/role worker and shipped, wintrap, vet green after the two fix-now changes. Whole suite: not run yet."
+hunt-verdict: "pass: stop-after-fix, no hunt in round after the review (teamlead: no further hunt)"
 question: ""
-review-verdict: "accept: DoD 1-6 are met and no blocker found; affected tests green at 24eecd06c. The whole suite has not been run by this review and is still due before acceptance"
-review-round: 7
+review-verdict: "accept: DoD 1-6 are met and no blocker found; affected tests green at 087d2b906. The whole suite has not been run and is still due before acceptance"
+review-round: 8
 review-verdict-gaps: |-
-  note: edge: fix-now: internal/cli/ship.go (newShipRmCmd) calls writeShip with no check under the lock: a ticket another session moved to a different shipment in between is cleared all the same; fix: pass a check that t.ShipsWith is still the named shipment
+  note: edge: internal/cli/ship.go writeShip: if another session moves a later ticket between the first check and its lock, 'ship rm' or 'ship add' refuses naming only that one, while the earlier ones are already written and not reported
+  note: edge: no test covers the new re-check under the lock in 'ship rm'
   note: limit: "at most 5" and "nothing risky with something harmless" are teamlead role text only; jaira does not enforce them
   note: limit: findings and hunt decisions are copied to every open member whatever files they concern; only the closing line is matched against the member's code
 review-check: "1. cd ~/projects/.worktrees/jaira-m9jedz && go build -o /tmp/jaira-ship ./cmd/jaira && d=$(mktemp -d) && cd \"$d\" && git init -q && git -c user.name=t -c user.email=t@t commit -q --allow-empty -m start && /tmp/jaira-ship init && /tmp/jaira-ship create one --goal g --context c --dod d && /tmp/jaira-ship create two --goal g --context c --dod d  (two tickets are created; note their six-character names)  2. /tmp/jaira-ship ship create batch <first> <second>  (it prints \"batch (0 of 2 done)\" and both tickets)  3. /tmp/jaira-ship list  (both rows carry [ships batch 0/2])  4. /tmp/jaira-ship  (the board opens; both cards show \"⇒ batch 0/2\"; q leaves)  5. /tmp/jaira-ship web  (open a ticket: \"Ships with batch: 0 of 2 done\"; Ctrl-C stops)  6. /tmp/jaira-ship ship rm batch <first> && /tmp/jaira-ship ship ls  (it prints \"batch (0 of 1 done)\")"
+stop-after-fix: "true"
+given-back: 0 before round 8
+accepted-while-away: "2026-12-30T12:32:27Z"
 ---
 
 # Lieferung: Tickets, die zusammen getestet, abgenommen und gemergt werden, tragen ein Feld
@@ -172,3 +191,14 @@ review-check: "1. cd ~/projects/.worktrees/jaira-m9jedz && go build -o /tmp/jair
 - **2026-12-30 12:08 · Sascha** — review: done at 24eecd06c
 - **2026-12-30 12:09 · Sascha** — review: fix-now: internal/cli/ship.go 'ship rm' - check under the lock that the ticket is still in the named shipment (writeShip check argument instead of nil). Same branch carries the DQTME4 fix-now notes.
 - **2026-12-30 12:09 · Sascha** — worked: review on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 12:12 · Sascha** — fix-now from the review: fixed the two outside restarting (ship rm re-checked under the lock; findWorkers ignores case). Left as known limits per the teamlead's decisions of 11:35/11:46: the start command in the group refusal (and its release-note line), and the silent single restart after work on another computer. stop-after-fix set.
+- **2026-12-30 12:12 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 12:12 · Sascha** — worked: critique on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 12:12 · Sascha** — worked: optimize on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 12:12 · Sascha** — worked: testing on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 12:13 · Sascha** — waiting: delta review of both tickets (background agent) since 12:13
+- **2026-12-30 12:30 · Sascha** — review: done at 087d2b906
+- **2026-12-30 12:30 · Sascha** — worked: review on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 12:31 · Sascha** — report: shipment field ships-with, 'jaira ship', shown on board/show/list/web, one hunt and mirrored notes over a shipment | signoff, context 336k of 1000k, cache warm while it works and 60 min after | signoff: a person or the teamlead accepts; whole suite: not run yet (due before acceptance); known limits: restart and cleanup of a multi-ticket worker, 'at most 5' is role text only; a partly written ship add/rm on a concurrent move; the last two fixes have no own test
+- **2026-12-30 12:32 · Sascha** — Teamlead: the whole suite runs in the CI of batch PR 3.
+- **2026-12-30 12:32 · Sascha** — accepted by the teamlead, the person was away
