@@ -16,7 +16,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:07Z
-updated-at: 2026-12-30T07:02:42Z
+updated-at: 2026-12-30T07:02:46Z
 updated-by: Berk
 claimed-by: 0SXRSV-worker
 claimed-at: 2026-12-30T06:57:10Z
@@ -35,13 +35,12 @@ round: 4
 back-from: review
 back-by: lane
 back-count: 1
-review-verdict: "accept: DoD 1-4 are met by code and tests, no blocker; three small edges marked fix-now go back once. DoD 5 is the person's and open"
-review-round: 3
+review-verdict: "accept: DoD 1-4 are met by code and tests, and steps 2-6 of the check were walked in a real terminal; no blocker, two small edges left. DoD 5 is the person's and open"
+review-round: 4
 review-verdict-gaps: |-
-  note: edge: fix-now: internal/tui/inbox.go:518 - draftTo cuts to 2000 bytes before Clean drops what is invisible, so a paste that begins with an escape sequence and 2100 blanks counts as no draft: no mark, one enter opens the conversation, somebody listed only for the draft leaves the list (reproduced). Fix: when the cut start cleans to nothing and the text is longer, clean the whole text; add that case to a test
-  note: edge: fix-now: internal/tui/inbox.go:1244 - the draft mark is added even where the column has no room: with 12 unread messages and a draft, at 34 to 38 columns, the lines run 2 to 5 columns past the box and selecting the person leaves all 12 unread, without a draft they are read (reproduced). Fix: leave the word draft out where name, count and mark do not fit the two fifths; add a test at 36 columns
-  note: edge: fix-now: internal/tui/inbox.go:632 - after a failed send chatSent puts the text back as a draft but does not reload the list, so somebody listed only for the draft is missing until the next key that moves, while the line says the text waits in the chat with them (reproduced: list [bob], after a reload [bob zed]). Fix: reload the people there too, keeping the selected message; add a test
-  note: limit: a draft lives only while the board is open, as before; the third enter in a row sends it, as the release note says
+  note: edge: internal/tui/inbox.go:518 - draftTo cleans the text in pieces of 2000 bytes, so what lies across a cut is read wrongly: 666 zero-width spaces and one Japanese letter count as no draft, an invisible escape sequence across the cut counts as one (reproduced); 300000 zero-width spaces draw in 0.8 s. Only pasted invisible text gets there and the text itself is kept. Fix: clean the whole text once when the draft is set and keep the result; add the two cases to TestADraftIsMarkedWhereverItCameFrom
+  note: edge: internal/tui/inbox.go:651 - a send that fails while a ticket opened from the chat is on the screen does not reload the people list, so back in the chat somebody listed only for that text is missing until the next reload or arrow key (reproduced); the text is kept. Fix: reload whenever the Chat tab is the one Comms returns to; add a test
+  note: limit: a draft lives only while the board is open, as before; in a very narrow window the word draft is left out of the list, the text under the conversation still shows it
 review-check: "1. cd ~/code/X_General/jaira-GZ9QM1 && PATH=$HOME/.local/go/bin:$PATH go build -o ~/jaira-demo/jaira-0sx ./cmd/jaira && sed s/jaira-tui6/jaira-0sx/ ~/jaira-demo/demo-tui6.sh > ~/jaira-demo/demo-0sx.sh && bash ~/jaira-demo/demo-0sx.sh  (a throwaway board; wait for 'enter opens the board', press enter)  2. press i, then C (capital), enter, enter, type: half a thou - it stands in the line under the conversation with bob  3. press esc twice - under the conversation stands dimmed 'draft: half a thou', and the list says 'bob  draft'  4. press arrow down, then arrow up - on grace no draft is shown, back on bob it is there again  5. press enter once - the line is open with '> half a thou_', the cursor at its end  6. press enter - nothing is sent, above the line stands 'press enter again to send this'; type: ght and press enter - 'half a thought' stands in the conversation and the word draft is gone"
 ---
 
