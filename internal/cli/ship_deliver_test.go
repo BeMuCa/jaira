@@ -194,3 +194,40 @@ func TestShipBranchPicksNoBranchByGuess(t *testing.T) {
 		t.Errorf("picked one of two: %v %s", err, out)
 	}
 }
+
+// Whatever branch is picked, work of a member that is not in the result stops
+// the run and is named.
+func TestShipBranchRefusesToLeaveWorkOut(t *testing.T) {
+	for name, hide := range map[string]func(git func(...string) string, a, b string){
+		// B's own work is only on origin; a local branch of A holds one of B's.
+		"own branch on origin": func(git func(...string) string, a, b string) {
+			git("update-ref", "refs/remotes/origin/feat/"+b, "feat/"+b)
+			git("branch", "-q", "-D", "feat/"+b)
+			git("checkout", "-q", "feat/"+a)
+			git("commit", "-q", "--allow-empty", "-m", "fix("+strings.ToUpper(b)+"): aside")
+			git("checkout", "-q", "main")
+		},
+		// A remote that is not origin is one commit ahead.
+		"newer on another remote": func(git func(...string) string, a, b string) {
+			git("checkout", "-q", "-b", "elsewhere", "feat/"+b)
+			git("commit", "-q", "--allow-empty", "-m", "fix("+strings.ToUpper(b)+"): second half")
+			git("update-ref", "refs/remotes/upstream/feat/"+b, "HEAD")
+			git("checkout", "-q", "main")
+			git("branch", "-q", "-D", "elsewhere")
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir, a, b, git := shipRig(t)
+			shipCommit(t, dir, git, a, "a.txt", "a\n")
+			shipCommit(t, dir, git, b, "b.txt", "b\n")
+			hide(git, strings.ToLower(a), strings.ToLower(b))
+			out, err := runCLI(t, dir, "ship", "branch", "s1", "--base", "main")
+			if err == nil || !strings.Contains(err.Error(), "leave out") || !strings.Contains(err.Error(), "("+b+")") {
+				t.Fatalf("%v %s", err, out)
+			}
+			if _, err := exec.Command("git", "-C", dir, "rev-parse", "--verify", "-q", "jaira-ship-s1").Output(); err == nil {
+				t.Error("a branch that lacks work was written")
+			}
+		})
+	}
+}

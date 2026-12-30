@@ -46,6 +46,9 @@ Two branches that do not merge stop it with exit 3, reason ship_conflict,
 naming both tickets: the worker of the second one merges the other side into
 its branch, commits, and the command runs again.
 
+A result that lacks any commit naming a member, on whichever local or remote
+branch it sits, is refused with exit 3, reason ship_missing, naming them.
+
 --base is what the pull request goes into, as <remote>/<branch>; without it
 the default branch here.`,
 		Args: exactArgs(1),
@@ -70,9 +73,12 @@ the default branch here.`,
 			}
 			got, err := repo.Combine(sh.Name, base, members)
 			var conflict *gitrepo.ErrConflict
+			var missing *gitrepo.ErrMissing
 			switch {
 			case errors.Is(err, gitrepo.ErrNoSuchRef):
 				return fail(ExitUsage, "no_such_ref", "ship branch: %q is no commit here — fetch the remote first", base)
+			case errors.As(err, &missing):
+				return fail(ExitValidation, "ship_missing", "%v", missing)
 			case errors.As(err, &conflict):
 				return fail(ExitValidation, "ship_conflict", "%v", conflict)
 			case err != nil:

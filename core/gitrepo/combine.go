@@ -23,6 +23,14 @@ type Combined struct {
 	Without []string `json:"without,omitempty"`
 }
 
+// ErrMissing is work of a member that the result would not carry.
+type ErrMissing struct{ Commits []string }
+
+func (e *ErrMissing) Error() string {
+	return "the branch would leave out work of its members: " + strings.Join(e.Commits, "; ") +
+		" — bring these onto the member's branch, or delete the branch that only holds an old copy"
+}
+
 // ErrConflict is two members whose branches do not merge.
 type ErrConflict struct {
 	First, Second string // handles; First is "" where the base itself is in the way
@@ -87,6 +95,9 @@ func (r *Repo) Combine(name, base string, members []string) (Combined, error) {
 		return out, errors.New("no member has a branch with anything the base does not have")
 	}
 	if len(own) == 1 && strings.HasPrefix(own[0].ref, "refs/heads/") {
+		if err := r.holdsAll(own[0].sha, base, members); err != nil {
+			return out, err
+		}
 		out.Branch = strings.TrimPrefix(own[0].ref, "refs/heads/")
 		return out, nil
 	}
@@ -124,6 +135,10 @@ func (r *Repo) Combine(name, base string, members []string) (Combined, error) {
 		head = strings.TrimSpace(commit)
 		merged = append(merged, t)
 	}
+	// Asked before the branch moves: a result that lacks work is not written.
+	if err := r.holdsAll(head, base, members); err != nil {
+		return out, err
+	}
 	if head != old {
 		// Where the branch is checked out, the worktree moves with it; a
 		// fast-forward refuses to overwrite anything uncommitted there.
@@ -137,6 +152,37 @@ func (r *Repo) Combine(name, base string, members []string) (Combined, error) {
 	}
 	out.Branch, out.Merged = branch, true
 	return out, nil
+}
+
+// holdsAll refuses a result that lacks a commit naming a member: on whichever
+// branch, local or a remote's, it sits, and however the branches were chosen.
+// What is opened from head would arrive without it. A stale rebased copy is
+// refused too, and said, rather than guessed to be one.
+func (r *Repo) holdsAll(head, base string, members []string) error {
+	var refs []string
+	for _, where := range []string{"refs/heads/", "refs/remotes/"} {
+		found, err := r.refsUnder(where)
+		if err != nil {
+			return err
+		}
+		refs = append(refs, found...)
+	}
+	args := append([]string{"log", "--no-merges", "--source", "--format=%h%x00%S%x00%s"}, refs...)
+	out, err := r.run(append(args, "--not", base, head, "--")...)
+	if err != nil {
+		return err
+	}
+	var missing []string
+	for _, line := range strings.Split(out, "\n") {
+		f := strings.SplitN(line, "\x00", 3)
+		if len(f) == 3 && slices.ContainsFunc(HandlesInSubjects(f[2]), func(h string) bool { return slices.Contains(members, h) }) {
+			missing = append(missing, fmt.Sprintf("%s %s (on %s)", f[0], f[2], strings.TrimPrefix(strings.TrimPrefix(f[1], "refs/heads/"), "refs/remotes/")))
+		}
+	}
+	if len(missing) > 0 {
+		return &ErrMissing{Commits: missing}
+	}
+	return nil
 }
 
 // combinedStart picks the branch to write and its current commit, "" for one

@@ -1,7 +1,7 @@
 ---
 id: 01MAYY63GQRVDDQJKMTV0MTVN8
 title: "Lieferung: eine Abnahme und ein Pull Request fuer alle ihre Tickets, auch im Cockpit"
-status: testing
+status: in-progress
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -18,7 +18,7 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-12-28T18:21:43Z
-updated-at: 2026-12-30T20:58:24Z
+updated-at: 2026-12-30T21:04:04Z
 updated-by: Sascha
 worker-on: "73ae-5413-18d7-ffe3-8431 2026-12-30T19:00:07Z"
 claimed-by: NVV6MG-1838849
@@ -29,12 +29,13 @@ outcome-resolves: DoD 1-6 ticked with tests; the web page has no Accept all butt
 executed-by: sonnet-5-6 medium
 review-summary: none
 review-gaps: "none"
-test-verdict: "pass: build, wintrap, shipped, gitrepo, role shipped-versions, cli Ship/PRGate tests RC=0; cockpit blocks green; missing base exit 2, unknown ship exit 5, two parallel ship branch: one refused with lock error"
-hunt-verdict: "fail: fix round found 1 blocker (second ship branch run drops a member)"
-round: 3
+test-verdict: "pass: build, wintrap, gitrepo, shipped, cli TestShip green; cockpit 975 board tests in 4 chunks + 471 others green (last change after that was one message, covered by a 518 subset); item 7 is left for the person; whole suite: not run yet"
+hunt-verdict: "fail: four readings, 2 blockers open in core/gitrepo/combine.go memberBranch/newest (bughunt notes of 21:02)"
+round: 5
 back-from: testing
 back-by: lane
-back-count: 2
+back-count: 1
+question: ""
 ---
 
 # Lieferung: eine Abnahme und ein Pull Request fuer alle ihre Tickets, auch im Cockpit
@@ -101,3 +102,12 @@ back-count: 2
 - **2026-12-30 20:58 · Sascha** — bughunt: change: blocker: core/gitrepo/combine.go:193 (memberBranch, also newest) - class: 'jaira ship branch' guesses which branch is a member's, silently, among all local AND every remote's branches, and the guess is merged into the branch that gets pushed for the pull request; a branch named after the handle wins by committerdate (two local ones: no refusal, unlike the cockpit's single-ticket path, which answers 'ambiguous'), a remote-only named one beats the local branch whose commits name the ticket, and any remote's same-named copy that is ahead replaces the local one; example 1: feat/<h> with the work and a newer local backup/<h> holding private.env -> backup/<h> merged, private.env published, feat/<h>'s work missing, exit 0; example 2: work on local 'mywork' plus a fetched third remote's contrib/try/<h> -> the stranger's commit merged instead of the work, exit 0; ran: both in a scratch repository with a binary built from HEAD (git ls-tree jaira-ship-s showed private.env resp. stranger.txt)
 - **2026-12-30 20:58 · Sascha** — hunt report: 1 finding (change, blocker), noted on 0MTVN8 | secrets only: ship_deliver.go, ship.go, combine.go, branchdiff.go read whole; cockpit hooks and role skills read as the change's diff plus the callers of the new lines | not checked: the cockpit was not run, so Accept all and the conflict message typed into a worker pane were read only; the two cockpit test files and shipped.sha256 carry nothing for this subject and were not read
 - **2026-12-30 20:58 · Sascha** — secrets hunt: done at de7bc9f07 - 1 finding (1 change, 1 of them a blocker); all 12 questions answered
+- **2026-12-30 21:01 · Sascha** — decision (worker 2026-12-30): testing sent back three times; the cause of the last findings was memberBranch guessing a branch among all refs - removed (8b90ac23c: local and origin only, ambiguity refused), no further rule added on top
+- **2026-12-30 21:01 · Sascha** — waiting: bug hunter, fourth reading (background agent) since 21:01
+- **2026-12-30 21:02 · Sascha** — bughunt: change: blocker: core/gitrepo/combine.go:194-208 (memberBranch) - class: any local branch that merely holds one commit naming the member beats the member's own branch named after it on origin, which is then never looked at (same when origin holds the newer/real work and the local holder is another member's branch or a local default branch ahead of base); example: B's work only on origin/feat/<b>, plus one commit 'fix(B): ...' on A's local feat/<a>: 'ship branch' exits 0, merged:false, branch feat/<a>, from says B=feat/<a>, B's real work is left out; ran: scratch repo, 'jaira ship branch s1 --base main --json' then git ls-tree (b.txt missing)
+- **2026-12-30 21:02 · Sascha** — bughunt: change: blocker: core/gitrepo/combine.go:279-290 (newest) and 194 (memberBranch) - class: since this correction a copy or branch on a remote not called origin is ignored silently instead of read or refused, so commits are left out with exit 0 (also a repo whose only remote has another name: remote-only members land in 'without'); example: local feat/<b> at 'first half', upstream/feat/<b> one commit ahead ('second half'): jaira-ship-s1 is written with 'first half' only, nothing said; the previous code took the newer copy of any remote; docs say 'no other remote is read', but the same-named copy being ahead is not said at run time; ran: scratch repo with remote 'upstream', 'jaira ship branch s1 --base main --json'
+- **2026-12-30 21:02 · Sascha** — hunt report: 2 findings, both change and blocker, notes on 0MTVN8 | read as a diff since de7bc9f07: core/gitrepo/combine.go, docs/COMMANDS.md, internal/cli/ship_deliver_test.go (around it: branchdiff.go, ship_deliver.go) | tests of the repo not run (testing lane's job); no real forge or push tried, probes were local bare remotes
+- **2026-12-30 21:02 · Sascha** — bughunt: done at 8b90ac23c - fix check, 2 findings (2 change, 2 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/gitrepo/branchdiff.go core/gitrepo/combine.go core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/hooks/words.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/tests/words.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/release/notes/0MTVN8.md core/role/builtin/jaira-role-pr/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/shipped/shipped.sha256 docs/COMMANDS.md internal/cli/ship.go internal/cli/ship_deliver.go internal/cli/ship_deliver_test.go
+- **2026-12-30 21:03 · Sascha** — limit: open blockers after four readings, both in which branch 'jaira ship branch' takes for a member: (a) a local branch that merely holds a commit naming the member beats the member's own branch on origin, work left out with exit 0; (b) a newer copy on a remote not called origin is ignored silently, work left out with exit 0. Same class three rounds running: the choice of branch is a heuristic. Options: 1) Recommended: take out the cause by checking the result instead of the choice - ship branch refuses, naming the commits, when any commit naming a member (on any local or remote ref, not in base) is missing from the result; about 20 lines + one more reading; a stale rebased copy would refuse too, loudly. 2) Narrow it: only branches named after a member (or the group worker's one), no commit search, everything else refused. 3) Keep as known limit: both need an unusual setup.
+- **2026-12-30 21:03 · Sascha** — report: ship branch/ship accept, cockpit count + one PR + Accept all + give-back, role text, docs built and pushed; 2 blockers open | testing, context see status | needs a teamlead decision (question field)
+- **2026-12-30 21:03 · Sascha** — decision (teamlead 2026-12-30): hunt: option 1 - ship branch checks its result and refuses, naming the commits, when any commit naming a member is missing from it (a stale rebased copy may refuse too, loudly). Both findings lose work silently, so no known limit. One more narrow hunt reading of this fix only; anything beyond lost work or a rights hole becomes a known limit.
