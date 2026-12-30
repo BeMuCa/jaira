@@ -25,7 +25,7 @@ related:
   - 01MASY0EJRATMDH2TF73CFN1YW
 commits: []
 created-at: 2026-12-28T09:51:58Z
-updated-at: 2026-12-30T14:20:54Z
+updated-at: 2026-12-30T14:25:19Z
 updated-by: Sascha
 assigned-by: Sascha
 worker-on: "73ae-5413-18d7-ffe3-8431 2026-12-30T13:08:13Z"
@@ -37,12 +37,12 @@ outcome-resolves: "DoD 1,2,3,5 by tests and release note. DoD 4 open: a haiku tr
 executed-by: sonnet-5-6 medium
 review-summary: none
 review-gaps: none
-hunt-verdict: "fail: hand-written markdown reader invents or misses includes"
+hunt-verdict: "fail: the include check still reads markdown and can invent an include"
 test-verdict: "fail: see bughunt notes"
-round: 3
+round: 4
 back-from: testing
 back-by: lane
-back-count: 2
+back-count: "0"
 ---
 
 # Der jaira-Block in AGENTS.md und CLAUDE.md kostet bei jeder Anfrage: nur einmal schreiben und kuerzen
@@ -101,3 +101,14 @@ back-count: 2
 - **2026-12-30 14:20 · Sascha** — bughunt: done at aa3609920 - fix check, 1 findings (1 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: README.md core/agentfile/agentfile.go core/board/announce.go core/board/announce_test.go core/board/arrival_test.go core/board/include_test.go core/release/notes/6X32GG.md docs/COMMANDS.md internal/cli/guide.go internal/cli/root.go internal/cli/update.go
 - **2026-12-30 14:20 · Sascha** — waiting: core/board tests in the queue after the include rewrite since 14:20
 - **2026-12-30 14:20 · Sascha** — decision (6X32GG worker 2026-12-30): no markdown reader. An include counts only on an unindented line without backticks, outside fences and comments. Every doubtful shape is a miss (two blocks stay, as before this ticket), never a removed block.
+- **2026-12-30 14:21 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 14:21 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 14:21 · Sascha** — worked: optimize on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 14:22 · Sascha** — waiting: hunt fix check and CLI tests since 14:22
+- **2026-12-30 14:23 · Sascha** — bughunt: change: blocker: core/board/announce.go:613-651 - class: includes() keeps its own fence/comment state line by line, and where that state differs from markdown an @AGENTS.md inside code counts as an import, so the CLAUDE.md block is removed and Claude Code reads none; examples: (a) a 4-space-indented ``` outside a list, or inside an open fence, opens/closes a fence because of TrimLeft at :618 ("```\n    ```\n@AGENTS.md\n```"); (b) "> ```\n> @AGENTS.md\n> ```" - blockquote fences are not seen and "> @AGENTS.md" matches; (c) "- ```sh" on the list marker line is not seen, its indented closer opens a fence, the next fenced example counts; (d) a "<!--" that markdown reads as text (in prose, in indented code, in a ``x`` span: spanRe :656 matches the two double ticks as empty spans) sets comment=true, fences are then ignored until a "-->" such as a mermaid arrow, and fence parity inverts; ran: scratch TestZZProbe printed true for a-d; AnnounceInAgentFiles on (c) gave "CLAUDE.md (second block removed, AGENTS.md carries it)" with only the fenced line left
+- **2026-12-30 14:23 · Sascha** — bughunt: pre-existing: core/board/announce.go:941,956 - class: setClaudeImport asks hasLine, which counts an @AGENTS.md line anywhere (fenced, indented code, comment) as an import already there; example: CLAUDE.md with a fenced "@AGENTS.md" example plus the block, jaira update --agent-file agents removes the block and adds no import; blame: aff2304a2 (before the ticket); ran: scratch test ChooseAgentFiles(root,"agents") gave "CLAUDE.md (block removed)", file holds only the fenced example
+- **2026-12-30 14:24 · Sascha** — hunt report: 2 findings (1 change, 1 pre-existing), notes on 6X32GG | read as diff plus surroundings: core/board/announce.go, core/board/include_test.go, internal/cli/update.go | not checked: how Claude Code itself treats an @ line inside an HTML block such as <pre> (includes() counts it)
+- **2026-12-30 14:24 · Sascha** — bughunt: done at c6884454b - fix check, 2 findings (1 change, 1 of them blockers, 1 pre-existing); concurrency, error paths, input, permissions checked; files: README.md core/agentfile/agentfile.go core/board/announce.go core/board/announce_test.go core/board/arrival_test.go core/board/include_test.go core/release/notes/6X32GG.md docs/COMMANDS.md internal/cli/guide.go internal/cli/root.go internal/cli/update.go
+- **2026-12-30 14:25 · Sascha** — waiting: core/board tests after the include correction since 14:25
+- **2026-12-30 14:25 · Sascha** — decision (worker 2026-12-30): third send-back from testing, always the include check guessing markdown. The guess goes: no fence or span state at all. An include is a line that is exactly '@AGENTS.md' or '@./AGENTS.md', after a blank line, a line ending '-->' or the file start, with no ``` or ~~~ anywhere above and no open '<!--'. Anything else is a miss: two blocks stay, as before this ticket, nothing is removed. Cost: a CLAUDE.md with a code block above its import, or an import inside a sentence, is not deduplicated.
+- **2026-12-30 14:25 · Sascha** — testing: note: pre-existing: hunt - setClaudeImport's hasLine counts an '@AGENTS.md' example in code as an import (core/board/announce.go, from aff2304a2), so --agent-file agents may add no import; same subject, for the person to decide

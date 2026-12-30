@@ -17,7 +17,7 @@ func TestTheBlockStandsOnlyInTheIncludedFile(t *testing.T) {
 	for _, tc := range []struct{ name, includer, included, line string }{
 		{"claude includes agents", "CLAUDE.md", "AGENTS.md", "@AGENTS.md"},
 		{"relative spelling", "CLAUDE.md", "AGENTS.md", "@./AGENTS.md"},
-		{"inside a sentence", "CLAUDE.md", "AGENTS.md", "Read @AGENTS.md."},
+		{"after a comment", "CLAUDE.md", "AGENTS.md", "<!-- rules -->\n@AGENTS.md"},
 		{"agents includes claude", "AGENTS.md", "CLAUDE.md", "@CLAUDE.md"},
 	} {
 		for _, start := range []string{"both", "none", "includer only"} {
@@ -226,13 +226,20 @@ func TestTheBlockIsShort(t *testing.T) {
 	}
 }
 
-// TestAnIncludeIsSeenBesideCode: what only looks like the start of code or of a
-// comment hides nothing.
-func TestAnIncludeIsSeenBesideCode(t *testing.T) {
+// TestAnIncludeThatCouldBeReadOtherwiseIsMissed: two blocks stay, rather
+// than one being taken out on a guess.
+func TestAnIncludeThatCouldBeReadOtherwiseIsMissed(t *testing.T) {
 	for _, text := range []string{
-		"```x``` is code.\n@AGENTS.md\n", "Write `<!--` first.\n@AGENTS.md\n<!-- note -->\n",
-		"## The ` key\n@AGENTS.md\nRun `make`.\n", "<!--\n```\n-->\n@AGENTS.md\n", "<!-- a --> @AGENTS.md\n",
-		"```\ncode\n```\n@AGENTS.md\n",
+		"Read @AGENTS.md.\n", "Text\n@AGENTS.md\n", "```\n    ```\n\n@AGENTS.md\n```\n",
+		"> ```\n> @AGENTS.md\n> ```\n", "- ```sh\n  ```\n\n```\n\n@AGENTS.md\n```\n",
+		"Type `` <!-- `` here.\n```\n-->\n\n@AGENTS.md\n```\n", "> quoted\n@AGENTS.md\n", "`\n@AGENTS.md\n`\n",
+	} {
+		if includes(text, "AGENTS.md") {
+			t.Errorf("%q counted as an include", text)
+		}
+	}
+	for _, text := range []string{
+		"@AGENTS.md", "# T\n\n@AGENTS.md\n\n```\ncode\n```\n", claudeImport,
 		blockOf("x\n" + jairaMarkerLocal + "\n@AGENTS.md"),
 	} {
 		if !includes(text, "AGENTS.md") {

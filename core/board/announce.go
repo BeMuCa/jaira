@@ -601,60 +601,30 @@ func includedFile(root string, planned []string) string {
 //
 // Not a markdown reader, on purpose. Taking an import that is none for one
 // removes the only block a reader gets; missing one leaves two blocks, which
-// costs words and nothing else. So an import counts only where it cannot be
-// taken for anything else: on an unindented line without a backtick, outside
-// fences and comments.
+// costs words and nothing else. So one shape counts, the one that is an import
+// however the rest reads: '@name' alone on its line, starting a paragraph,
+// with no code fence anywhere above and no comment left open.
 func includes(s, name string) bool {
 	// The block's own text is jaira's and imports nothing; its local area is
 	// somebody's and does.
 	if start, end, ok := agentfile.Bounds(s); ok {
 		s = s[:start] + "\n" + agentfile.Local(s) + "\n" + s[end+len(jairaMarkerEnd):]
 	}
-	re := regexp.MustCompile(`(^|\s)@(\./)?` + regexp.QuoteMeta(name) + `($|\s|[.,;:)](\s|$))`)
-	fence, comment := "", false
-	for _, line := range strings.Split(strings.ReplaceAll(s, "\r\n", "\n"), "\n") {
-		if !comment {
-			// At any indent: a fence in a list item is one too.
-			m := fenceRe.FindStringSubmatch(strings.TrimLeft(line, " \t"))
-			if fence != "" {
-				if m != nil && strings.HasPrefix(m[1], fence) && strings.TrimSpace(m[2]) == "" {
-					fence = ""
-				}
-				continue
-			}
-			if m != nil && (m[1][0] == '~' || !strings.Contains(m[2], "`")) {
-				fence = m[1]
-				continue
+	s = strings.ReplaceAll(s, "\r\n", "\n")
+	prev, at := "", 0
+	for _, line := range strings.Split(s, "\n") {
+		if t := strings.TrimRight(line, " \t"); t == "@"+name || t == "@./"+name {
+			above := s[:at]
+			if (prev == "" || strings.HasSuffix(prev, "-->")) &&
+				!strings.Contains(above, "```") && !strings.Contains(above, "~~~") &&
+				strings.LastIndex(above, "<!--") <= strings.LastIndex(above, "-->") {
+				return true
 			}
 		}
-		// What stands outside comments on this line; a '<!--' in a code span
-		// opens none.
-		rest, text := spanRe.ReplaceAllString(line, "`"), ""
-		for rest != "" {
-			mark := "<!--"
-			if comment {
-				mark = "-->"
-			}
-			before, after, found := strings.Cut(rest, mark)
-			if !comment {
-				text += before + " "
-			}
-			if !found {
-				break
-			}
-			rest, comment = after, !comment
-		}
-		if strings.TrimLeft(line, " \t") == line && !strings.Contains(text, "`") && re.MatchString(text) {
-			return true
-		}
+		prev, at = strings.TrimSpace(line), at+len(line)+1
 	}
 	return false
 }
-
-var (
-	fenceRe = regexp.MustCompile("^(`{3,}|~{3,})(.*)$")
-	spanRe  = regexp.MustCompile("`[^`]*`")
-)
 
 // sameFile reports whether a and b at root are one file, as a link from one to
 // the other makes them: taking the block out of one would take it out of both.
