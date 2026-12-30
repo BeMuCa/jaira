@@ -23,7 +23,7 @@ commits:
   - c8649a014177e82a4c65a33cb05550a3819f9584
   - 557617e0a9d345b58da3d31b5f905da7f106d586
 created-at: 2026-12-30T00:54:13Z
-updated-at: 2026-12-30T01:55:38Z
+updated-at: 2026-12-30T01:57:40Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -144,3 +144,4 @@ question: ""
 - **2026-12-30 01:55 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-30 01:55 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-30 01:55 · Berk** — waiting: Bug-Hunt der letzten Korrektur (frischer Agent) since 02:55
+- **2026-12-30 01:57 · Berk** — bughunt: change: core/gitrepo/anybranch.go:69 - class: commits that share one committer second and come from a source other than the "names the ticket" log lose their order, because git keeps the order they are asked in and only that one log is asked newest first; the fix covers named commits on HEAD and on a branch, not these two: (1) the recorded ones, appended as the ticket lists them, oldest first (anybranch.go:69); (2) commits that only touched the ticket file, all put behind the named ones (core/gitrepo/derive.go:78-82). example 1: four rebased commits of one second recorded on the ticket, their branch deleted (squash merge): CommitsOnAnyBranch returns 3 2 1 0, exactly reversed, and the diff pane shows the last patch first; one second apart it returns 0 1 2 3. example 2: commits 0-4 on HEAD, 2 and 3 touch the ticket file without naming it: result 2 3 0 1 4. Not a blocker: every commit is still there, only the order of the patches is wrong, and before this correction (2) came in random order. (2) in CommitsForTicket itself is older than the ticket, its use in the pane is not; ran: go test -overlay, TestProbeRecordedOneSecond and TestProbeTouchedOneSecond
