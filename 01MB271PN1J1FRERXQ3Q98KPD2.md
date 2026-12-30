@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:20Z
-updated-at: 2026-12-30T09:37:13Z
+updated-at: 2026-12-30T09:37:35Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -56,3 +56,4 @@ claimed-at: 2026-12-30T09:26:11Z
 ## Progress
 - **2026-12-30 09:27 · Berk** — decision (main 2026-12-30): the kind is a prefix of the question text ('task: ', 'info: '), not a new field, as 'reject?' already is; an older jaira shows it by itself. Board, notifications and --json show the kind on its own and the text without the prefix; one function reads and writes it; the kind is chosen with a flag. core/move/move.go may be changed for this ticket.
 - **2026-12-30 09:27 · Berk** — decision (worker 2026-12-30): a question whose own text starts with task:/info:/question: is stored as 'question: <text>', so it stays a question. A new field asked-from holds the lane the ticket asked from; after the answer (key a in the open ticket) it goes back there. A ticket that came into human with an older jaira has none: the person picks the lane in the same window.
+- **2026-12-30 09:37 · Berk** — note for the person who looks after the cockpit and the web page: --json has question_kind (question, task, info). Both show the text of a task and an information as an open question today; they should say 'to do' or 'to note' instead.
