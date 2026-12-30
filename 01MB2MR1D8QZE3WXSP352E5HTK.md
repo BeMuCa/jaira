@@ -1,7 +1,7 @@
 ---
 id: 01MB2MR1D8QZE3WXSP352E5HTK
 title: Auf der Personenliste kann niemand den Schluessel einer anderen Person mitnehmen oder entfernen
-status: in-progress
+status: critique
 ready: true
 creator: Berk
 assignee: Berk
@@ -184,3 +184,4 @@ question: ""
 - **2026-12-30 07:42 · Berk** — Class behind the findings at afaf86764: the list does not say why this computer's key stands on a line that today's git name does not find. It may be the person's old line or an agent's under JAIRA_USER with the same home, and moving the key guesses. Root proposal: move only from lines the id or today's git name finds, as before afaf86764; where the key also stands beside other computers on another line, change nothing and say so, with the way out (git's old name back, then 'jaira whoami --set'). And 'off' comes along where the left line had this computer's own id or no id at all. The error after a landed push (findings, 4) is a note.
 - **2026-12-30 07:42 · Berk** — decision (teamlead 2026-12-30): hunt: option 1, no guessing. The key moves only from lines the user id or today's git name finds. Where it also stands beside other computers on another line, nothing is changed and jaira says so with the way out. 'off' comes along when the left line had this computer's own id or no id. The changed-git-name case is told, not repaired; criterion 7 is reworded to that. back-count may be set to 0 once more, one reading. If that reading finds a new fault in moving keys, that part goes back to 7ec5d2d7a, keeping only 'report after the write', and the rest becomes notes: no further round. Decided by the teamlead session, not by Berk.
 - **2026-12-30 07:45 · Berk** — back-count set to 0 once more, citing 'decision (teamlead 2026-12-30): hunt: option 1, no guessing'.
+- **2026-12-30 07:46 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
