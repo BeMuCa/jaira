@@ -20,7 +20,7 @@ commits:
   - 8d8891b716acb010086808ad43c26a4d61507c7e
   - cf5a3b239d069069e03b1b7766b9e2896f41ea4d
 created-at: 2026-12-30T00:54:13Z
-updated-at: 2026-12-30T01:20:20Z
+updated-at: 2026-12-30T01:23:35Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -95,3 +95,4 @@ hunt-verdict: "fail: bughunt done at 8d8891b71, 2 Blocker (Kopie-Erkennung, frem
 - **2026-12-30 01:20 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-30 01:20 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-30 01:20 · Berk** — waiting: Bug-Hunt der Korrektur (frischer Agent) since 02:20
+- **2026-12-30 01:23 · Berk** — bughunt: change: blocker: core/gitrepo/anybranch.go:196 (isTicket, called from claimedByOthers:191) - class: another ticket's commit counts as this one's when this checkout does not know that other ticket: isTicket asks only refs/jaira/tickets and the files on disk, not the branch the commit sits on. Hits every board without a usable remote (no ticket refs) whose other ticket was filed on its own branch, and a clone that has not fetched the ticket refs. Example: no remote; ticket E4FER9 created and committed on feat/other together with 'feat(E4FER9): other', body 'follows Y6MXM0'; on master the diff of Y6MXM0 shows that commit as its own, on feat/other. New in cf5a3b239: before it, the scope alone excluded the commit. ran: jaira init/share/create in a repository without remote, then CommitsOnAnyBranch in a scratch test: 1 commit returned; control with the ticket file of E4FER9 on disk: 0 returned
