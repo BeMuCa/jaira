@@ -20,7 +20,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:30Z
-updated-at: 2026-12-30T02:42:09Z
+updated-at: 2026-12-30T02:48:55Z
 updated-by: Berk
 claimed-by: ZX93X2-worker
 claimed-at: 2026-12-27T23:48:38Z
@@ -137,3 +137,4 @@ question: ""
 - **2026-12-30 02:06 · Berk** — decision (teamlead 2026-12-30): hunt: 1. Take the cause out: Send puts the key on the list first, then reads sender name, inbox and warnings off that one newest list. The first message a person ever sends must not say 'sent' and arrive unproven. One more reading and the closing hunt follow. This closes the hunt: after it, only a lost or wrongly attributed message, a key or mailbox published without the person's yes, a leak or a crash is fixed; every other finding is a known limit, goes into review-gaps as a note: line, and the fresh review follows without another decision. Decided by the teamlead session, not by Berk.
 - **2026-12-30 02:08 · Berk** — teamlead 2026-12-30: back-count set to 0 so that testing can send the ticket back once more, for the correction decided above (option 1). Not a licence for three more rounds: the closing rule in that decision holds.
 - **2026-12-30 02:41 · Berk** — Correction for decision 1: Send puts the key on the list first, then takes sender name, recipient keys, off state and warnings from that one newest list (Box.reach, called before too, so no key is published for a message nobody can read). Test TestAMessageGoesByTheNewestList: all three cases fail on the old code. Names are read once per list in Chats and answering, and git's name and email once per command: the full run had found 'jaira fetch' at 29 git processes, limit 27. Known, not new: two people sharing one jaira home put one key on two lines, and a key on two lines counts for neither; before, the first message still went out and the second was refused, now the first is refused too. Two people on two computers, not joined, tried on a throwaway board: each has a mailbox and sees the other in the chat before the first message, messages arrive both ways.
+- **2026-12-30 02:48 · Berk** — hunt report: 0 findings | read whole: core/inbox/answering.go, internal/cli/refs.go; read as a diff with the code around it: core/inbox/box.go, chat.go, trust.go, mailbox_test.go, core/refsync/refsync.go, internal/cli/web_messages_test.go; ran: go test ./core/inbox (Send, mailbox, answering, chat patterns) and go test -race ./internal/cli (TestAMessage, Mailbox, Answering, Whoami, TestMsg), both exit 0 | not checked by this hunter: Windows, a real remote, two live computers, the full suite. The hunter saw the ticket's title in a diff --stat, nothing else of it
