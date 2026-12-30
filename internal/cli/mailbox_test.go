@@ -1,10 +1,16 @@
 package cli
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/BeMuCa/jaira/core/gitref"
+	coreidentity "github.com/BeMuCa/jaira/core/identity"
+	"github.com/BeMuCa/jaira/core/people"
+	"github.com/BeMuCa/jaira/core/web"
 )
 
 const mailboxAsked = "Create your mailbox now?"
@@ -399,24 +405,440 @@ func TestAGitNameAloneIsNotThePerson(t *testing.T) {
 	})
 }
 
-// jaira 0.8 put the key of every computer on the line git's name led to, without an id.
-// Both computers of such a person keep the mailbox, and nothing is asked of them.
-func TestTwoComputersOfAnOlderJairaKeepTheMailbox(t *testing.T) {
-	ada, grace := sharedBoard(t)
+// oldSharedLine is a board after jaira 0.8, which put the key of every computer on the
+// line git's name led to, without an id: two computers with the git name dev, and grace.
+func oldSharedLine(t *testing.T) (ada, laptop, grace string) {
+	t.Helper()
+	ada, grace = sharedBoard(t)
 	typed(t, on(t, grace), "", "mailbox", "on")
 	gitRun(t, on(t, ada), "config", "user.name", "dev")
 	typed(t, ada, "", "mailbox", "on")
-	laptop := ada + "-laptop"
+	laptop = ada + "-laptop"
 	gitRun(t, filepath.Dir(ada), "clone", "--quiet", strings.TrimSpace(gitOut(t, ada, "remote", "get-url", "origin")), laptop)
 	gitRun(t, laptop, "config", "user.name", "dev")
 	typed(t, on(t, laptop), "", "init")
 	t.Setenv("JAIRA_USER", "dev") // is taken at its word, as 0.8 took git's name
 	typed(t, laptop, "", "inbox")
 	t.Setenv("JAIRA_USER", "")
-	before := peopleOn(t, laptop)
-	if line := strings.Split(before, "\ndev: ")[1]; strings.Count(strings.SplitN(line, "\n", 2)[0], "jaira-key-v1.") != 2 || strings.Contains(strings.SplitN(line, "\n", 2)[0], "id=") {
-		t.Fatalf("not the line of 0.8:\n%s", before)
+	if line := lineOf(t, laptop, "dev"); strings.Count(line, "jaira-key-v1.") != 2 || strings.Contains(line, "id=") {
+		t.Fatalf("not the line of 0.8:\n%s", line)
 	}
+	return ada, laptop, grace
+}
+
+// lineOf is the line of the people list that is called name, "" for none.
+func lineOf(t *testing.T, dir, name string) string {
+	t.Helper()
+	for _, line := range strings.Split(peopleOn(t, dir), "\n") {
+		if strings.HasPrefix(line, name+":") {
+			return line
+		}
+	}
+	return ""
+}
+
+// ownPrint is the fingerprint of the key of the computer at dir.
+func ownPrint(t *testing.T, dir, name string) string {
+	t.Helper()
+	for _, k := range jsonCLI(t, on(t, dir), "people", "trust", name)["keys"].([]any) {
+		if k := k.(map[string]any); k["this_computer"] == true {
+			return k["fingerprint"].(string)
+		}
+	}
+	t.Fatalf("no key of this computer on the line %s", name)
+	return ""
+}
+
+// Two people whose keys stand on one line since 0.8: each says who they are, on a line
+// there already or a new one, and takes the own key along only. The other key is named.
+func TestTwoPeopleLeaveASharedLineWithTheirOwnKey(t *testing.T) {
+	for _, joins := range []bool{true, false} {
+		ada, bob, grace := oldSharedLine(t)
+		his, hers := ownPrint(t, bob, "dev"), ownPrint(t, ada, "dev")
+		if out, err := runAndSend(t, on(t, grace), "msg", "dev", "to whoever that is"); err != nil {
+			t.Fatalf("%v\n%s", err, out)
+		}
+		typed(t, on(t, bob), "", "fetch")
+		if joins {
+			typed(t, on(t, grace), "", "people", "alias", "Bob", "bob@example.test")
+			if _, err := runAndSend(t, on(t, bob), "whoami", "--set", "Bob"); exitCode(err) != ExitValidation {
+				t.Fatalf("a name on the list: %v", err)
+			}
+		} else {
+			// She is first, so the shared line is hers when he says who he is.
+			if out := typed(t, on(t, ada), "", "whoami", "--set", "Ada L"); !strings.Contains(out, "on your line") || !strings.Contains(out, his) {
+				t.Errorf("his key on her line is not named:\n%s", out)
+			}
+		}
+		args := []string{"whoami", "--set", "Bob"}
+		if joins {
+			args = []string{"whoami", "--join"}
+		}
+		out := typed(t, on(t, bob), "", args...)
+		if !strings.Contains(out, "stay on the line") || !strings.Contains(out, hers) || strings.Contains(out, his) {
+			t.Errorf("joins %v: her key is not named as left:\n%s", joins, out)
+		}
+		if out := typed(t, bob, "", "messages"); !strings.Contains(out, "to whoever that is") {
+			t.Errorf("joins %v: the message to the shared line is lost for him:\n%s", joins, out)
+		}
+		typed(t, on(t, ada), "", "fetch")
+		if p, q := ownPrint(t, bob, "Bob"), ownPrint(t, ada, "dev"); p != his || q != hers {
+			t.Errorf("joins %v: keys %s and %s, want %s and %s", joins, p, q, his, hers)
+		}
+		for _, name := range []string{"Bob", "dev", "Ada L"} {
+			if n := strings.Count(lineOf(t, ada, name), "jaira-key-v1."); n > 1 {
+				t.Errorf("joins %v: %d keys on the line %s:\n%s", joins, n, name, peopleOn(t, ada))
+			}
+		}
+		for _, dir := range []string{ada, bob} {
+			wantMailbox(t, dir, "on")
+		}
+	}
+}
+
+// chooseName is a name the person chose on another board of the computer at dir.
+func chooseName(t *testing.T, dir, name string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(dir+"-home", "name"), []byte(name+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// With his key on a line that is somebody else's by now nothing moves unasked: he goes on
+// under it, is asked whether that is him, and the answer moves his key.
+func TestAKeyMovesOnlyWhenThePersonSaysWhoTheyAre(t *testing.T) {
+	for _, answer := range []string{"keyboard", "page"} {
+		ada, bob, grace := oldSharedLine(t)
+		his := ownPrint(t, bob, "dev")
+		if out, err := runAndSend(t, on(t, bob), "msg", "grace", "from the shared line"); err != nil {
+			t.Fatalf("%v\n%s", err, out)
+		}
+		typed(t, on(t, ada), "", "whoami", "--set", "Ada L")
+		chooseName(t, bob, "Bob")
+		typed(t, on(t, bob), "", "fetch")
+		before := lineOf(t, bob, "Ada L")
+		for _, args := range [][]string{{"mailbox", "on"}, {"inbox"}} {
+			if out, err := runAndSend(t, bob, args...); err != nil {
+				t.Errorf("%v: %v\n%s", args, err, out)
+			}
+		}
+		// It would reach grace as a message of hers.
+		if _, err := runAndSend(t, bob, "msg", "grace", "under her name"); exitCode(err) != ExitValidation || !strings.Contains(err.Error(), "whoami --set") {
+			t.Errorf("a message from her line: exit %d, %v", exitCode(err), err)
+		}
+		typed(t, on(t, grace), "", "inbox")
+		if out := typed(t, grace, "", "messages"); !strings.Contains(out, "from the shared line") || strings.Contains(out, "under her name") {
+			t.Errorf("his message does not count:\n%s", out)
+		}
+		if after := lineOf(t, on(t, bob), "Ada L"); after != before || lineOf(t, bob, "Bob") != "" {
+			t.Errorf("moved unasked:\n%s", peopleOn(t, bob))
+		}
+		wantMailbox(t, bob, "on")
+		// The line is about her by now: he switches nothing there, and takes no key off.
+		if _, err := runAndSend(t, bob, "mailbox", "off"); err == nil || !strings.Contains(err.Error(), "whoami") {
+			t.Errorf("he switched her mailbox off: %v", err)
+		}
+		typed(t, on(t, ada), "", "mailbox", "off")
+		if _, err := runAndSend(t, on(t, bob), "mailbox", "on"); err == nil {
+			t.Error("he switched her mailbox on")
+		}
+		typed(t, on(t, ada), "", "mailbox", "on")
+		typed(t, on(t, bob), "", "fetch")
+		if after := lineOf(t, bob, "Ada L"); after != before {
+			t.Errorf("her line was\n%s\nand is\n%s", before, after)
+		}
+		if q := askedHere(bob); q.Ask != askIfLine || q.Here != "Ada L" {
+			t.Errorf("not asked whether he is her: %+v", q)
+		}
+		// The page asks as well and sends nothing meanwhile. Its yes would join another
+		// line, so it names the commands that do it.
+		if q := openQuestion(bob); q.Ask != askIfYou || q.Here != "Ada L" {
+			t.Errorf("the page does not ask: %+v", q)
+		}
+		if err := answerFromPage(bob, web.NameAnswer{Do: "set", Name: "Bob"}); err != nil || openQuestion(bob).Ask != askIfYou {
+			t.Errorf("a name typed on the page settles it: %v", err)
+		}
+		if err := answerFromPage(bob, web.NameAnswer{Do: "join"}); !errors.Is(err, web.ErrInvalid) || !strings.Contains(err.Error(), "jaira whoami") {
+			t.Errorf("the page's yes: %v", err)
+		}
+		src, _ := pageOn(t, bob)
+		if _, err := src.SendMessage(web.Outgoing{To: "grace", Text: "too early"}); err == nil || !strings.Contains(err.Error(), "what to call you") {
+			t.Errorf("the page sends before he said who he is: %v", err)
+		}
+		if lineOf(t, bob, "Bob") != "" || lineOf(t, bob, "Ada L") != before {
+			t.Errorf("the page moved something:\n%s", peopleOn(t, bob))
+		}
+		said := ""
+		if answer == "keyboard" {
+			said = typed(t, bob, "n\nBob\n", "init")
+		} else {
+			if err := answerFromPage(bob, web.NameAnswer{Do: "here", Name: "Bob"}); err != nil {
+				t.Fatal(err)
+			}
+			said = typed(t, bob, "", "inbox")
+		}
+		if !strings.Contains(said, "send it again") {
+			t.Errorf("%s: not said that the key has moved:\n%s", answer, said)
+		}
+		if ownPrint(t, bob, "Bob") != his || strings.Count(lineOf(t, bob, "Ada L"), "jaira-key-v1.") != 1 {
+			t.Errorf("%s: his key is not on his line alone:\n%s", answer, peopleOn(t, bob))
+		}
+	}
+}
+
+// --join means the chosen name where the list has it, also from a line that is somebody
+// else's by now.
+func TestJoinMeansTheChosenName(t *testing.T) {
+	ada, bob, grace := oldSharedLine(t)
+	his := ownPrint(t, bob, "dev")
+	typed(t, on(t, ada), "", "whoami", "--set", "Ada L")
+	typed(t, on(t, grace), "", "people", "alias", "Bob", "bob@example.test")
+	if _, err := runAndSend(t, on(t, bob), "whoami", "--set", "Bob"); exitCode(err) != ExitValidation {
+		t.Fatalf("a name on the list: %v", err)
+	}
+	if q := askedHere(bob); q.Here != "Bob" {
+		t.Errorf("asked about %+v", q)
+	}
+	typed(t, bob, "", "whoami", "--join")
+	if ownPrint(t, bob, "Bob") != his || strings.Count(lineOf(t, bob, "Ada L"), "id=") != 1 {
+		t.Errorf("he joined another line:\n%s", peopleOn(t, bob))
+	}
+}
+
+// A yes is about the line that was shown. Where the name has gone to somebody else since,
+// nothing is joined: at the keyboard, by the command an agent runs, and on the page.
+func TestAYesIsAboutTheLineThatWasShown(t *testing.T) {
+	ada, bob, grace := oldSharedLine(t)
+	typed(t, on(t, ada), "", "whoami", "--set", "Ada L")
+	typed(t, on(t, bob), "", "fetch")
+	chooseName(t, bob, "Bob")
+	shown := askedHere(bob)
+	if out := typed(t, bob, "", "whoami"); !strings.Contains(out, "--set='Ada L'") {
+		t.Errorf("whoami names no command:\n%s", out)
+	}
+	typed(t, on(t, ada), "", "whoami", "--set", "Ada Lovelace")
+	typed(t, ada, "", "people", "unalias", "Ada Lovelace", "Ada L")
+	typed(t, on(t, grace), "", "whoami", "--set", "Ada L")
+	unchanged := func(what string, err error) {
+		t.Helper()
+		if !errors.Is(err, errLineChanged) && (err == nil || !strings.Contains(err.Error(), errLineChanged.Error())) {
+			t.Errorf("%s: %v", what, err)
+		}
+		if strings.Contains(peopleOn(t, bob), coreidentity.UserID()) {
+			t.Errorf("%s joined a line:\n%s", what, peopleOn(t, bob))
+		}
+	}
+	_, err := joinLine(on(t, bob), shown.Here, shown.line)
+	unchanged("the keyboard", err)
+
+	typed(t, on(t, grace), "", "people", "alias", "Bob", "bob@example.test")
+	typed(t, on(t, bob), "", "fetch")
+	// The page asks about a line, and the yes comes when it asks about another one.
+	if err := answerFromPage(bob, web.NameAnswer{Do: "join"}); !errors.Is(err, web.ErrInvalid) {
+		t.Errorf("the page's yes: %v", err)
+	}
+	if strings.Contains(peopleOn(t, bob), coreidentity.UserID()) {
+		t.Errorf("the page joined a line:\n%s", peopleOn(t, bob))
+	}
+	// The line Bob goes to somebody else before 'whoami --join' arrives.
+	if _, _, err := people.Update(&gitref.Repo{Dir: grace, Remote: "origin"}, func(l *people.List) (bool, error) {
+		return l.AddKey("Bob", people.KeyPrefix+"v1.stranger")
+	}); err != nil {
+		t.Fatal(err)
+	}
+	_, err = runAndSend(t, on(t, bob), "whoami", "--join")
+	unchanged("whoami --join", err)
+}
+
+// The same where the list has nobody of that name, and where this clone does not know yet
+// that it has: the line he stands on is never taken for the one he named.
+func TestJoinNeverTakesTheLineOneStandsOn(t *testing.T) {
+	for _, known := range []bool{false, true} {
+		ada, bob, grace := oldSharedLine(t)
+		his := ownPrint(t, bob, "dev")
+		typed(t, on(t, ada), "", "whoami", "--set", "Ada L")
+		typed(t, on(t, bob), "", "fetch")
+		if known {
+			typed(t, on(t, grace), "", "people", "alias", "Bob", "bob@example.test")
+		}
+		typed(t, on(t, bob), "", "whoami", "--set", "Bob", "--join")
+		if ownPrint(t, bob, "Bob") != his || strings.Count(lineOf(t, bob, "Ada L"), "id=") != 1 {
+			t.Errorf("known %v: he joined another line:\n%s", known, peopleOn(t, bob))
+		}
+	}
+}
+
+// On a line with her id he takes no key off by his key alone.
+func TestDistrustNeedsMoreThanAKeyBesideAnID(t *testing.T) {
+	ada, bob, _ := oldSharedLine(t)
+	hers := ownPrint(t, ada, "dev")
+	typed(t, on(t, ada), "", "whoami", "--set", "dev")
+	typed(t, on(t, bob), "", "fetch")
+	before := lineOf(t, bob, "dev")
+	if out := typed(t, bob, "", "people", "distrust", hers); !strings.Contains(out, "whoami --join") || lineOf(t, bob, "dev") != before {
+		t.Errorf("said\n%s\nthe line was\n%s\nand is\n%s", out, before, lineOf(t, bob, "dev"))
+	}
+}
+
+// Two computers of one person with one chosen name stay one person.
+func TestTwoComputersWithOneChosenNameAreNotSplit(t *testing.T) {
+	ada, laptop, _ := oldSharedLine(t)
+	chooseName(t, ada, "Ada")
+	chooseName(t, laptop, "Ada")
+	for _, dir := range []string{ada, laptop, ada} {
+		typed(t, on(t, dir), "", "fetch")
+		wantMailbox(t, dir, "on")
+	}
+	typed(t, on(t, laptop), "y\n", "init")
+	if line := lineOf(t, laptop, "dev"); strings.Count(line, "id=") != 2 || strings.Count(line, "jaira-key-v1.") != 2 || lineOf(t, laptop, "Ada") != "" {
+		t.Errorf("not one line with both computers:\n%s", peopleOn(t, laptop))
+	}
+}
+
+// He changed git's name before he says who he is: the list does not say whose the old line
+// is, so his key stays there, and jaira says so with the way out, which works. Where the
+// remote refuses the list, nothing is said to have moved.
+func TestAKeyUnderAnOldGitNameIsTold(t *testing.T) {
+	ada, bob, _ := oldSharedLine(t)
+	his := ownPrint(t, bob, "dev")
+	gitRun(t, bob, "config", "user.name", "bob")
+	const told = "also stands on the line dev"
+	typed(t, on(t, bob), "Bob\n", "init")
+	if out := typed(t, bob, "", "whoami"); !strings.Contains(out, told) || !strings.Contains(out, "git config user.name dev") {
+		t.Errorf("whoami does not say where his key is:\n%s", out)
+	}
+	if out := typed(t, bob, "", "whoami", "--set", "Bob"); !strings.Contains(out, told) {
+		t.Errorf("--set does not say where his key is:\n%s", out)
+	}
+	gitRun(t, bob, "config", "user.name", "dev")
+	hook := filepath.Join(strings.TrimSpace(gitOut(t, bob, "remote", "get-url", "origin")), "hooks", "pre-receive")
+	if err := os.WriteFile(hook, []byte("#!/bin/sh\nexit 1\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	before := peopleOn(t, bob)
+	if out := typed(t, bob, "", "whoami", "--set", "Bob"); strings.Contains(out, "send it again") || !strings.Contains(out, "does not have it yet") || peopleOn(t, bob) != before {
+		t.Errorf("told as done though the remote refused it:\n%s", out)
+	}
+	if err := os.Remove(hook); err != nil {
+		t.Fatal(err)
+	}
+	if out := typed(t, bob, "", "whoami", "--set", "Bob"); !strings.Contains(out, "send it again") || strings.Contains(out, told) {
+		t.Errorf("not said that the key has moved:\n%s", out)
+	}
+	if ownPrint(t, bob, "Bob") != his || strings.Count(lineOf(t, bob, "dev"), "jaira-key-v1.") != 1 {
+		t.Errorf("his key is not on his line alone:\n%s", peopleOn(t, bob))
+	}
+	for _, dir := range []string{ada, bob} {
+		wantMailbox(t, dir, "on")
+	}
+}
+
+// A computer that joined a line whose mailbox is off has its id there and no key. The person
+// joins another line with it: their mailbox stays off, and no key of theirs goes out.
+func TestAnOffMailboxStaysOffAfterAJoin(t *testing.T) {
+	ada, laptop, grace := oldSharedLine(t)
+	typed(t, on(t, ada), "", "whoami", "--set", "Ada L")
+	typed(t, ada, "", "mailbox", "off")
+	typed(t, on(t, grace), "", "whoami", "--set", "Berk")
+	pc := ada + "-pc"
+	gitRun(t, filepath.Dir(ada), "clone", "--quiet", strings.TrimSpace(gitOut(t, ada, "remote", "get-url", "origin")), pc)
+	gitRun(t, pc, "config", "user.name", "pc")
+	typed(t, on(t, pc), "", "init")
+	for _, name := range []string{"Ada L", "Berk"} {
+		if _, err := runAndSend(t, pc, "whoami", "--set", name); exitCode(err) != ExitValidation {
+			t.Fatalf("whoami --set %s: %v", name, err)
+		}
+		typed(t, pc, "", "whoami", "--join")
+		typed(t, pc, "", "inbox")
+	}
+	wantMailbox(t, pc, "off")
+	if line := lineOf(t, pc, "Berk"); strings.Count(line, "jaira-key-v1.") != 1 {
+		t.Errorf("a key went out though the mailbox was off:\n%s", peopleOn(t, pc))
+	}
+	wantMailbox(t, laptop, "off")
+}
+
+// He switched the mailbox of the shared line off, and then she said that the line is hers:
+// his own line starts off, and he is told so with the command that switches it on.
+func TestAnOffFromBeforeHerIDStaysHis(t *testing.T) {
+	ada, bob, grace := oldSharedLine(t)
+	typed(t, on(t, bob), "", "mailbox", "off")
+	typed(t, on(t, ada), "", "whoami", "--set", "Ada L")
+	if out := typed(t, on(t, bob), "", "whoami", "--set", "Bob"); !strings.Contains(out, "is off") || !strings.Contains(out, "'jaira mailbox on'") {
+		t.Errorf("not told that the mailbox is off:\n%s", out)
+	}
+	wantMailbox(t, bob, "off")
+	if _, err := runAndSend(t, on(t, grace), "msg", "Bob", "hi"); err == nil {
+		t.Error("a message went to a mailbox he had switched off")
+	}
+	if out := typed(t, on(t, bob), "", "mailbox", "on"); strings.Contains(out, "is off") {
+		t.Error(out)
+	}
+	wantMailbox(t, bob, "on")
+}
+
+// An agent under JAIRA_USER has the keys of the computers it runs on on a line of its own.
+// The person at one of them says who they are: the agent keeps its key, the person their mailbox.
+func TestAnAgentOnTwoComputersKeepsItsKey(t *testing.T) {
+	ada, grace := sharedBoard(t)
+	typed(t, on(t, ada), "", "whoami", "--set", "Ada L")
+	typed(t, ada, "", "mailbox", "on")
+	for _, dir := range []string{ada, grace} {
+		t.Setenv("JAIRA_USER", "bot")
+		typed(t, on(t, dir), "", "mailbox", "on")
+		typed(t, dir, "", "inbox")
+	}
+	typed(t, grace, "", "mailbox", "off")
+	t.Setenv("JAIRA_USER", "")
+	typed(t, on(t, ada), "", "fetch")
+	before := lineOf(t, ada, "bot")
+	if strings.Count(before, "jaira-key-v1.") != 2 {
+		t.Fatalf("not two computers of one agent:\n%s", peopleOn(t, ada))
+	}
+	typed(t, ada, "", "whoami", "--set", "Ada L")
+	typed(t, ada, "", "whoami", "--set", "Ada Lovelace")
+	if after := lineOf(t, ada, "bot"); after != before {
+		t.Errorf("the agent's line was\n%s\nand is\n%s", before, after)
+	}
+	wantMailbox(t, ada, "on")
+}
+
+// Who only shares a git name with a line takes no key off it, and is told what to do.
+func TestDistrustLeavesTheLineOfSomebodyElse(t *testing.T) {
+	anna, _ := sharedBoard(t)
+	gitRun(t, on(t, anna), "config", "user.name", "dev")
+	typed(t, anna, "", "mailbox", "on")
+	fp := ownPrint(t, anna, "dev")
+	bob := anna + "-bob"
+	gitRun(t, filepath.Dir(anna), "clone", "--quiet", strings.TrimSpace(gitOut(t, anna, "remote", "get-url", "origin")), bob)
+	gitRun(t, bob, "config", "user.name", "dev")
+	typed(t, on(t, bob), "", "init")
+	before := peopleOn(t, bob)
+	out := typed(t, bob, "", "people", "distrust", fp)
+	if !strings.Contains(out, "whoami --set") || !strings.Contains(out, "whoami --join") {
+		t.Errorf("not said what to do:\n%s", out)
+	}
+	if after := peopleOn(t, bob); after != before {
+		t.Errorf("the list was\n%s\nand is\n%s", before, after)
+	}
+	wantMailbox(t, anna, "on")
+	// Once the person said that the line is theirs, the key goes.
+	if _, err := runAndSend(t, on(t, bob), "whoami", "--set", "dev"); exitCode(err) != ExitValidation {
+		t.Fatalf("whoami --set: %v", err)
+	}
+	if out := typed(t, bob, "", "whoami", "--join"); !strings.Contains(out, fp) {
+		t.Errorf("the key beside his is not named before he has one there:\n%s", out)
+	}
+	if out := typed(t, bob, "", "people", "distrust", fp); strings.Contains(out, "still stands") {
+		t.Errorf("their own line keeps the key:\n%s", out)
+	}
+}
+
+// Both computers of a person whose line is from jaira 0.8 keep the mailbox, and nothing is
+// asked of them.
+func TestTwoComputersOfAnOlderJairaKeepTheMailbox(t *testing.T) {
+	ada, laptop, _ := oldSharedLine(t)
+	before := peopleOn(t, laptop)
 	for _, dir := range []string{ada, laptop} {
 		wantMailbox(t, on(t, dir), "on")
 		typed(t, dir, "", "inbox")

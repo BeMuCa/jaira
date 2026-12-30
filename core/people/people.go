@@ -120,6 +120,9 @@ var (
 	// ErrJairaName means the name is the one the person is shown under, which
 	// can be changed but not taken away.
 	ErrJairaName = errors.New("name is the jaira name")
+	// ErrOtherKey means the name is a line of message keys, which only the computers
+	// they belong to take to another line, see Claim.
+	ErrOtherKey = errors.New("only the computer a message key belongs to takes it to another line")
 	// ErrNotTheirs means the person has no such other name.
 	ErrNotTheirs = errors.New("not a name of that person")
 )
@@ -269,9 +272,8 @@ func (l *List) Handed(by, to string) string {
 
 // Alias gives person one more name. person may itself be any name of a listed
 // person; a person nobody listed yet is added under that name. A name that
-// already means somebody else is refused with ErrTaken, unless that line holds
-// nothing but keys (onlyKeys): then the two are joined. Reports whether anything
-// changed.
+// already means somebody else is refused with ErrTaken, and with ErrOtherKey where
+// their line is only a name and its keys (onlyKeys). Reports whether anything changed.
 func (l *List) Alias(person, alias string) (bool, error) {
 	person, alias = strings.TrimSpace(person), strings.TrimSpace(alias)
 	if err := check(person); err != nil {
@@ -285,19 +287,10 @@ func (l *List) Alias(person, alias string) (bool, error) {
 		if p != nil && other == p {
 			return false, nil
 		}
-		if p == nil {
-			return false, fmt.Errorf("%w: %q is a name of %s", ErrTaken, alias, other.Name)
+		if p != nil && onlyKeys(other) {
+			return false, fmt.Errorf("%w: %s", ErrOtherKey, other.Name)
 		}
-		// Every other line going by alias is joined, or none: one left behind
-		// would keep the name.
-		for i := range l.People {
-			if q := &l.People[i]; q != p && goesBy(q, alias) && !onlyKeys(q) {
-				return false, fmt.Errorf("%w: %q is a name of %s", ErrTaken, alias, q.Name)
-			}
-		}
-		for ; other != nil && other != p; other = l.Find(alias) {
-			p = l.join(p, other)
-		}
+		return false, fmt.Errorf("%w: %q is a name of %s", ErrTaken, alias, other.Name)
 	}
 	if p == nil {
 		if same(person, alias) {
@@ -306,10 +299,7 @@ func (l *List) Alias(person, alias string) (bool, error) {
 		l.People = append(l.People, Person{Name: person})
 		p = &l.People[len(l.People)-1]
 	}
-	// After a join the line may go by alias already.
-	if !goesBy(p, alias) {
-		p.Aliases = append(p.Aliases, alias)
-	}
+	p.Aliases = append(p.Aliases, alias)
 	return true, nil
 }
 
@@ -431,6 +421,74 @@ func (l *List) Entry(me Me) *Person {
 	return nil
 }
 
+// Unsaid is a line with me's key and other computers' ids only, or nil: jaira 0.8 put the
+// keys of everybody with one git name on one line. Until the person says whether they are
+// the one it is about, they go on as that line and nothing on it changes.
+func (l *List) Unsaid(me Me) *Person {
+	if p := l.ByGit(me); p != nil && l.Entry(me) == nil && p.Has(me) {
+		return p
+	}
+	return nil
+}
+
+// Has says whether the computer me stands on the line p itself: by its id or its own
+// key. A name says nothing, two people can share one. What a command may do to the keys
+// of the list follows from it: it moves me's own key only, and takes another one off
+// only a line me stands on.
+func (p *Person) Has(me Me) bool {
+	return me.ID != "" && slices.Contains(p.Tokens, idKey+me.ID) || me.Key != "" && slices.Contains(p.Keys, me.Key)
+}
+
+// Shared says whether another computer than me stands on the line p too.
+func (p *Person) Shared(me Me) bool {
+	return slices.ContainsFunc(p.Tokens, func(t string) bool { return strings.HasPrefix(t, idKey) && t != idKey+me.ID }) ||
+		len(p.OtherKeys(me)) > 0
+}
+
+// OtherKeys are the words of the message keys on the line p that are not me's.
+func (p *Person) OtherKeys(me Me) []string {
+	return slices.DeleteFunc(slices.Clone(p.Keys), func(w string) bool { return w == me.Key || !strings.HasPrefix(w, KeyPrefix) })
+}
+
+// Is says whether p is the line that was once, as q read it from an older list: an id or a
+// key of q is on it, or neither had any and the name is the same. A name alone may have gone
+// to somebody else since.
+func (p *Person) Is(q *Person) bool {
+	marks := func(p *Person) []string {
+		return append(slices.DeleteFunc(slices.Clone(p.Tokens), func(t string) bool { return !strings.HasPrefix(t, idKey) }), p.OtherKeys(Me{})...)
+	}
+	mine, theirs := marks(p), marks(q)
+	if len(theirs) == 0 {
+		return len(mine) == 0 && same(p.Name, q.Name)
+	}
+	return slices.ContainsFunc(theirs, func(m string) bool { return slices.Contains(mine, m) })
+}
+
+// Of are the lines me stands on: the one with their id, and one git's names find that
+// has their key. The same key elsewhere is told by Elsewhere.
+func (l *List) Of(me Me) []*Person {
+	var out []*Person
+	for _, p := range []*Person{l.ByID(me.ID), l.ByGit(me)} {
+		if p != nil && p.Has(me) && !slices.Contains(out, p) {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// Elsewhere are the names of the other lines that have me's key beside another computer's.
+// The list does not say why: git may have called me something else then, or it is the line of
+// an agent under JAIRA_USER with the same home directory. So nothing moves me's key from there.
+func (l *List) Elsewhere(me Me) []string {
+	of, out := l.Of(me), []string{}
+	for i := range l.People {
+		if p := &l.People[i]; me.Key != "" && slices.Contains(p.Keys, me.Key) && p.Shared(me) && !slices.Contains(of, p) {
+			out = append(out, p.Name)
+		}
+	}
+	return out
+}
+
 // ByGit is the person git's names for me mean, whoever's ids they carry.
 func (l *List) ByGit(me Me) *Person {
 	if p := l.Find(me.Git); p != nil {
@@ -443,7 +501,8 @@ func (l *List) ByGit(me Me) *Person {
 type How int
 
 const (
-	// Link gives me an entry or marks the one me has; it changes no name.
+	// Link gives me an entry or marks the one me has; it changes no name and moves
+	// no key, as nobody was asked: with an Unsaid line it does nothing.
 	Link How = iota
 	// Rename also makes name the jaira name of that entry.
 	Rename
@@ -453,13 +512,16 @@ const (
 )
 
 // Claim records on the list that me goes by name, and leaves their id on the
-// entry. A name of somebody else is refused with ErrTaken unless how is Join.
+// entry. Their key comes along from the line it was on, see leave. A name of somebody else is refused with ErrTaken unless how is Join.
 // Git's user.name becomes an alias where the file can hold it and nobody has
 // it, so that tickets written under it are found; the email is only looked up,
 // never written, as the list may travel on a public remote. Reports whether
 // anything changed.
 func (l *List) Claim(me Me, name string, how How) (bool, error) {
 	name = strings.TrimSpace(name)
+	if how == Link && l.Unsaid(me) != nil {
+		return false, nil
+	}
 	p, other := l.Entry(me), l.Find(name)
 	// The name they already have here may be one check would refuse today.
 	if err := check(name); err != nil && (p == nil || p.Name != name) {
@@ -470,16 +532,16 @@ func (l *List) Claim(me Me, name string, how How) (bool, error) {
 		if how != Join {
 			return false, fmt.Errorf("%w: %q is a name of %s", ErrTaken, name, other.Name)
 		}
-		// An entry only git's name found stays: that name can be shared, and
-		// nobody asked whether its person is this one.
-		if mine := l.ByID(me.ID); mine != nil {
-			l.merge(mine, other, me.ID)
-		}
-		p = l.Find(name)
+		p = other
 	}
 	if p == nil {
 		l.People = append(l.People, Person{Name: name})
 		p = &l.People[len(l.People)-1]
+	}
+	// An entry only git's name found stays: that name can be shared, and
+	// nobody asked whether its person is this one. Link leaves no line at all.
+	for from := l.leaving(me, p); from != nil && how != Link; from = l.leaving(me, p) {
+		p = l.leave(from, p, me)
 	}
 	if !slices.Contains(p.Tokens, idKey+me.ID) {
 		p.Tokens = append(p.Tokens, idKey+me.ID)
@@ -495,19 +557,37 @@ func (l *List) Claim(me Me, name string, how How) (bool, error) {
 	return before != string(l.Bytes()), nil
 }
 
-// merge takes the entry this computer stood on, from, into to with all its
-// names, so that what was written under those stays the person's. An entry
-// other computers stand on too only loses the id: whether they are the same
-// human is theirs to say.
-func (l *List) merge(from, to *Person, id string) {
-	from.Tokens = slices.DeleteFunc(from.Tokens, func(t string) bool { return t == idKey+id })
-	if from.HasID() {
-		return
+// leaving is a line me stands on that is not p, or nil.
+func (l *List) leaving(me Me, p *Person) *Person {
+	for _, q := range l.Of(me) {
+		if q != p {
+			return q
+		}
 	}
-	to.Aliases = append(append(to.Aliases, from.Name), from.Aliases...)
-	to.takeMail(from)
-	i := l.place(from)
-	l.People = slices.Delete(l.People, i, i+1)
+	return nil
+}
+
+// leave takes me from the line from over to the line to, and returns to, which may have
+// moved. Where nobody else stands on from, all of it goes along with its names, so that
+// what was written under those stays the person's. Where another computer does, me takes
+// their id and key and the rest stays: whether the two are the same human is not me's to
+// say, and a key on the wrong line reads that line's messages.
+func (l *List) leave(from, to *Person, me Me) *Person {
+	if !from.Shared(me) {
+		to.Aliases = append(append(to.Aliases, from.Name), from.Aliases...)
+		return l.join(to, from)
+	}
+	// The off comes along, except beside another computer's id alone: then it is about
+	// whoever that is. Where to has no key yet it does even so: me may have switched it off
+	// before the id came, and a new mailbox starts off rather than on against their will.
+	off := from.MailboxOff() && (from.Has(Me{ID: me.ID}) || !from.HasID() || len(to.Keys) == 0)
+	from.Tokens = slices.DeleteFunc(from.Tokens, func(t string) bool { return t == idKey+me.ID })
+	if i := slices.Index(from.Keys, me.Key); i >= 0 {
+		from.Keys = slices.Delete(from.Keys, i, i+1)
+		to.takeMail(&Person{Keys: []string{me.Key}})
+	}
+	to.setMailboxOff(to.MailboxOff() || off)
+	return to
 }
 
 // place is where the line p points at stands. Lines are told apart by place,
@@ -553,9 +633,6 @@ func unseen(r rune) bool {
 
 func same(a, b string) bool { return strings.EqualFold(strings.TrimSpace(a), strings.TrimSpace(b)) }
 
-// goesBy says whether name is the jaira name or an alias of p.
-func goesBy(p *Person, name string) bool { return same(p.Name, name) || containsFold(p.Aliases, name) }
-
 func containsFold(list []string, v string) bool {
 	return slices.ContainsFunc(list, func(x string) bool { return same(x, v) })
 }
@@ -595,7 +672,7 @@ func (p *Person) takeMail(other *Person) {
 
 // onlyKeys says whether a line is no more than a name and its keys. jaira adds
 // such a line by itself, for the git name of a computer that publishes its key,
-// so nobody has said yet that it is a person of its own. An id says so.
+// so nobody has said yet who that is. An id says so.
 func onlyKeys(p *Person) bool { return len(p.Keys) > 0 && len(p.Aliases) == 0 && !p.HasID() }
 
 // join moves the keys of other to p, drops other's line and returns p, which

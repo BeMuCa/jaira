@@ -5,6 +5,7 @@
 # Append-only: a line removed here turns a file jaira wrote back into "edited".
 # Regenerate (full clone, not shallow): scripts/shipped-history.sh --write
 0d7addf8b729a05a957a09616f049e6b8037d6be4c7ead101159edeb222a2835  core/lane/builtin/00-backlog.md
+0d6a105f8d5178d860db7d6406c8b96e1dbca5eec85acd33bda72a073b30b96b  core/lane/builtin/05-brainstorm.md
 5419215fa0adef378db285448119c792b5ba5ef6fc249764635b1a119f33c1c2  core/lane/builtin/05-brainstorm.md
 c244f36f541edcf0a57d7bac7e75041ed3e81233a62c7a746319d56a41b393cc  core/lane/builtin/05-brainstorm.md
 67d688a426185a775ef6bb2aa7ce7d235c2d3bb0c2b08abddf41ed435be48aac  core/lane/builtin/10-todo.md
@@ -1614,6 +1615,7 @@ ce22a47b8813163a5542365c18e4143c92e48290808a3903917a468e1e4e8b75  core/role/buil
 9c6005fa54445fd2e948fb6ef4716444203a8c10462970d3b80719a106323eac  core/role/builtin/jaira-role-acceptance/template.html
 b99e11289f44818bb44cf16245d5cee26971a8479ef6d58609d0870edf7e9da4  core/role/builtin/jaira-role-acceptance/template.html
 24eea9ef738bc3ecf2e2efc257b9397a33e89441f1715e83fcf5b02e05b19f69  core/role/builtin/jaira-role-brainstorm/SKILL.md
+44d01b029da95ba5c0612f3bfd97ef8b2f2c3e823a861cea00ea2774e3700509  core/role/builtin/jaira-role-brainstorm/SKILL.md
 6b308d1e579eb1c15e2c00755f4573e26e1ce7d8110929e1776c513815f4ad05  core/role/builtin/jaira-role-brainstorm/SKILL.md
 db2addb54674b9b56d82c4ec45a21d9f068f693030190f43e0cd9a9b50ebfe7f  core/role/builtin/jaira-role-brainstorm/SKILL.md
 f9e5c23048b1ff886d0f0238ece3c2aa8fe3364b68a3b53b4ac76c4a389234a1  core/role/builtin/jaira-role-brainstorm/SKILL.md
@@ -2127,6 +2129,7 @@ fca089d8b5624bc2523dc270c09b46f9e534c8149751159caea7d99e7d0ccec4  core/role/buil
 4039dbb01c81b4387ba0c5d835137be53c77c5dbf2cd624816ecef0c71f6acc3  core/role/jaira/SKILL.md
 432f50381965c9f5b325afc7da72af3f96c83ae67f1297f2e5cd043c191d7b3e  core/role/jaira/SKILL.md
 513249874ea3899c981ac2507ed3584519742df65da1949c12908f4f6a9394b9  core/role/jaira/SKILL.md
+55965ce5f2be3bb73b6874158650d4fea2ece3e1d8db0dcbd387e61128bc9c16  core/role/jaira/SKILL.md
 5d75c04e057e4f6e6c1b5ce6a67003e7cd022913f8b809afe310abcaff593bfe  core/role/jaira/SKILL.md
 60f5135918099750f6573eba689659c19ed38871dc55c81856e6ee71f0a523c5  core/role/jaira/SKILL.md
 613d1d141d6c61e38d2482db5826f121777f407e2cb6774d6ae9072ea91c4739  core/role/jaira/SKILL.md

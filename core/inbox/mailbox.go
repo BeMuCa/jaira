@@ -57,15 +57,30 @@ var ErrOtherLine = errors.New("the people list of this board has your name on an
 
 // line is the user's line of l, or nil, also where theirs is it only as ErrOtherLine says.
 func (b *Box) line(l *people.List) *people.Person {
-	p := l.Find(b.meOn(l))
-	if p == nil || b.ID == nil || l.ByID(b.ID()) == p || !p.HasID() && len(p.Keys) == 0 {
-		return p
-	}
-	// A key this computer put there before is on the list already.
-	if m, err := loadMachine(b.Home); err == nil && slices.Contains(p.Keys, m.key().Word) {
+	if p := l.Find(b.meOn(l)); p != nil && b.holds(p) {
 		return p
 	}
 	return nil
+}
+
+// holds says whether p, a line under a name of the user's, is one this computer has its
+// mailbox on: it stands there itself, or nobody does yet.
+func (b *Box) holds(p *people.Person) bool {
+	if b.ID == nil || !p.HasID() && len(p.Keys) == 0 {
+		return true
+	}
+	me := people.Me{ID: b.ID()}
+	if m, err := loadMachine(b.Home); err == nil {
+		me.Key = m.key().Word
+	}
+	return p.Has(me)
+}
+
+// decides says whether the user of this computer may switch the mailbox of p, and take keys
+// off it: it holds p, and not by its key alone beside another computer's id. That line is
+// about whoever put the id there, and the user has not said that it is them (people.Unsaid).
+func (b *Box) decides(p *people.Person) bool {
+	return b.holds(p) && (b.ID == nil || !p.HasID() || p.Has(people.Me{ID: b.ID()}))
 }
 
 // otherLine is ErrOtherLine where it holds on l.
@@ -74,6 +89,15 @@ func (b *Box) otherLine(l *people.List) error {
 		return ErrOtherLine
 	}
 	return nil
+}
+
+// undecided is otherLine, and ErrOtherLine too where the user has a line by their key alone
+// and does not decide on it: what they write or switch there would be the other person's.
+func (b *Box) undecided(l *people.List) error {
+	if p := b.line(l); p != nil && !b.decides(p) {
+		return ErrOtherLine
+	}
+	return b.otherLine(l)
 }
 
 // Mailbox is where the user stands on the list l.
@@ -195,7 +219,7 @@ func (b *Box) CloseMailbox() error {
 		return err
 	}
 	_, _, err := people.Update(b.Repo, func(l *people.List) (bool, error) {
-		if err := b.otherLine(l); err != nil {
+		if err := b.undecided(l); err != nil {
 			return false, err
 		}
 		return l.SetMailbox(b.meOn(l), false), nil
@@ -267,6 +291,9 @@ func (b *Box) publishKey(l *people.List, how opening) (bool, error) {
 			}
 			if !how.may(l.Find(me)) {
 				return false, nil // switched off meanwhile
+			}
+			if p := l.Find(me); p != nil && p.MailboxOff() && !b.decides(p) {
+				return false, ErrOtherLine
 			}
 			added, err := l.AddKey(me, word)
 			on := l.SetMailbox(me, true)

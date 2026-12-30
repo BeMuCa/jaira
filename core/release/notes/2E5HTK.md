@@ -1,0 +1,10 @@
+- > New: only the computer a message key belongs to moves it to another line
+- ! If you and somebody else share a git name since jaira 0.8, each run `jaira whoami --set <your name>` once, then `jaira whoami --join` where it says the name is on the list: your own key moves to your line, the other one stays and is named. Until then you can read each other's messages.
+- Send again what you wrote under the shared name and nobody fetched yet: after your key has moved, it does not count as yours any more.
+- Run `jaira whoami --set <name>` and `jaira whoami --join` on the other computer instead of `jaira people alias` when the name you want to add stands on the list with only message keys: `alias` refuses that now with exit 3, as whoever has a key on a line reads its messages.
+- Expect `jaira people distrust` to leave a line alone that has your name but not your computer: it may be somebody else's with the same git name, and the answer says what to run if it is yours.
+- Read `other_keys` in `jaira whoami --set|--join|--here --json` for the keys of other computers on your line (`beside`) and on the lines you left (`left`), and for lines that have your own key still (`elsewhere`).
+- Do what `jaira whoami` says when your key also stands on another line, as after a changed git name: it names the commands that move it.
+- Run `jaira whoami` again when `jaira whoami --join` exits 3 with `line_changed`: the name has gone to another line of the people list since, so jaira does not join it.
+- Say who you are with `jaira whoami --set <name>` (then `--join`, where it says so) before you write, when `jaira msg` exits 3 with `whose_line`: your key is on a line that another computer has claimed since, also where that is your own other computer, and the message would go out under its name.
+- Run `jaira mailbox on` if `jaira whoami --set` says that your mailbox is off: an off from the shared line comes along, so that no mailbox goes on without your word.

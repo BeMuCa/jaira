@@ -274,16 +274,17 @@ func TestUnaliasTakesANameOffAndCountsItsTickets(t *testing.T) {
 		t.Errorf("json = %v", got)
 	}
 
-	// A name that took over a line of keys leaves its key behind, and that is said.
+	// A line of keys is another computer's: an alias takes no key along.
 	if _, _, err := people.Update(&gitref.Repo{Dir: ada, Remote: "origin"}, func(l *people.List) (bool, error) {
 		return l.AddKey("lone", people.KeyPrefix+"v1.lone")
 	}); err != nil {
 		t.Fatal(err)
 	}
-	for _, c := range [][2]string{{"alias", ""}, {"unalias", "Message keys still on the line of Zoe: 2."}} {
-		if out, err := runCLI(t, ada, "people", c[0], "Zoe", "lone"); err != nil || !strings.Contains(out, c[1]) {
-			t.Errorf("%s: %v\n%s", c[0], err, out)
-		}
+	if _, err := runCLI(t, ada, "people", "alias", "Zoe", "lone"); exitCode(err) != ExitValidation || !strings.Contains(err.Error(), "whoami --join") {
+		t.Errorf("alias of a line of keys: exit %d (%v)", exitCode(err), err)
+	}
+	if list := peopleOn(t, ada); !strings.Contains(list, "\nlone: "+people.KeyPrefix+"v1.lone\n") {
+		t.Errorf("the key was taken along:\n%s", list)
 	}
 	// Two lines of one name, as a hand edit can leave them: the answer is about
 	// the line that was changed.

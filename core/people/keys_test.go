@@ -43,18 +43,25 @@ func TestKeyWordsAreNoNames(t *testing.T) {
 	}
 }
 
-// jaira lists a computer's git name by itself. An alias joins that line to a
-// person; a line somebody gave a name of its own is refused, and so is a rename.
-func TestALineOfKeysAloneCanBeJoined(t *testing.T) {
+// jaira lists a computer's git name with its key by itself. Nobody else takes that line to
+// a person, by an alias or a rename: a key on a person's line reads their messages.
+func TestALineOfKeysIsTakenByItsComputerOnly(t *testing.T) {
 	const a, b = KeyPrefix + "v1.a", KeyPrefix + "v1.b"
 	l := &List{People: []Person{{Name: "alex", Keys: []string{b}}, {Name: "Sascha", Aliases: []string{"s"}, Keys: []string{a}}}}
+	before := string(l.Bytes())
 	if err := l.Rename("Sascha", "alex"); !errors.Is(err, ErrTaken) {
 		t.Errorf("a rename onto another line: %v, want ErrTaken", err)
 	}
 	if _, err := l.Alias("alex", "Sascha"); !errors.Is(err, ErrTaken) {
 		t.Errorf("a line with an alias was joined: %v", err)
 	}
-	if _, err := l.Alias("s", "alex"); err != nil {
+	if _, err := l.Alias("s", "alex"); !errors.Is(err, ErrOtherKey) {
+		t.Errorf("a line of keys was joined: %v", err)
+	}
+	if got := string(l.Bytes()); got != before {
+		t.Errorf("the list changed:\n%s", got)
+	}
+	if _, err := l.Claim(Me{ID: "x", Git: "alex", Key: b}, "Sascha", Join); err != nil {
 		t.Fatal(err)
 	}
 	if p := l.Find("alex"); len(l.People) != 1 || p.Name != "Sascha" || !slices.Equal(p.Keys, []string{a, b}) {

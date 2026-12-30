@@ -183,6 +183,8 @@ func sendFailure(to string, sent inbox.Sent, err error) error {
 		return fail(ExitValidation, "mailbox_off", "%v, so nothing was sent; only they can switch it on again", err)
 	case errors.Is(err, inbox.ErrNoMailbox):
 		return fail(ExitValidation, "no_mailbox", "%v. Nothing was sent. An agent asks the person first", err)
+	case errors.Is(err, inbox.ErrOtherLine):
+		return fail(ExitValidation, "whose_line", "nothing was sent, as it would go out under a name that may be somebody else's: %v", err)
 	case errors.Is(err, inbox.ErrUnconfirmed):
 		return fail(ExitValidation, "unconfirmed_key",
 			"%s has only a new key %s that you have not confirmed, so nothing was sent. Ask them whether it is theirs, then: %s",

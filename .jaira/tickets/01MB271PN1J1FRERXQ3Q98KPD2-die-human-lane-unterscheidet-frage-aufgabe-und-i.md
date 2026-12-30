@@ -1,0 +1,47 @@
+---
+id: 01MB271PN1J1FRERXQ3Q98KPD2
+title: "Die Human-Lane unterscheidet Frage, Aufgabe und Information"
+status: backlog
+ready: true
+creator: Berk
+goal: "Ein Mensch sieht bei einem Ticket, das auf ihn wartet, sofort, ob er etwas beantworten, etwas tun oder nur etwas zur Kenntnis nehmen soll."
+context: |-
+  Berk am 30.12.2026, an 1BMR37 gesehen: im Feld question steht 'Bitte nach dem Release testen und die drei Punkte abhaken'. Das ist keine Frage, sondern eine Aufgabe; der Agent hatte kein anderes Feld.
+  Heute kennt die Human-Lane nur --question, das Board zeigt dazu immer 'waiting on your answer', und die Notifications fuehren alles unter QUESTIONS. Nur ein Text, der mit 'reject?' beginnt, wird schon anders behandelt (core/inbox/derive.go).
+  Berks Vorschlag: Frage und Aufgabe, eventuell dazu Information (nur bestaetigen).
+  Bestehende Tickets ohne Angabe gelten als Frage.
+definition-of-done: "Beim Verschieben in die Human-Lane gibt der Agent an, ob es Frage, Aufgabe oder Information ist; ohne Angabe Frage; Test"
+tags:
+  - lanes
+blocked-by: []
+related: []
+commits: []
+created-at: 2026-12-30T00:54:20Z
+updated-at: 2026-12-30T00:55:08Z
+assignee: Berk
+assigned-by: Berk
+updated-by: Berk
+---
+
+# Die Human-Lane unterscheidet Frage, Aufgabe und Information
+
+## Definition of Done
+
+- [ ] Beim Verschieben in die Human-Lane gibt der Agent an, ob es Frage, Aufgabe oder Information ist; ohne Angabe Frage; Test
+- [ ] Karte, Ticket-Ansicht und Notifications nennen die Art: 'wartet auf deine Antwort', 'wartet auf deine Erledigung', 'zur Kenntnis'; Test
+- [ ] Eine Frage wird beantwortet, eine Aufgabe als erledigt gemeldet (mit optionalem Text), eine Information mit einer Taste bestaetigt; danach laeuft das Ticket weiter; Test
+- [ ] Die Rollen- und Lane-Texte sagen dem Agenten, wann er welche Art nimmt
+- [ ] Bestehende Tickets und eine aeltere jaira-Version lesen das Ticket weiter ohne Fehler; Test
+- [ ] Release-Notiz in core/release/notes/<HANDLE>.md
+
+## Options
+
+- [ ] brainstorm
+- [ ] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+## Progress
+

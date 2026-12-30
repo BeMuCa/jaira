@@ -53,12 +53,16 @@ func Me(dir string) people.Me {
 //
 // Where the list has the chosen name but nothing ties that entry to this
 // computer, it may be somebody else's, and the person has not said yet: they
-// go on under git's name.
+// go on under git's name. So they do on a line that has their key and
+// somebody else's id.
 func currentIn(list *people.List, me people.Me) string {
 	if ByEnv() {
 		return list.Canonical(raw(me.Git))
 	}
 	if p := list.Entry(me); p != nil {
+		return p.Name
+	}
+	if p := list.Unsaid(me); p != nil {
 		return p.Name
 	}
 	name := MachineName()

@@ -57,7 +57,11 @@ func twoComputers(t *testing.T, starter string) (server, laptop *workerRig) {
 	}
 	laptop.handle, server.handle = made.Handle, made.Handle
 
-	laptop.must(t, "inbox") // publishes its key
+	// Computers know each other by their keys, and only the person's mailbox puts one out.
+	if _, errOut, code := laptop.run("worker", "allow"); code == 0 || !strings.Contains(errOut, "'jaira mailbox on'") {
+		t.Fatalf("worker allow without a mailbox: exit %d\n%s", code, errOut)
+	}
+	laptop.must(t, "mailbox", "on")
 	word := regexp.MustCompile(`jaira-key-v1\.[^,\s]+`)
 	list, err := exec.Command("git", "-C", laptop.repo, "show", "refs/jaira/people:people").Output()
 	if err != nil {

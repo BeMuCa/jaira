@@ -54,6 +54,12 @@ says that person is you, for a second computer, and --here <name> gives you
 another name on this board only. --here also keeps the name you have here after
 you changed the one of the computer.
 
+The message key of this computer goes to that line with you. Keys of other
+computers stay where they are, and the answer names them: only a command on the
+computer a key belongs to takes it to another line. While your key stands on a
+line with somebody else's user id, jaira asks whether that is you, and you go on
+under that line until you say.
+
 The user id proves nothing: whoever may push to the repository can write any id
 into the list. jaira allows nothing because of one.
 
@@ -121,9 +127,19 @@ before a ticket is written rather than after.`,
 			fmt.Fprintf(w, "Alias file:  %s\n", dash(path))
 			if name := coreidentity.MachineName(); name != "" {
 				fmt.Fprintf(w, "Chosen name: %s (%s)\n", name, coreidentity.NamePath())
-				if q := openQuestion(g.dir); q.Ask == askIfYou {
+				switch q := askedHere(g.dir); q.Ask {
+				case askIfLine:
+					fmt.Fprintf(w, "             not used here: your message key is on the line %q of this board's people list%s. Is that you?\n", q.Here, alsoCalled(g.dir, q.Here))
+					fmt.Fprintf(w, "             %s\n", lineAnswers(q))
+				case askIfYou:
 					fmt.Fprintf(w, "             not used here: %q is on this board's people list%s. Is that you?\n", q.Here, alsoCalled(g.dir, q.Here))
 					fmt.Fprintf(w, "             yes: jaira whoami --join, no: jaira whoami --here <another name>\n")
+				}
+			}
+			if !coreidentity.ByEnv() {
+				list, git := coreidentity.Lookup(g.dir)
+				for _, name := range list.Elsewhere(git) {
+					fmt.Fprintf(w, "Your key:    %s\n", elsewhereLine(name))
 				}
 			}
 			if st == nil {
