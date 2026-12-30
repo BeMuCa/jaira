@@ -20,7 +20,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:30Z
-updated-at: 2026-12-30T01:47:53Z
+updated-at: 2026-12-30T01:47:56Z
 updated-by: Berk
 claimed-by: ZX93X2-worker
 claimed-at: 2026-12-27T23:48:38Z
@@ -113,3 +113,4 @@ back-count: 1
 - **2026-12-30 01:43 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-30 01:43 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-30 01:47 · Berk** — bughunt: change: blocker: core/identity/name.go:135 (used by meOn, core/inbox/box.go:72, in publishKey core/inbox/mailbox.go:205 and :227) - class: the name is looked up on the fetched list only for a person who chose a name on this computer; everybody else keeps the name read before the fetch, and the comment 'whom every list finds under the names they have already' is not true: b.me() is one name (git user.name), while identity finds a line by the git email or the user id too. Example: no chosen name, git user.name bea, email b@x; this clone has fetched the list once, then somebody runs 'jaira people alias Bo b@x'; bea's 'jaira mailbox on' fetches 'Bo: b@x' and writes a second line 'bea: jaira-key-v1...'. Result: the mailbox and key are on the wrong line, Bo has no key so a message to Bo is refused (read: ErrNoKey in Send), and from then on whoami says 'Acting as: bea' instead of Bo, because the new line wins over the email. Send with a mailbox asked for earlier (box.go:166) and the fetch that keeps an offline yes (PublishKey, mailbox.go:182) use the same lookup. ran: jaira binary of 25501991c on a throwaway board with a local bare remote: fetch; people alias from a second clone; mailbox on; whoami (exit 0, two lines). Marked change because the lines on the path are the change's; publishKey before the change also used only the first name, so the class is older than the last correction.
+- **2026-12-30 01:47 · Berk** — hunt report: 1 finding, change and blocker, as a note here | read whole: core/identity/identity.go, internal/tui/inboxanswer.go, also core/inbox/mailbox.go, core/identity/name.go, core/people/people.go; read as a diff with callers: core/inbox/box.go, core/refsync/refsync.go, the tests; inboxanswer_test.go was read only in its changed part, not whole | not checked: the web page and the TUI chat were not driven by hand, only read; no run on Windows or macOS; tests run: Mailbox|KeptYes in internal/cli, Answer|Cursor|Mailbox in internal/tui, Mailbox in core/inbox, all pass
