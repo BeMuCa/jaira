@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:20Z
-updated-at: 2026-12-30T09:39:31Z
+updated-at: 2026-12-30T09:39:46Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -70,3 +70,4 @@ review-gaps: "none removed: the edit form, the lane contract and 'jaira set' all
 - **2026-12-30 09:37 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-30 09:37 · Berk** — critique: internal/tui/settle.go: seven switches over the kind, each with a word or two; one table of words per kind instead, read by a function askWords(t)
 - **2026-12-30 09:39 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
+- **2026-12-30 09:39 · Berk** — waiting: bug hunt (subagent) since 10:39
