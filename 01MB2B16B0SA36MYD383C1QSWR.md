@@ -1,7 +1,7 @@
 ---
 id: 01MB2B16B0SA36MYD383C1QSWR
 title: "Alte Notifications verschwinden von selbst, die Fristen stehen in den Settings"
-status: testing
+status: review
 ready: true
 creator: Berk
 assignee: Berk
@@ -131,3 +131,4 @@ stop-after-fix: "true"
 - **2026-12-30 09:12 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-30 09:13 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-30 09:13 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-30 09:13 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
