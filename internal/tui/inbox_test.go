@@ -552,6 +552,55 @@ func TestADraftIsSeenAndWrittenOnWithOneEnter(t *testing.T) {
 	}
 }
 
+// A draft as long as a pasted log is drawn as fast as a short one, and cut to the
+// line; truncate still gives the same for a text of any width.
+func TestAVeryLongDraftIsDrawnAtOnce(t *testing.T) {
+	m := newInboxModel(t, 120, 35)
+	mentionChat(t, m, "hello")
+	m.setChatInput(strings.Repeat("a line of a log ", 4000))
+	at := time.Now()
+	out := stripANSI(m.renderComms())
+	if d := time.Since(at); d > 2*time.Second || !strings.Contains(out, "draft: a line of a log") {
+		t.Errorf("drawn in %v:\n%s", d, out)
+	}
+	for _, c := range [][2]string{{strings.Repeat("a", 100), "aaaa…"}, {strings.Repeat("日", 100), "日日…"}, {strings.Repeat("\u200b", 100) + "abcdef", strings.Repeat("\u200b", 100) + "abcd…"}, {"abcde", "abcde"}} {
+		if got := truncate(c[0], 5); got != c[1] {
+			t.Errorf("truncate(%q) = %q, want %q", c[0], got, c[1])
+		}
+	}
+}
+
+// Whoever has a draft stays in the list and is marked, also without a mailbox or a
+// message, and also when only a mention led to them.
+func TestWhoeverHasADraftStaysInTheList(t *testing.T) {
+	t.Setenv("JAIRA_USER", "ada")
+	m := newInboxModel(t, 120, 35)
+	repo := mailRepo(t)
+	sentMessage(t, m, repo, "bob", 1)
+	m.refSync = mailSync(m, repo)
+	openChat(t, m)
+	m.openChatPartner("zed")
+	press(m, "enter")
+	typeText(m, "hi zed")
+	press(m, "esc")
+	press(m, "esc")
+	pressKey(m, "up")
+	m.loadChat()
+	if out := stripANSI(m.renderComms()); m.chatPartner() == "zed" || !strings.Contains(out, "zed  draft") {
+		t.Fatalf("on %s:\n%s", m.chatPartner(), out)
+	}
+	pressKey(m, "down")
+	press(m, "enter")
+	if m.chatFocus != chatTyping || m.chatInput() != "hi zed" {
+		t.Errorf("focus %v with %q, want to write on to zed", m.chatFocus, m.chatInput())
+	}
+	m.insertText(", all well?") // as a paste does
+	press(m, "enter")
+	if strings.Contains(m.chatStatus, "press enter again") {
+		t.Errorf("after a paste enter asks once more: %q", m.chatStatus)
+	}
+}
+
 func TestTheBannerIsGoneAndIOpensComms(t *testing.T) {
 	m := newInboxModel(t, 150, 40)
 	tk := focusBacklog(t, m, "Rate limit the login endpoint")

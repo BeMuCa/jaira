@@ -2116,7 +2116,12 @@ func truncate(s string, n int) string {
 	if lipgloss.Width(s) <= n {
 		return s
 	}
-	r := []rune(s)
+	// From the end of a long text it would measure all of it again for every rune.
+	r, k := []rune(s), 4*n
+	for k < len(r) && lipgloss.Width(string(r[:k])) <= n {
+		k *= 2
+	}
+	r = r[:min(k, len(r))]
 	for len(r) > 0 && lipgloss.Width(string(r)+"…") > n {
 		r = r[:len(r)-1]
 	}

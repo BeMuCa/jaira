@@ -471,7 +471,10 @@ func (m *Model) keyComms(k tea.KeyPressMsg) tea.Cmd {
 		case m.chatFocus == chatPeople && len(m.chatPartners) > 0:
 			m.chatFocus = chatConversation
 			if m.draftTo(m.chatPartner()) != "" {
-				m.chatFocus, m.chatStatus, m.chatResumed = chatTyping, "", true
+				m.chatFocus, m.chatResumed = chatTyping, !m.chatSending
+				if !m.chatSending {
+					m.chatStatus = ""
+				}
 			}
 			m.loadChat()
 		case m.chatFocus == chatConversation:
@@ -512,7 +515,10 @@ func (m *Model) draftTo(partner string) string {
 	return strings.TrimSpace(inbox.Clean(m.chatDrafts[chatKey{m.store.Root, partner}]))
 }
 
-func (m *Model) setChatInput(text string) { m.setDraft(m.chatKey(), text) }
+func (m *Model) setChatInput(text string) {
+	m.chatResumed = false
+	m.setDraft(m.chatKey(), text)
+}
 
 // chatKey is the chat the cursor is on.
 func (m *Model) chatKey() chatKey { return chatKey{m.store.Root, m.chatPartner()} }
@@ -883,6 +889,18 @@ func (m *Model) loadChatPeople() {
 	m.moveDrafts()
 	c := inbox.CircleOf(in)
 	m.mailbox, m.chatOf = in.Stands, c.Of
+	// Whoever a draft waits for stays in the list, or it would be nowhere to be seen.
+	var waited []string
+	for k := range m.chatDrafts {
+		if p := c.Slugs.Partner(k.slug); k.board == m.store.Root && m.draftTo(k.slug) != "" && !slices.Contains(c.Partners, p) {
+			waited = append(waited, p)
+			if name := m.chatNames[p]; name != "" && c.Names[p] == "" {
+				c.Names[p] = name
+			}
+		}
+	}
+	slices.Sort(waited)
+	c.Partners = append(c.Partners, slices.Compact(waited)...)
 	m.chatPartners, m.chatNames, m.chatMail, m.chatPerson = c.Partners, c.Names, c.Talks, c.Slugs
 	if i := slices.Index(m.chatPartners, c.Slugs.Partner(current)); i >= 0 {
 		m.chatIdx = i
