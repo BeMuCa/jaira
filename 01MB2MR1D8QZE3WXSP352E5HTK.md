@@ -1,7 +1,7 @@
 ---
 id: 01MB2MR1D8QZE3WXSP352E5HTK
 title: Auf der Personenliste kann niemand den Schluessel einer anderen Person mitnehmen oder entfernen
-status: optimize
+status: testing
 ready: true
 creator: Berk
 assignee: Berk
@@ -22,7 +22,7 @@ commits:
   - b886aa676c67a5c50041c541142f3f3cbe92594a
   - 69b894cf97d95eea77ea203f45d9f9bcec5eb2c2
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T06:00:41Z
+updated-at: 2026-12-30T06:00:42Z
 updated-by: Berk
 claimed-by: 2E5HTK-worker
 claimed-at: 2026-12-30T05:26:41Z
@@ -94,3 +94,4 @@ back-count: 1
 - **2026-12-30 05:57 · Berk** — decision (worker 2026-12-30): root fix for the hunt's blocker: only a person's word (whoami --set, --join, --here, or the answer at the board or the page) moves a key. Linking by itself (fetch, mailbox on) changes nothing on a line that has this computer's key and somebody else's id; the person goes on under that line, as they do under git's name today, and is asked whether it is them. This also ends the split of two computers of one person.
 - **2026-12-30 06:00 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
 - **2026-12-30 06:00 · Berk** — worked: critique on opus-5-6 low (by jaira move)
+- **2026-12-30 06:00 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
