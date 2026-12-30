@@ -994,13 +994,13 @@ async function wakeForWaiting($: EngineInterface): Promise<void> {
   if (isWatching) return
   isWatching = true
   try {
-    if (!(await carries($)) && board && lastLook !== undefined) await watchAgents($, lastLook.boards)
+    if (!(await carries($)) && board && lastLook !== undefined) await watchAgents($, lastLook)
   } finally {
     isWatching = false
   }
 }
 
-async function watchAgents($: EngineInterface, boards: Board[]): Promise<void> {
+async function watchAgents($: EngineInterface, { boards, isWhole }: { boards: Board[]; isWhole: boolean }): Promise<void> {
   const agents = await $.agent.list()
   const runs = await read($, runsAtom)
   if (Object.keys(runs).some(id => !agents.some(a => a.id === id))) {
@@ -1022,6 +1022,8 @@ async function watchAgents($: EngineInterface, boards: Board[]): Promise<void> {
   if (look === undefined) return
   const isCpuKnown = look.procs.length > 0
   const tickets = boards.flatMap(b => ticketsIn(b.list))
+  // Sent once `watches` holds this look, or a refused one would undo the last.
+  const wakes: (() => void)[] = []
   for (const a of waiting) {
     const said = `${a.description} ${a.name ?? ''}`
     const own = tickets.filter(x => said.includes(x.id))
@@ -1033,7 +1035,8 @@ async function watchAgents($: EngineInterface, boards: Board[]): Promise<void> {
       // output nobody knows: rather silent than disturbed at work.
       ends: live.some(r => r.path === undefined && r.until === undefined) || live.every(r => r.until !== undefined),
       work: live.map(r => `${r.id}:${look.sizes.get(files.indexOf(r.path ?? '')) ?? ''}`).join(' '),
-      ticket: own.map(x => x.updated).join(' '),
+      // A board that could not be read says nothing about its tickets.
+      ticket: (isWhole ? undefined : watches.get(a.id)?.ticket) ?? own.map(x => x.updated).join(' '),
       cpu: cpuOf(look, live.flatMap(holders)),
     })
     next.set(a.id, w)
@@ -1057,9 +1060,10 @@ async function watchAgents($: EngineInterface, boards: Board[]): Promise<void> {
       const at = watches.get(a.id)
       if (at !== undefined) watches.set(a.id, { ...at, told: w.told })
     }
-    void wake($, progressWords.toSession(name, a.name ?? a.id, facts, why), undo)
+    wakes.push(() => void wake($, progressWords.toSession(name, a.name ?? a.id, facts, why), undo))
   }
   watches = next
+  for (const send of wakes) send()
 }
 
 // Whether a worker that stands still for so long said it would wait: then it

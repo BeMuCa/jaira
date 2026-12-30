@@ -1686,6 +1686,35 @@ describe('waiting for you', () => {
     expect(toAgent(w)[0]).toContain('Look now whether it still gets on')
   })
 
+  test('a line the session refuses is said again for every agent, not only the last', { timeoutMs: 20_000 }, async ($, on) => {
+    const w = await background($, on, { sendFails: 'gone' })
+    for (let i = 2; i <= 6; i++) {
+      w.agents.push({ ...w.agents[0]!, id: `a${i}`, name: `builder${i}` })
+      await $.tool.call({ tool: 'Bash', command: 'go test ./...', agentId: `a${i}` } as never)
+    }
+    w.runsLook = paths => paths.map((_, i) => `f ${i} 0`).join('\n')
+    w.drops = true
+    await minutes(w, 21)
+    w.drops = false
+    const before = toPerson(w).length
+    await minutes(w, 2)
+    expect(new Set(toPerson(w).slice(before).map(x => /agent (\S+)/.exec(x)?.[1])).size).toBe(6)
+  })
+
+  test('a second board that cannot be read now and then does not count as progress', { timeoutMs: 20_000 }, async ($, on) => {
+    const w = await background($, on)
+    w.tickets.pop()
+    w.boards.video = { lanes: [{ id: 'critique', agentic: true, context: '' }], tickets: [still('T8QS1Y', T0)] }
+    w.runsLook = paths => paths.map((_, i) => `f ${i} 0`).join('\n')
+    await minutes(w, 8)
+    const { lanes } = w.boards.video
+    delete w.boards.video.lanes
+    await minutes(w, 2)
+    w.boards.video.lanes = lanes
+    await minutes(w, 13)
+    expect(toAgent(w)).toHaveLength(1)
+  })
+
   test('a run whose output is unknown is never judged, whatever was started after it', { timeoutMs: 20_000 }, async ($, on) => {
     const w = await background($, on, { pathless: true })
     w.pathless = false

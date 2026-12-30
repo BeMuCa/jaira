@@ -18,20 +18,39 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T01:14:08Z
-updated-at: 2026-12-30T03:43:57Z
+updated-at: 2026-12-30T03:56:16Z
 updated-by: Berk
-claimed-by: 34JPX7-worker
-claimed-at: 2026-12-30T02:17:03Z
+claimed-by: GFSJHW-832206
+claimed-at: 2026-12-30T03:55:11Z
 executed-by: opus-5-6 medium
 outcome-what: "The cockpit looks once a minute at each waiting background agent of the session: runs it left behind (output size, CPU time of the process tree), child agents, ticket. 20 min without progress: a message to the agent with what it waits for and since when; 20 more without work: band notice and a line to the session for the person. Tab workers whose runs use CPU are no longer called still. Both roles demand a look before 'still working'."
 outcome-why: Only workers with a Herdr tab were watched; one background agent waited two days for a hung test.
 outcome-resolves: "The harness state 'waiting on its own background work' is now checked for progress instead of believed. Checked: concurrency (overlapping minutes guarded), error paths (a failed look says nothing, a throw after the tool call cannot rerun it), input (missing files, cut lines), permissions (reads /proc only)."
-review-summary: "none"
-round: 5
-back-from: testing
+review-summary: "Once a minute the cockpit now looks at the background agents of its own session that ended their turn to wait. A hook on their Bash and Monitor calls remembers what each left running and where it writes. One sh script reads the size of those files and, from /proc, which processes hold them open and how much CPU time each took, children included. New output, at least 1% of a core, a new or ended run, or a change on the ticket counts as progress; length of run does not. After 20 minutes without any, the agent gets one message naming the run, its start and since when nothing moved. After 20 more without the run moving, the person gets a notice and the session a line, once. Where nothing alive can be seen, or a run's output is unknown, it stays silent. No model is asked before the first message. Worker and teamlead roles now demand a sign of progress before 'still working'. Workers in a Herdr tab are judged as before: the outcome text still says otherwise, that part was taken out again."
+round: 6
+back-from: review
 back-by: lane
-back-count: 3
-review-gaps: "third round: only the correction read, nothing to remove; first round folded the live agent states into WORKING of board.ts"
+back-count: 1
+review-gaps: |-
+  note: edge: fix-now: core/mod/builtin/jaira-cockpit/hooks/register.tsx:1056 - the undo of a refused wake writes into watches while the loop still builds next, and line 1062 replaces the map: that agent stays at told 2 and the session never hears of it. Fix: collect the wakes in the loop and send them after watches = next; a test with several agents and refused prompts
+  note: edge: fix-now: core/mod/builtin/jaira-cockpit/hooks/register.tsx:1036 - a ticket missing from one look (a second board that could not be read) changes the ticket value to empty and back, each time setting the 20 minutes to 0, so a hung run is never reported while that repeats (probe: unread 2 of every 14 min, 0 messages in 56 min). Fix: where no ticket was found keep the value of the last look; a test
+  note: edge: core/mod/builtin/jaira-cockpit/hooks/register.tsx:1028 - without /proc (macOS) a run that ended counts as alive for ever; an agent that then waits only for a Monitor of more than 20 min is told its finished run hangs, 20 min later the person too (probe: 1 false message). Needs a rule: without /proc judge no agent while a Monitor with a deadline is open
+  note: limit: a quiet run that is meant to stay up (a dev server) beside a long Monitor is reported as standing still, and a note on the ticket does not stop the line to the person
+  note: limit: a Monitor without a deadline, or a run whose output path is unknown, silences the watch for that agent for good, also after it ended; decided on the ticket: rather silent than disturbed at work
+  note: limit: only agents of the same session are seen, and on macOS CPU time is not: a long run that works but prints nothing gets a line there after 20 min; the release note says so
+test-verdict: "pass: at a9f614818 the 29 standstill and progress tests, types as on master, shipped-manifest test ok. The whole cockpit suite ran at 83a54469b (1444 pass, 0 fail), not again after the three small corrections since. go test core/role, core/mod, core/release, internal/wintrap, go vet, gofmt ok at 83a54469b. The look script was tried on real hanging, busy and polling processes. Not tried: a hung background agent in a live session; macOS, Windows. Whole Go suite: not run yet (tests: affected)"
+hunt-verdict: "pass: six readings, no blocker open at a9f614818. Reach: register.tsx, progress.ts, progress.test.ts and types read whole; board.ts, board.test.ts and both role texts only as the diff with its surroundings; shipped.sha256 checked by command. Touches no permissions, secrets or anything leaving the machine. Known limits: an ended persistent Monitor silences the watch for that agent; a refused wake while other agents are being looked at is not repeated; a second board that cannot be read now and then delays the line"
+review-verdict: "accept: all six criteria are met and no blocker was found; two small edges go back once to be closed (fix-now)"
+review-round: 5
+review-verdict-gaps: |-
+  note: edge: fix-now: core/mod/builtin/jaira-cockpit/hooks/register.tsx:1056 - the undo of a refused wake writes into watches while the loop still builds next, and line 1062 replaces the map: that agent stays at told 2 and the session never hears of it. Fix: collect the wakes in the loop and send them after watches = next; a test with several agents and refused prompts
+  note: edge: fix-now: core/mod/builtin/jaira-cockpit/hooks/register.tsx:1036 - a ticket missing from one look (a second board that could not be read) changes the ticket value to empty and back, each time setting the 20 minutes to 0, so a hung run is never reported while that repeats (probe: unread 2 of every 14 min, 0 messages in 56 min). Fix: where no ticket was found keep the value of the last look; a test
+  note: edge: core/mod/builtin/jaira-cockpit/hooks/register.tsx:1028 - without /proc (macOS) a run that ended counts as alive for ever; an agent that then waits only for a Monitor of more than 20 min is told its finished run hangs, 20 min later the person too (probe: 1 false message). Needs a rule: without /proc judge no agent while a Monitor with a deadline is open
+  note: limit: a quiet run that is meant to stay up (a dev server) beside a long Monitor is reported as standing still, and a note on the ticket does not stop the line to the person
+  note: limit: a Monitor without a deadline, or a run whose output path is unknown, silences the watch for that agent for good, also after it ended; decided on the ticket: rather silent than disturbed at work
+  note: limit: only agents of the same session are seen, and on macOS CPU time is not: a long run that works but prints nothing gets a line there after 20 min; the release note says so
+review-check: "1. cd ~/code/X_General/jaira-34JPX7 && claude --plugin-dir core/mod/builtin/jaira-cockpit  2. Type: start a background agent named probe that runs 'sleep 4000' with run_in_background, then ends its turn and waits for it - the agent is listed as waiting  3. Leave the session open for 22 minutes - the agent wakes and has a line 'what you wait for has not moved since ...' that names the sleep and when it started  4. If the agent keeps waiting for the sleep, leave it 22 minutes more - the band says that its background agent has stood still since then, and the session tells you so in one line  5. Repeat step 2 with a loop that prints the date every 30 seconds - after 25 minutes nobody has been told anything"
+stop-after-fix: "true"
 ---
 
 # Ein Agent, der auf etwas Totes wartet, wird von selbst geweckt
@@ -115,3 +134,17 @@ review-gaps: "third round: only the correction read, nothing to remove; first ro
 - **2026-12-30 03:43 · Berk** — bughunt: done at 092445465 - closing hunt, 5 findings (5 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/mod/builtin/jaira-cockpit/hooks/progress.ts core/mod/builtin/jaira-cockpit/tests/progress.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/release/notes/34JPX7.md
 - **2026-12-30 03:43 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-30 03:43 · Berk** — decision (worker 2026-12-30): from the closing hunt fixed: a waiting agent without any live run the cockpit can see (workflow or MCP work, a run forgotten after 20 newer ones) is no longer judged - it could be woken wrongly. Left as known limits: an ended persistent Monitor silences the watch, a refused wake in the same moment as a second agent's message, a second board that cannot be read now and then delays the line. The closing hunt read register.tsx, board.ts, board.test.ts and both roles only as the diff with its surroundings, not end to end, though jaira counts it as complete.
+- **2026-12-30 03:45 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-30 03:45 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-30 03:45 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-30 03:45 · Berk** — waiting: check of the last correction (background agent of the worker) since 04:45
+- **2026-12-30 03:48 · Berk** — bughunt: change: core/mod/builtin/jaira-cockpit/hooks/register.tsx:1056 - class: a write into the watches map while watchAgents is still building next is lost, because line 1062 replaces the map (undo of a wake that was dropped; any undo that runs during a later loop has the same window); example: six waiting agents that cannot be told, the session refuses each line at once: undo of the first three runs before 'watches = next', they stay at told 2 and the session never hears of them, only the toast was shown; with one or three agents every line came again; not a blocker: it needs a refused line and a loop still running over other waiting agents; ran: scratch copy of the mod, claude plugin test with 1, 3 and 6 agents (6: 3 of 6 lines said again, exit fail)
+- **2026-12-30 03:48 · Berk** — hunt report: 1 finding, 1 of them change (an edge), as a note on 34JPX7 | read whole: hooks/register.tsx, hooks/progress.ts, tests/progress.test.ts, types/index.d.ts; the correction as a diff with its caller and its tests | not read whole: tests/board.test.ts (12088 lines; only its diff, the world helper in part and the background-agent tests, lines 1590-1710) and core/shipped/shipped.sha256 (checked by command instead: the current hashes of the 5 changed shipped files are in it, no duplicate line); both are left out of files:. Not opened this round: board.ts beyond its diff, the release note, the two SKILL.md. The existing suite was not run, as told. Seen of the ticket: its file name in a git diff --stat, and a one-line comment in board.test.ts naming what it is for
+- **2026-12-30 03:48 · Berk** — bughunt: done at a9f614818 - fix check, 1 findings (1 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/mod/builtin/jaira-cockpit/hooks/progress.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/tests/progress.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts
+- **2026-12-30 03:49 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-30 03:49 · Berk** — waiting: fresh review (background agent of the worker) since 04:49
+- **2026-12-30 03:55 · Berk** — review: ran the 11 background-agent tests of board.test.ts and all of progress.test.ts on a scratch copy (26 pass), go test internal/wintrap core/shipped core/mod core/release and the shipped-version test of core/role ok; two probes confirmed the unread-board and the macOS edge. Not run: the whole cockpit suite, a live 20-minute standstill, macOS and Windows; register.tsx and board.ts read around the change, not end to end
+- **2026-12-30 03:55 · Berk** — review: done at a9f614818
+- **2026-12-30 03:55 · Berk** — review: fix-now: (1) register.tsx:1056 send the wakes after watches = next, so an undo is not lost; (2) register.tsx:1036 keep the last ticket value where the ticket is not in this look. One test each
+- **2026-12-30 03:55 · Berk** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-30 03:56 · Berk** — stop-after-fix set by the worker: the review's two fix-now edges only
