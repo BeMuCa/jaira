@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:22Z
-updated-at: 2026-12-30T06:36:56Z
+updated-at: 2026-12-30T06:37:00Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -41,6 +41,8 @@ claimed-at: 2026-12-30T06:31:29Z
 ## Plan
 
 <Steps, in order — filled in by the pre-process step, or by you.>
+
+- [ ] Regel mit schlechtem und gutem Beispiel in Block, zwei Rollen und Lane
 
 ## Progress
 
