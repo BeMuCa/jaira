@@ -1,7 +1,7 @@
 ---
 id: 01MB271PN1J1FRERXQ3Q98KPD2
 title: "Die Human-Lane unterscheidet Frage, Aufgabe und Information"
-status: testing
+status: review
 ready: true
 creator: Berk
 goal: "Ein Mensch sieht bei einem Ticket, das auf ihn wartet, sofort, ob er etwas beantworten, etwas tun oder nur etwas zur Kenntnis nehmen soll."
@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:20Z
-updated-at: 2026-12-30T10:07:38Z
+updated-at: 2026-12-30T10:07:39Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -85,3 +85,4 @@ hunt-verdict: "pass: two readings, no blocker. First: 3 findings, two fixed in c
 - **2026-12-30 10:02 · Berk** — bughunt: change: core/inbox/chatquestion.go:58 - class: a chat question counts as the ticket's question when only its first line (ending in ? ! . :) starts the field, whatever stands after it, so a different question of the same ticket is left out of the list (until the ticket changes, if answered); example: chat 'Which way?' matches field 'Which way? 1) delete the data 2) keep it', and 'Tests are red.' matches 'Tests are red. Skip them or fix them?'; edge, not a blocker: needs the same opening sentence on the same ticket; ran: scratch test of sameQuestion via go test -overlay (both true)
 - **2026-12-30 10:02 · Berk** — hunt report: 1 finding (1 change, 0 blockers, edge), noted on 98KPD2 | read whole: core/inbox/chatquestion.go and its test; read as diff: core/inbox/inbox.go, internal/cli/flow.go, questionkind_test.go, plus callers (look.go, expiry.go, derive.go ReadGone, core/question, cli/inbox.go) | the full internal/cli package was not run to the end (my 500 s limit, exit 124); core/inbox and core/question pass whole, internal/cli passes for -run 'Kind|Question|Move|LaneOutput|Inbox'
 - **2026-12-30 10:02 · Berk** — bughunt: done at c73062643 - fix check, 1 findings (1 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: .claude/skills/jaira/SKILL.md .jaira/lanes/human.md core/inbox/chatquestion.go core/inbox/chatquestion_test.go core/inbox/derive.go core/inbox/derive_test.go core/inbox/inbox.go core/lane/builtin/30-human.md core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/move/asked_test.go core/move/move.go core/release/notes/98KPD2.md core/role/builtin/jaira-dispatcher/SKILL.md core/role/builtin/jaira-role-lane/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/jaira/SKILL.md core/shipped/lanes/human.1405837caab89c83.md.gz core/shipped/shipped.sha256 core/ticket/decode_once_test.go core/ticket/question.go core/ticket/question_test.go core/ticket/schema.go docs/COMMANDS.md internal/cli/claim.go internal/cli/flow.go internal/cli/questionkind_test.go internal/cli/setfields.go internal/cli/tickets.go internal/cli/web_write.go internal/tui/edit.go internal/tui/followup.go internal/tui/helpmarks_test.go internal/tui/lanefocus.go internal/tui/modal.go internal/tui/model.go internal/tui/pipeline.go internal/tui/settle.go internal/tui/settle_test.go internal/tui/view.go
+- **2026-12-30 10:07 · Berk** — worked: testing on opus-5-6 low (by jaira move)
