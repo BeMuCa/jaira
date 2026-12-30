@@ -631,7 +631,7 @@ func emitPerLane(cmd *cobra.Command, env gate.Env, ready []*ticket.Ticket) error
 		return emit(cmd.OutOrStdout(), map[string]any{"lanes": out, "count": len(out)})
 	}
 
-	w := cmd.OutOrStdout()
+	w := printable(cmd.OutOrStdout())
 	if len(entries) == 0 {
 		fmt.Fprintln(w, "Nothing is actionable. Either everything is done, blocked, or still needs a spec.")
 		return nil
@@ -661,7 +661,7 @@ func warnStaleClaims(cmd *cobra.Command, ts []*ticket.Ticket) {
 	id := session.DefaultID()
 	for _, t := range ts {
 		if line := staleClaimLine(t, id); line != "" {
-			fmt.Fprintf(cmd.ErrOrStderr(), "%s; clear it with: jaira claim %s --release\n", line, ticket.Handle(t.ID))
+			fmt.Fprintf(printable(cmd.ErrOrStderr()), "%s; clear it with: jaira claim %s --release\n", line, ticket.Handle(t.ID))
 		}
 	}
 }
@@ -1081,13 +1081,16 @@ func showForLane(cmd *cobra.Command, s *ticket.Store, env gate.Env, t *ticket.Ti
 		if len(unavailable) > 0 {
 			fmt.Fprintf(w, "git could not show %d of them: %s\n\n", len(unavailable), strings.Join(unavailable, " "))
 		}
-		fmt.Fprintf(w, "```diff\n%s```\n\n", diff)
+		fmt.Fprintf(cmd.OutOrStdout(), "```diff\n%s```\n\n", diff)
 	}
 	// Its own heading, not a line inside the block above: a reader who has to
 	// find a boundary by matching a string finds it wherever the patch happens
 	// to quote it.
 	if worktreeDiff != "" {
-		fmt.Fprintf(w, "## Worktree diff (not committed yet)\n\n```diff\n%s```\n\n", worktreeDiff)
+		fmt.Fprintf(w, "## Worktree diff (not committed yet)\n\n")
+		// Past w: a diff is file content, and a CR or a bidi mark a change adds
+		// is what its reader has to see.
+		fmt.Fprintf(cmd.OutOrStdout(), "```diff\n%s```\n\n", worktreeDiff)
 	}
 	if l.Skill != "" || l.Script != "" || l.ReceiptRequired {
 		fmt.Fprintf(w, "## Skill / script\n\n")

@@ -1,1 +1,1 @@
-- ! Commands jaira prints for pasting hold a name in double quotes, and NAME instead of one with " $ ` % ! or \ in it: put the name in yourself, quoted for your shell.
+- ! Commands jaira prints for pasting hold a name in double quotes, and <name> instead of one with " $ ` % ! or \ in it: put the name in yourself, quoted for your shell.

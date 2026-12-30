@@ -1,7 +1,6 @@
 package inbox
 
 import (
-	"cmp"
 	"crypto/ed25519"
 	"encoding/json"
 	"errors"
@@ -1712,11 +1711,17 @@ func TestTheCommandToPasteRunsNothingFromAName(t *testing.T) {
 		t.Skip("no sh")
 	}
 	// A name a double quoted word cannot hold in every shell is not put in.
-	given := map[string]string{"x$(echo RAN)": "NAME", "`echo RAN`": "NAME", `a"b\c`: "NAME"}
+	given := map[string]string{"x$(echo RAN)": "<name>", "`echo RAN`": "<name>", `a"b\c`: "<name>"}
 	for _, name := range []string{"grace", "Grace Hopper", "x$(echo RAN)", "`echo RAN`", "a'; echo RAN; '", `a"b\c`, "-x"} {
 		cmd := TrustCommand(name, "ab12")
 		out, err := exec.Command(sh, "-c", `jaira() { printf '%s|' "$@"; }; `+cmd).Output()
-		if want := "people|trust|--|" + cmp.Or(given[name], name) + "|ab12|"; err != nil || string(out) != want {
+		if given[name] != "" {
+			if err == nil {
+				t.Errorf("%s runs as it is: %q", cmd, out)
+			}
+			continue
+		}
+		if want := "people|trust|--|" + name + "|ab12|"; err != nil || string(out) != want {
 			t.Errorf("%s gives the shell %q (%v), want %q", cmd, out, err, want)
 		}
 	}

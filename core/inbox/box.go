@@ -540,13 +540,13 @@ func TrustOwnCommand(name, fingerprint string) string {
 // the people list are written by anyone who may push, and no one quoting holds in
 // POSIX shells, PowerShell and cmd.exe alike. So the name goes into double quotes,
 // and one with a sign that any of the three acts on inside them is not put into
-// the command at all: the reader gets NAME to fill in.
+// the command at all: the reader gets <name> to fill in, which run as it is fails in every shell.
 func Arg(name string) string {
 	name = Clean(name)
 	// " and the curly doubles end the string (PowerShell takes each of them), $ and
 	// ` run code there, % and ! expand in cmd.exe, ! in bash, \ escapes the quote.
 	if name == "" || strings.ContainsAny(name, "\"\u201c\u201d\u201e$`%!\\") {
-		return "NAME"
+		return "<name>"
 	}
 	return `"` + name + `"`
 }

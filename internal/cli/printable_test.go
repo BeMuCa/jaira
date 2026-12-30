@@ -35,13 +35,40 @@ func TestShowPrintsNoControlCharacters(t *testing.T) {
 // A command for pasting holds a name only where no shell acts on it.
 func TestPastedNamesCannotRunAnything(t *testing.T) {
 	for _, name := range []string{`a"; calc; "`, "a\u201d; calc; \u201c", "a\u201e&calc", "$(calc)", "`calc`", "%COMSPEC%", "!x!", `a\`} {
-		if got := inbox.TrustCommand(name, "fp"); got != "jaira people trust -- NAME fp" {
+		if got := inbox.TrustCommand(name, "fp"); got != "jaira people trust -- <name> fp" {
 			t.Errorf("%q: %s", name, got)
 		}
 	}
 	for _, name := range []string{"Ada Lovelace", "O'Brien", "O\u2019Brien", "x'; calc & | < > ^ '"} {
 		if got, want := inbox.TrustCommand(name, "fp"), `jaira people trust -- "`+name+`" fp`; got != want {
 			t.Errorf("%q: %s, want %s", name, got, want)
+		}
+	}
+}
+
+// The two places that wrote around the filter: the per-lane table and the
+// warning about an abandoned claim.
+func TestNextPrintsNoControlCharacters(t *testing.T) {
+	t.Setenv("JAIRA_USER", "berk")
+	dir := t.TempDir()
+	s, err := ticket.At(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Init(); err != nil {
+		t.Fatal(err)
+	}
+	bad := "a\x1b]0;x\x07b"
+	id := jsonOf(t, dir, "create", bad, "--goal", "g", "--context", "c", "--dod", "d")["id"].(string)
+	for _, args := range [][]string{{"set", id, "claimed-by=" + bad}, {"move", id, "--to", "todo"}} {
+		if out, err := runCLI(t, dir, args...); err != nil {
+			t.Fatalf("%v: %v\n%s", args, err, out)
+		}
+	}
+	for _, args := range [][]string{{"next"}, {"next", "--per-lane"}} {
+		out, err := runCLI(t, dir, args...)
+		if err != nil || !strings.Contains(out, "a]0;xb") || strings.ContainsAny(out, "\x1b\x07") {
+			t.Errorf("%v: %v\n%q", args, err, out)
 		}
 	}
 }
