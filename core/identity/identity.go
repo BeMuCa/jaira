@@ -236,13 +236,13 @@ func AliasesIn(list *people.List, git people.Me) []string {
 }
 
 // Held are the names this computer holds for the person at it by itself: JAIRA_USER
-// alone where it is set, else the name chosen here, git's and the alias file's. The
+// alone where it is set, else the names chosen here, git's and the alias file's. The
 // people list, which everybody who may push can write, has no say in them.
 func Held(dir string) []string {
 	git := gitConfig(dir, "user.name")
 	names := []string{raw(git)}
 	if !ByEnv() {
-		names = append(append(names, MachineName(), gitConfig(dir, "user.email")), aliasFile()...)
+		names = append(append(names, MachineName(), HereName(dir), gitConfig(dir, "user.email")), aliasFile()...)
 	}
 	return slices.DeleteFunc(names, func(n string) bool { return strings.TrimSpace(n) == "" || n == Unknown })
 }

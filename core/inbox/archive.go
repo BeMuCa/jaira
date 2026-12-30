@@ -29,6 +29,8 @@ type Stored struct {
 	// older than the encryption or from anybody who may push. From is whose inbox
 	// ref it was on.
 	Unproven bool `json:"unproven,omitempty"`
+	// AnswerTo is Re of a deleted answer: the question stays answered.
+	AnswerTo string `json:"answer_to,omitempty"`
 	*Mail
 }
 
@@ -104,6 +106,26 @@ func History(home, board string) ([]Stored, error) {
 	for _, s := range all {
 		if s.Board == board && !s.Deleted {
 			out = append(out, s)
+		}
+	}
+	return out, nil
+}
+
+// repliedTo are the keys of the questions of one board that this user has answered,
+// also where the answer was deleted since.
+func repliedTo(home, board string) (map[string]bool, error) {
+	all, _, err := readArchive(home)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]bool{}
+	for _, s := range all {
+		switch {
+		case s.Board != board || !s.Out:
+		case s.AnswerTo != "":
+			out[s.AnswerTo] = true
+		case s.Mail != nil && s.Re != "":
+			out[s.Re] = true
 		}
 	}
 	return out, nil
@@ -205,7 +227,11 @@ func Forget(home, key string) (bool, error) {
 			continue
 		}
 		found = true
-		if lines[i], err = json.Marshal(Stored{Key: s.Key, Board: s.Board, Out: s.Out, Deleted: true}); err != nil {
+		gone := Stored{Key: s.Key, Board: s.Board, Out: s.Out, Deleted: true}
+		if s.Mail != nil && s.Out {
+			gone.AnswerTo = s.Re
+		}
+		if lines[i], err = json.Marshal(gone); err != nil {
 			return false, err
 		}
 	}

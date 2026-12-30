@@ -120,7 +120,7 @@ func TestAnOwnComputerTakesTheSwitchAndTheOwnLine(t *testing.T) {
 				if _, others, err := grace.MyKeys(); err != nil || len(others) != 1 {
 					t.Fatalf("her other computers: %v, %v; want one", others, err)
 				}
-				if _, _, err := grace.Disown(fp); err != nil {
+				if _, _, _, err := grace.Disown(fp); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -246,7 +246,7 @@ func TestADisownedKeyStaysOut(t *testing.T) {
 		t.Fatalf("%d other computers, want the one", n)
 	}
 
-	if off, _, err := one.Disown(fp); err != nil || !off {
+	if off, _, _, err := one.Disown(fp); err != nil || !off {
 		t.Fatalf("Disown: %v, %v", off, err)
 	}
 	if n, s := mine(), signatures(t, one); n != 0 || s != 0 {
@@ -264,10 +264,10 @@ func TestADisownedKeyStaysOut(t *testing.T) {
 	if _, err := one.Confirm("ada", fp, true, nil); err != nil || mine() != 1 {
 		t.Errorf("confirmed again with the switch: %v", err)
 	}
-	if _, _, err := one.Disown(fingerprintOf(t, one)); !errors.Is(err, ErrThisComputer) {
+	if _, _, _, err := one.Disown(fingerprintOf(t, one)); !errors.Is(err, ErrThisComputer) {
 		t.Errorf("this computer's key: %v", err)
 	}
-	if _, _, err := one.Disown("0000"); !errors.Is(err, ErrNoSuchKey) {
+	if _, _, _, err := one.Disown("0000"); !errors.Is(err, ErrNoSuchKey) {
 		t.Errorf("a key nobody has: %v", err)
 	}
 }
@@ -379,7 +379,7 @@ func TestAnOwnKeyIsNotConfirmedForSomebodyElse(t *testing.T) {
 			t.Errorf("confirm for work: %v, want %v", err, want)
 		}
 	}
-	if _, _, err := one.Disown(fp); err != nil {
+	if _, _, _, err := one.Disown(fp); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := one.Confirm("work", fp, false, nil); err != nil {
@@ -435,6 +435,9 @@ func TestALineUnderANameNotHeldIsSaid(t *testing.T) {
 	if len(es) != 1 || !strings.Contains(es[0].Text, "jaira whoami --set 'ada'") {
 		t.Fatalf("notices %+v, want one with the command", es)
 	}
+	if !strings.Contains(es[0].Text, "jaira whoami --here 'ada'") {
+		t.Errorf("notice %q does not say how to hold the name on this board alone", es[0].Text)
+	}
 	if _, others, err := one.MyKeys(); err != nil || len(others) != 0 {
 		t.Errorf("other computers %v, %v; want none before the name is held", others, err)
 	}
@@ -454,8 +457,8 @@ func TestALineUnderANameNotHeldIsSaid(t *testing.T) {
 	}
 	agent := *one
 	agent.Agent = true
-	if es := notices(&agent); len(es) != 0 {
-		t.Errorf("an agent's name put %+v into the person's inbox", es)
+	if es := notices(&agent); len(es) != 1 {
+		t.Errorf("an agent's fetch changed the person's notices: %+v", es)
 	}
 
 	// What the command does.
@@ -485,7 +488,7 @@ func TestADisownedKeyLosesTheSignatureOnEveryLine(t *testing.T) {
 	}
 	one.Me, one.Held = []string{"lovelace", "ada"}, func() []string { return []string{"ada"} }
 	editList(t, one, func(l *people.List) { _ = l.Rename("ada", "lovelace") })
-	off, left, err := one.Disown(fp)
+	off, left, _, err := one.Disown(fp)
 	if err != nil || !off || !slices.Equal(left, []string{"lovelace"}) || signatures(t, one) != 0 {
 		t.Fatalf("Disown: %v, %q, %v; %d signatures left, want none and the line named", off, left, err, signatures(t, one))
 	}
@@ -498,7 +501,7 @@ func TestADisownedKeyLosesTheSignatureOnEveryLine(t *testing.T) {
 		}
 	}
 	one.Held = func() []string { return []string{"ada", "lovelace"} }
-	if off, left, err := one.Disown(fp); err != nil || !off || len(left) != 0 {
+	if off, left, _, err := one.Disown(fp); err != nil || !off || len(left) != 0 {
 		t.Errorf("Disown once the name is held: %v, %q, %v", off, left, err)
 	}
 }

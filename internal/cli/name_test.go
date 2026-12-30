@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -272,6 +273,12 @@ func TestANameOfSomebodyElseGivesAnotherOneHere(t *testing.T) {
 		t.Fatalf("a taken name was not asked about again:\n%s", out)
 	}
 	wantCurrent(t, grace, "Alex G")
+	if held := coreidentity.Held(grace); !slices.Contains(held, "Alex G") {
+		t.Fatalf("the name of this board is not held: %v", held)
+	}
+	if held := coreidentity.Held(ada); slices.Contains(held, "Alex G") {
+		t.Fatalf("held on another board too: %v", held)
+	}
 	if coreidentity.MachineName() != "Alex" || coreidentity.IsMe(grace, "Alex") || coreidentity.IsMe(grace, "vscode") {
 		t.Fatalf("computer: %q, aliases %v", coreidentity.MachineName(), coreidentity.Aliases(grace))
 	}

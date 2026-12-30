@@ -265,6 +265,11 @@ A person types this at a terminal; it is refused anywhere else.`,
 				if err != nil {
 					return err
 				}
+				for i := range peers {
+					if peers[i].Here {
+						peers[i].Name = hostName()
+					}
+				}
 				if g.jsonOut {
 					return emit(w, map[string]any{"computers": peers})
 				}
@@ -282,6 +287,10 @@ A person types this at a terminal; it is refused anywhere else.`,
 					fmt.Fprintf(w, "No other confirmed computer. Confirm one with: %s\n", inbox.TrustOwnCommand(identity(), "<fingerprint>"))
 				}
 				return nil
+			}
+			if peers, err := node.Peers(); err == nil && inbox.TypedID(args[0]) == peers[0].ID {
+				return fail(ExitValidation, "this_computer", "%v (%s); nothing was changed. Run the command on the computer that is to start workers there, with its fingerprint",
+					inbox.ErrThisComputer, inbox.Clean(hostName()))
 			}
 			if !rm && !atATerminal() {
 				return fail(ExitValidation, "person_only", "a person allows a computer, at a terminal on this one: jaira worker allow %s", args[0])

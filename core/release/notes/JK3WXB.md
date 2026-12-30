@@ -1,0 +1,6 @@
+- ! Where 'jaira inbox' says the people list calls you by a name this computer does not know, you can now answer for one board with 'jaira whoami --here <name>'; if you used --here before this version, run it once more on that board.
+- ! A key that stands beside this computer's own on one line no longer counts just for being seen first: confirm it with 'jaira people trust --own' if it is yours.
+- Run 'jaira people trust --own' and 'jaira worker allow' with the key of the OTHER computer: with this computer's own key they now exit 3, change nothing and name the computer.
+- Read the refusals of 'jaira people trust' and 'jaira people distrust' for the command to run next.
+- After 'jaira people distrust', check the keys it lists as signed by the dropped one; '--json' names them as 'signed_by_it'.
+- A question you answered stays answered when you delete the answer in 'jaira messages'.
