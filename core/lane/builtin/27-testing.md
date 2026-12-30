@@ -219,8 +219,8 @@ alone never starts a round.
   you would do — take the cause out, correct once more, or keep it as a known
   limit — and ask the teamlead, without one a person:
   `jaira set <handle> question="limit of four readings: <blocker>. I would <...>"`.
-  The answer is a note `decision (teamlead <date>): hunt: ...`; one signed by a worker
-  or dispatcher does not count. With it `jaira hunt` goes on: a correction it
+  The answer is a note `decision (teamlead <date>): hunt: ...`; only a signature that
+  starts with `teamlead` or with a person's name counts. With it `jaira hunt` goes on: a correction it
   allows is read like any other, a known limit is named in `hunt-verdict`.
 - **Pass.** Both fields start with `pass:`. Say what you ran and what you
   saw, and move the ticket on. Never certify what you did not run: "the tests

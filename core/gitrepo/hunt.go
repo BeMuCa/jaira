@@ -6,7 +6,11 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
+	"github.com/BeMuCa/jaira/core/gitref"
+	"github.com/BeMuCa/jaira/core/people"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -35,6 +39,9 @@ type Hunt struct {
 	// ClosingDue: a hunt found a blocker, and the whole change was not read
 	// once more since (HuntPlan).
 	ClosingDue bool `json:"closing_due"`
+	// Open: the newest hunt found a blocker that no later hunt and no
+	// decision settled, or the limit of readings holds.
+	Open bool `json:"open"`
 }
 
 // The states a Hunt reports.
@@ -53,12 +60,15 @@ var huntDone = regexp.MustCompile(`^bughunt: done at ([0-9a-f]{7,40})\b`)
 var (
 	huntClosing = regexp.MustCompile(`^bughunt: done at [0-9a-f]{7,40} - closing hunt\b`)
 	huntBlocker = regexp.MustCompile(`^bughunt: change: blocker:`)
+	// A closing line's own count of blockers, and the line a second hunter
+	// for secrets ends with.
+	huntNoBlocker = regexp.MustCompile(`\b0 (of them (a )?blockers?|findings|change)\b`)
+	secretsDone   = regexp.MustCompile(`^secrets hunt: done\b`)
 	// A decision about the hunts settles a blocker; 'hunt:' keeps a decision
-	// about anything else from doing it. It also lets the hunts go on past
-	// MaxHuntReads, unless the agent that carries the ticket signed it: the
-	// limit is there so that somebody else looks.
-	decision        = regexp.MustCompile(`(?i)^decision\s*\(([^)]+)\)\s*:\s*hunt:`)
-	decisionByAgent = regexp.MustCompile(`(?i)^\s*(jaira[-_ ])?(role[-_ ])?(worker|dispatcher|agent|bughunt)`)
+	// about anything else from doing it. It lets the hunts go on past
+	// MaxHuntReads only when the teamlead or a person signed it: the limit is
+	// there so that somebody else than an agent on the ticket looks.
+	decision = regexp.MustCompile(`(?i)^decision\s*\(([^)]+)\)\s*:\s*hunt:`)
 )
 
 // MaxHuntReads is how often agents read a ticket's change before a blocker in
@@ -72,35 +82,89 @@ type huntLog struct {
 	files   []string // what it lists; empty means all code
 	found   bool     // some hunt found a blocker
 	open    bool     // the newest did, and no decision was written since
-	overdue bool     // open, or decided only by the agent carrying the ticket
+	overdue bool     // open, or not decided by the teamlead or a person
 	closed  bool     // the closing hunt ran
 }
 
-func readHunts(t *ticket.Ticket) huntLog {
+// readHunts reads the hunts off the notes. persons are the names whose
+// decision lifts the limit, beside the teamlead's.
+func readHunts(t *ticket.Ticket, persons []string) huntLog {
 	var l huntLog
-	blocker := false
+	// blocker notes since the last closing line; secrets: a second hunter's
+	// last line stands behind them.
+	blocker, secrets := false, false
 	for _, n := range ticket.Notes(t.Body) {
 		text := strings.TrimSpace(n.Text)
 		switch {
 		case huntBlocker.MatchString(text):
-			blocker, l.found = true, true
+			blocker = true
+		case secretsDone.MatchString(text):
+			secrets = secrets || blocker && !huntNoBlocker.MatchString(text)
 		case huntDone.MatchString(text):
 			l.reads++
 			l.at = huntDone.FindStringSubmatch(text)[1]
 			l.files = nil
+			counts := text
 			if at := strings.LastIndex(text, "files: "); at >= 0 {
-				l.files = strings.Fields(text[at+len("files: "):])
+				counts = text[:at]
+				l.files = splitHuntFiles(text[at+len("files: "):])
 			}
 			l.closed = l.closed || huntClosing.MatchString(text)
-			l.open, l.overdue, blocker = blocker, blocker, false
+			// A hunter that died between its blocker note and its closing
+			// line must not count against the next one, which found none.
+			found := secrets || blocker && !huntNoBlocker.MatchString(counts)
+			l.open, l.overdue, l.found = found, found, l.found || found
+			blocker, secrets = false, false
 		case decision.MatchString(text):
 			l.open = false
-			if !decisionByAgent.MatchString(decision.FindStringSubmatch(text)[1]) {
+			if liftsLimit(decision.FindStringSubmatch(text)[1], persons) {
 				l.overdue = false
 			}
 		}
 	}
 	return l
+}
+
+// liftsLimit reports a signature that begins with "teamlead" or with a name of
+// a person: "Alex via jaira-8b, 2026-12-28" is Alex's.
+func liftsLimit(signed string, persons []string) bool {
+	signed = strings.ToLower(strings.TrimSpace(signed))
+	return slices.ContainsFunc(append([]string{"teamlead"}, persons...), func(name string) bool {
+		rest, ok := strings.CutPrefix(signed, strings.ToLower(strings.TrimSpace(name)))
+		next, _ := utf8.DecodeRuneInString(rest)
+		return ok && strings.TrimSpace(name) != "" && (rest == "" || !unicode.IsLetter(next) && !unicode.IsDigit(next) && next != '-' && next != '_')
+	})
+}
+
+// persons are the names the board knows people by, and t's own two. A list
+// that cannot be read leaves those two: the teamlead still decides.
+func (r *Repo) persons(t *ticket.Ticket) []string {
+	names := []string{t.Assignee, t.Creator}
+	if l, err := people.Load(&gitref.Repo{Dir: r.Dir}); err == nil {
+		for _, p := range l.People {
+			names = append(append(names, p.Name), p.Aliases...)
+		}
+	}
+	return names
+}
+
+// JoinHuntFiles writes the file list of a closing line: a space in a name is
+// escaped, so the list splits back into the same names.
+func JoinHuntFiles(files []string) string {
+	escaped := make([]string, len(files))
+	for i, f := range files {
+		escaped[i] = strings.ReplaceAll(f, " ", `\ `)
+	}
+	return strings.Join(escaped, " ")
+}
+
+func splitHuntFiles(list string) []string {
+	const space = "\x00"
+	files := strings.Fields(strings.ReplaceAll(list, `\ `, space))
+	for i := range files {
+		files[i] = strings.ReplaceAll(files[i], space, " ")
+	}
+	return files
 }
 
 // The readings HuntPlan asks for.
@@ -185,16 +249,16 @@ func (r *Repo) HuntPlan(t *ticket.Ticket) (Plan, error) {
 	p.Uncommitted = append(p.Uncommitted, uncommitted...)
 	edited := slices.ContainsFunc(all, func(f string) bool { return slices.Contains(uncommitted, f) })
 
-	log := readHunts(t)
+	log := readHunts(t, r.persons(t))
 	p.Reads = log.reads
 	var since []string
 	reached := false
 	if log.reads > 0 {
 		_, err := r.run("merge-base", "--is-ancestor", log.at, "HEAD")
 		if reached = err == nil; reached {
-			// A merge is left out, as in HuntCoverage: it brings in what
-			// other tickets changed.
-			later, err := r.run("rev-list", "--no-merges", log.at+"..HEAD")
+			// A merge of the ticket counts: codeOf lists of it only what
+			// differs from every parent, so what its resolution wrote.
+			later, err := r.run("rev-list", log.at+"..HEAD")
 			if err != nil {
 				return p, err
 			}
@@ -290,11 +354,12 @@ func (r *Repo) LastHunt(t *ticket.Ticket, leftOut bool) *Hunt {
 }
 
 func (r *Repo) newestHunt(t *ticket.Ticket) *Hunt {
-	log := readHunts(t)
+	log := readHunts(t, r.persons(t))
 	if log.reads == 0 {
 		return nil
 	}
-	h := &Hunt{At: log.at, State: HuntOK, ClosingDue: log.found && !log.closed}
+	h := &Hunt{At: log.at, State: HuntOK, ClosingDue: log.found && !log.closed,
+		Open: log.open || log.overdue && log.reads >= MaxHuntReads}
 	switch state, err := r.HuntCoverage(log.at, t.ID, log.files); {
 	case err != nil || state == HuntUnknown:
 		h.State = HuntUnsure
@@ -313,6 +378,7 @@ type HuntReport struct {
 	At          string
 	Head        string
 	ClosingDue  bool
+	Open        bool
 }
 
 // HuntCheck is what the gate asks before a ticket reaches the lane a person
@@ -332,7 +398,7 @@ func (r *Repo) HuntCheck(t *ticket.Ticket) HuntReport {
 	rep := HuntReport{CodeChanged: true}
 	rep.Head, _ = r.HeadSHA()
 	if h := r.LastHunt(t, false); h != nil {
-		rep.State, rep.At, rep.ClosingDue = h.State, h.At, h.ClosingDue
+		rep.State, rep.At, rep.ClosingDue, rep.Open = h.State, h.At, h.ClosingDue, h.Open
 	}
 	return rep
 }

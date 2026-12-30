@@ -372,11 +372,12 @@ const (
 )
 
 // HuntCoverage compares commits only, never clocks: a hunt is stale when a
-// commit since then that names the ticket and is no merge touched the paths
-// it read. Every commit of a ticket names it (the house rule its commit list
-// is built from), so master merged into the branch — work other people
-// reviewed — does not count, on the branch or after it was merged; what a
-// merge's conflict resolution wrote does not either. The limit of that rule:
+// commit since then that names the ticket touched the paths it read; of a
+// merge only what differs from every parent counts. Every commit of a ticket
+// names it (the house rule its commit list is built from), so master merged
+// into the branch — work other people reviewed — does not count, on the
+// branch or after it was merged; what a merge's conflict resolution wrote
+// does. The limit of that rule:
 // a commit of this ticket that does not name it is not seen. A commit that is
 // no ancestor of HEAD — the hunt ran on a branch this checkout does not have
 // — reads as stale. Board data — everything under .jaira/ but the lane
@@ -407,7 +408,7 @@ func (r *Repo) HuntCoverage(commit, ticketID string, paths []string) (HuntState,
 	if err != nil {
 		return HuntStale, err
 	}
-	own, err := r.run(append([]string{"-c", "core.quotePath=false", "log", "--no-merges", "--format=", "--name-only", "-z", "--extended-regexp", "--regexp-ignore-case", "--grep=" + namesTicket(ticketID), commit + "..HEAD", "--"}, specs...)...)
+	own, err := r.run(append([]string{"-c", "core.quotePath=false", "log", "--diff-merges=dense-combined", "--format=", "--name-only", "-z", "--extended-regexp", "--regexp-ignore-case", "--grep=" + namesTicket(ticketID), commit + "..HEAD", "--"}, specs...)...)
 	if err != nil {
 		return HuntStale, err
 	}

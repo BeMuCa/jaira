@@ -1,0 +1,5 @@
+- ! The move to signoff now also refuses a ticket whose last bug hunt found a blocker that nothing corrected or settled: correct it, or write 'decision (<who> <date>): hunt: ...'.
+- ! The limit of four bug-hunt readings is lifted only by a decision signed 'teamlead' or with a person's name (the board's people, the ticket's assignee or creator), no longer by any name that is not an agent's.
+- A conflict resolution in a merge commit that names the ticket now makes the bug hunt stale, and the next 'jaira hunt' lists those files.
+- A blocker note of a hunt that never wrote its closing line no longer counts against the next hunt that found none.
+- 'jaira hunt' writes a space in a file name as backslash-space in the closing line, so the line reads back as the same files.
