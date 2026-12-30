@@ -1,7 +1,7 @@
 ---
 id: 01MB271XS4AGKQQSA0TXE48MAA
 title: "Aus einer Notification zu jedem Ticket springen, das darin vorkommt"
-status: in-progress
+status: critique
 ready: true
 creator: Berk
 goal: "Wer in den Notifications eine Ticket-ID liest, kommt mit einer Taste zu diesem Ticket und mit esc zurueck."
@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:27Z
-updated-at: 2026-12-30T07:53:25Z
+updated-at: 2026-12-30T07:53:26Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -100,3 +100,4 @@ stop-after-fix: "true"
 - **2026-12-30 07:51 · Berk** — review: fix-now: internal/tui/notetickets.go:92 - when LoadAnywhere found the ticket, take the place for the footer from t.Rejected and link.PlaceOf(path) instead of the index of the last reload; test: build the index, archive the ticket, then m and enter name the archive
 - **2026-12-30 07:51 · Berk** — worked: review on opus-5-6 medium (by jaira move)
 - **2026-12-30 07:53 · Berk** — stop-after-fix set by the worker: the correction is under 50 lines and touches no lock and no parser. The place in the footer comes from the file just read.
+- **2026-12-30 07:53 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
