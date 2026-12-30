@@ -20,7 +20,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:30Z
-updated-at: 2026-12-30T03:20:31Z
+updated-at: 2026-12-30T03:20:35Z
 updated-by: Berk
 claimed-by: GFSJHW-460808
 claimed-at: 2026-12-30T03:20:28Z
@@ -30,6 +30,8 @@ outcome-why: "The chat listed everybody who was active in 30 days, also people w
 outcome-resolves: "All items but the one a person sees. Class: every path that wrote the key unasked goes through Box.PublishKey, which asks for a mailbox first. Checked: concurrency (off is read again on the newest list inside the leased write and once more before a message goes out; a kept yes never undoes an off), error paths (offline and unshared boards keep the yes, a refused push keeps it and is told, no git repository is an error), input (joined lines, token twice, two people in one clone, a name not linked yet), permissions (a key a stranger puts on a line can make that person's computer add its public key too; it is told)."
 review-summary: "Read whole at 52a282e91, not as a delta. A message key now goes on the people list only through a mailbox. 'jaira init' asks at a terminal, the Chat tab explains it and o creates it, 'jaira mailbox on' and 'off' do both. A yes that cannot be carried out is kept in the clone and done by a later fetch; an off made since wins over it. Off keeps the keys and marks the line, so older messages stay proven and readable. A send refuses without a mailbox on both sides, puts the key on the list first and takes sender, keys and warnings from that newest list. Chat tab and web page list people with a mailbox and people there are messages with. Another computer of a mailbox owner still adds its key unasked, and there the check who the owner is goes by git's name alone, see the blocker."
 review-gaps: |-
+  blocker: goal and the decision of 2026-12-30 (a key published without the person's yes) - core/inbox/mailbox.go:192 joins the mailbox of whatever line git's user.name or email leads to, also where that line carries only another computer's id and its name is not one this computer holds. Example: Anna (jaira name anna, git name dev, mailbox on) and Bob on another computer with git name dev and no jaira name yet; Bob only runs 'jaira inbox', 'jaira mailbox' or 'jaira msg', and his key stands on Anna's line on the remote. He was never asked. By reading, opening the board does it too (internal/tui/refs.go:190).
+  note: the same with 'jaira msg': Bob is told 'Sent to grace' with exit 0, and Grace gets 'message that cannot be opened', from anna, until she confirms the key (core/inbox/box.go:155). Nothing sent to Anna can be read by Bob.
   note: with two people sharing one jaira home on one computer, one key stands on both lines and counts for neither: a message between them is refused with "has no mailbox on this board yet". Before, only the second one was.
   note: who has only a git name that is also the git name on somebody else's line, and no chosen jaira name, is taken for that person: 'jaira mailbox off' then switches the other person's mailbox off (core/inbox/mailbox.go:165). Senders are told, the other person is not; 'jaira mailbox on' brings it back.
   note: the kept yes is one file per clone: another user of the same clone (an agent with JAIRA_USER) can remove it (core/inbox/mailbox.go:239, :162, :77). Nothing is created then, and nothing says so; 'jaira mailbox on' again.
