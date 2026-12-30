@@ -1,7 +1,7 @@
 ---
 id: 01MB2B19MQJBAP6V6EGE7ZB172
 title: "Eine Settings-Seite zeigt alles, was jaira regelmaessig von selbst tut, und wie oft"
-status: critique
+status: optimize
 ready: true
 creator: Berk
 assignee: Berk
@@ -76,3 +76,4 @@ review-gaps: |-
 4. The board looks every 10 s whether a fetch is due instead of sleeping the whole interval, so a shorter one counts at once. 'jaira web' takes a new interval at its next start.
 5. Last run: what keeps a stamp is read there; board, commands and cockpit note theirs. What nobody notes says 'last run not noted'.
 - **2026-12-30 11:16 · Berk** — critique, diff read first: the open board slept out an old, longer interval for the ticket files; corrected before the commit (tickEvery). Kept: the cockpit has its own copy of the small table, as it cannot import Go; a test holds both together. Kept: 'jaira web' takes a new interval at its next start - the page says so.
+- **2026-12-30 11:16 · Berk** — worked: critique on opus-5-6 low (by jaira move)
