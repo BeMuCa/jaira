@@ -1,7 +1,7 @@
 ---
 id: 01MB271RZZA239P2Y1DS0PME2J
 title: "Ziel eines Tickets ist allein verstaendlich, ohne andere Tickets oder Berichte zu kennen"
-status: in-progress
+status: critique
 ready: true
 creator: Berk
 goal: "Ein Mensch, der nur Titel und Ziel eines Tickets liest, weiss, was am Ende anders ist und fuer wen."
@@ -81,3 +81,4 @@ blocker-rule: "a warning on a goal that says itself what is wanted, or a ticket 
 - **2026-12-30 06:51 · Berk** — bughunt: pre-existing: core/agentfile/agentfile.go:34-37 and core/board/announce.go:619-620 (removeBlock) - class: the jaira block is located by the first substring match of the start marker, so a marker quoted in the user own prose counts as the start and everything from there to the end marker is overwritten or removed (data loss); example: CLAUDE.md with the line "jaira writes between `<!-- jaira:start -->` and the end marker." followed by own rules and then the real block: "jaira update" exits 0 and the own rules are gone; same with "jaira update --agent-file claude" on AGENTS.md. blame: a94b0088 (Bounds), aff2304a (removeBlock), both older than the ticket. ran: both commands on a throwaway board
 - **2026-12-30 06:51 · Berk** — hunt report: 3 findings, 2 change (no blocker) and 1 pre-existing, all as notes on 0PME2J | read whole: announce.go, announce_test.go, the jaira and brainstorm skill texts and the brainstorm lane (copies compared identical); read as diff plus surrounding functions: internal/cli tickets.go and goal_test.go, shipped.sha256, release note; shipped-history --check green | not checked: the rest of internal/cli (no suite run); core/role remoteworker tests fail here with exit status 128, cause not found, the change touches no Go code in core/role; git show --stat showed me ticket file names, their content not read
 - **2026-12-30 06:51 · Berk** — bughunt: done at e077f9f36 - first hunt, 3 findings (2 change, 0 of them blockers, 1 pre-existing); concurrency, error paths, input, permissions checked; files: .claude/skills/jaira/SKILL.md .jaira/lanes/brainstorm.md core/board/announce.go core/board/announce_test.go core/lane/builtin/05-brainstorm.md core/release/notes/0PME2J.md core/role/builtin/jaira-role-brainstorm/SKILL.md core/role/jaira/SKILL.md core/shipped/lanes/brainstorm.0d6a105f8d5178d8.md.gz core/shipped/shipped.sha256 internal/cli/goal_test.go internal/cli/tickets.go
+- **2026-12-30 06:52 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
