@@ -16,7 +16,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:17Z
-updated-at: 2026-12-30T05:29:08Z
+updated-at: 2026-12-30T05:29:11Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -34,7 +34,8 @@ claimed-at: 2026-12-30T05:26:44Z
   proof: internal/tui/filterlane_test.go TestFilterLeavesAnEmptiedLane/no_hit_stays
 - [x] Gibt es genau einen Treffer, ist er danach ausgewaehlt; Test
   proof: internal/tui/filterlane_test.go TestFilterLeavesAnEmptiedLane/the_only_hit
-- [ ] Mit den Pfeiltasten verhaelt sich das Board wie bisher; Test
+- [x] Mit den Pfeiltasten verhaelt sich das Board wie bisher; Test
+  proof: internal/tui/filterlane_test.go TestFilterLeavesTheArrowsAlone, lanewindow_test.go TestArrows*
 - [ ] Release-Notiz in core/release/notes/<HANDLE>.md
 
 ## Options
