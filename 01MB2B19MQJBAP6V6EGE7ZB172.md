@@ -21,7 +21,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:01Z
-updated-at: 2026-12-30T13:59:39Z
+updated-at: 2026-12-30T13:59:42Z
 updated-by: Berk
 claimed-by: GFSJHW-1878999
 claimed-at: 2026-12-30T13:32:57Z
@@ -148,3 +148,4 @@ stop-after-fix: ""
 - **2026-12-30 13:51 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
 - **2026-12-30 13:59 · Berk** — bughunt: change: core/mod/builtin/jaira-cockpit/hooks/register.tsx:2481 - class: an interval that is no whole number of minutes, on a task asked about once a minute, runs up to 30 s more often than set, also at :972 (cockpit-cleanup), as HALF_A_LOOK_MS takes 30 s off every interval and not only the few ms of jitter; example: cockpit-pull-requests 90s asks the forge every 60 s, 80s too, while the page says 'every 1m30s'; no blocker: never below the floor by more than one early look, and whole minutes are right; ran: probe with the mock clock in a scratch copy, claude plugin test: reads in 10 min 1m=10 80s=10 90s=10 100s=5 2m=5 5m=2
 - **2026-12-30 13:59 · Berk** — bughunt: change: core/mod/builtin/jaira-cockpit/hooks/register.tsx:1286 - class: the record of last runs is lost for good when its one write does not hold: ran is cleared before $.fs.write, and the file is read, merged and written without a lock, so two cockpits writing at once drop each other's entries (that half: read only); example: cockpit-runs.json cannot be written in the minute the pull requests were read, and the page shows 'last run not noted' or an older time until the next read; no blocker: display only; ran: probe in a scratch copy, one refused write, then two good minutes: the file has cockpit-minute and cockpit-phone, cockpit-pull-requests is missing
+- **2026-12-30 13:59 · Berk** — bughunt: change: internal/tui/model.go:620 - class: a run is noted where nothing was done: ReadRefs answers without an error and without git on a board with no usable remote (core/refsync/refs.go:17), and reload notes board-refs all the same; the fetch got a guard for this (refs.go:185), this one did not; example: on a board without a remote the settings page says 'Look at the refs in the clone ... just now' though git was never asked; no blocker: display only; ran: go test ./internal/tui -run LastRun (TestTheLastRunIsNotedWhereTheWorkIsDone passes on a board without a remote and asserts exactly this note)
