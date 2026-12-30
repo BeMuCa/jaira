@@ -1,7 +1,7 @@
 ---
 id: 01MB2B19MQJBAP6V6EGE7ZB172
 title: "Eine Settings-Seite zeigt alles, was jaira regelmaessig von selbst tut, und wie oft"
-status: optimize
+status: testing
 ready: true
 creator: Berk
 assignee: Berk
@@ -21,7 +21,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:01Z
-updated-at: 2026-12-30T13:26:51Z
+updated-at: 2026-12-30T13:26:52Z
 updated-by: Berk
 claimed-by: 7ZB172-worker
 claimed-at: 2026-12-30T12:32:21Z
@@ -140,3 +140,4 @@ stop-after-fix: "true"
 - **2026-12-30 13:26 · Berk** — round 4, lean (stop-after-fix set): the three fix-now edges of the review, 33 lines, no lock and no parser. The schedule of the fetch reads its own mark (fetch-tried), so a board without a remote does not try with every tick.
 - **2026-12-30 13:26 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
 - **2026-12-30 13:26 · Berk** — worked: critique on opus-5-6 low (by jaira move)
+- **2026-12-30 13:26 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
