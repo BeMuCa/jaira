@@ -16,7 +16,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:07Z
-updated-at: 2026-12-30T06:19:26Z
+updated-at: 2026-12-30T06:19:29Z
 updated-by: Berk
 claimed-by: 0SXRSV-worker
 claimed-at: 2026-12-30T06:18:41Z
@@ -28,7 +28,8 @@ claimed-at: 2026-12-30T06:18:41Z
 
 - [x] Der Entwurf steht grau unter der Unterhaltung, sobald die Person ausgewaehlt ist; Test
   proof: internal/tui/inbox_test.go TestADraftIsSeenAndWrittenOnWithOneEnter
-- [ ] Gibt es einen Entwurf, oeffnet ein Enter auf der Person direkt die Schreibzeile mit dem Cursor am Ende; Test
+- [x] Gibt es einen Entwurf, oeffnet ein Enter auf der Person direkt die Schreibzeile mit dem Cursor am Ende; Test
+  proof: internal/tui/inbox_test.go TestADraftIsSeenAndWrittenOnWithOneEnter; TestEachConversationKeepsItsOwnDraft
 - [ ] In der Personenliste ist erkennbar, bei wem ein Entwurf liegt; Test
 - [ ] Release-Notiz in core/release/notes/<HANDLE>.md
 
