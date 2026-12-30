@@ -150,11 +150,6 @@ when the same is running for the ticket already.
 					return fail(ExitUsage, "usage", "--lane %s: no lane an agent works on the ticket's board", laneName)
 				}
 			}
-			if len(also) > 0 {
-				if _, err := groupTickets(s, append([]string{t.ID}, also...)); err != nil {
-					return err
-				}
-			}
 			rec, err := startWorker(cmd.Context(), t, startOpts{starter: starter, lane: laneName, branch: branch, parent: parent,
 				noParent: noParent, noWorktree: noWorktree, force: force, also: also}, cmd.ErrOrStderr(), roles...)
 			var code spawnExit
@@ -197,6 +192,20 @@ type startOpts struct {
 	folder string
 	// check starts nothing and says whether spawn.sh would refuse, see its --check.
 	check bool
+}
+
+// groupForStart puts the tickets one worker gets into one shipment. It runs
+// once nothing refuses the start any more, and a second call changes nothing.
+func groupForStart(id string, also []string) error {
+	if len(also) == 0 {
+		return nil
+	}
+	s, err := openStore()
+	if err != nil {
+		return err
+	}
+	_, err = groupTickets(s, append([]string{id}, also...))
+	return err
 }
 
 // spawnExit is the exit code of a spawn.sh that started nothing, having said why.
@@ -316,11 +325,17 @@ func startWorker(ctx context.Context, t *ticket.Ticket, o startOpts, stderr io.W
 			if _, err := spawn(dir, "--check"); err != nil {
 				return err
 			}
+			if err := groupForStart(t.ID, o.also); err != nil {
+				return err
+			}
 			for _, id := range append([]string{t.ID}, o.also...) {
 				if err := claimForStart(id); err != nil {
 					return err
 				}
 			}
+		}
+		if err := groupForStart(t.ID, o.also); err != nil {
+			return err
 		}
 		pane, err = spawn(dir)
 		return err

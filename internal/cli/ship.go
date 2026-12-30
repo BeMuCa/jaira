@@ -104,8 +104,7 @@ func shipPut(cmd *cobra.Command, raw string, ids []string, create bool) error {
 	return printShip(cmd, s, name)
 }
 
-// shipFree refuses a ticket that is in another shipment, or one in a lane this
-// installation does not have, which is read-only.
+// shipFree refuses a ticket that is in another shipment.
 func shipFree(t *ticket.Ticket, name string) error {
 	if t.ShipsWith != "" && t.ShipsWith != name {
 		return fail(ExitValidation, "in_other_ship", "%s is in the shipment %q: 'jaira ship rm %s %s' takes it out first",
@@ -114,7 +113,9 @@ func shipFree(t *ticket.Ticket, name string) error {
 	return nil
 }
 
-// writeShip sets ships-with on each ticket, an empty name taking it out.
+// writeShip sets ships-with on each ticket, an empty name taking it out. A
+// ticket in a lane this installation does not have is read-only: all are asked
+// before the first is written.
 func writeShip(s *ticket.Store, ids []string, name string, check func(*ticket.Ticket) error) error {
 	for _, id := range ids {
 		cur, err := s.Load(id)
@@ -129,6 +130,8 @@ func writeShip(s *ticket.Store, ids []string, name string, check func(*ticket.Ti
 			return fail(ExitValidation, "unknown_lane", "%s sits in unrecognized lane %q and is read-only; install that lane file first",
 				ticket.Handle(cur.ID), cur.Status)
 		}
+	}
+	for _, id := range ids {
 		if _, err := s.Mutate(id, func(t *ticket.Ticket) error {
 			if check != nil {
 				if err := check(t); err != nil {

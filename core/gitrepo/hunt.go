@@ -288,14 +288,12 @@ func (r *Repo) HuntPlan(t *ticket.Ticket, mates ...*ticket.Ticket) (Plan, error)
 	due := log.found && !log.closed
 	// A member that joined after the last reading brings files no reading
 	// listed, committed before it: they are read whole.
-	var unlisted []string
 	if len(mates) > 0 && log.reads > 0 && len(log.files) > 0 {
 		for _, f := range p.Files {
 			if !slices.Contains(log.files, f) && !slices.Contains(since, f) {
-				unlisted = append(unlisted, f)
+				since = append(since, f)
 			}
 		}
-		since = append(since, unlisted...)
 	}
 	switch {
 	case len(all) == 0:

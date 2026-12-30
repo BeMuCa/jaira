@@ -1,7 +1,7 @@
 ---
 id: 01MB2WJCK6ZVHC3F19C5DQTME4
 title: Ein Worker fuehrt mehrere Tickets in einer Arbeitskopie
-status: todo
+status: in-progress
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -14,20 +14,33 @@ related: []
 follows: 01MAYY5W8QY2FQPEAEN9M9JEDZ
 commits: []
 created-at: 2026-12-30T07:10:26Z
-updated-at: 2026-12-30T07:38:29Z
+updated-at: 2026-12-30T09:01:27Z
 updated-by: Sascha
 claimed-by: NVV6MG-2629813
 claimed-at: 2026-12-30T07:38:29Z
+executed-by: sonnet-5-6 medium
+outcome-what: "'jaira worker start A B' and spawn.sh --also start one worker in one worktree for several tickets (one shipment, record line also=, one place); close-tab keeps the tab while any of them is unfinished; worker, role-lane, bughunt and teamlead roles say how a group is worked."
+outcome-why: "Related small tickets each cost a worker, a worktree, a hunt and a review of their own."
+outcome-resolves: "DoD 1-4 ticked: each ticket keeps its own checklist and lanes; hunt notes count for every member; one reviewer moves each ticket and passes each gate. Checked concurrency (already-running check over all tickets), error paths (two shipments refused), unusual input, permissions (no new ones)."
+review-summary: "internal/cli/workers.go: group after the --check of startWorker"
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
 ---
 
 # Ein Worker fuehrt mehrere Tickets in einer Arbeitskopie
 
 ## Definition of Done
 
-- [ ] 'jaira worker start' und spawn.sh nehmen mehrere Tickets in eine Arbeitskopie; jedes Ticket bleibt eigen, mit eigener Checkliste; Test
-- [ ] Ein Bughunt und ein Review ueber den gemeinsamen Diff zaehlen am Tor fuer jedes Ticket der Gruppe; Test
-- [ ] Die Rollen (teamlead, worker) sagen: was zusammen gemacht werden kann, geht als Gruppe an einen Worker
-- [ ] core/release/notes/<ID>.md
+- [x] 'jaira worker start' und spawn.sh nehmen mehrere Tickets in eine Arbeitskopie; jedes Ticket bleibt eigen, mit eigener Checkliste; Test
+  proof: TestWorkerStartsOneForSeveralTickets (core/role/worker_test.go:803); TestCloseTabKeepsAWorkerWithAnUnfinishedSecondTicket (core/role/closetab_test.go:429)
+- [x] Ein Bughunt und ein Review ueber den gemeinsamen Diff zaehlen am Tor fuer jedes Ticket der Gruppe; Test
+  proof: TestOneHuntOverAShipmentCountsForEveryMember (internal/cli/ship_test.go:130); TestOneReviewOverAGroupPassesTheGateOfEveryTicket (ship_test.go:231)
+- [x] Die Rollen (teamlead, worker) sagen: was zusammen gemacht werden kann, geht als Gruppe an einen Worker
+  proof: core/role/builtin/jaira-teamlead/SKILL.md:407; core/role/builtin/jaira-worker/SKILL.md:155
+- [x] core/release/notes/<ID>.md
+  proof: core/release/notes/DQTME4.md
 
 ## Options
 
@@ -40,3 +53,7 @@ claimed-at: 2026-12-30T07:38:29Z
 
 ## Progress
 - **2026-12-30 07:10 · Sascha** — Teamlead 2026-12-30: one worker carries M9JEDZ and DQTME4 together in the worktree jaira-m9jedz, one branch; each ticket keeps its own checklist and lanes, commits name both ids, 'jaira export <id>' for the second ticket file. Bughunt and review may read the common diff once and are noted on both. Subagents on sonnet/haiku; blockers only, edges as notes; touched tests through 'heavy'; push to origin, no PR.
+- **2026-12-30 08:59 · Sascha** — decision (worker 2026-12-30): 'jaira worker start A B' puts the tickets into one shipment (refused when they are in two), writes 'also=' into the worker record, takes one worker place. Review counts per ticket by one reviewer moving each with its own outputs - role text plus a test, no new gate.
+- **2026-12-30 09:00 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 09:01 · Sascha** — critique: (1) internal/cli/ship.go writeShip checks the lane while writing, so a read-only ticket late in the list leaves a half-written shipment, and the lane sentence sits on shipFree's comment - check all before the first write. (2) internal/cli/workers.go groups the tickets before the room check, so 'no room, exit 3, nothing made' leaves them shipped - group after --check, before the claim.
+- **2026-12-30 09:01 · Sascha** — worked: critique on sonnet-5-6 medium (by jaira move)
