@@ -21,7 +21,7 @@ related: []
 follows: 01MAVJYVV2K84W0D10DQCN3SY9
 commits: []
 created-at: 2026-12-30T01:14:04Z
-updated-at: 2026-12-30T06:01:38Z
+updated-at: 2026-12-30T06:01:41Z
 updated-by: Berk
 claimed-by: PZ2DQ5-worker
 claimed-at: 2026-12-30T05:59:11Z
@@ -38,7 +38,8 @@ claimed-at: 2026-12-30T05:59:11Z
 - [x] Der Pfeil zeigt nur dann 'zu', wenn unter der Ueberschrift nichts steht; sind aeltere Meldungen verborgen, sagt eine Zeile wie viele und mit welcher Taste sie erscheinen; Test
   proof: internal/tui/inbox_test.go TestEnterFoldsASection, TestEnterOnTheHiddenCountShowsThem, TestSectionsOpenFoldedUpWithOnlyTheNew
 - [ ] seen by a person: Notifications auf dem Demo-Board
-- [ ] Release-Notiz in core/release/notes/<HANDLE>.md
+- [x] Release-Notiz in core/release/notes/<HANDLE>.md
+  proof: core/release/notes/PZ2DQ5.md
 - [ ] Alle Abschnitte und Meldungen sind gleich hell; Grau trennt nicht mehr zwischen 'du bist dran' und 'nur zur Info'; Test
 
 ## Options
