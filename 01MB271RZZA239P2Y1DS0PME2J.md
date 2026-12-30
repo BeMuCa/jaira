@@ -21,7 +21,7 @@ commits:
   - 683c90a3c462472f91fb07e73367124d25f4869f
   - 88c7ec8fe200308c1dac34bfe425a4e7470c72fa
 created-at: 2026-12-30T00:54:22Z
-updated-at: 2026-12-30T08:36:41Z
+updated-at: 2026-12-30T08:36:47Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -136,3 +136,4 @@ review-check: |-
 - **2026-12-30 07:57 · Berk** — bughunt: done at 163183e3b - closing hunt, 1 findings (1 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: .claude/skills/jaira/SKILL.md .jaira/lanes/brainstorm.md core/board/announce.go core/board/announce_test.go core/lane/builtin/05-brainstorm.md core/release/notes/0PME2J.md core/role/builtin/jaira-role-brainstorm/SKILL.md core/role/jaira/SKILL.md core/shipped/lanes/brainstorm.0d6a105f8d5178d8.md.gz core/shipped/shipped.sha256 internal/cli/goal_test.go internal/cli/tickets.go
 - **2026-12-30 07:58 · Berk** — waiting: full run of the affected tests since 08:58
 - **2026-12-30 08:32 · Berk** — worked: testing on opus-5-6 low (by jaira move)
+- **2026-12-30 08:36 · Berk** — review: done at 163183e3b
