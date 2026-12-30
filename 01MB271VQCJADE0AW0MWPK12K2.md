@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:25Z
-updated-at: 2026-12-30T13:05:53Z
+updated-at: 2026-12-30T13:05:56Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -128,3 +128,4 @@ review-verdict-gaps: |-
 - **2026-12-30 11:33 · Berk** — hunt report: 3 findings, all change, none marked blocker, 0 pre-existing; notes on PK12K2 | read whole: core/ticket/handover.go, internal/cli/handover.go, internal/cli/pull.go, internal/tui/hand.go, hand_test.go; the change's diff plus the surrounding and called functions: core/refsync/refsync.go, core/ticket/{store,frontmatter,schema}.go, internal/cli/tickets.go, internal/tui/{model,view,settle,signoff,modal}.go, role/skill text, docs, the other tests | not done: the large files were not read line by line; repo test suite not run (only one scratch TUI test); no two-clone race run; hand window below 32 columns not rendered
 - **2026-12-30 11:33 · Berk** — bughunt: done at 3db9530e0 - closing hunt, 3 findings (3 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: .claude/skills/jaira/SKILL.md core/refsync/refsync.go core/release/notes/PK12K2.md core/role/jaira/SKILL.md core/shipped/shipped.sha256 core/ticket/frontmatter.go core/ticket/frontmatter_test.go core/ticket/handover.go core/ticket/schema.go core/ticket/store.go docs/COMMANDS.md internal/cli/handover.go internal/cli/handover_test.go internal/cli/pull.go internal/cli/tickets.go internal/tui/diffpane_test.go internal/tui/hand.go internal/tui/hand_test.go internal/tui/helpmarks_test.go internal/tui/modal.go internal/tui/model.go internal/tui/settle.go internal/tui/signoff.go internal/tui/view.go
 - **2026-12-30 11:34 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
+- **2026-12-30 13:05 · Berk** — review: done at 3db9530e0
