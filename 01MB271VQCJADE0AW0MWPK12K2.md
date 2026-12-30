@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:25Z
-updated-at: 2026-12-30T11:26:53Z
+updated-at: 2026-12-30T11:26:56Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -88,3 +88,4 @@ back-count: 3
 - **2026-12-30 11:26 · Berk** — bughunt: change: internal/cli/pull.go:69-76 - class: the file_here refusal names 'jaira take' as the way without looking at the ticket's state; example: ticket rejected on its ref with the file here, 'jaira pull --steal <id> --message x' exits 2 'take it over with jaira take', and that take exits 3 'rejected, and off the board' without saying the way back (plain 'jaira pull <id>' says it: delete the file and pull again). Edge, not a blocker: nothing is written or lost; ran: two scratch clones
 - **2026-12-30 11:26 · Berk** — bughunt: pre-existing: internal/cli/handover.go:171-183 with core/refsync/refsync.go refresh - class: take judges the holder from a file that holds an unsent write; example: that file names me while grace took the ticket -> 'already yours', exit 0, not taken; file names a third person -> 'taken over from eve', exit 0, then stderr 'was not sent: grace wrote it first' and the takeover and its message go only into outbox/refused; blame: 7711062636, ed1fd67ab3, 24a87925ec (before the ticket); ran: both variants in scratch clones
 - **2026-12-30 11:26 · Berk** — hunt report: 3 findings (2 change, 0 blockers, 1 pre-existing) as notes on PK12K2 | read as a diff since 95ddb0d06: pull.go, handover.go, handover_test.go, refsync.go, COMMANDS.md, release note; plus what it touches: refsync pull/refresh, Store.Load, TakeOver | not run: go test (only go build and two-clone probes)
+- **2026-12-30 11:26 · Berk** — bughunt: done at 3db9530e0 - fix check, 3 findings (2 change, 0 of them blockers, 1 pre-existing); concurrency, error paths, input, permissions checked; files: .claude/skills/jaira/SKILL.md core/refsync/refsync.go core/release/notes/PK12K2.md core/role/jaira/SKILL.md core/shipped/shipped.sha256 core/ticket/frontmatter.go core/ticket/frontmatter_test.go core/ticket/handover.go core/ticket/schema.go core/ticket/store.go docs/COMMANDS.md internal/cli/handover.go internal/cli/handover_test.go internal/cli/pull.go internal/cli/tickets.go internal/tui/diffpane_test.go internal/tui/hand.go internal/tui/hand_test.go internal/tui/helpmarks_test.go internal/tui/modal.go internal/tui/model.go internal/tui/settle.go internal/tui/signoff.go internal/tui/view.go
