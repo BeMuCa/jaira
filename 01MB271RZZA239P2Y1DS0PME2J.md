@@ -21,7 +21,7 @@ commits:
   - 683c90a3c462472f91fb07e73367124d25f4869f
   - 88c7ec8fe200308c1dac34bfe425a4e7470c72fa
 created-at: 2026-12-30T00:54:22Z
-updated-at: 2026-12-30T08:36:47Z
+updated-at: 2026-12-30T08:36:52Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -30,7 +30,7 @@ claimed-at: 2026-12-30T08:36:18Z
 outcome-what: "The agent block, the roles jaira and jaira-role-brainstorm and the brainstorm lane say that a goal stands on its own, with a bad and a good example; jaira create and jaira set warn on stderr about a goal that points at another ticket and write it all the same."
 outcome-why: "A goal read 'the same as ticket 8 without Herdr'; ticket 8 was a number in a report on one computer, so nobody understood it."
 outcome-resolves: "All five criteria, see the proofs. Checked: empty goal, line breaks, German and English, words that look like a handle, --json; a warning writes nothing."
-executed-by: opus-5-6 low
+executed-by: opus-5-6 medium
 review-summary: |-
   Die Regel für das Ziel eines Tickets steht jetzt an vier Stellen, die ein Agent vor dem Anlegen liest: im Block, den jaira in AGENTS.md und CLAUDE.md schreibt, in den Rollen jaira und jaira-role-brainstorm und in der Lane brainstorm. Sie lautet: Wer nur Titel und Ziel liest, weiß, was am Ende anders ist und für wen; dazu je ein schlechtes und ein gutes Beispiel. Zusätzlich prüfen `jaira create` und `jaira set` das Ziel mit einem Suchmuster. Besteht es nur aus einem Verweis ("Dasselbe wie Ticket 8 ohne Herdr"), kommt ein Hinweis auf stderr mit dem Befehl zum Ändern. Geschrieben wird das Ziel immer, wie es getippt wurde, und der Exit-Code bleibt 0. Ein Ziel, das ein Ticket nur erwähnt und selbst etwas sagt, bleibt ohne Hinweis. Ein Handle wie ZX93X2 zählt nur, wenn es das Ticket gibt.
   Volles Review, kein Delta. Selbst ausgeführt: die Ziel-Tests in internal/cli, core/board, core/lane, core/release, core/shipped, internal/wintrap und der Test der ausgelieferten Rollen, alle grün; dazu die Schritte unter review-check mit einem frischen Bau auf dem Wegwerf-Board. Die ganze Suite lief hier nicht.
