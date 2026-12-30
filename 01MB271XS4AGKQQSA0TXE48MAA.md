@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:27Z
-updated-at: 2026-12-30T07:38:04Z
+updated-at: 2026-12-30T07:38:07Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -81,3 +81,4 @@ back-count: 1
 - **2026-12-30 07:36 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-30 07:36 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-30 07:38 · Berk** — bughunt: pre-existing: internal/tui/model.go:2034 - class: the detail opens another ticket with store.Load, which sees only the board and takes a file left behind beside its filed copy; example: b on a ticket blocked by one filed in the logbook, with an older file of it still under tickets/, shows the old file in review instead of the filed one in done; without the old file b says 'ticket: not found' although the blocker is in the logbook; blame: 7deb8b94d9, cca6f9e01a (before the ticket); ran: scratch test through go test -overlay that presses b in both cases
+- **2026-12-30 07:38 · Berk** — hunt report: 1 finding, 0 change, 1 pre-existing, as a note here | read as a diff: internal/tui/notetickets.go and its test, plus the functions it touches: LoadAnywhere, Load, leftBehind and FiledAwayIDs in core/ticket/store.go, PlaceOf and Lookup in core/link/link.go, Extra in core/refsync/refsync.go, the Comms callers and what fills an entry's ID | not checked: the full suite, only the tests of m, enter and the mentions in internal/tui ran (pass)
