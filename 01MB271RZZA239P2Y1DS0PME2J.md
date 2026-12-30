@@ -18,7 +18,7 @@ commits:
   - 2a838256d5d3e47783f6244f5ab69492949ff774
   - e077f9f3679e4e34ba2793f2a69e36c13c74ecf3
 created-at: 2026-12-30T00:54:22Z
-updated-at: 2026-12-30T06:51:50Z
+updated-at: 2026-12-30T06:52:34Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -36,6 +36,7 @@ back-count: 1
 review-gaps: "own lookup of a handle replaced by handlesOf (internal/cli/pr.go), which also knows filed tickets; left: the handle shape stands in four packages as its own pattern, that was so before (core/pr, core/gitrepo, core/validate)"
 hunt-verdict: "fail: a goal that says itself what is wanted is warned about ('Users see ticket 12 and its follow-ups')"
 test-verdict: "fail: criterion 3 is not met for such goals"
+blocker-rule: "a warning on a goal that says itself what is wanted, or a ticket that is not written; a pointing goal without a warning is never one"
 ---
 
 # Ziel eines Tickets ist allein verstaendlich, ohne andere Tickets oder Berichte zu kennen
