@@ -1,7 +1,7 @@
 ---
 id: 01MB2MR1D8QZE3WXSP352E5HTK
 title: Auf der Personenliste kann niemand den Schluessel einer anderen Person mitnehmen oder entfernen
-status: testing
+status: in-progress
 ready: true
 creator: Berk
 assignee: Berk
@@ -35,10 +35,10 @@ review-summary: none
 review-gaps: "removed people.goesBy, whose last caller went with the joining in 'people alias'; merge and join are one path now (leave). Left: list.join as a function of its own, a test reads the mailbox rule through it."
 test-verdict: "fail: stopped for the hunt"
 hunt-verdict: "fail: --join guesses the line"
-round: 3
+round: 4
 back-from: testing
 back-by: lane
-back-count: 2
+back-count: 3
 ---
 
 # Auf der Personenliste kann niemand den Schluessel einer anderen Person mitnehmen oder entfernen
