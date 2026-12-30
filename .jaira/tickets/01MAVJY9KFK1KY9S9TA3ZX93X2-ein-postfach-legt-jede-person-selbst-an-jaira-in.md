@@ -1,7 +1,7 @@
 ---
 id: 01MAVJY9KFK1KY9S9TA3ZX93X2
 title: "Ein Postfach legt jede Person selbst an: jaira init fragt danach, der Chat-Tab bietet es an"
-status: in-progress
+status: critique
 ready: true
 creator: Berk
 assignee: Berk
@@ -20,20 +20,20 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:30Z
-updated-at: 2026-12-28T00:22:58Z
+updated-at: 2026-12-30T01:15:08Z
 updated-by: Berk
 claimed-by: ZX93X2-worker
 claimed-at: 2026-12-27T23:48:38Z
 executed-by: opus-5-6 medium
-outcome-what: "A mailbox is created by its person: 'jaira init' asks at a terminal, the Chat tab (i, then C) explains it and o creates it, 'jaira mailbox on|off' does both. A fetch, 'jaira inbox' and 'jaira msg' no longer put a message key on the people list by themselves; only another computer of somebody with a mailbox still joins. The chat lists people with a mailbox and people there are messages with. 'jaira msg' to somebody without one, or with it off, says so and sends nothing."
+outcome-what: "A mailbox is created by its person: 'jaira init' asks at a terminal, the Chat tab (i, then C) explains it and o creates it, 'jaira mailbox on|off' does both. A fetch, 'jaira inbox', 'jaira msg', 'jaira answering on' and the page Messages of 'jaira web' no longer put a message key on the people list by themselves; only another computer of somebody with a mailbox still joins. Chat tab and page list people with a mailbox and people there are messages with. 'jaira msg' to somebody without one, or with it off, says so and sends nothing."
 outcome-why: "The chat listed everybody who was active in 30 days, also people who never used jaira, and the key was published without asking. Alone on a project nobody needs a chat."
-outcome-resolves: "All items but the one a person sees. Class: every path that wrote the key unasked (board start, inbox, msg, worker commands) goes through Box.PublishKey, which asks for a mailbox first. Checked: concurrency (the off switch is read again on the newest list inside the leased write), error paths (offline and unshared boards keep the yes, a refusal drops it and is told), input (joined lines, token twice, two people in one clone), permissions (a key a stranger puts on a line can make that person's computer add its public key too; it is told)."
-review-summary: none
+outcome-resolves: "All items but the one a person sees. Class: every path that wrote the key unasked goes through Box.PublishKey, which asks for a mailbox first. Checked: concurrency (off is read again on the newest list inside the leased write and once more before a message goes out; a kept yes never undoes an off), error paths (offline and unshared boards keep the yes, a refused push keeps it and is told, no git repository is an error), input (joined lines, token twice, two people in one clone, a name not linked yet), permissions (a key a stranger puts on a line can make that person's computer add its public key too; it is told)."
+review-summary: "internal/cli/web.go: the help says opening the page publishes the key; say that 'jaira mailbox on' does"
 review-gaps: "none left: the reading of the recent authors in the TUI went with its last caller; identity.Active stays, 'jaira people' and 'jaira msg' use it"
 test-verdict: "fail: no git repository is taken for no remote yet"
 hunt-verdict: "fail: bughunt done at 5d747f973, 6 change, 2 blockers (a mailbox under an unlinked name, a kept yes overrules a later off)"
-round: 2
-back-from: testing
+round: 3
+back-from: critique
 back-by: lane
 back-count: 1
 ---
@@ -47,7 +47,7 @@ back-count: 1
 - [x] Ohne Postfach zeigt i > C statt der Personen eine Erklaerung, was ein Postfach ist und was man damit kann, und eine Taste, die es anlegt; Test
   proof: internal/tui/inbox.go mailboxText, openMailbox; TestTheChatTabOffersAMailbox
 - [x] Der Chat listet nur Personen mit Postfach und solche, mit denen es schon Nachrichten gibt; jaira msg an jemanden ohne Postfach sagt das und sendet nicht; Test
-  proof: internal/tui/inbox.go loadChatPeople, core/inbox/box.go Send; TestTheChatListsWhoHasAMailboxOnce, TestMsgToAPersonWithoutAKeyIsRefused, TestMailboxOnAndOff
+  proof: core/inbox/look.go CircleOf, core/inbox/box.go Send; TestTheChatListsWhoHasAMailboxOnce, TestMsgToAPersonWithoutAKeyIsRefused, TestMailboxOnAndOff, TestThePageCreatesNoMailbox
 - [x] Notifications (Zuweisungen, Fragen, Abnahmen) funktionieren auch ohne Postfach; Test
   proof: TestNotificationsNeedNoMailbox, TestAnAssignmentArrivesWithoutAMailbox
 - [x] Ein Befehl legt das Postfach an und schaltet es wieder ab, auch fuer Agenten auf Anweisung der Person; Test
@@ -95,3 +95,8 @@ back-count: 1
 - **2026-12-28 00:21 · Berk** — hunt report: 6 findings, all change, 2 of them blockers, 0 pre-existing, as notes here | read whole: core/inbox mailbox.go, trust.go, box.go, control.go, chat.go, core/people people.go and store.go, internal/cli mailbox, msg, inbox, name, people, home, board, workers_remote, internal/tui/inbox.go; in part, around the change and its callers: refsync.go, tickets.go (init), tui/model.go, view.go, refs.go, root.go, the rest of core/inbox, core/identity, core/gitref; test files and docs not hunted, except mailbox_test.go of internal/cli | not confirmed: a mailbox switched off between the two fetches of one Send (publishKey returns no error and Send goes on), read only, not run. No Go tests were run. The hunter saw the ticket's story before reading the skill, so the eyes were not fully fresh
 - **2026-12-28 00:21 · Berk** — bughunt: done at 5d747f973 - 6 findings (6 change, 0 pre-existing) in 6 modules, first hunt; concurrency, error paths, input, permissions checked; files: README.md core/inbox/box.go core/inbox/box_test.go core/inbox/control.go core/inbox/mailbox.go core/inbox/mailbox_test.go core/inbox/trust.go core/inbox/trustmodel_test.go core/people/people.go core/people/people_test.go core/refsync/mail_test.go core/refsync/refsync.go core/release/notes/ZX93X2.md core/remote/remote_test.go docs/COMMANDS.md docs/adr/0080-sync-messages-are-encrypted-and-signed.md internal/cli/board.go internal/cli/home.go internal/cli/inbox.go internal/cli/mailbox.go internal/cli/mailbox_test.go internal/cli/msg.go internal/cli/msg_test.go internal/cli/name.go internal/cli/name_test.go internal/cli/people.go internal/cli/root.go internal/cli/tickets.go internal/cli/workers_remote.go internal/cli/workers_remote_test.go internal/tui/inbox.go internal/tui/inbox_test.go internal/tui/mailbox_test.go internal/tui/model.go internal/tui/view.go
 - **2026-12-28 00:22 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-30 01:12 · Berk** — merged origin/master (0.8.10). Where CN3SY9 or BKHK32 met master both behaviours stay: the Notification tab keeps CN3SY9's folded sections and leaves messages out, jaira web still lists messages under CHAT MESSAGES; MENTIONS, OWED AFTER DONE and the chats' questions are sections of the tab too. The chat shows waiting messages this computer's copy lacks (CN3SY9) and colours names with @ (T81WNT). New on master and touched by this ticket: the page Messages created a mailbox on opening, it does not any more and lists only mailbox owners; it has no button to create one, it names the command. A name only on commits of the last 30 days is no longer suggested after @. The two-day hang of the test run was TestAKeptYesIsCarriedOut: its second board was set up with the fake terminal still on, so jaira init waited on the real stdin; fixed
+- **2026-12-30 01:12 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-30 01:15 · Berk** — critique: the help of 'jaira web' still said that opening the page publishes the message key; corrected. Else the shape stands: one rule in inbox.CircleOf and Box.PublishKey, read by the board, the page and the commands
+- **2026-12-30 01:15 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-30 01:15 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)

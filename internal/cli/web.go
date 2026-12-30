@@ -162,12 +162,12 @@ chat has "Close without an answer" instead, here and under Waiting: it settles
 the question everywhere, also in 'jaira inbox' and the cockpit, and no session
 gets an answer. "Close several questions..." ticks those older than a day and closes
 nothing before you confirm. A question says when the session that asked has
-ended, or that this is not known. "Chat" lists the people of the project with their unread
-messages. What you write goes out as 'jaira msg' sends it, encrypted; when
-somebody has no message key yet, the page says what they have to do. A text you
+ended, or that this is not known. "Chat" lists the people with a mailbox on this board, and
+those you have messages with, with their unread messages. What you write goes out as 'jaira msg' sends it, encrypted; when
+somebody has no mailbox yet, the page says what they have to do. A text you
 have not sent stays in the browser with the person it is for. @ and a ticket or a
-milestone in a message is a link to it. Opening the page puts this computer's
-message key on the people list, as opening the board does.
+milestone in a message is a link to it. The page creates no mailbox for you: 'jaira
+mailbox on' does.
 Messages and questions are for you alone: on this computer the page gives them to
 your own user only (checked on Linux), and through --allow-host only to an
 unlocked device (below); the number is all that others see there.
