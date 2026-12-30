@@ -107,9 +107,9 @@ repository, say, the page shows why; the ticket stays as a file on this computer
 and goes out with the next change.
 
 The bar below the tabs filters All tickets and Epics: a search over title, goal and id, a
-lane, a tag, a person (who created it, is assigned it or changed it last), and
-a date range on created, last changed or filed away. Lane, tag and person take
-several values, any of which may match; click a value to turn it into 'not'
+lane, a tag, a person (who created it, is assigned it or changed it last), an
+assignee, and a date range on created, last changed or filed away. Lane, tag,
+person and assignee take several values, any of which may match; click a value to turn it into 'not'
 that value, so "not done" shows every lane but done. "Where", on Epics only,
 adds the tickets in no epic that left the board — filed in the logbook or the
 archive, or rejected — each saying where it lies; a filed ticket opens but
