@@ -1002,4 +1002,13 @@ func TestNotificationLimits(t *testing.T) {
 			t.Errorf("%q: %+v, want %+v", body, got, want)
 		}
 	}
+	if err := os.Remove(settings.Path()); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(t.TempDir(), "away"), settings.Path()); err != nil {
+		t.Skip("no symlinks here:", err)
+	}
+	if got := settings.NotificationLimits(); got != never {
+		t.Errorf("a link to a file that is away: %+v, want nothing over", got)
+	}
 }

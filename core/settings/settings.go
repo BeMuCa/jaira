@@ -1155,8 +1155,10 @@ func NotificationLimits() inbox.Limits {
 	if err == nil {
 		err = json.Unmarshal(raw, &s)
 	}
-	if err != nil && !os.IsNotExist(err) {
-		return inbox.Limits{}
+	if err != nil {
+		if _, lerr := os.Lstat(Path()); !os.IsNotExist(lerr) {
+			return inbox.Limits{} // it is there, if only as a link to a file that is away
+		}
 	}
 	// More than a hundred years would not fit a Duration, and is for ever.
 	days := func(n int) time.Duration {
