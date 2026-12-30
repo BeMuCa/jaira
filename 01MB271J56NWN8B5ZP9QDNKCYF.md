@@ -1,7 +1,7 @@
 ---
 id: 01MB271J56NWN8B5ZP9QDNKCYF
 title: "Beim Ablehnen mit R fragt ein Fenster nach und erklaert, was passiert"
-status: optimize
+status: testing
 ready: true
 creator: Berk
 goal: "Wer auf dem Board R drueckt, sieht erst ein Fenster, das erklaert, was Ablehnen bewirkt, und lehnt nur mit einer zweiten, bewussten Taste ab."
@@ -95,3 +95,4 @@ stop-after-fix: "true"
 - **2026-12-30 05:52 · Berk** — stop-after-fix set by the worker: the correction is under 50 lines and touches no lock and no parser. The buttons stand under each other where a line does not hold both.
 - **2026-12-30 05:52 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-30 05:52 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-30 05:52 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
