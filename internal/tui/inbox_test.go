@@ -557,7 +557,8 @@ func TestADraftIsSeenAndWrittenOnWithOneEnter(t *testing.T) {
 func TestAVeryLongDraftIsDrawnAtOnce(t *testing.T) {
 	m := newInboxModel(t, 120, 35)
 	mentionChat(t, m, "hello")
-	m.setChatInput(strings.Repeat("a line of a log ", 4000))
+	m.setChatInput(strings.Repeat("a line of a log ", 60000))
+	m.chatFocus = chatPeople
 	at := time.Now()
 	out := stripANSI(m.renderComms())
 	if d := time.Since(at); d > 2*time.Second || !strings.Contains(out, "draft: a line of a log") {
@@ -598,6 +599,54 @@ func TestWhoeverHasADraftStaysInTheList(t *testing.T) {
 	press(m, "enter")
 	if strings.Contains(m.chatStatus, "press enter again") {
 		t.Errorf("after a paste enter asks once more: %q", m.chatStatus)
+	}
+}
+
+// The people stand in one order wherever the cursor is, so the arrows reach every
+// one of them, those listed only for a draft too.
+func TestTheArrowsReachEverybodyWithADraft(t *testing.T) {
+	t.Setenv("JAIRA_USER", "ada")
+	m := newInboxModel(t, 120, 35)
+	repo := mailRepo(t)
+	for _, who := range []string{"amy", "bob", "xen", "zoe"} {
+		sentMessage(t, m, repo, who, 1)
+	}
+	m.refSync = mailSync(m, repo)
+	openChat(t, m)
+	for _, who := range []string{"dan", "eve", "fay"} {
+		m.setDraft(chatKey{m.store.Root, who}, "to "+who)
+	}
+	m.loadChat()
+	want := slices.Clone(m.chatPartners)
+	for _, key := range []string{"down", "up"} {
+		seen := map[string]bool{}
+		for range want {
+			pressKey(m, key)
+			seen[m.chatPartner()] = true
+			if !slices.Equal(m.chatPartners, want) {
+				t.Fatalf("on %s the list is %v, before %v", m.chatPartner(), m.chatPartners, want)
+			}
+		}
+		if len(want) != 7 || len(seen) != 7 {
+			t.Errorf("%s reaches %v of %v", key, seen, want)
+		}
+	}
+}
+
+// A send on its way when a draft is opened and back before the next enter does not
+// make that enter send the draft.
+func TestAResumedDraftAsksAlsoWhileAnotherIsSent(t *testing.T) {
+	m := newInboxModel(t, 120, 35)
+	mentionChat(t, m, "hello")
+	m.setChatInput("half a line")
+	m.chatFocus, m.chatSending, m.chatStatus = chatPeople, true, "sending..."
+	press(m, "enter")
+	if press(m, "enter"); m.chatStatus != "sending..." {
+		t.Errorf("while a send is under way: %q", m.chatStatus)
+	}
+	m.chatSending = false
+	if cmd := press(m, "enter"); cmd != nil || !strings.Contains(m.chatStatus, "press enter again") {
+		t.Errorf("the first enter after it sends, or says nothing: %q", m.chatStatus)
 	}
 }
 

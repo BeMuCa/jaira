@@ -471,7 +471,7 @@ func (m *Model) keyComms(k tea.KeyPressMsg) tea.Cmd {
 		case m.chatFocus == chatPeople && len(m.chatPartners) > 0:
 			m.chatFocus = chatConversation
 			if m.draftTo(m.chatPartner()) != "" {
-				m.chatFocus, m.chatResumed = chatTyping, !m.chatSending
+				m.chatFocus, m.chatResumed = chatTyping, true
 				if !m.chatSending {
 					m.chatStatus = ""
 				}
@@ -510,9 +510,12 @@ func (m *Model) showCommsTab(tab commsTab) {
 // chatInput is what is being written to the person the chat is with.
 func (m *Model) chatInput() string { return m.chatDrafts[m.chatKey()] }
 
-// draftTo is what was begun and not sent to a chat partner, "" without a word in it.
+// draftTo is the start of what was begun and not sent to a chat partner, enough for
+// any line, and "" without a word in it. Every row of the chat asks, so it does not
+// go through all of a long text.
 func (m *Model) draftTo(partner string) string {
-	return strings.TrimSpace(inbox.Clean(m.chatDrafts[chatKey{m.store.Root, partner}]))
+	text := strings.TrimSpace(m.chatDrafts[chatKey{m.store.Root, partner}])
+	return inbox.Clean(strings.ToValidUTF8(text[:min(len(text), 2000)], ""))
 }
 
 func (m *Model) setChatInput(text string) {
@@ -564,6 +567,10 @@ func (m *Model) keyChatTyping(k tea.KeyPressMsg, s string) tea.Cmd {
 	defer m.typedOn()
 	resumed := m.chatResumed
 	m.chatResumed = false
+	if resumed && s == "enter" && m.chatSending {
+		m.chatResumed = true // nothing can be sent yet, and this enter asked for nothing
+		return nil
+	}
 	if resumed && s == "enter" {
 		m.chatStatus = "press enter again to send this"
 		return nil
@@ -887,20 +894,13 @@ func (m *Model) loadChatPeople() {
 		}
 	}
 	m.moveDrafts()
-	c := inbox.CircleOf(in)
-	m.mailbox, m.chatOf = in.Stands, c.Of
-	// Whoever a draft waits for stays in the list, or it would be nowhere to be seen.
-	var waited []string
 	for k := range m.chatDrafts {
-		if p := c.Slugs.Partner(k.slug); k.board == m.store.Root && m.draftTo(k.slug) != "" && !slices.Contains(c.Partners, p) {
-			waited = append(waited, p)
-			if name := m.chatNames[p]; name != "" && c.Names[p] == "" {
-				c.Names[p] = name
-			}
+		if k.board == m.store.Root && m.draftTo(k.slug) != "" {
+			in.Kept = append(in.Kept, k.slug)
 		}
 	}
-	slices.Sort(waited)
-	c.Partners = append(c.Partners, slices.Compact(waited)...)
+	c := inbox.CircleOf(in)
+	m.mailbox, m.chatOf = in.Stands, c.Of
 	m.chatPartners, m.chatNames, m.chatMail, m.chatPerson = c.Partners, c.Names, c.Talks, c.Slugs
 	if i := slices.Index(m.chatPartners, c.Slugs.Partner(current)); i >= 0 {
 		m.chatIdx = i

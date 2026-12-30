@@ -116,9 +116,11 @@ type Around struct {
 	// joins it, and whoever wrote a message that waits is a partner.
 	Waiting []Entry
 	Tickets []*ticket.Ticket
-	// Open is the partner whose chat is open, who stays in the list whatever became of
-	// them, called as Names has it.
+	// Open is the partner whose chat is open, and Kept are others with something to
+	// come back to: they stay in the list whatever became of them, called as Names
+	// has it.
 	Open  string
+	Kept  []string
 	Names map[string]string
 }
 
@@ -193,12 +195,14 @@ func CircleOf(a Around) Circle {
 			}
 		}
 	}
-	open := c.Slugs.Partner(a.Open)
-	if name, ok := a.Names[open]; ok && c.Names[open] == "" {
-		c.Names[open] = name
-	}
-	if open != "" && !slices.Contains(c.Partners, open) {
-		c.Partners = append(c.Partners, open)
+	for _, slug := range append(slices.Clone(a.Kept), a.Open) {
+		stays := c.Slugs.Partner(slug)
+		if name, ok := a.Names[stays]; ok && c.Names[stays] == "" {
+			c.Names[stays] = name
+		}
+		if stays != "" && !slices.Contains(c.Partners, stays) {
+			c.Partners = append(c.Partners, stays)
+		}
 	}
 	sort.Slice(c.Partners, func(i, j int) bool {
 		a, b := c.Partners[i], c.Partners[j]
