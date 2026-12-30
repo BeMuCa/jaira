@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:25Z
-updated-at: 2026-12-30T10:53:03Z
+updated-at: 2026-12-30T10:53:06Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -61,3 +61,4 @@ review-gaps: unexported handMessage. The window of a question and of a handover 
 - **2026-12-30 10:47 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
 - **2026-12-30 10:49 · Berk** — waiting: bug hunt (subagent) since 11:49
 - **2026-12-30 10:53 · Berk** — bughunt: change: blocker: core/ticket/handover.go:81 (take) and :26 via internal/tui/hand.go:143 (H) - class: a message that starts with a YAML block indicator is written bare by needsQuoting/encodeScalar (core/ticket/frontmatter.go:705-733), so the whole write is refused with "frontmatter is not valid YAML" and nothing changes; example: a message "-", "- tests still red" or "? why" (the quoted forms ": x", "|", "#" work). The new ways in are take --message, pull --steal --message and the H/T window; handover --message and create --goal "- a" hit the same encoder before this ticket, so a fix in encodeScalar covers all. ran: two clones on a bare remote, jaira take <id> --message "- a" and jaira handover <id> bob --no-branch --message "- tests red" (refused)
+- **2026-12-30 10:53 · Berk** — bughunt: change: blocker: internal/cli/pull.go:95 with core/refsync/refsync.go:2501 - class: pull --steal --message on a ticket that already has a file here goes to refresh(), which takes nothing over, so TakenFrom is empty: the message is dropped, exit 0, and stderr says "the message was not written: this took the ticket from nobody" although somebody else holds it and still does afterwards; example: bob holds the ticket, alice has its file, alice runs jaira pull <id> --steal --message "need it" and then show still says assignee bob. That --steal does not take a ticket with a file here is older than the ticket (jaira take does work); the lost message and the false reason are new. Same wrong reason at internal/cli/handover.go (take of a ref-only ticket you already hold says "nobody held the ticket"; read only). ran: two clones, as in the example
