@@ -472,17 +472,19 @@ func workerRecords(dir string) ([]worker.Record, error) {
 	return worker.Records(common)
 }
 
-// herePath is g.dir as git sees it, behind any symlink: gitwt walks a path's
-// parents, and a link's parents may be another repository's, or none's.
+// herePath is g.dir as typed, unless walking its parents, as gitwt does, ends in
+// another working tree than the one git sees behind the link, or in none. Only
+// then the resolved path: the typed one says where the worktrees already are.
 func herePath() (string, error) {
 	abs, err := filepath.Abs(g.dir)
 	if err != nil {
 		return "", err
 	}
-	if real, err := filepath.EvalSymlinks(abs); err == nil {
-		return real, nil
+	real, err := filepath.EvalSymlinks(abs)
+	if err != nil || sameDir(gitwt.Top(abs), gitwt.Top(real)) {
+		return abs, nil
 	}
-	return abs, nil
+	return real, nil
 }
 
 func gitCommonDir(dir string) (string, error) {

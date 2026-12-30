@@ -830,8 +830,14 @@ func TestWorkerCommandsThroughSymlinks(t *testing.T) {
 		}
 		dirs = append(dirs, link)
 	}
-	for _, dir := range dirs {
-		r.repo = dir
+	for i, dir := range dirs {
+		// A start places the worktree beside the typed path, so it runs from
+		// the repository itself, and through the link to the subdirectory,
+		// whose parents are another repository's.
+		r.repo = repo
+		if i == 4 {
+			r.repo = dir
+		}
 		r.must(t, "worker", "start", r.handle, "--no-parent")
 		for _, from := range []string{dir, repo} {
 			r.repo = from
