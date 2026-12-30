@@ -27,7 +27,7 @@ commits:
   - 82392089771ad8b65d89408584d39966af9e7650
   - afaf86764fcc8797427507ee9cd5ea8119bd0ea5
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T07:46:37Z
+updated-at: 2026-12-30T07:46:41Z
 updated-by: Berk
 claimed-by: 2E5HTK-worker
 claimed-at: 2026-12-30T07:32:34Z
@@ -43,7 +43,8 @@ review-gaps: |-
   note: limit: 'jaira whoami --join' carries only a name: where the person asked about gives it up, somebody else takes exactly it and a fetch runs before the answer, the yes joins the stranger's line with this computer's id, and with its key where that stood on a shared line (internal/cli/name.go joinName). Follow-up BBP583, due before EH2M43.
   note: limit: the check of the shown line counts the asker's own key as a sign of it, so a line where only that key is left passes as the same one (core/people/people.go Is); BBP583.
   note: limit: 'jaira whoami --set <name> --join' that is refused says nothing was changed, though the name of the computer is set (internal/cli/name.go errLineChanged).
-  note: limit: a computer whose git name was changed, or whose key file could not be read during a fetch, gets a line of its own at a fetch and is not asked about the shared line its key still stands on; the next 'jaira whoami --set' takes the key along, and the other person sees it and can take it off (core/people/people.go Unsaid).
+  note: limit: where the computer's git name was changed first, 'jaira whoami --set' leaves the key on the old shared line and says so with the way out; until then this computer can open what is written to that line (core/people/people.go Elsewhere). Whether that line was the person's or an agent's under JAIRA_USER the list does not say.
+  note: limit: where the push of the people list arrived and only the local copy could not be written, 'jaira whoami --set' says the list does not have it yet and does not say that messages have to be sent again (internal/cli/name.go writeName).
   note: pre-existing: a key taken off a line counts again without a word for a clone that knew it, when somebody who may push puts it back under the same name (core/inbox/trust.go keysOf). Wants a ticket of its own before EH2M43, on the person's word.
   note: pre-existing: names of the people list reach the terminal with their control characters ('jaira people', 'jaira whoami'); this change adds one such line (internal/cli/name.go lineAnswers).
 test-verdict: "fail: stopped for the hunt"
