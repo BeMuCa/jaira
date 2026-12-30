@@ -194,13 +194,14 @@ func followsAcrossBoards(s *ticket.Store, t *ticket.Ticket, chosen bool) string 
 
 // pointer finds a goal that leans on another ticket. A likeness to one counts anywhere
 // ("the same as ticket 8"), a bare "like ticket 8" only as the first words. After it the
-// goal ends, or only narrows it ("without Herdr", "but for Windows"): one that goes on in
-// any other way, as in "as ticket 8 asked, everybody can ...", says something itself.
+// goal ends, or narrows it in up to three words first ("without Herdr", "but for Windows"):
+// one that goes on in any other way, as in "as ticket 8 asked, everybody can ...", says
+// something itself.
 var pointer = regexp.MustCompile(`(?i)(?:\b(?:das\s?selbe|das gleiche|genauso|same|identical)(?:\s+\S+){0,2}?\s+(?:wie|as|to)|` +
 	`^\s*(?:(?:so|genau|just|exactly)\s+)?(?:wie|like|as|siehe|see|analog zu))\s+(?:(?:in|bei)\s+)?` +
 	`(?:(?:the|das|dem|der|den)\s+)?((?:ticket|issue|point|punkt)\s*#?\d+\b|#\d+\b|` +
 	`(?:ticket\s+)?(?-i:([0-9A-HJKMNP-TV-Z]{6}))\b|(?:last|previous|letzte|vorige)[nrsm]?\s+ticket\b)` +
-	`(?:\s*[.!]?\s*$|,?\s+(?:(?:nur|aber|but|only|just)\s+)?(?:ohne|für|fuer|without|for)\s)`)
+	`(?:,?\s+(?:(?:nur|aber|but|only|just)\s+)?(?:ohne|für|fuer|without|for)(?:\s+[^\s,.:;!?]+){1,3})?(?:\s*[.!]?\s*$|,\s+(?:als|as)\s)`)
 
 // goalPointsAway is the warning for a goal that points at another ticket instead of saying
 // what is wanted, "" for any other. A handle counts only where known has the ticket, as

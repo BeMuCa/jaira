@@ -1,7 +1,7 @@
 ---
 id: 01MB2MR1D8QZE3WXSP352E5HTK
 title: Auf der Personenliste kann niemand den Schluessel einer anderen Person mitnehmen oder entfernen
-status: in-progress
+status: testing
 ready: true
 creator: Berk
 assignee: Berk
@@ -26,8 +26,9 @@ commits:
   - b5df4364a7846a6eea63859ff9a88dc56e1c69a5
   - 82392089771ad8b65d89408584d39966af9e7650
   - afaf86764fcc8797427507ee9cd5ea8119bd0ea5
+  - 661811ddf6ceb846b0b99a9ae842dc551fe98b14
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T07:46:03Z
+updated-at: 2026-12-30T07:46:59Z
 updated-by: Berk
 claimed-by: 2E5HTK-worker
 claimed-at: 2026-12-30T07:32:34Z
@@ -43,7 +44,8 @@ review-gaps: |-
   note: limit: 'jaira whoami --join' carries only a name: where the person asked about gives it up, somebody else takes exactly it and a fetch runs before the answer, the yes joins the stranger's line with this computer's id, and with its key where that stood on a shared line (internal/cli/name.go joinName). Follow-up BBP583, due before EH2M43.
   note: limit: the check of the shown line counts the asker's own key as a sign of it, so a line where only that key is left passes as the same one (core/people/people.go Is); BBP583.
   note: limit: 'jaira whoami --set <name> --join' that is refused says nothing was changed, though the name of the computer is set (internal/cli/name.go errLineChanged).
-  note: limit: a computer whose git name was changed, or whose key file could not be read during a fetch, gets a line of its own at a fetch and is not asked about the shared line its key still stands on; the next 'jaira whoami --set' takes the key along, and the other person sees it and can take it off (core/people/people.go Unsaid).
+  note: limit: where the computer's git name was changed first, 'jaira whoami --set' leaves the key on the old shared line and says so with the way out; until then this computer can open what is written to that line (core/people/people.go Elsewhere). Whether that line was the person's or an agent's under JAIRA_USER the list does not say.
+  note: limit: where the push of the people list arrived and only the local copy could not be written, 'jaira whoami --set' says the list does not have it yet and does not say that messages have to be sent again (internal/cli/name.go writeName).
   note: pre-existing: a key taken off a line counts again without a word for a clone that knew it, when somebody who may push puts it back under the same name (core/inbox/trust.go keysOf). Wants a ticket of its own before EH2M43, on the person's word.
   note: pre-existing: names of the people list reach the terminal with their control characters ('jaira people', 'jaira whoami'); this change adds one such line (internal/cli/name.go lineAnswers).
 test-verdict: "fail: stopped for the hunt"
@@ -71,8 +73,8 @@ question: ""
   proof: core/release/notes/2E5HTK.md
 - [x] jaira people alias nimmt keine Zeile mit dem Schluessel eines anderen Rechners mehr mit: es lehnt ab (Exit 3) und sagt, was auf jenem Rechner zu tun ist; Test
   proof: core/people/people.go Alias (ErrOtherKey); TestALineOfKeysIsTakenByItsComputerOnly, TestUnaliasTakesANameOffAndCountsItsTickets
-- [x] Wer sich von einer geteilten Zeile aus 0.8 unter eigenem Namen anmeldet, nimmt seinen Schluessel mit, auch wenn der Git-Name inzwischen ein anderer ist: er steht danach auf keiner Zeile mehr, auf der ein anderer Rechner steht, und beide behalten ihr Postfach; Test
-  proof: core/people/people.go Of, Claim, leave; TestAComputerTakesOnlyItsOwnKey, TestTwoPeopleLeaveASharedLineWithTheirOwnKey, TestAKeyIsFoundUnderAnOldGitName, TestAKeyMovesOnlyWhenThePersonSaysWhoTheyAre
+- [x] Wer sich von einer geteilten Zeile aus 0.8 unter eigenem Namen anmeldet, nimmt seinen Schluessel mit, wenn die Nutzer-ID oder der heutige Git-Name des Rechners diese Zeile findet, und beide behalten ihr Postfach. Findet sie nur ein frueherer Git-Name, bewegt jaira nichts und sagt, auf welcher Zeile der Schluessel noch steht und mit welchen Befehlen er mitkommt; Test
+  proof: core/people/people.go Of, Elsewhere, Claim, leave; TestAComputerTakesOnlyItsOwnKey, TestTwoPeopleLeaveASharedLineWithTheirOwnKey, TestAKeyUnderAnOldGitNameIsTold, TestAnAgentOnTwoComputersKeepsItsKey
 
 ## Options
 
@@ -182,3 +184,7 @@ question: ""
 - **2026-12-30 07:42 · Berk** — Class behind the findings at afaf86764: the list does not say why this computer's key stands on a line that today's git name does not find. It may be the person's old line or an agent's under JAIRA_USER with the same home, and moving the key guesses. Root proposal: move only from lines the id or today's git name finds, as before afaf86764; where the key also stands beside other computers on another line, change nothing and say so, with the way out (git's old name back, then 'jaira whoami --set'). And 'off' comes along where the left line had this computer's own id or no id at all. The error after a landed push (findings, 4) is a note.
 - **2026-12-30 07:42 · Berk** — decision (teamlead 2026-12-30): hunt: option 1, no guessing. The key moves only from lines the user id or today's git name finds. Where it also stands beside other computers on another line, nothing is changed and jaira says so with the way out. 'off' comes along when the left line had this computer's own id or no id. The changed-git-name case is told, not repaired; criterion 7 is reworded to that. back-count may be set to 0 once more, one reading. If that reading finds a new fault in moving keys, that part goes back to 7ec5d2d7a, keeping only 'report after the write', and the rest becomes notes: no further round. Decided by the teamlead session, not by Berk.
 - **2026-12-30 07:45 · Berk** — back-count set to 0 once more, citing 'decision (teamlead 2026-12-30): hunt: option 1, no guessing'.
+- **2026-12-30 07:46 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
+- **2026-12-30 07:46 · Berk** — critique and optimize of 661811ddf: people.go and the test table read against 7ec5d2d7a, name.go and whoami.go against the commit before; no finding, nothing to remove. people.go differs from 7ec5d2d7a only in Elsewhere, which moves nothing, and in the condition for 'off'.
+- **2026-12-30 07:46 · Berk** — worked: critique on opus-5-6 low (by jaira move)
+- **2026-12-30 07:46 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
