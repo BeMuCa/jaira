@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:15Z
-updated-at: 2026-12-30T05:52:02Z
+updated-at: 2026-12-30T05:52:05Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -95,3 +95,4 @@ stop-after-fix: "true"
 - **2026-12-30 05:49 · Berk** — review: done at ea30a99d1
 - **2026-12-30 05:49 · Berk** — review: fix-now: internal/tui/reject.go:77 - put [ y reject ] and [ x cancel ] on two lines when they do not fit the window width (terminal under 38 columns), and add a narrow size to TestTheRejectWindowSaysWhatHappens
 - **2026-12-30 05:49 · Berk** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-30 05:52 · Berk** — stop-after-fix set by the worker: the correction is under 50 lines and touches no lock and no parser. The buttons stand under each other where a line does not hold both.
