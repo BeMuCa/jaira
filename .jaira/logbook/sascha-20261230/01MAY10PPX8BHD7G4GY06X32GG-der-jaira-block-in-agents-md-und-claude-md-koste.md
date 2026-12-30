@@ -1,7 +1,7 @@
 ---
 id: 01MAY10PPX8BHD7G4GY06X32GG
 title: "Der jaira-Block in AGENTS.md und CLAUDE.md kostet bei jeder Anfrage: nur einmal schreiben und kuerzen"
-status: in-progress
+status: done
 ready: true
 creator: alex
 assignee: Sascha
@@ -23,9 +23,17 @@ blocked-by: []
 related:
   - 01M263QP00MQZ4WR4VC5D4ETTS
   - 01MASY0EJRATMDH2TF73CFN1YW
-commits: []
+commits:
+  - f2e2ac338aa2334ac9c84df72e7c25ed67d7c5ba
+  - 6ebe6454f2d86f64d0aca3e6c6a70f0ef7452c7f
+  - aa360992065ce74658ff2c20cbbc414c5d31a850
+  - c6884454bc2236409e1af1c5f362689ef465e7d3
+  - b045de7c631654c0ee7c5b43995707da0cb3efae
+  - 93c098d40a4eabf65b1a8106f4d5e25cbf93958b
+  - bc3ef6d56a2d5e4111e76152344142ac58560639
+  - 4fd1c82c9a01316e142c07ee50bda3f0129516bc
 created-at: 2026-12-28T09:51:58Z
-updated-at: 2026-12-30T15:00:22Z
+updated-at: 2026-12-30T19:31:13Z
 updated-by: Sascha
 assigned-by: Sascha
 worker-on: "73ae-5413-18d7-ffe3-8431 2026-12-30T13:08:13Z"
@@ -35,29 +43,25 @@ outcome-what: "The managed block is ~334 words (rules that hold without board wo
 outcome-why: The block was ~2500 words and reached an agent twice with every request where CLAUDE.md includes AGENTS.md.
 outcome-resolves: "DoD 1,2,3,5 by tests and release note. DoD 4 open: a haiku trial reached in-progress without breaking a rule but could not commit (my allowlist), and the rerun was denied by auto mode. Checked: error paths (write before remove), unusual input (CRLF, code/comment mentions, symlinked files, mutual include), permissions (nothing new read from outside), concurrency (unchanged plain file writes)."
 executed-by: sonnet-5-6 medium
-review-summary: "The jaira section in AGENTS.md/CLAUDE.md is cut to about 330 words: rules that hold without board work, the ticket commands, the lane route. The full text is printed by the new 'jaira guide'. Where one agent file includes the other with a lone '@AGENTS.md' paragraph (no code fence or open comment above), only the included file keeps the section; the second copy is removed and its hand-written jaira:local text stays. Every other include shape is left as it was (two copies). DoD 4 (an agent with only the short block finishes a ticket) is not proven."
+review-summary: "Delta review from 93c098d40 (bc3ef6d56: 14 lines). The managed jaira block is now short, the rest is printed by the new 'jaira guide', and where one agent file includes the other only the included one carries the block. This round: no '@AGENTS.md' import is written when CLAUDE.md and AGENTS.md are one file (test extended), and docs/AGENTS.md describes the short block. core/board, internal/wintrap and the role version test pass."
 review-gaps: |-
-  note: edge: fix-now: core/board/announce.go chooseAgentFiles (setClaudeImport call) - with CLAUDE.md symlinked to AGENTS.md, '--agent-file agents' writes '@AGENTS.md' into AGENTS.md itself (reproduced); fix: skip setClaudeImport when sameFile(root, "CLAUDE.md", "AGENTS.md"), plus a test
-  note: edge: fix-now: docs/AGENTS.md:258-285 still says init writes the same section into both files; say it is the short section, the rest is 'jaira guide', and under an @ include only the included file carries it
   note: edge: core/agentfile/agentfile.go:43 - jaira removing or appending a whole block counts as somebody's uncommitted work (hunt coverage, move to signoff) until committed; needs a rule for what counts as jaira's own rewrite
   note: edge: DoD 4 unproven - the haiku trial reached in-progress without a seen rule break but never committed or finished; the rerun was denied by auto mode and, by the teamlead decision of 2026-12-30, is not repeated; the person runs it (review-check step 5) or accepts it open
   note: limit: only a lone '@AGENTS.md' paragraph with no code fence above counts as an include; other shapes keep two blocks, nothing is removed
   note: limit: an '@AGENTS.md' line inside <pre>/<script>/<style>/<textarea> counts as an include although nothing is imported (teamlead decision, contrived input)
   note: limit: under an include only the included file carries the block; a tool that does not expand '@' lines and reads only the including file does not get it
   note: elsewhere: core/board/announce.go hasLine (from aff2304a2) takes an '@AGENTS.md' inside a code block for an existing import, so '--agent-file agents' may add none
-hunt-verdict: "pass: closing hunt at 93c098d40, 0 blockers (6 readings); 3 change edges noted for the person; known limit by decision (teamlead 2026-12-30): '@AGENTS.md' inside <pre>/<script>/<style>/<textarea> counts as include; no secrets/permissions touched, no second hunter"
-test-verdict: "pass: core/board, core/gitrepo, wintrap, role shipped-list, filtered internal/cli and tui green (RC=0) at the state of 93c098d40; DoD 1,2,3,5 verified; scratch board: unreadable AGENTS.md exits 1 without removing anything, parallel updates leave one block, unknown board exits 2 (run at 6ebe6454f); DoD 4 open: trial agent reached in-progress only; whole suite: not run yet"
+hunt-verdict: "pass: stop-after-fix, no hunt in round after review; last closing hunt at 93c098d40 had 0 blockers; known limit by decision (teamlead 2026-12-30): '@AGENTS.md' inside <pre>/<script>/<style>/<textarea>"
+test-verdict: "pass: round after review, core/board, wintrap, role shipped-list green at bc3ef6d56; DoD 4 open (agent with the short block reached in-progress only); whole suite: not run yet"
 round: 6
 back-from: review
 back-by: lane
 back-count: 1
 question: ""
-review-verdict: "accept: no blocker in the code; DoD 1,2,3,5 hold by tests run on 93c098d40; DoD 4 stays unticked and unproven (no agent has finished a ticket with only the short block) and needs the person; two small fix-now edges go back once"
-review-round: 5
+review-verdict: "accept: no blocker; both fix-now items are closed; DoD 1,2,3,5 hold; DoD 4 stays unticked and unproven (no agent has finished a ticket with only the short block) and needs the person"
+review-round: 6
 review-check: "1. cd ~/projects/.worktrees/jaira-6x32gg && go build -o /tmp/t6x-bin/jaira ./cmd/jaira && mkdir -p /tmp/t6x && cd /tmp/t6x && git init -q && /tmp/t6x-bin/jaira init  -> the board is set up, AGENTS.md and CLAUDE.md exist  2. wc -w AGENTS.md  -> under 600, and the text says to run \"jaira guide\"  3. /tmp/t6x-bin/jaira guide  -> the long rules and a description of each lane  4. { printf \"@AGENTS.md\\n\\n\"; cat CLAUDE.md; } > c && mv c CLAUDE.md && /tmp/t6x-bin/jaira update  -> \"CLAUDE.md (second block removed, AGENTS.md carries it)\", CLAUDE.md no longer has the jaira section  5. PATH=/tmp/t6x-bin:$PATH claude, ask it to create a small ticket and work it (DoD 4)  -> it runs \"jaira guide\" first, its commit names the ticket id, the ticket stops in signoff"
 review-verdict-gaps: |-
-  note: edge: fix-now: core/board/announce.go chooseAgentFiles (setClaudeImport call) - with CLAUDE.md symlinked to AGENTS.md, '--agent-file agents' writes '@AGENTS.md' into AGENTS.md itself (reproduced); fix: skip setClaudeImport when sameFile(root, "CLAUDE.md", "AGENTS.md"), plus a test
-  note: edge: fix-now: docs/AGENTS.md:258-285 still says init writes the same section into both files; say it is the short section, the rest is 'jaira guide', and under an @ include only the included file carries it
   note: edge: core/agentfile/agentfile.go:43 - jaira removing or appending a whole block counts as somebody's uncommitted work (hunt coverage, move to signoff) until committed; needs a rule for what counts as jaira's own rewrite
   note: edge: DoD 4 unproven - the haiku trial reached in-progress without a seen rule break but never committed or finished; the rerun was denied by auto mode and, by the teamlead decision of 2026-12-30, is not repeated; the person runs it (review-check step 5) or accepts it open
   note: limit: only a lone '@AGENTS.md' paragraph with no code fence above counts as an include; other shapes keep two blocks, nothing is removed
@@ -65,6 +69,8 @@ review-verdict-gaps: |-
   note: limit: under an include only the included file carries the block; a tool that does not expand '@' lines and reads only the including file does not get it
   note: elsewhere: core/board/announce.go hasLine (from aff2304a2) takes an '@AGENTS.md' inside a code block for an existing import, so '--agent-file agents' may add none
 stop-after-fix: "true"
+given-back: 0 before round 6
+accepted-while-away: "2026-12-30T17:11:37Z"
 ---
 
 # Der jaira-Block in AGENTS.md und CLAUDE.md kostet bei jeder Anfrage: nur einmal schreiben und kuerzen
@@ -77,7 +83,8 @@ stop-after-fix: "true"
   proof: core/board/include_test.go TestTheBlockIsShort (334 words with 14 lanes); the rest is 'jaira guide' (internal/cli/guide.go), named in the block's first bold lines
 - [x] Text hinter jaira:local und um den Block herum bleibt erhalten; Test
   proof: core/board/include_test.go TestTheSecondBlocksLocalAreaStays; announce_test.go TestAnnounceSurvivesLocalMarkerVerbatim
-- [ ] Ein Agent, der nur den kurzen Block hat, nimmt ein Ticket, arbeitet es und schliesst es ohne Regelverstoss ab; an einem Wegwerf-Board mit Claude Code ausprobiert, Ergebnis als Notiz
+- [-] Ein Agent, der nur den kurzen Block hat, nimmt ein Ticket, arbeitet es und schliesst es ohne Regelverstoss ab; an einem Wegwerf-Board mit Claude Code ausprobiert, Ergebnis als Notiz
+  proof: the person accepted it unproven (cockpit answer, 2026-12-30): the trial agent reached in-progress only
 - [x] Woerter vorher und nachher stehen in core/release/notes/<ID>.md
   proof: core/release/notes/6X32GG.md (2500 -> 330 words)
 
@@ -166,3 +173,15 @@ stop-after-fix: "true"
 - **2026-12-30 14:59 · Sascha** — worked: review on sonnet-5-6 medium (by jaira move)
 - **2026-12-30 15:00 · Sascha** — set stop-after-fix=true: two fix-now items from review, small, no lock or parser
 - **2026-12-30 15:00 · Sascha** — waiting: core/board tests after the fix-now items since 15:00
+- **2026-12-30 15:00 · Sascha** — waiting: lean testing round (tests in the queue) since 15:00
+- **2026-12-30 15:00 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 15:00 · Sascha** — worked: critique on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 15:01 · Sascha** — worked: optimize on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 15:01 · Sascha** — worked: testing on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 15:01 · Sascha** — waiting: delta review agent since 15:01
+- **2026-12-30 15:02 · Sascha** — review: done at bc3ef6d56
+- **2026-12-30 15:02 · Sascha** — worked: review on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 15:02 · Sascha** — waiting: last local gates before the push since 15:02
+- **2026-12-30 15:14 · Sascha** — report: short block ~334 words + 'jaira guide' + one block under an '@AGENTS.md' include; pushed to origin feat/6x32gg at bc3ef6d56, no PR (branch starts from batch/3, PR 423) | signoff, context 256k of 1000k, cache warm while it works and 60 min after | DoD 4 unproven (trial reached in-progress only, rerun denied by auto mode, not retried), person decides; 6 review notes; whole suite: not run yet
+- **2026-12-30 17:11 · Sascha** — decision: 1) Yes
+- **2026-12-30 17:11 · Sascha** — accepted by the teamlead, the person was away
