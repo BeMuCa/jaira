@@ -1,7 +1,7 @@
 ---
 id: 01MAVJY9KFK1KY9S9TA3ZX93X2
 title: "Ein Postfach legt jede Person selbst an: jaira init fragt danach, der Chat-Tab bietet es an"
-status: testing
+status: in-progress
 ready: true
 creator: Berk
 assignee: Berk
@@ -32,8 +32,8 @@ review-summary: "none"
 review-gaps: "the second list of who can be chatted with (Chat tab and jaira web) is one function now, inbox.CircleOf; the reading of the recent authors in both went with its last caller, 'jaira people' still uses it. Left: identity.LinkEntry beside cli linkName, since one runs inside the leased write of the key and refuses a taken name, the other pushes on its own and is silent"
 test-verdict: "fail: 'mailbox on' offline with the mailbox on already answers with an error"
 hunt-verdict: "fail: bughunt done at 6ac5bb150, 3 change, 1 blocker (key on a second line when the fetched list has the person under their git name)"
-round: 3
-back-from: critique
+round: 4
+back-from: testing
 back-by: lane
 back-count: 1
 ---
@@ -107,3 +107,4 @@ back-count: 1
 - **2026-12-30 01:22 · Berk** — bughunt: change: internal/tui/inboxanswer.go:148 (giveAnswer) - class: the cursor counts rows of noteRows since the merge (headings and shown entries), but is still held in bounds by len(inboxEntries), which has no headings and does have messages and folded entries; ackEntry was adapted (nearestNote), this was not. Example 1: four questions of chats, the last one answered: the cursor jumps to the middle one. Example 2: the same with five waiting messages: the cursor stands below the last row, nothing is selected and the pane says 'The selected entry is gone.' No data is lost; blame names the line as older, the row model it now meets came with the merge 85c658bd3; ran: a scratch test through go test -overlay
 - **2026-12-30 01:22 · Berk** — hunt report: 3 findings, all change, 1 a blocker, as notes here | read whole: core/identity/name.go, internal/cli/fetch.go, core/inbox/mailbox.go, internal/tui/inboxanswer.go; read as a diff with callers: core/inbox box, trust, look, chat, derive, core/people, core/refsync, internal/cli mailbox, msg, name, people, answering, workers_remote, web, web_messages, internal/tui inbox, refs, model, the page's sources; tests of core/inbox (all), internal/tui and internal/cli (mailbox, chat, inbox, page patterns) pass | not checked: the built page bundle, the page in a browser, the board in a real terminal, docs only skimmed; the board (tui) with a stale name read only. The hunter had read the ticket with 'jaira show' before the skill, so the eyes were not fresh
 - **2026-12-30 01:22 · Berk** — bughunt: done at 6ac5bb150 - fix check, 3 findings (3 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: README.md core/identity/name.go core/inbox/box.go core/inbox/box_test.go core/inbox/chat.go core/inbox/control.go core/inbox/derive.go core/inbox/inbox.go core/inbox/inbox_test.go core/inbox/look.go core/inbox/mailbox.go core/inbox/mailbox_test.go core/inbox/trust.go core/inbox/trustmodel_test.go core/people/people.go core/people/people_test.go core/refsync/mail_test.go core/refsync/refsync.go core/release/notes/ZX93X2.md core/remote/remote_test.go core/web/messages.go core/web/ui/dist/assets/index-CzB2FZvu.js core/web/ui/dist/index.html core/web/ui/src/entities/message/model/types.ts core/web/ui/src/pages/messages/ui/MessagesPage.svelte docs/COMMANDS.md docs/adr/0080-sync-messages-are-encrypted-and-signed.md internal/cli/answering.go internal/cli/board.go internal/cli/fetch.go internal/cli/home.go internal/cli/inbox.go internal/cli/mailbox.go internal/cli/mailbox_test.go internal/cli/msg.go internal/cli/msg_test.go internal/cli/name.go internal/cli/name_test.go internal/cli/people.go internal/cli/root.go internal/cli/tickets.go internal/cli/web.go internal/cli/web_messages.go internal/cli/web_messages_test.go internal/cli/web_source.go internal/cli/workers_remote.go internal/cli/workers_remote_test.go internal/tui/inbox.go internal/tui/inbox_test.go internal/tui/mailbox_test.go internal/tui/model.go internal/tui/movedetail_test.go internal/tui/refs.go internal/tui/view.go
+- **2026-12-30 01:23 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
