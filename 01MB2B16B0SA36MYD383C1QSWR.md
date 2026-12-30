@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:03:57Z
-updated-at: 2026-12-30T08:16:25Z
+updated-at: 2026-12-30T08:17:28Z
 updated-by: Berk
 claimed-by: C1QSWR-worker
 claimed-at: 2026-12-30T07:57:31Z
@@ -29,7 +29,7 @@ executed-by: opus-5-6 medium
 review-summary: none
 review-gaps: "ForgetRead went into Keep, one write for all marks"
 test-verdict: "pass: see the next round"
-hunt-verdict: "fail: unreadable settings took entries away by the defaults, and the expiry of a state outlived it (2 blockers)"
+hunt-verdict: "fail: the expiry of a board state came back in another worktree or outlived it (2 blockers, the same class as before)"
 round: 2
 back-from: testing
 back-by: lane
