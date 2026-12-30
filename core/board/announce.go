@@ -580,16 +580,16 @@ const claudeImport = "<!-- jaira: the jaira block lives in AGENTS.md -->\n@AGENT
 // its own ('@AGENTS.md' in CLAUDE.md), "" where neither does. A reader of the
 // including file gets the included one as well, so the block belongs there
 // alone, or every request carries it twice. Where both include each other,
-// AGENTS.md, which more tools read, is the one. Code and HTML comments import
-// nothing.
-func includedFile(root string) string {
+// AGENTS.md, which more tools read, is the one. An import of a file that is not
+// there counts only when this run is about to write it (planned).
+func includedFile(root string, planned []string) string {
 	for i, name := range agentFiles {
 		other := agentFiles[(i+1)%len(agentFiles)]
 		b, err := os.ReadFile(filepath.Join(root, other))
 		if err != nil || !includes(string(b), name) {
 			continue
 		}
-		if _, err := os.Stat(filepath.Join(root, name)); err != nil {
+		if _, err := os.Stat(filepath.Join(root, name)); err != nil && !slices.Contains(planned, name) {
 			continue // an import of a file that is not there gives nothing
 		}
 		return name
@@ -597,22 +597,88 @@ func includedFile(root string) string {
 	return ""
 }
 
-var (
-	fencedRe  = regexp.MustCompile("(?ms)^[ \t]*(```|~~~).*?(^[ \t]*(```|~~~)[ \t]*\r?$|\\z)")
-	codeRe    = regexp.MustCompile("`[^`\n]*`")
-	commentRe = regexp.MustCompile(`(?s)<!--.*?-->`)
-)
-
 // includes reports whether s imports the file name at its side.
 func includes(s, name string) bool {
-	// The block's own text is jaira's and imports nothing.
+	// The block's own text is jaira's and imports nothing; its local area is
+	// somebody's and does.
 	if start, end, ok := agentfile.Bounds(s); ok {
-		s = s[:start] + s[end:]
+		s = s[:start] + "\n" + agentfile.Local(s) + "\n" + s[end+len(jairaMarkerEnd):]
 	}
-	for _, re := range []*regexp.Regexp{fencedRe, commentRe, codeRe} {
-		s = re.ReplaceAllString(s, " ")
+	return regexp.MustCompile(`(?m)(^|\s)@(\./)?` + regexp.QuoteMeta(name) + `($|\s|[.,;:)](\s|$))`).MatchString(prose(s))
+}
+
+var fenceRe = regexp.MustCompile("^ {0,3}(`{3,}|~{3,})(.*)$")
+
+// prose is s without what markdown reads as code or as a comment: fenced and
+// indented blocks, code spans and HTML comments. An '@' in those imports
+// nothing.
+func prose(s string) string {
+	var lines []string
+	fence := ""
+	blank, indented := true, false
+	for _, line := range strings.Split(strings.ReplaceAll(s, "\r\n", "\n"), "\n") {
+		m := fenceRe.FindStringSubmatch(line)
+		if fence != "" {
+			// Closed by the same sign, at least as long, and nothing after it.
+			if m != nil && strings.HasPrefix(m[1], fence) && strings.TrimSpace(m[2]) == "" {
+				fence = ""
+			}
+			continue
+		}
+		// A run of backticks with a backtick after it is a code span, not a fence.
+		if m != nil && (m[1][0] == '~' || !strings.Contains(m[2], "`")) {
+			fence, blank = m[1], false
+			continue
+		}
+		empty := strings.TrimSpace(line) == ""
+		// Indented code starts after a blank line; further down a paragraph
+		// or a list the indent is only layout.
+		indented = !empty && (strings.HasPrefix(line, "    ") || strings.HasPrefix(line, "\t")) && (blank || indented)
+		blank = empty
+		if !indented {
+			lines = append(lines, line)
+		}
 	}
-	return regexp.MustCompile(`(?m)(^|\s)@(\./)?` + regexp.QuoteMeta(name) + `($|\s|[.,;:)](\s|$))`).MatchString(s)
+	s = strings.Join(lines, "\n")
+
+	// Spans and comments, whichever opens first: a '<!--' inside code opens no
+	// comment, and a backtick inside a comment opens no code.
+	var b strings.Builder
+	for i := 0; i < len(s); {
+		switch {
+		case strings.HasPrefix(s[i:], "<!--"):
+			end := strings.Index(s[i+4:], "-->")
+			if end < 0 {
+				return b.String()
+			}
+			i += 4 + end + 3
+			b.WriteByte(' ')
+		case s[i] == '`':
+			n := backticks(s[i:])
+			j := i + n
+			for j < len(s) && !(s[j] == '`' && backticks(s[j:]) == n) {
+				if s[j] == '`' {
+					j += backticks(s[j:])
+				} else {
+					j++
+				}
+			}
+			if j >= len(s) || strings.Contains(s[i:j], "\n\n") {
+				i += n // no partner: the backticks are text
+			} else {
+				i = j + n
+			}
+			b.WriteByte(' ')
+		default:
+			b.WriteByte(s[i])
+			i++
+		}
+	}
+	return b.String()
+}
+
+func backticks(s string) int {
+	return len(s) - len(strings.TrimLeft(s, "`"))
 }
 
 // sameFile reports whether a and b at root are one file, as a link from one to
@@ -628,7 +694,7 @@ func sameFile(root, a, b string) bool {
 // including one. The write comes first: a failure in between leaves two blocks,
 // not none.
 func announceOnce(root string, names []string, lanes []LaneFact, dry bool) (written []string, err error) {
-	one := includedFile(root)
+	one := includedFile(root, names)
 	if one == "" || len(names) == 0 {
 		return announceIn(root, names, lanes, dry)
 	}
@@ -653,7 +719,7 @@ func announceOnce(root string, names []string, lanes []LaneFact, dry bool) (writ
 
 // dropSecondBlock takes the block out of name, whose reader gets the one in
 // keep. A local area written by hand stays in name as ordinary text, unless
-// keep already says the same.
+// the local area of keep says exactly the same.
 func dropSecondBlock(root, name, keep string, dry bool) (action string, err error) {
 	path := filepath.Join(root, name)
 	b, err := os.ReadFile(path)
@@ -675,7 +741,7 @@ func dropSecondBlock(root, name, keep string, dry bool) (action string, err erro
 			return "", err
 		}
 		lf := func(t string) string { return strings.ReplaceAll(t, "\r\n", "\n") }
-		if strings.Contains(lf(string(kept)), lf(local)) {
+		if lf(local) == lf(strings.Trim(strings.TrimPrefix(agentfile.Local(string(kept)), jairaMarkerLocal), "\r\n")) {
 			local = ""
 		}
 	}
@@ -775,7 +841,7 @@ func chooseAgentFiles(root, choice string, lanes []LaneFact, dry bool) (written 
 	// Under an include somebody wrote, the choice cannot put a second block
 	// in, nor move the only one into the including file. jaira's own import
 	// does not count: this choice removes it.
-	if one := includedFile(root); one != "" && !(one == "AGENTS.md" && choice != AgentFileAgents && jairaImportOnly(root)) {
+	if one := includedFile(root, keep); one != "" && !(one == "AGENTS.md" && choice != AgentFileAgents && jairaImportOnly(root)) {
 		if !slices.Contains(keep, one) {
 			return nil, fmt.Errorf("%s is included by the other agent file, so the block belongs in it; take that '@%s' line out first", one, one)
 		}
@@ -823,7 +889,8 @@ func jairaImportOnly(root string) bool {
 	if err != nil {
 		return false
 	}
-	s := string(b)
+	// In LF: a CRLF checkout turns jaira's own lines into CRLF.
+	s := strings.ReplaceAll(string(b), "\r\n", "\n")
 	return strings.Contains(s, claudeImport) && !includes(strings.Replace(s, claudeImport, "", 1), "AGENTS.md")
 }
 
@@ -889,13 +956,18 @@ func setClaudeImport(path string, want bool, dry bool) (action string, err error
 		return "", err
 	}
 	s := string(b)
-	has := strings.Contains(s, claudeImport)
+	nl := lineEnding(s)
+	ours := claudeImport
+	if crlf := strings.ReplaceAll(claudeImport, "\n", "\r\n"); strings.Contains(s, crlf) {
+		ours = crlf
+	}
+	has := strings.Contains(s, ours)
 	switch {
 	case want && !has && !hasLine(s, "@AGENTS.md"):
-		s = claudeImport + "\n" + s
+		s = strings.ReplaceAll(claudeImport+"\n", "\n", nl) + s
 		action = "imports AGENTS.md"
 	case !want && has:
-		s = strings.TrimLeft(strings.Replace(s, claudeImport, "", 1), "\n")
+		s = strings.TrimLeft(strings.Replace(s, ours, "", 1), "\r\n")
 		action = "import of AGENTS.md removed"
 	default:
 		return "", nil

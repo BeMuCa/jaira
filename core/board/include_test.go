@@ -60,6 +60,7 @@ func TestNoIncludeLeavesBothFiles(t *testing.T) {
 	for _, text := range []string{
 		"See AGENTS.md.\n", "Write `@AGENTS.md` here.\n", "```\n@AGENTS.md\n```\n",
 		"<!-- @AGENTS.md -->\n", "mail@AGENTS.md\n", "@AGENTS.md.bak\n", "[x](AGENTS.md)\n",
+		"Text.\n\n    @AGENTS.md\n", "````\n```\n@AGENTS.md\n````\n", "~~~\n@AGENTS.md\n", "`` a ` @AGENTS.md ``\n",
 	} {
 		root := t.TempDir()
 		writeFile(t, root, "CLAUDE.md", text+"\n"+blockOf("old"))
@@ -79,6 +80,7 @@ func TestTheSecondBlocksLocalAreaStays(t *testing.T) {
 	for _, tc := range []struct{ name, kept, want string }{
 		{"different", "other", "@AGENTS.md\n\nBefore.\n\nmine\n\nAfter.\n"},
 		{"the same", "mine", "@AGENTS.md\n\nBefore.\n\nAfter.\n"},
+		{"only a part of it", "Never: mine (old)", "@AGENTS.md\n\nBefore.\n\nmine\n\nAfter.\n"},
 	} {
 		root := t.TempDir()
 		writeFile(t, root, "CLAUDE.md", "@AGENTS.md\n\nBefore.\n\n"+blockOf("old\n\n"+jairaMarkerLocal+"\n\nmine")+"\nAfter.\n")
@@ -218,6 +220,55 @@ func TestTheBlockIsShort(t *testing.T) {
 		}
 		if mode == PRPerson {
 			t.Logf("block: %d words; guide: %d words", len(strings.Fields(block)), len(strings.Fields(Guide(root, lanes))))
+		}
+	}
+}
+
+// TestAnIncludeIsSeenBesideCode: what only looks like the start of code or of a
+// comment hides nothing.
+func TestAnIncludeIsSeenBesideCode(t *testing.T) {
+	for _, text := range []string{
+		"```x``` is code.\n@AGENTS.md\n", "Write `<!--` first.\n@AGENTS.md\n<!-- note -->\n",
+		"A lone ` tick.\n\n@AGENTS.md\n", "- item\n    @AGENTS.md\n", "```\ncode\n```\n@AGENTS.md\n",
+		blockOf("x\n" + jairaMarkerLocal + "\n@AGENTS.md"),
+	} {
+		if !includes(text, "AGENTS.md") {
+			t.Errorf("%q: the include was not seen", text)
+		}
+	}
+}
+
+// TestAnImportOfAFileAboutToBeWritten: the run that creates the included file
+// does not give the including one a block too.
+func TestAnImportOfAFileAboutToBeWritten(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, root, "CLAUDE.md", "@AGENTS.md\n")
+	if _, err := AnnounceInAgentFiles(root, nil); err != nil {
+		t.Fatal(err)
+	}
+	if hasBlock(t, root, "CLAUDE.md") || !hasBlock(t, root, "AGENTS.md") {
+		t.Error("the block is not in AGENTS.md alone")
+	}
+}
+
+// TestJairasOwnImportInCRLF: a CRLF checkout of jaira's import is still
+// jaira's, so a later choice works and takes it out.
+func TestJairasOwnImportInCRLF(t *testing.T) {
+	for _, choice := range []string{AgentFileClaude, AgentFileBoth} {
+		root := t.TempDir()
+		writeFile(t, root, "CLAUDE.md", "# Project\r\n\r\nOwn.\r\n")
+		for _, c := range []string{AgentFileBoth, AgentFileAgents} {
+			if _, err := ChooseAgentFiles(root, c, nil); err != nil {
+				t.Fatal(err)
+			}
+		}
+		s, _ := readFile(t, root, "CLAUDE.md")
+		writeFile(t, root, "CLAUDE.md", strings.ReplaceAll(strings.ReplaceAll(s, "\r\n", "\n"), "\n", "\r\n"))
+		if _, err := ChooseAgentFiles(root, choice, nil); err != nil {
+			t.Fatalf("%s: %v", choice, err)
+		}
+		if got, _ := readFile(t, root, "CLAUDE.md"); !hasBlock(t, root, "CLAUDE.md") || strings.Contains(got, "@AGENTS.md\r\n") {
+			t.Errorf("%s: CLAUDE.md =\n%q", choice, got)
 		}
 	}
 }

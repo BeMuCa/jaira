@@ -1,7 +1,7 @@
 ---
 id: 01MAY10PPX8BHD7G4GY06X32GG
 title: "Der jaira-Block in AGENTS.md und CLAUDE.md kostet bei jeder Anfrage: nur einmal schreiben und kuerzen"
-status: optimize
+status: in-progress
 ready: true
 creator: alex
 assignee: Sascha
@@ -25,7 +25,7 @@ related:
   - 01MASY0EJRATMDH2TF73CFN1YW
 commits: []
 created-at: 2026-12-28T09:51:58Z
-updated-at: 2026-12-30T13:58:15Z
+updated-at: 2026-12-30T14:02:47Z
 updated-by: Sascha
 assigned-by: Sascha
 worker-on: "73ae-5413-18d7-ffe3-8431 2026-12-30T13:08:13Z"
@@ -36,6 +36,13 @@ outcome-why: The block was ~2500 words and reached an agent twice with every req
 outcome-resolves: "DoD 1,2,3,5 by tests and release note. DoD 4 open: a haiku trial reached in-progress without breaking a rule but could not commit (my allowlist), and the rerun was denied by auto mode. Checked: error paths (write before remove), unusual input (CRLF, code/comment mentions, symlinked files, mutual include), permissions (nothing new read from outside), concurrency (unchanged plain file writes)."
 executed-by: sonnet-5-6 medium
 review-summary: none
+review-gaps: none
+hunt-verdict: "fail: 2 blockers (local area dropped on a substring match; jaira's own import not recognised on CRLF)"
+test-verdict: "fail: see bughunt notes"
+round: 2
+back-from: testing
+back-by: lane
+back-count: 1
 ---
 
 # Der jaira-Block in AGENTS.md und CLAUDE.md kostet bei jeder Anfrage: nur einmal schreiben und kuerzen
@@ -72,3 +79,15 @@ review-summary: none
 - **2026-12-30 13:53 · Sascha** — waiting: core/board tests in the queue (byeujlgj5) since 13:53
 - **2026-12-30 13:57 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
 - **2026-12-30 13:58 · Sascha** — worked: critique on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 13:59 · Sascha** — worked: optimize on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 13:59 · Sascha** — waiting: bug hunter (sonnet), affected tests and a function check since 13:59
+- **2026-12-30 14:01 · Sascha** — bughunt: change: blocker: core/board/announce.go:678 - class: a hand-written jaira:local area is deleted when the other file merely contains it as a substring (mid-sentence, negated, in code, or inside jaira's own block); example: CLAUDE.md '@AGENTS.md' + local area 'Deploy to staging.', AGENTS.md says 'Never: Deploy to staging. (old, wrong)' -> CLAUDE.md is left as just '@AGENTS.md', the text is gone; also runs unattended via the refresh after an upgrade; ran: go test -overlay scratch probe on AnnounceInAgentFiles (err nil, text lost)
+- **2026-12-30 14:01 · Sascha** — bughunt: change: blocker: core/board/announce.go:827 (used at :778) - class: jaira's own import is recognised by an LF-only exact match, so on a CRLF checkout (core.autocrlf) it counts as a user's include; example: after '--agent-file agents', CRLF files: '--agent-file claude' is refused ('take that @AGENTS.md line out first', worked before), and '--agent-file both' exits 0 but writes AGENTS.md only; same LF-only match in setClaudeImport :892; ran: go test -overlay scratch probe (claude -> error, both -> nil)
+- **2026-12-30 14:01 · Sascha** — bughunt: change: core/board/announce.go:600-616 - class: regex include detection disagrees with markdown; examples: '@AGENTS.md' in a 4-space indented code block or inside a ````-fence counts as include (the block leaves CLAUDE.md although nothing imports it); a line starting ```x```, or `<!--` in a code span before a later '-->', hides a real include (block stays doubled); an include written in the jaira:local area is skipped (:609); ran: go test -overlay scratch probe on includes() for the first four
+- **2026-12-30 14:01 · Sascha** — bughunt: change: core/board/announce.go:592 - class: an include whose target does not exist yet is ignored, then the same run creates the target; example: CLAUDE.md '@AGENTS.md', no AGENTS.md: first run gives 'AGENTS.md (created) CLAUDE.md (appended)', block doubled until the next run; ran: go test -overlay scratch probe
+- **2026-12-30 14:01 · Sascha** — bughunt: change: core/board/announce.go:644 with core/agentfile/agentfile.go:43 - class: jaira's own rewrite that removes a block from one file or appends one to the other is not recognised by SameOutsideBlock (needs a block on both sides), so core/gitrepo/git.go:439 counts it as a code change (hunt coverage unknown) where the hunted paths include the agent files or are empty; read
+- **2026-12-30 14:01 · Sascha** — bughunt: change: README.md:506-510 - class: docs still describe the old block; example: says both agent files carry each lane's description, loops and 'nothing runs by itself' / 'jaira next --per-lane'; the block now has only the route and person/fresh lanes, the rest is in 'jaira guide' (and under an include only one file carries it); read
+- **2026-12-30 14:01 · Sascha** — hunt report: 6 findings, all change, 2 blockers, notes on 6X32GG | read whole: core/board (announce, include), core/agentfile, internal/cli update.go and guide.go; README/docs/root.go around the change | not checked: a real Claude Code import of the edge spellings; go test of the whole repo not run
+- **2026-12-30 14:01 · Sascha** — bughunt: done at 6ebe6454f - first hunt, 6 findings (6 change, 2 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: README.md core/agentfile/agentfile.go core/board/announce.go core/board/announce_test.go core/board/arrival_test.go core/board/include_test.go core/release/notes/6X32GG.md docs/COMMANDS.md internal/cli/guide.go internal/cli/root.go internal/cli/update.go
+- **2026-12-30 14:02 · Sascha** — testing: note: edge: hunt finding SameOutsideBlock - jaira removing or appending a whole block counts as a code change for hunt coverage (core/gitrepo/git.go:439); conservative direction (an extra hunt), left as is
+- **2026-12-30 14:02 · Sascha** — waiting: core/board tests in the queue after the hunt fixes since 14:02
