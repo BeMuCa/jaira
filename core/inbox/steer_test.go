@@ -532,6 +532,43 @@ func TestAnInstructionNobodyReadInTimeIsAMessageAgain(t *testing.T) {
 	}
 }
 
+// Two clones on one computer share the record of what was given out. The one without a
+// release takes nothing back from the other, and gives none of it to its own session.
+func TestAnotherCloneLeavesAnInstructionAlone(t *testing.T) {
+	for _, ask := range []Ask{AskQuestion, AskInfo, AskRequest} {
+		t.Run(string(ask), func(t *testing.T) {
+			b, ada, grace := memPair(t)
+			a := steerDesk(t, b, ada, grace, true)
+			clone := b.computer("second", "grace")
+			clone.Home = grace.Home
+			other := deskOff(clone)
+			other.Project = "/second"
+			if err := other.Turn(true); err != nil {
+				t.Fatal(err)
+			}
+			m := order("Baue X")
+			m.Ask = ask
+			key := put(t, ada, "ada", m)
+			if got := steers(t, b, a, "s1"); len(got) != 1 {
+				t.Fatalf("handed %v", got)
+			}
+			receive(t, clone)
+			if got, err := other.Take("s2", true); err != nil || len(got) != 0 {
+				t.Errorf("the other clone was handed %v, %v", got, err)
+			}
+			if _, _, err := other.Allow(fingerprintOf(t, ada), true); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := other.Instruction(key); !errors.Is(err, ErrNoInstruction) {
+				t.Errorf("the other clone read it: %v", err)
+			}
+			if in, err := a.Instruction(key); err != nil || in.WasRead {
+				t.Errorf("%+v, %v, want it as it was given out", in, err)
+			}
+		})
+	}
+}
+
 // What came before the release stays the user's also when the other clock is ahead, and
 // what is being worked on goes on over a second release of the same key.
 func TestTheReleaseDividesBeforeFromAfter(t *testing.T) {

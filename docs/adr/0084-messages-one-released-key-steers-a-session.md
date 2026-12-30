@@ -61,6 +61,8 @@ use it, and what ends it.
   one could release a key; it could also edit any file. The gate keeps out one that does what agents do.
 - That an agent asks first, and says where a message came from, is an instruction to it.
 - `off` does not stop work that has begun.
+- Two clones of one repository on one computer: a question that reaches the one without a release first, with answering on, is
+  answered there and not carried out in the other.
 - Two computers that are both the recipient, with the same key released on both, carry a message out twice.
 - The path of a remote is compared without its host, for the sake of ssh aliases: a repository of the
   same path on another server counts as the same, and so does one that differs in capitals alone.

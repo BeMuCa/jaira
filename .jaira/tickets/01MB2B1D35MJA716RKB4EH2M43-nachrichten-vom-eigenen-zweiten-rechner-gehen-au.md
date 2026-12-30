@@ -19,7 +19,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:04Z
-updated-at: 2026-12-30T10:02:31Z
+updated-at: 2026-12-30T10:11:43Z
 updated-by: Berk
 claimed-by: EH2M43-worker
 claimed-at: 2026-12-30T09:30:24Z
@@ -33,12 +33,12 @@ review-gaps: |-
   note: 'ask first' and 'say where it came from' are instructions to the agent, as in ADR 0083 (limit named in ADR 0084)
   note: whoever holds the released computer or its key steers this project until 'jaira steer off' (wanted, named in help and ADR 0084)
   note: only a session started as teamlead with the cockpit is woken; a message nobody took within an hour stays an ordinary one in the inbox
-hunt-verdict: "fail: the text of an instruction lost its indentation and empty lines on the way to the session; six smaller findings of the first hunt are fixed with it"
+hunt-verdict: "fail: a second clone on the same computer took back what the first one had given out"
 test-verdict: "fail: see hunt-verdict; tests of the affected packages, the race run and the scratch board were green"
-round: 2
+round: 3
 back-from: testing
 back-by: lane
-back-count: 1
+back-count: 2
 ---
 
 # Nachrichten vom eigenen zweiten Rechner gehen auf Wunsch direkt in die laufende Claude-Session
@@ -114,3 +114,10 @@ Stays (known limits): whoever holds the released computer or its key steers this
 - **2026-12-30 10:00 · Berk** — bughunt: change: core/inbox/steer.go:67 (boardPath) and :209 (m.Board != board) - class: the path of the remote is compared letter by letter, though hosts like GitHub do not tell case apart; nothing says why a message is not carried out. Example: one clone with github.com/BeMuCa/jaira, the other with github.com/bemuca/jaira: same refs, message arrives, is never an instruction. read (boardName lowers only the host)
 - **2026-12-30 10:00 · Berk** — hunt report: 7 findings, all 7 change, 1 a blocker, as notes on EH2M43 | read whole: core/inbox steer, answering, box, envelope, trust, keys, archive, chat; internal/cli steer, answering, msg; gitref/peoplesince.go; mail.ts, ADR 0084, note, steer tests; in parts: register.tsx (mail and wake), root.go, plugin.go, gitref.go, board_test.go, board.test.ts, README, COMMANDS, SKILL (their diff) | not checked: a real Claude Code session with the cockpit, Windows, the full test suite; the case finding was only read. A diffstat showed the file name of the ticket (part of its title), nothing else of it was read
 - **2026-12-30 10:00 · Berk** — bughunt: done at 8c1864c41 - first hunt, 7 findings (7 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: README.md core/gitref/peoplesince.go core/inbox/answering.go core/inbox/board_test.go core/inbox/box.go core/inbox/envelope.go core/inbox/main_test.go core/inbox/steer.go core/inbox/steer_test.go core/inbox/trust.go core/mod/builtin/jaira-cockpit/hooks/mail.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/tests/board.test.ts core/release/notes/EH2M43.md core/remote/remote_test.go core/role/builtin/jaira-teamlead/SKILL.md core/shipped/shipped.sha256 docs/COMMANDS.md docs/adr/0084-messages-one-released-key-steers-a-session.md internal/cli/answering.go internal/cli/msg.go internal/cli/plugin.go internal/cli/root.go internal/cli/steer.go internal/cli/steer_test.go
+- **2026-12-30 10:05 · Berk** — round 2: all seven hunt findings fixed, with one rule: 'has' in core/inbox/steer.go is the only place that says whether a message may be carried out, asked at hand-out and at reading. New limit that follows: a session that is busy for over an hour does not carry the message out; it stays in the inbox (ADR 0084 point 6).
+- **2026-12-30 10:05 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
+- **2026-12-30 10:05 · Berk** — worked: critique on opus-5-6 low (by jaira move)
+- **2026-12-30 10:05 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
+- **2026-12-30 10:10 · Berk** — bughunt: change: blocker: core/inbox/answering.go:280 - class: state kept per message key for all projects of this computer (answering.json "taken") is judged by the release of one project; Take in any project with answering on and no release of its own deletes the hand-out another project made. Example: two clones of one repository on one computer, clone 1 has the key released, clone 2 has answering on. Clone 1 hands a message to its session, which is busy; the next Take in clone 2 has toSteer nil, so has() is false and line 281 deletes the entry. The session then reads "no session was given a message with this key ... Do nothing for it". A question is taken by the session in clone 2 as an ordinary message and is never handed to clone 1 again; an info/request is handed to clone 1 again and deleted again at each round until it is read in between. Same pattern without the new delete: clone 2 takes a question first, and TakeSteered (steer.go, had && !t.IsSteer) then never gives it to clone 1. taken has no project field, so an entry cannot tell whose it is. ran: scratch test in core/inbox, two Boxes with one Home and two Projects: TakeSteered(s1), Take(other) in the second, Instruction = ErrNoInstruction for both kinds; the question was returned by the second Take
+- **2026-12-30 10:11 · Berk** — hunt report: 1 finding, 1 change (a blocker), as a bughunt note on EH2M43 | read whole: core/gitref/peoplesince_test.go; the other files under 'read what changed' as a diff since 8c1864c41, with the functions around each hunk, their callers and the other writers of answering.json | not checked: nothing on a real remote with two computers, and Windows; the finding was shown with the in-memory board of the tests, not with two real clones. Tests of core/inbox, core/gitref, core/remote and the steer/answering tests of internal/cli pass at be837a9f3
+- **2026-12-30 10:11 · Berk** — bughunt: done at be837a9f3 - fix check, 1 findings (1 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: README.md core/gitref/peoplesince.go core/gitref/peoplesince_test.go core/inbox/answering.go core/inbox/board_test.go core/inbox/box.go core/inbox/envelope.go core/inbox/main_test.go core/inbox/steer.go core/inbox/steer_test.go core/inbox/trust.go core/mod/builtin/jaira-cockpit/hooks/mail.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/tests/board.test.ts core/release/notes/EH2M43.md core/remote/remote_test.go core/role/builtin/jaira-teamlead/SKILL.md core/shipped/shipped.sha256 docs/COMMANDS.md docs/adr/0084-messages-one-released-key-steers-a-session.md internal/cli/answering.go internal/cli/msg.go internal/cli/plugin.go internal/cli/root.go internal/cli/steer.go internal/cli/steer_test.go

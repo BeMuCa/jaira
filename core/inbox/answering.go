@@ -71,8 +71,9 @@ type taken struct {
 	Session string    `json:"session,omitempty"`
 	From    string    `json:"from,omitempty"`
 	IsRead  bool      `json:"read,omitempty"`
-	// IsSteer says that it was given to be carried out, see steer.go.
-	IsSteer bool `json:"steer,omitempty"`
+	// Steer is the project it was given to be carried out in, see steer.go; "" for a
+	// message that is only answered. The release of that project alone decides about it.
+	Steer string `json:"steer,omitempty"`
 }
 
 // answeringState is the file, of all projects on this computer.
@@ -276,8 +277,8 @@ func (a *Answering) Take(session string, isFresh bool) ([]string, error) {
 		unseen, all := map[string]int{}, 0
 		for _, e := range box.Entries {
 			t, had := st.Taken[e.Key]
-			if t.IsSteer {
-				if !t.IsRead && !toSteer.has(e.Key) {
+			if t.Steer != "" {
+				if t.Steer == a.Project && !t.IsRead && !toSteer.has(e.Key) {
 					delete(st.Taken, e.Key) // nobody will carry it out: a message like any other
 				}
 				continue
@@ -336,7 +337,7 @@ func (a *Answering) Handed(key string) (Stored, error) {
 	if _, on := st.On[a.Project]; !on {
 		return Stored{}, ErrOff
 	}
-	if t, was := st.Taken[key]; !was || t.IsSteer || slices.Contains(st.Aside[a.Project], key) {
+	if t, was := st.Taken[key]; !was || t.Steer != "" || slices.Contains(st.Aside[a.Project], key) {
 		return Stored{}, ErrNotHanded
 	}
 	all, err := History(a.Box.Home, a.Box.Repo.Board())

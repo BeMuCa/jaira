@@ -357,10 +357,10 @@ func (a *Answering) TakeSteered(session string, isFresh bool) ([]string, error) 
 	err := a.whileSteered(func(st *answeringState, s *steered) error {
 		for key := range s.msgs {
 			t, had := st.Taken[key]
-			if !s.has(key) || had && (!t.IsSteer || t.IsRead || !a.isLost(t.Session, session, isFresh)) {
+			if !s.has(key) || had && (t.Steer != a.Project || t.IsRead || !a.isLost(t.Session, session, isFresh)) {
 				continue
 			}
-			st.Taken[key] = taken{At: s.now.UTC(), Session: session, IsSteer: true}
+			st.Taken[key] = taken{At: s.now.UTC(), Session: session, Steer: a.Project}
 			out = append(out, key)
 		}
 		slices.SortFunc(out, func(x, y string) int { return s.msgs[x].At.Compare(s.msgs[y].At) })
@@ -391,7 +391,7 @@ func (a *Answering) Instruction(key string) (Instruction, error) {
 	// Offline, what is known here decides.
 	_ = a.Box.Repo.Fetch()
 	err := a.whileSteered(func(st *answeringState, s *steered) (err error) {
-		if out, err = given(st, s, key); err == nil {
+		if out, err = a.given(st, s, key); err == nil {
 			t := st.Taken[key]
 			t.IsRead = true
 			st.Taken[key] = t
@@ -401,10 +401,10 @@ func (a *Answering) Instruction(key string) (Instruction, error) {
 	return out, err
 }
 
-func given(st *answeringState, s *steered, key string) (Instruction, error) {
+func (a *Answering) given(st *answeringState, s *steered, key string) (Instruction, error) {
 	m, isThere := s.msgs[key]
 	t := st.Taken[key]
-	if !isThere || !t.IsSteer || !t.IsRead && !s.has(key) {
+	if !isThere || t.Steer != a.Project || !t.IsRead && !s.has(key) {
 		return Instruction{}, ErrNoInstruction
 	}
 	return Instruction{Key: key, Mail: m, From: s.who(), IsDirect: s.Direct && m.Typed, WasRead: t.IsRead}, nil
@@ -416,7 +416,7 @@ func (a *Answering) Report(key, text string) (Sent, error) {
 	var in Instruction
 	var to Key
 	if err := a.whileSteered(func(st *answeringState, s *steered) (err error) {
-		in, err = given(st, s, key)
+		in, err = a.given(st, s, key)
 		if err == nil && !in.WasRead {
 			err = ErrNoInstruction
 		}
