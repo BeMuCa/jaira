@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:03:57Z
-updated-at: 2026-12-30T09:12:06Z
+updated-at: 2026-12-30T09:12:09Z
 updated-by: Berk
 claimed-by: GFSJHW-2654088
 claimed-at: 2026-12-30T09:11:57Z
@@ -129,3 +129,4 @@ review-verdict-gaps: |-
 - **2026-12-30 08:35 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-30 09:12 · Berk** — review: checked at 4684f75b4: tests of core/inbox, core/settings, core/remote, internal/wintrap, the shipped-files test and the affected ones of internal/cli and internal/tui green; core/refsync ran into go's 10 minute limit on a full machine, its inbox, fetch, message and pull request tests are green with a limit of 20 minutes
 - **2026-12-30 09:12 · Berk** — review: done at 4684f75b4
+- **2026-12-30 09:12 · Berk** — review: fix-now: core/settings/settings.go NotificationLimits - a settings.json that is a symlink with a missing target counts as no file, so the defaults delete for good; take the defaults only when os.Lstat finds nothing there either, and add the case to TestNotificationLimits
