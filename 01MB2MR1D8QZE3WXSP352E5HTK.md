@@ -1,7 +1,7 @@
 ---
 id: 01MB2MR1D8QZE3WXSP352E5HTK
 title: Auf der Personenliste kann niemand den Schluessel einer anderen Person mitnehmen oder entfernen
-status: optimize
+status: testing
 ready: true
 creator: Berk
 assignee: Berk
@@ -187,3 +187,4 @@ question: ""
 - **2026-12-30 07:46 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
 - **2026-12-30 07:46 · Berk** — critique and optimize of 661811ddf: people.go and the test table read against 7ec5d2d7a, name.go and whoami.go against the commit before; no finding, nothing to remove. people.go differs from 7ec5d2d7a only in Elsewhere, which moves nothing, and in the condition for 'off'.
 - **2026-12-30 07:46 · Berk** — worked: critique on opus-5-6 low (by jaira move)
+- **2026-12-30 07:46 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
