@@ -17,7 +17,7 @@ related: []
 commits:
   - 1807b625a7631c7614686bfd6a03c8c23a105712
 created-at: 2026-12-30T00:54:13Z
-updated-at: 2026-12-30T01:05:48Z
+updated-at: 2026-12-30T01:06:16Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -27,6 +27,7 @@ outcome-what: "Der Diff neben einem Ticket sucht dessen Commits auf HEAD und all
 outcome-why: "Gesucht wurde nur ein Branch mit dem Ticketnamen, sonst HEAD. Lagen mehrere Tickets auf einem Branch, fand der Diff nichts und riet zum Pushen."
 outcome-resolves: "R68J0X, 3ADC5S, BKHK32 und JAS3WT zeigen im echten Repo ihren Code. Geprueft: gleichzeitige Aenderung (nur lesend), Fehlerwege (git-Fehler erscheint als rote Meldung), ungewoehnliche Eingaben (HEAD ohne Commit, kaputte ID, fehlende und abgekuerzte Commits, Kopien), Rechte (nur gepruefte IDs gehen an git). Offen fuer die Person: der Punkt 'seen by a person'."
 executed-by: opus-5-6 medium
+review-summary: core/gitrepo/derive.go BranchesNamingTicket sucht auf fremden Branches noch nach der langen ID und nennt darum jaira/board als Ort der Arbeit (gemessen mit 01MAYSJ2YDZT2GK7RWE45AVTFV); wie CommitsOnAnyBranch nur das Kuerzel suchen
 ---
 
 # Der Diff neben einem Ticket findet auch Commits auf einem Sammel-Branch
