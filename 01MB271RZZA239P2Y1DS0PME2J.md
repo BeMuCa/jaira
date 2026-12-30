@@ -1,7 +1,7 @@
 ---
 id: 01MB271RZZA239P2Y1DS0PME2J
 title: "Ziel eines Tickets ist allein verstaendlich, ohne andere Tickets oder Berichte zu kennen"
-status: critique
+status: optimize
 ready: true
 creator: Berk
 goal: "Ein Mensch, der nur Titel und Ziel eines Tickets liest, weiss, was am Ende anders ist und fuer wen."
@@ -92,3 +92,4 @@ blocker-rule: "a warning on a goal that says itself what is wanted, or a ticket 
 - **2026-12-30 07:37 · Berk** — Second false alarm of one kind, so the cause goes: class: the warning looked at how a goal begins and not at what it says after the reference. Rule now: it warns only where nothing of its own follows: the goal ends at the reference, or goes on with 'ohne/fuer/without/for' (also after nur, aber, but, only, just).
 - **2026-12-30 07:38 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
 - **2026-12-30 07:38 · Berk** — critique and optimize in one pass over the fix (under 50 lines), diff read first: the rule moved to what follows the reference, for both ways to point; nothing to shorten or reuse.
+- **2026-12-30 07:38 · Berk** — worked: critique on opus-5-6 low (by jaira move)
