@@ -370,3 +370,28 @@ func TestTheReadMarkOfAFiledMilestoneGoes(t *testing.T) {
 		})
 	}
 }
+
+// A task and an information are entries of their own kind, each under its own
+// heading, and the same text as another kind is news.
+func TestATaskAndAnInformationAreNoQuestions(t *testing.T) {
+	keys := map[string]bool{}
+	for kind, want := range map[ticket.QuestionKind]struct {
+		kind           Kind
+		label, section string
+	}{
+		ticket.KindQuestion: {Question, "question for you", "QUESTIONS"},
+		ticket.KindTask:     {Task, "task for you", "TASKS FOR YOU"},
+		ticket.KindInfo:     {Info, "for your information", "FOR YOUR INFORMATION"},
+	} {
+		tk := mineTicketWith("AAAAAA", "human")
+		tk.Question, tk.QuestionKind = "test it", kind
+		got := derive([]*ticket.Ticket{tk}, nil)
+		if len(got) != 1 || got[0].Kind != want.kind || got[0].Text != "test it" || keys[got[0].Key] {
+			t.Fatalf("%s: derived %+v", kind, got)
+		}
+		keys[got[0].Key] = true
+		if _, section := Section(got[0].Kind); section != want.section || Label(got[0].Kind) != want.label || !YourMove(got[0].Kind) {
+			t.Errorf("%s: under %q as %q", kind, section, Label(got[0].Kind))
+		}
+	}
+}

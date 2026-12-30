@@ -81,6 +81,9 @@ func (m *Model) commitEdit() bool {
 			return fmt.Errorf("somebody else changed %s of %s while you typed; nothing was written. It is now:\n\n  %s\n\nSave again to put yours in its place",
 				f.name, ticket.Handle(id), now)
 		}
+		if f.field == ticket.FieldQuestion {
+			return ticket.SetQuestion(t.Doc(), t.QuestionKind, val)
+		}
 		return t.Doc().SetScalar(f.field, val)
 	}); err != nil {
 		return refuse(err.Error())

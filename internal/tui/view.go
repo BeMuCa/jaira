@@ -190,6 +190,8 @@ func (m *Model) render() string {
 		return m.renderDelete()
 	case modeReject:
 		return m.modal(m.rejectWindow())
+	case modeSettle:
+		return m.modalOver(m.settleWindow(), m.settling.back)
 	case modeSendBack:
 		if m.sendingBack != nil && m.sendingBack.back == modeDetail && m.detail != nil {
 			return m.clipToWindow(m.detailBody(m.detail, max(20, m.width)), m.sendBackPrompt()+" · esc cancel")
@@ -910,7 +912,7 @@ func (m *Model) renderCard(t *ticket.Ticket, w int, selected bool) string {
 	if l, ok := m.lanes.Get(t.Status); ok {
 		switch {
 		case l.RequiresQuestion:
-			flags = append(flags, styAsks.Render("▲ asks"))
+			flags = append(flags, asksFlag(t))
 		case l.RequiresHumanExit:
 			flags = append(flags, styReview.Render("◆ sign off"))
 		}
@@ -1283,6 +1285,9 @@ func (m *Model) renderDelete() string {
 // screen teaches movement. b appears only when there is a blocker to jump to.
 func (m *Model) detailHints(t *ticket.Ticket) string {
 	hint := "e fields · E editor · y copy id · m move · l links · n follow-up · R reject · X delete"
+	if m.waitsHere(t) {
+		hint = settleHint(t) + " · " + hint
+	}
 	if len(t.BlockedBy) > 0 {
 		hint += " · b blocked-by"
 	}
@@ -1488,7 +1493,7 @@ func (m *Model) detailBody(t *ticket.Ticket, width int) string {
 		row("id", t.ID)
 	}
 	if l, ok := lanes.Get(t.Status); ok && l.RequiresQuestion {
-		row("lane", t.Status+styAsks.Render("  ▲ waiting on your answer"))
+		row("lane", t.Status+"  "+asksLine(t))
 	} else if ok && l.RequiresHumanExit {
 		row("lane", t.Status+styReview.Render("  ◆ waiting on your sign-off"))
 	} else {
@@ -1588,7 +1593,7 @@ func (m *Model) detailBody(t *ticket.Ticket, width int) string {
 	if l, ok := lanes.Get(t.Status); ok && l.RequiresBlockedReason {
 		prose("waiting on", t.BlockedReason)
 	}
-	prose("question", t.Question)
+	prose(asksLabel(t), t.Question)
 
 	outcome := []declaredField{
 		{"what", ticket.FieldOutcomeWhat, t.Outcome.What},
@@ -1948,6 +1953,7 @@ func (m *Model) renderHelp() string {
 			{"e", "edit fields in the detail pane (enter newline, ctrl+s save)"},
 			{"E", "open the ticket body and checklists in $EDITOR"},
 			{"a f", "accept, or raise a follow-up (on a ticket awaiting sign-off)"},
+			{"a", "on a ticket in a lane that asks you: answer its question, report its task as done or confirm its information; it goes back to the lane it came from"},
 			{"m", "move the selected ticket to another lane"},
 			{"f", "override a move the gate refused, after confirming with y"},
 			{"x R", "archive the selected ticket; R: a window asks, then rejects it with a reason (restore brings either back)"},
@@ -1987,6 +1993,8 @@ func (m *Model) renderHelp() string {
 		{styWarn.Render("○ spec"), "not specified enough to leave the backlog"},
 		{styErr.Render("■ blocked"), "waiting on a ticket that is not done"},
 		{styAsks.Render("▲ asks"), "a question is waiting for you to answer it"},
+		{styAsks.Render("▲ to do"), "a task is waiting for you to do it and report it done"},
+		{styAsks.Render("▲ to note"), "an information is waiting for you to confirm that you read it"},
 		{styReview.Render("◆ sign off"), "finished work waiting for a person to accept it"},
 		{styAgentic.Render("◇ unworked"), "its lane has not produced what it declares yet"},
 		{styWarn.Render("» bugfix"), "on the short path: fewer checks, the details name them"},

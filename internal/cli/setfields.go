@@ -116,10 +116,10 @@ func mayLeaveShortPath(s *ticket.Store, t *ticket.Ticket) error {
 // fieldChange is the change 'jaira set' and 'jaira web' make to a ticket, each
 // of assignments a field=value, to be run under the ticket's lock. landed is set
 // when a board change put the ticket into another lane.
-func fieldChange(s *ticket.Store, who *people.List, assignments []string, appendVal bool, landed *string) func(*ticket.Ticket) error {
+func fieldChange(s *ticket.Store, who *people.List, assignments []string, appendVal bool, kindName string, landed *string) func(*ticket.Ticket) error {
 	listFields := map[string]bool{ticket.FieldBlockedBy: true, ticket.FieldCommits: true, ticket.FieldTags: true, ticket.FieldRelated: true}
 	return func(t *ticket.Ticket) error {
-		reviewWritten, pathWritten, pathWhy := false, false, ""
+		reviewWritten, pathWritten, pathWhy, asked := false, false, "", false
 		for _, a := range assignments {
 			k, v, ok := strings.Cut(a, "=")
 			if !ok {
@@ -181,6 +181,7 @@ func fieldChange(s *ticket.Store, who *people.List, assignments []string, append
 				}
 				v = full
 			}
+			typed := v
 			if appendVal {
 				if old, _, oldErr := t.Doc().Scalar(k); oldErr == nil && strings.TrimSpace(old) != "" {
 					v = old + "\n" + v
@@ -236,6 +237,25 @@ func fieldChange(s *ticket.Store, who *people.List, assignments []string, append
 				}
 				v = canon
 			}
+			if k == ticket.FieldQuestion {
+				// Its kind and its text are one field and two things: the text is
+				// taken as it is typed, and the kind comes from --kind.
+				kind, err := questionKind(kindName)
+				if err != nil {
+					return err
+				}
+				if appendVal && t.Question != "" {
+					v = t.Question + "\n" + typed
+					if kindName == "" {
+						kind = t.QuestionKind
+					}
+				}
+				if err := ticket.SetQuestion(t.Doc(), kind, v); err != nil {
+					return err
+				}
+				asked = true
+				continue
+			}
 			if err := t.Doc().SetScalar(k, v); err != nil {
 				return err
 			}
@@ -262,6 +282,9 @@ func fieldChange(s *ticket.Store, who *people.List, assignments []string, append
 			if k == ticket.FieldReviewVerdict || k == ticket.FieldReviewGaps {
 				reviewWritten = true
 			}
+		}
+		if kindName != "" && !asked {
+			return fail(ExitUsage, "usage", "--kind says what question=<text> is; set both in one call")
 		}
 		if pathWritten {
 			if err := settleShortPath(s, t, pathWhy); err != nil {

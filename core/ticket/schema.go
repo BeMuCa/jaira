@@ -34,7 +34,13 @@ const (
 	// and updated-at alone says a ticket moved under you without saying who
 	// moved it — which is the thing you actually need before touching it.
 	FieldUpdatedBy = "updated-by"
-	FieldQuestion  = "question"
+	// FieldQuestion is what waits for a person. Its text starts with its kind where that
+	// is not a question: read it off Ticket.Question and Ticket.QuestionKind, write
+	// it with SetQuestion.
+	FieldQuestion = "question"
+	// FieldAskedFrom is the lane a ticket was in when it went to ask a person, and
+	// where it goes on once they are done.
+	FieldAskedFrom = "asked-from"
 	FieldClaimedBy = "claimed-by"
 
 	// FieldAssignedBy is who set the current assignee. It is stamped by the
@@ -409,12 +415,16 @@ type Ticket struct {
 	Commits    []string
 	ModelTier  string
 	Question   string
-	Mode       string
-	Board      string
-	ClaimedBy  string
-	ClaimedAt  time.Time
-	CreatedAt  time.Time
-	UpdatedAt  time.Time
+	// QuestionKind is what Question asks for, never empty.
+	QuestionKind QuestionKind
+	// AskedFrom is FieldAskedFrom, "" where nobody recorded it.
+	AskedFrom string
+	Mode      string
+	Board     string
+	ClaimedBy string
+	ClaimedAt time.Time
+	CreatedAt time.Time
+	UpdatedAt time.Time
 	// UpdatedBy is who made that most recent change. Empty on a ticket last
 	// written by a version that did not record it, which reads as "unknown"
 	// rather than as anybody.
@@ -939,7 +949,8 @@ func decodeFields(d *Doc, f *Fields, path string) (*Ticket, error) {
 	t.Options = checklistIn(lines, walk, SectionOptions)
 	t.AfterDoneItems = checklistIn(lines, walk, SectionAfterDone)
 	t.ModelTier = str(FieldModelTier)
-	t.Question = str(FieldQuestion)
+	t.QuestionKind, t.Question = splitQuestion(str(FieldQuestion))
+	t.AskedFrom = str(FieldAskedFrom)
 	t.Mode = str(FieldMode)
 	t.Board = str(FieldBoard)
 	t.ClaimedBy = str(FieldClaimedBy)

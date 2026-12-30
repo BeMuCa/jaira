@@ -829,11 +829,12 @@ func ticketBrief(j map[string]any, body string, hunt *gitrepo.Hunt) any {
 		Title      any           `json:"title"`
 		Goal       any           `json:"goal"`
 		Question   any           `json:"question"`
+		Kind       any           `json:"question_kind,omitempty"`
 		Review     any           `json:"review"`
 		Bughunt    *gitrepo.Hunt `json:"bughunt"`
 		NotesLast  []string      `json:"notes_last"`
 		NotesTotal int           `json:"notes_total"`
-	}{j["handle"], j["title"], j["goal"], j["question"], j["review"], hunt, last, len(ticket.Notes(body))}
+	}{j["handle"], j["title"], j["goal"], j["question"], j["question_kind"], j["review"], hunt, last, len(ticket.Notes(body))}
 }
 
 // printDetail renders one ticket for a person. notesLast caps how many Progress
@@ -948,7 +949,7 @@ func printDetail(w io.Writer, t *ticket.Ticket, env gate.Env, notesLast int, kid
 		row("waiting on", t.BlockedReason)
 	}
 	if t.Question != "" {
-		row("question", t.Question)
+		row(string(t.QuestionKind), t.Question)
 	}
 	if t.Rejected.Kind != "" {
 		row("rejected", rejectionLine(t.Rejected))
@@ -1024,6 +1025,7 @@ func trimNotes(body string, n int) (string, int) {
 
 func newSetCmd() *cobra.Command {
 	var appendVal bool
+	var kindName string
 	cmd := &cobra.Command{
 		Use:   "set <id> <field=value>...",
 		Short: "Set ticket fields",
@@ -1071,7 +1073,7 @@ its end. Review fields keep their history across loop rounds that way.`,
 			// landed says where a board change put a ticket whose lane the new
 			// board does not have; empty when its lane came along.
 			landed := ""
-			t, err := s.Mutate(id, fieldChange(s, peopleList(), assignments, appendVal, &landed))
+			t, err := s.Mutate(id, fieldChange(s, peopleList(), assignments, appendVal, kindName, &landed))
 			if err != nil {
 				return err
 			}
@@ -1111,6 +1113,7 @@ its end. Review fields keep their history across loop rounds that way.`,
 			return nil
 		},
 	}
+	cmd.Flags().StringVar(&kindName, "kind", "", strings.Replace(kindFlagUsage, "--question", "question=<text>", 1))
 	cmd.Flags().BoolVar(&appendVal, "append", false, "append to the field's current value instead of overwriting it")
 	return cmd
 }
@@ -1619,6 +1622,14 @@ func shortPathJSON(t *ticket.Ticket) string {
 	return ticket.ShortPathBugfix
 }
 
+// questionKindJSON is what the question of t is, "" where it asks nothing.
+func questionKindJSON(t *ticket.Ticket) string {
+	if t.Question == "" {
+		return ""
+	}
+	return string(t.QuestionKind)
+}
+
 func ticketJSON(t *ticket.Ticket, lanes *lane.Set) map[string]any {
 	return ticketJSONAs(t, lanes, shownName)
 }
@@ -1662,6 +1673,7 @@ func ticketJSONAs(t *ticket.Ticket, lanes *lane.Set, name func(string) string) m
 		"commits":            t.Commits,
 		"model_tier":         t.ModelTier,
 		"question":           t.Question,
+		"question_kind":      questionKindJSON(t),
 		"outcome": map[string]string{
 			"what": t.Outcome.What, "why": t.Outcome.Why, "resolves": t.Outcome.Resolves,
 		},

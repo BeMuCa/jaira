@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -24,9 +25,10 @@ type pipelineStep struct {
 	name    string
 	tickets int
 	agents  int
-	waiting bool // stopped, needs a person
-	asking  bool // stopped, needs an answer
-	fresh   bool // something arrived here just now
+	waiting bool   // stopped, needs a person
+	asking  bool   // stopped, a person has to answer, do or read something
+	asks    string // which of these, in words
+	fresh   bool   // something arrived here just now
 }
 
 func (m *Model) pipelineSteps() []pipelineStep {
@@ -55,11 +57,16 @@ func (m *Model) pipelineSteps() []pipelineStep {
 		st := pipelineStep{id: l.ID, name: l.Name, tickets: len(ts), agents: agentOn[l.ID]}
 		st.waiting = l.RequiresHumanExit && len(ts) > 0
 		st.asking = l.RequiresQuestion && len(ts) > 0
+		var asks []string
 		for _, t := range ts {
+			if what := asksShort(t); st.asking && !slices.Contains(asks, what) {
+				asks = append(asks, what)
+			}
 			if now.Sub(t.UpdatedAt) < recentMove {
 				st.fresh = true
 			}
 		}
+		st.asks = strings.Join(asks, ", ")
 		out = append(out, st)
 	}
 	return out
@@ -254,7 +261,7 @@ func (m *Model) renderPipeline() string {
 			b.WriteString(styReview.Render(" · waiting on you"))
 		}
 		if st.asking {
-			b.WriteString(styAsks.Render(" · needs an answer"))
+			b.WriteString(styAsks.Render(" · " + st.asks))
 		}
 		b.WriteString("\n")
 	}

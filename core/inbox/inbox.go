@@ -59,6 +59,10 @@ const (
 	// Derived from board state.
 	Question      Kind = "question"
 	RejectRequest Kind = "reject_request"
+	// Task and Info are what waits in the question field and is no question (see
+	// ticket.QuestionKind): something to do, something to read and confirm.
+	Task          Kind = "task"
+	Info          Kind = "info"
 	Acceptance    Kind = "acceptance"
 	PRReady       Kind = "pr_ready"
 	MilestoneDone Kind = "milestone_done"
@@ -114,6 +118,10 @@ func Label(k Kind) string {
 		return "question for you"
 	case RejectRequest:
 		return "reject request"
+	case Task:
+		return "task for you"
+	case Info:
+		return "for your information"
 	case Acceptance:
 		return "waiting for your acceptance"
 	case PRReady:
@@ -150,12 +158,12 @@ func Label(k Kind) string {
 	return string(k)
 }
 
-// YourMove reports whether a kind asks something of the reader: a question, an
-// acceptance, a step owed after it, a ticket handed to them or back to them, a
+// YourMove reports whether a kind asks something of the reader: a question, a task, an
+// information that waits to be confirmed, an acceptance, a step owed after it, a ticket handed to them or back to them, a
 // rejection, a mention, a message, or a pull request that waits on them. The rest is for their information.
 func YourMove(k Kind) bool {
 	switch k {
-	case Question, RejectRequest, Acceptance, Assigned, GaveBack, Rejected, Mentioned, Message, Forged, Plain, NewKey, FirstKey, OwnLine, WorkerNews, RefusedCommand,
+	case Question, RejectRequest, Task, Info, Acceptance, Assigned, GaveBack, Rejected, Mentioned, Message, Forged, Plain, NewKey, FirstKey, OwnLine, WorkerNews, RefusedCommand,
 		PRReady, PRComment, PRAssigned, PRReview, ChatQuestion, AfterDone:
 		return true
 	}
@@ -171,6 +179,8 @@ var sections = []struct {
 }{
 	{"QUESTIONS FROM CHATS", []Kind{ChatQuestion}},
 	{"QUESTIONS", []Kind{Question, RejectRequest}},
+	{"TASKS FOR YOU", []Kind{Task}},
+	{"FOR YOUR INFORMATION", []Kind{Info}},
 	{"ACCEPTANCE", []Kind{Acceptance}},
 	{"OWED AFTER DONE", []Kind{AfterDone}},
 	{"HANDED TO YOU", []Kind{Assigned, GaveBack}},
@@ -203,8 +213,10 @@ func Marker(k Kind) string {
 	switch k {
 	case Question, RejectRequest, ChatQuestion:
 		return "?"
-	case AfterDone:
+	case AfterDone, Task:
 		return "-"
+	case Info:
+		return "i"
 	case Acceptance:
 		return "*"
 	case GaveBack:

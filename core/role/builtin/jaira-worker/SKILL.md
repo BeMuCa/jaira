@@ -213,7 +213,9 @@ Then, until you stop:
    payload.) Then it is not yours. Move the ticket
    into it and hand it to a new agent — see "The fresh lane" below.
 4. **Is `next_lane` a lane a person owns?** Deliver into it and stop. `human`
-   takes a ticket only with an open question (`--question`); `next_lane`
+   takes a ticket only with something that waits for the person: `--question`,
+   with `--kind task` when they have to do something rather than answer, and
+   `--kind info` when they only have to confirm that they know it; `next_lane`
    already passes it by when there is none.
 
 A review loop — critique, optimize, a failing test lane — sends work back to

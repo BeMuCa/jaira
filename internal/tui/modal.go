@@ -118,6 +118,10 @@ func (m *Model) underlying(md mode) string {
 	switch md {
 	case modeDetail:
 		return m.renderDetail()
+	case modeSettle:
+		if m.settling != nil {
+			return m.modalOver(m.settleWindow(), m.settling.back)
+		}
 	case modeLaneFocus:
 		return m.renderLaneFocus()
 	case modePipeline:

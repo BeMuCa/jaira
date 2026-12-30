@@ -390,8 +390,10 @@ space left on device".
 - **Your worktree only.** `git worktree list` first; if you are not in your own
   worktree, say so and stop rather than touching what another session holds.
 - A lane a person owns — `human`, `signoff` on the default board — is one you
-  deliver into and stop at. `human` takes a ticket only with an open question
-  (`--question`); with nothing to decide, move on to `next_lane` from `jaira
+  deliver into and stop at. `human` takes a ticket only with something that waits
+  for the person (`--question`; with `--kind task` when they have to do something
+  rather than answer, `--kind info` when they only have to confirm that they know
+  it); with nothing for them, move on to `next_lane` from `jaira
   show <id> --json`, which passes it by.
 - When you are done, report in three lines: what changed, what the next lane is,
   what is still open. A teamlead reads your pane, so the last thing on screen

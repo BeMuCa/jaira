@@ -27,6 +27,7 @@ import (
 func newMoveCmd() *cobra.Command {
 	var (
 		to, question, executedBy string
+		kindName                 string
 		reason                   string
 		what, why, resolves      string
 		commits                  []string
@@ -46,6 +47,10 @@ being entered.
 The gates are checked here, at the moment of mutation, rather than only when work
 is discovered. An agent that skips 'jaira next' and calls this directly is held
 to exactly the same rules.
+
+What waits for the person in the human lane is --question, and --kind says what it is:
+a question they answer, a task they do and report done, or an information they only
+confirm. Once they are done on the board, the ticket goes back to the lane it asked from.
 
 Moving to a lane the ticket is already in succeeds and changes nothing, so this
 command is safe to retry.
@@ -129,11 +134,25 @@ one the real move would have returned.`,
 				}
 				if question == "" {
 					question = out.Question
+					if kindName == "" {
+						kindName = out.QuestionKind
+					}
 				}
 				if executedBy == "" {
 					executedBy = out.ExecutedBy
 				}
 				commits = append(commits, out.Commits...)
+			}
+
+			kind, err := questionKind(kindName)
+			if err != nil {
+				return err
+			}
+			if kindName != "" && question == "" {
+				// The kind of what the ticket asks already.
+				if question = t.Question; question == "" {
+					return fail(ExitUsage, "usage", "--kind says what --question is, and there is no question")
+				}
 			}
 
 			// Idempotent: re-running a satisfied move is a no-op success rather
@@ -170,7 +189,7 @@ one the real move would have returned.`,
 					}
 					return t.Doc().SetScalar(field, val)
 				}
-				if err := set(ticket.FieldQuestion, question); err != nil {
+				if err := set(ticket.FieldQuestion, ticket.JoinQuestion(kind, question)); err != nil {
 					return err
 				}
 				if err := set(ticket.FieldBlockedReason, reason); err != nil {
@@ -374,7 +393,8 @@ one the real move would have returned.`,
 	}
 	f := cmd.Flags()
 	f.StringVar(&to, "to", "", "target lane (required)")
-	f.StringVar(&question, "question", "", "the question blocking progress, for the human lane")
+	f.StringVar(&question, "question", "", "what waits for the person, for the human lane: a question, a task or an information")
+	f.StringVar(&kindName, "kind", "", kindFlagUsage)
 	f.StringVar(&reason, "reason", "", "what the ticket is waiting on, for the blocked lane")
 	f.StringVar(&executedBy, "executed-by", "", "model and effort that worked the lane being left, e.g. \"sonnet-5-6 high\": the last one stays in the field, each is a note \"worked: <lane> on ...\"; ownership stays with the assignee")
 	f.StringVar(&what, "what", "", "outcome: what was changed")
@@ -389,6 +409,17 @@ one the real move would have returned.`,
 	f.StringVar(&fromLane, "from-lane", "",
 		"read this lane's structured output as JSON on stdin and validate it against the lane's contract")
 	return cmd
+}
+
+const kindFlagUsage = "what --question is: question (the person answers it; the default), task (they do something and report it done) or info (they only confirm that they read it)"
+
+// questionKind reads a --kind.
+func questionKind(name string) (ticket.QuestionKind, error) {
+	kind, ok := ticket.ParseQuestionKind(name)
+	if !ok {
+		return "", fail(ExitUsage, "bad_kind", "--kind is question, task or info, got %q", name)
+	}
+	return kind, nil
 }
 
 // workedMark ends the note a move leaves about which model worked a lane, and

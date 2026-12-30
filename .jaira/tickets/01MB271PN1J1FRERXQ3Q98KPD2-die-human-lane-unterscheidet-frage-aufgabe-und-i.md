@@ -1,7 +1,7 @@
 ---
 id: 01MB271PN1J1FRERXQ3Q98KPD2
 title: "Die Human-Lane unterscheidet Frage, Aufgabe und Information"
-status: backlog
+status: in-progress
 ready: true
 creator: Berk
 goal: "Ein Mensch sieht bei einem Ticket, das auf ihn wartet, sofort, ob er etwas beantworten, etwas tun oder nur etwas zur Kenntnis nehmen soll."
@@ -17,22 +17,32 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:20Z
-updated-at: 2026-12-30T00:55:08Z
+updated-at: 2026-12-30T09:37:13Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
+claimed-by: 98KPD2-worker
+claimed-at: 2026-12-30T09:26:11Z
 ---
 
 # Die Human-Lane unterscheidet Frage, Aufgabe und Information
 
 ## Definition of Done
 
-- [ ] Beim Verschieben in die Human-Lane gibt der Agent an, ob es Frage, Aufgabe oder Information ist; ohne Angabe Frage; Test
-- [ ] Karte, Ticket-Ansicht und Notifications nennen die Art: 'wartet auf deine Antwort', 'wartet auf deine Erledigung', 'zur Kenntnis'; Test
-- [ ] Eine Frage wird beantwortet, eine Aufgabe als erledigt gemeldet (mit optionalem Text), eine Information mit einer Taste bestaetigt; danach laeuft das Ticket weiter; Test
-- [ ] Die Rollen- und Lane-Texte sagen dem Agenten, wann er welche Art nimmt
-- [ ] Bestehende Tickets und eine aeltere jaira-Version lesen das Ticket weiter ohne Fehler; Test
-- [ ] Release-Notiz in core/release/notes/<HANDLE>.md
+- [x] Beim Verschieben in die Human-Lane gibt der Agent an, ob es Frage, Aufgabe oder Information ist; ohne Angabe Frage; Test
+  proof: internal/cli/questionkind_test.go TestTheKindOfAQuestionIsAFlag, TestSetWritesAQuestionWithItsKind
+- [x] Karte, Ticket-Ansicht und Notifications nennen die Art: 'wartet auf deine Antwort', 'wartet auf deine Erledigung', 'zur Kenntnis'; Test
+  proof: internal/tui/settle_test.go TestTheBoardSaysWhatIsAskedOfYou; core/inbox/derive_test.go TestATaskAndAnInformationAreNoQuestions
+- [x] Eine Frage wird beantwortet, eine Aufgabe als erledigt gemeldet (mit optionalem Text), eine Information mit einer Taste bestaetigt; danach laeuft das Ticket weiter; Test
+  proof: internal/tui/settle_test.go TestAnAnswerSendsTheTicketOn; core/move/asked_test.go
+- [x] Die Rollen- und Lane-Texte sagen dem Agenten, wann er welche Art nimmt
+  proof: core/role/jaira/SKILL.md section The lanes; jaira-worker, jaira-role-lane, jaira-dispatcher; core/lane/builtin/30-human.md
+- [x] Bestehende Tickets und eine aeltere jaira-Version lesen das Ticket weiter ohne Fehler; Test
+  proof: core/ticket/question_test.go TestTheQuestionFieldIsReadableWithoutKinds
+- [x] Release-Notiz in core/release/notes/<HANDLE>.md
+  proof: core/release/notes/98KPD2.md
+- [x] Board, Notifications und --json zeigen Art und Text getrennt, ohne das Praefix; genau eine Stelle im Code liest und schreibt es; eine Frage, deren Text zufaellig mit 'task:' oder 'info:' anfaengt, bleibt eine Frage; Test
+  proof: core/ticket/question.go splitQuestion/JoinQuestion; core/ticket/question_test.go TestAQuestionKeepsItsKindAndItsText
 
 ## Options
 
@@ -44,4 +54,5 @@ updated-by: Berk
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 ## Progress
-
+- **2026-12-30 09:27 · Berk** — decision (main 2026-12-30): the kind is a prefix of the question text ('task: ', 'info: '), not a new field, as 'reject?' already is; an older jaira shows it by itself. Board, notifications and --json show the kind on its own and the text without the prefix; one function reads and writes it; the kind is chosen with a flag. core/move/move.go may be changed for this ticket.
+- **2026-12-30 09:27 · Berk** — decision (worker 2026-12-30): a question whose own text starts with task:/info:/question: is stored as 'question: <text>', so it stays a question. A new field asked-from holds the lane the ticket asked from; after the answer (key a in the open ticket) it goes back there. A ticket that came into human with an older jaira has none: the person picks the lane in the same window.

@@ -120,6 +120,7 @@ f68ded56aee1235d8ac9e9d572d216c96f8b80760db875b9a330b2ab57a2e9dc  core/lane/buil
 f8ad38aa71ad2b6431318aa956e9fc8f973ace138621da7b4d8450aee0c603ac  core/lane/builtin/27-testing.md
 fd7239d62183ea99c9404231e7a7ddb5db4e249e6b008ab1374bc424c27a85a0  core/lane/builtin/27-testing.md
 fff1a51dab952fca97209afb054ee0f2c1eb849ac2d94962d17259a171d8185f  core/lane/builtin/27-testing.md
+1405837caab89c83385da6e3525d68d285d7d4c9937bae6bebf0c71f37d85621  core/lane/builtin/30-human.md
 672f47cd99b0c07ffa44fb7a2d750c7781b27d6a4c101c019c55eed5e4ca9351  core/lane/builtin/30-human.md
 9a1a85ba2714b0783df66c07455e64ac97c9693525b9330390379846d51f72b3  core/lane/builtin/30-human.md
 0083dd5e85fbe7502fd671eaea91becda994b7b5c7b83ae5cd9b73ec77a67999  core/lane/builtin/40-review.md
@@ -1261,6 +1262,7 @@ ffeb55df8d5ffe175ba4a0743ba65e8bc1c1a0d605a6891bd90e243defef8b0e  core/mod/built
 2293636acb19caa5b7557692b4f4171b9d35906b64b2ee4a19ed007c7ce843f0  core/role/builtin/jaira-dispatcher/SKILL.md
 23487380a04eff2d812fe6831132d33eaafdd6b6510abc0b977cb70a5cffb8a9  core/role/builtin/jaira-dispatcher/SKILL.md
 2415d0285d47df96ff0b003217f20e27a77adcd60b43f9b542fa7bb608f0f018  core/role/builtin/jaira-dispatcher/SKILL.md
+296bd0427236f433cfa7e2b13b6f9c124c336e458c13c78d94856857afb2124d  core/role/builtin/jaira-dispatcher/SKILL.md
 2dd94ad192b7c39ecdcc4d8879d387fa70c74b5c00a81cf1a21f551bb93c018e  core/role/builtin/jaira-dispatcher/SKILL.md
 2f981bbb2af6caf35434eb7e425f0fcaab7a33760987b6962ef956e80a1a4fa7  core/role/builtin/jaira-dispatcher/SKILL.md
 35dcc37ccbd00cd248866f831c5c639ac60a06fc1b028742e1c275f241e87add  core/role/builtin/jaira-dispatcher/SKILL.md
@@ -1711,6 +1713,7 @@ b0b16b27b59f9477d1f73cb2a13ab5ccf24573a53907b828d2d77d278b958c5a  core/role/buil
 bde1f72d7956dd3b052d3ef82bb939c25fd9daae71a04c04da6a357c3e173fc7  core/role/builtin/jaira-role-lane/SKILL.md
 c0de23304ad4faf252976bc7093fc87cd735ccb5db0859e02e4e785699a07ed4  core/role/builtin/jaira-role-lane/SKILL.md
 c2403dc69964b481d7620570f3834480444890b5c2b1bc07a55497593cc7be6f  core/role/builtin/jaira-role-lane/SKILL.md
+c2da7df5a363f2c1a5f9a92209c8bb44f480c8d2d09d4111fd2e2d084d910279  core/role/builtin/jaira-role-lane/SKILL.md
 c62d55bb03bfe76a0c473b1e46db4ceca75ed249c51a84829a0bca477986d076  core/role/builtin/jaira-role-lane/SKILL.md
 c73c1593e12474c3fad6f763710b0d9fb9e1d18e148dc68742f206770db1f3b3  core/role/builtin/jaira-role-lane/SKILL.md
 cff551606043dda08908a4f9cc5e7a3a96c0f39476bbeced88ab950185ecb82f  core/role/builtin/jaira-role-lane/SKILL.md
@@ -2127,6 +2130,7 @@ b85f82d4a2d7f61b06e73d5745eff0114bd3e070b6a039b7ad4de7bf4189b2c1  core/role/buil
 bb3b94f61048b481c37224b1393b33fc682c38fe6ab82d7990e06fe974ee5762  core/role/builtin/jaira-worker/SKILL.md
 c1ca026112cfa29f744579c3336d22586b9df73462e4712f356b7f8cb406e332  core/role/builtin/jaira-worker/SKILL.md
 c56efd58202c1a8c86788c187f85f8f254d46e09481c5a92c5ae6cf657d64bcc  core/role/builtin/jaira-worker/SKILL.md
+c659bf46c66d0f496e414721ad531f2c5cfad25aa6eddaea65dee64df93f074a  core/role/builtin/jaira-worker/SKILL.md
 cb8992f0bb386c6447b5b2e78807c6953cf17a5c83f28c721b7866f56a8494ed  core/role/builtin/jaira-worker/SKILL.md
 cec61bc1520e2f435eef93b15cce9dc847402db1d31cbb1355bcc64284627d07  core/role/builtin/jaira-worker/SKILL.md
 db639fc72ab1a1af963833496851c731a9e20827e94f98b644741e9920c4ecb8  core/role/builtin/jaira-worker/SKILL.md
@@ -2186,6 +2190,7 @@ e087c8e2ac7538e057163816850515f3c6cb662348327830645ac9932c75291b  core/role/jair
 e24d21b9920d3803717f36ad16a5c8ff13d6ab835d2cfcabbae8a7526da331ef  core/role/jaira/SKILL.md
 e93d24c5236d17c9f3f8b9b8e9f5c982cff5d9210a71783bab27bbf9d2e624fe  core/role/jaira/SKILL.md
 ed2fa361d7ca067dc83b00effc018df51e076e9b7ff08bba8caa94854f759497  core/role/jaira/SKILL.md
+ef79869d7e4958cd3e8e1fb8205c27164116b7dde62458a18aa94e3baaa5e722  core/role/jaira/SKILL.md
 eff9100ae0307b5363b8ceaea70501723bee8eef2eef3c12e9417472c5bc3884  core/role/jaira/SKILL.md
 f7edf0c6cbbba221c42eedf7d29ff01620bcb540961975a688e11b28591520f8  core/role/jaira/SKILL.md
 ff3723b545abc2ca383efd8ea3ee8164f094912881a5051b732580015cb4c65e  core/role/jaira/SKILL.md

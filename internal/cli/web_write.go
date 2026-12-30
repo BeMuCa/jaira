@@ -136,7 +136,7 @@ func (w *webSource) SetAssignee(id, assignee, was string, isByPerson bool) (web.
 	who := coreidentity.People(w.s.Root)
 	var lanes *lane.Set
 	var landed string
-	set := fieldChange(w.s, who, []string{ticket.FieldAssignee + "=" + assignee}, false, &landed)
+	set := fieldChange(w.s, who, []string{ticket.FieldAssignee + "=" + assignee}, false, "", &landed)
 	mayTake := keepsOwner(w.s, func() bool { return isByPerson })
 	// Every check is in here, because the ticket this runs on is the one that
 	// is written: what the page loaded may be from before the last fetch.

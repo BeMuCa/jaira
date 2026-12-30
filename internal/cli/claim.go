@@ -239,9 +239,11 @@ type laneOutput struct {
 		Why      string `json:"why"`
 		Resolves string `json:"resolves"`
 	} `json:"outcome"`
-	Commits    []string `json:"commits"`
-	Question   string   `json:"question"`
-	ExecutedBy string   `json:"executed_by"`
+	Commits  []string `json:"commits"`
+	Question string   `json:"question"`
+	// QuestionKind is question, task or info; empty is a question.
+	QuestionKind string `json:"question_kind"`
+	ExecutedBy   string `json:"executed_by"`
 }
 
 // readLaneOutput parses an agent's structured output and reports which fields the

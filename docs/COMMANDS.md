@@ -226,7 +226,7 @@ field per ticket.
 | `jaira dod <id> --add "…"` | append checklist items; repeat for several |
 | `jaira dod <id> --plan …` | address the Plan checklist instead of the definition of done |
 | `jaira dod <id> --option <name>` | turn an optional step on for this ticket (`--todo` turns it off) |
-| `jaira move <id> --to <lane>` | move lanes, applying the gates; `--what`, `--why`, `--resolves`, `--commits` (an override — the commits requirement is normally satisfied by jaira's own git-derived list; pass this only to force a specific set), `--question` (entering the human lane), `--reason` (entering the blocked lane), `--from-lane` (validate piped lane output), `--force`, `--dry-run` (run the gates and report, writing nothing — same exit code the real move would return) |
+| `jaira move <id> --to <lane>` | move lanes, applying the gates; `--what`, `--why`, `--resolves`, `--commits` (an override — the commits requirement is normally satisfied by jaira's own git-derived list; pass this only to force a specific set), `--question` (entering the human lane: what waits for the person) with `--kind question\|task\|info` (they answer it, do it and report it done, or only confirm that they read it; without it a question; `question_kind` in `--json`), `--reason` (entering the blocked lane), `--from-lane` (validate piped lane output), `--force`, `--dry-run` (run the gates and report, writing nothing — same exit code the real move would return) |
 | `jaira hunt <id>` | which reading of a change is due for a bug hunter (`first`, `fix`, `closing`, `blocker`, `limit`, `commit`, `missing`, `nothing`), with its files, commits and the blocker rule, and nothing the ticket says about itself |
 | `jaira note <id> "…"` | record progress a later session would otherwise rediscover |
 | `jaira receipt <id> <result>` | record that this round's side effect of a `receipt: required` lane happened (a message id, an upload url); refused when the lane does not require one or this round already has one, and the lane does not let the ticket leave without it |
@@ -495,6 +495,8 @@ In an open ticket:
 ```
 e   edit fields (enter newline, ctrl+s save)   a   accept (at a checkpoint)
 E   edit body and checklists in $EDITOR        f   follow-up from the review
+                                               a   answer the question, report the task done or
+                                                   confirm the information (in the human lane)
 y   copy the full ticket id                    n   follow-up beside this one
 b   open the ticket this one is blocked by     m   move it
 jk  next / previous ticket                     tab other pane, in the split

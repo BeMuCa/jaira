@@ -57,6 +57,9 @@ type Request struct {
 	// the move, so a person's send-back and the reason for it land together
 	// or not at all. Empty writes none.
 	Note string
+	// Answered says that this move carries what the person did about the question of
+	// the ticket (Note says what): the question is taken off in the same write.
+	Answered bool
 	// Stage is applied and PERSISTED before the gate runs — the CLI stages
 	// outcome, question and commits this way, and a refused move keeps them:
 	// requiring two commands to satisfy one move would be a poor contract for
@@ -253,6 +256,14 @@ func judgeAndMove(s *ticket.Store, env gate.Env, id string, req Request) (*Resul
 			if err := t.Doc().SetScalar(ticket.FieldParkedFrom, t.Status); err != nil {
 				return err
 			}
+		}
+		if req.Answered {
+			if err := t.Doc().Remove(ticket.FieldQuestion); err != nil {
+				return err
+			}
+		}
+		if err := recordAsking(t, env.Lanes, req.To); err != nil {
+			return err
 		}
 		if err := t.Doc().SetScalar(ticket.FieldStatus, req.To); err != nil {
 			return err
@@ -542,6 +553,25 @@ func approvalRead(lanes *lane.Set, id string) bool {
 // through, or one only a person may leave or enter with a question.
 func isPersons(l *lane.Lane) bool {
 	return !l.Agentic || l.RequiresHumanExit || l.RequiresQuestion
+}
+
+// recordAsking keeps the lane a ticket asks a person from: written when it goes into
+// a lane that takes a question, taken off when it goes on from there. One that was
+// parked asks from the lane it parked from, and parking a ticket that asks changes
+// nothing.
+func recordAsking(t *ticket.Ticket, lanes *lane.Set, to string) error {
+	target, ok := lanes.Get(to)
+	if !ok || target.RequiresBlockedReason {
+		return nil
+	}
+	if !target.RequiresQuestion {
+		return t.Doc().Remove(ticket.FieldAskedFrom)
+	}
+	from, ok := lanes.Get(lanes.CameTo(t))
+	if !ok || from.RequiresQuestion {
+		return nil
+	}
+	return t.Doc().SetScalar(ticket.FieldAskedFrom, from.ID)
 }
 
 // parksFrom reports a move from a working lane into a parking lane, the one

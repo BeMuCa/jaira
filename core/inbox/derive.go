@@ -72,11 +72,16 @@ func Derive(in DeriveInput) []Entry {
 		}
 		if t.Status == laneHuman && t.Question != "" {
 			kind := Question
-			if strings.HasPrefix(strings.ToLower(strings.TrimSpace(t.Question)), "reject?") {
+			switch {
+			case t.IsRejectRequest():
 				kind = RejectRequest
+			case t.QuestionKind == ticket.KindTask:
+				kind = Task
+			case t.QuestionKind == ticket.KindInfo:
+				kind = Info
 			}
 			out = append(out, Entry{
-				Key:  "question:" + t.ID + ":" + shortHash(t.Question),
+				Key:  "question:" + t.ID + ":" + shortHash(ticket.JoinQuestion(t.QuestionKind, t.Question)),
 				Kind: kind, ID: t.ID, Title: t.Title,
 				From: t.UpdatedBy, At: t.UpdatedAt, Text: t.Question,
 			})

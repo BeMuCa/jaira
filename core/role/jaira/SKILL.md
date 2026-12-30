@@ -372,9 +372,21 @@ plus `blocked`.
 - **in-progress** (shown as Implementing) — carry out that plan. Mark the step
   you are on with `--doing --plan` so a watcher can see where you are.
 
-- **human** — you need a decision only the user can make. Move the ticket here
-  with the question attached rather than guessing:
-  `jaira move <handle> --to human --question "Should expired sessions redirect or 401?"`
+- **human** — the ticket needs the user before it can go on. Say what for with
+  `--question`, and with `--kind` which of three things it is:
+  - `question` (the default) — a decision only they can make. Ask rather than guess:
+    `jaira move <handle> --to human --question "Should expired sessions redirect or 401?"`
+  - `task` — something only they can do: test it on their phone, press a button in
+    an account you have no access to. Start with the verb, never dress it up as a
+    question: `--kind task --question "Test the login after the release and tick the three items"`
+  - `info` — something they have to know before the work goes on, with nothing to
+    decide or do: `--kind info --question "The old export is switched off from here on"`.
+    What can wait is a `jaira note` instead: this stops the ticket until they confirm.
+
+  On the board the user answers, reports the task as done or confirms, and the ticket
+  goes back to the lane it asked from with a note `answer:`, `done` or `read and
+  confirmed`. When they tell you instead, note it, clear the question
+  (`jaira set <handle> question=`) and move the ticket on yourself.
 - **review** — a second model judges the diff. Write, in this order:
   `jaira set <handle> review-summary="..."` (what the change does, from the
   diff), `jaira set <handle> review-gaps="..."` (what is missing — write

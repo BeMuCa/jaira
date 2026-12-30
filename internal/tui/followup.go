@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"maps"
 	"strings"
 	"time"
 
@@ -84,7 +85,9 @@ func (m *Model) saveFollowUp() {
 		return
 	}
 	d := f.draft
-	t, err := gate.Create(m.store, m.lanes, d.fields, d.lists, d.body)
+	fields := maps.Clone(d.fields)
+	fields[ticket.FieldQuestion] = ticket.JoinQuestion(ticket.KindQuestion, fields[ticket.FieldQuestion])
+	t, err := gate.Create(m.store, m.lanes, fields, d.lists, d.body)
 	if t == nil {
 		m.notify(err.Error(), true)
 		return

@@ -538,8 +538,9 @@ report `whole suite: runs in CI`. The merge waits for that run.
 Stop and report the moment any of these is true:
 
 - the ticket reached a lane a person owns (human, signoff) — you may deliver
-  into one, never out of it. `human` is for an open question only: a ticket
-  with nothing to decide follows `next_lane` past it to the model review, and
+  into one, never out of it. `human` is only for something that waits for the person: a
+  question, a task they have to do (`--kind task`) or something they have to
+  confirm that they know (`--kind info`). A ticket with nothing of that follows `next_lane` past it to the model review, and
   the person sees it once, in signoff
 - a worker is sitting at an approval dialog. Read its output, report what it is
   asking, and never answer for the human

@@ -67,6 +67,7 @@ const (
 	modeDelete
 	modeReject
 	modeSendBack
+	modeSettle
 	modeDropBoard
 	modeLegend
 	modeMilestones
@@ -236,6 +237,8 @@ type Model struct {
 	// pinned here, not re-read from the cursor, because the board reloads
 	// every two seconds while the person types.
 	sendingBack *sendBack
+	// settling is the window for what a ticket asks a person, nil when it is closed.
+	settling *settling
 
 	// copied marks that the id was just put on the clipboard. OSC52 gives no
 	// feedback of its own, so the pane has to say the copy happened — it is
@@ -501,6 +504,7 @@ type pendingMove struct {
 	refusals gate.Violations
 	confirm  bool
 	note     string // the send-back reason, written with the forced move
+	answered bool   // note is what the person did about the question, which goes
 }
 
 // sendBack is a move out of a person's lane waiting for its reason: which
@@ -1597,7 +1601,7 @@ func (m *Model) insertText(text string) {
 			m.input += foldToOneLine(text)
 		}
 
-	case modeCreate, modeDelete, modeSendBack:
+	case modeCreate, modeDelete, modeSendBack, modeSettle:
 		m.input += foldToOneLine(text)
 
 	case modeLayer:
@@ -1715,6 +1719,10 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		default:
 			m.insertText(k.Text)
 		}
+		return m, nil
+
+	case modeSettle:
+		m.keySettle(k, s)
 		return m, nil
 
 	case modeMove:
@@ -1993,6 +2001,8 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		case "a":
 			if m.atHumanCheckpoint() {
 				m.accept()
+			} else if m.waitsHere(m.detail) {
+				m.openSettle()
 			}
 		case "f":
 			if m.atHumanCheckpoint() {
@@ -2361,6 +2371,8 @@ func (m *Model) notify(msg string, isErr bool) {
 		// Back to the prompt with what was typed: the send-back keeps its
 		// own way back in sendingBack.
 		m.returnTo = modeSendBack
+	case modeSettle:
+		m.returnTo = modeSettle
 	case modeEdit:
 		// A draft is on no disk: a refused save goes back to what was typed.
 		m.returnTo = modeBoard
@@ -2644,8 +2656,8 @@ func (m *Model) leaveSendBack() *sendBack {
 }
 
 // moveTo runs the same gate checks and the same core mutation the CLI uses.
-// why is what a person typed for a send-back out of their own lane; empty
-// until the prompt has asked for it.
+// why is what a person typed for a send-back out of their own lane, empty
+// until the prompt has asked for it, or with the settle window open the note it wrote.
 func (m *Model) moveTo(id string, target *lane.Lane, why string) {
 	full, err := m.store.Load(id)
 	if err != nil {
@@ -2662,7 +2674,10 @@ func (m *Model) moveTo(id string, target *lane.Lane, why string) {
 	// what was wrong with it — the loss fe5a979 kept the follow-up ticket for.
 	// An empty reason keeps the prompt open, as reject's does.
 	note := ""
-	if sendsBackFromPerson(env.Lanes, full.Status, target.ID) {
+	answered := m.settling != nil
+	if answered {
+		note = why
+	} else if sendsBackFromPerson(env.Lanes, full.Status, target.ID) {
 		if why == "" {
 			m.sendingBack = &sendBack{id: full.ID, from: full.Status, target: target, back: m.returnTo}
 			m.input = ""
@@ -2691,6 +2706,7 @@ func (m *Model) moveTo(id string, target *lane.Lane, why string) {
 			claiming: claiming,
 			refusals: vs,
 			note:     note,
+			answered: answered,
 		}
 		var b strings.Builder
 		fmt.Fprintf(&b, "Cannot move to %s:\n\n", target.Name)
@@ -2704,7 +2720,7 @@ func (m *Model) moveTo(id string, target *lane.Lane, why string) {
 	// pre-check above and here, so it lands the same verdict and writes.
 	res, err := move.Move(m.store, env, full.ID, move.Request{
 		To: target.ID, Actor: me, ActorAliases: identity.Aliases(m.store.Root), ByPerson: true,
-		ClaimOnPull: true, Note: note, Folder: m.settleFolder(), Prepare: m.settlePrepare(),
+		ClaimOnPull: true, Note: note, Answered: answered, Folder: m.settleFolder(), Prepare: m.settlePrepare(),
 	})
 	if err != nil {
 		m.notify(err.Error(), true)
@@ -2792,7 +2808,7 @@ func (m *Model) forceMove() {
 	}
 	res, err := move.Move(m.store, env, p.ticketID, move.Request{
 		To: p.target.ID, Actor: p.actor, ActorAliases: identity.Aliases(m.store.Root),
-		Force: true, ByPerson: true, ClaimOnPull: true, Note: p.note, Folder: m.settleFolder(), Prepare: m.settlePrepare(),
+		Force: true, ByPerson: true, ClaimOnPull: true, Note: p.note, Answered: p.answered, Folder: m.settleFolder(), Prepare: m.settlePrepare(),
 	})
 	if err != nil {
 		m.notify(err.Error(), true)
@@ -2873,6 +2889,9 @@ func settleMessage(trimmed []ticket.Trimmed, kept []string, filed bool, holds in
 // the move was made while looking at it, so it has to show the lane it landed
 // in, not the one it left.
 func (m *Model) finishMove(id string) {
+	if m.settling != nil {
+		m.closeSettle()
+	}
 	m.mode = m.returnTo
 	if err := m.reload(); err != nil {
 		m.notify(err.Error(), true)
