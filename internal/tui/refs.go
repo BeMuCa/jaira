@@ -34,13 +34,15 @@ func refFetchEvery() time.Duration { return interval(settings.EveryFetch) }
 
 // fetchDue fetches when the interval since the last fetch of this board is over.
 func fetchDue(y *refsync.Syncer) tea.Cmd {
-	if !isFetchDue() {
+	if y == nil || !isFetchDue(y.Store.Root) {
 		return nil
 	}
 	return fetchRefs(y)
 }
 
-func isFetchDue() bool { return time.Since(ranAt(settings.EveryFetch)) >= refFetchEvery() }
+func isFetchDue(root string) bool {
+	return time.Since(ranAt(root, settings.EveryFetch)) >= refFetchEvery()
+}
 
 // refFetchedMsg carries the result of a background fetch back into the update
 // loop.
@@ -171,7 +173,7 @@ func fetchRefs(y *refsync.Syncer) tea.Cmd {
 	if y == nil {
 		return nil
 	}
-	noteRun(settings.EveryFetch)
+	noteRun(y.Store.Root, settings.EveryFetch)
 	return func() tea.Msg {
 		// After a background fetch of another process rather than beside it.
 		// This one still runs, late if need be: it is what tells the board.

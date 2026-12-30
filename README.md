@@ -849,8 +849,9 @@ the cockpit, stands on one page: `S` on the board, then **What jaira repeats by
 itself**. For each task it says what it does, how often, when it ran last on this
 computer and what else starts it, and most intervals can be changed there. The
 other ones go into `"every"`, as in `"every": {"cockpit-messages": "1m"}`. Each has
-a floor, which protects your computer or the server; a shorter time in the file
-counts as the floor.
+a floor, which protects your computer or the server, and some a ceiling, above
+which something would stop working; a time outside of them in the file counts as the
+nearest one that is allowed, and the page says so.
 
 A list rather than one "main branch", because there is no answer to what the
 important branch is called. With nothing configured, the remote's own HEAD is

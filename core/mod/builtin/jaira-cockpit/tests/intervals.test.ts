@@ -3,7 +3,7 @@ import { durationOf, INTERVALS, intervalsOf, runsWith } from '../hooks/intervals
 
 describe('how often the cockpit repeats things (7ZB172)', () => {
   test('a duration as jaira writes it', () => {
-    for (const [text, ms] of [['90s', 90_000], ['1h30m', 5_400_000], ['1.5m', 90_000], ['250ms', 250], [' 10m ', 600_000]] as const) expect(durationOf(text)).toBe(ms)
+    for (const [text, ms] of [['90s', 90_000], ['1h30m', 5_400_000], ['1.5m', 90_000], ['250ms', 250], [' 10m ', 600_000], ['+30s', 30_000], ['.5h', 1_800_000], ['1.m', 60_000]] as const) expect(durationOf(text)).toBe(ms)
     for (const bad of ['', '0s', '10', '-5m', 'ten', '5 m', 5, null, undefined, {}]) expect(durationOf(bad)).toBe(undefined)
   })
 
@@ -11,6 +11,11 @@ describe('how often the cockpit repeats things (7ZB172)', () => {
     const usual = Object.fromEntries(Object.entries(INTERVALS).map(([id, { ms }]) => [id, ms]))
     for (const json of [undefined, '', 'broken', 'null', '[]', '{"every":"5m"}', '{"every":{"cockpit-phone":"soon"}}']) expect(intervalsOf(json)).toEqual(usual as never)
     expect(intervalsOf('{"every":{"cockpit-phone":"1m","cockpit-cleanup":"1s"}}')).toEqual({ ...usual, 'cockpit-phone': 60_000, 'cockpit-cleanup': 300_000 } as never)
+  })
+
+  test('the ceiling above it, and the name of the entry in any case', () => {
+    expect(intervalsOf('{"Every":{"cockpit-messages":"5h","cockpit-phone":"5h","cockpit-phone-asks":"5h","cockpit-cleanup":"9000h"}}'))
+      .toEqual({ 'cockpit-messages': 600_000, 'cockpit-phone': 60_000, 'cockpit-phone-asks': 10_000, 'cockpit-pull-requests': 300_000, 'cockpit-cleanup': 7_776_000_000 } as never)
   })
 
   test('what ran is kept beside what other sessions wrote, the later time counts', () => {

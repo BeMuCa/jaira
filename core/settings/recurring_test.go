@@ -24,8 +24,11 @@ func TestEveryRecurringTaskSaysWhatAPersonNeeds(t *testing.T) {
 		if r.Fixed == "" && (r.Min <= 0 || r.Default < r.Min || r.Why == "") {
 			t.Errorf("%s can be changed and has no floor with a reason: %+v", r.ID, r)
 		}
-		if r.Fixed != "" && r.Min != 0 {
-			t.Errorf("%s cannot be changed and has a floor", r.ID)
+		if r.Max != 0 && (r.Max < r.Default || r.Till == "") {
+			t.Errorf("%s has a ceiling below its default, or without a reason", r.ID)
+		}
+		if r.Fixed != "" && r.Min+r.Max != 0 {
+			t.Errorf("%s cannot be changed and has bounds", r.ID)
 		}
 	}
 	if d := settings.RecurringByID(settings.EveryReleaseCheck).Default; d != selfupdate.MaxAge {
@@ -51,6 +54,12 @@ func TestAnIntervalIsWhatSettingsSayAboveItsFloor(t *testing.T) {
 				return
 			}
 			longer := 2 * r.Default
+			if r.Max > 0 {
+				longer = r.Max
+				if _, err := settings.SetInterval(r.ID, (r.Max + time.Millisecond).String()); err == nil {
+					t.Error("above its ceiling was taken")
+				}
+			}
 			if _, err := settings.SetInterval(r.ID, longer.String()); err != nil {
 				t.Fatal(err)
 			}
@@ -71,11 +80,54 @@ func TestAnIntervalIsWhatSettingsSayAboveItsFloor(t *testing.T) {
 				t.Fatal(err)
 			}
 			is(r.Min)
+			if s := settings.Load(); r.Max > 0 {
+				s.Every = []byte(`{"` + r.ID + `":"2000h"}`)
+				if got := s.Interval(r.ID); got != r.Max || !strings.Contains(s.IntervalProblem(r.ID), "at most") {
+					t.Errorf("2000h by hand is %v, %q", got, s.IntervalProblem(r.ID))
+				}
+			}
 			if s := settings.Load(); s.Hook != "x" || !strings.Contains(s.IntervalProblem(r.ID), "at least") {
 				t.Errorf("hook %q, problem %q", s.Hook, s.IntervalProblem(r.ID))
 			}
 		})
 	}
+}
+
+// What this build cannot read is left as it is, and said.
+func TestSettingAnIntervalKeepsTheOtherEntries(t *testing.T) {
+	t.Setenv("JAIRA_HOME", t.TempDir())
+	path := filepath.Join(settings.Home(), "settings.json")
+	write := func(s string) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(s), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	has := func(want string) {
+		t.Helper()
+		raw, err := os.ReadFile(path)
+		if got := strings.Join(strings.Fields(string(raw)), ""); err != nil || !strings.Contains(got, want) {
+			t.Errorf("%s, %v, want %s in it", got, err, want)
+		}
+	}
+	write(`{"every":{"pull-requests":30,"newer":{"a":1}}}`)
+	if s := settings.Load(); s.Interval(settings.EveryPullRequests) != 15*time.Minute || !strings.Contains(s.IntervalProblem(settings.EveryPullRequests), "30") {
+		t.Errorf("%v, %q", s.Interval(settings.EveryPullRequests), s.IntervalProblem(settings.EveryPullRequests))
+	}
+	if _, err := settings.Update(func(s *settings.Settings) { s.FoldEmptyLanes = true }); err != nil {
+		t.Fatal(err)
+	}
+	has(`"pull-requests":30`)
+	if _, err := settings.SetInterval(settings.EveryBoardRefs, "1m"); err != nil {
+		t.Fatal(err)
+	}
+	has(`"newer":{"a":1}`)
+	has(`"board-refs":"1m"`)
+	write(`{"every":"often"}`)
+	if _, err := settings.SetInterval(settings.EveryBoardRefs, "1m"); err == nil {
+		t.Error("an entry that cannot be read was written over")
+	}
+	has(`"every":"often"`)
 }
 
 // timers are the files with something that waits or repeats in them, and how often. The
@@ -205,7 +257,7 @@ func TestTheCockpitHasTheSameIntervals(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	theirs := map[string][2]time.Duration{}
+	theirs := map[string][3]time.Duration{}
 	ms := func(s string) time.Duration {
 		n, err := strconv.Atoi(strings.ReplaceAll(s, "_", ""))
 		if err != nil {
@@ -213,8 +265,11 @@ func TestTheCockpitHasTheSameIntervals(t *testing.T) {
 		}
 		return time.Duration(n) * time.Millisecond
 	}
-	for _, m := range regexp.MustCompile(`'([\w-]+)': \{ ms: ([\d_]+), min: ([\d_]+) \}`).FindAllStringSubmatch(string(raw), -1) {
-		theirs[m[1]] = [2]time.Duration{ms(m[2]), ms(m[3])}
+	for _, m := range regexp.MustCompile(`'([\w-]+)': \{ ms: ([\d_]+), min: ([\d_]+)(?:, max: ([\d_]+))? \}`).FindAllStringSubmatch(string(raw), -1) {
+		theirs[m[1]] = [3]time.Duration{ms(m[2]), ms(m[3])}
+		if m[4] != "" {
+			theirs[m[1]] = [3]time.Duration{ms(m[2]), ms(m[3]), ms(m[4])}
+		}
 	}
 	n := 0
 	for _, r := range settings.Recurrings {
@@ -222,8 +277,8 @@ func TestTheCockpitHasTheSameIntervals(t *testing.T) {
 			continue
 		}
 		n++
-		if got := theirs[r.ID]; got != [2]time.Duration{r.Default, r.Min} {
-			t.Errorf("%s: the cockpit has %v, the page %v and at least %v", r.ID, got, r.Default, r.Min)
+		if got := theirs[r.ID]; got != [3]time.Duration{r.Default, r.Min, r.Max} {
+			t.Errorf("%s: the cockpit has %v, the page %v from %v to %v", r.ID, got, r.Default, r.Min, r.Max)
 		}
 	}
 	if n != len(theirs) {

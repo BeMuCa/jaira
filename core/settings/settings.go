@@ -90,8 +90,9 @@ type Settings struct {
 	FetchEvery string `json:"fetch-every,omitempty"`
 
 	// Every is how often jaira repeats the other things it does by itself, as durations
-	// by the names in Recurrings. Read it through Interval, write it through SetInterval.
-	Every Intervals `json:"every,omitempty"`
+	// by the names in Recurrings. Kept as it stands in the file, like Server. Read it
+	// through Interval, write it through SetInterval.
+	Every json.RawMessage `json:"every,omitempty"`
 
 	// LandingGrace is how long a finished ticket may go without arriving in a
 	// landing branch before jaira mentions it, as a duration ("72h"). Empty
@@ -357,24 +358,6 @@ func (l *Language) UnmarshalJSON(b []byte) error {
 		v = ""
 	}
 	*l = Language(strings.TrimSpace(v))
-	return nil
-}
-
-// Intervals are durations by the name of what is repeated. A value that is no string is
-// left out rather than failing the whole file, as with Language.
-type Intervals map[string]string
-
-// UnmarshalJSON takes the entries that are strings.
-func (i *Intervals) UnmarshalJSON(b []byte) error {
-	var raw map[string]json.RawMessage
-	_ = json.Unmarshal(b, &raw)
-	*i = Intervals{}
-	for k, v := range raw {
-		var s string
-		if json.Unmarshal(v, &s) == nil {
-			(*i)[k] = s
-		}
-	}
 	return nil
 }
 

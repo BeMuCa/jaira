@@ -34,7 +34,7 @@ func TestThePageTellsEveryTaskItsIntervalItsLastRunAndWhatStartsIt(t *testing.T)
 	m, page := recurringPage(t)
 	boardRuns.Clear() // of the boards of other tests
 	state := m.store.RepoStateDir()
-	noteRun(settings.EveryBoardFiles)
+	noteRun(m.store.Root, settings.EveryBoardFiles)
 	bgrun.Note(state, settings.EveryComputers)
 	at := time.Now().Add(-5 * time.Minute).UTC().Format(time.RFC3339)
 	if err := os.WriteFile(filepath.Join(settings.Home(), cockpitRuns), []byte(`{"cockpit-minute":"`+at+`"}`), 0o644); err != nil {
@@ -42,7 +42,7 @@ func TestThePageTellsEveryTaskItsIntervalItsLastRunAndWhatStartsIt(t *testing.T)
 	}
 	got := page()
 	for _, r := range settings.Recurrings {
-		for _, want := range []string{r.Name, r.Does, r.Also, r.Fixed, r.Why} {
+		for _, want := range []string{r.Name, r.Does, r.Also, r.Fixed, r.Why, r.Till} {
 			if !strings.Contains(got, strings.Join(strings.Fields(want), " ")) {
 				t.Errorf("%s: %q is not on the page", r.ID, want)
 			}
@@ -71,8 +71,8 @@ func TestAnIntervalIsChangedOnThePageAndCountsInTheOpenBoard(t *testing.T) {
 		}
 		m.key(key("enter"))
 	}
-	boardRuns.Store(settings.EveryFetch, time.Now().Add(-4*time.Minute))
-	if isFetchDue() {
+	boardRuns.Store(boardRun{m.store.Root, settings.EveryFetch}, time.Now().Add(-4*time.Minute))
+	if isFetchDue(m.store.Root) {
 		t.Error("a fetch is due after 4 of 10 minutes")
 	}
 	typeIn("5s") // the first row is the fetch
@@ -87,7 +87,7 @@ func TestAnIntervalIsChangedOnThePageAndCountsInTheOpenBoard(t *testing.T) {
 	if interval(settings.EveryFetch) != 3*time.Minute {
 		t.Errorf("the board goes on with %v", interval(settings.EveryFetch))
 	}
-	if !isFetchDue() {
+	if !isFetchDue(m.store.Root) {
 		t.Error("the open board does not fetch though 4 of 3 minutes are over")
 	}
 	typeIn("")
@@ -106,27 +106,18 @@ func TestAnIntervalIsChangedOnThePageAndCountsInTheOpenBoard(t *testing.T) {
 	}
 }
 
-// An interval that is made shorter is not slept out first, whatever the old one was.
-func TestTheBoardNeverSleepsLongerThanItNoticesAChange(t *testing.T) {
-	t.Setenv("JAIRA_HOME", t.TempDir())
-	for value, want := range map[string]time.Duration{"1s": time.Second, "": 2 * time.Second, "1h": maxTick} {
-		if _, err := settings.SetInterval(settings.EveryBoardFiles, value); err != nil {
-			t.Fatal(err)
-		}
-		if got := tickEvery(); got != want {
-			t.Errorf("every %q the board sleeps %v, want %v", value, got, want)
-		}
+// Two boards in one process, one after the other: neither shows the runs of the other.
+func TestTheRunsOfOneBoardAreNotAnothers(t *testing.T) {
+	noteRun("/a", settings.EveryFetch)
+	if at := lastRun(settings.EveryFetch, "/b", t.TempDir()); !at.IsZero() {
+		t.Errorf("the other board fetched at %v", at)
 	}
-	if _, err := settings.SetInterval(settings.EveryBoardFiles, "1h"); err != nil {
-		t.Fatal(err)
+	if isFetchDue("/a") || !isFetchDue("/b") {
+		t.Error("the fetch of one board counts for the other")
 	}
-	noteRun(settings.EveryBoardFiles)
-	if areFilesDue() {
-		t.Error("the files are looked at with every tick, not every hour")
-	}
-	boardRuns.Store(settings.EveryBoardFiles, time.Now().Add(-61*time.Minute))
-	if !areFilesDue() {
-		t.Error("the files are not looked at after an hour")
+	noteRun("", "board-version")
+	if lastRun("board-version", "/b", t.TempDir()).IsZero() {
+		t.Error("what is of no board is shown on none")
 	}
 }
 

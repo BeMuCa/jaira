@@ -53,7 +53,7 @@ const versionEvery = time.Minute
 // exactly the question a contributor switching between builds is asking.
 // The other half of DNAEPN stands, below.
 func versionLine() (line, pill string) {
-	noteRun("board-version")
+	noteRun("", "board-version")
 	// A build that is not a published release has nothing to compare itself to.
 	// release.Current is "dev" in every source build — which is what every
 	// contributor runs — and comparing that string to a published version can

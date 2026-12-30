@@ -1200,7 +1200,7 @@ func (m *Model) startWatching() {
 // file systems (a Windows drive mounted into WSL2, a network drive). The tick
 // before the interval is over asks, so a change shows by then at the latest.
 func refReadEvery() time.Duration {
-	return interval(settings.EveryBoardRefs) - tickEvery()
+	return interval(settings.EveryBoardRefs) - interval(settings.EveryBoardFiles)
 }
 
 // Close releases the watcher.
@@ -1315,7 +1315,7 @@ type tickMsg time.Time
 // where a git pull would otherwise stay invisible. Each tick stats every ticket
 // file and decodes only what changed. It asks git only every refReadEvery.
 func tick() tea.Cmd {
-	return tea.Tick(tickEvery(), func(t time.Time) tea.Msg { return tickMsg(t) })
+	return tea.Tick(interval(settings.EveryBoardFiles), func(t time.Time) tea.Msg { return tickMsg(t) })
 }
 
 // Update satisfies tea.Model.
@@ -1374,7 +1374,7 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// once per interval. It also drops cache entries for paths that no longer
 		// exist.
 		if time.Since(m.fullAt) >= interval(settings.EveryBoardReparse) {
-			noteRun(settings.EveryBoardReparse)
+			noteRun(m.store.Root, settings.EveryBoardReparse)
 			m.store.ForgetAll()
 			m.fullAt = time.Now()
 		}
@@ -1386,12 +1386,11 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.versionAt = time.Now()
 		}
 		// Preserve the cursor and any open pane across a background refresh.
+		noteRun(m.store.Root, settings.EveryBoardFiles)
 		if time.Since(m.refsAt) >= refReadEvery() {
-			noteRun(settings.EveryBoardRefs)
-			noteRun(settings.EveryBoardFiles)
+			noteRun(m.store.Root, settings.EveryBoardRefs)
 			_ = m.reload()
-		} else if areFilesDue() {
-			noteRun(settings.EveryBoardFiles)
+		} else {
 			_ = m.rescan()
 		}
 		return m, tea.Batch(tick(), m.animKick())

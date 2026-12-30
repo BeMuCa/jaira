@@ -1,7 +1,11 @@
 package settings
 
 import (
+	"cmp"
+	"encoding/json"
+	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -50,6 +54,9 @@ type Recurring struct {
 	// Min is the shortest interval that counts, and Why what it protects.
 	Min time.Duration
 	Why string
+	// Max is the longest one, 0 for longest, and Till what would stop working above it.
+	Max  time.Duration
+	Till string
 	// Fixed is why the interval cannot be changed; "" when it can.
 	Fixed string
 	// Also is what starts it besides the interval; "" for nothing.
@@ -89,6 +96,7 @@ var Recurrings = []Recurring{
 	{ID: EveryBoardFiles, Name: "Look at the ticket files", In: InBoard, Default: 2 * time.Second, Min: time.Second,
 		Does: "Asks each ticket file whether it changed and reads those that did.",
 		Why:  "on a big board every look costs time on the processor",
+		Max:  10 * time.Second, Till: "the board wakes with it, and everything else there waits for that",
 		Also: "a change the system reports, at once; and what you do on the board"},
 	{ID: EveryBoardRefs, Name: "Look at the refs in the clone", In: InBoard, Default: 30 * time.Second, Min: 10 * time.Second,
 		Does: "Asks git whether a ref moved in this clone; it asks no remote.",
@@ -111,6 +119,7 @@ var Recurrings = []Recurring{
 	{ID: EveryComputers, Name: "Workers on other computers", In: InWorkers, Default: 20 * time.Second, Min: 10 * time.Second,
 		Does: "'jaira worker watch' and 'jaira worker listen' ask the remote for news of your other computers.",
 		Why:  "each one asks the server your whole team shares",
+		Max:  time.Minute, Till: "after about a minute and a half the other computer takes this one for switched off",
 		Also: "no other way; 'jaira worker watch --every' sets it for one call"},
 	{ID: "remote-overview", Name: "Tell the overview who works", In: InWorkers, Default: 10 * time.Minute,
 		Does:  "'jaira worker listen' tells your other computers when a worker only went from working to idle or back.",
@@ -125,14 +134,17 @@ var Recurrings = []Recurring{
 	{ID: EveryCockpitMessages, Name: "Messages for the teamlead", In: InCockpit, Default: 20 * time.Second, Min: 15 * time.Second,
 		Does: "Asks whether a message came for your teamlead ('jaira answering', 'jaira steer'), in the teamlead's session alone.",
 		Why:  "jaira asks the remote for messages at most every 15 seconds, for all sessions together",
+		Max:  10 * time.Minute, Till: "what you write from your other computer counts for an hour only",
 		Also: "no other way. Above one minute a message takes longer than 'jaira steer' says"},
 	{ID: EveryCockpitPhone, Name: "Decisions from the phone", In: InCockpit, Default: 10 * time.Second, Min: 5 * time.Second,
 		Does: "Takes what you decided on a phone, while one is registered, and answers from other sessions.",
 		Why:  "each one starts a jaira",
+		Max:  time.Minute, Till: "you wait at the phone for it",
 		Also: "the minute's look at the board, and a question from an open page"},
 	{ID: EveryCockpitPhoneAsks, Name: "Questions from an open page", In: InCockpit, Default: 2 * time.Second, Min: time.Second,
 		Does: "Looks whether the open page on a phone asks for something, while one is open.",
-		Why:  "more often than every second nobody notices"},
+		Why:  "more often than every second nobody notices",
+		Max:  10 * time.Second, Till: "the page gives up on a question after a minute"},
 	{ID: EveryCockpitPullRequests, Name: "Pull requests in the Overview", In: InCockpit, Default: 5 * time.Minute, Min: time.Minute,
 		Does: "Asks the forge for the open pull requests, while the Overview is open.",
 		Why:  "the forge counts how often you ask and stops answering",
@@ -159,7 +171,8 @@ func RecurringByID(id string) Recurring {
 	return Recurring{}
 }
 
-// written is what settings.json has for the interval, "" for nothing.
+// written is what settings.json has for the interval, "" for nothing. A value that is no
+// text comes as it stands there, which is no time either.
 func (s Settings) written(id string) string {
 	switch id {
 	case EveryFetch:
@@ -167,17 +180,23 @@ func (s Settings) written(id string) string {
 	case EverySnapshot:
 		return strings.TrimSpace(s.SnapshotEvery)
 	}
-	return strings.TrimSpace(s.Every[id])
+	var all map[string]json.RawMessage
+	_ = json.Unmarshal(s.Every, &all)
+	var text string
+	if raw := all[id]; json.Unmarshal(raw, &text) != nil {
+		return string(raw)
+	}
+	return strings.TrimSpace(text)
 }
 
 // Interval is how often the recurring task runs: what settings.json says, else the
-// default, and never less than its floor.
+// default, and never outside of its bounds.
 func (s Settings) Interval(id string) time.Duration {
 	r := RecurringByID(id)
 	if r.Fixed != "" {
 		return r.Default
 	}
-	return max(every(s.written(id), r.Default), r.Min)
+	return min(max(every(s.written(id), r.Default), r.Min), r.longest())
 }
 
 // IntervalProblem says why what settings.json has for the interval does not count, ""
@@ -193,18 +212,28 @@ func (s Settings) IntervalProblem(id string) string {
 	return ""
 }
 
-// maxInterval keeps a slip of the finger from switching a task off for good.
-const maxInterval = 90 * 24 * time.Hour
+// longest is Max, or where that is 0 what keeps a slip of the finger from switching a
+// task off for good.
+func (r Recurring) longest() time.Duration { return cmp.Or(r.Max, 90*24*time.Hour) }
+
+// Bounds says between what the interval has to be, and why.
+func (r Recurring) Bounds() string {
+	low := "at least " + ShortDuration(r.Min) + ", as " + r.Why
+	if r.Max == 0 {
+		return low
+	}
+	return low + "; at most " + ShortDuration(r.Max) + ", as " + r.Till
+}
 
 func (r Recurring) check(value string) error {
 	d, err := time.ParseDuration(value)
 	switch {
 	case err != nil || d <= 0:
 		return fmt.Errorf("it takes a time like 90s, 10m or 72h")
-	case d < r.Min:
-		return fmt.Errorf("at least %s, as %s", ShortDuration(r.Min), r.Why)
-	case d > maxInterval:
-		return fmt.Errorf("at most %s", ShortDuration(maxInterval))
+	case d < r.Min || r.Max > 0 && d > r.Max:
+		return errors.New(r.Bounds())
+	case d > r.longest():
+		return fmt.Errorf("at most %s", ShortDuration(r.longest()))
 	}
 	return nil
 }
@@ -220,21 +249,29 @@ func SetInterval(id, value string) (Settings, error) {
 			return Settings{}, err
 		}
 	}
-	return Update(func(s *Settings) {
+	var bad error
+	now, err := Update(func(s *Settings) {
 		switch id {
 		case EveryFetch:
 			s.FetchEvery = value
 		case EverySnapshot:
 			s.SnapshotEvery = value
 		default:
-			if s.Every == nil {
-				s.Every = Intervals{}
+			all := map[string]json.RawMessage{}
+			if len(s.Every) > 0 && json.Unmarshal(s.Every, &all) != nil {
+				bad = fmt.Errorf(`"every" in %s is no list of names and times: repair it by hand, it was left as it is`, Path())
+				return
 			}
-			if s.Every[id] = value; value == "" {
-				delete(s.Every, id)
+			delete(all, id)
+			if value != "" {
+				all[id] = json.RawMessage(strconv.Quote(value))
+			}
+			if s.Every = nil; len(all) > 0 {
+				s.Every, bad = json.Marshal(all)
 			}
 		}
 	})
+	return now, errors.Join(bad, err)
 }
 
 // ShortDuration is d without the units that are zero: 10m, not 10m0s.

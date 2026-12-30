@@ -6,29 +6,36 @@
 import { parse } from './board.ts'
 
 export const INTERVALS = {
-  'cockpit-messages': { ms: 20_000, min: 15_000 },
-  'cockpit-phone': { ms: 10_000, min: 5_000 },
-  'cockpit-phone-asks': { ms: 2_000, min: 1_000 },
+  'cockpit-messages': { ms: 20_000, min: 15_000, max: 600_000 },
+  'cockpit-phone': { ms: 10_000, min: 5_000, max: 60_000 },
+  'cockpit-phone-asks': { ms: 2_000, min: 1_000, max: 10_000 },
   'cockpit-pull-requests': { ms: 300_000, min: 60_000 },
   'cockpit-cleanup': { ms: 600_000, min: 300_000 },
-} as const
+}
 export type Repeated = keyof typeof INTERVALS
 
-const UNITS: Record<string, number> = { ms: 1, s: 1_000, m: 60_000, h: 3_600_000 }
+// As core/settings/recurring.go bounds what names no max.
+const LONGEST_MS = 90 * 24 * 3_600_000
 
-// A duration as jaira writes it, 90s or 1h30m; undefined for anything else.
+const UNITS: Record<string, number> = { ns: 1e-6, us: 1e-3, µs: 1e-3, μs: 1e-3, ms: 1, s: 1_000, m: 60_000, h: 3_600_000 }
+
+// A duration as Go reads it, 90s or 1h30m, for the page reads the same text;
+// undefined for anything else.
+const PART = '(\\d+\\.?\\d*|\\.\\d+)(ns|us|µs|μs|ms|s|m|h)'
 export function durationOf(text: unknown): number | undefined {
-  if (typeof text !== 'string' || !/^(\d+(\.\d+)?(ms|s|m|h))+$/.test(text.trim())) return undefined
-  const ms = [...text.matchAll(/(\d+(?:\.\d+)?)(ms|s|m|h)/g)].reduce((sum, [, n, unit]) => sum + Number(n) * UNITS[unit!]!, 0)
+  if (typeof text !== 'string' || !new RegExp(`^\\+?(?:${PART})+$`).test(text.trim())) return undefined
+  const ms = [...text.matchAll(new RegExp(PART, 'g'))].reduce((sum, [, n, unit]) => sum + Number(n) * UNITS[unit!]!, 0)
   return ms > 0 ? ms : undefined
 }
 
-// Every interval as settings.json has it, never below its floor; the default where it
-// says nothing that counts, or cannot be read.
+// Every interval as settings.json has it, never outside of its bounds; the default where
+// it says nothing that counts, or cannot be read. The name of the entry counts in any
+// case, as jaira reads it.
 export function intervalsOf(json: string | undefined): Record<Repeated, number> {
-  const every = parse<{ every?: Record<string, unknown> }>(json ?? '')?.every
+  const all = parse<Record<string, Record<string, unknown> | null>>(json ?? '') ?? {}
+  const every = all[Object.keys(all).filter(k => k.toLowerCase() === 'every').at(-1) ?? '']
   return Object.fromEntries(
-    Object.entries(INTERVALS).map(([id, { ms, min }]) => [id, Math.max(durationOf(every?.[id]) ?? ms, min)]),
+    Object.entries(INTERVALS).map(([id, { ms, min, max }]: [string, { ms: number; min: number; max?: number }]) => [id, Math.min(Math.max(durationOf(every?.[id]) ?? ms, min), max ?? LONGEST_MS)]),
   ) as Record<Repeated, number>
 }
 

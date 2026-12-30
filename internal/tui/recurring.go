@@ -22,32 +22,21 @@ import (
 // each time, so what is changed on the page counts from the next round on.
 func interval(id string) time.Duration { return settings.Load().Interval(id) }
 
-// maxTick is how long the board sleeps at most: a longer interval that is made shorter on
-// the page must not be slept out first.
+// maxTick is how long the board sleeps at most before it asks again whether a fetch is
+// due: a longer interval that is made shorter on the page must not be slept out first.
 const maxTick = 10 * time.Second
 
-// tickEvery is how long the board sleeps between two looks at what is due.
-func tickEvery() time.Duration {
-	if every := interval(settings.EveryBoardFiles); every < maxTick {
-		return every
-	}
-	return maxTick
-}
+// boardRuns is when this process did each recurring task of the board last, for each of
+// the boards it had open.
+var boardRuns sync.Map // boardRun -> time.Time
 
-// areFilesDue says whether this tick looks at the ticket files; each does, unless they
-// are looked at less often than the board wakes.
-func areFilesDue() bool {
-	every := interval(settings.EveryBoardFiles)
-	return every <= maxTick || time.Since(ranAt(settings.EveryBoardFiles)) >= every
-}
+// boardRun is a task on the board at root, "" for one that is of no board.
+type boardRun struct{ root, id string }
 
-// boardRuns is when the board of this process did each of its recurring tasks last.
-var boardRuns sync.Map // id -> time.Time
+func noteRun(root, id string) { boardRuns.Store(boardRun{root, id}, time.Now()) }
 
-func noteRun(id string) { boardRuns.Store(id, time.Now()) }
-
-func ranAt(id string) time.Time {
-	if at, ok := boardRuns.Load(id); ok {
+func ranAt(root, id string) time.Time {
+	if at, ok := boardRuns.Load(boardRun{root, id}); ok {
 		return at.(time.Time)
 	}
 	return time.Time{}
@@ -55,11 +44,11 @@ func ranAt(id string) time.Time {
 
 // lastRun is when a task ran last on this computer, zero where nobody noted it. A task
 // that runs in more than one place counts where it ran last.
-func lastRun(id, stateDir string) time.Time {
+func lastRun(id, root, stateDir string) time.Time {
 	stamp := func(name string) time.Time {
 		return bgrun.Task{Stamp: filepath.Join(stateDir, name)}.Read().RanAt
 	}
-	at := []time.Time{ranAt(id), bgrun.Noted(stateDir, id), cockpitRan(id)}
+	at := []time.Time{ranAt(root, id), ranAt("", id), bgrun.Noted(stateDir, id), cockpitRan(id)}
 	switch id {
 	case settings.EveryFetch:
 		at = append(at, stamp("fetch.json"))
@@ -98,6 +87,7 @@ func cockpitRan(id string) time.Time {
 // recurringScreen lists what jaira repeats by itself, with the interval of each, and
 // changes it. It hangs off the settings menu; the value being typed is the menu's.
 type recurringScreen struct {
+	root     string
 	stateDir string
 	cur      settings.Settings
 	idx      int
@@ -108,7 +98,7 @@ func openRecurring(root string) (*recurringScreen, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &recurringScreen{stateDir: s.RepoStateDir(), cur: settings.Load()}, nil
+	return &recurringScreen{root: root, stateDir: s.RepoStateDir(), cur: settings.Load()}, nil
 }
 
 func (r *recurringScreen) at() settings.Recurring { return settings.Recurrings[r.idx] }
@@ -167,7 +157,7 @@ func (s *settingsScreen) renderRecurring(w, height int) string {
 			value = stySelected.Render("[" + s.buf + "_]")
 		}
 		var sb strings.Builder
-		sb.WriteString(truncate(lead+name+"  "+value+styMeta.Render(" · "+ranText(lastRun(t.ID, r.stateDir), now)), w))
+		sb.WriteString(truncate(lead+name+"  "+value+styMeta.Render(" · "+ranText(lastRun(t.ID, r.root, r.stateDir), now)), w))
 		say := func(text string) { sb.WriteString("\n" + styMeta.Render("      "+wrap(text, max(10, w-6), 6))) }
 		say(t.Does + " Runs: " + t.In + ".")
 		if t.Also != "" {
@@ -176,7 +166,7 @@ func (s *settingsScreen) renderRecurring(w, height int) string {
 		if t.Fixed != "" {
 			say("Cannot be changed: " + t.Fixed + ".")
 		} else {
-			say("At least " + settings.ShortDuration(t.Min) + ": " + t.Why + ".")
+			say("Can be changed: " + t.Bounds() + ".")
 		}
 		bad := r.cur.IntervalProblem(t.ID)
 		if i == r.idx && s.err != "" {
