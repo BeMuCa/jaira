@@ -1,0 +1,1 @@
+- Filter the board and go on at once: when the filter empties the lane you are on, the selection moves to the nearest lane with a hit instead of staying on a folded one.

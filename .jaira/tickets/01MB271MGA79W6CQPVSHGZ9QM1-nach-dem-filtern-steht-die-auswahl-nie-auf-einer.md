@@ -1,0 +1,61 @@
+---
+id: 01MB271MGA79W6CQPVSHGZ9QM1
+title: "Nach dem Filtern steht die Auswahl nie auf einer eingeklappten Lane, solange eine offene Treffer hat"
+status: critique
+ready: true
+creator: Berk
+goal: "Wer das Board filtert und enter drueckt, steht auf einer Lane mit Treffern und kann sofort weiterarbeiten."
+context: |-
+  Berk am 30.12.2026: der Filter klappt leere Lanes ein, nach enter bleibt die Auswahl aber auf einer eingeklappten Lane stehen, obwohl andere offen sind.
+  Ursache: rebuild und clampCursor in internal/tui/model.go halten nur den Lane-Index im gueltigen Bereich und achten nicht darauf, ob die Lane leer ist.
+  Verwandt: MKSN0Z (ein einziger Treffer ist sofort ausgewaehlt).
+definition-of-done: "Nach enter im Filter springt die Auswahl von einer leeren Lane zur naechsten Lane mit Treffern, bei gleichem Abstand nach rechts; Test"
+tags:
+  - tui
+blocked-by: []
+related: []
+commits: []
+created-at: 2026-12-30T00:54:17Z
+updated-at: 2026-12-30T05:29:27Z
+assignee: Berk
+assigned-by: Berk
+updated-by: Berk
+claimed-by: GZ9QM1-worker
+claimed-at: 2026-12-30T05:26:44Z
+outcome-what: "Setting a filter (enter, esc, or a picker) moves the selection off a lane the filter emptied, to the nearest lane with a hit, right before left; without a hit it stays."
+outcome-why: "rebuild and clampCursor only keep the lane index in range, so the selection stayed on a folded lane while others had hits."
+outcome-resolves: "leaveEmptyLane in internal/tui/model.go, called where a filter is set and not on reload; checked: concurrency none (no writes), error paths none, unusual input (no hit, no filter, one hit), permissions none."
+executed-by: opus-5-6 medium
+---
+
+# Nach dem Filtern steht die Auswahl nie auf einer eingeklappten Lane, solange eine offene Treffer hat
+
+## Definition of Done
+
+- [x] Nach enter im Filter springt die Auswahl von einer leeren Lane zur naechsten Lane mit Treffern, bei gleichem Abstand nach rechts; Test
+  proof: internal/tui/filterlane_test.go TestFilterLeavesAnEmptiedLane (nearest, tie goes right)
+- [x] Gibt es keinen Treffer, bleibt die Auswahl, wo sie ist; Test
+  proof: internal/tui/filterlane_test.go TestFilterLeavesAnEmptiedLane/no_hit_stays
+- [x] Gibt es genau einen Treffer, ist er danach ausgewaehlt; Test
+  proof: internal/tui/filterlane_test.go TestFilterLeavesAnEmptiedLane/the_only_hit
+- [x] Mit den Pfeiltasten verhaelt sich das Board wie bisher; Test
+  proof: internal/tui/filterlane_test.go TestFilterLeavesTheArrowsAlone, lanewindow_test.go TestArrows*
+- [x] Release-Notiz in core/release/notes/<HANDLE>.md
+  proof: core/release/notes/GZ9QM1.md
+
+## Options
+
+- [ ] brainstorm
+- [ ] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+- [x] leaveEmptyLane beside setFilterTerm, called where a filter is set (enter, esc, pickers)
+- [x] test over the table: nearest, tie, no hit, single hit, no filter; pickers; arrows and reload
+- [x] release note
+
+## Progress
+- **2026-12-30 05:28 · Berk** — decision (worker 2026-12-30): esc in the filter line and the pickers (user, tag, milestone) leave the emptied lane too - they set the same filter. A plain reload never moves the cursor, or the arrows could not stay on an empty lane.
+- **2026-12-30 05:29 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)

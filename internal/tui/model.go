@@ -1054,6 +1054,28 @@ func (m *Model) setFilterTerm(key string, values ...string) {
 	m.filter = strings.Join(rest, " ")
 	m.input = m.filter
 	m.rebuild()
+	m.leaveEmptyLane()
+}
+
+// leaveEmptyLane takes the cursor off a lane the filter emptied to the nearest
+// lane with a hit, the right one of two equally near. It is for the moment a
+// filter is set, not for every rebuild: the arrows may step onto an empty lane
+// on purpose, and a reload must not take the cursor off it again.
+func (m *Model) leaveEmptyLane() {
+	if m.filter == "" {
+		return
+	}
+	hit := func(i int) bool { return i >= 0 && i < len(m.cols) && len(m.cols[i].tickets) > 0 }
+	for d := range m.cols {
+		for _, i := range []int{m.laneIdx + d, m.laneIdx - d} {
+			if hit(i) {
+				if d > 0 {
+					m.laneIdx, m.cardIdx = i, 0
+				}
+				return
+			}
+		}
+	}
 }
 
 // matchesTerm is one condition of the filter, already lower-cased.
@@ -1603,9 +1625,11 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			m.filter = m.input
 			m.mode = modeBoard
 			m.rebuild()
+			m.leaveEmptyLane()
 		case "esc":
 			m.input = ""
 			m.mode = modeBoard
+			m.leaveEmptyLane()
 		case "backspace":
 			if r := []rune(m.input); len(r) > 0 {
 				m.input = string(r[:len(r)-1])
