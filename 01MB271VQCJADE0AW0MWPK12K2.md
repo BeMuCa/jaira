@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:25Z
-updated-at: 2026-12-30T11:34:13Z
+updated-at: 2026-12-30T11:34:17Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -26,7 +26,15 @@ outcome-why: "A ticket could be handed over only in a terminal and only with the
 outcome-resolves: "Each item names its test. Checked myself: concurrency (a ticket that changed hands while the message was typed is left alone; every write under the ticket's lock), error paths (what was typed stays under a refusal), unusual input (line breaks, no people, 26 people in a low window, nobody to tell), permissions (the owner check of Mutate and Pull holds for all new paths; home directories are taken out of the message)."
 executed-by: opus-5-6 low
 review-summary: none
-review-gaps: unexported handMessage. The window of a question and of a handover share askWindow; CLI and board share Store.HandOver and Store.TakeOver.
+review-gaps: |-
+  note: known limits, left on the word of the teamlead decision of 2026-12-30 (at the end of the hunts only lost data, unwanted writes, leaks, crashes and broken criteria are corrected):
+  note: while the window of H or T is open, an error that arrives in the background closes it and the message typed so far is gone; nothing was sent.
+  note: when two people take the same ticket one after the other between two fetches, its first holder sees the second one's message, which was meant for the first taker.
+  note: H takes the branch of an earlier 'jaira handover' off the ticket and the window does not say so; the branch still stands in the notes.
+  note: 'jaira pull --steal --message' of a rejected ticket whose file is here names 'jaira take', which then refuses it; plain 'jaira pull' says the way back.
+  note: older than this change: 'jaira take' beside a change that was not sent yet can say 'already yours' or lose against the remote when it is sent; jaira reports the loss then.
+  note: older than this change: control characters in a text are printed as they are by 'jaira show', in the message as in title and goal.
+  note: older than this change: a ticket filed in somebody's logbook can be taken over without a word about it.
 round: 4
 back-from: testing
 back-by: lane
