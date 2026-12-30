@@ -16,7 +16,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:07Z
-updated-at: 2026-12-30T06:50:12Z
+updated-at: 2026-12-30T06:54:39Z
 updated-by: Berk
 claimed-by: GFSJHW-3618458
 claimed-at: 2026-12-30T06:50:12Z
@@ -24,7 +24,7 @@ outcome-what: "A message begun and not sent stands dimmed under the conversation
 outcome-why: "The draft was kept but invisible until the second enter, so it looked lost."
 outcome-resolves: "draftTo, keyComms, chatComposer and chatLabel in internal/tui/inbox.go. Checked: a double enter does not send; input: blanks only, control characters cleaned for the screen; nothing is written to disk, permissions unchanged."
 executed-by: opus-5-6 medium
-review-summary: none
+review-summary: "In the Chat tab a text that was begun and not sent now stands dimmed as 'draft: ...' under the conversation as soon as its person is selected, and that person's row carries the word 'draft'. Enter on such a person goes straight into the line with the cursor at the end, instead of into the conversation first; esc still leads to the conversation. Because two enters used to lead into an empty line, the enter right after the opening one does not send but says 'press enter again to send this'; typing, pasting or taking a suggestion lifts that. Whoever has a draft stays in the people list, sorted like everybody else, also without a mailbox or a message (Kept in core/inbox/look.go). truncate in view.go now cuts a very long text down before it measures it, so a pasted log no longer hangs the board. Full review of the three commits; tried in a real terminal on the demo board."
 review-gaps: none
 test-verdict: "pass: go test ./internal/tui -run 'Chat|Draft|Mention|Suggest|Comms|Inbox|Conversation|EveryScreen|Everybody|Resumed|List' and core/inbox -run 'Circle|Partner|Slug|Look' green; real board in tmux (build before the two corrections): draft shown dimmed, 'bob  draft' in the list, one enter into the line, the second enter says 'press enter again to send this'. A failed send puts its text back (TestEachConversationKeepsItsOwnDraft, chatSent). No file is written, so no two writers. Item 5 left for the person; whole suite: not run (tests: affected)"
 hunt-verdict: "pass: closing hunt done at 9b7672942, 4 readings, 2 blockers found and fixed; left as notes: 2000 invisible characters at the start of a draft, a column too wide under 40 columns, a failed send to somebody unlisted shows after the next key. The closing hunt read model.go, view.go and inbox_test.go only where the change touches them; the hunt of GZ9QM1 had read model.go whole. Nothing on permissions or secrets"
