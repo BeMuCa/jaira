@@ -1,7 +1,7 @@
 ---
 id: 01MB2B19MQJBAP6V6EGE7ZB172
 title: "Eine Settings-Seite zeigt alles, was jaira regelmaessig von selbst tut, und wie oft"
-status: review
+status: in-progress
 ready: true
 creator: Berk
 assignee: Berk
@@ -39,10 +39,10 @@ review-gaps: |-
   note: limit: the look for a new pull request, the Workers tab, the watch of new folders, the reload of the web page, the overview message and the pull request watch keep no time and always say "last run not noted"
 hunt-verdict: "pass: closing hunt at de2ead851, 0 blockers, 2 smaller findings as notes; three readings before it, their 2 blockers fixed. No second hunter: the change touches no permissions, no secrets and nothing that leaves the computer. README, COMMANDS, register.tsx, board.test.ts and shipped.sha256 were read as diff, not whole"
 test-verdict: "pass: at de2ead851 internal/tui whole, internal/cli (web, worker, fetch, journal, snapshot, release, version, steer, pr, refs), core/settings, bgrun, mod, release, wintrap and the shipped manifest green; core/refsync, web, selfupdate, snapshot, boardwatch green on the first draft, unchanged since; cockpit 505 + 1070 pass, 0 fail - the big test file ran in three parts, because whole it passed the runner's fixed 10 minutes on the busy machine. Page driven in a real terminal: S, last entry, 3m typed, settings.json has it. Seven intervals set at once with the race detector: all arrived; a settings.json that does not parse: refused, file unchanged. DoD 1-7 checked, item 8 is left for the person. whole suite: not run yet"
-round: 3
-back-from: testing
+round: 4
+back-from: review
 back-by: lane
-back-count: 2
+back-count: 1
 review-verdict: "accept: no blocker, items 1 to 7 are met and item 8 is the person's; three small edges marked fix-now go back once before the person sees them"
 review-round: 3
 review-verdict-gaps: |-
@@ -135,3 +135,4 @@ review-check: |-
 - **2026-12-30 13:00 · Berk** — worked: testing on opus-5-6 low (by jaira move)
 - **2026-12-30 13:21 · Berk** — review: done at de2ead851
 - **2026-12-30 13:21 · Berk** — review: fix-now: three edges, details in review-gaps. 1. Last run is noted where a timer fires, not where the task runs (internal/tui/refs.go:176, model.go:1377 and :1391, register.tsx:974). 2. The minute timer skips intervals by a few ms (register.tsx:2478 and :972). 3. The web-fetch sentence promises 10 minutes for the other projects also when the interval is longer (core/settings/recurring.go, core/web/hub.go:176).
+- **2026-12-30 13:21 · Berk** — worked: review on opus-5-6 medium (by jaira move)
