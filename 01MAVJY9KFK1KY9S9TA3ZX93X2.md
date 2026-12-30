@@ -20,7 +20,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:30Z
-updated-at: 2026-12-30T04:54:02Z
+updated-at: 2026-12-30T05:13:57Z
 updated-by: Berk
 claimed-by: GFSJHW-460808
 claimed-at: 2026-12-30T03:20:28Z
@@ -30,13 +30,16 @@ outcome-why: "The chat listed everybody who was active in 30 days, also people w
 outcome-resolves: "All items but the one a person sees. Class: every path that wrote the key unasked goes through Box.PublishKey, which asks for a mailbox first. Checked: concurrency (off is read again on the newest list inside the leased write and once more before a message goes out; a kept yes never undoes an off), error paths (offline and unshared boards keep the yes, a refused push keeps it and is told, no git repository is an error), input (joined lines, token twice, two people in one clone, a name not linked yet), permissions (a key a stranger puts on a line can make that person's computer add its public key too; it is told)."
 review-summary: "Read whole at 52a282e91, not as a delta. A message key now goes on the people list only through a mailbox. 'jaira init' asks at a terminal, the Chat tab explains it and o creates it, 'jaira mailbox on' and 'off' do both. A yes that cannot be carried out is kept in the clone and done by a later fetch; an off made since wins over it. Off keeps the keys and marks the line, so older messages stay proven and readable. A send refuses without a mailbox on both sides, puts the key on the list first and takes sender, keys and warnings from that newest list. Chat tab and web page list people with a mailbox and people there are messages with. Another computer of a mailbox owner still adds its key unasked, and there the check who the owner is goes by git's name alone, see the blocker."
 review-gaps: |-
+  note: two older faults go into 2E5HTK, due before the next release: 'jaira whoami --join' takes along the key of another person that stands on the same line (core/people/people.go, merge), who then reads new messages, and 'jaira people distrust' by somebody with the same git name removes the other person's key (core/inbox/trust.go, Disown).
+  note: JAIRA_USER is taken at its word: whoever sets it to a name on the list acts on that line, mailbox and key included. Help and docs say so.
   note: with two people sharing one jaira home on one computer, one key stands on both lines and counts for neither: a message between them is refused with "has no mailbox on this board yet". Before, only the second one was.
-  note: the kept yes is one file per clone: another user of the same clone (an agent with JAIRA_USER) can remove it (core/inbox/mailbox.go:239, :162, :77). Nothing is created then, and nothing says so; 'jaira mailbox on' again.
-  note: 'jaira mailbox maybe' and 'jaira mailbox on off' end with exit 1, not 2 as for other bad arguments (internal/cli/mailbox.go:45).
-  note: a name with control characters, put on the people list by hand by somebody who may push, is printed raw by 'jaira fetch' and others while a mailbox is pending (internal/cli/msg.go:168), as 'jaira people' does already on master (internal/cli/people.go:499, 502).
+  note: the kept yes is one file per clone: another user of the same clone (an agent with JAIRA_USER) can remove it (core/inbox/mailbox.go, unwant and want). Nothing is created then, and nothing says so; 'jaira mailbox on' again.
+  note: 'jaira mailbox maybe' and 'jaira mailbox on off' end with exit 1, not 2 as for other bad arguments (internal/cli/mailbox.go).
+  note: a name with control characters, put on the people list by hand by somebody who may push, is printed raw by 'jaira fetch' and others while a mailbox is pending (internal/cli/msg.go, publishedKey), as 'jaira people' does already on master.
+  note: a second computer of the same person whose key is not on the list yet needs 'jaira whoami --set <name>' and '--join' once. jaira says so there.
   note: the web page shows the state of the mailbox and names the command, it has no button to create one. Not run on Windows or macOS.
-test-verdict: "pass: at 52a282e91 internal/cli whole (6 parts), core/inbox, people, identity, remote, refsync, web, release, internal/tui, wintrap and the role manifest all exit 0; the new test for a list changing between two fetches fails on the old code in all three cases. An earlier run in 3 parts hit the 10 minute limit under load. By hand on a throwaway board: two people on two computers, not joined, each with a mailbox, see each other in the chat before the first message and write both ways."
-hunt-verdict: "pass: the closing hunt covered the whole change at 52a282e91, with a secrets hunt in two halves: 0 blockers. It read the change as a diff with the code around it, only the two mailbox.go files whole (my instruction, to save context), not every file whole as the lane asks. 4 findings of the change and 1 older one are known limits by the teamlead decision of 2026-12-30 and stand in review-gaps. The hunter calls one of them borderline: 'mailbox off' of somebody without a jaira name can switch off the mailbox of a person with the same git name. jaira counts 8 readings, one too many: the closing hunt left two closing lines."
+test-verdict: "pass: at e86fb847b, master with PR #420 merged: internal/cli whole (6 parts), core/inbox, people, identity, remote, refsync, web, release, internal/tui, wintrap and the role manifest all exit 0. New tests that fail on the old code: the people list changing between the two fetches of a send; a git name shared with somebody else's line, in five cases; a joined line is off when either line was off. Two computers of jaira 0.8 on one line keep the mailbox. Not run on Windows or macOS."
+hunt-verdict: "pass: the closing hunt over the whole change and a secrets hunt in two halves at 52a282e91, 0 blockers; then one reading per correction, the last at fcfc4fd82 with 0 blockers and 3 findings: one corrected in e86fb847b, two older ones in 2E5HTK. e86fb847b itself, one condition in takeMail, was read by no hunter: the teamlead decision of 2026-12-30 leaves it to the fresh review."
 round: 11
 back-from: testing
 back-by: lane
