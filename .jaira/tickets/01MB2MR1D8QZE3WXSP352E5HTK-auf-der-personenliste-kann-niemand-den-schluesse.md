@@ -22,8 +22,9 @@ commits:
   - b886aa676c67a5c50041c541142f3f3cbe92594a
   - 69b894cf97d95eea77ea203f45d9f9bcec5eb2c2
   - 4ee17805ad0790d0885bb2832ce5d999e7318b2b
+  - e8aa38e78d8a22309c1d119ec3d2830803171415
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T06:15:28Z
+updated-at: 2026-12-30T06:27:18Z
 updated-by: Berk
 claimed-by: 2E5HTK-worker
 claimed-at: 2026-12-30T05:26:41Z
@@ -34,11 +35,12 @@ outcome-resolves: "One rule in core/people (Person.Has, List.leave) and Box.hold
 review-summary: none
 review-gaps: "removed people.goesBy, whose last caller went with the joining in 'people alias'; merge and join are one path now (leave). Left: list.join as a function of its own, a test reads the mailbox rule through it."
 test-verdict: "fail: stopped for the hunt"
-hunt-verdict: "fail: --join guesses the line"
-round: 4
+hunt-verdict: "fail: the page takes the shared line for settled"
+round: 5
 back-from: testing
 back-by: lane
-back-count: 3
+back-count: 1
+question: ""
 ---
 
 # Auf der Personenliste kann niemand den Schluessel einer anderen Person mitnehmen oder entfernen
@@ -58,7 +60,7 @@ back-count: 3
 - [x] jaira people alias nimmt keine Zeile mit dem Schluessel eines anderen Rechners mehr mit: es lehnt ab (Exit 3) und sagt, was auf jenem Rechner zu tun ist; Test
   proof: core/people/people.go Alias (ErrOtherKey); TestALineOfKeysIsTakenByItsComputerOnly, TestUnaliasTakesANameOffAndCountsItsTickets
 - [x] Wer sich von einer geteilten Zeile aus 0.8 unter eigenem Namen anmeldet, nimmt seinen Schluessel mit: er steht danach auf keiner fremden Zeile mehr, und beide behalten ihr Postfach; Test
-  proof: core/people/people.go Claim, leave, Unsaid; TestTwoPeopleLeaveASharedLineWithTheirOwnKey, TestAKeyMovesOnlyWhenThePersonSaysWhoTheyAre
+  proof: core/people/people.go Claim, leave, Unsaid; TestTwoPeopleLeaveASharedLineWithTheirOwnKey, TestAKeyMovesOnlyWhenThePersonSaysWhoTheyAre, TestJoinNeverTakesTheLineOneStandsOn
 
 ## Options
 
@@ -110,3 +112,13 @@ back-count: 3
 - **2026-12-30 06:14 · Berk** — hunt report: 2 findings, both change, 1 of them a blocker, as notes here | read as a diff since 9e66033a3 with its surroundings: core/inbox/mailbox.go, core/people/people.go and internal/cli/whoami.go whole or nearly, Confirm and Disown in core/inbox/trust.go, the name question in internal/cli/name.go, 'people distrust', core/identity; Box.decides holds in CloseMailbox, publishKey and Disown | not checked: the page in a real browser (its answer was called in Go), the TUI mailbox key (read only), no full suite run; the agent line of the first finding is read, not run
 - **2026-12-30 06:14 · Berk** — bughunt: done at 4ee17805a - fix check, 2 findings (2 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/identity/identity.go core/inbox/mailbox.go core/inbox/trust.go core/people/keys_test.go core/people/people.go core/people/people_test.go core/release/notes/2E5HTK.md docs/COMMANDS.md docs/adr/0080-sync-messages-are-encrypted-and-signed.md internal/cli/fetch.go internal/cli/mailbox_test.go internal/cli/name.go internal/cli/people.go internal/cli/people_test.go internal/cli/whoami.go
 - **2026-12-30 06:15 · Berk** — decision (worker 2026-12-30): class: a yes joins a line that was worked out again instead of the one the person named; found twice, so the cause goes: --join and the page's yes mean the chosen name and nothing else, as before this ticket. The question about a line that has this computer's key and somebody else's id is one of its own (askIfLine): only the keyboard, which shows the line and carries it into the answer, joins it; an agent is told --set <that name> and --join, or --here <name>; the page does not ask it (note for the person).
+- **2026-12-30 06:17 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
+- **2026-12-30 06:18 · Berk** — worked: critique on opus-5-6 low (by jaira move)
+- **2026-12-30 06:18 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
+- **2026-12-30 06:23 · Berk** — bughunt: change: blocker: internal/cli/name.go:89 (askedHere) with internal/cli/web_messages.go:96 (unnamed) and name.go:581 (answerFromPage set) - class: openQuestion no longer reports a computer whose key is on a line with only somebody else's id (people.Unsaid), and everything that still reads openQuestion takes that state for settled: GET /api/name (web.go:375), and unnamed(), which holds back SendMessage and publishKey in jaira web. Example: old shared line, the other person said 'whoami --set "Ada L"', Bob has no name set and types Bob on the page: linkName does nothing, the page asks nothing more, he goes on as "Ada L". A ticket created then has creator "Ada L", and a message he sends from the page reaches grace as "Ada L -> grace". With name.go and whoami.go of 4ee17805a the same steps answer ask=taken, here=Ada L, and SendMessage refuses with "Not sent: jaira does not know yet what to call you"; "Somebody else" there (do=here, name=Bob) worked. The page can ask this one: only its yes (do=join, no name) was wrong, the no is right. The terminal, whoami and the nudge for agents still ask. TestAKeyMovesOnlyWhenThePersonSaysWhoTheyAre now asserts the silence of the page. ran: scratch tests through -overlay, answerFromPage/POST /api/name set Bob, then SendMessage, against both versions
+- **2026-12-30 06:23 · Berk** — bughunt: change: internal/cli/name.go:476 (lineAnswers) - class: one yes to askIfLine has two outcomes, depending on where it is given; the commands printed by whoami and the nudge for agents also change the name of the computer on every board, and do not say so. Example: chosen name Bob, key on the line "Ada L": y at the terminal joins the line and the computer stays Bob; 'jaira whoami --set="Ada L"' then '--join', as printed, leaves the computer named "Ada L" everywhere, so new boards get that name and a board that has him as Bob asks for a rename. Not a blocker: he said that he is Ada L, and the answer of --set names it. ran: scratch test with both ways, MachineName afterwards "Bob" and "Ada L"
+- **2026-12-30 06:23 · Berk** — hunt report: 2 findings, both change, 1 of them a blocker, as notes on 2E5HTK | read as a correction: name.go, whoami.go, mailbox_test.go since 4ee17805a, with what they touch: core/people/people.go, core/identity, core/inbox/mailbox.go up to publishKey, web_messages.go (name gate, publishKey, start of SendMessage), handleName/handleAnswerName in core/web/web.go, ChooseName.svelte; TestJoin*, TestAKeyMovesOnly*, TestTwoComputersWithOne* pass | not checked: the page in a browser (only its handler and source), the whole suite of internal/cli (another run was going on)
+- **2026-12-30 06:23 · Berk** — bughunt: done at e8aa38e78 - fix check, 2 findings (2 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/identity/identity.go core/inbox/mailbox.go core/inbox/trust.go core/people/keys_test.go core/people/people.go core/people/people_test.go core/release/notes/2E5HTK.md docs/COMMANDS.md docs/adr/0080-sync-messages-are-encrypted-and-signed.md internal/cli/fetch.go internal/cli/mailbox_test.go internal/cli/name.go internal/cli/people.go internal/cli/people_test.go internal/cli/whoami.go
+- **2026-12-30 06:23 · Berk** — Question at the limit of four readings. Open: Bob's key is on a line of the people list that has only Ada's user id (left by 0.8). He types the name Bob on the page of 'jaira web'; the page takes that as settled, so a message he sends there reaches the others as 'Ada L'. Options: 1. (Recommended) one small correction and one reading of it: the page asks 'is Ada L you?' again and holds messages back until he answers; its 'Somebody else' works as it is, its yes is refused with the two terminal commands, since the page cannot say which line it showed. 2. The same, and the page sends the shown name with the yes: needs core/web, which the other worker is editing. 3. Keep it as a known limit.
+- **2026-12-30 06:24 · Berk** — decision (teamlead 2026-12-30): hunt: option 1. One small correction in internal/cli/name.go with a test: the jaira web page asks whether the line is the person and holds messages back until that is answered, as terminal and agents do. Where the page cannot carry a yes yet, it names the terminal command. One reading of that correction, then the closing hunt and the secrets reading. This closes the hunt: another finding of the same class stops the ticket with the class and a root proposal. core/web is not touched here; a yes on the page itself is a follow-up. Decided by the teamlead session, not by Berk.
+- **2026-12-30 06:27 · Berk** — back-count set to 0 once, for the one correction of 'decision (teamlead 2026-12-30): hunt: option 1'; the teamlead session allowed it by message for exactly this correction.

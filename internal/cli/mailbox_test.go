@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -541,8 +542,23 @@ func TestAKeyMovesOnlyWhenThePersonSaysWhoTheyAre(t *testing.T) {
 		if q := askedHere(bob); q.Ask != askIfLine || q.Here != "Ada L" {
 			t.Errorf("not asked whether he is her: %+v", q)
 		}
-		if q := openQuestion(bob); q.Ask != "" {
-			t.Errorf("the page asks what it cannot answer: %+v", q)
+		// The page asks as well and sends nothing meanwhile. Its yes would join another
+		// line, so it names the commands that do it.
+		if q := openQuestion(bob); q.Ask != askIfYou || q.Here != "Ada L" {
+			t.Errorf("the page does not ask: %+v", q)
+		}
+		if err := answerFromPage(bob, web.NameAnswer{Do: "set", Name: "Bob"}); err != nil || openQuestion(bob).Ask != askIfYou {
+			t.Errorf("a name typed on the page settles it: %v", err)
+		}
+		if err := answerFromPage(bob, web.NameAnswer{Do: "join"}); !errors.Is(err, web.ErrInvalid) || !strings.Contains(err.Error(), "jaira whoami --set='Ada L', then jaira whoami --join") {
+			t.Errorf("the page's yes: %v", err)
+		}
+		src, _ := pageOn(t, bob)
+		if _, err := src.SendMessage(web.Outgoing{To: "grace", Text: "too early"}); err == nil || !strings.Contains(err.Error(), "what to call you") {
+			t.Errorf("the page sends before he said who he is: %v", err)
+		}
+		if lineOf(t, bob, "Bob") != "" || lineOf(t, bob, "Ada L") != before {
+			t.Errorf("the page moved something:\n%s", peopleOn(t, bob))
 		}
 		said := ""
 		if answer == "keyboard" {

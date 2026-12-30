@@ -59,9 +59,19 @@ func nameBoard(dir string) (*ticket.Store, *gitref.Repo) {
 	return s, r
 }
 
-// openQuestion reads what is open off this computer and the people list as it
-// was last fetched. It writes nothing and asks no remote.
+// openQuestion is askedHere for the page, which knows no askIfLine and asks askIfYou for
+// it: its no is the same, and its yes, which names no line, is refused in answerFromPage.
 func openQuestion(dir string) nameQuestion {
+	q := askedHere(dir)
+	if q.Ask == askIfLine {
+		q.Ask = askIfYou
+	}
+	return q
+}
+
+// askedHere reads what is open off this computer and the people list as it
+// was last fetched. It writes nothing and asks no remote.
+func askedHere(dir string) nameQuestion {
 	if coreidentity.ByEnv() {
 		return nameQuestion{}
 	}
@@ -72,28 +82,18 @@ func openQuestion(dir string) nameQuestion {
 	}
 	list, me := coreidentity.Lookup(dir)
 	mine, named := list.Entry(me), list.Find(q.Name)
+	unsaid := list.Unsaid(me)
 	switch {
 	case named != nil && named != mine:
 		// With an entry of their own already they said that it is not them.
 		if list.ByID(me.ID) == nil {
 			q.Ask, q.Here = askIfYou, named.Name
 		}
+	case unsaid != nil:
+		q.Ask, q.Here = askIfLine, unsaid.Name
 	case mine != nil && mine.Name != q.Name:
 		if s, _ := nameBoard(dir); s != nil && !keepsName(s, q.Name) {
 			q.Ask, q.Here = askForRename, mine.Name
-		}
-	}
-	return q
-}
-
-// askedHere is openQuestion and askIfLine, which the page cannot ask: a yes there names
-// no line, and would join the one with the chosen name.
-func askedHere(dir string) nameQuestion {
-	q := openQuestion(dir)
-	if q.Ask == "" && q.Name != "" {
-		list, me := coreidentity.Lookup(dir)
-		if p := list.Unsaid(me); p != nil {
-			q.Ask, q.Here = askIfLine, p.Name
 		}
 	}
 	return q
@@ -474,7 +474,7 @@ func nudgeForName() {
 
 // lineAnswers are the commands that answer askIfLine.
 func lineAnswers(q nameQuestion) string {
-	return fmt.Sprintf("yes: jaira whoami --set=%s, then jaira whoami --join - no: jaira whoami --here <another name>", shellWord(q.Here))
+	return fmt.Sprintf("yes: jaira whoami --set=%s, then jaira whoami --join (you are called that on every board of this computer then) - no: jaira whoami --here <another name>", shellWord(q.Here))
 }
 
 // startsSession is the PostRun of the commands an agent's session starts with.
@@ -584,6 +584,9 @@ func answerFromPage(dir string, a web.NameAnswer) error {
 			_ = linkName(dir)
 		}
 	case "join":
+		if q := askedHere(dir); q.Ask == askIfLine {
+			return fmt.Errorf("%w: a yes to %q is only possible in a terminal, in the directory of this board: jaira whoami --set=%s, then jaira whoami --join. You are called that on every board of this computer then", web.ErrInvalid, q.Here, shellWord(q.Here))
+		}
 		others, err = joinName(dir)
 	case "here":
 		others, err = nameHere(dir, a.Name)
