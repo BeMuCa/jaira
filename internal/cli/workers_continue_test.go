@@ -48,6 +48,17 @@ func workedOn(t *testing.T, laptop, fingerprint string) string {
 	return tk.ID
 }
 
+// claudeOnPath is for a test whose 'worker start' reaches spawn.sh: it asks for a claude
+// on PATH before anything else, and a CI runner has none.
+func claudeOnPath(t *testing.T) {
+	t.Helper()
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "claude"), []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+}
+
 func quickly(t *testing.T) {
 	t.Helper()
 	old := continueWait
@@ -94,6 +105,7 @@ func TestAGiveBackStartsNothingWhereNoWorkerIsKnown(t *testing.T) {
 }
 
 func TestATicketWorkedElsewhereGetsNoWorkerHere(t *testing.T) {
+	claudeOnPath(t)
 	laptop, server, onLaptop, onServer := twoOfOnePerson(t)
 	id := workedOn(t, laptop, onServer)
 	for _, args := range [][]string{{"worker", "start", id}, {"worker", "claim", id}} {
@@ -247,6 +259,7 @@ func TestOnlyTheMainCheckoutIsShared(t *testing.T) {
 // computer is refused until somebody takes it over.
 func TestAStartWithoutRoomClaimsNothing(t *testing.T) {
 	skipOnWindows(t)
+	claudeOnPath(t)
 	laptop, _, _, _ := twoOfOnePerson(t)
 	id := workedOn(t, laptop, "")
 	if err := os.WriteFile(filepath.Join(os.Getenv("JAIRA_HOME"), "settings.json"), []byte(`{"max-workers":1}`), 0o644); err != nil {
