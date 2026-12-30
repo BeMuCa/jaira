@@ -22,7 +22,7 @@ commits:
   - b886aa676c67a5c50041c541142f3f3cbe92594a
   - 69b894cf97d95eea77ea203f45d9f9bcec5eb2c2
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T06:05:06Z
+updated-at: 2026-12-30T06:08:36Z
 updated-by: Berk
 claimed-by: 2E5HTK-worker
 claimed-at: 2026-12-30T05:26:41Z
@@ -47,7 +47,7 @@ back-count: 2
 - [x] whoami --join nimmt nur den Schluessel des eigenen Rechners mit; ein fremder bleibt zurueck und wird genannt; Test
   proof: core/people/people.go leave; TestAComputerTakesOnlyItsOwnKey, TestTwoPeopleLeaveASharedLineWithTheirOwnKey
 - [x] people distrust aendert eine Zeile nur, wenn sie nach derselben Regel wie beim Postfach zum eigenen Rechner gehoert; sonst sagt es, was zu tun ist; Test
-  proof: core/inbox/mailbox.go holds, core/inbox/trust.go Disown; TestDistrustLeavesTheLineOfSomebodyElse
+  proof: core/inbox/mailbox.go decides, core/inbox/trust.go Disown; TestDistrustLeavesTheLineOfSomebodyElse, TestDistrustNeedsMoreThanAKeyBesideAnID
 - [x] Alle Befehle, die Schluessel auf der Liste aendern, sind durchgesehen und stehen mit ihrer Regel als Notiz am Ticket
   proof: note 'Durchsicht aller Befehle' on this ticket
 - [x] Zwei Rechner derselben Person behalten beide ihr Postfach; Test
