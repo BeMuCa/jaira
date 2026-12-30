@@ -2,7 +2,7 @@
 id: 01MB271VQCJADE0AW0MWPK12K2
 title: "Ein Ticket auf dem Board uebergeben, mit einer Nachricht an den Empfaenger"
 status: backlog
-ready: false
+ready: true
 creator: Berk
 goal: "Wer ein Ticket an jemanden abgibt, kann das direkt auf dem Board tun und einen Satz dazu schreiben, den der Empfaenger bei der Uebergabe liest."
 context: |-
