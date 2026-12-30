@@ -21,14 +21,14 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:01Z
-updated-at: 2026-12-30T14:06:22Z
+updated-at: 2026-12-30T14:06:27Z
 updated-by: Berk
 claimed-by: GFSJHW-1878999
 claimed-at: 2026-12-30T13:32:57Z
 outcome-what: "Hinter S gibt es die Seite 'What jaira repeats by itself': alle 24 wiederkehrenden Aufgaben aus Befehlen, Board, Web-Seite und Cockpit mit Zweck, Abstand, letztem Lauf, weiteren Ausloesern und Untergrenze. 14 davon sind dort aenderbar; Board und laufendes Cockpit uebernehmen das ohne Neustart."
 outcome-why: "Abstaende standen fest im Code oder nur in settings.json, und niemand konnte sehen, was jaira von selbst tut und wann."
 outcome-resolves: "Alle sieben Punkte, Nachweis je Punkt. Offen nur der Blick eines Menschen. Selbst geprueft: Gleichzeitigkeit (settings.json unter Sperre; die Lauf-Zeiten schreibt die letzte Sitzung zusammengefuehrt), Fehlerwege (unlesbare Werte: Standard), Eingaben (0, negativ, ohne Einheit, zu gross, kein Text), Rechte (nur eigene Dateien)."
-executed-by: opus-5-6 low
+executed-by: opus-5-6 medium
 review-summary: "Delta review from 753fc9f5f (40 changed lines, one commit); the whole change was read in the review before. What ships: behind S there is a page 'What jaira repeats by itself' that lists 24 tasks with purpose, interval, last run, other triggers and either the allowed range or why it cannot be changed; an interval typed there goes into settings.json and counts without a restart of the board. New in this round: when the entry 'every' in settings.json cannot be read, the page says so in one short line that takes the place of the rule under the title. The line no longer carries the path of the file, so the page is as high with it as without, whatever the path. The test for it now runs with a very long home path on a 60x16 terminal, over every row."
 review-gaps: |-
   note: edge: after a refused time the reason stays below the chosen row, and on small terminals the page is then higher than the terminal: at 60x16 for fetch, board-files, other-computers and cockpit-messages, at 40x24 for fetch and cockpit-messages; fits from 80x16 on (internal/tui/recurring.go:182). Fix: with a refusal shown, leave out the other lines of that row
