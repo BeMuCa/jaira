@@ -186,18 +186,27 @@ func classify(tool string, err error) error {
 		msg = strings.TrimSpace(string(ee.Stderr))
 	}
 	if (tool == "gh" && code == 4) || signedOut.MatchString(msg) {
-		return fmt.Errorf("%w: %s — run: %s auth login", ErrAuth, firstLine(msg), tool)
+		return fmt.Errorf("%w: %s — run: %s auth login", ErrAuth, reason(msg), tool)
 	}
 	// gh and glab often start their own message with their name already.
-	return fmt.Errorf("%s: %s", tool, strings.TrimPrefix(firstLine(msg), tool+": "))
+	return fmt.Errorf("%s: %s", tool, strings.TrimPrefix(reason(msg), tool+": "))
 }
 
-func firstLine(s string) string {
-	s = strings.TrimSpace(s)
-	if i := strings.IndexByte(s, '\n'); i >= 0 {
-		return s[:i]
+// reason is the line of a tool's error output that says what went wrong: the
+// first one, except for glab's boxed form, where that is just 'ERROR' and the
+// words follow it, over several lines.
+func reason(s string) string {
+	lines := strings.Split(strings.TrimSpace(s), "\n")
+	if strings.TrimSpace(lines[0]) != "ERROR" || len(lines) == 1 {
+		return lines[0]
 	}
-	return s
+	var said []string
+	for _, l := range lines[1:] {
+		if l = strings.TrimSpace(l); l != "" {
+			said = append(said, l)
+		}
+	}
+	return strings.Join(said, " ")
 }
 
 // ticketsOf names the tickets a pull request may carry: every handle its

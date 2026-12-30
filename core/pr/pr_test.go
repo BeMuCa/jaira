@@ -555,3 +555,22 @@ func TestGitHubCI(t *testing.T) {
 		}
 	}
 }
+
+// The reason survives, whichever way glab or gh words the error: glab 1.114
+// opens every one with a line 'ERROR' and says why below it.
+func TestClassifyNamesTheReason(t *testing.T) {
+	boxed := "\n          \n   ERROR  \n          \n  Failed to retrieve project information.          \n  404 Not Found.          \n\n"
+	for in, want := range map[string]string{
+		boxed: "glab: Failed to retrieve project information. 404 Not Found.",
+		"glab: 404 Project Not Found (HTTP 404)\n": "glab: 404 Project Not Found (HTTP 404)",
+		"first\nsecond": "glab: first",
+		"ERROR":         "glab: ERROR",
+	} {
+		if got := classify("glab", errors.New(in)).Error(); got != want {
+			t.Errorf("classify(%q) = %q, want %q", in, got, want)
+		}
+	}
+	if got := classify("glab", errors.New("ERROR\n\n401 Unauthorized.\n")).Error(); got != "not signed in: 401 Unauthorized. — run: glab auth login" {
+		t.Errorf("signed out: %q", got)
+	}
+}

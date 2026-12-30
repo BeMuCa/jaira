@@ -42,6 +42,10 @@ func TestForgeOf(t *testing.T) {
 		{"https asks no ssh", "https://gitlab.example.com/g/p.git", "", "", "", Forge{"gitlab", "https://gitlab.example.com/g/p.git", ""}},
 		{"unknown host, fallback", "git@code.example.com:g/p.git", "", "code.example.com", "gitlab", Forge{"gitlab", "git@code.example.com:g/p.git", ""}},
 		{"alias wins over fallback", "hub:me/jaira.git", "", "github.com", "gitlab", Forge{"github", "https://github.com/me/jaira", ""}},
+		{"github.com in the path of a GitLab", "https://gitlab.com/mirror/github.com-tools.git", "", "", "", Forge{"gitlab", "https://gitlab.com/mirror/github.com-tools.git", ""}},
+		{"gitlab in the user name", "https://gitlab-bot:x@bitbucket.org/o/r.git", "", "", "", Forge{}},
+		{"gitlab in the path, scp form", "git@code.example.com:gitlab/p.git", "", "code.example.com", "", Forge{}},
+		{"gitlab only in a local path", "/srv/gitlab/o/r.git", "", "", "", Forge{}},
 		{"no ssh", "hub:me/jaira.git", "", "!", "", Forge{}},
 		{"unknown host", "git@code.example.com:g/p.git", "", "code.example.com", "", Forge{}},
 		{"a host that would be an option", "-oProxyCommand=x:me/jaira.git", "", "", "", Forge{}},
@@ -95,7 +99,8 @@ func TestForgeOfNeverLosesAForge(t *testing.T) {
 						f.rules[2].err = errors.New("no ssh")
 					}
 					want := set
-					for _, w := range []string{namedBy(real), namedBy(origin), fallback} {
+					r, _ := parseRemote(origin)
+					for _, w := range []string{namedBy(real), namedBy(r.Host), fallback} {
 						if want == "" {
 							want = w
 						}
