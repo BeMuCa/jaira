@@ -1,7 +1,7 @@
 ---
 id: 01MB271XS4AGKQQSA0TXE48MAA
 title: "Aus einer Notification zu jedem Ticket springen, das darin vorkommt"
-status: in-progress
+status: critique
 ready: true
 creator: Berk
 goal: "Wer in den Notifications eine Ticket-ID liest, kommt mit einer Taste zu diesem Ticket und mit esc zurueck."
@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:27Z
-updated-at: 2026-12-30T07:36:00Z
+updated-at: 2026-12-30T07:36:01Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -77,3 +77,4 @@ back-count: 1
 - **2026-12-30 07:12 · Berk** — bughunt: done at 8d6c46827 - first hunt, 2 findings (2 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/release/notes/E48MAA.md internal/tui/inbox.go internal/tui/inbox_test.go internal/tui/notetickets.go internal/tui/notetickets_test.go internal/tui/view.go
 - **2026-12-30 07:32 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-30 07:35 · Berk** — fixed: a ticket is opened through LoadAnywhere, which knows a file left behind beside its filed copy; a handle ends at every letter no ID has
+- **2026-12-30 07:36 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
