@@ -1,7 +1,7 @@
 ---
 id: 01MB271RZZA239P2Y1DS0PME2J
 title: "Ziel eines Tickets ist allein verstaendlich, ohne andere Tickets oder Berichte zu kennen"
-status: critique
+status: in-progress
 ready: true
 creator: Berk
 goal: "Ein Mensch, der nur Titel und Ziel eines Tickets liest, weiss, was am Ende anders ist und fuer wen."
@@ -27,6 +27,10 @@ outcome-why: "A goal read 'the same as ticket 8 without Herdr'; ticket 8 was a n
 outcome-resolves: "All five criteria, see the proofs. Checked: empty goal, line breaks, German and English, words that look like a handle, --json; a warning writes nothing."
 executed-by: opus-5-6 low
 review-summary: "internal/cli/tickets.go pointer: 'other ticket' and 'item/nummer/nr 12' warn about goals that say themselves what is wanted ('the same as other ticket systems', 'the same price as item 12'), against the acceptance rule; take those words out and put both goals into the test table"
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
 ---
 
 # Ziel eines Tickets ist allein verstaendlich, ohne andere Tickets oder Berichte zu kennen
