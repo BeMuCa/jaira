@@ -32,7 +32,7 @@ commits:
   - 9e66033a34b115d9fb40f23db3724624d8f87647
   - f59585f2d6ff57595f1fde3a14329a093a3c9049
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T09:28:54Z
+updated-at: 2026-12-30T09:28:56Z
 updated-by: Berk
 claimed-by: 2E5HTK-review
 claimed-at: 2026-12-30T09:16:50Z
@@ -64,7 +64,7 @@ review-gaps: |-
   note: limit: 'jaira whoami --set' without a reachable remote says jaira sees to it later; on a line another computer has claimed it does not, and whoami asks again (internal/cli/name.go).
   note: elsewhere: new ticket, a line with only this computer's key and no id stays behind when git's name is changed before 'jaira whoami --set': messages to the old name are sent and never seen, and whoami does not say it (core/people/people.go Entry, Claim); older than this ticket.
 test-verdict: "pass: at f59585f2d internal/cli green in 6 parts (exit 0 each), core/people, inbox, identity, remote, release, internal/wintrap ok, the inbox and chat tests of internal/tui ok. core/refsync (3 parts) at 163183e3b and core/role whole at 6d0be75f0 ok; 12 role tests need jq, which is missing here, so CI has to prove them. Criteria 1-7 checked against code and tests. By hand on a scratch board: join, two writers at once, an unreachable remote. The whole suite was not run"
-hunt-verdict: "pass: closing hunt at 7ec5d2d7a and secrets reading, corrected; 661811ddf..f59585f2d read at f59585f2d by the teamlead decision of 2026-12-30 09:17: 1 edge, a note, no blocker"
+hunt-verdict: "pass: closing hunt over the whole change at f59585f2d, 0 blockers, 2 edges of this change and 1 pre-existing, all notes. Its files: line also names files of 0PME2J, which that hunt did not read (0PME2J had a hunt of its own)"
 round: 10
 back-from: review
 back-by: lane
