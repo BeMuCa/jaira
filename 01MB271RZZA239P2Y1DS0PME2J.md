@@ -20,7 +20,7 @@ commits:
   - 7ec5d2d7ab06e7992d91e0ec8e0d372e8d4293a9
   - 683c90a3c462472f91fb07e73367124d25f4869f
 created-at: 2026-12-30T00:54:22Z
-updated-at: 2026-12-30T07:38:35Z
+updated-at: 2026-12-30T07:43:34Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -94,3 +94,4 @@ blocker-rule: "a warning on a goal that says itself what is wanted, or a ticket 
 - **2026-12-30 07:38 · Berk** — critique and optimize in one pass over the fix (under 50 lines), diff read first: the rule moved to what follows the reference, for both ways to point; nothing to shorten or reuse.
 - **2026-12-30 07:38 · Berk** — worked: critique on opus-5-6 low (by jaira move)
 - **2026-12-30 07:38 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
+- **2026-12-30 07:43 · Berk** — bughunt: change: blocker: internal/cli/tickets.go:203 - class: the words that are taken to only narrow a reference (ohne/für/fuer/without/for) accept any continuation, so a goal that goes on with a whole statement of its own starting with one of them is still warned about, in the first-words branch and in the likeness branch; example: "As in ticket 8, for guests the board is read-only" warns; also "See #12, without a password nobody can log in any more", "Wie in Ticket 8, ohne Passwort kommt niemand mehr hinein", "Like ticket 8, for epics: closing the last one closes the epic"; ran: go test -overlay scratch probe of pointer.FindString ./internal/cli (all four match)
