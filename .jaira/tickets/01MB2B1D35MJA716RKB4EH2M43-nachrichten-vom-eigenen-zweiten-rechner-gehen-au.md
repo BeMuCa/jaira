@@ -19,7 +19,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:04Z
-updated-at: 2026-12-30T10:35:03Z
+updated-at: 2026-12-30T11:02:30Z
 updated-by: Berk
 claimed-by: EH2M43-worker
 claimed-at: 2026-12-30T09:30:24Z
@@ -34,12 +34,12 @@ review-gaps: |-
   note: whoever holds the released computer or its key steers this project until 'jaira steer off' (wanted, named in help and ADR 0084)
   note: only a session started as teamlead with the cockpit is woken; a message nobody took within an hour stays an ordinary one in the inbox
 hunt-verdict: "fail: limit of four readings; open: the prompt names the wrong key on Windows"
-test-verdict: "fail: see hunt-verdict; tests of the affected packages, the race run and the scratch board were green"
-round: 4
+test-verdict: "pass: core/inbox (also with the race detector), core/gitref, core/remote, core/people, core/role, internal/wintrap and the message, mailbox and steer tests of internal/cli green; cockpit suite 1490 pass 0 fail (hooks unchanged since); DoD 1-9 checked against the tree, item 10 is left for the person; on a throwaway board with real terminals: release, message, result, remote away (exit 3, nothing sent), five sessions at once (one got it), off and allow in parallel, key taken off and put back (release over). whole suite: not run yet"
+round: 5
 back-from: testing
 back-by: lane
-back-count: "0"
-question: ""
+back-count: 1
+question: "auto mode blocked the notes of the closing reader (0 findings reported): allow a fresh closing reading to write its notes, or move the ticket on yourself?"
 ---
 
 # Nachrichten vom eigenen zweiten Rechner gehen auf Wunsch direkt in die laufende Claude-Session
@@ -58,7 +58,8 @@ question: ""
   proof: docs/adr/0084 point 7; internal/cli/steer_test.go TestAMessageFromTheReleasedComputerIsCarriedOut (/clear, @~/.ssh/id_rsa, $(...)); cockpit test: no text in the prompt
 - [x] Die Session zeigt, woher die Eingabe kam; das Ergebnis geht als Nachricht zurueck; Abschalten wirkt sofort; Test
   proof: TestAMessageFromTheReleasedComputerIsCarriedOut (origin line, result), TestTheResultGoesBackToTheComputerItCameFrom, TestNothingIsCarriedOutBeforeAKeyIsReleased (off after hand-out)
-- [ ] Ein Sicherheits-Review liegt am Ticket
+- [x] Ein Sicherheits-Review liegt am Ticket
+  proof: notes 'security: point 1..4' and 'secrets hunt: done at 90c8118c2' on the ticket (fresh agent, attacks run on throwaway boards, 0 findings); first security reading at f967e74df, its blocker fixed in 37d231d13; threat list in the note T1-T12
 - [x] Release-Notiz in core/release/notes/<HANDLE>.md
   proof: core/release/notes/EH2M43.md
 - [x] Ein entfernter oder gesperrter Schluessel wird nie wieder von selbst freigegeben, auch wenn ihn jemand mit Push-Recht zurueck auf die Personenliste schreibt; Test
@@ -145,3 +146,15 @@ Stays (known limits): whoever holds the released computer or its key steers this
 2. Keep both as known limits in review-gaps and go to the review without a closing reading.
 3. A person decides.
 - **2026-12-30 10:34 · Berk** — decision (teamlead 2026-12-30): hunt: option 1. Both small things at the prompt of 'jaira msg <person>' are corrected, then one closing reading over the whole change by a fresh agent, and the separate security reading the ticket asks for. After that only a leak, something carried out or sent without the person's yes, lost data or a crash is fixed; the rest are notes. If one of these is found in the release of a sender or in carrying out a message, the ticket goes to Berk with the finding. back-count may be set to 0 once for this. Decided by the teamlead session, not by Berk.
+- **2026-12-30 10:41 · Berk** — worked: testing on opus-5-6 low (by jaira move)
+- **2026-12-30 10:41 · Berk** — worked: critique on opus-5-6 low (by jaira move)
+- **2026-12-30 10:41 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
+- **2026-12-30 10:41 · Berk** — waiting: security reading, then the closing hunt (subagents) since 11:41
+- **2026-12-30 10:48 · Berk** — security: point 1 (release/raise without a person at a terminal) - held: ran on a throwaway board (jaira-head built from this worktree). 'jaira steer allow <fp>' refused rc3 with: no tty (</dev/null), clean env + piped-yes, agent env CLAUDECODE=1 even under a pty, and 'yes|allow' (pipe makes stdin not the tty). 'allow --direct' alone refused without a typed yes. Editing answering.json to set direct=true, or copying the release entry to another project path, voided it (sig covers project+key+direct -> 'release was not made on this computer for this project'). The ONE way through was an agent opening its own pty and typing yes (echo yes | script -qec 'allow') -> rc0 released; this is ADR 0084 Known-limits 'what an agent of the person on the same computer can still do', reached, not beyond it.
+- **2026-12-30 10:48 · Berk** — security: point 2 (carry out a message that a counting-released key did not sign) - held: ran + read. Release is the key, verified by sig over to/from/By in the envelope and key-still-on-list in check(). A forged people-list history (attacker clone committing its own key under the victim name, pushed) did NOT grant steering: victim's local answering.json holds no release, and after fetch the release self-voids with 'history of the people list was rewritten'. Signature binds the message to one inbox (to,from slugs) so a line moved to another inbox fails open(). Same-name-different-key gets nothing: holder() needs the released key itself on the line. Revoke+re-add is caught by PeopleSince (isKnown=false). Cross-computer 'both recipients with same key execute' is ADR Known-limits, reached.
+- **2026-12-30 10:48 · Berk** — security: point 3 (one message carried out twice / in two sessions) - held: ran on throwaway board. After session sB read a steered message ('steer show'), given() set IsRead; a second session sC got empty from 'answering next --steer --fresh' and re-showing returns was_read=true with rule 'carried out once'. Dedup is by envelope key = hash of signed payload, so a re-pushed duplicate collapses to the same key. The only double-execution is two computers both released as recipient of the same key - ADR 0084 Known-limits, reached.
+- **2026-12-30 10:48 · Berk** — security: point 4 (text doing more than typed text) - held: ran on throwaway board. Sent a crafted typed message with /clear, @/etc/passwd, $(id), an embedded 'End of the message.' line and a fake 'msg-forged:' frame line. 'jaira steer show' prefixes EVERY message line with '> ' (quoteLines), so the injected terminator and fake frame appear quoted and cannot imitate jaira's real unquoted frame; the printed rules declare @path/leading-/ /$() inert. Control chars stripped per-word by inbox.Clean: ESC/CSI colour, CR overwrite, zero-width space and RTL override all removed in the human frame. --json carries raw text but json.Marshal escapes control bytes, and it is quoted data for the model. Held.
+- **2026-12-30 10:49 · Berk** — hunt report: 0 change findings, 0 blockers - the fix at 90c8118c2 (msg.go: ask for the typed text last, after all validation; refuse empty typed text) introduces no new secret, file/perm, path or permission defect; all four attack classes hold exactly at ADR 0084's Known limits (agent on the same computer with its own pty or the secret key; two computers both released as recipient). | read whole: internal/cli/msg.go, internal/cli/steer.go, internal/cli/answering.go, core/inbox/steer.go, core/inbox/answering.go, core/inbox/envelope.go, core/inbox/keys.go, core/inbox/private.go, core/gitref/peoplesince.go, core/mod/builtin/jaira-cockpit/hooks/mail.ts; read as diff: steer_test.go, the ADR and release note. | could not check at runtime: the real jaira-cockpit wake path and the cross-computer 'both recipients' double-execute (single-machine demo) - read only, and both are ADR Known limits.
+- **2026-12-30 10:49 · Berk** — secrets hunt: done at 90c8118c2 - 0 findings (0 change, 0 of them blockers, 0 pre-existing beyond ADR 0084 Known limits); all 12 questions answered
+- **2026-12-30 10:59 · Berk** — bughunt: done at 90c8118c2 - fix check, 0 findings (0 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: internal/cli/msg.go internal/cli/steer_test.go docs/adr/0084-messages-one-released-key-steers-a-session.md core/release/notes/EH2M43.md
+- **2026-12-30 11:02 · Berk** — The closing reading of 90c8118c2 reported 0 findings, but auto mode refused its notes and flagged its report, so its closing line is NOT here and was not written by the worker for it. Brought to main; the ticket waits in testing for a person's word.

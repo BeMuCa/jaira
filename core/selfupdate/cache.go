@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/BeMuCa/jaira/core/settings"
 )
 
 // Check is what gets cached: the answer to "what is the latest published
@@ -20,6 +22,8 @@ type Check struct {
 // An hour, so a release reaches a session that is already running within the
 // hour it is known, not the next day (T8A8KM; it was a day before). A refresh
 // is one detached HTTPS request, at most one an hour per machine.
+//
+// It is the default; the person can set another (settings.EveryReleaseCheck).
 const MaxAge = time.Hour
 
 // Path is where the cache file lives: JAIRA_HOME if set, else ~/.jaira,
@@ -97,12 +101,12 @@ func Write(c Check) error {
 
 // Stale reports whether c should be refreshed: an absent or unparseable
 // cache (ok == false) always is, and so is one whose CheckedAt is more than
-// MaxAge old, or more than MaxAge ahead of this clock.
+// the interval for it old, or more than that ahead of this clock.
 func Stale(c Check, ok bool) bool {
 	if !ok {
 		return true
 	}
-	return time.Since(c.CheckedAt).Abs() > MaxAge
+	return time.Since(c.CheckedAt).Abs() > settings.Load().Interval(settings.EveryReleaseCheck)
 }
 
 // Disabled reports whether the background release check has been switched

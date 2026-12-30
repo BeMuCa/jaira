@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/BeMuCa/jaira/core/gitref"
 	"github.com/BeMuCa/jaira/core/hook"
@@ -43,7 +44,7 @@ func attachRefs(s *ticket.Store, me []string) {
 		peopleCache = list
 		return coreidentity.MatcherOf(coreidentity.AliasesIn(list, git))
 	}
-	refs.PR = &refsync.PRPoll{Run: prRun, Look: prLook}
+	refs.PR = &refsync.PRPoll{Run: prRun, Look: prLook, Every: func() time.Duration { return settings.Load().Interval(settings.EveryPullRequests) }}
 	openedStore = s
 }
 

@@ -4,9 +4,6 @@
 
 import { parse } from './board.ts'
 
-// How often jaira is asked. It asks the remote itself, once for all sessions.
-export const MAIL_EVERY_MS = 20_000
-
 // The line a person, or another tab (<hc>), makes a session the teamlead with.
 const TEAMLEAD = /^\s*(?:<hc\b[^>]*>\s*)?\/jaira-teamlead\b/
 export const isTeamleadStart = (prompt: string): boolean => TEAMLEAD.test(prompt)

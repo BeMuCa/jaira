@@ -1582,6 +1582,29 @@ describe('waiting for you', () => {
     expect(mailRuns(w)).toHaveLength(2)
   })
 
+  // 7ZB172: the intervals are the person's, off their settings.json.
+  test('an interval changed in the settings counts within a minute, and what ran is on file', async ($, on) => {
+    const w = world(on, { store: { 'teamlead:abcdef123456': true } })
+    const settings = '/home/a/.jaira/settings.json'
+    await startSession($)
+    await w.clock.advance(60_000)
+    expect(mailRuns(w)).toHaveLength(3)
+    w.files.set(settings, JSON.stringify({ every: { 'cockpit-messages': '1m', 'cockpit-phone': 7 } }))
+    await w.clock.advance(60_000)
+    const before = mailRuns(w).length
+    await w.clock.advance(60_000)
+    await w.clock.advance(60_000)
+    expect(mailRuns(w)).toHaveLength(before + 2)
+    const kept = JSON.parse(w.files.get('/home/a/.jaira/cockpit-runs.json')!) as Record<string, string>
+    expect(Object.keys(kept).sort()).toEqual(['cockpit-messages', 'cockpit-minute', 'cockpit-phone'])
+    // Below the floor the floor counts: 15 seconds.
+    w.files.set(settings, JSON.stringify({ every: { 'cockpit-messages': '1s' } }))
+    await w.clock.advance(60_000)
+    const then = mailRuns(w).length
+    await w.clock.advance(60_000)
+    expect(mailRuns(w)).toHaveLength(then + 4)
+  })
+
   // W4KK5T: a worker that stands still wakes the teamlead, once per standstill.
   const still = (id: string, at: string) => ({ handle: id, title: id, status: 'critique', updated_at: at })
   const said = (w: World) => w.submitted.filter(x => x.includes('stands still'))

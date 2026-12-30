@@ -16,7 +16,8 @@ import {
 } from './filter.ts'
 import { awayWhere, returnWords } from './return-words.ts'
 import { AT_COMPUTER, BY_PERSON, isWriting, leaveOf, presenceOf, returnOf, SILENT_MS } from './presence.ts'
-import { handedOf, isTeamleadStart, MAIL_EVERY_MS, mailLine, orderLine, TEAMLEAD_SKILL } from './mail.ts'
+import { type Repeated, intervalsOf, RUNS_FILE, runsWith } from './intervals.ts'
+import { handedOf, isTeamleadStart, mailLine, orderLine, TEAMLEAD_SKILL } from './mail.ts'
 import { body, peerAddress, peerName, peerText, source } from './frame.ts'
 import { add, appended, emptyTotals, row, rowsOf, type Totals } from './metrics.ts'
 import { COLORS, cycled, HATS, NO_FILTER, overviewOf, pickOf, prsOf, stoneOf, workerKey, workersOf, type Overview } from './overview.ts'
@@ -206,19 +207,17 @@ let overviewDir: string | undefined
 let overviewOpen = false
 // Whether the forge is being asked for the open pull requests right now, and
 // when it last was: it is asked when the Overview opens and, while it stays
-// open, every PRS_EVERY_MS - beside the board, never before it.
+// open, every cockpit-pull-requests - beside the board, never before it.
 let readingPrs: Promise<void> | undefined
 let prsReadAt = 0
-const PRS_EVERY_MS = 5 * 60_000
 // Whether the Workers tab is reading the board right now: a read that takes
 // longer than READ_FRAMES is not started a second time beside it.
 let reading: Promise<WorkersRead> | undefined
 // What a read of the Workers tab went by; undefined where no board was read.
 type WorkersRead = { boards: Board[]; tabs: Tab[] | undefined; unlisted: string | undefined } | undefined
 // When reap.sh last ran from here: it asks the forge about every ticket that
-// has a tab, so it runs at most every REAP_EVERY_MS, not with each refresh.
+// has a tab, so it runs at most every cockpit-cleanup, not with each refresh.
 let reapedAt: number | undefined
-const REAP_EVERY_MS = 10 * 60_000
 // What refreshBoard last read, for wakeForStalled: each board's lanes and
 // tickets as jaira printed them, and the Herdr tabs.
 // isWhole: no board was left out for a read that failed. at, asked: when it
@@ -961,7 +960,7 @@ async function refreshBoard($: EngineInterface): Promise<void> {
 // What spawn.sh opened for a ticket whose pull request is merged — its tabs,
 // worktree and branch — goes without a teamlead session: a teamlead runs
 // reap.sh every round, a person's session runs it here, from its first minute
-// on and then every REAP_EVERY_MS — not at the start itself: a
+// on and then every cockpit-cleanup — not at the start itself: a
 // tab spawn.sh opens comes up before its role line is typed, and only that
 // line says the session carries a ticket. Only with Herdr: without it reap.sh
 // keeps everything.
@@ -970,8 +969,9 @@ async function reapMerged($: EngineInterface): Promise<void> {
   if (await carries($)) return
   if (!board || (await herdr($)) === undefined) return
   const now = await $.clock.now()
-  if (reapedAt !== undefined && now - reapedAt < REAP_EVERY_MS) return
+  if (reapedAt !== undefined && now - reapedAt < intervals['cockpit-cleanup']) return
   reapedAt = now
+  ran.set('cockpit-cleanup', now)
   const script = await spawnScript($)
   if (script === undefined) return
   const [sh = 'bash', spawn = ''] = script
@@ -1244,6 +1244,46 @@ async function isNudgeDue($: EngineInterface, threshold: number, limit: number):
   })
 }
 
+// How often each of these is done, as the person has it in their settings.json. Read
+// again every minute, so a change counts in a session that runs.
+let intervals = intervalsOf(undefined)
+// The timers that run, each with the interval it was started for.
+const repeats = new Map<Repeated, { ms: number; timer: { cancel: () => void } }>()
+// When each task ran last here, and which of that is not on file yet.
+const ran = new Map<string, number>()
+
+async function repeatAll($: EngineInterface, share: number): Promise<void> {
+  intervals = intervalsOf(await settingsJson($))
+  repeat($, 'cockpit-messages', () => void wakeForMail($).catch(() => undefined))
+  repeat($, 'cockpit-phone', () => {
+    if (asksOf(threads).length > 0 || done.some(a => a.sending !== undefined)) void boardAnswers($).catch(() => undefined)
+    if (hasPhones) void phoneDecisions($, share).catch(() => undefined)
+  })
+}
+
+// Starts the timer, or starts it anew where the interval is another one now.
+function repeat($: EngineInterface, id: Repeated, work: () => void): void {
+  const ms = intervals[id]
+  if (repeats.get(id)?.ms === ms) return
+  stopRepeat(id)
+  repeats.set(id, { ms, timer: $.clock.every(ms, work) })
+}
+
+function stopRepeat(id: Repeated): void {
+  repeats.get(id)?.timer.cancel()
+  repeats.delete(id)
+}
+
+// For the page that lists what jaira repeats: once a minute, only what ran.
+async function writeRuns($: EngineInterface): Promise<void> {
+  if (ran.size === 0) return
+  const path = `${await jairaHome($)}/${RUNS_FILE}`
+  const kept = await $.fs.read(path).catch(() => undefined)
+  const now = new Map(ran)
+  ran.clear()
+  await $.fs.write(path, runsWith(kept, now))
+}
+
 // Messages of colleagues, and those of the person's other computer, wake the teamlead's
 // session, and no other of the person's.
 // jaira gives each to one session; nobody asks the model whether there are any.
@@ -1257,6 +1297,7 @@ async function wakeForMail($: EngineInterface): Promise<void> {
     // Set before the wait, so that a wake that fails meanwhile still counts.
     const fresh = isMailHeard ? [] : ['--fresh']
     isMailHeard = true
+    ran.set('cockpit-messages', await $.clock.now())
     const r = await run($, ['jaira', 'answering', 'next', '--steer', '--json', '--session', session, ...fresh], board.dir, 45_000)
     const handed = r?.exitCode === 0 ? handedOf(r.stdout) : undefined
     if (handed === undefined) isMailHeard = false
@@ -1286,6 +1327,7 @@ async function isTeamleadNow($: EngineInterface): Promise<void> {
 // The minute's steps, one after the other: one that fails does not take the
 // next with it.
 async function eachMinute($: EngineInterface, threshold: number, nudgeLimit: number): Promise<void> {
+  if (!(await carries($))) ran.set('cockpit-minute', await $.clock.now())
   await refreshBoard($).catch(() => undefined)
   // Not waited for: the model may take minutes over many tickets.
   void prepareForPhone($).catch(() => undefined)
@@ -1295,6 +1337,7 @@ async function eachMinute($: EngineInterface, threshold: number, nudgeLimit: num
   await wakeForQuestions($).catch(() => undefined)
   await keepWarm($, threshold, nudgeLimit).catch(() => undefined)
   await reapMerged($).catch(() => undefined)
+  await writeRuns($).catch(() => undefined)
 }
 
 // The address of the session a ticket reports to; '' for none.
@@ -2424,6 +2467,7 @@ async function prsRead($: EngineInterface): Promise<void> {
   const dir = overviewDir
   if (dir === undefined) return
   prsReadAt = await $.clock.now()
+  ran.set('cockpit-pull-requests', prsReadAt)
   const r = await run($, ['jaira', 'pr', '--all', '--json'], dir, 60_000)
   const prs = prsOf(r?.stdout ?? '', r?.exitCode === 0 ? undefined : output(r))
   await update($, overviewPrsAtom, () => prs)
@@ -2431,7 +2475,7 @@ async function prsRead($: EngineInterface): Promise<void> {
 
 // Each minute: due only while the pane is open.
 async function refreshPrs($: EngineInterface): Promise<void> {
-  if (overviewOpen && (await $.clock.now()) - prsReadAt >= PRS_EVERY_MS) await readPrs($)
+  if (overviewOpen && (await $.clock.now()) - prsReadAt >= intervals['cockpit-pull-requests']) await readPrs($)
 }
 
 // A tab of the Overview pane; Reports starts on the list of tickets.
@@ -2857,9 +2901,8 @@ async function carryOut($: EngineInterface, w: Waiting, { items, seen, typed, ca
 // each decision out once, its signature and the ticket checked again on the
 // way, so of several open cockpits one gets it and none after a restart.
 // Known limit: it is asked only while a phone is registered, every
-// PHONE_EVERY_MS, and at once where a look for asks found one waiting; the
+// cockpit-phone, and at once where a look for asks found one waiting; the
 // first look after a registration comes with the minute.
-const PHONE_EVERY_MS = 10_000
 let hasPhones = false
 let phoning = false
 
@@ -2869,6 +2912,7 @@ async function phoneDecisions($: EngineInterface, share: number): Promise<void> 
   try {
     if (await carries($)) return
     for (;;) {
+      ran.set('cockpit-phone', await $.clock.now())
       const r = await run($, ['jaira', 'web', 'decisions', 'take', '--json'], board.dir, 60_000)
       const taken = r?.exitCode === 0 ? phoneDecisionOf(withoutWarnings(r.stdout)) : undefined
       hasPhones = taken?.hasPhones === true
@@ -2996,20 +3040,15 @@ async function phoneAnswer($: EngineInterface, ask: PhoneAsk, share: number): Pr
 
 // While an unlocked page is open it is read every few seconds what it asks
 // for. Whether one is open is a time in a file: no jaira is started for it.
-const ASKS_EVERY_MS = 2_000
 // The page writes that time at least every 5 seconds.
 const PAGE_OPEN_MS = 15_000
 let pageOpenFile: string | undefined
 let takingAsks = false
-let pageWatch: { cancel: () => void } | undefined
 
 // Looks for an open page only while a phone could have one.
 async function watchPage($: EngineInterface, share: number): Promise<void> {
-  if (hasPhones && pageOpenFile !== undefined) pageWatch ??= $.clock.every(ASKS_EVERY_MS, () => void phoneAsks($, share).catch(() => undefined))
-  else {
-    pageWatch?.cancel()
-    pageWatch = undefined
-  }
+  if (hasPhones && pageOpenFile !== undefined) repeat($, 'cockpit-phone-asks', () => void phoneAsks($, share).catch(() => undefined))
+  else stopRepeat('cockpit-phone-asks')
 }
 
 async function isPageOpen($: EngineInterface): Promise<boolean> {
@@ -3027,6 +3066,7 @@ async function phoneAsks($: EngineInterface, share: number): Promise<void> {
   try {
     if (!(await isPageOpen($)) || await carries($)) return
     const { dir } = board
+    ran.set('cockpit-phone-asks', await $.clock.now())
     for (;;) {
       const r = await run($, ['jaira', 'web', 'asks', 'take', '--json'], dir)
       const out = r?.exitCode === 0 ? withoutWarnings(r.stdout) : ''
@@ -4846,13 +4886,11 @@ export const register: Register = (on, options) => {
       void syncThreads($)
       void refreshCache($)
       void readPresence($).catch(() => undefined)
+      void repeatAll($, share)
       void update($, minuteAtom, n => n + 1)
     })
-    $.clock.every(MAIL_EVERY_MS, () => void wakeForMail($).catch(() => undefined))
-    $.clock.every(PHONE_EVERY_MS, () => {
-      if (asksOf(threads).length > 0 || done.some(a => a.sending !== undefined)) void boardAnswers($).catch(() => undefined)
-      if (hasPhones) void phoneDecisions($, share).catch(() => undefined)
-    })
+    for (const id of [...repeats.keys()]) stopRepeat(id)
+    await repeatAll($, share)
     return started
   })
 

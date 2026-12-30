@@ -27,7 +27,20 @@ import (
 // 'fetch-every' in their settings would have found the board carrying on at
 // its own pace, with nothing saying why. Two seconds is right for the local
 // rescan; a network round trip on that cadence is not.
-func refFetchEvery() time.Duration { return settings.Load().FetchInterval() }
+//
+// refTick looks more often than that whether the time has come, so that an interval made
+// shorter on the settings page counts at once and not after the old one is over.
+func refFetchEvery() time.Duration { return interval(settings.EveryFetch) }
+
+// fetchDue fetches when the interval since the last fetch of this board is over.
+func fetchDue(y *refsync.Syncer) tea.Cmd {
+	if !isFetchDue() {
+		return nil
+	}
+	return fetchRefs(y)
+}
+
+func isFetchDue() bool { return time.Since(ranAt(settings.EveryFetch)) >= refFetchEvery() }
 
 // refFetchedMsg carries the result of a background fetch back into the update
 // loop.
@@ -50,7 +63,7 @@ type refFetchedMsg struct {
 // the same settings and the same idea of "me" the CLI uses.
 func newSyncer(s *ticket.Store, me string) *refsync.Syncer {
 	y := refsync.New(s, settings.Load().RemoteFor(s.Root), me)
-	y.PR = &refsync.PRPoll{Run: pr.Exec, Look: exec.LookPath}
+	y.PR = &refsync.PRPoll{Run: pr.Exec, Look: exec.LookPath, Every: func() time.Duration { return interval(settings.EveryPullRequests) }}
 	y.IsMine = func(assignee string) bool {
 		return assignee != "" && identity.IsMe(s.Root, assignee)
 	}
@@ -158,6 +171,7 @@ func fetchRefs(y *refsync.Syncer) tea.Cmd {
 	if y == nil {
 		return nil
 	}
+	noteRun(settings.EveryFetch)
 	return func() tea.Msg {
 		// After a background fetch of another process rather than beside it.
 		// This one still runs, late if need be: it is what tells the board.
@@ -230,7 +244,7 @@ func (m *Model) announceMilestones(f refsync.MilestonesFetched, merged []string)
 
 // refTick re-arms the background fetch.
 func refTick() tea.Cmd {
-	return tea.Tick(refFetchEvery(), func(time.Time) tea.Msg { return refTickMsg{} })
+	return tea.Tick(maxTick, func(time.Time) tea.Msg { return refTickMsg{} })
 }
 
 type refTickMsg struct{}

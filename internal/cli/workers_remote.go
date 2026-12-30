@@ -30,7 +30,7 @@ import (
 
 // lookEvery is how often a listener and a watch ask the remote whether something was
 // written for this computer. It is one 'git ls-remote' for one pattern.
-const lookEvery = 20 * time.Second
+func lookEvery() time.Duration { return settings.Load().Interval(settings.EveryComputers) }
 
 // workerBranch is the branch a ticket's worker is on, as spawn.sh names it.
 func workerBranch(id string) string {
@@ -368,7 +368,7 @@ The same lines are in 'jaira inbox', also when no watch runs.`,
 			return nil
 		},
 	}
-	cmd.Flags().DurationVar(&every, "every", lookEvery, "how often to ask the remote")
+	cmd.Flags().DurationVar(&every, "every", 0, "how often to ask the remote (default: what the settings page says, 20s if nothing)")
 	return cmd
 }
 
@@ -382,6 +382,7 @@ func eachChange(ctx context.Context, node *remote.Node, every time.Duration, std
 	}
 	last, said, first := "", "", true
 	for {
+		bgrun.Note(refs.RepoState(), settings.EveryComputers)
 		tips, err := refs.Repo.ControlTips(peers[0].ID)
 		if err == nil && (first || tips != last) {
 			err = refs.Repo.Fetch()
@@ -403,7 +404,7 @@ func eachChange(ctx context.Context, node *remote.Node, every time.Duration, std
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
-		case <-time.After(max(every, time.Second)):
+		case <-time.After(max(cmp.Or(every, lookEvery()), time.Second)):
 		}
 	}
 }
@@ -475,6 +476,7 @@ workers are to run. --once looks a single time and ends.`,
 			for {
 				// Commands are taken from the clone's refs, which a fetch of any other
 				// command may have brought; the workers are looked at every time.
+				bgrun.Note(refs.RepoState(), settings.EveryComputers)
 				tips, err := refs.Repo.ControlTips(peers[0].ID)
 				if err == nil && (tips != last || once) {
 					if err = refs.Repo.Fetch(); err == nil {
@@ -497,7 +499,7 @@ workers are to run. --once looks a single time and ends.`,
 				select {
 				case <-ctx.Done():
 					return nil
-				case <-time.After(lookEvery):
+				case <-time.After(lookEvery()):
 				}
 			}
 		},

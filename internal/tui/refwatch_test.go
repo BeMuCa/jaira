@@ -11,6 +11,7 @@ import (
 
 	"github.com/BeMuCa/jaira/core/refsync"
 	"github.com/BeMuCa/jaira/core/road"
+	"github.com/BeMuCa/jaira/core/settings"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -246,10 +247,10 @@ func TestRefMoveShowsWithoutEvents(t *testing.T) {
 	if got := byID(t, m, sharedID).Status; got != "backlog" {
 		t.Fatalf("a tick before the time asked git: the board shows %q", got)
 	}
-	if refReadEvery+tickEvery > 30*time.Second {
-		t.Fatalf("a change can take %s to show", refReadEvery+tickEvery)
+	if refReadEvery()+interval(settings.EveryBoardFiles) > 30*time.Second {
+		t.Fatalf("a change can take %s to show", refReadEvery()+interval(settings.EveryBoardFiles))
 	}
-	m.refsAt = time.Now().Add(-refReadEvery)
+	m.refsAt = time.Now().Add(-refReadEvery())
 	m.Update(tickMsg(time.Now()))
 	if got := byID(t, m, sharedID).Status; got != "todo" {
 		t.Fatalf("the tick that is due did not ask git: the board shows %q", got)

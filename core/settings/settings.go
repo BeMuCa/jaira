@@ -39,7 +39,6 @@ import (
 	"github.com/BeMuCa/jaira/core/board"
 	"github.com/BeMuCa/jaira/core/gitref"
 	"github.com/BeMuCa/jaira/core/inbox"
-	"github.com/BeMuCa/jaira/core/refsync"
 	"github.com/BeMuCa/jaira/core/snapshot"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
@@ -89,6 +88,10 @@ type Settings struct {
 	// board had its own hard-wired minute — and somebody who changed this would
 	// have found the board carrying on at its own pace.
 	FetchEvery string `json:"fetch-every,omitempty"`
+
+	// Every is how often jaira repeats the other things it does by itself, as durations
+	// by the names in Recurrings. Read it through Interval, write it through SetInterval.
+	Every Intervals `json:"every,omitempty"`
 
 	// LandingGrace is how long a finished ticket may go without arriving in a
 	// landing branch before jaira mentions it, as a duration ("72h"). Empty
@@ -354,6 +357,24 @@ func (l *Language) UnmarshalJSON(b []byte) error {
 		v = ""
 	}
 	*l = Language(strings.TrimSpace(v))
+	return nil
+}
+
+// Intervals are durations by the name of what is repeated. A value that is no string is
+// left out rather than failing the whole file, as with Language.
+type Intervals map[string]string
+
+// UnmarshalJSON takes the entries that are strings.
+func (i *Intervals) UnmarshalJSON(b []byte) error {
+	var raw map[string]json.RawMessage
+	_ = json.Unmarshal(b, &raw)
+	*i = Intervals{}
+	for k, v := range raw {
+		var s string
+		if json.Unmarshal(v, &s) == nil {
+			(*i)[k] = s
+		}
+	}
 	return nil
 }
 
@@ -1087,13 +1108,13 @@ func every(value string, fallback time.Duration) time.Duration {
 
 // SnapshotInterval returns how old a snapshot may get.
 func (s Settings) SnapshotInterval() time.Duration {
-	return every(s.SnapshotEvery, snapshot.DefaultEvery)
+	return s.Interval(EverySnapshot)
 }
 
 // FetchInterval returns how often the refs are refreshed in the background,
 // for the CLI and the board alike.
 func (s Settings) FetchInterval() time.Duration {
-	return every(s.FetchEvery, refsync.DefaultFetchEvery)
+	return s.Interval(EveryFetch)
 }
 
 // DefaultLandingGrace is how long a finished ticket may take to arrive before

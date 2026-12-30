@@ -160,7 +160,7 @@ func TestOneBackgroundFetchPerRepository(t *testing.T) {
 		}
 		// The one 'jaira web' starts waits for its turn; out of patience it
 		// must not call it a success: the page shows when it last fetched.
-		if out, err := runCLI(t, dir, append(webFetchArgs, "--wait", "50ms")...); !errors.Is(err, errFetchRunning) {
+		if out, err := runCLI(t, dir, append(webFetchArgs(), "--wait", "50ms")...); !errors.Is(err, errFetchRunning) {
 			t.Errorf("the fetch of jaira web in %s: %v, want %v\n%s", filepath.Base(dir), err, errFetchRunning, out)
 		}
 		// And a due task neither starts nor counts as run.
@@ -172,7 +172,7 @@ func TestOneBackgroundFetchPerRepository(t *testing.T) {
 		}
 	}
 	time.AfterFunc(500*time.Millisecond, release)
-	if n := fetches(ada, webFetchArgs[1:]...); n != 1 {
+	if n := fetches(ada, webFetchArgs()[1:]...); n != 1 {
 		t.Errorf("the fetch of jaira web, let in while it waited, fetched %d times", n)
 	}
 	if bgrun.Held(filepath.Join(refs.RepoState(), "fetch.lock")) {

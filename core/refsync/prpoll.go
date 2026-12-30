@@ -19,13 +19,18 @@ import (
 type PRPoll struct {
 	Run  pr.Run
 	Look func(string) (string, error)
+	// Every is the least time between two asks, read at each; nil is PRInterval.
+	Every func() time.Duration
 }
 
-// PRInterval is the least time between two asks of the forge.
+// PRInterval is the least time between two asks of the forge where nobody says another.
 const PRInterval = 15 * time.Minute
 
 // prPollFile is the poll record in the repository's state directory.
 const prPollFile = "pr-poll.json"
+
+// PRAskedAt is when the forge was asked last from this repository, zero for never.
+func PRAskedAt(stateDir string) time.Time { return readPRPoll(filepath.Join(stateDir, prPollFile)).At }
 
 // prPoll is what the last ask left: when it was made, and the pull requests of
 // this board that were open then, by number. Open is nil until a poll has read
@@ -74,8 +79,11 @@ func (y *Syncer) prEntries(ids []string, owned map[string]bool, titles map[strin
 	}
 	path := filepath.Join(y.RepoState(), prPollFile)
 	st := readPRPoll(path)
-	now := time.Now()
-	if d := now.Sub(st.At); d >= 0 && d < PRInterval {
+	now, every := time.Now(), PRInterval
+	if y.PR.Every != nil {
+		every = y.PR.Every()
+	}
+	if d := now.Sub(st.At); d >= 0 && d < every {
 		return nil, none
 	}
 	idOf := map[string]string{}

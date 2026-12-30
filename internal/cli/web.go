@@ -20,6 +20,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/BeMuCa/jaira/core/bgrun"
 	"github.com/BeMuCa/jaira/core/boardwatch"
 	"github.com/BeMuCa/jaira/core/gitref"
 	coreidentity "github.com/BeMuCa/jaira/core/identity"
@@ -33,11 +34,13 @@ import (
 // webFetchEvery is how often 'jaira web' fetches. A minute rather than the
 // CLI's ten: the page is open for as long as somebody is sorting, and a
 // teammate's drop should show up while they still look at it.
-const webFetchEvery = time.Minute
+func webFetchEvery() time.Duration { return settings.Load().Interval(settings.EveryWebFetch) }
 
 // webFetchArgs is the fetch 'jaira web' starts. It waits for its turn for as
 // long as one interval: after that the next one would be due.
-var webFetchArgs = []string{"fetch", "--background", "--wait", webFetchEvery.String()}
+func webFetchArgs() []string {
+	return []string{"fetch", "--background", "--wait", webFetchEvery().String()}
+}
 
 func newWebCmd() *cobra.Command {
 	var port int
@@ -332,7 +335,7 @@ func newWebHub(start, allowHost string, logger *log.Logger) *web.Hub {
 			}
 			return h, err
 		},
-		FetchEvery: webFetchEvery,
+		FetchEvery: webFetchEvery(),
 		AllowHost:  allowHost,
 		Log:        logger,
 	}
@@ -417,11 +420,14 @@ func boardReadable(s *ticket.Store) error {
 // somebody else's. The child waits and not this process: the one that waits is
 // the one that takes the lock, and nobody gets in between.
 func fetchInChild(root string) error {
+	if s, err := ticket.At(root); err == nil {
+		bgrun.Note(s.RepoStateDir(), settings.EveryWebFetch)
+	}
 	exe, err := os.Executable()
 	if err != nil {
 		return err
 	}
-	c := exec.Command(exe, append([]string{"-C", root}, webFetchArgs...)...)
+	c := exec.Command(exe, append([]string{"-C", root}, webFetchArgs()...)...)
 	// The child would otherwise schedule a background fetch of its own.
 	c.Env = append(os.Environ(), refsync.FetchDisableEnv+"=1")
 	var stderr bytes.Buffer

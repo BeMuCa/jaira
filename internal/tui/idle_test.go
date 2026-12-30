@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/BeMuCa/jaira/core/settings"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -131,7 +132,7 @@ func TestWatcherReportsChangedPath(t *testing.T) {
 }
 
 // An edit that keeps size and timestamp is not seen by an ordinary tick; the
-// full re-parse, due every fullReparseEvery, finds it.
+// full re-parse, due every settings.EveryBoardReparse, finds it.
 func TestFullReparseFindsInvisibleChange(t *testing.T) {
 	m := agedBoard(t)
 	defer m.Close()
@@ -142,12 +143,12 @@ func TestFullReparseFindsInvisibleChange(t *testing.T) {
 	if got := byID(t, m, tk.ID).Title; got != tk.Title {
 		t.Fatalf("the change should be invisible before the full re-parse is due: %q", got)
 	}
-	m.fullAt = time.Now().Add(-fullReparseEvery + time.Minute)
+	m.fullAt = time.Now().Add(-interval(settings.EveryBoardReparse) + time.Minute)
 	m.Update(tickMsg(time.Now()))
 	if got := byID(t, m, tk.ID).Title; got != tk.Title {
 		t.Fatalf("seen before the full re-parse was due: %q", got)
 	}
-	m.fullAt = time.Now().Add(-fullReparseEvery - time.Second)
+	m.fullAt = time.Now().Add(-interval(settings.EveryBoardReparse) - time.Second)
 	m.Update(tickMsg(time.Now()))
 	if got := byID(t, m, tk.ID).Title; got != strings.ToUpper(tk.Title) {
 		t.Fatalf("the full re-parse did not find the change: %q", got)

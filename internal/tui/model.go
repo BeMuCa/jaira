@@ -1198,8 +1198,10 @@ func (m *Model) startWatching() {
 // refReadEvery is how long the board goes without asking git for the refs when
 // no event says one moved: the net under the watcher, which sees nothing on some
 // file systems (a Windows drive mounted into WSL2, a network drive). The tick
-// before the 30th second asks, so a change shows after 30 seconds at the latest.
-const refReadEvery = 30*time.Second - tickEvery
+// before the interval is over asks, so a change shows by then at the latest.
+func refReadEvery() time.Duration {
+	return interval(settings.EveryBoardRefs) - tickEvery()
+}
 
 // Close releases the watcher.
 func (m *Model) Close() {
@@ -1307,26 +1309,13 @@ func (m *Model) flashLine() string {
 
 type tickMsg time.Time
 
-// tickEvery is how often the board looks at its files again.
-const tickEvery = 2 * time.Second
-
-// fullReparseEvery is how often the tick throws the ticket cache away and
-// decodes everything. The 2-second tick already sees a changed size or
-// modification time and a moved ref, and the watcher names the files it saw
-// change. What neither sees is an edit that keeps a file's size and its
-// timestamp, outside the cache's 2-second racy window (cp -p, tar, rsync -t, a
-// clock that differs on a network drive). That is rare, so this catches it late
-// and cheaply: one decode per ticket, once per interval. It also drops cache
-// entries for paths that no longer exist.
-const fullReparseEvery = 15 * time.Minute
-
 // tick drives a periodic rescan. A file watcher is more responsive, but a timer
 // is the backstop that keeps the board correct on filesystems where change
 // notifications are unreliable — notably Windows drives mounted into WSL2,
 // where a git pull would otherwise stay invisible. Each tick stats every ticket
 // file and decodes only what changed. It asks git only every refReadEvery.
 func tick() tea.Cmd {
-	return tea.Tick(tickEvery, func(t time.Time) tea.Msg { return tickMsg(t) })
+	return tea.Tick(tickEvery(), func(t time.Time) tea.Msg { return tickMsg(t) })
 }
 
 // Update satisfies tea.Model.
@@ -1377,7 +1366,15 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	case tickMsg:
-		if time.Since(m.fullAt) >= fullReparseEvery {
+		// The rescan below sees a changed size or modification time and a moved ref,
+		// and the watcher names the files it saw change. What neither sees is an edit
+		// that keeps a file's size and its timestamp, outside the cache's 2-second
+		// racy window (cp -p, tar, rsync -t, a clock that differs on a network drive).
+		// That is rare, so this catches it late and cheaply: one decode per ticket,
+		// once per interval. It also drops cache entries for paths that no longer
+		// exist.
+		if time.Since(m.fullAt) >= interval(settings.EveryBoardReparse) {
+			noteRun(settings.EveryBoardReparse)
 			m.store.ForgetAll()
 			m.fullAt = time.Now()
 		}
@@ -1389,9 +1386,12 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.versionAt = time.Now()
 		}
 		// Preserve the cursor and any open pane across a background refresh.
-		if time.Since(m.refsAt) >= refReadEvery {
+		if time.Since(m.refsAt) >= refReadEvery() {
+			noteRun(settings.EveryBoardRefs)
+			noteRun(settings.EveryBoardFiles)
 			_ = m.reload()
-		} else {
+		} else if areFilesDue() {
+			noteRun(settings.EveryBoardFiles)
 			_ = m.rescan()
 		}
 		return m, tea.Batch(tick(), m.animKick())
@@ -1408,7 +1408,7 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	case refTickMsg:
-		return m, tea.Batch(fetchRefs(m.refSync), refTick())
+		return m, tea.Batch(fetchDue(m.refSync), refTick())
 
 	case wentOnMsg:
 		if msg.problem != "" {

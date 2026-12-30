@@ -107,6 +107,16 @@ func (t Task) Write(m Mark) error {
 	return os.Rename(tmp, t.Stamp)
 }
 
+// Note records that the recurring task called id ran now, for the settings page. It is
+// for what runs in a long-lived process and keeps no stamp of its own; a record that
+// cannot be written changes nothing.
+func Note(stateDir, id string) { _ = noted(stateDir, id).Write(Mark{RanAt: time.Now().UTC()}) }
+
+// Noted is when Note was called last for id, zero for never.
+func Noted(stateDir, id string) time.Time { return noted(stateDir, id).Read().RanAt }
+
+func noted(stateDir, id string) Task { return Task{Stamp: filepath.Join(stateDir, "runs", id+".json")} }
+
 // Due reports whether the task should run now.
 func (t Task) Due() bool {
 	if t.Disabled() || t.Every <= 0 || t.Stamp == "" {

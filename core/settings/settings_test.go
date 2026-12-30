@@ -135,18 +135,18 @@ func TestIntervalDefaults(t *testing.T) {
 	}
 }
 
-// The intervals are durations, so the same field says "three seconds" for a
+// The intervals are durations, so the same field says "ninety seconds" for a
 // screen recording and "three days" for a backup without a second field per
 // unit.
 func TestIntervalsAreDurations(t *testing.T) {
 	t.Setenv("JAIRA_HOME", t.TempDir())
 	if err := settings.Save(settings.Settings{
-		FetchEvery: "3s", SnapshotEvery: "90m", LandingGrace: "48h",
+		FetchEvery: "90s", SnapshotEvery: "90m", LandingGrace: "48h",
 	}); err != nil {
 		t.Fatal(err)
 	}
 	s := settings.Load()
-	if s.FetchInterval() != 3*time.Second {
+	if s.FetchInterval() != 90*time.Second {
 		t.Errorf("fetch interval is %v", s.FetchInterval())
 	}
 	if s.SnapshotInterval() != 90*time.Minute {

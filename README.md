@@ -841,9 +841,16 @@ there is nothing left to lose.
 }
 ```
 
-The three intervals are durations, so the same field says `3s` for a screen
-recording and `72h` for a backup. An unreadable one falls back to the default
-rather than refusing to open the board.
+The three intervals are durations: `90s`, `10m`, `72h`. An unreadable one falls
+back to the default rather than refusing to open the board.
+
+Everything jaira repeats by itself, in commands, on the board, on the page and in
+the cockpit, stands on one page: `S` on the board, then **What jaira repeats by
+itself**. For each task it says what it does, how often, when it ran last on this
+computer and what else starts it, and most intervals can be changed there. The
+other ones go into `"every"`, as in `"every": {"cockpit-messages": "1m"}`. Each has
+a floor, which protects your computer or the server; a shorter time in the file
+counts as the floor.
 
 A list rather than one "main branch", because there is no answer to what the
 important branch is called. With nothing configured, the remote's own HEAD is

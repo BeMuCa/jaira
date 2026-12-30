@@ -50,6 +50,10 @@ const (
 	// opened in place, like settingsActionLogbookDays.
 	settingsActionSeenDays = "notifications-seen-days"
 	settingsActionNoteDays = "notifications-days"
+	// settingsActionRecurring opens the page of what jaira repeats, inside this
+	// screen; settingsActionInterval is the value typed there.
+	settingsActionRecurring = "recurring"
+	settingsActionInterval  = "interval"
 )
 
 // isDays says that the action opens a number of days for typing.
@@ -157,6 +161,11 @@ var settingsEntries = []settingsEntry{
 		desc:   "days until a notification goes away by itself after it arrived, looked at or not; 0 keeps it. The same ones stay (notifications-days in settings.json on this machine)",
 		action: settingsActionNoteDays,
 	},
+	{
+		name:   "What jaira repeats by itself",
+		desc:   "every task jaira runs again and again, in commands, the board, the page and the cockpit: what it does, how often, when it ran last and what else starts it. enter opens the list, where the intervals can be changed (for you only, settings.json on this machine)",
+		action: settingsActionRecurring,
+	},
 }
 
 // settingsScreen is the menu behind S: one door into both the lane screen and
@@ -211,6 +220,10 @@ type settingsScreen struct {
 	board         string
 	newTickets    *newTicketsScreen
 	newTicketsErr string
+	// recurring is the page of what jaira repeats while it is open, recurringErr why
+	// it did not open.
+	recurring    *recurringScreen
+	recurringErr string
 	// models is settings.json as it stands, machineModels what it names and
 	// boardModels what the project's .jaira/models names, for the four model
 	// rows; modelsBad is what is wrong with either. modelErr is what went
@@ -403,6 +416,9 @@ func (s *settingsScreen) openKey(k string) string {
 	case "enter":
 		if isDays(s.open) {
 			return s.saveDays()
+		}
+		if s.open == settingsActionInterval {
+			return s.saveInterval()
 		}
 		return s.saveText()
 	}
@@ -686,6 +702,9 @@ func (s *settingsScreen) key(k string) string {
 		}
 		return settingsActionNone
 	}
+	if s.recurring != nil {
+		return s.recurringKey(k)
+	}
 	switch k {
 	case "esc", "q":
 		return settingsActionBack
@@ -727,6 +746,15 @@ func (s *settingsScreen) key(k string) string {
 			}
 			return settingsActionNone
 		}
+		if a == settingsActionRecurring {
+			s.recurringErr = ""
+			if r, err := openRecurring(s.root); err != nil {
+				s.recurringErr = err.Error()
+			} else {
+				s.recurring = r
+			}
+			return settingsActionNone
+		}
 		if a == settingsActionModel {
 			return s.stepModel(settingsEntries[s.idx].key, false)
 		}
@@ -750,6 +778,9 @@ func (s *settingsScreen) render(width, height int) string {
 	w := max(20, width)
 	if s.newTickets != nil {
 		return s.newTickets.render(w, height)
+	}
+	if s.recurring != nil {
+		return s.renderRecurring(w, height)
 	}
 	hints := []string{"enter open", "esc back"}
 	if settingsEntries[s.idx].action == settingsActionModel {
@@ -837,6 +868,9 @@ func (s *settingsScreen) render(width, height int) string {
 		}
 		if e.action == settingsActionNewTickets && s.newTicketsErr != "" {
 			sb.WriteString(styErr.Render("      "+s.newTicketsErr) + "\n")
+		}
+		if e.action == settingsActionRecurring && s.recurringErr != "" {
+			sb.WriteString(styErr.Render("      "+s.recurringErr) + "\n")
 		}
 		if e.key == settings.ModelOrchestrator {
 			for _, bad := range s.modelsBad {
