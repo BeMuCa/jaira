@@ -28,7 +28,7 @@ commits:
   - afaf86764fcc8797427507ee9cd5ea8119bd0ea5
   - 661811ddf6ceb846b0b99a9ae842dc551fe98b14
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T07:46:45Z
+updated-at: 2026-12-30T07:46:48Z
 updated-by: Berk
 claimed-by: 2E5HTK-worker
 claimed-at: 2026-12-30T07:32:34Z
@@ -185,3 +185,4 @@ question: ""
 - **2026-12-30 07:42 · Berk** — decision (teamlead 2026-12-30): hunt: option 1, no guessing. The key moves only from lines the user id or today's git name finds. Where it also stands beside other computers on another line, nothing is changed and jaira says so with the way out. 'off' comes along when the left line had this computer's own id or no id. The changed-git-name case is told, not repaired; criterion 7 is reworded to that. back-count may be set to 0 once more, one reading. If that reading finds a new fault in moving keys, that part goes back to 7ec5d2d7a, keeping only 'report after the write', and the rest becomes notes: no further round. Decided by the teamlead session, not by Berk.
 - **2026-12-30 07:45 · Berk** — back-count set to 0 once more, citing 'decision (teamlead 2026-12-30): hunt: option 1, no guessing'.
 - **2026-12-30 07:46 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
+- **2026-12-30 07:46 · Berk** — critique and optimize of 661811ddf: people.go and the test table read against 7ec5d2d7a, name.go and whoami.go against the commit before; no finding, nothing to remove. people.go differs from 7ec5d2d7a only in Elsewhere, which moves nothing, and in the condition for 'off'.
