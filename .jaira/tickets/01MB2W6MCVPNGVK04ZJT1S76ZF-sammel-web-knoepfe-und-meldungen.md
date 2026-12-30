@@ -30,7 +30,7 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-12-30T07:04:01Z
-updated-at: 2026-12-30T10:26:16Z
+updated-at: 2026-12-30T11:44:38Z
 updated-by: Sascha
 worker-on: "73ae-5413-18d7-ffe3-8431 2026-12-30T10:24:40Z"
 claimed-by: NVV6MG-3869593
@@ -61,3 +61,8 @@ executed-by: sonnet-5-6 medium
 - **2026-12-30 10:24 · Sascha** — Teamlead 2026-12-30: subagents on sonnet/haiku; blockers only, edges as notes; touched tests through 'heavy'; push to origin, no PR. Branch starts from feat/f99985 (accepted, not merged yet).
 - **2026-12-30 10:26 · Sascha** — parent session: uds:/run/user/1001/cc-socks/2189739.sock
 - **2026-12-30 10:26 · Sascha** — decisions (worker 2026-12-30): (1) web imports the cockpit's hooks/words.ts, so one list of words; web-only buttons (Unlock, Lock, I have looked) get their DE/RU in the web. (2) Translated: main buttons and the Acceptance cards, as F99985 did; other prose and phone-words headings stay English. (3) Language = settings.json 'language'; the web switcher is per browser (localStorage) and writes no setting. (4) WNB8X9: hidden fetch flag for the web's child that fails when the remote was not reached; last_fetch only moves on success.
+- **2026-12-30 10:55 · Sascha** — waiting: browser run for the phone screenshots in jaira queue (bjnsa6vdt) since 10:56
+- **2026-12-30 10:55 · Sascha** — waiting: browser run for the phone screenshots in jaira queue (blisf8p79) since 11:00
+- **2026-12-30 11:10 · Sascha** — waiting: web build and browser screenshots in jaira queue since 11:15
+- **2026-12-30 11:37 · Sascha** — waiting: cockpit mod tests (claude plugin test) in jaira queue since 11:35; screenshots kept in ~/.jaira/shots/1S76ZF/
+- **2026-12-30 11:44 · Sascha** — waiting: second run of claude plugin test (one unnamed failure in the first, 600s) since 11:50

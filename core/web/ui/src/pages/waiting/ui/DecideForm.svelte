@@ -52,7 +52,7 @@
         <p class="mb-2" id="note-{card.key}-{i}">{NOTE_MARK[note.cls]} {tr(note.text)}</p>
         <div class="grid grid-cols-2 gap-1.5 sm:flex" role="group" aria-labelledby="note-{card.key}-{i}">
           {#each choiceWords(w) as [choice, label] (choice)}
-            <Button variant="outline" class="min-w-0 flex-1 px-1" aria-pressed={choices[i] === choice} onclick={() => (marks.choices[i] = choice)}>{#if choices[i] === choice}<CheckIcon aria-hidden="true" />{/if}{label}</Button>
+            <Button variant="outline" class="min-w-0 flex-1 gap-1 px-0.5" aria-pressed={choices[i] === choice} onclick={() => (marks.choices[i] = choice)}>{#if choices[i] === choice}<CheckIcon aria-hidden="true" />{/if}{label}</Button>
           {/each}
           <Button variant="ghost" class="min-w-0 flex-1 px-1" aria-describedby="note-{card.key}-{i}" disabled={why?.state === 'asking'} onclick={() => onexplain(note.text)}>{why?.state === 'asking' ? stepText(why, labels.explaining, w) : labels.explain}</Button>
         </div>

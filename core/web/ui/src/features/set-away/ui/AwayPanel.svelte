@@ -104,7 +104,7 @@
   <Card.Root size="sm" class="my-3 px-(--card-spacing)">
     <details>
       <summary class="touch:min-h-11 cursor-pointer content-center"><b>Where you are</b> <span class="text-muted-foreground">{summaryOf(projects)}</span></summary>
-      <p class="text-muted-foreground mt-2 text-sm">Away: no reports, the teamlead goes on working and collects its questions. On the phone: short answers. Being away is no consent: only where "Teamlead accepts for me" is on does it accept and merge your tickets meanwhile.</p>
+      <p class="text-muted-foreground mt-2 text-sm">Away: no reports, the teamlead goes on working and collects its questions. On the phone: short answers. Being away is no consent: only where you turned on "{words().mandateOn}" does it accept and merge your tickets meanwhile.</p>
       <label class="mt-3 flex items-center gap-2 text-sm">Ends by itself at <Input type="time" class="w-32" bind:value={until} /></label>
       <ul class="mt-3 grid gap-3">
         {#if projects.length > 1}

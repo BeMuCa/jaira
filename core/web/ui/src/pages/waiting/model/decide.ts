@@ -1,4 +1,4 @@
-// What Execute on the phone will do and say: the cockpit's own rules and its
+// What the button on a card will do and say: the cockpit's own rules and its
 // own words, so a press here and one in the Acceptance pane mean the same.
 import { executionOf, type GapItem } from '../../../../../../mod/builtin/jaira-cockpit/hooks/board.ts';
 import { executeRefusal, type Refusal } from '../../../../../../mod/builtin/jaira-cockpit/hooks/texts.ts';
