@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:03:57Z
-updated-at: 2026-12-30T08:13:04Z
+updated-at: 2026-12-30T08:16:11Z
 updated-by: Berk
 claimed-by: C1QSWR-worker
 claimed-at: 2026-12-30T07:57:31Z
@@ -88,3 +88,4 @@ back-count: 1
 - **2026-12-30 08:12 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-30 08:12 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-30 08:13 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-30 08:16 · Berk** — bughunt: change: blocker: core/inbox/expiry.go:75 (gone now covers Expired) and :86-92 (Keep deletes it) - class: the inbox file is shared by every worktree of the clone, but "gone for good" is judged from the one worktree that looks (ReadGone, core/inbox/derive.go:194), so one worktree forgets the expiry and the times of an entry another worktree still derives; example: pr_ready expired, the ticket is filed with jaira logbook in worktree A, worktree B still has it in done: a look in A deletes expired+since, the next look in B lists the expired notification again as new, with 30 fresh days, and this repeats with every look in A, so in B it never goes away; before this correction Expired was not dropped. The same path takes a ticket that is open again in one worktree and still done in the older copy of another (read, not run); ran: two worktrees of a scratch repo, jaira inbox in B (expired, "Nothing waiting"), jaira logbook + jaira inbox in A, jaira inbox in B -> "7YSH2D pull request ready: Probe"
