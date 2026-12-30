@@ -19,10 +19,11 @@ related: []
 follows: 01MAVJY9KFK1KY9S9TA3ZX93X2
 commits: []
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T05:30:15Z
+updated-at: 2026-12-30T05:30:29Z
 updated-by: Berk
 claimed-by: 2E5HTK-worker
 claimed-at: 2026-12-30T05:26:41Z
+executed-by: opus-5-6 medium
 ---
 
 # Auf der Personenliste kann niemand den Schluessel einer anderen Person mitnehmen oder entfernen
