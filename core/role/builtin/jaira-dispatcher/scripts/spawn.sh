@@ -1196,7 +1196,24 @@ if [ -n "$chat_dir" ]; then
   prompt="Lies die Datei \"$chat_file\" ganz und tu, was darin steht."
 fi
 pane_is_ours || exit 1
-"$herdr" pane send-text "$pane" "$prompt" >/dev/null
+# A send that was cut off (137, herdr-hc.sh's deadline) may have arrived all
+# the same: then claude is at work and this start succeeded. A failed send must
+# not end the script without naming the tab, or somebody starts a second agent.
+sent=0
+"$herdr" pane send-text "$pane" "$prompt" >/dev/null || sent=$?
+if [ "$sent" != 0 ]; then
+  if [ "$sent" = 137 ]; then
+    for _ in 1 2 3; do
+      pj="$("$herdr" pane get "$pane" 2>/dev/null)" \
+        && [ "$(jaira json get result.pane.agent_status --default - <<<"$pj")" = working ] \
+        && { echo "$pane"; exit 0; }
+      sleep "${JAIRA_SPAWN_PAUSE:-2}"
+    done
+  fi
+  echo "the request may not have reached claude in $pane (tab ${tab:-unknown}, $ticket/$lane):" \
+    "that tab is open and claude in it is not seen at work - look at it before you start another" >&2
+  exit 1
+fi
 sleep "${JAIRA_SPAWN_PAUSE:-1}"
 "$herdr" pane send-keys "$pane" enter >/dev/null
 

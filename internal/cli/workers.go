@@ -55,7 +55,7 @@ projects, and those of your other computers. Needs bash.`,
 		RunE: func(cmd *cobra.Command, _ []string) error { return listWorkers(cmd, false) },
 	}
 	cmd.AddCommand(newWorkerStartCmd(), newWorkerLsCmd(), newWorkerLogsCmd(), newWorkerStopCmd(), newWorkerContinueCmd(), newWorkerClaimCmd(),
-		newWorkerOverviewCmd(), newWorkerAnswerCmd(), newWorkerWatchCmd(), newWorkerListenCmd(), newWorkerAllowCmd())
+		newWorkerOverviewCmd(), newWorkerAnswerCmd(), newWorkerWatchCmd(), newWorkerStandsCmd(), newWorkerListenCmd(), newWorkerAllowCmd())
 	return cmd
 }
 
@@ -725,10 +725,12 @@ type workerRow struct {
 	Worktree string `json:"worktree"`
 	Error    string `json:"error,omitempty"`
 	since    time.Time
+	updated  time.Time
 	over     bool // the ticket is with a person, or finished
 	person   bool // it is with a person
 	agentic  bool // it is in a lane an agent works
 	waiting  bool // its newest note says what the worker waits for
+	halted   bool // its newest note says the worker was stopped on purpose
 	replaced bool // the same was started for the ticket again since
 }
 
@@ -820,9 +822,10 @@ func workerRows(ctx context.Context, s *ticket.Store, recs []worker.Record, all 
 			}
 			if t != nil {
 				row.Title, row.Lane, row.Question = t.Title, t.Status, t.Question
+				row.updated = t.UpdatedAt
 				finished = false
-				if notes := ticket.Notes(t.Doc().Body()); len(notes) > 0 {
-					row.waiting = strings.HasPrefix(strings.TrimSpace(notes[len(notes)-1].Text), "waiting:")
+				{
+					row.waiting, row.halted = noteSays(t, "waiting:"), noteSays(t, "halt:")
 				}
 				lanes, known := boards[t.Board]
 				if !known {

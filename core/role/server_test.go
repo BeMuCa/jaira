@@ -1051,7 +1051,7 @@ func TestServerWatchSaysWhatNeedsSomebody(t *testing.T) {
 		"idle for long": {func(t *testing.T, r *serverRig) {
 			r.write(t, "terminals/t1/status", "idle\n")
 			r.write(t, "since", fmt.Sprint(time.Now().Add(-31*time.Minute).UnixMilli()))
-		}, "its worker in build/t1 has been idle for 30 minutes", ""},
+		}, "its worker in build/t1 stands still", ""},
 		"idle, then a question": {func(t *testing.T, r *serverRig) {
 			r.write(t, "terminals/t1/status", "idle\n")
 			r.write(t, "since", fmt.Sprint(time.Now().Add(-29*time.Minute).UnixMilli()))

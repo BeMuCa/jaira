@@ -313,6 +313,26 @@ func answerTo(q Question, answer string) Answer {
 // record itself, for where no cockpit runs any more, and leaves word for one that
 // does: that has the question on a list of its own.
 func Close(home string, qs []Question) (closed int, bad []error) {
+	return closeWith(home, qs, "")
+}
+
+// Record closes q with the words the person said somewhere else, as whoever
+// wrote them down. It goes to no session: a cockpit only takes it off its list,
+// so that nothing reaches a session as the person's own answer.
+func Record(home string, q Question, words string) error {
+	words = strings.TrimSpace(words)
+	if words == "" {
+		return errors.New("the answer is empty")
+	}
+	closed, bad := closeWith(home, []Question{q}, words)
+	if closed == 0 && len(bad) == 0 {
+		return errors.New("that question was not closed")
+	}
+	return errors.Join(bad...)
+}
+
+// closeWith is Close; with words the record keeps them as the answer.
+func closeWith(home string, qs []Question, words string) (closed int, bad []error) {
 	err := changeAnswers(home, func(all []Answer) ([]Answer, error) {
 		for _, q := range qs {
 			if i := slices.IndexFunc(all, func(a Answer) bool { return a.File == q.File }); i >= 0 {
@@ -330,17 +350,22 @@ func Close(home string, qs []Question) (closed int, bad []error) {
 				bad = append(bad, fmt.Errorf("%s: it could not be read again: %w", q.Head(), err))
 				continue
 			case !rec.isOpen():
+				// Its own words are settled already: those here are not kept.
+				if words != "" {
+					bad = append(bad, fmt.Errorf("%s: it is not open any more", q.Head()))
+					continue
+				}
 				closed++
 				continue
 			case rec.Question != q.Text:
 				bad = append(bad, fmt.Errorf("%s: it reads differently now; look at it again", q.Head()))
 				continue
 			}
-			if err := dismiss(path); err != nil {
+			if err := dismiss(path, words); err != nil {
 				bad = append(bad, fmt.Errorf("%s: %w", q.Head(), err))
 				continue
 			}
-			a := answerTo(q, "")
+			a := answerTo(q, words)
 			a.Closed = true
 			all = append(all, a)
 			closed++
@@ -353,9 +378,10 @@ func Close(home string, qs []Question) (closed int, bad []error) {
 	return closed, bad
 }
 
-// dismiss writes into the record what the cockpit writes for its x. What else is in
-// there stays, whichever version wrote it.
-func dismiss(path string) error {
+// dismiss writes into the record what the cockpit writes for its x, or with words
+// what it writes for an answer. What else is in there stays, whichever version
+// wrote it.
+func dismiss(path, words string) error {
 	b, err := ticket.ReadAtomic(path)
 	if err != nil {
 		return err
@@ -369,6 +395,13 @@ func dismiss(path string) error {
 		return err
 	}
 	rec["answered"], rec["settled"] = now, json.RawMessage(`"`+dismissed+`"`)
+	if words != "" {
+		answer, err := json.Marshal(words)
+		if err != nil {
+			return err
+		}
+		rec["answer"], rec["settled"] = answer, json.RawMessage(`"answered"`)
+	}
 	var out bytes.Buffer
 	enc := json.NewEncoder(&out)
 	enc.SetEscapeHTML(false)

@@ -44,8 +44,10 @@ start   What 'spawn.sh --on <machine>' runs. Refused, with nothing made: a
         <machine>/<terminal>; what a person has to do there goes to stderr.
 watch   Waits, and ends with one line per ticket that needs somebody: a
         question on the ticket, a lane a person owns reached, a dialog in the
-        worker's tab, the tab or the claude in it gone, the worker idle for 30
-        minutes. Run it in the background: it costs nothing until it ends. It
+        worker's tab, the tab or the claude in it gone, the worker standing
+        still as 'jaira worker watch' judges it there. A ticket whose newest
+        note starts with 'halt:' was stopped on purpose and is told of only for
+        a question, a person's lane or a dialog. Run it in the background: it costs nothing until it ends. It
         says each state once; start it again after acting on it. Without
         tickets it watches all that run on a machine. When a ticket reaches a
         person it fetches the pushed branch from origin into a worktree here,
@@ -305,14 +307,21 @@ there_start() {
 
 # The state of one ticket there: its tab, and whether its branch is on a remote.
 there_state() {
-  local clone scripts tab tabst tip since b="refs/heads/$3"
+  local clone scripts tab tabst tip since k b="refs/heads/$3"
   there_env "$1"
   there_tab "$2" || exit 1
   say "tab ${tab:-none} ${tabst:--}"
   # hc says since when: nothing has to be looked at in between.
+  # Standing still is what 'jaira worker watch' calls it, asked here where the
+  # files and the queue are; an older jaira there: idle for 30 minutes.
   case "$tabst" in idle|done)
     since="$(hc get "$tab" --json | jaira json get status_ms --default 0)" || since=0
-    [ "${since:-0}" = 0 ] || [ $(($(date +%s) - since / 1000)) -lt 1800 ] || say idle ;;
+    if [ "${since:-0}" != 0 ]; then
+      if k="$(jaira -C "$clone" worker stands "$2" --since $((since / 1000)) 2>/dev/null)"; then
+        [ "$k" != idle ] || say idle
+      elif [ $(($(date +%s) - since / 1000)) -ge 1800 ]; then say idle
+      fi
+    fi ;;
   esac
   tip="$(git -C "$clone" rev-parse -q --verify "$b")" || exit 0
   [ -n "$(git -C "$clone" for-each-ref --contains "$tip" refs/remotes)" ] || say unpushed
@@ -506,10 +515,12 @@ look() {
       read -r tab tabst <<<"$(sed -n 's/^tab //p' <<<"$said")"
       if [ -n "$kind" ]; then
         ! grep -qx unpushed <<<"$said" || late="; $branch is not pushed: its worker has to push it before anybody accepts"
+      # Stopped on purpose ('halt:' on the ticket): only a dialog is news.
+      elif [ -z "$line" ] && [ "$tabst" != blocked ] && [ "$(jaira -C "$main" worker stands "$ticket" --halted 2>/dev/null)" = halt ]; then :
       elif [ -z "$line" ] && [ "$tab" = none ]; then line="$ticket: its tab on $machine is gone while it is in $lane; start it again with spawn.sh --on $machine"
       elif [ -z "$line" ] && [ "$tabst" = - ]; then line="$ticket: claude has ended in its tab $machine/$tab while it is in $lane; close that tab (hc kill, hc rm) and start it again with spawn.sh --on $machine"
       elif [ -z "$line" ] && [ "$tabst" = blocked ]; then line="needs you: $ticket waits at a dialog in $machine/$tab, which only a person answers"
-      elif [ -z "$line" ] && grep -qx idle <<<"$said"; then line="$ticket: its worker in $machine/$tab has been idle for 30 minutes while it is in $lane"
+      elif [ -z "$line" ] && grep -qx idle <<<"$said"; then line="$ticket: its worker in $machine/$tab stands still while it is in $lane"
       fi
     elif [ "$kind$q" = person ]; then
       case "$said_before" in "$line"*" is not pushed: "*) bring_here || true; return 1 ;; esac
