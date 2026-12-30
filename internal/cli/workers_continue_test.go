@@ -48,11 +48,12 @@ func workedOn(t *testing.T, laptop, fingerprint string) string {
 	return tk.ID
 }
 
-// claudeOnPath is for a test whose 'worker start' reaches spawn.sh: it asks for a claude
-// on PATH before anything else, and a CI runner has none.
-func claudeOnPath(t *testing.T) {
+// spawnToolsOnPath is for a test whose 'worker start' reaches spawn.sh: it asks for a
+// claude and a jaira on PATH, and a CI runner has neither.
+func spawnToolsOnPath(t *testing.T) {
 	t.Helper()
 	dir := t.TempDir()
+	buildJaira(t, dir)
 	if err := os.WriteFile(filepath.Join(dir, "claude"), []byte("#!/bin/sh\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -105,12 +106,12 @@ func TestAGiveBackStartsNothingWhereNoWorkerIsKnown(t *testing.T) {
 }
 
 func TestATicketWorkedElsewhereGetsNoWorkerHere(t *testing.T) {
-	claudeOnPath(t)
+	spawnToolsOnPath(t)
 	laptop, server, onLaptop, onServer := twoOfOnePerson(t)
 	id := workedOn(t, laptop, onServer)
 	for _, args := range [][]string{{"worker", "start", id}, {"worker", "claim", id}} {
-		if _, err := runAndSend(t, laptop, args...); exitCode(err) != ExitValidation || !strings.Contains(err.Error(), "--here") {
-			t.Errorf("%v: %v", args, err)
+		if out, err := runAndSend(t, laptop, args...); exitCode(err) != ExitValidation || !strings.Contains(err.Error(), "--here") {
+			t.Errorf("%v: %v\n%s", args, err, out)
 		}
 	}
 	on(t, server)
@@ -259,7 +260,7 @@ func TestOnlyTheMainCheckoutIsShared(t *testing.T) {
 // computer is refused until somebody takes it over.
 func TestAStartWithoutRoomClaimsNothing(t *testing.T) {
 	skipOnWindows(t)
-	claudeOnPath(t)
+	spawnToolsOnPath(t)
 	laptop, _, _, _ := twoOfOnePerson(t)
 	id := workedOn(t, laptop, "")
 	if err := os.WriteFile(filepath.Join(os.Getenv("JAIRA_HOME"), "settings.json"), []byte(`{"max-workers":1}`), 0o644); err != nil {
