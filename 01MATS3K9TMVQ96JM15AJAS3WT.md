@@ -1,7 +1,7 @@
 ---
 id: 01MATS3K9TMVQ96JM15AJAS3WT
 title: Im Chat hat jede Unterhaltung ihren eigenen Entwurf; Text fuer A steht nicht in der Zeile von B
-status: signoff
+status: done
 ready: true
 creator: Berk
 assignee: Berk
@@ -16,9 +16,13 @@ tags:
 blocked-by: []
 related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
-commits: []
+commits:
+  - cf419e9fbf60149f696c288517b5a18e338582d8
+  - 413c724e3a3b2a3f4e82b5f1863d173fdf6b6203
+  - f5212aab59a86888adc6bb3100029a5349d49691
+  - c2964600c9a96bb4fbae3127c1e93ec1db9fc073
 created-at: 2026-12-27T03:36:01Z
-updated-at: 2026-12-30T02:16:02Z
+updated-at: 2026-12-30T02:16:03Z
 updated-by: Berk
 claimed-by: CN3SY9-worker
 claimed-at: 2026-12-27T22:58:17Z
