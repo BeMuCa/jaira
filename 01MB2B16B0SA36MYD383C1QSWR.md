@@ -1,7 +1,7 @@
 ---
 id: 01MB2B16B0SA36MYD383C1QSWR
 title: "Alte Notifications verschwinden von selbst, die Fristen stehen in den Settings"
-status: optimize
+status: testing
 ready: true
 creator: Berk
 assignee: Berk
@@ -71,3 +71,4 @@ review-gaps: "ForgetRead went into Keep, one write for all marks"
 - **2026-12-30 08:02 · Berk** — decision (worker 2026-12-30): an expired entry is not marked as acknowledged, because acknowledging takes the message it may be about off the remote after 7 days. Chat messages never expire here.
 - **2026-12-30 08:02 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-30 08:02 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-30 08:03 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
