@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:03:57Z
-updated-at: 2026-12-30T08:06:29Z
+updated-at: 2026-12-30T08:06:32Z
 updated-by: Berk
 claimed-by: C1QSWR-worker
 claimed-at: 2026-12-30T07:57:31Z
@@ -73,3 +73,4 @@ review-gaps: "ForgetRead went into Keep, one write for all marks"
 - **2026-12-30 08:02 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-30 08:03 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-30 08:06 · Berk** — bughunt: change: blocker: internal/cli/inbox.go:149, internal/cli/web_messages.go:57, internal/tui/inbox.go:103 - class: settings that cannot be read are taken as the default times, and the default then deletes for good (settings.Load drops the error; Keep removes the entry and remembers its key, so repairing the file brings nothing back); examples: both times set to 0 (never), an entry 40 days in the inbox, and settings.json is empty for a moment while an editor saves it, or has a trailing comma, or a wrong type in ANY other field ("fold-empty-lanes": "on"): one look takes the entry away without a word; ran: scratch test through 'jaira inbox' with the empty file and with the wrong type: 1 row before, 'Nothing waiting for you' with the bad file, 0 rows after the good file was back
+- **2026-12-30 08:06 · Berk** — bughunt: change: blocker: core/inbox/expiry.go:67 (gone), core/inbox/expiry.go:81 (Keep), internal/cli/inbox.go:149 - class: the times of an entry outlive the state it was about, so when the same state comes again under the same key it is over at once and never shown; keys without a version: pr_ready:<ticket>, milestone_done:<milestone>; also mail:unreadable:<error> and control:failed:<error>, where Expired now stops what Settle promises (box.go:645 'the same thing happening again is news again'). Two ways: (a) gone looks only at Since and Read, never at Expired, on every surface; (b) 'jaira inbox' never fills Upkeep.Gone, so Since stays too for whoever only uses the CLI. Example: ticket done, pr_ready expired after 3 days, ticket sent back to in-progress, looked at, done again: no pr_ready. Before the change it was listed again unless acknowledged; ran: scratch test done -> in-progress -> look -> done: 0 rows with Expired set (looked at through the CLI and through Look), 0 rows with a 40 day old Since through the CLI, 1 row with that Since through Look. The mail/control keys: read only
