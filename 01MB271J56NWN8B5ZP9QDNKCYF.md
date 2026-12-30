@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:15Z
-updated-at: 2026-12-30T05:49:43Z
+updated-at: 2026-12-30T05:49:47Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -41,6 +41,7 @@ review-verdict-gaps: |-
   note: edge: fix-now: internal/tui/reject.go:77 - in a terminal under 38 columns the button row is wider than the window and the cancel button is cut ("[ y reject ]  [ x ca" at 30 columns, run); every other line of the window is fitted. esc still cancels. Fix: put the two buttons on two lines when they do not fit the width, and add a narrow size to TestTheRejectWindowSaysWhatHappens
   note: limit: in a low window (60x14, 120x8) the explanation is shortened or left out so that the buttons and the end of the reason stay in view; the comment on rejectWindow says so
   note: elsewhere: internal/tui/model.go:2367 (notify) - a background error message that arrives while a reason is typed closes the window and drops the text, and the next letters run as board keys (q closes the message, x archives the card under the cursor; jaira restore undoes it). The old prompt did the same; new ticket
+review-check: "1. cd ~/code/X_General/jaira-GZ9QM1 && D=$(mktemp -d) && PATH=$HOME/.local/go/bin:$PATH sh scripts/demoworld.sh \"$D\" && JAIRA_HOME=$D/home JAIRA_LANES_DIR=$D/home/lanes JAIRA_DEFAULT_BOARD=$D/home/default-board.md JAIRA_USER=Demo JAIRA_NO_UPDATE_CHECK=1 \"$D/bin/jaira\" -C \"$D/checkout-service\" board  (a throwaway demo board, none of your tickets)  2. press R - a window names the ticket, says it moves to .jaira/archive/ and how it comes back, and shows [ y reject ] and [ x cancel ]  3. type: yes, x and y are letters - all of it stands in the reason and the window stays open  4. press enter, then enter again - the buttons light up, nothing is rejected  5. press x - the window closes and the card is still in Backlog  6. press R, enter, y - a message says \"no reason given\" and names the file for jaira restore; the card is gone from the board"
 ---
 
 # Beim Ablehnen mit R fragt ein Fenster nach und erklaert, was passiert
