@@ -3,6 +3,7 @@
 package queue
 
 import (
+	"errors"
 	"io"
 	"os"
 	"os/exec"
@@ -57,7 +58,13 @@ func Run(cmd *exec.Cmd, _ []string, slot *Slot) (int, error) {
 					case <-ended:
 						return
 					case now := <-t.C:
-						if s, mb, ok := jobUsage(job); ok {
+						if s, _, ok := jobUsage(job); ok {
+							// What it has now, not the most it ever had: 'steady' is
+							// read off this, and a peak would stay for good.
+							mb, known := jobMemory(job)
+							if !known {
+								continue
+							}
 							slot.report(Load{Cores: (s - spent) / now.Sub(last).Seconds(), MemMB: mb, Seconds: int(now.Sub(began).Seconds())})
 							spent, last = s, now
 						}
@@ -107,6 +114,42 @@ func jobUsage(job windows.Handle) (seconds float64, peakMB int, ok bool) {
 	}
 	return float64(times.user+times.kernel) / 1e7, int(limits.PeakJobMemoryUsed >> 20), true
 }
+
+// jobMemory is what the processes of job have committed at the moment, the
+// measure PeakJobMemoryUsed is the highest of.
+func jobMemory(job windows.Handle) (mb int, ok bool) {
+	const room = 1024
+	var list struct {
+		assigned, listed uint32
+		ids              [room]uintptr
+	}
+	err := windows.QueryInformationJobObject(job, windows.JobObjectBasicProcessIdList,
+		uintptr(unsafe.Pointer(&list)), uint32(unsafe.Sizeof(list)), nil)
+	if err != nil && !errors.Is(err, windows.ERROR_MORE_DATA) {
+		return 0, false
+	}
+	var sum uint64
+	for _, id := range list.ids[:min(int(list.listed), room)] {
+		p, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, uint32(id))
+		if err != nil {
+			continue // ended meanwhile
+		}
+		var c struct {
+			cb, pageFaults uint32
+			// Peak and current working set, the four pool figures, the
+			// page file use and its peak, the private use.
+			peakSet, set, peakPaged, paged, peakNonPaged, nonPaged, pagefile, peakPagefile, private uintptr
+		}
+		c.cb = uint32(unsafe.Sizeof(c))
+		if r, _, _ := processMemoryInfo.Call(uintptr(p), uintptr(unsafe.Pointer(&c)), uintptr(c.cb)); r != 0 {
+			sum += uint64(c.private)
+		}
+		windows.CloseHandle(p)
+	}
+	return int(sum >> 20), true
+}
+
+var processMemoryInfo = windows.NewLazySystemDLL("kernel32.dll").NewProc("K32GetProcessMemoryInfo")
 
 func killOnClose(job windows.Handle, on bool) {
 	var info windows.JOBOBJECT_EXTENDED_LIMIT_INFORMATION

@@ -212,6 +212,11 @@ is not kept with uncommitted changes (ticket files aside), in a repository with
 submodules, or when the command is given input on stdin. Every other command, of
 any kind, always starts, and nothing about it is kept.
 
+Every run gets a temporary folder of its own on disk, not in memory: TMPDIR, on
+Windows TMP and TEMP. It is removed when the run ends, and what a killed run left
+goes with the next one. A value you set yourself, other than the system's usual
+folder, stays.
+
 Everything after the command belongs to it, flags included. It is started
 directly, without a shell. The ticket shown in 'jaira queue' is the one the
 branch names, or --ticket.
@@ -385,6 +390,14 @@ func runQueued(cmd *cobra.Command, forTicket, kind string, memory int, again boo
 	var self []string
 	if exe, err := os.Executable(); err == nil {
 		self = []string{exe, "queue"}
+	}
+	tmpEnv, removeTmp, err := queue.TempDir(dir)
+	if err != nil {
+		say("it keeps the temporary folder it has: none of its own could be made: %v", err)
+	}
+	defer removeTmp()
+	if len(tmpEnv) > 0 {
+		c.Env = append(c.Environ(), tmpEnv...)
 	}
 	code, err := queue.Run(c, self, slot)
 	if err != nil {

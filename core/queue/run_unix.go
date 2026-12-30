@@ -467,6 +467,21 @@ type usage struct {
 	total       float64         // the same, with what only the control group saw
 	peakMB      int
 	now         Load
+	stopped     time.Duration // suspended, which is no time it ran
+}
+
+// idle is how much of the time since the last look, or the start, the tree was
+// stopped: all of it when everybody in it is, and all but one look's worth when
+// this process was not there to look for much longer than that and the tree did
+// not do what it would have done at work, at cores as before.
+func (u *usage) idle(gap time.Duration, halted bool, did, cores float64) time.Duration {
+	switch {
+	case halted:
+		return gap
+	case gap > 3*measure && did <= 1.5*max(1, cores)*measure.Seconds():
+		return gap - measure
+	}
+	return 0
 }
 
 // exact puts the times spent knows into a look, all or none of them. One that
@@ -538,17 +553,21 @@ func (u *usage) add(alive []process, group float64) bool {
 	}
 	u.last, u.tree, u.spent = at, tree, u.spent+spent
 	total := max(u.total, u.spent, group)
-	cores := (total - u.total) / max(0.1, at.Sub(since).Seconds())
+	gap := at.Sub(since)
+	halted := !slices.ContainsFunc(alive, func(p process) bool { return !p.stopped })
+	off := u.idle(gap, halted, total-u.total, u.now.Cores)
+	u.stopped += off
+	cores := (total - u.total) / max(0.1, (gap-off).Seconds())
 	u.total = total
 	u.peakMB = max(u.peakMB, kb/1024)
-	u.now = Load{Cores: cores, MemMB: kb / 1024, Seconds: max(1, int(at.Sub(u.began).Seconds()))}
+	u.now = Load{Cores: cores, MemMB: kb / 1024, Seconds: max(1, int((at.Sub(u.began) - u.stopped).Seconds()))}
 	return true
 }
 
 // whole is what the run took from its start to its end, and whether it ended
 // well. The kernel's own count has the processes too short-lived for ps.
 func (u *usage) whole(end *os.ProcessState) (Load, bool) {
-	took := time.Since(u.began).Seconds()
+	ran := time.Since(u.began) - u.stopped
 	spent, peak, clean := u.total, u.peakMB, false
 	if end != nil {
 		clean = end.Success()
@@ -561,5 +580,11 @@ func (u *usage) whole(end *os.ProcessState) (Load, bool) {
 			peak = max(peak, biggest)
 		}
 	}
+	// Ended before the next look after a stop. Without any look nobody can tell
+	// a stopped run from an idle one.
+	if !u.last.IsZero() {
+		ran -= u.idle(time.Since(u.last), false, spent-u.total, u.now.Cores)
+	}
+	took := ran.Seconds()
 	return Load{Cores: spent / max(0.1, took), MemMB: peak, Seconds: max(1, int(took+0.5))}, clean
 }

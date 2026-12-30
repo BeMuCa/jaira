@@ -50,7 +50,7 @@ func Keep(dir, key string, r Record) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-	unlock, err := registry(dir)
+	unlock, _, err := registry(dir)
 	if err != nil {
 		return err
 	}

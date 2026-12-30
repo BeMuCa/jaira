@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/BeMuCa/jaira/core/bgrun"
 )
 
 // Check is what gets cached: the answer to "what is the latest published
@@ -165,6 +167,36 @@ func startReaped(cmd *exec.Cmd) error {
 	return nil
 }
 
+// claimRefresh says that this caller is the one to refresh the stale cache.
+//
+// Touching the cache before spawning is what stops N parallel sessions —
+// several TUI instances, or a mix of TUI and CLI invocations — from each
+// spawning their own refresher for the same answer: the first to notice
+// staleness writes a freshly-timestamped entry (carrying whatever Latest it
+// already had, possibly none), so every other caller in the same window sees a
+// fresh cache and skips its own spawn. Looking and writing happen under a lock,
+// or those started together would all see the old entry. The child overwrites
+// it with the real answer moments later; if it dies first, the worst case is one
+// missed hour of the indicator updating, which is the correct trade against ever
+// blocking on the network.
+func claimRefresh() bool {
+	path := Path()
+	if path == "" {
+		return false
+	}
+	release, held := bgrun.Hold(path+".lock", 0, time.Minute)
+	defer release()
+	if !held {
+		return false
+	}
+	c, ok := Read()
+	if !Stale(c, ok) {
+		return false
+	}
+	_ = Write(Check{CheckedAt: time.Now().UTC(), Latest: c.Latest})
+	return true
+}
+
 // PollCache returns the last known "latest published release" answer,
 // refreshing it in the background first if it is stale.
 //
@@ -189,18 +221,7 @@ func PollCache() (latest string, known bool) {
 		return "", false
 	}
 	c, ok := Read()
-	if Stale(c, ok) {
-		// Touching the cache before spawning is what stops N parallel
-		// sessions — several TUI instances, or a mix of TUI and CLI
-		// invocations — from each spawning their own refresher for the same
-		// answer: the first to notice staleness writes a freshly-timestamped
-		// entry (carrying whatever Latest it already had, possibly none), so
-		// every other caller in the same window sees a fresh cache and skips
-		// its own spawn. The child overwrites this with the real answer
-		// moments later; if it dies first, the worst case is one missed hour
-		// of the indicator updating, which is the correct trade against ever
-		// blocking on the network.
-		_ = Write(Check{CheckedAt: time.Now().UTC(), Latest: c.Latest})
+	if Stale(c, ok) && claimRefresh() {
 		_ = SpawnRefresh()
 	}
 	if !ok || c.Latest == "" {
