@@ -20,7 +20,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:30Z
-updated-at: 2026-12-30T01:15:57Z
+updated-at: 2026-12-30T01:22:04Z
 updated-by: Berk
 claimed-by: ZX93X2-worker
 claimed-at: 2026-12-27T23:48:38Z
@@ -102,3 +102,4 @@ back-count: 1
 - **2026-12-30 01:15 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-30 01:15 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-30 01:15 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-30 01:22 · Berk** — bughunt: change: blocker: core/inbox/mailbox.go:221-232 (publishKey), also :49 Mailbox and :160 CloseMailbox (read) - class: b.me() is the name from before the fetch, but Link works on the list that came with it. Where that list ties this computer to a line of another name (one under its git name, without an id), LinkEntry puts the id on that line and AddKey(me) opens a second line under the chosen name with the key and no id; after that the person acts as the first line. Example: jaira name igor, git name igorgit; the name was chosen while offline, meanwhile the list got a line igorgit (another computer's 'mailbox on', or 'jaira people alias'). 'jaira mailbox on' says on, the list has 'igor: key' and 'igorgit: id'; the next 'jaira mailbox' says none. With a mailbox on at the other computer, 'jaira msg igor' of somebody else says 'Sent to igor' and the message never shows in the reader's 'jaira inbox'. The same comes from a kept yes through 'jaira fetch' (internal/cli/fetch.go:208-212: linkName first, then PublishKey with the refs.Me from before) and 'jaira inbox'. It is the rest of the first blocker of the earlier hunt; ran: this build on a throwaway board, three homes, all three ways
