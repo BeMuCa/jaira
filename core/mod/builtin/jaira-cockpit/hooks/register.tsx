@@ -1879,8 +1879,11 @@ async function acceptShip($: EngineInterface, name: string, share: number): Prom
     return w.blockers.length > 0 ? [`${m.handle} has a blocker`] : []
   })
   if (why.length > 0) return say($, t.shipNotReady(name, why), { kind: 'notYet' })
-  if ((await read($, confirmShipAtom)) !== name) {
-    await update($, confirmShipAtom, () => name)
+  // The yes holds for exactly what was named: a ticket or a note that came
+  // since is named first.
+  const named = `${name} ${mine.map(w => `${w.id}:${w.notes.join('|')}`).join(' ')}`
+  if ((await read($, confirmShipAtom)) !== named) {
+    await update($, confirmShipAtom, () => named)
     const list = mine.map(w => [`${w.id}  ${w.title}`, ...w.notes.map(n => `    ${n}`)].join('\n')).join('\n')
     return show($, t.shipTitle(name, mine.length), list)
   }
@@ -5039,7 +5042,7 @@ export const register: Register = (on, options) => {
                   Acceptance pane shows the ticket and does what is chosen in it. */}
               <Button key={`acceptance-${w.id}`} label={m.viewAcceptance} plain={plain} onPress={() => void once($, w.id, () => openAcceptance($, w))}><Text color="claude" dimColor={busy[w.id] !== undefined}>{bracketed(m.viewAcceptance)}</Text></Button>
               {leads(w)
-                ? <Button key={`ship-${w.ships!.name}`} label={confirming === w.ships!.name ? m.confirmAll(w.ships!.name, waiting.filter(x => x.ships?.name === w.ships!.name).length) : m.acceptAll(w.ships!.name)} onPress={() => void acceptShip($, w.ships!.name, share)} />
+                ? <Button key={`ship-${w.ships!.name}`} label={confirming?.startsWith(`${w.ships!.name} `) === true ? m.confirmAll(w.ships!.name, waiting.filter(x => x.ships?.name === w.ships!.name).length) : m.acceptAll(w.ships!.name)} onPress={() => void acceptShip($, w.ships!.name, share)} />
                 : null}
               {explained[w.id] !== undefined
                 ? <Button key={`read-${w.id}`} label={m.readExplanation} onPress={() => void readExplanation($, w.id, explained[w.id]!)} />
