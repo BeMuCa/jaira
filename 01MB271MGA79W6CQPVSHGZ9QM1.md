@@ -16,7 +16,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:17Z
-updated-at: 2026-12-30T05:29:01Z
+updated-at: 2026-12-30T05:29:04Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -30,7 +30,8 @@ claimed-at: 2026-12-30T05:26:44Z
 
 - [x] Nach enter im Filter springt die Auswahl von einer leeren Lane zur naechsten Lane mit Treffern, bei gleichem Abstand nach rechts; Test
   proof: internal/tui/filterlane_test.go TestFilterLeavesAnEmptiedLane (nearest, tie goes right)
-- [ ] Gibt es keinen Treffer, bleibt die Auswahl, wo sie ist; Test
+- [x] Gibt es keinen Treffer, bleibt die Auswahl, wo sie ist; Test
+  proof: internal/tui/filterlane_test.go TestFilterLeavesAnEmptiedLane/no_hit_stays
 - [ ] Gibt es genau einen Treffer, ist er danach ausgewaehlt; Test
 - [ ] Mit den Pfeiltasten verhaelt sich das Board wie bisher; Test
 - [ ] Release-Notiz in core/release/notes/<HANDLE>.md
