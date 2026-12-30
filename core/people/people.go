@@ -581,12 +581,11 @@ func Fold(name string) string {
 }
 
 // takeMail adds the keys and tokens of other to p's. Whether the keys count for p
-// is for each reader to confirm. The mailbox of the one person both lines are is
-// off only when no line with keys had it on.
+// is for each reader to confirm. The mailbox is off when it was off on either line:
+// anybody may join two lines, and only the person switches theirs on again.
 func (p *Person) takeMail(other *Person) {
-	on := len(p.Keys) > 0 && !p.MailboxOff() || len(other.Keys) > 0 && !other.MailboxOff()
 	p.Tokens = append(p.Tokens, other.Tokens...)
-	p.setMailboxOff(p.MailboxOff() && !on)
+	p.setMailboxOff(p.MailboxOff()) // once, where both had it
 	for _, w := range other.Keys {
 		if !slices.Contains(p.Keys, w) {
 			p.Keys = append(p.Keys, w)

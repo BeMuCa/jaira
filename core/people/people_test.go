@@ -377,16 +377,16 @@ func TestANameThatLooksLikeAnotherIsRefused(t *testing.T) {
 	}
 }
 
-// Two lines that turn out to be one person: the mailbox is off only when neither line
-// with keys had it on, and the token never stands there twice.
+// Two lines that turn out to be one person: the mailbox is off when it was off on either
+// line, whoever joined them, and the token never stands there twice.
 func TestTheMailboxOfJoinedLines(t *testing.T) {
 	for _, c := range []struct {
 		a, b string
 		off  bool
 	}{
 		{"jaira-key-1", "jaira-key-2", false},
-		{"jaira-key-1, mailbox=off", "jaira-key-2", false},
-		{"jaira-key-1", "jaira-key-2, mailbox=off", false},
+		{"jaira-key-1, mailbox=off", "jaira-key-2", true},
+		{"jaira-key-1", "jaira-key-2, mailbox=off", true},
 		{"jaira-key-1, mailbox=off", "jaira-key-2, mailbox=off", true},
 		{"jaira-key-1, mailbox=off", "", true},
 		{"", "jaira-key-2, mailbox=off", true},
