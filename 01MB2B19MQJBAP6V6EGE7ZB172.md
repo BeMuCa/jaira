@@ -21,7 +21,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:01Z
-updated-at: 2026-12-30T11:17:12Z
+updated-at: 2026-12-30T11:24:39Z
 updated-by: Berk
 claimed-by: 7ZB172-worker
 claimed-at: 2026-12-30T11:03:08Z
@@ -78,3 +78,4 @@ review-gaps: |-
 - **2026-12-30 11:16 · Berk** — worked: critique on opus-5-6 low (by jaira move)
 - **2026-12-30 11:16 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
 - **2026-12-30 11:17 · Berk** — waiting: bug hunt (subagent) and the cockpit suite since 12:17
+- **2026-12-30 11:24 · Berk** — bughunt: change: blocker: core/settings/recurring.go:203 - class: the page takes any interval up to 90 days, also where a fixed deadline elsewhere needs the task to run sooner, so the feature stops working and the page warns of nothing. Example 1: "cockpit-phone-asks" 5m: core/phone/ask.go:13 (askWaits) refuses an ask older than 1 minute, so most presses on the phone page (Translate, Explain, answer, overview) end in "no cockpit took it in time; press again". Example 2: "other-computers" 2h on the computer that listens: core/remote/remote.go:33 (CommandFor) refuses commands older than 1 hour, so a start or continue sent right after a look is never carried out; from about 100s on, "jaira worker continue" (internal/cli/workers_continue.go:33) says that computer is off and offers --here, and status on another computer gives up after 2 minutes (internal/cli/workers_remote.go:179). Before the change the intervals were 2s and 20s, fixed. ran: SetInterval("cockpit-phone-asks","5m") and SetInterval("other-computers","2h") in a throwaway JAIRA_HOME, both saved without an error; read: the deadlines
