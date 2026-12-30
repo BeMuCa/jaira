@@ -21,7 +21,8 @@ related: []
 follows: 01M8P4BKHPQAX67KMHAV6VXHQ2
 commits: []
 created-at: 2026-12-28T01:16:31Z
-updated-at: 2026-12-28T01:16:31Z
+updated-at: 2026-12-30T00:54:30Z
+updated-by: Berk
 ---
 
 # Schreibende Lanes ohne Herdr, auch unter Windows
