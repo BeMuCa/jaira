@@ -25,7 +25,7 @@ commits:
   - e8aa38e78d8a22309c1d119ec3d2830803171415
   - b5df4364a7846a6eea63859ff9a88dc56e1c69a5
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T06:31:20Z
+updated-at: 2026-12-30T06:31:23Z
 updated-by: Berk
 claimed-by: 2E5HTK-worker
 claimed-at: 2026-12-30T05:26:41Z
@@ -43,7 +43,7 @@ round: 5
 back-from: testing
 back-by: lane
 back-count: 1
-question: ""
+question: "Same class a third time: the page's yes names no line. Let the page's yes join nothing while the key is on such a line (recommended), or change core/web?"
 ---
 
 # Auf der Personenliste kann niemand den Schluessel einer anderen Person mitnehmen oder entfernen
