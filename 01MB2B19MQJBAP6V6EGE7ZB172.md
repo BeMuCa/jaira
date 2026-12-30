@@ -21,7 +21,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:01Z
-updated-at: 2026-12-30T11:36:39Z
+updated-at: 2026-12-30T11:36:42Z
 updated-by: Berk
 claimed-by: 7ZB172-worker
 claimed-at: 2026-12-30T11:03:08Z
@@ -98,3 +98,4 @@ back-count: 1
 - **2026-12-30 11:36 · Berk** — bughunt: change: blocker: core/settings/recurring.go:267 - class: an "every" that is JSON null, for each interval kept under it (all but fetch and snapshot); json.Unmarshal of null into the made map (line 261) succeeds and sets it to nil, so the write into it panics; example: settings.json {"every":null}, then any time typed on the page (saveInterval -> SetInterval) crashes with "assignment to entry in nil map"; the Intervals type before this correction made its own map and did not; ran: go test with a scratch test calling SetInterval("board-refs","1m") on that file (panic at recurring.go:267)
 - **2026-12-30 11:36 · Berk** — bughunt: change: core/mod/builtin/jaira-cockpit/hooks/intervals.ts:23 - class: a time Go refuses for its size but durationOf takes - more than an int64 of nanoseconds holds (about 2562047h), or less than 1ns; the page and the cockpit then disagree for every cockpit-* interval; example: "cockpit-messages":"9999999h": the page says 20s counts, the cockpit runs every 10m; "0.5ns": the page says 20s, the cockpit 15s; ran: Settings.Interval and intervalsOf on the same text
 - **2026-12-30 11:36 · Berk** — bughunt: change: core/settings/recurring.go:184 - class: an "every" that is no object (text, list, number): the error is dropped, all defaults count and neither the page (IntervalProblem) nor LoadProblem says so until somebody saves an interval; example: {"every":"often"} shows every default without a problem line; ran: IntervalProblem and LoadProblem on "often" and ["x"] (both empty)
+- **2026-12-30 11:36 · Berk** — hunt report: 3 findings, all change, 1 of them a blocker, as notes on 7ZB172 | read as a diff since e5397a59b with callers and callees: core/settings (recurring, Update, load), internal/tui (tick, fetch, board switch, page), hooks/intervals.ts and its use in register.tsx; nothing read whole again; go test ./core/settings ./core/shipped ./internal/tui passes | not checked: the cockpit test suite (bun is not installed here; intervals.ts itself was run with node), and the reasons the page gives for the ceilings were not traced to the code that sets those limits
