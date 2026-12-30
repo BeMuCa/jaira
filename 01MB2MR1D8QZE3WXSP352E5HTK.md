@@ -26,7 +26,7 @@ commits:
   - b5df4364a7846a6eea63859ff9a88dc56e1c69a5
   - 82392089771ad8b65d89408584d39966af9e7650
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T06:58:45Z
+updated-at: 2026-12-30T06:58:48Z
 updated-by: Berk
 claimed-by: 2E5HTK-worker
 claimed-at: 2026-12-30T05:26:41Z
@@ -42,6 +42,7 @@ review-gaps: |-
   note: limit: 'jaira whoami --join' carries only a name: where the person asked about gives it up, somebody else takes exactly it and a fetch runs before the answer, the yes joins the stranger's line with this computer's id, and with its key where that stood on a shared line (internal/cli/name.go joinName). Follow-up BBP583, due before EH2M43.
   note: limit: the check of the shown line counts the asker's own key as a sign of it, so a line where only that key is left passes as the same one (core/people/people.go Is); BBP583.
   note: limit: 'jaira whoami --set <name> --join' that is refused says nothing was changed, though the name of the computer is set (internal/cli/name.go errLineChanged).
+  note: limit: a key stays on a shared line unsaid where the computer's git name was changed before 'jaira whoami --set', or where the key file could not be read during a fetch: the line is looked for under today's git name (core/people/people.go Of, Unsaid). The other person sees the key and can take it off with 'jaira people distrust'.
 test-verdict: "fail: stopped for the hunt"
 hunt-verdict: "fail: whoami --join carries only a name, a fetch before the answer can put another line under it"
 round: 6
