@@ -2,6 +2,7 @@ import type { On, SessionRateLimit } from 'claude-code'
 import { describe, expect, mock, test } from 'claude-code/testing'
 import { noteOf, answered, decisionLines, acceptTreeFor, questionChoices, backLaneOf, carrierFor, originOf, onHost, pendingOf, classOf, clipLines, commitNaming, commitsOf, executionOf, followTitle, gapItems, notePaths, explanationNotes, type GapItem, KILLS_SCRIPT, languageOf, lightOf, reasonOf, reasonPrompt, releaseLines, rephrasedOf, returnedOf, seenToTick, snapshotOf, storyOf, translatePrompt, type Waiting } from '../hooks/board.ts'
 import { HAIKU_RULES, MESSAGE_BYTES } from '../hooks/haiku.ts'
+import { RUNS_SCRIPT } from '../hooks/progress.ts'
 import { reportLine } from '../hooks/digest.ts'
 import { register } from '../hooks/register.tsx'
 import { durationOf, prsOf, stoneSize } from '../hooks/overview.ts'
@@ -44,6 +45,10 @@ type World = {
   // What KILLS_SCRIPT prints; unset, nothing, as where there is no /proc.
   kills?: string
   killsFail?: boolean
+  // What RUNS_SCRIPT prints for these output files; unset, it fails.
+  runsLook?: (paths: string[]) => string
+  // A background command's result does not say where its output goes.
+  pathless?: boolean
   // The old worker's pane went away after the tab list was read.
   paneGone: boolean
   // What each `herdr pane get` answers as the pane's agent_status, in order;
@@ -719,6 +724,7 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
     if (cmd === 'jaira' && args[0] === 'mandate') return mandated(w, args)
     if (cmd === 'jaira' && args[0] === 'next' && w.nextFails) return failed('jaira: board unreadable')
     if (cmd === 'jaira' && args[0] === 'next') return ok(JSON.stringify({ count: w.next.length, tickets: (args.includes('--board') ? w.boards[args[args.indexOf('--board') + 1]!]?.next ?? [] : w.next).map(x => (typeof x === 'string' ? { handle: x } : x)) }))
+    if (cmd === 'sh' && args[1] === RUNS_SCRIPT) return w.runsLook === undefined ? refuse('sh: Cannot fork') : ok(w.runsLook(args.slice(3)))
     if (cmd === 'sh' && args[1] === KILLS_SCRIPT) return w.killsFail ? refuse('sh: Cannot fork') : ok(w.kills ?? '')
     if (cmd === 'herdr' && args[0] === 'tab' && args[1] === 'list' && w.tabsFail !== undefined) return failed(w.tabsFail)
     if (cmd === 'herdr' && args[0] === 'tab' && args[1] === 'list' && w.tabsIncomplete !== undefined) return { value: { exitCode: 3, stdout: JSON.stringify({ result: { tabs: w.tabs } }), stderr: w.tabsIncomplete, isStdoutTruncated: false, isStderrTruncated: false } }
@@ -1598,6 +1604,306 @@ describe('waiting for you', () => {
     w.files.delete('/run/lead.sock')
     await w.clock.advance(60_000)
     expect(said(w)).toHaveLength(1)
+  })
+
+  // 34JPX7: a background agent has no tab; one waited two days for a run that hung.
+  const minutes = async (w: World, n: number) => { for (let i = 0; i < n; i++) await w.clock.advance(60_000) }
+  const line = (pid: number, parent: number, ticks: number) => `p ${pid} S ${parent} ${pid} ${pid} 0 -1 0 1 2 3 4 ${ticks} 0 0 0 20 0 1 0`
+  const background = async ($: Parameters<typeof startSession>[0], on: On, over: object = {}) => {
+    const w = world(on)
+    Object.assign(w, over)
+    w.agents = [{ id: 'a1', description: 'Build T8QS1Y', type: 'claude', status: 'running', name: 'builder' }]
+    w.tickets.push(still('T8QS1Y', T0))
+    on('tool.call', { tool: 'Bash' }, () => ({ result: { stdout: '', stderr: '', interrupted: false, backgroundTaskId: 'b7', ...(w.pathless ? {} : { backgroundOutputPath: '/t/b7.output' }) }, text: '' }) as never)
+    on('tool.call', { tool: 'Monitor' }, () => ({ result: { taskId: 'm1', timeoutMs: 40 * 60_000 }, text: '' }) as never)
+    await startSession($)
+    await $.tool.call({ tool: 'Bash', command: 'go test ./...', agentId: 'a1' } as never)
+    w.agents[0]!.status = 'waiting'
+    return w
+  }
+  const toAgent = (w: World) => w.sent.filter(x => x.to === 'a1').map(x => x.text)
+  const toPerson = (w: World) => w.submitted.filter(x => x.includes('the background agent'))
+
+  test('a background agent whose run hangs is told what it waits for and since when, then the person is, once each', { timeoutMs: 20_000 }, async ($, on) => {
+    const w = await background($, on)
+    w.runsLook = paths => [...paths.map((_, i) => `f ${i} 40`), line(90, 1, 700), ...paths.map((_, i) => `h ${i} 90`)].join('\n')
+    await minutes(w, 20)
+    expect(toAgent(w)).toEqual([])
+    await minutes(w, 2)
+    expect(toAgent(w)).toHaveLength(1)
+    expect(toAgent(w)[0]).toMatch(/has not moved since .*\d\d:\d\d: for 20 min no new output, no CPU time used.*It waits for: "go test \.\/\.\.\." \(started .*\d\d:\d\d\)/)
+    // Nothing but a script a minute until here: no line to any model.
+    expect(toPerson(w)).toEqual([])
+    // It answers in a turn of its own and waits on for the same run.
+    w.agents[0]!.status = 'running'
+    await minutes(w, 1)
+    w.agents[0]!.status = 'waiting'
+    await minutes(w, 21)
+    expect(toPerson(w)).toHaveLength(1)
+    expect(toPerson(w)[0]).toMatch(/^jaira-cockpit: the background agent builder \(T8QS1Y\) stands still since .*Tell the person now/)
+    await minutes(w, 5)
+    expect(toAgent(w)).toHaveLength(1)
+    expect(toPerson(w)).toHaveLength(1)
+  })
+
+  for (const [name, over] of [
+    ['prints', (n: number) => ({ size: n, ticks: 0 })],
+    ['prints nothing and takes CPU time', (n: number) => ({ size: 0, ticks: n * 3000 })],
+  ] as const) test(`a long run that ${name} is left alone, and so is its agent`, { timeoutMs: 20_000 }, async ($, on) => {
+    const w = await background($, on)
+    let n = 0
+    w.runsLook = paths => { n++; const x = over(n); return [...paths.map((_, i) => `f ${i} ${x.size}`), line(90, 1, x.ticks), ...paths.map((_, i) => `h ${i} 90`)].join('\n') }
+    await minutes(w, 30)
+    expect(n >= 29).toBe(true)
+    expect(w.sent).toEqual([])
+    expect(toPerson(w)).toEqual([])
+  })
+
+  for (const [name, quiet, over] of [
+    ['an agent in its turn', w => { w.agents[0]!.status = 'running' }],
+    ['one that asked', w => { Object.assign(w.tickets.at(-1) as object, { question: 'which one?' }) }],
+    ['one whose look could not be taken', w => { w.runsLook = undefined }],
+    ['one no run of which is seen alive', w => { w.runsLook = () => line(90, 1, 7) }],
+    ['one whose run writes nobody knows where', () => {}, { pathless: true }],
+  ] as [string, (w: World) => void, object?][]) test(`nobody is told of ${name}`, { timeoutMs: 20_000 }, async ($, on) => {
+    const w = await background($, on, over)
+    w.runsLook = paths => paths.map((_, i) => `f ${i} 0`).join('\n')
+    quiet(w)
+    await minutes(w, 25)
+    expect(toAgent(w)).toEqual([])
+    expect(toPerson(w)).toEqual([])
+  })
+
+  test('an agent that cannot be told is told of to the person at once', { timeoutMs: 20_000 }, async ($, on) => {
+    const w = await background($, on, { sendFails: 'no agent a1' })
+    w.runsLook = paths => paths.map((_, i) => `f ${i} 0`).join('\n')
+    await minutes(w, 22)
+    expect(toPerson(w)).toHaveLength(1)
+    expect(toPerson(w)[0]).toContain('It could not be told: no agent a1.')
+    expect(toPerson(w)[0]).toContain('its CPU time cannot be read on this system')
+  })
+
+  test('a wait that ends by itself does not cover for a run beside it that hangs', { timeoutMs: 20_000 }, async ($, on) => {
+    const w = await background($, on)
+    await $.tool.call({ tool: 'Monitor', description: 'CI', command: 'x', timeout_ms: 1, agentId: 'a1' } as never)
+    w.runsLook = paths => paths.map((_, i) => `f ${i} 0`).join('\n')
+    await minutes(w, 22)
+    expect(toAgent(w)).toHaveLength(1)
+    expect(toAgent(w)[0]).toContain('Look now whether it still gets on')
+  })
+
+  test('a line the session refuses is said again for every agent, not only the last', { timeoutMs: 20_000 }, async ($, on) => {
+    const w = await background($, on, { sendFails: 'gone' })
+    for (let i = 2; i <= 6; i++) {
+      w.agents.push({ ...w.agents[0]!, id: `a${i}`, name: `builder${i}` })
+      await $.tool.call({ tool: 'Bash', command: 'go test ./...', agentId: `a${i}` } as never)
+    }
+    w.runsLook = paths => paths.map((_, i) => `f ${i} 0`).join('\n')
+    w.drops = true
+    await minutes(w, 21)
+    w.drops = false
+    const before = toPerson(w).length
+    await minutes(w, 2)
+    expect(new Set(toPerson(w).slice(before).map(x => /agent (\S+)/.exec(x)?.[1])).size).toBe(6)
+  })
+
+  test('a second board that cannot be read now and then does not count as progress', { timeoutMs: 20_000 }, async ($, on) => {
+    const w = await background($, on)
+    w.tickets.pop()
+    w.boards.video = { lanes: [{ id: 'critique', agentic: true, context: '' }], tickets: [still('T8QS1Y', T0)] }
+    w.runsLook = paths => paths.map((_, i) => `f ${i} 0`).join('\n')
+    await minutes(w, 8)
+    const { lanes } = w.boards.video
+    delete w.boards.video.lanes
+    await minutes(w, 2)
+    w.boards.video.lanes = lanes
+    await minutes(w, 13)
+    expect(toAgent(w)).toHaveLength(1)
+  })
+
+  test('a run whose output is unknown is never judged, whatever was started after it', { timeoutMs: 20_000 }, async ($, on) => {
+    const w = await background($, on, { pathless: true })
+    w.pathless = false
+    await $.tool.call({ tool: 'Bash', command: 'npm test', agentId: 'a1' } as never)
+    await $.tool.call({ tool: 'Monitor', description: 'CI', command: 'x', timeout_ms: 1, agentId: 'a1' } as never)
+    w.runsLook = paths => paths.map((_, i) => `f ${i} 0`).join('\n')
+    await minutes(w, 25)
+    expect(toAgent(w)).toEqual([])
+    expect(toPerson(w)).toEqual([])
+  })
+
+  // 156VB9: the tickets talked about stand on top, with what can be done.
+  const BACKLOG = { handle: 'B4CKL6', title: 'a new idea', goal: 'why it is there', status: 'backlog', next_lane: 'todo', question: '', review: {} }
+  // The shipped board's first lanes: the world's own board has none before the work.
+  const ideas = (w: World, ...tickets: { handle: string; status: string }[]) => {
+    w.boards.ideas = { lanes: [{ id: 'backlog', agentic: false, context: '' }, { id: 'todo', agentic: false, context: '' }, { id: 'in-progress', agentic: true, context: '' }], tickets }
+    for (const x of tickets) w.shows[x.handle] = { status: x.status }
+  }
+  const wrote = async ($: Test$, w: World, text: string, kind = 'composer') => {
+    await $.prompt.submit({ text, origin: { kind } } as never).catch(() => undefined)
+    await w.clock.settle()
+  }
+  const talkedRows = async ($: Test$) => ((await (await $.ui.mount(BAND)).findAll({ type: 'Text' })).map(x => /^([0-9A-Z]{6}) \| /.exec(x.text)?.[1]).filter(x => x !== undefined))
+  const writes = (w: World) => w.ran.filter(r => r[0] === 'jaira' && !r.includes('--dry-run') && ['move', 'set', 'note', 'dod', 'pull', 'claim'].includes(r[1]!))
+
+  test('the tickets of the last message stand on top, then those of the last answer, and only what is on a board', async ($, on) => {
+    const w = world(on)
+    ideas(w, BACKLOG)
+    await startSession($)
+    await wrote($, w, 'setz B4CKL6 auf todo, und was ist mit N0TH3R?')
+    expect((await talkedRows($))[0]).toBe('B4CKL6')
+    await answer($, 'B4CKL6 waits, T8QS1Y is at work.')
+    await w.clock.settle()
+    expect((await talkedRows($)).slice(0, 2)).toEqual(['B4CKL6', 'T8QS1Y'])
+    expect(await talkedRows($)).not.toContain('N0TH3R')
+    // The next message names none: only the answer's are left.
+    await wrote($, w, 'danke')
+    await answer($, 'About T8QS1Y again.')
+    await w.clock.settle()
+    expect((await talkedRows($))[0]).toBe('T8QS1Y')
+    expect(await talkedRows($)).not.toContain('B4CKL6')
+    expect(writes(w)).toEqual([])
+  })
+
+  test('each has Open and the step its lane allows; one that waits for the person keeps the buttons it had', async ($, on) => {
+    const w = world(on)
+    ideas(w, BACKLOG)
+    await startSession($)
+    await wrote($, w, 'B4CKL6 T8QS1Y MG677R')
+    const band = await $.ui.mount(BAND)
+    for (const id of ['B4CKL6', 'T8QS1Y', 'MG677R']) expect(await band.find({ key: `open-${id}` })).toBeDefined()
+    expect(await band.find({ key: 'step-B4CKL6' })).toBeDefined()
+    expect(await band.find({ key: 'step-T8QS1Y' })).toBeUndefined()
+    expect(await band.find({ key: 'step-MG677R' })).toBeUndefined()
+    expect(await band.find({ key: 'acceptance-MG677R' })).toBeDefined()
+    expect((await talkedRows($)).filter(x => x === 'MG677R')).toHaveLength(1)
+    await band.press({ key: 'open-B4CKL6' })
+    expect(w.opened.at(-1)).toMatchObject({ id: 'cockpit-overview' })
+    const pane = await $.ui.mount({ plugin: 'jaira-cockpit', surface: 'terminal', component: 'Pane', requestId: 'cockpit-overview', props: { title: 'Board overview', isFocused: true, bodyColumns: 100, placement: 'dock', scroll: { offset: 0, bodyRows: 40 }, view: {} } } as never)
+    expect(await pane.find({ type: 'Text', text: /why it is there/ })).toBeDefined()
+    expect(writes(w)).toEqual([])
+  })
+
+  test('a step is written by the press alone, as the person\'s, and not once the ticket has gone on', async ($, on) => {
+    const w = world(on)
+    ideas(w, BACKLOG)
+    await startSession($)
+    await wrote($, w, 'B4CKL6 auf todo')
+    expect(writes(w)).toEqual([])
+    const band = await $.ui.mount(BAND)
+    w.shows.B4CKL6 = { status: 'in-progress' }
+    await band.press({ key: 'step-B4CKL6' })
+    expect(ran(w, 'jaira', 'move', 'B4CKL6').filter(r => !r.includes('--dry-run'))).toEqual([])
+    w.shows.B4CKL6 = { status: 'backlog' }
+    await w.clock.advance(60_000)
+    await (await $.ui.mount(BAND)).press({ key: 'step-B4CKL6' })
+    expect(ran(w, 'jaira', 'move', 'B4CKL6', '--to', 'todo').filter(r => !r.includes('--dry-run'))).toHaveLength(1)
+    expect(w.asPerson).toContain('move B4CKL6 --to todo')
+  })
+
+  test('a step whose gate is open says what is missing, and has no button', async ($, on) => {
+    const w = world(on)
+    ideas(w, BACKLOG)
+    w.refuseDry = { todo: JSON.stringify({ error: { message: 'no', violations: [{ code: 'missing', message: 'lane "todo" requires a goal' }, { code: 'missing', message: 'and a context' }] } }) }
+    await startSession($)
+    await wrote($, w, 'B4CKL6')
+    const band = await $.ui.mount(BAND)
+    // Before the title: a narrow row cuts from its end.
+    expect(await band.find({ type: 'Text', text: /todo not yet: lane "todo" requires a goal \(\+1\) \| a new idea/ })).toBeDefined()
+    expect(await band.find({ key: 'step-B4CKL6' })).toBeUndefined()
+  })
+
+  test('many ids: three rows and how many more, which a press shows', async ($, on) => {
+    const w = world(on)
+    const many = Array.from({ length: 9 }, (_, i) => ({ ...BACKLOG, handle: `B4CK0${i}` }))
+    ideas(w, ...many)
+    await startSession($)
+    await wrote($, w, many.map(x => x.handle).join(' '))
+    expect(await talkedRows($)).toEqual(['B4CK00', 'B4CK01', 'B4CK02'])
+    // The gates of the three on show are asked, no others.
+    expect(new Set(ran(w, 'jaira', 'move').map(r => r[2]))).toEqual(new Set(['B4CK00', 'B4CK01', 'B4CK02']))
+    const band = await $.ui.mount(BAND)
+    expect((await band.find({ key: 'talk-more' }))?.props.label).toBe('+6 more talked about')
+    await band.press({ key: 'talk-more' })
+    expect(await talkedRows($)).toHaveLength(9)
+    await (await $.ui.mount(BAND)).press({ key: 'talk-fewer' })
+    expect(await talkedRows($)).toHaveLength(3)
+  })
+
+  for (const by of ['message', 'answer']) test(`a waiting ticket the ${by} brings up has its marks at once`, async ($, on) => {
+    const w = world(on)
+    const five = ['A', 'B', 'C', 'D', 'E'].map(x => ({ ...SIGNOFF, handle: `S1GN0${x}` }))
+    w.tickets = five
+    w.hunts = Object.fromEntries(five.map(x => [x.handle, { at: 'abc1234', state: 'ok' }]))
+    await startSession($)
+    if (by === 'message') await wrote($, w, 'S1GN0E')
+    else {
+      await answer($, 'S1GN0E waits')
+      await w.clock.settle()
+    }
+    expect(await (await $.ui.mount(BAND)).find({ type: 'Text', text: /^S1GN0E .*bughunt ✓/ })).toBeDefined()
+  })
+
+  test('the ticket open in the Acceptance pane keeps its hunt when the talk moves on', async ($, on) => {
+    const w = world(on)
+    const five = ['A', 'B', 'C', 'D', 'E'].map(x => ({ ...SIGNOFF, handle: `S1GN0${x}` }))
+    w.tickets = five
+    w.hunts = Object.fromEntries(five.map(x => [x.handle, { at: 'abc1234', state: 'ok' }]))
+    await startSession($)
+    await wrote($, w, 'S1GN0E')
+    await (await $.ui.mount(BAND)).press({ key: 'acceptance-S1GN0E' })
+    const mounted = await $.ui.mount(ACCEPT('Acceptance of S1GN0E'))
+    const pane = async () => (await mounted.findAll({ type: 'Text' })).map(x => x.text).join('\n')
+    const before = await pane()
+    await wrote($, w, 'S1GN0A S1GN0B S1GN0C')
+    expect(await pane()).toBe(before)
+  })
+
+  test('a command the person types names its tickets too; what the cockpit or another tab types names none', async ($, on) => {
+    const w = world(on)
+    w.tickets = [WORKING]
+    ideas(w, BACKLOG)
+    await startSession($)
+    await wrote($, w, 'T8QS1Y')
+    await wrote($, w, '/some-skill B4CKL6')
+    expect(await talkedRows($)).toEqual(['B4CKL6'])
+    await wrote($, w, '[jaira-cockpit] T8QS1Y goes on')
+    await wrote($, w, '<hc from="x">T8QS1Y')
+    expect(await talkedRows($)).toEqual(['B4CKL6'])
+  })
+
+  test('a decision picked while the marks are being read stays picked', async ($, on) => {
+    const w = world(on)
+    // The ticket as a read that began before the pick has it: without the decision.
+    w.bodies.MG677R = '## Progress\n\n- **2026-11-20 18:00 · Alex** — explain: One key for all branches?\n1) one key\n2) a key each\nRecommendation: 2 - they never mix'
+    await startSession($)
+    await (await $.ui.mount(BAND)).press({ key: 'read-MG677R' })
+    const pane = await $.ui.mount(EXPLANATION('Explanation of MG677R'))
+    await pane.press({ key: 'pick-MG677R-2' })
+    await wrote($, w, 'und MG677R?')
+    await (await $.ui.mount(BAND)).press({ key: 'read-MG677R' })
+    expect(await pane.find({ type: 'Text', text: /^Decided:/ })).toBeDefined()
+    expect(await pane.find({ key: 'pick-MG677R-2' })).toBeUndefined()
+  })
+
+  test('a pasted document, a quote and an agent\'s report put no ticket there', async ($, on) => {
+    const w = world(on)
+    w.tickets = [WORKING]
+    ideas(w, BACKLOG)
+    on('prompt.edit', ($$, e) => ({ text: e.text + e.inputText, cursor: 0 }))
+    await startSession($)
+    const doc = 'Report of the night\nB4CKL6 is red\n'
+    await ($ as unknown as { prompt: { edit: (e: object) => Promise<unknown> } }).prompt.edit({ origin: { kind: 'composer' }, text: '', cursor: 0, start: 0, end: 0, inputText: doc })
+    await wrote($, w, `${doc}\nwas heisst das?\n> T8QS1Y`)
+    expect(await talkedRows($)).toEqual([])
+    await wrote($, w, 'jaira: B4CKL6 testing -> signoff', 'peer')
+    await wrote($, w, '<task-notification>\n<result>T8QS1Y</result>\n</task-notification>', 'task-notification')
+    expect(await talkedRows($)).toEqual([])
+    // Called back from the history it comes without a paste, and is no word of theirs either.
+    await wrote($, w, `${doc}\nnochmal`)
+    expect(await talkedRows($)).toEqual([])
+    await wrote($, w, 'dann B4CKL6')
+    expect(await talkedRows($)).toEqual(['B4CKL6'])
   })
 
   // ZZAX2Y: on 2026-12-28 Linux ended workers and the teamlead, and nobody said so.

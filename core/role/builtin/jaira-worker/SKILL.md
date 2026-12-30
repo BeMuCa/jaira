@@ -67,6 +67,20 @@ for a whole turn to tell it that nothing is wanted. The cockpit watches your tab
 and wakes the teamlead itself when both stand still: after 5 minutes, or after
 20 when your newest note starts with `waiting:`. So write that note first.
 
+"Still working" is something you have seen, never something you assume: before
+you write or say it of a run or an agent, look whether it gets on. New output
+since you last looked, CPU time that grows (`ps -o cputime= -p <pid>`, twice), a
+newer note or change on the ticket: one of them, or it hangs. How long it runs
+says nothing: on 2026-12-28 a test run that waited for input was "still working"
+for two days. A run that hangs you stop, find out why, and start again with a
+time limit and `</dev/null`.
+
+A background subagent has no tab. There the cockpit looks at the runs it left in
+the background, and after 20 minutes without any progress it sends you a line
+that starts with `jaira-cockpit: what you wait for has not moved`. Look at that
+run then and act, or note why it is right that it is quiet: the next line after
+that goes to the person.
+
 What comes back is the hand-back, whatever shape it arrives in: a
 task-notification, an agent's message, or a text that starts with
 `[shortened by jaira-cockpit] <ID>` and ends with where the full report is.

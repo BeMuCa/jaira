@@ -703,6 +703,18 @@ gh pr list --state open        # or glab mr list: which pull requests are still 
 List only what is still open, and show that list only when it changed since you
 last showed it — not appended to every message.
 
+**Never say "still working" before you have looked.** That an agent "waits for
+its own background work" says only that it waits, not that the work gets on: on
+2026-12-28 one waited two days for a test run that hung, and the person noticed
+first. So before you report an agent as at work, find one sign of progress since
+you last looked: a newer `updated_at` or note on the ticket, a commit, an output
+file that grew, CPU time of its run that grows. None of them: say that it stands
+still and since when, look at what it waits for, and wake it or stop it. The
+cockpit watches your background agents too: after 20 minutes without progress it
+tells the agent, and where that changes nothing it wakes you with
+`the background agent ... stands still`. That line is the person's to hear, in
+your next words.
+
 **What a worker sends you is one line, and the details are on the ticket.** A
 worker, dispatcher or bug hunt hands back its status line (`jaira: <ID> <from>
 -> <to> · …`), with one `needs you: <what>` line above it when something waits
