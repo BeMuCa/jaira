@@ -668,7 +668,7 @@ func dropSecondBlock(root, name, keep string, dry bool) (action string, err erro
 		return "", nil
 	}
 	nl := lineEnding(s)
-	local := localText(s)
+	local := strings.Trim(strings.TrimPrefix(agentfile.Local(s), jairaMarkerLocal), "\r\n")
 	if local != "" {
 		kept, err := os.ReadFile(filepath.Join(root, keep))
 		if err != nil && !os.IsNotExist(err) {
@@ -691,19 +691,6 @@ func dropSecondBlock(root, name, keep string, dry bool) (action string, err erro
 		}
 	}
 	return "second block removed, " + keep + " carries it", nil
-}
-
-// localText is what a person wrote into the block's local area, "" without one.
-func localText(s string) string {
-	start, end, ok := agentfile.Bounds(s)
-	if !ok {
-		return ""
-	}
-	i := strings.Index(s[start:end], jairaMarkerLocal)
-	if i < 0 {
-		return ""
-	}
-	return strings.Trim(s[start+i+len(jairaMarkerLocal):end], "\r\n")
 }
 
 // chosenAgentFiles is where the block goes when nobody says: the files that

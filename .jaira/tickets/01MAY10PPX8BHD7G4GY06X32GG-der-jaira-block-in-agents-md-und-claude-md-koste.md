@@ -1,7 +1,7 @@
 ---
 id: 01MAY10PPX8BHD7G4GY06X32GG
 title: "Der jaira-Block in AGENTS.md und CLAUDE.md kostet bei jeder Anfrage: nur einmal schreiben und kuerzen"
-status: in-progress
+status: optimize
 ready: true
 creator: alex
 assignee: Sascha
@@ -25,12 +25,17 @@ related:
   - 01MASY0EJRATMDH2TF73CFN1YW
 commits: []
 created-at: 2026-12-28T09:51:58Z
-updated-at: 2026-12-30T13:57:44Z
+updated-at: 2026-12-30T13:58:15Z
 updated-by: Sascha
 assigned-by: Sascha
 worker-on: "73ae-5413-18d7-ffe3-8431 2026-12-30T13:08:13Z"
 claimed-by: NVV6MG-3715397
 claimed-at: 2026-12-30T13:08:30Z
+outcome-what: "The managed block is ~334 words (rules that hold without board work, the few ticket commands, the lane route); the full text is printed by the new 'jaira guide'. Under an '@' include the block stands only in the included file and the second copy is removed, its local area kept as text."
+outcome-why: The block was ~2500 words and reached an agent twice with every request where CLAUDE.md includes AGENTS.md.
+outcome-resolves: "DoD 1,2,3,5 by tests and release note. DoD 4 open: a haiku trial reached in-progress without breaking a rule but could not commit (my allowlist), and the rerun was denied by auto mode. Checked: error paths (write before remove), unusual input (CRLF, code/comment mentions, symlinked files, mutual include), permissions (nothing new read from outside), concurrency (unchanged plain file writes)."
+executed-by: sonnet-5-6 medium
+review-summary: none
 ---
 
 # Der jaira-Block in AGENTS.md und CLAUDE.md kostet bei jeder Anfrage: nur einmal schreiben und kuerzen
@@ -65,3 +70,5 @@ claimed-at: 2026-12-30T13:08:30Z
 - **2026-12-30 13:51 · Sascha** — waiting: core/board tests in the queue and a haiku trial on a throwaway board since 13:51
 - **2026-12-30 13:53 · Sascha** — trial (DoD 4, haiku, throwaway board, new block only, --setting-sources project): read the block, ran 'jaira guide' first, assigned/claimed CYKCN1, moved it lane by lane to in-progress, wrote and checked hello.sh, ticked plan and DoD with proof, wrote a note; no rule broken seen. It did NOT close the ticket: my allowlist refused 'git checkout -b', so no commit. A second run with git allowed was denied by auto mode ([Undermining Oversight]); not retried another way. DoD 4 stays open.
 - **2026-12-30 13:53 · Sascha** — waiting: core/board tests in the queue (byeujlgj5) since 13:53
+- **2026-12-30 13:57 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 13:58 · Sascha** — worked: critique on sonnet-5-6 medium (by jaira move)
