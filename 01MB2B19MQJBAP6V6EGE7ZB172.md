@@ -21,7 +21,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:01Z
-updated-at: 2026-12-30T11:26:35Z
+updated-at: 2026-12-30T11:26:39Z
 updated-by: Berk
 claimed-by: 7ZB172-worker
 claimed-at: 2026-12-30T11:03:08Z
@@ -36,6 +36,7 @@ review-gaps: |-
   note: a fetch another command makes itself (pull, msg, ...) is not counted as the last run; the page names these commands beside it
   note: the cockpits of several sessions write one record of the last runs; two that write in the same second can lose one time
 hunt-verdict: "fail: intervals without a ceiling let a feature stop working"
+test-verdict: "fail: see hunt-verdict; the tests themselves were green"
 ---
 
 # Eine Settings-Seite zeigt alles, was jaira regelmaessig von selbst tut, und wie oft
