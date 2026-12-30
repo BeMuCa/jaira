@@ -1,0 +1,40 @@
+---
+id: 01MB271RZZA239P2Y1DS0PME2J
+title: "Ziel eines Tickets ist allein verstaendlich, ohne andere Tickets oder Berichte zu kennen"
+status: backlog
+ready: false
+creator: Berk
+goal: "Ein Mensch, der nur Titel und Ziel eines Tickets liest, weiss, was am Ende anders ist und fuer wen."
+context: |-
+  Berk am 30.12.2026 zu XX3ZN7: das Ziel lautete 'Dasselbe wie Ticket 8 ohne Herdr, als Gegenstueck zu claude --bg'. 'Ticket 8' war eine Nummer in einem Bericht, der nur auf einem Rechner liegt. Niemand versteht das.
+  Heute verlangen AGENTS.md und die Rollen nur vom Kontext, dass ihn ein Fremder versteht. Fuer das Ziel steht dort nur 'one sentence' (core/role/jaira/SKILL.md, jaira-role-brainstorm/SKILL.md, Lane brainstorm).
+definition-of-done: "Der erzeugte Block in AGENTS.md/CLAUDE.md, die Rollen jaira und jaira-role-brainstorm und die Lane brainstorm sagen: das Ziel steht fuer sich allein, ohne Verweis auf andere Tickets, Nummern aus Berichten oder Dateien, mit einem schlechten und einem guten Beispiel"
+tags:
+  - cli
+blocked-by: []
+related: []
+commits: []
+created-at: 2026-12-30T00:54:22Z
+updated-at: 2026-12-30T00:54:22Z
+---
+
+# Ziel eines Tickets ist allein verstaendlich, ohne andere Tickets oder Berichte zu kennen
+
+## Definition of Done
+
+- [ ] Der erzeugte Block in AGENTS.md/CLAUDE.md, die Rollen jaira und jaira-role-brainstorm und die Lane brainstorm sagen: das Ziel steht fuer sich allein, ohne Verweis auf andere Tickets, Nummern aus Berichten oder Dateien, mit einem schlechten und einem guten Beispiel
+- [ ] jaira create und jaira set warnen auf stderr, wenn das Ziel auf ein anderes Ticket verweist statt es zu sagen ('Dasselbe wie', 'same as', 'wie Ticket 8'); das Ticket wird trotzdem angelegt; Test
+- [ ] Ein Ziel, das nur eine Ticket-ID erwaehnt, aber allein verstaendlich ist, loest keine Warnung aus; Test
+- [ ] Release-Notiz in core/release/notes/<HANDLE>.md
+
+## Options
+
+- [ ] brainstorm
+- [ ] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+## Progress
+
