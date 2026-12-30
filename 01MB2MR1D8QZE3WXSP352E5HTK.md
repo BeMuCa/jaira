@@ -24,7 +24,7 @@ commits:
   - 4ee17805ad0790d0885bb2832ce5d999e7318b2b
   - e8aa38e78d8a22309c1d119ec3d2830803171415
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T06:27:10Z
+updated-at: 2026-12-30T06:27:14Z
 updated-by: Berk
 claimed-by: 2E5HTK-worker
 claimed-at: 2026-12-30T05:26:41Z
@@ -39,7 +39,7 @@ hunt-verdict: "fail: the page takes the shared line for settled"
 round: 4
 back-from: testing
 back-by: lane
-back-count: 3
+back-count: "0"
 question: ""
 ---
 
