@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:03:57Z
-updated-at: 2026-12-30T08:35:21Z
+updated-at: 2026-12-30T08:35:27Z
 updated-by: Berk
 claimed-by: C1QSWR-worker
 claimed-at: 2026-12-30T07:57:31Z
@@ -29,7 +29,7 @@ executed-by: opus-5-6 medium
 review-summary: none
 review-gaps: "ForgetRead went into Keep, one write for all marks; the expiry of derived entries went out again"
 test-verdict: "pass: core/inbox, core/settings, core/release whole and go test ./internal/tui -run 'Settings|TheBoardDrops|Inbox|Comms|Notif|Section', ./internal/cli -run 'Inbox|WhatIsOver|Notices|Page' green at 4684f75b4; real board: the entry seen 4 days ago and the one arrived 31 days ago are gone, their neighbours stay, 0 keeps all; three commands at once leave one state; a read-only folder gives an error, exit 1 and an unchanged file. Item 8 left for the person"
-hunt-verdict: "fail: the expiry of a board state came back in another worktree or outlived it (2 blockers, the same class as before)"
+hunt-verdict: "pass: closing hunt done at 4684f75b4 and a secrets hunt before it; 5 blockers in 4 readings, 4 fixed (unreadable settings delete nothing; what the board asks never expires), the fifth a known limit by decision (teamlead 2026-12-30): a pull request closed twice within 30 days is announced once. Notes: a first-key notice nobody looked at leaves after 30 days; a control fault that is over stays until x; a dangling settings link counts as no file"
 round: 3
 back-from: testing
 back-by: lane
