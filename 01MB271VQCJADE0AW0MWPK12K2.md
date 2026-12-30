@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:25Z
-updated-at: 2026-12-30T10:47:15Z
+updated-at: 2026-12-30T10:47:18Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -33,7 +33,8 @@ claimed-at: 2026-12-30T10:24:07Z
   proof: internal/tui/hand_test.go TestHandingATicketOverOnTheBoard; internal/cli/handover_test.go TestHandoverWithoutABranch (inbox and show)
 - [x] Eine Uebergabe ohne Branch geht auch auf der Kommandozeile mit Nachricht; Test
   proof: internal/cli/handover_test.go TestHandoverWithoutABranch
-- [ ] Agenten kennen den Befehl: die Rolle jaira sagt, wann man uebergibt und dass eine Nachricht dazugehoert
+- [x] Agenten kennen den Befehl: die Rolle jaira sagt, wann man uebergibt und dass eine Nachricht dazugehoert
+  proof: core/role/jaira/SKILL.md section Handing a ticket to somebody, and taking one over
 - [ ] Release-Notiz in core/release/notes/<HANDLE>.md; Hilfe (?) stimmt
 - [ ] Auch beim Uebernehmen (jaira take, jaira pull --steal und auf dem Board) kann man optional schreiben, warum; die bisher zustaendige Person sieht den Text unter TAKEN OVER und am Ticket; Test
 
