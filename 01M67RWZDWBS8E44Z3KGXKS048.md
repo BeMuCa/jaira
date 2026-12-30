@@ -18,8 +18,8 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-10-31T01:24:02Z
-updated-at: 2026-10-31T03:00:59Z
-updated-by: berkc
+updated-at: 2026-12-30T00:52:00Z
+updated-by: Berk
 claimed-by: berk-ca-3153991
 claimed-at: 2026-10-31T02:32:33Z
 outcome-what: "docs/how-to-work-with-jaira.html:387 trennt jetzt Schluss: shipped-Board = critique, optimize, review; ohne Angabe = letzte Agenten-Lane vor der ersten Menschen-Lane; Commit 065df0d9"
@@ -80,3 +80,55 @@ review-check: |-
 - **2026-10-31 02:40 · berkc** — Step 4 done: internal/cli stripLaneContexts helper added; TestLanesAndForLaneReportContext, TestAnInvalidContextIsReportedNotDropped, TestAnInvalidContextLeavesTheDefaultFresh run runLanes once, then strip. go test ./internal/cli -run Context and ./core/board: ok.
 - **2026-10-31 02:45 · berkc** — critique (fresh): three stale 'only review is fresh' statements the diff missed — worker SKILL.md:16, teamlead SKILL.md:143 (+ shipped hash), docs/how-to-work-with-jaira.html:387. Everything else stands (see review-summary). Fix those and return to critique.
 - **2026-10-31 02:50 · berkc** — critique r2: worker:16 and teamlead:143(+hash) fixed. docs/how-to-work-with-jaira.html:387 fix merged the two clauses so the German text now says the no-declaration default is critique/optimize/review ('also'); separate them as README.md:840-843 does: shipped board = critique, optimize, review; no declaration = last agentic lane before the first human lane. Only remaining finding.
+- **2026-12-30 00:52 · Berk** — jaira update found a ticket file in the checkout jaira-milestone-abnahme that says something else, and left this ticket as it is.
+  A copy of the file: ~/.jaira/state/jaira-3c8998f5/outbox/refused/01M67RWZDWBS8E44Z3KGXKS048-20261230T005200.569312141.md
+  '-' is only here, '+' only in the file; notes like this one that only stand here are left out:
+  > @@ -1,7 +1,7 @@
+  >  ---
+  >  id: 01M67RWZDWBS8E44Z3KGXKS048
+  >  title: "critique und optimize laufen je in einem frischen Agenten, nicht im Agenten, der gebaut hat"
+  > -status: signoff
+  > +status: in-progress
+  >  ready: true
+  >  creator: berkc
+  >  assignee: berkc
+  > @@ -18,28 +18,21 @@ blocked-by: []
+  >  related: []
+  >  commits: []
+  >  created-at: 2026-10-31T01:24:02Z
+  > -updated-at: 2026-10-31T03:00:59Z
+  > +updated-at: 2026-10-31T02:50:31Z
+  >  updated-by: berkc
+  >  claimed-by: berk-ca-3153991
+  >  claimed-at: 2026-10-31T02:32:33Z
+  > -outcome-what: "docs/how-to-work-with-jaira.html:387 trennt jetzt Schluss: shipped-Board = critique, optimize, review; ohne Angabe = letzte Agenten-Lane vor der ersten Menschen-Lane; Commit 065df0d9"
+  > -outcome-why: "critique r2 (02:50): beide Klauseln waren im Satz verschmolzen, so dass der Default critique/optimize/review las"
+  > -outcome-resolves: "docs/how-to-work-with-jaira.html:387 nennt die drei Lanes fuer das shipped-Board und beschreibt den Default getrennt, wie README.md:840-843"
+  > -review-summary: "Adds context: fresh to the shipped lane files core/lane/builtin/25-critique.md, 26-optimize.md and 40-review.md (review now declares it explicitly, because once any lane declares context the implied review default switches off) and to this board's .jaira/lanes copies; new hashes appended to core/shipped/shipped.sha256 so jaira update --lanes recognises the old files and replaces them. The AGENTS.md/CLAUDE.md lane block now marks critique and optimize as fresh context. jaira-worker SKILL names critique, optimize, review as the fresh lanes, narrows 'judging your own work' to non-fresh lanes (testing), and says a fresh lane moving into another fresh lane (critique->optimize) gets a NEW agent; jaira-teamlead SKILL, README and the German docs page say the same. Tests: core/lane and internal/cli context tests now assert the shipped offer is critique,optimize,review and strip context lines (stripLaneContexts) to keep testing the old-board default. Release note core/release/notes/XKS048.md: one plain line plus a '- !' line for hand-edited lane files that update --lanes skips."
+  > +outcome-what: "drei veraltete Stellen korrigiert: worker SKILL.md:16 und teamlead SKILL.md:143 nennen critique, optimize und review; docs/how-to-work-with-jaira.html:387 ebenso; shipped.sha256 um beide SKILL.md-Hashes ergaenzt; Commit a4194dff"
+  > +outcome-why: "critique fand drei Stellen, die noch nur review als frische Lane nennen (Review-Summary 02:45)"
+  > +outcome-resolves: "die drei genannten Stellen sagen jetzt critique, optimize und review; go test ./core/role ./core/shipped gruen"
+  > +review-summary: |-
+  > +  core/role/builtin/jaira-worker/SKILL.md:16 still says "On the shipped board that is `review`." — change to critique, optimize and review (the change made all three fresh; step 4 and line 157 already say so)
+  > +  core/role/builtin/jaira-teamlead/SKILL.md:143 "only a lane marked fresh context — `review` on the shipped board —" — name critique, optimize and review, as README.md:78 now does; append the new teamlead SKILL hash to core/shipped/shipped.sha256
+  > +  docs/how-to-work-with-jaira.html:387 (German worker row) "also <code>review</code>" — name critique, optimize und review on the shipped board, keep the no-declaration default sentence as README.md:840 does
+  > +  Left alone: lane files, AGENTS.md/CLAUDE.md lane block, impliedFresh/review decision (note 02:35), setUpOldBoard (note 02:38), release note incl. "- !" line for hand-edited lane files, worker step 4 fresh->fresh line, dispatcher unchanged (one worker per lane already) — all sound
+  > +  round 2: worker SKILL.md:16 fixed; teamlead SKILL.md:143 fixed + hash appended (core/shipped ok)
+  > +  docs/how-to-work-with-jaira.html:387 still wrong: 'ohne Angabe die letzte Agenten-Lane vor der ersten Menschen-Lane, auf dem ausgelieferten Board also critique, optimize und review' says the no-declaration default IS those three. Split it like README.md:840-843: 'Nur eine Lane mit <code>context: fresh</code> – auf dem ausgelieferten Board <code>critique</code>, <code>optimize</code> und <code>review</code>; ohne Angabe die letzte Agenten-Lane vor der ersten Menschen-Lane – bekommt ...'
+  >  round: 3
+  > -review-gaps: |-
+  > -  note: stripLaneContexts is duplicated verbatim in core/lane/context_test.go and internal/cli/context_test.go (test-only, different packages)
+  > -  note: a board whose critique.md was hand-edited (e.g. notes added to input-requires, as an older release note suggested) gets no context line from update --lanes; the '- !' release line covers it, nothing enforces it
+  > -test-verdict: "pass: touched-package tests green (core/lane, core/role, core/shipped, internal/cli minus the 3 hangers; whole suite not run), DoD 1-3 verified in the tree, behaviour exercised on a scratch clone (update --lanes on an old board, --for-lane critique|optimize|review context fresh)"
+  > -review-verdict: "pass: all three DoD items hold on the diff and verified by hand - fresh build: update --lanes on a board with context lines stripped reports 'lanes: 3 updated', jaira lanes then shows critique/optimize/review fresh, show --for-lane critique --json carries \"context\": \"fresh\"; go test ./core/lane ./core/shipped and internal/cli -run Context|ForLane|Lanes pass. No defects found."
+  > -review-round: 3
+  > -review-check: |-
+  > -  1. cd into the branch checkout, run: go build -o /tmp/jx ./cmd/jaira
+  > -  2. mkdir /tmp/b && cd /tmp/b && git init && /tmp/jx init && /tmp/jx lanes add critique && /tmp/jx lanes add optimize
+  > -  3. run: /tmp/jx lanes - the CONTEXT column says fresh on critique, optimize and review, dash elsewhere
+  > -  4. simulate an old board: sed -i '/^context: fresh$/d' .jaira/lanes/*.md, then /tmp/jx update --lanes - it prints 'lanes: 3 updated' and the XKS048 note lines; /tmp/jx lanes shows fresh on the three again
+  > -  5. /tmp/jx create t --goal g --context c --dod d, then /tmp/jx show <id> --for-lane critique --json - see "context": "fresh"
+  > -  6. open core/role/builtin/jaira-worker/SKILL.md line 16 and step 4: critique, optimize, review named as fresh; a fresh lane handing to another fresh lane starts a new agent
+  >  ---
+  >  
+  >  # critique und optimize laufen je in einem frischen Agenten, nicht im Agenten, der gebaut hat
