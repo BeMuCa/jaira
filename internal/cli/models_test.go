@@ -222,6 +222,9 @@ func TestATicketNamesItsOwnModel(t *testing.T) {
 		t.Fatal(err)
 	}
 	check("sonnet high", ".jaira/models")
+	if got := jsonCLI(t, dir, "show", h)["model"]; got != "" {
+		t.Errorf("show --json hands on a model no agent is started on: %v", got)
+	}
 	if out, _ := runCLI(t, dir, "validate"); !strings.Contains(out, "no agent is started on it") {
 		t.Errorf("validate does not name the hand-written model:\n%s", out)
 	}

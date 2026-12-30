@@ -1587,6 +1587,16 @@ func nextLaneIDs(t *ticket.Ticket, lanes *lane.Set) []string {
 	return ids
 }
 
+// usableModel is a ticket's model as an agent is started on it, "" for one no
+// agent is started on, so that no reader shows it as the model in use.
+func usableModel(v string) string {
+	m, err := settings.ParseModel(v)
+	if err != nil || m.Model == "" {
+		return ""
+	}
+	return strings.TrimSpace(m.Model + " " + m.Effort)
+}
+
 // backJSON is the last send-back as jaira recorded it, as show --json and
 // the --for-lane payload both print it.
 func backJSON(t *ticket.Ticket) map[string]any {
@@ -1631,7 +1641,7 @@ func ticketJSONAs(t *ticket.Ticket, lanes *lane.Set, name func(string) string) m
 		"assignee":           name(t.Assignee),
 		"executed_by":        t.ExecutedBy,
 		"mode":               t.Mode,
-		"model":              t.Model,
+		"model":              usableModel(t.Model),
 		"goal":               t.Goal,
 		"context":            t.Context,
 		"definition_of_done": t.DoD,

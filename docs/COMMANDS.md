@@ -417,7 +417,8 @@ one written by hand, which no agent is started on. It goes before
 `.jaira/models` and `settings.json` for the worker or dispatcher of that ticket
 and for its cheap lanes, through every way of starting one: `spawn.sh`, `jaira
 worker start` and `continue`, and a give-back. The strong lanes, the review
-among them, and the teamlead keep what the board names. Several tickets given
+among them, and the teamlead keep what the board names; where it names no `strong`
+model, the strong lanes a worker works itself run on the ticket's. Several tickets given
 to one worker take the first one's. A worker that already runs keeps its model.
 `jaira show <id>` says it in a `model` line; `show --json` carries `model` (the
 ticket's own), `worker_model`, `worker_effort` and `worker_model_source` (what

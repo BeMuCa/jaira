@@ -413,7 +413,8 @@ jaira set <id> model=sonnet        # "<model> [<effort>]"; model= takes it off
 The ticket's model goes before `.jaira/models` and `settings.json`, for its
 worker or dispatcher and the cheap lanes, and it stays on the ticket through a
 restart and a give-back. The strong lanes and the review keep the model the
-board gives them. A worker that already runs keeps the model it was started on.
+board gives them; where it names none, the lanes the worker works itself run on
+the ticket's model. A worker that already runs keeps the model it was started on.
 A group started as one worker takes the first ticket's model: set the largest
 one there. A model the person named is theirs: leave it. Small enough for the
 short path is also small enough for `haiku`; a ticket that needs `opus` is no
@@ -546,7 +547,8 @@ Agent(subagent_type: "claude",
                plus the numbered options of any question you could not ask.")
 ```
 
-`model` and `effort` are the worker's from `jaira show <id> --json`; leave out what is
+`model` and `effort` are `worker_model` and `worker_effort` of `jaira show <id>
+--json`; leave out what is
 empty, and for a full id pass its family, `sonnet` for `claude-sonnet-5-6`. Say
 plainly that it dies with your session.
 
