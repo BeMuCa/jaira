@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:27Z
-updated-at: 2026-12-30T07:06:19Z
+updated-at: 2026-12-30T07:06:22Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -37,6 +37,7 @@ claimed-at: 2026-12-30T07:03:16Z
   proof: internal/tui/notetickets_test.go TestMOnTicketsOffTheBoard, TestMOpensATicketThatIsOnlyOnItsRef
 - [x] Release-Notiz in core/release/notes/<HANDLE>.md; Hilfe (?) stimmt
   proof: core/release/notes/E48MAA.md; line 'i' of the help in internal/tui/view.go
+- [ ] seen by a person: m on the notification that names two tickets and on the question from a chat, on the demo board
 
 ## Options
 
