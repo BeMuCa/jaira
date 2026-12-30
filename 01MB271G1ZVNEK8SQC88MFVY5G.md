@@ -1,7 +1,7 @@
 ---
 id: 01MB271G1ZVNEK8SQC88MFVY5G
 title: Der Diff neben einem Ticket findet auch Commits auf einem Sammel-Branch
-status: review
+status: signoff
 ready: true
 creator: Berk
 goal: "Wer ein Ticket oeffnet, das auf Abnahme wartet, sieht rechts immer dessen Code-Aenderungen, oder liest dort den wahren Grund, warum es keine gibt."
@@ -23,7 +23,7 @@ commits:
   - c8649a014177e82a4c65a33cb05550a3819f9584
   - 557617e0a9d345b58da3d31b5f905da7f106d586
 created-at: 2026-12-30T00:54:13Z
-updated-at: 2026-12-30T02:10:21Z
+updated-at: 2026-12-30T02:10:22Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -72,6 +72,7 @@ review-check: |-
   2. Mit Pfeil rechts auf die Lane Human Review gehen, "Login: count tries per account" mit Enter öffnen: rechts steht "commits naming <Kürzel> on feat/...-login", ein Branch, der nach dem anderen Ticket heißt, darunter zweimal limit.go und kein text.go
   3. Esc, "Login: a friendlier error text" öffnen: rechts steht wie bisher "feat/...-login → main" mit limit.go und text.go
   4. Esc, "Check the release by hand" öffnen: rechts steht "No code found" und darunter, dass der Code auf einem anderen Rechner liegt oder das Ticket keinen hat
+given-back: 0 before round 6
 ---
 
 # Der Diff neben einem Ticket findet auch Commits auf einem Sammel-Branch
@@ -182,3 +183,4 @@ review-check: |-
 - **2026-12-30 01:58 · Berk** — waiting: frische Pruefung (review) since 02:58
 - **2026-12-30 02:10 · Berk** — review: die nachgestellten Kanten sind keine fix-now-Runde, weil die Entscheidung des Teamleads von 01:44 die Korrekturen schliesst; sie stehen als note: limit: in review-gaps
 - **2026-12-30 02:10 · Berk** — review: done at 557617e0a
+- **2026-12-30 02:10 · Berk** — worked: review on opus-5-6 medium (by jaira move)
