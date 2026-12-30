@@ -58,3 +58,25 @@ test('a character reference in a picture is not escaped twice', () => {
   assert.ok(html.includes('href="https://example.com/x?a=1&amp;y=2&amp;z=3"'), html);
   assert.ok(html.includes('>a &amp; b &#33;</a>'), html);
 });
+
+test('no spelling of raw HTML becomes a tag, not even after an opened raw block', () => {
+  for (const open of ['', '<code>', '<pre>', '<kbd>', '<script>', '<a href=x>']) {
+    for (const s of [
+      `a ${open} <img/src=//example.com/x>`,
+      `a ${open} <img src=//example.com/x `,
+      `${open} <img src="//example.com/x"alt=1>`,
+      `a ${open}\n\n<style/x>@import "//example.com/x";</style/x>`,
+      `a ${open} <form/action=//example.com/x><input/type=submit></form/x>`,
+      `<div>\n${open}\n<video src=//example.com/x>`,
+    ]) {
+      assert.doesNotMatch(render(s), /<(?!\/?(p|br|a)\b)/, s);
+      assert.doesNotMatch(render(s), /<a href=x/, s);
+    }
+  }
+});
+
+test('a picture with a blank description is a link with something to click', () => {
+  assert.match(render('![ ](https://example.com/c.png)'), />https:\/\/example\.com\/c\.png<\/a>/);
+  assert.match(render('![]()'), />image<\/a>/);
+  assert.match(render('[![]()](https://example.com/p)'), /<a href="https:\/\/example\.com\/p">image<\/a>/);
+});

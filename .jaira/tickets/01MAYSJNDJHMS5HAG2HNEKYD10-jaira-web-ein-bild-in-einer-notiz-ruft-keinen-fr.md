@@ -16,7 +16,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T17:01:12Z
-updated-at: 2026-12-30T01:17:15Z
+updated-at: 2026-12-30T01:45:38Z
 updated-by: Sascha
 assigned-by: Sascha
 claimed-by: NVV6MG-2511108
@@ -27,12 +27,12 @@ outcome-why: Opening a note made the browser ask a foreign server
 outcome-resolves: "All foreign markdown goes through renderMarkdown, which now loads no remote picture"
 review-summary: none
 review-gaps: none
-test-verdict: "pass: npm build+check+test 209/209, go test core/web core/release green, shipped-history ok; headless browser against jaira web on a scratch board: a note with two foreign pictures made 0 requests, both are links, data: picture stays; the change writes nothing; whole suite runs in the batch PR"
-hunt-verdict: "fail: empty link for a picture without description inside a link; character references escaped twice in a picture's link"
-round: 2
+test-verdict: "pass: npm build+check+test 211/211 after the fix; first round: go test core/web core/release green, headless browser saw 0 requests to the foreign server; data: picture inside a link stays, empty-description badge shows its address; whole suite runs in the batch PR"
+hunt-verdict: "fail: after an unclosed code/pre/kbd/script tag marked emits the rest of a note unescaped, a foreign picture loads"
+round: 3
 back-from: testing
 back-by: lane
-back-count: 1
+back-count: 2
 ---
 
 # jaira web: ein Bild in einer Notiz ruft keinen fremden Server auf
@@ -42,7 +42,7 @@ back-count: 1
 - [x] Ein Bild mit fremder Adresse erscheint als Link und wird nicht geladen; Test
   proof: core/web/ui/src/shared/lib/md.ts:31; md.test.ts 'a picture with a foreign address is a link, not a picture'
 - [x] Gilt fuer alles, was die Seite an fremdem Text zeigt; dist neu gebaut; core/release/notes/<ID>.md
-  proof: renderMarkdown is the only {@html} path (NoteItem.svelte, EpicList.svelte); dist rebuilt; core/release/notes/EKYD10.md; npm test 209/209, npm run check clean
+  proof: renderMarkdown is the only {@html} path (NoteItem.svelte, EpicList.svelte); dist rebuilt; core/release/notes/EKYD10.md; npm test 211/211, npm run check clean
 
 ## Options
 
@@ -70,3 +70,20 @@ back-count: 1
 - **2026-12-30 01:06 · Sascha** — bughunt: done at f57dbb5af - first hunt, 2 findings (2 change, 2 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/release/notes/EKYD10.md core/web/ui/dist/assets/index-CFd7gPLR.js core/web/ui/dist/index.html core/web/ui/src/shared/lib/markdown.ts core/web/ui/src/shared/lib/md.test.ts core/web/ui/src/shared/lib/md.ts
 - **2026-12-30 01:07 · Sascha** — worked: testing on sonnet-5-6 medium (by jaira move)
 - **2026-12-30 01:17 · Sascha** — waiting: web build and tests of the fix in the queue (b7epevt7f) since 01:17
+- **2026-12-30 01:32 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 01:32 · Sascha** — worked: critique on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 01:32 · Sascha** — worked: optimize on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 01:32 · Sascha** — waiting: bug hunter on the fix (subagent) since 01:32
+- **2026-12-30 01:33 · Sascha** — bughunt: change: core/web/ui/src/shared/lib/md.ts:40 - class: a description that is blank but not empty (or description and address both empty) counts as text and gives a link with nothing to see or click, also md.ts:22 (picture inside a link, where the outer link loses its clickable text); example: "![ ](https://example.com/c.png)" renders <a href="https://example.com/c.png"> </a>, "[![]()](https://example.com/p)" renders an empty <a>; edge, not a blocker; ran: node --experimental-strip-types md.parse on both
+- **2026-12-30 01:33 · Sascha** — hunt report: 1 finding (1 change, 0 blockers), a note on EKYD10 | read as a diff: md.ts, md.test.ts, index.html, with md.ts and markdown.ts and their callers read whole around it; bundle index-_HWuu0FZ.js checked by rebuild (byte-identical to the committed assets), not read as minified text; npm test 211/211 | not checked: rendering in a real browser through DOMPurify
+- **2026-12-30 01:34 · Sascha** — bughunt: done at 43e8cf607 - fix check, 1 findings (1 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/release/notes/EKYD10.md core/web/ui/dist/assets/index-_HWuu0FZ.js core/web/ui/dist/index.html core/web/ui/src/shared/lib/markdown.ts core/web/ui/src/shared/lib/md.test.ts core/web/ui/src/shared/lib/md.ts
+- **2026-12-30 01:34 · Sascha** — testing: note: edge: blank or empty description and address leaves a link with nothing to click; example ![ ](url), [![]()](url); fix: text.trim() || href
+- **2026-12-30 01:34 · Sascha** — waiting: secrets hunter (subagent) since 01:34
+- **2026-12-30 01:41 · Sascha** — secrets hunt: done at 43e8cf607 - 0 findings (0 change, 0 of them blockers); all 12 questions answered
+- **2026-12-30 01:41 · Sascha** — waiting: closing bug hunt (subagent) since 01:41
+- **2026-12-30 01:44 · Sascha** — bughunt: change: blocker: core/web/ui/src/shared/lib/md.ts:38 (html/image/link renderers; second wall core/web/ui/src/shared/lib/markdown.ts:16) - class: after an inline <code>, <pre>, <kbd> or <script> tag that is not closed, marked emits all later text of the note UNESCAPED (text token with escaped=true), so any tag marked does not recognise as a tag but the browser does goes live; neither override sees it and DOMPurify keeps foreign src; examples: "a <code> <img/src=//host/x>", "a <code> <img src=//host/x " (no ">"), "<pre> <img src=\"//host/x\"alt=1>", also in a later paragraph of the same note; same class without a picture: "<code> <style/x>@import \"//host/x\";</style/x>" (restyles the page, calls the host) and "<code> <form/action=//host/x><input/type=submit></form/x>" (a live form). So a note still calls a foreign server on mere opening. Mark: marked behaviour is older than the ticket (the previous markdown.ts had the same html renderer), marked change because the guarantee this change states in md.ts:27 and the release note is false; ran: md.parse + DOMPurify.sanitize in headless chromium against a second local port - requests received for /slash /open /glued /later /style
+- **2026-12-30 01:44 · Sascha** — bughunt: change: core/web/ui/src/shared/lib/md.ts:47 - class: a foreign picture with neither description nor address becomes an empty, invisible link; example: "![]()" -> <a href=""></a>, "[![]()](https://p)" -> <a href="https://p"></a> (nothing to click); ran: md.parse in node
+- **2026-12-30 01:44 · Sascha** — hunt report: 2 findings, both change (1 blocker), as notes on EKYD10 | read whole: md.ts, markdown.ts, md.test.ts, release note, dist/index.html; the bundle was not read line by line but compared with a fresh vite build (identical); npm test 211/211 | not checked: browsers other than headless chromium
+- **2026-12-30 01:44 · Sascha** — bughunt: done at 43e8cf607 - closing hunt, 2 findings (2 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/release/notes/EKYD10.md core/web/ui/dist/assets/index-_HWuu0FZ.js core/web/ui/dist/index.html core/web/ui/src/shared/lib/markdown.ts core/web/ui/src/shared/lib/md.test.ts core/web/ui/src/shared/lib/md.ts
+- **2026-12-30 01:45 · Sascha** — worked: testing on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 01:45 · Sascha** — testing: class: marked emits text unescaped after an unclosed raw tag; example <code> <img/src=//h/x>; fix at cause: tokenizer html/tag off, so no raw block state exists; test over the class. waiting: web build in the queue since 01:45
