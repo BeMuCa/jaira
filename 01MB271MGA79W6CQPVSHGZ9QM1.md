@@ -16,7 +16,10 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:17Z
-updated-at: 2026-12-30T00:54:17Z
+updated-at: 2026-12-30T00:55:05Z
+assignee: Berk
+assigned-by: Berk
+updated-by: Berk
 ---
 
 # Nach dem Filtern steht die Auswahl nie auf einer eingeklappten Lane, solange eine offene Treffer hat
