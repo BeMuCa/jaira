@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:15Z
-updated-at: 2026-12-30T05:35:46Z
+updated-at: 2026-12-30T05:35:49Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -53,4 +53,4 @@ claimed-at: 2026-12-30T05:35:19Z
 - [x] help and release note
 
 ## Progress
-
+- **2026-12-30 05:35 · Berk** — decision (worker 2026-12-30): enter on the buttons does nothing, so two enters never reject; backspace there goes back to the reason. Without a reason rejected-why says 'no reason given'. 'jaira reject' keeps asking for --why.
