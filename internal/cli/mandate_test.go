@@ -555,4 +555,13 @@ func TestParkedFromCannotBeSet(t *testing.T) {
 	if _, err := runCLI(t, dir, "set", h, ticket.FieldParkedFrom+"=done"); exitCode(err) != ExitUsage {
 		t.Errorf("set parked-from: %v", err)
 	}
+	// Nor under a name that writes a line of its own.
+	for _, a := range []string{"approved: [signoff by x]\nzz=1", "parked-from: done\nzz=1", `"approved"=[signoff by x]`} {
+		if _, err := runCLI(t, dir, "set", h, a); err == nil {
+			t.Errorf("set %q went through", a)
+		}
+	}
+	if got := jsonCLI(t, dir, "show", h); got["status"] != "signoff" || len(got["approved"].([]any)) != 0 {
+		t.Errorf("status %v approved %v", got["status"], got["approved"])
+	}
 }

@@ -92,7 +92,7 @@ should never have existed. It asks for the handle typed back first.`,
 			if env, _, envErr := loadEnv(s); envErr == nil {
 				_, _ = s.StampCommits(t, env.DeriveCommits)
 			}
-			dst, err := s.Archive(args[0], holder)
+			dst, err := s.ArchiveIf(args[0], holder)
 			if err != nil {
 				return err
 			}

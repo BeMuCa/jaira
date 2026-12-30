@@ -660,8 +660,9 @@ func CheckAdvance(env Env, t *ticket.Ticket, req Request) Violations {
 }
 
 // asAPerson tells a person who is refused all the same what to change: a
-// command counts as theirs only with the terminal on both ends.
-const asAPerson = "A person runs it at a terminal, without a pipe or redirect"
+// command counts as theirs only with the terminal on both ends and no agent's
+// session variables set.
+const asAPerson = "A person runs it at a terminal of their own, not inside an agent's session, without a pipe or redirect"
 
 func needsHuman(cur *lane.Lane) Violation {
 	return Violation{

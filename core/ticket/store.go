@@ -622,8 +622,11 @@ func (s *Store) MilestonesDir() string { return filepath.Join(s.dir(), Milestone
 //
 // The file is moved, never removed. Restoring is moving it back, which is why
 // this returns the destination rather than swallowing it.
-// Like Delete, it asks each of still about the state that goes.
-func (s *Store) Archive(id string, still ...func(*Ticket) error) (string, error) {
+func (s *Store) Archive(id string) (string, error) { return s.archive(id, false) }
+
+// ArchiveIf is Archive that, like Delete, asks each of still about the state
+// that goes.
+func (s *Store) ArchiveIf(id string, still ...func(*Ticket) error) (string, error) {
 	return s.archive(id, false, still...)
 }
 
