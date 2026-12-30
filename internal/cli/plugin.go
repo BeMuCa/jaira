@@ -120,7 +120,7 @@ func queueEvents() (stop func()) {
 
 // runBoard runs the terminal board with its plugin events queued.
 func runBoard(m tea.Model) error {
-	inbox.TypedHere = typedByPerson() // for what is written in the Chat tab
+	inbox.TypedHere = typedByPerson() // the Chat tab takes it key by key
 	stop := queueEvents()
 	defer stop()
 	_, err := tea.NewProgram(m).Run()

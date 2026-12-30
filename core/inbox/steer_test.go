@@ -1,8 +1,6 @@
 package inbox
 
 import (
-	"bytes"
-	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -95,7 +93,7 @@ func push(t *testing.T, x *Box, to, from string, line []byte) {
 }
 
 func order(text string) Mail {
-	return Mail{Ask: AskInfo, About: "master", Lang: "de", Text: text, Board: "board", Typed: true}
+	return Mail{Ask: AskInfo, About: "master", Lang: "de", Text: text, Remote: boardMark("board"), Typed: true}
 }
 
 func TestNothingIsCarriedOutBeforeAKeyIsReleased(t *testing.T) {
@@ -224,12 +222,11 @@ func TestWhatIsNoInstruction(t *testing.T) {
 		want   bool
 	}{
 		"as it should be":          {want: true},
-		"another spelling":         {want: true, change: func(_ *board, m *Mail) { m.Board = "BOARD" }},
 		"a question":               {want: true, change: func(_ *board, m *Mail) { m.Ask = AskQuestion }},
 		"clock five minutes ahead": {want: true, change: func(b *board, m *Mail) { m.At = b.now.Add(5 * time.Minute) }},
 		"an answer":                {change: func(_ *board, m *Mail) { m.Ask = AskAnswer }},
-		"for another board":        {change: func(_ *board, m *Mail) { m.Board = "somebody/else" }},
-		"from a jaira without it":  {change: func(_ *board, m *Mail) { m.Board = "" }},
+		"for another board":        {change: func(_ *board, m *Mail) { m.Remote = boardMark("somebody/else") }},
+		"from a jaira without it":  {change: func(_ *board, m *Mail) { m.Remote = "" }},
 		"held back over an hour":   {change: func(b *board, m *Mail) { m.At = b.now.Add(-61 * time.Minute) }},
 		"far in the future":        {change: func(b *board, m *Mail) { m.At = b.now.Add(time.Hour) }},
 	} {
@@ -371,7 +368,7 @@ func TestAKeyThatLeftTheListIsReleasedNoMore(t *testing.T) {
 				between(t, grace, a)
 				editList(t, ada, func(l *people.List) { l.Find("ada").Keys = kept })
 				m := order("Baue X")
-				m.Board = boardPath(grace.Repo.Board())
+				m.Remote = boardMark(grace.Repo.Board())
 				key := put(t, ada, "ada", m)
 				if got := steers(t, b, a, "s1"); len(got) != 0 {
 					t.Fatalf("handed %v", got)
@@ -671,18 +668,27 @@ func TestTheResultGoesBackToTheComputerItCameFrom(t *testing.T) {
 	}
 }
 
-// The mark of a person is on what TypedHere is set for, and never on an answer.
+// The mark of a person is on what TypedHere is set for, and what is said about the remote
+// tells nobody its path.
 func TestTheEnvelopeSaysWhoTypedAndForWhichBoard(t *testing.T) {
 	_, ada, _ := memPair(t)
 	tell(t, ada, "grace", AskInfo, "hi")
 	all := history(t, ada)
-	raw, err := json.Marshal(all[len(all)-1])
-	if err != nil || !bytes.Contains(raw, []byte(`"typed":true`)) || !bytes.Contains(raw, []byte(`"board":"board"`)) {
-		t.Errorf("%s, %v", raw, err)
+	if m := all[len(all)-1]; !m.Typed || m.Remote != boardMark("board") {
+		t.Errorf("%+v", m.Mail)
 	}
-	for board, want := range map[string]string{"github.com/BeMuCa/jaira": "BeMuCa/jaira", "work/BeMuCa/jaira": "BeMuCa/jaira", "/srv/x": "srv/x", "x": "x", "": ""} {
-		if got := boardPath(board); got != want {
-			t.Errorf("%q is %q, want %q", board, got, want)
+	same := boardMark("github.com/BeMuCa/jaira")
+	for board, want := range map[string]bool{"work/BeMuCa/jaira": true, "github.com/bemuca/JAIRA": true, "github.com/else/jaira": false, "BeMuCa/jaira": false} {
+		if got := boardMark(board) == same; got != want {
+			t.Errorf("%q is the same board: %v, want %v", board, got, want)
 		}
+	}
+	for _, board := range []string{"/home/ada/x/r", "/home/ada/x/r", `C:\Users\ada\r`, "github.com/BeMuCa/jaira"} {
+		if mark := boardMark(board); len(mark) != 16 || strings.Contains(mark, "ada") {
+			t.Errorf("%q goes out as %q", board, mark)
+		}
+	}
+	if boardMark("") != "" {
+		t.Error("no remote has a mark")
 	}
 }

@@ -2,9 +2,12 @@ package inbox
 
 import (
 	"crypto/ed25519"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io/fs"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -27,9 +30,9 @@ const (
 	steerAhead = 10 * time.Minute
 )
 
-// TypedHere says that a person at a terminal writes the messages of this process. An
-// agent on this computer signs with the same key; this is what the other side tells the
-// two apart by. The commands a person types a message in set it.
+// TypedHere says that a person writes the messages of this process into jaira itself, key
+// by key. An agent on this computer signs with the same key; this is what the other side
+// tells the two apart by. Only the places a text is typed in set it.
 var TypedHere bool
 
 var (
@@ -59,13 +62,18 @@ func (r release) payload(project string) []byte {
 	return fmt.Appendf(nil, "jaira steer v1\n%q\n%s\n%t\n%s", project, r.Key, r.Direct, r.At.Format(time.RFC3339Nano))
 }
 
-// boardPath is what a remote is called whatever its host is: one clone may reach it by
-// an ssh alias.
-func boardPath(board string) string {
-	if _, path, ok := strings.Cut(board, "/"); ok {
-		return path
+// boardMark stands for a remote in a message, whatever its host is called and in
+// whatever case: one clone may reach it by an ssh alias. A digest, as every message
+// carries it, to colleagues too, and a remote can be a folder on the sender's disk.
+func boardMark(board string) string {
+	if _, path, ok := strings.Cut(filepath.ToSlash(board), "/"); ok {
+		board = path
 	}
-	return board
+	if board == "" {
+		return ""
+	}
+	sum := sha256.Sum256([]byte("jaira board v1\n" + strings.ToLower(board)))
+	return hex.EncodeToString(sum[:8])
 }
 
 // steered is a release that counts now, with everything its key has signed for this user.
@@ -194,7 +202,7 @@ func (a *Answering) open(s *steered) error {
 		return err
 	}
 	s.done = box.Acked
-	deleted, board := deletedKeys(have), boardPath(a.Box.Repo.Board())
+	deleted, board := deletedKeys(have), boardMark(a.Box.Repo.Board())
 	for _, p := range pairs {
 		if p.out || p.self || p.err != nil {
 			continue
@@ -207,7 +215,7 @@ func (a *Answering) open(s *steered) error {
 			}
 			m, _, err := me.open(e, p.to, p.from, []Key{s.key}, nil)
 			key := e.key(p.to, p.from)
-			if err != nil || m.Ask == AskAnswer || m.Board == "" || !strings.EqualFold(m.Board, board) || deleted[key] {
+			if err != nil || m.Ask == AskAnswer || m.Remote == "" || m.Remote != board || deleted[key] {
 				continue
 			}
 			s.msgs[key] = m

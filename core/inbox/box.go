@@ -135,7 +135,7 @@ func (b *Box) send(m Mail, only *Key) (Sent, error) {
 		return done, errNobody
 	}
 	m.From, m.At = b.me(), b.now().UTC()
-	m.Board, m.Typed = boardPath(b.Repo.Board()), TypedHere && m.Re == ""
+	m.Remote, m.Typed = boardMark(b.Repo.Board()), TypedHere && m.Re == ""
 	if err := m.check(); err != nil {
 		return done, err
 	}

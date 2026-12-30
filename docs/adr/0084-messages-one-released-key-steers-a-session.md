@@ -21,8 +21,9 @@ use it, and what ends it.
 
 ## Decision
 
-1. **Off, and only a person turns it on.** `jaira steer allow <fingerprint>` needs a terminal and is
-   refused in an agent's session. There is no way in the cockpit, on the web page or on a phone.
+1. **Off, and only a person turns it on.** `jaira steer allow <fingerprint>` needs a terminal, is
+   refused in an agent's session, and wants a typed `yes` at its own prompt.
+   There is no way in the cockpit, on the web page or on a phone.
    `jaira steer off` is anybody's. It holds for one project on one computer and for one key; a second
    release replaces the first.
 2. **The key is the permission.** The release holds the sender's whole public key. jaira opens the
@@ -36,12 +37,13 @@ use it, and what ends it.
 4. **The release is signed** by this computer's secret key, with the project in it. jaira's home can lie
    in a repository (ADR 0080), and a file that comes in that way must release nothing.
 5. **Two levels**: ask here first (the default), or carry it out directly. A message says, signed, whether
-   a person typed it at a terminal or in the board's Chat tab. What an agent, a script or the web page
-   sent is asked about first on either level: an agent on the other computer signs with the same
+   a person wrote it into jaira itself: in the board's Chat tab, or at the prompt of `jaira msg <person>`. A
+   terminal alone proves no hand, as a script has the one it was started in and some agents get one. What has
+   its text on the command line or on stdin, and what the web page sent, is asked about first on either level: an agent on the other computer signs with the same
    key, and one that was talked into something must not get a second computer with it.
 6. **Once, soon, and here.** A message is given to one session, under the lock and in the record of
    ADR 0083. It counts if it was written after the release and at most an hour ago, for a remote of the
-   same path. That is asked again when the session reads it, and the first reading is the only one it may be
+   same path, of which the message carries a digest. That is asked again when the session reads it, and the first reading is the only one it may be
    carried out for. What a busy session reads too late stays an ordinary message.
 7. **The text never enters a prompt.** The wake line names the key, `jaira steer show` prints the text
    in a quote with the rules under it. So an `@path` attaches no file and a leading `/` runs no
@@ -57,8 +59,9 @@ use it, and what ends it.
 
 - Whoever has the released computer, or its key, does here what the teamlead session may do, until
   `jaira steer off`. Text of somebody else that is pasted into such a message is carried out as well.
-- An agent and its person are one user of a computer. An agent that forges a terminal and hides that it is
-  one could release a key; it could also edit any file. The gate keeps out one that does what agents do.
+- An agent and its person are one user of a computer. An agent that types into a terminal like a
+  person, and hides that it is one or is one jaira does not know, could release a key or write at a prompt; it
+  could also edit any file. The gate keeps out an agent or a script that only runs commands.
 - That an agent asks first, and says where a message came from, is an instruction to it.
 - `off` does not stop work that has begun.
 - Two clones of one repository on one computer: a question that reaches the one without a release first, with answering on, is

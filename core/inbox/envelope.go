@@ -32,11 +32,11 @@ type Mail struct {
 	// Re is the key of the question a teamlead's answer is to (Answering.Reply); ""
 	// for everything a person sends.
 	Re string `json:"re,omitempty"`
-	// Board is the path of the remote it was written for, see boardPath, and Typed says
+	// Remote stands for the one it was written for, see boardMark, and Typed says
 	// that a person typed it, see TypedHere. Both are for steering, docs/adr/0084; ""
 	// and false from an older jaira.
-	Board string `json:"board,omitempty"`
-	Typed bool   `json:"typed,omitempty"`
+	Remote string `json:"remote,omitempty"`
+	Typed  bool   `json:"typed,omitempty"`
 }
 
 // envelope is one line of an inbox ref: everything anyone with the repository

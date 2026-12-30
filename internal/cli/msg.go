@@ -20,7 +20,7 @@ import (
 func newMsgCmd() *cobra.Command {
 	var kind, about, lang string
 	cmd := &cobra.Command{
-		Use:   "msg <person|id> <text...>",
+		Use:   "msg <person|id> [<text...>]",
 		Short: "Send an encrypted message to a person, or to the assignee of a ticket",
 		Long: `Writes a message into the inbox of a person, so it shows in their
 'jaira inbox' the next time they fetch.
@@ -30,6 +30,10 @@ assignee, and the message says which ticket it is about. The text is kept as
 written; a reader sees it with control characters removed. With - as the text it is
 read from stdin: use that for a text that quotes a command, since in double quotes
 the shell runs what stands in backticks or $(...).
+
+Without a text it asks for one at the terminal. Only what you write there, or in
+the Chat tab of the board, says that a person wrote it: with 'jaira steer --direct'
+on your other computer that alone is carried out there without asking.
 
 Every message says what it wants (--kind question, answer, info or request),
 which ticket or branch it is about (--about) and the language of its text
@@ -48,10 +52,21 @@ looks like it holds a password, a token or a private key is refused.
 
 Sending needs the remote. A message that cannot be pushed is not kept to be
 sent later, so the command fails and nothing is written.`,
-		Args: minArgs(2),
+		Args: minArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			text := strings.Join(args[1:], " ")
-			if text == "-" {
+			inbox.TypedHere = false
+			if len(args) == 1 {
+				if !typedByPerson() {
+					return fail(ExitUsage, "usage", "the text is missing: jaira msg %s <text>, or - to read it from stdin", args[0])
+				}
+				var err error
+				if text, err = typedText(cmd, args[0]); err != nil {
+					return err
+				}
+				inbox.TypedHere = true
+			}
+			if text == "-" && !inbox.TypedHere {
 				raw, err := io.ReadAll(cmd.InOrStdin())
 				if err != nil {
 					return err
@@ -116,7 +131,6 @@ sent later, so the command fails and nothing is written.`,
 						"%s is not on this board's people list and nobody here works under that name; nothing was sent", mail.To)
 				}
 			}
-			inbox.TypedHere = typedByPerson()
 			sent, err := box.Send(mail)
 			publishedKey(sent.Published, nil)
 			if err != nil {
@@ -146,6 +160,25 @@ sent later, so the command fails and nothing is written.`,
 	cmd.Flags().StringVar(&lang, "lang", "", "the language of the text, as in de or en (default: guessed)")
 	return cmd
 }
+
+// typedText has the person write the text here. It is read to its end, so that nothing of
+// a text with many lines that is pasted here is left for the shell to run.
+func typedText(cmd *cobra.Command, to string) (string, error) {
+	fmt.Fprintf(cmd.ErrOrStderr(), "Message to %s, Ctrl-D on a line of its own sends it, Ctrl-C drops it:\n", inbox.Clean(to))
+	raw, err := io.ReadAll(cmd.InOrStdin())
+	if err != nil {
+		return "", err
+	}
+	for _, l := range strings.Split(string(raw), "\n") {
+		if len(l) >= terminalLine {
+			return "", fail(ExitUsage, "bad_message", "a line is too long for a terminal, which cuts it off; nothing was sent. Break it up, or write it in the Chat tab of the board")
+		}
+	}
+	return string(raw), nil
+}
+
+// terminalLine is how many bytes of one line a terminal hands on.
+const terminalLine = 4095
 
 // aboutWhat reads --about: a ticket on this board, else a branch of this
 // repository.
