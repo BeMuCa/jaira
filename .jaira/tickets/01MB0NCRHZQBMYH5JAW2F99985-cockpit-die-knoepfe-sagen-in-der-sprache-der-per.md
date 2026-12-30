@@ -1,7 +1,7 @@
 ---
 id: 01MB0NCRHZQBMYH5JAW2F99985
 title: "Cockpit: die Knoepfe sagen in der Sprache der Person, was beim Druck passiert"
-status: todo
+status: in-progress
 ready: true
 creator: Sascha
 goal: "Wer das Cockpit zum ersten Mal sieht, versteht jeden wichtigen Knopf und die Abnahme, ohne jemanden zu fragen."
@@ -18,14 +18,26 @@ tags:
 blocked-by: []
 related: []
 follows: 01MB0N2EDDK5354YX23Z1CKBK7
-commits: []
+commits:
+  - 78e420878d156d9e01e0a14450776ccbf76fd2b6
 created-at: 2026-12-29T10:26:33Z
-updated-at: 2026-12-30T00:28:12Z
+updated-at: 2026-12-30T02:04:09Z
 updated-by: Sascha
 assignee: Sascha
 assigned-by: Sascha
 claimed-by: NVV6MG-4145112
 claimed-at: 2026-12-29T22:39:06Z
+executed-by: sonnet-5-6 medium
+outcome-what: "Cockpit main buttons and the Acceptance pane name what a press does, in English, German or Russian from settings.json (new hooks/words.ts); button rows wrap in narrow windows"
+outcome-why: first-time users did not understand the buttons or the acceptance (Berk/Alex)
+outcome-resolves: "DoD 2-7 proven by tests; DoD 1: list on the ticket, not read by Alex before the build (teamlead: do not wait); DoD 8: a person"
+review-summary: |-
+  core/mod/builtin/jaira-cockpit/hooks/texts.ts: the move to words.ts left 44 keys of t nobody reads (acceptance, why, execute, update, setBack.., mandateOn..) - delete them and rebuild core/web/ui/dist
+  core/mod/builtin/jaira-cockpit/hooks/words.ts:19 langOf repeats return-words.ts:49-51 - export the mapping there and use it in both
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
 ---
 
 # Cockpit: die Knoepfe sagen in der Sprache der Person, was beim Druck passiert
@@ -33,12 +45,18 @@ claimed-at: 2026-12-29T22:39:06Z
 ## Definition of Done
 
 - [ ] Eine Liste aller Knoepfe mit altem und neuem Text und dem, was der Druck ausloest, steht im Ticket; Alex sieht sie vor dem Umbau (decision Alex 2026-12-29)
-- [ ] Jeder Hauptknopf nennt die Folge in zwei bis vier Worten; Abnehmen und Zurueckgeben sagen, wohin das Ticket geht; Test
-- [ ] Die Hauptknoepfe und die Abnahme erscheinen in der Sprache aus settings.json: Deutsch, Russisch, Englisch; jede andere oder keine ergibt Englisch; Test, der bei einem fehlenden Text scheitert
-- [ ] Worte, die das Cockpit oder die Agenten auswerten (Status:, ok, fail, Lane-Namen, 'needs you:'), bleiben unveraendert; Test
-- [ ] Lange Texte passen auch in ein schmales Fenster; Test mit der laengsten Sprache
-- [ ] core/shipped/shipped.sha256 stimmt; core/release/notes/<ID>.md
-- [ ] Ein Knopf, der nur etwas oeffnet, heisst nicht wie eine Entscheidung: die Abnahme oeffnet 'Abnahme ansehen' / 'посмотреть приёмку', 'Abnehmen' steht nur auf dem Knopf, der wirklich abnimmt; Test (decision Alex 2026-12-29)
+- [x] Jeder Hauptknopf nennt die Folge in zwei bis vier Worten; Abnehmen und Zurueckgeben sagen, wohin das Ticket geht; Test
+  proof: core/mod/builtin/jaira-cockpit/tests/words.test.ts 'a main button says in two to four words what its press does' and 'only the press that accepts says so, and accept and give back name the lane as it is'; hooks/words.ts executeLabelOf
+- [x] Die Hauptknoepfe und die Abnahme erscheinen in der Sprache aus settings.json: Deutsch, Russisch, Englisch; jede andere oder keine ergibt Englisch; Test, der bei einem fehlenden Text scheitert
+  proof: core/mod/builtin/jaira-cockpit/tests/words.test.ts 'German and Russian have a text for every English one' (fails on a missing text) and 'settings.json says German, Russian, or else English'; hooks/words.ts langOf
+- [x] Worte, die das Cockpit oder die Agenten auswerten (Status:, ok, fail, Lane-Namen, 'needs you:'), bleiben unveraendert; Test
+  proof: core/mod/builtin/jaira-cockpit/tests/words.test.ts 'only the press that accepts says so...' (lane names unchanged); hooks/words.ts takes no Status:/ok/fail/'needs you:' texts, texts.ts and return-words.ts untouched in this commit
+- [x] Lange Texte passen auch in ein schmales Fenster; Test mit der laengsten Sprache
+  proof: core/mod/builtin/jaira-cockpit/tests/board.test.ts 'in Russian the band and the pane name what each press does, and their button rows wrap in a narrow window' (40 columns)
+- [x] core/shipped/shipped.sha256 stimmt; core/release/notes/<ID>.md
+  proof: go test ./core/role -run '^TestEveryInstalledFileIsAShippedVersion$' ok at 78e420878; core/release/notes/F99985.md
+- [x] Ein Knopf, der nur etwas oeffnet, heisst nicht wie eine Entscheidung: die Abnahme oeffnet 'Abnahme ansehen' / 'посмотреть приёмку', 'Abnehmen' steht nur auf dem Knopf, der wirklich abnimmt; Test (decision Alex 2026-12-29)
+  proof: core/mod/builtin/jaira-cockpit/tests/words.test.ts 'only the press that accepts says so...' (viewAcceptance: View acceptance / Abnahme ansehen / Посмотреть приёмку)
 - [ ] seen by a person: the cockpit band and the Acceptance pane with language Russisch in a narrow terminal window: buttons wrap, none is cut, the wording is understandable
 
 ## Options
@@ -82,3 +100,9 @@ Kept English on purpose: the page on the phone (jaira web), toasts after a press
 - **2026-12-29 22:52 · Sascha** — waiting: cockpit plugin tests (claude plugin test, background) since 22:43
 - **2026-12-29 23:25 · Sascha** — Board tests do not fit one 600s run on this loaded machine (load 12): run them split into 5 files in a copy (scratch probe), one after another; 5000ms timeouts are load. waiting: that run since 23:26
 - **2026-12-30 00:28 · Sascha** — correction to the button list: DE for 'overview' is 'Board-Übersicht öffnen' (2-4 words). waiting: split board test run since 00:28
+- **2026-12-30 01:52 · Sascha** — tests at 78e420878, under 'jaira queue run': board.test.ts split into 5 files in a scratch copy (one run exceeds 600s here) 981 board/words pass incl. overlap, other 5 files 471 pass, 0 fail; wintrap and shipped-version ok; 5000ms timeouts seen earlier were load and did not repeat. Item 1 left open: the list is on the ticket, Alex has not read it before the build (teamlead said not to wait); item 8 is a person's.
+- **2026-12-30 01:52 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 01:53 · Sascha** — critique: core/mod/builtin/jaira-cockpit/hooks/texts.ts: the move to words.ts left 44 keys of t nobody reads (acceptance, why, execute, update, setBack.., mandateOn..) - delete them and rebuild core/web/ui/dist
+core/mod/builtin/jaira-cockpit/hooks/words.ts:19 langOf repeats return-words.ts:49-51 - export the mapping there and use it in both
+- **2026-12-30 01:53 · Sascha** — worked: critique on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 02:04 · Sascha** — waiting: rerun of all covering tests after the critique cleanup (background shell) since 02:04

@@ -890,6 +890,7 @@ feaa849013d6c12bb5219bc83b7a862579740fd624ddf049a03a5cb53cb7d965  core/mod/built
 ff091da23ddd8e760577c029d5d1e971ead028e3889c3dab9cb0542b3c448f5b  core/mod/builtin/jaira-cockpit/hooks/register.tsx
 ff2ded739c070276ab843be5454ad9e1fcbebc04e5228734ce5cda22233fb69d  core/mod/builtin/jaira-cockpit/hooks/register.tsx
 ffd17a1347131b881a7bbea431692648beb1118d591cd7b88f662420862cf7ce  core/mod/builtin/jaira-cockpit/hooks/register.tsx
+73c47b39a42a696e65d3528b393266d3e5209d8597b78e9b1b7007d8fc932b5c  core/mod/builtin/jaira-cockpit/hooks/return-words.ts
 ab395797ccbaec1f1ab23aed2545b19d5d0c282c6de34da5093228795c1533ce  core/mod/builtin/jaira-cockpit/hooks/return-words.ts
 c9cc5b30129a3f7fa73559524e31e1efcfeb9ad75c4919ba7afd45387c6f1910  core/mod/builtin/jaira-cockpit/hooks/return-words.ts
 0a14cc5db17edf9c5409f73609d87eb6310733630e609c94da256d52f81932dc  core/mod/builtin/jaira-cockpit/hooks/sessions.ts
@@ -975,6 +976,7 @@ f8d935b46bd3b6dab1d2bb87365a48e5f9be87be39827c3f72a72a036e4e68d7  core/mod/built
 51612e09920b3bebc39924c62ba7b58bb5a0d6a84603bb308d6d47d0ae09197b  core/mod/builtin/jaira-cockpit/hooks/texts.ts
 530485b1185af1b5c3b5957ef242a3ad0ca03128be2bd5fbc0439fd46949755f  core/mod/builtin/jaira-cockpit/hooks/texts.ts
 54a15af582da6324f96cc045f53bbbdacade5ce460a1d392637e860344cd448f  core/mod/builtin/jaira-cockpit/hooks/texts.ts
+55001ef0e54ed0e93b4707dcf122f43d6256aa680884d0062c65f1480cad7138  core/mod/builtin/jaira-cockpit/hooks/texts.ts
 56c446c166a3e98346c69437be977eb0f98e6bcad1b1af4189de3fdc7db0424e  core/mod/builtin/jaira-cockpit/hooks/texts.ts
 57a87ebe0c5cc6ee5e2975d4620e057ca401bb20596807c1202d33cb0ee88282  core/mod/builtin/jaira-cockpit/hooks/texts.ts
 592770d41881e8647b5265fea167cd0a5738e4a5ad1463c71a850a36e62c02e4  core/mod/builtin/jaira-cockpit/hooks/texts.ts
@@ -1141,6 +1143,7 @@ bf93fc13cf5cea734814a67e2771dd37f663333f0c10e7dcf2cb2be1e285a79b  core/mod/built
 ca50a9451594dcca1c9dc8c78b30086aa1bfd2ba4a607cca4ebdda05ddcbb41a  core/mod/builtin/jaira-cockpit/hooks/triage.ts
 e58ec14d9bc8515c44628f1140411bca8cb2c0522e6e11d6230af25447ae3a2a  core/mod/builtin/jaira-cockpit/hooks/triage.ts
 ab992d925da2b2640c71e67dc8ea329ae4a71817ca0a67a207ae2183cfa6086a  core/mod/builtin/jaira-cockpit/hooks/words.ts
+eb18e36eebd02c6cb5cf58a2a147eb5d01390df4e83f01147b05870f2ea31777  core/mod/builtin/jaira-cockpit/hooks/words.ts
 0183e52eede5353c9cf70cb1bc33252bae26ceb12ea979a49ccbc2fc1a3ce357  core/mod/builtin/jaira-cockpit/types/index.d.ts
 029388b8bcd0809023d466fe448ab60b2ec9772ee34a766a77c40dbd162ab635  core/mod/builtin/jaira-cockpit/types/index.d.ts
 05d4174cc090552703d40ce34e354f903bbb52ad95aeebcc3a3c4818cfcc9f77  core/mod/builtin/jaira-cockpit/types/index.d.ts

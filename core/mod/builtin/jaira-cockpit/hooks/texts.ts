@@ -36,19 +36,12 @@ function removeCopy(copy: string | undefined): string {
 export const t = {
   accept: 'Accept',
   giveBack: 'Give back',
-  // The Acceptance pane (2V50Y5): one window for Accept, Give back and the
-  // verdict - the ticket, how it got here, and what happens to each note.
-  acceptance: 'Acceptance',
   acceptanceOf: (id: string) => `Acceptance of ${id}`,
   done: 'Done:',
-  why: 'Why:',
-  historyHeading: 'History',
   // How often the ticket lay before a person; pass counts the work's own
   // loops, which are more.
   round: (n: number) => `round ${n}`,
   lastBack: 'Last given back:',
-  pass: (n: number) => `pass ${n}`,
-  backFrom: (count: number, from: string) => `back ${count}x${from ? ` from ${from}` : ''}`,
   age: (ms: number) => {
     const min = Math.max(0, Math.floor(ms / 60_000))
     return min < 60 ? `${min} min` : min < 48 * 60 ? `${Math.floor(min / 60)} h` : `${Math.floor(min / 1440)} days`
@@ -57,26 +50,15 @@ export const t = {
   huntOnHead: (state: string) => `bughunt ${state === 'ok' ? '✓ on HEAD' : state === 'fail' ? '✗ not on HEAD' : state === 'skipped' ? '– skipped' : '?'}`,
   review: (verdict: string) => `review: ${verdict || 'none yet'}`,
   commitsFiles: (commits: number, files: number) => `${commits} commit${commits === 1 ? '' : 's'}, ${files} file${files === 1 ? '' : 's'}`,
-  prOpen: 'pull request exists',
-  releaseNote: 'Release note',
-  notesChoose: 'Review notes - choose for each',
   choiceOk: 'ok',
   choiceFix: 'fix',
   choiceTicket: 'ticket',
-  explainNote: '?',
   explaining: 'explaining…',
   noReason: 'no explanation came back',
   explainAll: 'Explain all',
   translate: 'Translate',
   translating: 'translating…',
   original: 'Original',
-  execute: 'Execute',
-  // N5ZZP6: Execute while its row is locked - by its own press or an
-  // Explain chat - drawn dim; a press on it does nothing.
-  running: 'running…',
-  // Execute's lock ran out while its step is still at work: it takes a
-  // press again, and a second one may write beside the first.
-  stillRunning: (id: string, seconds: number) => `${id}: Execute still at work after ${seconds} s - it takes a press again; look at the ticket before you press once more`,
   // What Execute will do, in the pane's last line before the button.
   // ends: whether to is the terminal lane; elsewhere the line names the lane
   // the ticket goes on to, so nobody reads it as done (M5JSE9).
@@ -117,25 +99,9 @@ export const t = {
   seenChanged: (texts: string[]) => `${texts.length === 1 ? 'this item' : 'these items'} changed on the ticket since the pane opened - close it, open it again and look once more:\n${texts.map(x => `- ${x}`).join('\n')}`,
   explain: 'Explain',
   discuss: 'Discuss',
-  more: (n: number) => `+${n} more`,
-  fewer: 'show fewer',
   theirs: (n: number, names: string[]) => `${n} waiting for ${names.join(', ')}`,
   reasonLabel: 'What is missing?',
   reasonPlaceholder: 'goes onto the ticket as a note',
-  decidedBefore: '(decided before)',
-  // V7Q8J5: a ticket that comes back after a give-back.
-  returnedHeading: 'What you gave back',
-  returnedStale: 'No review since you gave it back: the notes below are from before.',
-  returnedUnmatched: 'No answers of the review can be matched to this give-back - see for yourself whether it is done:',
-  pointFixed: '✓ fixed:',
-  pointStays: '✗ stays:',
-  pointUnclear: '? unclear:',
-  pointWhy: 'why:',
-  staysNoWhy: 'the review names no reason',
-  unclearNoWhy: 'the review does not say',
-  isNew: 'new',
-  newUnknown: 'Your give-back did not list the notes that stood then, so new ones are not marked.',
-  seenLimits: (n: number, isOpen: boolean) => `${isOpen ? '▾' : '▸'} ${n} known limit${n === 1 ? '' : 's'} you accepted before - ${isOpen ? 'hide' : 'show'}`,
   moreLabel: 'Anything else?',
   morePlaceholder: 'optional, goes onto the ticket with the notes',
   blockerNeedsWhy: (id: string) => `${id}: a blocker is not marked fix - type why it is accepted anyway, or mark it fix`,
@@ -171,7 +137,6 @@ export const t = {
   phoneNoteGone: 'this note is not in the review any more; reload the page',
   acceptedDespite: 'accepted with a blocker not fixed',
   alreadyIn: (id: string, lane: string) => `${id} is already in ${lane}: someone else decided it meanwhile. Nothing was written.`,
-  nothingToFix: (id: string) => `${id}: no note is marked fix now and nothing is typed - mark one, type what is missing, or press Execute to accept`,
   followUpsOf: (id: string) => `Follow-up tickets of ${id}`,
   followUpsLost: (id: string, texts: string[]) => `These notes of ${id} were marked follow-up, but jaira named no ticket for them; the note on ${id} says why for each:\n${texts.map(x => `- ${x}`).join('\n')}`,
   movedMeanwhile: (id: string, lane: string, now: string) => `${id} is no longer in ${lane} but in ${now}: someone else decided it meanwhile. Nothing was written.`,
@@ -266,8 +231,6 @@ export const t = {
   noteLost: (id: string, { why, isUnknown }: Lost, note: string, to: string) => `${id} moved to ${to}, but ${isUnknown ? 'look on the ticket whether the note with your reason is there' : 'the note with your reason was not written'}: ${why}\n${isUnknown ? 'Only if it is not, add' : 'Add'} it by hand: jaira note ${id} '${note.replaceAll("'", `'\\''`)}'`,
   tooOld: (installed: string, needed: string) => `jaira ${installed} is too old for this cockpit: it needs ${needed} or later. Some buttons will fail until you update jaira.`,
   released: (latest: string, installed: string) => `jaira ${latest} is released (this is ${installed})`,
-  update: 'Update',
-  dismiss: 'Dismiss',
   dismissed: (version: string) => `jaira ${version} dismissed: the band offers the next release again`,
   updateJaira: 'Update jaira',
   upToDate: (version: string) => `jaira ${version} is already the latest release`,
@@ -283,14 +246,12 @@ export const t = {
   close: 'Close',
   bandTitle: 'jaira-cockpit',
   noRoom: 'No room for a pane here: widen the terminal and press Acceptance again.',
-  readExplanation: 'Read explanation',
   reviewedIn: (round: number) => `review of pass ${round}, changed since`,
   // The band's row: one mark per check, counts for the review's findings.
   markDod: 'DoD',
   markHunt: 'bughunt',
   // A ticket on the short path: what nobody checked, and why that was taken.
   notChecked: (path: string, left: readonly string[]) => `${path}: not checked: ${left.length === 0 ? 'nothing left out' : left.join(', ')}`,
-  shortPathWhy: 'Why the short path:',
   markBlockers: (n: number) => `${n} blocker${n === 1 ? '' : 's'}`,
   markNotes: (n: number) => `${n} note${n === 1 ? '' : 's'}`,
   markOldReview: (round: number) => `review of pass ${round}`,
@@ -324,7 +285,6 @@ export const t = {
     }
   },
   noVerdict: 'not reviewed yet',
-  notesNotKept: 'The notes of that review were not kept: a later lane rewrote them.',
   explanationOf: (id: string) => `Explanation of ${id}`,
   decided: 'decided',
   decidedAs: 'Decided:',
@@ -355,7 +315,6 @@ export const t = {
   decisionFor: (id: string, text: string) =>
     `jaira-cockpit: ${id}: ${text} (Person, Cockpit) - decided in the explanation pane, noted on the ticket, not acted on`,
   answerOn: (id: string) => `Answer on ${id}`,
-  readDecision: 'Read decision',
   decisionOf: (id: string) => `Decision on ${id}`,
   noSpawn: 'A chat of its own opens in a Herdr tab through spawn.sh, and none was found: run jaira roles install.',
   noBoard: 'No jaira board here.',
@@ -398,8 +357,6 @@ export const t = {
   asksTitle: 'Waiting for you',
   asksNone: 'No question is waiting for you.',
   asksNoTicket: 'no ticket',
-  answerInChat: 'Answer in the chat…',
-  asksDone: 'x done',
   asksAnswered: 'Answered',
   asksNoneOpen: 'open questions to the person: none',
   // E38458: where the person is, told with every message while they are not at
@@ -417,15 +374,7 @@ export const t = {
   onPhone: 'on the phone',
   away: 'away',
   allProjects: 'all projects',
-  setBack: 'Back',
-  setPhone: 'Phone',
-  setAway: 'Away',
-  setBackAll: 'Back everywhere',
-  setPhoneAll: 'Phone everywhere',
-  setAwayAll: 'Away everywhere',
   acceptsForYou: 'the teamlead accepts for you',
-  mandateOn: 'Away: accept for me',
-  mandateOff: 'Away: accept nothing',
   mandateSwitch: 'Accepting while you are away',
   mandateCut: "jaira could not write that you are back, so the teamlead accepts nothing for you any more; 'jaira mandate on' turns it on again",
   mandateStuck: "jaira could not write that you are back, and the teamlead may still accept for you: run 'jaira back' at a terminal",

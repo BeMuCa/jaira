@@ -7,18 +7,10 @@
 // so does the page on a phone.
 
 import { type Execution, type LightReason, type Waiting } from './board.ts'
+import { type Lang, langOf } from './return-words.ts'
 import { t } from './texts.ts'
 
-export type Lang = 'en' | 'de' | 'ru'
-
-// The same spellings return-words.ts takes: a browser's tag or what a person
-// wrote ("de-AT", "Deutsch", "russian", "Русский").
-export function langOf(language: string | undefined): Lang {
-  const l = (language ?? '').trim().toLowerCase()
-  if (/^(?:de(?![a-z])|deu|ger|нем)/.test(l)) return 'de'
-  if (/^(?:ru(?![a-z])|rus|рус)/.test(l)) return 'ru'
-  return 'en'
-}
+export { type Lang, langOf }
 
 type Step = Execution['step']
 
