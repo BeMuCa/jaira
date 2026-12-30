@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:27Z
-updated-at: 2026-12-30T07:32:28Z
+updated-at: 2026-12-30T07:32:31Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -27,6 +27,8 @@ outcome-resolves: "internal/tui/notetickets.go, wired into keyComms and openChat
 executed-by: opus-5-6 medium
 review-summary: none
 review-gaps: none
+test-verdict: "pass: see the next round"
+hunt-verdict: "fail: a stale board file opened instead of the filed ticket (blocker), a handle beside letters of a script without spaces not found"
 ---
 
 # Aus einer Notification zu jedem Ticket springen, das darin vorkommt
