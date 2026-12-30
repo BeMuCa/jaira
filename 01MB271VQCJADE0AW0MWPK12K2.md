@@ -1,7 +1,7 @@
 ---
 id: 01MB271VQCJADE0AW0MWPK12K2
 title: "Ein Ticket auf dem Board uebergeben, mit einer Nachricht an den Empfaenger"
-status: in-progress
+status: critique
 ready: true
 creator: Berk
 goal: "Wer ein Ticket an jemanden abgibt, kann das direkt auf dem Board tun und einen Satz dazu schreiben, den der Empfaenger bei der Uebergabe liest."
@@ -56,3 +56,4 @@ executed-by: opus-5-6 low
 ## Progress
 - **2026-12-30 01:14 · Berk** — Berk am 30.12.2026: auch beim Uebernehmen eines Tickets soll man optional einen Kommentar hinterlassen, warum.
 - **2026-12-30 10:24 · Berk** — decision (worker 2026-12-30): H hands over, T takes, on the card and in the open ticket (h is 'lane left' in the compact view, t the tag legend). The board pushes no branch, since that would block it on the network; 'jaira handover' does. One field, handover-message, holds what was said at the last change of hands in either direction. A message with nobody to read it is not written, and jaira says so. On a board without a remote both keys refuse, as 'jaira handover' and 'jaira take' do.
+- **2026-12-30 10:47 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
