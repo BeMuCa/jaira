@@ -17,7 +17,7 @@ related: []
 commits:
   - 1807b625a7631c7614686bfd6a03c8c23a105712
 created-at: 2026-12-30T00:54:13Z
-updated-at: 2026-12-30T01:06:22Z
+updated-at: 2026-12-30T01:09:18Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -68,3 +68,4 @@ back-count: 1
 - **2026-12-30 01:05 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-30 01:06 · Berk** — critique: core/gitrepo/derive.go BranchesNamingTicket sucht auf fremden Branches noch nach der langen ID und nennt darum jaira/board als Ort der Arbeit (gemessen mit 01MAYSJ2YDZT2GK7RWE45AVTFV); wie CommitsOnAnyBranch nur das Kuerzel suchen
 - **2026-12-30 01:06 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-30 01:09 · Berk** — Vorbestehend, nicht geaendert: CommitsForTicket gibt Commits derselben Sekunde auf HEAD in zufaelliger Reihenfolge zurueck (Go-Map vor rev-list). Der Diff kann dort nach einem Neuladen die Dateien anders ordnen.
