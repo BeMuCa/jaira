@@ -21,14 +21,14 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:01Z
-updated-at: 2026-12-30T13:21:23Z
+updated-at: 2026-12-30T13:21:26Z
 updated-by: Berk
 claimed-by: 7ZB172-worker
 claimed-at: 2026-12-30T12:32:21Z
 outcome-what: "Hinter S gibt es die Seite 'What jaira repeats by itself': alle 24 wiederkehrenden Aufgaben aus Befehlen, Board, Web-Seite und Cockpit mit Zweck, Abstand, letztem Lauf, weiteren Ausloesern und Untergrenze. 14 davon sind dort aenderbar; Board und laufendes Cockpit uebernehmen das ohne Neustart."
 outcome-why: "Abstaende standen fest im Code oder nur in settings.json, und niemand konnte sehen, was jaira von selbst tut und wann."
 outcome-resolves: "Alle sieben Punkte, Nachweis je Punkt. Offen nur der Blick eines Menschen. Selbst geprueft: Gleichzeitigkeit (settings.json unter Sperre; die Lauf-Zeiten schreibt die letzte Sitzung zusammengefuehrt), Fehlerwege (unlesbare Werte: Standard), Eingaben (0, negativ, ohne Einheit, zu gross, kein Text), Rechte (nur eigene Dateien)."
-executed-by: opus-5-6 low
+executed-by: opus-5-6 medium
 review-summary: "Full review of de2ead851. The settings (S) have a new page that lists all 24 tasks jaira repeats by itself: in commands, on the board, in 'jaira web', for workers on other computers and in the cockpit. Each says in a sentence what it does, how often, when it last ran, what else starts it, and either its shortest (and sometimes longest) interval with the reason, or why it cannot be changed. 14 can be changed there. The value goes into settings.json; the open board and a running cockpit take it without a restart, 'jaira web' at its next start. Values outside the bounds are refused on the page and pulled to the nearest allowed one when written by hand; an entry that cannot be read is named and never written over. One test fails when somebody adds a timer that is not listed (tried with an added timer), another when cockpit and page disagree. Tried on a throwaway board. Green: core/settings, bgrun, refsync, selfupdate, shipped, web, mod, internal/tui, wintrap, the role check, internal/cli for fetch, web and worker tests, and the whole cockpit suite (1495). The whole Go suite was not run, as the board's rule says."
 review-gaps: |-
   note: edge: fix-now: the "last run" on the page is wrong in some cases: internal/tui/refs.go:176 notes a fetch before it is known whether there is a remote, so a board without one says "Fetch the refs, last 6s ago" though nothing was fetched (seen on a throwaway board); internal/tui/model.go:1377 and :1391 note the look at the refs and the full read only on the timer, so after the board opened both say "last run not noted", and on a busy board the refs look older than they are. Fix: note the fetch inside the command once the remote is usable, note the refs where refsAt is set (model.go:619) and the full read where fullAt is set (:537, :573); in register.tsx:974 note the cleanup only once the script is found
