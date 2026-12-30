@@ -1,0 +1,2 @@
+- See what you began to write to somebody as soon as you select them in the Chat tab: the text stands under the conversation, and the list marks everybody you have a draft to.
+- Press enter once on a person with a draft to go on writing at its end; `esc` leads to the conversation as before. A second enter in a row does not send the draft yet, the next one does.

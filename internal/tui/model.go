@@ -401,9 +401,12 @@ type Model struct {
 	chatUp       int
 	chatOf       map[string]string
 	chatDrafts   map[chatKey]string
-	chatSending  bool
-	chatStatus   string
-	chatRefs     []inbox.Ref
+	// chatResumed says that a draft was just opened from the people list and nothing
+	// typed since: the next enter does not send it (keyChatTyping).
+	chatResumed bool
+	chatSending bool
+	chatStatus  string
+	chatRefs    []inbox.Ref
 	// The suggestions for the @ being typed: the chosen one, and the @ whose list
 	// esc closed.
 	chatPick    int

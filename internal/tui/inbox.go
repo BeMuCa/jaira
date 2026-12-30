@@ -415,7 +415,8 @@ func (m *Model) mailboxOpened(msg mailboxMsg) {
 // x deletes the entry (acks it), and esc closes. j and k do nothing here: the arrows are the one way to move.
 //
 // In the Chat tab enter goes one step in: from the people into the
-// conversation, from the conversation into writing, and from writing it sends.
+// conversation, from the conversation into writing, and from writing it sends; with
+// a draft to the person it goes from the people straight into writing on.
 // esc goes one step out the same way, and from the people closes Comms. m in a
 // conversation opens what the selected message points at with @, and x
 // acknowledges that message. o creates the mailbox of a reader who has none.
@@ -469,6 +470,9 @@ func (m *Model) keyComms(k tea.KeyPressMsg) tea.Cmd {
 			}
 		case m.chatFocus == chatPeople && len(m.chatPartners) > 0:
 			m.chatFocus = chatConversation
+			if m.draftTo(m.chatPartner()) != "" {
+				m.chatFocus, m.chatStatus, m.chatResumed = chatTyping, "", true
+			}
 			m.loadChat()
 		case m.chatFocus == chatConversation:
 			m.chatFocus, m.chatStatus = chatTyping, ""
@@ -502,6 +506,11 @@ func (m *Model) showCommsTab(tab commsTab) {
 
 // chatInput is what is being written to the person the chat is with.
 func (m *Model) chatInput() string { return m.chatDrafts[m.chatKey()] }
+
+// draftTo is what was begun and not sent to a chat partner, "" without a word in it.
+func (m *Model) draftTo(partner string) string {
+	return strings.TrimSpace(inbox.Clean(m.chatDrafts[chatKey{m.store.Root, partner}]))
+}
 
 func (m *Model) setChatInput(text string) { m.setDraft(m.chatKey(), text) }
 
@@ -539,12 +548,20 @@ func (m *Model) moveDrafts() {
 }
 
 // keyChatTyping is a key while writing a message: enter sends, esc stops
-// writing and keeps what was written, and the rest is text.
+// writing and keeps what was written, and the rest is text. The enter right after
+// the one that opened a draft from the people list does not send yet: two in a row
+// lead from there into an empty line, and a message that is out cannot be taken back.
 func (m *Model) keyChatTyping(k tea.KeyPressMsg, s string) tea.Cmd {
 	if m.keySuggest(s) {
 		return nil
 	}
 	defer m.typedOn()
+	resumed := m.chatResumed
+	m.chatResumed = false
+	if resumed && s == "enter" {
+		m.chatStatus = "press enter again to send this"
+		return nil
+	}
 	switch s {
 	case "esc":
 		m.chatFocus, m.chatStatus = chatConversation, ""
@@ -1136,6 +1153,9 @@ func (m *Model) chatHints() []string {
 		return []string{"enter write", "x acknowledge", "m open @ mention", "↑ ↓ message", "esc back"}
 	}
 	hints := []string{"enter open", "↑ ↓ move", "N C or shift+← → tabs", "esc close"}
+	if m.draftTo(m.chatPartner()) != "" {
+		hints[0] = "enter go on writing"
+	}
 	if m.mailbox == inbox.MailboxOn {
 		return hints
 	}
@@ -1153,7 +1173,7 @@ func (m *Model) chatHints() []string {
 
 // chatComposer is the two lines under the conversation, as wide as it: the word
 // about the last send or key, or what the selected message is about, and what is
-// being written, with its end in view.
+// being written, with its end in view, or dimmed what was begun and not sent.
 func (m *Model) chatComposer() string {
 	w := m.chatWidth()
 	off := ""
@@ -1162,6 +1182,9 @@ func (m *Model) chatComposer() string {
 	}
 	status := styMeta.Render(truncate(cmp.Or(m.chatStatus, m.messageFacts(), off), w)) + "\n"
 	if m.chatFocus != chatTyping {
+		if draft := m.draftTo(m.chatPartner()); draft != "" {
+			status += styMeta.Render(truncate("draft: "+draft, w))
+		}
 		return status
 	}
 	line := "> " + inbox.Clean(m.chatInput()) + "_"
@@ -1191,12 +1214,16 @@ func (m *Model) messageFacts() string {
 }
 
 // chatLabel is a chat partner's name with the number of unread messages from
-// them, and chatPeopleWidth the width of the column of these. A long name is cut:
+// them and a word on a draft to them, and chatPeopleWidth the width of the column of these. A long name is cut:
 // the column takes no more than two fifths of the box.
 func (m *Model) chatLabel(partner string) string {
 	unread := ""
 	if n := m.unreadFrom(partner); n > 0 {
 		unread = fmt.Sprintf("  %d new", n)
+	}
+	// Not for the line being written: the column would change its width under it.
+	if writing := m.chatFocus == chatTyping && partner == m.chatPartner(); !writing && m.draftTo(partner) != "" {
+		unread += "  draft"
 	}
 	return truncate(inbox.Clean(m.chatName(partner)), max(1, m.commsInner()*2/5-2-lipgloss.Width(unread))) + unread
 }

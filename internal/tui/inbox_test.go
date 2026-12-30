@@ -487,6 +487,71 @@ func TestTheChatSelectionStaysOnItsPerson(t *testing.T) {
 	}
 }
 
+// What was begun to a person stands under the conversation as soon as they are
+// selected, the list says who has one, and one enter goes on writing at its end.
+func TestADraftIsSeenAndWrittenOnWithOneEnter(t *testing.T) {
+	t.Setenv("JAIRA_USER", "ada")
+	m := newInboxModel(t, 120, 35)
+	repo := mailRepo(t)
+	sentMessage(t, m, repo, "bob", 1)
+	sentMessage(t, m, repo, "grace", 1)
+	m.refSync = mailSync(m, repo)
+	screen := func() string { return stripANSI(m.render()) }
+	openChat(t, m)
+	press(m, "enter")
+	press(m, "enter")
+	typeText(m, "half a though")
+	if strings.Contains(screen(), "  draft") {
+		t.Errorf("the line being written is called a draft:\n%s", screen())
+	}
+	press(m, "esc")
+	if !strings.Contains(screen(), "draft: half a though") {
+		t.Errorf("no draft under the conversation after esc:\n%s", screen())
+	}
+	press(m, "esc")
+	press(m, "esc")
+	openChat(t, m)
+	out := screen()
+	if m.chatFocus != chatPeople || !strings.Contains(out, "draft: half a though") || !strings.Contains(out, "bob  draft") || !strings.Contains(out, "enter go on writing") {
+		t.Errorf("the draft to the selected person is not shown:\n%s", out)
+	}
+	pressKey(m, "down")
+	out = screen()
+	if strings.Contains(out, "half a though") || !strings.Contains(out, "bob  draft") || strings.Contains(out, "grace  draft") || strings.Contains(out, "go on writing") {
+		t.Errorf("on grace, who has no draft:\n%s", out)
+	}
+	press(m, "enter")
+	if m.chatFocus != chatConversation {
+		t.Errorf("enter on a person without a draft: focus %v, want the conversation", m.chatFocus)
+	}
+	press(m, "esc")
+	pressKey(m, "up")
+	press(m, "enter")
+	if m.chatFocus != chatTyping {
+		t.Fatalf("enter on a person with a draft: focus %v, want writing", m.chatFocus)
+	}
+	if cmd := press(m, "enter"); cmd != nil || m.chatSending || !strings.Contains(screen(), "press enter again to send this") {
+		t.Errorf("two enters from the people list send the draft:\n%s", screen())
+	}
+	typeText(m, "t")
+	if !strings.Contains(screen(), "> half a thought_") {
+		t.Errorf("the draft does not go on at its end:\n%s", screen())
+	}
+	for range "half a thought" {
+		pressKey(m, "backspace")
+	}
+	typeText(m, "  ")
+	press(m, "esc")
+	press(m, "esc")
+	if out := screen(); strings.Contains(out, "draft") {
+		t.Errorf("an empty line counts as a draft:\n%s", out)
+	}
+	press(m, "enter")
+	if m.chatFocus != chatConversation {
+		t.Errorf("enter with an empty line left: focus %v, want the conversation", m.chatFocus)
+	}
+}
+
 func TestTheBannerIsGoneAndIOpensComms(t *testing.T) {
 	m := newInboxModel(t, 150, 40)
 	tk := focusBacklog(t, m, "Rate limit the login endpoint")
