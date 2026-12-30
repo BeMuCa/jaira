@@ -1,7 +1,7 @@
 ---
 id: 01MB2MR1D8QZE3WXSP352E5HTK
 title: Auf der Personenliste kann niemand den Schluessel einer anderen Person mitnehmen oder entfernen
-status: testing
+status: in-progress
 ready: true
 creator: Berk
 assignee: Berk
@@ -39,10 +39,10 @@ review-gaps: |-
   note: limit: jaira web asks whether a shared line is yours, but its yes does not work there: the page answers with the two terminal commands. A yes on the page needs core/web to send which line it showed (internal/cli/name.go answerFromPage).
 test-verdict: "fail: stopped for the hunt"
 hunt-verdict: "fail: the page's yes carries no line, so it can join another one than it showed"
-round: 5
+round: 6
 back-from: testing
 back-by: lane
-back-count: "0"
+back-count: 1
 question: ""
 ---
 
