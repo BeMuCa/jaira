@@ -1,7 +1,7 @@
 ---
 id: 01MB271G1ZVNEK8SQC88MFVY5G
 title: Der Diff neben einem Ticket findet auch Commits auf einem Sammel-Branch
-status: testing
+status: review
 ready: true
 creator: Berk
 goal: "Wer ein Ticket oeffnet, das auf Abnahme wartet, sieht rechts immer dessen Code-Aenderungen, oder liest dort den wahren Grund, warum es keine gibt."
@@ -148,3 +148,4 @@ question: ""
 - **2026-12-30 01:57 · Berk** — bughunt: change: core/gitrepo/anybranch.go:143 - class: a branch is handed to git by its short name (branchOf, cut in namedOffHead), and git takes a tag of the same name first; also the ls-tree in isTicket, which gets branchOf[sha] from anybranch.go:112 on. example: branch v1 holds commits a and b, a tag v1 sits on the older master, branch cut holds a: rev-list v1 -- reads the tag, so Branches is [v1 cut] instead of [v1] and the pane names a branch too many; with the tag deleted it is [v1]. Not a blocker: needs a tag and a branch of one name, and the commits shown are right; ran: go test -overlay, TestProbeTagBranch
 - **2026-12-30 01:57 · Berk** — hunt report: 2 findings, both change, no blocker, as notes on MFVY5G | read as a diff since c8649a014: anybranch.go, derive.go and their tests, with the callers of CommitsForTicket and CommitsOnAnyBranch, Repo.Diff, MergeCommits and ticketDiff; no module read whole | missing, short, blob and tree ids as recorded commits, and files named HEAD or deadbeef, were tried and hold; the commit-order and any-branch tests pass; the full suite was not run; Windows not checked. Before the hunt I had seen the coordinator messages copied into my start and the names of the changed files in git diff --stat, the ticket file name included
 - **2026-12-30 01:57 · Berk** — bughunt: done at 557617e0a - fix check, 2 findings (2 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/gitrepo/anybranch.go core/gitrepo/anybranch_test.go core/gitrepo/derive.go core/gitrepo/derive_test.go core/release/notes/MFVY5G.md internal/tui/diffpane.go internal/tui/diffpane_test.go
+- **2026-12-30 01:58 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
