@@ -32,7 +32,7 @@ commits:
   - 9e66033a34b115d9fb40f23db3724624d8f87647
   - f59585f2d6ff57595f1fde3a14329a093a3c9049
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T09:28:23Z
+updated-at: 2026-12-30T09:28:53Z
 updated-by: Berk
 claimed-by: 2E5HTK-review
 claimed-at: 2026-12-30T09:16:50Z
@@ -47,6 +47,7 @@ review-summary: |-
   Both blockers and the fix-now edge of the last review are answered. Seen on a throwaway board: Bob's message is refused and grace gets nothing, his switched-off mailbox stays off. The code matches the updated rule table. The rule holds for two people on one line, one person with two computers, an agent under JAIRA_USER and a changed git name (the last two run at 6d0be75f0 and by their tests now).
   Tests run: 27 single tests of internal/cli in a network namespace, core/inbox, core/identity, core/people, internal/wintrap and the shipped-files test of core/role, all green.
 review-gaps: |-
+  note: limit: who leaves a shared line never sees a message to it that this computer could not open at that moment, for example one signed with a key they had not confirmed yet, and nothing tells them. It stays on the remote until its 28 days are over; 'JAIRA_USER=<old name> jaira inbox' still fetches it (internal/cli/name.go takeSharedMail). The closing hunt marked it an edge and left the call to the person.
   note: limit: jaira web asks whether a shared line is yours, but its yes does not work there: the page answers with the two terminal commands. A yes on the page needs core/web to send which line it showed (internal/cli/name.go answerFromPage).
   note: limit: a line of the people list whose name has an invisible character cannot be answered with yes, as jaira refuses such a name; nothing wrong is written, 'jaira people rename' gets out of it (core/people/people.go Claim).
   note: limit: 'jaira whoami --join' carries only a name: where the person asked about gives it up, somebody else takes exactly it and a fetch runs before the answer, the yes joins the stranger's line with this computer's id, and with its key where that stood on a shared line (internal/cli/name.go joinName). Follow-up BBP583, due before EH2M43.
@@ -60,6 +61,8 @@ review-gaps: |-
   note: limit: 'jaira mailbox' still says 'on' to somebody whose key stands on a line another computer has claimed; they can read there, and 'jaira msg' refuses until they said who they are (internal/cli/mailbox.go).
   note: limit: JAIRA_USER is taken at its word, as documented: an agent started with the old shared name (JAIRA_USER=dev) on Bob's computer still writes as Anna, whose line has that name now, and is told so on stderr (core/inbox/mailbox.go holds); not new with this ticket.
   note: limit: where this computer's id is on one line and its key was put on the line of its git name later, 'jaira whoami' does not say that the key stands there; the next 'jaira whoami --set' takes it along (core/people/people.go Elsewhere).
+  note: limit: 'jaira whoami --set' without a reachable remote says jaira sees to it later; on a line another computer has claimed it does not, and whoami asks again (internal/cli/name.go).
+  note: elsewhere: new ticket, a line with only this computer's key and no id stays behind when git's name is changed before 'jaira whoami --set': messages to the old name are sent and never seen, and whoami does not say it (core/people/people.go Entry, Claim); older than this ticket.
 test-verdict: "pass: at f59585f2d internal/cli green in 6 parts (exit 0 each), core/people, inbox, identity, remote, release, internal/wintrap ok, the inbox and chat tests of internal/tui ok. core/refsync (3 parts) at 163183e3b and core/role whole at 6d0be75f0 ok; 12 role tests need jq, which is missing here, so CI has to prove them. Criteria 1-7 checked against code and tests. By hand on a scratch board: join, two writers at once, an unreachable remote. The whole suite was not run"
 hunt-verdict: "pass: closing hunt at 7ec5d2d7a and secrets reading, corrected; 661811ddf..f59585f2d read at f59585f2d by the teamlead decision of 2026-12-30 09:17: 1 edge, a note, no blocker"
 round: 10
@@ -71,6 +74,7 @@ review-check: "1. In einem Terminal: ~/jaira-demo/demo-2e5.sh  Es oeffnet ein We
 review-verdict: "accept: both blockers of the last review are fixed and seen in the running program; the code matches the updated rule, no blocker left"
 review-round: 10
 review-verdict-gaps: |-
+  note: limit: who leaves a shared line never sees a message to it that this computer could not open at that moment, for example one signed with a key they had not confirmed yet, and nothing tells them. It stays on the remote until its 28 days are over; 'JAIRA_USER=<old name> jaira inbox' still fetches it (internal/cli/name.go takeSharedMail). The closing hunt marked it an edge and left the call to the person.
   note: limit: jaira web asks whether a shared line is yours, but its yes does not work there: the page answers with the two terminal commands. A yes on the page needs core/web to send which line it showed (internal/cli/name.go answerFromPage).
   note: limit: a line of the people list whose name has an invisible character cannot be answered with yes, as jaira refuses such a name; nothing wrong is written, 'jaira people rename' gets out of it (core/people/people.go Claim).
   note: limit: 'jaira whoami --join' carries only a name: where the person asked about gives it up, somebody else takes exactly it and a fetch runs before the answer, the yes joins the stranger's line with this computer's id, and with its key where that stood on a shared line (internal/cli/name.go joinName). Follow-up BBP583, due before EH2M43.
@@ -84,6 +88,8 @@ review-verdict-gaps: |-
   note: limit: 'jaira mailbox' still says 'on' to somebody whose key stands on a line another computer has claimed; they can read there, and 'jaira msg' refuses until they said who they are (internal/cli/mailbox.go).
   note: limit: JAIRA_USER is taken at its word, as documented: an agent started with the old shared name (JAIRA_USER=dev) on Bob's computer still writes as Anna, whose line has that name now, and is told so on stderr (core/inbox/mailbox.go holds); not new with this ticket.
   note: limit: where this computer's id is on one line and its key was put on the line of its git name later, 'jaira whoami' does not say that the key stands there; the next 'jaira whoami --set' takes it along (core/people/people.go Elsewhere).
+  note: limit: 'jaira whoami --set' without a reachable remote says jaira sees to it later; on a line another computer has claimed it does not, and whoami asks again (internal/cli/name.go).
+  note: elsewhere: new ticket, a line with only this computer's key and no id stays behind when git's name is changed before 'jaira whoami --set': messages to the old name are sent and never seen, and whoami does not say it (core/people/people.go Entry, Claim); older than this ticket.
 ---
 
 # Auf der Personenliste kann niemand den Schluessel einer anderen Person mitnehmen oder entfernen
