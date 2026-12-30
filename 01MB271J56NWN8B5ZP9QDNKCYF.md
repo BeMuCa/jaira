@@ -18,12 +18,16 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:15Z
-updated-at: 2026-12-30T05:36:17Z
+updated-at: 2026-12-30T05:36:53Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
 claimed-by: DNKCYF-worker
 claimed-at: 2026-12-30T05:35:19Z
+outcome-what: "R opens a window: ID, title, where the ticket goes and how it comes back, a field for the reason and the buttons y reject and x cancel. enter goes from the reason to the buttons; only y there rejects, esc cancels everywhere."
+outcome-why: "R opened one line at the bottom where enter rejected at once, and nothing said what happens to the ticket."
+outcome-resolves: "Window and keys in internal/tui/reject.go; confirmReject takes an empty reason. Checked: concurrency (a ticket changed meanwhile is refused as before), error paths (a failed ref write says nothing was written), input (paste, y and x as letters, long reason, low window), permissions unchanged."
+executed-by: opus-5-6 medium
 ---
 
 # Beim Ablehnen mit R fragt ein Fenster nach und erklaert, was passiert
