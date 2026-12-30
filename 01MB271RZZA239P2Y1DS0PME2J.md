@@ -17,7 +17,7 @@ commits:
   - 92a7c2631236832fb12d10d7c08fe0da1e250f80
   - 2a838256d5d3e47783f6244f5ab69492949ff774
 created-at: 2026-12-30T00:54:22Z
-updated-at: 2026-12-30T06:39:46Z
+updated-at: 2026-12-30T06:40:33Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -27,7 +27,7 @@ outcome-what: "The agent block, the roles jaira and jaira-role-brainstorm and th
 outcome-why: "A goal read 'the same as ticket 8 without Herdr'; ticket 8 was a number in a report on one computer, so nobody understood it."
 outcome-resolves: "All five criteria, see the proofs. Checked: empty goal, line breaks, German and English, words that look like a handle, --json; a warning writes nothing."
 executed-by: opus-5-6 low
-review-summary: "internal/cli/tickets.go pointer: 'other ticket' and 'item/nummer/nr 12' warn about goals that say themselves what is wanted ('the same as other ticket systems', 'the same price as item 12'), against the acceptance rule; take those words out and put both goals into the test table"
+review-summary: "none"
 round: 2
 back-from: critique
 back-by: lane
