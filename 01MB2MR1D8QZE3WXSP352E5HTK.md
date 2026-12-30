@@ -19,7 +19,7 @@ related: []
 follows: 01MAVJY9KFK1KY9S9TA3ZX93X2
 commits: []
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T05:49:18Z
+updated-at: 2026-12-30T05:49:21Z
 updated-by: Berk
 claimed-by: 2E5HTK-worker
 claimed-at: 2026-12-30T05:26:41Z
@@ -67,3 +67,4 @@ executed-by: opus-5-6 medium
 - **2026-12-30 05:30 · Berk** — Durchsicht aller Befehle, die Schluessel auf der Liste aendern: 1. mailbox on / das Nachtragen beim Holen (Box.publishKey): nur der eigene Schluessel, nur auf eine Zeile nach Box.line; bleibt. 2. mailbox off: aendert keinen Schluessel, nur das Zeichen, Regel Box.line; bleibt. 3. whoami --join (auch Frage am Terminal und jaira web): nahm die ganze Zeile mit; jetzt nur den eigenen Schluessel, fremde bleiben und werden genannt. 4. whoami --set/--here und das Verknuepfen beim Holen: gaben dem Rechner eine neue Zeile und liessen seinen Schluessel auf der fremden; jetzt geht er mit. Benennt --set die eigene Zeile um, bleiben alle Schluessel darauf (es ist dieselbe Zeile) und fremde werden genannt. 5. people alias: nahm eine Zeile mit fremden Schluesseln mit; jetzt nur, wenn alle Schluessel darauf die des eigenen Rechners sind, sonst Exit 3. 6. people trust --own: setzt nur eine Unterschrift; auf der neuesten Liste nur noch dort, wo der eigene Schluessel steht. 7. people distrust: fragte nur den Namen; jetzt Box.holds, dieselbe Regel wie das Postfach. Die eigene Unterschrift nimmt es ueberall weg. 8. people rename, unalias: aendern Namen, keine Schluessel; bleiben.
 - **2026-12-30 05:30 · Berk** — Entscheidung (Worker, vom Betreuer zu bestaetigen): 'people alias' uebernimmt die Zeile eines anderen Rechners nicht mehr, auch wenn es derselbe Mensch ist. Die Liste kann beides nicht unterscheiden, und ein neuer Klon verschluesselt sofort an jeden Schluessel, der auf der Zeile steht. Preis: der andere Rechner fuehrt einmal 'jaira whoami --set <Name>' und '--join' aus. Verworfen: --set auf einer geteilten Zeile aufzuteilen statt umzubenennen; das haette zwei Rechner eines Menschen still getrennt.
 - **2026-12-30 05:30 · Berk** — worked: pre-process on opus-5-6 medium (by jaira move)
+- **2026-12-30 05:49 · Berk** — Vor dem Wechsel liest writeName noch die Nachrichten der geteilten Zeile (takeSharedMail): danach holt dieser Rechner den Posteingang jener Zeile nicht mehr. Was man selbst von der geteilten Zeile verschickt hat und noch niemand geholt hat, gilt danach als nicht bewiesen; der Schluessel muesste dafuer auf der fremden Zeile bleiben, und genau das soll er nicht. whoami sagt es.
