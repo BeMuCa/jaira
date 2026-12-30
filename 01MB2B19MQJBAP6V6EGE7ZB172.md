@@ -21,10 +21,10 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:01Z
-updated-at: 2026-12-30T13:32:34Z
+updated-at: 2026-12-30T13:32:57Z
 updated-by: Berk
-claimed-by: 7ZB172-worker
-claimed-at: 2026-12-30T12:32:21Z
+claimed-by: GFSJHW-1878999
+claimed-at: 2026-12-30T13:32:57Z
 outcome-what: "Hinter S gibt es die Seite 'What jaira repeats by itself': alle 24 wiederkehrenden Aufgaben aus Befehlen, Board, Web-Seite und Cockpit mit Zweck, Abstand, letztem Lauf, weiteren Ausloesern und Untergrenze. 14 davon sind dort aenderbar; Board und laufendes Cockpit uebernehmen das ohne Neustart."
 outcome-why: "Abstaende standen fest im Code oder nur in settings.json, und niemand konnte sehen, was jaira von selbst tut und wann."
 outcome-resolves: "Alle sieben Punkte, Nachweis je Punkt. Offen nur der Blick eines Menschen. Selbst geprueft: Gleichzeitigkeit (settings.json unter Sperre; die Lauf-Zeiten schreibt die letzte Sitzung zusammengefuehrt), Fehlerwege (unlesbare Werte: Standard), Eingaben (0, negativ, ohne Einheit, zu gross, kein Text), Rechte (nur eigene Dateien)."
