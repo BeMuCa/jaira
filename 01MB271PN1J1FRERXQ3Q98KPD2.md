@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:20Z
-updated-at: 2026-12-30T10:07:31Z
+updated-at: 2026-12-30T10:07:35Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -32,7 +32,9 @@ round: 3
 back-from: testing
 back-by: lane
 back-count: 1
-review-gaps: "none; the fix is under 30 lines"
+review-gaps: |-
+  note: the cockpit and the web page show a task and an information as an open question; they get the kind as question_kind in --json and should say to do / to note.
+  note: a chat question counts as the ticket's own when the ticket's text starts with the same whole sentence, so two questions with the same first sentence on one ticket show as one. That rule is older than this change.
 test-verdict: "pass: internal/tui whole, core/role (without the worker, spawn and server scripts), core/ticket, move, inbox, merge, gate, lane, internal/wintrap and the affected internal/cli tests are green at c73062643; tried with the released 0.8.10 on the same board: it reads, validates, sets and moves a task and keeps its kind. whole suite: not run yet"
 hunt-verdict: "pass: two readings, no blocker. First: 3 findings, two fixed in c73062643, the third is the cockpit's (note). Second: 1 edge in the matching of chat questions, which was there before (note)."
 ---
