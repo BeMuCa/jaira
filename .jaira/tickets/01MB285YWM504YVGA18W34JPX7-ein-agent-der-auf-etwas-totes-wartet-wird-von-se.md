@@ -1,7 +1,7 @@
 ---
 id: 01MB285YWM504YVGA18W34JPX7
 title: "Ein Agent, der auf etwas Totes wartet, wird von selbst geweckt"
-status: in-progress
+status: testing
 ready: true
 creator: Berk
 assignee: Berk
@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T01:14:08Z
-updated-at: 2026-12-30T02:56:44Z
+updated-at: 2026-12-30T02:58:43Z
 updated-by: Berk
 claimed-by: 34JPX7-worker
 claimed-at: 2026-12-30T02:17:03Z
@@ -31,7 +31,7 @@ round: 3
 back-from: testing
 back-by: lane
 back-count: 1
-review-gaps: "folded the set of live agent states in progress.ts into WORKING of board.ts (was duplicated); left the undeclared 'presence' key in types/index.d.ts alone: 'claude plugin validate' reports it on master too"
+review-gaps: "second round: only the correction read, nothing to remove; first round folded the live agent states into WORKING of board.ts; left the undeclared 'presence' key in types/index.d.ts alone, 'claude plugin validate' reports it on master too"
 ---
 
 # Ein Agent, der auf etwas Totes wartet, wird von selbst geweckt
@@ -80,3 +80,7 @@ review-gaps: "folded the set of live agent states in progress.ts into WORKING of
 - **2026-12-30 02:53 · Berk** — bughunt: done at 0afe458b1 - first hunt, 5 findings (5 change, 2 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/progress.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/tests/progress.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/release/notes/34JPX7.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/shipped/shipped.sha256
 - **2026-12-30 02:54 · Berk** — decision (worker 2026-12-30): the check of a tab worker's CPU time (isTabAtWork) goes out again: both blockers and the keepWarm finding come from it, and the goal asks for agents without a tab. A tab worker is reported as before (5 min, 20 with a waiting: note), which tells the teamlead once and never touches the run.
 - **2026-12-30 02:54 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-30 02:56 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-30 02:56 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-30 02:57 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-30 02:58 · Berk** — testing: checked 339 real background results in the session transcripts: engine 2.1.355 carries backgroundOutputPath in every one, 2.1.296-2.1.331 only in the text; both are read now, and a run whose output is unknown is never judged. process.run cuts at 4 MiB, the look prints ~30 KB.

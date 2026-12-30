@@ -47,6 +47,8 @@ type World = {
   killsFail?: boolean
   // What RUNS_SCRIPT prints for these output files; unset, it fails.
   runsLook?: (paths: string[]) => string
+  // A background command's result does not say where its output goes.
+  pathless?: boolean
   // The old worker's pane went away after the tab list was read.
   paneGone: boolean
   // What each `herdr pane get` answers as the pane's agent_status, in order;
@@ -1606,7 +1608,7 @@ describe('waiting for you', () => {
     Object.assign(w, over)
     w.agents = [{ id: 'a1', description: 'Build T8QS1Y', type: 'claude', status: 'running', name: 'builder' }]
     w.tickets.push(still('T8QS1Y', T0))
-    on('tool.call', { tool: 'Bash' }, () => ({ result: { stdout: '', stderr: '', interrupted: false, backgroundTaskId: 'b7', backgroundOutputPath: '/t/b7.output' }, text: '' }) as never)
+    on('tool.call', { tool: 'Bash' }, () => ({ result: { stdout: '', stderr: '', interrupted: false, backgroundTaskId: 'b7', ...(w.pathless ? {} : { backgroundOutputPath: '/t/b7.output' }) }, text: '' }) as never)
     on('tool.call', { tool: 'Monitor' }, () => ({ result: { taskId: 'm1', timeoutMs: 40 * 60_000 }, text: '' }) as never)
     await startSession($)
     await $.tool.call({ tool: 'Bash', command: 'go test ./...', agentId: 'a1' } as never)
@@ -1651,12 +1653,13 @@ describe('waiting for you', () => {
     expect(toPerson(w)).toEqual([])
   })
 
-  for (const [name, quiet] of [
+  for (const [name, quiet, over] of [
     ['an agent in its turn', w => { w.agents[0]!.status = 'running' }],
     ['one that asked', w => { Object.assign(w.tickets.at(-1) as object, { question: 'which one?' }) }],
     ['one whose look could not be taken', w => { w.runsLook = undefined }],
-  ] as [string, (w: World) => void][]) test(`nobody is told of ${name}`, { timeoutMs: 20_000 }, async ($, on) => {
-    const w = await background($, on)
+    ['one whose run writes nobody knows where', () => {}, { pathless: true }],
+  ] as [string, (w: World) => void, object?][]) test(`nobody is told of ${name}`, { timeoutMs: 20_000 }, async ($, on) => {
+    const w = await background($, on, over)
     w.runsLook = paths => paths.map((_, i) => `f ${i} 0`).join('\n')
     quiet(w)
     await minutes(w, 25)

@@ -73,6 +73,9 @@ test('only an agent that ended its turn to wait, and has none of its own alive',
 
 test('the runs a call left in the background', () => {
   expect(runOf('Bash', { command: 'go test\n ./...' }, { backgroundTaskId: 'b1', backgroundOutputPath: '/t/b1.output' }, 5)).toEqual({ id: 'b1', what: 'go test ./...', at: 5, path: '/t/b1.output' })
+  const says = 'Command running in background with ID: b1. Output is being written to: /tmp/a b/tasks/b1.output. You will be notified'
+  expect(runOf('Bash', { command: 'x' }, { backgroundTaskId: 'b1' }, 5, says)?.path).toBe('/tmp/a b/tasks/b1.output')
+  expect(runOf('Bash', { command: 'x' }, { backgroundTaskId: 'b1' }, 5)).toEqual({ id: 'b1', what: 'x', at: 5 })
   expect(runOf('Monitor', { description: 'CI' }, { taskId: 'm1', timeoutMs: 300 }, 5)).toEqual({ id: 'm1', what: 'CI', at: 5, until: 305 })
   expect(runOf('Monitor', { description: 'CI' }, { taskId: 'm1', timeoutMs: 0, persistent: true }, 5)).toEqual({ id: 'm1', what: 'CI', at: 5 })
   for (const none of [undefined, null, 'text', {}, { stdout: '' }]) expect(runOf('Bash', { command: 'ls' }, none, 5)).toBe(undefined)

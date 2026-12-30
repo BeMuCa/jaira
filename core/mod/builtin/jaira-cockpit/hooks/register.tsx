@@ -1028,7 +1028,9 @@ async function watchAgents($: EngineInterface, boards: Board[]): Promise<void> {
     const holders = (r: Run) => look.holders.get(files.indexOf(r.path ?? '')) ?? []
     const live = (runs[a.id] ?? []).filter(r => (r.until === undefined ? !isCpuKnown || r.path === undefined || holders(r).length > 0 : r.until > now))
     const w = standing(watches.get(a.id), {
-      at: now, ends: live.length > 0 && live.every(r => r.until !== undefined),
+      at: now,
+      // One whose output nobody knows is not judged: rather silent than disturbed at work.
+      ends: live.some(r => r.path === undefined && r.until === undefined) || (live.length > 0 && live.every(r => r.until !== undefined)),
       work: live.map(r => `${r.id}:${look.sizes.get(files.indexOf(r.path ?? '')) ?? ''}`).join(' '),
       ticket: own.map(x => x.updated).join(' '),
       cpu: cpuOf(look, live.flatMap(holders)),
@@ -4796,7 +4798,7 @@ export const register: Register = (on, options) => {
       const ran = await next(e)
       // A throw here would run the command a second time.
       try {
-        const left = runOf(e.tool, e, ran.result, await $.clock.now())
+        const left = runOf(e.tool, e, ran.result, await $.clock.now(), ran.text)
         if (left !== undefined) await update($, runsAtom, all => ({ ...all, [agentId]: withRun(all[agentId], left) }))
       } catch {}
       return ran
