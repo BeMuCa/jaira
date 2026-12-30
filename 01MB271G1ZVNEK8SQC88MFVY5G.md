@@ -16,10 +16,12 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:13Z
-updated-at: 2026-12-30T00:56:45Z
+updated-at: 2026-12-30T00:56:46Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
+claimed-by: MFVY5G-worker
+claimed-at: 2026-12-30T00:56:46Z
 ---
 
 # Der Diff neben einem Ticket findet auch Commits auf einem Sammel-Branch
