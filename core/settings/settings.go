@@ -48,6 +48,11 @@ type Settings struct {
 	// Remote is where ticket refs are pushed and fetched. Empty means origin.
 	Remote string `json:"remote,omitempty"`
 
+	// MaxWorkers is "max-workers": how many workers may run on this computer at
+	// once, over all repositories. WorkerLimit reads it raw and says why a value
+	// is no good; this field only lets 'jaira worker max' write it.
+	MaxWorkers int `json:"max-workers,omitempty"`
+
 	// Notify turns the desktop notification for an assignment off. It is
 	// phrased as the negative so that the zero value — a file that does not
 	// mention it, or no file at all — leaves notifications on: the feature was
