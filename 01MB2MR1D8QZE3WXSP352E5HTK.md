@@ -1,7 +1,7 @@
 ---
 id: 01MB2MR1D8QZE3WXSP352E5HTK
 title: Auf der Personenliste kann niemand den Schluessel einer anderen Person mitnehmen oder entfernen
-status: in-progress
+status: critique
 ready: true
 creator: Berk
 assignee: Berk
@@ -123,3 +123,4 @@ question: ""
 - **2026-12-30 06:23 · Berk** — Question at the limit of four readings. Open: Bob's key is on a line of the people list that has only Ada's user id (left by 0.8). He types the name Bob on the page of 'jaira web'; the page takes that as settled, so a message he sends there reaches the others as 'Ada L'. Options: 1. (Recommended) one small correction and one reading of it: the page asks 'is Ada L you?' again and holds messages back until he answers; its 'Somebody else' works as it is, its yes is refused with the two terminal commands, since the page cannot say which line it showed. 2. The same, and the page sends the shown name with the yes: needs core/web, which the other worker is editing. 3. Keep it as a known limit.
 - **2026-12-30 06:24 · Berk** — decision (teamlead 2026-12-30): hunt: option 1. One small correction in internal/cli/name.go with a test: the jaira web page asks whether the line is the person and holds messages back until that is answered, as terminal and agents do. Where the page cannot carry a yes yet, it names the terminal command. One reading of that correction, then the closing hunt and the secrets reading. This closes the hunt: another finding of the same class stops the ticket with the class and a root proposal. core/web is not touched here; a yes on the page itself is a follow-up. Decided by the teamlead session, not by Berk.
 - **2026-12-30 06:27 · Berk** — back-count set to 0 once, for the one correction of 'decision (teamlead 2026-12-30): hunt: option 1'; the teamlead session allowed it by message for exactly this correction.
+- **2026-12-30 06:27 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
