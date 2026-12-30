@@ -976,3 +976,23 @@ func TestEditorAndIDESaveUnderTheirKeys(t *testing.T) {
 		t.Errorf("Load() = editor %q, ide %q", got.Editor, got.IDE)
 	}
 }
+
+// TestABadWorkerLimitKeepsTheOtherSettings: a value of the wrong type for
+// max-workers costs that value only, and a write of another setting keeps it.
+func TestABadWorkerLimitKeepsTheOtherSettings(t *testing.T) {
+	for _, bad := range []string{`"3"`, `2.5`, `true`} {
+		t.Setenv("JAIRA_HOME", t.TempDir())
+		if err := os.WriteFile(settings.Path(), []byte(`{"remote":"upstream","max-workers":`+bad+`}`), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if got := settings.Load().Remote; got != "upstream" {
+			t.Errorf("%s: remote %q", bad, got)
+		}
+		if _, err := settings.Update(func(s *settings.Settings) { s.FoldEmptyLanes = true }); err != nil {
+			t.Fatalf("%s: %v", bad, err)
+		}
+		if b, _ := os.ReadFile(settings.Path()); !strings.Contains(string(b), `"max-workers": `+bad) {
+			t.Errorf("%s: the value was lost:\n%s", bad, b)
+		}
+	}
+}

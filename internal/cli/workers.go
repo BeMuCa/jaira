@@ -55,7 +55,7 @@ projects, and those of your other computers. Needs bash.`,
 		RunE: func(cmd *cobra.Command, _ []string) error { return listWorkers(cmd, false) },
 	}
 	cmd.AddCommand(newWorkerStartCmd(), newWorkerLsCmd(), newWorkerLogsCmd(), newWorkerStopCmd(), newWorkerContinueCmd(), newWorkerClaimCmd(),
-		newWorkerOverviewCmd(), newWorkerAnswerCmd(), newWorkerWatchCmd(), newWorkerListenCmd(), newWorkerAllowCmd())
+		newWorkerOverviewCmd(), newWorkerAnswerCmd(), newWorkerWatchCmd(), newWorkerListenCmd(), newWorkerAllowCmd(), newWorkerMaxCmd(), newWorkerSetupCmd())
 	return cmd
 }
 
