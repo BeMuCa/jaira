@@ -1,7 +1,7 @@
 ---
 id: 01MB271G1ZVNEK8SQC88MFVY5G
 title: Der Diff neben einem Ticket findet auch Commits auf einem Sammel-Branch
-status: in-progress
+status: critique
 ready: true
 creator: Berk
 goal: "Wer ein Ticket oeffnet, das auf Abnahme wartet, sieht rechts immer dessen Code-Aenderungen, oder liest dort den wahren Grund, warum es keine gibt."
@@ -103,3 +103,4 @@ hunt-verdict: "fail: bughunt done at cf5a3b239, 3 Blocker in anybranch.go"
 - **2026-12-30 01:23 · Berk** — bughunt: done at cf5a3b239 - fix check, 3 findings (3 change, 3 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/gitrepo/anybranch.go core/gitrepo/anybranch_test.go core/gitrepo/derive.go core/gitrepo/derive_test.go core/release/notes/MFVY5G.md internal/tui/diffpane.go internal/tui/diffpane_test.go
 - **2026-12-30 01:24 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-30 01:27 · Berk** — Endgueltige Regeln nach dem zweiten Bug-Hunt: Kopie nur bei gleichem Autor, gleicher Sekunde, gleichem Betreff UND denselben geaenderten Zeilen; so kann das Weglassen nie Code verstecken. Preis: eine Kopie, deren Zeilen sich durch einen Konflikt geaendert haben, steht zweimal da. Fremd ist ein Commit auch, wenn die Datei des anderen Tickets nur in ihm selbst liegt (Board ohne Remote) oder der Betreff die lange ID nennt. Im Zweifel wird gezeigt, nicht versteckt.
+- **2026-12-30 01:27 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
