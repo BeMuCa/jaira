@@ -21,7 +21,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:01Z
-updated-at: 2026-12-30T12:44:49Z
+updated-at: 2026-12-30T12:53:05Z
 updated-by: Berk
 claimed-by: 7ZB172-worker
 claimed-at: 2026-12-30T12:32:21Z
@@ -35,7 +35,7 @@ review-gaps: |-
   note: 'jaira web' takes a changed interval only at its next start; the page says so
   note: a fetch another command makes itself (pull, msg, ...) is not counted as the last run; the page names these commands beside it
   note: the cockpits of several sessions write one record of the last runs; two that write in the same second can lose one time
-hunt-verdict: "fail: saving an interval crashed on an empty (null) every entry"
+hunt-verdict: "pass: closing hunt at de2ead851, 0 blockers, 2 smaller findings as notes; three readings before it, their 2 blockers fixed. No second hunter: the change touches no permissions, no secrets and nothing that leaves the computer. README, COMMANDS, register.tsx, board.test.ts and shipped.sha256 were read as diff, not whole"
 test-verdict: "fail: see hunt-verdict; the tests themselves were green"
 round: 3
 back-from: testing
