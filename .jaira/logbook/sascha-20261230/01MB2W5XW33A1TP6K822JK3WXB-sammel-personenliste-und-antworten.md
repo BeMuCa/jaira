@@ -1,7 +1,7 @@
 ---
 id: 01MB2W5XW33A1TP6K822JK3WXB
 title: "Sammel: Personenliste und Antworten"
-status: in-progress
+status: done
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -34,42 +34,43 @@ tags:
   - core
 blocked-by: []
 related: []
-commits: []
+commits:
+  - d8df6a30bc3fa45f7d4f320362589a64300b63f8
+  - a51f3a1d9161f9a9b3c94e3525f4138c2e905e91
+  - 168c318ea7479cc3c0ab3e34cecd594c0e8a097c
+  - 3d736477a7f400de3e08dc92fdd3c01ecc580364
+  - 8107012bf31e3e80674a528b3984314f5fb9cde4
 created-at: 2026-12-30T07:03:38Z
-updated-at: 2026-12-30T14:24:59Z
+updated-at: 2026-12-30T19:31:03Z
 updated-by: Sascha
 worker-on: "73ae-5413-18d7-ffe3-8431 2026-12-30T12:36:27Z"
-claimed-by: NVV6MG-888453
-claimed-at: 2026-12-30T14:04:21Z
+claimed-by: NVV6MG-2779921
+claimed-at: 2026-12-30T14:47:27Z
 executed-by: sonnet-5-6 medium
 outcome-what: "Hints and refusals about own computers' keys corrected; this computer's own key refused by trust --own and worker allow; whoami --here names count as held; distrust names keys the dropped one signed; a deleted answer still answers its question"
 outcome-why: "Open edges of FKB2JE, a self-confirm that reported success, and a second answer possible after deleting the first"
 outcome-resolves: "all 10 items, a test each; commit d8df6a30b"
-review-summary: "Ten fixes around the people list and answers. trust --own and worker allow with this computer's own key are refused (exit 3) and name the computer; the listings show its name. A name set with 'whoami --here' now counts as held. An agent with JAIRA_USER no longer removes the person's own_line notice. A line carrying this computer's key lets no other key count just for being seen first. Refusals of trust/distrust name a next command, and distrust lists keys the dropped one had signed. A deleted answer still counts as answered. Full review of 3 commits; inbox, identity, wintrap, role-file and people/worker/name/message cli tests and go vet pass; the whole suite has not run."
+review-summary: "Ten fixes around the people list and answers. trust --own and worker allow with this computer's own key are refused (exit 3) and name the computer; the listings show its name. A name set with 'whoami --here' now counts as held. An agent with JAIRA_USER no longer removes the person's own_line notice. A line carrying this computer's key lets no other key count just for being seen first. Refusals of trust/distrust name a next command, and distrust lists keys the dropped one had signed. A deleted answer still counts as answered. This was a delta review from 168c318ea: the worker allow advice now names the right computer, the unknown-line hints also offer --here, the release note covers the computer name. core/inbox, wintrap, role-file and people/trust/worker/name cli tests and go vet pass at 3d736477a; the whole suite has not run."
 review-gaps: |-
-  note: edge: fix-now: internal/cli/workers_remote.go (worker allow, own fingerprint) - the advice names the wrong computer ('the computer that is to start workers there'): the command belongs on the computer where the workers are to run, with this fingerprint, or here with the other computer's fingerprint; reword that one line, --rm included
-  note: edge: fix-now: internal/cli/people.go:373 and tellName() - a line under an unknown name is answered with 'whoami --set' only; add '--here' for one board, as the own_line hint does
-  note: edge: fix-now: core/release/notes/JK3WXB.md - add a line: 'jaira people trust <name>' and 'jaira worker allow' now show this computer's name in their lists (--json of worker allow too)
-  note: edge: internal/cli/people.go:315 - where the name standing against the key is the line's own jaira name, the 'jaira people unalias' it advises is refused (exit 3); name a way that works for that case ('people rename' first)
+  note: edge: internal/cli/people.go:315 - where the name standing against the key is the line's own jaira name, the advised 'jaira people unalias' is refused (exit 3); name a way that works there ('people rename' first)
   note: elsewhere: core/inbox/box.go quote() - printed commands quote names from the shared list for POSIX shells only, not PowerShell/cmd; BKXBXJ
   note: elsewhere: core/inbox/trust.go keysOf - a fetch under JAIRA_USER treats the person's own line as somebody else's and takes their new_key notice out of the inbox; there before this change, new ticket
-test-verdict: "pass: core/inbox and touched internal/cli tests green at 168c318ea, identity/remote/people/wintrap/release/role green, go build ./... ok; whole suite not run (tests: affected)"
-hunt-verdict: "pass: bughunt done at 168c318ea (closing), 0 blockers; 1 change edge and 1 pre-existing left as notes; secrets hunt ran at a51f3a1d9, its blocker fixed; quoting of older commands filed as BKXBXJ"
+test-verdict: "pass: internal/cli trust/distrust/worker/msg tests green after the three fix-now lines; whole suite not run (tests: affected)"
+hunt-verdict: "pass: stop-after-fix, no hunt in round 2"
 round: 5
 back-from: review
 back-by: lane
 back-count: 1
-review-verdict: "accept: all 10 definition-of-done items hold, no blocker; three small edges go back once (fix-now). Whole suite still to run before the last ticket is accepted."
-review-round: 4
+review-verdict: "accept: all 10 definition-of-done items hold, no blocker; the three fix-now notes are closed. The whole suite still has to run before the last ticket is accepted."
+review-round: 5
 review-verdict-gaps: |-
-  note: edge: fix-now: internal/cli/workers_remote.go (worker allow, own fingerprint) - the advice names the wrong computer ('the computer that is to start workers there'): the command belongs on the computer where the workers are to run, with this fingerprint, or here with the other computer's fingerprint; reword that one line, --rm included
-  note: edge: fix-now: internal/cli/people.go:373 and tellName() - a line under an unknown name is answered with 'whoami --set' only; add '--here' for one board, as the own_line hint does
-  note: edge: fix-now: core/release/notes/JK3WXB.md - add a line: 'jaira people trust <name>' and 'jaira worker allow' now show this computer's name in their lists (--json of worker allow too)
-  note: edge: internal/cli/people.go:315 - where the name standing against the key is the line's own jaira name, the 'jaira people unalias' it advises is refused (exit 3); name a way that works for that case ('people rename' first)
+  note: edge: internal/cli/people.go:315 - where the name standing against the key is the line's own jaira name, the advised 'jaira people unalias' is refused (exit 3); name a way that works there ('people rename' first)
   note: elsewhere: core/inbox/box.go quote() - printed commands quote names from the shared list for POSIX shells only, not PowerShell/cmd; BKXBXJ
   note: elsewhere: core/inbox/trust.go keysOf - a fetch under JAIRA_USER treats the person's own line as somebody else's and takes their new_key notice out of the inbox; there before this change, new ticket
-review-check: "1. cd ~/projects/.worktrees/jaira-jk3wxb && go run ./cmd/jaira people trust <your name> - the line of this computer ends in 'this computer (<hostname>)'  2. go run ./cmd/jaira people trust --own <your name> <that fingerprint> - refused, names this computer, nothing says 'counts now'  3. go run ./cmd/jaira worker allow <that fingerprint> - refused the same way  4. go test ./core/inbox -run TestADeletedAnswer -v - PASS (a deleted answer stays answered; no quick hand path)"
+review-check: "1. cd ~/projects/.worktrees/jaira-jk3wxb && go run ./cmd/jaira people trust <your name> - the line of this computer ends in 'this computer (<hostname>)'  2. go run ./cmd/jaira people trust --own <your name> <that fingerprint> - refused, names this computer, nothing says 'counts now'  3. go run ./cmd/jaira worker allow <that fingerprint> - refused the same way, asks for the other computer's fingerprint  4. go test ./core/inbox -run TestADeletedAnswer -v - PASS (a deleted answer stays answered; no quick hand path)"
 stop-after-fix: "true"
+given-back: 0 before round 5
+accepted-while-away: "2026-12-30T14:48:59Z"
 ---
 
 # Sammel: Personenliste und Antworten
@@ -154,3 +155,13 @@ stop-after-fix: "true"
 - **2026-12-30 14:24 · Sascha** — review: fix-now: (1) workers_remote.go worker allow own-key advice names the wrong computer; (2) people.go distrust/tellName hints add 'whoami --here'; (3) release note line for the computer name in the trust and worker allow lists. Text only, see review gaps.
 - **2026-12-30 14:24 · Sascha** — worked: review on sonnet-5-6 medium (by jaira move)
 - **2026-12-30 14:24 · Sascha** — set stop-after-fix=true: round closes the three fix-now notes only, under 50 lines, no lock or parser
+- **2026-12-30 14:26 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 14:26 · Sascha** — worked: critique on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 14:26 · Sascha** — worked: optimize on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 14:26 · Sascha** — waiting: second review agent since 14:26
+- **2026-12-30 14:27 · Sascha** — worked: testing on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 14:47 · Sascha** — review: done at 3d736477a
+- **2026-12-30 14:47 · Sascha** — worked: review on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 14:48 · Sascha** — report: ten people/answer fixes on feat/jk3wxb (5 commits area d8df6a30b..3d736477a), pushed to origin, no PR | signoff, context unknown | open: whole suite not run yet; 1 note edge (unalias of the jaira name), BKXBXJ (PowerShell quoting), keysOf under JAIRA_USER (older, no ticket); acceptance by a person
+- **2026-12-30 14:48 · Sascha** — report: ten people/answer fixes on feat/jk3wxb (4 commits d8df6a30b..3d736477a), pushed to origin, no PR | signoff, context 259k of 1000k, cache warm 60 min | open: whole suite not run; 1 edge note (unalias of the jaira name), BKXBXJ (PowerShell quoting), keysOf under JAIRA_USER (older, no ticket); acceptance by a person or the teamlead's mandate
+- **2026-12-30 14:48 · Sascha** — accepted by the teamlead, the person was away
