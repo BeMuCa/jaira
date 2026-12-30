@@ -155,7 +155,7 @@ func (b *Box) Send(m Mail) (Sent, error) {
 		if _, _, err := b.reach(l, m.To, &done); err != nil {
 			return done, err
 		}
-		if err := b.otherLine(l); err != nil {
+		if err := b.undecided(l); err != nil {
 			return done, err
 		}
 		how := joining
@@ -173,6 +173,9 @@ func (b *Box) Send(m Mail) (Sent, error) {
 		// from this one list, the newest.
 		if l, err = people.Load(b.Repo); err != nil {
 			return done, err
+		}
+		if err := b.undecided(l); err != nil {
+			return done, err // the line has become somebody else's just now
 		}
 		if b.Mailbox(l) != MailboxOn {
 			return done, ErrNoMailbox // switched off on another computer just now

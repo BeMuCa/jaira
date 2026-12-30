@@ -91,6 +91,15 @@ func (b *Box) otherLine(l *people.List) error {
 	return nil
 }
 
+// undecided is otherLine, and ErrOtherLine too where the user has a line by their key alone
+// and does not decide on it: what they write or switch there would be the other person's.
+func (b *Box) undecided(l *people.List) error {
+	if p := b.line(l); p != nil && !b.decides(p) {
+		return ErrOtherLine
+	}
+	return b.otherLine(l)
+}
+
 // Mailbox is where the user stands on the list l.
 func (b *Box) Mailbox(l *people.List) Mailbox {
 	p := b.line(l)
@@ -210,11 +219,8 @@ func (b *Box) CloseMailbox() error {
 		return err
 	}
 	_, _, err := people.Update(b.Repo, func(l *people.List) (bool, error) {
-		if err := b.otherLine(l); err != nil {
+		if err := b.undecided(l); err != nil {
 			return false, err
-		}
-		if p := b.line(l); p != nil && !b.decides(p) {
-			return false, ErrOtherLine
 		}
 		return l.SetMailbox(b.meOn(l), false), nil
 	})

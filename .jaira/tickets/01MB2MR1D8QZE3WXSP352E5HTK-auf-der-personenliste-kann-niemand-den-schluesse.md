@@ -27,18 +27,26 @@ commits:
   - 82392089771ad8b65d89408584d39966af9e7650
   - afaf86764fcc8797427507ee9cd5ea8119bd0ea5
   - 661811ddf6ceb846b0b99a9ae842dc551fe98b14
+  - 163183e3b2baaf7620bfc3981ecd81199141de5e
+  - f363d4b7e8787526e8339054a2b8b68d74c0490f
+  - 9e66033a34b115d9fb40f23db3724624d8f87647
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T07:55:11Z
+updated-at: 2026-12-30T08:56:11Z
 updated-by: Berk
-claimed-by: 2E5HTK-worker
-claimed-at: 2026-12-30T07:32:34Z
-executed-by: opus-5-6 low
+claimed-by: 2E5HTK-review
+claimed-at: 2026-12-30T08:52:52Z
+executed-by: opus-5-6 medium
 outcome-what: "A computer moves or removes only its own message key on the people list: whoami --join/--set/--here take only that key along and name the others, people alias takes no line of keys, people distrust and trust --own ask on the newest list whether this computer stands on the line."
 outcome-why: "Keys of two people can stand on one line since 0.8; join, alias and distrust went by the name alone, so one could take or remove the other's key."
 outcome-resolves: "One rule in core/people (Person.Has, List.leave) and Box.holds; tests per item. Checked: a lost race runs the change again on the newer list, offline changes nothing, a computer without a key, damaged key words, two lines of one name."
-review-summary: none
+review-summary: |-
+  Full review of e86fb847b..6d0be75f0, this ticket's files only. What ships: a computer moves only its own message key on the people list, and only when the person says who they are (whoami --set, --join, --here, or the answer at the terminal or page). Keys of others stay and are named. People alias refuses a line of keys (exit 3), people distrust and mailbox on/off touch a line only with this computer's id on it, or its key where no id stands. A key beside somebody else's id is an open question until the person answers. A key on a line only an old git name finds is told, not moved.
+  Shape: right and small enough. The rule sits in few places (Person.Has, List.leave, Box.decides), nothing found that is not needed. The two lines of 163183e3b do what the decision says.
+  The rule against the four people, each run on a throwaway board: one person with two computers, an agent under JAIRA_USER and a changed git name (with its way out) come out right. Two people on one line of 0.8 get their own keys, but the rule has two holes for them, see the blockers: it does not say in whose name an open person sends, and it takes an 'off' for the other one's as soon as that one signed in first.
+  Tests run: 13 single tests of internal/cli in a network namespace, core/inbox, core/identity, core/people, internal/wintrap and the shipped-files test of core/role, all green.
 review-gaps: |-
-  removed people.goesBy, whose last caller went with the joining in 'people alias'; merge and join are one path now (leave). Left: list.join as a function of its own, a test reads the mailbox rule through it.
+  blocker: a message under a wrong name: while Bob's key stands on the line that is about Anna by now and he has not answered yet, 'jaira msg' and the board's Chat tab send his message as Anna's (core/inbox/box.go Send). Run: Anna 'whoami --set Anna', Bob's name was set before on another board, 'bob msg grace ...' exits 0 and grace reads 'info from Anna'. The build before this ticket refuses the same step (exit 3, nothing sent). The decision of 06:24 has the web page hold messages back 'as terminal and agents do', but the terminal does not. Fix, tried by overlay: in Send, after otherLine, answer ErrOtherLine where the user's line is not theirs by Box.decides; that covers terminal, board and page. TestAKeyMovesOnlyWhenThePersonSaysWhoTheyAre wants the wrong behaviour (its two msg calls) and has to turn around; sendFailure in internal/cli/msg.go gets a case for ErrOtherLine with exit 3, else it exits 1.
+  blocker: a mailbox is switched on without the person's yes: on the shared line of 0.8 without an id Bob runs 'mailbox off', then Anna 'whoami --set Anna', then Bob 'whoami --set Bob': his mailbox reads 'on', and nothing tells him (core/people/people.go leave). The decided rule for off cannot see this: Anna's sign-in puts her id on the line, so Bob's off passes for hers. These are the very steps the release note asks both to run, and before this ticket he had no mailbox afterwards. Fix, tried by overlay with all of core/people green: off also comes along where the line he goes to has no key yet (len(to.Keys) == 0), so a new line starts as the old one stood, and a line that is on by his own yes stays on.
   note: limit: jaira web asks whether a shared line is yours, but its yes does not work there: the page answers with the two terminal commands. A yes on the page needs core/web to send which line it showed (internal/cli/name.go answerFromPage).
   note: limit: a line of the people list whose name has an invisible character cannot be answered with yes, as jaira refuses such a name; nothing wrong is written, 'jaira people rename' gets out of it (core/people/people.go Claim).
   note: limit: 'jaira whoami --join' carries only a name: where the person asked about gives it up, somebody else takes exactly it and a fetch runs before the answer, the yes joins the stranger's line with this computer's id, and with its key where that stood on a shared line (internal/cli/name.go joinName). Follow-up BBP583, due before EH2M43.
@@ -48,13 +56,32 @@ review-gaps: |-
   note: limit: where the push of the people list arrived and only the local copy could not be written, 'jaira whoami --set' says the list does not have it yet and does not say that messages have to be sent again (internal/cli/name.go writeName).
   note: pre-existing: a key taken off a line counts again without a word for a clone that knew it, when somebody who may push puts it back under the same name (core/inbox/trust.go keysOf). Wants a ticket of its own before EH2M43, on the person's word.
   note: pre-existing: names of the people list reach the terminal with their control characters ('jaira people', 'jaira whoami'); this change adds one such line (internal/cli/name.go lineAnswers).
-test-verdict: "fail: stopped for the hunt"
-hunt-verdict: "fail: 'off' is lost on --join where the left line has this computer's id but not its key"
-round: 9
-back-from: testing
+  note: edge: fix-now: 'jaira msg' and the inbox tell somebody on such an open line 'If it is not, run nothing: somebody put your name on their line' (core/inbox/trust.go unheldText), while 'jaira whoami' tells the same person to run 'whoami --here <another name>'. Where this computer's key stands on the line, name the whoami commands there too.
+  note: limit: until the person answers, they act under the other one's name everywhere, so a ticket Bob writes meanwhile has Anna as its creator (core/identity/identity.go currentIn); decided on 2026-12-30 05:57, whoami and the line for agents ask about it.
+test-verdict: "pass: internal/cli green in 6 parts (exit 0 each) at 163183e3b, core/people, inbox, identity, remote, board, lane, release, shipped, internal/wintrap ok, core/role whole package ok (172 passed, 15 skipped) after its setup was repaired in 6d0be75f0 (test only, broken since ZX93X2); criteria 1-7 checked against code and tests; by hand on a scratch board: join, two writers at once, an unreachable remote. core/refsync needs more than 9 minutes here, no failure up to there, running again in 3 parts. The whole suite was not run"
+hunt-verdict: "pass: closing hunt at 7ec5d2d7a and secrets reading done, their findings corrected and read at 661811ddf; the last two lines (163183e3b) go to the fresh review instead of a hunt, by the teamlead decision of 2026-12-30 07:52; the rest are notes in review-gaps"
+round: 10
+back-from: review
 back-by: lane
-back-count: 1
+back-count: "0"
 question: ""
+review-check: "1. In einem Terminal: ~/jaira-demo/demo-2e5.sh  Es oeffnet ein Wegwerf-Board, nichts Echtes wird beruehrt. Anna und Bob stehen dort zusammen auf der Zeile \"dev\", mit zwei Schluesseln (jaira-key-...).  2. grace people alias grace dev  Es wird abgelehnt: \"only the computer a message key belongs to takes it to another line\". Niemand kann die Schluessel anderer an sich nehmen.  3. anna whoami --set Anna  Antwort \"On this board you are Anna.\" und ein Hinweis, dass auf ihrer Zeile noch der Schluessel eines anderen Rechners steht.  4. bob whoami --set Bob ; list  Jetzt gibt es eine Zeile Anna und eine Zeile Bob mit je genau einem Schluessel.  5. anna mailbox ; bob mailbox  Beide Male \"Your mailbox on this board is on\": keiner hat sein Postfach verloren.  6. exit und das Skript aus Schritt 1 neu starten, dann: bob mailbox off ; anna whoami --set Anna ; bob whoami --set Bob ; bob mailbox  Es muss \"off\" dastehen, denn Bob hat sein Postfach abgeschaltet. Im heutigen Stand steht dort \"on\": das ist einer der zwei Fehler, wegen denen das Ticket zurueckgeht."
+review-verdict: "send-back: 'jaira msg' sends an unanswered person's message under the other one's name, and leaving the shared line switches a mailbox on that the person had switched off"
+review-round: 9
+review-verdict-gaps: |-
+  blocker: a message under a wrong name: while Bob's key stands on the line that is about Anna by now and he has not answered yet, 'jaira msg' and the board's Chat tab send his message as Anna's (core/inbox/box.go Send). Run: Anna 'whoami --set Anna', Bob's name was set before on another board, 'bob msg grace ...' exits 0 and grace reads 'info from Anna'. The build before this ticket refuses the same step (exit 3, nothing sent). The decision of 06:24 has the web page hold messages back 'as terminal and agents do', but the terminal does not. Fix, tried by overlay: in Send, after otherLine, answer ErrOtherLine where the user's line is not theirs by Box.decides; that covers terminal, board and page. TestAKeyMovesOnlyWhenThePersonSaysWhoTheyAre wants the wrong behaviour (its two msg calls) and has to turn around; sendFailure in internal/cli/msg.go gets a case for ErrOtherLine with exit 3, else it exits 1.
+  blocker: a mailbox is switched on without the person's yes: on the shared line of 0.8 without an id Bob runs 'mailbox off', then Anna 'whoami --set Anna', then Bob 'whoami --set Bob': his mailbox reads 'on', and nothing tells him (core/people/people.go leave). The decided rule for off cannot see this: Anna's sign-in puts her id on the line, so Bob's off passes for hers. These are the very steps the release note asks both to run, and before this ticket he had no mailbox afterwards. Fix, tried by overlay with all of core/people green: off also comes along where the line he goes to has no key yet (len(to.Keys) == 0), so a new line starts as the old one stood, and a line that is on by his own yes stays on.
+  note: limit: jaira web asks whether a shared line is yours, but its yes does not work there: the page answers with the two terminal commands. A yes on the page needs core/web to send which line it showed (internal/cli/name.go answerFromPage).
+  note: limit: a line of the people list whose name has an invisible character cannot be answered with yes, as jaira refuses such a name; nothing wrong is written, 'jaira people rename' gets out of it (core/people/people.go Claim).
+  note: limit: 'jaira whoami --join' carries only a name: where the person asked about gives it up, somebody else takes exactly it and a fetch runs before the answer, the yes joins the stranger's line with this computer's id, and with its key where that stood on a shared line (internal/cli/name.go joinName). Follow-up BBP583, due before EH2M43.
+  note: limit: the check of the shown line counts the asker's own key as a sign of it, so a line where only that key is left passes as the same one (core/people/people.go Is); BBP583.
+  note: limit: 'jaira whoami --set <name> --join' that is refused says nothing was changed, though the name of the computer is set (internal/cli/name.go errLineChanged).
+  note: limit: where the computer's git name was changed first, 'jaira whoami --set' leaves the key on the old shared line and says so with the way out; until then this computer can open what is written to that line (core/people/people.go Elsewhere). Whether that line was the person's or an agent's under JAIRA_USER the list does not say.
+  note: limit: where the push of the people list arrived and only the local copy could not be written, 'jaira whoami --set' says the list does not have it yet and does not say that messages have to be sent again (internal/cli/name.go writeName).
+  note: pre-existing: a key taken off a line counts again without a word for a clone that knew it, when somebody who may push puts it back under the same name (core/inbox/trust.go keysOf). Wants a ticket of its own before EH2M43, on the person's word.
+  note: pre-existing: names of the people list reach the terminal with their control characters ('jaira people', 'jaira whoami'); this change adds one such line (internal/cli/name.go lineAnswers).
+  note: edge: fix-now: 'jaira msg' and the inbox tell somebody on such an open line 'If it is not, run nothing: somebody put your name on their line' (core/inbox/trust.go unheldText), while 'jaira whoami' tells the same person to run 'whoami --here <another name>'. Where this computer's key stands on the line, name the whoami commands there too.
+  note: limit: until the person answers, they act under the other one's name everywhere, so a ticket Bob writes meanwhile has Anna as its creator (core/identity/identity.go currentIn); decided on 2026-12-30 05:57, whoami and the line for agents ask about it.
 ---
 
 # Auf der Personenliste kann niemand den Schluessel einer anderen Person mitnehmen oder entfernen
@@ -195,3 +222,26 @@ question: ""
 - **2026-12-30 07:51 · Berk** — Reading of 661811ddf: the fallback of the 07:42 decision (back to 7ec5d2d7a) does not remove the finding, the fault is there as well. It is the decision's own rule done incompletely: 'off' is carried only where the key moves too. Fix: carry it outside that condition (core/people/people.go leave). Second, an edge: the comment at Link says it moves no key, which holds only with the guard 'how != Link' that 661811ddf took out again: put it back. Two lines, two rows in the test table.
 - **2026-12-30 07:52 · Berk** — decision (teamlead 2026-12-30): hunt: option 1. The two lines that complete the decided rule for 'off' and for linking are made, with a test each; the fresh review reads them, no further hunt. If jaira's gate insists on a reading of that commit, one hunter reads only that diff, and only a leak, lost data or a crash is fixed. back-count may be set to 0 for it. Decided by the teamlead session, not by Berk.
 - **2026-12-30 07:55 · Berk** — back-count set to 0 for the two lines, citing 'decision (teamlead 2026-12-30): hunt: option 1. The two lines'.
+- **2026-12-30 07:55 · Berk** — Rule as a whole, for the review (core/people/people.go, core/inbox/mailbox.go). "Shared line": another computer's id or key stands on it too.
+
+| Question | Answer | Where |
+|---|---|---|
+| When is a line this computer's? | Its user id is on it, or its own key where no id at all is. Its own key beside somebody else's id only: open until the person answers | Entry, Unsaid |
+| When does a key move? | Only when the person says who they are: whoami --set, --join, --here, or an answer at the terminal or page. Only this computer's own key, and only from lines its id or today's git name finds | Claim, Of, leave |
+| When does a whole line go along? | Only where no other computer stands on it | leave, Shared |
+| Own key on a line only an old git name finds, beside others | Nothing moves; whoami says so with the way out | Elsewhere |
+| When does "off" come along? | When the left line had this computer's id, or no id at all. Not when only somebody else's id is there. Joining never switches a mailbox on | leave |
+| When is a line linked (id put there unasked, at a fetch or "mailbox on")? | When nobody has the chosen name, or the line has no id and no foreign claim on it. Linking moves no key and changes nothing on an open line | Claim with Link, linkName, LinkEntry |
+| Who may switch a mailbox or take a key off (distrust)? | A computer whose id is on the line, or whose key is on a line with no id | Box.decides |
+| people alias | Never takes a line of keys, exit 3 | Alias |
+- **2026-12-30 07:55 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
+- **2026-12-30 07:55 · Berk** — critique and optimize of 163183e3b, diff read first: 'off' is decided once, before the id goes; the guard for Link is where the lines are left. Nothing to remove.
+- **2026-12-30 07:55 · Berk** — worked: critique on opus-5-6 low (by jaira move)
+- **2026-12-30 07:55 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
+- **2026-12-30 07:58 · Berk** — waiting: full run of the affected tests since 08:58
+- **2026-12-30 08:42 · Berk** — worked: testing on opus-5-6 low (by jaira move)
+- **2026-12-30 08:52 · Berk** — review: the second blocker lies inside the rule decided at 07:42 ('off' comes along with the own id or no id). It is not one of the named limits, and it is what the teamlead calls a blocker (a mailbox switched on without the person's yes), so it goes back; whether to fix it or let it stand as a limit is the teamlead's to say. The first one is independent of that rule.
+- **2026-12-30 08:52 · Berk** — review: done at 6d0be75f0
+- **2026-12-30 08:53 · Berk** — review: blocker 1: core/inbox/box.go Send sends as the other person while the question whose line it is stands open; ask Box.decides there, exit 3, turn the test around. blocker 2: core/people/people.go leave loses the person's 'off' where the other one signed in first; carry it also onto a line without a key. Both conditions were tried together: of the tests run only TestAKeyMovesOnlyWhenThePersonSaysWhoTheyAre turns red, by its msg call. fix-now: the text of unheldText.
+- **2026-12-30 08:53 · Berk** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-30 08:53 · Berk** — decision (teamlead 2026-12-30): both blockers of the fresh review are corrected. (1) Send refuses while it is not answered whose line the key stands on, in the terminal too, exit 3. (2) rule extended, option a: 'off' also comes along when the line the person goes to has no key yet, whoever's id stands on the old one; in doubt a mailbox stays off. The same reviewer reads this correction against the rule table and accepts or sends back; no further hunt. back-count may be set to 0 for it. Decided by the teamlead session, not by Berk.

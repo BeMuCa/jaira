@@ -6,3 +6,5 @@
 - Read `other_keys` in `jaira whoami --set|--join|--here --json` for the keys of other computers on your line (`beside`) and on the lines you left (`left`), and for lines that have your own key still (`elsewhere`).
 - Do what `jaira whoami` says when your key also stands on another line, as after a changed git name: it names the commands that move it.
 - Run `jaira whoami` again when `jaira whoami --join` exits 3 with `line_changed`: the name has gone to another line of the people list since, so jaira does not join it.
+- Say who you are with `jaira whoami --set <name>` (then `--join`, where it says so) before you write, when `jaira msg` exits 3 with `whose_line`: your key is on a line that another computer has claimed since, also where that is your own other computer, and the message would go out under its name.
+- Run `jaira mailbox on` if `jaira whoami --set` says that your mailbox is off: an off from the shared line comes along, so that no mailbox goes on without your word.

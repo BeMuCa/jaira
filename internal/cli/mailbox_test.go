@@ -510,19 +510,24 @@ func TestAKeyMovesOnlyWhenThePersonSaysWhoTheyAre(t *testing.T) {
 	for _, answer := range []string{"keyboard", "page"} {
 		ada, bob, grace := oldSharedLine(t)
 		his := ownPrint(t, bob, "dev")
-		typed(t, on(t, ada), "", "whoami", "--set", "Ada L")
 		if out, err := runAndSend(t, on(t, bob), "msg", "grace", "from the shared line"); err != nil {
 			t.Fatalf("%v\n%s", err, out)
 		}
+		typed(t, on(t, ada), "", "whoami", "--set", "Ada L")
 		chooseName(t, bob, "Bob")
+		typed(t, on(t, bob), "", "fetch")
 		before := lineOf(t, bob, "Ada L")
-		for _, args := range [][]string{{"fetch"}, {"mailbox", "on"}, {"inbox"}, {"msg", "grace", "again"}} {
+		for _, args := range [][]string{{"mailbox", "on"}, {"inbox"}} {
 			if out, err := runAndSend(t, bob, args...); err != nil {
 				t.Errorf("%v: %v\n%s", args, err, out)
 			}
 		}
+		// It would reach grace as a message of hers.
+		if _, err := runAndSend(t, bob, "msg", "grace", "under her name"); exitCode(err) != ExitValidation || !strings.Contains(err.Error(), "whoami --set") {
+			t.Errorf("a message from her line: exit %d, %v", exitCode(err), err)
+		}
 		typed(t, on(t, grace), "", "inbox")
-		if out := typed(t, grace, "", "messages"); !strings.Contains(out, "from the shared line") {
+		if out := typed(t, grace, "", "messages"); !strings.Contains(out, "from the shared line") || strings.Contains(out, "under her name") {
 			t.Errorf("his message does not count:\n%s", out)
 		}
 		if after := lineOf(t, on(t, bob), "Ada L"); after != before || lineOf(t, bob, "Bob") != "" {
@@ -751,6 +756,25 @@ func TestAnOffMailboxStaysOffAfterAJoin(t *testing.T) {
 		t.Errorf("a key went out though the mailbox was off:\n%s", peopleOn(t, pc))
 	}
 	wantMailbox(t, laptop, "off")
+}
+
+// He switched the mailbox of the shared line off, and then she said that the line is hers:
+// his own line starts off, and he is told so with the command that switches it on.
+func TestAnOffFromBeforeHerIDStaysHis(t *testing.T) {
+	ada, bob, grace := oldSharedLine(t)
+	typed(t, on(t, bob), "", "mailbox", "off")
+	typed(t, on(t, ada), "", "whoami", "--set", "Ada L")
+	if out := typed(t, on(t, bob), "", "whoami", "--set", "Bob"); !strings.Contains(out, "is off") || !strings.Contains(out, "'jaira mailbox on'") {
+		t.Errorf("not told that the mailbox is off:\n%s", out)
+	}
+	wantMailbox(t, bob, "off")
+	if _, err := runAndSend(t, on(t, grace), "msg", "Bob", "hi"); err == nil {
+		t.Error("a message went to a mailbox he had switched off")
+	}
+	if out := typed(t, on(t, bob), "", "mailbox", "on"); strings.Contains(out, "is off") {
+		t.Error(out)
+	}
+	wantMailbox(t, bob, "on")
 }
 
 // An agent under JAIRA_USER has the keys of the computers it runs on on a line of its own.

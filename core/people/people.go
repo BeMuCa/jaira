@@ -578,8 +578,9 @@ func (l *List) leave(from, to *Person, me Me) *Person {
 		return l.join(to, from)
 	}
 	// The off comes along, except beside another computer's id alone: then it is about
-	// whoever that is.
-	off := from.MailboxOff() && (from.Has(Me{ID: me.ID}) || !from.HasID())
+	// whoever that is. Where to has no key yet it does even so: me may have switched it off
+	// before the id came, and a new mailbox starts off rather than on against their will.
+	off := from.MailboxOff() && (from.Has(Me{ID: me.ID}) || !from.HasID() || len(to.Keys) == 0)
 	from.Tokens = slices.DeleteFunc(from.Tokens, func(t string) bool { return t == idKey+me.ID })
 	if i := slices.Index(from.Keys, me.Key); i >= 0 {
 		from.Keys = slices.Delete(from.Keys, i, i+1)

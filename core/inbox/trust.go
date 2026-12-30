@@ -461,6 +461,8 @@ func (b *Box) unheldText(p *people.Person) string {
 		return text + "JAIRA_USER is set here and hides your other names."
 	case hidden(lower(p.Name)):
 		return text + "The name has characters that may not show: if the line is yours, give it another one."
+	case !b.decides(p):
+		return text + fmt.Sprintf("If that is you, run here: jaira whoami --set %s, then jaira whoami --join. If it is somebody else: jaira whoami --set <your name>.", quote(p.Name))
 	}
 	return text + fmt.Sprintf("If that is your name, run here: jaira whoami --set %s (or, to go by another one on other boards, add it as a line to ~/.jaira/identity). "+
 		"If it is not, run nothing: somebody put your name on their line, ask them.", quote(p.Name))

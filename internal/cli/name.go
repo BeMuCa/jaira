@@ -150,6 +150,8 @@ type otherKeys struct {
 	// Elsewhere are the lines that have this computer's own key beside others', see
 	// people.List.Elsewhere.
 	Elsewhere []string `json:"elsewhere"`
+	// Off says that the mailbox of the person's line is off.
+	Off bool `json:"mailbox_off"`
 }
 
 // lines says them to the person.
@@ -164,6 +166,9 @@ func (k otherKeys) lines() []string {
 	}
 	for _, name := range k.Elsewhere {
 		out = append(out, elsewhereLine(name))
+	}
+	if k.Off {
+		out = append(out, "Your mailbox on this board is off, nobody can write to you: 'jaira mailbox on' switches it on.")
 	}
 	if len(k.Beside) > 0 {
 		out = append(out, fmt.Sprintf("Message keys of other computers on your line, which can read what is written to you: %s. If one is not yours, run: jaira people distrust <fingerprint>.", strings.Join(k.Beside, ", ")))
@@ -219,7 +224,7 @@ func writeName(dir, name string, how people.How, shown *people.Person) (otherKey
 		return others, err
 	}
 	if p := l.ByID(me.ID); p != nil {
-		others.Beside = inbox.Fingerprints(p.OtherKeys(me))
+		others.Beside, others.Off = inbox.Fingerprints(p.OtherKeys(me)), p.MailboxOff()
 	}
 	others.Elsewhere = l.Elsewhere(me)
 	return others, nil
