@@ -1,7 +1,7 @@
 ---
 id: 01MB271XS4AGKQQSA0TXE48MAA
 title: "Aus einer Notification zu jedem Ticket springen, das darin vorkommt"
-status: review
+status: signoff
 ready: true
 creator: Berk
 goal: "Wer in den Notifications eine Ticket-ID liest, kommt mit einer Taste zu diesem Ticket und mit esc zurueck."
@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:27Z
-updated-at: 2026-12-30T07:57:07Z
+updated-at: 2026-12-30T07:57:08Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -38,6 +38,7 @@ review-round: 3
 review-verdict-gaps: "note: elsewhere: internal/tui/model.go:2034 - a key in the ticket detail that opens another ticket uses store.Load: a blocker in the logbook gives \"not found\", or its left-behind file opens; there before this change, new ticket"
 review-check: "1. cd ~/code/X_General/jaira-GZ9QM1 && PATH=$HOME/.local/go/bin:$PATH go build -o ~/jaira-demo/jaira-e48 ./cmd/jaira && sed s/jaira-tui6/jaira-e48/ ~/jaira-demo/demo-tui6.sh > ~/jaira-demo/demo-e48.sh && bash ~/jaira-demo/demo-e48.sh  (a throwaway board; wait for \"enter opens the board\", press enter)  2. press i, then arrow down 5 times - the cursor is on \"review comment on your pull request\" under PR  3. press m - a list \"open which?\" shows two tickets, Rate limit the login and Docs for the login  4. press arrow down, enter, then esc - Docs for the login opens, and esc brings you back to the same comment  5. press arrow down 3 times, then m - the cursor is on the chat question \"Which one first?\" and the list shows three tickets  6. press enter, then esc - the first ticket opens, and esc brings you back to the same question"
 stop-after-fix: "true"
+given-back: 0 before round 3
 ---
 
 # Aus einer Notification zu jedem Ticket springen, das darin vorkommt
@@ -101,3 +102,4 @@ stop-after-fix: "true"
 - **2026-12-30 07:53 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-30 07:53 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-30 07:57 · Berk** — review: done at 59dde7fdd
+- **2026-12-30 07:57 · Berk** — worked: review on opus-5-6 medium (by jaira move)
