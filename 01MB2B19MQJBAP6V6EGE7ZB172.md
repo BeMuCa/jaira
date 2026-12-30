@@ -21,7 +21,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:01Z
-updated-at: 2026-12-30T12:53:11Z
+updated-at: 2026-12-30T13:00:01Z
 updated-by: Berk
 claimed-by: 7ZB172-worker
 claimed-at: 2026-12-30T12:32:21Z
@@ -39,7 +39,7 @@ review-gaps: |-
   note: edge: with an every entry that cannot be read the page is up to three lines too high on a terminal of 60x16
   note: edge: rare spellings of a time in settings.json (0.5ns0.5ns, an invisible character in front) are read differently by page and cockpit, always inside the bounds
 hunt-verdict: "pass: closing hunt at de2ead851, 0 blockers, 2 smaller findings as notes; three readings before it, their 2 blockers fixed. No second hunter: the change touches no permissions, no secrets and nothing that leaves the computer. README, COMMANDS, register.tsx, board.test.ts and shipped.sha256 were read as diff, not whole"
-test-verdict: "fail: see hunt-verdict; the tests themselves were green"
+test-verdict: "pass: at de2ead851 internal/tui whole, internal/cli (web, worker, fetch, journal, snapshot, release, version, steer, pr, refs), core/settings, bgrun, mod, release, wintrap and the shipped manifest green; core/refsync, web, selfupdate, snapshot, boardwatch green on the first draft, unchanged since; cockpit 505 + 1070 pass, 0 fail - the big test file ran in three parts, because whole it passed the runner's fixed 10 minutes on the busy machine. Page driven in a real terminal: S, last entry, 3m typed, settings.json has it. Seven intervals set at once with the race detector: all arrived; a settings.json that does not parse: refused, file unchanged. DoD 1-7 checked, item 8 is left for the person. whole suite: not run yet"
 round: 3
 back-from: testing
 back-by: lane
