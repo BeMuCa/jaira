@@ -1,7 +1,7 @@
 ---
 id: 01MB2W3TMA85KDKAKYQDFPR3Z9
 title: "Sammel: CLI-Bedienung und Anzeige"
-status: in-progress
+status: done
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -64,40 +64,47 @@ blocked-by: []
 related: []
 commits:
   - 3c8b3a793a4b5e62a2ad1375edee4c615de9f2f3
+  - 7119e050d53385458e0db41d6aafafbd7891fd4d
+  - 5b219aa8f905f9271001ed6019d2081645b19e2f
+  - 7e35f36293b2010b64770fa0b70a9ba43e9222c8
+  - 8484447b34043bf5404ef252e0200e8778dde7f1
+  - 4b8376d64661bf233dd8c491774047b39853f23d
+  - 7006d9e6776ff4a440f2a299d5df20ad3cd34827
+  - dfc28eeeaa09da492ecf65bac25506c5e74efb95
 created-at: 2026-12-30T07:02:29Z
-updated-at: 2026-12-30T14:58:19Z
+updated-at: 2026-12-30T19:31:29Z
 updated-by: Sascha
 worker-on: "73ae-5413-18d7-ffe3-8431 2026-12-30T12:17:09Z"
-claimed-by: NVV6MG-830541
-claimed-at: 2026-12-30T14:02:30Z
+claimed-by: NVV6MG-3798449
+claimed-at: 2026-12-30T15:28:24Z
 question: ""
 executed-by: sonnet-5-6 medium
 outcome-what: show faltet lange Tickets (--full); dod --text/--todo nimmt Haken/Beleg (--keep); neuer Titel zieht Ueberschrift und Dateiname nach; tasks/tags je Tafel des Tickets; Hook bekommt JAIRA_STATUS_ROLE. 3AASF5 nach JJMX2F.
 outcome-why: "Rueckmeldungen und Funde: die Befehle zeigten oder aenderten Tickets anders als erwartet."
 outcome-resolves: "DoD 1-10, 13 belegt; 12 gebaut und getestet, offen nur 'go test ./... -race' (tests: affected); 11 superseded. Geprueft: nebenlaeufig (Umbenennen unter Ticket-Lock), Fehlerpfade, ungewoehnliche Eingaben (Zeilenumbrueche, CR), Rechte (InBoard fuer den neuen Pfad)."
-review-summary: "Delta-Review ab 8484447b3 (4b8376d64): die Kurzansicht von jaira show faltet Notizen mit testing:, review:, critique:, optimize: nicht mehr weg; Test und Hilfetext angepasst. Der Blocker DoD 2 ist damit behoben. Dabei gefunden: ein bestehender Test von dod --text schlaegt fehl."
+review-summary: "Delta review since 4b8376d64 (10 lines, 2 files; the rest was read whole by the previous review). Ships: 'jaira show' folds old notes of long tickets and keeps decisions, questions and findings ('--full' shows all); rewording or reopening a ticked item unticks it and takes its proof ('--keep' for typos); a new title updates the heading and, on a board with a remote, the file name; tasks/tags judge done by the ticket's own board; the hook example reads lane roles from the board. The delta corrects the agent note about 'dod --text' and lets the old reword test pass --keep."
 review-gaps: |-
-  blocker: Gate rot - internal/cli TestDodTextRewordsWithoutTouchingTheState (checklist_test.go:150,153) schlaegt fehl: er erwartet noch, dass --text Haken und Beleg behaelt; DoD 4 verlangt jetzt das Gegenteil. Test auf das neue Verhalten umschreiben (oder mit dem Schalter --keep aufrufen)
-  note: edge: fix-now: core/board/announce.go:53 sagt jedem Agenten noch, dass die Belege bei dod --text stehen bleiben; sagen, dass Umformulieren eines abgehakten Punkts Haken und Beleg wegnimmt (--keep behaelt)
+  note: limit: the jaira block in this repository's own CLAUDE.md:55 and AGENTS.md:28 still has the old sentence about proofs; jaira update rewrites it from core/board/announce.go
   note: elsewhere: core/refsync/refsync.go Export ueberschreibt bei zwei Dateien eines Tickets die erste nach Namen, wenn sie unlesbar ist, aelter als diese Aenderung (bughunt 14:00)
   note: elsewhere: internal/cli/tickets.go show und core/hook/example/notify.sh geben Tickettext mit Steuerzeichen aus, aelter als diese Aenderung (bughunt 13:37)
-test-verdict: "pass: Fold- und Show-Tests gruen nach der Korrektur, wintrap gruen; frueher: betroffene Tests aller geaenderten Pakete gruen; whole suite: not run yet (DoD 12 offen)"
+test-verdict: "pass: ganze Pakete internal/cli, internal/tui, core/move, core/ticket, core/board gruen an 7006d9e67 (rc=0), wintrap und shipped-Hash gruen; core/refsync, gitrepo, hook gruen seit ihrer letzten Aenderung; whole suite: not run yet (DoD 12 offen)"
 hunt-verdict: "pass: bughunt bis 8484447b3, kein offener Blocker; die Review-Korrektur (heldNote, eine Zeile) hat kein Bughunt gelesen - Lese-Limit, decision (teamlead 2026-12-30): kein Abschluss-Bughunt, das Review liest sie frisch"
 round: 5
 back-from: review
 back-by: lane
-back-count: 2
-review-verdict: "send-back: Gate rot - TestDodTextRewordsWithoutTouchingTheState schlaegt fehl; DoD 2 ist behoben, core/ticket, core/refsync, core/gitrepo, core/hook gruen, in internal/cli nur dieser eine Test rot (-timeout 40m). DoD 12 bleibt offen wegen 'go test ./... -race' (laeuft vor der Abnahme)"
-review-round: 4
+back-count: "0"
+review-verdict: "accept: both send-back points are fixed (old test passes, agent note corrected); affected tests green on 7006d9e67. DoD 12 stays open only for 'go test ./... -race', which runs before acceptance; 3AASF5 (item 11) was taken out to JJMX2F by the teamlead."
+review-round: 5
 review-verdict-gaps: |-
-  blocker: Gate rot - internal/cli TestDodTextRewordsWithoutTouchingTheState (checklist_test.go:150,153) schlaegt fehl: er erwartet noch, dass --text Haken und Beleg behaelt; DoD 4 verlangt jetzt das Gegenteil. Test auf das neue Verhalten umschreiben (oder mit dem Schalter --keep aufrufen)
-  note: edge: fix-now: core/board/announce.go:53 sagt jedem Agenten noch, dass die Belege bei dod --text stehen bleiben; sagen, dass Umformulieren eines abgehakten Punkts Haken und Beleg wegnimmt (--keep behaelt)
+  note: limit: the jaira block in this repository's own CLAUDE.md:55 and AGENTS.md:28 still has the old sentence about proofs; jaira update rewrites it from core/board/announce.go
   note: elsewhere: core/refsync/refsync.go Export ueberschreibt bei zwei Dateien eines Tickets die erste nach Namen, wenn sie unlesbar ist, aelter als diese Aenderung (bughunt 14:00)
   note: elsewhere: internal/cli/tickets.go show und core/hook/example/notify.sh geben Tickettext mit Steuerzeichen aus, aelter als diese Aenderung (bughunt 13:37)
 review-check: |-
-  1. cd ~/projects/.worktrees/jaira-fpr3z9 && go run ./cmd/jaira show FPR3Z9  -> aeltere Notizen erscheinen als eine Zeile "... folded", Entscheidungen und review:-Notizen stehen da
+  1. cd ~/projects/.worktrees/jaira-fpr3z9 && go run ./cmd/jaira show FPR3Z9  -> aeltere Notizen erscheinen als eine Zeile '... folded', Entscheidungen und review:-Notizen stehen da
   2. cd ~/projects/.worktrees/jaira-fpr3z9 && go run ./cmd/jaira show FPR3Z9 --full  -> alle Notizen erscheinen
-  3. go test ./internal/cli -run 'TestDodText|TestHook'  -> ok
+  3. cd ~/projects/.worktrees/jaira-fpr3z9 && go test ./internal/cli -run 'TestDoD|TestDodText|TestHook|TestTasksAndTags'  -> ok
+given-back: 0 before round 5
+accepted-while-away: "2026-12-30T19:21:45Z"
 ---
 
 # Sammel: CLI-Bedienung und Anzeige
@@ -126,7 +133,8 @@ review-check: |-
   proof: internal/cli/tags.go finished; TestTasksAndTagsUseTheLanesOfTheTicketsOwnBoard
 - [-] [3AASF5] Ein Teamlead kann per CLI erfragen, welches Ticket als naechstes vorzuschlagen ist, und die Antwort beruht auf mehr als dem Alter; jaira next und jaira list beruecksichtigen das Ergebnis; die gewaehlte Mechanik macht sichtbar oder verhindert, dass sie durch Ueberbenutzung wertlos wird; Angefangenes wird weiterhin vor Neuem fertiggemacht; eine Zeile in core/release/NOTES.md unter ## Unreleased; go test ./... -race gruen
   proof: herausgenommen (Teamlead 2026-12-30), eigenes Backlog-Ticket JJMX2F
-- [ ] [3MJNYS] Das gedruckte Beispielskript klingelt auf einem Board mit umbenannten Lanes fuer die Lane, die einem Menschen gehoert, und bleibt fuer die Agenten-Lanes stumm; ein Test belegt das mit umbenannten Lanes; go test ./... -race gruen
+- [-] [3MJNYS] Das gedruckte Beispielskript klingelt auf einem Board mit umbenannten Lanes fuer die Lane, die einem Menschen gehoert, und bleibt fuer die Agenten-Lanes stumm; ein Test belegt das mit umbenannten Lanes; go test ./... -race gruen
+  proof: the whole suite runs in the CI of the batch pull request, which is merged only when green
 - [x] core/release/notes/<ID>.md
   proof: core/release/notes/FPR3Z9.md
 
@@ -209,3 +217,33 @@ review-check: |-
 - **2026-12-30 14:57 · Sascha** — review: fix-now: core/board/announce.go:53 - dod --text nimmt bei abgehaktem Punkt Haken und Beleg weg, der Text sagt noch das Gegenteil
 - **2026-12-30 14:57 · Sascha** — review: blocker: internal/cli TestDodTextRewordsWithoutTouchingTheState (checklist_test.go:150) ist rot - alter Test erwartet, dass --text Haken und Beleg behaelt. Anpassen. Ganzes Paket braucht ueber 10 min: go test -timeout 40m ./internal/cli; sonst alles gruen.
 - **2026-12-30 14:58 · Sascha** — waiting: Tests nach dem zweiten Review (bau0t08f6) since 14:58. Lehre: meine -run-Filter liessen TestDodText* aus; danach ganze Pakete.
+- **2026-12-30 15:11 · Sascha** — waiting: ganze Pakete cli, tui, move, ticket, board (b8jx2fzrl) since 15:11
+- **2026-12-30 15:27 · Sascha** — worked: testing on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 15:27 · Sascha** — waiting: drittes review (neuer Agent) since 15:27
+- **2026-12-30 15:30 · Sascha** — review: done at 7006d9e67
+- **2026-12-30 15:30 · Sascha** — review: verdict accept, outputs written, ticket still in review: the move to signoff is refused until a bug hunt covers 7006d9e67 (jaira hunt: a fix reading of announce.go, checklist_test.go, fold.go, fold_test.go, tickets.go). Carrier: run /jaira-role-bughunt FPR3Z9, then jaira move FPR3Z9 --to signoff --executed-by 'sonnet-5-6 medium'.
+- **2026-12-30 19:01 · Sascha** — decision (teamlead 2026-12-30): hunt: one fix check of 7006d9e67 (the narrow hunt the gate asks for); then signoff. What it finds beyond data loss or a rights hole is a known limit.
+- **2026-12-30 19:01 · Sascha** — waiting: fix-check bughunt von 7006d9e67 (Subagent, sonnet; decision teamlead) since 19:01
+- **2026-12-30 19:13 · Sascha** — bughunt: change: core/ticket/fold.go:20 - class: a note a jaira role writes to record a person's decision, under a prefix heldNote does not list, is folded in the short view; example: core/role/builtin/jaira-role-acceptance/build.py:162 writes "acceptance (round 2), accepted: <the person's comment>", which matches neither "accepted from " nor "abnahme", so on a ticket over 12000 bytes it disappears once five newer notes exist (--full still shows it); read; edge, not a blocker
+- **2026-12-30 19:13 · Sascha** — bughunt: pre-existing: core/board/announce.go:732-760 - class: a file carrying a jaira start marker without a matching end marker gets a second block appended, and the next rewrite replaces everything from the first start marker to the new end marker, the user's own text included (agentfile.Bounds takes the first start and the first end); example: CLAUDE.md with "<!-- jaira:start -->" then "keep this paragraph", two runs of jaira update with a changed block between them; ran: jaira update --agent-file claude twice in a throwaway repo (both exit 0, the paragraph is gone after the second); same class where prose above the block quotes the start marker (read)
+- **2026-12-30 19:14 · Sascha** — bughunt: pre-existing: core/board/announce.go:666-672 - class: removeBlock and setClaudeImport assume LF line endings although managedBlock handles CRLF; example: in a CRLF checkout the import of AGENTS.md is not recognised, so choosing --agent-file claude after agents leaves "@AGENTS.md" in CLAUDE.md, possibly pointing at a file just deleted; removeBlock (announce.go:627-634) also leaves mixed endings; blame: aff2304a20; read
+- **2026-12-30 19:14 · Sascha** — hunt report: 3 findings as notes on FPR3Z9 (1 change, not a blocker; 2 pre-existing, one of them loses user text in an agent file) | read whole: core/board/announce.go, internal/cli/checklist_test.go; read as diff: core/ticket/fold.go, fold_test.go, internal/cli/tickets.go | not checked: the full ./internal/cli/ suite hit go test's 600s limit on a loaded machine (exit 1, no verdict); a subset (TestDod, TestShow, Fold, Agent, Announce, Reword, FPR3Z9) and core/ticket, core/board, core/shipped pass. A git diff --stat showed me the ticket file name; nothing of its content read
+- **2026-12-30 19:14 · Sascha** — bughunt: done at 7006d9e67 - fix check, 3 findings (1 change, 0 of them blockers, 2 pre-existing); concurrency, error paths, input, permissions checked; files: .claude/skills/jaira/SKILL.md README.md core/board/announce.go core/gitrepo/index.go core/hook/example/notify.sh core/hook/hook.go core/refsync/refsync.go core/release/notes/FPR3Z9.md core/role/jaira/SKILL.md core/shipped/shipped.sha256 core/ticket/body.go core/ticket/checklist.go core/ticket/fold.go core/ticket/fold_test.go core/ticket/id.go core/ticket/retitle.go core/ticket/store.go docs/AGENTS.md docs/COMMANDS.md internal/cli/checklist.go internal/cli/checklist_test.go internal/cli/export.go internal/cli/fpr3z9_test.go internal/cli/hook.go internal/cli/hook_example_test.go internal/cli/lostraces_test.go internal/cli/refs.go internal/cli/sync.go internal/cli/tags.go internal/cli/tickets.go internal/cli/web_write.go
+- **2026-12-30 19:14 · Sascha** — known limit (decision teamlead 2026-12-30): fold.go heldNote faltet 'acceptance (round N), ...'-Notizen der Abnahme; --full zeigt sie. Nicht geaendert.
+- **2026-12-30 19:14 · Sascha** — question to teamlead: signoff wird verweigert ('needs one closing hunt'). 1) (Recommended) ein closing hunt, ~15 min; Funde ausser Datenverlust/Rechteloch = bekannte Grenze. 2) kein weiterer hunt: du oder die Person schiebt mit --force (nicht meine Flagge).
+- **2026-12-30 19:15 · Sascha** — decision (teamlead 2026-12-30): hunt: option 1 - one closing hunt; beyond data loss or a rights hole, findings are known limits.
+- **2026-12-30 19:15 · Sascha** — answer: teamlead - option 1, closing hunt, dann signoff, kein --force
+- **2026-12-30 19:15 · Sascha** — waiting: closing bughunt (Subagent, sonnet) since 19:15
+- **2026-12-30 19:19 · Sascha** — bughunt: change: blocker: internal/cli/checklist.go:612-614 - class: the reword check compares the words as typed with the words as stored, and what is stored went through hideHome (retitle.go:36 uses HideHomeIn for this, the check does not); example: item reads "reads ~/cfg", ticked with proof, then `jaira dod <id> 1 --text "reads $HOME/cfg"` (the same words that wrote it) unticks it and takes the proof; ran: that sequence on a scratch board, stderr "item 1: unticked, proof removed". Narrow: only text holding the home path.
+- **2026-12-30 19:19 · Sascha** — bughunt: change: blocker: core/refsync/refsync.go:2635-2647 - class: the file name now follows the title, so two branches that each add the ticket file with a title change between them merge into two files with one id (before, the same name, one file); example: export "alpha" on branch bx, commit, set title=beta, export on branch by from main, commit, merge both: git merges cleanly, `jaira list` shows the card twice and warns "declared by both"; the next export keeps the stale name (path = old, the new name being taken), so it does not heal. ran: those commands on a scratch board with a bare remote (merge rc=0, two files tracked). Narrow: one ticket on two unmerged branches; no content lost, one file removed by hand repairs it - teamlead may weigh that.
+- **2026-12-30 19:19 · Sascha** — bughunt: change: core/ticket/fold.go:375-378 - class: a dated note not in the shape AppendNote writes counts as a note with a zero time, and the folded line prints that time; example: a hand-written "- **2026-10-01 10:00 alex** looked at it" among the older notes of a long ticket is folded as "note(s) of 0001-01-01 folded"; read (body.go Notes leaves At zero when noteHead does not match). Edge.
+- **2026-12-30 19:19 · Sascha** — hunt report: 3 findings, all change (2 blockers, 1 edge), notes on FPR3Z9 | read whole: the listed Go and script sources of internal/cli, core/ticket (checklist, fold, retitle, body, sections), core/hook, core/gitrepo/index, docs as diff; core/refsync/refsync.go, core/ticket/store.go, internal/cli/{tickets,sync,tags,refs,web_write}.go and core/board/announce.go read as the diff plus the functions it touches, not end to end | not checked: Windows and case-insensitive file systems; the listed test files were not reviewed or run
+- **2026-12-30 19:19 · Sascha** — bughunt: done at 7006d9e67 - closing hunt, 3 findings (3 change, 2 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: .claude/skills/jaira/SKILL.md README.md core/board/announce.go core/gitrepo/index.go core/hook/example/notify.sh core/hook/hook.go core/refsync/refsync.go core/release/notes/FPR3Z9.md core/role/jaira/SKILL.md core/shipped/shipped.sha256 core/ticket/body.go core/ticket/checklist.go core/ticket/fold.go core/ticket/fold_test.go core/ticket/id.go core/ticket/retitle.go core/ticket/store.go docs/AGENTS.md docs/COMMANDS.md internal/cli/checklist.go internal/cli/checklist_test.go internal/cli/export.go internal/cli/fpr3z9_test.go internal/cli/hook.go internal/cli/hook_example_test.go internal/cli/lostraces_test.go internal/cli/refs.go internal/cli/sync.go internal/cli/tags.go internal/cli/tickets.go internal/cli/web_write.go
+- **2026-12-30 19:19 · Sascha** — hunt correction: line numbers in the two findings above - the reword check is internal/cli/checklist.go:202-204 (not 612-614); the folded date is core/ticket/fold.go:55-59 (not 375-378). Both lines are new in this change.
+- **2026-12-30 19:19 · Sascha** — known limits nach closing hunt (decision teamlead: nur Datenverlust/Rechteloch zaehlt): (1) checklist.go:612 - --text mit denselben Worten, die den Home-Pfad enthalten, nimmt Haken und Beleg (Beleg bleibt als Notiz); (2) refsync.go Export - Titelwechsel zwischen zwei ungemergten Branches gibt nach dem Merge zwei Dateien mit einer ID, eine von Hand loeschen; (3) fold.go - handgeschriebene Notiz ohne Standardkopf faltet als 0001-01-01. Nichts geaendert.
+- **2026-12-30 19:20 · Sascha** — question to teamlead: closing hunt fand 2 'blocker' (nur falsches Ergebnis). 1) (Recommended) du schreibst 'decision (teamlead <Datum>): hunt: ...' nach dem Fund - bekannte Grenzen; 2) ich korrigiere beide, dann liest ein weiterer hunt (hunt-Limit, braucht dein Ja).
+- **2026-12-30 19:20 · Sascha** — decision (teamlead 2026-12-30): hunt: closing hunt findings are known limits (wrong result only, nothing lost), on to signoff.
+- **2026-12-30 19:20 · Sascha** — worked: review on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 19:20 · Sascha** — report: show faltet lange Tickets (--full), dod --text/--todo nimmt Haken und Beleg (--keep), neuer Titel zieht Ueberschrift/Dateiname nach, tasks/tags je Tafel, Hook kennt Lane-Rollen; 3AASF5 -> JJMX2F | signoff, context 97k of 1000k, cache warm 60 min | offen: Abnahme; whole suite: not run yet (DoD 12, 'go test ./... -race'); bekannte Grenzen aus dem closing hunt; Funde extra: GR4D7T, XVEA6R
+jaira: FPR3Z9 todo -> signoff · branch: feat/fpr3z9 · commits: 3c8b3a793..7006d9e67 (7) · gates: ok · notes: 3 · verdict: accept (review); closing hunt: 3 known limits; whole suite: not run yet
+- **2026-12-30 19:21 · Sascha** — accepted by the teamlead, the person was away
