@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:27Z
-updated-at: 2026-12-30T07:06:44Z
+updated-at: 2026-12-30T07:12:06Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -65,3 +65,4 @@ review-gaps: none
 - **2026-12-30 07:06 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-30 07:06 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-30 07:06 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-30 07:12 · Berk** — bughunt: change: blocker: internal/tui/notetickets.go:73 - class: a ticket that is filed away and still has a stale file under .jaira/tickets (a copy left behind, store.LeftBehind) is opened from that stale file, because store.Load answers with it and the logbook/archive branches below are never reached; example: filed copy is done, left-behind copy says review: m on a notification naming it opens the review copy as a normal open ticket, not read-only (e opens the editor), although the board does not list it and store.LoadAnywhere reads the filed copy (done); same for a filing inside and outside the logbook window. m reaches it only since this change (ticketsIn takes the id from FiledAwayIDs); enter on an entry with that ID did the same before, through the same function now; ran: scratch test in internal/tui with a filed ticket whose older board file was put back, keys m and enter, filed 1 and 60 days ago (4/4 open the stale copy)
