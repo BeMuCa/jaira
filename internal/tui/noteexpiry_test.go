@@ -77,7 +77,7 @@ func TestSettingsHaveHowLongNotificationsStay(t *testing.T) {
 		t.Fatal(err)
 	}
 	openSettingsRow(t, m, "All notifications")
-	if !strings.Contains(screen(), "All notifications  30 days") || !strings.Contains(screen(), "settings.json says -5") {
+	if !strings.Contains(screen(), "All notifications  never") || !strings.Contains(screen(), "settings.json says -5, which is no number of days: nothing goes away") {
 		t.Errorf("a wrong number in the file is not named:\n%s", screen())
 	}
 }

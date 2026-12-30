@@ -403,7 +403,7 @@ func MarkRead(dir string, entries ...Entry) error {
 	return update(dir, func(st *State, now time.Time) {
 		for _, e := range entries {
 			st.Read[e.Key] = e.At
-			if _, ok := st.Looked[e.Key]; !ok && !stays(e.Kind) {
+			if _, ok := st.Looked[e.Key]; !ok && !stays(e) {
 				st.Looked[e.Key] = now
 			}
 		}

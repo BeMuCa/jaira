@@ -54,7 +54,7 @@ func (w *webSource) mailboard() (mailboard, error) {
 		missing("the milestones could not be read", err)
 	}
 	dir := w.s.RepoStateDir()
-	if b.looked, err = inbox.Look(w.s, b.tickets, b.milestones, coreidentity.MatcherOf(b.me), refsync.PRKnown(dir), question.Current(w.s, b.tickets, filed), settings.Load().NotificationLimits()); err != nil {
+	if b.looked, err = inbox.Look(w.s, b.tickets, b.milestones, coreidentity.MatcherOf(b.me), refsync.PRKnown(dir), question.Current(w.s, b.tickets, filed), settings.NotificationLimits()); err != nil {
 		return b, err
 	}
 	if !b.looked.Upkeep.None() {

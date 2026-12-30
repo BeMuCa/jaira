@@ -1132,20 +1132,28 @@ const (
 )
 
 // NotificationDays returns how many days a notification stays after it was looked
-// at and after it arrived: the settings, or the defaults where they are absent or
-// negative. Zero means for ever.
+// at and after it arrived: the settings, or the defaults where they are absent.
+// Zero means for ever, and so does a number below it: what is wrong takes nothing
+// away.
 func (s Settings) NotificationDays() (seen, arrived int) {
 	days := func(set *int, def int) int {
-		if set == nil || *set < 0 {
+		if set == nil {
 			return def
 		}
-		return *set
+		return max(0, *set)
 	}
 	return days(s.NotificationsSeenDays, DefaultNotificationsSeenDays), days(s.NotificationsDays, DefaultNotificationsDays)
 }
 
-// NotificationLimits is NotificationDays as the inbox takes them.
-func (s Settings) NotificationLimits() inbox.Limits {
+// NotificationLimits is NotificationDays of the settings as they are now, for the
+// inbox. An entry that is over does not come back, so while the file is there and
+// cannot be read, or is empty because an editor is just saving it, nothing is over:
+// it may say never.
+func NotificationLimits() inbox.Limits {
+	s, err := load()
+	if raw, rerr := os.ReadFile(Path()); err != nil || rerr == nil && strings.TrimSpace(string(raw)) == "" {
+		return inbox.Limits{}
+	}
 	// More than a hundred years would not fit a Duration, and is for ever.
 	days := func(n int) time.Duration {
 		if n > 36500 {

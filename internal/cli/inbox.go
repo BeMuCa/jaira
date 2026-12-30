@@ -145,8 +145,8 @@ func waiting(s *ticket.Store, warn io.Writer) ([]inbox.Entry, error) {
 	if err != nil {
 		fmt.Fprintf(warn, "jaira: warning: questions of the chats: %v\n", err)
 	}
-	current := func(derived []inbox.Entry) []inbox.Entry {
-		entries, upkeep := inbox.Current(*st, derived, settings.Load().NotificationLimits(), time.Now())
+	current := func(derived []inbox.Entry, all []*ticket.Ticket, ms []*milestone.Milestone) []inbox.Entry {
+		entries, upkeep := inbox.Current(s, *st, derived, all, ms, settings.NotificationLimits(), time.Now())
 		if !upkeep.None() {
 			if err := inbox.Keep(s.RepoStateDir(), upkeep); err != nil {
 				fmt.Fprintf(warn, "jaira: warning: what is over in the inbox could not be written down: %v\n", err)
@@ -157,7 +157,7 @@ func waiting(s *ticket.Store, warn io.Writer) ([]inbox.Entry, error) {
 	_, all, err := loadEnv(s)
 	if err != nil {
 		fmt.Fprintf(warn, "jaira: warning: the board could not be read: %v\n", err)
-		return current(inbox.WithChat(nil, asked, nil)), nil
+		return current(inbox.WithChat(nil, asked, nil), nil, nil), nil
 	}
 	var ms []*milestone.Milestone
 	if loaded, err := milestone.LoadAll(s.Root); err == nil {
@@ -165,7 +165,7 @@ func waiting(s *ticket.Store, warn io.Writer) ([]inbox.Entry, error) {
 	}
 	mine := func(name string) bool { return coreidentity.IsMe(s.Root, name) }
 	derived := inbox.DeriveBoard(s, all, ms, mine, refsync.PRKnown(s.RepoStateDir()))
-	return current(inbox.WithChat(derived, question.Current(s, all, asked), all)), nil
+	return current(inbox.WithChat(derived, question.Current(s, all, asked), all), all, ms), nil
 }
 
 // inboxGroups names the milestone or epic each ticket belongs to, for the rows

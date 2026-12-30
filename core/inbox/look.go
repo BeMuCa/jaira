@@ -35,8 +35,7 @@ func Look(s *ticket.Store, tickets []*ticket.Ticket, ms []*milestone.Milestone, 
 		return Looked{}, err
 	}
 	derived := WithChat(DeriveBoard(s, tickets, ms, mine, hasPR), asked, tickets)
-	current, up := Current(*st, derived, l, time.Now())
-	up.Gone = st.gone(s, derived, tickets, ms)
+	current, up := Current(s, *st, derived, tickets, ms, l, time.Now())
 	out := Looked{Entries: unproven(current), Read: map[string]bool{}, Upkeep: up}
 	sort.SliceStable(out.Entries, func(i, j int) bool {
 		a, _ := Section(out.Entries[i].Kind)

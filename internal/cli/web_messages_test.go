@@ -244,7 +244,7 @@ func TestTheNoticesAreThoseOfCommsAndTheQuestions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	comms, err := inbox.Look(src.s, b.tickets, b.milestones, func(string) bool { return true }, nil, nil, settings.Load().NotificationLimits())
+	comms, err := inbox.Look(src.s, b.tickets, b.milestones, func(string) bool { return true }, nil, nil, settings.NotificationLimits())
 	if err != nil {
 		t.Fatal(err)
 	}

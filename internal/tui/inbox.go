@@ -100,7 +100,7 @@ type mailboxMsg struct {
 // it was.
 func (m *Model) loadInbox() {
 	m.inboxStuck = false
-	looked, err := inbox.Look(m.store, m.allTickets, m.milestones, m.isMe, refsync.PRKnown(m.store.RepoStateDir()), m.chatQuestions(), settings.Load().NotificationLimits())
+	looked, err := inbox.Look(m.store, m.allTickets, m.milestones, m.isMe, refsync.PRKnown(m.store.RepoStateDir()), m.chatQuestions(), settings.NotificationLimits())
 	if err != nil {
 		m.warnings = append(m.warnings, "inbox: "+err.Error())
 		return

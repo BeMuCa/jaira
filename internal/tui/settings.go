@@ -455,15 +455,19 @@ func (s *settingsScreen) saveText() string {
 // daysWanted is what a number of days must be.
 const daysWanted = "a number of days, 0 or more, four digits at most"
 
-// readDays takes the numbers of days that apply. One that settings.json has below 0
-// does not: the row names it.
+// readDays takes the numbers of days that apply. The row names one that
+// settings.json has below 0.
 func (s *settingsScreen) readDays(cur settings.Settings) {
 	seen, arrived := cur.NotificationDays()
 	s.days = map[string]int{settingsActionLogbookDays: cur.LogbookWindow(), settingsActionSeenDays: seen, settingsActionNoteDays: arrived}
 	s.daysBad = map[string]string{}
 	for action, set := range map[string]*int{settingsActionLogbookDays: cur.LogbookDays, settingsActionSeenDays: cur.NotificationsSeenDays, settingsActionNoteDays: cur.NotificationsDays} {
 		if set != nil && *set < 0 {
-			s.daysBad[action] = fmt.Sprintf("settings.json says %d, which is no number of days: the default counts", *set)
+			does := "nothing goes away"
+			if action == settingsActionLogbookDays {
+				does = "the default counts"
+			}
+			s.daysBad[action] = fmt.Sprintf("settings.json says %d, which is no number of days: %s", *set, does)
 		}
 	}
 }

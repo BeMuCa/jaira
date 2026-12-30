@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/BeMuCa/jaira/core/inbox"
 	"github.com/BeMuCa/jaira/core/settings"
 )
 
@@ -974,5 +975,31 @@ func TestEditorAndIDESaveUnderTheirKeys(t *testing.T) {
 	got := settings.Load()
 	if got.Editor != "nvim" || got.IDE != "idea {file}" {
 		t.Errorf("Load() = editor %q, ide %q", got.Editor, got.IDE)
+	}
+}
+
+// How long notifications stay. An entry that is over does not come back, so while
+// the file cannot be read nothing is over: it may say never.
+func TestNotificationLimits(t *testing.T) {
+	t.Setenv("JAIRA_HOME", t.TempDir())
+	day := 24 * time.Hour
+	standard, never := inbox.Limits{Seen: 3 * day, Arrived: 30 * day}, inbox.Limits{}
+	if got := settings.NotificationLimits(); got != standard {
+		t.Errorf("no file: %+v, want %+v", got, standard)
+	}
+	for body, want := range map[string]inbox.Limits{
+		`{}`: standard,
+		`{"notifications-seen-days": 1, "notifications-days": 7}`:  {Seen: day, Arrived: 7 * day},
+		`{"notifications-seen-days": 0}`:                           {Arrived: 30 * day},
+		`{"notifications-seen-days": -1, "notifications-days": 0}`: never,
+		`{"notifications-days": 999999999}`:                        {Seen: 3 * day},
+		"":                                                         never, " \n": never, `{"notifications-days": 0,}`: never, `{"fold-empty-lanes": "on"}`: never, `{"notifications-days": "7"}`: never,
+	} {
+		if err := os.WriteFile(settings.Path(), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if got := settings.NotificationLimits(); got != want {
+			t.Errorf("%q: %+v, want %+v", body, got, want)
+		}
 	}
 }
