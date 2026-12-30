@@ -10,13 +10,13 @@ import (
 // the receiver; Branch and Commit are where the work is, empty when none was handed over.
 type Handover struct{ To, Message, Branch, Commit string }
 
-// HandMessage is a message that goes along with a ticket as it is stored: one line.
-func HandMessage(text string) string { return strings.Join(strings.Fields(text), " ") }
+// handMessage is a message that goes along with a ticket as it is stored: one line.
+func handMessage(text string) string { return strings.Join(strings.Fields(text), " ") }
 
 // HandOver makes h.To the assignee. What an earlier handover left on the ticket goes, also
 // where it went to the same person: this one says all there is to say.
 func (s *Store) HandOver(id string, h Handover) error {
-	h.Message = HandMessage(h.Message)
+	h.Message = handMessage(h.Message)
 	_, err := s.Mutate(id, func(t *Ticket) error {
 		d := t.Doc()
 		if err := d.SetScalar(FieldAssignee, h.To); err != nil {
@@ -77,7 +77,7 @@ func RecordTaken(d *Doc, by, from, message string) (note string, err error) {
 	if from == "" {
 		return note, d.Remove(FieldHandoverMessage)
 	}
-	message = HideHomeIn(HandMessage(message))
+	message = HideHomeIn(handMessage(message))
 	return withMessage(note+" over from "+from, message), setOrRemove(d, FieldHandoverMessage, message)
 }
 

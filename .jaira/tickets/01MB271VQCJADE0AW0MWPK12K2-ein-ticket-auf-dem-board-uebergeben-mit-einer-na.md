@@ -1,0 +1,60 @@
+---
+id: 01MB271VQCJADE0AW0MWPK12K2
+title: "Ein Ticket auf dem Board uebergeben, mit einer Nachricht an den Empfaenger"
+status: optimize
+ready: true
+creator: Berk
+goal: "Wer ein Ticket an jemanden abgibt, kann das direkt auf dem Board tun und einen Satz dazu schreiben, den der Empfaenger bei der Uebergabe liest."
+context: |-
+  Berk am 30.12.2026 zum Abschnitt HANDED TO YOU: wie uebergibt man von Hand, und man soll eine Nachricht anhaengen koennen.
+  Heute: 'jaira handover <id> <person> --message <text>' kann beides, uebergibt aber immer den ausgecheckten Branch und geht nur im Terminal. Auf dem Board kann man nur das Feld assignee aendern (e), ohne Nachricht.
+definition-of-done: "Eine Taste im Ticket und auf der Karte oeffnet ein Fenster: Person aus der Personenliste waehlen, Nachricht (optional), uebergeben oder abbrechen; Test"
+tags:
+  - tui
+blocked-by: []
+related: []
+commits: []
+created-at: 2026-12-30T00:54:25Z
+updated-at: 2026-12-30T10:48:16Z
+assignee: Berk
+assigned-by: Berk
+updated-by: Berk
+claimed-by: 98KPD2-worker
+claimed-at: 2026-12-30T10:24:07Z
+outcome-what: "H hands a ticket over and T takes one, on a card and in the open ticket, each with an optional message; 'jaira handover --no-branch', 'jaira take --message' and 'jaira pull --steal --message' do it on the command line. The other person reads the message under HANDED TO YOU or TAKEN OVER, and it stays on the ticket."
+outcome-why: "A ticket could be handed over only in a terminal and only with the branch, and whoever lost a ticket was never told why."
+outcome-resolves: "Each item names its test. Checked myself: concurrency (a ticket that changed hands while the message was typed is left alone; every write under the ticket's lock), error paths (what was typed stays under a refusal), unusual input (line breaks, no people, 26 people in a low window, nobody to tell), permissions (the owner check of Mutate and Pull holds for all new paths; home directories are taken out of the message)."
+executed-by: opus-5-6 low
+review-summary: none
+---
+
+# Ein Ticket auf dem Board uebergeben, mit einer Nachricht an den Empfaenger
+
+## Definition of Done
+
+- [x] Eine Taste im Ticket und auf der Karte oeffnet ein Fenster: Person aus der Personenliste waehlen, Nachricht (optional), uebergeben oder abbrechen; Test
+  proof: internal/tui/hand_test.go TestHandingATicketOverOnTheBoard, TestHandingOverCanBeCancelled
+- [x] Der Empfaenger sieht die Nachricht unter HANDED TO YOU und am Ticket; Test
+  proof: internal/tui/hand_test.go TestHandingATicketOverOnTheBoard; internal/cli/handover_test.go TestHandoverWithoutABranch (inbox and show)
+- [x] Eine Uebergabe ohne Branch geht auch auf der Kommandozeile mit Nachricht; Test
+  proof: internal/cli/handover_test.go TestHandoverWithoutABranch
+- [x] Agenten kennen den Befehl: die Rolle jaira sagt, wann man uebergibt und dass eine Nachricht dazugehoert
+  proof: core/role/jaira/SKILL.md section Handing a ticket to somebody, and taking one over
+- [x] Release-Notiz in core/release/notes/<HANDLE>.md; Hilfe (?) stimmt
+  proof: core/release/notes/PK12K2.md; internal/tui/helpmarks_test.go; internal/tui/view.go Change things
+- [x] Auch beim Uebernehmen (jaira take, jaira pull --steal und auf dem Board) kann man optional schreiben, warum; die bisher zustaendige Person sieht den Text unter TAKEN OVER und am Ticket; Test
+  proof: internal/cli/handover_test.go TestTakingATicketTellsTheHolderWhy; internal/tui/hand_test.go TestTakingATicketOverOnTheBoard
+
+## Options
+
+- [ ] brainstorm
+- [ ] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+## Progress
+- **2026-12-30 01:14 · Berk** — Berk am 30.12.2026: auch beim Uebernehmen eines Tickets soll man optional einen Kommentar hinterlassen, warum.
+- **2026-12-30 10:24 · Berk** — decision (worker 2026-12-30): H hands over, T takes, on the card and in the open ticket (h is 'lane left' in the compact view, t the tag legend). The board pushes no branch, since that would block it on the network; 'jaira handover' does. One field, handover-message, holds what was said at the last change of hands in either direction. A message with nobody to read it is not written, and jaira says so. On a board without a remote both keys refuse, as 'jaira handover' and 'jaira take' do.
+- **2026-12-30 10:47 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
