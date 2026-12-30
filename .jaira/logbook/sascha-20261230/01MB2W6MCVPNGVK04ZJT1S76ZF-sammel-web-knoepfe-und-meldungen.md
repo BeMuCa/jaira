@@ -1,7 +1,7 @@
 ---
 id: 01MB2W6MCVPNGVK04ZJT1S76ZF
 title: "Sammel: Web - Knoepfe und Meldungen"
-status: in-progress
+status: done
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -28,9 +28,14 @@ tags:
 blocked-by:
   - 01MB0NCRHZQBMYH5JAW2F99985
 related: []
-commits: []
+commits:
+  - c8a987125eb8ee5230a59dcc9ee8a7a955cb8a6f
+  - dd125f719529a25ed64dba9237146a40c5d8ede3
+  - e6a26505aeb4e16f5cb0d54988b88cd102f97c82
+  - 3f5f500d85a6315661ec131f1d3ff803bc564cac
+  - 0bacf83ceddd571014bea570e14b747974ee9d05
 created-at: 2026-12-30T07:04:01Z
-updated-at: 2026-12-30T12:30:33Z
+updated-at: 2026-12-30T19:30:58Z
 updated-by: Sascha
 worker-on: "73ae-5413-18d7-ffe3-8431 2026-12-30T10:24:40Z"
 claimed-by: NVV6MG-2122064
@@ -39,29 +44,27 @@ executed-by: sonnet-5-6 medium
 outcome-what: "jaira web's main buttons and acceptance cards use the cockpit's words (en/de/ru) with a per-browser switch; a fetch that did not reach the remote shows as failed"
 outcome-why: "buttons on the phone were hard to understand, and the page said 'fetched just now' without a network"
 outcome-resolves: "DoD 1-5; secondary buttons, message headings and prose stay English; board.test.ts of the cockpit mod did not finish within 600s locally (CI runs it)"
-review-summary: "'jaira web' takes the cockpit's words (en/de/ru) for its main buttons and acceptance cards, the language from settings.json with a per-browser switch on Waiting, and the one decide button now says what its press does. A hidden 'fetch --must-reach' makes the web's background fetch fail when the remote was not reached, so the page shows 'fetch failed' and 'Last sync' stays at the last fetch that worked."
+review-summary: "Delta review from e6a26505a to 3f5f500d8. jaira web's main buttons and acceptance cards use the cockpit's words in English, German and Russian, with a per-browser language switch; a fetch that did not reach the remote shows as failed instead of fresh. The last round closes the three earlier findings: old button names replaced in docs, help, the Messages page and two cockpit texts; the mandate button is no longer filled; the card's missing-DoD text and waiting time follow the chosen language."
 review-gaps: |-
-  note: edge: fix-now: old button names stay in docs/PHONE.md (7, 113, 117, 126, 129, 184), docs/COMMANDS.md:58, internal/cli/web.go:161,192-195, web_phone.go:47, NoticeList.svelte:51 ('Close without an answer' beside 'Drop this question') and in cockpit texts the phone page still shows (texts.ts phoneBusy and needAnswer say 'Execute'); fix: one wording pass, then update shipped.sha256
-  note: edge: fix-now: AwayPanel.svelte - with the mandate on, the filled (selected-looking) button reads 'Away: accept nothing', so it looks as if nothing is accepted; fix: variant outline in both states, as the cockpit draws it unhighlighted
-  note: edge: fix-now: the German/Russian acceptance card keeps English 'no DoD checklist' (waiting.ts dodText) and English units ('wartet 2 d', 'ждёт 3 h'); fix: a word of its own for the first, the cockpit's w.age for the second
   note: limit: headings, message cards, phone-words and other prose stay English (decision in the ticket notes)
   note: limit: the cockpit mod's board.test.ts did not finish within 600s locally; CI runs it
-test-verdict: "pass: go build and vet, core/web, core/refsync, wintrap, shipped-version test, cli Fetch|Web, npm test 208 and type check green; live jaira web on an unreachable remote shows fetch_error and no last_fetch; change writes nothing to the board. Cockpit mod: 471 pass, board.test.ts did not finish within 600s on the loaded server (CI runs it). whole suite: not run yet"
-hunt-verdict: "pass: bughunt done at e6a26505a, 1 change and no blocker (stale button names in docs and help, noted), 0 pre-existing"
-review-verdict: "accept: DoD 1-5 are met and no blocker found; three small wording/display edges go back once as fix-now"
-review-round: 1
+  note: limit: docs/PHONE.md:10 and README.md:51 still say Explain and Discuss in running prose, where the buttons read Explain the notes and Talk it over
+test-verdict: "pass (delta round): core/web, cli Web|Fetch|Phone, wintrap, shipped-version, build, npm test 208 and type check green. Cockpit mod board.test.ts did not finish within 600s on the loaded server (CI runs it). whole suite: not run yet"
+hunt-verdict: "pass: stop-after-fix, no hunt in round 2"
+review-verdict: "accept: the three fix-now findings are closed, DoD 1-5 still hold, no blocker found"
+review-round: 2
 review-verdict-gaps: |-
-  note: edge: fix-now: old button names stay in docs/PHONE.md (7, 113, 117, 126, 129, 184), docs/COMMANDS.md:58, internal/cli/web.go:161,192-195, web_phone.go:47, NoticeList.svelte:51 ('Close without an answer' beside 'Drop this question') and in cockpit texts the phone page still shows (texts.ts phoneBusy and needAnswer say 'Execute'); fix: one wording pass, then update shipped.sha256
-  note: edge: fix-now: AwayPanel.svelte - with the mandate on, the filled (selected-looking) button reads 'Away: accept nothing', so it looks as if nothing is accepted; fix: variant outline in both states, as the cockpit draws it unhighlighted
-  note: edge: fix-now: the German/Russian acceptance card keeps English 'no DoD checklist' (waiting.ts dodText) and English units ('wartet 2 d', 'ждёт 3 h'); fix: a word of its own for the first, the cockpit's w.age for the second
   note: limit: headings, message cards, phone-words and other prose stay English (decision in the ticket notes)
   note: limit: the cockpit mod's board.test.ts did not finish within 600s locally; CI runs it
-review-check: "1. cd ~/projects/.worktrees/jaira-1s76zf && go run ./cmd/jaira web  -> a browser opens the page  2. open Waiting, pick Deutsch at the top -> tabs read Alle, Abnahme, Fragen; pick Русский -> Все, Приёмка, Вопросы  3. open a waiting ticket's card -> Goal, Done, Why labels are in that language  4. reload the page -> the chosen language is still set  5. disconnect the network, stop the command and run step 1 again -> the sync line reads 'Last sync: never' and 'fetch failed', not a time  6. make the window 360px wide -> no button text runs out of its button"
+  note: limit: docs/PHONE.md:10 and README.md:51 still say Explain and Discuss in running prose, where the buttons read Explain the notes and Talk it over
+review-check: "1. cd ~/projects/.worktrees/jaira-1s76zf && go run ./cmd/jaira web  -> a browser opens the page  2. open Waiting, pick Deutsch at the top -> tabs read Alle, Abnahme, Fragen; pick Русский -> Все, Приёмка, Вопросы  3. open a waiting ticket's card -> Goal, Done, Why labels and the waiting time are in that language  4. reload the page -> the chosen language is still set  5. disconnect the network, stop the command and run step 1 again -> the sync line reads 'Last sync: never' and 'fetch failed', not a time  6. make the window 360px wide -> no button text runs out of its button"
 round: 2
 back-from: review
 back-by: lane
 back-count: 1
 stop-after-fix: "true"
+given-back: 0 before round 2
+accepted-while-away: "2026-12-30T12:42:57Z"
 ---
 
 # Sammel: Web - Knoepfe und Meldungen
@@ -115,3 +118,15 @@ stop-after-fix: "true"
 - **2026-12-30 12:19 · Sascha** — worker: stop-after-fix set for the three fix-now notes of the review (wording and display only)
 - **2026-12-30 12:29 · Sascha** — waiting: web build in jaira queue (fix-now round) since 12:50
 - **2026-12-30 12:30 · Sascha** — waiting: shipped-version, wintrap and build in jaira queue since 12:55
+- **2026-12-30 12:31 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 12:32 · Sascha** — critique+optimize (one pass, 46 lines): wording and display only, nothing to change
+- **2026-12-30 12:32 · Sascha** — waiting: delta tests (core/web, cli Web|Fetch|Phone) in jaira queue since 13:05
+- **2026-12-30 12:32 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 12:32 · Sascha** — worked: optimize on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 12:35 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 12:35 · Sascha** — waiting: fresh review agent for the delta since 13:15
+- **2026-12-30 12:35 · Sascha** — waiting: fresh review agent (tab review-1s76zf, t1sk) since 13:20
+- **2026-12-30 12:41 · Sascha** — review: done at 3f5f500d8
+- **2026-12-30 12:41 · Sascha** — worked: review on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 12:42 · Sascha** — report: web buttons/acceptance cards in en/de/ru with switch; failed fetch shown; pushed to origin, no PR | signoff, context 336k of 1000k, cache warm 60 min after last answer | whole suite: not run yet; cockpit mod board.test.ts did not finish within 600s; 3 limit notes; .jaira/lanes/testing.md modified in the worktree, not by this ticket; screenshots ~/.jaira/shots/1S76ZF/
+- **2026-12-30 12:42 · Sascha** — accepted by the teamlead, the person was away
