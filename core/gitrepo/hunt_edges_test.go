@@ -103,7 +103,7 @@ func TestLiftsLimit(t *testing.T) {
 		"settled, worker":               false,
 		"teamlead-helper 2026-12-29":    false,
 	} {
-		if got := liftsLimit(signed, persons); got != want {
+		if got := liftsLimit(signed, func() []string { return persons }); got != want {
 			t.Errorf("%q: %v, want %v", signed, got, want)
 		}
 	}

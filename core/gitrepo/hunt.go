@@ -41,7 +41,7 @@ type Hunt struct {
 	ClosingDue bool `json:"closing_due"`
 	// Open: the newest hunt found a blocker that no later hunt and no
 	// decision settled, or the limit of readings holds.
-	Open bool `json:"open"`
+	Open bool `json:"-"`
 }
 
 // The states a Hunt reports.
@@ -86,9 +86,10 @@ type huntLog struct {
 	closed  bool     // the closing hunt ran
 }
 
-// readHunts reads the hunts off the notes. persons are the names whose
-// decision lifts the limit, beside the teamlead's.
-func readHunts(t *ticket.Ticket, persons []string) huntLog {
+// readHunts reads the hunts off the notes. persons names whose decision lifts
+// the limit beside the teamlead's; it is asked only when such a note is there,
+// because it asks git.
+func readHunts(t *ticket.Ticket, persons func() []string) huntLog {
 	var l huntLog
 	// blocker notes since the last closing line; secrets: a second hunter's
 	// last line stands behind them.
@@ -127,13 +128,15 @@ func readHunts(t *ticket.Ticket, persons []string) huntLog {
 
 // liftsLimit reports a signature that begins with "teamlead" or with a name of
 // a person: "Alex via jaira-8b, 2026-12-28" is Alex's.
-func liftsLimit(signed string, persons []string) bool {
+func liftsLimit(signed string, persons func() []string) bool {
 	signed = strings.ToLower(strings.TrimSpace(signed))
-	return slices.ContainsFunc(append([]string{"teamlead"}, persons...), func(name string) bool {
-		rest, ok := strings.CutPrefix(signed, strings.ToLower(strings.TrimSpace(name)))
+	begins := func(name string) bool {
+		name = strings.ToLower(strings.TrimSpace(name))
+		rest, ok := strings.CutPrefix(signed, name)
 		next, _ := utf8.DecodeRuneInString(rest)
-		return ok && strings.TrimSpace(name) != "" && (rest == "" || !unicode.IsLetter(next) && !unicode.IsDigit(next) && next != '-' && next != '_')
-	})
+		return ok && name != "" && (rest == "" || !unicode.IsLetter(next) && !unicode.IsDigit(next) && next != '-' && next != '_')
+	}
+	return begins("teamlead") || slices.ContainsFunc(persons(), begins)
 }
 
 // persons are the names the board knows people by, and t's own two. A list
@@ -249,7 +252,7 @@ func (r *Repo) HuntPlan(t *ticket.Ticket) (Plan, error) {
 	p.Uncommitted = append(p.Uncommitted, uncommitted...)
 	edited := slices.ContainsFunc(all, func(f string) bool { return slices.Contains(uncommitted, f) })
 
-	log := readHunts(t, r.persons(t))
+	log := readHunts(t, func() []string { return r.persons(t) })
 	p.Reads = log.reads
 	var since []string
 	reached := false
@@ -354,7 +357,7 @@ func (r *Repo) LastHunt(t *ticket.Ticket, leftOut bool) *Hunt {
 }
 
 func (r *Repo) newestHunt(t *ticket.Ticket) *Hunt {
-	log := readHunts(t, r.persons(t))
+	log := readHunts(t, func() []string { return r.persons(t) })
 	if log.reads == 0 {
 		return nil
 	}
