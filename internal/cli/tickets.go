@@ -877,6 +877,7 @@ func printDetail(w io.Writer, t *ticket.Ticket, env gate.Env, notesLast int, kid
 		assignee = from
 	}
 	row("assignee", assignee)
+	row("message", t.HandedMessage(shownName))
 	row("creator", shownName(t.Creator))
 	row("updated by", shownName(t.UpdatedBy))
 	row("executed", t.ExecutedBy)

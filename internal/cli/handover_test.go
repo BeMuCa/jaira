@@ -420,3 +420,97 @@ func resolved(t *testing.T, path string) string {
 	}
 	return p
 }
+
+// inboxText is the text of dir's one inbox entry of this kind after a fetch.
+func inboxText(t *testing.T, dir, kind string) string {
+	t.Helper()
+	if out, err := runCLI(t, dir, "fetch"); err != nil {
+		t.Fatalf("fetch: %v\n%s", err, out)
+	}
+	for _, r := range jsonOf(t, dir, "inbox")["entries"].([]any) {
+		if row := r.(map[string]any); row["kind"] == kind {
+			text, _ := row["tickets"].([]any)[0].(map[string]any)["text"].(string)
+			return text
+		}
+	}
+	t.Fatalf("no %s entry in the inbox", kind)
+	return ""
+}
+
+// A ticket goes over alone from any branch, the default one included, with its message and no
+// branch, also not the one of an earlier handover.
+func TestHandoverWithoutABranch(t *testing.T) {
+	t.Setenv("JAIRA_USER", "")
+	ada, grace, h, _ := handOverSetup(t)
+	if out, err := runCLI(t, grace, "fetch"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if out, err := runAndSend(t, ada, "handover", h, "grace", "--message", "first"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	head := gitOut(t, ada, "rev-parse", "HEAD")
+	if err := os.WriteFile(filepath.Join(ada, "tracked.txt"), []byte("not to be committed"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := runAndSend(t, ada, "handover", h, "grace", "--no-branch", "--message", "nothing   done yet"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if now := gitOut(t, ada, "rev-parse", "HEAD"); now != head {
+		t.Error("--no-branch committed something")
+	}
+	if line := ticketLine(t, ada, "handover-branch:"); line != "" {
+		t.Errorf("the ticket still names %q", line)
+	}
+	if got := inboxText(t, grace, "assigned"); got != "nothing done yet" {
+		t.Errorf("grace reads %q", got)
+	}
+	if out, err := runCLI(t, grace, "show", h); err != nil || !strings.Contains(out, "ada: nothing done yet") {
+		t.Errorf("the ticket does not show the message: %v\n%s", err, out)
+	}
+}
+
+// Both ways to take a ticket tell the holder why, in their inbox and on the ticket.
+func TestTakingATicketTellsTheHolderWhy(t *testing.T) {
+	for _, args := range [][]string{{"take"}, {"pull", "--steal"}} {
+		t.Run(args[0], func(t *testing.T) {
+			t.Setenv("JAIRA_USER", "")
+			ada, grace, h, _ := handOverSetup(t)
+			if out, err := runAndSend(t, grace, append(args, h, "--message", "you are\naway")...); err != nil {
+				t.Fatalf("%v\n%s", err, out)
+			}
+			if got := inboxText(t, ada, "taken"); got != "you are away" {
+				t.Errorf("ada reads %q", got)
+			}
+			if out, err := runCLI(t, ada, "inbox"); err != nil || !strings.Contains(out, "you are away") {
+				t.Errorf("the list does not show it: %v\n%s", err, out)
+			}
+			out, err := runCLI(t, ada, "show", h)
+			if err != nil || !strings.Contains(out, "took it over: you are away") || !strings.Contains(out, "over from ada: you are away") {
+				t.Errorf("the ticket does not show it: %v\n%s", err, out)
+			}
+		})
+	}
+}
+
+func TestAMessageOfAPlainPullIsRefused(t *testing.T) {
+	t.Setenv("JAIRA_USER", "")
+	_, grace, h, _ := handOverSetup(t)
+	if out, err := runCLI(t, grace, "pull", h, "--message", "x"); err == nil {
+		t.Errorf("it went through:\n%s", out)
+	}
+}
+
+// The one a ticket is taken from by handing it on is not shown what was written to the receiver.
+func TestAMessageForTheReceiverIsNotShownAsAReasonForTheTakeover(t *testing.T) {
+	t.Setenv("JAIRA_USER", "")
+	ada, grace, h, _ := handOverSetup(t)
+	if out, err := runCLI(t, grace, "fetch"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if out, err := runAndSend(t, grace, "handover", h, "bob", "--no-branch", "--message", "for bob"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if got := inboxText(t, ada, "taken"); got != "" {
+		t.Errorf("ada reads %q", got)
+	}
+}

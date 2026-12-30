@@ -68,6 +68,7 @@ const (
 	modeReject
 	modeSendBack
 	modeSettle
+	modeHand
 	modeDropBoard
 	modeLegend
 	modeMilestones
@@ -239,6 +240,8 @@ type Model struct {
 	sendingBack *sendBack
 	// settling is the window for what a ticket asks a person, nil when it is closed.
 	settling *settling
+	// handing is the window that gives or takes a ticket, nil when it is closed.
+	handing *handing
 
 	// copied marks that the id was just put on the clipboard. OSC52 gives no
 	// feedback of its own, so the pane has to say the copy happened — it is
@@ -1602,7 +1605,7 @@ func (m *Model) insertText(text string) {
 			m.input += foldToOneLine(text)
 		}
 
-	case modeCreate, modeDelete, modeSendBack, modeSettle:
+	case modeCreate, modeDelete, modeSendBack, modeSettle, modeHand:
 		m.input += foldToOneLine(text)
 
 	case modeLayer:
@@ -1724,6 +1727,10 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 
 	case modeSettle:
 		m.keySettle(k, s)
+		return m, nil
+
+	case modeHand:
+		m.keyHand(k, s)
 		return m, nil
 
 	case modeMove:
@@ -2026,6 +2033,10 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			}
 		case "R":
 			m.startReject(m.detail)
+		case "H":
+			m.openHandOver()
+		case "T":
+			m.openTake()
 		case "b":
 			// A blocked ticket names its blocker; the reader's next question is
 			// always "and what is that one waiting on" — so the link is walkable.
@@ -2111,6 +2122,11 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.archiveSelected()
 	case "R":
 		m.startReject(m.selected())
+	case "H":
+		m.openHandOver()
+	case "T":
+		// Not t: t is the legend of the tags.
+		m.openTake()
 	case "v":
 		// The compact view: the whole flow on one screen, for watching several
 		// agents rather than working one ticket.

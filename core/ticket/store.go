@@ -2226,8 +2226,8 @@ func (s *Store) mutate(idOrPrefix string, fn func(*Ticket) error) (*Ticket, erro
 	// A change of assignee that wrote no handover fields ends the ones the last
 	// handover left: the note was for the previous assignee, and the branch and
 	// commit are where that assignee left the work. A fn that writes one keeps
-	// it: 'jaira take' (internal/cli/handover.go) writes branch and commit back,
-	// because the taker continues the work where it was left.
+	// it: TakeOver writes branch and commit back, because the taker continues the
+	// work where it was left.
 	after, _, _ := t.doc.Scalar(FieldAssignee)
 	if err := s.MayReassign(before, after); err != nil {
 		return nil, err

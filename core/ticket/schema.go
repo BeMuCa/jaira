@@ -52,8 +52,9 @@ const (
 	// left.
 	FieldHandoverBranch = "handover-branch"
 	FieldHandoverCommit = "handover-commit"
-	// FieldHandoverMessage is the note the person who handed the ticket over
-	// wrote for the receiver. One line; absent when the handover had none.
+	// FieldHandoverMessage is what was said when the ticket last changed hands: by the
+	// person who handed it over, for the receiver, or by the one who took it, for the
+	// person who held it (see Ticket.HandedMessage). One line; absent for nothing.
 	FieldHandoverMessage = "handover-message"
 
 	// FieldMode says how this ticket is to be worked, not what it contains.
@@ -436,8 +437,7 @@ type Ticket struct {
 	// work. Empty when nobody has handed the ticket over.
 	HandoverBranch string
 	HandoverCommit string
-	// HandoverMessage is what the last handover said to the receiver; empty when
-	// it said nothing.
+	// HandoverMessage is FieldHandoverMessage.
 	HandoverMessage string
 
 	// Tags are the ticket's topic labels, normalized to lowercase kebab by the

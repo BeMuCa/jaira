@@ -1,7 +1,7 @@
 ---
 id: 01MB271PN1J1FRERXQ3Q98KPD2
 title: "Die Human-Lane unterscheidet Frage, Aufgabe und Information"
-status: in-progress
+status: signoff
 ready: true
 creator: Berk
 goal: "Ein Mensch sieht bei einem Ticket, das auf ihn wartet, sofort, ob er etwas beantworten, etwas tun oder nur etwas zur Kenntnis nehmen soll."
@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:20Z
-updated-at: 2026-12-30T10:17:24Z
+updated-at: 2026-12-30T10:23:37Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -27,22 +27,20 @@ outcome-what: "The question field carries a kind (question, task, info), chosen 
 outcome-why: "An agent that needed the person to do something had only a question field, so a task was shown as a question, and an answered ticket had to be moved on by hand."
 outcome-resolves: "Tests per item are named as proofs. Checked myself: concurrency (the answer holds only for the question it was typed under; question and lane change in one write), error paths (a refused move keeps the text), unusual input (texts that start like a kind, many lines, very long, low window), permissions (no gate changed; the person's move goes through the same gate as m)."
 executed-by: opus-5-6 medium
-review-summary: "An agent that puts a ticket into the human lane now says with --kind (on move and set) whether it is a question, a task or an information; without it, it is a question. The kind is stored as a prefix of the one question field ('task: ', 'info: '), written and split in core/ticket/question.go only, so an older jaira still reads plain text. Card, open ticket, compact view, Notifications, jaira inbox and --json (question_kind) show kind and text apart. Key a in the open ticket opens a window to answer a question or report a task done (text optional); an information is confirmed by the key alone. The same write adds a note, takes the question off and moves the ticket back to the lane it asked from, kept in the new field asked-from; where that is unknown the person picks the lane. Read in full and tried on a throwaway board with all three kinds; the tests of the touched packages are green, in internal/tui and internal/cli the ones of this subject."
+review-summary: "What waits for a person in the human lane now has a kind: question, task or information, chosen with --kind (a question without it) and stored in front of the text in the same field, so an older jaira still reads it. The card, the open ticket, the compact view, Notifications, jaira inbox and --json name the kind apart from the text. Key a in the open ticket answers, reports done or confirms: one write adds the note, takes the question off and puts the ticket back into the lane it asked from. New since the last review (c73062643): the answer names the question it was typed for, and the move checks that inside its write; if the ticket asks something else by then, nothing is moved and the typed text stays. Read whole again, because the fix is over the 50 lines of a delta review; the affected tests are green, and question, task, information and a question changed meanwhile were tried in a real board."
 round: 4
 back-from: review
 back-by: lane
 back-count: 1
 review-gaps: |-
-  note: edge: fix-now: core/move/move.go:260 (Request.Answered) - lost update: the board compares the question before the move, not in the write. A question another session sets in between is removed unanswered, because Move reads the ticket again and retries. Seen with a scratch test: "which?" answered, "delete the data?" set meanwhile, field empty after the move. Fix: hand the answered kind and text to the move, refuse inside the write when the ticket asks something else, and test it.
   note: elsewhere: new ticket - jaira workers (internal/cli/workers.go:726) and the cockpit (core/mod/builtin/jaira-cockpit/hooks/board.ts, overview.ts) show a task and an information as an open question; they do not read question_kind.
   note: elsewhere: core/inbox/chatquestion.go:58, there before this change - a chat question counts as the one on the ticket when that only starts with the same whole sentence, so two questions with the same first sentence show as one.
   note: limit: a question written with an older jaira whose text happens to start with "task: " or "info: " is read as that kind.
-test-verdict: "pass: internal/tui whole, core/role (without the worker, spawn and server scripts), core/ticket, move, inbox, merge, gate, lane, internal/wintrap and the affected internal/cli tests are green at c73062643; tried with the released 0.8.10 on the same board: it reads, validates, sets and moves a task and keeps its kind. whole suite: not run yet"
-hunt-verdict: "pass: two readings, no blocker. First: 3 findings, two fixed in c73062643, the third is the cockpit's (note). Second: 1 edge in the matching of chat questions, which was there before (note)."
-review-verdict: "accept: every definition-of-done item is met and tried by hand; one small edge (a question asked during the move is lost) goes back once as fix-now"
-review-round: 3
+test-verdict: "pass: core/move whole and the tests of moves, answers and refusals in internal/tui are green at afc421f05. whole suite: not run yet"
+hunt-verdict: "pass: stop-after-fix, no hunt in round 4"
+review-verdict: "accept: every definition-of-done item is met, the lost question of the last review is fixed and tested, no blocker and no new edge"
+review-round: 4
 review-verdict-gaps: |-
-  note: edge: fix-now: core/move/move.go:260 (Request.Answered) - lost update: the board compares the question before the move, not in the write. A question another session sets in between is removed unanswered, because Move reads the ticket again and retries. Seen with a scratch test: "which?" answered, "delete the data?" set meanwhile, field empty after the move. Fix: hand the answered kind and text to the move, refuse inside the write when the ticket asks something else, and test it.
   note: elsewhere: new ticket - jaira workers (internal/cli/workers.go:726) and the cockpit (core/mod/builtin/jaira-cockpit/hooks/board.ts, overview.ts) show a task and an information as an open question; they do not read question_kind.
   note: elsewhere: core/inbox/chatquestion.go:58, there before this change - a chat question counts as the one on the ticket when that only starts with the same whole sentence, so two questions with the same first sentence show as one.
   note: limit: a question written with an older jaira whose text happens to start with "task: " or "info: " is read as that kind.
@@ -54,6 +52,7 @@ review-check: |-
   5. Mit Esc zurück, "Switch the old export off" öffnen und einmal a drücken: Es kommt kein Fenster; das Ticket steht sofort in "in-progress", unter "progress" steht "read and confirmed".
   6. Mit Esc zurück und i drücken: In den Notifications steht keines der drei Tickets mehr als Frage, Aufgabe oder Information. Zum Beenden Esc, dann q; die nächste Rückfrage des Skripts mit Strg+C abbrechen.
 stop-after-fix: "true"
+given-back: 0 before round 4
 ---
 
 # Die Human-Lane unterscheidet Frage, Aufgabe und Information
@@ -107,3 +106,5 @@ stop-after-fix: "true"
 - **2026-12-30 10:15 · Berk** — review: fix-now: core/move/move.go:260 - check inside the write that the ticket still asks what was answered (kind and text), refuse otherwise so the typed answer is kept, with a test: a question set between the board's check and the write must survive
 - **2026-12-30 10:15 · Berk** — worked: review on opus-5-6 medium (by jaira move)
 - **2026-12-30 10:17 · Berk** — set stop-after-fix: the correction is about 20 lines, no lock, no parser. An answer now names the question it is for, and the move refuses inside its write when the ticket asks something else (move.ErrAsksElse).
+- **2026-12-30 10:23 · Berk** — review: done at afc421f05
+- **2026-12-30 10:23 · Berk** — worked: review on opus-5-6 medium (by jaira move)

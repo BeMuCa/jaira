@@ -451,6 +451,24 @@ echo '{"outcome":{"what":"…","why":"…","resolves":"…"},"executed_by":"opus
 refuses it with the missing field names if incomplete. Fix and retry rather than
 working around it.
 
+## Handing a ticket to somebody, and taking one over
+
+A ticket belongs to its assignee. When the user says that somebody else goes on with
+it, hand it over rather than setting the field, and always say why:
+
+```bash
+jaira handover <handle> <person> --message "The export is done, the retry is open; the test in export_test.go shows it"
+```
+
+That pushes the branch checked out here as well, so they go on where the work stands.
+Is there no work yet, or is it not on this branch: `--no-branch`. The message is for a
+person who was not here: what is done, what is open, what they should know first.
+
+Taking a ticket somebody else holds is the user's call too. Then tell the holder:
+`jaira take <handle> --message "You are away this week and it is needed on Friday"`, or
+`jaira pull <handle> --steal --message "..."`. Both people see the message in their
+notifications, and it stays on the ticket.
+
 ## Taking a ticket off the board
 
 Two commands, one rule: **finished work goes into the logbook; a ticket that is

@@ -9,7 +9,7 @@ import (
 // until this existed the only place that explained any of it was the source.
 func TestHelpExplainsEveryCardMark(t *testing.T) {
 	// Tall enough for the whole help: every mark makes it one row longer.
-	m := newTestModel(t, 150, 67)
+	m := newTestModel(t, 150, 68)
 	m.mode = modeHelp
 	out := stripANSI(m.render())
 

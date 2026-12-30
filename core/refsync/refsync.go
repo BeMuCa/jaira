@@ -1555,7 +1555,11 @@ func (y *Syncer) assignmentEntries(isMine func(string) bool, id, prevSHA string,
 			out = append(out, e)
 		}
 		if mine(was.Assignee) && now.Assignee != "" && !mine(now.Assignee) {
-			out = append(out, entry(inbox.Taken, sender))
+			e := entry(inbox.Taken, sender)
+			if strings.EqualFold(y.name(sender), y.name(now.Assignee)) { // else it is for the new assignee
+				e.Text = now.HandoverMessage
+			}
+			out = append(out, e)
 		}
 	}
 	// A give-back or a rejection by someone else of a ticket that is mine. The
@@ -2478,7 +2482,12 @@ func (y *Syncer) refresh(id, path string) (*Pulled, error) {
 // through the outbox. That is not an exception to the offline rule but a
 // consequence of it: with no route to the remote there is no ref to read, so
 // there is nothing to take over in the first place.
-func (y *Syncer) Pull(id string, steal bool) (*Pulled, error) {
+func (y *Syncer) Pull(id string, steal bool) (*Pulled, error) { return y.pull(id, steal, "") }
+
+// Take is Pull with steal, and tells whoever held the ticket why.
+func (y *Syncer) Take(id, message string) (*Pulled, error) { return y.pull(id, true, message) }
+
+func (y *Syncer) pull(id string, steal bool, message string) (*Pulled, error) {
 	if y == nil || y.Store == nil {
 		return nil, errors.New("refsync: no board here")
 	}
@@ -2537,7 +2546,11 @@ func (y *Syncer) Pull(id string, steal bool) (*Pulled, error) {
 		// the only thing the other person will fetch, and a note there is the
 		// only place they can read why the ticket left them.
 		stolenFrom = y.name(h)
-		if err := ticket.AppendNote(d, fmt.Sprintf("%s took this ticket over from %s", y.Actor, stolenFrom), time.Now(), y.Actor); err != nil {
+		note, err := ticket.RecordTaken(d, y.Actor, stolenFrom, message)
+		if err != nil {
+			return nil, err
+		}
+		if err := ticket.AppendNote(d, note, time.Now(), y.Actor); err != nil {
 			return nil, err
 		}
 	}
@@ -2564,8 +2577,10 @@ func (y *Syncer) Pull(id string, steal bool) (*Pulled, error) {
 			return nil, err
 		}
 		// The note the holder was handed with was for the holder, not for us.
-		if err := d.Remove(ticket.FieldHandoverMessage); err != nil {
-			return nil, err
+		if stolenFrom == "" {
+			if err := d.Remove(ticket.FieldHandoverMessage); err != nil {
+				return nil, err
+			}
 		}
 	}
 	if err := ticket.Touch(d, time.Now()); err != nil {

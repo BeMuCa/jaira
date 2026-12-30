@@ -118,6 +118,10 @@ func (m *Model) underlying(md mode) string {
 	switch md {
 	case modeDetail:
 		return m.renderDetail()
+	case modeHand:
+		if m.handing != nil {
+			return m.modalOver(m.handWindow(), m.handing.back)
+		}
 	case modeSettle:
 		if m.settling != nil {
 			return m.modalOver(m.settleWindow(), m.settling.back)

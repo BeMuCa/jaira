@@ -190,6 +190,8 @@ func (m *Model) render() string {
 		return m.renderDelete()
 	case modeReject:
 		return m.modal(m.rejectWindow())
+	case modeHand:
+		return m.modalOver(m.handWindow(), m.handing.back)
 	case modeSettle:
 		return m.modalOver(m.settleWindow(), m.settling.back)
 	case modeSendBack:
@@ -1214,7 +1216,7 @@ func (m *Model) statusBar() string {
 	// letting the bar wrap and push the board off-screen.
 	// "m move" rather than "m lane": the key moves the ticket, and calling it
 	// after its destination read as if m selected a lane to look at.
-	keys := []string{"enter open", "l links", "t tags", "u users", "M milestones", "L roadmap", "n new", "m move", "S settings", "/ filter", "? help", "q quit"}
+	keys := []string{"enter open", "l links", "t tags", "u users", "M milestones", "L roadmap", "n new", "m move", "H hand over", "T take over", "S settings", "/ filter", "? help", "q quit"}
 	prefix := ""
 	if len(m.warnings) > 0 {
 		prefix += styWarn.Render(fmt.Sprintf("⚠ %d ", len(m.warnings)))
@@ -1284,7 +1286,7 @@ func (m *Model) renderDelete() string {
 // jk, paging) is deliberately not listed: the footer names actions, the help
 // screen teaches movement. b appears only when there is a blocker to jump to.
 func (m *Model) detailHints(t *ticket.Ticket) string {
-	hint := "e fields · E editor · y copy id · m move · l links · n follow-up · R reject · X delete"
+	hint := "e fields · E editor · y copy id · m move · H hand over · T take over · l links · n follow-up · R reject · X delete"
 	if m.waitsHere(t) {
 		hint = askWords(t).hint + " · " + hint
 	}
@@ -1504,6 +1506,7 @@ func (m *Model) detailBody(t *ticket.Ticket, width int) string {
 		assignee = from
 	}
 	row("assignee", assignee)
+	row("message", t.HandedMessage(boardPeople.Load().Canonical))
 	row("creator", boardPeople.Load().Canonical(t.Creator))
 	// A ticket that sat in a lane for three weeks and one touched an hour ago look
 	// identical without this. The board is read to answer "where does this stand",
@@ -1955,6 +1958,7 @@ func (m *Model) renderHelp() string {
 			{"a f", "accept, or raise a follow-up (on a ticket awaiting sign-off)"},
 			{"a", "on a ticket in a lane that asks you: answer its question, report its task as done or confirm its information; it goes back to the lane it came from"},
 			{"m", "move the selected ticket to another lane"},
+			{"H T", "hand the ticket over to a person, or take it over; with a message for them, if you like"},
 			{"f", "override a move the gate refused, after confirming with y"},
 			{"x R", "archive the selected ticket; R: a window asks, then rejects it with a reason (restore brings either back)"},
 			{"X", "on an open ticket: delete its file, after typing the handle back"},

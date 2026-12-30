@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/spf13/cobra"
 
@@ -15,6 +14,7 @@ import (
 
 func newHandoverCmd() *cobra.Command {
 	var message string
+	var noBranch bool
 	cmd := &cobra.Command{
 		Use:   "handover <id> <person>",
 		Short: "Hand a ticket and the branch its work is on to another person",
@@ -28,12 +28,16 @@ is pushed before the ticket changes, so a push that fails leaves the ticket
 with its old assignee and exits non-zero. The ticket records the branch and the commit that was
 pushed; the person's next 'jaira fetch' shows them the handover with both.
 
---message <text> attaches a note for the receiver, shown with the handover. It
-is kept on one line, with its whitespace collapsed. A handover without it clears
-the note of the one before.
+--message <text> tells the receiver what they need to know: it is shown with the
+handover and stays on the ticket. It is kept on one line, with its whitespace
+collapsed. A handover without it clears the one before.
+
+--no-branch hands over the ticket alone: nothing is committed or pushed, and the
+ticket names no branch. For a ticket nobody has worked on yet, or whose work is
+somewhere else.
 
 Refused on a detached HEAD and on the remote's default branch: neither is a
-branch a person can take over.`,
+branch a person can take over. Not with --no-branch.`,
 		Args: exactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			s, err := openStore()
@@ -55,15 +59,27 @@ branch a person can take over.`,
 			if err := s.MayReassign(held.Assignee, who); err != nil {
 				return err
 			}
+			if noBranch {
+				if err := s.HandOver(id, ticket.Handover{To: who, Message: message}); err != nil {
+					return err
+				}
+				if g.jsonOut {
+					return emit(cmd.OutOrStdout(), map[string]any{
+						"id": ticket.Handle(id), "to": who, "branch": "", "commit": "", "not_handed_over": []string{},
+					})
+				}
+				fmt.Fprintf(cmd.OutOrStdout(), "Handed %s to %s, without a branch.\n", ticket.Handle(id), who)
+				return nil
+			}
 			repo := gitrepo.Repo{Dir: s.Root}
 			branch := repo.Branch()
 			if branch == "" {
 				return fail(ExitValidation, "no_branch",
-					"%s: this checkout is on no branch; check out the branch the ticket's work is on", ticket.Handle(id))
+					"%s: this checkout is on no branch; check out the branch the ticket's work is on, or hand over the ticket alone with --no-branch", ticket.Handle(id))
 			}
 			if remoteDefault := strings.TrimPrefix(refs.Repo.RemoteHead(), refs.Repo.RemoteName()+"/"); remoteDefault == branch { //wintrap:ok a git refname
 				return fail(ExitValidation, "default_branch",
-					"%s: %s is the remote's default branch; hand over a branch of its own", ticket.Handle(id), branch)
+					"%s: %s is the remote's default branch; hand over a branch of its own, or the ticket alone with --no-branch", ticket.Handle(id), branch)
 			}
 			dirty, err := repo.Dirty()
 			if err != nil {
@@ -84,27 +100,7 @@ branch a person can take over.`,
 					"%s: the branch %s did not reach the remote, so the ticket still belongs to its old assignee: %v",
 					ticket.Handle(id), branch, err)
 			}
-			note := strings.Join(strings.Fields(message), " ")
-			if _, err := s.Mutate(id, func(tk *ticket.Ticket) error {
-				d := tk.Doc()
-				if err := d.SetScalar(ticket.FieldAssignee, who); err != nil {
-					return err
-				}
-				if err := d.SetScalar(ticket.FieldHandoverBranch, branch); err != nil {
-					return err
-				}
-				if err := d.SetScalar(ticket.FieldHandoverCommit, head); err != nil {
-					return err
-				}
-				if note != "" {
-					if err := d.SetScalar(ticket.FieldHandoverMessage, note); err != nil {
-						return err
-					}
-				} else if err := d.Remove(ticket.FieldHandoverMessage); err != nil {
-					return err
-				}
-				return ticket.AppendNote(d, fmt.Sprintf("%s handed this ticket to %s on %s at %s", s.Actor, who, branch, gitrepo.ShortSHA(head)), time.Now(), s.Actor)
-			}); err != nil {
+			if err := s.HandOver(id, ticket.Handover{To: who, Message: message, Branch: branch, Commit: head}); err != nil {
 				return err
 			}
 			if g.jsonOut {
@@ -120,12 +116,14 @@ branch a person can take over.`,
 			return nil
 		},
 	}
-	cmd.Flags().StringVar(&message, "message", "", "a note for the receiver, shown with the handover")
+	cmd.Flags().StringVar(&message, "message", "", "what the receiver should know: shown with the handover and on the ticket")
+	cmd.Flags().BoolVar(&noBranch, "no-branch", false, "hand over the ticket alone: commit and push nothing")
 	return cmd
 }
 
 func newTakeCmd() *cobra.Command {
-	return &cobra.Command{
+	var message string
+	cmd := &cobra.Command{
 		Use:   "take <id>",
 		Short: "Make yourself the assignee of a ticket, whoever holds it now",
 		Long: `Takes a ticket over from whoever holds it. Unlike 'jaira pull', this never
@@ -134,7 +132,10 @@ refuses for an existing assignee: the previous one is told so on their next
 
 A ticket that is on your disk changes in place. One that is only on its ref
 is taken the way 'jaira pull --steal' takes it, and is written here as a file.
-Taking a ticket you already hold does nothing.`,
+Taking a ticket you already hold does nothing.
+
+--message <text> tells the previous holder why: they see it with the takeover, and it
+stays on the ticket. Where nobody held it there is nobody to tell, and it is dropped.`,
 		Args: exactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			s, err := openTreeStore()
@@ -166,27 +167,11 @@ Taking a ticket you already hold does nothing.`,
 					fmt.Fprintf(cmd.OutOrStdout(), "%s is already yours\n", ticket.Handle(id))
 					return nil
 				}
-				if _, err := s.Mutate(id, func(tk *ticket.Ticket) error {
-					prev = tk.Assignee
-					if err := tk.Doc().SetScalar(ticket.FieldAssignee, me); err != nil {
-						return err
-					}
-					// The work stays where the last handover left it: the pull after this
-					// checks out that branch, and Mutate would otherwise drop it.
-					if tk.HandoverBranch != "" {
-						if err := tk.Doc().SetScalar(ticket.FieldHandoverBranch, tk.HandoverBranch); err != nil {
-							return err
-						}
-						if err := tk.Doc().SetScalar(ticket.FieldHandoverCommit, tk.HandoverCommit); err != nil {
-							return err
-						}
-					}
-					return ticket.AppendNote(tk.Doc(), fmt.Sprintf("%s took this ticket over from %s", me, shownName(prev)), time.Now(), me)
-				}); err != nil {
+				if prev, err = s.TakeOver(id, message, shownName); err != nil {
 					return err
 				}
 			} else {
-				got, pullErr := refs.Pull(id, true)
+				got, pullErr := refs.Take(id, message)
 				switch {
 				case errors.Is(pullErr, gitref.ErrRaceLost):
 					return refusePull(got, "race",
@@ -201,6 +186,9 @@ Taking a ticket you already hold does nothing.`,
 			}
 			ensureCommitHooks(s, cmd.ErrOrStderr())
 			wt := pullWorktree(s, id, true)
+			if message != "" && prev == "" {
+				fmt.Fprintln(cmd.ErrOrStderr(), "the message was not written: nobody held the ticket")
+			}
 			if g.jsonOut {
 				return emit(cmd.OutOrStdout(), map[string]any{"id": ticket.Handle(id), "assignee": me, "from": shownName(prev)})
 			}
@@ -216,4 +204,6 @@ Taking a ticket you already hold does nothing.`,
 			return nil
 		},
 	}
+	cmd.Flags().StringVar(&message, "message", "", "why, for the person who holds it now: shown with the takeover and on the ticket")
+	return cmd
 }

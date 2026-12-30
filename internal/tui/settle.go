@@ -155,14 +155,11 @@ func settledNote(t *ticket.Ticket, said string) string {
 	return "answer: " + said + " (question: " + asked + ")"
 }
 
-// settleWindow draws it. A long question gives way before what is typed, and both before
-// the lane and the keys.
 func (m *Model) settleWindow() string {
 	s := m.settling
 	w := max(16, min(76, m.width-12))
 	words := askWords(s.t)
-	head := []string{styLaneTitle.Render(truncate(words.title+" · "+ticket.Handle(s.t.ID)+"  "+oneLine(s.t.Title), w))}
-	asked := strings.Split(wrapLines(s.t.Question, w), "\n")
+	head := styLaneTitle.Render(truncate(words.title+" · "+ticket.Handle(s.t.ID)+"  "+oneLine(s.t.Title), w))
 	var typed []string
 	if words.prompt != "" {
 		typed = strings.Split(wrap(words.prompt+m.input+"▏", w, 0), "\n")
@@ -171,14 +168,25 @@ func (m *Model) settleWindow() string {
 	if s.to >= 0 {
 		to = "goes on in: " + stySelected.Render(s.lanes[s.to].Name)
 	}
-	foot := []string{truncate(to, w)}
-	for _, l := range wrapHints([]string{words.enter, "↑↓ another lane", "esc cancel"}, w) {
-		foot = append(foot, styMeta.Render(l))
-	}
+	return m.askWindow(head, strings.Split(wrapLines(s.t.Question, w), "\n"), typed,
+		append([]string{truncate(to, w)}, hintLines([]string{words.enter, "↑↓ another lane", "esc cancel"}, w)...))
+}
 
-	// A low window loses the blank lines first, then the title.
-	gap := []string{""}
-	gaps, least := 3, 2 // a line of the question and one of what is typed
+func hintLines(items []string, w int) []string {
+	lines := wrapHints(items, w)
+	for i, l := range lines {
+		lines[i] = styMeta.Render(l)
+	}
+	return lines
+}
+
+// askWindow lays out a window that says something and takes a text: the lines of what it says
+// give way before those typed, of which the end stays in view, and foot is always whole. A low
+// window loses the blank lines first, then the title.
+func (m *Model) askWindow(title string, body, typed, foot []string) string {
+	head, gap := []string{title}, []string{""}
+	least := 1 + min(1, len(typed))
+	gaps := 1 + least
 	if m.modalContent() < len(head)+len(foot)+least+gaps {
 		gap, gaps = nil, 0
 	}
@@ -186,16 +194,14 @@ func (m *Model) settleWindow() string {
 		head = nil
 	}
 	room := max(least, m.modalContent()-len(head)-len(foot)-gaps)
-	if over := len(asked) + len(typed) - room; over > 0 {
-		if keep := max(1, len(asked)-over); keep < len(asked) {
-			asked = append(asked[:keep-1:keep-1], truncate(asked[keep-1], w-2)+styMeta.Render(" …"))
-		}
+	if keep := max(1, room-len(typed)); keep < len(body) {
+		body = append(body[:keep-1:keep-1], truncate(body[keep-1], max(20, min(76, m.width-12))-2)+styMeta.Render(" …"))
 	}
-	if over := len(asked) + len(typed) - room; over > 0 {
+	if over := len(body) + len(typed) - room; over > 0 {
 		typed = typed[min(over, len(typed)-1):]
 	}
 	var lines []string
-	for _, part := range [][]string{head, asked, typed, foot} {
+	for _, part := range [][]string{head, body, typed, foot} {
 		if len(lines) > 0 && len(part) > 0 {
 			lines = append(lines, gap...)
 		}

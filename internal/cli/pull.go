@@ -19,6 +19,7 @@ import (
 // newPullCmd takes a ticket off its ref and onto this machine.
 func newPullCmd() *cobra.Command {
 	var steal bool
+	var message string
 	cmd := &cobra.Command{
 		Use:   "pull <id>",
 		Short: "Take a ticket that lives on its ref and start working it here",
@@ -32,7 +33,7 @@ file rather than with a ticket somebody else is working.
 Two things can refuse it, and they mean different things:
 
   taken     somebody else already pulled it; the message names them, and
-            --steal takes it anyway
+            --steal takes it anyway, and --message tells them why
   race      two clones pulled in the same instant and the other one landed
             first; re-read and decide
 
@@ -47,6 +48,9 @@ working offline but a consequence of it: with no route to the remote there is
 no ref to read, so there is nothing to take over.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if message != "" && !steal {
+				return fail(ExitUsage, "usage", "--message is for the person a ticket is taken from: it goes with --steal")
+			}
 			s, err := openTreeStore()
 			if err != nil {
 				return err
@@ -63,8 +67,12 @@ no ref to read, so there is nothing to take over.`,
 			}
 			id := resolveID(s, args[0])
 			tellLostRaces(true)
-			got, pullErr := refs.Pull(id, steal)
-			err = pullErr
+			var got *refsync.Pulled
+			if steal {
+				got, err = refs.Take(id, message)
+			} else {
+				got, err = refs.Pull(id, false)
+			}
 
 			switch {
 			case errors.Is(err, refsync.ErrTaken):
@@ -84,6 +92,9 @@ no ref to read, so there is nothing to take over.`,
 			}
 
 			ensureCommitHooks(s, cmd.ErrOrStderr())
+			if message != "" && got.TakenFrom == "" {
+				fmt.Fprintln(cmd.ErrOrStderr(), "the message was not written: this took the ticket from nobody")
+			}
 			if wt := pullWorktree(s, id, false); wt != "" && !g.jsonOut {
 				fmt.Fprintln(cmd.OutOrStdout(), wt)
 			}
@@ -130,6 +141,7 @@ no ref to read, so there is nothing to take over.`,
 		},
 	}
 	cmd.Flags().BoolVar(&steal, "steal", false, "take a ticket somebody else has pulled")
+	cmd.Flags().StringVar(&message, "message", "", "with --steal: why, for the person who holds it now")
 	return cmd
 }
 
