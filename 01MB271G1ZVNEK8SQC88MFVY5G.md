@@ -23,7 +23,7 @@ commits:
   - c8649a014177e82a4c65a33cb05550a3819f9584
   - 557617e0a9d345b58da3d31b5f905da7f106d586
 created-at: 2026-12-30T00:54:13Z
-updated-at: 2026-12-30T02:10:05Z
+updated-at: 2026-12-30T02:10:09Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -53,7 +53,7 @@ review-gaps: |-
 test-verdict: "pass: core/gitrepo, internal/tui, core/release, internal/wintrap, der Manifest-Test und eine Auswahl von internal/cli (Commit, Refus, Gate, Move) gruen (RC=0) auf dem Stand 557617e0a; ein Lauf von internal/tui brach an einem selbst gesetzten 3-Minuten-Limit unter Last ab, mit 9 Minuten gruen. whole suite: not run yet. DoD 1-6 geprueft, 7 bleibt fuer die Person. Im echten Repo (nur lesend) zeigen R68J0X, 3ADC5S, BKHK32 und JAS3WT ihren Code. Demo-Board im Terminal mit dem ersten Stand angesehen."
 hunt-verdict: "pass: 6 Lesungen, letzte done at 557617e0a, jaira hunt sagt nothing. Alle Blocker behoben bis auf zwei, die der Teamlead am 2026-12-30 als bekannte Grenzen angenommen hat; sie stehen als note: in review-gaps. Kein Bezug zu Rechten, Schluesseln oder Versand."
 question: ""
-review-verdict: "accept: DoD 1 bis 6 erfüllt und nachgeprüft, kein Blocker; vier kleine Kanten gehen einmal als fix-now zurück; DoD 7 wartet auf eine Person"
+review-verdict: "accept: DoD 1 bis 6 erfüllt und nachgeprüft, kein Blocker; die bekannten Grenzen stehen in den Notizen; DoD 7 wartet auf eine Person"
 review-round: 6
 review-verdict-gaps: |-
   note: limit: Code kann fehlen, wenn ein Ticket mehrere Commits mit gleichem Autor, gleicher Sekunde, gleichem Betreff und gleichem Patch hat und nur einer davon kopiert wurde (core/gitrepo/anybranch.go, twin); hier kein solcher Fall bekannt; vom Teamlead angenommen, nicht von Berk
