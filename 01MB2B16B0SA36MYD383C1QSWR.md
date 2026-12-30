@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:03:57Z
-updated-at: 2026-12-30T08:22:40Z
+updated-at: 2026-12-30T08:22:43Z
 updated-by: Berk
 claimed-by: C1QSWR-worker
 claimed-at: 2026-12-30T07:57:31Z
@@ -27,7 +27,7 @@ outcome-why: "Entries stayed until x was pressed, and nothing recorded when one 
 outcome-resolves: "core/inbox/expiry.go (Current, Keep), used by Look and by jaira inbox; settings.NotificationLimits. Checked: concurrency (all writes under the inbox lock, three commands at once on a real board), error paths (read-only folder: error, nothing half written; a failed write is tried again), input (no times, times ahead, negative and huge numbers), permissions (file stays private)."
 executed-by: opus-5-6 medium
 review-summary: none
-review-gaps: "ForgetRead went into Keep, one write for all marks"
+review-gaps: "ForgetRead went into Keep, one write for all marks; the expiry of derived entries went out again"
 test-verdict: "pass: see the next round"
 hunt-verdict: "fail: the expiry of a board state came back in another worktree or outlived it (2 blockers, the same class as before)"
 round: 3
