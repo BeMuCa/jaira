@@ -23,7 +23,7 @@ commits:
   - c8649a014177e82a4c65a33cb05550a3819f9584
   - 557617e0a9d345b58da3d31b5f905da7f106d586
 created-at: 2026-12-30T00:54:13Z
-updated-at: 2026-12-30T02:15:49Z
+updated-at: 2026-12-30T02:48:30Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -186,3 +186,4 @@ given-back: 0 before round 6
 - **2026-12-30 02:10 · Berk** — worked: review on opus-5-6 medium (by jaira move)
 - **2026-12-30 02:10 · Berk** — report: Diff neben dem Ticket findet Commits auf allen Branches | signoff, context unknown | offen: DoD 7 (Person), whole suite not run yet, Grenzen in review-gaps
 - **2026-12-30 02:15 · Berk** — Berk am 30.12.2026: 'MFVY5G auch annehmen'. Ob die Demo angesehen wurde, steht nicht dabei; der Punkt 'seen by a person' bleibt deshalb offen.
+- **2026-12-30 02:48 · Berk** — Whole suite at 557617e0a (own network namespace): go vet clean, every package green except internal/tui TestTypingAnAtSuggests, which fails at random (3 of 150 runs) when a random ticket id starts with the typed letters. Known as TQGCQF, fixed on Sascha's branch and not on master; this branch does not touch that test.
