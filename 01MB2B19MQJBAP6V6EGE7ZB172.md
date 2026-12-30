@@ -21,7 +21,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:01Z
-updated-at: 2026-12-30T13:49:51Z
+updated-at: 2026-12-30T13:49:53Z
 updated-by: Berk
 claimed-by: GFSJHW-1878999
 claimed-at: 2026-12-30T13:32:57Z
@@ -140,3 +140,4 @@ stop-after-fix: "true"
 - **2026-12-30 13:32 · Berk** — worked: testing on opus-5-6 low (by jaira move)
 - **2026-12-30 13:49 · Berk** — review: ran at 753fc9f5f: core/settings, shipped, bgrun, selfupdate, snapshot, web, mod, role (shipped version), wintrap, refsync whole, internal/cli (-run Fetch|Web|Watch|Listen|Settings|Release|SelfUpgrade|Poll) green; cockpit suite 1496 pass, 0 fail; internal/tui green but for the one test of the blocker, with a long TMPDIR. Page tried by hand on a throwaway board: 5s refused with the reason, 3m counts, a board without a remote says 'last run not noted'.
 - **2026-12-30 13:49 · Berk** — review: done at 753fc9f5f
+- **2026-12-30 13:49 · Berk** — review: TestThePageSaysThatTheEntryCannotBeRead (internal/tui/recurring_test.go:137) fails where TMPDIR is longer than 10 characters, so on the macOS and Windows runners of the pull request. Repeat: TMPDIR=<folder with a long path> go test ./internal/tui -run TestThePageSaysThatTheEntryCannotBeRead. Cause: the path of settings.json in the problem line above the list wraps, the page grows past the terminal. Give that line a fixed height or a short path; that closes the 60x16 edge too.
