@@ -37,7 +37,7 @@ const webFetchEvery = time.Minute
 
 // webFetchArgs is the fetch 'jaira web' starts. It waits for its turn for as
 // long as one interval: after that the next one would be due.
-var webFetchArgs = []string{"fetch", "--background", "--wait", webFetchEvery.String()}
+var webFetchArgs = []string{"fetch", "--background", "--must-reach", "--wait", webFetchEvery.String()}
 
 func newWebCmd() *cobra.Command {
 	var port int

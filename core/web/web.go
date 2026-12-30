@@ -308,6 +308,8 @@ type Server struct {
 
 	mu   sync.Mutex
 	sync Sync
+	// tried is when the last fetch ran, whether it got there or not.
+	tried time.Time
 	// pushing keeps two drops in quick succession from flushing one outbox
 	// at the same time: the outbox has no lock of its own.
 	pushing sync.Mutex
@@ -340,7 +342,10 @@ func (s *Server) FetchNow() {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.sync.LastFetch = time.Now()
+	s.tried = time.Now()
+	if err == nil {
+		s.sync.LastFetch = s.tried
+	}
 	s.sync.FetchError = errText(err)
 }
 
@@ -379,7 +384,7 @@ func (s *Server) Loop(every time.Duration, due func(last time.Time) bool, stop <
 			return
 		case <-t.C:
 			s.mu.Lock()
-			last := s.sync.LastFetch
+			last := s.tried // not the last that worked: a remote that is gone is not asked every tick
 			s.mu.Unlock()
 			if due(last) {
 				s.FetchNow()

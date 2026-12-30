@@ -182,3 +182,19 @@ func TestOneBackgroundFetchPerRepository(t *testing.T) {
 		t.Errorf("after it ended a background fetch fetched %d times", n)
 	}
 }
+
+// Without a network a fetch is no error to whoever typed it, but 'jaira web'
+// must hear of it: its page would say it had just fetched.
+func TestTheFetchOfJairaWebFailsWhereTheRemoteWasNotReached(t *testing.T) {
+	ada, _ := twoBoards(t)
+	if out, err := runCLI(t, ada, webFetchArgs...); err != nil {
+		t.Fatalf("with a remote: %v\n%s", err, out)
+	}
+	gitRun(t, ada, "remote", "set-url", "origin", "http://127.0.0.1:1/none")
+	if out, err := runCLI(t, ada, "fetch", "--background"); err != nil {
+		t.Errorf("any other background fetch: %v\n%s", err, out)
+	}
+	if out, err := runCLI(t, ada, webFetchArgs...); !errors.Is(err, gitref.ErrOffline) {
+		t.Errorf("the fetch of jaira web: %v, want %v\n%s", err, gitref.ErrOffline, out)
+	}
+}
