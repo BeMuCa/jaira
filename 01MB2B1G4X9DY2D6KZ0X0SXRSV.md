@@ -1,7 +1,7 @@
 ---
 id: 01MB2B1G4X9DY2D6KZ0X0SXRSV
 title: Im Chat sieht man einen angefangenen Entwurf und schreibt mit einem Enter daran weiter
-status: in-progress
+status: critique
 ready: true
 creator: Berk
 assignee: Berk
@@ -16,7 +16,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:07Z
-updated-at: 2026-12-30T06:38:44Z
+updated-at: 2026-12-30T06:38:45Z
 updated-by: Berk
 claimed-by: 0SXRSV-worker
 claimed-at: 2026-12-30T06:18:41Z
@@ -85,3 +85,4 @@ back-count: 2
 - **2026-12-30 06:36 · Berk** — bughunt: done at fd2ae7ba8 - fix check, 3 findings (3 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/release/notes/0SXRSV.md internal/tui/inbox.go internal/tui/inbox_test.go internal/tui/model.go internal/tui/view.go
 - **2026-12-30 06:37 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-30 06:38 · Berk** — fixed: whoever has a draft is given to inbox.CircleOf (Around.Kept) before it sorts, so the list has one order wherever the cursor is; the guard against the second enter outlasts a send under way; draftTo reads only the start of a long text
+- **2026-12-30 06:38 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
