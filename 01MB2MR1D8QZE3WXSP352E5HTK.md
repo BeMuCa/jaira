@@ -19,7 +19,7 @@ related: []
 follows: 01MAVJY9KFK1KY9S9TA3ZX93X2
 commits: []
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T05:30:04Z
+updated-at: 2026-12-30T05:30:06Z
 updated-by: Berk
 claimed-by: 2E5HTK-worker
 claimed-at: 2026-12-30T05:26:41Z
@@ -35,6 +35,7 @@ claimed-at: 2026-12-30T05:26:41Z
 - [ ] Zwei Rechner derselben Person behalten beide ihr Postfach; Test
 - [ ] Release-Notiz in core/release/notes/<HANDLE>.md
 - [ ] jaira people alias nimmt keine Zeile mit dem Schluessel eines anderen Rechners mehr mit: es lehnt ab (Exit 3) und sagt, was auf jenem Rechner zu tun ist; Test
+- [ ] Wer sich von einer geteilten Zeile aus 0.8 unter eigenem Namen anmeldet, nimmt seinen Schluessel mit: er steht danach auf keiner fremden Zeile mehr, und beide behalten ihr Postfach; Test
 
 ## Options
 
