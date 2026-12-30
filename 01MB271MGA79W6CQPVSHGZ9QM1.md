@@ -16,7 +16,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:17Z
-updated-at: 2026-12-30T05:31:32Z
+updated-at: 2026-12-30T05:31:59Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -67,3 +67,4 @@ review-gaps: none
 - **2026-12-30 05:31 · Berk** — bughunt: pre-existing: internal/tui/model.go:2372 (notify, called at 1408 for a failed background fetch) - class: a filter comes into force without enter, esc or a picker, so the cursor stays on the folded lane it emptied; also internal/tui/boardwindow.go:81 (another board shown while a filter is set puts the cursor on lane 0, with hits or without; read only). Example: cursor on lane 9, type /Refactor, a background fetch fails before enter: the message takes the keys, enter closes it, the board is back with filter "Refactor" and the cursor on lane 9 with 0 cards, the only hit being in lane 2; blame: 95a04de58f, daa30f5a8c (before the ticket); ran: scratch test in internal/tui through go test -overlay
 - **2026-12-30 05:31 · Berk** — hunt report: 2 findings, 1 change (no blocker), 1 pre-existing, both notes on GZ9QM1; correction to the pre-existing one: the failed-fetch call of notify is internal/tui/model.go:1423, not 1408 | read whole: internal/tui/filterlane_test.go, the release note, ticks.go; not whole: internal/tui/model.go (3134 lines: about 220-508, 545-712, 775-1160, 1326-2192 and 2195-2375 read, the rest only searched for filter and laneIdx) and the package internal/tui beyond every place that writes the filter or laneIdx | not checked: the move/delete/reject code at the end of model.go, the full test suite (only the filter tests ran, all pass), a real terminal; the boardwindow.go case is read, not run
 - **2026-12-30 05:31 · Berk** — bughunt: done at 4ffbff383 - first hunt, 2 findings (1 change, 0 of them blockers, 1 pre-existing); concurrency, error paths, input, permissions checked; files: core/release/notes/GZ9QM1.md internal/tui/filterlane_test.go internal/tui/model.go
+- **2026-12-30 05:31 · Berk** — hunt report, replaces the one before: internal/tui/model.go is now read whole (its rest was read after the closing line), no further finding; findings stay 2 (1 change, no blocker, 1 pre-existing) | read whole: model.go, filterlane_test.go, release note, ticks.go; the rest of internal/tui only where it writes the filter or laneIdx | not checked: the full test suite and a real terminal; the boardwindow.go case is read, not run; unconfirmed: keptFile (model.go:1267) writes the flash line without a lock, and I did not establish whether the background fetch or ref reject can reach it off the update loop
