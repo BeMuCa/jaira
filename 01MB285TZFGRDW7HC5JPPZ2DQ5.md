@@ -21,7 +21,7 @@ related: []
 follows: 01MAVJYVV2K84W0D10DQCN3SY9
 commits: []
 created-at: 2026-12-30T01:14:04Z
-updated-at: 2026-12-30T06:17:49Z
+updated-at: 2026-12-30T06:17:54Z
 updated-by: Berk
 claimed-by: PZ2DQ5-worker
 claimed-at: 2026-12-30T05:59:11Z
@@ -30,7 +30,7 @@ outcome-why: "Entries stood as far left as headings, sections ran into each othe
 outcome-resolves: "layNotes and renderNotifications in internal/tui/inbox.go. Checked: no writes changed, so no concurrency or permission question; input: empty list, one row of height, all new, all seen."
 executed-by: opus-5-6 medium
 review-summary: "The notification list now shows its structure. Entries are indented under their section heading, a blank line stands between two sections, and no section is grey any more. The arrow points down whenever something stands below the heading, right only when nothing does. If a section hides entries already seen while it shows others, a grey line below says how many ('2 seen, enter shows'); enter on it or on the heading shows them, enter again on the heading folds up. If the last visible entry leaves by itself, the selection goes from that line to the heading. A detail text that just fits no longer loses its last line. Read whole diff and the touched code; tried on a demo board at 150x42 and 80x20."
-review-gaps: "noteRow.kind() went with the dimming; inbox.YourMove stays, the page of jaira web still reads it"
+review-gaps: "note: limit: a section where everything is hidden has only its heading with arrow right and the count, no grey line; the key stands in the footer and, once the heading is selected, on the right - decided in the note of 2026-12-30 06:01, a line below would contradict the arrow"
 test-verdict: "pass: go test ./internal/tui -run 'Hidden|Low|Section|Notif|Gone|Comms' green after the fix, before it also Inbox|Chat|Answer|Move|Fold; wintrap and shipped-version checks green on this branch; real board in tmux at 130x40: indent, blank lines, arrows down with '1 seen, enter shows' and to the right on a section with nothing below. Writes nothing new. Item 4 left for the person; whole suite: not run (tests: affected)"
 hunt-verdict: "pass: bughunt done at 61a8b5ea1, 1 change fixed, 1 pre-existing fixed; stop-after-fix, no hunt in round 2"
 stop-after-fix: "true"
