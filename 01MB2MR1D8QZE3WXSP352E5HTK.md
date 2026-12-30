@@ -32,7 +32,7 @@ commits:
   - 9e66033a34b115d9fb40f23db3724624d8f87647
   - f59585f2d6ff57595f1fde3a14329a093a3c9049
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T09:20:57Z
+updated-at: 2026-12-30T09:21:18Z
 updated-by: Berk
 claimed-by: 2E5HTK-review
 claimed-at: 2026-12-30T09:16:50Z
@@ -59,6 +59,7 @@ review-gaps: |-
   note: limit: until the person answers, they act under the other one's name everywhere, so a ticket Bob writes meanwhile has Anna as its creator (core/identity/identity.go currentIn); decided on 2026-12-30 05:57, whoami and the line for agents ask about it.
   note: limit: 'jaira mailbox' still says 'on' to somebody whose key stands on a line another computer has claimed; they can read there, and 'jaira msg' refuses until they said who they are (internal/cli/mailbox.go).
   note: limit: JAIRA_USER is taken at its word, as documented: an agent started with the old shared name (JAIRA_USER=dev) on Bob's computer still writes as Anna, whose line has that name now, and is told so on stderr (core/inbox/mailbox.go holds); not new with this ticket.
+  note: limit: where this computer's id is on one line and its key was put on the line of its git name later, 'jaira whoami' does not say that the key stands there; the next 'jaira whoami --set' takes it along (core/people/people.go Elsewhere).
 test-verdict: "pass: at f59585f2d internal/cli green in 6 parts (exit 0 each), core/people, inbox, identity, remote, release, internal/wintrap ok, the inbox and chat tests of internal/tui ok. core/refsync (3 parts) at 163183e3b and core/role whole at 6d0be75f0 ok; 12 role tests need jq, which is missing here, so CI has to prove them. Criteria 1-7 checked against code and tests. By hand on a scratch board: join, two writers at once, an unreachable remote. The whole suite was not run"
 hunt-verdict: "pass: closing hunt and secrets reading done and corrected; f59585f2d answers the two blockers of the fresh review and is read by that reviewer instead of a hunt, by the teamlead decision of 2026-12-30 08:53"
 round: 10
@@ -82,6 +83,7 @@ review-verdict-gaps: |-
   note: limit: until the person answers, they act under the other one's name everywhere, so a ticket Bob writes meanwhile has Anna as its creator (core/identity/identity.go currentIn); decided on 2026-12-30 05:57, whoami and the line for agents ask about it.
   note: limit: 'jaira mailbox' still says 'on' to somebody whose key stands on a line another computer has claimed; they can read there, and 'jaira msg' refuses until they said who they are (internal/cli/mailbox.go).
   note: limit: JAIRA_USER is taken at its word, as documented: an agent started with the old shared name (JAIRA_USER=dev) on Bob's computer still writes as Anna, whose line has that name now, and is told so on stderr (core/inbox/mailbox.go holds); not new with this ticket.
+  note: limit: where this computer's id is on one line and its key was put on the line of its git name later, 'jaira whoami' does not say that the key stands there; the next 'jaira whoami --set' takes it along (core/people/people.go Elsewhere).
 ---
 
 # Auf der Personenliste kann niemand den Schluessel einer anderen Person mitnehmen oder entfernen
