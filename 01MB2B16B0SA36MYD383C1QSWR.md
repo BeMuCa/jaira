@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:03:57Z
-updated-at: 2026-12-30T08:07:51Z
+updated-at: 2026-12-30T08:12:38Z
 updated-by: Berk
 claimed-by: C1QSWR-worker
 claimed-at: 2026-12-30T07:57:31Z
@@ -83,3 +83,4 @@ back-count: 1
 - **2026-12-30 08:06 · Berk** — hunt report: 2 findings, both change and blockers, as notes here | read whole: core/inbox derive, expiry, inbox, look and their use in box, trust, answering; internal/cli inbox, web_messages; the inbox parts of core/refsync, core/remote, workers_remote; in core/settings, internal/tui settings, inbox and view only the changed parts and what they call | not a finding, for whoever knows the intent: pr_ready (no pull request yet) and unopened_message (still cannot be opened) are open until settled too, but are not in stays() and go after 3 days. Not fully blind: the session that started the hunt passed on the user's request for this feature, and a git show printed the commit subject and the start of the ticket's file name
 - **2026-12-30 08:06 · Berk** — bughunt: done at c96d3d096 - first hunt, 2 findings (2 change, 2 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/inbox/derive.go core/inbox/expiry.go core/inbox/expiry_test.go core/inbox/inbox.go core/inbox/inbox_test.go core/inbox/look.go core/release/notes/C1QSWR.md core/settings/settings.go docs/COMMANDS.md internal/cli/inbox.go internal/cli/web_messages.go internal/cli/web_messages_test.go internal/tui/inbox.go internal/tui/noteexpiry_test.go internal/tui/settings.go internal/tui/view.go
 - **2026-12-30 08:07 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-30 08:12 · Berk** — fixed, two rules: (1) what cannot be read or is no number of days counts as never, because an entry that is over does not come back; (2) when a state the board implied has ended, all its times go, the expiry too, on the board, the page and in jaira inbox alike, so the same state is news when it comes again. 'mail cannot be read here' stays until that is over.
