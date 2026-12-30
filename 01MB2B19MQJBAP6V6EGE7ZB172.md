@@ -21,7 +21,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:01Z
-updated-at: 2026-12-30T13:49:38Z
+updated-at: 2026-12-30T13:49:41Z
 updated-by: Berk
 claimed-by: GFSJHW-1878999
 claimed-at: 2026-12-30T13:32:57Z
@@ -41,13 +41,11 @@ round: 4
 back-from: review
 back-by: lane
 back-count: 1
-review-verdict: "accept: no blocker, items 1 to 7 are met and item 8 is the person's; three small edges marked fix-now go back once before the person sees them"
-review-round: 3
+review-verdict: "send-back: a failed gate - TestThePageSaysThatTheEntryCannotBeRead fails wherever the temp folder's path is longer than 10 characters, as on the macOS and Windows runners of the pull request; items 1 to 7 are met otherwise, item 8 is the person's"
+review-round: 4
 review-verdict-gaps: |-
-  note: edge: fix-now: the "last run" on the page is wrong in some cases: internal/tui/refs.go:176 notes a fetch before it is known whether there is a remote, so a board without one says "Fetch the refs, last 6s ago" though nothing was fetched (seen on a throwaway board); internal/tui/model.go:1377 and :1391 note the look at the refs and the full read only on the timer, so after the board opened both say "last run not noted", and on a busy board the refs look older than they are. Fix: note the fetch inside the command once the remote is usable, note the refs where refsAt is set (model.go:619) and the full read where fullAt is set (:537, :573); in register.tsx:974 note the cleanup only once the script is found
-  note: edge: fix-now: core/mod/builtin/jaira-cockpit/hooks/register.tsx:2478 and :972 compare a minute timer with the full interval, so a tick a few ms short is skipped: pull requests set to 1m, the floor the page offers, run every 1 to 2 minutes, 5m often 6. Fix: take half a minute off in both comparisons, as refReadEvery on the board takes one tick off
-  note: edge: fix-now: core/settings/recurring.go, web-fetch: the page says the other projects are fetched every 10 minutes, but core/web/hub.go:176 asks for that only on the web-fetch ticker, so with 1h they wait an hour too. Fix: say in the sentence that they wait at least this interval
-  note: edge: with an "every" entry that cannot be read, the page is one to three lines too high on a terminal of 60x16 for some rows (internal/tui/recurring.go:181); from 80 columns on it fits
+  blocker: a failed gate: TestThePageSaysThatTheEntryCannotBeRead (internal/tui/recurring_test.go:137) passes only where the temp folder has a short path. The page prints the full path of settings.json above the list, wrapped, and is then 21 lines on a terminal of 20. Run here: green with TMPDIR of 5 to 10 characters (/tmp), red from 11 on, red 3 of 3 times at 52, the length macOS uses. ci.yaml runs internal/tui on macos-latest and windows-latest, whose temp folders are longer than that, so the pull request goes red (concluded from the length, not seen on those systems). Fix: keep the problem line above the list to a fixed height, or name the file as ~/.jaira/settings.json, and run the test with a long JAIRA_HOME
+  note: edge: the same cause for a person: with an "every" entry that cannot be read, the page is one to three lines too high on a terminal of 60x16 for some rows, and on 60x20 with a long home path (internal/tui/recurring.go:183); a problem line of fixed height closes both
   note: limit: durations like "0.5ns0.5ns" or with an invisible character in front, written by hand, are read differently by page and cockpit, always inside the bounds
   note: limit: the look for a new pull request, the Workers tab, the watch of new folders, the reload of the web page, the overview message and the pull request watch keep no time and always say "last run not noted"
 review-check: |-
