@@ -1,7 +1,7 @@
 ---
 id: 01MB2B1G4X9DY2D6KZ0X0SXRSV
 title: Im Chat sieht man einen angefangenen Entwurf und schreibt mit einem Enter daran weiter
-status: in-progress
+status: critique
 ready: true
 creator: Berk
 assignee: Berk
@@ -16,7 +16,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:07Z
-updated-at: 2026-12-30T06:27:02Z
+updated-at: 2026-12-30T06:27:03Z
 updated-by: Berk
 claimed-by: 0SXRSV-worker
 claimed-at: 2026-12-30T06:18:41Z
@@ -75,3 +75,4 @@ back-count: 1
 - **2026-12-30 06:24 · Berk** — bughunt: done at 9133c7b34 - first hunt, 3 findings (3 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/release/notes/0SXRSV.md internal/tui/inbox.go internal/tui/inbox_test.go internal/tui/model.go
 - **2026-12-30 06:25 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-30 06:26 · Berk** — fixed: truncate no longer measures a long text from its end (all callers gain), chatResumed goes with every change of the line and not while a send is under way, and whoever a draft waits for stays in the people list
+- **2026-12-30 06:27 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
