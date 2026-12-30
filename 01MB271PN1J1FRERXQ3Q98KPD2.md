@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:20Z
-updated-at: 2026-12-30T09:50:15Z
+updated-at: 2026-12-30T10:02:33Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -78,3 +78,4 @@ review-gaps: "none; the fix is under 30 lines"
 - **2026-12-30 09:46 · Berk** — bughunt: done at 2c52943e4 - first hunt, 3 findings (3 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: .claude/skills/jaira/SKILL.md .jaira/lanes/human.md core/inbox/derive.go core/inbox/derive_test.go core/inbox/inbox.go core/lane/builtin/30-human.md core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/move/asked_test.go core/move/move.go core/release/notes/98KPD2.md core/role/builtin/jaira-dispatcher/SKILL.md core/role/builtin/jaira-role-lane/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/jaira/SKILL.md core/shipped/lanes/human.1405837caab89c83.md.gz core/shipped/shipped.sha256 core/ticket/decode_once_test.go core/ticket/question.go core/ticket/question_test.go core/ticket/schema.go docs/COMMANDS.md internal/cli/claim.go internal/cli/flow.go internal/cli/questionkind_test.go internal/cli/setfields.go internal/cli/tickets.go internal/cli/web_write.go internal/tui/edit.go internal/tui/followup.go internal/tui/helpmarks_test.go internal/tui/lanefocus.go internal/tui/modal.go internal/tui/model.go internal/tui/pipeline.go internal/tui/settle.go internal/tui/settle_test.go internal/tui/view.go
 - **2026-12-30 09:46 · Berk** — testing: findings 1 (chatquestion.go lists the kinds by hand) and 2 (kind of an empty question in --from-lane) go back to be fixed; finding 3 is the cockpit's, another worker's files, and stays a note.
 - **2026-12-30 09:50 · Berk** — waiting: bug hunt of the fix (subagent) since 10:50
+- **2026-12-30 10:02 · Berk** — bughunt: change: core/inbox/chatquestion.go:58 - class: a chat question counts as the ticket's question when only its first line (ending in ? ! . :) starts the field, whatever stands after it, so a different question of the same ticket is left out of the list (until the ticket changes, if answered); example: chat 'Which way?' matches field 'Which way? 1) delete the data 2) keep it', and 'Tests are red.' matches 'Tests are red. Skip them or fix them?'; edge, not a blocker: needs the same opening sentence on the same ticket; ran: scratch test of sameQuestion via go test -overlay (both true)
