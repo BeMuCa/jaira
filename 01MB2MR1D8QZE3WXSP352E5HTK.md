@@ -27,7 +27,7 @@ commits:
   - 82392089771ad8b65d89408584d39966af9e7650
   - afaf86764fcc8797427507ee9cd5ea8119bd0ea5
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T07:37:05Z
+updated-at: 2026-12-30T07:41:16Z
 updated-by: Berk
 claimed-by: 2E5HTK-worker
 claimed-at: 2026-12-30T07:32:34Z
@@ -173,3 +173,4 @@ question: ""
 - **2026-12-30 07:36 · Berk** — critique and optimize in one pass over 4 files changed, 53 insertions(+), 6 deletions(-), read before this note: one finding, fixed in the same commit: with more lines found, linking at a fetch would have moved a key unasked; Claim with Link leaves no line at all now, with a test. Nothing to remove.
 - **2026-12-30 07:37 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
 - **2026-12-30 07:37 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
+- **2026-12-30 07:41 · Berk** — bughunt: change: blocker: core/people/people.go:538 (Claim, how != Link) with internal/cli/name.go:270 (linkName, called by settleName and answerFromPage 'set') - class: who signs in by typing a name at the terminal question or on the page of 'jaira web' is linked, not renamed, so with a changed git name the own key is not taken off the shared line, and nothing asks or says so (askedHere is empty after it, as the new line has the id); only the command 'whoami --set' moves it. That is the last definition-of-done item (own key on no line another computer stands on after signing in under an own name). Example: line 'dev: M, O' of 0.8, git user.name is bob by now, Bob typed at 'jaira init' or on the page: 'Bob: id=..' without a key, 'dev: M, O' unchanged, the mailbox reads as none; 'mailbox on' then puts M on both lines, and grace, who writes to dev, is offered M as a key of dev to confirm. Marked change: line 538 is of afaf86764, the linking path of this ticket's commits; before afaf86764 the key stayed too, but that was the fault to be corrected. ran: go test -overlay, oldSharedLine + git name bob, three ways in: init and page keep the key on dev, --set moves it
