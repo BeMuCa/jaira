@@ -1,7 +1,7 @@
 ---
 id: 01MB271MGA79W6CQPVSHGZ9QM1
 title: "Nach dem Filtern steht die Auswahl nie auf einer eingeklappten Lane, solange eine offene Treffer hat"
-status: todo
+status: in-progress
 ready: true
 creator: Berk
 goal: "Wer das Board filtert und enter drueckt, steht auf einer Lane mit Treffern und kann sofort weiterarbeiten."
