@@ -1,7 +1,7 @@
 ---
 id: 01MB2MR1D8QZE3WXSP352E5HTK
 title: Auf der Personenliste kann niemand den Schluessel einer anderen Person mitnehmen oder entfernen
-status: critique
+status: optimize
 ready: true
 creator: Berk
 assignee: Berk
@@ -25,7 +25,7 @@ commits:
   - e8aa38e78d8a22309c1d119ec3d2830803171415
   - b5df4364a7846a6eea63859ff9a88dc56e1c69a5
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T06:27:34Z
+updated-at: 2026-12-30T06:27:35Z
 updated-by: Berk
 claimed-by: 2E5HTK-worker
 claimed-at: 2026-12-30T05:26:41Z
@@ -124,3 +124,4 @@ question: ""
 - **2026-12-30 06:24 · Berk** — decision (teamlead 2026-12-30): hunt: option 1. One small correction in internal/cli/name.go with a test: the jaira web page asks whether the line is the person and holds messages back until that is answered, as terminal and agents do. Where the page cannot carry a yes yet, it names the terminal command. One reading of that correction, then the closing hunt and the secrets reading. This closes the hunt: another finding of the same class stops the ticket with the class and a root proposal. core/web is not touched here; a yes on the page itself is a follow-up. Decided by the teamlead session, not by Berk.
 - **2026-12-30 06:27 · Berk** — back-count set to 0 once, for the one correction of 'decision (teamlead 2026-12-30): hunt: option 1'; the teamlead session allowed it by message for exactly this correction.
 - **2026-12-30 06:27 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
+- **2026-12-30 06:27 · Berk** — worked: critique on opus-5-6 low (by jaira move)
