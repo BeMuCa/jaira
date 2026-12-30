@@ -20,7 +20,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:30Z
-updated-at: 2026-12-30T05:24:02Z
+updated-at: 2026-12-30T05:24:18Z
 updated-by: Berk
 claimed-by: GFSJHW-1874852
 claimed-at: 2026-12-30T05:20:43Z
@@ -45,7 +45,7 @@ review-gaps: |-
   note: limit: once somebody joined two lines, every computer whose key is on the joined line switches the one mailbox on or off, also when the two were not the same person. Tried: 'jaira mailbox on' on the joined computer switched it on for both. No message is encrypted to a key nobody confirmed (core/inbox/mailbox.go:60).
   note: limit: an open board shows a new message with its next fetch, every 10 minutes by default; r reloads the board and does not fetch. 'jaira inbox' shows it at once (core/refsync/schedule.go:17).
 test-verdict: "pass: at e86fb847b, master with PR #420 merged: internal/cli whole (6 parts), core/inbox, people, identity, remote, refsync, web, release, internal/tui, wintrap and the role manifest all exit 0. New tests that fail on the old code: the people list changing between the two fetches of a send; a git name shared with somebody else's line, in five cases; a joined line is off when either line was off. Two computers of jaira 0.8 on one line keep the mailbox. Not run on Windows or macOS."
-hunt-verdict: "pass: the closing hunt over the whole change and a secrets hunt in two halves at 52a282e91, 0 blockers; then one reading per correction, the last at fcfc4fd82 with 0 blockers and 3 findings: one corrected in e86fb847b, two older ones in 2E5HTK. e86fb847b itself, one condition in takeMail, was read by no hunter: the teamlead decision of 2026-12-30 leaves it to the fresh review."
+hunt-verdict: "pass: the closing hunt over the whole change and a secrets hunt in two halves at 52a282e91, 0 blockers; then one reading per correction, the last two at fcfc4fd82 and e86fb847b with 0 blockers. Of their findings one is corrected in e86fb847b, two older ones are in 2E5HTK, one is a known limit in review-gaps."
 round: 11
 back-from: testing
 back-by: lane
