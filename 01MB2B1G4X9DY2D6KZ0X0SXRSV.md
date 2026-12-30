@@ -16,7 +16,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:07Z
-updated-at: 2026-12-30T06:54:43Z
+updated-at: 2026-12-30T06:54:47Z
 updated-by: Berk
 claimed-by: GFSJHW-3618458
 claimed-at: 2026-12-30T06:50:12Z
@@ -36,6 +36,13 @@ round: 3
 back-from: testing
 back-by: lane
 back-count: 2
+review-verdict: "accept: DoD 1-4 are met by code and tests, no blocker; three small edges marked fix-now go back once. DoD 5 is the person's and open"
+review-round: 3
+review-verdict-gaps: |-
+  note: edge: fix-now: internal/tui/inbox.go:518 - draftTo cuts to 2000 bytes before Clean drops what is invisible, so a paste that begins with an escape sequence and 2100 blanks counts as no draft: no mark, one enter opens the conversation, somebody listed only for the draft leaves the list (reproduced). Fix: when the cut start cleans to nothing and the text is longer, clean the whole text; add that case to a test
+  note: edge: fix-now: internal/tui/inbox.go:1244 - the draft mark is added even where the column has no room: with 12 unread messages and a draft, at 34 to 38 columns, the lines run 2 to 5 columns past the box and selecting the person leaves all 12 unread, without a draft they are read (reproduced). Fix: leave the word draft out where name, count and mark do not fit the two fifths; add a test at 36 columns
+  note: edge: fix-now: internal/tui/inbox.go:632 - after a failed send chatSent puts the text back as a draft but does not reload the list, so somebody listed only for the draft is missing until the next key that moves, while the line says the text waits in the chat with them (reproduced: list [bob], after a reload [bob zed]). Fix: reload the people there too, keeping the selected message; add a test
+  note: limit: a draft lives only while the board is open, as before; the third enter in a row sends it, as the release note says
 ---
 
 # Im Chat sieht man einen angefangenen Entwurf und schreibt mit einem Enter daran weiter
