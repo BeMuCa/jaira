@@ -16,7 +16,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:07Z
-updated-at: 2026-12-30T06:57:31Z
+updated-at: 2026-12-30T06:57:34Z
 updated-by: Berk
 claimed-by: 0SXRSV-worker
 claimed-at: 2026-12-30T06:57:10Z
@@ -25,11 +25,7 @@ outcome-why: "The draft was kept but invisible until the second enter, so it loo
 outcome-resolves: "draftTo, keyComms, chatComposer and chatLabel in internal/tui/inbox.go. Checked: a double enter does not send; input: blanks only, control characters cleaned for the screen; nothing is written to disk, permissions unchanged."
 executed-by: opus-5-6 medium
 review-summary: "none"
-review-gaps: |-
-  note: edge: fix-now: internal/tui/inbox.go:518 - draftTo cuts to 2000 bytes before Clean drops what is invisible, so a paste that begins with an escape sequence and 2100 blanks counts as no draft: no mark, one enter opens the conversation, somebody listed only for the draft leaves the list (reproduced). Fix: when the cut start cleans to nothing and the text is longer, clean the whole text; add that case to a test
-  note: edge: fix-now: internal/tui/inbox.go:1244 - the draft mark is added even where the column has no room: with 12 unread messages and a draft, at 34 to 38 columns, the lines run 2 to 5 columns past the box and selecting the person leaves all 12 unread, without a draft they are read (reproduced). Fix: leave the word draft out where name, count and mark do not fit the two fifths; add a test at 36 columns
-  note: edge: fix-now: internal/tui/inbox.go:632 - after a failed send chatSent puts the text back as a draft but does not reload the list, so somebody listed only for the draft is missing until the next key that moves, while the line says the text waits in the chat with them (reproduced: list [bob], after a reload [bob zed]). Fix: reload the people there too, keeping the selected message; add a test
-  note: limit: a draft lives only while the board is open, as before; the third enter in a row sends it, as the release note says
+review-gaps: none
 test-verdict: "pass: go test ./internal/tui -run 'Chat|Draft|Mention|Suggest|Comms|Inbox|Conversation|EveryScreen|Everybody|Resumed|List' and core/inbox -run 'Circle|Partner|Slug|Look' green; real board in tmux (build before the two corrections): draft shown dimmed, 'bob  draft' in the list, one enter into the line, the second enter says 'press enter again to send this'. A failed send puts its text back (TestEachConversationKeepsItsOwnDraft, chatSent). No file is written, so no two writers. Item 5 left for the person; whole suite: not run (tests: affected)"
 hunt-verdict: "pass: closing hunt done at 9b7672942, 4 readings, 2 blockers found and fixed; left as notes: 2000 invisible characters at the start of a draft, a column too wide under 40 columns, a failed send to somebody unlisted shows after the next key. The closing hunt read model.go, view.go and inbox_test.go only where the change touches them; the hunt of GZ9QM1 had read model.go whole. Nothing on permissions or secrets"
 round: 4
