@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:15Z
-updated-at: 2026-12-30T05:49:56Z
+updated-at: 2026-12-30T05:52:01Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -46,6 +46,7 @@ round: 2
 back-from: review
 back-by: lane
 back-count: 1
+stop-after-fix: "true"
 ---
 
 # Beim Ablehnen mit R fragt ein Fenster nach und erklaert, was passiert
