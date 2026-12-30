@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -96,10 +97,42 @@ func TestWorkerWatchEndsWithALine(t *testing.T) {
 	if err := cmd.ExecuteContext(ctx); err == nil || strings.Contains(again.String(), "asks") {
 		t.Errorf("said twice: %v\n%s", err, again.String())
 	}
+	// A look that cannot be made keeps what was said.
+	if out, err := runCLI(t, dir, "set", id, "question="); err != nil {
+		t.Fatalf("set: %v\n%s", err, out)
+	}
+	recordWorker(t, dir, handle, "")
+	unsure, stop := context.WithTimeout(t.Context(), time.Second)
+	defer stop()
+	cmd = newWorkerWatchCmd()
+	cmd.SetArgs([]string{handle, "--every", "100ms"})
+	cmd.SetOut(&again)
+	cmd.SetErr(&again)
+	_ = cmd.ExecuteContext(unsure)
+	if _, err := os.Stat(filepath.Join(dir, ".git", "jaira", "watch-said", handle)); err != nil {
+		t.Errorf("what was said is forgotten: %v", err)
+	}
 	if out, err := runCLI(t, dir, "note", id, "halt: the person wants to look first"); err != nil {
 		t.Fatalf("note: %v\n%s", err, out)
 	}
-	if out, err := runCLI(t, dir, "worker", "stands", handle, "--halted"); err != nil || strings.TrimSpace(out) != "halt" {
-		t.Errorf("stands --halted: %v %q", err, out)
+	halted := func() string {
+		out, err := runCLI(t, dir, "worker", "stands", handle, "--halted")
+		if err != nil {
+			t.Fatalf("stands: %v\n%s", err, out)
+		}
+		return strings.TrimSpace(out)
+	}
+	if got := halted(); got != "halt" {
+		t.Errorf("after halt: %q", got)
+	}
+	// The stopped worker's own note does not end it; 'resume:' does.
+	for _, step := range [][2]string{{"report: stopped", "halt"}, {"resume: go on", ""}} {
+		note, want := step[0], step[1]
+		if out, err := runCLI(t, dir, "note", id, note); err != nil {
+			t.Fatalf("note: %v\n%s", err, out)
+		}
+		if got := halted(); got != want {
+			t.Errorf("after %q: %q, want %q", note, got, want)
+		}
 	}
 }

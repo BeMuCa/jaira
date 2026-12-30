@@ -351,6 +351,7 @@ ee77698b9f856e90264eb8b4eaf6958352226b9d088ae2c306cb48897ab9ca83  core/mod/built
 ef1437be8039953129db8192d37f7b7bc85a97d90d205fa4af740a9031696f4a  core/mod/builtin/jaira-cockpit/hooks/board.ts
 ef5cb84438cc3b4d1925bcc1c2b578f92ab58bd34906d09eb73331e3e0894517  core/mod/builtin/jaira-cockpit/hooks/board.ts
 ef652b30bb4d1fddafa2c3c6523ee60a1052fe54a60f09ee697a0e041425e5f9  core/mod/builtin/jaira-cockpit/hooks/board.ts
+efa95abdc66211604fd2b963e3b5889c49ef288fa9420b5d716cea71f305b07e  core/mod/builtin/jaira-cockpit/hooks/board.ts
 f0063ff4199784572fffd3771702271e75d56fdee1138393d05e2c3870f5394a  core/mod/builtin/jaira-cockpit/hooks/board.ts
 f01b1719dcc6bfab0532ec4ce55d0ab1165edb1ca0e2515ede07cfe333abe09a  core/mod/builtin/jaira-cockpit/hooks/board.ts
 f0e64c0bf69ff3a2409c7f92eab0920ac6f4f264b03665c6d87015f3371fc64f  core/mod/builtin/jaira-cockpit/hooks/board.ts
@@ -795,6 +796,7 @@ b628a448c7c187eb3c6b474503a26bdd70b12bc3c72fb28f2959ead71fdb23fc  core/mod/built
 b6609d2c76ceb73ea17b8584c6ffcde150b38b49e702aa991e6462db2f7b8316  core/mod/builtin/jaira-cockpit/hooks/register.tsx
 b68439eeaa10b40d5a477d8dd6acf476382daa5fd90863133db12376756baea5  core/mod/builtin/jaira-cockpit/hooks/register.tsx
 b74c6dc2516cc36c34735da064c0ec70331518742008479a0800ed0adca2a2ed  core/mod/builtin/jaira-cockpit/hooks/register.tsx
+b7a18d42c42e167e673a28cced9189fc9f1783e633afd8bd9afefa2b104e739f  core/mod/builtin/jaira-cockpit/hooks/register.tsx
 b85fa8824bbaaa66329118153728e9a3a606e24f08817134cf615535c51a29c6  core/mod/builtin/jaira-cockpit/hooks/register.tsx
 b8de3d17cdfd0f1f233709debf67f78be459a939c773ef8d5bb7c0186eb6a4b1  core/mod/builtin/jaira-cockpit/hooks/register.tsx
 b91e4de44773948289957aa568a2c9ed6b602513f96f36868ae4ddf2437f8374  core/mod/builtin/jaira-cockpit/hooks/register.tsx
@@ -1528,6 +1530,7 @@ fbe80a8632ef35eb68e467ad866490b2fc13f3f26af94f53f1f3e6e5bb2e045b  core/role/buil
 51bab63a8ceedf6d0c9c03c0affc00edfa536cc2b438799b1a53378346165740  core/role/builtin/jaira-dispatcher/scripts/spawn.sh
 53719299011c18980f2c90acf57320fac410c784307820b86c5b940b783f7015  core/role/builtin/jaira-dispatcher/scripts/spawn.sh
 5469c0887e81d6655a20a9dc4642457597dedc7123299e1fd763172a80f15a04  core/role/builtin/jaira-dispatcher/scripts/spawn.sh
+546b344787dcfcd2502d84b148845b97490c3678caafe87ba17ecc5b1f9914b4  core/role/builtin/jaira-dispatcher/scripts/spawn.sh
 56c5f53a6db2fb165d4d214dec9486986ea6dfc033a9aec7db4afd05373a5526  core/role/builtin/jaira-dispatcher/scripts/spawn.sh
 592512f94ea37f3efcc6ced9cb31d7e4cd77c60e75bdd2b996eebc96cef9dd8a  core/role/builtin/jaira-dispatcher/scripts/spawn.sh
 5c4fab2cec93308253803364e4f5b19e09c82f6f46f91fe866d6c5a62ff7233e  core/role/builtin/jaira-dispatcher/scripts/spawn.sh
@@ -2014,6 +2017,7 @@ b1574d8f98c61651669d068c26c673a6e8e91f0955df0e9dfe8baad3bf1ce71d  core/role/buil
 b19332b7f081eb6b6705ec10f6af8b46bdf656150778a48313adf061df0452d8  core/role/builtin/jaira-teamlead/SKILL.md
 b1c1691189f6fe0a2b85986ee3fbec4e6adf01d3160607916429f23eb4f72643  core/role/builtin/jaira-teamlead/SKILL.md
 b30ba7383854db35e776d1f443374ecd8dc07945770bc17742178a22371a1ea7  core/role/builtin/jaira-teamlead/SKILL.md
+b3e83c3ca22a58b4b0e731d14f65f22e025b02986188c48e1f5c7471f981d420  core/role/builtin/jaira-teamlead/SKILL.md
 b6d99d89f416e867c634a0ed8e6690b22d22c7d8c6de336c25a0d4c05bb6312f  core/role/builtin/jaira-teamlead/SKILL.md
 b744ba94fa59730282d8dfc1018d61569dc48d4bf585ba28c0094fba5a1b5998  core/role/builtin/jaira-teamlead/SKILL.md
 ba6aa52ed74f418719d9e2b79be92632169141ec8648ec6699b63fe9b26dc83b  core/role/builtin/jaira-teamlead/SKILL.md

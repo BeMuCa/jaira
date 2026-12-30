@@ -727,6 +727,8 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
     if (cmd === 'herdr' && args[0] === 'tab' && args[1] === 'list') return ok(JSON.stringify({ result: { tabs: w.tabs } }))
     if (cmd === 'herdr' && args[0] === 'pane' && args[1] === 'get' && !w.paneGone) {
       const state = w.paneStates.shift() ?? 'idle'
+      // '?': Herdr answers with nothing that can be read.
+      if (state === '?') return ok('')
       return ok(JSON.stringify({ result: { pane: { agent: state === '-' ? '-' : 'claude', agent_status: state } } }))
     }
     if (cmd === 'herdr' && args[1] === 'send-text' && w.sendExit !== undefined) return { value: { exitCode: w.sendExit, stdout: '', stderr: 'cut off or refused', isStdoutTruncated: false, isStderrTruncated: false } }
@@ -1576,7 +1578,7 @@ describe('waiting for you', () => {
   test('a worker halted on purpose, as the ticket says, is not told of', async ($, on) => {
     const w = world(on, { herdr: true })
     w.tickets.push(still('T8QS1Y', T0))
-    w.bodies.T8QS1Y = '- **2026-11-20 10:05 · Alex** — halt: the person looks first\n'
+    w.bodies.T8QS1Y = '- **2026-11-20 10:05 · Alex** — halt: the person looks first\n- **2026-11-20 10:06 · Alex** — report: stopped\n'
     w.tabs = [{ tab_id: 'w1:t9', label: 'T8QS1Y/worker', agent_status: 'idle' }]
     await startSession($)
     for (let i = 0; i < 10; i++) await w.clock.advance(60_000)
@@ -3302,6 +3304,7 @@ describe('give back', () => {
     ['cut off and not seen at work: nobody is started, its tab stays', 137, ['idle'], 0],
     ['refused: a new worker is started', 1, ['idle'], 1],
     ['cut off at a worker already at work: nothing shows it arrived', 137, ['working', 'working', 'working'], 0],
+    ['cut off after a pane that gave no state: nothing shows it arrived', 137, ['?', 'working', 'working'], 0],
   ] as [string, number, string[], number][]) {
     test(`a send that was ${name}`, async ($, on) => {
       const w = world(on, { herdr: true, store: big(1_000_000) })

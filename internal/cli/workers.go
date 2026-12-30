@@ -824,8 +824,9 @@ func workerRows(ctx context.Context, s *ticket.Store, recs []worker.Record, all 
 				row.Title, row.Lane, row.Question = t.Title, t.Status, t.Question
 				row.updated = t.UpdatedAt
 				finished = false
-				{
-					row.waiting, row.halted = noteSays(t, "waiting:"), noteSays(t, "halt:")
+				row.halted = isHalted(t)
+				if notes := ticket.Notes(t.Doc().Body()); len(notes) > 0 {
+					row.waiting = strings.HasPrefix(strings.TrimSpace(notes[len(notes)-1].Text), "waiting:")
 				}
 				lanes, known := boards[t.Board]
 				if !known {

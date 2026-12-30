@@ -1,7 +1,7 @@
 ---
 id: 01MB2W2H96PFGCRNGW4V9PA9QW
 title: "Sammel: Cockpit und Worker - kleine Fehler"
-status: testing
+status: in-progress
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -57,7 +57,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T07:01:47Z
-updated-at: 2026-12-30T15:27:19Z
+updated-at: 2026-12-30T15:33:38Z
 updated-by: Sascha
 worker-on: "73ae-5413-18d7-ffe3-8431 2026-12-30T13:07:42Z"
 claimed-by: NVV6MG-3690466
@@ -70,6 +70,12 @@ review-summary: "none"
 review-gaps: |-
   note: edge: plain Herdr cut off between paste and Enter leaves the text unentered; the cockpit then says unsure or old without pressing Enter
   note: edge: the Go watch and the cockpit each keep their own 5/20 minute constants
+test-verdict: "pass: wintrap and shipped-version ok; core/question ok; internal/cli Question tests ok, full package failed only on 2 tests fixed and rerun; core/role fails only TestLandMerges... (red on base too, fixed by 2424bb148 in batch/3); cockpit 977 in three parts of board.test.ts ok, other files ok; binary on scratch board: two parallel answers found both accepted, fixed; no_question/no_worker exit 5 with nothing written"
+hunt-verdict: "fail: halt mark tied to the newest note; 'unknown' look clears watch-said; unreadable pane counts as not working"
+round: 2
+back-from: testing
+back-by: lane
+back-count: 1
 ---
 
 # Sammel: Cockpit und Worker - kleine Fehler
@@ -97,7 +103,7 @@ review-gaps: |-
 - [x] [ZR70QP] Bis es endet, kostet es keine Tokens; server.sh watch und dieser Befehl teilen sich die Regeln
   proof: no tokens: a Go loop; server.sh there_state/look ask 'jaira worker stands' (same ticketStands)
 - [x] [A082SE] Ein Befehl zeigt die offenen Fragen des Projekts und schliesst eine mit der Antwort der Person; die Antwort steht wie sonst als 'answer:' am Ticket; Test
-  proof: questions.go; questions_test.go TestAQuestionIsClosedWithWhatThePersonSaid
+  proof: questions.go; questions_test.go TestAQuestionIsClosedWithWhatThePersonSaid, TestAQuestionIsAnsweredOnce
 - [x] [A082SE] Als Antwort gilt nur, was die Person gesagt hat: der Eintrag nennt, dass der Teamlead sie eingetragen hat; ein 'Ja' zu einer Freigabe entsteht dadurch nicht
   proof: questions.go note says 'entered by the teamlead'; register.tsx closeFromBoard sends nothing; board.test.ts 'one closed there with words…'
 - [x] [A082SE] Die Zeile 'open questions to the person' laesst geschlossene sofort weg; Test
@@ -132,3 +138,11 @@ review-gaps: |-
 - **2026-12-30 15:08 · Sascha** — waiting: cockpit tests in three parts in jaira queue (background) since 15:08; load was 12, board.test.ts ran over its 600 s
 - **2026-12-30 15:25 · Sascha** — worked: critique on sonnet-5-6 medium (by jaira move)
 - **2026-12-30 15:27 · Sascha** — worked: optimize on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 15:28 · Sascha** — waiting: bug hunt (sonnet agent) since 15:28
+- **2026-12-30 15:29 · Sascha** — bughunt: change: blocker: internal/cli/workers_watch.go:99 - class: a 'halt:' mark is read as 'the newest note', not tied to the worker that was stopped, also in core/mod/builtin/jaira-cockpit/hooks/register.tsx:1001 and :1067, core/role/builtin/jaira-dispatcher/scripts/server.sh:519, internal/cli/workers_remote.go:1089, internal/cli/workers_watch.go:241; example: note 'halt: swap the model', stop the worker, start a new one - until the new one writes a note of its own, its dialog (watch), a gone tab or claude and a standstill are told by nobody; other side of the same class: any later note ends the halt, so wakeForDied reports the stopped worker after all within 24 h. A halt older than the worker record's since should not count for that worker; read
+- **2026-12-30 15:30 · Sascha** — bughunt: change: internal/cli/workers_watch.go:96-105 and :190-197 - class: a look that could not be made (state 'unknown') counts as 'the state is over' and deletes .git/jaira/watch-said/<id>; example: 'gone' or 'dialog' was said, one later look times out (hc/herdr busy), the next watch says the same state again, though the help says each state is said once; read
+- **2026-12-30 15:30 · Sascha** — bughunt: change: core/mod/builtin/jaira-cockpit/hooks/register.tsx:3746-3754 - class: an unreadable pane before the send counts as 'not working'; example: 'pane get' before a send to a working worker fails (paneState returns 'other'), the send is cut off (137), isAtWork sees it working and the result is 'typed', so Give back reports the same worker has the text although nothing shows it arrived - handOver already knows tab.agent_status 'working' and does not pass it on; read
+- **2026-12-30 15:30 · Sascha** — hunt report: 3 findings, all change, 1 blocker, as notes on 9PA9QW; nothing run, all confirmed by reading | read whole: workers_watch.go, workers_remote.go, question.go, questions.go, herdr-hc.sh; only the changed regions and their callers: workers.go, register.tsx, threads.ts, asks.ts, server.sh, spawn.sh; only as a diff: board.ts, root.go, docs, README, teamlead SKILL.md, release note; not read: tests, shipped.sha256 | not checked: whether boardAnswers called inside enter() (register.tsx:4406), which can submit a prompt while one is being entered, delays or misreports on the real engine. While I read, question.go got an edit (second Record refused) that is now 7578767f5; I saw that diff only. One 'git diff' showed me the first 2 KB of the ticket file (goal and start of the context)
+- **2026-12-30 15:30 · Sascha** — bughunt: done at 1d1c057f7 - first hunt, 3 findings (3 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: README.md core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/threads.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/question/question.go core/release/notes/9PA9QW.md core/role/builtin/jaira-dispatcher/scripts/herdr-hc.sh core/role/builtin/jaira-dispatcher/scripts/server.sh core/role/builtin/jaira-dispatcher/scripts/spawn.sh core/role/builtin/jaira-teamlead/SKILL.md core/role/server_test.go core/role/spawnpane_test.go core/shipped/shipped.sha256 docs/COMMANDS.md internal/cli/questions.go internal/cli/questions_test.go internal/cli/root.go internal/cli/workers.go internal/cli/workers_remote.go internal/cli/workers_remote_test.go internal/cli/workers_watch.go internal/cli/workers_watch_test.go
+- **2026-12-30 15:31 · Sascha** — testing: fix round for the three hunt findings. halt now holds until a later 'resume:', 'answer:' or 'Given back from' note; spawn.sh writes 'resume:' when it starts a worker or dispatcher on a halted ticket.
+- **2026-12-30 15:33 · Sascha** — waiting: role and cockpit tests for the hunt fix in jaira queue (background) since 15:33

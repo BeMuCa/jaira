@@ -31,11 +31,20 @@ var (
 	watchHereEvery = 15 * time.Second
 )
 
-// noteSays says whether the ticket's newest note starts with word: 'waiting:'
-// before a worker waits, 'halt:' where it was stopped on purpose.
-func noteSays(t *ticket.Ticket, word string) bool {
-	notes := ticket.Notes(t.Doc().Body())
-	return len(notes) > 0 && strings.HasPrefix(strings.TrimSpace(notes[len(notes)-1].Text), word)
+// isHalted says whether the ticket's worker was stopped on purpose: a 'halt:'
+// note with no 'resume:', 'answer:' or give-back after it. Other notes, the
+// stopped worker's own among them, change nothing.
+func isHalted(t *ticket.Ticket) bool {
+	halted := false
+	for _, n := range ticket.Notes(t.Doc().Body()) {
+		switch text := strings.TrimSpace(n.Text); {
+		case strings.HasPrefix(text, "halt:"):
+			halted = true
+		case strings.HasPrefix(text, "resume:"), strings.HasPrefix(text, "answer:"), strings.HasPrefix(text, "Given back from"):
+			halted = false
+		}
+	}
+	return halted
 }
 
 // standing is what a watched ticket shows. kind "" is nothing to say; key tells
@@ -197,6 +206,10 @@ func watchHere(ctx context.Context, cmd *cobra.Command, s *ticket.Store, ids []s
 			}
 			path := filepath.Join(said, h)
 			if st.kind == "" {
+				// A look that could not be made says nothing about what was said.
+				if slices.ContainsFunc(rows, func(r workerRow) bool { return !r.replaced && r.State == "unknown" }) {
+					continue
+				}
 				// Over: the next of the same kind is news again.
 				if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 					return err
@@ -250,7 +263,7 @@ func newWorkerStandsCmd() *cobra.Command {
 				return err
 			}
 			if halted {
-				if noteSays(t, "halt:") {
+				if isHalted(t) {
 					fmt.Fprintln(cmd.OutOrStdout(), "halt")
 				}
 				return nil

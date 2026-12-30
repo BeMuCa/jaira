@@ -1070,6 +1070,14 @@ if [ "$parent" = ticket ]; then
   esac
 fi
 
+# A new agent for the whole ticket ends a 'halt:' on it: the stop was the old
+# one's, and this one's dialog or standstill has to be told.
+case "$lane" in
+  worker|dispatch)
+    [ "$(jaira -C "$wt" worker stands "$ticket" --halted 2>/dev/null)" != halt ] \
+      || jaira -C "$wt" note "$ticket" "resume: a new $lane was started" >/dev/null 2>&1 || true ;;
+esac
+
 # Without Herdr: a background session of Claude Code, which takes the request
 # on its command line and goes on by itself. No permission mode is passed, as
 # none is typed into a tab: the person's own settings decide. A folder nobody
