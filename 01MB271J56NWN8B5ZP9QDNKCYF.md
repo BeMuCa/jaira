@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:15Z
-updated-at: 2026-12-30T09:19:14Z
+updated-at: 2026-12-30T09:19:31Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -103,3 +103,4 @@ given-back: 0 before round 2
 - **2026-12-30 05:52 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-30 05:58 · Berk** — review: done at 9059d7cfa
 - **2026-12-30 05:58 · Berk** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-30 09:19 · Berk** — report: R asks in a window before it rejects | signoff, context unknown | open: seen by a person, notes in review-gaps
