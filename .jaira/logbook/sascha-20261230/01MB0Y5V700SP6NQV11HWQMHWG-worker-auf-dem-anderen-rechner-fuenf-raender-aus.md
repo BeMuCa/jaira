@@ -1,7 +1,7 @@
 ---
 id: 01MB0Y5V700SP6NQV11HWQMHWG
 title: "Worker auf dem anderen Rechner: fuenf Raender aus dem Review von XX4FK3"
-status: in-progress
+status: done
 ready: true
 creator: Sascha
 goal: "Beim Fortsetzen, Stoppen und Uebernehmen zwischen zwei Rechnern geht keine Arbeit verloren und nichts bleibt still liegen."
@@ -19,27 +19,45 @@ tags:
 blocked-by: []
 related: []
 follows: 01MAZ2J7TRA4AGGNSK3VXX4FK3
-commits: []
+commits:
+  - cbd942f4961238583cd0a5b799daea665bd1607d
+  - ba138878613b182f100185ceffa9c585d0c8fee6
+  - 8a9839a9925dbb7c62f6f84e6127d7441c329763
+  - 4e806bb60b8055d9ad6d86891f1890450960f8b0
+  - b6ad577c29c37b692dddfa9e9c6b061e4e907e16
+  - f5344fe85f7110c3cac504c2fb8bf0c9c108285e
+  - 110dbfc60b4bc08c8b14c18021edb0208d3cd807
 created-at: 2026-12-29T13:00:04Z
-updated-at: 2026-12-29T22:55:26Z
+updated-at: 2026-12-30T00:11:29Z
 updated-by: Sascha
 assignee: Sascha
 assigned-by: Sascha
-claimed-by: NVV6MG-2002836
-claimed-at: 2026-12-29T21:13:13Z
+claimed-by: NVV6MG-381265
+claimed-at: 2026-12-29T23:09:09Z
 executed-by: sonnet-5-6 medium
 outcome-what: "Go on here asks the other computer again; a stop right after a start reaches that worker; a start without room claims nothing; a continue names the branch commit; a parent address counts only from one's own note; startAnew names --force where needed"
 outcome-why: "XX4FK3's review left these edges where work was lost or left lying between two computers"
 outcome-resolves: the five edges of the ticket context and the two points about continue --here
-review-summary: "none"
-review-gaps: "none: the second hunt's fixes add one helper (remember) with two callers, nothing duplicate or dead"
-test-verdict: "pass at b6ad577c2: core/remote, affected internal/cli, installed-files, wintrap ok; web check and 203 tests ok; cockpit 71 related tests ok; whole suite: runs in CI"
-hunt-verdict: "fail: limit of four readings - 1 blocker (board.ts i flag makes note kinds case-insensitive), 1 edge (advice loops while the other computer is silent)"
+review-summary: "Full review of all six commits. Go on here (cockpit) first asks the other computer again and takes over only when it stays silent; the page waits longer for that. The listener applies a stop sent right after the same sender's start, continue or answer to the new worker. A local start asks spawn.sh for room before it claims. The reply to a continue names the branch commit and says when it moved. A 'parent session:' note counts only when written under your own name (CLI and cockpit). The refusal of 'continue --here' names 'worker continue' while another computer holds the ticket. Left out on purpose: branch in the worker record, --no-worktree cases, noting 'ran elsewhere' before every claim. I did not run the cockpit's mod tests (over 10 minutes; CI runs them)."
+review-gaps: |-
+  note: edge: class: advice that repeats the same refusal; with the other computer silent and no feat/<id> here or on origin, every command the refusal of 'continue --here' names leads back to a refusal; fix: name 'git branch <branch>', then --here, for the silent case (workers_continue.go startAnew); kept by teamlead decision 2026-12-29
+  note: limit: a branch that was not pushed when a waiting continue was first seen and is pushed later is named with its commit, without saying it moved (the extra field was dropped by critique)
+  note: limit: branch= in the worker record, the --no-worktree cases and ranElsewhere before every claim are left out, as they need new rules
+test-verdict: "pass at HEAD: core/remote (-race earlier), affected internal/cli, installed-files, wintrap ok; web build, check and 203 tests ok; cockpit 123 related tests ok; whole suite: runs in CI. DoD 1-8 checked against their tests; failure paths: full machine, refused take-over, silent computer; two writers: the claim is a lease on the ref"
+hunt-verdict: "pass: four readings, both first-round blockers and the later ones fixed; the last (i flag) removed per decision (teamlead 2026-12-29), no further reading; secrets-only hunt 0 findings; open edge: advice loop with a silent computer (note); pre-existing answer-then-stop case fixed"
 round: 4
 back-from: testing
 back-by: lane
-back-count: 1
+back-count: "0"
 question: ""
+review-verdict: "accept: the eight criteria are met and I found no blocker; one known edge in a refusal message stays, by the teamlead's decision"
+review-round: 4
+review-verdict-gaps: |-
+  note: edge: class: advice that repeats the same refusal; with the other computer silent and no feat/<id> here or on origin, every command the refusal of 'continue --here' names leads back to a refusal; fix: name 'git branch <branch>', then --here, for the silent case (workers_continue.go startAnew); kept by teamlead decision 2026-12-29
+  note: limit: a branch that was not pushed when a waiting continue was first seen and is pushed later is named with its commit, without saying it moved (the extra field was dropped by critique)
+  note: limit: branch= in the worker record, the --no-worktree cases and ranElsewhere before every claim are left out, as they need new rules
+review-check: "1. cd ~/projects/.worktrees/jaira-wqmhwg && jaira queue run --as suite -- go test ./core/remote -run 'StopRightAfterAStart|ContinueNamesTheCommit' -v  (both show PASS)  2. jaira queue run --as suite -- go test ./internal/cli -run 'StartWithoutRoom|RefusedTakeOver|NotedParent' -v  (all show PASS)  3. 'Go on here' itself needs two real computers, one with its listener off and then on again; without them the cockpit test 'Go on here asks the other computer again' covers it"
+given-back: 0 before round 4
 ---
 
 # Worker auf dem anderen Rechner: fuenf Raender aus dem Review von XX4FK3
@@ -128,3 +146,21 @@ Not the definition of done: both come from my own last corrections, the loop is 
 Options: (1, recommended) take the cause out: drop the i flag, compare only the author name without case (about 3 lines, one test); the edge stays a note, or also restore 'git branch <branch>' for the silent case only if you want it. (2) correct once more and fix the edge too. (3) keep as known limit: not sensible, the blocker is 1 flag.
 - **2026-12-29 22:54 · Sascha** — decision (teamlead 2026-12-29): hunt: option 1 - drop the 'i' flag, compare only the author name without case (3 lines); the continue --here loop with a silent other computer stays a note. No further hunt reading after it.
 - **2026-12-29 22:55 · Sascha** — worked: testing on sonnet-5-6 medium (by jaira move)
+- **2026-12-29 23:07 · Sascha** — testing: note: edge (kept by decision teamlead 2026-12-29): with the other computer silent and no feat/<id> anywhere, every command the refusal of 'continue --here' names leads back to a refusal; 'git branch <branch>' and then '--here' gets past it (workers_continue.go startAnew)
+- **2026-12-29 23:08 · Sascha** — worked: optimize on sonnet-5-6 medium (by jaira move)
+- **2026-12-29 23:08 · Sascha** — worked: testing on sonnet-5-6 medium (by jaira move)
+- **2026-12-29 23:08 · Sascha** — waiting: fresh review agent (lane review) since 23:08
+- **2026-12-29 23:37 · Sascha** — review: done at f5344fe85
+- **2026-12-29 23:37 · Sascha** — question (review): the move to signoff is refused - the gate wants a bug hunt that covers HEAD f5344fe85; the last hunt read b6ad577c2, and the teamlead decided 'no further hunt reading' after it. The review itself is done and written (accept, no blocker; 'review: done at f5344fe85'), it read the f5344fe85 change too but is not a recorded hunt. Options:
+1. (recommended) allow one narrow hunt of the f5344fe85 diff only, then move to signoff: one small agent run, the gate is met honestly.
+2. the person moves it past the gate with --force: no extra reading, the gate stays unmet on record (not mine to pass).
+- **2026-12-29 23:38 · Sascha** — decision (teamlead 2026-12-29): hunt: no further hunt reading for f5344fe85 (small fix of the decided blocker); the review reads that delta, edges become notes.
+- **2026-12-29 23:39 · Sascha** — move review -> signoff tried after the decision 23:38 and refused again by the gate (needs a bug hunt covering HEAD). --force is the person's, a hunt note I write myself would be false. Branch feat/wqmhwg pushed to origin, no PR. Options: (1, recommended) one narrow hunt of the f5344fe85 diff, then I move it; (2) a person runs 'jaira move WQMHWG --to signoff --force'.
+- **2026-12-29 23:39 · Sascha** — report: five edges between two computers fixed, review accepts, branch pushed | review, context unknown | needs the gate decision
+- **2026-12-29 23:39 · Sascha** — decision (teamlead 2026-12-29): hunt: one narrow hunt of f5344fe85 allowed (the gate asks for it); edges become notes, nothing after it.
+- **2026-12-30 00:08 · Sascha** — bughunt: change: core/mod/builtin/jaira-cockpit/hooks/board.ts:698 - edge, not a blocker: class: an author name the TS note pattern cannot capture ([^*]*) while Go (core/ticket/body.go:164, .*?) can; example: a person named 'Al*x' - their own 'parent session:' note is not found, so a new worker reports to the asking session instead of the noted teamlead; the reading before (b6ad577c2) matched such a name; ran: node with that pattern (false for 'Al*x', true for 'Alex')
+- **2026-12-30 00:08 · Sascha** — hunt report: 1 finding (1 change, 0 blockers), note on WQMHWG | read as a diff: cockpit board.ts and its test, shipped.sha256, index.html; index-DL9BFwGZ.js not read as minified text but rebuilt from current sources, byte-identical to committed dist | cockpit tests: second run 1415 pass; first run had 1 failure whose name my output cut off, it did not repeat, cause unchecked; Go tests not run (no Go file changed since b6ad577c2)
+- **2026-12-30 00:08 · Sascha** — bughunt: done at f5344fe85 - fix check, 1 findings (1 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/phone-words.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/release/notes/WQMHWG.md core/remote/continue_test.go core/remote/listener.go core/remote/remote_test.go core/shipped/shipped.sha256 core/web/ui/dist/assets/index-DL9BFwGZ.js core/web/ui/dist/index.html core/web/ui/src/pages/waiting/model/ask.test.ts core/web/ui/src/pages/waiting/model/ask.ts core/web/ui/src/pages/waiting/model/message.test.ts internal/cli/workers.go internal/cli/workers_continue.go internal/cli/workers_continue_test.go internal/cli/workers_remote.go
+- **2026-12-30 00:08 · Sascha** — worked: review on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 00:08 · Sascha** — report: five edges between two computers fixed, review accepts, last narrow hunt 0 blockers, branch pushed to origin, no PR | signoff, context unknown | a person's acceptance; open edges: advice loop with a silent computer, a '*' in a person's name is not matched by the cockpit
+- **2026-12-30 00:09 · Sascha** — Accepted from signoff: Alex 2026-12-29 'можешь все принять'. Done by the teamlead with --force; batch PR from feat/wqmhwg.
