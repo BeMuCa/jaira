@@ -21,7 +21,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:01Z
-updated-at: 2026-12-30T11:15:55Z
+updated-at: 2026-12-30T11:15:58Z
 updated-by: Berk
 claimed-by: 7ZB172-worker
 claimed-at: 2026-12-30T11:03:08Z
@@ -45,6 +45,7 @@ claimed-at: 2026-12-30T11:03:08Z
   proof: core/release/notes/7ZB172.md
 - [x] Je Aufgabe steht dort auch, was sie ausserhalb des Abstands ausloest, z. B. Refs holen: beim Start des Boards und bei Befehlen wie pull, msg, handover und reject; Test
   proof: Recurring.Also; TestThePageNamesTheCommandsThatFetch reads the commands that fetch off the code
+- [ ] seen by a person: die Seite 'What jaira repeats by itself' hinter S, ihre Lesbarkeit und das Aendern eines Abstands
 
 ## Options
 
