@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:20Z
-updated-at: 2026-12-30T10:15:55Z
+updated-at: 2026-12-30T10:17:20Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -53,6 +53,7 @@ review-check: |-
   4. Mit Esc zurück, in der Spalte HITL "Check the release on the phone" öffnen und a drücken: Das Fenster heißt "Report as done". Ohne Text Enter drücken: Das Ticket steht in "in-progress", unter "progress" steht "done".
   5. Mit Esc zurück, "Switch the old export off" öffnen und einmal a drücken: Es kommt kein Fenster; das Ticket steht sofort in "in-progress", unter "progress" steht "read and confirmed".
   6. Mit Esc zurück und i drücken: In den Notifications steht keines der drei Tickets mehr als Frage, Aufgabe oder Information. Zum Beenden Esc, dann q; die nächste Rückfrage des Skripts mit Strg+C abbrechen.
+stop-after-fix: "true"
 ---
 
 # Die Human-Lane unterscheidet Frage, Aufgabe und Information
