@@ -1,7 +1,7 @@
 ---
 id: 01MB0NCRHZQBMYH5JAW2F99985
 title: "Cockpit: die Knoepfe sagen in der Sprache der Person, was beim Druck passiert"
-status: optimize
+status: testing
 ready: true
 creator: Sascha
 goal: "Wer das Cockpit zum ersten Mal sieht, versteht jeden wichtigen Knopf und die Abnahme, ohne jemanden zu fragen."
@@ -21,8 +21,9 @@ follows: 01MB0N2EDDK5354YX23Z1CKBK7
 commits:
   - 78e420878d156d9e01e0a14450776ccbf76fd2b6
   - d41bfc82528453a682edeebc8533b67557ec4ae4
+  - 387aeb1a3b1f834bdefd00a225319464e62af972
 created-at: 2026-12-29T10:26:33Z
-updated-at: 2026-12-30T04:49:42Z
+updated-at: 2026-12-30T06:15:50Z
 updated-by: Sascha
 assignee: Sascha
 assigned-by: Sascha
@@ -37,6 +38,7 @@ round: 2
 back-from: critique
 back-by: lane
 back-count: 1
+review-gaps: "27 English entries of words.ts now point at texts.ts t.* (same strings); left: refusalText/fieldWords mirror executeRefusal/fieldTexts, which the web page keeps in English - folding them would rebuild dist for no behaviour; no other dead code found"
 ---
 
 # Cockpit: die Knoepfe sagen in der Sprache der Person, was beim Druck passiert
@@ -109,3 +111,13 @@ core/mod/builtin/jaira-cockpit/hooks/words.ts:19 langOf repeats return-words.ts:
 - **2026-12-30 04:39 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
 - **2026-12-30 04:39 · Sascha** — worked: critique on sonnet-5-6 medium (by jaira move)
 - **2026-12-30 04:49 · Sascha** — waiting: queued test run after the optimize edit (words.ts EN -> t.*) since 04:49
+- **2026-12-30 05:36 · Sascha** — worked: optimize on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 05:36 · Sascha** — waiting: bug hunter (background agent, sonnet) and rerun of board chunks 2-4 since 05:36
+- **2026-12-30 06:13 · Sascha** — bughunt: change: blocker: core/mod/builtin/jaira-cockpit/hooks/register.tsx:5136 (value from :5014) - class: a second control reuses the button's new label although its press takes another path; example: Acceptance pane, field empty or blank: the field's submit reads 'Accept → done', Enter or submit there accepts nothing (register.tsx:5148 answers 'no note is marked fix now and nothing is typed ... press Accept'); same with a 'seen by a person' item unticked (step needSeen); DE and RU too. Against the change's own rule that only a press that accepts says so. Blocker because of that rule; no data is touched. ran: on a copy of the mod, test 'nothing marked fix now and nothing typed: Enter in the field accepts nothing' with expect(submitLabel).toBe('PROBE') - received 'Accept → done'
+- **2026-12-30 06:13 · Sascha** — bughunt: change: core/mod/builtin/jaira-cockpit/hooks/texts.ts:248 - class: a message or doc names a button by its label from before the rename; example: the decision pane with no room says 'press Acceptance again' (register.tsx:2389) and no button reads Acceptance; also texts.ts:321 and :328 'under Read explanation' (the button now reads 'Read the explanation' / 'Erklärung lesen' / 'Читать объяснение'), README.md:56 and README.md:1129 'Read explanation'. read
+- **2026-12-30 06:13 · Sascha** — bughunt: change: core/mod/builtin/jaira-cockpit/hooks/words.ts:407 - class: the label names a move the press will not make; example: a board whose .jaira/pr-when says signoff, ticket in signoff without a settled pull request: the button reads 'Accept → done', the press only starts the pr lane and the ticket stays in signoff (register.tsx:1604 heldInSignoff, a message says so afterwards). read
+- **2026-12-30 06:13 · Sascha** — hunt report: 3 findings, 3 change (1 blocker), notes on F99985 | read whole: words.ts, return-words.ts, texts.ts, overview-pane.tsx, words.test.ts, the release note; read as diff plus the functions it touches: register.tsx (5456 lines), board.test.ts, shipped.sha256 (hashes of the changed mod files match), web bundle (token diff: minifier renames and langOf), index.html | not checked: full mod suite ran once, 471 pass 1 fail of 472 in 600.07s, the failing test's name was cut off by my own tail and I did not re-run it (queue was full) - testing must find out which; web bundle not rebuilt; layout with flexWrap not seen on a real terminal. Commit subjects of the three commits were in the session's starting context
+- **2026-12-30 06:13 · Sascha** — bughunt: done at 387aeb1a3 - first hunt, 3 findings (3 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/mod/builtin/jaira-cockpit/hooks/overview-pane.tsx core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/return-words.ts core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/hooks/words.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/tests/words.test.ts core/release/notes/F99985.md core/shipped/shipped.sha256 core/web/ui/dist/assets/index-DP6l49_I.js core/web/ui/dist/index.html
+- **2026-12-30 06:15 · Sascha** — testing: note: edge: messages and README still name old buttons ('press Acceptance again' register.tsx:2389, 'Read explanation' texts.ts:321/328, README.md:56/1129); fix: use the new labels
+testing: note: edge: with .jaira/pr-when=signoff and no settled PR the button reads 'Accept → done' though the press only starts the pr lane (heldInSignoff says so after); fix: label knows about the hold
+waiting: tests after the hunt fix (field submit label) since 06:15

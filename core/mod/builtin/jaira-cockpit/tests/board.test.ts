@@ -4056,6 +4056,8 @@ describe('give back with the review notes', () => {
     const w = withGaps(on, 'note: the size')
     await startSession($)
     const pane = await openPane($)
+    // The field never accepts, and its button does not say it would (F99985).
+    expect((await pane.find({ key: 'typed-MG677R' }))?.props.submitLabel).toBe('Give back → in-progress')
     await pane.input({ key: 'typed-MG677R', text: ' ' })
     expect(ran(w, 'jaira', 'move')).toEqual([])
     expect(w.closed).toEqual([])

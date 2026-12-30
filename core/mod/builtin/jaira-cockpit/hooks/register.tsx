@@ -5013,6 +5013,10 @@ export const register: Register = (on, options) => {
     const busy = (await read($, busyAtom))[w.id] !== undefined
     const executeLabel = busy ? m.running : executeLabelOf(m, exec.step, w.acceptTo ?? '', w.backTo)
     const late = { text: m.stillRunning(w.id, BUSY_MS / 1000), lane: w.lane }
+    // Enter in the field never accepts, so its button is not named so: where
+    // only Accept is left, it says what Enter does with words typed (F99985).
+    const fieldAccepts = (exec.step === 'accept' || exec.step === 'needSeen') && !exec.asksWhy
+    const submitLabel = !busy && fieldAccepts ? executeLabelOf(m, 'giveBack', w.acceptTo ?? '', w.backTo) : executeLabel
     const go = () => void once($, w.id, async () => execute($, w, await read($, typedAtom), share, Input !== undefined), late)
     // A choice's button: the chosen one bold in its colour, the others dim.
     const CHOICES: [GapItem['choice'], string, 'success' | 'error' | 'suggestion'][] = [['accept', m.choiceOk, 'success'], ['now', m.choiceFix, 'error'], ['later', m.choiceTicket, 'suggestion']]
@@ -5133,7 +5137,7 @@ export const register: Register = (on, options) => {
             <Input
               key={`typed-${w.id}`}
               {...fieldWords(m, asking, exec.asksWhy, items.length > 0)}
-              submitLabel={executeLabel}
+              submitLabel={submitLabel}
               {...((items.length === 0 || asking) && seen.length === 0 ? { autoFocus: true as const } : {})}
               onInput={(text: string) => void update($, typedAtom, () => text)}
               onSubmit={(text: string) => {
