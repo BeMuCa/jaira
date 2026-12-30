@@ -450,6 +450,20 @@ func (p *Person) OtherKeys(me Me) []string {
 	return slices.DeleteFunc(slices.Clone(p.Keys), func(w string) bool { return w == me.Key || !strings.HasPrefix(w, KeyPrefix) })
 }
 
+// Is says whether p is the line that was once, as q read it from an older list: an id or a
+// key of q is on it, or neither had any and the name is the same. A name alone may have gone
+// to somebody else since.
+func (p *Person) Is(q *Person) bool {
+	marks := func(p *Person) []string {
+		return append(slices.DeleteFunc(slices.Clone(p.Tokens), func(t string) bool { return !strings.HasPrefix(t, idKey) }), p.OtherKeys(Me{})...)
+	}
+	mine, theirs := marks(p), marks(q)
+	if len(theirs) == 0 {
+		return len(mine) == 0 && same(p.Name, q.Name)
+	}
+	return slices.ContainsFunc(theirs, func(m string) bool { return slices.Contains(mine, m) })
+}
+
 // Of are the lines me stands on: the one with their id, and one git's names find that
 // has their key. The same key elsewhere is somebody's who shares the home directory.
 func (l *List) Of(me Me) []*Person {

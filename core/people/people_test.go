@@ -396,6 +396,24 @@ func TestAComputerTakesOnlyItsOwnKey(t *testing.T) {
 	}
 }
 
+func TestALineIsKnownByItsComputers(t *testing.T) {
+	for _, c := range []struct {
+		was, now string
+		is       bool
+	}{
+		{"Bob: id=b, jaira-key-B", "Robert: Bob, id=b", true},
+		{"Bob: jaira-key-B", "Bob: id=b, jaira-key-B", true},
+		{"Bob: id=b, jaira-key-B", "Bob: id=x, jaira-key-X", false},
+		{"Bob: id=b", "Bob: mail@example.test", false},
+		{"Bob: rob", "bob: rob, r2", true},
+		{"Bob: rob", "Bob: rob, id=x", false},
+	} {
+		if got := Parse([]byte(c.now)).People[0].Is(&Parse([]byte(c.was)).People[0]); got != c.is {
+			t.Errorf("%q since %q: %v", c.now, c.was, got)
+		}
+	}
+}
+
 // Joining takes along the names a person had here, or their old tickets would
 // be nobody's. An entry another computer stands on too stays, and so does one
 // that only git's name found: "vscode" is everybody's in a container.

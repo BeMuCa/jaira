@@ -7,6 +7,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/BeMuCa/jaira/core/gitref"
+	coreidentity "github.com/BeMuCa/jaira/core/identity"
+	"github.com/BeMuCa/jaira/core/people"
 	"github.com/BeMuCa/jaira/core/web"
 )
 
@@ -550,7 +553,7 @@ func TestAKeyMovesOnlyWhenThePersonSaysWhoTheyAre(t *testing.T) {
 		if err := answerFromPage(bob, web.NameAnswer{Do: "set", Name: "Bob"}); err != nil || openQuestion(bob).Ask != askIfYou {
 			t.Errorf("a name typed on the page settles it: %v", err)
 		}
-		if err := answerFromPage(bob, web.NameAnswer{Do: "join"}); !errors.Is(err, web.ErrInvalid) || !strings.Contains(err.Error(), "jaira whoami --set='Ada L', then jaira whoami --join") {
+		if err := answerFromPage(bob, web.NameAnswer{Do: "join"}); !errors.Is(err, web.ErrInvalid) || !strings.Contains(err.Error(), "jaira whoami") {
 			t.Errorf("the page's yes: %v", err)
 		}
 		src, _ := pageOn(t, bob)
@@ -595,6 +598,51 @@ func TestJoinMeansTheChosenName(t *testing.T) {
 	if ownPrint(t, bob, "Bob") != his || strings.Count(lineOf(t, bob, "Ada L"), "id=") != 1 {
 		t.Errorf("he joined another line:\n%s", peopleOn(t, bob))
 	}
+}
+
+// A yes is about the line that was shown. Where the name has gone to somebody else since,
+// nothing is joined: at the keyboard, by the command an agent runs, and on the page.
+func TestAYesIsAboutTheLineThatWasShown(t *testing.T) {
+	ada, bob, grace := oldSharedLine(t)
+	typed(t, on(t, ada), "", "whoami", "--set", "Ada L")
+	typed(t, on(t, bob), "", "fetch")
+	chooseName(t, bob, "Bob")
+	shown := askedHere(bob)
+	if out := typed(t, bob, "", "whoami"); !strings.Contains(out, "--set='Ada L'") {
+		t.Errorf("whoami names no command:\n%s", out)
+	}
+	typed(t, on(t, ada), "", "whoami", "--set", "Ada Lovelace")
+	typed(t, ada, "", "people", "unalias", "Ada Lovelace", "Ada L")
+	typed(t, on(t, grace), "", "whoami", "--set", "Ada L")
+	unchanged := func(what string, err error) {
+		t.Helper()
+		if !errors.Is(err, errLineChanged) && (err == nil || !strings.Contains(err.Error(), errLineChanged.Error())) {
+			t.Errorf("%s: %v", what, err)
+		}
+		if strings.Contains(peopleOn(t, bob), coreidentity.UserID()) {
+			t.Errorf("%s joined a line:\n%s", what, peopleOn(t, bob))
+		}
+	}
+	_, err := joinLine(on(t, bob), shown.Here, shown.line)
+	unchanged("the keyboard", err)
+
+	typed(t, on(t, grace), "", "people", "alias", "Bob", "bob@example.test")
+	typed(t, on(t, bob), "", "fetch")
+	// The page asks about a line, and the yes comes when it asks about another one.
+	if err := answerFromPage(bob, web.NameAnswer{Do: "join"}); !errors.Is(err, web.ErrInvalid) {
+		t.Errorf("the page's yes: %v", err)
+	}
+	if strings.Contains(peopleOn(t, bob), coreidentity.UserID()) {
+		t.Errorf("the page joined a line:\n%s", peopleOn(t, bob))
+	}
+	// The line Bob goes to somebody else before 'whoami --join' arrives.
+	if _, _, err := people.Update(&gitref.Repo{Dir: grace, Remote: "origin"}, func(l *people.List) (bool, error) {
+		return l.AddKey("Bob", people.KeyPrefix+"v1.stranger")
+	}); err != nil {
+		t.Fatal(err)
+	}
+	_, err = runAndSend(t, on(t, bob), "whoami", "--join")
+	unchanged("whoami --join", err)
 }
 
 // The same where the list has nobody of that name, and where this clone does not know yet

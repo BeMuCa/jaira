@@ -42,6 +42,8 @@ type nameQuestion struct {
 	Here string `json:"here"`
 	// Suggested is offered for a first name.
 	Suggested string `json:"suggested"`
+	// line is the one Here names, as it was when the question was made.
+	line *people.Person
 }
 
 // nameBoard is the board at dir and the repository its people list travels in,
@@ -87,10 +89,10 @@ func askedHere(dir string) nameQuestion {
 	case named != nil && named != mine:
 		// With an entry of their own already they said that it is not them.
 		if list.ByID(me.ID) == nil {
-			q.Ask, q.Here = askIfYou, named.Name
+			q.Ask, q.Here, q.line = askIfYou, named.Name, named
 		}
 	case unsaid != nil:
-		q.Ask, q.Here = askIfLine, unsaid.Name
+		q.Ask, q.Here, q.line = askIfLine, unsaid.Name, unsaid
 	case mine != nil && mine.Name != q.Name:
 		if s, _ := nameBoard(dir); s != nil && !keepsName(s, q.Name) {
 			q.Ask, q.Here = askForRename, mine.Name
@@ -136,6 +138,9 @@ func keepName(dir string) error {
 // errNoList means there is no people list here to be on.
 var errNoList = errors.New("there is no board with a remote here")
 
+// errLineChanged means that the line a yes was about is another one by now.
+var errLineChanged = errors.New("is not the line you were asked about any more, so nothing was changed. Look again with 'jaira whoami'")
+
 // otherKeys are message keys of other computers that writeName met, by fingerprint.
 type otherKeys struct {
 	// Beside are on the person's line, whose messages they can read.
@@ -161,8 +166,9 @@ func (k otherKeys) lines() []string {
 }
 
 // writeName writes the person at this computer onto the people list of the
-// board at dir, under name and with their user id.
-func writeName(dir, name string, how people.How) (otherKeys, error) {
+// board at dir, under name and with their user id. shown, where not nil, is the line they
+// said is them: another one that has the name by now is left alone.
+func writeName(dir, name string, how people.How, shown *people.Person) (otherKeys, error) {
 	others := otherKeys{Beside: []string{}, Left: map[string][]string{}}
 	s, r := nameBoard(dir)
 	if s == nil {
@@ -178,6 +184,11 @@ func writeName(dir, name string, how people.How) (otherKeys, error) {
 	}
 	l, _, err := people.Update(r, func(l *people.List) (bool, error) {
 		clear(others.Left) // a lost race runs this again
+		if shown != nil {
+			if p := l.Find(name); p == nil || !p.Is(shown) {
+				return false, fmt.Errorf("%q %w", name, errLineChanged)
+			}
+		}
 		was := map[string][]string{}
 		for _, p := range l.Of(me) {
 			was[p.Name] = inbox.Fingerprints(p.OtherKeys(me))
@@ -228,20 +239,24 @@ func takeSharedMail(s *ticket.Store, r *gitref.Repo, me people.Me) error {
 
 // nameHere gives the person a name of their own on this board only.
 func nameHere(dir, name string) (otherKeys, error) {
-	others, err := writeName(dir, strings.TrimSpace(name), people.Rename)
+	others, err := writeName(dir, strings.TrimSpace(name), people.Rename, nil)
 	if err != nil {
 		return others, err
 	}
 	return others, keepName(dir)
 }
 
-// joinName puts the person on the entry that has the name of this computer.
-// The entry keeps the name it shows: joining was a yes to who they are.
-func joinName(dir string) (otherKeys, error) { return joinLine(dir, coreidentity.MachineName()) }
+// joinName puts the person on the entry that has the name of this computer, as this clone
+// knew it when they were asked.
+func joinName(dir string) (otherKeys, error) {
+	name := coreidentity.MachineName()
+	return joinLine(dir, name, coreidentity.People(dir).Find(name))
+}
 
-// joinLine puts the person on the entry called name, which they were shown or chose.
-func joinLine(dir, name string) (otherKeys, error) {
-	others, err := writeName(dir, name, people.Join)
+// joinLine puts the person on the entry called name, which they were shown.
+// The entry keeps the name it shows: joining was a yes to who they are.
+func joinLine(dir, name string, shown *people.Person) (otherKeys, error) {
+	others, err := writeName(dir, name, people.Join, shown)
 	if err != nil {
 		return others, err
 	}
@@ -263,7 +278,7 @@ func linkName(dir string) error {
 	if p := list.Find(name); p != nil && p != list.Entry(me) {
 		return nil
 	}
-	_, err := writeName(dir, name, people.Link)
+	_, err := writeName(dir, name, people.Link, nil)
 	return err
 }
 
@@ -406,7 +421,7 @@ func settleName(a asker, dir string) {
 		case askIfYou, askIfLine:
 			switch a.yesNo("%q is already on this board's people list%s. Is that you?", q.Here, alsoCalled(dir, q.Here)) {
 			case "y":
-				others, err = joinLine(dir, q.Here)
+				others, err = joinLine(dir, q.Here, q.line)
 			case "n":
 				name, _ := a.line("Your name on this board (elsewhere you stay %s): ", q.Name)
 				if name == "" {
@@ -419,7 +434,7 @@ func settleName(a asker, dir string) {
 		case askForRename:
 			switch a.yesNo("On this board you are %q. Rename to %s? %q stays yours as an alias.", q.Here, q.Name, q.Here) {
 			case "y":
-				others, err = writeName(dir, q.Name, people.Rename)
+				others, err = writeName(dir, q.Name, people.Rename, nil)
 			case "n":
 				err = keepName(dir)
 			default:
@@ -521,7 +536,7 @@ func (f nameFlags) run(cmd *cobra.Command) error {
 	case f.join:
 		others, err = joinName(g.dir)
 	default:
-		others, err = writeName(g.dir, name, people.Rename)
+		others, err = writeName(g.dir, name, people.Rename, nil)
 	}
 	peopleCache = nil
 	if errors.Is(err, people.ErrTaken) && !cmd.Flags().Changed("here") {
@@ -530,7 +545,7 @@ func (f nameFlags) run(cmd *cobra.Command) error {
 	}
 	// Without the list a name still holds on this computer.
 	pending := err
-	if !cmd.Flags().Changed("set") || errors.Is(err, people.ErrBadName) {
+	if !cmd.Flags().Changed("set") || errors.Is(err, people.ErrBadName) || errors.Is(err, errLineChanged) {
 		if err := nameFailure(err); err != nil {
 			return err
 		}
@@ -567,6 +582,8 @@ func nameFailure(err error) error {
 		return fail(ExitUsage, "bad_name", "%v", err)
 	case errors.Is(err, people.ErrTaken):
 		return fail(ExitValidation, "name_taken", "%v — 'jaira people' lists who has which name", err)
+	case errors.Is(err, errLineChanged):
+		return fail(ExitValidation, "line_changed", "%v", err)
 	case errors.Is(err, errNoList):
 		return fail(ExitValidation, "no_refs", "%v", err)
 	}
@@ -584,21 +601,23 @@ func answerFromPage(dir string, a web.NameAnswer) error {
 			_ = linkName(dir)
 		}
 	case "join":
-		if q := askedHere(dir); q.Ask == askIfLine {
-			return fmt.Errorf("%w: a yes to %q is only possible in a terminal, in the directory of this board: jaira whoami --set=%s, then jaira whoami --join. You are called that on every board of this computer then", web.ErrInvalid, q.Here, shellWord(q.Here))
+		// The page's yes names no line. While the key is on somebody's, the question is
+		// about that one or about the chosen name, and may change before the click.
+		if list, me := coreidentity.Lookup(dir); list.Unsaid(me) != nil {
+			return fmt.Errorf("%w: a yes is only possible in a terminal here, as the message key of this computer is on the line %q: run 'jaira whoami' in the directory of this board, it names the commands", web.ErrInvalid, list.Unsaid(me).Name)
 		}
 		others, err = joinName(dir)
 	case "here":
 		others, err = nameHere(dir, a.Name)
 	case "rename":
-		others, err = writeName(dir, coreidentity.MachineName(), people.Rename)
+		others, err = writeName(dir, coreidentity.MachineName(), people.Rename, nil)
 	case "keep":
 		err = keepName(dir)
 	default:
 		return fmt.Errorf("%w: unknown answer %q", web.ErrInvalid, a.Do)
 	}
 	switch {
-	case errors.Is(err, people.ErrTaken):
+	case errors.Is(err, people.ErrTaken), errors.Is(err, errLineChanged):
 		return fmt.Errorf("%w: %v", web.ErrConflict, err)
 	case errors.Is(err, people.ErrBadName):
 		return fmt.Errorf("%w: %v", web.ErrInvalid, err)
