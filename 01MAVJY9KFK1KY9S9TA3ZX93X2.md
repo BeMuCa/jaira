@@ -20,7 +20,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:30Z
-updated-at: 2026-12-30T01:51:55Z
+updated-at: 2026-12-30T01:57:10Z
 updated-by: Berk
 claimed-by: ZX93X2-worker
 claimed-at: 2026-12-27T23:48:38Z
@@ -120,3 +120,4 @@ back-count: 2
 - **2026-12-30 01:51 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-30 01:51 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-30 01:51 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-30 01:57 · Berk** — bughunt: change: core/inbox/trust.go:440 - class: code that has a freshly fetched people list and still asks who the user is by the old names (b.Me / b.me()) while the mailbox now goes by the new ones (meOn); also core/inbox/trust.go:373 (isMe) and core/inbox/box.go:282 (slugs), read only; example: no jaira name set here, the fetched list has the person under another name by their email only, with a key of their other computer. The first 'jaira msg' now succeeds and says nothing, though the other computer cannot read it; the second one gives the warning 'the people list has you as ...' (roster.unheld and apart stay empty because b.me() is not on the list). The notice in 'jaira inbox' is one fetch late too, as it was before the correction. Before the correction the first msg was refused with 'you have no mailbox', so sending without the warning is new. Not marked a blocker: the message reaches its recipient, only the warning is missing, once. ran: scratch test with two computers and a recipient, on this code and with name.go of 25501991c
