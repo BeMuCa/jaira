@@ -4,7 +4,7 @@ The page `/waiting` of `jaira web` shows what waits for you, one project at a
 time; the switcher at the top names every project jaira knows and how much waits
 in each, and the bar at the bottom leads to Waiting, Messages, Overview and Board (on a
 computer both stand in one bar on the left). A registered device, a phone or a
-computer, can also decide there: ok, fix or ticket on each review note, a
+computer, can also decide there: leave it, fix now or new ticket on each review note, a
 text, and the cockpit on your computer carries it out as if you had pressed it
 there. It can also translate a ticket, explain a note, answer the open questions
 of your chats, start Explain or Discuss on a ticket, show the cockpit's
@@ -110,11 +110,11 @@ Two boards in one git repository show the same tickets, epics and counts, as
   says so, and the answer is kept in `~/.jaira/questions` on the computer.
 - A question that was answered at the computer meanwhile, or that reads
   differently by now, takes no answer, and the page says which.
-  If it changes while you are answering, **Send answer** waits until you press **I
+  If it changes while you are answering, **Send the answer** waits until you press **I
   have looked**. What you typed outlives a Lock.
   If the question goes away or is asked in other words, your answer stays on the
   page, to copy, until you press **Discard it**.
-- **Close without an answer** under a question settles it: it leaves this page,
+- **Drop this question** under a question settles it: it leaves this page,
   Messages, `jaira board`, `jaira inbox` and the cockpit, and no session gets an
   answer. **Close several questions…** lists every open one, also those no cockpit
   shows any more; those older than a day are ticked, and nothing is closed before you
@@ -123,10 +123,10 @@ Two boards in one git repository show the same tickets, epics and counts, as
   answer any more. For a question an older cockpit filed this is not known, and the
   page says that. A question about a ticket goes by itself once the ticket has left
   the lane it waited in; without a remote only an open cockpit sees that.
-- **Explain all** on a ticket, and **Discuss** on one with an open question, start
+- **Explain the notes** on a ticket, and **Talk it over** on one with an open question, start
   the chat the same button starts at the computer. The chat itself runs there,
   not on the device.
-- An answer, Explain all or Discuss that no cockpit takes is given up after 75
+- An answer, Explain the notes or Talk it over that no cockpit takes is given up after 75
   seconds. Until then a cockpit you open may still carry it out.
 - `jaira web device ls` lists the devices, `jaira web device rm <name>` removes every
   one of that name, for all projects; an older jaira may have registered one phone
@@ -158,7 +158,7 @@ on a locked page too. Once unlocked it has two tabs. No cockpit has to be open.
 - **Notifications**: the same entries in the same order as `i` in `jaira board`,
   the open questions of your chats first. Tap one to open its ticket or its
   conversation, or to unfold it. The check mark takes it off the list here and in
-  `jaira board`. A question of a chat has **Close without an answer** instead, as
+  `jaira board`. A question of a chat has **Drop this question** instead, as
   under **Waiting**; answer it there, or in `jaira board`.
 - **Chat**: the people of the project with their unread messages. Tap one to read
   and write; the messages are then read, in `jaira board` too. **Send** goes the way of
@@ -181,8 +181,8 @@ on the board and no worker changes. The one thing you switch there stands above 
   away` does. While you are away anywhere it asks above that whether you are back,
   in your browser's language (English, German, Russian): Yes ends it in every
   project it names, No leaves the teamlead in charge though you write, and takes
-  an unlocked device. It needs no Claude Code session, only `jaira web`. **Teamlead accepts
-  for me** beside each project is `jaira mandate`: an unlocked device turns it on,
+  an unlocked device. It needs no Claude Code session, only `jaira web`. **Away: accept for me**
+  beside each project is `jaira mandate`: an unlocked device turns it on,
   on the computer itself too, and only an "away" from an unlocked device makes it
   count.
 - **Summary** says where the project stands when you come back after hours, in four

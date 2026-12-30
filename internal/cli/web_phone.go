@@ -44,7 +44,7 @@ func newWebPhoneCmd() *cobra.Command {
 		Use:     "device",
 		Aliases: []string{"phone"},
 		Short:   "Let a phone or a computer decide on the page: register one, list them, remove one",
-		Long: `The devices that may press Execute on the page 'jaira web --allow-host <name>'
+		Long: `The devices that may decide on the page 'jaira web --allow-host <name>'
 serves at /waiting: phones and computers, as many as you like. 'add' prints a
 one-time code; type it there on the device, which then makes a passkey (Face ID,
 Touch ID, Windows Hello, Android, or a security key with a PIN). A device

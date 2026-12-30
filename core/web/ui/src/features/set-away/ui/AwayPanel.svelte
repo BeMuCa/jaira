@@ -116,7 +116,7 @@
             {@render choice(p.name, p.state, p.key)}
             <div class="mt-1.5 flex flex-wrap items-center gap-2 text-sm">
               <!-- On takes this device's signature; off is anybody's. -->
-              <Button size="sm" class="touch:min-h-11" variant={p.mandate ? 'default' : 'outline'} disabled={isBusy || (!p.mandate && !isUnlocked)} onclick={() => send({ key: p.key, mandate: !p.mandate })}>{p.mandate ? words().mandateOff : words().mandateOn}</Button>
+              <Button size="sm" class="touch:min-h-11" variant="outline" disabled={isBusy || (!p.mandate && !isUnlocked)} onclick={() => send({ key: p.key, mandate: !p.mandate })}>{p.mandate ? words().mandateOff : words().mandateOn}</Button>
               <span class="text-muted-foreground">{mandateOf(p)}{#if !p.mandate && !isUnlocked}{' '}Unlock this device to turn it on.{/if}</span>
             </div>
           </li>

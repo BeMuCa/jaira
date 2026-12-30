@@ -5,7 +5,7 @@
   import MessageCard from './MessageCard.svelte';
   import { words } from '@/shared/lang';
   import { askedMessage, asWritten, labelsOf, stepText, type Asked, type Reader } from '../model/ask';
-  import { CLASS_ORDER, NOTE_MARK, dodText, lightText, waited, type Card } from '../model/waiting';
+  import { CLASS_ORDER, NOTE_MARK, dodText, lightText, type Card } from '../model/waiting';
 
   // decide draws the notes itself, each with its choices, where the person may
   // decide here; ontranslate is there then too. tr reads the head's texts as
@@ -41,7 +41,7 @@
     <span class="text-lg leading-snug font-semibold md:text-base">{tr(card.title)}</span>
     <span class="text-muted-foreground flex flex-wrap gap-x-3 text-sm">
       <span>{card.lane}{card.board ? ` (${card.board})` : ''}</span>
-      {#if card.since}<span>{w.waits(waited(card.since, now))}</span>{/if}
+      {#if card.since}<span>{w.waits(w.age(now - Date.parse(card.since)))}</span>{/if}
       <span>{dodText(card.dod, w)}</span>
       {#each marks as [cls, n] (cls)}<span aria-label="{n} {cls}">{NOTE_MARK[cls]} {n}</span>{/each}
     </span>

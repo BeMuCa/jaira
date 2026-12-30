@@ -109,7 +109,7 @@ export function lightText({ color, reasons }: Light, w: PageWords, tr = (text: s
   return `${w.light[color]}: ${first === undefined ? w.lightAccept : tr(w.lightReason(first))}${reasons.length > 1 ? w.lightMore(reasons.length - 1) : ''}`;
 }
 
-export const dodText = ({ done, superseded, total }: Card['dod'], w: PageWords) => (total === 0 ? 'no DoD checklist' : w.dodCount(done, total, superseded));
+export const dodText = ({ done, superseded, total }: Card['dod'], w: PageWords) => (total === 0 ? w.noDod : w.dodCount(done, total, superseded));
 
 // How long ago, to the minute below an hour: a phone is looked at often.
 export function waited(iso: string | undefined, now: number): string {

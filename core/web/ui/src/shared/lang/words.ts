@@ -23,6 +23,7 @@ const EN = {
   waits: (time: string) => `waits ${time}`,
   recommendation: 'Recommendation:',
   language: 'Language',
+  noDod: 'no DoD checklist',
 };
 type Own = typeof EN;
 
@@ -44,6 +45,7 @@ const DE: Own = {
   waits: time => `wartet ${time}`,
   recommendation: 'Empfehlung:',
   language: 'Sprache',
+  noDod: 'keine DoD-Liste',
 };
 
 const RU: Own = {
@@ -64,6 +66,7 @@ const RU: Own = {
   waits: time => `ждёт ${time}`,
   recommendation: 'Рекомендация:',
   language: 'Язык',
+  noDod: 'нет списка DoD',
 };
 
 const OWN: Record<Lang, Own> = { en: EN, de: DE, ru: RU };
