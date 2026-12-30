@@ -1,0 +1,42 @@
+---
+id: 01MB271MGA79W6CQPVSHGZ9QM1
+title: "Nach dem Filtern steht die Auswahl nie auf einer eingeklappten Lane, solange eine offene Treffer hat"
+status: backlog
+ready: false
+creator: Berk
+goal: "Wer das Board filtert und enter drueckt, steht auf einer Lane mit Treffern und kann sofort weiterarbeiten."
+context: |-
+  Berk am 30.12.2026: der Filter klappt leere Lanes ein, nach enter bleibt die Auswahl aber auf einer eingeklappten Lane stehen, obwohl andere offen sind.
+  Ursache: rebuild und clampCursor in internal/tui/model.go halten nur den Lane-Index im gueltigen Bereich und achten nicht darauf, ob die Lane leer ist.
+  Verwandt: MKSN0Z (ein einziger Treffer ist sofort ausgewaehlt).
+definition-of-done: "Nach enter im Filter springt die Auswahl von einer leeren Lane zur naechsten Lane mit Treffern, bei gleichem Abstand nach rechts; Test"
+tags:
+  - tui
+blocked-by: []
+related: []
+commits: []
+created-at: 2026-12-30T00:54:17Z
+updated-at: 2026-12-30T00:54:17Z
+---
+
+# Nach dem Filtern steht die Auswahl nie auf einer eingeklappten Lane, solange eine offene Treffer hat
+
+## Definition of Done
+
+- [ ] Nach enter im Filter springt die Auswahl von einer leeren Lane zur naechsten Lane mit Treffern, bei gleichem Abstand nach rechts; Test
+- [ ] Gibt es keinen Treffer, bleibt die Auswahl, wo sie ist; Test
+- [ ] Gibt es genau einen Treffer, ist er danach ausgewaehlt; Test
+- [ ] Mit den Pfeiltasten verhaelt sich das Board wie bisher; Test
+- [ ] Release-Notiz in core/release/notes/<HANDLE>.md
+
+## Options
+
+- [ ] brainstorm
+- [ ] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+## Progress
+
