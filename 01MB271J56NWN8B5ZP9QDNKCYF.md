@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:15Z
-updated-at: 2026-12-30T05:46:19Z
+updated-at: 2026-12-30T05:46:22Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -73,3 +73,4 @@ review-gaps: "strings.Join instead of lipgloss.JoinVertical in rejectWindow; lef
 - **2026-12-30 05:46 · Berk** — bughunt: pre-existing: internal/tui/model.go:1427 (also 1412 wentOnMsg; notify default 2367) - class: a background message takes the keys of a text prompt that is open, and the prompt is not returned to; notify sends modeReject, modeCreate, modeFilter and modeDelete back to the board, only modeSendBack and modeEdit are kept. The letters still being typed close the message (q) and then run as board commands. Example: R, type "no ", a fetch fails with an error other than unreachable, keep typing "queue exists": q closes the message and the x archives the ticket under the cursor without asking; the typed reason is dropped. blame: 9f6e62955, 94af63817, 95a04de58 (all before the ticket; the reject prompt took typed text the same way before); ran: scratch go test sending refFetchedMsg{err} into the open window (ticket file gone, message "Archived ...")
 - **2026-12-30 05:46 · Berk** — bughunt: change: internal/tui/reject.go:77 - class: the button row is not fitted to the window width, unlike every other line of the window; example: in a terminal under 38 columns the row is cut, "[ y reject ]  [ x ca" at 30 columns, so the cancel button is unreadable (the esc cancel hint below it stays); no blocker, nothing is written wrongly; ran: scratch go test rendering View() at 20 to 150 columns by 6 to 40 rows (cut at 20 and 30, whole from 38 up)
 - **2026-12-30 05:46 · Berk** — hunt report: 2 findings, 1 change (no blocker), 1 pre-existing, both notes on DNKCYF | read whole: the 7 listed files; read in part: modal.go, keylayout.go, paste.go, refs.go, Store.Reject and Syncer.Reject | not checked: the rest of the internal/tui package was not read whole; no real terminal was driven, only the model through go test; the full suite was not run
+- **2026-12-30 05:46 · Berk** — bughunt: done at ea30a99d1 - first hunt, 2 findings (1 change, 0 of them blockers, 1 pre-existing); concurrency, error paths, input, permissions checked; files: core/release/notes/DNKCYF.md internal/tui/fitwindow_test.go internal/tui/model.go internal/tui/reject.go internal/tui/reject_test.go internal/tui/rejectref_test.go internal/tui/view.go
