@@ -2,7 +2,9 @@ package gitrepo
 
 import (
 	"fmt"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -21,6 +23,7 @@ func TestCommitsOnAnyBranch(t *testing.T) {
 	type repoT struct {
 		git    func(args ...string) string
 		commit func(name, message string) string
+		write  func(name, content string) // and stage
 	}
 	cases := []struct {
 		name     string
@@ -112,16 +115,46 @@ func TestCommitsOnAnyBranch(t *testing.T) {
 			r.git("checkout", "-q", "master")
 			return []string{c}
 		}, false, []string{"feat/other"}},
-		{"two of one second and subject on one branch, and their rebased copies", func(r repoT, tk *ticket.Ticket) []string {
+		{"two of one second and subject, one of them copied", func(r repoT, tk *ticket.Ticket) []string {
 			r.git("checkout", "-q", "-b", "feat/old")
 			r.commit("a", "feat("+handle+"): a")
-			r.git("commit", "-q", "--allow-empty", "-C", "HEAD")
+			r.write("b", "b\n")
+			r.git("commit", "-q", "-C", "HEAD")
+			second := r.git("rev-parse", "HEAD")
 			r.git("checkout", "-q", "-b", "feat/new", "master")
 			r.commit("m", "unrelated")
-			r.git("cherry-pick", "--allow-empty", "feat/old~1", "feat/old")
+			r.git("cherry-pick", "feat/old~1")
 			r.git("checkout", "-q", "master")
-			return []string{r.git("rev-parse", "feat/new~1"), r.git("rev-parse", "feat/new")}
-		}, false, []string{"feat/new"}},
+			return []string{second, r.git("rev-parse", "feat/new")}
+		}, false, []string{"feat/new", "feat/old"}},
+		{"the same second and subject on two branches", func(r repoT, tk *ticket.Ticket) []string {
+			r.git("checkout", "-q", "-b", "feat/one")
+			a := r.commit("a", "feat("+handle+"): a")
+			r.git("checkout", "-q", "-b", "feat/two", "master")
+			r.write("b", "b\n")
+			r.git("commit", "-q", "-C", "feat/one")
+			r.git("checkout", "-q", "master")
+			return []string{a, r.git("rev-parse", "feat/two")}
+		}, false, []string{"feat/two", "feat/one"}},
+		{"a copy whose lines moved", func(r repoT, tk *ticket.Ticket) []string {
+			r.write("f", "1\n2\n3\n4\n5\n6\n7\n8\n")
+			r.git("commit", "-q", "-m", "f")
+			r.git("checkout", "-q", "-b", "feat/old")
+			r.write("f", "1\n2\n3\n4\n5\n6\n7\nnew\n")
+			r.git("commit", "-q", "-m", "feat("+handle+"): a")
+			r.git("checkout", "-q", "master")
+			r.write("f", "0\n0\n1\n2\n3\n4\n5\n6\n7\n8\n")
+			r.git("commit", "-q", "-m", "g")
+			r.git("cherry-pick", "feat/old")
+			return []string{r.git("rev-parse", "HEAD")}
+		}, true, nil},
+		{"theirs by full id, and by a ticket file that is only in the commit", func(r repoT, tk *ticket.Ticket) []string {
+			r.git("checkout", "-q", "-b", "feat/other")
+			r.commit("a", "feat(01KZTT3XZ2YQBX93TTSRZZZZZ9): a\n\nlike "+handle)
+			r.commit(".jaira/tickets/01KZTT3XZ2YQBX93TTSRYYYYY8-t.md", "feat(YYYYY8): b\n\nlike "+handle)
+			r.git("checkout", "-q", "master")
+			return nil
+		}, false, nil},
 		{"scopes that claim it for nobody else", func(r repoT, tk *ticket.Ticket) []string {
 			var want []string
 			for _, subject := range []string{
@@ -172,6 +205,13 @@ func TestCommitsOnAnyBranch(t *testing.T) {
 					when = when.Add(time.Hour)
 					return fixtureCommit(t, dir, map[string]string{name: name + "\n"}, message, when)
 				},
+			}
+			r.write = func(name, content string) {
+				t.Helper()
+				if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				r.git("add", name)
 			}
 			r.commit("base", "base")
 			r.git("branch", "-M", "master")

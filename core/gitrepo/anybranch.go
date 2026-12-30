@@ -26,7 +26,9 @@ type TicketCommits struct {
 // A commit whose subject claims it for other tickets of this board alone is
 // theirs and is left out, whether it mentions this one in its text or carried
 // its file along. Of a commit that exists twice, rebased or cherry-picked, one
-// copy is returned: the one on HEAD, else the newest on a branch. Merges on
+// copy is returned: the one on HEAD, else the newest on a branch. A copy whose
+// lines changed on the way, by a settled conflict, is returned beside the
+// first: code shown twice is seen, code left out is not. Merges on
 // other branches are left out: the commits they bring in are found themselves.
 // A commit recorded on the ticket stays in the list even when git cannot show
 // it, as MergeCommits keeps it.
@@ -89,23 +91,19 @@ func (r *Repo) CommitsOnAnyBranch(t *ticket.Ticket) (TicketCommits, error) {
 	var shas, known []string // newest first; known also holds what was left out
 	at := map[string][]int{} // a commit's identity -> its indexes in shas
 	for _, line := range strings.Split(out, "\n") {
-		// Author, author time and subject survive a rebase, also one whose
-		// conflicts changed the patch.
 		sha, identity, ok := strings.Cut(strings.TrimSpace(line), "\x00")
 		if !ok {
 			continue
 		}
 		known = append(known, sha)
 		subject := identity[strings.LastIndex(identity, "\x00")+1:]
-		if !isRecorded(sha) && r.claimedByOthers(subject, t.ID) {
+		if !isRecorded(sha) && r.claimedByOthers(sha, subject, t.ID) {
 			continue
 		}
-		// Copies stand beside each other. A commit that builds on its twin is a
-		// second one of the same second and subject, and both are shown.
-		twin := slices.IndexFunc(at[identity], func(i int) bool {
-			base := r.MergeBase(sha, shas[i])
-			return base != sha && base != shas[i]
-		})
+		// A copy keeps author, author time and subject, and changes the same
+		// lines. Without the lines, two commits scripted in one second would
+		// pass for one, and the code of the other would be missing.
+		twin := slices.IndexFunc(at[identity], func(i int) bool { return r.sameLines(sha, shas[i]) })
 		if twin < 0 {
 			at[identity] = append(at[identity], len(shas))
 			shas = append(shas, sha)
@@ -176,25 +174,54 @@ func (r *Repo) namedOffHead(ticketID string, args ...string) ([]namedCommit, err
 	return named, nil
 }
 
-// claimedByOthers reports a subject whose scope names other tickets of this
-// board and not this one. A word that only looks like a handle, docs(README)
-// or fix(SHA256), claims nothing.
-func (r *Repo) claimedByOthers(subject, ticketID string) bool {
+// sameLines reports whether two commits add and remove the same lines in the
+// same files, wherever in the file those stand. Ticket files are left out, as
+// Diff leaves them out.
+func (r *Repo) sameLines(a, b string) bool {
+	lines := func(sha string) (string, error) {
+		out, err := r.run(pathspec("show", "--format=", "--unified=0", "--no-ext-diff", "--no-textconv", "--no-color", sha)...)
+		var kept []string
+		for _, l := range strings.Split(out, "\n") {
+			if !strings.HasPrefix(l, "@@ ") && !strings.HasPrefix(l, "index ") {
+				kept = append(kept, l)
+			}
+		}
+		return strings.Join(kept, "\n"), err
+	}
+	la, errA := lines(a)
+	lb, errB := lines(b)
+	return errA == nil && errB == nil && la == lb
+}
+
+// claimedByOthers reports a commit whose subject names other tickets of this
+// board in its scope and not this one. A word that only looks like a handle,
+// docs(README) or fix(SHA256), claims nothing.
+func (r *Repo) claimedByOthers(sha, subject, ticketID string) bool {
 	m := subjectScope.FindStringSubmatch(subject)
 	if m == nil {
 		return false
 	}
 	words := BranchSegments(strings.ToUpper(m[1]))
-	if slices.Contains(words, ticket.Handle(ticketID)) || slices.Contains(words, ticketID) {
+	for i, w := range words {
+		if ticket.ValidID(w) {
+			words[i] = ticket.Handle(w)
+		}
+	}
+	if slices.Contains(words, ticket.Handle(ticketID)) {
 		return false
 	}
-	return slices.ContainsFunc(words, func(w string) bool { return handleShape.MatchString(w) && r.isTicket(w) })
+	return slices.ContainsFunc(words, func(w string) bool { return handleShape.MatchString(w) && r.isTicket(w, sha) })
 }
 
 // isTicket reports whether handle is a ticket this clone knows: one with a ref,
-// or with a file on the board, in the logbook or in the archive.
-func (r *Repo) isTicket(handle string) bool {
+// or with a file on the board, in the logbook or in the archive, on disk or in
+// the commit sha. Without a remote a ticket is on the branch it is worked on
+// and nowhere else.
+func (r *Repo) isTicket(handle, sha string) bool {
 	if out, err := r.run("for-each-ref", "--count=1", "--format=%(refname)", "refs/jaira/tickets/*"+handle); err == nil && strings.TrimSpace(out) != "" {
+		return true
+	}
+	if out, err := r.run("ls-tree", "-r", "--name-only", sha, "--", ".jaira"); err == nil && strings.Contains(out, handle+"-") {
 		return true
 	}
 	for _, pattern := range []string{".jaira/*/*" + handle + "-*.md", ".jaira/*/*/*" + handle + "-*.md"} {
