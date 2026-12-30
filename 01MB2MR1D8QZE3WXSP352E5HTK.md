@@ -31,7 +31,7 @@ commits:
   - f363d4b7e8787526e8339054a2b8b68d74c0490f
   - 9e66033a34b115d9fb40f23db3724624d8f87647
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T08:56:17Z
+updated-at: 2026-12-30T08:56:20Z
 updated-by: Berk
 claimed-by: 2E5HTK-review
 claimed-at: 2026-12-30T08:52:52Z
@@ -258,3 +258,4 @@ review-verdict-gaps: |-
 | When is a line linked (id put there unasked, at a fetch or "mailbox on")? | When nobody has the chosen name, or the line has no id and no foreign claim on it. Linking moves no key and changes nothing on an open line | Claim with Link, linkName, LinkEntry |
 | Who may switch a mailbox or take a key off (distrust)? | A computer whose id is on the line, or whose key is on a line with no id | Box.decides |
 | people alias | Never takes a line of keys, exit 3 | Alias |
+- **2026-12-30 08:56 · Berk** — critique and optimize of f59585f2d, diff read first: one check (undecided) for writing and switching instead of a copy in each; nothing to remove. Price of the refusal: the second computer of one person, whose line the first one has claimed, reads as before but writes only after 'whoami --set' and '--join'; the release note says so.
