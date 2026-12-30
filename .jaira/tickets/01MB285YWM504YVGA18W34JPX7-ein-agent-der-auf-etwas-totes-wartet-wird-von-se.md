@@ -1,7 +1,7 @@
 ---
 id: 01MB285YWM504YVGA18W34JPX7
 title: "Ein Agent, der auf etwas Totes wartet, wird von selbst geweckt"
-status: testing
+status: in-progress
 ready: true
 creator: Berk
 assignee: Berk
@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T01:14:08Z
-updated-at: 2026-12-30T03:13:53Z
+updated-at: 2026-12-30T03:28:37Z
 updated-by: Berk
 claimed-by: 34JPX7-worker
 claimed-at: 2026-12-30T02:17:03Z
@@ -27,10 +27,10 @@ outcome-what: "The cockpit looks once a minute at each waiting background agent 
 outcome-why: Only workers with a Herdr tab were watched; one background agent waited two days for a hung test.
 outcome-resolves: "The harness state 'waiting on its own background work' is now checked for progress instead of believed. Checked: concurrency (overlapping minutes guarded), error paths (a failed look says nothing, a throw after the tool call cannot rerun it), input (missing files, cut lines), permissions (reads /proc only)."
 review-summary: "none"
-round: 3
+round: 4
 back-from: testing
 back-by: lane
-back-count: 1
+back-count: 2
 review-gaps: "second round: only the correction read, nothing to remove; first round folded the live agent states into WORKING of board.ts; left the undeclared 'presence' key in types/index.d.ts alone, 'claude plugin validate' reports it on master too"
 ---
 
@@ -89,3 +89,10 @@ review-gaps: "second round: only the correction read, nothing to remove; first r
 - **2026-12-30 03:13 · Berk** — bughunt: change: core/mod/builtin/jaira-cockpit/hooks/register.tsx:1033 - class: a run with neither a path nor an end is never known to have ended (the live filter at :1029 keeps it always), and one such run now makes ends true, so it silences the watch for that agent for good, over every later run too. Example: an agent leaves one run whose path is unknown, which ends, then waits for a second run with a known path that hangs: nobody is told. The same for a Monitor with persistent: true (timeoutMs 0), also after it was stopped. ran: scratch test in tests/board.test.ts with a pathless first run and a hanging second one, 200 minutes: 0 messages to the agent, 0 to the person. Not a blocker: in 307 real background Bash results of this machine the path was always found, and the Monitor of Claude Code 2.1.358 has no persistent input (54 of 54 results: false)
 - **2026-12-30 03:13 · Berk** — hunt report: 2 findings, both change, no blocker, as notes on 34JPX7 | read as a diff since 0afe458b1 with what it touches: progress.ts (whole), watchAgents/lookAtRuns/wakeForStalled/wake and the tool.call hook in register.tsx, both test files, release note, shipped.sha256 (current hashes are listed) | not checked: the whole cockpit suite did not run (queue full); only the background-agent tests and progress.test.ts ran, green. Nothing was tried with a real background agent in a live session
 - **2026-12-30 03:13 · Berk** — bughunt: done at 83a54469b - fix check, 2 findings (2 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/progress.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/tests/progress.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/release/notes/34JPX7.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/shipped/shipped.sha256
+- **2026-12-30 03:15 · Berk** — testing: whole cockpit suite at 83a54469b: 1444 pass, 0 fail (421 s). go test core/role core/mod core/release internal/wintrap ok, go vet and gofmt ok. Both findings of the fix check closed after it.
+- **2026-12-30 03:15 · Berk** — waiting: closing bug hunt (background agent of the worker) since 04:15
+- **2026-12-30 03:26 · Berk** — bughunt: change: blocker: core/mod/builtin/jaira-cockpit/hooks/register.tsx:1030-1035 - class: an agent that waits for a run whose output nobody knows is judged as standing still as soon as some OTHER entry is the last in `live`, although nothing is known of the run it waits for; `live.at(-1)` need not be a run that can be judged, nor one that is still alive. Example 1 (any system): an unknown-output run (a Bash without a path, or a persistent Monitor, which never has path or until), then a Monitor with a timeout over 20 min: `newest.until` is set, so the first half is false, and `every` is false through the older one. After 20 min the agent is told "no new output, no CPU time used" of a run nobody measured, and by the same rule the person is woken next. Example 2 (no /proc, e.g. macOS): an unknown-output run at work, then a short run with a known path that has ended: it stays in `live` for ever there (!isCpuKnown) and counts as the newest. Both were silent at 83a54469b. ran: claude plugin test on a copy of the mod with a probe for each example, 25 min of clock: both pass with register.tsx of 83a54469b, both fail at d3a93175a (one message to a1 each). Not run: the later message to the person, read only.
+- **2026-12-30 03:26 · Berk** — hunt report: 1 finding, 1 change (blocker), as a note on 34JPX7 | read as a diff since 83a54469b: register.tsx (watchAgents and the runOf caller), board.test.ts, shipped.sha256; progress.ts and its functions in full; the path fix in runOf holds, go test ./core/shipped ./core/mod passes | the whole plugin test suite did not finish within my 300 s limit on a full machine, no failure judged from it; while looking for the test command a grep printed lines of another ticket's logbook file, none of 34JPX7
+- **2026-12-30 03:26 · Berk** — bughunt: done at d3a93175a - fix check, 1 findings (1 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/progress.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/tests/progress.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/release/notes/34JPX7.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/shipped/shipped.sha256
+- **2026-12-30 03:27 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-30 03:28 · Berk** — decision (worker 2026-12-30): the finding 'an unknown run silences the watch for good' stays as a known limit, its fix caused the blocker and is taken back: silent is better than waking a working agent. It needs a run without an output path (none in 307 real results) or a persistent Monitor (none in 54).

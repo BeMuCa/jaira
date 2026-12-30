@@ -1027,12 +1027,11 @@ async function watchAgents($: EngineInterface, boards: Board[]): Promise<void> {
     const own = tickets.filter(x => said.includes(x.id))
     const holders = (r: Run) => look.holders.get(files.indexOf(r.path ?? '')) ?? []
     const live = (runs[a.id] ?? []).filter(r => (r.until === undefined ? !isCpuKnown || r.path === undefined || holders(r).length > 0 : r.until > now))
-    const newest = live.at(-1)
     const w = standing(watches.get(a.id), {
       at: now,
-      // While the newest one's output is unknown nothing is judged: rather silent than
-      // disturbed at work. An older one may have ended long ago, and says nothing.
-      ends: (newest !== undefined && newest.path === undefined && newest.until === undefined) || (live.length > 0 && live.every(r => r.until !== undefined)),
+      // One whose output nobody knows is not judged, nor what runs beside it: rather
+      // silent than disturbed at work.
+      ends: live.some(r => r.path === undefined && r.until === undefined) || (live.length > 0 && live.every(r => r.until !== undefined)),
       work: live.map(r => `${r.id}:${look.sizes.get(files.indexOf(r.path ?? '')) ?? ''}`).join(' '),
       ticket: own.map(x => x.updated).join(' '),
       cpu: cpuOf(look, live.flatMap(holders)),
