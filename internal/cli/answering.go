@@ -32,9 +32,10 @@ goes back as a message. An answer to you is handed to it as well, and it tells
 you in your language what it says. Nobody running: the message waits, and the next
 teamlead gets it.
 
-It only answers, except to the one computer you release with 'jaira steer'. What asks for an action or a change waits for you, as do messages
-of the kinds request and info. Everything stays in 'jaira inbox', and what was
-said in 'jaira messages'.
+It only answers. What asks for an action or a change waits for you, as do messages
+of the kinds request and info; what you write yourself from the one computer you
+release with 'jaira steer' is carried out. Everything stays in 'jaira inbox', and
+what was said in 'jaira messages'.
 
 After ` + fmt.Sprint(inbox.MaxUnseen) + ` messages of one person that you have not looked at, the next ones wait
 until you did, in Comms or with 'jaira inbox --ack': two teamleads cannot go on
