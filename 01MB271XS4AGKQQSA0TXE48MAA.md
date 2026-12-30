@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:27Z
-updated-at: 2026-12-30T07:53:17Z
+updated-at: 2026-12-30T07:53:21Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -99,3 +99,4 @@ stop-after-fix: "true"
 - **2026-12-30 07:51 · Berk** — review: done at 39fd2b8cf
 - **2026-12-30 07:51 · Berk** — review: fix-now: internal/tui/notetickets.go:92 - when LoadAnywhere found the ticket, take the place for the footer from t.Rejected and link.PlaceOf(path) instead of the index of the last reload; test: build the index, archive the ticket, then m and enter name the archive
 - **2026-12-30 07:51 · Berk** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-30 07:53 · Berk** — stop-after-fix set by the worker: the correction is under 50 lines and touches no lock and no parser. The place in the footer comes from the file just read.
