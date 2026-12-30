@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:25Z
-updated-at: 2026-12-30T11:26:46Z
+updated-at: 2026-12-30T11:26:49Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -86,3 +86,4 @@ back-count: 3
 - **2026-12-30 11:24 · Berk** — waiting: closing hunt over the whole change (subagent) since 12:24. 'jaira hunt' says 0 readings so far although three were made (af9cc769d, 98aedd6df, 95ddb0d06); counted by hand this is the fourth and last.
 - **2026-12-30 11:26 · Berk** — bughunt: change: internal/cli/handover.go:177-179 (and :130-132) - class: take states a reason for dropping --message that it has not checked against the remote; example: ada's file holds a write made offline, grace took the ticket meanwhile, 'jaira take <id> --message "need it"' prints 'already yours' + 'the message was not written: there was nobody to tell', exit 0, while the remote names grace. Edge, not a blocker: the wrong 'already yours' itself is older (next note); ran: two scratch clones with a bare remote moved away for the offline 'set'
 - **2026-12-30 11:26 · Berk** — bughunt: change: internal/cli/pull.go:69-76 - class: the file_here refusal names 'jaira take' as the way without looking at the ticket's state; example: ticket rejected on its ref with the file here, 'jaira pull --steal <id> --message x' exits 2 'take it over with jaira take', and that take exits 3 'rejected, and off the board' without saying the way back (plain 'jaira pull <id>' says it: delete the file and pull again). Edge, not a blocker: nothing is written or lost; ran: two scratch clones
+- **2026-12-30 11:26 · Berk** — bughunt: pre-existing: internal/cli/handover.go:171-183 with core/refsync/refsync.go refresh - class: take judges the holder from a file that holds an unsent write; example: that file names me while grace took the ticket -> 'already yours', exit 0, not taken; file names a third person -> 'taken over from eve', exit 0, then stderr 'was not sent: grace wrote it first' and the takeover and its message go only into outbox/refused; blame: 7711062636, ed1fd67ab3, 24a87925ec (before the ticket); ran: both variants in scratch clones
