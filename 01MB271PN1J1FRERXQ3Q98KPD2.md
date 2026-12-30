@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:20Z
-updated-at: 2026-12-30T10:23:11Z
+updated-at: 2026-12-30T10:23:15Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -38,10 +38,9 @@ review-gaps: |-
   note: limit: a question written with an older jaira whose text happens to start with "task: " or "info: " is read as that kind.
 test-verdict: "pass: core/move whole and the tests of moves, answers and refusals in internal/tui are green at afc421f05. whole suite: not run yet"
 hunt-verdict: "pass: stop-after-fix, no hunt in round 4"
-review-verdict: "accept: every definition-of-done item is met and tried by hand; one small edge (a question asked during the move is lost) goes back once as fix-now"
-review-round: 3
+review-verdict: "accept: every definition-of-done item is met, the lost question of the last review is fixed and tested, no blocker and no new edge"
+review-round: 4
 review-verdict-gaps: |-
-  note: edge: fix-now: core/move/move.go:260 (Request.Answered) - lost update: the board compares the question before the move, not in the write. A question another session sets in between is removed unanswered, because Move reads the ticket again and retries. Seen with a scratch test: "which?" answered, "delete the data?" set meanwhile, field empty after the move. Fix: hand the answered kind and text to the move, refuse inside the write when the ticket asks something else, and test it.
   note: elsewhere: new ticket - jaira workers (internal/cli/workers.go:726) and the cockpit (core/mod/builtin/jaira-cockpit/hooks/board.ts, overview.ts) show a task and an information as an open question; they do not read question_kind.
   note: elsewhere: core/inbox/chatquestion.go:58, there before this change - a chat question counts as the one on the ticket when that only starts with the same whole sentence, so two questions with the same first sentence show as one.
   note: limit: a question written with an older jaira whose text happens to start with "task: " or "info: " is read as that kind.
