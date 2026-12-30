@@ -22,7 +22,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:01Z
-updated-at: 2026-12-30T11:16:24Z
+updated-at: 2026-12-30T11:16:28Z
 updated-by: Berk
 claimed-by: 7ZB172-worker
 claimed-at: 2026-12-30T11:03:08Z
@@ -30,6 +30,7 @@ outcome-what: ""
 outcome-why: "Abstaende standen fest im Code oder nur in settings.json, und niemand konnte sehen, was jaira von selbst tut und wann."
 outcome-resolves: "Alle sieben Punkte, Nachweis je Punkt. Offen nur der Blick eines Menschen. Selbst geprueft: Gleichzeitigkeit (settings.json unter Sperre; die Lauf-Zeiten schreibt die letzte Sitzung zusammengefuehrt), Fehlerwege (unlesbare Werte: Standard), Eingaben (0, negativ, ohne Einheit, zu gross, kein Text), Rechte (nur eigene Dateien)."
 executed-by: opus-5-6 low
+review-summary: none
 ---
 
 # Eine Settings-Seite zeigt alles, was jaira regelmaessig von selbst tut, und wie oft
