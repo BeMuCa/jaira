@@ -28,7 +28,7 @@ commits:
   - afaf86764fcc8797427507ee9cd5ea8119bd0ea5
   - 661811ddf6ceb846b0b99a9ae842dc551fe98b14
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T07:46:59Z
+updated-at: 2026-12-30T07:51:02Z
 updated-by: Berk
 claimed-by: 2E5HTK-worker
 claimed-at: 2026-12-30T07:32:34Z
@@ -188,3 +188,4 @@ question: ""
 - **2026-12-30 07:46 · Berk** — critique and optimize of 661811ddf: people.go and the test table read against 7ec5d2d7a, name.go and whoami.go against the commit before; no finding, nothing to remove. people.go differs from 7ec5d2d7a only in Elsewhere, which moves nothing, and in the condition for 'off'.
 - **2026-12-30 07:46 · Berk** — worked: critique on opus-5-6 low (by jaira move)
 - **2026-12-30 07:46 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
+- **2026-12-30 07:51 · Berk** — bughunt: change: blocker: core/people/people.go:582-587 (leave) - class: a mailbox the person switched off is on again after --join, whenever the line they leave has their own id but not their own key: the off is carried only inside "if this computer's key stands on from", so theirs is never used there. That is the normal state of a computer that joined a line whose mailbox is off, as it puts no key there. The decision of 07:42 says off comes along when the left line had the own id. Example: "grace: id=mine, mailbox=off, key-of-another", then whoami --set Berk --join onto "Berk: id=x, key-X": the off is gone, the next fetch puts this computer's key on Berk, mailbox says on; nobody was told. Before the ticket (people.go of d51065173^) this line kept the off. Same loss with the other computer's id beside the own one, there already before the ticket. ran: go test -overlay with the commands mailbox off, whoami --set Berk --join, fetch, mailbox --json; and the lists on the people.go of 661811ddf, afaf86764, 7ec5d2d7a and d51065173^. A fix is to carry the off outside that if
