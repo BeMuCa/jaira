@@ -16,7 +16,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:07Z
-updated-at: 2026-12-30T06:36:18Z
+updated-at: 2026-12-30T06:36:21Z
 updated-by: Berk
 claimed-by: 0SXRSV-worker
 claimed-at: 2026-12-30T06:18:41Z
@@ -82,3 +82,4 @@ back-count: 1
 - **2026-12-30 06:33 · Berk** — bughunt: change: internal/tui/inbox.go:474 - class: the guard against a second enter sending the draft is decided once, when the draft is opened, from chatSending, which can end before the next key. Example: a message to amy is on its way, a new half line to her is a draft, enter on amy opens it with chatResumed=false; the send comes back (chatSent), and the second enter sends the half line without 'press enter again to send this'. Not marked a blocker because the first send must end between the two enters. ran: scratch test (enter, chatSent, enter: chatSending true, a send command returned), same with a send that failed
 - **2026-12-30 06:33 · Berk** — bughunt: change: internal/tui/inbox.go:1226 - class: work on the whole draft repeated per person and per screen row: chatBesideLine calls chatPeopleWidth for each row, that calls chatLabel for each partner, and that runs inbox.Clean over the whole draft; the truncate fix does not cover this. Example, 4 people, 120x35, focus on the people list: a draft of 1 KB draws in 37 ms, 64 KB in 129 ms, 500 KB in 1.1 s per frame (while typing the same 500 KB: 136 ms). ran: scratch test timing renderComms
 - **2026-12-30 06:36 · Berk** — hunt report: 3 findings, all change, 1 a blocker, as notes on 0SXRSV; the render-cost finding names inbox.go:1226, the right line is internal/tui/inbox.go:1243 | read whole: internal/tui/view.go; read as a diff with callers: inbox.go (330-1488), inbox_test.go, and chatmention.go, core/inbox/look.go around it; the new truncate equals the old one on 30000 random inputs, go test ./internal/tui passes | not checked: a real send over a remote (chatSent was fed by hand)
+- **2026-12-30 06:36 · Berk** — bughunt: done at fd2ae7ba8 - fix check, 3 findings (3 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/release/notes/0SXRSV.md internal/tui/inbox.go internal/tui/inbox_test.go internal/tui/model.go internal/tui/view.go
