@@ -1,7 +1,7 @@
 ---
 id: 01MB271XS4AGKQQSA0TXE48MAA
 title: "Aus einer Notification zu jedem Ticket springen, das darin vorkommt"
-status: testing
+status: review
 ready: true
 creator: Berk
 goal: "Wer in den Notifications eine Ticket-ID liest, kommt mit einer Taste zu diesem Ticket und mit esc zurueck."
@@ -101,3 +101,4 @@ stop-after-fix: "true"
 - **2026-12-30 07:53 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-30 07:53 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-30 07:53 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-30 07:53 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
