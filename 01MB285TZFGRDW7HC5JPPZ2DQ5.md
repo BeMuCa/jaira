@@ -1,0 +1,47 @@
+---
+id: 01MB285TZFGRDW7HC5JPPZ2DQ5
+title: "In den Notifications sieht man sofort, was zu welchem Abschnitt gehoert und ob er offen ist"
+status: backlog
+ready: true
+creator: Berk
+assignee: Berk
+goal: "Wer die Notifications oeffnet, erkennt auf einen Blick, wo ein Abschnitt anfaengt, welche Meldungen dazugehoeren und ob noch aeltere verborgen sind."
+context: |-
+  Berk am 30.12.2026 nach der Demo zu CN3SY9, mit Screenshot:
+  - Die Meldungen stehen so weit links wie die Ueberschriften. Sie sollen eingerueckt sein.
+  - Zwischen den Abschnitten fehlt Abstand.
+  - Der Pfeil wirkt falsch: bei PR und TAKEN OVER zeigt er 'zu', darunter steht trotzdem eine Meldung. Grund: zugeklappt heisst seit CN3SY9 'nur Neues zeigen', das sieht man dem Pfeil nicht an.
+  Vorschlag: Pfeil nach unten, sobald Meldungen darunter stehen; sind aeltere verborgen, eine graue Zeile '2 aeltere, enter zeigt alle'. Pfeil nach rechts nur, wenn nichts darunter steht.
+  Code: Zeichnen der Abschnitte in internal/tui/inbox.go auf feat/cn3sy9.
+definition-of-done: Meldungen sind unter ihrer Ueberschrift eingerueckt; Test
+tags:
+  - tui
+blocked-by: []
+related: []
+follows: 01MAVJYVV2K84W0D10DQCN3SY9
+commits: []
+created-at: 2026-12-30T01:14:04Z
+updated-at: 2026-12-30T01:14:04Z
+---
+
+# In den Notifications sieht man sofort, was zu welchem Abschnitt gehoert und ob er offen ist
+
+## Definition of Done
+
+- [ ] Meldungen sind unter ihrer Ueberschrift eingerueckt; Test
+- [ ] Zwischen zwei Abschnitten steht eine Leerzeile; bei wenig Hoehe bleibt die Auswahl sichtbar; Test
+- [ ] Der Pfeil zeigt nur dann 'zu', wenn unter der Ueberschrift nichts steht; sind aeltere Meldungen verborgen, sagt eine Zeile wie viele und mit welcher Taste sie erscheinen; Test
+- [ ] seen by a person: Notifications auf dem Demo-Board
+- [ ] Release-Notiz in core/release/notes/<HANDLE>.md
+
+## Options
+
+- [ ] brainstorm
+- [ ] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+## Progress
+
