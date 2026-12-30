@@ -21,7 +21,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:01Z
-updated-at: 2026-12-30T13:32:24Z
+updated-at: 2026-12-30T13:32:29Z
 updated-by: Berk
 claimed-by: 7ZB172-worker
 claimed-at: 2026-12-30T12:32:21Z
@@ -37,7 +37,7 @@ review-gaps: |-
   note: edge: with an "every" entry that cannot be read, the page is one to three lines too high on a terminal of 60x16 for some rows (internal/tui/recurring.go:181); from 80 columns on it fits
   note: limit: durations like "0.5ns0.5ns" or with an invisible character in front, written by hand, are read differently by page and cockpit, always inside the bounds
   note: limit: the look for a new pull request, the Workers tab, the watch of new folders, the reload of the web page, the overview message and the pull request watch keep no time and always say "last run not noted"
-hunt-verdict: "pass: closing hunt at de2ead851, 0 blockers, 2 smaller findings as notes; three readings before it, their 2 blockers fixed. No second hunter: the change touches no permissions, no secrets and nothing that leaves the computer. README, COMMANDS, register.tsx, board.test.ts and shipped.sha256 were read as diff, not whole"
+hunt-verdict: "pass: stop-after-fix, no hunt in round 4 (33 lines, no lock, no parser); closing hunt at de2ead851 with 0 blockers"
 test-verdict: "pass: round after the review at 753fc9f5f: internal/tui whole, internal/cli (web, worker, fetch, journal, snapshot, release, version, steer, pr, refs), core/settings, mod, bgrun, release, wintrap and the shipped manifest green; cockpit: 153 tests around intervals, pull requests, cleanup, Overview and messages green, a new one for the minute interval; the page driven in a real terminal. The whole cockpit suite was green at de2ead851 (the review counted 1495). whole suite: not run yet"
 round: 4
 back-from: review
