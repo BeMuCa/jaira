@@ -26,7 +26,7 @@ commits:
   - b5df4364a7846a6eea63859ff9a88dc56e1c69a5
   - 82392089771ad8b65d89408584d39966af9e7650
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T06:41:49Z
+updated-at: 2026-12-30T06:42:15Z
 updated-by: Berk
 claimed-by: 2E5HTK-worker
 claimed-at: 2026-12-30T05:26:41Z
@@ -45,7 +45,7 @@ round: 6
 back-from: testing
 back-by: lane
 back-count: 1
-question: "--join carries only a name: known limit with the root fix in the page follow-up (recommended), or build a line mark for --join now?"
+question: ""
 ---
 
 # Auf der Personenliste kann niemand den Schluessel einer anderen Person mitnehmen oder entfernen
