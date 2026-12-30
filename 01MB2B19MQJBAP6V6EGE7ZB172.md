@@ -21,7 +21,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:01Z
-updated-at: 2026-12-30T13:00:11Z
+updated-at: 2026-12-30T13:20:56Z
 updated-by: Berk
 claimed-by: 7ZB172-worker
 claimed-at: 2026-12-30T12:32:21Z
@@ -29,7 +29,7 @@ outcome-what: "Hinter S gibt es die Seite 'What jaira repeats by itself': alle 2
 outcome-why: "Abstaende standen fest im Code oder nur in settings.json, und niemand konnte sehen, was jaira von selbst tut und wann."
 outcome-resolves: "Alle sieben Punkte, Nachweis je Punkt. Offen nur der Blick eines Menschen. Selbst geprueft: Gleichzeitigkeit (settings.json unter Sperre; die Lauf-Zeiten schreibt die letzte Sitzung zusammengefuehrt), Fehlerwege (unlesbare Werte: Standard), Eingaben (0, negativ, ohne Einheit, zu gross, kein Text), Rechte (nur eigene Dateien)."
 executed-by: opus-5-6 low
-review-summary: none
+review-summary: "Full review of de2ead851. The settings (S) have a new page that lists all 24 tasks jaira repeats by itself: in commands, on the board, in 'jaira web', for workers on other computers and in the cockpit. Each says in a sentence what it does, how often, when it last ran, what else starts it, and either its shortest (and sometimes longest) interval with the reason, or why it cannot be changed. 14 can be changed there. The value goes into settings.json; the open board and a running cockpit take it without a restart, 'jaira web' at its next start. Values outside the bounds are refused on the page and pulled to the nearest allowed one when written by hand; an entry that cannot be read is named and never written over. One test fails when somebody adds a timer that is not listed (tried with an added timer), another when cockpit and page disagree. Tried on a throwaway board. Green: core/settings, bgrun, refsync, selfupdate, shipped, web, mod, internal/tui, wintrap, the role check, internal/cli for fetch, web and worker tests, and the whole cockpit suite (1495). The whole Go suite was not run, as the board's rule says."
 review-gaps: |-
   note: edge: the last run is noted where a timer fires. On a board without a usable remote the page says a fetch ran though none could; a look the system's own report of a change started is not noted, so the time shown can be too old. No task is started or left out by it
   note: edge: the cockpit asks once a minute whether pull requests and cleaning up are due, so 1m can become 2, and 'jaira web' asks for the other projects only with its own fetch: late, never lost
