@@ -19,7 +19,7 @@ commits:
   - 6102b25ac04099a1a6a0115a075c78970db3c853
   - 8d8891b716acb010086808ad43c26a4d61507c7e
 created-at: 2026-12-30T00:54:13Z
-updated-at: 2026-12-30T01:15:49Z
+updated-at: 2026-12-30T01:19:50Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -88,3 +88,4 @@ hunt-verdict: "fail: bughunt done at 8d8891b71, 2 Blocker (Kopie-Erkennung, frem
 - **2026-12-30 01:14 · Berk** — waiting: Bug-Hunt (frischer Agent) since 02:14
 - **2026-12-30 01:14 · Berk** — bughunt: done at 8d8891b71 - first hunt, 7 findings (4 change, 2 of them blockers, 3 pre-existing); concurrency, error paths, input, permissions checked; files: core/gitrepo/anybranch.go core/gitrepo/anybranch_test.go core/gitrepo/derive.go core/gitrepo/derive_test.go core/release/notes/MFVY5G.md internal/tui/diffpane.go internal/tui/diffpane_test.go
 - **2026-12-30 01:15 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-30 01:19 · Berk** — Nach dem Bug-Hunt geaendert, ersetzt die Entscheidungen (2) und (3) und die Notiz 'Falle': Fremd ist ein Commit nur, wenn sein Betreff andere Tickets nennt, die dieses Board kennt (Ref oder Datei); docs(README) oder fix(SHA256) zaehlt nicht. Kopie ist er nur, wenn keiner der beiden auf dem anderen aufbaut. Auf anderen Branches gilt wieder auch die lange ID; jairas Sicherungs-Commits fallen ueber ihren festen Betreff 'board: N ticket(s)' heraus. Neue Messung: 3 bis 49 ms mehr je Oeffnen.
