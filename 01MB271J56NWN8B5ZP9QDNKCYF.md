@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:15Z
-updated-at: 2026-12-30T05:52:23Z
+updated-at: 2026-12-30T05:52:26Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -30,8 +30,8 @@ outcome-resolves: "Window and keys in internal/tui/reject.go; confirmReject take
 executed-by: opus-5-6 medium
 review-summary: "none"
 review-gaps: none
-test-verdict: "pass: go test ./internal/tui -run 'Reject|EveryScreen|Unseen|Help' green, wintrap and shipped-version checks green on this branch; DoD 1-6 verified in the tree; real board at 60x24 in tmux: x and y typed into the reason, two enters left the ticket on the board, x cancelled; with the remote gone y said 'was not rejected ... Nothing was written' and the ticket stayed; with it back y rejected on the ref, 'no reason given'. Two writers: a ticket changed meanwhile is refused (TestADecisionOnAnUnseenChangeIsRefused). Item 7 left for the person. whole suite: not run (tests: affected)"
-hunt-verdict: "pass: bughunt done at ea30a99d1, 1 change (no blocker, note), 1 pre-existing (note for the person)"
+test-verdict: "pass: go test ./internal/tui -run 'Reject|EveryScreen|Unseen' green after the fix, 30x24 included; item 7 left for the person; whole suite: not run"
+hunt-verdict: "pass: stop-after-fix, no hunt in round 2"
 review-verdict: "accept: items 1 to 6 are met and tested, no blocker; one small edge to close now (buttons cut under 38 columns); item 7 waits for the person"
 review-round: 1
 review-verdict-gaps: |-
