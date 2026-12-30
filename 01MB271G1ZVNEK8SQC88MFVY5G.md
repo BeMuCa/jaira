@@ -16,7 +16,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:13Z
-updated-at: 2026-12-30T00:57:20Z
+updated-at: 2026-12-30T01:05:25Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -34,6 +34,7 @@ claimed-at: 2026-12-30T00:56:46Z
 - [ ] Ein Ticket mit eigenem Branch verhaelt sich wie bisher; Test
 - [ ] Das Oeffnen eines Tickets wird im jaira-Repo nicht spuerbar langsamer; Messung als Notiz
 - [ ] Release-Notiz in core/release/notes/<HANDLE>.md
+- [ ] seen by a person: ~/jaira-demo/demo-mfv.sh: beim Ticket mit Commits auf einem fremden Branch steht rechts der Code samt Branchname, beim Ticket ohne Code die Meldung 'No code found'
 
 ## Options
 
