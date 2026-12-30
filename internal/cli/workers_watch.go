@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -226,7 +225,7 @@ func watchHere(ctx context.Context, cmd *cobra.Command, s *ticket.Store, ids []s
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
-		case <-time.After(cmp.Or(every, watchHereEvery)):
+		case <-time.After(every):
 		}
 	}
 }

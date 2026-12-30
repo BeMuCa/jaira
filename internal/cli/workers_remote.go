@@ -367,8 +367,7 @@ The same lines are in 'jaira inbox', also when no watch runs.`,
 				return err
 			}
 			if len(args) > 0 {
-				every := every
-				if !cmd.Flags().Changed("every") {
+				if !cmd.Flags().Changed("every") || every <= 0 {
 					every = watchHereEvery
 				}
 				ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt)

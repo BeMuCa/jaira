@@ -324,10 +324,7 @@ func Record(home string, q Question, words string) error {
 	if words == "" {
 		return errors.New("the answer is empty")
 	}
-	closed, bad := closeWith(home, []Question{q}, words)
-	if closed == 0 && len(bad) == 0 {
-		return errors.New("that question was not closed")
-	}
+	_, bad := closeWith(home, []Question{q}, words)
 	return errors.Join(bad...)
 }
 
