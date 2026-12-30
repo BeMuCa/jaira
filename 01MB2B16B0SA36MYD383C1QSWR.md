@@ -1,7 +1,7 @@
 ---
 id: 01MB2B16B0SA36MYD383C1QSWR
 title: "Alte Notifications verschwinden von selbst, die Fristen stehen in den Settings"
-status: review
+status: signoff
 ready: true
 creator: Berk
 assignee: Berk
@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:03:57Z
-updated-at: 2026-12-30T09:18:45Z
+updated-at: 2026-12-30T09:18:46Z
 updated-by: Berk
 claimed-by: C1QSWR-worker
 claimed-at: 2026-12-30T09:12:50Z
@@ -47,6 +47,7 @@ review-verdict-gaps: |-
   note: limit: a pull request closed, reopened and closed again within 30 days of the expired entry is not announced a second time, nor is an assignment or a review request after a reopen, because the key is the same (core/refsync/prpoll.go); pressing x hides it the same way since before this ticket; written down as a known limit by the teamlead
   note: limit: an older jaira that writes the same inbox.json drops the new times and the remembered keys; the times then start again
 stop-after-fix: "true"
+given-back: 0 before round 4
 ---
 
 # Alte Notifications verschwinden von selbst, die Fristen stehen in den Settings
@@ -137,3 +138,4 @@ stop-after-fix: "true"
 - **2026-12-30 09:13 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-30 09:18 · Berk** — review: checked at 4282800d1: core/settings, core/inbox, internal/wintrap, the shipped-files test and the inbox and expiry tests of internal/cli and internal/tui green; demo board and settings rows driven by hand in a terminal on a build of this commit
 - **2026-12-30 09:18 · Berk** — review: done at 4282800d1
+- **2026-12-30 09:18 · Berk** — worked: review on opus-5-6 medium (by jaira move)
