@@ -1,7 +1,7 @@
 ---
 id: 01MB2W389H965JPWC05E87PK8C
 title: "Sammel: Warteschlange (jaira queue) - kleine Fehler"
-status: in-progress
+status: optimize
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -43,27 +43,39 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T07:02:10Z
-updated-at: 2026-12-30T08:56:55Z
+updated-at: 2026-12-30T09:14:39Z
 updated-by: Sascha
 worker-on: "73ae-5413-18d7-ffe3-8431 2026-12-30T08:37:18Z"
 claimed-by: NVV6MG-572911
 claimed-at: 2026-12-30T08:37:46Z
 executed-by: sonnet-5-6 medium
+outcome-what: "bgrun/selfupdate claim a run under a lock, future stamp is due; queue run makes a per-run temp folder on disk and removes it; Windows reports current job memory; suspended time is left out; a registry.lock held 5s by one holder is taken away"
+outcome-why: "fifth batch of queue faults: double background runs, /tmp filled, Windows peak counted for good, suspended runs falsifying plans and stopping the line"
+outcome-resolves: "items 1-5,7-9 with tests; item 6 (CI windows-latest) needs a PR and stays open"
+review-summary: none
 ---
 
 # Sammel: Warteschlange (jaira queue) - kleine Fehler
 
 ## Definition of Done
 
-- [ ] [EFVG49] Test: viele gleichzeitige Spawn-Aufrufe auf einen Stempel starten einen Lauf, fuer bgrun und selfupdate
-- [ ] [EFVG49] Test: ein Stempel aus der Zukunft gilt als faellig, fuer bgrun und selfupdate
-- [ ] [V8JV37] jaira queue run setzt TMPDIR (Windows: TMP und TEMP) auf einen neuen Ordner je Lauf ausserhalb eines RAM-Dateisystems; ein eigener Wert ausser dem Standardordner bleibt; Test
-- [ ] [V8JV37] Der Ordner ist nach dem Ende weg, auch nach Ctrl-C, TERM und mit schreibgeschuetzten Dateien darin; Reste eines gekillten Laufs raeumt der naechste weg; Test
-- [ ] [TCMV8M] Fuer steady wird unter Windows der jetzige Speicher des Jobs gelesen; Test mit einer Spitze am Anfang
+- [x] [EFVG49] Test: viele gleichzeitige Spawn-Aufrufe auf einen Stempel starten einen Lauf, fuer bgrun und selfupdate
+  proof: core/bgrun/claim_test.go TestOneOfManyStartsTheRun; core/selfupdate/claim_test.go TestOneOfManyRefreshes
+- [x] [EFVG49] Test: ein Stempel aus der Zukunft gilt als faellig, fuer bgrun und selfupdate
+  proof: core/bgrun/claim_test.go TestAStampFromTheFutureIsDue; core/selfupdate/claim_test.go TestOneOfManyRefreshes (from the future)
+- [x] [V8JV37] jaira queue run setzt TMPDIR (Windows: TMP und TEMP) auf einen neuen Ordner je Lauf ausserhalb eines RAM-Dateisystems; ein eigener Wert ausser dem Standardordner bleibt; Test
+  proof: core/queue/tmp.go TempDir; core/queue/tmp_test.go TestTempDir; internal/cli/queue_tmp_unix_test.go TestQueueRunHasATemporaryFolderOfItsOwn
+- [x] [V8JV37] Der Ordner ist nach dem Ende weg, auch nach Ctrl-C, TERM und mit schreibgeschuetzten Dateien darin; Reste eines gekillten Laufs raeumt der naechste weg; Test
+  proof: internal/cli/queue_tmp_unix_test.go TestQueueRunHasATemporaryFolderOfItsOwn (end, SIGINT, SIGTERM, kill -9); core/queue/tmp_test.go TestTempDir (read-only)
+- [x] [TCMV8M] Fuer steady wird unter Windows der jetzige Speicher des Jobs gelesen; Test mit einer Spitze am Anfang
+  proof: core/queue/run_windows.go jobMemory; core/queue/run_windows_test.go TestJobMemoryFallsAfterAPeak (compiled with GOOS=windows, not run here)
 - [ ] [TCMV8M] In der CI auf windows-latest gruen
-- [ ] [3ZWDH6] Stillstand zaehlt nicht als Laufzeit; Test
-- [ ] [3ZWDH6] Ein angehaltener Prozess mit registry.lock haelt die anderen hoechstens eine genannte Zeit auf; Test
-- [ ] core/release/notes/<ID>.md
+- [x] [3ZWDH6] Stillstand zaehlt nicht als Laufzeit; Test
+  proof: core/queue/run_unix.go usage.idle; core/queue/run_unix_test.go TestUsageLeavesOutSuspendedTime
+- [x] [3ZWDH6] Ein angehaltener Prozess mit registry.lock haelt die anderen hoechstens eine genannte Zeit auf; Test
+  proof: core/queue/lock_unix.go registry (staleAfter 5s); core/queue/registry_unix_test.go TestRegistryIsTakenFromAStuckHolder
+- [x] core/release/notes/<ID>.md
+  proof: core/release/notes/87PK8C.md
 
 ## Options
 
@@ -79,3 +91,5 @@ executed-by: sonnet-5-6 medium
 - **2026-12-30 08:37 · Sascha** — parent session: uds:/run/user/1001/cc-socks/2189739.sock
 - **2026-12-30 08:56 · Sascha** — waiting: internal/cli queue tests in the heavy queue (background) since 08:56
 - **2026-12-30 08:56 · Sascha** — decisions: future stamp is due when more than Every ahead (same as selfupdate.Stale already had); temp folder /var/tmp/jaira-<uid>/run-*, else ~/.jaira/tmp, Windows %TEMP%/jaira-runs; registry.lock is taken away from the same holder after 5 s (poll, no pid check: covers SIGSTOP and frozen too); suspended time = all processes T, or a look late by >3 intervals without the work it would have done. DoD 6 (CI windows-latest) can only run on a PR: stays open.
+- **2026-12-30 09:14 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 09:14 · Sascha** — worked: critique on sonnet-5-6 medium (by jaira move)

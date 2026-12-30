@@ -474,7 +474,7 @@ type usage struct {
 // stopped: all of it when everybody in it is, and all but one look's worth when
 // this process was not there to look for much longer than that and the tree did
 // not do what it would have done at work, at cores as before.
-func (u *usage) idle(gap time.Duration, halted bool, did, cores float64) time.Duration {
+func idle(gap time.Duration, halted bool, did, cores float64) time.Duration {
 	switch {
 	case halted:
 		return gap
@@ -555,7 +555,7 @@ func (u *usage) add(alive []process, group float64) bool {
 	total := max(u.total, u.spent, group)
 	gap := at.Sub(since)
 	halted := !slices.ContainsFunc(alive, func(p process) bool { return !p.stopped })
-	off := u.idle(gap, halted, total-u.total, u.now.Cores)
+	off := idle(gap, halted, total-u.total, u.now.Cores)
 	u.stopped += off
 	cores := (total - u.total) / max(0.1, (gap-off).Seconds())
 	u.total = total
@@ -583,7 +583,7 @@ func (u *usage) whole(end *os.ProcessState) (Load, bool) {
 	// Ended before the next look after a stop. Without any look nobody can tell
 	// a stopped run from an idle one.
 	if !u.last.IsZero() {
-		ran -= u.idle(time.Since(u.last), false, spent-u.total, u.now.Cores)
+		ran -= idle(time.Since(u.last), false, spent-u.total, u.now.Cores)
 	}
 	took := ran.Seconds()
 	return Load{Cores: spent / max(0.1, took), MemMB: peak, Seconds: max(1, int(took+0.5))}, clean
