@@ -21,7 +21,7 @@ related: []
 follows: 01MAVJYVV2K84W0D10DQCN3SY9
 commits: []
 created-at: 2026-12-30T01:14:04Z
-updated-at: 2026-12-30T06:09:59Z
+updated-at: 2026-12-30T06:10:51Z
 updated-by: Berk
 claimed-by: PZ2DQ5-worker
 claimed-at: 2026-12-30T05:59:11Z
@@ -83,3 +83,4 @@ back-count: 1
 - **2026-12-30 06:09 · Berk** — hunt report: 2 findings, 1 of them change (an edge, no blocker) and 1 pre-existing, both notes on PZ2DQ5 | read whole: internal/tui/inbox.go, inbox_test.go, inboxanswer.go and the release note; of the rest of internal/tui only fitWindow, clipHeight, truncate and the users of the row list | the notification tests pass and a random walk (25 boards, 80 keys each: height, width, cursor in view, unique row ids) found nothing; the whole internal/tui suite was not run, the suite queue was taken by another run
 - **2026-12-30 06:09 · Berk** — bughunt: done at 61a8b5ea1 - first hunt, 2 findings (1 change, 0 of them blockers, 1 pre-existing); concurrency, error paths, input, permissions checked; files: core/release/notes/PZ2DQ5.md internal/tui/inbox.go internal/tui/inbox_test.go
 - **2026-12-30 06:09 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-30 06:10 · Berk** — stop-after-fix set by the worker: the correction is under 50 lines and touches no lock and no parser. The count row that leaves hands the selection to its heading; a detail that exactly fits keeps its last line.
