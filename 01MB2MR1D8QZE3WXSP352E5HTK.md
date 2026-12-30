@@ -19,7 +19,7 @@ related: []
 follows: 01MAVJY9KFK1KY9S9TA3ZX93X2
 commits: []
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T05:49:07Z
+updated-at: 2026-12-30T05:49:10Z
 updated-by: Berk
 claimed-by: 2E5HTK-worker
 claimed-at: 2026-12-30T05:26:41Z
@@ -57,7 +57,7 @@ executed-by: opus-5-6 medium
 - [x] people: eine Regel an einer Stelle (Person.Has, List.leave): ein Rechner nimmt nur den eigenen Schluessel mit
 - [x] failing tests: Join, Alias, neuer Name von einer geteilten Zeile
 - [x] Claim und Alias auf die Regel stellen
-- [ ] Box.holds: Mailbox und distrust fragen dieselbe Regel, auf der neuesten Liste
+- [x] Box.holds: Mailbox und distrust fragen dieselbe Regel, auf der neuesten Liste
 - [ ] trust --own unterschreibt nur auf einer Zeile mit dem eigenen Schluessel
 - [ ] CLI nennt, was zurueckbleibt; Hilfe, COMMANDS.md, ADR 0080, Release-Notiz
 - [ ] Demo
