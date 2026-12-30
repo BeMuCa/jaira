@@ -1,7 +1,7 @@
 ---
 id: 01MB271J56NWN8B5ZP9QDNKCYF
 title: "Beim Ablehnen mit R fragt ein Fenster nach und erklaert, was passiert"
-status: review
+status: in-progress
 ready: true
 creator: Berk
 goal: "Wer auf dem Board R drueckt, sieht erst ein Fenster, das erklaert, was Ablehnen bewirkt, und lehnt nur mit einer zweiten, bewussten Taste ab."
@@ -42,6 +42,10 @@ review-verdict-gaps: |-
   note: limit: in a low window (60x14, 120x8) the explanation is shortened or left out so that the buttons and the end of the reason stay in view; the comment on rejectWindow says so
   note: elsewhere: internal/tui/model.go:2367 (notify) - a background error message that arrives while a reason is typed closes the window and drops the text, and the next letters run as board keys (q closes the message, x archives the card under the cursor; jaira restore undoes it). The old prompt did the same; new ticket
 review-check: "1. cd ~/code/X_General/jaira-GZ9QM1 && D=$(mktemp -d) && PATH=$HOME/.local/go/bin:$PATH sh scripts/demoworld.sh \"$D\" && JAIRA_HOME=$D/home JAIRA_LANES_DIR=$D/home/lanes JAIRA_DEFAULT_BOARD=$D/home/default-board.md JAIRA_USER=Demo JAIRA_NO_UPDATE_CHECK=1 \"$D/bin/jaira\" -C \"$D/checkout-service\" board  (a throwaway demo board, none of your tickets)  2. press R - a window names the ticket, says it moves to .jaira/archive/ and how it comes back, and shows [ y reject ] and [ x cancel ]  3. type: yes, x and y are letters - all of it stands in the reason and the window stays open  4. press enter, then enter again - the buttons light up, nothing is rejected  5. press x - the window closes and the card is still in Backlog  6. press R, enter, y - a message says \"no reason given\" and names the file for jaira restore; the card is gone from the board"
+round: 2
+back-from: review
+back-by: lane
+back-count: 1
 ---
 
 # Beim Ablehnen mit R fragt ein Fenster nach und erklaert, was passiert
@@ -89,3 +93,4 @@ review-check: "1. cd ~/code/X_General/jaira-GZ9QM1 && D=$(mktemp -d) && PATH=$HO
 - **2026-12-30 05:47 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-30 05:49 · Berk** — review: done at ea30a99d1
 - **2026-12-30 05:49 · Berk** — review: fix-now: internal/tui/reject.go:77 - put [ y reject ] and [ x cancel ] on two lines when they do not fit the window width (terminal under 38 columns), and add a narrow size to TestTheRejectWindowSaysWhatHappens
+- **2026-12-30 05:49 · Berk** — worked: review on opus-5-6 medium (by jaira move)
