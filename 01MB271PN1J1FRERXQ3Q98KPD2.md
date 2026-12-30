@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:20Z
-updated-at: 2026-12-30T09:39:24Z
+updated-at: 2026-12-30T09:39:26Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -32,6 +32,7 @@ round: 2
 back-from: critique
 back-by: lane
 back-count: 1
+review-gaps: "none removed: the edit form, the lane contract and 'jaira set' all go through SetQuestion/JoinQuestion. Left: seven files read t.Question as text and need no kind."
 ---
 
 # Die Human-Lane unterscheidet Frage, Aufgabe und Information
