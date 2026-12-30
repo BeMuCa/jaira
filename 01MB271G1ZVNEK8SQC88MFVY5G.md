@@ -20,7 +20,7 @@ commits:
   - 8d8891b716acb010086808ad43c26a4d61507c7e
   - cf5a3b239d069069e03b1b7766b9e2896f41ea4d
 created-at: 2026-12-30T00:54:13Z
-updated-at: 2026-12-30T01:20:08Z
+updated-at: 2026-12-30T01:20:20Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -94,3 +94,4 @@ hunt-verdict: "fail: bughunt done at 8d8891b71, 2 Blocker (Kopie-Erkennung, frem
 - **2026-12-30 01:20 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-30 01:20 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-30 01:20 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-30 01:20 · Berk** — waiting: Bug-Hunt der Korrektur (frischer Agent) since 02:20
