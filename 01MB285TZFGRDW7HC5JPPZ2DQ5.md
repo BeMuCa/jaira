@@ -21,7 +21,7 @@ related: []
 follows: 01MAVJYVV2K84W0D10DQCN3SY9
 commits: []
 created-at: 2026-12-30T01:14:04Z
-updated-at: 2026-12-30T09:19:17Z
+updated-at: 2026-12-30T09:19:39Z
 updated-by: Berk
 claimed-by: PZ2DQ5-worker
 claimed-at: 2026-12-30T05:59:11Z
@@ -95,3 +95,4 @@ given-back: 0 before round 2
 - **2026-12-30 06:11 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-30 06:18 · Berk** — review: done at bd4f182a2
 - **2026-12-30 06:18 · Berk** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-30 09:19 · Berk** — report: notifications by section, arrows that are true, all bright | signoff, context unknown | open: seen by a person, notes in review-gaps
