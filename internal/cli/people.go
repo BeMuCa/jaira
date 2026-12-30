@@ -329,7 +329,7 @@ not count. This computer's own key is refused with exit 3.`,
 
 // tellName is how a person makes this computer hold the name of a line of theirs.
 func tellName() string {
-	how := "tell this computer the name of the line: jaira whoami --set <name>, or add it to ~/.jaira/identity"
+	how := "tell this computer the name of the line: jaira whoami --set <name> (--here instead of --set for this board only), or add it to ~/.jaira/identity"
 	if coreidentity.ByEnv() {
 		return "unset JAIRA_USER, which hides your other names, and " + how
 	}
@@ -370,7 +370,7 @@ that is not among yours is refused with exit 5, this computer's with exit 3.`,
 			case errors.Is(err, inbox.ErrThisComputer):
 				return fail(ExitValidation, "this_computer", "%v (%s); nothing was changed. 'jaira people trust <your name>' lists the keys of your other computers", err, inbox.Clean(hostName()))
 			case errors.Is(err, inbox.ErrNoSuchKey):
-				return fail(ExitNotFound, "no_such_key", "%v - 'jaira people trust <your name>' lists them. If your line is called by a name this computer does not know, tell it: jaira whoami --set <name>", err)
+				return fail(ExitNotFound, "no_such_key", "%v - 'jaira people trust <your name>' lists them. If your line is called by a name this computer does not know, tell it: jaira whoami --set <name> (--here instead of --set for this board only)", err)
 			case errors.Is(err, inbox.ErrNotSigned):
 				return fail(ExitError, "error", "the key counts as yours no more here, but it is still on the people list: %v - run it again", err)
 			case err != nil:

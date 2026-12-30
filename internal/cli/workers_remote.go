@@ -289,7 +289,7 @@ A person types this at a terminal; it is refused anywhere else.`,
 				return nil
 			}
 			if peers, err := node.Peers(); err == nil && inbox.TypedID(args[0]) == peers[0].ID {
-				return fail(ExitValidation, "this_computer", "%v (%s); nothing was changed. Run the command on the computer that is to start workers there, with its fingerprint",
+				return fail(ExitValidation, "this_computer", "%v (%s); nothing was changed. Give the fingerprint of the other computer here, or run this one on the computer that is to run the workers",
 					inbox.ErrThisComputer, inbox.Clean(hostName()))
 			}
 			if !rm && !atATerminal() {

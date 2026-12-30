@@ -4,3 +4,4 @@
 - Read the refusals of 'jaira people trust' and 'jaira people distrust' for the command to run next.
 - After 'jaira people distrust', check the keys it lists as signed by the dropped one; '--json' names them as 'signed_by_it'.
 - A question you answered stays answered when you delete the answer in 'jaira messages'.
+- 'jaira people trust <name>' and 'jaira worker allow' now name this computer in their lists, also in 'jaira worker allow --json'.
