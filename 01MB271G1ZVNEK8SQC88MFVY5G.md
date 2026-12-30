@@ -23,12 +23,12 @@ commits:
   - c8649a014177e82a4c65a33cb05550a3819f9584
   - 557617e0a9d345b58da3d31b5f905da7f106d586
 created-at: 2026-12-30T00:54:13Z
-updated-at: 2026-12-30T01:58:31Z
+updated-at: 2026-12-30T02:09:20Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
-claimed-by: MFVY5G-worker
-claimed-at: 2026-12-30T00:56:46Z
+claimed-by: MFVY5G-review
+claimed-at: 2026-12-30T02:09:20Z
 outcome-what: "Der Diff neben einem Ticket sucht dessen Commits auf HEAD und allen lokalen und Remote-Branches (core/gitrepo CommitsOnAnyBranch), zeigt nur die dieses Tickets, jede Kopie einmal, und nennt den Branch. Ohne Commit steht dort: Code auf einem anderen Rechner oder Ticket ohne Code."
 outcome-why: "Gesucht wurde nur ein Branch mit dem Ticketnamen, sonst HEAD. Lagen mehrere Tickets auf einem Branch, fand der Diff nichts und riet zum Pushen."
 outcome-resolves: "R68J0X, 3ADC5S, BKHK32 und JAS3WT zeigen im echten Repo ihren Code. Geprueft: gleichzeitige Aenderung (nur lesend), Fehlerwege (git-Fehler erscheint als rote Meldung), ungewoehnliche Eingaben (HEAD ohne Commit, kaputte ID, fehlende und abgekuerzte Commits, Kopien), Rechte (nur gepruefte IDs gehen an git). Offen fuer die Person: der Punkt 'seen by a person'."
