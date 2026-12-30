@@ -1,7 +1,7 @@
 ---
 id: 01MB271RZZA239P2Y1DS0PME2J
 title: "Ziel eines Tickets ist allein verstaendlich, ohne andere Tickets oder Berichte zu kennen"
-status: critique
+status: optimize
 ready: true
 creator: Berk
 goal: "Ein Mensch, der nur Titel und Ziel eines Tickets liest, weiss, was am Ende anders ist und fuer wen."
@@ -19,7 +19,7 @@ commits:
   - e077f9f3679e4e34ba2793f2a69e36c13c74ecf3
   - 7ec5d2d7ab06e7992d91e0ec8e0d372e8d4293a9
 created-at: 2026-12-30T00:54:22Z
-updated-at: 2026-12-30T06:52:50Z
+updated-at: 2026-12-30T06:52:51Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -83,3 +83,4 @@ blocker-rule: "a warning on a goal that says itself what is wanted, or a ticket 
 - **2026-12-30 06:51 · Berk** — bughunt: done at e077f9f36 - first hunt, 3 findings (2 change, 0 of them blockers, 1 pre-existing); concurrency, error paths, input, permissions checked; files: .claude/skills/jaira/SKILL.md .jaira/lanes/brainstorm.md core/board/announce.go core/board/announce_test.go core/lane/builtin/05-brainstorm.md core/release/notes/0PME2J.md core/role/builtin/jaira-role-brainstorm/SKILL.md core/role/jaira/SKILL.md core/shipped/lanes/brainstorm.0d6a105f8d5178d8.md.gz core/shipped/shipped.sha256 internal/cli/goal_test.go internal/cli/tickets.go
 - **2026-12-30 06:52 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
 - **2026-12-30 06:52 · Berk** — critique and optimize in one pass over the fix (2 files changed, 13 insertions(+), 4 deletions(-)): read as the answer to the hunt's two findings; the start branch lost its free words instead of getting exceptions, nothing left over. Known and let stand, by the acceptance rule: a lower-case handle and a second pointer after an unknown one give no warning.
+- **2026-12-30 06:52 · Berk** — worked: critique on opus-5-6 low (by jaira move)
