@@ -21,7 +21,7 @@ related: []
 follows: 01MAVJYVV2K84W0D10DQCN3SY9
 commits: []
 created-at: 2026-12-30T01:14:04Z
-updated-at: 2026-12-30T06:01:00Z
+updated-at: 2026-12-30T06:01:04Z
 updated-by: Berk
 claimed-by: PZ2DQ5-worker
 claimed-at: 2026-12-30T05:59:11Z
@@ -48,7 +48,7 @@ claimed-at: 2026-12-30T05:59:11Z
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 - [x] a row under the entries that says how many are hidden, and arrows by what stands below
-- [ ] indent, blank line, one brightness
+- [x] indent, blank line, one brightness
 - [ ] keep the selection in view with the extra lines
 - [ ] tests and release note
 
