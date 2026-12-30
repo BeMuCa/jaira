@@ -32,7 +32,7 @@ commits:
   - 9e66033a34b115d9fb40f23db3724624d8f87647
   - f59585f2d6ff57595f1fde3a14329a093a3c9049
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T09:17:50Z
+updated-at: 2026-12-30T09:20:52Z
 updated-by: Berk
 claimed-by: 2E5HTK-review
 claimed-at: 2026-12-30T09:16:50Z
@@ -267,3 +267,4 @@ review-verdict-gaps: |-
 - **2026-12-30 09:17 · Berk** — review: accepted at f59585f2d, but the move to signoff was refused: the last hunt covers 661811ddf, and 163183e3b and f59585f2d changed hunted files since. The review did not pass --force and did not write a hunt line, as it was no hunt. Way on, by the teamlead's decision of 07:52: one hunter reads only the diff 661811ddf..f59585f2d and only a leak, lost data or a crash is fixed; or a person passes --force. Then: jaira move 2E5HTK --to signoff --executed-by 'opus-5-6 medium'.
 - **2026-12-30 09:17 · Berk** — Review accepted f59585f2d; jaira refuses signoff until a hunt covers HEAD (last one: 661811ddf). Options: 1. (Recommended) one hunter reads only 661811ddf..f59585f2d, as the 07:52 decision allows where the gate insists; only a leak, lost data or a crash is fixed. 2. A person moves it with --force.
 - **2026-12-30 09:17 · Berk** — decision (teamlead 2026-12-30): hunt: option 1. One hunter reads only 661811ddf..f59585f2d, because jaira's gate asks for it; this replaces 'no further hunt' of the decision before. Only a leak, lost data or a crash is fixed, everything else is a note. No --force. Then signoff. Decided by the teamlead session, not by Berk.
+- **2026-12-30 09:20 · Berk** — bughunt: change: core/people/people.go:543 - edge, no blocker. class: since Link leaves no line, this computer's key can stay on the line of git's name while its id is on another line, and nothing tells the person: Elsewhere (people.go:482) leaves out every line of Of, which has that one, and Unsaid is nil as the id is found; so jaira whoami and other_keys.elsewhere are silent though this computer still opens what is written to that line. example: "Berk: id=mine" and "dev: jaira-key-M, jaira-key-O", git name dev, Claim(Berk, Link): nothing changed, Elsewhere is empty; jaira whoami --set Berk (Rename) does move the key. Before 163183e3b Link moved it. How such a list comes about was only read, not built: a key put on dev after the id, as by an agent under JAIRA_USER=dev or jaira 0.8. ran: overlay test on Claim and Elsewhere in core/people
