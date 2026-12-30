@@ -1,7 +1,7 @@
 ---
 id: 01MB2MR1D8QZE3WXSP352E5HTK
 title: Auf der Personenliste kann niemand den Schluessel einer anderen Person mitnehmen oder entfernen
-status: in-progress
+status: optimize
 ready: true
 creator: Berk
 assignee: Berk
@@ -17,26 +17,38 @@ tags:
 blocked-by: []
 related: []
 follows: 01MAVJY9KFK1KY9S9TA3ZX93X2
-commits: []
+commits:
+  - d51065173449239da99b819256a73793b4fe51c3
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T05:30:29Z
+updated-at: 2026-12-30T05:50:02Z
 updated-by: Berk
 claimed-by: 2E5HTK-worker
 claimed-at: 2026-12-30T05:26:41Z
-executed-by: opus-5-6 medium
+executed-by: opus-5-6 low
+outcome-what: "A computer moves or removes only its own message key on the people list: whoami --join/--set/--here take only that key along and name the others, people alias takes no line of keys, people distrust and trust --own ask on the newest list whether this computer stands on the line."
+outcome-why: "Keys of two people can stand on one line since 0.8; join, alias and distrust went by the name alone, so one could take or remove the other's key."
+outcome-resolves: "One rule in core/people (Person.Has, List.leave) and Box.holds; tests per item. Checked: a lost race runs the change again on the newer list, offline changes nothing, a computer without a key, damaged key words, two lines of one name."
+review-summary: none
 ---
 
 # Auf der Personenliste kann niemand den Schluessel einer anderen Person mitnehmen oder entfernen
 
 ## Definition of Done
 
-- [ ] whoami --join nimmt nur den Schluessel des eigenen Rechners mit; ein fremder bleibt zurueck und wird genannt; Test
-- [ ] people distrust aendert eine Zeile nur, wenn sie nach derselben Regel wie beim Postfach zum eigenen Rechner gehoert; sonst sagt es, was zu tun ist; Test
-- [ ] Alle Befehle, die Schluessel auf der Liste aendern, sind durchgesehen und stehen mit ihrer Regel als Notiz am Ticket
-- [ ] Zwei Rechner derselben Person behalten beide ihr Postfach; Test
-- [ ] Release-Notiz in core/release/notes/<HANDLE>.md
-- [ ] jaira people alias nimmt keine Zeile mit dem Schluessel eines anderen Rechners mehr mit: es lehnt ab (Exit 3) und sagt, was auf jenem Rechner zu tun ist; Test
-- [ ] Wer sich von einer geteilten Zeile aus 0.8 unter eigenem Namen anmeldet, nimmt seinen Schluessel mit: er steht danach auf keiner fremden Zeile mehr, und beide behalten ihr Postfach; Test
+- [x] whoami --join nimmt nur den Schluessel des eigenen Rechners mit; ein fremder bleibt zurueck und wird genannt; Test
+  proof: core/people/people.go leave; TestAComputerTakesOnlyItsOwnKey, TestTwoPeopleLeaveASharedLineWithTheirOwnKey
+- [x] people distrust aendert eine Zeile nur, wenn sie nach derselben Regel wie beim Postfach zum eigenen Rechner gehoert; sonst sagt es, was zu tun ist; Test
+  proof: core/inbox/mailbox.go holds, core/inbox/trust.go Disown; TestDistrustLeavesTheLineOfSomebodyElse
+- [x] Alle Befehle, die Schluessel auf der Liste aendern, sind durchgesehen und stehen mit ihrer Regel als Notiz am Ticket
+  proof: note 'Durchsicht aller Befehle' on this ticket
+- [x] Zwei Rechner derselben Person behalten beide ihr Postfach; Test
+  proof: TestTwoComputersOfAnOlderJairaKeepTheMailbox, TestAnotherComputerJoinsTheMailbox, TestTwoPeopleLeaveASharedLineWithTheirOwnKey
+- [x] Release-Notiz in core/release/notes/<HANDLE>.md
+  proof: core/release/notes/2E5HTK.md
+- [x] jaira people alias nimmt keine Zeile mit dem Schluessel eines anderen Rechners mehr mit: es lehnt ab (Exit 3) und sagt, was auf jenem Rechner zu tun ist; Test
+  proof: core/people/people.go Alias (ErrOtherKey); TestALineOfKeysIsTakenByItsComputerOnly, TestUnaliasTakesANameOffAndCountsItsTickets
+- [x] Wer sich von einer geteilten Zeile aus 0.8 unter eigenem Namen anmeldet, nimmt seinen Schluessel mit: er steht danach auf keiner fremden Zeile mehr, und beide behalten ihr Postfach; Test
+  proof: core/people/people.go Claim, leave; TestTwoPeopleLeaveASharedLineWithTheirOwnKey
 
 ## Options
 
@@ -47,16 +59,19 @@ executed-by: opus-5-6 medium
 
 <Steps, in order — filled in by the pre-process step, or by you.>
 
-- [ ] people: eine Regel an einer Stelle (Person.Has, List.leave): ein Rechner nimmt nur den eigenen Schluessel mit
-- [ ] failing tests: Join, Alias, neuer Name von einer geteilten Zeile
-- [ ] Claim und Alias auf die Regel stellen
-- [ ] Box.holds: Mailbox und distrust fragen dieselbe Regel, auf der neuesten Liste
-- [ ] trust --own unterschreibt nur auf einer Zeile mit dem eigenen Schluessel
-- [ ] CLI nennt, was zurueckbleibt; Hilfe, COMMANDS.md, ADR 0080, Release-Notiz
-- [ ] Demo
+- [x] people: eine Regel an einer Stelle (Person.Has, List.leave): ein Rechner nimmt nur den eigenen Schluessel mit
+- [x] failing tests: Join, Alias, neuer Name von einer geteilten Zeile
+- [x] Claim und Alias auf die Regel stellen
+- [x] Box.holds: Mailbox und distrust fragen dieselbe Regel, auf der neuesten Liste
+- [x] trust --own unterschreibt nur auf einer Zeile mit dem eigenen Schluessel
+- [x] CLI nennt, was zurueckbleibt; Hilfe, COMMANDS.md, ADR 0080, Release-Notiz
+- [x] Demo
 
 ## Progress
 - **2026-12-30 05:30 · Berk** — Klasse: ein Schluessel wechselt die Zeile der Personenliste oder verschwindet von ihr, ohne dass der Rechner, dem er gehoert, es sagt. Regel, in core/people: ein Befehl bewegt nur den Schluessel des Rechners, auf dem er laeuft. Entfernen darf ihn ausserdem, wer nach der Postfach-Regel auf der Zeile steht (id oder eigener Schluessel).
 - **2026-12-30 05:30 · Berk** — Durchsicht aller Befehle, die Schluessel auf der Liste aendern: 1. mailbox on / das Nachtragen beim Holen (Box.publishKey): nur der eigene Schluessel, nur auf eine Zeile nach Box.line; bleibt. 2. mailbox off: aendert keinen Schluessel, nur das Zeichen, Regel Box.line; bleibt. 3. whoami --join (auch Frage am Terminal und jaira web): nahm die ganze Zeile mit; jetzt nur den eigenen Schluessel, fremde bleiben und werden genannt. 4. whoami --set/--here und das Verknuepfen beim Holen: gaben dem Rechner eine neue Zeile und liessen seinen Schluessel auf der fremden; jetzt geht er mit. Benennt --set die eigene Zeile um, bleiben alle Schluessel darauf (es ist dieselbe Zeile) und fremde werden genannt. 5. people alias: nahm eine Zeile mit fremden Schluesseln mit; jetzt nur, wenn alle Schluessel darauf die des eigenen Rechners sind, sonst Exit 3. 6. people trust --own: setzt nur eine Unterschrift; auf der neuesten Liste nur noch dort, wo der eigene Schluessel steht. 7. people distrust: fragte nur den Namen; jetzt Box.holds, dieselbe Regel wie das Postfach. Die eigene Unterschrift nimmt es ueberall weg. 8. people rename, unalias: aendern Namen, keine Schluessel; bleiben.
 - **2026-12-30 05:30 · Berk** — Entscheidung (Worker, vom Betreuer zu bestaetigen): 'people alias' uebernimmt die Zeile eines anderen Rechners nicht mehr, auch wenn es derselbe Mensch ist. Die Liste kann beides nicht unterscheiden, und ein neuer Klon verschluesselt sofort an jeden Schluessel, der auf der Zeile steht. Preis: der andere Rechner fuehrt einmal 'jaira whoami --set <Name>' und '--join' aus. Verworfen: --set auf einer geteilten Zeile aufzuteilen statt umzubenennen; das haette zwei Rechner eines Menschen still getrennt.
 - **2026-12-30 05:30 · Berk** — worked: pre-process on opus-5-6 medium (by jaira move)
+- **2026-12-30 05:49 · Berk** — Vor dem Wechsel liest writeName noch die Nachrichten der geteilten Zeile (takeSharedMail): danach holt dieser Rechner den Posteingang jener Zeile nicht mehr. Was man selbst von der geteilten Zeile verschickt hat und noch niemand geholt hat, gilt danach als nicht bewiesen; der Schluessel muesste dafuer auf der fremden Zeile bleiben, und genau das soll er nicht. whoami sagt es.
+- **2026-12-30 05:49 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
+- **2026-12-30 05:50 · Berk** — worked: critique on opus-5-6 low (by jaira move)

@@ -588,9 +588,6 @@ func unseen(r rune) bool {
 
 func same(a, b string) bool { return strings.EqualFold(strings.TrimSpace(a), strings.TrimSpace(b)) }
 
-// goesBy says whether name is the jaira name or an alias of p.
-func goesBy(p *Person, name string) bool { return same(p.Name, name) || containsFold(p.Aliases, name) }
-
 func containsFold(list []string, v string) bool {
 	return slices.ContainsFunc(list, func(x string) bool { return same(x, v) })
 }
