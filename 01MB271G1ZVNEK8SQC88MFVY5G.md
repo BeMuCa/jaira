@@ -19,7 +19,7 @@ commits:
   - 6102b25ac04099a1a6a0115a075c78970db3c853
   - 8d8891b716acb010086808ad43c26a4d61507c7e
 created-at: 2026-12-30T00:54:13Z
-updated-at: 2026-12-30T01:13:52Z
+updated-at: 2026-12-30T01:13:55Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -76,3 +76,4 @@ review-gaps: "Entfernt: eine unnoetige Listenkopie in CommitsOnAnyBranch. Gelass
 - **2026-12-30 01:09 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-30 01:10 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-30 01:13 · Berk** — bughunt: change: blocker: core/gitrepo/anybranch.go:109-117 - class: two different commits of one branch that share author, author second and subject are taken for a rebased copy, and one is dropped; the switch keeps both only when both are on HEAD (rank 2), not when both lie on one other branch (rank 1), nor when one is an ancestor of the other. Example: feat/round holds one.go as 'feat(X): a' and two.go committed with 'git commit -C HEAD' (reuses message and author date), or two scripted 'fix(X): review findings' in one second: the pane shows two.go alone and says nothing, so a person accepts code they never saw. ran: scratch test through ticketDiff (files=[two.go]) and CommitsOnAnyBranch (1 of 2 on a branch, 2 of 2 on HEAD). No such pair is in this repository's own history today.
+- **2026-12-30 01:13 · Berk** — bughunt: change: blocker: core/gitrepo/anybranch.go:104 with named.go:177 - class: the owner filter takes any six capitals or digits in a scope for a ticket handle, and does not see a handle written in small letters, while the search that found the commit ignores case; so a commit that does name the ticket is dropped, on HEAD too, where the pane showed it before this change. Examples: 'docs(README): a' with the handle in the body gives 'No code found ... no commit on any branch here belongs to X' for a commit on HEAD (same for SCHEMA, CONFIG, DOCKER); 'fix(ZZZZZ9, a3k9qp): both' is dropped for A3K9QP. The Commits block of the sign-off screen (internal/tui/signoff.go:133) uses CommitsForTicket and still lists it, so the two halves of one screen disagree. ran: scratch test through ticketDiff (README) and CommitsOnAnyBranch (small letters): 0 commits.
