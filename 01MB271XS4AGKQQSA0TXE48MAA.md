@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:27Z
-updated-at: 2026-12-30T07:06:16Z
+updated-at: 2026-12-30T07:06:19Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -35,7 +35,8 @@ claimed-at: 2026-12-30T07:03:16Z
   proof: internal/tui/notetickets_test.go (each test checks the entry after esc)
 - [x] Tickets im Logbook, im Archiv oder nur auf dem Ref oeffnen sich lesend oder sagen, wo sie liegen; Test
   proof: internal/tui/notetickets_test.go TestMOnTicketsOffTheBoard, TestMOpensATicketThatIsOnlyOnItsRef
-- [ ] Release-Notiz in core/release/notes/<HANDLE>.md; Hilfe (?) stimmt
+- [x] Release-Notiz in core/release/notes/<HANDLE>.md; Hilfe (?) stimmt
+  proof: core/release/notes/E48MAA.md; line 'i' of the help in internal/tui/view.go
 
 ## Options
 
