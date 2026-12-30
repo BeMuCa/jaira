@@ -59,9 +59,13 @@ use it, and what ends it.
 
 - Whoever has the released computer, or its key, does here what the teamlead session may do, until
   `jaira steer off`. Text of somebody else that is pasted into such a message is carried out as well.
-- An agent and its person are one user of a computer. An agent that types into a terminal like a
-  person, and hides that it is one or is one jaira does not know, could release a key or write at a prompt; it
-  could also edit any file. The gate keeps out an agent or a script that only runs commands.
+- **What an agent of the person on the same computer can still do.** It is the same user, so no check of jaira
+  stops one that means to: it can open a terminal of its own, take the variables that name it out of the
+  environment, and type at the prompts of `jaira steer allow` and `jaira msg`, or press keys in the Chat tab;
+  and it can read the secret key and write what it likes with it. On the receiving computer that is a release or
+  a raised level, on the sending one a message that passes for the person's own. What the prompts do stop is an agent or
+  a script that only runs commands, also in a terminal, and one that does what a message or a file tells it
+  without setting out to get around them.
 - That an agent asks first, and says where a message came from, is an instruction to it.
 - `off` does not stop work that has begun.
 - Two clones of one repository on one computer: a question that reaches the one without a release first, with answering on, is

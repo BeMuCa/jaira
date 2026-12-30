@@ -1,10 +1,12 @@
 package cli
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"io"
 	"os"
+	"runtime"
 	"slices"
 	"strings"
 
@@ -55,18 +57,12 @@ sent later, so the command fails and nothing is written.`,
 		Args: minArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			text := strings.Join(args[1:], " ")
-			inbox.TypedHere = false
-			if len(args) == 1 {
-				if !typedByPerson() {
-					return fail(ExitUsage, "usage", "the text is missing: jaira msg %s <text>, or - to read it from stdin", args[0])
-				}
-				var err error
-				if text, err = typedText(cmd, args[0]); err != nil {
-					return err
-				}
-				inbox.TypedHere = true
+			isTyped := len(args) == 1
+			inbox.TypedHere = isTyped
+			if isTyped && !typedByPerson() {
+				return fail(ExitUsage, "usage", "the text is missing: jaira msg %s <text>, or - to read it from stdin", args[0])
 			}
-			if text == "-" && !inbox.TypedHere {
+			if text == "-" {
 				raw, err := io.ReadAll(cmd.InOrStdin())
 				if err != nil {
 					return err
@@ -74,7 +70,7 @@ sent later, so the command fails and nothing is written.`,
 				text = string(raw)
 			}
 			text = strings.TrimSpace(text)
-			if text == "" {
+			if text == "" && !isTyped {
 				return fail(ExitUsage, "empty_message", "a message needs text")
 			}
 			if kind != "" && !slices.Contains(inbox.Asks, inbox.Ask(kind)) {
@@ -84,7 +80,7 @@ sent later, so the command fails and nothing is written.`,
 			if err != nil {
 				return err
 			}
-			mail := inbox.Mail{Text: text, Ask: inbox.Ask(kind), Lang: lang}
+			mail := inbox.Mail{Ask: inbox.Ask(kind), Lang: lang}
 			who, toAssignee := args[0], false
 			if t, err := s.Load(args[0]); err == nil {
 				if t.Assignee == "" {
@@ -107,12 +103,6 @@ sent later, so the command fails and nothing is written.`,
 					return fail(ExitUsage, "usage", "no branch is checked out here; say what the message is about with --about <id|branch>")
 				}
 			}
-			if mail.Ask == "" {
-				mail.Ask = inbox.GuessAsk(text)
-			}
-			if mail.Lang == "" {
-				mail.Lang = inbox.GuessLang(text)
-			}
 			mail.To = shownName(who)
 			if peopleList().Find(mail.To) == nil {
 				// They may have joined since the last fetch. Offline, Send says so.
@@ -131,6 +121,14 @@ sent later, so the command fails and nothing is written.`,
 						"%s is not on this board's people list and nobody here works under that name; nothing was sent", mail.To)
 				}
 			}
+			// Last, so that nobody writes a message that is refused for something else.
+			if isTyped {
+				if text, err = typedText(cmd, mail.To); err != nil {
+					return err
+				}
+			}
+			mail.Text = text
+			mail.Ask, mail.Lang = cmp.Or(mail.Ask, inbox.GuessAsk(text)), cmp.Or(mail.Lang, inbox.GuessLang(text))
 			sent, err := box.Send(mail)
 			publishedKey(sent.Published, nil)
 			if err != nil {
@@ -164,7 +162,11 @@ sent later, so the command fails and nothing is written.`,
 // typedText has the person write the text here. It is read to its end, so that nothing of
 // a text with many lines that is pasted here is left for the shell to run.
 func typedText(cmd *cobra.Command, to string) (string, error) {
-	fmt.Fprintf(cmd.ErrOrStderr(), "Message to %s, Ctrl-D on a line of its own sends it, Ctrl-C drops it:\n", inbox.Clean(to))
+	end := "Ctrl-D"
+	if runtime.GOOS == "windows" {
+		end = "Ctrl-Z and enter" // a console there knows no Ctrl-D
+	}
+	fmt.Fprintf(cmd.ErrOrStderr(), "Message to %s, %s on a line of its own sends it, Ctrl-C drops it:\n", inbox.Clean(to), end)
 	raw, err := io.ReadAll(cmd.InOrStdin())
 	if err != nil {
 		return "", err
@@ -174,7 +176,11 @@ func typedText(cmd *cobra.Command, to string) (string, error) {
 			return "", fail(ExitUsage, "bad_message", "a line is too long for a terminal, which cuts it off; nothing was sent. Break it up, or write it in the Chat tab of the board")
 		}
 	}
-	return string(raw), nil
+	text := strings.TrimSpace(string(raw))
+	if text == "" {
+		return "", fail(ExitUsage, "empty_message", "a message needs text; nothing was sent")
+	}
+	return text, nil
 }
 
 // terminalLine is how many bytes of one line a terminal hands on.

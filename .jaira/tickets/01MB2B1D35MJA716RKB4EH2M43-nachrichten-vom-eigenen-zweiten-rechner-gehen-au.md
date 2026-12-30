@@ -1,7 +1,7 @@
 ---
 id: 01MB2B1D35MJA716RKB4EH2M43
 title: Nachrichten vom eigenen zweiten Rechner gehen auf Wunsch direkt in die laufende Claude-Session
-status: in-progress
+status: testing
 ready: true
 creator: Berk
 assignee: Berk
@@ -19,7 +19,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:04Z
-updated-at: 2026-12-30T10:21:31Z
+updated-at: 2026-12-30T10:35:03Z
 updated-by: Berk
 claimed-by: EH2M43-worker
 claimed-at: 2026-12-30T09:30:24Z
@@ -33,12 +33,13 @@ review-gaps: |-
   note: 'ask first' and 'say where it came from' are instructions to the agent, as in ADR 0083 (limit named in ADR 0084)
   note: whoever holds the released computer or its key steers this project until 'jaira steer off' (wanted, named in help and ADR 0084)
   note: only a session started as teamlead with the cockpit is woken; a message nobody took within an hour stays an ordinary one in the inbox
-hunt-verdict: "fail: security reading: a script or another agent in a terminal passed for a person's hand; the path of the remote went out in clear to the recipient"
+hunt-verdict: "fail: limit of four readings; open: the prompt names the wrong key on Windows"
 test-verdict: "fail: see hunt-verdict; tests of the affected packages, the race run and the scratch board were green"
 round: 4
 back-from: testing
 back-by: lane
-back-count: 3
+back-count: "0"
+question: ""
 ---
 
 # Nachrichten vom eigenen zweiten Rechner gehen auf Wunsch direkt in die laufende Claude-Session
@@ -132,3 +133,15 @@ Stays (known limits): whoever holds the released computer or its key steers this
 - **2026-12-30 10:20 · Berk** — bughunt: change: core/inbox/box.go:138 - class: every message, to every colleague and with steering never used, now carries boardPath(Board()), which for a remote that is a local path or file:// URL is a path of the sender's disk or mount, user name included; boardPath (steer.go:64) cuts only up to the first slash, and by reading, a Windows path without a forward slash is sent whole. Example: remote /home/<user>/x/r.git is sent as board 'home/<user>/x/r'. A reply with that same path in its text is refused as private (answering.go:491). It is encrypted to the recipient and jaira does not show it; URL user and password are stripped. ran: jaira msg on a throwaway board with a local bare remote, message decrypted with the recipient's key
 - **2026-12-30 10:20 · Berk** — hunt report: secrets only, 2 findings, both change, 1 blocker, notes on EH2M43 | read whole: steer.go, answering.go, envelope.go, trust.go, box.go of core/inbox, peoplesince.go, steer.go and answering.go of internal/cli; read as a diff: msg.go, plugin.go, root.go, the cockpit's mail.ts and register.tsx, board.test.ts, the teamlead skill, README, COMMANDS; steer_test.go of core/inbox only in part, peoplesince_test.go and board_test.go not read | not checked: Windows and macOS, a live Claude session being woken, which other agents give their shell a pty. ADR 0084 was on the reading list and says what the change is for; git diff --stat also showed part of the ticket's file name
 - **2026-12-30 10:20 · Berk** — secrets hunt: done at f967e74df - 2 findings (2 change, 1 of them a blocker); all 12 questions answered
+- **2026-12-30 10:27 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
+- **2026-12-30 10:27 · Berk** — worked: critique on opus-5-6 low (by jaira move)
+- **2026-12-30 10:27 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
+- **2026-12-30 10:33 · Berk** — bughunt: change: blocker: internal/cli/msg.go:167 (read at :168) - class: the prompt of 'jaira msg <person>' names the end-of-input key of a Unix terminal on every platform; example: on Windows, which .goreleaser.yaml:36 ships, Ctrl-D does not end the input, so a person who follows the prompt never gets the message sent, and the Ctrl-C it offers drops the text. Only Ctrl-Z at the start of a line, then enter, ends it there, and a Ctrl-D pressed before that stays in the text as \x04. Same claim in core/release/notes/EH2M43.md:2. read: Go's internal/poll/fd_windows.go, readConsole/ReadConsole: only byte 0x1A is the end, ReadConsole gets no control mask; not run on a Windows console
+- **2026-12-30 10:33 · Berk** — bughunt: change: internal/cli/msg.go:63 - class: the text is asked for before anything else is checked, so a refusal that was certain beforehand comes only after the person wrote the message, and the text is not kept (the Chat tab puts it back into the line); example: a misspelt name (exit 3) or a wrong --kind (exit 2), and by the order of the code also --about, a ticket without assignee, no mailbox, offline. The text is left only on the screen. ran on a pseudo-terminal: jaira msg grcae (exit 3 after the text and Ctrl-D); jaira msg grace --kind x (exit 2 after the text and Ctrl-D)
+- **2026-12-30 10:33 · Berk** — hunt report: 2 findings, both change, notes on EH2M43 | read as a diff since f967e74df: all 12 files listed; read whole: core/inbox/steer.go, internal/cli/steer.go; around the hunks: msg.go command, Box.send, Repo.Board, the Chat tab's send, runBoard; ran the built binary on throwaway boards (prompt, several lines, 6000 byte line, Ctrl-C, Ctrl-D alone, "-", --json) and the related tests of internal/cli and core/inbox, green | not checked: a real Windows console; macOS, where I remember, unverified, that a terminal takes about 1024 bytes per line and not the 4095 of msg.go:181, so a longer line may not go in and the guard would not say so. A grep over the worktree also printed a few lines of ticket files, among them the outcome and one plan line of EH2M43; the findings do not rest on them
+- **2026-12-30 10:33 · Berk** — bughunt: done at 37d231d13 - fix check, 2 findings (2 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: README.md core/gitref/peoplesince.go core/gitref/peoplesince_test.go core/inbox/answering.go core/inbox/board_test.go core/inbox/box.go core/inbox/envelope.go core/inbox/main_test.go core/inbox/steer.go core/inbox/steer_test.go core/inbox/trust.go core/mod/builtin/jaira-cockpit/hooks/mail.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/tests/board.test.ts core/release/notes/EH2M43.md core/remote/remote_test.go core/role/builtin/jaira-teamlead/SKILL.md core/shipped/shipped.sha256 docs/COMMANDS.md docs/adr/0084-messages-one-released-key-steers-a-session.md internal/cli/answering.go internal/cli/msg.go internal/cli/plugin.go internal/cli/root.go internal/cli/steer.go internal/cli/steer_test.go
+- **2026-12-30 10:33 · Berk** — limit of four readings. All blockers of the readings before are fixed (layout of the text, two clones on one computer, a script passing for a person's hand, the remote's path in clear). Open, both at the new prompt of 'jaira msg <person>': (a) on Windows a message is ended with Ctrl-Z and enter, the prompt says Ctrl-D; the Chat tab works there; (b) a wrong name or --kind is refused only after the text was written. Options:
+1. (Recommended) correct both - the prompt names the key of its system, name and --kind are checked before the text is asked for - and one closing reading over the whole change, as it is about permissions and the last whole reading was the first one. Only a leak, something carried out or sent without the person's yes, lost data or a crash is fixed after it, the rest are notes.
+2. Keep both as known limits in review-gaps and go to the review without a closing reading.
+3. A person decides.
+- **2026-12-30 10:34 · Berk** — decision (teamlead 2026-12-30): hunt: option 1. Both small things at the prompt of 'jaira msg <person>' are corrected, then one closing reading over the whole change by a fresh agent, and the separate security reading the ticket asks for. After that only a leak, something carried out or sent without the person's yes, lost data or a crash is fixed; the rest are notes. If one of these is found in the release of a sender or in carrying out a message, the ticket goes to Berk with the finding. back-count may be set to 0 once for this. Decided by the teamlead session, not by Berk.

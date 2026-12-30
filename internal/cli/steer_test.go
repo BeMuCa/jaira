@@ -232,6 +232,16 @@ func TestWhatNoPersonTypedIsPutToThePersonFirst(t *testing.T) {
 	if out, err := runCLIStdin(t, on(t, ada), strings.Repeat("ä", terminalLine/2+1), "msg", "grace"); exitCode(err) != ExitUsage {
 		t.Errorf("a line the terminal cuts off: %v\n%s", err, out)
 	}
+	// Who cannot be written to is said before anything is written.
+	for _, args := range [][]string{{"grcae"}, {"grace", "--kind", "x"}, {"grace", "--about", "no-such-branch"}} {
+		out, err := runCLIStdin(t, on(t, ada), "Baue X", append([]string{"msg"}, args...)...)
+		if err == nil || strings.Contains(out, "Message to") {
+			t.Errorf("%v: asked for the text first: %v\n%s", args, err, out)
+		}
+	}
+	if out, err := runCLIStdin(t, on(t, ada), " \n", "msg", "grace"); exitCode(err) != ExitUsage {
+		t.Errorf("no text at the prompt: %v\n%s", err, out)
+	}
 	t.Setenv("CLAUDECODE", "1")
 	if out, err := runCLIStdin(t, on(t, ada), "Baue X", "msg", "grace"); exitCode(err) != ExitUsage {
 		t.Errorf("an agent at the prompt: %v\n%s", err, out)
