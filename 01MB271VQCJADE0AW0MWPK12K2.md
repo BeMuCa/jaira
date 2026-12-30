@@ -1,7 +1,7 @@
 ---
 id: 01MB271VQCJADE0AW0MWPK12K2
 title: "Ein Ticket auf dem Board uebergeben, mit einer Nachricht an den Empfaenger"
-status: review
+status: signoff
 ready: true
 creator: Berk
 goal: "Wer ein Ticket an jemanden abgibt, kann das direkt auf dem Board tun und einen Satz dazu schreiben, den der Empfaenger bei der Uebergabe liest."
@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:25Z
-updated-at: 2026-12-30T13:06:00Z
+updated-at: 2026-12-30T13:06:01Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -61,6 +61,7 @@ review-verdict-gaps: |-
   note: elsewhere: older than this change: control characters in a text are printed as they are by 'jaira show', in the message as in title and goal.
   note: elsewhere: older than this change: a ticket filed in somebody's logbook can be taken over without a word about it.
   note: elsewhere: older than this change, core/refsync/refsync.go assignmentEntries: a ticket a person creates for themselves is listed under their own HANDED TO YOU, without a sender, until somebody changes it (seen on the demo board).
+given-back: 0 before round 4
 ---
 
 # Ein Ticket auf dem Board uebergeben, mit einer Nachricht an den Empfaenger
@@ -129,3 +130,4 @@ review-verdict-gaps: |-
 - **2026-12-30 11:33 · Berk** — bughunt: done at 3db9530e0 - closing hunt, 3 findings (3 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: .claude/skills/jaira/SKILL.md core/refsync/refsync.go core/release/notes/PK12K2.md core/role/jaira/SKILL.md core/shipped/shipped.sha256 core/ticket/frontmatter.go core/ticket/frontmatter_test.go core/ticket/handover.go core/ticket/schema.go core/ticket/store.go docs/COMMANDS.md internal/cli/handover.go internal/cli/handover_test.go internal/cli/pull.go internal/cli/tickets.go internal/tui/diffpane_test.go internal/tui/hand.go internal/tui/hand_test.go internal/tui/helpmarks_test.go internal/tui/modal.go internal/tui/model.go internal/tui/settle.go internal/tui/signoff.go internal/tui/view.go
 - **2026-12-30 11:34 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
 - **2026-12-30 13:05 · Berk** — review: done at 3db9530e0
+- **2026-12-30 13:06 · Berk** — worked: review on opus-5-6 medium (by jaira move)
