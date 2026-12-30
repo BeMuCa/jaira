@@ -16,7 +16,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:07Z
-updated-at: 2026-12-30T06:49:09Z
+updated-at: 2026-12-30T06:49:39Z
 updated-by: Berk
 claimed-by: 0SXRSV-worker
 claimed-at: 2026-12-30T06:18:41Z
@@ -26,7 +26,7 @@ outcome-resolves: "draftTo, keyComms, chatComposer and chatLabel in internal/tui
 executed-by: opus-5-6 medium
 review-summary: none
 review-gaps: none
-test-verdict: "pass: see the next round"
+test-verdict: "pass: go test ./internal/tui -run 'Chat|Draft|Mention|Suggest|Comms|Inbox|Conversation|EveryScreen|Everybody|Resumed|List' and core/inbox -run 'Circle|Partner|Slug|Look' green; real board in tmux (build before the two corrections): draft shown dimmed, 'bob  draft' in the list, one enter into the line, the second enter says 'press enter again to send this'. A failed send puts its text back (TestEachConversationKeepsItsOwnDraft, chatSent). No file is written, so no two writers. Item 5 left for the person; whole suite: not run (tests: affected)"
 hunt-verdict: "fail: the people list changed its order with the cursor (blocker), two smaller ones"
 round: 3
 back-from: testing
