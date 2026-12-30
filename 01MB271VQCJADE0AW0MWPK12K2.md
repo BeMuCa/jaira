@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:25Z
-updated-at: 2026-12-30T01:14:12Z
+updated-at: 2026-12-30T01:14:15Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -42,4 +42,4 @@ updated-by: Berk
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 ## Progress
-
+- **2026-12-30 01:14 · Berk** — Berk am 30.12.2026: auch beim Uebernehmen eines Tickets soll man optional einen Kommentar hinterlassen, warum.
