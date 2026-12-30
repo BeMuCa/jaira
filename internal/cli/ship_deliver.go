@@ -47,6 +47,9 @@ Two branches that do not merge stop it with exit 3, reason ship_conflict,
 naming both tickets: the worker of the second one merges the other side into
 its branch, commits, and the command runs again.
 
+Where the base holds the work already, its name is printed, with arrived in
+--json, and there is nothing to open.
+
 A result that lacks any commit naming a member, on whichever local or remote
 branch it sits, is refused with exit 3, reason ship_missing, naming them.
 
@@ -90,6 +93,9 @@ the default branch here.`,
 				return emit(w, got)
 			}
 			fmt.Fprintln(w, got.Branch)
+			if got.Arrived {
+				fmt.Fprintf(w, "%s holds the work already: nothing to open.\n", got.Branch)
+			}
 			if len(got.Without) > 0 {
 				fmt.Fprintf(w, "No branch holds commits of %s.\n", strings.Join(got.Without, ", "))
 			}

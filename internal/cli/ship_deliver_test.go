@@ -285,3 +285,45 @@ func TestShipAcceptFromSignoffIsThePersons(t *testing.T) {
 		})
 	}
 }
+
+// Once merged into the base, a shipment is not missing its work.
+func TestShipBranchSaysAShipmentHasArrived(t *testing.T) {
+	dir, a, b, git := shipRig(t)
+	shipCommit(t, dir, git, a, "a.txt", "a\n")
+	shipCommit(t, dir, git, b, "b.txt", "b\n")
+	jsonOf(t, dir, "ship", "branch", "s1", "--base", "main")
+	git("checkout", "-q", "main")
+	git("merge", "-q", "--no-ff", "-m", "merge", "jaira-ship-s1")
+	for _, gone := range []bool{false, true} {
+		if gone {
+			git("branch", "-q", "-D", "feat/"+strings.ToLower(a), "feat/"+strings.ToLower(b), "jaira-ship-s1")
+		}
+		got := jsonOf(t, dir, "ship", "branch", "s1", "--base", "main")
+		if got["arrived"] != true || got["branch"] != "main" || got["without"] != nil {
+			t.Errorf("branches gone %v: %v", gone, got)
+		}
+	}
+}
+
+// The combined branch goes on from origin's copy, never beside it.
+func TestShipBranchGoesOnFromOriginsCopy(t *testing.T) {
+	dir, a, b, git := shipRig(t)
+	shipCommit(t, dir, git, a, "a.txt", "a\n")
+	shipCommit(t, dir, git, b, "b.txt", "b\n")
+	jsonOf(t, dir, "ship", "branch", "s1", "--base", "main")
+	git("remote", "add", "origin", dir)
+	git("checkout", "-q", "-b", "elsewhere", "jaira-ship-s1")
+	git("commit", "-q", "--allow-empty", "-m", "fix("+a+"): after review")
+	git("update-ref", "refs/remotes/origin/jaira-ship-s1", "HEAD")
+	git("checkout", "-q", "main")
+	git("branch", "-q", "-D", "elsewhere")
+	for _, local := range []string{"behind", "gone"} {
+		if local == "gone" {
+			git("branch", "-q", "-D", "jaira-ship-s1")
+		}
+		got := jsonOf(t, dir, "ship", "branch", "s1", "--base", "main")
+		if log := git("log", "--format=%s", "main.."+got["branch"].(string)); got["branch"] != "jaira-ship-s1" || !strings.Contains(log, "after review") {
+			t.Errorf("local %s: %v\n%s", local, got, log)
+		}
+	}
+}

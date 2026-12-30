@@ -1,7 +1,7 @@
 ---
 id: 01MAYY63GQRVDDQJKMTV0MTVN8
 title: "Lieferung: eine Abnahme und ein Pull Request fuer alle ihre Tickets, auch im Cockpit"
-status: in-progress
+status: review
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -18,7 +18,7 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-12-28T18:21:43Z
-updated-at: 2026-12-30T21:23:29Z
+updated-at: 2026-12-30T21:49:19Z
 updated-by: Sascha
 worker-on: "73ae-5413-18d7-ffe3-8431 2026-12-30T19:00:07Z"
 claimed-by: NVV6MG-4112402
@@ -27,31 +27,36 @@ outcome-what: "New 'jaira ship branch' (merge commits, no squash, conflict names
 outcome-why: Accept started one PR per ticket although a shipment leaves together.
 outcome-resolves: DoD 1-6 ticked with tests; the web page has no Accept all button (its Execute runs through the same cockpit path).
 executed-by: sonnet-5-6 medium
-review-summary: "Full review at cb4bf2521 (75+ changed lines since cb898ce04, so no delta). New 'jaira ship branch' merges the members' branches into jaira-ship-<name> without squash and refuses a result that lacks a member's commit; new 'jaira ship accept' lists title and notes and, after asking every gate first, moves all, a person's run forcing past the signoff checkpoint only. The cockpit shows 'N of M accepted', opens one pull request after the last acceptance, has a two-press Accept all and takes a given-back ticket out. The earlier blocker is fixed; the all-gates-first order opened a new one for members that block each other."
+review-summary: "Full review at 29616bfa5 (100 lines changed since cb4bf2521, so no delta). New 'jaira ship branch' merges the members' branches into jaira-ship-<name> without squash and refuses a conflict or a result lacking a member's commit; 'jaira ship accept' lists titles and open notes, asks every gate first, then moves the tickets blocker-first. The cockpit shows 'N of M accepted', opens no pull request before the last one, has Accept all with a second press, and takes a given-back ticket out of the shipment."
 review-gaps: |-
-  blocker: DoD 2 - a shipment with a blocked-by between two members can never be accepted as one: internal/cli/ship_deliver.go:204 dry-runs every move before any lands, so the dependent ticket is refused as blocked by a member still in signoff (either direction, reproduced for a person at a terminal). Fix: order todo so a blocker comes before what it blocks, let the pre-check pass a CodeBlocked whose dependencies are all earlier in todo, and add that test; the cockpit's acceptShip (register.tsx, loop over mine) needs the same order, it now stops at the first dependent
-  note: limit: ship accept moves one ticket after another with no rollback; a move that fails after the pre-check leaves the earlier ones accepted
-  note: limit: a member named only in merge subjects of a branch not named after it is not found; the run lists it under without
+  note: edge: core/gitrepo/combine.go combinedStart reads only the local jaira-ship-<name>; with it deleted or on another computer the branch is rebuilt from base and its push is rejected, start from origin's copy when there is no local one
+  note: limit: internal/cli/ship_deliver.go ship accept asks every gate before the first move but has no rollback; a move that fails midway leaves the earlier ones accepted, a rerun takes the rest
+  note: limit: internal/cli/ship_deliver.go an answered question stays in the field and counts as open; the message names 'jaira set <id> question='
+  note: limit: a member named only in merge subjects of a branch not named after it is reported as without
   note: limit: a rebased member's old commit on an old jaira-ship-* branch is refused with ship_missing; delete the stale branch
-  note: limit: ship branch needs git 2.38 (merge-tree --write-tree)
-  note: limit: the web page has no Accept all button
-test-verdict: "pass: at cb4bf2521 cli TestShip/PRGate/Group/Workers, shipped, release, wintrap green; gitrepo and cockpit unchanged since their last green run; item 7 left for the person; whole suite: not run yet"
-hunt-verdict: "pass: fix reading of cb4bf2521 done, 0 blockers; a move failing after the dry runs leaves earlier tickets accepted"
+  note: limit: the teamlead under the mandate cannot accept with ship accept; it never forces for an agent
+test-verdict: "pass: at 29616bfa5 cli TestShip, cockpit shipment subset 519 green, shipped, mod, wintrap green; full cockpit board run was at cb898ce04; item 7 left for the person; whole suite: not run yet"
+hunt-verdict: "pass: fix reading of 29616bfa5, 0 findings"
 round: 8
 back-from: review
 back-by: lane
-back-count: 2
+back-count: "0"
 question: ""
-review-verdict: "send-back: DoD 2 - 'ship accept --yes' and Accept all cannot accept a shipment whose members block each other"
-review-round: 7
+review-verdict: "accept: DoD 1-6 match the code; touched Go tests and the cockpit tests (1447 pass, 0 fail) are green; no blocker. DoD 7 is the person's."
+review-round: 8
 review-verdict-gaps: |-
-  blocker: DoD 2 - a shipment with a blocked-by between two members can never be accepted as one: internal/cli/ship_deliver.go:204 dry-runs every move before any lands, so the dependent ticket is refused as blocked by a member still in signoff (either direction, reproduced for a person at a terminal). Fix: order todo so a blocker comes before what it blocks, let the pre-check pass a CodeBlocked whose dependencies are all earlier in todo, and add that test; the cockpit's acceptShip (register.tsx, loop over mine) needs the same order, it now stops at the first dependent
-  note: limit: ship accept moves one ticket after another with no rollback; a move that fails after the pre-check leaves the earlier ones accepted
-  note: limit: a member named only in merge subjects of a branch not named after it is not found; the run lists it under without
+  note: edge: core/gitrepo/combine.go combinedStart reads only the local jaira-ship-<name>; with it deleted or on another computer the branch is rebuilt from base and its push is rejected, start from origin's copy when there is no local one
+  note: limit: internal/cli/ship_deliver.go ship accept asks every gate before the first move but has no rollback; a move that fails midway leaves the earlier ones accepted, a rerun takes the rest
+  note: limit: internal/cli/ship_deliver.go an answered question stays in the field and counts as open; the message names 'jaira set <id> question='
+  note: limit: a member named only in merge subjects of a branch not named after it is reported as without
   note: limit: a rebased member's old commit on an old jaira-ship-* branch is refused with ship_missing; delete the stale branch
-  note: limit: ship branch needs git 2.38 (merge-tree --write-tree)
-  note: limit: the web page has no Accept all button
-review-check: "1. cd ~/projects/.worktrees/jaira-0mtvn8 && go build -o ~/.cache/jaira-0mtvn8/jaira ./cmd/jaira && PATH=\"$HOME/.cache/jaira-0mtvn8:$PATH\" claude --plugin-dir core/mod/builtin/jaira-cockpit  (the installed cockpit switched off)  2. have two shipped tickets waiting in signoff: the band shows \"name: 0 of 2 accepted\" and fits the row  3. press \"Accept all (name)\": a pane lists both tickets with their notes, nothing moves  4. press \"Confirm\": both go to done and one pull request starts"
+  note: limit: the teamlead under the mandate cannot accept with ship accept; it never forces for an agent
+review-check: |-
+  1. cd ~/projects/.worktrees/jaira-0mtvn8 && jaira queue run --as build -- go build -o ~/.cache/jaira-0mtvn8/jaira ./cmd/jaira && PATH="$HOME/.cache/jaira-0mtvn8:$PATH" claude --plugin-dir core/mod/builtin/jaira-cockpit
+  2. jaira ship create try <id1> <id2> with two tickets in signoff you mean to accept: each band row shows "try: 0 of 2 accepted" (in your language) and fits the row.
+  3. The first row of the two has the button "Accept all (try)": exactly one such button shows.
+  4. Press it: a pane names both tickets with title and open notes, the button now says "Confirm: accept 2 of try", nothing has moved.
+  5. Press it again: both tickets land in done, and one pull request (or landing) step starts, not two.
 ---
 
 # Lieferung: eine Abnahme und ein Pull Request fuer alle ihre Tickets, auch im Cockpit
@@ -153,3 +158,19 @@ review-check: "1. cd ~/projects/.worktrees/jaira-0mtvn8 && go build -o ~/.cache/
 - **2026-12-30 21:23 · Sascha** — review: done at cb4bf2521
 - **2026-12-30 21:23 · Sascha** — review: blocker - members of one shipment that are blocked-by each other: 'ship accept --yes' dry-runs all before the first move and refuses the dependent one (ship_deliver.go:204); Accept all in the cockpit goes in band order. Order by dependency in both, let the pre-check pass blockers earlier in the run, add a test (rig: 'jaira set <a> blocked-by=<b>' in TestShipAcceptFromSignoffIsThePersons).
 - **2026-12-30 21:23 · Sascha** — worked: review on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 21:27 · Sascha** — waiting: hunt reading of the second review fix 29616bfa5 (background agent, haiku) since 21:27
+- **2026-12-30 21:28 · Sascha** — hunt report: 0 findings (0 change, 0 blockers, 0 pre-existing) | modules read as the diff of cb4bf2521 with the functions around it: internal/cli/ship_deliver.go (newShipAcceptCmd: order, dry-run loop, waits/needsPerson count), core/gate/gate.go blockedBy (one CodeBlocked per blocked-by entry, no dedup), core/link/link.go Satisfied (true only for logbook/archive), core/mod/builtin/jaira-cockpit/hooks/board.ts inBlockerOrder, hooks/register.tsx acceptShip; read as diff only: ship_deliver_test.go, tests/board.test.ts | not run: no test or probe was started; unconfirmed, read only: the cockpit Accept all has no whole-shipment dry run (acceptShip passes no before-check to accept, register.tsx ~1873-1906), so a member blocked by a ticket outside the shipment lets the earlier members be accepted before the real move refuses it; ticket and earlier members stay as shown, not a blocker, cockpit path pre-existing in shape
+- **2026-12-30 21:28 · Sascha** — bughunt: done at 29616bfa5 - fix check, 0 findings (0 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/gitrepo/branchdiff.go core/gitrepo/combine.go core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/hooks/words.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/tests/words.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/release/notes/0MTVN8.md core/role/builtin/jaira-role-pr/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/shipped/shipped.sha256 docs/COMMANDS.md internal/cli/ship.go internal/cli/ship_deliver.go internal/cli/ship_deliver_test.go
+- **2026-12-30 21:29 · Sascha** — worked: testing on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 21:29 · Sascha** — waiting: fresh review agent, third round (Herdr tab) since 21:29
+- **2026-12-30 21:43 · Sascha** — review: done at 29616bfa5
+- **2026-12-30 21:43 · Sascha** — review finished at 29616bfa5 (accept, no blocker), but the move to signoff is refused: the gate wants one closing hunt over the whole change, and the teamlead note of 21:12 said it is not run. Options: 1) recommended: one closing hunt at 29616bfa5 by a fresh sonnet/haiku agent (/jaira-role-bughunt 0MTVN8), then 'jaira move 0MTVN8 --to signoff' - costs one more reading; 2) a person moves it with --force - no cost, but the whole change after the corrections stays without that hunt.
+- **2026-12-30 21:44 · Sascha** — worker: review accepted at 29616bfa5; 'jaira hunt' now says closing and the signoff gate requires it, so I run that one hunt (sonnet). Secrets hunter: ran at de7bc9f07, the later corrections were read with permissions checked, not run again. Only lost work, wrong result, crash or a rights hole send back. waiting: closing hunt (background agent) since 21:44
+- **2026-12-30 21:48 · Sascha** — bughunt: change: blocker: core/gitrepo/combine.go:79-95 - class: work already in the base is treated as no work / missing work, so a shipment that has arrived is refused; example: after the shipment branch is merged into the base, `jaira ship branch s1 --base main` exits 1 "no member has a branch with anything the base does not have". In the cockpit, combineShip (register.tsx:1844-1857) returns failed: with pr-when=signoff heldInSignoff then holds Accept for every member once the PR was merged (a single merged ticket has ahead=0 and accepts), with pr-when=done the last Accept reports a failed PR step. Same class at combine.go:69-71/232-248: a done member whose work is in base and whose branch was deleted lands in "without", and register.tsx:1848 refuses it as "no branch holds commits". ran: ship branch, git merge --no-ff jaira-ship-s1, ship branch again (exit 1); cockpit path read
+- **2026-12-30 21:48 · Sascha** — bughunt: change: blocker: core/gitrepo/combine.go:185-208 - class: the combined branch is read only from refs/heads, its origin copy is ignored (newest() is applied to member branches only); example: jaira-ship-s1 exists on origin but not locally (another computer, or local branch deleted): `ship branch` exits 0 and writes a new jaira-ship-s1 from base whose push is rejected non-fast-forward, against the "only ever moves forward" promise. Local copy behind origin after a review fix pushed there: exit 3 ship_missing, telling the reader to move the commit or delete the branch instead of taking the newer copy. ran: two scratch repos with a bare origin - git push --all, git branch -D jaira-ship-s1, jaira ship branch s1 (exit 0), git push (rejected); push a fix, reset local, ship branch (exit 3)
+- **2026-12-30 21:48 · Sascha** — bughunt: change: core/mod/builtin/jaira-cockpit/hooks/register.tsx:3522-3532 (with combine.go:186-206) - class: a ticket leaving a shipment leaves an already open shipment pull request behind; example: pr-when=signoff, Accept opens the PR from jaira-ship-s1, then one member is given back: ship rm runs, the next combine writes jaira-ship-s1-2 (second PR), and nothing closes or names the first one, which still carries the returned ticket; the jaira-role-pr section on shipments does not say to close it either. read
+- **2026-12-30 21:48 · Sascha** — hunt report: 3 findings, all change (2 blockers), notes on this ticket | Go files of the change read whole (combine.go, branchdiff.go, ship.go, ship_deliver.go, its tests); cockpit, role, docs read as the diff of the ticket's commits plus the functions around each hunk, not register.tsx/board.ts whole | not checked: cockpit paths were not run; the diffs of board.test.ts/words.test.ts and shipped.sha256 not reviewed; no test suite run
+- **2026-12-30 21:48 · Sascha** — bughunt: done at 29616bfa5 - closing hunt, 3 findings (3 change, 2 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/gitrepo/branchdiff.go core/gitrepo/combine.go core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/hooks/words.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/tests/words.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/release/notes/0MTVN8.md core/role/builtin/jaira-role-pr/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/shipped/shipped.sha256 docs/COMMANDS.md internal/cli/ship.go internal/cli/ship_deliver.go internal/cli/ship_deliver_test.go
+- **2026-12-30 21:48 · Sascha** — limit: closing hunt at 29616bfa5 found 2 blockers in core/gitrepo/combine.go: (a) after the shipment branch is merged into the base, 'ship branch' refuses ('no member has a branch with anything the base does not have'), so the cockpit can hold Accept for the rest; (b) jaira-ship-<name> is read only locally: with no local copy it is rebuilt and its push rejected, with a stale one it says ship_missing. Not moved back yet: 'jaira hunt' says limit, the teamlead decides. 1) Recommended: (a) members whose work is in base count as arrived, not missing; (b) start from the newer of local and origin copy (newest() already does this for members); ~30 lines, then one narrow reading and the third-round review rules (review has sent back twice). 2) known limits, a person moves to signoff with --force. Third finding (given-back ticket leaves an open shipment PR behind) is a note either way.
+- **2026-12-30 21:49 · Sascha** — report: review accepted at 29616bfa5, closing hunt then found 2 blockers; pushed, no PR | review, see status | needs a teamlead decision (question field); whole suite: not run yet; DoD 7 is the person's
+- **2026-12-30 21:49 · Sascha** — decision (teamlead 2026-12-30): hunt: option 1 - fix both (arrived shipment, origin copy of jaira-ship-*), both hit normal use. One narrow reading of this fix, then a fresh review of the delta. This is the last round: whatever is left after it becomes its own ticket, unless it loses work or opens a rights hole.

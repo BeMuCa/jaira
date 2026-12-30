@@ -297,7 +297,8 @@ jaira ship branch <name> --base <remote>/<branch>    # prints the branch
 ```
 
 It merges the members' branches without squash, so every commit keeps its
-author and its ticket id. Exit 3 `ship_conflict` names the two tickets: stop
+author and its ticket id. Where it says the base holds the work already
+(`arrived`), there is nothing to open. Exit 3 `ship_conflict` names the two tickets: stop
 and hand it to the worker of the second, who merges the other side into its
 branch. A ticket that came back was taken out (`jaira ship rm`); the branch is
 written again without it, under the next name. The description gives each

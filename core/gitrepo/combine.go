@@ -21,6 +21,9 @@ type Combined struct {
 	From map[string]string `json:"from"`
 	// Without lists the members no branch holds commits of.
 	Without []string `json:"without,omitempty"`
+	// Arrived says the base holds the work already and nothing is left to
+	// bring there; Branch is then the base.
+	Arrived bool `json:"arrived,omitempty"`
 }
 
 // ErrMissing is work of a member that the result would not carry.
@@ -61,12 +64,21 @@ func (r *Repo) Combine(name, base string, members []string) (Combined, error) {
 	}
 	var tips []tip
 	var heads []string // every member's, merged ones too
+	arrived := false
 	for _, m := range members {
 		ref, err := r.memberBranch(m, base)
 		if err != nil {
 			return out, err
 		}
 		if ref == "" {
+			in, err := r.namedIn(base, m)
+			if err != nil {
+				return out, err
+			}
+			if in {
+				arrived = true
+				continue
+			}
 			out.Without = append(out.Without, m)
 			continue
 		}
@@ -78,7 +90,13 @@ func (r *Repo) Combine(name, base string, members []string) (Combined, error) {
 		out.From[m] = strings.TrimPrefix(strings.TrimPrefix(ref, "refs/heads/"), "refs/remotes/")
 		if !r.isAncestor(strings.TrimSpace(sha), base) {
 			tips = append(tips, tip{m, ref, strings.TrimSpace(sha)})
+			continue
 		}
+		in, err := r.namedIn(base, m)
+		if err != nil {
+			return out, err
+		}
+		arrived = arrived || in
 	}
 	// A branch another one holds brings nothing of its own.
 	var own []tip
@@ -90,6 +108,14 @@ func (r *Repo) Combine(name, base string, members []string) (Combined, error) {
 		if !held {
 			own = append(own, t)
 		}
+	}
+	if len(own) == 0 && arrived {
+		// A fix committed on the combined branch after it arrived still counts.
+		if err := r.holdsAll(base, base, members); err != nil {
+			return out, err
+		}
+		out.Branch, out.Arrived = base, true
+		return out, nil
 	}
 	if len(own) == 0 {
 		return out, errors.New("no member has a branch with anything the base does not have")
@@ -106,8 +132,13 @@ func (r *Repo) Combine(name, base string, members []string) (Combined, error) {
 	if err != nil {
 		return out, err
 	}
-	old := head
-	if old == "" {
+	var old string
+	// A copy on origin that is ahead is where it goes on: pushed from another
+	// computer, or with a fix committed there.
+	if old, head, err = r.combinedHead(branch); err != nil {
+		return out, err
+	}
+	if head == "" {
 		if head, err = r.run("rev-parse", "--verify", base+"^{commit}"); err != nil {
 			return out, err
 		}
@@ -188,23 +219,59 @@ func (r *Repo) combinedStart(name, base string, members, heads []string) (branch
 		if i > 1 {
 			branch = fmt.Sprintf("%s-%d", branch, i)
 		}
-		sha, verr := r.run("rev-parse", "--verify", "--quiet", "refs/heads/"+branch)
-		if verr != nil {
+		_, sha, err := r.combinedHead(branch)
+		if err != nil {
+			return "", "", err
+		}
+		if sha == "" {
 			return branch, "", nil
 		}
 		// What a member's own branch holds is that member's, whatever its
 		// subject names. Only what sits on the combined branch alone can be
 		// somebody else's.
-		args := append([]string{"log", "--format=%s", base + "..refs/heads/" + branch, "--not"}, heads...)
+		args := append([]string{"log", "--format=%s", base + ".." + sha, "--not"}, heads...)
 		subjects, err := r.run(append(args, "--")...)
 		if err != nil {
 			return "", "", err
 		}
 		stranger := slices.ContainsFunc(HandlesInSubjects(subjects), func(h string) bool { return !slices.Contains(members, h) })
 		if !stranger {
-			return branch, strings.TrimSpace(sha), nil
+			return branch, sha, nil
 		}
 	}
+}
+
+// combinedHead is a combined branch's local commit and the one to build on:
+// origin's copy where that is ahead or the only one. "" where there is none.
+func (r *Repo) combinedHead(branch string) (local, head string, err error) {
+	at := func(ref string) string {
+		sha, err := r.run("rev-parse", "--verify", "--quiet", ref+"^{commit}")
+		if err != nil {
+			return ""
+		}
+		return strings.TrimSpace(sha)
+	}
+	ref := "refs/heads/" + branch
+	if local = at(ref); local == "" {
+		return "", at("refs/remotes/origin/" + branch), nil
+	}
+	newest, err := r.newest(ref)
+	if err != nil {
+		return "", "", err
+	}
+	return local, at(newest), nil
+}
+
+// namedIn says whether a commit of ref names the ticket, jaira's own
+// bookkeeping left aside.
+func (r *Repo) namedIn(ref, handle string) (bool, error) {
+	out, err := r.run("log", "--no-merges", "-i", "-F", "--grep="+handle, "--format=%s", ref, "--")
+	if err != nil {
+		return false, err
+	}
+	return slices.ContainsFunc(strings.Split(out, "\n"), func(s string) bool {
+		return !strings.HasPrefix(s, "jaira:") && slices.Contains(HandlesInSubjects(s), handle)
+	}), nil
 }
 
 func (r *Repo) conflict(base string, t tip, merged []tip, files []string) error {
