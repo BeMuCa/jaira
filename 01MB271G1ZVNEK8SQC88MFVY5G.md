@@ -23,7 +23,7 @@ commits:
   - c8649a014177e82a4c65a33cb05550a3819f9584
   - 557617e0a9d345b58da3d31b5f905da7f106d586
 created-at: 2026-12-30T00:54:13Z
-updated-at: 2026-12-30T02:09:40Z
+updated-at: 2026-12-30T02:10:05Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -39,14 +39,15 @@ back-from: testing
 back-by: lane
 back-count: 1
 review-gaps: |-
-  note: edge: fix-now: core/gitrepo/anybranch.go:62 - am Ticket notierte Commits derselben Sekunde (rebased, Branch gelöscht) kommen genau verkehrt herum, der letzte Patch steht oben; t.Commits rückwärts in ask geben, dazu ein Testfall
-  note: edge: fix-now: core/gitrepo/anybranch.go:143 und :112 - der Branch geht unter seinem Kurznamen an rev-list und ls-tree, ein Tag gleichen Namens gewinnt: die Titelzeile nennt einen Branch zu viel; den vollen Ref-Namen aus --source verwenden und erst für die Anzeige kürzen, dazu ein Testfall
-  note: edge: fix-now: core/gitrepo/anybranch.go samePatch - zwei verschiedene Fassungen einer Binärdatei gelten als gleicher Patch, weil die index-Zeile entfällt; die Fassung auf dem anderen Branch fehlt samt Branchname; bei 'Binary files' die index-Zeile mitvergleichen, dazu ein Testfall
-  note: edge: fix-now: internal/tui/diffpane.go:396 - ein Worktree, dessen Ordner von Hand gelöscht wurde, wird als Ort zum Öffnen genommen, 'o' scheitert; nur nehmen, wenn der Ordner existiert, sonst den Checkout
-  note: edge: internal/tui/diffpane.go:373 - bei einem git-Fehler steht erst der ganze git-Befehl, der Grund ('not a git repository') wird abgeschnitten; braucht eine Entscheidung, wie Fehler dort lauten
-  note: edge: core/gitrepo/anybranch.go isTicket - ohne Remote wird ein fremder Commit mitgezeigt, wenn die Datei des anderen Tickets erst später auf einem weiteren Branch liegt; zeigt zu viel, nie zu wenig
-  note: limit: ein Ticket, dessen eigener Branch schon gemerged ist, zeigt weiter 'No changes ... merged already?' statt seines Codes; so verlangt es DoD 4, hier trifft es K6BGB0, V38STG und X3A8RZ
-  note: limit: nach einem Squash-Merge mit behaltenem Branch, oder wenn sich beim Kopieren die Zeilen daneben geändert haben, steht der Code doppelt da; gewollt, lieber doppelt als verschwiegen
+  note: limit: Code kann fehlen, wenn ein Ticket mehrere Commits mit gleichem Autor, gleicher Sekunde, gleichem Betreff und gleichem Patch hat und nur einer davon kopiert wurde (core/gitrepo/anybranch.go, twin); hier kein solcher Fall bekannt; vom Teamlead angenommen, nicht von Berk
+  note: limit: ohne Remote wird ein fremder Commit mitgezeigt, wenn die Datei des anderen Tickets nur auf einem weiteren Branch liegt (anybranch.go isTicket); vom Teamlead angenommen, nicht von Berk
+  note: limit: nach einem Rebase mit geänderten Nachbarzeilen, oder nach einem Squash-Merge mit behaltenem Branch, steht der Code doppelt da; lieber doppelt als verschwiegen; vom Teamlead angenommen, nicht von Berk
+  note: limit: am Ticket notierte Commits derselben Sekunde, deren Branch gelöscht ist, kommen verkehrt herum, der letzte Patch oben (anybranch.go:62, nachgestellt); Fix: t.Commits rückwärts abfragen
+  note: limit: gibt es ein Tag mit dem Namen des Branches, nennt die Titelzeile einen Branch zu viel, die Commits stimmen (anybranch.go:143, nachgestellt); Fix: vollen Ref-Namen verwenden
+  note: limit: zwei Fassungen einer Binärdatei in sonst gleichen Commits gelten als Kopie, die Fassung auf dem anderen Branch wird nicht erwähnt (anybranch.go samePatch, nachgestellt); Fix: index-Zeile bei Binärdateien mitvergleichen
+  note: limit: ist der Ordner eines Worktrees von Hand gelöscht, scheitert 'o', der Diff stimmt (internal/tui/diffpane.go:396, nachgestellt); Fix: vorher prüfen, ob der Ordner existiert
+  note: limit: bei einem git-Fehler steht erst der ganze git-Befehl, der Grund wird abgeschnitten (internal/tui/diffpane.go:373)
+  note: limit: ein Ticket, dessen eigener Branch schon gemerged ist, zeigt weiter 'No changes ... merged already?' statt seines Codes; so verlangt es DoD 4, im Repo gerade bei K6BGB0, V38STG und X3A8RZ
   note: elsewhere: internal/tui/diffpane.go parseDiff - was ein Merge-Commit selbst schrieb (diff --cc), wird nie gezeigt; war vorher so
   note: elsewhere: core/gitrepo/git.go Repo.Diff und branchdiff.go BranchDiff - color.ui=always oder diff.external leeren den Diff mit falschem Grund; war vorher so
 test-verdict: "pass: core/gitrepo, internal/tui, core/release, internal/wintrap, der Manifest-Test und eine Auswahl von internal/cli (Commit, Refus, Gate, Move) gruen (RC=0) auf dem Stand 557617e0a; ein Lauf von internal/tui brach an einem selbst gesetzten 3-Minuten-Limit unter Last ab, mit 9 Minuten gruen. whole suite: not run yet. DoD 1-6 geprueft, 7 bleibt fuer die Person. Im echten Repo (nur lesend) zeigen R68J0X, 3ADC5S, BKHK32 und JAS3WT ihren Code. Demo-Board im Terminal mit dem ersten Stand angesehen."
@@ -55,14 +56,15 @@ question: ""
 review-verdict: "accept: DoD 1 bis 6 erfüllt und nachgeprüft, kein Blocker; vier kleine Kanten gehen einmal als fix-now zurück; DoD 7 wartet auf eine Person"
 review-round: 6
 review-verdict-gaps: |-
-  note: edge: fix-now: core/gitrepo/anybranch.go:62 - am Ticket notierte Commits derselben Sekunde (rebased, Branch gelöscht) kommen genau verkehrt herum, der letzte Patch steht oben; t.Commits rückwärts in ask geben, dazu ein Testfall
-  note: edge: fix-now: core/gitrepo/anybranch.go:143 und :112 - der Branch geht unter seinem Kurznamen an rev-list und ls-tree, ein Tag gleichen Namens gewinnt: die Titelzeile nennt einen Branch zu viel; den vollen Ref-Namen aus --source verwenden und erst für die Anzeige kürzen, dazu ein Testfall
-  note: edge: fix-now: core/gitrepo/anybranch.go samePatch - zwei verschiedene Fassungen einer Binärdatei gelten als gleicher Patch, weil die index-Zeile entfällt; die Fassung auf dem anderen Branch fehlt samt Branchname; bei 'Binary files' die index-Zeile mitvergleichen, dazu ein Testfall
-  note: edge: fix-now: internal/tui/diffpane.go:396 - ein Worktree, dessen Ordner von Hand gelöscht wurde, wird als Ort zum Öffnen genommen, 'o' scheitert; nur nehmen, wenn der Ordner existiert, sonst den Checkout
-  note: edge: internal/tui/diffpane.go:373 - bei einem git-Fehler steht erst der ganze git-Befehl, der Grund ('not a git repository') wird abgeschnitten; braucht eine Entscheidung, wie Fehler dort lauten
-  note: edge: core/gitrepo/anybranch.go isTicket - ohne Remote wird ein fremder Commit mitgezeigt, wenn die Datei des anderen Tickets erst später auf einem weiteren Branch liegt; zeigt zu viel, nie zu wenig
-  note: limit: ein Ticket, dessen eigener Branch schon gemerged ist, zeigt weiter 'No changes ... merged already?' statt seines Codes; so verlangt es DoD 4, hier trifft es K6BGB0, V38STG und X3A8RZ
-  note: limit: nach einem Squash-Merge mit behaltenem Branch, oder wenn sich beim Kopieren die Zeilen daneben geändert haben, steht der Code doppelt da; gewollt, lieber doppelt als verschwiegen
+  note: limit: Code kann fehlen, wenn ein Ticket mehrere Commits mit gleichem Autor, gleicher Sekunde, gleichem Betreff und gleichem Patch hat und nur einer davon kopiert wurde (core/gitrepo/anybranch.go, twin); hier kein solcher Fall bekannt; vom Teamlead angenommen, nicht von Berk
+  note: limit: ohne Remote wird ein fremder Commit mitgezeigt, wenn die Datei des anderen Tickets nur auf einem weiteren Branch liegt (anybranch.go isTicket); vom Teamlead angenommen, nicht von Berk
+  note: limit: nach einem Rebase mit geänderten Nachbarzeilen, oder nach einem Squash-Merge mit behaltenem Branch, steht der Code doppelt da; lieber doppelt als verschwiegen; vom Teamlead angenommen, nicht von Berk
+  note: limit: am Ticket notierte Commits derselben Sekunde, deren Branch gelöscht ist, kommen verkehrt herum, der letzte Patch oben (anybranch.go:62, nachgestellt); Fix: t.Commits rückwärts abfragen
+  note: limit: gibt es ein Tag mit dem Namen des Branches, nennt die Titelzeile einen Branch zu viel, die Commits stimmen (anybranch.go:143, nachgestellt); Fix: vollen Ref-Namen verwenden
+  note: limit: zwei Fassungen einer Binärdatei in sonst gleichen Commits gelten als Kopie, die Fassung auf dem anderen Branch wird nicht erwähnt (anybranch.go samePatch, nachgestellt); Fix: index-Zeile bei Binärdateien mitvergleichen
+  note: limit: ist der Ordner eines Worktrees von Hand gelöscht, scheitert 'o', der Diff stimmt (internal/tui/diffpane.go:396, nachgestellt); Fix: vorher prüfen, ob der Ordner existiert
+  note: limit: bei einem git-Fehler steht erst der ganze git-Befehl, der Grund wird abgeschnitten (internal/tui/diffpane.go:373)
+  note: limit: ein Ticket, dessen eigener Branch schon gemerged ist, zeigt weiter 'No changes ... merged already?' statt seines Codes; so verlangt es DoD 4, im Repo gerade bei K6BGB0, V38STG und X3A8RZ
   note: elsewhere: internal/tui/diffpane.go parseDiff - was ein Merge-Commit selbst schrieb (diff --cc), wird nie gezeigt; war vorher so
   note: elsewhere: core/gitrepo/git.go Repo.Diff und branchdiff.go BranchDiff - color.ui=always oder diff.external leeren den Diff mit falschem Grund; war vorher so
 review-check: |-
