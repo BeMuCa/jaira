@@ -1,7 +1,7 @@
 ---
 id: 01MB271G1ZVNEK8SQC88MFVY5G
 title: Der Diff neben einem Ticket findet auch Commits auf einem Sammel-Branch
-status: in-progress
+status: critique
 ready: true
 creator: Berk
 goal: "Wer ein Ticket oeffnet, das auf Abnahme wartet, sieht rechts immer dessen Code-Aenderungen, oder liest dort den wahren Grund, warum es keine gibt."
@@ -140,3 +140,4 @@ question: ""
 - **2026-12-30 01:44 · Berk** — decision (teamlead 2026-12-30): hunt: 1. One last correction with a test: patches in the right order (core/gitrepo/anybranch.go:113), plus the file named HEAD and the lower-case id. It is a regression of this change and would mislead whoever reviews the diff. One hunter then reads only that correction. This closes the hunt: after it, only missing code, a crash or a wrong order in an ordinary repository is fixed; every other finding is accepted as a known limit and goes into review-gaps as a note: line, and the fresh review follows without another decision. Decided by the teamlead session, not by Berk.
 - **2026-12-30 01:45 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-30 01:55 · Berk** — CommitsForTicket gibt Commits derselben Sekunde jetzt in fester Reihenfolge zurueck (vorher zufaellig, Notiz oben erledigt). Welche Commits es findet, ist unveraendert.
+- **2026-12-30 01:55 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
