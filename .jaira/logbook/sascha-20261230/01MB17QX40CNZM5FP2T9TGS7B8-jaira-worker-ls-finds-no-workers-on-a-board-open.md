@@ -1,7 +1,7 @@
 ---
 id: 01MB17QX40CNZM5FP2T9TGS7B8
 title: jaira worker ls finds no workers on a board opened through a symlink into its repository
-status: in-progress
+status: done
 ready: true
 creator: Sascha
 goal: "The worker commands look into the clone's own .git directory, however the board's path is spelled."
@@ -14,26 +14,41 @@ tags: []
 blocked-by: []
 related: []
 follows: 01MB0MK6K7FS529RGHABDF2AND
-commits: []
+commits:
+  - 6600f88aa9f1c91dcc08676d11ed2ef4102fe8a8
+  - 8cd4f2d5363bba44f6bc698e5767381303e34fff
+  - 248936118211490758c4b629a0820e64d8af5c2e
+  - f6d0d31fcf9ee67f1013cff00e1c7f05673cbab1
 created-at: 2026-12-29T15:47:13Z
-updated-at: 2026-12-30T04:30:21Z
+updated-at: 2026-12-30T12:33:36Z
 updated-by: Sascha
 assignee: Sascha
 assigned-by: Sascha
-claimed-by: NVV6MG-636085
-claimed-at: 2026-12-30T02:39:00Z
+claimed-by: NVV6MG-4135583
+claimed-at: 2026-12-30T05:37:16Z
 outcome-what: "gitCommonDir (internal/cli/workers.go) asks gitref.Repo.CommonDir instead of joining git's relative answer onto the typed path"
 outcome-why: "through a symlink to a subdirectory '..' was taken from the link's parent, so worker commands saw no workers"
 outcome-resolves: "DoD 1: TestWorkerCommandsThroughSymlinks; all callers of gitCommonDir are fixed by the one change"
 executed-by: sonnet-5-6 medium
-review-summary: none
-review-gaps: none; one helper herePath() for the three g.dir uses; gitCommonDir reuses gitref.Repo.CommonDir
-test-verdict: "pass: affected tests green on the correction (core/role TestWorker*|TestSpawn*|installed files, internal/cli Worker|Clone|Elsewhere|Continue|Overview, wintrap, vet); extended test fails without the fix; whole suite not run yet"
-hunt-verdict: "fail: closing hunt blocker - resolving every root moves where worktrees belong"
+review-summary: "The worker commands now ask git for the clone's .git folder in a way that also works when the board's path goes through a symlink (the shared CommonDir that resolves the link first). Where the typed path leads out of its working tree (a link from elsewhere into a subdirectory), start and continue now use the real path; otherwise the typed path stays, so worktrees are still placed where earlier starts put them. Release note and two tests added; no script changed in the end."
+review-gaps: |-
+  note: limit: through a link from outside into a subdirectory, a new start now places the worktree beside the real repository; one an older jaira made beside the link is not found again (start fails loudly, nothing lost, git worktree remove clears it)
+  note: elsewhere: from a symlink to a subdirectory without its own .jaira no command finds the board (ticket.Discover walks the typed path), there before this change
+  note: elsewhere: a direct spawn.sh call with a link to a subdirectory as root still resolves .git textually (core/role/builtin/jaira-dispatcher/scripts/spawn.sh:236,330,354,679), there before this change; jaira itself passes the tree top
+test-verdict: "pass: affected tests green (core/role TestWorker*|TestSpawn*|installed files, internal/cli HerePath|Worker|Clone|Elsewhere|Continue|Overview, wintrap, vet); whole suite not run yet"
+hunt-verdict: "pass: bughunt done at 248936118 (4th reading, 0 findings); earlier blockers fixed; 1 edge note for the person; no secrets hunter: no permissions, secrets or outbound data touched"
 round: 3
 back-from: testing
 back-by: lane
 back-count: 2
+review-verdict: "accept: the definition of done is met and no blocker found; touched tests, wintrap and vet green on 248936118; whole suite not run (waits for the run before acceptance)"
+review-round: 3
+review-verdict-gaps: |-
+  note: limit: through a link from outside into a subdirectory, a new start now places the worktree beside the real repository; one an older jaira made beside the link is not found again (start fails loudly, nothing lost, git worktree remove clears it)
+  note: elsewhere: from a symlink to a subdirectory without its own .jaira no command finds the board (ticket.Discover walks the typed path), there before this change
+  note: elsewhere: a direct spawn.sh call with a link to a subdirectory as root still resolves .git textually (core/role/builtin/jaira-dispatcher/scripts/spawn.sh:236,330,354,679), there before this change; jaira itself passes the tree top
+review-check: "1. cd ~/projects/.worktrees/jaira-tgs7b8 && go build -o ~/.cache/jaira-tgs7b8 ./cmd/jaira && ln -sfn \"$PWD\" ~/.cache/tgs7b8-link - builds this change and makes a link to the board, no output  2. ~/.cache/jaira-tgs7b8 worker ls - note the workers listed (or \"No workers here\")  3. ~/.cache/jaira-tgs7b8 -C ~/.cache/tgs7b8-link worker ls - the same list as in step 2  4. go test ./core/role -run TestWorkerCommandsThroughSymlinks - ok; only this covers the case that was broken (a link into a subdirectory with its own board)"
+given-back: 0 before round 3
 ---
 
 # jaira worker ls finds no workers on a board opened through a symlink into its repository
@@ -41,7 +56,7 @@ back-count: 2
 ## Definition of Done
 
 - [x] worker ls, logs and stop find the same workers through the real path and through a symlink to the board; test over root, subdirectory and worktree, each also through a symlink
-  proof: core/role/worker_test.go TestWorkerCommandsThroughSymlinks: start, ls, logs, stop from root, subdirectory, worktree, each also through a symlink inside another repository; fails without the fix in workers*.go
+  proof: core/role/worker_test.go TestWorkerCommandsThroughSymlinks (ls, logs, stop from root, subdirectory, worktree, each also through a symlink; start through the link to the subdirectory too); internal/cli TestHerePathKeepsTheTypedPathInItsOwnTree
 
 ## Options
 
@@ -84,3 +99,16 @@ back-count: 2
 - **2026-12-30 04:30 · Sascha** — worked: testing on sonnet-5-6 medium (by jaira move)
 - **2026-12-30 04:30 · Sascha** — decision (worker 2026-12-30): herePath keeps the typed path unless gitwt.Top of it and of the real path differ; spawn.sh pwd -P taken out (it moved worktrees: closing hunt). A direct spawn.sh call through a link into a subdirectory stays as before this ticket.
 - **2026-12-30 04:30 · Sascha** — waiting: tests (background) since 04:30
+- **2026-12-30 05:14 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 05:14 · Sascha** — worked: critique on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 05:14 · Sascha** — worked: optimize on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 05:14 · Sascha** — waiting: bughunt agent (4th reading) since 05:14
+- **2026-12-30 05:30 · Sascha** — hunt report: no findings | read whole: internal/cli/workers_herepath_test.go; as a diff with its surroundings: internal/cli/workers.go, core/role/worker_test.go, spawn.sh (core/gitwt and the callers of herePath read too) | ran: TestHerePath, TestWorkerCommandsThroughSymlinks, go test ./core/shipped (pass); not checked: full suites (machine queue), Windows, a linked worktree with relative gitdir (git here is 2.47)
+- **2026-12-30 05:30 · Sascha** — bughunt: done at 248936118 - fix check, 0 findings (0 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/release/notes/TGS7B8.md core/role/builtin/jaira-dispatcher/scripts/spawn.sh core/role/worker_test.go core/shipped/shipped.sha256 internal/cli/workers.go internal/cli/workers_continue.go internal/cli/workers_herepath_test.go
+- **2026-12-30 05:30 · Sascha** — worked: testing on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 05:32 · Sascha** — waiting: review agent in its own tab since 05:32
+- **2026-12-30 05:32 · Sascha** — waiting: review agent (tab t1s0) since 05:32
+- **2026-12-30 05:37 · Sascha** — review: done at 248936118
+- **2026-12-30 05:37 · Sascha** — worked: review on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 05:38 · Sascha** — report: worker commands now find the workers through a symlink to the board (herePath + gitref.CommonDir), pushed to origin, no PR | signoff, context 165k of 1000k, cache warm 60 min | person: accept (review-check), 3 review notes; whole suite: not run yet; no acceptance page built (the check is terminal commands, limit short)
+- **2026-12-30 05:38 · Sascha** — Accepted from signoff: Alex 2026-12-29 'можешь все принять'. Done by the teamlead with --force; batch 3.
