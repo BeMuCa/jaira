@@ -248,6 +248,10 @@ export function questionsOf(listJson: string, me?: readonly string[]): { id: str
     .map(x => ({ id: x.handle, question: oneLine(x.question) }))
 }
 
+// Every ticket of a board with when it last changed and its question.
+export const ticketsIn = (listJson: string): { id: string; updated: string; question: string }[] =>
+  (parse<{ tickets: Ticket[] }>(listJson)?.tickets ?? []).map(x => ({ id: x.handle, updated: x.updated_at ?? '', question: oneLine(x.question) }))
+
 // How long a worker may stand still before the teamlead hears of it.
 export const STALLED_MS = 5 * 60_000
 // The same where the newest note on the ticket says what the worker waits for.

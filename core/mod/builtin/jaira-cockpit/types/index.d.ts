@@ -62,6 +62,9 @@ declare module 'claude-code' {
       // person: ...'), open on the ticket the Acceptance pane shows, each
       // with whether the person ticked it there (board.ts SeenItem).
       seen: { id: string; items: { n: number; text: string; checked: boolean }[] } | null
+      // What each subagent of this session left running in the background, by
+      // the agent's id: this mirrors hooks/progress.ts Run.
+      runs: Record<string, { id: string; what: string; at: number; path?: string; until?: number }[]>
       // How many reports nobody has read, on the Reports tab's button.
       unreadReports: number
       // Whether the Overview's board is being read right now.

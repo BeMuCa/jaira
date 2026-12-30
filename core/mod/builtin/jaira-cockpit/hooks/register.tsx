@@ -3,7 +3,7 @@ import type { ElementTable, EngineInterface, PromptSubmitInput, PromptSubmitResu
 import type { BoardView, CacheState, Presence, ThreadTally } from '../types'
 import {
   acceptTreeFor, asksOfTicket, type Board, type Boards, boardArgs, errorOf, inLogbook, type Missing, withBoard, type Asks, questionsOf, runningOf, branchesFor, carrierFor, type Carrier, commitNaming, defaultBranchOf, remoteFor, type Forge, newWorktreeFor, worktreeOfBranch, pendingOf, ticketsNamed, originOf, hasPullRequest, onHost, repoViewCommand, targetRepoOf,
-  aliveIn, diedOf, explanationNotes, explanationOf, huntOf, isOlder, lightOf, lanesOf, MIN_JAIRA, otherBoardsOf, owedOf, STALLED_MS, stalledOf, isWaitingNoted, WAITS_MS, unblockedBy, pullRequestsCommand, stepAfterAccept, type StepAfterAccept, groupsOf, hasRunOut, KILLS_SCRIPT, killsOf, type Kills, noteOf, whoOf, mainRepoOf, otherRefusal, ownTreeFor, questionChoices, diskOf, snapshotOf, versionOf, withoutWarnings, upwards, worktreeFor,
+  aliveIn, diedOf, ticketsIn, explanationNotes, explanationOf, huntOf, isOlder, lightOf, lanesOf, MIN_JAIRA, otherBoardsOf, owedOf, STALLED_MS, stalledOf, isWaitingNoted, WAITS_MS, unblockedBy, pullRequestsCommand, stepAfterAccept, type StepAfterAccept, groupsOf, hasRunOut, KILLS_SCRIPT, killsOf, type Kills, noteOf, whoOf, mainRepoOf, otherRefusal, ownTreeFor, questionChoices, diskOf, snapshotOf, versionOf, withoutWarnings, upwards, worktreeFor,
   offeredRelease, parse, upgradeCheckOf, lanesBetween, prWhenOf, pullRequestsIn, pullRequestsOf, sameAddress,
   clipLines, commitsOf, titleOf, createdHandle, DIFF_LINES, notePaths, decisionLines, executionOf, chosenItems, decisionWaits, phoneAskOf, phoneDecisionOf, type PhoneAsk, type PhoneDecision, waitsForAnswer, oneLine, decisionsOf, followTitle, gapItems, answered, isSeenLimit, markNew, returnedOf, turnOf, languageOf, NOTE_MARK, reasonOf, reasonPrompt, releaseLines, rephrasedOf, seenItemsOf, seenProof, seenToTick, type SeenItem, standOf, storyOf, translatePrompt,
   IN_TURN, type Action, type Agent, type Reached, type GapItem, type Hunt, type HuntState, type Returned, type Story, type NoteClass, type Option, type Waiting,
@@ -19,6 +19,7 @@ import { handedOf, isTeamleadStart, MAIL_EVERY_MS, mailLine, TEAMLEAD_SKILL } fr
 import { body, peerAddress, peerName, peerText, source } from './frame.ts'
 import { add, appended, emptyTotals, row, rowsOf, type Totals } from './metrics.ts'
 import { COLORS, cycled, HATS, NO_FILTER, overviewOf, pickOf, prsOf, stoneOf, workerKey, workersOf, type Overview } from './overview.ts'
+import { cpuBelow, cpuOf, isAtWork, lookOf, progressWords, type Run, runOf, RUNS_SCRIPT, type RunsLook, toHear, waitingAgents, standing, type Watch, withRun } from './progress.ts'
 import { HAIKU, HAIKU_ANSWER_TOKENS, HAIKU_RULES, HAIKU_TIMEOUT_MS, fitsHaiku, haikuPrompt, isFiled, isHaikuOn, isMeasured } from './haiku.ts'
 import { drawOverview, headRow, type OverviewTab } from './overview-pane.tsx'
 import {
@@ -60,6 +61,7 @@ const asksShownAtom = atom({ plugin: 'jaira-cockpit', key: 'asksShown' } as cons
 const givingAtom = atom({ plugin: 'jaira-cockpit', key: 'giving' } as const, null)
 const choosingAtom = atom({ plugin: 'jaira-cockpit', key: 'choosing' } as const, null)
 const seenAtom = atom({ plugin: 'jaira-cockpit', key: 'seen' } as const, null)
+const runsAtom = atom({ plugin: 'jaira-cockpit', key: 'runs' } as const, {})
 const paneAtom = atom({ plugin: 'jaira-cockpit', key: 'paneTicket' } as const, null)
 const reportsViewAtom = atom({ plugin: 'jaira-cockpit', key: 'reportsView' } as const, { ...VIEW_START, fresh: [], drawn: 0 })
 const reportsShownAtom = atom({ plugin: 'jaira-cockpit', key: 'reportsShown' } as const, { on: false, busy: false, failed: 0 })
@@ -225,6 +227,11 @@ let judgedAlive: typeof lastLook
 // old one says nothing new about what is still asked.
 let judged: typeof lastLook
 const STALLED_PREFIX = 'stalled:'
+// How each waiting subagent of this session stood at the last look, by its id,
+// and the CPU time of the runs of each worker in a tab, by ticket.
+let watches = new Map<string, Watch>()
+let isWatching = false
+const tabRuns = new Map<string, { at: number; cpu: number }>()
 const ALIVE_PREFIX = 'alive:'
 const DIED_PREFIX = 'died:'
 const ASKED_PREFIX = 'asked:'
@@ -964,12 +971,107 @@ async function wakeForStalled($: EngineInterface): Promise<void> {
     const key = `${STALLED_PREFIX}${root}:${id}`
     if (await isMarked($, key, said => typeof said === 'number' && said >= since)) continue
     if (await mayStillWait($, id, now - since)) continue
+    if (await isTabAtWork($, id, carrierOf(records, id)?.address)) continue
     if (await othersToTell($, board.dir, id)) continue
     await mark($, key, since)
     void wake($, t.toSessionStalled(id, lane, t.stalledHow(status), Math.floor((now - since) / 60_000)), () => unmark($, key))
   }
   const keys = await markedKeys($, STALLED_PREFIX)
   for (const old of keys.slice(0, Math.max(0, keys.length - 100))) await unmark($, old)
+}
+
+// One look at the processes and at the output files of these runs; undefined
+// where it could not be taken.
+async function lookAtRuns($: EngineInterface, paths: string[]): Promise<RunsLook | undefined> {
+  const r = await run($, ['sh', '-c', RUNS_SCRIPT, 'sh', ...paths], board!.dir)
+  return r?.exitCode === 0 ? lookOf(r.stdout) : undefined
+}
+
+// Whether what a worker in a tab started takes CPU time while the worker
+// itself waits. It needs two looks, so the first says yes. Where its process
+// is not known, or runs nothing, no.
+async function isTabAtWork($: EngineInterface, id: string, address: string | undefined): Promise<boolean> {
+  const pid = Number(/\/(\d+)\.sock$/.exec(address ?? '')?.[1])
+  if (!pid) return false
+  const look = await lookAtRuns($, [])
+  if (!look?.procs.some(p => p.parent === pid)) return false
+  const before = tabRuns.get(id)
+  const now = { at: await $.clock.now(), cpu: cpuBelow(look, pid) }
+  tabRuns.set(id, now)
+  // An old look says nothing about this standstill.
+  return before === undefined || now.at - before.at > WAITS_MS || isAtWork(before, now)
+}
+
+// A background agent of this session has no tab to look at. One that ended its
+// turn to wait is looked at once a minute, by what it waits for and not by how
+// long: without any progress for STILL_MS it is told what it waits for and since
+// when, and where that changes nothing for as long again, the person is. No
+// model is asked before that.
+async function wakeForWaiting($: EngineInterface): Promise<void> {
+  // A minute that takes longer than one meets the next: told twice otherwise.
+  if (isWatching) return
+  isWatching = true
+  try {
+    if (!(await carries($)) && board && lastLook !== undefined) await watchAgents($, lastLook.boards)
+  } finally {
+    isWatching = false
+  }
+}
+
+async function watchAgents($: EngineInterface, boards: Board[]): Promise<void> {
+  const agents = await $.agent.list()
+  const runs = await read($, runsAtom)
+  if (Object.keys(runs).some(id => !agents.some(a => a.id === id))) {
+    await update($, runsAtom, all => Object.fromEntries(Object.entries(all).filter(([id]) => agents.some(a => a.id === id))))
+  }
+  const waiting = waitingAgents(agents)
+  if (waiting.length === 0) {
+    watches = new Map()
+    return
+  }
+  const files = waiting.flatMap(a => (runs[a.id] ?? []).flatMap(r => (r.path === undefined ? [] : [r.path])))
+  const look = await lookAtRuns($, files)
+  // Without a look nothing is known of the runs: neither progress nor none.
+  if (look === undefined) return
+  const now = await $.clock.now()
+  const isCpuKnown = look.procs.length > 0
+  const tickets = boards.flatMap(b => ticketsIn(b.list))
+  const next = new Map<string, Watch>()
+  for (const a of waiting) {
+    const said = `${a.description} ${a.name ?? ''}`
+    const own = tickets.filter(x => said.includes(x.id))
+    const holders = (r: Run) => look.holders.get(files.indexOf(r.path ?? '')) ?? []
+    const live = (runs[a.id] ?? []).filter(r => (r.until === undefined ? !isCpuKnown || r.path === undefined || holders(r).length > 0 : r.until > now))
+    const w = standing(watches.get(a.id), {
+      at: now, waits: true, ends: live.some(r => r.until !== undefined),
+      work: live.map(r => `${r.id}:${look.sizes.get(files.indexOf(r.path ?? '')) ?? ''}`).join(' '),
+      ticket: own.map(x => x.updated).join(' '),
+      cpu: cpuOf(look, live.flatMap(holders)),
+    })
+    next.set(a.id, w)
+    const who = toHear(w)
+    // One that asked is told of by its question.
+    if (who === undefined || own.some(x => x.question !== '')) continue
+    const name = own[0]?.id ?? oneLine(a.description)
+    const facts = { on: live.map(r => ({ what: r.what, since: whenOf(r.at, now) })), since: whenOf(w.movedAt, now), minutes: Math.floor(w.still / 60_000), isCpuKnown }
+    let why: string | undefined
+    if (who === 'agent') {
+      const sent = await $.session.send({ to: { agentId: a.id }, text: progressWords.toAgent(facts) }).catch(() => undefined)
+      if (sent?.isDelivered) {
+        next.set(a.id, { ...w, still: 0, told: 1 })
+        continue
+      }
+      why = oneLine(sent?.reason ?? 'no answer')
+    }
+    next.set(a.id, { ...w, told: 2 })
+    await say($, progressWords.notice(name, facts))
+    const undo = async () => {
+      const at = watches.get(a.id)
+      if (at !== undefined) watches.set(a.id, { ...at, told: w.told })
+    }
+    void wake($, progressWords.toSession(name, a.name ?? a.id, facts, why), undo)
+  }
+  watches = next
 }
 
 // Whether a worker that stands still for so long said it would wait: then it
@@ -1168,6 +1270,7 @@ async function eachMinute($: EngineInterface, threshold: number, nudgeLimit: num
   void prepareForPhone($).catch(() => undefined)
   await wakeForDied($).catch(() => undefined)
   await wakeForStalled($).catch(() => undefined)
+  await wakeForWaiting($).catch(() => undefined)
   await wakeForQuestions($).catch(() => undefined)
   await keepWarm($, threshold, nudgeLimit).catch(() => undefined)
   await reapMerged($).catch(() => undefined)
@@ -4702,6 +4805,16 @@ export const register: Register = (on, options) => {
       const answered = await next(e)
       await settle?.(answered.result).catch(() => undefined)
       return answered
+    }
+    if (e.agentId !== undefined && (e.tool === 'Bash' || e.tool === 'Monitor')) {
+      const { agentId } = e
+      const ran = await next(e)
+      // A throw here would run the command a second time.
+      try {
+        const left = runOf(e.tool, e, ran.result, await $.clock.now())
+        if (left !== undefined) await update($, runsAtom, all => ({ ...all, [agentId]: withRun(all[agentId], left) }))
+      } catch {}
+      return ran
     }
     return next(e)
    }).catch(($, e, next) => next(e))

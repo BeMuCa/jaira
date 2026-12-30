@@ -2,6 +2,7 @@ import type { On, SessionRateLimit } from 'claude-code'
 import { describe, expect, mock, test } from 'claude-code/testing'
 import { answered, decisionLines, acceptTreeFor, questionChoices, backLaneOf, carrierFor, originOf, onHost, pendingOf, classOf, clipLines, commitNaming, commitsOf, executionOf, followTitle, gapItems, notePaths, explanationNotes, type GapItem, KILLS_SCRIPT, languageOf, lightOf, reasonOf, reasonPrompt, releaseLines, rephrasedOf, returnedOf, seenToTick, snapshotOf, storyOf, translatePrompt, type Waiting } from '../hooks/board.ts'
 import { HAIKU_RULES, MESSAGE_BYTES } from '../hooks/haiku.ts'
+import { RUNS_SCRIPT } from '../hooks/progress.ts'
 import { reportLine } from '../hooks/digest.ts'
 import { register } from '../hooks/register.tsx'
 import { durationOf, prsOf, stoneSize } from '../hooks/overview.ts'
@@ -44,6 +45,8 @@ type World = {
   // What KILLS_SCRIPT prints; unset, nothing, as where there is no /proc.
   kills?: string
   killsFail?: boolean
+  // What RUNS_SCRIPT prints for these output files; unset, it fails.
+  runsLook?: (paths: string[]) => string
   // The old worker's pane went away after the tab list was read.
   paneGone: boolean
   // What each `herdr pane get` answers as the pane's agent_status, in order;
@@ -714,6 +717,7 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
     if (cmd === 'jaira' && args[0] === 'mandate') return mandated(w, args)
     if (cmd === 'jaira' && args[0] === 'next' && w.nextFails) return failed('jaira: board unreadable')
     if (cmd === 'jaira' && args[0] === 'next') return ok(JSON.stringify({ count: w.next.length, tickets: (args.includes('--board') ? w.boards[args[args.indexOf('--board') + 1]!]?.next ?? [] : w.next).map(x => (typeof x === 'string' ? { handle: x } : x)) }))
+    if (cmd === 'sh' && args[1] === RUNS_SCRIPT) return w.runsLook === undefined ? refuse('sh: Cannot fork') : ok(w.runsLook(args.slice(3)))
     if (cmd === 'sh' && args[1] === KILLS_SCRIPT) return w.killsFail ? refuse('sh: Cannot fork') : ok(w.kills ?? '')
     if (cmd === 'herdr' && args[0] === 'tab' && args[1] === 'list' && w.tabsFail !== undefined) return failed(w.tabsFail)
     if (cmd === 'herdr' && args[0] === 'tab' && args[1] === 'list' && w.tabsIncomplete !== undefined) return { value: { exitCode: 3, stdout: JSON.stringify({ result: { tabs: w.tabs } }), stderr: w.tabsIncomplete, isStdoutTruncated: false, isStderrTruncated: false } }
@@ -1591,6 +1595,91 @@ describe('waiting for you', () => {
     expect(said(w)).toEqual([])
     w.files.delete('/run/lead.sock')
     await w.clock.advance(60_000)
+    expect(said(w)).toHaveLength(1)
+  })
+
+  // 34JPX7: a background agent has no tab; one waited two days for a run that hung.
+  const minutes = async (w: World, n: number) => { for (let i = 0; i < n; i++) await w.clock.advance(60_000) }
+  const line = (pid: number, parent: number, ticks: number) => `p ${pid} S ${parent} ${pid} ${pid} 0 -1 0 1 2 3 4 ${ticks} 0 0 0 20 0 1 0`
+  const background = async ($: Parameters<typeof startSession>[0], on: On, over: object = {}) => {
+    const w = world(on)
+    Object.assign(w, over)
+    w.agents = [{ id: 'a1', description: 'Build T8QS1Y', type: 'claude', status: 'running', name: 'builder' }]
+    w.tickets.push(still('T8QS1Y', T0))
+    on('tool.call', { tool: 'Bash' }, () => ({ result: { stdout: '', stderr: '', interrupted: false, backgroundTaskId: 'b7', backgroundOutputPath: '/t/b7.output' }, text: '' }) as never)
+    await startSession($)
+    await $.tool.call({ tool: 'Bash', command: 'go test ./...', agentId: 'a1' } as never)
+    w.agents[0]!.status = 'waiting'
+    return w
+  }
+  const toAgent = (w: World) => w.sent.filter(x => x.to === 'a1').map(x => x.text)
+  const toPerson = (w: World) => w.submitted.filter(x => x.includes('the background agent'))
+
+  test('a background agent whose run hangs is told what it waits for and since when, then the person is, once each', { timeoutMs: 20_000 }, async ($, on) => {
+    const w = await background($, on)
+    w.runsLook = paths => [...paths.map((_, i) => `f ${i} 40`), line(90, 1, 700), ...paths.map((_, i) => `h ${i} 90`)].join('\n')
+    await minutes(w, 20)
+    expect(toAgent(w)).toEqual([])
+    await minutes(w, 2)
+    expect(toAgent(w)).toHaveLength(1)
+    expect(toAgent(w)[0]).toMatch(/has not moved since .*\d\d:\d\d: for 20 min no new output, no CPU time used.*It waits for: "go test \.\/\.\.\." \(started .*\d\d:\d\d\)/)
+    // Nothing but a script a minute until here: no line to any model.
+    expect(toPerson(w)).toEqual([])
+    await minutes(w, 21)
+    expect(toPerson(w)).toHaveLength(1)
+    expect(toPerson(w)[0]).toMatch(/^jaira-cockpit: the background agent builder \(T8QS1Y\) stands still since .*Tell the person now/)
+    await minutes(w, 5)
+    expect(toAgent(w)).toHaveLength(1)
+    expect(toPerson(w)).toHaveLength(1)
+  })
+
+  for (const [name, over] of [
+    ['prints', (n: number) => ({ size: n, ticks: 0 })],
+    ['prints nothing and takes CPU time', (n: number) => ({ size: 0, ticks: n * 3000 })],
+  ] as const) test(`a long run that ${name} is left alone, and so is its agent`, { timeoutMs: 20_000 }, async ($, on) => {
+    const w = await background($, on)
+    let n = 0
+    w.runsLook = paths => { n++; const x = over(n); return [...paths.map((_, i) => `f ${i} ${x.size}`), line(90, 1, x.ticks), ...paths.map((_, i) => `h ${i} 90`)].join('\n') }
+    await minutes(w, 30)
+    expect(n >= 29).toBe(true)
+    expect(w.sent).toEqual([])
+    expect(toPerson(w)).toEqual([])
+  })
+
+  for (const [name, quiet] of [
+    ['an agent in its turn', w => { w.agents[0]!.status = 'running' }],
+    ['one that asked', w => { Object.assign(w.tickets.at(-1) as object, { question: 'which one?' }) }],
+    ['one whose look could not be taken', w => { w.runsLook = undefined }],
+  ] as [string, (w: World) => void][]) test(`nobody is told of ${name}`, { timeoutMs: 20_000 }, async ($, on) => {
+    const w = await background($, on)
+    w.runsLook = paths => paths.map((_, i) => `f ${i} 0`).join('\n')
+    quiet(w)
+    await minutes(w, 25)
+    expect(toAgent(w)).toEqual([])
+    expect(toPerson(w)).toEqual([])
+  })
+
+  test('an agent that cannot be told is told of to the person at once', { timeoutMs: 20_000 }, async ($, on) => {
+    const w = await background($, on, { sendFails: 'no agent a1' })
+    w.runsLook = paths => paths.map((_, i) => `f ${i} 0`).join('\n')
+    await minutes(w, 22)
+    expect(toPerson(w)).toHaveLength(1)
+    expect(toPerson(w)[0]).toContain('It could not be told: no agent a1.')
+    expect(toPerson(w)[0]).toContain('its CPU time cannot be read on this system')
+  })
+
+  test('a worker in a tab whose run takes CPU time does not stand still, and one whose run hangs does', { timeoutMs: 20_000 }, async ($, on) => {
+    const w = world(on, { herdr: true, store: { 'session:t8qs1y': { session: 't8qs1y', address: 'uds:/s/77.sock', pane: 'p', cwd: '/repo', ticket: 'T8QS1Y', role: 'worker', lane: '', tokens: 0, ttl: 1, updatedAt: 1 } } })
+    w.tickets.push(still('T8QS1Y', T0))
+    w.tabs = [{ tab_id: 'w1:t9', label: 'T8QS1Y/worker', agent_status: 'idle' }]
+    let ticks = 0
+    let step = 3000
+    w.runsLook = () => [line(77, 1, 9), line(90, 77, ticks += step)].join('\n')
+    await startSession($)
+    await minutes(w, 30)
+    expect(said(w)).toEqual([])
+    step = 0
+    await minutes(w, 2)
     expect(said(w)).toHaveLength(1)
   })
 
