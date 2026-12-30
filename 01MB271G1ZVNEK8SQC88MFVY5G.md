@@ -19,7 +19,7 @@ commits:
   - 6102b25ac04099a1a6a0115a075c78970db3c853
   - 8d8891b716acb010086808ad43c26a4d61507c7e
 created-at: 2026-12-30T00:54:13Z
-updated-at: 2026-12-30T01:14:16Z
+updated-at: 2026-12-30T01:14:20Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -84,3 +84,4 @@ test-verdict: "pass: core/gitrepo, internal/tui, core/release, internal/wintrap 
 - **2026-12-30 01:14 · Berk** — bughunt: pre-existing: core/gitrepo/branchdiff.go:85 and git.go Repo.Diff - class: the patch the pane parses follows the person's git config, so a setting that changes its form empties the pane with a false reason. Examples: diff.external set (as for difftastic) or color.ui=always: a ticket with its own unmerged branch reads 'No changes - merged already?'; color.ui=always also empties the commit fallback ('change no code'). TextDiff in the same package already passes --no-ext-diff --no-textconv --no-color. blame: f24323499 (before the ticket) for BranchDiff; Repo.Diff is not touched by the change; ran: scratch test through ticketDiff with each setting.
 - **2026-12-30 01:14 · Berk** — bughunt: pre-existing: internal/tui/diffpane.go parseDiff - class: what a merge commit itself wrote is never shown, because git show heads it 'diff --cc <path>' and the parser starts a file only at 'diff --git '. Example: a merge on HEAD named 'fix(X): merge side, conflict settled' that settles a conflict in f gives 'No changes ... change no code'. blame: parseDiff is not touched by the change, and a merge on HEAD reached it before; ran: scratch test through ticketDiff.
 - **2026-12-30 01:14 · Berk** — hunt report: 7 findings, 4 of them change (2 blockers), 3 pre-existing, all as notes on MFVY5G | read whole: core/gitrepo (all non-test files) with anybranch_test.go, internal/tui/diffpane.go; read as a diff: derive_test.go, diffpane_test.go; of internal/tui beyond diffpane.go only the places that call it | not checked: the rest of internal/tui as a unit, Windows (argument length limit with several hundred commits), git older than 2.43. The new and touched tests of both packages pass; the whole suites were not run
+- **2026-12-30 01:14 · Berk** — waiting: Bug-Hunt (frischer Agent) since 02:14
