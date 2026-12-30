@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:15Z
-updated-at: 2026-12-30T05:35:30Z
+updated-at: 2026-12-30T05:35:33Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -50,6 +50,7 @@ claimed-at: 2026-12-30T05:35:19Z
 - [ ] say where the ticket goes, by file or ref only
 - [ ] no reason: write 'no reason given'
 - [ ] tests: keys, sizes, both kinds of ticket, nothing written before y
+- [ ] help and release note
 
 ## Progress
 
