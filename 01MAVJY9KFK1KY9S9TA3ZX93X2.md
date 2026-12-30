@@ -1,7 +1,7 @@
 ---
 id: 01MAVJY9KFK1KY9S9TA3ZX93X2
 title: "Ein Postfach legt jede Person selbst an: jaira init fragt danach, der Chat-Tab bietet es an"
-status: in-progress
+status: critique
 ready: true
 creator: Berk
 assignee: Berk
@@ -96,3 +96,4 @@ back-count: 1
 - **2026-12-28 00:21 · Berk** — bughunt: done at 5d747f973 - 6 findings (6 change, 0 pre-existing) in 6 modules, first hunt; concurrency, error paths, input, permissions checked; files: README.md core/inbox/box.go core/inbox/box_test.go core/inbox/control.go core/inbox/mailbox.go core/inbox/mailbox_test.go core/inbox/trust.go core/inbox/trustmodel_test.go core/people/people.go core/people/people_test.go core/refsync/mail_test.go core/refsync/refsync.go core/release/notes/ZX93X2.md core/remote/remote_test.go docs/COMMANDS.md docs/adr/0080-sync-messages-are-encrypted-and-signed.md internal/cli/board.go internal/cli/home.go internal/cli/inbox.go internal/cli/mailbox.go internal/cli/mailbox_test.go internal/cli/msg.go internal/cli/msg_test.go internal/cli/name.go internal/cli/name_test.go internal/cli/people.go internal/cli/root.go internal/cli/tickets.go internal/cli/workers_remote.go internal/cli/workers_remote_test.go internal/tui/inbox.go internal/tui/inbox_test.go internal/tui/mailbox_test.go internal/tui/model.go internal/tui/view.go
 - **2026-12-28 00:22 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-30 01:12 · Berk** — merged origin/master (0.8.10). Where CN3SY9 or BKHK32 met master both behaviours stay: the Notification tab keeps CN3SY9's folded sections and leaves messages out, jaira web still lists messages under CHAT MESSAGES; MENTIONS, OWED AFTER DONE and the chats' questions are sections of the tab too. The chat shows waiting messages this computer's copy lacks (CN3SY9) and colours names with @ (T81WNT). New on master and touched by this ticket: the page Messages created a mailbox on opening, it does not any more and lists only mailbox owners; it has no button to create one, it names the command. A name only on commits of the last 30 days is no longer suggested after @. The two-day hang of the test run was TestAKeptYesIsCarriedOut: its second board was set up with the fake terminal still on, so jaira init waited on the real stdin; fixed
+- **2026-12-30 01:12 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
