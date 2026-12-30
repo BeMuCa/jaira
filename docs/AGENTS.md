@@ -256,8 +256,8 @@ handle that case and are unchanged by any of this.
 
 ## Telling an agent the board exists
 
-There is no single convention for this. `jaira init` writes the same section
-into both **`AGENTS.md`** — the closest thing to a cross-tool standard, and what
+There is no single convention for this. `jaira init` writes the same short
+section into both **`AGENTS.md`** — the closest thing to a cross-tool standard, and what
 Codex reads — and **`CLAUDE.md`**, between markers:
 
 ```
@@ -266,6 +266,11 @@ Codex reads — and **`CLAUDE.md`**, between markers:
 This repository has a jaira board (`.jaira/`) …
 <!-- jaira:end -->
 ```
+
+The section holds only what every session needs; the rest of the rules and what
+each lane does are printed by `jaira guide`. Where one of the two files includes
+the other with a line that is only `@AGENTS.md` (or `@CLAUDE.md`), only the
+included one carries it.
 
 For anything else, copy that block into whatever your tool reads:
 

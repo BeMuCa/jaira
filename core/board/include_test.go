@@ -182,7 +182,7 @@ func TestALinkedAgentFileKeepsItsBlock(t *testing.T) {
 			t.Fatal(err)
 		}
 		got, _ := readFile(t, root, "AGENTS.md")
-		if strings.Count(got, jairaMarkerStart) != 1 {
+		if strings.Count(got, jairaMarkerStart) != 1 || strings.Contains(got, "@AGENTS.md") {
 			t.Errorf("choice %q: AGENTS.md =\n%s", choice, got)
 		}
 	}

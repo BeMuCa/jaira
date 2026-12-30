@@ -1,7 +1,7 @@
 ---
 id: 01MAY10PPX8BHD7G4GY06X32GG
 title: "Der jaira-Block in AGENTS.md und CLAUDE.md kostet bei jeder Anfrage: nur einmal schreiben und kuerzen"
-status: testing
+status: in-progress
 ready: true
 creator: alex
 assignee: Sascha
@@ -25,24 +25,46 @@ related:
   - 01MASY0EJRATMDH2TF73CFN1YW
 commits: []
 created-at: 2026-12-28T09:51:58Z
-updated-at: 2026-12-30T14:32:28Z
+updated-at: 2026-12-30T15:00:22Z
 updated-by: Sascha
 assigned-by: Sascha
 worker-on: "73ae-5413-18d7-ffe3-8431 2026-12-30T13:08:13Z"
-claimed-by: NVV6MG-3715397
-claimed-at: 2026-12-30T13:08:30Z
+claimed-by: NVV6MG-2854789
+claimed-at: 2026-12-30T14:51:19Z
 outcome-what: "The managed block is ~334 words (rules that hold without board work, the few ticket commands, the lane route); the full text is printed by the new 'jaira guide'. Under an '@' include the block stands only in the included file and the second copy is removed, its local area kept as text."
 outcome-why: The block was ~2500 words and reached an agent twice with every request where CLAUDE.md includes AGENTS.md.
 outcome-resolves: "DoD 1,2,3,5 by tests and release note. DoD 4 open: a haiku trial reached in-progress without breaking a rule but could not commit (my allowlist), and the rerun was denied by auto mode. Checked: error paths (write before remove), unusual input (CRLF, code/comment mentions, symlinked files, mutual include), permissions (nothing new read from outside), concurrency (unchanged plain file writes)."
 executed-by: sonnet-5-6 medium
-review-summary: none
-review-gaps: none
-hunt-verdict: "fail: the include check still reads markdown and can invent an include"
-test-verdict: "fail: see bughunt notes"
-round: 4
-back-from: testing
+review-summary: "The jaira section in AGENTS.md/CLAUDE.md is cut to about 330 words: rules that hold without board work, the ticket commands, the lane route. The full text is printed by the new 'jaira guide'. Where one agent file includes the other with a lone '@AGENTS.md' paragraph (no code fence or open comment above), only the included file keeps the section; the second copy is removed and its hand-written jaira:local text stays. Every other include shape is left as it was (two copies). DoD 4 (an agent with only the short block finishes a ticket) is not proven."
+review-gaps: |-
+  note: edge: fix-now: core/board/announce.go chooseAgentFiles (setClaudeImport call) - with CLAUDE.md symlinked to AGENTS.md, '--agent-file agents' writes '@AGENTS.md' into AGENTS.md itself (reproduced); fix: skip setClaudeImport when sameFile(root, "CLAUDE.md", "AGENTS.md"), plus a test
+  note: edge: fix-now: docs/AGENTS.md:258-285 still says init writes the same section into both files; say it is the short section, the rest is 'jaira guide', and under an @ include only the included file carries it
+  note: edge: core/agentfile/agentfile.go:43 - jaira removing or appending a whole block counts as somebody's uncommitted work (hunt coverage, move to signoff) until committed; needs a rule for what counts as jaira's own rewrite
+  note: edge: DoD 4 unproven - the haiku trial reached in-progress without a seen rule break but never committed or finished; the rerun was denied by auto mode and, by the teamlead decision of 2026-12-30, is not repeated; the person runs it (review-check step 5) or accepts it open
+  note: limit: only a lone '@AGENTS.md' paragraph with no code fence above counts as an include; other shapes keep two blocks, nothing is removed
+  note: limit: an '@AGENTS.md' line inside <pre>/<script>/<style>/<textarea> counts as an include although nothing is imported (teamlead decision, contrived input)
+  note: limit: under an include only the included file carries the block; a tool that does not expand '@' lines and reads only the including file does not get it
+  note: elsewhere: core/board/announce.go hasLine (from aff2304a2) takes an '@AGENTS.md' inside a code block for an existing import, so '--agent-file agents' may add none
+hunt-verdict: "pass: closing hunt at 93c098d40, 0 blockers (6 readings); 3 change edges noted for the person; known limit by decision (teamlead 2026-12-30): '@AGENTS.md' inside <pre>/<script>/<style>/<textarea> counts as include; no secrets/permissions touched, no second hunter"
+test-verdict: "pass: core/board, core/gitrepo, wintrap, role shipped-list, filtered internal/cli and tui green (RC=0) at the state of 93c098d40; DoD 1,2,3,5 verified; scratch board: unreadable AGENTS.md exits 1 without removing anything, parallel updates leave one block, unknown board exits 2 (run at 6ebe6454f); DoD 4 open: trial agent reached in-progress only; whole suite: not run yet"
+round: 6
+back-from: review
 back-by: lane
-back-count: "0"
+back-count: 1
+question: ""
+review-verdict: "accept: no blocker in the code; DoD 1,2,3,5 hold by tests run on 93c098d40; DoD 4 stays unticked and unproven (no agent has finished a ticket with only the short block) and needs the person; two small fix-now edges go back once"
+review-round: 5
+review-check: "1. cd ~/projects/.worktrees/jaira-6x32gg && go build -o /tmp/t6x-bin/jaira ./cmd/jaira && mkdir -p /tmp/t6x && cd /tmp/t6x && git init -q && /tmp/t6x-bin/jaira init  -> the board is set up, AGENTS.md and CLAUDE.md exist  2. wc -w AGENTS.md  -> under 600, and the text says to run \"jaira guide\"  3. /tmp/t6x-bin/jaira guide  -> the long rules and a description of each lane  4. { printf \"@AGENTS.md\\n\\n\"; cat CLAUDE.md; } > c && mv c CLAUDE.md && /tmp/t6x-bin/jaira update  -> \"CLAUDE.md (second block removed, AGENTS.md carries it)\", CLAUDE.md no longer has the jaira section  5. PATH=/tmp/t6x-bin:$PATH claude, ask it to create a small ticket and work it (DoD 4)  -> it runs \"jaira guide\" first, its commit names the ticket id, the ticket stops in signoff"
+review-verdict-gaps: |-
+  note: edge: fix-now: core/board/announce.go chooseAgentFiles (setClaudeImport call) - with CLAUDE.md symlinked to AGENTS.md, '--agent-file agents' writes '@AGENTS.md' into AGENTS.md itself (reproduced); fix: skip setClaudeImport when sameFile(root, "CLAUDE.md", "AGENTS.md"), plus a test
+  note: edge: fix-now: docs/AGENTS.md:258-285 still says init writes the same section into both files; say it is the short section, the rest is 'jaira guide', and under an @ include only the included file carries it
+  note: edge: core/agentfile/agentfile.go:43 - jaira removing or appending a whole block counts as somebody's uncommitted work (hunt coverage, move to signoff) until committed; needs a rule for what counts as jaira's own rewrite
+  note: edge: DoD 4 unproven - the haiku trial reached in-progress without a seen rule break but never committed or finished; the rerun was denied by auto mode and, by the teamlead decision of 2026-12-30, is not repeated; the person runs it (review-check step 5) or accepts it open
+  note: limit: only a lone '@AGENTS.md' paragraph with no code fence above counts as an include; other shapes keep two blocks, nothing is removed
+  note: limit: an '@AGENTS.md' line inside <pre>/<script>/<style>/<textarea> counts as an include although nothing is imported (teamlead decision, contrived input)
+  note: limit: under an include only the included file carries the block; a tool that does not expand '@' lines and reads only the including file does not get it
+  note: elsewhere: core/board/announce.go hasLine (from aff2304a2) takes an '@AGENTS.md' inside a code block for an existing import, so '--agent-file agents' may add none
+stop-after-fix: "true"
 ---
 
 # Der jaira-Block in AGENTS.md und CLAUDE.md kostet bei jeder Anfrage: nur einmal schreiben und kuerzen
@@ -122,3 +144,25 @@ back-count: "0"
 - **2026-12-30 14:32 · Sascha** — hunt report: 3 findings, 2 change (0 blockers), 1 pre-existing, notes on 6X32GG | read as diff since c6884454b: announce.go, include_test.go, notes/6X32GG.md, update.go, plus includedFile/dropSecondBlock/chooseAgentFiles/setClaudeImport around it | not checked: whether Claude Code imports an "@AGENTS.md" paragraph inside a <pre> block (includes() counts it)
 - **2026-12-30 14:32 · Sascha** — bughunt: done at b045de7c6 - fix check, 3 findings (2 change, 0 of them blockers, 1 pre-existing); concurrency, error paths, input, permissions checked; files: README.md core/agentfile/agentfile.go core/board/announce.go core/board/announce_test.go core/board/arrival_test.go core/board/include_test.go core/release/notes/6X32GG.md docs/COMMANDS.md internal/cli/guide.go internal/cli/root.go internal/cli/update.go
 - **2026-12-30 14:32 · Sascha** — waiting: affected tests after the two small hunt notes since 14:32
+- **2026-12-30 14:37 · Sascha** — worked: testing on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 14:37 · Sascha** — worked: critique on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 14:38 · Sascha** — worked: optimize on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 14:38 · Sascha** — waiting: hunt fix check of 93c098d40 since 14:38
+- **2026-12-30 14:42 · Sascha** — bughunt: change: blocker: core/board/announce.go:607 - class: an @ line inside a raw HTML block that survives blank lines (<pre>, <script>, <style>, <textarea>) counts as an include, so the second block is removed although nothing is imported; example: CLAUDE.md = jaira block + "<pre>\n\n@AGENTS.md\n\n</pre>" -> jaira update drops the block from CLAUDE.md and Claude Code gets none; ran: scratch go test (includes() = true for <pre> and <script>); claude 2.1.358 -p: plain "@AGENTS.md" loads AGENTS.md, the same line inside <pre> does not (tried <pre> only). Blocker by the rule (wrong result), though the input is contrived
+- **2026-12-30 14:42 · Sascha** — hunt report: 1 finding (change, blocker), note on 6X32GG | read as a diff since b045de7c6: core/board/announce.go (with includes, its callers and writers), core/board/include_test.go, internal/cli/update.go | not checked: how Claude Code treats <script>, <style>, <textarea> (only <pre> tried); internal/cli tests not run (diff there is help text only); go test ./core/board passes
+- **2026-12-30 14:42 · Sascha** — bughunt: done at 93c098d40 - fix check, 1 findings (1 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: README.md core/agentfile/agentfile.go core/board/announce.go core/board/announce_test.go core/board/arrival_test.go core/board/include_test.go core/release/notes/6X32GG.md docs/COMMANDS.md internal/cli/guide.go internal/cli/root.go internal/cli/update.go
+- **2026-12-30 14:43 · Sascha** — limit (5 readings) at 93c098d40. Open blocker: core/board/announce.go:607 - '@AGENTS.md' inside a raw HTML block with blank lines counts as include, CLAUDE.md loses its block (contrived). Why it never ends: the check decides from text whether Claude Code reads a line as an import, and each reading finds one more shape; the DoD is right. Options: 1 (Recommended) one more correction: no include when '<pre', '<script', '<style' or '<textarea' stands above (one line, miss direction only, 4 test cases). 2 accept as known limit. 3 count the import only on the first non-blank, non-comment line of the file (no shapes left to find, but a CLAUDE.md importing further down keeps two blocks). Separate: DoD 4 open (trial agent reached in-progress only; rerun denied by auto mode).
+- **2026-12-30 14:43 · Sascha** — decision (teamlead 2026-12-30): hunt: option 2 - known limit: an @AGENTS.md line inside <pre>/<script>/<style>/<textarea> is contrived input. DoD 4 stays as far as it was proven; do not rerun what auto mode denied, say what is unproven.
+- **2026-12-30 14:44 · Sascha** — waiting: closing hunt (sonnet) since 14:44
+- **2026-12-30 14:50 · Sascha** — bughunt: change: core/board/announce.go:585-597,641-663 - class: an include counts whichever file does the including, but '@' imports are not expanded by every tool that reads AGENTS.md, so the block is taken out of a file whose reader may only see a literal line; example: AGENTS.md is just '@CLAUDE.md', 'jaira update' removes the AGENTS.md block, and a tool without '@' imports gets no jaira rules unless it opens CLAUDE.md by itself; edge, not a blocker: that project's own rules reach such a tool the same way; read (which tools expand imports was not verified here)
+- **2026-12-30 14:50 · Sascha** — bughunt: change: core/board/announce.go:665-705,798 with core/agentfile/agentfile.go:43-46 and core/gitrepo/git.go:476-491 - class: jaira's own automatic rewrite now also removes a whole block, or appends one to an included file that had none, and SameOutsideBlock needs the block on both sides, so such a file counts as somebody's uncommitted work; the HuntCoverage comment (git.go, 'Neither does an uncommitted AGENTS.md or CLAUDE.md...') no longer holds for it; example: CLAUDE.md includes @AGENTS.md, both carry the block, the first command after the upgrade dirties CLAUDE.md and 'jaira hunt' lists it under 'not committed', and a hunt whose files include it reads as unknown until committed; edge, goes away with one commit; read
+- **2026-12-30 14:50 · Sascha** — bughunt: change: docs/AGENTS.md:258-283 - class: docs not touched by the change still describe the old writing rule; example: 'jaira init writes the same section into both AGENTS.md and CLAUDE.md', which is no longer so where one includes the other, and 'jaira guide' is not mentioned there; edge; read
+- **2026-12-30 14:50 · Sascha** — hunt report: 3 findings, all change, 0 blockers, notes on 6X32GG | read whole: announce.go, agentfile.go, guide.go, root.go, update.go, include_test.go, announce_test.go, arrival_test.go, release note, plus arrival.go; README.md and docs/COMMANDS.md read as diff and keyword search only; ran go test ./core/board ./core/agentfile (exit 0) and a scratch-repo smoke of update/guide/--agent-file | not checked: '@' import behaviour of real agent tools, the upgrade refresh with a release version (probe was a dev build), CRLF on a real Windows checkout; seen beforehand: commit subjects in the session's git status snapshot
+- **2026-12-30 14:50 · Sascha** — bughunt: done at 93c098d40 - closing hunt, 3 findings (3 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: README.md core/agentfile/agentfile.go core/board/announce.go core/board/announce_test.go core/board/arrival_test.go core/board/include_test.go core/release/notes/6X32GG.md docs/COMMANDS.md internal/cli/guide.go internal/cli/root.go internal/cli/update.go
+- **2026-12-30 14:51 · Sascha** — worked: testing on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 14:51 · Sascha** — waiting: review agent (sonnet, fresh) since 14:51
+- **2026-12-30 14:59 · Sascha** — review: done at 93c098d40
+- **2026-12-30 14:59 · Sascha** — review: fix-now: (1) core/board/announce.go chooseAgentFiles - CLAUDE.md symlinked to AGENTS.md + '--agent-file agents' makes AGENTS.md import itself; skip setClaudeImport when sameFile, add a test. (2) docs/AGENTS.md:258-285 still describes the old block. DoD 4 is not part of this round: do not rerun the denied trial.
+- **2026-12-30 14:59 · Sascha** — worked: review on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 15:00 · Sascha** — set stop-after-fix=true: two fix-now items from review, small, no lock or parser
+- **2026-12-30 15:00 · Sascha** — waiting: core/board tests after the fix-now items since 15:00

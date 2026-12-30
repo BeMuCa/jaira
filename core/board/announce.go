@@ -814,7 +814,8 @@ func chooseAgentFiles(root, choice string, lanes []LaneFact, dry bool) (written 
 			claudeGone = true
 		}
 	}
-	if claudeGone {
+	// One file under two names: an import would be the file including itself.
+	if claudeGone || sameFile(root, "CLAUDE.md", "AGENTS.md") {
 		return written, nil
 	}
 	action, ierr := setClaudeImport(filepath.Join(root, "CLAUDE.md"), choice == AgentFileAgents, dry)
