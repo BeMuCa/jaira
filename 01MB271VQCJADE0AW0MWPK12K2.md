@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:25Z
-updated-at: 2026-12-30T11:07:16Z
+updated-at: 2026-12-30T11:07:19Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -74,3 +74,4 @@ back-count: 1
 - **2026-12-30 11:07 · Berk** — bughunt: change: internal/cli/pull.go:97-102 - class: a ticket rejected on its ref, file still here: --steal now goes on into TakeOver, which refuses; example: grace takes and rejects, ada 'jaira pull --steal <id>' fails with 'ticket: rejected, and off the board (...)' and prints nothing about the file refresh had just brought up, so the hint 'delete this file and pull again' that plain 'pull' prints is lost (without a local file, --steal takes the ticket and takes the rejection off). ran: scratch test in a copy of internal/cli, two clones
 - **2026-12-30 11:07 · Berk** — bughunt: change: internal/cli/pull.go:97 and handover.go:128-132 - class: nothing to take over still reports 'taken from nobody'; examples: (1) unassigned ticket with its file here: 'pull --steal <id> --message m' leaves it unassigned (--steal claims only from another person) and says 'the ticket was taken from nobody'; (2) 'take <id> --message m' or 'pull --steal' on a ticket already yours says the same, though nothing was taken. ran: scratch test (1); read (2)
 - **2026-12-30 11:07 · Berk** — bughunt: pre-existing: core/ticket/frontmatter.go:718-737 - class: a value with a tab and none of the quoted characters is written bare, and reading it drops the tab (list items too); example: 'jaira set <id> goal=<col1 TAB col2>' stores the tab on the ref, 'jaira show' says col1col2. blame: needsQuoting lines older than the ticket (06a0bc87, 5111da0d). ran: real binary; fuzz over SetScalar/SetList/NewDoc, tab was the only loss beyond a value that is only a line break
+- **2026-12-30 11:07 · Berk** — bughunt: pre-existing: core/refsync/refsync.go:2490 and internal/cli/handover.go:179 - class: a ticket somebody moved to done and filed with 'jaira logbook' keeps its ref and can be taken over without a word that it is filed; example: grace moves to done + logbook, ada 'jaira pull --steal <id>' or 'jaira take <id>': exit 0, assignee ada on the ref, grace's copy stays in the logbook naming grace. ran: scratch test, with and without ada's file and with take; same without a local file, so older than this change
