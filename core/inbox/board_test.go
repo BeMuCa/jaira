@@ -194,6 +194,7 @@ type memRef struct {
 type hub struct {
 	mu     sync.Mutex
 	refs   map[string]memRef
+	people []memRef // every state of the people list, the newest last
 	writes int
 	looks  int // how often InboxTips was asked
 }
@@ -236,6 +237,9 @@ func (r *memRepo) write(ref string, content []byte, lease string) (string, error
 	r.hub.writes++
 	now := memRef{bytes.Clone(content), fmt.Sprintf("commit %d", r.hub.writes)}
 	r.hub.refs[ref], r.refs[ref] = now, now
+	if ref == gitref.PeopleRef {
+		r.hub.people = append(r.hub.people, now)
+	}
 	return now.commit, nil
 }
 
@@ -243,6 +247,23 @@ func (r *memRepo) ReadPeople() ([]byte, string, error) { return r.read(gitref.Pe
 
 func (r *memRepo) WritePeople(content []byte, lease string) (string, error) {
 	return r.write(gitref.PeopleRef, content, lease)
+}
+
+func (r *memRepo) PeopleSince(since, now string) ([][]byte, bool, error) {
+	r.hub.mu.Lock()
+	defer r.hub.mu.Unlock()
+	at := func(commit string) int {
+		return slices.IndexFunc(r.hub.people, func(p memRef) bool { return p.commit == commit })
+	}
+	from, to := at(since), at(now)
+	if from < 0 || to < from {
+		return nil, false, nil
+	}
+	var out [][]byte
+	for _, p := range r.hub.people[from+1 : to+1] {
+		out = append(out, p.content)
+	}
+	return out, true, nil
 }
 
 func (r *memRepo) ReadInbox(to, from string) ([]byte, string, error) {

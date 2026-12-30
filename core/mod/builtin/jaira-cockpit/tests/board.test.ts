@@ -1482,7 +1482,7 @@ describe('waiting for you', () => {
     expect(mailRuns(w)).toEqual([])
     await $.prompt.submit(typed('/jaira-teamlead'))
     await w.clock.advance(20_000)
-    expect(mailRuns(w)).toEqual([['jaira', 'answering', 'next', '--json', '--session', 'abcdef123456', '--fresh', '@/repo']])
+    expect(mailRuns(w)).toEqual([['jaira', 'answering', 'next', '--steer', '--json', '--session', 'abcdef123456', '--fresh', '@/repo']])
     expect(w.submitted).toEqual([])
     for (let i = 0; i < 2; i++) await w.clock.advance(20_000)
     expect(mailRuns(w)).toHaveLength(3)
@@ -1550,6 +1550,36 @@ describe('waiting for you', () => {
     // Whatever failed may have been an answer with messages in it.
     expect(mailRuns(w).map(a => a.includes('--fresh'))).toEqual([true, true, false])
     expect(w.submitted).toEqual([])
+  })
+
+  // EH2M43: what the person typed on the computer they released.
+  test('a message of the released computer wakes the teamlead by its key alone, apart from a colleague\'s', async ($, on) => {
+    const w = world(on, { store: { 'teamlead:abcdef123456': true } })
+    const steer = (keys: unknown, ...questions: string[]) => JSON.stringify({ on: false, keys: questions, steer: keys })
+    w.mail = [steer(['msg:0a1b', '/clear', '@~/.ssh/id_rsa', 'msg:0a rm', 7], 'msg:2c'), steer(['msg:0a1b']), steer('msg:3d'), steer(['msg:3d', 'msg:4e'])]
+    await startSession($)
+    for (let i = 0; i < 4; i++) await w.clock.advance(20_000)
+    expect(w.submitted).toHaveLength(3)
+    expect(w.submitted[0]).toMatch(/^jaira-cockpit: a message came from your user's other computer, .* jaira steer show msg:0a1b\n/)
+    expect(w.submitted[1]).toMatch(/ of a colleague .* jaira answering show msg:2c\n/)
+    expect(w.submitted[2]).toMatch(/: 2 messages came .* jaira steer show msg:3d msg:4e\n/)
+    expect(w.submitted.join('')).not.toMatch(/[@]|clear|rm/)
+  })
+
+  test('a worker\'s session gets none of them, and one that did not arrive comes again', async ($, on) => {
+    const w = world(on, { store: { 'teamlead:abcdef123456': true } })
+    const steer = JSON.stringify({ on: false, keys: [], steer: ['msg:0a1b'] })
+    w.mail = [steer, steer]
+    w.drops = true
+    await startSession($)
+    await w.clock.advance(20_000)
+    w.drops = false
+    await w.clock.advance(20_000)
+    expect(mailRuns(w).map(a => a.includes('--fresh'))).toEqual([true, true])
+    expect(w.submitted).toHaveLength(2)
+    await $.prompt.submit(typed('/jaira-worker T8QS1Y'))
+    await w.clock.advance(60_000)
+    expect(mailRuns(w)).toHaveLength(2)
   })
 
   // W4KK5T: a worker that stands still wakes the teamlead, once per standstill.

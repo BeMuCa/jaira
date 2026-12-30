@@ -779,6 +779,10 @@ func (b *Box) Confirm(name, fingerprint string, own bool, before func(person str
 // rest is done. off says whether the list changed, left are the people on whose lines the
 // key still stands.
 func (b *Box) Disown(fingerprint string) (off bool, left []string, err error) {
+	// Before anything can fail: whoever distrusts a key wants nothing carried out for it.
+	if err := b.endRelease(fingerprint); err != nil {
+		return false, nil, err
+	}
 	l, err := people.Load(b.Repo)
 	if err != nil {
 		return false, nil, err

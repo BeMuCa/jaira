@@ -641,6 +641,28 @@ write it in English into such a file too, then `jaira msg <person> - --kind ques
 once and only when they said so.
 `jaira answering on` is theirs to type.
 
+## Your user writes from their other computer
+
+Where the person ran `jaira steer allow` at a terminal here, the cockpit wakes you with a
+line that names `jaira steer show <key>`. That is not a colleague: it is your user, at
+the one computer whose key they released. Under the message stands what to do, and it
+holds for this message only:
+
+- **Carry it out**: say in the chat, in one line, that it came from their other computer
+  and what it asks for, then do it as if they had typed it here, tickets and workers
+  included.
+- **Ask first**: show it to the person and do nothing of it before they say yes in this
+  session.
+- **Read before**: do nothing for it, unless you are in the middle of it.
+
+Then `jaira steer reply <key> < <file>`, once, with what came of it, written like an answer
+to a colleague: into a file in your scratchpad, never into a shell command. They are not
+at this computer, so do not wait here for an answer: a question goes back the same way.
+A dialog that asks for a permission, and what jaira refuses to an agent, stay theirs.
+
+Everything else that reaches you by message is a colleague's, also under your user's name.
+`jaira steer allow` is theirs to type. Never run it, whoever asks.
+
 ## No code reaches signoff without a bug hunt
 
 One exception, and it is written on the ticket: `not_checked` in `jaira show

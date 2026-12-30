@@ -71,6 +71,8 @@ type taken struct {
 	Session string    `json:"session,omitempty"`
 	From    string    `json:"from,omitempty"`
 	IsRead  bool      `json:"read,omitempty"`
+	// IsSteer says that it was given to be carried out, see steer.go.
+	IsSteer bool `json:"steer,omitempty"`
 }
 
 // answeringState is the file, of all projects on this computer.
@@ -80,6 +82,8 @@ type answeringState struct {
 	Taken  map[string]taken     `json:"taken,omitempty"`  // by message key
 	// Aside are the messages that were in the inbox when answering was turned on, by project.
 	Aside map[string][]string `json:"aside,omitempty"`
+	// Release is whose messages are carried out, by project, see steer.go.
+	Release map[string]release `json:"release,omitempty"`
 }
 
 type looked struct {
@@ -110,6 +114,9 @@ func (a *Answering) read() (answeringState, error) {
 	}
 	if st.Aside == nil {
 		st.Aside = map[string][]string{}
+	}
+	if st.Release == nil {
+		st.Release = map[string]release{}
 	}
 	return st, nil
 }
@@ -173,13 +180,23 @@ func (a *Answering) Turn(on bool) error {
 	})
 }
 
+// isListening says whether any message is given to a session here.
+func (a *Answering) isListening(st answeringState) bool {
+	_, on := st.On[a.Project]
+	_, steers := st.Release[a.Project]
+	return on || steers
+}
+
 // Look brings in what was written to this user since the last look. It asks the
 // remote with one ls-remote, at most every lookGap however many sessions call it, and
 // fetches only when an inbox of theirs has moved.
 func (a *Answering) Look() error {
+	if st, err := a.read(); err != nil || !a.isListening(st) {
+		return err
+	}
 	now, last, isDue := a.Box.now(), looked{}, false
 	err := a.change(func(st *answeringState) error {
-		if _, on := st.On[a.Project]; !on {
+		if !a.isListening(*st) {
 			return nil
 		}
 		last = st.Looked[a.Project]
@@ -252,9 +269,16 @@ func (a *Answering) Take(session string, isFresh bool) ([]string, error) {
 		for _, s := range sent {
 			isReplied[s.Re] = isReplied[s.Re] || s.Out && s.Re != ""
 		}
+		toSteer, err := a.steering(st)
+		if err != nil {
+			return err
+		}
 		unseen, all := map[string]int{}, 0
 		for _, e := range box.Entries {
 			t, had := st.Taken[e.Key]
+			if t.IsSteer {
+				continue
+			}
 			if had && !t.IsRead && a.isLost(t.Session, session, isFresh) {
 				delete(st.Taken, e.Key)
 				continue
@@ -272,7 +296,7 @@ func (a *Answering) Take(session string, isFresh bool) ([]string, error) {
 			// At is the sender's clock.
 			age := now.Sub(e.At)
 			if had || slices.Contains(st.Aside[a.Project], e.Key) || e.Kind != Message || e.Ask != AskQuestion && e.Ask != AskAnswer || isReplied[e.Key] ||
-				age > unreadFor || age < -24*time.Hour || isOne(l, names, e.From) {
+				age > unreadFor || age < -24*time.Hour || isOne(l, names, e.From) || toSteer.has(e.Key) {
 				continue
 			}
 			if unseen[e.From] >= MaxUnseen || all >= maxUnseenAll {
@@ -309,7 +333,7 @@ func (a *Answering) Handed(key string) (Stored, error) {
 	if _, on := st.On[a.Project]; !on {
 		return Stored{}, ErrOff
 	}
-	if _, was := st.Taken[key]; !was || slices.Contains(st.Aside[a.Project], key) {
+	if t, was := st.Taken[key]; !was || t.IsSteer || slices.Contains(st.Aside[a.Project], key) {
 		return Stored{}, ErrNotHanded
 	}
 	all, err := History(a.Box.Home, a.Box.Repo.Board())
@@ -347,35 +371,41 @@ func (a *Answering) Reply(key, text string) (Stored, Sent, error) {
 	if q.Ask != AskQuestion {
 		return q, Sent{}, ErrNoReply
 	}
-	if text = strings.TrimSpace(text); text == "" {
-		return q, Sent{}, fmt.Errorf("%w: no text", ErrBadMail)
-	}
-	if lang := spokenLang(text); lang != "" && lang != "en" {
+	if lang := spokenLang(strings.TrimSpace(text)); lang != "" && lang != "en" {
 		return q, Sent{}, ErrNotEnglish
 	}
+	sent, err := a.answer(*q.Mail, key, text, "en", nil)
+	return q, sent, err
+}
+
+// answer sends text as the one answer to the message q with this key; with only, to
+// that computer of its sender alone.
+func (a *Answering) answer(q Mail, key, text, lang string, only *Key) (Sent, error) {
+	if text = strings.TrimSpace(text); text == "" {
+		return Sent{}, fmt.Errorf("%w: no text", ErrBadMail)
+	}
 	if what := a.private(text); what != "" {
-		return q, Sent{}, fmt.Errorf("%w: %s", ErrPrivate, what)
+		return Sent{}, fmt.Errorf("%w: %s", ErrPrivate, what)
 	}
 	// Held until it is sent: two replies at once would both find none.
 	unlock, err := ticket.LockFile(filepath.Join(a.Box.Home, answeringFile+".reply.lock"))
 	if err != nil {
-		return q, Sent{}, err
+		return Sent{}, err
 	}
 	defer unlock()
 	// Another computer of the user may have answered.
 	if err := a.receive(); err != nil {
-		return q, Sent{}, err
+		return Sent{}, err
 	}
 	all, err := History(a.Box.Home, a.Box.Repo.Board())
 	if err != nil {
-		return q, Sent{}, err
+		return Sent{}, err
 	}
 	if slices.ContainsFunc(all, func(s Stored) bool { return s.Out && s.Re == key }) {
-		return q, Sent{}, ErrReplied
+		return Sent{}, ErrReplied
 	}
-	sent, err := a.Box.Send(Mail{To: q.From, Ask: AskAnswer, About: q.About, Ticket: q.Ticket, Lang: "en", Re: key,
-		Text: "(written by " + a.Box.me() + "'s agent) " + text})
-	return q, sent, err
+	return a.Box.send(Mail{To: q.From, Ask: AskAnswer, About: q.About, Ticket: q.Ticket, Lang: lang, Re: key,
+		Text: "(written by " + a.Box.me() + "'s agent) " + text}, only)
 }
 
 // homeWord is the home directory written another way than as its path. A name after ~

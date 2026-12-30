@@ -27,6 +27,7 @@ type Repo interface {
 	HasRefs() bool
 	Board() string
 	Rev(rev string) string
+	PeopleSince(since, now string) (files [][]byte, isKnown bool, err error)
 }
 
 // Box is one person's messages in one clone. The command line, the board and a
@@ -125,12 +126,16 @@ type Sent struct {
 // Send encrypts m to every confirmed computer of the recipient and of the
 // sender, signs it and puts it on the inbox ref. From is the user's own name. It
 // needs the remote: a message that could not be pushed is kept nowhere.
-func (b *Box) Send(m Mail) (Sent, error) {
+func (b *Box) Send(m Mail) (Sent, error) { return b.send(m, nil) }
+
+// send is Send; with only, of the recipient's computers that one alone can read it.
+func (b *Box) send(m Mail, only *Key) (Sent, error) {
 	var done Sent
 	if b.me() == "" {
 		return done, errNobody
 	}
 	m.From, m.At = b.me(), b.now().UTC()
+	m.Board, m.Typed = boardPath(b.Repo.Board()), TypedHere && m.Re == ""
 	if err := m.check(); err != nil {
 		return done, err
 	}
@@ -183,6 +188,12 @@ func (b *Box) Send(m Mail) (Sent, error) {
 		r, theirs, err := b.reach(l, m.To, &done)
 		if err != nil {
 			return done, err
+		}
+		if only != nil {
+			if !slices.ContainsFunc(theirs, func(k Key) bool { return k.Word == only.Word }) {
+				return done, fmt.Errorf("%s %w", m.To, ErrNoKey)
+			}
+			theirs = []Key{*only}
 		}
 		done.NoCopy = ""
 		if r.apart {

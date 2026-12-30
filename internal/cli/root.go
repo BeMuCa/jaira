@@ -286,6 +286,7 @@ Exit codes:
 		newPeopleCmd(),
 		newInboxCmd(),
 		newMsgCmd(),
+		newSteerCmd(),
 		newMailboxCmd(),
 		newAnsweringCmd(),
 		newMessagesCmd(),

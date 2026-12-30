@@ -16,7 +16,7 @@ import {
 } from './filter.ts'
 import { awayWhere, returnWords } from './return-words.ts'
 import { AT_COMPUTER, BY_PERSON, isWriting, leaveOf, presenceOf, returnOf, SILENT_MS } from './presence.ts'
-import { handedOf, isTeamleadStart, MAIL_EVERY_MS, mailLine, TEAMLEAD_SKILL } from './mail.ts'
+import { handedOf, isTeamleadStart, MAIL_EVERY_MS, mailLine, orderLine, TEAMLEAD_SKILL } from './mail.ts'
 import { body, peerAddress, peerName, peerText, source } from './frame.ts'
 import { add, appended, emptyTotals, row, rowsOf, type Totals } from './metrics.ts'
 import { COLORS, cycled, HATS, NO_FILTER, overviewOf, pickOf, prsOf, stoneOf, workerKey, workersOf, type Overview } from './overview.ts'
@@ -1244,7 +1244,8 @@ async function isNudgeDue($: EngineInterface, threshold: number, limit: number):
   })
 }
 
-// Messages of colleagues wake the teamlead's session, and no other of the person's.
+// Messages of colleagues, and those of the person's other computer, wake the teamlead's
+// session, and no other of the person's.
 // jaira gives each to one session; nobody asks the model whether there are any.
 async function wakeForMail($: EngineInterface): Promise<void> {
   if (isAskingMail || !board) return
@@ -1256,19 +1257,21 @@ async function wakeForMail($: EngineInterface): Promise<void> {
     // Set before the wait, so that a wake that fails meanwhile still counts.
     const fresh = isMailHeard ? [] : ['--fresh']
     isMailHeard = true
-    const r = await run($, ['jaira', 'answering', 'next', '--json', '--session', session, ...fresh], board.dir, 45_000)
-    const keys = r?.exitCode === 0 ? handedOf(r.stdout) : undefined
-    if (keys === undefined) isMailHeard = false
+    const r = await run($, ['jaira', 'answering', 'next', '--steer', '--json', '--session', session, ...fresh], board.dir, 45_000)
+    const handed = r?.exitCode === 0 ? handedOf(r.stdout) : undefined
+    if (handed === undefined) isMailHeard = false
     if (mailTold.session !== session) mailTold = { session, keys: new Set() }
     const told = mailTold.keys
-    const news = keys?.filter(k => !told.has(k)) ?? []
-    if (news.length === 0) return
-    for (const k of news) told.add(k)
-    // Not waited for: it enters once the session is idle, which may take long.
-    void wake($, mailLine(news), async () => {
-      for (const k of news) told.delete(k)
-      isMailHeard = false
-    })
+    for (const [keys, line] of [[handed?.orders, orderLine], [handed?.questions, mailLine]] as const) {
+      const news = keys?.filter(k => !told.has(k)) ?? []
+      if (news.length === 0) continue
+      for (const k of news) told.add(k)
+      // Not waited for: it enters once the session is idle, which may take long.
+      void wake($, line(news), async () => {
+        for (const k of news) told.delete(k)
+        isMailHeard = false
+      })
+    }
   } finally {
     isAskingMail = false
   }

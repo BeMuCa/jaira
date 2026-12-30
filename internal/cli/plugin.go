@@ -10,6 +10,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/spf13/cobra"
 
+	"github.com/BeMuCa/jaira/core/inbox"
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/move"
 	"github.com/BeMuCa/jaira/core/plugin"
@@ -119,6 +120,7 @@ func queueEvents() (stop func()) {
 
 // runBoard runs the terminal board with its plugin events queued.
 func runBoard(m tea.Model) error {
+	inbox.TypedHere = typedByPerson() // for what is written in the Chat tab
 	stop := queueEvents()
 	defer stop()
 	_, err := tea.NewProgram(m).Run()

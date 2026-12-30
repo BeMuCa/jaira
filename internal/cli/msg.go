@@ -116,6 +116,7 @@ sent later, so the command fails and nothing is written.`,
 						"%s is not on this board's people list and nobody here works under that name; nothing was sent", mail.To)
 				}
 			}
+			inbox.TypedHere = typedByPerson()
 			sent, err := box.Send(mail)
 			publishedKey(sent.Published, nil)
 			if err != nil {

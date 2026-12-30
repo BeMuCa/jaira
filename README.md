@@ -1319,6 +1319,7 @@ jaira inbox                what was handed to you (tickets assigned or taken ove
 jaira mailbox [on|off]     create your mailbox on this board, or switch it off: with one, others can write to you and you to them
 jaira msg <person|id> <text>  an encrypted, signed message to a person, or to the assignee of a ticket (needs the remote)
 jaira answering [on|off]    let your teamlead answer questions colleagues send you with 'jaira msg'; off until a person turns it on
+jaira steer [allow <fp>|off] let your teamlead here carry out what you type on your other computer; off until a person releases its key
 jaira messages [<word>...]  search this computer's copy of your messages; --with <person>, --rm <key>
 jaira handover <id> <person> [--message <text>]  hand a ticket and its branch to a person, with an optional note; the branch is pushed first, so a failed push changes nothing
 jaira take <id>               make yourself the assignee of a ticket, whoever holds it now; the previous holder sees it on their next fetch
