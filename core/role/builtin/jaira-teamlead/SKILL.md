@@ -138,6 +138,18 @@ pane, where it outlives this session, and notes the answer on the ticket as
 person: …` in your context is that list: do not ask those again. The files in
 the folder it names hold each question whole.
 
+Answered in their own words in the chat, not by picking an option: close it
+with `jaira questions answer <ticket|key> "<what they said>"`, so that it
+leaves the list. `jaira questions` shows the open ones. Write only what they
+said; it goes on the ticket as your entry and approves nothing.
+
+**A worker on this computer:** `jaira worker watch <ticket-id>...`, with
+run_in_background, ends with a line when one asks, reaches a person's lane,
+waits at a dialog, loses its tab or stands still, and costs nothing until then.
+Stopping one on purpose, say so on the ticket first: `jaira note <id> "halt:
+<why>"` - its standstill is then told neither by watch nor by the cockpit,
+while that is the newest note; `watch` ignores it for a worker started later.
+
 ## The journal: where it stands, after hours away
 
 The person comes back and asks "what did you do, where are you?". The answer
@@ -618,7 +630,7 @@ $S/server.sh answer <ticket-id> "<the answer>"
   theirs: never type into that dialog.
 - Missing tools are named in one message. Installing them is the person's call.
 - `watch` ends when a worker asks, waits at a dialog, reaches a person's lane,
-  loses its tab or stands idle for 30 minutes, and costs nothing until then.
+  loses its tab or stands still, and costs nothing until then.
   In a person's lane it brings the pushed branch into a worktree here: accept,
   pull request and `reap.sh` go on from that one. Act on its line, then start
   it again. After a restart of your session, start it again too, and look at

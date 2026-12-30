@@ -51,6 +51,30 @@ func isAncestor(old, now string) bool {
 	return exec.Command("git", "-C", g.dir, "merge-base", "--is-ancestor", old, now).Run() == nil
 }
 
+// pushed says whether everything on own is on the remote's tip of branch. The
+// tip is fetched first: another computer may have pushed it, and to git a commit
+// that is not here is no descendant of anything.
+func pushed(branch, own, tip string) (bool, error) {
+	if own == tip {
+		return true, nil
+	}
+	said := func(args ...string) ([]byte, error) {
+		return exec.Command("git", append([]string{"-C", g.dir}, args...)...).CombinedOutput()
+	}
+	if out, err := said("fetch", "--quiet", codeRemote(), "+refs/heads/"+branch+":refs/remotes/"+codeRemote()+"/"+branch); err != nil {
+		return false, fmt.Errorf("git fetch %s: %s", branch, inbox.Clean(strings.TrimSpace(string(out))))
+	}
+	out, err := said("merge-base", "--is-ancestor", own, tip)
+	var exit *exec.ExitError
+	switch {
+	case err == nil:
+		return true, nil
+	case errors.As(err, &exit) && exit.ExitCode() == 1:
+		return false, nil
+	}
+	return false, fmt.Errorf("git merge-base: %s", inbox.Clean(strings.TrimSpace(string(out))))
+}
+
 // remoteNode is this computer towards the user's others, its key published.
 func remoteNode() (*remote.Node, error) {
 	if err := refs.Usable(); err != nil {
@@ -152,7 +176,14 @@ func startOn(cmd *cobra.Command, t *ticket.Ticket, on string) error {
 	if err != nil {
 		return fail(ExitError, "offline", "%v - nothing was sent", err)
 	}
-	if own := refs.Repo.Rev("refs/heads/" + branch); own != "" && (tip == "" || own != tip && !isAncestor(own, tip)) {
+	own := refs.Repo.Rev("refs/heads/" + branch)
+	there := own == ""
+	if !there && tip != "" {
+		if there, err = pushed(branch, own, tip); err != nil {
+			return fail(ExitError, "git", "%v - nothing was sent", err)
+		}
+	}
+	if !there {
 		return fail(ExitValidation, "not_pushed", "%s has commits here that %s does not have: push it first, or the worker there goes on without them", branch, codeRemote())
 	}
 	_, err = sendCommand(cmd, on, remote.Command{Op: remote.Start, Ticket: t.ID, Blob: blob, Tip: tip})
@@ -323,18 +354,34 @@ const toldFile = "remote-told.json"
 func newWorkerWatchCmd() *cobra.Command {
 	var every time.Duration
 	cmd := &cobra.Command{
-		Use:   "watch",
-		Short: "Wait for news of your workers on other computers, print it and end",
-		Long: `Waits until a worker you started with --on has news - started, in a new lane, a
+		Use:   "watch [<id>...]",
+		Short: "Wait until a worker needs somebody, print it and end",
+		Long: `With ids it watches the workers of those tickets here, and ends with a line per
+ticket when one asks a question, is in a person's lane or finished, waits at a
+dialog, lost its tab or claude, or stands still: idle, with neither the ticket
+nor its files moving and nothing of it in 'jaira queue', for 5 minutes (20 where
+the newest note starts with 'waiting:'). A ticket whose newest note starts with
+'halt:' was stopped on purpose: of it only a question or a person's lane is told.
+Each state is said once; run it again for the next.
+
+Without ids it waits until a worker you started with --on has news - started, in a new lane, a
 question, done, gone - prints a line for each and ends. Everything is said once;
 run it again for the next. An agent runs it in the background and is woken by its
 end; until then it costs nothing.
 
 The same lines are in 'jaira inbox', also when no watch runs.`,
-		Args: noArgs(),
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			if _, err := openStore(); err != nil {
+		RunE: func(cmd *cobra.Command, args []string) error {
+			s, err := openStore()
+			if err != nil {
 				return err
+			}
+			if len(args) > 0 {
+				if !cmd.Flags().Changed("every") || every <= 0 {
+					every = watchHereEvery
+				}
+				ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt)
+				defer stop()
+				return watchHere(ctx, cmd, s, args, every)
 			}
 			node, err := remoteNode()
 			if err != nil {
@@ -374,7 +421,7 @@ The same lines are in 'jaira inbox', also when no watch runs.`,
 			return nil
 		},
 	}
-	cmd.Flags().DurationVar(&every, "every", lookEvery, "how often to ask the remote")
+	cmd.Flags().DurationVar(&every, "every", lookEvery, "how often to look (with ids: every 15s)")
 	return cmd
 }
 
@@ -1048,7 +1095,7 @@ func (remoteHost) Look(ctx context.Context, ids []string) (map[string]remote.Loo
 			continue
 		}
 		out[id] = remote.Look{Off: r.Lane == "", Lane: r.Lane, Question: r.Question, Over: r.over,
-			Agentic: r.agentic, Waits: r.waiting,
+			Agentic: r.agentic && !r.halted, Waits: r.waiting,
 			Gone: r.State == "gone", Dialog: r.State == "dialog", Working: r.State == "working" || r.State == "starting"}
 	}
 	return out, overviewWorkers(all), nil

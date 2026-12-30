@@ -49,6 +49,8 @@ type World = {
   // What each `herdr pane get` answers as the pane's agent_status, in order;
   // once used up, the pane is idle. '-' is a pane its claude has left.
   paneStates: string[]
+  // What `herdr pane send-text` exits with instead of 0.
+  sendExit?: number
   // When set, every `jaira move` waits here, in order, until the test lets it go.
   held: (() => void)[] | undefined
   // A forced move answers without moving the ticket: the row stays in the
@@ -725,8 +727,11 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
     if (cmd === 'herdr' && args[0] === 'tab' && args[1] === 'list') return ok(JSON.stringify({ result: { tabs: w.tabs } }))
     if (cmd === 'herdr' && args[0] === 'pane' && args[1] === 'get' && !w.paneGone) {
       const state = w.paneStates.shift() ?? 'idle'
+      // '?': Herdr answers with nothing that can be read.
+      if (state === '?') return ok('')
       return ok(JSON.stringify({ result: { pane: { agent: state === '-' ? '-' : 'claude', agent_status: state } } }))
     }
+    if (cmd === 'herdr' && args[1] === 'send-text' && w.sendExit !== undefined) return { value: { exitCode: w.sendExit, stdout: '', stderr: 'cut off or refused', isStdoutTruncated: false, isStderrTruncated: false } }
     if (cmd === 'herdr' && args[0] === 'pane' && w.paneGone) return { value: { exitCode: 1, stdout: '', stderr: 'no such pane', isStdoutTruncated: false, isStderrTruncated: false } }
     return ok()
   })
@@ -1568,6 +1573,16 @@ describe('waiting for you', () => {
     w.tickets.splice(w.tickets.findIndex(x => (x as { handle: string }).handle === 'T8QS1Y'), 1, still('T8QS1Y', '1970-01-01T00:31:00Z'))
     for (let i = 0; i < 7; i++) await w.clock.advance(60_000)
     expect(said(w)).toHaveLength(2)
+  })
+
+  test('a worker halted on purpose, as the ticket says, is not told of', async ($, on) => {
+    const w = world(on, { herdr: true })
+    w.tickets.push(still('T8QS1Y', T0))
+    w.bodies.T8QS1Y = '- **2026-11-20 10:00 · Alex** — plan done\n- **2026-11-20 10:05 · Alex** — halt: the person looks first\n'
+    w.tabs = [{ tab_id: 'w1:t9', label: 'T8QS1Y/worker', agent_status: 'idle' }]
+    await startSession($)
+    for (let i = 0; i < 10; i++) await w.clock.advance(60_000)
+    expect(said(w)).toEqual([])
   })
 
   test('a worker whose newest note says what it waits for has twenty minutes', async ($, on) => {
@@ -3282,6 +3297,32 @@ describe('give back', () => {
     expect(await pane.find({ type: 'Text', text: /jaira note MG677R 'Given back from signoff: beheben:\ndazu: der Branch fehlt im Schluessel'/ })).toBeDefined()
     expect(ran(w, 'herdr', 'pane', 'send-text', 'w1:p9')).toHaveLength(1)
   })
+
+  // A send cut off (137) may have arrived; a clear refusal did not.
+  for (const [name, exit, states, starts] of [
+    ['cut off, its worker then at work: the same one has it', 137, ['idle', 'working', 'working', 'working'], 0],
+    ['cut off and not seen at work: nobody is started, its tab stays', 137, ['idle'], 0],
+    ['refused: a new worker is started', 1, ['idle'], 1],
+    ['cut off at a worker already at work: nothing shows it arrived', 137, ['working', 'working', 'working'], 0],
+    ['cut off after a pane that gave no state: nothing shows it arrived', 137, ['?', 'working', 'working'], 0],
+  ] as [string, number, string[], number][]) {
+    test(`a send that was ${name}`, async ($, on) => {
+      const w = world(on, { herdr: true, store: big(1_000_000) })
+      w.tabs = [{ tab_id: 'w1:t9', label: 'MG677R/worker' }]
+      w.sendExit = exit
+      w.paneStates = [...states]
+      await startSession($)
+      await giveBack($, w)
+      for (let i = 0; i < 5; i++) await w.clock.advance(2000)
+      await w.clock.settle()
+      expect(ran(w, 'bash', SPAWN)).toHaveLength(starts)
+      expect(ran(w, 'herdr', 'tab', 'close')).toHaveLength(starts)
+      // No Enter after it: at work it has the text, and unsure nothing is pressed.
+      expect(ran(w, 'herdr', 'pane', 'send-keys')).toEqual([])
+      const told = ran(w, 'jaira', 'note').map(r => r[3]).find(n => n?.startsWith('cockpit: given back to'))
+      expect(told?.includes('was cut off and its worker is not seen at work')).toBe(exit === 137 && !(states[0] === 'idle' && states.includes('working')))
+    })
+  }
 
   // By the record spawn.sh --on left, its worker runs on another machine: the
   // local tabs are never asked, and server.sh alone finds or starts it there.
@@ -5908,6 +5949,17 @@ describe('questions the teamlead writes, kept for the board (2AYQY0)', () => {
     expect(notes(w)).toEqual([])
   })
 
+  test('one closed on the board is off that line at the next prompt, before any look of the timer', async ($, on) => {
+    const thread = { id: 4, title: 'Merge today?', lines: [], question: 'Merge today?', written: true, options: ['Yes'], askedAt: 900_000, lastTurn: 7, session: 'gone' }
+    const w = world(on, { store: { [LIST]: { threads: [thread], done: [] } } })
+    w.model = QUIET
+    await startSession($)
+    await says($, w, 'Hallo', 'ok')
+    w.files.set('/home/a/.jaira/questions/answers.json', JSON.stringify([{ file: '1970-01/19700101T001500000Z-repo-4.json', project: '/repo', question: 'Merge today?', options: ['Yes'], answer: '', closed: true, at: '2026-12-28T01:00:00Z' }]))
+    await says($, w, 'Weiter', 'ok')
+    expect(told(w).at(-1)).toBe('open questions to the person: none')
+  })
+
   test('a prompt that never entered did not tell the model', async ($, on) => {
     const w = world(on)
     w.model = QUIET
@@ -6215,6 +6267,19 @@ describe('questions the teamlead writes, kept for the board (2AYQY0)', () => {
 describe('settling questions, their times and Translate (CSQXKR)', () => {
   const f = (o: Partial<Filing>): Filing => ({ thread: null, title: 'Release', line: '', ticket: null, question: null, about: null, options: [], answered: [], ...o })
   const NOW = new Date(2026, 10, 24, 9, 30).getTime()
+
+  // JW9GMN: answered and put again word for word in the same round.
+  test('one answered and asked again in the same words settles the old one and stays open as new', () => {
+    const before = file([], f({ question: 'Merge?' }), 1, NOW - 60_000)
+    const after = file(before, f({ thread: 1, question: 'Merge?', answered: [1] }), 2, NOW)
+    expect(asksOf(after).map(a => [a.question, a.askedAt])).toEqual([['Merge?', NOW]])
+    const done = settled(before, after, NOW, 'answered', new Map([[askKey(asksOf(before)[0]!), 'yes']]))
+    expect(done.map(a => [a.question, a.askedAt, a.answer])).toEqual([['Merge?', NOW - 60_000, 'yes']])
+    // Only put again, unanswered: the same question, with the moment of that.
+    const again = file(before, f({ thread: 1, question: 'Merge?' }), 2, NOW)
+    expect(asksOf(again).map(a => [a.askedAt, a.againAt])).toEqual([[NOW - 60_000, NOW]])
+    expect(settled(before, again, NOW)).toEqual([])
+  })
 
   test('a question remembers when it was asked; the lane is read with the title', () => {
     let ts = file([], f({ question: 'Annehmen?', about: 'MG677R' }), 1, NOW)
@@ -11533,6 +11598,23 @@ describe('an answer given on the board', () => {
       expect((w.store.get(LIST) as { threads: { question?: string }[] }).threads.filter(x => x.question !== undefined)).toHaveLength(threads.length)
     })
   }
+
+  // JW9GMN: put again after the closing, before the cockpit took it.
+  test('a question asked again since it was closed there stays open', async ($, on) => {
+    const w = await open($, on, [{ ...MERGE, againAt: Date.parse('2026-12-28T01:00:05Z') }])
+    await give(w, CLOSED)
+    expect((w.store.get(LIST) as { threads: { question?: string }[] }).threads.flatMap(x => x.question ?? [])).toEqual(['Merge today?'])
+    expect(forgotten(w)).toEqual([FILE])
+  })
+
+  // A082SE: 'jaira questions answer'.
+  test('one closed there with words goes off the list with them, and no session and no ticket hears of it again', async ($, on) => {
+    const w = await open($, on)
+    await give(w, { ...CLOSED, answer: 'tomorrow (entered by the teamlead)' })
+    expect([w.sent, w.submitted, notes(w), w.files.get(RECORD)]).toEqual([[], [], [], undefined])
+    expect(listed(w)).toMatchObject([{ answer: 'tomorrow (entered by the teamlead)', settled: 'answered' }])
+    expect((w.store.get(LIST) as { threads: { question?: string }[] }).threads.flatMap(x => x.question ?? [])).toEqual([])
+  })
 
   test('of another project, or in a file that cannot be read, is left alone', async ($, on) => {
     const w = await open($, on)

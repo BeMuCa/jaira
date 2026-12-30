@@ -220,3 +220,40 @@ esac
 		})
 	}
 }
+
+// A send cut off by the deadline (137) may have reached claude: at work, the
+// start succeeded and names its pane; not at work, the failure names the tab and
+// says it is open.
+func TestSpawnLooksAfterASendThatWasCutOff(t *testing.T) {
+	for _, after := range []string{"working", "idle"} {
+		t.Run(after, func(t *testing.T) {
+			state := t.TempDir()
+			_, spawn := spawnWith(t, `#!/usr/bin/env bash
+s="`+state+`"
+case "$1 $2" in
+  "tab create") echo '{"result":{"tab":{"tab_id":"w1:t7"},"root_pane":{"pane_id":"w1:p9"}}}' ;;
+  "pane get")   st=idle; [ ! -e "$s/sent" ] || st=`+after+`
+    echo "{\"result\":{\"pane\":{\"agent\":\"claude\",\"agent_status\":\"$st\",\"tab_id\":\"w1:t7\"}}}" ;;
+  "pane send-text") : > "$s/sent"; exit 137 ;;
+esac
+`)
+			cmd := spawn("critique")
+			cmd.Env = append(cmd.Environ(), "JAIRA_SPAWN_PAUSE=0")
+			out, err := cmd.CombinedOutput()
+			if after == "working" {
+				if err != nil || !strings.HasSuffix(strings.TrimSpace(string(out)), "w1:p9") {
+					t.Fatalf("a worker at work: %v\n%s", err, out)
+				}
+				return
+			}
+			if err == nil {
+				t.Fatalf("succeeded though claude is not at work:\n%s", out)
+			}
+			for _, want := range []string{"w1:p9", "w1:t7", "that tab is open"} {
+				if !strings.Contains(string(out), want) {
+					t.Errorf("the failure does not name %q:\n%s", want, out)
+				}
+			}
+		})
+	}
+}

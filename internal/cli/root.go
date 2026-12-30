@@ -291,6 +291,7 @@ Exit codes:
 		newWhoamiCmd(),
 		newPeopleCmd(),
 		newInboxCmd(),
+		newQuestionsCmd(),
 		newMsgCmd(),
 		newAnsweringCmd(),
 		newMessagesCmd(),

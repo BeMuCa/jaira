@@ -3,7 +3,7 @@ import type { ElementTable, EngineInterface, PromptSubmitInput, PromptSubmitResu
 import type { BoardView, CacheState, Presence, ThreadTally } from '../types'
 import {
   acceptTreeFor, asksOfTicket, type Board, type Boards, boardArgs, errorOf, inLogbook, type Missing, withBoard, type Asks, questionsOf, runningOf, branchesFor, carrierFor, type Carrier, commitNaming, defaultBranchOf, remoteFor, type Forge, newWorktreeFor, worktreeOfBranch, pendingOf, ticketsNamed, originOf, hasPullRequest, onHost, repoViewCommand, targetRepoOf,
-  aliveIn, diedOf, explanationNotes, explanationOf, huntOf, isOlder, lightOf, lanesOf, MIN_JAIRA, otherBoardsOf, owedOf, STALLED_MS, stalledOf, isWaitingNoted, WAITS_MS, unblockedBy, pullRequestsCommand, stepAfterAccept, type StepAfterAccept, groupsOf, hasRunOut, KILLS_SCRIPT, killsOf, type Kills, noteOf, whoOf, mainRepoOf, otherRefusal, ownTreeFor, questionChoices, diskOf, snapshotOf, versionOf, withoutWarnings, upwards, worktreeFor,
+  aliveIn, diedOf, explanationNotes, explanationOf, huntOf, isOlder, lightOf, lanesOf, MIN_JAIRA, otherBoardsOf, owedOf, STALLED_MS, stalledOf, isWaitingNoted, isHaltNoted, WAITS_MS, unblockedBy, pullRequestsCommand, stepAfterAccept, type StepAfterAccept, groupsOf, hasRunOut, KILLS_SCRIPT, killsOf, type Kills, noteOf, whoOf, mainRepoOf, otherRefusal, ownTreeFor, questionChoices, diskOf, snapshotOf, versionOf, withoutWarnings, upwards, worktreeFor,
   offeredRelease, parse, upgradeCheckOf, lanesBetween, prWhenOf, pullRequestsIn, pullRequestsOf, sameAddress,
   clipLines, commitsOf, titleOf, createdHandle, DIFF_LINES, notePaths, decisionLines, executionOf, chosenItems, decisionWaits, phoneAskOf, phoneDecisionOf, type PhoneAsk, type PhoneDecision, waitsForAnswer, oneLine, decisionsOf, followTitle, gapItems, answered, isSeenLimit, markNew, returnedOf, turnOf, languageOf, NOTE_MARK, reasonOf, reasonPrompt, releaseLines, rephrasedOf, seenItemsOf, seenProof, seenToTick, type SeenItem, standOf, storyOf, translatePrompt,
   IN_TURN, type Action, type Agent, type Reached, type GapItem, type Hunt, type HuntState, type Returned, type Story, type NoteClass, type Option, type Waiting,
@@ -993,12 +993,19 @@ async function wakeForStalled($: EngineInterface): Promise<void> {
   for (const old of keys.slice(0, Math.max(0, keys.length - 100))) await unmark($, old)
 }
 
-// Whether a worker that stands still for so long said it would wait: then it
-// has until WAITS_MS. A ticket that cannot be read counts as one that did not.
+// Whether a worker that stands still for so long is not to be told of: it was
+// halted on purpose, or said it would wait and has until WAITS_MS. A ticket
+// that cannot be read counts as neither.
 async function mayStillWait($: EngineInterface, id: string, still: number): Promise<boolean> {
-  if (!board || still >= WAITS_MS) return false
+  const shown = await shownTicket($, id)
+  return isHaltNoted(shown) || (still < WAITS_MS && isWaitingNoted(shown))
+}
+
+// What `jaira show --json` says of the ticket; '' where it cannot be read.
+async function shownTicket($: EngineInterface, id: string): Promise<string> {
+  if (!board) return ''
   const shown = await run($, ['jaira', 'show', id, '--json'], await ticketDir($, board, id))
-  return shown?.exitCode === 0 && isWaitingNoted(shown.stdout)
+  return shown?.exitCode === 0 ? shown.stdout : ''
 }
 
 type Alive = { labels: string[]; kills: Kills }
@@ -1056,6 +1063,8 @@ async function wakeForDied($: EngineInterface): Promise<void> {
       continue
     }
     if (x.told || (await othersToTell($, board.dir, x.id))) continue
+    // Stopped on purpose ('halt:' on the ticket): no news.
+    if (isHaltNoted(await shownTicket($, x.id))) continue
     if (!(await markOnce($, key, y => (y as typeof x | undefined)?.told === true, { ...x, told: true }))) continue
     void wake($, t.toSessionDied(x.id, label, x.lane, x.oom), () => mark($, key, { ...x, told: false }))
   }
@@ -3060,9 +3069,23 @@ async function passOn($: EngineInterface, b: BoardAnswer): Promise<boolean> {
 }
 
 // One the person closed there goes off the list as x takes it off, and no session
-// hears of it. jaira wrote its record already, and one on no list is done.
+// hears of it. jaira wrote its record already, and one on no list is done. One
+// asked again since the closing stays. With words (`jaira questions close`)
+// jaira also noted them on the ticket: the list shows them, and nothing is
+// written or sent, so that they reach no session as the person's yes.
 async function closeFromBoard($: EngineInterface, b: BoardAnswer): Promise<void> {
-  await change($, ts => answerThread(ts, new Set(asksOf(ts).filter(a => isRecordedAt(a, b) && readsAs(a, b)).map(askKey)), turn), 'dismissed')
+  const keys = (ts: readonly Thread[]) => new Set(asksOf(ts).filter(a => isRecordedAt(a, b) && readsAs(a, b) && !(a.againAt !== undefined && a.againAt > Date.parse(b.at))).map(askKey))
+  if (b.answer === '') {
+    await change($, ts => answerThread(ts, keys(ts), turn), 'dismissed')
+    return
+  }
+  await commit($, (l, now) => {
+    const next = answerThread(l.threads, keys(l.threads), turn)
+    if (next.every((x, i) => x === l.threads[i])) return l
+    const over = settled(l.threads, next, now, 'answered', new Map([...keys(l.threads)].map(k => [k, b.answer])), true)
+    return { threads: next, done: recent([...over, ...l.done], now) }
+  })
+  await showThreads($)
 }
 
 // Files the answer, and answers with the question it is to be passed on for;
@@ -3580,6 +3603,11 @@ async function handOver($: EngineInterface, id: string, round: Round, share: num
       }
     }
     if (typed === 'typed') return { who: 'old', note: { kind: 'sameWorker' }, why, worker: `${tab?.label ?? `${id}/worker`} (pane ${record.pane})` }
+    // Cut off and not seen at work: its tab is not closed and nobody is started.
+    if (typed === 'unsure') {
+      const reason = `the send to pane ${record.pane} was cut off and its worker is not seen at work`
+      return unsure(`${reason}; its tab stays, no second worker started`, reason)
+    }
     // The tab said working, its pane since names no claude: ended meanwhile,
     // or the recorded pane is not the tab's own.
     if (working && typed === 'ended') {
@@ -3702,6 +3730,7 @@ async function toWorker($: EngineInterface, id: string, text: string, dir: strin
   return typed === 'typed' ? { to: where }
     : typed === 'dialogBeforeEnter' ? { held: t.enterLeft(where) }
     : typed === 'dialog' ? { held: `${where} waits at an approval dialog` }
+    : typed === 'unsure' ? { held: `${where} may or may not have the text: the send was cut off` }
     : typed === 'ended' && tab.agent_status !== 'working' ? { none: `no claude runs in ${where} any more` }
     : { held: `${where} took no text` }
 }
@@ -3712,13 +3741,18 @@ async function toWorker($: EngineInterface, id: string, text: string, dir: strin
 // after the text, since a dialog can open in the second before the Enter.
 // 'gone': the pane took no text - it may have gone since the tab list.
 // 'ended': no claude runs in it, before the text or before the Enter, and
-// what is entered there runs in the shell it left.
-async function typeInto($: EngineInterface, bin: string, pane: string, text: string, dir: string): Promise<'typed' | 'dialog' | 'dialogBeforeEnter' | 'ended' | 'gone'> {
+// what is entered there runs in the shell it left. 'unsure': the send was cut
+// off and nothing shows the worker at work, so the text may or may not be there.
+async function typeInto($: EngineInterface, bin: string, pane: string, text: string, dir: string): Promise<'typed' | 'dialog' | 'dialogBeforeEnter' | 'ended' | 'gone' | 'unsure'> {
   const before = await paneState($, bin, pane, dir)
   if (before === 'blocked') return 'dialog'
   if (before === 'ended') return 'ended'
-  const sent = await run($, [bin, 'pane', 'send-text', pane, text], dir)
-  if (sent?.exitCode !== 0) return 'gone'
+  // herdr-hc.sh gives a send 30 s before it cuts it off (137).
+  const sent = await run($, [bin, 'pane', 'send-text', pane, text], dir, 40_000)
+  // Cut off, the text may have arrived: a worker seen to start on it has it.
+  // One at work before, or not read then, shows nothing by being at work after.
+  if (sent === undefined || sent.exitCode === 137) return before === 'other' && (await isAtWork($, bin, pane, dir)) ? 'typed' : 'unsure'
+  if (sent.exitCode !== 0) return 'gone'
   await $.clock.sleep(1000)
   const now = await paneState($, bin, pane, dir)
   if (now === 'blocked') return 'dialogBeforeEnter'
@@ -3727,15 +3761,26 @@ async function typeInto($: EngineInterface, bin: string, pane: string, text: str
   return 'typed'
 }
 
+// Whether the pane's claude is at work, asked a few times: the state follows
+// the text by a moment.
+async function isAtWork($: EngineInterface, bin: string, pane: string, dir: string): Promise<boolean> {
+  for (let look = 0; look < 3; look++) {
+    await $.clock.sleep(2000)
+    const got = await run($, [bin, 'pane', 'get', pane], dir)
+    if (got?.exitCode === 0 && parse<{ result?: { pane?: { agent_status?: string } } }>(got.stdout)?.result?.pane?.agent_status === 'working') return true
+  }
+  return false
+}
+
 // Herdr's own word on one pane, as spawn.sh reads it: blocked is its state
 // for an approval dialog, ended a pane it names no claude in. A pane it
 // cannot read is neither; the send-text after it finds out whether the pane
 // is still there.
-async function paneState($: EngineInterface, bin: string, pane: string, dir: string): Promise<'blocked' | 'ended' | 'other'> {
+async function paneState($: EngineInterface, bin: string, pane: string, dir: string): Promise<'blocked' | 'ended' | 'working' | 'unread' | 'other'> {
   const got = await run($, [bin, 'pane', 'get', pane], dir)
   const read = got?.exitCode === 0 ? parse<{ result?: { pane?: { agent?: string; agent_status?: string } } }>(got.stdout)?.result?.pane : undefined
-  if (read === undefined) return 'other'
-  return read.agent_status === 'blocked' ? 'blocked' : read.agent !== 'claude' ? 'ended' : 'other'
+  if (read === undefined) return 'unread'
+  return read.agent_status === 'blocked' ? 'blocked' : read.agent !== 'claude' ? 'ended' : read.agent_status === 'working' ? 'working' : 'other'
 }
 
 // Where a new worker for a ticket starts, and what spawn.sh is handed for
@@ -4357,6 +4402,8 @@ async function guarded($: EngineInterface, text: string, origin: string, thresho
 // them. A slash command does not: a built-in asks no model.
 async function enter($: EngineInterface, e: PromptSubmitInput, next: (e: PromptSubmitInput) => Promise<PromptSubmitResult>): Promise<PromptSubmitResult> {
   if (e.command !== undefined) return next(e)
+  // One closed since the last look is not told of as open.
+  if (asksOf(threads).length > 0) await boardAnswers($).catch(() => undefined)
   const open = asksOf(threads)
   const asks = open.length === 0 ? '' : openLine(open, await questionsDir($))
   const session = await sessionId($)

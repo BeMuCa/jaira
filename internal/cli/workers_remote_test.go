@@ -311,3 +311,53 @@ func TestAnAnswerIsOneCleanLine(t *testing.T) {
 		t.Errorf("%q", got)
 	}
 }
+
+// Only the other computer is further: the start goes out. Commits that are only
+// here stay a refusal, also beside new ones there, and a git that fails is said
+// as that.
+func TestAStartAsksForAPushOnlyForCommitsThatAreOnlyHere(t *testing.T) {
+	laptop, server, _, onServer := twoOfOnePerson(t)
+	on(t, laptop)
+	id := createTicket(t, laptop, "Ask me")
+	flushRefs()
+	branch := workerBranch(id)
+	commit := func(dir, msg string) {
+		t.Helper()
+		gitRun(t, dir, "-c", "user.name=a", "-c", "user.email=a@x", "commit", "-q", "--allow-empty", "-m", msg)
+	}
+	gitRun(t, laptop, "checkout", "-q", "-b", branch)
+	commit(laptop, "first")
+	gitRun(t, laptop, "push", "-q", "origin", branch)
+	gitRun(t, server, "fetch", "-q", "origin")
+	gitRun(t, server, "checkout", "-q", "-b", branch, "origin/"+branch)
+	commit(server, "second, only there")
+	gitRun(t, server, "push", "-q", "origin", branch)
+
+	start := func() error {
+		on(t, laptop)
+		_, err := runAndSend(t, laptop, "worker", "start", id, "--on", onServer)
+		return err
+	}
+	if err := start(); err != nil && strings.Contains(err.Error(), "push it first") {
+		t.Errorf("origin is further, nothing is only here: %v", err)
+	}
+	commit(laptop, "only here, beside theirs")
+	if err := start(); err == nil || !strings.Contains(err.Error(), "push it first") {
+		t.Errorf("diverged: %v", err)
+	}
+	gitRun(t, laptop, "reset", "-q", "--hard", "origin/"+branch)
+	commit(laptop, "only here, on top")
+	if err := start(); err == nil || !strings.Contains(err.Error(), "push it first") {
+		t.Errorf("ahead: %v", err)
+	}
+	lock := filepath.Join(laptop, ".git", "refs", "remotes", "origin", filepath.FromSlash(branch)+".lock")
+	if err := os.WriteFile(lock, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gitRun(t, server, "pull", "-q", "origin", branch)
+	commit(server, "third")
+	gitRun(t, server, "push", "-q", "origin", branch)
+	if err := start(); err == nil || !strings.Contains(err.Error(), "git fetch") || strings.Contains(err.Error(), "push it first") {
+		t.Errorf("a git that fails: %v", err)
+	}
+}
