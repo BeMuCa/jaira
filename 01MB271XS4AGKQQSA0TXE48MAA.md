@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:27Z
-updated-at: 2026-12-30T07:44:54Z
+updated-at: 2026-12-30T07:45:20Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -27,7 +27,7 @@ outcome-resolves: "internal/tui/notetickets.go, wired into keyComms and openChat
 executed-by: opus-5-6 medium
 review-summary: none
 review-gaps: none
-test-verdict: "pass: see the next round"
+test-verdict: "pass: go test ./internal/tui -run 'TestM|Chosen|Chat|Mention|Comms|Inbox|Logbook|Enter|Answer|Missing' green, the new tests fail without the corrections; real board in tmux: m on the entry naming two tickets lists both, enter opens the second, esc leads back to the entry; m on the question from a chat lists three. Failure path: an unknown or filed ticket is named in the footer, nothing opens. Writes nothing new. Item 6 left for the person; whole suite: not run (tests: affected)"
 hunt-verdict: "fail: a stale board file opened instead of the filed ticket (blocker), a handle beside letters of a script without spaces not found"
 round: 2
 back-from: testing
