@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:20Z
-updated-at: 2026-12-30T10:15:39Z
+updated-at: 2026-12-30T10:15:43Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -46,6 +46,13 @@ review-verdict-gaps: |-
   note: elsewhere: new ticket - jaira workers (internal/cli/workers.go:726) and the cockpit (core/mod/builtin/jaira-cockpit/hooks/board.ts, overview.ts) show a task and an information as an open question; they do not read question_kind.
   note: elsewhere: core/inbox/chatquestion.go:58, there before this change - a chat question counts as the one on the ticket when that only starts with the same whole sentence, so two questions with the same first sentence show as one.
   note: limit: a question written with an older jaira whose text happens to start with "task: " or "info: " is read as that kind.
+review-check: |-
+  1. In einem Terminal ausführen: cd ~/code/X_General/jaira-98KPD2 && ~/.local/go/bin/go build -o ~/jaira-demo/jaira-hand ./cmd/jaira && ~/jaira-demo/demo-hand.sh - nach dem Bauen steht dort "enter opens the board"; Enter drücken, ein Übungs-Board öffnet sich.
+  2. Die Spalte HITL ansehen: Dort liegen drei Karten, und jede sagt etwas anderes: "asks" (Frage), "to do" (Aufgabe), "to note" (Information).
+  3. Mit den Pfeiltasten auf "Rate limit the login" gehen, Enter, dann a drücken: Ein Fenster zeigt die Frage "Count per address or per account?" und "goes on in: Implementing". Eine Antwort tippen und Enter: Bei "lane" steht jetzt "in-progress", die Frage ist weg, und unter "progress" steht "answer:" mit deiner Antwort.
+  4. Mit Esc zurück, in der Spalte HITL "Check the release on the phone" öffnen und a drücken: Das Fenster heißt "Report as done". Ohne Text Enter drücken: Das Ticket steht in "in-progress", unter "progress" steht "done".
+  5. Mit Esc zurück, "Switch the old export off" öffnen und einmal a drücken: Es kommt kein Fenster; das Ticket steht sofort in "in-progress", unter "progress" steht "read and confirmed".
+  6. Mit Esc zurück und i drücken: In den Notifications steht keines der drei Tickets mehr als Frage, Aufgabe oder Information. Zum Beenden Esc, dann q; die nächste Rückfrage des Skripts mit Strg+C abbrechen.
 ---
 
 # Die Human-Lane unterscheidet Frage, Aufgabe und Information
