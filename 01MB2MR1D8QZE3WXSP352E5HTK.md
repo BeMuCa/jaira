@@ -31,7 +31,7 @@ commits:
   - f363d4b7e8787526e8339054a2b8b68d74c0490f
   - 9e66033a34b115d9fb40f23db3724624d8f87647
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T08:52:59Z
+updated-at: 2026-12-30T08:53:02Z
 updated-by: Berk
 claimed-by: 2E5HTK-review
 claimed-at: 2026-12-30T08:52:52Z
@@ -242,3 +242,4 @@ review-verdict-gaps: |-
 - **2026-12-30 08:42 · Berk** — worked: testing on opus-5-6 low (by jaira move)
 - **2026-12-30 08:52 · Berk** — review: the second blocker lies inside the rule decided at 07:42 ('off' comes along with the own id or no id). It is not one of the named limits, and it is what the teamlead calls a blocker (a mailbox switched on without the person's yes), so it goes back; whether to fix it or let it stand as a limit is the teamlead's to say. The first one is independent of that rule.
 - **2026-12-30 08:52 · Berk** — review: done at 6d0be75f0
+- **2026-12-30 08:53 · Berk** — review: blocker 1: core/inbox/box.go Send sends as the other person while the question whose line it is stands open; ask Box.decides there, exit 3, turn the test around. blocker 2: core/people/people.go leave loses the person's 'off' where the other one signed in first; carry it also onto a line without a key. Both conditions were tried together: of the tests run only TestAKeyMovesOnlyWhenThePersonSaysWhoTheyAre turns red, by its msg call. fix-now: the text of unheldText.
