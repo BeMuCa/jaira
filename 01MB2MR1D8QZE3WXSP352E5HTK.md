@@ -25,7 +25,7 @@ commits:
   - e8aa38e78d8a22309c1d119ec3d2830803171415
   - b5df4364a7846a6eea63859ff9a88dc56e1c69a5
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T06:27:40Z
+updated-at: 2026-12-30T06:29:51Z
 updated-by: Berk
 claimed-by: 2E5HTK-worker
 claimed-at: 2026-12-30T05:26:41Z
@@ -128,3 +128,4 @@ question: ""
 - **2026-12-30 06:27 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
 - **2026-12-30 06:27 · Berk** — worked: critique on opus-5-6 low (by jaira move)
 - **2026-12-30 06:27 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
+- **2026-12-30 06:29 · Berk** — bughunt: change: blocker: internal/cli/name.go:587 - class: the page's "join" does not say which line the yes was about, and is judged against the list as it is at the click, not as it was when the question was shown; since openQuestion (name.go:64) shows askIfLine as askIfYou, the shown line and the joined line can be two different people. Example: the page asks a computer with the chosen name Bob "Ada L ... is that you?"; while it stands open (ChooseName.svelte fetches the question only on mount) somebody else becomes Bob and the page's own fetch brings that line; the click on "That is me" meant for Ada L is no longer askIfLine, so it is not refused, and joinName puts id and message key on the stranger's line Bob, err=nil. Timing needed: a line with exactly the chosen name arrives between question and click. ran: overlay test in internal/cli: oldSharedLine, whoami --set "Ada L" (ada), chooseName Bob, openQuestion -> Here "Ada L", whoami --set Bob (grace), fetch, answerFromPage join -> key and id of bob on the line "Bob: grace". Holds when the answer carries the line that was shown and another one is refused
