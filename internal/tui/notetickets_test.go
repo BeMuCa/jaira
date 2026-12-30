@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -26,7 +27,10 @@ func TestMOpensTheTicketANotificationNames(t *testing.T) {
 		"twice, with @": func(id, h string) inbox.Entry { return inbox.Entry{Kind: inbox.Mentioned, Text: "@" + h + " @" + h} },
 		"its whole ID":  func(id, h string) inbox.Entry { return inbox.Entry{Kind: inbox.Rejected, Text: id} },
 		"by a worker":   func(id, h string) inbox.Entry { return inbox.Entry{Kind: inbox.WorkerNews, ID: h, Text: "done"} },
-		"not proven":    func(id, h string) inbox.Entry { return inbox.Entry{Kind: inbox.Forged, Text: "about " + h} },
+		"beside kana": func(id, h string) inbox.Entry {
+			return inbox.Entry{Kind: inbox.PRComment, Text: "チケット" + h + "を確認"}
+		},
+		"not proven": func(id, h string) inbox.Entry { return inbox.Entry{Kind: inbox.Forged, Text: "about " + h} },
 	} {
 		t.Run(name, func(t *testing.T) {
 			m := newInboxModel(t, 120, 35)
@@ -142,6 +146,45 @@ func TestMOnTicketsOffTheBoard(t *testing.T) {
 	press(m, "e")
 	if m.mode == modeEdit {
 		t.Error("a ticket in the logbook can be edited")
+	}
+}
+
+// Beside a filed ticket an old file of it may still lie on the board. The filed one
+// is the ticket: m and enter never open the old one, which could be edited.
+func TestMDoesNotOpenAFileLeftBehind(t *testing.T) {
+	for _, ago := range []int{1, 60} {
+		for _, key := range []string{"m", "enter"} {
+			m := newInboxModel(t, 150, 35)
+			id := fileIntoLogbook(t, m.store, "Filed", ago)
+			_, filed, err := m.store.LoadAnywhere(id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			raw, err := os.ReadFile(filed)
+			if err != nil {
+				t.Fatal(err)
+			}
+			stamped := func(status, at string) []byte {
+				return []byte(strings.Replace(string(raw), "status: done", "status: "+status+"\nupdated-at: "+at, 1))
+			}
+			if err := os.WriteFile(filed, stamped("done", "2026-02-01T10:00:00Z"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			old := stamped("review", "2026-01-01T10:00:00Z")
+			if err := os.WriteFile(filepath.Join(m.store.TicketsDir(), filepath.Base(filed)), old, 0o644); err != nil {
+				t.Fatal(err)
+			}
+			recordInbox(t, m, inbox.Entry{Key: "a", Kind: inbox.PRComment, ID: id, Title: "t", At: time.Now()})
+			press(m, "i")
+			m.commsIdx = m.noteIndex("a")
+			press(m, key)
+			if m.mode == modeDetail && (!m.isLogged(m.detail) || m.detail.Status != "done") {
+				t.Errorf("%s, filed %d days ago: the file left behind is open, in %s", key, ago, m.detail.Status)
+			}
+			if ago == 60 && !strings.Contains(m.answerStatus, "in the logbook") || ago == 1 && m.mode != modeDetail {
+				t.Errorf("%s, filed %d days ago: mode %v, %q", key, ago, m.mode, m.answerStatus)
+			}
+		}
 	}
 }
 

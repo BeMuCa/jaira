@@ -15,7 +15,7 @@ import (
 // ticketsIn are the tickets a notification is about or names anywhere in it, each
 // once: its own first, then in the order of its text. A name is a ticket's handle
 // or whole ID in either case, with or without an @ and also inside a branch
-// (feat/a3k9qp); only one that exists here counts, on the board or filed away.
+// (feat/a3k9qp) or between letters no ID has; only one that exists here counts, on the board or filed away.
 func (m *Model) ticketsIn(e inbox.Entry) []inbox.Ref {
 	text := []string{e.ID, e.About, e.Title, e.Text, e.Branch}
 	if q := e.Chat; q != nil {
@@ -38,7 +38,7 @@ func (m *Model) ticketsIn(e inbox.Entry) []inbox.Ref {
 	}
 	var out []inbox.Ref
 	seen := map[string]bool{}
-	for _, word := range strings.FieldsFunc(strings.Join(text, "\n"), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }) {
+	for _, word := range strings.FieldsFunc(strings.Join(text, "\n"), func(r rune) bool { return r > unicode.MaxASCII || !unicode.IsLetter(r) && !unicode.IsDigit(r) }) {
 		word = strings.ToUpper(word)
 		for _, id := range known[ticket.Handle(word)] {
 			if seen[id] || word != id && word != ticket.Handle(id) {
@@ -70,9 +70,11 @@ func (m *Model) openNoteTickets(e inbox.Entry) {
 // one that is filed away further, or rejected, the footer says where it is and
 // what reads it.
 func (m *Model) openTicketFromComms(id string) {
-	t, err := m.store.Load(id)
+	// Not Load: beside a filed ticket an old file may still lie on the board, and Load
+	// takes that one.
+	t, path, err := m.store.LoadAnywhere(id)
 	switch {
-	case err == nil && t.Rejected.Kind == "":
+	case err == nil && t.Rejected.Kind == "" && (t.RefOnly || link.PlaceOf(path) == link.PlaceBoard):
 		m.showDetailWithoutAck(t)
 		return
 	case err != nil && !errors.Is(err, ticket.ErrNotFound):
