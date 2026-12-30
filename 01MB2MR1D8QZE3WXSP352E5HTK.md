@@ -31,7 +31,7 @@ commits:
   - f363d4b7e8787526e8339054a2b8b68d74c0490f
   - 9e66033a34b115d9fb40f23db3724624d8f87647
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T08:56:20Z
+updated-at: 2026-12-30T08:56:23Z
 updated-by: Berk
 claimed-by: 2E5HTK-review
 claimed-at: 2026-12-30T08:52:52Z
@@ -58,6 +58,7 @@ review-gaps: |-
   note: pre-existing: names of the people list reach the terminal with their control characters ('jaira people', 'jaira whoami'); this change adds one such line (internal/cli/name.go lineAnswers).
   note: edge: fix-now: 'jaira msg' and the inbox tell somebody on such an open line 'If it is not, run nothing: somebody put your name on their line' (core/inbox/trust.go unheldText), while 'jaira whoami' tells the same person to run 'whoami --here <another name>'. Where this computer's key stands on the line, name the whoami commands there too.
   note: limit: until the person answers, they act under the other one's name everywhere, so a ticket Bob writes meanwhile has Anna as its creator (core/identity/identity.go currentIn); decided on 2026-12-30 05:57, whoami and the line for agents ask about it.
+  note: limit: 'jaira mailbox' still says 'on' to somebody whose key stands on a line another computer has claimed; they can read there, and 'jaira msg' refuses until they said who they are (internal/cli/mailbox.go).
 test-verdict: "pass: internal/cli green in 6 parts (exit 0 each) at 163183e3b, core/people, inbox, identity, remote, board, lane, release, shipped, internal/wintrap ok, core/role whole package ok (172 passed, 15 skipped) after its setup was repaired in 6d0be75f0 (test only, broken since ZX93X2); criteria 1-7 checked against code and tests; by hand on a scratch board: join, two writers at once, an unreachable remote. core/refsync needs more than 9 minutes here, no failure up to there, running again in 3 parts. The whole suite was not run"
 hunt-verdict: "pass: closing hunt at 7ec5d2d7a and secrets reading done, their findings corrected and read at 661811ddf; the last two lines (163183e3b) go to the fresh review instead of a hunt, by the teamlead decision of 2026-12-30 07:52; the rest are notes in review-gaps"
 round: 10
