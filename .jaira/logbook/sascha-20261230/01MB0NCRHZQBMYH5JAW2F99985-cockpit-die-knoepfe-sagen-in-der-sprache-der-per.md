@@ -1,7 +1,7 @@
 ---
 id: 01MB0NCRHZQBMYH5JAW2F99985
 title: "Cockpit: die Knoepfe sagen in der Sprache der Person, was beim Druck passiert"
-status: in-progress
+status: done
 ready: true
 creator: Sascha
 goal: "Wer das Cockpit zum ersten Mal sieht, versteht jeden wichtigen Knopf und die Abnahme, ohne jemanden zu fragen."
@@ -22,40 +22,43 @@ commits:
   - 78e420878d156d9e01e0a14450776ccbf76fd2b6
   - d41bfc82528453a682edeebc8533b67557ec4ae4
   - 387aeb1a3b1f834bdefd00a225319464e62af972
+  - a054e00d0914552cf22b5d26e72819be177894dd
+  - 65557669213783e4e4af96e887eb4bd72216bfe5
+  - a38e55398b31cc75153a99e63d3a6d8b86606a5b
 created-at: 2026-12-29T10:26:33Z
-updated-at: 2026-12-30T08:12:11Z
+updated-at: 2026-12-30T12:33:58Z
 updated-by: Sascha
 assignee: Sascha
 assigned-by: Sascha
-claimed-by: NVV6MG-3205143
-claimed-at: 2026-12-30T07:56:51Z
+claimed-by: NVV6MG-1422492
+claimed-at: 2026-12-30T09:02:33Z
 executed-by: sonnet-5-6 medium
 outcome-what: "Cockpit main buttons and the Acceptance pane name what a press does, in English, German or Russian from settings.json (new hooks/words.ts); button rows wrap in narrow windows"
 outcome-why: first-time users did not understand the buttons or the acceptance (Berk/Alex)
 outcome-resolves: "DoD 2-7 proven by tests; DoD 1: list on the ticket, not read by Alex before the build (teamlead: do not wait); DoD 8: a person"
-review-summary: "The cockpit's main buttons and its Acceptance pane now say what a press does ('View acceptance', 'Accept → <lane>', 'Give back → <lane>', 'Send the answer'), in German or Russian as settings.json says, else English (new hooks/words.ts, one language mapping langOf shared with the are-you-back question). Button rows wrap in narrow windows. The field's button no longer says Accept where Enter accepts nothing. Toasts, the phone page, overview tabs and dialogs stay English. Full review: words.ts, return-words.ts, overview-pane.tsx read whole; register.tsx (5460 lines) read as diff plus the functions it touches, not whole; texts.ts as diff and searched. Run here at a054e00d0: wintrap and shipped-version test ok; the cockpit mod tests were not run by this review (board.test.ts was last run whole before the last commit)."
+review-summary: "The cockpit's main buttons and Acceptance pane now say what a press does ('View acceptance' only opens; 'Accept → lane', 'Give back → lane', 'Send the answer' act), in English, German or Russian from settings.json. Delta review from a054e00d0: the last commit updates messages and README to the new button names and rebuilds the web bundle."
 round: 3
 back-from: review
 back-by: lane
 back-count: 1
 review-gaps: |-
-  note: edge: fix-now: messages name buttons that no longer exist: texts.ts:248 "press Acceptance again" (now View acceptance), texts.ts:244 "press Update again" (now Update jaira), texts.ts:321 and :328 "under Read explanation" (now Read the explanation)
-  note: edge: fix-now: README.md:56, :62 and :1109-1141 use the old button labels and do not say the buttons follow the "language" in settings.json
   note: edge: with .jaira/pr-when=signoff and no settled pull request the button reads "Accept → done" though the press only starts the pr lane (register.tsx heldInSignoff says so afterwards); fix: the label knows about the hold
+  note: edge: README.md:50-51 still lists the cockpit buttons as "Accept, Give back, Explain and Discuss"; fix: use the new labels
   note: limit: DoD 1 is unticked: the button list is on the ticket, but Alex did not see it before the build (teamlead note: build without waiting); no rework can change that, the person accepting decides
   note: limit: German and Russian cover the main buttons and the Acceptance pane only; toasts, the phone page, overview tabs, dialogs and the explanation pane stay English
-test-verdict: "pass at a054e00d0: web npm test 204, other cockpit files 471, wintrap and shipped-version green; board.test.ts run in 5 split chunks (whole file exceeds 600s here): chunks 0,1,3,4 green, chunk 2 only two 5000ms timeouts under load 9-15 (those names passed in earlier runs); after the fix the 10 describes on the typed field 298/298. DoD 2-7 checked in the tree; settings missing or unreadable gives English; change writes nothing new, so no two-writer pass. Left open: DoD 1 (list on the ticket, not read before the build) and 8 (a person); whole suite: not run yet"
-hunt-verdict: "pass: closing hunt done at a054e00d0, 0 blockers; first hunt blocker (field submit read Accept) fixed; edges left: old button names in some messages and README, label Accept where pr-when=signoff holds the ticket; secrets hunter not needed (no permissions, secrets or outbound data)"
-review-verdict: "accept: DoD 2-7 are in the code; no blocker found. DoD 1 (Alex sees the list before the build) is not met as worded and DoD 8 is a person's; register.tsx was not read whole."
-review-round: 2
+test-verdict: "pass at 655576692 (messages and README only): web npm test 204, the describe around the renamed message 112/112, wintrap and shipped-version ok, web dist rebuilt; DoD 1 and 8 stay open; whole suite: not run yet"
+hunt-verdict: "pass: stop-after-fix, no hunt in round 2 (texts only, no locking or parser)"
+review-verdict: "accept: DoD 2-7 are in the code; the earlier fix-now names are corrected; no blocker. DoD 1 (Alex sees the list before the build) is not met as worded and DoD 8 is a person's."
+review-round: 3
 review-check: "1. cd ~/projects/.worktrees/jaira-f99985 && claude --plugin-dir core/mod/builtin/jaira-cockpit  2. Put \"language\": \"Russisch\" into ~/.jaira/settings.json and send one message: the band reads Обзор доски, a waiting ticket has Посмотреть приёмку  3. Make the terminal narrow, about 60 columns: the buttons wrap, none is cut  4. Press Посмотреть приёмку: the pane opens, nothing is accepted, its button reads Принять → the lane name, the wording is understandable  5. Mark a note исправить сейчас: the button changes to Вернуть в the lane name  6. Put the old language back into settings.json"
 review-verdict-gaps: |-
-  note: edge: fix-now: messages name buttons that no longer exist: texts.ts:248 "press Acceptance again" (now View acceptance), texts.ts:244 "press Update again" (now Update jaira), texts.ts:321 and :328 "under Read explanation" (now Read the explanation)
-  note: edge: fix-now: README.md:56, :62 and :1109-1141 use the old button labels and do not say the buttons follow the "language" in settings.json
   note: edge: with .jaira/pr-when=signoff and no settled pull request the button reads "Accept → done" though the press only starts the pr lane (register.tsx heldInSignoff says so afterwards); fix: the label knows about the hold
+  note: edge: README.md:50-51 still lists the cockpit buttons as "Accept, Give back, Explain and Discuss"; fix: use the new labels
   note: limit: DoD 1 is unticked: the button list is on the ticket, but Alex did not see it before the build (teamlead note: build without waiting); no rework can change that, the person accepting decides
   note: limit: German and Russian cover the main buttons and the Acceptance pane only; toasts, the phone page, overview tabs, dialogs and the explanation pane stay English
-stop-after-fix: "true"
+stop-after-fix: ""
+given-back: 0 before round 3
+question: ""
 ---
 
 # Cockpit: die Knoepfe sagen in der Sprache der Person, was beim Druck passiert
@@ -152,3 +155,14 @@ waiting: tests after the hunt fix (field submit label) since 06:15
 - **2026-12-30 08:10 · Sascha** — review: fix-now: texts.ts:244, :248, :321, :328 name the old buttons (use Update jaira, View acceptance, Read the explanation); README.md:56, :62, :1109-1141 use the old labels and should say the buttons follow the language setting
 - **2026-12-30 08:11 · Sascha** — worked: review on sonnet-5-6 medium (by jaira move)
 - **2026-12-30 08:12 · Sascha** — fix-now of the review: texts.ts 244/248/321/328 and README button names; set stop-after-fix (under 50 lines, no lock/parser). waiting: web dist rebuild and tests since 08:12
+- **2026-12-30 09:01 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 09:01 · Sascha** — worked: critique on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 09:01 · Sascha** — worked: optimize on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 09:02 · Sascha** — worked: testing on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 09:02 · Sascha** — waiting: fresh review agent on the delta since 09:02
+- **2026-12-30 09:03 · Sascha** — review: done at 655576692
+- **2026-12-30 09:03 · Sascha** — worked: review on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 09:04 · Sascha** — report: cockpit's main buttons and Acceptance pane name what a press does, EN/DE/RU from settings.json; messages and README names updated | signoff, context ~200k | open: DoD 1 (list on ticket, Alex has not read it) and DoD 8 (a person tries it); whole suite: not run yet; README.md:50-51 and the pr-when=signoff label are edges; acceptance page not built (limit short); .jaira/lanes/testing.md is modified in the worktree, not by this ticket, left uncommitted
+jaira: F99985 todo -> signoff · branch: feat/f99985 · commits: 78e420878..655576692 (5) · gates: ok · notes: 4 · verdict: accept: DoD 2-7 in the code, no blocker; DoD 1 not met as worded, DoD 8 a person's
+- **2026-12-30 09:44 · Sascha** — decision: 1) Yes
+- **2026-12-30 09:44 · Sascha** — Accepted from signoff: the person answered the open question in the cockpit with option 1 (accept as it is), 2026-12-30. DoD 1 and 8 stay unticked: nobody tried it.
