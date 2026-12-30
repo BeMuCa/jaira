@@ -1,7 +1,7 @@
 ---
 id: 01MB271G1ZVNEK8SQC88MFVY5G
 title: Der Diff neben einem Ticket findet auch Commits auf einem Sammel-Branch
-status: optimize
+status: testing
 ready: true
 creator: Berk
 goal: "Wer ein Ticket oeffnet, das auf Abnahme wartet, sieht rechts immer dessen Code-Aenderungen, oder liest dort den wahren Grund, warum es keine gibt."
@@ -116,3 +116,4 @@ hunt-verdict: "fail: bughunt done at ba6c5d38f, 1 Blocker (sameLines)"
 - **2026-12-30 01:35 · Berk** — decision (worker 2026-12-30): Die Ursache aller Blocker war das Weglassen auf Verdacht. Das faellt weg: ein Commit fehlt im Diff nur noch, wenn derselbe Patch samt Umgebungszeilen schon dasteht und keiner auf dem anderen aufbaut, oder wenn der Betreff ein anderes Ticket nennt, das dieses Board nachweislich kennt. Im Zweifel wird gezeigt. Damit enden die Funde: was uebrig bleiben kann, zeigt zu viel und versteckt nichts; das ist eine Kante, kein Blocker.
 - **2026-12-30 01:35 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-30 01:35 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-30 01:35 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
