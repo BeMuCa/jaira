@@ -15,10 +15,12 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:22Z
-updated-at: 2026-12-30T05:28:31Z
+updated-at: 2026-12-30T06:31:29Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
+claimed-by: 0PME2J-worker
+claimed-at: 2026-12-30T06:31:29Z
 ---
 
 # Ziel eines Tickets ist allein verstaendlich, ohne andere Tickets oder Berichte zu kennen
