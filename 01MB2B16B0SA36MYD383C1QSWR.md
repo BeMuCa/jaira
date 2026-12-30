@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:03:57Z
-updated-at: 2026-12-30T09:12:58Z
+updated-at: 2026-12-30T09:13:04Z
 updated-by: Berk
 claimed-by: C1QSWR-worker
 claimed-at: 2026-12-30T09:12:50Z
@@ -26,7 +26,7 @@ outcome-what: "A notification leaves by itself 3 days after it was looked at or 
 outcome-why: "Entries stayed until x was pressed, and nothing recorded when one was seen or came in."
 outcome-resolves: "core/inbox/expiry.go (Current, Keep), used by Look and by jaira inbox; settings.NotificationLimits. Checked: concurrency (all writes under the inbox lock, three commands at once on a real board), error paths (read-only folder: error, nothing half written; a failed write is tried again), input (no times, times ahead, negative and huge numbers), permissions (file stays private)."
 executed-by: opus-5-6 medium
-review-summary: "Each notification now has two recorded times in inbox.json: when it came in and when it was looked at. One rule (Current in core/inbox/expiry.go) leaves out what was seen 3 days ago or arrived 30 days ago, and the board, jaira inbox and jaira web all use it. What is over leaves the file, and its key is remembered so that a fetch does not bring it back; it does not count as acknowledged, so no message is taken off the remote. Questions, acceptances, steps owed after done, pull request ready, milestone done, chat questions, chat messages and unconfirmed keys never leave by age. Both times are rows in the settings (S), 0 is never, and an empty or broken settings.json deletes nothing. For entries an older jaira recorded, both times start at the first look with this version. Full review, whole change. Run on a scratch board: seen 4 days ago and arrived 31 days ago are gone, seen 1 day ago and arrived 29 days ago stay, in jaira inbox and on the board."
+review-summary: "none"
 review-gaps: |-
   note: edge: fix-now: core/settings/settings.go NotificationLimits - settings.json as a symlink whose target is missing for a moment counts as "no file", so the default 3 and 30 days apply and take entries away for good although the file says never; ran: with both days 0, one jaira inbox while the link dangled removed 2 entries and they stayed gone when the target was back. Fix: take the defaults only when os.Lstat finds nothing there either, and add that case to TestNotificationLimits
   note: edge: core/inbox/expiry.go stays - "first key of a person" and "these keys count as your computers" are said once and now leave after 30 days even if nobody looked, while the key goes on counting; the comment in core/inbox/box.go (over) still says they stay until acknowledged. Whether they stay is a decision; fix: add FirstKey to stays
