@@ -1,7 +1,7 @@
 ---
 id: 01MAVJY9KFK1KY9S9TA3ZX93X2
 title: "Ein Postfach legt jede Person selbst an: jaira init fragt danach, der Chat-Tab bietet es an"
-status: critique
+status: optimize
 ready: true
 creator: Berk
 assignee: Berk
@@ -125,3 +125,4 @@ back-count: 3
 - **2026-12-30 01:57 · Berk** — bughunt: done at 06fc6ece2 - fix check, 1 findings (1 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: README.md core/identity/identity.go core/identity/name.go core/inbox/box.go core/inbox/box_test.go core/inbox/chat.go core/inbox/control.go core/inbox/derive.go core/inbox/inbox.go core/inbox/inbox_test.go core/inbox/look.go core/inbox/mailbox.go core/inbox/mailbox_test.go core/inbox/trust.go core/inbox/trustmodel_test.go core/people/people.go core/people/people_test.go core/refsync/mail_test.go core/refsync/refsync.go core/release/notes/ZX93X2.md core/remote/remote_test.go core/web/messages.go core/web/ui/dist/assets/index-CzB2FZvu.js core/web/ui/dist/index.html core/web/ui/src/entities/message/model/types.ts core/web/ui/src/pages/messages/ui/MessagesPage.svelte docs/COMMANDS.md docs/adr/0080-sync-messages-are-encrypted-and-signed.md internal/cli/answering.go internal/cli/board.go internal/cli/fetch.go internal/cli/home.go internal/cli/inbox.go internal/cli/mailbox.go internal/cli/mailbox_test.go internal/cli/msg.go internal/cli/msg_test.go internal/cli/name.go internal/cli/name_test.go internal/cli/people.go internal/cli/root.go internal/cli/tickets.go internal/cli/web.go internal/cli/web_messages.go internal/cli/web_messages_test.go internal/cli/web_source.go internal/cli/workers_remote.go internal/cli/workers_remote_test.go internal/tui/inbox.go internal/tui/inbox_test.go internal/tui/inboxanswer.go internal/tui/inboxanswer_test.go internal/tui/mailbox_test.go internal/tui/model.go internal/tui/movedetail_test.go internal/tui/refs.go internal/tui/view.go
 - **2026-12-30 01:59 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-30 02:00 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-30 02:00 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
