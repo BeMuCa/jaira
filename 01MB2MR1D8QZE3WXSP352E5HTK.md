@@ -26,7 +26,7 @@ commits:
   - b5df4364a7846a6eea63859ff9a88dc56e1c69a5
   - 82392089771ad8b65d89408584d39966af9e7650
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T07:36:33Z
+updated-at: 2026-12-30T07:36:36Z
 updated-by: Berk
 claimed-by: 2E5HTK-worker
 claimed-at: 2026-12-30T07:32:34Z
@@ -71,7 +71,7 @@ question: ""
 - [x] jaira people alias nimmt keine Zeile mit dem Schluessel eines anderen Rechners mehr mit: es lehnt ab (Exit 3) und sagt, was auf jenem Rechner zu tun ist; Test
   proof: core/people/people.go Alias (ErrOtherKey); TestALineOfKeysIsTakenByItsComputerOnly, TestUnaliasTakesANameOffAndCountsItsTickets
 - [x] Wer sich von einer geteilten Zeile aus 0.8 unter eigenem Namen anmeldet, nimmt seinen Schluessel mit, auch wenn der Git-Name inzwischen ein anderer ist: er steht danach auf keiner Zeile mehr, auf der ein anderer Rechner steht, und beide behalten ihr Postfach; Test
-  proof: core/people/people.go Claim, leave, Unsaid; TestTwoPeopleLeaveASharedLineWithTheirOwnKey, TestAKeyMovesOnlyWhenThePersonSaysWhoTheyAre, TestJoinNeverTakesTheLineOneStandsOn
+  proof: core/people/people.go Of, Claim, leave; TestAComputerTakesOnlyItsOwnKey, TestTwoPeopleLeaveASharedLineWithTheirOwnKey, TestAKeyIsFoundUnderAnOldGitName, TestAKeyMovesOnlyWhenThePersonSaysWhoTheyAre
 
 ## Options
 
