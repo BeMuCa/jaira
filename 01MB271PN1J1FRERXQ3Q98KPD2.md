@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:20Z
-updated-at: 2026-12-30T09:37:38Z
+updated-at: 2026-12-30T09:37:53Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -27,6 +27,7 @@ outcome-what: "The question field carries a kind (question, task, info), chosen 
 outcome-why: "An agent that needed the person to do something had only a question field, so a task was shown as a question, and an answered ticket had to be moved on by hand."
 outcome-resolves: "Tests per item are named as proofs. Checked myself: concurrency (the answer holds only for the question it was typed under; question and lane change in one write), error paths (a refused move keeps the text), unusual input (texts that start like a kind, many lines, very long, low window), permissions (no gate changed; the person's move goes through the same gate as m)."
 executed-by: opus-5-6 medium
+review-summary: "internal/tui/settle.go: seven switches over the kind, each with a word or two; one table of words per kind instead, read by a function askWords(t)"
 ---
 
 # Die Human-Lane unterscheidet Frage, Aufgabe und Information
