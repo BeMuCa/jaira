@@ -1,7 +1,7 @@
 ---
 id: 01MB271RZZA239P2Y1DS0PME2J
 title: "Ziel eines Tickets ist allein verstaendlich, ohne andere Tickets oder Berichte zu kennen"
-status: optimize
+status: testing
 ready: true
 creator: Berk
 goal: "Ein Mensch, der nur Titel und Ziel eines Tickets liest, weiss, was am Ende anders ist und fuer wen."
@@ -84,3 +84,4 @@ blocker-rule: "a warning on a goal that says itself what is wanted, or a ticket 
 - **2026-12-30 06:52 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
 - **2026-12-30 06:52 · Berk** — critique and optimize in one pass over the fix (2 files changed, 13 insertions(+), 4 deletions(-)): read as the answer to the hunt's two findings; the start branch lost its free words instead of getting exceptions, nothing left over. Known and let stand, by the acceptance rule: a lower-case handle and a second pointer after an unknown one give no warning.
 - **2026-12-30 06:52 · Berk** — worked: critique on opus-5-6 low (by jaira move)
+- **2026-12-30 06:52 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
