@@ -19,7 +19,7 @@ related: []
 follows: 01MAVJY9KFK1KY9S9TA3ZX93X2
 commits: []
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T05:49:15Z
+updated-at: 2026-12-30T05:49:18Z
 updated-by: Berk
 claimed-by: 2E5HTK-worker
 claimed-at: 2026-12-30T05:26:41Z
@@ -60,7 +60,7 @@ executed-by: opus-5-6 medium
 - [x] Box.holds: Mailbox und distrust fragen dieselbe Regel, auf der neuesten Liste
 - [x] trust --own unterschreibt nur auf einer Zeile mit dem eigenen Schluessel
 - [x] CLI nennt, was zurueckbleibt; Hilfe, COMMANDS.md, ADR 0080, Release-Notiz
-- [ ] Demo
+- [x] Demo
 
 ## Progress
 - **2026-12-30 05:30 · Berk** — Klasse: ein Schluessel wechselt die Zeile der Personenliste oder verschwindet von ihr, ohne dass der Rechner, dem er gehoert, es sagt. Regel, in core/people: ein Befehl bewegt nur den Schluessel des Rechners, auf dem er laeuft. Entfernen darf ihn ausserdem, wer nach der Postfach-Regel auf der Zeile steht (id oder eigener Schluessel).
