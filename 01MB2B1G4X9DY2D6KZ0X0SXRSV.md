@@ -1,7 +1,7 @@
 ---
 id: 01MB2B1G4X9DY2D6KZ0X0SXRSV
 title: Im Chat sieht man einen angefangenen Entwurf und schreibt mit einem Enter daran weiter
-status: testing
+status: in-progress
 ready: true
 creator: Berk
 assignee: Berk
@@ -28,6 +28,10 @@ review-summary: none
 review-gaps: none
 test-verdict: "pass: see the next round"
 hunt-verdict: "fail: a very long draft hangs the board on every redraw (blocker), two smaller ones"
+round: 2
+back-from: testing
+back-by: lane
+back-count: 1
 ---
 
 # Im Chat sieht man einen angefangenen Entwurf und schreibt mit einem Enter daran weiter
@@ -69,3 +73,4 @@ hunt-verdict: "fail: a very long draft hangs the board on every redraw (blocker)
 - **2026-12-30 06:24 · Berk** — bughunt: change: internal/tui/inbox.go:1225 - class: a draft to somebody who is not in chatPartners is marked nowhere, though the release note says the list marks everybody you have a draft to; the list is built from talks, mailboxes and waiting messages (core/inbox/look.go CircleOf), never from chatDrafts. Example: open a person without messages through an @ mention (openChatPartner), write, esc, esc, move the cursor: the person leaves the list and the draft with them; the text is still in chatDrafts and shows again only through the mention. That the person leaves the list is older than the change, the promise to mark every draft is new. Not marked a blocker because the text is not lost. ran: scratch test with openChatPartner("zed"), draft, cursor up: partners bob and grace, no "draft" on the screen, chatDrafts still holds the text
 - **2026-12-30 06:24 · Berk** — hunt report: 3 findings, all 3 change, 1 of them a blocker, as notes on 0SXRSV | read whole: internal/tui/inbox.go, internal/tui/model.go, core/release/notes/0SXRSV.md, internal/tui/chatmention.go; of inbox_test.go the part of the change and the helpers, the rest only by function name; of the rest of package tui only what these call (modal.go, view.go, paste.go in part) | not checked: a real terminal (all runs were scratch tests on the model). The hunter was started with quoted user messages about other tickets, nothing of them described this change
 - **2026-12-30 06:24 · Berk** — bughunt: done at 9133c7b34 - first hunt, 3 findings (3 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/release/notes/0SXRSV.md internal/tui/inbox.go internal/tui/inbox_test.go internal/tui/model.go
+- **2026-12-30 06:25 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
