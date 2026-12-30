@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:20Z
-updated-at: 2026-12-30T10:15:48Z
+updated-at: 2026-12-30T10:15:51Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -103,3 +103,4 @@ review-check: |-
 - **2026-12-30 10:02 · Berk** — bughunt: done at c73062643 - fix check, 1 findings (1 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: .claude/skills/jaira/SKILL.md .jaira/lanes/human.md core/inbox/chatquestion.go core/inbox/chatquestion_test.go core/inbox/derive.go core/inbox/derive_test.go core/inbox/inbox.go core/lane/builtin/30-human.md core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/move/asked_test.go core/move/move.go core/release/notes/98KPD2.md core/role/builtin/jaira-dispatcher/SKILL.md core/role/builtin/jaira-role-lane/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/jaira/SKILL.md core/shipped/lanes/human.1405837caab89c83.md.gz core/shipped/shipped.sha256 core/ticket/decode_once_test.go core/ticket/question.go core/ticket/question_test.go core/ticket/schema.go docs/COMMANDS.md internal/cli/claim.go internal/cli/flow.go internal/cli/questionkind_test.go internal/cli/setfields.go internal/cli/tickets.go internal/cli/web_write.go internal/tui/edit.go internal/tui/followup.go internal/tui/helpmarks_test.go internal/tui/lanefocus.go internal/tui/modal.go internal/tui/model.go internal/tui/pipeline.go internal/tui/settle.go internal/tui/settle_test.go internal/tui/view.go
 - **2026-12-30 10:07 · Berk** — worked: testing on opus-5-6 low (by jaira move)
 - **2026-12-30 10:15 · Berk** — review: done at c73062643
+- **2026-12-30 10:15 · Berk** — review: fix-now: core/move/move.go:260 - check inside the write that the ticket still asks what was answered (kind and text), refuse otherwise so the typed answer is kept, with a test: a question set between the board's check and the write must survive
