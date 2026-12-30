@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:27Z
-updated-at: 2026-12-30T07:51:01Z
+updated-at: 2026-12-30T07:51:04Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -96,3 +96,4 @@ review-check: "1. cd ~/code/X_General/jaira-GZ9QM1 && PATH=$HOME/.local/go/bin:$
 - **2026-12-30 07:44 · Berk** — bughunt: done at 39fd2b8cf - closing hunt, 1 findings (1 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/release/notes/E48MAA.md internal/tui/inbox.go internal/tui/inbox_test.go internal/tui/notetickets.go internal/tui/notetickets_test.go internal/tui/view.go
 - **2026-12-30 07:45 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-30 07:51 · Berk** — review: done at 39fd2b8cf
+- **2026-12-30 07:51 · Berk** — review: fix-now: internal/tui/notetickets.go:92 - when LoadAnywhere found the ticket, take the place for the footer from t.Rejected and link.PlaceOf(path) instead of the index of the last reload; test: build the index, archive the ticket, then m and enter name the archive
