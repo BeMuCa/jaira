@@ -20,7 +20,7 @@ commits:
   - 8d8891b716acb010086808ad43c26a4d61507c7e
   - cf5a3b239d069069e03b1b7766b9e2896f41ea4d
 created-at: 2026-12-30T00:54:13Z
-updated-at: 2026-12-30T01:24:41Z
+updated-at: 2026-12-30T01:27:27Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -101,3 +101,4 @@ hunt-verdict: "fail: bughunt done at cf5a3b239, 3 Blocker in anybranch.go"
 - **2026-12-30 01:23 · Berk** — hunt report: 3 findings, all change and blockers by the rule, as notes on MFVY5G; the first is the one a normal board can meet, the other two are rare | read as a diff since 8d8891b71: anybranch.go, anybranch_test.go, derive.go, diffpane_test.go, with their callers and helpers (ticketDiff, MergeBase, BranchSegments, HandlesInSubjects, the snapshot message); CommitsOnAnyBranch run over all 382 ticket refs of this repository: no error, 76 ms on average, 168 ms at most; the core/gitrepo tests pass | not checked: the internal/tui tests were not run; Windows not tried. Probe files left in the scratchpad folder hunt2-mfv, as told by whoever started me
 - **2026-12-30 01:23 · Berk** — bughunt: done at cf5a3b239 - fix check, 3 findings (3 change, 3 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/gitrepo/anybranch.go core/gitrepo/anybranch_test.go core/gitrepo/derive.go core/gitrepo/derive_test.go core/release/notes/MFVY5G.md internal/tui/diffpane.go internal/tui/diffpane_test.go
 - **2026-12-30 01:24 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-30 01:27 · Berk** — Endgueltige Regeln nach dem zweiten Bug-Hunt: Kopie nur bei gleichem Autor, gleicher Sekunde, gleichem Betreff UND denselben geaenderten Zeilen; so kann das Weglassen nie Code verstecken. Preis: eine Kopie, deren Zeilen sich durch einen Konflikt geaendert haben, steht zweimal da. Fremd ist ein Commit auch, wenn die Datei des anderen Tickets nur in ihm selbst liegt (Board ohne Remote) oder der Betreff die lange ID nennt. Im Zweifel wird gezeigt, nicht versteckt.
