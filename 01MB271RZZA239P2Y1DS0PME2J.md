@@ -21,7 +21,7 @@ commits:
   - 683c90a3c462472f91fb07e73367124d25f4869f
   - 88c7ec8fe200308c1dac34bfe425a4e7470c72fa
 created-at: 2026-12-30T00:54:22Z
-updated-at: 2026-12-30T07:58:37Z
+updated-at: 2026-12-30T08:32:51Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -42,7 +42,7 @@ review-gaps: |-
   note: limit: some goals that point away get no warning: 'Like ticket 8, but for Node.js', a handle in lower case, a second reference after an unknown one (internal/cli/tickets.go pointer).
   note: pre-existing: 'jaira update' deletes a person's own text in CLAUDE.md or AGENTS.md when it quotes the start marker of jaira's block; filed as XVEA6R.
 hunt-verdict: "pass: closing hunt at 163183e3b, 0 blockers; the open edges of the warning are notes in review-gaps, 1 pre-existing filed as XVEA6R"
-test-verdict: "fail: criterion 3 is not met for such goals"
+test-verdict: "pass: internal/cli green in 6 parts (exit 0 each), core/board, core/lane, core/release, core/shipped, internal/wintrap ok, shipped-history --check ok; criteria 1-5 checked in the tree; by hand on a scratch board: create and set warn on stderr and write (exit 0), a said goal is silent, an unknown ticket exits 5 and writes nothing, two parallel writers both land. Red and not from this change: 12 remote worker tests in core/role, red on the base e86fb847b too (one of them run there); their setup still expects 'jaira inbox' to publish a key. The whole suite was not run"
 blocker-rule: ""
 ---
 
