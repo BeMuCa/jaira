@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:03:57Z
-updated-at: 2026-12-30T08:27:12Z
+updated-at: 2026-12-30T08:27:13Z
 updated-by: Berk
 claimed-by: C1QSWR-worker
 claimed-at: 2026-12-30T07:57:31Z
@@ -101,3 +101,4 @@ back-count: 2
 - **2026-12-30 08:22 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-30 08:27 · Berk** — bughunt: change: core/inbox/expiry.go:15 - class: a kind of fault that never expires but that nothing takes away once it is repaired (control:failed:, control:unreadable:; Received.over in core/inbox/box.go:629 answers false for RefusedCommand; mail:unreadable: is fine, Settle removes it). example: control:failed recorded, looked at, the fault is over, a clean fetch settles: the row is still listed 400 days later, until --ack; the comment ("for as long as they last") and docs/COMMANDS.md (an entry leaves 3/30 days after) say otherwise. Not a blocker: no data lost, --ack clears it, as before the change. ran: scratch test Record+MarkRead+Settle+Current at +400 days
 - **2026-12-30 08:27 · Berk** — bughunt: change: core/inbox/inbox.go:354 - class: a recorded key that does not tell one occurrence from the next, so its expiry hides the next one (what the fix removed for derived keys). Among the pull request keys only pr_closed:<n> (core/refsync/prpoll.go:168) can repeat; review, assigned and comment keys carry a counter or time. example: PR 7 closed, notice looked at and expired after 3 days, PR reopened and closed again within 30 days of that: Record adds nothing and no row is shown. Not a blocker: the reader was told it is closed and a reopen is never announced; an acked key is hidden the same way since before the change. ran: scratch test Record+MarkRead+Current(+4d)+Keep+Record gives 0 new, 0 waiting; that the poll reports the second close: read
+- **2026-12-30 08:27 · Berk** — hunt report: 2 findings, both change, none a blocker, as notes here | read as a diff since 8e96dad7b, plus whole core/inbox/expiry.go, derive.go, chatquestion.go, the state half of inbox.go, NotificationLimits, the callers in cli/tui/web and the writers of entries (refsync, prpoll, mentions, remote, box); tests of inbox, settings, remote pass, and the inbox/settings/mail ones of tui, cli, refsync | not checked: a real forge closing a pull request twice, and Windows. The start message carried user messages that mention notification auto-delete, so the purpose was partly known
