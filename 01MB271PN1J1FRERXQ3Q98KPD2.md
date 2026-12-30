@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:20Z
-updated-at: 2026-12-30T10:17:48Z
+updated-at: 2026-12-30T10:17:54Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -37,8 +37,8 @@ review-gaps: |-
   note: elsewhere: new ticket - jaira workers (internal/cli/workers.go:726) and the cockpit (core/mod/builtin/jaira-cockpit/hooks/board.ts, overview.ts) show a task and an information as an open question; they do not read question_kind.
   note: elsewhere: core/inbox/chatquestion.go:58, there before this change - a chat question counts as the one on the ticket when that only starts with the same whole sentence, so two questions with the same first sentence show as one.
   note: limit: a question written with an older jaira whose text happens to start with "task: " or "info: " is read as that kind.
-test-verdict: "pass: internal/tui whole, core/role (without the worker, spawn and server scripts), core/ticket, move, inbox, merge, gate, lane, internal/wintrap and the affected internal/cli tests are green at c73062643; tried with the released 0.8.10 on the same board: it reads, validates, sets and moves a task and keeps its kind. whole suite: not run yet"
-hunt-verdict: "pass: two readings, no blocker. First: 3 findings, two fixed in c73062643, the third is the cockpit's (note). Second: 1 edge in the matching of chat questions, which was there before (note)."
+test-verdict: "pass: core/move whole and the tests of moves, answers and refusals in internal/tui are green at afc421f05. whole suite: not run yet"
+hunt-verdict: "pass: stop-after-fix, no hunt in round 4"
 review-verdict: "accept: every definition-of-done item is met and tried by hand; one small edge (a question asked during the move is lost) goes back once as fix-now"
 review-round: 3
 review-verdict-gaps: |-
