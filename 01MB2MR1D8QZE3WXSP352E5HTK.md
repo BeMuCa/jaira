@@ -28,7 +28,7 @@ commits:
   - afaf86764fcc8797427507ee9cd5ea8119bd0ea5
   - 661811ddf6ceb846b0b99a9ae842dc551fe98b14
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T07:51:14Z
+updated-at: 2026-12-30T07:51:47Z
 updated-by: Berk
 claimed-by: 2E5HTK-worker
 claimed-at: 2026-12-30T07:32:34Z
@@ -49,7 +49,7 @@ review-gaps: |-
   note: pre-existing: a key taken off a line counts again without a word for a clone that knew it, when somebody who may push puts it back under the same name (core/inbox/trust.go keysOf). Wants a ticket of its own before EH2M43, on the person's word.
   note: pre-existing: names of the people list reach the terminal with their control characters ('jaira people', 'jaira whoami'); this change adds one such line (internal/cli/name.go lineAnswers).
 test-verdict: "fail: stopped for the hunt"
-hunt-verdict: "fail: reading of afaf86764: two regressions of that commit, and signing in at the board leaves the key on a shared line when the git name was changed"
+hunt-verdict: "fail: 'off' is lost on --join where the left line has this computer's id but not its key"
 round: 8
 back-from: testing
 back-by: lane
