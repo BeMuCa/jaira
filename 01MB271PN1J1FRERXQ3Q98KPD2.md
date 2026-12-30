@@ -1,7 +1,7 @@
 ---
 id: 01MB271PN1J1FRERXQ3Q98KPD2
 title: "Die Human-Lane unterscheidet Frage, Aufgabe und Information"
-status: optimize
+status: testing
 ready: true
 creator: Berk
 goal: "Ein Mensch sieht bei einem Ticket, das auf ihn wartet, sofort, ob er etwas beantworten, etwas tun oder nur etwas zur Kenntnis nehmen soll."
@@ -69,3 +69,4 @@ review-gaps: "none removed: the edit form, the lane contract and 'jaira set' all
 - **2026-12-30 09:37 · Berk** — note for the person who looks after the cockpit and the web page: --json has question_kind (question, task, info). Both show the text of a task and an information as an open question today; they should say 'to do' or 'to note' instead.
 - **2026-12-30 09:37 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-30 09:37 · Berk** — critique: internal/tui/settle.go: seven switches over the kind, each with a word or two; one table of words per kind instead, read by a function askWords(t)
+- **2026-12-30 09:39 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
