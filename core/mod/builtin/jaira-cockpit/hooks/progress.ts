@@ -2,6 +2,8 @@
 // takes, not by how long it runs. Rules and words over plain values; every
 // call is register.tsx's.
 
+import { WORKING } from './board.ts'
+
 // A run a subagent left in the background: its output file, or until when it
 // ends by itself.
 export type Run = { id: string; what: string; at: number; path?: string; until?: number }
@@ -88,8 +90,7 @@ type Agent = { id: string; status: string; parentId?: string }
 // The agents that ended their turn to wait and have no agent of their own at
 // work: the lowest one of a chain is the one that stands still.
 export function waitingAgents<A extends Agent>(agents: readonly A[]): A[] {
-  const alive = new Set(['pending', 'running', 'waiting'])
-  return agents.filter(a => a.status === 'waiting' && !agents.some(c => c.parentId === a.id && alive.has(c.status)))
+  return agents.filter(a => a.status === 'waiting' && !agents.some(c => c.parentId === a.id && WORKING.has(c.status)))
 }
 
 // How an agent stood at the last look. work: its runs as they were, ticket:
