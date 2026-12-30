@@ -22,7 +22,7 @@ commits:
   - ba6c5d38fca9f7ca029a81521b84dd2f26e3e301
   - c8649a014177e82a4c65a33cb05550a3819f9584
 created-at: 2026-12-30T00:54:13Z
-updated-at: 2026-12-30T01:43:22Z
+updated-at: 2026-12-30T01:43:26Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -133,3 +133,4 @@ question: ""
 - **2026-12-30 01:43 · Berk** — bughunt: change: internal/tui/diffpane.go:372 - class: a git failure that used to read as no commits is now an error, and its text starts with the whole git command, so the pane cuts off the reason; example: a board in a directory that is no git repository shows a red Diff unavailable with git log --source --format=%H%x00%S... and never the words not a git repository; before the change it said No diff yet. ran: overlay test, ticketDiff in an empty directory, noticeRows at width 80. Not a blocker: there is no diff to show either way
 - **2026-12-30 01:43 · Berk** — bughunt: change: internal/tui/diffpane.go:398 - class: a worktree git still lists but whose directory is gone is taken as the place to open files in; example: git worktree add wt feat/round, delete the directory wt by hand, open the ticket: the diff is shown, but o fails with chdir .../wt: no such file or directory, where the checkout was used before. The branch-named path at diffpane.go:356 has the same fault and is older. ran: overlay test, openInCode with the dir ticketDiff returned. Not a blocker: the diff is right and the failure is shown
 - **2026-12-30 01:43 · Berk** — bughunt: change: core/gitrepo/anybranch.go:213 - class: scope words are upper-cased but the ticket id is compared as written, so an id in small letters (ValidID and Store.Load accept it) makes the commits of the ticket count as another ticket and drops them; example: id: 01kztt3xz2yqbx93ttsr7bvrct with commit feat(7BVRCT): a gives No changes, although the commit adds a.go; CommitsForTicket finds it. ran: overlay test through Store.Load and ticketDiff. Not marked a blocker because jaira never writes such an id, only a hand edit does
+- **2026-12-30 01:43 · Berk** — hunt report: 5 findings, all change, 1 of them a blocker, as notes on MFVY5G | read whole: the 7 listed files, plus named.go, branchdiff.go, change.go and the git calls of git.go they use; the rest of core/gitrepo (hunt.go, index.go, foreign.go) and of internal/tui only where it calls these | not checked: a case-insensitive disk and Windows argument limits (no such machine), the whole test suite (not run); probe files stay in the scratchpad hunt5-mfv as I was told not to delete them
