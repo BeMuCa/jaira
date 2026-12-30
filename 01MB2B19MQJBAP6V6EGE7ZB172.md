@@ -21,7 +21,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:01Z
-updated-at: 2026-12-30T11:03:17Z
+updated-at: 2026-12-30T11:03:20Z
 updated-by: Berk
 claimed-by: 7ZB172-worker
 claimed-at: 2026-12-30T11:03:08Z
@@ -50,3 +50,9 @@ claimed-at: 2026-12-30T11:03:08Z
 
 ## Progress
 - **2026-12-30 02:16 · Berk** — Berk am 30.12.2026: hatte bei den Refs den Eindruck, dass oefter geholt wird als alle 10 Minuten. Stimmt: das Board holt beim Start und dann alle fetch-every; dazu holen viele Befehle selbst (pull, msg, handover, reject, people, worker --on). Der Abstand allein erklaert der Person also nicht, wann etwas passiert.
+- **2026-12-30 11:03 · Berk** — Decisions (worker 2026-12-30), from the code:
+1. One list in core/settings/recurring.go is the page, the floors and the names in settings.json. fetch-every and snapshot-every keep their keys, everything new stands under "every".
+2. The floor counts for a value written by hand too: a page that says 'at least 1m' while 3s runs would lie. fetch-every below 1m and snapshot-every below 1h therefore change; the release note says so with '!'.
+3. Completed from the code beside the first list: refs in the clone 30 s, journal of merges (goes with the fetch), sending what waits, watching new folders, 'jaira web' fetch 1 min and page reload, workers on other computers, telling the overview, 'jaira pr --watch', the cockpit's minute, the look for a new pull request, the Workers tab.
+4. The board looks every 10 s whether a fetch is due instead of sleeping the whole interval, so a shorter one counts at once. 'jaira web' takes a new interval at its next start.
+5. Last run: what keeps a stamp is read there; board, commands and cockpit note theirs. What nobody notes says 'last run not noted'.
