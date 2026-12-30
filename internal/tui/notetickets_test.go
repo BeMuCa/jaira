@@ -188,6 +188,25 @@ func TestMDoesNotOpenAFileLeftBehind(t *testing.T) {
 	}
 }
 
+// The footer says where the ticket is now, not where the last reload saw it.
+func TestMSaysWhereATicketIsNow(t *testing.T) {
+	for _, key := range []string{"m", "enter"} {
+		m := newInboxModel(t, 150, 35)
+		tk := m.allTickets[0]
+		recordInbox(t, m, inbox.Entry{Key: "a", Kind: inbox.PRComment, ID: tk.ID, Title: "t", At: time.Now()})
+		press(m, "i")
+		m.commsIdx = m.noteIndex("a")
+		m.linkIndex()
+		if _, err := m.store.Archive(tk.ID); err != nil {
+			t.Fatal(err)
+		}
+		press(m, key)
+		if m.mode != modeComms || !strings.Contains(m.answerStatus, "is in the archive") {
+			t.Errorf("%s: mode %v, %q", key, m.mode, m.answerStatus)
+		}
+	}
+}
+
 // A ticket nobody pulled here has no file, only its ref: it opens all the same.
 func TestMOpensATicketThatIsOnlyOnItsRef(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {

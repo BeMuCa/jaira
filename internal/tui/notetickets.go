@@ -73,13 +73,19 @@ func (m *Model) openTicketFromComms(id string) {
 	// Not Load: beside a filed ticket an old file may still lie on the board, and Load
 	// takes that one.
 	t, path, err := m.store.LoadAnywhere(id)
-	switch {
-	case err == nil && t.Rejected.Kind == "" && (t.RefOnly || link.PlaceOf(path) == link.PlaceBoard):
-		m.showDetailWithoutAck(t)
-		return
-	case err != nil && !errors.Is(err, ticket.ErrNotFound):
+	if err != nil && !errors.Is(err, ticket.ErrNotFound) {
 		m.notify(err.Error(), true)
 		return
+	}
+	var place link.Place
+	if err == nil {
+		place = link.PlaceOf(path)
+		if t.Rejected.Kind != "" && place != link.PlaceArchive {
+			place = link.PlaceRejected
+		} else if t.RefOnly || place == link.PlaceBoard {
+			m.showDetailWithoutAck(t)
+			return
+		}
 	}
 	for _, l := range m.logged {
 		if l.Ticket.ID == id {
@@ -89,9 +95,8 @@ func (m *Model) openTicketFromComms(id string) {
 	}
 	h := ticket.Handle(id)
 	said := h + " is not on this board, nor filed away here"
-	ref, _ := m.linkIndex().Lookup(id)
-	where := map[link.Place]string{link.PlaceLogbook: "in the logbook", link.PlaceArchive: "in the archive", link.PlaceRejected: "rejected and off every board"}[ref.Place]
-	if where != "" {
+	if place != "" {
+		where := map[link.Place]string{link.PlaceLogbook: "in the logbook", link.PlaceArchive: "in the archive", link.PlaceRejected: "rejected and off every board"}[place]
 		said = fmt.Sprintf("%s is %s: 'jaira show %s' reads it", h, where, h)
 	}
 	if m.commsTab == commsChat {
