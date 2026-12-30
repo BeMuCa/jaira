@@ -69,8 +69,14 @@ brought up to date after a jaira upgrade changed it.`,
 				return fail(ExitUsage, "no_such_lane", "no lane %q is in the catalogue; available: %s",
 					args[0], strings.Join(lanes.IDs(), ", "))
 			}
-			dst, err := lane.Export(l, lane.ProjectLanesDir(s.Root), force)
+			dst, err := lane.Use(s.Root, l, force)
 			if err != nil {
+				if errors.Is(err, lane.ErrManyLaneFiles) {
+					return fail(ExitValidation, "lane_ambiguous", "%v", err)
+				}
+				if errors.Is(err, lane.ErrLaneFileTaken) {
+					return fail(ExitValidation, "lane_file_taken", "%v", err)
+				}
 				return writeConflictError(err)
 			}
 			// A lane new to the board takes the last column. Not what 'lanes add'
