@@ -30,12 +30,13 @@ commits:
   - 163183e3b2baaf7620bfc3981ecd81199141de5e
   - f363d4b7e8787526e8339054a2b8b68d74c0490f
   - 9e66033a34b115d9fb40f23db3724624d8f87647
+  - f59585f2d6ff57595f1fde3a14329a093a3c9049
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T08:56:23Z
+updated-at: 2026-12-30T08:56:27Z
 updated-by: Berk
 claimed-by: 2E5HTK-review
 claimed-at: 2026-12-30T08:52:52Z
-executed-by: opus-5-6 medium
+executed-by: opus-5-6 low
 outcome-what: "A computer moves or removes only its own message key on the people list: whoami --join/--set/--here take only that key along and name the others, people alias takes no line of keys, people distrust and trust --own ask on the newest list whether this computer stands on the line."
 outcome-why: "Keys of two people can stand on one line since 0.8; join, alias and distrust went by the name alone, so one could take or remove the other's key."
 outcome-resolves: "One rule in core/people (Person.Has, List.leave) and Box.holds; tests per item. Checked: a lost race runs the change again on the newer list, offline changes nothing, a computer without a key, damaged key words, two lines of one name."
