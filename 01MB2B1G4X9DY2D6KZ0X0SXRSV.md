@@ -16,7 +16,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:07Z
-updated-at: 2026-12-30T07:02:46Z
+updated-at: 2026-12-30T07:02:48Z
 updated-by: Berk
 claimed-by: 0SXRSV-worker
 claimed-at: 2026-12-30T06:57:10Z
@@ -118,3 +118,4 @@ review-check: "1. cd ~/code/X_General/jaira-GZ9QM1 && PATH=$HOME/.local/go/bin:$
 - **2026-12-30 06:59 · Berk** — hunt report: 2 findings, both change, no blocker, as notes on 0SXRSV | read whole: core/inbox/look.go; read as a diff with the functions around it, their callers and the other writers of the drafts: internal/tui/inbox.go, internal/tui/inbox_test.go, parts of internal/tui/chatmention.go and model.go | not checked: a paste with escape sequences from a real terminal (the drafts were set directly); the full suite was not run, only the draft tests, which pass
 - **2026-12-30 06:59 · Berk** — bughunt: done at 61b8aa116 - fix check, 2 findings (2 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/inbox/look.go core/release/notes/0SXRSV.md internal/tui/inbox.go internal/tui/inbox_test.go internal/tui/model.go internal/tui/view.go
 - **2026-12-30 06:59 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-30 07:02 · Berk** — review: done at 61b8aa116
