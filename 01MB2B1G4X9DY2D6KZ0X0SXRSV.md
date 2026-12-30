@@ -16,7 +16,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:07Z
-updated-at: 2026-12-30T06:33:16Z
+updated-at: 2026-12-30T06:33:19Z
 updated-by: Berk
 claimed-by: 0SXRSV-worker
 claimed-at: 2026-12-30T06:18:41Z
@@ -80,3 +80,4 @@ back-count: 1
 - **2026-12-30 06:27 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-30 06:33 · Berk** — bughunt: change: blocker: internal/tui/inbox.go:903 - class: the order of the people list depends on where the cursor is, so moving the cursor reorders the rows it moves through. Whoever is listed only for a draft is appended at the end, but while the cursor is on them CircleOf (core/inbox/look.go:200-212) sorts them in by name. Example 1, one draft: amy, bob, xen, zoe have a mailbox, dan has none and has a draft: down goes xen, zoe, dan, xen, zoe, dan ... and never reaches amy or bob again; up goes bob, amy, dan, bob ... and never reaches xen or zoe. Example 2, three such drafts (dan, eve, fay): eve stands in the list with her draft but no arrow key ever selects her (0 of 4000 random up/down presses), so that draft can be neither continued nor cleared. ran: scratch test in internal/tui with pressKey up/down over loadChatPeople
 - **2026-12-30 06:33 · Berk** — bughunt: change: internal/tui/inbox.go:474 - class: the guard against a second enter sending the draft is decided once, when the draft is opened, from chatSending, which can end before the next key. Example: a message to amy is on its way, a new half line to her is a draft, enter on amy opens it with chatResumed=false; the send comes back (chatSent), and the second enter sends the half line without 'press enter again to send this'. Not marked a blocker because the first send must end between the two enters. ran: scratch test (enter, chatSent, enter: chatSending true, a send command returned), same with a send that failed
+- **2026-12-30 06:33 · Berk** — bughunt: change: internal/tui/inbox.go:1226 - class: work on the whole draft repeated per person and per screen row: chatBesideLine calls chatPeopleWidth for each row, that calls chatLabel for each partner, and that runs inbox.Clean over the whole draft; the truncate fix does not cover this. Example, 4 people, 120x35, focus on the people list: a draft of 1 KB draws in 37 ms, 64 KB in 129 ms, 500 KB in 1.1 s per frame (while typing the same 500 KB: 136 ms). ran: scratch test timing renderComms
