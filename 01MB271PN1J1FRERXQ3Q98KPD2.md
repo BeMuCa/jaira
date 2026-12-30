@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:20Z
-updated-at: 2026-12-30T10:23:37Z
+updated-at: 2026-12-30T13:50:17Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -108,3 +108,4 @@ given-back: 0 before round 4
 - **2026-12-30 10:17 · Berk** — set stop-after-fix: the correction is about 20 lines, no lock, no parser. An answer now names the question it is for, and the move refuses inside its write when the ticket asks something else (move.ErrAsksElse).
 - **2026-12-30 10:23 · Berk** — review: done at afc421f05
 - **2026-12-30 10:23 · Berk** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-30 13:50 · Berk** — whole suite: green at 3db9530e0, the last commit of the branch with both tickets, in eleven parts
