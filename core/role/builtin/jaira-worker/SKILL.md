@@ -707,6 +707,10 @@ try something in the app, hand it on before you stop:
 already waiting in a human lane, and the language the person was spoken to in.
 Its link goes into your `needs you:` line.
 
+No page while the person is away and lets the teamlead accept: `jaira mandate
+--json` says `"acts": true`. Then nobody opens it; make one only when the person
+asked for it.
+
 ## Report
 
 The report has two parts, and only the short one leaves your tab.

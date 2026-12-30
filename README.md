@@ -10,7 +10,7 @@ is fine. Across sessions it is not: what each sub-task was *for* and where it go
 to both evaporate, and there is no artifact left to reconstruct them from.
 
 jaira makes that state durable and visible. Tickets travel with the code: a
-teammate clones, runs `jaira fetch`, and sees the same board. No server, no
+teammate clones, runs `jaira`, and sees the same board. No server, no
 accounts, no setup.
 
 ```
@@ -306,9 +306,12 @@ A teammate then joins with nothing but the README:
 ```bash
 git clone <the repository> && cd <it>
 # install jaira as above, then:
-jaira fetch     # brings in the tickets that travel on their own refs
 jaira           # opens the board
 ```
+
+The tickets travel on refs of their own, which a clone does not bring. The first
+command fetches them, once; when the remote cannot be reached, every command
+says that tickets may be missing until a `jaira fetch` has worked.
 
 There is nothing to set up: jaira recognises the clone as a shared board, also
 when no ticket came with it, and binds the field-aware merge driver on the first
@@ -1166,9 +1169,18 @@ changes for anybody.
   answer given there goes the same way.
 - Away or on the phone: switch it in the Overview or with `/cockpit
   away|phone|back [all]`, as `jaira away` does. Every session hears it with each
-  message until you write in the project again, and then gets a short summary of
-  what happened to tell you. After 45 minutes without a word from you the frame
+  message until you are back, and then gets a short summary of what happened to
+  tell you. While you are away the frame asks whether you are back, and so does a
+  dialog when you write: Yes ends it in every project you are away in, No leaves
+  the teamlead in charge though you go on writing. Unanswered, your message ends it
+  in that project. The question comes in English, German or Russian, by
+  `"language"` in `~/.jaira/settings.json`. After 45 minutes without a word from you the frame
   offers it; it never sets it by itself.
+- `Away: accept for me` in the Overview, or `jaira mandate on`, lets the teamlead
+  accept, open and merge your own tickets while you are away. Only you can turn it
+  on, and it counts only when you said yourself that you are away: with the
+  button, `/cockpit away`, at a terminal, or as a message that says only "I'm off".
+  Each such ticket says so, and your return names them all.
 - `/cockpit ticket <id>` opens the same tab on a ticket: its reports and what its
   agents used (`~/.jaira/metrics.csv`, one row per session, in the columns of
   `scripts/lane-eval/metrics.sh`).
@@ -1189,8 +1201,8 @@ Claude Code prompt:
 Answer `y` to add the marketplace, then pick a scope.
 
 Installed this way the mod runs beside whatever `jaira` is on `PATH`, and it
-needs jaira 0.3.7 or later: Give back moves a ticket out of a person's lane
-without `--force`, which older builds refuse. With an older jaira the cockpit
+needs jaira 0.8.11 or later: it answers "Are you back?" with `jaira back
+--answer`, which older builds do not know. With an older jaira the cockpit
 says so once, with both versions, when it finds the board.
 
 ## Working with an agent
@@ -1284,6 +1296,7 @@ jaira move <id> --to ...   move lanes, applying the gates
 jaira next                 the next actionable ticket
 jaira resume               work left in progress, with everything recorded about it
 jaira away [phone]         say you are not at the computer, so nobody writes you reports
+jaira mandate [on|off]     let the teamlead accept and merge for you while you are away
 jaira back                 you are again: what happened meanwhile, once
 jaira journal              what happened in this project, and a summary of where it stands
 jaira fetch                fetch the tickets travelling on their own git refs

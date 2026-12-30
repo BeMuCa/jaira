@@ -80,8 +80,9 @@ tests_rule and tests_source.`,
 // branch can neither turn the mode off nor take the workflows away to get past
 // it. The board at root counts as well: its lanes left the suite to the CI by
 // it, also on the branch that brings the mode in.
-func ciHoldsMerge(root string, repo *gitrepo.Repo, base string) error {
-	if here, _, _ := settings.TestsFor(root); here != settings.TestsCI && !baseLeavesTestsToCI(repo, base) {
+// Under the mandate (isDue) it does so on every board.
+func ciHoldsMerge(root string, repo *gitrepo.Repo, base string, isDue bool) error {
+	if here, _, _ := settings.TestsFor(root); !isDue && here != settings.TestsCI && !baseLeavesTestsToCI(repo, base) {
 		return nil
 	}
 	branch, err := currentBranch(repo.Dir)
@@ -97,7 +98,10 @@ func ciHoldsMerge(root string, repo *gitrepo.Repo, base string) error {
 	if err != nil {
 		return prFailure(err)
 	}
-	const rule = "pr-gate --merge: .jaira/tests says ci, so the CI of the pull request is the one run of the whole suite — "
+	rule := "pr-gate --merge: .jaira/tests says ci, so the CI of the pull request is the one run of the whole suite — "
+	if isDue {
+		rule = "pr-gate --merge: the person is away, and the teamlead merges for them only on a green CI — "
+	}
 	if len(st.PRs) == 0 {
 		return fail(ExitValidation, "ci_no_pull_request", rule+"%s has no open pull request in %s", branch, st.Repo)
 	}

@@ -179,7 +179,7 @@ func (s *Server) handleChange(w http.ResponseWriter, r *http.Request) {
 			if err := strictly(c.Body, &in); err != nil {
 				return nil, err
 			}
-			return func() (any, error) { return s.assign(in) }, in.check()
+			return func() (any, error) { return s.assign(in, true) }, in.check()
 		case "message":
 			return carried(c.Body, s.sendMessage)
 		case "read":
@@ -189,7 +189,7 @@ func (s *Server) handleChange(w http.ResponseWriter, r *http.Request) {
 		case "close":
 			return carried(c.Body, s.closeQuestions)
 		case "away":
-			return carried(c.Body, s.setAway)
+			return carried(c.Body, s.setAwaySigned)
 		}
 		return nil, errBody
 	})

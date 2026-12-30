@@ -897,6 +897,9 @@ func (m *Model) renderCard(t *ticket.Ticket, w int, selected bool) string {
 	if t.Bugfix() {
 		flags = append(flags, styWarn.Render("» "+t.ShortPath))
 	}
+	if !t.AcceptedAway.IsZero() {
+		flags = append(flags, styAsks.Render("⚑ teamlead"))
+	}
 	if !gate.Ready(t) {
 		flags = append(flags, styWarn.Render("○ spec"))
 	}
@@ -1247,9 +1250,11 @@ func (m *Model) statusBar() string {
 			lines[i] = styMeta.Render(l)
 		}
 	}
-	if m.refused != "" {
+	for _, warn := range []string{m.refused, m.notFetchedLine()} {
 		// A line of its own: it stays until it is dealt with.
-		lines = append([]string{truncate(styWarn.Render("⚠ "+m.refused), m.width)}, lines...)
+		if warn != "" {
+			lines = append([]string{truncate(styWarn.Render("⚠ "+warn), m.width)}, lines...)
+		}
 	}
 	return strings.Join(append(news, lines...), "\n")
 }
@@ -1520,6 +1525,9 @@ func (m *Model) detailBody(t *ticket.Ticket, width int) string {
 	// ticket is worked rather than what it says. Without it the mode is
 	// writable from this pane's editor and readable only in --json.
 	row("mode", t.Mode)
+	if !t.AcceptedAway.IsZero() {
+		row("accepted", ticket.AcceptedAwayText+", "+t.AcceptedAway.Local().Format("2006-01-02 15:04"))
+	}
 	if t.Bugfix() {
 		row("short path", t.ShortPath+": "+t.ShortPathWhy)
 		row("unchecked", strings.Join(lanes.NotChecked(t), ", "))
@@ -1996,6 +2004,7 @@ func (m *Model) renderHelp() string {
 		{styReview.Render("◆ sign off"), "finished work waiting for a person to accept it"},
 		{styAgentic.Render("◇ unworked"), "its lane has not produced what it declares yet"},
 		{styWarn.Render("» bugfix"), "on the short path: fewer checks, the details name them"},
+		{styAsks.Render("⚑ teamlead"), ticket.AcceptedAwayText},
 		{styAsks.Render("✎ name"), "somebody else wrote this ticket last"},
 		{styMeta.Render("Plan 2/5"), "checklist progress: settled steps of the plan"},
 		{styMeta.Render("DoD 2/5"), "the same for the definition of done; [-] counts as settled"},

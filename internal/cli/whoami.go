@@ -72,13 +72,14 @@ before a ticket is written rather than after.`,
 			if names.given(cmd) {
 				return names.run(cmd)
 			}
+			// A store is a bonus, never a requirement: whoami has always
+			// answered outside a board and must keep doing so. Opened before
+			// the names are read: in a fresh clone that brings the people list.
+			st := boardState(cmd.ErrOrStderr())
+
 			me := identity()
 			aliases := coreidentity.Aliases(g.dir)
 			path := coreidentity.AliasesPath()
-
-			// A store is a bonus, never a requirement: whoami has always
-			// answered outside a board and must keep doing so.
-			st := boardState(cmd.ErrOrStderr())
 
 			if g.jsonOut {
 				payload := map[string]any{

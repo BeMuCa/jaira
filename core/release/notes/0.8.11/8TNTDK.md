@@ -1,0 +1,1 @@
+- Run `jaira people alias` on a list with two lines of one name without fear: only a line that is joined goes away, and where another person goes by the name the command is refused; until now both lines went, with their aliases, computer ids and keys.

@@ -30,6 +30,10 @@ type HomeEntry struct {
 	// are counted off the first frame, because counting reads the board's refs.
 	Counted bool
 
+	// NotFetched is whether this clone has never fetched the board's refs, so
+	// that the counts may be too low. Opening the board fetches them.
+	NotFetched bool
+
 	// Agents is how many sessions are actively working this board, and Waiting
 	// how many tickets sit at a human checkpoint. Those are the two states worth
 	// colouring: one means work is happening without you, the other means it has
@@ -228,7 +232,7 @@ func describe(root string, lanes *lane.Set, counted bool) HomeEntry {
 	if counted {
 		// Read through the same syncer the board attaches, which hands List
 		// the tickets with no file here. Nothing is written through it.
-		newSyncer(s, "")
+		e.NotFetched = newSyncer(s, "").NeverFetched()
 	}
 	tickets, err := s.List()
 	if err != nil {
@@ -501,6 +505,9 @@ func (h *Home) list() string {
 			bits = append(bits, styMeta.Render("… open"))
 		default:
 			bits = append(bits, styMeta.Render(fmt.Sprintf("%d open / %d", e.Open, e.Total)))
+		}
+		if e.NotFetched {
+			bits = append(bits, styWarn.Render("⚠ not fetched yet"))
 		}
 		// Two colours because they ask for two different things: work happening
 		// without you, versus work stopped and waiting on you.

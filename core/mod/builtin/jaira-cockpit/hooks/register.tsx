@@ -14,7 +14,8 @@ import {
   agentName, AGENT_ORIGINS, asideOf, capped, clipReport, fitTranslations, heldLabel, heldOf, DIGESTED, isAgentReport, isAside, isUnread, isUnscoped, keyOf, listReports, NOTIFICATION,
   ALL_REPORTS, projectKeys, reportArgs, reportId, REPORTS_SHOWN, reportsIn, reportTickets, reportTranslatePrompt, rewriteRow, showReport, stamp, ticketOfKey, TICKETS, VIEW_START, type Report, type Reports, type ViewAt,
 } from './filter.ts'
-import { AT_COMPUTER, isWriting, presenceOf, returnOf, SILENT_MS } from './presence.ts'
+import { awayWhere, returnWords } from './return-words.ts'
+import { AT_COMPUTER, BY_PERSON, isWriting, leaveOf, presenceOf, returnOf, SILENT_MS } from './presence.ts'
 import { handedOf, isTeamleadStart, MAIL_EVERY_MS, mailLine, TEAMLEAD_SKILL } from './mail.ts'
 import { body, peerAddress, peerName, peerText, source } from './frame.ts'
 import { add, appended, emptyTotals, row, rowsOf, type Totals } from './metrics.ts'
@@ -302,9 +303,9 @@ async function isTakenUp($: EngineInterface, start: NonNullable<typeof carrying>
   return carrying === undefined || await isTicket($, await $.session.cwd(), ticket)
 }
 
-async function run($: EngineInterface, argv: string[], cwd: string, timeoutMs = 15_000) {
+async function run($: EngineInterface, argv: string[], cwd: string, timeoutMs = 15_000, env?: Record<string, string>) {
   try {
-    return await $.process.run(argv, { cwd, timeoutMs })
+    return await $.process.run(argv, { cwd, timeoutMs, ...(env === undefined ? {} : { env }) })
   } catch {
     return undefined
   }
@@ -1195,7 +1196,11 @@ async function eachMinute($: EngineInterface, threshold: number, nudgeLimit: num
 
 // The address of the session a ticket reports to; '' for none.
 async function parentOf($: EngineInterface, dir: string, id: string): Promise<string> {
-  return (await noteOn($, dir, id, 'parent session'))?.text.split(/\s/)[0]?.replace(/`/g, '') ?? ''
+  // Only a note written under the person's own name: anybody on the board writes
+  // notes, and the address is where a worker's questions go.
+  // Where jaira does not say who that is, no note counts.
+  const names = await askMe($, dir) ?? []
+  return (await noteOn($, dir, id, 'parent session', names))?.text.split(/\s/)[0]?.replace(/`/g, '') ?? ''
 }
 
 // Whether the ticket's parent session is another one and still listens: what
@@ -1278,9 +1283,9 @@ async function upgradeJaira($: EngineInterface, dir: string, to: string): Promis
   await show($, t.upgraded(to), withoutWarnings(`${up.stdout}\n${up.stderr}\n${setup === undefined ? 'jaira update did not run' : `${setup.stdout}\n${setup.stderr}`}`))
 }
 
-async function noteOn($: EngineInterface, dir: string, id: string, kind: 'explain' | 'decision' | 'parent session') {
+async function noteOn($: EngineInterface, dir: string, id: string, kind: 'explain' | 'decision' | 'parent session', by?: string[]) {
   const shown = await run($, ['jaira', 'show', id, '--json'], dir)
-  return shown?.exitCode === 0 ? noteOf(shown.stdout, kind) : undefined
+  return shown?.exitCode === 0 ? noteOf(shown.stdout, kind, by) : undefined
 }
 
 // Where a ticket's work lives: running jaira anywhere else answers "on its
@@ -1361,8 +1366,8 @@ async function ticketHere($: EngineInterface, b: { dir: string; repo: string }, 
 // host does not say which - so it may have done its work.
 type Done = { ok: true; out: string } | { ok: false; why: string; isUnknown?: true }
 
-async function jaira($: EngineInterface, cwd: string, args: string[]): Promise<Done> {
-  const r = await run($, ['jaira', ...args], cwd, 30_000)
+async function jaira($: EngineInterface, cwd: string, args: string[], env?: Record<string, string>): Promise<Done> {
+  const r = await run($, ['jaira', ...args], cwd, 30_000, env)
   if (r === undefined) return { ok: false, why: t.noAnswer, isUnknown: true }
   if (r.exitCode !== 0) return { ok: false, why: withoutWarnings(r.stderr || r.stdout) || `jaira exited ${r.exitCode}` }
   return { ok: true, out: withoutWarnings(r.stdout) }
@@ -1371,7 +1376,7 @@ async function jaira($: EngineInterface, cwd: string, args: string[]): Promise<D
 // A press's move. Where jaira gave no answer the ticket says whether it went
 // through: in `to` it did, and the press goes on from there (J5PZMF).
 async function moveTo($: EngineInterface, dir: string, id: string, to: string, ...flags: string[]): Promise<Done> {
-  const done = await jaira($, dir, ['move', id, '--to', to, ...flags])
+  const done = await jaira($, dir, ['move', id, '--to', to, ...flags], BY_PERSON)
   if (done.ok || done.isUnknown !== true) return done
   await say($, t.moveUnknown(id, to))
   const shown = await run($, ['jaira', 'show', id, '--json'], dir)
@@ -1539,8 +1544,9 @@ async function accepting($: EngineInterface, w: Waiting, to: string, share: numb
   // are tried from where the ticket is first, so an open definition-of-done
   // item opens no pull request either. The approvals the chain itself writes
   // are not there yet, so that refusal is left to the step that writes them.
+  // Asked as the person's: under the mandate it would be judged as the teamlead's.
   const refusalTo = async (lane: string, also: readonly string[] = []) => {
-    const dry = await run($, ['jaira', 'move', w.id, '--to', lane, '--dry-run', '--json'], dir, 30_000)
+    const dry = await run($, ['jaira', 'move', w.id, '--to', lane, '--dry-run', '--json'], dir, 30_000, BY_PERSON)
     return dry === undefined ? t.gatesUnread : dry.exitCode === 0 ? undefined : otherRefusal(dry.stderr || dry.stdout, also)
   }
   const chained = (w.acceptVia ?? []).length > 0
@@ -3118,8 +3124,11 @@ async function goOnFromPhone($: EngineInterface, { ticket: id }: PhoneAsk): Prom
   await once($, id, async () => {
     const h = await goOnHere($, id, dir)
     const isOn = h.who === 'old' || h.who === 'new'
-    said = isOn ? { ok: true, answer: t.phoneGoesOn(id, h.who), outcome: { kind: 'goesOnHere' } } : no('unclear', h.text)
-    await jaira($, dir, ['note', id, `cockpit: ${isOn ? `goes on on this computer with ${t.whom(h.who)}` : 'going on on this computer failed'} - ${h.why}`])
+    const isThere = h.who === 'there'
+    said = isOn ? { ok: true, answer: t.phoneGoesOn(id, h.who), outcome: { kind: 'goesOnHere' } }
+      : isThere ? { ok: true, answer: t.phoneGoesOnThere(id), outcome: { kind: 'goesOnThere' } }
+      : no('unclear', h.text)
+    await jaira($, dir, ['note', id, `cockpit: ${isOn ? `goes on on this computer with ${t.whom(h.who)}` : isThere ? 'goes on on its own computer, which answers again' : 'going on on this computer failed'} - ${h.why}`])
     await refreshBoard($)
   })
   return said
@@ -3449,7 +3458,7 @@ async function givingBack($: EngineInterface, id: string, lane: string, to: stri
     await fail($, `${t.giveBack} ${id}`, away.text, away.reason)
     return refreshBoard($)
   }
-  // Back to an earlier lane needs no --force since jaira 0.3.7 (MIN_JAIRA),
+  // Back to an earlier lane needs no --force since jaira 0.3.7,
   // so any other refusal of the move still stops it. The move goes first: a
   // note written before a refused move would say the ticket went back.
   // The worker is handed the ticket below, once the reason is on it. A jaira
@@ -3644,14 +3653,21 @@ async function goOnHere($: EngineInterface, id: string, dir: string): Promise<Ha
   const listens = async (parent: string) => parent.startsWith('uds:') && await $.fs.exists(parent.slice(4)).catch(() => false)
   let parent: string | undefined
   for (const p of [await parentOf($, dir, id), `uds:${own ?? ''}`]) if (parent === undefined && await listens(p)) parent = p
-  const r = await run($, ['jaira', 'worker', 'continue', id, '--here', ...(parent === undefined ? [] : ['--parent', parent]), '--json'], dir, 300_000)
-  const said = r?.exitCode === 0 ? parse<{ went?: string; text?: string }>(withoutWarnings(r.stdout)) : undefined
+  const to = parent === undefined ? [] : ['--parent', parent]
+  // Asked again first: the press may come long after that computer was silent,
+  // and a take-over loses what it has not pushed since it is back.
+  const asked = await run($, ['jaira', 'worker', 'continue', id, ...to, '--json'], dir, 180_000)
+  const first = asked === undefined ? undefined : parse<{ went?: string }>(withoutWarnings(asked.stdout))
+  const isSilent = first?.went === 'silent'
+  const r = isSilent ? await run($, ['jaira', 'worker', 'continue', id, '--here', ...to, '--json'], dir, 300_000) : asked
+  const said = r?.exitCode === 0 ? parse<{ went?: string; text?: string; on?: string }>(withoutWarnings(r.stdout)) : undefined
+  if (said?.went === 'there') return { who: 'there', note: { kind: 'onItsComputer' }, why: 'that one took it', worker: `on ${said.on} (another computer: it reports by 'jaira inbox')`, text: '' }
   if (said?.went === 'same' || said?.went === 'new') {
     const who = said.went === 'same' ? 'old' : 'new'
-    return { who, note: { kind: who === 'old' ? 'sameWorker' : 'newWorker' }, why: `the other computer did not answer; ${said.text ?? ''}`, worker: said.text ?? '', text: '' }
+    return { who, note: { kind: who === 'old' ? 'sameWorker' : 'newWorker' }, why: `${isSilent ? 'the other computer did not answer; ' : ''}${said.text ?? ''}`, worker: said.text ?? '', text: '' }
   }
   const refusal = r === undefined ? {} : refusalOf(r.stderr)
-  const text = r === undefined ? 'jaira worker continue --here gave no answer in time' : refusal.message || `jaira exited ${r.exitCode}`
+  const text = r === undefined ? `jaira worker continue${isSilent ? ' --here' : ''} gave no answer in time` : refusal.message || `jaira exited ${r.exitCode}`
   const why = r === undefined ? text : forNote(refusal.reason)
   return { who: 'unsure', why, text, worker: `none for sure: ${text} - look with 'jaira worker ls' before you start one`, note: { kind: 'noWorker' }, said: t.lookFirst(id, text) }
 }
@@ -4344,6 +4360,7 @@ async function enter($: EngineInterface, e: PromptSubmitInput, next: (e: PromptS
   const back = returning
   if (back !== '') news.push(t.isBack(back))
   if (where !== undefined && (back === '' || told !== '')) news.push(where)
+  if (where !== undefined && isWriting(e.origin.kind, e.text) && (await read($, presenceAtom)).isKept) news.push(t.writesAway)
   const aside = await takeAside($)
   if (aside === undefined && news.length === 0) return next(e)
   let entered = false
@@ -4365,11 +4382,12 @@ async function enter($: EngineInterface, e: PromptSubmitInput, next: (e: PromptS
 
 // Read again for every message and every minute: the web, another session or a
 // terminal may have set it. jaira is asked only where its file is there. What
-// cannot be read, an older jaira included, counts as at the computer.
+// cannot be read, an older jaira included, counts as at the computer, and unread.
 async function readPresence($: EngineInterface): Promise<Presence> {
   let now = AT_COMPUTER
   try {
     await $.fs.read(`${await jairaHome($)}/away.json`)
+    now = { ...AT_COMPUTER, isUnread: true }
     const said = await run($, ['jaira', 'away', '--json'], await $.session.cwd(), 5_000)
     if (said?.exitCode === 0) now = presenceOf(withoutWarnings(said.stdout))
   } catch {}
@@ -4390,28 +4408,78 @@ async function presenceLine($: EngineInterface, isWorker = false): Promise<{ lin
     const until = untilOf(now, await $.clock.now())
     // The report of one that carries a ticket is the teamlead's to read.
     if (isWorker) return { line: t.isNotHere(until), told: session }
-    return { line: now.state === 'away' ? t.isAway(until) : t.isOnPhone(until), told: session }
+    return { line: now.state === 'away' ? (now.isActing ? t.isAwayWithMandate(until) : t.isAway(until)) : t.isOnPhone(until), told: session }
   } catch {
     return { told: toldAway }
   }
 }
 
-// The person wrote here: 'away' is over in this project, and only here. What
-// happened meanwhile goes to the model with their words.
-async function personWrote($: EngineInterface): Promise<void> {
+const askWords = async ($: EngineInterface) => returnWords(languageOf(await settingsJson($)))
+const askedOf = (w: ReturnType<typeof returnWords>, p: Presence) => `${p.isKept ? w.askAgain : w.ask} ${awayWhere(w, p.awayIn ?? [], p.isEverywhere === true)}`
+
+// The person's answer to whether they are back, for every project they are away in.
+// Yes hands back what happened in this one.
+async function answerBack($: EngineInterface, isBack: boolean): Promise<string | undefined> {
+  const done = await jaira($, await $.session.cwd(), ['back', '--answer', isBack ? 'yes' : 'no', '--json'], BY_PERSON)
+  if (!done.ok) await fail($, t.awaySwitch, done.why)
+  wroteAt = await $.clock.now()
+  await readPresence($)
+  return done.ok ? returnOf(done.out) : undefined
+}
+
+// Asked before their message goes on. undefined where nobody answered: a -p run, or
+// the question dismissed.
+let askingBack = ''
+async function askBack($: EngineInterface, now: Presence): Promise<boolean | undefined> {
+  const w = await askWords($)
+  try {
+    askingBack = askedOf(w, now)
+    const said = await $.ui.ask(askingBack, { options: [w.yes, w.no], header: t.backHeader })
+    return said === w.yes ? true : said === w.no ? false : undefined
+  } catch {
+    return undefined
+  }
+}
+
+// The person wrote here: they are asked whether they are back, unless their message
+// says that they leave or they said No before. Without an answer 'away' is over in this
+// project, and only here. What
+// happened meanwhile goes to the model with their words. Where that cannot be written
+// the mandate goes off, for it would act beside them; and they are told.
+async function personWrote($: EngineInterface, isLeaving: boolean): Promise<void> {
   wroteAt = await $.clock.now()
   const now = await readPresence($)
-  if (now.state !== 'away' && now.isUntold !== true) return
-  const said = await run($, ['jaira', 'back', '--if-away', '--json'], await $.session.cwd(), 15_000)
-  if (said?.exitCode === 0) returning = returnOf(withoutWarnings(said.stdout)) || returning
+  if (now.state !== 'away' && now.isUntold !== true && now.isUnread !== true) return
+  if (now.state === 'away' && now.isKept === true) return
+  if (now.state === 'away' && !isLeaving) {
+    const isBack = await askBack($, now)
+    if (isBack === false) {
+      await answerBack($, false)
+      return
+    }
+    const what = isBack === undefined ? undefined : await answerBack($, true)
+    if (what !== undefined) {
+      returning = what || returning
+      return
+    }
+  }
+  const dir = await $.session.cwd()
+  const said = await run($, ['jaira', 'back', '--if-away', '--json'], dir, 15_000)
+  if (said?.exitCode === 0) {
+    returning = returnOf(withoutWarnings(said.stdout)) || returning
+    return
+  }
+  if (now.isUnread !== true && now.isActing !== true) return
+  const off = await run($, ['jaira', 'mandate', 'off'], dir, 15_000)
+  await fail($, t.mandateSwitch, off?.exitCode === 0 ? t.mandateCut : t.mandateStuck)
 }
 
 // A press or /cockpit sets it. Back shows what happened in a pane; the text is
-// handed back for where there is none.
-async function setPresence($: EngineInterface, state: Presence['state'], isAll: boolean): Promise<string> {
+// handed back for where there is none. isPersons: they did it, and no plugin.
+async function setPresence($: EngineInterface, state: Presence['state'], isAll: boolean, isPersons = true): Promise<string> {
   // Bare `jaira away --json` only reads.
   const args = [...(state === 'here' ? ['back', '--json'] : state === 'phone' ? ['away', 'phone'] : ['away']), ...(isAll ? ['--all'] : [])]
-  const done = await jaira($, await $.session.cwd(), args)
+  const done = await jaira($, await $.session.cwd(), args, isPersons ? BY_PERSON : undefined)
   if (!done.ok) {
     await fail($, t.awaySwitch, done.why)
     return done.why
@@ -4425,7 +4493,14 @@ async function setPresence($: EngineInterface, state: Presence['state'], isAll: 
 }
 
 const whereLine = (p: Presence, now: number) =>
-  `${t.whereYouAre} ${p.state === 'away' ? t.away : p.state === 'phone' ? t.onPhone : t.atComputer}${untilOf(p, now)}${p.isAll ? ` (${t.allProjects})` : ''}`
+  `${t.whereYouAre} ${p.state === 'away' ? t.away : p.state === 'phone' ? t.onPhone : t.atComputer}${untilOf(p, now)}${p.isAll ? ` (${t.allProjects})` : ''}${p.isActing ? ` · ${t.acceptsForYou}` : ''}`
+
+// The switch of the mandate, for this project alone.
+async function setMandate($: EngineInterface, isOn: boolean): Promise<void> {
+  const done = await jaira($, await $.session.cwd(), ['mandate', isOn ? 'on' : 'off'], BY_PERSON)
+  if (!done.ok) await fail($, t.mandateSwitch, done.why)
+  await readPresence($)
+}
 
 // The buttons to anywhere the person is not, here and in all projects.
 function presenceButtons($: EngineInterface, { Button }: Pick<ElementTable, 'Button'>, at: string, states: readonly Presence['state'][]) {
@@ -4435,6 +4510,23 @@ function presenceButtons($: EngineInterface, { Button }: Pick<ElementTable, 'But
     <Button key={`${at}-${s}`} label={one[s]} onPress={() => void once($, 'presence', async () => { await setPresence($, s, false) })} />,
     <Button key={`${at}-${s}-all`} label={all[s]} onPress={() => void once($, 'presence', async () => { await setPresence($, s, true) })} />,
   ])
+}
+
+// The question in place of the state while they are away, on the band and in the
+// Overview; after a No only the way back is left of it.
+async function backQuestion($: EngineInterface, { Box, Button, Text }: Pick<ElementTable, 'Box' | 'Button' | 'Text'>, at: string, presence: Presence) {
+  const w = await askWords($)
+  const press = (isBack: boolean) => () => void once($, 'presence', async () => {
+    const what = await answerBack($, isBack)
+    if (what) await show($, t.awayTitle, what)
+  })
+  return (
+    <Box key={`${at}-back`} flexDirection="row" flexWrap="wrap">
+      <Text bold color="warning">{askedOf(w, presence)} </Text>
+      <Button key={`${at}-yes`} label={w.yes} onPress={press(true)} />
+      {presence.isKept ? null : <Button key={`${at}-no`} label={w.no} onPress={press(false)} />}
+    </Box>
+  )
 }
 
 // ── the hooks ────────────────────────────────────────────────────────────
@@ -4646,7 +4738,14 @@ export const register: Register = (on, options) => {
     const held = await guarded($, e.text, e.origin.kind, threshold, usdPerMTok)
     if (held !== undefined) return held
     personSaid = isPersonsPrompt(e.origin.kind, e.text) ? { text: e.text, saw: threads } : undefined
-    if (isWriting(e.origin.kind, e.text)) await personWrote($).catch(() => undefined)
+    if (isWriting(e.origin.kind, e.text)) {
+      const leave = leaveOf(e.text, await $.clock.now())
+      await personWrote($, leave !== undefined).catch(() => undefined)
+      if (leave !== undefined) {
+        const left = await jaira($, await $.session.cwd(), ['away', ...(leave.until === '' ? [] : ['--until', leave.until])], BY_PERSON)
+        if (!left.ok) await fail($, t.awaySwitch, left.why)
+      }
+    }
     return enter($, e, next)
   }).catch(($, e, next) => next(e))
 
@@ -4692,8 +4791,9 @@ export const register: Register = (on, options) => {
     if (e.tool === 'mcp__jaira-cockpit__workers') return { result: await workers($, share) }
     if (e.tool === 'Skill' && e.agentId === undefined && e.skill === TEAMLEAD_SKILL) await isTeamleadNow($).catch(() => undefined)
     totals = { ...totals, tools: totals.tools + 1 }
-    // The cockpit's own cache guard asks through the same tool.
-    if (e.tool === 'AskUserQuestion' && !e.questions.some(q => q.header === t.guardHeader)) {
+    // The cockpit's own cache guard, and its question whether they are back, ask
+    // through the same tool.
+    if (e.tool === 'AskUserQuestion' && !e.questions.some(q => q.header === t.guardHeader || (q.header === t.backHeader && q.question === askingBack))) {
       const settle = await dialog($, e).catch(() => undefined)
       const answered = await next(e)
       await settle?.(answered.result).catch(() => undefined)
@@ -4719,7 +4819,7 @@ export const register: Register = (on, options) => {
     if (sub === 'workers') return { text: await workers($, share) }
     if (sub === 'away' || sub === 'phone' || sub === 'back') {
       if (rest.length > 1 || (rest.length === 1 && rest[0] !== 'all')) return { text: t.usageText }
-      return { text: await setPresence($, sub === 'back' ? 'here' : sub, rest[0] === 'all') }
+      return { text: await setPresence($, sub === 'back' ? 'here' : sub, rest[0] === 'all', e.origin.kind === 'composer' || e.origin.kind === 'bridge') }
     }
     if (sub === 'threads') return { text: listThreads(threads, turn, t.threadsTitle, t.threadsNone) }
     if (sub === 'ticket' && rest[0]) {
@@ -4762,6 +4862,7 @@ export const register: Register = (on, options) => {
     if (head.length === 0 && waiting.length === 0 && decisions.length === 0 && !hasCache && !hasThreads && held.length === 0 && notice === null && release === null && presence.state === 'here' && !isOffered) return next(e)
     const table = $.ui.resolve(e)
     const { Box, Button, Text } = table
+    const question = presence.state === 'away' ? await backQuestion($, table, 'presence', presence) : null
     const plain = e.surface === 'terminal' ? true : undefined
     const bracketed = (label: string) => (plain ? `[ ${label} ]` : label)
     // The session line: context, cache, the advice, threads; what asks for
@@ -4809,7 +4910,7 @@ export const register: Register = (on, options) => {
             the head line says how many wait. The teammates' tickets are in
             the Overview. */}
         {notice !== null ? <Text dimColor wrap="truncate-end">{notice}</Text> : null}
-        {presence.state !== 'here'
+        {presence.state === 'away' ? question : presence.state === 'phone'
           ? <Box key="presence" flexDirection="row" flexWrap="wrap"><Text bold color="warning">{whereLine(presence, now)} </Text>{presenceButtons($, table, 'presence', ['here'])}</Box>
           : isOffered
             ? <Box key="presence-offer" flexDirection="row" flexWrap="wrap"><Text dimColor>{t.silentFor(Math.floor(silent / 60_000))} </Text>{presenceButtons($, table, 'presence', ['away'])}</Box>
@@ -5288,7 +5389,9 @@ export const register: Register = (on, options) => {
     const reports = { unread: await read($, unreadReportsAtom), body: tab === 'reports' ? await reportsTab($, elements) : null }
     const presence = await read($, presenceAtom)
     const { Box, Text } = elements
-    const where = <Box key="overview-where" flexDirection="row" flexWrap="nowrap"><Text wrap="truncate-end">{whereLine(presence, await $.clock.now())} </Text>{presenceButtons($, elements, 'where', (['here', 'phone', 'away'] as const).filter(s => s !== presence.state))}</Box>
+    const isAway = presence.state === 'away'
+    const row = <Box key="overview-where" flexDirection="row" flexWrap="nowrap"><Text wrap="truncate-end">{whereLine(presence, await $.clock.now())} </Text>{presenceButtons($, elements, 'where', (['here', 'phone', 'away'] as const).filter(s => s !== presence.state && !(isAway && s === 'here')))}<elements.Button key="where-mandate" label={presence.hasMandate ? t.mandateOff : t.mandateOn} onPress={() => void once($, 'presence', async () => { await setMandate($, presence.hasMandate !== true) })} /></Box>
+    const where = isAway ? <Box key="overview-away" flexDirection="column">{await backQuestion($, elements, 'where', presence)}{row}</Box> : row
     const unread = await read($, overviewReadingAtom) ? overviewWords.reading : overviewDir === undefined ? t.workersNoBoard : overviewWords.unread
     return drawOverview(elements, where, await read($, overviewAtom) ?? unread, reports, await read($, overviewPrsAtom), { rows: (await read($, overviewAtom))?.theirs ?? [], open: await read($, theirsOpenAtom) }, { tab, folded: await read($, overviewFoldedAtom), people: await read($, overviewPeopleAtom), lanes: await read($, overviewLanesAtom), kinds: await read($, overviewKindsAtom) }, {
       close: () => {

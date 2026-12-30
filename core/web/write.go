@@ -171,8 +171,8 @@ func (a assignment) check() error {
 	return nil
 }
 
-func (s *Server) assign(a assignment) (Sending, error) {
-	out, err := s.Source.SetAssignee(a.Ticket, strings.TrimSpace(*a.Assignee), a.Was)
+func (s *Server) assign(a assignment, isByPerson bool) (Sending, error) {
+	out, err := s.Source.SetAssignee(a.Ticket, strings.TrimSpace(*a.Assignee), a.Was, isByPerson)
 	if err == nil && !out.Local {
 		s.pushed(out.Push)
 	}
@@ -188,7 +188,7 @@ func (s *Server) handleSetAssignee(w http.ResponseWriter, r *http.Request) {
 	err := in.check()
 	var out Sending
 	if err == nil {
-		out, err = s.assign(in)
+		out, err = s.assign(in, false)
 	}
 	if err != nil {
 		writeFailure(w, err)

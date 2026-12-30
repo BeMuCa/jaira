@@ -45,6 +45,7 @@ const (
 	CodeNeedsBughunt    = "needs_bughunt"
 	CodeHuntUncommitted = "hunt_uncommitted"
 	CodeNeedsClosing    = "needs_closing_hunt"
+	CodeOpenBlocker     = "open_blocker"
 	// CodeNeedsApproval: the lane requires-approval of a lane the ticket
 	// was never let out of by a person.
 	CodeNeedsApproval = "needs_approval"
@@ -144,6 +145,16 @@ type Request struct {
 	// move is that person deciding.
 	ByPerson bool
 
+	// ByMandate marks the teamlead's move for a person who is away and let it
+	// accept for them (core/away). It opens the lane the work is accepted in,
+	// into the terminal lane alone, and only for what mandateOwes finds whole.
+	ByMandate bool
+
+	// OwnNames are the names whose tickets the mandate covers: identity.Own, for
+	// Actor and ActorAliases follow the people list, which others write too. None is
+	// empty.
+	OwnNames []string
+
 	// NewAssignee accompanies a move that also hands the ticket to someone
 	// else. A hand-over is always allowed, regardless of who currently owns
 	// the ticket — otherwise an absent owner could freeze it forever.
@@ -239,6 +250,8 @@ type HuntReport struct {
 	Head        string
 	// ClosingDue: a hunt found a blocker and no closing hunt ran since.
 	ClosingDue bool
+	// Open: the newest hunt found a blocker nobody settled.
+	Open bool
 }
 
 // CheckAdvance decides whether t may move to req.To.
@@ -497,12 +510,11 @@ func CheckAdvance(env Env, t *ticket.Ticket, req Request) Violations {
 	// alternative was --force for every send-back, and --force switches off
 	// every other refusal along with this one.
 	if cur, ok := env.Lanes.Get(t.Status); ok && cur.RequiresHumanExit && to > from && !req.Interactive {
-		vs = append(vs, Violation{
-			Code: CodeNeedsHuman,
-			Message: fmt.Sprintf(
-				"lane %q is a human checkpoint: open the board and sign this off, or accept it there. An agent cannot move a ticket on from it, only back to an earlier lane",
-				cur.ID),
-		})
+		if Accepts(env.Lanes, t.Status, target.ID, req.ByMandate) {
+			vs = append(vs, mandateOwes(env, t, cur, target, req)...)
+		} else {
+			vs = append(vs, needsHuman(cur))
+		}
 	}
 
 	// A loop lane that keeps finding more stops after max-rounds send-backs in
@@ -632,6 +644,87 @@ func CheckAdvance(env Env, t *ticket.Ticket, req Request) Violations {
 	return vs
 }
 
+func needsHuman(cur *lane.Lane) Violation {
+	return Violation{
+		Code: CodeNeedsHuman,
+		Message: fmt.Sprintf(
+			"lane %q is a human checkpoint: open the board and sign this off, or accept it there. An agent cannot move a ticket on from it, only back to an earlier lane",
+			cur.ID),
+	}
+}
+
+// Accepts reports whether a move from one lane to another is one the mandate
+// covers: out of the lane a person accepts work in, into the terminal one. A
+// person's checkpoint before the work, or one that asks, is none.
+func Accepts(lanes *lane.Set, from, to string, byMandate bool) bool {
+	target, known := lanes.Get(to)
+	return byMandate && known && target.Terminal && AwaitsAcceptance(lanes, from)
+}
+
+// AwaitsAcceptance reports whether a ticket in the lane id waits for a person to
+// accept its work.
+func AwaitsAcceptance(lanes *lane.Set, id string) bool {
+	l, ok := lanes.Get(id)
+	return ok && acceptsWork(lanes, l)
+}
+
+// mandateOwes is what keeps the teamlead from accepting t for a person who is
+// away. It holds more than a person's own hand has to: nobody looks again. The CI
+// is asked where the work arrives, by 'jaira roles pr-gate --merge'.
+func mandateOwes(env Env, t *ticket.Ticket, cur, target *lane.Lane, req Request) Violations {
+	var vs Violations
+	h := ticket.Handle(t.ID)
+	owes := func(code, field, format string, args ...any) {
+		vs = append(vs, Violation{Code: code, Field: field, Message: fmt.Sprintf(format, args...) + "; it waits for the person"})
+	}
+	if !slices.ContainsFunc(req.OwnNames, func(n string) bool { return strings.EqualFold(strings.TrimSpace(n), strings.TrimSpace(t.Assignee)) }) {
+		owner := env.People.Canonical(t.Assignee)
+		if owner == "" {
+			owner = "nobody"
+		}
+		owes(CodeNotOwner, "", "%s belongs to %s, and the mandate covers only the tickets of the person who gave it (if that is a name of theirs too, they add it as a line to ~/.jaira/identity)", h, owner)
+	}
+	if strings.TrimSpace(t.Question) != "" {
+		owes(CodeNeedsHuman, ticket.FieldQuestion, "%s carries an open question", h)
+	}
+	if complete, _ := t.DoDComplete(); !complete && !target.RequiresNonModelSignal {
+		owes(CodeNeedsSignal, ticket.FieldDoD, "the definition of done of %s is not met", h)
+	}
+	reviewed := false
+	for _, l := range env.Lanes.Lanes[:env.Lanes.Index(cur.ID)] {
+		if l.Context != lane.ContextFresh || !l.OnPath(t) {
+			continue
+		}
+		reviewed = true
+		for _, f := range OutputOwed(l, t) {
+			owes(CodeMissingProduces, f, "lane %q, the review by a fresh agent, still owes %s", l.ID, f)
+		}
+		if slices.Contains(l.OutputProduces, ticket.FieldReviewVerdict) && t.ReviewVerdict != "" && t.ReviewRound != ticket.CurrentRound(t) {
+			owes(CodeMissingProduces, ticket.FieldReviewVerdict, "the verdict of lane %q is not from round %d, the one %s is in", l.ID, ticket.CurrentRound(t), h)
+		}
+	}
+	if !reviewed {
+		owes(CodeNeedsHuman, "", "no fresh agent reviews %s on this board", h)
+	}
+	if NamesBlocker(t) {
+		owes(CodeVerdictSendBack, ticket.FieldReviewGaps, "the review of %s names a blocker", h)
+	}
+	if env.Hunt != nil && env.Lanes.RunsHunts(t) {
+		vs = append(vs, huntAgainstMove(env.Hunt(t), t, target)...)
+	}
+	return vs
+}
+
+// NamesBlocker reports a review whose gaps carry a blocker line.
+func NamesBlocker(t *ticket.Ticket) bool {
+	for _, line := range strings.Split(t.ReviewGaps, "\n") {
+		if strings.HasPrefix(strings.ToLower(strings.TrimLeft(line, " \t-*•")), "blocker:") {
+			return true
+		}
+	}
+	return false
+}
+
 // docScalar reads a field this package does not model off the ticket's
 // document; empty when the field is absent or the ticket was built in memory.
 func docScalar(t *ticket.Ticket, field string) string {
@@ -727,6 +820,14 @@ func huntAgainstMove(r HuntReport, t *ticket.Ticket, target *lane.Lane) Violatio
 	var msg string
 	switch r.State {
 	case "ok", "skipped":
+		if r.Open {
+			return Violations{{
+				Code: CodeOpenBlocker,
+				Message: fmt.Sprintf(
+					"the last bug hunt on %s at %s found a blocker that no later hunt read a correction of, so lane %q refuses it: correct it and run /jaira-role-bughunt %s, or have the teamlead or a person settle it with 'jaira note %s \"decision (<who> <date>): hunt: ...\"' — or, as the person deciding, pass --force",
+					h, r.At, target.ID, h, h),
+			}}
+		}
 		if !r.ClosingDue {
 			return nil
 		}
@@ -1009,7 +1110,9 @@ func blockedBy(env Env, t *ticket.Ticket) Violations {
 			})
 			continue
 		}
-		if l, ok := env.Lanes.Get(other.Status); !ok || !l.Terminal {
+		// env.Lanes is the waiting ticket's board and says nothing about a
+		// blocker on another one: where Satisfied answered, its no is final.
+		if l, ok := env.Lanes.Get(other.Status); env.Satisfied != nil || !ok || !l.Terminal {
 			vs = append(vs, Violation{
 				Code:    CodeBlocked,
 				Message: fmt.Sprintf("blocked by %s (%s) which is in %q, not a terminal lane", ticket.Handle(dep), other.Title, other.Status),

@@ -21,7 +21,7 @@ func state(t *testing.T, home, project string) Stand {
 
 func set(t *testing.T, home, project string, s State, until time.Time) {
 	t.Helper()
-	if err := Set(home, project, s, until); err != nil {
+	if err := Set(home, project, s, until, false); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -274,7 +274,7 @@ func TestADamagedFileIsNamedAndLeftAlone(t *testing.T) {
 	if s, err := Of(home, "/a"); err == nil || s.State != Here {
 		t.Errorf("Of = %+v, %v", s, err)
 	}
-	if err := Set(home, "/a", Away, time.Time{}); err == nil {
+	if err := Set(home, "/a", Away, time.Time{}, false); err == nil {
 		t.Error("overwrote a file it could not read")
 	}
 }
@@ -287,7 +287,7 @@ func TestManyWritersLoseNothing(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			if err := Set(home, p, Away, time.Time{}); err != nil {
+			if err := Set(home, p, Away, time.Time{}, false); err != nil {
 				t.Error(err)
 			}
 		}()
@@ -297,5 +297,204 @@ func TestManyWritersLoseNothing(t *testing.T) {
 		if state(t, home, p).State != Away {
 			t.Errorf("%s was lost", p)
 		}
+	}
+}
+
+// The mandate counts only beside an 'away' the person set, in each of the four
+// combinations, and ends with the absence; the setting itself stays.
+func TestTheMandateActsOnlyWhileThePersonIsAwayByTheirOwnWord(t *testing.T) {
+	for _, tc := range []struct {
+		name               string
+		mandate            bool
+		state              State
+		isByPerson, isActs bool
+	}{
+		{"neither", false, Here, true, false},
+		{"away alone", false, Away, true, false},
+		{"the mandate alone", true, Here, true, false},
+		{"both", true, Away, true, true},
+		{"both, away set by an agent", true, Away, false, false},
+		{"on the phone", true, Phone, true, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			home := t.TempDir()
+			if err := SetMandate(home, "/a", tc.mandate); err != nil {
+				t.Fatal(err)
+			}
+			if err := Set(home, "/a", tc.state, time.Time{}, tc.isByPerson); err != nil {
+				t.Fatal(err)
+			}
+			if s := state(t, home, "/a"); s.IsActing() != tc.isActs || s.Mandate != tc.mandate {
+				t.Errorf("%+v acts=%v, want %v", s, s.IsActing(), tc.isActs)
+			}
+			if s := state(t, home, "/b"); s.Mandate || s.IsActing() {
+				t.Errorf("another project has it too: %+v", s)
+			}
+			if _, err := Back(home, "/a", true); err != nil {
+				t.Fatal(err)
+			}
+			if tc.state == Phone {
+				return
+			}
+			if s := state(t, home, "/a"); s.IsActing() || s.Mandate != tc.mandate {
+				t.Errorf("back again: %+v", s)
+			}
+		})
+	}
+}
+
+// An agent that passes the person's word on may say when it ends, and never makes
+// it last longer.
+func TestAnAgentNeverMakesAnAbsenceThePersons(t *testing.T) {
+	soon, later := time.Now().Add(time.Hour), time.Now().Add(2*time.Hour)
+	for _, tc := range []struct {
+		name         string
+		first, again time.Time
+		isPersons    bool
+	}{
+		{"the same", time.Time{}, time.Time{}, true},
+		{"shorter", time.Time{}, soon, true},
+		{"longer", soon, later, false},
+		{"without an end", soon, time.Time{}, false},
+	} {
+		for _, target := range []string{"/a", ""} {
+			t.Run(tc.name+" for "+target, func(t *testing.T) {
+				home := t.TempDir()
+				if err := Set(home, target, Away, tc.first, true); err != nil {
+					t.Fatal(err)
+				}
+				if err := Set(home, target, Away, tc.again, false); err != nil {
+					t.Fatal(err)
+				}
+				if s := state(t, home, "/a"); s.IsByPerson != tc.isPersons {
+					t.Errorf("%+v, want by person %v", s, tc.isPersons)
+				}
+			})
+		}
+	}
+	home := t.TempDir()
+	set(t, home, "/a", Away, time.Time{})
+	if s := state(t, home, "/a"); s.IsByPerson {
+		t.Errorf("an agent's is the person's: %+v", s)
+	}
+	if err := Set(home, "/a", Away, soon, true); err != nil {
+		t.Fatal(err)
+	}
+	if s := state(t, home, "/a"); !s.IsByPerson {
+		t.Errorf("the person's word after it is not: %+v", s)
+	}
+}
+
+func TestTheMandateEndsWithUntil(t *testing.T) {
+	home := t.TempDir()
+	if err := SetMandate(home, "/a", true); err != nil {
+		t.Fatal(err)
+	}
+	if err := Set(home, "/a", Away, time.Now().Add(-time.Minute), true); err != nil {
+		t.Fatal(err)
+	}
+	if s := state(t, home, "/a"); s.IsActing() {
+		t.Errorf("over, and it acts: %+v", s)
+	}
+}
+
+// 1CKBK7: one state per project, all set one by one or some by --all, and each answer.
+func TestAnswerIsForEveryProjectThePersonIsAwayIn(t *testing.T) {
+	for _, isAll := range []bool{false, true} {
+		for _, isBack := range []bool{false, true} {
+			home := t.TempDir()
+			if isAll {
+				if err := Set(home, "", Away, time.Time{}, true); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for p, s := range map[string]State{"/a": Away, "/b": Away, "/phone": Phone, "/here": Here} {
+				if err := Set(home, p, s, time.Time{}, p != "/b"); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := SetMandate(home, "/a", true); err != nil {
+				t.Fatal(err)
+			}
+			before := map[string]Stand{}
+			for _, p := range []string{"/a", "/b", "/phone", "/here", "/new"} {
+				before[p] = state(t, home, p)
+			}
+			if err := Answer(home, isBack); err != nil {
+				t.Fatal(err)
+			}
+			for p, was := range before {
+				got := state(t, home, p)
+				want := was.State
+				if isBack && was.State == Away {
+					want = Here
+				}
+				if got.State != want || got.Mandate != was.Mandate || got.IsKept != (!isBack && was.State == Away) {
+					t.Errorf("all=%v back=%v %s: %+v, was %+v", isAll, isBack, p, got, was)
+				}
+				if !isBack && (got.IsByPerson != was.IsByPerson || got.IsActing() != was.IsActing()) {
+					t.Errorf("all=%v No changed whose it is at %s: %+v, was %+v", isAll, p, got, was)
+				}
+			}
+			if was := backAll(t, home, "/a", true); (len(was) == 1) != isBack {
+				t.Errorf("all=%v back=%v: told %+v", isAll, isBack, was)
+			}
+			if got := state(t, home, "/a"); (got.State == Here) != isBack {
+				t.Errorf("all=%v back=%v: they wrote, and it is %+v", isAll, isBack, got)
+			}
+		}
+	}
+}
+
+func TestNoHoldsForThatAbsenceAlone(t *testing.T) {
+	ends := map[string]func(home string) error{
+		"back":  func(home string) error { _, err := Back(home, "/a", false); return err },
+		"yes":   func(home string) error { return Answer(home, true) },
+		"phone": func(home string) error { return Set(home, "/a", Phone, time.Time{}, true) },
+		"all":   func(home string) error { return Set(home, "", Here, time.Time{}, true) },
+	}
+	for name, end := range ends {
+		home := t.TempDir()
+		set(t, home, "/a", Away, time.Time{})
+		if err := Answer(home, false); err != nil {
+			t.Fatal(err)
+		}
+		set(t, home, "/a", Away, time.Now().Add(time.Hour))
+		if !state(t, home, "/a").IsKept {
+			t.Errorf("%s: a sooner end lost the No", name)
+		}
+		for _, until := range []time.Time{time.Now().Add(2 * time.Hour), {}} {
+			set(t, home, "/a", Away, until)
+			if state(t, home, "/a").IsKept {
+				t.Errorf("%s: an agent stretched the No to %v", name, until)
+			}
+			set(t, home, "/a", Away, time.Now().Add(time.Hour))
+			if err := Answer(home, false); err != nil {
+				t.Fatal(err)
+			}
+			if err := Set(home, "/a", Away, until, true); err != nil || !state(t, home, "/a").IsKept {
+				t.Errorf("%s: the person's own later end lost the No: %v", name, err)
+			}
+			set(t, home, "/a", Away, time.Now().Add(time.Hour))
+		}
+		if err := end(home); err != nil {
+			t.Fatal(err)
+		}
+		if got := state(t, home, "/a"); got.IsKept || got.State == Away {
+			t.Errorf("%s: %+v", name, got)
+		}
+		set(t, home, "/a", Away, time.Time{})
+		if state(t, home, "/a").IsKept {
+			t.Errorf("%s: the next absence is kept too", name)
+		}
+	}
+	home := t.TempDir()
+	set(t, home, "/a", Away, time.Now().Add(time.Hour))
+	if err := Answer(home, false); err != nil {
+		t.Fatal(err)
+	}
+	shift(t, home, 2*time.Hour)
+	if got := state(t, home, "/a"); got.IsKept || got.State != Here {
+		t.Errorf("until is over: %+v", got)
 	}
 }

@@ -132,7 +132,9 @@ type Entry struct {
 // that the board opens instantly. Nothing here reads a filed file until a
 // question is asked that only the file can answer.
 type Index struct {
-	lanes *lane.Set
+	// lanesOf is the lanes of the board a ticket runs on. Whether a ticket is
+	// done is its own board's answer, never that of the board asking.
+	lanesOf func(*ticket.Ticket) *lane.Set
 
 	// board is every ticket the store listed — including the ones that exist
 	// only on a ref, which the store already folds in.
@@ -151,17 +153,21 @@ type Index struct {
 // Build indexes what the store can see. The tickets are passed in rather than
 // listed here because every caller has already listed them and a second walk
 // would double the cost of opening the board.
+//
+// Each ticket is judged by the lanes of its own board, read from s on first
+// use. lanes judges only where there is no store.
 func Build(s *ticket.Store, lanes *lane.Set, board []*ticket.Ticket) *Index {
 	ix := &Index{
-		lanes:  lanes,
-		board:  make(map[string]*ticket.Ticket, len(board)),
-		filed:  map[string]string{},
-		loaded: map[string]*ticket.Ticket{},
+		lanesOf: func(*ticket.Ticket) *lane.Set { return lanes },
+		board:   make(map[string]*ticket.Ticket, len(board)),
+		filed:   map[string]string{},
+		loaded:  map[string]*ticket.Ticket{},
 	}
 	for _, t := range board {
 		ix.board[t.ID] = t
 	}
 	if s != nil {
+		ix.lanesOf = lane.LanesOf(s.Root)
 		// Rejected and off the board, but there: a link to one is a link to
 		// a ticket that exists, not to nothing. Read off the board's last
 		// listing, which the caller just made to hand us board.
@@ -194,13 +200,15 @@ func Build(s *ticket.Store, lanes *lane.Set, board []*ticket.Ticket) *Index {
 	return ix
 }
 
-// terminal reports whether a lane id is a terminal one. An unknown lane is
-// not terminal: this installation cannot vouch for a lane it does not have.
-func (ix *Index) terminal(laneID string) bool {
-	if ix == nil || ix.lanes == nil {
+// terminal reports whether t sits in a terminal lane of its own board. An
+// unknown lane or board is not terminal: this installation cannot vouch for
+// one it does not have.
+func (ix *Index) terminal(t *ticket.Ticket) bool {
+	set := ix.lanesOf(t)
+	if set == nil {
 		return false
 	}
-	l, ok := ix.lanes.Get(laneID)
+	l, ok := set.Get(t.Status)
 	return ok && l.Terminal
 }
 
@@ -257,7 +265,7 @@ func (ix *Index) Lookup(id string) (Ref, bool) {
 		ref.Title = t.Title
 		ref.Lane = t.Status
 		if ref.Place == PlaceArchive {
-			ref.Done = ix.terminal(t.Status)
+			ref.Done = ix.terminal(t)
 		}
 	}
 	return ref, true
@@ -288,7 +296,7 @@ func (ix *Index) place(id string) (Ref, bool) {
 			Lane:  t.Status,
 			Place: place,
 			Path:  t.Path,
-			Done:  ix.terminal(t.Status),
+			Done:  ix.terminal(t),
 		}, true
 	}
 	path, filed := ix.filed[id]

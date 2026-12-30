@@ -2,6 +2,7 @@ package cli
 
 import (
 	"errors"
+	"fmt"
 	"net"
 	"os"
 	"os/exec"
@@ -10,7 +11,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/BeMuCa/jaira/core/inbox"
 	"github.com/BeMuCa/jaira/core/remote"
+	"github.com/BeMuCa/jaira/core/settings"
 	"github.com/BeMuCa/jaira/core/ticket"
 	"github.com/BeMuCa/jaira/core/worker"
 )
@@ -43,6 +46,18 @@ func workedOn(t *testing.T, laptop, fingerprint string) string {
 		}
 	}
 	return tk.ID
+}
+
+// spawnToolsOnPath is for a test whose 'worker start' reaches spawn.sh: it asks for a
+// claude and a jaira on PATH, and a CI runner has neither.
+func spawnToolsOnPath(t *testing.T) {
+	t.Helper()
+	dir := t.TempDir()
+	buildJaira(t, dir)
+	if err := os.WriteFile(filepath.Join(dir, "claude"), []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
 }
 
 func quickly(t *testing.T) {
@@ -91,11 +106,12 @@ func TestAGiveBackStartsNothingWhereNoWorkerIsKnown(t *testing.T) {
 }
 
 func TestATicketWorkedElsewhereGetsNoWorkerHere(t *testing.T) {
+	spawnToolsOnPath(t)
 	laptop, server, onLaptop, onServer := twoOfOnePerson(t)
 	id := workedOn(t, laptop, onServer)
 	for _, args := range [][]string{{"worker", "start", id}, {"worker", "claim", id}} {
-		if _, err := runAndSend(t, laptop, args...); exitCode(err) != ExitValidation || !strings.Contains(err.Error(), "--here") {
-			t.Errorf("%v: %v", args, err)
+		if out, err := runAndSend(t, laptop, args...); exitCode(err) != ExitValidation || !strings.Contains(err.Error(), "--here") {
+			t.Errorf("%v: %v\n%s", args, err, out)
 		}
 	}
 	on(t, server)
@@ -158,8 +174,10 @@ func TestNotedParent(t *testing.T) {
 		note("parent session: uds:" + dead):                                        "",
 		note("parent session: ticket"):                                             "",
 		note("something else"):                                                     "",
+		// A teammate's note names a session of theirs, not of this person's.
+		"- **2026-12-29 03:00 · other** — parent session: uds:" + sock + "\n": "",
 	} {
-		if got := notedParent(&ticket.Ticket{Body: "## Progress\n\n" + body}); got != want {
+		if got := notedParent(&ticket.Ticket{Body: "## Progress\n\n" + body}, func(who string) bool { return who == "t" }); got != want {
 			t.Errorf("%q: got %q", body, got)
 		}
 	}
@@ -235,5 +253,60 @@ func TestOnlyTheMainCheckoutIsShared(t *testing.T) {
 		if got := inMainCheckout(worker.Record{Worktree: filepath.Join(dir, name)}); got != want {
 			t.Errorf("%s: %v", name, got)
 		}
+	}
+}
+
+// A start that finds no room writes nothing onto the ticket: else every start on another
+// computer is refused until somebody takes it over.
+func TestAStartWithoutRoomClaimsNothing(t *testing.T) {
+	skipOnWindows(t)
+	spawnToolsOnPath(t)
+	laptop, _, _, _ := twoOfOnePerson(t)
+	id := workedOn(t, laptop, "")
+	if err := os.WriteFile(filepath.Join(os.Getenv("JAIRA_HOME"), "settings.json"), []byte(`{"max-workers":1}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	places := settings.WorkersDir()
+	if err := os.MkdirAll(places, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// A place held by a spawn.sh that still runs.
+	held := fmt.Sprintf("ticket=OTHER1\nrepo=/x\nsince=2026-12-29T00:00\npid=%d\n", os.Getpid())
+	if err := os.WriteFile(filepath.Join(places, "held.place"), []byte(held), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out, err := runAndSend(t, laptop, "worker", "start", id, "--starter", "claude-bg", "--no-parent")
+	var code commandExit
+	if !errors.As(err, &code) || code != 3 {
+		t.Fatalf("start on a full machine: %v\n%s", err, out)
+	}
+	tk, _, err := ticketOnRef(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if on, _ := workerOn(tk); on != "" {
+		t.Errorf("the ticket names %s", on)
+	}
+}
+
+// A take-over that is refused claims nothing and tells nobody to stop, and the commands
+// it names work while the ticket still names the other computer.
+func TestARefusedTakeOverStopsNobodyAndNamesCommandsThatWork(t *testing.T) {
+	skipOnWindows(t)
+	quickly(t)
+	laptop, _, _, onServer := twoOfOnePerson(t)
+	id := workedOn(t, laptop, onServer)
+	recordWorker(t, laptop, ticket.Handle(id), "idle")
+	_, err := runAndSend(t, laptop, "worker", "continue", id, "--here")
+	there := "'jaira worker continue " + ticket.Handle(id) + "'"
+	if exitCode(err) != ExitValidation || !strings.Contains(err.Error(), there) || strings.Contains(err.Error(), "worker start") {
+		t.Errorf("continue --here: %v", err)
+	}
+	tk, _, err := ticketOnRef(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if on, _ := workerOn(tk); on != inbox.TypedID(onServer) {
+		t.Errorf("the ticket names %q, not the server any more", on)
 	}
 }

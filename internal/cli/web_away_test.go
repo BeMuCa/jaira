@@ -57,6 +57,25 @@ func TestThePageShowsAndSetsWhereThePersonIsForAllProjects(t *testing.T) {
 	}
 	mustCLI(t, bo, "projects", "add", bo)
 
+	// Nobody signed what this computer's own page sends: an agent may have sent it.
+	key := web.ProjectKey(project.Canonical(ada))
+	if w := ask("POST", "/api/away/set", `{"key":"`+key+`","mandate":true}`); w.Code == 200 || readAway(t, ada).Mandate {
+		t.Errorf("an unsigned mandate was taken: %d %s", w.Code, w.Body)
+	}
+	if err := away.SetMandate(os.Getenv("JAIRA_HOME"), project.Board(ada), true); err != nil {
+		t.Fatal(err)
+	}
+	if w := ask("POST", "/api/away/set", `{"key":"`+key+`","state":"away"}`); w.Code != 200 {
+		t.Fatalf("away: %d %s", w.Code, w.Body)
+	}
+	if got := readAway(t, ada); !got.Mandate || got.IsActing() {
+		t.Errorf("an unsigned away acts: %+v", got)
+	}
+	if w := ask("POST", "/api/away/set", `{"key":"`+key+`","mandate":false}`); w.Code != 200 || readAway(t, ada).Mandate {
+		t.Errorf("turning it off: %d %s", w.Code, w.Body)
+	}
+	mustCLI(t, ada, "back")
+
 	first := awayStates(t, ask("GET", "/api/away", ""))
 	if first["ada"] != "here" {
 		t.Fatalf("at first: %v", first)
@@ -73,13 +92,19 @@ func TestThePageShowsAndSetsWhereThePersonIsForAllProjects(t *testing.T) {
 	if got := readAway(t, bo); got.State != away.Away || !got.IsAll {
 		t.Errorf("the command does not see it: %+v", got)
 	}
-	for _, bad := range []string{`{"all":true,"state":"asleep"}`, `{"state":"away"}`, `{"all":true,"key":"x","state":"away"}`, `{"key":"nobody-000000","state":"here"}`, `{"all":true,"state":"here","until":"2020-01-01T00:00:00Z"}`} {
+	if w := ask("POST", "/api/away/set", `{"back":false}`); w.Code == 200 || readAway(t, ada).IsKept {
+		t.Errorf("an unsigned No was taken: %d %s", w.Code, w.Body)
+	}
+	for _, bad := range []string{`{"back":true,"all":true}`, `{"back":true,"state":"here"}`, `{"all":true,"state":"asleep"}`, `{"state":"away"}`, `{"all":true,"mandate":false}`, `{"key":"` + key + `","mandate":false,"state":"away"}`, `{"all":true,"key":"x","state":"away"}`, `{"key":"nobody-000000","state":"here"}`, `{"all":true,"state":"here","until":"2020-01-01T00:00:00Z"}`} {
 		if w := ask("POST", "/api/away/set", bad); w.Code == 200 {
 			t.Errorf("%s was taken", bad)
 		}
 	}
 	if got := readAway(t, ada); got.State != away.Away {
 		t.Errorf("a refused change changed it: %+v", got)
+	}
+	if got := awayStates(t, ask("POST", "/api/away/set", `{"back":true}`)); got["ada"] != "here" || got["bo"] != "here" {
+		t.Errorf("back: %v", got)
 	}
 }
 
@@ -93,7 +118,7 @@ func TestThroughTheProxyOnlyAnUnlockedDeviceSeesAndSetsIt(t *testing.T) {
 	b.page = (&web.Server{
 		Source: newWebSource(s, refs), AllowHost: phoneHost, Phones: phonesOf(s),
 		Away:    func() (web.AwayProjects, error) { return awayIn(roots) },
-		SetAway: func(c web.AwayChange) error { return setAwayIn(roots, c) },
+		SetAway: func(c web.AwayChange, isByPerson bool) error { return setAwayIn(roots, c, isByPerson) },
 	}).Handler()
 
 	r := httptest.NewRequest("GET", "/api/away", nil)
@@ -119,6 +144,21 @@ func TestThroughTheProxyOnlyAnUnlockedDeviceSeesAndSetsIt(t *testing.T) {
 		if state != "away" {
 			t.Errorf("%s is %s", name, state)
 		}
+	}
+	body, _ = json.Marshal(map[string]any{"key": web.ProjectKey(roots[0]), "mandate": true})
+	signed = b.device.Change(b.open, phone.Change{ID: strings.Repeat("b", 32), Kind: "away", Body: body, At: time.Now().Unix()})
+	if w := b.post("/api/changes", signed); w.Code != 200 {
+		t.Fatalf("a signed mandate: %d %s", w.Code, w.Body)
+	}
+	if got := readAway(t, b.dir); !got.IsActing() {
+		t.Errorf("both signed, and it does not act: %+v", got)
+	}
+	signed = b.device.Change(b.open, phone.Change{ID: strings.Repeat("c", 32), Kind: "away", Body: []byte(`{"back":false}`), At: time.Now().Unix()})
+	if w := b.post("/api/changes", signed); w.Code != 200 {
+		t.Fatalf("a signed No: %d %s", w.Code, w.Body)
+	}
+	if got := readAway(t, b.dir); !got.IsKept || !got.IsActing() {
+		t.Errorf("after No: %+v", got)
 	}
 }
 

@@ -26,6 +26,73 @@ var background bool
 // errFetchRunning ends a background fetch that found another one running.
 var errFetchRunning = errors.New("another background fetch of this repository is running")
 
+// firstFetchLimit is how long the first command in a clone waits for the remote.
+const firstFetchLimit = 30 * time.Second
+
+// saidNotFetched keeps a command that opens its store twice to one line.
+var saidNotFetched bool
+
+// firstFetch brings the board's tickets into a clone that has never fetched
+// them, and says so when they may be missing.
+func firstFetch(s *ticket.Store) {
+	// The fetch writes milestone files, and a dry run promised to write nothing.
+	if g.dryRun || refsync.FetchDisabled() {
+		if refs.NeverFetched() {
+			sayNotFetched(nil)
+		}
+		return
+	}
+	came, err := refs.FirstFetch(firstFetchLimit)
+	if err != nil {
+		sayNotFetched(err)
+		return
+	}
+	if !came {
+		return
+	}
+	// The people list came with it, and may know this person by another name.
+	peopleCache = nil
+	refs.Me = setActor(s)
+	refs.Actor, refs.Repo.AuthorName = s.Actor, s.Actor
+	conflicts, err := firstMilestones(s)
+	if err != nil {
+		warnRef(map[string]any{"error": err.Error()},
+			"jaira: warning: the milestones could not be written here: %v", err)
+	}
+	reportConflicts(conflicts)
+}
+
+// firstMilestones writes the files of the milestones that came on refs: one is
+// read from its file, not from its ref. Files from before IDs are not moved, as
+// fetchMilestones would: the command may only read, and the fetch in the
+// background moves them.
+func firstMilestones(s *ticket.Store) ([]milestone.Conflict, error) {
+	unlock, err := s.Lock(milestone.LockName)
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
+	_, _, _, conflicts, err := refs.IncomingMilestones(s.Root)
+	return conflicts, warnIfRecordOnly(err)
+}
+
+// sayNotFetched is the one line about a clone that may not show every ticket.
+func sayNotFetched(why error) {
+	if saidNotFetched {
+		return
+	}
+	saidNotFetched = true
+	payload := map[string]any{"warning": "not_fetched", "remote": refs.Repo.RemoteName(), "run": "jaira fetch"}
+	reason := ""
+	if why != nil && !errors.Is(why, refsync.ErrNotFetched) {
+		reason = strings.ReplaceAll(why.Error(), "\n", " ")
+		payload["error"] = reason
+		reason = " (" + reason + ")"
+	}
+	warnRef(payload, "jaira: warning: tickets may be missing here: this clone has not fetched them from %q yet%s; 'jaira fetch' gets them",
+		refs.Repo.RemoteName(), reason)
+}
+
 // newFetchCmd is the read half of ticket refs: one round trip, no branch, no
 // checkout, no merge.
 func newFetchCmd() *cobra.Command {
@@ -78,7 +145,7 @@ A ticket newly assigned to you also raises a desktop notification, unless
 notifications are turned off in ~/.jaira/settings.json ("notify-off": true).`,
 		Args: noArgs(),
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			s, err := openStore()
+			s, err := openStoreAsIs()
 			if err != nil {
 				return err
 			}
@@ -129,6 +196,9 @@ notifications are turned off in ~/.jaira/settings.json ("notify-off": true).`,
 					ticket.Handle(p.ID), p.Was, p.Now, p.Kept)
 			}
 			arrivals, err := refs.Incoming()
+			if refs.NeverFetched() {
+				sayNotFetched(nil) // an unreachable remote is no error to Incoming
+			}
 			if err != nil {
 				return err
 			}

@@ -147,9 +147,11 @@ type Syncer struct {
 	adoptMu  sync.Mutex
 	adoptErr error
 
-	// repoState is RepoState's answer, asked of git once.
+	// repoState is RepoState's answer and commonDir the .git directory every
+	// working tree of the clone shares, asked of git once.
 	repoStateOnce sync.Once
 	repoState     string
+	commonDir     string
 }
 
 type extraEntry struct {
@@ -195,7 +197,10 @@ func New(s *ticket.Store, remote, actor string) *Syncer {
 	// The journal is a record beside the board: a failure to write it is no
 	// failure of the fetch, and 'jaira journal' reads the refs again and says
 	// what is wrong.
-	repo.Fetched = func() { _ = y.ReadJournal() }
+	repo.Fetched = func() {
+		_ = y.ReadJournal()
+		y.markFetched()
+	}
 	// Here because every command and the board build a syncer before they read
 	// any of that state.
 	y.adoptErr = y.adopt(s)
@@ -2504,6 +2509,9 @@ func (y *Syncer) Pull(id string, steal bool) (*Pulled, error) {
 		}
 		return out, fmt.Errorf("%w: %s has it", ErrTaken, holder)
 	}
+	if err := y.Store.MayReassign(holder, y.Actor); err != nil {
+		return nil, err
+	}
 	stolenFrom := ""
 	if h := strings.TrimSpace(holder); h != "" && !y.isMe(h) {
 		// Taken with --steal. Recorded on the ticket itself, because the ref is
@@ -2691,6 +2699,9 @@ func (y *Syncer) Release(id string, force bool) (*Released, error) {
 		}
 		return out, fmt.Errorf("%w: %s has it", ErrTaken, holder)
 	}
+	if err := y.Store.MayReassign(holder, ""); err != nil {
+		return nil, err
+	}
 	if err := d.SetScalar(ticket.FieldAssignee, ""); err != nil {
 		return nil, err
 	}
@@ -2860,6 +2871,10 @@ func (y *Syncer) Reject(id, kind, why, duplicateOf string, now time.Time) (rejec
 		return t, "", fmt.Errorf("%s: %w (%s by %s)", ticket.Handle(id), ErrAlreadyRejected, t.Rejected.Kind, y.name(t.Rejected.By))
 	}
 	heldBy = y.name(strings.TrimSpace(t.Assignee))
+	// Asked of the ref just read: the caller's copy may be older.
+	if err := y.Store.MayReassign(t.Assignee, ""); err != nil {
+		return nil, "", err
+	}
 	if err := ticket.StampRejection(t, kind, why, y.Actor, duplicateOf, now); err != nil {
 		return nil, "", err
 	}

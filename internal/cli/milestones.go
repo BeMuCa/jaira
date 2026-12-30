@@ -630,6 +630,12 @@ The person's next 'jaira fetch' brings all of these assignments at once, so
 				open = append(open, t)
 			}
 
+			// All asked before the first is written: a refusal leaves nothing half done.
+			for _, t := range open {
+				if err := s.MayReassign(t.Assignee, who); err != nil {
+					return fmt.Errorf("%s: %w", ticket.Handle(t.ID), err)
+				}
+			}
 			for _, t := range open {
 				if _, err := s.Mutate(t.ID, func(tk *ticket.Ticket) error {
 					return tk.Doc().SetScalar(ticket.FieldAssignee, who)

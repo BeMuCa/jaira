@@ -247,6 +247,15 @@ func Held(dir string) []string {
 	return slices.DeleteFunc(names, func(n string) bool { return strings.TrimSpace(n) == "" || n == Unknown })
 }
 
+// Own are the names of Held that the people list does not give to somebody else: it
+// can take a name from the person here, never add one.
+func Own(dir string) []string {
+	known := Aliases(dir)
+	return slices.DeleteFunc(Held(dir), func(n string) bool {
+		return !slices.ContainsFunc(known, func(k string) bool { return Same(k, n) })
+	})
+}
+
 // aliasFile is the names in the file at AliasesPath.
 func aliasFile() []string {
 	p := AliasesPath()

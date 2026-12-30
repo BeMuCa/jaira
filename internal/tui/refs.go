@@ -84,10 +84,22 @@ func (m *Model) refMarks() {
 			}
 		}
 	}
+	if m.notFetched {
+		m.notFetched = m.refSync.NeverFetched() // a fetch beside the board may have worked
+	}
 	for _, id := range m.refs.Unsent() { // written in another working tree
 		m.unsent[id] = true
 	}
 	m.refused = refusedLine(m.refSync.LostRaces())
+}
+
+// notFetchedLine stands on the board until this clone has fetched its tickets
+// once: from then on nothing of the board is missing here.
+func (m *Model) notFetchedLine() string {
+	if !m.notFetched {
+		return ""
+	}
+	return "tickets may be missing: not fetched from " + m.refSync.Repo.RemoteName() + " yet, 'jaira fetch' gets them"
 }
 
 // refusedLine says which writes the remote refused because somebody else had

@@ -41,6 +41,8 @@ const (
 	Lane    Kind = "lane"
 	Merged  Kind = "merged"
 	Release Kind = "release"
+	// Accepted is a ticket the teamlead accepted for a person who was away.
+	Accepted Kind = "accepted"
 )
 
 // Written lists the kinds 'jaira journal add' takes.

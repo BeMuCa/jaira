@@ -236,6 +236,7 @@ Exit codes:
 		f := cmd.Flags().Lookup("dry-run")
 		g.dryRun = f != nil && f.Value.String() == "true"
 		peopleCache = nil
+		saidNotFetched = false
 	}
 	root.PersistentFlags().BoolVar(&g.jsonOut, "json", false, "emit JSON on stdout and structured errors on stderr")
 	root.PersistentFlags().StringVarP(&g.dir, "dir", "C", ".", "run as if jaira was started in this directory")
@@ -266,7 +267,7 @@ Exit codes:
 		newResumeCmd(),
 		newJournalCmd(),
 		newAwayCmd(),
-		newBackCmd(),
+		newBackCmd(), newMandateCmd(),
 		newMoveCmd(),
 		newNextCmd(),
 		newLanesCmd(),
@@ -316,22 +317,24 @@ Exit codes:
 // where a stale board is nudged toward 'jaira update', since this is the one
 // path every command goes through — including the first command a teammate
 // runs after cloning.
+//
+// In a clone that has never fetched the board it also does that, once.
 func openStore() (*ticket.Store, error) {
+	s, err := openStoreAsIs()
+	if err == nil {
+		firstFetch(s)
+	}
+	return s, err
+}
+
+// openStoreAsIs is openStore for 'jaira fetch', which fetches by itself.
+func openStoreAsIs() (*ticket.Store, error) {
 	s, err := ticket.Discover(g.dir)
 	if err != nil {
 		return nil, err
 	}
-	// Every mutation through this store records who made it. Set here rather
-	// than per command, because "who is writing" is a property of the process,
-	// and a command that forgot to set it would silently write anonymously.
-	me := coreidentity.Aliases(g.dir)
-	s.Actor = me[0]
-	// In the board's own directory that is also who the refs are read for.
-	// Elsewhere, in another worktree or a repository inside this one, git may
-	// know the user under another name.
-	if dir, err := filepath.Abs(g.dir); err != nil || dir != s.Root {
-		me = coreidentity.Aliases(s.Root)
-	}
+	me := setActor(s)
+	s.Reassign = keepsOwner(s, byPerson)
 	// Every write through this store is also queued for the ticket's own ref,
 	// so a ticket reaches whoever it was assigned to without a shared branch.
 	attachRefs(s, me)
@@ -339,6 +342,22 @@ func openStore() (*ticket.Store, error) {
 	nudgeIfStale(s, g.jsonOut)
 	nudgeSkillsIfStale()
 	return s, nil
+}
+
+// setActor sets who acts through s and gives back every name the refs are read
+// for. Every mutation through the store records who made it. Set here rather
+// than per command, because "who is writing" is a property of the process, and
+// a command that forgot to set it would silently write anonymously.
+func setActor(s *ticket.Store) (me []string) {
+	me = coreidentity.Aliases(g.dir)
+	s.Actor = me[0]
+	// In the board's own directory that is also who the refs are read for.
+	// Elsewhere, in another worktree or a repository inside this one, git may
+	// know the user under another name.
+	if dir, err := filepath.Abs(g.dir); err != nil || dir != s.Root {
+		me = coreidentity.Aliases(s.Root)
+	}
+	return me
 }
 
 // openTreeStore is openStore for a command that puts a ticket file into the
