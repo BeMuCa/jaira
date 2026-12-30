@@ -31,7 +31,7 @@ commits:
   - f363d4b7e8787526e8339054a2b8b68d74c0490f
   - 9e66033a34b115d9fb40f23db3724624d8f87647
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T08:56:11Z
+updated-at: 2026-12-30T08:56:17Z
 updated-by: Berk
 claimed-by: 2E5HTK-review
 claimed-at: 2026-12-30T08:52:52Z
@@ -245,3 +245,16 @@ review-verdict-gaps: |-
 - **2026-12-30 08:53 · Berk** — review: blocker 1: core/inbox/box.go Send sends as the other person while the question whose line it is stands open; ask Box.decides there, exit 3, turn the test around. blocker 2: core/people/people.go leave loses the person's 'off' where the other one signed in first; carry it also onto a line without a key. Both conditions were tried together: of the tests run only TestAKeyMovesOnlyWhenThePersonSaysWhoTheyAre turns red, by its msg call. fix-now: the text of unheldText.
 - **2026-12-30 08:53 · Berk** — worked: review on opus-5-6 medium (by jaira move)
 - **2026-12-30 08:53 · Berk** — decision (teamlead 2026-12-30): both blockers of the fresh review are corrected. (1) Send refuses while it is not answered whose line the key stands on, in the terminal too, exit 3. (2) rule extended, option a: 'off' also comes along when the line the person goes to has no key yet, whoever's id stands on the old one; in doubt a mailbox stays off. The same reviewer reads this correction against the rule table and accepts or sends back; no further hunt. back-count may be set to 0 for it. Decided by the teamlead session, not by Berk.
+- **2026-12-30 08:56 · Berk** — Rule as a whole, updated after the review of 6d0be75f0 (replaces the first table; core/people/people.go, core/inbox/mailbox.go, box.go). "Shared line": another computer's id or key stands on it too.
+
+| Question | Answer | Where |
+|---|---|---|
+| When is a line this computer's? | Its user id is on it, or its own key where no id at all is. Its own key beside somebody else's id only: open until the person answers | Entry, Unsaid |
+| When does a key move? | Only when the person says who they are: whoami --set, --join, --here, or an answer at the terminal or page. Only this computer's own key, and only from lines its id or today's git name finds | Claim, Of, leave |
+| When does a whole line go along? | Only where no other computer stands on it | leave, Shared |
+| Own key on a line only an old git name finds, beside others | Nothing moves; whoami says so with the way out | Elsewhere |
+| When does "off" come along? | When the left line had this computer's id, or no id at all, or when the line gone to has no key yet. Not onto a line that has a key when only somebody else's id was on the left one. Joining never switches a mailbox on, and whoami says when it is off | leave |
+| Who may write a message? | Who decides on their line (below). With the key alone beside somebody else's id nothing is sent, exit 3 whose_line: terminal, Chat tab and page | Box.Send, undecided |
+| When is a line linked (id put there unasked, at a fetch or "mailbox on")? | When nobody has the chosen name, or the line has no id and no foreign claim on it. Linking moves no key and changes nothing on an open line | Claim with Link, linkName, LinkEntry |
+| Who may switch a mailbox or take a key off (distrust)? | A computer whose id is on the line, or whose key is on a line with no id | Box.decides |
+| people alias | Never takes a line of keys, exit 3 | Alias |
