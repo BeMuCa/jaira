@@ -598,88 +598,63 @@ func includedFile(root string, planned []string) string {
 }
 
 // includes reports whether s imports the file name at its side.
+//
+// Not a markdown reader, on purpose. Taking an import that is none for one
+// removes the only block a reader gets; missing one leaves two blocks, which
+// costs words and nothing else. So an import counts only where it cannot be
+// taken for anything else: on an unindented line without a backtick, outside
+// fences and comments.
 func includes(s, name string) bool {
 	// The block's own text is jaira's and imports nothing; its local area is
 	// somebody's and does.
 	if start, end, ok := agentfile.Bounds(s); ok {
 		s = s[:start] + "\n" + agentfile.Local(s) + "\n" + s[end+len(jairaMarkerEnd):]
 	}
-	return regexp.MustCompile(`(?m)(^|\s)@(\./)?` + regexp.QuoteMeta(name) + `($|\s|[.,;:)](\s|$))`).MatchString(prose(s))
-}
-
-var fenceRe = regexp.MustCompile("^ {0,3}(`{3,}|~{3,})(.*)$")
-
-// prose is s without what markdown reads as code or as a comment: fenced and
-// indented blocks, code spans and HTML comments. An '@' in those imports
-// nothing.
-func prose(s string) string {
-	var lines []string
-	fence := ""
-	blank, indented := true, false
+	re := regexp.MustCompile(`(^|\s)@(\./)?` + regexp.QuoteMeta(name) + `($|\s|[.,;:)](\s|$))`)
+	fence, comment := "", false
 	for _, line := range strings.Split(strings.ReplaceAll(s, "\r\n", "\n"), "\n") {
-		m := fenceRe.FindStringSubmatch(line)
-		if fence != "" {
-			// Closed by the same sign, at least as long, and nothing after it.
-			if m != nil && strings.HasPrefix(m[1], fence) && strings.TrimSpace(m[2]) == "" {
-				fence = ""
-			}
-			continue
-		}
-		// A run of backticks with a backtick after it is a code span, not a fence.
-		if m != nil && (m[1][0] == '~' || !strings.Contains(m[2], "`")) {
-			fence, blank = m[1], false
-			continue
-		}
-		empty := strings.TrimSpace(line) == ""
-		// Indented code starts after a blank line; further down a paragraph
-		// or a list the indent is only layout.
-		indented = !empty && (strings.HasPrefix(line, "    ") || strings.HasPrefix(line, "\t")) && (blank || indented)
-		blank = empty
-		if !indented {
-			lines = append(lines, line)
-		}
-	}
-	s = strings.Join(lines, "\n")
-
-	// Spans and comments, whichever opens first: a '<!--' inside code opens no
-	// comment, and a backtick inside a comment opens no code.
-	var b strings.Builder
-	for i := 0; i < len(s); {
-		switch {
-		case strings.HasPrefix(s[i:], "<!--"):
-			end := strings.Index(s[i+4:], "-->")
-			if end < 0 {
-				return b.String()
-			}
-			i += 4 + end + 3
-			b.WriteByte(' ')
-		case s[i] == '`':
-			n := backticks(s[i:])
-			j := i + n
-			for j < len(s) && !(s[j] == '`' && backticks(s[j:]) == n) {
-				if s[j] == '`' {
-					j += backticks(s[j:])
-				} else {
-					j++
+		if !comment {
+			// At any indent: a fence in a list item is one too.
+			m := fenceRe.FindStringSubmatch(strings.TrimLeft(line, " \t"))
+			if fence != "" {
+				if m != nil && strings.HasPrefix(m[1], fence) && strings.TrimSpace(m[2]) == "" {
+					fence = ""
 				}
+				continue
 			}
-			if j >= len(s) || strings.Contains(s[i:j], "\n\n") {
-				i += n // no partner: the backticks are text
-			} else {
-				i = j + n
+			if m != nil && (m[1][0] == '~' || !strings.Contains(m[2], "`")) {
+				fence = m[1]
+				continue
 			}
-			b.WriteByte(' ')
-		default:
-			b.WriteByte(s[i])
-			i++
+		}
+		// What stands outside comments on this line; a '<!--' in a code span
+		// opens none.
+		rest, text := spanRe.ReplaceAllString(line, "`"), ""
+		for rest != "" {
+			mark := "<!--"
+			if comment {
+				mark = "-->"
+			}
+			before, after, found := strings.Cut(rest, mark)
+			if !comment {
+				text += before + " "
+			}
+			if !found {
+				break
+			}
+			rest, comment = after, !comment
+		}
+		if strings.TrimLeft(line, " \t") == line && !strings.Contains(text, "`") && re.MatchString(text) {
+			return true
 		}
 	}
-	return b.String()
+	return false
 }
 
-func backticks(s string) int {
-	return len(s) - len(strings.TrimLeft(s, "`"))
-}
+var (
+	fenceRe = regexp.MustCompile("^(`{3,}|~{3,})(.*)$")
+	spanRe  = regexp.MustCompile("`[^`]*`")
+)
 
 // sameFile reports whether a and b at root are one file, as a link from one to
 // the other makes them: taking the block out of one would take it out of both.

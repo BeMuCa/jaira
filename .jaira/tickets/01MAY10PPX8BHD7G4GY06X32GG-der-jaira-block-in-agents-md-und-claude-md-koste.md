@@ -25,7 +25,7 @@ related:
   - 01MASY0EJRATMDH2TF73CFN1YW
 commits: []
 created-at: 2026-12-28T09:51:58Z
-updated-at: 2026-12-30T14:02:47Z
+updated-at: 2026-12-30T14:20:54Z
 updated-by: Sascha
 assigned-by: Sascha
 worker-on: "73ae-5413-18d7-ffe3-8431 2026-12-30T13:08:13Z"
@@ -37,12 +37,12 @@ outcome-resolves: "DoD 1,2,3,5 by tests and release note. DoD 4 open: a haiku tr
 executed-by: sonnet-5-6 medium
 review-summary: none
 review-gaps: none
-hunt-verdict: "fail: 2 blockers (local area dropped on a substring match; jaira's own import not recognised on CRLF)"
+hunt-verdict: "fail: hand-written markdown reader invents or misses includes"
 test-verdict: "fail: see bughunt notes"
-round: 2
+round: 3
 back-from: testing
 back-by: lane
-back-count: 1
+back-count: 2
 ---
 
 # Der jaira-Block in AGENTS.md und CLAUDE.md kostet bei jeder Anfrage: nur einmal schreiben und kuerzen
@@ -91,3 +91,13 @@ back-count: 1
 - **2026-12-30 14:01 · Sascha** — bughunt: done at 6ebe6454f - first hunt, 6 findings (6 change, 2 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: README.md core/agentfile/agentfile.go core/board/announce.go core/board/announce_test.go core/board/arrival_test.go core/board/include_test.go core/release/notes/6X32GG.md docs/COMMANDS.md internal/cli/guide.go internal/cli/root.go internal/cli/update.go
 - **2026-12-30 14:02 · Sascha** — testing: note: edge: hunt finding SameOutsideBlock - jaira removing or appending a whole block counts as a code change for hunt coverage (core/gitrepo/git.go:439); conservative direction (an extra hunt), left as is
 - **2026-12-30 14:02 · Sascha** — waiting: core/board tests in the queue after the hunt fixes since 14:02
+- **2026-12-30 14:03 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 14:03 · Sascha** — worked: critique on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 14:03 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 14:03 · Sascha** — waiting: hunt fix check (sonnet) and affected tests since 14:03
+- **2026-12-30 14:12 · Sascha** — waiting: hunt fix check (sonnet) since 14:12; affected tests green at aa3609920
+- **2026-12-30 14:19 · Sascha** — bughunt: change: blocker: core/board/announce.go:615-678 (prose) - class: the hand-written markdown reader disagrees with markdown about what is code or a comment, so an include is invented or missed. Invented (CLAUDE.md loses its block though nothing imports AGENTS.md, Claude Code gets no rules): a '~~~' fence indented 4+ inside a list item (line 608 fenceRe allows 0-3 only, line 636 needs a blank line); indented code right after a heading or a closed fence with no blank line (line 636, read). Missed (block stays in both files): an unclosed '<!--' in running text drops the whole rest (line 651-652); an indented continuation paragraph of a list item after a blank line is taken as code (line 636); a lone backtick pairs across a heading, list items or a whitespace-only blank line (line 666 looks only for "\n\n"); a '```' inside an HTML comment opens a fence that never closes (fences are stripped before comments). Examples: "- ex:\n    ~~~\n    @AGENTS.md\n    ~~~\n" gives true; "Type <!-- to open a comment.\n@AGENTS.md\n", "- item\n\n    @AGENTS.md\n", "## The ` key\n@AGENTS.md\nRun `make`.\n" give false. All need unusual hand-written markdown; a plain '@AGENTS.md' line works. ran: go test -overlay scratch probe of includes() ./core/board (ok; end to end AnnounceInAgentFiles removed CLAUDE.md's block for the '~~~' example)
+- **2026-12-30 14:20 · Sascha** — hunt report: 1 finding (change, blocker by the wrong-result rule, unusual input only), note on 6X32GG | read as a diff since 6ebe6454f: README.md, core/board/announce.go (with the callers of includedFile and core/agentfile), core/board/include_test.go; nothing read whole | not checked: how Claude Code itself parses the failing markdown forms (judged by CommonMark); the heading case was read, not run
+- **2026-12-30 14:20 · Sascha** — bughunt: done at aa3609920 - fix check, 1 findings (1 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: README.md core/agentfile/agentfile.go core/board/announce.go core/board/announce_test.go core/board/arrival_test.go core/board/include_test.go core/release/notes/6X32GG.md docs/COMMANDS.md internal/cli/guide.go internal/cli/root.go internal/cli/update.go
+- **2026-12-30 14:20 · Sascha** — waiting: core/board tests in the queue after the include rewrite since 14:20
+- **2026-12-30 14:20 · Sascha** — decision (6X32GG worker 2026-12-30): no markdown reader. An include counts only on an unindented line without backticks, outside fences and comments. Every doubtful shape is a miss (two blocks stay, as before this ticket), never a removed block.

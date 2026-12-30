@@ -61,6 +61,8 @@ func TestNoIncludeLeavesBothFiles(t *testing.T) {
 		"See AGENTS.md.\n", "Write `@AGENTS.md` here.\n", "```\n@AGENTS.md\n```\n",
 		"<!-- @AGENTS.md -->\n", "mail@AGENTS.md\n", "@AGENTS.md.bak\n", "[x](AGENTS.md)\n",
 		"Text.\n\n    @AGENTS.md\n", "````\n```\n@AGENTS.md\n````\n", "~~~\n@AGENTS.md\n", "`` a ` @AGENTS.md ``\n",
+		"- ex:\n    ~~~\n    @AGENTS.md\n    ~~~\n", "## Title\n    @AGENTS.md\n", "```\ncode\n```\n    @AGENTS.md\n",
+		"<!--\n```\n-->\n```\n@AGENTS.md\n```\n", "<!--\n@AGENTS.md\n-->\n", "Type <!-- to open.\n@AGENTS.md\n",
 	} {
 		root := t.TempDir()
 		writeFile(t, root, "CLAUDE.md", text+"\n"+blockOf("old"))
@@ -229,7 +231,8 @@ func TestTheBlockIsShort(t *testing.T) {
 func TestAnIncludeIsSeenBesideCode(t *testing.T) {
 	for _, text := range []string{
 		"```x``` is code.\n@AGENTS.md\n", "Write `<!--` first.\n@AGENTS.md\n<!-- note -->\n",
-		"A lone ` tick.\n\n@AGENTS.md\n", "- item\n    @AGENTS.md\n", "```\ncode\n```\n@AGENTS.md\n",
+		"## The ` key\n@AGENTS.md\nRun `make`.\n", "<!--\n```\n-->\n@AGENTS.md\n", "<!-- a --> @AGENTS.md\n",
+		"```\ncode\n```\n@AGENTS.md\n",
 		blockOf("x\n" + jairaMarkerLocal + "\n@AGENTS.md"),
 	} {
 		if !includes(text, "AGENTS.md") {
