@@ -1,7 +1,7 @@
 ---
 id: 01MB271G1ZVNEK8SQC88MFVY5G
 title: Der Diff neben einem Ticket findet auch Commits auf einem Sammel-Branch
-status: in-progress
+status: critique
 ready: true
 creator: Berk
 goal: "Wer ein Ticket oeffnet, das auf Abnahme wartet, sieht rechts immer dessen Code-Aenderungen, oder liest dort den wahren Grund, warum es keine gibt."
@@ -60,3 +60,4 @@ executed-by: opus-5-6 medium
 - **2026-12-30 00:57 · Berk** — Entscheidungen vor dem Bau: (1) CommitsForTicket bleibt unveraendert, weil damit Commits auf Tickets gestempelt werden; der Diff bekommt eine eigene Suche in core/gitrepo ueber HEAD plus alle lokalen und Remote-Branches. (2) Ein Commit, dessen Betreff nur andere Tickets im Klammerteil nennt, gehoert diesen und wird nicht gezeigt; ohne Ticket im Betreff zaehlt die Nennung im Text. Gemessen: von allen wartenden Tickets faellt so genau ein Commit weg (e7716c03b bei CXH98W). (3) Kopien (rebase, cherry-pick) erkennt man an Autor, Autorzeit und Betreff; gezeigt wird die auf dem ausgecheckten Branch, sonst die neueste. Patch-IDs waeren nach einem geloesten Konflikt verschieden. (4) Ein Ticket mit eigenem Branch geht den alten Weg, auch wenn der Branch schon gemerged ist.
 - **2026-12-30 01:05 · Berk** — Messung im jaira-Repo (4479 Commits, 145 Branches), bestes von 5 Laeufen, alle wartenden Tickets ohne eigenen Branch: vorher 59-99 ms, jetzt 74-119 ms, also 4 bis 52 ms mehr je Oeffnen. Tickets mit eigenem Branch gehen den alten Weg. Von Hand geprueft, nur lesend: R68J0X und 3ADC5S zeigen Code von origin/feat/wfhpzt, JAS3WT und BKHK32 von feat/cn3sy9.
 - **2026-12-30 01:05 · Berk** — Falle: jairas Sicherungsbranch jaira/board nennt in seinen Commits jedes Ticket mit der langen ID. Eine Suche nach der langen ID auf allen Branches zeigte darum bei fast jedem Ticket rund 50 fremde Dateien. Auf anderen Branches wird deshalb nur nach dem Kuerzel gesucht; ein Code-Commit mit nur der langen ID kommt in diesem Repo ausserhalb von HEAD nicht vor.
+- **2026-12-30 01:05 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
