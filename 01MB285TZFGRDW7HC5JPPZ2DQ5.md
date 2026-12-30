@@ -21,7 +21,7 @@ related: []
 follows: 01MAVJYVV2K84W0D10DQCN3SY9
 commits: []
 created-at: 2026-12-30T01:14:04Z
-updated-at: 2026-12-30T06:03:27Z
+updated-at: 2026-12-30T06:08:25Z
 updated-by: Berk
 claimed-by: PZ2DQ5-worker
 claimed-at: 2026-12-30T05:59:11Z
@@ -70,3 +70,4 @@ review-gaps: "noteRow.kind() went with the dimming; inbox.YourMove stays, the pa
 - **2026-12-30 06:02 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-30 06:03 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-30 06:03 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-30 06:08 · Berk** — waiting: bug hunt (subagent) and the internal/tui test run since 07:08
