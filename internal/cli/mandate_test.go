@@ -186,6 +186,18 @@ func TestForceOpensSignoffOnlyUnderTheMandate(t *testing.T) {
 			}
 		})
 	}
+	// Under the mandate it accepts and nothing else: parking it that way would
+	// read as accepted.
+	parked, ph := inSignoff(t)
+	leaves(t, parked, true, true, true)
+	callAs(t, "an agent")
+	if _, err := runCLI(t, parked, "move", ph, "--to", "blocked", "--reason", "r", "--force"); err == nil {
+		t.Error("forced out of signoff into a lane that accepts nothing")
+	}
+	if got := jsonCLI(t, parked, "show", ph); got["status"] != "signoff" || got["accepted_while_away"] != nil {
+		t.Errorf("status %v, accepted %v", got["status"], got["accepted_while_away"])
+	}
+
 	// Somebody else's ticket stays closed under the mandate too.
 	dir, h := inSignoff(t)
 	change(t, dir, h, func(d interface{ SetScalar(k, v string) error }) error {

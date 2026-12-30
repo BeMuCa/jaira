@@ -1,7 +1,7 @@
 ---
 id: 01MB2W24NAPKFR4D7RFT13AAMN
 title: "Sammel: Rechte und Absicherung (Vollmacht, Human-Gates, Dateinamen)"
-status: in-progress
+status: testing
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -34,7 +34,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T07:01:34Z
-updated-at: 2026-12-30T11:25:46Z
+updated-at: 2026-12-30T11:42:02Z
 updated-by: Sascha
 worker-on: "73ae-5413-18d7-ffe3-8431 2026-12-30T11:25:46Z"
 claimed-by: NVV6MG-94933
@@ -43,14 +43,8 @@ outcome-what: archive/delete ask the mandate; hunt closing line encodes shell ch
 outcome-why: "an agent must not get past a person's limit"
 outcome-resolves: "Q6F93S, QF2V5C, VW1WB1"
 executed-by: sonnet-5-6 medium
-review-summary: "Full review at 078171b9c (the last round touched the frontmatter module, so no delta shortcut). Under the mandate an agent's archive and delete of somebody else's ticket are refused, asked again on the state that goes. An agent can no longer leave a requires-human-exit lane or move past one, --force included; a person can. The hunt closing line writes shell characters in file names as %XX. set refuses parked-from and new field names that would write a line of their own. The last commit closes the three fix-now edges: the refusal and the accept lines say where a person runs them, and field names may hold inner spaces, '/' and combining marks."
-review-gaps: |-
-  note: edge: core/gate/gate.go:689 - a checkpoint lane with requires-option leaves the path when an agent unticks it (jaira dod --option --todo), and set board=<board without that lane> drops it too; needs a rule of its own, no built-in lane is both
-  note: limit: an agent that forges its environment or a terminal counts as the person; the ticket draws this boundary
-  note: elsewhere: core/ticket/frontmatter.go:418 - SetScalar reads the parser column as a byte offset, so a field whose name has a non-ASCII letter is written once and fails on the second set (frontmatter not valid YAML, file left unchanged; checked by run); there before this change, new ticket
-  note: elsewhere: internal/cli/reject.go:78 - the mandate holder is asked before the write, not again under the lock; there before this change
-  note: elsewhere: internal/tui/model.go:2960,2992 - the board TUI archives and deletes without asking the mandate; there before this change
-  note: elsewhere: internal/cli/web.go:263 - signal.Notify on SIGHUP re-enables a signal the parent ignored, so nohup jaira web still stops; there before this change
+review-summary: "none"
+review-gaps: none
 hunt-verdict: "pass: stop-after-fix, no hunt in round 2"
 test-verdict: "pass: review fix-now only: ticket, gate, shipped, wintrap, cli (Parked/Set/Mandate), role (shipped/skill) green (RC=0); whole suite: not run yet"
 review-verdict: "accept: all six criteria are met in the code and the three fix-now edges are closed; no blocker. Affected tests green at 078171b9c (the whole suite was not run)"
@@ -67,7 +61,7 @@ round: 3
 back-from: signoff
 back-by: person
 back-count: 1
-stop-after-fix: "true"
+stop-after-fix: ""
 given-back: 0 before round 2
 question: ""
 ---
@@ -88,7 +82,8 @@ question: ""
   proof: core/gate/humanexit_test.go TestHumanExitLaneIsNotWalkedPast (skip and --force)
 - [x] core/release/notes/<ID>.md
   proof: core/release/notes/13AAMN.md
-- [ ] [VW1WB1] An agent may accept out of a requires-human-exit lane (--force) only while the person is away AND has switched the mandate on; otherwise it works up to signoff. Test both cases and each one alone; release note and roles say so (decision Alex 2026-12-30)
+- [x] [VW1WB1] An agent may accept out of a requires-human-exit lane (--force) only while the person is away AND has switched the mandate on; otherwise it works up to signoff. Test both cases and each one alone; release note and roles say so (decision Alex 2026-12-30)
+  proof: core/gate/gate.go Violations.Holds/ByMandate; TestForceOpensSignoffOnlyUnderTheMandate (neither, each alone, both, others' ticket); release note and roles changed
 
 ## Options
 
@@ -168,3 +163,10 @@ question: ""
 - **2026-12-30 11:13 · Sascha** — report: archive/delete ask the mandate, hunt line encodes shell characters, agents cannot --force out of or walk past a requires-human-exit lane (also: field names checked in jaira set); pushed to origin, no PR | signoff, context 300k of 1000k, cache warm 60 min | person accepts; agent '--force after a spoken yes' no longer works (terminal, cockpit or jaira web); whole suite not run yet; no acceptance page made (steps are in review-check); edges: optional checkpoint or board switch takes a gate off the path, TUI archive/delete and reject race, 28NMRX, 94VN6R
 - **2026-12-30 11:25 · Sascha** — decision: ии должен принимать поэтому сделать через мандат если я отошел и дал мандат то он может принимать и работать сам если я отошел и не дел то он видет только до сингофф
 - **2026-12-30 11:25 · Sascha** — Given back from signoff: Alex's answer - agents accept only while the person is away and the mandate is on. Do the added DoD item, then on as usual.
+- **2026-12-30 11:38 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 11:38 · Sascha** — worked: critique on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 11:38 · Sascha** — worked: optimize on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 11:38 · Sascha** — waiting: fix-check hunter on the mandate change (sonnet) since 11:38
+- **2026-12-30 11:41 · Sascha** — bughunt: change: blocker: core/move/move.go:208-209 (with core/gate/gate.go:539-541) - class: a forced exit from a person's checkpoint under the mandate is recorded as acceptance wherever it goes, not only into the terminal lane (the non-force path asks gate.Accepts; the force path does not) - parking, or any other forward non-terminal lane, and a checkpoint before the work on a custom board; example: under the mandate 'jaira move <id> --to blocked --reason x --force' from signoff leaves status blocked with accepted-while-away set, the accepted note on the ticket, and 'jaira back' lists it under 'Accepted for you by the teamlead' though nothing was accepted; ran: probe test in a copy of HEAD (inSignoff + leaves(true,true,true) + callAs an agent), move exit 0, printed 'Accepted for the person'
+- **2026-12-30 11:41 · Sascha** — hunt report: 1 finding (change, blocker), note on 13AAMN | read whole: build.py, jaira-role-signoff SKILL.md, jaira-teamlead SKILL.md; read as a diff since eeedb7cc6: all other listed files, with move.go, gate.go (needsHuman, passedHumanLanes, mandateOwes, Holds), flow.go and setfields.go around the hunks | not checked: the full test suite was not run; custom boards with a second checkpoint read, not run
+- **2026-12-30 11:42 · Sascha** — bughunt: done at 7718266cd - fix check, 1 findings (1 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: .claude/skills/jaira/SKILL.md README.md core/gate/gate.go core/gate/humanexit_test.go core/gitrepo/hunt.go core/gitrepo/huntnames_test.go core/move/approved_test.go core/move/move.go core/move/move_test.go core/release/notes/13AAMN.md core/role/builtin/jaira-role-acceptance/SKILL.md core/role/builtin/jaira-role-acceptance/build.py core/role/builtin/jaira-role-signoff/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/role/jaira/SKILL.md core/shipped/shipped.sha256 core/ticket/fieldname_test.go core/ticket/frontmatter.go core/ticket/store.go docs/AGENTS.md docs/COMMANDS.md docs/PHONE.md internal/cli/archive.go internal/cli/commitsfrom_test.go internal/cli/delete.go internal/cli/donecommits_test.go internal/cli/export_test.go internal/cli/flow.go internal/cli/holdcap_test.go internal/cli/inboxderived_test.go internal/cli/leftbehind_test.go internal/cli/loopbrake_test.go internal/cli/mandate_test.go internal/cli/receiptlane_test.go internal/cli/setfields.go internal/cli/stalefile_test.go internal/cli/updatelift_test.go internal/cli/web.go internal/cli/workers_continue_test.go internal/cli/workers_overview_test.go

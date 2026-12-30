@@ -62,7 +62,7 @@ type Violation struct {
 	Field   string `json:"field,omitempty"`
 	Message string `json:"message"`
 	// ByMandate marks a person's checkpoint that --force opens to the teamlead
-	// acting for them.
+	// accepting for them.
 	ByMandate bool `json:"-"`
 }
 
@@ -537,7 +537,7 @@ func CheckAdvance(env Env, t *ticket.Ticket, req Request) Violations {
 			vs = append(vs, mandateOwes(env, t, cur, target, req)...)
 		} else {
 			v := needsHuman(cur)
-			v.ByMandate = req.IsActing && req.owns(t)
+			v.ByMandate = req.owns(t) && Accepts(env.Lanes, t.Status, target.ID, req.IsActing)
 			vs = append(vs, v)
 		}
 	}
@@ -717,8 +717,8 @@ func passedHumanLanes(lanes *lane.Set, t *ticket.Ticket, to int) Violations {
 }
 
 // Holds reports whether the refusals stop the move. force overrides them all,
-// except that a person's checkpoint opens only to a person, or out of it to the
-// teamlead while they are away with the mandate on.
+// except that a person's checkpoint opens only to a person, and to the teamlead
+// accepting while they are away with the mandate on.
 func (vs Violations) Holds(force, isPerson bool) bool {
 	return len(vs) > 0 && (!force ||
 		!isPerson && slices.ContainsFunc(vs, func(v Violation) bool { return v.Code == CodeNeedsHuman && !v.ByMandate }))

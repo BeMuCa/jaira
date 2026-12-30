@@ -1,4 +1,4 @@
-- ! An agent's `--force` takes your ticket out of a lane with `requires-human-exit` (signoff) only while you are away and have `jaira mandate` on; otherwise run that move yourself in a terminal of your own, in the cockpit, in the board or in `jaira web`. Run `jaira update --roles` so your agents know it
+- ! An agent's `--force` accepts your ticket (signoff to done) only while you are away and have `jaira mandate` on; otherwise run that move yourself in a terminal of your own, in the cockpit, in the board or in `jaira web`. Run `jaira update --roles` so your agents know it
 - ! An agent's `jaira move` that goes past a `requires-human-exit` lane without entering it is now refused (exit 3): move the ticket into that lane first
 - While `jaira mandate` is on, an agent's `jaira archive` and `jaira delete` of somebody else's ticket are refused (exit 3, `not_owner`)
 - The closing line of `jaira hunt` writes shell characters in file names as `%XX`, so it is safe to paste
