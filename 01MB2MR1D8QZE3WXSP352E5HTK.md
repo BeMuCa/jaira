@@ -1,7 +1,7 @@
 ---
 id: 01MB2MR1D8QZE3WXSP352E5HTK
 title: Auf der Personenliste kann niemand den Schluessel einer anderen Person mitnehmen oder entfernen
-status: testing
+status: in-progress
 ready: true
 creator: Berk
 assignee: Berk
@@ -21,7 +21,7 @@ commits:
   - d51065173449239da99b819256a73793b4fe51c3
   - b886aa676c67a5c50041c541142f3f3cbe92594a
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T05:57:08Z
+updated-at: 2026-12-30T05:57:09Z
 updated-by: Berk
 claimed-by: 2E5HTK-worker
 claimed-at: 2026-12-30T05:26:41Z
@@ -33,6 +33,10 @@ review-summary: none
 review-gaps: "removed people.goesBy, whose last caller went with the joining in 'people alias'; merge and join are one path now (leave). Left: list.join as a function of its own, a test reads the mailbox rule through it."
 test-verdict: "fail: stopped for the hunt"
 hunt-verdict: "fail: a fetch or 'mailbox on' moves the key off a shared line without anybody having said so"
+round: 2
+back-from: testing
+back-by: lane
+back-count: 1
 ---
 
 # Auf der Personenliste kann niemand den Schluessel einer anderen Person mitnehmen oder entfernen
