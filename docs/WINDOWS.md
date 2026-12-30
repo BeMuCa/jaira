@@ -10,6 +10,12 @@ What the heuristics react to: an unsigned executable with no version
 information that starts other programs (`git`, `gh`, `bash`, `wsl.exe`), and an
 install script that downloads, unpacks and writes the user `PATH`.
 
+## Why a release has two Windows zips
+
+One per processor: `jaira_<version>_windows_amd64.zip` for ordinary Intel and
+AMD PCs, `jaira_<version>_windows_arm64.zip` for Windows on ARM. A user needs
+one of them; `install.ps1` picks it.
+
 ## What a user can do
 
 - Check the download is the release artifact: compare the zip's SHA256

@@ -223,6 +223,9 @@ two copies: the install script writes `~/.local/bin`, `go install` writes
 A newer binary on an older board says so once per board and jaira version,
 on the first command after the upgrade:
 `this board was set up by an older version of jaira — run 'jaira update'`.
+That command also brings unedited lane files and the jaira section up to date by
+itself — except in a linked git worktree, where it writes neither: commit them
+from your main checkout.
 Run it in the repository:
 
 ```bash
