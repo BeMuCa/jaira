@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:03:57Z
-updated-at: 2026-12-30T08:02:19Z
+updated-at: 2026-12-30T08:02:22Z
 updated-by: Berk
 claimed-by: C1QSWR-worker
 claimed-at: 2026-12-30T07:57:31Z
@@ -30,7 +30,8 @@ claimed-at: 2026-12-30T07:57:31Z
 
 - [x] 3 Tage nach dem Ansehen oder 30 Tage nach dem Eintreffen verschwindet ein Eintrag, je nachdem, was zuerst kommt; Test mit gestellter Uhr
   proof: core/inbox/expiry_test.go TestCurrentLeavesOutWhatIsOver, TestAnEntryWithoutATimeStartsNow
-- [ ] Offene Fragen und Abnahmen bleiben, bis sie erledigt sind; danach gelten die Fristen; Test
+- [x] Offene Fragen und Abnahmen bleiben, bis sie erledigt sind; danach gelten die Fristen; Test
+  proof: core/inbox/expiry_test.go TestWhatIsOpenDoesNotExpire; a settled question leaves by itself as before (core/inbox/derive.go)
 - [ ] Beide Fristen stehen in den Settings (S), in Tagen, 0 heisst nie; ungueltige Werte werden erklaert; Test
 - [ ] Ein verschwundener Eintrag kommt nicht als neu zurueck, auch nicht nach jaira fetch; Test
 - [ ] Board, jaira inbox und jaira web zeigen dasselbe; Test
