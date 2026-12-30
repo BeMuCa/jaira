@@ -378,7 +378,7 @@ func TestAComputerTakesOnlyItsOwnKey(t *testing.T) {
 		{"is somebody else", "Anna: dev, id=o, jaira-key-M, jaira-key-O\n", "Bob", Rename,
 			"Anna: dev, id=o, jaira-key-O\nBob: id=mine, jaira-key-M\n"},
 		{"is somebody else, linked", "Anna: dev, id=o, jaira-key-M, jaira-key-O\n", "Bob", Link,
-			"Anna: dev, id=o, jaira-key-O\nBob: id=mine, jaira-key-M\n"},
+			"Anna: dev, id=o, jaira-key-M, jaira-key-O\n"}, // nobody was asked
 		{"renames the line of its two computers", "dev: jaira-key-M, jaira-key-O\n", "Berk", Rename,
 			"Berk: dev, id=mine, jaira-key-M, jaira-key-O\n"},
 	} {
@@ -390,7 +390,7 @@ func TestAComputerTakesOnlyItsOwnKey(t *testing.T) {
 		if got := string(l.Bytes()); got != header+c.want {
 			t.Errorf("%s: the list is\n%s", c.what, got)
 		}
-		if again, err := l.Claim(me, l.ByID("mine").Name, Join); again || err != nil {
+		if again, err := l.Claim(me, c.name, Link); again || err != nil {
 			t.Errorf("%s: a second time: %v, %v", c.what, again, err)
 		}
 	}

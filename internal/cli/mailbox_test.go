@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/BeMuCa/jaira/core/web"
 )
 
 const mailboxAsked = "Create your mailbox now?"
@@ -490,6 +492,75 @@ func TestTwoPeopleLeaveASharedLineWithTheirOwnKey(t *testing.T) {
 	}
 }
 
+// chooseName is a name the person chose on another board of the computer at dir.
+func chooseName(t *testing.T, dir, name string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(dir+"-home", "name"), []byte(name+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// With his key on a line that is somebody else's by now nothing moves unasked: he goes on
+// under it, is asked whether that is him, and the answer moves his key.
+func TestAKeyMovesOnlyWhenThePersonSaysWhoTheyAre(t *testing.T) {
+	for _, answer := range []string{"keyboard", "page"} {
+		ada, bob, grace := oldSharedLine(t)
+		his := ownPrint(t, bob, "dev")
+		typed(t, on(t, ada), "", "whoami", "--set", "Ada L")
+		if out, err := runAndSend(t, on(t, bob), "msg", "grace", "from the shared line"); err != nil {
+			t.Fatalf("%v\n%s", err, out)
+		}
+		chooseName(t, bob, "Bob")
+		before := lineOf(t, bob, "Ada L")
+		for _, args := range [][]string{{"fetch"}, {"mailbox", "on"}, {"inbox"}, {"msg", "grace", "again"}} {
+			if out, err := runAndSend(t, bob, args...); err != nil {
+				t.Errorf("%v: %v\n%s", args, err, out)
+			}
+		}
+		typed(t, on(t, grace), "", "inbox")
+		if out := typed(t, grace, "", "messages"); !strings.Contains(out, "from the shared line") {
+			t.Errorf("his message does not count:\n%s", out)
+		}
+		if after := lineOf(t, on(t, bob), "Ada L"); after != before || lineOf(t, bob, "Bob") != "" {
+			t.Errorf("moved unasked:\n%s", peopleOn(t, bob))
+		}
+		wantMailbox(t, bob, "on")
+		if q := openQuestion(bob); q.Ask != askIfYou || q.Here != "Ada L" {
+			t.Errorf("not asked whether he is her: %+v", q)
+		}
+		said := ""
+		if answer == "keyboard" {
+			said = typed(t, bob, "n\nBob\n", "init")
+		} else {
+			if err := answerFromPage(bob, web.NameAnswer{Do: "here", Name: "Bob"}); err != nil {
+				t.Fatal(err)
+			}
+			said = typed(t, bob, "", "inbox")
+		}
+		if !strings.Contains(said, "send it again") {
+			t.Errorf("%s: not said that the key has moved:\n%s", answer, said)
+		}
+		if ownPrint(t, bob, "Bob") != his || strings.Count(lineOf(t, bob, "Ada L"), "jaira-key-v1.") != 1 {
+			t.Errorf("%s: his key is not on his line alone:\n%s", answer, peopleOn(t, bob))
+		}
+	}
+}
+
+// Two computers of one person with one chosen name stay one person.
+func TestTwoComputersWithOneChosenNameAreNotSplit(t *testing.T) {
+	ada, laptop, _ := oldSharedLine(t)
+	chooseName(t, ada, "Ada")
+	chooseName(t, laptop, "Ada")
+	for _, dir := range []string{ada, laptop, ada} {
+		typed(t, on(t, dir), "", "fetch")
+		wantMailbox(t, dir, "on")
+	}
+	typed(t, on(t, laptop), "", "whoami", "--join")
+	if line := lineOf(t, laptop, "dev"); strings.Count(line, "id=") != 2 || strings.Count(line, "jaira-key-v1.") != 2 || lineOf(t, laptop, "Ada") != "" {
+		t.Errorf("not one line with both computers:\n%s", peopleOn(t, laptop))
+	}
+}
+
 // Who only shares a git name with a line takes no key off it, and is told what to do.
 func TestDistrustLeavesTheLineOfSomebodyElse(t *testing.T) {
 	anna, _ := sharedBoard(t)
@@ -513,7 +584,9 @@ func TestDistrustLeavesTheLineOfSomebodyElse(t *testing.T) {
 	if _, err := runAndSend(t, on(t, bob), "whoami", "--set", "dev"); exitCode(err) != ExitValidation {
 		t.Fatalf("whoami --set: %v", err)
 	}
-	typed(t, bob, "", "whoami", "--join")
+	if out := typed(t, bob, "", "whoami", "--join"); !strings.Contains(out, fp) {
+		t.Errorf("the key beside his is not named before he has one there:\n%s", out)
+	}
 	if out := typed(t, bob, "", "people", "distrust", fp); strings.Contains(out, "still stands") {
 		t.Errorf("their own line keeps the key:\n%s", out)
 	}

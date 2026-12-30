@@ -99,7 +99,8 @@ A signature of our own is needed.
   that no wrong clock deletes an unread message. A message may therefore stay longer.
 - jaira lists a computer's git name with its key by itself. Only that computer takes the key to
   another line (`people.List.Claim`, for `jaira whoami --set`, `--join` and `--here`), as a key on a
-  person's line reads what is written to them; the others must then confirm the key once. Keys of
+  person's line reads what is written to them, and only when the person says who they are: a fetch
+  moves none (`people.List.Unsaid`); the others must then confirm the key once. Keys of
   other computers stay on the line. What was sent under the old line and nobody fetched yet is shown
   as forged once the key has left it.
 - A key stays on the list until somebody takes it off: `jaira people distrust` on the user's own

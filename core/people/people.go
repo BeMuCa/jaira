@@ -421,6 +421,16 @@ func (l *List) Entry(me Me) *Person {
 	return nil
 }
 
+// Unsaid is a line with me's key and other computers' ids only, or nil: jaira 0.8 put the
+// keys of everybody with one git name on one line. Until the person says whether they are
+// the one it is about, they go on as that line and nothing on it changes.
+func (l *List) Unsaid(me Me) *Person {
+	if p := l.ByGit(me); p != nil && l.Entry(me) == nil && p.Has(me) {
+		return p
+	}
+	return nil
+}
+
 // Has says whether the computer me stands on the line p itself: by its id or its own
 // key. A name says nothing, two people can share one. What a command may do to the keys
 // of the list follows from it: it moves me's own key only, and takes another one off
@@ -464,7 +474,8 @@ func (l *List) ByGit(me Me) *Person {
 type How int
 
 const (
-	// Link gives me an entry or marks the one me has; it changes no name.
+	// Link gives me an entry or marks the one me has; it changes no name and moves
+	// no key, as nobody was asked: with an Unsaid line it does nothing.
 	Link How = iota
 	// Rename also makes name the jaira name of that entry.
 	Rename
@@ -481,6 +492,9 @@ const (
 // anything changed.
 func (l *List) Claim(me Me, name string, how How) (bool, error) {
 	name = strings.TrimSpace(name)
+	if how == Link && l.Unsaid(me) != nil {
+		return false, nil
+	}
 	p, other := l.Entry(me), l.Find(name)
 	// The name they already have here may be one check would refuse today.
 	if err := check(name); err != nil && (p == nil || p.Name != name) {

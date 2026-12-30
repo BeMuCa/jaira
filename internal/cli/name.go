@@ -71,7 +71,9 @@ func openQuestion(dir string) nameQuestion {
 	}
 	list, me := coreidentity.Lookup(dir)
 	mine, named := list.Entry(me), list.Find(q.Name)
-	switch {
+	switch unsaid := list.Unsaid(me); {
+	case unsaid != nil:
+		q.Ask, q.Here = askIfYou, unsaid.Name
 	case named != nil && named != mine:
 		// With an entry of their own already they said that it is not them.
 		if list.ByID(me.ID) == nil {
@@ -134,9 +136,11 @@ type otherKeys struct {
 func (k otherKeys) lines() []string {
 	var out []string
 	for _, name := range slices.Sorted(maps.Keys(k.Left)) {
-		out = append(out, fmt.Sprintf("Message keys of other computers stay on the line %s, only this computer's came along: %s. If one is yours, run on that computer: jaira whoami --set <name>, then jaira whoami --join.\n"+
-			"What you sent from that line and nobody fetched yet does not count as yours any more: send it again.",
-			inbox.Written(name), strings.Join(k.Left[name], ", ")))
+		if len(k.Left[name]) > 0 {
+			out = append(out, fmt.Sprintf("Message keys of other computers stay on the line %s, only this computer's came along: %s. If one is yours, run on that computer: jaira whoami --set <name>, then jaira whoami --join.",
+				inbox.Written(name), strings.Join(k.Left[name], ", ")))
+		}
+		out = append(out, fmt.Sprintf("What you sent from the line %s and nobody fetched yet does not count as yours any more: send it again.", inbox.Written(name)))
 	}
 	if len(k.Beside) > 0 {
 		out = append(out, fmt.Sprintf("Message keys of other computers on your line, which can read what is written to you: %s. If one is not yours, run: jaira people distrust <fingerprint>.", strings.Join(k.Beside, ", ")))
@@ -168,7 +172,7 @@ func writeName(dir, name string, how people.How) (otherKeys, error) {
 		}
 		did, err := l.Claim(me, name, how)
 		for name, keys := range was {
-			if p := l.Find(name); p != nil && !p.Has(me) && len(keys) > 0 {
+			if p := l.Find(name); p != nil && !p.Has(me) {
 				others.Left[p.Name] = keys
 			}
 		}
@@ -177,7 +181,7 @@ func writeName(dir, name string, how people.How) (otherKeys, error) {
 	if err != nil {
 		return others, err
 	}
-	if p := l.ByID(me.ID); p != nil && p.Has(people.Me{Key: me.Key}) {
+	if p := l.ByID(me.ID); p != nil {
 		others.Beside = inbox.Fingerprints(p.OtherKeys(me))
 	}
 	return others, nil
@@ -219,10 +223,15 @@ func nameHere(dir, name string) (otherKeys, error) {
 	return others, keepName(dir)
 }
 
-// joinName puts the person on the entry that has the name of this computer.
+// joinName puts the person on the entry openQuestion asks about, else on the one that has
+// the name of this computer.
 // The entry keeps the name it shows: joining was a yes to who they are.
 func joinName(dir string) (otherKeys, error) {
-	others, err := writeName(dir, coreidentity.MachineName(), people.Join)
+	name := coreidentity.MachineName()
+	if q := openQuestion(dir); q.Ask == askIfYou {
+		name = q.Here
+	}
+	others, err := writeName(dir, name, people.Join)
 	if err != nil {
 		return others, err
 	}
@@ -232,19 +241,20 @@ func joinName(dir string) (otherKeys, error) {
 // linkName puts the name of this computer on the people list of the board at
 // dir where that takes no answer: nobody has the name, or the entry is found
 // by git and nobody's id is on it. Anything else is left for openQuestion.
-func linkName(dir string) (otherKeys, error) {
+func linkName(dir string) error {
 	name := coreidentity.MachineName()
 	if name == "" || coreidentity.ByEnv() {
-		return otherKeys{}, nil
+		return nil
 	}
 	list, me := coreidentity.Lookup(dir)
-	if list.ByID(me.ID) != nil {
-		return otherKeys{}, nil
+	if list.ByID(me.ID) != nil || list.Unsaid(me) != nil {
+		return nil
 	}
 	if p := list.Find(name); p != nil && p != list.Entry(me) {
-		return otherKeys{}, nil
+		return nil
 	}
-	return writeName(dir, name, people.Link)
+	_, err := writeName(dir, name, people.Link)
+	return err
 }
 
 // forAgent reports whether an agent runs this command. One whose harness gives
@@ -375,12 +385,10 @@ func settleName(a asker, dir string) {
 		if !online {
 			return
 		}
-		others, err := linkName(dir)
+		err := linkName(dir)
+		var others otherKeys
 		switch q.Ask {
 		case "":
-			for _, line := range others.lines() {
-				a.say("%s", line)
-			}
 			if err != nil {
 				a.say("jaira: not on this board's people list yet: %v", err)
 			}
@@ -550,19 +558,20 @@ func nameFailure(err error) error {
 
 // answerFromPage carries out an answer given on the page 'jaira web' serves.
 func answerFromPage(dir string, a web.NameAnswer) error {
+	var others otherKeys
 	var err error
 	switch a.Do {
 	case "set":
 		if err = coreidentity.SetMachineName(a.Name); err == nil {
 			// What fails here is asked again, or done by the next fetch.
-			_, _ = linkName(dir)
+			_ = linkName(dir)
 		}
 	case "join":
-		_, err = joinName(dir)
+		others, err = joinName(dir)
 	case "here":
-		_, err = nameHere(dir, a.Name)
+		others, err = nameHere(dir, a.Name)
 	case "rename":
-		_, err = writeName(dir, coreidentity.MachineName(), people.Rename)
+		others, err = writeName(dir, coreidentity.MachineName(), people.Rename)
 	case "keep":
 		err = keepName(dir)
 	default:
@@ -573,6 +582,13 @@ func answerFromPage(dir string, a web.NameAnswer) error {
 		return fmt.Errorf("%w: %v", web.ErrConflict, err)
 	case errors.Is(err, people.ErrBadName):
 		return fmt.Errorf("%w: %v", web.ErrInvalid, err)
+	}
+	if err == nil && len(others.Left) > 0 {
+		// The page has no place for an answer: the inbox says it.
+		if s, _ := nameBoard(dir); s != nil {
+			now := time.Now().UTC()
+			_, err = inbox.Record(s.RepoStateDir(), inbox.Entry{Key: "leftline:" + now.Format(time.RFC3339Nano), Kind: inbox.FirstKey, At: now, Text: strings.Join(others.lines(), " ")})
+		}
 	}
 	return err
 }

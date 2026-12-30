@@ -56,7 +56,9 @@ you changed the one of the computer.
 
 The message key of this computer goes to that line with you. Keys of other
 computers stay where they are, and the answer names them: only a command on the
-computer a key belongs to takes it to another line.
+computer a key belongs to takes it to another line. While your key stands on a
+line with somebody else's user id, jaira asks whether that is you, and you go on
+under that line until you say.
 
 The user id proves nothing: whoever may push to the repository can write any id
 into the list. jaira allows nothing because of one.

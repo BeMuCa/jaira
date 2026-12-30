@@ -1,7 +1,7 @@
 ---
 id: 01MB2MR1D8QZE3WXSP352E5HTK
 title: Auf der Personenliste kann niemand den Schluessel einer anderen Person mitnehmen oder entfernen
-status: optimize
+status: in-progress
 ready: true
 creator: Berk
 assignee: Berk
@@ -19,8 +19,9 @@ related: []
 follows: 01MAVJY9KFK1KY9S9TA3ZX93X2
 commits:
   - d51065173449239da99b819256a73793b4fe51c3
+  - b886aa676c67a5c50041c541142f3f3cbe92594a
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T05:50:02Z
+updated-at: 2026-12-30T05:57:09Z
 updated-by: Berk
 claimed-by: 2E5HTK-worker
 claimed-at: 2026-12-30T05:26:41Z
@@ -29,6 +30,13 @@ outcome-what: "A computer moves or removes only its own message key on the peopl
 outcome-why: "Keys of two people can stand on one line since 0.8; join, alias and distrust went by the name alone, so one could take or remove the other's key."
 outcome-resolves: "One rule in core/people (Person.Has, List.leave) and Box.holds; tests per item. Checked: a lost race runs the change again on the newer list, offline changes nothing, a computer without a key, damaged key words, two lines of one name."
 review-summary: none
+review-gaps: "removed people.goesBy, whose last caller went with the joining in 'people alias'; merge and join are one path now (leave). Left: list.join as a function of its own, a test reads the mailbox rule through it."
+test-verdict: "fail: stopped for the hunt"
+hunt-verdict: "fail: a fetch or 'mailbox on' moves the key off a shared line without anybody having said so"
+round: 2
+back-from: testing
+back-by: lane
+back-count: 1
 ---
 
 # Auf der Personenliste kann niemand den Schluessel einer anderen Person mitnehmen oder entfernen
@@ -75,3 +83,11 @@ review-summary: none
 - **2026-12-30 05:49 · Berk** — Vor dem Wechsel liest writeName noch die Nachrichten der geteilten Zeile (takeSharedMail): danach holt dieser Rechner den Posteingang jener Zeile nicht mehr. Was man selbst von der geteilten Zeile verschickt hat und noch niemand geholt hat, gilt danach als nicht bewiesen; der Schluessel muesste dafuer auf der fremden Zeile bleiben, und genau das soll er nicht. whoami sagt es.
 - **2026-12-30 05:49 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
 - **2026-12-30 05:50 · Berk** — worked: critique on opus-5-6 low (by jaira move)
+- **2026-12-30 05:50 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
+- **2026-12-30 05:52 · Berk** — waiting: bug hunt (agent of this worker) and the six test parts of internal/cli since 06:52
+- **2026-12-30 05:55 · Berk** — bughunt: change: blocker: core/identity/name.go:124, internal/cli/fetch.go:208, internal/cli/name.go:558,564-569 - class: Claim now takes this computer's key off a shared line on every path, but only the terminal commands say so; the other paths move it silently, and what the person sent from that line and nobody fetched yet then reaches the recipient as 'forged or changed'. Paths: (a) 'jaira fetch', also the background one, drops the answer of linkName; (b) 'jaira mailbox on', and by reading a waiting mailbox in PublishKey/msg and the Chat tab, go through Box.Link -> LinkEntry -> Claim, which has neither the notice nor takeSharedMail, so messages waiting for the shared line are not fetched first either; (c) answerFromPage drops it for set, join, here and rename; (d) name.go:171 'len(keys) > 0' says nothing where the line left has another id but no other key (read). Example: line 'Ada L: dev, id=ada, keyBob, keyAda' (from 0.8), Bob sent grace a message, his computer gets the name Bob on another board (~/.jaira/name), then 'jaira fetch' or 'jaira mailbox on' here: the key moves to a new line Bob, stdout and stderr say nothing about it, grace sees 'forged or changed message' instead of the text. With 'mailbox on' a message waiting for dev never reaches Bob; with 'fetch' it does. ran: scratch test on oldSharedLine, same test on d51065173^: there grace reads Bob's message as genuine (the waiting message was missed there too)
+- **2026-12-30 05:55 · Berk** — bughunt: change: internal/cli/name.go:180 - class: other_keys.beside is empty whenever this computer has no key on the line yet, though other keys stand there and read what is written to the person; example: Anna's line 'dev: keyAnna', Bob has the same git name and no mailbox, 'jaira whoami --join --json' answers beside: [], the next 'jaira inbox' puts his key beside hers without naming hers, and only a later 'whoami --set dev' lists it. Help, COMMANDS.md and the release note say the answer names keys of other computers on your line. Not a blocker: nothing is written wrongly. ran: scratch test (join: beside [], set afterwards: beside [6375-...])
+- **2026-12-30 05:55 · Berk** — bughunt: pre-existing: core/people/people.go:418 with internal/cli/name.go:241-247 - class: two computers of one person with the same chosen name and a line without an id are split into two people, unasked and for good; example: line 'dev: keyA, keyB' (from 0.8), both computers have the name Ada: the fetch of the first puts its id on dev, the fetch of the second finds an id there, takes dev for somebody else and makes a new line Ada; openQuestion then asks neither, because each has an entry by id. blame: f55b1accae, 435a2356ae (before the ticket); the split is the same on d51065173^, there the second computer ends with mailbox none, now with a mailbox of its own as its key moves too. ran: scratch test, two fetches
+- **2026-12-30 05:55 · Berk** — hunt report: 3 findings, 2 of them change (1 blocker), all as notes on 2E5HTK | read whole: core/people, core/identity (without tests), core/inbox trust.go mailbox.go box.go keys.go, internal/cli name.go people.go fetch.go whoami.go, notes and ADR 0080; COMMANDS.md and the tests of the change mostly as a diff; rest of core/inbox not read | not checked: the paths by the Chat tab, the web page and msg with a waiting mailbox only by reading; no internal/cli suite was run, only single scratch tests, as another run was going on; the small window between takeSharedMail and the write of the list was not made to happen
+- **2026-12-30 05:55 · Berk** — bughunt: done at b886aa676 - first hunt, 3 findings (2 change, 1 of them blockers, 1 pre-existing); concurrency, error paths, input, permissions checked; files: core/inbox/mailbox.go core/inbox/trust.go core/people/keys_test.go core/people/people.go core/people/people_test.go core/release/notes/2E5HTK.md docs/COMMANDS.md docs/adr/0080-sync-messages-are-encrypted-and-signed.md internal/cli/fetch.go internal/cli/mailbox_test.go internal/cli/name.go internal/cli/people.go internal/cli/people_test.go internal/cli/whoami.go
+- **2026-12-30 05:57 · Berk** — decision (worker 2026-12-30): root fix for the hunt's blocker: only a person's word (whoami --set, --join, --here, or the answer at the board or the page) moves a key. Linking by itself (fetch, mailbox on) changes nothing on a line that has this computer's key and somebody else's id; the person goes on under that line, as they do under git's name today, and is asked whether it is them. This also ends the split of two computers of one person.
