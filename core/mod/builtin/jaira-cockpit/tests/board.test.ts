@@ -7622,6 +7622,17 @@ describe('the overview', () => {
     expect(ran(w, 'jaira', 'pr')).toHaveLength(2)
   })
 
+  test('an interval of a minute runs every minute, also when it was opened just after a look', async ($, on) => {
+    const w = world(on)
+    w.prReads = [PRS]
+    w.files.set('/home/a/.jaira/settings.json', JSON.stringify({ every: { 'cockpit-pull-requests': '1m' } }))
+    await startSession($)
+    await w.clock.advance(60_005)
+    await (await $.ui.mount(BAND)).press({ key: 'overview' })
+    for (let i = 0; i < 3; i++) await w.clock.advance(60_000)
+    expect(ran(w, 'jaira', 'pr')).toHaveLength(4)
+  })
+
   test('many pull requests are all listed', () => {
     const { rows } = prsOf(JSON.stringify({ prs: Array.from({ length: 300 }, (_, i) => PR(i + 1, { title: 'x'.repeat(5000) })) }))
     expect(rows).toHaveLength(300)

@@ -110,7 +110,7 @@ var Recurrings = []Recurring{
 		Does:  "Asks the system to report changes in folders that were not there before.",
 		Fixed: "it only looks whether the folders exist; without it their changes would show late"},
 	{ID: EveryWebFetch, Name: "Fetch for the page", In: InWeb, Default: time.Minute, Min: 30 * time.Second,
-		Does: "Fetches the refs of the projects somebody looks at on the page, the others every 10 minutes.",
+		Does: "Fetches the refs of the projects somebody looks at on the page, the others every 10 minutes, or at this interval where it is longer.",
 		Why:  "each one asks the server your whole team shares",
 		Also: "the opening of a project on the page. A change counts from the next start of 'jaira web'"},
 	{ID: "web-page", Name: "Reload the page", In: InWeb, Default: time.Minute,

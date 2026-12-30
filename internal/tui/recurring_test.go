@@ -71,7 +71,7 @@ func TestAnIntervalIsChangedOnThePageAndCountsInTheOpenBoard(t *testing.T) {
 		}
 		m.key(key("enter"))
 	}
-	boardRuns.Store(boardRun{m.store.Root, settings.EveryFetch}, time.Now().Add(-4*time.Minute))
+	boardRuns.Store(boardRun{m.store.Root, fetchTried}, time.Now().Add(-4*time.Minute))
 	if isFetchDue(m.store.Root) {
 		t.Error("a fetch is due after 4 of 10 minutes")
 	}
@@ -112,6 +112,7 @@ func TestTheRunsOfOneBoardAreNotAnothers(t *testing.T) {
 	if at := lastRun(settings.EveryFetch, "/b", t.TempDir()); !at.IsZero() {
 		t.Errorf("the other board fetched at %v", at)
 	}
+	noteRun("/a", fetchTried)
 	if isFetchDue("/a") || !isFetchDue("/b") {
 		t.Error("the fetch of one board counts for the other")
 	}
@@ -135,6 +136,36 @@ func TestThePageSaysThatTheEntryCannotBeRead(t *testing.T) {
 	}
 	if out := stripANSI(m.settingsScreen.render(60, 20)); strings.Count(out, "\n")+1 > 20 || !strings.Contains(out, "esc back") {
 		t.Errorf("too long for the terminal:\n%s", out)
+	}
+}
+
+// The last run is when the work was done, not when a timer for it was.
+func TestTheLastRunIsNotedWhereTheWorkIsDone(t *testing.T) {
+	m := newTestModel(t, 150, 40)
+	root := m.store.Root
+	for _, id := range []string{settings.EveryBoardFiles, settings.EveryBoardReparse} {
+		if ranAt(root, id).IsZero() {
+			t.Errorf("%s: not noted though the board has just opened", id)
+		}
+	}
+	old := time.Now().Add(-time.Hour)
+	for _, id := range []string{settings.EveryBoardFiles, settings.EveryBoardRefs} {
+		boardRuns.Store(boardRun{root, id}, old)
+	}
+	if err := m.reload(); err != nil {
+		t.Fatal(err)
+	}
+	if ranAt(root, settings.EveryBoardFiles).Equal(old) || ranAt(root, settings.EveryBoardRefs).Equal(old) {
+		t.Error("a look a change started is not noted")
+	}
+	// No remote: tried, so not again with the next tick, and no run to show.
+	if m.refSync.Usable() == nil {
+		t.Fatal("the test board has a remote")
+	}
+	boardRuns.Delete(boardRun{root, settings.EveryFetch})
+	fetchRefs(m.refSync)()
+	if !ranAt(root, settings.EveryFetch).IsZero() || isFetchDue(root) {
+		t.Errorf("fetched %v, due again %v", ranAt(root, settings.EveryFetch), isFetchDue(root))
 	}
 }
 

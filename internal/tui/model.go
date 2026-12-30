@@ -534,7 +534,7 @@ func New(s *ticket.Store) (*Model, error) {
 	// The board lists every 2 seconds, so it is the one reader worth a cache of
 	// decoded tickets; the CLI is one-shot and never asks for it.
 	s.EnableCache()
-	m.fullAt = time.Now()
+	m.fullRead()
 	if err := m.reload(); err != nil {
 		return nil, err
 	}
@@ -570,7 +570,7 @@ func (m *Model) switchBoard(root string) tea.Cmd {
 	m.refSync.Kept = m.keptFile
 	s.Recorder = m.refSync
 	s.EnableCache()
-	m.fullAt = time.Now()
+	m.fullRead()
 	m.scroll = map[string]int{}
 	m.laneIdx, m.cardIdx = 0, 0
 	m.detail = nil
@@ -617,6 +617,7 @@ func (m *Model) reload() error {
 	refs, err := m.refSync.ReadRefs()
 	if err == nil {
 		m.refs, m.refsAt = refs, time.Now()
+		noteRun(m.store.Root, settings.EveryBoardRefs)
 	} else {
 		// A passing git hiccup must not take every ticket without a file off the
 		// board: the last reading stays, and the next tick asks again.
@@ -650,6 +651,7 @@ func (m *Model) reload() error {
 // diff — stays as the last reload read it. An idle board runs only this, every
 // two seconds.
 func (m *Model) rescan() error {
+	noteRun(m.store.Root, settings.EveryBoardFiles)
 	lanes, err := lane.LoadBoard(m.store.Root, m.boardName)
 	if errors.Is(err, lane.ErrNoSuchBoard) {
 		// Its lanes went away under the open board: today's board is what
@@ -1374,9 +1376,8 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// once per interval. It also drops cache entries for paths that no longer
 		// exist.
 		if time.Since(m.fullAt) >= interval(settings.EveryBoardReparse) {
-			noteRun(m.store.Root, settings.EveryBoardReparse)
 			m.store.ForgetAll()
-			m.fullAt = time.Now()
+			m.fullRead()
 		}
 		// The release cache is read again here, not only at construction: the
 		// check runs hourly, and a board left open all day would otherwise
@@ -1386,9 +1387,7 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.versionAt = time.Now()
 		}
 		// Preserve the cursor and any open pane across a background refresh.
-		noteRun(m.store.Root, settings.EveryBoardFiles)
 		if time.Since(m.refsAt) >= refReadEvery() {
-			noteRun(m.store.Root, settings.EveryBoardRefs)
 			_ = m.reload()
 		} else {
 			_ = m.rescan()

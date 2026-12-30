@@ -969,11 +969,11 @@ async function reapMerged($: EngineInterface): Promise<void> {
   if (await carries($)) return
   if (!board || (await herdr($)) === undefined) return
   const now = await $.clock.now()
-  if (reapedAt !== undefined && now - reapedAt < intervals['cockpit-cleanup']) return
+  if (reapedAt !== undefined && now - reapedAt < intervals['cockpit-cleanup'] - HALF_A_LOOK_MS) return
   reapedAt = now
-  ran.set('cockpit-cleanup', now)
   const script = await spawnScript($)
   if (script === undefined) return
+  ran.set('cockpit-cleanup', now)
   const [sh = 'bash', spawn = ''] = script
   await run($, [sh, spawn.replace(/spawn\.sh$/, 'reap.sh'), board.repo], board.repo, 120_000)
 }
@@ -1247,6 +1247,9 @@ async function isNudgeDue($: EngineInterface, threshold: number, limit: number):
 // How often each of these is done, as the person has it in their settings.json. Read
 // again every minute, so a change counts in a session that runs.
 let intervals = intervalsOf(undefined)
+// What is asked for once a minute is due half a minute early: a look that comes a few
+// milliseconds before the interval is over would otherwise wait for the next one.
+const HALF_A_LOOK_MS = 30_000
 // The timers that run, each with the interval it was started for.
 const repeats = new Map<Repeated, { ms: number; timer: { cancel: () => void } }>()
 // When each task ran last here, and which of that is not on file yet.
@@ -2475,7 +2478,7 @@ async function prsRead($: EngineInterface): Promise<void> {
 
 // Each minute: due only while the pane is open.
 async function refreshPrs($: EngineInterface): Promise<void> {
-  if (overviewOpen && (await $.clock.now()) - prsReadAt >= intervals['cockpit-pull-requests']) await readPrs($)
+  if (overviewOpen && (await $.clock.now()) - prsReadAt >= intervals['cockpit-pull-requests'] - HALF_A_LOOK_MS) await readPrs($)
 }
 
 // A tab of the Overview pane; Reports starts on the list of tickets.

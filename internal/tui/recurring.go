@@ -35,6 +35,12 @@ type boardRun struct{ root, id string }
 
 func noteRun(root, id string) { boardRuns.Store(boardRun{root, id}, time.Now()) }
 
+// fullRead marks that every ticket is read anew now.
+func (m *Model) fullRead() {
+	m.fullAt = time.Now()
+	noteRun(m.store.Root, settings.EveryBoardReparse)
+}
+
 func ranAt(root, id string) time.Time {
 	if at, ok := boardRuns.Load(boardRun{root, id}); ok {
 		return at.(time.Time)

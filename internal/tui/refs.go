@@ -34,14 +34,18 @@ func refFetchEvery() time.Duration { return interval(settings.EveryFetch) }
 
 // fetchDue fetches when the interval since the last fetch of this board is over.
 func fetchDue(y *refsync.Syncer) tea.Cmd {
-	if y == nil || !isFetchDue(y.Store.Root) {
+	if y == nil || y.Store == nil || !isFetchDue(y.Store.Root) {
 		return nil
 	}
 	return fetchRefs(y)
 }
 
+// fetchTried marks when the board started a fetch, whatever became of it. The page shows
+// the ones that had a remote to ask.
+const fetchTried = "fetch-tried"
+
 func isFetchDue(root string) bool {
-	return time.Since(ranAt(root, settings.EveryFetch)) >= refFetchEvery()
+	return time.Since(ranAt(root, fetchTried)) >= refFetchEvery()
 }
 
 // refFetchedMsg carries the result of a background fetch back into the update
@@ -173,8 +177,13 @@ func fetchRefs(y *refsync.Syncer) tea.Cmd {
 	if y == nil {
 		return nil
 	}
-	noteRun(y.Store.Root, settings.EveryFetch)
+	if y.Store != nil {
+		noteRun(y.Store.Root, fetchTried)
+	}
 	return func() tea.Msg {
+		if y.Store != nil && y.Usable() == nil {
+			noteRun(y.Store.Root, settings.EveryFetch)
+		}
 		// After a background fetch of another process rather than beside it.
 		// This one still runs, late if need be: it is what tells the board.
 		release, _ := y.HoldFetch(time.Minute)

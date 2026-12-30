@@ -203,7 +203,9 @@ notifications are turned off in ~/.jaira/settings.json ("notify-off": true).`,
 			if err != nil {
 				return err
 			}
-			bgrun.Note(refs.RepoState(), settings.EveryFetch)
+			if refs.Usable() == nil {
+				bgrun.Note(refs.RepoState(), settings.EveryFetch)
+			}
 			// Every command starts a fetch in the background, so this is where
 			// a name chosen on this computer reaches each board it is used on.
 			// Not getting there costs nothing: the next fetch tries again.
