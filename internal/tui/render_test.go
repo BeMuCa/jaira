@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -35,9 +36,13 @@ func newTestStore(t *testing.T) *ticket.Store {
 	}
 
 	now := time.Now()
+	n := 0
 	mk := func(title, status string, ready bool, blockedBy []string, commits []string) *ticket.Ticket {
+		// The handle is fixed (71XQZZ, 72XQZZ, ...): a random one can start
+		// with what a test types, and is then found by it.
+		n++
 		f := map[string]string{
-			ticket.FieldID:        ticket.NewID(now),
+			ticket.FieldID:        ticket.NewID(now)[:20] + fmt.Sprintf("7%dXQZZ", n),
 			ticket.FieldTitle:     title,
 			ticket.FieldStatus:    status,
 			ticket.FieldReady:     boolStr(ready),

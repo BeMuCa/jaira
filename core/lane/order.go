@@ -433,6 +433,59 @@ func laneFiles(dir, id string) ([]string, error) {
 	return out, nil
 }
 
+// LaneFile is the file of this board that holds lane id, whatever its name, or
+// "" when none does. Two holders are refused, both named, rather than one
+// picked: ErrManyLaneFiles.
+func LaneFile(root, id string) (string, error) {
+	files, err := laneFiles(ProjectLanesDir(root), id)
+	if err != nil {
+		return "", err
+	}
+	if len(files) > 1 {
+		return "", manyLaneFiles(id, files)
+	}
+	if len(files) == 0 {
+		return "", nil
+	}
+	return files[0], nil
+}
+
+func manyLaneFiles(id string, files []string) error {
+	return fmt.Errorf("%w: lane %q is defined by %s — keep one of them",
+		ErrManyLaneFiles, id, strings.Join(files, " and "))
+}
+
+// Use copies l onto this board: into the file that already holds it, or
+// <id>.md. An existing copy is replaced only with overwrite, and a file that
+// holds another lane never.
+func Use(root string, l *Lane, overwrite bool) (string, error) {
+	held, err := LaneFile(root, l.ID)
+	if err != nil {
+		return "", err
+	}
+	dir := ProjectLanesDir(root)
+	if held == "" {
+		dst := filepath.Join(dir, l.ID+".md")
+		if b, err := os.ReadFile(dst); err == nil {
+			if other, err := parse(b, dst, false); err == nil && other.ID != l.ID {
+				return "", fmt.Errorf("%w: %s holds lane %q, not %q — rename it first", ErrLaneFileTaken, dst, other.ID, l.ID)
+			}
+		}
+		return Export(l, dir, overwrite)
+	}
+	if !overwrite {
+		return "", fmt.Errorf("%s already exists; refusing to overwrite", held)
+	}
+	b, err := Bytes(l)
+	if err != nil {
+		return "", err
+	}
+	return held, os.WriteFile(held, b, 0o644)
+}
+
+// ErrLaneFileTaken is Use's refusal to replace a file that holds another lane.
+var ErrLaneFileTaken = errors.New("lane file holds another lane")
+
 // Remove takes a lane off this board — never out of the catalogue — refusing
 // when any ticket currently sits in it, naming them: a lane that vanishes
 // under a ticket leaves it in a lane nothing knows. The board is its lane

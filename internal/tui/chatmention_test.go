@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/BeMuCa/jaira/core/inbox"
+	"github.com/BeMuCa/jaira/core/milestone"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -114,7 +115,13 @@ func TestTypingAnAtSuggests(t *testing.T) {
 	t.Setenv("JAIRA_USER", "ada")
 	m := newInboxModel(t, 120, 35)
 	withPeople(t, "Berk Can: bemuca\nBerk Cansu: cansu\ngrace: grace@example.test\nada: ada@example.test\n")
-	if _, err := m.createMilestone("q4-release", "", nil); err != nil {
+	// The ID is fixed like the ticket handles: a rolled one can start with
+	// what is typed below.
+	if _, err := milestone.Create(m.store.Root, m.store, m.refSync, func([]*milestone.Milestone) (*milestone.Milestone, error) {
+		ms := milestone.New("q4-release", 0, time.Now())
+		ms.ID = "7MXQZZ"
+		return ms, nil
+	}); err != nil {
 		t.Fatal(err)
 	}
 	if err := m.reload(); err != nil {
@@ -178,5 +185,21 @@ func TestTypingAnAtSuggests(t *testing.T) {
 	m.chatIdx = 0
 	if got := inserts("ask @berk @gr"); !slices.Equal(got, []string{"grace"}) {
 		t.Errorf("the next @ suggests %q", got)
+	}
+
+	// A ticket whose handle starts with what is typed is suggested, behind the
+	// people ("berk" among them by now: it is a chat partner).
+	now := time.Now()
+	if _, err := m.store.Create(map[string]string{
+		ticket.FieldID: ticket.NewID(now)[:20] + "BESBC6", ticket.FieldTitle: "Handle like a name",
+		ticket.FieldStatus: "backlog", ticket.FieldCreatedAt: ticket.FormatTime(now), ticket.FieldUpdatedAt: ticket.FormatTime(now),
+	}, nil, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.reload(); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(inserts("ask @be"), ","); got != "berk,Berk Can,Berk Cansu,BESBC6" {
+		t.Errorf("with the ticket BESBC6, @be suggests %q", got)
 	}
 }
