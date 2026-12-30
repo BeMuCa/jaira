@@ -1,7 +1,7 @@
 ---
 id: 01MAVJYC3F2KDMMJYD5MBKHK32
 title: "Die Eingabezeile im Chat steht unter der Unterhaltung, nicht unter der Personenliste"
-status: signoff
+status: done
 ready: true
 creator: Berk
 assignee: Berk
@@ -16,9 +16,14 @@ tags:
 blocked-by: []
 related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
-commits: []
+commits:
+  - aeaa2c3ed45c97314008a0308245205e661e39f2
+  - 15861994e56d6129e03d614bf0e0929d046579a0
+  - 413c724e3a3b2a3f4e82b5f1863d173fdf6b6203
+  - f5212aab59a86888adc6bb3100029a5349d49691
+  - c2964600c9a96bb4fbae3127c1e93ec1db9fc073
 created-at: 2026-12-27T11:07:32Z
-updated-at: 2026-12-30T02:04:53Z
+updated-at: 2026-12-30T02:04:54Z
 updated-by: Berk
 claimed-by: CN3SY9-worker
 claimed-at: 2026-12-27T22:58:15Z
