@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:27Z
-updated-at: 2026-12-30T07:53:49Z
+updated-at: 2026-12-30T07:53:52Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -27,8 +27,8 @@ outcome-resolves: "internal/tui/notetickets.go, wired into keyComms and openChat
 executed-by: opus-5-6 medium
 review-summary: "none"
 review-gaps: none
-test-verdict: "pass: go test ./internal/tui -run 'TestM|Chosen|Chat|Mention|Comms|Inbox|Logbook|Enter|Answer|Missing' green, the new tests fail without the corrections; real board in tmux: m on the entry naming two tickets lists both, enter opens the second, esc leads back to the entry; m on the question from a chat lists three. Failure path: an unknown or filed ticket is named in the footer, nothing opens. Writes nothing new. Item 6 left for the person; whole suite: not run (tests: affected)"
-hunt-verdict: "pass: closing hunt done at 39fd2b8cf, 3 readings, 1 blocker found and fixed, 1 small change finding as a note, 1 pre-existing (b on a blocker opens a file left behind); nothing on permissions or secrets"
+test-verdict: "pass: go test ./internal/tui -run 'TestM|Chosen|Mention|Comms|Inbox|Logbook|Enter|Missing' green after the last correction, earlier rounds as noted; item 6 left for the person; whole suite: not run (tests: affected)"
+hunt-verdict: "pass: closing hunt done at 39fd2b8cf; stop-after-fix, no hunt in round 3"
 round: 3
 back-from: review
 back-by: lane
