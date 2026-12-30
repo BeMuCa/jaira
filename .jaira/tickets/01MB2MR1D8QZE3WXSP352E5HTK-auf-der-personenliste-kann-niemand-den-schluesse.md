@@ -1,7 +1,7 @@
 ---
 id: 01MB2MR1D8QZE3WXSP352E5HTK
 title: Auf der Personenliste kann niemand den Schluessel einer anderen Person mitnehmen oder entfernen
-status: in-progress
+status: testing
 ready: true
 creator: Berk
 assignee: Berk
@@ -20,8 +20,9 @@ follows: 01MAVJY9KFK1KY9S9TA3ZX93X2
 commits:
   - d51065173449239da99b819256a73793b4fe51c3
   - b886aa676c67a5c50041c541142f3f3cbe92594a
+  - 69b894cf97d95eea77ea203f45d9f9bcec5eb2c2
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T05:57:09Z
+updated-at: 2026-12-30T06:00:42Z
 updated-by: Berk
 claimed-by: 2E5HTK-worker
 claimed-at: 2026-12-30T05:26:41Z
@@ -50,13 +51,13 @@ back-count: 1
 - [x] Alle Befehle, die Schluessel auf der Liste aendern, sind durchgesehen und stehen mit ihrer Regel als Notiz am Ticket
   proof: note 'Durchsicht aller Befehle' on this ticket
 - [x] Zwei Rechner derselben Person behalten beide ihr Postfach; Test
-  proof: TestTwoComputersOfAnOlderJairaKeepTheMailbox, TestAnotherComputerJoinsTheMailbox, TestTwoPeopleLeaveASharedLineWithTheirOwnKey
+  proof: TestTwoComputersOfAnOlderJairaKeepTheMailbox, TestTwoComputersWithOneChosenNameAreNotSplit, TestAnotherComputerJoinsTheMailbox
 - [x] Release-Notiz in core/release/notes/<HANDLE>.md
   proof: core/release/notes/2E5HTK.md
 - [x] jaira people alias nimmt keine Zeile mit dem Schluessel eines anderen Rechners mehr mit: es lehnt ab (Exit 3) und sagt, was auf jenem Rechner zu tun ist; Test
   proof: core/people/people.go Alias (ErrOtherKey); TestALineOfKeysIsTakenByItsComputerOnly, TestUnaliasTakesANameOffAndCountsItsTickets
 - [x] Wer sich von einer geteilten Zeile aus 0.8 unter eigenem Namen anmeldet, nimmt seinen Schluessel mit: er steht danach auf keiner fremden Zeile mehr, und beide behalten ihr Postfach; Test
-  proof: core/people/people.go Claim, leave; TestTwoPeopleLeaveASharedLineWithTheirOwnKey
+  proof: core/people/people.go Claim, leave, Unsaid; TestTwoPeopleLeaveASharedLineWithTheirOwnKey, TestAKeyMovesOnlyWhenThePersonSaysWhoTheyAre
 
 ## Options
 
@@ -91,3 +92,6 @@ back-count: 1
 - **2026-12-30 05:55 · Berk** — hunt report: 3 findings, 2 of them change (1 blocker), all as notes on 2E5HTK | read whole: core/people, core/identity (without tests), core/inbox trust.go mailbox.go box.go keys.go, internal/cli name.go people.go fetch.go whoami.go, notes and ADR 0080; COMMANDS.md and the tests of the change mostly as a diff; rest of core/inbox not read | not checked: the paths by the Chat tab, the web page and msg with a waiting mailbox only by reading; no internal/cli suite was run, only single scratch tests, as another run was going on; the small window between takeSharedMail and the write of the list was not made to happen
 - **2026-12-30 05:55 · Berk** — bughunt: done at b886aa676 - first hunt, 3 findings (2 change, 1 of them blockers, 1 pre-existing); concurrency, error paths, input, permissions checked; files: core/inbox/mailbox.go core/inbox/trust.go core/people/keys_test.go core/people/people.go core/people/people_test.go core/release/notes/2E5HTK.md docs/COMMANDS.md docs/adr/0080-sync-messages-are-encrypted-and-signed.md internal/cli/fetch.go internal/cli/mailbox_test.go internal/cli/name.go internal/cli/people.go internal/cli/people_test.go internal/cli/whoami.go
 - **2026-12-30 05:57 · Berk** — decision (worker 2026-12-30): root fix for the hunt's blocker: only a person's word (whoami --set, --join, --here, or the answer at the board or the page) moves a key. Linking by itself (fetch, mailbox on) changes nothing on a line that has this computer's key and somebody else's id; the person goes on under that line, as they do under git's name today, and is asked whether it is them. This also ends the split of two computers of one person.
+- **2026-12-30 06:00 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
+- **2026-12-30 06:00 · Berk** — worked: critique on opus-5-6 low (by jaira move)
+- **2026-12-30 06:00 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
