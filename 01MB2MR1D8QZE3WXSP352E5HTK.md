@@ -19,7 +19,7 @@ related: []
 follows: 01MAVJY9KFK1KY9S9TA3ZX93X2
 commits: []
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T05:48:44Z
+updated-at: 2026-12-30T05:48:47Z
 updated-by: Berk
 claimed-by: 2E5HTK-worker
 claimed-at: 2026-12-30T05:26:41Z
@@ -36,7 +36,8 @@ executed-by: opus-5-6 medium
   proof: core/inbox/mailbox.go holds, core/inbox/trust.go Disown; TestDistrustLeavesTheLineOfSomebodyElse
 - [x] Alle Befehle, die Schluessel auf der Liste aendern, sind durchgesehen und stehen mit ihrer Regel als Notiz am Ticket
   proof: note 'Durchsicht aller Befehle' on this ticket
-- [ ] Zwei Rechner derselben Person behalten beide ihr Postfach; Test
+- [x] Zwei Rechner derselben Person behalten beide ihr Postfach; Test
+  proof: TestTwoComputersOfAnOlderJairaKeepTheMailbox, TestAnotherComputerJoinsTheMailbox, TestTwoPeopleLeaveASharedLineWithTheirOwnKey
 - [ ] Release-Notiz in core/release/notes/<HANDLE>.md
 - [ ] jaira people alias nimmt keine Zeile mit dem Schluessel eines anderen Rechners mehr mit: es lehnt ab (Exit 3) und sagt, was auf jenem Rechner zu tun ist; Test
 - [ ] Wer sich von einer geteilten Zeile aus 0.8 unter eigenem Namen anmeldet, nimmt seinen Schluessel mit: er steht danach auf keiner fremden Zeile mehr, und beide behalten ihr Postfach; Test
