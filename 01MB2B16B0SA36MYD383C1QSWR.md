@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:03:57Z
-updated-at: 2026-12-30T08:02:01Z
+updated-at: 2026-12-30T08:02:04Z
 updated-by: Berk
 claimed-by: C1QSWR-worker
 claimed-at: 2026-12-30T07:57:31Z
@@ -53,3 +53,4 @@ claimed-at: 2026-12-30T07:57:31Z
 
 ## Progress
 - **2026-12-30 08:02 · Berk** — found: read in inbox.json is the time of the entry, not of the look, and nothing said when an entry arrived. New there: since, looked, expired. What an older jaira recorded has no times: both start when this version first shows it, never backwards, so nothing unseen vanishes at the update.
+- **2026-12-30 08:02 · Berk** — decision (worker 2026-12-30): what stays until settled is a question, a reject request, an acceptance, a step owed after done, a question from a chat, a key not confirmed and the reader's own line on the people list; the teamlead proposed questions and acceptances, the others are open in the same way. 'Pull request ready' and 'milestone done' follow the times.
