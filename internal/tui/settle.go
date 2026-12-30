@@ -30,59 +30,25 @@ func (m *Model) waitsHere(t *ticket.Ticket) bool {
 	return ok && l.RequiresQuestion && !l.RequiresHumanExit
 }
 
-// asksFlag is the mark on the card of a ticket that waits like that, and asksLine the same
-// in the words of the open ticket.
-func asksFlag(t *ticket.Ticket) string {
-	switch t.QuestionKind {
-	case ticket.KindTask:
-		return styAsks.Render("▲ to do")
-	case ticket.KindInfo:
-		return styAsks.Render("▲ to note")
-	}
-	return styAsks.Render("▲ asks")
+// kindWords is how the board speaks of what waits: the mark on a card, the line in the
+// open ticket, a whole lane in the compact view, the row the text stands in, and what
+// a does, in the footer and in the window it opens.
+type kindWords struct{ card, ticket, lane, row, hint, title, prompt, enter string }
+
+var wordsOf = map[ticket.QuestionKind]kindWords{
+	ticket.KindQuestion: {"▲ asks", "▲ waiting on your answer", "needs an answer", "question",
+		"a answer", "Answer", "answer: ", "enter answer"},
+	ticket.KindTask: {"▲ to do", "▲ waiting for you to do it", "something to do", "to do",
+		"a done", "Report as done", "how it went (may stay empty): ", "enter done"},
+	ticket.KindInfo: {"▲ to note", "▲ for your information", "something to note", "to note",
+		"a confirm", "Confirm that you read it", "", "enter confirm"},
 }
 
-func asksLine(t *ticket.Ticket) string {
-	switch t.QuestionKind {
-	case ticket.KindTask:
-		return styAsks.Render("▲ waiting for you to do it")
-	case ticket.KindInfo:
-		return styAsks.Render("▲ for your information")
+func askWords(t *ticket.Ticket) kindWords {
+	if w, ok := wordsOf[t.QuestionKind]; ok {
+		return w
 	}
-	return styAsks.Render("▲ waiting on your answer")
-}
-
-// asksShort says it about a whole lane, in the compact view.
-func asksShort(t *ticket.Ticket) string {
-	switch t.QuestionKind {
-	case ticket.KindTask:
-		return "something to do"
-	case ticket.KindInfo:
-		return "something to note"
-	}
-	return "needs an answer"
-}
-
-// asksLabel names the row the text stands in.
-func asksLabel(t *ticket.Ticket) string {
-	switch t.QuestionKind {
-	case ticket.KindTask:
-		return "to do"
-	case ticket.KindInfo:
-		return "to note"
-	}
-	return "question"
-}
-
-// settleHint is what a does on a ticket that waits like that, for the footer.
-func settleHint(t *ticket.Ticket) string {
-	switch t.QuestionKind {
-	case ticket.KindTask:
-		return "a done"
-	case ticket.KindInfo:
-		return "a confirm"
-	}
-	return "a answer"
+	return wordsOf[ticket.KindQuestion]
 }
 
 // openSettle is a on a ticket that waits like that. An information is confirmed by
@@ -194,25 +160,19 @@ func settledNote(t *ticket.Ticket, said string) string {
 func (m *Model) settleWindow() string {
 	s := m.settling
 	w := max(16, min(76, m.width-12))
-	title, label, enter := "Answer", "answer: ", "enter answer"
-	switch s.t.QuestionKind {
-	case ticket.KindTask:
-		title, label, enter = "Report as done", "how it went (may stay empty): ", "enter done"
-	case ticket.KindInfo:
-		title, label, enter = "Confirm that you read it", "", "enter confirm"
-	}
-	head := []string{styLaneTitle.Render(truncate(title+" · "+ticket.Handle(s.t.ID)+"  "+oneLine(s.t.Title), w))}
+	words := askWords(s.t)
+	head := []string{styLaneTitle.Render(truncate(words.title+" · "+ticket.Handle(s.t.ID)+"  "+oneLine(s.t.Title), w))}
 	asked := strings.Split(wrapLines(s.t.Question, w), "\n")
 	var typed []string
-	if label != "" {
-		typed = strings.Split(wrap(label+m.input+"▏", w, 0), "\n")
+	if words.prompt != "" {
+		typed = strings.Split(wrap(words.prompt+m.input+"▏", w, 0), "\n")
 	}
 	to := styWarn.Render("choose the lane it goes on in with ↑↓")
 	if s.to >= 0 {
 		to = "goes on in: " + stySelected.Render(s.lanes[s.to].Name)
 	}
 	foot := []string{truncate(to, w)}
-	for _, l := range wrapHints([]string{enter, "↑↓ another lane", "esc cancel"}, w) {
+	for _, l := range wrapHints([]string{words.enter, "↑↓ another lane", "esc cancel"}, w) {
 		foot = append(foot, styMeta.Render(l))
 	}
 

@@ -216,7 +216,7 @@ func (m *Model) renderLaneCard(t *ticket.Ticket, w int, selected bool) string {
 	if l, ok := m.lanes.Get(t.Status); ok {
 		switch {
 		case l.RequiresQuestion:
-			flags = append(flags, asksFlag(t))
+			flags = append(flags, styAsks.Render(askWords(t).card))
 		case l.RequiresHumanExit:
 			flags = append(flags, styReview.Render("◆ sign off"))
 		}

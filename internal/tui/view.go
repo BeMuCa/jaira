@@ -912,7 +912,7 @@ func (m *Model) renderCard(t *ticket.Ticket, w int, selected bool) string {
 	if l, ok := m.lanes.Get(t.Status); ok {
 		switch {
 		case l.RequiresQuestion:
-			flags = append(flags, asksFlag(t))
+			flags = append(flags, styAsks.Render(askWords(t).card))
 		case l.RequiresHumanExit:
 			flags = append(flags, styReview.Render("◆ sign off"))
 		}
@@ -1286,7 +1286,7 @@ func (m *Model) renderDelete() string {
 func (m *Model) detailHints(t *ticket.Ticket) string {
 	hint := "e fields · E editor · y copy id · m move · l links · n follow-up · R reject · X delete"
 	if m.waitsHere(t) {
-		hint = settleHint(t) + " · " + hint
+		hint = askWords(t).hint + " · " + hint
 	}
 	if len(t.BlockedBy) > 0 {
 		hint += " · b blocked-by"
@@ -1493,7 +1493,7 @@ func (m *Model) detailBody(t *ticket.Ticket, width int) string {
 		row("id", t.ID)
 	}
 	if l, ok := lanes.Get(t.Status); ok && l.RequiresQuestion {
-		row("lane", t.Status+"  "+asksLine(t))
+		row("lane", t.Status+"  "+styAsks.Render(askWords(t).ticket))
 	} else if ok && l.RequiresHumanExit {
 		row("lane", t.Status+styReview.Render("  ◆ waiting on your sign-off"))
 	} else {
@@ -1593,7 +1593,7 @@ func (m *Model) detailBody(t *ticket.Ticket, width int) string {
 	if l, ok := lanes.Get(t.Status); ok && l.RequiresBlockedReason {
 		prose("waiting on", t.BlockedReason)
 	}
-	prose(asksLabel(t), t.Question)
+	prose(askWords(t).row, t.Question)
 
 	outcome := []declaredField{
 		{"what", ticket.FieldOutcomeWhat, t.Outcome.What},

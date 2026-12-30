@@ -59,7 +59,7 @@ func (m *Model) pipelineSteps() []pipelineStep {
 		st.asking = l.RequiresQuestion && len(ts) > 0
 		var asks []string
 		for _, t := range ts {
-			if what := asksShort(t); st.asking && !slices.Contains(asks, what) {
+			if what := askWords(t).lane; st.asking && !slices.Contains(asks, what) {
 				asks = append(asks, what)
 			}
 			if now.Sub(t.UpdatedAt) < recentMove {

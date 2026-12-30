@@ -17,12 +17,21 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:20Z
-updated-at: 2026-12-30T09:37:13Z
+updated-at: 2026-12-30T09:38:00Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
 claimed-by: 98KPD2-worker
 claimed-at: 2026-12-30T09:26:11Z
+outcome-what: "The question field carries a kind (question, task, info), chosen with --kind on move and set; card, open ticket, compact view, Notifications, inbox and --json show it apart from the text. Key a in the open ticket answers, reports done or confirms, writes a note, clears the question and moves the ticket back to the lane it asked from (new field asked-from)."
+outcome-why: "An agent that needed the person to do something had only a question field, so a task was shown as a question, and an answered ticket had to be moved on by hand."
+outcome-resolves: "Tests per item are named as proofs. Checked myself: concurrency (the answer holds only for the question it was typed under; question and lane change in one write), error paths (a refused move keeps the text), unusual input (texts that start like a kind, many lines, very long, low window), permissions (no gate changed; the person's move goes through the same gate as m)."
+executed-by: opus-5-6 medium
+review-summary: "internal/tui/settle.go: seven switches over the kind, each with a word or two; one table of words per kind instead, read by a function askWords(t)"
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
 ---
 
 # Die Human-Lane unterscheidet Frage, Aufgabe und Information
@@ -56,3 +65,6 @@ claimed-at: 2026-12-30T09:26:11Z
 ## Progress
 - **2026-12-30 09:27 · Berk** — decision (main 2026-12-30): the kind is a prefix of the question text ('task: ', 'info: '), not a new field, as 'reject?' already is; an older jaira shows it by itself. Board, notifications and --json show the kind on its own and the text without the prefix; one function reads and writes it; the kind is chosen with a flag. core/move/move.go may be changed for this ticket.
 - **2026-12-30 09:27 · Berk** — decision (worker 2026-12-30): a question whose own text starts with task:/info:/question: is stored as 'question: <text>', so it stays a question. A new field asked-from holds the lane the ticket asked from; after the answer (key a in the open ticket) it goes back there. A ticket that came into human with an older jaira has none: the person picks the lane in the same window.
+- **2026-12-30 09:37 · Berk** — note for the person who looks after the cockpit and the web page: --json has question_kind (question, task, info). Both show the text of a task and an information as an open question today; they should say 'to do' or 'to note' instead.
+- **2026-12-30 09:37 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-30 09:37 · Berk** — critique: internal/tui/settle.go: seven switches over the kind, each with a word or two; one table of words per kind instead, read by a function askWords(t)
