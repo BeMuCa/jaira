@@ -14,14 +14,19 @@ tags:
   - tui
 blocked-by: []
 related: []
-commits: []
+commits:
+  - 1807b625a7631c7614686bfd6a03c8c23a105712
 created-at: 2026-12-30T00:54:13Z
-updated-at: 2026-12-30T01:05:45Z
+updated-at: 2026-12-30T01:05:48Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
 claimed-by: MFVY5G-worker
 claimed-at: 2026-12-30T00:56:46Z
+outcome-what: "Der Diff neben einem Ticket sucht dessen Commits auf HEAD und allen lokalen und Remote-Branches (core/gitrepo CommitsOnAnyBranch), zeigt nur die dieses Tickets, jede Kopie einmal, und nennt den Branch. Ohne Commit steht dort: Code auf einem anderen Rechner oder Ticket ohne Code."
+outcome-why: "Gesucht wurde nur ein Branch mit dem Ticketnamen, sonst HEAD. Lagen mehrere Tickets auf einem Branch, fand der Diff nichts und riet zum Pushen."
+outcome-resolves: "R68J0X, 3ADC5S, BKHK32 und JAS3WT zeigen im echten Repo ihren Code. Geprueft: gleichzeitige Aenderung (nur lesend), Fehlerwege (git-Fehler erscheint als rote Meldung), ungewoehnliche Eingaben (HEAD ohne Commit, kaputte ID, fehlende und abgekuerzte Commits, Kopien), Rechte (nur gepruefte IDs gehen an git). Offen fuer die Person: der Punkt 'seen by a person'."
+executed-by: opus-5-6 medium
 ---
 
 # Der Diff neben einem Ticket findet auch Commits auf einem Sammel-Branch
