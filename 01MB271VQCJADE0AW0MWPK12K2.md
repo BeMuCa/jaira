@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:25Z
-updated-at: 2026-12-30T11:13:49Z
+updated-at: 2026-12-30T11:17:07Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -78,3 +78,4 @@ back-count: 2
 - **2026-12-30 11:07 · Berk** — hunt report: 5 findings (3 change, 1 blocker; 2 pre-existing), notes on PK12K2 | read whole: core/ticket/frontmatter.go, frontmatter_test.go; as diff with callers: handover.go, pull.go, handover_test.go, release note, plus refsync pull/refresh and Store.Mutate/TakeOver around them | not checked: did not run the ticket's own test suite; Windows/CRLF behaviour read only; the blank-name refusal was checked for ' ' and '' only
 - **2026-12-30 11:07 · Berk** — bughunt: done at 98aedd6df - fix check, 5 findings (3 change, 1 of them blockers, 2 pre-existing); concurrency, error paths, input, permissions checked; files: .claude/skills/jaira/SKILL.md core/refsync/refsync.go core/release/notes/PK12K2.md core/role/jaira/SKILL.md core/shipped/shipped.sha256 core/ticket/frontmatter.go core/ticket/frontmatter_test.go core/ticket/handover.go core/ticket/schema.go core/ticket/store.go docs/COMMANDS.md internal/cli/handover.go internal/cli/handover_test.go internal/cli/pull.go internal/cli/tickets.go internal/tui/diffpane_test.go internal/tui/hand.go internal/tui/hand_test.go internal/tui/helpmarks_test.go internal/tui/modal.go internal/tui/model.go internal/tui/settle.go internal/tui/signoff.go internal/tui/view.go
 - **2026-12-30 11:08 · Berk** — testing: the three findings of this change go back; root of the class: take and pull --steal each judged the holder from local state. One function for both now, which asks the ref as the remote has it. The two older ones (a tab is lost in a bare value; a ticket filed in a logbook can be taken without a word) stay notes.
+- **2026-12-30 11:17 · Berk** — bughunt: change: blocker: internal/cli/handover.go:140 - class: takeHere judges from a local file that an unsent write keeps behind the remote, and refuses only for a different, non-empty holder; every other remote change goes through. Example A: the holder releases, this clone has an unsent 'set context=...', then 'take' or 'pull --steal' exits 0 with 'taken over from grace' and the take is refused on send (assignee empty on both clones afterwards). Example B: the holder rejects the ticket, same unsent write, then 'take' and 'pull --steal' exit 0 ('is yours') and the rejected ticket is sent with the taker as assignee, off the board. Same pattern at internal/tui/hand.go:147, which calls TakeOver with no holder check at all (read only). ran: scratch test in a copy (handOverSetup; grace take, ada fetch, grace release|reject, ada set unsent, ada take|pull --steal, fetch), all 4 reproduce
