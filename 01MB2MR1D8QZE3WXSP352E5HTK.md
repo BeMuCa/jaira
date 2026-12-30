@@ -29,7 +29,7 @@ commits:
   - 661811ddf6ceb846b0b99a9ae842dc551fe98b14
   - 163183e3b2baaf7620bfc3981ecd81199141de5e
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T08:42:15Z
+updated-at: 2026-12-30T08:42:20Z
 updated-by: Berk
 claimed-by: 2E5HTK-worker
 claimed-at: 2026-12-30T07:32:34Z
@@ -50,7 +50,7 @@ review-gaps: |-
   note: pre-existing: a key taken off a line counts again without a word for a clone that knew it, when somebody who may push puts it back under the same name (core/inbox/trust.go keysOf). Wants a ticket of its own before EH2M43, on the person's word.
   note: pre-existing: names of the people list reach the terminal with their control characters ('jaira people', 'jaira whoami'); this change adds one such line (internal/cli/name.go lineAnswers).
 test-verdict: "pass: internal/cli green in 6 parts (exit 0 each) at 163183e3b, core/people, inbox, identity, remote, board, lane, release, shipped, internal/wintrap ok, core/role whole package ok (172 passed, 15 skipped) after its setup was repaired in 6d0be75f0 (test only, broken since ZX93X2); criteria 1-7 checked against code and tests; by hand on a scratch board: join, two writers at once, an unreachable remote. core/refsync needs more than 9 minutes here, no failure up to there, running again in 3 parts. The whole suite was not run"
-hunt-verdict: "fail: 'off' is lost on --join where the left line has this computer's id but not its key"
+hunt-verdict: "pass: closing hunt at 7ec5d2d7a and secrets reading done, their findings corrected and read at 661811ddf; the last two lines (163183e3b) go to the fresh review instead of a hunt, by the teamlead decision of 2026-12-30 07:52; the rest are notes in review-gaps"
 round: 9
 back-from: testing
 back-by: lane
