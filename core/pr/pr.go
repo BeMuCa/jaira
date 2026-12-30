@@ -192,22 +192,30 @@ func classify(tool string, err error) error {
 	return fmt.Errorf("%s: %s", tool, strings.TrimPrefix(reason(msg), tool+": "))
 }
 
-// reason is the line of a tool's error output that says what went wrong: the
-// first one, except for glab's boxed form, where that is just 'ERROR' and the
-// words follow it, over several lines.
+// reason is what a tool's error output says went wrong, fit to be shown: the
+// first line, except in glab's boxed form, where the words follow a line
+// 'ERROR', over several lines. Colours go, and so does what stands before the @
+// of a URL - glab echoes an origin it cannot parse, password and all - and a
+// whole error page a proxy answered with is cut short.
 func reason(s string) string {
-	lines := strings.Split(strings.TrimSpace(s), "\n")
-	if strings.TrimSpace(lines[0]) != "ERROR" || len(lines) == 1 {
-		return lines[0]
+	lines := strings.Split(strings.TrimSpace(colour.ReplaceAllString(s, "")), "\n")
+	said := lines[0]
+	if box := slices.IndexFunc(lines, func(l string) bool { return strings.TrimSpace(l) == "ERROR" }); box >= 0 && box < len(lines)-1 {
+		said = strings.Join(strings.Fields(strings.Join(lines[box+1:], " ")), " ")
 	}
-	var said []string
-	for _, l := range lines[1:] {
-		if l = strings.TrimSpace(l); l != "" {
-			said = append(said, l)
-		}
+	said = userinfo.ReplaceAllString(said, "://")
+	if r := []rune(said); len(r) > 300 {
+		said = string(r[:300]) + "…"
 	}
-	return strings.Join(said, " ")
+	return said
 }
+
+var (
+	colour = regexp.MustCompile("\x1b\\[[0-9;]*m")
+	// Greedy, up to the last @ inside the quotes a URL is echoed in: a password
+	// that cannot be parsed may hold a space, a slash or an @.
+	userinfo = regexp.MustCompile(`://[^"]*@`)
+)
 
 // ticketsOf names the tickets a pull request may carry: every handle its
 // commit subjects name the way this board's commits do, then the branch's
