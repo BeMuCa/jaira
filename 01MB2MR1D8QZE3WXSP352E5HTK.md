@@ -21,7 +21,7 @@ commits:
   - d51065173449239da99b819256a73793b4fe51c3
   - b886aa676c67a5c50041c541142f3f3cbe92594a
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T06:00:20Z
+updated-at: 2026-12-30T06:00:23Z
 updated-by: Berk
 claimed-by: 2E5HTK-worker
 claimed-at: 2026-12-30T05:26:41Z
@@ -50,7 +50,7 @@ back-count: 1
 - [x] Alle Befehle, die Schluessel auf der Liste aendern, sind durchgesehen und stehen mit ihrer Regel als Notiz am Ticket
   proof: note 'Durchsicht aller Befehle' on this ticket
 - [x] Zwei Rechner derselben Person behalten beide ihr Postfach; Test
-  proof: TestTwoComputersOfAnOlderJairaKeepTheMailbox, TestAnotherComputerJoinsTheMailbox, TestTwoPeopleLeaveASharedLineWithTheirOwnKey
+  proof: TestTwoComputersOfAnOlderJairaKeepTheMailbox, TestTwoComputersWithOneChosenNameAreNotSplit, TestAnotherComputerJoinsTheMailbox
 - [x] Release-Notiz in core/release/notes/<HANDLE>.md
   proof: core/release/notes/2E5HTK.md
 - [x] jaira people alias nimmt keine Zeile mit dem Schluessel eines anderen Rechners mehr mit: es lehnt ab (Exit 3) und sagt, was auf jenem Rechner zu tun ist; Test
