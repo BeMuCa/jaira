@@ -289,6 +289,14 @@ func TestBranchesNamingTicket(t *testing.T) {
 		t.Fatalf("no commits naming it: got %v, %v", got, err)
 	}
 
+	// jaira's snapshot branch lists every ticket by its full id and holds no work.
+	git("checkout", "-q", "-b", "jaira/board")
+	fixtureCommit(t, dir, map[string]string{"board/x.md": "1"}, "board: 1 ticket(s), +1\n\nadded   "+id, base.Add(time.Minute))
+	git("checkout", "-q", "master")
+	if got, err := repo.BranchesNamingTicket(id); err != nil || len(got) != 0 {
+		t.Errorf("snapshot branch: got %v, %v; want none", got, err)
+	}
+
 	// The work sits on another ticket's branch, not on master.
 	git("checkout", "-q", "-b", "feat/other")
 	fixtureCommit(t, dir, map[string]string{"b": "1"}, fmt.Sprintf("fix(%s): the follow-up's work", h), base.Add(time.Hour))

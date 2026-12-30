@@ -14,14 +14,24 @@ tags:
   - tui
 blocked-by: []
 related: []
-commits: []
+commits:
+  - 1807b625a7631c7614686bfd6a03c8c23a105712
 created-at: 2026-12-30T00:54:13Z
-updated-at: 2026-12-30T01:05:45Z
+updated-at: 2026-12-30T01:06:22Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
 claimed-by: MFVY5G-worker
 claimed-at: 2026-12-30T00:56:46Z
+outcome-what: "Der Diff neben einem Ticket sucht dessen Commits auf HEAD und allen lokalen und Remote-Branches (core/gitrepo CommitsOnAnyBranch), zeigt nur die dieses Tickets, jede Kopie einmal, und nennt den Branch. Ohne Commit steht dort: Code auf einem anderen Rechner oder Ticket ohne Code."
+outcome-why: "Gesucht wurde nur ein Branch mit dem Ticketnamen, sonst HEAD. Lagen mehrere Tickets auf einem Branch, fand der Diff nichts und riet zum Pushen."
+outcome-resolves: "R68J0X, 3ADC5S, BKHK32 und JAS3WT zeigen im echten Repo ihren Code. Geprueft: gleichzeitige Aenderung (nur lesend), Fehlerwege (git-Fehler erscheint als rote Meldung), ungewoehnliche Eingaben (HEAD ohne Commit, kaputte ID, fehlende und abgekuerzte Commits, Kopien), Rechte (nur gepruefte IDs gehen an git). Offen fuer die Person: der Punkt 'seen by a person'."
+executed-by: opus-5-6 medium
+review-summary: core/gitrepo/derive.go BranchesNamingTicket sucht auf fremden Branches noch nach der langen ID und nennt darum jaira/board als Ort der Arbeit (gemessen mit 01MAYSJ2YDZT2GK7RWE45AVTFV); wie CommitsOnAnyBranch nur das Kuerzel suchen
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
 ---
 
 # Der Diff neben einem Ticket findet auch Commits auf einem Sammel-Branch
@@ -55,3 +65,6 @@ claimed-at: 2026-12-30T00:56:46Z
 - **2026-12-30 00:57 · Berk** — Entscheidungen vor dem Bau: (1) CommitsForTicket bleibt unveraendert, weil damit Commits auf Tickets gestempelt werden; der Diff bekommt eine eigene Suche in core/gitrepo ueber HEAD plus alle lokalen und Remote-Branches. (2) Ein Commit, dessen Betreff nur andere Tickets im Klammerteil nennt, gehoert diesen und wird nicht gezeigt; ohne Ticket im Betreff zaehlt die Nennung im Text. Gemessen: von allen wartenden Tickets faellt so genau ein Commit weg (e7716c03b bei CXH98W). (3) Kopien (rebase, cherry-pick) erkennt man an Autor, Autorzeit und Betreff; gezeigt wird die auf dem ausgecheckten Branch, sonst die neueste. Patch-IDs waeren nach einem geloesten Konflikt verschieden. (4) Ein Ticket mit eigenem Branch geht den alten Weg, auch wenn der Branch schon gemerged ist.
 - **2026-12-30 01:05 · Berk** — Messung im jaira-Repo (4479 Commits, 145 Branches), bestes von 5 Laeufen, alle wartenden Tickets ohne eigenen Branch: vorher 59-99 ms, jetzt 74-119 ms, also 4 bis 52 ms mehr je Oeffnen. Tickets mit eigenem Branch gehen den alten Weg. Von Hand geprueft, nur lesend: R68J0X und 3ADC5S zeigen Code von origin/feat/wfhpzt, JAS3WT und BKHK32 von feat/cn3sy9.
 - **2026-12-30 01:05 · Berk** — Falle: jairas Sicherungsbranch jaira/board nennt in seinen Commits jedes Ticket mit der langen ID. Eine Suche nach der langen ID auf allen Branches zeigte darum bei fast jedem Ticket rund 50 fremde Dateien. Auf anderen Branches wird deshalb nur nach dem Kuerzel gesucht; ein Code-Commit mit nur der langen ID kommt in diesem Repo ausserhalb von HEAD nicht vor.
+- **2026-12-30 01:05 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-30 01:06 · Berk** — critique: core/gitrepo/derive.go BranchesNamingTicket sucht auf fremden Branches noch nach der langen ID und nennt darum jaira/board als Ort der Arbeit (gemessen mit 01MAYSJ2YDZT2GK7RWE45AVTFV); wie CommitsOnAnyBranch nur das Kuerzel suchen
+- **2026-12-30 01:06 · Berk** — worked: critique on opus-5-6 medium (by jaira move)

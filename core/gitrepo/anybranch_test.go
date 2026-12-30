@@ -158,6 +158,24 @@ func TestCommitsOnAnyBranch(t *testing.T) {
 	}
 }
 
+// The commits of a rebased branch share one second; they still come back in the
+// order they were made, every time.
+func TestCommitsOnAnyBranchKeepsTheOrderOfOneSecond(t *testing.T) {
+	dir, repo := fixtureRepo(t)
+	when := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	base := fixtureCommit(t, dir, map[string]string{"base": "x"}, "base", when)
+	var want []string
+	for _, n := range []string{"a", "b", "c", "d", "e", "f"} {
+		want = append(want, fixtureCommit(t, dir, map[string]string{n: n}, "feat("+ticket.Handle(anyBranchID)+"): "+n, when.Add(time.Hour)))
+	}
+	if out, err := exec.Command("git", "-C", dir, "checkout", "-q", "-b", "here", base).CombinedOutput(); err != nil {
+		t.Fatalf("checkout: %v\n%s", err, out)
+	}
+	if got, err := repo.CommitsOnAnyBranch(&ticket.Ticket{ID: anyBranchID}); err != nil || !slices.Equal(got.SHAs, want) {
+		t.Errorf("got %v, %v, want %v", got.SHAs, err, want)
+	}
+}
+
 // What is written onto a ticket stays what HEAD reaches: CommitsForTicket does
 // not see a branch that is not checked out, and CommitsOnAnyBranch does.
 func TestCommitsForTicketStaysOnHEAD(t *testing.T) {

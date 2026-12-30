@@ -136,7 +136,9 @@ func asReference(ids string) string {
 // a follow-up worked on the branch of the ticket it followed, a worktree the
 // move was not run from. Commits HEAD reaches are already in
 // CommitsForTicket's answer and name no branch here. Nothing found, or no
-// git, is an empty answer: the refusal then stands as it always read.
+// git, is an empty answer: the refusal then stands as it always read. The
+// handle alone is searched for, for the reason CommitsOnAnyBranch gives: the
+// snapshot branch lists every ticket by its full id.
 func (r *Repo) BranchesNamingTicket(ticketID string) ([]string, error) {
 	if !Available() {
 		return nil, ErrNoGit
@@ -144,7 +146,7 @@ func (r *Repo) BranchesNamingTicket(ticketID string) ([]string, error) {
 	if !ticket.ValidID(ticketID) {
 		return nil, nil
 	}
-	out, err := r.run("log", "--branches", "--not", "HEAD", "--format=%H", "--extended-regexp", "--regexp-ignore-case", "--grep="+namesTicket(ticketID))
+	out, err := r.run("log", "--branches", "--not", "HEAD", "--format=%H", "--extended-regexp", "--regexp-ignore-case", "--grep="+asReference(ticket.Handle(ticketID)))
 	if err != nil {
 		return nil, err
 	}

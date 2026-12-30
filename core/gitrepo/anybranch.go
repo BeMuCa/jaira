@@ -37,6 +37,9 @@ func (r *Repo) CommitsOnAnyBranch(t *ticket.Ticket) (TicketCommits, error) {
 		return found, err
 	}
 	branchOf := map[string]string{}
+	// The rebased commits of a branch often share one second. git keeps the
+	// order they are given in then, so they go in as the log lists them.
+	ask := slices.Clone(here)
 	if ticket.ValidID(t.ID) {
 		// --ignore-missing is for a HEAD without a commit. origin/HEAD is a
 		// second name for a branch that is listed anyway.
@@ -47,15 +50,12 @@ func (r *Repo) CommitsOnAnyBranch(t *ticket.Ticket) (TicketCommits, error) {
 		}
 		for _, line := range strings.Split(out, "\n") {
 			if sha, ref, ok := strings.Cut(strings.TrimSpace(line), "\x00"); ok {
+				ask = append(ask, sha)
 				branchOf[sha] = strings.TrimPrefix(strings.TrimPrefix(ref, "refs/heads/"), "refs/remotes/")
 			}
 		}
 	}
 
-	ask := slices.Clone(here)
-	for sha := range branchOf {
-		ask = append(ask, sha)
-	}
 	var recorded []string
 	for _, c := range t.Commits {
 		if c = strings.TrimSpace(c); c == "" {
