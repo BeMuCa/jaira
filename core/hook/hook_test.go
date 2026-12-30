@@ -103,14 +103,14 @@ func TestEnvironmentIsNotReplaced(t *testing.T) {
 func TestTheScriptGetsNoControlCharacters(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "out")
 	path := script(t, `printf '%s|%s' "$JAIRA_TITLE" "$JAIRA_ASSIGNEE" > "`+out+`"`)
-	if !hook.Run(path, hook.Event{Title: "a\x1b]0;x\x07b\u009bc", Assignee: "d\x1b[2Je"}) {
+	if !hook.Run(path, hook.Event{Title: "a\x1b]0;x\x07b\u009bc", Assignee: "d\x1b[2J\u200ce"}) {
 		t.Fatal("hook did not run")
 	}
 	got, err := os.ReadFile(out)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(got) != "abc|de" {
+	if string(got) != "a]0;xbc|d[2J\u200ce" {
 		t.Errorf("the script got %q", got)
 	}
 }

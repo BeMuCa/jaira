@@ -62,11 +62,11 @@ func Run(script string, ev Event) bool {
 	cmd.Dir = ev.Root
 	cmd.Env = append(os.Environ(),
 		"JAIRA_EVENT="+ev.Name,
-		"JAIRA_TICKET="+ev.ID,
-		"JAIRA_TITLE="+inbox.Clean(ev.Title),
-		"JAIRA_STATUS="+inbox.Clean(ev.Status),
-		"JAIRA_ASSIGNEE="+inbox.Clean(ev.Assignee),
-		"JAIRA_ACTOR="+inbox.Clean(ev.Actor),
+		"JAIRA_TICKET="+inbox.OneLine(ev.ID),
+		"JAIRA_TITLE="+inbox.OneLine(ev.Title),
+		"JAIRA_STATUS="+inbox.OneLine(ev.Status),
+		"JAIRA_ASSIGNEE="+inbox.OneLine(ev.Assignee),
+		"JAIRA_ACTOR="+inbox.OneLine(ev.Actor),
 		"JAIRA_ROOT="+ev.Root,
 	)
 	// The script's own output belongs to the script. Discarding it keeps a

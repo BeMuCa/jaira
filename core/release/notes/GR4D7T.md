@@ -1,1 +1,1 @@
-- Ticket texts are printed without control characters by 'jaira show', 'next', 'list' and 'resume', and a notification hook gets them without too; nothing to do.
+- Ticket texts are printed without control characters by 'jaira show', 'next', 'list' and 'resume', a notification hook gets them without too, and --json and --brief write DEL, C1 and bidi marks as \u escapes; other commands still print them raw.

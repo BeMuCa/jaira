@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -70,5 +71,32 @@ func TestNextPrintsNoControlCharacters(t *testing.T) {
 		if err != nil || !strings.Contains(out, "a]0;xb") || strings.ContainsAny(out, "\x1b\x07") {
 			t.Errorf("%v: %v\n%q", args, err, out)
 		}
+	}
+}
+
+// encoding/json leaves DEL, C1 and bidi marks raw; escaped they read back the same.
+func TestJSONCarriesNoRawControlCharacters(t *testing.T) {
+	const bad = "a\u007fb\u009b2J\u202ec\u200cd"
+	var b bytes.Buffer
+	if err := emit(&b, map[string]string{"t": bad}); err != nil {
+		t.Fatal(err)
+	}
+	line, err := compactJSON(map[string]string{"t": bad})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, out := range []string{b.String(), line} {
+		var got map[string]string
+		if strings.ContainsAny(out, "\u007f\u009b\u202e") || json.Unmarshal([]byte(out), &got) != nil || got["t"] != bad {
+			t.Errorf("%q", out)
+		}
+	}
+}
+
+// A name keeps its joiners in a command: without them it is another name.
+func TestPastedNamesKeepTheirJoiners(t *testing.T) {
+	const name = "Ali\u200cAhmadi"
+	if got, want := inbox.TrustCommand(name, "fp"), `jaira people trust -- "`+name+`" fp`; got != want {
+		t.Errorf("%q, want %q", got, want)
 	}
 }

@@ -516,6 +516,12 @@ func Printable(text string) string {
 	}, text)
 }
 
+// OneLine is Printable on one line, for a value that is also data: a name keeps
+// its joiners, so it still matches the name it came from.
+func OneLine(text string) string {
+	return strings.NewReplacer("\n", " ", "\t", " ").Replace(Printable(text))
+}
+
 // Clean makes text safe to print on one line: escape sequences go, line breaks
 // and tabs become spaces, and any other control or format character (a
 // right-to-left override, a zero-width space) is dropped. The stored text is not

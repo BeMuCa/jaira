@@ -112,5 +112,5 @@ func compactJSON(v any) (string, error) {
 	if err := enc.Encode(v); err != nil {
 		return "", err
 	}
-	return strings.TrimSuffix(b.String(), "\n"), nil
+	return escapeControls(strings.TrimSuffix(b.String(), "\n")), nil
 }

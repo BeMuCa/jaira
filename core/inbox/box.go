@@ -539,13 +539,14 @@ func TrustOwnCommand(name, fingerprint string) string {
 // Arg is name as one argument of a command jaira prints for pasting. The names on
 // the people list are written by anyone who may push, and no one quoting holds in
 // POSIX shells, PowerShell and cmd.exe alike. So the name goes into double quotes,
-// and one with a sign that any of the three acts on inside them is not put into
-// the command at all: the reader gets <name> to fill in, which run as it is fails in every shell.
+// and one with a control character or a sign that any of the three acts on inside
+// them is not put into the command at all: the reader gets <name> to fill in, which run as it is fails in every shell.
 func Arg(name string) string {
-	name = Clean(name)
+	written := name
+	name = OneLine(name)
 	// " and the curly doubles end the string (PowerShell takes each of them), $ and
 	// ` run code there, % and ! expand in cmd.exe, ! in bash, \ escapes the quote.
-	if name == "" || strings.ContainsAny(name, "\"\u201c\u201d\u201e$`%!\\") {
+	if name == "" || name != written || strings.ContainsAny(name, "\"\u201c\u201d\u201e$`%!\\") {
 		return "<name>"
 	}
 	return `"` + name + `"`
