@@ -1,7 +1,7 @@
 ---
 id: 01MB285TZFGRDW7HC5JPPZ2DQ5
 title: "In den Notifications sieht man sofort, was zu welchem Abschnitt gehoert und ob er offen ist"
-status: testing
+status: in-progress
 ready: true
 creator: Berk
 assignee: Berk
@@ -34,6 +34,10 @@ review-gaps: "noteRow.kind() went with the dimming; inbox.YourMove stays, the pa
 test-verdict: "fail: see hunt-verdict"
 hunt-verdict: "fail: a reload can take the selected count row away (bughunt change note)"
 stop-after-fix: "true"
+round: 2
+back-from: testing
+back-by: lane
+back-count: 1
 ---
 
 # In den Notifications sieht man sofort, was zu welchem Abschnitt gehoert und ob er offen ist
@@ -78,3 +82,4 @@ stop-after-fix: "true"
 - **2026-12-30 06:09 · Berk** — bughunt: pre-existing: internal/tui/inbox.go:1113 - class: the detail of an entry ends in a line break, which clipHeight (modal.go:156) counts as one more line, so a detail that exactly fills the pane loses its last line to '…'; example: a detail of 6 lines in 6 rows does not show its last line, in 7 rows it does; blame: the trailing line break and clipHeight are older than the ticket, and the call at inbox.go:1030, rewritten by the ticket, gave the same before; ran: scratch test on 61a8b5ea1 and with inbox.go of its parent (last line missing in both)
 - **2026-12-30 06:09 · Berk** — hunt report: 2 findings, 1 of them change (an edge, no blocker) and 1 pre-existing, both notes on PZ2DQ5 | read whole: internal/tui/inbox.go, inbox_test.go, inboxanswer.go and the release note; of the rest of internal/tui only fitWindow, clipHeight, truncate and the users of the row list | the notification tests pass and a random walk (25 boards, 80 keys each: height, width, cursor in view, unique row ids) found nothing; the whole internal/tui suite was not run, the suite queue was taken by another run
 - **2026-12-30 06:09 · Berk** — bughunt: done at 61a8b5ea1 - first hunt, 2 findings (1 change, 0 of them blockers, 1 pre-existing); concurrency, error paths, input, permissions checked; files: core/release/notes/PZ2DQ5.md internal/tui/inbox.go internal/tui/inbox_test.go
+- **2026-12-30 06:09 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
