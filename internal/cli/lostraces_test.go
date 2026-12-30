@@ -279,7 +279,7 @@ func TestAConflictMetByAnotherTicketsCommandIsTold(t *testing.T) {
 				}
 				// Created by an older jaira, which keeps a file and the outbox
 				// alone: with a local ref, release sends this one ticket and no other.
-				if _, err := refsync.New(ticketStore(t, clone), "origin", "ada").Export(other); err != nil {
+				if _, _, err := refsync.New(ticketStore(t, clone), "origin", "ada").Export(other); err != nil {
 					t.Fatal(err)
 				}
 				gitRun(t, clone, "update-ref", "-d", gitref.LocalRoot+"tickets/"+other)

@@ -2229,8 +2229,16 @@ func (s *Store) mutate(idOrPrefix string, fn func(*Ticket) error) (*Ticket, erro
 	raw := t.doc.Bytes()
 	from := t.Status
 	before, _, _ := t.doc.Scalar(FieldAssignee)
+	titled, _, _ := t.doc.Scalar(FieldTitle)
 	if err := fn(t); err != nil {
 		return nil, err
+	}
+	if t.doc.Written(FieldTitle) {
+		var past func() []string
+		if h, ok := s.Recorder.(TitleHistory); ok {
+			past = func() []string { return h.PastTitles(id) }
+		}
+		retitle(t.doc, titled, path, past)
 	}
 	// A change of assignee that wrote no handover fields ends the ones the last
 	// handover left: the note was for the previous assignee, and the branch and
@@ -2292,6 +2300,16 @@ func (s *Store) mutate(idOrPrefix string, fn func(*Ticket) error) (*Ticket, erro
 	if inFile {
 		if err := WriteAtomic(path, t.doc.Bytes()); err != nil {
 			return nil, err
+		}
+	}
+	// Where the file is the ticket, a new title renames it here; a copy of a
+	// ref is renamed by the next export.
+	if inFile && !onRef && t.doc.Written(FieldTitle) {
+		if dst := filepath.Join(filepath.Dir(path), Filename(id, out.Title)); dst != path {
+			if err := os.Rename(path, dst); err != nil {
+				return nil, err
+			}
+			out.Path = dst
 		}
 	}
 	// A write made on the file is recorded inside the lock, and only after the file

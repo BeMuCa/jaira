@@ -69,6 +69,8 @@ func runExampleHook(t *testing.T, script string, env []string) (int, string) {
 // hookEnv is what jaira hands a hook, with the fields a test cares about
 // overridden.
 func hookEnv(event, status string) []string {
+	role := map[string]string{"human": "person", "signoff": "person", "done": "done",
+		"abnahme": "person", "fertig": "done"}[status]
 	return []string{
 		// Deliberately no PATH: the example must work on a machine with no
 		// delivery tool installed, which is the state everyone reading it for
@@ -77,6 +79,7 @@ func hookEnv(event, status string) []string {
 		"JAIRA_TICKET=01M2E86MS66ZZ58RRV3EY0A7DT",
 		"JAIRA_TITLE=An example ticket",
 		"JAIRA_STATUS=" + status,
+		"JAIRA_STATUS_ROLE=" + role,
 		"JAIRA_ASSIGNEE=someone",
 		"JAIRA_ACTOR=someone",
 		"JAIRA_ROOT=/tmp",
@@ -100,6 +103,10 @@ func TestHookExampleSoundsOnlyForThePersonsLanes(t *testing.T) {
 		{"in-progress", 0},
 		{"todo", 0},
 		{"blocked", 0},
+		// A board with names of its own: the role decides, not the name.
+		{"abnahme", 2},
+		{"fertig", 1},
+		{"umsetzung", 0},
 	}
 
 	for _, tc := range cases {
@@ -147,5 +154,42 @@ func TestHookExampleRunsOnAMachineWithNothingInstalled(t *testing.T) {
 		if code, _ := runExampleHook(t, script, env); code != 0 {
 			t.Errorf("%s with an empty PATH exited %d, want 0", status, code)
 		}
+	}
+}
+
+// jaira tells the script what a lane is to a person, read off the ticket's own
+// board, whatever that board calls its lanes.
+func TestHookIsToldTheRoleOfRenamedLanes(t *testing.T) {
+	dir := newTwoBoards(t)
+	lanes := filepath.Join(dir, ".jaira", "boards", "video", "lanes")
+	for name, body := range map[string]string{
+		"abnahme.md": "---\nid: abnahme\nname: Abnahme\nafter: render\nprecedence: 30\nrequires-human-exit: true\n---\n",
+		"order":      "script\nrender\nabnahme\ndone\n",
+	} {
+		if err := os.WriteFile(filepath.Join(lanes, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	home, log := t.TempDir(), filepath.Join(t.TempDir(), "seen")
+	t.Setenv("JAIRA_HOME", home)
+	script := filepath.Join(home, "hook.sh")
+	if err := os.WriteFile(script, []byte("#!/bin/sh\necho \"$JAIRA_STATUS=$JAIRA_STATUS_ROLE\" >> "+log+"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(home, "settings.json"), []byte(`{"hook":"`+script+`"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	id := jsonCLI(t, dir, "create", "intro", "--board", "video", "--goal", "g", "--context", "c", "--dod", "d", "--assignee", "berk")["handle"].(string)
+	for _, to := range []string{"render", "abnahme"} {
+		if out, err := runCLI(t, dir, "move", id, "--to", to); err != nil {
+			t.Fatalf("move to %s: %v\n%s", to, err, out)
+		}
+	}
+	seen, err := os.ReadFile(log)
+	if err != nil {
+		t.Fatalf("the hook was not called: %v", err)
+	}
+	if got, want := string(seen), "render=\nabnahme=person\n"; got != want {
+		t.Errorf("the hook saw %q, want %q", got, want)
 	}
 }

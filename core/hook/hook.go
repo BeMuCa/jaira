@@ -33,12 +33,22 @@ type Event struct {
 	Title    string
 	Status   string
 	Assignee string
+	// Role is what the lane in Status is to a person: RolePerson where the
+	// ticket waits for one, RoleDone in a terminal lane, "" for every other.
+	// It is read off the board's lanes, so a script need not know their names.
+	Role string
 	// Actor is who did it.
 	Actor string
 	// Root is the board's directory, so a script can work out which project
 	// this is without being told separately.
 	Root string
 }
+
+// The values of Event.Role.
+const (
+	RolePerson = "person"
+	RoleDone   = "done"
+)
 
 // Run calls the script, waiting no longer than the timeout.
 //
@@ -59,6 +69,7 @@ func Run(script string, ev Event) bool {
 		"JAIRA_TICKET="+ev.ID,
 		"JAIRA_TITLE="+ev.Title,
 		"JAIRA_STATUS="+ev.Status,
+		"JAIRA_STATUS_ROLE="+ev.Role,
 		"JAIRA_ASSIGNEE="+ev.Assignee,
 		"JAIRA_ACTOR="+ev.Actor,
 		"JAIRA_ROOT="+ev.Root,

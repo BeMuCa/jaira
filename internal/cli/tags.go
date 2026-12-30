@@ -126,11 +126,11 @@ type tagCount struct {
 // A ticket in the terminal lane is not counted. "open" has to mean outstanding
 // work or the number is not worth printing — and the logbook and the archive are
 // not on the board at all, so they never reach this.
-func countTags(all []*ticket.Ticket, lanes *lane.Set, reg *tag.Registry) []tagCount {
+func countTags(all []*ticket.Ticket, lanesOf func(*ticket.Ticket) *lane.Set, reg *tag.Registry) []tagCount {
 	open := map[string]int{}
 	seen := map[string]bool{}
 	for _, t := range all {
-		if l, ok := lanes.Get(t.Status); ok && l.Terminal {
+		if finished(lanesOf, t) {
 			continue
 		}
 		// One ticket counts once per tag, however many ways the field spells it.
@@ -212,7 +212,7 @@ colour.`,
 			if err != nil {
 				return err
 			}
-			env, all, err := loadEnv(s)
+			_, all, err := loadEnv(s)
 			if err != nil {
 				return err
 			}
@@ -220,7 +220,7 @@ colour.`,
 			if err != nil {
 				return err
 			}
-			rows := countTags(all, env.Lanes, reg)
+			rows := countTags(all, lane.LanesOf(s.Root), reg)
 
 			w := cmd.OutOrStdout()
 			if g.jsonOut {
@@ -388,4 +388,16 @@ colour cannot be meant for several.`,
 	}
 	cmd.Flags().IntVar(&colour, "color", -1, "ANSI-256 colour (0-255) for the tag, instead of a free palette colour")
 	return cmd
+}
+
+// finished reports whether t sits in the terminal lane of its own board, not of
+// the board the command happens to show. A board that cannot be loaded leaves
+// its tickets open.
+func finished(lanesOf func(*ticket.Ticket) *lane.Set, t *ticket.Ticket) bool {
+	set := lanesOf(t)
+	if set == nil {
+		return false
+	}
+	l, ok := set.Get(t.Status)
+	return ok && l.Terminal
 }

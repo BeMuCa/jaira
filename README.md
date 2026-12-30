@@ -681,8 +681,8 @@ The order jaira resolves it in:
 The hook is called on `move` and `claim` for delivery that does not wait for
 the other side to fetch. jaira only calls it and brings no dependency of its
 own: the script gets `JAIRA_EVENT`, `JAIRA_TICKET`, `JAIRA_TITLE`,
-`JAIRA_STATUS`, `JAIRA_ASSIGNEE`, `JAIRA_ACTOR` and `JAIRA_ROOT` in its
-environment, and what it does with them — a Slack webhook, ntfy.sh, Telegram —
+`JAIRA_STATUS`, `JAIRA_STATUS_ROLE` (`person`, `done` or empty), `JAIRA_ASSIGNEE`,
+`JAIRA_ACTOR` and `JAIRA_ROOT` in its environment, and what it does with them — a Slack webhook, ntfy.sh, Telegram —
 is yours.
 
 `jaira hook example` prints a working script for that field, so the first one

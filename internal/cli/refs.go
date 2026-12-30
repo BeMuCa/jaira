@@ -12,6 +12,7 @@ import (
 	"github.com/BeMuCa/jaira/core/gitref"
 	"github.com/BeMuCa/jaira/core/hook"
 	coreidentity "github.com/BeMuCa/jaira/core/identity"
+	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/milestone"
 	"github.com/BeMuCa/jaira/core/outbox"
 	"github.com/BeMuCa/jaira/core/refsync"
@@ -79,8 +80,19 @@ func fireHook(name string, s *ticket.Store, t *ticket.Ticket) {
 	if script == "" || t == nil {
 		return
 	}
+	role := ""
+	if lanes := lane.LanesOf(s.Root)(t); lanes != nil {
+		if l, ok := lanes.Get(t.Status); ok {
+			switch {
+			case l.Terminal:
+				role = hook.RoleDone
+			case l.RequiresHumanExit || l.RequiresQuestion:
+				role = hook.RolePerson
+			}
+		}
+	}
 	hook.Run(script, hook.Event{
-		Name: name, ID: t.ID, Title: t.Title, Status: t.Status,
+		Name: name, ID: t.ID, Title: t.Title, Status: t.Status, Role: role,
 		Assignee: t.Assignee, Actor: s.Actor, Root: s.Root,
 	})
 }

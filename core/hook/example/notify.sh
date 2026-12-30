@@ -8,6 +8,8 @@
 #   JAIRA_TICKET    the ticket's full id
 #   JAIRA_TITLE     its title
 #   JAIRA_STATUS    the lane it is in now
+#   JAIRA_STATUS_ROLE  "person" where the lane waits for one, "done" where it
+#                   ends the ticket, empty for every other lane
 #   JAIRA_ASSIGNEE  who holds it
 #   JAIRA_ACTOR     who did it
 #   JAIRA_ROOT      the board's directory
@@ -18,7 +20,9 @@
 # The rule this example carries: only a state in which nothing moves without a
 # person is worth a sound. That rule has exactly two exceptions here, and both
 # are deliberate: a lane that waits on a person (human, signoff), and the lane
-# that ends the ticket (done). done waits on nobody -- it rings because a
+# that ends the ticket (done). jaira says which lane is which in
+# JAIRA_STATUS_ROLE, so the rule holds on a board with lanes of its own
+# names. done waits on nobody -- it rings because a
 # finish is the other thing you would rather be told than have to go and look
 # for. Every other lane stays silent, or the sound stops meaning anything and
 # gets switched off.
@@ -50,10 +54,10 @@ deliver() {
 # A claim moves nothing and waits for nobody.
 [ "${JAIRA_EVENT:-}" = "move" ] || exit 0
 
-# The lanes that belong to a person, and the lane that ends the ticket. The
-# names are this board's; change them if yours are named differently.
-case "${JAIRA_STATUS:-}" in
-human | signoff) tone=request ;;
+# A lane that waits for a person, or the lane that ends the ticket. jaira reads
+# that off the board's own lanes; nothing here depends on their names.
+case "${JAIRA_STATUS_ROLE:-}" in
+person) tone=request ;;
 done) tone=finished ;;
 *) exit 0 ;;
 esac

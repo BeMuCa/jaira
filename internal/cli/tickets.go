@@ -692,7 +692,7 @@ func printTable(w io.Writer, ts []*ticket.Ticket, env gate.Env) {
 func newShowCmd() *cobra.Command {
 	var forLane string
 	var notesLast int
-	var brief bool
+	var brief, full bool
 	cmd := &cobra.Command{
 		Use:   "show <id>",
 		Short: "Show one ticket in full",
@@ -703,6 +703,13 @@ ticket the note that says where the work stands ends up furthest down the page.
 --notes-last <n> keeps the newest n and says how many it hid. Nothing is removed
 from the ticket, and the count is always printed, so a reader is never left
 thinking they have seen everything.
+
+A long ticket (a body over 12000 bytes) is shown short: every older run of
+notes is folded into one line that names --full. The newest five notes are
+never folded, nor is one that records a decision, a question or an open finding
+(it starts with decision, answer:, question, note:, bughunt, "Given back
+from", or says fix-now:, OPEN or NOT FIXED). --full shows everything, and so does
+--json.
 
 --brief prints one line of JSON with only what a chat about the ticket needs:
 id, title, goal, question, review, the newest finished bug hunt as bughunt
@@ -749,12 +756,19 @@ there are as notes_total.`,
 			if where := filedAway(t, path); where != "" {
 				fmt.Fprintf(cmd.OutOrStdout(), "off the board: %s\n", where)
 			}
+			// Asking for a number of notes has said how much to show.
+			if !full && notesLast == 0 {
+				shown := *t
+				shown.Body, _ = ticket.FoldNotes(t.Body, "jaira show "+ticket.Handle(t.ID)+" --full")
+				t = &shown
+			}
 			printDetail(cmd.OutOrStdout(), t, env, notesLast, children(s, env, t)...)
 			return nil
 		},
 	}
 	cmd.Flags().StringVar(&forLane, "for-lane", "", "assemble the bounded input a lane's agent should receive")
 	cmd.Flags().IntVar(&notesLast, "notes-last", 0, "show only the newest n progress notes (0 shows all)")
+	cmd.Flags().BoolVar(&full, "full", false, "show a long ticket whole, older notes included")
 	cmd.Flags().BoolVar(&brief, "brief", false, "one line of JSON: title, goal, question, review, the newest bug hunt and the newest notes")
 	return cmd
 }

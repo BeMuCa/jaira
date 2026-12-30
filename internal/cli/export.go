@@ -133,12 +133,18 @@ func exportTickets(s *ticket.Store, y *refsync.Syncer, ids []string, named bool)
 	out := []exported{}
 	repo := &gitrepo.Repo{Dir: s.Root}
 	for _, id := range ids {
-		path, err := y.Export(id)
+		path, gone, err := y.Export(id)
 		if !named && (errors.Is(err, gitref.ErrNoRef) || errors.Is(err, ticket.ErrRejected)) {
 			continue
 		}
 		if err != nil {
 			return out, fmt.Errorf("%s: %w", ticket.Handle(id), err)
+		}
+		if gone != "" {
+			// The name the title had before: out of the commit with it.
+			if err := repo.Unindex(gone); err != nil {
+				return out, fmt.Errorf("%s: %w", ticket.Handle(id), err)
+			}
 		}
 		if err := repo.Stage(path); err != nil {
 			return out, fmt.Errorf("%s: %w", ticket.Handle(id), err)

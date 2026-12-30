@@ -36,10 +36,10 @@ func ValidID(id string) bool {
 // slugMax is the most bytes a slug holds.
 const slugMax = 48
 
-// Slug renders a title into a filename-safe breadcrumb. It is a static hint for
-// humans running ls or grep, deliberately not kept in sync with later title
-// edits: renaming files on every title change would churn git history for no
-// benefit. The frontmatter title is the only field callers should trust.
+// Slug renders a title into a filename-safe breadcrumb, a hint for humans
+// running ls or grep. A changed title renames the file (Store.Mutate, and
+// Syncer.Export for a copy of a ref); the frontmatter title is still the only
+// field callers should trust.
 func Slug(title string) string {
 	var b strings.Builder
 	lastDash := true // suppress a leading dash

@@ -25,10 +25,10 @@ func (r *Repo) Merging() bool {
 	return err == nil
 }
 
-// InHead lists the files under path, relative to Dir, that the last commit added
-// or changed.
+// InHead lists the files under path, relative to Dir, that the last commit added,
+// changed or removed.
 func (r *Repo) InHead(path string) []string {
-	return r.names("diff-tree", "--root", "--no-commit-id", "--name-only", "--diff-filter=d", "--no-renames", "--relative", "-r", "-z", "HEAD", "--", path)
+	return r.names("diff-tree", "--root", "--no-commit-id", "--name-only", "--no-renames", "--relative", "-r", "-z", "HEAD", "--", path)
 }
 
 func (r *Repo) names(args ...string) []string {
@@ -42,6 +42,12 @@ func (r *Repo) names(args ...string) []string {
 // Stage puts a file as it is on disk into the next commit.
 func (r *Repo) Stage(path string) error {
 	_, err := r.run("--literal-pathspecs", "add", "--", path)
+	return err
+}
+
+// Unindex takes a file out of the next commit; one git never had is no error.
+func (r *Repo) Unindex(path string) error {
+	_, err := r.run("--literal-pathspecs", "rm", "--cached", "--quiet", "--force", "--ignore-unmatch", "--", path)
 	return err
 }
 

@@ -1,0 +1,5 @@
+- 'jaira show' folds the older notes of a long ticket into one line each run; read everything with 'jaira show <id> --full' ('--json' is unchanged).
+- ! Rewording a ticked item with 'jaira dod <id> <n> --text' now unticks it and removes its proof (kept as a note); pass '--keep' for a typo, and '--todo' now removes the proof too.
+- A new title ('jaira set <id> title=...') now also rewrites the ticket's heading and, at the next export or commit, its file name; set the same title again for a ticket renamed earlier.
+- 'jaira tasks' and 'jaira tags' now judge a ticket finished by its own board's terminal lane.
+- ! A hook script printed by 'jaira hook example' before knows lanes by name only; print it again to ring on lanes of your own names, which jaira now says in JAIRA_STATUS_ROLE.
