@@ -31,6 +31,7 @@ export interface Ticket {
   // The short path it is on, "bugfix", and what nobody checks on it.
   short_path?: string;
   not_checked?: string[];
+  shipment?: { name: string; done: number; total: number };
   // When the teamlead accepted it for a person who was away.
   accepted_while_away?: string;
 }
@@ -78,6 +79,7 @@ export interface TicketDetail {
   short_path?: string;
   short_path_why?: string;
   not_checked?: string[];
+  shipment?: { name: string; done: number; total: number };
   accepted_while_away?: string;
   dod: Check[];
   notes: Note[];

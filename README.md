@@ -1281,6 +1281,8 @@ jaira tags                 the tags this board uses; read it before you tag anyt
 jaira boards               the boards of this repository and what each is for; read it before you create
 jaira boards create <name> add a board: --description (required), --type from 'jaira boards types'
 jaira tag <id> <name>...   add tags to a ticket
+jaira ship ls              tickets that are tested, accepted and merged together, with how many are done
+jaira ship <cmd>           create, add, rm, show
 jaira milestone ls         the board's milestones; read it before you create one
 jaira milestone <cmd>      create, add, rm, set (--after: the Milestone Roadmap), rename (the name only), assign <name> <person> (every open ticket to one person)
 jaira epic ls              the features this board is built of, done X of Y; --unassigned the rest

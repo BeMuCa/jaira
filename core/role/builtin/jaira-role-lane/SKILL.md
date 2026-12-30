@@ -411,3 +411,10 @@ space left on device".
   summary in a few words). A value you do not have is `-`, never a missing
   key. It comes after everything else, a question's list included. The
   critique beside the work writes no such line: it moved nothing.
+
+## A shipment
+
+Handed several ids of one shipment (`ships_with` in `jaira show <id> --json`)
+for one lane, as a review is: read their common change once, then do the lane
+for each ticket on its own - its own definition of done, its own outputs, its
+own move. A finding that concerns one ticket goes on that ticket.

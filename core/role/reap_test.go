@@ -135,7 +135,7 @@ if [ "$1" = roles ] && [ -e "` + r.shown + `.roles-fails" ]; then
   exit 4
 fi
 if [ "$1" = -C ] && [ "$3" = show ]; then
-  cat "` + r.shown + `" 2>/dev/null || exit 5
+  cat "` + r.shown + `.$4" 2>/dev/null || cat "` + r.shown + `" 2>/dev/null || exit 5
   exit 0
 fi
 if [ "$1" = -C ] && [ "$3" = lanes ]; then
@@ -332,6 +332,26 @@ func TestReapClosesAMergedTicket(t *testing.T) {
 	}
 	if _, err := os.Stat(r.repo); err != nil {
 		t.Errorf("the main worktree went: %v", err)
+	}
+}
+
+// A rejected ticket keeps its lane and is finished all the same: it does not
+// hold the worker that carried it.
+func TestReapDoesNotWaitForARejectedCarriedTicket(t *testing.T) {
+	t.Parallel()
+	r := newReapRig(t)
+	r.mergedAt(t, r.git(t, r.repo, "rev-parse", "feat/ab12cd"))
+	r.write(t, r.shown, `{"status":"done"}`)
+	r.write(t, r.shown+".EF34GH", `{"status":"backlog","rejected":{"kind":"wontdo"}}`)
+	rec := r.records(t)[0]
+	b, err := os.ReadFile(rec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.write(t, rec, string(b)+"also=EF34GH\n")
+	out := r.run(t, r.repo, "reap.sh")
+	if _, err := os.Stat(r.wt); !os.IsNotExist(err) {
+		t.Errorf("worktree still there (%v):\n%s", err, out)
 	}
 }
 
@@ -541,6 +561,19 @@ func TestReapKeepsWhatIsNotFinished(t *testing.T) {
 				r.write(t, filepath.Join(r.wt, "README"), "later\n")
 				r.git(t, r.wt, "commit", "-q", "-am", "later")
 			}, "kept AB12CD: feat/ab12cd is not at the merged head",
+		},
+		"its worker carries an unfinished ticket": {
+			func(t *testing.T, r *reapRig) {
+				r.mergedAt(t, r.git(t, r.repo, "rev-parse", "feat/ab12cd"))
+				r.write(t, r.shown, `{"status":"done"}`)
+				r.write(t, r.shown+".EF34GH", `{"status":"in-progress"}`)
+				rec := r.records(t)[0]
+				b, err := os.ReadFile(rec)
+				if err != nil {
+					t.Fatal(err)
+				}
+				r.write(t, rec, string(b)+"also=EF34GH\n")
+			}, "kept AB12CD: its worker carries EF34GH too, which is not done",
 		},
 		"given back": {
 			func(t *testing.T, r *reapRig) {

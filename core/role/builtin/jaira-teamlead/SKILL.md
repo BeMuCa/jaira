@@ -406,6 +406,41 @@ small ("one wrong word in a help text, covered by a test"), not that the ticket
 is small. jaira takes a ticket off the path when it outgrows it or the review
 finds a blocker, and notes why. Do not put it back on.
 
+## What goes together
+
+What can be done together goes as one group to **one** worker, and ships
+together: one test run, one bug hunt, one review, one acceptance, one pull
+request. Group when
+
+- the tickets touch the same files,
+- one without the other is broken, or
+- they are several small ones.
+
+Never more than 5, and never something risky together with something harmless:
+the harmless one waits for the risky one. Say why they go together, as a note on
+each (`jaira note <id> "ships with <others>: <reason>"`).
+
+```bash
+jaira worker start <id> <id> <id>          # one worktree, one branch, one shipment
+jaira ship create <name> <id> <id>          # tickets that only ship together
+jaira ship ls; jaira ship show <name>       # how far each shipment is
+```
+
+`spawn.sh` takes the same as `--also <id>` once per further ticket beside the
+first, with the lane `worker`. Each ticket stays its own, with its own checklist
+and lanes; you still get one report. A worker of several
+tickets that no longer runs is not restarted by `jaira worker continue` or an
+answer: the refusal names `jaira worker start <id>... --branch <branch>`.
+
+**One hangs or comes back: take it out, the others go on.**
+
+```bash
+jaira ship rm <name> <id>
+```
+
+It takes out what is `blocked-by` it too, since that cannot go without it, and
+says so. Put a note on each ticket taken out.
+
 ## Delegate the loop, never run it
 
 One dispatcher per ticket. Hand it the id and nothing else — the dispatcher

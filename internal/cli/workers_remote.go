@@ -924,6 +924,9 @@ func (remoteHost) Answer(ctx context.Context, id, question, text string) error {
 			}
 			return nil
 		}
+		if err := noRestartOfAGroup(ctx, rec); err != nil {
+			return fmt.Errorf("the answer is on the ticket, but no worker was started to read it: %w", err)
+		}
 		if err := ownClaim(id); err != nil {
 			return fmt.Errorf("the answer is on the ticket, but no worker was started to read it: %w", err)
 		}

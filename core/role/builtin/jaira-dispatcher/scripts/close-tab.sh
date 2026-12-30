@@ -213,6 +213,19 @@ own=""
 case "$label" in */*) [ "$(handle_of "${label%%/*}")" != "$(handle_of "$t")" ] || own=1 ;; esac
 [ -n "$own" ] || gone "tab $tab is labelled '$label', not $t/<lane>: spawn.sh did not open it"
 
+# A worker that carries several tickets (spawn.sh --also) is finished once
+# every one of them waits for a person or is done.
+for more in $(sed -n 's/^also=//p' "$rec" 2>/dev/null | tr ',' ' '); do
+  rc=0; other="$(jaira -C "$root" show "$more" --json 2>/dev/null)" || rc=$?
+  [ "$rc" != 5 ] || continue # filed away
+  [ "$rc" = 0 ] || kept "jaira show $more failed (exit $rc)"
+  [ -z "$(jaira json get rejected.kind --default "" <<<"$other")" ] || continue
+  [ -z "$(jaira json get question --default "" <<<"$other")" ] || kept "$more has an open question"
+  kind="$("$here/person-lane.sh" "$root" "$(jaira json get board --default "" <<<"$other")" \
+    "$(jaira json get status --default "" <<<"$other")")" || kept "jaira lanes failed"
+  [ -n "$kind" ] || kept "$more is not with a person"
+done
+
 now="$(date +%s)"
 if [ -z "$terminal" ]; then
   if [ -z "$reap" ]; then

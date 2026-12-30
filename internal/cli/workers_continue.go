@@ -682,6 +682,8 @@ type goOn struct {
 	t    *ticket.Ticket
 	mine func(who string) bool // whether a note's author is this person
 	o    startOpts
+	// before is the record of the worker the new one takes over from.
+	before *worker.Record
 }
 
 // start starts the new worker; with check it only says whether that would be refused.
@@ -725,6 +727,7 @@ func mayContinue(ctx context.Context, id string, tip *string, parent string, say
 	}
 	old := func(r worker.Record) bool { return r.Since.Before(elsewhere) }
 	last := carrierIn(recs, handle)
+	p.before = last
 	outdated := last != nil && old(*last)
 	switch {
 	case last == nil:
@@ -780,6 +783,11 @@ func mayContinue(ctx context.Context, id string, tip *string, parent string, say
 	}
 	if p.how != "" {
 		return p, nil
+	}
+	if last != nil {
+		if err := noRestartOfAGroup(ctx, *last); err != nil {
+			return p, err
+		}
 	}
 
 	s, err := openStore()
@@ -876,6 +884,19 @@ func continueHere(ctx context.Context, id string, tip *string, parent string, sa
 		return "same", p.how, nil
 	}
 	how, err = p.start(ctx, false, say)
+	if err == nil {
+		// The worker runs: a note that fails is said, not an error of the start.
+		var nerr error
+		if p.before == nil {
+			var s *ticket.Store
+			if s, nerr = openStore(); nerr == nil {
+				nerr = nameOthers(s, p.t, say)
+			}
+		}
+		if nerr != nil {
+			fmt.Fprintf(say, "jaira: the other tickets of the worker before were not noted: %v\n", nerr)
+		}
+	}
 	return "new", how, err
 }
 

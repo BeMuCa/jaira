@@ -22,6 +22,7 @@ import (
 	"github.com/BeMuCa/jaira/core/link"
 	"github.com/BeMuCa/jaira/core/project"
 	"github.com/BeMuCa/jaira/core/release"
+	"github.com/BeMuCa/jaira/core/ship"
 	"github.com/BeMuCa/jaira/core/tag"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
@@ -589,11 +590,18 @@ ticket.`,
 				}
 				out = append(out, t)
 			}
+			shipments, err := shipmentsOf(s, out)
+			if err != nil {
+				return err
+			}
 			if g.jsonOut {
 				arr := make([]map[string]any, 0, len(out))
 				for _, t := range out {
 					row := ticketJSON(t, env.Lanes)
 					row["milestones"] = strOrEmpty(ms.Names(t.ID))
+					if sh, ok := shipments[t.ShipsWith]; ok {
+						row["shipment"] = map[string]any{"name": sh.Name, "done": sh.Done, "total": sh.Total}
+					}
 					row["waiting_on"] = gate.Waiting(env, t)
 					arr = append(arr, row)
 				}
@@ -603,7 +611,7 @@ ticket.`,
 				fmt.Fprintln(cmd.OutOrStdout(), "No tickets match.")
 				return nil
 			}
-			printTable(cmd.OutOrStdout(), out, env)
+			printTable(cmd.OutOrStdout(), out, env, shipments)
 			return nil
 		},
 	}
@@ -643,7 +651,7 @@ func settledCount(items []ticket.DoDItem) (done, total int) {
 	return done, len(items)
 }
 
-func printTable(w io.Writer, ts []*ticket.Ticket, env gate.Env) {
+func printTable(w io.Writer, ts []*ticket.Ticket, env gate.Env, shipments map[string]ship.Shipment) {
 	// Group by lane in board order so the text output reads like the board.
 	byLane := map[string][]*ticket.Ticket{}
 	for _, t := range ts {
@@ -671,6 +679,9 @@ func printTable(w io.Writer, ts []*ticket.Ticket, env gate.Env) {
 			// row said who owns a ticket and nothing about how far it had got.
 			if done, total := settledCount(t.DoDItems); total > 0 {
 				flags += fmt.Sprintf(" [DoD %d/%d]", done, total)
+			}
+			if sh, ok := shipments[t.ShipsWith]; ok {
+				flags += fmt.Sprintf(" [ships %s %d/%d]", sh.Name, sh.Done, sh.Total)
 			}
 			if !gate.Ready(t) {
 				flags += " [needs spec]"
@@ -743,13 +754,26 @@ there are as notes_total.`,
 				fmt.Fprintln(cmd.OutOrStdout(), line)
 				return nil
 			}
+			shipments, err := shipmentsOf(s, []*ticket.Ticket{t})
+			if err != nil {
+				return err
+			}
+			sh, shipped := shipments[t.ShipsWith]
 			if g.jsonOut {
-				return emit(cmd.OutOrStdout(), showJSON(t, env.Lanes, path, shownName))
+				j := showJSON(t, env.Lanes, path, shownName)
+				if shipped {
+					j["shipment"] = sh
+				}
+				return emit(cmd.OutOrStdout(), j)
 			}
 			if where := filedAway(t, path); where != "" {
 				fmt.Fprintf(cmd.OutOrStdout(), "off the board: %s\n", where)
 			}
-			printDetail(cmd.OutOrStdout(), t, env, notesLast, children(s, env, t)...)
+			label := ""
+			if shipped {
+				label = sh.Label()
+			}
+			printDetail(cmd.OutOrStdout(), t, env, notesLast, label, children(s, env, t)...)
 			return nil
 		},
 	}
@@ -821,7 +845,7 @@ func children(s *ticket.Store, env gate.Env, t *ticket.Ticket) []link.Entry {
 
 // printDetail renders one ticket. kids is what it contains, passed in because
 // it is derived from other tickets rather than read off this one.
-func printDetail(w io.Writer, t *ticket.Ticket, env gate.Env, notesLast int, kids ...link.Entry) {
+func printDetail(w io.Writer, t *ticket.Ticket, env gate.Env, notesLast int, shipment string, kids ...link.Entry) {
 	fmt.Fprintf(w, "%s  %s\n", ticket.Handle(t.ID), t.Title)
 	fmt.Fprintf(w, "%s\n", strings.Repeat("─", 64))
 	row := func(k, v string) {
@@ -883,6 +907,7 @@ func printDetail(w io.Writer, t *ticket.Ticket, env gate.Env, notesLast int, kid
 		}
 		row("blocked-by", strings.Join(shorts, ", "))
 	}
+	row("ships with", cmp.Or(shipment, t.ShipsWith))
 	if t.Follows != "" {
 		row("follows", ticket.Handle(t.Follows))
 	}
@@ -1573,6 +1598,7 @@ func ticketJSONAs(t *ticket.Ticket, lanes *lane.Set, name func(string) string) m
 	dodComplete, _ := t.DoDComplete()
 	planComplete, _ := t.PlanComplete()
 	return map[string]any{
+		"ships_with":         t.ShipsWith,
 		"plan_items":         checklistJSON(t.PlanItems),
 		"dod_items":          checklistJSON(t.DoDItems),
 		"after_done_items":   checklistJSON(t.AfterDoneItems),

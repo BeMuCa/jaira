@@ -232,6 +232,14 @@ func fieldChange(s *ticket.Store, who *people.List, assignments []string, append
 				}
 				v = canon
 			}
+			// A shipment name is a tag's: typed two ways it is two shipments.
+			if k == ticket.FieldShipsWith && strings.TrimSpace(v) != "" {
+				name, err := shipName(v)
+				if err != nil {
+					return err
+				}
+				v = name
+			}
 			// A person is stored under their jaira name, as create does.
 			if k == ticket.FieldAssignee {
 				v = who.Canonical(v)
