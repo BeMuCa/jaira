@@ -1,7 +1,7 @@
 ---
 id: 01MB271VQCJADE0AW0MWPK12K2
 title: "Ein Ticket auf dem Board uebergeben, mit einer Nachricht an den Empfaenger"
-status: testing
+status: in-progress
 ready: true
 creator: Berk
 goal: "Wer ein Ticket an jemanden abgibt, kann das direkt auf dem Board tun und einen Satz dazu schreiben, den der Empfaenger bei der Uebergabe liest."
@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:25Z
-updated-at: 2026-12-30T11:18:21Z
+updated-at: 2026-12-30T11:18:22Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -27,10 +27,10 @@ outcome-resolves: "Each item names its test. Checked myself: concurrency (a tick
 executed-by: opus-5-6 low
 review-summary: none
 review-gaps: unexported handMessage. The window of a question and of a handover share askWindow; CLI and board share Store.HandOver and Store.TakeOver.
-round: 3
+round: 4
 back-from: testing
 back-by: lane
-back-count: 2
+back-count: 3
 ---
 
 # Ein Ticket auf dem Board uebergeben, mit einer Nachricht an den Empfaenger
