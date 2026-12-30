@@ -17,11 +17,12 @@ context: |-
 definition-of-done: "Settings (S) hat einen Eintrag fuer wiederkehrende Aufgaben; die Seite nennt je Aufgabe in einem Satz, was sie tut, den Abstand und wann sie zuletzt lief; Test"
 tags:
   - tui
+  - cli
 blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:01Z
-updated-at: 2026-12-30T11:15:58Z
+updated-at: 2026-12-30T11:16:01Z
 updated-by: Berk
 claimed-by: 7ZB172-worker
 claimed-at: 2026-12-30T11:03:08Z
