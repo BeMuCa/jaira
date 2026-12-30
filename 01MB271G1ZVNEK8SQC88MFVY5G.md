@@ -23,7 +23,7 @@ commits:
   - c8649a014177e82a4c65a33cb05550a3819f9584
   - 557617e0a9d345b58da3d31b5f905da7f106d586
 created-at: 2026-12-30T00:54:13Z
-updated-at: 2026-12-30T02:09:20Z
+updated-at: 2026-12-30T02:09:24Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -33,7 +33,7 @@ outcome-what: "Der Diff neben einem Ticket sucht dessen Commits auf HEAD und all
 outcome-why: "Gesucht wurde nur ein Branch mit dem Ticketnamen, sonst HEAD. Lagen mehrere Tickets auf einem Branch, fand der Diff nichts und riet zum Pushen."
 outcome-resolves: "R68J0X, 3ADC5S, BKHK32 und JAS3WT zeigen im echten Repo ihren Code. Geprueft: gleichzeitige Aenderung (nur lesend), Fehlerwege (git-Fehler erscheint als rote Meldung), ungewoehnliche Eingaben (HEAD ohne Commit, kaputte ID, fehlende und abgekuerzte Commits, Kopien), Rechte (nur gepruefte IDs gehen an git). Offen fuer die Person: der Punkt 'seen by a person'."
 executed-by: opus-5-6 medium
-review-summary: none
+review-summary: "Der Diff neben einem Ticket sucht dessen Commits jetzt auf dem ausgecheckten Stand und auf jedem lokalen und Remote-Branch, nicht mehr nur auf dem ausgecheckten. Commits, deren Betreff nur andere Tickets dieses Boards nennt, bleiben weg; rebaste oder cherry-gepickte Kopien mit gleichem Patch erscheinen einmal. Die Zeile über dem Diff nennt den Branch. Findet sich nichts, steht dort 'No code found' mit beiden Gründen: Code auf einem anderen Rechner, oder das Ticket hat keinen. Ein Ticket mit eigenem Branch geht unverändert den alten Weg. Nebenbei: eine abgelehnte Bewegung nennt nicht mehr den Sicherungs-Branch jaira/board, und Commits derselben Sekunde behalten ihre Reihenfolge. Geprüft an 557617e0a: Tests von core/gitrepo, core/release, wintrap und die Diff-/Signoff-Tests von internal/tui grün; Demo-Board bedient, alle drei Tickets zeigen das Erwartete; alte gegen neue Suche über 355 Tickets dieses Repos: kein Fehler, im Schnitt 171 zu 220 ms auf stark belasteter Maschine."
 round: 6
 back-from: testing
 back-by: lane
