@@ -222,7 +222,8 @@ Without --own a key is only ever confirmed as somebody else's, and one on your o
 line is refused with exit 3; so is --own for a line that is not yours, and the key of
 a computer of yours for somebody else. Yours is the
 line called by a name this computer holds itself: the one you chose with 'jaira
-whoami --set', git's, or one in ~/.jaira/identity. Its other names do not count.`,
+whoami --set' or '--here', git's, or one in ~/.jaira/identity. Its other names do
+not count. This computer's own key is refused with exit 3.`,
 		Args: cobra.RangeArgs(1, 2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if _, err := peopleRepo(); err != nil {
@@ -259,7 +260,7 @@ whoami --set', git's, or one in ~/.jaira/identity. Its other names do not count.
 						state = "NOT CONFIRMED: nothing is encrypted to it"
 					}
 					if k.Here {
-						state += ", this computer"
+						state += ", this computer (" + inbox.Clean(hostName()) + ")"
 					}
 					fmt.Fprintf(w, "%s  %s\n", k.Fingerprint, state)
 				}
@@ -280,11 +281,14 @@ whoami --set', git's, or one in ~/.jaira/identity. Its other names do not count.
 					"If not, do not confirm it: somebody put it, or your name, there ('jaira people' shows the names, 'jaira people unalias' takes one off)", err, inbox.TrustOwnCommand(args[0], args[1]))
 			case errors.Is(err, inbox.ErrOwnKey):
 				return fail(ExitValidation, "own_key", "%v; nothing was confirmed for another person. If the line is yours too, %s. If the key is of no computer of yours, say so first: jaira people distrust <fingerprint>", err, tellName())
+			case errors.Is(err, inbox.ErrThisComputer) && own:
+				return fail(ExitValidation, "this_computer", "%v (%s); nothing was confirmed. Run the command on the other computer: %s",
+					err, inbox.Clean(hostName()), inbox.TrustOwnCommand(args[0], args[1]))
 			case errors.Is(err, inbox.ErrThisComputer):
-				return fail(ExitValidation, "this_computer", "%v; nothing was confirmed for another person. If the line is yours too, %s", err, tellName())
+				return fail(ExitValidation, "this_computer", "%v (%s); nothing was confirmed for another person. If the line is yours too, %s", err, inbox.Clean(hostName()), tellName())
 			case errors.Is(err, inbox.ErrNotOwnLine):
-				return fail(ExitValidation, "not_own_line", "%v; nothing was confirmed. For another person's key leave --own out. "+
-					"If the line is yours, %s", err, tellName())
+				return fail(ExitValidation, "not_own_line", "%v; nothing was confirmed. For another person's key leave --own out: %s. "+
+					"If the line is yours, %s", err, inbox.TrustCommand(args[0], args[1]), tellName())
 			case errors.Is(err, people.ErrUnknown):
 				return fail(ExitNotFound, "no_such_person", "%v - 'jaira people' lists them", err)
 			case errors.Is(err, inbox.ErrNoSuchKey):
@@ -305,6 +309,11 @@ whoami --set', git's, or one in ~/.jaira/identity. Its other names do not count.
 				fmt.Fprintf(w, "Key %s does not count for %s yet: their line on the people list also has the name %s, for which this key is not confirmed. "+
 					"If that is the same person, confirm the key for that name too. If not, somebody put the name there: do not write to %s before it is gone.\n",
 					args[1], inbox.Clean(args[0]), strings.Join(against, ", "), inbox.Clean(args[0]))
+				if own {
+					// --own does not add a key to a name with somebody else's, held or not.
+					// The names are anybody's who may push: none goes into a command to paste.
+					fmt.Fprintln(w, "To make this key count, take that name off your line with 'jaira people unalias <your name> <that name>', and run this again.")
+				}
 				return nil
 			}
 			fmt.Fprintf(w, "Key %s of %s counts now.\n", args[1], inbox.Clean(args[0]))
@@ -320,7 +329,7 @@ whoami --set', git's, or one in ~/.jaira/identity. Its other names do not count.
 
 // tellName is how a person makes this computer hold the name of a line of theirs.
 func tellName() string {
-	how := "tell this computer the name of the line: jaira whoami --set <name>, or add it to ~/.jaira/identity"
+	how := "tell this computer the name of the line: jaira whoami --set <name> (--here instead of --set for this board only), or add it to ~/.jaira/identity"
 	if coreidentity.ByEnv() {
 		return "unset JAIRA_USER, which hides your other names, and " + how
 	}
@@ -351,7 +360,7 @@ that is not among yours is refused with exit 5, this computer's with exit 3.`,
 				return fail(ExitError, "error", "%v", err)
 			}
 			peopleCache = nil
-			off, left, err := box.Disown(args[0])
+			off, left, signed, err := box.Disown(args[0])
 			if err == nil || errors.Is(err, inbox.ErrNotSigned) {
 				if _, err := refs.Remote().Allow(args[0], false); err != nil && !errors.Is(err, remote.ErrNoPeer) {
 					return fail(ExitError, "error", "the key counts as yours no more, but it may still start workers here: %v - run it again", err)
@@ -359,9 +368,9 @@ that is not among yours is refused with exit 5, this computer's with exit 3.`,
 			}
 			switch {
 			case errors.Is(err, inbox.ErrThisComputer):
-				return fail(ExitValidation, "this_computer", "%v", err)
+				return fail(ExitValidation, "this_computer", "%v (%s); nothing was changed. 'jaira people trust <your name>' lists the keys of your other computers", err, inbox.Clean(hostName()))
 			case errors.Is(err, inbox.ErrNoSuchKey):
-				return fail(ExitNotFound, "no_such_key", "%v - 'jaira people trust <your name>' lists them", err)
+				return fail(ExitNotFound, "no_such_key", "%v - 'jaira people trust <your name>' lists them. If your line is called by a name this computer does not know, tell it: jaira whoami --set <name> (--here instead of --set for this board only)", err)
 			case errors.Is(err, inbox.ErrNotSigned):
 				return fail(ExitError, "error", "the key counts as yours no more here, but it is still on the people list: %v - run it again", err)
 			case err != nil:
@@ -369,11 +378,15 @@ that is not among yours is refused with exit 5, this computer's with exit 3.`,
 			}
 			w := cmd.OutOrStdout()
 			if g.jsonOut {
-				return emit(w, map[string]any{"fingerprint": args[0], "off_the_list": off, "still_on": strOrEmpty(left)})
+				return emit(w, map[string]any{"fingerprint": args[0], "off_the_list": off, "still_on": strOrEmpty(left), "signed_by_it": strOrEmpty(signed)})
 			}
 			fmt.Fprintf(w, "Key %s is no computer of yours any more, here. Run the same on your other computers and clones.\n", args[0])
 			for _, name := range left {
-				fmt.Fprintf(w, "It still stands on the line of %s. If that line is yours, %s, and run this again; if not, it is theirs.\n", inbox.Written(name), tellName())
+				fmt.Fprintf(w, "It still stands on the line of %s. If that line is yours, %s, and run this again. If not, confirm it there again only once they told you another way that it is theirs: "+
+					"'jaira people trust <their name> <fingerprint>'.\n", inbox.Written(name), tellName())
+			}
+			if len(signed) > 0 {
+				fmt.Fprintf(w, "It has signed these keys, which may count only because of it: %s. Check each on its computer; for one that is not yours, run: jaira people distrust <fingerprint>\n", strings.Join(signed, ", "))
 			}
 			return nil
 		},

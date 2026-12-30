@@ -267,7 +267,7 @@ func TestAMessageNamesAPerson(t *testing.T) {
 	if out, err := runAndSend(t, ada, "people", "alias", "Berk Can", "bemuca"); err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
-	if out, err := runAndSend(t, ada, "msg", "grace", "ask @bemuca, not x@bemuca"); err != nil {
+	if out, err := runAndSend(t, on(t, ada), "msg", "grace", "ask @bemuca, not x@bemuca"); err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
 	src, _ := pageOn(t, ada)

@@ -287,6 +287,9 @@ type Received struct {
 	// deleted are the keys of the messages deleted from the copy, in this clone or
 	// in another one on this computer.
 	deleted map[string]bool
+	// agent is Box.Agent: it is not told about the user's own line, and takes no
+	// word of it away from the person.
+	agent bool
 }
 
 // Receive opens every message to and from this user that the clone's refs hold,
@@ -301,7 +304,7 @@ func (b *Box) Receive() (*Received, error) {
 	if err != nil {
 		return nil, err
 	}
-	got := &Received{rows: map[string]string{}, settled: map[string]bool{}}
+	got := &Received{rows: map[string]string{}, settled: map[string]bool{}, agent: b.Agent}
 	for i := range l.People {
 		name := l.People[i].Name
 		for _, k := range r.fresh[lower(name)] {
@@ -528,13 +531,16 @@ func nameOf(key string) string {
 // from a list others can edit, so it is quoted: a shell must take it as a name,
 // whatever it holds.
 func TrustCommand(name, fingerprint string) string {
-	return "jaira people trust -- " + quote(name) + " " + fingerprint
+	return "jaira people trust -- " + quote(name) + " " + oneWord(fingerprint)
 }
 
 // TrustOwnCommand is TrustCommand for the key of another computer of the user.
 func TrustOwnCommand(name, fingerprint string) string {
-	return "jaira people trust --own -- " + quote(name) + " " + fingerprint
+	return "jaira people trust --own -- " + quote(name) + " " + oneWord(fingerprint)
 }
+
+// oneWord is a fingerprint as typed, which may have spaces, as one argument.
+func oneWord(fingerprint string) string { return strings.Join(strings.Fields(fingerprint), "-") }
 
 func quote(name string) string { return "'" + strings.ReplaceAll(Clean(name), "'", `'\''`) + "'" }
 
@@ -562,6 +568,9 @@ func newKeyText(name, who string, k Key, mine bool) string {
 func (got *Received) over(e Entry) bool {
 	if got.deleted[e.Key] {
 		return true
+	}
+	if e.Kind == OwnLine && got.agent {
+		return false
 	}
 	if !AboutMessages(e.Kind) || e.Kind == FirstKey || e.Kind == RefusedCommand {
 		return false // these are said once and stay until they are acknowledged

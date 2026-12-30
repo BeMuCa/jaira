@@ -116,6 +116,51 @@ func TestListenNeedsALimitAndRunsOncePerClone(t *testing.T) {
 	}
 }
 
+// This computer's own key is called what it is, with the computer's name, by each
+// command that is given it.
+func TestTheOwnKeyIsSaidToBeThisComputers(t *testing.T) {
+	_, server, _, onServer := twoOfOnePerson(t)
+	on(t, server)
+	typedAtTerminal(t, true)
+	host := inbox.Clean(hostName())
+	for _, args := range [][]string{{"people", "trust", "--own", "ada", onServer}, {"worker", "allow", onServer}} {
+		out, err := runAndSend(t, server, args...)
+		if exitCode(err) != ExitValidation || !strings.Contains(err.Error(), "the key of this computer ("+host+")") || strings.Contains(out, "counts now") {
+			t.Errorf("%v: exit %d, %v\n%s", args[:2], exitCode(err), err, out)
+		}
+	}
+	for _, args := range [][]string{{"people", "trust", "ada"}, {"worker", "allow"}} {
+		if out, err := runAndSend(t, server, args...); err != nil || !strings.Contains(out, host) {
+			t.Errorf("%v does not name the computer: %v\n%s", args, err, out)
+		}
+	}
+}
+
+// A refusal of 'trust --own' and 'distrust' names the command that helps.
+func TestARefusedTrustOrDistrustSaysWhatHelps(t *testing.T) {
+	_, server, onLaptop, onServer := twoOfOnePerson(t)
+	on(t, server)
+	for _, c := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"people", "trust", "--own", "nobody", onLaptop}, "jaira people"},
+		{[]string{"people", "trust", "--own", "ada", "0000-0000-0000-0000-0000"}, "without a fingerprint"},
+		{[]string{"people", "trust", "--own", "ada", onServer}, "jaira people trust --own -- 'ada'"},
+		{[]string{"people", "distrust", onServer}, "jaira people trust <your name>"},
+		{[]string{"people", "distrust", "0000-0000-0000-0000-0000"}, "jaira whoami --set <name>"},
+	} {
+		out, err := runAndSend(t, server, c.args...)
+		if err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%v: %v, want %q\n%s", c.args, err, c.want, out)
+		}
+	}
+	t.Setenv("JAIRA_USER", "grace") // ada's line is somebody else's to her
+	if out, err := runAndSend(t, server, "people", "trust", "--own", "ada", onLaptop); err == nil || !strings.Contains(err.Error(), "jaira people trust -- 'ada'") || !strings.Contains(err.Error(), "whoami --set") {
+		t.Errorf("a line that is not hers: %v\n%s", err, out)
+	}
+}
+
 // What the laptop shows has to be what the server would read.
 func TestAStartOfATicketThatWasNotSentIsRefused(t *testing.T) {
 	laptop, _, _, onServer := twoOfOnePerson(t)
