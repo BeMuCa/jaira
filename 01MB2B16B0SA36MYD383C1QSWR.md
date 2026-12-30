@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:03:57Z
-updated-at: 2026-12-30T08:06:38Z
+updated-at: 2026-12-30T08:07:45Z
 updated-by: Berk
 claimed-by: C1QSWR-worker
 claimed-at: 2026-12-30T07:57:31Z
@@ -28,6 +28,8 @@ outcome-resolves: "core/inbox/expiry.go (Current, Keep), used by Look and by jai
 executed-by: opus-5-6 medium
 review-summary: none
 review-gaps: "ForgetRead went into Keep, one write for all marks"
+test-verdict: "pass: see the next round"
+hunt-verdict: "fail: unreadable settings took entries away by the defaults, and the expiry of a state outlived it (2 blockers)"
 ---
 
 # Alte Notifications verschwinden von selbst, die Fristen stehen in den Settings
