@@ -346,7 +346,7 @@ func TestAGitNameAloneIsNotThePerson(t *testing.T) {
 			before := peopleOn(t, bob)
 			typed(t, bob, "", "inbox")
 			typed(t, bob, "", "mailbox")
-			wantMailbox(t, bob, "none")
+			wantMailbox(t, bob, "unsure")
 			for _, c := range []string{"on", "off"} {
 				if out, err := runAndSend(t, bob, "mailbox", c); err == nil || !strings.Contains(err.Error(), "whoami --join") {
 					t.Errorf("mailbox %s: %v\n%s", c, err, out)
@@ -397,4 +397,40 @@ func TestAGitNameAloneIsNotThePerson(t *testing.T) {
 			t.Errorf("%d keys, want bob on a line of his own:\n%s", n, peopleOn(t, bob))
 		}
 	})
+}
+
+// jaira 0.8 put the key of every computer on the line git's name led to, without an id.
+// Both computers of such a person keep the mailbox, and nothing is asked of them.
+func TestTwoComputersOfAnOlderJairaKeepTheMailbox(t *testing.T) {
+	ada, grace := sharedBoard(t)
+	typed(t, on(t, grace), "", "mailbox", "on")
+	gitRun(t, on(t, ada), "config", "user.name", "dev")
+	typed(t, ada, "", "mailbox", "on")
+	laptop := ada + "-laptop"
+	gitRun(t, filepath.Dir(ada), "clone", "--quiet", strings.TrimSpace(gitOut(t, ada, "remote", "get-url", "origin")), laptop)
+	gitRun(t, laptop, "config", "user.name", "dev")
+	typed(t, on(t, laptop), "", "init")
+	t.Setenv("JAIRA_USER", "dev") // is taken at its word, as 0.8 took git's name
+	typed(t, laptop, "", "inbox")
+	t.Setenv("JAIRA_USER", "")
+	before := peopleOn(t, laptop)
+	if line := strings.Split(before, "\ndev: ")[1]; strings.Count(strings.SplitN(line, "\n", 2)[0], "jaira-key-v1.") != 2 || strings.Contains(strings.SplitN(line, "\n", 2)[0], "id=") {
+		t.Fatalf("not the line of 0.8:\n%s", before)
+	}
+	for _, dir := range []string{ada, laptop} {
+		wantMailbox(t, on(t, dir), "on")
+		typed(t, dir, "", "inbox")
+		if out, err := runAndSend(t, dir, "msg", "grace", "from "+filepath.Base(dir)); err != nil {
+			t.Errorf("%v\n%s", err, out)
+		}
+	}
+	if after := peopleOn(t, laptop); after != before {
+		t.Errorf("the list was\n%s\nand is\n%s", before, after)
+	}
+	// One of them says who they are: the other one still has the mailbox.
+	typed(t, laptop, "", "whoami", "--set", "Dev")
+	for _, dir := range []string{laptop, ada} {
+		typed(t, on(t, dir), "", "fetch")
+		wantMailbox(t, dir, "on")
+	}
 }

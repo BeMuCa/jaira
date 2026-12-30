@@ -155,6 +155,9 @@ func (b *Box) Send(m Mail) (Sent, error) {
 		if _, _, err := b.reach(l, m.To, &done); err != nil {
 			return done, err
 		}
+		if err := b.otherLine(l); err != nil {
+			return done, err
+		}
 		how := joining
 		if stands := b.Mailbox(l); stands == MailboxWanted {
 			how = wantedBefore

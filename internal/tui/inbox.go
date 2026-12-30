@@ -1309,6 +1309,8 @@ func (m *Model) mailboxText() []string {
 		return []string{"Nobody else has a mailbox on this board yet. Each person creates their own, in their Chat tab or with 'jaira mailbox on'."}
 	case inbox.MailboxWanted:
 		return []string{inbox.MailboxLater}
+	case inbox.MailboxUnsure:
+		return []string{"You have no mailbox here yet: " + inbox.ErrOtherLine.Error() + "."}
 	case inbox.MailboxOff:
 		first = "Your mailbox on this board is off. Press o to switch it on again."
 	default:

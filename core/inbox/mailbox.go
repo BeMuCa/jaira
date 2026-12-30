@@ -24,6 +24,7 @@ const (
 	MailboxOn     Mailbox = "on"
 	MailboxOff    Mailbox = "off"     // switched off, the keys still there
 	MailboxWanted Mailbox = "pending" // asked for, and not on the people list yet
+	MailboxUnsure Mailbox = "unsure"  // the person has to say who they are first, see ErrOtherLine
 )
 
 // MailboxUse is what a mailbox is good for, for the places that offer one.
@@ -52,7 +53,7 @@ func HasMailbox(p *people.Person) bool {
 // is a name, and the line has the id or the key of another computer. It may be somebody
 // else's with the same git name, who would read their messages: no key goes there and
 // nothing is switched off there before the person said who they are.
-var ErrOtherLine = errors.New("the people list has your name on a line of another computer, and only you know whether that is you. If it is, run 'jaira whoami --set <that name>' and 'jaira whoami --join'; if not, 'jaira whoami --set <your name>'")
+var ErrOtherLine = errors.New("the people list of this board has your name on another computer, and only you know whether that is you. If it is, run 'jaira whoami --set <the name it has there>' and then 'jaira whoami --join' once: this computer then joins that mailbox. If it is somebody else, run 'jaira whoami --set <your name>'")
 
 // line is the user's line of l, or nil, also where theirs is it only as ErrOtherLine says.
 func (b *Box) line(l *people.List) *people.Person {
@@ -79,6 +80,8 @@ func (b *Box) otherLine(l *people.List) error {
 func (b *Box) Mailbox(l *people.List) Mailbox {
 	p := b.line(l)
 	switch {
+	case b.otherLine(l) != nil:
+		return MailboxUnsure
 	case HasMailbox(p):
 		return MailboxOn
 	case p != nil && p.MailboxOff():
@@ -175,6 +178,8 @@ func (b *Box) OpenMailbox() (Mailbox, error) {
 		return stands, nil // this computer joins with the next fetch, asked or not
 	case MailboxOff:
 		return stands, err
+	case MailboxUnsure:
+		return stands, ErrOtherLine
 	}
 	return MailboxWanted, b.want()
 }

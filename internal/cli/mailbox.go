@@ -88,6 +88,9 @@ without a mailbox.`,
 	}
 }
 
+// unsureText is inbox.ErrOtherLine as a sentence.
+var unsureText = "You have no mailbox here yet: " + inbox.ErrOtherLine.Error() + "."
+
 func mailboxLine(m inbox.Mailbox) string {
 	switch m {
 	case inbox.MailboxOn:
@@ -96,6 +99,8 @@ func mailboxLine(m inbox.Mailbox) string {
 		return "Your mailbox on this board is off: nobody can write to you. 'jaira mailbox on' switches it on."
 	case inbox.MailboxWanted:
 		return inbox.MailboxLater
+	case inbox.MailboxUnsure:
+		return unsureText
 	}
 	return "You have no mailbox on this board. " + inbox.MailboxUse + "\n'jaira mailbox on' creates it."
 }
@@ -121,6 +126,9 @@ func offerMailbox(a asker) {
 	}
 	fetchPeople(s.Root) // they may have one from another computer
 	l, err := people.Load(box.Repo)
+	if err == nil && box.Mailbox(l) == inbox.MailboxUnsure {
+		a.say("\n%s", unsureText)
+	}
 	if err != nil || box.Mailbox(l) != inbox.NoMailbox {
 		return
 	}
