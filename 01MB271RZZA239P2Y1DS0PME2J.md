@@ -21,7 +21,7 @@ commits:
   - 683c90a3c462472f91fb07e73367124d25f4869f
   - 88c7ec8fe200308c1dac34bfe425a4e7470c72fa
 created-at: 2026-12-30T00:54:22Z
-updated-at: 2026-12-30T08:36:30Z
+updated-at: 2026-12-30T08:36:35Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -48,6 +48,15 @@ review-gaps: |-
 hunt-verdict: "pass: closing hunt at 163183e3b, 0 blockers; the open edges of the warning are notes in review-gaps, 1 pre-existing filed as XVEA6R"
 test-verdict: "pass: internal/cli green in 6 parts (exit 0 each), core/board, core/lane, core/release, core/shipped, internal/wintrap ok, shipped-history --check ok; criteria 1-5 checked in the tree; by hand on a scratch board: create and set warn on stderr and write (exit 0), a said goal is silent, an unknown ticket exits 5 and writes nothing, two parallel writers both land. Red and not from this change: 12 remote worker tests in core/role, red on the base e86fb847b too (one of them run there); their setup still expects 'jaira inbox' to publish a key. The whole suite was not run"
 blocker-rule: ""
+review-verdict: "accept: alle fünf Kriterien sind im Code erfüllt und ausprobiert; kein Blocker. Der Hinweis ist eine Hilfe und erkennt nicht jeden Verweis"
+review-round: 5
+review-verdict-gaps: |-
+  note: limit: some goals that say themselves what is wanted are still warned about: 'Wie Ticket 8, als Gast sieht man das Board nur lesend', 'Wie in Ticket 8, ohne Passwort kein Zugang', 'Everybody gets the same access to #12' (internal/cli/tickets.go pointer). Only a hint on stderr; the goal is written as typed.
+  note: limit: some goals that point away get no warning: 'Like ticket 8, but for Node.js', a handle in lower case, a second reference after an unknown one (internal/cli/tickets.go pointer).
+  note: pre-existing: 'jaira update' deletes a person's own text in CLAUDE.md or AGENTS.md when it quotes the start marker of jaira's block; filed as XVEA6R.
+  note: limit: häufige Verweise bleiben ohne Hinweis, sobald nach dem Ticket etwas anderes als ohne/für/without/for folgt: 'Dasselbe wie Ticket 8, aber auf Windows', 'Dasselbe wie Ticket 8 auf der Webseite', 'Same as ticket 8 on Windows' (ausprobiert, internal/cli/tickets.go pointer). Folgt aus der Regel "lieber keine Warnung als eine falsche".
+  note: limit: AGENTS.md und CLAUDE.md dieses Repositorys enthalten die Regel noch nicht; sie kommt mit dem nächsten 'jaira update' einer Version, die sie kennt. Board und Webseite warnen beim Schreiben eines Ziels nicht, verlangt waren create und set.
+  note: edge: docs/COMMANDS.md:204 nennt bei 'jaira create' die anderen Hinweise auf stderr, den neuen zum Ziel nicht, bei 'jaira set' ebenso; je ein Satz genügt.
 ---
 
 # Ziel eines Tickets ist allein verstaendlich, ohne andere Tickets oder Berichte zu kennen
