@@ -1,0 +1,2 @@
+- Say which tickets are tested, accepted and merged together with `jaira ship create <name> <id>...` (`add`, `rm`, `ls`, `show`): board, web, `show` and `list` show the shipment and how many of its tickets are done.
+- ! A bug hunt on a ticket in a shipment reads the change of all open members, and its `bughunt:` notes are written on each of them; reinstall the roles (`jaira update --roles --lanes`) so that the teamlead and worker know shipments.

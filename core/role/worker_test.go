@@ -797,3 +797,49 @@ func TestCloseTabStopsABackgroundSession(t *testing.T) {
 		t.Errorf("herdr was asked about a background session:\n%s", calls)
 	}
 }
+
+// Several tickets make one worker: one worktree, one role line naming them all,
+// one shipment, and no second worker for any of them.
+func TestWorkerStartsOneForSeveralTickets(t *testing.T) {
+	t.Parallel()
+	for _, starter := range []string{"herdr", "claude-bg"} {
+		t.Run(starter, func(t *testing.T) {
+			t.Parallel()
+			r := newWorkerRig(t, starter)
+			var second struct {
+				Handle string `json:"handle"`
+			}
+			if err := json.Unmarshal([]byte(r.must(t, "create", "Another one", "--json")), &second); err != nil {
+				t.Fatal(err)
+			}
+			r.must(t, "worker", "start", r.handle, second.Handle, "--no-parent")
+
+			wt := filepath.Join(filepath.Dir(r.repo), ".worktrees", "shop-"+strings.ToLower(r.handle))
+			other := filepath.Join(filepath.Dir(r.repo), ".worktrees", "shop-"+strings.ToLower(second.Handle))
+			if _, err := os.Stat(wt); err != nil {
+				t.Fatalf("no worktree %s: %v", wt, err)
+			}
+			if _, err := os.Stat(other); !os.IsNotExist(err) {
+				t.Errorf("a second worktree %s: %v", other, err)
+			}
+			if got, want := r.read("a1/request"), "/jaira-worker "+r.handle+" "+second.Handle; !strings.HasPrefix(got, want) {
+				t.Errorf("asked %q, want %q...", got, want)
+			}
+			for _, h := range []string{r.handle, second.Handle} {
+				var shown struct {
+					ShipsWith string `json:"ships_with"`
+					Body      string `json:"body"`
+				}
+				if err := json.Unmarshal([]byte(r.must(t, "show", h, "--json")), &shown); err != nil {
+					t.Fatal(err)
+				}
+				if shown.ShipsWith != strings.ToLower(r.handle) || !strings.Contains(shown.Body, "## Definition of Done") {
+					t.Errorf("%s: ships with %q, its own checklist %v", h, shown.ShipsWith, strings.Contains(shown.Body, "## Definition of Done"))
+				}
+			}
+			if _, errOut, code := r.run("worker", "start", second.Handle, "--no-parent"); code != 3 || !strings.Contains(errOut, "runs already") {
+				t.Errorf("a second worker for the second ticket: exit %d\n%s", code, errOut)
+			}
+		})
+	}
+}

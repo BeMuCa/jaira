@@ -62,8 +62,8 @@ func newWorkerStartCmd() *cobra.Command {
 	var starter, laneName, branch, parent, on string
 	var noParent, noWorktree, force bool
 	cmd := &cobra.Command{
-		Use:   "start <id>",
-		Short: "Start the worker of a ticket in a worktree of its own",
+		Use:   "start <id> [<id>...]",
+		Short: "Start the worker of a ticket, or of several, in a worktree of its own",
 		Long: `Starts the agent that carries a ticket: its worktree beside the repository, its
 branch feat/<id>, the role /jaira-worker, the model and effort the project names
 for a worker, and this session as the parent its questions and report go to. It
@@ -83,10 +83,15 @@ git is between the two. The start is for the ticket as this clone shows it: if i
 was changed since, nothing starts there and you are told. What becomes of it comes
 back into 'jaira inbox'; 'jaira worker watch' waits for it.
 
+Several ids make one worker for all of them: one worktree and one branch, named
+after the first, each ticket keeping its own checklist and lanes. They are put
+into one shipment ('jaira ship'), named after the first when none is in one; one
+bug hunt and one review read their common change. Not with --on or one lane.
+
 Exit 3, nothing made, when "max-workers" in ~/.jaira/settings.json is reached, or
 when the same is running for the ticket already.
 --json prints worker, ticket, role, starter and worktree.`,
-		Args: exactArgs(1),
+		Args: minArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			s, err := openStore()
 			if err != nil {
@@ -113,6 +118,21 @@ when the same is running for the ticket already.
 			case "explain", "discuss", "pr":
 				return fail(ExitUsage, "usage", "--lane %s is the cockpit's: a person opens it there", laneName)
 			}
+			var also []string
+			if len(args) > 1 {
+				if on != "" || laneName != "worker" {
+					return fail(ExitUsage, "usage", "several tickets are one worker's: not with --on or --lane %s", laneName)
+				}
+				for _, ref := range args[1:] {
+					o, err := s.Load(ref)
+					if err != nil {
+						return err
+					}
+					if h := ticket.Handle(o.ID); o.ID != t.ID && !slices.Contains(also, h) {
+						also = append(also, h)
+					}
+				}
+			}
 			if parent != "" && noParent {
 				return fail(ExitUsage, "usage", "--parent and --no-parent exclude each other")
 			}
@@ -130,8 +150,13 @@ when the same is running for the ticket already.
 					return fail(ExitUsage, "usage", "--lane %s: no lane an agent works on the ticket's board", laneName)
 				}
 			}
+			if len(also) > 0 {
+				if _, err := groupTickets(s, append([]string{t.ID}, also...)); err != nil {
+					return err
+				}
+			}
 			rec, err := startWorker(cmd.Context(), t, startOpts{starter: starter, lane: laneName, branch: branch, parent: parent,
-				noParent: noParent, noWorktree: noWorktree, force: force}, cmd.ErrOrStderr(), roles...)
+				noParent: noParent, noWorktree: noWorktree, force: force, also: also}, cmd.ErrOrStderr(), roles...)
 			var code spawnExit
 			if errors.As(err, &code) {
 				return commandExit(max(1, int(code)))
@@ -139,7 +164,7 @@ when the same is running for the ticket already.
 			if err != nil {
 				return err
 			}
-			handle, pane := ticket.Handle(t.ID), rec.Pane
+			handle, pane := strings.Join(append([]string{ticket.Handle(t.ID)}, also...), "+"), rec.Pane
 			if g.jsonOut {
 				return emit(cmd.OutOrStdout(), map[string]any{"worker": pane, "ticket": handle, "role": laneName,
 					"starter": rec.Starter(), "worktree": rec.Worktree})
@@ -164,6 +189,8 @@ when the same is running for the ticket already.
 type startOpts struct {
 	starter, lane, branch, parent string
 	noParent, noWorktree, force   bool
+	// also are the handles of further tickets the same worker carries.
+	also []string
 	// claimed: the ticket names this computer already, see claimForStart.
 	claimed bool
 	// folder is the worktree to start in as it stands, whatever is checked out there.
@@ -211,6 +238,9 @@ func startWorker(ctx context.Context, t *ticket.Ticket, o startOpts, stderr io.W
 		if f.set {
 			flags = append(flags, f.name)
 		}
+	}
+	for _, h := range o.also {
+		flags = append(flags, "--also", h)
 	}
 	spawn := func(dir worker.Scripts, more ...string) (string, error) {
 		c := exec.CommandContext(ctx, "bash", append(append(append([]string{filepath.Join(string(dir), "spawn.sh")}, flags...), more...),
@@ -271,14 +301,25 @@ func startWorker(ctx context.Context, t *ticket.Ticket, o startOpts, stderr io.W
 				return err
 			}
 		}
+		for _, h := range o.also {
+			had, err := findWorkers(ctx, dir, h, roles...)
+			if err != nil {
+				return err
+			}
+			if i := slices.IndexFunc(had, func(f found) bool { return f.agent != worker.Gone }); i >= 0 {
+				return fail(ExitValidation, "already_running", "%s is worked already, by %s: 'jaira worker stop %s' ends it", h, had[i].rec.Pane, had[i].rec.Pane)
+			}
+		}
 		if !o.claimed && !o.force && slices.Contains(carriers, o.lane) {
 			// Whatever spawn.sh refuses, a full machine first, leaves the ticket
 			// without this computer's name on it.
 			if _, err := spawn(dir, "--check"); err != nil {
 				return err
 			}
-			if err := claimForStart(t.ID); err != nil {
-				return err
+			for _, id := range append([]string{t.ID}, o.also...) {
+				if err := claimForStart(id); err != nil {
+					return err
+				}
 			}
 		}
 		pane, err = spawn(dir)
@@ -523,7 +564,7 @@ func findWorkers(ctx context.Context, dir worker.Scripts, id string, roles ...st
 		}
 	}
 	recs = slices.DeleteFunc(recs, func(r worker.Record) bool {
-		return r.Pane != id && !strings.EqualFold(r.Handle(), handle) || len(roles) > 0 && !slices.Contains(roles, r.Lane)
+		return r.Pane != id && !r.Covers(handle) || len(roles) > 0 && !slices.Contains(roles, r.Lane)
 	})
 	var out []found
 	for i, l := range lookAll(ctx, dir, recs) {

@@ -423,3 +423,21 @@ func TestWorkerAndDispatcherCloseTheirTab(t *testing.T) {
 		t.Errorf("jaira-dispatcher/scripts/close-tab.sh does not ship: %v", err)
 	}
 }
+
+// A worker that carries several tickets stays while one of them is still an
+// agent's work.
+func TestCloseTabKeepsAWorkerWithAnUnfinishedSecondTicket(t *testing.T) {
+	t.Parallel()
+	r, parent := newCloseTabRig(t)
+	r.write(t, r.shown, `{"status":"done","question":""}`)
+	rec := filepath.Join(r.repo, ".git", "jaira", "panes", "p1")
+	r.write(t, rec, r.workerRecord(t)+"also=CD34EF\n")
+	r.write(t, r.shown+".CD34EF", `{"status":"in-progress","question":""}`)
+	if out := r.closeTab(t, "p1", "--dry-run", "--parent", parent, "AB12CD"); !strings.Contains(out, "CD34EF is not with a person") {
+		t.Errorf("output %q, want it kept for CD34EF", out)
+	}
+	r.write(t, r.shown+".CD34EF", `{"status":"done","question":""}`)
+	if out := r.closeTab(t, "p1", "--dry-run", "--parent", parent, "AB12CD"); !strings.Contains(out, "would close AB12CD") {
+		t.Errorf("output %q, want it closed", out)
+	}
+}

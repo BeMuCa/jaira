@@ -152,6 +152,27 @@ never out of the line that started you.
   it. You alone write `review-summary` and move the ticket; this does not
   replace the critique lane, it makes that loop short.
 
+## Several tickets, one worker
+
+Started as `/jaira-worker <id> <id>...`, you carry all of them in this one
+worktree and branch, as one shipment (`jaira ship show <name>`, the
+`ships_with` of `jaira show <id> --json`). Each stays its own ticket: claim
+each, read each one's definition of done, tick each one's items, move each
+through its lanes.
+
+- Every commit names every ticket it serves (`feat(AB12CD, EF34GH): ...`).
+  The git hook writes the file of the ticket the branch is named after; for the
+  others run `jaira export <id>` before the commit.
+- Take them lane by lane together: implement all, then critique all, and so on.
+- **One bug hunt** reads the common change: `jaira hunt <id>` of any of them
+  lists all of it, and the hunter's notes are written on every ticket.
+- **One fresh review**: start one agent with `/jaira-role-lane <id> review` and
+  the other ids, reading the common diff once; it judges every ticket's own
+  definition of done and moves each of them with its own outputs.
+- One that hangs or comes back and holds the rest up: ask, or with a teamlead
+  say so, and take it out with `jaira ship rm <name> <id>`.
+- The report names every ticket, one status line each.
+
 ## The loop
 
 ```bash

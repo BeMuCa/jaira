@@ -135,7 +135,7 @@ if [ "$1" = roles ] && [ -e "` + r.shown + `.roles-fails" ]; then
   exit 4
 fi
 if [ "$1" = -C ] && [ "$3" = show ]; then
-  cat "` + r.shown + `" 2>/dev/null || exit 5
+  cat "` + r.shown + `.$4" 2>/dev/null || cat "` + r.shown + `" 2>/dev/null || exit 5
   exit 0
 fi
 if [ "$1" = -C ] && [ "$3" = lanes ]; then

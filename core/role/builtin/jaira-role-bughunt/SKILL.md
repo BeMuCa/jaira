@@ -241,6 +241,10 @@ jaira note <id> "bughunt: pre-existing: internal/store/load.go:41 - class: a fil
 
 A finding never becomes a ticket of its own from you.
 
+A ticket in a shipment (`jaira ship`) is read with all its open members:
+`jaira hunt` lists their common change, and your `bughunt:` notes are written on
+each of them by `jaira note` itself. Write them once, on the id you were given.
+
 **Given paths only** — one ticket per finding, filed so someone who never met
 you can act on it (`jaira create` with `--goal`, `--context`, `--dod`; the
 context leads with what goes wrong and where). On a ticket's branch `follows`

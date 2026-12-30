@@ -1,0 +1,1 @@
+- Give one worker several tickets at once with `jaira worker start <id> <id>...` (`spawn.sh --also <id>`): one worktree and branch, each ticket keeps its own checklist and lanes, one bug hunt and one review read their common change.

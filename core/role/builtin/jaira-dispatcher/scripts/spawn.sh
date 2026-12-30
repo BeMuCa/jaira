@@ -1,14 +1,18 @@
 #!/usr/bin/env bash
 # Worktree + Herdr pane (or a background session) + claude + role prompt for one jaira lane.
-# Usage: spawn.sh [--on <machine>] [--starter auto|herdr|claude-bg] [--no-worktree] [--branch <name>] [--parent <session> | --no-parent] [--copy <path>] [--back <lane>] [--force] <slug> <ticket-id> <lane> [repo-root]
+# Usage: spawn.sh [--also <ticket-id>]... [--on <machine>] [--starter auto|herdr|claude-bg] [--no-worktree] [--branch <name>] [--parent <session> | --no-parent] [--copy <path>] [--back <lane>] [--force] <slug> <ticket-id> <lane> [repo-root]
 # Prints the pane id on stdout; everything else goes to stderr.
 set -euo pipefail
 
 usage() {
   cat <<'USAGE'
-spawn.sh [--no-worktree] [--branch <name>] [--parent <session> | --no-parent] [--copy <path>] [--force] <slug> <ticket-id> <lane> [repo-root]
+spawn.sh [--also <ticket-id>]... [--no-worktree] [--branch <name>] [--parent <session> | --no-parent] [--copy <path>] [--force] <slug> <ticket-id> <lane> [repo-root]
 spawn.sh --on <machine> <slug> <ticket-id> worker [repo-root]
 
+  --also <id>     Only with the lane <worker>: the same worker carries this
+                  ticket as well, in the same worktree and branch, named after
+                  <ticket-id>. Once per further ticket. They are put into one
+                  shipment ('jaira ship').
   --on <machine>  Start the ticket's worker on another machine, one the person
                   allowed in "server" of ~/.jaira/settings.json: worktree,
                   branch and tab are made there, by the spawn.sh installed
@@ -156,12 +160,14 @@ copy=""
 back="in-progress"
 force=""
 check=""
+also=()
 starter="${JAIRA_STARTER:-auto}"
 while [ $# -gt 0 ]; do
   case "$1" in --on|--|-h|--help) ;; -*) others="$others $1" ;; esac
   case "$1" in
     --on)          machine="${2:?--on needs a machine name}"; shift 2 ;;
     --starter)     starter="${2:?--starter needs auto, herdr or claude-bg}"; shift 2 ;;
+    --also)        also+=("${2:?--also needs a ticket id}"); shift 2 ;;
     --no-worktree) no_worktree=1; shift ;;
     --branch)      want_branch="${2:?--branch needs a branch name}"; shift 2 ;;
     --parent)      parent="${2:?--parent needs a session name}"; no_parent=""; shift 2 ;;
@@ -191,6 +197,9 @@ if [ -n "$machine" ]; then
     exit 2
   }
   exec "$(cd "$(dirname "$0")" && pwd)/server.sh" start "$machine" "$slug" "$ticket" "$root"
+fi
+if [ ${#also[@]} -gt 0 ] && { [ "$lane" != worker ] || [ "$parent" = ticket ]; }; then
+  echo "--also goes with the lane worker only, and not with --parent ticket" >&2; exit 2
 fi
 if [ "$parent" = ticket ] && [ "$lane" != worker ]; then
   echo "--parent ticket goes with the lane worker only" >&2; exit 2
@@ -606,8 +615,19 @@ case "$lane" in explain|discuss|pr) ;; *) has_memory; take_place ;; esac
 # this one is written down for theirs. After the place, so that none is written
 # down that found no room. 'jaira worker' did it already; a jaira that does not
 # know the question (exit 2) asks nothing.
+# One worker carries them, so they go out together. 'jaira worker start' has
+# done this itself.
+if [ ${#also[@]} -gt 0 ] && [ -z "$check" ] && [ -z "${JAIRA_SPAWN_FROM_BINARY:-}" ]; then
+  jaira -C "$root" ship group "$ticket" "${also[@]}" </dev/null 6>&- 8>&- >&2 || { echo "the tickets could not be put into one shipment: no worker started" >&2; exit 1; }
+fi
+
 case "$lane" in worker|dispatch)
   if [ -z "$force" ] && [ -z "${JAIRA_SPAWN_FROM_BINARY:-}" ]; then
+    for more in ${also[@]+"${also[@]}"}; do
+      rc=0
+      said="$(jaira -C "$root" worker claim "$more" 2>&1 >/dev/null </dev/null 6>&- 8>&-)" || rc=$?
+      if [ "$rc" = 3 ]; then echo "$said" >&2; exit 1; fi
+    done
     rc=0
     said="$(jaira -C "$root" worker claim "$ticket" 2>&1 >/dev/null </dev/null 6>&- 8>&-)" || rc=$?
     if [ "$rc" = 3 ]; then echo "$said" >&2; exit 1; fi
@@ -858,8 +878,10 @@ write_record() {
     record="$gitdir/jaira/panes/$(printf '%s' "$pane" | tr -c 'A-Za-z0-9_.-' '_')"
     # In the main checkout others work too. A linked worktree has a git directory of its own.
     if [ "$(cd "$wt" && cd "$(git rev-parse --git-dir)" && pwd)" = "$gitdir" ]; then shared=$'shared=1\n'; fi
-    printf 'pane=%s\nticket=%s\nlane=%s\nworktree=%s\nherdr=%s\nsince=%s\n%s' \
-      "$pane" "$ticket" "$lane" "$wt" "$herdr_name" "$(date +%s)" "$shared" > "$record"
+    local also_line=""
+    if [ ${#also[@]} -gt 0 ]; then also_line="also=$(IFS=,; printf '%s' "${also[*]}")"$'\n'; fi
+    printf 'pane=%s\nticket=%s\nlane=%s\nworktree=%s\nherdr=%s\nsince=%s\n%s%s' \
+      "$pane" "$ticket" "$lane" "$wt" "$herdr_name" "$(date +%s)" "$also_line" "$shared" > "$record"
   fi
 }
 
@@ -1014,7 +1036,7 @@ role_request() {
   local asks="${parent:+ --parent $parent - every question goes to $parent by SendMessage, never by AskUserQuestion}"
   case "$lane" in
     dispatch) printf '%s' "/jaira-dispatcher $ticket$asks" ;;
-    worker)   printf '%s' "/jaira-worker $ticket$asks" ;;
+    worker)   printf '%s' "/jaira-worker $ticket${also[*]+ ${also[*]}}$asks" ;;
     *)        printf '%s' "/jaira-role-lane $ticket $lane" ;;
   esac
 }
