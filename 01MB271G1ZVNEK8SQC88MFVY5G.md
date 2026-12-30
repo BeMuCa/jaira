@@ -1,7 +1,7 @@
 ---
 id: 01MB271G1ZVNEK8SQC88MFVY5G
 title: Der Diff neben einem Ticket findet auch Commits auf einem Sammel-Branch
-status: testing
+status: in-progress
 ready: true
 creator: Berk
 goal: "Wer ein Ticket oeffnet, das auf Abnahme wartet, sieht rechts immer dessen Code-Aenderungen, oder liest dort den wahren Grund, warum es keine gibt."
@@ -30,8 +30,8 @@ outcome-why: "Gesucht wurde nur ein Branch mit dem Ticketnamen, sonst HEAD. Lage
 outcome-resolves: "R68J0X, 3ADC5S, BKHK32 und JAS3WT zeigen im echten Repo ihren Code. Geprueft: gleichzeitige Aenderung (nur lesend), Fehlerwege (git-Fehler erscheint als rote Meldung), ungewoehnliche Eingaben (HEAD ohne Commit, kaputte ID, fehlende und abgekuerzte Commits, Kopien), Rechte (nur gepruefte IDs gehen an git). Offen fuer die Person: der Punkt 'seen by a person'."
 executed-by: opus-5-6 medium
 review-summary: none
-round: 2
-back-from: critique
+round: 3
+back-from: testing
 back-by: lane
 back-count: 1
 review-gaps: "Entfernt: eine unnoetige Listenkopie in CommitsOnAnyBranch. Gelassen: CommitsForTicket als eigene erste Suche, damit das Stempeln auf Tickets unberuehrt bleibt; BranchesNamingTicket als eigene Funktion, sie nennt alle Branches fuer eine Ablehnung und keine Commits."
@@ -87,3 +87,4 @@ hunt-verdict: "fail: bughunt done at 8d8891b71, 2 Blocker (Kopie-Erkennung, frem
 - **2026-12-30 01:14 · Berk** — hunt report: 7 findings, 4 of them change (2 blockers), 3 pre-existing, all as notes on MFVY5G | read whole: core/gitrepo (all non-test files) with anybranch_test.go, internal/tui/diffpane.go; read as a diff: derive_test.go, diffpane_test.go; of internal/tui beyond diffpane.go only the places that call it | not checked: the rest of internal/tui as a unit, Windows (argument length limit with several hundred commits), git older than 2.43. The new and touched tests of both packages pass; the whole suites were not run
 - **2026-12-30 01:14 · Berk** — waiting: Bug-Hunt (frischer Agent) since 02:14
 - **2026-12-30 01:14 · Berk** — bughunt: done at 8d8891b71 - first hunt, 7 findings (4 change, 2 of them blockers, 3 pre-existing); concurrency, error paths, input, permissions checked; files: core/gitrepo/anybranch.go core/gitrepo/anybranch_test.go core/gitrepo/derive.go core/gitrepo/derive_test.go core/release/notes/MFVY5G.md internal/tui/diffpane.go internal/tui/diffpane_test.go
+- **2026-12-30 01:15 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
