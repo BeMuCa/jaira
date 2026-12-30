@@ -20,7 +20,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:30Z
-updated-at: 2026-12-30T05:20:52Z
+updated-at: 2026-12-30T05:20:55Z
 updated-by: Berk
 claimed-by: GFSJHW-1874852
 claimed-at: 2026-12-30T05:20:43Z
@@ -66,12 +66,12 @@ review-verdict-gaps: |-
   note: limit: once somebody joined two lines, every computer whose key is on the joined line switches the one mailbox on or off, also when the two were not the same person. Tried: 'jaira mailbox on' on the joined computer switched it on for both. No message is encrypted to a key nobody confirmed (core/inbox/mailbox.go:60).
   note: limit: an open board shows a new message with its next fetch, every 10 minutes by default; r reloads the board and does not fetch. 'jaira inbox' shows it at once (core/refsync/schedule.go:17).
 review-check: |-
-  1. cd ~/code/X_General/jaira-ZX93X2 && go build -o ~/jaira-demo/jaira-zx9 ./cmd/jaira && ~/jaira-demo/demo-zx9.sh   It builds this change and a throwaway board, you are ada. 'jaira init' says in two sentences what a mailbox is good for and asks 'Create your mailbox now? [yes/later]'. Type later: it says how to create one later.
-  2. Open a second terminal and run the line ending in grace-writes.sh that the script printed at the top. It says that ada has no mailbox and that nothing was sent.
-  3. Back in the first terminal press enter: the board opens. Press i: the ticket grace assigned to you is listed, without any mailbox.
-  4. Press C: instead of people you read what a mailbox is and that o creates it.
-  5. Press o: after a moment it says 'your mailbox is on', and bob and grace appear, but not mia, who has none.
-  6. Run grace-writes.sh in the second terminal again: now it says Sent. In the first terminal leave with q and start the board again if the message is not there yet: grace has one unread message.
+  1. Run ~/jaira-demo/demo-zx9.sh in a terminal (it holds the build of this change). It makes a throwaway board where you are ada, prints the path of a script grace-writes.sh, and then asks: Create your mailbox now? [yes/later]. Above it stands what a mailbox is good for.
+  2. Type later and press enter. It says where to create the mailbox later. Press enter once more: the board opens.
+  3. Press i, then C. Instead of people you see: You have no mailbox on this board. Press o to create it. Below it stands what a mailbox is and that notifications work without one.
+  4. In a second terminal run the grace-writes.sh the script printed. It is refused: ada has no mailbox on this board yet, so nothing was sent.
+  5. Back on the board press o. After a moment bob and grace appear, and below stands: your mailbox is on. mia is not in the list, she has no mailbox.
+  6. Run grace-writes.sh again. Now it says: Sent to ada. The open board shows the message under grace with its next fetch, which can take up to 10 minutes.
 ---
 
 # Ein Postfach legt jede Person selbst an: jaira init fragt danach, der Chat-Tab bietet es an
