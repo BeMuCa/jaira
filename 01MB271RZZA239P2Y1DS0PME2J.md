@@ -21,7 +21,7 @@ commits:
   - 683c90a3c462472f91fb07e73367124d25f4869f
   - 88c7ec8fe200308c1dac34bfe425a4e7470c72fa
 created-at: 2026-12-30T00:54:22Z
-updated-at: 2026-12-30T07:52:45Z
+updated-at: 2026-12-30T07:52:49Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -105,3 +105,4 @@ blocker-rule: ""
 - **2026-12-30 07:48 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
 - **2026-12-30 07:52 · Berk** — bughunt: change: internal/cli/tickets.go:204 - class: a goal that goes on to say what is wanted is still warned about; (a) the tail ',\s+(?:als|as)\s' needs no narrowing before it and swallows any clause starting with as/als (new with 88c7ec8fe, contradicts the comment at :197-199); example: 'Wie Ticket 8, als Gast sieht man das Board nur lesend', 'Like ticket 8, as a guest you can only read the board'; (b) a full clause of up to three words after ohne/for passes as narrowing; example: 'Wie in Ticket 8, ohne Passwort kein Zugang', 'As in ticket 8, for guests read-only'. Effect: a wrong stderr hint, the goal is written as typed. Not a blocker. ran: go test -overlay probe of goalPointsAway (all four warn=true)
 - **2026-12-30 07:52 · Berk** — bughunt: change: internal/cli/tickets.go:204 - class: a pointer goal whose narrowing names something with . , : ; in it is no longer warned about, because narrowing words exclude those characters and must reach the end; example: 'Like ticket 8, but for Node.js', 'Wie Ticket 8, nur ohne .jaira/lanes' (both matched the pattern of 683c90a3c). Effect: a missing hint only. Not a blocker. ran: go test -overlay probe of goalPointsAway (warns=false)
+- **2026-12-30 07:52 · Berk** — hunt report: 2 findings, both change, 0 blockers, as bughunt notes on 0PME2J | read as a diff since 683c90a3c: internal/cli/tickets.go (pointer, goalPointsAway, warnOfGoal and its 2 callers), internal/cli/goal_test.go; the 2 goal tests pass | not checked: the rest of internal/cli (no suite run, another one was going on); no concurrency, error-path or permission surface in the correction
