@@ -1,7 +1,7 @@
 ---
 id: 01MB2W2H96PFGCRNGW4V9PA9QW
 title: "Sammel: Cockpit und Worker - kleine Fehler"
-status: in-progress
+status: done
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -55,45 +55,71 @@ tags:
   - roles
 blocked-by: []
 related: []
-commits: []
+commits:
+  - b00bdfafb88ea3b684d112c7a1d5a429076484aa
+  - 16d292a224e23213014f4a283608e2ee4324887f
+  - 1d1c057f7dc23e7d4a4c0ac3c2445f4a8e4b512b
+  - 7578767f554d9a7c710658757e040e2a35445454
+  - 976627a3720bda75600ed465f462ebe87ac861c1
+  - 8c9748cb289680820900e08ee3601154637744a4
+  - 4c135d7f8e38de2f3d5d7073f786e6450ea88288
+  - 77d69c4b6aff92bea7625518b51290f603ba1c4b
+  - a31c2c59462772558c5503391e68e26962f25c9d
+  - 2d53e7ae738614b22f346cfcd5609d7adf5295a8
+  - 0e801cb1cbcb8a5bd032cfa834084e64a6cecfb9
+  - 869e3144f56bda0f5ebd23bd3f905773d8d2eb7d
 created-at: 2026-12-30T07:01:47Z
-updated-at: 2026-12-30T19:18:08Z
+updated-at: 2026-12-30T19:31:34Z
 updated-by: Sascha
 worker-on: "73ae-5413-18d7-ffe3-8431 2026-12-30T13:07:42Z"
-claimed-by: NVV6MG-1364743
-claimed-at: 2026-12-30T17:34:16Z
+claimed-by: NVV6MG-2249126
+claimed-at: 2026-12-30T19:28:07Z
 executed-by: sonnet-5-6 medium
 outcome-what: "Five small fixes: spawn.sh and Give back survive a cut-off send; 'jaira worker watch <id>' tells of a standing worker and 'halt:' notes keep it quiet; 'jaira questions answer'; re-asked questions are not lost; 'worker start --on' asks for a push only for own commits."
 outcome-why: "Teamleads learned of stuck workers, started workers and settled questions wrongly or not at all."
 outcome-resolves: RY612E AE5NR7 ZR70QP A082SE JW9GMN C8XD38
-review-summary: "Delta review from 77d69c4b6 (15 lines): the 'jaira note ...' command that 'questions answer' names when its note fails now quotes the ticket and the text for a shell, with a test; the release note says only the cockpit and server.sh watch keep a later worker silent after a halt. The rest was read whole at 77d69c4b6: 'worker watch' reports a standing or asking worker, 'questions' closes chat questions, a timed-out send is checked before it counts as a failed start, 'worker start --on' asks for a push only for commits that are only here."
+review-summary: "Full review at 0e801cb1c (55 lines since the last review, over the delta limit): 'jaira worker watch <id>...' ends with a line when a worker here asks, reaches a person, waits at a dialog, loses its tab or stands still, and now keeps a line as said only once it is printed; server.sh watch and the cockpit use the same stall and 'halt:' rules; 'jaira questions' lists open questions and closes one with the person's words; a timed-out send is checked before it counts as a failed start or closes a tab; 'worker start --on' asks for a push only for commits that are only here. Edges are not marked fix-now: the teamlead set 'blockers only, edges as notes'."
 review-gaps: |-
   note: edge: enter() in register.tsx now awaits boardAnswers for every waiting answer, not only closed ones: a real answer given on the board is delivered from inside prompt.submit and can hold the person's own message up to 5 s (WOKEN_MS). Fix: handle only closed entries there
   note: edge: under halt:, 'worker watch' stays silent about a dialog (workers_watch.go, halted before atDialog) while server.sh watch reports it; a worker continued in the same minute or watched elsewhere can sit at it unseen. Fix: judge the dialog before the halt, and the help text with it
   note: edge: 'jaira worker listen' still reports a halted worker whose tab is gone as crashed (workers_remote.go Look sets Agentic false, not Gone; core/remote/listener.go:782)
   note: edge: if writing answers.json fails after the question record is settled (core/question closeWith), 'questions answer' says not_closed, no answer: note reaches the ticket and a retry finds no open question (read, not reproduced). Fix: in that case say the record holds the words and name the note command
+  note: edge: 'worker watch' prints the ticket's question uncleaned (workers_watch.go, ticketStands), so a line break or escape code a teammate wrote reaches the terminal. Fix: journal.OneLine as questions.go does
+  note: edge: 'worker watch' counts the records of chat tabs (explain, discuss, pr) as agents of the ticket: a working chat hides a gone or stalled worker, an idle one alone can be told as standing still
+  note: edge: a watched ticket that left the board while its record is there ends the watch with '<ID> is in ' and no lane (workers.go finished stays true where the ticket is not found). Fix: say it is off the board
+  note: edge: watch keys what was said by the question text, lane or pane alone, so the same words asked again between two watches are not told
+  note: edge: a ticket named twice in one watch prints its line twice (handles in watchHere are not deduplicated). Fix: skip a handle already in the list
+  note: elsewhere: the remote watch records a line as said before printing it (internal/cli/workers_remote.go:396-411), there before this change
   note: limit: a halt: note also silences a worker started or continued after it until a newer note is on the ticket (teamlead 2026-12-30, in the release note)
   note: limit: the release note names the cockpit and server.sh watch as silent after a halt; 'worker watch' is silent too after 'worker continue' or a start within the same minute - the advice to write a note covers it
   note: limit: 'questions answer' closes the chat question only; the question field of the ticket stays and the waiting worker is not told
-test-verdict: "pass: cli question tests incl. the quoting case ok; wintrap ok; other packages unchanged since the last full pass of the touched tests and the review's run on 77d69c4b6 (cockpit 1449)"
-hunt-verdict: "fail: closing hunt: watch records a line as said before it is printed, so it can be lost"
+test-verdict: "pass: cli watch/stand/halt tests incl. the unprinted line ok; wintrap ok; other packages unchanged since their last pass"
+hunt-verdict: "pass: narrow reading of 0e801cb1c found no blocker; all blockers fixed or accepted as the named halt limit; the rest stays as notes"
 round: 6
 back-from: review
 back-by: lane
-back-count: 1
+back-count: "0"
 question: ""
-review-verdict: "accept: the quoting fix is right and tested, every definition-of-done item stays met, no blocker. Ran on 2d53e7ae7: internal/cli question/watch/halt tests, core/question, core/shipped, wintrap, the named core/role test ok; cockpit tests not rerun (mod unchanged since 77d69c4b6). Whole suite not run (tests: affected)."
-review-round: 5
+review-verdict: "accept: every definition-of-done item holds in the code, no blocker; the last fix (watch keeps a line only once printed) is right and tested. Ran on 0e801cb1c: internal/cli question/watch/halt tests, core/question, core/shipped, wintrap, core/role shipped-version and spawn-send tests ok. Cockpit tests not rerun (mod unchanged since 77d69c4b6). Whole suite not run (tests: affected): it is due before the last ticket is accepted."
+review-round: 6
 review-check: "1. cd ~/projects/.worktrees/jaira-9pa9qw && go run ./cmd/jaira questions - you see each open question with a six-character key and its ticket, or \"No open questions to the person.\"  2. go run ./cmd/jaira worker watch --help - the text names question, person's lane, dialog, lost tab, standing still and halt:  3. go run ./cmd/jaira worker watch <ticket with a running worker> - nothing is printed while it works; one line naming the ticket appears when it asks or reaches you, then the command ends  4. only for a question you have answered yourself: go run ./cmd/jaira questions answer <key> \"<your words>\" - step 1 no longer lists it  5. go run ./cmd/jaira show <that ticket> - the newest note starts with \"answer:\" and says the teamlead entered it"
 review-verdict-gaps: |-
   note: edge: enter() in register.tsx now awaits boardAnswers for every waiting answer, not only closed ones: a real answer given on the board is delivered from inside prompt.submit and can hold the person's own message up to 5 s (WOKEN_MS). Fix: handle only closed entries there
   note: edge: under halt:, 'worker watch' stays silent about a dialog (workers_watch.go, halted before atDialog) while server.sh watch reports it; a worker continued in the same minute or watched elsewhere can sit at it unseen. Fix: judge the dialog before the halt, and the help text with it
   note: edge: 'jaira worker listen' still reports a halted worker whose tab is gone as crashed (workers_remote.go Look sets Agentic false, not Gone; core/remote/listener.go:782)
   note: edge: if writing answers.json fails after the question record is settled (core/question closeWith), 'questions answer' says not_closed, no answer: note reaches the ticket and a retry finds no open question (read, not reproduced). Fix: in that case say the record holds the words and name the note command
+  note: edge: 'worker watch' prints the ticket's question uncleaned (workers_watch.go, ticketStands), so a line break or escape code a teammate wrote reaches the terminal. Fix: journal.OneLine as questions.go does
+  note: edge: 'worker watch' counts the records of chat tabs (explain, discuss, pr) as agents of the ticket: a working chat hides a gone or stalled worker, an idle one alone can be told as standing still
+  note: edge: a watched ticket that left the board while its record is there ends the watch with '<ID> is in ' and no lane (workers.go finished stays true where the ticket is not found). Fix: say it is off the board
+  note: edge: watch keys what was said by the question text, lane or pane alone, so the same words asked again between two watches are not told
+  note: edge: a ticket named twice in one watch prints its line twice (handles in watchHere are not deduplicated). Fix: skip a handle already in the list
+  note: elsewhere: the remote watch records a line as said before printing it (internal/cli/workers_remote.go:396-411), there before this change
   note: limit: a halt: note also silences a worker started or continued after it until a newer note is on the ticket (teamlead 2026-12-30, in the release note)
   note: limit: the release note names the cockpit and server.sh watch as silent after a halt; 'worker watch' is silent too after 'worker continue' or a start within the same minute - the advice to write a note covers it
   note: limit: 'questions answer' closes the chat question only; the question field of the ticket stays and the waiting worker is not told
 stop-after-fix: "true"
+given-back: 0 before round 6
+accepted-while-away: "2026-12-30T19:29:30Z"
 ---
 
 # Sammel: Cockpit und Worker - kleine Fehler
@@ -218,3 +244,15 @@ stop-after-fix: "true"
 - **2026-12-30 19:17 · Sascha** — hunt report: 6 findings, all change, 1 of them a blocker, as bughunt notes on this ticket | read whole: the new Go files, question.go, server.sh; read as diff plus surrounding code and callers: register.tsx, board.ts, threads.ts, board.test.ts, spawn.sh, herdr-hc.sh, workers.go, workers_remote.go, skill, tests, docs; shipped.sha256 not read | not checked: no go or mod tests run, no real Herdr, hc or second machine; whether an answer from the board handed over inside the prompt hook behaves as the 5 s wait assumes in a real Claude Code; saw commit subject lines in the session's git status at start, nothing else of the ticket
 - **2026-12-30 19:17 · Sascha** — bughunt: done at 2d53e7ae7 - closing hunt, 6 findings (6 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: README.md core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/threads.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/question/question.go core/release/notes/9PA9QW.md core/role/builtin/jaira-dispatcher/scripts/herdr-hc.sh core/role/builtin/jaira-dispatcher/scripts/server.sh core/role/builtin/jaira-dispatcher/scripts/spawn.sh core/role/builtin/jaira-teamlead/SKILL.md core/role/server_test.go core/role/spawnpane_test.go core/shipped/shipped.sha256 docs/COMMANDS.md internal/cli/questions.go internal/cli/questions_test.go internal/cli/root.go internal/cli/workers.go internal/cli/workers_continue.go internal/cli/workers_remote.go internal/cli/workers_remote_test.go internal/cli/workers_watch.go internal/cli/workers_watch_test.go
 - **2026-12-30 19:17 · Sascha** — hunt report addendum: internal/cli/workers_continue.go (unchanged in net by the change) and the test diffs were read after the closing line was written; no further finding
+- **2026-12-30 19:19 · Sascha** — question to the teamlead: the closing hunt at 2d53e7ae7 found one more blocker (watch recorded a line as said before printing it) - fixed, tested, pushed; hunt is at its limit, the fix is unread. 1 (Recommended) grant one narrow reading of that commit, then review delta and signoff. 2 accept it unread and override the gate (a person's or teamlead's call). The other 5 findings are no blockers and stay notes.
+- **2026-12-30 19:19 · Sascha** — decision (teamlead 2026-12-30): hunt: option 1 - one narrow reading of the fix 0e801cb1c, then signoff; beyond data loss or a rights hole, findings are known limits.
+- **2026-12-30 19:20 · Sascha** — waiting: narrow hunt reading of 0e801cb1c (sonnet subagent) since 19:20
+- **2026-12-30 19:23 · Sascha** — bughunt: change: internal/cli/workers_watch.go:207-219 - class: a ticket named twice in one watch is judged twice before anything is kept, so its line is printed twice (introduced by 0e801cb1c, which writes watch-said only after the print; handles at :169-183 are not deduplicated); example: jaira worker watch <handle> <full-id> with an open question prints the same "needs you" line twice. Edge, no blocker: nothing is lost. ran: scratch go test with watch h id (two identical lines, exit ok)
+- **2026-12-30 19:23 · Sascha** — bughunt: pre-existing: internal/cli/workers_remote.go:396-411 - class: a line is recorded as said before it is printed (same class as the one fixed in watchHere); example: watch without ids, remote.Untold writes remote-told.json, then the print fails or the process is killed - the next watch does not say those events again (they stay in jaira inbox; print errors of printInboxRow are ignored); blame: ce10cbcb58 (before the ticket); read
+- **2026-12-30 19:23 · Sascha** — hunt report: 2 findings (1 change, edge; 1 pre-existing) as notes on 9PA9QW | read as diff only: internal/cli/workers_watch.go and its test, with watchHere, its caller and the remote watch; watch tests pass | a grep of mine matched one line of the ticket file (the earlier blocker note for watchHere), nothing else of the ticket was read; a kill between print and write not provoked (by reading it only repeats a line)
+- **2026-12-30 19:23 · Sascha** — bughunt: done at 0e801cb1c - fix check, 2 findings (1 change, 0 of them blockers, 1 pre-existing); concurrency, error paths, input, permissions checked; files: README.md core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/threads.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/question/question.go core/release/notes/9PA9QW.md core/role/builtin/jaira-dispatcher/scripts/herdr-hc.sh core/role/builtin/jaira-dispatcher/scripts/server.sh core/role/builtin/jaira-dispatcher/scripts/spawn.sh core/role/builtin/jaira-teamlead/SKILL.md core/role/server_test.go core/role/spawnpane_test.go core/shipped/shipped.sha256 docs/COMMANDS.md internal/cli/questions.go internal/cli/questions_test.go internal/cli/root.go internal/cli/workers.go internal/cli/workers_continue.go internal/cli/workers_remote.go internal/cli/workers_remote_test.go internal/cli/workers_watch.go internal/cli/workers_watch_test.go
+- **2026-12-30 19:24 · Sascha** — waiting: review agent, delta since 2d53e7ae7 (run-lane.sh) since 19:24
+- **2026-12-30 19:28 · Sascha** — review: done at 0e801cb1c
+- **2026-12-30 19:28 · Sascha** — worked: review on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 19:29 · Sascha** — report: five cockpit/worker fixes built (questions answer, worker watch, halt:, push check, cut-off send, re-asked questions), pushed, review accept | signoff, context unknown | open: review notes for acceptance (halt: silences a later worker; rest edges); whole suite not run; branch sits on batch/3 (PR 423); core/role TestLandMerges... red on the old base, fixed by 2424bb148
+- **2026-12-30 19:29 · Sascha** — accepted by the teamlead, the person was away
