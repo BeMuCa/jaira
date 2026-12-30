@@ -223,6 +223,7 @@ type queueLoad struct {
 type queueState struct {
 	Running []struct {
 		PID                         int
+		CommandPID                  int `json:"command_pid"`
 		Ticket, Repo, Command, Kind string
 		Started                     time.Time `json:"started_at"`
 		Expected                    queueLoad
@@ -350,6 +351,10 @@ func TestQueueEndsARunOverItsLimit(t *testing.T) {
 	if !machine.Memory.Limited {
 		t.Skip("no systemd for this person here")
 	}
+	// So that these short runs count: after a first one the plan stays assumed.
+	_ = os.MkdirAll(filepath.Join(r.home, "queue"), 0o755)
+	_ = os.WriteFile(filepath.Join(r.home, "queue", "loads.json"),
+		[]byte(fmt.Sprintf(`{"repos": {%q: {"suite": {"cores": 0.1, "mem_mb": 10, "seconds": 1}}}}`, r.repos[0])), 0o600)
 	for name, c := range map[string]struct {
 		run  *exec.Cmd
 		over bool
@@ -367,7 +372,7 @@ func TestQueueEndsARunOverItsLimit(t *testing.T) {
 			t.Errorf("%s: exit %d, stdout %q, stderr %q", name, code, out.String(), said)
 		}
 	}
-	if s := r.state(t); s.Kinds["suite"].MemMB > 200 {
+	if s := r.state(t); s.Kinds["suite"].MemMB < 50 || s.Kinds["suite"].MemMB > 200 {
 		t.Errorf("a run over its limit taught more than the limit: %+v", s.Kinds["suite"])
 	}
 }

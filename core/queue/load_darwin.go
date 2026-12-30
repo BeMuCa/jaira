@@ -39,6 +39,22 @@ func spent(p process) (float64, bool) {
 	return float64(info.user+info.system+info.childUser+info.childSystem) / float64(hz), true
 }
 
+// state is the letter ps has for what a process does: T suspended, Z ended and
+// not waited for yet; "" when there is none.
+func state(pid int) string {
+	p, err := unix.SysctlKinfoProc("kern.proc.pid", pid)
+	if err != nil {
+		return ""
+	}
+	switch p.Proc.P_stat {
+	case 4: // SSTOP
+		return "T"
+	case 5: // SZOMB
+		return "Z"
+	}
+	return "R"
+}
+
 func busyCores() (float64, bool) {
 	out, err := exec.Command("ps", "-A", "-o", "%cpu=").Output()
 	sum := 0.0

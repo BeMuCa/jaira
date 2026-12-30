@@ -59,12 +59,26 @@ type Entry struct {
 	// Check is the key its result is kept under, "" when none is kept. Two with
 	// the same one run one after the other.
 	Check string `json:"check,omitempty"`
+	// CommandPID is the process that was started for it, 0 before that and
+	// where nobody can be suspended.
+	CommandPID int `json:"command_pid"`
 	// Why is what it waits for.
 	Why string `json:"why"`
+	// away: its process is suspended, and everybody goes past it until it goes on.
+	away bool
 }
 
 // Heavy says that e stands in line instead of passing it by.
 func (e Entry) Heavy() bool { return e.Kind != "" || e.Mistaken }
+
+// suspended says that Ctrl-Z or its like has stopped e. 'queue run' may be
+// stopped alone: while a part of its command works on, e counts as it did.
+func (e Entry) suspended() bool {
+	return state(e.PID) == "T" && (e.Started == nil || e.CommandPID == 0 || !e.works())
+}
+
+// mark names the run of e in the environment of everything it starts.
+func (e Entry) mark() string { return fmt.Sprintf("%d-%d", e.PID, e.Queued.UnixNano()) }
 
 // key recognises the command of e again without keeping it: it may carry a
 // password.
@@ -118,6 +132,9 @@ const (
 	MachineFull OutOfMemory = "machine" // it was the first to go on a full machine
 )
 
+// ErrLimit is a run that never began, because what sets its memory limit failed.
+var ErrLimit = errors.New("the command was not started: its memory limit could not be set")
+
 // Slot is a place in the line, and the turn. Release gives it back.
 type Slot struct {
 	dir   string
@@ -126,6 +143,9 @@ type Slot struct {
 	entry *os.File
 	meter meter
 	next  time.Time // since when nobody but the machine is in its way
+	// NoLimit, unless nil, is called when the command is about to start without a
+	// memory limit.
+	NoLimit func()
 	// OOM says afterwards whether Linux ended the command for lack of memory.
 	OOM OutOfMemory
 	// Stopped says afterwards that the command was stopped from outside. What
@@ -202,6 +222,9 @@ func admit(m Machine, line []Entry, me int, waited time.Duration) (why string, b
 		}
 	}
 	for i, l := range line {
+		if l.away {
+			continue // what it holds is not free, and more it does not take
+		}
 		if l.Started == nil {
 			// One that waits for its twin takes nothing from those behind it.
 			if i < me && e.Heavy() && l.Heavy() && !twinRuns(line, l) {
@@ -252,7 +275,7 @@ func admit(m Machine, line []Entry, me int, waited time.Duration) (why string, b
 		if h := heldFor(m, line, me); h >= 0 {
 			return line[h].name() + " has waited long and goes first", true
 		}
-		// Not for ever: that one may be suspended.
+		// Not for ever: that one may be frozen, which state does not see.
 		if earlier >= 0 && waited < patience {
 			return "its turn comes after " + line[earlier].name(), false
 		}
@@ -271,7 +294,7 @@ func admit(m Machine, line []Entry, me int, waited time.Duration) (why string, b
 
 // twinRuns says that the same check as e runs already.
 func twinRuns(line []Entry, e Entry) bool {
-	return e.Check != "" && slices.ContainsFunc(line, func(l Entry) bool { return l.Started != nil && l.Check == e.Check })
+	return e.Check != "" && slices.ContainsFunc(line, func(l Entry) bool { return l.Started != nil && !l.away && l.Check == e.Check })
 }
 
 // heldFor is the place in line of the overdue heavy run the small line[me] lets
@@ -295,7 +318,7 @@ func starved(m Machine, line []Entry) int {
 	next, at := -1, -1
 	m.Busy, m.FreeMB = 0, m.MemMB
 	for i, l := range line {
-		if !l.Heavy() || l.Started == nil && (next >= 0 || twinRuns(line, l)) {
+		if l.away || !l.Heavy() || l.Started == nil && (next >= 0 || twinRuns(line, l)) {
 			continue
 		}
 		if l.Started == nil {
@@ -322,7 +345,7 @@ func Ahead(m Machine, line []Entry, me int) (ahead []Entry, seconds int) {
 	held := heldFor(m, line, me)
 	running, queued, unknown := 0, 0, !line[me].Heavy()
 	for i, l := range line {
-		if i != held && (i == me || l.Heavy() != line[me].Heavy() || l.Started == nil && (i > me || twinRuns(line, l))) {
+		if i != held && (i == me || l.away || l.Heavy() != line[me].Heavy() || l.Started == nil && (i > me || twinRuns(line, l))) {
 			continue
 		}
 		ahead = append(ahead, l)
@@ -445,7 +468,15 @@ func (s *Slot) stoppedAt() int { return s.e.LimitMB * 4 / 5 }
 
 // limited writes down the limit that holds, 0 for none.
 func (s *Slot) limited(mb int) {
+	if mb == 0 && s.NoLimit != nil {
+		s.NoLimit()
+	}
 	s.e.LimitMB = mb
+	s.save()
+}
+
+// save writes the entry down for the others.
+func (s *Slot) save() {
 	if unlock, err := registry(s.dir); err == nil {
 		_ = write(s.entry, s.e)
 		unlock()
@@ -602,6 +633,10 @@ func live(dir, own string) ([]located, error) {
 		// keeps its place, only without a name.
 		if b, err := os.ReadFile(p); err == nil {
 			_ = json.Unmarshal(b, &l.Entry)
+		}
+		l.away = p != own && l.suspended()
+		if l.away && l.Started == nil {
+			l.Why = "it is suspended, and the others go past it"
 		}
 		out = append(out, l)
 	}
