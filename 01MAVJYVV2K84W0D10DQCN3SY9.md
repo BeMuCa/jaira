@@ -1,7 +1,7 @@
 ---
 id: 01MAVJYVV2K84W0D10DQCN3SY9
 title: Die Abschnitte der Notifications sind zugeklappt und zeigen dann nur das Neue
-status: signoff
+status: done
 ready: true
 creator: Berk
 assignee: Berk
@@ -15,9 +15,13 @@ tags:
   - tui
 blocked-by: []
 related: []
-commits: []
+commits:
+  - f064a39229ba77cad06e8e4357c8ce29db13ddc1
+  - 413c724e3a3b2a3f4e82b5f1863d173fdf6b6203
+  - f5212aab59a86888adc6bb3100029a5349d49691
+  - c2964600c9a96bb4fbae3127c1e93ec1db9fc073
 created-at: 2026-12-27T11:07:48Z
-updated-at: 2026-12-30T00:54:08Z
+updated-at: 2026-12-30T00:54:09Z
 updated-by: Berk
 claimed-by: CN3SY9-worker
 claimed-at: 2026-12-27T22:58:13Z
