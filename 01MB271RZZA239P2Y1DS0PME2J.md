@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:22Z
-updated-at: 2026-12-30T06:37:27Z
+updated-at: 2026-12-30T06:37:30Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -29,7 +29,8 @@ claimed-at: 2026-12-30T06:31:29Z
 
 - [x] Der erzeugte Block in AGENTS.md/CLAUDE.md, die Rollen jaira und jaira-role-brainstorm und die Lane brainstorm sagen: das Ziel steht fuer sich allein, ohne Verweis auf andere Tickets, Nummern aus Berichten oder Dateien, mit einem schlechten und einem guten Beispiel
   proof: core/board/announce.go, core/role/jaira/SKILL.md, core/role/builtin/jaira-role-brainstorm/SKILL.md, core/lane/builtin/05-brainstorm.md; TestAgentNoteSaysTheGoalStandsOnItsOwn
-- [ ] jaira create und jaira set warnen auf stderr, wenn das Ziel auf ein anderes Ticket verweist statt es zu sagen ('Dasselbe wie', 'same as', 'wie Ticket 8'); das Ticket wird trotzdem angelegt; Test
+- [x] jaira create und jaira set warnen auf stderr, wenn das Ziel auf ein anderes Ticket verweist statt es zu sagen ('Dasselbe wie', 'same as', 'wie Ticket 8'); das Ticket wird trotzdem angelegt; Test
+  proof: internal/cli/tickets.go goalPointsAway, warnOfGoal; TestAGoalThatPointsAwayIsWarnedAbout, TestCreateAndSetWarnOfAGoalThatPointsAway
 - [ ] Ein Ziel, das nur eine Ticket-ID erwaehnt, aber allein verstaendlich ist, loest keine Warnung aus; Test
 - [ ] Release-Notiz in core/release/notes/<HANDLE>.md
 - [ ] Annahmeregel: lieber keine Warnung als eine falsche. Eine Aehnlichkeit mit einem Ticket ('dasselbe wie Ticket 8') zaehlt ueberall im Ziel, ein blosses 'wie Ticket 8' nur am Anfang, ein Handle nur, wenn es das Ticket gibt
