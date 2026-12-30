@@ -1,7 +1,7 @@
 ---
 id: 01MB285TZFGRDW7HC5JPPZ2DQ5
 title: "In den Notifications sieht man sofort, was zu welchem Abschnitt gehoert und ob er offen ist"
-status: testing
+status: review
 ready: true
 creator: Berk
 assignee: Berk
@@ -87,3 +87,4 @@ back-count: 1
 - **2026-12-30 06:10 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-30 06:11 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-30 06:11 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-30 06:11 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
