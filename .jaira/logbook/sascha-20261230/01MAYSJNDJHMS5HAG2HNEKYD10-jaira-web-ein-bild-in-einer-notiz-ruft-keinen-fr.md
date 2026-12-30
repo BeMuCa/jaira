@@ -1,7 +1,7 @@
 ---
 id: 01MAYSJNDJHMS5HAG2HNEKYD10
 title: "jaira web: ein Bild in einer Notiz ruft keinen fremden Server auf"
-status: in-progress
+status: done
 ready: true
 creator: alex
 assignee: Sascha
@@ -14,25 +14,38 @@ tags:
   - web
 blocked-by: []
 related: []
-commits: []
+commits:
+  - f57dbb5af4f0e70ec412016e0dd4d3b17b3c13f4
+  - 43e8cf607a02cdce7a844e61da55ac3324c0ed55
+  - a5c4390c8a4fb0bcfa8a44ccd4c75e46812f3517
+  - b9a446fce706b96cd796bb0dccc1719d1bfa5b5c
 created-at: 2026-12-28T17:01:12Z
-updated-at: 2026-12-30T01:45:38Z
+updated-at: 2026-12-30T03:04:12Z
 updated-by: Sascha
 assigned-by: Sascha
-claimed-by: NVV6MG-2511108
-claimed-at: 2026-12-30T00:40:11Z
+claimed-by: NVV6MG-1079039
+claimed-at: 2026-12-30T03:01:44Z
 executed-by: sonnet-5-6 medium
 outcome-what: "A note's picture with any address but data:image/ is rendered as a link; an image inside a link stays text"
 outcome-why: Opening a note made the browser ask a foreign server
 outcome-resolves: "All foreign markdown goes through renderMarkdown, which now loads no remote picture"
-review-summary: none
-review-gaps: none
-test-verdict: "pass: npm build+check+test 211/211 after the fix; first round: go test core/web core/release green, headless browser saw 0 requests to the foreign server; data: picture inside a link stays, empty-description badge shows its address; whole suite runs in the batch PR"
-hunt-verdict: "fail: after an unclosed code/pre/kbd/script tag marked emits the rest of a note unescaped, a foreign picture loads"
+review-summary: "jaira web lädt beim Öffnen einer Notiz oder eines Epic-Texts keine fremden Bilder mehr: ein Bild mit fremder Adresse wird zum Link (Text = Beschreibung, sonst Adresse, sonst \"image\"), nur data:image/-Bilder werden angezeigt. In einem Link wird ein fremdes Bild zu dessen Text. Rohes HTML wird gar nicht mehr als HTML gelesen (md.ts) und erscheint als Text, damit nach <code>/<pre> nichts unmaskiert durchrutscht. Geprüft: npm test 213/213, npm run check ohne Fehler, dist neu gebaut und identisch mit dem eingecheckten."
+review-gaps: "note: edge: core/web/ui/src/shared/lib/md.ts:35 - raw HTML is now read as markdown: <a href=\"https://x.com\">t</a> shows a clickable link to https://x.com%22%3Et, and ** or # inside <pre>/<div> are formatted; nothing loads and no tag gets through; needs a choice how raw HTML is shown"
+test-verdict: "pass: npm build+check+test 213/213; headless browser against jaira web: all inputs of the hunt and a foreign picture made 0 requests, data: picture stays; go test core/web core/release green in round 1; whole suite runs in the batch PR"
+hunt-verdict: "pass: bughunt done at a5c4390c8, 4 readings; all blockers fixed and re-read; 0 pre-existing; secrets hunt 0 findings; 1 open edge (raw HTML is read as markdown text, nothing loads), note for the person"
 round: 3
 back-from: testing
 back-by: lane
 back-count: 2
+review-verdict: "accept: both criteria met, no blocker; earlier hunt blockers are fixed and covered by tests; one edge about how raw HTML looks"
+review-round: 3
+review-verdict-gaps: "note: edge: core/web/ui/src/shared/lib/md.ts:35 - raw HTML is now read as markdown: <a href=\"https://x.com\">t</a> shows a clickable link to https://x.com%22%3Et, and ** or # inside <pre>/<div> are formatted; nothing loads and no tag gets through; needs a choice how raw HTML is shown"
+review-check: |-
+  1. cd ~/projects/.worktrees/jaira-ekyd10 && go build -o /tmp/jaira-ekyd10 ./cmd/jaira && d=$(mktemp -d) && cd $d && git init -q && /tmp/jaira-ekyd10 init && /tmp/jaira-ekyd10 create Bildtest && /tmp/jaira-ekyd10 note $(/tmp/jaira-ekyd10 list --json | /tmp/jaira-ekyd10 json get tickets.0.id) "![Katze](https://example.com/c.png)" && /tmp/jaira-ekyd10 web
+  2. Im Browser die Seite Board öffnen und die Karte Bildtest anklicken: in der Notiz steht der Link "Katze", kein Bild.
+  3. F12, Tab Netzwerk, Seite neu laden: keine Anfrage an example.com erscheint.
+  4. Auf "Katze" klicken: die Adresse öffnet sich in einem neuen Tab.
+given-back: 0 before round 3
 ---
 
 # jaira web: ein Bild in einer Notiz ruft keinen fremden Server auf
@@ -40,9 +53,9 @@ back-count: 2
 ## Definition of Done
 
 - [x] Ein Bild mit fremder Adresse erscheint als Link und wird nicht geladen; Test
-  proof: core/web/ui/src/shared/lib/md.ts:31; md.test.ts 'a picture with a foreign address is a link, not a picture'
+  proof: core/web/ui/src/shared/lib/md.ts; md.test.ts 'a picture with a foreign address is a link' and 'no spelling of raw HTML becomes a tag'
 - [x] Gilt fuer alles, was die Seite an fremdem Text zeigt; dist neu gebaut; core/release/notes/<ID>.md
-  proof: renderMarkdown is the only {@html} path (NoteItem.svelte, EpicList.svelte); dist rebuilt; core/release/notes/EKYD10.md; npm test 211/211, npm run check clean
+  proof: renderMarkdown is the only {@html} path (NoteItem.svelte, EpicList.svelte); dist rebuilt; core/release/notes/EKYD10.md; npm test 213/213, npm run check clean
 
 ## Options
 
@@ -87,3 +100,17 @@ back-count: 2
 - **2026-12-30 01:44 · Sascha** — bughunt: done at 43e8cf607 - closing hunt, 2 findings (2 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/release/notes/EKYD10.md core/web/ui/dist/assets/index-_HWuu0FZ.js core/web/ui/dist/index.html core/web/ui/src/shared/lib/markdown.ts core/web/ui/src/shared/lib/md.test.ts core/web/ui/src/shared/lib/md.ts
 - **2026-12-30 01:45 · Sascha** — worked: testing on sonnet-5-6 medium (by jaira move)
 - **2026-12-30 01:45 · Sascha** — testing: class: marked emits text unescaped after an unclosed raw tag; example <code> <img/src=//h/x>; fix at cause: tokenizer html/tag off, so no raw block state exists; test over the class. waiting: web build in the queue since 01:45
+- **2026-12-30 01:51 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 01:51 · Sascha** — worked: critique on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 01:51 · Sascha** — worked: optimize on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 01:51 · Sascha** — waiting: bug hunter on the second fix (subagent) since 01:51
+- **2026-12-30 02:04 · Sascha** — bughunt: change: core/web/ui/src/shared/lib/md.ts:35 - class: raw HTML, no longer a token of its own, is now read as markdown, so it is not shown as the text it is; example: the note <a href="https://x.com">t</a> renders a clickable link to https://x.com%22%3Et (gfm autolink swallows the quote and bracket), and see <img src="https://x.com/a.png"> links to .../a.png%22%3E; same class: blank lines, # or ** inside <pre>/<div> become headings, paragraphs, bold. Nothing is loaded and no tag gets through; edge, not a blocker. ran: node --experimental-strip-types on md.parse with these inputs
+- **2026-12-30 02:04 · Sascha** — hunt report: 1 finding (1 change, 0 blockers), note on EKYD10 | read whole: the bundle index-i5V9dedZ.js, verified by rebuilding it from source (byte-identical), not read line by line; read as diff: md.ts, md.test.ts, index.html, index-_HWuu0FZ.js (deleted) | not checked: no run in a real browser (DOMPurify pass and click behaviour not exercised); fuzz of md.parse 300000 inputs found no foreign tag, image or exception; npm test 213/213
+- **2026-12-30 02:04 · Sascha** — bughunt: done at a5c4390c8 - fix check, 1 findings (1 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/release/notes/EKYD10.md core/web/ui/dist/assets/index-i5V9dedZ.js core/web/ui/dist/index.html core/web/ui/src/shared/lib/markdown.ts core/web/ui/src/shared/lib/md.test.ts core/web/ui/src/shared/lib/md.ts
+- **2026-12-30 02:05 · Sascha** — worked: testing on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 02:05 · Sascha** — waiting: fresh review agent (Herdr tab) since 02:05
+- **2026-12-30 02:06 · Sascha** — waiting: review agent review-ekyd10 (t1rr) since 02:06
+- **2026-12-30 03:02 · Sascha** — review: done at a5c4390c8
+- **2026-12-30 03:02 · Sascha** — worked: review on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 03:02 · Sascha** — report: foreign pictures in notes and epic texts are links now, raw HTML is not read at all; branch pushed, no PR | signoff, context ~135k of 1000k, cache warm 60 min | accept: try review-check in the batch PR (no acceptance page made: usage limit, tickets are tested together); open edge: raw HTML is formatted as markdown; whole suite: not run yet (batch PR)
+- **2026-12-30 03:03 · Sascha** — Accepted from signoff: Alex 2026-12-29 'можешь все принять'. Done by the teamlead with --force; batch 2.
