@@ -21,7 +21,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:01Z
-updated-at: 2026-12-30T14:06:11Z
+updated-at: 2026-12-30T14:06:15Z
 updated-by: Berk
 claimed-by: GFSJHW-1878999
 claimed-at: 2026-12-30T13:32:57Z
@@ -43,11 +43,13 @@ round: 5
 back-from: review
 back-by: lane
 back-count: 2
-review-verdict: "send-back: a failed gate - TestThePageSaysThatTheEntryCannotBeRead fails wherever the temp folder's path is longer than 10 characters, as on the macOS and Windows runners of the pull request; items 1 to 7 are met otherwise, item 8 is the person's"
-review-round: 4
+review-verdict: "accept: the blocker of the last review is closed - the page keeps its height with an unreadable entry, and internal/tui is green with a long temp folder; items 1 to 7 are met, item 8 is the person's; the whole suite is still to run once before acceptance"
+review-round: 5
 review-verdict-gaps: |-
-  blocker: a failed gate: TestThePageSaysThatTheEntryCannotBeRead (internal/tui/recurring_test.go:137) passes only where the temp folder has a short path. The page prints the full path of settings.json above the list, wrapped, and is then 21 lines on a terminal of 20. Run here: green with TMPDIR of 5 to 10 characters (/tmp), red from 11 on, red 3 of 3 times at 52, the length macOS uses. ci.yaml runs internal/tui on macos-latest and windows-latest, whose temp folders are longer than that, so the pull request goes red (concluded from the length, not seen on those systems). Fix: keep the problem line above the list to a fixed height, or name the file as ~/.jaira/settings.json, and run the test with a long JAIRA_HOME
-  note: edge: the same cause for a person: with an "every" entry that cannot be read, the page is one to three lines too high on a terminal of 60x16 for some rows, and on 60x20 with a long home path (internal/tui/recurring.go:183); a problem line of fixed height closes both
+  note: edge: after a refused time the reason stays below the chosen row, and on small terminals the page is then higher than the terminal: at 60x16 for fetch, board-files, other-computers and cockpit-messages, at 40x24 for fetch and cockpit-messages; fits from 80x16 on (internal/tui/recurring.go:182). Fix: with a refusal shown, leave out the other lines of that row
+  note: edge: an interval that is no whole number of minutes for the cockpit's pull requests or cleaning up runs up to 30 s early, e.g. 90s runs every 60s (core/mod/builtin/jaira-cockpit/hooks/register.tsx:972 and :2481). Fix: take off a few seconds, not half a minute
+  note: edge: a time of a last run is lost until the next run when cockpit-runs.json cannot be written or two cockpits write at once, as the list is cleared before the write (register.tsx:1286); display only. Fix: clear after the write held
+  note: edge: on a board without a remote the page says the look at the refs ran, though git was not asked (internal/tui/model.go:620); display only. Fix: note it only when the refs are usable, as the fetch does
   note: limit: durations like "0.5ns0.5ns" or with an invisible character in front, written by hand, are read differently by page and cockpit, always inside the bounds
   note: limit: the look for a new pull request, the Workers tab, the watch of new folders, the reload of the web page, the overview message and the pull request watch keep no time and always say "last run not noted"
 review-check: |-
