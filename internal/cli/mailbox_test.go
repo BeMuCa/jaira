@@ -302,12 +302,12 @@ func TestTheFirstMessageUnderANewNameSaysWhoCannotReadIt(t *testing.T) {
 	gitRun(t, laptop, "config", "user.email", "ada@example.test")
 	gitRun(t, laptop, "checkout", "--quiet", "-b", "talk")
 	gitRun(t, laptop, "commit", "--quiet", "--allow-empty", "-m", "start")
-	typed(t, on(t, laptop), "", "init") // fetches a list without them
-
-	if out, err := runAndSend(t, on(t, ada), "people", "alias", "Ada L", "ada@example.test"); err != nil {
-		t.Fatalf("%v\n%s", err, out)
-	}
+	typed(t, on(t, ada), "", "whoami", "--set", "Ada L")
 	typed(t, ada, "", "mailbox", "on")
+	typed(t, on(t, laptop), "", "init")
+	_, _ = runAndSend(t, laptop, "whoami", "--set", "Ada L") // asks for the next one
+	typed(t, laptop, "", "whoami", "--join")
+	typed(t, on(t, ada), "", "people", "rename", "Ada L", "Ada of the desk")
 	on(t, laptop)
 	for i := range 2 {
 		if said := stderrOf(t, func() { typed(t, laptop, "", "msg", "grace", "hello", "--about", "talk") }); !strings.Contains(said, "no other computer of yours counts here") {
@@ -320,10 +320,13 @@ func TestTheFirstMessageUnderANewNameSaysWhoCannotReadIt(t *testing.T) {
 // id, no key goes there and nothing is switched off there until the person said that the
 // line is theirs, or who else they are.
 func TestAGitNameAloneIsNotThePerson(t *testing.T) {
+	name := "anna"
 	setup := func(t *testing.T) (bob string) {
 		anna, _ := sharedBoard(t)
 		gitRun(t, on(t, anna), "config", "user.name", "dev")
-		typed(t, anna, "", "whoami", "--set", "anna")
+		if name != "" {
+			typed(t, anna, "", "whoami", "--set", name)
+		}
 		typed(t, anna, "", "mailbox", "on")
 		bob = anna + "-bob"
 		gitRun(t, filepath.Dir(anna), "clone", "--quiet", strings.TrimSpace(gitOut(t, anna, "remote", "get-url", "origin")), bob)
@@ -336,21 +339,25 @@ func TestAGitNameAloneIsNotThePerson(t *testing.T) {
 		typed(t, bob, "", "inbox")
 		return strings.Count(peopleOn(t, bob), "jaira-key-v1.")
 	}
-	t.Run("nothing is done unasked", func(t *testing.T) {
-		bob := setup(t)
-		before := peopleOn(t, bob)
-		typed(t, bob, "", "inbox")
-		typed(t, bob, "", "mailbox")
-		wantMailbox(t, bob, "none")
-		for _, c := range []string{"on", "off"} {
-			if out, err := runAndSend(t, bob, "mailbox", c); err == nil || !strings.Contains(err.Error(), "whoami --join") {
-				t.Errorf("mailbox %s: %v\n%s", c, err, out)
+	// Her name is another one, the git name itself, or none was chosen and the line has no id.
+	for _, name = range []string{"anna", "dev", ""} {
+		t.Run("nothing is done unasked, named "+name, func(t *testing.T) {
+			bob := setup(t)
+			before := peopleOn(t, bob)
+			typed(t, bob, "", "inbox")
+			typed(t, bob, "", "mailbox")
+			wantMailbox(t, bob, "none")
+			for _, c := range []string{"on", "off"} {
+				if out, err := runAndSend(t, bob, "mailbox", c); err == nil || !strings.Contains(err.Error(), "whoami --join") {
+					t.Errorf("mailbox %s: %v\n%s", c, err, out)
+				}
 			}
-		}
-		if n := keys(t, bob); n != 1 || peopleOn(t, bob) != before {
-			t.Errorf("%d keys on the list, want anna's alone:\n%s", n, peopleOn(t, bob))
-		}
-	})
+			if n := keys(t, bob); n != 1 || peopleOn(t, bob) != before {
+				t.Errorf("%d keys on the list, want anna's alone:\n%s", n, peopleOn(t, bob))
+			}
+		})
+	}
+	name = "anna"
 	t.Run("it is them", func(t *testing.T) {
 		bob := setup(t)
 		if _, err := runAndSend(t, bob, "whoami", "--set", "anna"); err == nil || !strings.Contains(err.Error(), "--join") {

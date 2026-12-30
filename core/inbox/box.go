@@ -47,9 +47,9 @@ type Box struct {
 	// key: a line without one is not known as theirs again. It refuses a name that is
 	// somebody else's. nil links nothing.
 	Link func(*people.List) (bool, error)
-	// Entry is the line this computer's user id is on, else the one git's names find
-	// that carries nobody's id. nil takes every line one of Names finds for theirs.
-	Entry func(*people.List) *people.Person
+	// ID is the user id of this computer, which says what line is the user's. nil takes
+	// every line one of Names finds for theirs.
+	ID func() string
 	// Held says which names this computer holds for the user itself, without the
 	// people list; nil is Me. Only a line called one of them is their own.
 	Held func() []string

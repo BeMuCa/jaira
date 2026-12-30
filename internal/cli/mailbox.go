@@ -27,9 +27,9 @@ another computer since. An agent runs it only when the
 person said so.
 
 The mailbox is yours, not the computer's: another computer of yours joins it by
-itself, and 'jaira people trust' confirms its key. Where only a git name leads to a
-line of another computer, it may be somebody else's: no key goes there before
-'jaira whoami' knows whether that is you.
+itself once 'jaira whoami' there knows that you are that person ('--join'), and
+'jaira people trust' confirms its key. A name alone is not enough: two people can
+have the same git name, and one could then read what is meant for the other.
 
 'jaira mailbox off' switches it off, on all your computers:
 - New messages to you are refused, and the sender is told. Nothing is kept for

@@ -91,7 +91,7 @@ func (p *Person) setMailboxOff(off bool) {
 	}
 }
 
-func (p *Person) hasID() bool {
+func (p *Person) HasID() bool {
 	return slices.ContainsFunc(p.Tokens, func(t string) bool { return strings.HasPrefix(t, idKey) })
 }
 
@@ -412,7 +412,7 @@ func (l *List) Entry(me Me) *Person {
 	if p := l.ByID(me.ID); p != nil {
 		return p
 	}
-	if p := l.ByGit(me); p != nil && !p.hasID() {
+	if p := l.ByGit(me); p != nil && !p.HasID() {
 		return p
 	}
 	return nil
@@ -488,7 +488,7 @@ func (l *List) Claim(me Me, name string, how How) (bool, error) {
 // human is theirs to say.
 func (l *List) merge(from, to *Person, id string) {
 	from.Tokens = slices.DeleteFunc(from.Tokens, func(t string) bool { return t == idKey+id })
-	if from.hasID() {
+	if from.HasID() {
 		return
 	}
 	to.Aliases = append(append(to.Aliases, from.Name), from.Aliases...)
@@ -575,7 +575,7 @@ func (p *Person) takeMail(other *Person) {
 // onlyKeys says whether a line is no more than a name and its keys. jaira adds
 // such a line by itself, for the git name of a computer that publishes its key,
 // so nobody has said yet that it is a person of its own. An id says so.
-func onlyKeys(p *Person) bool { return len(p.Keys) > 0 && len(p.Aliases) == 0 && !p.hasID() }
+func onlyKeys(p *Person) bool { return len(p.Keys) > 0 && len(p.Aliases) == 0 && !p.HasID() }
 
 // join moves the keys of other to p, drops other's line and returns p, which
 // has moved.

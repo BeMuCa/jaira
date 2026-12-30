@@ -49,15 +49,15 @@ func HasMailbox(p *people.Person) bool {
 }
 
 // ErrOtherLine means the only thing that ties the user to their line of the people list
-// is a git name, and the line carries the id of another computer. It may be somebody
-// else's with the same git name: no key goes there and nothing is switched off there
-// before the person said who they are.
-var ErrOtherLine = errors.New("the people list has your git name on a line of another computer, and only you know whether that is you. If it is, run 'jaira whoami --set <that name>' and 'jaira whoami --join'; if not, 'jaira whoami --set <your name>'")
+// is a name, and the line has the id or the key of another computer. It may be somebody
+// else's with the same git name, who would read their messages: no key goes there and
+// nothing is switched off there before the person said who they are.
+var ErrOtherLine = errors.New("the people list has your name on a line of another computer, and only you know whether that is you. If it is, run 'jaira whoami --set <that name>' and 'jaira whoami --join'; if not, 'jaira whoami --set <your name>'")
 
 // line is the user's line of l, or nil, also where theirs is it only as ErrOtherLine says.
 func (b *Box) line(l *people.List) *people.Person {
 	p := l.Find(b.meOn(l))
-	if p == nil || b.Entry == nil || slices.Contains(b.held(), lower(p.Name)) || b.Entry(l) == p {
+	if p == nil || b.ID == nil || l.ByID(b.ID()) == p || !p.HasID() && len(p.Keys) == 0 {
 		return p
 	}
 	// A key this computer put there before is on the list already.
