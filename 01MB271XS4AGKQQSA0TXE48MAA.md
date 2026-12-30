@@ -15,7 +15,10 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:27Z
-updated-at: 2026-12-30T00:54:27Z
+updated-at: 2026-12-30T00:55:15Z
+assignee: Berk
+assigned-by: Berk
+updated-by: Berk
 ---
 
 # Aus einer Notification zu jedem Ticket springen, das darin vorkommt
