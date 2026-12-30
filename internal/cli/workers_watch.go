@@ -184,6 +184,8 @@ func watchHere(ctx context.Context, cmd *cobra.Command, s *ticket.Store, ids []s
 	idle := map[string]time.Time{}
 	for {
 		var news []string
+		// Kept as said only once printed: a look that fails or is cut off loses nothing.
+		toKeep := map[string]string{}
 		for _, h := range handles {
 			rows, err := ticketRows(ctx, s, h)
 			if err != nil {
@@ -214,20 +216,27 @@ func watchHere(ctx context.Context, cmd *cobra.Command, s *ticket.Store, ids []s
 			if before, _ := os.ReadFile(path); string(before) == st.key {
 				continue
 			}
-			if err := os.MkdirAll(said, 0o755); err != nil {
-				return err
-			}
-			if err := os.WriteFile(path, []byte(st.key), 0o644); err != nil {
-				return err
-			}
+			toKeep[path] = st.key
 			news = append(news, st.line)
 		}
 		if len(news) > 0 {
 			w := cmd.OutOrStdout()
 			if g.jsonOut {
-				return emit(w, map[string]any{"lines": news})
+				err = emit(w, map[string]any{"lines": news})
+			} else {
+				_, err = fmt.Fprintln(w, strings.Join(news, "\n"))
 			}
-			fmt.Fprintln(w, strings.Join(news, "\n"))
+			if err != nil {
+				return err
+			}
+			if err := os.MkdirAll(said, 0o755); err != nil {
+				return err
+			}
+			for path, key := range toKeep {
+				if err := os.WriteFile(path, []byte(key), 0o644); err != nil {
+					return err
+				}
+			}
 			return nil
 		}
 		select {

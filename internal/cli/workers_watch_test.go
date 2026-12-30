@@ -2,6 +2,8 @@ package cli
 
 import (
 	"context"
+	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -167,3 +169,31 @@ func TestAHaltDoesNotCountForALaterWorker(t *testing.T) {
 		}
 	}
 }
+
+// A line that could not be printed was not said: the next watch says it.
+func TestALineThatWasNotPrintedIsSaidAgain(t *testing.T) {
+	skipOnWindows(t)
+	t.Setenv("JAIRA_USER", "berk")
+	dir, _ := dodTestStore(t)
+	id := createTicket(t, dir, "Login form")
+	handle := ticket.Handle(id)
+	gitRun(t, dir, "init", "--quiet")
+	recordWorker(t, dir, handle, "idle")
+	if out, err := runCLI(t, dir, "set", id, "question=which way?"); err != nil {
+		t.Fatalf("set: %v\n%s", err, out)
+	}
+	cmd := newWorkerWatchCmd()
+	cmd.SetArgs([]string{handle})
+	cmd.SetOut(failingWriter{})
+	cmd.SetErr(io.Discard)
+	if err := cmd.ExecuteContext(t.Context()); err == nil {
+		t.Fatal("no error from a broken output")
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".git", "jaira", "watch-said", handle)); err == nil {
+		t.Error("kept as said though nothing was printed")
+	}
+}
+
+type failingWriter struct{}
+
+func (failingWriter) Write([]byte) (int, error) { return 0, errors.New("broken") }
