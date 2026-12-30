@@ -19,7 +19,7 @@ related: []
 follows: 01MAVJY9KFK1KY9S9TA3ZX93X2
 commits: []
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T05:29:51Z
+updated-at: 2026-12-30T05:29:53Z
 updated-by: Berk
 claimed-by: 2E5HTK-worker
 claimed-at: 2026-12-30T05:26:41Z
@@ -47,6 +47,7 @@ claimed-at: 2026-12-30T05:26:41Z
 - [ ] people: eine Regel an einer Stelle (Person.Has, List.leave): ein Rechner nimmt nur den eigenen Schluessel mit
 - [ ] failing tests: Join, Alias, neuer Name von einer geteilten Zeile
 - [ ] Claim und Alias auf die Regel stellen
+- [ ] Box.holds: Mailbox und distrust fragen dieselbe Regel, auf der neuesten Liste
 
 ## Progress
 
