@@ -44,6 +44,9 @@ const (
 	// though somebody wrote something — "yes", "on". jaira set refuses it;
 	// a hand edit or a merge does not.
 	CodeBadStopAfterFix = "bad_stop_after_fix"
+	// CodeBadShortPath: short-path holds an unknown value or has no reason, so
+	// jaira reads the ticket as on the full path.
+	CodeBadShortPath = "bad_short_path"
 	// CodeDanglingParent, CodeSelfParent and CodeParentCycle guard the parent
 	// chain. It is followed recursively wherever children are rendered, so a
 	// ring in it is a hung view rather than a wrong one — which is why a
@@ -132,10 +135,9 @@ func TicketsOnBoards(ts []*ticket.Ticket, lanesOf func(*ticket.Ticket) *lane.Set
 		add := func(code, severity, field, format string, args ...any) {
 			where := t.Path
 			if where == "" {
-				// A ticket the board can see but has no file for. Naming that
-				// instead of leaving the path blank is the difference between
-				// "go and fix this file" and "this is not yours to fix here".
-				where = "(on its ref; pull it to work on it)"
+				// A ticket the board can see but has no file for: there is
+				// none to open and fix.
+				where = "(on its ref, no file here)"
 			}
 			ps = append(ps, Problem{
 				Code: code, Severity: severity, Field: field,
@@ -232,6 +234,11 @@ func TicketsOnBoards(ts []*ticket.Ticket, lanesOf func(*ticket.Ticket) *lane.Set
 			add(CodeBadStopAfterFix, SeverityWarning, ticket.FieldStopAfterFix,
 				"stop-after-fix %q is not true or false: jaira reads it as off and runs the bug hunt after a fix; set it with 'jaira set %s stop-after-fix=true' or clear it with 'stop-after-fix='",
 				t.StopAfterFixRaw, handleOf(t.ID))
+		}
+
+		if err := ticket.CheckShortPath(t.ShortPath, t.ShortPathWhy); err != nil {
+			add(CodeBadShortPath, SeverityWarning, ticket.FieldShortPath,
+				"%v; until then the ticket runs the full path", err)
 		}
 
 		declared := make(map[string]bool, len(t.BlockedBy))

@@ -51,14 +51,24 @@ func newQueueCmd() *cobra.Command {
 		Short: "Show which heavy commands run on this machine, what they take, and who waits",
 		Long: `Shows the heavy commands of this machine, all repositories together: which run,
 which wait, in order, and why; what each was planned with and what it takes now;
-how much of the machine is free, and what each kind of run took here so far -
-which is what the next one will cost. 'jaira queue run <command>' joins it.
+how much of the machine is free, and what each kind of run took so far in each
+repository - which is what the next one there will cost. 'jaira queue run
+<command>' joins it.
+
+On Linux it also shows what else holds memory: files in a tmpfs such as /tmp,
+the swap, and the biggest process in a container, which no line counts. What a
+person should do something about stands behind 'warning'.
 
 --json carries running and waiting, each entry with pid, ticket, repo, command,
 kind (empty: small), queued_at, started_at, expected and used (cores, mem_mb,
-seconds), measured (expected comes from earlier runs), mistaken_for_small and
-why; a waiting one also place and wait_seconds (null when nobody can say).
-machine is the computer, kinds what each kind took.
+seconds), steady (the least it took in the last half minute; 0 before that),
+measured (expected comes from earlier runs), mistaken_for_small, limit_mb (the
+most memory it may take, 0 for no limit) and why; a waiting one also place and
+wait_seconds (null when nobody can say). machine is the computer, with
+min_free_mb, below which nothing starts; repos what each kind took in each
+repository, kinds the most it took in any; memory, null but on Linux, has
+tmpfs_mb, tmpfs, swap_mb, container and runs_limited; warnings is a list of
+sentences.
 
 There is no service: the line is ~/.jaira/queue, and a place in it belongs to a
 living process. One that was killed is out of it as soon as its command is gone.`,
@@ -68,7 +78,12 @@ living process. One that was killed is out of it as soon as its command is gone.
 			if err != nil {
 				return err
 			}
-			machine, kinds := queue.Status(settings.QueueDir())
+			machine, kinds, repos := queue.Status(settings.QueueDir())
+			memory, told := queue.ReadMemory()
+			warnings := []string{}
+			if told {
+				warnings = memory.Warnings(machine)
+			}
 			type waits struct {
 				queue.Entry
 				Place   int  `json:"place"`
@@ -80,7 +95,7 @@ living process. One that was killed is out of it as soon as its command is gone.
 					running = append(running, e)
 					continue
 				}
-				ahead, seconds := queue.Ahead(line, i)
+				ahead, seconds := queue.Ahead(machine, line, i)
 				w := waits{Entry: e, Place: len(ahead) + 1}
 				if seconds >= 0 {
 					w.Seconds = &seconds
@@ -89,7 +104,11 @@ living process. One that was killed is out of it as soon as its command is gone.
 			}
 			w := cmd.OutOrStdout()
 			if g.jsonOut {
-				return emit(w, map[string]any{"running": running, "waiting": waiting, "machine": machine, "kinds": kinds})
+				out := map[string]any{"running": running, "waiting": waiting, "machine": machine, "kinds": kinds, "repos": repos, "memory": nil, "warnings": warnings}
+				if told {
+					out["memory"] = memory
+				}
+				return emit(w, out)
 			}
 			if len(line) == 0 {
 				fmt.Fprintln(w, "The queue is free.")
@@ -110,24 +129,46 @@ living process. One that was killed is out of it as soon as its command is gone.
 			}
 			fmt.Fprintf(w, "machine  %.1f of %d cores busy, %d of %d MB of memory free\n",
 				machine.Busy, machine.Cores, machine.FreeMB, machine.MemMB)
-			for _, k := range slices.Sorted(maps.Keys(kinds)) {
-				fmt.Fprintf(w, "kind     %s took %s\n", k, loadText(kinds[k]))
+			if told {
+				fmt.Fprintf(w, "memory   %d MB of files in memory (tmpfs), %d MB of swap", memory.TmpfsMB, memory.SwapMB)
+				if c := memory.Container; c != nil {
+					limit := "no limit"
+					if c.Limited {
+						limit = "limited"
+					}
+					fmt.Fprintf(w, "; biggest in a container: %s with %d MB in %s (%s)", c.Name, c.MemMB, c.ID, limit)
+				}
+				fmt.Fprintln(w)
+			}
+			for _, repo := range slices.Sorted(maps.Keys(repos)) {
+				for _, k := range slices.Sorted(maps.Keys(repos[repo])) {
+					fmt.Fprintf(w, "kind     %s in %s took %s\n", k, filepath.Base(repo), loadText(repos[repo][k]))
+				}
+			}
+			for _, s := range warnings {
+				fmt.Fprintf(w, "warning  %s\n", s)
 			}
 			return nil
 		},
 	}
-	cmd.AddCommand(newQueueRunCmd(), newQueueGuardCmd())
+	cmd.AddCommand(newQueueRunCmd(), newQueueGuardCmd(), newQueueExecCmd())
 	return cmd
 }
 
 func newQueueRunCmd() *cobra.Command {
 	var forTicket, kind string
+	var memory int
+	var again bool
 	cmd := &cobra.Command{
-		Use:   "run [--as <kind>] [--ticket <id>] [--] <command> [args...]",
+		Use:   "run [--as <kind>] [--again] [--memory <MB>] [--ticket <id>] [--] <command> [args...]",
 		Short: "Run a command once the machine has room for it",
 		Long: `Runs a command once the machine has room for it, over all repositories. Its
 input, output and exit code are the command's own; while it has to wait, one
-line on stderr says at which place, about how long, and for what.
+line on stderr says at which place, about how long, and for what. A second one
+comes when it has waited for three times as long as its kind took before.
+
+Every test, build and npm run belongs here, a single quick test as a small run
+without --as. Only a formatter or a linter of one file is run directly.
 
   jaira queue run --as suite go test ./...
   jaira queue run --as video -- bash -c 'npm ci && npm run render'
@@ -135,15 +176,43 @@ line on stderr says at which place, about how long, and for what.
 
 --as names the kind of a heavy run: suite, video, build, or a word of your own.
 jaira measures the cores, the memory and the time every run takes, its children
-included, and plans the next one of that kind with it; the first is taken for
-most of the machine. It starts when that fits beside what runs already, other
+included, and plans the next one of that kind in the same repository with it; the
+first is taken for most of the machine. What a run took on a full machine never
+makes the plan smaller. It starts when that fits beside what runs already, other
 programs included; heavy runs start in the order they came, at low priority.
 
-Without --as a run is small: it starts at once, before the heavy ones, unless
-the machine is full. One that turns out heavy is remembered, and the same
-command stands in line the next time. Nobody waits for the machine for ever:
-after ten minutes (a small one: two) the next one starts, a heavy one only when
-no other heavy one runs.
+Without --as a run is small: one always goes beside the heavy ones at once, more
+as long as cores are left, in the order they came. None starts when the machine
+is full, or when a heavy one has waited for five minutes and fits beside
+the heavy ones that run: then it waits until that one has started, ten minutes at
+most. One that still runs after two minutes counts with what it takes, and one
+that turns out heavy is remembered: the same command stands in line the next
+time. Nobody waits for the machine for ever: after ten minutes (a small one: two)
+the next one starts, a heavy one only when no other heavy one runs, small ones 30
+seconds apart, and after ten minutes too while small ones take three quarters of
+the cores. While less than an eighth of the memory is free nothing starts,
+however long it has waited.
+
+Memory: when the machine runs out of it, Linux ends such a run first, before any
+session. And a run may take half of the machine's memory, no swap, and a kind
+measured above that a quarter more than it took; one that goes over is ended as
+a whole. Either end is exit code 137 and a line that says which. --memory sets another limit. The limit
+needs Linux with systemd; 'jaira queue' says when there is none.
+
+A check runs once per commit when the project says so: list its command word for
+word in .jaira/tests-once, one per line (# comments), and commit that file.
+Listing one says that it tests the files of this commit and nothing else. How
+such a run of kind suite or browser ended is kept, and when it was green on this
+commit, jaira says so on stderr, ends with 0 and does not start it. --again
+starts it all the same. A red one always runs again, and one that is running
+already is waited for. The command has to run in the folder that holds .jaira,
+and words are what blanks separate: put a line for a shell into a script.
+The result counts for every worktree of the repository, on this machine, with
+the same version of Go and Node and the same values of CI, TZ, LANG, LC_ALL, the
+usual GO* and NODE_* variables and those .jaira/tests-env names, one per line. It
+is not kept with uncommitted changes (ticket files aside), in a repository with
+submodules, or when the command is given input on stdin. Every other command, of
+any kind, always starts, and nothing about it is kept.
 
 Everything after the command belongs to it, flags included. It is started
 directly, without a shell. The ticket shown in 'jaira queue' is the one the
@@ -158,11 +227,13 @@ Exit codes: the command's own; 128+n when signal n ended or stopped it; 127 no s
 command, 126 it cannot be started, 125 the queue itself failed.`,
 		Args: minArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runQueued(cmd, forTicket, kind, args)
+			return runQueued(cmd, forTicket, kind, memory, again, args)
 		},
 	}
 	cmd.Flags().StringVar(&forTicket, "ticket", "", "the ticket this is for (default: the one the branch names)")
 	cmd.Flags().StringVar(&kind, "as", "", "the kind of a heavy run: suite, video, build, ... (default: a small run)")
+	cmd.Flags().BoolVar(&again, "again", false, "run a command of .jaira/tests-once although it was green on this commit")
+	cmd.Flags().IntVar(&memory, "memory", 0, "the most memory it may take, in MB (default: half of the machine's)")
 	cmd.Flags().SetInterspersed(false)
 	return cmd
 }
@@ -185,13 +256,32 @@ func newQueueGuardCmd() *cobra.Command {
 	}
 }
 
+// newQueueExecCmd is what 'jaira queue run' starts inside the memory limit of a
+// run, never a person: it becomes the command, or says why it cannot.
+func newQueueExecCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:                "exec <file> <name> [argument...]",
+		Hidden:             true,
+		DisableFlagParsing: true, // they are the command's
+		Args:               minArgs(2),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			err := &fs.PathError{Op: "exec", Path: args[0], Err: syscall.Exec(args[0], args[1:], os.Environ())}
+			fmt.Fprintf(cmd.ErrOrStderr(), "jaira queue: %v\n", err)
+			return commandExit(startCode(err))
+		},
+	}
+}
+
 // kindName is what --as takes: one word, so that two spellings are not two kinds.
 var kindName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,31}$`)
 
-func runQueued(cmd *cobra.Command, forTicket, kind string, args []string) error {
+func runQueued(cmd *cobra.Command, forTicket, kind string, memory int, again bool, args []string) error {
 	kind = strings.ToLower(kind)
 	if cmd.Flags().Changed("as") && !kindName.MatchString(kind) {
 		return fail(ExitUsage, "usage", "--as %q: one word of letters, digits, - and _, like suite, video or build", kind)
+	}
+	if cmd.Flags().Changed("memory") && memory < 1 {
+		return fail(ExitUsage, "usage", "--memory %d: a number of MB above 0", memory)
 	}
 	own := func(code int, err error) error {
 		fmt.Fprintf(cmd.ErrOrStderr(), "jaira queue: %v\n", err)
@@ -209,6 +299,30 @@ func runQueued(cmd *cobra.Command, forTicket, kind string, args []string) error 
 	if dir == "" {
 		return own(exitOwnFailure, errors.New("no home directory to keep the queue in"))
 	}
+	say := func(format string, a ...any) { fmt.Fprintf(cmd.ErrOrStderr(), "jaira queue: "+format+"\n", a...) }
+	var on stand
+	var whyNot string
+	// green looks at what the command would run on now, and says when a run of
+	// it was green there.
+	green := func() bool {
+		if !checkKinds[kind] {
+			return false
+		}
+		on, whyNot = checkStand(args)
+		if on.key == "" || again {
+			return false
+		}
+		r, ok := queue.LastRun(dir, on.key)
+		if !ok || r.Exit != 0 {
+			return false
+		}
+		say("already green: this command ended with exit code 0 on commit %.12s at %s; not started again (--again runs it)",
+			r.Commit, r.At.Local().Format("2006-01-02 15:04"))
+		return true
+	}
+	if green() {
+		return nil
+	}
 	var slot *queue.Slot
 	if around, covered := aroundIt(dir, kind); !covered {
 		abs, err := filepath.Abs(g.dir)
@@ -219,40 +333,94 @@ func runQueued(cmd *cobra.Command, forTicket, kind string, args []string) error 
 		e := queue.Entry{
 			PID: os.Getpid(), Kind: kind, Ticket: cmp.Or(strings.ToUpper(forTicket), queueTicket()),
 			Repo: cmp.Or(gitwt.MainCheckout(top), top), Command: strings.Join(args, " "), Queued: time.Now(),
-			Inside: around,
+			Inside: around, LimitMB: memory,
 		}
+		e.Check = on.key
+		waited := false
 		calm := quitQuietly()
-		say := func(format string, a ...any) { fmt.Fprintf(cmd.ErrOrStderr(), "jaira queue: "+format+"\n", a...) }
 		slot, err = queue.Acquire(dir, e, func(e queue.Entry) {
 			if e.Mistaken {
 				say("queued as a heavy run: this command took %s before (name its kind with --as)", loadText(e.Expect))
 			}
 		}, func(e queue.Entry, ahead []queue.Entry, seconds int) {
+			waited = true
 			first := ""
 			if len(ahead) > 0 {
 				first = "; first " + entryName(ahead[0])
 			}
 			say("waiting, %d ahead%s%s; %s (see 'jaira queue')", len(ahead), waitText(seconds), first, e.Why)
+		}, func(e queue.Entry, waited time.Duration) {
+			what := "this command"
+			if e.Kind != "" {
+				what = "a run of kind " + e.Kind
+			}
+			say("has waited for %s, and %s takes about %s; if it is only a formatter or a linter of one file, stop it and run it directly, without 'jaira queue run'; if it is a quick test, without --as",
+				waited.Round(time.Second), what, time.Duration(e.Expect.Seconds)*time.Second)
 		})
 		calm()
 		if err != nil {
 			return own(exitOwnFailure, err)
 		}
 		defer slot.Release()
+		// The one it waited for may have been the same check.
+		if waited && green() {
+			return nil
+		}
 		c.Env = append(os.Environ(), queueEnv+"="+strconv.Itoa(os.Getpid()))
 	}
-	var guard []string
-	if self, err := os.Executable(); err == nil {
-		guard = []string{self, "queue", "guard"}
+	var self []string
+	if exe, err := os.Executable(); err == nil {
+		self = []string{exe, "queue"}
 	}
-	code, err := queue.Run(c, guard, slot)
+	code, err := queue.Run(c, self, slot)
 	if err != nil {
 		return own(startCode(err), err)
+	}
+	switch {
+	case slot == nil:
+	case slot.OOM == queue.MachineFull:
+		say("ended by Linux: the memory of the whole machine ran out, and a run goes before a session. 'jaira queue' shows what takes it; run it again later")
+	case slot.OOM == queue.OverLimit:
+		say("ended for lack of memory: it went over its limit of %d MB. Run less at once (fewer workers, go test -p 1), or give it more with --memory <MB>", slot.LimitMB())
+	}
+	if checkKinds[kind] {
+		if on.key != "" {
+			// Red counts whatever happened meanwhile: it takes back a green one.
+			if code == 0 {
+				whyNot = notGreen(slot, on, args)
+			}
+			if whyNot == "" {
+				if err := queue.Keep(dir, on.key, queue.Record{Commit: on.commit, Exit: code, At: time.Now(), Machine: on.machine}); err != nil {
+					say("the result is not kept, an earlier one stays: %v", err)
+				}
+			}
+		}
+		if code == 0 && whyNot != "" {
+			say("exit code 0, but not kept for the next run: %s", whyNot)
+		}
 	}
 	if code != 0 {
 		return commandExit(code)
 	}
 	return nil
+}
+
+// notGreen is why exit code 0 of the check that began on proves nothing, "" when
+// it does.
+func notGreen(slot *queue.Slot, on stand, args []string) string {
+	switch after, why := checkStand(args); {
+	case slot == nil:
+		return "it ran as part of another run, which knows better how it ended"
+	case slot.Stopped:
+		return "it was stopped"
+	case slot.OOM != "":
+		return "Linux ended a part of it for lack of memory"
+	case why != "":
+		return why + " after it ran"
+	case after != on:
+		return "the commit or the environment changed while it ran"
+	}
+	return ""
 }
 
 // quitQuietly makes Ctrl-\ end this process as it ends any other, without the

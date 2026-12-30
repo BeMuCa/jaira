@@ -37,9 +37,13 @@ A signature of our own is needed.
    a key or is a new one; what a clone finds on the list at first is one entry. On the user's own
    line only this computer's key counts by itself, and what it has signed: any other is named in
    the inbox and waits, the first one too, or whoever writes one there early would read what the
-   user writes. So two computers of one person are confirmed once on each. The user id on a line
-   (`id=`) says which line a computer takes for its user's and proves nothing: no key counts
-   because of it. A later key of the same
+   user writes. So two computers of one person are confirmed once on each, with `--own`: without
+   it no key is taken as one of the user's computers' or signed. Which line is the user's own is
+   decided by the names the computer holds itself (the chosen name, git's, the alias file): the
+   line has to be called one of them. Its other names and the user id on it (`id=`) make no line
+   the user's. Where the list has the user under a name the computer does not hold, the inbox and
+   each send say so, with the command that tells it; messages arrive all the same. `jaira people distrust <fingerprint>`
+   takes a key out of the user's computers' again, whatever signed it. A later key of the same
    person gives a warning, and nothing is encrypted to it until somebody confirms it with
    `jaira people trust <name> <fingerprint>`. One exception: a key that an already known key of
    the same person has signed counts at once. Confirming your own second computer on the first
@@ -95,8 +99,8 @@ A signature of our own is needed.
   that no wrong clock deletes an unread message. A message may therefore stay longer.
 - jaira lists a computer's git name with its key by itself. `jaira people alias` joins such a
   line to its person; the others must then confirm the keys once.
-- A key stays on the list until somebody takes it off by hand; there is no command for a lost
-  computer yet.
+- A key stays on the list until somebody takes it off: `jaira people distrust` on the user's own
+  line, by hand on another.
 - Whoever may push can delete messages, and can put a key in the list before anybody has seen
   that person's first one.
 - An inbox ref is named by a slug, and a second name with the same slug can be made. While the

@@ -174,3 +174,25 @@ func TestInProgressPromptHandsTheThirdReturnToTheTeamleadFirst(t *testing.T) {
 		}
 	}
 }
+
+func TestGivesBack(t *testing.T) {
+	s := &Set{Lanes: []*Lane{
+		{ID: "todo"}, {ID: "work", Agentic: true}, {ID: "human", RequiresQuestion: true}, {ID: "check", Agentic: true},
+		{ID: "signoff", RequiresHumanExit: true}, {ID: "done", Terminal: true}, {ID: "blocked", RequiresBlockedReason: true},
+	}, byID: map[string]*Lane{}}
+	for _, l := range s.Lanes {
+		s.byID[l.ID] = l
+	}
+	for _, c := range []struct {
+		from, to string
+		want     bool
+	}{
+		{"signoff", "work", true}, {"signoff", "check", true}, {"human", "work", true},
+		{"signoff", "todo", false}, {"signoff", "human", false}, {"signoff", "done", false}, {"human", "check", false},
+		{"check", "work", false}, {"blocked", "work", false}, {"gone", "work", false}, {"signoff", "gone", false},
+	} {
+		if got := s.GivesBack(c.from, c.to); got != c.want {
+			t.Errorf("%s -> %s: %v", c.from, c.to, got)
+		}
+	}
+}

@@ -1,11 +1,12 @@
 import type { On, SessionRateLimit } from 'claude-code'
 import { describe, expect, mock, test } from 'claude-code/testing'
-import { answered, decisionLines, acceptTreeFor, questionChoices, backLaneOf, carrierFor, originOf, onHost, pendingOf, classOf, clipLines, commitNaming, commitsOf, executionOf, followTitle, gapItems, notePaths, explanationNotes, type GapItem, languageOf, lightOf, reasonOf, reasonPrompt, releaseLines, rephrasedOf, returnedOf, seenToTick, snapshotOf, storyOf, translatePrompt, type Waiting } from '../hooks/board.ts'
+import { answered, decisionLines, acceptTreeFor, questionChoices, backLaneOf, carrierFor, originOf, onHost, pendingOf, classOf, clipLines, commitNaming, commitsOf, executionOf, followTitle, gapItems, notePaths, explanationNotes, type GapItem, KILLS_SCRIPT, languageOf, lightOf, reasonOf, reasonPrompt, releaseLines, rephrasedOf, returnedOf, seenToTick, snapshotOf, storyOf, translatePrompt, type Waiting } from '../hooks/board.ts'
 import { HAIKU_RULES, MESSAGE_BYTES } from '../hooks/haiku.ts'
 import { reportLine } from '../hooks/digest.ts'
 import { register } from '../hooks/register.tsx'
 import { durationOf, prsOf, stoneSize } from '../hooks/overview.ts'
 import { heldLabel } from '../hooks/filter.ts'
+import { leaveOf } from '../hooks/presence.ts'
 import { overviewWords } from '../hooks/texts.ts'
 import { ANSWERED_MS, answer as answerThread, askKey, answerLine, asksOf, asksTranslatePrompt, classifyPrompt, file, moved, parseFiling, recent, settled, titled, untitled, watched, whenOf, type Filing, type Thread } from '../hooks/threads.ts'
 
@@ -15,6 +16,8 @@ import { ANSWERED_MS, answer as answerThread, askKey, answerLine, asksOf, asksTr
 
 type World = {
   ran: string[][]
+  // The jaira commands that were run as the person's own.
+  asPerson: string[]
   files: Map<string, string>
   usage: { tokens: number; rateLimits: SessionRateLimit[] }
   // The model the session runs on.
@@ -38,6 +41,9 @@ type World = {
   phoneAsks?: unknown[]
   answerFits?: number
   tabs: { tab_id: string; label: string; agent_status?: string }[]
+  // What KILLS_SCRIPT prints; unset, nothing, as where there is no /proc.
+  kills?: string
+  killsFail?: boolean
   // The old worker's pane went away after the tab list was read.
   paneGone: boolean
   // What each `herdr pane get` answers as the pane's agent_status, in order;
@@ -88,6 +94,8 @@ type World = {
   shows: Record<string, Record<string, unknown>>
   // A dry run into this lane answers with this error instead (6E52FW).
   refuseDry?: Record<string, string>
+  // The mandate acts: a dry run not asked as the person's is judged as the teamlead's.
+  isTeamleadJudged?: boolean
   // A forced move into this lane fails (6E52FW).
   failMoveTo?: string
   idLog: string
@@ -144,10 +152,17 @@ type World = {
   // The commits `git merge-base --is-ancestor <commit> HEAD` finds in the
   // checkout it runs in, by directory ('@/...'); any other answers 1.
   contains: Record<string, string[]>
+  // What each `jaira answering next --json` prints, in turn; then nothing new.
+  mail: (string | Promise<string>)[]
+  dropsLater?: Promise<void>
   // What the plugin submitted to this session's conversation itself.
   submitted: string[]
+  // How often the board's answers were looked for.
+  looks: number
   // What rode along with each message that entered, and whether one is refused.
   contexts: string[][]
+  // Where the person is, once somebody set it.
+  where?: { state: string; all?: boolean; until?: string; untold?: { from: string }[] }
   drops: boolean
   // The panes the plugin opened, and closed, by id and title.
   opened: { id: string; title?: string; focus?: boolean }[]
@@ -239,6 +254,11 @@ type World = {
   // A move without an answer in time (J5PZMF): it went through all the same,
   // it did not, or the ticket cannot be read afterwards either.
   moveHangs?: 'went' | 'not' | 'unread'
+  // What jaira worker continue --elsewhere, and --here, answers: exit code,
+  // stdout, stderr. noFlag: a jaira older than --no-continue.
+  elsewhere?: [number, string, string?]
+  goesOnHere?: [number, string, string?]
+  noFlag?: boolean
   // The store fails this many more reads, then works.
   storeFailsGets?: number
   // What went to another session, and why it is refused there.
@@ -267,6 +287,8 @@ const HUMAN = { handle: 'K7P2QX', title: 'tags popup', status: 'human', next_lan
 const WORKING = { handle: 'T8QS1Y', title: 'filter', status: 'in-progress', question: '', review: {} }
 
 const OLDER = "jaira: this board was set up by an older version of jaira — run 'jaira update' to bring it up to date"
+// What it says under --json in a clone that never reached the remote.
+const NOT_FETCHED = '{"remote":"origin","run":"jaira fetch","warning":"not_fetched"}'
 // What a jaira without a command answers it, `jaira boards --json` before 0.5.3.
 const NO_COMMAND = `${OLDER}\n${JSON.stringify({ error: { code: 2, message: 'jaira takes no arguments, received 1\n\nUsage: jaira [flags]', reason: 'usage' } })}`
 const EXPLANATION = (title: string) =>
@@ -279,6 +301,29 @@ const MESSAGE = (title: string) =>
 // Herdr's review worktree of feat/mg677r is listed first and ends in the id
 // as well, without the ticket on its disk: every press must pass it by.
 const WORKTREES = 'worktree /repo\nHEAD 1\nbranch refs/heads/master\n\nworktree /.herdr/worktrees/repo/review-feat-mg677r\nHEAD 2\nbranch refs/heads/review/feat/mg677r\n\nworktree /.worktrees/repo-mg677r\nHEAD 2\nbranch refs/heads/feat/mg677r\n'
+// `jaira away` and `jaira back` on a machine that keeps the state in w.where: what
+// internal/cli/away_test.go holds them to, as far as the cockpit reads it.
+const AWAY_FILE = '/home/a/.jaira/away.json'
+type Where = { state: string; mandate?: boolean; by_person?: boolean; all?: boolean; until?: string; untold?: { from: string }[] }
+function setWhere(w: World, to: Where) {
+  w.where = to
+  w.files.set(AWAY_FILE, '{}')
+}
+function mandated(w: World, args: string[]) {
+  setWhere(w, { ...(w.where ?? { state: 'here' }), mandate: args[1] === 'on' })
+  return { value: { exitCode: 0, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+}
+function whereabouts(w: World, args: string[]) {
+  const ok = (stdout: string) => ({ value: { exitCode: 0, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } })
+  const was = w.where ?? { state: 'here' }
+  if (args[0] === 'away') {
+    if (args[1] !== '--json') setWhere(w, { mandate: was.mandate, by_person: w.asPerson.at(-1) === args.join(' '), state: args[1] === 'phone' ? 'phone' : 'away', all: args.includes('--all'), ...(args[1] === 'phone' ? {} : { untold: [{ from: '2026-12-28T10:00:00Z' }] }) })
+    return ok(JSON.stringify(w.where ?? { state: 'here', all: false }))
+  }
+  const stays = args.includes('--if-away') && was.state === 'phone'
+  setWhere(w, { mandate: was.mandate, state: stays ? 'phone' : 'here' })
+  return ok(JSON.stringify({ text: was.untold === undefined ? '' : 'You were away from 11:00 to 15:00.\nDone:\n  12:00 T8QS1Y The export works\n' }))
+}
 const SPAWN = '/repo/.claude/skills/jaira-dispatcher/scripts/spawn.sh'
 const SERVER = SPAWN.replace('spawn.sh', 'server.sh')
 // The release cache jaira writes under ~/.jaira, HOME being /home/a.
@@ -291,6 +336,7 @@ const SOCKET = '/tmp/cc-socks-1000/77.sock'
 function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<string, unknown>; spawn?: boolean; socket?: boolean; env?: Record<string, string> } = {}): World {
   const w: World = {
     ran: [],
+    asPerson: [],
     files: new Map(),
     usage: { tokens: 0, rateLimits: [{ kind: 'five_hour', percentUsed: 34 }] },
       cache: { ttl: '1h' },
@@ -317,6 +363,7 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
     filled: [],
     store: new Map(Object.entries(opts.store ?? {})),
     status: [],
+    mail: [],
     refusals: [{ code: 'needs_human', message: 'lane "signoff" is a human checkpoint' }],
     warns: false,
     version: '0.3.7',
@@ -327,6 +374,7 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
     hunts: {},
     contains: {},
     submitted: [],
+    looks: 0,
     sent: [],
     contexts: [],
     drops: false,
@@ -426,6 +474,7 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
   on('prompt.submit', ($, e) => {
     if (e.origin.kind === 'plugin') w.submitted.push(e.text)
     w.contexts.push([...(e.context ?? [])])
+    if (w.dropsLater) return w.dropsLater.then(() => ({ drop: 'refused beneath' }))
     if (w.drops) return { drop: 'refused beneath' }
     return { text: e.text, origin: e.origin }
   })
@@ -451,7 +500,7 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
     const promptCache = { isWarm: !isCold && expiresAt !== undefined && expiresAt > w.clock.now(), ttl, ...(expiresAt === undefined ? {} : { expiresAt }) }
     return { value: { startedAt: 0, context: { tokens: w.usage.tokens, window: 1_000_000 }, rateLimits: w.usage.rateLimits, ...(isUnsaid ? {} : { promptCache }) } }
   })
-  on('fs.exists', ($, e) => ({ value: (hasBoard && e.path === '/repo/.jaira') || (e.path === SPAWN && opts.spawn !== false) || (e.path === SOCKET && opts.socket !== false) || w.files.has(e.path) }))
+  on('fs.exists', ($, e) => (e.path.endsWith('/answers.json') && w.looks++, { value: (hasBoard && e.path === '/repo/.jaira') || (e.path === SPAWN && opts.spawn !== false) || (e.path === SOCKET && opts.socket !== false) || w.files.has(e.path) }))
   on('fs.read', ($, e) => (w.files.has(e.path) ? { value: w.files.get(e.path)! } : { deny: 'no such file' }))
   on('fs.write', ($, e) => {
     w.files.set(e.path, e.text)
@@ -459,6 +508,7 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
   })
   on('process.run', async ($, e) => {
     w.ran.push([...e.argv.map(x => (x === '--answer=-' ? `--answer=${e.init?.stdin}` : x)), `@${e.init?.cwd ?? ''}`])
+    if (e.init?.env?.JAIRA_PRESSED_BY_PERSON === '1' && e.init.env.CLAUDECODE === '') w.asPerson.push(e.argv.slice(1).join(' '))
     if (e.argv[0] === 'jaira' && e.argv[1] === 'show') w.onShow?.()
     if (w.held && e.argv[0] === 'jaira' && e.argv[1] === 'move') await new Promise<void>(go => w.held!.push(go))
     if (w.heldFetches && e.argv[0] === 'git' && e.argv[1] === 'fetch') await new Promise<void>(go => w.heldFetches!.push(go))
@@ -480,6 +530,10 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
     if (cmd === 'bash' && args[0] === SPAWN && w.spawnFails !== undefined) {
       if (w.tabAfterSpawn !== undefined) w.tabs = [w.tabAfterSpawn]
       return refuse(w.spawnFails)
+    }
+    if (cmd === 'jaira' && args[0] === 'answering') {
+      const mail = w.mail.shift() ?? JSON.stringify({ on: true, keys: [] })
+      return typeof mail === 'string' ? ok(mail) : mail.then(ok)
     }
     if (cmd === 'jaira' && args[0] === 'pull') {
       if (w.pullFails !== undefined) return refuse(w.pullFails)
@@ -517,17 +571,26 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
     if (cmd === 'jaira' && args[0] === 'lanes') return ok(JSON.stringify(w.oldJaira ? { lanes: LANES.lanes.map(({ human_exit, requires_question, ...l }) => l) } : LANES))
     if (cmd === 'jaira' && args[0] === 'list' && w.listFails) return refuse('jaira: timed out')
     if (cmd === 'jaira' && args[0] === 'list') return ok(JSON.stringify({ count: w.tickets.length, tickets: w.tickets }))
+    if (cmd === 'jaira' && w.noFlag && args.includes('--no-continue')) return refuse('jaira: unknown flag: --no-continue')
     if (cmd === 'jaira' && args[0] === 'move' && w.movedFirst && !args.includes('--dry-run')) return ok(`${args[1]} is already in ${args[3]}\n`)
     if (cmd === 'jaira' && args[0] === 'move' && args[3] === 'in-progress' && w.moveFails !== undefined) return { value: { exitCode: 3, stdout: '', stderr: w.moveFails, isStdoutTruncated: false, isStderrTruncated: false } }
     if (cmd === 'jaira' && args[0] === 'move' && !args.includes('--dry-run') && w.failMoveTo === args[3]) {
       return { value: { exitCode: 1, stdout: '', stderr: 'jaira: ticket file is locked', isStdoutTruncated: false, isStderrTruncated: false } }
     }
+    if (cmd === 'jaira' && args[0] === 'move' && args.includes('--dry-run') && w.isTeamleadJudged === true && e.init?.env?.JAIRA_PRESSED_BY_PERSON !== '1') {
+      const stderr = JSON.stringify({ error: { message: 'refused', violations: [{ code: 'not_owner', message: 'the mandate covers only the tickets of the person who gave it' }] } })
+      return { value: { exitCode: 3, stdout: '', stderr, isStdoutTruncated: false, isStderrTruncated: false } }
+    }
     if (cmd === 'jaira' && args[0] === 'move' && args.includes('--dry-run') && w.refuseDry?.[args[3]!] !== undefined) {
       return { value: { exitCode: 3, stdout: '', stderr: w.refuseDry[args[3]!]!, isStdoutTruncated: false, isStderrTruncated: false } }
     }
     if (cmd === 'jaira' && args[0] === 'move' && args.includes('--dry-run')) {
-      const error = (w.warns ? `${OLDER}\n` : '') + JSON.stringify({ error: { code: 3, reason: 'gate_refused', violations: w.refusals } })
+      const error = (w.warns ? `${OLDER}\n${NOT_FETCHED}\n` : '') + JSON.stringify({ error: { code: 3, reason: 'gate_refused', violations: w.refusals } })
       return { value: { exitCode: 3, stdout: '', stderr: error, isStdoutTruncated: false, isStderrTruncated: false } }
+    }
+    if (cmd === 'jaira' && args[0] === 'worker' && args[1] === 'continue') {
+      const [code, stdout, stderr = ''] = (args.includes('--here') ? w.goesOnHere : w.elsewhere) ?? [0, '{"went":"here","on":""}']
+      return { value: { exitCode: code, stdout, stderr, isStdoutTruncated: false, isStderrTruncated: false } }
     }
     if (cmd === 'jaira' && args[0] === '--version') return ok(`jaira version ${w.version}\n`)
     if (cmd === 'jaira' && args[0] === 'self' && args.includes('--check')) {
@@ -647,8 +710,11 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
       return ok()
     }
     if (cmd === 'gh' || cmd === 'glab') return ok(JSON.stringify(w.prs))
+    if (cmd === 'jaira' && (args[0] === 'away' || args[0] === 'back')) return whereabouts(w, args)
+    if (cmd === 'jaira' && args[0] === 'mandate') return mandated(w, args)
     if (cmd === 'jaira' && args[0] === 'next' && w.nextFails) return failed('jaira: board unreadable')
     if (cmd === 'jaira' && args[0] === 'next') return ok(JSON.stringify({ count: w.next.length, tickets: (args.includes('--board') ? w.boards[args[args.indexOf('--board') + 1]!]?.next ?? [] : w.next).map(x => (typeof x === 'string' ? { handle: x } : x)) }))
+    if (cmd === 'sh' && args[1] === KILLS_SCRIPT) return w.killsFail ? refuse('sh: Cannot fork') : ok(w.kills ?? '')
     if (cmd === 'herdr' && args[0] === 'tab' && args[1] === 'list' && w.tabsFail !== undefined) return failed(w.tabsFail)
     if (cmd === 'herdr' && args[0] === 'tab' && args[1] === 'list' && w.tabsIncomplete !== undefined) return { value: { exitCode: 3, stdout: JSON.stringify({ result: { tabs: w.tabs } }), stderr: w.tabsIncomplete, isStdoutTruncated: false, isStderrTruncated: false } }
     if (cmd === 'herdr' && args[0] === 'tab' && args[1] === 'list') return ok(JSON.stringify({ result: { tabs: w.tabs } }))
@@ -1198,6 +1264,19 @@ describe('waiting for you', () => {
     expect(ran(w, 'jaira', 'note', 'K7P2QX').map(r => r[3])).toContain('cockpit: accepted by the person, human -> review; goes on with nobody (no worker started) - no Herdr in this session')
   })
 
+  // 3YBZEQ
+  test('the person accepts somebody else\'s ticket while the mandate acts, as they would without it', async ($, on) => {
+    const w = world(on)
+    w.isTeamleadJudged = true
+    w.tickets = [SIGNOFF]
+    await startSession($)
+    const pane = await quietly($, await $.ui.mount(BAND), 'MG677R', w)
+    await pane.press({ key: 'execute-MG677R' })
+    expect(ran(w, 'jaira', 'move', 'MG677R').map(r => r[5])).toEqual(['--dry-run', '--force'])
+    // The move too, or a ticket of nobody would be done without a name.
+    expect(w.asPerson.filter(x => x.startsWith('move '))).toHaveLength(2)
+  })
+
   test('a question still open in a lane that does not end the work: Execute moves nothing and asks for the answer', async ($, on) => {
     const w = world(on)
     await startSession($)
@@ -1291,7 +1370,7 @@ describe('waiting for you', () => {
     expect(ran(w, 'jaira', 'create')).toHaveLength(1)
   })
 
-  test('Accept reads the dry run past the warning an older jaira prints before it', async ($, on) => {
+  test('Accept reads the dry run past the warnings jaira prints before it', async ($, on) => {
     const w = world(on)
     w.warns = true
     await startSession($)
@@ -1378,6 +1457,90 @@ describe('waiting for you', () => {
     expect(ran(w, 'bash', REAP)).toHaveLength(2)
   })
 
+  // AHVD53: a colleague's question, which jaira hands to one session.
+  const mailRuns = (w: World) => w.ran.filter(a => a[0] === 'jaira' && a[1] === 'answering')
+  const handed = (...keys: string[]) => JSON.stringify({ on: true, keys })
+  const typed = (text: string) => ({ text, origin: { kind: 'composer' } }) as never
+
+  test('only a teamlead session asks for messages, and is woken without their text', async ($, on) => {
+    const w = world(on)
+    w.mail = [handed(), handed('msg:0a1b'), handed()]
+    await startSession($)
+    await $.prompt.submit(typed('what about jaira-teamlead?'))
+    await w.clock.advance(20_000)
+    expect(mailRuns(w)).toEqual([])
+    await $.prompt.submit(typed('/jaira-teamlead'))
+    await w.clock.advance(20_000)
+    expect(mailRuns(w)).toEqual([['jaira', 'answering', 'next', '--json', '--session', 'abcdef123456', '--fresh', '@/repo']])
+    expect(w.submitted).toEqual([])
+    for (let i = 0; i < 2; i++) await w.clock.advance(20_000)
+    expect(mailRuns(w)).toHaveLength(3)
+    expect(mailRuns(w).slice(1).some(a => a.includes('--fresh'))).toBe(false)
+    expect(w.submitted).toHaveLength(1)
+    expect(w.submitted[0]).toMatch(/^jaira-cockpit: a message of a colleague came .* jaira answering show msg:0a1b\n/)
+  })
+
+  test('the skill makes a session the teamlead too, and an agent\'s session is none', async ($, on) => {
+    const w = world(on)
+    await startSession($)
+    await $.tool.call({ tool: 'Skill', skill: 'jaira-teamlead' } as never).catch(() => undefined)
+    await w.clock.advance(20_000)
+    expect(mailRuns(w)).toHaveLength(1)
+    await $.prompt.submit(typed('/jaira-worker T8QS1Y'))
+    await w.clock.advance(60_000)
+    expect(mailRuns(w)).toHaveLength(1)
+  })
+
+  test('messages that did not reach the session are asked for again', async ($, on) => {
+    const w = world(on, { store: { 'teamlead:abcdef123456': true } })
+    w.mail = [handed('msg:0a1b', 'msg:2c'), handed('msg:0a1b', 'msg:2c')]
+    w.drops = true
+    await startSession($)
+    await w.clock.advance(20_000)
+    w.drops = false
+    await w.clock.advance(20_000)
+    await w.clock.advance(20_000)
+    expect(mailRuns(w).map(a => a.includes('--fresh'))).toEqual([true, true, false])
+    expect(w.submitted).toHaveLength(2)
+  })
+
+  test('a wake that fails while jaira is asked again is not forgotten', async ($, on) => {
+    const w = world(on, { store: { 'teamlead:abcdef123456': true } })
+    let answer = (_: string) => {}
+    let drop = () => {}
+    w.mail = [handed('msg:0a1b'), new Promise<string>(r => (answer = r)), handed('msg:0a1b')]
+    w.dropsLater = new Promise<void>(r => (drop = r))
+    await startSession($)
+    await w.clock.advance(20_000)
+    await w.clock.advance(20_000)
+    drop()
+    await w.clock.settle()
+    w.dropsLater = undefined
+    answer(handed())
+    await w.clock.settle()
+    await w.clock.advance(20_000)
+    expect(mailRuns(w).map(a => a.includes('--fresh'))).toEqual([true, false, true])
+    expect(w.submitted).toHaveLength(2)
+  })
+
+  test('one that jaira names again after a failed answer wakes no second time', async ($, on) => {
+    const w = world(on, { store: { 'teamlead:abcdef123456': true } })
+    w.mail = [handed('msg:0a1b'), 'cut off', handed('msg:0a1b', 'msg:2c')]
+    await startSession($)
+    for (let i = 0; i < 3; i++) await w.clock.advance(20_000)
+    expect(w.submitted.map(x => /show (.*)/.exec(x)?.[1])).toEqual(['msg:0a1b', 'msg:2c'])
+  })
+
+  test('nothing but a key reaches the prompt, and an older jaira wakes nobody', async ($, on) => {
+    const w = world(on, { store: { 'teamlead:abcdef123456': true } })
+    w.mail = ['jaira: unknown command', handed('@/etc/passwd', 'msg:0a; rm'), JSON.stringify({ keys: ['msg:0a'] })]
+    await startSession($)
+    for (let i = 0; i < 3; i++) await w.clock.advance(20_000)
+    // Whatever failed may have been an answer with messages in it.
+    expect(mailRuns(w).map(a => a.includes('--fresh'))).toEqual([true, true, false])
+    expect(w.submitted).toEqual([])
+  })
+
   // W4KK5T: a worker that stands still wakes the teamlead, once per standstill.
   const still = (id: string, at: string) => ({ handle: id, title: id, status: 'critique', updated_at: at })
   const said = (w: World) => w.submitted.filter(x => x.includes('stands still'))
@@ -1389,17 +1552,32 @@ describe('waiting for you', () => {
     w.tickets.push(still('T8QS1Y', T0))
     w.tabs = [{ tab_id: 'w1:t9', label: 'T8QS1Y/worker', agent_status: 'idle' }]
     await startSession($)
-    for (let i = 0; i < 18; i++) await w.clock.advance(60_000)
+    for (let i = 0; i < 4; i++) await w.clock.advance(60_000)
     expect(said(w)).toEqual([])
-    for (let i = 0; i < 10; i++) await w.clock.advance(60_000)
+    for (let i = 0; i < 3; i++) await w.clock.advance(60_000)
     expect(said(w)).toHaveLength(1)
-    expect(said(w)[0]).toMatch(/^jaira-cockpit: T8QS1Y stands still in critique: its worker's tab is idle and nothing new came for 20 min\./)
-    for (let i = 0; i < 5; i++) await w.clock.advance(60_000)
+    expect(said(w)[0]).toMatch(/^jaira-cockpit: T8QS1Y stands still in critique: its worker's tab is idle and nothing new came for 5 min\./)
+    for (let i = 0; i < 8; i++) await w.clock.advance(60_000)
     expect(said(w)).toHaveLength(1)
     // The ticket moves, and stops again.
-    w.tickets.splice(w.tickets.findIndex(x => (x as { handle: string }).handle === 'T8QS1Y'), 1, still('T8QS1Y', '1970-01-01T00:49:00Z'))
-    for (let i = 0; i < 22; i++) await w.clock.advance(60_000)
+    w.tickets.splice(w.tickets.findIndex(x => (x as { handle: string }).handle === 'T8QS1Y'), 1, still('T8QS1Y', '1970-01-01T00:31:00Z'))
+    for (let i = 0; i < 7; i++) await w.clock.advance(60_000)
     expect(said(w)).toHaveLength(2)
+  })
+
+  test('a worker whose newest note says what it waits for has twenty minutes', async ($, on) => {
+    const w = world(on, { herdr: true })
+    w.tickets.push(still('T8QS1Y', T0), still('T8QS2Y', T0))
+    w.bodies.T8QS1Y = '- **2026-11-20 10:00 · Alex** — plan done\n- **2026-11-20 10:05 · Alex** — waiting: the test run since 10:05\n'
+    w.bodies.T8QS2Y = '- **2026-11-20 10:00 · Alex** — waiting: the test run since 10:00\n- **2026-11-20 10:05 · Alex** — it is red\n'
+    w.tabs = ['T8QS1Y', 'T8QS2Y'].map((id, i) => ({ tab_id: `w1:t${i + 8}`, label: `${id}/worker`, agent_status: 'idle' }))
+    await startSession($)
+    for (let i = 0; i < 15; i++) await w.clock.advance(60_000)
+    expect(said(w)).toHaveLength(1)
+    expect(said(w)[0]).toContain('T8QS2Y')
+    for (let i = 0; i < 8; i++) await w.clock.advance(60_000)
+    expect(said(w)).toHaveLength(2)
+    expect(said(w)[1]).toMatch(/T8QS1Y .* for 20 min/)
   })
 
   test('a standstill is left to the ticket\'s parent session while that listens', async ($, on) => {
@@ -1409,12 +1587,134 @@ describe('waiting for you', () => {
     w.tabs = [{ tab_id: 'w1:t9', label: 'T8QS1Y/worker', agent_status: 'idle' }]
     w.files.set('/run/lead.sock', '')
     await startSession($)
-    for (let i = 0; i < 30; i++) await w.clock.advance(60_000)
+    for (let i = 0; i < 10; i++) await w.clock.advance(60_000)
     expect(said(w)).toEqual([])
     w.files.delete('/run/lead.sock')
     await w.clock.advance(60_000)
     expect(said(w)).toHaveLength(1)
   })
+
+  // ZZAX2Y: on 2026-12-28 Linux ended workers and the teamlead, and nobody said so.
+  const ended = (w: World) => w.submitted.filter(x => x.includes('has ended while'))
+  const atWork = (w: World, label = 'T8QS1Y/worker') => {
+    w.tickets.push(still('T8QS1Y', T0))
+    w.tabs = [{ tab_id: 'w1:t9', label, agent_status: 'working' }]
+    w.kills = '5 all\n2 7 /app/herdr.service\n'
+  }
+
+  test('a worker Linux ended for lack of memory is told of within two minutes, with the reason, once', async ($, on) => {
+    const w = world(on, { herdr: true })
+    atWork(w)
+    await startSession($)
+    await w.clock.advance(60_000)
+    expect(ended(w)).toEqual([])
+    w.tabs = [{ tab_id: 'w1:t9', label: 'T8QS1Y/worker', agent_status: '-' }]
+    w.kills = '6 all\n3 7 /app/herdr.service\n'
+    for (let i = 0; i < 4; i++) await w.clock.advance(60_000)
+    expect(ended(w)).toHaveLength(1)
+    expect(ended(w)[0]).toMatch(/^jaira-cockpit: T8QS1Y\/worker has ended while T8QS1Y is in critique: Linux ended processes on this machine for lack of memory \(OOM\)/)
+  })
+
+  test('one started again that ends again is news once more, without a reason where there was memory', async ($, on) => {
+    const w = world(on, { herdr: true })
+    atWork(w)
+    w.store.set('died:/repo:T8QS1Y/worker', { at: 1_000_000, id: 'T8QS1Y', lane: 'critique', oom: true, told: true })
+    await startSession($)
+    await w.clock.advance(60_000)
+    w.tabs = [{ tab_id: 'w1:t10', label: 'T8QS1Y/worker', agent_status: '-' }]
+    await w.clock.advance(60_000)
+    await w.clock.advance(60_000)
+    expect(ended(w)).toHaveLength(1)
+    expect(ended(w)[0]).toContain('no sign that the memory ran out')
+  })
+
+  test('a teamlead ended along with its worker learns of it when it starts again', async ($, on) => {
+    const w = world(on, { herdr: true })
+    atWork(w)
+    const key = 'alive:/repo:herdr'
+    w.store.set(key, { labels: ['T8QS1Y/worker'], kills: { all: 5, '7 /app/herdr.service': 2 } })
+    // Its tab went with the whole Herdr.
+    w.tabs = []
+    w.kills = '9 all\n0 8 /app/herdr.service\n'
+    await startSession($)
+    await w.clock.advance(60_000)
+    await w.clock.advance(60_000)
+    expect(ended(w)).toHaveLength(1)
+    expect(ended(w)[0]).toContain('(OOM)')
+  })
+
+  const openTab = [{ tab_id: 'w1:t9', label: 'T8QS1Y/worker', agent_status: '-' }]
+  const lostMinute: [string, World['tabs'], (w: World, isLost: boolean) => void][] = [
+    ['no board, its tab open', openTab, (w, isLost) => { w.listFails = isLost }],
+    ['no board, its tab gone', [], (w, isLost) => { w.listFails = isLost }],
+    ['no count, its tab open', openTab, (w, isLost) => { w.killsFail = isLost }],
+    ['no count, its tab gone', [], (w, isLost) => { w.killsFail = isLost }],
+  ]
+  for (const [name, tabs, lose] of lostMinute) {
+    test(`a read that failed in the minute a worker ended loses neither the word nor the reason: ${name}`, async ($, on) => {
+      const w = world(on, { herdr: true })
+      atWork(w)
+      await startSession($)
+      await w.clock.advance(60_000)
+      lose(w, true)
+      await w.clock.advance(60_000)
+      w.tabs = tabs
+      w.kills = '6 all\n3 7 /app/herdr.service\n'
+      await w.clock.advance(60_000)
+      expect(ended(w)).toEqual([])
+      lose(w, false)
+      await w.clock.advance(60_000)
+      await w.clock.advance(60_000)
+      expect(ended(w)).toHaveLength(1)
+      expect(ended(w)[0]).toContain('(OOM)')
+    })
+  }
+
+  test('a machine that never counts: told without a reason', async ($, on) => {
+    const w = world(on, { herdr: true })
+    atWork(w)
+    w.killsFail = true
+    await startSession($)
+    await w.clock.advance(60_000)
+    w.tabs = openTab
+    await w.clock.advance(60_000)
+    await w.clock.advance(60_000)
+    expect(ended(w)).toHaveLength(1)
+    expect(ended(w)[0]).not.toContain('memory ran out')
+    expect(ended(w)[0]).not.toContain('(OOM)')
+  })
+
+  test('a session in another Herdr of the same repository takes nobody off the list', async ($, on) => {
+    const w = world(on, { herdr: true })
+    atWork(w)
+    w.store.set('alive:/repo:/other/herdr-hc.sh', { labels: ['K7P2QX/worker'], kills: { all: 1 } })
+    await startSession($)
+    await w.clock.advance(60_000)
+    await w.clock.advance(60_000)
+    expect(ended(w)).toEqual([])
+    expect(w.store.get('alive:/repo:/other/herdr-hc.sh')).toEqual({ labels: ['K7P2QX/worker'], kills: { all: 1 } })
+    expect(w.store.get('alive:/repo:herdr')).toEqual({ labels: ['T8QS1Y/worker'], kills: { all: 5, '7 /app/herdr.service': 2 } })
+  })
+
+  const unremarkable: [string, (w: World) => void, string?][] = [
+    ['closed with its tab, no memory trouble', w => { w.tabs = [] }],
+    ['a review whose tab closed while memory ran out', w => { w.tabs = []; w.kills = '6 all\n3 7 /app/herdr.service\n' }, 'T8QS1Y/review'],
+    ['its ticket is with a person', w => { w.tabs = [{ tab_id: 'w1:t9', label: 'T8QS1Y/worker', agent_status: '-' }]; w.tickets = [{ handle: 'T8QS1Y', title: 'x', status: 'signoff', updated_at: T0 }] }],
+    ['Herdr did not answer', w => { w.tabsFail = 'herdr: timed out'; w.kills = '6 all\n3 7 /app/herdr.service\n' }],
+    ['closed while a run went over a limit of its own', w => { w.tabs = []; w.kills = '6 all\n2 7 /app/herdr.service\n' }],
+    ['a chat a person closed', w => { w.tabs = [{ tab_id: 'w1:t9', label: 'T8QS1Y/explain', agent_status: '-' }] }, 'T8QS1Y/explain'],
+  ]
+  for (const [name, happens, label] of unremarkable) {
+    test(`no word of an agent that ended: ${name}`, async ($, on) => {
+      const w = world(on, { herdr: true })
+      atWork(w, label)
+      await startSession($)
+      await w.clock.advance(60_000)
+      happens(w)
+      for (let i = 0; i < 4; i++) await w.clock.advance(60_000)
+      expect(ended(w)).toEqual([])
+    })
+  }
 
   test('a held message shows in the frame by ticket, until its pane was read', async ($, on) => {
     const w = world(on, { herdr: true })
@@ -2895,7 +3195,7 @@ describe('give back', () => {
     await startSession($)
     await giveBack($, w)
     expect(ran(w, 'jaira', 'note', 'MG677R')[0]?.[3]).toBe('Given back from signoff: beheben:\ndazu: der Branch fehlt im Schluessel')
-    expect(ran(w, 'jaira', 'move', 'MG677R')[0]).toEqual(['jaira', 'move', 'MG677R', '--to', 'in-progress', '@/.worktrees/repo-mg677r'])
+    expect(ran(w, 'jaira', 'move', 'MG677R')[0]).toEqual(['jaira', 'move', 'MG677R', '--to', 'in-progress', '--no-continue', '@/.worktrees/repo-mg677r'])
     // The move first: the note is written only once the ticket went back.
     const at = (verb: string) => w.ran.findIndex(r => r[0] === 'jaira' && r[1] === verb && r[2] === 'MG677R')
     expect(at('move')).toBeLessThan(at('note'))
@@ -2944,6 +3244,64 @@ describe('give back', () => {
   // By the record spawn.sh --on left, its worker runs on another machine: the
   // local tabs are never asked, and server.sh alone finds or starts it there.
   const THERE = '/repo/.git/jaira/server/MG677R'
+
+  // XX4FK3: a ticket another computer of the person works.
+  const SILENT = JSON.stringify({ ticket: 'MG677R', on: 'box', went: 'silent', text: 'box does not answer: it is off.' })
+  const NO_ANSWER = 'jaira: asked box to go on\n' + JSON.stringify({ error: { code: 1, reason: 'no_answer', message: 'box does not answer: it is off.' } }, null, 2)
+  const noneHere = (w: World) => {
+    expect(ran(w, 'bash', SPAWN)).toEqual([])
+    expect(ran(w, 'herdr', 'pane', 'send-text')).toEqual([])
+  }
+
+  test('a ticket worked on another computer goes back to that one, once the reason is on it', async ($, on) => {
+    const w = world(on, { herdr: true })
+    w.elsewhere = [0, JSON.stringify({ ticket: 'MG677R', on: 'box', went: 'there', text: 'its worker goes on on box' })]
+    await startSession($)
+    await giveBack($, w)
+    expect(ran(w, 'jaira', 'worker', 'continue')).toEqual([['jaira', 'worker', 'continue', 'MG677R', '--elsewhere', '--json', expect.any(String)]])
+    const at = (what: (r: string[]) => boolean) => w.ran.findIndex(what)
+    expect(at(r => r[1] === 'worker')).toBeGreaterThan(at(r => r[1] === 'note' && r[3]!.startsWith('Given back')))
+    noneHere(w)
+    expect(ran(w, 'jaira', 'note', 'MG677R').at(-1)?.[3]).toBe('cockpit: given back to its worker on another computer - that one took it')
+  })
+
+  for (const [choice, goesOn] of [['Go on here', true], ['Leave it there', false]] as const) {
+    test(`a computer that does not answer: ${choice}`, async ($, on) => {
+      const w = world(on, { herdr: true })
+      w.elsewhere = [1, SILENT, NO_ANSWER]
+      w.goesOnHere = [0, JSON.stringify({ went: 'new', text: 'herdr w1:p42' })]
+      w.answer = choice
+      await startSession($)
+      await giveBack($, w)
+      expect(w.asked).toHaveLength(1)
+      expect(w.asked[0]).toContain('MG677R back in in-progress. box does not answer: it is off.')
+      const here = ran(w, 'jaira', 'worker', 'continue', 'MG677R', '--here')
+      expect(here).toHaveLength(goesOn ? 1 : 0)
+      if (goesOn) expect(here[0]).toContain(`uds:${SOCKET}`)
+      noneHere(w)
+      expect(ran(w, 'jaira', 'note', 'MG677R').at(-1)?.[3]).toMatch(goesOn ? /given back to a new worker - the other computer did not answer; herdr w1:p42/ : /given back to nobody .* - the other computer does not answer$/)
+    })
+  }
+
+  test('a computer that refuses gets no worker beside it here', async ($, on) => {
+    const w = world(on, { herdr: true })
+    w.elsewhere = [3, '', JSON.stringify({ error: { code: 3, reason: 'refused', message: 'box: changed' } })]
+    await startSession($)
+    await giveBack($, w)
+    noneHere(w)
+    expect(ran(w, 'jaira', 'note', 'MG677R').at(-1)?.[3]).toBe('cockpit: given back to nobody (no worker started) - the other computer refused it')
+    expect(w.toasts.at(-1)).toContain('box: changed')
+  })
+
+  test('a jaira that knows neither the command nor --no-continue gives back as before', async ($, on) => {
+    const w = world(on, { herdr: true })
+    w.elsewhere = [2, '', 'jaira: unknown flag: --elsewhere']
+    w.noFlag = true
+    await startSession($)
+    await giveBack($, w)
+    expect(ran(w, 'jaira', 'move', 'MG677R').map(r => r.includes('--no-continue'))).toEqual([true, false])
+    expect(ran(w, 'jaira', 'note', 'MG677R').at(-1)?.[3]).toMatch(/given back to (a new|the old) worker/)
+  })
   for (const [name, answer, whom] of [['its worker there', 'old build/t1', 'the old worker'], ['a new worker there', 'AB: a note\nnew build/t2', 'a new worker']] as const) {
     test(`a ticket that runs on another machine goes back to ${name}`, async ($, on) => {
       const w = world(on, { herdr: true })
@@ -5439,6 +5797,18 @@ describe('questions the teamlead writes, kept for the board (2AYQY0)', () => {
     ])
   })
 
+  // DTC767: with the lane jaira tells, once the session is over, that the ticket moved on.
+  for (const [where, status, lane] of [['in a person\'s lane', 'signoff', 'signoff'], ['an agent works', 'in-progress', null]] as const) {
+    test(`the record says the lane of a ticket ${where}: ${lane}`, async ($, on) => {
+      const w = world(on)
+      w.shows['MG677R'] = { title: 'cache key', status }
+      await startSession($)
+      await answer($, Q)
+      await w.clock.settle()
+      expect(records(w).map(r => [r.ticket, r.lane])).toEqual([['MG677R', lane]])
+    })
+  }
+
   test('the cheap model reads only the rest of the answer, and still finds a question in another form', async ($, on) => {
     const w = world(on)
     await startSession($)
@@ -6758,7 +7128,7 @@ describe('the overview', () => {
     const texts = (await pane.findAll({ type: 'Text' })).map(x => x.text)
     // Queue is the open tab: one section beneath the other, each heading a fold button with its count.
     const labels = (await pane.findAll({ type: 'Button' } as never)).map(b => (b.props as { label: string }).label)
-    expect(labels).toEqual(['Queue', 'Log', 'Workers', 'Reports', 'Close', '▾ In work (1)', '▾ Queue (1)', '▾ Put back (2)'])
+    expect(labels).toEqual(['Queue', 'Log', 'Workers', 'Reports', 'Close', 'Phone', 'Phone everywhere', 'Away', 'Away everywhere', 'Away: accept for me', '▾ In work (1)', '▾ Queue (1)', '▾ Put back (2)'])
     expect((await pane.findAll({ type: 'Box' })).filter(b => 'width' in b.props)).toEqual([])
     expect(texts).not.toContain('Created and put back, last 7 days')
     expect(texts).toContain('T8QS1Y | in-progress | filter')
@@ -6919,7 +7289,7 @@ describe('the overview', () => {
     await (await $.ui.mount(BAND)).press({ key: 'overview' })
     const pane = await $.ui.mount(OVERVIEW)
     const labels = (await pane.findAll({ type: 'Button' } as never)).map(b => (b.props as { label: string }).label)
-    expect(labels.slice(5)).toEqual(['▾ Owed after done (1)', '▾ In work (1)', '▾ Queue (0)', '▾ Put back (0)'])
+    expect(labels.slice(10)).toEqual(['▾ Owed after done (1)', '▾ In work (1)', '▾ Queue (0)', '▾ Put back (0)'])
     const texts = (await pane.findAll({ type: 'Text' })).map(x => x.text)
     expect(texts).toContain('D1D1D1 | done | finished')
     expect(texts).toContain('  Alex: upload the video; announce it')
@@ -8992,6 +9362,10 @@ describe('the Acceptance pane, read alone', () => {
     expect(explanationNotes(show(note('10:00', 'explain: Status: ok')))).toEqual({ text: 'Status: ok' })
     expect(explanationNotes(show(note('10:00', 'explain: Status: ok'), note('10:05', 'Given back from signoff: beheben:')))).toBeUndefined()
     expect(explanationNotes(show(note('10:00', 'explain: old'), note('10:05', 'Given back from signoff: x'), note('11:00', 'explain: new')))).toEqual({ text: 'new' })
+    // Only a '## ' line ends the notes: any other '#' line is text of the note.
+    expect(explanationNotes(show(note('10:00', 'explain: Status: ok'), '#79 is the cause', '# Prompt', 'end', '', '## Else', 'no note')))
+      .toEqual({ text: 'Status: ok\n#79 is the cause\n# Prompt\nend' })
+    expect(explanationNotes(show(note('10:00', 'explain: old'), note('10:05', 'x'), '#79', note('10:06', 'Given back from signoff: y')))).toBeUndefined()
     // A note that only mentions a give-back is no give-back.
     expect(explanationNotes(show(note('10:00', 'explain: Status: ok'), note('10:05', 'testing: Given back from signoff earlier')))).toEqual({ text: 'Status: ok' })
   })
@@ -9016,6 +9390,24 @@ describe('the Acceptance pane', () => {
     expect(at).toBeLessThan(all.findIndex(x => x.startsWith('●')))
     expect(all).toContain('Last given back: the size is missing')
     expect(all.some(x => x.startsWith('pass 7'))).toBe(true)
+  })
+
+  test('a ticket on the short path says so in the band and what nobody checked on top of the pane', async ($, on) => {
+    const w = world(on, { herdr: true })
+    const short = { ...SIGNOFF, dod_complete: true, review: { verdict: 'accept', gaps: 'none' }, short_path: 'bugfix', short_path_why: 'one word in a help text', not_checked: ['critique', 'optimize', 'bug hunt'] }
+    w.tickets = [short, { ...SIGNOFF, handle: 'AB12CD', short_path: '', not_checked: [] }]
+    w.shows.MG677R = { title: 'cache key', review: { verdict: 'accept' } }
+    w.hunts = { MG677R: { at: '', state: 'skipped' } }
+    await startSession($)
+    await w.clock.advance(60_000)
+    const band = await $.ui.mount(BAND)
+    expect(await band.find({ type: 'Text', text: /^MG677R \| signoff \| bugfix \| DoD ✓ \| bughunt –/ })).toBeDefined()
+    expect(await band.find({ type: 'Text', text: /^AB12CD \| signoff \| DoD/ })).toBeDefined()
+    const pane = await acceptancePane($, band, 'MG677R')
+    await w.clock.settle()
+    const all = await texts(pane)
+    expect(all).toContain('bugfix: not checked: critique, optimize, bug hunt · Why the short path: one word in a help text')
+    expect(all.some(x => x.includes('Light: ● red'))).toBe(false)
   })
 
   test('the head says what the ticket is for, what was done and why; the history how it got here', async ($, on) => {
@@ -10842,6 +11234,21 @@ describe('answering and chats from a phone', () => {
     })
   }
 
+  // XX4FK3: the button under a give-back whose computer did not answer.
+  test('Go on here starts it on this computer, or says why not', async ($, on) => {
+    const w = await open($, on)
+    w.goesOnHere = [0, JSON.stringify({ went: 'new', text: 'herdr w1:p42' })]
+    await press(w, ask('continue-here', { ticket: 'MG677R' }))
+    expect(told(w)).toMatchObject([{ ok: true, came: 'goesOnHere', answer: 'MG677R goes on on this computer, with a new worker' }])
+    w.goesOnHere = [3, '', 'jaira: asked\n' + JSON.stringify({ error: { code: 3, reason: 'other_clone', message: 'its worker runs in /home/a/shop' } }, null, 2)]
+    await press(w, ask('continue-here', { ticket: 'MG677R' }))
+    expect(told(w)[1]).toMatchObject({ ok: false, came: 'unclear', answer: 'its worker runs in /home/a/shop' })
+    expect(ran(w, 'jaira', 'note', 'MG677R').map(r => r[3])).toEqual([
+      'cockpit: goes on on this computer with a new worker - the other computer did not answer; herdr w1:p42',
+      'cockpit: going on on this computer failed - its worker runs in another clone on this computer',
+    ])
+  })
+
   test('a chat that does not open, and one with nothing to talk about, say why', async ($, on) => {
     const w = await open($, on, undefined, w => { w.hangs = /^bash .*spawn\.sh/ })
     await press(w, ask('explain-ticket', { ticket: 'MG677R' }))
@@ -10851,6 +11258,188 @@ describe('answering and chats from a phone', () => {
     await press(w, ask('discuss', { ticket: 'MG677R' }), ask('discuss', { ticket: 'ZZZZZZ' }))
     expect(told(w).slice(1).map(x => x.came)).toEqual(['decided', 'decided'])
     expect(told(w).slice(1).map(x => [x.ok, x.answer])).toEqual([[false, 'MG677R has no open question any more; nothing was started'], [false, 'ZZZZZZ is not on the list of what waits for you in the cockpit']])
+  })
+})
+
+// BDA5BZ: an answer given on the board, in Comms, taken as a pick in the pane.
+describe('an answer given on the board', () => {
+  const LIST = 'questions:/repo'
+  const ANSWERS = '/home/a/.jaira/questions/answers.json'
+  const MERGE = { id: 1, title: 'Merge today?', lines: [], question: 'Merge today?', written: true, body: 'CI is green.', about: 'MG677R', aboutTitle: 'cache key', options: ['Yes (Recommended)', 'No'], askedAt: 900_000, lastTurn: 1, session: 'other123', askedBy: 'other123-full' }
+  const FILE = '1970-01/19700101T001500000Z-repo-1.json'
+  const RECORD = `/home/a/.jaira/questions/${FILE}`
+  const GIVEN = { file: FILE, project: '/repo', question: 'Merge today?\nCI is green.', options: ['Yes (Recommended)', 'No'], answer: 'No', at: '2026-12-28T01:00:00Z' }
+  const OPEN = { asked: '1970-01-01T00:15:00.000Z', project: '/repo', ticket: 'MG677R', title: 'cache key', question: GIVEN.question, options: GIVEN.options, recommended: 'Yes (Recommended)', answer: null, followed: null, answered: null, waited_min: null, settled: null }
+  const notes = (w: World) => ran(w, 'jaira', 'note').map(r => r.slice(2, 4))
+  const forgotten = (w: World) => ran(w, 'jaira', 'inbox', 'answer-taken').map(r => r[3])
+  const listed = (w: World) => (w.store.get(LIST) as { done: object[] }).done
+  const recorded = (w: World) => JSON.parse(w.files.get(RECORD)!) as Record<string, unknown>
+  async function open($: Test$, on: On, threads: object[] = [MERGE], store: Record<string, unknown> = {}) {
+    const w = world(on, { store: { [LIST]: { threads, done: [] }, ...store } })
+    await startSession($)
+    await w.clock.settle()
+    return w
+  }
+  // jaira answer-taken is played by the test: the file stays until it is told to go.
+  const give = (w: World, ...answers: object[]) => giveFor(w, 60_000, ...answers)
+  async function giveFor(w: World, ms: number, ...answers: object[]) {
+    w.files.set(ANSWERS, JSON.stringify(answers))
+    await w.clock.advance(ms)
+    await w.clock.settle()
+  }
+
+  test('goes once to the session that asked, onto the ticket, into the record and off the list', async ($, on) => {
+    const w = await open($, on)
+    await giveFor(w, 10_000, GIVEN)
+    expect(w.sent).toHaveLength(1)
+    expect(listed(w)[0]).not.toHaveProperty('sending')
+    await w.clock.advance(30_000)
+    await w.clock.settle()
+    expect(w.sent.map(x => x.text)).toEqual(['jaira-cockpit: the person answered your question in another session: MG677R Merge today?: No'])
+    expect(w.submitted).toEqual([])
+    expect(notes(w)).toEqual([['MG677R', 'answer: Merge today? -> No']])
+    expect(recorded(w)).toMatchObject({ answer: 'No', settled: 'answered', followed: false })
+    expect((w.store.get(LIST) as { threads: { question?: string }[] }).threads.filter(x => x.question !== undefined)).toEqual([])
+    expect(forgotten(w)).toEqual([FILE])
+  })
+
+  test('own words go as written, a number is no option', async ($, on) => {
+    const w = await open($, on)
+    await give(w, { ...GIVEN, answer: '2' })
+    expect(w.sent.map(x => x.text)).toEqual(['jaira-cockpit: the person answered your question in another session: MG677R Merge today?: 2'])
+  })
+
+  // The records a list dropped, and those of a worker's own dialog.
+  test('a question open in its file alone is answered into this session, once over all cockpits', async ($, on) => {
+    const w = await open($, on, [])
+    w.files.set(RECORD, JSON.stringify(OPEN))
+    await give(w, GIVEN)
+    expect(w.submitted).toEqual(['MG677R Merge today?: No'])
+    expect(notes(w)).toEqual([['MG677R', 'answer: Merge today? -> No']])
+    expect(recorded(w)).toMatchObject({ asked: OPEN.asked, question: OPEN.question, answer: 'No', settled: 'answered' })
+    expect(forgotten(w)).toEqual([FILE])
+    // Read before the first one forgot it, under another time: a second look.
+    w.files.set(RECORD, JSON.stringify(OPEN))
+    await give(w, { ...GIVEN, at: '2026-12-28T01:00:01Z' })
+    expect(w.submitted).toHaveLength(1)
+    expect(notes(w)).toHaveLength(1)
+  })
+
+  test('a question open in its file alone goes to the session the file names', async ($, on) => {
+    const w = await open($, on, [])
+    w.files.set(RECORD, JSON.stringify({ ...OPEN, asked_by: 'worker12-full' }))
+    await give(w, GIVEN)
+    expect(w.sent.map(x => x.to)).toEqual(['worker12-full'])
+    expect(w.submitted).toEqual([])
+    expect(recorded(w)).toMatchObject({ settled: 'answered', asked_by: 'worker12-full' })
+  })
+
+  test('an asker that is gone: the answer goes into this session, and that is said', async ($, on) => {
+    const w = await open($, on)
+    w.sendFails = 'no session other123-full is running'
+    await give(w, GIVEN)
+    expect(w.submitted).toEqual(['MG677R Merge today?: No'])
+    expect(w.toasts.join()).toContain('no session other123-full is running')
+  })
+
+  test('taken by no session at all: the person is told, with the answer', async ($, on) => {
+    const w = await open($, on)
+    w.sendFails = 'gone'
+    w.drops = true
+    await give(w, GIVEN)
+    expect(w.toasts.join()).toContain('MG677R Merge today?: No\nNo session took your answer.')
+    expect(forgotten(w)).toEqual([FILE])
+  })
+
+  // Settled by a cockpit that ended before it sent the answer.
+  const UNSENT = { thread: 1, title: 'cache key', ticket: 'MG677R', question: 'Merge today?', body: 'CI is green.', options: GIVEN.options, askedAt: 900_000, settled: 'answered', answer: 'No', askedBy: 'other123-full' }
+  const unsent = (w: World) => w.store.set(LIST, { threads: [], done: [{ ...UNSENT, answeredAt: w.clock.now(), sending: w.clock.now() }] })
+
+  test('settled by a cockpit that ended before it sent it: another waits for it, then passes it on once', async ($, on) => {
+    const w = await open($, on, [])
+    unsent(w)
+    await w.clock.advance(50_000)
+    unsent(w)
+    await giveFor(w, 10_000, GIVEN)
+    expect([w.sent, forgotten(w)]).toEqual([[], []])
+    await w.clock.advance(60_000)
+    await w.clock.settle()
+    expect(w.sent.map(x => x.to)).toEqual(['other123-full'])
+    expect(notes(w)).toEqual([['MG677R', 'answer: Merge today? -> No']])
+    expect(recorded(w)).toMatchObject({ answer: 'No', settled: 'answered' })
+    expect(listed(w)[0]).not.toHaveProperty('sending')
+    expect(forgotten(w)).toEqual([FILE])
+  })
+
+  test('one never sent waits past the day the pane lists an answer for', async ($, on) => {
+    const w = await open($, on, [])
+    w.store.set(LIST, { threads: [], done: [{ ...UNSENT, answeredAt: w.clock.now() - 3 * 86_400_000, sending: w.clock.now() - 3 * 86_400_000 }] })
+    await give(w, GIVEN)
+    expect(w.sent.map(x => x.to)).toEqual(['other123-full'])
+  })
+
+  test('with no question open the file is looked for once a minute', async ($, on) => {
+    const w = await open($, on, [])
+    w.looks = 0
+    await w.clock.advance(5 * 60_000)
+    expect(w.looks).toBe(5)
+  })
+
+  const NOT_TAKEN: [string, object, object[], unknown, string][] = [
+    ['answered in the cockpit first', GIVEN, [], [{ thread: 1, title: 'cache key', ticket: 'MG677R', question: 'Merge today?', body: 'CI is green.', options: GIVEN.options, askedAt: 900_000, answeredAt: 990_000, settled: 'answered', answer: 'Yes (Recommended)' }], 'already has an answer: Yes (Recommended)'],
+    ['settled there without a word', GIVEN, [], [{ thread: 1, title: 'cache key', question: 'Merge today?', options: [], askedAt: 900_000, answeredAt: 990_000, settled: 'dismissed' }], 'no longer open'],
+    ['taken by another cockpit a moment ago', GIVEN, [], [{ thread: 1, title: 'cache key', question: 'Merge today?', options: [], askedAt: 900_000, answeredAt: 990_000, settled: 'answered', answer: 'No' }], ''],
+    ['asked again in other words', GIVEN, [{ ...MERGE, body: 'CI is red.' }], [], 'reads differently now'],
+    ['on no list and without a record', GIVEN, [], [], 'no longer open'],
+  ]
+  for (const [name, given, threads, over, why] of NOT_TAKEN) {
+    test(`changes nothing, says why and is forgotten: ${name}`, async ($, on) => {
+      const w = await open($, on, threads)
+      w.store.set(LIST, { threads, done: (over as { answeredAt: number }[]).map(a => ({ ...a, answeredAt: w.clock.now() })) })
+      const before = w.toasts.length
+      await give(w, given)
+      expect([w.sent, w.submitted, notes(w)]).toEqual([[], [], []])
+      expect(forgotten(w)).toEqual([FILE])
+      const said = w.toasts.slice(before).join()
+      if (why === '') expect(said).toBe('')
+      else expect(said).toContain(why)
+    })
+  }
+
+  // DTC767: closed without an answer in jaira web.
+  const CLOSED = { ...GIVEN, answer: '', closed: true }
+  test('a question closed there goes off the list, and no session and no ticket hears of it', async ($, on) => {
+    const w = await open($, on, [MERGE, { ...MERGE, id: 2, title: 'Other?', question: 'Other?' }])
+    const before = w.toasts.length
+    await give(w, CLOSED)
+    expect([w.sent, w.submitted, notes(w), w.toasts.slice(before)]).toEqual([[], [], [], []])
+    expect((w.store.get(LIST) as { threads: { question?: string }[] }).threads.flatMap(x => x.question ?? [])).toEqual(['Other?'])
+    expect(recorded(w)).toMatchObject({ answer: null, settled: 'dismissed' })
+    expect(forgotten(w)).toEqual([FILE])
+  })
+  for (const [name, threads] of [['on no list any more', []], ['asked again in other words', [{ ...MERGE, body: 'CI is red.' }]]] as [string, object[]][]) {
+    test(`a question closed there and ${name} is forgotten without a word`, async ($, on) => {
+      const w = await open($, on, threads)
+      const before = w.toasts.length
+      await give(w, CLOSED)
+      expect([w.sent, w.submitted, notes(w), w.toasts.slice(before), forgotten(w)]).toEqual([[], [], [], [], [FILE]])
+      expect((w.store.get(LIST) as { threads: { question?: string }[] }).threads.filter(x => x.question !== undefined)).toHaveLength(threads.length)
+    })
+  }
+
+  test('of another project, or in a file that cannot be read, is left alone', async ($, on) => {
+    const w = await open($, on)
+    await give(w, { ...GIVEN, project: '/other/repo' }, { file: FILE, project: '/repo' })
+    w.files.set(ANSWERS, '{"half')
+    await w.clock.advance(10_000)
+    await w.clock.settle()
+    expect([w.sent, w.submitted, notes(w), forgotten(w)]).toEqual([[], [], [], []])
+  })
+
+  test('is none of a worker\'s business', async ($, on) => {
+    const w = await open($, on, [MERGE], { 'carrying:abcdef12': { ticket: 'MG677R', role: 'worker' } })
+    await give(w, GIVEN)
+    expect([w.sent, w.submitted, notes(w), forgotten(w)]).toEqual([[], [], [], []])
   })
 })
 
@@ -11107,5 +11696,290 @@ describe('a report belongs to the ticket of its sender (WNVF8M)', () => {
     const { text } = await $.session.receive({ origin: ({ kind: 'peer' } as never), text: framedAs(`${BLOCKED}\n${'The parser reads the header twice. '.repeat(20)}`, 'Jaira-worker RQ4TKC') })
     expect(text).toContain('[shortened by jaira-cockpit] RQ4TKC')
     expect(text).toContain('/cockpit report RQ4TKC')
+  })
+})
+
+describe('where the person is (E38458)', () => {
+  const says = (text: string, kind = 'composer') => ({ text, origin: { kind }, wait: false }) as never
+  const AWAY = { state: 'away', untold: [{ from: '2026-12-28T10:00:00Z' }] }
+  const last = (w: World) => (w.contexts.at(-1) ?? []).join('\n')
+
+  test('nothing is asked of jaira while nobody ever set it', async ($, on) => {
+    const w = world(on)
+    await startSession($)
+    await $.prompt.submit(says('go on'))
+    expect(ran(w, 'jaira', 'away')).toEqual([])
+    expect(last(w)).not.toContain('the person')
+  })
+
+  test('away goes to the model with every message that is not the person\'s, and none of those ends it', async ($, on) => {
+    const w = world(on)
+    setWhere(w, AWAY)
+    await startSession($)
+    const others = [
+      says('Ticket T8QS1Y: tests are green, on to review.', 'peer'),
+      says('<task-notification>T8QS1Y done</task-notification>', 'task-notification'),
+      says('check the deploy', 'scheduled'),
+      says('jaira-cockpit: T8QS1Y stands still', 'plugin'),
+      says('[jaira-cockpit] Ticket T8QS1Y came back from review to in-progress.'),
+      says('/jaira-teamlead'),
+      says('<hc from="t3">carry on</hc>'),
+      says('Ticket T8QS1Y wartet auf eine Entscheidung von mir. Erklaere mir die Frage'),
+      says('Erklaere mir in einfachen Worten das Review zu Ticket T8QS1Y: wo es steht'),
+    ]
+    for (const m of others) await $.prompt.submit(m)
+    expect(ran(w, 'jaira', 'back')).toEqual([])
+    expect(w.where?.state).toBe('away')
+    expect(last(w)).toContain('the person is away: write no reports')
+    expect(last(w)).toContain('being away is no consent')
+  })
+
+  // 3YBZEQ: AHVD53 wakes this session for it; what the colleague wrote may say anything.
+  test('a colleague\'s message wakes the teamlead, ends no away and leaves the mandate as it is', async ($, on) => {
+    const w = world(on, { store: { 'teamlead:abcdef123456': true } })
+    w.mail = [JSON.stringify({ on: true, keys: ['msg:0a1b'] })]
+    setWhere(w, { ...AWAY, mandate: true, by_person: true })
+    await startSession($)
+    await w.clock.advance(20_000)
+    expect(w.submitted).toHaveLength(1)
+    const before = w.asPerson.length
+    for (const text of ["I'm off", 'ich bin wieder da']) await $.prompt.submit(says(text, 'peer'))
+    expect(ran(w, 'jaira', 'back')).toEqual([])
+    expect(ran(w, 'jaira', 'mandate')).toEqual([])
+    expect(w.asPerson.length).toBe(before)
+    expect(w.where?.state).toBe('away')
+    expect(last(w)).toContain('the person is away and lets you accept for them')
+  })
+
+  for (const kind of ['composer', 'bridge']) {
+    test(`the person writing (${kind}) ends away here, and the model gets what happened once`, async ($, on) => {
+      const w = world(on)
+      setWhere(w, { ...AWAY, all: true })
+      await startSession($)
+      await $.prompt.submit(says('what is new?', kind))
+      expect(ran(w, 'jaira', 'back')).toEqual([['jaira', 'back', '--if-away', '--json', '@/repo']])
+      expect(last(w)).toContain('the person is back. Begin your answer with a short summary')
+      expect(last(w)).toContain('T8QS1Y The export works')
+      expect(last(w)).not.toContain('the person is away')
+      await $.prompt.submit(says('thanks', kind))
+      expect(last(w)).not.toContain('the person')
+      expect(ran(w, 'jaira', 'back').length).toBe(1)
+    })
+  }
+
+  test('an absence that ended by itself is still told, and a message that did not go through keeps it', async ($, on) => {
+    const w = world(on)
+    setWhere(w, { state: 'here', untold: [{ from: '2026-12-28T10:00:00Z' }] })
+    await startSession($)
+    w.drops = true
+    await $.prompt.submit(says('hello'))
+    w.drops = false
+    await $.prompt.submit(says('hello again'))
+    expect(last(w)).toContain('T8QS1Y The export works')
+  })
+
+  test('writing on the phone keeps the phone, and the computer is said once', async ($, on) => {
+    const w = world(on)
+    setWhere(w, { state: 'phone' })
+    await startSession($)
+    await $.prompt.submit(says('go on', 'bridge'))
+    await $.prompt.submit(says('go on', 'bridge'))
+    expect(ran(w, 'jaira', 'back')).toEqual([])
+    expect(last(w)).toContain('the person is on the phone: answer in one or two lines')
+    setWhere(w, { state: 'here' })
+    await $.prompt.submit(says('go on'))
+    expect(last(w)).toContain('the person is at the computer again')
+    await $.prompt.submit(says('go on'))
+    expect(last(w)).not.toContain('the person')
+  })
+
+  test('a session that carries a ticket hears it too, and what is typed there ends nothing', async ($, on) => {
+    const w = world(on, { herdr: true })
+    setWhere(w, AWAY)
+    await startSession($)
+    expect((await $.prompt.submit(says('/jaira-worker MG677R'))).text).toBe('/jaira-worker MG677R')
+    expect(last(w)).toContain('the person is not at the computer: questions to them wait; your report to the teamlead')
+    expect((await $.prompt.submit(says('answer MG677R: take the first'))).text).toBe('answer MG677R: take the first')
+    expect(last(w)).toContain('the person is not at the computer: questions to them wait; your report to the teamlead')
+    expect(ran(w, 'jaira', 'back')).toEqual([])
+  })
+
+  test('the band shows it and brings the person back, with what happened in a pane', async ($, on) => {
+    const w = world(on)
+    setWhere(w, { ...AWAY, all: true })
+    await startSession($)
+    expect(await drawn($)).toContain('Where you are: away (all projects)')
+    const band = await $.ui.mount(BAND)
+    expect(await band.find({ key: 'presence-here-all' })).toBeDefined()
+    await band.press({ key: 'presence-here' })
+    await w.clock.settle()
+    expect(ran(w, 'jaira', 'back')).toEqual([['jaira', 'back', '--json', '@/repo']])
+    expect(w.opened.map(o => o.title)).toContain('While you were away')
+    expect(await drawn($)).not.toContain('Where you are')
+  })
+
+  test('the Overview sets it for this project and for all', async ($, on) => {
+    const w = world(on)
+    await startSession($)
+    const pane = await $.ui.mount(OVERVIEW)
+    expect((await pane.find({ key: 'overview-where' }))?.text).toContain('Where you are: at the computer')
+    for (const tab of ['log', 'workers', 'reports']) {
+      await pane.press({ key: `overview-tab-${tab}` })
+      await w.clock.settle()
+      expect(await pane.find({ key: 'where-away' })).toBeUndefined()
+    }
+    await pane.press({ key: 'overview-tab-queue' })
+    await w.clock.settle()
+    await pane.press({ key: 'where-away-all' })
+    await w.clock.settle()
+    expect(ran(w, 'jaira', 'away', '--all').length).toBe(1)
+    expect(w.where).toMatchObject({ state: 'away', all: true })
+    await pane.press({ key: 'where-phone' })
+    await w.clock.settle()
+    expect(w.where).toMatchObject({ state: 'phone', all: false })
+  })
+
+  test('/cockpit away, phone and back set it as well', async ($, on) => {
+    const w = world(on, { board: false })
+    await startSession($)
+    expect((await $.command.run(typed('away all'))).text).toBe('Where you are: away (all projects)')
+    expect((await $.command.run(typed('phone'))).text).toBe('Where you are: on the phone')
+    expect((await $.command.run(typed('away'))).text).toBe('Where you are: away')
+    expect((await $.command.run(typed('back'))).text).toContain('You were away from')
+    expect((await $.command.run(typed('away tomorrow'))).text).toContain('Usage: /cockpit')
+    expect(w.where?.state).toBe('here')
+  })
+
+  test('until is said with its day: one that is not today reads so', async ($, on) => {
+    const w = world(on)
+    setWhere(w, { ...AWAY, until: new Date(w.clock.now() + 3 * 24 * 60 * 60_000).toISOString() })
+    await startSession($)
+    await $.prompt.submit(says('Ticket T8QS1Y: green.', 'peer'))
+    expect(last(w)).toMatch(/the person is away until \d\d\.\d\d\. \d\d:\d\d: write/)
+    expect(await drawn($)).toMatch(/Where you are: away until \d\d\.\d\d\. \d\d:\d\d/)
+  })
+
+  test('after a long silence away is offered and never set by itself', { timeoutMs: 20_000 }, async ($, on) => {
+    const w = world(on)
+    await startSession($)
+    await $.prompt.submit(says('go on'))
+    await w.clock.advance(44 * 60_000)
+    expect(await drawn($)).not.toContain('Nothing written for')
+    await w.clock.advance(3 * 60_000)
+    expect(await drawn($)).toContain('Nothing written for 4')
+    expect(w.where).toBeUndefined()
+    expect(ran(w, 'jaira', 'away')).toEqual([])
+    const band = await $.ui.mount(BAND)
+    expect(await band.find({ key: 'presence-away-all' })).toBeDefined()
+    await $.prompt.submit(says('still here'))
+    expect(await drawn($)).not.toContain('Nothing written for')
+  })
+
+  // 3YBZEQ
+  test('the Overview turns the mandate on and off for the person, and away then says it', async ($, on) => {
+    const w = world(on)
+    await startSession($)
+    const pane = await $.ui.mount(OVERVIEW)
+    await pane.press({ key: 'where-mandate' })
+    await w.clock.settle()
+    expect(w.asPerson).toEqual(['mandate on'])
+    expect(await drawn($)).not.toContain('the teamlead accepts for you')
+    await pane.press({ key: 'where-away' })
+    await w.clock.settle()
+    expect(w.asPerson).toEqual(['mandate on', 'away'])
+    expect(await drawn($)).toContain('Where you are: away · the teamlead accepts for you')
+    await $.prompt.submit(says('Ticket T8QS1Y: green.', 'peer'))
+    expect(last(w)).toContain('the person is away and lets you accept for them')
+    await pane.press({ key: 'where-mandate' })
+    await w.clock.settle()
+    expect(w.asPerson.at(-1)).toBe('mandate off')
+    await $.prompt.submit(says('Ticket T8QS1Y: green.', 'peer'))
+    expect(last(w)).toContain('being away is no consent')
+  })
+
+  test('an away an agent set leaves the mandate without effect', async ($, on) => {
+    const w = world(on)
+    setWhere(w, { ...AWAY, mandate: true, by_person: false })
+    await startSession($)
+    await $.prompt.submit(says('Ticket T8QS1Y: green.', 'peer'))
+    expect(last(w)).toContain('being away is no consent')
+    expect(await drawn($)).not.toContain('the teamlead accepts for you')
+  })
+
+  test('only a message of the person that says they leave, and no more, sets away for them', async ($, on) => {
+    const w = world(on)
+    await startSession($)
+    const others = [
+      says("I'm off", 'peer'), says('ich bin weg', 'plugin'), says('<hc from="t3">ich bin weg</hc>'),
+      says("I'm off the opinion that it works"), says('Bin ich weg?'), says('when I am away, go on'), says('ich bin weggegangen'), says('ушёлк'),
+      says('ушла на ревью задача K3'), says('Ушёл на прод старый конфиг, верни'), says("I'm leaving for you the choice of the name"),
+      says("I'm away for a week from Monday, plan for it"), says('ich bin weg bis 3 Tickets fertig sind'),
+      says('Ich bin weg, mach weiter'), says('ich bin weg, wenn du fertig bist'), says("I'm off, right?"), says('ушла, кажется, лишняя строка'),
+      says("I'm gone\nfrom the list of owners?"), says("I'm off. The lamp is broken"), says('ich bin weg; oder?'), says('ушёл?'),
+    ]
+    for (const m of others) await $.prompt.submit(m)
+    expect(w.asPerson).toEqual([])
+    const leaving = ["I'm off", 'ok, I am leaving now.', 'Ich bin dann mal weg', 'ich bin weg bis 18:30', 'Я ушёл', 'ухожу!', 'ушла до 18:30.', "I'm away until 6 pm"]
+    for (const [i, text] of leaving.entries()) {
+      await $.prompt.submit(says(text))
+      expect(w.asPerson.length).toBe(i + 1)
+      expect(w.where).toMatchObject({ state: 'away', by_person: true })
+    }
+    expect(w.asPerson.filter(x => x.includes('--until'))).toEqual(['away --until 18:30', 'away --until 18:30', 'away --until 18:00'])
+  })
+
+  test('an end time is the next hour the words can mean, and one that is none is no leaving', () => {
+    const at = (h: number, m = 0) => new Date(2026, 11, 29, h, m).getTime()
+    const until = (text: string, now: number) => leaveOf(`ich bin weg bis ${text}`, now)?.until
+    expect(leaveOf('ich bin weg', at(10))).toEqual({ until: '' })
+    const TABLE: [string, number, string | undefined][] = [
+      ['18:30', at(10), '18:30'], ['18 Uhr', at(10), '18:00'], ['6:30', at(17), '18:30'], ['6:30', at(19), '06:30'], ['6:30', at(3), '06:30'],
+      ['12', at(10), '12:00'], ['12', at(13), '00:00'], ['12 am', at(10), '00:00'], ['12 pm', at(13), '12:00'], ['6 am', at(3), '06:00'],
+      ['0:15', at(23), '00:15'], ['24', at(20), '00:00'], ['6:00', at(18), '06:00'],
+      ['25', at(10), undefined], ['18:75', at(10), undefined], ['18 pm', at(10), undefined], ['0 am', at(10), undefined],
+    ]
+    for (const [text, now, want] of TABLE) expect([text, until(text, now)]).toEqual([text, want])
+  })
+
+  test('what jaira does not say or write never leaves the teamlead accepting beside the person', async ($, on) => {
+    const w = world(on)
+    const said = async () => {
+      const ui = await $.ui.mount(MESSAGE('Accepting while you are away failed'))
+      const text = (await ui.find({ type: 'Box' }))!.text
+      await ui.unmount()
+      return text
+    }
+    const acting = { ...AWAY, mandate: true, by_person: true }
+    setWhere(w, acting)
+    await startSession($)
+    // Not read: they are taken as back all the same.
+    w.hangs = /jaira away --json/
+    await $.prompt.submit(says('go on'))
+    expect(w.where).toMatchObject({ state: 'here', mandate: true })
+    // Not written: the mandate goes, and they are told.
+    setWhere(w, acting)
+    w.hangs = /jaira back/
+    await $.prompt.submit(says('go on'))
+    expect(w.where).toMatchObject({ state: 'away', mandate: false })
+    expect(await said()).toContain('accepts nothing for you any more')
+    // Neither.
+    setWhere(w, acting)
+    w.hangs = /jaira (?:back|mandate)/
+    await $.prompt.submit(says('go on'))
+    expect(await said()).toContain('may still accept for you')
+    // Without the mandate nothing stands that has to go.
+    setWhere(w, AWAY)
+    w.hangs = /jaira back/
+    const before = ran(w, 'jaira', 'mandate').length
+    await $.prompt.submit(says('go on'))
+    expect(ran(w, 'jaira', 'mandate').length).toBe(before)
+  })
+
+  test('leaving that jaira does not take is told, for nothing is accepted then', async ($, on) => {
+    const w = world(on)
+    await startSession($)
+    w.hangs = /jaira away --until/
+    await $.prompt.submit(says('ich bin weg bis 18:30'))
+    expect(w.opened.at(-1)).toMatchObject({ id: 'cockpit-message', title: 'Where you are failed' })
   })
 })

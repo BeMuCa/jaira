@@ -36,7 +36,7 @@ func TestRejectACardThatLivesOnlyOnItsRef(t *testing.T) {
 		t.Fatal(err)
 	}
 	card, err := bob.Load(id)
-	if err != nil || !card.ReadOnly {
+	if err != nil || !card.RefOnly {
 		t.Fatalf("expected a card with no file here: %v %+v", err, card)
 	}
 

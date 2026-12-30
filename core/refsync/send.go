@@ -99,8 +99,14 @@ func (s sender) send(id string, op outbox.Op, content []byte, lease string) (str
 // again, after this one listed the outbox. Sending it now would put an older
 // state over a newer one.
 func (s sender) superseded(id string, op outbox.Op, content []byte) bool {
+	_, ok := s.waiting(id, op, content)
+	return !ok
+}
+
+// waiting is the queued entry while it is still the one being sent.
+func (s sender) waiting(id string, op outbox.Op, content []byte) (outbox.Entry, bool) {
 	e, ok := s.y.Box.Pending(id)
-	return !ok || e.Op != op || e.Content != string(content)
+	return e, ok && e.Op == op && e.Content == string(content)
 }
 
 // elsewhere is the answer for an entry that is superseded. One that another send
@@ -162,7 +168,11 @@ func (y *Syncer) waitingDir() string { return filepath.Join(y.RepoState(), "wait
 func (y *Syncer) RepoState() string {
 	y.repoStateOnce.Do(func() {
 		if y.repoState == "" {
-			y.repoState = y.Store.RepoStateDir()
+			y.commonDir = y.Store.CommonGitDir()
+			y.repoState = y.Store.RepoStateDirIn(y.commonDir)
+			if y.commonDir == "" {
+				y.commonDir = y.Repo.CommonDir() // git before 2.31
+			}
 		}
 	})
 	return y.repoState
@@ -282,6 +292,7 @@ func (y *Syncer) inTree(root string) *Syncer {
 	s := &ticket.Store{Root: root, Actor: y.Actor}
 	o := New(s, y.Repo.Remote, y.Actor)
 	o.Repo, o.IsMine, o.Name, o.repoState, o.filed = y.Repo, y.IsMine, y.Name, y.RepoState(), y.filed
+	o.commonDir = y.commonDir
 	if _, err := os.Stat(root); err != nil {
 		o.Store = nil
 	}
@@ -301,8 +312,9 @@ func isOffline(err error) bool {
 	return errors.Is(err, gitref.ErrOffline) || errors.Is(err, gitref.ErrNoGit)
 }
 
-// TakeRefused puts the ref's version into every ticket file here whose write
-// was refused, and reports them with the file their own version is kept in. It
+// TakeRefused puts the ref's version into every ticket file here that holds a
+// write that was refused, and reports them with the file their own version is kept
+// in. A file that is a copy of the ref never held the write and stays as it is. It
 // is the second half of a conflict: the person has been told that somebody
 // wrote first and to fetch, and the command they repeat then runs on that
 // person's version instead of over it.
@@ -314,7 +326,7 @@ func (y *Syncer) TakeRefused() ([]*Pulled, error) {
 	var errs []error // one broken file does not keep the others from theirs
 	for _, id := range y.Box.RefusedIDs() {
 		path, ok := y.localPath(id)
-		if !ok { // no file here that could go over anything
+		if !ok || y.isCopy(id, path) { // no file here that could go over anything
 			if err := y.Box.ClearRefused(id); err != nil {
 				errs = append(errs, err)
 			}
@@ -333,4 +345,15 @@ func (y *Syncer) TakeRefused() ([]*Pulled, error) {
 		}
 	}
 	return out, errors.Join(errs...)
+}
+
+// isCopy reports whether a ticket file is a state the ticket's ref has or had,
+// and the ref is still on the remote.
+func (y *Syncer) isCopy(id, path string) bool {
+	l, err := y.Repo.Local(id)
+	if err != nil || l.Confirmed == "" {
+		return false
+	}
+	b, err := os.ReadFile(path)
+	return err == nil && y.hadText(id, b)
 }

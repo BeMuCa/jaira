@@ -284,3 +284,26 @@ func TestASnapshotHoldsThePeopleList(t *testing.T) {
 		}
 	}
 }
+
+// A board in a subfolder reads its last snapshot too: what is in it is not added
+// again.
+func TestASnapshotFromASubfolderKnowsTheLastOne(t *testing.T) {
+	repo, clone, _ := board(t)
+	repo.Dir = filepath.Join(clone, "sub")
+	if err := os.MkdirAll(repo.Dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	r := &snapshot.Runner{Repo: repo}
+	for _, id := range []string{"01AAA", "01BBB"} {
+		if _, err := repo.Write(id, ticketFile(id, "backlog"), ""); err != nil {
+			t.Fatal(err)
+		}
+		res, err := r.Run()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(res.Added) != 1 || res.Added[0] != id {
+			t.Errorf("added %v, want only %s", res.Added, id)
+		}
+	}
+}

@@ -9,6 +9,7 @@
 package tui
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"os"
@@ -22,8 +23,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/colorprofile"
-	"github.com/fsnotify/fsnotify"
 
+	"github.com/BeMuCa/jaira/core/boardwatch"
 	"github.com/BeMuCa/jaira/core/gate"
 	"github.com/BeMuCa/jaira/core/gitrepo"
 	"github.com/BeMuCa/jaira/core/identity"
@@ -35,10 +36,12 @@ import (
 	"github.com/BeMuCa/jaira/core/people"
 	"github.com/BeMuCa/jaira/core/pr"
 	"github.com/BeMuCa/jaira/core/project"
+	"github.com/BeMuCa/jaira/core/question"
 	"github.com/BeMuCa/jaira/core/refsync"
 	"github.com/BeMuCa/jaira/core/road"
 	"github.com/BeMuCa/jaira/core/session"
 	"github.com/BeMuCa/jaira/core/settings"
+	"github.com/BeMuCa/jaira/core/shortpath"
 	"github.com/BeMuCa/jaira/core/tag"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
@@ -76,6 +79,13 @@ const (
 
 // Model is the board's state.
 type Model struct {
+	// GoOn has the worker of a ticket go on that was given back, on whichever computer it
+	// runs, and returns what the person has to know. It may take minutes, so it runs off
+	// the update loop. nil does nothing.
+	GoOn func(root, id string) (problem string)
+	// givenBack is the ticket GoOn is due for.
+	givenBack string
+
 	store *ticket.Store
 	lanes *lane.Set
 
@@ -104,10 +114,10 @@ type Model struct {
 	cols    []column
 
 	// logged is the logbook of the last logbook-days days, newest first, and
-	// loggedDay marks its cards — by pointer — with the day they were filed.
+	// loggedDay marks its cards — by file path — with the day they were filed.
 	// See logbook.go.
 	logged    []ticket.Logged
-	loggedDay map[*ticket.Ticket]time.Time
+	loggedDay map[string]time.Time
 
 	laneIdx int
 	cardIdx int
@@ -229,12 +239,20 @@ type Model struct {
 	copied bool
 
 	moveTarget int // lane index highlighted in the move picker
+	// moving is the ticket the move picker was opened for, and moveLanes the
+	// lanes of its own board, which moveTarget counts in. Both are pinned for
+	// the same reason as rejecting.
+	moving    *ticket.Ticket
+	moveLanes *lane.Set
 
 	// index answers what is linked to what, across the board, the logbook
 	// and the archive. Built once per reload rather than per render: every
 	// card on screen asks the gate whether it is blocked, and rebuilding
 	// this for each of them would list the logbook once per card.
 	index *link.Index
+	// otherLanes keeps the lanes of the boards not on the screen until the
+	// next reload, for an open ticket of one of them (see lanesOf).
+	otherLanes map[string]*lane.Set
 
 	// prCheck answers blocked-by pr#<n> from the pull request cache, read
 	// once per reload like index. prCacheFile is where the cache of the
@@ -319,12 +337,21 @@ type Model struct {
 	// without asking the remote.
 	refSync *refsync.Syncer
 
+	// refs is the ticket refs as the board last read them, and refsAt when that
+	// was; see rescan. Only a listing uses it, never a write.
+	refs   *refsync.Refs
+	refsAt time.Time
+
 	// unsent holds the ids whose write has not reached the remote yet,
 	// refreshed from disk on every reload, never from the network.
 	unsent map[string]bool
 	// refused is the line about writes a teammate's beat, "" when none is on
 	// file (refusedLine).
 	refused string
+
+	// notFetched says that this clone has never fetched the board's refs, so
+	// tickets may be missing on it (notFetchedLine).
+	notFetched bool
 
 	// inboxEntries is what waits for this person (core/inbox), newest
 	// first, noteRows the rows of the Notification tab made from it, noteOpen the
@@ -361,7 +388,7 @@ type Model struct {
 	chatPartners []string
 	chatNames    map[string]string
 	chatMail     map[string][]inbox.ChatLine
-	chatPerson   map[string]string
+	chatPerson   inbox.Slugs
 	mailbox      inbox.Mailbox
 	mailboxBusy  bool
 	chatLines    []inbox.ChatLine
@@ -372,8 +399,19 @@ type Model struct {
 	chatDrafts   map[chatKey]string
 	chatSending  bool
 	chatStatus   string
-	chatRefs     []chatRef
-	chatRefIdx   int
+	chatRefs     []inbox.Ref
+	// The suggestions for the @ being typed: the chosen one, and the @ whose list
+	// esc closed.
+	chatPick    int
+	chatPickOff chatAt
+	chatRefIdx  int
+	// asked reads the open questions of the chats of the board at askedRoot,
+	// answering is the one being answered in Comms, nil for none, and
+	// answerStatus what became of the last answer, until the next key.
+	asked        *question.Reader
+	askedRoot    string
+	answering    *answering
+	answerStatus string
 
 	// flashMsg is a line about something that arrived on its own, shown on the
 	// board itself rather than as a screen to dismiss, and forgotten after
@@ -390,7 +428,7 @@ type Model struct {
 	// timer, but the timer stays as a backstop because change notifications are
 	// unreliable on some filesystems, notably Windows drives mounted into WSL2.
 	// Each event names the files that changed, so only those are read again.
-	watch  chan []string
+	watch  <-chan []string
 	closer func()
 
 	// fullAt is when every ticket was last decoded from scratch; see
@@ -449,6 +487,7 @@ type column struct {
 // single keystroke, so the notice asks a second time before it writes.
 type pendingMove struct {
 	ticketID string
+	shown    *ticket.Ticket // the state the gate refused
 	target   *lane.Lane
 	actor    string // who the gate was asked on behalf of, and who claims
 	claiming bool
@@ -482,6 +521,8 @@ func New(s *ticket.Store) (*Model, error) {
 	// Queued, not sent: nothing in the update loop may wait for a network, so
 	// the board files the write and a command with a route sends it.
 	m.refSync = newSyncer(s, m.me)
+	m.notFetched = m.refSync.NeverFetched()
+	m.refSync.Kept = m.keptFile
 	s.Recorder = m.refSync
 	// The board lists every 2 seconds, so it is the one reader worth a cache of
 	// decoded tickets; the CLI is one-shot and never asks for it.
@@ -517,6 +558,9 @@ func (m *Model) switchBoard(root string) tea.Cmd {
 	// Mutations from the board record who made them, the same as the CLI's.
 	m.refreshPeople()
 	m.refSync = newSyncer(s, m.me)
+	m.notFetched = m.refSync.NeverFetched()
+	m.refs, m.roads = nil, nil // of the board left behind
+	m.refSync.Kept = m.keptFile
 	s.Recorder = m.refSync
 	s.EnableCache()
 	m.fullAt = time.Now()
@@ -542,6 +586,9 @@ func (m *Model) switchBoard(root string) tea.Cmd {
 
 // reload rebuilds the whole view from disk.
 //
+// It asks git for the refs. The tick does without for as long as nothing says a
+// ref moved; see rescan.
+//
 // Every list is read again, but a ticket file is only decoded again when its
 // modification time or size moved, its ref moved, or the file watcher named it
 // (see Store.EnableCache). Decoding every ticket every 2 seconds was what kept
@@ -560,6 +607,42 @@ func (m *Model) refreshPeople() {
 }
 
 func (m *Model) reload() error {
+	refs, err := m.refSync.ReadRefs()
+	if err == nil {
+		m.refs, m.refsAt = refs, time.Now()
+	} else {
+		// A passing git hiccup must not take every ticket without a file off the
+		// board: the last reading stays, and the next tick asks again.
+		m.refsAt = time.Time{}
+	}
+	if m.refSync != nil {
+		roads, err := road.LoadAll(m.refSync)
+		switch {
+		case errors.Is(err, road.ErrNoRefs):
+			m.roads = nil
+		case err != nil:
+			m.flash("roads could not be read: " + err.Error())
+			m.refsAt = time.Time{}
+		default:
+			m.roads = roads
+		}
+	}
+	// A reload is exactly the moment the git state behind a derived commit
+	// list may have changed — a teammate's commit naming the handle arrives,
+	// the board refreshes, and a stale memo would keep the sign-off screen
+	// on yesterday's answer (or on "no commits" forever).
+	m.derivedFor = ""
+	// The same reasoning holds for the diff of the open ticket: a push to its
+	// branch changes it, so the next render asks git again. The scroll stays.
+	m.diffFor = ""
+	return m.rescan()
+}
+
+// rescan is reload without git: the files are looked at again, and what comes
+// from the refs — tickets without a file, roads, the open ticket's commits and
+// diff — stays as the last reload read it. An idle board runs only this, every
+// two seconds.
+func (m *Model) rescan() error {
 	lanes, err := lane.LoadBoard(m.store.Root, m.boardName)
 	if errors.Is(err, lane.ErrNoSuchBoard) {
 		// Its lanes went away under the open board: today's board is what
@@ -584,32 +667,14 @@ func (m *Model) reload() error {
 	}
 	m.milestones = all
 	m.mstones = milestone.Build(all)
-	m.roads = nil
-	if m.refSync != nil {
-		roads, err := road.LoadAll(m.refSync)
-		switch {
-		case errors.Is(err, road.ErrNoRefs):
-		case err != nil:
-			m.flash("roads could not be read: " + err.Error())
-		default:
-			m.roads = roads
-		}
-	}
 	m.flashTwins()
 	// The relation index is built from the tickets this reload is about to
 	// read, so it goes with them rather than outliving them.
 	m.index = nil
+	m.otherLanes = nil
 	m.prCheck = nil
-	// A reload is exactly the moment the git state behind a derived commit
-	// list may have changed — a teammate's commit naming the handle arrives,
-	// the board refreshes, and a stale memo would keep the sign-off screen
-	// on yesterday's answer (or on "no commits" forever).
-	m.derivedFor = ""
-	// The same reasoning holds for the diff of the open ticket: a push to its
-	// branch changes it, so the next render asks git again. The scroll stays.
-	m.diffFor = ""
 
-	tickets, err := m.store.List()
+	tickets, err := m.store.ListFrom(m.refs)
 	if err != nil {
 		var pe *ticket.PartialError
 		if ok := asPartial(err, &pe); !ok {
@@ -1086,62 +1151,26 @@ func (m *Model) Init() tea.Cmd {
 	return tea.Batch(tick(), waitForChange(m.watch), fetchRefs(m.refSync), refTick(), tea.RequestBackgroundColor, m.animKick())
 }
 
-// startWatching subscribes to changes in the ticket and session directories.
+// startWatching subscribes to changes in the ticket and session directories and
+// of the refs of the clone.
 // Failure is not fatal: the periodic rescan already keeps the board correct, so a
 // platform without working notifications is merely less immediate.
 func (m *Model) startWatching() {
-	ch := make(chan []string, 1)
-	m.watch = ch
-	w, err := fsnotify.NewWatcher()
+	changes, stop, err := boardwatch.Watch(m.store, m.store.SessionsDir())
 	if err != nil {
+		m.watch = nil
 		return
 	}
-	for _, d := range []string{m.store.TicketsDir(), m.store.SessionsDir()} {
-		_ = w.Add(d)
-	}
-	m.closer = func() { _ = w.Close() }
-
-	go func() {
-		// Coalesce bursts: a git pull touches many files at once, and re-rendering
-		// per event would thrash the screen for one logical change. The names
-		// collect meanwhile, so the burst arrives as one list of files.
-		pending := map[string]struct{}{}
-		debounce := time.NewTimer(time.Hour)
-		defer debounce.Stop()
-		for {
-			select {
-			case ev, ok := <-w.Events:
-				if !ok {
-					return
-				}
-				if len(pending) == 0 {
-					debounce.Reset(200 * time.Millisecond)
-				}
-				pending[ev.Name] = struct{}{}
-			case <-debounce.C:
-				if len(pending) == 0 {
-					continue
-				}
-				paths := make([]string, 0, len(pending))
-				for p := range pending {
-					paths = append(paths, p)
-				}
-				select {
-				case ch <- paths:
-					pending = map[string]struct{}{}
-				default:
-					// The board has not taken the last list yet. Keep these names
-					// and try again, rather than dropping the change.
-					debounce.Reset(200 * time.Millisecond)
-				}
-			case _, ok := <-w.Errors:
-				if !ok {
-					return
-				}
-			}
-		}
-	}()
+	m.watch, m.closer = changes, stop
+	// A ref that moved between the first read and these watches has no event.
+	m.refsAt = time.Time{}
 }
+
+// refReadEvery is how long the board goes without asking git for the refs when
+// no event says one moved: the net under the watcher, which sees nothing on some
+// file systems (a Windows drive mounted into WSL2, a network drive). The tick
+// before the 30th second asks, so a change shows after 30 seconds at the latest.
+const refReadEvery = 30*time.Second - tickEvery
 
 // Close releases the watcher.
 func (m *Model) Close() {
@@ -1150,15 +1179,20 @@ func (m *Model) Close() {
 	}
 }
 
-// changeMsg says which files the watcher saw change.
+// changeMsg says which files the watcher saw change: ticket and session files,
+// and those of git that carry refs.
 type changeMsg struct{ paths []string }
 
-func waitForChange(ch chan []string) tea.Cmd {
+func waitForChange(ch <-chan []string) tea.Cmd {
 	if ch == nil {
 		return nil
 	}
 	return func() tea.Msg {
-		return changeMsg{paths: <-ch}
+		paths, ok := <-ch
+		if !ok {
+			return nil // of a board left behind
+		}
+		return changeMsg{paths: paths}
 	}
 }
 
@@ -1193,7 +1227,7 @@ func (m *Model) readyToFile() int {
 	}
 	n := 0
 	for _, t := range m.tickets {
-		if t.Status == terminal.ID && !t.ReadOnly {
+		if t.Status == terminal.ID && !t.RefOnly {
 			n++
 		}
 	}
@@ -1205,6 +1239,12 @@ func (m *Model) readyToFile() int {
 
 // flash puts a line on the board without taking the screen.
 func (m *Model) flash(msg string) { m.flashMsg, m.flashAt = msg, time.Now() }
+
+// keptFile names where a file that a write brought up to its ref was put aside,
+// because it held something the ref never had.
+func (m *Model) keptFile(id, path string) {
+	m.flash("the file of " + ticket.Handle(id) + " was older than its ref and held something of its own: kept in " + path)
+}
 
 // flashTwins says, once per set of twins, that two milestones share a name and
 // how to end it. The same twins found again on the next reload stay quiet.
@@ -1238,6 +1278,9 @@ func (m *Model) flashLine() string {
 
 type tickMsg time.Time
 
+// tickEvery is how often the board looks at its files again.
+const tickEvery = 2 * time.Second
+
 // fullReparseEvery is how often the tick throws the ticket cache away and
 // decodes everything. The 2-second tick already sees a changed size or
 // modification time and a moved ref, and the watcher names the files it saw
@@ -1252,13 +1295,29 @@ const fullReparseEvery = 15 * time.Minute
 // is the backstop that keeps the board correct on filesystems where change
 // notifications are unreliable — notably Windows drives mounted into WSL2,
 // where a git pull would otherwise stay invisible. Each tick stats every ticket
-// file and decodes only what changed.
+// file and decodes only what changed. It asks git only every refReadEvery.
 func tick() tea.Cmd {
-	return tea.Tick(2*time.Second, func(t time.Time) tea.Msg { return tickMsg(t) })
+	return tea.Tick(tickEvery, func(t time.Time) tea.Msg { return tickMsg(t) })
 }
 
 // Update satisfies tea.Model.
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	next, cmd := m.update(msg)
+	if m.givenBack == "" {
+		return next, cmd
+	}
+	id, root, goOn := m.givenBack, m.store.Root, m.GoOn
+	m.givenBack = ""
+	if goOn == nil {
+		return next, cmd
+	}
+	return next, tea.Batch(cmd, func() tea.Msg { return wentOnMsg{id: id, problem: goOn(root, id)} })
+}
+
+// wentOnMsg is what became of the worker of a ticket that was given back.
+type wentOnMsg struct{ id, problem string }
+
+func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
@@ -1301,7 +1360,11 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.versionAt = time.Now()
 		}
 		// Preserve the cursor and any open pane across a background refresh.
-		_ = m.reload()
+		if time.Since(m.refsAt) >= refReadEvery {
+			_ = m.reload()
+		} else {
+			_ = m.rescan()
+		}
 		return m, tea.Batch(tick(), m.animKick())
 
 	case animFrameMsg:
@@ -1317,6 +1380,12 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case refTickMsg:
 		return m, tea.Batch(fetchRefs(m.refSync), refTick())
+
+	case wentOnMsg:
+		if msg.problem != "" {
+			m.notify(fmt.Sprintf("%s is given back, but no worker goes on with it:\n\n%s", ticket.Handle(msg.id), msg.problem), true)
+		}
+		return m, nil
 
 	case refRejectedMsg:
 		m.refRejected(msg)
@@ -1371,14 +1440,17 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, waitForChange(m.watch)
 
 	case editorDoneMsg:
-		defer os.RemoveAll(msg.dir)
 		if msg.err != nil {
+			os.RemoveAll(msg.dir)
 			m.notify(msg.err.Error(), true)
 			return m, nil
 		}
-		if err := m.applyExternalEdit(msg.id, msg.path); err != nil {
-			m.notify(err.Error(), true)
+		if err := m.applyExternalEdit(msg.id, msg.path, msg.body); err != nil {
+			// It is the only copy of what was typed.
+			m.notify(err.Error()+"\n\nYour text is kept in "+msg.path, true)
+			return m, nil
 		}
+		os.RemoveAll(msg.dir)
 		return m, nil
 
 	case diffOpenedMsg:
@@ -1500,6 +1572,10 @@ func (m *Model) insertText(text string) {
 		}
 
 	case modeComms:
+		if m.answering != nil {
+			m.answering.typed(foldToOneLine(text))
+			return
+		}
 		if m.commsTab == commsChat && m.chatFocus == chatTyping {
 			m.setChatInput(m.chatInput() + foldToOneLine(text))
 		}
@@ -1625,7 +1701,7 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		case "esc", "q":
 			m.mode = m.returnTo
 		case "j", "down", "l", "right":
-			if m.moveTarget < len(m.lanes.Lanes)-1 {
+			if m.moveTarget < len(m.moveLanes.Lanes)-1 {
 				m.moveTarget++
 			}
 		case "k", "up", "h", "left":
@@ -1857,8 +1933,7 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 				m.closeFollowUp()
 				return m, nil
 			}
-			m.mode = m.detailFrom
-			m.detail = nil
+			m.leaveDetail()
 		case "n":
 			m.startFollowUp()
 		case "l":
@@ -1911,7 +1986,7 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			// Not x: x is archive on the board and must keep meaning that
 			// everywhere. Shift, then the handle typed back — the only
 			// irreversible thing the board can do costs two deliberate acts.
-			if m.detail != nil && !m.refuseLogged(m.detail) {
+			if m.detail != nil && !m.refuseLogged(m.detail) && !m.refuseReferenced(m.detail) {
 				m.mode = modeDelete
 				m.input = ""
 			}
@@ -2328,19 +2403,76 @@ func (m *Model) isMe(who string) bool {
 	return identity.Same(m.me, who)
 }
 
+// subject is the ticket a key acts on: the open one in the details, which the
+// board cursor need not be on, and the card under the cursor everywhere else.
+func (m *Model) subject() *ticket.Ticket {
+	if m.mode == modeDetail {
+		return m.detail
+	}
+	return m.selected()
+}
+
 func (m *Model) openMove() {
-	t := m.selected()
+	t := m.subject()
 	if t == nil || m.refuseLogged(t) {
 		return
 	}
+	lanes, err := m.lanesOf(t)
+	if err != nil {
+		m.notify(err.Error(), true)
+		return
+	}
+	m.moving, m.moveLanes = t, lanes
 	m.moveTarget = 0
-	for i, l := range m.lanes.Lanes {
+	for i, l := range lanes.Lanes {
 		if l.ID == t.Status {
 			m.moveTarget = i
 		}
 	}
 	m.returnTo = m.mode
 	m.mode = modeMove
+}
+
+// lanesOf is the lanes of the board t runs on. The details can show a ticket of
+// another board than the one on the screen.
+func (m *Model) lanesOf(t *ticket.Ticket) (*lane.Set, error) {
+	b := lane.BoardOf(t)
+	if b == m.boardName {
+		return m.lanes, nil
+	}
+	if set := m.otherLanes[b]; set != nil {
+		return set, nil
+	}
+	set, err := lane.LoadBoard(m.store.Root, b)
+	if err != nil {
+		return nil, err
+	}
+	if m.otherLanes == nil {
+		m.otherLanes = map[string]*lane.Set{}
+	}
+	m.otherLanes[b] = set
+	return set, nil
+}
+
+// lanesShown is lanesOf for drawing t: a board that cannot be read leaves the
+// lanes on the screen, and the key that needs its own says why it cannot.
+func (m *Model) lanesShown(t *ticket.Ticket) *lane.Set {
+	if set, err := m.lanesOf(t); err == nil {
+		return set
+	}
+	return m.lanes
+}
+
+// gateEnvFor is gateEnv against the board t runs on, as the CLI's envFor is.
+func (m *Model) gateEnvFor(t *ticket.Ticket) (gate.Env, error) {
+	lanes, err := m.lanesOf(t)
+	env := m.gateEnv()
+	if lanes != m.lanes && err == nil {
+		env.Lanes = lanes
+		// Which lane finishes a blocker is the board's own as well.
+		env.Satisfied = link.Build(m.store, lanes, m.allTickets).Satisfied
+	}
+	return env, err
 }
 
 // linkIndex is this reload's relation index, built on first use so a board
@@ -2388,6 +2520,10 @@ func (m *Model) gateEnv() gate.Env {
 		Hunt: func(t *ticket.Ticket) gate.HuntReport {
 			return gate.HuntReport(repo.HuntCheck(t))
 		},
+		// Asks git only for a ticket on the short path that is moved on.
+		Outgrown: func(t *ticket.Ticket) (string, error) {
+			return shortpath.Outgrown(m.store.Root, m.store.WorkTree(), t, true)
+		},
 	}
 }
 
@@ -2410,14 +2546,51 @@ func (m *Model) prWait(n int) gate.PRWait {
 	return gate.PRWait{Merged: a.Merged(), Why: a.Why()}
 }
 
-// applyMove moves the selected ticket to the lane the picker points at.
+// applyMove moves the ticket the picker was opened for to the lane it points at.
 func (m *Model) applyMove() {
-	t := m.selected()
-	if t == nil || m.moveTarget >= len(m.lanes.Lanes) {
+	t := m.moving
+	if t == nil || m.moveTarget >= len(m.moveLanes.Lanes) {
 		m.mode = m.returnTo
 		return
 	}
-	m.moveTo(t.ID, m.lanes.Lanes[m.moveTarget], "")
+	if m.unseen(t) {
+		return
+	}
+	m.moveTo(t.ID, m.moveLanes.Lanes[m.moveTarget], "")
+}
+
+// unseen refuses to act on t when the ticket has been written since t was put on
+// the screen, in another worktree or by a teammate: a write lands on the newest
+// state, and what a person decides here holds for the one they looked at. The
+// screen shows the new state afterwards, and the key works on that.
+func (m *Model) unseen(t *ticket.Ticket) bool {
+	if m.detail != nil && m.detail.ID == t.ID && (m.mode == modeDetail || m.returnTo == modeDetail) {
+		t = m.detail
+	}
+	now, err := m.store.Load(t.ID)
+	if err != nil {
+		m.notify(err.Error(), true)
+		return true
+	}
+	if t.Doc() == nil || bytes.Equal(now.Doc().Bytes(), t.Doc().Bytes()) {
+		return false
+	}
+	m.pending = nil
+	switch m.mode {
+	case modeDelete:
+		m.mode = modeDetail
+	case modeMove, modeReject, modeMessage:
+		m.mode = m.returnTo
+	}
+	if m.detail != nil && m.detail.ID == t.ID {
+		m.detail = now
+	}
+	why := ticket.Handle(t.ID) + " was changed while you looked at it, and is in " + now.Status + " now; nothing was done. Look at it again."
+	if err := m.reload(); err != nil {
+		why += "\n\n" + err.Error()
+	}
+	m.notify(why, true)
+	return true
 }
 
 // confirmSendBack carries out the send-back the prompt was opened for — that
@@ -2453,9 +2626,12 @@ func (m *Model) leaveSendBack() *sendBack {
 // why is what a person typed for a send-back out of their own lane; empty
 // until the prompt has asked for it.
 func (m *Model) moveTo(id string, target *lane.Lane, why string) {
-	env := m.gateEnv()
-
 	full, err := m.store.Load(id)
+	if err != nil {
+		m.notify(err.Error(), true)
+		return
+	}
+	env, err := m.gateEnvFor(full)
 	if err != nil {
 		m.notify(err.Error(), true)
 		return
@@ -2465,7 +2641,7 @@ func (m *Model) moveTo(id string, target *lane.Lane, why string) {
 	// what was wrong with it — the loss fe5a979 kept the follow-up ticket for.
 	// An empty reason keeps the prompt open, as reject's does.
 	note := ""
-	if m.sendsBackFromPerson(full.Status, target.ID) {
+	if sendsBackFromPerson(env.Lanes, full.Status, target.ID) {
 		if why == "" {
 			m.sendingBack = &sendBack{id: full.ID, from: full.Status, target: target, back: m.returnTo}
 			m.input = ""
@@ -2488,6 +2664,7 @@ func (m *Model) moveTo(id string, target *lane.Lane, why string) {
 	if len(vs) > 0 {
 		m.pending = &pendingMove{
 			ticketID: full.ID,
+			shown:    full,
 			target:   target,
 			actor:    me,
 			claiming: claiming,
@@ -2513,7 +2690,15 @@ func (m *Model) moveTo(id string, target *lane.Lane, why string) {
 		return
 	}
 	trimMsg := settleMessage(res.Trimmed, res.Kept, res.Filed, res.Holds, target.ID)
+	if res.LeftShortPath != "" {
+		left := fmt.Sprintf("%s left the short path: %s.\nIt is in %s, and every lane counts again.",
+			ticket.Handle(full.ID), res.LeftShortPath, res.Ticket.Status)
+		trimMsg = strings.TrimSpace(left + "\n\n" + trimMsg)
+	}
 	trimErr := res.SettleErr
+	if env.Lanes.GivesBack(full.Status, res.Ticket.Status) {
+		m.givenBack = full.ID
+	}
 	m.finishMove(full.ID)
 	if m.mode == modeMessage {
 		// finishMove has worse news of its own; do not paper over it.
@@ -2534,9 +2719,9 @@ func (m *Model) moveTo(id string, target *lane.Lane, why string) {
 // sendsBackFromPerson reports a move from a lane a person decides in — one
 // only a person may move work on from, or one a question waits in — to an
 // earlier lane: the give-back that has to say why.
-func (m *Model) sendsBackFromPerson(from, to string) bool {
-	l, ok := m.lanes.Get(from)
-	return ok && (l.RequiresHumanExit || l.RequiresQuestion) && m.lanes.SendsBack(from, to)
+func sendsBackFromPerson(lanes *lane.Set, from, to string) bool {
+	l, ok := lanes.Get(from)
+	return ok && (l.RequiresHumanExit || l.RequiresQuestion) && lanes.SendsBack(from, to)
 }
 
 // sendBackPrompt is the status line while a send-back waits for its reason.
@@ -2576,7 +2761,15 @@ func (m *Model) armForce() {
 func (m *Model) forceMove() {
 	p := m.pending
 	m.pending = nil
-	res, err := move.Move(m.store, m.gateEnv(), p.ticketID, move.Request{
+	if m.unseen(p.shown) {
+		return
+	}
+	env, err := m.gateEnvFor(p.shown)
+	if err != nil {
+		m.notify(err.Error(), true)
+		return
+	}
+	res, err := move.Move(m.store, env, p.ticketID, move.Request{
 		To: p.target.ID, Actor: p.actor, ActorAliases: identity.Aliases(m.store.Root),
 		Force: true, ByPerson: true, ClaimOnPull: true, Note: p.note, Folder: m.settleFolder(), Prepare: m.settlePrepare(),
 	})
@@ -2591,6 +2784,9 @@ func (m *Model) forceMove() {
 
 	trimMsg := settleMessage(res.Trimmed, res.Kept, res.Filed, res.Holds, p.target.ID)
 	trimErr := res.SettleErr
+	if env.Lanes.GivesBack(p.shown.Status, res.Ticket.Status) {
+		m.givenBack = p.ticketID
+	}
 	m.finishMove(p.ticketID)
 	if m.mode == modeMessage {
 		// finishMove has worse news of its own; do not paper over it.
@@ -2619,7 +2815,7 @@ func (m *Model) settleFolder() string {
 func (m *Model) settlePrepare() func(*ticket.Ticket) error {
 	derive := m.gateEnv().DeriveCommits
 	return func(tk *ticket.Ticket) error {
-		_, serr := m.store.StampCommits(tk, derive)
+		_, serr := m.store.StampCommits(tk, derive, ticket.StillIn(tk.Status))
 		return serr
 	}
 }
@@ -2670,8 +2866,7 @@ func (m *Model) finishMove(id string) {
 	full, err := m.store.Load(id)
 	if err != nil {
 		// Closing the ticket is better than leaving a stale one on screen.
-		m.detail = nil
-		m.mode = m.detailFrom
+		m.leaveDetail()
 		return
 	}
 	m.detail = full
@@ -2729,6 +2924,23 @@ func (m *Model) createTicket(title string) {
 	}
 }
 
+// refuseReferenced says which tickets still point at t and reports whether any
+// do: deleting it would leave them a dangling link, as 'jaira delete' refuses.
+func (m *Model) refuseReferenced(t *ticket.Ticket) bool {
+	refs, err := m.store.ReferencesTo(t.ID)
+	if err != nil {
+		m.notify(err.Error(), true)
+		return true
+	}
+	if len(refs) == 0 {
+		return false
+	}
+	handle := ticket.Handle(t.ID)
+	m.notify(fmt.Sprintf("%s is still referenced by %s. Nothing was deleted.\n\nDelete or repair those first, or delete it anyway with:\n\n  jaira delete %s --force",
+		handle, strings.Join(refs, ", "), handle), true)
+	return true
+}
+
 // confirmDelete removes the open ticket if what was typed is its handle.
 //
 // A yes/no dialog would be wrong here. Everything else the board does is
@@ -2749,9 +2961,16 @@ func (m *Model) confirmDelete() {
 		m.notify(fmt.Sprintf("That is not %s. Nothing was deleted.", handle), true)
 		return
 	}
-	path, err := m.store.Delete(t.ID)
+	if m.unseen(t) {
+		return
+	}
+	// Again: somebody may have linked to it while the handle was typed.
+	m.mode = modeDetail
+	if m.refuseReferenced(t) {
+		return
+	}
+	path, err := m.store.Delete(t.ID, ticket.Unchanged(t))
 	if err != nil {
-		m.mode = modeDetail
 		m.notify(err.Error(), true)
 		return
 	}
@@ -2761,8 +2980,11 @@ func (m *Model) confirmDelete() {
 		m.notify(err.Error(), true)
 		return
 	}
-	m.notify(fmt.Sprintf("Deleted %s.\n\n%s is gone; there is no restore for this one.",
-		handle, filepath.Base(path)), false)
+	gone := handle
+	if path != "" {
+		gone = filepath.Base(path)
+	}
+	m.notify(fmt.Sprintf("Deleted %s.\n\n%s is gone; there is no restore for this one.", handle, gone), false)
 }
 
 // archiveSelected takes a ticket off the board.
@@ -2774,6 +2996,9 @@ func (m *Model) confirmDelete() {
 func (m *Model) archiveSelected() {
 	t := m.selected()
 	if t == nil || m.refuseLogged(t) {
+		return
+	}
+	if m.unseen(t) {
 		return
 	}
 	dst, err := m.store.Archive(t.ID)
@@ -2819,7 +3044,10 @@ func (m *Model) confirmReject() tea.Cmd {
 		return nil
 	}
 	m.input, m.rejecting = "", nil
-	if t.ReadOnly {
+	if m.unseen(t) {
+		return nil
+	}
+	if t.RefOnly {
 		return m.rejectOnRef(t, why)
 	}
 	// Stamped before the ticket leaves the board, as 'jaira reject' does:

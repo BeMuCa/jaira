@@ -44,9 +44,11 @@ repair those first, or pass --force and accept the board it leaves.`,
 			}
 			handle := ticket.Handle(t.ID)
 
-			if refs, err := referencesTo(s, t.ID); err != nil {
-				return err
-			} else if len(refs) > 0 && !force {
+			unreferenced := func() error {
+				refs, err := s.ReferencesTo(t.ID)
+				if err != nil || len(refs) == 0 {
+					return err
+				}
 				return &codedError{
 					code:   ExitValidation,
 					reason: "referenced",
@@ -55,7 +57,14 @@ repair those first, or pass --force and accept the board it leaves.`,
 				}
 			}
 
+			var still []func(*ticket.Ticket) error
 			if !force {
+				if err := unreferenced(); err != nil {
+					return err
+				}
+				// Confirmed for the ticket as it is now, not for what somebody
+				// writes while the handle is typed.
+				still = append(still, ticket.Unchanged(t))
 				// The prompt goes to stderr so --json on stdout stays parseable,
 				// and the answer is read from stdin: a caller with nothing to say
 				// gets EOF, which is not the handle, which deletes nothing.
@@ -68,9 +77,13 @@ repair those first, or pass --force and accept the board it leaves.`,
 						message: fmt.Sprintf("that is not %s; nothing was deleted", handle),
 					}
 				}
+				// Again: somebody may have linked to it while the handle was typed.
+				if err := unreferenced(); err != nil {
+					return err
+				}
 			}
 
-			path, err := s.Delete(t.ID)
+			path, err := s.Delete(t.ID, still...)
 			if err != nil {
 				return err
 			}
@@ -79,45 +92,13 @@ repair those first, or pass --force and accept the board it leaves.`,
 					"deleted": true, "id": t.ID, "handle": handle, "path": path, "title": t.Title,
 				})
 			}
-			fmt.Fprintf(cmd.OutOrStdout(), "Deleted %s  %s\n%s is gone.\n", handle, t.Title, path)
+			fmt.Fprintf(cmd.OutOrStdout(), "Deleted %s  %s\n", handle, t.Title)
+			if path != "" {
+				fmt.Fprintf(cmd.OutOrStdout(), "%s is gone.\n", path)
+			}
 			return nil
 		},
 	}
 	cmd.Flags().BoolVar(&force, "force", false, "skip the confirmation, for scripts")
 	return cmd
-}
-
-// referencesTo lists the tickets that point at id, as "HANDLE (field)".
-//
-// Deleting something another ticket is blocked by leaves a dependency that can
-// never clear, which 'jaira validate' reports as an error — so the delete is
-// refused rather than quietly breaking the board it just cleaned up. 'follows'
-// is reported the same way: it is not a validation error, but the chain it
-// records is the answer to "why does this ticket exist", and that is the whole
-// point of the board.
-func referencesTo(s *ticket.Store, id string) ([]string, error) {
-	all, err := s.List()
-	if err != nil {
-		// A board with one unreadable ticket can still answer this question for
-		// the rest, and refusing to delete because something unrelated is
-		// damaged would be its own trap.
-		if _, ok := err.(*ticket.PartialError); !ok {
-			return nil, err
-		}
-	}
-	// A rejected ticket that points at id still points at it.
-	all = append(all, s.RejectedOffBoard()...)
-	var out []string
-	for _, o := range all {
-		if o.ID == id {
-			continue
-		}
-		if contains(o.BlockedBy, id) {
-			out = append(out, ticket.Handle(o.ID)+" (blocked-by)")
-		}
-		if o.Follows == id {
-			out = append(out, ticket.Handle(o.ID)+" (follows)")
-		}
-	}
-	return out, nil
 }

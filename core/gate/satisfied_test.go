@@ -91,7 +91,7 @@ func TestStaleRefCopyDoesNotOutvoteTheIndex(t *testing.T) {
 	stale := ticketWith("")
 	stale.ID = absentDep
 	stale.Status = "in-progress" // what the ref still says
-	stale.ReadOnly = true
+	stale.RefOnly = true
 	env.All = []*ticket.Ticket{stale}
 	env.Satisfied = func(id string) bool { return id == absentDep } // the logbook knows better
 

@@ -1,6 +1,7 @@
 package remote
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"errors"
@@ -26,19 +27,45 @@ type Look struct {
 	// Gone says no worker runs, Dialog that it stands at one, Working that it is at
 	// work.
 	Gone, Dialog, Working bool
+	// Agentic says the ticket is in a lane an agent works, Waits that its newest note
+	// says what the worker waits for.
+	Agentic, Waits bool
+}
+
+// State is where a ticket stands, asked of the remote now.
+type State struct {
+	Blob  string // of the ticket on its ref, "" when it is on none
+	Tip   string // of its branch on the remote, "" for none
+	Stand string // its StandID
 }
 
 // Host carries commands out on this computer.
 type Host interface {
-	// State is the ticket's blob on its ref and its branch's tip on origin, both asked
-	// of the remote now.
-	State(ctx context.Context, id string) (blob, tip string, err error)
+	State(ctx context.Context, id string) (State, error)
+	// Claim writes onto the ticket that this computer works it from now on, if it is
+	// still at blob on the remote, and returns the state after that. ErrLost means it is
+	// not, and nothing was written: of two computers one gets it. Another error with a
+	// Blob in the State came after the ticket was written: it is this computer's.
+	Claim(ctx context.Context, id, blob string) (State, error)
+	// Lost says whether the ticket was claimed by another computer after its worker here
+	// was started.
+	Lost(ctx context.Context, id string) bool
+	// Claimed is the ClaimID of the ticket and since when, "" where it does not name
+	// this computer.
+	Claimed(ctx context.Context, id string) (claim string, since time.Time)
 	// Start starts the ticket's worker at that tip. An error wrapping ErrFull means
 	// there is no room and nothing was made.
 	Start(ctx context.Context, id, tip string) (where string, err error)
+	// MayContinue is the error Continue would refuse with, asked before Claim. It ends
+	// and starts nothing.
+	MayContinue(ctx context.Context, id, tip string) error
+	// Continue has the ticket's worker go on, the one that runs or a new one on its
+	// branch, and says which. ErrFull as for Start.
+	Continue(ctx context.Context, id, tip string) (how string, err error)
 	// Stop ends every agent of the ticket. ErrNoWorker means there was none.
 	Stop(ctx context.Context, id string) error
-	// Answer hands an answer to the worker that asked the question with this ID.
+	// Answer hands an answer to the worker that asked the question with this ID, while
+	// the ticket names no other computer.
 	Answer(ctx context.Context, id, question, text string) error
 	// Status is a line about all workers.
 	Status(ctx context.Context) (string, error)
@@ -49,6 +76,16 @@ type Host interface {
 
 // ErrFull means this computer has no room for another worker now.
 var ErrFull = errors.New("no room")
+
+// ErrLost means somebody wrote the ticket in between.
+var ErrLost = errors.New("the ticket was changed just now")
+
+// NotMine is why a Continue did nothing about a worker the listener cannot look at: it
+// runs in another clone on this computer.
+type NotMine struct{ Err error }
+
+func (e NotMine) Error() string { return e.Err.Error() }
+func (e NotMine) Unwrap() error { return e.Err }
 
 // ErrNoWorker means no worker of the ticket runs here.
 var ErrNoWorker = errors.New("no worker of it that jaira started runs here")
@@ -63,6 +100,10 @@ const (
 	maxSeen = 20000
 	// maxOut bounds the events kept while the remote is away.
 	maxOut = 500
+	// StillAfter is how long a worker may stand still in an agent's lane before that is
+	// told, and WaitsAfter where the ticket says what it waits for.
+	StillAfter = 5 * time.Minute
+	WaitsAfter = 20 * time.Minute
 )
 
 type job struct {
@@ -73,10 +114,12 @@ type job struct {
 	// Bad is Got.Bad.
 	Bad string `json:"bad,omitempty"`
 	// Taken: its ID is in seenFile. Begun: it is being carried out. Told: the sender
-	// knows that it waits.
-	Taken bool `json:"taken,omitempty"`
-	Begun bool `json:"begun,omitempty"`
-	Told  bool `json:"told,omitempty"`
+	// knows that it waits. Claimed: the ticket names this computer, and Cmd the state
+	// after that.
+	Taken   bool `json:"taken,omitempty"`
+	Begun   bool `json:"begun,omitempty"`
+	Told    bool `json:"told,omitempty"`
+	Claimed bool `json:"claimed,omitempty"`
 }
 
 // track is a ticket whose news somebody gets, and what they were told last.
@@ -86,11 +129,23 @@ type track struct {
 	Question string `json:"question,omitempty"`
 	Dialog   bool   `json:"dialog,omitempty"`
 	Over     bool   `json:"over,omitempty"`
+	// Idle is since when the worker stands still, and Still that this was told.
+	Idle  time.Time `json:"idle,omitzero"`
+	Still bool      `json:"still,omitempty"`
 }
 
 type outgoing struct {
 	To    string `json:"to"`
 	Event Event  `json:"event"`
+}
+
+// claim is the StandID a Continue was for, and the one the ticket has since. The same
+// command sent once more, before its sender saw that, is for the first.
+type claim struct {
+	Was string `json:"was"`
+	Is  string `json:"is"`
+	// Where is the worker that went on for it, "" while none has.
+	Where string `json:"where,omitempty"`
 }
 
 type listenState struct {
@@ -101,6 +156,8 @@ type listenState struct {
 	Out    []outgoing        `json:"out"`
 	// Shown is what each computer was told last about all workers here.
 	Shown map[string]shown `json:"shown,omitempty"`
+	// Claims is, by ticket, the last Continue that made it this computer's.
+	Claims map[string]claim `json:"claims,omitempty"`
 }
 
 // Listener carries out what allowed computers ask of this one. One at a time runs in a
@@ -176,7 +233,7 @@ func (l *Listener) Open() error {
 			continue
 		}
 		l.reply(j, Interrupted, "jaira worker listen ended while it carried out '"+string(j.Cmd.Op)+"'. Ask for the status, then send it again if it is needed")
-		if j.Cmd.Op == Start {
+		if j.Cmd.Op.starts() {
 			l.follow(j)
 		}
 	}
@@ -303,13 +360,13 @@ func (l *Listener) look() error {
 	return nil
 }
 
-// withdraw takes the starts of the ticket out of the queue, and says whether there were
+// withdraw takes the starts and continues of the ticket out of the queue, and says whether there were
 // any. Only one that the same computer sent after the stop stays. Which of two
 // computers was first nobody can tell, as their clocks differ: then nothing starts.
 func (l *Listener) withdraw(stop job) (had bool) {
 	at := l.job(stop.ID)
 	for i, o := range slices.Clone(l.st.Jobs) {
-		if o.Cmd.Op != Start || o.Cmd.Ticket != stop.Cmd.Ticket || i > at && o.From == stop.From {
+		if !o.Cmd.Op.starts() || o.Cmd.Ticket != stop.Cmd.Ticket || i > at && o.From == stop.From {
 			continue
 		}
 		had = true
@@ -348,6 +405,17 @@ func (l *Listener) stale(j job) string {
 	return ""
 }
 
+// replaced says that a stop is for an earlier worker than the one the ticket has here
+// now, "" for no: a take-over sends its stop by itself, and this computer may have taken
+// the ticket back before it heard of it.
+func (l *Listener) replaced(ctx context.Context, j job) string {
+	claim, since := l.Host.Claimed(ctx, j.Cmd.Ticket)
+	if claim == "" || claim == j.Cmd.Claim || j.Cmd.Claim == "" && !since.After(j.At) {
+		return ""
+	}
+	return "the worker it was for is gone, and a later one works the ticket here. Send it again to stop that one"
+}
+
 // work goes through the queue once, in order. Starts that find no room stay in it.
 func (l *Listener) work(ctx context.Context) error {
 	if err := l.look(); err != nil {
@@ -362,7 +430,7 @@ func (l *Listener) work(ctx context.Context) error {
 		if err := l.look(); err != nil { // the one before may have taken minutes
 			return err
 		}
-		if j.Cmd.Op == Start && slices.ContainsFunc(l.st.Jobs[i:], func(o job) bool {
+		if j.Cmd.Op.starts() && slices.ContainsFunc(l.st.Jobs[i:], func(o job) bool {
 			return o.Cmd.Op == Stop && o.Cmd.Ticket == j.Cmd.Ticket && l.refusal(o) == ""
 		}) {
 			continue // that stop takes it out
@@ -372,7 +440,7 @@ func (l *Listener) work(ctx context.Context) error {
 			l.reply(j, Refused, why)
 			continue
 		}
-		if j.Cmd.Op == Start && slices.ContainsFunc(l.st.Jobs[:i], func(o job) bool { return o.Cmd.Op == Start && o.Cmd.Ticket == j.Cmd.Ticket }) {
+		if j.Cmd.Op.starts() && slices.ContainsFunc(l.st.Jobs[:i], func(o job) bool { return o.Cmd.Op.starts() && o.Cmd.Ticket == j.Cmd.Ticket }) {
 			l.drop(j.ID)
 			l.reply(j, Refused, "a start of this ticket waits for room already")
 			continue
@@ -391,7 +459,7 @@ func (l *Listener) work(ctx context.Context) error {
 		case err != nil && ctx.Err() != nil:
 			// Cut off, not refused: how far it came is not known. The next Open says so.
 			return ctx.Err()
-		case j.Cmd.Op == Start && (away || errors.Is(err, ErrFull)):
+		case j.Cmd.Op.starts() && (away || errors.Is(err, ErrFull)):
 			if !away {
 				full = err.Error()
 			}
@@ -430,21 +498,73 @@ func (l *Listener) wait(i, place int, why string) {
 func (l *Listener) do(ctx context.Context, j job) error {
 	id := j.Cmd.Ticket
 	switch j.Cmd.Op {
-	case Start:
-		blob, tip, err := l.Host.State(ctx, id)
+	case Start, Continue:
+		at, err := l.Host.State(ctx, id)
 		if err != nil {
 			return err
 		}
-		if what := differs(j.Cmd, blob, tip); what != "" {
-			l.reply(j, Changed, what+". Nothing was started. Read the ticket again; if it is still right, start it again")
+		if c := l.st.Claims[id]; j.Cmd.Op == Continue && !j.Claimed && c.Is == at.Stand && c.Was == j.Cmd.Stand {
+			if c.Where != "" {
+				l.reply(j, Continued, c.Where)
+				return nil
+			}
+			if err := l.claimed(j, at); err != nil {
+				return err
+			}
+			j.Cmd.Stand, j.Claimed = at.Stand, true
+		}
+		what := differs(j.Cmd, at)
+		var refused error
+		if what == "" && !j.Claimed && j.Cmd.Op == Continue {
+			// Without room it waits here, and is this computer's meanwhile.
+			if refused = l.Host.MayContinue(ctx, id, at.Tip); errors.Is(refused, ErrFull) {
+				refused = nil
+			}
+			if refused == nil { // the check may have written the ticket, and took its time
+				if at, err = l.Host.State(ctx, id); err != nil {
+					return err
+				}
+				what = differs(j.Cmd, at)
+			}
+		}
+		if what == "" && !j.Claimed && refused == nil {
+			switch at, err = l.Host.Claim(ctx, id, at.Blob); {
+			case errors.Is(err, ErrLost):
+				what = ErrLost.Error()
+			case at.Blob != "":
+				if err := errors.Join(l.claimed(j, at), err); err != nil {
+					return err
+				}
+			case err != nil:
+				return err
+			}
+		}
+		if what != "" {
+			l.reply(j, Changed, what+". Nothing was started. Read the ticket again; if it is still right, send it again")
 			return nil
 		}
-		where, err := l.Host.Start(ctx, id, tip)
+		carry, told := l.Host.Start, Started
+		if j.Cmd.Op == Continue {
+			carry, told = l.Host.Continue, Continued
+		}
+		where, err := "", refused
+		if refused == nil {
+			where, err = carry(ctx, id, at.Tip)
+		}
+		// After a Continue that failed as well there may be a worker here that it could
+		// not reach: how that stands is news too.
+		var notMine NotMine
+		if err == nil || j.Cmd.Op == Continue && ctx.Err() == nil && !errors.As(err, &notMine) && !errors.Is(err, ErrFull) && !errors.Is(err, gitref.ErrOffline) {
+			l.follow(j)
+		}
 		if err != nil {
 			return err
 		}
-		l.follow(j)
-		l.reply(j, Started, where)
+		if c, ok := l.st.Claims[id]; ok && j.Cmd.Op == Continue {
+			c.Where = cmp.Or(where, "its worker")
+			l.st.Claims[id] = c
+		}
+		l.reply(j, told, where)
 	case Stop:
 		waited := l.withdraw(j)
 		if waited {
@@ -454,8 +574,15 @@ func (l *Listener) do(ctx context.Context, j job) error {
 			}
 		}
 		// However late it comes, it keeps the start before it from starting. A worker that
-		// runs may be a later one.
-		if why := l.stale(j); why != "" {
+		// runs may be a later one - unless the ticket went to another computer since.
+		why := l.stale(j)
+		if why != "" && l.Host.Lost(ctx, id) {
+			why = ""
+		}
+		if why == "" {
+			why = l.replaced(ctx, j)
+		}
+		if why != "" {
 			if waited {
 				why = "its start was taken out of the queue; for a worker that runs, " + why
 			}
@@ -492,7 +619,7 @@ func (l *Listener) do(ctx context.Context, j job) error {
 		}
 		var waits []string
 		for _, o := range l.st.Jobs {
-			if o.Cmd.Op == Start && o.Told {
+			if o.Cmd.Op.starts() && o.Told {
 				waits = append(waits, ticket.Handle(o.Cmd.Ticket))
 			}
 		}
@@ -504,13 +631,41 @@ func (l *Listener) do(ctx context.Context, j job) error {
 	return nil
 }
 
-func differs(c Command, blob, tip string) string {
+// claimed keeps what the command is for after this computer wrote its name onto the
+// ticket. The sender of a Continue waits for an answer, and a start takes a while.
+func (l *Listener) claimed(j job, at State) error {
+	i := l.job(j.ID)
+	l.st.Jobs[i].Claimed = true
+	if j.Cmd.Op == Start {
+		l.st.Jobs[i].Cmd.Blob = at.Blob
+		return l.save()
+	}
+	if l.st.Claims == nil {
+		l.st.Claims = map[string]claim{}
+	}
+	l.st.Claims[j.Cmd.Ticket] = claim{Was: j.Cmd.Stand, Is: at.Stand}
+	l.st.Jobs[i].Cmd.Stand = at.Stand
+	l.reply(j, Taken, "")
+	if err := l.save(); err != nil {
+		return err
+	}
+	if err := l.flush(); err != nil {
+		l.log("not told yet: %v", err) // it waits for the next Tick
+	}
+	return nil
+}
+
+func differs(c Command, at State) string {
 	switch {
-	case blob == "":
+	case at.Blob == "":
 		return "the ticket is not on its ref any more"
-	case blob != c.Blob:
+	case c.Op == Continue && at.Stand != c.Stand:
+		return "the ticket was moved, or is worked on another computer, since you sent this"
+	case c.Op == Continue:
+		return ""
+	case at.Blob != c.Blob:
 		return "the ticket was changed after you looked at it"
-	case tip != c.Tip:
+	case at.Tip != c.Tip:
 		return "its branch on origin was changed after you sent this"
 	}
 	return ""
@@ -544,7 +699,7 @@ func (l *Listener) watch(ctx context.Context) {
 			if t.Lane != "" {
 				l.tell(t.To, Event{Kind: Lane, Ticket: id, Lane: k.Lane})
 			}
-			t.Lane = k.Lane
+			t.Lane, t.Idle = k.Lane, time.Time{}
 		}
 		q := ""
 		if k.Question != "" {
@@ -566,12 +721,31 @@ func (l *Listener) watch(ctx context.Context) {
 		}
 		// Still over while it works on after its last move; not once it is given back.
 		t.Over = over || t.Over && k.Over
+		l.still(id, t, k, q != "")
 		if k.Gone && q == "" {
 			if !over {
 				l.tell(t.To, Event{Kind: Crashed, Ticket: id, Lane: k.Lane, Text: "it was in " + k.Lane})
 			}
 			delete(l.st.Tracks, id)
 		}
+	}
+}
+
+// still tells once when a worker stands still: its turn is over, the ticket is in an
+// agent's lane, and it asks nothing.
+func (l *Listener) still(id string, t *track, k Look, asks bool) {
+	after := StillAfter
+	if k.Waits {
+		after = WaitsAfter
+	}
+	switch {
+	case !k.Agentic || k.Over || k.Gone || k.Dialog || k.Working || asks:
+		t.Idle, t.Still = time.Time{}, false
+	case t.Idle.IsZero():
+		t.Idle, t.Still = l.now(), false
+	case !t.Still && l.now().Sub(t.Idle) >= after:
+		t.Still = true
+		l.tell(t.To, Event{Kind: Still, Ticket: id, Lane: k.Lane, Text: fmt.Sprintf("for %d minutes", int(l.now().Sub(t.Idle).Minutes()))})
 	}
 }
 

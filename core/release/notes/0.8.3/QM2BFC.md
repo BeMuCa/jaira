@@ -1,0 +1,1 @@
+- In Herdr App, read the reason off stderr when `herdr-hc.sh tab list` fails because `hc ls` hangs: it now always says `hc ls gave no answer`, where a busy machine sometimes left only exit code 137. Run `jaira update --roles` to get the new script.

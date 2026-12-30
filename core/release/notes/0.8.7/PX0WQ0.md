@@ -1,0 +1,1 @@
+- Start a bug hunter with the ticket's id and nothing else: it begins with `jaira hunt <id>`, which names the files, the commits and the blocker rule and leaves out title, goal, context and notes, so it reads the code with fresh eyes.

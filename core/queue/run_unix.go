@@ -47,11 +47,14 @@ const markEnv = "JAIRA_QUEUE_RUN"
 // SIGKILL, n is still the signal of the stop. The turn lasts until the command
 // is gone.
 //
+// On Linux it is the first to go when the machine runs out of memory, and it
+// has a limit of its own where systemd can set one; slot.OOM says afterwards
+// whether memory ended it.
+//
 // The command gets a process group of its own, and stopping this process stops
 // everything the command started: a test run is a tree, and ending only its
 // root left the tests running beside whoever came next. That holds for kill -9
-// too: guard is the command line of a process that calls Guard, to which the
-// command's process id is added. It holds slot's entry, and so its turn, along
+// too: self is the command line of 'jaira queue', whose guard calls Guard. It holds slot's entry, and so its turn, along
 // with this process, so the next one waits, and sees for whom, until the tree
 // is gone.
 // slot is nil inside another run. At a terminal the command stays in the group
@@ -59,7 +62,7 @@ const markEnv = "JAIRA_QUEUE_RUN"
 // terminal sends ends the command at the same moment as it gets here, too late
 // to read the tree, so there the tree is read every second and remembered, for
 // what marked cannot see.
-func Run(cmd *exec.Cmd, guard []string, slot *Slot) (int, error) {
+func Run(cmd *exec.Cmd, self []string, slot *Slot) (int, error) {
 	sigs := make(chan os.Signal, 4)
 	defer signal.Stop(sigs)
 	for _, sig := range []os.Signal{syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP, syscall.SIGQUIT} {
@@ -92,11 +95,22 @@ func Run(cmd *exec.Cmd, guard []string, slot *Slot) (int, error) {
 	if err != nil || now < nice { // root could raise it, too
 		_ = syscall.Setpriority(syscall.PRIO_PROCESS, 0, nice)
 	}
-	if err := cmd.Start(); err != nil {
+	var within *scope
+	if slot != nil {
+		mb := slot.limitMB()
+		if within = limit(cmd, self, mb); within == nil {
+			mb = 0
+		}
+		slot.limited(mb)
+	}
+	back := firstToDie()
+	err = cmd.Start()
+	back()
+	if err != nil {
 		return 0, err
 	}
 	pid := cmd.Process.Pid
-	tell, end := startGuard(guard, pid, mark, slot)
+	tell, end := startGuard(self, pid, mark, slot)
 	defer end()
 	found := map[int]bool{pid: true}
 	// Only at a terminal does a stop reach what the ticks have found.
@@ -111,7 +125,11 @@ func Run(cmd *exec.Cmd, guard []string, slot *Slot) (int, error) {
 	if slot != nil {
 		defer func() {
 			took, clean := use.whole(cmd.ProcessState)
-			slot.learn(took, clean && by == 0) // a stopped command may still exit 0
+			if slot.OOM = within.ended(); slot.OOM == OverLimit {
+				took.MemMB = slot.stoppedAt()
+			}
+			slot.Stopped = by != 0
+			slot.learn(took, clean && !slot.Stopped) // a stopped command may still exit 0
 		}()
 	}
 
@@ -135,7 +153,7 @@ func Run(cmd *exec.Cmd, guard []string, slot *Slot) (int, error) {
 			if atTerminal {
 				tell(found)
 			}
-			if slot != nil && use.add(use.exact(alive)) {
+			if slot != nil && use.add(use.exact(alive), within.spent(pid)) {
 				slot.report(use.now)
 			}
 		case sig := <-sigs:
@@ -147,9 +165,9 @@ func Run(cmd *exec.Cmd, guard []string, slot *Slot) (int, error) {
 		case err := <-done:
 			if stopped != nil {
 				<-stopped
-			} else if atTerminal {
+			} else {
 				// The command may be gone before the signal that ended
-				// it arrives here.
+				// it arrives here, or both came at once.
 				select {
 				case sig := <-sigs:
 					by = sig.(syscall.Signal)
@@ -176,12 +194,12 @@ func Run(cmd *exec.Cmd, guard []string, slot *Slot) (int, error) {
 // notices by its input, which the kernel closes with this process; tell writes
 // the tree known so far there. When it cannot be started the command runs all
 // the same.
-func startGuard(line []string, command int, mark string, slot *Slot) (tell func(found map[int]bool), end func()) {
+func startGuard(self []string, command int, mark string, slot *Slot) (tell func(found map[int]bool), end func()) {
 	tell, end = func(map[int]bool) {}, func() {}
-	if len(line) == 0 {
+	if len(self) == 0 {
 		return tell, end
 	}
-	g := exec.Command(line[0], append(line[1:len(line):len(line)], strconv.Itoa(command))...)
+	g := exec.Command(self[0], append(slices.Clone(self[1:]), "guard", strconv.Itoa(command))...)
 	g.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	if slot != nil {
 		// A lock belongs to the open file, whoever has it open.
@@ -405,6 +423,7 @@ type usage struct {
 	began, last time.Time
 	tree        map[int]process // at the last look
 	spent       float64         // seconds of all of them, those gone included
+	total       float64         // the same, with what only the control group saw
 	peakMB      int
 	now         Load
 }
@@ -438,8 +457,11 @@ func (u *usage) exact(alive []process) (look []process) {
 	return look
 }
 
-// add takes in one look; false when ps told nothing.
-func (u *usage) add(alive []process) bool {
+// add takes in one look; false when ps told nothing. group is the time the
+// control group of the run has counted so far, 0 without one: the tree misses
+// what came and went between two looks and was waited for by nobody in it. The
+// group misses a run inside this one, which has its own.
+func (u *usage) add(alive []process, group float64) bool {
 	if len(alive) == 0 {
 		return false
 	}
@@ -473,8 +495,10 @@ func (u *usage) add(alive []process) bool {
 	if since.IsZero() {
 		since = u.began
 	}
-	cores := spent / max(0.1, at.Sub(since).Seconds())
 	u.last, u.tree, u.spent = at, tree, u.spent+spent
+	total := max(u.total, u.spent, group)
+	cores := (total - u.total) / max(0.1, at.Sub(since).Seconds())
+	u.total = total
 	u.peakMB = max(u.peakMB, kb/1024)
 	u.now = Load{Cores: cores, MemMB: kb / 1024, Seconds: max(1, int(at.Sub(u.began).Seconds()))}
 	return true
@@ -484,7 +508,7 @@ func (u *usage) add(alive []process) bool {
 // well. The kernel's own count has the processes too short-lived for ps.
 func (u *usage) whole(end *os.ProcessState) (Load, bool) {
 	took := time.Since(u.began).Seconds()
-	spent, peak, clean := u.spent, u.peakMB, false
+	spent, peak, clean := u.total, u.peakMB, false
 	if end != nil {
 		clean = end.Success()
 		spent = max(spent, (end.UserTime() + end.SystemTime()).Seconds())

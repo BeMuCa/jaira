@@ -1,0 +1,1 @@
+- In Herdr App, expect every `herdr-hc.sh` call to fail with a message within `JAIRA_HC_TIMEOUT` (5 s) when a terminal does not answer, instead of hanging `reap.sh` and `close-tab.sh`; when it says `may have worked all the same`, look at the tab before you repeat the call. Run `jaira update --roles` to get the new script.

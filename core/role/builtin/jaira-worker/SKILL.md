@@ -64,7 +64,8 @@ ticket. Without a parent, a background subagent sends it to `main` with
 
 Never send a `waiting:` line to the parent or to `main`: it wakes a session
 for a whole turn to tell it that nothing is wanted. The cockpit watches your tab and the ticket,
-and wakes the teamlead itself when both stand still for 20 minutes.
+and wakes the teamlead itself when both stand still: after 5 minutes, or after
+20 when your newest note starts with `waiting:`. So write that note first.
 
 What comes back is the hand-back, whatever shape it arrives in: a
 task-notification, an agent's message, or a text that starts with
@@ -135,7 +136,7 @@ never out of the line that started you.
   beside the `--proof` you just recorded, and wait for the person before
   building on it.
 - **You still commit yourself**, as on any other ticket: at the end of the
-  lane, ticket handle in the subject, ticket file in the same commit. The
+  lane, ticket handle in the subject. The
   pause is for reading, not for handing the commit over: a commit line handed
   back instead left the ticket's commit list empty until the person pasted it,
   and the acceptance refused the move with "requires the commits ... git has
@@ -204,6 +205,21 @@ Then, until you stop:
 A review loop — critique, optimize, a failing test lane — sends work back to
 in-progress and repeats until it has nothing left to say. Run it to silence.
 
+### A ticket on the short path
+
+`short_path: bugfix` in `jaira show <id> --json`: `next_lane` already goes past
+what the board leaves out, and `not_checked` names it. Follow `next_lane` as
+always, and:
+
+- `red-test` is owed before the fresh lane; the in-progress prompt says how.
+- "bug hunt" in `not_checked` means no hunt, by the testing lane or by you.
+- After every `jaira move`, read the lane the ticket is in now. A change that
+  grew too big, or a review that found a blocker, puts it back on the full
+  path: `left_short_path` in the move's `--json` says why, and the ticket may
+  be in another lane than the one you named. Carry on from there, bug hunt
+  included. Never set the short path again.
+- Its fresh review reads the change whole, so do not set `stop-after-fix`.
+
 ### Judging your own work
 
 In critique, optimize and testing you are reading code you wrote, and that is
@@ -224,9 +240,9 @@ the one thing a per-lane run never did. So:
 ### Commits
 
 The rules in the project's agent block hold unchanged: every commit names the
-ticket id (`fix(A3K9QP): …`); a lane that changed code commits the code and the
-ticket file together, by path, never `-A`; a lane that changed no code commits
-nothing and leaves the ticket file for the next commit that carries code.
+ticket id (`fix(A3K9QP): …`); a lane that changed code commits the code by path,
+never `-A`, and jaira's git hook puts the ticket file into that commit; a lane
+that changed no code commits nothing.
 
 The version and the changelog belong to whoever the board says:
 `jaira roles list --json | jaira json get release`. `teamlead` — the board's
@@ -280,10 +296,13 @@ space left on device".
 `reap.sh` removes the session's scratch folder after the merge; that can be days
 away, and it never looks into `~/.cache/jaira-probes`.
 
-### Heavy runs go through the queue
+### Tests, builds and npm runs go through the queue
 
-A heavy run goes through `jaira queue run --as <kind> <command>`, in testing
-and before a push. Name the kind by what it is, the same word every time:
+Every test, every build and every npm run goes through `jaira queue run`, in
+every lane and without exception; tell it to every agent you start. A run beside
+the queue is one nobody counts, and memory that is full ends sessions, yours
+among them. A heavy one names its kind with `--as <kind>`, the same word every
+time:
 
 - `suite` — a whole test suite, a race run
 - `build` — a full build
@@ -292,15 +311,27 @@ and before a push. Name the kind by what it is, the same word every time:
 
 jaira measures every run and starts the next of its kind once that fits into
 the free cores and memory, over all repositories; output and exit code stay the
-command's. The tests of one package or file are small: `jaira queue run
-<command>` without `--as` starts them at once, unless the machine is full.
-`jaira queue` shows what each kind took here, who runs, and why somebody waits.
+command's. The tests of one package or file, and a single quick test, are small:
+`jaira queue run <command>` without `--as` starts them at once, unless the
+machine is full. `jaira queue` shows what each kind took here, who runs, why
+somebody waits, and warns when memory gets short.
+
+Only a formatter or a linter of one file is run directly. When `jaira queue run`
+says that a command has waited for much longer than its kind takes, check that:
+one of these you stop and run directly, a quick test you start again without
+`--as`, a heavy one stays. A run that ends with 137 and "went over its limit"
+took too much memory: run less at once; `--memory <MB>` only when it needs it.
+
+A container runs outside the queue, whatever started it, so it needs a limit of
+its own: `docker run --memory 2g --oom-score-adj 900 ...`, or `mem_limit` and
+`oom_score_adj` in a compose file. Without them Linux ended the sessions on
+2026-12-28 and left the containers that had filled the memory.
 
 Start a heavy run in the background: it says at which place it waits and about
 how long. While it waits, leave it in the queue and go on with work that does
 not depend on it and does not change what it tests. Move the ticket on only
-with its result. Never leave tests out, and never go around the queue, because
-it is slow.
+with its result. Never leave tests out, and never take a heavy run around the
+queue because it is slow.
 
 ### Which tests you run
 
@@ -309,6 +340,13 @@ it is slow.
 in testing and not before a push. An item that asks for it stays open; your
 report says `whole suite: not run yet` in its "what is open" part, and you call
 nothing finished.
+
+Under `tests: ci` you never start it either, and never wait for it: it runs in
+the CI of the pull request, and the merge waits for that. A package that alone
+takes longer than the limit in `tests_rule` is the CI's too: stop it there and
+name it. An item that asks for the whole suite is ticked with the proof
+`whole suite: runs in CI`, and your report says the same words. This holds for
+the gates of "Before you push" as well.
 
 ### Before you push
 
@@ -341,16 +379,24 @@ all, as on a board fresh from `jaira init`, or an older one not yet updated —
 still gets its hunt, from you. Read it off the ticket's own board:
 `jaira show <id> --for-lane testing --json` lists the lane's outputs under
 `produces`; no `hunt-verdict` there, or exit 2 with `no_such_lane`, means the
-hunt is yours. Then, when the ticket changed
+hunt is yours. Then, when `not_checked` does
+not name the bug hunt, the ticket changed
 code (anything outside `.jaira/`) and `next_lane` is the fresh lane, or a lane
 a person owns, start one before you move it there, with the id and nothing
 else:
 
-    Agent(subagent_type: "claude", prompt: "Read the jaira-role-bughunt skill and hunt ticket <id>.")
+    Agent(subagent_type: "claude", prompt: "jaira-role-bughunt for <id>. Read that skill first and nothing before it: it says what to read.")
+
+Which reading is due says `jaira hunt <id>`, not you: the whole change once, then
+only each correction, and one closing hunt over everything if any hunt found a
+blocker. Start one while it says `first`, `fix` or `closing`; at `limit` ask the
+teamlead, without one the person. The closing hunt of a change that touches
+permissions, secrets, or what leaves the repository or the machine has a second
+hunter, started before it and alone: the same line with `<id>, secrets only`.
 
 It runs in your directory; while it runs you write nothing. A `change` finding
-sends the ticket back to `in-progress`, and the loop runs to silence with a
-new hunt before it leaves again; a `pre-existing` one you sort the way the
+that is a blocker sends the ticket back to `in-progress`, and its correction is
+read before the ticket leaves again; a `pre-existing` one you sort the way the
 testing lane does — same subject as the goal, a note for the person; another
 subject, `jaira create ... --follows <id>`. Where `jaira boards` lists more than
 one board, pass `--board <name>` too: the board its subject belongs to, not the
@@ -528,6 +574,9 @@ send no message to any session you happen to see here — it is not your teamlea
   — check that, then go on. The teamlead clears the question. Sent from another
   computer with `jaira worker answer`, the line only says that it is on the
   ticket: read the newest `answer:` note, the question is cleared already.
+- **`continue <ID>: ...`** is typed when the ticket was given back, by `jaira worker
+  continue`. The line says nothing else: run `jaira pull <ID>`, read the newest
+  notes, they say why, and go on in the lane the ticket is in.
 - **What the person decided in the cockpit** — a give-back, an acceptance, an
   answer — is typed here as well and starts with `[jaira-cockpit]` or
   `jaira-cockpit:`. It holds when the ticket says the same in a note: run
@@ -604,8 +653,8 @@ with the standard answer:
    jaira set <id> back-count=0
    ```
 
-3. Make that one correction and run the lanes on as usual; testing hunts only
-   what changed since the last hunt. What is found after it and is no blocker
+3. Make that one correction and run the lanes on as usual; the hunt reads only
+   the correction, as `jaira hunt <id>` says. What is found after it and is no blocker
    stays a note.
 
 **Ask instead** when any of these holds:
@@ -657,6 +706,10 @@ try something in the app, hand it on before you stop:
 `/jaira-role-acceptance <id> [<id>...]`, with every ticket of the same change
 already waiting in a human lane, and the language the person was spoken to in.
 Its link goes into your `needs you:` line.
+
+No page while the person is away and lets the teamlead accept: `jaira mandate
+--json` says `"acts": true`. Then nobody opens it; make one only when the person
+asked for it.
 
 ## Report
 

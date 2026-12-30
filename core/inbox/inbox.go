@@ -17,6 +17,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/BeMuCa/jaira/core/question"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -46,6 +47,9 @@ const (
 	NewKey   Kind = "new_key"
 	// FirstKey is about a key that counts unasked: this clone knew none of theirs.
 	FirstKey Kind = "first_key"
+	// OwnLine is about the user's line on the people list under a name this computer
+	// does not hold.
+	OwnLine Kind = "own_line"
 
 	// Recorded about another computer of this user (core/remote): what a worker there
 	// did, and a command for this one that was not carried out.
@@ -58,10 +62,18 @@ const (
 	Acceptance    Kind = "acceptance"
 	PRReady       Kind = "pr_ready"
 	MilestoneDone Kind = "milestone_done"
+	AfterDone     Kind = "after_done"
+
+	// ChatQuestion is a question a chat with an agent put to the person, from the
+	// cockpit's records on this computer (see WithChat). Looking at it does not
+	// make it read: it counts until it is answered or done.
+	ChatQuestion Kind = "chat_question"
 
 	// Recorded from someone else's change.
-	GaveBack     Kind = "gave_back"
-	Rejected     Kind = "rejected"
+	GaveBack Kind = "gave_back"
+	Rejected Kind = "rejected"
+	// Mentioned is a note on a ticket that names the reader with @.
+	Mentioned    Kind = "mentioned"
 	NewMilestone Kind = "new_milestone"
 	NewEpic      Kind = "new_epic"
 	Roadmap      Kind = "roadmap"
@@ -92,6 +104,8 @@ func Label(k Kind) string {
 		return "new key, not confirmed"
 	case FirstKey:
 		return "first key of a person"
+	case OwnLine:
+		return "your name on the people list"
 	case WorkerNews:
 		return "worker on another computer"
 	case RefusedCommand:
@@ -106,10 +120,16 @@ func Label(k Kind) string {
 		return "pull request ready"
 	case MilestoneDone:
 		return "milestone done"
+	case AfterDone:
+		return "still owed after done"
+	case ChatQuestion:
+		return "question from a chat"
 	case GaveBack:
 		return "given back to you"
 	case Rejected:
 		return "rejected"
+	case Mentioned:
+		return "you are mentioned"
 	case NewMilestone:
 		return "new milestone"
 	case NewEpic:
@@ -131,31 +151,35 @@ func Label(k Kind) string {
 }
 
 // YourMove reports whether a kind asks something of the reader: a question, an
-// acceptance, a ticket handed to them or back to them, a rejection, a message,
-// or a pull request that waits on them. The rest is for their information.
+// acceptance, a step owed after it, a ticket handed to them or back to them, a
+// rejection, a mention, a message, or a pull request that waits on them. The rest is for their information.
 func YourMove(k Kind) bool {
 	switch k {
-	case Question, RejectRequest, Acceptance, Assigned, GaveBack, Rejected, Message, Forged, Plain, NewKey, FirstKey, WorkerNews, RefusedCommand,
-		PRReady, PRComment, PRAssigned, PRReview:
+	case Question, RejectRequest, Acceptance, Assigned, GaveBack, Rejected, Mentioned, Message, Forged, Plain, NewKey, FirstKey, OwnLine, WorkerNews, RefusedCommand,
+		PRReady, PRComment, PRAssigned, PRReview, ChatQuestion, AfterDone:
 		return true
 	}
 	return false
 }
 
 // sections are the headings a list groups its entries under, in the order that
-// counts between two whose newest entries are equally old. A message is under
-// none: it is in the chat with its sender.
+// counts between two whose newest entries are equally old. The Notification tab of
+// the board leaves the messages out: they are in the chat with their sender.
 var sections = []struct {
 	title string
 	kinds []Kind
 }{
+	{"QUESTIONS FROM CHATS", []Kind{ChatQuestion}},
 	{"QUESTIONS", []Kind{Question, RejectRequest}},
 	{"ACCEPTANCE", []Kind{Acceptance}},
+	{"OWED AFTER DONE", []Kind{AfterDone}},
 	{"HANDED TO YOU", []Kind{Assigned, GaveBack}},
+	{"MENTIONS", []Kind{Mentioned}},
 	{"PR", []Kind{PRReady, PRComment, PRAssigned, PRReview}},
 	{"PR CLOSED", []Kind{PRMerged, PRClosed}},
 	{"WORKERS ON OTHER COMPUTERS", []Kind{WorkerNews, RefusedCommand}},
-	{"KEYS AND UNPROVEN MESSAGES", []Kind{Forged, Plain, NewKey, FirstKey}},
+	{"CHAT MESSAGES", []Kind{Message}},
+	{"KEYS AND UNPROVEN MESSAGES", []Kind{Forged, Plain, NewKey, FirstKey, OwnLine}},
 	{"MESSAGES NOT OPENED", []Kind{Unopened}},
 	{"TAKEN OVER", []Kind{Taken}},
 	{"REJECTED", []Kind{Rejected}},
@@ -177,19 +201,21 @@ func Section(k Kind) (order int, title string) {
 // unknown kind has a blank.
 func Marker(k Kind) string {
 	switch k {
-	case Question, RejectRequest:
+	case Question, RejectRequest, ChatQuestion:
 		return "?"
+	case AfterDone:
+		return "-"
 	case Acceptance:
 		return "*"
 	case GaveBack:
 		return "<"
 	case Assigned:
 		return ">"
-	case Rejected, Forged, Plain, NewKey, FirstKey, RefusedCommand:
+	case Rejected, Forged, Plain, NewKey, FirstKey, OwnLine, RefusedCommand:
 		return "!"
 	case Taken:
 		return "~"
-	case Message, Unopened, WorkerNews:
+	case Message, Unopened, WorkerNews, Mentioned:
 		return "@"
 	case PRReady, PRComment, PRMerged, PRClosed, PRAssigned, PRReview:
 		return "#"
@@ -219,6 +245,10 @@ type Entry struct {
 	Ask   Ask    `json:"message_kind,omitempty"`
 	About string `json:"about,omitempty"`
 	Lang  string `json:"lang,omitempty"`
+
+	// Chat is the question of a ChatQuestion. It never leaves this computer:
+	// derived entries are written into no file.
+	Chat *question.Question `json:"-"`
 }
 
 // State is the whole inbox file: what waits, the keys already acked, the keys
@@ -435,7 +465,7 @@ func pruneRead(st *State) {
 // read keys and writes the file back atomically.
 func update(dir string, fn func(st *State, now time.Time)) error {
 	// The entries carry the text of messages.
-	if err := keepOutOfGit(dir, 0o755); err != nil {
+	if err := ticket.KeepOutOfGit(dir, 0o755); err != nil {
 		return err
 	}
 	unlock, err := ticket.LockFile(filepath.Join(dir, "inbox.lock"))
@@ -453,7 +483,8 @@ func update(dir string, fn func(st *State, now time.Time)) error {
 	now := time.Now()
 	fn(st, now)
 	for k, t := range st.Acked {
-		if now.Sub(t) > pruneAfter && !isDerivedKey(k) {
+		// A ticket that comes back brings its old notes with it.
+		if now.Sub(t) > pruneAfter && !isDerivedKey(k) && !strings.HasPrefix(k, mentionPrefix) {
 			delete(st.Acked, k)
 		}
 	}

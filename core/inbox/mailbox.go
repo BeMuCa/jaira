@@ -235,7 +235,7 @@ func (b *Box) publishKey(l *people.List, how opening) (bool, error) {
 		return wrote, err
 	}
 	return wrote, b.withKnown(func(k *known) error {
-		if p := l.Find(me); p != nil && slices.Contains(p.Keys, word) {
+		if p := l.Find(me); p != nil && slices.Contains(p.Keys, word) && b.owned(l, k, p) {
 			k.accept(standing(l, p), m.key())
 		}
 		return nil

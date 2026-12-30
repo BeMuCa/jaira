@@ -2,13 +2,13 @@
 
 The page `/waiting` of `jaira web` shows what waits for you, one project at a
 time; the switcher at the top names every project jaira knows and how much waits
-in each, and the bar at the bottom leads to Waiting, Overview and Board (on a
+in each, and the bar at the bottom leads to Waiting, Messages, Overview and Board (on a
 computer both stand in one bar on the left). A registered device, a phone or a
 computer, can also press Execute there: ok, fix or ticket on each review note, a
 text, and the cockpit on your computer carries it out as if you had pressed it
 there. It can also translate a ticket, explain a note, answer the open questions
 of your chats, start Explain or Discuss on a ticket, show the cockpit's
-Overview, and write a new ticket.
+Overview, write a new ticket, and read and write messages.
 
 ## Set it up
 
@@ -109,6 +109,15 @@ Two boards in one git repository show the same tickets, epics and counts, as
   have looked**. What you typed outlives a Lock.
   If the question goes away or is asked in other words, your answer stays on the
   page, to copy, until you press **Discard it**.
+- **Close without an answer** under a question settles it: it leaves this page,
+  Messages, `jaira board`, `jaira inbox` and the cockpit, and no session gets an
+  answer. **Close several questions…** lists every open one, also those no cockpit
+  shows any more; those older than a day are ticked, and nothing is closed before you
+  confirm. It works without an open cockpit.
+- A question says when the session that asked has ended: nobody waits for that
+  answer any more. For a question an older cockpit filed this is not known, and the
+  page says that. A question about a ticket goes by itself once the ticket has left
+  the lane it waited in; without a remote only an open cockpit sees that.
 - **Explain all** on a ticket, and **Discuss** on one with an open question, start
   the chat the same button starts at the computer. The chat itself runs there,
   not on the device.
@@ -136,12 +145,38 @@ page over Tailscale and was registered.
 - Open a ticket on the board to change its **Assignee**. If somebody else changed
   it since you opened it, nothing is written, and the page says so.
 
+## Messages
+
+**Messages** in the bar at the bottom carries the number of what you have not read,
+on a locked page too. Once unlocked it has two tabs. No cockpit has to be open.
+
+- **Notifications**: the same entries in the same order as `i` in `jaira board`,
+  the open questions of your chats first. Tap one to open its ticket or its
+  conversation, or to unfold it. The check mark takes it off the list here and in
+  `jaira board`. A question of a chat has **Close without an answer** instead, as
+  under **Waiting**; answer it there, or in `jaira board`.
+- **Chat**: the people of the project with their unread messages. Tap one to read
+  and write; the messages are then read, in `jaira board` too. **Send** goes the way of
+  `jaira msg`: encrypted, from the person `jaira web` runs as.
+- When somebody has no message key yet, or a new one you have not confirmed, the page
+  says who has to do what, and sends nothing.
+- What you type stays in this browser with the person it is for, through an error, a
+  Lock and a reload, until it is sent. If the answer got lost on the way, press again:
+  the same text is not sent twice.
+- `@` and a ticket or a milestone in a message opens it.
+
 ## The Overview
 
 **Overview** in the bar at the bottom shows, once the page is unlocked, first a
 Summary and then what the cockpit's Overview window shows. It only reads: nothing
-on the board and no worker changes.
+on the board and no worker changes. The one thing you switch there stands above it:
 
+- **Where you are** says for every project of the computer whether you are at the
+  computer, on the phone or away, with a switch for each and for all, as `jaira
+  away` does. It needs no Claude Code session, only `jaira web`. **Teamlead accepts
+  for me** beside each project is `jaira mandate`: an unlocked device turns it on,
+  on the computer itself too, and only an "away" from an unlocked device makes it
+  count.
 - **Summary** says where the project stands when you come back after hours, in four
   parts. It needs no Claude Code session on the computer, only `jaira web`.
   - *Now*: the sentence a teamlead session wrote last and how old it is, then the
@@ -194,7 +229,10 @@ on the board and no worker changes.
 - A new ticket and an assignee are signed with their whole content, for one project,
   and count once. Unsigned, changed on the way, sent a second time or more than two
   minutes after it was signed, nothing is written.
-- An answer is signed together with the question as you saw it, and counts once.
+- Messages are read only by an unlocked device: each reading is signed. A message, a
+  read mark and a done mark are signed with their whole content and count once.
+- An answer is signed together with the question as you saw it, and counts once. So
+  is closing questions: one that reads differently by now stays open.
 
 ## What does not
 

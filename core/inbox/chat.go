@@ -33,7 +33,7 @@ func (b *Box) Chats(l *people.List) (map[string][]ChatLine, error) {
 		if s.Out {
 			me, other = s.From, s.To
 		}
-		if !b.isMine(l, me) {
+		if !b.isMe(l, me) {
 			continue // somebody else's, who uses this computer too
 		}
 		slug := Slug(l.Canonical(other))

@@ -118,8 +118,8 @@ func (e lostError) Unwrap() error { return gitref.ErrRaceLost }
 // and only then given up. When filing fails the entry stays queued and is
 // judged again. ours is the commit the write stands on here, or was leased on.
 func (s sender) lost(id string, op outbox.Op, content []byte, ours string) error {
-	e, ok := s.y.Box.Pending(id)
-	if !ok || e.Op != op || e.Content != string(content) {
+	e, ok := s.waiting(id, op, content)
+	if !ok {
 		return s.elsewhere(id, op, content)
 	}
 	r := Report{Result: outbox.Result{ID: id, Kind: outbox.KindTicket, Op: op}}

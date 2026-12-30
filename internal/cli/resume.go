@@ -11,11 +11,6 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// noteHeading is where progress notes are written. The rule for putting one
-// there lives in core/ticket.AppendNote, which this command and a ticket
-// take-over both use; this alias is kept for the readers in this package.
-const noteHeading = ticket.NoteHeading
-
 func newNoteCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "note <id> <text>",
@@ -250,15 +245,13 @@ can carry on rather than starting by working out where things were left.`,
 
 // progressNotes reads the entries under the Progress heading.
 func progressNotes(body string) []string {
+	start, end, ok := ticket.NoteSpan(body)
+	if !ok {
+		return nil
+	}
 	var out []string
-	in := false
-	for _, line := range strings.Split(body, "\n") {
-		trimmed := strings.TrimSpace(line)
-		if strings.HasPrefix(trimmed, "#") {
-			in = strings.EqualFold(trimmed, noteHeading)
-			continue
-		}
-		if in && strings.HasPrefix(trimmed, "- ") {
+	for _, line := range strings.Split(body[start:end], "\n") {
+		if trimmed := strings.TrimSpace(line); strings.HasPrefix(trimmed, "- ") {
 			out = append(out, strings.TrimPrefix(trimmed, "- "))
 		}
 	}

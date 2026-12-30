@@ -15,6 +15,7 @@ import (
 
 	"github.com/BeMuCa/jaira/core/gate"
 	"github.com/BeMuCa/jaira/core/gitrepo"
+	coreidentity "github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/move"
 	"github.com/BeMuCa/jaira/core/role"
@@ -32,6 +33,7 @@ func newMoveCmd() *cobra.Command {
 		commitsFrom              string
 		force                    bool
 		dryRun                   bool
+		noContinue               bool
 		fromLane                 string
 	)
 	cmd := &cobra.Command{
@@ -47,6 +49,11 @@ to exactly the same rules.
 
 Moving to a lane the ticket is already in succeeds and changes nothing, so this
 command is safe to retry.
+
+Moved back out of a lane a person owns into one an agent works, the ticket's
+worker goes on, on whichever computer it runs, as with 'jaira worker continue'.
+Only where jaira started one for it; --no-continue leaves it alone. When that
+computer does not answer within two minutes, stderr says how to go on here.
 
 --dry-run answers "would this be refused, and why" without writing anything: the
 same fields are staged in memory, the same gates run, and the exit code is the
@@ -99,7 +106,7 @@ one the real move would have returned.`,
 				if !ok {
 					return fail(ExitUsage, "no_such_lane", "no lane %q is installed", fromLane)
 				}
-				out, missing, err := readLaneOutput(cmd.InOrStdin(), l.OutputProduces)
+				out, missing, err := readLaneOutput(cmd.InOrStdin(), l.Owes(t))
 				if err != nil {
 					return fail(ExitValidation, "bad_lane_output", "%v", err)
 				}
@@ -155,6 +162,7 @@ one the real move would have returned.`,
 			// Apply the outcome and question fields first: a gate may require
 			// them, and requiring two commands to satisfy one move would be a
 			// poor contract for an agent.
+			byMandate := func() bool { return !force && actsForPerson(s) }
 			staged := func(t *ticket.Ticket) error {
 				set := func(field, val string) error {
 					if val == "" {
@@ -184,7 +192,10 @@ one the real move would have returned.`,
 				// assignee empty, and pulling the ticket into work is the act
 				// that makes it yours. Staged before the gate so the promotion
 				// gate's assignee requirement is satisfied by the pull itself.
-				if strings.TrimSpace(t.Assignee) == "" {
+				// No move of an agent claims one that waits for acceptance, whatever
+				// lane it names and even when it is refused: the mandate covers the
+				// person's own tickets, and only they can say that it is theirs.
+				if strings.TrimSpace(t.Assignee) == "" && (byPerson() || !gate.AwaitsAcceptance(env.Lanes, t.Status)) {
 					if err := t.Doc().SetScalar(ticket.FieldAssignee, identity()); err != nil {
 						return err
 					}
@@ -216,10 +227,22 @@ one the real move would have returned.`,
 				if t, err = ticket.Decode(t.Doc(), t.Path); err != nil {
 					return err
 				}
+				landed := false
+				left, landing, err := move.LeavesShortPath(env, t, move.Request{To: to, Force: force})
+				if err != nil {
+					return err
+				}
+				if left != "" {
+					fmt.Fprintf(cmd.ErrOrStderr(), "%s would leave the short path: %s; it would go to %s\n", ticket.Handle(t.ID), left, landing)
+					t.ShortPath, t.ShortPathWhy = "", ""
+					landed, to = landing != to, landing
+				}
 				req := gate.Request{
-					To: to, Question: question, Reason: reason,
+					Landed: landed,
+					To:     to, Question: question, Reason: reason,
 					Actor: identity(), ActorAliases: identityAliases(),
-					ByPerson: atATerminal(),
+					ByPerson:  atATerminal(),
+					ByMandate: byMandate(), OwnNames: coreidentity.Own(g.dir),
 				}
 				return reportDryRun(cmd, env, t, to, gate.CheckAdvance(env, t, req), force)
 			}
@@ -243,11 +266,17 @@ one the real move would have returned.`,
 				Reload: func() (gate.Env, error) {
 					return envFor(s, t)
 				},
-				ByPerson:    atATerminal(),
+				ByPerson:  atATerminal(),
+				ByMandate: byMandate, OwnNames: coreidentity.Own(g.dir),
+				ForPerson: func(t *ticket.Ticket) {
+					if err := journalAccepted(s, t); err != nil {
+						fmt.Fprintf(cmd.ErrOrStderr(), "warning: the summary for the person will miss %s, for the journal could not be written: %v\n", ticket.Handle(t.ID), err)
+					}
+				},
 				ClaimOnPull: false,
 				Folder:      logbookFolder(),
 				Prepare: func(tk *ticket.Ticket) error {
-					_, err := s.StampCommits(tk, env.DeriveCommits)
+					_, err := s.StampCommits(tk, env.DeriveCommits, ticket.StillIn(tk.Status))
 					return err
 				},
 			})
@@ -267,6 +296,15 @@ one the real move would have returned.`,
 			// called with it.
 			fireHook("move", s, res.Ticket)
 			t = res.Ticket
+			if res.LeftShortPath != "" {
+				asked := to
+				to = t.Status
+				fmt.Fprintf(cmd.ErrOrStderr(), "%s left the short path: %s. It is in %s", ticket.Handle(t.ID), res.LeftShortPath, to)
+				if to != asked {
+					fmt.Fprintf(cmd.ErrOrStderr(), ", not in %s", asked)
+				}
+				fmt.Fprintln(cmd.ErrOrStderr(), ", and every lane counts again.")
+			}
 			// On stderr in both modes: --json keeps stdout to the data, and the
 			// warning is for whoever drives the move, not for a parser.
 			if res.DoDUnticked > 0 {
@@ -276,11 +314,23 @@ one the real move would have returned.`,
 					res.DoDUnticked, ticket.Handle(t.ID))
 			}
 
+			// Not from the board or the page: both have their own way to the worker.
+			var goesOn *continued
+			if known && !noContinue && env.Lanes.GivesBack(from.ID, t.Status) {
+				goesOn = continueAfterMove(cmd.Context(), t.ID, false, cmd.ErrOrStderr())
+			}
+
 			if g.jsonOut {
 				out := map[string]any{
 					"ticket": ticketJSON(t, env.Lanes), "moved": true,
 					"overridden": force && len(res.Overrode) > 0,
 					"trimmed":    trimmedJSON(res.Trimmed),
+				}
+				if res.LeftShortPath != "" {
+					out["left_short_path"] = res.LeftShortPath
+				}
+				if goesOn != nil {
+					out["worker"] = goesOn
 				}
 				if res.Filed {
 					out["filed_on_entry"] = true
@@ -300,6 +350,9 @@ one the real move would have returned.`,
 				fmt.Fprintf(cmd.OutOrStdout(), "Overrode %d gate refusal(s):\n%s\n", len(res.Overrode), bullets(res.Overrode))
 			}
 			fmt.Fprintf(cmd.OutOrStdout(), "%s → %s\n", ticket.Handle(t.ID), to)
+			if res.ForPerson {
+				fmt.Fprintln(cmd.OutOrStdout(), "Accepted for the person, who is away; the ticket says so.")
+			}
 			for _, tr := range res.Trimmed {
 				if res.Filed {
 					fmt.Fprintf(cmd.OutOrStdout(), "%s filed to the logbook — restore it with 'jaira restore %s'.\n",
@@ -331,6 +384,7 @@ one the real move would have returned.`,
 	f.StringVar(&commitsFrom, "commits-from", "",
 		"a directory in another git repository holding this ticket's code: record its commits naming the ticket as <repo>@<sha>")
 	f.BoolVar(&force, "force", false, "override gate refusals; recorded in the output")
+	f.BoolVar(&noContinue, "no-continue", false, "do not have the ticket's worker go on after a move back out of a person's lane")
 	f.BoolVar(&dryRun, "dry-run", false, "run the gates and report, writing nothing")
 	f.StringVar(&fromLane, "from-lane", "",
 		"read this lane's structured output as JSON on stdin and validate it against the lane's contract")
@@ -839,9 +893,7 @@ func showForLane(cmd *cobra.Command, s *ticket.Store, env gate.Env, t *ticket.Ti
 
 	run := laneRunFor(s.Root, t, l)
 	missing = append(missing, run.missing...)
-	tests, testsSource, _ := settings.TestsFor(s.Root)
-	always, _ := settings.TestsAlways(s.Root) // an error is in testsSource
-	testsRule := settings.TestsRule(tests, always)
+	tests, testsSource, testsRule := settings.TestsHere(s.Root)
 	// The model a tier runs on is the board's or the machine's setting, not
 	// the ticket's, so it is read here and carried beside the tier. A lane with
 	// no tier has no model to carry.
@@ -889,9 +941,15 @@ func showForLane(cmd *cobra.Command, s *ticket.Store, env gate.Env, t *ticket.Ti
 			"prompt":   l.Prompt,
 			"input":    fields,
 			"diff":     diff,
-			"produces": l.OutputProduces,
-			"missing":  missing,
-			"complete": len(missing) == 0,
+			"produces": append([]string{}, l.Owes(t)...),
+			// Beside blocker_rule for the same reason: the short path the
+			// ticket is on, and what nobody checks on it.
+			"short_path":     shortPathJSON(t),
+			"short_path_why": t.ShortPathWhy,
+			"red_test":       t.RedTest,
+			"not_checked":    env.Lanes.NotChecked(t),
+			"missing":        missing,
+			"complete":       len(missing) == 0,
 		}
 		// Only for a lane that declares max-rounds: a "rounds_left" beside a
 		// lane with no limit would read as a limit of zero.
@@ -983,6 +1041,10 @@ func showForLane(cmd *cobra.Command, s *ticket.Store, env gate.Env, t *ticket.Ti
 	if t.StopAfterFix {
 		fmt.Fprintf(w, "stop-after-fix: a round after a fix runs the tests only, no new bug hunt\n")
 	}
+	if t.Bugfix() {
+		fmt.Fprintf(w, "short path: %s, because %s; not checked: %s\n", t.ShortPath, t.ShortPathWhy, strings.Join(env.Lanes.NotChecked(t), ", "))
+		fmt.Fprintf(w, "red test: %s\n", dash(t.RedTest))
+	}
 	if t.BackFrom != "" {
 		fmt.Fprintf(w, "round %d, sent back from %s (%s), %d in a row from that lane\n", ticket.CurrentRound(t), t.BackFrom, t.BackBy, t.BackCount)
 	}
@@ -1045,9 +1107,9 @@ func showForLane(cmd *cobra.Command, s *ticket.Store, env gate.Env, t *ticket.Ti
 		}
 		fmt.Fprintln(w)
 	}
-	if len(l.OutputProduces) > 0 {
+	if owed := l.Owes(t); len(owed) > 0 {
 		fmt.Fprintf(w, "## Must produce\n\n")
-		for _, p := range l.OutputProduces {
+		for _, p := range owed {
 			fmt.Fprintf(w, "- %s\n", p)
 		}
 		fmt.Fprintln(w)

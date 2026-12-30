@@ -1,20 +1,23 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
+  import type { OpenQuestion } from '@/entities/message';
   import { newId, sign, usePhone, type PhoneInfo } from '@/entities/phone';
   import type { Project } from '@/entities/project';
-  import { fetchSync } from '@/entities/sync';
+  import { live, onChange } from '@/entities/sync';
+  import { closeQuestions, CloseSeveral, fetchQuestions } from '@/features/close-questions';
+  import { AwayPanel } from '@/features/set-away';
   import { Refused } from '@/shared/api';
   import { clock } from '@/shared/lib';
   import { fetchAnswers, sendAsk, sendDecision } from '../api/phone';
   import { fetchSummary } from '../api/summary';
   import { fetchWaiting } from '../api/waiting';
   import { fetchWorkers } from '../api/workers';
-  import { answered, askedMessage, askPayload, inReach, keyOf, lookPayload, ofKey, readerOf, settled, unsent, type Answer, type Asked, type Kind } from '../model/ask';
-  import { carried, decidedMessage, isCockpitGone, isMovedSince, isOnItsWay, marksOf, outcomeOf, payloadOf, type Marked } from '../model/decide';
+  import { answered, askedMessage, askPayload, inReach, keyOf, LABELS, lookPayload, ofKey, readerOf, settled, stepText, unsent, type Answer, type Asked, type Kind } from '../model/ask';
+  import { carried, decidedMessage, isCockpitGone, isLeftSilent, isMovedSince, isOnItsWay, marksOf, outcomeOf, payloadOf, type Marked } from '../model/decide';
   import { listFailed, messageOf } from '../model/message';
   import { isFresh, isView, withAnswer, type OverviewKind, type Stands, type Tab, VIEWS } from '../model/overview';
   import { reasonOn, translationOf, type Prepared } from '../model/prepared';
-  import { draftOf, leftOver, NO_TICKET, questionKey, questionsIn, replyText, type Draft, type Question } from '../model/question';
+  import { draftOf, leftOver, NO_TICKET, questionKey, questionsIn, recordIn, replyText, stillOpen, type Draft, type Question } from '../model/question';
   import type { Summary } from '../model/summary';
   import { visit, type Seen } from '../model/visit';
   import { cardsOf, passes, type Card, type Show } from '../model/waiting';
@@ -47,7 +50,7 @@
   let error = $state('');
   // Why the command last failed to fetch: the list is then only as new as
   // this clone, however often it is read.
-  let fetchError = $state('');
+  const fetchError = $derived(live.sync.fetch_error ?? '');
   // When the list on screen was read; undefined until the first answer.
   let readAt = $state<string>();
   let now = $state(Date.now());
@@ -67,7 +70,7 @@
     const n = ++loads;
     const from = Date.now() / 1000;
     try {
-      const [answer, sync] = await Promise.all([fetchWaiting(), fetchSync(), readPhone()]);
+      const [answer] = await Promise.all([fetchWaiting(), readPhone()]);
       if (n !== loads) return;
       // The open card stays the open one: another sliding into its place would
       // sit under a finger on its way to Execute.
@@ -80,7 +83,6 @@
       for (const key of Object.keys(marks)) if (!cards.some((c) => c.key === key)) { delete marks[key]; delete typed[key]; }
       me = answer.me;
       problems = answer.problems;
-      fetchError = sync.fetch_error ?? '';
       readAt = new Date().toISOString();
       error = '';
     } catch (e) {
@@ -89,9 +91,7 @@
     now = Date.now();
     // Not behind a locked screen: nobody would fetch the answer.
     if (until !== undefined && document.visibilityState === 'visible') {
-      askAhead();
-      void readSummary();
-      void readWorkers();
+      await Promise.all([readRecords(), readSummary()]);
     }
   }
 
@@ -135,7 +135,7 @@
   async function readSession() {
     const o = await phone.read();
     // What the cockpit answered is read only while the page is unlocked.
-    if (!o) { asks = {}; questions = undefined; sentAnswers = {}; prepared = {}; stands = {}; hasLast = false; summary = undefined; workers = undefined; }
+    if (!o) { asks = {}; questions = undefined; records = []; recordsError = ''; closeError = ''; sentAnswers = {}; prepared = {}; stands = {}; hasLast = false; summary = undefined; workers = undefined; }
     return o;
   }
 
@@ -239,6 +239,61 @@
   function send(q: Question, answer: string) {
     sentAnswers[answerKey(q)] = q;
     void ask('answer', '', questionKey(q), replyText(q, answer));
+  }
+
+  // The same questions as jaira web reads them from their records, with those no
+  // cockpit lists any more: what Close works on.
+  let records = $state.raw<OpenQuestion[]>([]);
+  let recordsError = $state('');
+  // The files of what was closed here, until its record is open again.
+  let closedHere = $state.raw<string[]>([]);
+  const listed = $derived(questions && stillOpen(questions, closedHere));
+  let recordReads = 0;
+  async function readRecords() {
+    if (isOverview) return;
+    const n = ++recordReads;
+    try {
+      const o = await readSession();
+      if (!o) return;
+      const got = await fetchQuestions({ open: o, id: '', at: phone.here() });
+      // As for the Summary, nor over what was closed meanwhile.
+      if (n !== recordReads || until === undefined) return;
+      records = got.questions;
+      recordsError = got.problem;
+      closedHere = closedHere.filter((file) => !records.some((r) => r.file === file));
+    } catch (e) {
+      if (n === recordReads) recordsError = (e as Error).message;
+    }
+  }
+  $effect(() => {
+    if (until !== undefined && !isOverview) untrack(() => void readRecords());
+  });
+
+  let isClosing = $state(false);
+  let closeError = $state('');
+  async function close(all: OpenQuestion[]) {
+    if (isClosing) return;
+    isClosing = true;
+    closeError = '';
+    try {
+      const o = await readSession();
+      if (!o) { isLockedOut = true; return; }
+      const { problems: left } = await closeQuestions(all, { open: o, id: newId(), at: phone.here() });
+      recordReads++;
+      // Which ones were not is in words alone: the records say it below.
+      if (left.length === 0) {
+        const files = all.map((q) => q.file);
+        for (const q of questions ?? []) if (recordIn(q, all)) drafts[questionKey(q)] = draftOf(q);
+        closedHere = [...closedHere, ...files];
+        records = records.filter((r) => !files.includes(r.file));
+      } else closeError = left.join('\n');
+    } catch (e) {
+      closeError = (e as Error).message;
+    } finally {
+      isClosing = false;
+    }
+    await readRecords();
+    void askQuestions();
   }
 
   // What the cockpit last said of each view; raw, for the lists are long.
@@ -377,15 +432,24 @@
   $effect(() => {
     if (!decided.some(isOnItsWay)) return;
     const t = setInterval(async () => {
+      if (document.visibilityState !== 'visible') return;
       await readPhone();
-      if (!decided.some(isOnItsWay)) void load();
+      if (!decided.some(isOnItsWay)) { void load(); beat(); }
     }, DECIDED_MS);
     return () => clearInterval(t);
   });
 
+  onChange(load);
+  // What no change on the board tells of: the cockpit and the workers.
+  function beat() {
+    if (document.visibilityState !== 'visible' || until === undefined) return;
+    askAhead();
+    void readWorkers();
+  }
+
   onMount(() => {
     void load();
-    const t = setInterval(load, REFRESH_MS);
+    const t = setInterval(beat, REFRESH_MS);
     // A phone stops the timer while the page is in the background.
     const back = () => {
       if (document.visibilityState !== 'visible') return;
@@ -394,7 +458,8 @@
       for (const [key, a] of Object.entries(asks)) if (isView(a.kind) && a.state === 'asking') { delete asks[key]; readView(a.kind, beforeOf(key)); }
       // What was asked before the screen went dark is too old for a cockpit.
       for (const key of [QUESTIONS, PREPARED]) if (asks[key]?.state === 'asking') delete asks[key];
-      void load();
+      // The list comes with the connection.
+      beat();
     };
     document.addEventListener('visibilitychange', back);
     return () => {
@@ -420,10 +485,18 @@
     <PhoneBar project={project.name} info={phone.info} {until} isReady={phone.isReady} onunlock={phone.unlock} onlock={lock} onregistered={readPhone} />
     {#each isOverview ? [] : decided.slice(0, DECIDED_SHOWN) as d (d.ticket + d.received)}
       <MessageCard message={decidedMessage(d, isCockpitGone(phone.info), project.name, cards.find((c) => c.key === d.ticket)?.round)} />
+      {#if until !== undefined && isLeftSilent(d, lastOn(d.ticket), cards.some((c) => c.key === d.ticket))}
+        {@const goesOn = asks[keyOf('continue-here', d.ticket, d.received)]}
+        {#if goesOn && goesOn.state !== 'asking'}<MessageCard message={askedMessage(goesOn, d.ticket.slice(-6))} />{/if}
+        {#if goesOn?.state !== 'done'}
+          <Button variant="outline" disabled={goesOn?.state === 'asking'} onclick={() => void ask('continue-here', d.ticket, d.received, '')}>{goesOn?.state === 'asking' ? stepText(goesOn, 'starting…') : LABELS.goOnHere}</Button>
+        {/if}
+      {/if}
     {/each}
   {/if}
 
   {#if isOverview}
+    <AwayPanel isUnlocked={until !== undefined} />
     {#if until !== undefined}
       <OverviewView {stands} now={now + phone.ahead * 1000} askOf={(kind, before) => asks[viewKey(kind, before)]} onread={readView} onopen={openView} ontab={(shown) => (tab = shown)}>
         {#snippet summaryTab()}<SummaryView {summary} tickets={readAt ? cards : undefined} unread={problems} now={now + phone.ahead * 1000} {before} error={summaryError} />{/snippet}
@@ -445,10 +518,13 @@
       {#if asks[QUESTIONS]?.state === 'failed'}
         <MessageCard message={messageOf({ kind: 'questionsUnread' }, `${questions ? 'The questions below may be out of date.' : 'The open questions of the chats are not known.'} ${asks[QUESTIONS].answer}`, { at: new Date(asks[QUESTIONS].at * 1000).toISOString() })} isAlert />
         <Button variant="outline" class="mb-3" onclick={askQuestions}>Read the questions again</Button>
-      {:else if questions === undefined}<p class="text-muted-foreground">Asking the cockpit for the open questions of the chats…</p>
-      {:else if questions.length === 0}<p class="text-muted-foreground">No question from the chats is open.</p>{/if}
-      {#each questions ?? [] as q (questionKey(q))}
-        <QuestionCard question={q} {now} asked={asks[answerKey(q)]} bind:draft={drafts[questionKey(q)]!} onsend={(answer) => send(q, answer)} />
+      {:else if listed === undefined}<p class="text-muted-foreground">Asking the cockpit for the open questions of the chats…</p>
+      {:else if listed.length === 0}<p class="text-muted-foreground">{records.length === 0 ? 'No question from the chats is open.' : 'The cockpit lists no open question. Those still on record can be closed here:'}</p>{/if}
+      {#if closeError}<p class="text-destructive my-2 whitespace-pre-line" role="alert">Not closed: {closeError}</p>{/if}
+      {#if recordsError}<p class="text-destructive my-2" role="alert">Not every question can be closed here: {recordsError}</p>{/if}
+      {#if records.length > 0}<div class="my-3"><CloseSeveral questions={records} now={now + phone.ahead * 1000} isBusy={isClosing} onclose={close} /></div>{/if}
+      {#each listed ?? [] as q (questionKey(q))}
+        <QuestionCard question={q} record={recordIn(q, records)} {isClosing} onclose={(r) => close([r])} {now} asked={asks[answerKey(q)]} bind:draft={drafts[questionKey(q)]!} onsend={(answer) => send(q, answer)} />
       {/each}
     </section>
   {/if}

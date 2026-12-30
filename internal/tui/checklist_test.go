@@ -191,20 +191,56 @@ func TestArchiveFromTheBoard(t *testing.T) {
 	}
 }
 
-// K6BGB0: a card whose file is older than its ref shows the ref's state and
-// says so, or the person reads a lane this checkout has not caught up with as
-// where the ticket stands.
-func TestCardMarksAFileBehindItsRef(t *testing.T) {
+// K6BGB0, J1ZPNG: a card whose file is older than its ref shows the ref's state,
+// and so does one without a file: neither asks anybody to pull.
+func TestCardAsksNobodyToPull(t *testing.T) {
 	m := newTestModel(t, 150, 32)
-	tk := withChecklists("no checklists here\n")
-	if out := stripANSI(m.renderCard(tk, 40, false)); strings.Contains(out, "⇣") {
-		t.Errorf("a current card is marked behind:\n%s", out)
+	plain := stripANSI(m.renderCard(withChecklists("no checklists here\n"), 40, false))
+	for name, set := range map[string]func(*ticket.Ticket){
+		"an old file": func(tk *ticket.Ticket) { tk.BehindRef = true },
+		"no file":     func(tk *ticket.Ticket) { tk.RefOnly = true },
+	} {
+		tk := withChecklists("no checklists here\n")
+		set(tk)
+		if out := stripANSI(m.renderCard(tk, 40, false)); out != plain {
+			t.Errorf("%s: the card is marked:\n%s", name, out)
+		}
 	}
-	tk.BehindRef = true
-	// 24 is a narrow column; the mark has to survive it whole.
-	for _, w := range []int{40, 24} {
-		if out := stripANSI(m.renderCard(tk, w, false)); !strings.Contains(out, "⇣ pull") {
-			t.Errorf("a card behind its ref is not marked at width %d:\n%s", w, out)
+}
+
+// Prose typed between checklist items shows in the detail view, items once and
+// the Plan placeholder never.
+func TestDetailKeepsChecklistProse(t *testing.T) {
+	m := newTestModel(t, 150, 80)
+	m.detail = withChecklists("## Plan\n\n<Steps, in order — filled in by the pre-process step, or by you.>\nplan prose\n- [ ] plan item\n\n" +
+		"## Definition of Done\n\n- [ ] dod item\n  dod prose\n\n## After done\n\n- [ ] after item\nafter prose\n")
+	m.detail.AfterDoneItems = ticket.ParseAfterDoneItems(m.detail.Body)
+	out := stripANSI(m.renderDetail())
+	for _, w := range []string{"plan prose", "plan item", "dod prose", "dod item", "after prose", "after item"} {
+		if n := strings.Count(out, w); n != 1 {
+			t.Errorf("%q appears %d times, want 1:\n%s", w, n, out)
+		}
+	}
+	if strings.Contains(out, "<Steps") {
+		t.Errorf("placeholder shown:\n%s", out)
+	}
+}
+
+// A label wider than the label column must not push its first line past the pane.
+func TestDetailProseUnderLongLabelFits(t *testing.T) {
+	m := newTestModel(t, 150, 80)
+	prose := strings.Repeat("prose ", 40)
+	m.detail = withChecklists("## Definition of Done\n\n" + prose + "\n- [ ] dod item\n\n" +
+		"## Definition of Done, as agreed with the operations team before the release freeze began\n\n" + prose + "\n")
+	for _, w := range []int{60, 80, 100} {
+		out := stripANSI(m.detailBody(m.detail, w))
+		if n := strings.Count(out, "prose"); n != 80 {
+			t.Errorf("width %d: %d words of prose, want 80:\n%s", w, n, out)
+		}
+		for _, line := range strings.Split(out, "\n") {
+			if (strings.Contains(line, "prose") || strings.Contains(line, "freeze")) && lipgloss.Width(line) > w {
+				t.Errorf("width %d: line is %d cols: %q", w, lipgloss.Width(line), line)
+			}
 		}
 	}
 }

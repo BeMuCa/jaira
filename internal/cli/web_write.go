@@ -21,7 +21,7 @@ import (
 // Form offers the tags 'jaira tags' lists and everybody the board knows: the
 // people list, whoever wrote or holds one of its tickets, and the person at
 // this computer, each under one name.
-func (w *webSource) Form() (web.Form, error) {
+func (w *webSource) Form(board string) (web.Form, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	lanes, err := lane.Load(w.s.Root)
@@ -38,10 +38,13 @@ func (w *webSource) Form() (web.Form, error) {
 		return web.Form{}, err
 	}
 	// Where makeTicket puts it: a template may name the board.
-	_, tpl, _, _ := templateBody(w.s, "")
-	target, err := boardLanes(w.s, tpl[ticket.FieldBoard])
+	if board == "" {
+		_, tpl, _, _ := templateBody(w.s, "")
+		board = tpl[ticket.FieldBoard]
+	}
+	target, err := boardLanes(w.s, board)
 	if err != nil {
-		return web.Form{}, err
+		return web.Form{}, webRefusal(err)
 	}
 	out := web.Form{Lane: target.NewTicketLane()}
 	for _, r := range countTags(all, lanes, reg) {
@@ -69,7 +72,8 @@ func (w *webSource) Form() (web.Form, error) {
 
 // CreateTicket makes the ticket with the call 'jaira create' makes, and sends
 // it the way that does: taken by the remote it lives on its ref, refused it
-// keeps its file and stays queued. It lands on today's board, or the one a template names, and follows
+// keeps its file and stays queued. It lands on the board the page shows, or,
+// with all of them shown, on today's or the one a template names. It follows
 // nothing: the branch this checkout is on says nothing about what somebody
 // writes in a browser.
 func (w *webSource) CreateTicket(in web.NewTicket) (web.Created, error) {
@@ -84,7 +88,7 @@ func (w *webSource) CreateTicket(in web.NewTicket) (web.Created, error) {
 	defer w.pushing.Unlock()
 	if w.refs.Usable() != nil {
 		out.Local = true
-	} else if onRef, why := fileOnRefOnly(w.refs, t); onRef {
+	} else if onRef, why := newOnRef(w.refs, t); onRef && why == nil {
 		out.Push = w.queued("")
 	} else if errors.As(why, new(*fs.PathError)) { // sent, and its file here would not go
 		out.Warning = why.Error()
@@ -101,6 +105,7 @@ func (w *webSource) create(in web.NewTicket) (c *madeTicket, warning string, err
 	w.actAsNow()
 	c, err = makeTicket(w.s, coreidentity.People(w.s.Root), newTicket{
 		Title: in.Title, Goal: in.Goal, Context: in.Context, DoD: in.DoD, Tags: in.Tags, Assignee: in.Assignee, Follows: followsNone,
+		Board: in.Board, BoardGiven: in.Board != "",
 	}, time.Now())
 	if c == nil {
 		return nil, "", webRefusal(err)
@@ -122,17 +127,17 @@ func unsent(why error) web.Sending {
 // forPage is err without the name of the package it comes from.
 func forPage(err error) string { return strings.TrimPrefix(err.Error(), "gitref: ") }
 
-// SetAssignee makes the change 'jaira set <id> assignee=<name>' makes. That
-// command wants the ticket as a file here; most open tickets are on their ref
-// only, and somebody without a terminal cannot pull one, so there the same
-// change is written to the ref.
-func (w *webSource) SetAssignee(id, assignee, was string) (web.Sending, error) {
+// SetAssignee makes the change 'jaira set <id> assignee=<name>' makes. For a
+// ticket with no file here it goes straight to the remote, so the page can answer
+// with what the remote said instead of a write that waits.
+func (w *webSource) SetAssignee(id, assignee, was string, isByPerson bool) (web.Sending, error) {
 	w.mu.Lock()
 	w.actAsNow()
 	who := coreidentity.People(w.s.Root)
 	var lanes *lane.Set
 	var landed string
 	set := fieldChange(w.s, who, []string{ticket.FieldAssignee + "=" + assignee}, false, &landed)
+	mayTake := keepsOwner(w.s, func() bool { return isByPerson })
 	// Every check is in here, because the ticket this runs on is the one that
 	// is written: what the page loaded may be from before the last fetch.
 	change := func(t *ticket.Ticket) (err error) {
@@ -145,10 +150,13 @@ func (w *webSource) SetAssignee(id, assignee, was string) (web.Sending, error) {
 		if now := who.Canonical(t.Assignee); !strings.EqualFold(now, who.Canonical(was)) {
 			return fmt.Errorf("%s belongs to %s since you opened it; open it again: %w", ticket.Handle(t.ID), cmp.Or(now, "nobody"), web.ErrConflict)
 		}
+		if err := mayTake(t.Assignee, who.Canonical(assignee)); err != nil {
+			return err
+		}
 		return set(t)
 	}
 	t, err := w.s.Load(id)
-	onRef := err == nil && t.ReadOnly
+	onRef := err == nil && t.RefOnly
 	if err == nil && !onRef {
 		if t, err = w.s.Mutate(t.ID, change); err == nil {
 			t, err = w.s.Mutate(t.ID, refreshReady)
@@ -200,7 +208,8 @@ func webRefusal(err error) error {
 	switch {
 	case errors.As(err, &coded) && coded.code == ExitUsage:
 		return fmt.Errorf("%w: %w", err, web.ErrInvalid)
-	case errors.As(err, &coded), errors.Is(err, ticket.ErrStale), errors.Is(err, refsync.ErrUnsent):
+	case errors.As(err, &coded), errors.Is(err, ticket.ErrStale), errors.Is(err, refsync.ErrUnsent),
+		errors.Is(err, ticket.ErrRejected), errors.Is(err, ticket.ErrMoved), errors.Is(err, ticket.ErrChanged):
 		return fmt.Errorf("%w: %w", err, web.ErrConflict)
 	case errors.Is(err, gitref.ErrRaceLost):
 		return fmt.Errorf("somebody else changed the ticket at the same moment; open it again: %w", web.ErrConflict)

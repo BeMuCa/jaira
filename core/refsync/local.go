@@ -33,14 +33,14 @@ var (
 	ErrGone = errors.New("refsync: the ticket was taken off its ref by somebody else, and a change that was never sent is still here")
 )
 
-// judgement is what CheckFresh found for a ticket file it passed: the lease and
-// the refs the write is made on.
+// judgement is what Base found for a ticket: the lease and the refs the write is
+// made on.
 type judgement struct {
 	lease string
 	refs  gitref.Local
 }
 
-// judge takes the judgement CheckFresh left for id, or reads the refs as they
+// judge takes the judgement Base left for id, or reads the refs as they
 // are for a write nothing was checked for.
 func (y *Syncer) judge(id string) (judgement, error) {
 	if j, ok := y.judged.LoadAndDelete(id); ok {
@@ -72,25 +72,56 @@ func (j judgement) leaseOf(known bool) string {
 	return baseOf(j.refs, known)
 }
 
-// writeLocal puts a write on the local ref; nil content is a deletion. known
-// says that a ticket gone from the remote is put back knowingly.
-func (y *Syncer) writeLocal(id string, content []byte, was gitref.Local, known bool) error {
-	_, err := y.Repo.WriteLocal(id, content, was, baseOf(was, known))
+// heldAs is the commit an outbox entry's write is in the history of sha as, "" when
+// it is not in there. The bytes do not say it: a write that takes the one before it
+// back within a second has those of an earlier state, which was sent when this one is
+// not. Only for the newest state they are enough, it says what the write says.
+func (y *Syncer) heldAs(e outbox.Entry, sha string) string {
+	if sha == "" {
+		return ""
+	}
+	if y.Repo.Took(e.ID, sha, e.Commit) {
+		return e.Commit
+	}
+	content := []byte(e.Content)
+	if e.Commit == "" && y.Repo.HadAt(sha, content) { // queued by an older jaira
+		return y.Repo.Holding(e.ID, sha, content)
+	}
+	if now, err := y.Repo.ReadAt(e.ID, sha); err == nil && bytes.Equal(now, content) {
+		return sha
+	}
+	return ""
+}
+
+// writeLocal puts a write on the local ref and returns its commit; nil content is a
+// deletion. known says that a ticket gone from the remote is put back knowingly. A
+// write somebody got in ahead of is no error: the outbox entry has it, and its send
+// judges it.
+func (y *Syncer) writeLocal(id string, content []byte, was gitref.Local, known bool) (commit string, err error) {
+	if commit, err = y.Repo.NewState(id, content, was); err != nil {
+		return "", err
+	}
+	if err = y.putLocal(id, commit, was, known); errors.Is(err, gitref.ErrMoved) {
+		err = nil
+	}
+	return commit, err
+}
+
+// putLocal is writeLocal for a commit gitref.NewState has made. It says
+// gitref.ErrMoved when somebody else wrote first.
+func (y *Syncer) putLocal(id, commit string, was gitref.Local, known bool) error {
+	err := y.Repo.PutLocal(id, commit, was, baseOf(was, known))
 	if !errors.Is(err, gitref.ErrMoved) {
 		return err
 	}
-	now, err := y.Repo.Local(id)
-	if err != nil {
-		return err
+	now, lerr := y.Repo.Local(id)
+	if lerr != nil {
+		return lerr
 	}
 	if on := was.Newest(); now.Tip == "" && y.Repo.Contains(now.Confirmed, on) {
 		// What this write was made on has been sent in the meantime.
-		_, err = y.Repo.WriteLocal(id, content, gitref.Local{Confirmed: on, Base: now.Base}, on)
+		err = y.Repo.PutLocal(id, commit, gitref.Local{Confirmed: on, Base: now.Base}, on)
 	}
-	if errors.Is(err, gitref.ErrMoved) {
-		err = nil
-	}
-	// Anything else: the outbox entry has the write, and its send judges it.
 	return err
 }
 
@@ -177,10 +208,8 @@ func (y *Syncer) mergeLocal(id string, was gitref.Local) error {
 			}
 		}
 	}
-	if _, err := y.Repo.MergeLocal(id, merged, was); err != nil {
-		return err
-	}
-	return y.takeMerged(id, ours, merged)
+	_, err = y.Repo.MergeLocal(id, merged, was)
+	return err
 }
 
 // mergeApart merges two states that changed different fields.
@@ -201,34 +230,6 @@ func mergeApart(root string, base, ours, theirs []byte) ([]byte, error) {
 	return res.Merged, nil
 }
 
-// takeMerged puts the merged state into this tree's file while the file still is
-// the state that was merged. Any other file is behind the ref now, and the next
-// write says so. The caller holds the ticket's lock.
-func (y *Syncer) takeMerged(id string, ours, merged []byte) error {
-	path, ok := y.localPath(id)
-	if !ok || bytes.Equal(ours, merged) {
-		return nil
-	}
-	have, err := os.ReadFile(path)
-	if err != nil || !sameText(have, ours) {
-		return nil
-	}
-	t, ok := decodeTicket(id, merged)
-	if !ok {
-		return nil
-	}
-	dst := filepath.Join(filepath.Dir(path), ticket.Filename(id, t.Title))
-	if err := ticket.WriteAtomic(dst, merged); err != nil {
-		return err
-	}
-	if dst != path {
-		if err := os.Remove(path); err != nil {
-			return err
-		}
-	}
-	return y.Box.Hold(id, merged)
-}
-
 // lockTicket is the lock every write of a ticket here is made under, for a tree
 // that may be gone.
 func (y *Syncer) lockTicket(id string) (func(), error) {
@@ -241,7 +242,8 @@ func (y *Syncer) lockTicket(id string) (func(), error) {
 // sendLocal sends one outbox entry off the local ref. done is false when the ref
 // does not hold the entry's write, which is then sent by itself.
 func (s sender) sendLocal(id string, op outbox.Op, content []byte) (sha string, done bool, err error) {
-	if s.superseded(id, op, content) {
+	e, ok := s.waiting(id, op, content)
+	if !ok {
 		return "", true, s.elsewhere(id, op, content)
 	}
 	l, err := s.Repo.Local(id)
@@ -250,7 +252,7 @@ func (s sender) sendLocal(id string, op outbox.Op, content []byte) (sha string, 
 	}
 	if l.Tip == "" {
 		// Another tree of this clone may have sent it with a write of its own.
-		if op == outbox.OpWrite && s.Repo.HadAt(l.Confirmed, content) {
+		if op == outbox.OpWrite && s.y.heldAs(e, l.Confirmed) != "" {
 			return l.Confirmed, true, s.y.tellFiled(id, l.Confirmed, content)
 		}
 		return "", false, nil
@@ -263,25 +265,31 @@ func (s sender) sendLocal(id string, op outbox.Op, content []byte) (sha string, 
 		if err != nil || !s.y.Box.Held(id, tip) {
 			return "", false, nil
 		}
-		if err := s.y.writeLocal(id, nil, l, false); err != nil {
+		if _, err := s.y.writeLocal(id, nil, l, false); err != nil {
 			return "", true, err
 		}
 		if l, err = s.Repo.Local(id); err != nil || !s.Repo.IsDeletion(l.Tip) {
 			return "", false, err
 		}
 	}
-	if op == outbox.OpWrite && !s.Repo.HadAt(l.Tip, content) {
-		// An older jaira in this tree may have written on from the state here.
-		tip, err := s.Repo.ReadAt(id, l.Tip)
-		if err != nil || !s.y.Box.HeldBefore(id, tip, content) {
-			return "", false, nil
-		}
-		if err := s.y.writeLocal(id, content, l, false); err != nil {
-			return "", true, err
+	if op == outbox.OpWrite {
+		// From here on under the commit it is in the chain as, which a merge on the
+		// way out takes along.
+		if as := s.y.heldAs(e, l.Tip); as != "" {
+			e.Commit = as
+		} else {
+			// An older jaira in this tree may have written on from the state here.
+			tip, err := s.Repo.ReadAt(id, l.Tip)
+			if err != nil || !s.y.Box.HeldBefore(id, tip, content) {
+				return "", false, nil
+			}
+			if e.Commit, err = s.y.writeLocal(id, content, l, false); err != nil {
+				return "", true, err
+			}
 		}
 	}
 	sha, err = s.y.pushLocal(id)
-	if err == nil && sha != "" && sha != l.Tip && (op == outbox.OpDelete || !s.Repo.HadAt(sha, content)) {
+	if err == nil && sha != "" && sha != l.Tip && (op == outbox.OpDelete || s.y.heldAs(e, sha) == "") {
 		// Nothing was left to push, and not because it was sent: another send had
 		// the chain refused in between.
 		return s.sendLocal(id, op, content)
@@ -430,7 +438,7 @@ func (y *Syncer) settleLocal(id string) error {
 	if err != nil {
 		return err
 	}
-	if e, ok := y.Box.Pending(id); ok && e.Op == outbox.OpWrite && y.Repo.HadAt(sha, []byte(e.Content)) {
+	if e, ok := y.Box.Pending(id); ok && e.Op == outbox.OpWrite && y.heldAs(e, sha) != "" {
 		// Now, while the ref still says who wrote: the caller writes it next.
 		if err := y.tellFiled(id, sha, []byte(e.Content)); err != nil {
 			return err
@@ -451,7 +459,7 @@ func (y *Syncer) putBack(id string) error {
 	if err != nil {
 		return err
 	}
-	if err := y.writeLocal(id, content, l, true); err != nil {
+	if _, err := y.writeLocal(id, content, l, true); err != nil {
 		return err
 	}
 	return y.settleLocal(id)
@@ -460,14 +468,26 @@ func (y *Syncer) putBack(id string) error {
 // Unsent lists the tickets with a state here that the remote has not taken,
 // whichever working tree wrote it.
 func (y *Syncer) Unsent() []string {
-	if y == nil || y.Usable() != nil {
-		return nil
-	}
-	_, unsent, err := y.Repo.NewestHashes()
+	r, err := y.ReadRefs()
 	if err != nil {
 		return nil
 	}
-	return slices.Sorted(maps.Keys(unsent))
+	return r.Unsent()
+}
+
+// Unsent is Syncer.Unsent as of this reading.
+func (r *Refs) Unsent() []string {
+	if r == nil {
+		return nil
+	}
+	var ids []string
+	for id, l := range r.of {
+		if l.Tip != "" {
+			ids = append(ids, id)
+		}
+	}
+	slices.Sort(ids)
+	return ids
 }
 
 // ofLostChain reports whether a file is of a chain that lost to somebody else's

@@ -64,6 +64,9 @@ func decodeBefore(d *Doc, path string) (*Ticket, error) {
 	t.StopAfterFixRaw = str(FieldStopAfterFix)
 	stopAfterFix, _ := CanonicalStopAfterFix(t.StopAfterFixRaw)
 	t.StopAfterFix = stopAfterFix == "true"
+	t.ShortPath = str(FieldShortPath)
+	t.ShortPathWhy = str(FieldShortPathWhy)
+	t.RedTest = str(FieldRedTest)
 	t.BackFrom = str(FieldBackFrom)
 	t.BackBy = str(FieldBackBy)
 	t.BackCount = count(str(FieldBackCount))

@@ -3,7 +3,9 @@ package cli
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -174,6 +176,53 @@ func TestThePageKeepsTheRuleForNewTickets(t *testing.T) {
 	webGet(t, h, "/api/tickets/"+c.ID, &d)
 	if f.Lane != "todo" || d.Lane != "todo" {
 		t.Errorf("the form says %q, the ticket is in %q; the board takes new ones in todo only", f.Lane, d.Lane)
+	}
+}
+
+// The form names the lane of the board it is asked for, and the ticket goes
+// there; with none named, where the board's template says.
+func TestThePageCreatesOnTheChosenBoard(t *testing.T) {
+	ada, _ := twoBoards(t)
+	bugsLanes(t, filepath.Join(ada, ".jaira", "boards", "bugs", "lanes"))
+	_, h := pageOn(t, ada)
+	template := filepath.Join(ada, ".jaira", "template.md")
+	for _, c := range []struct{ template, board, wantBoard, wantLane string }{
+		{"", "", "", "backlog"},
+		{"", "default", "", "backlog"},
+		{"", "bugs", "bugs", "found"},
+		{"bugs", "", "bugs", "found"},
+		{"bugs", "default", "", "backlog"},
+	} {
+		if c.template != "" {
+			if err := os.WriteFile(template, []byte("---\nboard: "+c.template+"\n---\n\n## Definition of Done\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		var f web.Form
+		webGet(t, h, "/api/form?board="+c.board, &f)
+		made := createOn(t, h, strings.TrimSuffix(wholeTicket, "}")+`,"board":"`+c.board+`"}`)
+		var open web.OpenTickets
+		webGet(t, h, "/api/tickets", &open)
+		i := slices.IndexFunc(open.Tickets, func(x web.Ticket) bool { return x.ID == made.ID })
+		if i < 0 {
+			t.Fatalf("%+v: not on the page", c)
+		}
+		if got := open.Tickets[i]; f.Lane != c.wantLane || got.Lane != c.wantLane || got.Board != c.wantBoard {
+			t.Errorf("%+v: the form says %q, the ticket is in %q on %q", c, f.Lane, got.Lane, got.Board)
+		}
+	}
+
+	files := len(ticketFiles(t, ada))
+	for _, board := range []string{"gone", "No Board"} {
+		if w := webDo(t, h, "GET", "/api/form?board="+url.QueryEscape(board), ""); w.Code != 400 {
+			t.Errorf("form of %q: %d %s", board, w.Code, w.Body)
+		}
+		if w := webDo(t, h, "POST", "/api/tickets", strings.TrimSuffix(wholeTicket, "}")+`,"board":"`+board+`"}`); w.Code != 400 {
+			t.Errorf("ticket on %q: %d %s", board, w.Code, w.Body)
+		}
+	}
+	if now := len(ticketFiles(t, ada)); now != files {
+		t.Errorf("%d ticket files, %d before: a refused one was written", now, files)
 	}
 }
 
@@ -417,6 +466,44 @@ func TestAWriteAnotherFlushTookAlong(t *testing.T) {
 	}
 }
 
+// The stamp has seconds: a write that takes the one before it back at once is a
+// state the ref has had, and lost all the same when somebody else wrote first.
+func TestALostWriteThatSaysWhatTheRefOnceSaidIsLost(t *testing.T) {
+	ada, grace := twoBoards(t)
+	id := createTicket(t, ada, "shared")
+	if out, err := runAndSend(t, ada, "pull", id); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	src, _ := pageOn(t, ada)
+	first, err := src.s.Load(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := src.s.Mutate(id, func(t *ticket.Ticket) error { return t.Doc().SetScalar(ticket.FieldAssignee, "Linus") }); err != nil {
+		t.Fatal(err)
+	}
+	if err := src.push(); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := runCLI(t, grace, "fetch"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	_, theirs := pageOn(t, grace)
+	if w := webDo(t, theirs, "PATCH", "/api/tickets/"+id, `{"assignee":"grace","was":"Linus"}`); w.Code != 200 {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+	if err := src.refs.Record(id, first.Doc().Bytes()); err != nil {
+		t.Fatal(err)
+	}
+	if !src.refs.Repo.Had(id, first.Doc().Bytes()) {
+		t.Fatal("the ref never had this state, so the test shows nothing")
+	}
+	_ = src.push()
+	if err := sendFile(src.refs, first); !errors.Is(err, gitref.ErrRaceLost) {
+		t.Errorf("lost in the other push: %v; want a lost race", err)
+	}
+}
+
 // refuseOnly makes the bare remote of clone refuse one ticket's ref.
 func refuseOnly(t *testing.T, clone, id string) {
 	t.Helper()
@@ -487,5 +574,15 @@ func TestCreateSaysTheRemoteDeniedIt(t *testing.T) {
 	refusePushes(t, ada, "You are not allowed to push code to this project.")
 	if got := jsonOf(t, ada, "create", "x")["file-only-reason"]; got != "the remote does not let you write" {
 		t.Errorf("file-only-reason = %v", got)
+	}
+}
+
+// J1ZPNG: a write the store refuses is an answer for the person on the page, not
+// a failure of the server.
+func TestThePageHearsEveryRefusalOfAWriteAsAConflict(t *testing.T) {
+	for _, refusal := range []error{ticket.ErrStale, ticket.ErrRejected, ticket.ErrMoved, ticket.ErrChanged} {
+		if err := webRefusal(fmt.Errorf("A3K9QP: %w", refusal)); !errors.Is(err, web.ErrConflict) {
+			t.Errorf("%v: not a conflict: %v", refusal, err)
+		}
 	}
 }

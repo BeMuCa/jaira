@@ -45,15 +45,16 @@ branch a person can take over.`,
 					"a handover pushes the branch and writes the ticket to its ref, and this board has no remote: %v", err)
 			}
 			id := resolveID(s, args[0])
-			t, err := s.Load(id)
+			// Before the commit and the push below: neither is of any use on a
+			// ticket that then takes no write.
+			held, err := s.Writable(id)
 			if err != nil {
 				return err
 			}
-			if t.ReadOnly {
-				return fail(ExitValidation, "on_ref_only",
-					"%s is on its ref and not on your disk; pull it first, nothing was handed over", ticket.Handle(id))
-			}
 			who := peopleList().Canonical(args[1])
+			if err := s.MayReassign(held.Assignee, who); err != nil {
+				return err
+			}
 			repo := gitrepo.Repo{Dir: s.Root}
 			branch := repo.Branch()
 			if branch == "" {
@@ -136,7 +137,7 @@ is taken the way 'jaira pull --steal' takes it, and is written here as a file.
 Taking a ticket you already hold does nothing.`,
 		Args: exactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			s, err := openStore()
+			s, err := openTreeStore()
 			if err != nil {
 				return err
 			}
@@ -155,18 +156,18 @@ Taking a ticket you already hold does nothing.`,
 			// A file here can be behind its ref: another clone may have taken the
 			// ticket since. Bring it up to the ref first, so the check below reads
 			// what the ref names, not this file.
-			if f, lerr := s.Load(id); lerr == nil && !f.ReadOnly {
+			if f, lerr := s.Load(id); lerr == nil && !f.RefOnly {
 				if _, err := refs.Pull(id, true); err != nil {
 					return err
 				}
 			}
-			if t, lerr := s.Load(id); lerr == nil && !t.ReadOnly {
+			if t, lerr := s.Load(id); lerr == nil && !t.RefOnly {
 				if peopleList().Same(t.Assignee, me) {
 					fmt.Fprintf(cmd.OutOrStdout(), "%s is already yours\n", ticket.Handle(id))
 					return nil
 				}
-				prev = t.Assignee
 				if _, err := s.Mutate(id, func(tk *ticket.Ticket) error {
+					prev = tk.Assignee
 					if err := tk.Doc().SetScalar(ticket.FieldAssignee, me); err != nil {
 						return err
 					}
@@ -198,6 +199,7 @@ Taking a ticket you already hold does nothing.`,
 					prev = got.TakenFrom
 				}
 			}
+			ensureCommitHooks(s, cmd.ErrOrStderr())
 			wt := pullWorktree(s, id, true)
 			if g.jsonOut {
 				return emit(cmd.OutOrStdout(), map[string]any{"id": ticket.Handle(id), "assignee": me, "from": shownName(prev)})

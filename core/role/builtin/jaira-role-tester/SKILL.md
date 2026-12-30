@@ -32,8 +32,23 @@ Run the whole suite as `jaira queue run --as suite <command>` (`--as browser`
 for a browser run), in the background: it starts when the machine has room,
 over all repositories; output and exit code stay the command's. It says at
 which place it waits and about how long: leave it there and report only with
-its result, never with tests left out. A few single tests are small: `jaira
-queue run <command>` without `--as`.
+its result, never with tests left out. The tests of one package or file are
+small: `jaira queue run <command>` without `--as`, and so is a single quick
+test. No test, build or npm run goes beside the queue; only a formatter or a
+linter of one file is run directly. When `jaira queue run` says that a command
+has waited for much longer than its kind takes, stop it if it is one of these; a
+heavy one stays. One that ends with 137 and "went over its limit" took too much
+memory: report that, it is no failing test.
+
+`already green: ... on commit <commit>` instead of a run is a result: the same
+command passed on this commit. Report that line as the proof; `--again` only
+when you doubt it. Only commands `.jaira/tests-once` lists are kept, and only
+from a committed tree.
+
+A container runs outside the queue, whatever started it, so it needs a limit of
+its own: `docker run --memory 2g --oom-score-adj 900 ...`, or `mem_limit` and
+`oom_score_adj` in a compose file. Without them Linux ended the sessions on
+2026-12-28 and left the containers that had filled the memory.
 
 Two hits with no way to choose, or none at all: report that, name what you
 looked at, and stop. A guessed command that half-runs reads as a real result.
@@ -43,6 +58,9 @@ looked at, and stop. A guessed command that half-runs reads as a real result.
 run only the tests that cover what the ticket changes and the commands the rule
 names, say `whole suite: not run`, and leave a "tests pass" item open. Asked for
 the whole suite by name, run it: that is the one run before acceptance.
+Under `tests: ci` run the same tests, each package under the time limit the rule
+names, and never the whole suite, asked for or not: say `whole suite: runs in
+CI`, and tick an item that asks for it with those words as its proof.
 
 **Do not run what needs a live service or a paid API** — files matching
 `e2e_*`, `eval_*`, `*integration*`, anything the docs call a manual harness —

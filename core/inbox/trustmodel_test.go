@@ -363,7 +363,7 @@ func (a *asker) fetch(known, list []byte) answer {
 
 func (a *asker) confirm(known, list []byte, name, fingerprint string) answer {
 	return a.ask("confirm "+name+"\x00"+fingerprint, known, list, func(got *answer) error {
-		res, err := a.box.Confirm(name, fingerprint)
+		res, err := a.box.Confirm(name, fingerprint, false, nil)
 		got.against = res.Against
 		return err
 	})

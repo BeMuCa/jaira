@@ -200,6 +200,12 @@ func (m *Model) renderLaneCard(t *ticket.Ticket, w int, selected bool) string {
 	if m.isLogged(t) {
 		flags = append(flags, m.logbookFlag(t))
 	}
+	if t.Bugfix() {
+		flags = append(flags, styWarn.Render("» "+t.ShortPath))
+	}
+	if !t.AcceptedAway.IsZero() {
+		flags = append(flags, styAsks.Render("⚑ teamlead"))
+	}
 	env := m.gateEnv()
 	if !gate.Ready(t) {
 		flags = append(flags, styWarn.Render("○ spec"))

@@ -52,6 +52,7 @@ export function nextOf({ written: w, next: e }: Summary, now: number): Said | un
 export function sentenceOf(e: Event): string {
   switch (e.kind) {
     case 'decided': return `Decided: ${e.text}`;
+    case 'accepted': return `Accepted by the teamlead, you were away: ${e.text}`;
     case 'stuck': return `Stuck: ${e.text}`;
     case 'merged': return `Merged ${e.ref}: ${e.text}`;
     case 'release': return e.text === '' || e.text === e.ref ? `Released ${e.ref}` : `Released ${e.ref}: ${e.text}`;

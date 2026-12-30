@@ -30,6 +30,9 @@ type NewTicket struct {
 	DoD      []string `json:"dod"`
 	Tags     []string `json:"tags"`
 	Assignee string   `json:"assignee"`
+	// Board is the board it goes on, "default" for today's. Empty leaves that to
+	// the board's template, as 'jaira create' without --board does.
+	Board string `json:"board"`
 }
 
 // missing names the empty fields a ticket from the page needs. 'jaira create'
@@ -77,9 +80,9 @@ type Created struct {
 var ErrRemote = errors.New("nothing was changed")
 
 func (s *Server) handleForm(w http.ResponseWriter, r *http.Request) {
-	f, err := s.Source.Form()
+	f, err := s.Source.Form(r.URL.Query().Get("board"))
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err)
+		writeError(w, statusOf(err), err)
 		return
 	}
 	if f.Tags == nil {
@@ -168,8 +171,8 @@ func (a assignment) check() error {
 	return nil
 }
 
-func (s *Server) assign(a assignment) (Sending, error) {
-	out, err := s.Source.SetAssignee(a.Ticket, strings.TrimSpace(*a.Assignee), a.Was)
+func (s *Server) assign(a assignment, isByPerson bool) (Sending, error) {
+	out, err := s.Source.SetAssignee(a.Ticket, strings.TrimSpace(*a.Assignee), a.Was, isByPerson)
 	if err == nil && !out.Local {
 		s.pushed(out.Push)
 	}
@@ -185,7 +188,7 @@ func (s *Server) handleSetAssignee(w http.ResponseWriter, r *http.Request) {
 	err := in.check()
 	var out Sending
 	if err == nil {
-		out, err = s.assign(in)
+		out, err = s.assign(in, false)
 	}
 	if err != nil {
 		writeFailure(w, err)

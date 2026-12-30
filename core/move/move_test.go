@@ -583,3 +583,41 @@ func TestMoveIntoALaneWithoutTheRequirementWritesNoCommits(t *testing.T) {
 		t.Errorf("commits = %v, want none outside a requires-commits lane", got.Commits)
 	}
 }
+
+// The gate's answer holds for the state it was asked about: written between the
+// gate and the move, the ticket goes to the gate again.
+func TestMoveAsksTheGateAgainWhenTheTicketChanged(t *testing.T) {
+	s, env := fixture(t)
+	tk := mk(t, s, map[string]string{ticket.FieldGoal: "g", ticket.FieldContext: "c", ticket.FieldAssignee: "ada"})
+	to := ""
+	for _, l := range env.Lanes.Lanes {
+		if l.RequiresCommits {
+			to = l.ID
+		}
+	}
+	if to == "" {
+		t.Fatal("no lane requires commits")
+	}
+	asked := 0
+	env.DeriveCommits = func(*ticket.Ticket) []string {
+		// First the gate asks, then the move itself, right before it writes.
+		if asked++; asked == 2 {
+			if _, err := s.Mutate(tk.ID, func(o *ticket.Ticket) error {
+				return o.Doc().SetScalar(ticket.FieldGoal, "")
+			}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return []string{"abc1234"}
+	}
+	res, err := Move(s, env, tk.ID, Request{To: to, Actor: "ada", Interactive: true, Force: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if asked != 4 {
+		t.Errorf("commits were derived %d times, want 4: the gate and the move, twice", asked)
+	}
+	if res.Ticket.Goal != "" || res.Ticket.Status != to {
+		t.Errorf("goal %q in %s, want the other write kept and the move made", res.Ticket.Goal, res.Ticket.Status)
+	}
+}

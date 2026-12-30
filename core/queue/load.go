@@ -27,7 +27,13 @@ type Machine struct {
 	Busy   float64 `json:"busy_cores"`
 	MemMB  int     `json:"mem_mb"`
 	FreeMB int     `json:"free_mb"`
+	// FloorMB: nothing starts while less than this is free.
+	FloorMB int `json:"min_free_mb"`
 }
+
+// floor is the part of the memory that stays free for what runs already, the
+// sessions of the agents above all.
+const floor = 8
 
 // meter reads the machine. How busy it is shows only between two readings.
 type meter struct {
@@ -46,6 +52,7 @@ const moment = 200 * time.Millisecond
 func (m *meter) read() Machine {
 	var set Machine
 	if n, _ := fmt.Sscan(os.Getenv(machineEnv), &set.Cores, &set.Busy, &set.MemMB, &set.FreeMB); n == 4 {
+		set.FloorMB = set.MemMB / floor
 		m.last = set
 		return set
 	}
@@ -64,7 +71,7 @@ func (m *meter) read() Machine {
 		now.Busy = math.Min(busy, float64(now.Cores))
 	}
 	if total, free, ok := memory(); ok {
-		now.MemMB, now.FreeMB = total, free
+		now.MemMB, now.FreeMB, now.FloorMB = total, free, total/floor
 	}
 	m.at, m.last = time.Now(), now
 	return now

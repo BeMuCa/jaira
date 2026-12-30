@@ -37,8 +37,7 @@ func (b *Box) MyKeys() (own Key, others []Key, err error) {
 		return Key{}, nil, err
 	}
 	own = m.key()
-	good, _ := r.keys(b.me())
-	return own, slices.DeleteFunc(slices.Clone(good), func(k Key) bool { return k.Word == own.Word }), nil
+	return own, slices.DeleteFunc(slices.Clone(r.mine), func(k Key) bool { return k.Word == own.Word }), nil
 }
 
 type sealedControl struct {

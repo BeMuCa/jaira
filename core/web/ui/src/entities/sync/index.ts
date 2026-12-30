@@ -1,2 +1,2 @@
 export type { SyncState } from './model/types';
-export { fetchSync } from './api/sync';
+export { goLive, live, onChange } from './model/live.svelte';

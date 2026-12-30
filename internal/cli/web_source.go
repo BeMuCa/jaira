@@ -1,13 +1,16 @@
 package cli
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/BeMuCa/jaira/core/epic"
@@ -35,6 +38,11 @@ type webSource struct {
 	// pushing is held by a push, which runs outside mu, and by actAsNow while
 	// it renames who acts: the syncer reads Actor while it flushes.
 	pushing sync.Mutex
+
+	// Of the page Messages: whether this computer's message key is being put on the
+	// people list, and whether that was done and nobody was told yet.
+	keyGoing     atomic.Bool
+	keyPublished atomic.Bool
 }
 
 // newWebSource serves the board of s, whose refs y writes.
@@ -43,6 +51,8 @@ func newWebSource(s *ticket.Store, y *refsync.Syncer) *webSource {
 	// does, not through the command's peopleList: the server runs for hours,
 	// serves other boards beside this one, and a push flushes outside w.mu.
 	root := s.Root
+	// Who asks is known per request, not for the process: SetAssignee asks.
+	s.Reassign = nil
 	y.Name = func(who string) string { return coreidentity.People(root).Canonical(who) }
 	return &webSource{s: s, refs: y}
 }
@@ -53,14 +63,15 @@ func newWebSource(s *ticket.Store, y *refsync.Syncer) *webSource {
 // the ref syncer, the author of its ref commits included, follow, so one
 // write never carries two names. Called with w.mu held.
 func (w *webSource) actAsNow() {
-	who := coreidentity.Current(w.s.Root)
-	if who == w.s.Actor {
+	me := coreidentity.Aliases(w.s.Root)
+	who := me[0]
+	if who == w.s.Actor && slices.Equal(me, w.refs.Me) {
 		return // nobody renamed: no need to wait for a push that may be slow
 	}
 	w.pushing.Lock()
 	defer w.pushing.Unlock()
 	w.s.Actor = who
-	w.refs.Actor = who
+	w.refs.Actor, w.refs.Me = who, me
 	w.refs.Repo.AuthorName = who
 }
 
@@ -196,7 +207,7 @@ func (w *webSource) Open() (web.OpenTickets, error) {
 				continue
 			}
 		}
-		out.Tickets = append(out.Tickets, card(t, boardPlace(t), who))
+		out.Tickets = append(out.Tickets, card(w.s, t, boardPlace(t), who))
 	}
 	return out, nil
 }
@@ -213,7 +224,7 @@ func boardName(t *ticket.Ticket) string {
 
 // boardPlace is where a ticket the board lists lies.
 func boardPlace(t *ticket.Ticket) link.Place {
-	if t.ReadOnly {
+	if t.RefOnly {
 		return link.PlaceRef
 	}
 	return link.PlaceBoard
@@ -228,7 +239,7 @@ func (w *webSource) cards(all []*ticket.Ticket, ix *link.Index) map[string]web.T
 	// teammate's 'jaira people rename' arrives with any fetch in between.
 	who := coreidentity.People(w.s.Root)
 	for _, t := range all {
-		c := card(t, boardPlace(t), who)
+		c := card(w.s, t, boardPlace(t), who)
 		c.Done = ix.Satisfied(t.ID)
 		out[t.ID] = c
 	}
@@ -241,7 +252,7 @@ func (w *webSource) cards(all []*ticket.Ticket, ix *link.Index) map[string]web.T
 			continue
 		}
 		place := link.PlaceOf(path)
-		c := card(t, place, who)
+		c := card(w.s, t, place, who)
 		c.Done = ix.Satisfied(id)
 		if place == link.PlaceLogbook {
 			c.FiledAt, _ = ticket.LogbookFolderDay(filepath.Base(filepath.Dir(path)), time.Local)
@@ -255,15 +266,30 @@ func (w *webSource) cards(all []*ticket.Ticket, ix *link.Index) map[string]web.T
 
 // card is one ticket as the page lists it, its people under the jaira names
 // who gives them.
-func card(t *ticket.Ticket, place link.Place, who *people.List) web.Ticket {
+func card(s *ticket.Store, t *ticket.Ticket, place link.Place, who *people.List) web.Ticket {
+	short, left := shortPathOn(s, t)
 	return web.Ticket{
+		ShortPath: short, NotChecked: left, AcceptedAway: t.AcceptedAway,
 		ID: t.ID, Handle: ticket.Handle(t.ID), Title: t.Title, Lane: t.Status, Direct: true,
 		Place: string(place), Goal: t.Goal, Tags: t.Tags,
 		Creator: who.Canonical(t.Creator), Assignee: who.Canonical(t.Assignee), UpdatedBy: who.Canonical(t.UpdatedBy),
-		CreatedAt: t.CreatedAt, UpdatedAt: t.UpdatedAt, BehindRef: t.BehindRef,
+		CreatedAt: t.CreatedAt, UpdatedAt: t.UpdatedAt,
 		Board:    boardName(t),
 		Question: strings.TrimSpace(t.Question) != "",
 	}
+}
+
+// shortPathOn is the short path t is on and what its board leaves unchecked
+// for it. The lanes are read for such a ticket only.
+func shortPathOn(s *ticket.Store, t *ticket.Ticket) (string, []string) {
+	if !t.Bugfix() {
+		return "", nil
+	}
+	var left []string
+	if lanes, err := boardLanes(s, t.Board); err == nil {
+		left = lanes.NotChecked(t)
+	}
+	return ticket.ShortPathBugfix, left
 }
 
 // rejection reads what 'jaira reject' wrote onto a ticket, nil when it was
@@ -304,7 +330,7 @@ func (w *webSource) shown(t *ticket.Ticket, path string) (*ticket.Ticket, string
 		return nil, "", err
 	}
 	for _, x := range oncePerTicket(all) {
-		if x.ID != t.ID || x.ReadOnly || x.BehindRef || x.Path == path {
+		if x.ID != t.ID || x.RefOnly || x.BehindRef || x.Path == path {
 			continue
 		}
 		raw, err := os.ReadFile(x.Path)
@@ -320,7 +346,7 @@ func (w *webSource) shown(t *ticket.Ticket, path string) (*ticket.Ticket, string
 		}
 		path = x.Path
 	}
-	return w.s.Newest(t), path, nil
+	return t, path, nil
 }
 
 // Ticket is one ticket opened on the page, read the way 'jaira show' reads
@@ -341,13 +367,16 @@ func (w *webSource) Ticket(id string) (web.TicketDetail, error) {
 	}
 	place := link.PlaceBoard
 	switch {
-	case t.ReadOnly:
+	case t.RefOnly:
 		place = link.PlaceRef
 	case w.s.FiledAwayIDs()[t.ID] == path:
 		place = link.PlaceOf(path)
 	}
-	d := web.TicketDetail{ID: t.ID, Handle: ticket.Handle(t.ID), Title: t.Title, Lane: t.Status, Place: string(place), Goal: t.Goal, Context: t.Context, BehindRef: t.BehindRef,
-		Assignee: coreidentity.People(w.s.Root).Canonical(t.Assignee)}
+	d := web.TicketDetail{ID: t.ID, Handle: ticket.Handle(t.ID), Title: t.Title, Lane: t.Status, Place: string(place), Goal: t.Goal, Context: t.Context,
+		Assignee: coreidentity.People(w.s.Root).Canonical(t.Assignee), AcceptedAway: t.AcceptedAway}
+	if d.ShortPath, d.NotChecked = shortPathOn(w.s, t); d.ShortPath != "" {
+		d.ShortPathWhy = t.ShortPathWhy
+	}
 	if place == link.PlaceArchive {
 		d.Rejected = rejection(path, coreidentity.People(w.s.Root))
 	}
@@ -360,18 +389,25 @@ func (w *webSource) Ticket(id string) (web.TicketDetail, error) {
 	return d, nil
 }
 
-// Lanes is the board's lanes in its order, each with the kind the page
-// colours it by.
-func (w *webSource) Lanes() ([]web.Lane, error) {
+// Boards is every board 'jaira boards' lists, each with its lanes in its order
+// and the kind the page colours a lane by.
+func (w *webSource) Boards() ([]web.Board, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	set, err := lane.Load(w.s.Root)
-	if err != nil {
-		return nil, err
-	}
-	var out []web.Lane
-	for _, l := range set.Lanes {
-		out = append(out, web.Lane{ID: l.ID, Name: l.Name, Kind: laneKind(l)})
+	var out []web.Board
+	for _, name := range lane.AllBoards(w.s.Root) {
+		set, err := lane.LoadBoard(w.s.Root, name)
+		if errors.Is(err, lane.ErrNoSuchBoard) {
+			continue // gone since it was listed
+		}
+		if err != nil {
+			return nil, err
+		}
+		b := web.Board{Name: cmp.Or(name, lane.DefaultBoardName)}
+		for _, l := range set.Lanes {
+			b.Lanes = append(b.Lanes, web.Lane{ID: l.ID, Name: l.Name, Kind: laneKind(l)})
+		}
+		out = append(out, b)
 	}
 	return out, nil
 }

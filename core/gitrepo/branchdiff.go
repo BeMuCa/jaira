@@ -1,6 +1,9 @@
 package gitrepo
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 // BranchSegments splits a branch name into its words: runs of letters and
 // digits, so "feat/eh6z0n-diff-view" gives "feat", "eh6z0n", "diff", "view".
@@ -16,22 +19,31 @@ func BranchSegments(branch string) []string {
 // wins: an old experiment under the same handle must not shadow the work. ""
 // when none does.
 func (r *Repo) BranchFor(handle string) string {
-	out, err := r.run("for-each-ref", "--sort=-committerdate", "--format=%(refname:short)", "refs/heads", "refs/remotes")
-	if err != nil {
-		return ""
-	}
-	for _, name := range strings.Split(out, "\n") {
-		name = strings.TrimSpace(name)
-		if name == "" || strings.HasSuffix(name, "/HEAD") {
-			continue
-		}
-		for _, seg := range BranchSegments(name) {
-			if strings.EqualFold(seg, handle) {
-				return name
-			}
-		}
+	if own, err := r.branchesNamed(handle); err == nil && len(own) > 0 {
+		return own[0]
 	}
 	return ""
+}
+
+// branchesNamed lists every local and remote branch whose name carries handle,
+// the one with the newest commit first.
+func (r *Repo) branchesNamed(handle string) ([]string, error) {
+	out, err := r.run("for-each-ref", "--sort=-committerdate", "--format=%(refname:short)", "refs/heads", "refs/remotes")
+	if err != nil {
+		return nil, err
+	}
+	var own []string
+	for _, name := range strings.Split(out, "\n") {
+		if name = strings.TrimSpace(name); !strings.HasSuffix(name, "/HEAD") && namesHandle(name, handle) {
+			own = append(own, name)
+		}
+	}
+	return own, nil
+}
+
+// namesHandle reports a branch name with handle as one of its segments.
+func namesHandle(branch, handle string) bool {
+	return slices.ContainsFunc(BranchSegments(branch), func(seg string) bool { return strings.EqualFold(seg, handle) })
 }
 
 // Base returns the branch a ticket branch is reviewed against: master, else

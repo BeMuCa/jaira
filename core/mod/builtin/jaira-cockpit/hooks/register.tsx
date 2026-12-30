@@ -1,9 +1,9 @@
 import { atom, read, update } from 'claude-code'
 import type { ElementTable, EngineInterface, PromptSubmitInput, PromptSubmitResult, Register } from 'claude-code'
-import type { BoardView, CacheState, ThreadTally } from '../types'
+import type { BoardView, CacheState, Presence, ThreadTally } from '../types'
 import {
   acceptTreeFor, asksOfTicket, type Board, type Boards, boardArgs, errorOf, inLogbook, type Missing, withBoard, type Asks, questionsOf, runningOf, branchesFor, carrierFor, type Carrier, commitNaming, defaultBranchOf, remoteFor, type Forge, newWorktreeFor, worktreeOfBranch, pendingOf, ticketsNamed, originOf, hasPullRequest, onHost, repoViewCommand, targetRepoOf,
-  explanationNotes, explanationOf, huntOf, isOlder, lightOf, lanesOf, MIN_JAIRA, otherBoardsOf, owedOf, stalledOf, unblockedBy, pullRequestsCommand, stepAfterAccept, type StepAfterAccept, noteOf, whoOf, mainRepoOf, otherRefusal, ownTreeFor, questionChoices, diskOf, snapshotOf, versionOf, withoutWarnings, upwards, worktreeFor,
+  aliveIn, diedOf, explanationNotes, explanationOf, huntOf, isOlder, lightOf, lanesOf, MIN_JAIRA, otherBoardsOf, owedOf, STALLED_MS, stalledOf, isWaitingNoted, WAITS_MS, unblockedBy, pullRequestsCommand, stepAfterAccept, type StepAfterAccept, groupsOf, hasRunOut, KILLS_SCRIPT, killsOf, type Kills, noteOf, whoOf, mainRepoOf, otherRefusal, ownTreeFor, questionChoices, diskOf, snapshotOf, versionOf, withoutWarnings, upwards, worktreeFor,
   offeredRelease, parse, upgradeCheckOf, lanesBetween, prWhenOf, pullRequestsIn, pullRequestsOf, sameAddress,
   clipLines, commitsOf, titleOf, createdHandle, DIFF_LINES, notePaths, decisionLines, executionOf, chosenItems, decisionWaits, phoneAskOf, phoneDecisionOf, type PhoneAsk, type PhoneDecision, waitsForAnswer, oneLine, decisionsOf, followTitle, gapItems, answered, isSeenLimit, markNew, returnedOf, turnOf, languageOf, NOTE_MARK, reasonOf, reasonPrompt, releaseLines, rephrasedOf, seenItemsOf, seenProof, seenToTick, type SeenItem, standOf, storyOf, translatePrompt,
   IN_TURN, type Action, type Agent, type Reached, type GapItem, type Hunt, type HuntState, type Returned, type Story, type NoteClass, type Option, type Waiting,
@@ -14,6 +14,8 @@ import {
   agentName, AGENT_ORIGINS, asideOf, capped, clipReport, fitTranslations, heldLabel, heldOf, DIGESTED, isAgentReport, isAside, isUnread, isUnscoped, keyOf, listReports, NOTIFICATION,
   ALL_REPORTS, projectKeys, reportArgs, reportId, REPORTS_SHOWN, reportsIn, reportTickets, reportTranslatePrompt, rewriteRow, showReport, stamp, ticketOfKey, TICKETS, VIEW_START, type Report, type Reports, type ViewAt,
 } from './filter.ts'
+import { AT_COMPUTER, BY_PERSON, isWriting, leaveOf, presenceOf, returnOf, SILENT_MS } from './presence.ts'
+import { handedOf, isTeamleadStart, MAIL_EVERY_MS, mailLine, TEAMLEAD_SKILL } from './mail.ts'
 import { body, peerAddress, peerName, peerText, source } from './frame.ts'
 import { add, appended, emptyTotals, row, rowsOf, type Totals } from './metrics.ts'
 import { COLORS, cycled, HATS, NO_FILTER, overviewOf, pickOf, prsOf, stoneOf, workerKey, workersOf, type Overview } from './overview.ts'
@@ -27,7 +29,7 @@ import { executeRefusal, fieldTexts, filterWords, type Lost, overviewWords, t } 
 import { kindOf, kindOfPress, type Outcome, ROUTE } from './triage.ts'
 import { HEADS, type HeadKind, type Note, NOTES, type NoteKind, type Outcome as PhoneOutcome } from './phone-words.ts'
 import { reportRows, theirRows, workerRows, type OverviewKind, type Views } from './phone-overview.ts'
-import { answerNote, chosen, dialogAnswers, dialogQuestions, isAsShown, listedAsks, openLine, phoneReplyOf, questionsIn, recordOf, type Written } from './asks.ts'
+import { answerNote, askOfRecord, boardAnswersIn, chosen, dialogAnswers, dialogQuestions, isAsShown, isRecordedAt, listedAsks, openLine, phoneReplyOf, questionsIn, readsAs, recordOf, type BoardAnswer, type Written } from './asks.ts'
 import { answer as answerThread, answeredBy, answeredLate, answerLine, askKey, askTexts, asksOf, asksTranslatePrompt, classifyPrompt, file, filed, isSame, listThreads, moved, parseFiling, recent, seenBy, settled, tally, titled, untitled, watched, whenOf, type Ask, type Settled, type Thread } from './threads.ts'
 
 // The engine follows `$` only into functions declared in this same file, and
@@ -102,6 +104,8 @@ const workersColorsAtom = atom({ plugin: 'jaira-cockpit', key: 'workersColors' }
 const workersHatsAtom = atom({ plugin: 'jaira-cockpit', key: 'workersHats' } as const, {})
 const workersFrameAtom = atom({ plugin: 'jaira-cockpit', key: 'workersFrame' } as const, 0)
 
+const presenceAtom = atom({ plugin: 'jaira-cockpit', key: 'presence' } as const, AT_COMPUTER)
+
 const MESSAGE = 'cockpit-message'
 const ACCEPTANCE = 'cockpit-acceptance'
 const EXPLANATION = 'cockpit-explanation'
@@ -175,6 +179,12 @@ let done: Ask[] = []
 // The open questions as the model was last told them ('' for none), and the
 // session it was told in: /clear starts another one without a session.start.
 let toldAsks = { session: '', line: '' }
+// Whether the model of that session was told that the person is not at the
+// computer; what `jaira back` said of an absence until the model has it; and when
+// the person last wrote here.
+let toldAway = ''
+let returning = ''
+let wroteAt: number | undefined
 // The Explain and Discuss chats this session opened, by their tab's label
 // (`<id>/explain`), with when: the tab goes once the chat has done its part.
 // copy is the ticket file pulled into the main checkout for the chat
@@ -208,12 +218,23 @@ const REAP_EVERY_MS = 10 * 60_000
 // isWhole: no board was left out for a read that failed. at, asked: when it
 // was taken, and which questions were marked as told by then - what came after
 // it, it says nothing about.
-let lastLook: { boards: Board[]; isWhole: boolean; tabs: Tab[]; at: number; asked: string[] } | undefined
+let lastLook: { boards: Board[]; isWhole: boolean; tabs: Tab[]; listed: boolean; bin: string | undefined; kills: { before: Kills; after: Kills } | undefined; at: number; asked: string[] } | undefined
+// The look wakeForDied judged last, as judged below.
+let judgedAlive: typeof lastLook
 // The look wakeForQuestions judged last: where the board is no longer read, an
 // old one says nothing new about what is still asked.
 let judged: typeof lastLook
 const STALLED_PREFIX = 'stalled:'
+const ALIVE_PREFIX = 'alive:'
+const DIED_PREFIX = 'died:'
 const ASKED_PREFIX = 'asked:'
+const TEAMLEAD_PREFIX = 'teamlead:'
+// Whether everything jaira gave this session was heard here: not at its start, nor after
+// an answer or a wake that failed. Then jaira is asked for what it has not read again.
+let isMailHeard = false
+let isAskingMail = false
+// The messages this session was woken for, or will be once it is idle.
+let mailTold = { session: '', keys: new Set<string>() }
 // Questions seen on the board and not told yet, and since when: the worker
 // that set one is given a moment to send it.
 const unasked = new Map<string, { question: string; since: number }>()
@@ -281,9 +302,9 @@ async function isTakenUp($: EngineInterface, start: NonNullable<typeof carrying>
   return carrying === undefined || await isTicket($, await $.session.cwd(), ticket)
 }
 
-async function run($: EngineInterface, argv: string[], cwd: string, timeoutMs = 15_000) {
+async function run($: EngineInterface, argv: string[], cwd: string, timeoutMs = 15_000, env?: Record<string, string>) {
   try {
-    return await $.process.run(argv, { cwd, timeoutMs })
+    return await $.process.run(argv, { cwd, timeoutMs, ...(env === undefined ? {} : { env }) })
   } catch {
     return undefined
   }
@@ -834,7 +855,11 @@ async function refreshBoard($: EngineInterface): Promise<void> {
   const { boards, missing } = await readBoards($, board.dir)
   // Without the default board the band keeps what it last showed.
   if (missing.some(m => m.name === 'default')) return
-  const { bin, tabs, agents } = await agentsOf($, board.dir)
+  // Before the tabs and after: one ended between the two is in either.
+  const before = await killsNow($)
+  const { bin, tabs, listed, agents } = await agentsOf($, board.dir)
+  const after = await killsNow($)
+  const kills = before && after && { before, after }
   await askMe($, board.dir)
   const view: BoardView = { waiting: [], theirs: [], counts: { worker: 0, review: 0, person: 0 } }
   const isWhole = missing.length === 0
@@ -846,7 +871,7 @@ async function refreshBoard($: EngineInterface): Promise<void> {
     view.counts.review += other.counts.review
     view.counts.person += other.counts.person
   }
-  lastLook = { boards, isWhole, tabs, at, asked }
+  lastLook = { boards, isWhole, tabs, listed, bin, kills, at, asked }
   await update($, boardAtom, () => view)
   await settleNotice($, boards, isWhole)
   await settleMoved($, board.dir, boards.map(b => b.list))
@@ -938,12 +963,81 @@ async function wakeForStalled($: EngineInterface): Promise<void> {
   for (const { id, lane, status, since } of boards.flatMap(b => stalledOf(b.lanes, b.list, tabs, now, answeredAt))) {
     const key = `${STALLED_PREFIX}${root}:${id}`
     if (await isMarked($, key, said => typeof said === 'number' && said >= since)) continue
+    if (await mayStillWait($, id, now - since)) continue
     if (await othersToTell($, board.dir, id)) continue
     await mark($, key, since)
     void wake($, t.toSessionStalled(id, lane, t.stalledHow(status), Math.floor((now - since) / 60_000)), () => unmark($, key))
   }
   const keys = await markedKeys($, STALLED_PREFIX)
   for (const old of keys.slice(0, Math.max(0, keys.length - 100))) await unmark($, old)
+}
+
+// Whether a worker that stands still for so long said it would wait: then it
+// has until WAITS_MS. A ticket that cannot be read counts as one that did not.
+async function mayStillWait($: EngineInterface, id: string, still: number): Promise<boolean> {
+  if (!board || still >= WAITS_MS) return false
+  const shown = await run($, ['jaira', 'show', id, '--json'], await ticketDir($, board, id))
+  return shown?.exitCode === 0 && isWaitingNoted(shown.stdout)
+}
+
+type Alive = { labels: string[]; kills: Kills }
+async function kept<T>($: EngineInterface, key: string): Promise<T | undefined> {
+  return (unstored.get(key) ?? (await $.store.get(key).catch(() => undefined))) as T | undefined
+}
+// One for each Herdr: a session sees the tabs of its own alone.
+async function aliveKeyOf($: EngineInterface, bin: string | undefined): Promise<string> {
+  return `${ALIVE_PREFIX}${await project($)}:${bin ?? ''}`
+}
+// undefined: it could not be counted, as on a machine out of memory.
+async function killsNow($: EngineInterface): Promise<Kills | undefined> {
+  const known = await kept<Alive>($, await aliveKeyOf($, await herdr($)))
+  const counted = await run($, ['sh', '-c', KILLS_SCRIPT, 'sh', ...groupsOf(known?.kills ?? {})], board!.dir)
+  return counted?.exitCode === 0 ? killsOf(counted.stdout) : undefined
+}
+
+// An agent that ended in the middle of its ticket wakes the teamlead within two
+// minutes, with the reason where Linux ended it for lack of memory: nothing
+// else says so, and the 20 minutes of a standstill are long for a ticket nobody
+// works. Who was alive is kept in the store all sessions share, so one that was
+// ended along with its workers, and starts again, still learns of them. Whose it
+// is to say goes as for a worker that stands still.
+async function wakeForDied($: EngineInterface): Promise<void> {
+  if (await carries($)) return
+  // An old look, where the board could not be read since, says nothing new.
+  if (!board || lastLook === undefined || !lastLook.listed || lastLook === judgedAlive) return
+  judgedAlive = lastLook
+  const { boards, tabs, at: now, isWhole, kills } = lastLook
+  const root = await project($)
+  const aliveKey = await aliveKeyOf($, lastLook.bin)
+  const before = await kept<Alive>($, aliveKey)
+  // Counted before and not this time: the next look that can says who ended and
+  // why. Never counted, as on Windows: said without a reason.
+  if (kills === undefined && before?.kills.all !== undefined) return
+  const oom = hasRunOut(before?.kills, kills?.after)
+  const died = boards.flatMap(b => diedOf(b.lanes, b.list, tabs, before?.labels ?? [], oom === true))
+  const prefix = `${DIED_PREFIX}${root}:`
+  for (const { label, id, lane } of died) {
+    // Another session may have seen it in the same minute, and told it.
+    if (await isMarked($, `${prefix}${label}`, x => now - ((x as { at?: number } | undefined)?.at ?? -Infinity) < STALLED_MS)) continue
+    await mark($, `${prefix}${label}`, { at: now, id, lane, ...(oom === undefined ? {} : { oom }), told: false })
+  }
+  // After the marks: a session that ends between the two says it twice, never
+  // not at all. A board that could not be read keeps its agents for later.
+  const alive = aliveIn(tabs)
+  const unread = isWhole ? [] : (before?.labels ?? []).filter(l => !alive.includes(l) && !died.some(d => d.label === l))
+  await mark($, aliveKey, { labels: [...alive, ...unread], kills: kills?.before ?? {} } satisfies Alive)
+  for (const key of await markedKeys($, prefix)) {
+    const label = key.slice(prefix.length)
+    const x = await kept<{ at: number; id: string; lane: string; oom?: boolean; told: boolean }>($, key)
+    // Started again, or too long ago to be news to anybody.
+    if (x === undefined || alive.includes(label) || now - x.at > 24 * 60 * 60_000) {
+      await unmark($, key)
+      continue
+    }
+    if (x.told || (await othersToTell($, board.dir, x.id))) continue
+    await mark($, key, { ...x, told: true })
+    void wake($, t.toSessionDied(x.id, label, x.lane, x.oom), () => mark($, key, { ...x, told: false }))
+  }
 }
 
 // A question on the board nobody told this session of - its message lost, or
@@ -1003,7 +1097,9 @@ async function keepWarm($: EngineInterface, threshold: number, limit: number): P
   }
   if (running.length + asked.length === 0) return
   const records = await readRecords($).catch(() => [])
-  const still = await mine(look.boards.flatMap(b => stalledOf(b.lanes, b.list, look.tabs, at, id => carrierOf(records, id)?.lastAnswerAt)))
+  const quiet = await mine(look.boards.flatMap(b => stalledOf(b.lanes, b.list, look.tabs, at, id => carrierOf(records, id)?.lastAnswerAt)))
+  const waits = await Promise.all(quiet.map(x => mayStillWait($, x.id, at - x.since)))
+  const still = quiet.filter((_, i) => !waits[i])
   // Asked again last, with no wait between it and the sending: meanwhile the
   // person may have started a turn, or another line may have woken the session.
   if (!(await isNudgeDue($, threshold, limit))) return
@@ -1028,12 +1124,49 @@ async function isNudgeDue($: EngineInterface, threshold: number, limit: number):
   })
 }
 
+// Messages of colleagues wake the teamlead's session, and no other of the person's.
+// jaira gives each to one session; nobody asks the model whether there are any.
+async function wakeForMail($: EngineInterface): Promise<void> {
+  if (isAskingMail || !board) return
+  isAskingMail = true
+  try {
+    if (await carries($)) return
+    const session = await fullId($)
+    if (session === undefined || (await $.store.get(TEAMLEAD_PREFIX + session)) !== true) return
+    // Set before the wait, so that a wake that fails meanwhile still counts.
+    const fresh = isMailHeard ? [] : ['--fresh']
+    isMailHeard = true
+    const r = await run($, ['jaira', 'answering', 'next', '--json', '--session', session, ...fresh], board.dir, 45_000)
+    const keys = r?.exitCode === 0 ? handedOf(r.stdout) : undefined
+    if (keys === undefined) isMailHeard = false
+    if (mailTold.session !== session) mailTold = { session, keys: new Set() }
+    const told = mailTold.keys
+    const news = keys?.filter(k => !told.has(k)) ?? []
+    if (news.length === 0) return
+    for (const k of news) told.add(k)
+    // Not waited for: it enters once the session is idle, which may take long.
+    void wake($, mailLine(news), async () => {
+      for (const k of news) told.delete(k)
+      isMailHeard = false
+    })
+  } finally {
+    isAskingMail = false
+  }
+}
+
+async function isTeamleadNow($: EngineInterface): Promise<void> {
+  const session = await fullId($)
+  if (session === undefined || (await carries($))) return
+  await $.store.set(TEAMLEAD_PREFIX + session, true)
+}
+
 // The minute's steps, one after the other: one that fails does not take the
 // next with it.
 async function eachMinute($: EngineInterface, threshold: number, nudgeLimit: number): Promise<void> {
   await refreshBoard($).catch(() => undefined)
   // Not waited for: the model may take minutes over many tickets.
   void prepareForPhone($).catch(() => undefined)
+  await wakeForDied($).catch(() => undefined)
   await wakeForStalled($).catch(() => undefined)
   await wakeForQuestions($).catch(() => undefined)
   await keepWarm($, threshold, nudgeLimit).catch(() => undefined)
@@ -1208,8 +1341,8 @@ async function ticketHere($: EngineInterface, b: { dir: string; repo: string }, 
 // host does not say which - so it may have done its work.
 type Done = { ok: true; out: string } | { ok: false; why: string; isUnknown?: true }
 
-async function jaira($: EngineInterface, cwd: string, args: string[]): Promise<Done> {
-  const r = await run($, ['jaira', ...args], cwd, 30_000)
+async function jaira($: EngineInterface, cwd: string, args: string[], env?: Record<string, string>): Promise<Done> {
+  const r = await run($, ['jaira', ...args], cwd, 30_000, env)
   if (r === undefined) return { ok: false, why: t.noAnswer, isUnknown: true }
   if (r.exitCode !== 0) return { ok: false, why: withoutWarnings(r.stderr || r.stdout) || `jaira exited ${r.exitCode}` }
   return { ok: true, out: withoutWarnings(r.stdout) }
@@ -1218,7 +1351,7 @@ async function jaira($: EngineInterface, cwd: string, args: string[]): Promise<D
 // A press's move. Where jaira gave no answer the ticket says whether it went
 // through: in `to` it did, and the press goes on from there (J5PZMF).
 async function moveTo($: EngineInterface, dir: string, id: string, to: string, ...flags: string[]): Promise<Done> {
-  const done = await jaira($, dir, ['move', id, '--to', to, ...flags])
+  const done = await jaira($, dir, ['move', id, '--to', to, ...flags], BY_PERSON)
   if (done.ok || done.isUnknown !== true) return done
   await say($, t.moveUnknown(id, to))
   const shown = await run($, ['jaira', 'show', id, '--json'], dir)
@@ -1386,8 +1519,9 @@ async function accepting($: EngineInterface, w: Waiting, to: string, share: numb
   // are tried from where the ticket is first, so an open definition-of-done
   // item opens no pull request either. The approvals the chain itself writes
   // are not there yet, so that refusal is left to the step that writes them.
+  // Asked as the person's: under the mandate it would be judged as the teamlead's.
   const refusalTo = async (lane: string, also: readonly string[] = []) => {
-    const dry = await run($, ['jaira', 'move', w.id, '--to', lane, '--dry-run', '--json'], dir, 30_000)
+    const dry = await run($, ['jaira', 'move', w.id, '--to', lane, '--dry-run', '--json'], dir, 30_000, BY_PERSON)
     return dry === undefined ? t.gatesUnread : dry.exitCode === 0 ? undefined : otherRefusal(dry.stderr || dry.stdout, also)
   }
   const chained = (w.acceptVia ?? []).length > 0
@@ -2664,6 +2798,7 @@ async function phoneAnswer($: EngineInterface, ask: PhoneAsk, share: number): Pr
     case 'answer': return answerFromPhone($, ask)
     case 'explain-ticket': return chatFromPhone($, ask, 'explain')
     case 'discuss': return chatFromPhone($, ask, 'discuss')
+    case 'continue-here': return goOnFromPhone($, ask)
     case 'overview-workers': return workersForPhone($, share)
     case 'overview-board': return boardForPhone($)
     case 'overview-prs': return prsForPhone($)
@@ -2720,7 +2855,7 @@ async function phoneAsks($: EngineInterface, share: number): Promise<void> {
 }
 
 // The asks that start something: one that broke may have done it.
-const ACTS: ReadonlySet<string> = new Set(['answer', 'explain-ticket', 'discuss'])
+const ACTS: ReadonlySet<string> = new Set(['answer', 'explain-ticket', 'discuss', 'continue-here'])
 
 async function answerPhone($: EngineInterface, dir: string, ask: PhoneAsk, share: number): Promise<void> {
   let said: PhoneAnswer
@@ -2844,6 +2979,108 @@ async function answerFromPhone($: EngineInterface, { text }: PhoneAsk): Promise<
   return { ok: true, answer, outcome: { kind: 'answerSent', ...(more.length > 0 ? { notes: more } : {}) } }
 }
 
+// ── what the person answered on the board (BDA5BZ) ───────────────────────
+
+// Comms leaves an answer in a file, and any cockpit of the project carries it
+// out as a pick in its own pane. Which of several does is decided by the list:
+// the settled question is marked as sending until the answer went out, so that
+// another cockpit takes over where one ended in between. Better twice, rarely,
+// than never. dealt: when jaira was last told to forget one.
+const FORGET_AGAIN_MS = 60_000
+const SENDING_MS = 30_000
+const dealt = new Map<string, number>()
+let takingAnswers = false
+
+async function boardAnswers($: EngineInterface): Promise<void> {
+  if (takingAnswers || !board) return
+  takingAnswers = true
+  try {
+    const path = `${await questionsDir($)}/answers.json`
+    if (!(await $.fs.exists(path)) || await carries($)) return
+    for (const b of boardAnswersIn(await $.fs.read(path), await project($))) {
+      const key = `${b.file} ${b.at}`
+      const now = await $.clock.now()
+      const told = dealt.get(key)
+      if (told !== undefined && now - told < FORGET_AGAIN_MS) continue
+      if (told === undefined && !(await passOn($, b).catch(() => false))) continue
+      dealt.set(key, now)
+      await run($, ['jaira', 'inbox', 'answer-taken', b.file], board.dir)
+    }
+  } finally {
+    takingAnswers = false
+  }
+}
+
+// Whether the answer is dealt with; if not, it is looked at again.
+async function passOn($: EngineInterface, b: BoardAnswer): Promise<boolean> {
+  if (b.closed === true) {
+    await closeFromBoard($, b)
+    return true
+  }
+  const over = await answerFromBoard($, b)
+  if (over === 'later') return false
+  for (const a of over) {
+    const went = await reachOne($, a, answerLine(a, b.answer), true)
+    if (went.to === 'nobody') await say($, `${answerLine(a, b.answer)}\n${t.phoneAskNowhere}`)
+  }
+  if (over.length > 0) {
+    await commit($, l => ({ ...l, done: l.done.map(({ sending, ...a }) => (sending === undefined || isRecordedAt(a, b) ? a : { ...a, sending })) }))
+  }
+  return true
+}
+
+// One the person closed there goes off the list as x takes it off, and no session
+// hears of it. jaira wrote its record already, and one on no list is done.
+async function closeFromBoard($: EngineInterface, b: BoardAnswer): Promise<void> {
+  await change($, ts => answerThread(ts, new Set(asksOf(ts).filter(a => isRecordedAt(a, b) && readsAs(a, b)).map(askKey)), turn), 'dismissed')
+}
+
+// Files the answer, and answers with the question it is to be passed on for;
+// 'later' while another cockpit is passing it on.
+async function answerFromBoard($: EngineInterface, b: BoardAnswer): Promise<Ask[] | 'later'> {
+  const not = async (why: string) => {
+    await say($, why)
+    return []
+  }
+  const answers = new Map<string, string>()
+  const over = await change($, ts => {
+    answers.clear()
+    for (const a of asksOf(ts)) if (isRecordedAt(a, b) && readsAs(a, b)) answers.set(askKey(a), b.answer)
+    return answers.size === 0 ? ts : answerThread(ts, answers, turn)
+  }, 'answered', answers, true, true)
+  if (over.length > 0) return over
+  if (asksOf(threads).some(a => isRecordedAt(a, b))) return not(t.phoneAskChanged)
+  const before = done.find(a => isRecordedAt(a, b))
+  // Another cockpit took the same answer.
+  if (before?.answer === b.answer) return before.sending === undefined ? [] : fileUnsent($, b)
+  if (before !== undefined) return not(before.answer === undefined ? t.askGone : t.askAnswered(before.answer))
+  const text = await $.fs.read(`${await questionsDir($)}/${b.file}`).catch(() => '')
+  const open = askOfRecord(text, b)
+  return open === undefined ? not(t.askGone) : fileUnsent($, b, open)
+}
+
+// Marks the settled question as being passed on by this cockpit: one that
+// another left unsent, or one open in its file alone (open). The record and the
+// note are written anew too: the other may have ended before them.
+async function fileUnsent($: EngineInterface, b: BoardAnswer, open?: Ask): Promise<Ask[] | 'later'> {
+  let mine: Ask | undefined
+  let isSent = false
+  await commit($, (l, now) => {
+    const x = l.done.find(a => isRecordedAt(a, b))
+    mine = undefined
+    isSent = x !== undefined && x.sending === undefined
+    if (isSent || (x?.sending !== undefined && now - x.sending < SENDING_MS)) return l
+    if (x !== undefined) mine = { ...x, sending: now }
+    else if (open !== undefined) mine = { ...open, answeredAt: now, settled: 'answered', answer: b.answer, sending: now }
+    return mine === undefined ? l : { ...l, done: recent([mine, ...l.done.filter(a => a !== x)], now) }
+  })
+  if (mine === undefined) return isSent ? [] : 'later'
+  await showThreads($)
+  await record($, mine)
+  noteAnswers($, [mine])
+  return [mine]
+}
+
 // Explain or Discuss on the whole ticket: the chat the button here opens.
 async function chatFromPhone($: EngineInterface, { ticket }: PhoneAsk, kind: 'explain' | 'discuss'): Promise<PhoneAnswer> {
   const w = await readWaiting($, ticket)
@@ -2851,6 +3088,21 @@ async function chatFromPhone($: EngineInterface, { ticket }: PhoneAsk, kind: 'ex
   if (kind === 'discuss' && w.question === '') return no('decided', t.phoneNoQuestion(w.id))
   let said = no('busy', t.phoneChatBusy(w.id))
   await once($, w.id, () => openChat($, w.id, kind, w.backTo, (answer, came) => { said = came === 'chatOpened' ? { ok: true, answer, outcome: { kind: came } } : no(came, answer) }))
+  return said
+}
+
+// Go on here, under a give-back whose computer did not answer.
+async function goOnFromPhone($: EngineInterface, { ticket: id }: PhoneAsk): Promise<PhoneAnswer> {
+  if (!board) return no('noBoard', t.phoneNoBoard)
+  const { dir } = board
+  let said = no('busy', t.phoneBusy(id))
+  await once($, id, async () => {
+    const h = await goOnHere($, id, dir)
+    const isOn = h.who === 'old' || h.who === 'new'
+    said = isOn ? { ok: true, answer: t.phoneGoesOn(id, h.who), outcome: { kind: 'goesOnHere' } } : no('unclear', h.text)
+    await jaira($, dir, ['note', id, `cockpit: ${isOn ? `goes on on this computer with ${t.whom(h.who)}` : 'going on on this computer failed'} - ${h.why}`])
+    await refreshBoard($)
+  })
   return said
 }
 
@@ -3181,7 +3433,10 @@ async function givingBack($: EngineInterface, id: string, lane: string, to: stri
   // Back to an earlier lane needs no --force since jaira 0.3.7 (MIN_JAIRA),
   // so any other refusal of the move still stops it. The move goes first: a
   // note written before a refused move would say the ticket went back.
-  const moved = await moveTo($, dir, id, to)
+  // The worker is handed the ticket below, once the reason is on it. A jaira
+  // that knows no --no-continue does nothing of its own after a move.
+  let moved = await moveTo($, dir, id, to, '--no-continue')
+  if (!moved.ok && /unknown flag: --no-continue/.test(moved.why)) moved = await moveTo($, dir, id, to)
   if (movedBefore(moved, id, to)) return movedFirst($, t.giveBack, id, to)
   if (!moved.ok) return fail($, `${t.giveBack} ${id}`, moved.why, moved.isUnknown ? { kind: 'unclear' } : { kind: 'refused', what: moved.why })
   await onMoved?.()
@@ -3241,6 +3496,8 @@ async function handOver($: EngineInterface, id: string, round: Round, share: num
     const [who, where = ''] = r.out.split(' ')
     return { who: who === 'old' ? 'old' : 'new', note: { kind: who === 'old' ? 'sameWorker' : 'newWorker' }, why: `its worker runs on another machine, in ${where}`, worker: `${where} (another machine: keep server.sh watch running)` }
   }
+  const away = await elsewhere($, id, dir, round, none, unsure)
+  if (away !== undefined) return away
   const bin = await herdr($)
   // No Herdr: nobody to hand it to from here; the board says where it is.
   if (bin === undefined) return none('no Herdr in this session')
@@ -3322,6 +3579,62 @@ async function handOver($: EngineInterface, id: string, round: Round, share: num
   if (after?.exitCode === 0 && left === undefined) return none(failed, `${why}; ${where}; `)
   const look = left === undefined ? 'whether a tab came up could not be read' : `tab ${left.label} is open`
   return unsure(`${why}; ${where}; ${failed}; ${look}`, `${failed}; ${look}`)
+}
+
+// A ticket another computer of the person works goes on there: jaira finds which,
+// and asks it. undefined for one that is worked here, and from a jaira that does
+// not know the command. It waits up to 100 seconds for that computer's answer.
+async function elsewhere($: EngineInterface, id: string, dir: string, round: Round, none: (reason: string) => Handed, unsure: (why: string, reason: string) => Handed): Promise<Handed | undefined> {
+  const r = await run($, ['jaira', 'worker', 'continue', id, '--elsewhere', '--json'], dir, 180_000)
+  if (r === undefined) {
+    const reason = 'jaira did not say in time whether another computer works it'
+    return unsure(reason, reason)
+  }
+  if (r.exitCode === 2) return undefined
+  const said = parse<{ on?: string; went?: string; text?: string }>(withoutWarnings(r.stdout))
+  if (said?.went === 'there') return { who: 'there', note: { kind: 'onItsComputer' }, why: 'that one took it', worker: `on ${said.on} (another computer: it reports by 'jaira inbox')` }
+  if (said?.went !== 'silent') {
+    if (r.exitCode === 0) return undefined
+    const { message = '', reason = '' } = refusalOf(r.stderr)
+    const text = message || `jaira exited ${r.exitCode}`
+    return { ...none(text), why: forNote(reason) }
+  }
+  const silent = { ...none(said.text ?? ''), why: 'the other computer does not answer', note: { kind: 'computerSilent', what: said.on ?? '' } } as const
+  // The page on the phone has a button of its own for it.
+  if (forPhone.has(id)) return silent
+  const choice = await $.ui.ask(oneLine(`${round.head}. ${said.text}`), { options: [t.goOnHere, t.leaveThere], header: t.silentHeader }).catch(() => undefined)
+  return choice === t.goOnHere ? goOnHere($, id, dir) : silent
+}
+
+// The reason in what jaira prints with --json when it refuses.
+const refusalOf = (stderr: string): { message?: string; reason?: string } => {
+  // What it says while it waits stands above the reason.
+  const json = stderr.slice(Math.max(0, stderr.search(/^\{/m)))
+  return parse<{ error?: { message?: string; reason?: string } }>(json)?.error ?? { message: withoutWarnings(stderr).trim() }
+}
+// Everybody on the board's remote reads a ticket's notes: what a person's computers
+// and folders are called, and what one of them said, stays in the toast.
+const NOTED: Record<string, string> = { refused: 'the other computer refused it', other_clone: 'its worker runs in another clone on this computer', runs_elsewhere: 'another computer works it', changed: 'the ticket was changed meanwhile', with_a_person: 'it is with a person', at_dialog: 'its worker waits at a dialog', at_work: 'its worker is at work', offline: 'the remote is away' }
+const forNote = (reason = '') => NOTED[reason] ?? 'jaira refused it, for a reason shown to the person'
+
+// The ticket goes on on this computer, though another one works it: jaira writes
+// that down first, and tells the other one to stop its worker. text is what went
+// wrong in its words, for the person alone.
+async function goOnHere($: EngineInterface, id: string, dir: string): Promise<Handed & { text: string }> {
+  const own = await $.env.get('CLAUDE_CODE_MESSAGING_SOCKET')
+  const listens = async (parent: string) => parent.startsWith('uds:') && await $.fs.exists(parent.slice(4)).catch(() => false)
+  let parent: string | undefined
+  for (const p of [await parentOf($, dir, id), `uds:${own ?? ''}`]) if (parent === undefined && await listens(p)) parent = p
+  const r = await run($, ['jaira', 'worker', 'continue', id, '--here', ...(parent === undefined ? [] : ['--parent', parent]), '--json'], dir, 300_000)
+  const said = r?.exitCode === 0 ? parse<{ went?: string; text?: string }>(withoutWarnings(r.stdout)) : undefined
+  if (said?.went === 'same' || said?.went === 'new') {
+    const who = said.went === 'same' ? 'old' : 'new'
+    return { who, note: { kind: who === 'old' ? 'sameWorker' : 'newWorker' }, why: `the other computer did not answer; ${said.text ?? ''}`, worker: said.text ?? '', text: '' }
+  }
+  const refusal = r === undefined ? {} : refusalOf(r.stderr)
+  const text = r === undefined ? 'jaira worker continue --here gave no answer in time' : refusal.message || `jaira exited ${r.exitCode}`
+  const why = r === undefined ? text : forNote(refusal.reason)
+  return { who: 'unsure', why, text, worker: `none for sure: ${text} - look with 'jaira worker ls' before you start one`, note: { kind: 'noWorker' }, said: t.lookFirst(id, text) }
 }
 
 // Types text into the tab of the worker that carries a ticket, when one
@@ -3627,9 +3940,10 @@ async function dialog($: EngineInterface, input: unknown): Promise<(result: unkn
       return
     }
     const answeredAt = await $.clock.now()
+    const askedBy = await fullId($)
     for (const [i, a] of dialogQuestions(input).entries()) {
       const said = answers.get(a.title)
-      await record($, { ...(carrying === undefined ? {} : { ticket: carrying.ticket }), ...a, thread: i + 1, question: a.title, askedAt, ...(said !== undefined ? { answeredAt, answer: chosen(a.options, said), settled: 'answered' as const } : {}) })
+      await record($, { ...(carrying === undefined ? {} : { ticket: carrying.ticket }), ...a, thread: i + 1, question: a.title, askedAt, ...(askedBy === undefined ? {} : { askedBy }), ...(said !== undefined ? { answeredAt, answer: chosen(a.options, said), settled: 'answered' as const } : {}) })
     }
   }
 }
@@ -3673,15 +3987,15 @@ async function commit($: EngineInterface, f: (l: List, now: number) => List): Pr
 // The threads after a change, and every question it settled moved to the
 // pane's 'Answered' (CSQXKR): a pick, a filing, x, or its ticket moving on.
 // how: what settled them; answers: the person's words, by askKey. A question
-// asked or settled is recorded, and an answer noted on its ticket. Answers
-// what it settled.
-async function change($: EngineInterface, f: (ts: Thread[], now: number) => Thread[], how?: Settled, answers?: ReadonlyMap<string, string>, isAsWritten = false): Promise<Ask[]> {
+// asked or settled is recorded, and an answer noted on its ticket. isSending:
+// an answered one is marked as not passed on yet. Answers what it settled.
+async function change($: EngineInterface, f: (ts: Thread[], now: number) => Thread[], how?: Settled, answers?: ReadonlyMap<string, string>, isAsWritten = false, isSending = false): Promise<Ask[]> {
   let over: Ask[] = []
   const { before, after } = await commit($, (l, now) => {
     const next = f(l.threads, now)
     over = []
     if (next.length === l.threads.length && next.every((x, i) => x === l.threads[i])) return l
-    over = settled(l.threads, next, now, how, answers, isAsWritten)
+    over = settled(l.threads, next, now, how, answers, isAsWritten).map(a => (isSending && a.settled === 'answered' ? { ...a, sending: now } : a))
     return { threads: next, done: recent([...over, ...l.done], now) }
   })
   if (after === before) return over
@@ -4007,17 +4321,117 @@ async function enter($: EngineInterface, e: PromptSubmitInput, next: (e: PromptS
   const asks = open.length === 0 ? '' : openLine(open, await questionsDir($))
   const session = await sessionId($)
   const news = asks === (toldAsks.session === session ? toldAsks.line : '') ? [] : [asks === '' ? t.asksNoneOpen : asks]
+  const { line: where, told } = await presenceLine($)
+  const back = returning
+  if (back !== '') news.push(t.isBack(back))
+  if (where !== undefined && (back === '' || told !== '')) news.push(where)
   const aside = await takeAside($)
   if (aside === undefined && news.length === 0) return next(e)
   let entered = false
   try {
     const r = await next({ ...e, context: [...(e.context ?? []), ...(aside === undefined ? [] : [aside.line]), ...news] })
     entered = r.drop === undefined
-    if (entered) toldAsks = { session, line: asks }
+    if (entered) {
+      toldAsks = { session, line: asks }
+      toldAway = told
+      if (returning === back) returning = ''
+    }
     return r
   } finally {
     if (!entered) await aside?.undo()
   }
+}
+
+// ── where the person is (E38458) ─────────────────────────────────────────
+
+// Read again for every message and every minute: the web, another session or a
+// terminal may have set it. jaira is asked only where its file is there. What
+// cannot be read, an older jaira included, counts as at the computer, and unread.
+async function readPresence($: EngineInterface): Promise<Presence> {
+  let now = AT_COMPUTER
+  try {
+    await $.fs.read(`${await jairaHome($)}/away.json`)
+    now = { ...AT_COMPUTER, isUnread: true }
+    const said = await run($, ['jaira', 'away', '--json'], await $.session.cwd(), 5_000)
+    if (said?.exitCode === 0) now = presenceOf(withoutWarnings(said.stdout))
+  } catch {}
+  await update($, presenceAtom, () => now)
+  return now
+}
+
+const untilOf = (p: Presence, now: number) => (p.until === undefined ? '' : t.until(whenOf(p.until, now)))
+
+// The line a message takes along: with each one while the person is not at the
+// computer, for a compaction forgets it, and once when they are again. A read that
+// fails costs the line alone, never the message.
+async function presenceLine($: EngineInterface, isWorker = false): Promise<{ line?: string; told: string }> {
+  try {
+    const session = await sessionId($)
+    const now = await readPresence($)
+    if (now.state === 'here') return { ...(toldAway === session && session !== '' ? { line: t.isAtComputer } : {}), told: '' }
+    const until = untilOf(now, await $.clock.now())
+    // The report of one that carries a ticket is the teamlead's to read.
+    if (isWorker) return { line: t.isNotHere(until), told: session }
+    return { line: now.state === 'away' ? (now.isActing ? t.isAwayWithMandate(until) : t.isAway(until)) : t.isOnPhone(until), told: session }
+  } catch {
+    return { told: toldAway }
+  }
+}
+
+// The person wrote here: 'away' is over in this project, and only here. What
+// happened meanwhile goes to the model with their words. Where that cannot be written
+// the mandate goes off, for it would act beside them; and they are told.
+async function personWrote($: EngineInterface): Promise<void> {
+  wroteAt = await $.clock.now()
+  const now = await readPresence($)
+  if (now.state !== 'away' && now.isUntold !== true && now.isUnread !== true) return
+  const dir = await $.session.cwd()
+  const said = await run($, ['jaira', 'back', '--if-away', '--json'], dir, 15_000)
+  if (said?.exitCode === 0) {
+    returning = returnOf(withoutWarnings(said.stdout)) || returning
+    return
+  }
+  if (now.isUnread !== true && now.isActing !== true) return
+  const off = await run($, ['jaira', 'mandate', 'off'], dir, 15_000)
+  await fail($, t.mandateSwitch, off?.exitCode === 0 ? t.mandateCut : t.mandateStuck)
+}
+
+// A press or /cockpit sets it. Back shows what happened in a pane; the text is
+// handed back for where there is none. isPersons: they did it, and no plugin.
+async function setPresence($: EngineInterface, state: Presence['state'], isAll: boolean, isPersons = true): Promise<string> {
+  // Bare `jaira away --json` only reads.
+  const args = [...(state === 'here' ? ['back', '--json'] : state === 'phone' ? ['away', 'phone'] : ['away']), ...(isAll ? ['--all'] : [])]
+  const done = await jaira($, await $.session.cwd(), args, isPersons ? BY_PERSON : undefined)
+  if (!done.ok) {
+    await fail($, t.awaySwitch, done.why)
+    return done.why
+  }
+  // Pressed: the person is here, whatever they last wrote.
+  wroteAt = await $.clock.now()
+  const now = await readPresence($)
+  const what = state === 'here' ? returnOf(done.out) : ''
+  if (what !== '') await show($, t.awayTitle, what)
+  return what !== '' ? what : whereLine(now, wroteAt)
+}
+
+const whereLine = (p: Presence, now: number) =>
+  `${t.whereYouAre} ${p.state === 'away' ? t.away : p.state === 'phone' ? t.onPhone : t.atComputer}${untilOf(p, now)}${p.isAll ? ` (${t.allProjects})` : ''}${p.isActing ? ` · ${t.acceptsForYou}` : ''}`
+
+// The switch of the mandate, for this project alone.
+async function setMandate($: EngineInterface, isOn: boolean): Promise<void> {
+  const done = await jaira($, await $.session.cwd(), ['mandate', isOn ? 'on' : 'off'], BY_PERSON)
+  if (!done.ok) await fail($, t.mandateSwitch, done.why)
+  await readPresence($)
+}
+
+// The buttons to anywhere the person is not, here and in all projects.
+function presenceButtons($: EngineInterface, { Button }: Pick<ElementTable, 'Button'>, at: string, states: readonly Presence['state'][]) {
+  const one = { here: t.setBack, phone: t.setPhone, away: t.setAway }
+  const all = { here: t.setBackAll, phone: t.setPhoneAll, away: t.setAwayAll }
+  return states.flatMap(s => [
+    <Button key={`${at}-${s}`} label={one[s]} onPress={() => void once($, 'presence', async () => { await setPresence($, s, false) })} />,
+    <Button key={`${at}-${s}-all`} label={all[s]} onPress={() => void once($, 'presence', async () => { await setPresence($, s, true) })} />,
+  ])
 }
 
 // ── the hooks ────────────────────────────────────────────────────────────
@@ -4080,6 +4494,16 @@ async function reportsTab($: EngineInterface, { Box, Button, Text }: Pick<Elemen
   )
 }
 
+// A session that carries a ticket hears where the person is, and nothing else. A
+// line typed there ends no 'away': Herdr types the teamlead's exactly so.
+async function withPresence($: EngineInterface, e: PromptSubmitInput, next: (e: PromptSubmitInput) => Promise<PromptSubmitResult>): Promise<PromptSubmitResult> {
+  const { line, told } = await presenceLine($, true)
+  if (line === undefined) return next(e)
+  const r = await next({ ...e, context: [...(e.context ?? []), line] })
+  if (r.drop === undefined) toldAway = told
+  return r
+}
+
 const USAGE_COMMAND = 'cockpit'
 const PLUGIN = 'jaira-cockpit'
 
@@ -4104,6 +4528,8 @@ export const register: Register = (on, options) => {
     // from last are plenty.
     const carryingKeys = (await $.store.keys()).filter(k => k.startsWith(CARRYING_PREFIX))
     for (const old of carryingKeys.slice(0, Math.max(0, carryingKeys.length - 50))) await $.store.delete(old)
+    const teamleadKeys = (await $.store.keys()).filter(k => k.startsWith(TEAMLEAD_PREFIX))
+    for (const old of teamleadKeys.slice(0, Math.max(0, teamleadKeys.length - 50))) await $.store.delete(old)
     // Every session keeps its threads; the 20 heard from last are enough.
     const threadKeys = (await $.store.keys()).filter(k => k.startsWith(THREADS_PREFIX))
     for (const old of threadKeys.slice(0, Math.max(0, threadKeys.length - THREAD_SESSIONS))) await $.store.delete(old)
@@ -4118,11 +4544,13 @@ export const register: Register = (on, options) => {
       }
     }
     toldAsks = { session: '', line: '' }
+    toldAway = ''
     await syncThreads($)
+    await readPresence($)
     await $.command.register({
       name: USAGE_COMMAND,
-      description: 'The jaira cockpit: report [id] [all], threads, ticket <id>, workers.',
-      argumentHint: 'report [id] | threads | ticket <id> | workers',
+      description: 'The jaira cockpit: report [id] [all], threads, ticket <id>, workers, away|phone|back [all].',
+      argumentHint: 'report [id] | threads | ticket <id> | workers | away [all] | phone [all] | back [all]',
       immediate: true,
     })
     await $.tool.register({
@@ -4149,15 +4577,20 @@ export const register: Register = (on, options) => {
     // The board moves while nobody types; the countdown moves with the clock.
     $.clock.every(60_000, () => {
       void eachMinute($, threshold, nudgeLimit)
+      // A question open in its file alone is on no list here.
+      void boardAnswers($).catch(() => undefined)
       void phoneDecisions($, share).catch(() => undefined)
       void refreshHeld($)
       void readShown($)
       void refreshPrs($)
       void syncThreads($)
       void refreshCache($)
+      void readPresence($).catch(() => undefined)
       void update($, minuteAtom, n => n + 1)
     })
+    $.clock.every(MAIL_EVERY_MS, () => void wakeForMail($).catch(() => undefined))
     $.clock.every(PHONE_EVERY_MS, () => {
+      if (asksOf(threads).length > 0 || done.some(a => a.sending !== undefined)) void boardAnswers($).catch(() => undefined)
       if (hasPhones) void phoneDecisions($, share).catch(() => undefined)
     })
     return started
@@ -4191,9 +4624,10 @@ export const register: Register = (on, options) => {
       await update($, boardAtom, () => null)
       // Now, not only at the turn's end: what it sends meanwhile is its own.
       await writeRecord($).catch(() => undefined)
-      return next(e)
+      return withPresence($, e, next)
     }
-    if (isCarrying) return next(e)
+    if (isCarrying) return withPresence($, e, next)
+    if (!AGENT_ORIGINS.has(e.origin.kind) && isTeamleadStart(e.text)) await isTeamleadNow($).catch(() => undefined)
     if (AGENT_ORIGINS.has(e.origin.kind)) {
       // A background task of this session always reports in its own block.
       if (e.origin.kind === 'task-notification' && !NOTIFICATION.test(e.text)) return enter($, e, next)
@@ -4209,6 +4643,14 @@ export const register: Register = (on, options) => {
     const held = await guarded($, e.text, e.origin.kind, threshold, usdPerMTok)
     if (held !== undefined) return held
     personSaid = isPersonsPrompt(e.origin.kind, e.text) ? { text: e.text, saw: threads } : undefined
+    if (isWriting(e.origin.kind, e.text)) {
+      await personWrote($).catch(() => undefined)
+      const leave = leaveOf(e.text, await $.clock.now())
+      if (leave !== undefined) {
+        const left = await jaira($, await $.session.cwd(), ['away', ...(leave.until === '' ? [] : ['--until', leave.until])], BY_PERSON)
+        if (!left.ok) await fail($, t.awaySwitch, left.why)
+      }
+    }
     return enter($, e, next)
   }).catch(($, e, next) => next(e))
 
@@ -4252,6 +4694,7 @@ export const register: Register = (on, options) => {
       return { result: await reports($, `${typeof ticket === 'string' ? ticket : ''}${all === true ? ' all' : ''}`) }
     }
     if (e.tool === 'mcp__jaira-cockpit__workers') return { result: await workers($, share) }
+    if (e.tool === 'Skill' && e.agentId === undefined && e.skill === TEAMLEAD_SKILL) await isTeamleadNow($).catch(() => undefined)
     totals = { ...totals, tools: totals.tools + 1 }
     // The cockpit's own cache guard asks through the same tool.
     if (e.tool === 'AskUserQuestion' && !e.questions.some(q => q.header === t.guardHeader)) {
@@ -4278,6 +4721,10 @@ export const register: Register = (on, options) => {
       return { text: !isShown ? await reports($, rest.join(' ')) : ticket === '' ? t.paneReports : t.paneTitle(ticket) }
     }
     if (sub === 'workers') return { text: await workers($, share) }
+    if (sub === 'away' || sub === 'phone' || sub === 'back') {
+      if (rest.length > 1 || (rest.length === 1 && rest[0] !== 'all')) return { text: t.usageText }
+      return { text: await setPresence($, sub === 'back' ? 'here' : sub, rest[0] === 'all', e.origin.kind === 'composer' || e.origin.kind === 'bridge') }
+    }
     if (sub === 'threads') return { text: listThreads(threads, turn, t.threadsTitle, t.threadsNone) }
     if (sub === 'ticket' && rest[0]) {
       const id = rest[0].toUpperCase()
@@ -4301,8 +4748,11 @@ export const register: Register = (on, options) => {
     const busy = await read($, busyAtom)
     const release = await read($, releaseAtom)
     const hunts = await read($, huntsAtom)
+    const presence = await read($, presenceAtom)
     await read($, minuteAtom)
     const now = await $.clock.now()
+    const silent = now - (wroteAt ?? startedAt)
+    const isOffered = board !== null && presence.state === 'here' && silent >= SILENT_MS
     const waiting = view?.waiting ?? []
     const decisions = Object.entries(decided)
     const c = cacheView(cache.tokens, now, cache.lastAnswerAt ?? undefined, cache.ttl)
@@ -4313,7 +4763,7 @@ export const register: Register = (on, options) => {
       ...(view !== null ? [t.workers(view.counts.worker), t.reviews(view.counts.review), t.waitingFor(view.counts.person)] : []),
       ...(used !== '' ? [used] : []),
     ]
-    if (head.length === 0 && waiting.length === 0 && decisions.length === 0 && !hasCache && !hasThreads && held.length === 0 && notice === null && release === null) return next(e)
+    if (head.length === 0 && waiting.length === 0 && decisions.length === 0 && !hasCache && !hasThreads && held.length === 0 && notice === null && release === null && presence.state === 'here' && !isOffered) return next(e)
     const table = $.ui.resolve(e)
     const { Box, Button, Text } = table
     const plain = e.surface === 'terminal' ? true : undefined
@@ -4336,6 +4786,7 @@ export const register: Register = (on, options) => {
     const tick = (key: string, ok: boolean | undefined) =>
       ok === undefined ? <Text key={key} dimColor>?</Text> : <Text key={key} color={ok ? 'success' : 'error'}>{ok ? '✓' : '✗'}</Text>
     const marks = (w: Waiting, hunt: Hunt | undefined) => [
+      ...(w.shortPath !== undefined ? [<Text key="short" color="warning" bold>{w.shortPath.name}</Text>, SEP] : []),
       `${t.markDod} `, tick('dod', w.dodComplete),
       `${SEP}${t.markHunt} `, hunt === 'skipped' ? <Text key="hunt" dimColor>–</Text> : tick('hunt', hunt === 'ok' ? true : hunt === 'fail' ? false : undefined),
       ...(w.verdict !== ''
@@ -4362,6 +4813,11 @@ export const register: Register = (on, options) => {
             the head line says how many wait. The teammates' tickets are in
             the Overview. */}
         {notice !== null ? <Text dimColor wrap="truncate-end">{notice}</Text> : null}
+        {presence.state !== 'here'
+          ? <Box key="presence" flexDirection="row" flexWrap="wrap"><Text bold color="warning">{whereLine(presence, now)} </Text>{presenceButtons($, table, 'presence', ['here'])}</Box>
+          : isOffered
+            ? <Box key="presence-offer" flexDirection="row" flexWrap="wrap"><Text dimColor>{t.silentFor(Math.floor(silent / 60_000))} </Text>{presenceButtons($, table, 'presence', ['away'])}</Box>
+            : null}
         {release !== null && board
           ? (
             <Box flexDirection="row">
@@ -4535,6 +4991,7 @@ export const register: Register = (on, options) => {
           <Text bold color={LIGHT_COLOUR[light.color]}>● {t.light[light.color]}</Text>
           : {first === undefined ? t.lightAccept : tr(t.lightReason(first))}{light.reasons.length > 1 ? t.lightMore(light.reasons.length - 1) : ''}
         </Text>
+        {w.shortPath !== undefined ? <Text key="short-path" wrap="wrap"><Text bold color="warning">{t.notChecked(w.shortPath.name, w.shortPath.notChecked)}</Text>{` · ${t.shortPathWhy} ${tr(w.shortPath.why)}`}</Text> : null}
         <Text key="title" bold wrap="wrap">{tr(story_?.title || w.title)}</Text>
         {/* PYR4JK: the question the ticket waits on comes first - it is what
             the person is here for. One that no longer holds the work up stays
@@ -4833,8 +5290,11 @@ export const register: Register = (on, options) => {
     const elements = $.ui.resolve(e)
     const tab = await read($, overviewTabAtom)
     const reports = { unread: await read($, unreadReportsAtom), body: tab === 'reports' ? await reportsTab($, elements) : null }
+    const presence = await read($, presenceAtom)
+    const { Box, Text } = elements
+    const where = <Box key="overview-where" flexDirection="row" flexWrap="nowrap"><Text wrap="truncate-end">{whereLine(presence, await $.clock.now())} </Text>{presenceButtons($, elements, 'where', (['here', 'phone', 'away'] as const).filter(s => s !== presence.state))}<elements.Button key="where-mandate" label={presence.hasMandate ? t.mandateOff : t.mandateOn} onPress={() => void once($, 'presence', async () => { await setMandate($, presence.hasMandate !== true) })} /></Box>
     const unread = await read($, overviewReadingAtom) ? overviewWords.reading : overviewDir === undefined ? t.workersNoBoard : overviewWords.unread
-    return drawOverview(elements, await read($, overviewAtom) ?? unread, reports, await read($, overviewPrsAtom), { rows: (await read($, overviewAtom))?.theirs ?? [], open: await read($, theirsOpenAtom) }, { tab, folded: await read($, overviewFoldedAtom), people: await read($, overviewPeopleAtom), lanes: await read($, overviewLanesAtom), kinds: await read($, overviewKindsAtom) }, {
+    return drawOverview(elements, where, await read($, overviewAtom) ?? unread, reports, await read($, overviewPrsAtom), { rows: (await read($, overviewAtom))?.theirs ?? [], open: await read($, theirsOpenAtom) }, { tab, folded: await read($, overviewFoldedAtom), people: await read($, overviewPeopleAtom), lanes: await read($, overviewLanesAtom), kinds: await read($, overviewKindsAtom) }, {
       close: () => {
         overviewOpen = false
         stopFrames()

@@ -26,6 +26,7 @@ import (
 	"github.com/BeMuCa/jaira/core/milestone"
 	"github.com/BeMuCa/jaira/core/people"
 	"github.com/BeMuCa/jaira/core/release"
+	"github.com/BeMuCa/jaira/core/shortpath"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -147,18 +148,17 @@ func classify(err error) (code int, reason string) {
 		return ExitValidation, "milestone_twin_files"
 	case errors.Is(err, ticket.ErrNotFound), errors.Is(err, ticket.ErrAmbiguous):
 		return ExitNotFound, "not_found"
-	case errors.Is(err, ticket.ErrOnRefOnly):
-		// A refusal, not a failure: the ticket is real and one command
-		// away, so it gets the gate's exit code rather than the
-		// unexpected-error one.
-		return ExitValidation, "on_ref_only"
+	case errors.Is(err, ticket.ErrRejected):
+		return ExitValidation, "rejected"
+	case errors.Is(err, ticket.ErrChanged):
+		return ExitValidation, "changed"
 	case errors.Is(err, ticket.ErrLeftBehind):
 		// Refused the same way: the ticket is filed away, and the copy here
 		// is not what the board shows.
 		return ExitValidation, "left_behind"
 	case errors.Is(err, ticket.ErrStale):
-		// The same kind of refusal: nothing is wrong with the ticket, the
-		// copy here is behind, and 'jaira pull' brings it up.
+		// The same kind of refusal: a write here would go over something that
+		// was not seen yet, and 'jaira fetch' says what.
 		return ExitValidation, "stale_file"
 	case errors.Is(err, ticket.ErrHomeInCheck):
 		return ExitValidation, "home_in_review_check"
@@ -236,6 +236,7 @@ Exit codes:
 		f := cmd.Flags().Lookup("dry-run")
 		g.dryRun = f != nil && f.Value.String() == "true"
 		peopleCache = nil
+		saidNotFetched = false
 	}
 	root.PersistentFlags().BoolVar(&g.jsonOut, "json", false, "emit JSON on stdout and structured errors on stderr")
 	root.PersistentFlags().StringVarP(&g.dir, "dir", "C", ".", "run as if jaira was started in this directory")
@@ -261,9 +262,12 @@ Exit codes:
 		newRejectCmd(),
 		newLogbookCmd(),
 		newNoteCmd(),
+		newHuntCmd(),
 		newReceiptCmd(),
 		newResumeCmd(),
 		newJournalCmd(),
+		newAwayCmd(),
+		newBackCmd(), newMandateCmd(),
 		newMoveCmd(),
 		newNextCmd(),
 		newLanesCmd(),
@@ -283,6 +287,7 @@ Exit codes:
 		newInboxCmd(),
 		newMsgCmd(),
 		newMailboxCmd(),
+		newAnsweringCmd(),
 		newMessagesCmd(),
 		newHandoverCmd(),
 		newTakeCmd(),
@@ -292,6 +297,7 @@ Exit codes:
 		newHookCmd(),
 		newFetchCmd(),
 		newPullCmd(),
+		newExportCmd(),
 		newReleaseCmd(),
 		newSnapshotCmd(),
 		newWebCmd(),
@@ -312,15 +318,39 @@ Exit codes:
 // where a stale board is nudged toward 'jaira update', since this is the one
 // path every command goes through — including the first command a teammate
 // runs after cloning.
+//
+// In a clone that has never fetched the board it also does that, once.
 func openStore() (*ticket.Store, error) {
+	s, err := openStoreAsIs()
+	if err == nil {
+		firstFetch(s)
+	}
+	return s, err
+}
+
+// openStoreAsIs is openStore for 'jaira fetch', which fetches by itself.
+func openStoreAsIs() (*ticket.Store, error) {
 	s, err := ticket.Discover(g.dir)
 	if err != nil {
 		return nil, err
 	}
-	// Every mutation through this store records who made it. Set here rather
-	// than per command, because "who is writing" is a property of the process,
-	// and a command that forgot to set it would silently write anonymously.
-	me := coreidentity.Aliases(g.dir)
+	me := setActor(s)
+	s.Reassign = keepsOwner(s, byPerson)
+	// Every write through this store is also queued for the ticket's own ref,
+	// so a ticket reaches whoever it was assigned to without a shared branch.
+	attachRefs(s, me)
+	bindDriverIfShared(s)
+	nudgeIfStale(s, g.jsonOut)
+	nudgeSkillsIfStale()
+	return s, nil
+}
+
+// setActor sets who acts through s and gives back every name the refs are read
+// for. Every mutation through the store records who made it. Set here rather
+// than per command, because "who is writing" is a property of the process, and
+// a command that forgot to set it would silently write anonymously.
+func setActor(s *ticket.Store) (me []string) {
+	me = coreidentity.Aliases(g.dir)
 	s.Actor = me[0]
 	// In the board's own directory that is also who the refs are read for.
 	// Elsewhere, in another worktree or a repository inside this one, git may
@@ -328,12 +358,20 @@ func openStore() (*ticket.Store, error) {
 	if dir, err := filepath.Abs(g.dir); err != nil || dir != s.Root {
 		me = coreidentity.Aliases(s.Root)
 	}
-	// Every write through this store is also queued for the ticket's own ref,
-	// so a ticket reaches whoever it was assigned to without a shared branch.
-	attachRefs(s, me)
-	bindDriverIfShared(s)
-	nudgeIfStale(s, g.jsonOut)
-	nudgeSkillsIfStale()
+	return me
+}
+
+// openTreeStore is openStore for a command that puts a ticket file into the
+// checkout it runs in.
+func openTreeStore() (*ticket.Store, error) {
+	s, err := openStore()
+	if err != nil {
+		return nil, err
+	}
+	if in := s.InTree(); in != s {
+		attachRefs(in, refs.Me)
+		return in, nil
+	}
 	return s, nil
 }
 
@@ -419,6 +457,10 @@ func loadBoardEnv(s *ticket.Store, board string) (gate.Env, []*ticket.Ticket, er
 		// Asks git only for a move into a lane a person releases.
 		Hunt: func(t *ticket.Ticket) gate.HuntReport {
 			return gate.HuntReport(repo.HuntCheck(t))
+		},
+		// Asks git only for a ticket on the short path that is moved on.
+		Outgrown: func(t *ticket.Ticket) (string, error) {
+			return shortpath.Outgrown(s.Root, s.WorkTree(), t, true)
 		},
 	}, all, nil
 }

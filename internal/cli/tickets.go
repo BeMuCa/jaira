@@ -179,7 +179,6 @@ func followsAcrossBoards(s *ticket.Store, t *ticket.Ticket, chosen bool) string 
 	if err != nil {
 		return ""
 	}
-	src = s.Newest(src)
 	there := lane.BoardOf(src)
 	if there == board {
 		return ""
@@ -196,6 +195,7 @@ func newCreateCmd() *cobra.Command {
 	var (
 		title, goalV, contextV, assignee, laneID, tier, body, follows, parent, board string
 		blockedBy, tags, related, dods                                               []string
+		shortPath, shortPathWhy                                                      string
 		ready                                                                        bool
 		mine                                                                         bool
 	)
@@ -232,6 +232,14 @@ What create sets can be changed later: 'jaira set <id> goal=... context=...'
 rewrites the goal and the context, 'jaira dod <id> --add <criterion>' appends a
 definition-of-done item without renumbering the ones already there.
 
+--short-path bugfix puts a small fix on the short path: it goes past the lanes
+whose files say bugfix-skips (critique, optimize and the bug hunt on the shipped
+lanes), and shows everywhere what was not checked. It needs --short-path-why, one
+sentence saying why the risk is acceptable. A test that fails without the change
+(red-test), the review by a fresh agent, the definition of done and sign-off
+stay. jaira puts the ticket back on the full path when the change grows past the
+board's limit, touches a path .jaira/bugfix names, or the review finds a blocker.
+
 Where the repository has several boards, the confirmation names the one the
 ticket is on. --follows does not carry the board over: without --board a
 follow-up lands on today's board, and create says on stderr when the ticket it
@@ -249,6 +257,7 @@ follows is on another one.`,
 				Title: title, Goal: goalV, Context: contextV, Assignee: assignee, Mine: mine,
 				Lane: laneID, Board: board, BoardGiven: cmd.Flags().Changed("board"), Tier: tier, Body: body,
 				Follows: follows, Parent: parent, DoD: dods, BlockedBy: blockedBy, Related: related, Tags: tags,
+				ShortPath: shortPath, ShortPathWhy: shortPathWhy,
 			}, time.Now())
 			if err != nil {
 				return err
@@ -258,7 +267,7 @@ follows is on another one.`,
 			// On a board with a remote the ticket travels on its ref and the
 			// file stays away until somebody pulls it into work. See
 			// fileOnRefOnly for why.
-			onRefOnly, why := fileOnRefOnly(refs, t)
+			onRefOnly, why := newOnRef(refs, t)
 			firePlugins("create", s, t, "", lanes, shownName)
 			targetLane, _ := lanes.Get(target)
 			skipped, emptyInputs := skippedByCreate(lanes, t, targetLane)
@@ -283,7 +292,9 @@ follows is on another one.`,
 				// Both modes are named, and the file mode says why. An agent
 				// that only sees "on-ref-only": false learns nothing it can act
 				// on, which is how seventeen tickets went to disk unnoticed.
-				if !onRefOnly && why != nil {
+				if onRefOnly && why != nil {
+					payload["unsent-reason"] = noRefReason(why)
+				} else if why != nil {
 					payload["file-only-reason"] = noRefReason(why)
 				}
 				return emit(cmd.OutOrStdout(), payload)
@@ -314,8 +325,10 @@ follows is on another one.`,
 				fmt.Fprintf(cmd.OutOrStdout(), "New on this board: %s. Run 'jaira tags' before naming a tag, and reuse one for the same subject.\n",
 					strings.Join(added, ", "))
 			}
-			if onRefOnly {
-				fmt.Fprintf(cmd.OutOrStdout(), "On its ref, not on your disk: whoever works it runs 'jaira pull %s'\n", ticket.Handle(t.ID))
+			if onRefOnly && why != nil {
+				fmt.Fprintf(cmd.OutOrStdout(), "On its ref in this clone, no file here. Nobody else sees it yet: %s; the next jaira command that reaches it sends the ticket\n", noRefReason(why))
+			} else if onRefOnly {
+				fmt.Fprintf(cmd.OutOrStdout(), "On its ref, no file here: every command works on it, 'jaira pull %s' takes it over\n", ticket.Handle(t.ID))
 			} else if why != nil {
 				// The other mode says so too. Silence here is what cost an hour:
 				// the board had quietly stopped carrying tickets on refs and the
@@ -356,6 +369,8 @@ follows is on another one.`,
 	f.StringVar(&laneID, "lane", "", "lane to create in; only lanes the board opened for new tickets (default: backlog)")
 	f.StringVar(&board, "board", "", boardFlagUsage)
 	f.StringVar(&tier, "tier", "", "model tier alias for agentic lanes")
+	f.StringVar(&shortPath, "short-path", "", "bugfix: a small fix goes past the lanes that say bugfix-skips; needs --short-path-why")
+	f.StringVar(&shortPathWhy, "short-path-why", "", "one sentence: why the risk of the short path is acceptable")
 	f.StringVar(&body, "body", "", "markdown body")
 	f.StringSliceVar(&blockedBy, "blocked-by", nil, "ticket ids that must finish first, or pr#<n>: a pull request that must be merged first")
 	f.StringArrayVar(&tags, "tag", nil, "topic tag; repeat for several. Run 'jaira tags' first and reuse an existing name")
@@ -435,7 +450,7 @@ func managedField(k string) bool {
 		ticket.FieldCreator, ticket.FieldClaimedBy, ticket.FieldClaimedAt,
 		// An approval preset by a template would let every new ticket
 		// through a requires-approval gate no person opened.
-		ticket.FieldApproved:
+		ticket.FieldApproved, ticket.FieldAcceptedAway:
 		return true
 	}
 	return false
@@ -673,17 +688,6 @@ func printTable(w io.Writer, ts []*ticket.Ticket, env gate.Env) {
 					flags += " [" + w + "]"
 				}
 			}
-			// On its ref and not on this disk: it can be read and it cannot be
-			// written, so the row says which command changes that rather than
-			// letting the next write fail to explain it.
-			if t.ReadOnly {
-				flags += " [pull it]"
-			}
-			// The file here is older than its ref: the row shows the ref's
-			// state, and a write is refused until the file is pulled up.
-			if t.BehindRef {
-				flags += " [behind ref: pull it]"
-			}
 			fmt.Fprintf(w, "  %-10s %-52s %s%s\n", ticket.Handle(t.ID), truncate(t.Title, 52), shownName(t.Assignee), flags)
 		}
 	}
@@ -711,8 +715,10 @@ id, title, goal, question, review, the newest finished bug hunt as bughunt
 the files it read, fail when one did, unknown when a file it read is changed
 and not committed - committing the hunted work after the hunt turns it fail
 until the next hunt - and skipped on a stop-after-fix
-ticket whose hunt does not cover HEAD; null without a finished hunt, except
-on a stop-after-fix ticket, where it is skipped with an empty at), the newest four notes as notes_last (without the "worked:" notes of a move) and how many
+or short-path ticket whose hunt does not cover HEAD; null without a finished hunt, except
+on such a ticket, where it is skipped with an empty at; closing_due:
+a hunt found a blocker and the whole change was not read once more since, see
+'jaira hunt'), the newest four notes as notes_last (without the "worked:" notes of a move) and how many
 there are as notes_total.`,
 		Args: exactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -727,11 +733,6 @@ there are as notes_total.`,
 			if err != nil {
 				return err
 			}
-			// On the board, the newest state: a file older than its ref shows
-			// what the ref says, marked, the way list and the board do.
-			if filedAway(t, path) == "" {
-				t = s.Newest(t)
-			}
 			env, err := envFor(s, t)
 			if err != nil {
 				return err
@@ -740,7 +741,7 @@ there are as notes_total.`,
 				return showForLane(cmd, s, env, t, forLane)
 			}
 			if brief {
-				line, err := compactJSON(ticketBrief(ticketJSON(t, env.Lanes), t.Body, (&gitrepo.Repo{Dir: s.WorkTree()}).LastHunt(t)))
+				line, err := compactJSON(ticketBrief(ticketJSON(t, env.Lanes), t.Body, (&gitrepo.Repo{Dir: s.WorkTree()}).LastHunt(t, env.Lanes.HuntLeftOut(t))))
 				if err != nil {
 					return err
 				}
@@ -837,9 +838,6 @@ func printDetail(w io.Writer, t *ticket.Ticket, env gate.Env, notesLast int, kid
 	// Only a ticket off today's board says so: row() skips the empty value.
 	row("board", t.Board)
 	row("lane", t.Status)
-	if t.BehindRef {
-		row("behind", "the file here is older than its ref; this is the ref's state — run 'jaira pull "+ticket.Handle(t.ID)+"' before writing")
-	}
 	assignee := shownName(t.Assignee)
 	if from := peopleList().Handed(t.AssignedBy, t.Assignee); from != "" {
 		assignee = from
@@ -860,6 +858,14 @@ func printDetail(w io.Writer, t *ticket.Ticket, env gate.Env, notesLast int, kid
 	row("blockers", t.BlockerRule)
 	if t.StopAfterFix {
 		row("after fix", "tests only, no new bug hunt")
+	}
+	if !t.AcceptedAway.IsZero() {
+		row("accepted", ticket.AcceptedAwayText+", "+t.AcceptedAway.Local().Format("2006-01-02 15:04"))
+	}
+	if t.Bugfix() {
+		row("short path", t.ShortPath+": "+t.ShortPathWhy)
+		row("unchecked", strings.Join(env.Lanes.NotChecked(t), ", "))
+		row("red test", t.RedTest)
 	}
 	if t.BackFrom != "" {
 		row("back", fmt.Sprintf("from %s (%s), %d in a row", t.BackFrom, dash(t.BackBy), t.BackCount))
@@ -959,18 +965,16 @@ func trimNotes(body string, n int) (string, int) {
 	if n <= 0 {
 		return body, 0
 	}
-	lines := strings.Split(body, "\n")
+	start, end, ok := ticket.NoteSpan(body)
+	if !ok {
+		return body, 0
+	}
+	lines := strings.Split(body[start:end], "\n")
 	// Collected exactly as progressNotes reads them, so "a note" means the same
 	// thing to the reader and to the trimmer.
-	in := false
 	var entries []int
 	for i, line := range lines {
-		trimmed := strings.TrimSpace(line)
-		if strings.HasPrefix(trimmed, "#") {
-			in = strings.EqualFold(trimmed, noteHeading)
-			continue
-		}
-		if in && strings.HasPrefix(trimmed, "- ") {
+		if strings.HasPrefix(strings.TrimSpace(line), "- ") {
 			entries = append(entries, i)
 		}
 	}
@@ -982,7 +986,7 @@ func trimNotes(body string, n int) (string, int) {
 	cut := entries[len(entries)-n]
 	out := append([]string{}, lines[:entries[0]]...)
 	out = append(out, lines[cut:]...)
-	return strings.Join(out, "\n"), len(entries) - n
+	return body[:start] + strings.Join(out, "\n") + body[end:], len(entries) - n
 }
 
 func newSetCmd() *cobra.Command {
@@ -1094,6 +1098,9 @@ func lanesJSON(lanes *lane.Set) []map[string]any {
 			// The lane a person must have approved the ticket out
 			// of before it enters this one; "" for none.
 			"requires_approval": l.RequiresApproval,
+			// What a ticket on the short path leaves out here: "lane"
+			// for the whole lane, else outputs. Never null.
+			"bugfix_skips": append([]string{}, l.BugfixSkips...),
 			// Where a loop lane sends work back to: the cockpit's Give
 			// back walks back from a person's lane and follows it to
 			// the lane that does the work (PGXJG0).
@@ -1568,6 +1575,14 @@ func backJSON(t *ticket.Ticket) map[string]any {
 	return map[string]any{"from": t.BackFrom, "by": t.BackBy, "count": t.BackCount}
 }
 
+// shortPathJSON is the short path t is on, "" for one that does not count.
+func shortPathJSON(t *ticket.Ticket) string {
+	if !t.Bugfix() {
+		return ""
+	}
+	return ticket.ShortPathBugfix
+}
+
 func ticketJSON(t *ticket.Ticket, lanes *lane.Set) map[string]any {
 	return ticketJSONAs(t, lanes, shownName)
 }
@@ -1591,7 +1606,7 @@ func ticketJSONAs(t *ticket.Ticket, lanes *lane.Set, name func(string) string) m
 		"status":             t.Status,
 		"status_known":       known,
 		"ready":              gate.Ready(t),
-		"on-ref-only":        t.ReadOnly,
+		"on-ref-only":        t.RefOnly,
 		"behind-ref":         t.BehindRef,
 		"creator":            name(t.Creator),
 		"assignee":           name(t.Assignee),
@@ -1636,6 +1651,15 @@ func ticketJSONAs(t *ticket.Ticket, lanes *lane.Set, name func(string) string) m
 		// and the bug hunter read one answer instead of each its own guess.
 		"blocker_rule":   ticket.BlockerRule(t),
 		"stop_after_fix": t.StopAfterFix,
+		// The short path the ticket is on, "" for the full one, why the risk
+		// is acceptable, and what nobody checks on it.
+		"short_path":     shortPathJSON(t),
+		"short_path_why": t.ShortPathWhy,
+		// When the teamlead accepted it for a person who was away, else null.
+		"accepted_while_away": nonZero(t.AcceptedAway),
+		// The test that fails without the change, which the short path owes.
+		"red_test":    t.RedTest,
+		"not_checked": lanes.NotChecked(t),
 		// The last send-back as jaira recorded it: the lane it came from,
 		// "person" or "lane", and how many in a row came from that lane.
 		// Empty and 0 until a ticket is first sent back.
@@ -1698,17 +1722,10 @@ func laneContext(l *lane.Lane) string {
 // logbook again: the caller has the answer in hand, and asking the
 // filesystem twice for one question is how the two answers start to differ.
 func filedAway(t *ticket.Ticket, path string) string {
-	if t == nil || path == "" {
+	if t == nil || path == "" || link.PlaceOf(path) == link.PlaceBoard {
 		return ""
 	}
-	dir := filepath.Base(filepath.Dir(path))
-	switch {
-	case strings.Contains(filepath.ToSlash(path), "/"+ticket.ArchiveSubdir+"/"):
-		return path
-	case strings.Contains(filepath.ToSlash(path), "/"+ticket.LogbookSubdir+"/"+dir+"/"):
-		return path
-	}
-	return ""
+	return path
 }
 
 // linkFields are the fields whose value is another ticket. What is typed at

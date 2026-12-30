@@ -20,6 +20,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/BeMuCa/jaira/core/boardwatch"
 	"github.com/BeMuCa/jaira/core/gitref"
 	coreidentity "github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/project"
@@ -48,7 +49,7 @@ func newWebCmd() *cobra.Command {
 		Long: `Starts a page on 127.0.0.1 and opens it in the browser. It shows every project
 jaira knows, one at a time. The bar on the left has the project switcher, which
 lists them, each with how many tickets wait there for you, or why it cannot be
-opened, and below it the pages: Waiting, Overview and Board. On a phone the
+opened, and below it the pages: Waiting, Messages, Overview and Board. On a phone the
 switcher is at the top and the pages are at the bottom. The command starts
 in any folder. In a board it opens that one and puts it on the list; anywhere
 else it opens the project used last. A worktree counts as its main checkout. A
@@ -56,12 +57,21 @@ board opened meanwhile, by 'jaira init', 'jaira board' or 'jaira projects add',
 appears within a minute, without a restart. The project stands in the address
 as ?project=<key>, so a reload or a shared link opens the same one.
 
+In a project with more than one board (see 'jaira boards') the page Board has a
+choice beside the project: "All boards", or one of them by name, "default" for
+today's. One board shows only its own tickets, in its own lanes and their order,
+under Epics as well, and "New ticket" writes the ticket there. An epic belongs to
+the project: every epic stays listed and its progress counts all its tickets.
+The choice stands in the address as ?board=<name>; a board that is not there any
+more shows all of them. A project with one board has no such choice. Waiting and
+Overview always cover every board.
+
 Board has three tabs on top. "All tickets" shows every open ticket of the project
 once, in an epic or not, in a column per lane in the board's order; it only
 reads. A lane with no open ticket is a narrow column, finished tickets are not
 shown, and a ticket in a lane the board does not have stands in a column of its
-own at the end, marked "?". Tickets of the other boards of the repository are
-there too, each card naming its board. A ticket file that cannot be read is
+own at the end, marked "?". With "All boards" the tickets of the other boards
+are there too, each card naming its board. A ticket file that cannot be read is
 named above the lanes. Click a card to read the ticket. On a phone one lane
 fills the screen: swipe sideways for the next, or tap a lane in the row above,
 which gives each lane that holds tickets with their number. "List" above the
@@ -115,13 +125,24 @@ and the parking lane red.
 There is no server: the page lives as long as this command runs, and it reads
 and writes the same refs the CLI does. A drop writes the epic's ref and pushes
 it at once; every minute the command fetches the project you look at, every ten
-minutes the others, so what a teammate sorted arrives without a reload. The
-page shows when it last synchronised. A push that fails stays queued and goes
-out with the next change.
+minutes the others. The page shows when it last synchronised. A push that fails
+stays queued and goes out with the next change.
+
+An open page shows a change within a second, whoever made it: an agent, the
+terminal or a fetch. What you typed, what is open and where you scrolled stay.
+On a file system that reports no changes (a Windows drive in WSL2) it takes up
+to a minute. When this command stops, the page says "Offline", and connects again
+by itself once the command runs on the same port. A tab in the background asks
+for nothing until you look at it.
 
 While no name is set on this computer the page asks what jaira should call you,
 and it asks when a project's people list already has that name or knows you by
 another one, as 'jaira board' does at a terminal.
+
+On top of Overview, "Where you are" says for every project whether you are at
+the computer, on the phone or away, and switches it there, one project or all, as
+'jaira away' and 'jaira back' do. Through --allow-host it is shown and
+switched only on a registered device that is unlocked.
 
 "Waiting for me", under Waiting in the bar and at /waiting, is a page of its own made
 for a phone: every ticket on any board of the project shown that is assigned to
@@ -131,6 +152,25 @@ goal, what was done and why, the definition of done, the review's notes by
 class, the recommendation of its explanation and the question it waits on.
 "Waits" counts from the ticket's last change. It only reads, until a device
 is registered (below).
+
+Messages, at /messages, is what key i opens in 'jaira board', in two tabs. The
+number beside it in the bar is how much is not read. "Notifications" lists the
+same entries in the same order, and before them the questions the cockpit holds
+open for you. Click one to open its ticket or its conversation, or to unfold it;
+the check mark takes it off the list, as x does in 'jaira board'. A question of a
+chat has "Close without an answer" instead, here and under Waiting: it settles
+the question everywhere, also in 'jaira inbox' and the cockpit, and no session
+gets an answer. "Close several questions..." ticks those older than a day and closes
+nothing before you confirm. A question says when the session that asked has
+ended, or that this is not known. "Chat" lists the people of the project with their unread
+messages. What you write goes out as 'jaira msg' sends it, encrypted; when
+somebody has no message key yet, the page says what they have to do. A text you
+have not sent stays in the browser with the person it is for. @ and a ticket or a
+milestone in a message is a link to it. Opening the page puts this computer's
+message key on the people list, as opening the board does.
+Messages and questions are for you alone: on this computer the page gives them to
+your own user only (checked on Linux), and through --allow-host only to an
+unlocked device (below); the number is all that others see there.
 
 Every answer with an error, every failed fetch or push and every crash is
 written with its time and cause to a log outside the repository; the command
@@ -146,7 +186,7 @@ proxy on the same machine can pass the page on to a phone or another computer:
 
 Everybody who reaches that proxy can read the boards of every project in the
 switcher; every change that comes through it is refused, unless a registered
-device signed it: a decision, an answer, a new ticket, an assignee.
+device signed it: a decision, an answer, a new ticket, an assignee, a message.
 
 A phone or a computer may decide there as well, once 'jaira web device add'
 registered it, for every project in the switcher: ok, fix or ticket on each
@@ -158,8 +198,8 @@ only. An open cockpit in that project checks the signature again, carries the
 decision out and answers on the page; without one the decision waits. Known limit: a program running as your user can still call
 'jaira move --force'; the signature protects the page, not the machine.
 
-Once unlocked, the device also writes a new ticket and changes the assignee of an
-open one, under Board as on this computer. The device signs the whole content,
+Once unlocked, the device also reads and writes Messages, writes a new ticket and
+changes the assignee of an open one, as on this computer. The device signs the whole content,
 'jaira web' checks that and writes it itself: no cockpit is needed. What you
 typed into the form stays in the browser until the ticket is there.
 docs/PHONE.md walks through it.
@@ -275,6 +315,9 @@ func projectRoots(start string) []string {
 // newWebHub serves the projects jaira knows and the one at start, which may be
 // one the list leaves out: a board in the temporary directory.
 func newWebHub(start, allowHost string, logger *log.Logger) *web.Hub {
+	if start != "" {
+		start = project.Board(start) // as the list spells it, or the project is there twice
+	}
 	roots := func() []string { return projectRoots(start) }
 	all := &overview{} // without a fetch: the hub fetches every project itself
 	return &web.Hub{
@@ -284,6 +327,8 @@ func newWebHub(start, allowHost string, logger *log.Logger) *web.Hub {
 			h, err := openWebProject(root, allowHost, logger)
 			if err == nil {
 				h.Server.Workers = func(ctx context.Context) web.Workers { return all.workers(ctx, roots()) }
+				h.Server.Away = func() (web.AwayProjects, error) { return awayIn(roots()) }
+				h.Server.SetAway = func(c web.AwayChange, isByPerson bool) error { return setAwayIn(roots(), c, isByPerson) }
 			}
 			return h, err
 		},
@@ -315,6 +360,18 @@ func openWebProject(root, allowHost string, logger *log.Logger) (*web.Handle, er
 	s.Actor = me[0]
 	src := newWebSource(s, newSyncer(s, me, nil))
 	srv := &web.Server{Source: src, AllowHost: allowHost, Phones: phonesOf(s)}
+	srv.Watch = func(changed func()) (func(), error) {
+		changes, stop, err := boardwatch.Watch(s)
+		if err != nil {
+			return nil, err
+		}
+		go func() {
+			for range changes {
+				changed()
+			}
+		}()
+		return stop, nil
+	}
 	srv.Name = func() any { return openQuestion(root) }
 	srv.AnswerName = func(a web.NameAnswer) error { return answerFromPage(root, a) }
 	if logger != nil {

@@ -66,8 +66,8 @@ func (m *Model) openInEditor() (tea.Model, tea.Cmd) {
 		m.notify(err.Error(), true)
 		return m, nil
 	}
-	path := filepath.Join(dir, ticket.Handle(id)+".md")
-	if err := os.WriteFile(path, []byte(m.detail.Doc().Body()), 0o600); err != nil {
+	path, body := filepath.Join(dir, ticket.Handle(id)+".md"), m.detail.Doc().Body()
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
 		m.notify(err.Error(), true)
 		return m, nil
 	}
@@ -75,13 +75,15 @@ func (m *Model) openInEditor() (tea.Model, tea.Cmd) {
 	argv := append(editorCommand(), path)
 	cmd := exec.Command(argv[0], argv[1:]...)
 	return m, tea.ExecProcess(cmd, func(err error) tea.Msg {
-		return editorDoneMsg{id: id, path: path, dir: dir, err: err}
+		return editorDoneMsg{id: id, path: path, dir: dir, body: body, err: err}
 	})
 }
 
 type editorDoneMsg struct {
 	id, path, dir string
-	err           error
+	// body is the text the editor was opened on.
+	body string
+	err  error
 }
 
 // applyExternalEdit writes an edited body back through the store.
@@ -89,7 +91,10 @@ type editorDoneMsg struct {
 // It goes through store.Mutate rather than writing the file directly: the atomic
 // write and the lock are what make concurrent sessions safe, and an editor that
 // bypassed them would be the one writer able to corrupt a ticket.
-func (m *Model) applyExternalEdit(id, path string) error {
+//
+// was is the body the editor was opened on. The edit replaces the whole body, so
+// it is refused when somebody else has written that since, a note among it.
+func (m *Model) applyExternalEdit(id, path, was string) error {
 	b, err := os.ReadFile(path)
 	if err != nil {
 		return err
@@ -101,6 +106,10 @@ func (m *Model) applyExternalEdit(id, path string) error {
 	}
 	body := string(b)
 	if _, err := m.store.Mutate(id, func(t *ticket.Ticket) error {
+		if t.Doc().Body() != was {
+			m.detail = t.Clone()
+			return fmt.Errorf("somebody else changed the text of %s while you edited it; nothing was written", ticket.Handle(id))
+		}
 		t.Doc().SetBody(body)
 		return nil
 	}); err != nil {

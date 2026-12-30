@@ -47,8 +47,7 @@ const (
 	PlaceArchive Place = "archive"
 	// PlaceRejected means it was rejected and is off every board, but not
 	// filed here: rejected on its ref, or a file here carrying a rejection.
-	// It is told apart from PlaceRef because the way back from a ref,
-	// 'jaira pull', takes a rejection off — advice nobody may get by default.
+	// It is told apart from PlaceRef because it is no work anybody waits for.
 	PlaceRejected Place = "rejected"
 	// PlaceUnknown means the id resolves to nothing here at all.
 	PlaceUnknown Place = "unknown"
@@ -176,13 +175,13 @@ func Build(s *ticket.Store, lanes *lane.Set, board []*ticket.Ticket) *Index {
 			switch {
 			case !listed:
 				ix.filed[id] = path
-			case t.ReadOnly:
+			case t.RefOnly:
 				// Filing a ticket away does not delete its ref, so the same
 				// ticket arrives twice: once from the ref with no file, and
 				// once out of the logbook. The filed copy is this clone's own
 				// record that the work is finished, and it is the one to
 				// believe — the ref would otherwise report a finished ticket
-				// as "pull it to work on it".
+				// as open.
 				delete(ix.board, id)
 				ix.filed[id] = path
 			default:
@@ -205,10 +204,18 @@ func (ix *Index) terminal(laneID string) bool {
 	return ok && l.Terminal
 }
 
-// PlaceOf reads the place out of a filed ticket's path.
+// PlaceOf reads the place out of a ticket file's path: .jaira/tickets/<file>,
+// .jaira/archive/<file>, or a folder of the logbook. Only the folders right
+// above the file count: the project itself may live under one called archive.
 func PlaceOf(path string) Place {
-	if strings.Contains(filepath.ToSlash(path), "/"+ticket.ArchiveSubdir+"/") {
-		return PlaceArchive
+	dir := filepath.Dir(path)
+	if filepath.Base(filepath.Dir(dir)) == ticket.DirName {
+		switch filepath.Base(dir) {
+		case ticket.TicketsSubdir:
+			return PlaceBoard
+		case ticket.ArchiveSubdir:
+			return PlaceArchive
+		}
 	}
 	return PlaceLogbook
 }
@@ -272,7 +279,7 @@ func (ix *Index) place(id string) (Ref, bool) {
 		switch {
 		case t.Rejected.Kind != "":
 			place = PlaceRejected
-		case t.ReadOnly:
+		case t.RefOnly:
 			place = PlaceRef
 		}
 		return Ref{
@@ -516,7 +523,7 @@ func (r Ref) Whereabouts() string {
 	case PlaceBoard:
 		return "on the board · " + r.Lane
 	case PlaceRef:
-		return "on its ref · jaira pull " + ticket.Handle(r.ID)
+		return "on its ref · " + r.Lane
 	case PlaceRejected:
 		return "rejected · off the board"
 	case PlaceLogbook:

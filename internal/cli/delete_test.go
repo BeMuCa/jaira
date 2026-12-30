@@ -152,3 +152,43 @@ func TestOtherCommandsSurviveADelete(t *testing.T) {
 		}
 	}
 }
+
+// linkOnRead answers the prompt, and writes a link to the ticket first.
+type linkOnRead struct {
+	link   func()
+	answer *strings.Reader
+}
+
+func (r *linkOnRead) Read(p []byte) (int, error) {
+	if r.link != nil {
+		r.link()
+		r.link = nil
+	}
+	return r.answer.Read(p)
+}
+
+// A link written while the handle is typed counts as well.
+func TestDeleteRefusesALinkWrittenWhileTheHandleIsTyped(t *testing.T) {
+	dir, id := dodTestStore(t)
+	s, err := ticket.At(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := newRoot("test")
+	root.SetOut(&strings.Builder{})
+	root.SetErr(&strings.Builder{})
+	root.SetIn(&linkOnRead{answer: strings.NewReader(ticket.Handle(id) + "\n"), link: func() {
+		if _, err := s.Create(map[string]string{
+			ticket.FieldID: ticket.NewID(time.Now()), ticket.FieldTitle: "f", ticket.FieldStatus: "backlog", ticket.FieldFollows: id,
+		}, nil, ""); err != nil {
+			t.Error(err)
+		}
+	}})
+	root.SetArgs([]string{"-C", dir, "delete", id})
+	if err := root.Execute(); err == nil || !strings.Contains(err.Error(), "still referenced by") {
+		t.Errorf("err = %v, want a refusal", err)
+	}
+	if _, err := s.Load(id); err != nil {
+		t.Errorf("the ticket is gone: %v", err)
+	}
+}

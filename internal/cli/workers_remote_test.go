@@ -43,11 +43,29 @@ func twoOfOnePerson(t *testing.T) (laptop, server, onLaptop, onServer string) {
 	}
 	onLaptop, onServer = print(laptop), print(server)
 	for dir, fp := range map[string]string{laptop: onServer, server: onLaptop} {
-		if out, err := runAndSend(t, on(t, dir), "people", "trust", "ada", fp); err != nil {
+		if out, err := runAndSend(t, on(t, dir), "people", "trust", "--own", "ada", fp); err != nil {
 			t.Fatalf("trust: %v\n%s", err, out)
 		}
 	}
 	return laptop, server, onLaptop, onServer
+}
+
+// A computer that is distrusted may not start workers any more.
+func TestDistrustTakesAComputerOffTheAllowedOnes(t *testing.T) {
+	_, server, onLaptop, _ := twoOfOnePerson(t)
+	on(t, server)
+	typedAtTerminal(t, true)
+	for _, args := range [][]string{{"worker", "allow", onLaptop}, {"people", "distrust", strings.ReplaceAll(onLaptop, "-", " ")}} {
+		if out, err := runAndSend(t, server, args...); err != nil {
+			t.Fatalf("%v: %v\n%s", args, err, out)
+		}
+	}
+	if out, err := runAndSend(t, server, "worker", "allow"); err != nil || strings.Contains(out, onLaptop) {
+		t.Errorf("still one of hers: %v\n%s", err, out)
+	}
+	if out, err := runAndSend(t, server, "worker", "allow", "--rm", onLaptop); exitCode(err) != ExitNotFound {
+		t.Errorf("it was still allowed: %v\n%s", err, out)
+	}
 }
 
 func typedAtTerminal(t *testing.T, yes bool) {
@@ -132,6 +150,36 @@ func TestAStartOfATicketThatWasNotSentIsRefused(t *testing.T) {
 	}
 	if _, err := runCLI(t, laptop, "worker", "stop", id, "--on", "nowhere"); err == nil || !strings.Contains(err.Error(), "nowhere") {
 		t.Errorf("stop on an unknown computer: %v", err)
+	}
+}
+
+// A write without a network leaves the file a copy of an older state, or no file at
+// all: what is not sent yet is refused all the same.
+func TestAStartAfterAnUnsentWriteIsRefused(t *testing.T) {
+	for _, pulled := range []bool{true, false} {
+		laptop, _, _, onServer := twoOfOnePerson(t)
+		on(t, laptop)
+		id := createTicket(t, laptop, "Ask me")
+		flushRefs()
+		if pulled {
+			if out, err := runAndSend(t, laptop, "pull", id); err != nil {
+				t.Fatalf("pull: %v\n%s", err, out)
+			}
+		}
+		offline(t, laptop, func() {
+			if out, err := runAndSend(t, laptop, "note", id, "written on the train"); err != nil {
+				t.Fatalf("note: %v\n%s", err, out)
+			}
+		})
+		if _, err := runCLI(t, laptop, "worker", "start", id, "--on", onServer); err == nil || !strings.Contains(err.Error(), "not what is on its ref") {
+			t.Errorf("pulled %v: start: %v", pulled, err)
+		}
+		if out, err := runAndSend(t, laptop, "fetch"); err != nil {
+			t.Fatalf("fetch: %v\n%s", err, out)
+		}
+		if _, err := runCLI(t, laptop, "worker", "start", id, "--on", onServer); err != nil && strings.Contains(err.Error(), "not what is on its ref") {
+			t.Errorf("pulled %v: refused after the fetch: %v", pulled, err)
+		}
 	}
 }
 

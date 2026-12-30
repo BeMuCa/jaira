@@ -1,0 +1,4 @@
+- Open Comms on the board (`i`) to see the open questions a chat put to you in this project, each with its text and options; press enter on one, pick an option or type your own words, and press enter again. An open jaira-cockpit of the project passes the answer to the session that asked, notes it on the ticket and settles the question everywhere; without one, the answer waits for the next that opens.
+- Read the same questions with `jaira inbox`; `--json` lists them as kind `chat_question` with `question`, `text`, `options` and `recommended`. They stay in `~/.jaira` on this computer.
+- Look in Comms and `jaira inbox` for the steps still owed after done on your own tickets (kind `after_done`).
+- ! Restart the Claude Code sessions that were open during the upgrade: the jaira-cockpit they still run never looks for the answers given on the board, and they wait.

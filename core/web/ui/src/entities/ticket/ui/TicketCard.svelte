@@ -1,7 +1,6 @@
 <script lang="ts">
   import { Button } from '@/shared/ui/button';
   import { age, date } from '@/shared/lib';
-  import { behindRef } from '../model/behind';
   import type { Ticket } from '../model/types';
   import { PLACE_LABELS, badgeLane, fate } from '../model/place';
   import { shortAssignee } from '../model/assignee';
@@ -38,18 +37,23 @@
   {#if ticket.assignee}
     <span class="text-muted-foreground col-start-2 text-xs" title={ticket.assignee}>{shortAssignee(ticket.assignee)}</span>
   {/if}
+  {#if ticket.accepted_while_away}
+    <span class="text-look col-start-2 text-xs">accepted by the teamlead, the person was away</span>
+  {/if}
+  {#if ticket.short_path}
+    <span class="text-look col-start-2 text-xs">{ticket.short_path}: not checked: {ticket.not_checked?.join(', ')}</span>
+  {/if}
   {#if ticket.place && ticket.place !== 'board'}
     <span class="text-muted-foreground col-start-2 text-xs">{PLACE_LABELS[ticket.place]}{#if how === 'left'}{' · left unfinished'}{/if}</span>
   {/if}
   {#if how === 'rejected'}
     <span class="text-destructive col-start-2 text-xs">rejected: {ticket.rejected}{#if ticket.rejected_why}{' – '}{ticket.rejected_why}{/if}</span>
   {/if}
-  {#if ticket.created_at || ticket.updated_at || ticket.behind_ref}
+  {#if ticket.created_at || ticket.updated_at}
     <span class="text-muted-foreground col-start-2 text-xs">
       {#if ticket.created_at}<time datetime={ticket.created_at}>created {date(ticket.created_at)}</time>{/if}
       {#if ticket.created_at && ticket.updated_at} · {/if}
       {#if ticket.updated_at}<time datetime={ticket.updated_at} title="Time since the ticket was last written">untouched {age(ticket.updated_at)}</time>{/if}
-      {#if ticket.behind_ref} · <span class="text-look" title={behindRef(ticket.handle)}>file behind ref</span>{/if}
     </span>
   {/if}
   {#if !ticket.direct}

@@ -40,6 +40,8 @@ export interface Card {
   isAsking: boolean;
   dod: { done: number; superseded: number; total: number };
   hunt: string;
+  // What nobody checked, and why, for a ticket on the short path; else null.
+  shortPath: { left: string; why: string } | null;
   verdict: string;
   notes: GapItem[];
   // The review's notes were rewritten by a later lane and not kept.
@@ -75,6 +77,7 @@ export function cardsOf(answer: Answer): Card[] {
       goal: story.goal, what: story.what, why: story.why,
       question: w.question, isAsking: waitsForAnswer(w),
       dod: story.dod, hunt: t.huntOnHead(hunt?.state ?? ''), verdict: w.verdict,
+      shortPath: w.shortPath === undefined ? null : { left: t.notChecked(w.shortPath.name, w.shortPath.notChecked), why: w.shortPath.why },
       notes, notesLost: !w.findingsKnown, recommendation: recommendationOf(explain),
       acceptTo: w.acceptTo, acceptEnds: w.acceptEnds, seen: waitsForAnswer(w) ? [] : seenItemsOf(show), commit, stand,
     }];

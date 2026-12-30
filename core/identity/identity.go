@@ -229,13 +229,47 @@ func AliasesIn(list *people.List, git people.Me) []string {
 			add(n)
 		}
 	}
-	if p := AliasesPath(); p != "" {
-		if raw, err := os.ReadFile(p); err == nil {
-			for _, line := range strings.Split(string(raw), "\n") {
-				if line = strings.TrimSpace(line); line != "" && !strings.HasPrefix(line, "#") {
-					add(line)
-				}
-			}
+	for _, n := range aliasFile() {
+		add(n)
+	}
+	return out
+}
+
+// Held are the names this computer holds for the person at it by itself: JAIRA_USER
+// alone where it is set, else the name chosen here, git's and the alias file's. The
+// people list, which everybody who may push can write, has no say in them.
+func Held(dir string) []string {
+	git := gitConfig(dir, "user.name")
+	names := []string{raw(git)}
+	if !ByEnv() {
+		names = append(append(names, MachineName(), gitConfig(dir, "user.email")), aliasFile()...)
+	}
+	return slices.DeleteFunc(names, func(n string) bool { return strings.TrimSpace(n) == "" || n == Unknown })
+}
+
+// Own are the names of Held that the people list does not give to somebody else: it
+// can take a name from the person here, never add one.
+func Own(dir string) []string {
+	known := Aliases(dir)
+	return slices.DeleteFunc(Held(dir), func(n string) bool {
+		return !slices.ContainsFunc(known, func(k string) bool { return Same(k, n) })
+	})
+}
+
+// aliasFile is the names in the file at AliasesPath.
+func aliasFile() []string {
+	p := AliasesPath()
+	if p == "" {
+		return nil
+	}
+	content, err := os.ReadFile(p)
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, line := range strings.Split(string(content), "\n") {
+		if line = strings.TrimSpace(line); line != "" && !strings.HasPrefix(line, "#") {
+			out = append(out, line)
 		}
 	}
 	return out

@@ -27,7 +27,7 @@ type Trimmed struct {
 func filesInLane(all []*Ticket, lane string) []*Ticket {
 	var ts []*Ticket
 	for _, t := range all {
-		if t.Status == lane && !t.ReadOnly {
+		if t.Status == lane && !t.RefOnly {
 			ts = append(ts, t)
 		}
 	}
@@ -90,11 +90,14 @@ func (s *Store) TrimLane(lane string, keep int, folder, newest string) (out []Tr
 		return nil, nil, err
 	}
 	for _, t := range over {
-		dst, err := s.Logbook(t.ID, folder)
+		dst, err := s.Logbook(t.ID, folder, StillIn(lane))
 		var owes *AfterDoneOpenError
 		if errors.As(err, &owes) {
 			kept = append(kept, owes.Error())
 			continue
+		}
+		if errors.Is(err, ErrChanged) {
+			continue // moved on since the lane was read
 		}
 		if err != nil {
 			return out, kept, err
@@ -107,13 +110,21 @@ func (s *Store) TrimLane(lane string, keep int, folder, newest string) (out []Tr
 // StampCommits writes the MergeCommits union onto the ticket and returns what
 // was written. derive may be nil, the same "no derivation on offer" convention
 // core/gate uses.
-func (s *Store) StampCommits(t *Ticket, derive func(*Ticket) []string) ([]string, error) {
+//
+// still is asked about the ticket under its lock, and an error leaves it alone: a
+// filing passes the lane it files from, or a ticket that has left it is stamped
+// and then stays on the board.
+func (s *Store) StampCommits(t *Ticket, derive func(*Ticket) []string, still ...func(*Ticket) error) ([]string, error) {
 	var derived []string
 	if derive != nil {
 		derived = derive(t)
 	}
-	merged := MergeCommits(derived, t.Commits)
+	var merged []string
 	if _, err := s.Mutate(t.ID, func(t *Ticket) error {
+		if err := ask(t, still); err != nil {
+			return err
+		}
+		merged = MergeCommits(derived, t.Commits)
 		return t.Doc().SetList(FieldCommits, merged)
 	}); err != nil {
 		return nil, err
@@ -146,7 +157,8 @@ func MergeCommits(derived, recorded []string) []string {
 // callers reach it: a doorway lane (logbook-on-entry), where the just-landed
 // ticket goes along with anything still sitting there from before, and
 // 'jaira logbook --all', the cut somebody makes by hand. Both take what
-// filesInLane hands them, so ref-only tickets stay where they are. prepare runs
+// filesInLane hands them, so ref-only tickets stay where they are, all but the
+// one that has just landed, moved ("" for none). prepare runs
 // on each ticket before its file moves (the callers stamp commits there); nil
 // skips it. A ticket that cannot be filed — unreadable, a stamp failure, a
 // name collision in the folder — is skipped and named rather than allowed to
@@ -155,7 +167,7 @@ func MergeCommits(derived, recorded []string) []string {
 // and what was skipped are both always reported. A ticket still owing an
 // after-done step is kept, not skipped: it comes back in kept, beside the
 // error rather than in it, as TrimLane does.
-func (s *Store) FileLane(lane, folder string, prepare func(*Ticket) error) (out []Trimmed, kept []string, err error) {
+func (s *Store) FileLane(lane, folder, moved string, prepare func(*Ticket) error) (out []Trimmed, kept []string, err error) {
 	all, err := s.List()
 	var problems []string
 	if err != nil {
@@ -168,6 +180,11 @@ func (s *Store) FileLane(lane, folder string, prepare func(*Ticket) error) (out 
 		problems = append(problems, perr.Problems...)
 	}
 	ts := filesInLane(all, lane)
+	for _, t := range all {
+		if t.ID == moved && t.RefOnly && t.Status == lane {
+			ts = append(ts, t)
+		}
+	}
 	sort.Slice(ts, func(i, j int) bool {
 		if ts[i].UpdatedAt.Equal(ts[j].UpdatedAt) {
 			return ts[i].ID < ts[j].ID
@@ -182,18 +199,25 @@ func (s *Store) FileLane(lane, folder string, prepare func(*Ticket) error) (out 
 			continue
 		}
 		if prepare != nil {
-			if err := prepare(t); err != nil {
+			err := prepare(t)
+			if errors.Is(err, ErrChanged) {
+				continue // moved on since the lane was read
+			}
+			if err != nil {
 				problems = append(problems, fmt.Sprintf("%s: %v", Handle(t.ID), err))
 				continue
 			}
 		}
-		dst, err := s.Logbook(t.ID, folder)
+		dst, err := s.Logbook(t.ID, folder, StillIn(lane))
 		// Logbook asks again on the file as it is now: a step added since
 		// List read the lane is a keep as well, not a failure.
 		var owes *AfterDoneOpenError
 		if errors.As(err, &owes) {
 			kept = append(kept, owes.Error())
 			continue
+		}
+		if errors.Is(err, ErrChanged) {
+			continue // moved on since the lane was read
 		}
 		if err != nil {
 			problems = append(problems, fmt.Sprintf("%s: %v", Handle(t.ID), err))

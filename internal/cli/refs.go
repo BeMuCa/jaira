@@ -59,6 +59,11 @@ func newSyncer(s *ticket.Store, me []string, name func(string) string) *refsync.
 	y.Me = me
 	y.WhoIsMe = func() func(string) bool { return coreidentity.Matcher(s.Root) }
 	y.Name = name
+	y.Kept = func(id, path string) {
+		h := ticket.Handle(id)
+		_ = warnRef(map[string]any{"ticket": h, "kept": path},
+			"jaira: the file of %s here gave way to its ref, and held something the ref never had\n  your file is kept in %s", h, path)
+	}
 	s.Recorder = y
 	// And the same syncer supplies what the board can see without having a
 	// file for it, so list, next and show are never half a board.
@@ -92,9 +97,8 @@ func fireHook(name string, s *ticket.Store, t *ticket.Ticket) {
 // checkout is a copy that a merge can duplicate and that hides who the ticket
 // belongs to. 'jaira pull' is what brings it back, for exactly one clone.
 //
-// A ticket that could not be sent keeps its file. It is then correct here,
-// carries the 'unsent' marker, and goes out with the next command — losing the
-// file for a write that never left the machine would lose the ticket.
+// A ticket that could not be sent keeps its file, but for a new one that only the
+// network kept from going out: see newOnRef.
 //
 // The second return value is why the file stayed, and it is the whole point of
 // the signature: a bare false is what let 'jaira create' choose the file mode in
@@ -116,8 +120,22 @@ func fileOnRefOnly(y *refsync.Syncer, t *ticket.Ticket) (onRefOnly bool, why err
 	return true, nil
 }
 
-// sendFile sends what is queued and says what became of t, a ticket with a file
-// here: nil once its ref says what the file says.
+// newOnRef is fileOnRefOnly for a ticket just created. Without a network the
+// ticket is on its ref in this clone and goes out with a later command, so its
+// file goes as well; why then says that nobody else has it yet.
+func newOnRef(y *refsync.Syncer, t *ticket.Ticket) (onRefOnly bool, why error) {
+	onRefOnly, why = fileOnRefOnly(y, t)
+	if !errors.Is(why, gitref.ErrOffline) {
+		return onRefOnly, why
+	}
+	if b, err := os.ReadFile(t.Path); err != nil || !y.Repo.HadNewest(t.ID, b) || os.Remove(t.Path) != nil {
+		return false, why
+	}
+	return true, why
+}
+
+// sendFile sends what is queued and says what became of t, a ticket just written
+// here: nil once its ref on the remote has had what t says.
 func sendFile(y *refsync.Syncer, t *ticket.Ticket) error {
 	reports, err := y.Flush()
 	if err != nil {
@@ -143,12 +161,14 @@ func sendFile(y *refsync.Syncer, t *ticket.Ticket) error {
 		return errors.New("the write waits to be sent")
 	}
 	// Another flush of this board may have taken it along: two tickets created at
-	// once, and the first to send sends both.
-	file, err := os.ReadFile(t.Path)
-	if err != nil {
-		return err
+	// once, and the first to send sends both. Whether that one lost is asked first:
+	// a write that takes the one before it back within a second is, byte for byte,
+	// a state the ref has had.
+	content := bytes.ReplaceAll(t.Doc().Bytes(), []byte("\r\n"), []byte("\n"))
+	if y.Box.Lost(t.ID, outbox.OpWrite, content) {
+		return fmt.Errorf("the write is %s: %w", outbox.Rejected, gitref.ErrRaceLost)
 	}
-	if sent, _, err := y.Repo.Read(t.ID); err == nil && bytes.Equal(sent, file) {
+	if y.Repo.Had(t.ID, content) {
 		return nil
 	}
 	if y.Box.Refused(t.ID) != "" {
@@ -479,9 +499,9 @@ func mergedClashes(cs []milestone.Conflict) string {
 // rejectedAdvice says what a lost race leaves behind, which differs by kind
 // because the two are reconciled in different places.
 //
-// A ticket's local file is left alone until 'jaira fetch' puts the version that
-// won into it (refsync.TakeRefused), so the command repeated after that lands on
-// top of it. The fetch has to run in the tree that holds the file, which root
+// A ticket's local file that holds the refused write is left alone until 'jaira
+// fetch' puts the version that won into it (refsync.TakeRefused), so the command
+// repeated after that lands on top of it. The fetch has to run in the tree that holds the file, which root
 // names when it is not here. A milestone has no card and no
 // lane: its refused write stays queued and refsync merges it into the version
 // that won, which flushRefs reports as merged. This advice is for one that was
@@ -509,13 +529,13 @@ func rejectedAdvice(r refsync.Report, here *ticket.Store) string {
 	if r.Op == outbox.OpDelete {
 		// The file went with the command, so there is none a fetch could fill.
 		h := ticket.Handle(r.ID)
-		return "the ticket is still there, 'jaira show " + h + "' prints their version; to delete it all the same, take it first: 'jaira pull " + h + "', with --steal when it is somebody else's"
+		return "the ticket is still there, 'jaira show " + h + "' prints their version; to delete it all the same, run 'jaira delete " + h + "' again"
 	}
 	where := ""
 	if r.Root != "" && (&ticket.Store{Root: r.Root}).RealRoot() != here.RealRoot() {
 		where = " in " + r.Root
 	}
-	return "run 'jaira fetch'" + where + " to take their version into your file, then repeat your command" + kept
+	return "run 'jaira fetch'" + where + " to take their version, then repeat your command" + kept
 }
 
 // warnRef writes to stderr in whichever shape the caller asked for. Never

@@ -103,3 +103,30 @@ func TestLockFileReportsAPersistentDenialAtTheDeadline(t *testing.T) {
 		t.Errorf("want the Access is denied error, got %v", err)
 	}
 }
+
+// A program that has the lock file open without sharing its deletion, a virus
+// scanner or a backup, makes the removal fail. The lock goes once it is done.
+func TestUnlockWaitsForAnOpenHandle(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "x.lock")
+	unlock, err := lockFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	name, err := windows.UTF16PtrFromString(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, err := windows.CreateFile(name, windows.GENERIC_READ, windows.FILE_SHARE_READ,
+		nil, windows.OPEN_EXISTING, windows.FILE_ATTRIBUTE_NORMAL, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(path); err == nil {
+		t.Fatal("an open handle did not keep the file from being removed")
+	}
+	time.AfterFunc(300*time.Millisecond, func() { windows.CloseHandle(h) })
+	unlock()
+	if exists(path) {
+		t.Error("lock left behind")
+	}
+}

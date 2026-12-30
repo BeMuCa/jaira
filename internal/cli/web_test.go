@@ -378,20 +378,7 @@ func TestWebListsOpenTicketsOfEveryBoard(t *testing.T) {
 	if out, err := runCLI(t, dir, "init"); err != nil {
 		t.Fatalf("init: %v\n%s", err, out)
 	}
-	lanes := filepath.Join(dir, ticket.DirName, "boards", "bugs", "lanes")
-	if err := os.MkdirAll(lanes, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	for name, text := range map[string]string{
-		"found.md": "---\nid: found\nname: Found\n---\n",
-		"done.md":  "---\nid: done\nname: Checking\n---\n",
-		"fixed.md": "---\nid: fixed\nname: Fixed\nterminal: true\n---\n",
-		"order":    "found\ndone\nfixed\n",
-	} {
-		if err := os.WriteFile(filepath.Join(lanes, name), []byte(text), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
+	bugsLanes(t, filepath.Join(dir, ticket.DirName, "boards", "bugs", "lanes"))
 	g.dir = dir
 	s, err := openStore()
 	if err != nil {
@@ -557,8 +544,17 @@ func TestWebListsLanesInBoardOrderWithKind(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var lanes []web.Lane
-	webGet(t, (&web.Server{Source: newWebSource(s, refs)}).Handler(), "/api/lanes", &lanes)
+	bugsLanes(t, filepath.Join(dir, ticket.DirName, "boards", "bugs", "lanes"))
+	if err := os.MkdirAll(filepath.Join(dir, ticket.DirName, "boards", "empty", "lanes"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	var boards []web.Board
+	webGet(t, (&web.Server{Source: newWebSource(s, refs)}).Handler(), "/api/boards", &boards)
+	bugs := []web.Lane{{ID: "found", Name: "Found", Kind: "work"}, {ID: "done", Name: "Checking", Kind: "work"}, {ID: "fixed", Name: "Fixed", Kind: "terminal"}}
+	if len(boards) != 2 || boards[0].Name != "default" || boards[1].Name != "bugs" || !slices.Equal(boards[1].Lanes, bugs) {
+		t.Fatalf("boards = %+v; want today's, then bugs with %+v", boards, bugs)
+	}
+	lanes := boards[0].Lanes
 	kind := map[string]string{}
 	var order []string
 	for _, l := range lanes {
@@ -683,21 +679,18 @@ func TestWebShowsTheNewerOfFileAndRef(t *testing.T) {
 		}
 		var d web.TicketDetail
 		webGet(t, h2, "/api/tickets/"+tk.ID, &d)
-		if loose[0].BehindRef != d.BehindRef {
-			t.Errorf("behind_ref: card %v, detail %v; want the same", loose[0].BehindRef, d.BehindRef)
-		}
 		return loose[0].Lane, d.Lane, loose[0]
 	}
 
 	fileSays(t, tk.Path, "in-progress", "2026-09-10T08:00:00Z")
-	if c, d, card := lanes(); c != "signoff" || d != "signoff" || !card.BehindRef {
-		t.Errorf("file older than its ref: card %q, detail %q, behind_ref %v; want signoff from the ref, marked", c, d, card.BehindRef)
+	if c, d, _ := lanes(); c != "signoff" || d != "signoff" {
+		t.Errorf("file older than its ref: card %q, detail %q; want signoff from the ref", c, d)
 	}
 
 	fileSays(t, tk.Path, "in-progress", "2099-01-01T00:00:00Z")
 	c, d, card := lanes()
-	if c != "in-progress" || d != "in-progress" || card.BehindRef {
-		t.Errorf("file newer than its ref: card %q, detail %q, behind_ref %v; want in-progress from the file, unmarked", c, d, card.BehindRef)
+	if c != "in-progress" || d != "in-progress" {
+		t.Errorf("file newer than its ref: card %q, detail %q; want in-progress from the file", c, d)
 	}
 	if card.CreatedAt.IsZero() || !card.CreatedAt.Equal(tk.CreatedAt) {
 		t.Errorf("card created_at = %v; want %v", card.CreatedAt, tk.CreatedAt)
@@ -865,5 +858,24 @@ func TestWebWritesUnderTheNameThePeopleListGivesNow(t *testing.T) {
 	}
 	if author := gitOut(t, ada, "log", "-1", "--format=%an", "refs/jaira/epics/later"); strings.TrimSpace(author) != "Ada Lovelace" {
 		t.Errorf("the epic's ref commit is authored by %q, want Ada Lovelace", author)
+	}
+}
+
+// bugsLanes fills dir with the lanes of a second board: found, done (which is
+// not its terminal lane) and fixed.
+func bugsLanes(t *testing.T, dir string) {
+	t.Helper()
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for name, text := range map[string]string{
+		"found.md": "---\nid: found\nname: Found\n---\n",
+		"done.md":  "---\nid: done\nname: Checking\n---\n",
+		"fixed.md": "---\nid: fixed\nname: Fixed\nterminal: true\n---\n",
+		"order":    "found\ndone\nfixed\n",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
 	}
 }

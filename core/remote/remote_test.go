@@ -32,11 +32,12 @@ type clone struct {
 	mine map[string]string
 }
 
-func (c *clone) Usable() error                     { return nil }
-func (c *clone) HasRefs() bool                     { return true }
-func (c *clone) Board() string                     { return "board" }
-func (c *clone) Rev(rev string) string             { return c.mine[rev] }
-func (c *clone) ListInboxPairs() ([]string, error) { return nil, nil }
+func (c *clone) Usable() error                       { return nil }
+func (c *clone) HasRefs() bool                       { return true }
+func (c *clone) Board() string                       { return "board" }
+func (c *clone) Rev(rev string) string               { return c.mine[rev] }
+func (c *clone) ListInboxPairs() ([]string, error)   { return nil, nil }
+func (c *clone) InboxTips(...string) (string, error) { return "", nil }
 func (c *clone) ReadInbox(string, string) ([]byte, string, error) {
 	return nil, "", gitref.ErrNoRef
 }
@@ -102,6 +103,14 @@ type host struct {
 	calls   []string
 	blob    string
 	tip     string
+	stand   string
+	claims  int
+	claimed map[string]State // by ticket, as Claim left it; else blob and stand
+	lost    bool             // the ticket is written between State and Claim
+	moved   bool             // Lost
+	cutOff  error            // after a Claim was written
+	claim   string           // Claimed
+	since   time.Time
 	full    bool
 	status  string
 	fail    error
@@ -110,13 +119,45 @@ type host struct {
 	blind   error // of Look
 	atStart func()
 	cut     func() // ends the listener
+	refuses error  // of MayContinue
 }
 
-func (h *host) State(context.Context, string) (string, string, error) {
+func (h *host) State(_ context.Context, id string) (State, error) {
 	if h.away {
-		return "", "", gitref.ErrOffline
+		return State{}, gitref.ErrOffline
 	}
-	return h.blob, h.tip, nil
+	at, ok := h.claimed[id]
+	if !ok {
+		at = State{Blob: h.blob, Stand: h.stand}
+	}
+	at.Tip = h.tip
+	return at, nil
+}
+func (h *host) Claim(ctx context.Context, id, blob string) (State, error) {
+	if at, err := h.State(ctx, id); err != nil || h.lost || blob != at.Blob {
+		return State{}, ErrLost
+	}
+	h.claims++
+	if h.claimed == nil {
+		h.claimed = map[string]State{}
+	}
+	h.claimed[id] = State{Blob: fmt.Sprintf("%040x", h.claims), Stand: fmt.Sprintf("%016x", h.claims)}
+	at, err := h.State(ctx, id)
+	return at, errors.Join(err, h.cutOff)
+}
+func (h *host) Lost(context.Context, string) bool { return h.moved }
+func (h *host) Claimed(context.Context, string) (string, time.Time) {
+	return h.claim, h.since
+}
+func (h *host) MayContinue(context.Context, string, string) error { return h.refuses }
+func (h *host) Continue(_ context.Context, id, tip string) (string, error) {
+	if h.full {
+		return "", fmt.Errorf("%w: 1 of 1 workers", ErrFull)
+	}
+	if h.atStart != nil {
+		h.atStart()
+	}
+	return "the worker that carried it", h.did("continue " + id + tip)
 }
 func (h *host) Start(_ context.Context, id, _ string) (string, error) {
 	if h.full {
@@ -193,7 +234,7 @@ func self(t *testing.T, n *Node) string {
 func know(t *testing.T, a, b *Node) {
 	t.Helper()
 	must(t, a.Repo.Fetch())
-	_, err := a.Box.Confirm(a.Box.Me[0], self(t, b))
+	_, err := a.Box.Confirm(a.Box.Me[0], self(t, b), true, nil)
 	must(t, err)
 }
 
@@ -281,7 +322,14 @@ func (r *rig) refusals() []string {
 
 func start(id string) Command { return Command{Op: Start, Ticket: id, Blob: blob} }
 
-func TestTheFourCommands(t *testing.T) {
+// again is a start by somebody who fetched the ticket since it was claimed.
+func (r *rig) again(id string) Command {
+	c := start(id)
+	c.Blob = r.host.claimed[id].Blob
+	return c
+}
+
+func TestTheCommands(t *testing.T) {
 	r := newRig(t)
 	r.host.looks[one] = Look{Lane: "in-progress", Working: true}
 	r.send(r.laptop, start(one))
@@ -426,7 +474,7 @@ func TestAStartIsForTheTicketThePersonSaw(t *testing.T) {
 		r.send(r.laptop, start(one))
 		r.tick()
 		r.told(Waiting)
-		r.host.full, r.host.blob = false, other
+		r.host.full, r.host.blob, r.host.claimed = false, other, nil
 		r.tick()
 		r.told(Changed)
 		r.ran()
@@ -557,7 +605,7 @@ func TestNewsOfAWorkerArrivesOnce(t *testing.T) {
 	look(Look{Lane: "signoff", Over: true}, Lane, Done)
 	look(Look{Lane: "signoff", Over: true, Gone: true})
 
-	r.send(r.laptop, start(one))
+	r.send(r.laptop, r.again(one))
 	look(Look{Lane: "todo", Working: true}, Started)
 	look(Look{Lane: "todo", Gone: true}, Crashed)
 	look(Look{Lane: "todo", Gone: true})

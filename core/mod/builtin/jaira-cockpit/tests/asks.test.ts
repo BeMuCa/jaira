@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'claude-code/testing'
-import { answerNote, chosen, dialogAnswers, dialogQuestions, openLine, questionsIn, recordOf } from '../hooks/asks.ts'
-import { answeredBy, askKey, asksOf, file, filed, moved, parseFiling, seenBy, settled, titled, type Ask, type Thread } from '../hooks/threads.ts'
+import { isKeptIn, answerNote, chosen, dialogAnswers, dialogQuestions, openLine, questionsIn, recordOf } from '../hooks/asks.ts'
+import { answeredBy, askKey, asksOf, file, filed, moved, parseFiling, seenBy, settled, titled, untitled, type Ask, type Thread } from '../hooks/threads.ts'
 
 const BLOCK = [
   'needs you: 2AYQY0 | Where do open questions live?',
@@ -111,8 +111,11 @@ describe('the answer, the reminder and the record', () => {
     expect(open.path).toBe('2026-12/20261222T100000000Z-my_repo-3.json')
     expect(JSON.parse(open.text)).toEqual({
       asked: '2026-12-22T10:00:00.000Z', project: '/home/a/my repo', ticket: 'MG677R', title: 'Cache', question: 'Merge?\nCI is green.', options: a.options,
-      recommended: a.options[0], answer: null, followed: null, answered: null, waited_min: null, settled: null,
+      recommended: a.options[0], answer: null, followed: null, answered: null, waited_min: null, settled: null, asked_by: null, lane: null,
     })
+    expect(isKeptIn(a, open.path)).toBe(true)
+    for (const other of [{ ...a, thread: 13 }, { ...a, thread: 1 }, { ...a, askedAt: a.askedAt! + 1 }]) expect(isKeptIn(other, open.path)).toBe(false)
+    expect(JSON.parse(recordOf({ ...a, lane: 'signoff' }, '/r').text).lane).toBe('signoff')
     const over = recordOf({ ...a, answer: 'No', answeredAt: a.askedAt! + 90 * 60_000, settled: 'answered' }, '/home/a/my repo')
     expect(over.path).toBe(open.path)
     expect(JSON.parse(over.text)).toMatchObject({ answer: 'No', followed: false, waited_min: 90, settled: 'answered' })
@@ -135,6 +138,14 @@ describe('written questions among the threads', () => {
     expect(again[0]).toMatchObject({ id: 1, body: 'new', askedAt: NOW })
     const { body: _, ...bare } = ASK
     expect(filed(ts, [bare], 2, NOW + 5, 'me')[0]!.body).toBeUndefined()
+  })
+  test('asked again it waits in the lane its ticket has now', () => {
+    const before = titled(ts, ASK.ticket!, 'cache key', 'human', true)
+    expect(before[0]).toMatchObject({ aboutLane: 'human' })
+    const again = filed(before, [ASK], 2, NOW + 5, 'me')
+    expect(again[0]!.aboutLane).toBeUndefined()
+    expect(untitled(again)).toContain(ASK.ticket)
+    expect(settled(before, again, NOW + 5)).toEqual([])
   })
   test('the cheap model\'s question never takes its place', () => {
     const f = parseFiling('{"thread": 1, "title": "Other", "line": "l", "question": "another?", "answered": []}')!

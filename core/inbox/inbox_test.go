@@ -321,7 +321,7 @@ func TestAckedDerivedKeysAreNotPruned(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	old := time.Now().Add(-31 * 24 * time.Hour)
-	raw, _ := json.Marshal(State{Acked: map[string]time.Time{"pr_ready:AAAAAA": old}})
+	raw, _ := json.Marshal(State{Acked: map[string]time.Time{"pr_ready:AAAAAA": old, chatPrefix + "1": old}})
 	if err := os.WriteFile(filepath.Join(dir, FileName), raw, 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -332,8 +332,10 @@ func TestAckedDerivedKeysAreNotPruned(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := st.Acked["pr_ready:AAAAAA"]; !ok {
-		t.Errorf("acked pr_ready key aged 31 days was pruned; it would come back")
+	for _, k := range []string{"pr_ready:AAAAAA", chatPrefix + "1"} {
+		if _, ok := st.Acked[k]; !ok {
+			t.Errorf("acked %s aged 31 days was pruned; it would come back", k)
+		}
 	}
 }
 
@@ -426,12 +428,12 @@ func TestReadMarksGoWithTheirEntry(t *testing.T) {
 	want("one gone, one marked again", "b", "question:AAAAAA:2")
 }
 
-// Every kind but a message, which the chat shows, is in one section, and a kind
-// this version does not know comes last.
+// Every kind is in one section, and a kind this version does not know comes last.
 func TestEveryKindHasOneSection(t *testing.T) {
 	all := []Kind{Assigned, Taken, Question, RejectRequest, Acceptance, PRReady, MilestoneDone, GaveBack,
 		Rejected, NewMilestone, NewEpic, Roadmap, PRComment, PRMerged, PRClosed, PRAssigned, PRReview,
-		Forged, Plain, NewKey, FirstKey, Unopened, WorkerNews, RefusedCommand}
+		Forged, Plain, NewKey, FirstKey, Unopened, WorkerNews, RefusedCommand,
+		Message, Mentioned, OwnLine, ChatQuestion, AfterDone}
 	in := map[Kind]int{}
 	for _, s := range sections {
 		for _, k := range s.kinds {
@@ -442,9 +444,6 @@ func TestEveryKindHasOneSection(t *testing.T) {
 		if in[k] != 1 {
 			t.Errorf("%s is in %d sections, want 1", k, in[k])
 		}
-	}
-	if in[Message] != 0 {
-		t.Error("a message has a section")
 	}
 	if order, title := Section("from_a_newer_jaira"); order != len(sections) || title != "OTHER" {
 		t.Errorf("an unknown kind is under %q at %d, want OTHER at the end", title, order)

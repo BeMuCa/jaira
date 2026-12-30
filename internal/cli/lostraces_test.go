@@ -123,7 +123,7 @@ func TestARefusedDeleteMetInTheBackgroundIsTold(t *testing.T) {
 	clone, id := filedConflict(t, deleteIt, graceWrites(t))
 	h := ticket.Handle(id)
 	got := nextCommand(t, clone)
-	for _, want := range []string{h + " was not sent: ", "'jaira show " + h + "'", "'jaira pull " + h + "'"} {
+	for _, want := range []string{h + " was not sent: ", "'jaira show " + h + "'", "'jaira delete " + h + "'"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("the refused delete is told without %q: %q", want, got)
 		}
@@ -136,14 +136,12 @@ func TestARefusedDeleteMetInTheBackgroundIsTold(t *testing.T) {
 	}
 	// The advice is true.
 	mustCLI(t, clone, "show", h)
-	mustCLI(t, clone, "pull", h)
 	mustCLI(t, clone, deleteIt(h)...)
 }
 
-// The ref goes with the file, so a delete on an old file would take a
-// teammate's version off the remote. It is refused like any other write: after
-// a fetch brought their version, and after a refused write.
-func TestADeleteOnAnOldFileIsRefused(t *testing.T) {
+// The board shows a teammate's version over an old file, so that is what a delete
+// is for: after a fetch brought it, and after a refused write.
+func TestADeleteOnAnOldFileTakesTheTicketTheBoardShows(t *testing.T) {
 	for name, prepare := range map[string]func(t *testing.T) (clone, id string){
 		"after a fetch": func(t *testing.T) (string, string) {
 			clone := cloneWithRemotes(t, "")
@@ -162,15 +160,14 @@ func TestADeleteOnAnOldFileIsRefused(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			clone, id := prepare(t)
 			h := ticket.Handle(id)
-			_, err := runCLI(t, clone, deleteIt(h)...)
-			if !errors.Is(err, ticket.ErrStale) {
-				t.Fatalf("want it refused as stale, got %v", err)
-			}
-			if out := gitOut(t, clone, "ls-remote", "origin", gitref.RefName(id)); !strings.Contains(out, id) {
-				t.Errorf("their version is gone from the remote: %q", out)
-			}
-			mustCLI(t, clone, "pull", h)
 			mustCLI(t, clone, deleteIt(h)...)
+			flushRefs()
+			if out := gitOut(t, clone, "ls-remote", "origin", gitref.RefName(id)); strings.Contains(out, id) {
+				t.Errorf("the ticket is still on the remote: %q", out)
+			}
+			if _, err := runCLI(t, clone, "show", h); !errors.Is(err, ticket.ErrNotFound) {
+				t.Errorf("the ticket is still on the board: %v", err)
+			}
 		})
 	}
 }
@@ -269,15 +266,22 @@ func TestAConflictMetByAnotherTicketsCommandIsTold(t *testing.T) {
 			if cmd == "release" {
 				bare := strings.TrimSpace(gitOut(t, clone, "remote", "get-url", "origin"))
 				gitRun(t, clone, "remote", "set-url", "origin", "http://127.0.0.1:1/none")
-				mustCLI(t, clone, args...) // no network: it stays a file, and release is what sends it
+				mustCLI(t, clone, args...)
 				gitRun(t, clone, "remote", "set-url", "origin", bare)
-				for _, tk := range mustList(t, clone) {
-					if tk.ID != id {
-						other = tk.ID
+				refs, err := (&gitref.Repo{Dir: clone}).States() // unsent ones too
+				if err != nil {
+					t.Fatal(err)
+				}
+				for x := range refs {
+					if x != id {
+						other = x
 					}
 				}
-				// Created by an older jaira, which keeps it in the outbox alone:
-				// with a local ref, release sends this one ticket and no other.
+				// Created by an older jaira, which keeps a file and the outbox
+				// alone: with a local ref, release sends this one ticket and no other.
+				if _, err := refsync.New(ticketStore(t, clone), "origin", "ada").Export(other); err != nil {
+					t.Fatal(err)
+				}
 				gitRun(t, clone, "update-ref", "-d", gitref.LocalRoot+"tickets/"+other)
 				args = []string{"release", other}
 			}
@@ -293,15 +297,6 @@ func TestAConflictMetByAnotherTicketsCommandIsTold(t *testing.T) {
 			}
 		})
 	}
-}
-
-func mustList(t *testing.T, dir string) []*ticket.Ticket {
-	t.Helper()
-	all, err := ticketStore(t, dir).List()
-	if err != nil {
-		t.Fatal(err)
-	}
-	return all
 }
 
 // The page shows a refused write with its next step, for as long as it is on

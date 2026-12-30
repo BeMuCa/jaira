@@ -133,8 +133,8 @@ func logbookAll(s *ticket.Store, w, errw io.Writer) error {
 		return fail(ExitValidation, "not_terminal", "this board has no terminal lane, so nothing can be finished into the logbook")
 	}
 	var skipped string
-	filed, kept, err := s.FileLane(terminal.ID, logbookFolder(), func(t *ticket.Ticket) error {
-		_, err := s.StampCommits(t, env.DeriveCommits)
+	filed, kept, err := s.FileLane(terminal.ID, logbookFolder(), "", func(t *ticket.Ticket) error {
+		_, err := s.StampCommits(t, env.DeriveCommits, ticket.StillIn(terminal.ID))
 		return err
 	})
 	if err != nil {
@@ -317,13 +317,13 @@ func logbookOut(s *ticket.Store, idArg string, w io.Writer) error {
 	// Stamp before moving: this is the moment every commit is finally known,
 	// and the commits belong to the ticket record whether or not the move
 	// that follows succeeds.
-	merged, err := s.StampCommits(t, env.DeriveCommits)
+	merged, err := s.StampCommits(t, env.DeriveCommits, ticket.StillIn(term.ID))
 	if err != nil {
 		return err
 	}
 
 	folder := logbookFolder()
-	dst, err := s.Logbook(t.ID, folder)
+	dst, err := s.Logbook(t.ID, folder, ticket.StillIn(term.ID))
 	if err != nil {
 		return err
 	}

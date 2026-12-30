@@ -123,6 +123,12 @@ type Lane struct {
 	// implementation, without either lane being uninstalled.
 	RequiresOption string
 
+	// BugfixSkips is what this lane leaves out for a ticket on the short path
+	// (ticket.Bugfix): BugfixSkipsLane for the whole lane, else the outputs it
+	// does not owe there. A lane that accepts or independently judges the work
+	// cannot be left out; see protectShortPath.
+	BugfixSkips []string
+
 	// RequiresApproval names a lane a person must have let the ticket out of
 	// before it may enter this one: the ticket's approved list holds an entry
 	// for it (ticket.FieldApproved). 'jaira move' writes that entry when a
@@ -400,6 +406,12 @@ func parse(src []byte, source string, builtin bool) (*Lane, error) {
 	l.RequiresBlockedReason = boolOf("requires-blocked-reason")
 	l.RequiresCommits = boolOf("requires-commits")
 	l.RequiresOption = strings.TrimSpace(str("requires-option"))
+	l.BugfixSkips = listOrScalar(f, "bugfix-skips")
+	for _, o := range l.BugfixSkips {
+		if o != BugfixSkipsLane && !slices.Contains(l.OutputProduces, o) {
+			return nil, fmt.Errorf("lane %s: bugfix-skips %q is neither %q nor in output-produces", source, o, BugfixSkipsLane)
+		}
+	}
 	l.Skill = strings.TrimSpace(str("skill"))
 	l.Script = strings.TrimSpace(str("script"))
 	switch r := strings.TrimSpace(str("receipt")); {
@@ -630,7 +642,7 @@ func ProjectLanesActive(root string) bool {
 	if fi, err := os.Stat(projDir); err != nil || !fi.IsDir() {
 		return false
 	}
-	matches, _ := filepath.Glob(filepath.Join(projDir, "*.md"))
+	matches, _ := laneFilePaths(projDir)
 	return len(matches) > 0
 }
 
@@ -733,6 +745,7 @@ func assemble(lanes []*Lane, orderIDs []string, warnings []string) *Set {
 		}
 	}
 	impliedFresh(ordered)
+	warnings = append(warnings, protectShortPath(ordered)...)
 
 	if !anyRequiresSpecified(ordered) {
 		// A board could take requires-specified out of circulation entirely
@@ -841,8 +854,7 @@ func readLaneDir(dir string, lanes []*Lane, builtinByID map[string]*Lane) ([]*La
 	if dir == "" {
 		return lanes, nil
 	}
-	matches, _ := filepath.Glob(filepath.Join(dir, "*.md"))
-	sort.Strings(matches)
+	matches, _ := laneFilePaths(dir)
 	seen := map[string]string{}
 	for _, m := range matches {
 		b, err := os.ReadFile(m)
@@ -1069,6 +1081,7 @@ func lanesEquivalent(base, replacement *Lane) bool {
 		base.RequiresNonModelSignal == replacement.RequiresNonModelSignal &&
 		base.RequiresHumanExit == replacement.RequiresHumanExit &&
 		base.RequiresOption == replacement.RequiresOption &&
+		slices.Equal(base.BugfixSkips, replacement.BugfixSkips) &&
 		base.RequiresApproval == replacement.RequiresApproval &&
 		base.RequiresSpecified == replacement.RequiresSpecified &&
 		base.Prompt == replacement.Prompt &&

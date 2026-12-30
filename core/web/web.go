@@ -61,13 +61,16 @@ type Ticket struct {
 	Rejected string `json:"rejected,omitzero"`
 	// RejectedWhy is the reason 'jaira reject' gave, shown on the card.
 	RejectedWhy string `json:"rejected_why,omitzero"`
-	// Board is the board it runs on, empty for the one Lanes answers.
+	// Board is the board it runs on, empty for today's.
 	Board string `json:"board,omitzero"`
 	// Question says the ticket waits for an answer.
 	Question bool `json:"question,omitzero"`
-	// BehindRef says the ticket file in this checkout is older than the
-	// ticket's ref, and what the page shows is the ref.
-	BehindRef bool `json:"behind_ref,omitzero"`
+	// ShortPath is the short path it is on, "bugfix", and NotChecked what
+	// nobody checks on it; both empty on the full path.
+	ShortPath  string   `json:"short_path,omitzero"`
+	NotChecked []string `json:"not_checked,omitempty"`
+	// AcceptedAway is when the teamlead accepted it for a person who was away.
+	AcceptedAway time.Time `json:"accepted_while_away,omitzero"`
 }
 
 // OpenTickets is every open ticket. Problems names the files that could not be
@@ -149,6 +152,13 @@ type Lane struct {
 	Kind string `json:"kind"`
 }
 
+// Board is one board of the project with its lanes, in its order. Name is what
+// 'jaira boards' calls it, "default" for today's.
+type Board struct {
+	Name  string `json:"name"`
+	Lanes []Lane `json:"lanes"`
+}
+
 // The kinds a Lane has.
 const (
 	LaneWork     = "work"
@@ -180,13 +190,18 @@ type TicketDetail struct {
 	Goal    string `json:"goal"`
 	Context string `json:"context"`
 	// Assignee is under the name the people list gives, empty for nobody.
-	Assignee string  `json:"assignee"`
-	DoD      []Check `json:"dod"`
-	Notes    []Note  `json:"notes"`
+	Assignee string `json:"assignee"`
+	// ShortPath, ShortPathWhy and NotChecked: see Ticket.
+	ShortPath    string   `json:"short_path,omitzero"`
+	ShortPathWhy string   `json:"short_path_why,omitzero"`
+	NotChecked   []string `json:"not_checked,omitempty"`
+	// AcceptedAway: see Ticket.
+	AcceptedAway time.Time `json:"accepted_while_away,omitzero"`
+
+	DoD   []Check `json:"dod"`
+	Notes []Note  `json:"notes"`
 	// Rejected is nil for a ticket that was never rejected.
 	Rejected *Rejection `json:"rejected,omitempty"`
-	// BehindRef: as on Ticket.
-	BehindRef bool `json:"behind_ref,omitzero"`
 }
 
 // Source is where the page's data comes from and where a change goes.
@@ -201,19 +216,39 @@ type Source interface {
 	// Open is every open ticket of every board, in an epic or not, each once.
 	Open() (OpenTickets, error)
 	Ticket(id string) (TicketDetail, error)
-	Lanes() ([]Lane, error)
+	// Boards is every board of the project, today's first.
+	Boards() ([]Board, error)
 	// Waiting is what waits for the person this command runs as.
 	Waiting() (Waiting, error)
 	// Summary is where the project stands for somebody who was away.
 	Summary() (Summary, error)
-	Form() (Form, error)
+	// Messages is the notifications and the chat, with the conversation with one
+	// ChatPerson where with names them.
+	Messages(with string) (Messages, error)
+	// Unread is how many notices are not read.
+	Unread() (int, error)
+	// SendMessage is 'jaira msg': an error means nothing was sent.
+	SendMessage(Outgoing) (SentMessage, error)
+	// MarkNotices marks the notices with these keys read, or done, which takes
+	// them off the list. A key nothing waits under is passed over.
+	MarkNotices(keys []string, done bool) error
+	// Questions are the open questions of the chats, the one asked last first; those
+	// that could be read come with an error too.
+	Questions() ([]SummaryQuestion, error)
+	// CloseQuestions settles questions without an answer. One that is not open any
+	// more counts as closed.
+	CloseQuestions([]SeenQuestion) ClosedQuestions
+	Milestone(id string) (Milestone, error)
+	// Form is what a ticket written for board needs; "" as in NewTicket.
+	Form(board string) (Form, error)
 	// CreateTicket is 'jaira create'. It and SetAssignee send by themselves,
 	// because the person is told what became of this very write. An error means
 	// there is no ticket.
 	CreateTicket(NewTicket) (Created, error)
 	// SetAssignee gives a ticket to somebody, or to nobody. was is who the
-	// page showed; somebody else by now is refused with ErrConflict.
-	SetAssignee(ticketID, assignee, was string) (Sending, error)
+	// page showed; somebody else by now is refused with ErrConflict. isByPerson: an
+	// unlocked device signed it; anything else may be an agent's.
+	SetAssignee(ticketID, assignee, was string, isByPerson bool) (Sending, error)
 	CreateEpic(name, title, description string) error
 	SetEpic(name string, edit EpicEdit) error
 	// Assign puts a ticket into epic; with from set it takes it out of that
@@ -244,6 +279,9 @@ type Server struct {
 	// queued. Either may be nil on a board with no remote.
 	Fetch func() error
 	Push  func() error
+	// Watch calls changed each time the board changed, until stop. nil: an open
+	// page learns of it with its next reread.
+	Watch func(changed func()) (stop func(), err error)
 	// Refused lists the writes the remote refused that nobody has dealt with;
 	// nil on a board with no remote. Asked for with every sync record.
 	Refused func() []string
@@ -260,6 +298,10 @@ type Server struct {
 	AnswerName func(NameAnswer) error
 	// Workers looks at every worker of the person, whatever the project.
 	Workers func(context.Context) Workers
+	// Away is where the person is for every project, and SetAway changes it. nil:
+	// not known here.
+	Away    func() (AwayProjects, error)
+	SetAway func(c AwayChange, isByPerson bool) error
 	// Log records every error answer, failed fetch or push, and panic, with
 	// its time and cause. nil records nothing.
 	Log *log.Logger
@@ -269,6 +311,10 @@ type Server struct {
 	// pushing keeps two drops in quick succession from flushing one outbox
 	// at the same time: the outbox has no lock of its own.
 	pushing sync.Mutex
+	feed    feed
+	// ended is closed once the hub serves this project by another Server, or not
+	// at all: an open page then has to connect again. nil: never.
+	ended <-chan struct{}
 }
 
 // SyncState returns a copy of the sync record.
@@ -368,7 +414,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/form", s.handleForm)
 	mux.HandleFunc("POST /api/tickets", s.handleCreateTicket)
 	mux.HandleFunc("PATCH /api/tickets/{id}", s.handleSetAssignee)
-	mux.HandleFunc("GET /api/lanes", s.handleLanes)
+	mux.HandleFunc("GET /api/boards", s.handleBoards)
 	mux.HandleFunc("POST /api/epics", s.handleCreateEpic)
 	mux.HandleFunc("PATCH /api/epics/{name}", s.handleSetEpic)
 	mux.HandleFunc("POST /api/epics/{name}/tickets", s.handleAssign)
@@ -378,6 +424,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/name", s.handleName)
 	mux.HandleFunc("POST /api/name", s.handleAnswerName)
 	mux.HandleFunc("GET /api/sync", s.handleSync)
+	mux.HandleFunc("GET /api/events", s.handleEvents)
 	mux.HandleFunc("GET /api/waiting", s.handleWaiting)
 	mux.HandleFunc("GET /api/phone", s.handlePhone)
 	mux.HandleFunc("POST /api/phone/code", s.handlePhoneCode)
@@ -388,6 +435,18 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/changes", s.handleChange)
 	mux.HandleFunc("POST /api/summary", s.handleSummary)
 	mux.HandleFunc("POST /api/workers", s.handleWorkers)
+	mux.HandleFunc("GET /api/messages", s.handleMessages)
+	mux.HandleFunc("POST /api/messages", s.handleMessages)
+	mux.HandleFunc("GET /api/messages/unread", s.handleUnread)
+	mux.HandleFunc("POST /api/messages/send", messageWrite(s.sendMessage))
+	mux.HandleFunc("POST /api/messages/read", messageWrite(s.markRead))
+	mux.HandleFunc("POST /api/messages/done", messageWrite(s.markDone))
+	mux.HandleFunc("POST /api/questions", s.handleQuestions)
+	mux.HandleFunc("POST /api/questions/close", messageWrite(s.closeQuestions))
+	mux.HandleFunc("GET /api/away", s.handleAway)
+	mux.HandleFunc("POST /api/away", s.handleAway)
+	mux.HandleFunc("POST /api/away/set", messageWrite(s.setAway))
+	mux.HandleFunc("GET /api/milestones/{id}", s.handleMilestone)
 	return s.logged(s.guard(mux))
 }
 
@@ -561,16 +620,21 @@ func (s *Server) handleTicket(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, t)
 }
 
-func (s *Server) handleLanes(w http.ResponseWriter, _ *http.Request) {
-	lanes, err := s.Source.Lanes()
+func (s *Server) handleBoards(w http.ResponseWriter, _ *http.Request) {
+	boards, err := s.Source.Boards()
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
-	if lanes == nil {
-		lanes = []Lane{}
+	if boards == nil {
+		boards = []Board{}
 	}
-	writeJSON(w, http.StatusOK, lanes)
+	for i := range boards {
+		if boards[i].Lanes == nil {
+			boards[i].Lanes = []Lane{}
+		}
+	}
+	writeJSON(w, http.StatusOK, boards)
 }
 
 func (s *Server) handleCreateEpic(w http.ResponseWriter, r *http.Request) {
