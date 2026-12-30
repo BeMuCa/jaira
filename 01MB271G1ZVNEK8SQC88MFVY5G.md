@@ -23,7 +23,7 @@ commits:
   - c8649a014177e82a4c65a33cb05550a3819f9584
   - 557617e0a9d345b58da3d31b5f905da7f106d586
 created-at: 2026-12-30T00:54:13Z
-updated-at: 2026-12-30T02:09:35Z
+updated-at: 2026-12-30T02:09:40Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -65,6 +65,11 @@ review-verdict-gaps: |-
   note: limit: nach einem Squash-Merge mit behaltenem Branch, oder wenn sich beim Kopieren die Zeilen daneben geändert haben, steht der Code doppelt da; gewollt, lieber doppelt als verschwiegen
   note: elsewhere: internal/tui/diffpane.go parseDiff - was ein Merge-Commit selbst schrieb (diff --cc), wird nie gezeigt; war vorher so
   note: elsewhere: core/gitrepo/git.go Repo.Diff und branchdiff.go BranchDiff - color.ui=always oder diff.external leeren den Diff mit falschem Grund; war vorher so
+review-check: |-
+  1. cd ~/code/X_General/jaira-MFVY5G && PATH=$HOME/.local/go/bin:$PATH go build -o ~/jaira-demo/jaira-mfv ./cmd/jaira && ~/jaira-demo/demo-mfv.sh  (Terminal mindestens 140 breit, dann Enter): ein Board mit drei Tickets in Human Review geht auf; die drei Kürzel stehen vorher im Terminal
+  2. Mit Pfeil rechts auf die Lane Human Review gehen, "Login: count tries per account" mit Enter öffnen: rechts steht "commits naming <Kürzel> on feat/...-login", ein Branch, der nach dem anderen Ticket heißt, darunter zweimal limit.go und kein text.go
+  3. Esc, "Login: a friendlier error text" öffnen: rechts steht wie bisher "feat/...-login → main" mit limit.go und text.go
+  4. Esc, "Check the release by hand" öffnen: rechts steht "No code found" und darunter, dass der Code auf einem anderen Rechner liegt oder das Ticket keinen hat
 ---
 
 # Der Diff neben einem Ticket findet auch Commits auf einem Sammel-Branch
