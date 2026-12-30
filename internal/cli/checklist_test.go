@@ -133,8 +133,7 @@ func TestDodProofRejectsAddAndOption(t *testing.T) {
 	}
 }
 
-// Rewording is the whole point of --text: the criterion changed, its state and
-// its evidence did not. Ticking the stale item with the proof "obsolete,
+// With --keep a reword is a typo fixed: state and evidence stay. Ticking the stale item with the proof "obsolete,
 // replaced by item 6" was the only route before, and it leaves a [x] beside work
 // nobody ever did.
 func TestDodTextRewordsWithoutTouchingTheState(t *testing.T) {
@@ -142,7 +141,7 @@ func TestDodTextRewordsWithoutTouchingTheState(t *testing.T) {
 	if out, err := runDoD(t, dir, id, "1", "--done", "--proof", "internal/x.go:12; TestX"); err != nil {
 		t.Fatalf("setup: %v\n%s", err, out)
 	}
-	out, err := runDoD(t, dir, id, "1", "--text", "one, said properly")
+	out, err := runDoD(t, dir, id, "1", "--text", "one, said properly", "--keep")
 	if err != nil {
 		t.Fatalf("dod --text: %v\n%s", err, out)
 	}

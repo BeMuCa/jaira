@@ -65,7 +65,7 @@ related: []
 commits:
   - 3c8b3a793a4b5e62a2ad1375edee4c615de9f2f3
 created-at: 2026-12-30T07:02:29Z
-updated-at: 2026-12-30T14:21:05Z
+updated-at: 2026-12-30T14:58:19Z
 updated-by: Sascha
 worker-on: "73ae-5413-18d7-ffe3-8431 2026-12-30T12:17:09Z"
 claimed-by: NVV6MG-830541
@@ -75,28 +75,29 @@ executed-by: sonnet-5-6 medium
 outcome-what: show faltet lange Tickets (--full); dod --text/--todo nimmt Haken/Beleg (--keep); neuer Titel zieht Ueberschrift und Dateiname nach; tasks/tags je Tafel des Tickets; Hook bekommt JAIRA_STATUS_ROLE. 3AASF5 nach JJMX2F.
 outcome-why: "Rueckmeldungen und Funde: die Befehle zeigten oder aenderten Tickets anders als erwartet."
 outcome-resolves: "DoD 1-10, 13 belegt; 12 gebaut und getestet, offen nur 'go test ./... -race' (tests: affected); 11 superseded. Geprueft: nebenlaeufig (Umbenennen unter Ticket-Lock), Fehlerpfade, ungewoehnliche Eingaben (Zeilenumbrueche, CR), Rechte (InBoard fuer den neuen Pfad)."
-review-summary: "Full review of 3c8b3a793..8484447b3. jaira show folds older notes of a ticket over 12000 bytes (--full, --json unfolded); dod --text/--todo removes tick and proof and keeps the proof as a note (--keep); a new title rewrites jaira's own heading and, on a ref board, export/hook rename the file; tasks and tags judge done by the ticket's own board; the hook gets JAIRA_STATUS_ROLE and the example uses it. Not done here: 3AASF5 (moved to JJMX2F)."
+review-summary: "Delta-Review ab 8484447b3 (4b8376d64): die Kurzansicht von jaira show faltet Notizen mit testing:, review:, critique:, optimize: nicht mehr weg; Test und Hilfetext angepasst. Der Blocker DoD 2 ist damit behoben. Dabei gefunden: ein bestehender Test von dod --text schlaegt fehl."
 review-gaps: |-
-  blocker: DoD 2 - core/ticket/fold.go:20 heldNote folds open findings that start "testing: note: edge:" or "review:" (reproduced: both folded once 6 newer notes exist on a long ticket), so the review lane grep over `jaira show` (core/lane/builtin/40-review.md:98) silently finds none; hold these leads and test them
-  note: edge: core/board/announce.go:53 still tells every agent that proofs stay as they are next to `dod --text`; say that rewording a ticked item unticks it (changes every installed block)
-  note: limit: DoD 12 stays open only for `go test ./... -race`, which waits for the run before acceptance (tests: affected)
-  note: elsewhere: core/refsync/refsync.go Export overwrites the first-by-name file of a ticket with two files when it is unreadable, older than this change (bughunt 14:00)
-  note: elsewhere: internal/cli/tickets.go show and core/hook/example/notify.sh print ticket text with its control characters, older than this change (bughunt 13:37)
-test-verdict: "pass: betroffene Tests gruen (internal/cli Auswahl, core/ticket, core/refsync, core/hook, core/gitrepo, wintrap, shipped-Hash); Verhalten auf Probe-Tafel nachgespielt, zwei Schreiber beide gelandet; whole suite: not run yet (DoD 12 bleibt offen)"
-hunt-verdict: "pass: bughunt done at 8484447b3, 0 offene change-Blocker; Abschluss-Bughunt laut decision (teamlead 2026-12-30) ausgelassen; secrets hunt lief, 1 Blocker behoben; pre-existing: GR4D7T, Export-Randfall als Notiz"
-round: 4
+  blocker: Gate rot - internal/cli TestDodTextRewordsWithoutTouchingTheState (checklist_test.go:150,153) schlaegt fehl: er erwartet noch, dass --text Haken und Beleg behaelt; DoD 4 verlangt jetzt das Gegenteil. Test auf das neue Verhalten umschreiben (oder mit dem Schalter --keep aufrufen)
+  note: edge: fix-now: core/board/announce.go:53 sagt jedem Agenten noch, dass die Belege bei dod --text stehen bleiben; sagen, dass Umformulieren eines abgehakten Punkts Haken und Beleg wegnimmt (--keep behaelt)
+  note: elsewhere: core/refsync/refsync.go Export ueberschreibt bei zwei Dateien eines Tickets die erste nach Namen, wenn sie unlesbar ist, aelter als diese Aenderung (bughunt 14:00)
+  note: elsewhere: internal/cli/tickets.go show und core/hook/example/notify.sh geben Tickettext mit Steuerzeichen aus, aelter als diese Aenderung (bughunt 13:37)
+test-verdict: "pass: Fold- und Show-Tests gruen nach der Korrektur, wintrap gruen; frueher: betroffene Tests aller geaenderten Pakete gruen; whole suite: not run yet (DoD 12 offen)"
+hunt-verdict: "pass: bughunt bis 8484447b3, kein offener Blocker; die Review-Korrektur (heldNote, eine Zeile) hat kein Bughunt gelesen - Lese-Limit, decision (teamlead 2026-12-30): kein Abschluss-Bughunt, das Review liest sie frisch"
+round: 5
 back-from: review
 back-by: lane
-back-count: 1
-review-verdict: "send-back: DoD 2 - open findings (testing: note: edge:, review:) are folded away by jaira show on a long ticket"
-review-round: 3
+back-count: 2
+review-verdict: "send-back: Gate rot - TestDodTextRewordsWithoutTouchingTheState schlaegt fehl; DoD 2 ist behoben, core/ticket, core/refsync, core/gitrepo, core/hook gruen, in internal/cli nur dieser eine Test rot (-timeout 40m). DoD 12 bleibt offen wegen 'go test ./... -race' (laeuft vor der Abnahme)"
+review-round: 4
 review-verdict-gaps: |-
-  blocker: DoD 2 - core/ticket/fold.go:20 heldNote folds open findings that start "testing: note: edge:" or "review:" (reproduced: both folded once 6 newer notes exist on a long ticket), so the review lane grep over `jaira show` (core/lane/builtin/40-review.md:98) silently finds none; hold these leads and test them
-  note: edge: core/board/announce.go:53 still tells every agent that proofs stay as they are next to `dod --text`; say that rewording a ticked item unticks it (changes every installed block)
-  note: limit: DoD 12 stays open only for `go test ./... -race`, which waits for the run before acceptance (tests: affected)
-  note: elsewhere: core/refsync/refsync.go Export overwrites the first-by-name file of a ticket with two files when it is unreadable, older than this change (bughunt 14:00)
-  note: elsewhere: internal/cli/tickets.go show and core/hook/example/notify.sh print ticket text with its control characters, older than this change (bughunt 13:37)
-review-check: "1. cd ~/projects/.worktrees/jaira-fpr3z9 && go build -o /tmp/jaira-fpr3z9 ./cmd/jaira && /tmp/jaira-fpr3z9 show FPR3Z9  -> older notes appear as \"note(s) folded\" lines  2. /tmp/jaira-fpr3z9 show FPR3Z9 --full  -> every note is printed  3. in a throwaway repo with a ticket: tick item 1 with a proof, then dod <id> 1 --text \"other\"  -> it says unticked, proof removed  4. set <id> title=\"new name\"  -> the heading under the frontmatter shows the new name"
+  blocker: Gate rot - internal/cli TestDodTextRewordsWithoutTouchingTheState (checklist_test.go:150,153) schlaegt fehl: er erwartet noch, dass --text Haken und Beleg behaelt; DoD 4 verlangt jetzt das Gegenteil. Test auf das neue Verhalten umschreiben (oder mit dem Schalter --keep aufrufen)
+  note: edge: fix-now: core/board/announce.go:53 sagt jedem Agenten noch, dass die Belege bei dod --text stehen bleiben; sagen, dass Umformulieren eines abgehakten Punkts Haken und Beleg wegnimmt (--keep behaelt)
+  note: elsewhere: core/refsync/refsync.go Export ueberschreibt bei zwei Dateien eines Tickets die erste nach Namen, wenn sie unlesbar ist, aelter als diese Aenderung (bughunt 14:00)
+  note: elsewhere: internal/cli/tickets.go show und core/hook/example/notify.sh geben Tickettext mit Steuerzeichen aus, aelter als diese Aenderung (bughunt 13:37)
+review-check: |-
+  1. cd ~/projects/.worktrees/jaira-fpr3z9 && go run ./cmd/jaira show FPR3Z9  -> aeltere Notizen erscheinen als eine Zeile "... folded", Entscheidungen und review:-Notizen stehen da
+  2. cd ~/projects/.worktrees/jaira-fpr3z9 && go run ./cmd/jaira show FPR3Z9 --full  -> alle Notizen erscheinen
+  3. go test ./internal/cli -run 'TestDodText|TestHook'  -> ok
 ---
 
 # Sammel: CLI-Bedienung und Anzeige
@@ -202,3 +203,9 @@ review-check: "1. cd ~/projects/.worktrees/jaira-fpr3z9 && go build -o /tmp/jair
 - **2026-12-30 14:20 · Sascha** — review: blocker: DoD 2 - core/ticket/fold.go:20 heldNote does not hold notes starting 'testing: note: edge:' or 'review:'; on a long ticket jaira show folds them, and the grep in core/lane/builtin/40-review.md:98 finds nothing. Fix: hold both leads, add them to fold_test.go.
 - **2026-12-30 14:20 · Sascha** — worked: review on sonnet-5-6 medium (by jaira move)
 - **2026-12-30 14:21 · Sascha** — waiting: Tests zum Review-Blocker DoD 2 (bf5f2fkvm) since 14:21
+- **2026-12-30 14:23 · Sascha** — worked: testing on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 14:23 · Sascha** — waiting: zweites review (neuer Agent im eigenen Tab) since 14:23
+- **2026-12-30 14:57 · Sascha** — review: done at 4b8376d64
+- **2026-12-30 14:57 · Sascha** — review: fix-now: core/board/announce.go:53 - dod --text nimmt bei abgehaktem Punkt Haken und Beleg weg, der Text sagt noch das Gegenteil
+- **2026-12-30 14:57 · Sascha** — review: blocker: internal/cli TestDodTextRewordsWithoutTouchingTheState (checklist_test.go:150) ist rot - alter Test erwartet, dass --text Haken und Beleg behaelt. Anpassen. Ganzes Paket braucht ueber 10 min: go test -timeout 40m ./internal/cli; sonst alles gruen.
+- **2026-12-30 14:58 · Sascha** — waiting: Tests nach dem zweiten Review (bau0t08f6) since 14:58. Lehre: meine -run-Filter liessen TestDodText* aus; danach ganze Pakete.
