@@ -397,9 +397,27 @@ macOS. `.jaira/bugfix` can name the paths of this repository where jaira itself
 refuses it (`never: <path>`). In doubt, the full path.
 
 **Choose the model in the same step.** Both answer one question, how big and
-how far-reaching the ticket is. Small enough for the short path is also small
-enough for a cheap worker model; a ticket that needs a strong one is no
-short-path ticket. The review keeps the model the board gives it.
+how far-reaching the ticket is. Judge the size when you create the ticket, or
+before you start it, and write the model on the ticket:
+
+```bash
+jaira create "<title>" ... --model haiku
+jaira set <id> model=sonnet        # "<model> [<effort>]"; model= takes it off
+```
+
+- **small** — one known fault or a change of a few lines, such as a bugfix: `haiku`
+- **medium** — an ordinary feature or fix in one area: `sonnet`
+- **large or far-reaching** — several areas, a format, locks, refs, permissions,
+  or a shape still open: `opus`
+
+The ticket's model goes before `.jaira/models` and `settings.json`, for its
+worker or dispatcher and the cheap lanes, and it stays on the ticket through a
+restart and a give-back. The strong lanes and the review keep the model the
+board gives them. A worker that already runs keeps the model it was started on.
+A group started as one worker takes the first ticket's model: set the largest
+one there. A model the person named is theirs: leave it. Small enough for the
+short path is also small enough for `haiku`; a ticket that needs `opus` is no
+short-path ticket.
 
 The reason is read by the person at sign-off, so write what makes the risk
 small ("one wrong word in a help text, covered by a test"), not that the ticket
@@ -473,6 +491,8 @@ agent, `orchestrator_model` (you), `worker_model`, `strong_model` and
 (`_model_source`): the project's `.jaira/models`, this machine's
 `settings.json`, or nothing, and an empty one means the account default. The
 spawn script starts each tab on its model by itself; a subagent is given it.
+A ticket with a model of its own goes before this: the worker's is then
+`worker_model` and `worker_effort` of `jaira show <id> --json`.
 When `orchestrator_model` is not empty and not the model this session runs on,
 tell the person once: `restart with claude --model <m> [--effort <e>]`. Never
 switch it yourself.
@@ -526,7 +546,7 @@ Agent(subagent_type: "claude",
                plus the numbered options of any question you could not ask.")
 ```
 
-`model` and `effort` are the worker's from `roles list`; leave out what is
+`model` and `effort` are the worker's from `jaira show <id> --json`; leave out what is
 empty, and for a full id pass its family, `sonnet` for `claude-sonnet-5-6`. Say
 plainly that it dies with your session.
 

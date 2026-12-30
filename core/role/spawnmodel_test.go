@@ -38,6 +38,7 @@ esac
 case "$*" in
   "json "*) exec "` + filepath.Join(real, "jaira") + `" "$@" ;;
   "-C "*" roles list --json") cat "` + answers + `/roles.json" ;;
+  "-C "*" show AB12CD --json") cat "` + answers + `/show.json" || exit 1 ;;
   *" show AB12CD --for-lane "*"--json")
     args="$*"; lane="${args##*--for-lane }"; lane="${lane%% *}"
     cat "` + answers + `/$lane.json" || exit 1 ;;
@@ -94,6 +95,26 @@ esac
 			`{"worker_model":"sonnet"}`, "", "&& claude"},
 	} {
 		if start := run(c.lane, c.roles, c.laneJSON); !strings.HasSuffix(start, c.want) {
+			t.Errorf("%s: started %q, want it to end %q", c.name, start, c.want)
+		}
+	}
+
+	// A jaira that knows a ticket's own model says so in show, with a source:
+	// that goes before the project's worker model, an empty one included.
+	for _, c := range []struct{ name, lane, show, want string }{
+		{"the ticket's model starts its worker", "worker",
+			`{"worker_model":"haiku","worker_effort":"","worker_model_source":"from the ticket"}`, "&& claude --model 'haiku'"},
+		{"and its dispatcher", "dispatch",
+			`{"worker_model":"opus","worker_effort":"high","worker_model_source":"from the ticket"}`, "&& claude --model 'opus' --effort high"},
+		{"a ticket with nothing configured keeps the account default", "worker",
+			`{"worker_model":"","worker_effort":"","worker_model_source":"nothing configured"}`, "&& claude"},
+		{"a ticket's model that is no name is dropped", "worker",
+			`{"worker_model":"a';id;'","worker_model_source":"from the ticket"}`, "&& claude"},
+	} {
+		if err := os.WriteFile(filepath.Join(answers, "show.json"), []byte(c.show), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if start := run(c.lane, `{"worker_model":"sonnet"}`, ""); !strings.HasSuffix(start, c.want) {
 			t.Errorf("%s: started %q, want it to end %q", c.name, start, c.want)
 		}
 	}

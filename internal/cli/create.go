@@ -9,6 +9,7 @@ import (
 	"github.com/BeMuCa/jaira/core/gitrepo"
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/people"
+	"github.com/BeMuCa/jaira/core/settings"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -24,6 +25,8 @@ type newTicket struct {
 	// not count.
 	BoardGiven bool
 	Tier, Body string
+	// Model is the ticket's own model and effort, see ticket.FieldModel.
+	Model string
 	// ShortPath is ticket.ShortPathBugfix or "", ShortPathWhy its reason.
 	ShortPath, ShortPathWhy string
 	// Follows is a ticket, followsNone for none, or "" for the one the
@@ -50,6 +53,10 @@ type madeTicket struct {
 // step failed.
 func makeTicket(s *ticket.Store, who *people.List, n newTicket, now time.Time) (*madeTicket, error) {
 	board, body, assignee := n.Board, n.Body, n.Assignee
+	own, err := settings.ParseModel(n.Model)
+	if err != nil {
+		return nil, fail(ExitUsage, "bad_model", "%v", err)
+	}
 	tplBody, tplFields, tplLists, hasTemplate := templateBody(s, n.Title)
 	// A template may name the board. Taken here rather than with its
 	// other fields, because the board decides which lanes there are.
@@ -171,6 +178,7 @@ func makeTicket(s *ticket.Store, who *people.List, n newTicket, now time.Time) (
 		ticket.FieldFollows:   followsID,
 		ticket.FieldParent:    parentID,
 		ticket.FieldModelTier: n.Tier,
+		ticket.FieldModel:     strings.TrimSpace(own.Model + " " + own.Effort),
 
 		ticket.FieldShortPath:    strings.TrimSpace(n.ShortPath),
 		ticket.FieldShortPathWhy: strings.TrimSpace(n.ShortPathWhy),

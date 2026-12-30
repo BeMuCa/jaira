@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/BeMuCa/jaira/core/lane"
+	"github.com/BeMuCa/jaira/core/settings"
 	"github.com/BeMuCa/jaira/core/tag"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
@@ -40,6 +41,7 @@ const (
 	CodeUndeclaredDep = "undeclared_dependency"
 	CodeBadTag        = "bad_tag"
 	CodeBadMode       = "bad_mode"
+	CodeBadModel      = "bad_model"
 	// CodeBadStopAfterFix: stop-after-fix holds a value jaira reads as off
 	// though somebody wrote something — "yes", "on". jaira set refuses it;
 	// a hand edit or a merge does not.
@@ -226,6 +228,11 @@ func TicketsOnBoards(ts []*ticket.Ticket, lanesOf func(*ticket.Ticket) *lane.Set
 			add(CodeBadMode, SeverityWarning, ticket.FieldMode,
 				"mode %q is not a mode: an agent reads it as no mode at all and runs autonomously; set it with 'jaira set %s mode=%s' or clear it with 'mode='",
 				t.Mode, handleOf(t.ID), ticket.ModeConversational)
+		}
+		if _, err := settings.ParseModel(t.Model); err != nil {
+			add(CodeBadModel, SeverityWarning, ticket.FieldModel,
+				"model: %v; no agent is started on it: set it with 'jaira set %s model=<model>' or clear it with 'model='",
+				err, handleOf(t.ID))
 		}
 		// stop-after-fix is read as on only for "true" (any case, trimmed):
 		// a hand-written "yes" turns the hunt after a fix back on without a

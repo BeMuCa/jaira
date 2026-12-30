@@ -152,3 +152,82 @@ func TestMoveWithExecutedByOutOfALaneThatIsNotInstalled(t *testing.T) {
 		t.Errorf("--force: %v\n%s", err, out)
 	}
 }
+
+// A ticket's own model goes before the board's and the machine's for its
+// worker and its cheap lanes; the strong lanes keep the board's. Anything that
+// reads as no model is refused at every write and counts for nothing when it
+// was written by hand.
+func TestATicketNamesItsOwnModel(t *testing.T) {
+	lanesTestCatalogue(t)
+	t.Setenv("JAIRA_DEFAULT_BOARD", filepath.Join(t.TempDir(), "none.md"))
+	home := t.TempDir()
+	t.Setenv("JAIRA_HOME", home)
+	dir, h := newModeTicket(t)
+	writeBoardModels(t, dir, "worker sonnet high\nstrong opus\ncheap sonnet\n")
+	check := func(want, source string) {
+		t.Helper()
+		got := jsonCLI(t, dir, "show", h)
+		have := strings.TrimSpace(got["worker_model"].(string) + " " + got["worker_effort"].(string))
+		if src, _ := got["worker_model_source"].(string); have != want || !strings.Contains(src, source) {
+			t.Errorf("show: worker starts on %q (%v), want %q from %s", have, got["worker_model_source"], want, source)
+		}
+		for lane, w := range map[string]string{"in-progress": want, "review": "opus"} {
+			got := jsonCLI(t, dir, "show", h, "--for-lane", lane)
+			m := strings.TrimSpace(got["model"].(string) + " " + got["effort"].(string))
+			if lane == "in-progress" && source != "from the ticket" {
+				w = "sonnet"
+			}
+			if m != w {
+				t.Errorf("%s runs on %q, want %q", lane, m, w)
+			}
+		}
+	}
+	check("sonnet high", ".jaira/models")
+
+	if out, err := runCLI(t, dir, "set", h, "model=  haiku   low "); err != nil {
+		t.Fatalf("set model: %v\n%s", err, out)
+	}
+	check("haiku low", "from the ticket")
+	if got := jsonCLI(t, dir, "show", h)["model"]; got != "haiku low" {
+		t.Errorf("show --json: model = %v", got)
+	}
+	out, err := runCLI(t, dir, "show", h)
+	if err != nil || !strings.Contains(out, "haiku low (from the ticket)") {
+		t.Errorf("show does not name the ticket's model: %v\n%s", err, out)
+	}
+	made := createTicket(t, dir, "with a model", "--model", "claude-opus-5-5[1m]")
+	if got := jsonCLI(t, dir, "show", made)["worker_model"]; got != "claude-opus-5-5[1m]" {
+		t.Errorf("create --model: worker_model = %v", got)
+	}
+
+	for _, bad := range []string{"--dangerously-skip-permissions", "haiku;id", "$(id)", "a'b", "haiku huge", "haiku low x", "a\nb c"} {
+		for _, args := range [][]string{
+			{"set", h, "model=" + bad},
+			{"create", "no", "--model=" + bad},
+		} {
+			if out, err := runCLI(t, dir, args...); err == nil || !strings.Contains(err.Error(), "is no model") {
+				t.Errorf("%q: not refused: %v\n%s", args, err, out)
+			}
+		}
+	}
+	check("haiku low", "from the ticket")
+
+	path := jsonCLI(t, dir, "show", h)["path"].(string)
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hand := regexp.MustCompile(`(?m)^model: .*$`).ReplaceAll(b, []byte(`model: "x;rm -rf ~"`))
+	if err := os.WriteFile(path, hand, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	check("sonnet high", ".jaira/models")
+	if out, _ := runCLI(t, dir, "validate"); !strings.Contains(out, "no agent is started on it") {
+		t.Errorf("validate does not name the hand-written model:\n%s", out)
+	}
+
+	if out, err := runCLI(t, dir, "set", h, "model="); err != nil {
+		t.Fatalf("clear: %v\n%s", err, out)
+	}
+	check("sonnet high", ".jaira/models")
+}

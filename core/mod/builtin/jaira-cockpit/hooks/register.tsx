@@ -5093,7 +5093,7 @@ export const register: Register = (on, options) => {
       <Box flexDirection="column">
         {headRow({ Box, Button }, 'acceptance-head', { key: 'acceptance-close', label: m.close, onPress: () => void closeAcceptance($) })}
         {/* RQ4TKC: which ticket this is, and how often it lay here. */}
-        <Text key="turn" wrap="truncate-end"><Text bold color="claude">{w.id}</Text>{turn === undefined ? '' : ` · ${m.round(turn.round)}`}</Text>
+        <Text key="turn" wrap="truncate-end"><Text bold color="claude">{w.id}</Text>{turn === undefined ? '' : ` · ${m.round(turn.round)}`}{w.model === undefined ? '' : ` · ${m.model} ${w.model}`}</Text>
         {turn !== undefined && turn.lastBack !== '' ? <Text key="last-back" color="warning" wrap="truncate-end">{m.lastBack} {turn.lastBack}</Text> : null}
         <Text key="light" wrap="wrap">
           <Text bold color={LIGHT_COLOUR[light.color]}>● {m.light[light.color]}</Text>
