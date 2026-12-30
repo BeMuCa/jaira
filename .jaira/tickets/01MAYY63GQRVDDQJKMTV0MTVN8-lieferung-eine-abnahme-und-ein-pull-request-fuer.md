@@ -18,7 +18,7 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-12-28T18:21:43Z
-updated-at: 2026-12-30T21:04:04Z
+updated-at: 2026-12-30T21:09:01Z
 updated-by: Sascha
 worker-on: "73ae-5413-18d7-ffe3-8431 2026-12-30T19:00:07Z"
 claimed-by: NVV6MG-1838849
@@ -31,10 +31,10 @@ review-summary: none
 review-gaps: "none"
 test-verdict: "pass: build, wintrap, gitrepo, shipped, cli TestShip green; cockpit 975 board tests in 4 chunks + 471 others green (last change after that was one message, covered by a 518 subset); item 7 is left for the person; whole suite: not run yet"
 hunt-verdict: "fail: four readings, 2 blockers open in core/gitrepo/combine.go memberBranch/newest (bughunt notes of 21:02)"
-round: 5
+round: 6
 back-from: testing
 back-by: lane
-back-count: 1
+back-count: 2
 question: ""
 ---
 
@@ -111,3 +111,8 @@ question: ""
 - **2026-12-30 21:03 · Sascha** — limit: open blockers after four readings, both in which branch 'jaira ship branch' takes for a member: (a) a local branch that merely holds a commit naming the member beats the member's own branch on origin, work left out with exit 0; (b) a newer copy on a remote not called origin is ignored silently, work left out with exit 0. Same class three rounds running: the choice of branch is a heuristic. Options: 1) Recommended: take out the cause by checking the result instead of the choice - ship branch refuses, naming the commits, when any commit naming a member (on any local or remote ref, not in base) is missing from the result; about 20 lines + one more reading; a stale rebased copy would refuse too, loudly. 2) Narrow it: only branches named after a member (or the group worker's one), no commit search, everything else refused. 3) Keep as known limit: both need an unusual setup.
 - **2026-12-30 21:03 · Sascha** — report: ship branch/ship accept, cockpit count + one PR + Accept all + give-back, role text, docs built and pushed; 2 blockers open | testing, context see status | needs a teamlead decision (question field)
 - **2026-12-30 21:03 · Sascha** — decision (teamlead 2026-12-30): hunt: option 1 - ship branch checks its result and refuses, naming the commits, when any commit naming a member is missing from it (a stale rebased copy may refuse too, loudly). Both findings lose work silently, so no known limit. One more narrow hunt reading of this fix only; anything beyond lost work or a rights hole becomes a known limit.
+- **2026-12-30 21:06 · Sascha** — waiting: the one narrow hunt reading the teamlead allowed (background agent) since 21:06
+- **2026-12-30 21:08 · Sascha** — bughunt: change: blocker: core/gitrepo/combine.go:264 (refsUnder, used by holdsAll at :161) - class: work of a member committed only on a jaira-ship-* branch is neither carried over nor refused, although jaira-role-pr says to work on that branch (review fixes, logbook commit); also the own==1 shortcut at :97 and combinedStart moving to -2 (:194), and origin/jaira-ship-<name> when no local one exists; example: ship branch s1, commit 'fix(<A>): review answered' on jaira-ship-s1, ship rm s1 <B>, ship branch s1 again prints feat/<a> with exit 0 and without the fix, so the PR opened from it lacks it. Contradicts docs/COMMANDS.md ('on whichever local or remote branch they sit'); ran: scratch go test through the queue (both the local and the origin-only case give exit 0, fix absent; on the origin-only case a later push would at least be refused as non-fast-forward)
+- **2026-12-30 21:08 · Sascha** — bughunt: change: core/gitrepo/combine.go:171 - class: one command-line argument per ref, so argv grows with the repository; example: Windows caps a command line at 32767 characters, this repo already has 271 refs / 8.8 kB, at roughly 1000 refs 'jaira ship branch' fails on Windows every time (nothing is written); 'git log --stdin' or --branches/--remotes with --exclude avoids it; read, not run on Windows
+- **2026-12-30 21:08 · Sascha** — hunt report: 2 findings, both change, 1 blocker, as notes on 0MTVN8 | read as a diff since 8b90ac23c, with combine.go and the ship branch command whole, plus their callers in cockpit register.tsx and the pr/teamlead skills | not checked: Windows behaviour (no Windows here), cockpit tests not run; I read nothing of the ticket
+- **2026-12-30 21:08 · Sascha** — bughunt: done at 0870d5407 - fix check, 2 findings (2 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/gitrepo/branchdiff.go core/gitrepo/combine.go core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/hooks/words.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/tests/words.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/release/notes/0MTVN8.md core/role/builtin/jaira-role-pr/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/shipped/shipped.sha256 docs/COMMANDS.md internal/cli/ship.go internal/cli/ship_deliver.go internal/cli/ship_deliver_test.go

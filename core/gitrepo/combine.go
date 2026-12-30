@@ -159,16 +159,9 @@ func (r *Repo) Combine(name, base string, members []string) (Combined, error) {
 // What is opened from head would arrive without it. A stale rebased copy is
 // refused too, and said, rather than guessed to be one.
 func (r *Repo) holdsAll(head, base string, members []string) error {
-	var refs []string
-	for _, where := range []string{"refs/heads/", "refs/remotes/"} {
-		found, err := r.refsUnder(where)
-		if err != nil {
-			return err
-		}
-		refs = append(refs, found...)
-	}
-	args := append([]string{"log", "--no-merges", "--source", "--format=%h%x00%S%x00%s"}, refs...)
-	out, err := r.run(append(args, "--not", base, head, "--")...)
+	// Every branch, the combined ones too: a review fix is committed on one.
+	// Named by option, not one argument each, so the line stays short.
+	out, err := r.run("log", "--no-merges", "--source", "--format=%h%x00%S%x00%s", "--branches", "--remotes", "--not", base, head, "--")
 	if err != nil {
 		return err
 	}

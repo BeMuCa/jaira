@@ -231,3 +231,19 @@ func TestShipBranchRefusesToLeaveWorkOut(t *testing.T) {
 		})
 	}
 }
+
+// A fix committed on the combined branch itself is not dropped with it.
+func TestShipBranchRefusesToDropAFixOnTheCombinedBranch(t *testing.T) {
+	dir, a, b, git := shipRig(t)
+	shipCommit(t, dir, git, a, "a.txt", "a\n")
+	shipCommit(t, dir, git, b, "b.txt", "b\n")
+	jsonOf(t, dir, "ship", "branch", "s1", "--base", "main")
+	git("checkout", "-q", "jaira-ship-s1")
+	git("commit", "-q", "--allow-empty", "-m", "fix("+a+"): review answered")
+	git("checkout", "-q", "main")
+	mustCLI(t, dir, "ship", "rm", "s1", b)
+	out, err := runCLI(t, dir, "ship", "branch", "s1", "--base", "main")
+	if err == nil || !strings.Contains(err.Error(), "review answered") {
+		t.Fatalf("%v %s", err, out)
+	}
+}
