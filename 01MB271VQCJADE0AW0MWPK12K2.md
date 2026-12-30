@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:25Z
-updated-at: 2026-12-30T10:49:06Z
+updated-at: 2026-12-30T10:53:03Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -60,3 +60,4 @@ review-gaps: unexported handMessage. The window of a question and of a handover 
 - **2026-12-30 10:24 · Berk** — decision (worker 2026-12-30): H hands over, T takes, on the card and in the open ticket (h is 'lane left' in the compact view, t the tag legend). The board pushes no branch, since that would block it on the network; 'jaira handover' does. One field, handover-message, holds what was said at the last change of hands in either direction. A message with nobody to read it is not written, and jaira says so. On a board without a remote both keys refuse, as 'jaira handover' and 'jaira take' do.
 - **2026-12-30 10:47 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
 - **2026-12-30 10:49 · Berk** — waiting: bug hunt (subagent) since 11:49
+- **2026-12-30 10:53 · Berk** — bughunt: change: blocker: core/ticket/handover.go:81 (take) and :26 via internal/tui/hand.go:143 (H) - class: a message that starts with a YAML block indicator is written bare by needsQuoting/encodeScalar (core/ticket/frontmatter.go:705-733), so the whole write is refused with "frontmatter is not valid YAML" and nothing changes; example: a message "-", "- tests still red" or "? why" (the quoted forms ": x", "|", "#" work). The new ways in are take --message, pull --steal --message and the H/T window; handover --message and create --goal "- a" hit the same encoder before this ticket, so a fix in encodeScalar covers all. ran: two clones on a bare remote, jaira take <id> --message "- a" and jaira handover <id> bob --no-branch --message "- tests red" (refused)
