@@ -21,7 +21,7 @@ commits:
   - d51065173449239da99b819256a73793b4fe51c3
   - b886aa676c67a5c50041c541142f3f3cbe92594a
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T05:57:09Z
+updated-at: 2026-12-30T06:00:19Z
 updated-by: Berk
 claimed-by: 2E5HTK-worker
 claimed-at: 2026-12-30T05:26:41Z
@@ -56,7 +56,7 @@ back-count: 1
 - [x] jaira people alias nimmt keine Zeile mit dem Schluessel eines anderen Rechners mehr mit: es lehnt ab (Exit 3) und sagt, was auf jenem Rechner zu tun ist; Test
   proof: core/people/people.go Alias (ErrOtherKey); TestALineOfKeysIsTakenByItsComputerOnly, TestUnaliasTakesANameOffAndCountsItsTickets
 - [x] Wer sich von einer geteilten Zeile aus 0.8 unter eigenem Namen anmeldet, nimmt seinen Schluessel mit: er steht danach auf keiner fremden Zeile mehr, und beide behalten ihr Postfach; Test
-  proof: core/people/people.go Claim, leave; TestTwoPeopleLeaveASharedLineWithTheirOwnKey
+  proof: core/people/people.go Claim, leave, Unsaid; TestTwoPeopleLeaveASharedLineWithTheirOwnKey, TestAKeyMovesOnlyWhenThePersonSaysWhoTheyAre
 
 ## Options
 
