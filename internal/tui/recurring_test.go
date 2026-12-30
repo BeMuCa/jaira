@@ -3,6 +3,7 @@ package tui
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -122,20 +123,37 @@ func TestTheRunsOfOneBoardAreNotAnothers(t *testing.T) {
 	}
 }
 
-// What cannot be read is said on the page, which shows the defaults.
+// What cannot be read is said on the page, which shows the defaults and is no higher for
+// it, wherever the file lies.
 func TestThePageSaysThatTheEntryCannotBeRead(t *testing.T) {
-	t.Setenv("JAIRA_HOME", t.TempDir())
+	t.Setenv("JAIRA_HOME", filepath.Join(t.TempDir(), strings.Repeat("long", 20)))
 	m, page := recurringPage(t)
+	heights := func() (all []int) {
+		m.settingsScreen.recurring.idx = 0
+		for range settings.Recurrings {
+			out := stripANSI(m.settingsScreen.render(60, 16))
+			if !strings.Contains(out, "esc back") {
+				t.Errorf("the keys are gone:\n%s", out)
+			}
+			all = append(all, strings.Count(out, "\n")+1)
+			m.key(key("j"))
+		}
+		return all
+	}
+	sound := heights()
+	if err := os.MkdirAll(settings.Home(), 0o755); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.WriteFile(filepath.Join(settings.Home(), "settings.json"), []byte(`{"every":"often"}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	m.key(key("esc"))
 	m.key(key("enter"))
-	if got := page(); !strings.Contains(got, "is no list of names and times") || !strings.Contains(got, "Look at the refs in the clone every 30s ·") {
+	if got := page(); !strings.Contains(got, `"every" in settings.json cannot be read: the defaults count`) || !strings.Contains(got, "Look at the refs in the clone every 30s ·") {
 		t.Errorf("the page:\n%s", got)
 	}
-	if out := stripANSI(m.settingsScreen.render(60, 20)); strings.Count(out, "\n")+1 > 20 || !strings.Contains(out, "esc back") {
-		t.Errorf("too long for the terminal:\n%s", out)
+	if got := heights(); !slices.Equal(got, sound) {
+		t.Errorf("rows are %v lines high, without the problem %v", got, sound)
 	}
 }
 

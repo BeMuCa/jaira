@@ -183,11 +183,13 @@ func (s *settingsScreen) renderRecurring(w, height int) string {
 		}
 		rows = append(rows, sb.String())
 	}
-	head := styLaneTitle.Render("What jaira repeats by itself") + "\n" + styBar.Render(strings.Repeat("─", w)) + "\n"
+	// In the place of the rule, so that the page is as high with it as without.
+	rule := styBar.Render(strings.Repeat("─", w))
 	if bad := r.cur.EveryProblem(); bad != "" {
-		head += styErr.Render(wrap(bad, w, 0)) + "\n"
+		rule = styErr.Render(truncate(bad, w))
 	}
-	return head + strings.Join(keepInView(rows, r.idx, height-1-strings.Count(head, "\n")-len(foot)), "\n") + "\n\n" + styMeta.Render(strings.Join(foot, "\n"))
+	head := styLaneTitle.Render("What jaira repeats by itself") + "\n" + rule + "\n"
+	return head + strings.Join(keepInView(rows, r.idx, height-3-len(foot)), "\n") + "\n\n" + styMeta.Render(strings.Join(foot, "\n"))
 }
 
 func (r *recurringScreen) value(t settings.Recurring) string {

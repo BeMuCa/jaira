@@ -175,7 +175,7 @@ func RecurringByID(id string) Recurring {
 func (s Settings) everyEntries() (map[string]json.RawMessage, error) {
 	var all map[string]json.RawMessage
 	if len(s.Every) > 0 && json.Unmarshal(s.Every, &all) != nil {
-		return map[string]json.RawMessage{}, fmt.Errorf(`"every" in %s is no list of names and times, as in {"board-refs": "1m"}`, Path())
+		return map[string]json.RawMessage{}, errors.New(`"every" in settings.json is no list of names and times, as in {"board-refs": "1m"}`)
 	}
 	if all == nil { // null, too
 		all = map[string]json.RawMessage{}
@@ -187,7 +187,7 @@ func (s Settings) everyEntries() (map[string]json.RawMessage, error) {
 // their default; "" when it can.
 func (s Settings) EveryProblem() string {
 	if _, err := s.everyEntries(); err != nil {
-		return err.Error() + ": the defaults count. Repair it by hand"
+		return `"every" in settings.json cannot be read: the defaults count`
 	}
 	return ""
 }
