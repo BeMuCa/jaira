@@ -1,7 +1,7 @@
 ---
 id: 01MB271RZZA239P2Y1DS0PME2J
 title: "Ziel eines Tickets ist allein verstaendlich, ohne andere Tickets oder Berichte zu kennen"
-status: in-progress
+status: critique
 ready: true
 creator: Berk
 goal: "Ein Mensch, der nur Titel und Ziel eines Tickets liest, weiss, was am Ende anders ist und fuer wen."
@@ -67,3 +67,4 @@ back-count: 1
 - **2026-12-30 06:37 · Berk** — Der eigene Block dieses Repositorys in AGENTS.md und CLAUDE.md ist nicht mitgeaendert: kein Test vergleicht ihn, und das installierte 0.8.10 schriebe ihn zurueck. Er kommt mit dem naechsten 'jaira update'. Das Board, die Seite und 'jaira epic|milestone' warnen nicht: verlangt sind create und set.
 - **2026-12-30 06:37 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
 - **2026-12-30 06:39 · Berk** — critique: the pattern has words that point at no ticket ('other ticket systems', 'item 12' of a cart). Take out other/andere and item/nummer/nr; keep ticket, issue, point/punkt, #8, a known handle and the last/previous ticket.
+- **2026-12-30 06:39 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
