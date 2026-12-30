@@ -1,7 +1,7 @@
 ---
 id: 01MB2MR1D8QZE3WXSP352E5HTK
 title: Auf der Personenliste kann niemand den Schluessel einer anderen Person mitnehmen oder entfernen
-status: in-progress
+status: testing
 ready: true
 creator: Berk
 assignee: Berk
@@ -24,8 +24,9 @@ commits:
   - 4ee17805ad0790d0885bb2832ce5d999e7318b2b
   - e8aa38e78d8a22309c1d119ec3d2830803171415
   - b5df4364a7846a6eea63859ff9a88dc56e1c69a5
+  - 82392089771ad8b65d89408584d39966af9e7650
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T06:35:59Z
+updated-at: 2026-12-30T06:36:17Z
 updated-by: Berk
 claimed-by: 2E5HTK-worker
 claimed-at: 2026-12-30T05:26:41Z
@@ -37,6 +38,7 @@ review-summary: none
 review-gaps: |-
   removed people.goesBy, whose last caller went with the joining in 'people alias'; merge and join are one path now (leave). Left: list.join as a function of its own, a test reads the mailbox rule through it.
   note: limit: jaira web asks whether a shared line is yours, but its yes does not work there: the page answers with the two terminal commands. A yes on the page needs core/web to send which line it showed (internal/cli/name.go answerFromPage).
+  note: limit: a line of the people list whose name has an invisible character cannot be answered with yes, as jaira refuses such a name; nothing wrong is written, 'jaira people rename' gets out of it (core/people/people.go Claim).
 test-verdict: "fail: stopped for the hunt"
 hunt-verdict: "fail: the page's yes carries no line, so it can join another one than it showed"
 round: 6
@@ -135,3 +137,6 @@ question: ""
 - **2026-12-30 06:31 · Berk** — Stopped, as the decision of 2026-12-30 says. Class: the yes on the page of 'jaira web' names no line, so jaira works out again which one was meant. Root proposal, options: 1. (Recommended) while this computer's key is on a line with only somebody else's id (people.Unsaid), the page's yes joins nothing at all, whatever it asks; it says to run 'jaira whoami' in a terminal, which shows the question and the commands. Without such a line the page only ever asks about the chosen name, as before this ticket, so there is nothing to mix up. One condition in internal/cli/name.go answerFromPage, one test, one reading. 2. The page sends the line it showed and jaira refuses another one: needs core/web. The second finding (a line with an invisible character in its name cannot be answered with yes) becomes a note: line: rare, nothing wrong is written, a rename gets out of it.
 - **2026-12-30 06:31 · Berk** — decision (teamlead 2026-12-30): hunt: root fix, option 1. While this computer's key stands on a line that is not provably its own, a yes on the jaira web page joins nothing and sends nothing; the page names the terminal command. back-count may be set to 0 once more for this. One reading of this fix, then the closing hunt and the secrets reading. A yes that works on the page (it sends the line it showed, jaira refuses any other) is a follow-up. Decided by the teamlead session, not by Berk.
 - **2026-12-30 06:35 · Berk** — back-count set to 0 once more for the root fix, citing 'decision (teamlead 2026-12-30): hunt: root fix, option 1'. Terminal and agents checked for the same class: they carried the line by its name only. Now every yes carries the line as it was shown (people.Person.Is: same id or key, or neither had any and the same name) and is refused with exit 3 line_changed where the name has another line by now.
+- **2026-12-30 06:36 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
+- **2026-12-30 06:36 · Berk** — worked: critique on opus-5-6 low (by jaira move)
+- **2026-12-30 06:36 · Berk** — worked: optimize on opus-5-6 low (by jaira move)

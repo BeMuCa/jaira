@@ -35,6 +35,10 @@ const agentNote = "## Task tracking: jaira\n" +
 	"- `jaira create <title> --goal <...> --context <...> --dod <...>` — one call files a\n" +
 	"  complete ticket; without a goal, a definition of done, the context it came from\n" +
 	"  and an assignee it cannot leave the backlog\n" +
+	"- the goal stands on its own: who reads only the title and the goal knows what is\n" +
+	"  different at the end, and for whom. Never point at another ticket, a number from\n" +
+	"  a report or a file instead of saying it. Bad: \"Same as ticket 8, without\n" +
+	"  Herdr\". Good: \"Somebody without Herdr can start a worker too\"\n" +
 	"- the context is the only record of why a ticket exists. Write it for someone who\n" +
 	"  was not in this conversation and reads it weeks from now: what is wrong today,\n" +
 	"  what triggered it, what is already known or ruled out. Write it as if that\n" +

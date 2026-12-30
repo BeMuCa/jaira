@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"sort"
 	"strconv"
@@ -191,6 +192,34 @@ func followsAcrossBoards(s *ticket.Store, t *ticket.Ticket, chosen bool) string 
 		ticket.Handle(t.ID), cmp.Or(board, lane.DefaultBoardName), why, ticket.Handle(src.ID), cmp.Or(there, lane.DefaultBoardName))
 }
 
+// pointer finds a goal that leans on another ticket. A likeness to one counts anywhere
+// ("the same as ticket 8"), a bare "like ticket 8" only at the start: further on, a ticket
+// is rather named beside something that is said.
+var pointer = regexp.MustCompile(`(?i)(?:\b(?:das\s?selbe|das gleiche|genauso|same|identical)(?:\s+\S+){0,2}?\s+(?:wie|as|to)\s+(?:in\s+|bei\s+)?|` +
+	`^\s*(?:\S+\s+){0,3}?(?:wie|like|as|siehe|see)\s+)` +
+	`(?:(?:the|das|dem|der|den)\s+)?((?:ticket|issue|item|point|punkt|nummer|nr\.?)\s*#?\d+\b|#\d+\b|` +
+	`(?:ticket\s+)?(?-i:([0-9A-HJKMNP-TV-Z]{6}))\b|(?:last|previous|other|letzte|vorige|andere)[nrsm]?\s+ticket\b)`)
+
+// goalPointsAway is the warning for a goal that points at another ticket instead of saying
+// what is wanted, "" for any other. A handle counts only where known has the ticket, as
+// other words look like one. Better no warning than a wrong one: it is a hint.
+func goalPointsAway(t *ticket.Ticket, known func(handle string) bool) string {
+	m := pointer.FindStringSubmatch(t.Goal)
+	if m == nil || m[2] != "" && !known(m[2]) {
+		return ""
+	}
+	return fmt.Sprintf("jaira: the goal of %s points at %q instead of saying what is wanted. Who reads only the title and the goal has to know what is different at the end, and for whom: jaira set %s goal=\"<...>\"",
+		ticket.Handle(t.ID), m[1], ticket.Handle(t.ID))
+}
+
+// warnOfGoal prints goalPointsAway on stderr, so an agent reading --json is told as well.
+func warnOfGoal(cmd *cobra.Command, s *ticket.Store, t *ticket.Ticket) {
+	known := func(handle string) bool { _, err := s.Load(handle); return err == nil }
+	if note := goalPointsAway(t, known); note != "" {
+		fmt.Fprintln(cmd.ErrOrStderr(), note)
+	}
+}
+
 func newCreateCmd() *cobra.Command {
 	var (
 		title, goalV, contextV, assignee, laneID, tier, body, follows, parent, board string
@@ -275,6 +304,7 @@ follows is on another one.`,
 			if note := followsAcrossBoards(s, t, cmd.Flags().Changed("board")); note != "" {
 				fmt.Fprintln(cmd.ErrOrStderr(), note)
 			}
+			warnOfGoal(cmd, s, t)
 			if g.jsonOut {
 				payload := ticketJSON(t, lanes)
 				payload["on-ref-only"] = onRefOnly
@@ -361,7 +391,7 @@ follows is on another one.`,
 	}
 	f := cmd.Flags()
 	f.StringVar(&title, "title", "", "ticket title (defaults to the positional arguments)")
-	f.StringVar(&goalV, "goal", "", "what this ticket is for")
+	f.StringVar(&goalV, "goal", "", "what is different at the end and for whom, understandable without another ticket")
 	f.StringArrayVar(&dods, "dod", nil, "definition of done: one checkable criterion; repeat for several")
 	f.StringVar(&contextV, "context", "", "why this ticket exists: what is wrong now, what triggered it, what is already known")
 	f.StringVar(&assignee, "assignee", "", "human who owns the outcome (otherwise set when someone pulls the ticket into work)")
@@ -1056,6 +1086,9 @@ its end. Review fields keep their history across loop rounds that way.`,
 			// as well, and a plugin mirroring lanes has to hear it as one.
 			if landed != "" {
 				firePlugins("move", s, t, cur.Status, env.Lanes, shownName)
+			}
+			if t.Goal != cur.Goal {
+				warnOfGoal(cmd, s, t)
 			}
 			if g.jsonOut {
 				j := ticketJSON(t, env.Lanes)

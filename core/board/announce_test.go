@@ -148,6 +148,16 @@ func TestAgentNoteExplainsTheLocalArea(t *testing.T) {
 	}
 }
 
+// TestAgentNoteSaysTheGoalStandsOnItsOwn guards the rule for the goal, with an example of
+// each kind: a goal that read "same as ticket 8" was understood by nobody.
+func TestAgentNoteSaysTheGoalStandsOnItsOwn(t *testing.T) {
+	for _, want := range []string{"the goal stands on its own", "Bad: \"Same as ticket 8", "Good: \""} {
+		if !strings.Contains(agentNote, want) {
+			t.Errorf("agentNote does not say %q", want)
+		}
+	}
+}
+
 // TestAgentNoteNamesTheConversationalMode guards the one line that tells an
 // agent on a foreign board that the key exists at all. jaira ships no role
 // prompts to that board, so this block is the only place `mode` is ever

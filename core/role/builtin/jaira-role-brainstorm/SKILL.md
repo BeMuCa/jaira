@@ -45,7 +45,10 @@ them can be finished, reviewed or reverted alone.
 
 Each resulting ticket must be able to answer, on its own:
 
-- **goal** — what it is for, one sentence
+- **goal** — what is different at the end and for whom, one sentence that
+  stands on its own. Never point at another ticket, a number from a report or a
+  file instead of saying it. Bad: "Same as ticket 8, without Herdr". Good:
+  "Somebody without Herdr can start a worker too".
 - **context** — what is wrong today, what triggered it, what is ruled out.
   Written for someone who was not here and reads it weeks from now: what is
   wrong first, short concrete lines with one point each, names and paths rather

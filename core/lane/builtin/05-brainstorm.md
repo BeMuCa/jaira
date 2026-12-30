@@ -38,5 +38,10 @@ When the direction is settled, write the `goal` — one sentence saying what thi
 ticket is for. That is what lets the ticket leave this lane; a brainstorm that
 never reached a goal has not finished.
 
+The goal stands on its own: who reads only the title and the goal knows what is
+different at the end, and for whom. Do not point at another ticket, a number
+from a report or a file instead of saying it. Bad: "Same as ticket 8, without
+Herdr". Good: "Somebody without Herdr can start a worker too".
+
 The definition of done, the context and the assignee are still missing at that
 point, and that is expected. They are what stands between here and Todo.

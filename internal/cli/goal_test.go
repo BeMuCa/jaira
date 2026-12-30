@@ -1,0 +1,81 @@
+package cli
+
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+
+	"github.com/BeMuCa/jaira/core/ticket"
+)
+
+// A goal that leans on another ticket is warned about, one that says itself what is wanted
+// is not, also where it names a ticket.
+func TestAGoalThatPointsAwayIsWarnedAbout(t *testing.T) {
+	known := func(h string) bool { return h == "ZX93X2" }
+	for goal, points := range map[string]string{
+		"Dasselbe wie Ticket 8 ohne Herdr, als Gegenstueck zu claude --bg": "Ticket 8",
+		"das gleiche wie #8":                      "#8",
+		"Wie Ticket 8, nur fuer die Webseite":     "Ticket 8",
+		"So wie Punkt 3":                          "Punkt 3",
+		"Same as ZX93X2 for epics":                "ZX93X2",
+		"same as\nticket ZX93X2":                  "ticket ZX93X2",
+		"The web page does the same as ticket 12": "ticket 12",
+		"Like the last ticket, for Windows":       "last ticket",
+		"See issue #40":                           "issue #40",
+
+		"": "",
+		"The page shows the same as the terminal":                          "",
+		"Dasselbe wie im Terminal steht auch auf der Webseite":             "",
+		"Login works again after ZX93X2 broke it":                          "",
+		"Nobody can take another person's key along, found in ZX93X2":      "",
+		"Der Export zaehlt leere Zeilen nicht mehr mit, wie in ZX93X2":     "",
+		"People see at once who has a mailbox (see ZX93X2)":                "",
+		"The list looks the same as SHA256 sums do":                        "",
+		"Dates look the same as README says":                               "",
+		"Ticket 8 des Berichts: die Anmeldung uebersteht einen Neustart":   "",
+		"A ticket opens as fast as 100 others":                             "",
+		"Somebody without Herdr can start a worker too, in a plain window": "",
+	} {
+		got := goalPointsAway(&ticket.Ticket{ID: "01MB271RZZA239P2Y1DS0PME2J", Goal: goal}, known)
+		if points == "" && got != "" || points != "" && !strings.Contains(got, strings.ReplaceAll(`"`+points+`"`, "\n", `\n`)) {
+			t.Errorf("%q: %q, want %q", goal, got, points)
+		}
+	}
+}
+
+// Both commands warn on stderr, beside --json too, and write all the same.
+func TestCreateAndSetWarnOfAGoalThatPointsAway(t *testing.T) {
+	dir := repoWithCommit(t)
+	if out, err := runCLI(t, dir, "init"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	run := func(args ...string) (map[string]any, string) {
+		t.Helper()
+		root := newRoot("test")
+		var out, said strings.Builder
+		root.SetOut(&out)
+		root.SetErr(&said)
+		root.SetArgs(append([]string{"-C", dir, "--json"}, args...))
+		if err := root.Execute(); err != nil {
+			t.Fatalf("%v: %v", args, err)
+		}
+		var got map[string]any
+		if err := json.Unmarshal([]byte(out.String()), &got); err != nil {
+			t.Fatalf("%v: %v\n%s", args, err, out.String())
+		}
+		return got, said.String()
+	}
+	created, said := run("create", "Worker", "--goal", "Dasselbe wie Ticket 8 ohne Herdr")
+	id, _ := created["handle"].(string)
+	if id == "" || !strings.Contains(said, `"Ticket 8"`) || !strings.Contains(said, "jaira set "+id+" goal=") {
+		t.Fatalf("create: %q, said %q", id, said)
+	}
+	for _, c := range []struct {
+		field string
+		warns bool
+	}{{"goal=Wie Ticket 8", true}, {"context=found today", false}, {"goal=Same as " + id, true}, {"goal=Everybody can start a worker", false}} {
+		if got, said := run("set", id, c.field); strings.Contains(said, "points at") != c.warns || strings.HasPrefix(c.field, "goal=") && "goal="+got["goal"].(string) != c.field {
+			t.Errorf("set %s: goal %v, said %q", c.field, got["goal"], said)
+		}
+	}
+}

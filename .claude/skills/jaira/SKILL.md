@@ -144,7 +144,12 @@ and asking now costs one message instead of a stalled run.
 From a request, take:
 
 - **title** — what is different afterwards, not what you will do
-- **goal** — the outcome, one sentence
+- **goal** — the outcome, one sentence that stands on its own: who reads only
+  the title and the goal knows what is different at the end, and for whom.
+  Never point at another ticket, a number from a report or a file instead of
+  saying it. Bad: "Same as ticket 8, without Herdr". Good: "Somebody without
+  Herdr can start a worker too". `create` and `set` warn on stderr about a goal
+  that points away; reword it then
 - **context** — where this came from, so it still makes sense in a month
 - **definition of done** — checkable statements a person who was not here could
   verify. This is the one people skip and the one the gate blocks on.

@@ -1,0 +1,2 @@
+- > New: a goal that only points at another ticket is warned about
+- Write the goal so that somebody who reads only the title and the goal knows what is different at the end, and for whom: `jaira create` and `jaira set` warn on stderr about a goal like "Same as ticket 8" and still write it; the note jaira keeps in AGENTS.md and CLAUDE.md, the roles jaira and jaira-role-brainstorm and the brainstorm lane say so too, once `jaira update --roles --lanes` ran.
