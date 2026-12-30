@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:15Z
-updated-at: 2026-12-30T05:46:22Z
+updated-at: 2026-12-30T05:47:01Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -30,6 +30,7 @@ outcome-resolves: "Window and keys in internal/tui/reject.go; confirmReject take
 executed-by: opus-5-6 medium
 review-summary: none
 review-gaps: "strings.Join instead of lipgloss.JoinVertical in rejectWindow; left 'jaira reject --help' and docs/COMMANDS.md alone: 'R rejects with a one-line reason' is still true"
+test-verdict: "pass: go test ./internal/tui -run 'Reject|EveryScreen|Unseen|Help' green, wintrap and shipped-version checks green on this branch; DoD 1-6 verified in the tree; real board at 60x24 in tmux: x and y typed into the reason, two enters left the ticket on the board, x cancelled; with the remote gone y said 'was not rejected ... Nothing was written' and the ticket stayed; with it back y rejected on the ref, 'no reason given'. Two writers: a ticket changed meanwhile is refused (TestADecisionOnAnUnseenChangeIsRefused). Item 7 left for the person. whole suite: not run (tests: affected)"
 ---
 
 # Beim Ablehnen mit R fragt ein Fenster nach und erklaert, was passiert
