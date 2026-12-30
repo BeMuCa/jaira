@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:25Z
-updated-at: 2026-12-30T11:29:20Z
+updated-at: 2026-12-30T11:33:23Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -92,3 +92,4 @@ back-count: 3
 - **2026-12-30 11:29 · Berk** — bughunt: change: internal/cli/tickets.go:880 - class: text another clone wrote reaches the terminal with its control characters (handMessage, core/ticket/handover.go:14, only collapses whitespace; row() at tickets.go:870 prints as is); example: a --message holding ESC]52;c;...BEL (clipboard write) or ESC[2J comes out raw in the new 'message' row and in the handover note of 'jaira show', while the inbox cleans the same text (inbox.Clean); not a blocker: whoever can write the ticket ref can already put the same bytes into title and goal, which print raw too (older than this change). Same text also goes to the message row of the TUI detail (internal/tui/view.go:1509), not run there. ran: probe board, jaira handover <id> bob --no-branch --message $'...' then jaira show <id> | cat -v
 - **2026-12-30 11:29 · Berk** — hunt report: 1 finding (1 change, 0 blockers), noted on PK12K2 | secrets-only closing reading: core/ticket/handover.go, internal/cli/handover.go, internal/tui/hand.go read whole, the other listed files as a diff of the ticket's commits | not run: the TUI rendering of control characters, no test suite; a commit file list showed me the ticket's file name, the file and commit messages were not read
 - **2026-12-30 11:29 · Berk** — secrets hunt: done at 3db9530e0 - 1 finding (1 change, 0 of them blockers); all 12 questions answered
+- **2026-12-30 11:33 · Berk** — bughunt: change: internal/tui/model.go:2399 - class: a new input window missing from notify's cases (modeSendBack and modeSettle have one, modeHand falls to default, returnTo=board); example: H or T, type a message, a background notify arrives (refFetchedMsg with an error at model.go:1438, a refused write via refRejected) - esc lands on the board, the window is gone and the typed text is lost (m.handing stays set; the next H/T resets the input); not marked blocker: only unsent input is lost, and only when an error arrives during typing; ran: go test -overlay with a scratch test in internal/tui (H, type, refFetchedMsg{err}, esc: mode=modeBoard, from card and from open ticket)
