@@ -21,7 +21,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:01Z
-updated-at: 2026-12-30T02:16:42Z
+updated-at: 2026-12-30T02:16:48Z
 updated-by: Berk
 ---
 
@@ -47,4 +47,4 @@ updated-by: Berk
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 ## Progress
-
+- **2026-12-30 02:16 · Berk** — Berk am 30.12.2026: hatte bei den Refs den Eindruck, dass oefter geholt wird als alle 10 Minuten. Stimmt: das Board holt beim Start und dann alle fetch-every; dazu holen viele Befehle selbst (pull, msg, handover, reject, people, worker --on). Der Abstand allein erklaert der Person also nicht, wann etwas passiert.
