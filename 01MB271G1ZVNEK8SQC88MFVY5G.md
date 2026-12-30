@@ -1,7 +1,7 @@
 ---
 id: 01MB271G1ZVNEK8SQC88MFVY5G
 title: Der Diff neben einem Ticket findet auch Commits auf einem Sammel-Branch
-status: optimize
+status: testing
 ready: true
 creator: Berk
 goal: "Wer ein Ticket oeffnet, das auf Abnahme wartet, sieht rechts immer dessen Code-Aenderungen, oder liest dort den wahren Grund, warum es keine gibt."
@@ -23,7 +23,7 @@ commits:
   - c8649a014177e82a4c65a33cb05550a3819f9584
   - 557617e0a9d345b58da3d31b5f905da7f106d586
 created-at: 2026-12-30T00:54:13Z
-updated-at: 2026-12-30T01:55:22Z
+updated-at: 2026-12-30T01:55:23Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -142,3 +142,4 @@ question: ""
 - **2026-12-30 01:55 · Berk** — CommitsForTicket gibt Commits derselben Sekunde jetzt in fester Reihenfolge zurueck (vorher zufaellig, Notiz oben erledigt). Welche Commits es findet, ist unveraendert.
 - **2026-12-30 01:55 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-30 01:55 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-30 01:55 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
