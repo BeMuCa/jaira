@@ -20,7 +20,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:30Z
-updated-at: 2026-12-30T03:14:43Z
+updated-at: 2026-12-30T03:14:45Z
 updated-by: Berk
 claimed-by: ZX93X2-worker
 claimed-at: 2026-12-27T23:48:38Z
@@ -147,3 +147,4 @@ question: ""
 - **2026-12-30 02:57 · Berk** — secrets hunt: done at 52a282e91 - 2 findings (1 change, 0 of them blockers, 1 pre-existing); all 12 questions answered
 - **2026-12-30 03:14 · Berk** — bughunt: change: core/inbox/mailbox.go:165 - class: a mailbox is switched off on the line that git's user.name leads to, also where that line carries only other computers' ids and this computer has no chosen name; core/identity and people.Entry say of such a line that only the person can say whether it is theirs. example: Anna (chosen name, id, git name dev, mailbox on) and Bob on another computer with git name dev and no chosen name: Bob runs 'jaira mailbox', is told 'your mailbox is on', runs 'jaira mailbox off', and Anna's line gets mailbox=off; senders to Anna are refused and nothing tells Anna. She gets it back with 'jaira mailbox on'. Not marked a blocker: jaira takes Bob for Anna everywhere until he says who he is, and he has to run off himself; whoever weighs this may see it otherwise. ran: two homes and two clones on a bare remote, then the people list on the remote
 - **2026-12-30 03:14 · Berk** — bughunt: change: core/inbox/mailbox.go:239 (also :162 and the overwrite in :77) - class: the one file mailbox-wanted of a clone is removed or overwritten without looking whose names are in it, although Wanted() says that a clone can have several users and their yes is not each other's. example: Carl runs 'jaira mailbox on' offline and is told it comes with the first fetch that can; an agent with JAIRA_USER=bot, who has a mailbox, runs 'jaira mailbox' in the same clone (each PublishKey does the same); Carl's yes is gone, his next fetch creates nothing and says nothing, 'jaira mailbox' answers 'You have no mailbox'. No blocker: he can run on again. ran: that sequence on a throwaway remote
+- **2026-12-30 03:14 · Berk** — bughunt: change: internal/cli/mailbox.go:45 - class: usage errors of this command come from cobra's own argument checks and end with exit 1, reason error, while root.go:38 promises exit 2 for bad arguments. example: 'jaira mailbox maybe' and 'jaira mailbox on off' exit 1; 'jaira answering maybe' exits 2. No blocker. ran: the three commands
