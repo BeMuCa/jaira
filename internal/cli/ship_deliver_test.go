@@ -122,3 +122,37 @@ func TestShipAcceptRefusesWhatDoesNotWaitForAcceptance(t *testing.T) {
 		t.Fatalf("accepted tickets from the backlog: %v\n%s", err, out)
 	}
 }
+
+func TestShipBranchIsReusedAndTakesTheNewerCopy(t *testing.T) {
+	dir, a, b, git := shipRig(t)
+	shipCommit(t, dir, git, a, "a.txt", "a\n")
+	shipCommit(t, dir, git, b, "b.txt", "b\n")
+	// A member's branch may name a ticket that is not in the shipment.
+	git("checkout", "-q", "feat/"+strings.ToLower(a))
+	git("commit", "-q", "--allow-empty", "-m", "fix(ZZZ999): follow-up")
+	git("checkout", "-q", "main")
+	jsonOf(t, dir, "ship", "branch", "s1", "--base", "main")
+	if got := jsonOf(t, dir, "ship", "branch", "s1", "--base", "main"); got["branch"] != "jaira-ship-s1" {
+		t.Errorf("a second run took %v", got["branch"])
+	}
+	// A worker elsewhere pushed: the remote's copy is ahead of the local one.
+	git("remote", "add", "origin", dir)
+	feat := "feat/" + strings.ToLower(b)
+	git("checkout", "-q", "-b", "elsewhere", feat)
+	git("commit", "-q", "--allow-empty", "-m", "fix("+b+"): after review")
+	git("update-ref", "refs/remotes/origin/"+feat, "HEAD")
+	git("checkout", "-q", "main")
+	git("branch", "-q", "-D", "elsewhere")
+	jsonOf(t, dir, "ship", "branch", "s1", "--base", "main")
+	if log := git("log", "--format=%s", "main..jaira-ship-s1"); !strings.Contains(log, "after review") {
+		t.Errorf("the pushed fix is missing:\n%s", log)
+	}
+}
+
+func TestShipAcceptAsJSONIsOneDocument(t *testing.T) {
+	dir, _, _, _ := shipRig(t)
+	got := jsonOf(t, dir, "ship", "accept", "s1")
+	if len(got["tickets"].([]any)) != 2 {
+		t.Errorf("got %v", got)
+	}
+}

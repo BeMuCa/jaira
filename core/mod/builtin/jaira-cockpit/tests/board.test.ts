@@ -173,7 +173,7 @@ type World = {
   // (null: none), `git config jaira.forge`, and `jaira next --all`.
   ahead: number
   // What 'jaira ship show' and 'ship branch' answer.
-  ship?: { show?: object; conflict?: string }
+  ship?: { show?: object; conflict?: string; without?: string[] }
   prs: unknown[] | null
   origin: string | null
   forge: string
@@ -717,7 +717,7 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
       return ok()
     }
     if (cmd === 'jaira' && args[0] === 'ship' && args[1] === 'show') return ok(JSON.stringify(w.ship?.show ?? {}))
-    if (cmd === 'jaira' && args[0] === 'ship' && args[1] === 'branch') return w.ship?.conflict !== undefined ? failed(w.ship.conflict) : ok(JSON.stringify({ branch: 'jaira-ship-s1', merged: true }))
+    if (cmd === 'jaira' && args[0] === 'ship' && args[1] === 'branch') return w.ship?.conflict !== undefined ? failed(w.ship.conflict) : ok(JSON.stringify({ branch: 'jaira-ship-s1', merged: true, without: w.ship?.without }))
     if (cmd === 'jaira' && args[0] === 'ship' && args[1] === 'rm') return ok(JSON.stringify({ removed: [args[3]] }))
     if (cmd === 'gh' || cmd === 'glab') return ok(JSON.stringify(w.prs))
     if (cmd === 'jaira' && (args[0] === 'away' || args[0] === 'back')) return whereabouts(w, args)
@@ -12254,5 +12254,26 @@ describe('a shipment', () => {
     const pane = await quietly($, await $.ui.mount(BAND), 'MG677R', w)
     await pane.input({ key: 'typed-MG677R', text: 'the key still ignores the branch' })
     expect(ran(w, 'jaira', 'ship', 'rm').map(r => r.slice(0, 5))).toEqual([['jaira', 'ship', 'rm', 's1', 'MG677R']])
+  })
+
+  test('a member no branch holds commits of starts no pull request', async ($, on) => {
+    const w = world(on, { herdr: true })
+    shipped(w, 2)
+    w.ship = { show: shipment(2), without: ['AB12CD'] }
+    await startSession($)
+    await pressAccept($, await $.ui.mount(BAND), 'MG677R', w)
+    expect(prLane(w)).toEqual([])
+    const pane = await $.ui.mount(MESSAGE('Next step after MG677R failed'))
+    expect((await pane.findAll({ type: 'Text' })).map(x => x.text).join('\n')).toContain('no branch holds commits of AB12CD')
+  })
+
+  test('Accept all moves nothing while a ticket asks a question', async ($, on) => {
+    const w = world(on, { herdr: true })
+    shipped(w, 0)
+    w.tickets = w.tickets.map(x => ((x as { handle: string }).handle === 'AB12CD' ? { ...(x as object), question: 'keep the old key?' } : x))
+    await startSession($)
+    await (await $.ui.mount(BAND)).press({ key: 'ship-s1' })
+    expect(await drawn($)).toContain('AB12CD asks a question')
+    expect(w.ran.filter(r => r.includes('--force'))).toEqual([])
   })
 })

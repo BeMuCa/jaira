@@ -915,6 +915,9 @@ function worktreesOf(porcelain: string): Worktree[] {
 
 function isTicketsTree(w: Worktree, id: string): boolean {
   const slug = id.toLowerCase()
+  // A shipment's combined branch is often named after its first ticket and is
+  // nobody's own.
+  if (w.branch.startsWith('jaira-ship-')) return false
   return w.branch.endsWith(`/${slug}`) || w.path.endsWith(`-${slug}`)
 }
 

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -114,9 +113,22 @@ those accepted before stay accepted.`,
 			if err != nil {
 				return err
 			}
-			w := cmd.OutOrStdout()
+			out := cmd.OutOrStdout()
+			// --json is one document: what is said along the way is dropped.
+			w := out
+			if g.jsonOut {
+				w = io.Discard
+			}
 			type open struct{ id, to string }
+			type named struct {
+				Handle   string   `json:"handle"`
+				Title    string   `json:"title"`
+				Lane     string   `json:"lane"`
+				Question string   `json:"question,omitempty"`
+				Notes    []string `json:"notes"`
+			}
 			var todo []open
+			listed := []named{}
 			var waiting []string
 			for _, m := range sh.Tickets {
 				if m.Done {
@@ -136,15 +148,28 @@ those accepted before stay accepted.`,
 				}
 				// Only work that waits to be accepted: a shipment is not a way
 				// past the lanes a ticket still has to go through.
-				if !gate.AwaitsAcceptance(lanes, t.Status) {
+				switch {
+				case !gate.AwaitsAcceptance(lanes, t.Status):
 					waiting = append(waiting, m.Handle+" ("+m.Lane+")")
+				case t.Question != "":
+					waiting = append(waiting, m.Handle+" (asks a question)")
 				}
 				todo = append(todo, open{t.ID, term.ID})
-				fmt.Fprintf(w, "%s  %-12s %s\n", m.Handle, m.Lane, m.Title)
-				writeOpenNotes(w, t)
+				n := named{Handle: m.Handle, Title: m.Title, Lane: m.Lane, Question: t.Question, Notes: openNotes(t)}
+				listed = append(listed, n)
+				fmt.Fprintf(w, "%s  %-12s %s\n", n.Handle, n.Lane, n.Title)
+				if n.Question != "" {
+					fmt.Fprintf(w, "    question: %s\n", n.Question)
+				}
+				for _, line := range n.Notes {
+					fmt.Fprintf(w, "    %s\n", line)
+				}
 			}
 			if !yes {
 				fmt.Fprintf(w, "%s: nothing moved. 'jaira ship accept %s --yes' accepts these %d.\n", sh.Label(), sh.Name, len(todo))
+				if g.jsonOut {
+					return emit(out, map[string]any{"name": sh.Name, "tickets": listed, "accepted": []string{}})
+				}
 				return nil
 			}
 			if len(waiting) > 0 {
@@ -161,6 +186,13 @@ those accepted before stay accepted.`,
 					return fmt.Errorf("%s: %w", ticket.Handle(o.id), err)
 				}
 			}
+			if g.jsonOut {
+				accepted := []string{}
+				for _, o := range todo {
+					accepted = append(accepted, ticket.Handle(o.id))
+				}
+				return emit(out, map[string]any{"name": sh.Name, "tickets": listed, "accepted": accepted})
+			}
 			return nil
 		},
 	}
@@ -168,9 +200,13 @@ those accepted before stay accepted.`,
 	return cmd
 }
 
-// writeOpenNotes prints the review's notes, one a line.
-func writeOpenNotes(w io.Writer, t *ticket.Ticket) {
-	for _, line := range slices.DeleteFunc(strings.Split(cmp.Or(t.ReviewVerdictGaps, t.ReviewGaps), "\n"), func(l string) bool { return strings.TrimSpace(l) == "" }) {
-		fmt.Fprintf(w, "    %s\n", strings.TrimSpace(line))
+// openNotes are the review's notes, one a line.
+func openNotes(t *ticket.Ticket) []string {
+	out := []string{}
+	for _, line := range strings.Split(cmp.Or(t.ReviewVerdictGaps, t.ReviewGaps), "\n") {
+		if line = strings.TrimSpace(line); line != "" {
+			out = append(out, line)
+		}
 	}
+	return out
 }

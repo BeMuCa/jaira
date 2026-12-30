@@ -1,6 +1,7 @@
 package gitrepo
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"slices"
@@ -52,6 +53,7 @@ func (r *Repo) Combine(name, base string, members []string) (Combined, error) {
 		return out, ErrNoSuchRef
 	}
 	var tips []tip
+	var heads []string // every member's, merged ones too
 	for _, m := range members {
 		ref, err := r.memberBranch(m, base)
 		if err != nil {
@@ -65,6 +67,7 @@ func (r *Repo) Combine(name, base string, members []string) (Combined, error) {
 		if err != nil {
 			return out, err
 		}
+		heads = append(heads, strings.TrimSpace(sha))
 		out.From[m] = strings.TrimPrefix(strings.TrimPrefix(ref, "refs/heads/"), "refs/remotes/")
 		if !r.isAncestor(strings.TrimSpace(sha), base) {
 			tips = append(tips, tip{m, ref, strings.TrimSpace(sha)})
@@ -89,7 +92,7 @@ func (r *Repo) Combine(name, base string, members []string) (Combined, error) {
 		return out, nil
 	}
 
-	branch, head, err := r.combinedStart(name, base, members)
+	branch, head, err := r.combinedStart(name, base, members, heads)
 	if err != nil {
 		return out, err
 	}
@@ -138,10 +141,10 @@ func (r *Repo) Combine(name, base string, members []string) (Combined, error) {
 }
 
 // combinedStart picks the branch to write and its current commit, "" for one
-// that does not exist yet. One that names a ticket no longer in the shipment
+// that does not exist yet. One that holds a ticket no longer in the shipment
 // is left as it is and the next name taken: rewriting it would need a force
 // push.
-func (r *Repo) combinedStart(name, base string, members []string) (branch, head string, err error) {
+func (r *Repo) combinedStart(name, base string, members, heads []string) (branch, head string, err error) {
 	for i := 1; ; i++ {
 		branch = CombinedPrefix + name
 		if i > 1 {
@@ -151,13 +154,15 @@ func (r *Repo) combinedStart(name, base string, members []string) (branch, head 
 		if verr != nil {
 			return branch, "", nil
 		}
-		subjects, err := r.run("log", "--format=%s", base+"..refs/heads/"+branch, "--")
+		// What a member's own branch holds is that member's, whatever its
+		// subject names. Only what sits on the combined branch alone can be
+		// somebody else's.
+		args := append([]string{"log", "--format=%s", base + "..refs/heads/" + branch, "--not"}, heads...)
+		subjects, err := r.run(append(args, "--")...)
 		if err != nil {
 			return "", "", err
 		}
-		stranger := slices.ContainsFunc(HandlesInSubjects(subjects), func(h string) bool {
-			return !slices.Contains(members, h)
-		})
+		stranger := slices.ContainsFunc(HandlesInSubjects(subjects), func(h string) bool { return !slices.Contains(members, h) })
 		if !stranger {
 			return branch, strings.TrimSpace(sha), nil
 		}
@@ -182,8 +187,10 @@ func (r *Repo) isAncestor(a, b string) bool {
 }
 
 // memberBranch is the branch a member's work is on: the one named after it,
-// else the one holding the newest commit that is its own. A local branch goes
-// before a remote one. "" where the ticket has no commit anywhere.
+// else the one holding the newest commit that names it, its own before one it
+// shares a subject with. A local branch goes before a remote one of another
+// name; of one name, the newer copy. "" where the ticket has no commit
+// anywhere.
 func (r *Repo) memberBranch(handle, base string) (string, error) {
 	named, err := r.branchesNamed(handle)
 	if err != nil {
@@ -197,7 +204,7 @@ func (r *Repo) memberBranch(handle, base string) (string, error) {
 	}
 	for _, n := range named {
 		if ref := full(n); strings.HasPrefix(ref, "refs/heads/") {
-			return ref, nil
+			return r.newest(ref)
 		}
 	}
 	if len(named) > 0 {
@@ -207,34 +214,67 @@ func (r *Repo) memberBranch(handle, base string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	var alone, shared string
 	for _, line := range strings.Split(log, "\n") {
 		sha, subject, ok := strings.Cut(line, " ")
-		if !ok || !slices.Equal(HandlesInSubjects(subject), []string{handle}) {
+		if !ok || strings.HasPrefix(subject, "jaira:") {
 			continue
 		}
-		holders, err := r.run("for-each-ref", "--contains", sha, "--format=%(refname)", "refs/heads", "refs/remotes")
-		if err != nil {
-			return "", err
-		}
-		var local, remote []string
-		for _, ref := range strings.Fields(holders) {
-			switch {
-			case strings.HasSuffix(ref, "/HEAD") || strings.HasPrefix(ref, "refs/heads/"+CombinedPrefix) || strings.Contains(ref, "/"+CombinedPrefix): //wintrap:ok git refnames
-			case strings.HasPrefix(ref, "refs/heads/"):
-				local = append(local, ref)
-			default:
-				remote = append(remote, ref)
-			}
-		}
-		if len(local) == 0 {
-			local = remote[:min(len(remote), 1)]
-		}
-		if len(local) > 1 {
-			return "", fmt.Errorf("%s is on several branches, name one after it: %s", handle, strings.Join(local, ", "))
-		}
-		if len(local) == 1 {
-			return local[0], nil
+		switch named := HandlesInSubjects(subject); {
+		case slices.Equal(named, []string{handle}) && alone == "":
+			alone = sha
+		case slices.Contains(named, handle) && shared == "":
+			shared = sha
 		}
 	}
+	sha := cmp.Or(alone, shared)
+	if sha == "" {
+		return "", nil
+	}
+	holders, err := r.run("for-each-ref", "--contains", sha, "--format=%(refname)", "refs/heads", "refs/remotes")
+	if err != nil {
+		return "", err
+	}
+	var local, remote []string
+	for _, ref := range strings.Fields(holders) {
+		switch {
+		case strings.HasSuffix(ref, "/HEAD") || strings.Contains(ref, "/"+CombinedPrefix): //wintrap:ok git refnames
+		case strings.HasPrefix(ref, "refs/heads/"):
+			local = append(local, ref)
+		default:
+			remote = append(remote, ref)
+		}
+	}
+	switch {
+	case len(local) > 1:
+		return "", fmt.Errorf("%s is on several branches, name one after it: %s", handle, strings.Join(local, ", "))
+	case len(local) == 1:
+		return r.newest(local[0])
+	case len(remote) > 0:
+		return remote[0], nil
+	}
 	return "", nil
+}
+
+// newest is the local branch ref, or a remote's copy of it that is ahead: a
+// worker on another machine pushed there. Two copies that went apart are
+// refused, since either would leave commits out.
+func (r *Repo) newest(local string) (string, error) {
+	name := strings.TrimPrefix(local, "refs/heads/")
+	remotes, err := r.run("remote")
+	if err != nil {
+		return "", err
+	}
+	ref := local
+	for _, remote := range strings.Fields(remotes) {
+		copyOf := "refs/remotes/" + remote + "/" + name
+		if _, err := r.run("rev-parse", "--verify", "--quiet", copyOf); err != nil || r.isAncestor(copyOf, ref) {
+			continue
+		}
+		if !r.isAncestor(ref, copyOf) {
+			return "", fmt.Errorf("%s and %s/%s went apart: bring them together first", name, remote, name)
+		}
+		ref = copyOf
+	}
+	return ref, nil
 }

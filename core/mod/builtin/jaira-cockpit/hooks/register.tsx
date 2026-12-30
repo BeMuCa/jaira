@@ -1796,6 +1796,7 @@ async function decideStep($: EngineInterface, b: { dir: string; repo: string }, 
   // Give back picks none (Alex, QTQW15) — a pull request for a branch stacked
   // on the ticket's proposes another ticket's work. The press says which.
   const ship = await shipOf($, b.dir, id)
+  if (ship !== undefined && 'unread' in ship) return { failed: t.shipUnread(id, ship.unread), note: { kind: 'prUnchecked' } }
   let branch: string | undefined
   if (ship !== undefined) {
     // One pull request for all of it, so none before all of it arrived.
@@ -1838,9 +1839,11 @@ async function decideStep($: EngineInterface, b: { dir: string; repo: string }, 
 
 // The shipment the ticket goes out with, where it has other tickets in it.
 type Shipped = { name: string; done: number; total: number; tickets: { handle: string; lane: string; done: boolean }[] }
-async function shipOf($: EngineInterface, dir: string, id: string): Promise<Shipped | undefined> {
+// A read that failed is not a ticket that ships alone: it says so.
+async function shipOf($: EngineInterface, dir: string, id: string): Promise<Shipped | { unread: string } | undefined> {
   const shown = await run($, ['jaira', 'show', id, '--json'], dir, 30_000)
-  const sh = shown?.exitCode === 0 ? parse<{ shipment?: Shipped }>(withoutWarnings(shown.stdout))?.shipment : undefined
+  if (shown?.exitCode !== 0) return { unread: output(shown) }
+  const sh = parse<{ shipment?: Shipped }>(withoutWarnings(shown.stdout))?.shipment
   return sh !== undefined && sh.total > 1 ? sh : undefined
 }
 
@@ -1849,8 +1852,10 @@ async function shipOf($: EngineInterface, dir: string, id: string): Promise<Ship
 // ticket, both named.
 async function combineShip($: EngineInterface, dir: string, name: string, base: string): Promise<{ branch: string } | Failed> {
   const r = await run($, ['jaira', 'ship', 'branch', name, '--base', base, '--json'], dir, 60_000)
-  const branch = r?.exitCode === 0 ? parse<{ branch?: string }>(withoutWarnings(r.stdout))?.branch : undefined
-  if (branch) return { branch }
+  const got = r?.exitCode === 0 ? parse<{ branch?: string; without?: string[] }>(withoutWarnings(r.stdout)) : undefined
+  // A member no branch holds would arrive accepted and without its work.
+  if (got?.without?.length) return { failed: t.shipWithout(name, got.without), note: { kind: 'noPr' } }
+  if (got?.branch) return { branch: got.branch }
   const why = output(r)
   const second = /conflict between [^\n]*? and ([0-9A-Z]{6}) in /.exec(why)?.[1]
   if (second !== undefined) {
@@ -1875,7 +1880,7 @@ async function acceptShip($: EngineInterface, name: string, share: number): Prom
   const why = sh.tickets.filter(m => !m.done).flatMap(m => {
     const w = mine.find(x => x.id === m.handle)
     if (w === undefined || !w.acceptEnds || w.acceptTo === null) return [`${m.handle} is in ${m.lane}, not waiting for you`]
-    if (waitsForAnswer(w)) return [`${m.handle} asks a question`]
+    if (w.question !== '') return [`${m.handle} asks a question`]
     return w.blockers.length > 0 ? [`${m.handle} has a blocker`] : []
   })
   if (why.length > 0) return say($, t.shipNotReady(name, why), { kind: 'notYet' })
@@ -3508,12 +3513,11 @@ async function readRecords($: EngineInterface): Promise<SessionRecord[]> {
 
 // A ticket that came back from acceptance leaves its shipment, so the others
 // go on; with the others all accepted already, their pull request opens now.
-async function leaveShip($: EngineInterface, id: string, lane: string, dir: string): Promise<void> {
+async function leaveShip($: EngineInterface, id: string, dir: string): Promise<void> {
   if (!board) return
-  const view = await read($, boardAtom)
-  if (![...(view?.waiting ?? []), ...(view?.theirs ?? [])].some(w => w.id === id && w.lane === lane && w.acceptEnds)) return
   const sh = await shipOf($, dir, id)
   if (sh === undefined) return
+  if ('unread' in sh) return fail($, `${t.giveBack} ${id}`, t.shipUnread(id, sh.unread))
   const rm = await jaira($, dir, ['ship', 'rm', sh.name, id, '--json'])
   if (!rm.ok) return fail($, `${t.giveBack} ${id}`, rm.why)
   const out = parse<{ removed?: string[] }>(withoutWarnings(rm.out))?.removed ?? [id]
@@ -3554,6 +3558,9 @@ async function givingBack($: EngineInterface, id: string, lane: string, to: stri
     await fail($, `${t.giveBack} ${id}`, away.text, away.reason)
     return refreshBoard($)
   }
+  // Asked before the move: a refresh may rewrite the band while it runs.
+  const view = await read($, boardAtom)
+  const fromAcceptance = [...(view?.waiting ?? []), ...(view?.theirs ?? [])].some(w => w.id === id && w.lane === lane && w.acceptEnds)
   // Back to an earlier lane needs no --force since jaira 0.3.7,
   // so any other refusal of the move still stops it. The move goes first: a
   // note written before a refused move would say the ticket went back.
@@ -3564,7 +3571,7 @@ async function givingBack($: EngineInterface, id: string, lane: string, to: stri
   if (movedBefore(moved, id, to)) return movedFirst($, t.giveBack, id, to)
   if (!moved.ok) return fail($, `${t.giveBack} ${id}`, moved.why, moved.isUnknown ? { kind: 'unclear' } : { kind: 'refused', what: moved.why })
   await onMoved?.()
-  await leaveShip($, id, lane, dir)
+  if (fromAcceptance) await leaveShip($, id, dir)
   // Decisions on the review's notes are written out only now: a follow-up
   // ticket is created for a ticket that really went back.
   const reason = typeof given === 'string' ? given : await given(dir)
