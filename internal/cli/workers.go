@@ -605,7 +605,7 @@ func findWorkers(ctx context.Context, dir worker.Scripts, id string, roles ...st
 	// One record per ticket: asked by its pane, an agent is one agent.
 	seen := map[string]bool{}
 	recs = slices.DeleteFunc(recs, func(r worker.Record) bool {
-		drop := r.Pane != id && r.Handle() != handle || len(roles) > 0 && !slices.Contains(roles, r.Lane) || seen[r.Pane]
+		drop := r.Pane != id && !strings.EqualFold(r.Handle(), handle) || len(roles) > 0 && !slices.Contains(roles, r.Lane) || seen[r.Pane]
 		seen[r.Pane] = seen[r.Pane] || !drop
 		return drop
 	})

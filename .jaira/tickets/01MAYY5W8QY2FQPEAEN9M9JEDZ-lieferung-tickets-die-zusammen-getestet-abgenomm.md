@@ -1,7 +1,7 @@
 ---
 id: 01MAYY5W8QY2FQPEAEN9M9JEDZ
 title: "Lieferung: Tickets, die zusammen getestet, abgenommen und gemergt werden, tragen ein Feld"
-status: testing
+status: in-progress
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -20,24 +20,34 @@ related:
   - 01MAY8X26VZYCYV52FXF52P4MZ
 commits: []
 created-at: 2026-12-28T18:21:36Z
-updated-at: 2026-12-30T11:47:15Z
+updated-at: 2026-12-30T12:09:07Z
 updated-by: Sascha
 worker-on: "73ae-5413-18d7-ffe3-8431 2026-12-30T07:11:12Z"
-claimed-by: NVV6MG-1678767
-claimed-at: 2026-12-30T07:11:35Z
+claimed-by: NVV6MG-1937610
+claimed-at: 2026-12-30T12:08:12Z
 executed-by: sonnet-5-6 medium
 outcome-what: "Frontmatter field ships-with (one shipment per ticket), 'jaira ship create/add/rm/ls/show', shipment with 'done of total' on board, show, list --json and web; hunt over a shipment reads all members' commits and mirrors hunt notes; teamlead role says what goes together; COMMANDS.md, README, release note."
 outcome-why: "Tickets that are tested, accepted and merged together had no place on the board saying so, so each was hunted and accepted alone."
 outcome-resolves: "DoD 1-6 ticked with proofs: one scalar field means two clones lose nothing and a ticket is in one shipment by construction; 'ship rm' takes out blocked-by dependents. Checked concurrency (two clones), error paths (refusal other shipment, exit 3), unusual input (names normalised like tags, rejected tickets not counted), permissions (no new writes outside the ticket store). Whole suite: not run (tests: affected)."
-review-summary: "none"
-round: 7
-back-from: testing
+review-summary: "Full review of the common change (upstream/master..24eecd06c). Each ticket has a new field ships-with; 'jaira ship create/add/rm/ls/show' writes and shows it; board, show, list, --json and web show the shipment and how many of its tickets are done. 'ship rm' also takes out open members that are blocked-by the removed one. A bug hunt on a member reads the change of all open members; its notes are copied to them, the closing line only onto a ticket whose code it lists. The teamlead and worker roles say what goes together."
+round: 8
+back-from: review
 back-by: lane
-back-count: 3
-review-gaps: "last pass: stillCarried removed, restart paths set no further tickets; nothing left to remove"
-test-verdict: "fail: closing hunt, 1 blocker (closing line not copied to members in a linked worktree on an unshared board)"
-hunt-verdict: "fail: bughunt done at 6d647c24f, closing hunt, 4 change findings, 1 blocker"
+back-count: 1
+review-gaps: |-
+  note: edge: fix-now: internal/cli/ship.go (newShipRmCmd) calls writeShip with no check under the lock: a ticket another session moved to a different shipment in between is cleared all the same; fix: pass a check that t.ShipsWith is still the named shipment
+  note: limit: "at most 5" and "nothing risky with something harmless" are teamlead role text only; jaira does not enforce them
+  note: limit: findings and hunt decisions are copied to every open member whatever files they concern; only the closing line is matched against the member's code
+test-verdict: "pass: covering tests green (internal/cli ship/hunt/note run incl. new linked-worktree test, core/role shipped, wintrap, vet). Whole suite: not run yet."
+hunt-verdict: "pass: bughunt done at 6d647c24f (closing), its one blocker fixed after it by the teamlead's decision of 11:46, no further hunt; 3 edges of the group worker are known limits."
 question: ""
+review-verdict: "accept: DoD 1-6 are met and no blocker found; affected tests green at 24eecd06c. The whole suite has not been run by this review and is still due before acceptance"
+review-round: 7
+review-verdict-gaps: |-
+  note: edge: fix-now: internal/cli/ship.go (newShipRmCmd) calls writeShip with no check under the lock: a ticket another session moved to a different shipment in between is cleared all the same; fix: pass a check that t.ShipsWith is still the named shipment
+  note: limit: "at most 5" and "nothing risky with something harmless" are teamlead role text only; jaira does not enforce them
+  note: limit: findings and hunt decisions are copied to every open member whatever files they concern; only the closing line is matched against the member's code
+review-check: "1. cd ~/projects/.worktrees/jaira-m9jedz && go build -o /tmp/jaira-ship ./cmd/jaira && d=$(mktemp -d) && cd \"$d\" && git init -q && git -c user.name=t -c user.email=t@t commit -q --allow-empty -m start && /tmp/jaira-ship init && /tmp/jaira-ship create one --goal g --context c --dod d && /tmp/jaira-ship create two --goal g --context c --dod d  (two tickets are created; note their six-character names)  2. /tmp/jaira-ship ship create batch <first> <second>  (it prints \"batch (0 of 2 done)\" and both tickets)  3. /tmp/jaira-ship list  (both rows carry [ships batch 0/2])  4. /tmp/jaira-ship  (the board opens; both cards show \"⇒ batch 0/2\"; q leaves)  5. /tmp/jaira-ship web  (open a ticket: \"Ships with batch: 0 of 2 done\"; Ctrl-C stops)  6. /tmp/jaira-ship ship rm batch <first> && /tmp/jaira-ship ship ls  (it prints \"batch (0 of 1 done)\")"
 ---
 
 # Lieferung: Tickets, die zusammen getestet, abgenommen und gemergt werden, tragen ein Feld
@@ -157,3 +167,8 @@ question: ""
 - **2026-12-30 11:45 · Sascha** — bughunt: done at 6d647c24f - closing hunt, 4 findings (4 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: README.md core/gitrepo/hunt.go core/release/notes/DQTME4.md core/release/notes/M9JEDZ.md core/role/builtin/jaira-dispatcher/scripts/close-tab.sh core/role/builtin/jaira-dispatcher/scripts/reap.sh core/role/builtin/jaira-dispatcher/scripts/spawn.sh core/role/builtin/jaira-role-bughunt/SKILL.md core/role/builtin/jaira-role-lane/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/closetab_test.go core/role/reap_test.go core/role/worker_test.go core/ship/ship.go core/shipped/shipped.sha256 core/ticket/schema.go core/web/ui/dist/assets/index-DC_02WGy.js core/web/ui/dist/index.html core/web/ui/src/entities/ticket/model/types.ts core/web/ui/src/entities/ticket/ui/BoardCard.svelte core/web/ui/src/entities/ticket/ui/TicketCard.svelte core/web/ui/src/widgets/ticket-details/ui/TicketDetails.svelte core/web/web.go core/worker/worker.go core/worker/worker_test.go docs/COMMANDS.md internal/cli/flow.go internal/cli/follows_test.go internal/cli/hunt.go internal/cli/resume.go internal/cli/root.go internal/cli/setfields.go internal/cli/ship.go internal/cli/ship_test.go internal/cli/tickets.go internal/cli/web_source.go internal/cli/workers.go internal/cli/workers_continue.go internal/cli/workers_remote.go internal/tui/model.go internal/tui/view.go
 - **2026-12-30 11:46 · Sascha** — closing hunt over the whole change (6d647c24f): 1 blocker outside restarting - internal/cli/resume.go:64 asks git in s.Root instead of s.WorkTree() (as hunt.go does), so on an unshared board worked in a linked worktree the closing line reaches no shipment member and their gate stays unread. Fix: that one line plus a test in a linked worktree. The other 3 findings are edges of the group worker (refusal's command, cleanup by also= after 'ship rm', tab timing). Options: (1, recommended) fix the one line, keep the 3 edges as known limits, review without another hunt over it; (2) fix and one more hunt on that line; (3) keep all as known limits. jaira hunt reads 'limit', so it needs your 'decision (teamlead ...): hunt:' note.
 - **2026-12-30 11:46 · Sascha** — decision (teamlead 2026-12-30): hunt: option 1 - fix resume.go:64 (WorkTree) with a test in a linked worktree; the three group-worker edges are known limits; no further hunt, on to review.
+- **2026-12-30 11:49 · Sascha** — worked: testing on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 11:49 · Sascha** — waiting: fresh review of both tickets (background agent) since 11:49
+- **2026-12-30 12:08 · Sascha** — review: done at 24eecd06c
+- **2026-12-30 12:09 · Sascha** — review: fix-now: internal/cli/ship.go 'ship rm' - check under the lock that the ticket is still in the named shipment (writeShip check argument instead of nil). Same branch carries the DQTME4 fix-now notes.
+- **2026-12-30 12:09 · Sascha** — worked: review on sonnet-5-6 medium (by jaira move)

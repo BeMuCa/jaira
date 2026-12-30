@@ -1,7 +1,7 @@
 ---
 id: 01MB2WJCK6ZVHC3F19C5DQTME4
 title: Ein Worker fuehrt mehrere Tickets in einer Arbeitskopie
-status: testing
+status: in-progress
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -14,23 +14,39 @@ related: []
 follows: 01MAYY5W8QY2FQPEAEN9M9JEDZ
 commits: []
 created-at: 2026-12-30T07:10:26Z
-updated-at: 2026-12-30T11:47:21Z
+updated-at: 2026-12-30T12:09:37Z
 updated-by: Sascha
-claimed-by: NVV6MG-2629813
-claimed-at: 2026-12-30T07:38:29Z
+claimed-by: NVV6MG-1937610
+claimed-at: 2026-12-30T12:08:17Z
 executed-by: sonnet-5-6 medium
 outcome-what: "'jaira worker start A B' and spawn.sh --also start one worker in one worktree for several tickets (one shipment, record line also=, one place); close-tab keeps the tab while any of them is unfinished; worker, role-lane, bughunt and teamlead roles say how a group is worked."
 outcome-why: "Related small tickets each cost a worker, a worktree, a hunt and a review of their own."
 outcome-resolves: "DoD 1-4 ticked: each ticket keeps its own checklist and lanes; hunt notes count for every member; one reviewer moves each ticket and passes each gate. Checked concurrency (already-running check over all tickets), error paths (two shipments refused), unusual input, permissions (no new ones)."
-review-summary: "none"
-round: 7
-back-from: testing
+review-summary: "Full review of the common change (upstream/master..24eecd06c). 'jaira worker start A B' (spawn.sh --also) starts one worker in one worktree and branch named after the first, puts the tickets into one shipment, takes one worker place and claims every ticket. The worker record lists the further tickets, so ls, logs, stop and the guards against a second agent find it under each. Such a worker is not restarted by 'worker continue' or a remote answer; close-tab, reap and the place count wait for every carried ticket. Roles say how one worker and one review handle several tickets."
+round: 8
+back-from: review
 back-by: lane
-back-count: 3
-review-gaps: "last pass: stillCarried removed, restart paths set no further tickets; nothing left to remove"
-test-verdict: "fail: closing hunt, 1 blocker (closing line not copied to members in a linked worktree on an unshared board)"
-hunt-verdict: "fail: bughunt done at 6d647c24f, closing hunt, 4 change findings, 1 blocker"
+back-count: 1
+review-gaps: |-
+  note: edge: fix-now: internal/cli/ship.go (noRestartOfAGroup) the start it names often does not run, although it says "leaving out what is finished": nothing is left out, so a filed ticket gives "not found"; leaving out the first one gives "branch is checked out in another worktree"; with the old worker still open (idle cold tab, claude-bg answer) it gives "runs already"; fix: word the refusal (and core/release/notes/DQTME4.md) so that what it names runs - only open tickets, stop the old worker first, start in the standing folder - and test by running it
+  note: edge: fix-now: internal/cli/workers.go findWorkers compares r.Handle() != handle (was strings.EqualFold): a lowercase handle that does not load, such as a filed ticket as its branch spells it, no longer finds its worker; fix: EqualFold again
+  note: edge: fix-now: internal/cli/workers_continue.go (mayContinue/continueHere) when the record is outdated because the ticket ran on another computer, the group refusal is skipped and nameOthers too (p.before is set): one ticket is restarted alone and nothing says the others have no worker; fix: say and note the tickets of p.before.Also there
+  note: edge: reap.sh (worker of several tickets) and close-tab.sh go by also= of the worker record, which nothing updates: after 'jaira ship rm' of a hanging ticket the tab, worktree and max-workers place stay held until that one is done, and the worker still counts as carrying it
+  note: edge: close-tab.sh judges park and close timing by the first ticket alone: an open question on a carried ticket keeps the tab without writing parked=, and a finished first ticket closes it without the warm window
+  note: limit: a worker of several tickets is not restarted by itself; a person or the teamlead starts it again
+test-verdict: "pass: covering tests green (internal/cli ship/hunt/note run incl. new linked-worktree test, core/role shipped, wintrap, vet). Whole suite: not run yet."
+hunt-verdict: "pass: bughunt done at 6d647c24f (closing), its one blocker fixed after it by the teamlead's decision of 11:46, no further hunt; 3 edges of the group worker are known limits."
 question: ""
+review-verdict: "accept: DoD 1-4 are met and no blocker found; affected tests green at 24eecd06c; three small fix-now edges go back once. The whole suite has not been run by this review and is still due before acceptance"
+review-round: 7
+review-verdict-gaps: |-
+  note: edge: fix-now: internal/cli/ship.go (noRestartOfAGroup) the start it names often does not run, although it says "leaving out what is finished": nothing is left out, so a filed ticket gives "not found"; leaving out the first one gives "branch is checked out in another worktree"; with the old worker still open (idle cold tab, claude-bg answer) it gives "runs already"; fix: word the refusal (and core/release/notes/DQTME4.md) so that what it names runs - only open tickets, stop the old worker first, start in the standing folder - and test by running it
+  note: edge: fix-now: internal/cli/workers.go findWorkers compares r.Handle() != handle (was strings.EqualFold): a lowercase handle that does not load, such as a filed ticket as its branch spells it, no longer finds its worker; fix: EqualFold again
+  note: edge: fix-now: internal/cli/workers_continue.go (mayContinue/continueHere) when the record is outdated because the ticket ran on another computer, the group refusal is skipped and nameOthers too (p.before is set): one ticket is restarted alone and nothing says the others have no worker; fix: say and note the tickets of p.before.Also there
+  note: edge: reap.sh (worker of several tickets) and close-tab.sh go by also= of the worker record, which nothing updates: after 'jaira ship rm' of a hanging ticket the tab, worktree and max-workers place stay held until that one is done, and the worker still counts as carrying it
+  note: edge: close-tab.sh judges park and close timing by the first ticket alone: an open question on a carried ticket keeps the tab without writing parked=, and a finished first ticket closes it without the warm window
+  note: limit: a worker of several tickets is not restarted by itself; a person or the teamlead starts it again
+review-check: "1. cd ~/projects/.worktrees/jaira-m9jedz && go run ./cmd/jaira worker start --help  (the usage reads \"start <id> [<id>...]\" and the text says several ids make one worker)  2. cd ~/projects/.worktrees/jaira-m9jedz && jaira queue run -- go test ./core/role -run SeveralTickets -v  (the test passes: one worker record for two tickets)  3. cd ~/projects/.worktrees/jaira-m9jedz && jaira queue run -- go test ./internal/cli -run \"OneReview|OneHunt\" -v  (both pass: one hunt and one review count for every ticket)"
 ---
 
 # Ein Worker fuehrt mehrere Tickets in einer Arbeitskopie
@@ -96,3 +112,7 @@ question: ""
 - **2026-12-30 11:36 · Sascha** — decision (teamlead 2026-12-30): hunt: the three findings of the last narrow hunt (6d647c24f) are known limits - no data loss, no second agent; they concern restarting a group worker only. On to review.
 - **2026-12-30 11:46 · Sascha** — closing hunt over the whole change (6d647c24f): 1 blocker outside restarting - internal/cli/resume.go:64 asks git in s.Root instead of s.WorkTree() (as hunt.go does), so on an unshared board worked in a linked worktree the closing line reaches no shipment member and their gate stays unread. Fix: that one line plus a test in a linked worktree. The other 3 findings are edges of the group worker (refusal's command, cleanup by also= after 'ship rm', tab timing). Options: (1, recommended) fix the one line, keep the 3 edges as known limits, review without another hunt over it; (2) fix and one more hunt on that line; (3) keep all as known limits. jaira hunt reads 'limit', so it needs your 'decision (teamlead ...): hunt:' note.
 - **2026-12-30 11:46 · Sascha** — decision (teamlead 2026-12-30): hunt: option 1 - fix resume.go:64 (WorkTree) with a test in a linked worktree; the three group-worker edges are known limits; no further hunt, on to review.
+- **2026-12-30 11:49 · Sascha** — worked: testing on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 12:09 · Sascha** — review: done at 24eecd06c
+- **2026-12-30 12:09 · Sascha** — review: fix-now: (1) ship.go noRestartOfAGroup: the named start must run (filed or finished tickets, standing worktree, old worker still open); release note line with it. (2) workers.go findWorkers: strings.EqualFold for the handle. (3) workers_continue.go outdated record: note the tickets of p.before.Also.
+- **2026-12-30 12:09 · Sascha** — worked: review on sonnet-5-6 medium (by jaira move)

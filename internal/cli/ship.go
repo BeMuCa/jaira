@@ -188,7 +188,14 @@ done stays.`,
 			for _, d := range deps {
 				out = append(out, d.ID)
 			}
-			if err := writeShip(s, out, "", nil); err != nil {
+			// Asked again under each lock: another session may have moved one.
+			stillIn := func(t *ticket.Ticket) error {
+				if t.ShipsWith != name {
+					return fail(ExitValidation, "not_in_ship", "%s is not in the shipment %q", ticket.Handle(t.ID), name)
+				}
+				return nil
+			}
+			if err := writeShip(s, out, "", stillIn); err != nil {
 				return err
 			}
 			w := cmd.OutOrStdout()
