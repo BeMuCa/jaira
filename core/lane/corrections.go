@@ -155,23 +155,43 @@ func applyCorrections(root string) {
 		if done[c.ID] {
 			continue
 		}
-		path := filepath.Join(lanesDir, c.Lane+".md")
-		b, err := os.ReadFile(path)
+		// Found by content: the file need not be named after the lane.
+		paths, err := laneFilePaths(lanesDir)
 		if err != nil {
-			if !os.IsNotExist(err) {
-				// Unreadable, not absent: leave it unmarked and try again next
-				// time rather than record a correction that never happened.
-				say("correcting %s: %v", path, err)
-				continue
-			}
-			ran = append(ran, c.ID) // no such lane on this board; nothing to correct, ever
+			say("correcting %s: %v", lanesDir, err)
 			continue
 		}
-		out, dropped := dropFrontmatterLine(b, c.Field, c.Value)
+		var held []string
+		var path string
+		var b, out []byte
+		var defective, unread bool
+		for _, p := range paths {
+			have, err := os.ReadFile(p)
+			if err != nil {
+				// Unreadable, not absent: leave it unmarked and try again next
+				// time rather than record a correction that never happened.
+				say("correcting %s: %v", p, err)
+				unread = true
+				continue
+			}
+			if l, err := parse(have, p, false); err != nil || l.ID != c.Lane {
+				continue
+			}
+			held = append(held, p)
+			path, b = p, have
+			fixed, dropped := dropFrontmatterLine(have, c.Field, c.Value)
+			out, defective = fixed, defective || dropped
+		}
 		switch {
-		case !dropped:
-			// The defect is not in this file: already corrected by hand, never
-			// present, or the field carries a different value. Nothing to say.
+		case unread:
+			continue
+		case !defective:
+			// No such lane, or the defect is not in it: already corrected by
+			// hand, never present, or the field carries a different value.
+		case len(held) > 1:
+			// Not marked: it runs once only one of them is left.
+			say("correcting %s: %v", lanesDir, manyLaneFiles(c.Lane, held))
+			continue
 		case !c.recognises(b):
 			say(c.Skipped, path)
 		default:
