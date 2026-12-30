@@ -16,7 +16,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:07Z
-updated-at: 2026-12-30T06:19:33Z
+updated-at: 2026-12-30T06:19:36Z
 updated-by: Berk
 claimed-by: 0SXRSV-worker
 claimed-at: 2026-12-30T06:18:41Z
@@ -32,7 +32,8 @@ claimed-at: 2026-12-30T06:18:41Z
   proof: internal/tui/inbox_test.go TestADraftIsSeenAndWrittenOnWithOneEnter; TestEachConversationKeepsItsOwnDraft
 - [x] In der Personenliste ist erkennbar, bei wem ein Entwurf liegt; Test
   proof: internal/tui/inbox_test.go TestADraftIsSeenAndWrittenOnWithOneEnter
-- [ ] Release-Notiz in core/release/notes/<HANDLE>.md
+- [x] Release-Notiz in core/release/notes/<HANDLE>.md
+  proof: core/release/notes/0SXRSV.md
 
 ## Options
 
