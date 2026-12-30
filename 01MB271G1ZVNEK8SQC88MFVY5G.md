@@ -21,7 +21,7 @@ commits:
   - cf5a3b239d069069e03b1b7766b9e2896f41ea4d
   - ba6c5d38fca9f7ca029a81521b84dd2f26e3e301
 created-at: 2026-12-30T00:54:13Z
-updated-at: 2026-12-30T01:27:56Z
+updated-at: 2026-12-30T01:30:01Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -107,3 +107,4 @@ hunt-verdict: "fail: bughunt done at cf5a3b239, 3 Blocker in anybranch.go"
 - **2026-12-30 01:27 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-30 01:27 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-30 01:27 · Berk** — waiting: Bug-Hunt der zweiten Korrektur (frischer Agent) since 02:27
+- **2026-12-30 01:30 · Berk** — bughunt: change: blocker: core/gitrepo/anybranch.go:106 - class: two different commits of one ticket with the same author, second and subject that add or remove the same lines at different places of the same file pass for copies (sameLines drops the @@ positions), and one is left out, so its code is missing from the diff; also where one is the parent of the other and where both are on HEAD. ba6c5d38f brought it in: it replaced the check that a commit which builds on its twin is a second one (MergeBase) instead of adding sameLines to it. Example: on one branch, commit 1 adds "check()" to func a in f.go, commit 2 with the same subject and second adds "check()" to func b in f.go: 1 commit returned instead of 2, the added line shown once instead of twice; on HEAD CommitsForTicket gives 2 and CommitsOnAnyBranch 1. ran: scratch test through go test -overlay (new code 1 commit, cf5a3b239 2 commits)
