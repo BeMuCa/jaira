@@ -20,7 +20,7 @@ related:
   - 01MAY8X26VZYCYV52FXF52P4MZ
 commits: []
 created-at: 2026-12-28T18:21:36Z
-updated-at: 2026-12-30T09:19:57Z
+updated-at: 2026-12-30T09:44:36Z
 updated-by: Sascha
 worker-on: "73ae-5413-18d7-ffe3-8431 2026-12-30T07:11:12Z"
 claimed-by: NVV6MG-1678767
@@ -29,9 +29,9 @@ executed-by: sonnet-5-6 medium
 outcome-what: "Frontmatter field ships-with (one shipment per ticket), 'jaira ship create/add/rm/ls/show', shipment with 'done of total' on board, show, list --json and web; hunt over a shipment reads all members' commits and mirrors hunt notes; teamlead role says what goes together; COMMANDS.md, README, release note."
 outcome-why: "Tickets that are tested, accepted and merged together had no place on the board saying so, so each was hunted and accepted alone."
 outcome-resolves: "DoD 1-6 ticked with proofs: one scalar field means two clones lose nothing and a ticket is in one shipment by construction; 'ship rm' takes out blocked-by dependents. Checked concurrency (two clones), error paths (refusal other shipment, exit 3), unusual input (names normalised like tags, rejected tickets not counted), permissions (no new writes outside the ticket store). Whole suite: not run (tests: affected)."
-review-summary: none
-round: 3
-back-from: testing
+review-summary: "core/worker/worker.go Records: stable sort, the started ticket stays first"
+round: 4
+back-from: critique
 back-by: lane
 back-count: 1
 review-gaps: "optimize: the web reads shipments only when a ticket is in one (was a board index on every page load); dropped three redundant empty-name checks and one unused variable in HuntPlan. Left: shipmentsOf/idsOf/shortHandles have no existing twin; rest of the diff reuses tag.Normalize, link.Index.Satisfied and the hunt plan."
@@ -89,3 +89,6 @@ hunt-verdict: "fail: bughunt done at 7d1447986, 7 change findings, 5 blockers"
 - **2026-12-30 09:16 · Sascha** — testing: bug hunt 7d1447986, 7 change findings (see the bughunt notes on M9JEDZ). Fix at the cause: worker.Records gives one record per ticket a worker carries (so every matcher sees them all); guards and restart take all of them; spawn.sh --also goes through 'jaira worker start'; a closing line is copied only to a member whose code it lists; notes to members are idempotent and written first; a new group never takes an existing shipment's name; grouping is undone when the start fails.
 - **2026-12-30 09:16 · Sascha** — worked: optimize on sonnet-5-6 medium (by jaira move)
 - **2026-12-30 09:19 · Sascha** — waiting: core/role tests (background) since 09:19
+- **2026-12-30 09:44 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 09:44 · Sascha** — critique: core/worker/worker.go Records sorts per-ticket copies with an unstable sort, so the record a pane is found under need not be the ticket it was started on - use SortStableFunc.
+- **2026-12-30 09:44 · Sascha** — worked: critique on sonnet-5-6 medium (by jaira move)

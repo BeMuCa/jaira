@@ -105,7 +105,7 @@ func Records(common string) ([]Record, error) {
 		}
 		out = append(out, perTicket(r)...)
 	}
-	slices.SortFunc(out, func(a, b Record) int {
+	slices.SortStableFunc(out, func(a, b Record) int {
 		return cmp.Or(b.Since.Compare(a.Since), cmp.Compare(a.Pane, b.Pane))
 	})
 	return out, nil
