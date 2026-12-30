@@ -5,12 +5,14 @@ import (
 	"io"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/spf13/cobra"
 
 	"github.com/BeMuCa/jaira/core/link"
 	"github.com/BeMuCa/jaira/core/ship"
 	"github.com/BeMuCa/jaira/core/ticket"
+	"github.com/BeMuCa/jaira/core/worker"
 )
 
 func newShipCmd() *cobra.Command {
@@ -222,28 +224,35 @@ func shipMates(s *ticket.Store, t *ticket.Ticket) ([]*ticket.Ticket, error) {
 	return slices.DeleteFunc(shipOpen(ix, t.ShipsWith), func(m *ticket.Ticket) bool { return m.ID == t.ID }), nil
 }
 
-// stillCarried is which of the further tickets of a worker, as its record names
-// them, the worker that takes over carries too: those not done, rejected or
-// filed away. Shipments do not come into it: taking a ticket out of one says
-// what goes out together, not who works on it.
-func stillCarried(s *ticket.Store, also string) ([]string, error) {
-	if also == "" {
-		return nil, nil
-	}
-	ix, _, err := boardIndex(s)
-	if err != nil {
-		return nil, err
-	}
-	var out []string
-	for _, more := range strings.Split(also, ",") {
-		h := ticket.Handle(strings.ToUpper(more))
-		if slices.ContainsFunc(ix.All(), func(t *ticket.Ticket) bool {
-			return ticket.Handle(t.ID) == h && t.Rejected.Kind == "" && !ix.Satisfied(t.ID)
-		}) {
-			out = append(out, h)
+// nameOthers says which tickets a restarted worker of t does not carry: a
+// restart is for one ticket. rec is the record of the worker before, nil where
+// this computer has none; the shipment of t is then all that is known. It is
+// noted on t and said.
+func nameOthers(s *ticket.Store, t *ticket.Ticket, rec *worker.Record, say io.Writer) error {
+	var others []string
+	why := "The worker before also carried"
+	if rec == nil {
+		mates, err := shipMates(s, t)
+		if err != nil {
+			return err
+		}
+		why = "No record of the worker before here; it ships with"
+		others = shortHandles(idsOf(mates))
+	} else if rec.Also != "" {
+		for _, h := range strings.Split(rec.Also, ",") {
+			others = append(others, ticket.Handle(strings.ToUpper(h)))
 		}
 	}
-	return out, nil
+	if len(others) == 0 {
+		return nil
+	}
+	text := fmt.Sprintf("restarted for %s alone. %s %s: 'jaira worker start %s' gives a worker to what is left without one.",
+		ticket.Handle(t.ID), why, strings.Join(others, ", "), strings.Join(others, " "))
+	fmt.Fprintln(say, "jaira: "+text)
+	_, err := s.Mutate(t.ID, func(t *ticket.Ticket) error {
+		return ticket.AppendNote(t.Doc(), text, time.Now(), identity())
+	})
+	return err
 }
 
 func idsOf(ts []*ticket.Ticket) []string {

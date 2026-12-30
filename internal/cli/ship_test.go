@@ -5,12 +5,12 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 
 	"github.com/BeMuCa/jaira/core/gitref"
 	"github.com/BeMuCa/jaira/core/ticket"
+	"github.com/BeMuCa/jaira/core/worker"
 )
 
 func shipsWith(t *testing.T, dir, id string) string {
@@ -302,22 +302,21 @@ func TestANewGroupNeverTakesAnExistingName(t *testing.T) {
 	}
 }
 
-// A restarted worker carries what is still open: not what the person rejected,
-// and also what left the shipment, the asked ticket or another.
-func TestARestartCarriesWhatIsStillOpenWhateverTheShipmentSays(t *testing.T) {
+// A restart is for one ticket, and says which others it leaves: those the
+// record of the worker before names, also after they left the shipment; with no
+// record here, those the ticket ships with.
+func TestARestartNamesTheTicketsItDoesNotCarry(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("JAIRA_HOME", t.TempDir())
 	t.Setenv("JAIRA_USER", "ada")
 	gitRun(t, dir, "init", "-q")
 	mustCLI(t, dir, "init")
 	var hs []string
-	for _, title := range []string{"asked, taken out", "stays", "taken out", "rejected"} {
+	for _, title := range []string{"asked", "other", "third"} {
 		id := createTicket(t, dir, title)
 		hs = append(hs, id[len(id)-6:])
 	}
-	mustCLI(t, dir, append([]string{"ship", "create", "batch"}, hs...)...)
-	mustCLI(t, dir, "ship", "rm", "batch", hs[0], hs[2])
-	mustCLI(t, dir, "reject", hs[3], "--why", "not wanted", "--force")
+	mustCLI(t, dir, "ship", "create", "batch", hs[0], hs[1])
 	s, err := ticket.At(dir)
 	if err != nil {
 		t.Fatal(err)
@@ -325,8 +324,28 @@ func TestARestartCarriesWhatIsStillOpenWhateverTheShipmentSays(t *testing.T) {
 	was := g.dir
 	g.dir = dir
 	defer func() { g.dir = was }()
-	got, err := stillCarried(s, strings.Join(append(hs[1:], "ZZZZZZ"), ","))
-	if err != nil || !slices.Equal(got, hs[1:3]) {
-		t.Errorf("carries %v, want %v: %v", got, hs[1:3], err)
+	for _, c := range []struct {
+		name string
+		rec  *worker.Record
+		want string // "" for nothing to say
+	}{
+		{"a worker of one ticket", &worker.Record{Ticket: hs[0]}, ""},
+		{"a worker of three", &worker.Record{Ticket: hs[0], Also: hs[1] + "," + strings.ToLower(hs[2])}, "carried " + hs[1] + ", " + hs[2]},
+		{"no record", nil, "ships with " + hs[1]},
+	} {
+		tk, err := s.Load(hs[0])
+		if err != nil {
+			t.Fatal(err)
+		}
+		var said strings.Builder
+		if err := nameOthers(s, tk, c.rec, &said); err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if got := said.String(); c.want == "" && got != "" || !strings.Contains(got, c.want) {
+			t.Errorf("%s: said %q, want %q", c.name, got, c.want)
+		}
+	}
+	if out, _ := runCLI(t, dir, "show", hs[0]); strings.Count(out, "restarted for "+hs[0]+" alone") != 2 {
+		t.Errorf("want the two notes on the asked ticket:\n%s", out)
 	}
 }

@@ -171,6 +171,9 @@ through its lanes.
   definition of done and moves each of them with its own outputs.
 - One that hangs or comes back and holds the rest up: ask, or with a teamlead
   say so, and take it out with `jaira ship rm <name> <id>`.
+- A restarted worker carries the one ticket it was restarted for. The note
+  `restarted for <id> alone` names the others: say so to the teamlead, who
+  gives them a worker with `jaira worker start`.
 - The report names every ticket, one status line each.
 
 ## The loop
