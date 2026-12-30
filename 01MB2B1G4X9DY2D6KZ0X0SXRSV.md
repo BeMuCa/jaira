@@ -16,7 +16,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:07Z
-updated-at: 2026-12-30T06:37:04Z
+updated-at: 2026-12-30T06:38:40Z
 updated-by: Berk
 claimed-by: 0SXRSV-worker
 claimed-at: 2026-12-30T06:18:41Z
@@ -84,3 +84,4 @@ back-count: 2
 - **2026-12-30 06:36 · Berk** — hunt report: 3 findings, all change, 1 a blocker, as notes on 0SXRSV; the render-cost finding names inbox.go:1226, the right line is internal/tui/inbox.go:1243 | read whole: internal/tui/view.go; read as a diff with callers: inbox.go (330-1488), inbox_test.go, and chatmention.go, core/inbox/look.go around it; the new truncate equals the old one on 30000 random inputs, go test ./internal/tui passes | not checked: a real send over a remote (chatSent was fed by hand)
 - **2026-12-30 06:36 · Berk** — bughunt: done at fd2ae7ba8 - fix check, 3 findings (3 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/release/notes/0SXRSV.md internal/tui/inbox.go internal/tui/inbox_test.go internal/tui/model.go internal/tui/view.go
 - **2026-12-30 06:37 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-30 06:38 · Berk** — fixed: whoever has a draft is given to inbox.CircleOf (Around.Kept) before it sorts, so the list has one order wherever the cursor is; the guard against the second enter outlasts a send under way; draftTo reads only the start of a long text
