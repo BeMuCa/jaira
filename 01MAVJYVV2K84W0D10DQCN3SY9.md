@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-27T11:07:48Z
-updated-at: 2026-12-28T00:37:40Z
+updated-at: 2026-12-30T00:53:26Z
 updated-by: Berk
 claimed-by: CN3SY9-worker
 claimed-at: 2026-12-27T22:58:13Z
@@ -115,3 +115,4 @@ hunt report: 9 findings, all change, all in this one note as asked | read whole:
 - **2026-12-27 23:43 · Berk** — review: done at f5212aab5
 - **2026-12-27 23:44 · Berk** — After the second review one line changed: readShown lays the conversation out only while something from this person is unread (it cost 84 ms per key at 1000 messages). It is the fix that review proposed and tried; the Comms tests pass after it, no agent reviewed the commit itself.
 - **2026-12-28 00:37 · Berk** — Whole test suite at c2964600c: go vet clean, every package green. core/refsync hung in the normal run (master hangs the same: this machine never refuses 127.0.0.1:1); all its tests pass in an own network namespace, and those that need a normal user pass outside it. The look by a person is still open.
+- **2026-12-30 00:53 · Berk** — Berk am 30.12.2026: 'CN3SY9: annehmen'. Im selben Text fragt Berk noch, wie man die Demo startet: angenommen auf Wort, ohne die Demo gesehen zu haben.
