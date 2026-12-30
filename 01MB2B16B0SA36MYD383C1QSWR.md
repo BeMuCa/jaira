@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:03:57Z
-updated-at: 2026-12-30T08:31:17Z
+updated-at: 2026-12-30T08:34:33Z
 updated-by: Berk
 claimed-by: C1QSWR-worker
 claimed-at: 2026-12-30T07:57:31Z
@@ -107,3 +107,4 @@ back-count: 2
 - **2026-12-30 08:31 · Berk** — bughunt: change: core/settings/settings.go:1156 - class: a settings file that is there but whose content is out of reach reads as 'no file' when the error is ENOENT, so the defaults 3/30 apply and delete for good, against the function's own rule that nothing is over while the file cannot be read; example: ~/.jaira/settings.json is a symlink (dotfiles) with both days 0 and its target is missing for a moment: one 'jaira inbox' expires every entry past 30 days, and they stay gone when the target is back. os.Lstat tells the two apart. Not a blocker: needs a dangling symlink at the moment of a look, and only entries already past the default age go; ran: jaira inbox with the link intact (3 entries), dangling (1), intact again (1)
 - **2026-12-30 08:31 · Berk** — hunt report: secrets hunt, 2 findings, both change, no blocker, both notes on this ticket | read: core/inbox expiry, inbox, look, derive whole, box.go 300-712 and trust.go 440-560, internal/cli inbox and web_messages whole, writeAtomic/KeepOutOfGit/state directory in core/ticket, Path/Update/NotificationLimits in core/settings; internal/tui and docs as diff; tests of the change; inbox.json checked as 0600 under umask 000 | not checked: Windows file rights, the TUI by hand, no test suite run
 - **2026-12-30 08:31 · Berk** — secrets hunt: done at 4684f75b4 - 2 findings (2 change, 0 of them blockers); all 12 questions answered
+- **2026-12-30 08:34 · Berk** — bughunt: change: blocker: core/inbox/inbox.go:354 (with stays, core/inbox/expiry.go:23) - class: an entry whose key is the same the next time it happens may expire, and the remembered key then swallows the next, new event; stays() exempts such keys for the board entries and the control faults, not for the pull requests: pr_closed:<n>, pr_assigned:<n>:<count>, pr_review_requested:<n>:<count> (core/refsync/prpoll.go; the count starts at 1 again because Roles only keeps listed pull requests). Example, default settings: PR 7 is closed, the entry is looked at and leaves after 3 days, the PR is reopened and closed again within the next 30 days: nobody is told. Same for a PR that is reopened with me as assignee or reviewer. Each hidden repeat also renews the 30 days. Without the expiry the old entry would still be in the list (only x hid it). ran: go test -overlay with a probe in core/refsync: close, Keep(Expired), reopen, close -> 0 pr_closed entries; the same without Keep -> 1; assign, Keep(Expired), close, reopen assigned -> 0 pr_assigned entries
