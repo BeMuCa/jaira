@@ -16,7 +16,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:07Z
-updated-at: 2026-12-30T06:24:19Z
+updated-at: 2026-12-30T06:24:23Z
 updated-by: Berk
 claimed-by: 0SXRSV-worker
 claimed-at: 2026-12-30T06:18:41Z
@@ -63,3 +63,4 @@ review-gaps: none
 - **2026-12-30 06:20 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-30 06:21 · Berk** — waiting: bug hunt (subagent) since 07:21
 - **2026-12-30 06:24 · Berk** — bughunt: change: blocker: internal/tui/inbox.go:1186 - class: a draft of unbounded length is handed whole to truncate (view.go:2112), which drops one rune at a time and measures the rest again each time, so the cost is quadratic and is paid on every frame while the person is selected and not being typed to; example: paste a log of 30000 characters into the chat line and press esc: one render takes 37 s (10000: 3.6 s, 3000: 0.3 s; the same text while typing 0.03 s, because the typing branch below cuts the runes to w first). The board hangs on every redraw and drafts are only in memory, so killing it loses them. A message over MaxText (4000) that was refused goes back into the draft and lands on the same line. Counted as a blocker because the hang is as good as a crash. ran: scratch test in internal/tui, tea.PasteMsg into the chat line, press esc, time m.render()
+- **2026-12-30 06:24 · Berk** — bughunt: change: internal/tui/inbox.go:559 - class: chatResumed and its status line do not match what the enter meant, because only keys that reach keyChatTyping reset the flag; it never sends wrongly, it only asks or answers wrongly. Examples: (1) open a draft with enter, paste text, press enter: "press enter again to send this" though something was added since (the comment at model.go:404 says "nothing typed since"; tea.PasteMsg goes to insertText, model.go:1556); by reading, taking an @ suggestion does the same, keySuggest returns before the reset; (2) while another send is on its way, enter on a person with a draft, enter, enter: the line keeps saying "press enter again to send this", but sendChat returns without a word at line 592 and nothing is sent. ran: scratch test for the paste and for chatSending=true (status and draft unchanged after the third enter)
