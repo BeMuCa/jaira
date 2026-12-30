@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:22Z
-updated-at: 2026-12-30T06:37:00Z
+updated-at: 2026-12-30T06:37:04Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -43,6 +43,7 @@ claimed-at: 2026-12-30T06:31:29Z
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 - [ ] Regel mit schlechtem und gutem Beispiel in Block, zwei Rollen und Lane
+- [ ] Erkennung mit Tabelle von Zielen, die warnen und nicht warnen
 
 ## Progress
 
