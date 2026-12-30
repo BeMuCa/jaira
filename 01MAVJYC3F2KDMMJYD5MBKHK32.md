@@ -18,7 +18,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:32Z
-updated-at: 2026-12-28T00:37:45Z
+updated-at: 2026-12-30T02:04:26Z
 updated-by: Berk
 claimed-by: CN3SY9-worker
 claimed-at: 2026-12-27T22:58:15Z
@@ -88,3 +88,4 @@ given-back: 0 before round 3
 - **2026-12-27 23:37 · Berk** — Esc from the conversation to the people drops the place in a tall message, so its end is in view again (TestAMessageBelowTheWindowStaysUnread). stop-after-fix set, see CN3SY9.
 - **2026-12-27 23:43 · Berk** — review: done at f5212aab5
 - **2026-12-28 00:37 · Berk** — Whole test suite at c2964600c: go vet clean, every package green. core/refsync hung in the normal run (master hangs the same: this machine never refuses 127.0.0.1:1); all its tests pass in an own network namespace, and those that need a normal user pass outside it. The look by a person is still open.
+- **2026-12-30 02:04 · Berk** — Berk am 30.12.2026 nach der Demo: 'ich mag den neuen chat layout'. Damit angenommen.
