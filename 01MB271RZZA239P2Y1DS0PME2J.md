@@ -16,7 +16,7 @@ related: []
 commits:
   - 92a7c2631236832fb12d10d7c08fe0da1e250f80
 created-at: 2026-12-30T00:54:22Z
-updated-at: 2026-12-30T06:39:02Z
+updated-at: 2026-12-30T06:39:05Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -61,3 +61,4 @@ review-summary: "internal/cli/tickets.go pointer: 'other ticket' and 'item/numme
 ## Progress
 - **2026-12-30 06:37 · Berk** — Der eigene Block dieses Repositorys in AGENTS.md und CLAUDE.md ist nicht mitgeaendert: kein Test vergleicht ihn, und das installierte 0.8.10 schriebe ihn zurueck. Er kommt mit dem naechsten 'jaira update'. Das Board, die Seite und 'jaira epic|milestone' warnen nicht: verlangt sind create und set.
 - **2026-12-30 06:37 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
+- **2026-12-30 06:39 · Berk** — critique: the pattern has words that point at no ticket ('other ticket systems', 'item 12' of a cart). Take out other/andere and item/nummer/nr; keep ticket, issue, point/punkt, #8, a known handle and the last/previous ticket.
