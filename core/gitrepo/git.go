@@ -408,7 +408,7 @@ func (r *Repo) HuntCoverage(commit, ticketID string, paths []string) (HuntState,
 	if err != nil {
 		return HuntStale, err
 	}
-	own, err := r.run(append([]string{"-c", "core.quotePath=false", "log", "--diff-merges=dense-combined", "--format=", "--name-only", "-z", "--extended-regexp", "--regexp-ignore-case", "--grep=" + namesTicket(ticketID), commit + "..HEAD", "--"}, specs...)...)
+	own, err := r.run(append([]string{"-c", "core.quotePath=false", "log", "--cc", "--format=", "--name-only", "-z", "--extended-regexp", "--regexp-ignore-case", "--grep=" + namesTicket(ticketID), commit + "..HEAD", "--"}, specs...)...)
 	if err != nil {
 		return HuntStale, err
 	}
