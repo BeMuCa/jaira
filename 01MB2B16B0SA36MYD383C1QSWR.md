@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:03:57Z
-updated-at: 2026-12-30T09:18:27Z
+updated-at: 2026-12-30T09:18:30Z
 updated-by: Berk
 claimed-by: C1QSWR-worker
 claimed-at: 2026-12-30T09:12:50Z
@@ -27,7 +27,11 @@ outcome-why: "Entries stayed until x was pressed, and nothing recorded when one 
 outcome-resolves: "core/inbox/expiry.go (Current, Keep), used by Look and by jaira inbox; settings.NotificationLimits. Checked: concurrency (all writes under the inbox lock, three commands at once on a real board), error paths (read-only folder: error, nothing half written; a failed write is tried again), input (no times, times ahead, negative and huge numbers), permissions (file stays private)."
 executed-by: opus-5-6 medium
 review-summary: "Delta review from 4684f75b4 (15 changed lines, two files). A settings file that is there but cannot be reached now counts as unreadable, so no notification is taken away: NotificationLimits uses the default 3 and 30 days only when nothing lies at the path at all, not even a link. Before, a settings.json that is a link to a file that is away for a moment counted as no file, and entries went for good although the file said never. Checked: the new test case fails with the old code; in a real run with both days 0, two old entries stay with the link intact, dangling and back, and leave only when no settings file is there. The whole change, as the review before read it: entries leave 3 days after they were looked at or 30 days after they arrived, the same on the board, in jaira inbox and in jaira web; what is open stays; both times are rows in the settings."
-review-gaps: none
+review-gaps: |-
+  note: edge: core/inbox/expiry.go stays - "first key of a person" and "these keys count as your computers" are said once and now leave after 30 days even if nobody looked, while the key goes on counting; the comment in core/inbox/box.go (over) still says they stay until acknowledged. Whether they stay is a decision; fix: add FirstKey to stays
+  note: edge: core/inbox/expiry.go lasting - "what your other computers wrote cannot be read" (control:failed, control:unreadable) never leaves by age, and nothing takes it away once it is repaired, only x; the help of jaira inbox and docs/COMMANDS.md do not name it as an exception. Fix: drop these entries when a fetch reads the same computers without a fault
+  note: limit: a pull request closed, reopened and closed again within 30 days of the expired entry is not announced a second time, nor is an assignment or a review request after a reopen, because the key is the same (core/refsync/prpoll.go); pressing x hides it the same way since before this ticket; written down as a known limit by the teamlead
+  note: limit: an older jaira that writes the same inbox.json drops the new times and the remembered keys; the times then start again
 test-verdict: "pass: core/settings whole green after the last correction; earlier rounds as noted. Whole suite at c96d3d096: 53 of 54 parts green, core/role has 12 failing tests that fail the same way on the base e86fb847b (exit status 128 from git in remoteworker_test.go); after that commit only core/inbox, core/settings, internal/tui and internal/cli changed, and their affected tests are green. Item 8 left for the person"
 hunt-verdict: "pass: closing hunt done at 4684f75b4 and a secrets hunt before it; the fifth blocker is a known limit by decision (teamlead 2026-12-30); stop-after-fix, no hunt in round 4"
 round: 4
