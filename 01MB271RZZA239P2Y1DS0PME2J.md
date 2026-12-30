@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:22Z
-updated-at: 2026-12-30T06:37:20Z
+updated-at: 2026-12-30T06:37:23Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -45,7 +45,7 @@ claimed-at: 2026-12-30T06:31:29Z
 - [x] Regel mit schlechtem und gutem Beispiel in Block, zwei Rollen und Lane
 - [x] Erkennung mit Tabelle von Zielen, die warnen und nicht warnen
 - [x] create und set warnen auf stderr, auch neben --json
-- [ ] Release-Notiz, Pruefsummen, Kopie der Rolle in .claude
+- [x] Release-Notiz, Pruefsummen, Kopie der Rolle in .claude
 
 ## Progress
 
