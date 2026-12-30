@@ -910,7 +910,7 @@ func notedParent(t *ticket.Ticket, mine func(who string) bool) string {
 // continueOverSSH hands a ticket that 'spawn.sh --on' started on another machine to the
 // script that reaches it.
 func continueOverSSH(ctx context.Context, handle string) (how string, err error) {
-	root, err := filepath.Abs(g.dir)
+	root, err := herePath()
 	if err != nil {
 		return "", err
 	}
@@ -1040,7 +1040,7 @@ func continueAfterMove(ctx context.Context, id string, byPerson bool, stderr io.
 	}
 	known := startedOverSSH(common, handle)
 	recs, _ := workerRecords(g.dir)
-	here, _ := filepath.Abs(g.dir) // "." without -C
+	here, _ := herePath() // "." without -C
 	for _, r := range recs {
 		if r.Handle() != handle || !slices.Contains(carriers, r.Lane) {
 			continue

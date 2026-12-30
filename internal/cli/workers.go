@@ -17,6 +17,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/BeMuCa/jaira/core/bgrun"
+	"github.com/BeMuCa/jaira/core/gitref"
 	"github.com/BeMuCa/jaira/core/gitwt"
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/remote"
@@ -185,7 +186,7 @@ func startWorker(ctx context.Context, t *ticket.Ticket, o startOpts, stderr io.W
 	// The main checkout: from a worktree of another ticket the new one
 	// would be named after both. The ticket's own worktree is what
 	// spawn.sh works out from there anyway.
-	root, err := filepath.Abs(g.dir)
+	root, err := herePath()
 	if err != nil {
 		return none, err
 	}
@@ -476,14 +477,25 @@ func workerRecords(dir string) ([]worker.Record, error) {
 	return worker.Records(common)
 }
 
-func gitCommonDir(dir string) (string, error) {
-	b, err := exec.Command("git", "-C", dir, "rev-parse", "--git-common-dir").Output()
+// herePath is g.dir as typed, unless walking its parents, as gitwt does, ends in
+// another working tree than the one git sees behind the link, or in none. Only
+// then the resolved path: the typed one says where the worktrees already are.
+func herePath() (string, error) {
+	abs, err := filepath.Abs(g.dir)
 	if err != nil {
-		return "", fail(ExitError, "no_repository", "%s is in no git repository", dir)
+		return "", err
 	}
-	common := filepath.FromSlash(strings.TrimSpace(string(b)))
-	if !filepath.IsAbs(common) {
-		common = filepath.Join(dir, common)
+	real, err := filepath.EvalSymlinks(abs)
+	if err != nil || sameDir(gitwt.Top(abs), gitwt.Top(real)) {
+		return abs, nil
+	}
+	return real, nil
+}
+
+func gitCommonDir(dir string) (string, error) {
+	common := (&gitref.Repo{Dir: dir}).CommonDir()
+	if common == "" {
+		return "", fail(ExitError, "no_repository", "%s is in no git repository", dir)
 	}
 	return common, nil
 }
