@@ -189,9 +189,7 @@ func (m *Model) render() string {
 	case modeDelete:
 		return m.renderDelete()
 	case modeReject:
-		if m.returnTo == modeDetail && m.detail != nil {
-			return m.clipToWindow(m.detailBody(m.detail, max(20, m.width)), m.rejectPrompt()+" · esc cancel")
-		}
+		return m.modal(m.rejectWindow())
 	case modeSendBack:
 		if m.sendingBack != nil && m.sendingBack.back == modeDetail && m.detail != nil {
 			return m.clipToWindow(m.detailBody(m.detail, max(20, m.width)), m.sendBackPrompt()+" · esc cancel")
@@ -1206,9 +1204,6 @@ func (m *Model) statusBar() string {
 	if m.mode == modeCreate {
 		return truncate(styHelpKey.Render("new: ")+m.input+stySelected.Render("▏"), m.width)
 	}
-	if m.mode == modeReject {
-		return truncate(m.rejectPrompt(), m.width)
-	}
 	if m.mode == modeSendBack {
 		return truncate(m.sendBackPrompt(), m.width)
 	}
@@ -1281,15 +1276,6 @@ func (m *Model) renderDelete() string {
 	handle := ticket.Handle(m.detail.ID)
 	prompt := styWarn.Render("delete "+handle+" — type the handle: ") + m.input + stySelected.Render("▏")
 	return m.clipToWindow(m.detailBody(m.detail, max(20, m.width)), prompt+" · esc cancel")
-}
-
-// rejectPrompt is the line R opens, asking for the reason.
-func (m *Model) rejectPrompt() string {
-	handle := ""
-	if m.rejecting != nil {
-		handle = ticket.Handle(m.rejecting.ID)
-	}
-	return styWarn.Render("reject "+handle+" — why: ") + m.input + stySelected.Render("▏")
 }
 
 // detailHints names the actions an open ticket offers. Basic movement (arrows,
@@ -1964,7 +1950,7 @@ func (m *Model) renderHelp() string {
 			{"a f", "accept, or raise a follow-up (on a ticket awaiting sign-off)"},
 			{"m", "move the selected ticket to another lane"},
 			{"f", "override a move the gate refused, after confirming with y"},
-			{"x R", "archive the selected ticket; R: reject it with a one-line reason (restore brings either back)"},
+			{"x R", "archive the selected ticket; R: a window asks, then rejects it with a reason (restore brings either back)"},
 			{"X", "on an open ticket: delete its file, after typing the handle back"},
 			{"r", "reload from disk now"},
 			{"p b ⇧↓↑", "switch to another board; b: this repository's boards, space marks one active; shift+↓↑: next / previous active one"},

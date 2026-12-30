@@ -1,0 +1,68 @@
+---
+id: 01MB271J56NWN8B5ZP9QDNKCYF
+title: "Beim Ablehnen mit R fragt ein Fenster nach und erklaert, was passiert"
+status: critique
+ready: true
+creator: Berk
+goal: "Wer auf dem Board R drueckt, sieht erst ein Fenster, das erklaert, was Ablehnen bewirkt, und lehnt nur mit einer zweiten, bewussten Taste ab."
+context: |-
+  Berk am 30.12.2026: traut sich nicht, R zu druecken, weil das Ticket sofort abgelehnt sein koennte.
+  Heute (internal/tui/model.go, startReject/confirmReject): R oeffnet nur eine Eingabezeile ganz unten, enter lehnt ab, eine Begruendung ist Pflicht. Was mit dem Ticket geschieht, steht nirgends.
+  Wunsch: Fenster mit optionaler Begruendung, y = ablehnen, x = abbrechen, dazu ein Satz wie 'Bist du sicher? Es landet dann in ...'.
+  Achtung: y und x sind auch Buchstaben der Begruendung. Vorschlag: erst die Begruendung tippen, enter geht zu den Knoepfen, dort gelten y und x; esc bricht immer ab.
+  Ziel des Tickets: mit Datei im Checkout wandert es nach .jaira/archive/, ohne Datei wird es auf seinem Ref als abgelehnt markiert. Es wird nichts geloescht.
+definition-of-done: "R oeffnet ein Fenster mit ID und Titel, einem Satz, wohin das Ticket geht und wie man es zurueckholt, einem Feld fuer die Begruendung und den Knoepfen ablehnen (y) und abbrechen (x); Test"
+tags:
+  - tui
+blocked-by: []
+related: []
+commits: []
+created-at: 2026-12-30T00:54:15Z
+updated-at: 2026-12-30T05:36:54Z
+assignee: Berk
+assigned-by: Berk
+updated-by: Berk
+claimed-by: DNKCYF-worker
+claimed-at: 2026-12-30T05:35:19Z
+outcome-what: "R opens a window: ID, title, where the ticket goes and how it comes back, a field for the reason and the buttons y reject and x cancel. enter goes from the reason to the buttons; only y there rejects, esc cancels everywhere."
+outcome-why: "R opened one line at the bottom where enter rejected at once, and nothing said what happens to the ticket."
+outcome-resolves: "Window and keys in internal/tui/reject.go; confirmReject takes an empty reason. Checked: concurrency (a ticket changed meanwhile is refused as before), error paths (a failed ref write says nothing was written), input (paste, y and x as letters, long reason, low window), permissions unchanged."
+executed-by: opus-5-6 medium
+---
+
+# Beim Ablehnen mit R fragt ein Fenster nach und erklaert, was passiert
+
+## Definition of Done
+
+- [x] R oeffnet ein Fenster mit ID und Titel, einem Satz, wohin das Ticket geht und wie man es zurueckholt, einem Feld fuer die Begruendung und den Knoepfen ablehnen (y) und abbrechen (x); Test
+  proof: internal/tui/reject_test.go TestTheRejectWindowSaysWhatHappens
+- [x] y und x lassen sich in der Begruendung normal tippen und loesen dort nichts aus; esc bricht ueberall ab; Test
+  proof: internal/tui/reject_test.go TestRejectKeysBeforeAndOnTheButtons
+- [x] Ohne Begruendung geht es auch; das Archiv sagt dann, dass keine angegeben wurde; Test
+  proof: internal/tui/reject_test.go TestRejectWithoutAReasonSaysSo
+- [x] Nichts wird vor der zweiten Taste geschrieben; Test, auch fuer ein Ticket nur auf seinem Ref
+  proof: internal/tui/reject_test.go TestRejectKeysBeforeAndOnTheButtons; rejectref_test.go TestRejectACardThatLivesOnlyOnItsRef (ref read before y)
+- [x] Bei 60 Spalten bleibt das Fenster lesbar
+  proof: internal/tui/reject_test.go TestTheRejectWindowSaysWhatHappens at 60x24 and 60x14; fitwindow_test.go TestEveryScreenFitsTheTerminal/reject
+- [x] Release-Notiz in core/release/notes/<HANDLE>.md; Hilfe (?) stimmt
+  proof: core/release/notes/DNKCYF.md; help line in internal/tui/view.go ('R: a window asks, then rejects it with a reason')
+- [ ] seen by a person: the window of R on the demo board, once with y and x typed into the reason
+
+## Options
+
+- [ ] brainstorm
+- [ ] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+- [x] a window with two steps in reject.go: reason, then the buttons y and x
+- [x] say where the ticket goes, by file or ref only
+- [x] no reason: write 'no reason given'
+- [x] tests: keys, sizes, both kinds of ticket, nothing written before y
+- [x] help and release note
+
+## Progress
+- **2026-12-30 05:35 · Berk** — decision (worker 2026-12-30): enter on the buttons does nothing, so two enters never reject; backspace there goes back to the reason. Without a reason rejected-why says 'no reason given'. 'jaira reject' keeps asking for --why.
+- **2026-12-30 05:36 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)

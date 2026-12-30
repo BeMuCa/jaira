@@ -10,6 +10,7 @@ package tui
 
 import (
 	"bytes"
+	"cmp"
 	"errors"
 	"fmt"
 	"os"
@@ -228,6 +229,9 @@ type Model struct {
 	// typed: on the board the cursor may move under a reload, and the
 	// reason must land on the ticket it was typed for.
 	rejecting *ticket.Ticket
+	// rejectAsk says that the reason is done and the buttons of the window have
+	// the keys (keyReject).
+	rejectAsk bool
 	// sendingBack is the send-back the reason prompt was opened for. It is
 	// pinned here, not re-read from the cursor, because the board reloads
 	// every two seconds while the person types.
@@ -1585,7 +1589,12 @@ func (m *Model) insertText(text string) {
 		m.filter = m.input
 		m.rebuild()
 
-	case modeCreate, modeDelete, modeReject, modeSendBack:
+	case modeReject:
+		if !m.rejectAsk {
+			m.input += foldToOneLine(text)
+		}
+
+	case modeCreate, modeDelete, modeSendBack:
 		m.input += foldToOneLine(text)
 
 	case modeLayer:
@@ -1681,20 +1690,7 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	case modeReject:
-		switch s {
-		case "enter":
-			return m, m.confirmReject()
-		case "esc":
-			m.input, m.rejecting = "", nil
-			m.mode = m.returnTo
-		case "backspace":
-			if r := []rune(m.input); len(r) > 0 {
-				m.input = string(r[:len(r)-1])
-			}
-		default:
-			m.insertText(k.Text)
-		}
-		return m, nil
+		return m, m.keyReject(k, s)
 
 	case modeSendBack:
 		if m.sendingBack == nil {
@@ -3038,7 +3034,8 @@ func (m *Model) archiveSelected() {
 		ticket.Handle(t.ID), filepath.Base(dst)), false)
 }
 
-// startReject asks for the one line that says why t will not be done.
+// startReject opens the window that explains what rejecting t does and asks for
+// the reason (rejectWindow). Nothing is written before its y.
 //
 // Its own key rather than a question on x: x tidies a ticket away and must
 // go on doing only that, and a rejection is a decision with a reason, which
@@ -3050,21 +3047,18 @@ func (m *Model) startReject(t *ticket.Ticket) {
 		return
 	}
 	m.returnTo = m.mode
-	m.rejecting = t
+	m.rejecting, m.rejectAsk = t, false
 	m.input = ""
 	m.mode = modeReject
 }
 
-// confirmReject rejects the ticket with the typed reason. An empty reason
-// leaves the prompt open: rejecting without one is archiving, and x does that.
+// confirmReject rejects the ticket with the typed reason. Without one the
+// archive says so, and still tells the ticket from one x tidied away.
 //
 // A card with no file here is rejected on its ref, which needs the network,
 // so that runs as a command and refRejected reports it.
 func (m *Model) confirmReject() tea.Cmd {
-	t, why := m.rejecting, strings.TrimSpace(m.input)
-	if why == "" {
-		return nil
-	}
+	t, why := m.rejecting, cmp.Or(strings.TrimSpace(m.input), noRejectReason)
 	m.input, m.rejecting = "", nil
 	if m.unseen(t) {
 		return nil

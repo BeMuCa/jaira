@@ -67,6 +67,11 @@ func TestEveryScreenFitsTheTerminal(t *testing.T) {
 			{"help", func(m *Model, open *ticket.Ticket) { m.mode = modeHelp }},
 			{"detail", func(m *Model, open *ticket.Ticket) { m.mode, m.detail = modeDetail, open }},
 			{"delete", func(m *Model, open *ticket.Ticket) { m.mode, m.detail, m.input = modeDelete, open, "" }},
+			{"reject", func(m *Model, open *ticket.Ticket) {
+				m.mode, m.detail = modeBoard, nil
+				m.startReject(open)
+				m.input = strings.Repeat("a very long reason that keeps going ", 12)
+			}},
 			{"lane focus", func(m *Model, open *ticket.Ticket) { m.mode, m.detail = modeLaneFocus, nil }},
 			{"compact", func(m *Model, open *ticket.Ticket) { m.mode, m.detail = modePipeline, nil }},
 			{"projects", func(m *Model, open *ticket.Ticket) { m.mode, m.detail = modeProjects, nil }},

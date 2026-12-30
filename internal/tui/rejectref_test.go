@@ -41,8 +41,14 @@ func TestRejectACardThatLivesOnlyOnItsRef(t *testing.T) {
 	}
 
 	m.startReject(card)
-	m.input = "nobody asked for it"
-	cmd := m.confirmReject()
+	typeInto(m, "nobody asked for it")
+	if cmd := press(m, "enter"); cmd != nil {
+		t.Fatal("enter started the rejection")
+	}
+	if tip, _, err := bobSync.Repo.Read(id); err != nil || strings.Contains(string(tip), "rejected-") {
+		t.Fatalf("the ref was written before y: %v\n%s", err, tip)
+	}
+	cmd := press(m, "y")
 	if cmd == nil {
 		t.Fatal("a ref-only card was not rejected through a command")
 	}

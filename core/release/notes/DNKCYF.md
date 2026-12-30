@@ -1,0 +1,2 @@
+- Press `R` without fear: a window now names the ticket, says where it goes and how you bring it back, and takes a reason. Press enter to get from the reason to the buttons, then `y` to reject or `x` to cancel; `esc` cancels at any time.
+- Leave the reason empty if you have none; the archive then says "no reason given".
