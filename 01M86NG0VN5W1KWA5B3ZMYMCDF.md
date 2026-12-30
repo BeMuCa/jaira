@@ -1,7 +1,7 @@
 ---
 id: 01M86NG0VN5W1KWA5B3ZMYMCDF
 title: jaira spec find und Spec-Gates in jaira validate
-status: backlog
+status: blocked
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -20,9 +20,10 @@ related: []
 follows: 01M86NFX4NQF351XWAXZ7YQ1JC
 commits: []
 created-at: 2026-11-24T11:36:41Z
-updated-at: 2026-12-30T13:16:49Z
+updated-at: 2026-12-30T13:16:50Z
 updated-by: Sascha
 blocked-reason: "Решение человека 2026-12-30: пока отложить"
+parked-from: backlog
 ---
 
 # jaira spec find und Spec-Gates in jaira validate
