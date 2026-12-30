@@ -1,7 +1,7 @@
 ---
 id: 01MB2B1G4X9DY2D6KZ0X0SXRSV
 title: Im Chat sieht man einen angefangenen Entwurf und schreibt mit einem Enter daran weiter
-status: review
+status: signoff
 ready: true
 creator: Berk
 assignee: Berk
@@ -42,6 +42,7 @@ review-verdict-gaps: |-
   note: edge: internal/tui/inbox.go:651 - a send that fails while a ticket opened from the chat is on the screen does not reload the people list, so back in the chat somebody listed only for that text is missing until the next reload or arrow key (reproduced); the text is kept. Fix: reload whenever the Chat tab is the one Comms returns to; add a test
   note: limit: a draft lives only while the board is open, as before; in a very narrow window the word draft is left out of the list, the text under the conversation still shows it
 review-check: "1. cd ~/code/X_General/jaira-GZ9QM1 && PATH=$HOME/.local/go/bin:$PATH go build -o ~/jaira-demo/jaira-0sx ./cmd/jaira && sed s/jaira-tui6/jaira-0sx/ ~/jaira-demo/demo-tui6.sh > ~/jaira-demo/demo-0sx.sh && bash ~/jaira-demo/demo-0sx.sh  (a throwaway board; wait for 'enter opens the board', press enter)  2. press i, then C (capital), enter, enter, type: half a thou - it stands in the line under the conversation with bob  3. press esc twice - under the conversation stands dimmed 'draft: half a thou', and the list says 'bob  draft'  4. press arrow down, then arrow up - on grace no draft is shown, back on bob it is there again  5. press enter once - the line is open with '> half a thou_', the cursor at its end  6. press enter - nothing is sent, above the line stands 'press enter again to send this'; type: ght and press enter - 'half a thought' stands in the conversation and the word draft is gone"
+given-back: 0 before round 4
 ---
 
 # Im Chat sieht man einen angefangenen Entwurf und schreibt mit einem Enter daran weiter
@@ -119,3 +120,4 @@ review-check: "1. cd ~/code/X_General/jaira-GZ9QM1 && PATH=$HOME/.local/go/bin:$
 - **2026-12-30 06:59 · Berk** — bughunt: done at 61b8aa116 - fix check, 2 findings (2 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/inbox/look.go core/release/notes/0SXRSV.md internal/tui/inbox.go internal/tui/inbox_test.go internal/tui/model.go internal/tui/view.go
 - **2026-12-30 06:59 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-30 07:02 · Berk** — review: done at 61b8aa116
+- **2026-12-30 07:02 · Berk** — worked: review on opus-5-6 medium (by jaira move)
