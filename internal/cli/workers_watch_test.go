@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -125,14 +126,44 @@ func TestWorkerWatchEndsWithALine(t *testing.T) {
 	if got := halted(); got != "halt" {
 		t.Errorf("after halt: %q", got)
 	}
-	// The stopped worker's own note does not end it; 'resume:' does.
-	for _, step := range [][2]string{{"report: stopped", "halt"}, {"resume: go on", ""}} {
-		note, want := step[0], step[1]
-		if out, err := runCLI(t, dir, "note", id, note); err != nil {
-			t.Fatalf("note: %v\n%s", err, out)
+	// Any later note ends it.
+	if out, err := runCLI(t, dir, "note", id, "go on"); err != nil {
+		t.Fatalf("note: %v\n%s", err, out)
+	}
+	if got := halted(); got != "" {
+		t.Errorf("after a later note: %q", got)
+	}
+}
+
+// A halt says nothing of a worker started after it.
+func TestAHaltDoesNotCountForALaterWorker(t *testing.T) {
+	skipOnWindows(t)
+	t.Setenv("JAIRA_USER", "berk")
+	dir, _ := dodTestStore(t)
+	id := createTicket(t, dir, "Login form")
+	handle := ticket.Handle(id)
+	gitRun(t, dir, "init", "--quiet")
+	if out, err := runCLI(t, dir, "note", id, "halt: swap the model"); err != nil {
+		t.Fatalf("note: %v\n%s", err, out)
+	}
+	s, err := openStore()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for since, want := range map[time.Duration]bool{-time.Hour: true, time.Hour: false} {
+		recordWorker(t, dir, handle, "idle")
+		path := filepath.Join(dir, ".git", "jaira", "panes", "p-"+handle)
+		rec, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
 		}
-		if got := halted(); got != want {
-			t.Errorf("after %q: %q, want %q", note, got, want)
+		at := strconv.FormatInt(time.Now().Add(since).Unix(), 10)
+		if err := os.WriteFile(path, []byte(strings.Replace(string(rec), "since=1798300000", "since="+at, 1)), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		rows, err := ticketRows(t.Context(), s, handle)
+		if err != nil || len(rows) != 1 || rows[0].halted != want {
+			t.Errorf("started %v from the halt: %v %+v", since, err, rows)
 		}
 	}
 }

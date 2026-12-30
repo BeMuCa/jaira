@@ -31,20 +31,15 @@ var (
 	watchHereEvery = 15 * time.Second
 )
 
-// isHalted says whether the ticket's worker was stopped on purpose: a 'halt:'
-// note with no 'resume:', 'answer:' or give-back after it. Other notes, the
-// stopped worker's own among them, change nothing.
-func isHalted(t *ticket.Ticket) bool {
-	halted := false
-	for _, n := range ticket.Notes(t.Doc().Body()) {
-		switch text := strings.TrimSpace(n.Text); {
-		case strings.HasPrefix(text, "halt:"):
-			halted = true
-		case strings.HasPrefix(text, "resume:"), strings.HasPrefix(text, "answer:"), strings.HasPrefix(text, "Given back from"):
-			halted = false
-		}
+// haltedAt is when the ticket's newest note said 'halt:', as whoever stops a
+// worker on purpose writes: a standstill then is nobody's news. Any later note
+// ends it, and it says nothing of a worker started afterwards.
+func haltedAt(t *ticket.Ticket) (time.Time, bool) {
+	notes := ticket.Notes(t.Doc().Body())
+	if len(notes) == 0 || !strings.HasPrefix(strings.TrimSpace(notes[len(notes)-1].Text), "halt:") {
+		return time.Time{}, false
 	}
-	return halted
+	return notes[len(notes)-1].At, true
 }
 
 // standing is what a watched ticket shows. kind "" is nothing to say; key tells
@@ -263,7 +258,7 @@ func newWorkerStandsCmd() *cobra.Command {
 				return err
 			}
 			if halted {
-				if isHalted(t) {
+				if _, ok := haltedAt(t); ok {
 					fmt.Fprintln(cmd.OutOrStdout(), "halt")
 				}
 				return nil

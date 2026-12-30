@@ -824,7 +824,9 @@ func workerRows(ctx context.Context, s *ticket.Store, recs []worker.Record, all 
 				row.Title, row.Lane, row.Question = t.Title, t.Status, t.Question
 				row.updated = t.UpdatedAt
 				finished = false
-				row.halted = isHalted(t)
+				// The note's time is its minute.
+				at, halted := haltedAt(t)
+				row.halted = halted && r.Since.Before(at.Add(time.Minute))
 				if notes := ticket.Notes(t.Doc().Body()); len(notes) > 0 {
 					row.waiting = strings.HasPrefix(strings.TrimSpace(notes[len(notes)-1].Text), "waiting:")
 				}

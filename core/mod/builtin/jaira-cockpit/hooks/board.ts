@@ -253,18 +253,16 @@ export const STALLED_MS = 5 * 60_000
 // The same where the newest note on the ticket says what the worker waits for.
 export const WAITS_MS = 20 * 60_000
 
-const noteHeads = (showJson: string): string[] =>
-  (parse<{ body?: string }>(withoutWarnings(showJson))?.body ?? '').split('\n').filter(l => /^- \*\*\d{4}-\d\d-\d\d \d\d:\d\d · [^*]*\*\* — /.test(l))
+const newestNote = (showJson: string): string =>
+  (parse<{ body?: string }>(withoutWarnings(showJson))?.body ?? '').split('\n').filter(l => /^- \*\*\d{4}-\d\d-\d\d \d\d:\d\d · [^*]*\*\* — /.test(l)).at(-1) ?? ''
 
 // Whether the newest note on a ticket, off `jaira show --json`, starts with
 // 'waiting:', as a worker writes before it ends a turn to wait.
-export const isWaitingNoted = (showJson: string): boolean => /\*\* — waiting:/.test(noteHeads(showJson).at(-1) ?? '')
+export const isWaitingNoted = (showJson: string): boolean => /\*\* — waiting:/.test(newestNote(showJson))
 
-// Whether the worker was stopped on purpose: a 'halt:' note with no
-// 'resume:', 'answer:' or give-back after it (isHalted in jaira's
-// workers_watch.go). That standstill is nobody's news.
-export const isHaltNoted = (showJson: string): boolean =>
-  noteHeads(showJson).reduce((is, l) => (/\*\* — halt:/.test(l) ? true : /\*\* — (resume:|answer:|Given back from)/.test(l) ? false : is), false)
+// Whether it starts with 'halt:', as whoever stops a worker on purpose writes:
+// that standstill is nobody's news (as 'jaira worker watch' reads it).
+export const isHaltNoted = (showJson: string): boolean => /\*\* — halt:/.test(newestNote(showJson))
 
 export type Stalled = { id: string; lane: string; status: string; since: number }
 

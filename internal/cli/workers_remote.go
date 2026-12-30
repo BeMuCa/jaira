@@ -351,9 +351,8 @@ func newWorkerWatchCmd() *cobra.Command {
 ticket when one asks a question, is in a person's lane or finished, waits at a
 dialog, lost its tab or claude, or stands still: idle, with neither the ticket
 nor its files moving and nothing of it in 'jaira queue', for 5 minutes (20 where
-the newest note starts with 'waiting:'). A ticket with a 'halt:' note, and no
-'resume:', 'answer:' or give-back after it, was stopped on purpose: of it only a
-question or a person's lane is told.
+the newest note starts with 'waiting:'). A ticket whose newest note starts with
+'halt:' was stopped on purpose: of it only a question or a person's lane is told.
 Each state is said once; run it again for the next.
 
 Without ids it waits until a worker you started with --on has news - started, in a new lane, a

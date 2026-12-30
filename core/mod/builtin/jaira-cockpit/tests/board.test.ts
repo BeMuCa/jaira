@@ -1578,7 +1578,7 @@ describe('waiting for you', () => {
   test('a worker halted on purpose, as the ticket says, is not told of', async ($, on) => {
     const w = world(on, { herdr: true })
     w.tickets.push(still('T8QS1Y', T0))
-    w.bodies.T8QS1Y = '- **2026-11-20 10:05 · Alex** — halt: the person looks first\n- **2026-11-20 10:06 · Alex** — report: stopped\n'
+    w.bodies.T8QS1Y = '- **2026-11-20 10:00 · Alex** — plan done\n- **2026-11-20 10:05 · Alex** — halt: the person looks first\n'
     w.tabs = [{ tab_id: 'w1:t9', label: 'T8QS1Y/worker', agent_status: 'idle' }]
     await startSession($)
     for (let i = 0; i < 10; i++) await w.clock.advance(60_000)

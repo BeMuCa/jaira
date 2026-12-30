@@ -148,7 +148,7 @@ run_in_background, ends with a line when one asks, reaches a person's lane,
 waits at a dialog, loses its tab or stands still, and costs nothing until then.
 Stopping one on purpose, say so on the ticket first: `jaira note <id> "halt:
 <why>"` - its standstill is then told neither by watch nor by the cockpit,
-until a `resume:` or `answer:` note or a new worker.
+while that is the newest note; `watch` ignores it for a worker started later.
 
 ## The journal: where it stands, after hours away
 
