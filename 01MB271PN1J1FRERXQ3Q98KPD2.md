@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:20Z
-updated-at: 2026-12-30T10:23:15Z
+updated-at: 2026-12-30T10:23:19Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -105,3 +105,4 @@ stop-after-fix: "true"
 - **2026-12-30 10:15 · Berk** — review: fix-now: core/move/move.go:260 - check inside the write that the ticket still asks what was answered (kind and text), refuse otherwise so the typed answer is kept, with a test: a question set between the board's check and the write must survive
 - **2026-12-30 10:15 · Berk** — worked: review on opus-5-6 medium (by jaira move)
 - **2026-12-30 10:17 · Berk** — set stop-after-fix: the correction is about 20 lines, no lock, no parser. An answer now names the question it is for, and the move refuses inside its write when the ticket asks something else (move.ErrAsksElse).
+- **2026-12-30 10:23 · Berk** — review: done at afc421f05
