@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:03:57Z
-updated-at: 2026-12-30T09:12:53Z
+updated-at: 2026-12-30T09:12:54Z
 updated-by: Berk
 claimed-by: C1QSWR-worker
 claimed-at: 2026-12-30T09:12:50Z
@@ -132,3 +132,4 @@ stop-after-fix: "true"
 - **2026-12-30 09:12 · Berk** — review: done at 4684f75b4
 - **2026-12-30 09:12 · Berk** — review: fix-now: core/settings/settings.go NotificationLimits - a settings.json that is a symlink with a missing target counts as no file, so the defaults delete for good; take the defaults only when os.Lstat finds nothing there either, and add the case to TestNotificationLimits
 - **2026-12-30 09:12 · Berk** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-30 09:12 · Berk** — stop-after-fix set by the worker: the correction is under 50 lines and touches no lock and no parser. A settings file that is there only as a link to a file that is away counts as unreadable, so nothing is over.
