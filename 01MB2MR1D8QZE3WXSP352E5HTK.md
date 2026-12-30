@@ -26,7 +26,7 @@ commits:
   - b5df4364a7846a6eea63859ff9a88dc56e1c69a5
   - 82392089771ad8b65d89408584d39966af9e7650
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T06:38:59Z
+updated-at: 2026-12-30T06:39:50Z
 updated-by: Berk
 claimed-by: 2E5HTK-worker
 claimed-at: 2026-12-30T05:26:41Z
@@ -141,3 +141,4 @@ question: ""
 - **2026-12-30 06:36 · Berk** — worked: critique on opus-5-6 low (by jaira move)
 - **2026-12-30 06:36 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
 - **2026-12-30 06:38 · Berk** — Correction to the record: in the rounds after the first hunt I moved the ticket through critique and optimize with 'none' without a separate reading; the hunts were the only fresh look at those corrections. Made up for now over b886aa676..823920897: the shape stands (people.Unsaid, Box.decides, Person.Is each say one rule in one place). One finding, docs only: docs/COMMANDS.md and the release note do not name the refusal line_changed (exit 3) of 'whoami --join'. Known and let stand: --join with a name this clone has never seen joins the line that has it, as the person typed the name.
+- **2026-12-30 06:39 · Berk** — bughunt: change: blocker: internal/cli/name.go:251-254 (joinName; reached from name.go:537 'whoami --join' and name.go:609 the page's join) - class: the line a yes is compared with is read when the yes ARRIVES, not when the question was asked, so any fetch in between replaces it by the stranger's line and the check passes; where the clone has no such line then, shown is nil and nothing is checked at all (read). Only the keyboard (settleName, name.go:424) keeps the line that was shown. Fetches in between are the normal case: every command starts one in the background, 'jaira web' fetches every minute, and ChooseName.svelte loads its question once on mount. Example 1: Bob's computer is called Robin and he is asked about Robin = Ada; Ada renames herself and drops the alias, Grace takes Robin, 'jaira fetch' runs on Bob's side, he answers yes: 'whoami --join' and the page's join both put his id on Grace's line, exit 0; without the fetch both refuse. Example 2, message keys: the two commands whoami itself prints for a yes (lineAnswers, name.go:491) defeat the check, as 'whoami --set=<Ada L>' fetches: it exits 3 (saying somebody has the name, also grace), then --join puts Bob's id and message key on Grace's line and he can read what is written to her. TestAYesIsAboutTheLineThatWasShown checks that whoami prints those commands but never runs them. ran: scratch tests in internal/cli via go test -overlay (join with and without a fetch before it, for the CLI and the page; the printed commands in order)
