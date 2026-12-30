@@ -1,7 +1,7 @@
 ---
 id: 01M6NJXCBEV521DR64V3W8WH0M
 title: jaira web zeigt die Seiten installierter Plugins und leitet ihre API-Aufrufe an das Plugin weiter
-status: backlog
+status: ideas
 ready: true
 creator: Alexander Sacharov
 assignee: Alexander Sacharov
@@ -23,8 +23,12 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-11-05T10:08:46Z
-updated-at: 2026-12-30T13:16:32Z
+updated-at: 2026-12-30T13:16:33Z
 updated-by: Sascha
+round: 2
+back-from: backlog
+back-by: person
+back-count: 1
 ---
 
 # jaira web zeigt die Seiten installierter Plugins und leitet ihre API-Aufrufe an das Plugin weiter
