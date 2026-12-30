@@ -45,29 +45,30 @@ const (
 	commsMinRows   = 3
 )
 
-// noteRow is a line of the Notification tab: the heading of a section, with all
-// of the section's entries, or one entry under it.
+// noteRow is a line of the Notification tab: the heading of a section, one entry
+// under it, or, under the entries of a section that hides some, the line that says
+// how many. A heading and that line have all of the section's entries.
 type noteRow struct {
-	title string
-	all   []inbox.Entry // of a heading; nil on an entry
-	entry inbox.Entry
+	title   string
+	heading bool
+	all     []inbox.Entry // nil on an entry
+	hidden  int           // how many of all are not listed
+	entry   inbox.Entry
 }
 
 // id names the row across reloads, wherever it is in the list.
 func (r noteRow) id() string {
-	if r.all != nil {
+	switch {
+	case r.heading:
 		return "heading:" + r.title
+	case r.all != nil:
+		return "hidden:" + r.title
 	}
 	return r.entry.Key
 }
 
-// kind is the entry's kind, of a heading that of its newest entry.
-func (r noteRow) kind() inbox.Kind {
-	if r.all != nil {
-		return r.all[0].Kind
-	}
-	return r.entry.Kind
-}
+// isEntry says that the row is one notification.
+func (r noteRow) isEntry() bool { return r.all == nil }
 
 // chatKey is a chat: the board it is on and the slug of the other person.
 type chatKey struct{ board, slug string }
@@ -142,8 +143,9 @@ func (m *Model) loadInbox() {
 // one with the newest entry on top and each newest first. At the same time the
 // order of inbox.Section counts. A section is folded up unless the reader opened
 // it, and then shows only the entries that were not seen when it was folded up: one
-// seen since stays, so that it does not vanish under the selection. Messages are
-// left out: they are in the Chat tab.
+// seen since stays, so that it does not vanish under the selection. Under them a
+// row says how many are hidden; a section that shows none has only its heading.
+// Messages are left out: they are in the Chat tab.
 func (m *Model) layNotes() {
 	byTitle, order := map[string][]inbox.Entry{}, map[string]int{}
 	var titles []string
@@ -166,24 +168,32 @@ func (m *Model) layNotes() {
 	})
 	m.noteRows = nil
 	for _, title := range titles {
-		m.noteRows = append(m.noteRows, noteRow{title: title, all: byTitle[title]})
-		for _, e := range byTitle[title] {
+		all := byTitle[title]
+		var shown []noteRow
+		for _, e := range all {
 			if !m.inboxRead[e.Key] {
 				m.noteShown[e.Key] = true
 			}
 			if m.noteOpen[title] || m.noteShown[e.Key] {
-				m.noteRows = append(m.noteRows, noteRow{title: title, entry: e})
+				shown = append(shown, noteRow{title: title, entry: e})
 			}
+		}
+		hidden := len(all) - len(shown)
+		m.noteRows = append(m.noteRows, noteRow{title: title, heading: true, all: all, hidden: hidden})
+		m.noteRows = append(m.noteRows, shown...)
+		if hidden > 0 && len(shown) > 0 {
+			m.noteRows = append(m.noteRows, noteRow{title: title, all: all, hidden: hidden})
 		}
 	}
 }
 
-// foldNotes opens or folds up the section of a heading. Folding it up leaves the
-// entries not seen yet.
-func (m *Model) foldNotes(heading noteRow) {
-	m.noteOpen[heading.title] = !m.noteOpen[heading.title]
-	if !m.noteOpen[heading.title] {
-		for _, e := range heading.all {
+// foldNotes is enter on a heading or on the line under its entries: it shows the
+// hidden entries of the section, and with none hidden folds it up to the ones not
+// seen yet.
+func (m *Model) foldNotes(r noteRow) {
+	m.noteOpen[r.title] = r.hidden > 0
+	if r.hidden == 0 {
+		for _, e := range r.all {
 			delete(m.noteShown, e.Key)
 		}
 	}
@@ -343,7 +353,7 @@ func (m *Model) openComms() {
 	m.chatFocus, m.chatStatus, m.chatRefs = chatPeople, "", nil
 	m.noteOpen, m.noteShown = map[string]bool{}, map[string]bool{}
 	m.layNotes()
-	m.commsIdx, m.commsGone = max(0, slices.IndexFunc(m.noteRows, func(r noteRow) bool { return r.all == nil })), ""
+	m.commsIdx, m.commsGone = max(0, slices.IndexFunc(m.noteRows, noteRow.isEntry)), ""
 	m.loadChat()
 	m.readShown()
 }
@@ -449,10 +459,10 @@ func (m *Model) keyComms(k tea.KeyPressMsg) tea.Cmd {
 	case "enter":
 		switch {
 		case !chat:
-			if r, ok := m.selectedNote(); ok && r.all != nil {
-				m.foldNotes(r)
-			} else if ok {
+			if r, ok := m.selectedNote(); ok && r.isEntry() {
 				m.openCommsEntry(r.entry)
+			} else if ok {
+				m.foldNotes(r)
 			}
 		case m.chatFocus == chatPeople && len(m.chatPartners) > 0:
 			m.chatFocus = chatConversation
@@ -732,10 +742,11 @@ func (m *Model) selectedNote() (noteRow, bool) {
 	return m.noteRows[m.commsIdx], true
 }
 
-// selectedEntry is the entry under the notification cursor; a heading is none.
+// selectedEntry is the entry under the notification cursor; a heading is none, and
+// neither is the line that says how many are hidden.
 func (m *Model) selectedEntry() (inbox.Entry, bool) {
 	r, ok := m.selectedNote()
-	return r.entry, ok && r.all == nil
+	return r.entry, ok && r.isEntry()
 }
 
 // openCommsEntry is enter on an entry. It removes nothing: only x does. A
@@ -943,43 +954,54 @@ func rowCosts(n int) []int {
 }
 
 // renderNotifications is the Notification tab: on the left the sections (see
-// layNotes), each a heading with its count, how many are not seen yet and whether it
-// is open, and its entries, one line each; on the right the selected one with
-// every field. The sections that ask nothing of the reader are dimmed. An entry's
-// row is the kind's marker, the ticket's handle and title (or its kind and name),
-// "new" on one not looked at yet, and its age. The list scrolls to keep the cursor
-// in rows lines.
+// layNotes), a blank line between two, each a heading with its count and how many
+// are not seen yet, and indented under it its entries, one line each; on the right
+// the selected one with every field. The arrow of a heading points down when there
+// is anything under it. All sections are equally bright, whether they ask something
+// of the reader or not. An entry's row is the kind's marker, the ticket's handle
+// and title (or its kind and name), "new" on one not looked at yet, and its age.
+// The list scrolls to keep the cursor in rows lines.
 func (m *Model) renderNotifications(rows int) string {
 	if len(m.noteRows) == 0 {
 		return styMeta.Render("Nothing waiting for you.") + "\n"
 	}
 	listW := m.commsListWidth()
-	start, end := fitWindow(min(m.commsIdx, len(m.noteRows)-1), rowCosts(len(m.noteRows)), rows)
+	costs := rowCosts(len(m.noteRows))
+	for i, r := range m.noteRows {
+		if i > 0 && r.heading {
+			costs[i]++ // the blank line before it
+		}
+	}
+	start, end := fitWindow(min(m.commsIdx, len(m.noteRows)-1), costs, rows)
 	now := time.Now()
 	var list []string
 	for i := start; i < end; i++ {
 		r := m.noteRows[i]
 		var line, isNew, age string
 		sty, fresh := lipgloss.NewStyle(), styAsks
-		if r.all != nil {
+		switch {
+		case r.heading:
+			if i > start {
+				list = append(list, "")
+			}
 			sty = styLaneTitle
 			mark, count := "▸ ", fmt.Sprintf("  %d", len(r.all))
-			if m.noteOpen[r.title] {
+			if r.hidden < len(r.all) {
 				mark = "▾ "
 			}
 			if n := m.unseenIn(r.all); n > 0 {
 				isNew = fmt.Sprintf("%d new", n)
 			}
 			line = mark + truncate(r.title, listW-2-2-len(count)-len(isNew)-1) + count
-		} else {
+		case !r.isEntry():
+			sty = styMeta
+			line = "  " + truncate(fmt.Sprintf("%d seen, enter shows", r.hidden), listW-4)
+		default:
 			age = commsAge(r.entry.At, now)
 			if !m.inboxRead[r.entry.Key] {
 				isNew = "new "
 			}
-			line = inbox.Marker(r.entry.Kind) + " " + truncate(commsRowText(r.entry), listW-2-len(isNew+age)-1-2)
-		}
-		if !inbox.YourMove(r.kind()) {
-			sty = styMeta
+			line = "  " + inbox.Marker(r.entry.Kind) + " " + truncate(commsRowText(r.entry), listW-4-len(isNew+age)-1-2)
 		}
 		gutter := "  "
 		if i == m.commsIdx && m.commsGone == "" {
@@ -990,19 +1012,22 @@ func (m *Model) renderNotifications(rows int) string {
 	}
 	width := max(commsMinDetail, m.commsInner()-listW-3)
 	detail := styMeta.Render("The selected entry is gone.")
-	if r, ok := m.selectedNote(); ok && r.all != nil {
-		does := "enter shows all of them"
-		if m.noteOpen[r.title] {
+	if r, ok := m.selectedNote(); ok && r.isEntry() {
+		detail = m.commsDetail(r.entry, width)
+	} else if ok {
+		does, unseen := "enter shows all of them", m.unseenIn(r.all)
+		switch {
+		case r.hidden > 0:
+		case unseen == len(r.all):
+			does = "all of them are new, so none folds up"
+		default:
 			does = "enter folds them up, only the new ones stay"
 		}
 		detail = styLaneTitle.Render(truncate(r.title, width)) + "\n" +
-			wrap(fmt.Sprintf("%d in this section, %d new", len(r.all), m.unseenIn(r.all)), width, 0) + "\n" +
+			wrap(fmt.Sprintf("%d in this section, %d new", len(r.all), unseen), width, 0) + "\n" +
 			styMeta.Render(wrap(does, width, 0))
-	} else if ok {
-		detail = m.commsDetail(r.entry, width)
 	}
-	body := lipgloss.JoinHorizontal(lipgloss.Top, strings.Join(list, "\n"), "   ", detail)
-	return clipHeight(body, rows) + "\n"
+	return lipgloss.JoinHorizontal(lipgloss.Top, strings.Join(list, "\n"), "   ", clipHeight(detail, rows)) + "\n"
 }
 
 // unseenIn is how many of these entries are not looked at yet.

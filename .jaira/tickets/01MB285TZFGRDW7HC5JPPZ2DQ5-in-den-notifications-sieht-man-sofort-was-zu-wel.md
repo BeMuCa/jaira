@@ -1,0 +1,68 @@
+---
+id: 01MB285TZFGRDW7HC5JPPZ2DQ5
+title: "In den Notifications sieht man sofort, was zu welchem Abschnitt gehoert und ob er offen ist"
+status: critique
+ready: true
+creator: Berk
+assignee: Berk
+goal: "Wer die Notifications oeffnet, erkennt auf einen Blick, wo ein Abschnitt anfaengt, welche Meldungen dazugehoeren und ob noch aeltere verborgen sind."
+context: |-
+  Berk am 30.12.2026 nach der Demo zu CN3SY9, mit Screenshot:
+  - Die Meldungen stehen so weit links wie die Ueberschriften. Sie sollen eingerueckt sein.
+  - Zwischen den Abschnitten fehlt Abstand.
+  - Der Pfeil wirkt falsch: bei PR und TAKEN OVER zeigt er 'zu', darunter steht trotzdem eine Meldung. Grund: zugeklappt heisst seit CN3SY9 'nur Neues zeigen', das sieht man dem Pfeil nicht an.
+  Vorschlag: Pfeil nach unten, sobald Meldungen darunter stehen; sind aeltere verborgen, eine graue Zeile '2 aeltere, enter zeigt alle'. Pfeil nach rechts nur, wenn nichts darunter steht.
+  Code: Zeichnen der Abschnitte in internal/tui/inbox.go auf feat/cn3sy9.
+definition-of-done: Meldungen sind unter ihrer Ueberschrift eingerueckt; Test
+tags:
+  - tui
+blocked-by: []
+related: []
+follows: 01MAVJYVV2K84W0D10DQCN3SY9
+commits: []
+created-at: 2026-12-30T01:14:04Z
+updated-at: 2026-12-30T06:02:55Z
+updated-by: Berk
+claimed-by: PZ2DQ5-worker
+claimed-at: 2026-12-30T05:59:11Z
+outcome-what: "Notifications are indented under their heading, a blank line stands between two sections, everything is equally bright, and the arrow points down whenever something stands below. A grey line says how many seen entries are hidden; enter on it shows them."
+outcome-why: "Entries stood as far left as headings, sections ran into each other, and a folded section with new entries below had a closed arrow."
+outcome-resolves: "layNotes and renderNotifications in internal/tui/inbox.go. Checked: no writes changed, so no concurrency or permission question; input: empty list, one row of height, all new, all seen."
+executed-by: opus-5-6 medium
+---
+
+# In den Notifications sieht man sofort, was zu welchem Abschnitt gehoert und ob er offen ist
+
+## Definition of Done
+
+- [x] Meldungen sind unter ihrer Ueberschrift eingerueckt; Test
+  proof: internal/tui/inbox_test.go TestTheNotificationListIsInSectionsByKind
+- [x] Zwischen zwei Abschnitten steht eine Leerzeile; bei wenig Hoehe bleibt die Auswahl sichtbar; Test
+  proof: internal/tui/inbox_test.go TestTheNotificationListIsInSectionsByKind (blank line), TestTheSelectedNotificationIsInALowWindow (1 to 13 rows)
+- [x] Der Pfeil zeigt nur dann 'zu', wenn unter der Ueberschrift nichts steht; sind aeltere Meldungen verborgen, sagt eine Zeile wie viele und mit welcher Taste sie erscheinen; Test
+  proof: internal/tui/inbox_test.go TestEnterFoldsASection, TestEnterOnTheHiddenCountShowsThem, TestSectionsOpenFoldedUpWithOnlyTheNew
+- [ ] seen by a person: Notifications auf dem Demo-Board
+- [x] Release-Notiz in core/release/notes/<HANDLE>.md
+  proof: core/release/notes/PZ2DQ5.md
+- [x] Alle Abschnitte und Meldungen sind gleich hell; Grau trennt nicht mehr zwischen 'du bist dran' und 'nur zur Info'; Test
+  proof: internal/tui/inbox_test.go TestTheNotificationListIsInSectionsByKind (no row dimmed but the count of the hidden)
+
+## Options
+
+- [ ] brainstorm
+- [ ] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+- [x] a row under the entries that says how many are hidden, and arrows by what stands below
+- [x] indent, blank line, one brightness
+- [x] keep the selection in view with the extra lines
+- [x] tests and release note
+
+## Progress
+- **2026-12-30 02:04 · Berk** — Berk am 30.12.2026: nicht in hell und dunkelgrau unterteilen, alles hell lassen.
+- **2026-12-30 06:01 · Berk** — decision (worker 2026-12-30): the grey line says '2 seen, enter shows', not 'older': hidden are the entries already seen, and one of them can be newer than an unseen one below. It is a row of its own, so enter works on it as on the heading. A section with nothing below has the arrow to the right and its count, no such line.
+- **2026-12-30 06:01 · Berk** — decision (worker 2026-12-30): enter on a heading first shows what is hidden and folds up only when nothing is. Before, enter on a folded section whose entries were all visible did nothing you could see.
+- **2026-12-30 06:02 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)

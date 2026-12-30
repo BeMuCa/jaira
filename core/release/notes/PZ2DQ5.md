@@ -1,0 +1,2 @@
+- Read the notifications by section at a glance: entries are indented under their heading, a blank line stands between two sections, and everything is equally bright.
+- Trust the arrow: `▾` means entries stand below, `▸` means none do. Where entries you have seen are hidden a line says how many; press enter on it, or on the heading, to see them.

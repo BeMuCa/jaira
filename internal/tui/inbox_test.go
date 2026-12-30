@@ -785,7 +785,7 @@ func TestTheNotificationCursorStaysInsideTheModal(t *testing.T) {
 	recordInbox(t, m, entries...)
 	m.openComms()
 	m.commsIdx = len(m.noteRows) - 1
-	want := "▌ > " + ticket.Handle(tk.ID) + "  " + tk.Title
+	want := "▌   > " + ticket.Handle(tk.ID) + "  " + tk.Title
 	out := stripANSI(m.render())
 	if !strings.Contains(out, want) {
 		t.Errorf("the selected entry %q is not on screen:\n%s", want, out)
@@ -1164,9 +1164,10 @@ func TestTheNotificationListMovesWithTheArrowsOnly(t *testing.T) {
 }
 
 // The list is in sections by kind, each under its heading and counts, the one with
-// the newest entry first; what asks nothing of the reader is dimmed. Each row
-// starts with its kind's marker, and one not seen before says new. A message is
-// not listed.
+// the newest entry first and a blank line before each but the first. Its rows are
+// indented under it, start with the kind's marker, and one not seen before says
+// new. All are equally bright, but for the line that says how many are hidden. A
+// message is not listed.
 func TestTheNotificationListIsInSectionsByKind(t *testing.T) {
 	m := newInboxModel(t, 120, 35)
 	tk := focusBacklog(t, m, "Rate limit the login endpoint")
@@ -1188,9 +1189,10 @@ func TestTheNotificationListIsInSectionsByKind(t *testing.T) {
 	out := stripANSI(m.renderNotifications(20))
 	h := ticket.Handle(tk.ID)
 	order := []string{
-		"▸ MILESTONES AND EPICS  1", "+ new milestone  q4-release", "0m",
-		"▸ TAKEN OVER  1    ", "~ " + h + "  taken title", "new 1m",
-		"▸ HANDED TO YOU  2    ", "< " + h + "  given back title", "new 2h",
+		"  ▾ MILESTONES AND EPICS  1", "▌   + new milestone  q4-release", "0m",
+		"\n  ▾ TAKEN OVER  1    ", "\n    ~ " + h + "  taken title", "new 1m",
+		"\n  ▾ HANDED TO YOU  2    ", "\n    < " + h + "  given back title", "new 2h",
+		"\n    1 seen, enter shows ",
 	}
 	at := -1
 	for _, w := range order {
@@ -1210,14 +1212,16 @@ func TestTheNotificationListIsInSectionsByKind(t *testing.T) {
 		t.Errorf("a message is listed:\n%s", out)
 	}
 	dim, _, _ := strings.Cut(styMeta.Render("x"), "x")
-	for _, l := range strings.Split(m.renderNotifications(20), "\n") {
-		for _, w := range []string{"~ " + h, "TAKEN OVER"} {
-			if strings.Contains(l, w) && !strings.HasPrefix(l, dim) {
-				t.Errorf("%q asks nothing and is not dimmed: %q", w, l)
-			}
+	lines := strings.Split(m.renderNotifications(20), "\n")
+	for i, l := range lines {
+		plain := stripANSI(l)
+		if strings.HasPrefix(l, dim) != strings.Contains(plain, "1 seen, enter shows") {
+			t.Errorf("dimmed, or the count of the hidden is not: %q", l)
 		}
-		if strings.Contains(l, "given back title") && strings.HasPrefix(l, dim) && dim != "" {
-			t.Errorf("a row that asks something is dimmed: %q", l)
+		if listed := plain[:min(len(plain), m.commsListWidth())]; i > 0 && strings.Contains(listed, "▾") {
+			if before := stripANSI(lines[i-1]); strings.TrimSpace(before[:min(len(before), m.commsListWidth())]) != "" {
+				t.Errorf("no blank line before %q but %q", plain, before)
+			}
 		}
 	}
 }
@@ -1714,7 +1718,11 @@ func oldAndNew(t *testing.T) *Model {
 func noteIDs(m *Model) string {
 	var ids []string
 	for _, r := range m.noteRows {
-		ids = append(ids, strings.TrimPrefix(r.id(), "heading:"))
+		id := strings.TrimPrefix(r.id(), "heading:")
+		if strings.HasPrefix(id, "hidden:") {
+			id = fmt.Sprintf("+%d", r.hidden)
+		}
+		ids = append(ids, id)
 	}
 	return strings.Join(ids, ", ")
 }
@@ -1732,7 +1740,7 @@ func wantNotes(t *testing.T, m *Model, when, want string) {
 func TestSectionsOpenFoldedUpWithOnlyTheNew(t *testing.T) {
 	m := oldAndNew(t)
 	press(m, "i")
-	wantNotes(t, m, "opened,", "TAKEN OVER, fresh, PR CLOSED")
+	wantNotes(t, m, "opened,", "TAKEN OVER, fresh, +1, PR CLOSED")
 	if e, _ := m.selectedEntry(); e.Key != "fresh" {
 		t.Errorf("%q is selected, want the new entry", e.Key)
 	}
@@ -1741,7 +1749,7 @@ func TestSectionsOpenFoldedUpWithOnlyTheNew(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantCounts(t, m, "read by the selection", 0, 0)
-	wantNotes(t, m, "read and left,", "TAKEN OVER, fresh, PR CLOSED")
+	wantNotes(t, m, "read and left,", "TAKEN OVER, fresh, +1, PR CLOSED")
 	press(m, "esc")
 	press(m, "i")
 	wantNotes(t, m, "opened again,", "TAKEN OVER, PR CLOSED")
@@ -1758,7 +1766,7 @@ func TestEnterFoldsASection(t *testing.T) {
 	press(m, "i")
 	pressKey(m, "up")
 	wantCounts(t, m, "on the heading", 1, 0)
-	if out := stripANSI(m.render()); !strings.Contains(out, "▌ ▸ TAKEN OVER  3") || !strings.Contains(out, "enter shows all of them") {
+	if out := stripANSI(m.render()); !strings.Contains(out, "▌ ▾ TAKEN OVER  3") || !strings.Contains(out, "    1 seen, enter shows") || !strings.Contains(out, "▸ PR CLOSED  1") || !strings.Contains(out, "enter shows all of them") {
 		t.Errorf("the folded section does not say so:\n%s", out)
 	}
 	press(m, "x")
@@ -1767,13 +1775,59 @@ func TestEnterFoldsASection(t *testing.T) {
 	}
 	press(m, "enter")
 	wantNotes(t, m, "unfolded,", "TAKEN OVER, newer, seen, fresh, PR CLOSED")
-	if out := stripANSI(m.render()); !strings.Contains(out, "▌ ▾ TAKEN OVER  3") {
+	if out := stripANSI(m.render()); !strings.Contains(out, "▌ ▾ TAKEN OVER  3") || strings.Contains(out, "enter shows") {
 		t.Errorf("the open section does not say so:\n%s", out)
 	}
 	wantCounts(t, m, "unfolded", 1, 0)
 	press(m, "enter")
-	wantNotes(t, m, "folded up,", "TAKEN OVER, fresh, PR CLOSED")
+	wantNotes(t, m, "folded up,", "TAKEN OVER, fresh, +2, PR CLOSED")
 	wantCounts(t, m, "folded up", 1, 0)
+}
+
+// Enter on the line under the entries shows the hidden ones as well. A section
+// with nothing hidden and nothing seen has nothing to fold up.
+func TestEnterOnTheHiddenCountShowsThem(t *testing.T) {
+	m := oldAndNew(t)
+	press(m, "i")
+	pressKey(m, "down")
+	if _, ok := m.selectedEntry(); ok || m.noteRows[m.commsIdx].hidden != 1 {
+		t.Fatalf("the cursor is not on the count of the hidden: row %d of %s", m.commsIdx, noteIDs(m))
+	}
+	press(m, "x")
+	press(m, "enter")
+	wantNotes(t, m, "shown,", "TAKEN OVER, seen, fresh, PR CLOSED")
+
+	m = newInboxModel(t, 150, 40)
+	recordInbox(t, m, takenEntry("a", 1), takenEntry("b", 2))
+	press(m, "i")
+	pressKey(m, "up")
+	if err := m.reload(); err != nil {
+		t.Fatal(err)
+	}
+	m.inboxRead = map[string]bool{}
+	m.layNotes()
+	if out := stripANSI(m.render()); !strings.Contains(out, "none folds up") {
+		t.Errorf("a section with only new entries offers to fold up:\n%s", out)
+	}
+}
+
+// In a window with few lines the blank lines and the line about the hidden ones
+// take none from the selected row: it is on the screen wherever the cursor is.
+func TestTheSelectedNotificationIsInALowWindow(t *testing.T) {
+	m := oldAndNew(t)
+	recordInbox(t, m,
+		inbox.Entry{Key: "ms", Kind: inbox.NewMilestone, Title: "q4", At: time.Now().UTC()},
+		inbox.Entry{Key: "ep", Kind: inbox.PRComment, Title: "c", At: time.Now().UTC()})
+	press(m, "i")
+	for rows := 1; rows < 14; rows++ {
+		for i := range m.noteRows {
+			m.commsIdx = i
+			out := strings.TrimSuffix(stripANSI(m.renderNotifications(rows)), "\n")
+			if !strings.Contains(out, "▌ ") || strings.Count(out, "\n") >= rows {
+				t.Errorf("%d rows, cursor on %d:\n%s", rows, i, out)
+			}
+		}
+	}
 }
 
 // The section with the newest entry is on top; at the same time the fixed order
@@ -1789,7 +1843,7 @@ func TestSectionsAreRankedByTheirNewestEntry(t *testing.T) {
 	titles := func() string {
 		var out []string
 		for _, r := range m.noteRows {
-			if r.all != nil {
+			if r.heading {
 				out = append(out, r.title)
 			}
 		}
