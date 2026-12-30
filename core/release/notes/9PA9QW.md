@@ -1,5 +1,5 @@
 - `jaira worker watch <id>...` ends with a line when a worker on this computer asks, reaches a person, waits at a dialog, loses its tab or stands still; run it in the background instead of a script of your own.
-- ! A worker you stop on purpose: write `jaira note <id> "halt: <why>"` first, or `worker watch`, `server.sh watch` and the cockpit report it as standing still; the next note on the ticket ends it, so write one after starting or continuing a worker there: until then it is kept silent too.
+- ! A worker you stop on purpose: write `jaira note <id> "halt: <why>"` first, or `worker watch`, `server.sh watch` and the cockpit report it as standing still; the next note on the ticket ends it, so write one after starting or continuing a worker there: until then the cockpit and `server.sh watch` keep that one silent too.
 - `jaira questions` lists the open questions to the person; `jaira questions answer <key|ticket> "<their words>"` closes one answered in the chat.
 - `jaira worker start --on` no longer asks for a push when only the other computer is further; a git failure is named as such.
 - `spawn.sh` reports a worker that got its request despite a timed-out send as started; when it did not, it names the tab that is left open.

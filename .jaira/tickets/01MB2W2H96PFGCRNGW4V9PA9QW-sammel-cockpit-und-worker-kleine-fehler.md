@@ -1,7 +1,7 @@
 ---
 id: 01MB2W2H96PFGCRNGW4V9PA9QW
 title: "Sammel: Cockpit und Worker - kleine Fehler"
-status: testing
+status: review
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -57,26 +57,43 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T07:01:47Z
-updated-at: 2026-12-30T16:22:51Z
+updated-at: 2026-12-30T16:37:31Z
 updated-by: Sascha
 worker-on: "73ae-5413-18d7-ffe3-8431 2026-12-30T13:07:42Z"
-claimed-by: NVV6MG-3690466
-claimed-at: 2026-12-30T13:08:01Z
+claimed-by: NVV6MG-990847
+claimed-at: 2026-12-30T16:23:57Z
 executed-by: sonnet-5-6 medium
 outcome-what: "Five small fixes: spawn.sh and Give back survive a cut-off send; 'jaira worker watch <id>' tells of a standing worker and 'halt:' notes keep it quiet; 'jaira questions answer'; re-asked questions are not lost; 'worker start --on' asks for a push only for own commits."
 outcome-why: "Teamleads learned of stuck workers, started workers and settled questions wrongly or not at all."
 outcome-resolves: RY612E AE5NR7 ZR70QP A082SE JW9GMN C8XD38
-review-summary: "none"
+review-summary: "Full review of the whole diff at 77d69c4b6. New 'jaira worker watch <id>...' waits and prints one line when a worker here asks, reaches a person, waits at a dialog, loses its tab or stands still; server.sh watch asks the same rule on the other machine. A newest note starting with 'halt:' keeps a deliberate stop quiet. New 'jaira questions' / 'questions answer' closes a chat question with the person's words, marked as entered by the teamlead and sent to no session. A send cut off by the time limit no longer closes the worker's tab or counts as a failed start unless the worker is not seen at work; sends get 30 s. A question asked again is kept, and 'worker start --on' asks for a push only for commits that are only here."
 review-gaps: |-
-  note: edge: plain Herdr cut off between paste and Enter leaves the text unentered; the cockpit then says unsure or old without pressing Enter
-  note: edge: the Go watch and the cockpit each keep their own 5/20 minute constants
+  note: edge: enter() in register.tsx now awaits boardAnswers for every waiting answer, not only closed ones: a real answer given on the board is delivered from inside prompt.submit and can hold the person's own message up to 5 s (WOKEN_MS). Fix: handle only closed entries there
+  note: edge: under halt:, 'worker watch' stays silent about a dialog (workers_watch.go, halted before atDialog) while server.sh watch reports it; a worker continued in the same minute or watched elsewhere can sit at it unseen. Fix: judge the dialog before the halt, and the help text with it
+  note: edge: 'jaira worker listen' still reports a halted worker whose tab is gone as crashed (workers_remote.go Look sets Agentic false, not Gone; core/remote/listener.go:782)
+  note: limit: a halt: note also silences a worker started or continued after it until a newer note is on the ticket (teamlead 2026-12-30, in the release note)
+  note: limit: 'questions answer' closes the chat question only; the question field of the ticket stays and the waiting worker is not told
 test-verdict: "pass: cli continue/worker/watch/halt/stand/question tests ok; spawn and shipped-version tests ok; wintrap ok; cockpit 1449 ok (board.test.ts in three parts). Known red, not from this change: core/role TestLandMergesOnlyWhereTheBoardLetsIt (fixed in batch/3 by 2424bb148)"
-hunt-verdict: "fail: one blocker open - a halt: note also mutes a worker started or continued after it, until the next note; hunt is at its limit, teamlead asked"
+hunt-verdict: "pass: all findings fixed but one, accepted by the teamlead as a named limit (decision 2026-12-30): a halt: note also silences a worker started or continued after it, until a newer note"
 round: 4
 back-from: testing
 back-by: lane
 back-count: "0"
 question: ""
+review-verdict: "accept: every definition-of-done item is met by the code; no blocker. Ran on 77d69c4b6: cockpit tests 1449 pass, wintrap, core/question, core/shipped, named core/role tests and watch/question/push tests of internal/cli ok. Whole suite not run (tests: affected)."
+review-round: 4
+review-check: |-
+  1. cd ~/projects/.worktrees/jaira-9pa9qw && go run ./cmd/jaira questions - you see each open question with a six-character key and its ticket, or "No open questions to the person."
+  2. go run ./cmd/jaira worker watch --help - the text names question, person's lane, dialog, lost tab, standing still and halt:
+  3. go run ./cmd/jaira worker watch <ticket with a running worker> - nothing is printed while it works; one line naming the ticket appears when it asks or reaches you, then the command ends
+  4. only for a question you have answered yourself: go run ./cmd/jaira questions answer <key> "<your words>" - step 1 no longer lists it
+  5. go run ./cmd/jaira show <that ticket> - the newest note starts with "answer:" and says the teamlead entered it
+review-verdict-gaps: |-
+  note: edge: enter() in register.tsx now awaits boardAnswers for every waiting answer, not only closed ones: a real answer given on the board is delivered from inside prompt.submit and can hold the person's own message up to 5 s (WOKEN_MS). Fix: handle only closed entries there
+  note: edge: under halt:, 'worker watch' stays silent about a dialog (workers_watch.go, halted before atDialog) while server.sh watch reports it; a worker continued in the same minute or watched elsewhere can sit at it unseen. Fix: judge the dialog before the halt, and the help text with it
+  note: edge: 'jaira worker listen' still reports a halted worker whose tab is gone as crashed (workers_remote.go Look sets Agentic false, not Gone; core/remote/listener.go:782)
+  note: limit: a halt: note also silences a worker started or continued after it until a newer note is on the ticket (teamlead 2026-12-30, in the release note)
+  note: limit: 'questions answer' closes the chat question only; the question field of the ticket stays and the waiting worker is not told
 ---
 
 # Sammel: Cockpit und Worker - kleine Fehler
@@ -171,3 +188,9 @@ question: ""
   2 halt silences only 'stands still'; a dialog and a gone tab are always told (more code, needs one more hunt reading; a deliberately closed tab is then told once).
   3 take halt: out of this ticket into its own one (DoD item 9 superseded).
 - **2026-12-30 16:22 · Sascha** — decision (teamlead 2026-12-30): hunt: option 1 - named limit: a 'halt:' note also silences a worker started or continued after it, until a newer note is on the ticket. Write it into the release note or docs in one line, then on to review.
+- **2026-12-30 16:23 · Sascha** — waiting: review agent (run-lane.sh, own tab) since 16:23
+- **2026-12-30 16:24 · Sascha** — waiting: review agent (Herdr pane t1sy; run-lane.sh lost the send answer, the agent runs) since 16:24
+- **2026-12-30 16:36 · Sascha** — review: done at 77d69c4b6
+- **2026-12-30 16:37 · Sascha** — hunt report: 0 findings (0 change, 0 pre-existing); the release note line 2 checked against haltedAt (workers_watch.go), row.halted (workers.go:829), isHaltNoted (board.ts) and server.sh watch: the 'next note ends it' part is true; 'kept silent too' after a start is true for server.sh and the cockpit (no start-time check there), but not for jaira worker watch, which reports a worker started after the halt note (workers.go:829, test workers_watch_test.go:138) - a wording point for the teamlead, not a code defect | modules read whole: none, fix check of the note line and the halt path only; read as a diff: core/release/notes/9PA9QW.md | not checked: the rest of the four files and their callers, no tests run
+- **2026-12-30 16:37 · Sascha** — bughunt: done at 77d69c4b6 - fix check, 0 findings (0 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked on the halt path only; files: core/release/notes/9PA9QW.md internal/cli/workers_watch.go internal/cli/workers.go core/mod/builtin/jaira-cockpit/hooks/board.ts core/role/builtin/jaira-dispatcher/scripts/server.sh internal/cli/workers_watch_test.go
+- **2026-12-30 16:37 · Sascha** — review: finished at 77d69c4b6, verdict accept, no blocker; not moved. The move to signoff is refused: it needs one closing hunt over the whole change (a hunt found a blocker, since then only corrections were read). Next step, for the worker or teamlead: /jaira-role-bughunt 9PA9QW (closing hunt), then 'jaira move 9PA9QW --to signoff'; the review needs no rerun if no code changes. Also from the one-line fix check: the release note says a halt silences a later worker everywhere, but 'jaira worker watch' does report a worker started in a later minute (wording only).
