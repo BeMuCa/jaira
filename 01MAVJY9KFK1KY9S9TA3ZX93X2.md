@@ -20,7 +20,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:30Z
-updated-at: 2026-12-30T05:20:49Z
+updated-at: 2026-12-30T05:20:52Z
 updated-by: Berk
 claimed-by: GFSJHW-1874852
 claimed-at: 2026-12-30T05:20:43Z
@@ -51,17 +51,20 @@ back-from: testing
 back-by: lane
 back-count: 3
 question: ""
-review-verdict: "send-back: a key is published without the person's yes: who only shares a git name with a mailbox owner has their key put on that owner's line by 'jaira inbox' alone (core/inbox/mailbox.go:192)"
-review-round: 7
+review-verdict: "accept: no message lost or wrongly attributed, no key or mailbox published without a yes, no leak, no crash; the joined-line change of e86fb847b holds; what is left are known limits"
+review-round: 11
 review-verdict-gaps: |-
-  blocker: goal and the decision of 2026-12-30 (a key published without the person's yes) - core/inbox/mailbox.go:192 joins the mailbox of whatever line git's user.name or email leads to, also where that line carries only another computer's id and its name is not one this computer holds. Example: Anna (jaira name anna, git name dev, mailbox on) and Bob on another computer with git name dev and no jaira name yet; Bob only runs 'jaira inbox', 'jaira mailbox' or 'jaira msg', and his key stands on Anna's line on the remote. He was never asked. By reading, opening the board does it too (internal/tui/refs.go:190).
-  note: the same with 'jaira msg': Bob is told 'Sent to grace' with exit 0, and Grace gets 'message that cannot be opened', from anna, until she confirms the key (core/inbox/box.go:155). Nothing sent to Anna can be read by Bob.
+  note: two older faults go into 2E5HTK, due before the next release: 'jaira whoami --join' takes along the key of another person that stands on the same line (core/people/people.go, merge), who then reads new messages, and 'jaira people distrust' by somebody with the same git name removes the other person's key (core/inbox/trust.go, Disown).
+  note: JAIRA_USER is taken at its word: whoever sets it to a name on the list acts on that line, mailbox and key included. Help and docs say so.
   note: with two people sharing one jaira home on one computer, one key stands on both lines and counts for neither: a message between them is refused with "has no mailbox on this board yet". Before, only the second one was.
-  note: who has only a git name that is also the git name on somebody else's line, and no chosen jaira name, is taken for that person: 'jaira mailbox off' then switches the other person's mailbox off (core/inbox/mailbox.go:165). Senders are told, the other person is not; 'jaira mailbox on' brings it back.
-  note: the kept yes is one file per clone: another user of the same clone (an agent with JAIRA_USER) can remove it (core/inbox/mailbox.go:239, :162, :77). Nothing is created then, and nothing says so; 'jaira mailbox on' again.
-  note: 'jaira mailbox maybe' and 'jaira mailbox on off' end with exit 1, not 2 as for other bad arguments (internal/cli/mailbox.go:45).
-  note: a name with control characters, put on the people list by hand by somebody who may push, is printed raw by 'jaira fetch' and others while a mailbox is pending (internal/cli/msg.go:168), as 'jaira people' does already on master (internal/cli/people.go:499, 502).
+  note: the kept yes is one file per clone: another user of the same clone (an agent with JAIRA_USER) can remove it (core/inbox/mailbox.go, unwant and want). Nothing is created then, and nothing says so; 'jaira mailbox on' again.
+  note: 'jaira mailbox maybe' and 'jaira mailbox on off' end with exit 1, not 2 as for other bad arguments (internal/cli/mailbox.go).
+  note: a name with control characters, put on the people list by hand by somebody who may push, is printed raw by 'jaira fetch' and others while a mailbox is pending (internal/cli/msg.go, publishedKey), as 'jaira people' does already on master.
+  note: a second computer of the same person whose key is not on the list yet needs 'jaira whoami --set <name>' and '--join' once. jaira says so there.
   note: the web page shows the state of the mailbox and names the command, it has no button to create one. Not run on Windows or macOS.
+  note: limit: joining two lines ('jaira people alias', 'jaira whoami --join') leaves the mailbox off when either line was off, and neither command says so: the other computer or person sees it only in 'jaira mailbox' or the Chat tab; senders are told, nothing is lost (core/people/people.go:586).
+  note: limit: once somebody joined two lines, every computer whose key is on the joined line switches the one mailbox on or off, also when the two were not the same person. Tried: 'jaira mailbox on' on the joined computer switched it on for both. No message is encrypted to a key nobody confirmed (core/inbox/mailbox.go:60).
+  note: limit: an open board shows a new message with its next fetch, every 10 minutes by default; r reloads the board and does not fetch. 'jaira inbox' shows it at once (core/refsync/schedule.go:17).
 review-check: |-
   1. cd ~/code/X_General/jaira-ZX93X2 && go build -o ~/jaira-demo/jaira-zx9 ./cmd/jaira && ~/jaira-demo/demo-zx9.sh   It builds this change and a throwaway board, you are ada. 'jaira init' says in two sentences what a mailbox is good for and asks 'Create your mailbox now? [yes/later]'. Type later: it says how to create one later.
   2. Open a second terminal and run the line ending in grace-writes.sh that the script printed at the top. It says that ada has no mailbox and that nothing was sent.
