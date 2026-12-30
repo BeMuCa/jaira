@@ -16,7 +16,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:07Z
-updated-at: 2026-12-30T06:19:14Z
+updated-at: 2026-12-30T06:19:16Z
 updated-by: Berk
 claimed-by: 0SXRSV-worker
 claimed-at: 2026-12-30T06:18:41Z
@@ -46,3 +46,4 @@ claimed-at: 2026-12-30T06:18:41Z
 
 ## Progress
 - **2026-12-30 06:19 · Berk** — decision (worker 2026-12-30): the enter right after the one that opened a draft from the people list does not send, the footer says 'press enter again to send this'. Until now two enters led into the line, so the old habit would send half a message, which cannot be taken back.
+- **2026-12-30 06:19 · Berk** — decision (worker 2026-12-30): the person being written to right now has no 'draft' mark, or the column would change its width with the first letter. A draft of blanks only is none. Drafts still live only while the board is open.
