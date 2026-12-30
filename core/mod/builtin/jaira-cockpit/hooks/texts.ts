@@ -241,11 +241,11 @@ export const t = {
   cancel: 'Cancel',
   upgrading: (to: string) => `updating jaira to ${to}...`,
   upgraded: (to: string) => `jaira updated to ${to}`,
-  noRoomUpdate: 'No room for a pane here: widen the terminal and press Update again.',
+  noRoomUpdate: 'No room for a pane here: widen the terminal and press Update jaira again.',
   dryRunFailed: "Nothing was written and no update is offered: 'jaira update --roles --lanes --dry-run' gave no preview. It said:",
   close: 'Close',
   bandTitle: 'jaira-cockpit',
-  noRoom: 'No room for a pane here: widen the terminal and press Acceptance again.',
+  noRoom: 'No room for a pane here: widen the terminal and press the button again.',
   reviewedIn: (round: number) => `review of pass ${round}, changed since`,
   // The band's row: one mark per check, counts for the review's findings.
   markDod: 'DoD',
@@ -318,14 +318,14 @@ export const t = {
   decisionOf: (id: string) => `Decision on ${id}`,
   noSpawn: 'A chat of its own opens in a Herdr tab through spawn.sh, and none was found: run jaira roles install.',
   noBoard: 'No jaira board here.',
-  explainAsked: (id: string) => `${id}: a subagent of this session explains the finding; read it under Read explanation`,
+  explainAsked: (id: string) => `${id}: a subagent of this session explains the finding; read it under Read the explanation`,
   discussHere: (id: string) => `${id}: the open question is talked through in this chat`,
   // Without Herdr the session itself is asked: the same requests spawn.sh
   // types into a tab of its own (lane explain and discuss there) — a change to
   // one belongs in the other. jaira runs with -C: a ticket in a worktree is
   // "on its ref and not on your disk" anywhere else.
   explainBySubagent: (id: string, dir: string, copy?: string) =>
-    `The cockpit's Explain on ${id}, without Herdr: start one subagent (Agent tool) with exactly the prompt below and do nothing on ${id} yourself. When it is done, tell me in one line that the explanation of ${id} is on the ticket, under Read explanation in the cockpit.\n\n` +
+    `The cockpit's Explain on ${id}, without Herdr: start one subagent (Agent tool) with exactly the prompt below and do nothing on ${id} yourself. When it is done, tell me in one line that the explanation of ${id} is on the ticket, under Read the explanation in the cockpit.\n\n` +
     `Read ticket ${id} with jaira -C '${dir}' show ${id} --brief (title, goal, question, review, the newest bug hunt and the latest notes). Explain the review on ${id} in plain words: where it stands, what each note in review-gaps means in one everyday sentence, which options there are and which you recommend. Where review.verdict_gaps is not empty and differs from review.gaps, the verdict is from an earlier round and a later lane rewrote review-gaps: the review's notes are those in review.verdict_gaps - read them wherever this says review-gaps, and say that the ticket changed since. ` +
     `Then write the same explanation onto the ticket as one note with exactly these lines: jaira -C '${dir}' note ${id} "explain: Status: DoD <done>/<all> ok|fail | tests ok|fail | blockers ok|fail | bughunt on HEAD ok|fail|unknown|skipped\n[<class>] <one note, one everyday sentence>\n1) <option, one line> [accept]\n2) <option, one line> [give back]\nRecommendation: <number> - <why, one sentence, naming the note it is about>" - with real line breaks in the text. ` +
     `The status line: DoD, tests and blockers each end in ok or fail, bughunt on HEAD in one of ok, fail, unknown or skipped; blockers is ok when review-gaps has no blocker: line; bughunt on HEAD ends in the brief's bughunt.state word as it stands - ok, fail, unknown (a hunted file is changed and not committed, so nobody can tell; never write fail for it) or skipped (the ticket runs no hunt after a fix, by choice) - and in fail when bughunt is null (no hunt finished); only a brief without a bughunt key, from an older jaira, falls back to: ok when the newest 'bughunt: done at <commit>' note names the commit git -C '${dir}' rev-parse --short HEAD prints. ` +

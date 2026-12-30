@@ -1905,7 +1905,7 @@ describe('waiting for you', () => {
     await pressExplain($, ui, 'MG677R', w)
     expect(ran(w, 'bash')).toEqual([])
     expect(w.opened).toEqual([])
-    expect(w.toasts).toContain('MG677R: a subagent of this session explains the finding; read it under Read explanation')
+    expect(w.toasts).toContain('MG677R: a subagent of this session explains the finding; read it under Read the explanation')
     expect(w.submitted).toHaveLength(1)
     const asked = w.submitted[0]!
     expect(asked).toContain('start one subagent (Agent tool)')
