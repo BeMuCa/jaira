@@ -1,7 +1,7 @@
 ---
 id: 01MB2W3TMA85KDKAKYQDFPR3Z9
 title: "Sammel: CLI-Bedienung und Anzeige"
-status: optimize
+status: testing
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -65,7 +65,7 @@ related: []
 commits:
   - 3c8b3a793a4b5e62a2ad1375edee4c615de9f2f3
 created-at: 2026-12-30T07:02:29Z
-updated-at: 2026-12-30T12:39:17Z
+updated-at: 2026-12-30T12:45:13Z
 updated-by: Sascha
 worker-on: "73ae-5413-18d7-ffe3-8431 2026-12-30T12:17:09Z"
 claimed-by: NVV6MG-2146652
@@ -76,6 +76,7 @@ outcome-what: show faltet lange Tickets (--full); dod --text/--todo nimmt Haken/
 outcome-why: "Rueckmeldungen und Funde: die Befehle zeigten oder aenderten Tickets anders als erwartet."
 outcome-resolves: "DoD 1-10, 13 belegt; 12 gebaut und getestet, offen nur 'go test ./... -race' (tests: affected); 11 superseded. Geprueft: nebenlaeufig (Umbenennen unter Ticket-Lock), Fehlerpfade, ungewoehnliche Eingaben (Zeilenumbrueche, CR), Rechte (InBoard fuer den neuen Pfad)."
 review-summary: none
+review-gaps: "hook role uses the existing personsLane instead of repeating its condition; rest kept: finished() has two callers, ItemProof has no twin, TitleHistory has one implementer by design"
 ---
 
 # Sammel: CLI-Bedienung und Anzeige
@@ -128,3 +129,15 @@ review-summary: none
 - **2026-12-30 12:38 · Sascha** — 3AASF5 herausgenommen: keine Entscheidung, als die anderen fuenf fertig waren; Frage und Optionen stehen auf JJMX2F. Teamlead-Nachricht 2026-12-30.
 - **2026-12-30 12:38 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
 - **2026-12-30 12:39 · Sascha** — worked: critique on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 12:40 · Sascha** — worked: optimize on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 12:41 · Sascha** — testing: Fund aus eigener Probe (change, Blocker): 'note' parallel zu 'set title' auf einem Board ohne Remote scheitert mit 'no such file' - der Pfad wird in core/ticket/store.go holdWhere vor dem Lock aufgeloest und danach nicht neu gesucht. Fix nach dem Bughunt: unter dem Lock neu aufloesen, wenn die Datei weg ist; Test mit parallelen Schreibern.
+- **2026-12-30 12:41 · Sascha** — waiting: bughunt (Subagent sonnet) since 12:41
+- **2026-12-30 12:43 · Sascha** — bughunt: change: blocker: core/ticket/store.go:2309 and core/refsync/refsync.go:2672 - class: a ticket file is renamed/removed while another writer holds the old path, resolved before the lock (store.go:357, used at :385; same pattern at store.go:1935 not tried); example: "jaira set <id> title=x" (files board) or "jaira export <id>" after a retitle (ref board) in parallel with two "jaira note <id>": the waiting writers fail with "open ...-title-1.md: no such file or directory" and their note is not written (files board: 48 of 60 notes landed); ran: 30x set & note & note & wait; 25x export & note & note & wait
+- **2026-12-30 12:43 · Sascha** — bughunt: change: core/ticket/store.go:2309 - class: the rename of a tracked ticket file is made on disk only, git is told nothing (files board: no remote; the hooks do nothing there); example: commit the ticket, "jaira set <id> title=renamed", then "git commit -am src": the old file is deleted in the commit and the new one stays untracked, so HEAD has no ticket at all; "git add <new file>" alone instead keeps both names; ran: set; git commit -qam; git ls-tree HEAD .jaira/tickets/ (empty)
+- **2026-12-30 12:44 · Sascha** — bughunt: change: core/refsync/refsync.go:2642 - class: InBoard now checks the new destination name, no longer the file that is read at :2646 and removed at :2672; example: a committed/staged symlink .jaira/tickets/<id>-evil.md pointing outside the repo: "jaira export" on the ticket branch follows it, copies the outside file into the outbox refused/ folder, deletes the link and exits 0 (with a matching name it still refuses "leads out of .jaira", as every link did before); ran: ln -s ../outside.txt .jaira/tickets/<id>-evil.md && jaira export (exit 0, content found under ~/.jaira/state/.../refused/)
+- **2026-12-30 12:44 · Sascha** — bughunt: change: core/ticket/fold.go:20 - class: a note a person wrote with a prefix jaira itself uses is missing from heldNote and gets folded; example: the TUI send-back note "sent back to <lane> from <lane>: <why>" (internal/tui/model.go:2639) disappears from "jaira show" once 5 newer notes exist on a long ticket; same list in internal/cli/web_waiting.go:192 also has "explain:" and "Accepted from "; ran: note "sent back to ..." plus 5 long notes, jaira show (folded)
+- **2026-12-30 12:44 · Sascha** — bughunt: change: core/ticket/retitle.go:39 - class: a hand-written heading counts as jairas own when only its first 48 slug bytes match the file name; example: title of >48 bytes, heading extended by hand to "# <title>, but ONLY for the CSV export", then any write of the title (same value too) replaces it with the plain title, the added words are gone; ran: sed on the heading, jaira set <id> title=<same>, grep "^# "
+- **2026-12-30 12:44 · Sascha** — bughunt: change: internal/cli/checklist.go:203 - class: "same words" compares the whitespace-collapsed new text with the uncollapsed stored text; example: a hand-edited ticked item "first  criterion" (two spaces), "jaira dod <id> 1 --text \"first criterion\"" unticks it and removes the proof; ran: sed, dod --done --proof, dod --text ("item 1: unticked, proof removed")
+- **2026-12-30 12:44 · Sascha** — hunt report: 6 findings, all change, 1 blocker, as notes on FPR3Z9 | read as diff plus the surrounding functions and callers, not every listed module whole (core/refsync, core/ticket/store.go, internal/cli tickets/refs/sync/tags are large); tests, docs, SKILL.md files and shipped.sha256 of the change not read | not checked: full test suite, TUI and web by hand, Windows rename behaviour, merge of two branches that retitle differently
+- **2026-12-30 12:44 · Sascha** — bughunt: done at 7119e050d - first hunt, 6 findings (6 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: .claude/skills/jaira/SKILL.md README.md core/gitrepo/index.go core/hook/example/notify.sh core/hook/hook.go core/refsync/refsync.go core/release/notes/FPR3Z9.md core/role/jaira/SKILL.md core/shipped/shipped.sha256 core/ticket/checklist.go core/ticket/fold.go core/ticket/fold_test.go core/ticket/id.go core/ticket/retitle.go core/ticket/store.go docs/AGENTS.md docs/COMMANDS.md internal/cli/checklist.go internal/cli/export.go internal/cli/fpr3z9_test.go internal/cli/hook.go internal/cli/hook_example_test.go internal/cli/lostraces_test.go internal/cli/refs.go internal/cli/sync.go internal/cli/tags.go internal/cli/tickets.go internal/cli/web_write.go
+- **2026-12-30 12:45 · Sascha** — waiting: Tests zu den 6 Bughunt-Korrekturen (b0ipevo4s) since 12:45

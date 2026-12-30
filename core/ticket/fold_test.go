@@ -17,7 +17,7 @@ func foldable(notes ...string) string {
 func TestFoldNotesKeepsNewestDecisionsQuestionsAndFindings(t *testing.T) {
 	held := []string{
 		"decision (teamlead 2026-10-01): keep it", "Decision: no flag", "answer: option 2",
-		"Given back from signoff: beheben: the table", "question: which one?", "Frage zu 3: ja?",
+		"Given back from signoff: beheben: the table", "sent back to in-progress from signoff: no", "explain: why", "Accepted from signoff: fine", "question: which one?", "Frage zu 3: ja?",
 		"needs you: start the service", "note: an edge", "bughunt: change: lock missing",
 		"round 2, gap 4 NOT FIXED", "review found fix-now: the message", "two points OPEN",
 	}

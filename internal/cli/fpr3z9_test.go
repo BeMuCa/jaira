@@ -1,10 +1,15 @@
 package cli
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
+	"time"
+
+	"github.com/BeMuCa/jaira/core/ticket"
 )
 
 func TestDoDRewordAndTodoTakeTheProofAway(t *testing.T) {
@@ -172,4 +177,51 @@ func output(t *testing.T, dir string, args ...string) string {
 		t.Fatalf("jaira %v: %v\n%s", args, err, out)
 	}
 	return out
+}
+
+// A writer that found the file before a rename writes to the new one.
+func TestANoteBesideARetitleLands(t *testing.T) {
+	dir := newTwoBoards(t)
+	id := jsonCLI(t, dir, "create", "t", "--goal", "g", "--context", "c", "--dod", "d")["handle"].(string)
+	gitRun(t, dir, "init", "--quiet")
+	gitRun(t, dir, "add", "-A")
+	s := ticketStore(t, dir)
+	s.Actor = "ada"
+	const writers = 20
+	var wg sync.WaitGroup
+	errs := make(chan error, 2*writers)
+	for i := range writers {
+		wg.Add(2)
+		go func() {
+			defer wg.Done()
+			_, err := s.Mutate(id, func(tk *ticket.Ticket) error {
+				return tk.Doc().SetScalar(ticket.FieldTitle, fmt.Sprintf("title %d", i))
+			})
+			errs <- err
+		}()
+		go func() {
+			defer wg.Done()
+			_, err := s.Mutate(id, func(tk *ticket.Ticket) error {
+				return ticket.AppendNote(tk.Doc(), fmt.Sprintf("note %d.", i), time.Now(), "ada")
+			})
+			errs <- err
+		}()
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		if err != nil {
+			t.Error(err)
+		}
+	}
+	if got := len(ticket.Notes(mustLoad(t, dir, id).Body)); got != writers {
+		t.Errorf("%d notes of %d landed", got, writers)
+	}
+	// git was told of each rename: one file, and nothing left untracked.
+	if st := gitOut(t, dir, "ls-files", "--others", "--", ".jaira/tickets"); st != "" {
+		t.Errorf("untracked ticket files: %s", st)
+	}
+	if st := gitOut(t, dir, "ls-files", "--", ".jaira/tickets"); strings.Count(st, ".md") != 1 {
+		t.Errorf("tracked ticket files: %s", st)
+	}
 }

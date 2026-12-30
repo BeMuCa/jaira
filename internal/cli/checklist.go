@@ -200,7 +200,7 @@ line rather than stacking a second one.`,
 				// hold: the tick and the proof belonged to the old words. The
 				// plan records the method and gates nothing by proof.
 				reworded := text != "" && !keep && sec != ticket.SectionPlan &&
-					strings.Join(strings.Fields(text), " ") != was.Text &&
+					strings.Join(strings.Fields(text), " ") != strings.Join(strings.Fields(was.Text), " ") &&
 					was.State != ticket.StateSuperseded && (was.State == ticket.StateDone || was.Proof != "")
 				if reworded || st == ticket.StateTodo && hasState && !keep {
 					without, old := ticket.ItemProof(body, sec, n-1)

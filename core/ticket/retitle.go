@@ -36,7 +36,9 @@ func retitle(d *Doc, was, file string, past func() []string) {
 	}
 	same := func(t string) bool { return heading == strings.Join(strings.Fields(HideHomeIn(t)), " ") }
 	_, slug, _ := strings.Cut(strings.TrimSuffix(filepath.Base(file), ".md"), "-")
-	if !same(was) && Slug(heading) != slug && !(past != nil && slices.ContainsFunc(past(), same)) {
+	// A slug cut short says nothing about the words behind the cut, which
+	// somebody may have added by hand.
+	if !same(was) && (Slug(heading) != slug || len(slugAll(heading)) > slugMax) && !(past != nil && slices.ContainsFunc(past(), same)) {
 		return
 	}
 	end := ""

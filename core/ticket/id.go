@@ -41,21 +41,7 @@ const slugMax = 48
 // Syncer.Export for a copy of a ref); the frontmatter title is still the only
 // field callers should trust.
 func Slug(title string) string {
-	var b strings.Builder
-	lastDash := true // suppress a leading dash
-	for _, r := range strings.ToLower(title) {
-		switch {
-		case unicode.IsLetter(r) || unicode.IsDigit(r):
-			b.WriteRune(r)
-			lastDash = false
-		default:
-			if !lastDash {
-				b.WriteByte('-')
-				lastDash = true
-			}
-		}
-	}
-	s := strings.Trim(b.String(), "-")
+	s := slugAll(title)
 	if len(s) > slugMax {
 		// Cut at a rune boundary: a cut through a multi-byte letter (ü, ß,
 		// Cyrillic) leaves a name that is not valid UTF-8, and APFS refuses to
@@ -70,6 +56,25 @@ func Slug(title string) string {
 		s = "untitled"
 	}
 	return s
+}
+
+// slugAll is the slug before it is cut to length.
+func slugAll(title string) string {
+	var b strings.Builder
+	lastDash := true // suppress a leading dash
+	for _, r := range strings.ToLower(title) {
+		switch {
+		case unicode.IsLetter(r) || unicode.IsDigit(r):
+			b.WriteRune(r)
+			lastDash = false
+		default:
+			if !lastDash {
+				b.WriteByte('-')
+				lastDash = true
+			}
+		}
+	}
+	return strings.Trim(b.String(), "-")
 }
 
 // Filename is the on-disk name for a ticket.

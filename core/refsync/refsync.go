@@ -2639,8 +2639,11 @@ func (y *Syncer) Export(id string) (path, gone string, err error) {
 	} else if old != path {
 		gone = old
 	}
-	if err := ticket.InBoard(y.Store.Root, path); err != nil {
-		return "", "", err
+	// The old name too: it is read and removed.
+	for _, p := range []string{old, path} {
+		if err := ticket.InBoard(y.Store.Root, p); err != nil {
+			return "", "", err
+		}
 	}
 	if ok {
 		have, err := os.ReadFile(old)
