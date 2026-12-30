@@ -568,6 +568,9 @@ func TestClassifyNamesTheReason(t *testing.T) {
 		"! a warning\n\n   ERROR  \n\n  connection refused.\n":           "glab: connection refused.",
 		"\x1b[1;31m   ERROR  \x1b[0m\n\n  \x1b[0m404 Not Found.\n":       "glab: 404 Not Found.",
 		"ERROR\n  parse \"https://oauth2:SEC RET%zz/@@host/g.git\": bad": `glab: parse "https://host/g.git": bad`,
+		"ERROR\n  parse \"https://oauth2:se\\\"cr@host/g.git\": bad":     `glab: parse "https://host/g.git": bad`,
+		"GET https://host/g%2Fr: 403 {message: ask admin@corp.com}":      "glab: GET https://host/g%2Fr: 403 {message: ask admin@corp.com}",
+		"GET https://oauth2:pw@host/g: 403":                              "glab: GET https://host/g: 403",
 		"ERROR\n" + strings.Repeat("x", 1000):                            "glab: " + strings.Repeat("x", 300) + "…",
 	} {
 		if got := classify("glab", errors.New(in)).Error(); got != want {

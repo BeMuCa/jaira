@@ -203,7 +203,7 @@ func reason(s string) string {
 	if box := slices.IndexFunc(lines, func(l string) bool { return strings.TrimSpace(l) == "ERROR" }); box >= 0 && box < len(lines)-1 {
 		said = strings.Join(strings.Fields(strings.Join(lines[box+1:], " ")), " ")
 	}
-	said = userinfo.ReplaceAllString(said, "://")
+	said = userinfo.ReplaceAllString(said, "$1$2")
 	if r := []rune(said); len(r) > 300 {
 		said = string(r[:300]) + "…"
 	}
@@ -212,9 +212,11 @@ func reason(s string) string {
 
 var (
 	colour = regexp.MustCompile("\x1b\\[[0-9;]*m")
-	// Greedy, up to the last @ inside the quotes a URL is echoed in: a password
-	// that cannot be parsed may hold a space, a slash or an @.
-	userinfo = regexp.MustCompile(`://[^"]*@`)
+	// Inside the quotes a URL is echoed in, up to the last @ before the closing
+	// one: a password that cannot be parsed may hold a space, a slash, an @ or
+	// an escaped quote. Unquoted, the userinfo ends before any space or slash,
+	// so that an address later in the sentence eats nothing.
+	userinfo = regexp.MustCompile(`("[a-zA-Z+.-]*://)(?:\\.|[^"\\])*@|(://)[^\s"/]*@`)
 )
 
 // ticketsOf names the tickets a pull request may carry: every handle its

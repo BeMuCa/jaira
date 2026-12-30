@@ -21,24 +21,25 @@ related: []
 follows: 01MAY96P52Z13MG9ZBH18TC0RA
 commits:
   - cc00ea5c8b077247f567db9ada863747f167b83f
+  - ebc31d0f7dd5aa643a04044113670befc918cc2a
 created-at: 2026-12-28T19:41:04Z
-updated-at: 2026-12-30T06:00:30Z
+updated-at: 2026-12-30T06:06:46Z
 updated-by: Sascha
 assignee: Sascha
 assigned-by: Sascha
 claimed-by: NVV6MG-4188830
 claimed-at: 2026-12-30T05:39:10Z
-outcome-what: "namedBy reads only the host; classify joins glab's lines under ERROR"
-outcome-why: "a path or user name picked the forge, and glab failures read just 'glab: ERROR'"
-outcome-resolves: "DoD 1: TestForgeOf rows with the context's addresses; DoD 2: TestClassifyNamesTheReason. Checked: no concurrency, errors of boxed/plain/one-line, odd input (local path, user info), no permissions change"
+outcome-what: "namedBy reads only the host; glab's reason is taken from under ERROR, without userinfo or colours, cut at 300"
+outcome-why: "a path or user name picked the forge, glab failures read 'glab: ERROR', and the joined text could carry a password or a whole HTML page"
+outcome-resolves: "DoD 1: TestForgeOf; DoD 2: TestClassifyNamesTheReason"
 executed-by: sonnet-5-6 medium
 review-summary: none
 review-gaps: none
-test-verdict: "pass: core/pr (-race), core/settings, wintrap, role check green, vet ok; DoD 1-2 verified with the built binary: GitLab URL with github.com in path -> gitlab, gitlab-bot@bitbucket -> exit 3, fake boxed glab error -> reason shown, exit 1; change writes nothing, so no two-writers pass; whole suite: not run yet"
-round: 2
+test-verdict: "pass (round 2): core/pr, wintrap, role check, vet ok; DoD 1-2 covered by TestForgeOf and TestClassifyNamesTheReason; changes nothing on disk; whole suite: not run yet"
+round: 3
 back-from: testing
 back-by: lane
-back-count: 1
+back-count: 2
 ---
 
 # Die Forge-Erkennung liest den Host, und glab-Fehler nennen ihren Grund
@@ -73,3 +74,9 @@ back-count: 1
 - **2026-12-30 05:48 · Sascha** — hunt report: 3 findings, all change (1 blocker), notes on J27MD3 | read whole: core/pr/forge.go, pr.go, remote.go, state.go, forge_test.go, the release note; pr_test.go in parts | not checked: real gitlab.com or a signed-in instance (glab probed only against a local server), Windows. Before running jaira hunt nothing of the ticket was read; a later grep printed a few lines of this ticket file (title, one context line about the forge and git config jaira.forge, one dod proof line).
 - **2026-12-30 05:49 · Sascha** — bughunt: done at cc00ea5c8 - first hunt, 3 findings (3 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/pr/forge.go core/pr/forge_test.go core/pr/pr.go core/pr/pr_test.go core/release/notes/J27MD3.md
 - **2026-12-30 06:00 · Sascha** — waiting: test run in the jaira queue (background task byj8fhxtp) since 06:00
+- **2026-12-30 06:00 · Sascha** — hunt findings 1-3 fixed in reason(): userinfo dropped, colours stripped, ERROR line searched anywhere, cut at 300 runes
+- **2026-12-30 06:05 · Sascha** — waiting: bug hunt, fix check (subagent) since 06:05
+- **2026-12-30 06:06 · Sascha** — bughunt: change: blocker: core/pr/pr.go:217 - class: the userinfo filter stops at a double quote, so a URL whose userinfo holds one is shown unredacted (glab echoes it escaped as \"); example: origin https://oauth2:se"cr@gitlab.invalid/g/r.git, glab 1.141.0 rejects it and jaira reports: glab: parse "https://oauth2:se\"cr@gitlab.invalid/g/r.git": net/url: invalid userinfo - password in full; ran: go test calling pr.Read on a scratch repo with that origin (real glab)
+- **2026-12-30 06:06 · Sascha** — bughunt: change: core/pr/pr.go:217 - class: the greedy userinfo filter runs from any :// to the last @ before the next double quote, also in unquoted prose, and eats the host, path and status; example: 'GET https://gitlab.com/api/v4/projects/g%2Fr/merge_requests: 403 {message: ask admin@corp.com}' is shown as 'GET https://corp.com}'; garbles error text only; ran: go test calling reason() on that string
+- **2026-12-30 06:06 · Sascha** — hunt report: 2 findings (2 change, 1 blocker), notes on J27MD3 | read as a diff since the last round: core/pr/pr.go, core/pr/pr_test.go, with the callers in pr.go, gitlab.go, forge.go; go test ./core/pr passed | not checked: how glab formats HTTP API errors (no signed-in glab), gh error formats
+- **2026-12-30 06:06 · Sascha** — bughunt: done at ebc31d0f7 - fix check, 2 findings (2 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/pr/forge.go core/pr/forge_test.go core/pr/pr.go core/pr/pr_test.go core/release/notes/J27MD3.md
