@@ -1,7 +1,7 @@
 ---
 id: 01MB2W2H96PFGCRNGW4V9PA9QW
 title: "Sammel: Cockpit und Worker - kleine Fehler"
-status: in-progress
+status: critique
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -57,35 +57,56 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T07:01:47Z
-updated-at: 2026-12-30T14:38:49Z
+updated-at: 2026-12-30T15:08:29Z
 updated-by: Sascha
 worker-on: "73ae-5413-18d7-ffe3-8431 2026-12-30T13:07:42Z"
 claimed-by: NVV6MG-3690466
 claimed-at: 2026-12-30T13:08:01Z
 executed-by: sonnet-5-6 medium
+outcome-what: "Five small fixes: spawn.sh and Give back survive a cut-off send; 'jaira worker watch <id>' tells of a standing worker and 'halt:' notes keep it quiet; 'jaira questions answer'; re-asked questions are not lost; 'worker start --on' asks for a push only for own commits."
+outcome-why: "Teamleads learned of stuck workers, started workers and settled questions wrongly or not at all."
+outcome-resolves: RY612E AE5NR7 ZR70QP A082SE JW9GMN C8XD38
+review-summary: "core/mod/builtin/jaira-cockpit/hooks/register.tsx typeInto: a worker already at work before the send proves nothing about a cut-off send - answer 'unsure' there, not 'typed'"
 ---
 
 # Sammel: Cockpit und Worker - kleine Fehler
 
 ## Definition of Done
 
-- [ ] [RY612E] Endet das Senden mit dieser Meldung, sieht das Cockpit nach, ob der Worker arbeitet, bevor es seinen Tab schliesst; Test
-- [ ] [RY612E] Eine klare Absage (Tab weg, Dialog offen) startet weiter einen neuen Worker; Test
-- [ ] [AE5NR7] Endet das Senden mit 137, sieht spawn.sh nach, ob der Agent im Tab arbeitet: dann gibt es den Tab aus und endet mit 0; Test
-- [ ] [AE5NR7] Arbeitet er nicht, nennt der Fehler den Tab und sagt, dass er offen ist; Test
-- [ ] [AE5NR7] Das Senden eines Auftrags hat mehr Zeit als eine Abfrage (z.B. 30 s, wie server.sh)
-- [ ] [AE5NR7] RY612E ist mitgeloest oder die gemeinsame Stelle ist dort genannt
-- [ ] [ZR70QP] 'jaira worker watch <id>...' endet mit einer Zeile, wenn der Worker fragt, in einer Lane der Person steht, seinen Tab verliert, oder untaetig ist und weder Ticket, Dateien noch Warteschlange sich bewegen; Test je Fall
-- [ ] [ZR70QP] Wartet der Worker in 'jaira queue', gilt das nicht als Stillstand; Test
-- [ ] [ZR70QP] Ein gewollter Halt steht am Ticket und wird weder hier noch im Cockpit gemeldet; Test
-- [ ] [ZR70QP] Bis es endet, kostet es keine Tokens; server.sh watch und dieser Befehl teilen sich die Regeln
-- [ ] [A082SE] Ein Befehl zeigt die offenen Fragen des Projekts und schliesst eine mit der Antwort der Person; die Antwort steht wie sonst als 'answer:' am Ticket; Test
-- [ ] [A082SE] Als Antwort gilt nur, was die Person gesagt hat: der Eintrag nennt, dass der Teamlead sie eingetragen hat; ein 'Ja' zu einer Freigabe entsteht dadurch nicht
-- [ ] [A082SE] Die Zeile 'open questions to the person' laesst geschlossene sofort weg; Test
-- [ ] [JW9GMN] Beide Faelle mit Test: die neue Frage steht in Cockpit, Web und Comms, die Antwort auf die alte ist festgehalten
-- [ ] [C8XD38] Ist origin nur weiter, wird der Start gesendet; liegen hier wirklich eigene Commits, bleibt die Weigerung; Test fuer beides und fuer auseinandergelaufene Zweige
-- [ ] [C8XD38] Ein git-Fehler wird als Fehler genannt und nicht als fehlender Push
-- [ ] core/release/notes/<ID>.md
+- [x] [RY612E] Endet das Senden mit dieser Meldung, sieht das Cockpit nach, ob der Worker arbeitet, bevor es seinen Tab schliesst; Test
+  proof: register.tsx typeInto/isAtWork; board.test.ts 'a send that was cut off…' (two cases)
+- [x] [RY612E] Eine klare Absage (Tab weg, Dialog offen) startet weiter einen neuen Worker; Test
+  proof: board.test.ts 'a send that was refused: a new worker is started'; dialog path unchanged (register.tsx atDialog)
+- [x] [AE5NR7] Endet das Senden mit 137, sieht spawn.sh nach, ob der Agent im Tab arbeitet: dann gibt es den Tab aus und endet mit 0; Test
+  proof: spawn.sh send block; spawnpane_test.go TestSpawnLooksAfterASendThatWasCutOff/working
+- [x] [AE5NR7] Arbeitet er nicht, nennt der Fehler den Tab und sagt, dass er offen ist; Test
+  proof: spawn.sh send block; TestSpawnLooksAfterASendThatWasCutOff/idle
+- [x] [AE5NR7] Das Senden eines Auftrags hat mehr Zeit als eine Abfrage (z.B. 30 s, wie server.sh)
+  proof: herdr-hc.sh: 30 s for 'pane send-text' and 'pane run'
+- [x] [AE5NR7] RY612E ist mitgeloest oder die gemeinsame Stelle ist dort genannt
+  proof: common place: herdr-hc.sh 30 s send deadline, used by spawn.sh and the cockpit's typeInto
+- [x] [ZR70QP] 'jaira worker watch <id>...' endet mit einer Zeile, wenn der Worker fragt, in einer Lane der Person steht, seinen Tab verliert, oder untaetig ist und weder Ticket, Dateien noch Warteschlange sich bewegen; Test je Fall
+  proof: workers_watch.go ticketStands; workers_watch_test.go TestWhatAWatchedWorkerShows, TestWorkerWatchEndsWithALine
+- [x] [ZR70QP] Wartet der Worker in 'jaira queue', gilt das nicht als Stillstand; Test
+  proof: workers_watch_test.go TestAWorkerWaitingInTheQueueDoesNotStandStill
+- [x] [ZR70QP] Ein gewollter Halt steht am Ticket und wird weder hier noch im Cockpit gemeldet; Test
+  proof: 'halt:' note: workers_watch_test.go halted cases; board.test.ts 'a worker halted on purpose…'; board.ts isHaltNoted
+- [x] [ZR70QP] Bis es endet, kostet es keine Tokens; server.sh watch und dieser Befehl teilen sich die Regeln
+  proof: no tokens: a Go loop; server.sh there_state/look ask 'jaira worker stands' (same ticketStands)
+- [x] [A082SE] Ein Befehl zeigt die offenen Fragen des Projekts und schliesst eine mit der Antwort der Person; die Antwort steht wie sonst als 'answer:' am Ticket; Test
+  proof: questions.go; questions_test.go TestAQuestionIsClosedWithWhatThePersonSaid
+- [x] [A082SE] Als Antwort gilt nur, was die Person gesagt hat: der Eintrag nennt, dass der Teamlead sie eingetragen hat; ein 'Ja' zu einer Freigabe entsteht dadurch nicht
+  proof: questions.go note says 'entered by the teamlead'; register.tsx closeFromBoard sends nothing; board.test.ts 'one closed there with words…'
+- [x] [A082SE] Die Zeile 'open questions to the person' laesst geschlossene sofort weg; Test
+  proof: register.tsx enter() takes board answers first; board.test.ts 'one closed on the board is off that line…'
+- [x] [JW9GMN] Beide Faelle mit Test: die neue Frage steht in Cockpit, Web und Comms, die Antwort auf die alte ist festgehalten
+  proof: threads.ts againAt and settled; board.test.ts 'a question asked again since it was closed…', 'one answered and asked again in the same words…'
+- [x] [C8XD38] Ist origin nur weiter, wird der Start gesendet; liegen hier wirklich eigene Commits, bleibt die Weigerung; Test fuer beides und fuer auseinandergelaufene Zweige
+  proof: workers_remote.go pushed(); TestAStartAsksForAPushOnlyForCommitsThatAreOnlyHere
+- [x] [C8XD38] Ein git-Fehler wird als Fehler genannt und nicht als fehlender Push
+  proof: workers_remote.go pushed() returns the git error; same test, lock case
+- [x] core/release/notes/<ID>.md
+  proof: core/release/notes/9PA9QW.md
 
 ## Options
 
@@ -102,3 +123,7 @@ executed-by: sonnet-5-6 medium
 - **2026-12-30 13:22 · Sascha** — waiting: go tests and cockpit tests in jaira queue (background) since 13:22
 - **2026-12-30 13:56 · Sascha** — waiting: go tests of the touched packages in jaira queue (background) since 13:56; cockpit tests done: 1446 pass + the one fixed
 - **2026-12-30 14:38 · Sascha** — Gates: cockpit 1447 tests ok (the one failure was the test's own expectation, fixed). core/role TestLandMergesOnlyWhereTheBoardLetsIt fails on this branch's base too; batch/3 fixed it with 2424bb148 after this branch started. internal/cli full run failed only on the missing README line and the new queue test, both fixed and rerun.
+- **2026-12-30 14:40 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 14:40 · Sascha** — waiting: cockpit tests in jaira queue (background) since 14:40
+- **2026-12-30 14:40 · Sascha** — critique: core/mod/builtin/jaira-cockpit/hooks/register.tsx typeInto: a worker already at work before the send proves nothing about a cut-off send - answer 'unsure' there, not 'typed'. Let stand: server.sh asks 'worker stands' only for idle tabs; an older jaira there keeps the 30-minute rule; the watch and the cockpit each keep their 5/20 minute constants (Go and TS cannot share one).
+- **2026-12-30 15:08 · Sascha** — waiting: cockpit tests in three parts in jaira queue (background) since 15:08; load was 12, board.test.ts ran over its 600 s

@@ -3749,8 +3749,9 @@ async function typeInto($: EngineInterface, bin: string, pane: string, text: str
   if (before === 'ended') return 'ended'
   // herdr-hc.sh gives a send 30 s before it cuts it off (137).
   const sent = await run($, [bin, 'pane', 'send-text', pane, text], dir, 40_000)
-  // Cut off, the text may have arrived: a worker seen at work has it.
-  if (sent === undefined || sent.exitCode === 137) return (await isAtWork($, bin, pane, dir)) ? 'typed' : 'unsure'
+  // Cut off, the text may have arrived: a worker seen to start on it has it.
+  // One at work before shows nothing by being at work after.
+  if (sent === undefined || sent.exitCode === 137) return before !== 'working' && (await isAtWork($, bin, pane, dir)) ? 'typed' : 'unsure'
   if (sent.exitCode !== 0) return 'gone'
   await $.clock.sleep(1000)
   const now = await paneState($, bin, pane, dir)
@@ -3775,11 +3776,11 @@ async function isAtWork($: EngineInterface, bin: string, pane: string, dir: stri
 // for an approval dialog, ended a pane it names no claude in. A pane it
 // cannot read is neither; the send-text after it finds out whether the pane
 // is still there.
-async function paneState($: EngineInterface, bin: string, pane: string, dir: string): Promise<'blocked' | 'ended' | 'other'> {
+async function paneState($: EngineInterface, bin: string, pane: string, dir: string): Promise<'blocked' | 'ended' | 'working' | 'other'> {
   const got = await run($, [bin, 'pane', 'get', pane], dir)
   const read = got?.exitCode === 0 ? parse<{ result?: { pane?: { agent?: string; agent_status?: string } } }>(got.stdout)?.result?.pane : undefined
   if (read === undefined) return 'other'
-  return read.agent_status === 'blocked' ? 'blocked' : read.agent !== 'claude' ? 'ended' : 'other'
+  return read.agent_status === 'blocked' ? 'blocked' : read.agent !== 'claude' ? 'ended' : read.agent_status === 'working' ? 'working' : 'other'
 }
 
 // Where a new worker for a ticket starts, and what spawn.sh is handed for

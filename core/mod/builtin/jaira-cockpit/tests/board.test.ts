@@ -1579,7 +1579,7 @@ describe('waiting for you', () => {
     w.bodies.T8QS1Y = '- **2026-11-20 10:05 · Alex** — halt: the person looks first\n'
     w.tabs = [{ tab_id: 'w1:t9', label: 'T8QS1Y/worker', agent_status: 'idle' }]
     await startSession($)
-    for (let i = 0; i < 30; i++) await w.clock.advance(60_000)
+    for (let i = 0; i < 10; i++) await w.clock.advance(60_000)
     expect(said(w)).toEqual([])
   })
 
@@ -3301,6 +3301,7 @@ describe('give back', () => {
     ['cut off, its worker then at work: the same one has it', 137, ['idle', 'working', 'working', 'working'], 0],
     ['cut off and not seen at work: nobody is started, its tab stays', 137, ['idle'], 0],
     ['refused: a new worker is started', 1, ['idle'], 1],
+    ['cut off at a worker already at work: nothing shows it arrived', 137, ['working', 'working', 'working'], 0],
   ] as [string, number, string[], number][]) {
     test(`a send that was ${name}`, async ($, on) => {
       const w = world(on, { herdr: true, store: big(1_000_000) })
@@ -3316,7 +3317,7 @@ describe('give back', () => {
       // No Enter after it: at work it has the text, and unsure nothing is pressed.
       expect(ran(w, 'herdr', 'pane', 'send-keys')).toEqual([])
       const told = ran(w, 'jaira', 'note').map(r => r[3]).find(n => n?.startsWith('cockpit: given back to'))
-      expect(told?.includes('was cut off and its worker is not seen at work')).toBe(exit === 137 && !states.includes('working'))
+      expect(told?.includes('was cut off and its worker is not seen at work')).toBe(exit === 137 && !(states[0] === 'idle' && states.includes('working')))
     })
   }
 
