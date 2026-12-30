@@ -130,15 +130,14 @@ func (r *Repo) CommitsOnAnyBranch(t *ticket.Ticket) (TicketCommits, error) {
 	for len(away) > 0 {
 		branch := branchOf[away[0]]
 		found.Branches = append(found.Branches, branch)
-		rest := slices.DeleteFunc(slices.Clone(away), func(sha string) bool { return branchOf[sha] == branch })
-		if len(rest) > 0 {
+		away = slices.DeleteFunc(away, func(sha string) bool { return branchOf[sha] == branch })
+		if len(away) > 0 {
 			held, err := r.run("rev-list", branch, "--")
 			if err != nil {
 				return found, err
 			}
-			rest = slices.DeleteFunc(rest, func(sha string) bool { return strings.Contains(held, sha) })
+			away = slices.DeleteFunc(away, func(sha string) bool { return strings.Contains(held, sha) })
 		}
-		away = rest
 	}
 
 	slices.Reverse(shas)

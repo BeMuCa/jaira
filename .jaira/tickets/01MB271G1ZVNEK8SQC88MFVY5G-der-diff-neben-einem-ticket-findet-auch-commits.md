@@ -1,7 +1,7 @@
 ---
 id: 01MB271G1ZVNEK8SQC88MFVY5G
 title: Der Diff neben einem Ticket findet auch Commits auf einem Sammel-Branch
-status: in-progress
+status: optimize
 ready: true
 creator: Berk
 goal: "Wer ein Ticket oeffnet, das auf Abnahme wartet, sieht rechts immer dessen Code-Aenderungen, oder liest dort den wahren Grund, warum es keine gibt."
@@ -16,8 +16,9 @@ blocked-by: []
 related: []
 commits:
   - 1807b625a7631c7614686bfd6a03c8c23a105712
+  - 6102b25ac04099a1a6a0115a075c78970db3c853
 created-at: 2026-12-30T00:54:13Z
-updated-at: 2026-12-30T01:06:22Z
+updated-at: 2026-12-30T01:09:37Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -27,7 +28,7 @@ outcome-what: "Der Diff neben einem Ticket sucht dessen Commits auf HEAD und all
 outcome-why: "Gesucht wurde nur ein Branch mit dem Ticketnamen, sonst HEAD. Lagen mehrere Tickets auf einem Branch, fand der Diff nichts und riet zum Pushen."
 outcome-resolves: "R68J0X, 3ADC5S, BKHK32 und JAS3WT zeigen im echten Repo ihren Code. Geprueft: gleichzeitige Aenderung (nur lesend), Fehlerwege (git-Fehler erscheint als rote Meldung), ungewoehnliche Eingaben (HEAD ohne Commit, kaputte ID, fehlende und abgekuerzte Commits, Kopien), Rechte (nur gepruefte IDs gehen an git). Offen fuer die Person: der Punkt 'seen by a person'."
 executed-by: opus-5-6 medium
-review-summary: core/gitrepo/derive.go BranchesNamingTicket sucht auf fremden Branches noch nach der langen ID und nennt darum jaira/board als Ort der Arbeit (gemessen mit 01MAYSJ2YDZT2GK7RWE45AVTFV); wie CommitsOnAnyBranch nur das Kuerzel suchen
+review-summary: none
 round: 2
 back-from: critique
 back-by: lane
@@ -68,3 +69,6 @@ back-count: 1
 - **2026-12-30 01:05 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-30 01:06 · Berk** — critique: core/gitrepo/derive.go BranchesNamingTicket sucht auf fremden Branches noch nach der langen ID und nennt darum jaira/board als Ort der Arbeit (gemessen mit 01MAYSJ2YDZT2GK7RWE45AVTFV); wie CommitsOnAnyBranch nur das Kuerzel suchen
 - **2026-12-30 01:06 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-30 01:09 · Berk** — Vorbestehend, nicht geaendert: CommitsForTicket gibt Commits derselben Sekunde auf HEAD in zufaelliger Reihenfolge zurueck (Go-Map vor rev-list). Der Diff kann dort nach einem Neuladen die Dateien anders ordnen.
+- **2026-12-30 01:09 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-30 01:09 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
