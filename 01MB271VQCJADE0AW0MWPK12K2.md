@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:25Z
-updated-at: 2026-12-30T11:33:29Z
+updated-at: 2026-12-30T11:33:33Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -95,3 +95,4 @@ back-count: 3
 - **2026-12-30 11:33 · Berk** — bughunt: change: internal/tui/model.go:2399 - class: a new input window missing from notify's cases (modeSendBack and modeSettle have one, modeHand falls to default, returnTo=board); example: H or T, type a message, a background notify arrives (refFetchedMsg with an error at model.go:1438, a refused write via refRejected) - esc lands on the board, the window is gone and the typed text is lost (m.handing stays set; the next H/T resets the input); not marked blocker: only unsent input is lost, and only when an error arrives during typing; ran: go test -overlay with a scratch test in internal/tui (H, type, refFetchedMsg{err}, esc: mode=modeBoard, from card and from open ticket)
 - **2026-12-30 11:33 · Berk** — bughunt: change: core/refsync/refsync.go:1558 - class: the Taken entry assumes the takeover message was written to me, but it is written to whoever held the ticket just before the taker; example: A holds it, C takes it, B takes it from C with --message 'C, you are busy' before A fetches: A's taken entry shows B's words to C (was.Assignee=A, now.Assignee=B, sender=B); read; edge, needs two takes between two fetches
 - **2026-12-30 11:33 · Berk** — bughunt: change: internal/tui/hand.go:143 - class: H drops the branch and commit an earlier handover recorded (core/ticket/handover.go:25) and the window does not say so; example: 'jaira handover X bob' pushes feat/x, then H on the board (to bob again with a message, or on to grace): handover-branch and handover-commit are gone, so take/pull make no worktree from them and the inbox names no branch; read; deliberate and tested for --no-branch (TestHandoverWithoutABranch), so an edge about what the board tells the person; the old branch stays in the Progress note
+- **2026-12-30 11:33 · Berk** — hunt report: 3 findings, all change, none marked blocker, 0 pre-existing; notes on PK12K2 | read whole: core/ticket/handover.go, internal/cli/handover.go, internal/cli/pull.go, internal/tui/hand.go, hand_test.go; the change's diff plus the surrounding and called functions: core/refsync/refsync.go, core/ticket/{store,frontmatter,schema}.go, internal/cli/tickets.go, internal/tui/{model,view,settle,signoff,modal}.go, role/skill text, docs, the other tests | not done: the large files were not read line by line; repo test suite not run (only one scratch TUI test); no two-clone race run; hand window below 32 columns not rendered
