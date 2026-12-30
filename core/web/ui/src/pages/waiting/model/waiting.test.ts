@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { explanationNotes, gapItems, huntOf, lightOf, NOTE_MARK, snapshotOf } from '../../../../../../mod/builtin/jaira-cockpit/hooks/board.ts';
 import { t } from '../../../../../../mod/builtin/jaira-cockpit/hooks/texts.ts';
+import { pageWords } from '../../../shared/lang/words.ts';
+const EN = pageWords('en');
 import { cardsOf, dodText, lightText, passes, recommendationOf, waited, type Answer } from './waiting.ts';
 
 const LANES = [
@@ -56,7 +58,7 @@ for (const [name, over, want] of EXAMPLES) {
     const light = lightOf(w, huntOf(show), items.map((i) => i.cls));
     const first = light.reasons[0];
     const cockpit = `${t.light[light.color]}: ${first === undefined ? t.lightAccept : t.lightReason(first)}${light.reasons.length > 1 ? t.lightMore(light.reasons.length - 1) : ''}`;
-    assert.equal(lightText(card.light), want);
+    assert.equal(lightText(card.light, EN), want);
     assert.equal(cockpit, want);
   });
 }
@@ -72,7 +74,7 @@ test('a card carries goal, what, why, question, board and state', () => {
   assert.equal(card.board, 'video');
   assert.deepEqual([card.goal, card.what, card.why, card.question, card.isAsking], ['Sign in', 'a form', 'nobody could sign in', 'Ship it?', false]);
   assert.equal(card.recommendation, 'take it — nothing is open');
-  assert.equal(dodText(card.dod), 'DoD 1/1');
+  assert.equal(dodText(card.dod, EN), 'DoD 1/1');
 });
 
 test('the filter: a question is no acceptance', () => {
@@ -83,7 +85,7 @@ test('the filter: a question is no acceptance', () => {
 
 test('a ticket on the short path says what nobody checked, and its missing hunt is no fault', () => {
   const [card] = cardsOf(answer(ticket({ short_path: 'bugfix', short_path_why: 'one word', not_checked: ['critique', 'bug hunt'], bughunt: { state: 'skipped', at: '' } })));
-  assert.deepEqual([card!.shortPath, card!.light.color], [{ left: 'bugfix: not checked: critique, bug hunt', why: 'one word' }, 'green']);
+  assert.deepEqual([card!.shortPath, card!.light.color], [{ name: 'bugfix', notChecked: ['critique', 'bug hunt'], why: 'one word' }, 'green']);
   assert.equal(cardsOf(answer(ticket({ short_path: '', not_checked: [] })))[0]!.shortPath, null);
 });
 

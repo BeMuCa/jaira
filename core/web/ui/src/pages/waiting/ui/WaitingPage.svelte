@@ -7,12 +7,13 @@
   import { closeQuestions, CloseSeveral, fetchQuestions } from '@/features/close-questions';
   import { AwayPanel } from '@/features/set-away';
   import { Refused } from '@/shared/api';
+  import { choose, lang, words, type Lang } from '@/shared/lang';
   import { clock } from '@/shared/lib';
   import { fetchAnswers, sendAsk, sendDecision } from '../api/phone';
   import { fetchSummary } from '../api/summary';
   import { fetchWaiting } from '../api/waiting';
   import { fetchWorkers } from '../api/workers';
-  import { answered, askedMessage, askPayload, inReach, keyOf, LABELS, lookPayload, ofKey, readerOf, settled, stepText, unsent, type Answer, type Asked, type Kind } from '../model/ask';
+  import { answered, askedMessage, askPayload, inReach, keyOf, labelsOf, lookPayload, ofKey, readerOf, settled, stepText, unsent, type Answer, type Asked, type Kind } from '../model/ask';
   import { carried, decidedMessage, isCockpitGone, isLeftSilent, isMovedSince, isOnItsWay, marksOf, outcomeOf, payloadOf, type Marked } from '../model/decide';
   import { listFailed, messageOf } from '../model/message';
   import { isFresh, isView, withAnswer, type OverviewKind, type Stands, type Tab, VIEWS } from '../model/overview';
@@ -42,7 +43,8 @@
   // While a decision is on its way, what became of it is asked for sooner.
   const DECIDED_MS = 1_500;
   const DECIDED_SHOWN = 5;
-  const TABS: [Show, string][] = [['all', 'All'], ['acceptance', 'Acceptance'], ['questions', 'Questions']];
+  const tabs = $derived<[Show, string][]>([['all', words().all], ['acceptance', words().acceptance], ['questions', words().questions]]);
+  const LANGUAGES: [Lang, string][] = [['en', 'English'], ['de', 'Deutsch'], ['ru', 'Русский']];
 
   let cards = $state<Card[]>([]);
   let me = $state('');
@@ -159,7 +161,7 @@
     const o = await readSession();
     if (!o) {
       void readPhone();
-      throw new Refused('The page is locked; unlock it and press Execute again.', 'locked');
+      throw new Refused('The page is locked; unlock it and press the button again.', 'locked');
     }
     try {
       await sendDecision(await sign(o, 'decision', project.key, payload));
@@ -470,7 +472,12 @@
 </script>
 
 <div class="mx-auto max-w-3xl">
-  <h1>{isOverview ? 'Overview' : 'Waiting for me'}</h1>
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <h1>{isOverview ? 'Overview' : 'Waiting for me'}</h1>
+    <select class="bg-background touch:min-h-11 h-9 rounded-lg border px-2 text-sm" aria-label={words().language} value={lang()} onchange={(e) => choose(e.currentTarget.value as Lang)}>
+      {#each LANGUAGES as [value, name] (value)}<option {value}>{name}</option>{/each}
+    </select>
+  </div>
   {#if readAt && !isOverview}<p class="text-muted-foreground">{me} · read {clock(readAt)}</p>{/if}
   {#if error}
     <MessageCard message={listFailed(error, isAnswer, !!readAt, new Date(now).toISOString())} isAlert />
@@ -489,7 +496,7 @@
         {@const goesOn = asks[keyOf('continue-here', d.ticket, d.received)]}
         {#if goesOn && goesOn.state !== 'asking'}<MessageCard message={askedMessage(goesOn, d.ticket.slice(-6))} />{/if}
         {#if goesOn?.state !== 'done'}
-          <Button variant="outline" disabled={goesOn?.state === 'asking'} onclick={() => void ask('continue-here', d.ticket, d.received, '')}>{goesOn?.state === 'asking' ? stepText(goesOn, 'starting…') : LABELS.goOnHere}</Button>
+          <Button variant="outline" disabled={goesOn?.state === 'asking'} onclick={() => void ask('continue-here', d.ticket, d.received, '')}>{goesOn?.state === 'asking' ? stepText(goesOn, words().starting, words()) : labelsOf(words()).goOnHere}</Button>
         {/if}
       {/if}
     {/each}
@@ -531,7 +538,7 @@
 
   <Tabs.Root bind:value={() => show, (v) => { show = v as Show; chosen = undefined; }} class="mt-4 gap-3">
   <Tabs.List aria-label="Filter" class="w-full">
-    {#each TABS as [key, label] (key)}
+    {#each tabs as [key, label] (key)}
       <Tabs.Trigger value={key}>{label} {cards.filter((c) => passes(c, key)).length}</Tabs.Trigger>
     {/each}
   </Tabs.List>

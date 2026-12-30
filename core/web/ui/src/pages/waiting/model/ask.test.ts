@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { inReach, askPayload, keyOf, readerOf, settled, stepText, unsent, type Answer, type Asked } from './ask.ts';
+import { pageWords } from '../../../shared/lang/words.ts';
+const EN = pageWords('en');
 import { sign, type Open } from '../../../entities/phone/model/passkey.ts';
 
 const pressed: Asked = { id: 'a', kind: 'explain', at: 100, isSent: true, state: 'asking', answer: '' };
@@ -84,8 +86,8 @@ test('what is signed names what it is and its project', async () => {
 
 test('a button names its step from the press on, before anything answered', () => {
   const now = { ...pressed, isSent: false };
-  assert.equal(stepText(now, 'explaining…'), 'sending…');
+  assert.equal(stepText(now, 'explaining…', EN), 'sending…');
   const sent = settled({ ...now, isSent: true }, got({}), 101, 'shop');
-  assert.equal(stepText(sent, 'explaining…'), 'waiting for the cockpit…');
-  assert.equal(stepText(settled(sent, got({ state: 'taken' }), 102, 'shop'), 'explaining…'), 'explaining…');
+  assert.equal(stepText(sent, 'explaining…', EN), 'waiting for the cockpit…');
+  assert.equal(stepText(settled(sent, got({ state: 'taken' }), 102, 'shop'), 'explaining…', EN), 'explaining…');
 });

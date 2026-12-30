@@ -6,7 +6,7 @@ import {
   decisionsOf, explanationNotes, explanationOf, gapItems, huntOf, lightOf, NOTE_MARK, seenItemsOf, snapshotOf, storyOf, turnOf, waitsForAnswer,
   type GapItem, type Light, type NoteClass, type SeenItem,
 } from '../../../../../../mod/builtin/jaira-cockpit/hooks/board.ts';
-import { t } from '../../../../../../mod/builtin/jaira-cockpit/hooks/texts.ts';
+import type { PageWords } from '../../../shared/lang/words.ts';
 
 export { NOTE_MARK };
 export type { GapItem, NoteClass };
@@ -40,8 +40,8 @@ export interface Card {
   isAsking: boolean;
   dod: { done: number; superseded: number; total: number };
   hunt: string;
-  // What nobody checked, and why, for a ticket on the short path; else null.
-  shortPath: { left: string; why: string } | null;
+  // The short path the ticket is on, what nobody checked on it, and why; else null.
+  shortPath: { name: string; notChecked: string[]; why: string } | null;
   verdict: string;
   notes: GapItem[];
   // The review's notes were rewritten by a later lane and not kept.
@@ -50,6 +50,8 @@ export interface Card {
   // Where an accept takes it, null where nowhere, and whether that ends it.
   acceptTo: string | null;
   acceptEnds: boolean;
+  // Where a give-back takes it.
+  backTo: string;
   // The definition-of-done items only a person ticks; none while it asks.
   seen: SeenItem[];
   // The ticket as shown, which a decision is about.
@@ -76,10 +78,10 @@ export function cardsOf(answer: Answer): Card[] {
       light: lightOf(w, hunt, notes.map((n) => n.cls)),
       goal: story.goal, what: story.what, why: story.why,
       question: w.question, isAsking: waitsForAnswer(w),
-      dod: story.dod, hunt: t.huntOnHead(hunt?.state ?? ''), verdict: w.verdict,
-      shortPath: w.shortPath === undefined ? null : { left: t.notChecked(w.shortPath.name, w.shortPath.notChecked), why: w.shortPath.why },
+      dod: story.dod, hunt: hunt?.state ?? '', verdict: w.verdict,
+      shortPath: w.shortPath === undefined ? null : { name: w.shortPath.name, notChecked: w.shortPath.notChecked, why: w.shortPath.why },
       notes, notesLost: !w.findingsKnown, recommendation: recommendationOf(explain),
-      acceptTo: w.acceptTo, acceptEnds: w.acceptEnds, seen: waitsForAnswer(w) ? [] : seenItemsOf(show), commit, stand,
+      acceptTo: w.acceptTo, acceptEnds: w.acceptEnds, backTo: w.backTo, seen: waitsForAnswer(w) ? [] : seenItemsOf(show), commit, stand,
     }];
   });
 }
@@ -102,14 +104,12 @@ export type Show = 'all' | 'acceptance' | 'questions';
 export const passes = (c: Card, show: Show) => show === 'all' || (show === 'questions') === (c.question !== '');
 
 // The light and its first reason, as the Acceptance pane writes them.
-export function lightText({ color, reasons }: Light, tr = (text: string) => text): string {
+export function lightText({ color, reasons }: Light, w: PageWords, tr = (text: string) => text): string {
   const first = reasons[0];
-  return `${t.light[color]}: ${first === undefined ? t.lightAccept : tr(t.lightReason(first))}${reasons.length > 1 ? t.lightMore(reasons.length - 1) : ''}`;
+  return `${w.light[color]}: ${first === undefined ? w.lightAccept : tr(w.lightReason(first))}${reasons.length > 1 ? w.lightMore(reasons.length - 1) : ''}`;
 }
 
-export const roundText = (round: number) => t.round(round);
-export const LAST_BACK = t.lastBack;
-export const dodText = ({ done, superseded, total }: Card['dod']) => (total === 0 ? 'no DoD checklist' : t.dodCount(done, total, superseded));
+export const dodText = ({ done, superseded, total }: Card['dod'], w: PageWords) => (total === 0 ? 'no DoD checklist' : w.dodCount(done, total, superseded));
 
 // How long ago, to the minute below an hour: a phone is looked at often.
 export function waited(iso: string | undefined, now: number): string {

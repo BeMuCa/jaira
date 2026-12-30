@@ -321,8 +321,9 @@ func newWebHub(start, allowHost string, logger *log.Logger) *web.Hub {
 	roots := func() []string { return projectRoots(start) }
 	all := &overview{} // without a fetch: the hub fetches every project itself
 	return &web.Hub{
-		Roots: roots,
-		Start: start,
+		Language: func() string { return string(settings.Load().Language) },
+		Roots:    roots,
+		Start:    start,
 		Open: func(root string) (*web.Handle, error) {
 			h, err := openWebProject(root, allowHost, logger)
 			if err == nil {

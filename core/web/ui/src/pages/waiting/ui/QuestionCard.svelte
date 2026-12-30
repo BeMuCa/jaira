@@ -9,6 +9,7 @@
   import { messageOf } from '../model/message';
   import { answerOf, drafted, isChanged, looked, NO_TICKET, recommendedOf, type Draft, type Question } from '../model/question';
   import { waited } from '../model/waiting';
+  import { words } from '@/shared/lang';
 
   // asked is what became of the answer last sent. An option is picked first and
   // sent by Send: a finger that scrolls must not start an agent. The draft is the
@@ -42,9 +43,9 @@
   {#if answer}<p class="whitespace-pre-line"><b>Sends:</b> {answer}</p>{/if}
   {#if changed && !isOver}
     <MessageCard message={messageOf({ kind: 'lookAgain' }, 'This question changed while you were answering it. Your answer is kept; read the question again before you send it.')} isAlert />
-    <Button variant="outline" onclick={() => (draft = looked(question, draft))}>I have looked</Button>
+    <Button variant="outline" onclick={() => (draft = looked(question, draft))}>{words().looked}</Button>
   {/if}
-  <Button size="lg" disabled={isOver || changed || answer === ''} onclick={() => onsend(answer)}>{asked?.state === 'asking' ? stepText(asked, 'passing it on…') : 'Send answer'}</Button>
-  {#if record}<Button variant="outline" disabled={isOver || isClosing} onclick={() => onclose(record)}>Close without an answer</Button>{/if}
+  <Button size="lg" disabled={isOver || changed || answer === ''} onclick={() => onsend(answer)}>{asked?.state === 'asking' ? stepText(asked, words().passing, words()) : words().sendAnswer}</Button>
+  {#if record}<Button variant="outline" disabled={isOver || isClosing} onclick={() => onclose(record)}>{words().dropQuestion}</Button>{/if}
   {#if asked && asked.state !== 'asking'}<MessageCard message={askedMessage(asked, ask.ticket)} />{/if}
 </Card.Root>

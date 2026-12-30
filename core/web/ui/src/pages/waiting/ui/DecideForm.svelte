@@ -4,8 +4,9 @@
   import { Button } from '@/shared/ui/button';
   import { Textarea } from '@/shared/ui/textarea';
   import MessageCard from './MessageCard.svelte';
-  import { askedMessage, LABELS, stepText, type Asked, type Reader } from '../model/ask';
-  import { CHOICES, choicesOf, executeText, planOf, SEEN_HEADING, type Marked } from '../model/decide';
+  import { words } from '@/shared/lang';
+  import { askedMessage, labelsOf, stepText, type Asked, type Reader } from '../model/ask';
+  import { choiceWords, choicesOf, executeText, planOf, type Marked } from '../model/decide';
   import { kindOf, messageOf, type Message } from '../model/message';
   import { NOTE_MARK, type Card } from '../model/waiting';
 
@@ -17,7 +18,9 @@
 
   let refusal = $state.raw<Message>();
   let busy = $state(false);
-  const plan = $derived(planOf(card, marks, typed));
+  const w = $derived(words());
+  const labels = $derived(labelsOf(w));
+  const plan = $derived(planOf(card, marks, typed, w));
   const choices = $derived(choicesOf(card, marks));
 
   async function execute() {
@@ -36,7 +39,7 @@
 </script>
 
 {#if card.seen.length > 0}
-  <p class="mb-1"><b>{SEEN_HEADING}</b></p>
+  <p class="mb-1"><b>{w.checkYourself}</b></p>
   {#each card.seen as item (item.n)}
     <label class="flex min-h-11 items-center gap-2.5"><input class="size-5 shrink-0" type="checkbox" value={item.n} bind:group={marks.seen} /> <span>{item.n}. {item.text}</span></label>
   {/each}
@@ -47,11 +50,11 @@
       {@const why = explained(note.text)}
       <li class="border-t py-3">
         <p class="mb-2" id="note-{card.key}-{i}">{NOTE_MARK[note.cls]} {tr(note.text)}</p>
-        <div class="flex gap-1.5" role="group" aria-labelledby="note-{card.key}-{i}">
-          {#each CHOICES as [choice, label] (choice)}
+        <div class="grid grid-cols-2 gap-1.5 sm:flex" role="group" aria-labelledby="note-{card.key}-{i}">
+          {#each choiceWords(w) as [choice, label] (choice)}
             <Button variant="outline" class="min-w-0 flex-1 px-1" aria-pressed={choices[i] === choice} onclick={() => (marks.choices[i] = choice)}>{#if choices[i] === choice}<CheckIcon aria-hidden="true" />{/if}{label}</Button>
           {/each}
-          <Button variant="ghost" class="min-w-0 flex-1 px-1" aria-describedby="note-{card.key}-{i}" disabled={why?.state === 'asking'} onclick={() => onexplain(note.text)}>{why?.state === 'asking' ? stepText(why, LABELS.explaining) : LABELS.explain}</Button>
+          <Button variant="ghost" class="min-w-0 flex-1 px-1" aria-describedby="note-{card.key}-{i}" disabled={why?.state === 'asking'} onclick={() => onexplain(note.text)}>{why?.state === 'asking' ? stepText(why, labels.explaining, w) : labels.explain}</Button>
         </div>
         {#if why && why.state !== 'asking'}
           {#if why.state === 'failed'}<MessageCard message={askedMessage(why, card.id)} />{:else}<p class="text-muted-foreground mt-2" role="status">{why.answer}</p>{/if}
@@ -64,8 +67,8 @@
 <Textarea id="typed-{card.key}" rows={3} bind:value={typed} placeholder={plan.field.placeholder} />
 <p class="my-3 font-semibold">{plan.summary}</p>
 {#if marks.isChanged}
-  <MessageCard message={messageOf({ kind: 'lookAgain' }, 'This ticket changed while you had it open. Your marks are kept; look at it again before you press Execute.', { ticket: card.id, round: card.round })} isAlert />
-  <Button variant="outline" class="mb-3 w-full" onclick={() => { marks.isChanged = false; refusal = undefined; }}>I have looked</Button>
+  <MessageCard message={messageOf({ kind: 'lookAgain' }, 'This ticket changed while you had it open. Your marks are kept; look at it again before you press the button.', { ticket: card.id, round: card.round })} isAlert />
+  <Button variant="outline" class="mb-3 w-full" onclick={() => { marks.isChanged = false; refusal = undefined; }}>{w.looked}</Button>
 {/if}
 {#if refusal}<MessageCard message={refusal} isAlert />{/if}
-<Button size="lg" class="w-full" disabled={busy || blocked || marks.isChanged} onclick={execute}>{executeText(busy, last, isOver)}</Button>
+<Button size="lg" class="w-full" disabled={busy || blocked || marks.isChanged} onclick={execute}>{executeText(busy, last, isOver, plan.label, w)}</Button>

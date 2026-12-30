@@ -1,14 +1,15 @@
 // What Execute on the phone will do and say: the cockpit's own rules and its
 // own words, so a press here and one in the Acceptance pane mean the same.
 import { executionOf, type GapItem } from '../../../../../../mod/builtin/jaira-cockpit/hooks/board.ts';
-import { executeRefusal, fieldTexts, t, type Refusal } from '../../../../../../mod/builtin/jaira-cockpit/hooks/texts.ts';
+import { executeRefusal, type Refusal } from '../../../../../../mod/builtin/jaira-cockpit/hooks/texts.ts';
+import { executeLabelOf, fieldWords, refusalText } from '../../../../../../mod/builtin/jaira-cockpit/hooks/words.ts';
+import type { PageWords } from '../../../shared/lang/words.ts';
 import type { Decided, PhoneInfo } from '../../../entities/phone/model/types.ts';
 import { messageOf, type Message } from './message.ts';
 import type { Card } from './waiting.ts';
 
 export type Choice = GapItem['choice'];
-export const CHOICES: readonly [Choice, string][] = [['accept', t.choiceOk], ['now', t.choiceFix], ['later', t.choiceTicket]];
-export const SEEN_HEADING = t.checkYourself;
+export const choiceWords = (w: PageWords): [Choice, string][] => [['accept', w.choiceOk], ['now', w.choiceFix], ['later', w.choiceTicket]];
 
 // The person's marks on a card: the choice pressed on a note, in the card's
 // order, undefined where none was and the preselection stands; and the numbers
@@ -44,17 +45,21 @@ export interface Plan {
   // Why it will do nothing; undefined where it does something.
   refusal?: Refusal;
   field: { label: string; placeholder: string };
+  // What the button says: what its press does.
+  label: string;
 }
 
-export function planOf(card: Card, marks: Marks, typed: string): Plan {
+export function planOf(card: Card, marks: Marks, typed: string, w: PageWords): Plan {
   const choices = choicesOf(card, marks);
   const items = card.notes.map((n, i) => ({ ...n, choice: choices[i]! }));
   const unticked = card.seen.filter((s) => !marks.seen.includes(s.n)).map((s) => s.text);
   const e = executionOf(items, typed, card.acceptTo, unticked.length, card.isAsking);
+  const refusal = executeRefusal(card, e, unticked);
   return {
-    summary: t.summary(e.step, e.fix, e.followUps, card.acceptTo ?? '', card.acceptEnds),
-    refusal: executeRefusal(card, e, unticked),
-    field: fieldTexts(card.isAsking, e.asksWhy, items.length > 0),
+    summary: w.summary(e.step, e.fix, e.followUps, card.acceptTo ?? '', card.acceptEnds),
+    refusal: refusal && { ...refusal, text: refusalText(w, card, e, unticked, true) ?? refusal.text },
+    field: fieldWords(w, card.isAsking, e.asksWhy, items.length > 0),
+    label: executeLabelOf(w, e.step, card.acceptTo ?? '', card.backTo),
   };
 }
 
@@ -78,11 +83,11 @@ export const isCockpitGone = (p: PhoneInfo) => p.cockpit === undefined || p.now 
 // What Execute says from the touch on: isSending is the page's own, the rest
 // what became of the decision last sent about the ticket. isOver: it moved the
 // ticket, which the list on the page still shows for a moment.
-export function executeText(isSending: boolean, last: Decided | undefined, isOver: boolean): string {
-  if (isSending) return 'sending…';
-  if (last?.state === 'waiting') return 'sent, waiting for the cockpit…';
-  if (last?.state === 'taken') return 'the cockpit is carrying it out…';
-  return isOver ? 'done' : 'Execute';
+export function executeText(isSending: boolean, last: Decided | undefined, isOver: boolean, label: string, w: PageWords): string {
+  if (isSending) return w.sending;
+  if (last?.state === 'waiting') return w.sentWaiting;
+  if (last?.state === 'taken') return w.carrying;
+  return isOver ? w.pressed : label;
 }
 // readAt: when the list was asked for, on the computer's clock. A list asked
 // for while the cockpit was still at it shows the ticket where it was. That

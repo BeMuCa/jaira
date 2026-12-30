@@ -2,6 +2,7 @@
   import { onMount, untrack } from 'svelte';
   import { newId, useWriter } from '@/entities/phone';
   import { Refused } from '@/shared/api';
+  import { lang, words } from '@/shared/lang';
   import { dateTime } from '@/shared/lib';
   import { Button } from '@/shared/ui/button';
   import * as Card from '@/shared/ui/card';
@@ -21,7 +22,7 @@
   // When away or the phone ends by itself, as a time of day; '' for never.
   let until = $state('');
   const writer = useWriter();
-  const question = $derived(questionOf(projects ?? [], navigator.language));
+  const question = $derived(questionOf(projects ?? [], lang()));
 
   // Only the load started last may write the panel.
   let loads = 0;
@@ -80,8 +81,8 @@
 
 {#snippet choice(name: string, now: Where | undefined, key?: string)}
   <div class="flex flex-wrap gap-1.5" role="group" aria-label={name}>
-    {#each STATES as [state, label] (state)}
-      <Button size="sm" class="touch:min-h-11" variant={now === state ? 'default' : 'outline'} aria-pressed={now === state} disabled={isBusy} onclick={() => press(state, key)}>{label}</Button>
+    {#each STATES as [state] (state)}
+      <Button size="sm" class="touch:min-h-11" variant={now === state ? 'default' : 'outline'} aria-pressed={now === state} disabled={isBusy} onclick={() => press(state, key)}>{words()[state]}</Button>
     {/each}
   </div>
 {/snippet}
@@ -115,7 +116,7 @@
             {@render choice(p.name, p.state, p.key)}
             <div class="mt-1.5 flex flex-wrap items-center gap-2 text-sm">
               <!-- On takes this device's signature; off is anybody's. -->
-              <Button size="sm" class="touch:min-h-11" variant={p.mandate ? 'default' : 'outline'} aria-pressed={p.mandate === true} disabled={isBusy || (!p.mandate && !isUnlocked)} onclick={() => send({ key: p.key, mandate: !p.mandate })}>Teamlead accepts for me</Button>
+              <Button size="sm" class="touch:min-h-11" variant={p.mandate ? 'default' : 'outline'} disabled={isBusy || (!p.mandate && !isUnlocked)} onclick={() => send({ key: p.key, mandate: !p.mandate })}>{p.mandate ? words().mandateOff : words().mandateOn}</Button>
               <span class="text-muted-foreground">{mandateOf(p)}{#if !p.mandate && !isUnlocked}{' '}Unlock this device to turn it on.{/if}</span>
             </div>
           </li>

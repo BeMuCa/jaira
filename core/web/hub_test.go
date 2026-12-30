@@ -110,6 +110,14 @@ func TestHubWithoutProjects(t *testing.T) {
 	}
 }
 
+func TestHubSaysThePersonsLanguage(t *testing.T) {
+	hub, _ := testHub(t, &[]string{}, "")
+	hub.Language = func() string { return "Deutsch" }
+	if got := strings.TrimSpace(do(t, hub.Handler(), "GET", "/api/projects", "").Body.String()); got != `{"start":"","projects":[],"language":"Deutsch"}` {
+		t.Errorf("got %s", got)
+	}
+}
+
 // A write reaches the project in its path and no other, and one that names
 // none reaches nobody.
 func TestHubWritesIntoTheNamedProjectOnly(t *testing.T) {
