@@ -615,7 +615,7 @@ func includes(s, name string) bool {
 	for _, line := range strings.Split(s, "\n") {
 		if t := strings.TrimRight(line, " \t"); t == "@"+name || t == "@./"+name {
 			above := s[:at]
-			if (prev == "" || strings.HasSuffix(prev, "-->")) &&
+			if (prev == "" || strings.HasPrefix(prev, "<!--") && strings.HasSuffix(prev, "-->")) &&
 				!strings.Contains(above, "```") && !strings.Contains(above, "~~~") &&
 				strings.LastIndex(above, "<!--") <= strings.LastIndex(above, "-->") {
 				return true

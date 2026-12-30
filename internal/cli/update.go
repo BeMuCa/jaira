@@ -186,8 +186,9 @@ CLAUDE.md, so 'agents' deletes a CLAUDE.md left empty and puts an
 '@AGENTS.md' import into one that still holds anything else.
 
 Where one of the two includes the other with a paragraph line that is only
-'@AGENTS.md' (in CLAUDE.md), with no code block above it,, the section stands in the included file alone and a second copy is
-removed; a choice that would put it into the including file only is refused.
+'@AGENTS.md' (in CLAUDE.md), with no code block above it, the section stands
+in the included file alone and a second copy is removed; a choice that would
+put it into the including file only is refused.
 
 It never changes whether this board is shared: 'jaira init' makes a new board
 private, 'jaira share' publishes it, and re-adding the ignore entry to a shared

@@ -1,7 +1,7 @@
 ---
 id: 01MAY10PPX8BHD7G4GY06X32GG
 title: "Der jaira-Block in AGENTS.md und CLAUDE.md kostet bei jeder Anfrage: nur einmal schreiben und kuerzen"
-status: in-progress
+status: testing
 ready: true
 creator: alex
 assignee: Sascha
@@ -25,7 +25,7 @@ related:
   - 01MASY0EJRATMDH2TF73CFN1YW
 commits: []
 created-at: 2026-12-28T09:51:58Z
-updated-at: 2026-12-30T14:25:19Z
+updated-at: 2026-12-30T14:32:28Z
 updated-by: Sascha
 assigned-by: Sascha
 worker-on: "73ae-5413-18d7-ffe3-8431 2026-12-30T13:08:13Z"
@@ -112,3 +112,13 @@ back-count: "0"
 - **2026-12-30 14:25 · Sascha** — waiting: core/board tests after the include correction since 14:25
 - **2026-12-30 14:25 · Sascha** — decision (worker 2026-12-30): third send-back from testing, always the include check guessing markdown. The guess goes: no fence or span state at all. An include is a line that is exactly '@AGENTS.md' or '@./AGENTS.md', after a blank line, a line ending '-->' or the file start, with no ``` or ~~~ anywhere above and no open '<!--'. Anything else is a miss: two blocks stay, as before this ticket, nothing is removed. Cost: a CLAUDE.md with a code block above its import, or an import inside a sentence, is not deduplicated.
 - **2026-12-30 14:25 · Sascha** — testing: note: pre-existing: hunt - setClaudeImport's hasLine counts an '@AGENTS.md' example in code as an import (core/board/announce.go, from aff2304a2), so --agent-file agents may add no import; same subject, for the person to decide
+- **2026-12-30 14:26 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 14:26 · Sascha** — worked: critique on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 14:26 · Sascha** — worked: optimize on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 14:26 · Sascha** — waiting: fourth hunt reading and affected tests since 14:26
+- **2026-12-30 14:31 · Sascha** — bughunt: change: internal/cli/update.go:189 - class: broken text in user-facing help; example: "jaira update --help" prints "with no code block above it,, the section stands" (double comma); read (git diff c6884454b)
+- **2026-12-30 14:31 · Sascha** — bughunt: change: core/board/announce.go:614 - class: any line ending in "-->" is taken for a comment line, so "starting a paragraph" is not held; example: "x `a -->" + "@AGENTS.md" + "`" (a code span, no import) counts as an include and jaira update would remove the second block; contrived input, hence no blocker; ran: scratch overlay test of includes() in core/board (returns true)
+- **2026-12-30 14:31 · Sascha** — bughunt: pre-existing: core/board/announce.go:911 (hasLine at 926) - class: any line reading "@AGENTS.md" after trimming counts as an import when deciding whether to add one, code blocks included; example: CLAUDE.md with the block and "@AGENTS.md" only inside a ``` fence, "jaira update --agent-file agents" removes the block and adds no import, so Claude Code gets no jaira block; blame: aff2304a2 (before the ticket); ran: scratch overlay test of ChooseAgentFiles (claude, then agents: blockCLAUDE=false, no jaira import added)
+- **2026-12-30 14:32 · Sascha** — hunt report: 3 findings, 2 change (0 blockers), 1 pre-existing, notes on 6X32GG | read as diff since c6884454b: announce.go, include_test.go, notes/6X32GG.md, update.go, plus includedFile/dropSecondBlock/chooseAgentFiles/setClaudeImport around it | not checked: whether Claude Code imports an "@AGENTS.md" paragraph inside a <pre> block (includes() counts it)
+- **2026-12-30 14:32 · Sascha** — bughunt: done at b045de7c6 - fix check, 3 findings (2 change, 0 of them blockers, 1 pre-existing); concurrency, error paths, input, permissions checked; files: README.md core/agentfile/agentfile.go core/board/announce.go core/board/announce_test.go core/board/arrival_test.go core/board/include_test.go core/release/notes/6X32GG.md docs/COMMANDS.md internal/cli/guide.go internal/cli/root.go internal/cli/update.go
+- **2026-12-30 14:32 · Sascha** — waiting: affected tests after the two small hunt notes since 14:32

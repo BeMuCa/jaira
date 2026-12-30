@@ -232,7 +232,7 @@ func TestAnIncludeThatCouldBeReadOtherwiseIsMissed(t *testing.T) {
 	for _, text := range []string{
 		"Read @AGENTS.md.\n", "Text\n@AGENTS.md\n", "```\n    ```\n\n@AGENTS.md\n```\n",
 		"> ```\n> @AGENTS.md\n> ```\n", "- ```sh\n  ```\n\n```\n\n@AGENTS.md\n```\n",
-		"Type `` <!-- `` here.\n```\n-->\n\n@AGENTS.md\n```\n", "> quoted\n@AGENTS.md\n", "`\n@AGENTS.md\n`\n",
+		"Type `` <!-- `` here.\n```\n-->\n\n@AGENTS.md\n```\n", "> quoted\n@AGENTS.md\n", "`\n@AGENTS.md\n`\n", "x `a -->\n@AGENTS.md\n`\n",
 	} {
 		if includes(text, "AGENTS.md") {
 			t.Errorf("%q counted as an include", text)
