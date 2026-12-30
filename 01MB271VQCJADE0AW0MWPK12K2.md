@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:25Z
-updated-at: 2026-12-30T12:49:01Z
+updated-at: 2026-12-30T12:49:28Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -25,7 +25,7 @@ outcome-what: "H hands a ticket over and T takes one, on a card and in the open 
 outcome-why: "A ticket could be handed over only in a terminal and only with the branch, and whoever lost a ticket was never told why."
 outcome-resolves: "Each item names its test. Checked myself: concurrency (a ticket that changed hands while the message was typed is left alone; every write under the ticket's lock), error paths (what was typed stays under a refusal), unusual input (line breaks, no people, 26 people in a low window, nobody to tell), permissions (the owner check of Mutate and Pull holds for all new paths; home directories are taken out of the message)."
 executed-by: opus-5-6 low
-review-summary: none
+review-summary: "On the board, H opens a window on a card or in the open ticket: choose a person, write a message or leave it empty, enter hands the ticket over, esc writes nothing. T does the same for taking a ticket from whoever holds it. No branch is pushed there. On the command line 'jaira handover --no-branch' hands over the ticket alone, and 'jaira take --message' and 'jaira pull --steal --message' say why it was taken. All of them keep the text in the one field handover-message and in the progress note, so the other person reads it under HANDED TO YOU or TAKEN OVER and later on the ticket in the row 'message'. A ticket that changed hands while the message was typed is left alone and the text stays. A field may now start with '-' or '?', and a tab in it is kept. The role jaira says when to hand over and that a message belongs to it. Full review, driven by hand as two people on a throwaway board."
 review-gaps: |-
   note: known limits, left on the word of the teamlead decision of 2026-12-30 (at the end of the hunts only lost data, unwanted writes, leaks, crashes and broken criteria are corrected):
   note: while the window of H or T is open, an error that arrives in the background closes it and the message typed so far is gone; nothing was sent.
