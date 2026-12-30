@@ -1,7 +1,7 @@
 ---
 id: 01MB271J56NWN8B5ZP9QDNKCYF
 title: "Beim Ablehnen mit R fragt ein Fenster nach und erklaert, was passiert"
-status: critique
+status: optimize
 ready: true
 creator: Berk
 goal: "Wer auf dem Board R drueckt, sieht erst ein Fenster, das erklaert, was Ablehnen bewirkt, und lehnt nur mit einer zweiten, bewussten Taste ab."
@@ -67,3 +67,4 @@ review-summary: none
 ## Progress
 - **2026-12-30 05:35 · Berk** — decision (worker 2026-12-30): enter on the buttons does nothing, so two enters never reject; backspace there goes back to the reason. Without a reason rejected-why says 'no reason given'. 'jaira reject' keeps asking for --why.
 - **2026-12-30 05:36 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-30 05:38 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
