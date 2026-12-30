@@ -229,6 +229,17 @@ func Probe(root string) (inRepo, ignored bool) {
 // repository) is an error, never "not ignored". Ignored, by contrast, only
 // says whether jaira's own entry is written.
 func GitIgnores(root, path string) (by string, err error) {
+	by, err = gitIgnores(root, path)
+	if err == nil && strings.HasSuffix(by, ":") && strings.HasSuffix(path, "/") {
+		// An empty pattern: git reads one off a blank line that ends in CRLF, and
+		// takes it to match any path that ends in a slash. It ignores nothing, and
+		// may hide the rule that does. A file in there shows which.
+		return gitIgnores(root, path+ticket.IgnoreProbe)
+	}
+	return by, err
+}
+
+func gitIgnores(root, path string) (by string, err error) {
 	// -z goes with --stdin only.
 	cmd := exec.Command("git", "-C", root, "check-ignore", "-v", "-z", "--stdin")
 	cmd.Stdin = strings.NewReader(path + "\x00")

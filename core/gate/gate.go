@@ -44,9 +44,14 @@ const (
 	CodeVerdictSendBack = "verdict_sends_back"
 	CodeNeedsBughunt    = "needs_bughunt"
 	CodeHuntUncommitted = "hunt_uncommitted"
+	CodeNeedsClosing    = "needs_closing_hunt"
 	// CodeNeedsApproval: the lane requires-approval of a lane the ticket
 	// was never let out of by a person.
 	CodeNeedsApproval = "needs_approval"
+	// CodeNeedsRedTest and CodeShortPathJump: the short path leaves lanes out,
+	// and what is left of it is walked in full.
+	CodeNeedsRedTest  = "needs_red_test"
+	CodeShortPathJump = "short_path_jump"
 )
 
 // Violation is one reason a move was refused. Field is set when the fix is to
@@ -127,12 +132,27 @@ type Request struct {
 	// require a human to release a ticket rely on it.
 	Interactive bool
 
+	// Landed marks a move core/move put into an earlier lane than the one asked
+	// for, because the ticket left the short path. The lane it leaves passed the
+	// work, so this is no send-back of that lane and max-rounds does not count it.
+	Landed bool
+
 	// ByPerson marks a move a person made — in the board, or typed at a
 	// terminal. It opens no gate a person's hand is needed for (Interactive
 	// does that); it only exempts the move from a loop lane's max-rounds,
 	// because that limit exists to hand the decision to a person, and this
 	// move is that person deciding.
 	ByPerson bool
+
+	// ByMandate marks the teamlead's move for a person who is away and let it
+	// accept for them (core/away). It opens the lane the work is accepted in,
+	// into the terminal lane alone, and only for what mandateOwes finds whole.
+	ByMandate bool
+
+	// OwnNames are the names whose tickets the mandate covers: identity.Own, for
+	// Actor and ActorAliases follow the people list, which others write too. None is
+	// empty.
+	OwnNames []string
 
 	// NewAssignee accompanies a move that also hands the ticket to someone
 	// else. A hand-over is always allowed, regardless of who currently owns
@@ -211,6 +231,12 @@ type Env struct {
 	// lane a person releases, on a board that runs hunts; nil means no
 	// check, which is right for a caller without a repository.
 	Hunt func(t *ticket.Ticket) HuntReport
+
+	// Outgrown says why a ticket's change is no longer one for the short
+	// path, "" while it is. core/move asks it, not CheckAdvance: a change that
+	// outgrew the path is no refusal, the ticket goes on along the full one.
+	// nil means no check, which is right for a caller without a repository.
+	Outgrown func(t *ticket.Ticket) (string, error)
 }
 
 // HuntReport is what Env.Hunt answers. State is the newest finished hunt's
@@ -221,6 +247,8 @@ type HuntReport struct {
 	State       string
 	At          string
 	Head        string
+	// ClosingDue: a hunt found a blocker and no closing hunt ran since.
+	ClosingDue bool
 }
 
 // CheckAdvance decides whether t may move to req.To.
@@ -323,6 +351,15 @@ func CheckAdvance(env Env, t *ticket.Ticket, req Request) Violations {
 			Message: fmt.Sprintf(
 				"this ticket does not use the %q step: its Options checklist does not tick %q. Skip to the next step, or tick the option with 'jaira dod %s --option %s'",
 				target.ID, target.RequiresOption, ticket.Handle(t.ID), ticket.ShellWord(target.RequiresOption)),
+		})
+	}
+
+	if target.LeftOut(t) {
+		vs = append(vs, Violation{
+			Code: CodeStepNotChosen,
+			Message: fmt.Sprintf(
+				"%s is on the short path (%s), which leaves %q out: go on to the next lane, or put the ticket back on the full path with 'jaira set %s %s='",
+				ticket.Handle(t.ID), t.ShortPath, target.ID, ticket.Handle(t.ID), ticket.FieldShortPath),
 		})
 	}
 
@@ -470,12 +507,11 @@ func CheckAdvance(env Env, t *ticket.Ticket, req Request) Violations {
 	// alternative was --force for every send-back, and --force switches off
 	// every other refusal along with this one.
 	if cur, ok := env.Lanes.Get(t.Status); ok && cur.RequiresHumanExit && to > from && !req.Interactive {
-		vs = append(vs, Violation{
-			Code: CodeNeedsHuman,
-			Message: fmt.Sprintf(
-				"lane %q is a human checkpoint: open the board and sign this off, or accept it there. An agent cannot move a ticket on from it, only back to an earlier lane",
-				cur.ID),
-		})
+		if Accepts(env.Lanes, t.Status, target.ID, req.ByMandate) {
+			vs = append(vs, mandateOwes(env, t, cur, target, req)...)
+		} else {
+			vs = append(vs, needsHuman(cur))
+		}
 	}
 
 	// A loop lane that keeps finding more stops after max-rounds send-backs in
@@ -487,7 +523,7 @@ func CheckAdvance(env Env, t *ticket.Ticket, req Request) Violations {
 	// a lane a person answers in — the very move the refusal prescribes,
 	// which on a board drawing that lane earlier is itself a send-back.
 	if cur, ok := env.Lanes.Get(t.Status); ok && !req.Interactive && !req.ByPerson &&
-		!target.AsksPerson() && env.Lanes.SendsBack(t.Status, req.To) {
+		!req.Landed && !target.AsksPerson() && env.Lanes.SendsBack(t.Status, req.To) {
 		if left, limited := cur.RoundsLeft(t); limited && left == 0 {
 			where := "the lane a person answers in"
 			if p := env.Lanes.PersonLane(cur); p != "" {
@@ -577,6 +613,10 @@ func CheckAdvance(env Env, t *ticket.Ticket, req Request) Violations {
 		}
 	}
 
+	if t.Bugfix() && t.Status != target.ID && !req.Interactive {
+		vs = append(vs, shortPathOwes(env.Lanes, t, target)...)
+	}
+
 	// A ticket that changed code reaches the lane a person releases only
 	// with a bug hunt that covers HEAD. Before this the gate never read the
 	// hunt: a commit after the last hunt changed the hunted files and the
@@ -585,7 +625,7 @@ func CheckAdvance(env Env, t *ticket.Ticket, req Request) Violations {
 	// them — and neither is a board without a lane that owes hunt-verdict:
 	// it never runs hunts, and demanding one there would refuse every move.
 	if target.RequiresHumanExit && t.Status != target.ID && !req.Interactive &&
-		env.Hunt != nil && runsHunts(env.Lanes) {
+		env.Hunt != nil && env.Lanes.RunsHunts(t) {
 		vs = append(vs, huntAgainstMove(env.Hunt(t), t, target)...)
 	}
 
@@ -599,6 +639,87 @@ func CheckAdvance(env Env, t *ticket.Ticket, req Request) Violations {
 	}
 
 	return vs
+}
+
+func needsHuman(cur *lane.Lane) Violation {
+	return Violation{
+		Code: CodeNeedsHuman,
+		Message: fmt.Sprintf(
+			"lane %q is a human checkpoint: open the board and sign this off, or accept it there. An agent cannot move a ticket on from it, only back to an earlier lane",
+			cur.ID),
+	}
+}
+
+// Accepts reports whether a move from one lane to another is one the mandate
+// covers: out of the lane a person accepts work in, into the terminal one. A
+// person's checkpoint before the work, or one that asks, is none.
+func Accepts(lanes *lane.Set, from, to string, byMandate bool) bool {
+	target, known := lanes.Get(to)
+	return byMandate && known && target.Terminal && AwaitsAcceptance(lanes, from)
+}
+
+// AwaitsAcceptance reports whether a ticket in the lane id waits for a person to
+// accept its work.
+func AwaitsAcceptance(lanes *lane.Set, id string) bool {
+	l, ok := lanes.Get(id)
+	return ok && acceptsWork(lanes, l)
+}
+
+// mandateOwes is what keeps the teamlead from accepting t for a person who is
+// away. It holds more than a person's own hand has to: nobody looks again. The CI
+// is asked where the work arrives, by 'jaira roles pr-gate --merge'.
+func mandateOwes(env Env, t *ticket.Ticket, cur, target *lane.Lane, req Request) Violations {
+	var vs Violations
+	h := ticket.Handle(t.ID)
+	owes := func(code, field, format string, args ...any) {
+		vs = append(vs, Violation{Code: code, Field: field, Message: fmt.Sprintf(format, args...) + "; it waits for the person"})
+	}
+	if !slices.ContainsFunc(req.OwnNames, func(n string) bool { return strings.EqualFold(strings.TrimSpace(n), strings.TrimSpace(t.Assignee)) }) {
+		owner := env.People.Canonical(t.Assignee)
+		if owner == "" {
+			owner = "nobody"
+		}
+		owes(CodeNotOwner, "", "%s belongs to %s, and the mandate covers only the tickets of the person who gave it (if that is a name of theirs too, they add it as a line to ~/.jaira/identity)", h, owner)
+	}
+	if strings.TrimSpace(t.Question) != "" {
+		owes(CodeNeedsHuman, ticket.FieldQuestion, "%s carries an open question", h)
+	}
+	if complete, _ := t.DoDComplete(); !complete && !target.RequiresNonModelSignal {
+		owes(CodeNeedsSignal, ticket.FieldDoD, "the definition of done of %s is not met", h)
+	}
+	reviewed := false
+	for _, l := range env.Lanes.Lanes[:env.Lanes.Index(cur.ID)] {
+		if l.Context != lane.ContextFresh || !l.OnPath(t) {
+			continue
+		}
+		reviewed = true
+		for _, f := range OutputOwed(l, t) {
+			owes(CodeMissingProduces, f, "lane %q, the review by a fresh agent, still owes %s", l.ID, f)
+		}
+		if slices.Contains(l.OutputProduces, ticket.FieldReviewVerdict) && t.ReviewVerdict != "" && t.ReviewRound != ticket.CurrentRound(t) {
+			owes(CodeMissingProduces, ticket.FieldReviewVerdict, "the verdict of lane %q is not from round %d, the one %s is in", l.ID, ticket.CurrentRound(t), h)
+		}
+	}
+	if !reviewed {
+		owes(CodeNeedsHuman, "", "no fresh agent reviews %s on this board", h)
+	}
+	if NamesBlocker(t) {
+		owes(CodeVerdictSendBack, ticket.FieldReviewGaps, "the review of %s names a blocker", h)
+	}
+	if env.Hunt != nil && env.Lanes.RunsHunts(t) {
+		vs = append(vs, huntAgainstMove(env.Hunt(t), t, target)...)
+	}
+	return vs
+}
+
+// NamesBlocker reports a review whose gaps carry a blocker line.
+func NamesBlocker(t *ticket.Ticket) bool {
+	for _, line := range strings.Split(t.ReviewGaps, "\n") {
+		if strings.HasPrefix(strings.ToLower(strings.TrimLeft(line, " \t-*•")), "blocker:") {
+			return true
+		}
+	}
+	return false
 }
 
 // docScalar reads a field this package does not model off the ticket's
@@ -635,14 +756,49 @@ func HasReceipt(t *ticket.Ticket, laneID string) bool {
 	return first == ReceiptKey(t, laneID)
 }
 
-// runsHunts reports a board with a lane that owes hunt-verdict.
-func runsHunts(set *lane.Set) bool {
-	for _, l := range set.Lanes {
-		if slices.Contains(l.OutputProduces, "hunt-verdict") {
-			return true
+// shortPathOwes holds a ticket on the short path to the steps that are left of
+// it. On the full path a lane jumped over is one check of many; here every one
+// left is there because nothing else covers it. So nobody judges the work —
+// the fresh review, then the person — before each agentic lane in front has
+// written what it owes and a red test is named, and the fresh review itself is
+// never jumped, not even on the verdict of an earlier round.
+func shortPathOwes(set *lane.Set, t *ticket.Ticket, target *lane.Lane) Violations {
+	judges := target.Context == lane.ContextFresh || target.RequiresHumanExit
+	from, to := set.Index(set.CameTo(t)), set.Index(target.ID)
+	if !judges || target.RequiresQuestion || to <= from {
+		return nil
+	}
+	var vs Violations
+	h := ticket.Handle(t.ID)
+	if !fieldFilled(t, ticket.FieldRedTest) {
+		vs = append(vs, Violation{
+			Code:  CodeNeedsRedTest,
+			Field: ticket.FieldRedTest,
+			Message: fmt.Sprintf(
+				"%s is on the short path (%s), which needs a test that fails without the change before lane %q: run it once without the change, then 'jaira set %s %s=\"<test>: <how it failed>\"'",
+				h, t.ShortPath, target.ID, h, ticket.FieldRedTest),
+		})
+	}
+	for i, l := range set.Lanes[:to] {
+		if !l.Agentic || !l.OnPath(t) || l.ID == t.Status {
+			continue // the lane being left is asked for its output above
+		}
+		if i > from && l.Context == lane.ContextFresh {
+			vs = append(vs, Violation{
+				Code:    CodeShortPathJump,
+				Message: fmt.Sprintf("%s is on the short path (%s), which never goes past lane %q: move it there first", h, t.ShortPath, l.ID),
+			})
+			continue
+		}
+		for _, f := range OutputOwed(l, t) {
+			vs = append(vs, Violation{
+				Code:    CodeShortPathJump,
+				Field:   f,
+				Message: fmt.Sprintf("%s is on the short path (%s), and lane %q still owes %s", h, t.ShortPath, l.ID, f),
+			})
 		}
 	}
-	return false
+	return vs
 }
 
 // huntAgainstMove refuses a ticket that changed code and whose newest hunt
@@ -661,7 +817,15 @@ func huntAgainstMove(r HuntReport, t *ticket.Ticket, target *lane.Lane) Violatio
 	var msg string
 	switch r.State {
 	case "ok", "skipped":
-		return nil
+		if !r.ClosingDue {
+			return nil
+		}
+		return Violations{{
+			Code: CodeNeedsClosing,
+			Message: fmt.Sprintf(
+				"a bug hunt found a blocker on %s, and since then only the corrections were read: lane %q needs one closing hunt over the whole change. Run /jaira-role-bughunt %s ('jaira hunt %s' says what it reads; a role that does not know that command is updated by 'jaira update --roles --lanes'), then try this move again — or, as the person deciding, pass --force",
+				h, target.ID, h, h),
+		}}
 	case "unknown":
 		return Violations{{
 			Code: CodeHuntUncommitted,
@@ -745,7 +909,7 @@ func OutputOwed(l *lane.Lane, t *ticket.Ticket) []string {
 		return nil
 	}
 	var owed []string
-	for _, f := range l.OutputProduces {
+	for _, f := range l.Owes(t) {
 		if !fieldFilled(t, f) {
 			owed = append(owed, f)
 		}
@@ -989,7 +1153,7 @@ func Actionable(env Env, t *ticket.Ticket) bool {
 // skipped reports whether a lane is not part of this ticket's path, so its
 // output contract does not apply to a ticket passing through.
 func skipped(l *lane.Lane, t *ticket.Ticket) bool {
-	return l.RequiresOption != "" && !t.OptionSet(l.RequiresOption)
+	return l.LeftOut(t) || l.RequiresOption != "" && !t.OptionSet(l.RequiresOption)
 }
 
 // DeclaredBy answers which installed lanes declare each producible field, in

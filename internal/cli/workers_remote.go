@@ -78,7 +78,7 @@ func findPeer(node *remote.Node, name string) (remote.Peer, error) {
 	return p, err
 }
 
-// sendCommand sends one of the four commands to the computer called on.
+// sendCommand sends one of the commands to the computer called on.
 func sendCommand(cmd *cobra.Command, on string, c remote.Command) (id string, err error) {
 	node, err := remoteNode()
 	if err != nil {
@@ -121,29 +121,30 @@ func startOn(cmd *cobra.Command, t *ticket.Ticket, on string) error {
 	if blob == "" {
 		return fail(ExitValidation, "not_on_ref", "%s is not on its ref, so the other computer cannot see it: jaira fetch sends it", handle)
 	}
-	if !t.RefOnly && !t.BehindRef {
-		// What the person saw is the file here, and the worker there gets the ref.
-		raw, err := os.ReadFile(t.Path)
-		if err != nil {
-			return err
-		}
-		sent, _, err := refs.Repo.Read(t.ID)
-		if err != nil {
-			return err
-		}
-		lf := func(b []byte) []byte { return bytes.ReplaceAll(b, []byte("\r\n"), []byte("\n")) }
-		if !bytes.Equal(lf(raw), lf(sent)) {
-			return fail(ExitValidation, "not_sent", "the file of %s here is not what is on its ref, which is what the worker there would read. Run 'jaira fetch', look at the ticket and start it again", handle)
-		}
+	// What the person saw is the newest state here, or a file that is no copy of
+	// it, and the worker there gets what the remote has.
+	shown, _, err := refs.Repo.ReadNewest(t.ID)
+	if err == nil && !t.RefOnly && !t.BehindRef {
+		shown, err = os.ReadFile(t.Path)
 	}
-	err = withScripts(func(dir worker.Scripts) error {
-		had, err := findWorkers(cmd.Context(), dir, handle, "worker", "dispatch")
-		if err == nil && slices.ContainsFunc(had, found.runs) {
-			return fail(ExitValidation, "already_running", "%s has a worker on this computer: 'jaira worker stop %s' first", handle, handle)
-		}
-		return err
-	})
 	if err != nil {
+		return err
+	}
+	sent, _, err := refs.Repo.Read(t.ID)
+	if err != nil {
+		return err
+	}
+	lf := func(b []byte) []byte { return bytes.ReplaceAll(b, []byte("\r\n"), []byte("\n")) }
+	if !bytes.Equal(lf(shown), lf(sent)) {
+		return fail(ExitValidation, "not_sent", "%s as it stands here is not what is on its ref, which is what the worker there would read. Run 'jaira fetch', look at the ticket and start it again", handle)
+	}
+	node, err := remoteNode()
+	if err != nil {
+		return err
+	}
+	if to, err := findPeer(node, on); err != nil {
+		return err
+	} else if err := noSecond(cmd.Context(), t.ID, to); err != nil {
 		return err
 	}
 	branch := workerBranch(t.ID)
@@ -158,46 +159,36 @@ func startOn(cmd *cobra.Command, t *ticket.Ticket, on string) error {
 	return err
 }
 
+// runsOn says whether that computer listed a worker of the ticket last.
+func runsOn(node *remote.Node, p remote.Peer, handle string) (bool, error) {
+	all, err := node.Computers()
+	return slices.ContainsFunc(all, func(c remote.Computer) bool {
+		return c.ID == p.ID && listsCarrier(c, handle)
+	}), err
+}
+
 // statusOn asks another computer how its workers do, and waits for the answer.
 func statusOn(cmd *cobra.Command, on string) error {
 	id, err := sendCommand(cmd, on, remote.Command{Op: remote.Status})
 	if err != nil {
 		return err
 	}
-	node := refs.Remote()
-	for deadline := time.Now().Add(2 * time.Minute); time.Now().Before(deadline); {
-		select {
-		case <-cmd.Context().Done():
-			return cmd.Context().Err()
-		case <-time.After(3 * time.Second):
-		}
-		if refs.Repo.Fetch() != nil {
-			continue
-		}
-		in, err := node.Read()
-		if err != nil {
-			return err
-		}
-		i := slices.IndexFunc(in.Events, func(e remote.Got) bool { return e.Event.For == id })
-		if i < 0 {
-			continue
-		}
-		e := in.Events[i]
-		if err := inbox.Ack(node.Box.Dir, "worker:"+e.ID); err != nil {
-			return err
-		}
-		if e.Event.Kind != remote.Report {
-			return fail(ExitValidation, "refused", "%s: %s", e.From.Called(), e.Event)
-		}
-		if g.jsonOut {
-			return emit(cmd.OutOrStdout(), map[string]any{"on": e.From.Called(), "status": e.Event.Text})
-		}
-		for _, l := range strings.Split(e.Event.Text, "; ") {
-			fmt.Fprintln(cmd.OutOrStdout(), inbox.Clean(l))
-		}
-		return nil
+	e, err := awaitReply(cmd.Context(), refs.Remote(), id, 2*time.Minute, func(remote.Kind) bool { return true })
+	switch {
+	case err != nil:
+		return err
+	case e == nil:
+		return fail(ExitError, "no_answer", "%s did not answer in two minutes: does 'jaira worker listen' run there? A late answer goes into 'jaira inbox'", on)
+	case e.Event.Kind != remote.Report:
+		return fail(ExitValidation, "refused", "%s: %s", e.From.Called(), e.Event)
 	}
-	return fail(ExitError, "no_answer", "%s did not answer in two minutes: does 'jaira worker listen' run there? A late answer goes into 'jaira inbox'", on)
+	if g.jsonOut {
+		return emit(cmd.OutOrStdout(), map[string]any{"on": e.From.Called(), "status": e.Event.Text})
+	}
+	for _, l := range strings.Split(e.Event.Text, "; ") {
+		fmt.Fprintln(cmd.OutOrStdout(), inbox.Clean(l))
+	}
+	return nil
 }
 
 func newWorkerAnswerCmd() *cobra.Command {
@@ -248,7 +239,7 @@ func newWorkerAllowCmd() *cobra.Command {
 		Use:   "allow [<fingerprint>]",
 		Short: "Let another computer of yours start workers here, or list your computers",
 		Long: `Without a fingerprint, lists your computers: those whose message key you confirmed
-with 'jaira people trust', and whether each may start workers here.
+with 'jaira people trust --own', and whether each may start workers here.
 
 With one, lets that computer start, stop, ask about and answer workers in this
 clone, while 'jaira worker listen' runs. Whoever holds that computer then runs an
@@ -288,7 +279,7 @@ A person types this at a terminal; it is refused anywhere else.`,
 					fmt.Fprintf(w, "%s  %-16s %s\n", p.Fingerprint, cmp.Or(inbox.Clean(p.Name), "-"), state)
 				}
 				if len(peers) == 1 {
-					fmt.Fprintf(w, "No other confirmed computer. Confirm one with: jaira people trust -- '%s' <fingerprint>\n", strings.ReplaceAll(identity(), "'", `'\''`))
+					fmt.Fprintf(w, "No other confirmed computer. Confirm one with: %s\n", inbox.TrustOwnCommand(identity(), "<fingerprint>"))
 				}
 				return nil
 			}
@@ -297,7 +288,7 @@ A person types this at a terminal; it is refused anywhere else.`,
 			}
 			p, err := node.Allow(args[0], !rm)
 			if errors.Is(err, remote.ErrNoPeer) {
-				return fail(ExitNotFound, "no_such_computer", "%s: %v. 'jaira people trust' confirms a key", args[0], err)
+				return fail(ExitNotFound, "no_such_computer", "%s: %v. 'jaira people trust --own' confirms a key", args[0], err)
 			}
 			if err != nil {
 				return err
@@ -420,18 +411,20 @@ func newWorkerListenCmd() *cobra.Command {
 		Use:   "listen",
 		Short: "Start workers here when another computer of yours asks for it",
 		Long: `Runs until it is ended, and carries out what your other computers send with
-'jaira worker start|stop|ls|answer --on <this computer>'. Leave it running in a
+'jaira worker start|stop|ls|answer|continue --on <this computer>'. Leave it running in a
 terminal of its own - inside Herdr the workers get tabs there, elsewhere they are
 background sessions of Claude Code.
 
 Only computers a person allowed here with 'jaira worker allow' are heard, and
-only these four commands exist; no text is ever run. A start names the ticket as
+only these commands exist; no text is ever run. A start names the ticket as
 the person saw it: if it was changed since, nothing starts and they are told. A
 command that is older than an hour or was carried out before does nothing.
 
 It needs "max-workers" in ~/.jaira/settings.json. When that many run, or less
 than 1 GB is free, a start waits in line. What happens to a worker started this
-way is sent back: started, each lane, a question, a dialog, done, gone.
+way is sent back: started, each lane, a question, a dialog, done, gone, and that it
+stands still in an agent's lane for 5 minutes (20 where the newest note on the
+ticket starts with 'waiting:').
 
 One runs per repository on a computer: with several clones, in the one where the
 workers are to run. --once looks a single time and ends.`,
@@ -529,20 +522,135 @@ func hostName() string {
 	return name
 }
 
-// remoteHost carries the four commands out here, each through what the command of the
+// remoteHost carries the commands out here, each through what the command of the
 // same name does.
 type remoteHost struct{}
 
-func (remoteHost) State(_ context.Context, id string) (blob, tip string, err error) {
+func (remoteHost) State(_ context.Context, id string) (remote.State, error) {
+	flushRefs() // what a worker here wrote and could not send yet
 	if err := refs.Repo.Fetch(); err != nil {
-		return "", "", err
+		return remote.State{}, err
 	}
-	blobs, err := refs.Repo.BlobsOf([]string{id})
+	return stateOnRef(id)
+}
+
+func stateOnRef(id string) (at remote.State, err error) {
+	t, blob, err := ticketOnRef(id)
+	if err != nil || t == nil {
+		return at, err
+	}
+	at.Blob, at.Stand = blob, remote.StandID(t)
+	at.Tip, err = refs.Repo.RemoteBranch(codeRemote(), workerBranch(id))
+	return at, err
+}
+
+func (remoteHost) Claim(_ context.Context, id, blob string) (remote.State, error) {
+	peers, err := refs.Remote().Peers()
 	if err != nil {
-		return "", "", err
+		return remote.State{}, err
 	}
-	tip, err = refs.Repo.RemoteBranch(codeRemote(), workerBranch(id))
-	return blobs[id], tip, err
+	if err := claimWorker(id, blob, peers[0]); err != nil {
+		return remote.State{}, err
+	}
+	at, err := stateOnRef(id)
+	return at, errors.Join(err, bringUp(id))
+}
+
+func (remoteHost) Claimed(_ context.Context, id string) (claim string, since time.Time) {
+	_ = refs.Repo.Fetch() // what this computer wrote itself is here without it
+	t, _, err := ticketOnRef(id)
+	if err != nil || t == nil {
+		return "", since
+	}
+	peers, err := refs.Remote().Peers()
+	if on, at := workerOn(t); err == nil && on == peers[0].ID {
+		return remote.ClaimID(t), at
+	}
+	return "", since
+}
+
+// ownClaim writes this computer onto the ticket unless it names another one of the
+// user's: what a worker started here needs, whatever asks for it.
+func ownClaim(id string) error {
+	for try := 1; ; try++ {
+		flushRefs()
+		if err := refs.Repo.Fetch(); err != nil {
+			return err
+		}
+		if err := namesNoOther(id); err != nil {
+			return err
+		}
+		_, blob, err := ticketOnRef(id)
+		if err != nil || blob == "" {
+			return err
+		}
+		peers, err := refs.Remote().Peers()
+		if err != nil {
+			return err
+		}
+		// Lost to a note as well as to a claim: which of the two, the next look says.
+		if err := claimWorker(id, blob, peers[0]); !errors.Is(err, remote.ErrLost) || try == 3 {
+			return errors.Join(err, bringUp(id))
+		}
+	}
+}
+
+// namesNoOther refuses a ticket that names another computer of the user's, by what the
+// last fetch brought.
+func namesNoOther(id string) error {
+	t, _, err := ticketOnRef(id)
+	if err != nil || t == nil {
+		return err
+	}
+	_, peers, err := myComputers()
+	on, _ := workerOn(t)
+	for _, p := range peers {
+		if p.ID == on && !p.Here {
+			return fmt.Errorf("%s is worked on another computer by now, %s", ticket.Handle(id), p.Called())
+		}
+	}
+	return err
+}
+
+func (remoteHost) Lost(_ context.Context, id string) bool {
+	if refs.Repo.Fetch() != nil {
+		return false
+	}
+	t, _, err := ticketOnRef(id)
+	peers, perr := refs.Remote().Peers()
+	if err != nil || perr != nil || t == nil {
+		return false
+	}
+	on, since := workerOn(t)
+	if on == "" || on == peers[0].ID {
+		return false
+	}
+	recs, err := workerRecords(g.dir)
+	clones, cerr := otherClones(ticket.Handle(id))
+	for _, c := range clones {
+		if !c.unsure {
+			recs = append(recs, c.recs...)
+		}
+	}
+	slices.SortStableFunc(recs, func(a, b worker.Record) int { return b.Since.Compare(a.Since) })
+	r := carrierIn(recs, ticket.Handle(id))
+	return errors.Join(err, cerr) == nil && r != nil && r.Since.Before(since)
+}
+
+func (remoteHost) MayContinue(ctx context.Context, id, tip string) error {
+	if err := noOtherClone(ctx, ticket.Handle(id)); err != nil {
+		return remote.NotMine{Err: err}
+	}
+	_, err := mayContinue(ctx, id, &tip, "ticket", io.Discard)
+	return err
+}
+
+func (remoteHost) Continue(ctx context.Context, id, tip string) (string, error) {
+	if err := noOtherClone(ctx, ticket.Handle(id)); err != nil {
+		return "", remote.NotMine{Err: err}
+	}
+	_, how, err := continueHere(ctx, id, &tip, "ticket", io.Discard)
+	return how, err
 }
 
 // takeBranch makes the ticket's branch stand on tip, or on the newest default branch
@@ -619,15 +727,16 @@ func (remoteHost) Start(ctx context.Context, id, tip string) (string, error) {
 	if err := takeBranch(branch, tip); err != nil {
 		return "", err
 	}
-	return spawnRemote(ctx, t, branch)
+	return spawnRemote(ctx, t, startOpts{branch: branch})
 }
 
 // spawnRemote starts the worker of a ticket that is steered from another computer:
 // the ticket is what it talks over.
-func spawnRemote(ctx context.Context, t *ticket.Ticket, branch string) (string, error) {
+func spawnRemote(ctx context.Context, t *ticket.Ticket, o startOpts) (string, error) {
 	handle := ticket.Handle(t.ID)
 	var said bytes.Buffer
-	rec, err := startWorker(ctx, t, startOpts{starter: cmp.Or(os.Getenv("JAIRA_STARTER"), "auto"), lane: "worker", branch: branch, parent: "ticket"}, &said, "worker", "dispatch")
+	o.starter, o.lane, o.parent, o.claimed = cmp.Or(os.Getenv("JAIRA_STARTER"), "auto"), "worker", "ticket", true
+	rec, err := startWorker(ctx, t, o, &said, carriers...)
 	why := lastLine(said.String())
 	var code spawnExit
 	switch {
@@ -639,10 +748,10 @@ func spawnRemote(ctx context.Context, t *ticket.Ticket, branch string) (string, 
 		return where, nil
 	case errors.As(err, &code) && code == ExitValidation:
 		return "", fmt.Errorf("%w: %s", remote.ErrFull, why)
-	case errors.As(err, &code):
+	case errors.As(err, &code) && !o.check:
 		// A claude that is slow to come up has its tab, and may come up yet.
 		werr := withScripts(func(dir worker.Scripts) error {
-			had, err := findWorkers(ctx, dir, handle, "worker", "dispatch")
+			had, err := findWorkers(ctx, dir, handle, carriers...)
 			if err == nil && !slices.ContainsFunc(had, found.runs) {
 				err = errors.New("no worker")
 			}
@@ -652,6 +761,9 @@ func spawnRemote(ctx context.Context, t *ticket.Ticket, branch string) (string, 
 			return "its tab is open, but claude is not up in it yet: " + why, nil
 		}
 		return "", errors.New(cmp.Or(why, err.Error()))
+	}
+	if o.check && why != "" {
+		err = errors.New(why)
 	}
 	return "", err
 }
@@ -699,13 +811,33 @@ func (remoteHost) Stop(ctx context.Context, id string) error {
 		if err != nil {
 			return err
 		}
-		if len(had) == 0 {
-			return remote.ErrNoWorker
+		// The ticket names the computer, and only one of its clones listens.
+		clones, err := otherClones(handle)
+		if err != nil {
+			return err
 		}
 		var errs []error
+		for _, c := range clones {
+			for i, l := range lookAll(ctx, dir, c.recs) {
+				switch {
+				case l.err == nil && l.tab == "":
+				case c.unsure:
+					errs = append(errs, fmt.Errorf("an agent of %s in %s is not stopped: whether that is a clone of this board cannot be told, a remote is missing", handle, c.dir))
+				default:
+					had = append(had, found{c.recs[i], l})
+				}
+			}
+		}
+		if len(had) == 0 && len(errs) == 0 {
+			return remote.ErrNoWorker
+		}
 		for _, f := range had {
 			if f.err != nil {
 				errs = append(errs, fmt.Errorf("%s: %w", f.rec.Pane, f.err))
+				continue
+			}
+			if f.rec.Shared {
+				errs = append(errs, errors.New(leftAlone(f.rec)))
 				continue
 			}
 			errs = append(errs, dir.Stop(ctx, f.rec, f.tab))
@@ -751,6 +883,12 @@ func (remoteHost) Answer(ctx context.Context, id, question, text string) error {
 	if _, err := os.Stat(rec.Worktree); err != nil {
 		return errors.New("the worktree of its worker is gone, so the answer was not noted: start the ticket again")
 	}
+	if err := refs.Repo.Fetch(); err != nil {
+		return fmt.Errorf("the answer was not noted: %w", err)
+	}
+	if err := namesNoOther(id); err != nil {
+		return fmt.Errorf("the answer was not noted: %w", err)
+	}
 	handle := ticket.Handle(id)
 	return withScripts(func(dir worker.Scripts) error {
 		state, _, err := dir.Look(ctx, rec)
@@ -786,16 +924,25 @@ func (remoteHost) Answer(ctx context.Context, id, question, text string) error {
 			}
 			return nil
 		}
+		if err := ownClaim(id); err != nil {
+			return fmt.Errorf("the answer is on the ticket, but no worker was started to read it: %w", err)
+		}
+		if err := inWorktree(ctx, rec, "pull", id); err != nil {
+			return fmt.Errorf("the answer is on the ticket, but no worker was started to read it: %w", err)
+		}
+		// All that could refuse the new one is asked before the old one is ended.
+		if inMainCheckout(rec) {
+			return fmt.Errorf("the answer is on the ticket, but no worker was started to read it: %s", leftAlone(rec))
+		}
+		if _, err := spawnRemote(ctx, t, startOpts{folder: rec.Worktree, check: true}); err != nil {
+			return fmt.Errorf("the answer is on the ticket, but no worker could be started to read it; start the ticket again: %w", err)
+		}
 		if tab != "" {
 			if err := dir.Stop(ctx, rec, tab); err != nil {
 				return fmt.Errorf("the answer is on the ticket, but its worker could not be ended to start one that reads it: %w", err)
 			}
 		}
-		branch, err := exec.CommandContext(ctx, "git", "-C", rec.Worktree, "symbolic-ref", "--short", "-q", "HEAD").Output()
-		if err != nil {
-			return errors.New("the answer is on the ticket, but its worktree is on no branch, so no worker was started")
-		}
-		if _, err := spawnRemote(ctx, t, strings.TrimSpace(string(branch))); err != nil {
+		if _, err := spawnRemote(ctx, t, startOpts{folder: rec.Worktree}); err != nil {
 			return fmt.Errorf("the answer is on the ticket, but no worker could be started to read it; start the ticket again: %v", err)
 		}
 		return nil
@@ -889,6 +1036,7 @@ func (remoteHost) Look(ctx context.Context, ids []string) (map[string]remote.Loo
 			continue
 		}
 		out[id] = remote.Look{Off: r.Lane == "", Lane: r.Lane, Question: r.Question, Over: r.over,
+			Agentic: r.agentic, Waits: r.waiting,
 			Gone: r.State == "gone", Dialog: r.State == "dialog", Working: r.State == "working" || r.State == "starting"}
 	}
 	return out, overviewWorkers(all), nil

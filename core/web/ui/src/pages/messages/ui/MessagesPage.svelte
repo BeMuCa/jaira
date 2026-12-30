@@ -2,10 +2,12 @@
   import { onMount, untrack } from 'svelte';
   import { fetchBoards } from '@/entities/board';
   import { setLanes } from '@/entities/lane';
-  import { fetchMessages, fetchMilestone, fetchUnread, markNotices, sendMessage, CHAT_QUESTION, type Messages, type Milestone, type Notice, type Ref } from '@/entities/message';
+  import { fetchMessages, fetchMilestone, fetchUnread, markNotices, sendMessage, CHAT_QUESTION, type Messages, type Milestone, type Notice, type Ref, type SeenQuestion } from '@/entities/message';
   import { newId, UnlockButton, useWriter } from '@/entities/phone';
   import { withProject, type Project } from '@/entities/project';
+  import { onChange } from '@/entities/sync';
   import { fetchTicket, type TicketDetail } from '@/entities/ticket';
+  import { closeQuestions, CloseSeveral } from '@/features/close-questions';
   import { Refused } from '@/shared/api';
   import { clock } from '@/shared/lib';
   import * as Dialog from '@/shared/ui/dialog';
@@ -20,8 +22,8 @@
   // onunread hears how much is not read, each time it was counted.
   let { project, onunread }: { project: Project; onunread: (n: number) => void } = $props();
 
-  // The command fetches once a minute; what another page or Comms did shows
-  // sooner.
+  // A change on the board shows at once; what another page or Comms did is no
+  // change of the board.
   const REFRESH_MS = 15_000;
 
   let place = $state.raw(placeOf(location.hash));
@@ -47,6 +49,7 @@
   const talk = $derived(data?.talk?.with === place.person ? data.talk : undefined);
   const unreadOf = (m: Messages) => m.notices.filter((n) => !n.read).length;
   const chats = $derived(data?.people.reduce((n, p) => n + p.unread, 0) ?? 0);
+  const questions = $derived((data?.notices ?? []).flatMap((n) => (n.chat ? [{ ...n.chat, ticket: n.about, question: n.title ?? '', asked: n.at }] : [])));
   const others = $derived(data ? unreadOf(data) - chats : 0);
 
   // Only the load started last may write the page: a slower one is older, or of
@@ -99,6 +102,22 @@
       return;
     }
     await load();
+  }
+
+  let isClosing = $state(false);
+  async function close(all: SeenQuestion[]) {
+    if (isClosing) return;
+    isClosing = true;
+    failure = '';
+    let why = '';
+    try {
+      why = (await closeQuestions(all, await writer.signing(newId()))).problems.join('\n');
+    } catch (e) {
+      why = (e as Error).message;
+    }
+    await load();
+    isClosing = false;
+    if (why) failure = `Not closed: ${why}`;
   }
 
   function go(tab: string, person = '', isReplaced = false) {
@@ -171,6 +190,8 @@
     if (!n.read && n.kind !== CHAT_QUESTION) void mark([n.key], 'read');
   }
 
+  onChange(load);
+
   onMount(() => {
     void load();
     // The lanes give a ticket's badge its colour, and nothing else.
@@ -186,7 +207,6 @@
   $effect(() => { if (writer.access === 'open' && !data) untrack(() => void load()); });
 </script>
 
-<svelte:document onvisibilitychange={() => { if (document.visibilityState === 'visible') void load(); }} />
 <!-- Another tab wrote on: one draft for all of them. -->
 <svelte:window onstorage={(e) => { if (place.person && e.key === drafts.keyOf(place.person)) typed = drafts.read(place.person).text; }} />
 
@@ -194,7 +214,7 @@
   <h1>Messages</h1>
   {#if readAt && data}<p class="text-muted-foreground">read {clock(readAt)}</p>{/if}
   {#if error}<p class="text-destructive my-2" role="alert">{data ? `Not read again, so this may be out of date: ${error}` : error}</p>{/if}
-  {#if failure}<p class="text-destructive my-2" role="alert">{failure}</p>{/if}
+  {#if failure}<p class="text-destructive my-2 whitespace-pre-line" role="alert">{failure}</p>{/if}
   {#if said}<p class="text-muted-foreground my-2" role="status">{said}</p>{/if}
 
   {#if writer.access === 'never'}
@@ -213,11 +233,12 @@
         <Tabs.Trigger value="chat">Chat {chats}</Tabs.Trigger>
       </Tabs.List>
       <Tabs.Content tabindex={-1} value="notifications" class="text-[length:inherit]">
-        <NoticeList notices={data.notices} answerAt={isSigned ? `/waiting${withProject('', project.key)}#waiting` : undefined} onopen={open} ondone={(n) => mark([n.key], 'done')} />
+        {#if questions.length > 1}<div class="mb-3"><CloseSeveral {questions} now={Date.now()} isBusy={isClosing} onclose={close} /></div>{/if}
+        <NoticeList notices={data.notices} {isClosing} onclose={(n) => n.chat && close([n.chat])} answerAt={isSigned ? `/waiting${withProject('', project.key)}#waiting` : undefined} onopen={open} ondone={(n) => mark([n.key], 'done')} />
       </Tabs.Content>
       <Tabs.Content tabindex={-1} value="chat" class="text-[length:inherit]">
         <ChatView people={data.people} person={place.person} {talk} {typed} isSending={!!sending[place.person]} outcome={outcome[place.person]}
-          onchoose={(id) => go('chat', id)} ontype={type} onsend={send} onref={(r: Ref) => show(r)} />
+          onchoose={(id) => go('chat', id)} ontype={type} onsend={send} onref={(r: Ref) => (r.person ? go('chat', r.person) : void show(r))} />
       </Tabs.Content>
     </Tabs.Root>
   {:else if !error}<p class="text-muted-foreground px-4 py-12 text-center">Loading…</p>{/if}

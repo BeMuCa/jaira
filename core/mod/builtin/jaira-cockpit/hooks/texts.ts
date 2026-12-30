@@ -177,14 +177,20 @@ export const t = {
   movedMeanwhile: (id: string, lane: string, now: string) => `${id} is no longer in ${lane} but in ${now}: someone else decided it meanwhile. Nothing was written.`,
   accepted: (id: string, lane: string) => `${id} accepted: ${lane}`,
   backIn: (id: string, to: string) => `${id} back in ${to}`,
-  acceptedBy: (head: string, who: Who) => `${head}; ${who === 'old' ? 'the worker that carried it' : 'a new worker'} goes on`,
+  acceptedBy: (head: string, who: Who) => `${head}; ${t.carrier(who)} goes on`,
   noWorker: (head: string, why: string) => `${head}; no worker started: ${oneLine(why)}`,
   notReached: (head: string, tab: string, what: string) => `${head}; its worker is at work in tab ${tab}, but could not be typed to - type ${what} there. No second worker started.`,
   lookFirst: (head: string, why: string) => `${head}; ${oneLine(why)} - look there before you start a worker`,
-  whom: (who: Who) => (who === 'old' ? 'the old worker' : who === 'new' ? 'a new worker' : who === 'none' ? 'nobody (no worker started)' : 'nobody for sure'),
+  carrier: (who: Who) => (who === 'old' ? 'the worker that carried it' : who === 'there' ? 'its worker on another computer' : 'a new worker'),
+  // Offered where the computer that works a ticket does not answer.
+  silentHeader: 'No answer',
+  goOnHere: 'Go on here',
+  leaveThere: 'Leave it there',
+  phoneGoesOn: (id: string, who: Who) => `${id} goes on on this computer, with ${t.carrier(who)}`,
+  whom: (who: Who) => (who === 'old' ? 'the old worker' : who === 'there' ? t.carrier(who) : who === 'new' ? 'a new worker' : who === 'none' ? 'nobody (no worker started)' : 'nobody for sure'),
   workerIs: (who: Who, worker: string) =>
     `worker ${who === 'old' ? 'that carried it ' : who === 'new' ? 'new ' : ''}${oneLine(worker)}`,
-  returnedTo: (id: string, who: Who) => `${id} given back to ${who === 'old' ? 'the worker that carried it' : 'a new worker'}`,
+  returnedTo: (id: string, who: Who) => `${id} given back to ${t.carrier(who)}`,
   tabsUnreadable: (head: string) => `${head}; Herdr's tab list could not be read, so it is unknown whether its worker still runs - no worker started. Check its tab, and start one only if none runs.`,
   workerBlocked: (head: string, where: string, what: string) => `${head}; its worker waits at an approval dialog in ${where} - answer it there, then type ${what} into it. No Enter was pressed for you.`,
   dialogBeforeEnter: (handed: string, pane: string, what: string) => `${handed}; an approval dialog opened in pane ${pane} before the Enter - answer it there, then press Enter if ${what} still waits in its input.`,
@@ -198,7 +204,7 @@ export const t = {
     `jaira-cockpit: ${id}: accepted, ${from} -> ${to} (Person, Cockpit)${next ? `; ${inLine(next, 400)}` : ''}${worker ? `; ${worker}` : ''}`,
   // What a press that needs nothing of the teamlead says later, in passing.
   briefAccepted: (id: string, from: string, to: string, next: string) => `accepted ${id}, ${from} -> ${to}${next ? ` (${inLine(next, 120)})` : ''}`,
-  briefGivenBack: (id: string, to: string, who: Who) => `${id} given back to ${to}, with ${who === 'old' ? 'the worker that carried it' : 'a new worker'}`,
+  briefGivenBack: (id: string, to: string, who: Who) => `${id} given back to ${to}, with ${t.carrier(who)}`,
   briefAnswered: (id: string) => `${id}'s question answered, its worker has the answer`,
   briefPr: (n: number, tickets: string[]) => `pull request #${n} for ${tickets.join(', ')} is open ('jaira pr --watch --number ${n}' follows it)`,
   briefPrInSignoff: (id: string, branch: string) => `Accept on ${id}: the pull request for ${branch} is being opened, ${id} stays in signoff`,
@@ -282,6 +288,9 @@ export const t = {
   // The band's row: one mark per check, counts for the review's findings.
   markDod: 'DoD',
   markHunt: 'bughunt',
+  // A ticket on the short path: what nobody checked, and why that was taken.
+  notChecked: (path: string, left: readonly string[]) => `${path}: not checked: ${left.length === 0 ? 'nothing left out' : left.join(', ')}`,
+  shortPathWhy: 'Why the short path:',
   markBlockers: (n: number) => `${n} blocker${n === 1 ? '' : 's'}`,
   markNotes: (n: number) => `${n} note${n === 1 ? '' : 's'}`,
   markOldReview: (round: number) => `review of pass ${round}`,
@@ -393,6 +402,35 @@ export const t = {
   asksDone: 'x done',
   asksAnswered: 'Answered',
   asksNoneOpen: 'open questions to the person: none',
+  // E38458: where the person is, told with every message while they are not at
+  // the computer, and once when they are again.
+  isAway: (until: string) => `the person is away${until}: write no reports, go on with all work that needs nothing from them, and collect what does as questions in the list; being away is no consent and gives no new right (jaira-teamlead: When the person is away)`,
+  isAwayWithMandate: (until: string) => `the person is away${until} and lets you accept for them: write no reports, go on with all work, and take their own tickets from signoff to done, to the pull request and the merge, without --force; what jaira refuses, and every question only they can answer, waits (jaira-teamlead: When they let you accept)`,
+  isOnPhone: (until: string) => `the person is on the phone${until}: answer in one or two lines, no tables, ask only as a choice`,
+  isNotHere: (until: string) => `the person is not at the computer${until}: questions to them wait; your report to the teamlead and its status line go on as always; being away is no consent and gives no new right`,
+  isAtComputer: 'the person is at the computer again: answer as usual',
+  isBack: (what: string) => `the person is back. Begin your answer with a short summary of this, in their language - every ticket accepted for them, done, decided without them, waiting for them -, then answer what they wrote:\n${what}`,
+  until: (clock: string) => ` until ${clock}`,
+  whereYouAre: 'Where you are:',
+  atComputer: 'at the computer',
+  onPhone: 'on the phone',
+  away: 'away',
+  allProjects: 'all projects',
+  setBack: 'Back',
+  setPhone: 'Phone',
+  setAway: 'Away',
+  setBackAll: 'Back everywhere',
+  setPhoneAll: 'Phone everywhere',
+  setAwayAll: 'Away everywhere',
+  acceptsForYou: 'the teamlead accepts for you',
+  mandateOn: 'Away: accept for me',
+  mandateOff: 'Away: accept nothing',
+  mandateSwitch: 'Accepting while you are away',
+  mandateCut: "jaira could not write that you are back, so the teamlead accepts nothing for you any more; 'jaira mandate on' turns it on again",
+  mandateStuck: "jaira could not write that you are back, and the teamlead may still accept for you: run 'jaira back' at a terminal",
+  silentFor: (min: number) => `Nothing written for ${min} min:`,
+  awayTitle: 'While you were away',
+  awaySwitch: 'Where you are',
   // J5PZMF: an answer goes to the session that asked, wherever it was given.
   askSent: 'Your answer went to the session that asked.',
   askerGone: (why: string) => `The session that asked could not be reached, so your answer stays in this one: ${oneLine(why).slice(0, 160)}`,
@@ -432,6 +470,8 @@ export const t = {
   // The line that wakes the teamlead for a worker nothing moves any more.
   toSessionStalled: (id: string, lane: string, how: string, minutes: number) =>
     `jaira-cockpit: ${id} stands still in ${lane}: its worker's tab is ${how} and nothing new came for ${minutes} min. Read its last note (jaira show ${id} --json), then tell the worker to go on or start a new one.`,
+  toSessionDied: (id: string, label: string, lane: string, oom: boolean | undefined) =>
+    `jaira-cockpit: ${label} has ended while ${id} is in ${lane}: ${oom ? 'Linux ended processes on this machine for lack of memory (OOM) at that time' : 'its tab is open, but no claude runs in it any more' + (oom === false ? '; there is no sign that the memory ran out' : '')}. ${oom ? "Look at 'jaira queue' first: a new worker needs memory too. " : ''}What it did is on the ticket (jaira show ${id} --json) and in its worktree; start a new one to go on.`,
   stalledHow: (status: string) => (status === 'blocked' ? 'held at an approval dialog' : status === '-' ? 'open but its claude has ended' : 'idle'),
   paneReports: 'Reports',
   // The Reports tab: the tickets that have some, one ticket's, or all.
@@ -445,7 +485,7 @@ export const t = {
   paneUsage: 'Usage per agent',
   paneNothing: 'nothing recorded yet',
   usageText:
-    'Usage: /cockpit <subcommand>\n\n  report [id] [all]  a ticket\'s agent reports on the Overview\'s Reports tab, shortened and held back ones too; without an id, the tickets that have some. Where no pane has room, as text: those not read yet, all: the older ones too\n  threads            the conversation threads of this session and where each stands\n  ticket <id>        the same tab: the ticket\'s reports and what its agents used\n  workers            every agent carrying a ticket of this board: lane, context, cache, and whether a new round goes to it',
+    'Usage: /cockpit <subcommand>\n\n  report [id] [all]  a ticket\'s agent reports on the Overview\'s Reports tab, shortened and held back ones too; without an id, the tickets that have some. Where no pane has room, as text: those not read yet, all: the older ones too\n  threads            the conversation threads of this session and where each stands\n  ticket <id>        the same tab: the ticket\'s reports and what its agents used\n  workers            every agent carrying a ticket of this board: lane, context, cache, and whether a new round goes to it\n  away [all]         you are away from this project, or from all of them: no reports, the work goes on\n  phone [all]        you are on the phone: short answers\n  back [all]         you are at the computer again, with what happened meanwhile',
 }
 
 // The noise filter's own words: the digest line and /cockpit report.

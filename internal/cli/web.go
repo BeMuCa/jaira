@@ -20,6 +20,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/BeMuCa/jaira/core/boardwatch"
 	"github.com/BeMuCa/jaira/core/gitref"
 	coreidentity "github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/project"
@@ -124,13 +125,24 @@ and the parking lane red.
 There is no server: the page lives as long as this command runs, and it reads
 and writes the same refs the CLI does. A drop writes the epic's ref and pushes
 it at once; every minute the command fetches the project you look at, every ten
-minutes the others, so what a teammate sorted arrives without a reload. The
-page shows when it last synchronised. A push that fails stays queued and goes
-out with the next change.
+minutes the others. The page shows when it last synchronised. A push that fails
+stays queued and goes out with the next change.
+
+An open page shows a change within a second, whoever made it: an agent, the
+terminal or a fetch. What you typed, what is open and where you scrolled stay.
+On a file system that reports no changes (a Windows drive in WSL2) it takes up
+to a minute. When this command stops, the page says "Offline", and connects again
+by itself once the command runs on the same port. A tab in the background asks
+for nothing until you look at it.
 
 While no name is set on this computer the page asks what jaira should call you,
 and it asks when a project's people list already has that name or knows you by
 another one, as 'jaira board' does at a terminal.
+
+On top of Overview, "Where you are" says for every project whether you are at
+the computer, on the phone or away, and switches it there, one project or all, as
+'jaira away' and 'jaira back' do. Through --allow-host it is shown and
+switched only on a registered device that is unlocked.
 
 "Waiting for me", under Waiting in the bar and at /waiting, is a page of its own made
 for a phone: every ticket on any board of the project shown that is assigned to
@@ -145,9 +157,12 @@ Messages, at /messages, is what key i opens in 'jaira board', in two tabs. The
 number beside it in the bar is how much is not read. "Notifications" lists the
 same entries in the same order, and before them the questions the cockpit holds
 open for you. Click one to open its ticket or its conversation, or to unfold it;
-the check mark takes it off the list, as x does in 'jaira board'. For a question of a
-chat that hides it here only: it stays open until somebody answers it, under
-Waiting or in the chat. "Chat" lists the people of the project with their unread
+the check mark takes it off the list, as x does in 'jaira board'. A question of a
+chat has "Close without an answer" instead, here and under Waiting: it settles
+the question everywhere, also in 'jaira inbox' and the cockpit, and no session
+gets an answer. "Close several questions..." ticks those older than a day and closes
+nothing before you confirm. A question says when the session that asked has
+ended, or that this is not known. "Chat" lists the people of the project with their unread
 messages. What you write goes out as 'jaira msg' sends it, encrypted; when
 somebody has no message key yet, the page says what they have to do. A text you
 have not sent stays in the browser with the person it is for. @ and a ticket or a
@@ -300,6 +315,9 @@ func projectRoots(start string) []string {
 // newWebHub serves the projects jaira knows and the one at start, which may be
 // one the list leaves out: a board in the temporary directory.
 func newWebHub(start, allowHost string, logger *log.Logger) *web.Hub {
+	if start != "" {
+		start = project.Board(start) // as the list spells it, or the project is there twice
+	}
 	roots := func() []string { return projectRoots(start) }
 	all := &overview{} // without a fetch: the hub fetches every project itself
 	return &web.Hub{
@@ -309,6 +327,8 @@ func newWebHub(start, allowHost string, logger *log.Logger) *web.Hub {
 			h, err := openWebProject(root, allowHost, logger)
 			if err == nil {
 				h.Server.Workers = func(ctx context.Context) web.Workers { return all.workers(ctx, roots()) }
+				h.Server.Away = func() (web.AwayProjects, error) { return awayIn(roots()) }
+				h.Server.SetAway = func(c web.AwayChange, isByPerson bool) error { return setAwayIn(roots(), c, isByPerson) }
 			}
 			return h, err
 		},
@@ -340,6 +360,18 @@ func openWebProject(root, allowHost string, logger *log.Logger) (*web.Handle, er
 	s.Actor = me[0]
 	src := newWebSource(s, newSyncer(s, me, nil))
 	srv := &web.Server{Source: src, AllowHost: allowHost, Phones: phonesOf(s)}
+	srv.Watch = func(changed func()) (func(), error) {
+		changes, stop, err := boardwatch.Watch(s)
+		if err != nil {
+			return nil, err
+		}
+		go func() {
+			for range changes {
+				changed()
+			}
+		}()
+		return stop, nil
+	}
 	srv.Name = func() any { return openQuestion(root) }
 	srv.AnswerName = func(a web.NameAnswer) error { return answerFromPage(root, a) }
 	if logger != nil {

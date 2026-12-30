@@ -42,6 +42,16 @@ type Request struct {
 	// counts toward a loop lane's third return, and the gate never refuses
 	// it for a lane's max-rounds. Unlike Interactive it opens no other gate.
 	ByPerson bool
+	// ByMandate reports whether the teamlead makes this move for a person who is away
+	// and let it accept for them; nil is no. It is asked again as the move is
+	// written, for they may be back by then. A move with Force is never one: it
+	// needs no mandate, and it is how a person's own decision is carried out.
+	ByMandate func() bool
+	// OwnNames is as in gate.Request.
+	OwnNames []string
+	// ForPerson is called with a ticket accepted that way as soon as it is written,
+	// before anything slow.
+	ForPerson func(*ticket.Ticket)
 	// Force writes despite refusals; what was overridden is returned, the
 	// caller says it out loud. Nothing marks the ticket itself (deliberate).
 	Force bool
@@ -97,6 +107,13 @@ type Result struct {
 	// caller says them out loud: one that came in mid-lane was never in that
 	// lane's input.
 	NewHandovers []ticket.Handover
+	// LeftShortPath is why the ticket is on the full path since this move, ""
+	// when nothing changed. It may have landed in another lane than the one
+	// asked for: Ticket.Status says where.
+	LeftShortPath string
+	// ForPerson says that the teamlead accepted the ticket under the mandate of a
+	// person who is away.
+	ForPerson bool
 }
 
 // Moved, when set, is called after every move that wrote: the CLI's, the
@@ -156,10 +173,25 @@ func judgeAndMove(s *ticket.Store, env gate.Env, id string, req Request) (*Resul
 		copy.Assignee = req.Actor
 		gated = &copy
 	}
+	// Before the gate, which then judges the ticket as one of the full path.
+	left, to, err := LeavesShortPath(env, t, req)
+	if err != nil {
+		return nil, err
+	}
+	// The lane it leaves passed the work: landing in front of it is no send-back.
+	landed := left != "" && to != req.To
+	if left != "" {
+		req.To = to
+		copy := *gated
+		copy.ShortPath, copy.ShortPathWhy = "", ""
+		gated = &copy
+	}
+	byMandate := !req.Force && req.ByMandate != nil && req.ByMandate()
 	vs := gate.CheckAdvance(env, gated, gate.Request{
-		To: req.To, Question: req.Question, Reason: req.Reason,
+		Landed: landed,
+		To:     req.To, Question: req.Question, Reason: req.Reason,
 		Actor: req.Actor, ActorAliases: req.ActorAliases,
-		Interactive: req.Interactive, ByPerson: req.ByPerson,
+		Interactive: req.Interactive, ByPerson: req.ByPerson, ByMandate: byMandate, OwnNames: req.OwnNames,
 	})
 	if len(vs) > 0 && !req.Force {
 		return &Result{Ticket: t, Refused: vs}, nil
@@ -178,10 +210,14 @@ func judgeAndMove(s *ticket.Store, env gate.Env, id string, req Request) (*Resul
 
 	from := t.Status
 	var fresh []ticket.Handover
+	isForPerson := len(vs) == 0 && !req.Interactive && gate.Accepts(env.Lanes, from, req.To, byMandate)
 	note := strings.TrimSpace(req.Note)
 	t, err = s.Mutate(t.ID, func(t *ticket.Ticket) error {
 		if err := unchanged(t); err != nil {
 			return err
+		}
+		if isForPerson && !req.ByMandate() {
+			return ticket.ErrChanged // judged again, now without it
 		}
 		if len(derived) > 0 {
 			merged := ticket.MergeCommits(derived, t.Commits)
@@ -196,10 +232,18 @@ func judgeAndMove(s *ticket.Store, env gate.Env, id string, req Request) (*Resul
 			}
 			t.Assignee = req.Actor
 		}
-		if err := recordApproval(t, env, req); err != nil {
+		if err := recordApproval(t, env, req, isForPerson); err != nil {
 			return err
 		}
-		if env.Lanes.SendsBack(t.Status, req.To) {
+		if err := recordForPerson(t, env.Lanes, req, isForPerson); err != nil {
+			return err
+		}
+		if left != "" {
+			if err := clearShortPath(t, left, req.Actor); err != nil {
+				return err
+			}
+		}
+		if !landed && env.Lanes.SendsBack(t.Status, req.To) {
 			// Asked in the round that ends here, before the count goes on.
 			lacks := lacksGivenBack(t, env.Lanes)
 			// On the struct too: what this move writes below belongs to the new
@@ -245,7 +289,11 @@ func judgeAndMove(s *ticket.Store, env gate.Env, id string, req Request) (*Resul
 		return nil, err
 	}
 
-	res := &Result{Ticket: t, Claimed: claiming, DoDUnticked: untickedDoD(env.Lanes, t, from, req.To), NewHandovers: s.Senders(fresh, t.ID)}
+	if isForPerson && req.ForPerson != nil {
+		req.ForPerson(t)
+	}
+
+	res := &Result{Ticket: t, Claimed: claiming, DoDUnticked: untickedDoD(env.Lanes, t, from, req.To), LeftShortPath: left, ForPerson: isForPerson, NewHandovers: s.Senders(fresh, t.ID)}
 	if req.Force && len(vs) > 0 {
 		res.Overrode = vs
 	}
@@ -257,6 +305,71 @@ func judgeAndMove(s *ticket.Store, env gate.Env, id string, req Request) (*Resul
 		Moved(s, t, from, env.Lanes)
 	}
 	return res, nil
+}
+
+// LeavesShortPath reports why this move ends t's short path, "" when it does
+// not, and the lane the ticket goes to then.
+//
+// Two things end it. The review by a fresh agent found a blocker: that is the
+// proof that the change was not the small one it was taken for, and it goes
+// back where the caller sends it. Or the change outgrew the path (env.Outgrown),
+// asked on every move past the work: the ticket then goes to the first lane after the
+// work that was to be left out, not to the one asked for, or the lanes in
+// between would stay unchecked after all. Parking it, asking a question and a
+// person accepting the work are none of these, and --force overrides the size.
+func LeavesShortPath(env gate.Env, t *ticket.Ticket, req Request) (why, to string, err error) {
+	cur, ok := env.Lanes.Get(t.Status)
+	target, known := env.Lanes.Get(req.To)
+	if !t.Bugfix() || !ok || !known {
+		return "", req.To, nil
+	}
+	// Parked in between, a send-back is one all the same; parked from nobody knows
+	// where, it may have been the review.
+	came := env.Lanes.CameTo(t)
+	for _, l := range env.Lanes.Lanes {
+		if l.Context == lane.ContextFresh && (came == l.ID || came == "") && env.Lanes.SendsBack(l.ID, req.To) && foundBlocker(l, t) {
+			return "the review found a blocker", req.To, nil
+		}
+	}
+	if env.Lanes.SendsBack(came, req.To) {
+		return "", req.To, nil
+	}
+	if t.Status == req.To || !env.Lanes.PastWork(req.To) || env.Outgrown == nil || req.Interactive || req.Force ||
+		cur.RequiresHumanExit || target.RequiresBlockedReason || target.RequiresQuestion {
+		return "", req.To, nil
+	}
+	why, err = env.Outgrown(t)
+	if err != nil {
+		return "", "", fmt.Errorf("%s is on the short path (%s), and whether its change is still small enough cannot be told: %w — fix that, or put it on the full path with 'jaira set %s %s='",
+			ticket.Handle(t.ID), t.ShortPath, err, ticket.Handle(t.ID), ticket.FieldShortPath)
+	}
+	if l := env.Lanes.FullPathFrom(t); why != "" && l != nil && env.Lanes.Index(l.ID) < env.Lanes.Index(req.To) {
+		return why, l.ID, nil
+	}
+	return why, req.To, nil
+}
+
+// foundBlocker reports a review that sent the work back for a blocker rather
+// than for small edges: by its verdict where the lane declares the words, and
+// by a blocker line in its gaps.
+func foundBlocker(l *lane.Lane, t *ticket.Ticket) bool {
+	if _, back := l.SendsBackBy(t.ReviewVerdict); back {
+		return true
+	}
+	return gate.NamesBlocker(t)
+}
+
+// clearShortPath puts the ticket on the full path and says why on it.
+func clearShortPath(t *ticket.Ticket, why, actor string) error {
+	note := fmt.Sprintf("full path: %s, so %s=%s is off and every lane counts again (it was set because: %s)",
+		why, ticket.FieldShortPath, t.ShortPath, t.ShortPathWhy)
+	for _, f := range []string{ticket.FieldShortPath, ticket.FieldShortPathWhy} {
+		if err := t.Doc().Remove(f); err != nil {
+			return err
+		}
+	}
+	t.ShortPath, t.ShortPathWhy = "", ""
+	return ticket.AppendNote(t.Doc(), note, time.Now(), actor)
 }
 
 // untickedDoD returns the number of definition-of-done items when a move out
@@ -372,6 +485,23 @@ func recordEntry(t *ticket.Ticket, lanes *lane.Set, to string) error {
 
 const noReason = ": no reason was typed"
 
+// recordForPerson writes on the ticket that the teamlead accepted it for a person
+// who was away, and takes that off again when the work goes back.
+func recordForPerson(t *ticket.Ticket, lanes *lane.Set, req Request, isForPerson bool) error {
+	if !isForPerson {
+		if t.AcceptedAway.IsZero() || lanes.Index(req.To) >= lanes.Index(t.Status) {
+			return nil
+		}
+		t.AcceptedAway = time.Time{}
+		return t.Doc().Remove(ticket.FieldAcceptedAway)
+	}
+	t.AcceptedAway = time.Now().UTC().Truncate(time.Second)
+	if err := t.Doc().SetScalar(ticket.FieldAcceptedAway, t.AcceptedAway.Format(time.RFC3339)); err != nil {
+		return err
+	}
+	return ticket.AppendNote(t.Doc(), ticket.AcceptedAwayText, time.Now(), req.Actor)
+}
+
 // recordApproval keeps the ticket's approved list in step with the move,
 // written by the move itself so every path - the board, the cockpit's Accept,
 // a person's --force at a terminal - records it the same way, and no 'jaira
@@ -381,7 +511,7 @@ const noReason = ": no reason was typed"
 // gate reads (signoff into done) writes nothing; a move back to an
 // approved lane or before it takes that approval off, since the work it
 // approved is being redone.
-func recordApproval(t *ticket.Ticket, env gate.Env, req Request) error {
+func recordApproval(t *ticket.Ticket, env gate.Env, req Request, isForPerson bool) error {
 	from, to := env.Lanes.Index(t.Status), env.Lanes.Index(req.To)
 	if from < 0 || to < 0 {
 		return nil
@@ -393,6 +523,9 @@ func recordApproval(t *ticket.Ticket, env gate.Env, req Request) error {
 				who := env.People.Canonical(req.Actor)
 				if who == "" {
 					who = "unknown"
+				}
+				if isForPerson {
+					who = "the teamlead for " + who + ", who was away"
 				}
 				entries = ticket.WithApproval(entries, t.Status, ticket.ApprovalEntry(t.Status, who))
 			}

@@ -9,6 +9,7 @@ import (
 	"github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/milestone"
 	"github.com/BeMuCa/jaira/core/people"
+	"github.com/BeMuCa/jaira/core/question"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -24,14 +25,14 @@ type Looked struct {
 }
 
 // Look reads the notifications of the clone s is in: the recorded entries and the
-// ones the board state implies. The arguments are DeriveBoard's; more are entries
-// of the caller's own, listed until they are acked.
-func Look(s *ticket.Store, tickets []*ticket.Ticket, ms []*milestone.Milestone, mine func(string) bool, hasPR func(id string) bool, now time.Time, more ...Entry) (Looked, error) {
+// ones the board state and the questions of the chats imply. asked is what
+// question.Reader found, the other arguments are DeriveBoard's.
+func Look(s *ticket.Store, tickets []*ticket.Ticket, ms []*milestone.Milestone, mine func(string) bool, hasPR func(id string) bool, now time.Time, asked []question.Question) (Looked, error) {
 	st, err := Load(s.RepoStateDir())
 	if err != nil {
 		return Looked{}, err
 	}
-	derived := append(DeriveBoard(s, tickets, ms, mine, hasPR, now), more...)
+	derived := WithChat(DeriveBoard(s, tickets, ms, mine, hasPR, now), asked, tickets)
 	out := Looked{Entries: Visible(*st, derived), Read: map[string]bool{}, Gone: ReadGone(s, st.Read, derived, tickets, ms)}
 	sort.SliceStable(out.Entries, func(i, j int) bool {
 		a, _ := Section(out.Entries[i].Kind)
@@ -154,12 +155,13 @@ func (b *Box) Circle(l *people.List, me []string, tickets []*ticket.Ticket, auth
 	return c, nil
 }
 
-// Ref is a ticket or a milestone a message points at with @: one of the two ids
-// is set. Name is how the message writes it.
+// Ref is a ticket, a milestone or a person a message points at with @: one of the
+// three ids is set, a person's being their inbox slug. Name is how the message writes it.
 type Ref struct {
 	Name      string `json:"name"`
 	Ticket    string `json:"ticket,omitempty"`
 	Milestone string `json:"milestone,omitempty"`
+	Person    string `json:"person,omitempty"`
 	// Label is what the board calls it, cleaned.
 	Label string `json:"label"`
 }

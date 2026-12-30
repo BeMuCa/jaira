@@ -166,6 +166,19 @@ const (
 	// purpose, a text-only one for instance.
 	FieldStopAfterFix = "stop-after-fix"
 
+	// FieldShortPath, ShortPathBugfix, puts a small ticket on the short path:
+	// the lanes whose files say bugfix-skips leave it out. FieldShortPathWhy is
+	// the one sentence that says why the risk is acceptable; without it the
+	// ticket is on the full path, whatever FieldShortPath says. The move takes
+	// both off again when the change outgrows the path (core/move).
+	FieldShortPath    = "short-path"
+	FieldShortPathWhy = "short-path-why"
+
+	// FieldRedTest names the test that fails without the change, owed on the
+	// short path before anybody reviews the work: it is what stands in for the
+	// lanes that were left out.
+	FieldRedTest = "red-test"
+
 	// FieldBackFrom, FieldBackBy and FieldBackCount record the last send-back,
 	// written by the move itself: the lane it came from, whether a person or a
 	// lane sent it (BackByPerson, BackByLane), and how many returns in a row
@@ -182,6 +195,12 @@ const (
 	// time a person takes it back means that return is on record already.
 	// Absent, or of another round: an older jaira moved it in, unknown.
 	FieldGivenBack = "given-back"
+
+	// FieldWorkerOn is the computer of a person that works the ticket, and since when:
+	// "<fingerprint of its message key> <RFC 3339>". Written on the ref by
+	// compare-and-swap before a worker starts, so of two computers one starts it. Only
+	// a person with more than one confirmed computer gets it. Absent: not known.
+	FieldWorkerOn = "worker-on"
 
 	// FieldParent is the ticket this one is a part of — the child names the
 	// parent, never the other way round. A parent field on the child is the
@@ -224,6 +243,11 @@ const (
 	// could type would be no approval. A send-back to the approved lane, or
 	// before it, takes its entry off again.
 	FieldApproved = "approved"
+
+	// FieldAcceptedAway is when the teamlead accepted this ticket for a person who
+	// was away and had given it the mandate (core/away). 'jaira move' alone writes
+	// it, and a send-back takes it off.
+	FieldAcceptedAway = "accepted-while-away"
 
 	// The rejection is flat keys for the same reason the outcome is: one
 	// field, one line, one key for the merge driver. They are written once,
@@ -303,6 +327,32 @@ func CanonicalStopAfterFix(v string) (string, bool) {
 	return v, v == "" || v == "true" || v == "false"
 }
 
+// ShortPathBugfix is the one non-empty value FieldShortPath takes.
+const ShortPathBugfix = "bugfix"
+
+// CheckShortPath reports what is wrong with a short path and its reason as
+// they would be stored together, nil when they may be.
+func CheckShortPath(path, why string) error {
+	path, why = strings.TrimSpace(path), strings.TrimSpace(why)
+	switch {
+	case path != "" && path != ShortPathBugfix:
+		return fmt.Errorf("%s is %q or empty, got %q", FieldShortPath, ShortPathBugfix, path)
+	case path != "" && why == "":
+		return fmt.Errorf("%s=%s needs %s: one sentence saying why the risk is acceptable", FieldShortPath, path, FieldShortPathWhy)
+	}
+	return nil
+}
+
+// Bugfix reports a ticket on the short path. A value nobody can read, or one
+// without its reason, is the full path: a typo must never be what leaves a
+// check out.
+func (t *Ticket) Bugfix() bool {
+	return strings.TrimSpace(t.ShortPath) != "" && CheckShortPath(t.ShortPath, t.ShortPathWhy) == nil
+}
+
+// AcceptedAwayText says beside such a ticket who accepted it.
+const AcceptedAwayText = "accepted by the teamlead, the person was away"
+
 // canonicalOrder is the order in which fields are written into a new ticket.
 // Existing files are never reordered; this only shapes files jaira creates.
 var canonicalOrder = []string{
@@ -311,7 +361,7 @@ var canonicalOrder = []string{
 	FieldGoal, FieldContext, FieldDoD,
 	FieldTags, FieldBlockedBy, FieldBlockedReason, FieldParent, FieldRelated, FieldFollows, FieldCommits, FieldModelTier,
 	FieldOutcomeWhat, FieldOutcomeWhy, FieldOutcomeResolves,
-	FieldQuestion, FieldMode, FieldClaimedBy, FieldClaimedAt,
+	FieldQuestion, FieldMode, FieldShortPath, FieldShortPathWhy, FieldClaimedBy, FieldClaimedAt,
 	FieldCreatedAt, FieldUpdatedAt,
 }
 
@@ -386,6 +436,8 @@ type Ticket struct {
 	// it.
 	Tags []string
 
+	// AcceptedAway is FieldAcceptedAway, zero for a ticket a person accepted.
+	AcceptedAway time.Time
 	// Approved holds the FieldApproved entries, "<lane> by <person>".
 	Approved []string
 
@@ -407,7 +459,7 @@ type Ticket struct {
 	// RefOnly means there is no file of the ticket here: it lies on its git ref
 	// alone. It is read and written like any other ticket.
 	RefOnly bool
-	// BehindRef means there is a file here that is older than the ticket's ref.
+	// BehindRef means the file here is a copy of the ticket's ref, usually older.
 	// What this ticket says is the ref's state, not the file's, and a write is
 	// made on it.
 	BehindRef bool
@@ -435,6 +487,10 @@ type Ticket struct {
 	// StopAfterFixRaw is stop-after-fix as written, for validate to name a
 	// value that reads as off without anybody meaning it ("yes").
 	StopAfterFixRaw string
+	// ShortPath and ShortPathWhy as written; Bugfix reads them together.
+	ShortPath, ShortPathWhy string
+	// RedTest is the test that fails without the change; see FieldRedTest.
+	RedTest string
 	// BackFrom, BackBy and BackCount describe the last send-back; empty and 0
 	// when none was recorded.
 	BackFrom  string
@@ -597,31 +653,24 @@ func HeadingIn(heading string, headings []string) bool {
 	return in(headings) && (slices.Equal(headings, afterDoneHeadings) || !in(afterDoneHeadings))
 }
 
-// DoDHeadings and PlanHeadings expose the recognised section names so a renderer
-// can tell which parts of a body it has already displayed as a checklist.
-func DoDHeadings() []string       { return dodHeadings }
-func OptionHeadings() []string    { return optionHeadings }
-func PlanHeadings() []string      { return planHeadings }
-func AfterDoneHeadings() []string { return afterDoneHeadings }
-
 // ParseDoDItems extracts the checkboxes under a Definition of Done heading.
 //
 // Only that section is read: checkboxes elsewhere in a ticket (an open-questions
 // list, say) are not acceptance criteria and must not be mistaken for them.
-func ParseDoDItems(body string) []DoDItem { return checklistUnder(body, dodHeadings) }
+func ParseDoDItems(body string) []DoDItem { return checklistUnder(body, SectionDoD) }
 
 // ParsePlanItems extracts the checkboxes under a Plan heading.
 //
 // The Plan is how the work is being done — write the spec, design it, implement
 // it — and carries the in-progress marker. It deliberately does not gate the
 // terminal lane: following a method is not the same as having met the criteria.
-func ParsePlanItems(body string) []DoDItem { return checklistUnder(body, planHeadings) }
+func ParsePlanItems(body string) []DoDItem { return checklistUnder(body, SectionPlan) }
 
 // ParseOptions extracts the checkboxes under an Options heading.
-func ParseOptions(body string) []DoDItem { return checklistUnder(body, optionHeadings) }
+func ParseOptions(body string) []DoDItem { return checklistUnder(body, SectionOptions) }
 
 // ParseAfterDoneItems extracts the checkboxes under an "After done" heading.
-func ParseAfterDoneItems(body string) []DoDItem { return checklistUnder(body, afterDoneHeadings) }
+func ParseAfterDoneItems(body string) []DoDItem { return checklistUnder(body, SectionAfterDone) }
 
 // AfterDoneRefusal is why this ticket may not go into the logbook yet: its
 // after-done items neither done nor superseded, or nil when there are none.
@@ -638,35 +687,25 @@ func (t *Ticket) AfterDoneRefusal() *AfterDoneOpenError {
 	return &AfterDoneOpenError{Handle: Handle(t.ID), Open: open}
 }
 
-func checklistUnder(body string, headings []string) []DoDItem {
+func checklistUnder(body string, sec Section) []DoDItem {
 	lines := strings.Split(body, "\n")
-	inSection := false
+	return checklistIn(lines, scanSections(lines), sec)
+}
+
+// checklistIn is checklistUnder for a body already walked.
+func checklistIn(lines []string, walk []sectionLine, sec Section) []DoDItem {
 	var out []DoDItem
-	for _, line := range lines {
-		trimmed := strings.TrimSpace(line)
-		if strings.HasPrefix(trimmed, "#") {
-			heading := strings.ToLower(strings.TrimLeft(trimmed, "# "))
-			inSection = false
-			inSection = HeadingIn(heading, headings)
-			continue
+	for _, n := range itemLines(lines, walk, sec) {
+		item, _ := parseCheckbox(strings.TrimSpace(lines[n]))
+		// Only the line right below the item is its proof, which is where
+		// SetItemProof writes it. One further down belongs to something else, a
+		// remark for example, and must not replace the evidence.
+		if n+1 < len(lines) {
+			if next := strings.TrimSpace(lines[n+1]); isProofLine(next) {
+				item.Proof = proofText(next)
+			}
 		}
-		if !inSection {
-			continue
-		}
-		item, ok := parseCheckbox(trimmed)
-		if ok {
-			out = append(out, item)
-			continue
-		}
-		// A proof line is evidence for the item directly above it, not a
-		// checkbox of its own — that is the whole reason the format was chosen:
-		// parseCheckbox already drops any line that is not a bulleted "[ ]"/
-		// "[x]"/"[~]" marker, so this can never be mistaken for another
-		// criterion. Last one wins if a hand-edited file somehow carries two;
-		// the writer guarantees one.
-		if len(out) > 0 && isProofLine(trimmed) {
-			out[len(out)-1].Proof = proofText(trimmed)
-		}
+		out = append(out, item)
 	}
 	return out
 }
@@ -886,13 +925,19 @@ func decodeFields(d *Doc, f *Fields, path string) (*Ticket, error) {
 	t.StopAfterFixRaw = str(FieldStopAfterFix)
 	stopAfterFix, _ := CanonicalStopAfterFix(t.StopAfterFixRaw)
 	t.StopAfterFix = stopAfterFix == "true"
+	t.ShortPath = str(FieldShortPath)
+	t.ShortPathWhy = str(FieldShortPathWhy)
+	t.RedTest = str(FieldRedTest)
 	t.BackFrom = str(FieldBackFrom)
 	t.BackBy = str(FieldBackBy)
 	t.BackCount = count(str(FieldBackCount))
-	t.DoDItems = ParseDoDItems(t.Body)
-	t.PlanItems = ParsePlanItems(t.Body)
-	t.Options = ParseOptions(t.Body)
-	t.AfterDoneItems = ParseAfterDoneItems(t.Body)
+	// Walked once for all four: every ticket of the board passes here.
+	lines := strings.Split(t.Body, "\n")
+	walk := scanSections(lines)
+	t.DoDItems = checklistIn(lines, walk, SectionDoD)
+	t.PlanItems = checklistIn(lines, walk, SectionPlan)
+	t.Options = checklistIn(lines, walk, SectionOptions)
+	t.AfterDoneItems = checklistIn(lines, walk, SectionAfterDone)
 	t.ModelTier = str(FieldModelTier)
 	t.Question = str(FieldQuestion)
 	t.Mode = str(FieldMode)
@@ -900,6 +945,7 @@ func decodeFields(d *Doc, f *Fields, path string) (*Ticket, error) {
 	t.ClaimedBy = str(FieldClaimedBy)
 	t.BlockedBy = list(FieldBlockedBy)
 	t.Tags = list(FieldTags)
+	t.AcceptedAway, _ = time.Parse(time.RFC3339, str(FieldAcceptedAway))
 	t.Approved = list(FieldApproved)
 	t.Related = list(FieldRelated)
 	t.Commits = list(FieldCommits)

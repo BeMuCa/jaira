@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -14,6 +15,7 @@ import (
 	"github.com/BeMuCa/jaira/core/board"
 	"github.com/BeMuCa/jaira/core/gitrepo"
 	"github.com/BeMuCa/jaira/core/gitwt"
+	coreidentity "github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/pr"
 	"github.com/BeMuCa/jaira/core/role"
@@ -36,7 +38,7 @@ worker who carries a ticket through every lane itself — or, with "dispatch":
 and the agents they hand lanes to. They are compiled into this binary, and
 'jaira roles install' writes them into your agent's skills directory.`,
 	}
-	cmd.AddCommand(newRolesListCmd(), newRolesInstallCmd(), newRolesPRGateCmd(), newRolesForgeCmd())
+	cmd.AddCommand(newRolesListCmd(), newRolesInstallCmd(), newRolesPRGateCmd(), newRolesForgeCmd(), newRolesTestsCmd())
 	return cmd
 }
 
@@ -84,9 +86,11 @@ release_source.
 And which tests the lanes run: "affected" when the board's .jaira/tests says so
 — only the tests of what a ticket changes and the quick checks .jaira/tests-always
 names, one command per line, and the whole suite once before a person accepts
-the last ticket — and "all" otherwise, the whole suite in the first round of the
-testing lane. Carried as tests, tests_source, which names a value that is
-neither, and tests_rule, the rule in words.
+the last ticket — "ci" when it says so, the whole suite then only in the CI of
+the pull request, and "affected" in its place where the repository has none —
+and "all" otherwise, the whole suite in the first round of the testing lane.
+Carried as tests, tests_source, which names a value that is none of them, and
+tests_rule, the rule in words. 'jaira roles tests' sets it.
 
 And which model, at which effort, each agent starts on: the orchestrator (the
 teamlead), the worker (the session that carries a ticket through its lanes),
@@ -131,8 +135,7 @@ source says so. Without any base the disk is read, and the source says that.`,
 			chat, chatSource := cur.ChatModelFor(root)
 			py, pySource := cur.PythonCommand()
 			release, releaseSource := settings.ReleaseFor(root)
-			tests, testsSource, _ := settings.TestsFor(root)
-			always, _ := settings.TestsAlways(root) // an error is in testsSource
+			tests, testsSource, testsRule := settings.TestsHere(root)
 			checkout := cmp.Or(gitwt.MainCheckout(root), root)
 			machine, clone, maxWorkers, serverWhy := cur.ServerFor(cmp.Or(gitwt.Top(checkout), checkout))
 			pr, prSource, reviewer, prWhen, prWhenSource, err := boardArrival(root, base)
@@ -153,7 +156,7 @@ source says so. Without any base the disk is read, and the source says that.`,
 					"chat_model": chat, "chat_model_source": chatSource,
 					"python": py, "python_source": pySource,
 					"release": release, "release_source": releaseSource,
-					"tests": tests, "tests_source": testsSource, "tests_rule": settings.TestsRule(tests, always),
+					"tests": tests, "tests_source": testsSource, "tests_rule": testsRule,
 					"pr": pr, "pr_source": prSource, "pr_reviewer": reviewer,
 					"pr_when": prWhen, "pr_when_source": prWhenSource,
 					"server": map[string]any{
@@ -286,9 +289,29 @@ read as <base> holds it like .jaira/pr — and every ticket named on the
 branch is in its board's terminal lane. .jaira/pr and .jaira/pr-when are not
 read. Every commit in <base>..HEAD must name a ticket, as under none.
 Anything else exits 3, reason not_agent, no_ticket, unnamed, unreadable or
-pending, and the person merges. --json carries may_merge and tickets.`,
+pending, and the person merges. --json carries may_merge and tickets.
+
+Where .jaira/tests says ci, in <base> or in this checkout, --merge asks the forge first, on every
+board: the pull request's CI has to be green, and for the commit checked out
+here. Until then it exits 3, reason ci_red — the failed jobs and tests are named
+— ci_running, ci_none, ci_other_commit or ci_no_pull_request, and nobody
+merges. A repository without a CI for pull requests is not held; one with such a
+CI on a forge jaira cannot name is, reason no_forge, until git config
+jaira.forge names it.
+
+While the person is away and has given the mandate ('jaira mandate --help'), an
+agent may open and merge where .jaira/pr says person and .jaira/land says nothing:
+every ticket on the branch has to be in done and to belong to that person (reason
+not_owner), and a merge needs the green CI of the last commit on every board, a
+repository without a CI included. The CI is asked as well for every ticket the
+teamlead accepted that way, whoever merges it later. A board that says none takes
+no pull request then either, and --land leaves such a ticket to the person at a
+terminal (reason accepted_away). --json says by_mandate.`,
 		Args: exactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			// An installed land.sh reads both streams from the first '{' on: with
+			// the not_fetched line there it offers a merge the gate refused.
+			saidNotFetched = true
 			s, err := openStore()
 			if err != nil {
 				return err
@@ -315,8 +338,15 @@ pending, and the person merges. --json carries may_merge and tickets.`,
 			// opens it is not asked, and pr-when is not read: a merge waits
 			// for done whatever the pull request was opened on.
 			var pr, then string
+			acts := actsForPerson(s)
+			byMandate := false
 			if merge {
-				if !settings.LandIn(repo.FileAt(args[0], settings.BoardLandPath("."))) {
+				mayLand := settings.LandIn(repo.FileAt(args[0], settings.BoardLandPath(".")))
+				byMandate = !mayLand && acts
+				if err := ciHoldsMerge(s.Root, repo, args[0], byMandate || len(acceptedAway(s, named)) > 0); err != nil {
+					return err
+				}
+				if !mayLand && !byMandate {
 					// Agent on this checkout's disk only is a file not yet
 					// committed on the base, as for pr_person below.
 					if b, err := os.ReadFile(settings.BoardLandPath(s.Root)); err == nil && settings.LandIn(string(b)) {
@@ -336,6 +366,13 @@ pending, and the person merges. --json carries may_merge and tickets.`,
 					return fail(ExitValidation, "not_none",
 						"pr-gate --land: .jaira/pr in %s says %s, not none — nothing lands without a pull request here; push the branch and stop", args[0], pr)
 				}
+				// Neither a person nor a CI looked at what the teamlead accepted for
+				// one who was away, and here nothing would before it arrives.
+				if away := acceptedAway(s, named); land && len(away) > 0 && !byPerson() {
+					return fail(ExitValidation, "accepted_away",
+						"pr-gate --land: %s: %s, and no CI checks a branch that lands without a pull request — it waits for the person, who runs this at a terminal; push the branch and stop",
+						strings.Join(away, ", "), ticket.AcceptedAwayText)
+				}
 				// The two questions stay apart: without --land the gate answers
 				// only whether an agent may open a pull request, and a base that
 				// takes none never gets one, whatever the branch says.
@@ -343,7 +380,8 @@ pending, and the person merges. --json carries may_merge and tickets.`,
 					return fail(ExitValidation, "no_pull_requests",
 						"pr-gate: .jaira/pr in %s says none — this board takes no pull requests; land with 'jaira roles pr-gate --land %s'", args[0], args[0])
 				}
-				if pr == settings.PRPerson {
+				byMandate = pr == settings.PRPerson && acts
+				if pr == settings.PRPerson && !byMandate {
 					// This checkout saying otherwise is a file not yet committed
 					// on the base, not a board that wants a person: say that, and
 					// not a create line the board does not want.
@@ -400,11 +438,16 @@ pending, and the person merges. --json carries may_merge and tickets.`,
 			} else if err != nil {
 				return err
 			}
+			if byMandate {
+				if err := namedAreTheirs(s, named, then); err != nil {
+					return err
+				}
+			}
 			when := settings.PRWhenIn(repo.FileAt(args[0], settings.BoardPRWhenPath(".")))
 			// Without a pull request there is no review on one to wait for:
 			// under none the branch lands on the default branch, and only a
 			// person's acceptance in done is the go-ahead for that.
-			if pr == settings.PRNone || merge {
+			if pr == settings.PRNone || merge || byMandate {
 				when = settings.PRWhenDone
 			}
 			// reached is, per board, every lane a ticket may sit in for the
@@ -453,13 +496,17 @@ pending, and the person merges. --json carries may_merge and tickets.`,
 			w := cmd.OutOrStdout()
 			if merge {
 				if g.jsonOut {
-					return emit(w, map[string]any{"may_merge": true, "tickets": named})
+					return emit(w, map[string]any{"may_merge": true, "tickets": named, "by_mandate": byMandate})
+				}
+				if byMandate {
+					fmt.Fprintf(w, "pr-gate: the teamlead may merge it for the person, who is away and gave the mandate — every ticket on the branch is in done: %s\n", strings.Join(named, ", "))
+					return nil
 				}
 				fmt.Fprintf(w, "pr-gate: an agent may merge it — .jaira/land says agent and every ticket on the branch is in done: %s\n", strings.Join(named, ", "))
 				return nil
 			}
 			if g.jsonOut {
-				return emit(w, map[string]any{"may_open": true, "pr": pr, "pr_when": when, "tickets": named})
+				return emit(w, map[string]any{"may_open": true, "pr": pr, "pr_when": when, "tickets": named, "by_mandate": byMandate})
 			}
 			if pr == settings.PRNone {
 				fmt.Fprintf(w, "pr-gate: no pull request on this board — the branch may land on %s with a fast-forward push; every ticket on it is in done: %s\n", args[0], strings.Join(named, ", "))
@@ -472,6 +519,40 @@ pending, and the person merges. --json carries may_merge and tickets.`,
 	cmd.Flags().BoolVar(&land, "land", false, "exit 0 only where <base> says none: the branch may land without a pull request")
 	cmd.Flags().BoolVar(&merge, "merge", false, "exit 0 only where <base>'s .jaira/land says agent and every ticket on the branch is in done: an agent may merge the pull request")
 	return cmd
+}
+
+// acceptedAway are the tickets among named that the teamlead accepted for a person
+// who was away. One that cannot be read is refused further down.
+func acceptedAway(s *ticket.Store, named []string) []string {
+	var out []string
+	for _, h := range named {
+		if t, _, err := s.LoadAnywhere(h); err == nil && !t.AcceptedAway.IsZero() {
+			out = append(out, h)
+		}
+	}
+	return out
+}
+
+// namedAreTheirs refuses a branch that carries a ticket of somebody else: the
+// mandate is one person's, for their own tickets.
+func namedAreTheirs(s *ticket.Store, named []string, then string) error {
+	me := coreidentity.Own(s.Root)
+	var foreign []string
+	for _, h := range named {
+		t, _, err := s.LoadAnywhere(h)
+		if err != nil {
+			continue // nowhere here: the lanes below refuse it
+		}
+		owner := strings.TrimSpace(t.Assignee)
+		if !slices.ContainsFunc(me, func(a string) bool { return coreidentity.Same(a, owner) }) {
+			foreign = append(foreign, h+" ("+cmp.Or(peopleList().Canonical(owner), "nobody")+")")
+		}
+	}
+	if len(foreign) > 0 {
+		return fail(ExitValidation, "not_owner",
+			"pr-gate: the mandate covers only the tickets of the person who gave it, and the branch carries others — %s; if one of these is a name of theirs too, they add it as a line to ~/.jaira/identity; %s", strings.Join(foreign, ", "), then)
+	}
+	return nil
 }
 
 // filedWhere says where a handle that is not on the board lives: "logbook",
@@ -709,7 +790,7 @@ func boardArrival(root, base string) (pr, prSource, reviewer, prWhen, prWhenSour
 	if root != "" && base == "" {
 		// Full ref names: a local branch called origin/main must not stand
 		// in for the remote one.
-		base = originDefault(repo)
+		base = repo.OriginDefault()
 		shown = strings.TrimPrefix(base, "refs/remotes/")
 	}
 	if root == "" || base == "" || !repo.IsCommit(base) {
@@ -758,19 +839,4 @@ func boardArrival(root, base string) (pr, prSource, reviewer, prWhen, prWhenSour
 		prWhen, prWhenSource = settings.PRWhenDone, "no pull request under .jaira/pr none"
 	}
 	return pr, prSource, reviewer, prWhen, prWhenSource, nil
-}
-
-// originDefault is origin's default branch as a ref this repository has:
-// origin/HEAD where it points at a branch that exists, else origin/main or
-// origin/master; "" when none of them is here.
-func originDefault(repo *gitrepo.Repo) string {
-	if head := repo.SymbolicRef("refs/remotes/origin/HEAD"); head != "" && repo.IsCommit(head) {
-		return head
-	}
-	for _, b := range []string{"refs/remotes/origin/main", "refs/remotes/origin/master"} {
-		if repo.IsCommit(b) {
-			return b
-		}
-	}
-	return ""
 }

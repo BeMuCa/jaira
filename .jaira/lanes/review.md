@@ -62,7 +62,12 @@ Write four things, in this order:
      written here or came along with copied or moved code. Nothing else is a
      blocker. Under `tests: affected` in the payload an open item that asks
      for the whole suite is none either: it waits for the run before the last
-     ticket is accepted.
+     ticket is accepted. Under `tests: ci` neither is one ticked with the proof
+     `whole suite: runs in CI`, nor a package the testing lane left to the CI:
+     the merge waits for that run. You start neither, and wait for neither.
+     Where `.jaira/tests-once` lists the command the `test-verdict` names, run
+     it as it stands there, `jaira queue run --as suite ...` included:
+     `already green: ...` on this commit is the proof.
    - `note: edge:` — a real gap in this change that one short round closes:
      a missing guard, a test of the neighbouring case, a simpler form. Name
      the class and the fix in the line, so whoever carries the ticket can
@@ -149,6 +154,15 @@ Write four things, in this order:
    If it cannot be checked by hand at all, say that and say why — a test name
    is a legitimate answer ("go test ./auth -run TestSameSite covers it; there is
    no UI path"). "Review the diff" is not.
+
+**On the short path.** `short_path: bugfix` in this lane's payload means the
+lanes in `not_checked` never ran: you are the only one who reads this change
+before the person. Always read it whole, never as a delta. Three things are a
+`blocker:` here beside the usual ones: `red-test` names no test that fails
+without the change; the change touches ticket data, refs, locks, keys or
+permissions; it changes behaviour people are used to. Say in
+`review-summary` what was not checked. A blocker takes the ticket off the short
+path by itself, on the move that sends it back.
 
 **A delta review, after a small fix round.** When the ticket's notes carry
 an earlier `review: done at <commit>` line, that commit is an ancestor of

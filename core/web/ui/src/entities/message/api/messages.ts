@@ -1,5 +1,5 @@
 import { change, sign, type Signing } from '@/entities/phone';
-import { projectKey, request } from '@/shared/api';
+import { projectKey, READ_MS, request } from '@/shared/api';
 import type { Messages, Milestone } from '../model/types';
 
 // How much is not read. read_only: this address shows the messages only to an
@@ -13,7 +13,8 @@ const post = (body: unknown): RequestInit => ({ method: 'POST', body: JSON.strin
 export async function fetchMessages(person: string, by?: Signing): Promise<Messages> {
   const path = `/api/messages?${new URLSearchParams({ with: person })}`;
   if (!by) return request(path);
-  return request(path, post(await sign(by.open, 'look', projectKey(), JSON.stringify({ ids: [], last: [], at: by.at }))));
+  const signed = await sign(by.open, 'look', projectKey(), JSON.stringify({ ids: [], last: [], at: by.at }));
+  return request(path, { ...post(signed), signal: AbortSignal.timeout(READ_MS) });
 }
 
 export const sendMessage = (to: string, text: string, by?: Signing) =>

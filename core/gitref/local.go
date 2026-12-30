@@ -124,25 +124,6 @@ func (r *Repo) refs(patterns ...string) ([][2]string, error) {
 	return refs, nil
 }
 
-// NewestHashes is ListHashes with the newest state here instead of the one the
-// remote has, in one git invocation. unsent names the tickets where the two are
-// not the same ref.
-func (r *Repo) NewestHashes() (hashes map[string]string, unsent map[string]bool, err error) {
-	refs, err := r.refs(Prefix, localPrefix)
-	if err != nil {
-		return nil, nil, err
-	}
-	hashes, unsent = map[string]string{}, map[string]bool{}
-	for _, ref := range refs {
-		if id, ok := strings.CutPrefix(ref[1], localPrefix); ok {
-			hashes[id], unsent[id] = ref[0], true
-		} else if id := strings.TrimPrefix(ref[1], Prefix); !unsent[id] {
-			hashes[id] = ref[0]
-		}
-	}
-	return hashes, unsent, nil
-}
-
 // ReadNewest returns the ticket file in its newest state here, and that state's
 // commit. ErrNoRef means there is no ref, or the newest state is a deletion.
 func (r *Repo) ReadNewest(id string) ([]byte, string, error) {
@@ -168,28 +149,28 @@ func (r *Repo) HadNewest(id string, content []byte) bool {
 func (r *Repo) HadAt(sha string, content []byte) bool { return sha != "" && r.had(sha, content) }
 
 // IsDeletion reports whether a state is the ticket's deletion: a commit with
-// nothing in it.
+// nothing in it. It asks for the size of the tree and not for a list of names:
+// an empty list is also what git answers for a folder the commit does not have.
+// A state that cannot be read is no deletion.
 func (r *Repo) IsDeletion(sha string) bool {
-	out, _, err := r.run("", "ls-tree", "--name-only", sha)
-	return err == nil && strings.TrimSpace(out) == ""
+	out, _, err := r.run("", "cat-file", "-s", sha+"^{tree}")
+	return err == nil && strings.TrimSpace(out) == "0"
 }
 
 // ErrMoved means a ref under LocalRoot is no longer where the caller read it.
 var ErrMoved = errors.New("gitref: another process wrote the ticket here in between")
 
-// WriteLocal puts a new state on top of the one was names, for every working
-// tree of this clone to see; nil content is the ticket's deletion. base is the
-// state of the remote the chain stands on from now on. ErrMoved when somebody
-// else here wrote since was was read; nothing is written then.
-func (r *Repo) WriteLocal(id string, content []byte, was Local, base string) (string, error) {
-	commit, err := r.localCommit(id, content, was.Newest())
-	if err != nil {
-		return "", err
-	}
-	return commit, r.moveLocal(id, commit, was, base)
+// NewState makes the commit of a new state on top of the one was names, on no ref
+// yet; nil content is the ticket's deletion. beside are further states content was
+// made from (Beside), part of the ref's history once the commit is.
+func (r *Repo) NewState(id string, content []byte, was Local, beside ...string) (string, error) {
+	return r.localCommit(id, content, append([]string{was.Newest()}, beside...)...)
 }
 
-// MergeLocal is WriteLocal for content that brings the state here and the one
+// Beside puts a state no ref has into git, for NewState to take along.
+func (r *Repo) Beside(id string, content []byte) (string, error) { return r.localCommit(id, content) }
+
+// MergeLocal is NewState and PutLocal for content that brings the state here and the one
 // the remote has together. Both are its parents, the remote's first: that is the
 // line the ref's history is read along.
 func (r *Repo) MergeLocal(id string, content []byte, was Local) (string, error) {
@@ -197,7 +178,7 @@ func (r *Repo) MergeLocal(id string, content []byte, was Local) (string, error) 
 	if err != nil {
 		return "", err
 	}
-	return commit, r.moveLocal(id, commit, was, was.Confirmed)
+	return commit, r.PutLocal(id, commit, was, was.Confirmed)
 }
 
 func (r *Repo) localCommit(id string, content []byte, parents ...string) (string, error) {
@@ -223,7 +204,11 @@ func (r *Repo) localCommit(id string, content []byte, parents ...string) (string
 	return r.value(args...)
 }
 
-func (r *Repo) moveLocal(id, commit string, was Local, base string) error {
+// PutLocal makes a commit of NewState the newest state here, for every working tree
+// of this clone to see. base is the state of the remote the chain stands on from now
+// on. ErrMoved when somebody else here wrote since was was read; nothing is written
+// then.
+func (r *Repo) PutLocal(id, commit string, was Local, base string) error {
 	cmds := []string{"create " + localPrefix + id + " " + commit}
 	if was.Tip != "" {
 		cmds[0] = "update " + localPrefix + id + " " + commit + " " + was.Tip
@@ -300,6 +285,26 @@ func (r *Repo) Contains(tip, sha string) bool {
 	}
 	_, _, err := r.run("", "merge-base", "--is-ancestor", sha, tip)
 	return err == nil
+}
+
+// Took reports whether the history of sha has every write up to the state commit that
+// changed a byte. It is Contains, but for a write that changed nothing, as filing a
+// ticket: tidyLocal takes that one away unsent. An earlier write that is missing
+// counts, for it was not sent either, and so does a state that cannot be read.
+func (r *Repo) Took(id, sha, commit string) bool {
+	if sha == "" || commit == "" {
+		return false
+	}
+	out, _, err := r.run("", "rev-list", commit, "^"+sha)
+	if err != nil {
+		return false
+	}
+	for _, c := range strings.Fields(out) {
+		if now := r.blobAt(id, c); now == "" || now != r.blobAt(id, c+"^") {
+			return false
+		}
+	}
+	return true
 }
 
 // SharedState is the last state both the chain here and the remote's ref come

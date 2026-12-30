@@ -421,7 +421,7 @@ func (m *Model) diffPaneShown() bool {
 	if m.detail == nil || m.follow != nil || m.width < diffSplitMinWidth || m.height < splitMinHeight {
 		return false
 	}
-	l, ok := m.lanes.Get(m.detail.Status)
+	l, ok := m.lanesShown(m.detail).Get(m.detail.Status)
 	return ok && (l.RequiresHumanExit || l.RequiresQuestion)
 }
 

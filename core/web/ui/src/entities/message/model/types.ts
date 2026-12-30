@@ -18,16 +18,25 @@ export interface Notice {
   text?: string;
   // What a question of a chat offers to answer.
   options?: string[];
+  // What closing that question takes.
+  chat?: ChatQuestion;
   // Who wrote it, a Person's id, where it is a message.
   person?: string;
 }
+// A question of a chat as it was read: its record and its text, word for word.
+export interface SeenQuestion { file: string; text: string }
+// asker: whether the session that asked still runs; absent when it does.
+export interface ChatQuestion extends SeenQuestion { asker?: 'gone' | 'unknown' }
+// question: its first line.
+export interface OpenQuestion extends ChatQuestion { ticket?: string; question: string; asked?: string }
 export const CHAT_QUESTION = 'chat_question';
 
 // was: the ids of their other names.
 export interface Person { id: string; name: string; was?: string[]; unread: number; talked: boolean }
 
-// A ticket or a milestone, one of the two, that a message names with @.
-export interface Ref { name: string; ticket?: string; milestone?: string; label: string }
+// A ticket, a milestone or a person (a Person's id), one of the three, that a
+// message names with @.
+export interface Ref { name: string; ticket?: string; milestone?: string; person?: string; label: string }
 export interface Line { out: boolean; from: string; at?: string; about?: string; text: string; refs?: Ref[] }
 
 // blocked: why nothing can be sent to them, and what they have to do about it.

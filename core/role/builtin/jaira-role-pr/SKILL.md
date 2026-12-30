@@ -128,6 +128,11 @@ pull request itself:
   once more: **File the finished tickets away** commits them and the push
   lands on the pull request already open.
 
+**A person who is away can stand in for `agent`.** Where `pr` says `person` and
+`jaira mandate --json` says `"acts": true`, they let the teamlead finish their
+tickets: go on as under `agent` with `pr_when` `done`. `jaira roles pr-gate`
+decides that too; a refusal, and you push and hand the line back.
+
 What `agent` never changes: you do not merge and you do not approve, on any
 board, under any setting. A person still accepts the pull request.
 
@@ -141,7 +146,7 @@ into the base, and a branch that commits one opens nothing early.
 
 ```bash
 git worktree list          # not your own worktree? say so and stop
-git status --short         # nothing uncommitted but the ticket file
+git status --short         # nothing uncommitted
 git log --oneline origin/HEAD..HEAD
 ```
 
@@ -149,17 +154,17 @@ Three things must already be true. If one is not, that is a finding for the
 ticket, not something you fix here:
 
 1. **The branch is its own.** Nothing lands on the default branch directly.
-2. **The ticket rides with the code, never on its own.** A reviewer must see the
-   change and what it was for in one place, not a diff whose ticket file is in
-   whatever state the last commit left it — so a commit that changed code must
-   carry the ticket file with it. The ticket file showing as modified *now* is
+2. **The ticket rides with the code.** A reviewer must see the change and what it
+   was for in one place, so a branch that changed code carries the ticket file:
+   jaira's git hook puts it there. The file being older than the ticket *now* is
    not a fault and not yours to fix: the lanes that ran after the last code
-   commit — critique, testing, review — leave a note and a lane change and
-   deliberately commit nothing, because a commit touching only `.jaira/` is
-   bookkeeping. Leave that file alone here: **File the finished tickets away**
-   below commits it, filed into the logbook, for every ticket that is in done —
-   the one exception, and the step that settles it. Anything else uncommitted is
-   a finding: stop and say so. On a board that has not been shared yet,
+   commit — critique, testing, review — write to the ticket's ref and commit
+   nothing, because a commit touching only `.jaira/` is bookkeeping. **File the
+   finished tickets away** below commits the final state, filed into the
+   logbook, for every ticket that is in done — the one exception, and the step
+   that settles it. Anything uncommitted is a finding: stop and say so — but for
+   a ticket file on a board without a remote, where the file is the ticket and
+   stays modified until that step. On a board that has not been shared yet,
    `.jaira/` is out of git and there is no ticket file to carry: a code commit
    without one is the rule there, not a finding.
 3. **Every commit names the ticket id.** On a board that has not been shared,
@@ -302,21 +307,19 @@ Every one of them that sits in the board's terminal lane (`jaira show <ID>
 suite has run, before the push — and committed with its logbook file:
 
 ```bash
-jaira pull <ID>
+jaira fetch
 jaira logbook <ID>
 git add -A -- ':(glob).jaira/**/*<ID>-*.md'
 git commit -m "chore(<ID>): file the ticket away with its commits stamped"
 ```
 
-`jaira pull` first, every time: the move into done may have been written in
-another checkout — the cockpit's Accept moves a ticket wherever its file was —
-so the file in this worktree can be older than the ticket's ref, and `jaira
-logbook` refuses an older file. Pull brings it up to the ref, and is a no-op
-where it already is.
+`jaira fetch` first, every time: the move into done may have been written on
+another machine. `jaira logbook` writes the file from the ticket's ref, whatever
+state the file in this worktree is in, or without one here.
 
 By path, never `.jaira/` whole: the pathspec takes this ticket's file twice —
 gone from `tickets/`, new under `logbook/`, both named after its id — and
-nothing another session left modified beside it. One commit per ticket, so the
+nothing another session left beside it. One commit per ticket, so the
 handle in each subject is the ticket it files.
 Name tickets by handle, never `jaira logbook --all`: that files every finished
 ticket on the board, other people's included, into a commit named after one.
@@ -357,7 +360,9 @@ stops stops the push: report what stopped it and push nothing.
    as `jaira queue run --as suite <command>` (`--as build` for a build), in
    the background: it starts when the machine has room, exit code unchanged,
    and says how long it waits; leave it in the queue, and push only with its
-   result. A generated file or
+   result. Every other test, build or npm run goes through `jaira queue run`
+   without `--as`, and a `docker run` gets `--memory 2g --oom-score-adj 900`:
+   no queue counts a container. A generated file or
    checksum list that has to change with the code is the gate nobody
    remembers; one local run names it. Under `tests: affected`
    (`jaira roles list --json`) this is the one place the full suite runs: the
@@ -369,6 +374,9 @@ stops stops the push: report what stopped it and push nothing.
    branch of a stack, the top branch in place of `HEAD`, and only where `HEAD`
    is an ancestor of it), it has run already. Never report the branch as
    ready without this run, or a CI run of the same commit, green.
+   Under `tests: ci` never run the full suite, and do not wait for it: run the
+   tests `tests_rule` names and the other quick gates, then push. The CI of the
+   pull request runs it, and the merge waits for that.
    Stops on: a non-zero exit of any of them. Read `$?`, never a grep for
    `FAIL` — a run whose command aborted prints no `FAIL` either. Name the
    first failing test or gate.
@@ -380,12 +388,13 @@ stops stops the push: report what stopped it and push nothing.
    `jaira dod <ID> <n> --done --proof "<the command of step 3> exit 0 at <the commit it ran on>"`
    Under `tests: affected` also `jaira note <ID> "whole suite: green at <that
    commit>"` on every ticket of the branch or stack: signoff reads it.
+   Under `tests: ci` the proof is `whole suite: runs in CI`, and no such note.
    Without this the ticket reaches done only with `--force`, which hides
    every other open item along with it.
    Stops on: nothing. An unticked item that is not about the suite is not
    yours to tick: leave it and name the ticket and item in the report.
 5. **File the finished tickets away** — the section above, now and not
-   earlier: `jaira pull <ID>`, `jaira logbook <ID>` and one `chore(<ID>)`
+   earlier: `jaira fetch`, `jaira logbook <ID>` and one `chore(<ID>)`
    commit per ticket in done.
    Stops on: `jaira logbook` refusing. Report its message for that ticket.
 6. **Scan again.** `scripts/pre-push-scan.sh <remote>/<branch>` — steps 2
@@ -678,8 +687,8 @@ removes its own copy when the same words of the same login stand above it.
 - On GitHub: never `gh pr merge`. Never `gh pr review --approve`.
 - On GitLab: never `glab mr merge`. Never `glab mr approve`.
 - `gh pr create` / `glab mr create` is yours to run **only** when a person
-  invoked this role, or the board's `.jaira/pr` says `agent` and `jaira roles
-  pr-gate` passed. Otherwise, invoked by an agent, writing that line
+  invoked this role, or the board's `.jaira/pr` says `agent`, or a person who is
+  away gave the mandate, and `jaira roles pr-gate` passed. Otherwise, invoked by an agent, writing that line
   out is the job and running it is the person's.
 - `.jaira/pr` never reaches merge or approve. No setting does.
 - `none` lands a branch with a fast-forward push to the default branch, after

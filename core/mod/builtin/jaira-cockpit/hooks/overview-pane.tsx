@@ -215,10 +215,10 @@ export function headRow({ Box, Button }: Pick<ElementTable, 'Box' | 'Button'>, k
   )
 }
 
-// `view` a text: no board to show, and why. `reports`: how many are new, and
+// `where`: the row that says where the person is, above the queue alone. `view` a text: no board to show, and why. `reports`: how many are new, and
 // the tab's content while it is shown. `prs` null: not read yet.
 // `theirs`: the tickets that wait for somebody else, folded until pressed.
-export function drawOverview({ Box, Button, Link, Text }: ElementTable, view: Overview | string, reports: { unread: number; body: RenderChildren }, prs: Prs | null, theirs: { rows: Waiting[]; open: boolean }, state: OverviewState, act: OverviewActions, scene: WorkersScene) {
+export function drawOverview({ Box, Button, Link, Text }: ElementTable, where: RenderChildren, view: Overview | string, reports: { unread: number; body: RenderChildren }, prs: Prs | null, theirs: { rows: Waiting[]; open: boolean }, state: OverviewState, act: OverviewActions, scene: WorkersScene) {
   const person = (who: string) => <Text key="who" color={personColor(who)}>{who}</Text>
   const close = { key: 'overview-close', label: w.close, onPress: act.close }
   // The open tab is drawn as the primary button, in the theme's accent; the
@@ -226,7 +226,8 @@ export function drawOverview({ Box, Button, Link, Text }: ElementTable, view: Ov
   const tabButton = (tab: OverviewTab, label: string) => (
     <Button key={`overview-tab-${tab}`} label={label} variant={state.tab === tab ? 'primary' : undefined} dimColor={state.tab !== tab} onPress={() => act.tab(tab)} />
   )
-  const head = headRow({ Box, Button }, 'overview-top-row', close, [tabButton('queue', w.tabQueue), tabButton('log', w.tabLog), tabButton('workers', w.tabWorkers), tabButton('reports', w.tabReports(reports.unread))])
+  const top = headRow({ Box, Button }, 'overview-top-row', close, [tabButton('queue', w.tabQueue), tabButton('log', w.tabLog), tabButton('workers', w.tabWorkers), tabButton('reports', w.tabReports(reports.unread))])
+  const head = <Box key="overview-head" flexDirection="column">{top}{state.tab === 'queue' ? where : null}</Box>
   if (state.tab === 'reports') return <Box flexDirection="column">{head}{reports.body}</Box>
   if (typeof view === 'string') return <Box flexDirection="column">{head}<Text dimColor>{view}</Text></Box>
   // A section folds at its heading; open until the person folds it.

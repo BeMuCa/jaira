@@ -33,7 +33,7 @@ func newWorkerOverviewCmd() *cobra.Command {
 on your others, those that wait for you first: computer, project, ticket, lane,
 state as in 'jaira worker ls', and since when it runs. It starts in any folder.
 
-Another computer is one whose key you confirmed with 'jaira people trust', here
+Another computer is one whose key you confirmed with 'jaira people trust --own', here
 and there. It tells about its workers while 'jaira worker listen' runs on it, for
 a project that has a clone on both. It writes only when something changes, so one
 that wrote nothing for ` + fmt.Sprint(int(remote.QuietAfter.Minutes())) + ` minutes is shown as last heard at that time:

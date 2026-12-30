@@ -97,6 +97,8 @@ func TestStaleAtThresholds(t *testing.T) {
 	}{
 		{"61 minutes old is stale", 61 * time.Minute, true, true},
 		{"59 minutes old is not stale", 59 * time.Minute, true, false},
+		{"61 minutes ahead is stale", -61 * time.Minute, true, true},
+		{"59 minutes ahead is not stale", -59 * time.Minute, true, false},
 		{"absent is stale", 0, false, true},
 	}
 	for _, tc := range cases {
@@ -189,6 +191,23 @@ func TestPollCacheOnStaleCacheReturnsWithoutBlocking(t *testing.T) {
 	case <-done:
 	case <-time.After(2 * time.Second):
 		t.Fatal("PollCache did not return promptly on a stale cache — it must never block on the network")
+	}
+}
+
+// A stamp written while the clock was ahead must not stop the check until that
+// date comes. SpawnRefresh does nothing in a test binary, so nothing is asked.
+func TestPollCacheReplacesAFutureTimestamp(t *testing.T) {
+	t.Setenv("JAIRA_HOME", t.TempDir())
+	t.Setenv("JAIRA_NO_UPDATE_CHECK", "")
+	if err := Write(Check{CheckedAt: time.Now().UTC().Add(48 * time.Hour), Latest: "1.3.0"}); err != nil {
+		t.Fatal(err)
+	}
+	if latest, known := PollCache(); latest != "1.3.0" || !known {
+		t.Errorf("PollCache() = %q, %v", latest, known)
+	}
+	c, ok := Read()
+	if Stale(c, ok) || time.Until(c.CheckedAt) > time.Minute {
+		t.Errorf("checked_at = %v, want about now", c.CheckedAt)
 	}
 }
 

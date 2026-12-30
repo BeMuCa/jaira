@@ -3,7 +3,7 @@
   import { fetchBoards, lanesOf, onBoard, settled, withBoard, type Board as ProjectBoard } from '@/entities/board';
   import { fetchEpics, type Epic } from '@/entities/epic';
   import { fetchTicket, fetchTickets, fetchUnassigned, type OpenTickets, type Ticket, type TicketDetail } from '@/entities/ticket';
-  import { fetchSync, type SyncState } from '@/entities/sync';
+  import { live, onChange, type SyncState } from '@/entities/sync';
   import { setLanes } from '@/entities/lane';
   import { withProject, type Project } from '@/entities/project';
   import { assignToEpic, removeFromEpic } from '@/features/assign-to-epic';
@@ -19,7 +19,6 @@
   import { TicketDetails } from '@/widgets/ticket-details';
   import * as Dialog from '@/shared/ui/dialog';
   import * as Tabs from '@/shared/ui/tabs';
-  import { clock } from '@/shared/lib';
   import { tabOf, TABS } from '../model/tab';
 
   let { project, board = $bindable(), boards = $bindable() }: {
@@ -30,13 +29,6 @@
     boards: string[];
   } = $props();
 
-  // The server fetches once a minute; the page rereads on the same beat, so
-  // what a teammate changed shows up without a reload.
-  const REFRESH_MS = 60_000;
-  // How often the page asks whether 'jaira web' still answers. Short, so a
-  // page whose command is gone says so before anybody drags onto it.
-  const HEARTBEAT_MS = 10_000;
-
   let allEpics = $state<Epic[]>([]);
   // The tickets of each tab, of every board, undefined until its first answer:
   // until then the page does not say there are none.
@@ -44,10 +36,9 @@
   let opens = $state.raw<OpenTickets>();
   let known = $state.raw<ProjectBoard[]>([]);
   let tab = $state(tabOf(location.hash));
-  let sync = $state<SyncState>({});
   let error = $state('');
-  // When the page last failed to reach the command; null while it answers.
-  let lostSince = $state<string | null>(null);
+  // Why something pressed here did not happen; the next press clears it.
+  let failure = $state('');
   let opened = $state<TicketDetail | null>(null);
   let isOpen = $state(false);
   // The filter starts from the address and is written back to it, so a link
@@ -112,39 +103,42 @@
   // Loads overlap — the place filter, a tab, the minute's reload, a drop — and they need
   // not answer in order. Only the one started last may write the page, or a
   // slow answer to the filter's old places would put it back.
+  // One that was overtaken ends with that one: who waited for it finds the page
+  // as new as it gets.
   let loads = 0;
-  async function load() {
-    const n = ++loads;
+  let latest = Promise.resolve();
+  const load = () => (latest = read(++loads));
+  async function read(n: number): Promise<void> {
     try {
       // The epics on both tabs: the key filter reads them.
-      const answers = await Promise.all([fetchEpics(), tab === 'tickets' ? fetchTickets() : fetchUnassigned(filed), fetchSync(), fetchBoards()]);
-      if (n !== loads) return;
-      [allEpics, , sync, known] = answers;
+      const answers = await Promise.all([fetchEpics(), tab === 'tickets' ? fetchTickets() : fetchUnassigned(filed), fetchBoards()]);
+      if (n !== loads) return latest;
+      [allEpics, , known] = answers;
       if ('problems' in answers[1]) opens = answers[1];
       else unassigned = answers[1];
       boards = known.map((b) => b.name);
       board = settled(board, boards);
       error = '';
     } catch (e) {
-      if (n === loads) error = (e as Error).message;
+      if (n !== loads) return latest;
+      error = (e as Error).message;
     }
   }
 
   // A write that failed still reloads: half of a move may have landed, and
   // the page has to show where the ticket actually is beside the message.
   async function change(write: () => Promise<SyncState>) {
-    let failed = '';
+    failure = '';
     try {
-      sync = await write();
+      live.sync = await write();
     } catch (e) {
-      failed = (e as Error).message;
+      failure = (e as Error).message;
     }
     await load();
-    if (failed) error = failed;
   }
 
   async function create(name: string, title: string, description: string) {
-    sync = await createEpic(name, title, description);
+    live.sync = await createEpic(name, title, description);
     await load();
   }
 
@@ -152,56 +146,31 @@
   // epic, and the page should show what it says now behind the open form.
   async function edit(name: string, e: EpicEdit) {
     try {
-      sync = await setEpic(name, e);
+      live.sync = await setEpic(name, e);
     } finally {
       await load();
     }
   }
 
   async function open(id: string) {
+    failure = '';
     try {
       opened = await fetchTicket(id);
       isOpen = true;
     } catch (e) {
-      error = (e as Error).message;
+      failure = (e as Error).message;
     }
   }
 
-  // On the way back the page rereads everything: what it shows is from
-  // before the gap, and the command may be a new one on a fresh board. So it
-  // does after every fetch the command made since the last beat, the first
-  // one included: what the fetch brought — a teammate's sorting, a person
-  // renamed — shows within a beat instead of waiting for the next minute's
-  // reread.
-  async function heartbeat() {
-    const fetched = sync.last_fetch;
-    try {
-      sync = await fetchSync();
-    } catch {
-      lostSince ??= new Date().toISOString();
-      return;
-    }
-    if (lostSince) {
-      lostSince = null;
-      await load();
-    } else if (sync.last_fetch !== fetched) {
-      await load();
-    }
-  }
+  onChange(load);
 
   onMount(() => {
-    const t = setInterval(load, REFRESH_MS);
-    const h = setInterval(heartbeat, HEARTBEAT_MS);
     // Back may lead to an entry from before the filter: the filter stays, so
     // the address has to say it there too.
     // popstate: where the filter differs as well, no hashchange comes.
     const go = () => { tab = tabOf(location.hash); writeAddress(); };
     addEventListener('popstate', go);
-    return () => {
-      clearInterval(t);
-      clearInterval(h);
-      removeEventListener('popstate', go);
-    };
+    return () => removeEventListener('popstate', go);
   });
 </script>
 
@@ -212,14 +181,10 @@
   <Tabs.List aria-label="Views" class="max-md:w-full">
     {#each TABS as t (t.tab)}<Tabs.Trigger value={t.tab} class="md:px-3">{t.label}</Tabs.Trigger>{/each}
   </Tabs.List>
-  <SyncStatus {sync} />
+  <SyncStatus sync={live.sync} />
 </header>
-{#if lostSince}
-  <p class="border-destructive text-destructive mt-4 rounded-lg border px-3 py-2" role="alert">
-    jaira web has not answered since {clock(lostSince)} — is the command still running? What you see may be out of date; retrying every {HEARTBEAT_MS / 1000} s.
-  </p>
-{/if}
 {#if tab !== 'new'}<FilterBar bind:filter lanes={options.lanes} tags={options.tags} people={options.people} keys={keyOptions} isOpenOnly={tab === 'tickets'} />{/if}
+{#if failure}<p class="text-destructive mt-3" role="alert">{failure}</p>{/if}
 {#if error}<p class="text-destructive mt-3" role="alert">{error}</p>{/if}
 <Tabs.Content tabindex={-1} value="tickets" class="mt-4 flex min-w-0 flex-col gap-2 text-[length:inherit]">
   {#if opens?.problems.length}

@@ -17,12 +17,23 @@
 
   const other = $derived(people.find((p) => p.id === person));
   const id = $props.id();
+  const NEAR_PX = 48;
 
-  // The newest message is in view when a conversation opens and when one comes.
+  // The newest message is in view when a conversation opens, when one is sent, and
+  // when one comes while the end is on screen: whoever reads further up stays there.
+  let list = $state<HTMLElement>();
   let end = $state<HTMLElement>();
-  $effect(() => {
-    void person;
-    if (talk?.lines.length) untrack(() => void tick().then(() => end?.scrollIntoView({ block: 'nearest' })));
+  const newest = $derived(talk?.lines.length ? `${talk.with} ${talk.lines.length} ${talk.lines.at(-1)!.at ?? ''}` : '');
+  let shownOf = '';
+  $effect.pre(() => {
+    if (newest === '') return;
+    untrack(() => {
+      const isOther = shownOf !== talk!.with;
+      shownOf = talk!.with;
+      const bottom = Math.min(innerHeight, list?.getBoundingClientRect().bottom ?? 0);
+      const isAtEnd = !!end && end.getBoundingClientRect().top <= bottom + NEAR_PX;
+      if (isOther || isAtEnd || talk!.lines.at(-1)!.out) void tick().then(() => end?.scrollIntoView({ block: 'nearest' }));
+    });
   });
   function key(e: KeyboardEvent) {
     if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey) || e.isComposing) return;
@@ -50,7 +61,7 @@
         <h2>{other?.name ?? 'This person is not on the board any more'}</h2>
       </div>
       {#if talk}
-        <ol class="grid gap-2 md:max-h-[55dvh] md:overflow-y-auto">
+        <ol bind:this={list} class="grid gap-2 md:max-h-[55dvh] md:overflow-y-auto">
           {#each talk.lines as l, i (i)}
             <li class={['grid max-w-[85%] gap-0.5 rounded-lg px-3 py-2', l.out ? 'bg-accent justify-self-end' : 'justify-self-start border']}>
               <span class="text-muted-foreground text-xs">{l.out ? 'You' : l.from}{#if l.at}{' · '}<time datetime={l.at}>{dateTime(l.at)}</time>{/if}{#if l.about}{' · '}about {l.about}{/if}</span>
@@ -63,7 +74,7 @@
         {#if talk.blocked}<p class="border-look rounded-lg border px-3 py-2" role="status">{talk.blocked}</p>{/if}
         <form class="grid gap-2" onsubmit={(e) => { e.preventDefault(); onsend(); }}>
           <label class="sr-only" for="{id}-text">Message to {other?.name}</label>
-          <Textarea id="{id}-text" rows={3} value={typed} disabled={isSending} placeholder="Message to {other?.name}. @ and a ticket or milestone links it." oninput={(e) => ontype(e.currentTarget.value)} onkeydown={key} />
+          <Textarea id="{id}-text" rows={3} value={typed} disabled={isSending} placeholder="Message to {other?.name}. @ and a ticket, milestone or person links it." oninput={(e) => ontype(e.currentTarget.value)} onkeydown={key} />
           <div class="flex flex-wrap items-center gap-3">
             <Button type="submit" disabled={isSending || !!talk.blocked || typed.trim() === ''}>{isSending ? 'Sending…' : 'Send'}</Button>
             <span class="text-muted-foreground text-sm">Encrypted for {other?.name} and you</span>

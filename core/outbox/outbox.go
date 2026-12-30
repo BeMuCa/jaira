@@ -116,6 +116,11 @@ type Entry struct {
 	// its file lands in a branch as it is, so anything else on the ref is told.
 	Filed bool `json:"filed,omitempty"`
 
+	// Commit is the ticket write's own commit in the chain of the local ref. It
+	// tells the write from an earlier state with the same bytes. Empty on a
+	// delete, and on an entry an older build queued.
+	Commit string `json:"commit,omitempty"`
+
 	QueuedAt  time.Time `json:"queued-at"`
 	UpdatedAt time.Time `json:"updated-at"`
 	By        string    `json:"by,omitempty"`
@@ -208,9 +213,10 @@ func (b *Box) Queue(id string, op Op, content []byte, lease, by string) error {
 	return b.queueKind(KindTicket, id, "", op, content, lease, by, nil)
 }
 
-// QueueFiled is Queue for the final state of a ticket that has been filed away.
-func (b *Box) QueueFiled(id string, content []byte, lease, by string) error {
-	return b.queue(Entry{ID: id, Kind: KindTicket, Op: OpWrite, Content: string(content), Lease: lease, By: by, Filed: true})
+// QueueWrite is Queue for a ticket write that is commit in the local ref's chain.
+// filed says that it is the final state of a ticket that has been filed away.
+func (b *Box) QueueWrite(id string, content []byte, commit, lease, by string, filed bool) error {
+	return b.queue(Entry{ID: id, Kind: KindTicket, Op: OpWrite, Content: string(content), Commit: commit, Lease: lease, By: by, Filed: filed})
 }
 
 // QueueMilestone files a pending write of a milestone file, under the same

@@ -63,3 +63,14 @@ func (s *Set) PersonLane(l *Lane) string {
 	}
 	return ""
 }
+
+// GivesBack reports a send-back out of a lane a person decides in - one only a person
+// may move work on from, or one a question waits in - into one an agent works: somebody
+// has to go on with the ticket now.
+func (s *Set) GivesBack(from, to string) bool {
+	f, ok := s.Get(from)
+	t, known := s.Get(to)
+	return ok && known && f.persons() && t.Agentic && !t.persons() && s.SendsBack(from, to)
+}
+
+func (l *Lane) persons() bool { return l.RequiresHumanExit || l.RequiresQuestion }

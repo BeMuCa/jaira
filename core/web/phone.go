@@ -13,7 +13,7 @@ import (
 
 // signedPaths take a POST through the proxy: each answers only to a signature
 // or a one-time code, never to whoever merely reached the page.
-var signedPaths = map[string]bool{"/api/phone": true, "/api/phone/code": true, "/api/decisions": true, "/api/asks": true, "/api/asks/answers": true, "/api/changes": true, "/api/summary": true, "/api/workers": true, "/api/messages": true}
+var signedPaths = map[string]bool{"/api/phone": true, "/api/phone/code": true, "/api/decisions": true, "/api/asks": true, "/api/asks/answers": true, "/api/changes": true, "/api/summary": true, "/api/workers": true, "/api/messages": true, "/api/questions": true, "/api/away": true}
 
 var errPhoneOnly = errors.New("only a page opened through --allow-host over HTTPS signs what it writes")
 
@@ -159,7 +159,8 @@ func (s *Server) handleAnswers(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleChange is what the form of a new ticket, the choice of an assignee and the
-// page Messages send from outside this computer: the same writes, signed by a phone.
+// pages Messages and Waiting send from outside this computer: the same writes,
+// signed by a phone.
 func (s *Server) handleChange(w http.ResponseWriter, r *http.Request) {
 	var signed phone.Signed
 	if !readBody(w, r, &signed) {
@@ -178,13 +179,17 @@ func (s *Server) handleChange(w http.ResponseWriter, r *http.Request) {
 			if err := strictly(c.Body, &in); err != nil {
 				return nil, err
 			}
-			return func() (any, error) { return s.assign(in) }, in.check()
+			return func() (any, error) { return s.assign(in, true) }, in.check()
 		case "message":
 			return carried(c.Body, s.sendMessage)
 		case "read":
 			return carried(c.Body, s.markRead)
 		case "done":
 			return carried(c.Body, s.markDone)
+		case "close":
+			return carried(c.Body, s.closeQuestions)
+		case "away":
+			return carried(c.Body, s.setAwaySigned)
 		}
 		return nil, errBody
 	})

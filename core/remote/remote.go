@@ -43,7 +43,7 @@ const (
 	MaxText = inbox.MaxText
 )
 
-// Op is what a command asks for. There are these four and no other.
+// Op is what a command asks for. There are these five and no other.
 type Op string
 
 const (
@@ -51,9 +51,14 @@ const (
 	Stop   Op = "stop"
 	Status Op = "status"
 	Answer Op = "answer"
+	// Continue has the ticket's worker go on, after somebody gave the ticket back.
+	Continue Op = "continue"
 )
 
-// Command is one of the four. No field is ever run, or handed to a shell.
+// starts says whether the command ends with a worker at the ticket.
+func (o Op) starts() bool { return o == Start || o == Continue }
+
+// Command is one of the five. No field is ever run, or handed to a shell.
 type Command struct {
 	Op Op `json:"op"`
 	// Ticket is the full id; "" for a Status, which is about all workers.
@@ -62,12 +67,20 @@ type Command struct {
 	// the sender saw it, and the commit its branch was at on origin, "" for none.
 	Blob string `json:"blob,omitempty"`
 	Tip  string `json:"tip,omitempty"`
+	// Stand is the StandID a Continue is for. Not the blob: a note written after the
+	// ticket was given back changes nothing about who has to work it.
+	Stand string `json:"stand,omitempty"`
+	// Claim is the ClaimID a Stop is for, "" where the ticket named no computer.
+	Claim string `json:"claim,omitempty"`
 	// Question is the QuestionID an Answer is for, and Text the answer.
 	Question string `json:"question,omitempty"`
 	Text     string `json:"text,omitempty"`
 }
 
-var commit = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
+var (
+	commit = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
+	stand  = regexp.MustCompile(`^[0-9a-f]{16}$`)
+)
 
 // Check says what is wrong with a command, on the way out and on the way in. A field
 // that does not belong to its Op is wrong too.
@@ -79,6 +92,11 @@ func (c Command) Check() error {
 		if !commit.MatchString(c.Blob) || c.Tip != "" && !commit.MatchString(c.Tip) {
 			return errors.New("it does not say which state of the ticket it is for")
 		}
+	case Continue:
+		only.Stand = c.Stand
+		if !stand.MatchString(c.Stand) {
+			return errors.New("it does not say which state of the ticket it is for")
+		}
 	case Answer:
 		only.Question, only.Text = c.Question, c.Text
 		if c.Question == "" || strings.TrimSpace(c.Text) == "" {
@@ -88,6 +106,10 @@ func (c Command) Check() error {
 			return fmt.Errorf("an answer has at most %d characters", MaxText)
 		}
 	case Stop:
+		only.Claim = c.Claim
+		if c.Claim != "" && !stand.MatchString(c.Claim) {
+			return errors.New("it does not say which worker it is for")
+		}
 	case Status:
 		only.Ticket = ""
 	default:
@@ -103,9 +125,28 @@ func (c Command) Check() error {
 }
 
 // QuestionID names a question, so an answer to an earlier one is not taken for it.
-func QuestionID(question string) string {
-	sum := sha256.Sum256([]byte(strings.TrimSpace(question)))
+func QuestionID(question string) string { return shortID(strings.TrimSpace(question)) }
+
+func shortID(s string) string {
+	sum := sha256.Sum256([]byte(s))
 	return hex.EncodeToString(sum[:8])
+}
+
+// ClaimID names the claim of a computer on a ticket: which one works it since when. ""
+// for none.
+func ClaimID(t *ticket.Ticket) string {
+	on, _, _ := t.Doc().Scalar(ticket.FieldWorkerOn)
+	if on == "" {
+		return ""
+	}
+	return shortID(on)
+}
+
+// StandID names where a ticket stands: its lane, its round, and which computer it is
+// worked on since when.
+func StandID(t *ticket.Ticket) string {
+	on, _, _ := t.Doc().Scalar(ticket.FieldWorkerOn)
+	return shortID(fmt.Sprintf("%s\n%d\n%s", t.Status, ticket.CurrentRound(t), on))
 }
 
 func cut(s string, n int) string {
@@ -132,6 +173,9 @@ const (
 	Waiting     Kind = "waiting" // no room: the start stands in the queue
 	Changed     Kind = "changed" // the ticket is not the one the person saw
 	Refused     Kind = "refused"
+	Taken       Kind = "taken" // a Continue has the ticket now; what comes of it follows
+	Continued   Kind = "continued"
+	Still       Kind = "still"       // its worker stands still in an agent's lane
 	Interrupted Kind = "interrupted" // the listener ended while it carried it out
 	Workers     Kind = "workers"     // all workers there, for the overview; not news
 )
@@ -203,7 +247,7 @@ const (
 )
 
 // Peers are this user's computers, this one first. Only confirmed keys are among them
-// (jaira people trust). fs.ErrNotExist means this computer has no key yet.
+// (jaira people trust --own). fs.ErrNotExist means this computer has no key yet.
 func (n *Node) Peers() ([]Peer, error) {
 	own, others, err := n.Box.MyKeys()
 	if err != nil {
@@ -234,7 +278,7 @@ func (n *Node) Find(name string) (Peer, error) {
 	if err != nil {
 		return Peer{}, err
 	}
-	id := strings.ToLower(strings.ReplaceAll(strings.TrimSpace(name), "-", ""))
+	id := inbox.TypedID(name)
 	var found []Peer
 	for _, p := range peers {
 		if p.Here {
@@ -265,7 +309,7 @@ func (n *Node) Allow(fingerprint string, yes bool) (Peer, error) {
 			return p, err
 		}
 		// A key that is off the people list can still be taken off this one.
-		p = Peer{ID: strings.ToLower(strings.ReplaceAll(strings.TrimSpace(fingerprint), "-", "")), Fingerprint: fingerprint}
+		p = Peer{ID: inbox.TypedID(fingerprint), Fingerprint: fingerprint}
 	}
 	allowed, had := map[string]string{}, false
 	err = change(filepath.Join(n.Box.Dir, allowedFile), &allowed, func() {
@@ -394,7 +438,7 @@ func (n *Node) Read() (*Inbound, error) {
 			if strangers++; strangers <= maxStrangers {
 				_, at, _ := n.Repo.ReadControl(peers[0].ID, from)
 				in.refuse("stranger:"+cut(from, 40)+":"+at, "a computer with key "+inbox.Clean(cut(from, 40))+
-					" wrote commands for this one, and it is not one of your confirmed computers. Nothing was read or started. If it is yours, confirm it first: jaira people trust", n.now())
+					" wrote commands for this one, and it is not one of your confirmed computers. Nothing was read or started. If it is yours, confirm it first: jaira people trust --own", n.now())
 			}
 			continue
 		}
@@ -523,6 +567,12 @@ func (e Event) String() string {
 		return with("not started, the ticket is not what you saw")
 	case Refused:
 		return with("refused")
+	case Taken:
+		return with("taken up again there")
+	case Continued:
+		return with("its worker goes on")
+	case Still:
+		return with("its worker stands still in " + inbox.Clean(cut(e.Lane, 60)))
 	case Interrupted:
 		return with("not finished")
 	}

@@ -46,6 +46,8 @@ type Notice struct {
 	Text   string `json:"text,omitzero"`
 	// Options are what a question of a chat offers to answer.
 	Options []string `json:"options,omitempty"`
+	// Chat is, for a question of a chat, what closing it takes.
+	Chat *ChatQuestion `json:"chat,omitempty"`
 	// Person is, for a message, the ChatPerson who wrote it.
 	Person string `json:"person,omitzero"`
 }
@@ -71,7 +73,7 @@ type Talk struct {
 	Blocked string `json:"blocked,omitzero"`
 }
 
-// TalkLine is one message. Refs are the tickets and milestones it names with @.
+// TalkLine is one message. Refs are the tickets, milestones and people it names with @.
 type TalkLine struct {
 	Out   bool        `json:"out"`
 	From  string      `json:"from"`

@@ -25,11 +25,14 @@ package gitref
 
 import (
 	"bytes"
+	"context"
 	"encoding/hex"
 	"errors"
 	"fmt"
 	"maps"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"sort"
 	"strings"
@@ -154,6 +157,10 @@ type Repo struct {
 
 	// Env is added to the environment of every git this Repo runs.
 	Env []string
+
+	// Until, when set, is when every git this Repo runs has to be through; a
+	// fetch that is not ends as ErrOffline.
+	Until time.Time
 }
 
 // Usable reports whether this working tree can carry tickets on refs at all:
@@ -181,6 +188,25 @@ func (r *Repo) Usable() error {
 		return fmt.Errorf("%w: %s", ErrNoRepo, r.NoRemoteHint())
 	}
 	return nil
+}
+
+// CommonDir is the .git directory every working tree of the clone shares, "" when
+// git names none. Unlike ticket.CommonGitDir it also answers with a git before
+// 2.31; the state in ~/.jaira stays keyed by that one.
+func (r *Repo) CommonDir() string {
+	dir, err := r.value("rev-parse", "--git-common-dir")
+	if err != nil || dir == "" {
+		return ""
+	}
+	if dir = filepath.FromSlash(dir); filepath.IsAbs(dir) {
+		return dir
+	}
+	// Relative to where git stands, which is behind any symlink in Dir.
+	real, err := filepath.EvalSymlinks(r.Dir)
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(real, dir)
 }
 
 // NoRemoteHint explains a missing remote the way somebody can act on it.
@@ -239,7 +265,23 @@ func (r *Repo) run(stdin string, args ...string) (string, string, error) {
 	if _, err := exec.LookPath("git"); err != nil {
 		return "", "", ErrNoGit
 	}
-	cmd := exec.Command("git", append([]string{"-C", r.Dir}, args...)...)
+	ctx := context.Background()
+	if !r.Until.IsZero() {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithDeadline(ctx, r.Until)
+		defer cancel()
+	}
+	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", r.Dir}, args...)...)
+	if !r.Until.IsZero() {
+		// Asked first, so git takes its lock files away; Windows knows only the kill.
+		cmd.Cancel = func() error {
+			if cmd.Process.Signal(os.Interrupt) == nil {
+				return nil
+			}
+			return cmd.Process.Kill()
+		}
+		cmd.WaitDelay = 2 * time.Second
+	}
 	name, email := r.author()
 	cmd.Env = append(cmd.Environ(),
 		"GIT_AUTHOR_NAME="+name, "GIT_AUTHOR_EMAIL="+email,
@@ -258,6 +300,12 @@ func (r *Repo) run(stdin string, args ...string) (string, string, error) {
 	var out, errb bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errb
 	err := cmd.Run()
+	if errors.Is(err, exec.ErrWaitDelay) {
+		err = nil // git was through; something it left running, an ssh master, holds its output
+	}
+	if err != nil && ctx.Err() != nil {
+		return "", "timed out: the remote did not answer in time", err
+	}
 	return out.String(), errb.String(), err
 }
 
@@ -334,7 +382,7 @@ func (r *Repo) ReadMilestone(key string) (file string, content []byte, sha strin
 	if err != nil {
 		return "", nil, "", err
 	}
-	out, errb, runErr := r.run("", "ls-tree", "-z", sha)
+	out, errb, runErr := r.run("", "ls-tree", "--full-tree", "-z", sha)
 	if runErr != nil {
 		if errors.Is(runErr, ErrNoGit) {
 			return "", nil, "", runErr
@@ -423,7 +471,7 @@ func soleMarkdown(out string) (file, blob string, ok bool) {
 // the name it carries it under: the state a write was leased on, which is what
 // a refused write is merged from.
 func (r *Repo) ReadMilestoneFileAt(sha string) (string, []byte, error) {
-	out, errb, err := r.run("", "ls-tree", "-z", sha)
+	out, errb, err := r.run("", "ls-tree", "--full-tree", "-z", sha)
 	if err != nil {
 		if errors.Is(err, ErrNoGit) {
 			return "", nil, err
@@ -664,8 +712,8 @@ func (r *Repo) RemoteBranch(remote, branch string) (string, error) {
 	return sha, err
 }
 
-func (r *Repo) lsRemote(pattern string) (string, error) {
-	out, errb, err := r.run("", "ls-remote", r.remote(), pattern)
+func (r *Repo) lsRemote(patterns ...string) (string, error) {
+	out, errb, err := r.run("", append([]string{"ls-remote", r.remote()}, patterns...)...)
 	if errors.Is(err, ErrNoGit) {
 		return "", err
 	}
@@ -710,6 +758,16 @@ func boardName(url string) string {
 		}
 	}
 	return strings.TrimSuffix(strings.TrimRight(rest, "/"), ".git")
+}
+
+// InboxTips asks the remote where the inboxes of the recipients with these slugs
+// stand, and fetches nothing. Two equal answers mean nothing was written in between.
+func (r *Repo) InboxTips(to ...string) (string, error) {
+	patterns := make([]string, len(to))
+	for i, slug := range to {
+		patterns[i] = InboxPrefix + slug + "/*"
+	}
+	return r.lsRemote(patterns...)
 }
 
 // ListInboxPairs returns every inbox ref the clone has, as "<recipient>/<sender>"
@@ -1148,9 +1206,10 @@ func (r *Repo) SetRemoteHead() error {
 	return nil
 }
 
-// LsTree lists the file names directly under dir in a revision.
+// LsTree lists the file names directly under dir in a revision. --full-tree, here
+// and above: without it git run in a subfolder looks for that subfolder in the tree.
 func (r *Repo) LsTree(rev, dir string) ([]string, error) {
-	out, err := r.value("ls-tree", "--name-only", rev+":"+dir)
+	out, err := r.value("ls-tree", "--full-tree", "--name-only", rev+":"+dir)
 	if err != nil {
 		return nil, err
 	}
@@ -1185,6 +1244,64 @@ func (r *Repo) Landed(id string, branches []string) string {
 		}
 	}
 	return ""
+}
+
+// TakenOff says how git's history shows that a ticket without a ref once left the
+// board, "" when it does not: filed away on any branch, in a snapshot of the board,
+// which holds nothing but tickets that had a ref, or its file removed by a commit.
+func (r *Repo) TakenOff(id string) (string, error) {
+	log := func(args ...string) ([]string, error) {
+		out, err := r.value(append([]string{"log", "--format=%H", "--no-renames", "--branches", "--remotes"}, args...)...)
+		return strings.Fields(out), err
+	}
+	filed, err := log("-1", "--", ".jaira/logbook/*/"+id+"*", ".jaira/archive/"+id+"*")
+	if err != nil {
+		return "", err
+	}
+	if len(filed) > 0 {
+		return "filed away in commit " + filed[0][:10], nil
+	}
+	snap, err := log("-1", "--", ":(top)board/"+id+".md") // snapshot.Dir
+	if err != nil {
+		return "", err
+	}
+	if len(snap) > 0 {
+		return "it had a ref, as the board's snapshot shows, and has none now", nil
+	}
+	removed, err := log("--diff-filter=D", "--", ".jaira/tickets/"+id+"*")
+	if err != nil {
+		return "", err
+	}
+	for _, c := range removed {
+		// A new title gives the file a new name in the same commit.
+		out, err := r.value("ls-tree", "-r", "--name-only", c, "--", ".jaira/tickets/")
+		if err != nil {
+			return "", err
+		}
+		if !strings.Contains(out, id) {
+			return "its file was removed in commit " + c[:10], nil
+		}
+	}
+	return "", nil
+}
+
+// FetchBranches brings the remote's branches up to date here, as 'git fetch' does.
+func (r *Repo) FetchBranches() error {
+	_, errb, err := r.run("", "fetch", "--quiet", r.remote(), "+refs/heads/*:refs/remotes/"+r.remote()+"/*")
+	if err != nil && !errors.Is(err, ErrNoGit) {
+		return classify(errb, err)
+	}
+	return err
+}
+
+// AtHead is the file at path, seen from Dir, in the commit checked out here, nil when
+// it has none.
+func (r *Repo) AtHead(path string) []byte {
+	out, _, err := r.run("", "cat-file", "blob", "HEAD:./"+path)
+	if err != nil {
+		return nil
+	}
+	return []byte(out)
 }
 
 // fetchTries bounds how often a fetch that met another one is redone.

@@ -23,6 +23,7 @@ type Repo interface {
 	ReadInbox(to, from string) ([]byte, string, error)
 	WriteInbox(to, from string, content []byte, lease string) (string, error)
 	ListInboxPairs() ([]string, error)
+	InboxTips(to ...string) (string, error)
 	HasRefs() bool
 	Board() string
 	Rev(rev string) string
@@ -39,6 +40,11 @@ type Box struct {
 	Dir string
 	// Me is every name this user is known by, the jaira name first.
 	Me []string
+	// Held says which names this computer holds for the user itself, without the
+	// people list; nil is Me. Only a line called one of them is their own.
+	Held func() []string
+	// Agent says that JAIRA_USER names who acts, not the person at this computer.
+	Agent bool
 	// Now is the clock; nil is time.Now.
 	Now func() time.Time
 }
@@ -84,6 +90,9 @@ type Sent struct {
 	// Unconfirmed are the fingerprints of recipient keys the message was not
 	// encrypted to.
 	Unconfirmed []string
+	// NoCopy, when not empty, tells the sender why their other computers cannot read
+	// the message.
+	NoCopy string
 }
 
 // Send encrypts m to every confirmed computer of the recipient and of the
@@ -130,6 +139,10 @@ func (b *Box) Send(m Mail) (Sent, error) {
 			}
 			return done, fmt.Errorf("%s %w", m.To, ErrNoKey)
 		}
+		done.NoCopy = ""
+		if r.apart {
+			done.NoCopy = b.unheldText(r.unheld)
+		}
 		wrote, err := b.publishKey(l)
 		done.Published = done.Published || wrote
 		if err != nil {
@@ -139,13 +152,12 @@ func (b *Box) Send(m Mail) (Sent, error) {
 		if err != nil {
 			return done, err
 		}
-		mine, _ := r.keys(m.From)
-		line, e, err := me.seal(m, append(append([]Key{me.key()}, theirs...), mine...))
+		line, e, err := me.seal(m, append(append([]Key{me.key()}, theirs...), r.mine...))
 		if err != nil {
 			return done, err
 		}
 		if len(line) > maxLine {
-			return done, fmt.Errorf("%w: too long once encrypted for %d computers", ErrBadMail, len(theirs)+len(mine))
+			return done, fmt.Errorf("%w: too long once encrypted for %d computers", ErrBadMail, len(theirs)+len(r.mine))
 		}
 		content, lease, err := b.Repo.ReadInbox(to, from)
 		if err != nil && !errors.Is(err, gitref.ErrNoRef) {
@@ -226,15 +238,21 @@ type pairRef struct {
 	err      error
 }
 
-// pairs reads the inbox refs of this user, under every name l gives them: they may
-// have been renamed since Me was read.
-func (b *Box) pairs(l *people.List) ([]pairRef, error) {
+// slugs are the inboxes of this user, under every name l gives them.
+func (b *Box) slugs(l *people.List) map[string]bool {
 	mine := map[string]bool{}
 	for _, me := range b.Me {
 		for _, n := range append(l.Names(me), me) {
 			mine[Slug(n)] = true
 		}
 	}
+	return mine
+}
+
+// pairs reads the inbox refs of this user, under every name l gives them: they may
+// have been renamed since Me was read.
+func (b *Box) pairs(l *people.List) ([]pairRef, error) {
+	mine := b.slugs(l)
 	names, err := b.Repo.ListInboxPairs()
 	if err != nil {
 		return nil, err
@@ -294,8 +312,12 @@ func (b *Box) Receive() (*Received, error) {
 				}
 				who += " (also " + strings.Join(a, ", ") + ")"
 			}
-			got.Entries = append(got.Entries, Entry{Key: newKeyEntry(name, k), Kind: NewKey, From: name, At: b.now().UTC(), Text: newKeyText(name, who, k, b.isMine(l, name))})
+			got.Entries = append(got.Entries, Entry{Key: newKeyEntry(name, k), Kind: NewKey, From: name, At: b.now().UTC(), Text: newKeyText(name, who, k, r.owned[lower(name)])})
 		}
+	}
+	if r.unheld != nil && !b.Agent {
+		name := r.unheld.Name
+		got.Entries = append(got.Entries, Entry{Key: "ownline:" + lower(name), Kind: OwnLine, At: b.now().UTC(), Text: b.unheldText(r.unheld)})
 	}
 	have, _, err := readArchive(b.Home)
 	if err != nil {
@@ -509,6 +531,11 @@ func TrustCommand(name, fingerprint string) string {
 	return "jaira people trust -- " + quote(name) + " " + fingerprint
 }
 
+// TrustOwnCommand is TrustCommand for the key of another computer of the user.
+func TrustOwnCommand(name, fingerprint string) string {
+	return "jaira people trust --own -- " + quote(name) + " " + fingerprint
+}
+
 func quote(name string) string { return "'" + strings.ReplaceAll(Clean(name), "'", `'\''`) + "'" }
 
 // KeyPublished is what a person is told when jaira put this computer's key on
@@ -518,6 +545,7 @@ const KeyPublished = "this computer's message key is on the people list now, so 
 func newKeyText(name, who string, k Key, mine bool) string {
 	run := TrustCommand(name, k.Fingerprint())
 	if mine {
+		run = TrustOwnCommand(name, k.Fingerprint())
 		return fmt.Sprintf("a key %s that is not this computer's stands under your own name. If it is another computer of yours, run here: %s. If not, somebody else put it there: do not confirm it. Until then nothing is encrypted to it.", k.Fingerprint(), run)
 	}
 	if hidden(name) {

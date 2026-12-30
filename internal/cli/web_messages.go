@@ -13,7 +13,9 @@ import (
 	"github.com/BeMuCa/jaira/core/inbox"
 	"github.com/BeMuCa/jaira/core/milestone"
 	"github.com/BeMuCa/jaira/core/people"
+	"github.com/BeMuCa/jaira/core/question"
 	"github.com/BeMuCa/jaira/core/refsync"
+	"github.com/BeMuCa/jaira/core/session"
 	"github.com/BeMuCa/jaira/core/ticket"
 	"github.com/BeMuCa/jaira/core/web"
 )
@@ -25,7 +27,6 @@ const authorsFor = 10 * time.Minute
 // mailboard is what the page Messages is read from at one moment.
 type mailboard struct {
 	looked     inbox.Looked
-	asked      map[string]askedQuestion // by the key of their entry
 	tickets    []*ticket.Ticket
 	milestones []*milestone.Milestone
 	who        *people.List
@@ -33,20 +34,14 @@ type mailboard struct {
 	problems   []string
 }
 
-// mailboard reads the notifications as Comms does, and beside them the questions
-// the cockpit holds open. What cannot be read is named, and the rest still shown.
+// mailboard reads the notifications as Comms does. What cannot be read is named,
+// and the rest still shown.
 func (w *webSource) mailboard() (mailboard, error) {
-	b := mailboard{asked: map[string]askedQuestion{}, who: coreidentity.People(w.s.Root), me: coreidentity.Aliases(w.s.Root)}
+	b := mailboard{who: coreidentity.People(w.s.Root), me: coreidentity.Aliases(w.s.Root)}
 	missing := func(what string, err error) { b.problems = append(b.problems, fmt.Sprintf("%s: %v", what, err)) }
-	asked, err := askedQuestions(questionsDir(), w.mainRoot())
+	filed, err := w.filed()
 	if err != nil {
 		missing("not every question could be read", err)
-	}
-	var questions []inbox.Entry
-	for _, q := range asked {
-		e := inbox.Entry{Key: inbox.ChatQuestionKey + q.File, Kind: inbox.ChatQuestion, At: q.Asked, Title: q.Title, About: q.Ticket, Text: q.Question}
-		b.asked[e.Key] = q
-		questions = append(questions, e)
 	}
 
 	w.mu.Lock()
@@ -63,7 +58,7 @@ func (w *webSource) mailboard() (mailboard, error) {
 		missing("the milestones could not be read", err)
 	}
 	dir := w.s.RepoStateDir()
-	if b.looked, err = inbox.Look(w.s, b.tickets, b.milestones, coreidentity.MatcherOf(b.me), refsync.PRKnown(dir), time.Now(), questions...); err != nil {
+	if b.looked, err = inbox.Look(w.s, b.tickets, b.milestones, coreidentity.MatcherOf(b.me), refsync.PRKnown(dir), time.Now(), question.Current(w.s, b.tickets, filed)); err != nil {
 		return b, err
 	}
 	if len(b.looked.Gone) > 0 {
@@ -108,8 +103,13 @@ func (w *webSource) unnamed() bool {
 	return ask == askForName || ask == askIfYou
 }
 
-func (w *webSource) circle(box *inbox.Box, b mailboard) (inbox.Circle, error) {
-	return box.Circle(b.who, b.me, b.tickets, w.authors(), "", nil)
+// circle is who can be written to; open is whose conversation the page has open.
+// Somebody on the people list who is not active here is in it only as that one.
+func (w *webSource) circle(box *inbox.Box, b mailboard, open string) (inbox.Circle, error) {
+	if inbox.BySlug(b.who, open) == nil {
+		open = ""
+	}
+	return box.Circle(b.who, b.me, b.tickets, w.authors(), open, nil)
 }
 
 func (w *webSource) authors() []gitrepo.Author {
@@ -137,20 +137,24 @@ func (w *webSource) Messages(with string) (web.Messages, error) {
 	var c inbox.Circle
 	if box == nil {
 		out.Problems = append(out.Problems, noMail)
-	} else if c, err = w.circle(box, b); err != nil {
+	} else if c, err = w.circle(box, b, with); err != nil {
 		out.Problems = append(out.Problems, fmt.Sprintf("the messages could not be read: %v", err))
 	}
-	unread := map[string][]inbox.Entry{}
+	unread, agents := map[string][]inbox.Entry{}, session.ReadAgents()
 	for _, e := range b.looked.Entries {
 		_, section := inbox.Section(e.Kind)
 		n := web.Notice{Key: e.Key, Kind: string(e.Kind), Label: inbox.Label(e.Kind), Section: section, YourMove: inbox.YourMove(e.Kind),
 			Read: b.looked.Read[e.Key], At: e.At, From: inbox.Clean(b.who.Canonical(e.From)), Title: inbox.Clean(e.Title),
 			About: inbox.Clean(e.About), Branch: inbox.Clean(e.Branch), Commit: inbox.Clean(e.Commit), Text: cleanLines(e.Text)}
-		if e.ID != "" {
+		if q := e.Chat; q != nil {
+			// Not its ticket: the page opens that instead of the question.
+			chat := closableQuestion(*q, agents)
+			n.Chat = &chat
+			for _, o := range q.Options {
+				n.Options = append(n.Options, cleanLines(o))
+			}
+		} else if e.ID != "" {
 			n.Ticket, n.Handle = e.ID, ticket.Handle(e.ID)
-		}
-		for _, o := range b.asked[e.Key].Options {
-			n.Options = append(n.Options, cleanLines(o))
 		}
 		if i := slices.IndexFunc(c.Partners, func(p string) bool { return c.Slugs.Wrote(e, p) }); i >= 0 {
 			n.Person = c.Partners[i]
@@ -174,7 +178,7 @@ func (w *webSource) Messages(with string) (web.Messages, error) {
 		t := web.Talk{With: with, Blocked: w.blocked(box, c, b.who, with)}
 		for _, l := range c.Talks[with] {
 			t.Lines = append(t.Lines, web.TalkLine{Out: l.Out, From: inbox.Clean(b.who.Canonical(l.From)), At: l.At, About: inbox.Clean(l.About), Text: cleanLines(l.Text),
-				Refs: inbox.Refs(l.Text, b.tickets, b.milestones)})
+				Refs: append(inbox.Refs(l.Text, b.tickets, b.milestones), c.PersonRefs(b.who, l.Text, coreidentity.MatcherOf(b.me))...)})
 		}
 		for _, e := range unread[with] {
 			t.Unread = append(t.Unread, e.Key)
@@ -256,7 +260,7 @@ func (w *webSource) SendMessage(o web.Outgoing) (web.SentMessage, error) {
 	if w.unnamed() {
 		return web.SentMessage{}, web.NotSent("Not sent: jaira does not know yet what to call you. Open this page on the computer where 'jaira web' runs, answer the question about your name, and send again.")
 	}
-	c, err := w.circle(box, b)
+	c, err := w.circle(box, b, o.To)
 	if err != nil {
 		return web.SentMessage{}, err
 	}
@@ -285,6 +289,9 @@ func (w *webSource) SendMessage(o web.Outgoing) (web.SentMessage, error) {
 		out.Warning = fmt.Sprintf("Sent, but not to a new key of %s. Ask them whether it is theirs, then run on the computer: %s", inbox.Clean(mail.To), inbox.TrustCommand(mail.To, sent.Unconfirmed[0]))
 	} else if sent.Published {
 		out.Warning = "Sent; " + inbox.KeyPublished
+	}
+	if sent.NoCopy != "" {
+		out.Warning = strings.TrimSpace(cmp.Or(out.Warning, "Sent.") + " " + sent.NoCopy)
 	}
 	return out, nil
 }

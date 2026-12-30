@@ -1,0 +1,19 @@
+# What a ticket on the short path (short-path: bugfix) may change here.
+#   max-lines  added plus removed, without tests and generated files (default 100)
+#   never      a path that always takes the full path, read as in .gitignore
+#   generated  a path whose lines do not count
+max-lines: 100
+never: core/ticket/
+never: core/refsync/
+never: core/gitref/
+never: core/merge/
+never: core/outbox/
+never: core/people/
+never: core/remote/
+never: core/gate/
+never: core/shortpath/
+never: core/inbox/
+never: core/identity/
+never: core/phone/
+never: lock_*.go
+generated: core/shipped/

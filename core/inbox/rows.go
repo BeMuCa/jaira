@@ -72,7 +72,7 @@ func Groups(milestones []*milestone.Milestone, epics []*epic.Epic) func(id strin
 // AboutMessages says whether a kind is jaira's own word about messages it does
 // not show, about a key, or about a refused command: its text is not a person's.
 func AboutMessages(k Kind) bool {
-	return k == Forged || k == Unopened || k == Plain || k == NewKey || k == FirstKey || k == RefusedCommand
+	return k == Forged || k == Unopened || k == Plain || k == NewKey || k == FirstKey || k == OwnLine || k == RefusedCommand
 }
 
 // Line is one row as one line of text, for people. name is the sender as the
@@ -104,6 +104,15 @@ func Line(r Row, name string) string {
 			about = ticket.Handle(e.ID)
 		}
 		return about + " on " + from + ": " + Clean(e.Text)
+	case r.Kind == ChatQuestion:
+		e, about := r.Entries[0], ""
+		if e.About != "" {
+			about = Clean(e.About) + "  "
+		}
+		return about + head + ": " + Clean(e.Title)
+	case r.Kind == AfterDone:
+		e := r.Entries[0]
+		return ticket.Handle(e.ID) + "  " + Label(r.Kind) + ": " + Clean(e.Title) + ": " + Clean(e.Text)
 	case AboutMessages(r.Kind):
 		return Label(r.Kind) + ": " + Clean(r.Entries[0].Text)
 	case r.Group != "" && len(r.Entries) > 1:

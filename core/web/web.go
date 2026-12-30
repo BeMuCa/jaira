@@ -65,6 +65,12 @@ type Ticket struct {
 	Board string `json:"board,omitzero"`
 	// Question says the ticket waits for an answer.
 	Question bool `json:"question,omitzero"`
+	// ShortPath is the short path it is on, "bugfix", and NotChecked what
+	// nobody checks on it; both empty on the full path.
+	ShortPath  string   `json:"short_path,omitzero"`
+	NotChecked []string `json:"not_checked,omitempty"`
+	// AcceptedAway is when the teamlead accepted it for a person who was away.
+	AcceptedAway time.Time `json:"accepted_while_away,omitzero"`
 }
 
 // OpenTickets is every open ticket. Problems names the files that could not be
@@ -184,9 +190,16 @@ type TicketDetail struct {
 	Goal    string `json:"goal"`
 	Context string `json:"context"`
 	// Assignee is under the name the people list gives, empty for nobody.
-	Assignee string  `json:"assignee"`
-	DoD      []Check `json:"dod"`
-	Notes    []Note  `json:"notes"`
+	Assignee string `json:"assignee"`
+	// ShortPath, ShortPathWhy and NotChecked: see Ticket.
+	ShortPath    string   `json:"short_path,omitzero"`
+	ShortPathWhy string   `json:"short_path_why,omitzero"`
+	NotChecked   []string `json:"not_checked,omitempty"`
+	// AcceptedAway: see Ticket.
+	AcceptedAway time.Time `json:"accepted_while_away,omitzero"`
+
+	DoD   []Check `json:"dod"`
+	Notes []Note  `json:"notes"`
 	// Rejected is nil for a ticket that was never rejected.
 	Rejected *Rejection `json:"rejected,omitempty"`
 }
@@ -219,6 +232,12 @@ type Source interface {
 	// MarkNotices marks the notices with these keys read, or done, which takes
 	// them off the list. A key nothing waits under is passed over.
 	MarkNotices(keys []string, done bool) error
+	// Questions are the open questions of the chats, the one asked last first; those
+	// that could be read come with an error too.
+	Questions() ([]SummaryQuestion, error)
+	// CloseQuestions settles questions without an answer. One that is not open any
+	// more counts as closed.
+	CloseQuestions([]SeenQuestion) ClosedQuestions
 	Milestone(id string) (Milestone, error)
 	// Form is what a ticket written for board needs; "" as in NewTicket.
 	Form(board string) (Form, error)
@@ -227,8 +246,9 @@ type Source interface {
 	// there is no ticket.
 	CreateTicket(NewTicket) (Created, error)
 	// SetAssignee gives a ticket to somebody, or to nobody. was is who the
-	// page showed; somebody else by now is refused with ErrConflict.
-	SetAssignee(ticketID, assignee, was string) (Sending, error)
+	// page showed; somebody else by now is refused with ErrConflict. isByPerson: an
+	// unlocked device signed it; anything else may be an agent's.
+	SetAssignee(ticketID, assignee, was string, isByPerson bool) (Sending, error)
 	CreateEpic(name, title, description string) error
 	SetEpic(name string, edit EpicEdit) error
 	// Assign puts a ticket into epic; with from set it takes it out of that
@@ -259,6 +279,9 @@ type Server struct {
 	// queued. Either may be nil on a board with no remote.
 	Fetch func() error
 	Push  func() error
+	// Watch calls changed each time the board changed, until stop. nil: an open
+	// page learns of it with its next reread.
+	Watch func(changed func()) (stop func(), err error)
 	// Refused lists the writes the remote refused that nobody has dealt with;
 	// nil on a board with no remote. Asked for with every sync record.
 	Refused func() []string
@@ -275,6 +298,10 @@ type Server struct {
 	AnswerName func(NameAnswer) error
 	// Workers looks at every worker of the person, whatever the project.
 	Workers func(context.Context) Workers
+	// Away is where the person is for every project, and SetAway changes it. nil:
+	// not known here.
+	Away    func() (AwayProjects, error)
+	SetAway func(c AwayChange, isByPerson bool) error
 	// Log records every error answer, failed fetch or push, and panic, with
 	// its time and cause. nil records nothing.
 	Log *log.Logger
@@ -284,6 +311,10 @@ type Server struct {
 	// pushing keeps two drops in quick succession from flushing one outbox
 	// at the same time: the outbox has no lock of its own.
 	pushing sync.Mutex
+	feed    feed
+	// ended is closed once the hub serves this project by another Server, or not
+	// at all: an open page then has to connect again. nil: never.
+	ended <-chan struct{}
 }
 
 // SyncState returns a copy of the sync record.
@@ -393,6 +424,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/name", s.handleName)
 	mux.HandleFunc("POST /api/name", s.handleAnswerName)
 	mux.HandleFunc("GET /api/sync", s.handleSync)
+	mux.HandleFunc("GET /api/events", s.handleEvents)
 	mux.HandleFunc("GET /api/waiting", s.handleWaiting)
 	mux.HandleFunc("GET /api/phone", s.handlePhone)
 	mux.HandleFunc("POST /api/phone/code", s.handlePhoneCode)
@@ -409,6 +441,11 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/messages/send", messageWrite(s.sendMessage))
 	mux.HandleFunc("POST /api/messages/read", messageWrite(s.markRead))
 	mux.HandleFunc("POST /api/messages/done", messageWrite(s.markDone))
+	mux.HandleFunc("POST /api/questions", s.handleQuestions)
+	mux.HandleFunc("POST /api/questions/close", messageWrite(s.closeQuestions))
+	mux.HandleFunc("GET /api/away", s.handleAway)
+	mux.HandleFunc("POST /api/away", s.handleAway)
+	mux.HandleFunc("POST /api/away/set", messageWrite(s.setAway))
 	mux.HandleFunc("GET /api/milestones/{id}", s.handleMilestone)
 	return s.logged(s.guard(mux))
 }
