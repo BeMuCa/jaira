@@ -1,7 +1,7 @@
 ---
 id: 01MB2MR1D8QZE3WXSP352E5HTK
 title: Auf der Personenliste kann niemand den Schluessel einer anderen Person mitnehmen oder entfernen
-status: optimize
+status: testing
 ready: true
 creator: Berk
 assignee: Berk
@@ -259,3 +259,4 @@ review-verdict-gaps: |-
 - **2026-12-30 08:56 · Berk** — critique and optimize of f59585f2d, diff read first: one check (undecided) for writing and switching instead of a copy in each; nothing to remove. Price of the refusal: the second computer of one person, whose line the first one has claimed, reads as before but writes only after 'whoami --set' and '--join'; the release note says so.
 - **2026-12-30 08:56 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
 - **2026-12-30 08:56 · Berk** — worked: critique on opus-5-6 low (by jaira move)
+- **2026-12-30 08:56 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
