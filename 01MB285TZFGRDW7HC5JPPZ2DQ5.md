@@ -21,7 +21,7 @@ related: []
 follows: 01MAVJYVV2K84W0D10DQCN3SY9
 commits: []
 created-at: 2026-12-30T01:14:04Z
-updated-at: 2026-12-30T06:11:19Z
+updated-at: 2026-12-30T06:11:23Z
 updated-by: Berk
 claimed-by: PZ2DQ5-worker
 claimed-at: 2026-12-30T05:59:11Z
@@ -31,8 +31,8 @@ outcome-resolves: "layNotes and renderNotifications in internal/tui/inbox.go. Ch
 executed-by: opus-5-6 medium
 review-summary: none
 review-gaps: "noteRow.kind() went with the dimming; inbox.YourMove stays, the page of jaira web still reads it"
-test-verdict: "fail: see hunt-verdict"
-hunt-verdict: "fail: a reload can take the selected count row away (bughunt change note)"
+test-verdict: "pass: go test ./internal/tui -run 'Hidden|Low|Section|Notif|Gone|Comms' green after the fix, before it also Inbox|Chat|Answer|Move|Fold; wintrap and shipped-version checks green on this branch; real board in tmux at 130x40: indent, blank lines, arrows down with '1 seen, enter shows' and to the right on a section with nothing below. Writes nothing new. Item 4 left for the person; whole suite: not run (tests: affected)"
+hunt-verdict: "pass: bughunt done at 61a8b5ea1, 1 change fixed, 1 pre-existing fixed; stop-after-fix, no hunt in round 2"
 stop-after-fix: "true"
 round: 2
 back-from: testing
