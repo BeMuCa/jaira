@@ -1,7 +1,7 @@
 ---
 id: 01MB285TZFGRDW7HC5JPPZ2DQ5
 title: "In den Notifications sieht man sofort, was zu welchem Abschnitt gehoert und ob er offen ist"
-status: critique
+status: optimize
 ready: true
 creator: Berk
 assignee: Berk
@@ -21,7 +21,7 @@ related: []
 follows: 01MAVJYVV2K84W0D10DQCN3SY9
 commits: []
 created-at: 2026-12-30T01:14:04Z
-updated-at: 2026-12-30T06:11:10Z
+updated-at: 2026-12-30T06:11:11Z
 updated-by: Berk
 claimed-by: PZ2DQ5-worker
 claimed-at: 2026-12-30T05:59:11Z
@@ -85,3 +85,4 @@ back-count: 1
 - **2026-12-30 06:09 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-30 06:10 · Berk** — stop-after-fix set by the worker: the correction is under 50 lines and touches no lock and no parser. The count row that leaves hands the selection to its heading; a detail that exactly fits keeps its last line.
 - **2026-12-30 06:10 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-30 06:11 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
