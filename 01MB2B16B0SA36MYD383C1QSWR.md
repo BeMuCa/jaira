@@ -1,7 +1,7 @@
 ---
 id: 01MB2B16B0SA36MYD383C1QSWR
 title: "Alte Notifications verschwinden von selbst, die Fristen stehen in den Settings"
-status: optimize
+status: testing
 ready: true
 creator: Berk
 assignee: Berk
@@ -87,3 +87,4 @@ back-count: 1
 - **2026-12-30 08:12 · Berk** — note: known limit: a ticket sent back and finished again while nobody looked in between is not told apart from one that stayed done, because its key does not say when it was finished. 'What your other computers wrote cannot be read' goes away like the rest and comes back only 30 days after a fetch last met it, as after x.
 - **2026-12-30 08:12 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-30 08:12 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-30 08:13 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
