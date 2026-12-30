@@ -1,7 +1,7 @@
 ---
 id: 01MAVJY9KFK1KY9S9TA3ZX93X2
 title: "Ein Postfach legt jede Person selbst an: jaira init fragt danach, der Chat-Tab bietet es an"
-status: critique
+status: in-progress
 ready: true
 creator: Berk
 assignee: Berk
@@ -20,7 +20,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:30Z
-updated-at: 2026-12-30T01:15:05Z
+updated-at: 2026-12-30T01:15:06Z
 updated-by: Berk
 claimed-by: ZX93X2-worker
 claimed-at: 2026-12-27T23:48:38Z
@@ -32,8 +32,8 @@ review-summary: "internal/cli/web.go: the help says opening the page publishes t
 review-gaps: "none left: the reading of the recent authors in the TUI went with its last caller; identity.Active stays, 'jaira people' and 'jaira msg' use it"
 test-verdict: "fail: no git repository is taken for no remote yet"
 hunt-verdict: "fail: bughunt done at 5d747f973, 6 change, 2 blockers (a mailbox under an unlinked name, a kept yes overrules a later off)"
-round: 2
-back-from: testing
+round: 3
+back-from: critique
 back-by: lane
 back-count: 1
 ---
@@ -98,3 +98,4 @@ back-count: 1
 - **2026-12-30 01:12 · Berk** — merged origin/master (0.8.10). Where CN3SY9 or BKHK32 met master both behaviours stay: the Notification tab keeps CN3SY9's folded sections and leaves messages out, jaira web still lists messages under CHAT MESSAGES; MENTIONS, OWED AFTER DONE and the chats' questions are sections of the tab too. The chat shows waiting messages this computer's copy lacks (CN3SY9) and colours names with @ (T81WNT). New on master and touched by this ticket: the page Messages created a mailbox on opening, it does not any more and lists only mailbox owners; it has no button to create one, it names the command. A name only on commits of the last 30 days is no longer suggested after @. The two-day hang of the test run was TestAKeptYesIsCarriedOut: its second board was set up with the fake terminal still on, so jaira init waited on the real stdin; fixed
 - **2026-12-30 01:12 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-30 01:15 · Berk** — critique: the help of 'jaira web' still said that opening the page publishes the message key; corrected. Else the shape stands: one rule in inbox.CircleOf and Box.PublishKey, read by the board, the page and the commands
+- **2026-12-30 01:15 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
