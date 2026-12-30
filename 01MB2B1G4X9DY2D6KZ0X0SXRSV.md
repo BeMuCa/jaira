@@ -16,7 +16,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:07Z
-updated-at: 2026-12-30T06:21:08Z
+updated-at: 2026-12-30T06:24:19Z
 updated-by: Berk
 claimed-by: 0SXRSV-worker
 claimed-at: 2026-12-30T06:18:41Z
@@ -62,3 +62,4 @@ review-gaps: none
 - **2026-12-30 06:20 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-30 06:20 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-30 06:21 · Berk** — waiting: bug hunt (subagent) since 07:21
+- **2026-12-30 06:24 · Berk** — bughunt: change: blocker: internal/tui/inbox.go:1186 - class: a draft of unbounded length is handed whole to truncate (view.go:2112), which drops one rune at a time and measures the rest again each time, so the cost is quadratic and is paid on every frame while the person is selected and not being typed to; example: paste a log of 30000 characters into the chat line and press esc: one render takes 37 s (10000: 3.6 s, 3000: 0.3 s; the same text while typing 0.03 s, because the typing branch below cuts the runes to w first). The board hangs on every redraw and drafts are only in memory, so killing it loses them. A message over MaxText (4000) that was refused goes back into the draft and lands on the same line. Counted as a blocker because the hang is as good as a crash. ran: scratch test in internal/tui, tea.PasteMsg into the chat line, press esc, time m.render()
