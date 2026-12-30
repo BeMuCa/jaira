@@ -16,7 +16,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:07Z
-updated-at: 2026-12-30T06:57:39Z
+updated-at: 2026-12-30T06:59:03Z
 updated-by: Berk
 claimed-by: 0SXRSV-worker
 claimed-at: 2026-12-30T06:57:10Z
@@ -111,3 +111,4 @@ review-check: "1. cd ~/code/X_General/jaira-GZ9QM1 && PATH=$HOME/.local/go/bin:$
 - **2026-12-30 06:57 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-30 06:57 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-30 06:57 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-30 06:59 · Berk** — bughunt: change: internal/tui/inbox.go:651 - class: the chat list is read again after a failed send only while the Chat tab is on the screen, so coming back to it by a way that loads nothing shows the old list; example: send to zed (listed only for that text), move to bob, open a ticket from bob's message with m, the send fails: the board says "the text waits in the chat with them", esc goes back to Comms on the Chat tab and zed is not in the list until the next reload or arrow among the people. The text is kept, nothing is lost: an edge, no blocker; ran: scratch test (showDetailWithoutAck, chatSentMsg with err for zed, esc -> chatPartners=[bob], zed listed=false)
