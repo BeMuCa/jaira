@@ -222,6 +222,7 @@ func (a *Answering) Allow(fingerprint string, isDirect bool) (name string, key K
 	if err := a.receive(); err != nil {
 		return "", key, err
 	}
+	seen := a.Box.Repo.Rev(gitref.PeopleRef) // before the list is read: what changes meanwhile is checked later
 	l, err := people.Load(a.Box.Repo)
 	if err != nil {
 		return "", key, err
@@ -251,7 +252,7 @@ func (a *Answering) Allow(fingerprint string, isDirect bool) (name string, key K
 		return "", key, ErrUnconfirmed
 	}
 	return name, key, a.change(func(st *answeringState) error {
-		rel := release{Key: key.Word, Direct: isDirect, At: a.Box.now().UTC(), Seen: a.Box.Repo.Rev(gitref.PeopleRef)}
+		rel := release{Key: key.Word, Direct: isDirect, At: a.Box.now().UTC(), Seen: seen}
 		rel.Sig = b64.EncodeToString(ed25519.Sign(m.sign, rel.payload(a.Project)))
 		st.Release[a.Project] = rel
 		return nil
