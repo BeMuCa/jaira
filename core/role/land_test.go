@@ -262,6 +262,8 @@ func (r *landRig) clone(t *testing.T, h string) string {
 	wt := r.boardDir
 	r.git(t, wt, "config", "user.email", "t@example.com")
 	r.git(t, wt, "config", "user.name", "t")
+	// The origin is a local path, which names no host: say the forge.
+	r.git(t, wt, "config", "jaira.forge", "github")
 	r.git(t, wt, "checkout", "-qb", "feat/"+strings.ToLower(h))
 	return wt
 }
