@@ -1,7 +1,7 @@
 ---
 id: 01MB0MTG1DTBSCZPND8RQ912MG
 title: "Zwei Arbeitsbaeume: ein ueberholter Ticketstand geht hinaus, eine gesendete Schreibung heisst verloren"
-status: critique
+status: done
 ready: true
 creator: Sascha
 goal: "Schreiben mehrere Arbeitsbaeume dasselbe Ticket, steht am Ende der neueste Stand auf dem Remote, und jaira meldet jede Schreibung richtig."
@@ -16,26 +16,39 @@ tags:
 blocked-by: []
 related: []
 follows: 01MAZMR5F57KVD1AFY523VFJ3F
-commits: []
+commits:
+  - 7e367aba101ed49da4e119985c0f8abba9d1216e
+  - c8efb32d7f7b615714e45e9bb7b0dff1118de77a
+  - 8f049810df487d21ba132b6d430c999dc2460afd
+  - ddca89978c43c631d8709ddde897a8198f31a0e0
 created-at: 2026-12-29T10:16:35Z
-updated-at: 2026-12-29T21:33:26Z
+updated-at: 2026-12-30T00:11:12Z
 updated-by: Sascha
 assignee: Sascha
 assigned-by: Sascha
-claimed-by: NVV6MG-3075776
-claimed-at: 2026-12-29T18:58:57Z
+claimed-by: NVV6MG-3049018
+claimed-at: 2026-12-29T21:56:48Z
 outcome-what: "tidyLocal still drops a chain whose last text the remote has, but keeps it readable under the refused ref (RefuseLocal, which now keeps earlier chains too); sendLocal never sends an entry of such a chain, or one whose base is nowhere here any more, by itself: it is told and its text kept. A write is called sent when the remote's history has it, also as a commit of its own (heldAs) and also after a failed push of the writes on top."
 outcome-why: "An overtaken entry of another tree went out alone over the newer text or brought a removed ticket back, and a write the remote had was told as lost."
 outcome-resolves: "1: 16 cases of two trees plus the removed ticket. 2: contested chain in both orders, server refusal, write sent by an older jaira. 3: note file."
-executed-by: opus-5-6 medium
-review-summary: none
-review-gaps: "none; the refused ref is reused instead of a ref of its own for overtaken chains; left: a queued delete whose chain was taken back byte for byte has no commit on its entry and is not covered (no command writes over another tree's delete)"
-test-verdict: "pass: core/refsync all 209 tests in 4 shards RC=0, gitref, snapshot, outbox, wintrap, role RC=0, vet RC=0, -race over the concurrency tests RC=0; internal/cli ref/lost/worktree tests RC=0; DoD 1-3 verified in the tree; built binary with two worktrees: newest stands, server refusal told and queued, 6 of 6 parallel notes arrive; whole suite: not run yet"
-hunt-verdict: "fail: no blocker of the change, but both pre-existing findings are open cases of items 1 and 2"
-round: 3
-back-from: testing
+executed-by: sonnet-5-6 medium
+review-summary: "Delta review from 8f049810d (no code changed since). A chain whose last text the remote already has is still dropped, but stays readable, so a queued write of it from another worktree is no longer sent alone over the newer text; it is told and its text kept. The same holds for a write whose base is gone because the ticket was removed. A write the remote has is reported as sent, also as a commit of its own and also when a later push failed."
+review-gaps: |-
+  note: edge: core/refsync/local.go:259 the very first write of a ticket made offline (no parent commit), sent after another tree has pushed on top and the ticket was removed, still puts the removed ticket back; same before this change. The one-line guard is no fix: a process that died between queue entry and local ref (core/refsync/refsync.go:274-281) leaves the same traces, and its new ticket would then never be sent. Needs a record of its own.
+  note: limit: a write whose change the remote has only inside a newer text an older jaira sent is reported as not sent, with its text kept (in doubt keep and say so).
+test-verdict: "pass: at the last commit core/refsync whole in 4 parts RC=0, gitref, snapshot, outbox, release, wintrap, role RC=0, internal/cli ref/lost/worktree tests RC=0, vet and -race over the concurrency tests RC=0; new tests fail on the old code; built binary with two worktrees (at c8efb32d7): newest stands, overtaken write told and kept, server refusal queued, 6 of 6 parallel notes arrive (at 7e367aba1); DoD 1-3 verified; whole suite: not run yet"
+hunt-verdict: "pass: closing hunt done at 8f049810d, 0 change, 1 pre-existing (note for the person: a ticket made offline and removed on the remote can come back by its first, unsent write); no second hunter: the change touches no permissions or secrets and sends nothing new, only less"
+round: 4
+back-from: review
 back-by: lane
-back-count: 2
+back-count: 1
+review-verdict: "accept: DoD met in the tested cases, no blocker; one narrow old edge remains (first offline write can bring a removed ticket back)"
+review-round: 4
+review-verdict-gaps: |-
+  note: edge: core/refsync/local.go:259 the very first write of a ticket made offline (no parent commit), sent after another tree has pushed on top and the ticket was removed, still puts the removed ticket back; same before this change. The one-line guard is no fix: a process that died between queue entry and local ref (core/refsync/refsync.go:274-281) leaves the same traces, and its new ticket would then never be sent. Needs a record of its own.
+  note: limit: a write whose change the remote has only inside a newer text an older jaira sent is reported as not sent, with its text kept (in doubt keep and say so).
+review-check: "1. cd ~/projects/.worktrees/jaira-q912mg && jaira queue run --as suite -- go test ./core/refsync -run \"Overtaken|OlderJaira|TheRemoteHas|MovedOnFrom\" -timeout 30m  2. the last line of the output starts with ok and no line says FAIL (there is nothing to click: the cases need two worktrees and sends at exact moments, which these tests do)"
+given-back: 0 before round 4
 ---
 
 # Zwei Arbeitsbaeume: ein ueberholter Ticketstand geht hinaus, eine gesendete Schreibung heisst verloren
@@ -96,3 +109,30 @@ back-count: 2
 - **2026-12-29 21:10 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-29 21:10 · Sascha** — teamlead: helpers from now on on sonnet, correct blockers only, edges stay notes. waiting: core/refsync shards and neighbours since 21:10
 - **2026-12-29 21:33 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-29 21:33 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-29 21:33 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-29 21:33 · Sascha** — waiting: bug hunter round 3 (sonnet subagent) since 21:33
+- **2026-12-29 21:45 · Sascha** — hunt report: 0 findings, no bughunt notes | read the diff since c8efb32d7 (core/refsync/local.go, local_test.go) with heldAs, sendLocal, lost, tellFiled, the record/Base callers, core/gitref/local.go and send.go | ran: go test ./core/refsync/ ./core/gitref/ (ok); not checked: heldAs for an entry whose unreferenced commit git gc has pruned (needs weeks and byte-equal take-back, not reproduced); I read nothing of the ticket
+- **2026-12-29 21:45 · Sascha** — bughunt: done at 8f049810d - fix check, 0 findings (0 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/gitref/local.go core/refsync/local.go core/refsync/local_test.go core/refsync/symlink_test.go core/release/notes/Q912MG.md
+- **2026-12-29 21:45 · Sascha** — waiting: closing bug hunt (sonnet subagent) since 21:45
+- **2026-12-29 21:55 · Sascha** — bughunt: pre-existing: core/refsync/local.go:259 - class: a queued ticket write with no parent commit and an empty lease (the first write of a ticket made offline), sent after a later state reached the remote and the ticket was then taken off, puts the removed ticket back; example: main creates offline, wt writes on top, wt alone flushes (TUI and web call Flush, not FlushAll), the ref is deleted, main flushes: both report sent and the ref is back with the creation text. The gone guard asks for e.Commit^, so it does not cover this write; same on parent cdafce769; ran: scratch test twoTrees/goOffline/create/record/Flush/update-ref -d/Flush on 8f049810d and on cdafce769 (both: back on remote true)
+- **2026-12-29 21:55 · Sascha** — hunt report: 1 finding, pre-existing, note on Q912MG | read whole: core/gitref/local.go, core/refsync/local.go, send.go, lost.go; read as diff or in part: refsync.go, lift.go, core/outbox, gitref.go, the two test files | not checked: Windows and a shared network remote; git status at start showed the titles of the three change commits, no ticket text was read; core/refsync, core/gitref, core/outbox tests pass
+- **2026-12-29 21:55 · Sascha** — bughunt: done at 8f049810d - closing hunt, 1 findings (0 change, 0 of them blockers, 1 pre-existing); concurrency, error paths, input, permissions checked; files: core/gitref/local.go core/refsync/local.go core/refsync/local_test.go core/refsync/symlink_test.go core/release/notes/Q912MG.md
+- **2026-12-29 21:56 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-29 21:56 · Sascha** — waiting: review (fresh agent, run-lane.sh) since 21:56
+- **2026-12-29 21:56 · Sascha** — run-lane.sh gave up on a slow 'hc send', but the reviewer runs in tab review-q912mg (t1qw). waiting: that review since 21:56
+- **2026-12-29 22:09 · Sascha** — review: done at 8f049810d
+- **2026-12-29 22:09 · Sascha** — review: fix-now: core/refsync/local.go:259 use s.Repo.Rev(e.Commit) instead of e.Commit+"^" so a parentless first write does not put a removed ticket back; add the test (main: goOffline, create; wt: record on top; online; wt Flush; update-ref -d on the remote; main Flush; the ref must stay absent and the report be Rejected with Kept). Tried in a copy: the probe failed before, core/refsync and core/gitref pass after the one-line change.
+- **2026-12-29 22:09 · Sascha** — worked: review on sonnet-5-6 medium (by jaira move)
+- **2026-12-29 22:10 · Sascha** — decision (worker 2026-12-29): the review's fix-now (Rev(e.Commit) instead of e.Commit+"^") is not done and becomes note: limit. Tried in a copy: a ticket made offline whose process died between the queue entry and the local ref has the same traces; with the one-liner it is told as lost and never reaches the remote (Rejected), today it is Sent. That would trade an old, narrow edge for a lost new ticket. Telling the two apart needs a record of its own. Teamlead 2026-12-29: correct blockers only, edges stay notes. No code changed since 8f049810d.
+- **2026-12-29 22:10 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-29 22:10 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-29 22:10 · Sascha** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-29 22:10 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-29 22:10 · Sascha** — waiting: second review (fresh agent, run-lane.sh) since 22:10
+- **2026-12-29 22:31 · Sascha** — review: the earlier fix-now is answered: not done on purpose; checked in refsync.go:272-281, the queue entry is written before the local ref, so the one-liner would lose a new ticket after a crash there. Ran: go test core/refsync (Overtaken|OlderJaira|TheRemoteHas|MovedOnFrom), core/gitref, internal/wintrap, core/role pinned test: all ok.
+- **2026-12-29 22:31 · Sascha** — review: done at 8f049810d
+- **2026-12-29 22:31 · Sascha** — worked: review on sonnet-5-6 medium (by jaira move)
+- **2026-12-29 22:42 · Sascha** — waiting: go vet ./... in the queue, then the push, since 22:42
+- **2026-12-29 22:44 · Sascha** — report: an overtaken write of another worktree is told and kept instead of going over the newer text or bringing a removed ticket back; a write the remote has counts as sent | signoff, context 258k of 1000k, cache warm 60 min | open: one old edge (a first offline write can bring a removed ticket back; the review's one-liner would lose a new ticket after a crash, tried), whole suite: not run yet
+- **2026-12-29 22:44 · Sascha** — Accepted from signoff: Alex 2026-12-29 'можешь все принять'. Done by the teamlead with --force; goes into the next batch PR from feat/q912mg.
