@@ -337,9 +337,9 @@ func newPeopleDistrustCmd() *cobra.Command {
 line of the people list, and out of 'jaira worker allow'. No signature brings it
 back; only 'jaira people trust --own' does.
 
-Your line is one under your name that this computer stands on, by its user id or
-its own key. Another one may be somebody's who has the same git name: the key
-stays there, and the answer says what to do.
+Your line is one under your name with the user id of this computer, or with its
+key and no user id at all. Another one may be somebody's who has the same git
+name: the key stays there, and the answer says what to do.
 
 Run it on each of your computers, and in each clone, where the key counts: each
 keeps its own record. Somebody else's key on their own line is left alone. A key

@@ -71,14 +71,15 @@ func openQuestion(dir string) nameQuestion {
 	}
 	list, me := coreidentity.Lookup(dir)
 	mine, named := list.Entry(me), list.Find(q.Name)
-	switch unsaid := list.Unsaid(me); {
-	case unsaid != nil:
-		q.Ask, q.Here = askIfYou, unsaid.Name
+	unsaid := list.Unsaid(me)
+	switch {
 	case named != nil && named != mine:
 		// With an entry of their own already they said that it is not them.
 		if list.ByID(me.ID) == nil {
 			q.Ask, q.Here = askIfYou, named.Name
 		}
+	case unsaid != nil:
+		q.Ask, q.Here = askIfYou, unsaid.Name
 	case mine != nil && mine.Name != q.Name:
 		if s, _ := nameBoard(dir); s != nil && !keepsName(s, q.Name) {
 			q.Ask, q.Here = askForRename, mine.Name

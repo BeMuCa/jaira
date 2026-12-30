@@ -1,7 +1,7 @@
 ---
 id: 01MB2MR1D8QZE3WXSP352E5HTK
 title: Auf der Personenliste kann niemand den Schluessel einer anderen Person mitnehmen oder entfernen
-status: testing
+status: in-progress
 ready: true
 creator: Berk
 assignee: Berk
@@ -22,7 +22,7 @@ commits:
   - b886aa676c67a5c50041c541142f3f3cbe92594a
   - 69b894cf97d95eea77ea203f45d9f9bcec5eb2c2
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T06:00:42Z
+updated-at: 2026-12-30T06:05:06Z
 updated-by: Berk
 claimed-by: 2E5HTK-worker
 claimed-at: 2026-12-30T05:26:41Z
@@ -33,11 +33,11 @@ outcome-resolves: "One rule in core/people (Person.Has, List.leave) and Box.hold
 review-summary: none
 review-gaps: "removed people.goesBy, whose last caller went with the joining in 'people alias'; merge and join are one path now (leave). Left: list.join as a function of its own, a test reads the mailbox rule through it."
 test-verdict: "fail: stopped for the hunt"
-hunt-verdict: "fail: a fetch or 'mailbox on' moves the key off a shared line without anybody having said so"
-round: 2
+hunt-verdict: "fail: --join takes the shared line instead of the chosen name; who has not said who they are switches the other's mailbox"
+round: 3
 back-from: testing
 back-by: lane
-back-count: 1
+back-count: 2
 ---
 
 # Auf der Personenliste kann niemand den Schluessel einer anderen Person mitnehmen oder entfernen
@@ -95,3 +95,8 @@ back-count: 1
 - **2026-12-30 06:00 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
 - **2026-12-30 06:00 · Berk** — worked: critique on opus-5-6 low (by jaira move)
 - **2026-12-30 06:00 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
+- **2026-12-30 06:03 · Berk** — bughunt: change: blocker: internal/cli/name.go:230 - class: "jaira whoami --join" no longer joins the name set on this computer when its key stands on a line with somebody else's id (Unsaid); it joins that other line, while --set (name.go:512) has just said that --join means the set name. The same advice stands in otherKeys.lines (name.go:140), core/identity/name.go:126 and core/release/notes/2E5HTK.md line 2. Example: Ada and Bob share git name dev and one line; Ada runs --set "Ada L"; Bob already has a line Bob (his other computer, or an alias somebody gave him); he runs --set Bob -> "somebody has it: if that is you, run jaira whoami --join"; he runs --join -> "On this board you are Ada L", his id and key are on her line, Bob has neither. Afterwards ByID finds him there, so nothing asks again and his next --set Bob is refused. The new tests join with the shared name only, and TestTwoPeopleLeaveASharedLineWithTheirOwnKey joins before Ada has an id, so neither sees it. ran: scratch test with these steps in internal/cli through go test -overlay: wrong line at HEAD; at b886aa676 the same steps end on the line Bob with his key alone
+- **2026-12-30 06:03 · Berk** — bughunt: change: blocker: core/identity/identity.go:65 with core/inbox/mailbox.go:198 and :247 - class: what a person not yet asked does to "their" mailbox now hits the line of the other person: they act under the Unsaid line, Box.holds lets them because their key is on it, and SetMailbox changes the whole line, against "nothing on it changes" at Unsaid (core/people/people.go:425). Example: Ada L has her id and both keys, Bob has the chosen name Bob and has not answered; after a fetch he runs "jaira mailbox off" -> exit 0, "Your mailbox on this board is off", but mailbox=off is on the line Ada L, and grace writing to Ada L gets "has switched their mailbox off, so nothing was sent". "mailbox on" takes the same path (publishKey, SetMailbox(me, true)) and would switch on one she had switched off (read, not run). ran: scratch test in internal/cli through go test -overlay; at b886aa676 the same steps put mailbox=off on the line Bob and grace reaches Ada. Without a chosen name b886aa676 already did the same, so a fix should cover both
+- **2026-12-30 06:03 · Berk** — hunt report: 2 findings, both change and both blockers, as notes on 2E5HTK | read whole: core/identity (identity.go; name.go in part), core/people/people.go, internal/cli/name.go, core/inbox/mailbox.go; read as a diff with callers: fetch.go, whoami.go, the tests, release note, ADR 0080 | not checked: the full internal/cli suite (another run was going on), only single scratch tests; mailbox on over a line switched off was read, not run; the web page was read, not opened in a browser
+- **2026-12-30 06:03 · Berk** — bughunt: done at 9e66033a3 - fix check, 2 findings (2 change, 2 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/identity/identity.go core/inbox/mailbox.go core/inbox/trust.go core/people/keys_test.go core/people/people.go core/people/people_test.go core/release/notes/2E5HTK.md docs/COMMANDS.md docs/adr/0080-sync-messages-are-encrypted-and-signed.md internal/cli/fetch.go internal/cli/mailbox_test.go internal/cli/name.go internal/cli/people.go internal/cli/people_test.go internal/cli/whoami.go
+- **2026-12-30 06:05 · Berk** — Root of both: somebody whose key is on a line with another person's id, and who has not answered yet, was treated as deciding for that line. Rule now, Box.decides: switching the mailbox and taking keys off needs this computer's id on the line, or a line without any id; the own key alone only reads and sends. --join and the question mean the chosen name first where the list has it.

@@ -525,6 +525,19 @@ func TestAKeyMovesOnlyWhenThePersonSaysWhoTheyAre(t *testing.T) {
 			t.Errorf("moved unasked:\n%s", peopleOn(t, bob))
 		}
 		wantMailbox(t, bob, "on")
+		// The line is about her by now: he switches nothing there, and takes no key off.
+		if _, err := runAndSend(t, bob, "mailbox", "off"); err == nil || !strings.Contains(err.Error(), "whoami") {
+			t.Errorf("he switched her mailbox off: %v", err)
+		}
+		typed(t, on(t, ada), "", "mailbox", "off")
+		if _, err := runAndSend(t, on(t, bob), "mailbox", "on"); err == nil {
+			t.Error("he switched her mailbox on")
+		}
+		typed(t, on(t, ada), "", "mailbox", "on")
+		typed(t, on(t, bob), "", "fetch")
+		if after := lineOf(t, bob, "Ada L"); after != before {
+			t.Errorf("her line was\n%s\nand is\n%s", before, after)
+		}
 		if q := openQuestion(bob); q.Ask != askIfYou || q.Here != "Ada L" {
 			t.Errorf("not asked whether he is her: %+v", q)
 		}
@@ -543,6 +556,37 @@ func TestAKeyMovesOnlyWhenThePersonSaysWhoTheyAre(t *testing.T) {
 		if ownPrint(t, bob, "Bob") != his || strings.Count(lineOf(t, bob, "Ada L"), "jaira-key-v1.") != 1 {
 			t.Errorf("%s: his key is not on his line alone:\n%s", answer, peopleOn(t, bob))
 		}
+	}
+}
+
+// --join means the chosen name where the list has it, also from a line that is somebody
+// else's by now.
+func TestJoinMeansTheChosenName(t *testing.T) {
+	ada, bob, grace := oldSharedLine(t)
+	his := ownPrint(t, bob, "dev")
+	typed(t, on(t, ada), "", "whoami", "--set", "Ada L")
+	typed(t, on(t, grace), "", "people", "alias", "Bob", "bob@example.test")
+	if _, err := runAndSend(t, on(t, bob), "whoami", "--set", "Bob"); exitCode(err) != ExitValidation {
+		t.Fatalf("a name on the list: %v", err)
+	}
+	if q := openQuestion(bob); q.Here != "Bob" {
+		t.Errorf("asked about %+v", q)
+	}
+	typed(t, bob, "", "whoami", "--join")
+	if ownPrint(t, bob, "Bob") != his || strings.Count(lineOf(t, bob, "Ada L"), "id=") != 1 {
+		t.Errorf("he joined another line:\n%s", peopleOn(t, bob))
+	}
+}
+
+// On a line with her id he takes no key off by his key alone.
+func TestDistrustNeedsMoreThanAKeyBesideAnID(t *testing.T) {
+	ada, bob, _ := oldSharedLine(t)
+	hers := ownPrint(t, ada, "dev")
+	typed(t, on(t, ada), "", "whoami", "--set", "dev")
+	typed(t, on(t, bob), "", "fetch")
+	before := lineOf(t, bob, "dev")
+	if out := typed(t, bob, "", "people", "distrust", hers); !strings.Contains(out, "whoami --join") || lineOf(t, bob, "dev") != before {
+		t.Errorf("said\n%s\nthe line was\n%s\nand is\n%s", out, before, lineOf(t, bob, "dev"))
 	}
 }
 

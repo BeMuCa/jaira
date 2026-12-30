@@ -104,8 +104,9 @@ A signature of our own is needed.
   other computers stay on the line. What was sent under the old line and nobody fetched yet is shown
   as forged once the key has left it.
 - A key stays on the list until somebody takes it off: `jaira people distrust` on the user's own
-  line, by hand on another. Their own is one under their name that this computer stands on, by its
-  user id or its own key, as for the mailbox (`Box.holds`): two people can share a git name.
+  line, by hand on another. Their own is one under their name with this computer's
+  user id, or with its key and no id at all (`Box.decides`, also asked before a mailbox is switched
+  on or off): two people can share a git name.
 - Whoever may push can delete messages, and can put a key in the list before anybody has seen
   that person's first one.
 - An inbox ref is named by a slug, and a second name with the same slug can be made. While the

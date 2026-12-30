@@ -772,7 +772,7 @@ func (b *Box) Confirm(name, fingerprint string, own bool, before func(person str
 
 // Disown is the user's word that the key with this fingerprint is of no computer of
 // theirs: it stops counting as one here, whatever signed it, and goes off their lines
-// of the people list with the signatures of it, where this computer holds the line. Its
+// of the people list with the signatures of it, where they decide on the line. This computer's
 // own signature goes off every line. With ErrNotSigned the list was not reached, and the
 // rest is done. off says whether the list changed, left are the people on whose lines the
 // key still stands.
@@ -830,7 +830,7 @@ func (b *Box) Disown(fingerprint string) (off bool, left []string, err error) {
 	clean := func(l *people.List) (did bool) {
 		for i := range l.People {
 			p := &l.People[i]
-			mine := b.owned(l, held, p) && b.holds(p) // on this list, which may be newer
+			mine := b.owned(l, held, p) && b.decides(p) // on this list, which may be newer
 			stay := slices.DeleteFunc(slices.Clone(p.Keys), func(w string) bool { return goes(p, mine, w) })
 			did = did || len(stay) != len(p.Keys)
 			p.Keys = stay

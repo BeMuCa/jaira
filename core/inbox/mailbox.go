@@ -63,8 +63,8 @@ func (b *Box) line(l *people.List) *people.Person {
 	return nil
 }
 
-// holds says whether p, a line under a name of the user's, is one this computer may change
-// the keys and the mailbox of: it stands there itself, or nobody does yet.
+// holds says whether p, a line under a name of the user's, is one this computer has its
+// mailbox on: it stands there itself, or nobody does yet.
 func (b *Box) holds(p *people.Person) bool {
 	if b.ID == nil || !p.HasID() && len(p.Keys) == 0 {
 		return true
@@ -74,6 +74,13 @@ func (b *Box) holds(p *people.Person) bool {
 		me.Key = m.key().Word
 	}
 	return p.Has(me)
+}
+
+// decides says whether the user of this computer may switch the mailbox of p, and take keys
+// off it: it holds p, and not by its key alone beside another computer's id. That line is
+// about whoever put the id there, and the user has not said that it is them (people.Unsaid).
+func (b *Box) decides(p *people.Person) bool {
+	return b.holds(p) && (b.ID == nil || !p.HasID() || p.Has(people.Me{ID: b.ID()}))
 }
 
 // otherLine is ErrOtherLine where it holds on l.
@@ -206,6 +213,9 @@ func (b *Box) CloseMailbox() error {
 		if err := b.otherLine(l); err != nil {
 			return false, err
 		}
+		if p := b.line(l); p != nil && !b.decides(p) {
+			return false, ErrOtherLine
+		}
 		return l.SetMailbox(b.meOn(l), false), nil
 	})
 	if err != nil && !errors.Is(err, ErrOtherLine) {
@@ -275,6 +285,9 @@ func (b *Box) publishKey(l *people.List, how opening) (bool, error) {
 			}
 			if !how.may(l.Find(me)) {
 				return false, nil // switched off meanwhile
+			}
+			if p := l.Find(me); p != nil && p.MailboxOff() && !b.decides(p) {
+				return false, ErrOtherLine
 			}
 			added, err := l.AddKey(me, word)
 			on := l.SetMailbox(me, true)
