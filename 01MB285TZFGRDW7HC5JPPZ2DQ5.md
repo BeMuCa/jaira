@@ -21,7 +21,7 @@ related: []
 follows: 01MAVJYVV2K84W0D10DQCN3SY9
 commits: []
 created-at: 2026-12-30T01:14:04Z
-updated-at: 2026-12-30T06:01:34Z
+updated-at: 2026-12-30T06:01:37Z
 updated-by: Berk
 claimed-by: PZ2DQ5-worker
 claimed-at: 2026-12-30T05:59:11Z
@@ -35,7 +35,8 @@ claimed-at: 2026-12-30T05:59:11Z
   proof: internal/tui/inbox_test.go TestTheNotificationListIsInSectionsByKind
 - [x] Zwischen zwei Abschnitten steht eine Leerzeile; bei wenig Hoehe bleibt die Auswahl sichtbar; Test
   proof: internal/tui/inbox_test.go TestTheNotificationListIsInSectionsByKind (blank line), TestTheSelectedNotificationIsInALowWindow (1 to 13 rows)
-- [ ] Der Pfeil zeigt nur dann 'zu', wenn unter der Ueberschrift nichts steht; sind aeltere Meldungen verborgen, sagt eine Zeile wie viele und mit welcher Taste sie erscheinen; Test
+- [x] Der Pfeil zeigt nur dann 'zu', wenn unter der Ueberschrift nichts steht; sind aeltere Meldungen verborgen, sagt eine Zeile wie viele und mit welcher Taste sie erscheinen; Test
+  proof: internal/tui/inbox_test.go TestEnterFoldsASection, TestEnterOnTheHiddenCountShowsThem, TestSectionsOpenFoldedUpWithOnlyTheNew
 - [ ] seen by a person: Notifications auf dem Demo-Board
 - [ ] Release-Notiz in core/release/notes/<HANDLE>.md
 - [ ] Alle Abschnitte und Meldungen sind gleich hell; Grau trennt nicht mehr zwischen 'du bist dran' und 'nur zur Info'; Test
