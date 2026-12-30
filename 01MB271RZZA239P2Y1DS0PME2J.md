@@ -21,7 +21,7 @@ commits:
   - 683c90a3c462472f91fb07e73367124d25f4869f
   - 88c7ec8fe200308c1dac34bfe425a4e7470c72fa
 created-at: 2026-12-30T00:54:22Z
-updated-at: 2026-12-30T08:36:36Z
+updated-at: 2026-12-30T08:36:41Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -57,6 +57,13 @@ review-verdict-gaps: |-
   note: limit: häufige Verweise bleiben ohne Hinweis, sobald nach dem Ticket etwas anderes als ohne/für/without/for folgt: 'Dasselbe wie Ticket 8, aber auf Windows', 'Dasselbe wie Ticket 8 auf der Webseite', 'Same as ticket 8 on Windows' (ausprobiert, internal/cli/tickets.go pointer). Folgt aus der Regel "lieber keine Warnung als eine falsche".
   note: limit: AGENTS.md und CLAUDE.md dieses Repositorys enthalten die Regel noch nicht; sie kommt mit dem nächsten 'jaira update' einer Version, die sie kennt. Board und Webseite warnen beim Schreiben eines Ziels nicht, verlangt waren create und set.
   note: edge: docs/COMMANDS.md:204 nennt bei 'jaira create' die anderen Hinweise auf stderr, den neuen zum Ziel nicht, bei 'jaira set' ebenso; je ein Satz genügt.
+review-check: |-
+  1. Im Terminal: cd ~/code/X_General/jaira-2E5HTK && PATH=$HOME/.local/go/bin:$PATH go build -o ~/jaira-demo/jaira-2e5 ./cmd/jaira && ~/jaira-demo/demo-2e5.sh - das baut diesen Stand und öffnet ein Wegwerf-Board. Am Ende steht "Type the commands of the check". Der Befehl grace ist hier jaira für eine Testperson.
+  2. Ein Ziel, das nur auf ein anderes Ticket zeigt: grace create "Worker ohne Herdr" --goal "Dasselbe wie Ticket 8 ohne Herdr" - zuerst kommt ein Hinweis, der mit "jaira: the goal of" beginnt und "Ticket 8" nennt, danach trotzdem "Created" mit einer sechsstelligen ID.
+  3. Ein Ziel, das für sich allein verständlich ist: grace create "Worker im Fenster" --goal "Wer kein Herdr hat, kann trotzdem einen Worker starten" - es kommt "Created" und kein Hinweis "the goal of".
+  4. Dasselbe beim Ändern, <ID> ist die ID aus Schritt 3: grace set <ID> goal="Wie Ticket 8, nur fuer Windows" - der Hinweis kommt wieder, danach "Updated <ID>".
+  5. Ein Ticket nur erwähnen, mit derselben ID: grace set <ID> goal="Niemand verliert mehr Text, gefunden in <ID>" - es kommt "Updated <ID>" und kein Hinweis "the goal of".
+  6. Die Regel, die Agenten lesen: grep -A3 "stands on its own" $(dirname $(dirname $(which grace)))/grace/AGENTS.md - vier Zeilen mit einem schlechten Beispiel (Bad) und einem guten (Good). Danach exit: das Board wird gelöscht.
 ---
 
 # Ziel eines Tickets ist allein verstaendlich, ohne andere Tickets oder Berichte zu kennen
