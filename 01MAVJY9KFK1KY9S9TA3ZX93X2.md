@@ -20,7 +20,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:30Z
-updated-at: 2026-12-30T05:24:18Z
+updated-at: 2026-12-30T05:24:32Z
 updated-by: Berk
 claimed-by: GFSJHW-1874852
 claimed-at: 2026-12-30T05:20:43Z
@@ -71,7 +71,7 @@ review-check: |-
   3. Press i, then C. Instead of people you see: You have no mailbox on this board. Press o to create it. Below it stands what a mailbox is and that notifications work without one.
   4. In a second terminal run the grace-writes.sh the script printed. It is refused: ada has no mailbox on this board yet, so nothing was sent.
   5. Back on the board press o. After a moment bob and grace appear, and below stands: your mailbox is on. mia is not in the list, she has no mailbox.
-  6. Run grace-writes.sh again. Now it says: Sent to ada. The open board shows the message under grace with its next fetch, which can take up to 10 minutes.
+  6. Run grace-writes.sh again. Now it says: Sent to ada. The open board shows the message under grace with its next fetch, which takes up to 10 seconds in this demo (10 minutes on a normal board).
 ---
 
 # Ein Postfach legt jede Person selbst an: jaira init fragt danach, der Chat-Tab bietet es an
