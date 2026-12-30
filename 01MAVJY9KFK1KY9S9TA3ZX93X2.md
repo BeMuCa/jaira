@@ -20,7 +20,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:30Z
-updated-at: 2026-12-30T02:56:54Z
+updated-at: 2026-12-30T02:56:59Z
 updated-by: Berk
 claimed-by: ZX93X2-worker
 claimed-at: 2026-12-27T23:48:38Z
@@ -142,3 +142,4 @@ question: ""
 - **2026-12-30 02:50 · Berk** — hunt report: secrets only, 0 findings, PARTIAL | read whole: core/identity/identity.go, name.go; read in part: core/inbox envelope.go, keys.go, private.go, box.go (Send, reach), trust.go (keysOf, roster, confirm, disown), mailbox.go (open, close, publish), answering.go (Handed, Reply, private filter), core/web messages.go and peer.go (guards), internal/cli/answering.go | not read, context ran out: core/people, core/refsync, Receive/Settle/Sweep, Confirm/Disown, archive.go, inbox.go, look.go, control.go, derive.go, all other listed internal/cli files, internal/tui, the web UI, README, docs, tests; nothing tried on a throwaway board
 - **2026-12-30 02:50 · Berk** — secrets hunt: NOT finished at 52a282e91 - 0 findings in the part read; the 12 questions are not answered for the unread files, see the hunt report above; needs a second secrets hunter with fresh context
 - **2026-12-30 02:56 · Berk** — bughunt: change: internal/cli/msg.go:168 - edge, no blocker. class: a name from the shared people list printed to the terminal with its control characters (error of core/identity/name.go:126, printed by publishedKey; new callers internal/cli/fetch.go:212, inbox.go:78, answering.go:108, workers_remote.go:65, and mailbox.go:58 through peopleFailure). Example: a mailbox is pending, somebody who may push edits the list ref by hand and gives this person's name as alias to a line whose name holds escape sequences; then jaira fetch prints them raw. No blocker: only a pending mailbox reaches it, and jaira people prints the same name raw already, so nobody gains by it. inbox.Clean around the error is enough; the board does it already. ran: throwaway board, jaira fetch | cat -v shows ^[[2J and ^[]0; origin/master prints nothing there
+- **2026-12-30 02:56 · Berk** — bughunt: pre-existing: internal/cli/people.go:499 and 502 - class: a name read from the people list is shown as it stands; people.Parse (core/people/people.go:130) takes control characters that check refuses when jaira writes a name. Also in peopleFailure (ErrTaken names the other person). Example: a line on the ref edited by hand with escape sequences in the name; jaira people and jaira people alias print them raw. ran: a build of origin/master on a throwaway board does the same
