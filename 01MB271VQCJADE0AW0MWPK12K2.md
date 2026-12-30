@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:25Z
-updated-at: 2026-12-30T00:55:13Z
+updated-at: 2026-12-30T01:14:12Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -30,6 +30,7 @@ updated-by: Berk
 - [ ] Eine Uebergabe ohne Branch geht auch auf der Kommandozeile mit Nachricht; Test
 - [ ] Agenten kennen den Befehl: die Rolle jaira sagt, wann man uebergibt und dass eine Nachricht dazugehoert
 - [ ] Release-Notiz in core/release/notes/<HANDLE>.md; Hilfe (?) stimmt
+- [ ] Auch beim Uebernehmen (jaira take, jaira pull --steal und auf dem Board) kann man optional schreiben, warum; die bisher zustaendige Person sieht den Text unter TAKEN OVER und am Ticket; Test
 
 ## Options
 
