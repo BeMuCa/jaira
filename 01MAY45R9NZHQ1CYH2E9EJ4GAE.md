@@ -34,7 +34,7 @@ related:
   - 01M9DDKYDRX4GEBNNARDVB4JGA
 commits: []
 created-at: 2026-12-28T10:47:09Z
-updated-at: 2026-12-30T13:17:01Z
+updated-at: 2026-12-30T18:47:06Z
 claimed-by: NVV6MG-708462
 claimed-at: 2026-12-28T10:48:16Z
 updated-by: Sascha
@@ -153,3 +153,4 @@ Edges: concurrency = flock and one run; failure half way = set aside; unusual in
 - **2026-12-28 14:30 · alex** — Teamlead 2026-12-28: der Worker ist geschlossen, um einen Platz frei zu machen; der Plan steht in den Notizen PLAN 1/4 bis 4/4, ein Entwurf im lokalen Commit 589cdb013. Ein neuer Worker faengt bei Planschritt 1 an, wenn der Server wenig Last hat.
 - **2026-12-28 15:18 · alex** — Zusaetzlicher Vergleich, wenn der Aufbau steht: derselbe Auftrag mit einem Worker bis zum Ende und mit Uebergabe an einen neuen bei etwa 150 bis 200 Tausend Tokens (Grund und Zahlen: Notiz an 195QXK). Kein Probelauf ohne Wort von Alex.
 - **2026-12-30 13:17 · Sascha** — The person, 2026-12-30: once all other tickets are done and they are not back, go on working on the benchmarks.
+- **2026-12-30 18:47 · Sascha** — The person, 2026-12-30: do not run the benchmark (limit is needed). They think about the metrics for a fair comparison first.
