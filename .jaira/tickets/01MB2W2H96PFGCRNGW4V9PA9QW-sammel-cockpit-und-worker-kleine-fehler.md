@@ -1,7 +1,7 @@
 ---
 id: 01MB2W2H96PFGCRNGW4V9PA9QW
 title: "Sammel: Cockpit und Worker - kleine Fehler"
-status: optimize
+status: testing
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -57,7 +57,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T07:01:47Z
-updated-at: 2026-12-30T15:25:12Z
+updated-at: 2026-12-30T15:27:19Z
 updated-by: Sascha
 worker-on: "73ae-5413-18d7-ffe3-8431 2026-12-30T13:07:42Z"
 claimed-by: NVV6MG-3690466
@@ -67,6 +67,9 @@ outcome-what: "Five small fixes: spawn.sh and Give back survive a cut-off send; 
 outcome-why: "Teamleads learned of stuck workers, started workers and settled questions wrongly or not at all."
 outcome-resolves: RY612E AE5NR7 ZR70QP A082SE JW9GMN C8XD38
 review-summary: "none"
+review-gaps: |-
+  note: edge: plain Herdr cut off between paste and Enter leaves the text unentered; the cockpit then says unsure or old without pressing Enter
+  note: edge: the Go watch and the cockpit each keep their own 5/20 minute constants
 ---
 
 # Sammel: Cockpit und Worker - kleine Fehler
@@ -128,3 +131,4 @@ review-summary: "none"
 - **2026-12-30 14:40 · Sascha** — critique: core/mod/builtin/jaira-cockpit/hooks/register.tsx typeInto: a worker already at work before the send proves nothing about a cut-off send - answer 'unsure' there, not 'typed'. Let stand: server.sh asks 'worker stands' only for idle tabs; an older jaira there keeps the 30-minute rule; the watch and the cockpit each keep their 5/20 minute constants (Go and TS cannot share one).
 - **2026-12-30 15:08 · Sascha** — waiting: cockpit tests in three parts in jaira queue (background) since 15:08; load was 12, board.test.ts ran over its 600 s
 - **2026-12-30 15:25 · Sascha** — worked: critique on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 15:27 · Sascha** — worked: optimize on sonnet-5-6 medium (by jaira move)

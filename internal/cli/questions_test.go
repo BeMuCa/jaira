@@ -11,6 +11,24 @@ import (
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
+// Of two answers to one question one is kept and the other refused, also while
+// the first still waits for a cockpit.
+func TestAQuestionIsAnsweredOnce(t *testing.T) {
+	home, root := t.TempDir(), t.TempDir()
+	t.Setenv("JAIRA_HOME", home)
+	chatQuestion(t, "20261226T100000000Z-"+filepath.Base(root)+"-1.json", root, map[string]any{"question": "Merge?"})
+	open, err := question.NewReader(home, root).Open()
+	if err != nil || len(open) != 1 {
+		t.Fatal(open, err)
+	}
+	if err := question.Record(home, open[0], "first"); err != nil {
+		t.Fatal(err)
+	}
+	if err := question.Record(home, open[0], "second"); err == nil {
+		t.Error("a second answer was taken")
+	}
+}
+
 // A question the person answered in their own words is closed with them: it
 // leaves the list, the ticket says who entered it, and the cockpit is told to
 // drop it, not to pass an answer on.

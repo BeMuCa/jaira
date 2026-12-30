@@ -333,7 +333,8 @@ func closeWith(home string, qs []Question, words string) (closed int, bad []erro
 	err := changeAnswers(home, func(all []Answer) ([]Answer, error) {
 		for _, q := range qs {
 			if i := slices.IndexFunc(all, func(a Answer) bool { return a.File == q.File }); i >= 0 {
-				if all[i].Closed {
+				// With words, only the first of two writers is kept.
+				if all[i].Closed && words == "" {
 					closed++
 				} else {
 					bad = append(bad, fmt.Errorf("%s: it already has an answer, which waits for a cockpit", q.Head()))
