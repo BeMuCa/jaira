@@ -193,10 +193,10 @@ func followsAcrossBoards(s *ticket.Store, t *ticket.Ticket, chosen bool) string 
 }
 
 // pointer finds a goal that leans on another ticket. A likeness to one counts anywhere
-// ("the same as ticket 8"), a bare "like ticket 8" only at the start: further on, a ticket
-// is rather named beside something that is said.
-var pointer = regexp.MustCompile(`(?i)(?:\b(?:das\s?selbe|das gleiche|genauso|same|identical)(?:\s+\S+){0,2}?\s+(?:wie|as|to)\s+(?:in\s+|bei\s+)?|` +
-	`^\s*(?:\S+\s+){0,3}?(?:wie|like|as|siehe|see)\s+)` +
+// ("the same as ticket 8"), a bare "like ticket 8" only as the first words: after a subject,
+// as in "users see ticket 8", the goal says something itself.
+var pointer = regexp.MustCompile(`(?i)(?:\b(?:das\s?selbe|das gleiche|genauso|same|identical)(?:\s+\S+){0,2}?\s+(?:wie|as|to)|` +
+	`^\s*(?:(?:so|genau|just|exactly)\s+)?(?:wie|like|as|siehe|see|analog zu))\s+(?:(?:in|bei)\s+)?` +
 	`(?:(?:the|das|dem|der|den)\s+)?((?:ticket|issue|point|punkt)\s*#?\d+\b|#\d+\b|` +
 	`(?:ticket\s+)?(?-i:([0-9A-HJKMNP-TV-Z]{6}))\b|(?:last|previous|letzte|vorige)[nrsm]?\s+ticket\b)`)
 

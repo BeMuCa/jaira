@@ -23,7 +23,16 @@ func TestAGoalThatPointsAwayIsWarnedAbout(t *testing.T) {
 		"Like the last ticket, for Windows":       "last ticket",
 		"See issue #40":                           "issue #40",
 
+		"Wie in Ticket 8, nur ohne Herdr":        "Ticket 8",
+		"Analog zu Ticket 8":                     "Ticket 8",
+		"Just like in ticket 8, but for Windows": "ticket 8",
+
 		"": "",
+		"Users see ticket 12 and its follow-ups in one view":               "",
+		"People see the last ticket they opened when the board opens":      "",
+		"Links like #12 open the ticket in the browser":                    "",
+		"Readers see issue #40 linked from the board":                      "",
+		"Search accepts handles like ZX93X2 in any case":                   "",
 		"The page shows the same as the terminal":                          "",
 		"Dasselbe wie im Terminal steht auch auf der Webseite":             "",
 		"Login works again after ZX93X2 broke it":                          "",
