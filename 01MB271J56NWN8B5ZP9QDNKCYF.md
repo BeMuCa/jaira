@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:15Z
-updated-at: 2026-12-30T05:36:05Z
+updated-at: 2026-12-30T05:36:08Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -36,7 +36,8 @@ claimed-at: 2026-12-30T05:35:19Z
   proof: internal/tui/reject_test.go TestRejectKeysBeforeAndOnTheButtons
 - [x] Ohne Begruendung geht es auch; das Archiv sagt dann, dass keine angegeben wurde; Test
   proof: internal/tui/reject_test.go TestRejectWithoutAReasonSaysSo
-- [ ] Nichts wird vor der zweiten Taste geschrieben; Test, auch fuer ein Ticket nur auf seinem Ref
+- [x] Nichts wird vor der zweiten Taste geschrieben; Test, auch fuer ein Ticket nur auf seinem Ref
+  proof: internal/tui/reject_test.go TestRejectKeysBeforeAndOnTheButtons; rejectref_test.go TestRejectACardThatLivesOnlyOnItsRef (ref read before y)
 - [ ] Bei 60 Spalten bleibt das Fenster lesbar
 - [ ] Release-Notiz in core/release/notes/<HANDLE>.md; Hilfe (?) stimmt
 
