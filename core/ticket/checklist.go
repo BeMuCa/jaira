@@ -306,7 +306,9 @@ func itemEnd(lines []string, n int) int {
 		_, box := parseCheckbox(line)
 		indented := lines[i][0] == ' ' || lines[i][0] == '\t'
 		bullet := strings.HasPrefix(line, "- ") || strings.HasPrefix(line, "* ") || strings.HasPrefix(line, "+ ")
-		if box || walk[i].heading || !indented && (bullet || i > end) {
+		// An indented heading that keeps the item's section is part of the item.
+		leaves := walk[i].heading && (!indented || walk[i].in&walk[n].in != walk[n].in)
+		if box || leaves || !indented && (bullet || i > end) {
 			break
 		}
 		end = i + 1

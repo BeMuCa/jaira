@@ -960,28 +960,12 @@ func trimNotes(body string, n int) (string, int) {
 	if n <= 0 {
 		return body, 0
 	}
-	start, end, ok := ticket.NoteSpan(body)
-	if !ok {
+	starts := ticket.NoteStarts(body)
+	if len(starts) <= n {
 		return body, 0
 	}
-	lines := strings.Split(body[start:end], "\n")
-	// Collected exactly as progressNotes reads them, so "a note" means the same
-	// thing to the reader and to the trimmer.
-	var entries []int
-	for i, line := range lines {
-		if strings.HasPrefix(strings.TrimSpace(line), "- ") {
-			entries = append(entries, i)
-		}
-	}
-	if len(entries) <= n {
-		return body, 0
-	}
-	// From the first kept entry, not from the heading: a continuation line under
-	// a kept note belongs to it and must travel with it.
-	cut := entries[len(entries)-n]
-	out := append([]string{}, lines[:entries[0]]...)
-	out = append(out, lines[cut:]...)
-	return body[:start] + strings.Join(out, "\n") + body[end:], len(entries) - n
+	// From the first kept note to the end: its further lines travel with it.
+	return body[:starts[0]] + body[starts[len(starts)-n]:], len(starts) - n
 }
 
 func newSetCmd() *cobra.Command {
