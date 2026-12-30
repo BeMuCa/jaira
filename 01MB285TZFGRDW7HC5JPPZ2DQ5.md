@@ -21,7 +21,7 @@ related: []
 follows: 01MAVJYVV2K84W0D10DQCN3SY9
 commits: []
 created-at: 2026-12-30T01:14:04Z
-updated-at: 2026-12-30T06:01:11Z
+updated-at: 2026-12-30T06:01:14Z
 updated-by: Berk
 claimed-by: PZ2DQ5-worker
 claimed-at: 2026-12-30T05:59:11Z
@@ -54,3 +54,4 @@ claimed-at: 2026-12-30T05:59:11Z
 
 ## Progress
 - **2026-12-30 02:04 · Berk** — Berk am 30.12.2026: nicht in hell und dunkelgrau unterteilen, alles hell lassen.
+- **2026-12-30 06:01 · Berk** — decision (worker 2026-12-30): the grey line says '2 seen, enter shows', not 'older': hidden are the entries already seen, and one of them can be newer than an unseen one below. It is a row of its own, so enter works on it as on the heading. A section with nothing below has the arrow to the right and its count, no such line.
