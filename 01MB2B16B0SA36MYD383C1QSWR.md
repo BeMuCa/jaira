@@ -18,10 +18,14 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:03:57Z
-updated-at: 2026-12-30T08:02:42Z
+updated-at: 2026-12-30T08:02:46Z
 updated-by: Berk
 claimed-by: C1QSWR-worker
 claimed-at: 2026-12-30T07:57:31Z
+outcome-what: "A notification leaves by itself 3 days after it was looked at or 30 days after it arrived, on the board, in jaira inbox and in jaira web alike. Both times are rows in the settings, 0 is never. What is open stays until it is settled."
+outcome-why: "Entries stayed until x was pressed, and nothing recorded when one was seen or came in."
+outcome-resolves: "core/inbox/expiry.go (Current, Keep), used by Look and by jaira inbox; settings.NotificationLimits. Checked: concurrency (all writes under the inbox lock, three commands at once on a real board), error paths (read-only folder: error, nothing half written; a failed write is tried again), input (no times, times ahead, negative and huge numbers), permissions (file stays private)."
+executed-by: opus-5-6 medium
 ---
 
 # Alte Notifications verschwinden von selbst, die Fristen stehen in den Settings
