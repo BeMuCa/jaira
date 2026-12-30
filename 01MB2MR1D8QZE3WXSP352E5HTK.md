@@ -26,10 +26,10 @@ commits:
   - b5df4364a7846a6eea63859ff9a88dc56e1c69a5
   - 82392089771ad8b65d89408584d39966af9e7650
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T07:32:01Z
+updated-at: 2026-12-30T07:32:34Z
 updated-by: Berk
 claimed-by: 2E5HTK-worker
-claimed-at: 2026-12-30T05:26:41Z
+claimed-at: 2026-12-30T07:32:34Z
 executed-by: opus-5-6 low
 outcome-what: "A computer moves or removes only its own message key on the people list: whoami --join/--set/--here take only that key along and name the others, people alias takes no line of keys, people distrust and trust --own ask on the newest list whether this computer stands on the line."
 outcome-why: "Keys of two people can stand on one line since 0.8; join, alias and distrust went by the name alone, so one could take or remove the other's key."
