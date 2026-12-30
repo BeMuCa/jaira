@@ -1,7 +1,7 @@
 ---
 id: 01MB2W24NAPKFR4D7RFT13AAMN
 title: "Sammel: Rechte und Absicherung (Vollmacht, Human-Gates, Dateinamen)"
-status: testing
+status: done
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -32,38 +32,58 @@ tags:
   - gates
 blocked-by: []
 related: []
-commits: []
+commits:
+  - 12cb26397c6c68414db848f8a420f4f812eded4a
+  - a03f94d0cad6bbfb33addc704a379915540bd830
+  - 215036ff52126341ce68c1f86881b0708da63c50
+  - eeedb7cc6712c7440f94d2c2bcff8e56d8a22113
+  - 078171b9cd78631b030c9c03a3de1e0b0ebbb616
+  - 7718266cded6e6740d6c5ca3db122600185298cf
+  - d0794f51cd1e3900b35509cf3f70d5a62793fbb9
+  - 80404eefe990b8223a52f95726a3110a8a7ff0e7
 created-at: 2026-12-30T07:01:34Z
-updated-at: 2026-12-30T11:42:02Z
+updated-at: 2026-12-30T12:34:11Z
 updated-by: Sascha
 worker-on: "73ae-5413-18d7-ffe3-8431 2026-12-30T11:25:46Z"
-claimed-by: NVV6MG-94933
-claimed-at: 2026-12-30T10:43:29Z
+claimed-by: NVV6MG-1472457
+claimed-at: 2026-12-30T11:57:19Z
 outcome-what: archive/delete ask the mandate; hunt closing line encodes shell characters; agents can neither --force out of nor walk past a requires-human-exit lane
 outcome-why: "an agent must not get past a person's limit"
 outcome-resolves: "Q6F93S, QF2V5C, VW1WB1"
 executed-by: sonnet-5-6 medium
-review-summary: "none"
-review-gaps: none
-hunt-verdict: "pass: stop-after-fix, no hunt in round 2"
-test-verdict: "pass: review fix-now only: ticket, gate, shipped, wintrap, cli (Parked/Set/Mandate), role (shipped/skill) green (RC=0); whole suite: not run yet"
-review-verdict: "accept: all six criteria are met in the code and the three fix-now edges are closed; no blocker. Affected tests green at 078171b9c (the whole suite was not run)"
-review-round: 2
+review-summary: "Full review of the branch at d0794f51c. jaira move now refuses an agent that skips past a person's checkpoint (signoff) without entering it; --force no longer helps an agent there, except that with the person away and the mandate on it accepts that person's own ticket from signoff into done and records it as accepted by the teamlead. archive and delete ask the same owner rule as reject under the mandate. The bug hunt's closing line writes shell characters in file names as %XX. jaira set refuses parked-from and field names that could write a second frontmatter line. Role texts, docs and release note follow."
+review-gaps: |-
+  note: edge: core/gate/gate.go passedHumanLanes counts only checkpoints on the ticket's current path, so on a custom lane or board an agent can take one off it (jaira dod --option <name> --todo, or jaira set board=<board without it>) and move past; needs a rule for who may change that
+  note: edge: under the mandate an agent's --force accepts a ticket even with an unmet definition of done, an open question or a review blocker (Violations.Holds passes all once ByMandate), while the move without --force refuses these; documented in the teamlead role, decide whether --force should ask them too
+  note: elsewhere: internal/tui/model.go:2960 and :2992 - the board TUI archives and deletes without asking the mandate (there before this change); new ticket
+  note: elsewhere: internal/cli/reject.go:78 asks the mandate owner rule before the write, not again under the lock (there before this change); new ticket
+  note: limit: the refusal and the role texts say the mandate opens a checkpoint to --force, though it only accepts from signoff into done; docs/COMMANDS.md does not say that --force skips the checks it lists as still asked
+  note: limit: a person whose command is piped or runs inside an agent session counts as an agent; the refusal says how to run it
+hunt-verdict: "pass: bughunt done at d0794f51c, 0 blockers, 2 wording change notes left for review and the person; the one blocker of 7718266cd is fixed in d0794f51c and read (teamlead decision on the limit)"
+test-verdict: "pass: mandate change: gate, move, shipped, wintrap, cli mandate/signoff tests, role shipped/skill green (RC=0); 'neither, each alone, both, somebody else's ticket, parking' covered by TestForceOpensSignoffOnlyUnderTheMandate; whole suite: not run yet"
+review-verdict: "accept: the diff meets all seven definition-of-done items and I found no blocker; targeted tests pass (core gate, move, gitrepo, ticket, role version check, wintrap, filtered internal/cli). The whole suite has not been run."
+review-round: 3
 review-verdict-gaps: |-
-  note: edge: core/gate/gate.go:689 - a checkpoint lane with requires-option leaves the path when an agent unticks it (jaira dod --option --todo), and set board=<board without that lane> drops it too; needs a rule of its own, no built-in lane is both
-  note: limit: an agent that forges its environment or a terminal counts as the person; the ticket draws this boundary
-  note: elsewhere: core/ticket/frontmatter.go:418 - SetScalar reads the parser column as a byte offset, so a field whose name has a non-ASCII letter is written once and fails on the second set (frontmatter not valid YAML, file left unchanged; checked by run); there before this change, new ticket
-  note: elsewhere: internal/cli/reject.go:78 - the mandate holder is asked before the write, not again under the lock; there before this change
-  note: elsewhere: internal/tui/model.go:2960,2992 - the board TUI archives and deletes without asking the mandate; there before this change
-  note: elsewhere: internal/cli/web.go:263 - signal.Notify on SIGHUP re-enables a signal the parent ignored, so nohup jaira web still stops; there before this change
-review-check: "1. cd ~/projects/.worktrees/jaira-13aamn && go build -o /tmp/jaira-13aamn ./cmd/jaira (no output)  2. In your own terminal: cd \"$(mktemp -d)\" && git init -q && /tmp/jaira-13aamn init && /tmp/jaira-13aamn create probe --goal g --context c --dod d (shows \"Created <id>\")  3. /tmp/jaira-13aamn move <id> --to signoff --force (ends with \"<id> → signoff\")  4. CLAUDECODE=1 /tmp/jaira-13aamn move <id> --to done --force (refused: signoff is a human checkpoint; the message says a person runs it in a terminal of their own)  5. env -u CLAUDECODE -u CLAUDE_SESSION_ID -u JAIRA_SESSION_ID /tmp/jaira-13aamn move <id> --to done --force (ends with \"<id> → done\")"
+  note: edge: core/gate/gate.go passedHumanLanes counts only checkpoints on the ticket's current path, so on a custom lane or board an agent can take one off it (jaira dod --option <name> --todo, or jaira set board=<board without it>) and move past; needs a rule for who may change that
+  note: edge: under the mandate an agent's --force accepts a ticket even with an unmet definition of done, an open question or a review blocker (Violations.Holds passes all once ByMandate), while the move without --force refuses these; documented in the teamlead role, decide whether --force should ask them too
+  note: elsewhere: internal/tui/model.go:2960 and :2992 - the board TUI archives and deletes without asking the mandate (there before this change); new ticket
+  note: elsewhere: internal/cli/reject.go:78 asks the mandate owner rule before the write, not again under the lock (there before this change); new ticket
+  note: limit: the refusal and the role texts say the mandate opens a checkpoint to --force, though it only accepts from signoff into done; docs/COMMANDS.md does not say that --force skips the checks it lists as still asked
+  note: limit: a person whose command is piped or runs inside an agent session counts as an agent; the refusal says how to run it
+review-check: |-
+  1. cd ~/projects/.worktrees/jaira-13aamn && go build -o /tmp/j13 ./cmd/jaira && d=$(mktemp -d) && cd "$d" && git init -q && /tmp/j13 init && /tmp/j13 create demo   (in a terminal of your own; note the six-character id it prints)
+  2. CLAUDECODE=1 /tmp/j13 move <id> --to done --force   -> refused; the list includes "this move goes past lane \"signoff\""
+  3. /tmp/j13 move <id> --to signoff --force   -> "<id> -> signoff"
+  4. CLAUDECODE=1 /tmp/j13 move <id> --to done --force   -> refused: "lane \"signoff\" is a human checkpoint"
+  5. /tmp/j13 move <id> --to done --force   -> moved to done, with a list of overridden refusals
 round: 3
 back-from: signoff
 back-by: person
-back-count: 1
+back-count: "0"
 stop-after-fix: ""
-given-back: 0 before round 2
+given-back: 1 before round 3
 question: ""
+accepted-while-away: "2026-12-30T12:16:23Z"
 ---
 
 # Sammel: Rechte und Absicherung (Vollmacht, Human-Gates, Dateinamen)
@@ -170,3 +190,18 @@ question: ""
 - **2026-12-30 11:41 · Sascha** — bughunt: change: blocker: core/move/move.go:208-209 (with core/gate/gate.go:539-541) - class: a forced exit from a person's checkpoint under the mandate is recorded as acceptance wherever it goes, not only into the terminal lane (the non-force path asks gate.Accepts; the force path does not) - parking, or any other forward non-terminal lane, and a checkpoint before the work on a custom board; example: under the mandate 'jaira move <id> --to blocked --reason x --force' from signoff leaves status blocked with accepted-while-away set, the accepted note on the ticket, and 'jaira back' lists it under 'Accepted for you by the teamlead' though nothing was accepted; ran: probe test in a copy of HEAD (inSignoff + leaves(true,true,true) + callAs an agent), move exit 0, printed 'Accepted for the person'
 - **2026-12-30 11:41 · Sascha** — hunt report: 1 finding (change, blocker), note on 13AAMN | read whole: build.py, jaira-role-signoff SKILL.md, jaira-teamlead SKILL.md; read as a diff since eeedb7cc6: all other listed files, with move.go, gate.go (needsHuman, passedHumanLanes, mandateOwes, Holds), flow.go and setfields.go around the hunks | not checked: the full test suite was not run; custom boards with a second checkpoint read, not run
 - **2026-12-30 11:42 · Sascha** — bughunt: done at 7718266cd - fix check, 1 findings (1 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: .claude/skills/jaira/SKILL.md README.md core/gate/gate.go core/gate/humanexit_test.go core/gitrepo/hunt.go core/gitrepo/huntnames_test.go core/move/approved_test.go core/move/move.go core/move/move_test.go core/release/notes/13AAMN.md core/role/builtin/jaira-role-acceptance/SKILL.md core/role/builtin/jaira-role-acceptance/build.py core/role/builtin/jaira-role-signoff/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/role/jaira/SKILL.md core/shipped/shipped.sha256 core/ticket/fieldname_test.go core/ticket/frontmatter.go core/ticket/store.go docs/AGENTS.md docs/COMMANDS.md docs/PHONE.md internal/cli/archive.go internal/cli/commitsfrom_test.go internal/cli/delete.go internal/cli/donecommits_test.go internal/cli/export_test.go internal/cli/flow.go internal/cli/holdcap_test.go internal/cli/inboxderived_test.go internal/cli/leftbehind_test.go internal/cli/loopbrake_test.go internal/cli/mandate_test.go internal/cli/receiptlane_test.go internal/cli/setfields.go internal/cli/stalefile_test.go internal/cli/updatelift_test.go internal/cli/web.go internal/cli/workers_continue_test.go internal/cli/workers_overview_test.go
+- **2026-12-30 11:43 · Sascha** — limit of four readings: blocker 'forced exit under the mandate marked as accepted even when parking' - already corrected in d0794f51c (--force under the mandate accepts into done only; test added; gate, move, cli mandate tests green), not yet read by a hunter. 1) (recommended) allow one fix check of d0794f51c, then fresh review  2) keep it unread as a known limit and go to the fresh review, which reads the delta anyway. I committed the correction before asking jaira hunt, so it was started without the decision the limit asks for.
+- **2026-12-30 11:44 · Sascha** — needs you: teamlead decision on the hunt limit for 13AAMN (question on the ticket)
+- **2026-12-30 11:44 · Sascha** — decision (teamlead 2026-12-30): hunt: option 1 - one fix check of d0794f51c (it concerns acceptance rights), then the fresh review.
+- **2026-12-30 11:44 · Sascha** — waiting: fix-check hunter on d0794f51c (sonnet) since 11:44
+- **2026-12-30 11:56 · Sascha** — bughunt: change: core/gate/gate.go:778 (needsHuman message) - class: texts still say the mandate lets an agent --force "out of a checkpoint/signoff", though since this fix it only accepts from the acceptance lane into the terminal lane; example: with the mandate on, `jaira move <id> --to blocked --reason r --force` from signoff is refused with "opens it only while the person is away with mandate on" - which is the case already. Same wording: core/role/jaira/SKILL.md:390-393 and .claude/skills/jaira/SKILL.md:390-393, docs/AGENTS.md:233-235, core/role/builtin/jaira-role-acceptance/SKILL.md:229-230 (its next lane need not be terminal), jaira-role-signoff/SKILL.md:202-203, jaira-teamlead/SKILL.md:219. Not a blocker (the refusal is right); read
+- **2026-12-30 11:56 · Sascha** — bughunt: change: docs/COMMANDS.md:95 - class: the mandate text lists checks as "Still asked" without saying that --force skips them; example: under the mandate `jaira move <id> --to done --force` accepts a ticket with an open question, an unmet definition of done or a review blocker (Violations.Holds passes everything once the checkpoint is ByMandate; flow.go sets no ByMandate with --force, so mandateOwes never runs). The behaviour is stated as such in jaira-teamlead/SKILL.md:219-220; COMMANDS.md does not say it. Not a blocker; read
+- **2026-12-30 11:56 · Sascha** — hunt report: 2 findings, both change, neither a blocker, notes on 13AAMN | read as a diff since 7718266cd: README.md, core/gate/gate.go, release note, docs/COMMANDS.md, internal/cli/mandate_test.go, plus around them Accepts/CheckAdvance/Holds, core/move/move.go, the move dry run in internal/cli/flow.go | nothing left unchecked; the findings are from reading, the filtered tests of internal/cli, core/gate, core/move pass
+- **2026-12-30 11:56 · Sascha** — bughunt: done at d0794f51c - fix check, 2 findings (2 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: .claude/skills/jaira/SKILL.md README.md core/gate/gate.go core/gate/humanexit_test.go core/gitrepo/hunt.go core/gitrepo/huntnames_test.go core/move/approved_test.go core/move/move.go core/move/move_test.go core/release/notes/13AAMN.md core/role/builtin/jaira-role-acceptance/SKILL.md core/role/builtin/jaira-role-acceptance/build.py core/role/builtin/jaira-role-signoff/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/role/jaira/SKILL.md core/shipped/shipped.sha256 core/ticket/fieldname_test.go core/ticket/frontmatter.go core/ticket/store.go docs/AGENTS.md docs/COMMANDS.md docs/PHONE.md internal/cli/archive.go internal/cli/commitsfrom_test.go internal/cli/delete.go internal/cli/donecommits_test.go internal/cli/export_test.go internal/cli/flow.go internal/cli/holdcap_test.go internal/cli/inboxderived_test.go internal/cli/leftbehind_test.go internal/cli/loopbrake_test.go internal/cli/mandate_test.go internal/cli/receiptlane_test.go internal/cli/setfields.go internal/cli/stalefile_test.go internal/cli/updatelift_test.go internal/cli/web.go internal/cli/workers_continue_test.go internal/cli/workers_overview_test.go
+- **2026-12-30 11:57 · Sascha** — worked: testing on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 11:57 · Sascha** — waiting: fresh review agent (delta, sonnet) since 11:57
+- **2026-12-30 12:14 · Sascha** — review: done at d0794f51c
+- **2026-12-30 12:15 · Sascha** — worked: review on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 12:15 · Sascha** — report: DoD 7 done - an agent's --force accepts (signoff to done) only while the person is away with mandate on; pushed to origin, no PR | signoff, context over 400k of 1000k, cache warm 60 min | person accepts; open: a custom optional lane or board switch takes a checkpoint off the path; under the mandate --force skips DoD/question/review checks; two role/COMMANDS wordings; whole suite not run; NN43F9, 28NMRX, 94VN6R filed
+- **2026-12-30 12:15 · Sascha** — Teamlead: accepted under the person's mandate (2026-12-30). Under the mandate --force still overrides open DoD/question/blocker, as it did before this change: left so.
+- **2026-12-30 12:16 · Sascha** — accepted by the teamlead, the person was away
