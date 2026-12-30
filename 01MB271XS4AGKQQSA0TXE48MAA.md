@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:27Z
-updated-at: 2026-12-30T07:45:31Z
+updated-at: 2026-12-30T07:50:46Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -25,7 +25,7 @@ outcome-what: "m on a notification opens the ticket it names, in every section a
 outcome-why: "Only the ticket an entry is about could be opened, and on a question from a chat enter is taken by the answer."
 outcome-resolves: "internal/tui/notetickets.go, wired into keyComms and openChatRef. Checked: nothing is written but the seen mark as before; a ticket that cannot be read shows its error; input: no name, twice the same, whole ID, branch, more tickets than lines; text of others only leads to tickets that exist here."
 executed-by: opus-5-6 medium
-review-summary: none
+review-summary: "In the Notification tab, m now collects every ticket an entry is about or names (its own ID, title, text, branch, and the question and options of a chat) and keeps only tickets that exist here. One opens straight away, several show the 'open which?' list the chat already had, which now scrolls in a low window. esc returns to the same entry. Enter and the chat's m use the same opening step: board and ref-only tickets open, a ticket in the logbook days the board shows opens read-only, an older, archived or rejected one stays in Comms and the footer says where it is and which command reads it. A stale file left beside a filed ticket is no longer opened. Seen on the demo board in a real terminal: comment with two tickets, chat question with three, esc back both times, enter still answers the question."
 review-gaps: none
 test-verdict: "pass: go test ./internal/tui -run 'TestM|Chosen|Chat|Mention|Comms|Inbox|Logbook|Enter|Answer|Missing' green, the new tests fail without the corrections; real board in tmux: m on the entry naming two tickets lists both, enter opens the second, esc leads back to the entry; m on the question from a chat lists three. Failure path: an unknown or filed ticket is named in the footer, nothing opens. Writes nothing new. Item 6 left for the person; whole suite: not run (tests: affected)"
 hunt-verdict: "pass: closing hunt done at 39fd2b8cf, 3 readings, 1 blocker found and fixed, 1 small change finding as a note, 1 pre-existing (b on a blocker opens a file left behind); nothing on permissions or secrets"
