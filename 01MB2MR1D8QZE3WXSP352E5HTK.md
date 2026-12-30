@@ -31,7 +31,7 @@ commits:
   - f363d4b7e8787526e8339054a2b8b68d74c0490f
   - 9e66033a34b115d9fb40f23db3724624d8f87647
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T08:53:06Z
+updated-at: 2026-12-30T08:53:51Z
 updated-by: Berk
 claimed-by: 2E5HTK-review
 claimed-at: 2026-12-30T08:52:52Z
@@ -244,3 +244,4 @@ review-verdict-gaps: |-
 - **2026-12-30 08:52 · Berk** — review: done at 6d0be75f0
 - **2026-12-30 08:53 · Berk** — review: blocker 1: core/inbox/box.go Send sends as the other person while the question whose line it is stands open; ask Box.decides there, exit 3, turn the test around. blocker 2: core/people/people.go leave loses the person's 'off' where the other one signed in first; carry it also onto a line without a key. Both conditions were tried together: of the tests run only TestAKeyMovesOnlyWhenThePersonSaysWhoTheyAre turns red, by its msg call. fix-now: the text of unheldText.
 - **2026-12-30 08:53 · Berk** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-30 08:53 · Berk** — decision (teamlead 2026-12-30): both blockers of the fresh review are corrected. (1) Send refuses while it is not answered whose line the key stands on, in the terminal too, exit 3. (2) rule extended, option a: 'off' also comes along when the line the person goes to has no key yet, whoever's id stands on the old one; in doubt a mailbox stays off. The same reviewer reads this correction against the rule table and accepts or sends back; no further hunt. back-count may be set to 0 for it. Decided by the teamlead session, not by Berk.
