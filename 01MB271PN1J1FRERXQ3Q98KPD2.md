@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:20Z
-updated-at: 2026-12-30T10:02:33Z
+updated-at: 2026-12-30T10:02:36Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -79,3 +79,4 @@ review-gaps: "none; the fix is under 30 lines"
 - **2026-12-30 09:46 · Berk** — testing: findings 1 (chatquestion.go lists the kinds by hand) and 2 (kind of an empty question in --from-lane) go back to be fixed; finding 3 is the cockpit's, another worker's files, and stays a note.
 - **2026-12-30 09:50 · Berk** — waiting: bug hunt of the fix (subagent) since 10:50
 - **2026-12-30 10:02 · Berk** — bughunt: change: core/inbox/chatquestion.go:58 - class: a chat question counts as the ticket's question when only its first line (ending in ? ! . :) starts the field, whatever stands after it, so a different question of the same ticket is left out of the list (until the ticket changes, if answered); example: chat 'Which way?' matches field 'Which way? 1) delete the data 2) keep it', and 'Tests are red.' matches 'Tests are red. Skip them or fix them?'; edge, not a blocker: needs the same opening sentence on the same ticket; ran: scratch test of sameQuestion via go test -overlay (both true)
+- **2026-12-30 10:02 · Berk** — hunt report: 1 finding (1 change, 0 blockers, edge), noted on 98KPD2 | read whole: core/inbox/chatquestion.go and its test; read as diff: core/inbox/inbox.go, internal/cli/flow.go, questionkind_test.go, plus callers (look.go, expiry.go, derive.go ReadGone, core/question, cli/inbox.go) | the full internal/cli package was not run to the end (my 500 s limit, exit 124); core/inbox and core/question pass whole, internal/cli passes for -run 'Kind|Question|Move|LaneOutput|Inbox'
