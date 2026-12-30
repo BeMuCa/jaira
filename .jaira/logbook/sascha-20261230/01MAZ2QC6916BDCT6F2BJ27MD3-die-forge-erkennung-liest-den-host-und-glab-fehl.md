@@ -1,7 +1,7 @@
 ---
 id: 01MAZ2QC6916BDCT6F2BJ27MD3
 title: "Die Forge-Erkennung liest den Host, und glab-Fehler nennen ihren Grund"
-status: in-progress
+status: done
 ready: true
 creator: Sascha
 goal: "jaira erkennt GitHub oder GitLab am Host von origin, und eine Fehlermeldung von glab nennt den Grund"
@@ -24,40 +24,41 @@ commits:
   - ebc31d0f7dd5aa643a04044113670befc918cc2a
   - cbd0d603fefcba0d83202610f8b8b2479cdd219a
   - 8214b97cf278d0a6d87e129b6e7bd35b0baecb0a
+  - 6a1d749bcb5efba6a9f9c888241ca697d2b2cb8b
+  - 6a34f848d4d17f7cfcc006a96361faaf811c35f0
 created-at: 2026-12-28T19:41:04Z
-updated-at: 2026-12-30T06:33:29Z
+updated-at: 2026-12-30T12:33:39Z
 updated-by: Sascha
 assignee: Sascha
 assigned-by: Sascha
-claimed-by: NVV6MG-4188830
-claimed-at: 2026-12-30T05:39:10Z
+claimed-by: NVV6MG-966682
+claimed-at: 2026-12-30T06:35:29Z
 outcome-what: "namedBy reads only the host; glab's reason is taken from under ERROR, without colours, cut at 300; a URL parse error is not shown"
 outcome-why: "a path or user name picked the forge, glab failures read 'glab: ERROR', and the joined text could carry a password or a whole HTML page"
 outcome-resolves: "DoD 1: TestForgeOf; DoD 2: TestClassifyNamesTheReason"
 executed-by: sonnet-5-6 medium
-review-summary: "Full review of master..8214b97cf. jaira now picks GitHub/GitLab from the host of origin only (jaira.forge still wins, --default last), so a path or user name no longer decides it. For a failing gh/glab call it shows the text under glab's ERROR line (joined, colours removed, cut at 300 characters); a URL parse error is replaced by a fixed sentence because it repeats pieces of a password."
+review-summary: "Delta review from 8214b97cf: the only change since is that the release note line asking to set git config jaira.forge now starts '- ! ', so jaira update and the TUI highlight it. The ticket as shipped: the forge is picked from the host of origin only; a failing glab call shows the reason under its ERROR line, without colours, cut at 300 characters; an address glab cannot parse is not shown."
 review-gaps: |-
-  note: edge: fix-now: core/release/notes/J27MD3.md:1 - the line asks the reader to set git config jaira.forge but starts "- ", so jaira update and the TUI do not highlight it; fix: start it "- ! "
   note: edge: core/pr/pr.go reason() - glab messages other than a parse error that quote origin are now shown: a password with a raw / (oauth2:12/SECRET@) or a helper-form origin x::https://oauth2:TOKEN@ puts the secret into the error text; git can use neither without extra help; fix: drop the userinfo from the address ForgeOf hands on
   note: elsewhere: internal/cli/roles.go:240 and core/pr/gitlab.go:169,184 - an origin with a token is printed by jaira roles forge, put on glab argv and into an error message, there before this change; new ticket
   note: elsewhere: core/pr/forge.go:63 - a GitLab scp origin with a user other than git is handed to glab unchanged and read as a project path on its default host, there before this change; new ticket
   note: elsewhere: core/pr/pr.go signedOut - a sign-in phrase wrapped over two lines of glab's box is missed, so no 'run: glab auth login', there before this change; new ticket
-test-verdict: "pass (round 4): core/pr, wintrap, role check, vet ok; real glab with 4 credential URLs shows no password; DoD 1-2 covered by TestForgeOf and TestClassifyNamesTheReason; whole suite: not run yet"
+test-verdict: "pass (round 5): only the release note's marker changed; core/release and wintrap ok; whole suite: not run yet"
 round: 5
 back-from: review
 back-by: lane
 back-count: 1
-hunt-verdict: "pass: closing hunt and secrets hunt done at 8214b97cf, no blocker open; change edges (helper-form origin, raw / in password) and pre-existing (userinfo passed on to gh/glab and printed by roles forge) are notes for the person"
-review-verdict: "accept: both criteria are met and covered by tests; no blocker. One fix-now note (release note marker) goes back once. Covering tests run green (core/pr, internal/wintrap, core/role shipped-versions); the whole suite was not run."
-review-round: 4
+hunt-verdict: "pass: stop-after-fix, no hunt in round 5 (release note only); closing and secrets hunts at 8214b97cf stand"
+review-verdict: "accept: the one fix-now of the previous review is closed; both criteria are covered by tests, no blocker. core/pr, core/release, internal/wintrap and core/role shipped-versions green on 6a1d749bc; the whole suite was not run."
+review-round: 5
 review-verdict-gaps: |-
-  note: edge: fix-now: core/release/notes/J27MD3.md:1 - the line asks the reader to set git config jaira.forge but starts "- ", so jaira update and the TUI do not highlight it; fix: start it "- ! "
   note: edge: core/pr/pr.go reason() - glab messages other than a parse error that quote origin are now shown: a password with a raw / (oauth2:12/SECRET@) or a helper-form origin x::https://oauth2:TOKEN@ puts the secret into the error text; git can use neither without extra help; fix: drop the userinfo from the address ForgeOf hands on
   note: elsewhere: internal/cli/roles.go:240 and core/pr/gitlab.go:169,184 - an origin with a token is printed by jaira roles forge, put on glab argv and into an error message, there before this change; new ticket
   note: elsewhere: core/pr/forge.go:63 - a GitLab scp origin with a user other than git is handed to glab unchanged and read as a project path on its default host, there before this change; new ticket
   note: elsewhere: core/pr/pr.go signedOut - a sign-in phrase wrapped over two lines of glab's box is missed, so no 'run: glab auth login', there before this change; new ticket
-review-check: "1. cd ~/projects/.worktrees/jaira-j27md3 && go build -o ~/jaira-j27md3 ./cmd/jaira && git init -q ~/j27md3-try && cd ~/j27md3-try && git remote add origin https://gitlab.com/mirror/github.com-tools.git && ~/jaira-j27md3 roles forge -> prints a line starting with gitlab  2. git remote set-url origin https://gitlab-bot:x@bitbucket.org/o/r.git && ~/jaira-j27md3 roles forge -> says neither GitHub nor GitLab, and x is not shown  3. cd ~/projects/.worktrees/jaira-j27md3 && go test ./core/pr -run TestClassifyNamesTheReason -> ok (glab errors name the reason; needs a live GitLab to see by hand)  4. rm -rf ~/j27md3-try ~/jaira-j27md3 -> both are gone"
+review-check: "1. cd ~/projects/.worktrees/jaira-j27md3 && go build -o ~/jaira-j27md3 ./cmd/jaira && git init -q ~/j27md3-try && cd ~/j27md3-try && git remote add origin https://gitlab.com/mirror/github.com-tools.git && ~/jaira-j27md3 roles forge -> prints a line starting with gitlab  2. git remote set-url origin https://gitlab-bot:x@bitbucket.org/o/r.git && ~/jaira-j27md3 roles forge -> says neither GitHub nor GitLab, and x is not shown  3. cd ~/projects/.worktrees/jaira-j27md3 && go test ./core/pr -run TestClassifyNamesTheReason -> ok (glab errors name the reason; seeing it by hand needs a live GitLab)  4. rm -rf ~/j27md3-try ~/jaira-j27md3 -> both are gone"
 stop-after-fix: "true"
+given-back: 0 before round 5
 ---
 
 # Die Forge-Erkennung liest den Host, und glab-Fehler nennen ihren Grund
@@ -125,3 +126,10 @@ stop-after-fix: "true"
 - **2026-12-30 06:32 · Sascha** — review: fix-now: core/release/notes/J27MD3.md line 1 must start '- ! ' instead of '- ' (it asks the reader to set git config jaira.forge)
 - **2026-12-30 06:32 · Sascha** — worked: review on sonnet-5-6 medium
 - **2026-12-30 06:33 · Sascha** — set stop-after-fix: the review's only fix-now is the '- ! ' marker on the release note
+- **2026-12-30 06:34 · Sascha** — worked: testing on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 06:34 · Sascha** — waiting: second review agent since 06:34
+- **2026-12-30 06:46 · Sascha** — waiting: covering tests in the jaira queue (background task bussnewpx)
+- **2026-12-30 07:15 · Sascha** — review: done at 6a1d749bc
+- **2026-12-30 07:16 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 07:16 · Sascha** — Accepted from signoff: Alex 'можешь все принять' / 'ты сделаешь сам все' (2026-12-30). Head after the hunted commit changes the release note only.
+- **2026-12-30 07:16 · Sascha** — report: forge from origin's host, glab errors name their reason, pushed to origin feat/j27md3 | done, context 163k of 1000k, cache warm 60 min | whole suite: not run yet; 4 review notes (1 edge, 3 elsewhere), bundle them, not one ticket each; no acceptance page
