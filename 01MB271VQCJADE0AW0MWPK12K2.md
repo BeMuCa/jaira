@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:25Z
-updated-at: 2026-12-30T11:17:10Z
+updated-at: 2026-12-30T11:17:12Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -80,3 +80,4 @@ back-count: 2
 - **2026-12-30 11:08 · Berk** — testing: the three findings of this change go back; root of the class: take and pull --steal each judged the holder from local state. One function for both now, which asks the ref as the remote has it. The two older ones (a tab is lost in a bare value; a ticket filed in a logbook can be taken without a word) stay notes.
 - **2026-12-30 11:17 · Berk** — bughunt: change: blocker: internal/cli/handover.go:140 - class: takeHere judges from a local file that an unsent write keeps behind the remote, and refuses only for a different, non-empty holder; every other remote change goes through. Example A: the holder releases, this clone has an unsent 'set context=...', then 'take' or 'pull --steal' exits 0 with 'taken over from grace' and the take is refused on send (assignee empty on both clones afterwards). Example B: the holder rejects the ticket, same unsent write, then 'take' and 'pull --steal' exit 0 ('is yours') and the rejected ticket is sent with the taker as assignee, off the board. Same pattern at internal/tui/hand.go:147, which calls TakeOver with no holder check at all (read only). ran: scratch test in a copy (handOverSetup; grace take, ada fetch, grace release|reject, ada set unsent, ada take|pull --steal, fetch), all 4 reproduce
 - **2026-12-30 11:17 · Berk** — bughunt: change: internal/cli/pull.go:103 - class: a --steal that attempts no take falls through to lines written for other outcomes. Example: file here, holder grace rejects, 'pull --steal <id> --message x' exits 0 and prints 'the message was not written: nobody else held the ticket' although grace holds it (also reachable for RefGone, read only); run a second time it prints only that line and 'is already here', with nothing saying it is rejected or not taken (up to 98aedd6df this path was refused with 'rejected, and off the board', as 'take' still is). ran: scratch test in a copy, both runs
+- **2026-12-30 11:17 · Berk** — hunt report: 2 findings, 2 change (1 blocker), 0 pre-existing, notes on PK12K2 | read as a diff since 98aedd6df: refsync.go, frontmatter.go, frontmatter_test.go, handover.go, handover_test.go, pull.go, with their callers and callees; no module read whole this round | not run: the TUI take path and the RefGone message (read only), the full test suite; probed and fine: unsent write with unchanged holder, tab and other control characters round-trip
