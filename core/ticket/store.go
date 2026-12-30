@@ -1424,20 +1424,6 @@ func CommonGitDir(root string) string {
 	return filepath.Clean(dir)
 }
 
-// renameTicket renames a ticket file. Where git tracks it the index follows, so
-// that a 'git commit -a' does not record the old name's removal alone and leave
-// the new one behind; git mv refuses what git does not track.
-func renameTicket(root, from, to string) error {
-	if _, err := os.Lstat(to); err == nil {
-		return fmt.Errorf("ticket: %s is there already", to)
-	}
-	if _, err := exec.LookPath("git"); err == nil &&
-		exec.Command("git", "-C", root, "--literal-pathspecs", "mv", "--", from, to).Run() == nil {
-		return nil
-	}
-	return os.Rename(from, to)
-}
-
 // stateHome is the directory both the per-tree and the per-repository state
 // live under. ok is false when there is no home directory to write to, and home
 // is then the in-repo fallback to use as it stands.
@@ -2320,16 +2306,6 @@ func (s *Store) mutate(idOrPrefix string, fn func(*Ticket) error) (*Ticket, erro
 	if inFile {
 		if err := WriteAtomic(path, t.doc.Bytes()); err != nil {
 			return nil, err
-		}
-	}
-	// Where the file is the ticket, a new title renames it here; a copy of a
-	// ref is renamed by the next export.
-	if inFile && !onRef && t.doc.Written(FieldTitle) {
-		if dst := filepath.Join(filepath.Dir(path), Filename(id, out.Title)); dst != path {
-			if err := renameTicket(s.WorkTree(), path, dst); err != nil {
-				return nil, err
-			}
-			out.Path = dst
 		}
 	}
 	// A write made on the file is recorded inside the lock, and only after the file

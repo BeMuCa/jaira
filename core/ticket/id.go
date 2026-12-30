@@ -37,9 +37,9 @@ func ValidID(id string) bool {
 const slugMax = 48
 
 // Slug renders a title into a filename-safe breadcrumb, a hint for humans
-// running ls or grep. A changed title renames the file (Store.Mutate, and
-// Syncer.Export for a copy of a ref); the frontmatter title is still the only
-// field callers should trust.
+// running ls or grep. After a changed title, Syncer.Export writes a copy of a
+// ref under the new name; a file that is the ticket itself keeps its name. The
+// frontmatter title is the only field callers should trust.
 func Slug(title string) string {
 	s := slugAll(title)
 	if len(s) > slugMax {

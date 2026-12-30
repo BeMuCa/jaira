@@ -1,7 +1,7 @@
 ---
 id: 01MB2W3TMA85KDKAKYQDFPR3Z9
 title: "Sammel: CLI-Bedienung und Anzeige"
-status: testing
+status: in-progress
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -65,7 +65,7 @@ related: []
 commits:
   - 3c8b3a793a4b5e62a2ad1375edee4c615de9f2f3
 created-at: 2026-12-30T07:02:29Z
-updated-at: 2026-12-30T12:45:13Z
+updated-at: 2026-12-30T12:57:33Z
 updated-by: Sascha
 worker-on: "73ae-5413-18d7-ffe3-8431 2026-12-30T12:17:09Z"
 claimed-by: NVV6MG-2146652
@@ -77,6 +77,12 @@ outcome-why: "Rueckmeldungen und Funde: die Befehle zeigten oder aenderten Ticke
 outcome-resolves: "DoD 1-10, 13 belegt; 12 gebaut und getestet, offen nur 'go test ./... -race' (tests: affected); 11 superseded. Geprueft: nebenlaeufig (Umbenennen unter Ticket-Lock), Fehlerpfade, ungewoehnliche Eingaben (Zeilenumbrueche, CR), Rechte (InBoard fuer den neuen Pfad)."
 review-summary: none
 review-gaps: "hook role uses the existing personsLane instead of repeating its condition; rest kept: finished() has two callers, ItemProof has no twin, TitleHistory has one implementer by design"
+test-verdict: "fail: zweiter Bughunt, 2 Blocker (git-Index beim Umbenennen auf Datei-Boards; Ueberschrift mit doppeltem Leerzeichen)"
+hunt-verdict: "fail: bughunt done at 5b219aa8f, 3 change, 2 blocker"
+round: 2
+back-from: testing
+back-by: lane
+back-count: 1
 ---
 
 # Sammel: CLI-Bedienung und Anzeige
@@ -141,3 +147,12 @@ review-gaps: "hook role uses the existing personsLane instead of repeating its c
 - **2026-12-30 12:44 · Sascha** — hunt report: 6 findings, all change, 1 blocker, as notes on FPR3Z9 | read as diff plus the surrounding functions and callers, not every listed module whole (core/refsync, core/ticket/store.go, internal/cli tickets/refs/sync/tags are large); tests, docs, SKILL.md files and shipped.sha256 of the change not read | not checked: full test suite, TUI and web by hand, Windows rename behaviour, merge of two branches that retitle differently
 - **2026-12-30 12:44 · Sascha** — bughunt: done at 7119e050d - first hunt, 6 findings (6 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: .claude/skills/jaira/SKILL.md README.md core/gitrepo/index.go core/hook/example/notify.sh core/hook/hook.go core/refsync/refsync.go core/release/notes/FPR3Z9.md core/role/jaira/SKILL.md core/shipped/shipped.sha256 core/ticket/checklist.go core/ticket/fold.go core/ticket/fold_test.go core/ticket/id.go core/ticket/retitle.go core/ticket/store.go docs/AGENTS.md docs/COMMANDS.md internal/cli/checklist.go internal/cli/export.go internal/cli/fpr3z9_test.go internal/cli/hook.go internal/cli/hook_example_test.go internal/cli/lostraces_test.go internal/cli/refs.go internal/cli/sync.go internal/cli/tags.go internal/cli/tickets.go internal/cli/web_write.go
 - **2026-12-30 12:45 · Sascha** — waiting: Tests zu den 6 Bughunt-Korrekturen (b0ipevo4s) since 12:45
+- **2026-12-30 12:47 · Sascha** — waiting: bughunt der Korrektur 5b219aa8f (Subagent sonnet) since 12:47. Eigene Probe mit zwei Schreibern jetzt gruen.
+- **2026-12-30 12:56 · Sascha** — bughunt: change: blocker: core/ticket/store.go:1430 (called at :2329) - class: the rename is silently not followed by git's index, so 'git commit -a' records only the old file's removal and the renamed ticket stays untracked. Two causes: (1) it runs 'git mv' in s.WorkTree(), not s.Root (where the ticket files live); (2) any 'git mv' failure falls back to os.Rename with exit 0 and no word. Examples: (1) from a linked worktree without a board (checkout older than .jaira), 'set <id> title=delta' leaves the main checkout with ' D ...-gamma.md' and an unadded ...-delta.md; (2) .git/index.lock held by another git, or by a second jaira retitling another ticket: same state (1 of 60 rounds with two parallel 'jaira set ... title='). ran: both, with a probe build
+- **2026-12-30 12:56 · Sascha** — bughunt: change: blocker: core/ticket/retitle.go:37,41 - class: the heading is compared raw against whitespace-collapsed titles, and since the cut-slug guard the file-name fallback no longer covers this for any title whose slug is over 48 bytes, so the heading stays stale for good. Example: create a long title with a double space, then 'set title="short now"': frontmatter and file say 'short now', the heading keeps the old long title, exit 0. Collapsing the heading in same() closes this case. Related and apparently the guard's intended price: a long-titled file-board ticket whose heading an older jaira left behind is no longer brought up by setting the title again (ran: heading stays '... old', title '... newest')
+- **2026-12-30 12:56 · Sascha** — bughunt: change: core/ticket/store.go:1431-1432 and :2321-2330 - class: the 'destination exists' refusal comes after the ticket is already written, and skips record(); it reports failure on a half-done write. Example: two files with one id (dup-one, dup-two), 'set <id> title="dup two"' exits 1 'is there already' yet dup-one.md now carries title 'dup two' (ran). By reading only: on a case-insensitive filesystem a file whose slug differs only in case is 'there already' too
+- **2026-12-30 12:56 · Sascha** — hunt report: 3 change findings, 2 of them blockers, notes on FPR3Z9 | read as a diff since 7119e050d with the functions around each hunk, fold.go and retitle.go whole | could not reproduce: a lookup before the lock missing a ticket while it is renamed (core/ticket/store.go:2100-2160, ran 1500 filler tickets, 0 failures); macOS/Windows not tried; go tests not run by me
+- **2026-12-30 12:56 · Sascha** — bughunt: done at 5b219aa8f - fix check, 3 findings (3 change, 2 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: .claude/skills/jaira/SKILL.md README.md core/gitrepo/index.go core/hook/example/notify.sh core/hook/hook.go core/refsync/refsync.go core/release/notes/FPR3Z9.md core/role/jaira/SKILL.md core/shipped/shipped.sha256 core/ticket/checklist.go core/ticket/fold.go core/ticket/fold_test.go core/ticket/id.go core/ticket/retitle.go core/ticket/store.go docs/AGENTS.md docs/COMMANDS.md internal/cli/checklist.go internal/cli/export.go internal/cli/fpr3z9_test.go internal/cli/hook.go internal/cli/hook_example_test.go internal/cli/lostraces_test.go internal/cli/refs.go internal/cli/sync.go internal/cli/tags.go internal/cli/tickets.go internal/cli/web_write.go
+- **2026-12-30 12:57 · Sascha** — waiting: Tests nach Entfernen des Umbenennens auf Datei-Boards (bsrtzlhef) since 12:57
+- **2026-12-30 12:57 · Sascha** — testing: class: das Umbenennen der Datei auf Boards ohne Remote (nicht verlangt von der DoD, die von Export und Hook spricht) zieht git und halbe Schreibvorgaenge nach sich; example: die bughunt-Notizen 12:56; fix: an der Ursache - auf Datei-Boards nicht umbenennen (nur Ueberschrift), Ueberschrift vor dem Vergleich zusammenfassen.
+- **2026-12-30 12:57 · Sascha** — worked: testing on sonnet-5-6 medium (by jaira move)

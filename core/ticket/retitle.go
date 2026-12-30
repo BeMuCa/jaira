@@ -30,7 +30,7 @@ func retitle(d *Doc, was, file string, past func() []string) {
 		return
 	}
 	heading, ok := strings.CutPrefix(strings.TrimRight(lines[i], " \t\r"), "# ")
-	heading = strings.TrimSpace(heading)
+	heading = strings.Join(strings.Fields(heading), " ")
 	if !ok || heading == title {
 		return
 	}

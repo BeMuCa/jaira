@@ -1,11 +1,9 @@
 package cli
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -49,44 +47,36 @@ func TestDoDRewordAndTodoTakeTheProofAway(t *testing.T) {
 	}
 }
 
-func TestNewTitleRenamesHeadingAndFileOfAFileBoard(t *testing.T) {
+// On a board without a remote the file is the ticket and keeps its name; the
+// heading follows the title.
+func TestNewTitleRewritesTheHeading(t *testing.T) {
 	dir := newTwoBoards(t)
-	id := jsonCLI(t, dir, "create", "alter titel", "--goal", "g", "--context", "c", "--dod", "d")["handle"].(string)
-	files := func() []string {
-		m, err := filepath.Glob(filepath.Join(dir, ".jaira", "tickets", "*.md"))
+	id := jsonCLI(t, dir, "create", "an  old title", "--goal", "g", "--context", "c", "--dod", "d")["handle"].(string)
+	path := jsonCLI(t, dir, "show", id)["path"].(string)
+	body := func() string {
+		b, err := os.ReadFile(path)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return m
+		return string(b)
+	}
+	heading := func(from, to string) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(strings.Replace(body(), "\n# "+from+"\n", "\n# "+to+"\n", 1)), 0o644); err != nil {
+			t.Fatal(err)
+		}
 	}
 	mustCLI(t, dir, "set", id, "title=new title")
-	if f := files(); len(f) != 1 || !strings.HasSuffix(f[0], "-new-title.md") {
-		t.Fatalf("files: %v", f)
-	}
-	body := func() string { b, _ := os.ReadFile(files()[0]); return string(b) }
 	if !strings.Contains(body(), "\n# new title\n") {
 		t.Errorf("heading did not follow:\n%s", body())
 	}
-
 	// Renamed by an older jaira: the heading still says what named the file.
-	old := files()[0]
-	stale := strings.Replace(body(), "\n# new title\n", "\n# Alter Titel\n", 1)
-	if err := os.WriteFile(old, []byte(stale), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Rename(old, strings.Replace(old, "-new-title.md", "-alter-titel.md", 1)); err != nil {
-		t.Fatal(err)
-	}
+	heading("new title", "An Old  Title")
 	mustCLI(t, dir, "set", id, "title=new title")
-	if !strings.Contains(body(), "\n# new title\n") || !strings.HasSuffix(files()[0], "-new-title.md") {
-		t.Errorf("setting the title again did not bring it up: %v\n%s", files(), body())
+	if !strings.Contains(body(), "\n# new title\n") {
+		t.Errorf("setting the title again did not bring it up:\n%s", body())
 	}
-
-	// One written by hand stays.
-	hand := strings.Replace(body(), "\n# new title\n", "\n# my own words\n", 1)
-	if err := os.WriteFile(files()[0], []byte(hand), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	heading("new title", "my own words")
 	mustCLI(t, dir, "set", id, "title=third")
 	if !strings.Contains(body(), "\n# my own words\n") {
 		t.Errorf("a hand-written heading was replaced:\n%s", body())
@@ -179,49 +169,33 @@ func output(t *testing.T, dir string, args ...string) string {
 	return out
 }
 
-// A writer that found the file before a rename writes to the new one.
-func TestANoteBesideARetitleLands(t *testing.T) {
+// A writer that found the file before an export renamed it writes to the new one.
+func TestAWriterWaitingBesideARenameLands(t *testing.T) {
 	dir := newTwoBoards(t)
-	id := jsonCLI(t, dir, "create", "t", "--goal", "g", "--context", "c", "--dod", "d")["handle"].(string)
-	gitRun(t, dir, "init", "--quiet")
-	gitRun(t, dir, "add", "-A")
+	id := jsonCLI(t, dir, "create", "t", "--goal", "g", "--context", "c", "--dod", "d")["id"].(string)
 	s := ticketStore(t, dir)
-	s.Actor = "ada"
-	const writers = 20
-	var wg sync.WaitGroup
-	errs := make(chan error, 2*writers)
-	for i := range writers {
-		wg.Add(2)
-		go func() {
-			defer wg.Done()
-			_, err := s.Mutate(id, func(tk *ticket.Ticket) error {
-				return tk.Doc().SetScalar(ticket.FieldTitle, fmt.Sprintf("title %d", i))
-			})
-			errs <- err
-		}()
-		go func() {
-			defer wg.Done()
-			_, err := s.Mutate(id, func(tk *ticket.Ticket) error {
-				return ticket.AppendNote(tk.Doc(), fmt.Sprintf("note %d.", i), time.Now(), "ada")
-			})
-			errs <- err
-		}()
+	path := mustLoad(t, dir, id).Path
+	unlock, err := s.LockTicket(id)
+	if err != nil {
+		t.Fatal(err)
 	}
-	wg.Wait()
-	close(errs)
-	for err := range errs {
-		if err != nil {
-			t.Error(err)
-		}
+	done := make(chan error, 1)
+	go func() {
+		_, err := s.Mutate(id, func(tk *ticket.Ticket) error {
+			return ticket.AppendNote(tk.Doc(), "late", time.Now(), "ada")
+		})
+		done <- err
+	}()
+	// Long enough for the writer to have found the file and to wait.
+	time.Sleep(500 * time.Millisecond)
+	if err := os.Rename(path, strings.Replace(path, "-t.md", "-renamed.md", 1)); err != nil {
+		t.Fatal(err)
 	}
-	if got := len(ticket.Notes(mustLoad(t, dir, id).Body)); got != writers {
-		t.Errorf("%d notes of %d landed", got, writers)
+	unlock()
+	if err := <-done; err != nil {
+		t.Fatal(err)
 	}
-	// git was told of each rename: one file, and nothing left untracked.
-	if st := gitOut(t, dir, "ls-files", "--others", "--", ".jaira/tickets"); st != "" {
-		t.Errorf("untracked ticket files: %s", st)
-	}
-	if st := gitOut(t, dir, "ls-files", "--", ".jaira/tickets"); strings.Count(st, ".md") != 1 {
-		t.Errorf("tracked ticket files: %s", st)
+	if n := len(ticket.Notes(mustLoad(t, dir, id).Body)); n != 1 {
+		t.Errorf("%d notes landed", n)
 	}
 }
