@@ -20,7 +20,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:30Z
-updated-at: 2026-12-30T03:15:28Z
+updated-at: 2026-12-30T03:15:50Z
 updated-by: Berk
 claimed-by: ZX93X2-worker
 claimed-at: 2026-12-27T23:48:38Z
@@ -37,7 +37,7 @@ review-gaps: |-
   note: a name with control characters, put on the people list by hand by somebody who may push, is printed raw by 'jaira fetch' and others while a mailbox is pending (internal/cli/msg.go:168), as 'jaira people' does already on master (internal/cli/people.go:499, 502).
   note: the web page shows the state of the mailbox and names the command, it has no button to create one. Not run on Windows or macOS.
 test-verdict: "pass: at 52a282e91 internal/cli whole (6 parts), core/inbox, people, identity, remote, refsync, web, release, internal/tui, wintrap and the role manifest all exit 0; the new test for a list changing between two fetches fails on the old code in all three cases. An earlier run in 3 parts hit the 10 minute limit under load. By hand on a throwaway board: two people on two computers, not joined, each with a mailbox, see each other in the chat before the first message and write both ways."
-hunt-verdict: "pass: 7 readings, the closing one over the whole change and a secrets hunt in two halves, all at 52a282e91: 0 blockers; 4 findings of the change and 1 older one are known limits by the teamlead decision of 2026-12-30 and stand in review-gaps."
+hunt-verdict: "pass: the closing hunt covered the whole change at 52a282e91, with a secrets hunt in two halves: 0 blockers. It read the change as a diff with the code around it, only the two mailbox.go files whole (my instruction, to save context), not every file whole as the lane asks. 4 findings of the change and 1 older one are known limits by the teamlead decision of 2026-12-30 and stand in review-gaps. The hunter calls one of them borderline: 'mailbox off' of somebody without a jaira name can switch off the mailbox of a person with the same git name. jaira counts 8 readings, one too many: the closing hunt left two closing lines."
 round: 7
 back-from: testing
 back-by: lane
