@@ -1120,19 +1120,19 @@ func mailRepo(t *testing.T) *gitref.Repo {
 	return &gitref.Repo{Dir: dir, Remote: "origin", AuthorName: "ada", AuthorEmail: "ada@example.test"}
 }
 
-// Enter on an entry whose ticket is not on the board shows a message. Dismissing
-// it, or pressing esc in Comms, lands on the board, not back in Comms.
-func TestEscAfterAMessageRaisedInCommsLandsOnTheBoard(t *testing.T) {
+// Enter on an entry whose ticket is nowhere here says so in the footer and stays on
+// the entry; esc closes Comms as always.
+func TestEnterOnAMissingTicketStaysInComms(t *testing.T) {
 	m := newInboxModel(t, 120, 34)
 	recordInbox(t, m, inbox.Entry{Key: "gone", Kind: inbox.Assigned, ID: "01M8MATJVWTNTWS8075FVX6N7V", Title: "Gone", From: "ada", At: time.Now().UTC()})
 	m.openComms()
 	press(m, "enter")
-	if m.mode != modeMessage {
-		t.Fatalf("enter on a missing ticket did not show a message: mode = %v", m.mode)
+	if e, _ := m.selectedEntry(); m.mode != modeComms || e.Key != "gone" || !strings.Contains(stripANSI(m.render()), "VX6N7V is not on this board, nor filed away here") {
+		t.Fatalf("enter on a missing ticket: mode %v on %q\n%s", m.mode, e.Key, stripANSI(m.render()))
 	}
 	press(m, "esc")
 	if m.mode != modeBoard {
-		t.Errorf("esc after the message landed on %v, want the board", m.mode)
+		t.Errorf("esc landed on %v, want the board", m.mode)
 	}
 }
 

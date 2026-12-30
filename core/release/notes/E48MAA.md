@@ -1,0 +1,2 @@
+- Press `m` on a notification to open the ticket it names, also on a question from a chat and also when the ID stands only in its text or branch; with several you pick one from a list. `esc` brings you back to the notification.
+- Read tickets from the logbook the same way; for one in the archive the footer names the command that shows it. Enter on such a notification no longer answers "not found".

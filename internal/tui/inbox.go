@@ -412,7 +412,7 @@ func (m *Model) mailboxOpened(msg mailboxMsg) {
 // keyComms drives Comms. N and C switch tabs, and shift with the left or right
 // arrow switches to the other one; the up and down arrows move the cursor in the
 // tab, enter opens the entry under the cursor or folds the section of a heading,
-// x deletes the entry (acks it), and esc closes. j and k do nothing here: the arrows are the one way to move.
+// x deletes the entry (acks it), m opens a ticket it names, and esc closes. j and k do nothing here: the arrows are the one way to move.
 //
 // In the Chat tab enter goes one step in: from the people into the
 // conversation, from the conversation into writing, and from writing it sends; with
@@ -489,6 +489,8 @@ func (m *Model) keyComms(k tea.KeyPressMsg) tea.Cmd {
 	case "m":
 		if chat && m.chatFocus == chatConversation {
 			m.openMention()
+		} else if e, ok := m.selectedEntry(); ok && !chat {
+			m.openNoteTickets(e)
 		}
 	case "o":
 		if chat && m.chatFocus == chatPeople && m.mailbox != inbox.MailboxOn {
@@ -700,15 +702,10 @@ func (m *Model) openChatRef(r inbox.Ref) {
 		m.openMilestoneDetail(r.Milestone)
 		return
 	}
-	t, err := m.store.Load(r.Ticket)
-	if err != nil {
-		m.notify(err.Error(), true)
-		return
-	}
-	m.showDetailWithoutAck(t)
+	m.openTicketFromComms(r.Ticket)
 }
 
-// keyChatRefs drives the list m opens on a message that points at several
+// keyChatRefs drives the list m opens on a message or notification that names several
 // things: the arrows pick, enter opens, esc closes the list.
 func (m *Model) keyChatRefs(s string) {
 	switch s {
@@ -805,13 +802,8 @@ func (m *Model) openCommsEntry(e inbox.Entry) {
 	if e.ID == "" {
 		return
 	}
-	t, err := m.store.Load(e.ID)
-	if err != nil {
-		m.notify(err.Error(), true)
-		return
-	}
 	m.markRead(func(x inbox.Entry) bool { return x.Key == e.Key })
-	m.showDetailWithoutAck(t)
+	m.openTicketFromComms(e.ID)
 }
 
 // ackEntry acks one entry by its key, and only that one. A derived entry comes
@@ -958,7 +950,12 @@ func (m *Model) renderComms() string {
 	if m.answering != nil {
 		b.WriteString(m.renderAnswering(m.commsRows(1 + len(hints))))
 	} else {
-		b.WriteString(m.renderNotifications(m.commsRows(1 + len(hints))))
+		rows := m.commsRows(1 + len(hints))
+		notes := m.renderNotifications(rows)
+		if m.chatRefs != nil {
+			notes = m.overChatRefs(notes, rows)
+		}
+		b.WriteString(notes)
 	}
 	for _, l := range hints {
 		b.WriteString("\n" + styMeta.Render(l))
@@ -968,9 +965,9 @@ func (m *Model) renderComms() string {
 
 // commsHints are the footer lines of the tab shown.
 func (m *Model) commsHints() []string {
-	hints := []string{"enter open or unfold", "x del", "↑ ↓ move", "N C or shift+← → tabs", "esc close"}
+	hints := []string{"enter open or unfold", "m named ticket", "x del", "↑ ↓ move", "N C or shift+← → tabs", "esc close"}
 	switch {
-	case m.commsTab == commsChat:
+	case m.commsTab == commsChat || m.chatRefs != nil:
 		hints = m.chatHints()
 	case m.answering != nil:
 		hints = m.answerHints()
@@ -1450,14 +1447,15 @@ func (m *Model) renderChat(rows int) string {
 	return m.chatBesideLine(strings.Join(conv, "\n"), rows, people...) + "\n"
 }
 
-// overChatRefs draws the list m opens over the chat: one line per ticket or
-// milestone the message points at, the chosen one marked.
+// overChatRefs draws the list m opens over the tab's body: one line per ticket or
+// milestone the message or notification names, the chosen one marked.
 func (m *Model) overChatRefs(chat string, rows int) string {
-	labels := make([]string, len(m.chatRefs))
-	for i, r := range m.chatRefs {
-		labels[i] = r.Label
+	start, end := fitWindow(m.chatRefIdx, rowCosts(len(m.chatRefs)), max(1, rows-3))
+	var labels []string
+	for _, r := range m.chatRefs[start:end] {
+		labels = append(labels, r.Label)
 	}
-	return m.overChatList(chat, rows, rows/2, "open which?", labels, m.chatRefIdx)
+	return m.overChatList(chat, rows, rows/2, "open which?", labels, m.chatRefIdx-start)
 }
 
 // overChatList draws a list over the chat, the chosen line marked: around the row

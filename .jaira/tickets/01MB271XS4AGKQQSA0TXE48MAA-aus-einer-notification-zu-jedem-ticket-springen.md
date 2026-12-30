@@ -1,0 +1,63 @@
+---
+id: 01MB271XS4AGKQQSA0TXE48MAA
+title: "Aus einer Notification zu jedem Ticket springen, das darin vorkommt"
+status: critique
+ready: true
+creator: Berk
+goal: "Wer in den Notifications eine Ticket-ID liest, kommt mit einer Taste zu diesem Ticket und mit esc zurueck."
+context: |-
+  Berk am 30.12.2026: wenn in einer Notification ein Ticket erwaehnt wird, soll man hinspringen koennen.
+  Heute (0.8.10, internal/tui/inbox.go): enter oeffnet nur das Ticket, um das es im Eintrag geht. Bei einer Frage aus einem Chat (QUESTIONS FROM CHATS) oeffnet enter die Antwort, obwohl dort oft ein Ticket genannt ist. Weitere IDs im Text sind nie erreichbar. Im Chat-Tab gibt es das schon mit der Taste m.
+definition-of-done: m auf einem Eintrag oeffnet das genannte Ticket; bei mehreren erscheint die Auswahl wie im Chat; Test
+tags:
+  - tui
+blocked-by: []
+related: []
+commits: []
+created-at: 2026-12-30T00:54:27Z
+updated-at: 2026-12-30T07:06:26Z
+assignee: Berk
+assigned-by: Berk
+updated-by: Berk
+claimed-by: E48MAA-worker
+claimed-at: 2026-12-30T07:03:16Z
+outcome-what: "m on a notification opens the ticket it names, in every section and also for questions from chats; with several a list as in the chat, and esc leads back to the same entry."
+outcome-why: "Only the ticket an entry is about could be opened, and on a question from a chat enter is taken by the answer."
+outcome-resolves: "internal/tui/notetickets.go, wired into keyComms and openChatRef. Checked: nothing is written but the seen mark as before; a ticket that cannot be read shows its error; input: no name, twice the same, whole ID, branch, more tickets than lines; text of others only leads to tickets that exist here."
+executed-by: opus-5-6 medium
+---
+
+# Aus einer Notification zu jedem Ticket springen, das darin vorkommt
+
+## Definition of Done
+
+- [x] m auf einem Eintrag oeffnet das genannte Ticket; bei mehreren erscheint die Auswahl wie im Chat; Test
+  proof: internal/tui/notetickets_test.go TestMOpensTheTicketANotificationNames, TestMOnAChatQuestionListsItsTickets
+- [x] Das gilt fuer alle Abschnitte, auch fuer Fragen aus Chats; Test
+  proof: internal/tui/notetickets_test.go TestMOpensTheTicketANotificationNames (one per kind of section), TestMOnAChatQuestionListsItsTickets
+- [x] esc fuehrt zurueck zum selben Eintrag; Test
+  proof: internal/tui/notetickets_test.go (each test checks the entry after esc)
+- [x] Tickets im Logbook, im Archiv oder nur auf dem Ref oeffnen sich lesend oder sagen, wo sie liegen; Test
+  proof: internal/tui/notetickets_test.go TestMOnTicketsOffTheBoard, TestMOpensATicketThatIsOnlyOnItsRef
+- [x] Release-Notiz in core/release/notes/<HANDLE>.md; Hilfe (?) stimmt
+  proof: core/release/notes/E48MAA.md; line 'i' of the help in internal/tui/view.go
+- [ ] seen by a person: m on the notification that names two tickets and on the question from a chat, on the demo board
+
+## Options
+
+- [ ] brainstorm
+- [ ] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+- [x] find every known ticket a notification names, in any of its fields
+- [x] open it with the chat's list and way back; say where a filed one is
+- [x] tests per section, chat question, filed, ref only, low window
+- [x] help and release note
+
+## Progress
+- **2026-12-30 07:05 · Berk** — decision (worker 2026-12-30): a name counts without @, in either case and inside a branch (feat/a3k9qp), but only if such a ticket exists here. The entry's own ticket comes first. A ticket in the logbook opens to be read while the board shows it (logbook days); an older one, an archived or a rejected one is named in the footer with 'jaira show <id>', because the board's edit keys would act on a detail opened from there.
+- **2026-12-30 07:05 · Berk** — decision (worker 2026-12-30): enter on such a notification now does the same instead of a 'not found' window, and stays in Comms.
+- **2026-12-30 07:06 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
