@@ -1,7 +1,7 @@
 ---
 id: 01MAVJY9KFK1KY9S9TA3ZX93X2
 title: "Ein Postfach legt jede Person selbst an: jaira init fragt danach, der Chat-Tab bietet es an"
-status: testing
+status: in-progress
 ready: true
 creator: Berk
 assignee: Berk
@@ -20,7 +20,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:30Z
-updated-at: 2026-12-30T02:08:37Z
+updated-at: 2026-12-30T02:08:38Z
 updated-by: Berk
 claimed-by: ZX93X2-worker
 claimed-at: 2026-12-27T23:48:38Z
@@ -32,10 +32,10 @@ review-summary: "none"
 review-gaps: "the second list of who can be chatted with (Chat tab and jaira web) is one function now, inbox.CircleOf; the reading of the recent authors in both went with its last caller, 'jaira people' still uses it. Left: identity.LinkEntry beside cli linkName, since one runs inside the leased write of the key and refuses a taken name, the other pushes on its own and is silent"
 test-verdict: "pass on 25501991c: all changed packages whole, by hand two writers, a refused push, offline"
 hunt-verdict: "fail: bughunt done at 6c5f2e832, 2 change, 1 blocker (box.go:169), limit of readings reached, asked the teamlead"
-round: 6
+round: 7
 back-from: testing
 back-by: lane
-back-count: "0"
+back-count: 1
 question: "limit of four readings: the first message a computer ever sends can go out under an older name when the people list changes between its two fetches; the sender sees 'sent', the recipient 'not signed'. 1) I would take the cause out (recommended): Send puts the key on the list first, then reads sender name, inbox and warnings off that one newest list; the names are also read once per list instead of once per message; then one more reading and the closing hunt. 2) Keep it as a known limit: rare, only that first message, sending again works. 3) Correct it in a follow-up ticket"
 ---
 
