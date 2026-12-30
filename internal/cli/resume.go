@@ -61,7 +61,7 @@ the closing line only on a ticket whose code it lists.`,
 				if err != nil {
 					return err
 				}
-				repo := &gitrepo.Repo{Dir: s.Root}
+				repo := &gitrepo.Repo{Dir: s.WorkTree()}
 				for _, m := range mates {
 					read, err := repo.ClosingLineReads(text, m)
 					if err != nil {

@@ -320,3 +320,29 @@ func TestNoRestartOfAWorkerOfSeveralTickets(t *testing.T) {
 		}
 	}
 }
+
+// The closing line is judged against the work tree the hunt read, which on a
+// board not shared is not where the board is.
+func TestAClosingLineFromALinkedWorktreeReachesTheMembers(t *testing.T) {
+	dir, _, _ := prGateFixture(t)
+	var hs []string
+	for _, title := range []string{"first", "second"} {
+		hs = append(hs, fmt.Sprint(jsonCLI(t, dir, "create", title, "--goal", "g", "--context", "c", "--dod", "d")["handle"]))
+	}
+	mustCLI(t, dir, "ship", "create", "batch", hs[0], hs[1])
+	wt := filepath.Join(t.TempDir(), "wt")
+	gitRun(t, dir, "worktree", "add", "-q", "-b", "work", wt)
+	for i, h := range hs {
+		file := []string{"a.go", "b.go"}[i]
+		if err := os.WriteFile(filepath.Join(wt, file), []byte("package a\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		gitRun(t, wt, "add", file)
+		gitRun(t, wt, "commit", "-q", "-m", "feat("+h+"): "+file)
+	}
+	head := strings.TrimSpace(gitOut(t, wt, "rev-parse", "--short", "HEAD"))
+	out, err := runCLI(t, wt, "note", hs[0], "bughunt: done at "+head+" - 0 findings; files: a.go b.go")
+	if err != nil || !strings.Contains(out, "Noted on "+hs[1]) {
+		t.Fatalf("%v\n%s", err, out)
+	}
+}

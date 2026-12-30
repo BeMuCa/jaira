@@ -14,7 +14,7 @@ related: []
 follows: 01MAYY5W8QY2FQPEAEN9M9JEDZ
 commits: []
 created-at: 2026-12-30T07:10:26Z
-updated-at: 2026-12-30T11:11:52Z
+updated-at: 2026-12-30T11:47:21Z
 updated-by: Sascha
 claimed-by: NVV6MG-2629813
 claimed-at: 2026-12-30T07:38:29Z
@@ -28,8 +28,8 @@ back-from: testing
 back-by: lane
 back-count: 3
 review-gaps: "last pass: stillCarried removed, restart paths set no further tickets; nothing left to remove"
-test-verdict: "fail: 2 blockers open in restarting a multi-ticket worker (bughunt 2104f4a12)"
-hunt-verdict: "fail: bughunt done at 2104f4a12, 3 change findings, 2 blockers; hunt limit"
+test-verdict: "fail: closing hunt, 1 blocker (closing line not copied to members in a linked worktree on an unshared board)"
+hunt-verdict: "fail: bughunt done at 6d647c24f, closing hunt, 4 change findings, 1 blocker"
 question: ""
 ---
 
@@ -91,3 +91,8 @@ question: ""
 - **2026-12-30 10:56 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
 - **2026-12-30 11:10 · Sascha** — narrow hunt after the decided correction (bughunt 2104f4a12): 2 blockers again in restarting a multi-ticket worker - (a) restart X alone, later restart Y: a second agent in the same worktree; (b) the noted 'jaira worker start Y' starts Y on feat/y without the group's commits. Fifth reading that finds something there. Options: (1, recommended) no restart for a group worker at all: 'worker continue' and an answer that would need a new worker refuse, name the folder, the branch and 'jaira worker start X Y --branch <b>'; a running worker is still told. (2) take DQTME4's worker code off this branch and ship M9JEDZ alone. (3) keep both as known limits.
 - **2026-12-30 11:10 · Sascha** — decision (teamlead 2026-12-30): hunt: option 1 - no restart for a group worker: 'worker continue' and an answer needing a new worker refuse and name folder, branch and 'jaira worker start X Y --branch <b>'. One test, one narrow check. This is the last round: what it still finds in restarting is a known limit unless it loses data or starts a second agent.
+- **2026-12-30 11:15 · Sascha** — the gate refused testing -> in-progress (max-rounds 3). back-count not touched. The correction the teamlead decided at 11:10 is committed with both tickets still in testing; narrow hunt follows, then forward to review if it finds no data loss and no second agent.
+- **2026-12-30 11:35 · Sascha** — last narrow hunt (6d647c24f): 3 findings on restarting a group worker, by my reading none loses data or starts a second agent: (a) the refusal names a start command that fails when one of the tickets is rejected or filed; (b) a ticket that ran on another computer since (or 'continue --on') is restarted alone, without a word, possibly on a new branch; the others have no worker; (c) the refusal also fires while an idle group worker is still there, and the named start is then refused until 'jaira worker stop'. Under your 11:10 decision these are known limits. To let the hunt gate pass it needs your own note 'decision (teamlead 2026-12-30): hunt: ...' on both tickets; I will not sign it for you.
+- **2026-12-30 11:36 · Sascha** — decision (teamlead 2026-12-30): hunt: the three findings of the last narrow hunt (6d647c24f) are known limits - no data loss, no second agent; they concern restarting a group worker only. On to review.
+- **2026-12-30 11:46 · Sascha** — closing hunt over the whole change (6d647c24f): 1 blocker outside restarting - internal/cli/resume.go:64 asks git in s.Root instead of s.WorkTree() (as hunt.go does), so on an unshared board worked in a linked worktree the closing line reaches no shipment member and their gate stays unread. Fix: that one line plus a test in a linked worktree. The other 3 findings are edges of the group worker (refusal's command, cleanup by also= after 'ship rm', tab timing). Options: (1, recommended) fix the one line, keep the 3 edges as known limits, review without another hunt over it; (2) fix and one more hunt on that line; (3) keep all as known limits. jaira hunt reads 'limit', so it needs your 'decision (teamlead ...): hunt:' note.
+- **2026-12-30 11:46 · Sascha** — decision (teamlead 2026-12-30): hunt: option 1 - fix resume.go:64 (WorkTree) with a test in a linked worktree; the three group-worker edges are known limits; no further hunt, on to review.
