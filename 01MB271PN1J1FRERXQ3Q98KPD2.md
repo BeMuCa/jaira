@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:20Z
-updated-at: 2026-12-30T10:15:30Z
+updated-at: 2026-12-30T10:15:34Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -33,8 +33,10 @@ back-from: testing
 back-by: lane
 back-count: 1
 review-gaps: |-
-  note: the cockpit and the web page show a task and an information as an open question; they get the kind as question_kind in --json and should say to do / to note.
-  note: a chat question counts as the ticket's own when the ticket's text starts with the same whole sentence, so two questions with the same first sentence on one ticket show as one. That rule is older than this change.
+  note: edge: fix-now: core/move/move.go:260 (Request.Answered) - lost update: the board compares the question before the move, not in the write. A question another session sets in between is removed unanswered, because Move reads the ticket again and retries. Seen with a scratch test: "which?" answered, "delete the data?" set meanwhile, field empty after the move. Fix: hand the answered kind and text to the move, refuse inside the write when the ticket asks something else, and test it.
+  note: elsewhere: new ticket - jaira workers (internal/cli/workers.go:726) and the cockpit (core/mod/builtin/jaira-cockpit/hooks/board.ts, overview.ts) show a task and an information as an open question; they do not read question_kind.
+  note: elsewhere: core/inbox/chatquestion.go:58, there before this change - a chat question counts as the one on the ticket when that only starts with the same whole sentence, so two questions with the same first sentence show as one.
+  note: limit: a question written with an older jaira whose text happens to start with "task: " or "info: " is read as that kind.
 test-verdict: "pass: internal/tui whole, core/role (without the worker, spawn and server scripts), core/ticket, move, inbox, merge, gate, lane, internal/wintrap and the affected internal/cli tests are green at c73062643; tried with the released 0.8.10 on the same board: it reads, validates, sets and moves a task and keeps its kind. whole suite: not run yet"
 hunt-verdict: "pass: two readings, no blocker. First: 3 findings, two fixed in c73062643, the third is the cockpit's (note). Second: 1 edge in the matching of chat questions, which was there before (note)."
 ---
