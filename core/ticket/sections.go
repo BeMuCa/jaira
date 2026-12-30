@@ -135,7 +135,7 @@ func scanSections(lines []string) []sectionLine {
 			// Except below Options, for the reason given at the level-one case,
 			// and a Definition of Done below After done, which the last lane
 			// would miss.
-			isHeading = ok && level >= 2 && (in.has(SectionOptions) && (named&gates != 0 || named&held != 0 && BareSectionName(text)) ||
+			isHeading = ok && level >= 2 && (in.has(SectionOptions) && (named&gates != 0 || named&held != 0 && BareSectionName(strings.TrimRight(text, ": \t"))) ||
 				in.has(SectionAfterDone) && named.has(SectionDoD))
 		case level == 1 && in != 0 && stack[len(stack)-1].level > 1:
 			// Below a "## " section level one is a comment in a block nobody closed

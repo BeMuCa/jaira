@@ -1,7 +1,7 @@
 ---
 id: 01MAZ89ZH7FMTFNV1AVFVQQMT1
 title: "Checkliste: Reste aus 5AVTFV bei Ueberschriften ohne Leerzeichen und zitierten Ueberschriften"
-status: testing
+status: in-progress
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -16,164 +16,27 @@ blocked-by: []
 related: []
 follows: 01MAYSJ2YDZT2GK7RWE45AVTFV
 commits:
-  - a5f569f79cbf361ff2fdfac98fad8ecc3ee12524
+  - afc0573fa59d52af9a81baa74bcb6fa10068e9cc
   - 4cc572ea22f61a13bbc3a85d49333478ef1a27ed
-  - c8bbd5ff6f338c11bef1f883097161dd52ce27b6
-  - bb42c71456710a3399ab6c22b8c90cc46d24db07
-  - c9026e83932b9b0482f367c74d39559f6a1fa774
-  - 4fe251890e59a87290d16a721df36938f3566700
-  - 1033c566a5359011ed800b8c8e2f51a6df57ca87
-  - 69c9ba1eab6c3cd793dc2578c0b713d3c08e5a3c
-  - 9498b786f2a282824e6c6f75ef55814d9522af62
-  - d9aa969a73cf4e82a3dc128f79024fe59a618cc6
-  - b9a446fce706b96cd796bb0dccc1719d1bfa5b5c
-  - 12368ea653653d3b6d674a9ca164aad71ccb448c
-  - 3f6cda5ee70989de285646c6e182c5fc871f7a7b
-  - be008aa064dbe40aee7f081036a6a8de32c00975
-  - 420f926b3b7ee2a645551148c873bd8160e14177
-  - 023e5ecca2581945f26d05e6d652b858ab836e87
-  - a5c4390c8a4fb0bcfa8a44ccd4c75e46812f3517
-  - 08ef5e986059bad11764c308c2ca8ba87c255d30
-  - 6f29c2e4eeb22783b60a8feeb7a1c0e1e12ec308
-  - 43e8cf607a02cdce7a844e61da55ac3324c0ed55
-  - b1bc242f207e68ba9d1832cfedf25186ee5ab1f4
-  - 32b2d7a283acfb8369c53278649fcff3bb9db4ad
-  - f57dbb5af4f0e70ec412016e0dd4d3b17b3c13f4
-  - 10db390fea52a7e0f683a8709e20d0971d445d24
-  - 009126785360b3e83790e1f8eadce398080e37b3
-  - 68deb5090a735b5e9cd2ad6ca7c4d71934a92880
-  - 01f762a9786876d4cd857a912fa2ee11132e3b93
-  - a95ff810d998a777819c231c8952171bb20247a4
-  - b773032dc85150673ffc5fbccbb337870e686804
-  - b2aca753c013df39532d622e0c0d5a18f1de4c03
-  - 8d52f696ee89d4c4ee6f49ccc5f41a40f6842fa4
-  - bf74d05d1ae54448d93ffb939593ecb756c06fad
-  - ef52d434e5faf5ca4fc0df3ecdcb028e5191a0ac
-  - b9c935e7d7c70a7314fe31b83e897da14a80c1f9
-  - ad5e96a06cfd40f7c3947a93b11f52c735ae0cf2
-  - b1e8c95e369efc99d8860fad7becc73a5bf4c85d
-  - 110dbfc60b4bc08c8b14c18021edb0208d3cd807
-  - a51f7ec52966e2ad7dda2cec694c68800e01dad6
-  - 7287aab602478c63657d88300bd1c55efbafef48
-  - ddca89978c43c631d8709ddde897a8198f31a0e0
-  - 8e382fb1e6ca59c9870aaa518f37441484cfed43
-  - 7c37aab8ac9e790d1f32b4519e51e07537702b62
-  - 6d5262faa2aa92328c228c439127e4aff0ec58b2
-  - ae585793a0f315e285155f36c4dd3098efba82e5
-  - f9336c2d1fcdda6386b614e606191f52b2c56c42
-  - f5344fe85f7110c3cac504c2fb8bf0c9c108285e
-  - 4fe6cfa2a2b7d77d2a2a52e9c7d08b8fe23eef9e
-  - b6ad577c29c37b692dddfa9e9c6b061e4e907e16
-  - 0cf9eec8c0023ecf5f27f1431671874a7fa68c5d
-  - 933c748ff48888d6693e2c36ee19b480507ef366
-  - 4e806bb60b8055d9ad6d86891f1890450960f8b0
-  - 8a9839a9925dbb7c62f6f84e6127d7441c329763
-  - ba138878613b182f100185ceffa9c585d0c8fee6
-  - baa46bfcb0c3c4988b8df7bdbf94f5ecaad25acb
-  - cbd942f4961238583cd0a5b799daea665bd1607d
-  - 983c3663b08dbb199140a339d1af0f7b6769e21c
-  - cf5c7303ccc19651355dfb4fc1212a25f06d11af
-  - 8f049810df487d21ba132b6d430c999dc2460afd
-  - 89c6b2fd1259bf7da34eb3a1f261568920622c15
-  - ded017f79078926215c9bab803bff6892afbd709
-  - a5511f04fc13cd35a61d3c78f0681b53e09cbcbf
-  - d52026a64805df26898004a4b886903e9dbf4829
-  - 08169b990b4af9cd11e5eacab31afd67fd6ef321
-  - be6eb64034019c357572e0b262a41cc4ea155e1d
-  - 90d46a0889fbaffdbbfa575f808c7e1496d0955e
-  - c8efb32d7f7b615714e45e9bb7b0dff1118de77a
-  - db6fd1a2ced199b8a3e91fb0fed9b457c479dde6
-  - 44aaa640a0d815d57402a7b7cc9d3f7eb112236f
-  - 5b25a0e51dab33109e0be91e831c52c424d66dae
-  - f01546024902c38c3fd419469e75333c1cae8926
-  - 8c353f42283a75667c070f055e25ea92970ba064
-  - aa02a5703a5695c6103b694283d288fefd06ad86
-  - 44a76f492baa0b272654bfcb68f39d00938297ac
-  - 1addede4a9764a32a29e9f6284189c0e8b47c75a
-  - 7e367aba101ed49da4e119985c0f8abba9d1216e
-  - 571c46576a0094e6dd7781959e79037217c91d78
-  - 3f6cca8bcf42f9a5909b16453caa0a39b25a0b65
-  - cdafce7692c5800698c3247a0c680d059f5b807e
-  - 77f0702c07c5c5f079571efe3447a7bfe3bfd0d1
-  - 7ca611a5ff67a99ddbf18f5e82b2f0204133fe3a
-  - 656f9530eabfdb73eec28b7df6c50993501168bf
-  - ccef9aee384eaa08d9b890b8fde68ca1cb4c1378
-  - 478fbdec6f06060889eca165cddc4616b7a35857
-  - 127f3db57de1e8cff4afa1b6107d0fe2b764f61c
-  - 0d5226c15f733ad922cb874f275a59863b1d3733
-  - 9c5c9184e23fb6808584b0bf8c3416f21fb2cbaa
-  - 9be3d4ff721bc1336600239d5d3ec6e33f977094
-  - 8b87b811d28f72327d56ab7a2950467a6b11750a
-  - 6d2f9e8a1a7df503a2cb0178dd93a4e958347ef1
-  - 83c6226a731988c022b1bb7c5441f294e682c3cd
-  - 8d91ed97e6dfa8023904c55c54d777ee1400afdc
-  - 80e2a892c64032bfe438375884c15bdfb2829bcf
-  - 10f0c1eaba803f81e50cebc605ed5bcb61b8d2a8
-  - f29a3eef4a5ebc349cba976cabc7872bd950c749
-  - ed88d2e679eea25a57bc1c1ea59e7c5f33f873e8
-  - 55905e313c18a206af67b6acb0fd25c9b39fa1ef
-  - be3d41fd6d87ad742257668c0b75a120700f3bd2
-  - d2eb793fee1fe28f51e71710fa72a1548a567da2
-  - 7d86e20cf7c70162ed35714f75f58d38ba1532d8
-  - 248d1f217ae2a98cd1d62b58265555ebe60052a6
-  - 1b0a180077533f278552c837ec5d48b49175660c
-  - 164b57e4a542999e8bb902eb70e77b888f4264e7
-  - dab7bcedc29cb4d53a6a1c971fe463ed26f93421
-  - 7a22320496b2557e1ae2bd2a1f9fe9f18398dd1b
-  - 4ed8396bb4539182bf623f60d600ffd10475651c
-  - 15d34cd0f787593853069654a0a83b37e610d89a
-  - f11bad53595918428fff9f307c8ac7e495e0c653
-  - 8d1c083dcdc121826708a3a0d3a6e1d5a434e960
-  - 5266d62985645feefd2286f54064c8caea0a67d6
-  - cc01e084fed323925fc2dd3f126231f8c959c987
-  - 0ae302a331f35accd5f4bb3b8d7e6410a5298c2d
-  - 17153a8ba5afd3a3f6ffc62bfc2864d1ab7089c1
-  - d315c2a1243c557087bf27c4a512d4eb704820e7
-  - 575eaab8553f6b1546fed8d74d23ed43d9063194
-  - 464ac44f975e5ca1e1bb346149d48a2c2cf02773
-  - 2c496a3d0b72b55a3aae82c4eadbb581966a7159
-  - 9dc5d8c280c25e614f881540d91ebb902321b705
-  - 2881ec458ea645c4fc2620ab4fe6dcb9e041d29d
-  - 4fabdec91cd9a664739b94a42d345d93b6cc392d
-  - 46d45a080b2b37d3ef6faeb279c2b64d2b8f38c7
-  - 9e710b73ef59dc843f8e9b78151fe6fa99cd8b82
-  - 16a931078a03a442d884cb8c19fa2f813e374738
-  - 20cffa5511ce0f9798a99bb9442857954c5b5391
-  - 6eca94e40ea575b6289276f57813a66de732943e
-  - 276ef9126dff020e4ca2ffdac10fb77806affd38
-  - 096e3e495eb1409118d61b71eefe59cb93ff3639
-  - cd175a548ad50b46d84e5f97ddf0c94e7651313b
-  - bfa2902147088fe4ce2710a20286866cebd3d3bc
-  - 095e96a3ace876406ab87ca7b509a9fac047b62d
-  - 3b5aa472beaa21dbe00343dc5779372ded207b40
-  - 068893779e9331599455fd973f9a996499529183
-  - b3eae9a0684bcb74a52fa9abe753c075171294f1
-  - 36c22660005e2af369d812398060aa8412d3c177
-  - ed840089a94dec0e5093258df219db6885ad6378
-  - 6729a3c1121dc045b6a72aa53292e8878746e464
-  - d34fa3cb206eea147f0fb251c771ba8da64379b0
-  - 3a9d95cccb96ae235543cfdc2b6d677a204dc48c
-  - ef9ceeec8582d31c17497868e0b50b7670603776
-  - 144cbe114c2bcad4cb5a2b31d8921eb2d0e2be83
-  - 99cbb4c4013866fcfd6caa6ceba46f3e52cda057
-  - 94af638175937a08ff45f024f01bda394bd65d4b
+  - a5f569f79cbf361ff2fdfac98fad8ecc3ee12524
 created-at: 2026-12-28T21:18:36Z
-updated-at: 2026-12-30T06:36:29Z
+updated-at: 2026-12-30T07:17:43Z
 updated-by: Sascha
 claimed-by: NVV6MG-3815
 claimed-at: 2026-12-30T05:39:44Z
-outcome-what: "one rule for which # line opens a checklist; a quoted Definition of Done below After done counts in both sections; progressNotes/trimNotes read dated notes only"
-outcome-why: "a quoted or glued # line moved ticked options to the plan, or hid criteria from the move gate; list bullets were counted as notes"
+outcome-what: "quoted plan lines with more words stay text below Options; a quoted Definition of Done below After done counts in both sections; progressNotes/trimNotes read dated notes only"
+outcome-why: "a quoted # line moved ticked options to the plan, or hid criteria from the move gate; list bullets were counted as notes"
 outcome-resolves: "rule commented above scanSections; cases in sections_test.go and noteslast_test.go; release note written"
 executed-by: sonnet-5-6 medium
 review-summary: none
 review-gaps: none
 test-verdict: "pass: at a5f569f79 core/ticket, core/gate, core/move, internal/wintrap, shipped-file check, internal/cli (-run Note|Resume|Dod|Logbook|Plan|Show|Lane|Option), internal/tui (-run Detail|Checklist|Note), go vet all green; scratch board: quoted '## Plan the rollout' below Options keeps ticked planning, fenced ##Definition of Done below After done is refused by move to done (rc=3); unknown ticket rc=5; two parallel notes both land, a list stays inside its note. Whole suite not run yet."
-hunt-verdict: "fail: a newly opened glued Plan refuses the glued Definition of Done / After done below it"
-round: 2
+hunt-verdict: "fail: at the limit of four readings; quoted '## Plan:' below Options is read as options (regression of afc0573fa)"
+round: 4
 back-from: testing
 back-by: lane
 back-count: 1
+question: ""
 ---
 
 # Checkliste: Reste aus 5AVTFV bei Ueberschriften ohne Leerzeichen und zitierten Ueberschriften
@@ -227,3 +90,11 @@ back-count: 1
 - **2026-12-30 06:35 · Sascha** — hunt report: 2 findings, notes on VQQMT1 (1 change, a blocker; 1 pre-existing) | read whole: sections.go, body.go, checklist.go, resume.go, the note, the trim/brief parts of tickets.go; read as diff only: the rest of tickets.go; not read: sections_test.go and noteslast_test.go beyond the diff stat | not checked: no CLI run and no test suite, the box differences were confirmed at package level; ran a differential fuzz of the section walk (about 100k bodies per run). Nothing of the ticket was read beyond jaira hunt output.
 - **2026-12-30 06:35 · Sascha** — bughunt: done at 4cc572ea2 - closing hunt, 2 findings (1 change, 1 of them blockers, 1 pre-existing); concurrency, error paths, input, permissions checked; files: core/release/notes/VQQMT1.md core/ticket/body.go core/ticket/checklist.go core/ticket/sections.go core/ticket/sections_test.go internal/cli/noteslast_test.go internal/cli/resume.go internal/cli/tickets.go
 - **2026-12-30 06:36 · Sascha** — testing: decision (worker 2026-12-30): take the cause out - '#Plan' and '##Plan:' open no plan below a section (as on master), only outside every section; with that the new bare/colon logic goes. The pre-existing finding (glued ##After done below Plan/DoD) stays a note for the person.
+- **2026-12-30 06:38 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 06:39 · Sascha** — waiting: bug hunt of the second fix (subagent) and short test run
+- **2026-12-30 07:15 · Sascha** — bughunt: change: blocker: core/ticket/sections.go:138 - class: a quoted (indented, fenced or commented) plan heading below Options with a trailing colon is no longer taken as a section name, BareSectionName(text) sees "Plan:" (the colon trim went out with afc0573fa), so its open boxes become ticked-or-not options and the move into the last lane does not wait for them; example: "## Options\n- [x] review\n  ## Plan:\n- [ ] step": base c8bbd5ff6 and 4cc572ea2 count step in Plan, HEAD in Options (same for "## Vorgehen:"/"## Steps:"; under a level-one "# Definition of Done" the box even left DoD); blame: afc0573fa5; ran: scratch go test comparing the walk of c8bbd5ff6, 4cc572ea2 and HEAD
+- **2026-12-30 07:15 · Sascha** — bughunt: pre-existing: core/ticket/sections.go:147 - class: a "#Plan" or "##Plan:" line outside every section opens a plan that a following glued "##Definition of Done" cannot leave, so its criteria are read as plan steps and the DoD stays empty; example: "# T\n#Plan\n##Definition of Done\n- [ ] crit" (crit counted in Plan); blame: lines older than the ticket, c8bbd5ff6 reads it the same; ran: scratch go test on both versions
+- **2026-12-30 07:15 · Sascha** — hunt report: 2 findings (1 change blocker, 1 pre-existing), notes on VQQMT1 | read as a diff since 4cc572ea2: core/release/notes/VQQMT1.md, core/ticket/sections.go, core/ticket/sections_test.go, with HeadingText/BareSectionName, the writers in checklist.go and body.go and the plan gate around them | not checked: no end-to-end CLI move for the blocker (the walk was compared directly and gate.go:564 read), repository suite not run
+- **2026-12-30 07:16 · Sascha** — bughunt: done at afc0573fa - fix check, 2 findings (1 change, 1 of them blockers, 1 pre-existing); concurrency, error paths, input, permissions checked; files: core/release/notes/VQQMT1.md core/ticket/body.go core/ticket/checklist.go core/ticket/sections.go core/ticket/sections_test.go internal/cli/noteslast_test.go internal/cli/resume.go internal/cli/tickets.go
+- **2026-12-30 07:16 · Sascha** — question to teamlead (limit of four readings): round 4 finding: bughunt blocker at sections.go:138, caused by my afc0573fa removing the colon trim. The DoD is not wrong; the loop is not deeper each round: this is a one-line miss of the previous correction. I would: 1) BareSectionName(strings.TrimRight(text, ": ")) there, test over Plan:/Vorgehen:/Steps:, no further glued logic. 2) restore master's quoted rule (drops DoD 2). 3) keep as known limit. The pre-existing finding stays a note.
+- **2026-12-30 07:17 · Sascha** — decision (teamlead 2026-12-30): hunt: option 1, one more correction: the quoted-heading check ignores a trailing colon, with a test over the three names; then on to review, no further hunt reading beyond the narrow one the gate asks for.
