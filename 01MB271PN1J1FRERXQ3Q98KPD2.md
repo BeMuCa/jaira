@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:20Z
-updated-at: 2026-12-30T10:17:58Z
+updated-at: 2026-12-30T10:23:06Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -27,7 +27,7 @@ outcome-what: "The question field carries a kind (question, task, info), chosen 
 outcome-why: "An agent that needed the person to do something had only a question field, so a task was shown as a question, and an answered ticket had to be moved on by hand."
 outcome-resolves: "Tests per item are named as proofs. Checked myself: concurrency (the answer holds only for the question it was typed under; question and lane change in one write), error paths (a refused move keeps the text), unusual input (texts that start like a kind, many lines, very long, low window), permissions (no gate changed; the person's move goes through the same gate as m)."
 executed-by: opus-5-6 medium
-review-summary: "none"
+review-summary: "What waits for a person in the human lane now has a kind: question, task or information, chosen with --kind (a question without it) and stored in front of the text in the same field, so an older jaira still reads it. The card, the open ticket, the compact view, Notifications, jaira inbox and --json name the kind apart from the text. Key a in the open ticket answers, reports done or confirms: one write adds the note, takes the question off and puts the ticket back into the lane it asked from. New since the last review (c73062643): the answer names the question it was typed for, and the move checks that inside its write; if the ticket asks something else by then, nothing is moved and the typed text stays. Read whole again, because the fix is over the 50 lines of a delta review; the affected tests are green, and question, task, information and a question changed meanwhile were tried in a real board."
 round: 4
 back-from: review
 back-by: lane
