@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -107,8 +108,10 @@ func newShipAcceptCmd() *cobra.Command {
 		Long: `Names every open ticket of the shipment with its title and the review's open
 notes. With --yes it then moves each into its board's last lane, through the
 same gates and the same rules as 'jaira move': what a person alone may accept,
-an agent cannot accept this way either. A ticket that is refused stops the run;
-those accepted before stay accepted.`,
+an agent cannot accept this way either; a person at a terminal of their own
+accepts from signoff without --force. Every ticket's gates are asked first, and
+one refusal means nothing moves. The gates want each ticket's commits in the
+checkout: run it on the shipment's branch ('jaira ship branch <name>').`,
 		Args: exactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			s, err := openStore()
@@ -125,7 +128,10 @@ those accepted before stay accepted.`,
 			if g.jsonOut {
 				w = io.Discard
 			}
-			type open struct{ id, to string }
+			type open struct {
+				id, to string
+				force  bool
+			}
 			type named struct {
 				Handle   string   `json:"handle"`
 				Title    string   `json:"title"`
@@ -160,7 +166,7 @@ those accepted before stay accepted.`,
 				case t.Question != "":
 					waiting = append(waiting, m.Handle+" (asks a question; once it is answered, 'jaira set "+m.Handle+" question=')")
 				}
-				todo = append(todo, open{t.ID, term.ID})
+				todo = append(todo, open{id: t.ID, to: term.ID})
 				n := named{Handle: m.Handle, Title: m.Title, Lane: m.Lane, Question: t.Question, Notes: openNotes(t)}
 				listed = append(listed, n)
 				fmt.Fprintf(w, "%s  %-12s %s\n", n.Handle, n.Lane, n.Title)
@@ -182,13 +188,35 @@ those accepted before stay accepted.`,
 				return fail(ExitValidation, "not_waiting", "%s: not every ticket waits to be accepted — %s; nothing moved ('jaira ship rm %s <id>' lets the others go)",
 					sh.Name, strings.Join(waiting, ", "), sh.Name)
 			}
+			move := func(o open, out io.Writer, extra ...string) error {
+				c := newMoveCmd()
+				c.SetArgs(append([]string{o.id, "--to", o.to, "--no-continue"}, extra...))
+				c.SetOut(out)
+				c.SetErr(cmd.ErrOrStderr())
+				c.SilenceErrors, c.SilenceUsage = true, true
+				return c.ExecuteContext(cmd.Context())
+			}
+			// Every gate is asked before the first move: a shipment is accepted
+			// as one. A person's own acceptance is the one refusal --force
+			// answers, as in the cockpit, and only where it is the only one.
+			for i, o := range todo {
+				err := move(o, io.Discard, "--dry-run")
+				var refused *codedError
+				switch {
+				case err == nil:
+				case byPerson() && errors.As(err, &refused) && len(refused.violations) > 0 &&
+					!slices.ContainsFunc(refused.violations, func(v gate.Violation) bool { return v.Code != gate.CodeNeedsHuman }):
+					todo[i].force = true
+				default:
+					return fmt.Errorf("%s: nothing moved: %w", ticket.Handle(o.id), err)
+				}
+			}
 			for _, o := range todo {
-				move := newMoveCmd()
-				move.SetArgs([]string{o.id, "--to", o.to, "--no-continue"})
-				move.SetOut(w)
-				move.SetErr(cmd.ErrOrStderr())
-				move.SilenceErrors, move.SilenceUsage = true, true
-				if err := move.ExecuteContext(cmd.Context()); err != nil {
+				var extra []string
+				if o.force {
+					extra = []string{"--force"}
+				}
+				if err := move(o, w, extra...); err != nil {
 					return fmt.Errorf("%s: %w", ticket.Handle(o.id), err)
 				}
 			}

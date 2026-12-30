@@ -18,24 +18,40 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-12-28T18:21:43Z
-updated-at: 2026-12-30T21:09:01Z
+updated-at: 2026-12-30T21:15:22Z
 updated-by: Sascha
 worker-on: "73ae-5413-18d7-ffe3-8431 2026-12-30T19:00:07Z"
-claimed-by: NVV6MG-1838849
-claimed-at: 2026-12-30T19:00:23Z
+claimed-by: NVV6MG-4112402
+claimed-at: 2026-12-30T21:13:11Z
 outcome-what: "New 'jaira ship branch' (merge commits, no squash, conflict names both tickets) and 'ship accept'; cockpit shows 'N of M accepted', opens one PR for a shipment after its last Accept, has Accept all, takes a given-back ticket out; PR/teamlead role text, docs, release note."
 outcome-why: Accept started one PR per ticket although a shipment leaves together.
 outcome-resolves: DoD 1-6 ticked with tests; the web page has no Accept all button (its Execute runs through the same cockpit path).
 executed-by: sonnet-5-6 medium
-review-summary: none
-review-gaps: "none"
-test-verdict: "pass: build, wintrap, gitrepo, shipped, cli TestShip green; cockpit 975 board tests in 4 chunks + 471 others green (last change after that was one message, covered by a 518 subset); item 7 is left for the person; whole suite: not run yet"
-hunt-verdict: "fail: four readings, 2 blockers open in core/gitrepo/combine.go memberBranch/newest (bughunt notes of 21:02)"
-round: 6
-back-from: testing
+review-summary: "A shipment is now accepted as one and leaves on one branch. New 'jaira ship branch <name>' merges the members' branches into jaira-ship-<name> without squash (or names the one branch that already holds all), refusing on conflict, on ambiguous branches and when a member's commit would be missing. New 'jaira ship accept <name> [--yes]' lists title and open notes and moves the tickets. The cockpit shows 'N of M accepted', has a two-press 'Accept all', opens no pull request until all are accepted, then uses the combined branch, and takes a ticket given back out of the shipment. PR and teamlead roles, docs and release note say so."
+review-gaps: |-
+  blocker: DoD 2 / DoD 5 - 'jaira ship accept <name> --yes' can never accept from signoff, not even for a person at a terminal: internal/cli/ship_deliver.go:179 runs move without --force, and core/gate/gate.go:535 refuses every non-forced forward move out of a human lane (reproduced in a scratch board: needs_human). Docs and release note say it accepts. Fix: for a person (byPerson) force past the needs_human checkpoint only, after a dry run showing no other refusal (as the cockpit does), and add a test where --yes succeeds
+  note: edge: core/gitrepo/combine.go:264 - for a member whose branch is not named after it, a commit also held by another member's branch (after the conflict was merged as told) makes 'ship branch' refuse with several branches; prefer the branch that holds only its own work, or say the rename in the conflict message
+  note: limit: a member named only in merge subjects of a branch not named after it is not found (combine.go, --no-merges); the run lists it under without
+  note: limit: a rebased member's old commit on an old jaira-ship-* branch is refused with ship_missing; delete the stale branch
+  note: limit: ship branch needs git 2.38 (merge-tree --write-tree)
+  note: limit: the web page has no Accept all button
+test-verdict: "pass: build, wintrap, gitrepo, shipped, cli TestShip green at cb898ce04; cockpit: all 975 board tests (4 chunks) + 471 others green before the last text-only changes, 518 subset green after; item 7 left for the person; whole suite: not run yet"
+hunt-verdict: "pass: narrow reading done at cb898ce04, 0 blockers, 1 known limit; closing hunt not run by teamlead decision 2026-12-30, the fresh review reads the whole diff"
+round: 7
+back-from: review
 back-by: lane
-back-count: 2
+back-count: 1
 question: ""
+review-verdict: "send-back: DoD 2 - 'jaira ship accept --yes' is refused for every ticket in signoff, a person's included, because it moves without --force"
+review-round: 6
+review-verdict-gaps: |-
+  blocker: DoD 2 / DoD 5 - 'jaira ship accept <name> --yes' can never accept from signoff, not even for a person at a terminal: internal/cli/ship_deliver.go:179 runs move without --force, and core/gate/gate.go:535 refuses every non-forced forward move out of a human lane (reproduced in a scratch board: needs_human). Docs and release note say it accepts. Fix: for a person (byPerson) force past the needs_human checkpoint only, after a dry run showing no other refusal (as the cockpit does), and add a test where --yes succeeds
+  note: edge: core/gitrepo/combine.go:264 - for a member whose branch is not named after it, a commit also held by another member's branch (after the conflict was merged as told) makes 'ship branch' refuse with several branches; prefer the branch that holds only its own work, or say the rename in the conflict message
+  note: limit: a member named only in merge subjects of a branch not named after it is not found (combine.go, --no-merges); the run lists it under without
+  note: limit: a rebased member's old commit on an old jaira-ship-* branch is refused with ship_missing; delete the stale branch
+  note: limit: ship branch needs git 2.38 (merge-tree --write-tree)
+  note: limit: the web page has no Accept all button
+review-check: "1. cd ~/projects/.worktrees/jaira-0mtvn8 && go build -o ~/.cache/jaira-0mtvn8/jaira ./cmd/jaira && PATH=\"$HOME/.cache/jaira-0mtvn8:$PATH\" claude --plugin-dir core/mod/builtin/jaira-cockpit  (the installed cockpit switched off)  2. have two shipped tickets waiting in signoff: the band shows 'name: 0 of 2 accepted' and fits the row  3. press 'Accept all (name)': a pane lists both tickets with their notes, nothing moves  4. press 'Confirm': both go to done and one pull request starts"
 ---
 
 # Lieferung: eine Abnahme und ein Pull Request fuer alle ihre Tickets, auch im Cockpit
@@ -116,3 +132,15 @@ question: ""
 - **2026-12-30 21:08 · Sascha** — bughunt: change: core/gitrepo/combine.go:171 - class: one command-line argument per ref, so argv grows with the repository; example: Windows caps a command line at 32767 characters, this repo already has 271 refs / 8.8 kB, at roughly 1000 refs 'jaira ship branch' fails on Windows every time (nothing is written); 'git log --stdin' or --branches/--remotes with --exclude avoids it; read, not run on Windows
 - **2026-12-30 21:08 · Sascha** — hunt report: 2 findings, both change, 1 blocker, as notes on 0MTVN8 | read as a diff since 8b90ac23c, with combine.go and the ship branch command whole, plus their callers in cockpit register.tsx and the pr/teamlead skills | not checked: Windows behaviour (no Windows here), cockpit tests not run; I read nothing of the ticket
 - **2026-12-30 21:08 · Sascha** — bughunt: done at 0870d5407 - fix check, 2 findings (2 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/gitrepo/branchdiff.go core/gitrepo/combine.go core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/hooks/words.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/tests/words.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/release/notes/0MTVN8.md core/role/builtin/jaira-role-pr/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/shipped/shipped.sha256 docs/COMMANDS.md internal/cli/ship.go internal/cli/ship_deliver.go internal/cli/ship_deliver_test.go
+- **2026-12-30 21:10 · Sascha** — limit: the narrow reading found 1 blocker (lost work: a commit only on jaira-ship-* was dropped) and 1 note (argv grows with refs); both fixed by one line in cb898ce04, TestShipBranchRefusesToDropAFixOnTheCombinedBranch green, pushed. 'jaira hunt' says limit. Options: 1) Recommended: no further hunt, the fresh review reads cb898ce04 with the whole diff; needs note 'decision (teamlead <date>): hunt: ...' 2) one more narrow reading of cb898ce04 first.
+- **2026-12-30 21:10 · Sascha** — decision (teamlead 2026-12-30): hunt: one last narrow reading of cb898ce04 only (the done gate needs a hunt at the branch head); its findings are known limits unless they lose work or open a rights hole.
+- **2026-12-30 21:11 · Sascha** — waiting: last narrow hunt reading of cb898ce04 (background agent, haiku) since 21:11
+- **2026-12-30 21:12 · Sascha** — bughunt: change: core/gitrepo/combine.go:164 - class: holdsAll now also reads the combined jaira-ship-* branches, so a member's non-merge commit left on an older combined branch refuses a shipment that is correct; example: member A is rebased after a shipment with {A,B} went to jaira-ship-s1, then a shipment {A,C} must start jaira-ship-s1-2 from base and refuses with A's old commit (on jaira-ship-s1); before cb898ce04 the combined branches were skipped, so this was accepted; this is a false refusal that fails closed, not lost work; ran: git probe in a scratch repo, git log --no-merges --source --branches --remotes --not main <new> lists an old member commit on another branch (exit 0); the remedy is to delete the stale combined branch, which the error already says; not a blocker
+- **2026-12-30 21:12 · Sascha** — hunt report: 1 finding (1 change, 0 blockers, 0 pre-existing), an edge in holdsAll, noted on this ticket | read as a diff only: cb898ce04 (core/gitrepo/combine.go holdsAll and its callers Combine at lines 98 and 139, the test TestShipBranchRefusesToDropAFixOnTheCombinedBranch); concurrency (holdsAll is read-only, update-ref keeps the old sha guard), error paths (errors returned), unusual input (member handles filtered), permissions (no change) checked by reading | not checked: the Go test suite was not run (scope was the one commit, and tests go through jaira queue run), the stale-branch refusal was confirmed by a git probe, not by the test
+- **2026-12-30 21:12 · Sascha** — bughunt: done at cb898ce04 - fix check, 1 finding (1 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/gitrepo/branchdiff.go core/gitrepo/combine.go core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/hooks/words.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/tests/words.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/release/notes/0MTVN8.md core/role/builtin/jaira-role-pr/SKILL.md core/role/builtin/jaira-role-teamlead/SKILL.md core/shipped/shipped.sha256 docs/COMMANDS.md internal/cli/ship.go internal/cli/ship_deliver.go internal/cli/ship_deliver_test.go
+- **2026-12-30 21:12 · Sascha** — known limit (teamlead 2026-12-30): a rebased member's old commit on an old jaira-ship-* branch is refused with ship_missing although nothing is lost; delete the stale branch. Closing hunt 'jaira hunt' still names is not run, per the decision 'one last narrow reading'.
+- **2026-12-30 21:12 · Sascha** — worked: testing on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 21:12 · Sascha** — waiting: fresh review agent (Herdr tab) since 21:12
+- **2026-12-30 21:15 · Sascha** — review: done at cb898ce04
+- **2026-12-30 21:15 · Sascha** — review: blocker - 'jaira ship accept <name> --yes' can never accept from signoff (ship_deliver.go:179 moves without --force, gate.go:535 refuses); fix for a person only, past needs_human only, with a success test
+- **2026-12-30 21:15 · Sascha** — worked: review on sonnet-5-6 medium (by jaira move)

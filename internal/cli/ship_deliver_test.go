@@ -247,3 +247,38 @@ func TestShipBranchRefusesToDropAFixOnTheCombinedBranch(t *testing.T) {
 		t.Fatalf("%v %s", err, out)
 	}
 }
+
+// From signoff a person's own run accepts, and an agent's does not.
+func TestShipAcceptFromSignoffIsThePersons(t *testing.T) {
+	for name, person := range map[string]bool{"agent": false, "person": true} {
+		t.Run(name, func(t *testing.T) {
+			dir, a, b, git := shipRig(t)
+			for _, id := range []string{a, b} {
+				shipCommit(t, dir, git, id, id+".txt", "x\n")
+				git("checkout", "-q", "main")
+				mustCLI(t, dir, "set", id, "outcome-what=w", "outcome-why=y", "outcome-resolves=r")
+				mustCLI(t, dir, "dod", id, "1", "--done", "--proof", "p")
+				mustCLI(t, dir, "move", id, "--to", "signoff", "--force")
+			}
+			// The gates ask for the commits: they are all on the shipment's branch.
+			jsonOf(t, dir, "ship", "branch", "s1", "--base", "main")
+			git("checkout", "-q", "jaira-ship-s1")
+			was := atATerminal
+			atATerminal = func() bool { return person }
+			t.Cleanup(func() { atATerminal = was })
+			if person {
+				for _, k := range []string{"JAIRA_SESSION_ID", "CLAUDE_SESSION_ID", "CLAUDECODE"} {
+					t.Setenv(k, "")
+				}
+			}
+			out, err := runCLI(t, dir, "ship", "accept", "s1", "--yes")
+			status := jsonOf(t, dir, "show", a)["status"]
+			if person && (err != nil || status != "done") {
+				t.Fatalf("status %v: %v\n%s", status, err, out)
+			}
+			if !person && (err == nil || status != "signoff") {
+				t.Fatalf("an agent accepted: status %v %v\n%s", status, err, out)
+			}
+		})
+	}
+}
