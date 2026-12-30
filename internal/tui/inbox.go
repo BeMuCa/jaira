@@ -16,6 +16,7 @@ import (
 	"github.com/BeMuCa/jaira/core/inbox"
 	"github.com/BeMuCa/jaira/core/people"
 	"github.com/BeMuCa/jaira/core/refsync"
+	"github.com/BeMuCa/jaira/core/settings"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -99,7 +100,7 @@ type mailboxMsg struct {
 // it was.
 func (m *Model) loadInbox() {
 	m.inboxStuck = false
-	looked, err := inbox.Look(m.store, m.allTickets, m.milestones, m.isMe, refsync.PRKnown(m.store.RepoStateDir()), m.chatQuestions())
+	looked, err := inbox.Look(m.store, m.allTickets, m.milestones, m.isMe, refsync.PRKnown(m.store.RepoStateDir()), m.chatQuestions(), settings.Load().NotificationLimits())
 	if err != nil {
 		m.warnings = append(m.warnings, "inbox: "+err.Error())
 		return
@@ -129,8 +130,8 @@ func (m *Model) loadInbox() {
 		}
 		m.commsIdx = i
 	}
-	if len(looked.Gone) > 0 {
-		if err := inbox.ForgetRead(m.store.RepoStateDir(), looked.Gone); err != nil {
+	if !looked.Upkeep.None() {
+		if err := inbox.Keep(m.store.RepoStateDir(), looked.Upkeep); err != nil {
 			m.inboxStuck = true
 			m.warnings = append(m.warnings, "inbox: "+err.Error())
 		}

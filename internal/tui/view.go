@@ -1955,7 +1955,7 @@ func (m *Model) renderHelp() string {
 			{"r", "reload from disk now"},
 			{"p b ⇧↓↑", "switch to another board; b: this repository's boards, space marks one active; shift+↓↑: next / previous active one"},
 			{"x", "in that list: remove a board, choosing what goes (default no)"},
-			{"S", "settings: lanes (read a prompt, use it, publish it), the default board, days of logbook in the terminal lane, folding empty lanes"},
+			{"S", "settings: lanes (read a prompt, use it, publish it), the default board, days of logbook and of notifications, folding empty lanes"},
 		}},
 		{"Compact view", [][2]string{
 			{"v", "the whole flow at a glance, agents counted per step"},

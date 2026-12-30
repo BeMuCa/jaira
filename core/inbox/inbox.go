@@ -24,7 +24,7 @@ import (
 // FileName is the inbox file inside the state directory.
 const FileName = "inbox.json"
 
-// pruneAfter is how long an acked key is remembered. It only has to outlive
+// pruneAfter is how long an acked or expired key is remembered. It only has to outlive
 // the seen-state of a worktree that has not fetched since the ack; after that
 // the key is forgotten and the list stays small.
 const pruneAfter = 30 * 24 * time.Hour
@@ -261,6 +261,11 @@ type State struct {
 	Acked   map[string]time.Time `json:"acked,omitempty"`
 	// Read holds the At of each entry when it was looked at (see ReadGone).
 	Read map[string]time.Time `json:"read,omitempty"`
+	// Since is when an entry came in here, Looked when it was looked at, and Expired
+	// when its time was over (see Current): it left Entries then and does not come back.
+	Since   map[string]time.Time `json:"since,omitempty"`
+	Looked  map[string]time.Time `json:"looked,omitempty"`
+	Expired map[string]time.Time `json:"expired,omitempty"`
 	// nil until a fetch has written it; a fetch that listed no ticket writes {}.
 	Seen map[string]string `json:"seen"`
 }
@@ -313,7 +318,7 @@ func read(dir string) (*State, error) {
 	return &st, nil
 }
 
-// Record adds entries that are not there yet and not acked, and returns the
+// Record adds entries that are not there yet, not acked and not expired, and returns the
 // ones it added: what a fetch found new, as opposed to what was already
 // waiting. Each write is a read-modify-write under the lock, so two processes
 // recording at once lose nothing.
@@ -331,7 +336,7 @@ func Record(dir string, entries ...Entry) ([]Entry, error) {
 // Seen as it is.
 func RecordFetch(dir string, seen map[string]string, entries ...Entry) ([]Entry, error) {
 	var added []Entry
-	err := update(dir, func(st *State, _ time.Time) {
+	err := update(dir, func(st *State, now time.Time) {
 		if seen != nil {
 			st.Seen = seen
 		}
@@ -346,7 +351,12 @@ func RecordFetch(dir string, seen map[string]string, entries ...Entry) ([]Entry,
 			if _, acked := st.Acked[e.Key]; acked {
 				continue
 			}
+			if _, expired := st.Expired[e.Key]; expired {
+				st.Expired[e.Key] = now // remembered for as long as fetches find it
+				continue
+			}
 			have[e.Key] = true
+			st.Since[e.Key] = now
 			st.Entries = append(st.Entries, e)
 			added = append(added, e)
 		}
@@ -390,23 +400,11 @@ func Ack(dir string, keys ...string) error {
 // MarkRead remembers that the reader has looked at these entries. They keep
 // waiting until they are acked, and stay read for as long as they wait.
 func MarkRead(dir string, entries ...Entry) error {
-	return update(dir, func(st *State, _ time.Time) {
-		if st.Read == nil {
-			st.Read = map[string]time.Time{}
-		}
+	return update(dir, func(st *State, now time.Time) {
 		for _, e := range entries {
 			st.Read[e.Key] = e.At
-		}
-	})
-}
-
-// ForgetRead drops the read marks of entries that are gone, as ReadGone found
-// them. A mark set again since is left.
-func ForgetRead(dir string, gone map[string]time.Time) error {
-	return update(dir, func(st *State, _ time.Time) {
-		for k, at := range gone {
-			if st.Read[k].Equal(at) {
-				delete(st.Read, k)
+			if _, ok := st.Looked[e.Key]; !ok && !stays(e.Kind) {
+				st.Looked[e.Key] = now
 			}
 		}
 	})
@@ -447,22 +445,27 @@ func ackWhere(st *State, now time.Time, match func(Entry) bool) {
 	st.Entries = kept
 }
 
-// pruneRead forgets the read keys nothing waits under any more. A derived entry
-// is not in the file: its key stays until it is acked, or ForgetRead drops it.
-func pruneRead(st *State) {
+// pruneMarks forgets the marks and times nothing waits under any more. A derived
+// entry is not in the file: its key stays until it is acked or expired, or Keep
+// drops it.
+func pruneMarks(st *State) {
 	waiting := map[string]bool{}
 	for _, e := range st.Entries {
 		waiting[e.Key] = true
 	}
-	for k := range st.Read {
-		if _, acked := st.Acked[k]; acked || !waiting[k] && !isDerivedKey(k) {
-			delete(st.Read, k)
+	for _, of := range []map[string]time.Time{st.Read, st.Since, st.Looked} {
+		for k := range of {
+			_, acked := st.Acked[k]
+			_, expired := st.Expired[k]
+			if acked || expired || !waiting[k] && !isDerivedKey(k) {
+				delete(of, k)
+			}
 		}
 	}
 }
 
-// update takes the lock, applies fn to the stored state, prunes old acks and
-// read keys and writes the file back atomically.
+// update takes the lock, applies fn to the stored state, prunes old keys and
+// marks and writes the file back atomically.
 func update(dir string, fn func(st *State, now time.Time)) error {
 	// The entries carry the text of messages.
 	if err := ticket.KeepOutOfGit(dir, 0o755); err != nil {
@@ -477,18 +480,22 @@ func update(dir string, fn func(st *State, now time.Time)) error {
 	if err != nil {
 		return err
 	}
-	if st.Acked == nil {
-		st.Acked = map[string]time.Time{}
+	for _, of := range []*map[string]time.Time{&st.Acked, &st.Read, &st.Since, &st.Looked, &st.Expired} {
+		if *of == nil {
+			*of = map[string]time.Time{}
+		}
 	}
 	now := time.Now()
 	fn(st, now)
-	for k, t := range st.Acked {
-		// A ticket that comes back brings its old notes with it.
-		if now.Sub(t) > pruneAfter && !isDerivedKey(k) && !strings.HasPrefix(k, mentionPrefix) {
-			delete(st.Acked, k)
+	for _, of := range []map[string]time.Time{st.Acked, st.Expired} {
+		for k, t := range of {
+			// A ticket that comes back brings its old notes with it.
+			if now.Sub(t) > pruneAfter && !isDerivedKey(k) && !strings.HasPrefix(k, mentionPrefix) {
+				delete(of, k)
+			}
 		}
 	}
-	pruneRead(st)
+	pruneMarks(st)
 	if st.Entries == nil {
 		st.Entries = []Entry{}
 	}

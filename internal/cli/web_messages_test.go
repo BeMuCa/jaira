@@ -2,6 +2,7 @@ package cli
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -140,6 +141,87 @@ func TestThePageSaysWhatSomebodyWithoutAMailboxHasToDo(t *testing.T) {
 	}
 }
 
+// An entry whose time is over is gone from the page, from 'jaira inbox' and from
+// what Comms reads alike, in whichever of them it is noticed first, and stays gone.
+// The ticket it is about and the messages stay where they are.
+func TestWhatIsOverIsGoneEverywhere(t *testing.T) {
+	ada, _ := writers(t)
+	src, _ := pageOn(t, on(t, ada))
+	id := createTicket(t, ada, "Stays")
+	dir, now := src.s.RepoStateDir(), time.Now()
+	entries := []inbox.Entry{
+		{Key: "arrived long ago", Kind: inbox.Taken, ID: id, Title: "t", At: now},
+		{Key: "seen long ago", Kind: inbox.PRMerged, Title: "t", At: now},
+		{Key: "seen today", Kind: inbox.PRClosed, Title: "t", At: now},
+		{Key: "msg:1", Kind: inbox.Message, Ask: inbox.AskInfo, From: "grace", Text: "hi", At: now.AddDate(0, -3, 0)},
+	}
+	if _, err := inbox.Record(dir, entries...); err != nil {
+		t.Fatal(err)
+	}
+	if err := inbox.MarkRead(dir, entries[1:]...); err != nil {
+		t.Fatal(err)
+	}
+	st, err := inbox.Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	st.Since["arrived long ago"], st.Looked["seen long ago"] = now.AddDate(0, 0, -30), now.AddDate(0, 0, -3)
+	raw, err := json.Marshal(st)
+	if err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(dir, inbox.FileName)
+	page := func() []string {
+		var keys []string
+		for _, n := range messagesOf(t, src, "").Notices {
+			keys = append(keys, n.Key)
+		}
+		return keys
+	}
+	list := func() []string {
+		entries, err := waiting(src.s, io.Discard)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var keys []string
+		for _, e := range entries {
+			keys = append(keys, e.Key)
+		}
+		return keys
+	}
+	comms := func() []string {
+		b, err := src.mailboard()
+		if err != nil {
+			t.Fatal(err)
+		}
+		var keys []string
+		for _, e := range b.looked.Entries {
+			keys = append(keys, e.Key)
+		}
+		return keys
+	}
+	for first, look := range map[string]func() []string{"the page": page, "jaira inbox": list, "Comms": comms} {
+		if err := os.WriteFile(file, raw, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		look()
+		if _, err := inbox.Record(dir, entries...); err != nil { // the next fetch
+			t.Fatal(err)
+		}
+		for name, keys := range map[string][]string{"the page": page(), "jaira inbox": list(), "Comms": comms()} {
+			if slices.Contains(keys, "arrived long ago") || slices.Contains(keys, "seen long ago") || !slices.Contains(keys, "seen today") {
+				t.Errorf("first looked at in %s, %s has %q", first, name, keys)
+			}
+		}
+		if !slices.Contains(list(), "msg:1") {
+			t.Errorf("the message is gone from jaira inbox: %q", list())
+		}
+	}
+	if _, err := src.s.Load(id); err != nil {
+		t.Errorf("the ticket: %v", err)
+	}
+}
+
 // The page lists what Comms lists, in its order (both read inbox.Look), and the
 // questions of the cockpit before them.
 func TestTheNoticesAreThoseOfCommsAndTheQuestions(t *testing.T) {
@@ -162,7 +244,7 @@ func TestTheNoticesAreThoseOfCommsAndTheQuestions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	comms, err := inbox.Look(src.s, b.tickets, b.milestones, func(string) bool { return true }, nil, nil)
+	comms, err := inbox.Look(src.s, b.tickets, b.milestones, func(string) bool { return true }, nil, nil, settings.Load().NotificationLimits())
 	if err != nil {
 		t.Fatal(err)
 	}

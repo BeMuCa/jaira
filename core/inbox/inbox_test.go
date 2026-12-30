@@ -393,7 +393,7 @@ func TestMarkReadBesideARecordLosesNothing(t *testing.T) {
 }
 
 // A read mark goes when its entry does. A derived entry is not in the file, so
-// its mark stays, however old, until it is acked or found gone (ForgetRead); one
+// its mark stays, however old, until it is acked or found gone (Keep); one
 // set again since is left.
 func TestReadMarksGoWithTheirEntry(t *testing.T) {
 	t.Parallel()
@@ -422,7 +422,7 @@ func TestReadMarksGoWithTheirEntry(t *testing.T) {
 		t.Fatal(err)
 	}
 	want("two acked", "b", "question:AAAAAA:1", "question:AAAAAA:2")
-	if err := ForgetRead(dir, map[string]time.Time{"question:AAAAAA:1": old, "question:AAAAAA:2": old.Add(-time.Hour)}); err != nil {
+	if err := Keep(dir, Upkeep{Gone: map[string]time.Time{"question:AAAAAA:1": old, "question:AAAAAA:2": old.Add(-time.Hour)}}); err != nil {
 		t.Fatal(err)
 	}
 	want("one gone, one marked again", "b", "question:AAAAAA:2")

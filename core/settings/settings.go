@@ -38,6 +38,7 @@ import (
 
 	"github.com/BeMuCa/jaira/core/board"
 	"github.com/BeMuCa/jaira/core/gitref"
+	"github.com/BeMuCa/jaira/core/inbox"
 	"github.com/BeMuCa/jaira/core/refsync"
 	"github.com/BeMuCa/jaira/core/snapshot"
 	"github.com/BeMuCa/jaira/core/ticket"
@@ -100,6 +101,13 @@ type Settings struct {
 	// and has to be told apart from a file that never mentions it, which
 	// means DefaultLogbookDays. Read it through LogbookWindow.
 	LogbookDays *int `json:"logbook-days,omitempty"`
+
+	// NotificationsSeenDays is how many days a notification stays after it was looked
+	// at, and NotificationsDays how many after it arrived, whichever is over first.
+	// Pointers because 0 is a real answer, "for ever". Read them through
+	// NotificationDays.
+	NotificationsSeenDays *int `json:"notifications-seen-days,omitempty"`
+	NotificationsDays     *int `json:"notifications-days,omitempty"`
 
 	// Dispatch picks how a ticket is carried through its lanes when an agent
 	// is handed the whole of it: "worker", one agent through every lane with
@@ -1114,6 +1122,39 @@ func (s Settings) LogbookWindow() int {
 		return DefaultLogbookDays
 	}
 	return *s.LogbookDays
+}
+
+// DefaultNotificationsSeenDays and DefaultNotificationsDays are how long a
+// notification stays where nobody chose.
+const (
+	DefaultNotificationsSeenDays = 3
+	DefaultNotificationsDays     = 30
+)
+
+// NotificationDays returns how many days a notification stays after it was looked
+// at and after it arrived: the settings, or the defaults where they are absent or
+// negative. Zero means for ever.
+func (s Settings) NotificationDays() (seen, arrived int) {
+	days := func(set *int, def int) int {
+		if set == nil || *set < 0 {
+			return def
+		}
+		return *set
+	}
+	return days(s.NotificationsSeenDays, DefaultNotificationsSeenDays), days(s.NotificationsDays, DefaultNotificationsDays)
+}
+
+// NotificationLimits is NotificationDays as the inbox takes them.
+func (s Settings) NotificationLimits() inbox.Limits {
+	// More than a hundred years would not fit a Duration, and is for ever.
+	days := func(n int) time.Duration {
+		if n > 36500 {
+			return 0
+		}
+		return time.Duration(n) * 24 * time.Hour
+	}
+	seen, arrived := s.NotificationDays()
+	return inbox.Limits{Seen: days(seen), Arrived: days(arrived)}
 }
 
 // Landing returns the branches to check for a landed ticket, as revisions on

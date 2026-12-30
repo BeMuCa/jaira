@@ -46,7 +46,16 @@ const (
 	settingsActionIDE    = "ide"
 	// settingsActionFold switches fold-empty-lanes in place, like dispatch.
 	settingsActionFold = "fold-empty-lanes"
+	// settingsActionSeenDays and settingsActionNoteDays are numbers of days
+	// opened in place, like settingsActionLogbookDays.
+	settingsActionSeenDays = "notifications-seen-days"
+	settingsActionNoteDays = "notifications-days"
 )
+
+// isDays says that the action opens a number of days for typing.
+func isDays(action string) bool {
+	return action == settingsActionLogbookDays || action == settingsActionSeenDays || action == settingsActionNoteDays
+}
 
 // settingsEntry is one row in the menu: a name, what pressing enter on it
 // opens, and a one-line description of what it is for. key is the agent a
@@ -138,6 +147,16 @@ var settingsEntries = []settingsEntry{
 		desc:   "off (the default): every lane without tickets is a thin strip of its own; on: neighbouring ones share one strip, with their number (x3) on top and their names or initials below. For you only (fold-empty-lanes in settings.json on this machine). enter switches",
 		action: settingsActionFold,
 	},
+	{
+		name:   "Seen notifications",
+		desc:   "days until a notification you looked at goes away by itself; 0 keeps it. An open question, an acceptance and a step still owed stay until they are settled, and no ticket or message is deleted. For you only (notifications-seen-days in settings.json on this machine)",
+		action: settingsActionSeenDays,
+	},
+	{
+		name:   "All notifications",
+		desc:   "days until a notification goes away by itself after it arrived, looked at or not; 0 keeps it. The same ones stay (notifications-days in settings.json on this machine)",
+		action: settingsActionNoteDays,
+	},
 }
 
 // settingsScreen is the menu behind S: one door into both the lane screen and
@@ -147,14 +166,16 @@ var settingsEntries = []settingsEntry{
 type settingsScreen struct {
 	idx int
 
-	// days is logbook-days as settings.json has it now. open is the action of
+	// days is each number of days as settings.json has it now, by its action, and
+	// daysBad what is wrong with the one written there. open is the action of
 	// the row whose value is open for typing, "" when none; buf is what has been
 	// typed into it so far and err what was wrong with the last attempt to save
 	// it.
-	days int
-	open string
-	buf  string
-	err  string
+	days    map[string]int
+	daysBad map[string]string
+	open    string
+	buf     string
+	err     string
 
 	// dispatch is the dispatch setting as settings.json has it now, and
 	// dispatchErr what went wrong saving the last switch.
@@ -225,7 +246,8 @@ type settingsScreen struct {
 
 func newSettingsScreen(root, board string) *settingsScreen {
 	cur := settings.Load()
-	s := &settingsScreen{days: cur.LogbookWindow(), dispatch: cur.DispatchMode(), root: root, board: board, language: string(cur.Language), fold: cur.FoldEmptyLanes}
+	s := &settingsScreen{dispatch: cur.DispatchMode(), root: root, board: board, language: string(cur.Language), fold: cur.FoldEmptyLanes}
+	s.readDays(cur)
 	s.readChatModel(cur)
 	s.readModels(cur)
 	s.readText(cur)
@@ -379,7 +401,7 @@ func (s *settingsScreen) openKey(k string) string {
 			s.buf = string(r[:len(r)-1])
 		}
 	case "enter":
-		if s.open == settingsActionLogbookDays {
+		if isDays(s.open) {
 			return s.saveDays()
 		}
 		return s.saveText()
@@ -388,15 +410,18 @@ func (s *settingsScreen) openKey(k string) string {
 }
 
 // addText types text into the open value, a key's character or a paste. The
-// number of logbook days takes digits only, four at most; the rest takes one
+// number of days takes digits only, four at most, and says so; the rest takes one
 // line. It does nothing when no value is open.
 func (s *settingsScreen) addText(text string) {
-	switch s.open {
-	case "":
-	case settingsActionLogbookDays:
+	switch {
+	case s.open == "":
+	case isDays(s.open):
+		s.err = ""
 		for _, c := range text {
 			if c >= '0' && c <= '9' && len(s.buf) < 4 {
 				s.buf += string(c)
+			} else {
+				s.err = daysWanted
 			}
 		}
 	default:
@@ -427,20 +452,47 @@ func (s *settingsScreen) saveText() string {
 	return settingsActionNone
 }
 
-// saveDays writes the open logbook-days value through settings.Update, so
+// daysWanted is what a number of days must be.
+const daysWanted = "a number of days, 0 or more, four digits at most"
+
+// readDays takes the numbers of days that apply. One that settings.json has below 0
+// does not: the row names it.
+func (s *settingsScreen) readDays(cur settings.Settings) {
+	seen, arrived := cur.NotificationDays()
+	s.days = map[string]int{settingsActionLogbookDays: cur.LogbookWindow(), settingsActionSeenDays: seen, settingsActionNoteDays: arrived}
+	s.daysBad = map[string]string{}
+	for action, set := range map[string]*int{settingsActionLogbookDays: cur.LogbookDays, settingsActionSeenDays: cur.NotificationsSeenDays, settingsActionNoteDays: cur.NotificationsDays} {
+		if set != nil && *set < 0 {
+			s.daysBad[action] = fmt.Sprintf("settings.json says %d, which is no number of days: the default counts", *set)
+		}
+	}
+}
+
+// saveDays writes the open number of days through settings.Update, so
 // nothing else in settings.json — a remote, a hook — is written back from a
 // copy older than the edit, or wiped where the file does not parse.
 func (s *settingsScreen) saveDays() string {
 	n, err := strconv.Atoi(s.buf)
 	if err != nil || n < 0 {
-		s.err = "a number of days, 0 or more"
+		s.err = daysWanted
 		return settingsActionNone
 	}
-	if _, err := settings.Update(func(cur *settings.Settings) { cur.LogbookDays = &n }); err != nil {
+	now, err := settings.Update(func(cur *settings.Settings) {
+		switch s.open {
+		case settingsActionLogbookDays:
+			cur.LogbookDays = &n
+		case settingsActionSeenDays:
+			cur.NotificationsSeenDays = &n
+		case settingsActionNoteDays:
+			cur.NotificationsDays = &n
+		}
+	})
+	if err != nil {
 		s.err = err.Error()
 		return settingsActionNone
 	}
-	s.days, s.open, s.buf, s.err = n, "", "", ""
+	s.readDays(now)
+	s.open, s.buf, s.err = "", "", ""
 	return settingsActionSaved
 }
 
@@ -682,10 +734,10 @@ func (s *settingsScreen) key(k string) string {
 			s.openText(a)
 			return settingsActionNone
 		}
-		if a != settingsActionLogbookDays {
+		if !isDays(a) {
 			return a
 		}
-		s.open, s.buf, s.err = settingsActionLogbookDays, strconv.Itoa(s.days), ""
+		s.open, s.buf, s.err = a, strconv.Itoa(s.days[a]), ""
 	}
 	return settingsActionNone
 }
@@ -703,7 +755,7 @@ func (s *settingsScreen) render(width, height int) string {
 	case s.picking:
 		hints = []string{"↑↓ choose", "enter pick", "esc cancel"}
 	case s.open == "":
-	case s.open == settingsActionLogbookDays:
+	case isDays(s.open):
 		hints = []string{"0-9 days", "enter save", "esc cancel"}
 	default:
 		hints = []string{"type", "enter save", "esc cancel"}
@@ -719,8 +771,8 @@ func (s *settingsScreen) render(width, height int) string {
 			lead = stySelected.Render("▌ ")
 			name = stySelected.Render(name)
 		}
-		if e.action == settingsActionLogbookDays {
-			name += "  " + s.logbookValue()
+		if isDays(e.action) {
+			name += "  " + s.daysValue(e.action)
 		}
 		if e.action == settingsActionDispatch {
 			name += "  " + styMeta.Render(s.dispatch)
@@ -761,6 +813,8 @@ func (s *settingsScreen) render(width, height int) string {
 		}
 		if e.action == s.open && s.err != "" {
 			sb.WriteString(styErr.Render("      "+s.err) + "\n")
+		} else if bad := s.daysBad[e.action]; bad != "" {
+			sb.WriteString(styErr.Render(truncate("      "+bad, w)) + "\n")
 		}
 		if e.action == settingsActionDispatch && s.dispatchErr != "" {
 			sb.WriteString(styErr.Render("      "+s.dispatchErr) + "\n")
@@ -819,16 +873,20 @@ func (s *settingsScreen) modelPlaces(key string) string {
 	return "project: " + say(s.boardModels) + " · this machine: " + say(s.machineModels)
 }
 
-// logbookValue is the logbook-days row's value: the number being typed while
+// daysValue is the value of a row with a number of days: what is being typed while
 // it is open, otherwise what settings.json says, in words.
-func (s *settingsScreen) logbookValue() string {
-	switch {
-	case s.open == settingsActionLogbookDays:
+func (s *settingsScreen) daysValue(action string) string {
+	switch n := s.days[action]; {
+	case s.open == action:
 		return stySelected.Render("[" + s.buf + "_]")
-	case s.days == 0:
+	case n == 0 && action == settingsActionLogbookDays:
 		return styMeta.Render("off")
+	case n == 0:
+		return styMeta.Render("never")
+	case n == 1:
+		return styMeta.Render("1 day")
 	default:
-		return styMeta.Render(fmt.Sprintf("%d days", s.days))
+		return styMeta.Render(fmt.Sprintf("%d days", n))
 	}
 }
 

@@ -21,20 +21,23 @@ type Looked struct {
 	Entries []Entry
 	// Read are the keys of the entries looked at before.
 	Read map[string]bool
-	// Gone are the read marks to drop with ForgetRead.
-	Gone map[string]time.Time
+	// Upkeep is what to write down with Keep, unless it is None.
+	Upkeep Upkeep
 }
 
 // Look reads the notifications of the clone s is in: the recorded entries and the
 // ones the board state and the questions of the chats imply. asked is what
-// question.Reader found, the other arguments are DeriveBoard's.
-func Look(s *ticket.Store, tickets []*ticket.Ticket, ms []*milestone.Milestone, mine func(string) bool, hasPR func(id string) bool, asked []question.Question) (Looked, error) {
+// question.Reader found, l how long an entry stays, the other arguments are
+// DeriveBoard's.
+func Look(s *ticket.Store, tickets []*ticket.Ticket, ms []*milestone.Milestone, mine func(string) bool, hasPR func(id string) bool, asked []question.Question, l Limits) (Looked, error) {
 	st, err := Load(s.RepoStateDir())
 	if err != nil {
 		return Looked{}, err
 	}
 	derived := WithChat(DeriveBoard(s, tickets, ms, mine, hasPR), asked, tickets)
-	out := Looked{Entries: unproven(Visible(*st, derived)), Read: map[string]bool{}, Gone: ReadGone(s, st.Read, derived, tickets, ms)}
+	current, up := Current(*st, derived, l, time.Now())
+	up.Gone = st.gone(s, derived, tickets, ms)
+	out := Looked{Entries: unproven(current), Read: map[string]bool{}, Upkeep: up}
 	sort.SliceStable(out.Entries, func(i, j int) bool {
 		a, _ := Section(out.Entries[i].Kind)
 		b, _ := Section(out.Entries[j].Kind)

@@ -15,6 +15,7 @@ import (
 	"github.com/BeMuCa/jaira/core/question"
 	"github.com/BeMuCa/jaira/core/refsync"
 	"github.com/BeMuCa/jaira/core/session"
+	"github.com/BeMuCa/jaira/core/settings"
 	"github.com/BeMuCa/jaira/core/ticket"
 	"github.com/BeMuCa/jaira/core/web"
 )
@@ -53,12 +54,12 @@ func (w *webSource) mailboard() (mailboard, error) {
 		missing("the milestones could not be read", err)
 	}
 	dir := w.s.RepoStateDir()
-	if b.looked, err = inbox.Look(w.s, b.tickets, b.milestones, coreidentity.MatcherOf(b.me), refsync.PRKnown(dir), question.Current(w.s, b.tickets, filed)); err != nil {
+	if b.looked, err = inbox.Look(w.s, b.tickets, b.milestones, coreidentity.MatcherOf(b.me), refsync.PRKnown(dir), question.Current(w.s, b.tickets, filed), settings.Load().NotificationLimits()); err != nil {
 		return b, err
 	}
-	if len(b.looked.Gone) > 0 {
-		if err := inbox.ForgetRead(dir, b.looked.Gone); err != nil {
-			missing("what was read could not be written down", err)
+	if !b.looked.Upkeep.None() {
+		if err := inbox.Keep(dir, b.looked.Upkeep); err != nil {
+			missing("what was read or is over could not be written down", err)
 		}
 	}
 	return b, nil

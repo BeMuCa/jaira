@@ -52,6 +52,12 @@ row; a ticket's id acknowledges only that ticket's entries. --all acknowledges
 everything. An acknowledged entry does not come back, and a board entry comes
 back only when its text changes.
 
+An entry leaves the list by itself 3 days after you looked at it on the board or
+in 'jaira web', or 30 days after it arrived; settings.json has both as
+notifications-seen-days and notifications-days (0 is never). A question, an
+acceptance and a step still owed stay until they are settled, and messages
+until you acknowledge them.
+
 Messages arrive encrypted and signed. One that does not prove who wrote it is
 listed as forged or changed, without its text: do not answer it. A new key of a
 person you already know is listed too, until 'jaira people trust' confirms it.
@@ -128,8 +134,8 @@ Message text is shown with control characters and escape sequences removed. In
 }
 
 // waiting is what the inbox holds now, newest first: the recorded entries and
-// the ones the board state implies (inbox.Visible), and the open questions of the
-// chats. What cannot be read is named on warn, and the rest is listed.
+// the ones the board state implies, without what is over (inbox.Current), and the
+// open questions of the chats. What cannot be read is named on warn, and the rest is listed.
 func waiting(s *ticket.Store, warn io.Writer) ([]inbox.Entry, error) {
 	st, err := inbox.Load(s.RepoStateDir())
 	if err != nil {
@@ -139,10 +145,19 @@ func waiting(s *ticket.Store, warn io.Writer) ([]inbox.Entry, error) {
 	if err != nil {
 		fmt.Fprintf(warn, "jaira: warning: questions of the chats: %v\n", err)
 	}
+	current := func(derived []inbox.Entry) []inbox.Entry {
+		entries, upkeep := inbox.Current(*st, derived, settings.Load().NotificationLimits(), time.Now())
+		if !upkeep.None() {
+			if err := inbox.Keep(s.RepoStateDir(), upkeep); err != nil {
+				fmt.Fprintf(warn, "jaira: warning: what is over in the inbox could not be written down: %v\n", err)
+			}
+		}
+		return entries
+	}
 	_, all, err := loadEnv(s)
 	if err != nil {
 		fmt.Fprintf(warn, "jaira: warning: the board could not be read: %v\n", err)
-		return inbox.Visible(*st, inbox.WithChat(nil, asked, nil)), nil
+		return current(inbox.WithChat(nil, asked, nil)), nil
 	}
 	var ms []*milestone.Milestone
 	if loaded, err := milestone.LoadAll(s.Root); err == nil {
@@ -150,7 +165,7 @@ func waiting(s *ticket.Store, warn io.Writer) ([]inbox.Entry, error) {
 	}
 	mine := func(name string) bool { return coreidentity.IsMe(s.Root, name) }
 	derived := inbox.DeriveBoard(s, all, ms, mine, refsync.PRKnown(s.RepoStateDir()))
-	return inbox.Visible(*st, inbox.WithChat(derived, question.Current(s, all, asked), all)), nil
+	return current(inbox.WithChat(derived, question.Current(s, all, asked), all)), nil
 }
 
 // inboxGroups names the milestone or epic each ticket belongs to, for the rows

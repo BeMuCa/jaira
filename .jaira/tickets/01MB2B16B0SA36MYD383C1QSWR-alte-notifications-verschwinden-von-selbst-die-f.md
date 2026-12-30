@@ -1,0 +1,70 @@
+---
+id: 01MB2B16B0SA36MYD383C1QSWR
+title: "Alte Notifications verschwinden von selbst, die Fristen stehen in den Settings"
+status: critique
+ready: true
+creator: Berk
+assignee: Berk
+goal: "Die Notifications bleiben ohne Aufraeumen kurz: Gesehenes verschwindet nach 3 Tagen, alles andere nach 30 Tagen, und jede Person kann beide Fristen aendern."
+context: |-
+  Berk am 30.12.2026: automatisches Loeschen einfuehren, Zeiten in den Settings aenderbar, Standard 3 Tage nach dem Ansehen und 30 Tage nach dem Eintreffen. Ein frueheres Ticket dazu war nicht auffindbar.
+  Heute bleibt ein Eintrag stehen, bis man x drueckt; core/inbox/inbox.go kennt nur pruneAfter = 30 Tage. Welche Eintraege das betrifft und ob der Zeitpunkt des Ansehens gespeichert ist, zuerst pruefen: read in inbox.json haelt offenbar die Zeit des Eintrags, nicht die des Ansehens.
+  Vorschlag des Teamleads, Berk kann widersprechen: eine Frage oder Abnahme, die noch offen ist, verschwindet nicht, sonst geht eine Aufgabe still verloren.
+  Chat-Nachrichten sind nicht gemeint, sie haben eigene Fristen (7 und 28 Tage auf dem Remote, eigene Kopie bleibt).
+definition-of-done: "3 Tage nach dem Ansehen oder 30 Tage nach dem Eintreffen verschwindet ein Eintrag, je nachdem, was zuerst kommt; Test mit gestellter Uhr"
+tags:
+  - tui
+blocked-by: []
+related: []
+commits: []
+created-at: 2026-12-30T02:03:57Z
+updated-at: 2026-12-30T08:02:46Z
+updated-by: Berk
+claimed-by: C1QSWR-worker
+claimed-at: 2026-12-30T07:57:31Z
+outcome-what: "A notification leaves by itself 3 days after it was looked at or 30 days after it arrived, on the board, in jaira inbox and in jaira web alike. Both times are rows in the settings, 0 is never. What is open stays until it is settled."
+outcome-why: "Entries stayed until x was pressed, and nothing recorded when one was seen or came in."
+outcome-resolves: "core/inbox/expiry.go (Current, Keep), used by Look and by jaira inbox; settings.NotificationLimits. Checked: concurrency (all writes under the inbox lock, three commands at once on a real board), error paths (read-only folder: error, nothing half written; a failed write is tried again), input (no times, times ahead, negative and huge numbers), permissions (file stays private)."
+executed-by: opus-5-6 medium
+---
+
+# Alte Notifications verschwinden von selbst, die Fristen stehen in den Settings
+
+## Definition of Done
+
+- [x] 3 Tage nach dem Ansehen oder 30 Tage nach dem Eintreffen verschwindet ein Eintrag, je nachdem, was zuerst kommt; Test mit gestellter Uhr
+  proof: core/inbox/expiry_test.go TestCurrentLeavesOutWhatIsOver, TestAnEntryWithoutATimeStartsNow
+- [x] Offene Fragen und Abnahmen bleiben, bis sie erledigt sind; danach gelten die Fristen; Test
+  proof: core/inbox/expiry_test.go TestWhatIsOpenDoesNotExpire; a settled question leaves by itself as before (core/inbox/derive.go)
+- [x] Beide Fristen stehen in den Settings (S), in Tagen, 0 heisst nie; ungueltige Werte werden erklaert; Test
+  proof: internal/tui/noteexpiry_test.go TestSettingsHaveHowLongNotificationsStay
+- [x] Ein verschwundener Eintrag kommt nicht als neu zurueck, auch nicht nach jaira fetch; Test
+  proof: core/inbox/expiry_test.go TestAnExpiredEntryDoesNotComeBack; internal/cli/web_messages_test.go TestWhatIsOverIsGoneEverywhere
+- [x] Board, jaira inbox und jaira web zeigen dasselbe; Test
+  proof: internal/cli/web_messages_test.go TestWhatIsOverIsGoneEverywhere; internal/tui/noteexpiry_test.go TestTheBoardDropsWhatIsOver
+- [x] Tickets und Nachrichten selbst werden nie geloescht; Test
+  proof: internal/cli/web_messages_test.go TestWhatIsOverIsGoneEverywhere (ticket and message are still there)
+- [x] Release-Notiz in core/release/notes/<HANDLE>.md
+  proof: core/release/notes/C1QSWR.md
+- [ ] seen by a person: the two rows in the settings (S), and that the entry seen 4 days ago and the one arrived 31 days ago are not on the demo board
+
+## Options
+
+- [ ] brainstorm
+- [ ] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+- [x] write down when an entry came in and when it was looked at, and one rule in core/inbox for what is over
+- [x] board, jaira inbox and jaira web through that rule; expired is remembered apart from acknowledged
+- [x] both times in the settings, explained when wrong
+- [x] tests with a set clock, over fetches, over all three
+- [x] help, docs, release note
+
+## Progress
+- **2026-12-30 08:02 · Berk** — found: read in inbox.json is the time of the entry, not of the look, and nothing said when an entry arrived. New there: since, looked, expired. What an older jaira recorded has no times: both start when this version first shows it, never backwards, so nothing unseen vanishes at the update.
+- **2026-12-30 08:02 · Berk** — decision (worker 2026-12-30): what stays until settled is a question, a reject request, an acceptance, a step owed after done, a question from a chat, a key not confirmed and the reader's own line on the people list; the teamlead proposed questions and acceptances, the others are open in the same way. 'Pull request ready' and 'milestone done' follow the times.
+- **2026-12-30 08:02 · Berk** — decision (worker 2026-12-30): an expired entry is not marked as acknowledged, because acknowledging takes the message it may be about off the remote after 7 days. Chat messages never expire here.
+- **2026-12-30 08:02 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
