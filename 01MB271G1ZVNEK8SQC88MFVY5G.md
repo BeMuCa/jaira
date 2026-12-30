@@ -23,7 +23,7 @@ commits:
   - c8649a014177e82a4c65a33cb05550a3819f9584
   - 557617e0a9d345b58da3d31b5f905da7f106d586
 created-at: 2026-12-30T00:54:13Z
-updated-at: 2026-12-30T02:10:12Z
+updated-at: 2026-12-30T02:10:16Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -181,3 +181,4 @@ review-check: |-
 - **2026-12-30 01:58 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-30 01:58 · Berk** — waiting: frische Pruefung (review) since 02:58
 - **2026-12-30 02:10 · Berk** — review: die nachgestellten Kanten sind keine fix-now-Runde, weil die Entscheidung des Teamleads von 01:44 die Korrekturen schliesst; sie stehen als note: limit: in review-gaps
+- **2026-12-30 02:10 · Berk** — review: done at 557617e0a
