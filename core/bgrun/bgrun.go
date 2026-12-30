@@ -107,7 +107,9 @@ func (t Task) Write(m Mark) error {
 	return os.Rename(tmp, t.Stamp)
 }
 
-// Due reports whether the task should run now.
+// Due reports whether the task should run now. A mark further ahead of this
+// clock than Every is due too: a clock that once ran ahead would otherwise stop
+// the task until that time comes.
 func (t Task) Due() bool {
 	if t.Disabled() || t.Every <= 0 || t.Stamp == "" {
 		return false
@@ -116,16 +118,26 @@ func (t Task) Due() bool {
 	if m.RanAt.IsZero() {
 		return true
 	}
-	return time.Since(m.RanAt) >= t.Every
+	since := time.Since(m.RanAt)
+	return since >= t.Every || since < -t.Every
+}
+
+// claim says that this caller is the one to start the task, and stamps it.
+// Looking and stamping happen under a lock, or commands started together would
+// all see the old stamp. Whoever finds it held leaves the run to the holder.
+func (t Task) claim() bool {
+	if !t.Due() || (t.Lock != "" && Held(t.Lock)) {
+		return false
+	}
+	release, ok := Hold(t.Stamp+".due", 0, time.Minute)
+	defer release()
+	return ok && t.Due() && t.Write(Mark{RanAt: time.Now().UTC()}) == nil
 }
 
 // Spawn stamps the task and starts a detached child, without waiting. It is a
 // no-op when the task is not due, so a caller is one line.
 func (t Task) Spawn() {
-	if !t.Due() || (t.Lock != "" && Held(t.Lock)) {
-		return
-	}
-	if err := t.Write(Mark{RanAt: time.Now().UTC()}); err != nil {
+	if !t.claim() {
 		return
 	}
 	exe, err := os.Executable()

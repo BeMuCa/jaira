@@ -148,6 +148,18 @@ func TestQueueHelperCommand(t *testing.T) {
 		}
 		fmt.Print("ate ", len(held)>>20)
 		os.Exit(0)
+	case "tmp", "tmpstays": // says its temporary folder and leaves something read-only in it
+		dir := os.Getenv("TMPDIR")
+		if err := os.MkdirAll(filepath.Join(dir, "ro"), 0o755); err != nil {
+			os.Exit(8)
+		}
+		_ = os.WriteFile(filepath.Join(dir, "ro", "f"), nil, 0o444)
+		_ = os.Chmod(filepath.Join(dir, "ro"), 0o500)
+		_ = os.WriteFile(arg, []byte(dir), 0o644)
+		if what == "tmpstays" {
+			time.Sleep(time.Minute)
+		}
+		os.Exit(0)
 	case "nice":
 		out, _ := exec.Command("ps", "-o", "ni=", "-p", fmt.Sprint(os.Getpid())).Output()
 		fmt.Print(strings.TrimSpace(string(out)))

@@ -8,7 +8,8 @@
 // for as long as the process lives, so an entry whose lock can be had belongs
 // to nobody any more: a killed process leaves nothing anybody has to clear up.
 //
-//	registry.lock  held for moments, around every look at the entries
+//	registry.lock  held for moments, around every look at the entries; whoever
+//	               finds it held by the same one for staleAfter takes it away
 //	<time>-<pid>.json  one per process in the line, in the order it came
 //	loads.json     what each kind of run took on this machine, by repository
 //
@@ -376,17 +377,49 @@ func (e Entry) name() string {
 	return n
 }
 
+// rewrite changes something under the registry lock: change reads and says what
+// to write. That is written only while the lock is still ours, else all of it
+// again: somebody held up for staleAfter has read what others have changed
+// since. What is left is a stop between the last look and the write itself.
+func rewrite(dir string, change func() (write func() error)) error {
+	for {
+		unlock, still, err := registry(dir)
+		if err != nil {
+			return err
+		}
+		w := change()
+		if !still() {
+			unlock()
+			continue
+		}
+		err = w()
+		unlock()
+		return err
+	}
+}
+
 // join puts e at the end of the line.
 func (s *Slot) join(e Entry) error {
-	unlock, err := registry(s.dir)
+	for {
+		lost, err := s.joinOnce(e)
+		if !lost {
+			return err
+		}
+	}
+}
+
+// joinOnce makes the entry; lost says that the registry lock was taken away
+// meanwhile and the entry with it, which was not locked yet.
+func (s *Slot) joinOnce(e Entry) (lost bool, err error) {
+	unlock, still, err := registry(s.dir)
 	if err != nil {
-		return err
+		return false, err
 	}
 	defer unlock()
 	s.path = filepath.Join(s.dir, fmt.Sprintf("%020d-%d.json", e.Queued.UnixNano(), e.PID))
 	f, err := os.OpenFile(s.path, os.O_CREATE|os.O_EXCL|os.O_RDWR, 0o600)
 	if err != nil {
-		return err
+		return false, err
 	}
 	s.entry = f
 	ok, err := tryLock(f)
@@ -399,15 +432,19 @@ func (s *Slot) join(e Entry) error {
 	if err != nil {
 		f.Close()
 		os.Remove(s.path)
-		return fmt.Errorf("%s: %w", s.path, err)
+		return false, fmt.Errorf("%s: %w", s.path, err)
 	}
-	return nil
+	if !still() && !same(f, s.path) {
+		f.Close()
+		return true, nil
+	}
+	return false, nil
 }
 
 // try takes the turn when s fits, and writes down why it does not otherwise.
 func (s *Slot) try() (line []Entry, me int, err error) {
 	m := s.meter.read()
-	unlock, err := registry(s.dir)
+	unlock, still, err := registry(s.dir)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -437,6 +474,10 @@ func (s *Slot) try() (line []Entry, me int, err error) {
 	why, blocked := admit(m, line, me, now.Sub(s.next))
 	if blocked {
 		s.next = time.Time{}
+	}
+	// Held up for so long that somebody took the lock: what was read is old.
+	if !still() {
+		return line, me, nil
 	}
 	if why == "" {
 		s.e.Started = &now
@@ -477,7 +518,7 @@ func (s *Slot) limited(mb int) {
 
 // save writes the entry down for the others.
 func (s *Slot) save() {
-	if unlock, err := registry(s.dir); err == nil {
+	if unlock, _, err := registry(s.dir); err == nil {
 		_ = write(s.entry, s.e)
 		unlock()
 	}
@@ -507,7 +548,7 @@ func (s *Slot) report(used Load) {
 			steady.Cores, steady.MemMB = min(steady.Cores, l.Cores), min(steady.MemMB, l.MemMB)
 		}
 	}
-	if unlock, err := registry(s.dir); err == nil {
+	if unlock, _, err := registry(s.dir); err == nil {
 		s.e.Used, s.e.Steady = used, steady
 		if !s.e.Heavy() && used.Seconds >= int(patienceSmall.Seconds()) {
 			// Not what a small run is taken for: from now on it counts with
@@ -532,7 +573,7 @@ func (s *Slot) learn(took Load, clean bool) {
 			s.crowded++
 		}
 	}
-	if unlock, err := registry(s.dir); err == nil {
+	_ = rewrite(s.dir, func() func() error {
 		k := readKnown(s.dir)
 		k.expect(&s.e, s.meter.last) // others may have ended meanwhile
 		crowded := 2*s.crowded > s.looks
@@ -542,14 +583,13 @@ func (s *Slot) learn(took Load, clean bool) {
 			took.Cores = max(took.Cores, min(s.e.Expect.Cores, s.freeWork/float64(s.freeSeconds)))
 		}
 		k.learn(s.e, took, s.meter.last, clean, crowded)
-		_ = k.write(s.dir)
-		unlock()
-	}
+		return func() error { return k.write(s.dir) }
+	})
 }
 
 // Release leaves the line. Closing the file is what lets go of the lock.
 func (s *Slot) Release() {
-	unlock, err := registry(s.dir)
+	unlock, _, err := registry(s.dir)
 	s.entry.Close()
 	os.Remove(s.path)
 	if err == nil {
@@ -577,7 +617,7 @@ func List(dir string) ([]Entry, error) {
 	if _, err := os.Stat(dir); os.IsNotExist(err) {
 		return out, nil
 	}
-	unlock, err := registry(dir)
+	unlock, _, err := registry(dir)
 	if err != nil {
 		return nil, err
 	}
@@ -643,18 +683,11 @@ func live(dir, own string) ([]located, error) {
 	return out, nil
 }
 
-// registry takes the lock every look at the entries happens under.
-func registry(dir string) (unlock func(), err error) {
-	path := filepath.Join(dir, "registry.lock")
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o644)
-	if err != nil {
-		return nil, err
-	}
-	if err := waitLock(f); err != nil {
-		f.Close()
-		return nil, fmt.Errorf("%s: %w", path, err)
-	}
-	return func() { f.Close() }, nil
+// same says that path is still the file f has open.
+func same(f *os.File, path string) bool {
+	a, errA := f.Stat()
+	b, errB := os.Stat(path)
+	return errA == nil && errB == nil && os.SameFile(a, b)
 }
 
 func write(f *os.File, e Entry) error {
