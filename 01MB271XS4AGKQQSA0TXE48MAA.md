@@ -1,7 +1,7 @@
 ---
 id: 01MB271XS4AGKQQSA0TXE48MAA
 title: "Aus einer Notification zu jedem Ticket springen, das darin vorkommt"
-status: testing
+status: in-progress
 ready: true
 creator: Berk
 goal: "Wer in den Notifications eine Ticket-ID liest, kommt mit einer Taste zu diesem Ticket und mit esc zurueck."
@@ -29,6 +29,10 @@ review-summary: none
 review-gaps: none
 test-verdict: "pass: see the next round"
 hunt-verdict: "fail: a stale board file opened instead of the filed ticket (blocker), a handle beside letters of a script without spaces not found"
+round: 2
+back-from: testing
+back-by: lane
+back-count: 1
 ---
 
 # Aus einer Notification zu jedem Ticket springen, das darin vorkommt
@@ -71,3 +75,4 @@ hunt-verdict: "fail: a stale board file opened instead of the filed ticket (bloc
 - **2026-12-30 07:12 · Berk** — bughunt: change: internal/tui/notetickets.go:41 - class: a handle written directly against letters of a script without spaces is not found, because every unicode letter counts as part of the word; example: "チケット71XQZZを確認" names 71XQZZ and m says "this notification names no ticket that is known here"; ran: scratch test calling ticketsIn with that text (0 tickets; "(71XQZZ)" and "71XQZZ_fix" give 1)
 - **2026-12-30 07:12 · Berk** — hunt report: 2 findings, both change, 1 a blocker, notes on E48MAA | read whole: inbox.go, notetickets.go with its test, the release note; NOT read whole: inbox_test.go and view.go (only their hunks in the diff), and of the rest of internal/tui, core/ticket, core/link, core/refsync, core/remote only the functions these call; go test ./internal/tui passes | not checked: a real terminal, only the model driven by key presses
 - **2026-12-30 07:12 · Berk** — bughunt: done at 8d6c46827 - first hunt, 2 findings (2 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/release/notes/E48MAA.md internal/tui/inbox.go internal/tui/inbox_test.go internal/tui/notetickets.go internal/tui/notetickets_test.go internal/tui/view.go
+- **2026-12-30 07:32 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
