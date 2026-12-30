@@ -20,7 +20,7 @@ commits:
   - 8d8891b716acb010086808ad43c26a4d61507c7e
   - cf5a3b239d069069e03b1b7766b9e2896f41ea4d
 created-at: 2026-12-30T00:54:13Z
-updated-at: 2026-12-30T01:27:30Z
+updated-at: 2026-12-30T01:27:33Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -47,7 +47,7 @@ hunt-verdict: "fail: bughunt done at cf5a3b239, 3 Blocker in anybranch.go"
 - [x] Nennt ein Commit auf irgendeinem lokalen oder Remote-Branch das Ticket, zeigt der Diff diese Commits, auch wenn der Branch anders heisst und nicht ausgecheckt ist; die Zeile darueber nennt den Branch; Test
   proof: TestCommitsOnAnyBranch und TestCommitsOnAnyBranchKeepsTheOrderOfOneSecond (core/gitrepo), TestTicketDiffFindsCommitsOnABranchOfAnotherName (internal/tui)
 - [x] Auf einem Sammel-Branch zeigt der Diff nur die Commits dieses Tickets, nicht die der anderen; Test
-  proof: TestTicketDiffFindsCommitsOnABranchOfAnotherName: other.go eines anderen Tickets fehlt; TestCommitsOnAnyBranch/named_in_passing
+  proof: TestTicketDiffFindsCommitsOnABranchOfAnotherName: other.go eines anderen Tickets fehlt; TestCommitsOnAnyBranch/named_in_passing und /theirs_by_full_id...
 - [x] Gibt es keinen Commit, sagt die Meldung verstaendlich beides: der Code liegt noch auf einem anderen Rechner, oder das Ticket hat keinen Code; Test
   proof: TestTicketDiffSaysWhyThereAreNoRows; nicht vorhandene notierte Commits: TestUnshowableCommitIsDiffUnavailableNotNoChanges
 - [x] Ein Ticket mit eigenem Branch verhaelt sich wie bisher; Test
