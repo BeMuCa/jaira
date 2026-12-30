@@ -1,7 +1,7 @@
 ---
 id: 01MB271RZZA239P2Y1DS0PME2J
 title: "Ziel eines Tickets ist allein verstaendlich, ohne andere Tickets oder Berichte zu kennen"
-status: critique
+status: optimize
 ready: true
 creator: Berk
 goal: "Ein Mensch, der nur Titel und Ziel eines Tickets liest, weiss, was am Ende anders ist und fuer wen."
@@ -17,7 +17,7 @@ commits:
   - 92a7c2631236832fb12d10d7c08fe0da1e250f80
   - 2a838256d5d3e47783f6244f5ab69492949ff774
 created-at: 2026-12-30T00:54:22Z
-updated-at: 2026-12-30T06:40:38Z
+updated-at: 2026-12-30T06:40:39Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -68,3 +68,4 @@ back-count: 1
 - **2026-12-30 06:37 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
 - **2026-12-30 06:39 · Berk** — critique: the pattern has words that point at no ticket ('other ticket systems', 'item 12' of a cart). Take out other/andere and item/nummer/nr; keep ticket, issue, point/punkt, #8, a known handle and the last/previous ticket.
 - **2026-12-30 06:39 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
+- **2026-12-30 06:40 · Berk** — worked: critique on opus-5-6 low (by jaira move)
