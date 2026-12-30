@@ -22,7 +22,7 @@ commits:
   - ba6c5d38fca9f7ca029a81521b84dd2f26e3e301
   - c8649a014177e82a4c65a33cb05550a3819f9584
 created-at: 2026-12-30T00:54:13Z
-updated-at: 2026-12-30T01:39:30Z
+updated-at: 2026-12-30T01:43:09Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -128,3 +128,4 @@ question: ""
 - **2026-12-30 01:38 · Berk** — needs you: Entscheidung zur Hunt-Grenze, siehe Frage am Ticket. Gebraucht wird die Notiz 'decision (teamlead 2026-12-30): hunt: ...'.
 - **2026-12-30 01:39 · Berk** — decision (teamlead 2026-12-30): hunt: 1. Both findings are accepted as known limits, no further correction. (a) needs several commits of one ticket with the same author, second, subject and identical patch; none found on this repository's branches. (b) only hits a board without a remote. Showing every rebased branch twice (option 2) would disturb daily use more. Decided by the teamlead session, not by Berk; both limits and the double display after a rebase with changed surrounding lines belong in review-gaps as note: lines, so that Berk sees them at acceptance.
 - **2026-12-30 01:39 · Berk** — waiting: Schluss-Hunt ueber die ganze Aenderung (frischer Agent) since 02:39
+- **2026-12-30 01:43 · Berk** — bughunt: change: blocker: core/gitrepo/anybranch.go:113 - class: commits come back out of order although the function promises oldest first, so the pane shows a later patch of a file above the earlier one. Two places: (1) line 113-114: when a copy on HEAD replaces a newer copy from a branch, it takes the slot of that copy instead of its own; (2) line 42-44: CommitsForTicket hands over the HEAD commits oldest first and, within one second, in random map order, while git keeps the given order on a tie and line 143 reverses it, so HEAD commits of one second (a rebased branch) come back reversed or shuffled; the one-second test covers only commits off HEAD. Example for (1): master has first (one) and second (one to two), first is cherry-picked later to release/1; the pane showed +one -one +two before the cherry-pick and -one +two +one after it. All code is still shown, only the order is wrong; (1) is new with this change, (2) was already random before it. ran: overlay tests on CommitsOnAnyBranch and ticketDiff (1: every run; 2: 4 of 4 calls wrong with 5 commits of one second)
