@@ -106,7 +106,7 @@ sent later, so the command fails and nothing is written.`,
 				}
 			}
 			sent, err := box.Send(mail)
-			publishedKey(sent.Published)
+			publishedKey(sent.Published, nil)
 			if err != nil {
 				return sendFailure(mail.To, sent, err)
 			}
@@ -147,8 +147,12 @@ func aboutWhat(s *ticket.Store, about string) (name, ticketID string, err error)
 	return "", "", fail(ExitNotFound, "not_found", "--about %q is neither a ticket on this board nor a branch here; nothing was sent", about)
 }
 
-// publishedKey says that this computer's key went onto the shared people list.
-func publishedKey(did bool) {
+// publishedKey says that this computer's key went onto the shared people list, or why
+// the mailbox the user asked for is not there yet.
+func publishedKey(did bool, err error) {
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "jaira: "+err.Error())
+	}
 	if did {
 		fmt.Fprintln(os.Stderr, "jaira: "+inbox.KeyPublished)
 	}

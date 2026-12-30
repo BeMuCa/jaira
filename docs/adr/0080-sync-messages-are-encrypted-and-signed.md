@@ -55,7 +55,8 @@ A signature of our own is needed.
    what the recipient has to do. Since ZX93X2 a key on a person's line is their mailbox, and only
    they create it: `jaira init` asks, the Chat tab offers it, `jaira mailbox on` does it. A machine
    publishes its key by itself only for a person who has a mailbox already, from another machine, or
-   whose yes could not be carried out then: before the board's refs are shared, or offline. Someone
+   whose yes could not be carried out then: before the board's refs are shared, or offline; a mailbox
+   switched off since stays off. Someone
    who may push and puts a key on a line can bring that person's machine to add its public key too;
    it is told, as for any new key. `jaira mailbox off` leaves the keys and writes the token
    `mailbox=off` on the line: without the keys, messages the person sent and nobody fetched yet would

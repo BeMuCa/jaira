@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -128,4 +130,85 @@ func TestMailboxOnAndOff(t *testing.T) {
 	if _, err := runCLI(t, ada, "mailbox", "maybe"); err == nil {
 		t.Error("an unknown word was taken")
 	}
+}
+
+// In a fresh clone the first command may be this one, under a chosen name the people
+// list does not have: the person must find their own mailbox again. A name of somebody
+// else opens no mailbox, theirs least of all.
+func TestTheMailboxIsUnderTheChosenName(t *testing.T) {
+	ada, grace := sharedBoard(t)
+	on(t, ada)
+	typed(t, ada, "", "whoami", "--set", "Igor")
+	gitRun(t, ada, "update-ref", "-d", "refs/jaira/people") // as before the first fetch
+	typed(t, ada, "", "mailbox", "on")
+	wantMailbox(t, ada, "on")
+
+	on(t, grace)
+	if out, err := runCLI(t, grace, "whoami", "--set", "Igor"); err == nil {
+		t.Fatalf("a name of somebody else was taken:\n%s", out)
+	}
+	if _, err := runCLI(t, grace, "mailbox", "on"); exitCode(err) != ExitValidation || !strings.Contains(err.Error(), "whoami --join") {
+		t.Errorf("mailbox on under a taken name: %v", err)
+	}
+	if n := strings.Count(peopleOn(t, grace), "jaira-key-v1."); n != 1 {
+		t.Errorf("%d keys on the list, want Igor's one", n)
+	}
+	typed(t, grace, "", "whoami", "--join")
+	typed(t, grace, "", "mailbox")
+	if n := strings.Count(peopleOn(t, grace), "jaira-key-v1."); n != 2 {
+		t.Errorf("%d keys after the second computer said who it is, want 2", n)
+	}
+}
+
+// A yes given before there was a remote is carried out by a fetch and by asking how
+// the mailbox stands. Without git there is nothing to wait for.
+func TestAKeptYesIsCarriedOut(t *testing.T) {
+	for _, cmd := range []string{"fetch", "mailbox", "inbox"} {
+		ada, _ := sharedBoard(t)
+		on(t, ada)
+		url := strings.TrimSpace(gitOut(t, ada, "remote", "get-url", "origin"))
+		gitRun(t, ada, "remote", "remove", "origin")
+		wantYes := typed(t, ada, "", "mailbox", "on")
+		if !strings.Contains(wantYes, "first fetch that can") {
+			t.Errorf("without a remote: %s", wantYes)
+		}
+		gitRun(t, ada, "remote", "add", "origin", url)
+		typed(t, ada, "", cmd)
+		if n := strings.Count(peopleOn(t, ada), "jaira-key-v1."); n != 1 {
+			t.Errorf("after %s there are %d keys", cmd, n)
+		}
+	}
+	atKeyboard(t)
+	plain := t.TempDir()
+	if out := typed(t, on(t, plain), "Ada\nyes\n", "init"); strings.Contains(out, mailboxAsked) {
+		t.Errorf("asked without git:\n%s", out)
+	}
+	if _, err := runCLI(t, plain, "mailbox", "on"); exitCode(err) != ExitValidation {
+		t.Errorf("mailbox on without git: %v", err)
+	}
+}
+
+// A remote that refuses the list keeps the yes waiting and says why; it is done once
+// the remote takes it.
+func TestAKeptYesSaysWhyItWaits(t *testing.T) {
+	ada, _ := sharedBoard(t)
+	on(t, ada)
+	url := strings.TrimSpace(gitOut(t, ada, "remote", "get-url", "origin"))
+	gitRun(t, ada, "remote", "remove", "origin")
+	typed(t, ada, "", "mailbox", "on")
+	gitRun(t, ada, "remote", "add", "origin", url)
+	hook := filepath.Join(url, "hooks", "pre-receive")
+	if err := os.WriteFile(hook, []byte("#!/bin/sh\necho no writing here >&2\nexit 1\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, cmd := range []string{"mailbox", "inbox", "fetch"} {
+		said := stderrOf(t, func() { typed(t, ada, "", cmd) })
+		if !strings.Contains(said, "could not be created yet") || !strings.Contains(said, "no writing here") {
+			t.Errorf("%s says nothing of the refusal: %q", cmd, said)
+		}
+	}
+	if err := os.Remove(hook); err != nil {
+		t.Fatal(err)
+	}
+	wantMailbox(t, ada, "on")
 }

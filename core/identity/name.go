@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -102,4 +103,27 @@ func write(path, content string) error {
 		return err
 	}
 	return ticket.WriteAtomic(path, []byte(content))
+}
+
+// LinkEntry puts the user id of this computer on the entry of l that the person at dir
+// goes by, or gives them one under the chosen name, where that takes no answer. Where
+// the list has that name for somebody who may be another person it refuses with
+// people.ErrTaken: they have to say first. Reports whether l changed.
+func LinkEntry(dir string, l *people.List) (bool, error) {
+	name := MachineName()
+	if name == "" || ByEnv() {
+		return false, nil
+	}
+	if _, err := EnsureUserID(); err != nil {
+		return false, err
+	}
+	_, me := Lookup(dir)
+	if l.ByID(me.ID) != nil {
+		return false, nil
+	}
+	changed, err := l.Claim(me, name, people.Link)
+	if errors.Is(err, people.ErrTaken) {
+		err = fmt.Errorf("%w. If that is you, run 'jaira whoami --join'; if not, 'jaira whoami --here <another name>'", err)
+	}
+	return changed, err
 }

@@ -27,7 +27,7 @@ func publish(t *testing.T, x *Box) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := x.publishKey(l, true); err != nil {
+	if _, err := x.publishKey(l, askedNow); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -1972,7 +1972,7 @@ func TestAPushTheServerRefusesIsNoRace(t *testing.T) {
 	if got, err := zed.OpenMailbox(); got != NoMailbox || !errors.Is(err, gitref.ErrRefused) {
 		t.Errorf("the mailbox says %v, %v", got, err)
 	}
-	if zed.wanted() {
+	if zed.Wanted() {
 		t.Error("what the remote refused is tried again with every fetch")
 	}
 }

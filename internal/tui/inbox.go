@@ -400,10 +400,10 @@ func (m *Model) openMailbox() tea.Cmd {
 // mailboxOpened is the answer coming back, with a people list that has the reader now,
 // and maybe others who came with the same fetch.
 func (m *Model) mailboxOpened(msg mailboxMsg) {
-	m.mailboxBusy = false
 	if msg.root != m.store.Root {
 		return // the other board says how it stands once it is open again
 	}
+	m.mailboxBusy = false
 	if msg.people != nil {
 		boardPeople.Store(msg.people)
 		if m.mode == modeComms && m.commsTab == commsChat {
@@ -1223,7 +1223,7 @@ func (m *Model) chatHints() []string {
 	}
 	switch m.mailbox {
 	case inbox.MailboxWanted:
-		return hints
+		return append([]string{"o try now"}, hints...)
 	case inbox.MailboxOff:
 		return append([]string{"o switch my mailbox on"}, hints...)
 	}

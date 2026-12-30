@@ -136,6 +136,11 @@ notifications are turned off in ~/.jaira/settings.json ("notify-off": true).`,
 			// a name chosen on this computer reaches each board it is used on.
 			// Not getting there costs nothing: the next fetch tries again.
 			_ = linkName(s.Root)
+			// The same goes for a mailbox that waits for a fetch that can create it.
+			// In the background nobody would read that it was done.
+			if box := refs.Mail(); !background && box != nil && box.Wanted() {
+				publishedKey(refs.PublishKey())
+			}
 			// Newly assigned first, then everything else: the reason to run
 			// this command is the ticket somebody just handed you.
 			sort.SliceStable(arrivals, func(i, j int) bool {

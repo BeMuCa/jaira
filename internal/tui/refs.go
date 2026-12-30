@@ -170,7 +170,7 @@ func fetchRefs(y *refsync.Syncer) tea.Cmd {
 			return refFetchedMsg{arrivals: arrivals, merged: merged, err: err}
 		}
 		// After the fetch, so the keys others published are seen first.
-		keyed := y.PublishKey()
+		keyed, _ := y.PublishKey() // the Chat tab offers another try, which says why
 		// Milestones ride the same fetch, exactly as 'jaira fetch' takes them:
 		// a board that needed a command beside it to show a teammate's
 		// milestones would not be showing the team's plan.

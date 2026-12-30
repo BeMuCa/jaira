@@ -146,7 +146,7 @@ func TestAMailboxIsMadeOnceTheBoardIsShared(t *testing.T) {
 	if autoPublish(t, &other) || stands(t, &other) != NoMailbox {
 		t.Error("zed's yes made a mailbox for bob")
 	}
-	if !autoPublish(t, zed) || stands(t, zed) != MailboxOn || zed.wanted() {
+	if !autoPublish(t, zed) || stands(t, zed) != MailboxOn || zed.Wanted() {
 		t.Errorf("after the first fetch of a shared board the mailbox is %s", stands(t, zed))
 	}
 
@@ -180,7 +180,95 @@ func TestAMailboxOffline(t *testing.T) {
 	if got, err := zed.OpenMailbox(); got != MailboxWanted || err != nil {
 		t.Errorf("a yes without a remote: %v, %v", got, err)
 	}
-	if off.wanted() || stands(t, ada) != MailboxOn {
+	if off.Wanted() || stands(t, ada) != MailboxOn {
 		t.Error("ada's mailbox changed")
+	}
+	if got, err := off.OpenMailbox(); got != MailboxOn || off.Wanted() {
+		t.Errorf("a yes for a mailbox that is on: %v, %v, kept %v", got, err, off.Wanted())
+	}
+	if err := ada.CloseMailbox(); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := off.OpenMailbox(); got != MailboxOff || err == nil || off.Wanted() {
+		t.Errorf("switching on without a remote: %v, %v, kept %v", got, err, off.Wanted())
+	}
+	bare := *ada
+	bare.Repo = &gitref.Repo{Dir: t.TempDir(), Remote: "origin"}
+	bare.Me, bare.Dir = []string{"zed"}, t.TempDir()
+	if got, err := bare.OpenMailbox(); got != NoMailbox || !errors.Is(err, gitref.ErrNoGitRepo) || bare.Wanted() {
+		t.Errorf("without a git repository: %v, %v", got, err)
+	}
+}
+
+// A yes that waits is older than an off on another computer, and does not undo it. One
+// that the remote refuses stays, for the day it does not.
+func TestAnOldYesDoesNotUndoAnOff(t *testing.T) {
+	b, _, _ := memPair(t)
+	desk, laptop := b.computer("desk", "zed"), b.computer("laptop", "zed")
+	if err := desk.want(); err != nil {
+		t.Fatal(err)
+	}
+	openMailbox(t, laptop)
+	if err := laptop.CloseMailbox(); err != nil {
+		t.Fatal(err)
+	}
+	if autoPublish(t, desk) || stands(t, desk) != MailboxOff || stands(t, laptop) != MailboxOff {
+		t.Errorf("the mailbox is %s", stands(t, laptop))
+	}
+	openMailbox(t, laptop)
+	if !autoPublish(t, desk) || desk.Wanted() {
+		t.Error("the desk did not join the mailbox that is on again")
+	}
+}
+
+// The line of a new mailbox is linked to its person, and a name of somebody else is
+// refused instead of opening a mailbox for them.
+func TestANewMailboxIsLinkedToItsPerson(t *testing.T) {
+	b, _, _ := memPair(t)
+	zed := b.computer("zed", "zed")
+	taken := errors.New("somebody else's")
+	zed.Link = func(*people.List) (bool, error) { return false, taken }
+	if got, err := zed.OpenMailbox(); got != NoMailbox || !errors.Is(err, taken) || zed.Wanted() {
+		t.Errorf("%v, %v", got, err)
+	}
+	zed.Link = func(l *people.List) (bool, error) { return l.Claim(people.Me{ID: "z"}, "zed", people.Link) }
+	openMailbox(t, zed)
+	if l, _ := people.Load(zed.Repo); l.ByID("z") == nil || !HasMailbox(l.ByID("z")) {
+		t.Errorf("the line: %+v", l.Find("zed"))
+	}
+}
+
+// secondFetch runs do before the second fetch of a clone.
+type secondFetch struct {
+	Repo
+	n  int
+	do func()
+}
+
+func (r *secondFetch) Fetch() error {
+	if r.n++; r.n == 2 {
+		r.do()
+	}
+	return r.Repo.Fetch()
+}
+
+// Switched off while a message is on its way, on a computer whose key is not on the
+// list yet: nobody could check that message, so it is not sent.
+func TestNothingIsSentFromAMailboxSwitchedOffMeanwhile(t *testing.T) {
+	b, ada, _ := memPair(t)
+	laptop := b.computer("laptop", "ada")
+	laptop.Repo = &secondFetch{Repo: laptop.Repo, do: func() {
+		if err := ada.CloseMailbox(); err != nil {
+			t.Error(err)
+		}
+	}}
+	if _, err := laptop.Send(mailTo("grace", "hello")); !errors.Is(err, ErrNoMailbox) {
+		t.Errorf("sent: %v", err)
+	}
+	if err := ada.Repo.Fetch(); err != nil {
+		t.Fatal(err)
+	}
+	if pairs, _ := ada.Repo.ListInboxPairs(); len(pairs) > 0 {
+		t.Errorf("messages in %q", pairs)
 	}
 }

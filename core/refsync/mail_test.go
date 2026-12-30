@@ -132,16 +132,16 @@ func TestAKeyThatCouldNotBePublishedOfflineIsTriedAgain(t *testing.T) {
 	if got, err := ada.syncer.Mail().OpenMailbox(); got != inbox.MailboxWanted || err != nil {
 		t.Errorf("a mailbox with no remote: %v, %v", got, err)
 	}
-	if ada.syncer.PublishKey() {
+	if did, _ := ada.syncer.PublishKey(); did {
 		t.Error("a key was published with no remote")
 	}
 	if err := os.Rename(remote+".away", remote); err != nil {
 		t.Fatal(err)
 	}
-	if !ada.syncer.PublishKey() {
+	if did, _ := ada.syncer.PublishKey(); !did {
 		t.Error("the key was not published once the remote was back")
 	}
-	if ada.syncer.PublishKey() {
+	if did, _ := ada.syncer.PublishKey(); did {
 		t.Error("the key was published twice")
 	}
 }
@@ -158,7 +158,7 @@ func TestAnAssignmentArrivesWithoutAMailbox(t *testing.T) {
 	if len(got) != 1 || got[0].Kind != inbox.Assigned || got[0].ID != id {
 		t.Errorf("entries %+v, want the assignment", got)
 	}
-	if grace.syncer.PublishKey() {
+	if did, _ := grace.syncer.PublishKey(); did {
 		t.Error("the fetch made a mailbox")
 	}
 }

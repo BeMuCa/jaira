@@ -30,6 +30,7 @@ import (
 	"time"
 
 	"github.com/BeMuCa/jaira/core/gitref"
+	"github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/inbox"
 	"github.com/BeMuCa/jaira/core/journal"
 	"github.com/BeMuCa/jaira/core/lane"
@@ -1608,7 +1609,8 @@ func (y *Syncer) Mail() *inbox.Box {
 	if !ok {
 		return nil
 	}
-	return &inbox.Box{Repo: y.Repo, Home: home, Dir: y.RepoState(), Me: y.Me}
+	link := func(l *people.List) (bool, error) { return identity.LinkEntry(y.Store.Root, l) }
+	return &inbox.Box{Repo: y.Repo, Home: home, Dir: y.RepoState(), Me: y.Me, Link: link}
 }
 
 // Remote is this computer towards the user's other ones, or nil where Mail is.
@@ -1622,19 +1624,23 @@ func (y *Syncer) Remote() *remote.Node {
 
 // PublishKey puts this computer's message key on the people list when its user has a
 // mailbox and the key is not there (inbox.Box.PublishKey), and reports whether it did.
-// It is done with every fetch, so it never fails
-// loudly: offline it is tried again with the next fetch, and after a refusal, a
-// missing right to push for one, not again in this process.
-func (y *Syncer) PublishKey() bool {
+// It is done with every fetch, so it does not fail loudly: offline it is tried again
+// with the next fetch, and after a refusal, a missing right to push for one, not again
+// in this process. The error is only for a refusal of the mailbox the user asked for.
+func (y *Syncer) PublishKey() (bool, error) {
 	mail := y.Mail()
 	if mail == nil || y.keyRefused.Load() {
-		return false
+		return false, nil
 	}
 	wrote, err := mail.PublishKey()
-	if err != nil && !errors.Is(err, gitref.ErrOffline) && !errors.Is(err, gitref.ErrNoRepo) && !errors.Is(err, people.ErrBusy) {
-		y.keyRefused.Store(true)
+	if err == nil || errors.Is(err, gitref.ErrOffline) || errors.Is(err, gitref.ErrNoRepo) || errors.Is(err, people.ErrBusy) {
+		return wrote, nil
 	}
-	return wrote
+	y.keyRefused.Store(true)
+	if !errors.Is(err, inbox.ErrStillWanted) {
+		err = nil
+	}
+	return wrote, err
 }
 
 // decodeTicket reads a ticket file that a ref carries.

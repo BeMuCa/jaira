@@ -22,7 +22,8 @@ Nobody gets one unasked. 'jaira mailbox on' creates yours, as the Chat tab of th
 board (i, then C) and the question of 'jaira init' do: it puts this computer's
 public message key on your line of the board's people list. Where that is not
 possible yet, without a remote, offline, or before the first ticket of the board was
-sent, it is done with the next fetch that can. An agent runs it only when the
+sent, it is done with the next fetch that can, unless you switched the mailbox off on
+another computer since. An agent runs it only when the
 person said so.
 
 The mailbox is yours, not the computer's: another computer of yours joins it by
@@ -67,6 +68,7 @@ without a mailbox.`,
 				if err := refs.Repo.Fetch(); err != nil && !errors.Is(err, gitref.ErrOffline) && !errors.Is(err, gitref.ErrNoRepo) && !errors.Is(err, gitref.ErrNoGitRepo) {
 					return peopleFailure(err)
 				}
+				publishedKey(refs.PublishKey())
 				l, err := people.Load(box.Repo)
 				if err != nil {
 					return peopleFailure(err)
@@ -111,7 +113,7 @@ func offerMailbox(a asker) {
 	if box == nil {
 		return
 	}
-	if err := refs.Usable(); err != nil && !errors.Is(err, gitref.ErrNoRepo) {
+	if err := refs.Usable(); errors.Is(err, gitref.ErrNoGitRepo) || errors.Is(err, gitref.ErrNoGit) {
 		return // messages travel in git, and there is none here
 	}
 	fetchPeople(s.Root) // they may have one from another computer

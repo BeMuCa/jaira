@@ -2,6 +2,7 @@ package inbox
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -30,7 +31,7 @@ const MailboxUse = "A mailbox lets the people on this board write to you, and yo
 	"It is worth it when several people work here, or you do from several computers."
 
 // MailboxLater is said while the mailbox is asked for and not there yet.
-const MailboxLater = "Your mailbox is created with the first fetch that can: this board needs a remote that is reachable, and a ticket that was sent there."
+const MailboxLater = "Your mailbox is created with the first fetch that can: this board needs a remote that is reachable and lets you push, and a ticket that was sent there."
 
 // MailboxFile remembers, in the repository's state directory, that the user of the
 // name in it asked for a mailbox which could not be put on the people list yet.
@@ -52,15 +53,17 @@ func (b *Box) Mailbox(l *people.List) Mailbox {
 	switch {
 	case HasMailbox(p):
 		return MailboxOn
-	case b.wanted():
-		return MailboxWanted
 	case p != nil && p.MailboxOff():
 		return MailboxOff
+	case b.Wanted():
+		return MailboxWanted
 	}
 	return NoMailbox
 }
 
-func (b *Box) wanted() bool {
+// Wanted says whether the user asked for a mailbox in this clone that is not there yet.
+// It asks no git.
+func (b *Box) Wanted() bool {
 	raw, err := os.ReadFile(filepath.Join(b.Dir, MailboxFile))
 	// Somebody else may use this clone too, and their yes is not this user's.
 	return err == nil && slices.Contains(b.Me, strings.TrimSpace(string(raw)))
@@ -81,37 +84,68 @@ func (b *Box) unwant() error {
 }
 
 // later says whether err means that what the user asked for can still be done with
-// a later fetch.
+// a later fetch. Without a git repository no fetch ever comes.
 func later(err error) bool {
-	return errors.Is(err, gitref.ErrOffline) || errors.Is(err, gitref.ErrNoRepo) || errors.Is(err, people.ErrBusy)
+	return !errors.Is(err, gitref.ErrNoGitRepo) &&
+		(errors.Is(err, gitref.ErrOffline) || errors.Is(err, gitref.ErrNoRepo) || errors.Is(err, people.ErrBusy))
+}
+
+// ErrStillWanted is why the mailbox the user asked for is not there yet. They are told,
+// unless a later fetch settles it by itself.
+var ErrStillWanted = errors.New("your mailbox could not be created yet")
+
+// opening is by what right publishKey writes: the mailbox is on and one more computer
+// joins it, the user asked for one before, or asks now. Only the last one switches on
+// a mailbox that is off: what was asked before may be older than the off.
+type opening int
+
+const (
+	joining opening = iota
+	wantedBefore
+	askedNow
+)
+
+func (o opening) may(p *people.Person) bool {
+	switch o {
+	case joining:
+		return HasMailbox(p)
+	case wantedBefore:
+		return p == nil || !p.MailboxOff()
+	}
+	return true
 }
 
 // OpenMailbox creates the user's mailbox, or switches it on again: it puts this
 // computer's key on the people list. Call it only when the person said so. Where the
 // list cannot be written now, the answer is MailboxWanted and PublishKey does it with
-// a later fetch.
+// a later fetch. Switching on one that is off is done now or not at all.
 func (b *Box) OpenMailbox() (Mailbox, error) {
 	if b.me() == "" {
 		return NoMailbox, errNobody
 	}
-	if err := b.Repo.Usable(); err != nil && !later(err) {
-		return NoMailbox, err
-	}
-	if err := b.want(); err != nil {
-		return NoMailbox, err
-	}
-	err := b.Repo.Fetch()
+	err := b.Repo.Usable()
 	if err == nil {
-		_, err = b.PublishKey()
+		err = b.Repo.Fetch()
 	}
 	if err != nil && !later(err) {
-		return NoMailbox, errors.Join(err, b.unwant())
-	}
-	l, err := people.Load(b.Repo)
-	if err != nil {
 		return NoMailbox, err
 	}
-	return b.Mailbox(l), nil
+	l, lerr := people.Load(b.Repo)
+	if lerr != nil {
+		return NoMailbox, lerr
+	}
+	if err == nil && b.Repo.HasRefs() {
+		if _, err = b.publishKey(l, askedNow); err == nil {
+			return MailboxOn, nil
+		}
+		if !later(err) {
+			return b.Mailbox(l), err
+		}
+	}
+	if stands := b.Mailbox(l); stands == MailboxOn || stands == MailboxOff {
+		return stands, err
+	}
+	return MailboxWanted, b.want()
 }
 
 // CloseMailbox switches the user's mailbox off, on every computer of theirs. The keys
@@ -149,20 +183,21 @@ func (b *Box) PublishKey() (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	open := b.wanted()
-	if !open && !HasMailbox(l.Find(b.me())) {
-		return false, nil
+	switch p := l.Find(b.me()); {
+	case HasMailbox(p):
+		return b.publishKey(l, joining)
+	case b.Wanted():
+		wrote, err := b.publishKey(l, wantedBefore)
+		if err != nil {
+			err = fmt.Errorf("%w: %w", ErrStillWanted, err)
+		}
+		return wrote, err
 	}
-	wrote, err := b.publishKey(l, open)
-	if open && err != nil && !later(err) {
-		err = errors.Join(err, b.unwant()) // no later fetch does it either
-	}
-	return wrote, err
+	return false, nil
 }
 
-// publishKey is PublishKey for the list l. open says the person asked for the
-// mailbox; without it the key only joins the ones of a mailbox that is on.
-func (b *Box) publishKey(l *people.List, open bool) (bool, error) {
+// publishKey is PublishKey for the list l, by the right of how.
+func (b *Box) publishKey(l *people.List, how opening) (bool, error) {
 	me := b.me()
 	if me == "" {
 		return false, errNobody
@@ -176,21 +211,28 @@ func (b *Box) publishKey(l *people.List, open bool) (bool, error) {
 		return false, err
 	}
 	word, wrote := m.key().Word, false
-	if p := l.Find(me); p == nil || !slices.Contains(p.Keys, word) || open && p.MailboxOff() {
+	if p := l.Find(me); p == nil || !slices.Contains(p.Keys, word) || how == askedNow && p.MailboxOff() {
 		if l, wrote, err = people.Update(b.Repo, func(l *people.List) (bool, error) {
-			if !open && !HasMailbox(l.Find(me)) {
+			if !how.may(l.Find(me)) {
 				return false, nil // switched off meanwhile
 			}
+			linked := false
+			if how != joining && b.Link != nil {
+				var err error
+				if linked, err = b.Link(l); err != nil {
+					return false, err
+				}
+			}
 			added, err := l.AddKey(me, word)
-			return open && l.SetMailbox(me, true) || added, err
+			on := l.SetMailbox(me, true)
+			return linked || added || on, err
 		}); err != nil {
 			return false, err
 		}
 	}
-	if open {
-		if err := b.unwant(); err != nil {
-			return wrote, err
-		}
+	// Done, or taken back by an off since: either way nothing is waiting.
+	if err := b.unwant(); err != nil {
+		return wrote, err
 	}
 	return wrote, b.withKnown(func(k *known) error {
 		if p := l.Find(me); p != nil && slices.Contains(p.Keys, word) {

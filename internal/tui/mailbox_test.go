@@ -9,6 +9,7 @@ import (
 
 	"github.com/BeMuCa/jaira/core/inbox"
 	"github.com/BeMuCa/jaira/core/people"
+	"github.com/BeMuCa/jaira/core/ticket"
 )
 
 const noMailbox = "You have no mailbox on this board."
@@ -183,5 +184,32 @@ func TestAMailboxThatCannotBeCreatedNow(t *testing.T) {
 	m.Update(press(m, "o")())
 	if out := words(m.renderComms()); m.mailbox != inbox.MailboxWanted || !strings.Contains(out, "is created with the first fetch that can") || strings.Contains(out, "o create") {
 		t.Errorf("mailbox %s:\n%s", m.mailbox, stripANSI(m.render()))
+	}
+}
+
+// A mailbox being created on one board does not keep o from working on another, and its
+// answer changes nothing there.
+func TestCreatingAMailboxIsPerBoard(t *testing.T) {
+	m, _ := graceWrites(t, 150, 40)
+	openChat(t, m)
+	cmd := press(m, "o")
+	if cmd == nil || !m.mailboxBusy {
+		t.Fatal("o does nothing")
+	}
+	other, err := ticket.At(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := other.Init(); err != nil {
+		t.Fatal(err)
+	}
+	m.switchBoard(other.Root)
+	if m.mailboxBusy {
+		t.Error("the new board waits for the mailbox of the old one")
+	}
+	m.mailboxBusy = true
+	m.Update(cmd())
+	if !m.mailboxBusy || m.mailbox == inbox.MailboxOn {
+		t.Error("the answer of the old board was taken for the new one")
 	}
 }

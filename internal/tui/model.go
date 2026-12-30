@@ -529,7 +529,7 @@ func (m *Model) switchBoard(root string) tea.Cmd {
 	m.pending = nil
 	m.follow = nil
 	m.filter, m.input = "", ""
-	m.chatPartners = nil
+	m.chatPartners, m.mailboxBusy = nil, false
 	m.boardName = ""
 	m.projects = project.Load()
 	if err := m.reload(); err != nil {

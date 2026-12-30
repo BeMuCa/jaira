@@ -39,6 +39,10 @@ type Box struct {
 	Dir string
 	// Me is every name this user is known by, the jaira name first.
 	Me []string
+	// Link puts the user's id on their line of the list before the line gets its first
+	// key: a line without one is not known as theirs again. It refuses a name that is
+	// somebody else's. nil links nothing.
+	Link func(*people.List) (bool, error)
 	// Now is the clock; nil is time.Now.
 	Now func() time.Time
 }
@@ -135,14 +139,22 @@ func (b *Box) Send(m Mail) (Sent, error) {
 			}
 			return done, fmt.Errorf("%s %w", m.To, ErrNoKey)
 		}
-		open := b.wanted()
-		if !open && !HasMailbox(l.Find(b.me())) {
+		how := joining
+		if stands := b.Mailbox(l); stands == MailboxWanted {
+			how = wantedBefore
+		} else if stands != MailboxOn {
 			return done, ErrNoMailbox
 		}
-		wrote, err := b.publishKey(l, open)
+		wrote, err := b.publishKey(l, how)
 		done.Published = done.Published || wrote
 		if err != nil {
 			return done, err
+		}
+		if l, err = people.Load(b.Repo); err != nil {
+			return done, err
+		}
+		if b.Mailbox(l) != MailboxOn {
+			return done, ErrNoMailbox // switched off on another computer just now
 		}
 		me, err := loadMachine(b.Home)
 		if err != nil {

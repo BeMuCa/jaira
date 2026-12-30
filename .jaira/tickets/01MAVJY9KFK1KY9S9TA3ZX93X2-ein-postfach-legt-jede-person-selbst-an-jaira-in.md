@@ -1,7 +1,7 @@
 ---
 id: 01MAVJY9KFK1KY9S9TA3ZX93X2
 title: "Ein Postfach legt jede Person selbst an: jaira init fragt danach, der Chat-Tab bietet es an"
-status: critique
+status: in-progress
 ready: true
 creator: Berk
 assignee: Berk
@@ -20,7 +20,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:30Z
-updated-at: 2026-12-28T00:15:09Z
+updated-at: 2026-12-28T00:22:58Z
 updated-by: Berk
 claimed-by: ZX93X2-worker
 claimed-at: 2026-12-27T23:48:38Z
@@ -28,6 +28,14 @@ executed-by: opus-5-6 medium
 outcome-what: "A mailbox is created by its person: 'jaira init' asks at a terminal, the Chat tab (i, then C) explains it and o creates it, 'jaira mailbox on|off' does both. A fetch, 'jaira inbox' and 'jaira msg' no longer put a message key on the people list by themselves; only another computer of somebody with a mailbox still joins. The chat lists people with a mailbox and people there are messages with. 'jaira msg' to somebody without one, or with it off, says so and sends nothing."
 outcome-why: "The chat listed everybody who was active in 30 days, also people who never used jaira, and the key was published without asking. Alone on a project nobody needs a chat."
 outcome-resolves: "All items but the one a person sees. Class: every path that wrote the key unasked (board start, inbox, msg, worker commands) goes through Box.PublishKey, which asks for a mailbox first. Checked: concurrency (the off switch is read again on the newest list inside the leased write), error paths (offline and unshared boards keep the yes, a refusal drops it and is told), input (joined lines, token twice, two people in one clone), permissions (a key a stranger puts on a line can make that person's computer add its public key too; it is told)."
+review-summary: none
+review-gaps: "none left: the reading of the recent authors in the TUI went with its last caller; identity.Active stays, 'jaira people' and 'jaira msg' use it"
+test-verdict: "fail: no git repository is taken for no remote yet"
+hunt-verdict: "fail: bughunt done at 5d747f973, 6 change, 2 blockers (a mailbox under an unlinked name, a kept yes overrules a later off)"
+round: 2
+back-from: testing
+back-by: lane
+back-count: 1
 ---
 
 # Ein Postfach legt jede Person selbst an: jaira init fragt danach, der Chat-Tab bietet es an
@@ -74,3 +82,16 @@ outcome-resolves: "All items but the one a person sees. Class: every path that w
 - **2026-12-28 00:08 · Berk** — checked by hand with a built v0.8.1 beside this build: 0.8.1 keeps the token mailbox=off, still sends to a mailbox that is off (the message arrives and can be read, the help says so), and its own key joining the line does not switch the mailbox on. The Chat tab no longer reads the git history: who only commits is not listed. The names of people who are not on the list come from their messages now.
 - **2026-12-28 00:14 · Berk** — waiting: go test internal/cli, refsync, remote (own background run) since 01:14
 - **2026-12-28 00:15 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-28 00:15 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-28 00:15 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-28 00:16 · Berk** — testing: class: ErrNoGitRepo wraps ErrNoRepo, so 'no git repository at all' is taken for 'no remote yet'; example: 'jaira mailbox on' in a directory without git answers pending, exit 0, and jaira init asks there; fix: ask for ErrNoGitRepo first in inbox.later and in cli offerMailbox, with a test. Everything else tried by hand held: private board sends nothing, three parallel 'on' all land, on and off at once ends in one state both computers show, off with the remote gone changes nothing.
+- **2026-12-28 00:16 · Berk** — waiting: bug hunt (own subagent) and go test internal/cli since 01:16
+- **2026-12-28 00:21 · Berk** — bughunt: change: blocker: core/inbox/mailbox.go:184 (publishKey, AddKey) - class: a mailbox is opened under a jaira name that is not linked on the people list yet, so the line gets a key and no id, and identity.currentIn then takes the person's own name for somebody else's and falls back to git's; every way in: 'jaira mailbox on' before the first 'jaira fetch' of a clone, a kept yes done by 'jaira inbox' after 'whoami --set' offline, by reading also o in the Chat tab where the name was not linked; example: jaira name igor, git name igorgit, fresh clone, first command 'jaira mailbox on' says on; the next 'jaira mailbox' says none, 'jaira msg' is refused with no_mailbox, 'jaira mailbox off' does nothing while others still send to igor, and their messages do not show in 'jaira inbox', also after 'jaira init' without a terminal and 'jaira fetch'. Only 'jaira whoami --join' repairs it. With 'jaira fetch' first it is right (line has the id). The same AddKey without an id was there before for 'jaira inbox' (base build does it too); marked change because the new command and the kept yes reach it, and now the mailbox hangs on it; ran: both builds on a throwaway board
+- **2026-12-28 00:21 · Berk** — bughunt: change: blocker: core/inbox/mailbox.go:152 with :63 - class: a yes kept in a clone (mailbox-wanted) has no age and is not dropped when the mailbox is switched off elsewhere, so it overrules a later off; example 1: computer 1 'mailbox on' offline, computer 2 'mailbox on' then 'mailbox off', computer 1 online 'jaira inbox': mailbox=off is gone from the list and the mailbox is on for all computers, nobody asked; example 2: the mailbox is on already, 'mailbox on' again while offline answers 'is on' and still leaves the file, then off on computer 2 is undone by the next 'jaira inbox' on computer 1. Two clones on one computer share the fault. The help says off holds on all your computers; ran: two clones with two homes on a throwaway board, both examples
+- **2026-12-28 00:21 · Berk** — bughunt: change: core/refsync/refsync.go:1635 with core/inbox/mailbox.go:157 - class: the error of a kept yes is dropped: any error that is not offline, no repo or busy deletes the yes, and Syncer.PublishKey returns only a bool, so neither 'jaira inbox' nor the board says it; example: 'mailbox on' offline answers 'is created with the first fetch that can', the remote then refuses the push (pre-receive hook), 'jaira inbox' exits 0 without a word, the mailbox is none, and stays none once the remote accepts again; ran: throwaway board with such a hook
+- **2026-12-28 00:21 · Berk** — bughunt: change: core/inbox/mailbox.go:33 (MailboxLater), internal/cli/fetch.go:131, internal/cli/mailbox.go:67 - class: 'the first fetch that can' creates the mailbox only where PublishKey is called, which is the board, 'jaira inbox' and the worker commands for another computer ('jaira msg' does it itself); example: a yes given offline, then online 'jaira fetch', 'jaira list' and 'jaira mailbox': still pending, and 'jaira mailbox' has just fetched and repeats the sentence; 'jaira inbox' creates it; ran: throwaway board
+- **2026-12-28 00:21 · Berk** — bughunt: change: internal/cli/mailbox.go:114 with core/inbox/mailbox.go:85 - class: ErrNoGitRepo wraps ErrNoRepo, so a check for ErrNoRepo alone takes 'no git repository' for 'no remote yet'; example: 'jaira init' at a terminal in a directory without git offers a mailbox (the comment there says it returns), and yes, like 'jaira mailbox on', answers with exit 0 that it comes with the first fetch, which cannot happen there; ran: script -qec 'jaira init' in a directory without git
+- **2026-12-28 00:21 · Berk** — bughunt: change: internal/tui/inbox.go:388 - class: mailboxBusy is one flag for all boards and switchBoard does not clear it; example: o on board A with a slow remote, switch to board B, o there does nothing and says nothing until A has answered; read
+- **2026-12-28 00:21 · Berk** — hunt report: 6 findings, all change, 2 of them blockers, 0 pre-existing, as notes here | read whole: core/inbox mailbox.go, trust.go, box.go, control.go, chat.go, core/people people.go and store.go, internal/cli mailbox, msg, inbox, name, people, home, board, workers_remote, internal/tui/inbox.go; in part, around the change and its callers: refsync.go, tickets.go (init), tui/model.go, view.go, refs.go, root.go, the rest of core/inbox, core/identity, core/gitref; test files and docs not hunted, except mailbox_test.go of internal/cli | not confirmed: a mailbox switched off between the two fetches of one Send (publishKey returns no error and Send goes on), read only, not run. No Go tests were run. The hunter saw the ticket's story before reading the skill, so the eyes were not fully fresh
+- **2026-12-28 00:21 · Berk** — bughunt: done at 5d747f973 - 6 findings (6 change, 0 pre-existing) in 6 modules, first hunt; concurrency, error paths, input, permissions checked; files: README.md core/inbox/box.go core/inbox/box_test.go core/inbox/control.go core/inbox/mailbox.go core/inbox/mailbox_test.go core/inbox/trust.go core/inbox/trustmodel_test.go core/people/people.go core/people/people_test.go core/refsync/mail_test.go core/refsync/refsync.go core/release/notes/ZX93X2.md core/remote/remote_test.go docs/COMMANDS.md docs/adr/0080-sync-messages-are-encrypted-and-signed.md internal/cli/board.go internal/cli/home.go internal/cli/inbox.go internal/cli/mailbox.go internal/cli/mailbox_test.go internal/cli/msg.go internal/cli/msg_test.go internal/cli/name.go internal/cli/name_test.go internal/cli/people.go internal/cli/root.go internal/cli/tickets.go internal/cli/workers_remote.go internal/cli/workers_remote_test.go internal/tui/inbox.go internal/tui/inbox_test.go internal/tui/mailbox_test.go internal/tui/model.go internal/tui/view.go
+- **2026-12-28 00:22 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
