@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:03:57Z
-updated-at: 2026-12-30T08:01:58Z
+updated-at: 2026-12-30T08:02:01Z
 updated-by: Berk
 claimed-by: C1QSWR-worker
 claimed-at: 2026-12-30T07:57:31Z
@@ -52,4 +52,4 @@ claimed-at: 2026-12-30T07:57:31Z
 - [x] help, docs, release note
 
 ## Progress
-
+- **2026-12-30 08:02 · Berk** — found: read in inbox.json is the time of the entry, not of the look, and nothing said when an entry arrived. New there: since, looked, expired. What an older jaira recorded has no times: both start when this version first shows it, never backwards, so nothing unseen vanishes at the update.
