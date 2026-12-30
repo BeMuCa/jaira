@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:15Z
-updated-at: 2026-12-30T05:35:39Z
+updated-at: 2026-12-30T05:35:41Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -48,7 +48,7 @@ claimed-at: 2026-12-30T05:35:19Z
 
 - [x] a window with two steps in reject.go: reason, then the buttons y and x
 - [x] say where the ticket goes, by file or ref only
-- [ ] no reason: write 'no reason given'
+- [x] no reason: write 'no reason given'
 - [ ] tests: keys, sizes, both kinds of ticket, nothing written before y
 - [ ] help and release note
 
