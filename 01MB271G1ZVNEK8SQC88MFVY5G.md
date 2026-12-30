@@ -22,7 +22,7 @@ commits:
   - ba6c5d38fca9f7ca029a81521b84dd2f26e3e301
   - c8649a014177e82a4c65a33cb05550a3819f9584
 created-at: 2026-12-30T00:54:13Z
-updated-at: 2026-12-30T01:37:45Z
+updated-at: 2026-12-30T01:37:47Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -119,3 +119,4 @@ hunt-verdict: "fail: bughunt done at ba6c5d38f, 1 Blocker (sameLines)"
 - **2026-12-30 01:35 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-30 01:35 · Berk** — waiting: Bug-Hunt der dritten Korrektur (frischer Agent) since 02:35
 - **2026-12-30 01:37 · Berk** — bughunt: change: blocker: core/gitrepo/anybranch.go:106 - class: copies are not matched one to one: one kept commit can stand in for several commits of another branch, and those are never compared with each other, so real code is left out; example: file with two identical blocks, feat/x adds the same line to block 1 and then to block 2 in two commits with the same author second and subject, only the first is cherry-picked to HEAD: both branch commits count as copies of the picked one, result is 1 commit, branches=[], and the change to block 2 is neither shown nor named. Reach: needs same second, same subject and same 3 context lines (scripted commits), but it is the class this correction set out to close; ran: go test -overlay probe TestHunt4/P4 (n=1, expected 2)
+- **2026-12-30 01:37 · Berk** — bughunt: change: blocker: core/gitrepo/anybranch.go:100,231 - class: isTicket looks for the other ticket in the commit and in ONE branch, the one git --source happens to name, and by its short name, so a commit of another ticket is shown as code of this one; example 1: feat(XXXXX7) is the tip of feat/a, the ticket file of XXXXX7 is committed later on feat/b cut from there (same shape as origin/feat/x lagging behind a local feat/x): --source says feat/a, the file is not found, the foreign commit is returned; example 2: a tag named like the branch: git resolves the short name to the tag, the tree of the tag is read, the foreign commit is returned; anybranch.go:135 rev-list <branch> takes the same short name (read, not run). Reach: only when the other ticket has no refs/jaira/tickets ref and no file in the checkout, so boards without a remote; ran: go test -overlay probe TestHunt4/P3 and /P5 (n=1 each, expected 0)
