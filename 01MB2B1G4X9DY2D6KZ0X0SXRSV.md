@@ -1,0 +1,41 @@
+---
+id: 01MB2B1G4X9DY2D6KZ0X0SXRSV
+title: Im Chat sieht man einen angefangenen Entwurf und schreibt mit einem Enter daran weiter
+status: backlog
+ready: true
+creator: Berk
+assignee: Berk
+goal: "Wer eine angefangene Nachricht verlaesst und zurueckkommt, sieht den Text sofort und kann mit einem Enter weiterschreiben."
+context: |-
+  Berk am 30.12.2026 nach der Demo zu JAS3WT: man kann den Entwurf mit Enter nicht weiter ausfuehren.
+  Nachgestellt auf dem Demo-Board: der Entwurf bleibt erhalten, ist aber unsichtbar, solange man nicht schreibt. Von der Personenliste braucht es zweimal Enter: das erste geht in die Unterhaltung und zeigt keinen Entwurf, erst das zweite oeffnet die Zeile mit dem Text.
+definition-of-done: "Der Entwurf steht grau unter der Unterhaltung, sobald die Person ausgewaehlt ist; Test"
+tags:
+  - tui
+blocked-by: []
+related: []
+commits: []
+created-at: 2026-12-30T02:04:07Z
+updated-at: 2026-12-30T02:04:07Z
+---
+
+# Im Chat sieht man einen angefangenen Entwurf und schreibt mit einem Enter daran weiter
+
+## Definition of Done
+
+- [ ] Der Entwurf steht grau unter der Unterhaltung, sobald die Person ausgewaehlt ist; Test
+- [ ] Gibt es einen Entwurf, oeffnet ein Enter auf der Person direkt die Schreibzeile mit dem Cursor am Ende; Test
+- [ ] In der Personenliste ist erkennbar, bei wem ein Entwurf liegt; Test
+- [ ] Release-Notiz in core/release/notes/<HANDLE>.md
+
+## Options
+
+- [ ] brainstorm
+- [ ] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+## Progress
+
