@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:27Z
-updated-at: 2026-12-30T07:06:37Z
+updated-at: 2026-12-30T07:06:40Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -26,6 +26,7 @@ outcome-why: "Only the ticket an entry is about could be opened, and on a questi
 outcome-resolves: "internal/tui/notetickets.go, wired into keyComms and openChatRef. Checked: nothing is written but the seen mark as before; a ticket that cannot be read shows its error; input: no name, twice the same, whole ID, branch, more tickets than lines; text of others only leads to tickets that exist here."
 executed-by: opus-5-6 medium
 review-summary: none
+review-gaps: none
 ---
 
 # Aus einer Notification zu jedem Ticket springen, das darin vorkommt
