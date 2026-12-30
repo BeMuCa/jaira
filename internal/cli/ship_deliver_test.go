@@ -1,0 +1,124 @@
+package cli
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// shipRig is a repository with two shipped tickets, each with a commit on its
+// own branch off main.
+func shipRig(t *testing.T) (dir, a, b string, git func(...string) string) {
+	t.Helper()
+	dir = t.TempDir()
+	t.Setenv("JAIRA_HOME", t.TempDir())
+	t.Setenv("JAIRA_USER", "ada")
+	git = func(args ...string) string {
+		t.Helper()
+		out, err := exec.Command("git", append([]string{"-C", dir, "-c", "user.name=t", "-c", "user.email=t@t"}, args...)...).CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	git("init", "-q", "-b", "main")
+	git("config", "user.name", "t")
+	git("config", "user.email", "t@t")
+	mustCLI(t, dir, "init")
+	a = handleOf(createTicket(t, dir, "first"))
+	b = handleOf(createTicket(t, dir, "second"))
+	mustCLI(t, dir, "ship", "create", "s1", a, b)
+	write := func(file, text string) {
+		if err := os.WriteFile(filepath.Join(dir, file), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("base.txt", "base\n")
+	git("add", "base.txt")
+	git("commit", "-qm", "chore: base")
+	return dir, a, b, git
+}
+
+func shipCommit(t *testing.T, dir string, git func(...string) string, id, file, text string) {
+	t.Helper()
+	git("checkout", "-q", "-B", "feat/"+strings.ToLower(id), "main")
+	if err := os.WriteFile(filepath.Join(dir, file), []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	git("add", file)
+	git("commit", "-qm", "feat("+id+"): work", "--author", "Author "+id+" <a@x>")
+	git("checkout", "-q", "main")
+}
+
+func TestShipBranchMergesTheMembersWithoutSquash(t *testing.T) {
+	dir, a, b, git := shipRig(t)
+	shipCommit(t, dir, git, a, "a.txt", "a\n")
+	shipCommit(t, dir, git, b, "b.txt", "b\n")
+
+	got := jsonOf(t, dir, "ship", "branch", "s1", "--base", "main")
+	if got["branch"] != "jaira-ship-s1" || got["merged"] != true {
+		t.Fatalf("got %v", got)
+	}
+	log := git("log", "--format=%an %s", "main..jaira-ship-s1")
+	for _, want := range []string{"Author " + a + " feat(" + a + "): work", "Author " + b + " feat(" + b + "): work"} {
+		if !strings.Contains(log, want) {
+			t.Errorf("log misses %q:\n%s", want, log)
+		}
+	}
+	tip := git("rev-parse", "jaira-ship-s1")
+	jsonOf(t, dir, "ship", "branch", "s1", "--base", "main")
+	if again := git("rev-parse", "jaira-ship-s1"); again != tip {
+		t.Errorf("a second run wrote again: %s -> %s", tip, again)
+	}
+
+	// One came back: it is taken out, and the next branch is without it.
+	mustCLI(t, dir, "ship", "rm", "s1", b)
+	got = jsonOf(t, dir, "ship", "branch", "s1", "--base", "main")
+	if got["branch"] != "feat/"+strings.ToLower(a) {
+		t.Errorf("the one left ships on %v, want its own branch", got["branch"])
+	}
+}
+
+func TestShipBranchConflictNamesBothTickets(t *testing.T) {
+	dir, a, b, git := shipRig(t)
+	shipCommit(t, dir, git, a, "same.txt", "a\n")
+	shipCommit(t, dir, git, b, "same.txt", "b\n")
+
+	out, err := runCLI(t, dir, "ship", "branch", "s1", "--base", "main")
+	if err == nil {
+		t.Fatalf("merged two conflicting branches: %s", out)
+	}
+	for _, want := range []string{"conflict between " + a + " and " + b, "same.txt"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error %q misses %q", err, want)
+		}
+	}
+}
+
+func TestShipAcceptNamesEveryTicketBeforeItMoves(t *testing.T) {
+	dir, a, b, _ := shipRig(t)
+	out, err := runCLI(t, dir, "ship", "accept", "s1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{a, "first", b, "second", "nothing moved"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("list misses %q:\n%s", want, out)
+		}
+	}
+	if jsonOf(t, dir, "ship", "show", "s1")["done"].(float64) != 0 {
+		t.Error("listing moved a ticket")
+	}
+}
+
+func handleOf(id string) string { return id[len(id)-6:] }
+
+func TestShipAcceptRefusesWhatDoesNotWaitForAcceptance(t *testing.T) {
+	dir, _, _, _ := shipRig(t)
+	out, err := runCLI(t, dir, "ship", "accept", "s1", "--yes")
+	if err == nil || !strings.Contains(err.Error(), "nothing moved") {
+		t.Fatalf("accepted tickets from the backlog: %v\n%s", err, out)
+	}
+}
