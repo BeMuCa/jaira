@@ -515,7 +515,14 @@ func (m *Model) chatInput() string { return m.chatDrafts[m.chatKey()] }
 // go through all of a long text.
 func (m *Model) draftTo(partner string) string {
 	text := strings.TrimSpace(m.chatDrafts[chatKey{m.store.Root, partner}])
-	return inbox.Clean(strings.ToValidUTF8(text[:min(len(text), 2000)], ""))
+	for len(text) > 0 {
+		n := min(len(text), 2000)
+		if start := inbox.Clean(strings.ToValidUTF8(text[:n], "")); start != "" {
+			return start
+		}
+		text = text[n:] // all of it was invisible
+	}
+	return ""
 }
 
 func (m *Model) setChatInput(text string) {
@@ -643,6 +650,8 @@ func (m *Model) chatSent(msg chatSentMsg) {
 		}
 		if away {
 			m.flash(m.chatStatus)
+		} else {
+			m.refreshChat() // the person may be in the list only for this draft
 		}
 	case len(msg.sent.Unconfirmed) > 0:
 		m.chatStatus = inbox.Clean(fmt.Sprintf("sent, but not to a new key of %s: confirm it with jaira people trust", msg.to))
@@ -1239,11 +1248,13 @@ func (m *Model) chatLabel(partner string) string {
 	if n := m.unreadFrom(partner); n > 0 {
 		unread = fmt.Sprintf("  %d new", n)
 	}
+	most := m.commsInner()*2/5 - 2
 	// Not for the line being written: the column would change its width under it.
-	if writing := m.chatFocus == chatTyping && partner == m.chatPartner(); !writing && m.draftTo(partner) != "" {
-		unread += "  draft"
+	writing := m.chatFocus == chatTyping && partner == m.chatPartner()
+	if draft := "  draft"; !writing && m.draftTo(partner) != "" && lipgloss.Width(unread+draft) < most {
+		unread += draft
 	}
-	return truncate(inbox.Clean(m.chatName(partner)), max(1, m.commsInner()*2/5-2-lipgloss.Width(unread))) + unread
+	return truncate(inbox.Clean(m.chatName(partner)), max(1, most-lipgloss.Width(unread))) + unread
 }
 
 func (m *Model) chatPeopleWidth() int {

@@ -2,6 +2,7 @@ package tui
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"slices"
@@ -647,6 +648,45 @@ func TestAResumedDraftAsksAlsoWhileAnotherIsSent(t *testing.T) {
 	m.chatSending = false
 	if cmd := press(m, "enter"); cmd != nil || !strings.Contains(m.chatStatus, "press enter again") {
 		t.Errorf("the first enter after it sends, or says nothing: %q", m.chatStatus)
+	}
+}
+
+// A draft that starts with what does not show is a draft, and one of nothing else
+// is none; the mark keeps the column within its two fifths; and a send that fails
+// puts its person back into the list at once.
+func TestADraftIsMarkedWhereverItCameFrom(t *testing.T) {
+	t.Setenv("JAIRA_USER", "ada")
+	m := newInboxModel(t, 120, 35)
+	repo := mailRepo(t)
+	sentMessage(t, m, repo, "bob", 1)
+	m.refSync = mailSync(m, repo)
+	openChat(t, m)
+	bob := m.chatPartner()
+	for text, want := range map[string]string{
+		"\x1b[0m" + strings.Repeat(" ", 2100) + "real words": "real words",
+		strings.Repeat("\u200b", 3000) + "x":                 "x",
+		"\x1b[0m" + strings.Repeat(" ", 5000):                "",
+	} {
+		m.setDraft(m.chatKey(), text)
+		if got := m.draftTo(bob); got != want {
+			t.Errorf("%d bytes: draft %q, want %q", len(text), got, want)
+		}
+	}
+	m.setDraft(m.chatKey(), "words")
+	for i := range 12 {
+		e := inbox.Entry{Key: fmt.Sprint("msg:", i), Kind: inbox.Message, Ask: inbox.AskInfo, From: "bob", Text: "t", At: time.Now()}
+		m.inboxEntries, m.chatOf[e.Key] = append(m.inboxEntries, e), bob
+	}
+	for w := 34; w < 60; w++ {
+		m.width = w
+		if got, most := lipgloss.Width(m.chatLabel(bob)), max(9, m.commsInner()*2/5-2); got > most {
+			t.Errorf("%d columns: %q is %d wide, want at most %d", w, m.chatLabel(bob), got, most)
+		}
+	}
+	m.width = 120
+	m.Update(chatSentMsg{chat: chatKey{m.store.Root, "zed"}, to: "zed", text: "hi", err: errors.New("no remote")})
+	if !slices.Contains(m.chatPartners, "zed") || m.chatPartner() != bob {
+		t.Errorf("after the failed send the list is %v, on %s", m.chatPartners, m.chatPartner())
 	}
 }
 
