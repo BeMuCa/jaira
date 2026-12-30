@@ -19,7 +19,7 @@ commits:
   - 6102b25ac04099a1a6a0115a075c78970db3c853
   - 8d8891b716acb010086808ad43c26a4d61507c7e
 created-at: 2026-12-30T00:54:13Z
-updated-at: 2026-12-30T01:10:07Z
+updated-at: 2026-12-30T01:10:10Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -34,6 +34,7 @@ round: 2
 back-from: critique
 back-by: lane
 back-count: 1
+review-gaps: "Entfernt: eine unnoetige Listenkopie in CommitsOnAnyBranch. Gelassen: CommitsForTicket als eigene erste Suche, damit das Stempeln auf Tickets unberuehrt bleibt; BranchesNamingTicket als eigene Funktion, sie nennt alle Branches fuer eine Ablehnung und keine Commits."
 ---
 
 # Der Diff neben einem Ticket findet auch Commits auf einem Sammel-Branch
