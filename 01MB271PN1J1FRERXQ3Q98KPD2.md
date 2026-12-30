@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:20Z
-updated-at: 2026-12-30T09:39:26Z
+updated-at: 2026-12-30T09:39:31Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -26,7 +26,7 @@ claimed-at: 2026-12-30T09:26:11Z
 outcome-what: "The question field carries a kind (question, task, info), chosen with --kind on move and set; card, open ticket, compact view, Notifications, inbox and --json show it apart from the text. Key a in the open ticket answers, reports done or confirms, writes a note, clears the question and moves the ticket back to the lane it asked from (new field asked-from)."
 outcome-why: "An agent that needed the person to do something had only a question field, so a task was shown as a question, and an answered ticket had to be moved on by hand."
 outcome-resolves: "Tests per item are named as proofs. Checked myself: concurrency (the answer holds only for the question it was typed under; question and lane change in one write), error paths (a refused move keeps the text), unusual input (texts that start like a kind, many lines, very long, low window), permissions (no gate changed; the person's move goes through the same gate as m)."
-executed-by: opus-5-6 medium
+executed-by: opus-5-6 low
 review-summary: "none"
 round: 2
 back-from: critique
