@@ -1,7 +1,7 @@
 ---
 id: 01MB2B19MQJBAP6V6EGE7ZB172
 title: "Eine Settings-Seite zeigt alles, was jaira regelmaessig von selbst tut, und wie oft"
-status: testing
+status: review
 ready: true
 creator: Berk
 assignee: Berk
@@ -117,3 +117,4 @@ back-count: 2
 - **2026-12-30 12:44 · Berk** — hunt report: 2 findings, both change, none a blocker, notes on 7ZB172 | read whole: core/settings (settings.go, recurring.go and their tests), core/bgrun, prpoll.go, cache.go, intervals.ts and its test, mail.ts, fetch.go, refs.go, web.go, workers_remote.go, fetchcost_test.go, the listed internal/tui files; followed out to hub.go, Server.Loop, answering.go, schedule.go, core/phone and the page of the phone for time limits the new bounds could break, none found; Go and TypeScript read 100 settings files with odd durations and spellings the same | NOT read whole, so not under files: README.md, docs/COMMANDS.md, register.tsx, board.test.ts, shipped.sha256: of those only the diff, and in register.tsx the functions around each hunk and what they call; the drift was shown with a model of the check, not in a running cockpit; no full test suite was run
 - **2026-12-30 12:44 · Berk** — bughunt: done at de2ead851 - closing hunt, 2 findings (2 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/bgrun/bgrun.go core/mod/builtin/jaira-cockpit/hooks/intervals.ts core/mod/builtin/jaira-cockpit/hooks/mail.ts core/mod/builtin/jaira-cockpit/tests/intervals.test.ts core/refsync/prpoll.go core/release/notes/7ZB172.md core/selfupdate/cache.go core/settings/recurring.go core/settings/recurring_test.go core/settings/settings.go core/settings/settings_test.go internal/cli/fetch.go internal/cli/fetchcost_test.go internal/cli/refs.go internal/cli/web.go internal/cli/workers_remote.go internal/tui/idle_test.go internal/tui/model.go internal/tui/recurring.go internal/tui/recurring_test.go internal/tui/refs.go internal/tui/refwatch_test.go internal/tui/settings.go internal/tui/updatecheck.go
 - **2026-12-30 13:00 · Berk** — For the hand check: ~/jaira-demo/demo-eh2.sh (built from de2ead851, also for EH2M43) opens a shell on a throwaway board; 'server board', then S, last entry 'What jaira repeats by itself'. The check is to be written in German, step by step.
+- **2026-12-30 13:00 · Berk** — worked: testing on opus-5-6 low (by jaira move)
