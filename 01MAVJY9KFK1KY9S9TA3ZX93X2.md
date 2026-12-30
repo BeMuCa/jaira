@@ -1,7 +1,7 @@
 ---
 id: 01MAVJY9KFK1KY9S9TA3ZX93X2
 title: "Ein Postfach legt jede Person selbst an: jaira init fragt danach, der Chat-Tab bietet es an"
-status: optimize
+status: testing
 ready: true
 creator: Berk
 assignee: Berk
@@ -111,3 +111,4 @@ back-count: 1
 - **2026-12-30 01:29 · Berk** — why Box.Names: who the user is on the people list is asked of the list in hand, not of the names read before the fetch; every read and write of the own mailbox goes through Box.meOn. A kept yes is filed under all names of the person, so it survives the list giving them another one
 - **2026-12-30 01:43 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-30 01:43 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-30 01:43 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
