@@ -20,7 +20,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:30Z
-updated-at: 2026-12-30T03:20:28Z
+updated-at: 2026-12-30T03:20:31Z
 updated-by: Berk
 claimed-by: GFSJHW-460808
 claimed-at: 2026-12-30T03:20:28Z
@@ -28,7 +28,7 @@ executed-by: opus-5-6 medium
 outcome-what: "A mailbox is created by its person: 'jaira init' asks at a terminal, the Chat tab (i, then C) explains it and o creates it, 'jaira mailbox on|off' does both. A fetch, 'jaira inbox', 'jaira msg', 'jaira answering on' and the page Messages of 'jaira web' no longer put a message key on the people list by themselves; only another computer of somebody with a mailbox still joins. Chat tab and page list people with a mailbox and people there are messages with. 'jaira msg' to somebody without one, or with it off, says so and sends nothing."
 outcome-why: "The chat listed everybody who was active in 30 days, also people who never used jaira, and the key was published without asking. Alone on a project nobody needs a chat."
 outcome-resolves: "All items but the one a person sees. Class: every path that wrote the key unasked goes through Box.PublishKey, which asks for a mailbox first. Checked: concurrency (off is read again on the newest list inside the leased write and once more before a message goes out; a kept yes never undoes an off), error paths (offline and unshared boards keep the yes, a refused push keeps it and is told, no git repository is an error), input (joined lines, token twice, two people in one clone, a name not linked yet), permissions (a key a stranger puts on a line can make that person's computer add its public key too; it is told)."
-review-summary: "none"
+review-summary: "Read whole at 52a282e91, not as a delta. A message key now goes on the people list only through a mailbox. 'jaira init' asks at a terminal, the Chat tab explains it and o creates it, 'jaira mailbox on' and 'off' do both. A yes that cannot be carried out is kept in the clone and done by a later fetch; an off made since wins over it. Off keeps the keys and marks the line, so older messages stay proven and readable. A send refuses without a mailbox on both sides, puts the key on the list first and takes sender, keys and warnings from that newest list. Chat tab and web page list people with a mailbox and people there are messages with. Another computer of a mailbox owner still adds its key unasked, and there the check who the owner is goes by git's name alone, see the blocker."
 review-gaps: |-
   note: with two people sharing one jaira home on one computer, one key stands on both lines and counts for neither: a message between them is refused with "has no mailbox on this board yet". Before, only the second one was.
   note: who has only a git name that is also the git name on somebody else's line, and no chosen jaira name, is taken for that person: 'jaira mailbox off' then switches the other person's mailbox off (core/inbox/mailbox.go:165). Senders are told, the other person is not; 'jaira mailbox on' brings it back.
