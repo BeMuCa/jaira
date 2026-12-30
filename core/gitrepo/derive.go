@@ -122,12 +122,7 @@ func (r *Repo) CommitsForTicket(ticketPath, ticketID string) ([]string, error) {
 // names the ticket: its ULID or its handle, bounded as a reference. The id
 // must be a ValidID — nothing in it is escaped.
 func namesTicket(ticketID string) string {
-	return asReference(ticketID + "|" + ticket.Handle(ticketID))
-}
-
-// asReference bounds the --extended-regexp alternatives in ids as a reference.
-func asReference(ids string) string {
-	return fmt.Sprintf(`(^|[^0-9A-Za-z])(%s)([^0-9A-Za-z]|$)`, ids)
+	return fmt.Sprintf(`(^|[^0-9A-Za-z])(%s|%s)([^0-9A-Za-z]|$)`, ticketID, ticket.Handle(ticketID))
 }
 
 // BranchesNamingTicket names the local branches that hold a commit naming the
@@ -136,9 +131,7 @@ func asReference(ids string) string {
 // a follow-up worked on the branch of the ticket it followed, a worktree the
 // move was not run from. Commits HEAD reaches are already in
 // CommitsForTicket's answer and name no branch here. Nothing found, or no
-// git, is an empty answer: the refusal then stands as it always read. The
-// handle alone is searched for, for the reason CommitsOnAnyBranch gives: the
-// snapshot branch lists every ticket by its full id.
+// git, is an empty answer: the refusal then stands as it always read.
 func (r *Repo) BranchesNamingTicket(ticketID string) ([]string, error) {
 	if !Available() {
 		return nil, ErrNoGit
@@ -146,17 +139,15 @@ func (r *Repo) BranchesNamingTicket(ticketID string) ([]string, error) {
 	if !ticket.ValidID(ticketID) {
 		return nil, nil
 	}
-	out, err := r.run("log", "--branches", "--not", "HEAD", "--format=%H", "--extended-regexp", "--regexp-ignore-case", "--grep="+asReference(ticket.Handle(ticketID)))
+	named, err := r.namedOffHead(ticketID, "--branches", "--not", "HEAD")
 	if err != nil {
 		return nil, err
 	}
 	// Newest first; the first 64 are plenty to name the branches and keep the
 	// one git branch call below its argument limit on any platform.
 	args := []string{"branch", "--format=%(refname:short)"}
-	for _, line := range strings.Split(out, "\n") {
-		if sha := strings.TrimSpace(line); sha != "" && len(args) < 2+2*64 {
-			args = append(args, "--contains", sha)
-		}
+	for _, c := range named[:min(len(named), 64)] {
+		args = append(args, "--contains", c.sha)
 	}
 	if len(args) == 2 {
 		return nil, nil

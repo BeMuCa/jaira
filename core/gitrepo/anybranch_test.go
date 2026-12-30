@@ -1,6 +1,7 @@
 package gitrepo
 
 import (
+	"fmt"
 	"os/exec"
 	"slices"
 	"strings"
@@ -111,6 +112,35 @@ func TestCommitsOnAnyBranch(t *testing.T) {
 			r.git("checkout", "-q", "master")
 			return []string{c}
 		}, false, []string{"feat/other"}},
+		{"two of one second and subject on one branch, and their rebased copies", func(r repoT, tk *ticket.Ticket) []string {
+			r.git("checkout", "-q", "-b", "feat/old")
+			r.commit("a", "feat("+handle+"): a")
+			r.git("commit", "-q", "--allow-empty", "-C", "HEAD")
+			r.git("checkout", "-q", "-b", "feat/new", "master")
+			r.commit("m", "unrelated")
+			r.git("cherry-pick", "--allow-empty", "feat/old~1", "feat/old")
+			r.git("checkout", "-q", "master")
+			return []string{r.git("rev-parse", "feat/new~1"), r.git("rev-parse", "feat/new")}
+		}, false, []string{"feat/new"}},
+		{"scopes that claim it for nobody else", func(r repoT, tk *ticket.Ticket) []string {
+			var want []string
+			for _, subject := range []string{
+				"docs(README): a\n\nfor " + handle,
+				"fix(SHA256): b\n\nfor " + handle,
+				"fix(ZZZZZ9, " + strings.ToLower(handle) + "): small letters",
+				"fix(ZZZZZ9," + anyBranchID + "): full id",
+			} {
+				want = append(want, r.commit(fmt.Sprintf("f%d", len(want)), subject))
+			}
+			r.commit("z", "fix(zzzzz9): theirs\n\nlike "+handle)
+			return want
+		}, true, nil},
+		{"full id on a branch", func(r repoT, tk *ticket.Ticket) []string {
+			r.git("checkout", "-q", "-b", "feat/other")
+			a := r.commit("a", "feat("+anyBranchID+"): a")
+			r.git("checkout", "-q", "master")
+			return []string{a}
+		}, false, []string{"feat/other"}},
 		{"recorded, abbreviated, and one git cannot show", func(r repoT, tk *ticket.Ticket) []string {
 			a := r.commit("a", "feat("+handle+"): a")
 			b := r.commit("b", "names nothing")
@@ -145,6 +175,7 @@ func TestCommitsOnAnyBranch(t *testing.T) {
 			}
 			r.commit("base", "base")
 			r.git("branch", "-M", "master")
+			r.git("update-ref", "refs/jaira/tickets/01KZTT3XZ2YQBX93TTSRZZZZZ9", "HEAD") // the other ticket of this board
 			tk := &ticket.Ticket{ID: anyBranchID}
 			want := c.build(r, tk)
 			got, err := repo.CommitsOnAnyBranch(tk)

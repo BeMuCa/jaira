@@ -616,6 +616,7 @@ func TestTicketDiffFindsCommitsOnABranchOfAnotherName(t *testing.T) {
 	runGit(t, root, "branch", "-M", "master")
 	tk := waitingTicket("signoff")
 	handle := ticket.Handle(tk.ID)
+	runGit(t, root, "update-ref", "refs/jaira/tickets/01KZTT3XZ2YQBX93TTSRZZZZZ9", "HEAD")
 	runGit(t, root, "checkout", "-q", "-b", "feat/round-one")
 	commitFile(t, root, "mine.go", "package a\n", "feat("+handle+"): mine")
 	commitFile(t, root, "other.go", "package a\n", "feat(ZZZZZ9): other, unlike "+handle)

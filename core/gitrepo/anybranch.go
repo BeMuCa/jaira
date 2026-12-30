@@ -1,6 +1,9 @@
 package gitrepo
 
 import (
+	"io/fs"
+	"os"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -20,16 +23,13 @@ type TicketCommits struct {
 // the source for what is written onto a ticket: it reads HEAD alone, so a
 // ticket is never stamped with work that has not arrived there.
 //
-// A commit whose subject names only other tickets in its scope is theirs and is
-// left out, whether it mentions this one in its text or carried its file along.
-// Of a commit that exists twice, rebased or cherry-picked, one copy is
-// returned: the one on HEAD, else the newest on a branch. Merges on other
-// branches are left out: the commits they bring in are found themselves. On
-// other branches the handle alone is searched for, not the full id: jaira's
-// snapshot branch (core/snapshot) lists tickets by full id in its messages, and
-// its commits are copies of the board, not anybody's work. A commit recorded on
-// the ticket stays in the list even when git cannot show it, as MergeCommits
-// keeps it.
+// A commit whose subject claims it for other tickets of this board alone is
+// theirs and is left out, whether it mentions this one in its text or carried
+// its file along. Of a commit that exists twice, rebased or cherry-picked, one
+// copy is returned: the one on HEAD, else the newest on a branch. Merges on
+// other branches are left out: the commits they bring in are found themselves.
+// A commit recorded on the ticket stays in the list even when git cannot show
+// it, as MergeCommits keeps it.
 func (r *Repo) CommitsOnAnyBranch(t *ticket.Ticket) (TicketCommits, error) {
 	var found TicketCommits
 	here, err := r.CommitsForTicket(t.Path, t.ID)
@@ -43,16 +43,13 @@ func (r *Repo) CommitsOnAnyBranch(t *ticket.Ticket) (TicketCommits, error) {
 	if ticket.ValidID(t.ID) {
 		// --ignore-missing is for a HEAD without a commit. origin/HEAD is a
 		// second name for a branch that is listed anyway.
-		out, err := r.run("log", "--ignore-missing", "--branches", "--exclude=*/HEAD", "--remotes", "--not", "HEAD",
-			"--no-merges", "--source", "--format=%H%x00%S", "--extended-regexp", "--regexp-ignore-case", "--grep="+asReference(ticket.Handle(t.ID)))
+		named, err := r.namedOffHead(t.ID, "--ignore-missing", "--no-merges", "--branches", "--exclude=*/HEAD", "--remotes", "--not", "HEAD")
 		if err != nil {
 			return found, err
 		}
-		for _, line := range strings.Split(out, "\n") {
-			if sha, ref, ok := strings.Cut(strings.TrimSpace(line), "\x00"); ok {
-				ask = append(ask, sha)
-				branchOf[sha] = strings.TrimPrefix(strings.TrimPrefix(ref, "refs/heads/"), "refs/remotes/")
-			}
+		for _, c := range named {
+			ask = append(ask, c.sha)
+			branchOf[c.sha] = c.branch
 		}
 	}
 
@@ -89,9 +86,8 @@ func (r *Repo) CommitsOnAnyBranch(t *ticket.Ticket) (TicketCommits, error) {
 	isRecorded := func(sha string) bool {
 		return slices.ContainsFunc(recorded, func(c string) bool { return strings.HasPrefix(sha, strings.ToLower(c)) })
 	}
-	handle := ticket.Handle(t.ID)
 	var shas, known []string // newest first; known also holds what was left out
-	at := map[string]int{}   // a commit's identity -> its index in shas
+	at := map[string][]int{} // a commit's identity -> its indexes in shas
 	for _, line := range strings.Split(out, "\n") {
 		// Author, author time and subject survive a rebase, also one whose
 		// conflicts changed the patch.
@@ -101,16 +97,19 @@ func (r *Repo) CommitsOnAnyBranch(t *ticket.Ticket) (TicketCommits, error) {
 		}
 		known = append(known, sha)
 		subject := identity[strings.LastIndex(identity, "\x00")+1:]
-		if owners := HandlesInSubjects(subject); len(owners) > 0 && !slices.Contains(owners, handle) && !isRecorded(sha) {
+		if !isRecorded(sha) && r.claimedByOthers(subject, t.ID) {
 			continue
 		}
-		i, copied := at[identity]
-		switch {
-		case !copied || rank(sha) == 2 && rank(shas[i]) == 2:
-			// Two on HEAD are two commits of one history.
-			at[identity] = len(shas)
+		// Copies stand beside each other. A commit that builds on its twin is a
+		// second one of the same second and subject, and both are shown.
+		twin := slices.IndexFunc(at[identity], func(i int) bool {
+			base := r.MergeBase(sha, shas[i])
+			return base != sha && base != shas[i]
+		})
+		if twin < 0 {
+			at[identity] = append(at[identity], len(shas))
 			shas = append(shas, sha)
-		case rank(sha) > rank(shas[i]):
+		} else if i := at[identity][twin]; rank(sha) > rank(shas[i]) {
 			shas[i] = sha
 		}
 	}
@@ -148,4 +147,60 @@ func (r *Repo) CommitsOnAnyBranch(t *ticket.Ticket) (TicketCommits, error) {
 	}
 	found.SHAs = shas
 	return found, nil
+}
+
+// namedCommit is a commit that names a ticket, and a branch that holds it.
+type namedCommit struct{ sha, branch string }
+
+// snapshotSubject is the subject jaira's snapshot branch commits under
+// (core/snapshot). Their text lists tickets by id, but they hold copies of the
+// board, not anybody's work, and the branch can have any name.
+var snapshotSubject = regexp.MustCompile(`^board: [0-9]+ ticket\(s\)`)
+
+// namedOffHead lists the commits that name the ticket among what the given 'git
+// log' arguments select, newest first. The ticketID must be a ValidID.
+func (r *Repo) namedOffHead(ticketID string, args ...string) ([]namedCommit, error) {
+	args = append([]string{"log", "--source", "--format=%H%x00%S%x00%s",
+		"--extended-regexp", "--regexp-ignore-case", "--grep=" + namesTicket(ticketID)}, args...)
+	out, err := r.run(args...)
+	if err != nil {
+		return nil, err
+	}
+	var named []namedCommit
+	for _, line := range strings.Split(out, "\n") {
+		f := strings.SplitN(strings.TrimSpace(line), "\x00", 3)
+		if len(f) == 3 && !snapshotSubject.MatchString(f[2]) {
+			named = append(named, namedCommit{f[0], strings.TrimPrefix(strings.TrimPrefix(f[1], "refs/heads/"), "refs/remotes/")})
+		}
+	}
+	return named, nil
+}
+
+// claimedByOthers reports a subject whose scope names other tickets of this
+// board and not this one. A word that only looks like a handle, docs(README)
+// or fix(SHA256), claims nothing.
+func (r *Repo) claimedByOthers(subject, ticketID string) bool {
+	m := subjectScope.FindStringSubmatch(subject)
+	if m == nil {
+		return false
+	}
+	words := BranchSegments(strings.ToUpper(m[1]))
+	if slices.Contains(words, ticket.Handle(ticketID)) || slices.Contains(words, ticketID) {
+		return false
+	}
+	return slices.ContainsFunc(words, func(w string) bool { return handleShape.MatchString(w) && r.isTicket(w) })
+}
+
+// isTicket reports whether handle is a ticket this clone knows: one with a ref,
+// or with a file on the board, in the logbook or in the archive.
+func (r *Repo) isTicket(handle string) bool {
+	if out, err := r.run("for-each-ref", "--count=1", "--format=%(refname)", "refs/jaira/tickets/*"+handle); err == nil && strings.TrimSpace(out) != "" {
+		return true
+	}
+	for _, pattern := range []string{".jaira/*/*" + handle + "-*.md", ".jaira/*/*/*" + handle + "-*.md"} {
+		if files, err := fs.Glob(os.DirFS(r.Dir), pattern); err == nil && len(files) > 0 {
+			return true
+		}
+	}
+	return false
 }

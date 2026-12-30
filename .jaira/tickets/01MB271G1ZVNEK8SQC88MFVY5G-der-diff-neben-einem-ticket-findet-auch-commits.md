@@ -1,7 +1,7 @@
 ---
 id: 01MB271G1ZVNEK8SQC88MFVY5G
 title: Der Diff neben einem Ticket findet auch Commits auf einem Sammel-Branch
-status: optimize
+status: in-progress
 ready: true
 creator: Berk
 goal: "Wer ein Ticket oeffnet, das auf Abnahme wartet, sieht rechts immer dessen Code-Aenderungen, oder liest dort den wahren Grund, warum es keine gibt."
@@ -17,8 +17,9 @@ related: []
 commits:
   - 1807b625a7631c7614686bfd6a03c8c23a105712
   - 6102b25ac04099a1a6a0115a075c78970db3c853
+  - 8d8891b716acb010086808ad43c26a4d61507c7e
 created-at: 2026-12-30T00:54:13Z
-updated-at: 2026-12-30T01:09:37Z
+updated-at: 2026-12-30T01:15:49Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -29,10 +30,13 @@ outcome-why: "Gesucht wurde nur ein Branch mit dem Ticketnamen, sonst HEAD. Lage
 outcome-resolves: "R68J0X, 3ADC5S, BKHK32 und JAS3WT zeigen im echten Repo ihren Code. Geprueft: gleichzeitige Aenderung (nur lesend), Fehlerwege (git-Fehler erscheint als rote Meldung), ungewoehnliche Eingaben (HEAD ohne Commit, kaputte ID, fehlende und abgekuerzte Commits, Kopien), Rechte (nur gepruefte IDs gehen an git). Offen fuer die Person: der Punkt 'seen by a person'."
 executed-by: opus-5-6 medium
 review-summary: none
-round: 2
-back-from: critique
+round: 3
+back-from: testing
 back-by: lane
 back-count: 1
+review-gaps: "Entfernt: eine unnoetige Listenkopie in CommitsOnAnyBranch. Gelassen: CommitsForTicket als eigene erste Suche, damit das Stempeln auf Tickets unberuehrt bleibt; BranchesNamingTicket als eigene Funktion, sie nennt alle Branches fuer eine Ablehnung und keine Commits."
+test-verdict: "pass: core/gitrepo, internal/tui, core/release, internal/wintrap und der Manifest-Test gruen (RC=0) auf 8d8891b71, vet fuer Windows und macOS sauber; whole suite: not run yet. DoD 1-6 im Baum geprueft, 7 bleibt fuer die Person. Auf dem Demo-Board im Terminal (180 breit) gesehen: Code vom fremden Branch mit Branchname, eigener Branch wie bisher, 'No code found' ohne Commit. Fehlerweg: kaputte Branch-Refs und flacher Klon stoeren die Suche nicht; jaira move nach done stempelt keine Commits fremder Branches (exit 3). Schreibt nichts, daher keine zwei Schreiber."
+hunt-verdict: "fail: bughunt done at 8d8891b71, 2 Blocker (Kopie-Erkennung, fremder Besitzer)"
 ---
 
 # Der Diff neben einem Ticket findet auch Commits auf einem Sammel-Branch
@@ -72,3 +76,15 @@ back-count: 1
 - **2026-12-30 01:09 · Berk** — Vorbestehend, nicht geaendert: CommitsForTicket gibt Commits derselben Sekunde auf HEAD in zufaelliger Reihenfolge zurueck (Go-Map vor rev-list). Der Diff kann dort nach einem Neuladen die Dateien anders ordnen.
 - **2026-12-30 01:09 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-30 01:09 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-30 01:10 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-30 01:13 · Berk** — bughunt: change: blocker: core/gitrepo/anybranch.go:109-117 - class: two different commits of one branch that share author, author second and subject are taken for a rebased copy, and one is dropped; the switch keeps both only when both are on HEAD (rank 2), not when both lie on one other branch (rank 1), nor when one is an ancestor of the other. Example: feat/round holds one.go as 'feat(X): a' and two.go committed with 'git commit -C HEAD' (reuses message and author date), or two scripted 'fix(X): review findings' in one second: the pane shows two.go alone and says nothing, so a person accepts code they never saw. ran: scratch test through ticketDiff (files=[two.go]) and CommitsOnAnyBranch (1 of 2 on a branch, 2 of 2 on HEAD). No such pair is in this repository's own history today.
+- **2026-12-30 01:13 · Berk** — bughunt: change: blocker: core/gitrepo/anybranch.go:104 with named.go:177 - class: the owner filter takes any six capitals or digits in a scope for a ticket handle, and does not see a handle written in small letters, while the search that found the commit ignores case; so a commit that does name the ticket is dropped, on HEAD too, where the pane showed it before this change. Examples: 'docs(README): a' with the handle in the body gives 'No code found ... no commit on any branch here belongs to X' for a commit on HEAD (same for SCHEMA, CONFIG, DOCKER); 'fix(ZZZZZ9, a3k9qp): both' is dropped for A3K9QP. The Commits block of the sign-off screen (internal/tui/signoff.go:133) uses CommitsForTicket and still lists it, so the two halves of one screen disagree. ran: scratch test through ticketDiff (README) and CommitsOnAnyBranch (small letters): 0 commits.
+- **2026-12-30 01:13 · Berk** — bughunt: change: core/gitrepo/derive.go:149 and anybranch.go:47 - class: a commit on another branch that names the ticket by its full id only is no longer found, because the handle inside the id is no bounded reference; done on purpose to keep jaira/board out, but it drops real commits as well. Example: 'feat(01KZTT3XZ2YQBX93TTSR7BVRCT): a' on feat/other: BranchesNamingTicket returns none (before this change it named feat/other), and the pane says 'no commit on any branch here belongs to X'. Leaving out the snapshot branch by its ref would not lose them. Not a blocker: commits here are written with the handle. ran: scratch test of both functions.
+- **2026-12-30 01:13 · Berk** — bughunt: change: core/gitrepo/anybranch.go:109-117 - class: work that reached HEAD in another shape than a one-to-one copy is shown twice, since a copy is known only by author, second and subject. Example: feat/other with 'feat(X): a' and 'fix(X): b' is squash-merged as 'feat(X): a (#12)' and the branch is kept, locally or on the remote: all 3 commits are returned, so every line stands in the pane twice and the +/- counts double; before this change only the squash commit was shown. Not a blocker: nothing is hidden, and the title names both places. ran: scratch test of CommitsOnAnyBranch (3 commits, here=true, branches=[feat/other]).
+- **2026-12-30 01:14 · Berk** — bughunt: pre-existing: core/gitrepo/derive.go:82-104 - class: commits of one second on HEAD come back in a random order, because the shas are fed to rev-list out of a Go map and git keeps the given order on a tie. Example: four commits of one second (what a rebase makes) gave 3 different orders in 15 calls; each reload can reorder the files in the diff pane, and an open file, kept by its index (diffOpen), then becomes another one. The new anybranch.go passes this order on for commits on HEAD; its own test covers only commits on another branch. blame: 35d964511 (before the ticket); ran: scratch test. The jump of the open file: read.
+- **2026-12-30 01:14 · Berk** — bughunt: pre-existing: core/gitrepo/branchdiff.go:85 and git.go Repo.Diff - class: the patch the pane parses follows the person's git config, so a setting that changes its form empties the pane with a false reason. Examples: diff.external set (as for difftastic) or color.ui=always: a ticket with its own unmerged branch reads 'No changes - merged already?'; color.ui=always also empties the commit fallback ('change no code'). TextDiff in the same package already passes --no-ext-diff --no-textconv --no-color. blame: f24323499 (before the ticket) for BranchDiff; Repo.Diff is not touched by the change; ran: scratch test through ticketDiff with each setting.
+- **2026-12-30 01:14 · Berk** — bughunt: pre-existing: internal/tui/diffpane.go parseDiff - class: what a merge commit itself wrote is never shown, because git show heads it 'diff --cc <path>' and the parser starts a file only at 'diff --git '. Example: a merge on HEAD named 'fix(X): merge side, conflict settled' that settles a conflict in f gives 'No changes ... change no code'. blame: parseDiff is not touched by the change, and a merge on HEAD reached it before; ran: scratch test through ticketDiff.
+- **2026-12-30 01:14 · Berk** — hunt report: 7 findings, 4 of them change (2 blockers), 3 pre-existing, all as notes on MFVY5G | read whole: core/gitrepo (all non-test files) with anybranch_test.go, internal/tui/diffpane.go; read as a diff: derive_test.go, diffpane_test.go; of internal/tui beyond diffpane.go only the places that call it | not checked: the rest of internal/tui as a unit, Windows (argument length limit with several hundred commits), git older than 2.43. The new and touched tests of both packages pass; the whole suites were not run
+- **2026-12-30 01:14 · Berk** — waiting: Bug-Hunt (frischer Agent) since 02:14
+- **2026-12-30 01:14 · Berk** — bughunt: done at 8d8891b71 - first hunt, 7 findings (4 change, 2 of them blockers, 3 pre-existing); concurrency, error paths, input, permissions checked; files: core/gitrepo/anybranch.go core/gitrepo/anybranch_test.go core/gitrepo/derive.go core/gitrepo/derive_test.go core/release/notes/MFVY5G.md internal/tui/diffpane.go internal/tui/diffpane_test.go
+- **2026-12-30 01:15 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
