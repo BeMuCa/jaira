@@ -21,7 +21,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:01Z
-updated-at: 2026-12-30T12:32:26Z
+updated-at: 2026-12-30T12:34:15Z
 updated-by: Berk
 claimed-by: 7ZB172-worker
 claimed-at: 2026-12-30T12:32:21Z
@@ -100,3 +100,4 @@ back-count: 2
 - **2026-12-30 11:36 · Berk** — bughunt: change: core/settings/recurring.go:184 - class: an "every" that is no object (text, list, number): the error is dropped, all defaults count and neither the page (IntervalProblem) nor LoadProblem says so until somebody saves an interval; example: {"every":"often"} shows every default without a problem line; ran: IntervalProblem and LoadProblem on "often" and ["x"] (both empty)
 - **2026-12-30 11:36 · Berk** — hunt report: 3 findings, all change, 1 of them a blocker, as notes on 7ZB172 | read as a diff since e5397a59b with callers and callees: core/settings (recurring, Update, load), internal/tui (tick, fetch, board switch, page), hooks/intervals.ts and its use in register.tsx; nothing read whole again; go test ./core/settings ./core/shipped ./internal/tui passes | not checked: the cockpit test suite (bun is not installed here; intervals.ts itself was run with node), and the reasons the page gives for the ceilings were not traced to the code that sets those limits
 - **2026-12-30 11:36 · Berk** — bughunt: done at f73c09743 - fix check, 3 findings (3 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: README.md core/bgrun/bgrun.go core/mod/builtin/jaira-cockpit/hooks/intervals.ts core/mod/builtin/jaira-cockpit/hooks/mail.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/tests/intervals.test.ts core/refsync/prpoll.go core/release/notes/7ZB172.md core/selfupdate/cache.go core/settings/recurring.go core/settings/recurring_test.go core/settings/settings.go core/settings/settings_test.go core/shipped/shipped.sha256 docs/COMMANDS.md internal/cli/fetch.go internal/cli/fetchcost_test.go internal/cli/refs.go internal/cli/web.go internal/cli/workers_remote.go internal/tui/idle_test.go internal/tui/model.go internal/tui/recurring.go internal/tui/recurring_test.go internal/tui/refs.go internal/tui/refwatch_test.go internal/tui/settings.go internal/tui/updatecheck.go
+- **2026-12-30 12:34 · Berk** — round 3: the three findings of f73c09743 fixed at one place (everyEntries in core/settings/recurring.go). The hunter of that reading was cut off by the usage limit after its closing line; its findings were checked against the code before the fix.
