@@ -1,7 +1,7 @@
 ---
 id: 01MAVJY9KFK1KY9S9TA3ZX93X2
 title: "Ein Postfach legt jede Person selbst an: jaira init fragt danach, der Chat-Tab bietet es an"
-status: review
+status: in-progress
 ready: true
 creator: Berk
 assignee: Berk
@@ -20,7 +20,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:30Z
-updated-at: 2026-12-30T03:20:55Z
+updated-at: 2026-12-30T03:20:56Z
 updated-by: Berk
 claimed-by: GFSJHW-460808
 claimed-at: 2026-12-30T03:20:28Z
@@ -40,8 +40,8 @@ review-gaps: |-
   note: the web page shows the state of the mailbox and names the command, it has no button to create one. Not run on Windows or macOS.
 test-verdict: "pass: at 52a282e91 internal/cli whole (6 parts), core/inbox, people, identity, remote, refsync, web, release, internal/tui, wintrap and the role manifest all exit 0; the new test for a list changing between two fetches fails on the old code in all three cases. An earlier run in 3 parts hit the 10 minute limit under load. By hand on a throwaway board: two people on two computers, not joined, each with a mailbox, see each other in the chat before the first message and write both ways."
 hunt-verdict: "pass: the closing hunt covered the whole change at 52a282e91, with a secrets hunt in two halves: 0 blockers. It read the change as a diff with the code around it, only the two mailbox.go files whole (my instruction, to save context), not every file whole as the lane asks. 4 findings of the change and 1 older one are known limits by the teamlead decision of 2026-12-30 and stand in review-gaps. The hunter calls one of them borderline: 'mailbox off' of somebody without a jaira name can switch off the mailbox of a person with the same git name. jaira counts 8 readings, one too many: the closing hunt left two closing lines."
-round: 7
-back-from: testing
+round: 8
+back-from: review
 back-by: lane
 back-count: 1
 question: ""
@@ -179,3 +179,4 @@ review-check: |-
 - **2026-12-30 03:15 · Berk** — bughunt: done at 52a282e91 - closing hunt, 3 findings (3 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: README.md core/identity/identity.go core/identity/name.go core/inbox/answering.go core/inbox/box.go core/inbox/box_test.go core/inbox/chat.go core/inbox/control.go core/inbox/derive.go core/inbox/inbox.go core/inbox/inbox_test.go core/inbox/look.go core/inbox/mailbox.go core/inbox/mailbox_test.go core/inbox/trust.go core/inbox/trustmodel_test.go core/people/people.go core/people/people_test.go core/refsync/mail_test.go core/refsync/refsync.go core/release/notes/ZX93X2.md core/remote/remote_test.go core/web/messages.go core/web/ui/dist/assets/index-CzB2FZvu.js core/web/ui/dist/index.html core/web/ui/src/entities/message/model/types.ts core/web/ui/src/pages/messages/ui/MessagesPage.svelte docs/COMMANDS.md docs/adr/0080-sync-messages-are-encrypted-and-signed.md internal/cli/answering.go internal/cli/board.go internal/cli/fetch.go internal/cli/home.go internal/cli/inbox.go internal/cli/mailbox.go internal/cli/mailbox_test.go internal/cli/msg.go internal/cli/msg_test.go internal/cli/name.go internal/cli/name_test.go internal/cli/people.go internal/cli/refs.go internal/cli/root.go internal/cli/tickets.go internal/cli/web.go internal/cli/web_messages.go internal/cli/web_messages_test.go internal/cli/web_source.go internal/cli/workers_remote.go internal/cli/workers_remote_test.go internal/tui/inbox.go internal/tui/inbox_test.go internal/tui/inboxanswer.go internal/tui/inboxanswer_test.go internal/tui/mailbox_test.go internal/tui/model.go internal/tui/movedetail_test.go internal/tui/refs.go internal/tui/view.go
 - **2026-12-30 03:20 · Berk** — review: done at 52a282e91
 - **2026-12-30 03:20 · Berk** — review: blocker: core/inbox/mailbox.go:192 (PublishKey, joining; Send reaches it at core/inbox/box.go:155) - a key goes on the list without the person's yes. Ran on a throwaway board: anna (git name dev, jaira name anna, mailbox on), then a second home with git name dev, another email and no jaira name runs only 'jaira inbox': 'this computer's message key is on the people list now', and anna's line on the remote has two keys. jaira itself says there that anna is 'a name this computer does not know as yours'. Way out: join unasked only a line that is known as this person's, by this computer's id on it, by no id on it at all, or by its name being one this computer holds (Box.owned, core/inbox/trust.go:383); else publish nothing and point to 'jaira whoami'. Item 9 stays true: a second computer that ran 'jaira whoami --set anna --join' has its id on the line and joined unasked, tried too. An explicit 'mailbox on' and a kept yes are not touched by this. What speaks against it: a second computer of the same person that has not said its name, on a line called otherwise, then gets its key only after 'jaira whoami'; whoever weighs that higher decides that this is a known limit. The hunt note of 03:14 saw this class for off only.
+- **2026-12-30 03:20 · Berk** — worked: review on opus-5-6 medium (by jaira move)
