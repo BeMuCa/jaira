@@ -21,8 +21,8 @@ related:
   - 01M58G2DJP5P0634Z4FSC8V6DQ
 commits: []
 created-at: 2026-10-27T14:31:35Z
-updated-at: 2026-10-27T14:31:50Z
-updated-by: berkc
+updated-at: 2026-12-30T00:55:21Z
+updated-by: Berk
 question: "Bitte nach Merge von #91 und dem Release testen und die drei Punkte abhaken."
 ---
 
@@ -44,4 +44,4 @@ question: "Bitte nach Merge von #91 und dem Release testen und die drei Punkte a
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 ## Progress
-
+- **2026-12-30 00:55 · Berk** — Berk hat am 30.12.2026 nach diesem Ticket gefragt. Die drei Aenderungen sind laengst veroeffentlicht, installiert ist jetzt 0.8.10: die Pruefung kann stattfinden. Zustaendig bleibt Berk.
