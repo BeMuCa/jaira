@@ -25,7 +25,7 @@ commits:
   - e8aa38e78d8a22309c1d119ec3d2830803171415
   - b5df4364a7846a6eea63859ff9a88dc56e1c69a5
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T06:35:48Z
+updated-at: 2026-12-30T06:35:53Z
 updated-by: Berk
 claimed-by: 2E5HTK-worker
 claimed-at: 2026-12-30T05:26:41Z
@@ -42,7 +42,7 @@ hunt-verdict: "fail: the page's yes carries no line, so it can join another one 
 round: 5
 back-from: testing
 back-by: lane
-back-count: 1
+back-count: "0"
 question: ""
 ---
 
