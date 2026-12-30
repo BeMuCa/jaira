@@ -20,7 +20,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:30Z
-updated-at: 2026-12-30T01:57:17Z
+updated-at: 2026-12-30T01:59:52Z
 updated-by: Berk
 claimed-by: ZX93X2-worker
 claimed-at: 2026-12-27T23:48:38Z
@@ -31,7 +31,7 @@ outcome-resolves: "All items but the one a person sees. Class: every path that w
 review-summary: "none"
 review-gaps: "the second list of who can be chatted with (Chat tab and jaira web) is one function now, inbox.CircleOf; the reading of the recent authors in both went with its last caller, 'jaira people' still uses it. Left: identity.LinkEntry beside cli linkName, since one runs inside the leased write of the key and refuses a taken name, the other pushes on its own and is silent"
 test-verdict: "pass on 25501991c: all changed packages whole, by hand two writers, a refused push, offline"
-hunt-verdict: "fail: bughunt done at 25501991c, 1 blocker (a person the fetched list knows only by git email gets a second line)"
+hunt-verdict: "fail: bughunt done at 06fc6ece2, 1 change, no blocker (the first message under a new name does not warn)"
 round: 5
 back-from: testing
 back-by: lane
