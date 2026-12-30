@@ -28,7 +28,7 @@ commits:
   - afaf86764fcc8797427507ee9cd5ea8119bd0ea5
   - 661811ddf6ceb846b0b99a9ae842dc551fe98b14
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T07:55:11Z
+updated-at: 2026-12-30T07:55:16Z
 updated-by: Berk
 claimed-by: 2E5HTK-worker
 claimed-at: 2026-12-30T07:32:34Z
@@ -195,3 +195,15 @@ question: ""
 - **2026-12-30 07:51 · Berk** — Reading of 661811ddf: the fallback of the 07:42 decision (back to 7ec5d2d7a) does not remove the finding, the fault is there as well. It is the decision's own rule done incompletely: 'off' is carried only where the key moves too. Fix: carry it outside that condition (core/people/people.go leave). Second, an edge: the comment at Link says it moves no key, which holds only with the guard 'how != Link' that 661811ddf took out again: put it back. Two lines, two rows in the test table.
 - **2026-12-30 07:52 · Berk** — decision (teamlead 2026-12-30): hunt: option 1. The two lines that complete the decided rule for 'off' and for linking are made, with a test each; the fresh review reads them, no further hunt. If jaira's gate insists on a reading of that commit, one hunter reads only that diff, and only a leak, lost data or a crash is fixed. back-count may be set to 0 for it. Decided by the teamlead session, not by Berk.
 - **2026-12-30 07:55 · Berk** — back-count set to 0 for the two lines, citing 'decision (teamlead 2026-12-30): hunt: option 1. The two lines'.
+- **2026-12-30 07:55 · Berk** — Rule as a whole, for the review (core/people/people.go, core/inbox/mailbox.go). "Shared line": another computer's id or key stands on it too.
+
+| Question | Answer | Where |
+|---|---|---|
+| When is a line this computer's? | Its user id is on it, or its own key where no id at all is. Its own key beside somebody else's id only: open until the person answers | Entry, Unsaid |
+| When does a key move? | Only when the person says who they are: whoami --set, --join, --here, or an answer at the terminal or page. Only this computer's own key, and only from lines its id or today's git name finds | Claim, Of, leave |
+| When does a whole line go along? | Only where no other computer stands on it | leave, Shared |
+| Own key on a line only an old git name finds, beside others | Nothing moves; whoami says so with the way out | Elsewhere |
+| When does "off" come along? | When the left line had this computer's id, or no id at all. Not when only somebody else's id is there. Joining never switches a mailbox on | leave |
+| When is a line linked (id put there unasked, at a fetch or "mailbox on")? | When nobody has the chosen name, or the line has no id and no foreign claim on it. Linking moves no key and changes nothing on an open line | Claim with Link, linkName, LinkEntry |
+| Who may switch a mailbox or take a key off (distrust)? | A computer whose id is on the line, or whose key is on a line with no id | Box.decides |
+| people alias | Never takes a line of keys, exit 3 | Alias |
