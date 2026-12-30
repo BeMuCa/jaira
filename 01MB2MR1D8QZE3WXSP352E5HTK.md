@@ -32,7 +32,7 @@ commits:
   - 9e66033a34b115d9fb40f23db3724624d8f87647
   - f59585f2d6ff57595f1fde3a14329a093a3c9049
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T09:28:12Z
+updated-at: 2026-12-30T09:28:15Z
 updated-by: Berk
 claimed-by: 2E5HTK-review
 claimed-at: 2026-12-30T09:16:50Z
@@ -276,3 +276,4 @@ review-verdict-gaps: |-
 - **2026-12-30 09:21 · Berk** — The gate refuses signoff: after a hunt found a blocker it wants one closing hunt over the whole change. The one of 07:10 at 7ec5d2d7a read the whole change but found blockers and is recorded as a fix check, as jaira hunt named it then. Options: 1. (Recommended) one closing hunt over the whole change at f59585f2d, only a leak, lost data or a crash is fixed. 2. A person passes --force.
 - **2026-12-30 09:22 · Berk** — decision (teamlead 2026-12-30): hunt: option 1. One closing hunt over the whole change at f59585f2d, because jaira's gate asks for it and the last whole reading was before the final corrections. Only a leak, lost data or a crash is fixed, the rest are notes. No --force. If it finds one of these, the ticket goes to Berk with the finding instead of another round. Decided by the teamlead session, not by Berk.
 - **2026-12-30 09:28 · Berk** — bughunt: change: internal/cli/name.go:243 takeSharedMail - class: messages to a shared line that this computer cannot open at the moment it leaves the line are not kept, and afterwards that inbox is not read any more (core/inbox/box.go slugs), without a word; also one that arrives between this read and the write of the list (read, not run). Example: grace writes to dev from a second computer whose key Bob has not confirmed; his inbox names 'jaira people trust'; he runs 'jaira whoami --set Bob', then that command: the entry goes and the message never appears, while without --set it does. Not a blocker: the line stays on the ref until its 28 days are over, and 'JAIRA_USER=dev jaira inbox' still fetched it; but nothing says so. ran: scratch test in internal/cli on oldSharedLine, both ways
+- **2026-12-30 09:28 · Berk** — bughunt: change: internal/cli/name.go:586 - class: an answer about the name that could not be written is promised for later, but on a line with the own key and somebody else's id nothing carries it out (linkName:295 and people.Claim with Link both stop at Unsaid); example: Ada has claimed the line dev, the remote is away, Bob runs 'jaira whoami --set Bob': 'jaira sees to it when you next use a board'; after fetch and inbox with the remote back his key is still on Ada L and he acts as Ada L, and whoami asks again. Edge: nothing wrong is written, he is only told the wrong thing; the sentence is older, the path is new. ran: scratch test in internal/cli with the bare remote renamed
