@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:25Z
-updated-at: 2026-12-30T10:47:21Z
+updated-at: 2026-12-30T10:47:24Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -37,7 +37,8 @@ claimed-at: 2026-12-30T10:24:07Z
   proof: core/role/jaira/SKILL.md section Handing a ticket to somebody, and taking one over
 - [x] Release-Notiz in core/release/notes/<HANDLE>.md; Hilfe (?) stimmt
   proof: core/release/notes/PK12K2.md; internal/tui/helpmarks_test.go; internal/tui/view.go Change things
-- [ ] Auch beim Uebernehmen (jaira take, jaira pull --steal und auf dem Board) kann man optional schreiben, warum; die bisher zustaendige Person sieht den Text unter TAKEN OVER und am Ticket; Test
+- [x] Auch beim Uebernehmen (jaira take, jaira pull --steal und auf dem Board) kann man optional schreiben, warum; die bisher zustaendige Person sieht den Text unter TAKEN OVER und am Ticket; Test
+  proof: internal/cli/handover_test.go TestTakingATicketTellsTheHolderWhy; internal/tui/hand_test.go TestTakingATicketOverOnTheBoard
 
 ## Options
 
