@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:27Z
-updated-at: 2026-12-30T07:50:54Z
+updated-at: 2026-12-30T07:50:57Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -40,6 +40,7 @@ review-round: 2
 review-verdict-gaps: |-
   note: edge: fix-now: internal/tui/notetickets.go:92 - the footer takes the place from the index of the last reload although LoadAnywhere just returned the file: archive a ticket elsewhere while Comms is open, and m and enter say "not on this board, nor filed away here" until the next reload (reproduced); fix: when err == nil take the place from t.Rejected and link.PlaceOf(path), the index only when nothing was found, plus a test that archives after the index is built
   note: elsewhere: internal/tui/model.go:2034 - a key in the ticket detail that opens another ticket uses store.Load: a blocker in the logbook gives "not found", or its left-behind file opens; there before this change, new ticket
+review-check: "1. cd ~/code/X_General/jaira-GZ9QM1 && PATH=$HOME/.local/go/bin:$PATH go build -o ~/jaira-demo/jaira-e48 ./cmd/jaira && sed s/jaira-tui6/jaira-e48/ ~/jaira-demo/demo-tui6.sh > ~/jaira-demo/demo-e48.sh && bash ~/jaira-demo/demo-e48.sh  (a throwaway board; wait for 'enter opens the board', press enter)  2. press i, then arrow down 5 times - the cursor is on 'review comment on your pull request' under PR  3. press m - a list 'open which?' shows two tickets, Rate limit the login and Docs for the login  4. press arrow down, enter, then esc - Docs for the login opens, and esc brings you back to the same comment  5. press arrow down 3 times, then m - the cursor is on the chat question 'Which one first?' and the list shows three tickets  6. press enter, then esc - the first ticket opens, and esc brings you back to the same question"
 ---
 
 # Aus einer Notification zu jedem Ticket springen, das darin vorkommt
