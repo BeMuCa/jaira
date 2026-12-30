@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:03:57Z
-updated-at: 2026-12-30T09:18:30Z
+updated-at: 2026-12-30T09:18:34Z
 updated-by: Berk
 claimed-by: C1QSWR-worker
 claimed-at: 2026-12-30T09:12:50Z
@@ -38,11 +38,10 @@ round: 4
 back-from: review
 back-by: lane
 back-count: 1
-review-verdict: "accept: every criterion for the agent is met, no blocker; one small edge goes back to be closed first (settings.json as a dangling symlink)"
-review-round: 3
+review-verdict: "accept: the one fix-now edge is closed and proven by a test and a real run; every criterion for the agent is met, no blocker"
+review-round: 4
 review-check: "1. cd ~/code/X_General/jaira-GZ9QM1 && PATH=$HOME/.local/go/bin:$PATH go build -o ~/jaira-demo/jaira-tui6 ./cmd/jaira && ~/jaira-demo/demo-tui6.sh - wait for \"enter opens the board\", press enter  2. press i: under PR CLOSED only \"Arrived 29 days ago: stays\" is listed, not \"Arrived 31 days ago: goes away\"  3. go to the heading TAKEN OVER and press enter: \"Seen 1 day ago: stays\" shows, \"Seen 4 days ago: goes away\" is nowhere  4. press esc, then S, and go down to the last two rows: \"Seen notifications  3 days\" and \"All notifications  30 days\"  5. press enter on one and type x: it says \"a number of days, 0 or more\"; delete the number, type 0, press enter: the row says never  6. press esc, then i: the question from a chat is still listed"
 review-verdict-gaps: |-
-  note: edge: fix-now: core/settings/settings.go NotificationLimits - settings.json as a symlink whose target is missing for a moment counts as "no file", so the default 3 and 30 days apply and take entries away for good although the file says never; ran: with both days 0, one jaira inbox while the link dangled removed 2 entries and they stayed gone when the target was back. Fix: take the defaults only when os.Lstat finds nothing there either, and add that case to TestNotificationLimits
   note: edge: core/inbox/expiry.go stays - "first key of a person" and "these keys count as your computers" are said once and now leave after 30 days even if nobody looked, while the key goes on counting; the comment in core/inbox/box.go (over) still says they stay until acknowledged. Whether they stay is a decision; fix: add FirstKey to stays
   note: edge: core/inbox/expiry.go lasting - "what your other computers wrote cannot be read" (control:failed, control:unreadable) never leaves by age, and nothing takes it away once it is repaired, only x; the help of jaira inbox and docs/COMMANDS.md do not name it as an exception. Fix: drop these entries when a fetch reads the same computers without a fault
   note: limit: a pull request closed, reopened and closed again within 30 days of the expired entry is not announced a second time, nor is an assignment or a review request after a reopen, because the key is the same (core/refsync/prpoll.go); pressing x hides it the same way since before this ticket; written down as a known limit by the teamlead
