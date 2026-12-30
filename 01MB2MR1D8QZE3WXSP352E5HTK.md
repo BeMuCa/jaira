@@ -22,7 +22,7 @@ commits:
   - b886aa676c67a5c50041c541142f3f3cbe92594a
   - 69b894cf97d95eea77ea203f45d9f9bcec5eb2c2
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T06:00:42Z
+updated-at: 2026-12-30T06:03:49Z
 updated-by: Berk
 claimed-by: 2E5HTK-worker
 claimed-at: 2026-12-30T05:26:41Z
@@ -95,3 +95,4 @@ back-count: 1
 - **2026-12-30 06:00 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
 - **2026-12-30 06:00 · Berk** — worked: critique on opus-5-6 low (by jaira move)
 - **2026-12-30 06:00 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
+- **2026-12-30 06:03 · Berk** — bughunt: change: blocker: internal/cli/name.go:230 - class: "jaira whoami --join" no longer joins the name set on this computer when its key stands on a line with somebody else's id (Unsaid); it joins that other line, while --set (name.go:512) has just said that --join means the set name. The same advice stands in otherKeys.lines (name.go:140), core/identity/name.go:126 and core/release/notes/2E5HTK.md line 2. Example: Ada and Bob share git name dev and one line; Ada runs --set "Ada L"; Bob already has a line Bob (his other computer, or an alias somebody gave him); he runs --set Bob -> "somebody has it: if that is you, run jaira whoami --join"; he runs --join -> "On this board you are Ada L", his id and key are on her line, Bob has neither. Afterwards ByID finds him there, so nothing asks again and his next --set Bob is refused. The new tests join with the shared name only, and TestTwoPeopleLeaveASharedLineWithTheirOwnKey joins before Ada has an id, so neither sees it. ran: scratch test with these steps in internal/cli through go test -overlay: wrong line at HEAD; at b886aa676 the same steps end on the line Bob with his key alone
