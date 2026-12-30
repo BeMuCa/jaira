@@ -20,7 +20,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:30Z
-updated-at: 2026-12-30T03:20:35Z
+updated-at: 2026-12-30T03:20:38Z
 updated-by: Berk
 claimed-by: GFSJHW-460808
 claimed-at: 2026-12-30T03:20:28Z
@@ -45,6 +45,17 @@ back-from: testing
 back-by: lane
 back-count: 1
 question: ""
+review-verdict: "send-back: a key is published without the person's yes: who only shares a git name with a mailbox owner has their key put on that owner's line by 'jaira inbox' alone (core/inbox/mailbox.go:192)"
+review-round: 7
+review-verdict-gaps: |-
+  blocker: goal and the decision of 2026-12-30 (a key published without the person's yes) - core/inbox/mailbox.go:192 joins the mailbox of whatever line git's user.name or email leads to, also where that line carries only another computer's id and its name is not one this computer holds. Example: Anna (jaira name anna, git name dev, mailbox on) and Bob on another computer with git name dev and no jaira name yet; Bob only runs 'jaira inbox', 'jaira mailbox' or 'jaira msg', and his key stands on Anna's line on the remote. He was never asked. By reading, opening the board does it too (internal/tui/refs.go:190).
+  note: the same with 'jaira msg': Bob is told 'Sent to grace' with exit 0, and Grace gets 'message that cannot be opened', from anna, until she confirms the key (core/inbox/box.go:155). Nothing sent to Anna can be read by Bob.
+  note: with two people sharing one jaira home on one computer, one key stands on both lines and counts for neither: a message between them is refused with "has no mailbox on this board yet". Before, only the second one was.
+  note: who has only a git name that is also the git name on somebody else's line, and no chosen jaira name, is taken for that person: 'jaira mailbox off' then switches the other person's mailbox off (core/inbox/mailbox.go:165). Senders are told, the other person is not; 'jaira mailbox on' brings it back.
+  note: the kept yes is one file per clone: another user of the same clone (an agent with JAIRA_USER) can remove it (core/inbox/mailbox.go:239, :162, :77). Nothing is created then, and nothing says so; 'jaira mailbox on' again.
+  note: 'jaira mailbox maybe' and 'jaira mailbox on off' end with exit 1, not 2 as for other bad arguments (internal/cli/mailbox.go:45).
+  note: a name with control characters, put on the people list by hand by somebody who may push, is printed raw by 'jaira fetch' and others while a mailbox is pending (internal/cli/msg.go:168), as 'jaira people' does already on master (internal/cli/people.go:499, 502).
+  note: the web page shows the state of the mailbox and names the command, it has no button to create one. Not run on Windows or macOS.
 ---
 
 # Ein Postfach legt jede Person selbst an: jaira init fragt danach, der Chat-Tab bietet es an
