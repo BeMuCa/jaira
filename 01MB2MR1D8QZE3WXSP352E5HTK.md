@@ -1,7 +1,7 @@
 ---
 id: 01MB2MR1D8QZE3WXSP352E5HTK
 title: Auf der Personenliste kann niemand den Schluessel einer anderen Person mitnehmen oder entfernen
-status: optimize
+status: testing
 ready: true
 creator: Berk
 assignee: Berk
@@ -104,3 +104,4 @@ back-count: 2
 - **2026-12-30 06:08 · Berk** — Durchsicht, neuester Stand: mailbox on/off und people distrust fragen Box.decides (eigene id auf der Zeile, oder eigener Schluessel auf einer Zeile ganz ohne id). Lesen, senden und das Nachtragen des eigenen Schluessels fragen Box.holds. Holen und Verknuepfen bewegen keinen Schluessel. Der Rest der ersten Durchsicht gilt.
 - **2026-12-30 06:08 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
 - **2026-12-30 06:08 · Berk** — worked: critique on opus-5-6 low (by jaira move)
+- **2026-12-30 06:08 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
