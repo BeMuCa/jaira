@@ -23,7 +23,7 @@ commits:
   - 69b894cf97d95eea77ea203f45d9f9bcec5eb2c2
   - 4ee17805ad0790d0885bb2832ce5d999e7318b2b
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T06:08:57Z
+updated-at: 2026-12-30T06:14:30Z
 updated-by: Berk
 claimed-by: 2E5HTK-worker
 claimed-at: 2026-12-30T05:26:41Z
@@ -105,3 +105,4 @@ back-count: 2
 - **2026-12-30 06:08 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
 - **2026-12-30 06:08 · Berk** — worked: critique on opus-5-6 low (by jaira move)
 - **2026-12-30 06:08 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
+- **2026-12-30 06:14 · Berk** — bughunt: change: blocker: internal/cli/name.go:230 (joinName, with openQuestion :74-82) - class: which line a yes joins is worked out again from the local people list at the moment of joining, not from what the person said, so where it differs they are put on another human's line without a word. Three examples, all starting with this computer's key on 'Ada L', which has another computer's id (Unsaid). (1) stale list: 'Bob' was added on the remote and is not fetched here; 'jaira whoami --set Bob --join' puts his id on 'Ada L', exit 0, 'On this board you are Ada L', though the list has Bob. (2) nobody is called Bob: the same command also joins 'Ada L', the line he just said is not his name. (3) page: it asks about 'Ada L' (chosen name 'Ada'), a fetch brings a line 'Ada' of somebody else, then the yes (web.NameAnswer{Do: join} carries no line) puts his id and key on 'Ada'; the line printed by nudgeForName for an agent (yes = 'whoami --join') has the same gap, read only. Effect: wrong identity on the shared list, and the key can then read that line's messages. Before the ticket joinName always took the chosen name. A fix has to carry the line that was meant (the --set name, or the one the question showed) into joinName and refuse when it is not that one any more. blame: 69b894cf9, 4ee17805a; ran: scratch tests by overlay in internal/cli (whoami --set Bob --join with and without a Bob line; answerFromPage join after a fetch), list printed after each
