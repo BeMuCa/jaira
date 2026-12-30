@@ -1,7 +1,7 @@
 ---
 id: 01MB2B16B0SA36MYD383C1QSWR
 title: "Alte Notifications verschwinden von selbst, die Fristen stehen in den Settings"
-status: critique
+status: optimize
 ready: true
 creator: Berk
 assignee: Berk
@@ -97,3 +97,4 @@ back-count: 2
 - **2026-12-30 08:17 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-30 08:17 · Berk** — decision (worker 2026-12-30): class: a state the board implies (pull request ready, milestone done) has a key without a version, so a remembered expiry can tell neither the old state from the same one coming again nor one worktree from another; found twice. Root fix: everything the board implies stays until it is settled, like questions and acceptances, and only what was recorded as an event expires. It takes the bookkeeping for derived entries out again. For the person: 'pull request ready' and 'milestone done' therefore leave when the pull request is there or the ticket or milestone is filed, or with x, not by age. The same for a lasting fault (mail or what other computers wrote cannot be read).
 - **2026-12-30 08:22 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-30 08:22 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
