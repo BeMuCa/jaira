@@ -21,7 +21,8 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:01Z
-updated-at: 2026-12-30T02:04:01Z
+updated-at: 2026-12-30T02:16:42Z
+updated-by: Berk
 ---
 
 # Eine Settings-Seite zeigt alles, was jaira regelmaessig von selbst tut, und wie oft
@@ -34,6 +35,7 @@ updated-at: 2026-12-30T02:04:01Z
 - [ ] Die Aufgaben des Cockpits stehen mit auf der Seite und lesen dieselbe Einstellung; Test
 - [ ] Ein Test schlaegt an, wenn eine neue wiederkehrende Aufgabe in keiner Liste steht
 - [ ] Release-Notiz in core/release/notes/<HANDLE>.md
+- [ ] Je Aufgabe steht dort auch, was sie ausserhalb des Abstands ausloest, z. B. Refs holen: beim Start des Boards und bei Befehlen wie pull, msg, handover und reject; Test
 
 ## Options
 
