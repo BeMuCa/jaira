@@ -16,7 +16,8 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:07Z
-updated-at: 2026-12-30T02:04:07Z
+updated-at: 2026-12-30T06:18:39Z
+updated-by: Berk
 ---
 
 # Im Chat sieht man einen angefangenen Entwurf und schreibt mit einem Enter daran weiter
