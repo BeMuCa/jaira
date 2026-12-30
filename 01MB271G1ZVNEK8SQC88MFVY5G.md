@@ -22,7 +22,7 @@ commits:
   - ba6c5d38fca9f7ca029a81521b84dd2f26e3e301
   - c8649a014177e82a4c65a33cb05550a3819f9584
 created-at: 2026-12-30T00:54:13Z
-updated-at: 2026-12-30T01:43:13Z
+updated-at: 2026-12-30T01:43:16Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -130,3 +130,4 @@ question: ""
 - **2026-12-30 01:39 · Berk** — waiting: Schluss-Hunt ueber die ganze Aenderung (frischer Agent) since 02:39
 - **2026-12-30 01:43 · Berk** — bughunt: change: blocker: core/gitrepo/anybranch.go:113 - class: commits come back out of order although the function promises oldest first, so the pane shows a later patch of a file above the earlier one. Two places: (1) line 113-114: when a copy on HEAD replaces a newer copy from a branch, it takes the slot of that copy instead of its own; (2) line 42-44: CommitsForTicket hands over the HEAD commits oldest first and, within one second, in random map order, while git keeps the given order on a tie and line 143 reverses it, so HEAD commits of one second (a rebased branch) come back reversed or shuffled; the one-second test covers only commits off HEAD. Example for (1): master has first (one) and second (one to two), first is cherry-picked later to release/1; the pane showed +one -one +two before the cherry-pick and -one +two +one after it. All code is still shown, only the order is wrong; (1) is new with this change, (2) was already random before it. ran: overlay tests on CommitsOnAnyBranch and ticketDiff (1: every run; 2: 4 of 4 calls wrong with 5 commits of one second)
 - **2026-12-30 01:43 · Berk** — bughunt: change: core/gitrepo/anybranch.go:48 - class: a revision given to git log without a closing -- is refused when a file or directory at the board root has that name; example: a tracked file HEAD at the root (on a case-insensitive disk also head) gives fatal: ambiguous argument HEAD: both revision and filename, and the pane says Diff unavailable where CommitsForTicket alone still finds the commit and the diff was shown before. Same missing -- in line 72 and in derive.go:142 (that one is older). ran: overlay test with a file HEAD. Not a blocker: a rare name, and it ends in an error, not a wrong diff
+- **2026-12-30 01:43 · Berk** — bughunt: change: internal/tui/diffpane.go:372 - class: a git failure that used to read as no commits is now an error, and its text starts with the whole git command, so the pane cuts off the reason; example: a board in a directory that is no git repository shows a red Diff unavailable with git log --source --format=%H%x00%S... and never the words not a git repository; before the change it said No diff yet. ran: overlay test, ticketDiff in an empty directory, noticeRows at width 80. Not a blocker: there is no diff to show either way
