@@ -3,5 +3,6 @@
 - Send again what you wrote under the shared name and nobody fetched yet: after your key has moved, it does not count as yours any more.
 - Run `jaira whoami --set <name>` and `jaira whoami --join` on the other computer instead of `jaira people alias` when the name you want to add stands on the list with only message keys: `alias` refuses that now with exit 3, as whoever has a key on a line reads its messages.
 - Expect `jaira people distrust` to leave a line alone that has your name but not your computer: it may be somebody else's with the same git name, and the answer says what to run if it is yours.
-- Read `other_keys` in `jaira whoami --set|--join|--here --json` for the keys of other computers on your line (`beside`) and on the lines you left (`left`).
+- Read `other_keys` in `jaira whoami --set|--join|--here --json` for the keys of other computers on your line (`beside`) and on the lines you left (`left`), and for lines that have your own key still (`elsewhere`).
+- Do what `jaira whoami` says when your key also stands on another line, as after a changed git name: it names the commands that move it.
 - Run `jaira whoami` again when `jaira whoami --join` exits 3 with `line_changed`: the name has gone to another line of the people list since, so jaira does not join it.

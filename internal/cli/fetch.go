@@ -205,7 +205,7 @@ notifications are turned off in ~/.jaira/settings.json ("notify-off": true).`,
 			// Every command starts a fetch in the background, so this is where
 			// a name chosen on this computer reaches each board it is used on.
 			// Not getting there costs nothing: the next fetch tries again.
-			_ = linkName(s.Root)
+			_, _ = linkName(s.Root)
 			// The same goes for a mailbox that waits for a fetch that can create it.
 			// In the background nobody would read that it was done.
 			if box := refs.Mail(); !background && box != nil && box.Wanted() {

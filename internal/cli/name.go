@@ -147,6 +147,9 @@ type otherKeys struct {
 	Beside []string `json:"beside"`
 	// Left are on the lines this computer stood on before, by name.
 	Left map[string][]string `json:"left"`
+	// Elsewhere are the lines that have this computer's own key beside others', see
+	// people.List.Elsewhere.
+	Elsewhere []string `json:"elsewhere"`
 }
 
 // lines says them to the person.
@@ -159,17 +162,27 @@ func (k otherKeys) lines() []string {
 		}
 		out = append(out, fmt.Sprintf("What you sent from the line %s and nobody fetched yet does not count as yours any more: send it again.", inbox.Written(name)))
 	}
+	for _, name := range k.Elsewhere {
+		out = append(out, elsewhereLine(name))
+	}
 	if len(k.Beside) > 0 {
 		out = append(out, fmt.Sprintf("Message keys of other computers on your line, which can read what is written to you: %s. If one is not yours, run: jaira people distrust <fingerprint>.", strings.Join(k.Beside, ", ")))
 	}
 	return out
 }
 
+// elsewhereLine says that this computer's key stands on the line name too, and the way out.
+func elsewhereLine(name string) string {
+	return fmt.Sprintf("This computer's message key also stands on the line %s, beside those of other computers, so it opens what is written to %s. "+
+		"If that line is an agent's of yours, leave it. If it was yours: git config user.name %s, then jaira whoami --set <your name>, then git's name back.",
+		inbox.Written(name), inbox.Written(name), shellWord(name))
+}
+
 // writeName writes the person at this computer onto the people list of the
 // board at dir, under name and with their user id. shown, where not nil, is the line they
 // said is them: another one that has the name by now is left alone.
 func writeName(dir, name string, how people.How, shown *people.Person) (otherKeys, error) {
-	others := otherKeys{Beside: []string{}, Left: map[string][]string{}}
+	others := otherKeys{Beside: []string{}, Left: map[string][]string{}, Elsewhere: []string{}}
 	s, r := nameBoard(dir)
 	if s == nil {
 		return others, errNoList
@@ -208,6 +221,7 @@ func writeName(dir, name string, how people.How, shown *people.Person) (otherKey
 	if p := l.ByID(me.ID); p != nil {
 		others.Beside = inbox.Fingerprints(p.OtherKeys(me))
 	}
+	others.Elsewhere = l.Elsewhere(me)
 	return others, nil
 }
 
@@ -267,20 +281,19 @@ func joinLine(dir, name string, shown *people.Person) (otherKeys, error) {
 // linkName puts the name of this computer on the people list of the board at
 // dir where that takes no answer: nobody has the name, or the entry is found
 // by git and nobody's id is on it. Anything else is left for openQuestion.
-func linkName(dir string) error {
+func linkName(dir string) (otherKeys, error) {
 	name := coreidentity.MachineName()
 	if name == "" || coreidentity.ByEnv() {
-		return nil
+		return otherKeys{}, nil
 	}
 	list, me := coreidentity.Lookup(dir)
 	if list.ByID(me.ID) != nil || list.Unsaid(me) != nil {
-		return nil
+		return otherKeys{}, nil
 	}
 	if p := list.Find(name); p != nil && p != list.Entry(me) {
-		return nil
+		return otherKeys{}, nil
 	}
-	_, err := writeName(dir, name, people.Link, nil)
-	return err
+	return writeName(dir, name, people.Link, nil)
 }
 
 // forAgent reports whether an agent runs this command. One whose harness gives
@@ -411,10 +424,12 @@ func settleName(a asker, dir string) {
 		if !online {
 			return
 		}
-		err := linkName(dir)
-		var others otherKeys
+		others, err := linkName(dir)
 		switch q.Ask {
 		case "":
+			for _, line := range others.lines() {
+				a.say("%s", line)
+			}
 			if err != nil {
 				a.say("jaira: not on this board's people list yet: %v", err)
 			}
@@ -599,7 +614,7 @@ func answerFromPage(dir string, a web.NameAnswer) error {
 	case "set":
 		if err = coreidentity.SetMachineName(a.Name); err == nil {
 			// What fails here is asked again, or done by the next fetch.
-			_ = linkName(dir)
+			others, _ = linkName(dir)
 		}
 	case "join":
 		// The page's yes names no line. While the key is on somebody's, the question is
@@ -623,7 +638,7 @@ func answerFromPage(dir string, a web.NameAnswer) error {
 	case errors.Is(err, people.ErrBadName):
 		return fmt.Errorf("%w: %v", web.ErrInvalid, err)
 	}
-	if err == nil && len(others.Left) > 0 {
+	if err == nil && len(others.Left)+len(others.Elsewhere) > 0 {
 		// The page has no place for an answer: the inbox says it.
 		if s, _ := nameBoard(dir); s != nil {
 			now := time.Now().UTC()

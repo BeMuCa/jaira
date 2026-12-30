@@ -136,6 +136,12 @@ before a ticket is written rather than after.`,
 					fmt.Fprintf(w, "             yes: jaira whoami --join, no: jaira whoami --here <another name>\n")
 				}
 			}
+			if !coreidentity.ByEnv() {
+				list, git := coreidentity.Lookup(g.dir)
+				for _, name := range list.Elsewhere(git) {
+					fmt.Fprintf(w, "Your key:    %s\n", elsewhereLine(name))
+				}
+			}
 			if st == nil {
 				return nil
 			}

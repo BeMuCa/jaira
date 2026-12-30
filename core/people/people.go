@@ -464,21 +464,26 @@ func (p *Person) Is(q *Person) bool {
 	return slices.ContainsFunc(theirs, func(m string) bool { return slices.Contains(mine, m) })
 }
 
-// Of are the lines me stands on: the one with their id, one git's names find that has their
-// key, and every other one with their key and another computer's beside it, as git may have
-// called me something else then. Their key alone on a line is somebody's who shares the home
-// directory, such as an agent under JAIRA_USER.
+// Of are the lines me stands on: the one with their id, and one git's names find that
+// has their key. The same key elsewhere is told by Elsewhere.
 func (l *List) Of(me Me) []*Person {
-	lines := []*Person{l.ByID(me.ID), l.ByGit(me)}
-	for i := range l.People {
-		if l.People[i].Shared(me) {
-			lines = append(lines, &l.People[i])
-		}
-	}
 	var out []*Person
-	for _, p := range lines {
+	for _, p := range []*Person{l.ByID(me.ID), l.ByGit(me)} {
 		if p != nil && p.Has(me) && !slices.Contains(out, p) {
 			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// Elsewhere are the names of the other lines that have me's key beside another computer's.
+// The list does not say why: git may have called me something else then, or it is the line of
+// an agent under JAIRA_USER with the same home directory. So nothing moves me's key from there.
+func (l *List) Elsewhere(me Me) []string {
+	of, out := l.Of(me), []string{}
+	for i := range l.People {
+		if p := &l.People[i]; me.Key != "" && slices.Contains(p.Keys, me.Key) && p.Shared(me) && !slices.Contains(of, p) {
+			out = append(out, p.Name)
 		}
 	}
 	return out
@@ -534,8 +539,8 @@ func (l *List) Claim(me Me, name string, how How) (bool, error) {
 		p = &l.People[len(l.People)-1]
 	}
 	// An entry only git's name found stays: that name can be shared, and
-	// nobody asked whether its person is this one. Link leaves no line at all.
-	for from := l.leaving(me, p); from != nil && how != Link; from = l.leaving(me, p) {
+	// nobody asked whether its person is this one.
+	for from := l.leaving(me, p); from != nil; from = l.leaving(me, p) {
 		p = l.leave(from, p, me)
 	}
 	if !slices.Contains(p.Tokens, idKey+me.ID) {
@@ -572,12 +577,13 @@ func (l *List) leave(from, to *Person, me Me) *Person {
 		to.Aliases = append(append(to.Aliases, from.Name), from.Aliases...)
 		return l.join(to, from)
 	}
+	theirs := from.Has(Me{ID: me.ID})
 	from.Tokens = slices.DeleteFunc(from.Tokens, func(t string) bool { return t == idKey+me.ID })
 	if i := slices.Index(from.Keys, me.Key); i >= 0 {
 		from.Keys = slices.Delete(from.Keys, i, i+1)
 		to.takeMail(&Person{Keys: []string{me.Key}})
-		// With another id there the off is about whoever that is.
-		to.setMailboxOff(to.MailboxOff() || from.MailboxOff() && !from.HasID())
+		// With another computer's id alone there the off is about whoever that is.
+		to.setMailboxOff(to.MailboxOff() || from.MailboxOff() && (theirs || !from.HasID()))
 	}
 	return to
 }

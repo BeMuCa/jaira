@@ -690,25 +690,34 @@ func TestTwoComputersWithOneChosenNameAreNotSplit(t *testing.T) {
 	}
 }
 
-// He changed git's name before he says who he is: his key is found on the shared line all
-// the same. And where the remote refuses the list, nothing is said to have moved.
-func TestAKeyIsFoundUnderAnOldGitName(t *testing.T) {
+// He changed git's name before he says who he is: the list does not say whose the old line
+// is, so his key stays there, and jaira says so with the way out, which works. Where the
+// remote refuses the list, nothing is said to have moved.
+func TestAKeyUnderAnOldGitNameIsTold(t *testing.T) {
 	ada, bob, _ := oldSharedLine(t)
 	his := ownPrint(t, bob, "dev")
 	gitRun(t, bob, "config", "user.name", "bob")
-	remote := strings.TrimSpace(gitOut(t, bob, "remote", "get-url", "origin"))
-	hook := filepath.Join(remote, "hooks", "pre-receive")
+	const told = "also stands on the line dev"
+	typed(t, on(t, bob), "Bob\n", "init")
+	if out := typed(t, bob, "", "whoami"); !strings.Contains(out, told) || !strings.Contains(out, "git config user.name dev") {
+		t.Errorf("whoami does not say where his key is:\n%s", out)
+	}
+	if out := typed(t, bob, "", "whoami", "--set", "Bob"); !strings.Contains(out, told) {
+		t.Errorf("--set does not say where his key is:\n%s", out)
+	}
+	gitRun(t, bob, "config", "user.name", "dev")
+	hook := filepath.Join(strings.TrimSpace(gitOut(t, bob, "remote", "get-url", "origin")), "hooks", "pre-receive")
 	if err := os.WriteFile(hook, []byte("#!/bin/sh\nexit 1\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	before := peopleOn(t, bob)
-	if out := typed(t, on(t, bob), "", "whoami", "--set", "Bob"); strings.Contains(out, "send it again") || !strings.Contains(out, "does not have it yet") || peopleOn(t, bob) != before {
+	if out := typed(t, bob, "", "whoami", "--set", "Bob"); strings.Contains(out, "send it again") || !strings.Contains(out, "does not have it yet") || peopleOn(t, bob) != before {
 		t.Errorf("told as done though the remote refused it:\n%s", out)
 	}
 	if err := os.Remove(hook); err != nil {
 		t.Fatal(err)
 	}
-	if out := typed(t, bob, "", "whoami", "--set", "Bob"); !strings.Contains(out, "send it again") {
+	if out := typed(t, bob, "", "whoami", "--set", "Bob"); !strings.Contains(out, "send it again") || strings.Contains(out, told) {
 		t.Errorf("not said that the key has moved:\n%s", out)
 	}
 	if ownPrint(t, bob, "Bob") != his || strings.Count(lineOf(t, bob, "dev"), "jaira-key-v1.") != 1 {
@@ -717,6 +726,32 @@ func TestAKeyIsFoundUnderAnOldGitName(t *testing.T) {
 	for _, dir := range []string{ada, bob} {
 		wantMailbox(t, dir, "on")
 	}
+}
+
+// An agent under JAIRA_USER has the keys of the computers it runs on on a line of its own.
+// The person at one of them says who they are: the agent keeps its key, the person their mailbox.
+func TestAnAgentOnTwoComputersKeepsItsKey(t *testing.T) {
+	ada, grace := sharedBoard(t)
+	typed(t, on(t, ada), "", "whoami", "--set", "Ada L")
+	typed(t, ada, "", "mailbox", "on")
+	for _, dir := range []string{ada, grace} {
+		t.Setenv("JAIRA_USER", "bot")
+		typed(t, on(t, dir), "", "mailbox", "on")
+		typed(t, dir, "", "inbox")
+	}
+	typed(t, grace, "", "mailbox", "off")
+	t.Setenv("JAIRA_USER", "")
+	typed(t, on(t, ada), "", "fetch")
+	before := lineOf(t, ada, "bot")
+	if strings.Count(before, "jaira-key-v1.") != 2 {
+		t.Fatalf("not two computers of one agent:\n%s", peopleOn(t, ada))
+	}
+	typed(t, ada, "", "whoami", "--set", "Ada L")
+	typed(t, ada, "", "whoami", "--set", "Ada Lovelace")
+	if after := lineOf(t, ada, "bot"); after != before {
+		t.Errorf("the agent's line was\n%s\nand is\n%s", before, after)
+	}
+	wantMailbox(t, ada, "on")
 }
 
 // Who only shares a git name with a line takes no key off it, and is told what to do.

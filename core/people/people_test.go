@@ -378,11 +378,15 @@ func TestAComputerTakesOnlyItsOwnKey(t *testing.T) {
 		{"joins, somebody else is off", "Berk: id=pc, jaira-key-P\ndev: id=o, mailbox=off, jaira-key-M, jaira-key-O\n", "Berk", Join,
 			"Berk: id=pc, id=mine, jaira-key-M, jaira-key-P\ndev: id=o, mailbox=off, jaira-key-O\n"},
 		{"git calls it something else now", "old: jaira-key-M, jaira-key-O\nolder: x, id=x, jaira-key-M\n", "Bob", Rename,
-			"Bob: dev, id=mine, jaira-key-M\nold: jaira-key-O\nolder: x, id=x\n"},
+			"Bob: dev, id=mine\nold: jaira-key-M, jaira-key-O\nolder: x, id=x, jaira-key-M\n"}, // told by Elsewhere
+		{"joins, off itself on its two computers", "Berk: id=pc, jaira-key-P\nBernd: id=mine, id=o, mailbox=off, jaira-key-M, jaira-key-O\n", "Berk", Join,
+			"Berk: dev, id=pc, mailbox=off, id=mine, jaira-key-M, jaira-key-P\nBernd: id=o, mailbox=off, jaira-key-O\n"},
 		{"git calls it something else now, linked", "old: jaira-key-M, jaira-key-O\n", "Bob", Link,
 			"Bob: dev, id=mine\nold: jaira-key-M, jaira-key-O\n"}, // nobody was asked
 		{"an agent has the same key", "bot: jaira-key-M\n", "Bob", Rename,
 			"Bob: dev, id=mine\nbot: jaira-key-M\n"},
+		{"an agent has the same key on two computers", "Berk: dev, id=mine, jaira-key-M\nbot: mailbox=off, jaira-key-M, jaira-key-O\n", "Berk", Rename,
+			"Berk: dev, id=mine, jaira-key-M\nbot: mailbox=off, jaira-key-M, jaira-key-O\n"},
 		{"is somebody else", "Anna: dev, id=o, jaira-key-M, jaira-key-O\n", "Bob", Rename,
 			"Anna: dev, id=o, jaira-key-O\nBob: id=mine, jaira-key-M\n"},
 		{"is somebody else, linked", "Anna: dev, id=o, jaira-key-M, jaira-key-O\n", "Bob", Link,
