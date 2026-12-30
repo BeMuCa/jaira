@@ -20,7 +20,7 @@ related:
   - 01MAY8X26VZYCYV52FXF52P4MZ
 commits: []
 created-at: 2026-12-28T18:21:36Z
-updated-at: 2026-12-30T07:11:36Z
+updated-at: 2026-12-30T07:38:36Z
 updated-by: Sascha
 worker-on: "73ae-5413-18d7-ffe3-8431 2026-12-30T07:11:12Z"
 claimed-by: NVV6MG-1678767
@@ -49,3 +49,4 @@ claimed-at: 2026-12-30T07:11:35Z
 
 ## Progress
 - **2026-12-30 07:10 · Sascha** — Teamlead 2026-12-30: one worker carries M9JEDZ and DQTME4 together in the worktree jaira-m9jedz, one branch; each ticket keeps its own checklist and lanes, commits name both ids, 'jaira export <id>' for the second ticket file. Bughunt and review may read the common diff once and are noted on both. Subagents on sonnet/haiku; blockers only, edges as notes; touched tests through 'heavy'; push to origin, no PR.
+- **2026-12-30 07:38 · Sascha** — waiting: affected tests (background) since 07:38

@@ -32,8 +32,9 @@ type Record struct {
 	Pane   string // the tab's pane, or bg-<id> of a background session
 	Ticket string // as it was handed to spawn.sh: see Handle
 	Lane   string // worker, dispatch, or the one lane it was started on
-	// Also are the further tickets one worker carries beside Ticket.
-	Also     []string
+	// Also are the further tickets one worker carries beside Ticket, comma
+	// separated: one string keeps a Record comparable.
+	Also     string
 	Worktree string
 	Herdr    string // hc, claude-bg, or the path of the herdr binary
 	Since    time.Time
@@ -49,7 +50,7 @@ func (r Record) Handle() string { return ticket.Handle(strings.ToUpper(r.Ticket)
 
 // Covers reports whether r was started for the ticket with this handle.
 func (r Record) Covers(handle string) bool {
-	return strings.EqualFold(r.Handle(), handle) || slices.ContainsFunc(r.Also, func(a string) bool {
+	return strings.EqualFold(r.Handle(), handle) || slices.ContainsFunc(strings.Split(r.Also, ","), func(a string) bool {
 		return strings.EqualFold(ticket.Handle(strings.ToUpper(a)), handle)
 	})
 }
@@ -93,10 +94,7 @@ func Records(common string) ([]Record, error) {
 				kv[k] = v
 			}
 		}
-		r := Record{Pane: kv["pane"], Ticket: kv["ticket"], Lane: kv["lane"], Worktree: kv["worktree"], Herdr: kv["herdr"], Shared: kv["shared"] == "1"}
-		if kv["also"] != "" {
-			r.Also = strings.Split(kv["also"], ",")
-		}
+		r := Record{Pane: kv["pane"], Ticket: kv["ticket"], Lane: kv["lane"], Also: kv["also"], Worktree: kv["worktree"], Herdr: kv["herdr"], Shared: kv["shared"] == "1"}
 		// server-<ID> is no terminal: server.sh writes it for reap.sh, for the
 		// worktree of a ticket brought home from another machine.
 		if r.Pane == "" || r.Ticket == "" || strings.HasPrefix(r.Pane, "server-") {

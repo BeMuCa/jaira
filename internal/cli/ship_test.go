@@ -2,6 +2,7 @@ package cli
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -222,5 +223,28 @@ func TestAHuntReadsWhatAJoinedMemberCommittedBefore(t *testing.T) {
 	got := jsonOf(t, dir, "hunt", ha)
 	if got["read"] != "fix" || len(got["whole"].([]any)) != 1 || got["whole"].([]any)[0] != "b.go" {
 		t.Errorf("hunt after b joined = %v, want b.go read whole", got)
+	}
+}
+
+// One review over the common diff: the reviewer moves each ticket of the
+// group with its own outputs, and each passes its gate on the shared commit.
+func TestOneReviewOverAGroupPassesTheGateOfEveryTicket(t *testing.T) {
+	dir, _, commit := prGateFixture(t)
+	var hs []string
+	for _, title := range []string{"first", "second"} {
+		h := fmt.Sprint(jsonCLI(t, dir, "create", title, "--goal", "g", "--context", "c", "--dod", "d")["handle"])
+		mustCLI(t, dir, "dod", h, "1", "--done", "--proof", "p")
+		mustCLI(t, dir, "set", h, "outcome-what=w", "outcome-why=y", "outcome-resolves=r")
+		mustCLI(t, dir, "move", h, "--to", "review", "--force")
+		hs = append(hs, h)
+	}
+	mustCLI(t, dir, "ship", "create", "batch", hs[0], hs[1])
+	commit("feat(" + hs[0] + ", " + hs[1] + "): the common work")
+	for _, h := range hs {
+		mustCLI(t, dir, "set", h, "review-summary=read the common diff", "review-gaps=note: none", "review-verdict=accept", "review-check=nothing to try")
+		mustCLI(t, dir, "move", h, "--to", "signoff")
+		if got := jsonCLI(t, dir, "show", h)["status"]; got != "signoff" {
+			t.Errorf("%s is in %v, want signoff", h, got)
+		}
 	}
 }
