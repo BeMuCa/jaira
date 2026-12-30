@@ -18,7 +18,7 @@ commits:
   - 2a838256d5d3e47783f6244f5ab69492949ff774
   - e077f9f3679e4e34ba2793f2a69e36c13c74ecf3
 created-at: 2026-12-30T00:54:22Z
-updated-at: 2026-12-30T06:51:01Z
+updated-at: 2026-12-30T06:51:04Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -73,3 +73,4 @@ review-gaps: "own lookup of a handle replaced by handlesOf (internal/cli/pr.go),
 - **2026-12-30 06:40 · Berk** — worked: critique on opus-5-6 low (by jaira move)
 - **2026-12-30 06:40 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
 - **2026-12-30 06:51 · Berk** — bughunt: change: internal/cli/tickets.go:198-201 - class: the goal warning fires on a goal that says itself what is wanted, because "see/like/as/wie" within the first 4 words followed by a ticket reference, or "same ... as/last ticket", is taken as pointing away; example: "Users see ticket 12 and its follow-ups in one view" warns points at "ticket 12"; also "People see the last ticket they opened when they start the board again", "Links like #12 open the ticket in the browser", "Readers see issue #40 linked from the board", "Search accepts handles like ZX93X2 in any case". Not marked blocker: a stderr hint only, the goal is written all the same; but the jaira skill tells the agent to reword then. ran: overlay test calling goalPointsAway over these strings; "jaira create" on a throwaway board (exit 0, warned)
+- **2026-12-30 06:51 · Berk** — bughunt: change: internal/cli/tickets.go:198-214 - class: common ways of pointing at another ticket give no warning; examples: "Wie in Ticket 8, nur ohne Herdr" and "Wie bei ZX93X2, fuer Epics" (in/bei is allowed only in the "das gleiche wie" branch, not in the start-of-goal branch), "Like in ticket 8 but for Windows", "Analog zu Ticket 8", "Same as zx93x2 for epics" (lower-case handle, which commands accept), "Same as README says and same as ticket 8" (only the first match is judged, an unknown handle there ends the check). Not a blocker: hint only. ran: overlay test calling goalPointsAway; "jaira create --goal \"Wie in Ticket 8, ohne Herdr\"" (exit 0, silent)
