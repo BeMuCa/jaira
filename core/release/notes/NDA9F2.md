@@ -1,3 +1,3 @@
 - Connect a second computer for workers with `jaira worker setup` on the new one and `jaira worker setup --send` on the one you already use; compare the code both screens show before answering y.
 - Set how many workers run on a computer with `jaira worker max <n>` instead of editing `max-workers` in ~/.jaira/settings.json; `jaira worker setup --check` shows what is still missing.
-- Add `--autostart` to `jaira worker setup` to have `jaira worker listen` start after login (systemd --user); the number of workers is also on the TUI settings page (S), "Workers on this computer".
+- Set the number of workers on the TUI settings page (S) too: "Workers on this computer".

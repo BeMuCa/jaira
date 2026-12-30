@@ -1,7 +1,7 @@
 ---
 id: 01MAZ18HEJ6T00CSAXSKNDA9F2
 title: "Einen zweiten Computer einrichten: ein Befehl auf jeder Seite, keine Skripte"
-status: in-progress
+status: testing
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -19,7 +19,7 @@ related:
   - 01MAZ0W76FQQP7KTD9BZY1ZRXJ
 commits: []
 created-at: 2026-12-28T19:15:29Z
-updated-at: 2026-12-30T15:18:06Z
+updated-at: 2026-12-30T15:30:46Z
 updated-by: Sascha
 claimed-by: NX2CFP-59277
 claimed-at: 2026-12-30T13:30:10Z
@@ -29,12 +29,13 @@ outcome-resolves: "one command per side, code compared by the person, at most tw
 executed-by: sonnet-5-6 medium
 review-summary: none
 review-gaps: none
-test-verdict: "pass: after the fix: internal/cli, internal/tui, core/queue, core/settings, wintrap, role shipped green, vet and windows vet ok. DoD 10 left for the person. whole suite: not run yet"
-hunt-verdict: "fail: setup reports success when the key did not reach the people list (+4 smaller)"
+test-verdict: "pass: internal/cli green, vet ok after the second fix. DoD 10 left for the person. whole suite: not run yet"
+hunt-verdict: "fail: third reading, 3 blockers: autostart service (kills workers on restart; lacks JAIRA_USER/branch prefix) and --send stopping on an old computer's Confirm error"
 round: 3
 back-from: testing
 back-by: lane
-back-count: 2
+back-count: "0"
+question: ""
 ---
 
 # Einen zweiten Computer einrichten: ein Befehl auf jeder Seite, keine Skripte
@@ -108,3 +109,13 @@ back-count: 2
 - **2026-12-30 15:17 · Sascha** — bughunt: change: internal/cli/workers_pair.go:407 - class: --send treats every Confirm error as 'confirmed here, not signed' and still ends exit 0; example: all re-confirms fail (key on another of your lines, people list unreadable) - warnings, then 'No new key is waiting. Confirmed before: .' with an empty list; read
 - **2026-12-30 15:17 · Sascha** — hunt report: 5 findings, all change, notes on NDA9F2 | read as a diff since 6c434a174: settings.go, COMMANDS.md, workers_autostart/pair/setup(+tests), tui/settings.go, with the callers in remote, inbox trust, refsync; settings_test.go: its new test and the test list | not checked: a real systemd --user service and two real computers; full test suite not run, only my probes
 - **2026-12-30 15:17 · Sascha** — bughunt: done at e1778d539 - fix check, 5 findings (5 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/queue/suggest.go core/queue/suggest_test.go core/release/notes/NDA9F2.md core/settings/settings.go core/settings/settings_test.go docs/COMMANDS.md internal/cli/workers.go internal/cli/workers_autostart.go internal/cli/workers_pair.go internal/cli/workers_pair_test.go internal/cli/workers_setup.go internal/cli/workers_setup_test.go internal/tui/settings.go internal/tui/settings_workers_test.go
+- **2026-12-30 15:26 · Sascha** — waiting: bug hunt of the second correction (subagent) since 16:26
+- **2026-12-30 15:28 · Sascha** — bughunt: change: blocker: internal/cli/workers_autostart.go:102 - class: the listener service has the default KillMode=control-group, so whatever stops or restarts the unit kills every process the listener ever started, and the new 'restart' makes a second 'setup --autostart' do that; example: workers run on the server (claude --bg, detached, still in the unit's cgroup; this includes a claude daemon the listener was first to start), the person runs setup again, they die mid-work. Same with 'systemctl --user stop' and Restart=on-failure (listenUnit, line 45). ran: own transient unit with a 'setsid -f sleep' child, systemctl --user restart killed the child. Not run with real claude workers.
+- **2026-12-30 15:28 · Sascha** — bughunt: change: blocker: internal/cli/workers_pair.go:419 - class: 'setup --send' stops on any Confirm error of an already confirmed computer, before it looks at the new ones; example: this computer holds two names (git 'ada' + 'ada-work' in ~/.jaira/identity) and one confirmed computer's key stands on the 'ada-work' line only: node.Peers() counts it, Confirm(st.name='ada') answers 'no key with that fingerprint ... on the line of ada', exit 1, on every run, so no new computer can be confirmed with --send (before this round: a warning and go on). ran: scratch go test in internal/cli (people trust ada-work <fp> --own, then setup --send)
+- **2026-12-30 15:28 · Sascha** — bughunt: change: blocker: internal/cli/workers_autostart.go:39 - class: the service lacks environment variables of the setup shell that the listener reads, so it acts differently from the computer that was set up; example: JAIRA_USER=ada exported, 'setup --autostart' says Done, the service runs without it, goes under git's name, counts 0 confirmed and 0 allowed computers and hears nobody. JAIRA_BRANCH_PREFIX (workers_remote.go workerBranch) is missing the same way: starts use feat/. ran: scratch go test - setup under JAIRA_USER, then 'setup --check' and 'worker listen --once' with it unset print 'no computer is allowed to start workers here yet'
+- **2026-12-30 15:28 · Sascha** — bughunt: change: internal/cli/workers_autostart.go:39 - class: SSH_AUTH_SOCK is no longer put into the unit on the assumption that the user manager has its own; example: passphrase key in an ssh-agent started by the shell, the user manager has no such variable: setup says Done (is-active only), the listener logs fetch errors and hears nothing. read
+- **2026-12-30 15:28 · Sascha** — hunt report: 4 findings, all change (3 blockers), as notes on NDA9F2 | read as a diff since the last round: workers_autostart.go, workers_pair.go, workers_pair_test.go, with their callers and callees | not checked: real claude --bg workers under the systemd unit (only the cgroup kill with a probe process), the ssh-agent case (read only)
+- **2026-12-30 15:28 · Sascha** — bughunt: done at 083630c81 - fix check, 4 findings (4 change, 3 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/queue/suggest.go core/queue/suggest_test.go core/release/notes/NDA9F2.md core/settings/settings.go core/settings/settings_test.go docs/COMMANDS.md internal/cli/workers.go internal/cli/workers_autostart.go internal/cli/workers_pair.go internal/cli/workers_pair_test.go internal/cli/workers_setup.go internal/cli/workers_setup_test.go internal/tui/settings.go internal/tui/settings_workers_test.go
+- **2026-12-30 15:29 · Sascha** — third round, asking (not fixing). Findings, verbatim in the bughunt notes of 15:28: (1) autostart unit: default KillMode=control-group, a restart kills the workers the listener started; (2) 'setup --send' stops on any Confirm error of an already confirmed computer, so no new one can be confirmed; (3) the unit lacks env the listener reads (JAIRA_USER, JAIRA_BRANCH_PREFIX); plus one smaller: SSH_AUTH_SOCK. Why the loop goes on: the DoD is right, but a systemd service is a second environment and each round finds one more difference; it cannot be tried here with real workers. (2) is my own regression from round 2, a five-line fix.
+Options: A (Recommended) take --autostart out of this ticket (DoD 8 moves to a follow-up ticket, to be tried on a real Linux box), fix (2), then the remaining hunt and review. B keep it and fix all four (KillMode=process, pass the env, refuse what cannot be passed), one more round, more findings likely, still unproven on real systemd. Code on origin/feat/nda9f2 is at 083630c81 and green on internal/cli; whole suite not run yet.
+- **2026-12-30 15:30 · Sascha** — answer: decision (teamlead 2026-12-30): hunt: A - move autostart (DoD 8) into its own follow-up ticket, mark it superseded here with that proof, fix the --send blocker. Then on to review and signoff; only data loss or a rights hole still blocks.

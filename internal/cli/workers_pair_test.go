@@ -2,13 +2,13 @@ package cli
 
 import (
 	"context"
-	"errors"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/BeMuCa/jaira/core/settings"
 )
@@ -20,13 +20,12 @@ func setup(t *testing.T, dir, typed string, args ...string) (string, error) {
 	for _, k := range []string{"JAIRA_SESSION_ID", "CLAUDE_SESSION_ID", "CLAUDECODE"} {
 		t.Setenv(k, "")
 	}
-	// The listener at the end would run until ended.
-	old, wait := systemctl, settleFor
-	systemctl, settleFor = func(...string) error { return nil }, 0
-	t.Cleanup(func() { systemctl, settleFor = old, wait })
 	var out strings.Builder
 	cmd := newRoot("test")
-	cmd.SetContext(context.Background())
+	// The listener at the end of a run goes on until its context ends.
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	cmd.SetContext(ctx)
 	cmd.SetArgs(append([]string{"-C", dir, "worker", "setup"}, args...))
 	cmd.SetIn(strings.NewReader(typed))
 	cmd.SetOut(&out)
@@ -49,7 +48,7 @@ func TestWorkerSetupPairsTwoComputers(t *testing.T) {
 	typedAtTerminal(t, true)
 
 	// The new computer first: nothing to confirm yet, but its key is published.
-	if out, err := setup(t, server, "\n", "--autostart"); err == nil {
+	if out, err := setup(t, server, "\n"); err == nil {
 		t.Fatalf("set up alone:\n%s", out)
 	}
 	// --check on the laptop says what is missing and publishes nothing.
@@ -65,13 +64,13 @@ func TestWorkerSetupPairsTwoComputers(t *testing.T) {
 	if err != nil {
 		t.Fatalf("send: %v\n%s", err, sent)
 	}
-	if out, err := setup(t, server, "\n", "--autostart"); err == nil {
+	if out, err := setup(t, server, "\n"); err == nil {
 		t.Fatalf("set up without a yes:\n%s", out)
 	}
 	if out, _ := setup(t, server, "", "--check"); !strings.Contains(out, "no computer may start workers here") {
 		t.Fatalf("something was allowed without a yes:\n%s", out)
 	}
-	ran, err := setup(t, server, "y\n", "--autostart")
+	ran, err := setup(t, server, "y\n")
 	if err != nil {
 		t.Fatalf("run: %v\n%s", err, ran)
 	}
@@ -87,7 +86,7 @@ func TestWorkerSetupPairsTwoComputers(t *testing.T) {
 	for _, c := range []struct {
 		dir  string
 		args []string
-	}{{server, []string{"--autostart"}}, {laptop, []string{"--send"}}} {
+	}{{server, nil}, {laptop, []string{"--send"}}} {
 		if out, err := setup(t, c.dir, "", c.args...); err != nil || strings.Contains(out, "[y/N]") {
 			t.Errorf("second run %v: %v\n%s", c.args, err, out)
 		}
@@ -99,24 +98,6 @@ func TestWorkerSetupPairsTwoComputers(t *testing.T) {
 	}{{server, []string{"--send"}}, {laptop, nil}} {
 		if out, err := setup(t, c.dir, "y\ny\n", c.args...); err == nil || !strings.Contains(err.Error(), "this computer") {
 			t.Errorf("wrong computer %v: %v\n%s", c.args, err, out)
-		}
-	}
-}
-
-func TestAutostartWithoutSystemdSaysSo(t *testing.T) {
-	old := systemctl
-	systemctl = func(...string) error { return errors.New("no bus") }
-	t.Cleanup(func() { systemctl = old })
-	if err := installListen(nil, nil); err == nil || !strings.Contains(err.Error(), "no systemd --user") {
-		t.Errorf("got %v", err)
-	}
-}
-
-func TestListenUnitQuotesPaths(t *testing.T) {
-	got := listenUnit("/opt/my tools/jaira", `/home/a/50% "done"`, map[string]string{"PATH": "/usr/bin", "JAIRA_HOME": "/j$h"})
-	for _, want := range []string{`ExecStart="/opt/my tools/jaira" -C "/home/a/50%% \"done\"" worker listen`, `Environment="PATH=/usr/bin"`, `Environment="JAIRA_HOME=/j$h"`} {
-		if !strings.Contains(got, want) {
-			t.Errorf("missing %s in\n%s", want, got)
 		}
 	}
 }
@@ -141,7 +122,7 @@ func TestWorkerSetupPairsUnderTwoGitNames(t *testing.T) {
 		t.Fatal(err, out)
 	}
 
-	first, err := setup(t, server, "ada\ny\n", "--autostart")
+	first, err := setup(t, server, "ada\ny\n")
 	if err != nil {
 		t.Fatalf("new computer: %v\n%s", err, first)
 	}
@@ -174,7 +155,7 @@ func TestWorkerSetupFailsWhenTheKeyIsNotPushed(t *testing.T) {
 	if err := os.WriteFile(hook, []byte("#!/bin/sh\nexit 1\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := setup(t, server, "y\n", "--autostart"); err == nil || !strings.Contains(err.Error(), "did not reach the people list") {
+	if got, err := setup(t, server, "y\n"); err == nil || !strings.Contains(err.Error(), "did not reach the people list") {
 		t.Errorf("got %v\n%s", err, got)
 	}
 }

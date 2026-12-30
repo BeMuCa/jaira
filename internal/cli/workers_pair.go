@@ -194,7 +194,7 @@ func requirePerson(what string) error {
 }
 
 func newWorkerSetupCmd() *cobra.Command {
-	var send, check, autostart bool
+	var send, check bool
 	cmd := &cobra.Command{
 		Use:   "setup",
 		Short: "Connect this computer to your others for workers: one command on each side",
@@ -210,8 +210,8 @@ suggestion for this computer, unless it is set already. It asks only what is ope
 A person runs these at a terminal; --check runs anywhere.`,
 		Args: noArgs(),
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			if send && check || autostart && (send || check) {
-				return fail(ExitUsage, "usage", "--send, --check and --autostart do not go together")
+			if send && check {
+				return fail(ExitUsage, "usage", "--send and --check do not go together")
 			}
 			if _, err := openStore(); err != nil {
 				return err
@@ -228,11 +228,10 @@ A person runs these at a terminal; --check runs anywhere.`,
 			if send {
 				return setupSend(cmd)
 			}
-			return setupRun(cmd, autostart)
+			return setupRun(cmd)
 		},
 	}
 	cmd.Flags().BoolVar(&send, "send", false, "on the computer you already use: confirm the new one from here")
-	cmd.Flags().BoolVar(&autostart, "autostart", false, "run 'jaira worker listen' by itself after login, as a systemd --user service, instead of here")
 	cmd.Flags().BoolVar(&check, "check", false, "say what is missing and the next command; changes nothing")
 	return cmd
 }
@@ -343,7 +342,7 @@ func setupState(cmd *cobra.Command, r *bufio.Reader, side string) (*remote.Node,
 	return node, st, nil
 }
 
-func setupRun(cmd *cobra.Command, autostart bool) error {
+func setupRun(cmd *cobra.Command) error {
 	w, r := cmd.OutOrStdout(), bufio.NewReader(cmd.InOrStdin())
 	node, st, err := setupState(cmd, r, sideRun)
 	if err != nil {
@@ -386,9 +385,6 @@ func setupRun(cmd *cobra.Command, autostart bool) error {
 		fmt.Fprintf(w, "max-workers set to %d, suggested for this computer; change it with: jaira worker max <n>\n", n)
 	}
 	fmt.Fprintln(w, "On the other computer run, if not done yet: jaira worker setup --send")
-	if autostart {
-		return installListen(cmd, node)
-	}
 	release := holdListen(node)
 	if release == nil {
 		fmt.Fprintln(w, "Done. 'jaira worker listen' runs here already.")
@@ -413,11 +409,11 @@ func setupSend(cmd *cobra.Command) error {
 	// Confirmed before: confirming again signs what did not reach the remote then.
 	var before []string
 	for _, peer := range st.others {
-		switch _, err := node.Box.Confirm(st.name, peer.Fingerprint, true, nil); {
-		case errors.Is(err, inbox.ErrNotSigned):
-			fmt.Fprintf(w, "warning: %s is confirmed here, but not signed for the others: %v - run this again\n", peer.Fingerprint, err)
-		case err != nil:
-			return fail(ExitError, "error", "%s: %v", peer.Fingerprint, err)
+		// One that cannot be signed again - its key stands under another of this
+		// person's names - must not keep a new computer from being confirmed.
+		if _, err := node.Box.Confirm(st.name, peer.Fingerprint, true, nil); err != nil {
+			fmt.Fprintf(w, "warning: %s is confirmed here, but could not be signed again for the others: %v\n", peer.Fingerprint, err)
+			continue
 		}
 		before = append(before, peer.Fingerprint)
 	}
@@ -434,6 +430,9 @@ func setupSend(cmd *cobra.Command) error {
 	}
 	if err := keepSide(node, sideSend); err != nil {
 		return err
+	}
+	if done == 0 && len(before) == 0 {
+		return fail(ExitError, "not_signed", "no new key is waiting, and none confirmed before could be signed again: see the warnings above")
 	}
 	if done == 0 {
 		fmt.Fprintf(w, "No new key is waiting. Confirmed before: %s. For a new computer, run 'jaira worker setup' on it first, then this again.\n", strings.Join(before, ", "))
