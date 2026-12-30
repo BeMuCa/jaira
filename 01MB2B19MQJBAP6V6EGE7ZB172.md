@@ -1,7 +1,7 @@
 ---
 id: 01MB2B19MQJBAP6V6EGE7ZB172
 title: "Eine Settings-Seite zeigt alles, was jaira regelmaessig von selbst tut, und wie oft"
-status: critique
+status: optimize
 ready: true
 creator: Berk
 assignee: Berk
@@ -21,7 +21,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:01Z
-updated-at: 2026-12-30T11:29:49Z
+updated-at: 2026-12-30T11:29:50Z
 updated-by: Berk
 claimed-by: 7ZB172-worker
 claimed-at: 2026-12-30T11:03:08Z
@@ -93,3 +93,4 @@ back-count: 1
 - **2026-12-30 11:25 · Berk** — bughunt: done at e5397a59b - first hunt, 5 findings (5 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: README.md core/bgrun/bgrun.go core/mod/builtin/jaira-cockpit/hooks/intervals.ts core/mod/builtin/jaira-cockpit/hooks/mail.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/tests/intervals.test.ts core/refsync/prpoll.go core/release/notes/7ZB172.md core/selfupdate/cache.go core/settings/recurring.go core/settings/recurring_test.go core/settings/settings.go core/settings/settings_test.go core/shipped/shipped.sha256 docs/COMMANDS.md internal/cli/fetch.go internal/cli/fetchcost_test.go internal/cli/refs.go internal/cli/web.go internal/cli/workers_remote.go internal/tui/idle_test.go internal/tui/model.go internal/tui/recurring.go internal/tui/recurring_test.go internal/tui/refs.go internal/tui/refwatch_test.go internal/tui/settings.go internal/tui/updatecheck.go
 - **2026-12-30 11:29 · Berk** — round 2: all five findings fixed. Ceilings: ticket files 10 s (so it is never longer than the look at the refs), other computers and the phone 1 min, questions from an open page 10 s, messages 10 min. The first hunt read register.tsx, model.go and internal/cli as diff plus surroundings, not whole; that is enough here, as the change touches only their timers.
 - **2026-12-30 11:29 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
+- **2026-12-30 11:29 · Berk** — worked: critique on opus-5-6 low (by jaira move)
