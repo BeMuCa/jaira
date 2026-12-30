@@ -40,6 +40,9 @@ type Box struct {
 	Dir string
 	// Me is every name this user is known by, the jaira name first.
 	Me []string
+	// Names is Me as the given list has it, which may be newer than Me; nil, or an
+	// answer of nil, is Me.
+	Names func(*people.List) []string
 	// Link puts the user's id on their line of the list before the line gets its first
 	// key: a line without one is not known as theirs again. It refuses a name that is
 	// somebody else's. nil links nothing.
@@ -63,11 +66,23 @@ func (b *Box) now() time.Time {
 var errNobody = errors.New("nobody to write as: set git's user.name first")
 
 // me is the name this user writes under, "" when nothing says who that is.
-func (b *Box) me() string {
-	if len(b.Me) == 0 || b.Me[0] == identity.Unknown {
+func (b *Box) me() string { return first(b.Me) }
+
+// meOn is me on the list l.
+func (b *Box) meOn(l *people.List) string {
+	if b.Names != nil {
+		if names := b.Names(l); names != nil {
+			return first(names)
+		}
+	}
+	return b.me()
+}
+
+func first(names []string) string {
+	if len(names) == 0 || names[0] == identity.Unknown {
 		return ""
 	}
-	return b.Me[0]
+	return names[0]
 }
 
 // sendAttempts bounds how often a send is redone after losing a race.
@@ -119,7 +134,7 @@ func (b *Box) Send(m Mail) (Sent, error) {
 	if err := b.Repo.Usable(); err != nil {
 		return done, err
 	}
-	to, from := Slug(m.To), Slug(m.From)
+	to := Slug(m.To)
 	var lost error
 	moved, last := false, ""
 	for i := range sendAttempts {
@@ -148,6 +163,8 @@ func (b *Box) Send(m Mail) (Sent, error) {
 			}
 			return done, fmt.Errorf("%s %w", m.To, ErrNoKey)
 		}
+		m.From = b.meOn(l) // the fetch may have brought another name for them
+		from := Slug(m.From)
 		how := joining
 		if stands := b.Mailbox(l); stands == MailboxWanted {
 			how = wantedBefore

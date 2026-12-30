@@ -183,7 +183,7 @@ func TestAMailboxOffline(t *testing.T) {
 	if off.Wanted() || stands(t, ada) != MailboxOn {
 		t.Error("ada's mailbox changed")
 	}
-	if got, err := off.OpenMailbox(); got != MailboxOn || off.Wanted() {
+	if got, err := off.OpenMailbox(); got != MailboxOn || err != nil || off.Wanted() {
 		t.Errorf("a yes for a mailbox that is on: %v, %v, kept %v", got, err, off.Wanted())
 	}
 	if err := ada.CloseMailbox(); err != nil {

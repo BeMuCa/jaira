@@ -34,7 +34,8 @@ const MailboxUse = "A mailbox lets the people on this board write to you, and yo
 const MailboxLater = "Your mailbox is created with the first fetch that can: this board needs a remote that is reachable and lets you push, and a ticket that was sent there."
 
 // MailboxFile remembers, in the repository's state directory, that the user of the
-// name in it asked for a mailbox which could not be put on the people list yet.
+// names in it, one a line, asked for a mailbox which could not be put on the people
+// list yet. All their names, since the list may give them another one by then.
 const MailboxFile = "mailbox-wanted"
 
 // ErrNoMailbox means the user has no mailbox of their own, so nobody could check
@@ -49,7 +50,7 @@ func HasMailbox(p *people.Person) bool {
 
 // Mailbox is where the user stands on the list l.
 func (b *Box) Mailbox(l *people.List) Mailbox {
-	p := l.Find(b.me())
+	p := l.Find(b.meOn(l))
 	switch {
 	case HasMailbox(p):
 		return MailboxOn
@@ -66,14 +67,14 @@ func (b *Box) Mailbox(l *people.List) Mailbox {
 func (b *Box) Wanted() bool {
 	raw, err := os.ReadFile(filepath.Join(b.Dir, MailboxFile))
 	// Somebody else may use this clone too, and their yes is not this user's.
-	return err == nil && slices.Contains(b.Me, strings.TrimSpace(string(raw)))
+	return err == nil && slices.ContainsFunc(strings.Split(string(raw), "\n"), func(n string) bool { return slices.Contains(b.Me, n) })
 }
 
 func (b *Box) want() error {
 	if err := os.MkdirAll(b.Dir, 0o755); err != nil {
 		return err
 	}
-	return ticket.WriteAtomic(filepath.Join(b.Dir, MailboxFile), []byte(b.me()+"\n"))
+	return ticket.WriteAtomic(filepath.Join(b.Dir, MailboxFile), []byte(strings.Join(b.Me, "\n")+"\n"))
 }
 
 func (b *Box) unwant() error {
@@ -142,7 +143,10 @@ func (b *Box) OpenMailbox() (Mailbox, error) {
 			return b.Mailbox(l), err
 		}
 	}
-	if stands := b.Mailbox(l); stands == MailboxOn || stands == MailboxOff {
+	switch stands := b.Mailbox(l); stands {
+	case MailboxOn:
+		return stands, nil // this computer joins with the next fetch, asked or not
+	case MailboxOff:
 		return stands, err
 	}
 	return MailboxWanted, b.want()
@@ -158,9 +162,9 @@ func (b *Box) CloseMailbox() error {
 	if err := b.unwant(); err != nil {
 		return err
 	}
-	_, _, err := people.Update(b.Repo, func(l *people.List) (bool, error) { return l.SetMailbox(b.me(), false), nil })
+	_, _, err := people.Update(b.Repo, func(l *people.List) (bool, error) { return l.SetMailbox(b.meOn(l), false), nil })
 	if err != nil {
-		if l, e := people.Load(b.Repo); e == nil && !HasMailbox(l.Find(b.me())) {
+		if l, e := people.Load(b.Repo); e == nil && !HasMailbox(l.Find(b.meOn(l))) {
 			return nil // there was none to switch off
 		}
 	}
@@ -183,8 +187,8 @@ func (b *Box) PublishKey() (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	switch p := l.Find(b.me()); {
-	case HasMailbox(p):
+	switch {
+	case HasMailbox(l.Find(b.meOn(l))):
 		return b.publishKey(l, joining)
 	case b.Wanted():
 		wrote, err := b.publishKey(l, wantedBefore)
@@ -198,7 +202,7 @@ func (b *Box) PublishKey() (bool, error) {
 
 // publishKey is PublishKey for the list l, by the right of how.
 func (b *Box) publishKey(l *people.List, how opening) (bool, error) {
-	me := b.me()
+	me := b.meOn(l)
 	if me == "" {
 		return false, errNobody
 	}
@@ -213,15 +217,16 @@ func (b *Box) publishKey(l *people.List, how opening) (bool, error) {
 	word, wrote := m.key().Word, false
 	if p := l.Find(me); p == nil || !slices.Contains(p.Keys, word) || how == askedNow && p.MailboxOff() {
 		if l, wrote, err = people.Update(b.Repo, func(l *people.List) (bool, error) {
-			if !how.may(l.Find(me)) {
-				return false, nil // switched off meanwhile
-			}
 			linked := false
 			if how != joining && b.Link != nil {
 				var err error
 				if linked, err = b.Link(l); err != nil {
 					return false, err
 				}
+			}
+			me = b.meOn(l) // this list is newer, and linked now
+			if !how.may(l.Find(me)) {
+				return false, nil // switched off meanwhile
 			}
 			added, err := l.AddKey(me, word)
 			on := l.SetMailbox(me, true)

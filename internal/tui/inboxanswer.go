@@ -142,10 +142,11 @@ func (m *Model) giveAnswer() {
 		return
 	}
 	m.answering = nil
+	was, i := m.noteRows, m.commsIdx
 	m.loadInbox()
 	// Its row is gone by the reader's own doing, as after x.
 	m.commsGone = ""
-	m.commsIdx = min(m.commsIdx, max(0, len(m.inboxEntries)-1))
+	m.commsIdx, _ = m.nearestNote(was, i)
 	m.answerStatus = "answered; an open cockpit of this project passes it on within a minute, or else the next one that opens"
 }
 

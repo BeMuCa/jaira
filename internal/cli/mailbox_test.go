@@ -214,3 +214,67 @@ func TestAKeptYesSaysWhyItWaits(t *testing.T) {
 	}
 	wantMailbox(t, ada, "on")
 }
+
+// The list that comes with a fetch can have the person under their git name while this
+// computer goes by a chosen one. The mailbox is on that line, not on a second one, and
+// what others send there arrives.
+func TestTheMailboxIsOnTheLineTheListHasThePersonOn(t *testing.T) {
+	for _, first := range [][]string{{"mailbox", "on"}, {"fetch"}, {"inbox"}, {"mailbox"}} {
+		t.Run(strings.Join(first, " "), func(t *testing.T) {
+			ada, grace := sharedBoard(t)
+			on(t, ada)
+			url := strings.TrimSpace(gitOut(t, ada, "remote", "get-url", "origin"))
+			gitRun(t, ada, "remote", "remove", "origin")
+			typed(t, ada, "", "whoami", "--set", "Igor")
+			if len(first) == 1 {
+				typed(t, ada, "", "mailbox", "on") // kept
+			}
+			knowPerson(t, on(t, grace), "ada") // a line under the git name, nobody's id on it
+			typed(t, grace, "", "mailbox", "on")
+
+			on(t, ada)
+			gitRun(t, ada, "remote", "add", "origin", url)
+			typed(t, ada, "", first...)
+			wantMailbox(t, ada, "on")
+			if n := strings.Count(peopleOn(t, ada), "jaira-key-v1."); n != 2 {
+				t.Fatalf("%d keys, want one of each:\n%s", n, peopleOn(t, ada))
+			}
+			on(t, grace)
+			gitRun(t, grace, "checkout", "--quiet", "-b", "talk")
+			gitRun(t, grace, "commit", "--quiet", "--allow-empty", "-m", "start")
+			if out, err := runAndSend(t, grace, "msg", "ada", "are you there?", "--about", "talk"); err != nil {
+				t.Fatalf("msg: %v\n%s", err, out)
+			}
+			if out := typed(t, on(t, ada), "", "inbox"); !strings.Contains(out, "are you there?") {
+				t.Errorf("the message is not in the inbox:\n%s", out)
+			}
+		})
+	}
+}
+
+// A yes for a name that turns out to be somebody else's waits until the person has
+// said who they are, and is still theirs then.
+func TestAKeptYesOutlivesATakenName(t *testing.T) {
+	ada, grace := sharedBoard(t)
+	on(t, ada)
+	url := strings.TrimSpace(gitOut(t, ada, "remote", "get-url", "origin"))
+	gitRun(t, ada, "remote", "remove", "origin")
+	typed(t, ada, "", "whoami", "--set", "Igor")
+	typed(t, ada, "", "mailbox", "on")
+	typed(t, on(t, grace), "", "whoami", "--set", "Igor")
+	typed(t, grace, "", "mailbox", "on")
+	on(t, ada)
+	gitRun(t, ada, "remote", "add", "origin", url)
+	for range 2 {
+		if said := stderrOf(t, func() { typed(t, ada, "", "fetch") }); !strings.Contains(said, "whoami --here") {
+			t.Errorf("fetch says %q", said)
+		}
+		wantMailbox(t, ada, "pending")
+	}
+	typed(t, ada, "", "whoami", "--here", "Igor of the desk")
+	typed(t, ada, "", "fetch")
+	wantMailbox(t, ada, "on")
+	if n := strings.Count(peopleOn(t, ada), "jaira-key-v1."); n != 2 {
+		t.Errorf("%d keys, want one of each", n)
+	}
+}

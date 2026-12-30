@@ -2,10 +2,12 @@ package tui
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"charm.land/lipgloss/v2"
 
@@ -245,5 +247,28 @@ func TestWhatIsPastedGoesIntoTheAnswer(t *testing.T) {
 	press(m, "enter")
 	if got := given(t); len(got) != 1 || got[0] != "two lines" {
 		t.Errorf("answers = %q", got)
+	}
+}
+
+// After an answer the cursor is on the row next to the one that left, however many
+// headings and messages there are.
+func TestTheCursorStaysNextToTheAnsweredQuestion(t *testing.T) {
+	m := newInboxModel(t, 120, 35)
+	for _, n := range []string{"1", "2", "3", "4"} {
+		askInChat(t, m, n, map[string]any{"question": "Question " + n + "?", "asked": "2026-12-26T10:00:0" + n + ".000Z"})
+	}
+	var waiting []inbox.Entry
+	for i := range 5 {
+		waiting = append(waiting, inbox.Entry{Key: fmt.Sprint("mail", i), Kind: inbox.Message, Ask: inbox.AskInfo, From: "grace", Text: "hello", At: time.Now()})
+	}
+	recordInbox(t, m, waiting...)
+	press(m, "i")
+	m.commsIdx = len(m.noteRows) - 1
+	last := m.noteRows[len(m.noteRows)-2].id()
+	press(m, "enter")
+	press(m, "1")
+	press(m, "enter")
+	if r, ok := m.selectedNote(); !ok || r.id() != last || chatQuestions(m) != 3 {
+		t.Errorf("selected %q (%v), want %q of %d questions", r.id(), ok, last, chatQuestions(m))
 	}
 }

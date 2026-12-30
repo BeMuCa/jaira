@@ -1,7 +1,7 @@
 ---
 id: 01MAVJY9KFK1KY9S9TA3ZX93X2
 title: "Ein Postfach legt jede Person selbst an: jaira init fragt danach, der Chat-Tab bietet es an"
-status: critique
+status: in-progress
 ready: true
 creator: Berk
 assignee: Berk
@@ -20,7 +20,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:30Z
-updated-at: 2026-12-30T01:15:08Z
+updated-at: 2026-12-30T01:29:12Z
 updated-by: Berk
 claimed-by: ZX93X2-worker
 claimed-at: 2026-12-27T23:48:38Z
@@ -28,12 +28,12 @@ executed-by: opus-5-6 medium
 outcome-what: "A mailbox is created by its person: 'jaira init' asks at a terminal, the Chat tab (i, then C) explains it and o creates it, 'jaira mailbox on|off' does both. A fetch, 'jaira inbox', 'jaira msg', 'jaira answering on' and the page Messages of 'jaira web' no longer put a message key on the people list by themselves; only another computer of somebody with a mailbox still joins. Chat tab and page list people with a mailbox and people there are messages with. 'jaira msg' to somebody without one, or with it off, says so and sends nothing."
 outcome-why: "The chat listed everybody who was active in 30 days, also people who never used jaira, and the key was published without asking. Alone on a project nobody needs a chat."
 outcome-resolves: "All items but the one a person sees. Class: every path that wrote the key unasked goes through Box.PublishKey, which asks for a mailbox first. Checked: concurrency (off is read again on the newest list inside the leased write and once more before a message goes out; a kept yes never undoes an off), error paths (offline and unshared boards keep the yes, a refused push keeps it and is told, no git repository is an error), input (joined lines, token twice, two people in one clone, a name not linked yet), permissions (a key a stranger puts on a line can make that person's computer add its public key too; it is told)."
-review-summary: "internal/cli/web.go: the help says opening the page publishes the key; say that 'jaira mailbox on' does"
-review-gaps: "none left: the reading of the recent authors in the TUI went with its last caller; identity.Active stays, 'jaira people' and 'jaira msg' use it"
-test-verdict: "fail: no git repository is taken for no remote yet"
-hunt-verdict: "fail: bughunt done at 5d747f973, 6 change, 2 blockers (a mailbox under an unlinked name, a kept yes overrules a later off)"
-round: 3
-back-from: critique
+review-summary: "none"
+review-gaps: "the second list of who can be chatted with (Chat tab and jaira web) is one function now, inbox.CircleOf; the reading of the recent authors in both went with its last caller, 'jaira people' still uses it. Left: identity.LinkEntry beside cli linkName, since one runs inside the leased write of the key and refuses a taken name, the other pushes on its own and is silent"
+test-verdict: "fail: 'mailbox on' offline with the mailbox on already answers with an error"
+hunt-verdict: "fail: bughunt done at 6ac5bb150, 3 change, 1 blocker (key on a second line when the fetched list has the person under their git name)"
+round: 4
+back-from: testing
 back-by: lane
 back-count: 1
 ---
@@ -100,3 +100,12 @@ back-count: 1
 - **2026-12-30 01:15 · Berk** — critique: the help of 'jaira web' still said that opening the page publishes the message key; corrected. Else the shape stands: one rule in inbox.CircleOf and Box.PublishKey, read by the board, the page and the commands
 - **2026-12-30 01:15 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-30 01:15 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-30 01:15 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-30 01:15 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-30 01:22 · Berk** — bughunt: change: blocker: core/inbox/mailbox.go:221-232 (publishKey), also :49 Mailbox and :160 CloseMailbox (read) - class: b.me() is the name from before the fetch, but Link works on the list that came with it. Where that list ties this computer to a line of another name (one under its git name, without an id), LinkEntry puts the id on that line and AddKey(me) opens a second line under the chosen name with the key and no id; after that the person acts as the first line. Example: jaira name igor, git name igorgit; the name was chosen while offline, meanwhile the list got a line igorgit (another computer's 'mailbox on', or 'jaira people alias'). 'jaira mailbox on' says on, the list has 'igor: key' and 'igorgit: id'; the next 'jaira mailbox' says none. With a mailbox on at the other computer, 'jaira msg igor' of somebody else says 'Sent to igor' and the message never shows in the reader's 'jaira inbox'. The same comes from a kept yes through 'jaira fetch' (internal/cli/fetch.go:208-212: linkName first, then PublishKey with the refs.Me from before) and 'jaira inbox'. It is the rest of the first blocker of the earlier hunt; ran: this build on a throwaway board, three homes, all three ways
+- **2026-12-30 01:22 · Berk** — bughunt: change: core/inbox/mailbox.go:66-78 (Wanted, want) - class: a kept yes is found again only by the name the person had then, and the chosen name is not among a person's names once the list has them under another; so it is dropped without a word and the file mailbox-wanted stays. Example 1: yes given offline as igor, a line igorgit without id arrives, the background fetch links it: 'jaira mailbox' says none, 'jaira fetch' creates nothing. Example 2: igor belongs to somebody else: 'jaira fetch' says 'could not be created yet' once, the next 'jaira mailbox' says none instead of pending. Not marked a blocker: 'jaira mailbox' does tell that there is none, and asking again works; ran: throwaway board, both examples
+- **2026-12-30 01:22 · Berk** — bughunt: change: internal/tui/inboxanswer.go:148 (giveAnswer) - class: the cursor counts rows of noteRows since the merge (headings and shown entries), but is still held in bounds by len(inboxEntries), which has no headings and does have messages and folded entries; ackEntry was adapted (nearestNote), this was not. Example 1: four questions of chats, the last one answered: the cursor jumps to the middle one. Example 2: the same with five waiting messages: the cursor stands below the last row, nothing is selected and the pane says 'The selected entry is gone.' No data is lost; blame names the line as older, the row model it now meets came with the merge 85c658bd3; ran: a scratch test through go test -overlay
+- **2026-12-30 01:22 · Berk** — hunt report: 3 findings, all change, 1 a blocker, as notes here | read whole: core/identity/name.go, internal/cli/fetch.go, core/inbox/mailbox.go, internal/tui/inboxanswer.go; read as a diff with callers: core/inbox box, trust, look, chat, derive, core/people, core/refsync, internal/cli mailbox, msg, name, people, answering, workers_remote, web, web_messages, internal/tui inbox, refs, model, the page's sources; tests of core/inbox (all), internal/tui and internal/cli (mailbox, chat, inbox, page patterns) pass | not checked: the built page bundle, the page in a browser, the board in a real terminal, docs only skimmed; the board (tui) with a stale name read only. The hunter had read the ticket with 'jaira show' before the skill, so the eyes were not fresh
+- **2026-12-30 01:22 · Berk** — bughunt: done at 6ac5bb150 - fix check, 3 findings (3 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: README.md core/identity/name.go core/inbox/box.go core/inbox/box_test.go core/inbox/chat.go core/inbox/control.go core/inbox/derive.go core/inbox/inbox.go core/inbox/inbox_test.go core/inbox/look.go core/inbox/mailbox.go core/inbox/mailbox_test.go core/inbox/trust.go core/inbox/trustmodel_test.go core/people/people.go core/people/people_test.go core/refsync/mail_test.go core/refsync/refsync.go core/release/notes/ZX93X2.md core/remote/remote_test.go core/web/messages.go core/web/ui/dist/assets/index-CzB2FZvu.js core/web/ui/dist/index.html core/web/ui/src/entities/message/model/types.ts core/web/ui/src/pages/messages/ui/MessagesPage.svelte docs/COMMANDS.md docs/adr/0080-sync-messages-are-encrypted-and-signed.md internal/cli/answering.go internal/cli/board.go internal/cli/fetch.go internal/cli/home.go internal/cli/inbox.go internal/cli/mailbox.go internal/cli/mailbox_test.go internal/cli/msg.go internal/cli/msg_test.go internal/cli/name.go internal/cli/name_test.go internal/cli/people.go internal/cli/root.go internal/cli/tickets.go internal/cli/web.go internal/cli/web_messages.go internal/cli/web_messages_test.go internal/cli/web_source.go internal/cli/workers_remote.go internal/cli/workers_remote_test.go internal/tui/inbox.go internal/tui/inbox_test.go internal/tui/mailbox_test.go internal/tui/model.go internal/tui/movedetail_test.go internal/tui/refs.go internal/tui/view.go
+- **2026-12-30 01:23 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-30 01:29 · Berk** — why Box.Names: who the user is on the people list is asked of the list in hand, not of the names read before the fetch; every read and write of the own mailbox goes through Box.meOn. A kept yes is filed under all names of the person, so it survives the list giving them another one

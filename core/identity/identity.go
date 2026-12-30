@@ -27,7 +27,12 @@ func Current(dir string) string {
 // Lookup is the people list of the board at dir and what this computer knows
 // of the person at it.
 func Lookup(dir string) (*people.List, people.Me) {
-	return People(dir), people.Me{ID: UserID(), Git: gitConfig(dir, "user.name"), Email: gitConfig(dir, "user.email")}
+	return People(dir), Me(dir)
+}
+
+// Me is what this computer knows of the person at dir without the people list.
+func Me(dir string) people.Me {
+	return people.Me{ID: UserID(), Git: gitConfig(dir, "user.name"), Email: gitConfig(dir, "user.email")}
 }
 
 // currentIn is Current from what was already read, so Aliases asks git for

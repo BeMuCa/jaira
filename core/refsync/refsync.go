@@ -1688,9 +1688,11 @@ func (y *Syncer) Mail() *inbox.Box {
 	if !ok {
 		return nil
 	}
+	me := sync.OnceValue(func() people.Me { return identity.Me(y.Store.Root) })
 	return &inbox.Box{Repo: y.Repo, Home: home, Dir: y.RepoState(), Me: y.Me, Agent: identity.ByEnv(),
-		Held: func() []string { return identity.Held(y.Store.Root) },
-		Link: func(l *people.List) (bool, error) { return identity.LinkEntry(y.Store.Root, l) }}
+		Names: func(l *people.List) []string { return identity.NamesOn(l, me()) },
+		Held:  func() []string { return identity.Held(y.Store.Root) },
+		Link:  func(l *people.List) (bool, error) { return identity.LinkEntry(y.Store.Root, l) }}
 }
 
 // Remote is this computer towards the user's other ones, or nil where Mail is.

@@ -117,7 +117,7 @@ func LinkEntry(dir string, l *people.List) (bool, error) {
 	if _, err := EnsureUserID(); err != nil {
 		return false, err
 	}
-	_, me := Lookup(dir)
+	me := Me(dir)
 	if l.ByID(me.ID) != nil {
 		return false, nil
 	}
@@ -126,4 +126,15 @@ func LinkEntry(dir string, l *people.List) (bool, error) {
 		err = fmt.Errorf("%w. If that is you, run 'jaira whoami --join'; if not, 'jaira whoami --here <another name>'", err)
 	}
 	return changed, err
+}
+
+// NamesOn is AliasesIn for a person who chose a name on this computer: the name they
+// go by can be another one on a list that was fetched just now. nil for anybody else,
+// whom every list finds under the names they have already.
+func NamesOn(l *people.List, me people.Me) []string {
+	if MachineName() == "" || ByEnv() {
+		return nil
+	}
+	me.ID = UserID() // LinkEntry may have made it since
+	return AliasesIn(l, me)
 }
