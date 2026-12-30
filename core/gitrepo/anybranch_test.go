@@ -136,6 +136,23 @@ func TestCommitsOnAnyBranch(t *testing.T) {
 			r.git("checkout", "-q", "master")
 			return []string{a, r.git("rev-parse", "feat/two")}
 		}, false, []string{"feat/two", "feat/one"}},
+		{"one line added at two places in one second, on one branch and on two", func(r repoT, tk *ticket.Ticket) []string {
+			r.write("f", "1\n2\n3\n4\n5\n6\n7\n8\n9\n")
+			r.git("commit", "-q", "-m", "f")
+			r.git("checkout", "-q", "-b", "feat/one")
+			r.write("f", "x\n1\n2\n3\n4\n5\n6\n7\n8\n9\n")
+			r.git("commit", "-q", "-m", "feat("+handle+"): a", "--date", "2026-01-01T10:00:00Z")
+			a := r.git("rev-parse", "HEAD")
+			r.write("f", "x\n1\n2\n3\n4\n5\n6\n7\n8\n9\nx\n")
+			r.git("commit", "-q", "-C", "HEAD")
+			b := r.git("rev-parse", "HEAD")
+			r.git("checkout", "-q", "-b", "feat/two", "master")
+			r.write("f", "1\n2\n3\n4\nx\n5\n6\n7\n8\n9\n")
+			r.git("commit", "-q", "-C", "feat/one")
+			c := r.git("rev-parse", "HEAD")
+			r.git("checkout", "-q", "master")
+			return []string{a, b, c}
+		}, false, []string{"feat/two", "feat/one"}},
 		{"a copy whose lines moved", func(r repoT, tk *ticket.Ticket) []string {
 			r.write("f", "1\n2\n3\n4\n5\n6\n7\n8\n")
 			r.git("commit", "-q", "-m", "f")
@@ -148,10 +165,12 @@ func TestCommitsOnAnyBranch(t *testing.T) {
 			r.git("cherry-pick", "feat/old")
 			return []string{r.git("rev-parse", "HEAD")}
 		}, true, nil},
-		{"theirs by full id, and by a ticket file that is only in the commit", func(r repoT, tk *ticket.Ticket) []string {
+		{"theirs by full id, and by a ticket file only that branch has", func(r repoT, tk *ticket.Ticket) []string {
 			r.git("checkout", "-q", "-b", "feat/other")
 			r.commit("a", "feat(01KZTT3XZ2YQBX93TTSRZZZZZ9): a\n\nlike "+handle)
 			r.commit(".jaira/tickets/01KZTT3XZ2YQBX93TTSRYYYYY8-t.md", "feat(YYYYY8): b\n\nlike "+handle)
+			r.commit("c", "feat(XXXXX7): c\n\nlike "+handle)
+			r.commit(".jaira/tickets/01KZTT3XZ2YQBX93TTSRXXXXX7-t.md", "the ticket file comes later")
 			r.git("checkout", "-q", "master")
 			return nil
 		}, false, nil},
@@ -194,7 +213,11 @@ func TestCommitsOnAnyBranch(t *testing.T) {
 			r := repoT{
 				git: func(args ...string) string {
 					t.Helper()
-					out, err := exec.Command("git", append([]string{"-C", dir}, args...)...).CombinedOutput()
+					// Each call has its own committer time: the order never rests on a tie.
+					when = when.Add(time.Hour)
+					cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)
+					cmd.Env = append(os.Environ(), "GIT_COMMITTER_DATE="+when.Format(time.RFC3339))
+					out, err := cmd.CombinedOutput()
 					if err != nil {
 						t.Fatalf("git %s: %v\n%s", strings.Join(args, " "), err, out)
 					}

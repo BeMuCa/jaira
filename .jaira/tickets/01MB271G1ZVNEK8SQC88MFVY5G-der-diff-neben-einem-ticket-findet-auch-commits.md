@@ -19,8 +19,9 @@ commits:
   - 6102b25ac04099a1a6a0115a075c78970db3c853
   - 8d8891b716acb010086808ad43c26a4d61507c7e
   - cf5a3b239d069069e03b1b7766b9e2896f41ea4d
+  - ba6c5d38fca9f7ca029a81521b84dd2f26e3e301
 created-at: 2026-12-30T00:54:13Z
-updated-at: 2026-12-30T01:24:41Z
+updated-at: 2026-12-30T01:35:11Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -31,13 +32,13 @@ outcome-why: "Gesucht wurde nur ein Branch mit dem Ticketnamen, sonst HEAD. Lage
 outcome-resolves: "R68J0X, 3ADC5S, BKHK32 und JAS3WT zeigen im echten Repo ihren Code. Geprueft: gleichzeitige Aenderung (nur lesend), Fehlerwege (git-Fehler erscheint als rote Meldung), ungewoehnliche Eingaben (HEAD ohne Commit, kaputte ID, fehlende und abgekuerzte Commits, Kopien), Rechte (nur gepruefte IDs gehen an git). Offen fuer die Person: der Punkt 'seen by a person'."
 executed-by: opus-5-6 medium
 review-summary: none
-round: 4
+round: 5
 back-from: testing
 back-by: lane
-back-count: 2
+back-count: "0"
 review-gaps: "Entfernt: eine unnoetige Listenkopie in CommitsOnAnyBranch. Gelassen: CommitsForTicket als eigene erste Suche, damit das Stempeln auf Tickets unberuehrt bleibt; BranchesNamingTicket als eigene Funktion, sie nennt alle Branches fuer eine Ablehnung und keine Commits."
 test-verdict: "pass: core/gitrepo, internal/tui, core/release, internal/wintrap und der Manifest-Test gruen (RC=0) auf 8d8891b71, vet fuer Windows und macOS sauber; whole suite: not run yet. DoD 1-6 im Baum geprueft, 7 bleibt fuer die Person. Auf dem Demo-Board im Terminal (180 breit) gesehen: Code vom fremden Branch mit Branchname, eigener Branch wie bisher, 'No code found' ohne Commit. Fehlerweg: kaputte Branch-Refs und flacher Klon stoeren die Suche nicht; jaira move nach done stempelt keine Commits fremder Branches (exit 3). Schreibt nichts, daher keine zwei Schreiber."
-hunt-verdict: "fail: bughunt done at cf5a3b239, 3 Blocker in anybranch.go"
+hunt-verdict: "fail: bughunt done at ba6c5d38f, 1 Blocker (sameLines)"
 ---
 
 # Der Diff neben einem Ticket findet auch Commits auf einem Sammel-Branch
@@ -45,9 +46,9 @@ hunt-verdict: "fail: bughunt done at cf5a3b239, 3 Blocker in anybranch.go"
 ## Definition of Done
 
 - [x] Nennt ein Commit auf irgendeinem lokalen oder Remote-Branch das Ticket, zeigt der Diff diese Commits, auch wenn der Branch anders heisst und nicht ausgecheckt ist; die Zeile darueber nennt den Branch; Test
-  proof: TestCommitsOnAnyBranch (core/gitrepo, 13 Lagen), TestTicketDiffFindsCommitsOnABranchOfAnotherName (internal/tui)
+  proof: TestCommitsOnAnyBranch und TestCommitsOnAnyBranchKeepsTheOrderOfOneSecond (core/gitrepo), TestTicketDiffFindsCommitsOnABranchOfAnotherName (internal/tui)
 - [x] Auf einem Sammel-Branch zeigt der Diff nur die Commits dieses Tickets, nicht die der anderen; Test
-  proof: TestTicketDiffFindsCommitsOnABranchOfAnotherName: other.go eines anderen Tickets fehlt; TestCommitsOnAnyBranch/named_in_passing
+  proof: TestTicketDiffFindsCommitsOnABranchOfAnotherName: other.go eines anderen Tickets fehlt; TestCommitsOnAnyBranch/named_in_passing und /theirs_by_full_id...
 - [x] Gibt es keinen Commit, sagt die Meldung verstaendlich beides: der Code liegt noch auf einem anderen Rechner, oder das Ticket hat keinen Code; Test
   proof: TestTicketDiffSaysWhyThereAreNoRows; nicht vorhandene notierte Commits: TestUnshowableCommitIsDiffUnavailableNotNoChanges
 - [x] Ein Ticket mit eigenem Branch verhaelt sich wie bisher; Test
@@ -101,3 +102,14 @@ hunt-verdict: "fail: bughunt done at cf5a3b239, 3 Blocker in anybranch.go"
 - **2026-12-30 01:23 · Berk** — hunt report: 3 findings, all change and blockers by the rule, as notes on MFVY5G; the first is the one a normal board can meet, the other two are rare | read as a diff since 8d8891b71: anybranch.go, anybranch_test.go, derive.go, diffpane_test.go, with their callers and helpers (ticketDiff, MergeBase, BranchSegments, HandlesInSubjects, the snapshot message); CommitsOnAnyBranch run over all 382 ticket refs of this repository: no error, 76 ms on average, 168 ms at most; the core/gitrepo tests pass | not checked: the internal/tui tests were not run; Windows not tried. Probe files left in the scratchpad folder hunt2-mfv, as told by whoever started me
 - **2026-12-30 01:23 · Berk** — bughunt: done at cf5a3b239 - fix check, 3 findings (3 change, 3 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/gitrepo/anybranch.go core/gitrepo/anybranch_test.go core/gitrepo/derive.go core/gitrepo/derive_test.go core/release/notes/MFVY5G.md internal/tui/diffpane.go internal/tui/diffpane_test.go
 - **2026-12-30 01:24 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-30 01:27 · Berk** — Endgueltige Regeln nach dem zweiten Bug-Hunt: Kopie nur bei gleichem Autor, gleicher Sekunde, gleichem Betreff UND denselben geaenderten Zeilen; so kann das Weglassen nie Code verstecken. Preis: eine Kopie, deren Zeilen sich durch einen Konflikt geaendert haben, steht zweimal da. Fremd ist ein Commit auch, wenn die Datei des anderen Tickets nur in ihm selbst liegt (Board ohne Remote) oder der Betreff die lange ID nennt. Im Zweifel wird gezeigt, nicht versteckt.
+- **2026-12-30 01:27 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-30 01:27 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-30 01:27 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-30 01:27 · Berk** — waiting: Bug-Hunt der zweiten Korrektur (frischer Agent) since 02:27
+- **2026-12-30 01:30 · Berk** — bughunt: change: blocker: core/gitrepo/anybranch.go:106 - class: two different commits of one ticket with the same author, second and subject that add or remove the same lines at different places of the same file pass for copies (sameLines drops the @@ positions), and one is left out, so its code is missing from the diff; also where one is the parent of the other and where both are on HEAD. ba6c5d38f brought it in: it replaced the check that a commit which builds on its twin is a second one (MergeBase) instead of adding sameLines to it. Example: on one branch, commit 1 adds "check()" to func a in f.go, commit 2 with the same subject and second adds "check()" to func b in f.go: 1 commit returned instead of 2, the added line shown once instead of twice; on HEAD CommitsForTicket gives 2 and CommitsOnAnyBranch 1. ran: scratch test through go test -overlay (new code 1 commit, cf5a3b239 2 commits)
+- **2026-12-30 01:30 · Berk** — bughunt: change: core/gitrepo/anybranch.go:224 - class: another ticket's commit is taken for this one's when that ticket is known only by a file that is not in the commit itself (no ref, not on this disk): isTicket looks in the tree of the commit, not of the branch that holds it. Example: no remote; on branch work, commit 1 "fix(YYYYY8): x" mentions this ticket in its text, commit 2 adds .jaira/tickets/...YYYYY8-t.md; seen from master, commit 1 is shown as this ticket's code. An edge, not a blocker: it needs the code committed before the ticket file, and it shows too much, not too little. ran: scratch test through go test -overlay (1 commit returned, 0 expected; the same at cf5a3b239)
+- **2026-12-30 01:30 · Berk** — hunt report: 2 findings, both change, 1 blocker, as notes on MFVY5G | read as a diff: anybranch.go and anybranch_test.go since cf5a3b239, with the functions they call in derive.go, named.go, git.go, branchdiff.go and the caller ticketDiff in diffpane.go; no module read whole (fix check) | not checked: the tui tests were not run, git other than the installed version was not tried
+- **2026-12-30 01:30 · Berk** — bughunt: done at ba6c5d38f - fix check, 2 findings (2 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/gitrepo/anybranch.go core/gitrepo/anybranch_test.go core/gitrepo/derive.go core/gitrepo/derive_test.go core/release/notes/MFVY5G.md internal/tui/diffpane.go internal/tui/diffpane_test.go
+- **2026-12-30 01:30 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-30 01:35 · Berk** — decision (worker 2026-12-30): Die Ursache aller Blocker war das Weglassen auf Verdacht. Das faellt weg: ein Commit fehlt im Diff nur noch, wenn derselbe Patch samt Umgebungszeilen schon dasteht und keiner auf dem anderen aufbaut, oder wenn der Betreff ein anderes Ticket nennt, das dieses Board nachweislich kennt. Im Zweifel wird gezeigt. Damit enden die Funde: was uebrig bleiben kann, zeigt zu viel und versteckt nichts; das ist eine Kante, kein Blocker.
