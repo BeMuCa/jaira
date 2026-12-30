@@ -92,13 +92,19 @@ func TestThePageShowsAndSetsWhereThePersonIsForAllProjects(t *testing.T) {
 	if got := readAway(t, bo); got.State != away.Away || !got.IsAll {
 		t.Errorf("the command does not see it: %+v", got)
 	}
-	for _, bad := range []string{`{"all":true,"state":"asleep"}`, `{"state":"away"}`, `{"all":true,"mandate":false}`, `{"key":"` + key + `","mandate":false,"state":"away"}`, `{"all":true,"key":"x","state":"away"}`, `{"key":"nobody-000000","state":"here"}`, `{"all":true,"state":"here","until":"2020-01-01T00:00:00Z"}`} {
+	if w := ask("POST", "/api/away/set", `{"back":false}`); w.Code == 200 || readAway(t, ada).IsKept {
+		t.Errorf("an unsigned No was taken: %d %s", w.Code, w.Body)
+	}
+	for _, bad := range []string{`{"back":true,"all":true}`, `{"back":true,"state":"here"}`, `{"all":true,"state":"asleep"}`, `{"state":"away"}`, `{"all":true,"mandate":false}`, `{"key":"` + key + `","mandate":false,"state":"away"}`, `{"all":true,"key":"x","state":"away"}`, `{"key":"nobody-000000","state":"here"}`, `{"all":true,"state":"here","until":"2020-01-01T00:00:00Z"}`} {
 		if w := ask("POST", "/api/away/set", bad); w.Code == 200 {
 			t.Errorf("%s was taken", bad)
 		}
 	}
 	if got := readAway(t, ada); got.State != away.Away {
 		t.Errorf("a refused change changed it: %+v", got)
+	}
+	if got := awayStates(t, ask("POST", "/api/away/set", `{"back":true}`)); got["ada"] != "here" || got["bo"] != "here" {
+		t.Errorf("back: %v", got)
 	}
 }
 
@@ -146,6 +152,13 @@ func TestThroughTheProxyOnlyAnUnlockedDeviceSeesAndSetsIt(t *testing.T) {
 	}
 	if got := readAway(t, b.dir); !got.IsActing() {
 		t.Errorf("both signed, and it does not act: %+v", got)
+	}
+	signed = b.device.Change(b.open, phone.Change{ID: strings.Repeat("c", 32), Kind: "away", Body: []byte(`{"back":false}`), At: time.Now().Unix()})
+	if w := b.post("/api/changes", signed); w.Code != 200 {
+		t.Fatalf("a signed No: %d %s", w.Code, w.Body)
+	}
+	if got := readAway(t, b.dir); !got.IsKept || !got.IsActing() {
+		t.Errorf("after No: %+v", got)
 	}
 }
 

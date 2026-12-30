@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -1204,5 +1206,272 @@ func record(t *testing.T, s side, id string, content []byte) {
 	t.Helper()
 	if err := s.syncer.Record(id, content); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// A chain can end on the text the remote has and still hold writes the remote never
+// had. The entry of another tree for one of those is a state the chain has moved on
+// from: sent by itself, it would put the ticket back to it. It is told, and its text
+// kept, however many chains went the same way before it was sent.
+func TestAnOvertakenWriteOfAnotherTreeNeverSetsTheRemoteBack(t *testing.T) {
+	for i := range 16 {
+		overtakenFirst, sentByOlder, takenBack, again := i&1 != 0, i&2 != 0, i&4 != 0, i&8 != 0
+		t.Run(fmt.Sprintf("overtakenFirst=%v,sentByOlder=%v,takenBack=%v,again=%v", overtakenFirst, sentByOlder, takenBack, again), func(t *testing.T) {
+			main, wt, id, remote := twoTrees(t)
+			before := onRemote(t, remote, id)
+			with := func(goal string) []byte {
+				d, err := ticket.ParseDoc([]byte(before))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := d.SetScalar(ticket.FieldGoal, goal); err != nil {
+					t.Fatal(err)
+				}
+				return d.Bytes()
+			}
+			record(t, wt, id, []byte(before)) // the tree has been in this state
+			record(t, wt, id, with("overtaken"))
+			newest := []byte(before)
+			if !takenBack {
+				newest = with("newest")
+			}
+			record(t, main, id, newest)
+			if sentByOlder {
+				// An older jaira sends the newest text as a commit of its own.
+				sha, err := main.syncer.Repo.NewState(id, newest, gitref.Local{Confirmed: local(t, main, id).Confirmed})
+				if err != nil {
+					t.Fatal(err)
+				}
+				run(t, main.dir, "git", "push", "--quiet", "origin", sha+":"+gitref.RefName(id))
+			}
+			if again {
+				if err := main.syncer.Repo.Fetch(); err != nil {
+					t.Fatal(err)
+				}
+				record(t, main, id, with("between"))
+				record(t, main, id, newest)
+			}
+			first := main
+			if overtakenFirst {
+				first = wt
+			}
+			got, _, err := first.syncer.FlushAll()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(got) != 2 {
+				t.Errorf("%d reports, want one per tree: %+v", len(got), got)
+			}
+			if now := onRemote(t, remote, id); now != string(newest) {
+				t.Errorf("the remote was set back:\n%s", now)
+			}
+			if main.syncer.Box.Refused(id) != "" {
+				t.Error("the newest write is told as lost")
+			}
+			// The remote has the overtaken one only where the chain went out whole.
+			had := strings.Contains(run(t, remote, "git", "log", "-p", gitref.RefName(id)), "overtaken")
+			if lost := wt.syncer.Box.Refused(id) != ""; lost == had {
+				t.Errorf("the remote has the overtaken write: %v, told as lost: %v", had, lost)
+			}
+			for _, s := range []side{main, wt} {
+				if _, waits := s.syncer.Box.Pending(id); waits {
+					t.Errorf("still queued in %s", s.dir)
+				}
+			}
+			if l := local(t, main, id); l.Tip != "" {
+				t.Errorf("still waiting: %+v", l)
+			}
+		})
+	}
+}
+
+// A write an older jaira has sent as a commit of its own has arrived: what becomes of
+// the ticket on the remote after that is no loss of it.
+func TestAWriteAnOlderJairaSentIsNotLostLater(t *testing.T) {
+	for _, writes := range []int{1, 2} {
+		for _, then := range []string{"written on", "deleted"} {
+			t.Run(fmt.Sprintf("%d writes, %s", writes, then), func(t *testing.T) {
+				_, wt, id, remote := twoTrees(t)
+				for n := range writes {
+					setGoal(t, wt, id, fmt.Sprintf("mine %d", n))
+				}
+				l := local(t, wt, id)
+				content, err := wt.syncer.Repo.ReadAt(id, l.Tip)
+				if err != nil {
+					t.Fatal(err)
+				}
+				// On a parent of its own, so that no clock makes it the same commit.
+				sha, err := wt.syncer.Repo.NewState(id, append(content, '\n'), gitref.Local{Confirmed: l.Confirmed})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if sha, err = wt.syncer.Repo.NewState(id, content, gitref.Local{Confirmed: sha}); err != nil {
+					t.Fatal(err)
+				}
+				run(t, wt.dir, "git", "push", "--quiet", "origin", sha+":"+gitref.RefName(id))
+				if err := wt.syncer.Box.Drop(id); err != nil {
+					t.Fatal(err)
+				}
+				if err := wt.syncer.Repo.Fetch(); err != nil {
+					t.Fatal(err)
+				}
+				if then == "deleted" {
+					run(t, remote, "git", "update-ref", "-d", gitref.RefName(id))
+				} else {
+					elsewhere(t, remote, id)
+				}
+				if got, err := wt.syncer.Flush(); err != nil || len(got) != 0 {
+					t.Errorf("told %+v, %v", got, err)
+				}
+				gone, err := wt.syncer.Departed()
+				if err != nil || slices.ContainsFunc(gone, func(d refsync.Departure) bool { return d.Unsent }) {
+					t.Errorf("told as never sent: %+v, %v", gone, err)
+				}
+				if lost := wt.syncer.LostRaces(); len(lost) != 0 {
+					t.Errorf("told as lost: %+v", lost)
+				}
+			})
+		}
+	}
+}
+
+// The entry of the older jaira's write may wait here still, and somebody may have
+// written on before it is sent. The remote has had the write all the same.
+func TestAWriteAnOlderJairaSentIsSentWhenItsEntryStillWaits(t *testing.T) {
+	for _, fetched := range []bool{false, true} {
+		_, wt, id, remote := twoTrees(t)
+		setGoal(t, wt, id, "first")
+		setGoal(t, wt, id, "mine")
+		l := local(t, wt, id)
+		content, err := wt.syncer.Repo.ReadAt(id, l.Tip)
+		if err != nil {
+			t.Fatal(err)
+		}
+		sha, err := wt.syncer.Repo.NewState(id, content, gitref.Local{Confirmed: l.Confirmed})
+		if err != nil {
+			t.Fatal(err)
+		}
+		run(t, wt.dir, "git", "push", "--quiet", "origin", sha+":"+gitref.RefName(id))
+		if fetched {
+			if err := wt.syncer.Repo.Fetch(); err != nil {
+				t.Fatal(err)
+			}
+		}
+		elsewhereSets(t, remote, id, map[string]string{ticket.FieldContext: "ada's context"})
+		flushSent(t, wt)
+		if lost := wt.syncer.LostRaces(); len(lost) != 0 {
+			t.Errorf("fetched %v: told as lost: %+v", fetched, lost)
+		}
+		if now := onRemote(t, remote, id); !strings.Contains(now, "mine") || !strings.Contains(now, "ada's context") {
+			t.Errorf("fetched %v: not both on the remote:\n%s", fetched, now)
+		}
+	}
+}
+
+// Written before the ticket was first on the remote, an overtaken write has no state
+// of the remote to be leased on. Taken off since, the ticket is not made again by it.
+func TestAnOvertakenWriteDoesNotBringARemovedTicketBack(t *testing.T) {
+	main, wt, _, remote := twoTrees(t)
+	online := goOffline(t, main, remote)
+	id := create(t, main, "made offline")
+	content, _, err := main.syncer.Repo.ReadNewest(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	record(t, wt, id, append(content, "overtaken\n"...))
+	record(t, main, id, append(content, "newest\n"...))
+	l := local(t, main, id)
+	online()
+	// An older jaira sends the newest text, and the ticket is taken off after it.
+	if _, err := main.syncer.Repo.Write(id, append(content, "newest\n"...), ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := main.syncer.Box.Drop(id); err != nil {
+		t.Fatal(err)
+	}
+	if err := main.syncer.Repo.Fetch(); err != nil {
+		t.Fatal(err)
+	}
+	if now := local(t, main, id); now.Tip != "" || now.Confirmed == l.Tip {
+		t.Fatalf("want the chain gone and the remote on another commit: %+v", now)
+	}
+	run(t, remote, "git", "update-ref", "-d", gitref.RefName(id))
+	if err := main.syncer.Repo.Fetch(); err != nil {
+		t.Fatal(err)
+	}
+	got, err := wt.syncer.Flush()
+	if err != nil || len(got) != 1 || got[0].Outcome != outbox.Rejected || got[0].Kept == "" {
+		t.Errorf("want it told and kept: %+v, %v", got, err)
+	}
+	if refs := run(t, remote, "git", "for-each-ref", gitref.Prefix); strings.Contains(refs, id) {
+		t.Errorf("it is back on the remote:\n%s", refs)
+	}
+}
+
+// The remote has the write of one tree, and another tree's write on top of it loses to
+// somebody else. Only the second is lost, whichever tree sends first.
+func TestAWriteTheRemoteHasIsSentWhenTheChainOnTopOfItLoses(t *testing.T) {
+	for name, first := range map[string]func(main, wt side) side{
+		"the tree whose write is there": func(_, wt side) side { return wt },
+		"the tree whose write is lost":  func(main, _ side) side { return main },
+	} {
+		t.Run(name, func(t *testing.T) {
+			main, wt, id, remote := twoTrees(t)
+			setGoal(t, wt, id, "wt's")
+			// Pushed, and the process died before its bookkeeping.
+			run(t, wt.dir, "git", "push", "--quiet", "origin", local(t, wt, id).Tip+":"+gitref.RefName(id))
+			record(t, main, id, []byte(strings.Replace(onRemote(t, remote, id), "wt's", "main's", 1)))
+			elsewhere(t, remote, id)
+
+			got, _, err := first(main, wt).syncer.FlushAll()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(got) != 2 {
+				t.Errorf("%d reports, want one per tree: %+v", len(got), got)
+			}
+			if _, waits := wt.syncer.Box.Pending(id); waits {
+				t.Error("the write the remote has still waits")
+			}
+			if wt.syncer.Box.Refused(id) != "" {
+				t.Error("the write the remote has is told as lost")
+			}
+			if main.syncer.Box.Refused(id) == "" {
+				t.Error("the write that lost is not told")
+			}
+			if n := len(main.syncer.LostRaces()); n != 1 {
+				t.Errorf("%d told as lost, want 1", n)
+			}
+			if !strings.Contains(onRemote(t, remote, id), "ada's") {
+				t.Error("her write is gone")
+			}
+		})
+	}
+}
+
+// A server that refuses the write on top says nothing about the one it has taken.
+func TestAWriteTheRemoteHasIsSentWhenTheServerRefusesTheNextOne(t *testing.T) {
+	main, wt, id, remote := twoTrees(t)
+	setGoal(t, wt, id, "wt's")
+	// Pushed, and the process died before its bookkeeping.
+	run(t, wt.dir, "git", "push", "--quiet", "origin", local(t, wt, id).Tip+":"+gitref.RefName(id))
+	setGoal(t, main, id, "main's")
+	hook := filepath.Join(remote, "hooks", "pre-receive")
+	if err := os.MkdirAll(filepath.Dir(hook), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(hook, []byte("#!/bin/sh\nexit 1\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	flushSent(t, wt)
+	if got, err := main.syncer.Flush(); err != nil || len(got) != 1 || got[0].Outcome != outbox.Failed {
+		t.Errorf("want main's to fail, got %+v, %v", got, err)
+	}
+	if err := os.Remove(hook); err != nil {
+		t.Fatal(err)
+	}
+	flushSent(t, main)
+	if !strings.Contains(onRemote(t, remote, id), "main's") {
+		t.Error("main's write did not arrive")
 	}
 }

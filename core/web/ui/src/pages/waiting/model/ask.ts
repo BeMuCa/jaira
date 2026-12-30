@@ -37,6 +37,9 @@ const LOST_S = 20;
 const ANSWERED_S = 120;
 // Opening a chat may take spawn.sh two minutes, after the ticket was pulled.
 const ACT_ANSWERED_S = 180;
+// Going on here asks the other computer first, three minutes at most, and then
+// takes over, five at most.
+const GO_ON_ANSWERED_S = 500;
 const notTaken = (project: string) => `No cockpit took it. Open a Claude Code session with the jaira cockpit in ${project}, or run jaira update there if one is open. Right after a device was registered it may need a minute. Then press again.`;
 
 // The press without the time jaira web was out of reach: it answered, or the
@@ -72,7 +75,7 @@ export function settled(a: Asked, answers: readonly Answer[] | string, now: numb
       ? { ...a, state: 'done', answer: found.answer, outcome: found.outcome ?? DONE[a.kind] }
       : failed(found.answer, found.outcome ?? { kind: lostKind(a) });
     case 'waiting': return age < (isAct ? ACT_TAKEN_S : TAKEN_S) ? going : failed(notTaken(project), { kind: 'again' });
-    case 'taken': return age < (isAct ? ACT_ANSWERED_S : ANSWERED_S) ? { ...going, isTaken: true } : failed(`The cockpit took it and gave no answer; ${again}`, { kind: lostKind(a) });
+    case 'taken': return age < (a.kind === 'continue-here' ? GO_ON_ANSWERED_S : isAct ? ACT_ANSWERED_S : ANSWERED_S) ? { ...going, isTaken: true } : failed(`The cockpit took it and gave no answer; ${again}`, { kind: lostKind(a) });
     default: return failed(`The answer is not on file any more; ${again}`, { kind: lostKind(a) });
   }
 }

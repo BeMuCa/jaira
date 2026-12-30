@@ -1169,8 +1169,12 @@ changes for anybody.
   answer given there goes the same way.
 - Away or on the phone: switch it in the Overview or with `/cockpit
   away|phone|back [all]`, as `jaira away` does. Every session hears it with each
-  message until you write in the project again, and then gets a short summary of
-  what happened to tell you. After 45 minutes without a word from you the frame
+  message until you are back, and then gets a short summary of what happened to
+  tell you. While you are away the frame asks whether you are back, and so does a
+  dialog when you write: Yes ends it in every project you are away in, No leaves
+  the teamlead in charge though you go on writing. Unanswered, your message ends it
+  in that project. The question comes in English, German or Russian, by
+  `"language"` in `~/.jaira/settings.json`. After 45 minutes without a word from you the frame
   offers it; it never sets it by itself.
 - `Away: accept for me` in the Overview, or `jaira mandate on`, lets the teamlead
   accept, open and merge your own tickets while you are away. Only you can turn it
@@ -1197,8 +1201,8 @@ Claude Code prompt:
 Answer `y` to add the marketplace, then pick a scope.
 
 Installed this way the mod runs beside whatever `jaira` is on `PATH`, and it
-needs jaira 0.3.7 or later: Give back moves a ticket out of a person's lane
-without `--force`, which older builds refuse. With an older jaira the cockpit
+needs jaira 0.8.11 or later: it answers "Are you back?" with `jaira back
+--answer`, which older builds do not know. With an older jaira the cockpit
 says so once, with both versions, when it finds the board.
 
 ## Working with an agent
