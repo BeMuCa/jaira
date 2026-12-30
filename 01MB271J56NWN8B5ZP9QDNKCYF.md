@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:15Z
-updated-at: 2026-12-30T05:52:09Z
+updated-at: 2026-12-30T05:52:14Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -28,7 +28,7 @@ outcome-what: "R opens a window: ID, title, where the ticket goes and how it com
 outcome-why: "R opened one line at the bottom where enter rejected at once, and nothing said what happens to the ticket."
 outcome-resolves: "Window and keys in internal/tui/reject.go; confirmReject takes an empty reason. Checked: concurrency (a ticket changed meanwhile is refused as before), error paths (a failed ref write says nothing was written), input (paste, y and x as letters, long reason, low window), permissions unchanged."
 executed-by: opus-5-6 medium
-review-summary: "R, on the board or in an open ticket, now opens a window instead of a one-line prompt. It names the ticket by ID and title, says where it goes and how it comes back (archive and 'jaira restore', or 'jaira pull' for a ticket that lives only on its ref), and has a field for the reason. While the reason is typed, x and y are plain letters. Enter goes on to the buttons; only there y rejects and x cancels, a second enter does nothing, backspace returns to the reason, and esc cancels in both steps. An empty reason is allowed and is archived as 'no reason given'. Nothing is written before y, for a file and for a ref-only ticket. So one stray key can no longer reject a ticket. Checked: the reject, screen-size, help and filter tests pass, and the whole flow was run in a real terminal at 110 columns on the demo board."
+review-summary: "none"
 review-gaps: |-
   note: edge: fix-now: internal/tui/reject.go:77 - in a terminal under 38 columns the button row is wider than the window and the cancel button is cut ("[ y reject ]  [ x ca" at 30 columns, run); every other line of the window is fitted. esc still cancels. Fix: put the two buttons on two lines when they do not fit the width, and add a narrow size to TestTheRejectWindowSaysWhatHappens
   note: limit: in a low window (60x14, 120x8) the explanation is shortened or left out so that the buttons and the end of the reason stay in view; the comment on rejectWindow says so
