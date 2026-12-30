@@ -31,7 +31,7 @@ commits:
   - f363d4b7e8787526e8339054a2b8b68d74c0490f
   - 9e66033a34b115d9fb40f23db3724624d8f87647
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T08:56:07Z
+updated-at: 2026-12-30T08:56:11Z
 updated-by: Berk
 claimed-by: 2E5HTK-review
 claimed-at: 2026-12-30T08:52:52Z
@@ -63,7 +63,7 @@ hunt-verdict: "pass: closing hunt at 7ec5d2d7a and secrets reading done, their f
 round: 10
 back-from: review
 back-by: lane
-back-count: 1
+back-count: "0"
 question: ""
 review-check: "1. In einem Terminal: ~/jaira-demo/demo-2e5.sh  Es oeffnet ein Wegwerf-Board, nichts Echtes wird beruehrt. Anna und Bob stehen dort zusammen auf der Zeile \"dev\", mit zwei Schluesseln (jaira-key-...).  2. grace people alias grace dev  Es wird abgelehnt: \"only the computer a message key belongs to takes it to another line\". Niemand kann die Schluessel anderer an sich nehmen.  3. anna whoami --set Anna  Antwort \"On this board you are Anna.\" und ein Hinweis, dass auf ihrer Zeile noch der Schluessel eines anderen Rechners steht.  4. bob whoami --set Bob ; list  Jetzt gibt es eine Zeile Anna und eine Zeile Bob mit je genau einem Schluessel.  5. anna mailbox ; bob mailbox  Beide Male \"Your mailbox on this board is on\": keiner hat sein Postfach verloren.  6. exit und das Skript aus Schritt 1 neu starten, dann: bob mailbox off ; anna whoami --set Anna ; bob whoami --set Bob ; bob mailbox  Es muss \"off\" dastehen, denn Bob hat sein Postfach abgeschaltet. Im heutigen Stand steht dort \"on\": das ist einer der zwei Fehler, wegen denen das Ticket zurueckgeht."
 review-verdict: "send-back: 'jaira msg' sends an unanswered person's message under the other one's name, and leaving the shared line switches a mailbox on that the person had switched off"
