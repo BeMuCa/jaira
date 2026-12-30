@@ -23,7 +23,7 @@ commits:
   - c8649a014177e82a4c65a33cb05550a3819f9584
   - 557617e0a9d345b58da3d31b5f905da7f106d586
 created-at: 2026-12-30T00:54:13Z
-updated-at: 2026-12-30T01:55:03Z
+updated-at: 2026-12-30T01:55:08Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -139,3 +139,4 @@ question: ""
 - **2026-12-30 01:44 · Berk** — needs you: Entscheidung zum Schluss-Hunt, siehe Frage am Ticket. Die Notiz vom 01:39 deckt nur (a) und (b) ab. Gebraucht wird eine neue 'decision (teamlead 2026-12-30): hunt: ...'.
 - **2026-12-30 01:44 · Berk** — decision (teamlead 2026-12-30): hunt: 1. One last correction with a test: patches in the right order (core/gitrepo/anybranch.go:113), plus the file named HEAD and the lower-case id. It is a regression of this change and would mislead whoever reviews the diff. One hunter then reads only that correction. This closes the hunt: after it, only missing code, a crash or a wrong order in an ordinary repository is fixed; every other finding is accepted as a known limit and goes into review-gaps as a note: line, and the fresh review follows without another decision. Decided by the teamlead session, not by Berk.
 - **2026-12-30 01:45 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-30 01:55 · Berk** — CommitsForTicket gibt Commits derselben Sekunde jetzt in fester Reihenfolge zurueck (vorher zufaellig, Notiz oben erledigt). Welche Commits es findet, ist unveraendert.
