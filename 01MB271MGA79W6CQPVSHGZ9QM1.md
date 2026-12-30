@@ -16,7 +16,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:17Z
-updated-at: 2026-12-30T05:28:57Z
+updated-at: 2026-12-30T05:29:01Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -28,7 +28,8 @@ claimed-at: 2026-12-30T05:26:44Z
 
 ## Definition of Done
 
-- [ ] Nach enter im Filter springt die Auswahl von einer leeren Lane zur naechsten Lane mit Treffern, bei gleichem Abstand nach rechts; Test
+- [x] Nach enter im Filter springt die Auswahl von einer leeren Lane zur naechsten Lane mit Treffern, bei gleichem Abstand nach rechts; Test
+  proof: internal/tui/filterlane_test.go TestFilterLeavesAnEmptiedLane (nearest, tie goes right)
 - [ ] Gibt es keinen Treffer, bleibt die Auswahl, wo sie ist; Test
 - [ ] Gibt es genau einen Treffer, ist er danach ausgewaehlt; Test
 - [ ] Mit den Pfeiltasten verhaelt sich das Board wie bisher; Test
