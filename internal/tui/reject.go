@@ -5,7 +5,6 @@ import (
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
-	"charm.land/lipgloss/v2"
 
 	"github.com/BeMuCa/jaira/core/ticket"
 )
@@ -99,5 +98,5 @@ func (m *Model) rejectWindow() string {
 		}
 		lines = append(lines, part...)
 	}
-	return lipgloss.JoinVertical(lipgloss.Left, lines...)
+	return strings.Join(lines, "\n")
 }
