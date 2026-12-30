@@ -21,14 +21,14 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:01Z
-updated-at: 2026-12-30T13:51:22Z
+updated-at: 2026-12-30T13:51:25Z
 updated-by: Berk
 claimed-by: GFSJHW-1878999
 claimed-at: 2026-12-30T13:32:57Z
 outcome-what: "Hinter S gibt es die Seite 'What jaira repeats by itself': alle 24 wiederkehrenden Aufgaben aus Befehlen, Board, Web-Seite und Cockpit mit Zweck, Abstand, letztem Lauf, weiteren Ausloesern und Untergrenze. 14 davon sind dort aenderbar; Board und laufendes Cockpit uebernehmen das ohne Neustart."
 outcome-why: "Abstaende standen fest im Code oder nur in settings.json, und niemand konnte sehen, was jaira von selbst tut und wann."
 outcome-resolves: "Alle sieben Punkte, Nachweis je Punkt. Offen nur der Blick eines Menschen. Selbst geprueft: Gleichzeitigkeit (settings.json unter Sperre; die Lauf-Zeiten schreibt die letzte Sitzung zusammengefuehrt), Fehlerwege (unlesbare Werte: Standard), Eingaben (0, negativ, ohne Einheit, zu gross, kein Text), Rechte (nur eigene Dateien)."
-executed-by: opus-5-6 medium
+executed-by: opus-5-6 low
 review-summary: "Full review of e5397a59b..753fc9f5f (92 lines changed since the last review, so no delta). Behind S there is a new page 'What jaira repeats by itself'. It lists 24 tasks from commands, the board, jaira web, the workers and the cockpit: what each does, how often, when it ran last, what else starts it, and either the shortest and longest time allowed with the reason, or why it cannot be changed. An interval typed there goes into settings.json (fetch-every, snapshot-every, the rest under 'every'). The open board reads it on its next tick, a running cockpit within a minute, jaira web at its next start. A time outside the bounds counts as the nearest allowed one, and the page says so. A test searches the code for timers and fails on one that is in no list. The last round answers the three earlier edges: the last run is noted where the work is done, the cockpit's minute look no longer skips an interval by a few milliseconds, and the web-fetch sentence is true for longer intervals too."
 review-gaps: |-
   blocker: a failed gate: TestThePageSaysThatTheEntryCannotBeRead (internal/tui/recurring_test.go:137) passes only where the temp folder has a short path. The page prints the full path of settings.json above the list, wrapped, and is then 21 lines on a terminal of 20. Run here: green with TMPDIR of 5 to 10 characters (/tmp), red from 11 on, red 3 of 3 times at 52, the length macOS uses. ci.yaml runs internal/tui on macos-latest and windows-latest, whose temp folders are longer than that, so the pull request goes red (concluded from the length, not seen on those systems). Fix: keep the problem line above the list to a fixed height, or name the file as ~/.jaira/settings.json, and run the test with a long JAIRA_HOME
