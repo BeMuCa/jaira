@@ -16,7 +16,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:13Z
-updated-at: 2026-12-30T00:56:46Z
+updated-at: 2026-12-30T00:57:15Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -45,4 +45,4 @@ claimed-at: 2026-12-30T00:56:46Z
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 ## Progress
-
+- **2026-12-30 00:57 · Berk** — Entscheidungen vor dem Bau: (1) CommitsForTicket bleibt unveraendert, weil damit Commits auf Tickets gestempelt werden; der Diff bekommt eine eigene Suche in core/gitrepo ueber HEAD plus alle lokalen und Remote-Branches. (2) Ein Commit, dessen Betreff nur andere Tickets im Klammerteil nennt, gehoert diesen und wird nicht gezeigt; ohne Ticket im Betreff zaehlt die Nennung im Text. Gemessen: von allen wartenden Tickets faellt so genau ein Commit weg (e7716c03b bei CXH98W). (3) Kopien (rebase, cherry-pick) erkennt man an Autor, Autorzeit und Betreff; gezeigt wird die auf dem ausgecheckten Branch, sonst die neueste. Patch-IDs waeren nach einem geloesten Konflikt verschieden. (4) Ein Ticket mit eigenem Branch geht den alten Weg, auch wenn der Branch schon gemerged ist.
