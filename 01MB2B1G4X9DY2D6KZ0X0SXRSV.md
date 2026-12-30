@@ -16,10 +16,14 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:07Z
-updated-at: 2026-12-30T06:19:39Z
+updated-at: 2026-12-30T06:20:28Z
 updated-by: Berk
 claimed-by: 0SXRSV-worker
 claimed-at: 2026-12-30T06:18:41Z
+outcome-what: "A message begun and not sent stands dimmed under the conversation as soon as the person is selected, the people list marks who has one, and one enter on the person goes on writing at its end."
+outcome-why: "The draft was kept but invisible until the second enter, so it looked lost."
+outcome-resolves: "draftTo, keyComms, chatComposer and chatLabel in internal/tui/inbox.go. Checked: a double enter does not send; input: blanks only, control characters cleaned for the screen; nothing is written to disk, permissions unchanged."
+executed-by: opus-5-6 medium
 ---
 
 # Im Chat sieht man einen angefangenen Entwurf und schreibt mit einem Enter daran weiter
