@@ -16,7 +16,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:07Z
-updated-at: 2026-12-30T06:25:23Z
+updated-at: 2026-12-30T06:26:59Z
 updated-by: Berk
 claimed-by: 0SXRSV-worker
 claimed-at: 2026-12-30T06:18:41Z
@@ -74,3 +74,4 @@ back-count: 1
 - **2026-12-30 06:24 · Berk** — hunt report: 3 findings, all 3 change, 1 of them a blocker, as notes on 0SXRSV | read whole: internal/tui/inbox.go, internal/tui/model.go, core/release/notes/0SXRSV.md, internal/tui/chatmention.go; of inbox_test.go the part of the change and the helpers, the rest only by function name; of the rest of package tui only what these call (modal.go, view.go, paste.go in part) | not checked: a real terminal (all runs were scratch tests on the model). The hunter was started with quoted user messages about other tickets, nothing of them described this change
 - **2026-12-30 06:24 · Berk** — bughunt: done at 9133c7b34 - first hunt, 3 findings (3 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/release/notes/0SXRSV.md internal/tui/inbox.go internal/tui/inbox_test.go internal/tui/model.go
 - **2026-12-30 06:25 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-30 06:26 · Berk** — fixed: truncate no longer measures a long text from its end (all callers gain), chatResumed goes with every change of the line and not while a send is under way, and whoever a draft waits for stays in the people list
