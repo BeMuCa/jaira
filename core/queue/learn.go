@@ -46,6 +46,10 @@ func heavy(l Load, m Machine) bool {
 	return l.Seconds >= 30 && l.Cores >= max(1.5, float64(m.Cores)/2) || m.MemMB > 0 && l.MemMB >= m.MemMB/4
 }
 
+// brief is how many seconds a run takes at most that says little about the next
+// one: the tests may all have come out of a cache.
+const brief = 5
+
 // readKnown never fails: a file nobody can read is measured anew.
 func readKnown(dir string) (k known) {
 	if b, err := ticket.ReadAtomic(filepath.Join(dir, "loads.json")); err == nil {
@@ -84,7 +88,7 @@ func (k known) kinds() map[string]Load {
 		for kind, l := range kinds {
 			was, ok := most[kind]
 			most[kind] = Load{Cores: max(l.Cores, was.Cores), MemMB: max(l.MemMB, was.MemMB), Seconds: max(l.Seconds, was.Seconds),
-				Assumed: l.Assumed && (was.Assumed || !ok)}
+				Assumed: l.Assumed && (was.Assumed || !ok), MemAssumed: l.MemAssumed && (was.MemAssumed || !ok)}
 		}
 	}
 	for kind, l := range k.Kinds {
@@ -141,15 +145,18 @@ func (k known) learn(e Entry, took Load, m Machine, clean, crowded bool) {
 		}
 		return old - (old-new)/4
 	}
-	whole := clean && !crowded
-	l.Assumed = (l.Assumed || !e.Measured) && !whole && took.Cores < l.Cores
-	if whole && (e.Expect.Assumed || !e.Measured) {
-		l.Cores = took.Cores
+	whole, long := clean && !crowded, took.Seconds > brief
+	// An assumed number is one until a long run has shown it: what that took
+	// counts as it is, unless the run may have been cut short below it. Memory
+	// above the number was really taken, however brief the run.
+	l.Assumed, l.MemAssumed = l.Assumed || !e.Measured, l.MemAssumed || !e.Measured
+	if l.Assumed && long && (whole || took.Cores >= l.Cores) {
+		l.Cores, l.Assumed = took.Cores, false
+	}
+	if l.MemAssumed && (long && clean || took.MemMB >= l.MemMB) { // on a full machine too
+		l.MemMB, l.MemAssumed = took.MemMB, false
 	}
 	l.Cores = towards(l.Cores, took.Cores, whole)
-	if !e.Measured {
-		l.MemMB = took.MemMB
-	}
 	l.MemMB = int(towards(float64(l.MemMB), float64(took.MemMB), whole))
 	if clean {
 		l.Seconds = took.Seconds

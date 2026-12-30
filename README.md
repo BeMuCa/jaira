@@ -53,13 +53,13 @@ mixes committed content with scratch state.
   [the cockpit](#the-cockpit-a-claude-code-mod-for-the-session-you-work-from).
   - Use case: accept or return finished work without leaving your Claude Code
     session.
-- **Explanation pane.** In the cockpit, Read explanation shows a review
+- **Explanation pane.** In the cockpit, **Read the explanation** shows a review
   finding, why it counts, and its options as numbered rows. Press a number, or
   the arrow keys and Enter, or write your own answer; the choice lands on the
   ticket as a `decision:` note.
   - Use case: answer a review finding in a few keys, with the answer kept on
     the ticket.
-- **Overview pane.** The cockpit's Overview button shows In work, Queue and Put
+- **Overview pane.** The cockpit's **Board overview** button shows In work, Queue and Put
   back, and above them the open pull requests: which wait for a person, where CI
   runs, where it is red or a thread is open. Its Log tab lists what was created or put back in the last seven days,
   and filters by person, each person in their own colour, by lane and by kind (created or put back).
@@ -407,7 +407,9 @@ you cannot review. Acquiring a definition of done is the price of admission to a
 run.
 
 `REVIEW` is a **human checkpoint**: no agent may move a ticket on out of it —
-sending it back to an earlier lane is allowed, since that accepts nothing. The
+sending it back to an earlier lane is allowed, since that accepts nothing.
+Nor may an agent move a ticket past it. Only while you are away with
+`jaira mandate` on does its `--force` accept your ticket out of it into done. The
 review agent writes its verdict and stops; you accept the work in the board, or
 raise a follow-up ticket that carries the context across and links back.
 
@@ -1090,6 +1092,9 @@ changes for anybody.
   something went wrong (no worker started, no pull request opened). The rest is
   kept at the ticket and comes with the next message as one short line,
   `Meanwhile, nothing for you to do: accepted K7P2QX, signoff -> done`.
+- These buttons and the Acceptance pane follow the `language` in
+  `~/.jaira/settings.json`: German, Russian, English for every other and for
+  none. The names below are the English ones.
 - Everything the mod shows sits in one frame above the prompt, titled
   `jaira-cockpit`; its head line counts the workers and reviews at work (their
   Herdr tabs, or this session's subagents) and the tickets waiting for you,
@@ -1097,11 +1102,12 @@ changes for anybody.
   the session cost). The mod keeps no status line of its own.
 - The frame lists the tickets waiting in a lane a person owns that are yours
   (their assignee is a name `jaira whoami` gives you) or nobody's, with
-  **Accept** (moves it to its next lane in the ticket's own worktree, and is
+  **View acceptance**, which opens the Acceptance pane. Its **Accept →
+  <lane>** (moves it to its next lane in the ticket's own worktree, and is
   refused while an item of the definition of done is open; where an agent
   works that lane, the ticket's worker is told to go on, or a new one starts,
-  by the rule Give back follows) and **Give back** (asks in a pane of its own
-  what is missing, notes it, moves it to in-progress and hands it to the
+  by the rule Give back follows) and **Give back → <lane>** (takes what is
+  missing from the pane's field and notes, notes it, moves it back and hands it to the
   worker that carried it while that is still cheaper, else to a new one).
   On a ticket you gave back before, the Acceptance pane says for each point
   whether the new review calls it fixed, staying (and why) or unclear, marks
@@ -1109,7 +1115,7 @@ changes for anybody.
   Three show at first; **+N more** opens the rest with their buttons, **show
   fewer** closes them. When a button fails, the error opens whole in a pane of
   its own.
-- The **Overview** button opens a board view with In work, Queue and Put back
+- The **Board overview** button opens a board view with In work, Queue and Put back
   sections. In a repository with several boards it holds the tickets of all of
   them, each off the default board with its board behind the lane, and names a
   board it could not read. Above them stand the open pull requests (`jaira pr --all`), read
@@ -1119,7 +1125,7 @@ changes for anybody.
   its review and merge is held back. Its Log tab filters by person, each person in their own colour,
   by lane and by kind (created or put back).
   Your teammates' tickets sit in one line on top of its Queue tab (`2 waiting
-  for Berk, Carla`) that opens to show them, with **Discuss** only.
+  for Berk, Carla`) that opens to show them, with **Talk it over** only.
 - The Overview's **Reports** tab, with the number of new ones on it, holds the
   workers' reports, held back or shortened ones too: a list of the tickets that
   have some, one ticket's, or all of them, newest first; those nobody had read
@@ -1127,21 +1133,22 @@ changes for anybody.
   **+n older** goes on to the older ones, **Newest** back.
   **Translate** shows them in the `language` set in `~/.jaira/settings.json`
   (none set: no button). It asks Haiku only when pressed, once per report.
-- A verdict with a reservation gets **Explain**, an open question **Discuss**:
+- The Acceptance pane offers **Explain the notes**, an open question **Talk it
+  over**:
   each opens a Herdr tab of its own. The Explain chat writes its explanation
-  onto the ticket and the frame offers it as **Read explanation**. The Discuss
+  onto the ticket and the frame offers it as **Read the explanation**. The Discuss
   chat writes the decision onto the ticket, moves the ticket back itself when
   that is the decision (it accepts only on your explicit yes), sends your
-  session one line, and the frame offers **Read decision**. Each tab closes
+  session one line, and the frame offers **Read the decision**. Each tab closes
   once its note is there.
 - The explanation pane shows a finding with numbered options; pick one with the
   arrow keys and Enter, and the pick lands on the ticket as a `decision:` note.
 - When jaira's hourly release check knows a newer jaira than the one on
-  `PATH`, the frame says so with **Update** and **Dismiss**. Update runs
+  `PATH`, the frame says so with **Update jaira** and **Skip this release**. Update runs
   `jaira self upgrade --check` and `jaira update --roles --lanes --dry-run`
   and shows what they report in a pane; only **Update to <version>** there
   replaces the binary (`jaira self upgrade`) and brings this repository's
-  skills and lane files up to date (`jaira update --roles --lanes`). Dismiss
+  skills and lane files up to date (`jaira update --roles --lanes`). Skip
   hides the notice for exactly that version; the next release shows it again.
 - The frame's last line shows the context size and how long the prompt cache
   stays warm, `/compact advised` and a cold cache in the warning colour; a
@@ -1274,6 +1281,8 @@ jaira tags                 the tags this board uses; read it before you tag anyt
 jaira boards               the boards of this repository and what each is for; read it before you create
 jaira boards create <name> add a board: --description (required), --type from 'jaira boards types'
 jaira tag <id> <name>...   add tags to a ticket
+jaira ship ls              tickets that are tested, accepted and merged together, with how many are done
+jaira ship <cmd>           create, add, rm, show
 jaira milestone ls         the board's milestones; read it before you create one
 jaira milestone <cmd>      create, add, rm, set (--after: the Milestone Roadmap), rename (the name only), assign <name> <person> (every open ticket to one person)
 jaira epic ls              the features this board is built of, done X of Y; --unassigned the rest

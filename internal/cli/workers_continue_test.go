@@ -139,6 +139,7 @@ func TestATicketWorkedElsewhereGetsNoWorkerHere(t *testing.T) {
 }
 
 func TestATicketWithAPersonGetsNoWorker(t *testing.T) {
+	pressed(t)
 	laptop, _, _, onServer := twoOfOnePerson(t)
 	id := workedOn(t, laptop, onServer)
 	for _, to := range [][]string{{"human", "--question", "red?"}, {"done"}} {

@@ -43,6 +43,16 @@ const held = sectionSet(1<<SectionDoD | 1<<SectionPlan)
 // A box counted too often is visible and fixable, an open box that passes the
 // last lane is not.
 //
+// Which '#' line opens a checklist. "##Plan", two signs and a bare name, is a
+// heading (see HeadingText). "#Plan", "##Plan:" or "#12 see the plan" are none:
+// they open a plan only outside every section, never below Options or After
+// done, where they could close the way for a Definition of Done further down.
+// A quoted line below Options opens a plan only when its heading is a bare
+// section name ("## Plan the rollout" is text); a name of Definition of Done or
+// After done counts there with more words too, because the move into the last
+// lane and the logbook wait for those. A quoted line below After done opens only
+// Definition of Done, and the boxes below it stay in After done as well.
+//
 // An indented line among the notes is text of a note (see AppendNote), whatever
 // it says, and opens nothing.
 //
@@ -122,8 +132,11 @@ func scanSections(lines []string) []sectionLine {
 		case quoted && in == 0:
 			isHeading = ok && named&gates != 0
 		case quoted:
-			// Except below Options, for the reason given at the level-one case.
-			isHeading = ok && level >= 2 && in.has(SectionOptions) && named&(held|gates) != 0
+			// Except below Options, for the reason given at the level-one case,
+			// and a Definition of Done below After done, which the last lane
+			// would miss.
+			isHeading = ok && level >= 2 && (in.has(SectionOptions) && (named&gates != 0 || named&held != 0 && BareSectionName(strings.TrimRight(text, ": \t"))) ||
+				in.has(SectionAfterDone) && named.has(SectionDoD))
 		case level == 1 && in != 0 && stack[len(stack)-1].level > 1:
 			// Below a "## " section level one is a comment in a block nobody closed
 			// far more often than a heading. Below Options one that names a checklist
@@ -152,7 +165,13 @@ func scanSections(lines []string) []sectionLine {
 			out[i].sub = stays
 			if !stays {
 				// The first heading, saying more than a section name, is a title: it holds no subheadings.
-				stack = append(stack, open{level, named, level == 1 && !own && first})
+				opened := named
+				if quoted {
+					// Nothing leaves After done on a quoted line: the logbook
+					// still waits for the boxes below it.
+					opened |= in & (1 << SectionAfterDone)
+				}
+				stack = append(stack, open{level, opened, level == 1 && !own && first})
 			}
 			first = false
 		}

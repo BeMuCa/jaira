@@ -62,7 +62,11 @@ Files changed and not committed are listed apart: no reading covers them.`,
 			if err != nil {
 				return err
 			}
-			plan, err := (&gitrepo.Repo{Dir: s.WorkTree()}).HuntPlan(t)
+			mates, err := shipMates(s, t)
+			if err != nil {
+				return err
+			}
+			plan, err := (&gitrepo.Repo{Dir: s.WorkTree()}).HuntPlan(t, mates...)
 			if err != nil {
 				return err
 			}

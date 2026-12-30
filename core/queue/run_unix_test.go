@@ -5,6 +5,7 @@ package queue
 import (
 	"math"
 	"testing"
+	"time"
 )
 
 func TestCPUSeconds(t *testing.T) {
@@ -65,5 +66,36 @@ func TestUsageTakesWhatTheControlGroupSaw(t *testing.T) {
 		if math.Abs(u.total-c.want) > 1e-9 {
 			t.Errorf("%s: %v seconds, want %v", name, u.total, c.want)
 		}
+	}
+}
+
+// The time a run was suspended is no time it ran: not in what it is planned with
+// next, and not in the cores it took.
+func TestUsageLeavesOutSuspendedTime(t *testing.T) {
+	const gap = time.Minute
+	for name, c := range map[string]struct {
+		halted bool
+		did    float64 // seconds of processor time over the gap
+		want   time.Duration
+	}{
+		"all of it stopped":               {true, 0, gap},
+		"stopped with this process":       {false, 1, gap - measure},
+		"at work, only the look was late": {false, 100, 0},
+	} {
+		u := usage{began: time.Now().Add(-gap - 10*time.Second), total: 10, now: Load{Cores: 1}}
+		u.last = time.Now().Add(-gap)
+		u.add([]process{{pid: 10, parent: 1, cpu: c.did, stopped: c.halted}}, u.total+c.did)
+		if d := u.stopped - c.want; d < -time.Second || d > time.Second {
+			t.Errorf("%s: %v left out, want %v", name, u.stopped, c.want)
+		}
+		if want := int((gap + 10*time.Second - c.want).Seconds()); u.now.Seconds < want-1 || u.now.Seconds > want+1 {
+			t.Errorf("%s: %d seconds, want %d", name, u.now.Seconds, want)
+		}
+	}
+	// Ended before the next look after the stop.
+	u := usage{began: time.Now().Add(-gap - 10*time.Second), now: Load{Cores: 1}}
+	u.last = time.Now().Add(-gap)
+	if took, _ := u.whole(nil); took.Seconds < 11 || took.Seconds > 13 {
+		t.Errorf("%d seconds of the whole run", took.Seconds)
 	}
 }

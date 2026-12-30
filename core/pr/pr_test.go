@@ -555,3 +555,28 @@ func TestGitHubCI(t *testing.T) {
 		}
 	}
 }
+
+// The reason survives, whichever way glab or gh words the error: glab 1.114
+// opens every one with a line 'ERROR' and says why below it.
+func TestClassifyNamesTheReason(t *testing.T) {
+	boxed := "\n          \n   ERROR  \n          \n  Failed to retrieve project information.          \n  404 Not Found.          \n\n"
+	for in, want := range map[string]string{
+		boxed: "glab: Failed to retrieve project information. 404 Not Found.",
+		"glab: 404 Project Not Found (HTTP 404)\n": "glab: 404 Project Not Found (HTTP 404)",
+		"first\nsecond": "glab: first",
+		"ERROR":         "glab: ERROR",
+		"! a warning\n\n   ERROR  \n\n  connection refused.\n":         "glab: connection refused.",
+		"\x1b[1;31m   ERROR  \x1b[0m\n\n  \x1b[0m404 Not Found.\n":     "glab: 404 Not Found.",
+		"ERROR\n  parse \"https://oauth2:SEC RET%zz@host/g.git\": bad": "glab: cannot parse an address, most likely the URL of origin",
+		"ERROR\n  parse \"https://oauth2:SEC\": invalid port \":SEC\"": "glab: cannot parse an address, most likely the URL of origin",
+		"glab: parse \"https://oauth2:S/x@host\": invalid port \":S\"": "glab: cannot parse an address, most likely the URL of origin",
+		"ERROR\n" + strings.Repeat("x", 1000):                          "glab: " + strings.Repeat("x", 300) + "…",
+	} {
+		if got := classify("glab", errors.New(in)).Error(); got != want {
+			t.Errorf("classify(%q) = %q, want %q", in, got, want)
+		}
+	}
+	if got := classify("glab", errors.New("ERROR\n\n401 Unauthorized.\n")).Error(); got != "not signed in: 401 Unauthorized. — run: glab auth login" {
+		t.Errorf("signed out: %q", got)
+	}
+}

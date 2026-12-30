@@ -253,6 +253,7 @@ Exit codes:
 		newTagCmd(),
 		newMilestoneCmd(),
 		newEpicCmd(),
+		newShipCmd(),
 		newRoadCmd(),
 		newDoDCmd(),
 		newValidateCmd(),

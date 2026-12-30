@@ -797,3 +797,115 @@ func TestCloseTabStopsABackgroundSession(t *testing.T) {
 		t.Errorf("herdr was asked about a background session:\n%s", calls)
 	}
 }
+
+// start, ls, logs and stop see the clone's workers however the path to it is spelled.
+// Through a link to a subdirectory, git's relative answer leads elsewhere when
+// joined onto the link.
+func TestWorkerCommandsThroughSymlinks(t *testing.T) {
+	t.Parallel()
+	r := newWorkerRig(t, "claude-bg")
+	repo, links := r.repo, t.TempDir()
+	// The links sit in a repository of their own: whoever walks up from the
+	// path as typed finds that one.
+	if b, err := exec.Command("git", "-C", links, "init", "-q").CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v\n%s", err, b)
+	}
+	sub, wt := filepath.Join(repo, "a", "b"), filepath.Join(filepath.Dir(repo), "side")
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := exec.Command("git", "-C", repo, "worktree", "add", "-q", wt).CombinedOutput(); err != nil {
+		t.Fatalf("worktree add: %v\n%s", err, b)
+	}
+	// A board of its own in the subdirectory: through a link to a directory
+	// without one, no command finds the board above it.
+	if err := os.CopyFS(filepath.Join(sub, ".jaira"), os.DirFS(filepath.Join(repo, ".jaira"))); err != nil {
+		t.Fatal(err)
+	}
+	dirs := []string{repo, sub, wt}
+	for i, to := range []string{repo, sub, wt} {
+		link := filepath.Join(links, strconv.Itoa(i))
+		if err := os.Symlink(to, link); err != nil {
+			t.Fatal(err)
+		}
+		dirs = append(dirs, link)
+	}
+	for i, dir := range dirs {
+		// A start places the worktree beside the typed path, so it runs from
+		// the repository itself, and through the link to the subdirectory,
+		// whose parents are another repository's.
+		r.repo = repo
+		if i == 4 {
+			r.repo = dir
+		}
+		r.must(t, "worker", "start", r.handle, "--no-parent")
+		for _, from := range []string{dir, repo} {
+			r.repo = from
+			if got := r.ls(t); len(got) != 1 || got[0].State == "gone" {
+				t.Fatalf("started in %s, ls in %s: %+v, want the one worker", dir, from, got)
+			}
+		}
+		r.repo = dir
+		if got := r.must(t, "worker", "logs", r.handle, "-n", "1"); got != "line three\n" {
+			t.Errorf("logs in %s: %q", dir, got)
+		}
+		r.must(t, "worker", "stop", r.handle)
+	}
+}
+
+// Several tickets make one worker: one worktree, one role line naming them all,
+// one shipment, and no second worker for any of them.
+func TestWorkerStartsOneForSeveralTickets(t *testing.T) {
+	t.Parallel()
+	for _, starter := range []string{"herdr", "claude-bg"} {
+		t.Run(starter, func(t *testing.T) {
+			t.Parallel()
+			r := newWorkerRig(t, starter)
+			var second struct {
+				Handle string `json:"handle"`
+			}
+			if err := json.Unmarshal([]byte(r.must(t, "create", "Another one", "--json")), &second); err != nil {
+				t.Fatal(err)
+			}
+			r.must(t, "worker", "start", r.handle, second.Handle, "--no-parent")
+
+			wt := filepath.Join(filepath.Dir(r.repo), ".worktrees", "shop-"+strings.ToLower(r.handle))
+			other := filepath.Join(filepath.Dir(r.repo), ".worktrees", "shop-"+strings.ToLower(second.Handle))
+			if _, err := os.Stat(wt); err != nil {
+				t.Fatalf("no worktree %s: %v", wt, err)
+			}
+			if _, err := os.Stat(other); !os.IsNotExist(err) {
+				t.Errorf("a second worktree %s: %v", other, err)
+			}
+			if got, want := r.read("a1/request"), "/jaira-worker "+r.handle+" "+second.Handle; !strings.HasPrefix(got, want) {
+				t.Errorf("asked %q, want %q...", got, want)
+			}
+			for _, h := range []string{r.handle, second.Handle} {
+				var shown struct {
+					ShipsWith string `json:"ships_with"`
+					Body      string `json:"body"`
+				}
+				if err := json.Unmarshal([]byte(r.must(t, "show", h, "--json")), &shown); err != nil {
+					t.Fatal(err)
+				}
+				if shown.ShipsWith != strings.ToLower(r.handle) || !strings.Contains(shown.Body, "## Definition of Done") {
+					t.Errorf("%s: ships with %q, its own checklist %v", h, shown.ShipsWith, strings.Contains(shown.Body, "## Definition of Done"))
+				}
+			}
+			ls := r.must(t, "worker", "ls", "--json")
+			for _, h := range []string{r.handle, second.Handle} {
+				if !strings.Contains(ls, `"ticket":"`+h+`"`) && !strings.Contains(ls, `"ticket": "`+h+`"`) {
+					t.Errorf("'worker ls' does not list %s:\n%s", h, ls)
+				}
+			}
+			if _, errOut, code := r.run("worker", "start", second.Handle, "--no-parent"); code != 3 || !strings.Contains(errOut, "runs already") {
+				t.Errorf("a second worker for the second ticket: exit %d\n%s", code, errOut)
+			}
+			r.must(t, "worker", "stop", r.handle)
+			out, errOut, code := r.run("worker", "continue", second.Handle)
+			if code == 0 || !strings.Contains(out+errOut, "jaira worker start "+r.handle+" "+second.Handle+" --branch") {
+				t.Errorf("continuing a stopped worker of two: exit %d\n%s%s", code, out, errOut)
+			}
+		})
+	}
+}

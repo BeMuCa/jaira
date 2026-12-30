@@ -89,6 +89,7 @@ func countInLane(t *testing.T, s *ticket.Store, lane string) int {
 // The eleventh arrival pushes the oldest out: done holds ten, and the move that
 // lands a ticket there says which ticket left and how to get it back.
 func TestMoveIntoACappedLaneTrimsTheOldest(t *testing.T) {
+	pressed(t)
 	dir, s, done, mover := holdsFixture(t, 10)
 	out, err := runCLI(t, dir, "move", ticket.Handle(mover.ID), "--to", "done", "--force")
 	if err != nil {
@@ -110,6 +111,7 @@ func TestMoveIntoACappedLaneTrimsTheOldest(t *testing.T) {
 
 // Exactly at the cap nothing moves: ten in done is the promise, not nine.
 func TestMoveUpToTheCapTrimsNothing(t *testing.T) {
+	pressed(t)
 	dir, s, _, mover := holdsFixture(t, 9)
 	out, err := runCLI(t, dir, "move", ticket.Handle(mover.ID), "--to", "done", "--force")
 	if err != nil {
@@ -124,6 +126,7 @@ func TestMoveUpToTheCapTrimsNothing(t *testing.T) {
 }
 
 func TestMoveJSONCarriesTheTrim(t *testing.T) {
+	pressed(t)
 	dir, _, done, mover := holdsFixture(t, 10)
 	out, err := runCLI(t, dir, "move", ticket.Handle(mover.ID), "--to", "done", "--force", "--json")
 	if err != nil {
@@ -139,6 +142,7 @@ func TestMoveJSONCarriesTheTrim(t *testing.T) {
 // exit would send an agent into a retry that short-circuits already-in-lane
 // and never trims — the lane would stay over cap for good.
 func TestMoveSurvivesATrimFailureAndSaysSo(t *testing.T) {
+	pressed(t)
 	dir, s, _, mover := holdsFixture(t, 10)
 	// One unreadable ticket makes List refuse, so the trim aborts by design.
 	if err := os.WriteFile(filepath.Join(s.TicketsDir(), "broken.md"), []byte("not frontmatter at all"), 0o644); err != nil {
@@ -164,6 +168,7 @@ func TestMoveSurvivesATrimFailureAndSaysSo(t *testing.T) {
 }
 
 func TestMoveJSONCarriesTheTrimError(t *testing.T) {
+	pressed(t)
 	dir, s, _, mover := holdsFixture(t, 10)
 	if err := os.WriteFile(filepath.Join(s.TicketsDir(), "broken.md"), []byte("not frontmatter at all"), 0o644); err != nil {
 		t.Fatal(err)
@@ -181,6 +186,7 @@ func TestMoveJSONCarriesTheTrimError(t *testing.T) {
 // plainly: the move reports it as kept, never as a failed trim, in text and
 // in --json alike.
 func TestMoveIntoACappedLaneNamesWhatItKeepsWithoutAFailure(t *testing.T) {
+	pressed(t)
 	for _, asJSON := range []bool{false, true} {
 		dir, s, done, mover := holdsFixture(t, 10)
 		// Appended to the file, not through the CLI: a write would make the
@@ -225,6 +231,7 @@ func TestMoveIntoACappedLaneNamesWhatItKeepsWithoutAFailure(t *testing.T) {
 // somebody finishing their own ticket swept forty-nine of other people's into a
 // commit named after a single handle, and undoing it was all or nothing.
 func TestFinishingFilesNothingAndCuttingFilesTheLot(t *testing.T) {
+	pressed(t)
 	t.Setenv("JAIRA_USER", "berk")
 	dir := t.TempDir()
 	t.Setenv("JAIRA_HOME", filepath.Join(dir, "home"))
@@ -297,6 +304,7 @@ func TestFinishingFilesNothingAndCuttingFilesTheLot(t *testing.T) {
 // reports it — and still files the arriving ticket. Before this, the arrival
 // stayed in done and every later landing failed identically.
 func TestTheCutKeepsFilingPastAProblem(t *testing.T) {
+	pressed(t)
 	t.Setenv("JAIRA_USER", "berk")
 	dir := t.TempDir()
 	t.Setenv("JAIRA_HOME", filepath.Join(dir, "home"))
@@ -343,6 +351,7 @@ func TestTheCutKeepsFilingPastAProblem(t *testing.T) {
 // object and nothing else: a skipped ticket reported only as prose on stderr is
 // a skipped ticket it never hears about, and it would report the cut as whole.
 func TestTheCutJSONCarriesWhatItSkipped(t *testing.T) {
+	pressed(t)
 	t.Setenv("JAIRA_USER", "berk")
 	dir := t.TempDir()
 	t.Setenv("JAIRA_HOME", filepath.Join(dir, "home"))
@@ -383,6 +392,7 @@ func TestTheCutJSONCarriesWhatItSkipped(t *testing.T) {
 // is what an agent runs, and the commit message it writes next names tickets
 // by handle, not by id. 'jaira logbook <id> --json' has always carried it.
 func TestTheCutJSONNamesEachHandle(t *testing.T) {
+	pressed(t)
 	t.Setenv("JAIRA_USER", "berk")
 	dir := t.TempDir()
 	t.Setenv("JAIRA_HOME", filepath.Join(dir, "home"))

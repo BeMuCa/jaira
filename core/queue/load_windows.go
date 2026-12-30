@@ -21,6 +21,9 @@ func ticks() (busy, total uint64, ok bool) {
 	return total - of(idle), total, r != 0
 }
 
+// state is not known here: every process counts as running.
+func state(int) string { return "R" }
+
 func busyCores() (float64, bool) { return 0, false }
 
 func memory() (totalMB, freeMB int, ok bool) {

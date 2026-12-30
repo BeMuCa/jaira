@@ -22,6 +22,7 @@ import (
 
 	"github.com/BeMuCa/jaira/core/gitrepo"
 	"github.com/BeMuCa/jaira/core/gitwt"
+	"github.com/BeMuCa/jaira/core/inbox"
 	"github.com/BeMuCa/jaira/core/queue"
 	"github.com/BeMuCa/jaira/core/settings"
 	"github.com/BeMuCa/jaira/core/ticket"
@@ -60,7 +61,7 @@ the swap, and the biggest process in a container, which no line counts. What a
 person should do something about stands behind 'warning'.
 
 --json carries running and waiting, each entry with pid, ticket, repo, command,
-kind (empty: small), queued_at, started_at, expected and used (cores, mem_mb,
+kind (empty: small), queued_at, started_at, command_pid, expected and used (cores, mem_mb,
 seconds), steady (the least it took in the last half minute; 0 before that),
 measured (expected comes from earlier runs), mistaken_for_small, limit_mb (the
 most memory it may take, 0 for no limit) and why; a waiting one also place and
@@ -125,28 +126,20 @@ living process. One that was killed is out of it as soon as its command is gone.
 				if e.Seconds != nil {
 					seconds = *e.Seconds
 				}
-				fmt.Fprintf(w, "         place %d%s: %s\n", e.Place, waitText(seconds), e.Why)
+				fmt.Fprintf(w, "         place %d%s: %s\n", e.Place, waitText(seconds), inbox.Clean(e.Why))
 			}
 			fmt.Fprintf(w, "machine  %.1f of %d cores busy, %d of %d MB of memory free\n",
 				machine.Busy, machine.Cores, machine.FreeMB, machine.MemMB)
 			if told {
-				fmt.Fprintf(w, "memory   %d MB of files in memory (tmpfs), %d MB of swap", memory.TmpfsMB, memory.SwapMB)
-				if c := memory.Container; c != nil {
-					limit := "no limit"
-					if c.Limited {
-						limit = "limited"
-					}
-					fmt.Fprintf(w, "; biggest in a container: %s with %d MB in %s (%s)", c.Name, c.MemMB, c.ID, limit)
-				}
-				fmt.Fprintln(w)
+				printMemory(w, memory)
 			}
 			for _, repo := range slices.Sorted(maps.Keys(repos)) {
 				for _, k := range slices.Sorted(maps.Keys(repos[repo])) {
-					fmt.Fprintf(w, "kind     %s in %s took %s\n", k, filepath.Base(repo), loadText(repos[repo][k]))
+					fmt.Fprintf(w, "kind     %s in %s took %s\n", k, inbox.Clean(filepath.Base(repo)), loadText(repos[repo][k]))
 				}
 			}
 			for _, s := range warnings {
-				fmt.Fprintf(w, "warning  %s\n", s)
+				fmt.Fprintf(w, "warning  %s\n", inbox.Clean(s))
 			}
 			return nil
 		},
@@ -177,9 +170,13 @@ without --as. Only a formatter or a linter of one file is run directly.
 --as names the kind of a heavy run: suite, video, build, or a word of your own.
 jaira measures the cores, the memory and the time every run takes, its children
 included, and plans the next one of that kind in the same repository with it; the
-first is taken for most of the machine. What a run took on a full machine never
-makes the plan smaller. It starts when that fits beside what runs already, other
-programs included; heavy runs start in the order they came, at low priority.
+first is taken for most of the machine, and one of five seconds or less, out of a
+cache perhaps, takes only a quarter off that. What a run took on a machine that
+was full most of the time never makes the plan smaller. It starts when that fits
+beside what runs already, other programs included; heavy runs start in the order
+they came, at low priority.
+One that is suspended with Ctrl-Z holds nobody up, unless a part of its command works on: the
+others go past it, and its place is still its own when it goes on.
 
 Without --as a run is small: one always goes beside the heavy ones at once, more
 as long as cores are left, in the order they came. None starts when the machine
@@ -196,16 +193,17 @@ however long it has waited.
 Memory: when the machine runs out of it, Linux ends such a run first, before any
 session. And a run may take half of the machine's memory, no swap, and a kind
 measured above that a quarter more than it took; one that goes over is ended as
-a whole. Either end is exit code 137 and a line that says which. --memory sets another limit. The limit
-needs Linux with systemd; 'jaira queue' says when there is none.
+a whole. Either end is exit code 137 and a line that says which. --memory sets
+another limit. The limit needs Linux with systemd; 'jaira queue' says when there
+is none, and so does a run with --memory.
 
 A check runs once per commit when the project says so: list its command word for
 word in .jaira/tests-once, one per line (# comments), and commit that file.
 Listing one says that it tests the files of this commit and nothing else. How
 such a run of kind suite or browser ended is kept, and when it was green on this
 commit, jaira says so on stderr, ends with 0 and does not start it. --again
-starts it all the same. A red one always runs again, and one that is running
-already is waited for. The command has to run in the folder that holds .jaira,
+starts it all the same; a 'jaira queue run' inside the command needs its own. A
+red one always runs again, and one that is running already is waited for. The command has to run in the folder that holds .jaira,
 and words are what blanks separate: put a line for a shell into a script.
 The result counts for every worktree of the repository, on this machine, with
 the same version of Go and Node and the same values of CI, TZ, LANG, LC_ALL, the
@@ -213,6 +211,11 @@ usual GO* and NODE_* variables and those .jaira/tests-env names, one per line. I
 is not kept with uncommitted changes (ticket files aside), in a repository with
 submodules, or when the command is given input on stdin. Every other command, of
 any kind, always starts, and nothing about it is kept.
+
+Every run gets a temporary folder of its own on disk, not in memory: TMPDIR, on
+Windows TMP and TEMP. It is removed when the run ends, and what a killed run left
+goes with the next one. A value you set yourself, other than the system's usual
+folder, stays.
 
 Everything after the command belongs to it, flags included. It is started
 directly, without a shell. The ticket shown in 'jaira queue' is the one the
@@ -224,7 +227,8 @@ SIGTERM within two seconds and is killed after ten. A 'jaira queue run' inside
 a heavy command runs at once, as part of the same turn.
 
 Exit codes: the command's own; 128+n when signal n ended or stopped it; 127 no such
-command, 126 it cannot be started, 125 the queue itself failed.`,
+command, 126 it cannot be started, 125 the queue itself failed,
+or systemd-run, which sets the memory limit.`,
 		Args: minArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return runQueued(cmd, forTicket, kind, memory, again, args)
@@ -260,12 +264,20 @@ func newQueueGuardCmd() *cobra.Command {
 // run, never a person: it becomes the command, or says why it cannot.
 func newQueueExecCmd() *cobra.Command {
 	return &cobra.Command{
-		Use:                "exec <file> <name> [argument...]",
+		Use:                "exec <descriptor> <file> <name> [argument...]",
 		Hidden:             true,
 		DisableFlagParsing: true, // they are the command's
-		Args:               minArgs(2),
+		Args:               minArgs(3),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			err := &fs.PathError{Op: "exec", Path: args[0], Err: syscall.Exec(args[0], args[1:], os.Environ())}
+			fd, err := strconv.Atoi(args[0])
+			if err != nil || fd < 3 {
+				return fail(ExitUsage, "usage", "exec: %q is no descriptor of 'jaira queue run'", args[0])
+			}
+			tell := os.NewFile(uintptr(fd), "started")
+			_, _ = tell.Write([]byte{1})
+			tell.Close() // the command is not to have it
+			args = args[1:]
+			err = &fs.PathError{Op: "exec", Path: args[0], Err: syscall.Exec(args[0], args[1:], os.Environ())}
 			fmt.Fprintf(cmd.ErrOrStderr(), "jaira queue: %v\n", err)
 			return commandExit(startCode(err))
 		},
@@ -348,7 +360,7 @@ func runQueued(cmd *cobra.Command, forTicket, kind string, memory int, again boo
 			if len(ahead) > 0 {
 				first = "; first " + entryName(ahead[0])
 			}
-			say("waiting, %d ahead%s%s; %s (see 'jaira queue')", len(ahead), waitText(seconds), first, e.Why)
+			say("waiting, %d ahead%s%s; %s (see 'jaira queue')", len(ahead), waitText(seconds), first, inbox.Clean(e.Why))
 		}, func(e queue.Entry, waited time.Duration) {
 			what := "this command"
 			if e.Kind != "" {
@@ -366,11 +378,26 @@ func runQueued(cmd *cobra.Command, forTicket, kind string, memory int, again boo
 		if waited && green() {
 			return nil
 		}
+		if memory > 0 {
+			slot.NoLimit = func() {
+				say("--memory %d has no effect, the command runs without a limit: none of that size could be set here (a limit needs Linux with systemd and a session of your own)", memory)
+			}
+		}
 		c.Env = append(os.Environ(), queueEnv+"="+strconv.Itoa(os.Getpid()))
+	} else if memory > 0 {
+		say("--memory %d has no effect here, inside another 'jaira queue run': give it to that one", memory)
 	}
 	var self []string
 	if exe, err := os.Executable(); err == nil {
 		self = []string{exe, "queue"}
+	}
+	tmpEnv, removeTmp, err := queue.TempDir(dir)
+	if err != nil {
+		say("it keeps the temporary folder it has: none of its own could be made: %v", err)
+	}
+	defer removeTmp()
+	if len(tmpEnv) > 0 {
+		c.Env = append(c.Environ(), tmpEnv...)
 	}
 	code, err := queue.Run(c, self, slot)
 	if err != nil {
@@ -443,6 +470,9 @@ func quitQuietly() (stop func()) {
 }
 
 func startCode(err error) int {
+	if errors.Is(err, queue.ErrLimit) {
+		return exitOwnFailure
+	}
 	if errors.Is(err, exec.ErrNotFound) || errors.Is(err, fs.ErrNotExist) {
 		return exitNoCommand
 	}
@@ -493,11 +523,21 @@ func printEntry(w io.Writer, state string, e queue.Entry, since time.Time) {
 		time.Since(since).Round(time.Second), entryName(e), kind, loadText(e.Expect), from)
 }
 
-func loadText(l queue.Load) string {
-	s := fmt.Sprintf("%.1f cores, %d MB", l.Cores, l.MemMB)
-	if l.Assumed {
-		s = fmt.Sprintf("%.1f cores (assumed), %d MB", l.Cores, l.MemMB)
+func printMemory(w io.Writer, memory queue.Memory) {
+	fmt.Fprintf(w, "memory   %d MB of files in memory (tmpfs), %d MB of swap", memory.TmpfsMB, memory.SwapMB)
+	if c := memory.Container; c != nil {
+		limit := "no limit"
+		if c.Limited {
+			limit = "limited"
+		}
+		fmt.Fprintf(w, "; biggest in a container: %s with %d MB in %s (%s)", inbox.Clean(c.Name), c.MemMB, c.ID, limit)
 	}
+	fmt.Fprintln(w)
+}
+
+func loadText(l queue.Load) string {
+	assumed := map[bool]string{true: " (assumed)"}
+	s := fmt.Sprintf("%.1f cores%s, %d MB%s", l.Cores, assumed[l.Assumed], l.MemMB, assumed[l.MemAssumed])
 	if l.Seconds > 0 {
 		s += ", " + (time.Duration(l.Seconds) * time.Second).String()
 	}
@@ -514,9 +554,9 @@ func waitText(seconds int) string {
 
 func entryName(e queue.Entry) string {
 	// One line, whatever script was handed to bash -c.
-	command := []rune(strings.Join(strings.Fields(e.Command), " "))
+	command := []rune(inbox.Clean(strings.Join(strings.Fields(e.Command), " ")))
 	if len(command) > 100 {
 		command = append(command[:99], '…')
 	}
-	return fmt.Sprintf("%s in %s: %s", cmp.Or(e.Ticket, "no ticket"), filepath.Base(e.Repo), string(command))
+	return fmt.Sprintf("%s in %s: %s", cmp.Or(inbox.Clean(e.Ticket), "no ticket"), inbox.Clean(filepath.Base(e.Repo)), string(command))
 }

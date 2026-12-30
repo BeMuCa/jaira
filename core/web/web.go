@@ -71,6 +71,15 @@ type Ticket struct {
 	NotChecked []string `json:"not_checked,omitempty"`
 	// AcceptedAway is when the teamlead accepted it for a person who was away.
 	AcceptedAway time.Time `json:"accepted_while_away,omitzero"`
+	// Shipment is the shipment it goes out with, nil for none.
+	Shipment *Shipment `json:"shipment,omitempty"`
+}
+
+// Shipment is a shipment and how many of its tickets are done.
+type Shipment struct {
+	Name  string `json:"name"`
+	Done  int    `json:"done"`
+	Total int    `json:"total"`
 }
 
 // OpenTickets is every open ticket. Problems names the files that could not be
@@ -202,6 +211,7 @@ type TicketDetail struct {
 	Notes []Note  `json:"notes"`
 	// Rejected is nil for a ticket that was never rejected.
 	Rejected *Rejection `json:"rejected,omitempty"`
+	Shipment *Shipment  `json:"shipment,omitempty"`
 }
 
 // Source is where the page's data comes from and where a change goes.

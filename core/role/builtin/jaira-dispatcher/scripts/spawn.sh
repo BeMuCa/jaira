@@ -1,14 +1,18 @@
 #!/usr/bin/env bash
 # Worktree + Herdr pane (or a background session) + claude + role prompt for one jaira lane.
-# Usage: spawn.sh [--on <machine>] [--starter auto|herdr|claude-bg] [--no-worktree] [--branch <name>] [--parent <session> | --no-parent] [--copy <path>] [--back <lane>] [--force] <slug> <ticket-id> <lane> [repo-root]
+# Usage: spawn.sh [--also <ticket-id>]... [--on <machine>] [--starter auto|herdr|claude-bg] [--no-worktree] [--branch <name>] [--parent <session> | --no-parent] [--copy <path>] [--back <lane>] [--force] <slug> <ticket-id> <lane> [repo-root]
 # Prints the pane id on stdout; everything else goes to stderr.
 set -euo pipefail
 
 usage() {
   cat <<'USAGE'
-spawn.sh [--no-worktree] [--branch <name>] [--parent <session> | --no-parent] [--copy <path>] [--force] <slug> <ticket-id> <lane> [repo-root]
+spawn.sh [--also <ticket-id>]... [--no-worktree] [--branch <name>] [--parent <session> | --no-parent] [--copy <path>] [--force] <slug> <ticket-id> <lane> [repo-root]
 spawn.sh --on <machine> <slug> <ticket-id> worker [repo-root]
 
+  --also <id>     Only with the lane <worker>: the same worker carries this
+                  ticket as well, in the same worktree and branch, named after
+                  <ticket-id>. Once per further ticket. They are put into one
+                  shipment ('jaira ship').
   --on <machine>  Start the ticket's worker on another machine, one the person
                   allowed in "server" of ~/.jaira/settings.json: worktree,
                   branch and tab are made there, by the spawn.sh installed
@@ -156,12 +160,14 @@ copy=""
 back="in-progress"
 force=""
 check=""
+also=()
 starter="${JAIRA_STARTER:-auto}"
 while [ $# -gt 0 ]; do
   case "$1" in --on|--|-h|--help) ;; -*) others="$others $1" ;; esac
   case "$1" in
     --on)          machine="${2:?--on needs a machine name}"; shift 2 ;;
     --starter)     starter="${2:?--starter needs auto, herdr or claude-bg}"; shift 2 ;;
+    --also)        also+=("${2:?--also needs a ticket id}"); shift 2 ;;
     --no-worktree) no_worktree=1; shift ;;
     --branch)      want_branch="${2:?--branch needs a branch name}"; shift 2 ;;
     --parent)      parent="${2:?--parent needs a session name}"; no_parent=""; shift 2 ;;
@@ -192,8 +198,31 @@ if [ -n "$machine" ]; then
   }
   exec "$(cd "$(dirname "$0")" && pwd)/server.sh" start "$machine" "$slug" "$ticket" "$root"
 fi
+if [ ${#also[@]} -gt 0 ] && [ "$lane" != worker ]; then
+  echo "--also goes with the lane worker only" >&2; exit 2
+fi
 if [ "$parent" = ticket ] && [ "$lane" != worker ]; then
   echo "--parent ticket goes with the lane worker only" >&2; exit 2
+fi
+# Several tickets need a claim and a check each, and one shipment: that is
+# 'jaira worker start', which comes back here with JAIRA_SPAWN_FROM_BINARY.
+if [ ${#also[@]} -gt 0 ] && [ -z "${JAIRA_SPAWN_FROM_BINARY:-}" ]; then
+  [ -z "$copy" ] && [ -z "$check" ] || { echo "--also does not go with --copy or --check" >&2; exit 2; }
+  flags=(--starter "$starter")
+  [ -z "$want_branch" ] || flags+=(--branch "$want_branch")
+  [ -z "$parent" ] || flags+=(--parent "$parent")
+  [ -z "$no_parent" ] || flags+=(--no-parent)
+  [ -z "$no_worktree" ] || flags+=(--no-worktree)
+  [ -z "$force" ] || flags+=(--force)
+  errors="$(mktemp)"; rc=0
+  said="$(jaira -C "$root" worker start --json "${flags[@]}" -- "$ticket" "${also[@]}" </dev/null 2>"$errors")" || rc=$?
+  cat "$errors" >&2
+  # 3 is this script's "no room"; jaira says 3 to every refusal.
+  [ "$rc" != 3 ] || grep -q 'no room:' "$errors" || rc=1
+  rm -f "$errors"
+  [ "$rc" = 0 ] || exit "$rc"
+  jaira json get worker <<<"$said"
+  exit 0
 fi
 
 # 3 is the one code that says "no room, nothing was made", and run-lane.sh
@@ -476,8 +505,8 @@ take_place() {
         c="$(cat "$f" 2>/dev/null)" || continue
         t="$(got ticket)"; l="$(got lane)"; h="$(got herdr)"
         case "$l" in ""|explain|discuss|pr) continue ;; esac
-        printf 'ticket=%s\nrepo=%s\nworktree=%s\nsince=%s\nlabel=%s\nherdr=%s\npid=\npane=%s\n' \
-          "$(handle "$t")" "$r" "$(got worktree)" \
+        printf 'ticket=%s\nalso=%s\nrepo=%s\nworktree=%s\nsince=%s\nlabel=%s\nherdr=%s\npid=\npane=%s\n' \
+          "$(handle "$t")" "$(got also)" "$r" "$(got worktree)" \
           "$(date -r "$f" +%Y-%m-%dT%H:%M 2>/dev/null || date +%Y-%m-%dT%H:%M)" \
           "$t/$l" "${h:-$old_herdr}" "$(got pane)" >"$dir/tab-$(handle "$t")-${f##*/}.place"
       done
@@ -500,11 +529,19 @@ take_place() {
   ticket_done() {
     local w shown rc=0
     w="$(field worktree "$1")"; [ -d "$w" ] || w="$(field repo "$1")"
-    shown="$(jaira -C "$w" show "$(field ticket "$1")" --json 2>/dev/null 7>&- 6>&- 8>&-)" || rc=$?
+    shown="$(jaira -C "$w" show "${2:-$(field ticket "$1")}" --json 2>/dev/null 7>&- 6>&- 8>&-)" || rc=$?
     [ "$rc" != 5 ] || return 0
     [ "$rc" = 0 ] || return 1
+    # A carried ticket that was rejected keeps its lane and is finished all the same.
+    [ -z "${2:-}" ] || [ -z "$(jaira json get rejected.kind --default "" <<<"$shown")" ] || return 0
     [ "$("$(cd "$(dirname "$0")" && pwd)/person-lane.sh" "$w" "$(jaira json get board --default "" <<<"$shown")" \
       "$(jaira json get status --default "" <<<"$shown")" 7>&- 6>&- 8>&-)" = terminal ]
+  }
+  # A worker of several tickets holds its place until the last one is done.
+  all_done() {
+    local t
+    ticket_done "$1" || return 1
+    for t in $(field also "$1" | tr ',' ' '); do ticket_done "$1" "$t" || return 1; done
   }
   # What Herdr says about a pane or a tab, {} when it says there is none; fails
   # when it says nothing. Its not_found is read as in reap.sh.
@@ -558,7 +595,7 @@ take_place() {
             *)
               ask tab "$(jaira json get result.pane.tab_id --default "" <<<"$said" 2>/dev/null || true)" || { unsure=1; continue; }
               if [ "$k" = "$p" ] || [ "$(jaira json get result.tab.label --default "" <<<"$said" 2>/dev/null || true)" = "$label" ]; then
-                ticket_done "$f" || continue
+                all_done "$f" || continue
               fi ;;
           esac
         fi
@@ -580,8 +617,8 @@ take_place() {
     fi
   fi
   place="$dir/$$-$RANDOM.place"
-  printf 'ticket=%s\nrepo=%s\nworktree=%s\nsince=%s\nlabel=%s\nherdr=%s\npid=%s\n' \
-    "$self" "$repo" "$wt" "$(date +%Y-%m-%dT%H:%M)" "$ticket/$lane" "$herdr_name" "$$" >"$place"
+  printf 'ticket=%s\nalso=%s\nrepo=%s\nworktree=%s\nsince=%s\nlabel=%s\nherdr=%s\npid=%s\n' \
+    "$self" "$(IFS=,; printf '%s' "${also[*]-}")" "$repo" "$wt" "$(date +%Y-%m-%dT%H:%M)" "$ticket/$lane" "$herdr_name" "$$" >"$place"
   exec 7>&-
 }
 # Below its floor of free memory a machine takes nobody more, with or without
@@ -858,8 +895,10 @@ write_record() {
     record="$gitdir/jaira/panes/$(printf '%s' "$pane" | tr -c 'A-Za-z0-9_.-' '_')"
     # In the main checkout others work too. A linked worktree has a git directory of its own.
     if [ "$(cd "$wt" && cd "$(git rev-parse --git-dir)" && pwd)" = "$gitdir" ]; then shared=$'shared=1\n'; fi
-    printf 'pane=%s\nticket=%s\nlane=%s\nworktree=%s\nherdr=%s\nsince=%s\n%s' \
-      "$pane" "$ticket" "$lane" "$wt" "$herdr_name" "$(date +%s)" "$shared" > "$record"
+    local also_line=""
+    if [ ${#also[@]} -gt 0 ]; then also_line="also=$(IFS=,; printf '%s' "${also[*]}")"$'\n'; fi
+    printf 'pane=%s\nticket=%s\nlane=%s\nworktree=%s\nherdr=%s\nsince=%s\n%s%s' \
+      "$pane" "$ticket" "$lane" "$wt" "$herdr_name" "$(date +%s)" "$also_line" "$shared" > "$record"
   fi
 }
 
@@ -1014,7 +1053,7 @@ role_request() {
   local asks="${parent:+ --parent $parent - every question goes to $parent by SendMessage, never by AskUserQuestion}"
   case "$lane" in
     dispatch) printf '%s' "/jaira-dispatcher $ticket$asks" ;;
-    worker)   printf '%s' "/jaira-worker $ticket$asks" ;;
+    worker)   printf '%s' "/jaira-worker $ticket${also[*]+ ${also[*]}}$asks" ;;
     *)        printf '%s' "/jaira-role-lane $ticket $lane" ;;
   esac
 }
@@ -1023,7 +1062,7 @@ role_request() {
 # person has answered the trust dialog, so claude gets it on its command line.
 by_ticket=""
 if [ "$parent" = ticket ]; then
-  by_ticket="/jaira-worker $ticket --parent ticket - every question goes onto the ticket, never to AskUserQuestion; push the branch after every commit, never with force, a push that fails is a note and the work goes on"
+  by_ticket="/jaira-worker $ticket${also[*]+ ${also[*]}} --parent ticket - every question goes onto the ticket, never to AskUserQuestion; push the branch after every commit, never with force, a push that fails is a note and the work goes on"
   case "$on" in
     windows) start="$start \"$by_ticket\"" ;;
     wsl)     start="wsl.exe --cd '$wt' -- bash -lic \"$claude '$by_ticket'\"" ;;

@@ -239,8 +239,8 @@ on the board and no worker changes. The one thing you switch there stands above 
 
 ## What does not
 
-- **A program running as your user on the computer** can call `jaira move --force`,
-  or change jaira's own files in `~/.jaira`. The signature protects the page, not
+- **A program running as your user on the computer** can pass itself off as you at
+  the command line, or change jaira's own files in `~/.jaira`. The signature protects the page, not
   the machine. Only a user of their own for the agents would.
 - **An agent on the computer whose browser you unlocked**, when it runs as the same
   user as that browser (on Windows also one in WSL, which reads your Windows
@@ -253,8 +253,8 @@ on the board and no worker changes. The one thing you switch there stands above 
   - **Lock does not stop it.** Lock deletes the key for the page, but the browser
     leaves it in its files for a while. `jaira web device rm <name>` does stop it, at
     once and for all projects; then register the device again.
-  - On the computer `jaira web` runs on, this gives an agent nothing new: it can call
-    `jaira move --force` there anyway. On another computer it does. Do not register
+  - On the computer `jaira web` runs on, this gives an agent nothing new: it can pass
+    itself off as you there anyway. On another computer it does. Do not register
     one on which agents you do not trust run as your user, or give them a user of
     their own.
 - **A shorter session on a computer** would not change that, which is why it has the

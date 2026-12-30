@@ -28,6 +28,8 @@ func run(kind string, cores float64, mb int, runs bool) Entry {
 	return e
 }
 
+func away(e Entry) Entry { e.away = true; return e }
+
 func TestAdmit(t *testing.T) {
 	on := func(busy float64, free int) Machine { m := box; m.Busy, m.FreeMB = busy, free; return m }
 	video, waitingVideo := run("video", 5, 3000, true), run("video", 5, 3000, false)
@@ -82,7 +84,12 @@ func TestAdmit(t *testing.T) {
 		"but not for ever, it may never end":                  {on(0.1, 15000), []Entry{old(4), waitingVideo}, patience, ""},
 		"a long small one that idles is not in the way":       {on(8, 15000), []Entry{old(0.1), waitingVideo}, patience, ""},
 		"small ones that wait keep their order":               {box, []Entry{waits, comes}, patienceSmall, "its turn comes after a run"},
-		"but not behind a suspended one for ever":             {box, []Entry{waits, comes}, patience, ""},
+		"but not for ever, that one may be frozen":            {box, []Entry{waits, comes}, patience, ""},
+		"but not behind a suspended one":                      {box, []Entry{away(waits), comes}, 0, ""},
+		"nor a heavy one behind one":                          {box, []Entry{away(waitingVideo), suite}, 0, ""},
+		"a suspended one that runs takes no cores":            {box, []Entry{away(video), waitingVideo}, 0, ""},
+		"but keeps the memory it has":                         {on(0, 4500), []Entry{away(video), waitingVideo}, 0, "memory"},
+		"nobody waits for the result of a suspended check":    {box, []Entry{away(twinRuns), twin}, 0, ""},
 		"one that has not looked yet holds nobody up":         {box, []Entry{comes, little}, 0, ""},
 		"no patience when small ones fill the machine":        {on(8, 15000), append(slices.Clone(littles), little), patience - time.Second, "all 8 cores"},
 		"but not for ever then either":                        {on(8, 15000), append(slices.Clone(littles), little), patience, ""},
@@ -123,6 +130,7 @@ func TestSmallRunsLetAnOverdueHeavyOneGoFirst(t *testing.T) {
 		"not long enough":                       {box, []Entry{video, running, since(cockpit, overdue-time.Minute), little}, 0, false},
 		"overdue beside a video":                {box, []Entry{video, running, since(cockpit, overdue), little}, 0, true},
 		"overdue with small ones only":          {box, []Entry{running, since(cockpit, overdue), little}, 0, true},
+		"overdue and suspended":                 {box, []Entry{running, away(since(cockpit, overdue)), little}, 0, false},
 		"whatever the machine does just now":    {full, []Entry{video, running, since(cockpit, overdue), little}, patienceSmall, true},
 		"however much the video takes just now": {box, []Entry{func() Entry { e := video; e.Used = load(6, 9000, 9); return e }(), running, since(cockpit, overdue), little}, 0, true},
 		"the video steadily takes more cores":   {box, []Entry{func() Entry { e := video; e.Steady = load(6, 3000, 60); return e }(), running, since(cockpit, overdue), little}, 0, false},
@@ -353,6 +361,69 @@ func TestLearn(t *testing.T) {
 	if e := plan(Entry{Kind: "render"}); e.Expect != load(2, 900, 150) {
 		t.Errorf("the first real measurement counts as %+v", e.Expect)
 	}
+	// Out of the test cache: the next one is the real one.
+	k.learn(plan(Entry{Kind: "cached"}), load(0.1, 40, 3), box, true, false)
+	if e := plan(Entry{Kind: "cached"}); e.Expect.Cores < start(box).Cores/2 || e.Expect.MemMB < start(box).MemMB/2 {
+		t.Errorf("three seconds plan the next run with %+v", e.Expect)
+	}
+	k.learn(plan(Entry{Kind: "cached"}), load(2, 900, 150), box, true, false)
+	if e := plan(Entry{Kind: "cached"}); e.Expect != load(2, 900, 77) {
+		t.Errorf("the first real one after a cached one is learned as %+v", e.Expect)
+	}
+	k.learn(plan(Entry{Kind: "burst"}), load(7, 40, 3), box, true, false)
+	if e := plan(Entry{Kind: "burst"}); !e.Expect.Assumed {
+		t.Errorf("a brief first run with many cores passes for a measurement: %+v", e.Expect)
+	}
+	k.learn(plan(Entry{Kind: "burst"}), load(2, 900, 150), box, true, false)
+	if e := plan(Entry{Kind: "burst"}); e.Expect.Cores != 2 || e.Expect.MemMB != 900 {
+		t.Errorf("the first real one after a brief one is learned as %+v", e.Expect)
+	}
+	k.learn(plan(Entry{Kind: "shared"}), load(1, 9000, 150), box, true, true)
+	k.learn(plan(Entry{Kind: "shared"}), load(2, 900, 150), box, true, false)
+	if e := plan(Entry{Kind: "shared"}); e.Expect.Cores != 2 || e.Expect.MemMB < 6000 {
+		t.Errorf("memory measured on a full machine is gone after one lighter run: %+v", e.Expect)
+	}
+	k.learn(plan(Entry{Kind: "failed"}), load(0.1, 40, 3), box, true, false)
+	k.learn(plan(Entry{Kind: "failed"}), load(1, 9000, 150), box, false, false)
+	k.learn(plan(Entry{Kind: "failed"}), load(2, 900, 150), box, true, false)
+	if e := plan(Entry{Kind: "failed"}); e.Expect.MemMB < 6000 {
+		t.Errorf("memory a failed run took is gone after one lighter run: %+v", e.Expect)
+	}
+	// Whatever a long run has shown goes down by a quarter, below the start value
+	// too, and what none has shown goes at once: each number for itself.
+	brief, light := load(0.1, 40, 3), load(2, 900, 150)
+	for name, c := range map[string]struct {
+		first            []Load
+		clean, crowded   bool // the last of them
+		cores            float64
+		mem              int
+		coresGo, memGoes bool // still assumed before the light one
+	}{
+		"memory on a full machine":     {[]Load{load(1, 3500, 150)}, true, true, 2, 2850, true, false},
+		"a failed one after a brief":   {[]Load{brief, load(1, 3500, 150)}, false, false, 2, 2850, true, false},
+		"more than assumed in a brief": {[]Load{load(1, 9000, 4)}, true, false, 2, 6975, true, false},
+		"cores of a failed one":        {[]Load{brief, load(7.5, 100, 150)}, false, false, 6.125, 900, false, true},
+		"only brief ones":              {[]Load{brief, brief}, true, false, 2, 900, true, true},
+		"a full machine after a brief": {[]Load{brief, load(1, 900, 150)}, true, true, 2, 900, true, false},
+	} {
+		for i, took := range c.first {
+			last := i == len(c.first)-1
+			k.learn(plan(Entry{Kind: name}), took, box, c.clean || !last, c.crowded && last)
+		}
+		if e := plan(Entry{Kind: name}); e.Expect.Assumed != c.coresGo || e.Expect.MemAssumed != c.memGoes {
+			t.Errorf("%s: %+v before the light one", name, e.Expect)
+		}
+		k.learn(plan(Entry{Kind: name}), light, box, true, false)
+		if e := plan(Entry{Kind: name}); e.Expect.Cores != c.cores || e.Expect.MemMB != c.mem || e.Expect.Assumed || e.Expect.MemAssumed {
+			t.Errorf("%s: %+v after the light one, want %v cores, %d MB", name, e.Expect, c.cores, c.mem)
+		}
+	}
+	for range 20 {
+		k.learn(plan(Entry{Kind: "short"}), load(0.1, 40, 3), box, true, false)
+	}
+	if e := plan(Entry{Kind: "short"}); e.Expect.Cores > 0.2 {
+		t.Errorf("a kind that is always short is planned with %+v", e.Expect)
+	}
 	k.learn(plan(Entry{Kind: "big"}), load(1, 9000, 3), box, false, false)
 	if e := plan(Entry{Kind: "big"}); e.Measured {
 		t.Errorf("a failed first run is taken for a measurement: %+v", e.Expect)
@@ -410,7 +481,7 @@ func TestLearnedForEachRepository(t *testing.T) {
 	}
 	learn(big, load(5, 9000, 60))
 	for range 5 {
-		learn(tiny, load(0.1, 10, 1))
+		learn(tiny, load(0.1, 10, 20))
 	}
 	if e := plan(big, "suite"); e.Expect != load(5, 9000, 60) {
 		t.Errorf("tiny runs elsewhere made it %+v", e.Expect)

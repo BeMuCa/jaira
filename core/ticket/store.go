@@ -624,12 +624,21 @@ func (s *Store) MilestonesDir() string { return filepath.Join(s.dir(), Milestone
 // this returns the destination rather than swallowing it.
 func (s *Store) Archive(id string) (string, error) { return s.archive(id, false) }
 
-func (s *Store) archive(id string, rejected bool) (string, error) {
+// ArchiveIf is Archive that, like Delete, asks each of still about the state
+// that goes.
+func (s *Store) ArchiveIf(id string, still ...func(*Ticket) error) (string, error) {
+	return s.archive(id, false, still...)
+}
+
+func (s *Store) archive(id string, rejected bool, still ...func(*Ticket) error) (string, error) {
 	t, file, unlock, err := s.holdWhere(id, rejected)
 	if err != nil {
 		return "", err
 	}
 	defer unlock()
+	if err := ask(t, still); err != nil {
+		return "", err
+	}
 	if err := os.MkdirAll(s.ArchiveDir(), 0o755); err != nil {
 		return "", err
 	}

@@ -186,19 +186,33 @@ func classify(tool string, err error) error {
 		msg = strings.TrimSpace(string(ee.Stderr))
 	}
 	if (tool == "gh" && code == 4) || signedOut.MatchString(msg) {
-		return fmt.Errorf("%w: %s — run: %s auth login", ErrAuth, firstLine(msg), tool)
+		return fmt.Errorf("%w: %s — run: %s auth login", ErrAuth, reason(msg), tool)
 	}
 	// gh and glab often start their own message with their name already.
-	return fmt.Errorf("%s: %s", tool, strings.TrimPrefix(firstLine(msg), tool+": "))
+	return fmt.Errorf("%s: %s", tool, strings.TrimPrefix(reason(msg), tool+": "))
 }
 
-func firstLine(s string) string {
-	s = strings.TrimSpace(s)
-	if i := strings.IndexByte(s, '\n'); i >= 0 {
-		return s[:i]
+// reason is what a tool's error output says went wrong, fit to be shown: the
+// first line, except in glab's boxed form, where the words follow a line
+// 'ERROR', over several lines. Colours go, and a whole error page a proxy
+// answered with is cut short. An address that cannot be parsed is not shown at
+// all: the message repeats pieces of a password in it wherever it likes.
+func reason(s string) string {
+	lines := strings.Split(strings.TrimSpace(colour.ReplaceAllString(s, "")), "\n")
+	said := lines[0]
+	if box := slices.IndexFunc(lines, func(l string) bool { return strings.TrimSpace(l) == "ERROR" }); box >= 0 && box < len(lines)-1 {
+		said = strings.Join(strings.Fields(strings.Join(lines[box+1:], " ")), " ")
 	}
-	return s
+	if strings.Contains(said, `parse "`) {
+		return "cannot parse an address, most likely the URL of origin"
+	}
+	if r := []rune(said); len(r) > 300 {
+		said = string(r[:300]) + "…"
+	}
+	return said
 }
+
+var colour = regexp.MustCompile("\x1b\\[[0-9;]*m")
 
 // ticketsOf names the tickets a pull request may carry: every handle its
 // commit subjects name the way this board's commits do, then the branch's

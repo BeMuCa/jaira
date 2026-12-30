@@ -903,6 +903,9 @@ func (m *Model) renderCard(t *ticket.Ticket, w int, selected bool) string {
 	if !gate.Ready(t) {
 		flags = append(flags, styWarn.Render("○ spec"))
 	}
+	if sh, ok := m.shipment(t); ok {
+		flags = append(flags, styMeta.Render(fmt.Sprintf("⇒ %s %d/%d", sh.Name, sh.Done, sh.Total)))
+	}
 	if len(t.BlockedBy) > 0 && !gate.Actionable(env, t) {
 		flags = append(flags, styErr.Render("■ blocked"))
 	}
@@ -1369,7 +1372,7 @@ var fieldsWithTheirOwnRow = map[string]bool{
 	ticket.FieldCreatedAt: true, ticket.FieldUpdatedAt: true, ticket.FieldUpdatedBy: true,
 	ticket.FieldClaimedBy: true, ticket.FieldClaimedAt: true,
 	ticket.FieldGoal: true, ticket.FieldContext: true, ticket.FieldDoD: true,
-	ticket.FieldBlockedBy: true, ticket.FieldBlockedReason: true, ticket.FieldTags: true,
+	ticket.FieldBlockedBy: true, ticket.FieldBlockedReason: true, ticket.FieldTags: true, ticket.FieldShipsWith: true,
 	ticket.FieldFollows: true, ticket.FieldCommits: true, ticket.FieldQuestion: true,
 	ticket.FieldMode:        true,
 	ticket.FieldExternal:    true,
@@ -1593,6 +1596,9 @@ func (m *Model) detailBody(t *ticket.Ticket, width int) string {
 			hs = append(hs, ticket.Handle(d))
 		}
 		prose("blocked by", strings.Join(hs, ", "))
+	}
+	if sh, ok := m.shipment(t); ok {
+		prose("ships with", sh.Label())
 	}
 	if t.Follows != "" {
 		prose("follows", ticket.Handle(t.Follows))

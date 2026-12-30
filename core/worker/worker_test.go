@@ -70,3 +70,17 @@ func TestRecordsReadsWhatSpawnWroteDown(t *testing.T) {
 		t.Errorf("starters %s, %s", recs[0].Starter(), recs[1].Starter())
 	}
 }
+
+// Every ticket an agent carries finds it: one record per ticket, the one it was
+// started on first, each naming the others.
+func TestAWorkerOfSeveralTicketsIsFoundUnderEach(t *testing.T) {
+	got := perTicket(Record{Pane: "p1", Ticket: "AB12CD", Also: "EF34GH,JK56LM"})
+	want := []Record{
+		{Pane: "p1", Ticket: "AB12CD", Also: "EF34GH,JK56LM"},
+		{Pane: "p1", Ticket: "EF34GH", Also: "AB12CD,JK56LM", Started: "AB12CD"},
+		{Pane: "p1", Ticket: "JK56LM", Also: "AB12CD,EF34GH", Started: "AB12CD"},
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("got %+v\nwant %+v", got, want)
+	}
+}

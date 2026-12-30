@@ -126,6 +126,11 @@ func fieldChange(s *ticket.Store, who *people.List, assignments []string, append
 				return fail(ExitUsage, "usage", "expected field=value, got %q", a)
 			}
 			k = strings.TrimSpace(k)
+			// The checks below compare the name asked for, so it has to be
+			// the name that gets written. A key the file holds already is one.
+			if !ticket.IsFieldName(k) && !t.Doc().Has(k) {
+				return fail(ExitUsage, "usage", "%q is no field name: letters, digits, spaces, '_', '-', '.' and '/'", k)
+			}
 			if k == ticket.FieldID {
 				return fail(ExitUsage, "immutable", "id cannot be changed")
 			}
@@ -138,6 +143,11 @@ func fieldChange(s *ticket.Store, who *people.List, assignments []string, append
 			if k == ticket.FieldApproved {
 				return fail(ExitUsage, "approved_by_move",
 					"approved is written when a person moves the ticket out of a requires-human-exit lane; it cannot be set")
+			}
+			// Where a parked ticket came from decides which checkpoints are
+			// still ahead of it, so only the move that parks it says so.
+			if k == ticket.FieldParkedFrom {
+				return fail(ExitUsage, "use_move", "%s is written by the move that parks a ticket; it cannot be set", k)
 			}
 			if k == ticket.FieldAcceptedAway {
 				return fail(ExitUsage, "accepted_by_move",
@@ -221,6 +231,14 @@ func fieldChange(s *ticket.Store, who *people.List, assignments []string, append
 						"mode is %q or empty, got %q", ticket.ModeConversational, v)
 				}
 				v = canon
+			}
+			// A shipment name is a tag's: typed two ways it is two shipments.
+			if k == ticket.FieldShipsWith && strings.TrimSpace(v) != "" {
+				name, err := shipName(v)
+				if err != nil {
+					return err
+				}
+				v = name
 			}
 			// A person is stored under their jaira name, as create does.
 			if k == ticket.FieldAssignee {

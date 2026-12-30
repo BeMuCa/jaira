@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
+	"time"
 )
 
 // decodeBefore is Decode as it was before the frontmatter was parsed once:
@@ -52,6 +53,7 @@ func decodeBefore(d *Doc, path string) (*Ticket, error) {
 	t.Follows = str(FieldFollows)
 	t.Parent = str(FieldParent)
 	t.BlockedReason = str(FieldBlockedReason)
+	t.ShipsWith = str(FieldShipsWith)
 	t.External = str(FieldExternal)
 	t.ReviewVerdict = str(FieldReviewVerdict)
 	t.ReviewSummary = str(FieldReviewSummary)
@@ -81,6 +83,7 @@ func decodeBefore(d *Doc, path string) (*Ticket, error) {
 	t.ClaimedBy = str(FieldClaimedBy)
 	t.BlockedBy = list(FieldBlockedBy)
 	t.Tags = list(FieldTags)
+	t.AcceptedAway, _ = time.Parse(time.RFC3339, str(FieldAcceptedAway))
 	t.Approved = list(FieldApproved)
 	t.Related = list(FieldRelated)
 	t.Commits = list(FieldCommits)

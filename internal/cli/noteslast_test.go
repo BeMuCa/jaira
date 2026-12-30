@@ -127,15 +127,20 @@ func TestListShowsTheDoDCounter(t *testing.T) {
 	}
 }
 
-// A line of a note that only starts with '#' hides none of the notes after it.
+// Only a dated entry is a note: a '#' line hides none after it, and a list
+// inside a note is part of that note.
 func TestNotesAreReadPastALineThatIsNoSection(t *testing.T) {
-	for _, line := range []string{"#79 is the cause", "# Prompt", "  ## Indented"} {
-		body := "## progress\n\n- first\n" + line + "\n- second\n\n## Else\n\n- no note\n"
-		if got := progressNotes(body); !slices.Equal(got, []string{"first", "second"}) {
+	first, second := "**2026-08-01 10:00 · a** — first", "**2026-08-02 10:00 · a** — second"
+	for _, line := range []string{"#79 is the cause", "# Prompt", "  ## Indented", "- a list item", "  - indented item", "* star"} {
+		body := "## progress\n\n- " + first + "\n" + line + "\n- " + second + "\n\n## Else\n\n- no note\n"
+		if got := progressNotes(body); !slices.Equal(got, []string{first + "\n" + strings.TrimRight(line, " "), second}) {
 			t.Errorf("%q: progressNotes = %q", line, got)
 		}
 		if out, hidden := trimNotes(body, 1); hidden != 1 || strings.Contains(out, "first") || !strings.Contains(out, "- no note") {
 			t.Errorf("%q: %d hidden\n%s", line, hidden, out)
+		}
+		if out, hidden := trimNotes(body, 2); hidden != 0 || out != body {
+			t.Errorf("%q: two notes, %d hidden", line, hidden)
 		}
 	}
 }

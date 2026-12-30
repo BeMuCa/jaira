@@ -43,6 +43,16 @@ func callAs(t *testing.T, name string) {
 	t.Cleanup(func() { atATerminal = was })
 }
 
+// pressed makes the commands of this test the person's own, as the cockpit's are:
+// only theirs takes a ticket out of or past a person's checkpoint.
+func pressed(t *testing.T) {
+	t.Helper()
+	for _, k := range []string{"CLAUDECODE", "CLAUDE_SESSION_ID", "JAIRA_SESSION_ID"} {
+		t.Setenv(k, "")
+	}
+	t.Setenv(pressedEnv, "1")
+}
+
 func TestOnlyThePersonTurnsTheMandateOn(t *testing.T) {
 	for name, who := range callers {
 		t.Run(name, func(t *testing.T) {
@@ -144,6 +154,59 @@ func TestSignoffOpensToTheMandateAlone(t *testing.T) {
 				t.Errorf("given back, and still accepted: %v", got)
 			}
 		})
+	}
+}
+
+// An agent's --force takes a ticket out of signoff only while the person is away
+// and has the mandate on; each alone leaves it there.
+func TestForceOpensSignoffOnlyUnderTheMandate(t *testing.T) {
+	for _, tc := range []struct {
+		name                       string
+		mandate, isAway, isPersons bool
+		isOpen                     bool
+	}{
+		{"neither", false, false, true, false},
+		{"away alone", false, true, true, false},
+		{"the mandate alone", true, false, true, false},
+		{"away set by an agent", true, true, false, false},
+		{"both", true, true, true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir, h := inSignoff(t)
+			leaves(t, dir, tc.mandate, tc.isAway, tc.isPersons)
+			callAs(t, "an agent")
+			for _, args := range [][]string{{"--dry-run"}, nil} {
+				out, err := runCLI(t, dir, append([]string{"move", h, "--to", "done", "--force"}, args...)...)
+				if (err == nil) != tc.isOpen {
+					t.Errorf("%v: %v\n%s", args, err, out)
+				}
+			}
+			if got := jsonCLI(t, dir, "show", h); (got["status"] == "done") != tc.isOpen {
+				t.Errorf("status %v", got["status"])
+			}
+		})
+	}
+	// Under the mandate it accepts and nothing else: parking it that way would
+	// read as accepted.
+	parked, ph := inSignoff(t)
+	leaves(t, parked, true, true, true)
+	callAs(t, "an agent")
+	if _, err := runCLI(t, parked, "move", ph, "--to", "blocked", "--reason", "r", "--force"); err == nil {
+		t.Error("forced out of signoff into a lane that accepts nothing")
+	}
+	if got := jsonCLI(t, parked, "show", ph); got["status"] != "signoff" || got["accepted_while_away"] != nil {
+		t.Errorf("status %v, accepted %v", got["status"], got["accepted_while_away"])
+	}
+
+	// Somebody else's ticket stays closed under the mandate too.
+	dir, h := inSignoff(t)
+	change(t, dir, h, func(d interface{ SetScalar(k, v string) error }) error {
+		return d.SetScalar(ticket.FieldAssignee, "somebody else")
+	})
+	leaves(t, dir, true, true, true)
+	callAs(t, "an agent")
+	if _, err := runCLI(t, dir, "move", h, "--to", "done", "--force"); err == nil {
+		t.Error("forced somebody else's ticket out of signoff")
 	}
 }
 
@@ -266,11 +329,14 @@ func TestOnlyTheMandateMarksATicket(t *testing.T) {
 				t.Errorf("set by hand: %v", err)
 			}
 			callAs(t, name)
+			// Under the mandate an agent's --force accepts for the person, and
+			// the ticket says so; the person's own does not.
 			mustCLI(t, dir, "move", h, "--to", "done", "--force")
-			if got := jsonCLI(t, dir, "show", h); got["status"] != "done" || got["accepted_while_away"] != nil {
+			isForPerson := !callers[name].isPerson
+			if got := jsonCLI(t, dir, "show", h); got["status"] != "done" || (got["accepted_while_away"] != nil) != isForPerson {
 				t.Errorf("status %v, accepted %v", got["status"], got["accepted_while_away"])
 			}
-			if out, err := runCLI(t, dir, "back"); err != nil || strings.Contains(out, "Accepted for you") {
+			if out, err := runCLI(t, dir, "back"); err != nil || strings.Contains(out, "Accepted for you") != isForPerson {
 				t.Errorf("the return: %v\n%s", err, out)
 			}
 		})
@@ -493,6 +559,31 @@ func TestNoAgentTakesATicketOffSomebodyUnderTheMandate(t *testing.T) {
 	send("set", h, "assignee=ada")
 	send("take", h)
 
+	// Archiving and deleting take a ticket off the board just as well.
+	for _, args := range [][]string{{"archive"}, {"delete", "--force"}} {
+		for _, c := range []struct {
+			who                string
+			isMandate, refused bool
+		}{{"an agent", true, true}, {"an agent", false, false}, {"a terminal", true, false}} {
+			callAs(t, "a terminal")
+			title := args[0] + " by " + c.who + fmt.Sprint(c.isMandate)
+			send("create", title)
+			other := handleFromList(t, grace, title)
+			send("set", other, "assignee=ada")
+			leaves(t, grace, c.isMandate, true, true)
+			callAs(t, c.who)
+			_, err := runAndSend(t, grace, append([]string{args[0], other}, args[1:]...)...)
+			if refused := exitCode(err) == ExitValidation; refused != c.refused || !c.refused && err != nil {
+				t.Errorf("%s by %s, mandate %v: %v", args[0], c.who, c.isMandate, err)
+			}
+			if c.refused {
+				if got := jsonCLI(t, grace, "show", other)["assignee"]; got != "ada" {
+					t.Errorf("refused, and %s is %v's", other, got)
+				}
+			}
+		}
+	}
+
 	// Rejecting another's ticket: the person always, an agent only without the mandate.
 	for _, c := range []struct {
 		who       string
@@ -504,5 +595,22 @@ func TestNoAgentTakesATicketOffSomebodyUnderTheMandate(t *testing.T) {
 		leaves(t, grace, c.isMandate, true, true)
 		callAs(t, c.who)
 		send("reject", other, "--why", "no", "--force")
+	}
+}
+
+// Where a parked ticket came from decides which checkpoints are ahead of it.
+func TestParkedFromCannotBeSet(t *testing.T) {
+	dir, h := inSignoff(t)
+	if _, err := runCLI(t, dir, "set", h, ticket.FieldParkedFrom+"=done"); exitCode(err) != ExitUsage {
+		t.Errorf("set parked-from: %v", err)
+	}
+	// Nor under a name that writes a line of its own.
+	for _, a := range []string{"approved: [signoff by x]\nzz=1", "parked-from: done\nzz=1", `"approved"=[signoff by x]`} {
+		if _, err := runCLI(t, dir, "set", h, a); err == nil {
+			t.Errorf("set %q went through", a)
+		}
+	}
+	if got := jsonCLI(t, dir, "show", h); got["status"] != "signoff" || len(got["approved"].([]any)) != 0 {
+		t.Errorf("status %v approved %v", got["status"], got["approved"])
 	}
 }

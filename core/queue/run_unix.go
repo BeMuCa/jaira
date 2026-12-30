@@ -19,6 +19,8 @@ import (
 	"time"
 
 	"github.com/charmbracelet/x/term"
+
+	"golang.org/x/sys/unix"
 )
 
 // What a command runs at: behind everything a person is doing, and a heavy one
@@ -77,7 +79,10 @@ func Run(cmd *exec.Cmd, self []string, slot *Slot) (int, error) {
 		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	}
 
-	mark := fmt.Sprintf("%d-%d", os.Getpid(), time.Now().UnixNano())
+	mark := Entry{PID: os.Getpid(), Queued: time.Now()}.mark()
+	if slot != nil {
+		mark = slot.e.mark()
+	}
 	cmd.Env = append(cmd.Environ(), markEnv+"="+strings.TrimSpace(os.Getenv(markEnv)+" "+mark))
 
 	// On Linux a priority belongs to the thread, and a new process gets that
@@ -106,10 +111,15 @@ func Run(cmd *exec.Cmd, self []string, slot *Slot) (int, error) {
 	back := firstToDie()
 	err = cmd.Start()
 	back()
+	within.launched()
 	if err != nil {
 		return 0, err
 	}
 	pid := cmd.Process.Pid
+	if slot != nil {
+		slot.e.CommandPID = pid
+		slot.save()
+	}
 	tell, end := startGuard(self, pid, mark, slot)
 	defer end()
 	found := map[int]bool{pid: true}
@@ -153,7 +163,7 @@ func Run(cmd *exec.Cmd, self []string, slot *Slot) (int, error) {
 			if atTerminal {
 				tell(found)
 			}
-			if slot != nil && use.add(use.exact(alive), within.spent(pid)) {
+			if slot != nil && use.add(use.exact(alive), within.spent()) {
 				slot.report(use.now)
 			}
 		case sig := <-sigs:
@@ -177,6 +187,9 @@ func Run(cmd *exec.Cmd, self []string, slot *Slot) (int, error) {
 			}
 			if cmd.ProcessState == nil {
 				return 0, err
+			}
+			if by == 0 && cmd.ProcessState.ExitCode() > 0 && within.failed() {
+				return 0, fmt.Errorf("%w: systemd-run ended with exit code %d", ErrLimit, cmd.ProcessState.ExitCode())
 			}
 			if ws, ok := cmd.ProcessState.Sys().(syscall.WaitStatus); ok && ws.Signaled() {
 				n := ws.Signal()
@@ -346,10 +359,38 @@ func marked(mark string) (pids []int) {
 	return pids
 }
 
+// works says that the command of e, or something it started, is neither stopped
+// nor ended. What is in a process group of its own gets no Ctrl-Z. A session of
+// its own is a helper's, which waits there for work (a guard of ours, a build
+// daemon), and does not count. Once the command itself has ended the turn is
+// over, whatever it left behind.
+func (e Entry) works() bool {
+	switch state(e.CommandPID) {
+	case "Z", "":
+		return false
+	case "T":
+	default:
+		return true
+	}
+	found := map[int]bool{e.CommandPID: true}
+	for _, pid := range marked(e.mark()) {
+		found[pid] = true
+	}
+	session, _ := unix.Getsid(e.CommandPID)
+	return slices.ContainsFunc(below(e.CommandPID, found), func(p process) bool {
+		if p.stopped {
+			return false
+		}
+		its, err := unix.Getsid(p.pid)
+		return err == nil && its == session
+	})
+}
+
 type process struct {
 	pid, parent, group int
 	kb                 int     // of memory
 	cpu                float64 // seconds, with those of its ended children
+	stopped            bool    // with Ctrl-Z or its like
 }
 
 // below adds to found every process under one of them or in root's group, takes
@@ -369,7 +410,7 @@ func below(root int, found map[int]bool) (alive []process) {
 		var p process
 		var stat, cpu string
 		if n, _ := fmt.Sscan(line, &p.pid, &p.parent, &p.group, &stat, &p.kb, &cpu); n >= 4 && !strings.HasPrefix(stat, "Z") {
-			p.cpu = cpuSeconds(cpu)
+			p.cpu, p.stopped = cpuSeconds(cpu), strings.HasPrefix(stat, "T")
 			all = append(all, p)
 		}
 	}
@@ -426,6 +467,21 @@ type usage struct {
 	total       float64         // the same, with what only the control group saw
 	peakMB      int
 	now         Load
+	stopped     time.Duration // suspended, which is no time it ran
+}
+
+// idle is how much of the time since the last look, or the start, the tree was
+// stopped: all of it when everybody in it is, and all but one look's worth when
+// this process was not there to look for much longer than that and the tree did
+// not do what it would have done at work, at cores as before.
+func idle(gap time.Duration, halted bool, did, cores float64) time.Duration {
+	switch {
+	case halted:
+		return gap
+	case gap > 3*measure && did <= 1.5*max(1, cores)*measure.Seconds():
+		return gap - measure
+	}
+	return 0
 }
 
 // exact puts the times spent knows into a look, all or none of them. One that
@@ -497,17 +553,21 @@ func (u *usage) add(alive []process, group float64) bool {
 	}
 	u.last, u.tree, u.spent = at, tree, u.spent+spent
 	total := max(u.total, u.spent, group)
-	cores := (total - u.total) / max(0.1, at.Sub(since).Seconds())
+	gap := at.Sub(since)
+	halted := !slices.ContainsFunc(alive, func(p process) bool { return !p.stopped })
+	off := idle(gap, halted, total-u.total, u.now.Cores)
+	u.stopped += off
+	cores := (total - u.total) / max(0.1, (gap-off).Seconds())
 	u.total = total
 	u.peakMB = max(u.peakMB, kb/1024)
-	u.now = Load{Cores: cores, MemMB: kb / 1024, Seconds: max(1, int(at.Sub(u.began).Seconds()))}
+	u.now = Load{Cores: cores, MemMB: kb / 1024, Seconds: max(1, int((at.Sub(u.began) - u.stopped).Seconds()))}
 	return true
 }
 
 // whole is what the run took from its start to its end, and whether it ended
 // well. The kernel's own count has the processes too short-lived for ps.
 func (u *usage) whole(end *os.ProcessState) (Load, bool) {
-	took := time.Since(u.began).Seconds()
+	ran := time.Since(u.began) - u.stopped
 	spent, peak, clean := u.total, u.peakMB, false
 	if end != nil {
 		clean = end.Success()
@@ -520,5 +580,11 @@ func (u *usage) whole(end *os.ProcessState) (Load, bool) {
 			peak = max(peak, biggest)
 		}
 	}
+	// Ended before the next look after a stop. Without any look nobody can tell
+	// a stopped run from an idle one.
+	if !u.last.IsZero() {
+		ran -= idle(time.Since(u.last), false, spent-u.total, u.now.Cores)
+	}
+	took := ran.Seconds()
 	return Load{Cores: spent / max(0.1, took), MemMB: peak, Seconds: max(1, int(took+0.5))}, clean
 }

@@ -1,0 +1,3 @@
+- ! `##Definition of Done` in a code block below After done now counts as criteria too: tick those boxes before the move into the last lane.
+- A line that only mentions a plan inside a code block or comment below Options no longer moves the ticked options behind it into the plan.
+- `jaira resume` and `jaira show --notes-last` count dated notes only, a list inside a note is part of it; `resume --json` and the lane input give each note whole, further lines included.

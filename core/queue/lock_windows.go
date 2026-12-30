@@ -4,7 +4,9 @@ package queue
 
 import (
 	"errors"
+	"fmt"
 	"os"
+	"path/filepath"
 
 	"golang.org/x/sys/windows"
 )
@@ -19,7 +21,20 @@ func tryLock(f *os.File) (bool, error) {
 	return err == nil, err
 }
 
-func waitLock(f *os.File) error { return lock(f, windows.LOCKFILE_EXCLUSIVE_LOCK) }
+// registry takes the lock every look at the entries happens under. Nobody is
+// suspended here, so nobody has it for long and still is always true.
+func registry(dir string) (unlock func(), still func() bool, err error) {
+	path := filepath.Join(dir, "registry.lock")
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o644)
+	if err != nil {
+		return nil, nil, err
+	}
+	if err := lock(f, windows.LOCKFILE_EXCLUSIVE_LOCK); err != nil {
+		f.Close()
+		return nil, nil, fmt.Errorf("%s: %w", path, err)
+	}
+	return func() { f.Close() }, func() bool { return true }, nil
+}
 
 // lock locks one byte far behind the end of the file: Windows keeps everybody
 // else from reading a locked range, and the entries are read while locked.

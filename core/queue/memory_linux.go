@@ -31,7 +31,8 @@ func ReadMemory() (m Memory, ok bool) {
 		m.TmpfsMB += t.UsedMB
 	}
 	m.Container = biggestContainer("/proc", "/sys/fs/cgroup")
-	m.RunLimit = limiting(64) != nil
+	flags, _ := limiting(64)
+	m.RunLimit = flags != nil
 	return m, true
 }
 

@@ -99,7 +99,7 @@ func TestAcceptedTicketPassesTheApprovalGate(t *testing.T) {
 func TestForcedAcceptRecordsTheApproval(t *testing.T) {
 	s, env := approvalBoard(t)
 	tk := inApproval(t, s)
-	res := mustMove(t, s, env, tk.ID, Request{To: "build", Actor: "Jürgen Müller", Force: true})
+	res := mustMove(t, s, env, tk.ID, Request{To: "build", Actor: "Jürgen Müller", Force: true, ByPerson: true})
 	if !hasCode(res.Overrode, gate.CodeNeedsHuman) || hasCode(res.Overrode, gate.CodeNeedsApproval) {
 		t.Fatalf("overrode %v", res.Overrode)
 	}
@@ -135,7 +135,7 @@ func TestSendBackDropsTheApproval(t *testing.T) {
 	s, env := approvalBoard(t)
 	tk := inApproval(t, s)
 	mustMove(t, s, env, tk.ID, Request{To: "build", Actor: "Jürgen Müller", Interactive: true})
-	mustMove(t, s, env, tk.ID, Request{To: "pre-process", Actor: "Jürgen Müller", Force: true})
+	mustMove(t, s, env, tk.ID, Request{To: "pre-process", Actor: "Jürgen Müller", Force: true, ByPerson: true})
 	mustMove(t, s, env, tk.ID, Request{To: "build", Actor: "Jürgen Müller"})
 	if got, _ := s.Load(tk.ID); !got.ApprovedIn("script-approval") {
 		t.Fatalf("a send-back after the approval lane dropped it: %q", got.Approved)
@@ -174,9 +174,9 @@ func TestApprovalsPerLane(t *testing.T) {
 		}
 	}
 	mustMove(t, s, env, tk.ID, Request{To: "build", Actor: "Jürgen Müller", Interactive: true})
-	mustMove(t, s, env, tk.ID, Request{To: "pre-process", Actor: "Jürgen Müller", Force: true})
-	mustMove(t, s, env, tk.ID, Request{To: "signoff", Actor: "Jürgen Müller", Force: true})
-	mustMove(t, s, env, tk.ID, Request{To: "done", Actor: "B", Force: true})
+	mustMove(t, s, env, tk.ID, Request{To: "pre-process", Actor: "Jürgen Müller", Force: true, ByPerson: true})
+	mustMove(t, s, env, tk.ID, Request{To: "signoff", Actor: "Jürgen Müller", Force: true, ByPerson: true})
+	mustMove(t, s, env, tk.ID, Request{To: "done", Actor: "B", Force: true, ByPerson: true})
 	got, _ := s.Load(tk.ID)
 	want := []string{"script-approval by Jürgen Müller"}
 	if !slices.Equal(got.Approved, want) {
@@ -187,8 +187,8 @@ func TestApprovalsPerLane(t *testing.T) {
 	// entry rather than adding one.
 	signoffApproval(true)
 	for _, who := range []string{"B", "C"} {
-		mustMove(t, s, env, tk.ID, Request{To: "signoff", Actor: who, Force: true})
-		mustMove(t, s, env, tk.ID, Request{To: "done", Actor: who, Force: true})
+		mustMove(t, s, env, tk.ID, Request{To: "signoff", Actor: who, Force: true, ByPerson: true})
+		mustMove(t, s, env, tk.ID, Request{To: "done", Actor: who, Force: true, ByPerson: true})
 	}
 	got, _ = s.Load(tk.ID)
 	want = []string{"script-approval by Jürgen Müller", "signoff by C"}

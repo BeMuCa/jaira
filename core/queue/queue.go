@@ -8,7 +8,8 @@
 // for as long as the process lives, so an entry whose lock can be had belongs
 // to nobody any more: a killed process leaves nothing anybody has to clear up.
 //
-//	registry.lock  held for moments, around every look at the entries
+//	registry.lock  held for moments, around every look at the entries; whoever
+//	               finds it held by the same one for staleAfter takes it away
 //	<time>-<pid>.json  one per process in the line, in the order it came
 //	loads.json     what each kind of run took on this machine, by repository
 //
@@ -59,12 +60,26 @@ type Entry struct {
 	// Check is the key its result is kept under, "" when none is kept. Two with
 	// the same one run one after the other.
 	Check string `json:"check,omitempty"`
+	// CommandPID is the process that was started for it, 0 before that and
+	// where nobody can be suspended.
+	CommandPID int `json:"command_pid"`
 	// Why is what it waits for.
 	Why string `json:"why"`
+	// away: its process is suspended, and everybody goes past it until it goes on.
+	away bool
 }
 
 // Heavy says that e stands in line instead of passing it by.
 func (e Entry) Heavy() bool { return e.Kind != "" || e.Mistaken }
+
+// suspended says that Ctrl-Z or its like has stopped e. 'queue run' may be
+// stopped alone: while a part of its command works on, e counts as it did.
+func (e Entry) suspended() bool {
+	return state(e.PID) == "T" && (e.Started == nil || e.CommandPID == 0 || !e.works())
+}
+
+// mark names the run of e in the environment of everything it starts.
+func (e Entry) mark() string { return fmt.Sprintf("%d-%d", e.PID, e.Queued.UnixNano()) }
 
 // key recognises the command of e again without keeping it: it may carry a
 // password.
@@ -118,6 +133,9 @@ const (
 	MachineFull OutOfMemory = "machine" // it was the first to go on a full machine
 )
 
+// ErrLimit is a run that never began, because what sets its memory limit failed.
+var ErrLimit = errors.New("the command was not started: its memory limit could not be set")
+
 // Slot is a place in the line, and the turn. Release gives it back.
 type Slot struct {
 	dir   string
@@ -126,6 +144,9 @@ type Slot struct {
 	entry *os.File
 	meter meter
 	next  time.Time // since when nobody but the machine is in its way
+	// NoLimit, unless nil, is called when the command is about to start without a
+	// memory limit.
+	NoLimit func()
 	// OOM says afterwards whether Linux ended the command for lack of memory.
 	OOM OutOfMemory
 	// Stopped says afterwards that the command was stopped from outside. What
@@ -202,6 +223,9 @@ func admit(m Machine, line []Entry, me int, waited time.Duration) (why string, b
 		}
 	}
 	for i, l := range line {
+		if l.away {
+			continue // what it holds is not free, and more it does not take
+		}
 		if l.Started == nil {
 			// One that waits for its twin takes nothing from those behind it.
 			if i < me && e.Heavy() && l.Heavy() && !twinRuns(line, l) {
@@ -252,7 +276,7 @@ func admit(m Machine, line []Entry, me int, waited time.Duration) (why string, b
 		if h := heldFor(m, line, me); h >= 0 {
 			return line[h].name() + " has waited long and goes first", true
 		}
-		// Not for ever: that one may be suspended.
+		// Not for ever: that one may be frozen, which state does not see.
 		if earlier >= 0 && waited < patience {
 			return "its turn comes after " + line[earlier].name(), false
 		}
@@ -271,7 +295,7 @@ func admit(m Machine, line []Entry, me int, waited time.Duration) (why string, b
 
 // twinRuns says that the same check as e runs already.
 func twinRuns(line []Entry, e Entry) bool {
-	return e.Check != "" && slices.ContainsFunc(line, func(l Entry) bool { return l.Started != nil && l.Check == e.Check })
+	return e.Check != "" && slices.ContainsFunc(line, func(l Entry) bool { return l.Started != nil && !l.away && l.Check == e.Check })
 }
 
 // heldFor is the place in line of the overdue heavy run the small line[me] lets
@@ -295,7 +319,7 @@ func starved(m Machine, line []Entry) int {
 	next, at := -1, -1
 	m.Busy, m.FreeMB = 0, m.MemMB
 	for i, l := range line {
-		if !l.Heavy() || l.Started == nil && (next >= 0 || twinRuns(line, l)) {
+		if l.away || !l.Heavy() || l.Started == nil && (next >= 0 || twinRuns(line, l)) {
 			continue
 		}
 		if l.Started == nil {
@@ -322,7 +346,7 @@ func Ahead(m Machine, line []Entry, me int) (ahead []Entry, seconds int) {
 	held := heldFor(m, line, me)
 	running, queued, unknown := 0, 0, !line[me].Heavy()
 	for i, l := range line {
-		if i != held && (i == me || l.Heavy() != line[me].Heavy() || l.Started == nil && (i > me || twinRuns(line, l))) {
+		if i != held && (i == me || l.away || l.Heavy() != line[me].Heavy() || l.Started == nil && (i > me || twinRuns(line, l))) {
 			continue
 		}
 		ahead = append(ahead, l)
@@ -353,17 +377,49 @@ func (e Entry) name() string {
 	return n
 }
 
+// rewrite changes something under the registry lock: change reads and says what
+// to write. That is written only while the lock is still ours, else all of it
+// again: somebody held up for staleAfter has read what others have changed
+// since. What is left is a stop between the last look and the write itself.
+func rewrite(dir string, change func() (write func() error)) error {
+	for {
+		unlock, still, err := registry(dir)
+		if err != nil {
+			return err
+		}
+		w := change()
+		if !still() {
+			unlock()
+			continue
+		}
+		err = w()
+		unlock()
+		return err
+	}
+}
+
 // join puts e at the end of the line.
 func (s *Slot) join(e Entry) error {
-	unlock, err := registry(s.dir)
+	for {
+		lost, err := s.joinOnce(e)
+		if !lost {
+			return err
+		}
+	}
+}
+
+// joinOnce makes the entry; lost says that the registry lock was taken away
+// meanwhile and the entry with it, which was not locked yet.
+func (s *Slot) joinOnce(e Entry) (lost bool, err error) {
+	unlock, still, err := registry(s.dir)
 	if err != nil {
-		return err
+		return false, err
 	}
 	defer unlock()
 	s.path = filepath.Join(s.dir, fmt.Sprintf("%020d-%d.json", e.Queued.UnixNano(), e.PID))
 	f, err := os.OpenFile(s.path, os.O_CREATE|os.O_EXCL|os.O_RDWR, 0o600)
 	if err != nil {
-		return err
+		return false, err
 	}
 	s.entry = f
 	ok, err := tryLock(f)
@@ -376,15 +432,19 @@ func (s *Slot) join(e Entry) error {
 	if err != nil {
 		f.Close()
 		os.Remove(s.path)
-		return fmt.Errorf("%s: %w", s.path, err)
+		return false, fmt.Errorf("%s: %w", s.path, err)
 	}
-	return nil
+	if !still() && !same(f, s.path) {
+		f.Close()
+		return true, nil
+	}
+	return false, nil
 }
 
 // try takes the turn when s fits, and writes down why it does not otherwise.
 func (s *Slot) try() (line []Entry, me int, err error) {
 	m := s.meter.read()
-	unlock, err := registry(s.dir)
+	unlock, still, err := registry(s.dir)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -414,6 +474,10 @@ func (s *Slot) try() (line []Entry, me int, err error) {
 	why, blocked := admit(m, line, me, now.Sub(s.next))
 	if blocked {
 		s.next = time.Time{}
+	}
+	// Held up for so long that somebody took the lock: what was read is old.
+	if !still() {
+		return line, me, nil
 	}
 	if why == "" {
 		s.e.Started = &now
@@ -445,8 +509,16 @@ func (s *Slot) stoppedAt() int { return s.e.LimitMB * 4 / 5 }
 
 // limited writes down the limit that holds, 0 for none.
 func (s *Slot) limited(mb int) {
+	if mb == 0 && s.NoLimit != nil {
+		s.NoLimit()
+	}
 	s.e.LimitMB = mb
-	if unlock, err := registry(s.dir); err == nil {
+	s.save()
+}
+
+// save writes the entry down for the others.
+func (s *Slot) save() {
+	if unlock, _, err := registry(s.dir); err == nil {
 		_ = write(s.entry, s.e)
 		unlock()
 	}
@@ -476,7 +548,7 @@ func (s *Slot) report(used Load) {
 			steady.Cores, steady.MemMB = min(steady.Cores, l.Cores), min(steady.MemMB, l.MemMB)
 		}
 	}
-	if unlock, err := registry(s.dir); err == nil {
+	if unlock, _, err := registry(s.dir); err == nil {
 		s.e.Used, s.e.Steady = used, steady
 		if !s.e.Heavy() && used.Seconds >= int(patienceSmall.Seconds()) {
 			// Not what a small run is taken for: from now on it counts with
@@ -501,7 +573,7 @@ func (s *Slot) learn(took Load, clean bool) {
 			s.crowded++
 		}
 	}
-	if unlock, err := registry(s.dir); err == nil {
+	_ = rewrite(s.dir, func() func() error {
 		k := readKnown(s.dir)
 		k.expect(&s.e, s.meter.last) // others may have ended meanwhile
 		crowded := 2*s.crowded > s.looks
@@ -511,14 +583,13 @@ func (s *Slot) learn(took Load, clean bool) {
 			took.Cores = max(took.Cores, min(s.e.Expect.Cores, s.freeWork/float64(s.freeSeconds)))
 		}
 		k.learn(s.e, took, s.meter.last, clean, crowded)
-		_ = k.write(s.dir)
-		unlock()
-	}
+		return func() error { return k.write(s.dir) }
+	})
 }
 
 // Release leaves the line. Closing the file is what lets go of the lock.
 func (s *Slot) Release() {
-	unlock, err := registry(s.dir)
+	unlock, _, err := registry(s.dir)
 	s.entry.Close()
 	os.Remove(s.path)
 	if err == nil {
@@ -546,7 +617,7 @@ func List(dir string) ([]Entry, error) {
 	if _, err := os.Stat(dir); os.IsNotExist(err) {
 		return out, nil
 	}
-	unlock, err := registry(dir)
+	unlock, _, err := registry(dir)
 	if err != nil {
 		return nil, err
 	}
@@ -603,23 +674,20 @@ func live(dir, own string) ([]located, error) {
 		if b, err := os.ReadFile(p); err == nil {
 			_ = json.Unmarshal(b, &l.Entry)
 		}
+		l.away = p != own && l.suspended()
+		if l.away && l.Started == nil {
+			l.Why = "it is suspended, and the others go past it"
+		}
 		out = append(out, l)
 	}
 	return out, nil
 }
 
-// registry takes the lock every look at the entries happens under.
-func registry(dir string) (unlock func(), err error) {
-	path := filepath.Join(dir, "registry.lock")
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o644)
-	if err != nil {
-		return nil, err
-	}
-	if err := waitLock(f); err != nil {
-		f.Close()
-		return nil, fmt.Errorf("%s: %w", path, err)
-	}
-	return func() { f.Close() }, nil
+// same says that path is still the file f has open.
+func same(f *os.File, path string) bool {
+	a, errA := f.Stat()
+	b, errB := os.Stat(path)
+	return errA == nil && errB == nil && os.SameFile(a, b)
 }
 
 func write(f *os.File, e Entry) error {

@@ -4,8 +4,11 @@ package queue
 
 import (
 	"errors"
+	"fmt"
 	"os"
+	"path/filepath"
 	"syscall"
+	"time"
 )
 
 // tryLock takes the lock on f, or says that somebody else has it. It is gone
@@ -18,7 +21,67 @@ func tryLock(f *os.File) (bool, error) {
 	return err == nil, err
 }
 
-func waitLock(f *os.File) error { return flock(f, syscall.LOCK_EX) }
+// staleAfter is how long the same holder may have registry.lock before it is
+// taken for stuck and the lock taken from it. Every holder needs it for
+// moments; one that was stopped there (Ctrl-Z, kill -STOP) would stop the
+// whole line until somebody woke it.
+var staleAfter = 5 * time.Second
+
+// registry takes the lock every look at the entries happens under. still says
+// whether it is the lock still: false for one that was held up so long that
+// somebody else took it away.
+func registry(dir string) (unlock func(), still func() bool, err error) {
+	path := filepath.Join(dir, "registry.lock")
+	var holder string
+	since := time.Now()
+	for {
+		f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o644)
+		if err != nil {
+			return nil, nil, err
+		}
+		ok, err := tryLock(f)
+		if err != nil {
+			f.Close()
+			return nil, nil, fmt.Errorf("%s: %w", path, err)
+		}
+		if ok {
+			// One taken away between the open and the lock is nobody's.
+			if !same(f, path) {
+				f.Close()
+				continue
+			}
+			// Who holds it now, for those who wait to tell one holder from the next.
+			_, _ = f.WriteAt(fmt.Appendf(nil, "%020d %020d\n", os.Getpid(), time.Now().UnixNano()), 0)
+			return func() { f.Close() }, func() bool { return same(f, path) }, nil
+		}
+		b, _ := os.ReadFile(path)
+		if string(b) != holder {
+			holder, since = string(b), time.Now()
+		} else if time.Since(since) >= staleAfter {
+			takeAway(path, f, holder)
+			since = time.Now()
+		}
+		f.Close()
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+// takeAway removes the lock file f that holder has had for too long, so that the
+// next look makes a new one. One at a time, or the second would remove the new
+// one of the first.
+func takeAway(path string, f *os.File, holder string) {
+	g, err := os.OpenFile(path+".stale", os.O_CREATE|os.O_RDWR, 0o644)
+	if err != nil {
+		return
+	}
+	defer g.Close()
+	if ok, err := tryLock(g); err != nil || !ok {
+		return
+	}
+	if b, err := os.ReadFile(path); err == nil && string(b) == holder && same(f, path) {
+		_ = os.Remove(path)
+	}
+}
 
 func flock(f *os.File, how int) error {
 	for {

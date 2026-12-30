@@ -9,10 +9,14 @@ func firstToDie() (back func()) { return func() {} }
 
 type scope struct{}
 
-func limiting(int) []string { return nil }
+func limiting(int) ([]string, string) { return nil, "" }
 
 func limit(*exec.Cmd, []string, int) *scope { return nil }
 
-func (s *scope) spent(int) float64 { return 0 }
+func (s *scope) spent() float64 { return 0 }
+
+func (s *scope) launched() {}
+
+func (s *scope) failed() bool { return false }
 
 func (s *scope) ended() OutOfMemory { return "" }

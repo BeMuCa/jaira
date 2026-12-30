@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/BeMuCa/jaira/core/gate"
+	"github.com/BeMuCa/jaira/core/gitrepo"
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/ticket"
 	"github.com/spf13/cobra"
@@ -29,7 +30,11 @@ third and the reader has to re-derive a decision you already made.
 
 Write it as if the reader has mild ADHD and knows none of what you know — what
 you were doing first, short concrete lines with one point each, names and paths
-rather than adjectives, no jargon and no preamble.`,
+rather than adjectives, no jargon and no preamble.
+
+A bug hunt's notes ('bughunt: ...', 'secrets hunt: ...', 'decision (...): hunt:
+...') are written on every open ticket of the shipment as well ('jaira ship'),
+the closing line only on a ticket whose code it lists.`,
 		Args: minArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			s, err := openStore()
@@ -41,10 +46,42 @@ rather than adjectives, no jargon and no preamble.`,
 				return fail(ExitUsage, "usage", "a note with no text records nothing")
 			}
 			who := identity()
+			add := func(t *ticket.Ticket) error { return ticket.AppendNote(t.Doc(), text, time.Now(), who) }
 
-			t, err := s.Mutate(args[0], func(t *ticket.Ticket) error {
-				return ticket.AppendNote(t.Doc(), text, time.Now(), who)
-			})
+			// A bug hunt reads the change of a whole shipment, so what it says
+			// counts for every member: the gate reads each ticket's own notes.
+			// The members first, so that a failed one is run again as a whole.
+			var alsoNoted, notRead []string
+			if gitrepo.IsHuntNote(text) {
+				t, err := s.Load(args[0])
+				if err != nil {
+					return err
+				}
+				mates, err := shipMates(s, t)
+				if err != nil {
+					return err
+				}
+				repo := &gitrepo.Repo{Dir: s.WorkTree()}
+				for _, m := range mates {
+					read, err := repo.ClosingLineReads(text, m)
+					if err != nil {
+						return err
+					}
+					if !read {
+						notRead = append(notRead, ticket.Handle(m.ID))
+						continue
+					}
+					// A copy the member already has from a run that failed
+					// halfway: it is ahead of the ticket, which is written last.
+					if timesNoted(m, text) <= timesNoted(t, text) {
+						if _, err := s.Mutate(m.ID, add); err != nil {
+							return fail(ExitError, "note_shipment", "not noted on %s of its shipment, nor on %s: %v", ticket.Handle(m.ID), ticket.Handle(t.ID), err)
+						}
+					}
+					alsoNoted = append(alsoNoted, ticket.Handle(m.ID))
+				}
+			}
+			t, err := s.Mutate(args[0], add)
 			if err != nil {
 				return err
 			}
@@ -56,6 +93,12 @@ rather than adjectives, no jargon and no preamble.`,
 				return emit(cmd.OutOrStdout(), ticketJSON(t, env.Lanes))
 			}
 			fmt.Fprintf(cmd.OutOrStdout(), "Noted on %s.\n", ticket.Handle(t.ID))
+			for _, h := range alsoNoted {
+				fmt.Fprintf(cmd.OutOrStdout(), "Noted on %s too: it ships with %s.\n", h, ticket.Handle(t.ID))
+			}
+			for _, h := range notRead {
+				fmt.Fprintf(cmd.OutOrStdout(), "Not on %s: its code is not all in this reading; 'jaira hunt %s' says what is due.\n", h, h)
+			}
 			return nil
 		},
 	}
@@ -233,7 +276,7 @@ can carry on rather than starting by working out where things were left.`,
 					fmt.Fprintf(w, "    mode: %s\n", i.t.Mode)
 				}
 				for _, n := range i.notes {
-					fmt.Fprintf(w, "    %s\n", n)
+					fmt.Fprintf(w, "    %s\n", strings.ReplaceAll(n, "\n", "\n    "))
 				}
 				fmt.Fprintln(w)
 			}
@@ -243,17 +286,21 @@ can carry on rather than starting by working out where things were left.`,
 	}
 }
 
-// progressNotes reads the entries under the Progress heading.
+// progressNotes reads the notes under the Progress heading, each whole.
 func progressNotes(body string) []string {
-	start, end, ok := ticket.NoteSpan(body)
-	if !ok {
-		return nil
-	}
 	var out []string
-	for _, line := range strings.Split(body[start:end], "\n") {
-		if trimmed := strings.TrimSpace(line); strings.HasPrefix(trimmed, "- ") {
-			out = append(out, strings.TrimPrefix(trimmed, "- "))
-		}
+	for _, n := range ticket.Notes(body) {
+		out = append(out, strings.TrimPrefix(n.Raw, "- "))
 	}
 	return out
+}
+
+// timesNoted is how often t carries a note with exactly this text.
+func timesNoted(t *ticket.Ticket, text string) (n int) {
+	for _, note := range ticket.Notes(t.Body) {
+		if strings.TrimSpace(note.Text) == text {
+			n++
+		}
+	}
+	return n
 }

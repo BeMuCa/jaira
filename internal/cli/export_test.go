@@ -431,6 +431,7 @@ func TestNoCommandTouchesTheTicketFileOfAnotherCheckout(t *testing.T) {
 }
 
 func TestLogbookAndArchiveWriteTheRefsState(t *testing.T) {
+	pressed(t)
 	for _, cmd := range []string{"archive", "logbook"} {
 		for _, withFile := range []bool{true, false} {
 			t.Run(cmd, func(t *testing.T) {
