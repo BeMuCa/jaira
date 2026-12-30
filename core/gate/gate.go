@@ -1099,7 +1099,9 @@ func blockedBy(env Env, t *ticket.Ticket) Violations {
 			})
 			continue
 		}
-		if l, ok := env.Lanes.Get(other.Status); !ok || !l.Terminal {
+		// env.Lanes is the waiting ticket's board and says nothing about a
+		// blocker on another one: where Satisfied answered, its no is final.
+		if l, ok := env.Lanes.Get(other.Status); env.Satisfied != nil || !ok || !l.Terminal {
 			vs = append(vs, Violation{
 				Code:    CodeBlocked,
 				Message: fmt.Sprintf("blocked by %s (%s) which is in %q, not a terminal lane", ticket.Handle(dep), other.Title, other.Status),

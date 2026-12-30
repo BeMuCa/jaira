@@ -2459,8 +2459,6 @@ func (m *Model) gateEnvFor(t *ticket.Ticket) (gate.Env, error) {
 	env := m.gateEnv()
 	if lanes != m.lanes && err == nil {
 		env.Lanes = lanes
-		// Which lane finishes a blocker is the board's own as well.
-		env.Satisfied = link.Build(m.store, lanes, m.allTickets).Satisfied
 	}
 	return env, err
 }
