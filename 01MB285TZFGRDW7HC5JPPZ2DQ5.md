@@ -21,7 +21,7 @@ related: []
 follows: 01MAVJYVV2K84W0D10DQCN3SY9
 commits: []
 created-at: 2026-12-30T01:14:04Z
-updated-at: 2026-12-30T06:00:52Z
+updated-at: 2026-12-30T06:00:56Z
 updated-by: Berk
 claimed-by: PZ2DQ5-worker
 claimed-at: 2026-12-30T05:59:11Z
@@ -50,6 +50,7 @@ claimed-at: 2026-12-30T05:59:11Z
 - [ ] a row under the entries that says how many are hidden, and arrows by what stands below
 - [ ] indent, blank line, one brightness
 - [ ] keep the selection in view with the extra lines
+- [ ] tests and release note
 
 ## Progress
 - **2026-12-30 02:04 · Berk** — Berk am 30.12.2026: nicht in hell und dunkelgrau unterteilen, alles hell lassen.
