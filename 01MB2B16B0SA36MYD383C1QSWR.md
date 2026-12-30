@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:03:57Z
-updated-at: 2026-12-30T09:13:18Z
+updated-at: 2026-12-30T09:13:21Z
 updated-by: Berk
 claimed-by: C1QSWR-worker
 claimed-at: 2026-12-30T09:12:50Z
@@ -29,7 +29,7 @@ executed-by: opus-5-6 medium
 review-summary: "none"
 review-gaps: none
 test-verdict: "pass: core/settings whole green after the last correction; earlier rounds as noted. Whole suite at c96d3d096: 53 of 54 parts green, core/role has 12 failing tests that fail the same way on the base e86fb847b (exit status 128 from git in remoteworker_test.go); after that commit only core/inbox, core/settings, internal/tui and internal/cli changed, and their affected tests are green. Item 8 left for the person"
-hunt-verdict: "pass: closing hunt done at 4684f75b4 and a secrets hunt before it; 5 blockers in 4 readings, 4 fixed (unreadable settings delete nothing; what the board asks never expires), the fifth a known limit by decision (teamlead 2026-12-30): a pull request closed twice within 30 days is announced once. Notes: a first-key notice nobody looked at leaves after 30 days; a control fault that is over stays until x; a dangling settings link counts as no file"
+hunt-verdict: "pass: closing hunt done at 4684f75b4 and a secrets hunt before it; the fifth blocker is a known limit by decision (teamlead 2026-12-30); stop-after-fix, no hunt in round 4"
 round: 4
 back-from: review
 back-by: lane
