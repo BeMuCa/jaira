@@ -16,7 +16,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:17Z
-updated-at: 2026-12-30T05:29:49Z
+updated-at: 2026-12-30T05:29:55Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -27,6 +27,7 @@ outcome-why: "rebuild and clampCursor only keep the lane index in range, so the 
 outcome-resolves: "leaveEmptyLane in internal/tui/model.go, called where a filter is set and not on reload; checked: concurrency none (no writes), error paths none, unusual input (no hit, no filter, one hit), permissions none."
 executed-by: opus-5-6 medium
 review-summary: none
+review-gaps: none
 ---
 
 # Nach dem Filtern steht die Auswahl nie auf einer eingeklappten Lane, solange eine offene Treffer hat
