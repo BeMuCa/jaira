@@ -4,6 +4,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -18,14 +19,14 @@ const lockSuffix = ".lock"
 // of their own. remove is never nil. queueDir is the folder of the line.
 func TempDir(queueDir string) (env []string, remove func(), err error) {
 	none := func() {}
-	root, rootErr := tempRoot(queueDir)
 	for _, name := range tempVars {
-		if v := os.Getenv(name); v != "" && !usualTemp(v) && !endedRun(v, root) {
+		if v := os.Getenv(name); v != "" && !usualTemp(v) && !endedRun(v, tempRoots(queueDir)) {
 			return nil, none, nil
 		}
 	}
-	if rootErr != nil {
-		return nil, none, rootErr
+	root, err := tempRoot(queueDir)
+	if err != nil {
+		return nil, none, err
 	}
 	for _, l := range leftovers(root) {
 		l()
@@ -42,10 +43,10 @@ func TempDir(queueDir string) (env []string, remove func(), err error) {
 
 // endedRun says that v is the folder of an earlier run, gone with it: what such
 // a run left running still has it, and nobody chose it.
-func endedRun(v, root string) bool {
+func endedRun(v string, roots []string) bool {
 	v = filepath.Clean(v)
 	_, err := os.Stat(v)
-	return root != "" && os.IsNotExist(err) && filepath.Dir(v) == root && strings.HasPrefix(filepath.Base(v), "run-")
+	return os.IsNotExist(err) && slices.Contains(roots, filepath.Dir(v)) && strings.HasPrefix(filepath.Base(v), "run-")
 }
 
 // makeRunDir makes a folder and locks its file first, so that nobody takes it
@@ -106,8 +107,16 @@ func discard(dir string, lock *os.File) {
 		return nil
 	})
 	err := os.RemoveAll(dir)
+	if err != nil {
+		lock.Close()
+		return
+	}
+	// While it is still locked, or one who has just made it could lock it in
+	// between and lose it. Windows removes no open file, so there it goes after,
+	// and stays when its maker has it open.
+	gone := os.Remove(lock.Name())
 	lock.Close()
-	if err == nil {
+	if gone != nil {
 		os.Remove(lock.Name())
 	}
 }

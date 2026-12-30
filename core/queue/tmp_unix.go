@@ -25,14 +25,19 @@ func usualTemp(v string) bool {
 	return v == "/tmp" || errA == nil && errB == nil && os.SameFile(a, b)
 }
 
+// tempRoots are the folders runs' folders are made in, the first that works.
+// Nothing is made to name them.
+func tempRoots(queueDir string) []string {
+	return []string{fmt.Sprintf("/var/tmp/jaira-%d", os.Getuid()), filepath.Join(filepath.Dir(queueDir), "tmp")}
+}
+
 // tempRoot is where the folders of this user's runs are made: under /var/tmp,
 // which is kept on disk, or beside the queue where that is not so.
 func tempRoot(queueDir string) (string, error) {
-	shared := fmt.Sprintf("/var/tmp/jaira-%d", os.Getuid())
+	shared, own := tempRoots(queueDir)[0], tempRoots(queueDir)[1]
 	if !inMemory("/var/tmp") && ownDir(shared) {
 		return shared, nil
 	}
-	own := filepath.Join(filepath.Dir(queueDir), "tmp")
 	if err := os.MkdirAll(own, 0o700); err != nil {
 		return "", err
 	}

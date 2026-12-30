@@ -17,9 +17,13 @@ func usualTemp(v string) bool {
 	return strings.EqualFold(filepath.Clean(v), usual) || errA == nil && errB == nil && os.SameFile(a, b)
 }
 
-// tempRoot is where the folders of the runs are made: on disk, in the user's
-// own temporary folder.
-func tempRoot(string) (string, error) {
-	root := filepath.Join(os.TempDir(), "jaira-runs")
+// tempRoots are the folders runs' folders are made in: on disk beside the
+// queue. Not under os.TempDir(), which is TMP, the very variable a run sets.
+func tempRoots(queueDir string) []string {
+	return []string{filepath.Join(filepath.Dir(queueDir), "tmp")}
+}
+
+func tempRoot(queueDir string) (string, error) {
+	root := tempRoots(queueDir)[0]
 	return root, os.MkdirAll(root, 0o700)
 }

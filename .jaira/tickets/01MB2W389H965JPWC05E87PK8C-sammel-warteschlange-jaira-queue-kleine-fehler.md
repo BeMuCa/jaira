@@ -1,7 +1,7 @@
 ---
 id: 01MB2W389H965JPWC05E87PK8C
 title: "Sammel: Warteschlange (jaira queue) - kleine Fehler"
-status: testing
+status: in-progress
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -43,7 +43,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T07:02:10Z
-updated-at: 2026-12-30T09:17:45Z
+updated-at: 2026-12-30T09:42:59Z
 updated-by: Sascha
 worker-on: "73ae-5413-18d7-ffe3-8431 2026-12-30T08:37:18Z"
 claimed-by: NVV6MG-572911
@@ -54,6 +54,10 @@ outcome-why: "fifth batch of queue faults: double background runs, /tmp filled, 
 outcome-resolves: "items 1-5,7-9 with tests; item 6 (CI windows-latest) needs a PR and stays open"
 review-summary: none
 review-gaps: no duplicate found (selfupdate reuses bgrun.Hold; tmpfs list in memory_linux.go is a different question than inMemory); idle made a plain func; nothing else dead
+round: 2
+back-from: testing
+back-by: lane
+back-count: 1
 ---
 
 # Sammel: Warteschlange (jaira queue) - kleine Fehler
@@ -100,3 +104,10 @@ review-gaps: no duplicate found (selfupdate reuses bgrun.Hold; tmpfs list in mem
 - **2026-12-30 09:17 · Sascha** — bughunt: change: core/queue/tmp.go:74-76 - class: tryLock's 'not mine' answer is ignored, and the registry lock that guards make-then-lock is per queue dir while the root /var/tmp/jaira-<uid> is per user; example: a run with another JAIRA_HOME (tests do this) sweeps between CreateTemp and tryLock, takes the lock, discards; makeRunDir gets ok=false, err=nil, still makes the folder and hands it out, now without a lock file (never swept) or removed under the command. Window is microseconds. read
 - **2026-12-30 09:17 · Sascha** — hunt report: 3 findings (3 change, 1 a blocker), notes on 87PK8C | read whole: core/queue (incl. learn, limit_linux, load*, memory*), core/bgrun non-test, core/selfupdate/cache.go, internal/cli/queue.go; tests of the change as a diff | not checked: Windows and macOS code was only read (no such machine), the suite was not run; secret/permission side: run folders 0700, lock files 0600, ownDir refuses a foreign /var/tmp/jaira-<uid>, nothing found there
 - **2026-12-30 09:17 · Sascha** — bughunt: done at 43c744d94 - first hunt, 3 findings (3 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/bgrun/bgrun.go core/bgrun/claim_test.go core/queue/green.go core/queue/lock_unix.go core/queue/lock_windows.go core/queue/queue.go core/queue/registry_unix_test.go core/queue/run_unix.go core/queue/run_unix_test.go core/queue/run_windows.go core/queue/run_windows_test.go core/queue/tmp.go core/queue/tmp_linux.go core/queue/tmp_other.go core/queue/tmp_test.go core/queue/tmp_unix.go core/queue/tmp_windows.go core/release/notes/87PK8C.md core/selfupdate/cache.go core/selfupdate/claim_test.go core/shipped/shipped.sha256 docs/COMMANDS.md internal/cli/queue.go internal/cli/queue_test.go internal/cli/queue_tmp_unix_test.go
+- **2026-12-30 09:32 · Sascha** — waiting: cli queue tests in the heavy queue (background) since 09:32; then hunt of the correction
+- **2026-12-30 09:42 · Sascha** — bughunt: change: blocker: core/queue/tmp.go:21 - class: tempRoot now runs before the caller's TMP/TEMP is checked, and on Windows (core/queue/tmp_windows.go:23) it is built from os.TempDir(), which is that very variable, with MkdirAll; example: TMP=<root>\run-X of an ended run -> run-X\jaira-runs is created, run-X exists again, endedRun says false, the command keeps TMP=run-X, a folder without a lock file that nothing ever sweeps (the fix does nothing on Windows and leaks); same pattern: a caller with their own TMP gets an empty jaira-runs folder created in it, against the doc comment 'nothing is made'; inside a live run one is made in the outer run's folder. tmp_test.go is !windows, so no test sees it. read (Go's Windows TempDir is GetTempPath2, which reads TMP first); not run, no Windows here
+- **2026-12-30 09:42 · Sascha** — bughunt: change: core/queue/tmp.go:55 and :108-112 - class: check-then-remove on a run's lock file now that the registry lock is gone: discard closes the lock and only then removes it; example: a sweeper takes a just created run-N.lock before makeRunDir locks it, closes it, makeRunDir's tryLock and same() succeed before os.Remove, the lock file is removed afterwards and the folder has none, so it is never swept if that run is killed. Very narrow window, leak only, not a blocker. read
+- **2026-12-30 09:42 · Sascha** — hunt report: 2 findings (2 change, 1 of them a blocker), notes on 87PK8C | read as a diff with the code around it: core/queue green.go lock_unix.go queue.go registry_unix_test.go tmp.go tmp_test.go, plus tmp_unix/tmp_windows/tmp_linux/lock_windows/learn.go and the TempDir caller in internal/cli/queue.go | not run: nothing on Windows; the session context showed me the branch's recent commit subjects
+- **2026-12-30 09:42 · Sascha** — bughunt: done at 6eec558d8 - fix check, 2 findings (2 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/bgrun/bgrun.go core/bgrun/claim_test.go core/queue/green.go core/queue/lock_unix.go core/queue/lock_windows.go core/queue/queue.go core/queue/registry_unix_test.go core/queue/run_unix.go core/queue/run_unix_test.go core/queue/run_windows.go core/queue/run_windows_test.go core/queue/tmp.go core/queue/tmp_linux.go core/queue/tmp_other.go core/queue/tmp_test.go core/queue/tmp_unix.go core/queue/tmp_windows.go core/release/notes/87PK8C.md core/selfupdate/cache.go core/selfupdate/claim_test.go core/shipped/shipped.sha256 docs/COMMANDS.md internal/cli/queue.go internal/cli/queue_test.go internal/cli/queue_tmp_unix_test.go
+- **2026-12-30 09:42 · Sascha** — testing: class: the run root depends on the very variable it judges (Windows os.TempDir = TMP) and is made before anybody needs it; a lock file removed after its lock is let go. fix: fixed candidate roots that nothing creates early; remove the lock file while holding it
+- **2026-12-30 09:42 · Sascha** — worked: testing on sonnet-5-6 medium (by jaira move)
