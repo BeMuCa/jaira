@@ -16,7 +16,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:07Z
-updated-at: 2026-12-30T06:36:21Z
+updated-at: 2026-12-30T06:36:59Z
 updated-by: Berk
 claimed-by: 0SXRSV-worker
 claimed-at: 2026-12-30T06:18:41Z
@@ -27,7 +27,7 @@ executed-by: opus-5-6 medium
 review-summary: none
 review-gaps: none
 test-verdict: "pass: see the next round"
-hunt-verdict: "fail: a very long draft hangs the board on every redraw (blocker), two smaller ones"
+hunt-verdict: "fail: the people list changed its order with the cursor (blocker), two smaller ones"
 round: 2
 back-from: testing
 back-by: lane
