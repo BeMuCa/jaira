@@ -1,7 +1,7 @@
 ---
 id: 01MB2MR1D8QZE3WXSP352E5HTK
 title: Auf der Personenliste kann niemand den Schluessel einer anderen Person mitnehmen oder entfernen
-status: optimize
+status: testing
 ready: true
 creator: Berk
 assignee: Berk
@@ -77,3 +77,4 @@ review-gaps: "removed people.goesBy, whose last caller went with the joining in 
 - **2026-12-30 05:49 · Berk** — Vor dem Wechsel liest writeName noch die Nachrichten der geteilten Zeile (takeSharedMail): danach holt dieser Rechner den Posteingang jener Zeile nicht mehr. Was man selbst von der geteilten Zeile verschickt hat und noch niemand geholt hat, gilt danach als nicht bewiesen; der Schluessel muesste dafuer auf der fremden Zeile bleiben, und genau das soll er nicht. whoami sagt es.
 - **2026-12-30 05:49 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
 - **2026-12-30 05:50 · Berk** — worked: critique on opus-5-6 low (by jaira move)
+- **2026-12-30 05:50 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
