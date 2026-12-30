@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:03:57Z
-updated-at: 2026-12-30T08:01:34Z
+updated-at: 2026-12-30T08:01:36Z
 updated-by: Berk
 claimed-by: C1QSWR-worker
 claimed-at: 2026-12-30T07:57:31Z
@@ -47,6 +47,7 @@ claimed-at: 2026-12-30T07:57:31Z
 
 - [ ] write down when an entry came in and when it was looked at, and one rule in core/inbox for what is over
 - [ ] board, jaira inbox and jaira web through that rule; expired is remembered apart from acknowledged
+- [ ] both times in the settings, explained when wrong
 
 ## Progress
 
