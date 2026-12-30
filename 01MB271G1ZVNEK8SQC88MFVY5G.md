@@ -22,7 +22,7 @@ commits:
   - ba6c5d38fca9f7ca029a81521b84dd2f26e3e301
   - c8649a014177e82a4c65a33cb05550a3819f9584
 created-at: 2026-12-30T00:54:13Z
-updated-at: 2026-12-30T01:44:07Z
+updated-at: 2026-12-30T01:44:33Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -136,3 +136,4 @@ question: "limit, Schluss-Hunt. Neu: Hat ein Commit auf dem ausgecheckten Branch
 - **2026-12-30 01:43 · Berk** — hunt report: 5 findings, all change, 1 of them a blocker, as notes on MFVY5G | read whole: the 7 listed files, plus named.go, branchdiff.go, change.go and the git calls of git.go they use; the rest of core/gitrepo (hunt.go, index.go, foreign.go) and of internal/tui only where it calls these | not checked: a case-insensitive disk and Windows argument limits (no such machine), the whole test suite (not run); probe files stay in the scratchpad hunt5-mfv as I was told not to delete them
 - **2026-12-30 01:43 · Berk** — bughunt: done at c8649a014 - closing hunt, 5 findings (5 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/gitrepo/anybranch.go core/gitrepo/anybranch_test.go core/gitrepo/derive.go core/gitrepo/derive_test.go core/release/notes/MFVY5G.md internal/tui/diffpane.go internal/tui/diffpane_test.go
 - **2026-12-30 01:44 · Berk** — needs you: Entscheidung zum Schluss-Hunt, siehe Frage am Ticket. Die Notiz vom 01:39 deckt nur (a) und (b) ab. Gebraucht wird eine neue 'decision (teamlead 2026-12-30): hunt: ...'.
+- **2026-12-30 01:44 · Berk** — decision (teamlead 2026-12-30): hunt: 1. One last correction with a test: patches in the right order (core/gitrepo/anybranch.go:113), plus the file named HEAD and the lower-case id. It is a regression of this change and would mislead whoever reviews the diff. One hunter then reads only that correction. This closes the hunt: after it, only missing code, a crash or a wrong order in an ordinary repository is fixed; every other finding is accepted as a known limit and goes into review-gaps as a note: line, and the fresh review follows without another decision. Decided by the teamlead session, not by Berk.
