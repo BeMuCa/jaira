@@ -16,7 +16,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:17Z
-updated-at: 2026-12-30T05:35:14Z
+updated-at: 2026-12-30T09:19:11Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -39,7 +39,7 @@ review-verdict-gaps: |-
   note: edge: internal/tui/model.go:1064 - with empty lanes drawn whole (z), a filter left unchanged also moves the cursor off an empty lane stepped onto on purpose: / then esc with nothing typed, or u then enter with nothing ticked (run: lane 3 -> 2). One arrow key undoes it. Fix: skip the jump when esc or a picker leaves the filter as it was; needs a choice, because enter is asked to jump always
   note: elsewhere: internal/tui/model.go:2353 (notify) - a failed background fetch while a filter is being typed closes the filter line; the typed filter stays and the cursor sits on the emptied lane (run: lane 9, no card selected). There before this change; new ticket
   note: elsewhere: internal/tui/boardwindow.go:81 (showBoard) - switching boards with a filter set puts the cursor on lane 0, with hits or without (read, not run). There before this change; new ticket
-review-check: "1. cd ~/code/X_General/jaira-GZ9QM1 && PATH=$HOME/.local/go/bin:$PATH go run ./cmd/jaira  2. go with the left arrow to the leftmost lane that holds cards - its frame is highlighted  3. press /, type GZ9QM1, press enter - the cursor is on the card GZ9QM1 in its lane, not on an emptied lane  4. press enter - that ticket opens; esc closes it  5. press /, clear the line with backspace, type zzzzzz, press enter - no card is left and the cursor stays on the same lane  6. press esc - all cards are back and the arrows step from lane to lane as before"
+review-check: "1. im Terminal ~/jaira-demo/demo-tui6.sh starten, warten bis 'enter opens the board' da steht, enter - ein Wegwerf-Board mit vier Tickets, nichts davon ist echt; ein neuer Start stellt alles wieder her  2. / druecken, limit tippen, enter - die Auswahl springt vom leeren Backlog nach Todo auf 'Rate limit the login'  3. / druecken, das Wort mit backspace loeschen, docs tippen, enter - die Auswahl springt zurueck in den Backlog auf 'Docs for the login'  4. enter - genau dieses Ticket geht auf; esc schliesst es  5. / druecken, das Wort loeschen, zzzz tippen, enter - kein Treffer, die Auswahl bleibt in ihrer Lane  6. esc - alle Tickets sind wieder da, die Pfeiltasten gehen wie bisher"
 given-back: 0 before round 1
 ---
 
