@@ -1,7 +1,7 @@
 ---
 id: 01MB271RZZA239P2Y1DS0PME2J
 title: "Ziel eines Tickets ist allein verstaendlich, ohne andere Tickets oder Berichte zu kennen"
-status: optimize
+status: testing
 ready: true
 creator: Berk
 goal: "Ein Mensch, der nur Titel und Ziel eines Tickets liest, weiss, was am Ende anders ist und fuer wen."
@@ -21,7 +21,7 @@ commits:
   - 683c90a3c462472f91fb07e73367124d25f4869f
   - 88c7ec8fe200308c1dac34bfe425a4e7470c72fa
 created-at: 2026-12-30T00:54:22Z
-updated-at: 2026-12-30T07:48:17Z
+updated-at: 2026-12-30T07:48:18Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -102,3 +102,4 @@ blocker-rule: ""
 - **2026-12-30 07:48 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
 - **2026-12-30 07:48 · Berk** — critique and optimize in one pass over the third fix, diff read first: same pattern, a tighter end; nothing to shorten.
 - **2026-12-30 07:48 · Berk** — worked: critique on opus-5-6 low (by jaira move)
+- **2026-12-30 07:48 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
