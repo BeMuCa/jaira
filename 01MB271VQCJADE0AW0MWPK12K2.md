@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:25Z
-updated-at: 2026-12-30T10:58:05Z
+updated-at: 2026-12-30T11:07:06Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -70,3 +70,4 @@ back-count: 1
 - **2026-12-30 10:53 · Berk** — hunt report: 3 findings (3 change, 2 blockers), notes on PK12K2 | read whole: handover.go, cli/handover.go, pull.go, tui hand.go, settle.go, signoff.go, modal.go; read as diff plus the functions around it: refsync.go, store.go, schema.go, tickets.go, model.go, view.go, the tests, docs, roles (the large files were not read whole) | not checked: no test run; the H/T window was only read, not driven in a terminal; T writes on the last fetched refs (no fetch first, unlike jaira take) and was not raced
 - **2026-12-30 10:53 · Berk** — bughunt: done at af9cc769d - first hunt, 3 findings (3 change, 2 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: .claude/skills/jaira/SKILL.md core/refsync/refsync.go core/release/notes/PK12K2.md core/role/jaira/SKILL.md core/shipped/shipped.sha256 core/ticket/handover.go core/ticket/schema.go core/ticket/store.go docs/COMMANDS.md internal/cli/handover.go internal/cli/handover_test.go internal/cli/pull.go internal/cli/tickets.go internal/tui/diffpane_test.go internal/tui/hand.go internal/tui/hand_test.go internal/tui/helpmarks_test.go internal/tui/modal.go internal/tui/model.go internal/tui/settle.go internal/tui/signoff.go internal/tui/view.go
 - **2026-12-30 10:53 · Berk** — testing: all three findings go back to be fixed
+- **2026-12-30 11:07 · Berk** — bughunt: change: blocker: internal/cli/pull.go:97 - class: the new --steal check reads the holder from the local state, which after refresh can be this clone's own unsent write and not what the remote holds; example: grace takes the ticket, ada (not fetched) runs 'jaira set <id> goal=x' while the remote is unreachable, then online 'jaira pull --steal <id> --message m': exit 0, 'the message was not written: the ticket was taken from nobody' + 'was behind its ref and is up to date now' (was/now identical), ada's next show and grace both say assignee grace - not taken, message gone. ran: real binary, two clones, bare remote with set-url to a missing path for the set. 'jaira take' has the same hole at handover.go:168-177 (older code)
