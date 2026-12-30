@@ -20,7 +20,7 @@ follows: 01MAVJY9KFK1KY9S9TA3ZX93X2
 commits:
   - d51065173449239da99b819256a73793b4fe51c3
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T05:50:02Z
+updated-at: 2026-12-30T05:50:27Z
 updated-by: Berk
 claimed-by: 2E5HTK-worker
 claimed-at: 2026-12-30T05:26:41Z
@@ -29,6 +29,7 @@ outcome-what: "A computer moves or removes only its own message key on the peopl
 outcome-why: "Keys of two people can stand on one line since 0.8; join, alias and distrust went by the name alone, so one could take or remove the other's key."
 outcome-resolves: "One rule in core/people (Person.Has, List.leave) and Box.holds; tests per item. Checked: a lost race runs the change again on the newer list, offline changes nothing, a computer without a key, damaged key words, two lines of one name."
 review-summary: none
+review-gaps: "removed people.goesBy, whose last caller went with the joining in 'people alias'; merge and join are one path now (leave). Left: list.join as a function of its own, a test reads the mailbox rule through it."
 ---
 
 # Auf der Personenliste kann niemand den Schluessel einer anderen Person mitnehmen oder entfernen
