@@ -1726,6 +1726,122 @@ describe('waiting for you', () => {
     expect(toPerson(w)).toEqual([])
   })
 
+  // 156VB9: the tickets talked about stand on top, with what can be done.
+  const BACKLOG = { handle: 'B4CKL6', title: 'a new idea', goal: 'why it is there', status: 'backlog', next_lane: 'todo', question: '', review: {} }
+  // The shipped board's first lanes: the world's own board has none before the work.
+  const ideas = (w: World, ...tickets: { handle: string; status: string }[]) => {
+    w.boards.ideas = { lanes: [{ id: 'backlog', agentic: false, context: '' }, { id: 'todo', agentic: false, context: '' }, { id: 'in-progress', agentic: true, context: '' }], tickets }
+    for (const x of tickets) w.shows[x.handle] = { status: x.status }
+  }
+  const wrote = async ($: Test$, w: World, text: string, kind = 'composer') => {
+    await $.prompt.submit({ text, origin: { kind } } as never).catch(() => undefined)
+    await w.clock.settle()
+  }
+  const talkedRows = async ($: Test$) => ((await (await $.ui.mount(BAND)).findAll({ type: 'Text' })).map(x => /^([0-9A-Z]{6}) \| /.exec(x.text)?.[1]).filter(x => x !== undefined))
+  const writes = (w: World) => w.ran.filter(r => r[0] === 'jaira' && !r.includes('--dry-run') && ['move', 'set', 'note', 'dod', 'pull', 'claim'].includes(r[1]!))
+
+  test('the tickets of the last message stand on top, then those of the last answer, and only what is on a board', async ($, on) => {
+    const w = world(on)
+    ideas(w, BACKLOG)
+    await startSession($)
+    await wrote($, w, 'setz B4CKL6 auf todo, und was ist mit N0TH3R?')
+    expect((await talkedRows($))[0]).toBe('B4CKL6')
+    await answer($, 'B4CKL6 waits, T8QS1Y is at work.')
+    await w.clock.settle()
+    expect((await talkedRows($)).slice(0, 2)).toEqual(['B4CKL6', 'T8QS1Y'])
+    expect(await talkedRows($)).not.toContain('N0TH3R')
+    // The next message names none: only the answer's are left.
+    await wrote($, w, 'danke')
+    await answer($, 'About T8QS1Y again.')
+    await w.clock.settle()
+    expect((await talkedRows($))[0]).toBe('T8QS1Y')
+    expect(await talkedRows($)).not.toContain('B4CKL6')
+    expect(writes(w)).toEqual([])
+  })
+
+  test('each has Open and the step its lane allows; one that waits for the person keeps the buttons it had', async ($, on) => {
+    const w = world(on)
+    ideas(w, BACKLOG)
+    await startSession($)
+    await wrote($, w, 'B4CKL6 T8QS1Y MG677R')
+    const band = await $.ui.mount(BAND)
+    for (const id of ['B4CKL6', 'T8QS1Y', 'MG677R']) expect(await band.find({ key: `open-${id}` })).toBeDefined()
+    expect(await band.find({ key: 'step-B4CKL6' })).toBeDefined()
+    expect(await band.find({ key: 'step-T8QS1Y' })).toBeUndefined()
+    expect(await band.find({ key: 'step-MG677R' })).toBeUndefined()
+    expect(await band.find({ key: 'acceptance-MG677R' })).toBeDefined()
+    expect((await talkedRows($)).filter(x => x === 'MG677R')).toHaveLength(1)
+    await band.press({ key: 'open-B4CKL6' })
+    expect(w.opened.at(-1)).toMatchObject({ id: 'cockpit-overview' })
+    const pane = await $.ui.mount({ plugin: 'jaira-cockpit', surface: 'terminal', component: 'Pane', requestId: 'cockpit-overview', props: { title: 'Board overview', isFocused: true, bodyColumns: 100, placement: 'dock', scroll: { offset: 0, bodyRows: 40 }, view: {} } } as never)
+    expect(await pane.find({ type: 'Text', text: /why it is there/ })).toBeDefined()
+    expect(writes(w)).toEqual([])
+  })
+
+  test('a step is written by the press alone, as the person\'s, and not once the ticket has gone on', async ($, on) => {
+    const w = world(on)
+    ideas(w, BACKLOG)
+    await startSession($)
+    await wrote($, w, 'B4CKL6 auf todo')
+    expect(writes(w)).toEqual([])
+    const band = await $.ui.mount(BAND)
+    w.shows.B4CKL6 = { status: 'in-progress' }
+    await band.press({ key: 'step-B4CKL6' })
+    expect(ran(w, 'jaira', 'move', 'B4CKL6').filter(r => !r.includes('--dry-run'))).toEqual([])
+    w.shows.B4CKL6 = { status: 'backlog' }
+    await w.clock.advance(60_000)
+    await (await $.ui.mount(BAND)).press({ key: 'step-B4CKL6' })
+    expect(ran(w, 'jaira', 'move', 'B4CKL6', '--to', 'todo').filter(r => !r.includes('--dry-run'))).toHaveLength(1)
+    expect(w.asPerson).toContain('move B4CKL6 --to todo')
+  })
+
+  test('a step whose gate is open says what is missing, and has no button', async ($, on) => {
+    const w = world(on)
+    ideas(w, BACKLOG)
+    w.refuseDry = { todo: JSON.stringify({ error: { message: 'no', violations: [{ code: 'missing', message: 'lane "todo" requires a goal' }, { code: 'missing', message: 'and a context' }] } }) }
+    await startSession($)
+    await wrote($, w, 'B4CKL6')
+    const band = await $.ui.mount(BAND)
+    // Before the title: a narrow row cuts from its end.
+    expect(await band.find({ type: 'Text', text: /todo not yet: lane "todo" requires a goal \(\+1\) \| a new idea/ })).toBeDefined()
+    expect(await band.find({ key: 'step-B4CKL6' })).toBeUndefined()
+  })
+
+  test('many ids: three rows and how many more, which a press shows', async ($, on) => {
+    const w = world(on)
+    const many = Array.from({ length: 9 }, (_, i) => ({ ...BACKLOG, handle: `B4CK0${i}` }))
+    ideas(w, ...many)
+    await startSession($)
+    await wrote($, w, many.map(x => x.handle).join(' '))
+    expect(await talkedRows($)).toEqual(['B4CK00', 'B4CK01', 'B4CK02'])
+    // The gates of the three on show are asked, no others.
+    expect(new Set(ran(w, 'jaira', 'move').map(r => r[2]))).toEqual(new Set(['B4CK00', 'B4CK01', 'B4CK02']))
+    const band = await $.ui.mount(BAND)
+    expect((await band.find({ key: 'talk-more' }))?.props.label).toBe('+6 more talked about')
+    await band.press({ key: 'talk-more' })
+    expect(await talkedRows($)).toHaveLength(9)
+    await (await $.ui.mount(BAND)).press({ key: 'talk-fewer' })
+    expect(await talkedRows($)).toHaveLength(3)
+  })
+
+  test('a pasted document, a quote and an agent\'s report put no ticket there', async ($, on) => {
+    const w = world(on)
+    w.tickets = [WORKING]
+    ideas(w, BACKLOG)
+    on('prompt.edit', ($$, e) => ({ text: e.text + e.inputText, cursor: 0 }))
+    await startSession($)
+    const doc = 'Report of the night\nB4CKL6 is red\n'
+    await ($ as unknown as { prompt: { edit: (e: object) => Promise<unknown> } }).prompt.edit({ origin: { kind: 'composer' }, text: '', cursor: 0, start: 0, end: 0, inputText: doc })
+    await wrote($, w, `${doc}\nwas heisst das?\n> T8QS1Y`)
+    expect(await talkedRows($)).toEqual([])
+    await wrote($, w, 'jaira: B4CKL6 testing -> signoff', 'peer')
+    await wrote($, w, '<task-notification>\n<result>T8QS1Y</result>\n</task-notification>', 'task-notification')
+    expect(await talkedRows($)).toEqual([])
+    // The document is forgotten with the message it went out in.
+    await wrote($, w, doc)
+    expect(await talkedRows($)).toEqual(['B4CKL6'])
+  })
+
   // ZZAX2Y: on 2026-12-28 Linux ended workers and the teamlead, and nobody said so.
   const ended = (w: World) => w.submitted.filter(x => x.includes('has ended while'))
   const atWork = (w: World, label = 'T8QS1Y/worker') => {

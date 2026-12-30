@@ -20,6 +20,7 @@ import { body, peerAddress, peerName, peerText, source } from './frame.ts'
 import { add, appended, emptyTotals, row, rowsOf, type Totals } from './metrics.ts'
 import { COLORS, cycled, HATS, NO_FILTER, overviewOf, pickOf, prsOf, stoneOf, workerKey, workersOf, type Overview } from './overview.ts'
 import { cpuOf, inTurn, lookOf, progressWords, type Run, runOf, RUNS_SCRIPT, type RunsLook, toHear, waitingAgents, standing, type Watch, withRun } from './progress.ts'
+import { bandRows, handlesIn, isDocument, missingOf, talkedOf, talkWords, type Talked } from './talk.ts'
 import { HAIKU, HAIKU_ANSWER_TOKENS, HAIKU_RULES, HAIKU_TIMEOUT_MS, fitsHaiku, haikuPrompt, isFiled, isHaikuOn, isMeasured } from './haiku.ts'
 import { drawOverview, headRow, type OverviewTab } from './overview-pane.tsx'
 import {
@@ -62,6 +63,8 @@ const givingAtom = atom({ plugin: 'jaira-cockpit', key: 'giving' } as const, nul
 const choosingAtom = atom({ plugin: 'jaira-cockpit', key: 'choosing' } as const, null)
 const seenAtom = atom({ plugin: 'jaira-cockpit', key: 'seen' } as const, null)
 const runsAtom = atom({ plugin: 'jaira-cockpit', key: 'runs' } as const, {})
+const talkAtom = atom({ plugin: 'jaira-cockpit', key: 'talk' } as const, { prompt: [], answer: [], rows: [] })
+const talkOpenAtom = atom({ plugin: 'jaira-cockpit', key: 'talkOpen' } as const, false)
 const paneAtom = atom({ plugin: 'jaira-cockpit', key: 'paneTicket' } as const, null)
 const reportsViewAtom = atom({ plugin: 'jaira-cockpit', key: 'reportsView' } as const, { ...VIEW_START, fresh: [], drawn: 0 })
 const reportsShownAtom = atom({ plugin: 'jaira-cockpit', key: 'reportsShown' } as const, { on: false, busy: false, failed: 0 })
@@ -883,7 +886,9 @@ async function refreshBoard($: EngineInterface): Promise<void> {
   // What an Explain chat wrote back onto the tickets the band shows, Explain
   // or not: an explanation stays readable after a later round, only asking
   // for a new one waits for that round's verdict.
-  const shownIds = (await read($, expandedAtom)) ? view.waiting : view.waiting.slice(0, BAND_TICKETS)
+  await showTalk($)
+  const band = bandRows((await read($, talkAtom)).rows, view.waiting, BAND_TICKETS, { talk: await read($, talkOpenAtom), waiting: await read($, expandedAtom) })
+  const shownIds = [...band.talked.flatMap(x => view.waiting.filter(w => w.id === x.id)), ...band.waiting]
   const explained: Record<string, { text: string; decided?: string }> = {}
   // The newest bug hunt of each, as jaira works it out against the checkout
   // the ticket's code is in: its own worktree, where there is one.
@@ -2068,6 +2073,63 @@ async function settingsJson($: EngineInterface): Promise<string | undefined> {
     return await $.fs.read(`${await jairaHome($)}/settings.json`)
   } catch {
     return undefined
+  }
+}
+
+// The documents pasted into the prompt box since the last message went out: a
+// message arrives with them already in its text.
+let pasted: string[] = []
+let talkLooks = 0
+
+// The tickets talked about, as the boards last read have them. The gate of the
+// next step is asked, dry, for the rows on show alone; one it was not asked
+// for has no button. Whichever look started last is the one shown.
+async function showTalk($: EngineInterface): Promise<void> {
+  if (!board || lastLook === undefined) return
+  const look = ++talkLooks
+  const { boards } = lastLook
+  const { dir } = board
+  const { prompt, answer } = await read($, talkAtom)
+  const found = talkedOf(boards, [...new Set([...prompt, ...answer])])
+  const shown = (await read($, talkOpenAtom)) ? found.length : BAND_TICKETS
+  const rows = await Promise.all(found.map(async ({ step, ...x }, i): Promise<Talked> => {
+    if (step === undefined || i >= shown) return x
+    const dry = await run($, ['jaira', 'move', x.id, '--to', step.to, '--dry-run', '--json'], dir, 30_000, BY_PERSON)
+    if (dry === undefined) return x
+    const why = dry.exitCode === 0 ? undefined : otherRefusal(dry.stderr || dry.stdout)
+    return { ...x, step: { ...step, ...(why === undefined ? {} : { missing: missingOf(why) }) } }
+  }))
+  if (look === talkLooks) await update($, talkAtom, now => ({ ...now, rows }))
+}
+
+async function talkOf($: EngineInterface, said: { prompt: string[] } | { answer: string[] }): Promise<void> {
+  await update($, talkAtom, now => ({ ...now, ...said }))
+  await showTalk($)
+}
+
+async function openTalk($: EngineInterface, open: boolean): Promise<void> {
+  await update($, talkOpenAtom, () => open)
+  if (open) await showTalk($)
+}
+
+// The one step of a row, as the person's: from the lane the row showed, and
+// from no other - the ticket may have gone on since, and `to` lie behind it.
+async function stepOn($: EngineInterface, x: Talked, to: string): Promise<void> {
+  if (!board) return
+  const what = `${talkWords.step(to)} ${x.id}`
+  const here = await ticketHere($, board, x.id)
+  if (!here.ok) return fail($, what, here.why)
+  try {
+    const shown = await run($, ['jaira', 'show', x.id, '--json'], here.dir)
+    const now = shown?.exitCode === 0 ? standOf(shown.stdout).status : undefined
+    if (now === undefined) return await fail($, what, talkWords.unread(x.id))
+    if (now !== x.lane) return await fail($, what, talkWords.left(x.id, x.lane, now))
+    const done = await moveTo($, here.dir, x.id, to)
+    if (!done.ok) return await fail($, what, done.why)
+    await say($, talkWords.moved(x.id, to))
+  } finally {
+    await here.leave()
+    await refreshBoard($)
   }
 }
 
@@ -4561,6 +4623,7 @@ async function reportsTab($: EngineInterface, { Box, Button, Text }: Pick<Elemen
   }
   const usage = isAll ? [] : rowsOf(csv, view)
   const waiting = (await read($, boardAtom))?.waiting.find(w => w.id === view)
+  const talked = (await read($, talkAtom)).rows.find(x => x.id === view)
   const isNew = new Set(fresh)
   const isTranslated = (r: Report) => r.translated !== undefined && r.translated.language === language
   const canTranslate = language !== undefined && reports.length > 0
@@ -4574,6 +4637,8 @@ async function reportsTab($: EngineInterface, { Box, Button, Text }: Pick<Elemen
       </Box>
       {waiting !== undefined ? <Text bold>{waiting.lane}{waiting.verdict !== '' ? ` · ${waiting.verdict}` : ''}</Text> : null}
       <Text bold>{isAll ? t.allReports : t.paneTitle(view)}</Text>
+      {talked !== undefined ? <Text>{withBoard(talked.lane, talked.board)} · {talked.title}</Text> : null}
+      {talked !== undefined && talked.goal !== '' ? <Text dimColor>{talked.goal}</Text> : null}
       {failed > 0 ? <Text color="warning">{t.reportsNotTranslated(failed)}</Text> : null}
       {reports.length === 0 ? <Text dimColor>{t.paneNothing}</Text> : null}
       {reports.map(({ ticket, report: r }, i) => (
@@ -4739,6 +4804,9 @@ export const register: Register = (on, options) => {
     if (held !== undefined) return held
     personSaid = isPersonsPrompt(e.origin.kind, e.text) ? { text: e.text, saw: threads } : undefined
     if (isWriting(e.origin.kind, e.text)) {
+      const prompt = handlesIn(e.text, pasted)
+      pasted = []
+      $.clock.after(0, () => void talkOf($, { prompt }).catch(() => undefined))
       await personWrote($).catch(() => undefined)
       const leave = leaveOf(e.text, await $.clock.now())
       if (leave !== undefined) {
@@ -4747,6 +4815,12 @@ export const register: Register = (on, options) => {
       }
     }
     return enter($, e, next)
+  }).catch(($, e, next) => next(e))
+
+  // A paste comes without a key. Remembered only: the box stays as it is.
+  on('prompt.edit', ($, e, next) => {
+    if (e.key === undefined && isDocument(e.inputText)) pasted = [...pasted, e.inputText].slice(-20)
+    return next(e)
   }).catch(($, e, next) => next(e))
 
   // Only the doors a delivery arrives by. The engine's own security default
@@ -4778,7 +4852,10 @@ export const register: Register = (on, options) => {
     await refreshBoard($)
     const human = personSaid
     personSaid = undefined
-    if (e.answer !== '') $.clock.after(0, () => void fileTurn($, human, e.answer))
+    if (e.answer !== '') {
+      $.clock.after(0, () => void fileTurn($, human, e.answer))
+      $.clock.after(0, () => void talkOf($, { answer: handlesIn(e.answer) }).catch(() => undefined))
+    }
     return result
   }).catch(($, e, next) => next(e))
 
@@ -4850,6 +4927,8 @@ export const register: Register = (on, options) => {
     const decided = await read($, decidedAtom)
     const used = await read($, usedAtom)
     const expanded = await read($, expandedAtom)
+    const talkOpen = await read($, talkOpenAtom)
+    const talk = (await read($, talkAtom)).rows
     const busy = await read($, busyAtom)
     const release = await read($, releaseAtom)
     const hunts = await read($, huntsAtom)
@@ -4868,7 +4947,7 @@ export const register: Register = (on, options) => {
       ...(view !== null ? [t.workers(view.counts.worker), t.reviews(view.counts.review), t.waitingFor(view.counts.person)] : []),
       ...(used !== '' ? [used] : []),
     ]
-    if (head.length === 0 && waiting.length === 0 && decisions.length === 0 && !hasCache && !hasThreads && held.length === 0 && notice === null && release === null && presence.state === 'here' && !isOffered) return next(e)
+    if (head.length === 0 && waiting.length === 0 && talk.length === 0 && decisions.length === 0 && !hasCache && !hasThreads && held.length === 0 && notice === null && release === null && presence.state === 'here' && !isOffered) return next(e)
     const table = $.ui.resolve(e)
     const { Box, Button, Text } = table
     const plain = e.surface === 'terminal' ? true : undefined
@@ -4885,7 +4964,9 @@ export const register: Register = (on, options) => {
     const heldRoom = e.props.bodyColumns - 4 - t.heldTitle.length - 1
     const heldWidth = (rows: typeof held) => rows.reduce((n, x) => n + t.heldCount(x.id, x.n, x.byModel).length + 4, 0) + (held.length > rows.length ? t.more(held.length - rows.length).length + 4 : 0)
     const heldShown = [BAND_TICKETS, 2, 1].map(n => held.slice(0, n)).find(rows => rows.length <= 1 || heldWidth(rows) <= heldRoom)!
-    const shown = expanded ? waiting : waiting.slice(0, BAND_TICKETS)
+    const band = bandRows(talk, waiting, BAND_TICKETS, { talk: talkOpen, waiting: expanded })
+    // How many the button hides, or hid before it was pressed.
+    const folded = bandRows(talk, waiting, BAND_TICKETS, { talk: talkOpen, waiting: false }).moreWaiting
     // A ticket's marks, in the theme's colours: a green tick or a red cross
     // per check, a dim '?' where nobody can tell, the review's blockers red.
     const tick = (key: string, ok: boolean | undefined) =>
@@ -4905,6 +4986,32 @@ export const register: Register = (on, options) => {
       ...(w.reviewedIn !== undefined ? [SEP, <Text key="old" color="warning">{t.markOldReview(w.reviewedIn)}</Text>] : []),
       ...(w.question !== '' ? [SEP, <Text key="question" color="warning">?</Text>] : []),
     ]
+    const waitingRow = (w: Waiting, isTalked: boolean) => (
+      <Box key={`row-${w.id}`} flexDirection="column">
+        <Box flexDirection="row">
+          <Text wrap="truncate-end">
+            <Text bold color={isTalked ? 'claude' : undefined}>{w.id}</Text>{SEP}{w.lane}{SEP}{marks(w, hunts[w.id]?.state)}{' '}
+          </Text>
+          {isTalked ? <Button key={`open-${w.id}`} label={talkWords.open} onPress={() => void openReports($, w.id)} /> : null}
+          {/* Told apart by colour before they are read: the theme's own, so a
+              light terminal reads them too; the focus inverts them as any.
+              The engine draws a Button's brackets uncoloured, so the
+              terminal gets them plain and in the label's colour. */}
+          {/* One button for Accept, Give back and the verdict: the
+              Acceptance pane shows the ticket and does what is chosen in it. */}
+          <Button key={`acceptance-${w.id}`} label={t.acceptance} plain={plain} onPress={() => void once($, w.id, () => openAcceptance($, w))}><Text color="claude" dimColor={busy[w.id] !== undefined}>{bracketed(t.acceptance)}</Text></Button>
+          {explained[w.id] !== undefined
+            ? <Button key={`read-${w.id}`} label={t.readExplanation} onPress={() => void readExplanation($, w.id, explained[w.id]!)} />
+            : null}
+          {w.question !== '' && explained[w.id] === undefined
+            ? <Button key={`answer-${w.id}`} label={t.answer} onPress={() => void readQuestion($, w.id, w.question)} />
+            : null}
+          {w.question !== ''
+            ? <Button key={`discuss-${w.id}`} label={t.discuss} onPress={() => void once($, w.id, () => openChat($, w.id, 'discuss', w.backTo))} />
+            : null}
+        </Box>
+      </Box>
+    )
     // A frame of its own, so the band reads as the cockpit's and not as chat.
     return (
       <Box flexDirection="column" borderStyle="round" borderDimColor paddingX={1}>
@@ -4932,39 +5039,39 @@ export const register: Register = (on, options) => {
             </Box>
           )
           : null}
-        {/* One row per ticket: its marks say whether it can be accepted, the
-            verdict, the notes and the question are a press on Verdict away. */}
-        {shown.map(w => (
-          <Box key={`row-${w.id}`} flexDirection="column">
-            <Box flexDirection="row">
+        {/* The tickets talked about on top. One that waits for the person has
+            its row of below, with the same buttons and their gates. */}
+        {band.talked.map(x => {
+          const w = waiting.find(y => y.id === x.id)
+          if (w !== undefined) return waitingRow(w, true)
+          const { step } = x
+          return (
+            <Box key={`talk-${x.id}`} flexDirection="row">
               <Text wrap="truncate-end">
-                <Text bold>{w.id}</Text>{SEP}{w.lane}{SEP}{marks(w, hunts[w.id]?.state)}{' '}
+                <Text bold color="claude">{x.id}</Text>{SEP}{withBoard(x.lane, x.board)}{SEP}
+                {/* Before the title, which is cut first where the row is narrow. */}
+                {step?.missing !== undefined ? <Text key="missing" color="warning">{talkWords.missing(step.to, step.missing)}{SEP}</Text> : null}
+                {x.title}{' '}
               </Text>
-              {/* Told apart by colour before they are read: the theme's own, so a
-                  light terminal reads them too; the focus inverts them as any.
-                  The engine draws a Button's brackets uncoloured, so the
-                  terminal gets them plain and in the label's colour. */}
-              {/* One button for Accept, Give back and the verdict: the
-                  Acceptance pane shows the ticket and does what is chosen in it. */}
-              <Button key={`acceptance-${w.id}`} label={t.acceptance} plain={plain} onPress={() => void once($, w.id, () => openAcceptance($, w))}><Text color="claude" dimColor={busy[w.id] !== undefined}>{bracketed(t.acceptance)}</Text></Button>
-              {explained[w.id] !== undefined
-                ? <Button key={`read-${w.id}`} label={t.readExplanation} onPress={() => void readExplanation($, w.id, explained[w.id]!)} />
-                : null}
-              {w.question !== '' && explained[w.id] === undefined
-                ? <Button key={`answer-${w.id}`} label={t.answer} onPress={() => void readQuestion($, w.id, w.question)} />
-                : null}
-              {w.question !== ''
-                ? <Button key={`discuss-${w.id}`} label={t.discuss} onPress={() => void once($, w.id, () => openChat($, w.id, 'discuss', w.backTo))} />
+              <Button key={`open-${x.id}`} label={talkWords.open} onPress={() => void openReports($, x.id)} />
+              {step !== undefined && step.missing === undefined
+                ? <Button key={`step-${x.id}`} label={talkWords.step(step.to)} plain={plain} onPress={() => void once($, x.id, () => stepOn($, x, step.to))}><Text color="claude" dimColor={busy[x.id] !== undefined}>{bracketed(talkWords.step(step.to))}</Text></Button>
                 : null}
             </Box>
-          </Box>
-        ))}
-        {waiting.length > BAND_TICKETS
+          )
+        })}
+        {band.moreTalked > 0 || (talkOpen && talk.length > BAND_TICKETS)
+          ? <Box flexDirection="row"><Button key={talkOpen ? 'talk-fewer' : 'talk-more'} label={talkOpen ? talkWords.fewer : talkWords.more(band.moreTalked)} onPress={() => void openTalk($, !talkOpen)} /></Box>
+          : null}
+        {/* One row per ticket: its marks say whether it can be accepted, the
+            verdict, the notes and the question are a press on Verdict away. */}
+        {band.waiting.map(w => waitingRow(w, false))}
+        {folded > 0
           ? (
             <Box flexDirection="row">
               <Button
                 key={expanded ? 'fewer' : 'more'}
-                label={expanded ? t.fewer : t.more(waiting.length - BAND_TICKETS)}
+                label={expanded ? t.fewer : t.more(folded)}
                 onPress={() => void toggleMore($, !expanded)}
               />
             </Box>
