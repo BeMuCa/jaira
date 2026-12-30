@@ -86,7 +86,7 @@ func fireHook(name string, s *ticket.Store, t *ticket.Ticket) {
 			switch {
 			case l.Terminal:
 				role = hook.RoleDone
-			case l.RequiresHumanExit || l.RequiresQuestion:
+			case personsLane(l):
 				role = hook.RolePerson
 			}
 		}

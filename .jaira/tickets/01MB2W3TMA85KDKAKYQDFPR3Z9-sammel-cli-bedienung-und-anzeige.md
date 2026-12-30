@@ -1,7 +1,7 @@
 ---
 id: 01MB2W3TMA85KDKAKYQDFPR3Z9
 title: "Sammel: CLI-Bedienung und Anzeige"
-status: in-progress
+status: optimize
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -62,34 +62,51 @@ tags:
   - gates
 blocked-by: []
 related: []
-commits: []
+commits:
+  - 3c8b3a793a4b5e62a2ad1375edee4c615de9f2f3
 created-at: 2026-12-30T07:02:29Z
-updated-at: 2026-12-30T12:30:32Z
+updated-at: 2026-12-30T12:39:17Z
 updated-by: Sascha
 worker-on: "73ae-5413-18d7-ffe3-8431 2026-12-30T12:17:09Z"
 claimed-by: NVV6MG-2146652
 claimed-at: 2026-12-30T12:17:40Z
-question: "3AASF5: Kennzeichen mit Grenze 5 (empfohlen), ohne Grenze, oder eigene Listendatei?"
+question: ""
 executed-by: sonnet-5-6 medium
+outcome-what: show faltet lange Tickets (--full); dod --text/--todo nimmt Haken/Beleg (--keep); neuer Titel zieht Ueberschrift und Dateiname nach; tasks/tags je Tafel des Tickets; Hook bekommt JAIRA_STATUS_ROLE. 3AASF5 nach JJMX2F.
+outcome-why: "Rueckmeldungen und Funde: die Befehle zeigten oder aenderten Tickets anders als erwartet."
+outcome-resolves: "DoD 1-10, 13 belegt; 12 gebaut und getestet, offen nur 'go test ./... -race' (tests: affected); 11 superseded. Geprueft: nebenlaeufig (Umbenennen unter Ticket-Lock), Fehlerpfade, ungewoehnliche Eingaben (Zeilenumbrueche, CR), Rechte (InBoard fuer den neuen Pfad)."
+review-summary: none
 ---
 
 # Sammel: CLI-Bedienung und Anzeige
 
 ## Definition of Done
 
-- [ ] [S7YPBK] Ueber einer Laengengrenze zeigt 'jaira show' Ziel, Kontext, DoD, offene Punkte und die letzten Notizen; abgeschlossene Runden sind auf eine Zeile gefaltet, mit dem Befehl fuer das Ganze; Test
-- [ ] [S7YPBK] Offene Fragen, Entscheidungen einer Person und offene Funde werden nie gefaltet; Test
-- [ ] [S7YPBK] --json bleibt vollstaendig wie bisher; '--full' zeigt alles
-- [ ] [EJNK5X] 'jaira dod <n> --text' an einem abgehakten Punkt nimmt Haken und Beleg weg und sagt es; der alte Beleg steht als Notiz am Ticket; Test
-- [ ] [EJNK5X] Ein Schalter behaelt beides, fuer reine Schreibfehler; Test
-- [ ] [EJNK5X] '--todo' nimmt auch den Beleg weg; Test
-- [ ] [DREYNP] Setzt man den Titel und gleicht die Ueberschrift noch dem alten, wird sie mit geaendert; eine von Hand geaenderte bleibt; Test
-- [ ] [DREYNP] Der naechste Export und der Commit-Hook schreiben die Datei unter dem neuen Namen und nehmen die alte weg; zwei Dateien eines Tickets entstehen nie; Test
-- [ ] [DREYNP] Tickets, deren Titel schon geaendert wurde, lassen sich mit demselben Befehl nachziehen; Test
-- [ ] [HXESAA] jaira tasks und jaira tags zaehlen ein Ticket in der Terminal-Lane seiner eigenen Tafel als erledigt; ein Test prueft beide Richtungen
-- [ ] [3AASF5] Ein Teamlead kann per CLI erfragen, welches Ticket als naechstes vorzuschlagen ist, und die Antwort beruht auf mehr als dem Alter; jaira next und jaira list beruecksichtigen das Ergebnis; die gewaehlte Mechanik macht sichtbar oder verhindert, dass sie durch Ueberbenutzung wertlos wird; Angefangenes wird weiterhin vor Neuem fertiggemacht; eine Zeile in core/release/NOTES.md unter ## Unreleased; go test ./... -race gruen
+- [x] [S7YPBK] Ueber einer Laengengrenze zeigt 'jaira show' Ziel, Kontext, DoD, offene Punkte und die letzten Notizen; abgeschlossene Runden sind auf eine Zeile gefaltet, mit dem Befehl fuer das Ganze; Test
+  proof: core/ticket/fold.go FoldNotes; internal/cli/tickets.go show; TestFoldNotes*
+- [x] [S7YPBK] Offene Fragen, Entscheidungen einer Person und offene Funde werden nie gefaltet; Test
+  proof: core/ticket/fold.go heldNote; TestFoldNotesKeepsNewestDecisionsQuestionsAndFindings
+- [x] [S7YPBK] --json bleibt vollstaendig wie bisher; '--full' zeigt alles
+  proof: internal/cli/tickets.go: folding only in the text path, --full flag; --json uses showJSON untouched
+- [x] [EJNK5X] 'jaira dod <n> --text' an einem abgehakten Punkt nimmt Haken und Beleg weg und sagt es; der alte Beleg steht als Notiz am Ticket; Test
+  proof: internal/cli/checklist.go reworded; TestDoDRewordAndTodoTakeTheProofAway/reword
+- [x] [EJNK5X] Ein Schalter behaelt beides, fuer reine Schreibfehler; Test
+  proof: flag --keep; TestDoDRewordAndTodoTakeTheProofAway/typo
+- [x] [EJNK5X] '--todo' nimmt auch den Beleg weg; Test
+  proof: internal/cli/checklist.go; TestDoDRewordAndTodoTakeTheProofAway/todo
+- [x] [DREYNP] Setzt man den Titel und gleicht die Ueberschrift noch dem alten, wird sie mit geaendert; eine von Hand geaenderte bleibt; Test
+  proof: core/ticket/retitle.go; TestNewTitleRenamesHeadingAndFileOfAFileBoard
+- [x] [DREYNP] Der naechste Export und der Commit-Hook schreiben die Datei unter dem neuen Namen und nehmen die alte weg; zwei Dateien eines Tickets entstehen nie; Test
+  proof: core/refsync/refsync.go Export; TestExportAndHookRenameTheFileOfARetitledTicket
+- [x] [DREYNP] Tickets, deren Titel schon geaendert wurde, lassen sich mit demselben Befehl nachziehen; Test
+  proof: core/ticket/retitle.go (file slug, ref history); TestNewTitleRenames..., TestSettingTheTitleAgainReadsTheRefHistory
+- [x] [HXESAA] jaira tasks und jaira tags zaehlen ein Ticket in der Terminal-Lane seiner eigenen Tafel als erledigt; ein Test prueft beide Richtungen
+  proof: internal/cli/tags.go finished; TestTasksAndTagsUseTheLanesOfTheTicketsOwnBoard
+- [-] [3AASF5] Ein Teamlead kann per CLI erfragen, welches Ticket als naechstes vorzuschlagen ist, und die Antwort beruht auf mehr als dem Alter; jaira next und jaira list beruecksichtigen das Ergebnis; die gewaehlte Mechanik macht sichtbar oder verhindert, dass sie durch Ueberbenutzung wertlos wird; Angefangenes wird weiterhin vor Neuem fertiggemacht; eine Zeile in core/release/NOTES.md unter ## Unreleased; go test ./... -race gruen
+  proof: herausgenommen (Teamlead 2026-12-30), eigenes Backlog-Ticket JJMX2F
 - [ ] [3MJNYS] Das gedruckte Beispielskript klingelt auf einem Board mit umbenannten Lanes fuer die Lane, die einem Menschen gehoert, und bleibt fuer die Agenten-Lanes stumm; ein Test belegt das mit umbenannten Lanes; go test ./... -race gruen
-- [ ] core/release/notes/<ID>.md
+- [x] core/release/notes/<ID>.md
+  proof: core/release/notes/FPR3Z9.md
 
 ## Options
 
@@ -106,3 +123,8 @@ executed-by: sonnet-5-6 medium
 - **2026-12-30 12:18 · Sascha** — Frage zu 3AASF5 (Mechanik fuers Vorschlagen, im Ticket offen gelassen): (1) (Recommended) binaeres Kennzeichen 'suggest' im Ticket, von jaira auf 5 begrenzt (das sechste wird abgelehnt und nennt die fuenf); next/list ziehen es unter gleich weit Gekommenen vor. (2) dasselbe ohne Grenze, nur die Anzahl wird gezeigt. (3) eine geordnete Liste in eigener Datei .jaira/suggest, geteilt ueber git. Ich baue inzwischen die anderen fuenf Teile.
 - **2026-12-30 12:24 · Sascha** — waiting: go test core/* und internal/cli (Hintergrund bcwhshy8l, bbovzalhr) in der jaira-Queue hinter M9JEDZ since 12:24. Code der fuenf Teile ist geschrieben, noch nicht committet; 3AASF5 wartet auf die Entscheidung.
 - **2026-12-30 12:30 · Sascha** — waiting: go test internal/cli (b6p8dhgm7) und core (bcwhshy8l) in der jaira-Queue since 12:30. Erster Lauf: drei ungenutzte Variablen, behoben.
+- **2026-12-30 12:38 · Sascha** — 3MJNYS (Punkt 12) gebaut: JAIRA_STATUS_ROLE (core/hook/hook.go), TestHookIsToldTheRoleOfRenamedLanes, TestHookExampleSoundsOnlyForThePersonsLanes. Punkt bleibt offen nur wegen 'go test ./... -race' (tests: affected: laeuft erst vor der Abnahme).
+- **2026-12-30 12:38 · Sascha** — note: der generierte Agent-Block (core/board/announce.go, CLAUDE.md) sagt noch, --text lasse Belege stehen; bewusst nicht geaendert, sonst gilt jeder Block als veraltet. Und: eine Ueberschrift, die sich vom Dateinamen nur in Gross/Kleinschreibung oder Satzzeichen unterscheidet, gilt als von jaira geschrieben.
+- **2026-12-30 12:38 · Sascha** — 3AASF5 herausgenommen: keine Entscheidung, als die anderen fuenf fertig waren; Frage und Optionen stehen auf JJMX2F. Teamlead-Nachricht 2026-12-30.
+- **2026-12-30 12:38 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 12:39 · Sascha** — worked: critique on sonnet-5-6 medium (by jaira move)
