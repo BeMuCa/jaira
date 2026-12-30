@@ -21,7 +21,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:01Z
-updated-at: 2026-12-30T13:21:02Z
+updated-at: 2026-12-30T13:21:06Z
 updated-by: Berk
 claimed-by: 7ZB172-worker
 claimed-at: 2026-12-30T12:32:21Z
@@ -43,6 +43,15 @@ round: 3
 back-from: testing
 back-by: lane
 back-count: 2
+review-verdict: "accept: no blocker, items 1 to 7 are met and item 8 is the person's; three small edges marked fix-now go back once before the person sees them"
+review-round: 3
+review-verdict-gaps: |-
+  note: edge: fix-now: the "last run" on the page is wrong in some cases: internal/tui/refs.go:176 notes a fetch before it is known whether there is a remote, so a board without one says "Fetch the refs, last 6s ago" though nothing was fetched (seen on a throwaway board); internal/tui/model.go:1377 and :1391 note the look at the refs and the full read only on the timer, so after the board opened both say "last run not noted", and on a busy board the refs look older than they are. Fix: note the fetch inside the command once the remote is usable, note the refs where refsAt is set (model.go:619) and the full read where fullAt is set (:537, :573); in register.tsx:974 note the cleanup only once the script is found
+  note: edge: fix-now: core/mod/builtin/jaira-cockpit/hooks/register.tsx:2478 and :972 compare a minute timer with the full interval, so a tick a few ms short is skipped: pull requests set to 1m, the floor the page offers, run every 1 to 2 minutes, 5m often 6. Fix: take half a minute off in both comparisons, as refReadEvery on the board takes one tick off
+  note: edge: fix-now: core/settings/recurring.go, web-fetch: the page says the other projects are fetched every 10 minutes, but core/web/hub.go:176 asks for that only on the web-fetch ticker, so with 1h they wait an hour too. Fix: say in the sentence that they wait at least this interval
+  note: edge: with an "every" entry that cannot be read, the page is one to three lines too high on a terminal of 60x16 for some rows (internal/tui/recurring.go:181); from 80 columns on it fits
+  note: limit: durations like "0.5ns0.5ns" or with an invisible character in front, written by hand, are read differently by page and cockpit, always inside the bounds
+  note: limit: the look for a new pull request, the Workers tab, the watch of new folders, the reload of the web page, the overview message and the pull request watch keep no time and always say "last run not noted"
 ---
 
 # Eine Settings-Seite zeigt alles, was jaira regelmaessig von selbst tut, und wie oft
