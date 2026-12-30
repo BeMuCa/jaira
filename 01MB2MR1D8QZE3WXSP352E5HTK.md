@@ -1,7 +1,7 @@
 ---
 id: 01MB2MR1D8QZE3WXSP352E5HTK
 title: Auf der Personenliste kann niemand den Schluessel einer anderen Person mitnehmen oder entfernen
-status: in-progress
+status: critique
 ready: true
 creator: Berk
 assignee: Berk
@@ -102,3 +102,4 @@ back-count: 2
 - **2026-12-30 06:03 · Berk** — bughunt: done at 9e66033a3 - fix check, 2 findings (2 change, 2 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/identity/identity.go core/inbox/mailbox.go core/inbox/trust.go core/people/keys_test.go core/people/people.go core/people/people_test.go core/release/notes/2E5HTK.md docs/COMMANDS.md docs/adr/0080-sync-messages-are-encrypted-and-signed.md internal/cli/fetch.go internal/cli/mailbox_test.go internal/cli/name.go internal/cli/people.go internal/cli/people_test.go internal/cli/whoami.go
 - **2026-12-30 06:05 · Berk** — Root of both: somebody whose key is on a line with another person's id, and who has not answered yet, was treated as deciding for that line. Rule now, Box.decides: switching the mailbox and taking keys off needs this computer's id on the line, or a line without any id; the own key alone only reads and sends. --join and the question mean the chosen name first where the list has it.
 - **2026-12-30 06:08 · Berk** — Durchsicht, neuester Stand: mailbox on/off und people distrust fragen Box.decides (eigene id auf der Zeile, oder eigener Schluessel auf einer Zeile ganz ohne id). Lesen, senden und das Nachtragen des eigenen Schluessels fragen Box.holds. Holen und Verknuepfen bewegen keinen Schluessel. Der Rest der ersten Durchsicht gilt.
+- **2026-12-30 06:08 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
