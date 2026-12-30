@@ -1,7 +1,7 @@
 ---
 id: 01MB285YWM504YVGA18W34JPX7
 title: "Ein Agent, der auf etwas Totes wartet, wird von selbst geweckt"
-status: optimize
+status: in-progress
 ready: true
 creator: Berk
 assignee: Berk
@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T01:14:08Z
-updated-at: 2026-12-30T02:39:15Z
+updated-at: 2026-12-30T02:56:44Z
 updated-by: Berk
 claimed-by: 34JPX7-worker
 claimed-at: 2026-12-30T02:17:03Z
@@ -27,8 +27,8 @@ outcome-what: "The cockpit looks once a minute at each waiting background agent 
 outcome-why: Only workers with a Herdr tab were watched; one background agent waited two days for a hung test.
 outcome-resolves: "The harness state 'waiting on its own background work' is now checked for progress instead of believed. Checked: concurrency (overlapping minutes guarded), error paths (a failed look says nothing, a throw after the tool call cannot rerun it), input (missing files, cut lines), permissions (reads /proc only)."
 review-summary: "none"
-round: 2
-back-from: critique
+round: 3
+back-from: testing
 back-by: lane
 back-count: 1
 review-gaps: "folded the set of live agent states in progress.ts into WORKING of board.ts (was duplicated); left the undeclared 'presence' key in types/index.d.ts alone: 'claude plugin validate' reports it on master too"
@@ -39,7 +39,7 @@ review-gaps: "folded the set of live agent states in progress.ts into WORKING of
 ## Definition of Done
 
 - [x] Geprueft wird Fortschritt, nicht Laufzeit: neue Ausgabe, verbrauchte CPU-Zeit oder eine Aenderung am Ticket; ein langer Lauf, der arbeitet, wird nicht gestoert; Test
-  proof: core/mod/builtin/jaira-cockpit/hooks/progress.ts standing(); tests/progress.test.ts 'two days disturb nobody' (6 kinds of progress), tests/board.test.ts 'a long run that ... is left alone'
+  proof: hooks/progress.ts standing() and isAtWork() (per process); tests/progress.test.ts 'two days disturb nobody', 'one process after the other'; tests/board.test.ts 'a long run that ... is left alone'
 - [x] Ein Hintergrund-Agent ohne Herdr-Tab wird genauso erkannt wie einer mit Tab; Test
   proof: register.tsx wakeForWaiting/watchAgents over agent.list; tests/board.test.ts 'a background agent whose run hangs ...'
 - [x] Bei Stillstand bekommt der Agent eine Nachricht mit dem, worauf er wartet und seit wann; bleibt er danach stehen, erfaehrt es die Person; Test
@@ -69,3 +69,14 @@ review-gaps: "folded the set of live agent states in progress.ts into WORKING of
 - **2026-12-30 02:36 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-30 02:38 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-30 02:38 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-30 02:39 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-30 02:40 · Berk** — waiting: bug hunt (background agent of the worker) since 03:40
+- **2026-12-30 02:53 · Berk** — bughunt: change: blocker: core/mod/builtin/jaira-cockpit/hooks/progress.ts:75-85 (cpuOf, cpuBelow, isAtWork), used at core/mod/builtin/jaira-cockpit/hooks/register.tsx:993-1003 - class: CPU time is compared as a sum over the processes alive now, so a process that ended between two looks takes its whole time out of the sum (it goes to the claude process, which cpuBelow leaves out) and work reads as negative; example: a worker in a tab, idle, whose commands run one after the other: the run with 300 s CPU ends, the next one uses a full core, the difference is -240 s, 'no work', and one such look is enough to send 'T8QS1Y stands still'. Compare per process (pid), not the sum; ran: scratch test in board.test.ts, a new process every 10 looks at one full core all the time -> 'stands still in critique ... for 15 min' (fail); live look at a claude session at work gave -6.8 cores between two looks 45 s apart
+- **2026-12-30 02:53 · Berk** — bughunt: change: blocker: core/mod/builtin/jaira-cockpit/hooks/register.tsx:974 - class: isTabAtWork silences a standstill whatever its status and without any end, where before the change the teamlead was told after 5, at most 20 min; example: the worker's tab is 'blocked' at an approval dialog that only a person can answer, and a run beside it (a test, a dev server) uses CPU: nobody is told for as long as that run lives. The same for an idle worker with any child that never stops, e.g. a dev server left running; ran: scratch test in board.test.ts, tab status blocked, child at half a core, 60 min -> 0 lines, expected 1 (fail)
+- **2026-12-30 02:53 · Berk** — bughunt: change: core/mod/builtin/jaira-cockpit/hooks/register.tsx:1047-1049 with progress.ts:97 - class: a Monitor counts as alive until its timeout, whether it ended or was stopped before that, and one alive Monitor (ends: true) resets the standstill of every other run of the agent; example: a Monitor with a timeout of 30 min that exits at once, beside a Bash run that hangs: the agent hears of the hang up to 30 min later than it should; ran: scratch test in board.test.ts, 28 min -> 0 lines to the agent, expected 1 (fail). No blocker: it ends with the timeout
+- **2026-12-30 02:53 · Berk** — bughunt: change: core/mod/builtin/jaira-cockpit/hooks/progress.ts:134 - class: a name replaced inside a sentence; example: the line the agent gets says 'RunsLook now whether it still gets on' instead of 'Look now'; read. No blocker
+- **2026-12-30 02:53 · Berk** — bughunt: change: core/mod/builtin/jaira-cockpit/hooks/register.tsx:1205-1207 (keepWarm) - class: a second place that says a worker stands still and does not ask isTabAtWork; example: a worker whose run uses CPU is left alone by wakeForStalled, but the line that keeps the cache warm lists it under 'Standing still:'; read. Its lines are older than the change (94af638175); marked change because core/release/notes/34JPX7.md now promises no 'stands still' for such a worker. No blocker
+- **2026-12-30 02:53 · Berk** — hunt report: 5 findings, all change, 2 of them blockers, all as notes on 34JPX7 | read whole: progress.ts, sessions.ts, progress.test.ts, the release note; read in part: board.ts (lines 1-520), register.tsx (the change, the minute steps, wake/store helpers, tool.call, prompt.submit), board.test.ts, index.d.ts, both SKILL.md and shipped.sha256 (the changed parts), so the closing hunt has to read those whole | not checked: whether the engine cuts the output of process.run (the script prints about 26 KB for 90 processes here; cut output would lose the holders and read as 'no run alive'), the real shape of the engine's results for agent.list, session.send to an agentId and Monitor (only the mocks), macOS and Windows; the full mod suite was stopped before its end, 59 tests passed and none failed until then. The hunter was given more than the id: messages of the person to the teamlead, none of which describes this ticket, and the notes and code comments name its subject
+- **2026-12-30 02:53 · Berk** — bughunt: done at 0afe458b1 - first hunt, 5 findings (5 change, 2 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/progress.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/tests/progress.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/release/notes/34JPX7.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/shipped/shipped.sha256
+- **2026-12-30 02:54 · Berk** — decision (worker 2026-12-30): the check of a tab worker's CPU time (isTabAtWork) goes out again: both blockers and the keepWarm finding come from it, and the goal asks for agents without a tab. A tab worker is reported as before (5 min, 20 with a waiting: note), which tells the teamlead once and never touches the run.
+- **2026-12-30 02:54 · Berk** — worked: testing on opus-5-6 medium (by jaira move)

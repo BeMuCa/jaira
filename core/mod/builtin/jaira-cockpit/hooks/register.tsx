@@ -19,7 +19,7 @@ import { handedOf, isTeamleadStart, MAIL_EVERY_MS, mailLine, TEAMLEAD_SKILL } fr
 import { body, peerAddress, peerName, peerText, source } from './frame.ts'
 import { add, appended, emptyTotals, row, rowsOf, type Totals } from './metrics.ts'
 import { COLORS, cycled, HATS, NO_FILTER, overviewOf, pickOf, prsOf, stoneOf, workerKey, workersOf, type Overview } from './overview.ts'
-import { cpuBelow, cpuOf, inTurn, isAtWork, lookOf, progressWords, type Run, runOf, RUNS_SCRIPT, type RunsLook, toHear, waitingAgents, standing, type Watch, withRun } from './progress.ts'
+import { cpuOf, inTurn, lookOf, progressWords, type Run, runOf, RUNS_SCRIPT, type RunsLook, toHear, waitingAgents, standing, type Watch, withRun } from './progress.ts'
 import { HAIKU, HAIKU_ANSWER_TOKENS, HAIKU_RULES, HAIKU_TIMEOUT_MS, fitsHaiku, haikuPrompt, isFiled, isHaikuOn, isMeasured } from './haiku.ts'
 import { drawOverview, headRow, type OverviewTab } from './overview-pane.tsx'
 import {
@@ -227,11 +227,9 @@ let judgedAlive: typeof lastLook
 // old one says nothing new about what is still asked.
 let judged: typeof lastLook
 const STALLED_PREFIX = 'stalled:'
-// How each waiting subagent of this session stood at the last look, by its id,
-// and the CPU time of the runs of each worker in a tab, by ticket.
+// How each waiting subagent of this session stood at the last look, by its id.
 let watches = new Map<string, Watch>()
 let isWatching = false
-const tabRuns = new Map<string, { at: number; cpu: number }>()
 const ALIVE_PREFIX = 'alive:'
 const DIED_PREFIX = 'died:'
 const ASKED_PREFIX = 'asked:'
@@ -971,7 +969,6 @@ async function wakeForStalled($: EngineInterface): Promise<void> {
     const key = `${STALLED_PREFIX}${root}:${id}`
     if (await isMarked($, key, said => typeof said === 'number' && said >= since)) continue
     if (await mayStillWait($, id, now - since)) continue
-    if (await isTabAtWork($, id, carrierOf(records, id)?.address)) continue
     if (await othersToTell($, board.dir, id)) continue
     await mark($, key, since)
     void wake($, t.toSessionStalled(id, lane, t.stalledHow(status), Math.floor((now - since) / 60_000)), () => unmark($, key))
@@ -985,21 +982,6 @@ async function wakeForStalled($: EngineInterface): Promise<void> {
 async function lookAtRuns($: EngineInterface, paths: string[]): Promise<RunsLook | undefined> {
   const r = await run($, ['sh', '-c', RUNS_SCRIPT, 'sh', ...paths], board!.dir)
   return r?.exitCode === 0 ? lookOf(r.stdout) : undefined
-}
-
-// Whether what a worker in a tab started takes CPU time while the worker
-// itself waits. It needs two looks, so the first says yes. Where its process
-// is not known, or runs nothing, no.
-async function isTabAtWork($: EngineInterface, id: string, address: string | undefined): Promise<boolean> {
-  const pid = Number(/\/(\d+)\.sock$/.exec(address ?? '')?.[1])
-  if (!pid) return false
-  const look = await lookAtRuns($, [])
-  if (!look?.procs.some(p => p.parent === pid)) return false
-  const before = tabRuns.get(id)
-  const now = { at: await $.clock.now(), cpu: cpuBelow(look, pid) }
-  tabRuns.set(id, now)
-  // An old look says nothing about this standstill.
-  return before === undefined || now.at - before.at > WAITS_MS || isAtWork(before, now)
 }
 
 // A background agent of this session has no tab to look at. One that ended its
@@ -1046,7 +1028,7 @@ async function watchAgents($: EngineInterface, boards: Board[]): Promise<void> {
     const holders = (r: Run) => look.holders.get(files.indexOf(r.path ?? '')) ?? []
     const live = (runs[a.id] ?? []).filter(r => (r.until === undefined ? !isCpuKnown || r.path === undefined || holders(r).length > 0 : r.until > now))
     const w = standing(watches.get(a.id), {
-      at: now, ends: live.some(r => r.until !== undefined),
+      at: now, ends: live.length > 0 && live.every(r => r.until !== undefined),
       work: live.map(r => `${r.id}:${look.sizes.get(files.indexOf(r.path ?? '')) ?? ''}`).join(' '),
       ticket: own.map(x => x.updated).join(' '),
       cpu: cpuOf(look, live.flatMap(holders)),

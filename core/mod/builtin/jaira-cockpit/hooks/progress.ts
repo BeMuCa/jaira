@@ -55,22 +55,24 @@ export function lookOf(printed: string): RunsLook {
   return look
 }
 
-// The CPU time of these processes, all they started and all that runs in a
-// session one of them leads.
-export function cpuOf(look: RunsLook, roots: readonly number[]): number {
+// The CPU time each of these processes took, and each one they started or that
+// runs in a session one of them leads, by its number.
+export function cpuOf(look: RunsLook, roots: readonly number[]): Record<number, number> {
   const inside = new Set(roots)
   for (let before = -1; before !== inside.size;) {
     before = inside.size
     for (const p of look.procs) if (inside.has(p.parent) || inside.has(p.session)) inside.add(p.pid)
   }
-  return look.procs.filter(p => inside.has(p.pid)).reduce((sum, p) => sum + p.ms, 0)
+  return Object.fromEntries(look.procs.filter(p => inside.has(p.pid)).map(p => [p.pid, p.ms]))
 }
 
-// What the runs a program started took, itself left out.
-export const cpuBelow = (look: RunsLook, pid: number): number => cpuOf(look, look.procs.filter(p => p.parent === pid).map(p => p.pid))
+type Cpu = { at: number; cpu: Record<number, number> }
 
-export const isAtWork = (before: { at: number; cpu: number }, now: { at: number; cpu: number }): boolean =>
-  now.at > before.at && now.cpu - before.cpu >= WORKS * (now.at - before.at)
+// Counted for each process: one that ended would take its time out of a sum.
+export function isAtWork(before: Cpu, now: Cpu): boolean {
+  const took = Object.entries(now.cpu).reduce((sum, [pid, ms]) => sum + Math.max(0, ms - (before.cpu[Number(pid)] ?? 0)), 0)
+  return now.at > before.at && took >= WORKS * (now.at - before.at)
+}
 
 // The background run a tool call of a subagent left behind, off its result.
 export function runOf(tool: string, input: { command?: unknown; description?: unknown }, result: unknown, at: number): Run | undefined {
@@ -96,7 +98,7 @@ export function waitingAgents<A extends Agent>(agents: readonly A[]): A[] {
 // How an agent stood at the last look. work: its runs as they were, ticket:
 // when its ticket last changed. still: for how long nothing moved; told: who
 // heard of it since its runs last did something, first the agent, then the person.
-export type Watch = { at: number; movedAt: number; still: number; work: string; ticket: string; cpu: number; told: 0 | 1 | 2 }
+export type Watch = { at: number; movedAt: number; still: number; work: string; ticket: string; cpu: Record<number, number>; told: 0 | 1 | 2 }
 
 export function standing(before: Watch | undefined, now: Pick<Watch, 'at' | 'work' | 'ticket' | 'cpu'> & { ends: boolean }): Watch {
   const { ends, ...seen } = now
@@ -131,7 +133,7 @@ const waitsFor = (x: StandsStill) =>
 
 export const progressWords = {
   toAgent: (x: StandsStill) =>
-    `jaira-cockpit: what you wait for has not moved since ${x.since}: ${noProgress(x)}. ${waitsFor(x)} RunsLook now whether it still gets on (its output, its processes, 'jaira queue'). If it hangs, stop it, find out why and go on, with a time limit this time. If it is right that it is quiet, or you no longer need it, say so in a note on your ticket or end your work with your report.`,
+    `jaira-cockpit: what you wait for has not moved since ${x.since}: ${noProgress(x)}. ${waitsFor(x)} Look now whether it still gets on (its output, its processes, 'jaira queue'). If it hangs, stop it, find out why and go on, with a time limit this time. If it is right that it is quiet, or you no longer need it, say so in a note on your ticket or end your work with your report.`,
   notice: (name: string, x: StandsStill) => `${name}: its background agent has stood still since ${x.since}`,
   toSession: (name: string, agent: string, x: StandsStill, undelivered?: string) =>
     `jaira-cockpit: the background agent ${agent} (${name}) stands still since ${x.since}: ${noProgress(x)}. ${waitsFor(x)} ${undelivered === undefined ? 'It was told so and nothing changed.' : `It could not be told: ${undelivered}.`} Tell the person now, in one line, that it stands still and what it waits for. Then look at that run yourself, and stop it or the agent where it is dead; do not report it as still working.`,

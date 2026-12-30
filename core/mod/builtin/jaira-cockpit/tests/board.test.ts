@@ -1607,6 +1607,7 @@ describe('waiting for you', () => {
     w.agents = [{ id: 'a1', description: 'Build T8QS1Y', type: 'claude', status: 'running', name: 'builder' }]
     w.tickets.push(still('T8QS1Y', T0))
     on('tool.call', { tool: 'Bash' }, () => ({ result: { stdout: '', stderr: '', interrupted: false, backgroundTaskId: 'b7', backgroundOutputPath: '/t/b7.output' }, text: '' }) as never)
+    on('tool.call', { tool: 'Monitor' }, () => ({ result: { taskId: 'm1', timeoutMs: 40 * 60_000 }, text: '' }) as never)
     await startSession($)
     await $.tool.call({ tool: 'Bash', command: 'go test ./...', agentId: 'a1' } as never)
     w.agents[0]!.status = 'waiting'
@@ -1672,19 +1673,13 @@ describe('waiting for you', () => {
     expect(toPerson(w)[0]).toContain('its CPU time cannot be read on this system')
   })
 
-  test('a worker in a tab whose run takes CPU time does not stand still, and one whose run hangs does', { timeoutMs: 20_000 }, async ($, on) => {
-    const w = world(on, { herdr: true, store: { 'session:t8qs1y': { session: 't8qs1y', address: 'uds:/s/77.sock', pane: 'p', cwd: '/repo', ticket: 'T8QS1Y', role: 'worker', lane: '', tokens: 0, ttl: 1, updatedAt: 1 } } })
-    w.tickets.push(still('T8QS1Y', T0))
-    w.tabs = [{ tab_id: 'w1:t9', label: 'T8QS1Y/worker', agent_status: 'idle' }]
-    let ticks = 0
-    let step = 3000
-    w.runsLook = () => [line(77, 1, 9), line(90, 77, ticks += step)].join('\n')
-    await startSession($)
-    await minutes(w, 30)
-    expect(said(w)).toEqual([])
-    step = 0
-    await minutes(w, 2)
-    expect(said(w)).toHaveLength(1)
+  test('a wait that ends by itself does not cover for a run beside it that hangs', { timeoutMs: 20_000 }, async ($, on) => {
+    const w = await background($, on)
+    await $.tool.call({ tool: 'Monitor', description: 'CI', command: 'x', timeout_ms: 1, agentId: 'a1' } as never)
+    w.runsLook = paths => paths.map((_, i) => `f ${i} 0`).join('\n')
+    await minutes(w, 22)
+    expect(toAgent(w)).toHaveLength(1)
+    expect(toAgent(w)[0]).toContain('Look now whether it still gets on')
   })
 
   // ZZAX2Y: on 2026-12-28 Linux ended workers and the teamlead, and nobody said so.

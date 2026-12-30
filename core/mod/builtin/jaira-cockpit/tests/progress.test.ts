@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'claude-code/testing'
-import { cpuBelow, cpuOf, inTurn, lookOf, runOf, standing, STILL_MS, toHear, waitingAgents, withRun, type Watch } from '../hooks/progress.ts'
+import { cpuOf, inTurn, isAtWork, lookOf, runOf, standing, STILL_MS, toHear, waitingAgents, withRun, type Watch } from '../hooks/progress.ts'
 
 const MIN = 60_000
 const proc = (pid: number, parent: number, session: number, ticks: number) => `p ${pid} S ${parent} ${pid} ${session} 0 -1 4194304 1 2 3 4 ${ticks} 0 0 0 20 0 1 0`
@@ -11,14 +11,17 @@ describe('the look at the processes', () => {
     expect(look.sizes.get(0)).toBe(12)
     expect(look.sizes.get(1)).toBe(0)
     expect(look.holders.get(0)).toEqual([60])
-    expect(cpuOf(look, [60])).toBe((5 + 20 + 30 + 40) * 10)
+    expect(cpuOf(look, [60])).toEqual({ 60: 50, 61: 200, 62: 300, 63: 400 })
   })
-  test('what a program started, itself left out', () => expect(cpuBelow(look, 50)).toBe((5 + 20 + 30 + 40 + 8) * 10))
+  test('one process after the other, each at work, is work', () => {
+    expect(isAtWork({ at: 0, cpu: { 1: 5, 2: 300_000 } }, { at: MIN, cpu: { 1: 5, 3: 50_000 } })).toBe(true)
+    expect(isAtWork({ at: 0, cpu: { 1: 5, 2: 300_000 } }, { at: MIN, cpu: { 1: 5 } })).toBe(false)
+  })
   test('nothing printed is nothing known', () => expect(lookOf('')).toEqual({ sizes: new Map(), holders: new Map(), procs: [] }))
 })
 
 describe('standing', () => {
-  const seen = (at: number, over: object = {}) => ({ at, work: 'b1:10', ticket: 'x', cpu: 0, ends: false, ...over })
+  const seen = (at: number, over: object = {}) => ({ at, work: 'b1:10', ticket: 'x', cpu: {}, ends: false, ...over })
   // The state after looking once a minute, over(i) being what look i saw.
   const after = (minutes: number, over: (i: number) => object = () => ({}), from?: Watch) => {
     let w = from
@@ -31,7 +34,7 @@ describe('standing', () => {
   })
   for (const [name, over] of [
     ['a growing output', (i: number) => ({ work: `b1:${i}` })],
-    ['CPU time without any output', (i: number) => ({ cpu: i * 700 })],
+    ['CPU time without any output', (i: number) => ({ cpu: { 7: i * 700 } })],
     ['a new run', (i: number) => ({ work: `b${Math.floor(i / 15)}:0` })],
     ['a ticket that changes', (i: number) => ({ ticket: `t${Math.floor(i / 15)}` })],
     ['a wait that ends by itself', () => ({ ends: true })],
@@ -42,7 +45,7 @@ describe('standing', () => {
       expect(toHear(w)).toBe(undefined)
     }
   })
-  test('a loop that only asks whether something has come is no work', () => expect(toHear(after(20, i => ({ cpu: i * 60 })))).toBe('agent'))
+  test('a loop that only asks whether something has come is no work', () => expect(toHear(after(20, i => ({ cpu: { 7: i * 60 } })))).toBe('agent'))
   test('a machine that slept for a night has looked at nothing', () => {
     const w = standing(after(3), seen(12 * 60 * MIN))
     expect(toHear(w)).toBe(undefined)
