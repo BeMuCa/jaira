@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:25Z
-updated-at: 2026-12-30T11:34:23Z
+updated-at: 2026-12-30T11:38:34Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -39,7 +39,7 @@ round: 4
 back-from: testing
 back-by: lane
 back-count: 3
-test-verdict: "pass at 3db9530e0: core/ticket and core/merge whole; internal/tui whole at 8f, then the two tests whose expected text had to follow the new keys; the handover, take and pull tests of internal/cli; the assignment and pull tests of core/refsync; core/release; internal/wintrap; the manifest test. Tried by hand on the demo board with two people. whole suite: not run yet"
+test-verdict: "pass at 3db9530e0: internal/tui, core/move and core/inbox whole; core/ticket and core/merge whole at 95ddb0d06, unchanged since; the handover, take and pull tests of internal/cli; the assignment and pull tests of core/refsync; core/release; internal/wintrap; the manifest test. Tried by hand on the demo board with two people. whole suite: not run yet"
 hunt-verdict: "pass: four readings, one for secrets and one closing over the whole change. Three blockers were found and corrected on the way (a message starting with a dash was refused; twice a take judged from an unsent state, that path is removed). The last three readings found no blocker."
 ---
 
