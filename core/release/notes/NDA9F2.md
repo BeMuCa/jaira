@@ -1,0 +1,2 @@
+- Connect a second computer for workers with `jaira worker setup` on the new one and `jaira worker setup --send` on the one you already use; compare the code both screens show before answering y.
+- Set how many workers run on a computer with `jaira worker max <n>` instead of editing `max-workers` in ~/.jaira/settings.json; `jaira worker setup --check` shows what is still missing.
