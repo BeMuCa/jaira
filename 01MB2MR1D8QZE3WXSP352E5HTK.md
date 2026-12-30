@@ -29,7 +29,7 @@ commits:
   - 661811ddf6ceb846b0b99a9ae842dc551fe98b14
   - 163183e3b2baaf7620bfc3981ecd81199141de5e
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T07:55:20Z
+updated-at: 2026-12-30T07:55:23Z
 updated-by: Berk
 claimed-by: 2E5HTK-worker
 claimed-at: 2026-12-30T07:32:34Z
@@ -209,3 +209,4 @@ question: ""
 | Who may switch a mailbox or take a key off (distrust)? | A computer whose id is on the line, or whose key is on a line with no id | Box.decides |
 | people alias | Never takes a line of keys, exit 3 | Alias |
 - **2026-12-30 07:55 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
+- **2026-12-30 07:55 · Berk** — critique and optimize of 163183e3b, diff read first: 'off' is decided once, before the id goes; the guard for Link is where the lines are left. Nothing to remove.
