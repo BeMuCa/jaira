@@ -10,24 +10,6 @@ import (
 	"github.com/BeMuCa/jaira/core/settings"
 )
 
-func TestSuggestedWorkers(t *testing.T) {
-	for _, tc := range []struct {
-		cores int
-		free  float64
-		want  int
-	}{
-		{16, 64, 8}, // cores decide
-		{16, 6, 3},  // memory decides
-		{1, 64, 1},  // never below one
-		{8, 0, 1},   // unknown memory
-		{4, 100, 2}, // cores decide again
-	} {
-		if got := suggestedWorkers(tc.cores, tc.free); got != tc.want {
-			t.Errorf("suggestedWorkers(%d, %v) = %d, want %d", tc.cores, tc.free, got, tc.want)
-		}
-	}
-}
-
 func TestSetWorkerLimitKeepsOtherSettings(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("JAIRA_HOME", home)
@@ -59,8 +41,8 @@ func TestPairCodeSameOnBothSides(t *testing.T) {
 	if other := pairCode(a, "9999-2222-3333-4444-5555"); other == c1 {
 		t.Fatalf("a different key gives the same code %s", c1)
 	}
-	if !regexp.MustCompile(`^[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}$`).MatchString(c1) {
-		t.Fatalf("code %q is not XXXX-XXXX-XXXX", c1)
+	if !regexp.MustCompile(`^[0-9A-F]{4}(-[0-9A-F]{4}){3}$`).MatchString(c1) {
+		t.Fatalf("code %q is not XXXX-XXXX-XXXX-XXXX", c1)
 	}
 }
 

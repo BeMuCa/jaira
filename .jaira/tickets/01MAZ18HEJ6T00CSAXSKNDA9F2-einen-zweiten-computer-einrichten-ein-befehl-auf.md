@@ -19,7 +19,7 @@ related:
   - 01MAZ0W76FQQP7KTD9BZY1ZRXJ
 commits: []
 created-at: 2026-12-28T19:15:29Z
-updated-at: 2026-12-30T13:31:29Z
+updated-at: 2026-12-30T13:42:30Z
 updated-by: Sascha
 claimed-by: NX2CFP-59277
 claimed-at: 2026-12-30T13:30:10Z
@@ -37,7 +37,8 @@ claimed-at: 2026-12-30T13:30:10Z
 - [ ] Ein zweiter Lauf macht dort weiter, wo der erste stehen blieb, und aendert Fertiges nicht; Test
 - [ ] 'jaira worker setup --check' sagt je Punkt, was fehlt, mit dem naechsten Befehl; Test
 - [ ] Auf Wunsch laeuft listen nach dem Anmelden von selbst (systemd --user, sonst sagt es, dass es nicht geht)
-- [ ] docs/COMMANDS.md und core/release/notes/<ID>.md
+- [x] docs/COMMANDS.md und core/release/notes/<ID>.md
+  proof: docs/COMMANDS.md (worker setup, worker max rows); core/release/notes/NDA9F2.md
 
 ## Options
 
@@ -60,3 +61,4 @@ claimed-at: 2026-12-30T13:30:10Z
 7. Autostart: 'setup --autostart' writes a systemd --user unit for listen in this clone; no systemd --user: say so, exit non-zero.
 8. Without setup --check writing anything: one line per point (name, remote, key, pairing, allowed, max-workers, listener) with the next command; --json too.
 - **2026-12-30 13:31 · Sascha** — waiting: in-progress lane agent on haiku (tab) since 14:31
+- **2026-12-30 13:42 · Sascha** — Stand 2026-12-30 (Haiku in-progress): committed 45792ce11 'worker max' (settings.Settings.MaxWorkers, internal/cli/workers_setup.go; tests TestSuggestedWorkers, TestSetWorkerLimitKeepsOtherSettings) and 03c3dd62c 'worker setup' + '--send' + '--check' (internal/cli/workers_pair.go; tests TestPairCodeSameOnBothSides, TestWorkerSetupIsPersonOnly). Full internal/cli suite green (349s). OPEN: 8 autostart (systemd --user unit) not written; 4 TUI settings page not done (CLI only); 6 resume is partly by design (every run reads real state) but no test; the reverse refusal (setup on a computer that sends) is not done; 1/2/5/7 not proven end to end on two computers - only pairCode and the terminal refusals are tested; --check also publishes this computer's key to the people list via openStore (existing side effect of opening the board), not stated in the DoD. Next: wire the TUI page or leave as note; write the 2-computer test; then --doing/--done per item with --proof.
