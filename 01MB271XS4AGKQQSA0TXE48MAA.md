@@ -1,7 +1,7 @@
 ---
 id: 01MB271XS4AGKQQSA0TXE48MAA
 title: "Aus einer Notification zu jedem Ticket springen, das darin vorkommt"
-status: optimize
+status: testing
 ready: true
 creator: Berk
 goal: "Wer in den Notifications eine Ticket-ID liest, kommt mit einer Taste zu diesem Ticket und mit esc zurueck."
@@ -79,3 +79,4 @@ back-count: 1
 - **2026-12-30 07:35 · Berk** — fixed: a ticket is opened through LoadAnywhere, which knows a file left behind beside its filed copy; a handle ends at every letter no ID has
 - **2026-12-30 07:36 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-30 07:36 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-30 07:36 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
