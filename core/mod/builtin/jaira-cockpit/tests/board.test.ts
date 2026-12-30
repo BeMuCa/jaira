@@ -1657,6 +1657,7 @@ describe('waiting for you', () => {
     ['an agent in its turn', w => { w.agents[0]!.status = 'running' }],
     ['one that asked', w => { Object.assign(w.tickets.at(-1) as object, { question: 'which one?' }) }],
     ['one whose look could not be taken', w => { w.runsLook = undefined }],
+    ['one no run of which is seen alive', w => { w.runsLook = () => line(90, 1, 7) }],
     ['one whose run writes nobody knows where', () => {}, { pathless: true }],
   ] as [string, (w: World) => void, object?][]) test(`nobody is told of ${name}`, { timeoutMs: 20_000 }, async ($, on) => {
     const w = await background($, on, over)

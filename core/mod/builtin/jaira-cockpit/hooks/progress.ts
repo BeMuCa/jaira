@@ -131,8 +131,7 @@ export const toHear = (w: Watch): 'agent' | 'person' | undefined => (w.still < S
 export type StandsStill = { on: { what: string; since: string }[]; since: string; minutes: number; isCpuKnown: boolean }
 
 const noProgress = (x: StandsStill) => `for ${x.minutes} min no new output, ${x.isCpuKnown ? 'no CPU time used' : 'its CPU time cannot be read on this system'}, no change on the ticket`
-const waitsFor = (x: StandsStill) =>
-  x.on.length === 0 ? 'The cockpit sees no run of it that is still alive.' : `It waits for: ${x.on.map(r => `"${r.what}" (started ${r.since})`).join('; ')}.`
+const waitsFor = (x: StandsStill) => `It waits for: ${x.on.map(r => `"${r.what}" (started ${r.since})`).join('; ')}.`
 
 export const progressWords = {
   toAgent: (x: StandsStill) =>

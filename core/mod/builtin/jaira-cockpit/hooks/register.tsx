@@ -1029,9 +1029,9 @@ async function watchAgents($: EngineInterface, boards: Board[]): Promise<void> {
     const live = (runs[a.id] ?? []).filter(r => (r.until === undefined ? !isCpuKnown || r.path === undefined || holders(r).length > 0 : r.until > now))
     const w = standing(watches.get(a.id), {
       at: now,
-      // One whose output nobody knows is not judged, nor what runs beside it: rather
-      // silent than disturbed at work.
-      ends: live.some(r => r.path === undefined && r.until === undefined) || (live.length > 0 && live.every(r => r.until !== undefined)),
+      // Judged only where a run is alive whose output is known, and none beside it whose
+      // output nobody knows: rather silent than disturbed at work.
+      ends: live.some(r => r.path === undefined && r.until === undefined) || live.every(r => r.until !== undefined),
       work: live.map(r => `${r.id}:${look.sizes.get(files.indexOf(r.path ?? '')) ?? ''}`).join(' '),
       ticket: own.map(x => x.updated).join(' '),
       cpu: cpuOf(look, live.flatMap(holders)),
