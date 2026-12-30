@@ -20,7 +20,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:30Z
-updated-at: 2026-12-30T04:53:02Z
+updated-at: 2026-12-30T04:53:40Z
 updated-by: Berk
 claimed-by: GFSJHW-460808
 claimed-at: 2026-12-30T03:20:28Z
@@ -194,3 +194,4 @@ review-check: |-
 - **2026-12-30 04:52 · Berk** — bughunt: pre-existing: core/inbox/trust.go:784 (Disown; owned at :383) - class: distrust takes "own line" from the name alone and does not ask otherLine, so a computer that stands as unsure can take keys off the line of somebody else; example: Anna has the line "dev" with her key and no id, Bob has the same git name and mailbox says unsure; Bob runs "jaira people distrust <fingerprint shown under dev>": the key of Anna leaves the shared list and her mailbox stands at none until she switches it on again. ran: scratch test in internal/cli; blame: d4e97a450, 802997497, 46a07d914, ce833c375 (before the ticket)
 - **2026-12-30 04:52 · Berk** — hunt report: 3 findings, 1 change (no blocker) and 2 pre-existing, all notes here | read as a diff: fe2b9e0b2..8bc542c79 and the own resolution of fcfc4fd82 (only core/people/people.go: place, merge, join - sound); read around it: core/people people.go and store.go, core/identity identity.go and name.go, core/inbox mailbox.go, keys.go, the sending part of box.go, roster/Confirm/Disown of trust.go, internal/cli mailbox.go and name.go, mailbox parts of internal/tui/inbox.go and web_messages.go | jaira hunt said "read: limit", read as fix on the order of the teamlead; scratch tests ran without jaira queue run, since that would write to the real ~/.jaira; Windows and a damaged message-key file not tried
 - **2026-12-30 04:52 · Berk** — bughunt: done at fcfc4fd82 - fix check, 3 findings (1 change, 0 of them blockers, 2 pre-existing); concurrency, error paths, input, permissions checked; files: core/identity/identity.go core/inbox/box.go core/inbox/keys.go core/inbox/mailbox.go core/people/people.go docs/COMMANDS.md internal/cli/mailbox.go internal/cli/mailbox_test.go internal/tui/inbox.go
+- **2026-12-30 04:53 · Berk** — decision (teamlead 2026-12-30): hunt: fix (1) here: a joined line is off when either line was off. (2) and (3) are older than this ticket and go into a follow-up that is due before the next release and before EH2M43. This closes the hunt for good: the changed condition is read by the fresh review, no further hunter. Decided by the teamlead session, not by Berk.
