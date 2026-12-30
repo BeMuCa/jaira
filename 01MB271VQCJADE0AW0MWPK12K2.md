@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:25Z
-updated-at: 2026-12-30T10:48:16Z
+updated-at: 2026-12-30T10:48:53Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -26,6 +26,7 @@ outcome-why: "A ticket could be handed over only in a terminal and only with the
 outcome-resolves: "Each item names its test. Checked myself: concurrency (a ticket that changed hands while the message was typed is left alone; every write under the ticket's lock), error paths (what was typed stays under a refusal), unusual input (line breaks, no people, 26 people in a low window, nobody to tell), permissions (the owner check of Mutate and Pull holds for all new paths; home directories are taken out of the message)."
 executed-by: opus-5-6 low
 review-summary: none
+review-gaps: unexported handMessage. The window of a question and of a handover share askWindow; CLI and board share Store.HandOver and Store.TakeOver.
 ---
 
 # Ein Ticket auf dem Board uebergeben, mit einer Nachricht an den Empfaenger
