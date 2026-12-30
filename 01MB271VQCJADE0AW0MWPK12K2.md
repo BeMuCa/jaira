@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:25Z
-updated-at: 2026-12-30T12:49:31Z
+updated-at: 2026-12-30T12:49:35Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -42,6 +42,13 @@ back-by: lane
 back-count: 3
 test-verdict: "pass at 3db9530e0: internal/tui, core/move and core/inbox whole; core/ticket and core/merge whole at 95ddb0d06, unchanged since; the handover, take and pull tests of internal/cli; the assignment and pull tests of core/refsync; core/release; internal/wintrap; the manifest test. Tried by hand on the demo board with two people. whole suite: not run yet"
 hunt-verdict: "pass: four readings, one for secrets and one closing over the whole change. Three blockers were found and corrected on the way (a message starting with a dash was refused; twice a take judged from an unsent state, that path is removed). The last three readings found no blocker."
+review-check: |-
+  1. Im Terminal: cd ~/code/X_General/jaira-98KPD2 && ~/.local/go/bin/go build -o ~/jaira-demo/jaira-hand ./cmd/jaira && ~/jaira-demo/demo-hand.sh - nach etwa einer Minute steht dort 'enter opens the board'; Enter druecken, das Board der Person ada geht auf.
+  2. i druecken und mit den Pfeiltasten durch die Liste gehen: bei 'Clean up the cache' unter HANDED TO YOU steht rechts 'The cache is half done, the cleanup at start is open', bei 'Sort the tags' unter TAKEN OVER steht 'I am at the tags anyway'. Mit esc schliessen.
+  3. Die Karte 'Write the docs' waehlen und H druecken (grosses H): ein Fenster zeigt grace zur Auswahl. Enter, einen Satz tippen, Enter: unten steht 'handed to grace', und auf der Karte steht @grace.
+  4. Die Karte 'Sort the tags' waehlen und T druecken (grosses T): das Fenster sagt, dass grace das Ticket hat und es erfaehrt. Einen anderen Satz tippen, Enter: unten steht 'is yours, taken over from grace'.
+  5. Mit Enter das Ticket 'Sort the tags' oeffnen: in der Zeile message steht 'ada took it over:' mit dem Satz aus Schritt 4. Mit esc zurueck.
+  6. Mit q das Board verlassen und Enter druecken: dasselbe Board geht als grace auf. i druecken: unter HANDED TO YOU steht bei 'Write the docs' der Satz aus Schritt 3, unter TAKEN OVER bei 'Sort the tags' der Satz aus Schritt 4.
 ---
 
 # Ein Ticket auf dem Board uebergeben, mit einer Nachricht an den Empfaenger
