@@ -16,7 +16,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:13Z
-updated-at: 2026-12-30T01:05:33Z
+updated-at: 2026-12-30T01:05:35Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -34,7 +34,8 @@ claimed-at: 2026-12-30T00:56:46Z
   proof: TestTicketDiffFindsCommitsOnABranchOfAnotherName: other.go eines anderen Tickets fehlt; TestCommitsOnAnyBranch/named_in_passing
 - [x] Gibt es keinen Commit, sagt die Meldung verstaendlich beides: der Code liegt noch auf einem anderen Rechner, oder das Ticket hat keinen Code; Test
   proof: TestTicketDiffSaysWhyThereAreNoRows; nicht vorhandene notierte Commits: TestUnshowableCommitIsDiffUnavailableNotNoChanges
-- [ ] Ein Ticket mit eigenem Branch verhaelt sich wie bisher; Test
+- [x] Ein Ticket mit eigenem Branch verhaelt sich wie bisher; Test
+  proof: TestTicketDiffFindsCommitsOnABranchOfAnotherName, letzter Teil: eigener Branch gegen master, auch Commits ohne Ticketnamen
 - [ ] Das Oeffnen eines Tickets wird im jaira-Repo nicht spuerbar langsamer; Messung als Notiz
 - [ ] Release-Notiz in core/release/notes/<HANDLE>.md
 - [ ] seen by a person: ~/jaira-demo/demo-mfv.sh: beim Ticket mit Commits auf einem fremden Branch steht rechts der Code samt Branchname, beim Ticket ohne Code die Meldung 'No code found'
