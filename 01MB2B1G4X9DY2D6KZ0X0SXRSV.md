@@ -16,7 +16,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:07Z
-updated-at: 2026-12-30T06:19:36Z
+updated-at: 2026-12-30T06:19:39Z
 updated-by: Berk
 claimed-by: 0SXRSV-worker
 claimed-at: 2026-12-30T06:18:41Z
@@ -34,6 +34,7 @@ claimed-at: 2026-12-30T06:18:41Z
   proof: internal/tui/inbox_test.go TestADraftIsSeenAndWrittenOnWithOneEnter
 - [x] Release-Notiz in core/release/notes/<HANDLE>.md
   proof: core/release/notes/0SXRSV.md
+- [ ] seen by a person: a draft in the Chat tab on the demo board, and going on with it
 
 ## Options
 
