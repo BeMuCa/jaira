@@ -392,8 +392,7 @@ func TestTheMailboxOfJoinedLines(t *testing.T) {
 		{"", "jaira-key-2, mailbox=off", true},
 	} {
 		l := Parse([]byte("ada: id=a, " + c.a + "\nlaptop: " + c.b + "\n"))
-		other := *l.Find("laptop")
-		p := l.join(l.Find("ada"), &other)
+		p := l.join(l.Find("ada"), l.Find("laptop"))
 		if n := strings.Count(string(l.Bytes()), mailboxOff); p.MailboxOff() != c.off || n > 1 {
 			t.Errorf("%q with %q: off %v, want %v:\n%s", c.a, c.b, p.MailboxOff(), c.off, l.Bytes())
 		}
@@ -413,5 +412,43 @@ func TestSetMailbox(t *testing.T) {
 	l.SetMailbox("ada", false)
 	if p := Parse(l.Bytes()).Find("ada"); !p.MailboxOff() || len(p.Keys) != 1 || len(p.Aliases) != 1 {
 		t.Errorf("read back: %+v", p)
+	}
+}
+
+// Joining a line of keys drops that line and no other, also where a hand edit
+// left a second line of the same name.
+func TestJoiningDropsOnlyTheJoinedLine(t *testing.T) {
+	const k = KeyPrefix + "v1.k"
+	for _, c := range []struct{ file, person, alias, want string }{
+		{"alice: al\nbob: " + k + "\nbob: robert, id=abc123\n", "alice", "bob", ""},
+		{"alice: al\nBOB: robert, id=abc123\nbob: " + k + "\n", "alice", "robert", ""},
+		{"bob: " + k + "\nbob: robert\n", "robert", "bob", "bob: robert, " + k + "\n"},
+		{"Bob: robert\nbob: " + k + "\n", "robert", "bob", ""},
+		{"bob: " + k + "\nBob: robert\n", "robert", "bob", "Bob: robert, " + k + "\n"},
+		{"bob: robert\nbob: " + k + "\nalice: al\n", "al", "bob", ""},
+		{"alice: al\ncarl: bob\nbob: " + k + "\n", "alice", "bob", ""},
+		{"alice: al\nbob: " + k + "\nBob: " + k + "2\n", "alice", "bob",
+			"alice: al, bob, " + k + ", " + k + "2\n"},
+		{"alice: al, bob\nbob: " + k + "\n", "alice", "bob", "alice: al, bob, " + k + "\n"},
+	} {
+		l := Parse([]byte(c.file))
+		_, err := l.Alias(c.person, c.alias)
+		if c.want == "" {
+			// Another person goes by the name, or it is p's already.
+			if got := string(l.Bytes()); got != string(Parse([]byte(c.file)).Bytes()) {
+				t.Errorf("%q: changed to %q (%v)", c.file, got, err)
+			}
+			continue
+		}
+		if err != nil {
+			t.Errorf("%q: %v", c.file, err)
+			continue
+		}
+		if got := string(l.Bytes()); got != header+c.want {
+			t.Errorf("%q became %q", c.file, got)
+		}
+		if l.Canonical(c.alias) != l.Canonical(c.person) {
+			t.Errorf("%q: %s still means %s", c.file, c.alias, l.Canonical(c.alias))
+		}
 	}
 }

@@ -1,0 +1,1 @@
+- A blocker on another board now counts as finished only when it stands in a terminal lane of its own board — check tickets whose blocked-by crosses boards, some may now be free and others waiting again.

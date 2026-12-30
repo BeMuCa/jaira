@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/BeMuCa/jaira/core/gitref"
+	"github.com/BeMuCa/jaira/core/gitrepo"
 	"github.com/BeMuCa/jaira/core/inbox"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
@@ -37,6 +38,8 @@ type State struct {
 	Blob  string // of the ticket on its ref, "" when it is on none
 	Tip   string // of its branch on the remote, "" for none
 	Stand string // its StandID
+	// Branch is the ticket's branch and Claim the ClaimID of the ticket.
+	Branch, Claim string
 }
 
 // Host carries commands out on this computer.
@@ -120,6 +123,15 @@ type job struct {
 	Begun   bool `json:"begun,omitempty"`
 	Told    bool `json:"told,omitempty"`
 	Claimed bool `json:"claimed,omitempty"`
+	// Tip is the branch on the remote as this computer first saw it pushed.
+	Tip string `json:"tip,omitempty"`
+}
+
+// made is a claim a command made on a ticket, and who sent the command when.
+type made struct {
+	From  string    `json:"from"`
+	At    time.Time `json:"at"`
+	Claim string    `json:"claim"`
 }
 
 // track is a ticket whose news somebody gets, and what they were told last.
@@ -158,6 +170,8 @@ type listenState struct {
 	Shown map[string]shown `json:"shown,omitempty"`
 	// Claims is, by ticket, the last Continue that made it this computer's.
 	Claims map[string]claim `json:"claims,omitempty"`
+	// Made is, by ticket, the command whose claim made it this computer's last.
+	Made map[string]made `json:"made,omitempty"`
 }
 
 // Listener carries out what allowed computers ask of this one. One at a time runs in a
@@ -410,7 +424,11 @@ func (l *Listener) stale(j job) string {
 // the ticket back before it heard of it.
 func (l *Listener) replaced(ctx context.Context, j job) string {
 	claim, since := l.Host.Claimed(ctx, j.Cmd.Ticket)
-	if claim == "" || claim == j.Cmd.Claim || j.Cmd.Claim == "" && !since.After(j.At) {
+	// Sent after the command that made the claim, by the same computer and so by the
+	// same clock: it is for that worker, though its sender may not have seen the claim.
+	m := l.st.Made[j.Cmd.Ticket]
+	after := m.Claim == claim && m.From == j.From && !j.At.Before(m.At)
+	if claim == "" || claim == j.Cmd.Claim || j.Cmd.Claim == "" && !since.After(j.At) || after {
 		return ""
 	}
 	return "the worker it was for is gone, and a later one works the ticket here. Send it again to stop that one"
@@ -503,6 +521,9 @@ func (l *Listener) do(ctx context.Context, j job) error {
 		if err != nil {
 			return err
 		}
+		if j.Tip == "" {
+			j.Tip, l.st.Jobs[l.job(j.ID)].Tip = at.Tip, at.Tip
+		}
 		if c := l.st.Claims[id]; j.Cmd.Op == Continue && !j.Claimed && c.Is == at.Stand && c.Was == j.Cmd.Stand {
 			if c.Where != "" {
 				l.reply(j, Continued, c.Where)
@@ -560,8 +581,11 @@ func (l *Listener) do(ctx context.Context, j job) error {
 		if err != nil {
 			return err
 		}
+		if j.Cmd.Op == Continue {
+			where = cmp.Or(where, "its worker") + "; " + branchStand(at, j.Tip)
+		}
 		if c, ok := l.st.Claims[id]; ok && j.Cmd.Op == Continue {
-			c.Where = cmp.Or(where, "its worker")
+			c.Where = where
 			l.st.Claims[id] = c
 		}
 		l.reply(j, told, where)
@@ -601,9 +625,17 @@ func (l *Listener) do(ctx context.Context, j job) error {
 			l.tell(t.To, Event{Kind: Stopped, Ticket: id, Text: "from another computer"})
 		}
 		delete(l.st.Tracks, id)
+		delete(l.st.Made, id)
 		l.reply(j, Stopped, "")
 	case Answer:
-		if err := l.Host.Answer(ctx, id, j.Cmd.Question, j.Cmd.Text); err != nil {
+		was, _ := l.Host.Claimed(ctx, id)
+		err := l.Host.Answer(ctx, id, j.Cmd.Question, j.Cmd.Text)
+		// It may have started a new worker, which claims anew: a stop sent after the
+		// answer is for that one.
+		if now, _ := l.Host.Claimed(ctx, id); now != was {
+			l.remember(j, now)
+		}
+		if err != nil {
 			return err
 		}
 		if t := l.st.Tracks[id]; t != nil {
@@ -636,6 +668,7 @@ func (l *Listener) do(ctx context.Context, j job) error {
 func (l *Listener) claimed(j job, at State) error {
 	i := l.job(j.ID)
 	l.st.Jobs[i].Claimed = true
+	l.remember(j, at.Claim)
 	if j.Cmd.Op == Start {
 		l.st.Jobs[i].Cmd.Blob = at.Blob
 		return l.save()
@@ -653,6 +686,30 @@ func (l *Listener) claimed(j job, at State) error {
 		l.log("not told yet: %v", err) // it waits for the next Tick
 	}
 	return nil
+}
+
+// remember keeps which command made the claim. The same claim again is a command sent
+// once more: the first one made it.
+func (l *Listener) remember(j job, claim string) {
+	if claim == "" || l.st.Made[j.Cmd.Ticket].Claim == claim {
+		return
+	}
+	if l.st.Made == nil {
+		l.st.Made = map[string]made{}
+	}
+	l.st.Made[j.Cmd.Ticket] = made{From: j.From, At: j.At, Claim: claim}
+}
+
+// branchStand says what a worker that goes on has of the branch, and whether that was
+// pushed to since this computer first looked, when it was at was.
+func branchStand(at State, was string) string {
+	switch {
+	case at.Tip == "":
+		return at.Branch + " is not pushed"
+	case was != "" && was != at.Tip:
+		return fmt.Sprintf("%s is at %s, pushed further since the command came (it was at %s)", at.Branch, gitrepo.ShortSHA(at.Tip), gitrepo.ShortSHA(was))
+	}
+	return at.Branch + " is at " + gitrepo.ShortSHA(at.Tip)
 }
 
 func differs(c Command, at State) string {

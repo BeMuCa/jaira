@@ -984,7 +984,12 @@ func migrateLegacy(root string) []string {
 		if !used[l.ID] || removed[l.ID] {
 			continue
 		}
-		if _, err := os.Stat(filepath.Join(dir, l.ID+".md")); err == nil {
+		held, err := LaneFile(root, l.ID)
+		if err != nil {
+			warnings = append(warnings, fmt.Sprintf("migrating %s: %v", dir, err))
+			continue
+		}
+		if held != "" {
 			continue
 		}
 		if _, err := Export(l, dir, false); err != nil {

@@ -1,0 +1,1 @@
+- While `jaira mandate` is on, an agent can no longer reject somebody else's ticket, `--force` included (exit 3); the person rejects it at a terminal or on the board.

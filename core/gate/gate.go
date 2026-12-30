@@ -45,6 +45,7 @@ const (
 	CodeNeedsBughunt    = "needs_bughunt"
 	CodeHuntUncommitted = "hunt_uncommitted"
 	CodeNeedsClosing    = "needs_closing_hunt"
+	CodeOpenBlocker     = "open_blocker"
 	// CodeNeedsApproval: the lane requires-approval of a lane the ticket
 	// was never let out of by a person.
 	CodeNeedsApproval = "needs_approval"
@@ -249,6 +250,8 @@ type HuntReport struct {
 	Head        string
 	// ClosingDue: a hunt found a blocker and no closing hunt ran since.
 	ClosingDue bool
+	// Open: the newest hunt found a blocker nobody settled.
+	Open bool
 }
 
 // CheckAdvance decides whether t may move to req.To.
@@ -817,6 +820,14 @@ func huntAgainstMove(r HuntReport, t *ticket.Ticket, target *lane.Lane) Violatio
 	var msg string
 	switch r.State {
 	case "ok", "skipped":
+		if r.Open {
+			return Violations{{
+				Code: CodeOpenBlocker,
+				Message: fmt.Sprintf(
+					"the last bug hunt on %s at %s found a blocker that no later hunt read a correction of, so lane %q refuses it: correct it and run /jaira-role-bughunt %s, or have the teamlead or a person settle it with 'jaira note %s \"decision (<who> <date>): hunt: ...\"' — or, as the person deciding, pass --force",
+					h, r.At, target.ID, h, h),
+			}}
+		}
 		if !r.ClosingDue {
 			return nil
 		}
@@ -1099,7 +1110,9 @@ func blockedBy(env Env, t *ticket.Ticket) Violations {
 			})
 			continue
 		}
-		if l, ok := env.Lanes.Get(other.Status); !ok || !l.Terminal {
+		// env.Lanes is the waiting ticket's board and says nothing about a
+		// blocker on another one: where Satisfied answered, its no is final.
+		if l, ok := env.Lanes.Get(other.Status); env.Satisfied != nil || !ok || !l.Terminal {
 			vs = append(vs, Violation{
 				Code:    CodeBlocked,
 				Message: fmt.Sprintf("blocked by %s (%s) which is in %q, not a terminal lane", ticket.Handle(dep), other.Title, other.Status),

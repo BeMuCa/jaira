@@ -285,10 +285,19 @@ func (l *List) Alias(person, alias string) (bool, error) {
 		if p != nil && other == p {
 			return false, nil
 		}
-		if p == nil || !onlyKeys(other) {
+		if p == nil {
 			return false, fmt.Errorf("%w: %q is a name of %s", ErrTaken, alias, other.Name)
 		}
-		p = l.join(p, other)
+		// Every other line going by alias is joined, or none: one left behind
+		// would keep the name.
+		for i := range l.People {
+			if q := &l.People[i]; q != p && goesBy(q, alias) && !onlyKeys(q) {
+				return false, fmt.Errorf("%w: %q is a name of %s", ErrTaken, alias, q.Name)
+			}
+		}
+		for ; other != nil && other != p; other = l.Find(alias) {
+			p = l.join(p, other)
+		}
 	}
 	if p == nil {
 		if same(person, alias) {
@@ -297,7 +306,10 @@ func (l *List) Alias(person, alias string) (bool, error) {
 		l.People = append(l.People, Person{Name: person})
 		p = &l.People[len(l.People)-1]
 	}
-	p.Aliases = append(p.Aliases, alias)
+	// After a join the line may go by alias already.
+	if !goesBy(p, alias) {
+		p.Aliases = append(p.Aliases, alias)
+	}
 	return true, nil
 }
 
@@ -494,13 +506,19 @@ func (l *List) merge(from, to *Person, id string) {
 	}
 	to.Aliases = append(append(to.Aliases, from.Name), from.Aliases...)
 	to.takeMail(from)
+	i := l.place(from)
+	l.People = slices.Delete(l.People, i, i+1)
+}
+
+// place is where the line p points at stands. Lines are told apart by place,
+// never by name: a hand edit can leave two lines of one name.
+func (l *List) place(p *Person) int {
 	for i := range l.People {
-		// By place, not by name: a hand edit can leave two lines of one name.
-		if &l.People[i] == from {
-			l.People = slices.Delete(l.People, i, i+1)
-			return
+		if &l.People[i] == p {
+			return i
 		}
 	}
+	return -1
 }
 
 // Check says why name cannot be a jaira name, or nil.
@@ -534,6 +552,9 @@ func unseen(r rune) bool {
 }
 
 func same(a, b string) bool { return strings.EqualFold(strings.TrimSpace(a), strings.TrimSpace(b)) }
+
+// goesBy says whether name is the jaira name or an alias of p.
+func goesBy(p *Person, name string) bool { return same(p.Name, name) || containsFold(p.Aliases, name) }
 
 func containsFold(list []string, v string) bool {
 	return slices.ContainsFunc(list, func(x string) bool { return same(x, v) })
@@ -581,9 +602,11 @@ func onlyKeys(p *Person) bool { return len(p.Keys) > 0 && len(p.Aliases) == 0 &&
 // join moves the keys of other to p, drops other's line and returns p, which
 // has moved.
 func (l *List) join(p, other *Person) *Person {
-	name := p.Name
 	p.takeMail(other)
-	gone := other.Name
-	l.People = slices.DeleteFunc(l.People, func(x Person) bool { return x.Name == gone })
-	return l.Find(name)
+	at, gone := l.place(p), l.place(other)
+	l.People = slices.Delete(l.People, gone, gone+1)
+	if at > gone {
+		at--
+	}
+	return &l.People[at]
 }

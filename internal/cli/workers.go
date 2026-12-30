@@ -212,8 +212,8 @@ func startWorker(ctx context.Context, t *ticket.Ticket, o startOpts, stderr io.W
 			flags = append(flags, f.name)
 		}
 	}
-	spawn := func(dir worker.Scripts) (string, error) {
-		c := exec.CommandContext(ctx, "bash", append(append([]string{filepath.Join(string(dir), "spawn.sh")}, flags...),
+	spawn := func(dir worker.Scripts, more ...string) (string, error) {
+		c := exec.CommandContext(ctx, "bash", append(append(append([]string{filepath.Join(string(dir), "spawn.sh")}, flags...), more...),
 			"--", slug, handle, o.lane, filepath.ToSlash(root))...)
 		c.Dir = root
 		c.Env = append(os.Environ(), "JAIRA_SPAWN_FROM_BINARY=1")
@@ -272,6 +272,11 @@ func startWorker(ctx context.Context, t *ticket.Ticket, o startOpts, stderr io.W
 			}
 		}
 		if !o.claimed && !o.force && slices.Contains(carriers, o.lane) {
+			// Whatever spawn.sh refuses, a full machine first, leaves the ticket
+			// without this computer's name on it.
+			if _, err := spawn(dir, "--check"); err != nil {
+				return err
+			}
 			if err := claimForStart(t.ID); err != nil {
 				return err
 			}

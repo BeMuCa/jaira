@@ -23,8 +23,9 @@ const (
 	// basePrefix holds that state of the remote. A ticket that was never on
 	// the remote has none, which is what tells it from one deleted there.
 	basePrefix = LocalRoot + "ticket-bases/"
-	// refusedPrefix holds the last chain that lost to somebody else's write, so
-	// a file in any working tree can be told to be of it.
+	// refusedPrefix holds the chains that lost to somebody else's write, or that
+	// went because the remote has their last text, though not every write before
+	// it. A file or a queued write in any working tree can be told to be of them.
 	refusedPrefix = LocalRoot + "refused/"
 )
 
@@ -37,7 +38,8 @@ type Local struct {
 	Base string
 	// Confirmed is the ticket's own ref: what the remote was last seen to have.
 	Confirmed string
-	// Refused is the chain that last lost to somebody else's write.
+	// Refused has every chain in its history that is gone from here with writes the
+	// remote never had (RefuseLocal).
 	Refused string
 }
 
@@ -232,10 +234,18 @@ func (r *Repo) DropLocal(id string, was Local) error {
 	return r.updateRefs(id, was, dropCmds(id, was))
 }
 
-// RefuseLocal is DropLocal for a chain that lost to somebody else's write. It
-// stays readable, so a file of it is known as one that lost.
+// RefuseLocal is DropLocal for a chain with writes the remote never had. It stays
+// readable beside those before it, so a file or a queued write of it is known as
+// one that lost.
 func (r *Repo) RefuseLocal(id string, was Local) error {
-	return r.updateRefs(id, was, append(dropCmds(id, was), "update "+refusedPrefix+id+" "+was.Tip))
+	refused := was.Tip
+	if was.Refused != "" && !r.Contains(was.Tip, was.Refused) {
+		var err error
+		if refused, err = r.value("commit-tree", was.Tip+"^{tree}", "-m", "jaira: "+id, "-p", was.Tip, "-p", was.Refused); err != nil {
+			return err
+		}
+	}
+	return r.updateRefs(id, was, append(dropCmds(id, was), "update "+refusedPrefix+id+" "+refused))
 }
 
 func dropCmds(id string, was Local) []string {
@@ -387,9 +397,12 @@ func (r *Repo) tidyLocal() bool {
 				_ = r.DropLocal(id, l)
 			}
 		default:
-			ours := r.blobAt(id, l.Tip)
-			if r.Contains(l.Confirmed, l.Tip) || ours != "" && ours == r.blobAt(id, l.Confirmed) {
+			if r.Took(id, l.Confirmed, l.Tip) {
 				_ = r.DropLocal(id, l)
+			} else if ours := r.blobAt(id, l.Tip); ours != "" && ours == r.blobAt(id, l.Confirmed) {
+				// A write before the last may wait in another tree, and must not go
+				// out by itself over the newer text.
+				_ = r.RefuseLocal(id, l)
 			}
 		}
 	}

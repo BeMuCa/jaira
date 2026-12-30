@@ -696,12 +696,19 @@ const NOTES_END = '## '
 // Discuss chat's `decision:` note, up to the next note or section, and when
 // it was written (jaira stamps notes to the minute, in UTC). undefined when
 // there is none yet.
-export function noteOf(showJson: string, kind: 'explain' | 'decision' | 'parent session'): { text: string; at: number; line: number } | undefined {
-  const lead = new RegExp(`^- \\*\\*(\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d) · [^*]*\\*\\* — ${kind}:\\s*`)
+// by: only the notes written under one of these names count.
+export function noteOf(showJson: string, kind: 'explain' | 'decision' | 'parent session', by?: string[]): { text: string; at: number; line: number } | undefined {
+  const lead = new RegExp(`^- \\*\\*(\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d) · ([^*]*)\\*\\* — ${kind}:\\s*`)
+  // As jaira compares names: without case and outer blanks.
+  const names = by?.map(n => n.trim().toLowerCase())
+  const isLead = (line: string) => {
+    const who = lead.exec(line)?.[2]
+    return who !== undefined && (names === undefined || names.includes(who.trim().toLowerCase()))
+  }
   const body = parse<{ body?: string }>(withoutWarnings(showJson))?.body ?? ''
   const lines = body.split('\n')
   let at = -1
-  for (let i = 0; i < lines.length; i++) if (lead.test(lines[i]!)) at = i
+  for (let i = 0; i < lines.length; i++) if (isLead(lines[i]!)) at = i
   if (at < 0) return undefined
   const stamp = lead.exec(lines[at]!)![1]!
   const rest = lines.slice(at + 1)
@@ -1134,11 +1141,11 @@ export function upwards(cwd: string): string[] {
   return dirs
 }
 
-// The oldest jaira the cockpit relies on: Give back moves a ticket back out
-// of a person's lane without --force, which jaira refuses before 0.3.7. The
+// The oldest jaira the cockpit relies on: 'jaira back --answer', which carries
+// the answer to "are you back?", came after 0.8.10. The
 // mod also installs on its own from the marketplace, beside any jaira, so
 // this is the one place that says which one it needs.
-export const MIN_JAIRA = '0.3.7'
+export const MIN_JAIRA = '0.8.11'
 
 // The version `jaira --version` printed (`jaira version 0.3.7`), or undefined
 // where it names none — a build from source says `dev`, which is no release

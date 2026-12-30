@@ -542,7 +542,7 @@ func stateOnRef(id string) (at remote.State, err error) {
 	if err != nil || t == nil {
 		return at, err
 	}
-	at.Blob, at.Stand = blob, remote.StandID(t)
+	at.Blob, at.Stand, at.Claim, at.Branch = blob, remote.StandID(t), remote.ClaimID(t), workerBranch(id)
 	at.Tip, err = refs.Repo.RemoteBranch(codeRemote(), workerBranch(id))
 	return at, err
 }

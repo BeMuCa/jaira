@@ -4,10 +4,12 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/BeMuCa/jaira/core/away"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -224,6 +226,68 @@ func TestParseUntil(t *testing.T) {
 	} {
 		if got, err := parseUntil(in, now); err != nil || !got.Equal(want) {
 			t.Errorf("%q = %v, %v; want %v", in, got, err, want)
+		}
+	}
+}
+
+func TestOnlyThePersonSaysThatTheyStayAway(t *testing.T) {
+	for name, who := range callers {
+		t.Run(name, func(t *testing.T) {
+			dir := awayBoard(t)
+			mustCLI(t, dir, "away")
+			callAs(t, name)
+			_, err := runCLI(t, dir, "back", "--answer", "no")
+			if _, reason := classify(err); who.isPerson != (err == nil) || err != nil && reason != "person_only" {
+				t.Errorf("no: %v", err)
+			}
+			mustCLI(t, dir, "back", "--if-away")
+			if got := readAway(t, dir); (got.State == away.Away) != who.isPerson || got.IsKept != who.isPerson {
+				t.Errorf("they wrote: %+v", got)
+			}
+		})
+	}
+}
+
+func TestAwayForAllIsEverywhereWithOneKnownProject(t *testing.T) {
+	dir := awayBoard(t)
+	for _, c := range []struct {
+		args         []string
+		isEverywhere bool
+	}{{[]string{"away"}, false}, {[]string{"away", "--all"}, true}} {
+		mustCLI(t, dir, c.args...)
+		if got := readAway(t, dir); got.IsAwayEverywhere != c.isEverywhere {
+			t.Errorf("%v: %+v", c.args, got)
+		}
+		mustCLI(t, dir, "back", "--all")
+	}
+}
+
+func TestTheAnswerNamesAndEndsEveryAbsence(t *testing.T) {
+	base := webHome(t)
+	ada, bo, cy := soloBoard(t, base, "ada"), soloBoard(t, base, "bo"), soloBoard(t, base, "cy")
+	for _, dir := range []string{ada, bo, cy} {
+		mustCLI(t, dir, "projects", "add", dir)
+	}
+	if got := readAway(t, ada); len(got.AwayIn) != 0 || got.IsAwayEverywhere {
+		t.Errorf("away in none: %+v", got)
+	}
+	mustCLI(t, ada, "away", "--all")
+	if got := readAway(t, ada); len(got.AwayIn) != 3 || !got.IsAwayEverywhere {
+		t.Errorf("away in all: %+v", got)
+	}
+	mustCLI(t, bo, "away", "phone")
+	if got := readAway(t, ada); !slices.Equal(got.AwayIn, []string{"ada", "cy"}) || got.IsAwayEverywhere {
+		t.Errorf("away in two: %+v", got)
+	}
+	if out, err := runCLI(t, ada, "back", "--answer", "yes"); err != nil || !strings.Contains(out, "You were away from") {
+		t.Errorf("not told: %v %s", err, out)
+	}
+	if a, b, c := readAway(t, ada).State, readAway(t, bo).State, readAway(t, cy).State; a != away.Here || b != away.Phone || c != away.Here {
+		t.Errorf("after yes: %s %s %s", a, b, c)
+	}
+	for _, bad := range [][]string{{"--answer", "maybe"}, {"--answer", "yes", "--all"}, {"--answer", "yes", "--if-away"}} {
+		if _, err := runCLI(t, ada, append([]string{"back"}, bad...)...); exitCode(err) != ExitUsage {
+			t.Errorf("%v: %v", bad, err)
 		}
 	}
 }
