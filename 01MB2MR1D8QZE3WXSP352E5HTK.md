@@ -1,7 +1,7 @@
 ---
 id: 01MB2MR1D8QZE3WXSP352E5HTK
 title: Auf der Personenliste kann niemand den Schluessel einer anderen Person mitnehmen oder entfernen
-status: in-progress
+status: critique
 ready: true
 creator: Berk
 assignee: Berk
@@ -208,3 +208,4 @@ question: ""
 | When is a line linked (id put there unasked, at a fetch or "mailbox on")? | When nobody has the chosen name, or the line has no id and no foreign claim on it. Linking moves no key and changes nothing on an open line | Claim with Link, linkName, LinkEntry |
 | Who may switch a mailbox or take a key off (distrust)? | A computer whose id is on the line, or whose key is on a line with no id | Box.decides |
 | people alias | Never takes a line of keys, exit 3 | Alias |
+- **2026-12-30 07:55 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
