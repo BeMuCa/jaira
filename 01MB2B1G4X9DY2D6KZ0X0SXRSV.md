@@ -1,7 +1,7 @@
 ---
 id: 01MB2B1G4X9DY2D6KZ0X0SXRSV
 title: Im Chat sieht man einen angefangenen Entwurf und schreibt mit einem Enter daran weiter
-status: optimize
+status: testing
 ready: true
 creator: Berk
 assignee: Berk
@@ -77,3 +77,4 @@ back-count: 1
 - **2026-12-30 06:26 · Berk** — fixed: truncate no longer measures a long text from its end (all callers gain), chatResumed goes with every change of the line and not while a send is under way, and whoever a draft waits for stays in the people list
 - **2026-12-30 06:27 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-30 06:27 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-30 06:27 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
