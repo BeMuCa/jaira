@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:03:57Z
-updated-at: 2026-12-30T08:17:35Z
+updated-at: 2026-12-30T08:22:23Z
 updated-by: Berk
 claimed-by: C1QSWR-worker
 claimed-at: 2026-12-30T07:57:31Z
@@ -43,7 +43,7 @@ back-count: 2
 - [x] 3 Tage nach dem Ansehen oder 30 Tage nach dem Eintreffen verschwindet ein Eintrag, je nachdem, was zuerst kommt; Test mit gestellter Uhr
   proof: core/inbox/expiry_test.go TestCurrentLeavesOutWhatIsOver, TestAnEntryWithoutATimeStartsNow
 - [x] Offene Fragen und Abnahmen bleiben, bis sie erledigt sind; danach gelten die Fristen; Test
-  proof: core/inbox/expiry_test.go TestWhatIsOpenDoesNotExpire; a settled question leaves by itself as before (core/inbox/derive.go)
+  proof: core/inbox/expiry_test.go TestWhatIsOpenDoesNotExpire (everything the board implies); a settled question leaves by itself as before (core/inbox/derive.go)
 - [x] Beide Fristen stehen in den Settings (S), in Tagen, 0 heisst nie; ungueltige Werte werden erklaert; Test
   proof: internal/tui/noteexpiry_test.go TestSettingsHaveHowLongNotificationsStay
 - [x] Ein verschwundener Eintrag kommt nicht als neu zurueck, auch nicht nach jaira fetch; Test
