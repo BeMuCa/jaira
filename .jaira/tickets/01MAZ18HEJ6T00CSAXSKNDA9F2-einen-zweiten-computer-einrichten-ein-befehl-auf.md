@@ -19,7 +19,7 @@ related:
   - 01MAZ0W76FQQP7KTD9BZY1ZRXJ
 commits: []
 created-at: 2026-12-28T19:15:29Z
-updated-at: 2026-12-30T15:04:36Z
+updated-at: 2026-12-30T15:18:06Z
 updated-by: Sascha
 claimed-by: NX2CFP-59277
 claimed-at: 2026-12-30T13:30:10Z
@@ -29,12 +29,12 @@ outcome-resolves: "one command per side, code compared by the person, at most tw
 executed-by: sonnet-5-6 medium
 review-summary: none
 review-gaps: none
-test-verdict: "pass: affected tests green (internal/cli, internal/tui, core/queue, core/settings, core/release, wintrap, role shipped), vet, windows+darwin ok; binary: setup and max from a pipe exit 3, --check runs, flag clash exit 2. DoD 10 left for the person. whole suite: not run yet"
-hunt-verdict: "fail: 4 blockers in the first reading (name/key order, max-workers type, --check on sender, searchable code)"
-round: 2
+test-verdict: "pass: after the fix: internal/cli, internal/tui, core/queue, core/settings, wintrap, role shipped green, vet and windows vet ok. DoD 10 left for the person. whole suite: not run yet"
+hunt-verdict: "fail: setup reports success when the key did not reach the people list (+4 smaller)"
+round: 3
 back-from: testing
 back-by: lane
-back-count: 1
+back-count: 2
 ---
 
 # Einen zweiten Computer einrichten: ein Befehl auf jeder Seite, keine Skripte
@@ -42,7 +42,7 @@ back-count: 1
 ## Definition of Done
 
 - [x] 'jaira worker setup' auf dem neuen Computer fuehrt durch alles: Name, Remote, Schluessel, Erlaubnis, Zahl der Worker; es macht selbst, was es kann, fragt nur das Offene und startet am Ende listen; Test
-  proof: TestWorkerSetupPairsTwoComputers; internal/cli/workers_pair.go setupRun (starts listen at the end)
+  proof: TestWorkerSetupPairsTwoComputers, TestWorkerSetupPairsUnderTwoGitNames; internal/cli/workers_pair.go setupRun
 - [x] Beide Seiten zeigen denselben kurzen Code; die Person vergleicht ihn und bestaetigt auf jeder Seite einmal; ohne diese Bestaetigung wird nichts erlaubt; Test
   proof: TestWorkerSetupPairsTwoComputers (same code both sides, no y allows nothing)
 - [x] Nur am Terminal: ein Agent, eine Pipe oder ein anderer Computer bekommt eine Absage; Test
@@ -99,3 +99,12 @@ back-count: 1
 - **2026-12-30 15:03 · Sascha** — hunt report: 9 findings, all change, 4 blockers, notes on NDA9F2 | read whole: the 13 listed files; read in part: core/inbox trust/keys, core/remote, core/identity, internal/cli name.go and workers_remote.go | not checked: real systemd and a real second computer (tests stub both), the code-search attack was costed, not run; commit subjects of the change were in my session's start context
 - **2026-12-30 15:03 · Sascha** — bughunt: done at 6c434a174 - first hunt, 9 findings (9 change, 4 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/queue/suggest.go core/queue/suggest_test.go core/release/notes/NDA9F2.md core/settings/settings.go docs/COMMANDS.md internal/cli/workers.go internal/cli/workers_autostart.go internal/cli/workers_pair.go internal/cli/workers_pair_test.go internal/cli/workers_setup.go internal/cli/workers_setup_test.go internal/tui/settings.go internal/tui/settings_workers_test.go
 - **2026-12-30 15:04 · Sascha** — hunt: 4 blockers + 5 smaller, all of this change, all taken
+- **2026-12-30 15:14 · Sascha** — hunt round 1 fixed: all 9. Accepted limit: 'setup' typed on the sending computer before any successful run is stopped only by the question, which now names the computer and says y lets the other start agents on it.
+- **2026-12-30 15:14 · Sascha** — waiting: bug hunt of the correction (subagent) since 16:14
+- **2026-12-30 15:17 · Sascha** — bughunt: change: blocker: internal/cli/workers_pair.go:330 - class: setup reports success although this computer's key never reached the people list; the explicit node.Box.PublishKey() with its error check is gone, remoteNode() publishes through refs.PublishKey() which swallows every error, and Peers() only needs the local key file (also: Confirm signs nothing and returns no error when the own key is not on the line, --send side too); example: new computer may fetch but not push the board (read-only clone or credential, server hook on refs/jaira/people) - 'worker setup' prints 'Done', allows the other, exit 0, and '--send' then says no new computer's key is on the board; ran: probe test in a scratch copy with a rejecting pre-receive hook (server setup err=nil)
+- **2026-12-30 15:17 · Sascha** — bughunt: change: internal/cli/workers_pair.go:351 - class: a computer confirmed here but not allowed is never offered once any other one is allowed, and setup still ends 'Done' exit 0; example: A may already start workers here, C counts as confirmed through A's signature, or the run stopped between Confirm and Allow for C - rerun asks nothing about C, only 'jaira worker allow <fp>' helps and no message says so; read
+- **2026-12-30 15:17 · Sascha** — bughunt: change: internal/cli/workers_pair.go:289 - class: takeName writes the machine name although JAIRA_USER names who acts ('jaira whoami --set' refuses this, name.go:382); example: JAIRA_USER=ada in a person's shell, on the new computer type another listed name - machine name changes for every board, the key goes on ada's line while candidates are read from the typed name's line; read
+- **2026-12-30 15:17 · Sascha** — bughunt: change: internal/cli/workers_autostart.go:101 - class: a rerun of --autostart rewrites the unit but 'enable --now' does not restart an active service, yet prints Done; example: rerun after PATH/JAIRA_HOME changed or jaira moved - the old process keeps the old environment; same list :38: SSH_AUTH_SOCK is frozen into the unit, a per-session socket (agent forwarding) is dead after the next login and overrides the one of the user manager; read
+- **2026-12-30 15:17 · Sascha** — bughunt: change: internal/cli/workers_pair.go:407 - class: --send treats every Confirm error as 'confirmed here, not signed' and still ends exit 0; example: all re-confirms fail (key on another of your lines, people list unreadable) - warnings, then 'No new key is waiting. Confirmed before: .' with an empty list; read
+- **2026-12-30 15:17 · Sascha** — hunt report: 5 findings, all change, notes on NDA9F2 | read as a diff since 6c434a174: settings.go, COMMANDS.md, workers_autostart/pair/setup(+tests), tui/settings.go, with the callers in remote, inbox trust, refsync; settings_test.go: its new test and the test list | not checked: a real systemd --user service and two real computers; full test suite not run, only my probes
+- **2026-12-30 15:17 · Sascha** — bughunt: done at e1778d539 - fix check, 5 findings (5 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/queue/suggest.go core/queue/suggest_test.go core/release/notes/NDA9F2.md core/settings/settings.go core/settings/settings_test.go docs/COMMANDS.md internal/cli/workers.go internal/cli/workers_autostart.go internal/cli/workers_pair.go internal/cli/workers_pair_test.go internal/cli/workers_setup.go internal/cli/workers_setup_test.go internal/tui/settings.go internal/tui/settings_workers_test.go

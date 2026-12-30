@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"io"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -153,5 +155,26 @@ func TestWorkerSetupPairsUnderTwoGitNames(t *testing.T) {
 	out, err := setup(t, laptop, "", "--check")
 	if err != nil || !strings.Contains(out, "nothing to allow") || strings.Contains(out, "max-workers") {
 		t.Errorf("check on the sender advises what it refuses: %v\n%s", err, out)
+	}
+}
+
+// A computer that may read the board and not write it is not set up: its key is on
+// no list the other computer reads.
+func TestWorkerSetupFailsWhenTheKeyIsNotPushed(t *testing.T) {
+	laptop, server := twoBoards(t)
+	t.Setenv("JAIRA_USER", "ada")
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	knowPerson(t, on(t, laptop), "grace")
+	typedAtTerminal(t, true)
+	out, err := exec.Command("git", "-C", server, "remote", "get-url", "origin").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	hook := filepath.Join(strings.TrimSpace(string(out)), "hooks", "pre-receive")
+	if err := os.WriteFile(hook, []byte("#!/bin/sh\nexit 1\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := setup(t, server, "y\n", "--autostart"); err == nil || !strings.Contains(err.Error(), "did not reach the people list") {
+		t.Errorf("got %v\n%s", err, got)
 	}
 }

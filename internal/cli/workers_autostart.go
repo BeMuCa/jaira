@@ -33,9 +33,10 @@ func unitWord(s string) string {
 // settleFor is how long a service gets to fall over before it counts as running.
 var settleFor = 3 * time.Second
 
-// unitEnv are the variables the listener needs as setup had them: where git, claude
-// and ssh are, and where jaira keeps its settings and keys.
-var unitEnv = []string{"PATH", "JAIRA_HOME", "SSH_AUTH_SOCK", "JAIRA_STARTER"}
+// unitEnv are the variables the listener needs as setup had them: where git and
+// claude are, and where jaira keeps its settings and keys. Not SSH_AUTH_SOCK: it is
+// of one login, and the user manager has its own.
+var unitEnv = []string{"PATH", "JAIRA_HOME", "JAIRA_STARTER"}
 
 // listenUnit is the service that runs the listener of the clone at root.
 func listenUnit(exe, root string, env map[string]string) string {
@@ -98,7 +99,7 @@ func installListen(cmd *cobra.Command, node *remote.Node) error {
 		}
 		release()
 	}
-	for _, args := range [][]string{{"daemon-reload"}, {"enable", "--now", name}} {
+	for _, args := range [][]string{{"daemon-reload"}, {"enable", name}, {"restart", name}} {
 		if err := systemctl(args...); err != nil {
 			return fail(ExitError, "error", "%v", err)
 		}

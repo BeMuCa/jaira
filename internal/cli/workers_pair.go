@@ -252,7 +252,8 @@ func setupName(r *bufio.Reader, w io.Writer, box *inbox.Box, side string) (strin
 		}
 		return name, takeName(name)
 	}
-	if side != sideRun {
+	// Under JAIRA_USER the name is not this computer's to change.
+	if side != sideRun || coreidentity.ByEnv() {
 		return name, nil
 	}
 	keys, err := box.Keys(name)
@@ -330,6 +331,11 @@ func setupState(cmd *cobra.Command, r *bufio.Reader, side string) (*remote.Node,
 	if node, err = remoteNode(); err != nil {
 		return nil, none, err
 	}
+	// remoteNode publishes the key and says nothing when that fails, and without it
+	// on the list the other computer never sees this one.
+	if _, err := node.Box.PublishKey(); err != nil {
+		return nil, none, fail(ExitError, "not_published", "this computer's key did not reach the people list on the board's remote: %v - it needs the right to push there; run this again then", err)
+	}
 	st, err := readPairState(node, name)
 	if err != nil {
 		return nil, st, fail(ExitError, "error", "%v", err)
@@ -350,6 +356,10 @@ func setupRun(cmd *cobra.Command, autostart bool) error {
 	cands := st.waiting()
 	if len(st.allowed) == 0 {
 		cands = append(cands, st.notAllowed()...)
+	} else {
+		for _, fp := range st.notAllowed() {
+			fmt.Fprintf(w, "%s is yours and may not start workers here; if it should: jaira worker allow %s\n", fp, fp)
+		}
 	}
 	done, err := confirmPairs(w, r, node, st, cands, true)
 	if err != nil {
@@ -403,9 +413,11 @@ func setupSend(cmd *cobra.Command) error {
 	// Confirmed before: confirming again signs what did not reach the remote then.
 	var before []string
 	for _, peer := range st.others {
-		if _, err := node.Box.Confirm(st.name, peer.Fingerprint, true, nil); err != nil {
+		switch _, err := node.Box.Confirm(st.name, peer.Fingerprint, true, nil); {
+		case errors.Is(err, inbox.ErrNotSigned):
 			fmt.Fprintf(w, "warning: %s is confirmed here, but not signed for the others: %v - run this again\n", peer.Fingerprint, err)
-			continue
+		case err != nil:
+			return fail(ExitError, "error", "%s: %v", peer.Fingerprint, err)
 		}
 		before = append(before, peer.Fingerprint)
 	}
