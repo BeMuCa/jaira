@@ -728,6 +728,31 @@ func TestAKeyUnderAnOldGitNameIsTold(t *testing.T) {
 	}
 }
 
+// A computer that joined a line whose mailbox is off has its id there and no key. The person
+// joins another line with it: their mailbox stays off, and no key of theirs goes out.
+func TestAnOffMailboxStaysOffAfterAJoin(t *testing.T) {
+	ada, laptop, grace := oldSharedLine(t)
+	typed(t, on(t, ada), "", "whoami", "--set", "Ada L")
+	typed(t, ada, "", "mailbox", "off")
+	typed(t, on(t, grace), "", "whoami", "--set", "Berk")
+	pc := ada + "-pc"
+	gitRun(t, filepath.Dir(ada), "clone", "--quiet", strings.TrimSpace(gitOut(t, ada, "remote", "get-url", "origin")), pc)
+	gitRun(t, pc, "config", "user.name", "pc")
+	typed(t, on(t, pc), "", "init")
+	for _, name := range []string{"Ada L", "Berk"} {
+		if _, err := runAndSend(t, pc, "whoami", "--set", name); exitCode(err) != ExitValidation {
+			t.Fatalf("whoami --set %s: %v", name, err)
+		}
+		typed(t, pc, "", "whoami", "--join")
+		typed(t, pc, "", "inbox")
+	}
+	wantMailbox(t, pc, "off")
+	if line := lineOf(t, pc, "Berk"); strings.Count(line, "jaira-key-v1.") != 1 {
+		t.Errorf("a key went out though the mailbox was off:\n%s", peopleOn(t, pc))
+	}
+	wantMailbox(t, laptop, "off")
+}
+
 // An agent under JAIRA_USER has the keys of the computers it runs on on a line of its own.
 // The person at one of them says who they are: the agent keeps its key, the person their mailbox.
 func TestAnAgentOnTwoComputersKeepsItsKey(t *testing.T) {

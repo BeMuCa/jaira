@@ -539,8 +539,8 @@ func (l *List) Claim(me Me, name string, how How) (bool, error) {
 		p = &l.People[len(l.People)-1]
 	}
 	// An entry only git's name found stays: that name can be shared, and
-	// nobody asked whether its person is this one.
-	for from := l.leaving(me, p); from != nil; from = l.leaving(me, p) {
+	// nobody asked whether its person is this one. Link leaves no line at all.
+	for from := l.leaving(me, p); from != nil && how != Link; from = l.leaving(me, p) {
 		p = l.leave(from, p, me)
 	}
 	if !slices.Contains(p.Tokens, idKey+me.ID) {
@@ -577,14 +577,15 @@ func (l *List) leave(from, to *Person, me Me) *Person {
 		to.Aliases = append(append(to.Aliases, from.Name), from.Aliases...)
 		return l.join(to, from)
 	}
-	theirs := from.Has(Me{ID: me.ID})
+	// The off comes along, except beside another computer's id alone: then it is about
+	// whoever that is.
+	off := from.MailboxOff() && (from.Has(Me{ID: me.ID}) || !from.HasID())
 	from.Tokens = slices.DeleteFunc(from.Tokens, func(t string) bool { return t == idKey+me.ID })
 	if i := slices.Index(from.Keys, me.Key); i >= 0 {
 		from.Keys = slices.Delete(from.Keys, i, i+1)
 		to.takeMail(&Person{Keys: []string{me.Key}})
-		// With another computer's id alone there the off is about whoever that is.
-		to.setMailboxOff(to.MailboxOff() || from.MailboxOff() && (theirs || !from.HasID()))
 	}
+	to.setMailboxOff(to.MailboxOff() || off)
 	return to
 }
 

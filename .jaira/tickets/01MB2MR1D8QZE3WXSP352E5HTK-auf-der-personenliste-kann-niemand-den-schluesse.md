@@ -1,7 +1,7 @@
 ---
 id: 01MB2MR1D8QZE3WXSP352E5HTK
 title: Auf der Personenliste kann niemand den Schluessel einer anderen Person mitnehmen oder entfernen
-status: testing
+status: in-progress
 ready: true
 creator: Berk
 assignee: Berk
@@ -28,7 +28,7 @@ commits:
   - afaf86764fcc8797427507ee9cd5ea8119bd0ea5
   - 661811ddf6ceb846b0b99a9ae842dc551fe98b14
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T07:46:59Z
+updated-at: 2026-12-30T07:55:11Z
 updated-by: Berk
 claimed-by: 2E5HTK-worker
 claimed-at: 2026-12-30T07:32:34Z
@@ -49,8 +49,8 @@ review-gaps: |-
   note: pre-existing: a key taken off a line counts again without a word for a clone that knew it, when somebody who may push puts it back under the same name (core/inbox/trust.go keysOf). Wants a ticket of its own before EH2M43, on the person's word.
   note: pre-existing: names of the people list reach the terminal with their control characters ('jaira people', 'jaira whoami'); this change adds one such line (internal/cli/name.go lineAnswers).
 test-verdict: "fail: stopped for the hunt"
-hunt-verdict: "fail: reading of afaf86764: two regressions of that commit, and signing in at the board leaves the key on a shared line when the git name was changed"
-round: 8
+hunt-verdict: "fail: 'off' is lost on --join where the left line has this computer's id but not its key"
+round: 9
 back-from: testing
 back-by: lane
 back-count: 1
@@ -188,3 +188,10 @@ question: ""
 - **2026-12-30 07:46 · Berk** — critique and optimize of 661811ddf: people.go and the test table read against 7ec5d2d7a, name.go and whoami.go against the commit before; no finding, nothing to remove. people.go differs from 7ec5d2d7a only in Elsewhere, which moves nothing, and in the condition for 'off'.
 - **2026-12-30 07:46 · Berk** — worked: critique on opus-5-6 low (by jaira move)
 - **2026-12-30 07:46 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
+- **2026-12-30 07:51 · Berk** — bughunt: change: blocker: core/people/people.go:582-587 (leave) - class: a mailbox the person switched off is on again after --join, whenever the line they leave has their own id but not their own key: the off is carried only inside "if this computer's key stands on from", so theirs is never used there. That is the normal state of a computer that joined a line whose mailbox is off, as it puts no key there. The decision of 07:42 says off comes along when the left line had the own id. Example: "grace: id=mine, mailbox=off, key-of-another", then whoami --set Berk --join onto "Berk: id=x, key-X": the off is gone, the next fetch puts this computer's key on Berk, mailbox says on; nobody was told. Before the ticket (people.go of d51065173^) this line kept the off. Same loss with the other computer's id beside the own one, there already before the ticket. ran: go test -overlay with the commands mailbox off, whoami --set Berk --join, fetch, mailbox --json; and the lists on the people.go of 661811ddf, afaf86764, 7ec5d2d7a and d51065173^. A fix is to carry the off outside that if
+- **2026-12-30 07:51 · Berk** — bughunt: change: core/people/people.go:543 (Claim) - class: Link moves this computer's key although its comment says it moves none, whenever the list has the own id on one line and git's name finds another shared line with the own key; the guard how != Link was taken out in 661811ddf. fetch and mailbox on look for the id first (linkName, LinkEntry), so it is reached only where the list known here is older than the remote one: example: a second clone of the same computer that has not fetched, git name dev, the page of jaira web sets a name: Bob gets the key from dev. An edge, no blocker: the person had just chosen a name there and the inbox says what moved; for fetch only a race of two clones is left (read). ran: go test -overlay calling answerFromPage set in the stale clone; the same list on afaf86764 and d51065173^ does not move it
+- **2026-12-30 07:51 · Berk** — hunt report: 2 findings, both change, 1 of them a blocker, as notes here | read as a fix: the diff of 661811ddf, core/people/people.go, internal/cli/name.go and whoami.go around it, core/identity (Lookup, LinkEntry), publishKey and the mailbox rules in core/inbox/mailbox.go; the way out jaira names for a key elsewhere was read and its test read, not run | not checked: the page in a real browser, the race of two clones at a fetch, no suite run; tickets.go, goal_test.go and the rest of 0PME2J not read, so they are left out of files: below, and HEAD moved on to 88c7ec8fe meanwhile, so the closing line names the commit that was read. I was told that decision notes and note: lines name known limits and read them after the diff, before confirming the findings; I saw commit subjects and a few other notes with them
+- **2026-12-30 07:51 · Berk** — bughunt: done at 661811ddf - fix check, 2 findings (2 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/people/people.go core/people/people_test.go core/release/notes/2E5HTK.md docs/COMMANDS.md internal/cli/fetch.go internal/cli/mailbox_test.go internal/cli/name.go internal/cli/whoami.go
+- **2026-12-30 07:51 · Berk** — Reading of 661811ddf: the fallback of the 07:42 decision (back to 7ec5d2d7a) does not remove the finding, the fault is there as well. It is the decision's own rule done incompletely: 'off' is carried only where the key moves too. Fix: carry it outside that condition (core/people/people.go leave). Second, an edge: the comment at Link says it moves no key, which holds only with the guard 'how != Link' that 661811ddf took out again: put it back. Two lines, two rows in the test table.
+- **2026-12-30 07:52 · Berk** — decision (teamlead 2026-12-30): hunt: option 1. The two lines that complete the decided rule for 'off' and for linking are made, with a test each; the fresh review reads them, no further hunt. If jaira's gate insists on a reading of that commit, one hunter reads only that diff, and only a leak, lost data or a crash is fixed. back-count may be set to 0 for it. Decided by the teamlead session, not by Berk.
+- **2026-12-30 07:55 · Berk** — back-count set to 0 for the two lines, citing 'decision (teamlead 2026-12-30): hunt: option 1. The two lines'.

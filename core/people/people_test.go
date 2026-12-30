@@ -381,6 +381,10 @@ func TestAComputerTakesOnlyItsOwnKey(t *testing.T) {
 			"Bob: dev, id=mine\nold: jaira-key-M, jaira-key-O\nolder: x, id=x, jaira-key-M\n"}, // told by Elsewhere
 		{"joins, off itself on its two computers", "Berk: id=pc, jaira-key-P\nBernd: id=mine, id=o, mailbox=off, jaira-key-M, jaira-key-O\n", "Berk", Join,
 			"Berk: dev, id=pc, mailbox=off, id=mine, jaira-key-M, jaira-key-P\nBernd: id=o, mailbox=off, jaira-key-O\n"},
+		{"joins, off itself, its key not there", "Berk: id=pc, jaira-key-P\nBernd: id=mine, mailbox=off, jaira-key-O\n", "Berk", Join,
+			"Berk: dev, id=pc, mailbox=off, id=mine, jaira-key-P\nBernd: mailbox=off, jaira-key-O\n"},
+		{"linked again from a clone that did not know", "Berk: id=mine\ndev: jaira-key-M, jaira-key-O\n", "Berk", Link,
+			"Berk: id=mine\ndev: jaira-key-M, jaira-key-O\n"},
 		{"git calls it something else now, linked", "old: jaira-key-M, jaira-key-O\n", "Bob", Link,
 			"Bob: dev, id=mine\nold: jaira-key-M, jaira-key-O\n"}, // nobody was asked
 		{"an agent has the same key", "bot: jaira-key-M\n", "Bob", Rename,
