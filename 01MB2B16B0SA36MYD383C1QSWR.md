@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:03:57Z
-updated-at: 2026-12-30T08:01:55Z
+updated-at: 2026-12-30T08:01:58Z
 updated-by: Berk
 claimed-by: C1QSWR-worker
 claimed-at: 2026-12-30T07:57:31Z
@@ -49,7 +49,7 @@ claimed-at: 2026-12-30T07:57:31Z
 - [x] board, jaira inbox and jaira web through that rule; expired is remembered apart from acknowledged
 - [x] both times in the settings, explained when wrong
 - [x] tests with a set clock, over fetches, over all three
-- [ ] help, docs, release note
+- [x] help, docs, release note
 
 ## Progress
 
