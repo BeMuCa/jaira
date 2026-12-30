@@ -22,7 +22,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:01Z
-updated-at: 2026-12-30T11:16:32Z
+updated-at: 2026-12-30T11:16:36Z
 updated-by: Berk
 claimed-by: 7ZB172-worker
 claimed-at: 2026-12-30T11:03:08Z
@@ -31,6 +31,11 @@ outcome-why: "Abstaende standen fest im Code oder nur in settings.json, und niem
 outcome-resolves: "Alle sieben Punkte, Nachweis je Punkt. Offen nur der Blick eines Menschen. Selbst geprueft: Gleichzeitigkeit (settings.json unter Sperre; die Lauf-Zeiten schreibt die letzte Sitzung zusammengefuehrt), Fehlerwege (unlesbare Werte: Standard), Eingaben (0, negativ, ohne Einheit, zu gross, kein Text), Rechte (nur eigene Dateien)."
 executed-by: opus-5-6 low
 review-summary: none
+review-gaps: |-
+  Nothing to remove: Interval replaces the two readers there were (they stay as names for their callers).
+  note: 'jaira web' takes a changed interval only at its next start; the page says so
+  note: a fetch another command makes itself (pull, msg, ...) is not counted as the last run; the page names these commands beside it
+  note: the cockpits of several sessions write one record of the last runs; two that write in the same second can lose one time
 ---
 
 # Eine Settings-Seite zeigt alles, was jaira regelmaessig von selbst tut, und wie oft
