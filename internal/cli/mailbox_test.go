@@ -315,3 +315,60 @@ func TestTheFirstMessageUnderANewNameSaysWhoCannotReadIt(t *testing.T) {
 		}
 	}
 }
+
+// A git name can be two people's. Where the line it leads to carries another computer's
+// id, no key goes there and nothing is switched off there until the person said that the
+// line is theirs, or who else they are.
+func TestAGitNameAloneIsNotThePerson(t *testing.T) {
+	setup := func(t *testing.T) (bob string) {
+		anna, _ := sharedBoard(t)
+		gitRun(t, on(t, anna), "config", "user.name", "dev")
+		typed(t, anna, "", "whoami", "--set", "anna")
+		typed(t, anna, "", "mailbox", "on")
+		bob = anna + "-bob"
+		gitRun(t, filepath.Dir(anna), "clone", "--quiet", strings.TrimSpace(gitOut(t, anna, "remote", "get-url", "origin")), bob)
+		gitRun(t, bob, "config", "user.name", "dev")
+		gitRun(t, bob, "config", "user.email", "bob@example.test")
+		typed(t, on(t, bob), "", "init")
+		return bob
+	}
+	keys := func(t *testing.T, bob string) int {
+		typed(t, bob, "", "inbox")
+		return strings.Count(peopleOn(t, bob), "jaira-key-v1.")
+	}
+	t.Run("nothing is done unasked", func(t *testing.T) {
+		bob := setup(t)
+		before := peopleOn(t, bob)
+		typed(t, bob, "", "inbox")
+		typed(t, bob, "", "mailbox")
+		wantMailbox(t, bob, "none")
+		for _, c := range []string{"on", "off"} {
+			if out, err := runAndSend(t, bob, "mailbox", c); err == nil || !strings.Contains(err.Error(), "whoami --join") {
+				t.Errorf("mailbox %s: %v\n%s", c, err, out)
+			}
+		}
+		if n := keys(t, bob); n != 1 || peopleOn(t, bob) != before {
+			t.Errorf("%d keys on the list, want anna's alone:\n%s", n, peopleOn(t, bob))
+		}
+	})
+	t.Run("it is them", func(t *testing.T) {
+		bob := setup(t)
+		if _, err := runAndSend(t, bob, "whoami", "--set", "anna"); err == nil || !strings.Contains(err.Error(), "--join") {
+			t.Errorf("whoami --set: %v", err)
+		}
+		typed(t, bob, "", "whoami", "--join")
+		if n := keys(t, bob); n != 2 {
+			t.Errorf("%d keys, want the second computer joined unasked", n)
+		}
+		wantMailbox(t, bob, "on")
+	})
+	t.Run("it is somebody else", func(t *testing.T) {
+		bob := setup(t)
+		typed(t, bob, "", "whoami", "--set", "bob")
+		wantMailbox(t, bob, "none")
+		typed(t, bob, "", "mailbox", "on")
+		if n := keys(t, bob); n != 2 || !strings.Contains(peopleOn(t, bob), "\nbob: ") {
+			t.Errorf("%d keys, want bob on a line of his own:\n%s", n, peopleOn(t, bob))
+		}
+	})
+}

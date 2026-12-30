@@ -48,9 +48,36 @@ func HasMailbox(p *people.Person) bool {
 	return p != nil && !p.MailboxOff() && slices.ContainsFunc(p.Keys, func(w string) bool { _, ok := parseKey(w); return ok })
 }
 
+// ErrOtherLine means the only thing that ties the user to their line of the people list
+// is a git name, and the line carries the id of another computer. It may be somebody
+// else's with the same git name: no key goes there and nothing is switched off there
+// before the person said who they are.
+var ErrOtherLine = errors.New("the people list has your git name on a line of another computer, and only you know whether that is you. If it is, run 'jaira whoami --set <that name>' and 'jaira whoami --join'; if not, 'jaira whoami --set <your name>'")
+
+// line is the user's line of l, or nil, also where theirs is it only as ErrOtherLine says.
+func (b *Box) line(l *people.List) *people.Person {
+	p := l.Find(b.meOn(l))
+	if p == nil || b.Entry == nil || slices.Contains(b.held(), lower(p.Name)) || b.Entry(l) == p {
+		return p
+	}
+	// A key this computer put there before is on the list already.
+	if m, err := loadMachine(b.Home); err == nil && slices.Contains(p.Keys, m.key().Word) {
+		return p
+	}
+	return nil
+}
+
+// otherLine is ErrOtherLine where it holds on l.
+func (b *Box) otherLine(l *people.List) error {
+	if b.line(l) == nil && l.Find(b.meOn(l)) != nil {
+		return ErrOtherLine
+	}
+	return nil
+}
+
 // Mailbox is where the user stands on the list l.
 func (b *Box) Mailbox(l *people.List) Mailbox {
-	p := l.Find(b.meOn(l))
+	p := b.line(l)
 	switch {
 	case HasMailbox(p):
 		return MailboxOn
@@ -162,9 +189,14 @@ func (b *Box) CloseMailbox() error {
 	if err := b.unwant(); err != nil {
 		return err
 	}
-	_, _, err := people.Update(b.Repo, func(l *people.List) (bool, error) { return l.SetMailbox(b.meOn(l), false), nil })
-	if err != nil {
-		if l, e := people.Load(b.Repo); e == nil && !HasMailbox(l.Find(b.meOn(l))) {
+	_, _, err := people.Update(b.Repo, func(l *people.List) (bool, error) {
+		if err := b.otherLine(l); err != nil {
+			return false, err
+		}
+		return l.SetMailbox(b.meOn(l), false), nil
+	})
+	if err != nil && !errors.Is(err, ErrOtherLine) {
+		if l, e := people.Load(b.Repo); e == nil && !HasMailbox(b.line(l)) {
 			return nil // there was none to switch off
 		}
 	}
@@ -188,7 +220,7 @@ func (b *Box) PublishKey() (bool, error) {
 		return false, err
 	}
 	switch {
-	case HasMailbox(l.Find(b.meOn(l))):
+	case HasMailbox(b.line(l)):
 		return b.publishKey(l, joining)
 	case b.Wanted():
 		wrote, err := b.publishKey(l, wantedBefore)
@@ -225,6 +257,9 @@ func (b *Box) publishKey(l *people.List, how opening) (bool, error) {
 				}
 			}
 			me = b.meOn(l) // this list is newer, and linked now
+			if err := b.otherLine(l); err != nil {
+				return false, err
+			}
 			if !how.may(l.Find(me)) {
 				return false, nil // switched off meanwhile
 			}

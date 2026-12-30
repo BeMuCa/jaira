@@ -1696,7 +1696,15 @@ func (y *Syncer) Mail() *inbox.Box {
 	if me == nil {
 		me = sync.OnceValue(func() people.Me { return identity.Me(y.Store.Root) })
 	}
-	return &inbox.Box{Repo: y.Repo, Home: home, Dir: y.RepoState(), Me: y.Me, Agent: identity.ByEnv(),
+	entry := func(l *people.List) *people.Person {
+		who := me()
+		who.ID = identity.UserID() // Link may have made it since
+		return l.Entry(who)
+	}
+	if identity.ByEnv() {
+		entry = nil // the id and git's names are the checkout owner's then
+	}
+	return &inbox.Box{Repo: y.Repo, Home: home, Dir: y.RepoState(), Me: y.Me, Agent: identity.ByEnv(), Entry: entry,
 		Names: func(l *people.List) []string { return identity.NamesOn(l, me()) },
 		Held:  func() []string { return identity.Held(y.Store.Root) },
 		Link:  func(l *people.List) (bool, error) { return identity.LinkEntry(y.Store.Root, l) }}
