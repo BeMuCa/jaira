@@ -20,7 +20,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:30Z
-updated-at: 2026-12-30T02:00:07Z
+updated-at: 2026-12-30T02:02:21Z
 updated-by: Berk
 claimed-by: ZX93X2-worker
 claimed-at: 2026-12-27T23:48:38Z
@@ -127,3 +127,4 @@ back-count: 3
 - **2026-12-30 02:00 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-30 02:00 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-30 02:00 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-30 02:02 · Berk** — secrets hunt report: 0 findings | read as a diff since 06fc6ece2: core/inbox/box.go, core/inbox/trust.go, internal/cli/mailbox_test.go, with what they touch (mailbox, answering, chat, control, keys, envelope, archive, core/identity, the web and msg callers); tried on a throwaway board with four computers under umask 000: a line that takes this computer's git name, as an alias or as its name, gets no message encrypted to its key; key, copy and known-keys are 0600; no message text in plain on the inbox refs | not checked: Windows rights, the TUI and the web page by hand, the files of the change outside this correction
