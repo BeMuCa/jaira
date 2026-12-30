@@ -1,7 +1,7 @@
 ---
 id: 01MB271RZZA239P2Y1DS0PME2J
 title: "Ziel eines Tickets ist allein verstaendlich, ohne andere Tickets oder Berichte zu kennen"
-status: testing
+status: in-progress
 ready: true
 creator: Berk
 goal: "Ein Mensch, der nur Titel und Ziel eines Tickets liest, weiss, was am Ende anders ist und fuer wen."
@@ -18,7 +18,7 @@ commits:
   - 2a838256d5d3e47783f6244f5ab69492949ff774
   - e077f9f3679e4e34ba2793f2a69e36c13c74ecf3
 created-at: 2026-12-30T00:54:22Z
-updated-at: 2026-12-30T06:51:49Z
+updated-at: 2026-12-30T06:51:50Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -29,8 +29,8 @@ outcome-why: "A goal read 'the same as ticket 8 without Herdr'; ticket 8 was a n
 outcome-resolves: "All five criteria, see the proofs. Checked: empty goal, line breaks, German and English, words that look like a handle, --json; a warning writes nothing."
 executed-by: opus-5-6 low
 review-summary: "none"
-round: 2
-back-from: critique
+round: 3
+back-from: testing
 back-by: lane
 back-count: 1
 review-gaps: "own lookup of a handle replaced by handlesOf (internal/cli/pr.go), which also knows filed tickets; left: the handle shape stands in four packages as its own pattern, that was so before (core/pr, core/gitrepo, core/validate)"
