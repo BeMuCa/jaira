@@ -21,7 +21,7 @@ commits:
   - 683c90a3c462472f91fb07e73367124d25f4869f
   - 88c7ec8fe200308c1dac34bfe425a4e7470c72fa
 created-at: 2026-12-30T00:54:22Z
-updated-at: 2026-12-30T07:48:18Z
+updated-at: 2026-12-30T07:52:41Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -103,3 +103,4 @@ blocker-rule: ""
 - **2026-12-30 07:48 · Berk** — critique and optimize in one pass over the third fix, diff read first: same pattern, a tighter end; nothing to shorten.
 - **2026-12-30 07:48 · Berk** — worked: critique on opus-5-6 low (by jaira move)
 - **2026-12-30 07:48 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
+- **2026-12-30 07:52 · Berk** — bughunt: change: internal/cli/tickets.go:204 - class: a goal that goes on to say what is wanted is still warned about; (a) the tail ',\s+(?:als|as)\s' needs no narrowing before it and swallows any clause starting with as/als (new with 88c7ec8fe, contradicts the comment at :197-199); example: 'Wie Ticket 8, als Gast sieht man das Board nur lesend', 'Like ticket 8, as a guest you can only read the board'; (b) a full clause of up to three words after ohne/for passes as narrowing; example: 'Wie in Ticket 8, ohne Passwort kein Zugang', 'As in ticket 8, for guests read-only'. Effect: a wrong stderr hint, the goal is written as typed. Not a blocker. ran: go test -overlay probe of goalPointsAway (all four warn=true)
