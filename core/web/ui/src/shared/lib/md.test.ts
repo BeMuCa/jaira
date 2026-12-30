@@ -47,3 +47,14 @@ test('the alt text and the address cannot break out', () => {
 test('raw HTML stays text', () => {
   assert.ok(!render('<img src=https://example.com/c.png>').includes('<img'));
 });
+
+test('a picture without a description never leaves an empty link', () => {
+  assert.match(render('[![](https://example.com/b.svg)](https://example.com/page)'), /<a href="https:\/\/example\.com\/page">https:\/\/example\.com\/b\.svg<\/a>/);
+  assert.match(render('[![](data:image/png;base64,AA==)](https://example.com/page)'), /<a href="https:\/\/example\.com\/page"><img src="data:image\/png/);
+});
+
+test('a character reference in a picture is not escaped twice', () => {
+  const html = render('![a &amp; b &#33;](https://example.com/x?a=1&amp;y=2&z=3)');
+  assert.ok(html.includes('href="https://example.com/x?a=1&amp;y=2&amp;z=3"'), html);
+  assert.ok(html.includes('>a &amp; b &#33;</a>'), html);
+});

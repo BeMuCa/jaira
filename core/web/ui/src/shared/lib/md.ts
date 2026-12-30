@@ -3,12 +3,23 @@ import { Marked, type Token } from 'marked';
 const escapeHTML = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-// An image inside a link stays text: a link in a link would be torn apart and
-// lose the address the outer one points to.
+// A picture the note carries itself; only that one is ever loaded.
+const carried = (href: string) => /^data:image\//i.test(href);
+
+// The href and alt of a picture still hold the character references the note
+// was written with; their "&" is left alone, as marked does for its own links.
+const escapeToken = (s: string) =>
+  s.replace(/&(?!#\d+;|#x[\da-f]+;|\w+;)/gi, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+// A foreign picture inside a link becomes its description, or its address where
+// it has none: a link in a link would be torn apart and lose the address the
+// outer one points to.
 function imagesAsText(tokens: Token[]): void {
-  for (const t of tokens as { type: string; tokens?: Token[] }[]) {
+  for (const t of tokens as { type: string; href?: string; text?: string; tokens?: Token[] }[]) {
     if (t.type === 'image') {
+      if (carried(t.href!)) continue;
       t.type = 'text';
+      t.text ||= t.href;
       t.tokens = undefined;
     } else if (t.tokens) imagesAsText(t.tokens);
   }
@@ -26,7 +37,7 @@ export const md = new Marked({
   renderer: {
     html: ({ text }) => escapeHTML(text),
     image: ({ href, text }) =>
-      /^data:image\//i.test(href) ? false : `<a href="${escapeHTML(href)}">${escapeHTML(text || href)}</a>`,
+      carried(href) ? false : `<a href="${escapeToken(href)}">${escapeToken(text || href)}</a>`,
     link: ({ tokens }) => {
       imagesAsText(tokens);
       return false;
