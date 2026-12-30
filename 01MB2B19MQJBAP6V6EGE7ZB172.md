@@ -21,7 +21,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:01Z
-updated-at: 2026-12-30T12:32:21Z
+updated-at: 2026-12-30T12:32:22Z
 updated-by: Berk
 claimed-by: 7ZB172-worker
 claimed-at: 2026-12-30T12:32:21Z
@@ -35,7 +35,7 @@ review-gaps: |-
   note: 'jaira web' takes a changed interval only at its next start; the page says so
   note: a fetch another command makes itself (pull, msg, ...) is not counted as the last run; the page names these commands beside it
   note: the cockpits of several sessions write one record of the last runs; two that write in the same second can lose one time
-hunt-verdict: "fail: intervals without a ceiling let a feature stop working"
+hunt-verdict: "fail: saving an interval crashed on an empty (null) every entry"
 test-verdict: "fail: see hunt-verdict; the tests themselves were green"
 round: 2
 back-from: testing
