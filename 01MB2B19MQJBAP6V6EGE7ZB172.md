@@ -21,7 +21,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:01Z
-updated-at: 2026-12-30T13:21:10Z
+updated-at: 2026-12-30T13:21:20Z
 updated-by: Berk
 claimed-by: 7ZB172-worker
 claimed-at: 2026-12-30T12:32:21Z
@@ -133,3 +133,4 @@ review-check: |-
 - **2026-12-30 12:44 · Berk** — bughunt: done at de2ead851 - closing hunt, 2 findings (2 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/bgrun/bgrun.go core/mod/builtin/jaira-cockpit/hooks/intervals.ts core/mod/builtin/jaira-cockpit/hooks/mail.ts core/mod/builtin/jaira-cockpit/tests/intervals.test.ts core/refsync/prpoll.go core/release/notes/7ZB172.md core/selfupdate/cache.go core/settings/recurring.go core/settings/recurring_test.go core/settings/settings.go core/settings/settings_test.go internal/cli/fetch.go internal/cli/fetchcost_test.go internal/cli/refs.go internal/cli/web.go internal/cli/workers_remote.go internal/tui/idle_test.go internal/tui/model.go internal/tui/recurring.go internal/tui/recurring_test.go internal/tui/refs.go internal/tui/refwatch_test.go internal/tui/settings.go internal/tui/updatecheck.go
 - **2026-12-30 13:00 · Berk** — For the hand check: ~/jaira-demo/demo-eh2.sh (built from de2ead851, also for EH2M43) opens a shell on a throwaway board; 'server board', then S, last entry 'What jaira repeats by itself'. The check is to be written in German, step by step.
 - **2026-12-30 13:00 · Berk** — worked: testing on opus-5-6 low (by jaira move)
+- **2026-12-30 13:21 · Berk** — review: done at de2ead851
