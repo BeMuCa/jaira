@@ -1,7 +1,7 @@
 ---
 id: 01MB2B19MQJBAP6V6EGE7ZB172
 title: "Eine Settings-Seite zeigt alles, was jaira regelmaessig von selbst tut, und wie oft"
-status: testing
+status: review
 ready: true
 creator: Berk
 assignee: Berk
@@ -141,3 +141,4 @@ stop-after-fix: "true"
 - **2026-12-30 13:26 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
 - **2026-12-30 13:26 · Berk** — worked: critique on opus-5-6 low (by jaira move)
 - **2026-12-30 13:26 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
+- **2026-12-30 13:32 · Berk** — worked: testing on opus-5-6 low (by jaira move)
