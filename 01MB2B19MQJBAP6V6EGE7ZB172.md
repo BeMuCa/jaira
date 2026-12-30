@@ -21,7 +21,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:01Z
-updated-at: 2026-12-30T11:24:44Z
+updated-at: 2026-12-30T11:24:49Z
 updated-by: Berk
 claimed-by: 7ZB172-worker
 claimed-at: 2026-12-30T11:03:08Z
@@ -80,3 +80,4 @@ review-gaps: |-
 - **2026-12-30 11:17 · Berk** — waiting: bug hunt (subagent) and the cockpit suite since 12:17
 - **2026-12-30 11:24 · Berk** — bughunt: change: blocker: core/settings/recurring.go:203 - class: the page takes any interval up to 90 days, also where a fixed deadline elsewhere needs the task to run sooner, so the feature stops working and the page warns of nothing. Example 1: "cockpit-phone-asks" 5m: core/phone/ask.go:13 (askWaits) refuses an ask older than 1 minute, so most presses on the phone page (Translate, Explain, answer, overview) end in "no cockpit took it in time; press again". Example 2: "other-computers" 2h on the computer that listens: core/remote/remote.go:33 (CommandFor) refuses commands older than 1 hour, so a start or continue sent right after a look is never carried out; from about 100s on, "jaira worker continue" (internal/cli/workers_continue.go:33) says that computer is off and offers --here, and status on another computer gives up after 2 minutes (internal/cli/workers_remote.go:179). Before the change the intervals were 2s and 20s, fixed. ran: SetInterval("cockpit-phone-asks","5m") and SetInterval("other-computers","2h") in a throwaway JAIRA_HOME, both saved without an error; read: the deadlines
 - **2026-12-30 11:24 · Berk** — bughunt: change: core/settings/settings.go:369 - class: an entry of "every" that is no string is dropped on reading, so the next save of any setting deletes it from settings.json, though Update promises to keep what this build does not know; and the page says nothing about it. Example: {"every":{"pull-requests":30,"newer-task":{"a":1}}}: IntervalProblem is empty and 15m counts, and after switching fold-empty-lanes both entries are gone. No blocker: the lost values had no effect in this build. ran: scratch test with settings.Update in a throwaway JAIRA_HOME
+- **2026-12-30 11:24 · Berk** — bughunt: change: internal/tui/model.go:1389 - class: an interval longer than that of a neighbour doing the same work does not count. Example: "board-files" 1h with "board-refs" at its default 30s: every refs round calls reload, which calls rescan and looks at all ticket files, so they are still looked at about every 20 to 30s while the page says "every 1h". Any board-files above board-refs has no effect. No blocker: nothing shown is stale, only the processor time is not saved. ran: scratch test, board-files 1h, refsAt 21s ago, one tickMsg: the files were looked at again
