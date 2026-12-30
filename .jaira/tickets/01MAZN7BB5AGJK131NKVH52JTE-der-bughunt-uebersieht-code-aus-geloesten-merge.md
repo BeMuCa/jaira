@@ -21,22 +21,43 @@ related: []
 follows: 01MAY9HGH2NHQPDDJY8PESGK5H
 commits: []
 created-at: 2026-12-29T01:04:21Z
-updated-at: 2026-12-30T00:46:49Z
+updated-at: 2026-12-30T01:45:26Z
 updated-by: Sascha
-claimed-by: NVV6MG-449928
-claimed-at: 2026-12-29T23:12:16Z
+claimed-by: NVV6MG-3183609
+claimed-at: 2026-12-30T01:06:53Z
 executed-by: sonnet-5-6 medium
 outcome-what: "HuntPlan and HuntCoverage count what a merge resolution wrote; the gate refuses an open blocker (open_blocker); a closing line with 0 blockers ignores a dead hunter's note; only teamlead or a person's name lifts the four-reading limit; spaces in file names are escaped in the closing line"
 outcome-why: four edges from the ESGK5H review and one from PX0WQ0 let unread code or an open blocker reach signoff
 outcome-resolves: what was written after the last hunt or stayed open now stops the move to signoff
-review-summary: none
-round: 4
-back-from: testing
+review-summary: "The bug hunt now counts what a merge of the ticket wrote: a file that differs from all parents makes the last hunt stale and is listed for the next reading. The move to signoff is refused (open_blocker) while the last hunt's blocker is neither read as corrected, committed (stop-after-fix) nor settled by a 'decision (...): hunt:' note. A closing line counting 0 blockers drops an earlier hunter's blocker note unless a 'secrets hunt:' line backs it. The four-reading limit is lifted only by a signature starting with teamlead or a person's name. Spaces in file names are escaped in the closing line. Full review of 10db390fe."
+round: 5
+back-from: review
 back-by: lane
-back-count: 2
-review-gaps: none
-hunt-verdict: "fail: closing hunt - gate takes State skipped as proof of a correction (gate.go:825)"
-test-verdict: "fail: bughunt blocker core/gate/gate.go:825"
+back-count: 1
+review-gaps: |-
+  note: edge: fix-now: core/gitrepo/hunt.go readHunts - a blocker note with no closing line after it (hunter died at the same HEAD) no longer sets found, so no closing hunt is asked for, which the old code did; after the loop set l.found when blocker is still set, and add the case to TestReadHunts
+  note: edge: core/gitrepo/hunt.go blockerOpen - under stop-after-fix a committed correction is not seen after a rebase (codeSince reached=false), so the move stays refused; a hunt or a decision note gets past it
+  note: limit: under stop-after-fix any later commit of the ticket's code settles a blocker, a merge that names the branch included, whether or not it corrects anything
+  note: limit: below the four-reading limit a decision note with any signature settles an open blocker, as testing.md allows, although the refusal names the teamlead or a person
+  note: limit: a merge that takes one side whole differs from one parent only and stays unseen; the DoD counts files differing from every parent
+  note: elsewhere: internal/cli/hunt.go:71 - file names are printed raw into the closing line pasted in double quotes, so a name with $( ) or backticks runs in the hunter's shell; there before this change
+  note: elsewhere: internal/cli TestQueueTurnLastsUntilTheKilledRunIsGone - the whole package timed out at 600s when run inside jaira queue run; queue code is not touched here
+hunt-verdict: "pass: first hunt, fix checks, secrets hunter and closing hunt ran; 3 blockers found and corrected (older git option; gate under stop-after-fix), last fix check at 10db390fe 0 blockers; edges and pre-existing stay notes"
+test-verdict: "pass: core/gitrepo, core/gate, wintrap, internal/cli (Hunt|LiftsLimit|Signoff|Mandate|Blocker) and the shipped-version role test green; full core/role and core/lane, core/shipped green on the first commit; build and vet ok; on a scratch board a space in a name reads back, an open blocker refuses signoff with exit 3, an unknown ticket exits 5; whole suite: not run yet"
+review-verdict: "accept: all six DoD items hold in the code with their tests; no blocker"
+review-round: 4
+review-check: |-
+  1. cd ~/projects/.worktrees/jaira-h52jte && go run ./cmd/jaira hunt --help  -> under 'limit' it says <who> starts with teamlead or a person's name
+  2. go test ./core/gitrepo -run 'Hunt|ReadHunts|LiftsLimit|OpenBlocker' -v  -> every test says PASS
+  3. go test ./core/gate -run Hunt -v  -> PASS, an open blocker is refused
+review-verdict-gaps: |-
+  note: edge: fix-now: core/gitrepo/hunt.go readHunts - a blocker note with no closing line after it (hunter died at the same HEAD) no longer sets found, so no closing hunt is asked for, which the old code did; after the loop set l.found when blocker is still set, and add the case to TestReadHunts
+  note: edge: core/gitrepo/hunt.go blockerOpen - under stop-after-fix a committed correction is not seen after a rebase (codeSince reached=false), so the move stays refused; a hunt or a decision note gets past it
+  note: limit: under stop-after-fix any later commit of the ticket's code settles a blocker, a merge that names the branch included, whether or not it corrects anything
+  note: limit: below the four-reading limit a decision note with any signature settles an open blocker, as testing.md allows, although the refusal names the teamlead or a person
+  note: limit: a merge that takes one side whole differs from one parent only and stays unseen; the DoD counts files differing from every parent
+  note: elsewhere: internal/cli/hunt.go:71 - file names are printed raw into the closing line pasted in double quotes, so a name with $( ) or backticks runs in the hunter's shell; there before this change
+  note: elsewhere: internal/cli TestQueueTurnLastsUntilTheKilledRunIsGone - the whole package timed out at 600s when run inside jaira queue run; queue code is not touched here
 ---
 
 # Der Bughunt uebersieht Code aus geloesten Merge-Konflikten und einen offenen Blocker am Tor
@@ -101,3 +122,17 @@ core/release/notes/H52JTE.md: say that a clean auto-merge of a file both sides t
 - **2026-12-30 00:45 · Sascha** — bughunt: done at 68deb5090 - closing hunt, 2 findings (1 change, 1 of them blockers, 1 pre-existing); concurrency, error paths, input, permissions checked; files: .jaira/lanes/testing.md core/gate/bughunt_test.go core/gate/gate.go core/gitrepo/git.go core/gitrepo/hunt.go core/gitrepo/hunt_edges_test.go core/gitrepo/huntplan_test.go core/lane/builtin/27-testing.md core/release/notes/H52JTE.md core/shipped/lanes/testing.85fc47f4145aa653.md.gz core/shipped/shipped.sha256 internal/cli/hunt.go
 - **2026-12-30 00:46 · Sascha** — worked: testing on sonnet-5-6 medium (by jaira move)
 - **2026-12-30 00:46 · Sascha** — worker: left as notes for acceptance (no blockers): any decision signature settles an open blocker while the refusal says teamlead or person (hunt.go); a merge that takes one side whole stays unseen (git.go, hunt.go); raw file names in the closing line can run in the hunter's shell (internal/cli/hunt.go, pre-existing)
+- **2026-12-30 00:51 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 00:51 · Sascha** — worked: critique on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 00:51 · Sascha** — worked: optimize on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 00:52 · Sascha** — waiting: fix-check hunt (fourth reading) since 00:52
+- **2026-12-30 00:53 · Sascha** — bughunt: change: core/gitrepo/hunt.go:338 - class: under stop-after-fix a committed correction is not seen once history after the hunt was rewritten (codeSince answers reached=false with no files, so the blocker stays open); example: hunt finds a blocker at X, the correction is committed, the branch is rebased onto master, and the move to signoff is refused with open_blocker although the code is corrected; a way out exists (run a hunt, or a 'decision (...): hunt:' note), so an edge, not a blocker; read (the 'reworded' case of TestOpenBlockerUnderStopAfterFix shows the same for an amend without a correction)
+- **2026-12-30 00:53 · Sascha** — hunt report: 1 finding (1 change, 0 blockers), note on H52JTE | read as a diff since 68deb5090: core/gate/gate.go, core/gate/bughunt_test.go, core/gitrepo/hunt.go, core/gitrepo/hunt_edges_test.go, with their callers (HuntCheck, LastHunt, HuntPlan, the gate, jaira hunt, testing lane text) | go test ./core/gate ./core/gitrepo pass (cached); the rebase case was read, not run
+- **2026-12-30 00:53 · Sascha** — bughunt: done at 10db390fe - fix check, 1 findings (1 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: .jaira/lanes/testing.md core/gate/bughunt_test.go core/gate/gate.go core/gitrepo/git.go core/gitrepo/hunt.go core/gitrepo/hunt_edges_test.go core/gitrepo/huntplan_test.go core/lane/builtin/27-testing.md core/release/notes/H52JTE.md core/shipped/lanes/testing.85fc47f4145aa653.md.gz core/shipped/shipped.sha256 internal/cli/hunt.go
+- **2026-12-30 01:06 · Sascha** — worked: testing on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 01:06 · Sascha** — waiting: fresh review agent since 01:06
+- **2026-12-30 01:18 · Sascha** — waiting: review read the diff, no blocker so far; queued test run of the touched packages since 01:18
+- **2026-12-30 01:45 · Sascha** — review: done at 10db390fe
+- **2026-12-30 01:45 · Sascha** — review: tests run: core/gitrepo, gate, shipped, release, lane ok; internal/cli -run 'Hunt|Lanes|Shipped' ok (whole cli package timed out inside the queue in a queue test)
+- **2026-12-30 01:45 · Sascha** — review: fix-now: core/gitrepo/hunt.go readHunts - a blocker note no closing line follows must still set found (after the loop: if blocker, l.found = true), with that case in TestReadHunts; verdict stays accept, nothing else to change in this round
+- **2026-12-30 01:45 · Sascha** — worked: review on sonnet-5-6 medium (by jaira move)

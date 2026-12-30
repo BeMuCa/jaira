@@ -124,6 +124,9 @@ func readHunts(t *ticket.Ticket, persons func() []string) huntLog {
 			}
 		}
 	}
+	// No closing line followed: the hunter may have died, and the blocker is
+	// still owed its closing hunt.
+	l.found = l.found || blocker
 	return l
 }
 

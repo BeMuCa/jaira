@@ -78,6 +78,7 @@ func TestReadHunts(t *testing.T) {
 		"a dead hunter's note, then a clean hunt":      {[]string{blocker, clean}, false, false},
 		"an old line without counts":                   {[]string{blocker, "bughunt: done at 1234567; files: a.go"}, true, true},
 		"a second hunter's blocker, then a clean line": {[]string{blocker, "secrets hunt: done at 1234567 - 1 finding (1 change, 1 of them a blocker)", clean}, true, true},
+		"a dead hunter's note with nothing after it":   {[]string{clean, blocker}, false, true},
 		"a second hunter that found no blocker":        {[]string{blocker, "secrets hunt: done at 1234567 - 0 findings", clean}, false, false},
 	} {
 		l := readHunts(&ticket.Ticket{Body: huntNotes(tc.notes...)}, nil)
