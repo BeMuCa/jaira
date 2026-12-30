@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:03:57Z
-updated-at: 2026-12-30T09:18:37Z
+updated-at: 2026-12-30T09:18:39Z
 updated-by: Berk
 claimed-by: C1QSWR-worker
 claimed-at: 2026-12-30T09:12:50Z
@@ -135,3 +135,4 @@ stop-after-fix: "true"
 - **2026-12-30 09:13 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-30 09:13 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-30 09:13 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-30 09:18 · Berk** — review: checked at 4282800d1: core/settings, core/inbox, internal/wintrap, the shipped-files test and the inbox and expiry tests of internal/cli and internal/tui green; demo board and settings rows driven by hand in a terminal on a build of this commit
