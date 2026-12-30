@@ -66,6 +66,14 @@ no ref to read, so there is nothing to take over.`,
 				_ = refs.Repo.Fetch()
 			}
 			id := resolveID(s, args[0])
+			if message != "" {
+				if t, lerr := s.Load(id); lerr == nil && !t.RefOnly {
+					// Such a pull only brings the file up to the ref, and nobody would read it.
+					return fail(ExitUsage, "file_here",
+						"%s is here as a file already, and pull takes only what is not: 'jaira take %s --message \"<text>\"' takes it over",
+						ticket.Handle(id), ticket.Handle(id))
+				}
+			}
 			tellLostRaces(true)
 			var got *refsync.Pulled
 			if steal {
@@ -92,24 +100,6 @@ no ref to read, so there is nothing to take over.`,
 			}
 
 			ensureCommitHooks(s, cmd.ErrOrStderr())
-			// A file that was here already is only brought up to the ref: --steal takes the
-			// ticket all the same. A rejected one is not taken; what is printed below says
-			// how it comes back.
-			if steal && !got.RefGone && (got.AlreadyHere || got.Was != "") {
-				t, err := s.Load(id)
-				if err != nil {
-					return err
-				}
-				if t.Rejected.Kind == "" {
-					prev, taken, err := takeHere(s, t, message)
-					if err != nil {
-						return err
-					}
-					if taken {
-						got = &refsync.Pulled{ID: id, Title: t.Title, Path: t.Path, TakenFrom: shownName(prev), Kept: got.Kept}
-					}
-				}
-			}
 			tellUnwritten(cmd.ErrOrStderr(), message, got.TakenFrom)
 			if wt := pullWorktree(s, id, false); wt != "" && !g.jsonOut {
 				fmt.Fprintln(cmd.OutOrStdout(), wt)
@@ -139,9 +129,6 @@ no ref to read, so there is nothing to take over.`,
 				return nil
 			}
 			if got.TakenFrom != "" {
-				if got.Kept != "" {
-					fmt.Fprintf(cmd.OutOrStdout(), "your version of the file, which was never sent, is kept in %s\n", got.Kept)
-				}
 				// Loud on purpose: the other person's board still says the
 				// ticket is theirs until they fetch, and the only record of
 				// why it stopped being is the note this wrote on the ticket.

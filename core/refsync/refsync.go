@@ -2484,19 +2484,6 @@ func (y *Syncer) refresh(id, path string) (*Pulled, error) {
 // there is nothing to take over in the first place.
 func (y *Syncer) Pull(id string, steal bool) (*Pulled, error) { return y.pull(id, steal, "") }
 
-// RemoteHolder is the assignee of a ticket on the remote as the last fetch found it, without the
-// writes of this clone that wait; "" where nobody is or none is known.
-func (y *Syncer) RemoteHolder(id string) string {
-	content, _, err := y.Repo.Read(id)
-	if err != nil {
-		return ""
-	}
-	if t := ticketOf(id, content); t != nil {
-		return t.Assignee
-	}
-	return ""
-}
-
 // Take is Pull with steal, and tells whoever held the ticket why.
 func (y *Syncer) Take(id, message string) (*Pulled, error) { return y.pull(id, true, message) }
 

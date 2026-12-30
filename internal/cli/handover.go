@@ -128,25 +128,8 @@ branch a person can take over. Not with --no-branch.`,
 // tellUnwritten says that a message for the previous holder of a ticket had no reader.
 func tellUnwritten(w io.Writer, message, prev string) {
 	if message != "" && prev == "" {
-		fmt.Fprintln(w, "the message was not written: nobody else held the ticket")
+		fmt.Fprintln(w, "the message was not written: there was nobody to tell")
 	}
-}
-
-// takeHere takes over t, whose file is here and was just brought up to its ref; taken is false
-// where it is this person's already. A write that was not sent can still name another holder
-// than the remote does, and would lose against it: the ticket is not taken then.
-func takeHere(s *ticket.Store, t *ticket.Ticket, message string) (prev string, taken bool, err error) {
-	list := peopleList()
-	if holder := refs.RemoteHolder(t.ID); holder != "" && !list.Same(holder, s.Actor) && !list.Same(holder, t.Assignee) {
-		return "", false, fail(ExitValidation, "unsent",
-			"%s belongs to %s by now, and a change of it made here was not sent and does not know that\n  nothing was taken; run 'jaira fetch', which settles that change, and take it then",
-			ticket.Handle(t.ID), shownName(holder))
-	}
-	if list.Same(t.Assignee, s.Actor) {
-		return "", false, nil
-	}
-	prev, err = s.TakeOver(t.ID, message, shownName)
-	return prev, err == nil, err
 }
 
 func newTakeCmd() *cobra.Command {
@@ -191,14 +174,13 @@ stays on the ticket. Where nobody held it there is nobody to tell, and it is dro
 				}
 			}
 			if t, lerr := s.Load(id); lerr == nil && !t.RefOnly {
-				var taken bool
-				if prev, taken, err = takeHere(s, t, message); err != nil {
-					return err
-				}
-				if !taken {
+				if peopleList().Same(t.Assignee, me) {
 					fmt.Fprintf(cmd.OutOrStdout(), "%s is already yours\n", ticket.Handle(id))
 					tellUnwritten(cmd.ErrOrStderr(), message, "")
 					return nil
+				}
+				if prev, err = s.TakeOver(id, message, shownName); err != nil {
+					return err
 				}
 			} else {
 				got, pullErr := refs.Take(id, message)
