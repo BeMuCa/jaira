@@ -22,8 +22,9 @@ follows: 01MAY96P52Z13MG9ZBH18TC0RA
 commits:
   - cc00ea5c8b077247f567db9ada863747f167b83f
   - ebc31d0f7dd5aa643a04044113670befc918cc2a
+  - cbd0d603fefcba0d83202610f8b8b2479cdd219a
 created-at: 2026-12-28T19:41:04Z
-updated-at: 2026-12-30T06:06:46Z
+updated-at: 2026-12-30T06:17:39Z
 updated-by: Sascha
 assignee: Sascha
 assigned-by: Sascha
@@ -35,11 +36,11 @@ outcome-resolves: "DoD 1: TestForgeOf; DoD 2: TestClassifyNamesTheReason"
 executed-by: sonnet-5-6 medium
 review-summary: none
 review-gaps: none
-test-verdict: "pass (round 2): core/pr, wintrap, role check, vet ok; DoD 1-2 covered by TestForgeOf and TestClassifyNamesTheReason; changes nothing on disk; whole suite: not run yet"
-round: 3
+test-verdict: "pass (round 3): core/pr, wintrap, role check ok; DoD 1-2 covered by TestForgeOf and TestClassifyNamesTheReason; whole suite: not run yet"
+round: 4
 back-from: testing
 back-by: lane
-back-count: 2
+back-count: 1
 ---
 
 # Die Forge-Erkennung liest den Host, und glab-Fehler nennen ihren Grund
@@ -80,3 +81,8 @@ back-count: 2
 - **2026-12-30 06:06 · Sascha** — bughunt: change: core/pr/pr.go:217 - class: the greedy userinfo filter runs from any :// to the last @ before the next double quote, also in unquoted prose, and eats the host, path and status; example: 'GET https://gitlab.com/api/v4/projects/g%2Fr/merge_requests: 403 {message: ask admin@corp.com}' is shown as 'GET https://corp.com}'; garbles error text only; ran: go test calling reason() on that string
 - **2026-12-30 06:06 · Sascha** — hunt report: 2 findings (2 change, 1 blocker), notes on J27MD3 | read as a diff since the last round: core/pr/pr.go, core/pr/pr_test.go, with the callers in pr.go, gitlab.go, forge.go; go test ./core/pr passed | not checked: how glab formats HTTP API errors (no signed-in glab), gh error formats
 - **2026-12-30 06:06 · Sascha** — bughunt: done at ebc31d0f7 - fix check, 2 findings (2 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/pr/forge.go core/pr/forge_test.go core/pr/pr.go core/pr/pr_test.go core/release/notes/J27MD3.md
+- **2026-12-30 06:07 · Sascha** — waiting: bug hunt, second fix check (subagent) since 06:07
+- **2026-12-30 06:16 · Sascha** — bughunt: change: blocker: core/pr/pr.go:206,219 - class: only the userinfo of a URL is redacted, but the parse error echoed from glab repeats parts of the password elsewhere (the quoted port after the URL), or cuts the URL before the @ so nothing matches; example: origin https://oauth2:SECRET/x@host/g/p.git with jaira.forge=gitlab gives stderr box [parse "https://oauth2:SECRET/x@host/g/p.git": invalid port ":SECRET" after host.] and jaira shows ... invalid port ":SECRET" after host; with SEC#RET the message is parse "https://oauth2:SEC": invalid port ":SEC" (nothing redacted); same for SEC?RET in the tail. Needs a password with an unencoded / ? or #, the unparsable case this pattern is for. gitlab.go:169 passes the raw origin to glab repo view. Lines 189 and 192 both go through reason(). ran: glab 1.141.0 repo view <url> -F json (stderr as quoted); go run of the pattern over url.Parse errors (output shows :SECRET and :SEC unredacted)
+- **2026-12-30 06:16 · Sascha** — hunt report: 1 finding (change, blocker), note above | read as a diff since the last round: core/pr/pr.go core/pr/pr_test.go, plus the callers of reason and the glab repo view path in gitlab.go | not checked: jaira pr end to end (build waited in the shared queue, stopped it); no tool found that echoes an unquoted userinfo with a space or slash, so not reported
+- **2026-12-30 06:16 · Sascha** — bughunt: done at cbd0d603f - fix check, 1 findings (1 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/pr/forge.go core/pr/forge_test.go core/pr/pr.go core/pr/pr_test.go core/release/notes/J27MD3.md
+- **2026-12-30 06:17 · Sascha** — decision (worker 2026-12-30): the userinfo regex goes, and a glab message that is a URL parse error (parse "...) is not shown at all. All three hunt blockers come from patching pieces of the password out of a text that repeats it in places of its own choosing; this change is what made that text visible, so it takes it back whole. Valid URLs are not echoed with their password (hunt 1).

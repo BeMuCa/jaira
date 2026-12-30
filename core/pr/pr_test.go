@@ -565,13 +565,12 @@ func TestClassifyNamesTheReason(t *testing.T) {
 		"glab: 404 Project Not Found (HTTP 404)\n": "glab: 404 Project Not Found (HTTP 404)",
 		"first\nsecond": "glab: first",
 		"ERROR":         "glab: ERROR",
-		"! a warning\n\n   ERROR  \n\n  connection refused.\n":           "glab: connection refused.",
-		"\x1b[1;31m   ERROR  \x1b[0m\n\n  \x1b[0m404 Not Found.\n":       "glab: 404 Not Found.",
-		"ERROR\n  parse \"https://oauth2:SEC RET%zz/@@host/g.git\": bad": `glab: parse "https://host/g.git": bad`,
-		"ERROR\n  parse \"https://oauth2:se\\\"cr@host/g.git\": bad":     `glab: parse "https://host/g.git": bad`,
-		"GET https://host/g%2Fr: 403 {message: ask admin@corp.com}":      "glab: GET https://host/g%2Fr: 403 {message: ask admin@corp.com}",
-		"GET https://oauth2:pw@host/g: 403":                              "glab: GET https://host/g: 403",
-		"ERROR\n" + strings.Repeat("x", 1000):                            "glab: " + strings.Repeat("x", 300) + "…",
+		"! a warning\n\n   ERROR  \n\n  connection refused.\n":         "glab: connection refused.",
+		"\x1b[1;31m   ERROR  \x1b[0m\n\n  \x1b[0m404 Not Found.\n":     "glab: 404 Not Found.",
+		"ERROR\n  parse \"https://oauth2:SEC RET%zz@host/g.git\": bad": "glab: cannot parse an address, most likely the URL of origin",
+		"ERROR\n  parse \"https://oauth2:SEC\": invalid port \":SEC\"": "glab: cannot parse an address, most likely the URL of origin",
+		"glab: parse \"https://oauth2:S/x@host\": invalid port \":S\"": "glab: cannot parse an address, most likely the URL of origin",
+		"ERROR\n" + strings.Repeat("x", 1000):                          "glab: " + strings.Repeat("x", 300) + "…",
 	} {
 		if got := classify("glab", errors.New(in)).Error(); got != want {
 			t.Errorf("classify(%q) = %q, want %q", in, got, want)

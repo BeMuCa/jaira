@@ -194,30 +194,25 @@ func classify(tool string, err error) error {
 
 // reason is what a tool's error output says went wrong, fit to be shown: the
 // first line, except in glab's boxed form, where the words follow a line
-// 'ERROR', over several lines. Colours go, and so does what stands before the @
-// of a URL - glab echoes an origin it cannot parse, password and all - and a
-// whole error page a proxy answered with is cut short.
+// 'ERROR', over several lines. Colours go, and a whole error page a proxy
+// answered with is cut short. An address that cannot be parsed is not shown at
+// all: the message repeats pieces of a password in it wherever it likes.
 func reason(s string) string {
 	lines := strings.Split(strings.TrimSpace(colour.ReplaceAllString(s, "")), "\n")
 	said := lines[0]
 	if box := slices.IndexFunc(lines, func(l string) bool { return strings.TrimSpace(l) == "ERROR" }); box >= 0 && box < len(lines)-1 {
 		said = strings.Join(strings.Fields(strings.Join(lines[box+1:], " ")), " ")
 	}
-	said = userinfo.ReplaceAllString(said, "$1$2")
+	if strings.Contains(said, `parse "`) {
+		return "cannot parse an address, most likely the URL of origin"
+	}
 	if r := []rune(said); len(r) > 300 {
 		said = string(r[:300]) + "…"
 	}
 	return said
 }
 
-var (
-	colour = regexp.MustCompile("\x1b\\[[0-9;]*m")
-	// Inside the quotes a URL is echoed in, up to the last @ before the closing
-	// one: a password that cannot be parsed may hold a space, a slash, an @ or
-	// an escaped quote. Unquoted, the userinfo ends before any space or slash,
-	// so that an address later in the sentence eats nothing.
-	userinfo = regexp.MustCompile(`("[a-zA-Z+.-]*://)(?:\\.|[^"\\])*@|(://)[^\s"/]*@`)
-)
+var colour = regexp.MustCompile("\x1b\\[[0-9;]*m")
 
 // ticketsOf names the tickets a pull request may carry: every handle its
 // commit subjects name the way this board's commits do, then the branch's
