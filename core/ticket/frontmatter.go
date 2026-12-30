@@ -359,7 +359,7 @@ func repairCR(fm string) string {
 // is, so one with a line break, a colon or a quote would write a line of its
 // own, under whatever name it chose, past every check made on the name asked
 // for. A key read from a file is carried over as it stands, by a merge say.
-var fieldName = regexp.MustCompile(`^[\p{L}\p{N}_][\p{L}\p{N}_.-]*$`)
+var fieldName = regexp.MustCompile(`^[\p{L}\p{N}_][\p{L}\p{M}\p{N}_./ -]*$`)
 
 // IsFieldName reports a name a new field may be given.
 func IsFieldName(key string) bool { return fieldName.MatchString(key) }

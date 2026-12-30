@@ -198,7 +198,8 @@ jaira note <id> "Given back from <accept lane>: <the rows to fix, by number>" &&
 
 `--force` on the accept line is the person's to pass: the gate refuses an
 agent's move out of signoff, and the line is handed to the person precisely so
-that they, not you, run it.
+that they, not you, run it. Tell them to run it in a terminal of their own:
+inside an agent's session, `!` included, it is refused.
 
 `--force` also passes an unticked definition of done. So for every open
 `seen by a person:` item, the accept line starts with its tick, which the

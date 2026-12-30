@@ -3,4 +3,4 @@
 - While `jaira mandate` is on, an agent's `jaira archive` and `jaira delete` of somebody else's ticket are refused (exit 3, `not_owner`)
 - The closing line of `jaira hunt` writes shell characters in file names as `%XX`, so it is safe to paste
 - `jaira set` refuses `parked-from`: only the move that parks a ticket writes it
-- `jaira set` refuses a new field whose name is no plain name (letters, digits, `_`, `-`, `.`)
+- `jaira set` refuses a new field whose name is no plain name (letters, digits, spaces, `_`, `-`, `.`, `/`)

@@ -668,7 +668,7 @@ func needsHuman(cur *lane.Lane) Violation {
 	return Violation{
 		Code: CodeNeedsHuman,
 		Message: fmt.Sprintf(
-			"lane %q is a human checkpoint: open the board and sign this off, or accept it there. An agent cannot move a ticket on from it, only back to an earlier lane, and --force does not change that. "+asAPerson,
+			"lane %q is a human checkpoint: open the board and sign this off, or accept it there. An agent cannot move a ticket on from it, only back to an earlier lane, and an agent's --force does not change that. "+asAPerson+", with --force",
 			cur.ID),
 	}
 }
@@ -692,7 +692,7 @@ func passedHumanLanes(lanes *lane.Set, t *ticket.Ticket, to int) Violations {
 		vs = append(vs, Violation{
 			Code: CodeNeedsHuman,
 			Message: fmt.Sprintf(
-				"this move goes past lane %q, a human checkpoint: move the ticket into it, and a person moves it on from there. --force does not change that. "+asAPerson,
+				"this move goes past lane %q, a human checkpoint: move the ticket into it, and a person moves it on from there. An agent's --force does not change that. "+asAPerson,
 				l.ID),
 		})
 	}
