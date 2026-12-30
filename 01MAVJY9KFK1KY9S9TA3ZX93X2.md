@@ -20,7 +20,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:30Z
-updated-at: 2026-12-30T05:23:54Z
+updated-at: 2026-12-30T05:23:58Z
 updated-by: Berk
 claimed-by: GFSJHW-1874852
 claimed-at: 2026-12-30T05:20:43Z
@@ -210,3 +210,4 @@ review-check: |-
 - **2026-12-30 05:20 · Berk** — review: done at e86fb847b
 - **2026-12-30 05:21 · Berk** — review accepts e86fb847b; the move to signoff was refused: the lane needs a bug hunt that covers HEAD, the last one is at fcfc4fd82, and e86fb847b changed core/people/people.go. 1. /jaira-role-bughunt ZX93X2 on that one commit, then the move (recommended, small: one condition). 2. A person passes --force, as the hunt was left out on purpose. The review did not force it and wrote no hunt note.
 - **2026-12-30 05:23 · Berk** — bughunt: change: core/people/people.go:588 (takeMail, reached through Alias at :290 and Claim/merge at :508) - class: joining a line whose mailbox is off switches off a mailbox that is on, whoever runs the join, and nothing says so; example: Anna is on, the line bobby has only a key and mailbox=off, somebody else runs 'jaira people alias Anna bobby': Anna is off, the answer names only the new alias (internal/cli/people.go:101), and senders read that Anna switched it off. Not a blocker: it is the rule this commit sets, no key or message gets out, and Anna switches it on again herself. ran: scratch test in core/people with Alias and Claim; the silence is read
+- **2026-12-30 05:23 · Berk** — hunt report: 1 finding, change, no blocker, as a note here; the fault this commit corrects is gone: off survives the join in both directions, through Alias and Claim, the token stands once, and SetMailbox switches it on again | read as a diff, by order of the teamlead: only commit e86fb847b (takeMail and its test) and its callers join, merge, Alias, Claim, with core/inbox/mailbox.go; core/people/people_test.go not read whole, although jaira hunt lists it | the commit shows the ticket file too, so the hunter saw earlier notes and the decision behind the fix; no end-to-end run with two clones, only tests in core/people and three mailbox tests in internal/cli (pass)
