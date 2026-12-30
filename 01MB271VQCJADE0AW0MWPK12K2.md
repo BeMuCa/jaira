@@ -15,7 +15,10 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:25Z
-updated-at: 2026-12-30T00:54:25Z
+updated-at: 2026-12-30T00:55:13Z
+assignee: Berk
+assigned-by: Berk
+updated-by: Berk
 ---
 
 # Ein Ticket auf dem Board uebergeben, mit einer Nachricht an den Empfaenger
