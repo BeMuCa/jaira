@@ -20,7 +20,7 @@ commits:
   - 7ec5d2d7ab06e7992d91e0ec8e0d372e8d4293a9
   - 683c90a3c462472f91fb07e73367124d25f4869f
 created-at: 2026-12-30T00:54:22Z
-updated-at: 2026-12-30T07:47:15Z
+updated-at: 2026-12-30T07:47:20Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -97,3 +97,4 @@ blocker-rule: "a warning on a goal that says itself what is wanted, or a ticket 
 - **2026-12-30 07:43 · Berk** — bughunt: change: blocker: internal/cli/tickets.go:203 - class: the words that are taken to only narrow a reference (ohne/für/fuer/without/for) accept any continuation, so a goal that goes on with a whole statement of its own starting with one of them is still warned about, in the first-words branch and in the likeness branch; example: "As in ticket 8, for guests the board is read-only" warns; also "See #12, without a password nobody can log in any more", "Wie in Ticket 8, ohne Passwort kommt niemand mehr hinein", "Like ticket 8, for epics: closing the last one closes the epic"; ran: go test -overlay scratch probe of pointer.FindString ./internal/cli (all four match)
 - **2026-12-30 07:43 · Berk** — hunt report: 1 finding, 1 change and a blocker, noted on 0PME2J | read as a diff: internal/cli/tickets.go (pointer, goalPointsAway, warnOfGoal), internal/cli/goal_test.go; the two goal tests pass; no module read whole | nothing left unchecked in the correction; read of the ticket only what jaira hunt prints
 - **2026-12-30 07:43 · Berk** — bughunt: done at 683c90a3c - fix check, 1 findings (1 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: .claude/skills/jaira/SKILL.md .jaira/lanes/brainstorm.md core/board/announce.go core/board/announce_test.go core/lane/builtin/05-brainstorm.md core/release/notes/0PME2J.md core/role/builtin/jaira-role-brainstorm/SKILL.md core/role/jaira/SKILL.md core/shipped/lanes/brainstorm.0d6a105f8d5178d8.md.gz core/shipped/shipped.sha256 internal/cli/goal_test.go internal/cli/tickets.go
+- **2026-12-30 07:47 · Berk** — decision (worker 2026-12-30): third false alarm of one kind; no pattern reads a sentence. What narrows a reference may now only be short and has to end the goal ('ohne Herdr', 'nur fuer die Webseite', then the end or ', als ...'); any goal that goes on longer counts as saying something itself. And blocker-rule goes back to the default: the warning is a hint on stderr, the ticket is written; the narrower rule was mine and kept the loop alive over a hint. What is still found is a note.
