@@ -74,3 +74,16 @@ func TestAQuestionIsClosedWithWhatThePersonSaid(t *testing.T) {
 		t.Errorf("answered twice: %v\n%s", err, out)
 	}
 }
+
+// The note command that is named when the note is lost holds somebody else's words:
+// no shell may run a part of them.
+func TestTheNamedNoteCommandQuotesTheQuestion(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("JAIRA_HOME", home)
+	dir, _ := dodTestStore(t)
+	chatQuestion(t, "20261226T100000000Z-"+filepath.Base(dir)+"-1.json", dir, map[string]any{"question": "Delete `touch PWNED`?", "ticket": "ZZZZZZ"})
+	_, err := runCLI(t, dir, "questions", "answer", "ZZZZZZ", "$(touch PWNED)")
+	if err == nil || !strings.Contains(err.Error(), "jaira note ZZZZZZ 'answer: Delete `touch PWNED`? -> $(touch PWNED) ") {
+		t.Errorf("%v", err)
+	}
+}

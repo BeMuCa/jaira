@@ -1,7 +1,7 @@
 ---
 id: 01MB2W2H96PFGCRNGW4V9PA9QW
 title: "Sammel: Cockpit und Worker - kleine Fehler"
-status: review
+status: in-progress
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -57,7 +57,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T07:01:47Z
-updated-at: 2026-12-30T16:37:31Z
+updated-at: 2026-12-30T17:30:01Z
 updated-by: Sascha
 worker-on: "73ae-5413-18d7-ffe3-8431 2026-12-30T13:07:42Z"
 claimed-by: NVV6MG-990847
@@ -74,11 +74,11 @@ review-gaps: |-
   note: limit: a halt: note also silences a worker started or continued after it until a newer note is on the ticket (teamlead 2026-12-30, in the release note)
   note: limit: 'questions answer' closes the chat question only; the question field of the ticket stays and the waiting worker is not told
 test-verdict: "pass: cli continue/worker/watch/halt/stand/question tests ok; spawn and shipped-version tests ok; wintrap ok; cockpit 1449 ok (board.test.ts in three parts). Known red, not from this change: core/role TestLandMergesOnlyWhereTheBoardLetsIt (fixed in batch/3 by 2424bb148)"
-hunt-verdict: "pass: all findings fixed but one, accepted by the teamlead as a named limit (decision 2026-12-30): a halt: note also silences a worker started or continued after it, until a newer note"
-round: 4
-back-from: testing
+hunt-verdict: "fail: the suggested jaira note command in questions answer quotes with %q"
+round: 5
+back-from: review
 back-by: lane
-back-count: "0"
+back-count: 1
 question: ""
 review-verdict: "accept: every definition-of-done item is met by the code; no blocker. Ran on 77d69c4b6: cockpit tests 1449 pass, wintrap, core/question, core/shipped, named core/role tests and watch/question/push tests of internal/cli ok. Whole suite not run (tests: affected)."
 review-round: 4
@@ -194,3 +194,7 @@ review-verdict-gaps: |-
 - **2026-12-30 16:37 · Sascha** — hunt report: 0 findings (0 change, 0 pre-existing); the release note line 2 checked against haltedAt (workers_watch.go), row.halted (workers.go:829), isHaltNoted (board.ts) and server.sh watch: the 'next note ends it' part is true; 'kept silent too' after a start is true for server.sh and the cockpit (no start-time check there), but not for jaira worker watch, which reports a worker started after the halt note (workers.go:829, test workers_watch_test.go:138) - a wording point for the teamlead, not a code defect | modules read whole: none, fix check of the note line and the halt path only; read as a diff: core/release/notes/9PA9QW.md | not checked: the rest of the four files and their callers, no tests run
 - **2026-12-30 16:37 · Sascha** — bughunt: done at 77d69c4b6 - fix check, 0 findings (0 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked on the halt path only; files: core/release/notes/9PA9QW.md internal/cli/workers_watch.go internal/cli/workers.go core/mod/builtin/jaira-cockpit/hooks/board.ts core/role/builtin/jaira-dispatcher/scripts/server.sh internal/cli/workers_watch_test.go
 - **2026-12-30 16:37 · Sascha** — review: finished at 77d69c4b6, verdict accept, no blocker; not moved. The move to signoff is refused: it needs one closing hunt over the whole change (a hunt found a blocker, since then only corrections were read). Next step, for the worker or teamlead: /jaira-role-bughunt 9PA9QW (closing hunt), then 'jaira move 9PA9QW --to signoff'; the review needs no rerun if no code changes. Also from the one-line fix check: the release note says a halt silences a later worker everywhere, but 'jaira worker watch' does report a worker started in a later minute (wording only).
+- **2026-12-30 17:27 · Sascha** — waiting: closing hunt, secrets-only hunter first (sonnet subagent) since 17:27
+- **2026-12-30 17:29 · Sascha** — bughunt: change: blocker: internal/cli/questions.go:123 - class: text somebody else wrote is put into a suggested shell command with Go quoting (%q), which leaves backticks and $(...) live inside double quotes (q.Ticket is unquoted too); example: the question "Delete `touch PWNED` now?" answered "no, keep $(touch PWNED2)" with a failing note prints a jaira note line that runs both when an agent or person pastes it; the question is model-written and may quote ticket text of others. ticket.ShellWord (core/ticket/id.go) quotes such a word. ran: probe board, jaira questions answer on a question whose ticket is not found (exit 1, line printed as described; the line itself was not executed)
+- **2026-12-30 17:29 · Sascha** — hunt report: secrets only, 1 finding (change, blocker), a note on 9PA9QW | read the non-test code of the whole change since 65ceb3103 as a diff, with the helpers it calls in core/question; hunt said "fix", and since 77d69c4b6 only the release note changed | not run: the cockpit TypeScript and the two-computer paths (worker stands over SSH, the git fetch in pushed()); read only
+- **2026-12-30 17:29 · Sascha** — secrets hunt: done at a31c2c594 - 1 finding (1 change, 1 of them a blocker); all 12 questions answered

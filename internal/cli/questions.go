@@ -120,7 +120,7 @@ nothing.`,
 			note.SetContext(cmd.Context())
 			text := fmt.Sprintf("answer: %s -> %s (entered by the teamlead, not by the person themselves)", journal.OneLine(q.Head()), words)
 			if err := note.RunE(note, []string{q.Ticket, text}); err != nil {
-				return fail(ExitError, "note_lost", "the question is closed, but its note is not on %s (%v). Write it: jaira note %s %q", q.Ticket, err, q.Ticket, text)
+				return fail(ExitError, "note_lost", "the question is closed, but its note is not on %s (%v). Write it: jaira note %s %s", q.Ticket, err, ticket.ShellWord(q.Ticket), ticket.ShellWord(text))
 			}
 			return nil
 		},
