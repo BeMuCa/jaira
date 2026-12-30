@@ -1,0 +1,41 @@
+---
+id: 01MB271VQCJADE0AW0MWPK12K2
+title: "Ein Ticket auf dem Board uebergeben, mit einer Nachricht an den Empfaenger"
+status: backlog
+ready: false
+creator: Berk
+goal: "Wer ein Ticket an jemanden abgibt, kann das direkt auf dem Board tun und einen Satz dazu schreiben, den der Empfaenger bei der Uebergabe liest."
+context: |-
+  Berk am 30.12.2026 zum Abschnitt HANDED TO YOU: wie uebergibt man von Hand, und man soll eine Nachricht anhaengen koennen.
+  Heute: 'jaira handover <id> <person> --message <text>' kann beides, uebergibt aber immer den ausgecheckten Branch und geht nur im Terminal. Auf dem Board kann man nur das Feld assignee aendern (e), ohne Nachricht.
+definition-of-done: "Eine Taste im Ticket und auf der Karte oeffnet ein Fenster: Person aus der Personenliste waehlen, Nachricht (optional), uebergeben oder abbrechen; Test"
+tags:
+  - tui
+blocked-by: []
+related: []
+commits: []
+created-at: 2026-12-30T00:54:25Z
+updated-at: 2026-12-30T00:54:25Z
+---
+
+# Ein Ticket auf dem Board uebergeben, mit einer Nachricht an den Empfaenger
+
+## Definition of Done
+
+- [ ] Eine Taste im Ticket und auf der Karte oeffnet ein Fenster: Person aus der Personenliste waehlen, Nachricht (optional), uebergeben oder abbrechen; Test
+- [ ] Der Empfaenger sieht die Nachricht unter HANDED TO YOU und am Ticket; Test
+- [ ] Eine Uebergabe ohne Branch geht auch auf der Kommandozeile mit Nachricht; Test
+- [ ] Agenten kennen den Befehl: die Rolle jaira sagt, wann man uebergibt und dass eine Nachricht dazugehoert
+- [ ] Release-Notiz in core/release/notes/<HANDLE>.md; Hilfe (?) stimmt
+
+## Options
+
+- [ ] brainstorm
+- [ ] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+## Progress
+
