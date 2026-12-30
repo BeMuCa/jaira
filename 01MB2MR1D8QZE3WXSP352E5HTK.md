@@ -21,7 +21,7 @@ commits:
   - d51065173449239da99b819256a73793b4fe51c3
   - b886aa676c67a5c50041c541142f3f3cbe92594a
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T05:50:32Z
+updated-at: 2026-12-30T05:52:27Z
 updated-by: Berk
 claimed-by: 2E5HTK-worker
 claimed-at: 2026-12-30T05:26:41Z
@@ -78,3 +78,4 @@ review-gaps: "removed people.goesBy, whose last caller went with the joining in 
 - **2026-12-30 05:49 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
 - **2026-12-30 05:50 · Berk** — worked: critique on opus-5-6 low (by jaira move)
 - **2026-12-30 05:50 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
+- **2026-12-30 05:52 · Berk** — waiting: bug hunt (agent of this worker) and the six test parts of internal/cli since 06:52
