@@ -1,7 +1,7 @@
 ---
 id: 01MB271RZZA239P2Y1DS0PME2J
 title: "Ziel eines Tickets ist allein verstaendlich, ohne andere Tickets oder Berichte zu kennen"
-status: critique
+status: optimize
 ready: true
 creator: Berk
 goal: "Ein Mensch, der nur Titel und Ziel eines Tickets liest, weiss, was am Ende anders ist und fuer wen."
@@ -101,3 +101,4 @@ blocker-rule: ""
 - **2026-12-30 07:47 · Berk** — decision (worker 2026-12-30): third false alarm of one kind; no pattern reads a sentence. What narrows a reference may now only be short and has to end the goal ('ohne Herdr', 'nur fuer die Webseite', then the end or ', als ...'); any goal that goes on longer counts as saying something itself. And blocker-rule goes back to the default: the warning is a hint on stderr, the ticket is written; the narrower rule was mine and kept the loop alive over a hint. What is still found is a note.
 - **2026-12-30 07:48 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
 - **2026-12-30 07:48 · Berk** — critique and optimize in one pass over the third fix, diff read first: same pattern, a tighter end; nothing to shorten.
+- **2026-12-30 07:48 · Berk** — worked: critique on opus-5-6 low (by jaira move)
