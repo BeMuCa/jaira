@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:15Z
-updated-at: 2026-12-30T05:47:09Z
+updated-at: 2026-12-30T05:49:36Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -28,7 +28,7 @@ outcome-what: "R opens a window: ID, title, where the ticket goes and how it com
 outcome-why: "R opened one line at the bottom where enter rejected at once, and nothing said what happens to the ticket."
 outcome-resolves: "Window and keys in internal/tui/reject.go; confirmReject takes an empty reason. Checked: concurrency (a ticket changed meanwhile is refused as before), error paths (a failed ref write says nothing was written), input (paste, y and x as letters, long reason, low window), permissions unchanged."
 executed-by: opus-5-6 medium
-review-summary: none
+review-summary: "R, on the board or in an open ticket, now opens a window instead of a one-line prompt. It names the ticket by ID and title, says where it goes and how it comes back (archive and 'jaira restore', or 'jaira pull' for a ticket that lives only on its ref), and has a field for the reason. While the reason is typed, x and y are plain letters. Enter goes on to the buttons; only there y rejects and x cancels, a second enter does nothing, backspace returns to the reason, and esc cancels in both steps. An empty reason is allowed and is archived as 'no reason given'. Nothing is written before y, for a file and for a ref-only ticket. So one stray key can no longer reject a ticket. Checked: the reject, screen-size, help and filter tests pass, and the whole flow was run in a real terminal at 110 columns on the demo board."
 review-gaps: "strings.Join instead of lipgloss.JoinVertical in rejectWindow; left 'jaira reject --help' and docs/COMMANDS.md alone: 'R rejects with a one-line reason' is still true"
 test-verdict: "pass: go test ./internal/tui -run 'Reject|EveryScreen|Unseen|Help' green, wintrap and shipped-version checks green on this branch; DoD 1-6 verified in the tree; real board at 60x24 in tmux: x and y typed into the reason, two enters left the ticket on the board, x cancelled; with the remote gone y said 'was not rejected ... Nothing was written' and the ticket stayed; with it back y rejected on the ref, 'no reason given'. Two writers: a ticket changed meanwhile is refused (TestADecisionOnAnUnseenChangeIsRefused). Item 7 left for the person. whole suite: not run (tests: affected)"
 hunt-verdict: "pass: bughunt done at ea30a99d1, 1 change (no blocker, note), 1 pre-existing (note for the person)"
