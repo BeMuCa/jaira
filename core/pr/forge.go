@@ -37,7 +37,8 @@ func ForgeOf(run Run, dir, fallback string) (Forge, error) {
 	set, _ := run(dir, "git", "config", "jaira.forge")
 	forge := strings.ToLower(strings.TrimSpace(string(set)))
 	url, aliased, real := origin, "", ""
-	if r, ok := parseRemote(origin); ok && overSSH(origin) {
+	r, ok := parseRemote(origin)
+	if ok && overSSH(origin) {
 		real = realHost(run, dir, r)
 		if named := namedBy(real); forge != "" && named != "" && named != forge {
 			real = "" // jaira.forge says otherwise, and it wins
@@ -47,7 +48,7 @@ func ForgeOf(run Run, dir, fallback string) (Forge, error) {
 		}
 	}
 	// An alias called gitlab still says so where the host behind it does not.
-	for _, named := range []string{namedBy(real), namedBy(origin), strings.ToLower(strings.TrimSpace(fallback))} {
+	for _, named := range []string{namedBy(real), namedBy(r.Host), strings.ToLower(strings.TrimSpace(fallback))} {
 		if forge == "" {
 			forge = named
 		}
@@ -67,9 +68,10 @@ func ForgeOf(run Run, dir, fallback string) (Forge, error) {
 	return Forge{Forge: forge, Repo: url, Host: aliased}, nil
 }
 
-// namedBy is the forge a remote URL names, or nothing.
-func namedBy(url string) string {
-	switch lower := strings.ToLower(url); {
+// namedBy is the forge a host name names, or nothing. Only the host counts: a
+// path or a user that says github.com or gitlab is somebody else's text.
+func namedBy(host string) string {
+	switch lower := strings.ToLower(host); {
 	case strings.Contains(lower, "github.com"):
 		return "github"
 	case strings.Contains(lower, "gitlab"):
