@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:20Z
-updated-at: 2026-12-30T10:17:37Z
+updated-at: 2026-12-30T10:17:40Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -27,7 +27,7 @@ outcome-what: "The question field carries a kind (question, task, info), chosen 
 outcome-why: "An agent that needed the person to do something had only a question field, so a task was shown as a question, and an answered ticket had to be moved on by hand."
 outcome-resolves: "Tests per item are named as proofs. Checked myself: concurrency (the answer holds only for the question it was typed under; question and lane change in one write), error paths (a refused move keeps the text), unusual input (texts that start like a kind, many lines, very long, low window), permissions (no gate changed; the person's move goes through the same gate as m)."
 executed-by: opus-5-6 medium
-review-summary: "An agent that puts a ticket into the human lane now says with --kind (on move and set) whether it is a question, a task or an information; without it, it is a question. The kind is stored as a prefix of the one question field ('task: ', 'info: '), written and split in core/ticket/question.go only, so an older jaira still reads plain text. Card, open ticket, compact view, Notifications, jaira inbox and --json (question_kind) show kind and text apart. Key a in the open ticket opens a window to answer a question or report a task done (text optional); an information is confirmed by the key alone. The same write adds a note, takes the question off and moves the ticket back to the lane it asked from, kept in the new field asked-from; where that is unknown the person picks the lane. Read in full and tried on a throwaway board with all three kinds; the tests of the touched packages are green, in internal/tui and internal/cli the ones of this subject."
+review-summary: "none"
 round: 4
 back-from: review
 back-by: lane
