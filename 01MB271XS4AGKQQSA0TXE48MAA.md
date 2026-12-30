@@ -1,0 +1,41 @@
+---
+id: 01MB271XS4AGKQQSA0TXE48MAA
+title: "Aus einer Notification zu jedem Ticket springen, das darin vorkommt"
+status: backlog
+ready: false
+creator: Berk
+goal: "Wer in den Notifications eine Ticket-ID liest, kommt mit einer Taste zu diesem Ticket und mit esc zurueck."
+context: |-
+  Berk am 30.12.2026: wenn in einer Notification ein Ticket erwaehnt wird, soll man hinspringen koennen.
+  Heute (0.8.10, internal/tui/inbox.go): enter oeffnet nur das Ticket, um das es im Eintrag geht. Bei einer Frage aus einem Chat (QUESTIONS FROM CHATS) oeffnet enter die Antwort, obwohl dort oft ein Ticket genannt ist. Weitere IDs im Text sind nie erreichbar. Im Chat-Tab gibt es das schon mit der Taste m.
+definition-of-done: m auf einem Eintrag oeffnet das genannte Ticket; bei mehreren erscheint die Auswahl wie im Chat; Test
+tags:
+  - tui
+blocked-by: []
+related: []
+commits: []
+created-at: 2026-12-30T00:54:27Z
+updated-at: 2026-12-30T00:54:27Z
+---
+
+# Aus einer Notification zu jedem Ticket springen, das darin vorkommt
+
+## Definition of Done
+
+- [ ] m auf einem Eintrag oeffnet das genannte Ticket; bei mehreren erscheint die Auswahl wie im Chat; Test
+- [ ] Das gilt fuer alle Abschnitte, auch fuer Fragen aus Chats; Test
+- [ ] esc fuehrt zurueck zum selben Eintrag; Test
+- [ ] Tickets im Logbook, im Archiv oder nur auf dem Ref oeffnen sich lesend oder sagen, wo sie liegen; Test
+- [ ] Release-Notiz in core/release/notes/<HANDLE>.md; Hilfe (?) stimmt
+
+## Options
+
+- [ ] brainstorm
+- [ ] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+## Progress
+
