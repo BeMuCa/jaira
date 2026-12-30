@@ -21,7 +21,7 @@ commits:
   - 683c90a3c462472f91fb07e73367124d25f4869f
   - 88c7ec8fe200308c1dac34bfe425a4e7470c72fa
 created-at: 2026-12-30T00:54:22Z
-updated-at: 2026-12-30T07:58:23Z
+updated-at: 2026-12-30T07:58:29Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -40,6 +40,7 @@ review-gaps: |-
   own lookup of a handle replaced by handlesOf (internal/cli/pr.go), which also knows filed tickets; left: the handle shape stands in four packages as its own pattern, that was so before (core/pr, core/gitrepo, core/validate)
   note: limit: some goals that say themselves what is wanted are still warned about: 'Wie Ticket 8, als Gast sieht man das Board nur lesend', 'Wie in Ticket 8, ohne Passwort kein Zugang', 'Everybody gets the same access to #12' (internal/cli/tickets.go pointer). Only a hint on stderr; the goal is written as typed.
   note: limit: some goals that point away get no warning: 'Like ticket 8, but for Node.js', a handle in lower case, a second reference after an unknown one (internal/cli/tickets.go pointer).
+  note: pre-existing: 'jaira update' deletes a person's own text in CLAUDE.md or AGENTS.md when it quotes the start marker of jaira's block; filed as XVEA6R.
 hunt-verdict: "fail: a narrowing word is taken for the end of the goal, whatever follows"
 test-verdict: "fail: criterion 3 is not met for such goals"
 blocker-rule: ""
