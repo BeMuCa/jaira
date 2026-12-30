@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:03:57Z
-updated-at: 2026-12-30T08:22:48Z
+updated-at: 2026-12-30T08:27:07Z
 updated-by: Berk
 claimed-by: C1QSWR-worker
 claimed-at: 2026-12-30T07:57:31Z
@@ -99,3 +99,4 @@ back-count: 2
 - **2026-12-30 08:22 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-30 08:22 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-30 08:22 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-30 08:27 · Berk** — bughunt: change: core/inbox/expiry.go:15 - class: a kind of fault that never expires but that nothing takes away once it is repaired (control:failed:, control:unreadable:; Received.over in core/inbox/box.go:629 answers false for RefusedCommand; mail:unreadable: is fine, Settle removes it). example: control:failed recorded, looked at, the fault is over, a clean fetch settles: the row is still listed 400 days later, until --ack; the comment ("for as long as they last") and docs/COMMANDS.md (an entry leaves 3/30 days after) say otherwise. Not a blocker: no data lost, --ack clears it, as before the change. ran: scratch test Record+MarkRead+Settle+Current at +400 days
