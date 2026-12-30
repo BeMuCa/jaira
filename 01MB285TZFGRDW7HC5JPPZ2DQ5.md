@@ -21,7 +21,7 @@ related: []
 follows: 01MAVJYVV2K84W0D10DQCN3SY9
 commits: []
 created-at: 2026-12-30T01:14:04Z
-updated-at: 2026-12-30T06:09:27Z
+updated-at: 2026-12-30T06:09:53Z
 updated-by: Berk
 claimed-by: PZ2DQ5-worker
 claimed-at: 2026-12-30T05:59:11Z
@@ -31,6 +31,9 @@ outcome-resolves: "layNotes and renderNotifications in internal/tui/inbox.go. Ch
 executed-by: opus-5-6 medium
 review-summary: none
 review-gaps: "noteRow.kind() went with the dimming; inbox.YourMove stays, the page of jaira web still reads it"
+test-verdict: "fail: see hunt-verdict"
+hunt-verdict: "fail: a reload can take the selected count row away (bughunt change note)"
+stop-after-fix: "true"
 ---
 
 # In den Notifications sieht man sofort, was zu welchem Abschnitt gehoert und ob er offen ist
