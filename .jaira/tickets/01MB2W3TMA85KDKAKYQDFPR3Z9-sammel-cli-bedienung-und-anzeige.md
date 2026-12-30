@@ -65,7 +65,7 @@ related: []
 commits:
   - 3c8b3a793a4b5e62a2ad1375edee4c615de9f2f3
 created-at: 2026-12-30T07:02:29Z
-updated-at: 2026-12-30T12:57:33Z
+updated-at: 2026-12-30T13:38:13Z
 updated-by: Sascha
 worker-on: "73ae-5413-18d7-ffe3-8431 2026-12-30T12:17:09Z"
 claimed-by: NVV6MG-2146652
@@ -76,13 +76,13 @@ outcome-what: show faltet lange Tickets (--full); dod --text/--todo nimmt Haken/
 outcome-why: "Rueckmeldungen und Funde: die Befehle zeigten oder aenderten Tickets anders als erwartet."
 outcome-resolves: "DoD 1-10, 13 belegt; 12 gebaut und getestet, offen nur 'go test ./... -race' (tests: affected); 11 superseded. Geprueft: nebenlaeufig (Umbenennen unter Ticket-Lock), Fehlerpfade, ungewoehnliche Eingaben (Zeilenumbrueche, CR), Rechte (InBoard fuer den neuen Pfad)."
 review-summary: none
-review-gaps: "hook role uses the existing personsLane instead of repeating its condition; rest kept: finished() has two callers, ItemProof has no twin, TitleHistory has one implementer by design"
-test-verdict: "fail: zweiter Bughunt, 2 Blocker (git-Index beim Umbenennen auf Datei-Boards; Ueberschrift mit doppeltem Leerzeichen)"
-hunt-verdict: "fail: bughunt done at 5b219aa8f, 3 change, 2 blocker"
-round: 2
+review-gaps: "correction removed the file-board rename and its git call; nothing else to clean"
+test-verdict: "fail: secrets hunt, 1 Blocker (export ueberschreibt eine zweite Datei desselben Tickets)"
+hunt-verdict: "fail: secrets hunt at 7e35f3629, 1 change blocker, 1 pre-existing"
+round: 3
 back-from: testing
 back-by: lane
-back-count: 1
+back-count: 2
 ---
 
 # Sammel: CLI-Bedienung und Anzeige
@@ -156,3 +156,21 @@ back-count: 1
 - **2026-12-30 12:57 · Sascha** — waiting: Tests nach Entfernen des Umbenennens auf Datei-Boards (bsrtzlhef) since 12:57
 - **2026-12-30 12:57 · Sascha** — testing: class: das Umbenennen der Datei auf Boards ohne Remote (nicht verlangt von der DoD, die von Export und Hook spricht) zieht git und halbe Schreibvorgaenge nach sich; example: die bughunt-Notizen 12:56; fix: an der Ursache - auf Datei-Boards nicht umbenennen (nur Ueberschrift), Ueberschrift vor dem Vergleich zusammenfassen.
 - **2026-12-30 12:57 · Sascha** — worked: testing on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 13:01 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 13:01 · Sascha** — waiting: bughunt der Korrektur 7e35f3629 (Subagent sonnet) since 13:01
+- **2026-12-30 13:11 · Sascha** — answer (the person, 2026-12-30): a mark on the ticket, at most 5; a sixth is refused.
+- **2026-12-30 13:12 · Sascha** — answer: Вопрос только, как это пометить: -> пометка на тикете, максимум 5
+- **2026-12-30 13:12 · Sascha** — answer: Один, не срочный: как делать «предлагать тикет следующим»? -> пометка на тикете, максимум 5
+- **2026-12-30 13:12 · Sascha** — answer: Как должно работать «предлагать это следующим»? -> пометка на тикете, максимум 5
+- **2026-12-30 13:22 · Sascha** — bughunt: change: core/ticket/retitle.go:28-34 - class: the heading is read as one line while a title may span several (NewBody writes it raw, core/ticket/body.go:28); example: create $'first line\nsecond line', then set title='fresh title' - frontmatter says 'fresh title', the body keeps '# first line' / 'second line' (setting it again does not help). Not a blocker: unusual input, the heading only stays as it was before this ticket; ran: create + set on a board without remote (exit 0)
+- **2026-12-30 13:22 · Sascha** — hunt report: 1 finding (1 change, 0 blockers), note on FPR3Z9 | read as a diff since 5b219aa8f: retitle.go, id.go, store.go (mutate), fpr3z9_test.go, release note, with refsync Export/Pull/PastTitles around them; tests core/ticket, core/refsync and selected internal/cli pass | not checked: full internal/cli suite; Windows/macOS
+- **2026-12-30 13:22 · Sascha** — bughunt: done at 7e35f3629 - fix check, 1 findings (1 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: .claude/skills/jaira/SKILL.md README.md core/gitrepo/index.go core/hook/example/notify.sh core/hook/hook.go core/refsync/refsync.go core/release/notes/FPR3Z9.md core/role/jaira/SKILL.md core/shipped/shipped.sha256 core/ticket/checklist.go core/ticket/fold.go core/ticket/fold_test.go core/ticket/id.go core/ticket/retitle.go core/ticket/store.go docs/AGENTS.md docs/COMMANDS.md internal/cli/checklist.go internal/cli/export.go internal/cli/fpr3z9_test.go internal/cli/hook.go internal/cli/hook_example_test.go internal/cli/lostraces_test.go internal/cli/refs.go internal/cli/sync.go internal/cli/tags.go internal/cli/tickets.go internal/cli/web_write.go
+- **2026-12-30 13:22 · Sascha** — Die Antwort zu 3AASF5 (13:11) kam, nachdem es nach Teamlead-Regel schon nach JJMX2F herausgenommen war; dort vermerkt. Frage an den Teamlead: (1) (Recommended) FPR3Z9 ohne 3AASF5 abschliessen, JJMX2F als naechstes; (2) 3AASF5 doch in FPR3Z9 bauen, vor dem Abschluss-Bughunt.
+- **2026-12-30 13:23 · Sascha** — decision (teamlead 2026-12-30): FPR3Z9 ohne 3AASF5 abschliessen, JJMX2F folgt danach.
+- **2026-12-30 13:23 · Sascha** — waiting: bughunt secrets only (Subagent sonnet), danach Abschluss-Bughunt, since 13:23
+- **2026-12-30 13:37 · Sascha** — bughunt: change: blocker: core/refsync/refsync.go:2634-2678 - class: the rename in Export assumes the new name is free or is the old file, and neither is checked; example: two files for one id (ID-aaa.md, ID-zzz.md, title zzz) with an uncommitted edit in ID-zzz.md: jaira export overwrites ID-zzz.md and removes ID-aaa.md, the edit is kept nowhere (before this change export wrote only to the file it had found). Same class, read only: on a case-insensitive filesystem a name differing from the new one only in case is one file, so WriteAtomic writes it and os.Remove(gone) deletes it. Narrow: needs a duplicate id file or a hand-capitalised name; blocker only because the rule counts data loss. ran: probe board, cp + hand edit + jaira export (exit 0, the edit is in no file afterwards)
+- **2026-12-30 13:37 · Sascha** — bughunt: pre-existing: internal/cli/tickets.go:839, core/hook/example/notify.sh:49-50 - class: ticket text written by anyone who can push to the board reaches the terminal with its control characters; example: a title holding ESC ]0;...BEL is printed raw by jaira show and by the hook script to /dev/tty; blame: 29a6fbb8 (show), the printf lines untouched by the ticket; ran: jaira set <id> title=<ESC sequence>; jaira show <id> | cat -v (^[ and ^G come through; hook line read only)
+- **2026-12-30 13:37 · Sascha** — hunt report: secrets only, 2 findings as notes on FPR3Z9 (1 change, 1 pre-existing) | read as the change diff plus the functions around it (writeAtomic, InBoard, localPath, hideHome, mutate, AppendNote); the listed files were not reread whole | not checked: macOS/Windows behaviour (read only), the delivery of the hook line to a real terminal
+- **2026-12-30 13:37 · Sascha** — secrets hunt: done at 7e35f3629 - 2 findings (1 change, 1 of them a blocker, 1 pre-existing); all 12 questions answered
+- **2026-12-30 13:38 · Sascha** — waiting: Tests nach dem Fix des Export-Blockers (bsbt303yx) since 13:38
+- **2026-12-30 13:38 · Sascha** — worked: testing on sonnet-5-6 medium (by jaira move)

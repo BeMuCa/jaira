@@ -199,3 +199,22 @@ func TestAWriterWaitingBesideARenameLands(t *testing.T) {
 		t.Errorf("%d notes landed", n)
 	}
 }
+
+// Export never writes over a second file of the ticket that holds the new name.
+func TestExportLeavesATakenNameAlone(t *testing.T) {
+	clone, h, _ := exportBoard(t)
+	mustCLI(t, clone, "claim", h)
+	mustCLI(t, clone, "export", h)
+	first := jsonCLI(t, clone, "show", h)["path"].(string)
+	mustCLI(t, clone, "set", h, "title=zzz")
+	other := filepath.Join(filepath.Dir(first), jsonCLI(t, clone, "show", h)["id"].(string)+"-zzz.md")
+	if err := os.WriteFile(other, []byte("written by hand\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := runCLI(t, clone, "export", h); err != nil {
+		t.Logf("export: %v\n%s", err, out)
+	}
+	if b, err := os.ReadFile(other); err != nil || string(b) != "written by hand\n" {
+		t.Errorf("the second file was written over: %q, %v", b, err)
+	}
+}

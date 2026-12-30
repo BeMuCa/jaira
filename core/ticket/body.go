@@ -25,7 +25,8 @@ type BodyOption struct {
 // drift from.
 func NewBody(title string, dod []string, options []BodyOption) string {
 	var b strings.Builder
-	b.WriteString("# " + title + "\n\n")
+	// One line: a heading ends where the line does.
+	b.WriteString("# " + strings.Join(strings.Fields(title), " ") + "\n\n")
 	b.WriteString("## Definition of Done\n\n")
 	// Several criteria are several boxes. One box per criterion is the whole
 	// point: the terminal lane's gate counts boxes, so criteria folded into one

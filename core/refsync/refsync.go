@@ -2637,7 +2637,14 @@ func (y *Syncer) Export(id string) (path, gone string, err error) {
 	if !ok {
 		old = path
 	} else if old != path {
-		gone = old
+		// A new name that is taken stays taken: it is a second file of this
+		// ticket with what somebody wrote in it, or, where case does not
+		// count, the file itself.
+		if _, err := os.Lstat(path); err == nil {
+			path = old
+		} else {
+			gone = old
+		}
 	}
 	// The old name too: it is read and removed.
 	for _, p := range []string{old, path} {
