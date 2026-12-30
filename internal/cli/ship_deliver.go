@@ -65,9 +65,9 @@ the default branch here.`,
 					return fail(ExitUsage, "no_such_ref", "ship branch: no default branch here; pass --base <remote>/<branch>")
 				}
 			}
-			var members []gitrepo.Member
+			var members []string
 			for _, m := range sh.Tickets {
-				members = append(members, gitrepo.Member{ID: m.ID, Handle: m.Handle})
+				members = append(members, m.Handle)
 			}
 			got, err := repo.Combine(sh.Name, base, members)
 			var conflict *gitrepo.ErrConflict
