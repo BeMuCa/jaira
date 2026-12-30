@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:20Z
-updated-at: 2026-12-30T09:37:08Z
+updated-at: 2026-12-30T09:37:11Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -39,7 +39,8 @@ claimed-at: 2026-12-30T09:26:11Z
   proof: core/role/jaira/SKILL.md section The lanes; jaira-worker, jaira-role-lane, jaira-dispatcher; core/lane/builtin/30-human.md
 - [x] Bestehende Tickets und eine aeltere jaira-Version lesen das Ticket weiter ohne Fehler; Test
   proof: core/ticket/question_test.go TestTheQuestionFieldIsReadableWithoutKinds
-- [ ] Release-Notiz in core/release/notes/<HANDLE>.md
+- [x] Release-Notiz in core/release/notes/<HANDLE>.md
+  proof: core/release/notes/98KPD2.md
 - [ ] Board, Notifications und --json zeigen Art und Text getrennt, ohne das Praefix; genau eine Stelle im Code liest und schreibt es; eine Frage, deren Text zufaellig mit 'task:' oder 'info:' anfaengt, bleibt eine Frage; Test
 
 ## Options
