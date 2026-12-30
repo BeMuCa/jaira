@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:25Z
-updated-at: 2026-12-30T11:29:15Z
+updated-at: 2026-12-30T11:29:17Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -90,3 +90,4 @@ back-count: 3
 - **2026-12-30 11:26 · Berk** — hunt report: 3 findings (2 change, 0 blockers, 1 pre-existing) as notes on PK12K2 | read as a diff since 95ddb0d06: pull.go, handover.go, handover_test.go, refsync.go, COMMANDS.md, release note; plus what it touches: refsync pull/refresh, Store.Load, TakeOver | not run: go test (only go build and two-clone probes)
 - **2026-12-30 11:26 · Berk** — bughunt: done at 3db9530e0 - fix check, 3 findings (2 change, 0 of them blockers, 1 pre-existing); concurrency, error paths, input, permissions checked; files: .claude/skills/jaira/SKILL.md core/refsync/refsync.go core/release/notes/PK12K2.md core/role/jaira/SKILL.md core/shipped/shipped.sha256 core/ticket/frontmatter.go core/ticket/frontmatter_test.go core/ticket/handover.go core/ticket/schema.go core/ticket/store.go docs/COMMANDS.md internal/cli/handover.go internal/cli/handover_test.go internal/cli/pull.go internal/cli/tickets.go internal/tui/diffpane_test.go internal/tui/hand.go internal/tui/hand_test.go internal/tui/helpmarks_test.go internal/tui/modal.go internal/tui/model.go internal/tui/settle.go internal/tui/signoff.go internal/tui/view.go
 - **2026-12-30 11:29 · Berk** — bughunt: change: internal/cli/tickets.go:880 - class: text another clone wrote reaches the terminal with its control characters (handMessage, core/ticket/handover.go:14, only collapses whitespace; row() at tickets.go:870 prints as is); example: a --message holding ESC]52;c;...BEL (clipboard write) or ESC[2J comes out raw in the new 'message' row and in the handover note of 'jaira show', while the inbox cleans the same text (inbox.Clean); not a blocker: whoever can write the ticket ref can already put the same bytes into title and goal, which print raw too (older than this change). Same text also goes to the message row of the TUI detail (internal/tui/view.go:1509), not run there. ran: probe board, jaira handover <id> bob --no-branch --message $'...' then jaira show <id> | cat -v
+- **2026-12-30 11:29 · Berk** — hunt report: 1 finding (1 change, 0 blockers), noted on PK12K2 | secrets-only closing reading: core/ticket/handover.go, internal/cli/handover.go, internal/tui/hand.go read whole, the other listed files as a diff of the ticket's commits | not run: the TUI rendering of control characters, no test suite; a commit file list showed me the ticket's file name, the file and commit messages were not read
