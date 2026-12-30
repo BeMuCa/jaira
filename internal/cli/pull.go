@@ -93,13 +93,22 @@ no ref to read, so there is nothing to take over.`,
 
 			ensureCommitHooks(s, cmd.ErrOrStderr())
 			// A file that was here already is only brought up to the ref: --steal takes the
-			// ticket all the same.
-			if t, lerr := s.Load(id); steal && lerr == nil && t.Assignee != "" && !peopleList().Same(t.Assignee, s.Actor) {
-				prev, terr := s.TakeOver(id, message, shownName)
-				if terr != nil {
-					return terr
+			// ticket all the same. A rejected one is not taken; what is printed below says
+			// how it comes back.
+			if steal && !got.RefGone && (got.AlreadyHere || got.Was != "") {
+				t, err := s.Load(id)
+				if err != nil {
+					return err
 				}
-				got = &refsync.Pulled{ID: id, Title: t.Title, Path: t.Path, TakenFrom: shownName(prev), Kept: got.Kept}
+				if t.Rejected.Kind == "" {
+					prev, taken, err := takeHere(s, t, message)
+					if err != nil {
+						return err
+					}
+					if taken {
+						got = &refsync.Pulled{ID: id, Title: t.Title, Path: t.Path, TakenFrom: shownName(prev), Kept: got.Kept}
+					}
+				}
 			}
 			tellUnwritten(cmd.ErrOrStderr(), message, got.TakenFrom)
 			if wt := pullWorktree(s, id, false); wt != "" && !g.jsonOut {

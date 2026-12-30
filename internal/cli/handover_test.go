@@ -510,6 +510,56 @@ func TestStealTakesATicketWhoseFileIsHere(t *testing.T) {
 	}
 }
 
+// The holder is who the remote says, not an unsent write of this clone that knows nothing of it.
+func TestTakingBesideAnUnsentWriteIsRefused(t *testing.T) {
+	for _, args := range [][]string{{"take"}, {"pull", "--steal"}} {
+		t.Run(args[0], func(t *testing.T) {
+			t.Setenv("JAIRA_USER", "")
+			ada, grace, h, _ := handOverSetup(t)
+			if out, err := runCLI(t, grace, "fetch"); err != nil {
+				t.Fatalf("%v\n%s", err, out)
+			}
+			if out, err := runAndSend(t, grace, "take", h); err != nil {
+				t.Fatalf("%v\n%s", err, out)
+			}
+			if out, err := runCLI(t, ada, "set", h, "goal=not sent"); err != nil {
+				t.Fatalf("%v\n%s", err, out)
+			}
+			args = append(args, h, "--message", "need it")
+			if out, err := runCLI(t, ada, args...); err == nil {
+				t.Errorf("it says it went through:\n%s", out)
+			}
+			if out, err := runAndSend(t, ada, "fetch"); err != nil {
+				t.Fatalf("%v\n%s", err, out)
+			}
+			if out, err := runAndSend(t, ada, args...); err != nil {
+				t.Fatalf("after the fetch: %v\n%s", err, out)
+			}
+			if got := jsonOf(t, ada, "show", h)["assignee"]; got != "ada" {
+				t.Errorf("it belongs to %v", got)
+			}
+			if got := inboxText(t, grace, "taken"); got != "need it" {
+				t.Errorf("grace reads %q", got)
+			}
+		})
+	}
+}
+
+// A ticket rejected on its ref is not taken with its file here, and the way back is said.
+func TestStealOfARejectedTicketSaysHowItComesBack(t *testing.T) {
+	t.Setenv("JAIRA_USER", "")
+	ada, grace, h, _ := handOverSetup(t)
+	if out, err := runCLI(t, grace, "fetch"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if out, err := runAndSend(t, grace, "reject", h, "--why", "not needed", "--force"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if out, err := runAndSend(t, ada, "pull", "--steal", h); err != nil || !strings.Contains(out, "delete this file and pull again") {
+		t.Errorf("%v\n%s", err, out)
+	}
+}
+
 func TestHandingOverToNobodyIsRefused(t *testing.T) {
 	t.Setenv("JAIRA_USER", "")
 	ada, _, h, _ := handOverSetup(t)

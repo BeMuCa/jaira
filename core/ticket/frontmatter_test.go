@@ -340,7 +340,7 @@ func TestRemoveTakesTheWholeEntry(t *testing.T) {
 // field that is new, one that is written over, a list and a new ticket.
 func TestAnyTextRoundTrips(t *testing.T) {
 	for _, start := range []string{"-", "- ", "--", "---", "?", "? ", "...", "=", "<<", "~", "|", "> ", "%", "@", "`", "!", "&a", "*a", "#", "[", "{", ",", "0x1", ".", "+", "\t", "\\", "\"", "'"} {
-		for _, text := range []string{start, start + "tests are red", start + "a: b"} {
+		for _, text := range []string{start, start + "tests are red", start + "a: b", start + "a\tb"} {
 			d, err := ParseDoc([]byte("---\nid: A\nold: here\n---\n"))
 			if err != nil {
 				t.Fatal(err)

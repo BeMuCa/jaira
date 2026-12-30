@@ -719,7 +719,7 @@ func needsQuoting(v string) bool {
 	if strings.TrimSpace(v) != v {
 		return true
 	}
-	if strings.ContainsAny(v, quotedChars) {
+	if strings.ContainsAny(v, quotedChars+"\t") { // a bare tab is dropped on reading
 		return true
 	}
 	// These start a list, a key, or the end of the document.
