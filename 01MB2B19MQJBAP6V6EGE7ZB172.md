@@ -21,7 +21,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:01Z
-updated-at: 2026-12-30T14:00:15Z
+updated-at: 2026-12-30T14:00:18Z
 updated-by: Berk
 claimed-by: GFSJHW-1878999
 claimed-at: 2026-12-30T13:32:57Z
@@ -36,7 +36,7 @@ review-gaps: |-
   note: limit: durations like "0.5ns0.5ns" or with an invisible character in front, written by hand, are read differently by page and cockpit, always inside the bounds
   note: limit: the look for a new pull request, the Workers tab, the watch of new folders, the reload of the web page, the overview message and the pull request watch keep no time and always say "last run not noted"
 hunt-verdict: "pass: fix check at 7393457f1, 0 blockers, 3 edges as notes (board.test.ts read in part only, its files unchanged since the suite of the review); closing hunt at de2ead851, 0 blockers"
-test-verdict: "pass: round after the review at 753fc9f5f: internal/tui whole, internal/cli (web, worker, fetch, journal, snapshot, release, version, steer, pr, refs), core/settings, mod, bgrun, release, wintrap and the shipped manifest green; cockpit: 153 tests around intervals, pull requests, cleanup, Overview and messages green, a new one for the minute interval; the page driven in a real terminal. The whole cockpit suite was green at de2ead851 (the review counted 1495). whole suite: not run yet"
+test-verdict: "pass: at 7393457f1 internal/tui whole green with a long temp path (the case the second review found red) and core/settings green; the rest unchanged since 753fc9f5f, where internal/cli (web, worker, fetch, journal, snapshot, release, version, steer, pr, refs), core/mod, bgrun, release, wintrap, the shipped manifest and the whole cockpit suite (1496 pass, 0 fail, run by the review) were green. DoD 1-7 checked, item 8 is left for the person. whole suite: not run yet"
 round: 5
 back-from: review
 back-by: lane
