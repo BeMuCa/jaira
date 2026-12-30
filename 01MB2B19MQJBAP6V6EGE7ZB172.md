@@ -1,7 +1,7 @@
 ---
 id: 01MB2B19MQJBAP6V6EGE7ZB172
 title: "Eine Settings-Seite zeigt alles, was jaira regelmaessig von selbst tut, und wie oft"
-status: review
+status: in-progress
 ready: true
 creator: Berk
 assignee: Berk
@@ -21,7 +21,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:01Z
-updated-at: 2026-12-30T13:49:58Z
+updated-at: 2026-12-30T13:49:59Z
 updated-by: Berk
 claimed-by: GFSJHW-1878999
 claimed-at: 2026-12-30T13:32:57Z
@@ -37,10 +37,10 @@ review-gaps: |-
   note: limit: the look for a new pull request, the Workers tab, the watch of new folders, the reload of the web page, the overview message and the pull request watch keep no time and always say "last run not noted"
 hunt-verdict: "pass: stop-after-fix, no hunt in round 4 (33 lines, no lock, no parser); closing hunt at de2ead851 with 0 blockers"
 test-verdict: "pass: round after the review at 753fc9f5f: internal/tui whole, internal/cli (web, worker, fetch, journal, snapshot, release, version, steer, pr, refs), core/settings, mod, bgrun, release, wintrap and the shipped manifest green; cockpit: 153 tests around intervals, pull requests, cleanup, Overview and messages green, a new one for the minute interval; the page driven in a real terminal. The whole cockpit suite was green at de2ead851 (the review counted 1495). whole suite: not run yet"
-round: 4
+round: 5
 back-from: review
 back-by: lane
-back-count: 1
+back-count: 2
 review-verdict: "send-back: a failed gate - TestThePageSaysThatTheEntryCannotBeRead fails wherever the temp folder's path is longer than 10 characters, as on the macOS and Windows runners of the pull request; items 1 to 7 are met otherwise, item 8 is the person's"
 review-round: 4
 review-verdict-gaps: |-
@@ -141,3 +141,4 @@ stop-after-fix: "true"
 - **2026-12-30 13:49 · Berk** — review: ran at 753fc9f5f: core/settings, shipped, bgrun, selfupdate, snapshot, web, mod, role (shipped version), wintrap, refsync whole, internal/cli (-run Fetch|Web|Watch|Listen|Settings|Release|SelfUpgrade|Poll) green; cockpit suite 1496 pass, 0 fail; internal/tui green but for the one test of the blocker, with a long TMPDIR. Page tried by hand on a throwaway board: 5s refused with the reason, 3m counts, a board without a remote says 'last run not noted'.
 - **2026-12-30 13:49 · Berk** — review: done at 753fc9f5f
 - **2026-12-30 13:49 · Berk** — review: TestThePageSaysThatTheEntryCannotBeRead (internal/tui/recurring_test.go:137) fails where TMPDIR is longer than 10 characters, so on the macOS and Windows runners of the pull request. Repeat: TMPDIR=<folder with a long path> go test ./internal/tui -run TestThePageSaysThatTheEntryCannotBeRead. Cause: the path of settings.json in the problem line above the list wraps, the page grows past the terminal. Give that line a fixed height or a short path; that closes the 60x16 edge too.
+- **2026-12-30 13:49 · Berk** — worked: review on opus-5-6 medium (by jaira move)
