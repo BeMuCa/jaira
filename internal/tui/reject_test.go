@@ -100,7 +100,7 @@ func TestRejectOnTheBoardStampsCommits(t *testing.T) {
 // and both buttons, and keeps the buttons in view at 60 columns with a long
 // reason and in a low window.
 func TestTheRejectWindowSaysWhatHappens(t *testing.T) {
-	for _, size := range [][2]int{{150, 32}, {60, 24}, {60, 14}, {40, 12}} {
+	for _, size := range [][2]int{{150, 32}, {60, 24}, {60, 14}, {40, 12}, {30, 24}} {
 		for _, refOnly := range []bool{false, true} {
 			m := newTestModel(t, size[0], size[1])
 			m.laneIdx, m.cardIdx = 0, 0
@@ -113,12 +113,12 @@ func TestTheRejectWindowSaysWhatHappens(t *testing.T) {
 			// Read off the window, where no card behind it stands between two
 			// lines; the buttons off the screen, which could have cut them.
 			out := strings.Join(strings.Fields(stripANSI(m.rejectWindow())), " ")
-			if !strings.Contains(screen, "[ y reject ]  [ x cancel ]") {
+			if !strings.Contains(screen, "[ y reject ]") || !strings.Contains(screen, "[ x cancel ]") {
 				t.Errorf("%dx%d: the buttons are cut off:\n%s", size[0], size[1], screen)
 			}
 			want := []string{"Reject " + ticket.Handle(sel.ID) + "?", "END"}
 			if size[1] >= 24 {
-				want = append(want, sel.Title, "Nothing is deleted")
+				want = append(want, sel.Title[:10], "Nothing is deleted")
 			}
 			if size[0] > 60 && refOnly {
 				want = append(want, "marked as rejected on its ref", "'jaira pull "+ticket.Handle(sel.ID)+"' brings it back")

@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
 	"github.com/BeMuCa/jaira/core/ticket"
 )
@@ -75,6 +76,10 @@ func (m *Model) rejectWindow() string {
 	goes := strings.Split(wrap(rejectGoes(t), w, 0), "\n")
 	why := strings.Split(wrap("reason (may stay empty): "+m.input+cursor, w, 0), "\n")
 	foot := []string{reject + "  " + cancel}
+	if lipgloss.Width(foot[0]) > w {
+		foot = []string{reject, cancel}
+	}
+	buttons := len(foot)
 	for _, l := range strings.Split(wrap(hint, w, 0), "\n") {
 		foot = append(foot, styMeta.Render(l))
 	}
@@ -82,7 +87,7 @@ func (m *Model) rejectWindow() string {
 	gap := []string{""}
 	room := m.modalContent() - len(head) - len(foot)
 	if room < 1 {
-		foot, room = foot[:1], m.modalContent()-len(head)-1 // the buttons name their keys
+		foot, room = foot[:buttons], m.modalContent()-len(head)-buttons // the buttons name their keys
 	}
 	if len(goes)+len(why)+3 > room {
 		why = why[max(0, len(why)-max(1, room-3-len(goes))):]
