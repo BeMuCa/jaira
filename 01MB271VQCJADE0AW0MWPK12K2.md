@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:25Z
-updated-at: 2026-12-30T11:17:15Z
+updated-at: 2026-12-30T11:18:17Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -82,3 +82,4 @@ back-count: 2
 - **2026-12-30 11:17 · Berk** — bughunt: change: internal/cli/pull.go:103 - class: a --steal that attempts no take falls through to lines written for other outcomes. Example: file here, holder grace rejects, 'pull --steal <id> --message x' exits 0 and prints 'the message was not written: nobody else held the ticket' although grace holds it (also reachable for RefGone, read only); run a second time it prints only that line and 'is already here', with nothing saying it is rejected or not taken (up to 98aedd6df this path was refused with 'rejected, and off the board', as 'take' still is). ran: scratch test in a copy, both runs
 - **2026-12-30 11:17 · Berk** — hunt report: 2 findings, 2 change (1 blocker), 0 pre-existing, notes on PK12K2 | read as a diff since 98aedd6df: refsync.go, frontmatter.go, frontmatter_test.go, handover.go, handover_test.go, pull.go, with their callers and callees; no module read whole this round | not run: the TUI take path and the RefGone message (read only), the full test suite; probed and fine: unsent write with unchanged holder, tab and other control characters round-trip
 - **2026-12-30 11:17 · Berk** — bughunt: done at 95ddb0d06 - fix check, 2 findings (2 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: .claude/skills/jaira/SKILL.md core/refsync/refsync.go core/release/notes/PK12K2.md core/role/jaira/SKILL.md core/shipped/shipped.sha256 core/ticket/frontmatter.go core/ticket/frontmatter_test.go core/ticket/handover.go core/ticket/schema.go core/ticket/store.go docs/COMMANDS.md internal/cli/handover.go internal/cli/handover_test.go internal/cli/pull.go internal/cli/tickets.go internal/tui/diffpane_test.go internal/tui/hand.go internal/tui/hand_test.go internal/tui/helpmarks_test.go internal/tui/modal.go internal/tui/model.go internal/tui/settle.go internal/tui/signoff.go internal/tui/view.go
+- **2026-12-30 11:18 · Berk** — testing: finding 1 of the third hunt is the same kind of fault as in the second: 'pull --steal' of a ticket whose file is here judges the holder from this clone's state while a write waits unsent. It goes back; the correction takes that path out instead of adding a check. The count of returns stays as it is.
