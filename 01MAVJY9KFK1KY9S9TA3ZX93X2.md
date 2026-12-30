@@ -20,7 +20,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:30Z
-updated-at: 2026-12-30T01:48:09Z
+updated-at: 2026-12-30T01:48:39Z
 updated-by: Berk
 claimed-by: ZX93X2-worker
 claimed-at: 2026-12-27T23:48:38Z
@@ -30,8 +30,8 @@ outcome-why: "The chat listed everybody who was active in 30 days, also people w
 outcome-resolves: "All items but the one a person sees. Class: every path that wrote the key unasked goes through Box.PublishKey, which asks for a mailbox first. Checked: concurrency (off is read again on the newest list inside the leased write and once more before a message goes out; a kept yes never undoes an off), error paths (offline and unshared boards keep the yes, a refused push keeps it and is told, no git repository is an error), input (joined lines, token twice, two people in one clone, a name not linked yet), permissions (a key a stranger puts on a line can make that person's computer add its public key too; it is told)."
 review-summary: "none"
 review-gaps: "the second list of who can be chatted with (Chat tab and jaira web) is one function now, inbox.CircleOf; the reading of the recent authors in both went with its last caller, 'jaira people' still uses it. Left: identity.LinkEntry beside cli linkName, since one runs inside the leased write of the key and refuses a taken name, the other pushes on its own and is silent"
-test-verdict: "fail: 'mailbox on' offline with the mailbox on already answers with an error"
-hunt-verdict: "fail: bughunt done at 6ac5bb150, 3 change, 1 blocker (key on a second line when the fetched list has the person under their git name)"
+test-verdict: "pass on 25501991c: all changed packages whole, by hand two writers, a refused push, offline"
+hunt-verdict: "fail: bughunt done at 25501991c, 1 blocker (a person the fetched list knows only by git email gets a second line)"
 round: 4
 back-from: testing
 back-by: lane
