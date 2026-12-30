@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:25Z
-updated-at: 2026-12-30T12:49:35Z
+updated-at: 2026-12-30T13:05:53Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -49,6 +49,18 @@ review-check: |-
   4. Die Karte 'Sort the tags' waehlen und T druecken (grosses T): das Fenster sagt, dass grace das Ticket hat und es erfaehrt. Einen anderen Satz tippen, Enter: unten steht 'is yours, taken over from grace'.
   5. Mit Enter das Ticket 'Sort the tags' oeffnen: in der Zeile message steht 'ada took it over:' mit dem Satz aus Schritt 4. Mit esc zurueck.
   6. Mit q das Board verlassen und Enter druecken: dasselbe Board geht als grace auf. i druecken: unter HANDED TO YOU steht bei 'Write the docs' der Satz aus Schritt 3, unter TAKEN OVER bei 'Sort the tags' der Satz aus Schritt 4.
+review-verdict: "accept: every definition-of-done item is met and seen working on a throwaway board as two people; no blocker. The affected tests pass; the whole suite was not run (it runs once before the pull request)."
+review-round: 4
+review-verdict-gaps: |-
+  note: edge: while the window of H or T is open, an error that arrives in the background closes it and the message typed so far is gone; nothing was sent. Fix: a case modeHand in notify (internal/tui/model.go), as modeSettle has.
+  note: edge: when two people take the same ticket one after the other between two fetches, its first holder sees the second one's message, which was meant for the first taker.
+  note: edge: 'jaira pull --steal --message' of a rejected ticket whose file is here names 'jaira take', which then refuses it; plain 'jaira pull' says the way back.
+  note: limit: the three edges above are left on the word of the teamlead decision of 2026-12-30 (at the end of the hunts only lost data, unwanted writes, leaks, crashes and broken criteria are corrected).
+  note: limit: H takes the branch of an earlier 'jaira handover' off the ticket and the window does not say so; the branch still stands in the notes.
+  note: elsewhere: older than this change: 'jaira take' beside a change that was not sent yet can say 'already yours' or lose against the remote when it is sent; jaira reports the loss then.
+  note: elsewhere: older than this change: control characters in a text are printed as they are by 'jaira show', in the message as in title and goal.
+  note: elsewhere: older than this change: a ticket filed in somebody's logbook can be taken over without a word about it.
+  note: elsewhere: older than this change, core/refsync/refsync.go assignmentEntries: a ticket a person creates for themselves is listed under their own HANDED TO YOU, without a sender, until somebody changes it (seen on the demo board).
 ---
 
 # Ein Ticket auf dem Board uebergeben, mit einer Nachricht an den Empfaenger
