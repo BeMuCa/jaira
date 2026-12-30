@@ -21,7 +21,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:01Z
-updated-at: 2026-12-30T11:15:52Z
+updated-at: 2026-12-30T11:15:55Z
 updated-by: Berk
 claimed-by: 7ZB172-worker
 claimed-at: 2026-12-30T11:03:08Z
@@ -43,7 +43,8 @@ claimed-at: 2026-12-30T11:03:08Z
   proof: core/settings/recurring_test.go TestEveryTimerIsOnThePageOrSaysWhyNot
 - [x] Release-Notiz in core/release/notes/<HANDLE>.md
   proof: core/release/notes/7ZB172.md
-- [ ] Je Aufgabe steht dort auch, was sie ausserhalb des Abstands ausloest, z. B. Refs holen: beim Start des Boards und bei Befehlen wie pull, msg, handover und reject; Test
+- [x] Je Aufgabe steht dort auch, was sie ausserhalb des Abstands ausloest, z. B. Refs holen: beim Start des Boards und bei Befehlen wie pull, msg, handover und reject; Test
+  proof: Recurring.Also; TestThePageNamesTheCommandsThatFetch reads the commands that fetch off the code
 
 ## Options
 
