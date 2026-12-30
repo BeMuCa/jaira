@@ -65,24 +65,38 @@ related: []
 commits:
   - 3c8b3a793a4b5e62a2ad1375edee4c615de9f2f3
 created-at: 2026-12-30T07:02:29Z
-updated-at: 2026-12-30T13:38:13Z
+updated-at: 2026-12-30T14:21:05Z
 updated-by: Sascha
 worker-on: "73ae-5413-18d7-ffe3-8431 2026-12-30T12:17:09Z"
-claimed-by: NVV6MG-2146652
-claimed-at: 2026-12-30T12:17:40Z
+claimed-by: NVV6MG-830541
+claimed-at: 2026-12-30T14:02:30Z
 question: ""
 executed-by: sonnet-5-6 medium
 outcome-what: show faltet lange Tickets (--full); dod --text/--todo nimmt Haken/Beleg (--keep); neuer Titel zieht Ueberschrift und Dateiname nach; tasks/tags je Tafel des Tickets; Hook bekommt JAIRA_STATUS_ROLE. 3AASF5 nach JJMX2F.
 outcome-why: "Rueckmeldungen und Funde: die Befehle zeigten oder aenderten Tickets anders als erwartet."
 outcome-resolves: "DoD 1-10, 13 belegt; 12 gebaut und getestet, offen nur 'go test ./... -race' (tests: affected); 11 superseded. Geprueft: nebenlaeufig (Umbenennen unter Ticket-Lock), Fehlerpfade, ungewoehnliche Eingaben (Zeilenumbrueche, CR), Rechte (InBoard fuer den neuen Pfad)."
-review-summary: none
-review-gaps: "correction removed the file-board rename and its git call; nothing else to clean"
-test-verdict: "fail: secrets hunt, 1 Blocker (export ueberschreibt eine zweite Datei desselben Tickets)"
-hunt-verdict: "fail: secrets hunt at 7e35f3629, 1 change blocker, 1 pre-existing"
-round: 3
-back-from: testing
+review-summary: "Full review of 3c8b3a793..8484447b3. jaira show folds older notes of a ticket over 12000 bytes (--full, --json unfolded); dod --text/--todo removes tick and proof and keeps the proof as a note (--keep); a new title rewrites jaira's own heading and, on a ref board, export/hook rename the file; tasks and tags judge done by the ticket's own board; the hook gets JAIRA_STATUS_ROLE and the example uses it. Not done here: 3AASF5 (moved to JJMX2F)."
+review-gaps: |-
+  blocker: DoD 2 - core/ticket/fold.go:20 heldNote folds open findings that start "testing: note: edge:" or "review:" (reproduced: both folded once 6 newer notes exist on a long ticket), so the review lane grep over `jaira show` (core/lane/builtin/40-review.md:98) silently finds none; hold these leads and test them
+  note: edge: core/board/announce.go:53 still tells every agent that proofs stay as they are next to `dod --text`; say that rewording a ticked item unticks it (changes every installed block)
+  note: limit: DoD 12 stays open only for `go test ./... -race`, which waits for the run before acceptance (tests: affected)
+  note: elsewhere: core/refsync/refsync.go Export overwrites the first-by-name file of a ticket with two files when it is unreadable, older than this change (bughunt 14:00)
+  note: elsewhere: internal/cli/tickets.go show and core/hook/example/notify.sh print ticket text with its control characters, older than this change (bughunt 13:37)
+test-verdict: "pass: betroffene Tests gruen (internal/cli Auswahl, core/ticket, core/refsync, core/hook, core/gitrepo, wintrap, shipped-Hash); Verhalten auf Probe-Tafel nachgespielt, zwei Schreiber beide gelandet; whole suite: not run yet (DoD 12 bleibt offen)"
+hunt-verdict: "pass: bughunt done at 8484447b3, 0 offene change-Blocker; Abschluss-Bughunt laut decision (teamlead 2026-12-30) ausgelassen; secrets hunt lief, 1 Blocker behoben; pre-existing: GR4D7T, Export-Randfall als Notiz"
+round: 4
+back-from: review
 back-by: lane
-back-count: 2
+back-count: 1
+review-verdict: "send-back: DoD 2 - open findings (testing: note: edge:, review:) are folded away by jaira show on a long ticket"
+review-round: 3
+review-verdict-gaps: |-
+  blocker: DoD 2 - core/ticket/fold.go:20 heldNote folds open findings that start "testing: note: edge:" or "review:" (reproduced: both folded once 6 newer notes exist on a long ticket), so the review lane grep over `jaira show` (core/lane/builtin/40-review.md:98) silently finds none; hold these leads and test them
+  note: edge: core/board/announce.go:53 still tells every agent that proofs stay as they are next to `dod --text`; say that rewording a ticked item unticks it (changes every installed block)
+  note: limit: DoD 12 stays open only for `go test ./... -race`, which waits for the run before acceptance (tests: affected)
+  note: elsewhere: core/refsync/refsync.go Export overwrites the first-by-name file of a ticket with two files when it is unreadable, older than this change (bughunt 14:00)
+  note: elsewhere: internal/cli/tickets.go show and core/hook/example/notify.sh print ticket text with its control characters, older than this change (bughunt 13:37)
+review-check: "1. cd ~/projects/.worktrees/jaira-fpr3z9 && go build -o /tmp/jaira-fpr3z9 ./cmd/jaira && /tmp/jaira-fpr3z9 show FPR3Z9  -> older notes appear as \"note(s) folded\" lines  2. /tmp/jaira-fpr3z9 show FPR3Z9 --full  -> every note is printed  3. in a throwaway repo with a ticket: tick item 1 with a proof, then dod <id> 1 --text \"other\"  -> it says unticked, proof removed  4. set <id> title=\"new name\"  -> the heading under the frontmatter shows the new name"
 ---
 
 # Sammel: CLI-Bedienung und Anzeige
@@ -174,3 +188,17 @@ back-count: 2
 - **2026-12-30 13:37 · Sascha** — secrets hunt: done at 7e35f3629 - 2 findings (1 change, 1 of them a blocker, 1 pre-existing); all 12 questions answered
 - **2026-12-30 13:38 · Sascha** — waiting: Tests nach dem Fix des Export-Blockers (bsbt303yx) since 13:38
 - **2026-12-30 13:38 · Sascha** — worked: testing on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 13:51 · Sascha** — worked: optimize on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 13:52 · Sascha** — waiting: Abschluss-Bughunt (Subagent sonnet) since 13:52
+- **2026-12-30 14:00 · Sascha** — bughunt: pre-existing: core/refsync/refsync.go:2662 (Export) - class: with two files of one ticket, what Replacing keeps is the file LoadFile resolves to (the first READABLE one with that id), not the file written over (old = localPath = the first by NAME); example: a second file <id>-0zz.md without frontmatter (hand text; a conflict-marked file is the same class) sorts before <id>-a-change.md, title set to 0zz, 'jaira export' exits 0, the file is overwritten and its text is kept nowhere. The new taken-name check only helps when the second file sorts AFTER the first (the order TestExportLeavesATakenNameAlone uses). Pre-existing although lines 2634/2656 blame to 3c8b3a793: they only rename path to old; 3c8b3a793^ already wrote to localPath and kept LoadFile's content. ran: scratch copy, go test ./internal/cli -run TestProbeTakenFirst (title 0zz: text found nowhere under the test dir; title zzz: untouched)
+- **2026-12-30 14:00 · Sascha** — hunt report: 1 finding (0 change, 1 pre-existing), note on FPR3Z9; no defect of this change found in the correction or in body.go | read whole: core/ticket/body.go; as a diff since 7e35f3629: core/refsync/refsync.go (with Export, localPath, resolve/idIndex, retitle, export.go around it), internal/cli/fpr3z9_test.go | not checked: a case-insensitive filesystem (read only); the full suite was not run. Seen beyond the id: the session start showed the last commit subjects, and a git diff --stat showed the ticket file's name; its content was not read
+- **2026-12-30 14:00 · Sascha** — bughunt: done at 8484447b3 - fix check, 1 findings (0 change, 0 of them blockers, 1 pre-existing); concurrency, error paths, input, permissions checked; files: .claude/skills/jaira/SKILL.md README.md core/gitrepo/index.go core/hook/example/notify.sh core/hook/hook.go core/refsync/refsync.go core/release/notes/FPR3Z9.md core/role/jaira/SKILL.md core/shipped/shipped.sha256 core/ticket/body.go core/ticket/checklist.go core/ticket/fold.go core/ticket/fold_test.go core/ticket/id.go core/ticket/retitle.go core/ticket/store.go docs/AGENTS.md docs/COMMANDS.md internal/cli/checklist.go internal/cli/export.go internal/cli/fpr3z9_test.go internal/cli/hook.go internal/cli/hook_example_test.go internal/cli/lostraces_test.go internal/cli/refs.go internal/cli/sync.go internal/cli/tags.go internal/cli/tickets.go internal/cli/web_write.go
+- **2026-12-30 14:00 · Sascha** — testing: note: edge: Export mit zwei Dateien eines Tickets, unlesbare zweite sortiert zuerst - wird ohne Sicherung ueberschrieben; aelter als dieses Ticket (bughunt 14:00).
+- **2026-12-30 14:00 · Sascha** — testing: Lese-Limit: 4 Lesungen. Offene Blocker: keine - der letzte Bughunt (8484447b3) fand nichts aus dieser Aenderung. Es fehlt nur der Abschluss-Bughunt ueber alles. Ich wuerde ihn lassen: (1) (Recommended) ohne Abschluss-Bughunt weiter in review, das liest den ganzen Diff frisch; (2) einen Abschluss-Bughunt erlauben.
+- **2026-12-30 14:01 · Sascha** — decision (teamlead 2026-12-30): hunt: option 1 - no closing hunt, no open blocker; on to review, which reads the diff fresh.
+- **2026-12-30 14:01 · Sascha** — worked: testing on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 14:02 · Sascha** — waiting: review (eigener Tab, run-lane.sh) since 14:02
+- **2026-12-30 14:20 · Sascha** — review: done at 8484447b3
+- **2026-12-30 14:20 · Sascha** — review: blocker: DoD 2 - core/ticket/fold.go:20 heldNote does not hold notes starting 'testing: note: edge:' or 'review:'; on a long ticket jaira show folds them, and the grep in core/lane/builtin/40-review.md:98 finds nothing. Fix: hold both leads, add them to fold_test.go.
+- **2026-12-30 14:20 · Sascha** — worked: review on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 14:21 · Sascha** — waiting: Tests zum Review-Blocker DoD 2 (bf5f2fkvm) since 14:21

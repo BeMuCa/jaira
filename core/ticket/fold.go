@@ -17,7 +17,7 @@ const (
 // heldNote is a note the short view never folds: what a person decided or
 // sent back, a question, and a finding still open. A note says which it is in
 // its first words, or with fix-now:, OPEN or NOT FIXED anywhere.
-var heldNote = regexp.MustCompile(`^(?i:decision\b|entscheidung\b|answer:|antwort:|given back from |sent back to |explain:|accepted from |abnahme\b|question\b|frage\b|needs you:|note:|bughunt\b)|fix-now:|\bOPEN\b|\bOFFEN\b|NOT FIXED`)
+var heldNote = regexp.MustCompile(`^(?i:decision\b|entscheidung\b|answer:|antwort:|given back from |sent back to |explain:|accepted from |abnahme\b|question\b|frage\b|needs you:|note:|bughunt\b|(?:testing|review|critique|optimize):)|fix-now:|\bOPEN\b|\bOFFEN\b|NOT FIXED`)
 
 // FoldNotes is body with the older notes of a long ticket folded: each run of
 // them becomes one line naming full, the command that shows everything. The

@@ -707,8 +707,8 @@ thinking they have seen everything.
 A long ticket (a body over 12000 bytes) is shown short: every older run of
 notes is folded into one line that names --full. The newest five notes are
 never folded, nor is one that records a decision, a question or an open finding
-(it starts with decision, answer:, question, note:, bughunt, "Given back
-from", or says fix-now:, OPEN or NOT FIXED). --full shows everything, and so does
+(it starts with decision, answer:, question, note:, bughunt, testing:,
+review:, critique:, optimize:, "Given back from", or says fix-now:, OPEN or NOT FIXED). --full shows everything, and so does
 --json.
 
 --brief prints one line of JSON with only what a chat about the ticket needs:
