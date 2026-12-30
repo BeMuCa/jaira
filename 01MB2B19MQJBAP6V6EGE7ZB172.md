@@ -1,7 +1,7 @@
 ---
 id: 01MB2B19MQJBAP6V6EGE7ZB172
 title: "Eine Settings-Seite zeigt alles, was jaira regelmaessig von selbst tut, und wie oft"
-status: in-progress
+status: critique
 ready: true
 creator: Berk
 assignee: Berk
@@ -138,3 +138,4 @@ stop-after-fix: "true"
 - **2026-12-30 13:21 · Berk** — review: fix-now: three edges, details in review-gaps. 1. Last run is noted where a timer fires, not where the task runs (internal/tui/refs.go:176, model.go:1377 and :1391, register.tsx:974). 2. The minute timer skips intervals by a few ms (register.tsx:2478 and :972). 3. The web-fetch sentence promises 10 minutes for the other projects also when the interval is longer (core/settings/recurring.go, core/web/hub.go:176).
 - **2026-12-30 13:21 · Berk** — worked: review on opus-5-6 medium (by jaira move)
 - **2026-12-30 13:26 · Berk** — round 4, lean (stop-after-fix set): the three fix-now edges of the review, 33 lines, no lock and no parser. The schedule of the fetch reads its own mark (fetch-tried), so a board without a remote does not try with every tick.
+- **2026-12-30 13:26 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
