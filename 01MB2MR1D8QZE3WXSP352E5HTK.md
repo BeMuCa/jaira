@@ -26,7 +26,7 @@ commits:
   - b5df4364a7846a6eea63859ff9a88dc56e1c69a5
   - 82392089771ad8b65d89408584d39966af9e7650
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T06:59:00Z
+updated-at: 2026-12-30T07:10:02Z
 updated-by: Berk
 claimed-by: 2E5HTK-worker
 claimed-at: 2026-12-30T05:26:41Z
@@ -160,3 +160,4 @@ question: ""
 - **2026-12-30 06:57 · Berk** — hunt report: 3 findings, 1 change (no blocker), 2 pre-existing, all as notes here | secrets only: read core/people/people.go and store.go, core/inbox/trust.go, mailbox.go, keys.go, box.go and private.go, core/identity/identity.go and name.go, internal/cli/name.go, whoami.go, people.go and mailbox.go; fetch.go, refs.go, refsync.go, the docs only around the change; tickets.go and the other files of 0PME2J not hunted | not checked: Windows file rights, a real ssh remote, a real browser on the page; before starting I read the decision notes of this ticket, as the teamlead asked, and saw the class of BBP583, which is not reported again
 - **2026-12-30 06:57 · Berk** — secrets hunt: done at 7ec5d2d7a - 3 findings (1 change, 0 of them blockers, 2 pre-existing); all 12 questions answered
 - **2026-12-30 06:58 · Berk** — Criterion 7 was the worker's own and said 'on no other person's line any more'. The secrets reading showed a case where that does not hold (git name changed before 'whoami --set'), so it now names its condition; the case is a note: line in review-gaps.
+- **2026-12-30 07:10 · Berk** — bughunt: change: blocker: internal/cli/name.go:199 (Left filled inside the people.Update closure), printed at name.go:570, in settleName before its error, and in --json other_keys - class: a list write that failed is reported as done, for every failure after the change function ran (refused push, network lost at the push, ErrBusy); example: his key is on her line, the remote refuses the push, 'jaira whoami --set Bob' exits 0 and says 'The people list does not have it yet', then 'only this computer's came along' and 'What you sent from the line Ada L ... does not count as yours any more: send it again'. Nothing moved: the list is byte for byte the same, his key still stands on her line and his messages still count, so he sends them twice; --json has published false and left filled; 'jaira init' with n + a name prints the same two lines; ran: scratch test in internal/cli on oldSharedLine with a pre-receive hook that exits 1
