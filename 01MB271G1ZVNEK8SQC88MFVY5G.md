@@ -23,7 +23,7 @@ commits:
   - c8649a014177e82a4c65a33cb05550a3819f9584
   - 557617e0a9d345b58da3d31b5f905da7f106d586
 created-at: 2026-12-30T00:54:13Z
-updated-at: 2026-12-30T01:58:27Z
+updated-at: 2026-12-30T01:58:31Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -149,3 +149,4 @@ question: ""
 - **2026-12-30 01:57 · Berk** — hunt report: 2 findings, both change, no blocker, as notes on MFVY5G | read as a diff since c8649a014: anybranch.go, derive.go and their tests, with the callers of CommitsForTicket and CommitsOnAnyBranch, Repo.Diff, MergeCommits and ticketDiff; no module read whole | missing, short, blob and tree ids as recorded commits, and files named HEAD or deadbeef, were tried and hold; the commit-order and any-branch tests pass; the full suite was not run; Windows not checked. Before the hunt I had seen the coordinator messages copied into my start and the names of the changed files in git diff --stat, the ticket file name included
 - **2026-12-30 01:57 · Berk** — bughunt: done at 557617e0a - fix check, 2 findings (2 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/gitrepo/anybranch.go core/gitrepo/anybranch_test.go core/gitrepo/derive.go core/gitrepo/derive_test.go core/release/notes/MFVY5G.md internal/tui/diffpane.go internal/tui/diffpane_test.go
 - **2026-12-30 01:58 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-30 01:58 · Berk** — waiting: frische Pruefung (review) since 02:58
