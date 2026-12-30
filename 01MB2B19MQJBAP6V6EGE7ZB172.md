@@ -21,7 +21,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:01Z
-updated-at: 2026-12-30T12:38:42Z
+updated-at: 2026-12-30T12:38:46Z
 updated-by: Berk
 claimed-by: 7ZB172-worker
 claimed-at: 2026-12-30T12:32:21Z
@@ -105,3 +105,4 @@ back-count: 2
 - **2026-12-30 12:34 · Berk** — worked: critique on opus-5-6 low (by jaira move)
 - **2026-12-30 12:34 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
 - **2026-12-30 12:38 · Berk** — bughunt: change: internal/tui/recurring.go:181 - edge, no blocker - class: the page of recurring tasks grows past a small terminal when the new EveryProblem line stands above the list, since it takes 2-3 lines from the chosen row, which keepInView (newtickets.go:130) never cuts; example: {"every":"often"} at 60x16, rows fetch, other-computers and cockpit-messages (3 of 24) come out higher than 16 lines, after a refused save 11 rows do; at 40x24 row fetch; without the problem line none does, and 80x16 and 80x24 are fine. The new test looks at the first row at 60x20 only; ran: scratch test counting the lines of settingsScreen.render for every row, with and without the bad entry
+- **2026-12-30 12:38 · Berk** — bughunt: change: core/mod/builtin/jaira-cockpit/hooks/intervals.ts:26 - edge, no blocker - class: texts durationOf still reads otherwise than Go does (settings.go:1080 every: TrimSpace + ParseDuration), so the cockpit runs at another interval than the page shows; two causes: line 29 checks the sum while Go cuts each part to whole nanoseconds, and JS trim() and Go TrimSpace differ on two characters; example: "0.5ns0.5ns" is 1ns here (so the minimum) and no time in Go (so the default); "10m" behind a U+FEFF is 10m here and the default in Go, behind a U+0085 the other way round. Only by editing settings.json by hand, the result stays inside the bounds; ran: durationOf in node and time.ParseDuration in a scratch test on the same texts (TrimSpace on U+FEFF/U+0085: from the Unicode White_Space list, not run)
