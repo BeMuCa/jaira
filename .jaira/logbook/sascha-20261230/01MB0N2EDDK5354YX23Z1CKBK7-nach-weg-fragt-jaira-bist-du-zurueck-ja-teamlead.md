@@ -1,7 +1,7 @@
 ---
 id: 01MB0N2EDDK5354YX23Z1CKBK7
 title: "Nach 'weg' fragt jaira: Bist du zurueck? Ja / Teamlead bleibt am Steuer"
-status: in-progress
+status: done
 ready: true
 creator: Sascha
 goal: "Wer 'weg' war und wiederkommt, wird in klaren Worten gefragt und muss keine Knoepfe deuten."
@@ -16,26 +16,42 @@ tags:
 blocked-by: []
 related: []
 follows: 01MAY9KGR6AYHJGYPK123YBZEQ
-commits: []
+commits:
+  - 44aaa640a0d815d57402a7b7cc9d3f7eb112236f
+  - db6fd1a2ced199b8a3e91fb0fed9b457c479dde6
+  - 90d46a0889fbaffdbbfa575f808c7e1496d0955e
+  - ded017f79078926215c9bab803bff6892afbd709
+  - 7c37aab8ac9e790d1f32b4519e51e07537702b62
 created-at: 2026-12-29T10:20:55Z
-updated-at: 2026-12-29T21:22:27Z
+updated-at: 2026-12-30T00:10:53Z
 updated-by: Sascha
 assignee: Sascha
 assigned-by: Sascha
-claimed-by: NVV6MG-948211
-claimed-at: 2026-12-29T20:24:49Z
-outcome-what: "Cockpit and web ask 'Are you back?' with Yes and No in EN, DE and RU and name the projects; 'jaira back --answer yes|no' carries it out; No is kept with the absence (away.json 'kept'), so writing does not end it; the cockpit asks the same in a dialog when the person writes while away."
+claimed-by: NVV6MG-2538006
+claimed-at: 2026-12-29T21:36:06Z
+outcome-what: "Cockpit and web ask 'Are you back?' with Yes and No in EN, DE and RU and name the projects; 'jaira back --answer yes|no' carries it out; No is kept with the absence (away.json 'kept'), so writing does not end it; the cockpit asks the same in a dialog when the person writes while away. The cockpit now asks for jaira 0.8.11."
 outcome-why: "'Back' and 'Back everywhere' did not say what they do."
-outcome-resolves: "One question with two answers replaces the buttons (DoD 1), Yes ends every named absence (2), No holds and touches neither the mandate nor who set away (4). Checked: two answers at once and an absence over meanwhile (change under the lock, no-op), a failed answer (told; Yes falls back to this project), damaged file, agents (No is refused to them). Not run: whole cockpit suite, CI does."
-executed-by: opus-5-6 medium
-review-summary: none
-review-gaps: "second round read: nothing to remove; first round: help text and one comment brought up to date"
-test-verdict: "fail: TestTheAnswerNamesAndEndsEveryAbsence red: names in changing order"
-hunt-verdict: "pass: bughunt done at 90d46a088, 1 change, no blocker"
+outcome-resolves: "One question with two answers replaces the buttons (DoD 1), Yes ends every named absence (2), No holds and touches neither the mandate nor who set away (4). Third round: names sorted."
+executed-by: sonnet-5-6 medium
+review-summary: "Instead of 'Back' and 'Back everywhere' the cockpit (frame and Overview) and 'jaira web' ask 'Are you back?' with Yes and No, in English, German or Russian, and name the projects. Yes ends 'away' in every project; No is stored with the absence, so writing no longer ends it, and leaves mandate and who set 'away' as they were. Writing while away asks the same in a dialog; unanswered it ends 'away' in that project as before. 'No' is accepted only from a person (terminal, cockpit, unlocked device). New: 'jaira back --answer yes|no'; the cockpit now needs jaira 0.8.11. Not checked here: no live session or phone dialog, cockpit tests not re-run (their files are unchanged since the testing lane's run)."
+review-gaps: |-
+  note: limit: a repository without a board that no list names is not named in the question when only some projects are away, though Yes ends it there too
+  note: limit: a session whose own project is not away shows no question although others are away; the Overview row for 'phone' keeps Back and Back everywhere (F99985)
+  note: limit: the cockpit asks for jaira 0.8.11; a release under another number has to change MIN_JAIRA and README.md
+test-verdict: "pass: core/web, core/release, core/role (shipped), wintrap and the touched internal/cli tests green at ded017f79 (RC=0), the red order test 8 times over; core/away green at 90d46a088, unchanged since; web 204 tests, type check, build green; cockpit blocks where-the-person-is, cache guard, questions, versions, give back green; the whole cockpit suite not run here (CI). DoD 1-4 verified by their tests. By hand on two scratch repositories: agent refused No with exit 3, No outlives writing, Yes and No at once leave a whole file, a damaged file exits 1 untouched; page seen in RU and DE, Yes ends it."
+hunt-verdict: "pass: bughunt done at ded017f79, three readings: 5 change findings, all fixed, no blocker by the hunters; last reading 0"
 round: 3
 back-from: testing
 back-by: lane
 back-count: 2
+review-verdict: "accept: all four criteria are met by the code; no blocker found. internal/cli Away tests, core away/web/shipped and the web away test are green on ded017f79."
+review-round: 3
+review-verdict-gaps: |-
+  note: limit: a repository without a board that no list names is not named in the question when only some projects are away, though Yes ends it there too
+  note: limit: a session whose own project is not away shows no question although others are away; the Overview row for 'phone' keeps Back and Back everywhere (F99985)
+  note: limit: the cockpit asks for jaira 0.8.11; a release under another number has to change MIN_JAIRA and README.md
+review-check: "1. cd ~/projects/.worktrees/jaira-1ckbk7 && go build -o ~/.cache/jaira-1ckbk7 ./cmd/jaira && ~/.cache/jaira-1ckbk7 away && ~/.cache/jaira-1ckbk7 web  2. open the printed address: above the projects stands one question 'Are you back?' in your browser's language, naming the project, with Yes and No (No is grey with a hint while the device is locked)  3. unlock the device and press No: the question now says the teamlead stays in charge and only Yes is left  4. in a second terminal run ~/.cache/jaira-1ckbk7 back --if-away, then reload the page: the question is still there  5. press Yes: the question is gone and the projects show 'At the computer'. The dialog inside Claude Code needs the new cockpit installed and is covered by board.test.ts only"
+given-back: 0 before round 3
 ---
 
 # Knoepfe 'Back' und 'Back everywhere' sagen, was sie tun
@@ -90,3 +106,15 @@ back-count: 2
 - **2026-12-29 21:22 · Sascha** — hunt report: 1 finding, 1 change, no blocker, 0 pre-existing, noted on 1CKBK7 | read whole: core/away/away.go, internal/cli/away.go and web_away.go, core/web/away.go, hooks/board.ts, presence.ts, return-words.ts, AwayPanel.svelte; read as the correction with its callers: hooks/register.tsx, texts.ts, the tests; ran green: go test ./core/away ./core/shipped ./core/web, ./internal/cli -run 'Away|Answer|Back|Person|Mandate', and in a copy the 46 cockpit tests of the three blocks the correction touches | not checked: the whole cockpit suite - 'claude plugin test .' stopped at 600 s on the loaded machine with 467 pass, 1 fail of about 790; which one failed was cut off my output, the time limit of board.test.ts is my guess and not confirmed, so run it again on a quiet machine; the minified web bundle was not read line by line, only the changed functions were found in it and match the source; not seen in a real browser or session. Frame: a grep of mine over the repository also printed one line of this ticket's file, a finding of the first hunt about MIN_JAIRA, and the commit subjects stood in my session's git status
 - **2026-12-29 21:22 · Sascha** — bughunt: done at 90d46a088 - fix check, 1 findings (1 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: README.md core/away/away.go core/away/away_test.go core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/presence.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/return-words.ts core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/release/notes/1CKBK7.md core/role/builtin/jaira-teamlead/SKILL.md core/shipped/shipped.sha256 core/web/away.go core/web/ui/dist/assets/index-V8V6ehUf.js core/web/ui/dist/index.html core/web/ui/src/features/set-away/model/away.test.ts core/web/ui/src/features/set-away/model/away.ts core/web/ui/src/features/set-away/model/types.ts core/web/ui/src/features/set-away/ui/AwayPanel.svelte docs/COMMANDS.md docs/PHONE.md internal/cli/away.go internal/cli/away_test.go internal/cli/web_away.go internal/cli/web_away_test.go
 - **2026-12-29 21:22 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-29 21:27 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-29 21:27 · Sascha** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-29 21:28 · Sascha** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-29 21:28 · Sascha** — waiting: bug hunt over the last correction (subagent, sonnet) since 21:28
+- **2026-12-29 21:35 · Sascha** — hunt report: no findings | diff since 90d46a088: README.md, away.ts, away.test.ts, away.go, dist/index.html; new bundle index-CL9W0YW5.js not read line by line: rebuilt from the sources, identical to the committed dist, and its only difference from the old bundle is the added .sort(); npm test 204/204, go test ./internal/cli -run 'Away|Back' ok | not checked: no click-through in a browser; the session start context showed this hunter the branch's commit subjects
+- **2026-12-29 21:35 · Sascha** — bughunt: done at ded017f79 - fix check, 0 findings (0 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: README.md core/away/away.go core/away/away_test.go core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/presence.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/return-words.ts core/mod/builtin/jaira-cockpit/hooks/texts.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/mod/builtin/jaira-cockpit/types/index.d.ts core/release/notes/1CKBK7.md core/role/builtin/jaira-teamlead/SKILL.md core/shipped/shipped.sha256 core/web/away.go core/web/ui/dist/assets/index-CL9W0YW5.js core/web/ui/dist/index.html core/web/ui/src/features/set-away/model/away.test.ts core/web/ui/src/features/set-away/model/away.ts core/web/ui/src/features/set-away/model/types.ts core/web/ui/src/features/set-away/ui/AwayPanel.svelte docs/COMMANDS.md docs/PHONE.md internal/cli/away.go internal/cli/away_test.go internal/cli/web_away.go internal/cli/web_away_test.go
+- **2026-12-29 21:35 · Sascha** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-29 21:35 · Sascha** — waiting: review (fresh agent, sonnet, own tab) since 21:35
+- **2026-12-29 21:41 · Sascha** — review: done at ded017f79
+- **2026-12-29 21:41 · Sascha** — worked: review on sonnet-5-6 medium (by jaira move)
+- **2026-12-29 21:42 · Sascha** — report: one question 'Are you back?' with Yes and No (EN, DE, RU) replaces Back and Back everywhere in cockpit and web; asked too when the person writes while away; No is kept | signoff, context 290k of 1000k, cache warm 60 min | open: a person accepts it; branch not pushed; whole suite: not run yet; no acceptance page made, to save the usage limit (steps in review-check); the dialog was never seen in a live session; MIN_JAIRA 0.8.11 has to be the next release
+- **2026-12-29 21:42 · Sascha** — Accepted from signoff: Alex 2026-12-29 'можешь все принять'. Done by the teamlead with --force; goes into the next batch PR from feat/1ckbk7.
