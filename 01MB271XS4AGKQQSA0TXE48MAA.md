@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:27Z
-updated-at: 2026-12-30T07:12:12Z
+updated-at: 2026-12-30T07:12:16Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -68,3 +68,4 @@ review-gaps: none
 - **2026-12-30 07:12 · Berk** — bughunt: change: blocker: internal/tui/notetickets.go:73 - class: a ticket that is filed away and still has a stale file under .jaira/tickets (a copy left behind, store.LeftBehind) is opened from that stale file, because store.Load answers with it and the logbook/archive branches below are never reached; example: filed copy is done, left-behind copy says review: m on a notification naming it opens the review copy as a normal open ticket, not read-only (e opens the editor), although the board does not list it and store.LoadAnywhere reads the filed copy (done); same for a filing inside and outside the logbook window. m reaches it only since this change (ticketsIn takes the id from FiledAwayIDs); enter on an entry with that ID did the same before, through the same function now; ran: scratch test in internal/tui with a filed ticket whose older board file was put back, keys m and enter, filed 1 and 60 days ago (4/4 open the stale copy)
 - **2026-12-30 07:12 · Berk** — bughunt: change: internal/tui/notetickets.go:41 - class: a handle written directly against letters of a script without spaces is not found, because every unicode letter counts as part of the word; example: "チケット71XQZZを確認" names 71XQZZ and m says "this notification names no ticket that is known here"; ran: scratch test calling ticketsIn with that text (0 tickets; "(71XQZZ)" and "71XQZZ_fix" give 1)
 - **2026-12-30 07:12 · Berk** — hunt report: 2 findings, both change, 1 a blocker, notes on E48MAA | read whole: inbox.go, notetickets.go with its test, the release note; NOT read whole: inbox_test.go and view.go (only their hunks in the diff), and of the rest of internal/tui, core/ticket, core/link, core/refsync, core/remote only the functions these call; go test ./internal/tui passes | not checked: a real terminal, only the model driven by key presses
+- **2026-12-30 07:12 · Berk** — bughunt: done at 8d6c46827 - first hunt, 2 findings (2 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/release/notes/E48MAA.md internal/tui/inbox.go internal/tui/inbox_test.go internal/tui/notetickets.go internal/tui/notetickets_test.go internal/tui/view.go
