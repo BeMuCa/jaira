@@ -9,6 +9,7 @@
   import { ReviewPage } from '@/pages/review';
   import { WaitingPage } from '@/pages/waiting';
   import { useProject } from '@/shared/api';
+  import { useSetting } from '@/shared/lang';
   import { clock } from '@/shared/lib';
   import { Frame, pageOf, type Counted } from '@/widgets/frame';
 
@@ -44,6 +45,7 @@
       const got = await fetchProjects();
       if (n !== loads) return;
       known = got;
+      useSetting(got.language ?? '');
       if (counted && Date.now() - counted.at > COUNTED_MS) counted = undefined;
       error = '';
     } catch (e) {

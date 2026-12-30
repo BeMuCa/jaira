@@ -1,12 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { reasonOn, translationOf } from './prepared.ts';
+import { pageWords } from '../../../shared/lang/words.ts';
 import { lightText, type Card } from './waiting.ts';
 
 const NOTE = 'note: edge: no test';
 const card = { id: 'AAAAAA', title: 'Login', goal: 'one key', what: '', why: '', notes: [{ text: NOTE, cls: 'edge', choice: 'accept' }], light: { color: 'yellow', reasons: [{ kind: 'notes', n: 1 }] } } as unknown as Card;
 const reasons: string[] = [];
-lightText(card.light, (x) => (reasons.push(x), x));
+lightText(card.light, pageWords('en'), (x) => (reasons.push(x), x));
 const texts = Object.fromEntries(['Login', 'one key', NOTE, ...reasons].map((x) => [x, `de ${x}`]));
 
 test('a translation made ahead is shown only when it holds every text of the card', () => {

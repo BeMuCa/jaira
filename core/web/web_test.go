@@ -325,8 +325,10 @@ func TestSyncRecordsFetch(t *testing.T) {
 	if st := s.SyncState(); st.LastFetch.IsZero() || st.FetchError != "" {
 		t.Fatalf("first fetch: %+v", st)
 	}
+	worked := s.SyncState().LastFetch
+	time.Sleep(time.Millisecond)
 	s.FetchNow()
-	if st := s.SyncState(); st.FetchError != "offline" {
+	if st := s.SyncState(); st.FetchError != "offline" || !st.LastFetch.Equal(worked) {
 		t.Fatalf("second fetch: %+v", st)
 	}
 	if got := do(t, h, "GET", "/api/sync", "").Body.String(); !strings.Contains(got, "offline") {

@@ -44,6 +44,10 @@ import (
 
 // Syncer records ticket writes for the remote and sends them.
 type Syncer struct {
+	// Unreached is why the last Incoming did not get to the remote, nil when it
+	// did. Incoming itself calls that no error: offline is no reason to fail.
+	Unreached error
+
 	Repo *gitref.Repo
 	Box  *outbox.Box
 
@@ -1740,8 +1744,10 @@ func (y *Syncer) Incoming() ([]Arrival, error) {
 	if y == nil || y.Usable() != nil {
 		return nil, nil
 	}
+	y.Unreached = nil
 	if err := y.fetch(); err != nil {
 		if errors.Is(err, gitref.ErrOffline) || errors.Is(err, gitref.ErrNoGit) {
+			y.Unreached = err
 			return nil, nil
 		}
 		return nil, err

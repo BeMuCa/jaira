@@ -96,7 +96,7 @@ func sayNotFetched(why error) {
 // newFetchCmd is the read half of ticket refs: one round trip, no branch, no
 // checkout, no merge.
 func newFetchCmd() *cobra.Command {
-	var quiet bool
+	var quiet, mustReach bool
 	var wait time.Duration
 	cmd := &cobra.Command{
 		Use:   "fetch",
@@ -144,7 +144,7 @@ that ends it (--json: milestones_twins); nothing is refused for it.
 A ticket newly assigned to you also raises a desktop notification, unless
 notifications are turned off in ~/.jaira/settings.json ("notify-off": true).`,
 		Args: noArgs(),
-		RunE: func(cmd *cobra.Command, _ []string) error {
+		RunE: func(cmd *cobra.Command, _ []string) (err error) {
 			s, err := openStoreAsIs()
 			if err != nil {
 				return err
@@ -202,6 +202,14 @@ notifications are turned off in ~/.jaira/settings.json ("notify-off": true).`,
 			if err != nil {
 				return err
 			}
+			if mustReach {
+				// After the rest, which a fetch without a network still owes.
+				defer func() {
+					if refs.Unreached != nil && err == nil {
+						err = refs.Unreached
+					}
+				}()
+			}
 			// Every command starts a fetch in the background, so this is where
 			// a name chosen on this computer reaches each board it is used on.
 			// Not getting there costs nothing: the next fetch tries again.
@@ -258,6 +266,8 @@ notifications are turned off in ~/.jaira/settings.json ("notify-off": true).`,
 			return nil
 		},
 	}
+	cmd.Flags().BoolVar(&mustReach, "must-reach", false, "fail when the remote was not reached")
+	_ = cmd.Flags().MarkHidden("must-reach")
 	cmd.Flags().BoolVar(&quiet, "quiet", false, "do not raise a desktop notification")
 	cmd.Flags().BoolVar(&background, "background", false, "started by jaira itself: keep what a person has to read for the next command")
 	// The default is for a look at the lock, which holds it for a moment.

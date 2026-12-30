@@ -57,6 +57,8 @@ type Project struct {
 type Projects struct {
 	Start    string    `json:"start"`
 	Projects []Project `json:"projects"`
+	// Language is the person's "language" setting, which the page speaks.
+	Language string `json:"language,omitempty"`
 }
 
 // Hub serves every project jaira knows from one address: the page, the list of
@@ -73,6 +75,8 @@ type Hub struct {
 	Open func(root string) (*Handle, error)
 	// FetchEvery is how often the project being looked at is fetched.
 	FetchEvery time.Duration
+	// Language reads the person's "language" setting; nil: none.
+	Language func() string
 	// AllowHost and Log are as in Server, for what belongs to no project.
 	AllowHost string
 	Log       *log.Logger
@@ -240,6 +244,9 @@ func (h *Hub) Close() {
 func (h *Hub) Projects() Projects {
 	found := h.list()
 	out := Projects{Projects: make([]Project, len(found))}
+	if h.Language != nil {
+		out.Language = h.Language()
+	}
 	roots := make([]string, len(found))
 	for i, p := range found {
 		roots[i] = p.root
