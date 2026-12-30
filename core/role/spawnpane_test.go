@@ -1,6 +1,7 @@
 package role
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -253,6 +254,51 @@ esac
 				if !strings.Contains(string(out), want) {
 					t.Errorf("the failure does not name %q:\n%s", want, out)
 				}
+			}
+		})
+	}
+}
+
+// A start lifts a 'halt:' on the ticket only once it went well.
+func TestSpawnLiftsAHaltOnlyWhenTheWorkerStarted(t *testing.T) {
+	for _, up := range []bool{true, false} {
+		t.Run(fmt.Sprint(up), func(t *testing.T) {
+			state := t.TempDir()
+			agent := ""
+			if up {
+				agent = "claude"
+			}
+			_, spawn := spawnWith(t, `#!/usr/bin/env bash
+case "$1 $2" in
+  "tab create") echo '{"result":{"tab":{"tab_id":"w1:t7"},"root_pane":{"pane_id":"w1:p9"}}}' ;;
+  "pane get")   echo '{"result":{"pane":{"agent":"`+agent+`","agent_status":"idle","tab_id":"w1:t7"}}}' ;;
+esac
+`)
+			// jaira that says halted and keeps what is noted; the rest is the real one's.
+			bin := filepath.Join(state, "bin")
+			if err := os.MkdirAll(bin, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			cmd := spawn("worker")
+			real := strings.SplitN(jairaPath(t), string(os.PathListSeparator), 2)[0]
+			stub := `#!/usr/bin/env bash
+case "$3 $4" in
+  "worker stands") echo halt; exit 0 ;;
+  "note "*) echo "$5" >> "` + state + `/noted"; exit 0 ;;
+esac
+exec "` + filepath.Join(real, "jaira") + `" "$@"
+`
+			if err := os.WriteFile(filepath.Join(bin, "jaira"), []byte(stub), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			cmd.Env = append(cmd.Environ(), "PATH="+bin+string(os.PathListSeparator)+jairaPath(t), "JAIRA_SPAWN_PAUSE=0")
+			out, err := cmd.CombinedOutput()
+			noted, _ := os.ReadFile(filepath.Join(state, "noted"))
+			if (err == nil) != up {
+				t.Fatalf("started: %v\n%s", err, out)
+			}
+			if got := strings.Contains(string(noted), "resume:"); got != up {
+				t.Errorf("lifted %v, started %v: %q\n%s", got, up, noted, out)
 			}
 		})
 	}

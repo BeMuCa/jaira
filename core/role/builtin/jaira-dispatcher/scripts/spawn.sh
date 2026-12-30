@@ -231,6 +231,7 @@ fi
 # judged by that tab from now on, not by this process.
 no_room=""
 place=""
+lifting=""
 on_exit() {
   local rc=$?
   if [ -n "$place" ] && [ -f "$place" ]; then
@@ -241,6 +242,13 @@ on_exit() {
     fi
   fi
   [ "$rc" != 3 ] || [ -n "$no_room" ] || rc=1
+  # The stop was the old agent's: the new one's dialog or standstill is told.
+  if [ "$rc" = 0 ]; then
+    for t in $lifting; do
+      [ "$(jaira -C "$wt" worker stands "$t" --halted 2>/dev/null)" != halt ] \
+        || jaira -C "$wt" note "$t" "resume: a new $lane was started" >/dev/null 2>&1 || true
+    done
+  fi
   exit "$rc"
 }
 trap on_exit EXIT
@@ -1070,13 +1078,9 @@ if [ "$parent" = ticket ]; then
   esac
 fi
 
-# A new agent for the whole ticket ends a 'halt:' on it: the stop was the old
-# one's, and this one's dialog or standstill has to be told.
-case "$lane" in
-  worker|dispatch)
-    [ "$(jaira -C "$wt" worker stands "$ticket" --halted 2>/dev/null)" != halt ] \
-      || jaira -C "$wt" note "$ticket" "resume: a new $lane was started" >/dev/null 2>&1 || true ;;
-esac
+# From here a new agent for the whole ticket is started; on_exit lifts a 'halt:'
+# on its tickets once that went well.
+case "$lane" in worker|dispatch) lifting="$ticket ${also[*]-}" ;; esac
 
 # Without Herdr: a background session of Claude Code, which takes the request
 # on its command line and goes on by itself. No permission mode is passed, as

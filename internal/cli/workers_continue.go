@@ -869,6 +869,12 @@ func continueHere(ctx context.Context, id string, tip *string, parent string, sa
 			if err := dir.Type(ctx, p.tell.rec, "continue "+handle+": read the ticket on the board again, it was given back - the newest notes say why - and go on in the lane it is in"); err != nil {
 				return fmt.Errorf("its worker %s could not be told, and no other was started: %w", p.tell.rec.Pane, err)
 			}
+			// Told to go on: a 'halt:' on the ticket is over.
+			if p.t != nil && isHalted(p.t) {
+				if err := inWorktree(ctx, p.tell.rec, "note", "--", handle, "resume: told to go on"); err != nil {
+					fmt.Fprintf(say, "jaira: the 'halt:' on %s was not lifted (%v): jaira note %s \"resume: ...\"\n", handle, err, handle)
+				}
+			}
 		}
 		for _, f := range p.stop {
 			if err := dir.Stop(ctx, f.rec, f.tab); err != nil {

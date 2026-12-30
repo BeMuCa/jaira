@@ -57,7 +57,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T07:01:47Z
-updated-at: 2026-12-30T15:33:38Z
+updated-at: 2026-12-30T15:48:53Z
 updated-by: Sascha
 worker-on: "73ae-5413-18d7-ffe3-8431 2026-12-30T13:07:42Z"
 claimed-by: NVV6MG-3690466
@@ -70,12 +70,12 @@ review-summary: "none"
 review-gaps: |-
   note: edge: plain Herdr cut off between paste and Enter leaves the text unentered; the cockpit then says unsure or old without pressing Enter
   note: edge: the Go watch and the cockpit each keep their own 5/20 minute constants
-test-verdict: "pass: wintrap and shipped-version ok; core/question ok; internal/cli Question tests ok, full package failed only on 2 tests fixed and rerun; core/role fails only TestLandMerges... (red on base too, fixed by 2424bb148 in batch/3); cockpit 977 in three parts of board.test.ts ok, other files ok; binary on scratch board: two parallel answers found both accepted, fixed; no_question/no_worker exit 5 with nothing written"
-hunt-verdict: "fail: halt mark tied to the newest note; 'unknown' look clears watch-said; unreadable pane counts as not working"
-round: 2
+test-verdict: "pass: role tests (spawn/server/worker/remote/shipped) ok; cli tests of question/watch/stands/start/worker/commands ok; cockpit 1449 ok (board.test.ts in three parts, over 600 s in one under load); wintrap ok. Known red, not from this change: core/role TestLandMergesOnlyWhereTheBoardLetsIt, fixed in batch/3 by 2424bb148. Binary on a scratch board: missing question/worker exit 5 and write nothing; two parallel answers were both taken, fixed, one is now refused"
+hunt-verdict: "fail: continue and a failed start handle the halt lift wrong"
+round: 3
 back-from: testing
 back-by: lane
-back-count: 1
+back-count: 2
 ---
 
 # Sammel: Cockpit und Worker - kleine Fehler
@@ -146,3 +146,9 @@ back-count: 1
 - **2026-12-30 15:30 · Sascha** — bughunt: done at 1d1c057f7 - first hunt, 3 findings (3 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: README.md core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/threads.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/question/question.go core/release/notes/9PA9QW.md core/role/builtin/jaira-dispatcher/scripts/herdr-hc.sh core/role/builtin/jaira-dispatcher/scripts/server.sh core/role/builtin/jaira-dispatcher/scripts/spawn.sh core/role/builtin/jaira-teamlead/SKILL.md core/role/server_test.go core/role/spawnpane_test.go core/shipped/shipped.sha256 docs/COMMANDS.md internal/cli/questions.go internal/cli/questions_test.go internal/cli/root.go internal/cli/workers.go internal/cli/workers_remote.go internal/cli/workers_remote_test.go internal/cli/workers_watch.go internal/cli/workers_watch_test.go
 - **2026-12-30 15:31 · Sascha** — testing: fix round for the three hunt findings. halt now holds until a later 'resume:', 'answer:' or 'Given back from' note; spawn.sh writes 'resume:' when it starts a worker or dispatcher on a halted ticket.
 - **2026-12-30 15:33 · Sascha** — waiting: role and cockpit tests for the hunt fix in jaira queue (background) since 15:33
+- **2026-12-30 15:46 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 15:46 · Sascha** — waiting: bug hunt of the correction (sonnet agent) since 15:46
+- **2026-12-30 15:48 · Sascha** — bughunt: change: blocker: internal/cli/workers_continue.go:869 - class: a way of setting a halted worker going again that writes none of the lifting notes (resume:, answer:, Given back from), so the halt stands for good and watch (workers_watch.go:82, before the dialog case), the listener (workers_remote.go:1090) and the cockpit (board.ts:266) never report its standstill (watch not even its dialog); example: note "halt: look first", then jaira worker continue <id> reaches the same live worker (p.tell types "continue", no note) - its own later notes no longer lift the halt as they did at 1d1c057f7; same class at spawn.sh:1077, which lifts only $ticket and not the --also tickets a new worker carries (core/worker/worker.go:326 gives each its own record); read
+- **2026-12-30 15:48 · Sascha** — bughunt: change: core/role/builtin/jaira-dispatcher/scripts/spawn.sh:1078 - class: the lift is written before the start is known to work, so a failed start leaves the ticket changed; example: claude --bg refused as not trusted (exit 1 further down), or claude not coming up in the pane - the ticket says "resume: a new worker was started" though none was, and the old, deliberately stopped worker is reported as standing still again; read
+- **2026-12-30 15:48 · Sascha** — hunt report: 2 findings, both change (1 blocker), as notes on 9PA9QW | read as a diff since 1d1c057f7 with what it touches: internal/cli (workers_watch, workers, workers_remote, questions, workers_continue), core/question, jaira-cockpit hooks (board.ts, register.tsx), spawn.sh, release note, SKILL and COMMANDS text | not checked: no test or live run, both findings come from reading the code; shipped.sha256 was not compared with the files; concurrency, error paths, unusual input and permissions were all gone through
+- **2026-12-30 15:48 · Sascha** — bughunt: done at 976627a37 - fix check, 2 findings (2 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: README.md core/mod/builtin/jaira-cockpit/hooks/board.ts core/mod/builtin/jaira-cockpit/hooks/register.tsx core/mod/builtin/jaira-cockpit/hooks/threads.ts core/mod/builtin/jaira-cockpit/tests/board.test.ts core/question/question.go core/release/notes/9PA9QW.md core/role/builtin/jaira-dispatcher/scripts/herdr-hc.sh core/role/builtin/jaira-dispatcher/scripts/server.sh core/role/builtin/jaira-dispatcher/scripts/spawn.sh core/role/builtin/jaira-teamlead/SKILL.md core/role/server_test.go core/role/spawnpane_test.go core/shipped/shipped.sha256 docs/COMMANDS.md internal/cli/questions.go internal/cli/questions_test.go internal/cli/root.go internal/cli/workers.go internal/cli/workers_remote.go internal/cli/workers_remote_test.go internal/cli/workers_watch.go internal/cli/workers_watch_test.go
