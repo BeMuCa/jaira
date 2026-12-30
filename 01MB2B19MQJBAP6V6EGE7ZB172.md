@@ -21,7 +21,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:01Z
-updated-at: 2026-12-30T12:53:06Z
+updated-at: 2026-12-30T12:53:11Z
 updated-by: Berk
 claimed-by: 7ZB172-worker
 claimed-at: 2026-12-30T12:32:21Z
@@ -31,10 +31,13 @@ outcome-resolves: "Alle sieben Punkte, Nachweis je Punkt. Offen nur der Blick ei
 executed-by: opus-5-6 low
 review-summary: none
 review-gaps: |-
-  Nothing to remove: Interval replaces the two readers there were (they stay as names for their callers).
+  note: edge: the last run is noted where a timer fires. On a board without a usable remote the page says a fetch ran though none could; a look the system's own report of a change started is not noted, so the time shown can be too old. No task is started or left out by it
+  note: edge: the cockpit asks once a minute whether pull requests and cleaning up are due, so 1m can become 2, and 'jaira web' asks for the other projects only with its own fetch: late, never lost
   note: 'jaira web' takes a changed interval only at its next start; the page says so
   note: a fetch another command makes itself (pull, msg, ...) is not counted as the last run; the page names these commands beside it
   note: the cockpits of several sessions write one record of the last runs; two that write in the same second can lose one time
+  note: edge: with an every entry that cannot be read the page is up to three lines too high on a terminal of 60x16
+  note: edge: rare spellings of a time in settings.json (0.5ns0.5ns, an invisible character in front) are read differently by page and cockpit, always inside the bounds
 hunt-verdict: "pass: closing hunt at de2ead851, 0 blockers, 2 smaller findings as notes; three readings before it, their 2 blockers fixed. No second hunter: the change touches no permissions, no secrets and nothing that leaves the computer. README, COMMANDS, register.tsx, board.test.ts and shipped.sha256 were read as diff, not whole"
 test-verdict: "fail: see hunt-verdict; the tests themselves were green"
 round: 3
