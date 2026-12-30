@@ -1,7 +1,7 @@
 ---
 id: 01MB445C66SFCCYCGXWCER83JE
 title: "jaira web: nach dem Bearbeiter (assignee) filtern"
-status: in-progress
+status: done
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -11,9 +11,12 @@ definition-of-done: "Ein Filter nach Bearbeiter zeigt nur Tickets, deren assigne
 tags: []
 blocked-by: []
 related: []
-commits: []
+commits:
+  - 8c0248164aeade11cd7d2f244fb685918a4b570d
+  - c000b30bb16a9552a7be0f0cadc1ffb12ca1b165
+  - ce40de044922623228ec2c9ebed333e299d360a9
 created-at: 2026-12-30T18:42:23Z
-updated-at: 2026-12-30T18:49:52Z
+updated-at: 2026-12-30T19:31:23Z
 updated-by: Sascha
 worker-on: "73ae-5413-18d7-ffe3-8431 2026-12-30T18:42:37Z"
 claimed-by: NVV6MG-1736040
@@ -22,17 +25,15 @@ executed-by: sonnet-5-6 medium
 outcome-what: "jaira web has an 'Assignee' chip filter (URL ?assignee=/?not-assignee=) reading assignee only; dist rebuilt"
 outcome-why: "the Person filter also matches creator and last changer, so what is on somebody could not be seen"
 outcome-resolves: "DoD 1: filter + test; 2: person filter and saved links unchanged; 3: dist and note. Checked: no writes/concurrency/permissions involved; empty assignee and excluded values covered by the test"
-review-summary: "Full review of 8c0248164. jaira web gets a filter 'Assignee' beside 'Person': it reads only the ticket's assignee, takes several names and 'not', lives in the address as assignee/not-assignee, and offers the assignees of the tickets on the page. 'Person' and its address key are unchanged, so saved links work. dist rebuilt, release note added, one test added."
+review-summary: "delta review from 8c0248164: jaira web gets an 'Assignee' chip filter that reads the assignee only, beside the unchanged 'Person' filter; since the last review only the help of 'jaira web' changed and now names the new filter (internal/cli/web.go:109-113)"
 review-gaps: |-
-  note: edge: fix-now: internal/cli/web.go:109-112 (the help of jaira web) lists the filters and does not name the new assignee filter - add "an assignee" and name it among the filters that take several values
   note: edge: core/web/ui/src/features/filter-tickets/model/filter.ts:170 and :188 compare names exactly, so two casings of a name not in the people list count as two people (Person filter does the same) - fix: compare names folded in choices() and matches()
   note: limit: the assignee filter offers no value for tickets assigned to nobody
-test-verdict: "pass: core/web, core/release, wintrap, role test RC=0; npm test 216/216, check no type errors; whole suite: not run yet. DoD 1-3 verified; in headless Chromium against a scratch board ?assignee=Bob, ?not-assignee=Bob, ?assignee=Nobody, ?person=Ann and picking the chip behave as named; change writes nothing, so no two-writers pass"
-hunt-verdict: "pass: bughunt done at 8c0248164, 1 change (no blocker: names differing only in case are two options, as in the Person filter; note for the person), 0 pre-existing; change touches no permissions, secrets or outgoing data"
-review-verdict: "accept: the three criteria are met (216/216 UI tests, npm run check clean); one fix-now edge in the help text"
-review-round: 1
+test-verdict: "pass: internal/cli -run 'Help|Web|Doc' RC=0 over the help-text fix at c000b30bb, gofmt clean; earlier round: UI 216/216, browser check; whole suite: not run yet"
+hunt-verdict: "pass: stop-after-fix, no hunt in round 2 (help text only; first hunt done at 8c0248164, 0 blockers)"
+review-verdict: "accept: the three criteria are met and the fix-now edge is closed in the help text (delta: web.go only, help printed from this build; UI code unchanged since the last review)"
+review-round: 2
 review-verdict-gaps: |-
-  note: edge: fix-now: internal/cli/web.go:109-112 (the help of jaira web) lists the filters and does not name the new assignee filter - add "an assignee" and name it among the filters that take several values
   note: edge: core/web/ui/src/features/filter-tickets/model/filter.ts:170 and :188 compare names exactly, so two casings of a name not in the people list count as two people (Person filter does the same) - fix: compare names folded in choices() and matches()
   note: limit: the assignee filter offers no value for tickets assigned to nobody
 review-check: "1. cd ~/projects/.worktrees/jaira-er83je && go run ./cmd/jaira web - the page opens in the browser  2. under 'Assignee' pick a name - only tickets assigned to that name stay, and the address shows assignee=<name>  3. click the chip - it reads 'not <name>' and exactly the other tickets show  4. remove it and pick the same name under 'Person' - tickets that name created or changed last show too"
@@ -41,6 +42,8 @@ back-from: review
 back-by: lane
 back-count: 1
 stop-after-fix: "true"
+given-back: 0 before round 2
+accepted-while-away: "2026-12-30T18:53:47Z"
 ---
 
 # jaira web: nach dem Bearbeiter (assignee) filtern
@@ -78,3 +81,12 @@ stop-after-fix: "true"
 - **2026-12-30 18:49 · Sascha** — review: fix-now: internal/cli/web.go:109-112 - the jaira web help lists the filters without the new assignee filter; add it there
 - **2026-12-30 18:49 · Sascha** — worked: review on sonnet-5-6 medium (by jaira move)
 - **2026-12-30 18:49 · Sascha** — set stop-after-fix for the fix-now round (help text only)
+- **2026-12-30 18:51 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 18:51 · Sascha** — worked: critique on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 18:51 · Sascha** — worked: optimize on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 18:51 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 18:51 · Sascha** — waiting: fresh review agent, delta only (herdr tab) since 18:51
+- **2026-12-30 18:52 · Sascha** — review: done at c000b30bb
+- **2026-12-30 18:52 · Sascha** — worked: review on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 18:53 · Sascha** — report: jaira web has an 'Assignee' filter (assignee only), help text names it, pushed to origin/feat/er83je, no PR | signoff, context 137k of 1000k, cache warm 60 min | open: acceptance by a person/teamlead; whole suite: not run yet; 2 review notes (name casing, no value for unassigned)
+- **2026-12-30 18:53 · Sascha** — accepted by the teamlead, the person was away
