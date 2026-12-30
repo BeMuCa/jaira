@@ -1,7 +1,7 @@
 ---
 id: 01MAVJY9KFK1KY9S9TA3ZX93X2
 title: "Ein Postfach legt jede Person selbst an: jaira init fragt danach, der Chat-Tab bietet es an"
-status: optimize
+status: testing
 ready: true
 creator: Berk
 assignee: Berk
@@ -119,3 +119,4 @@ back-count: 2
 - **2026-12-30 01:48 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-30 01:51 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-30 01:51 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-30 01:51 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
