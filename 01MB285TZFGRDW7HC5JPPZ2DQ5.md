@@ -21,7 +21,7 @@ related: []
 follows: 01MAVJYVV2K84W0D10DQCN3SY9
 commits: []
 created-at: 2026-12-30T01:14:04Z
-updated-at: 2026-12-30T06:09:22Z
+updated-at: 2026-12-30T06:09:25Z
 updated-by: Berk
 claimed-by: PZ2DQ5-worker
 claimed-at: 2026-12-30T05:59:11Z
@@ -73,3 +73,4 @@ review-gaps: "noteRow.kind() went with the dimming; inbox.YourMove stays, the pa
 - **2026-12-30 06:08 · Berk** — waiting: bug hunt (subagent) and the internal/tui test run since 07:08
 - **2026-12-30 06:09 · Berk** — bughunt: change: internal/tui/inbox.go:184 - class: the row that counts the hidden entries exists only while the section shows another entry, but the selection can stand on it, so a reload that changes the entries around it takes the selected row away (same at loadInbox:115-124, which then treats it like an entry that left); example: section with one shown and one hidden entry, cursor on '1 seen, enter shows', the shown entry leaves by itself (acked in another worktree, ticket moved on): the detail says 'The selected entry is gone.' though no entry was selected and the hidden one is still there, and enter does nothing until an arrow is pressed; the heading, which now stands for the same hidden entries, would be the row to select; not a blocker, nothing is lost; ran: scratch test in internal/tui (oldAndNew, i, down, inbox.Ack fresh, reload): commsGone=hidden:TAKEN OVER, enter leaves the rows as they are
 - **2026-12-30 06:09 · Berk** — bughunt: pre-existing: internal/tui/inbox.go:1113 - class: the detail of an entry ends in a line break, which clipHeight (modal.go:156) counts as one more line, so a detail that exactly fills the pane loses its last line to '…'; example: a detail of 6 lines in 6 rows does not show its last line, in 7 rows it does; blame: the trailing line break and clipHeight are older than the ticket, and the call at inbox.go:1030, rewritten by the ticket, gave the same before; ran: scratch test on 61a8b5ea1 and with inbox.go of its parent (last line missing in both)
+- **2026-12-30 06:09 · Berk** — hunt report: 2 findings, 1 of them change (an edge, no blocker) and 1 pre-existing, both notes on PZ2DQ5 | read whole: internal/tui/inbox.go, inbox_test.go, inboxanswer.go and the release note; of the rest of internal/tui only fitWindow, clipHeight, truncate and the users of the row list | the notification tests pass and a random walk (25 boards, 80 keys each: height, width, cursor in view, unique row ids) found nothing; the whole internal/tui suite was not run, the suite queue was taken by another run
