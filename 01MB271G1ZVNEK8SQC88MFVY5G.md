@@ -1,7 +1,7 @@
 ---
 id: 01MB271G1ZVNEK8SQC88MFVY5G
 title: Der Diff neben einem Ticket findet auch Commits auf einem Sammel-Branch
-status: signoff
+status: done
 ready: true
 creator: Berk
 goal: "Wer ein Ticket oeffnet, das auf Abnahme wartet, sieht rechts immer dessen Code-Aenderungen, oder liest dort den wahren Grund, warum es keine gibt."
@@ -23,7 +23,7 @@ commits:
   - c8649a014177e82a4c65a33cb05550a3819f9584
   - 557617e0a9d345b58da3d31b5f905da7f106d586
 created-at: 2026-12-30T00:54:13Z
-updated-at: 2026-12-30T02:15:48Z
+updated-at: 2026-12-30T02:15:49Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
