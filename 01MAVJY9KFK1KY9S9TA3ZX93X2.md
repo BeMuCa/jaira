@@ -20,7 +20,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:30Z
-updated-at: 2026-12-30T02:02:25Z
+updated-at: 2026-12-30T02:05:13Z
 updated-by: Berk
 claimed-by: ZX93X2-worker
 claimed-at: 2026-12-27T23:48:38Z
@@ -129,3 +129,4 @@ back-count: 3
 - **2026-12-30 02:00 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-30 02:02 · Berk** — secrets hunt report: 0 findings | read as a diff since 06fc6ece2: core/inbox/box.go, core/inbox/trust.go, internal/cli/mailbox_test.go, with what they touch (mailbox, answering, chat, control, keys, envelope, archive, core/identity, the web and msg callers); tried on a throwaway board with four computers under umask 000: a line that takes this computer's git name, as an alias or as its name, gets no message encrypted to its key; key, copy and known-keys are 0600; no message text in plain on the inbox refs | not checked: Windows rights, the TUI and the web page by hand, the files of the change outside this correction
 - **2026-12-30 02:02 · Berk** — secrets hunt: done at 6c5f2e832 - 0 findings (0 change, 0 of them blockers); all 12 questions answered
+- **2026-12-30 02:05 · Berk** — bughunt: change: blocker: core/inbox/box.go:169 - class: a name settled on an older people list than the one the message goes out under. Send takes m.From, from and r.apart from the list of its own fetch; publishKey (box.go:181) fetches again through people.Update and puts the key under meOn of that newer list (mailbox.go:227); the list is loaded again at box.go:186, but From, the ref name and NoCopy are not settled again. Example: a mailbox is wanted and the sender not on the list; between the two fetches of one send somebody adds a line that has the sender's email as alias. The key lands on that line, the message leaves under the old git name: Send reports success with no NoCopy, the recipient gets 'not signed by ..., or changed on the way' and never the text. The window is only the time between those two fetches, and only in a send that also publishes the key, so it is rare; it is marked a blocker because the result is wrong and nobody is told. The same older name, harmless by itself: box.go:429 (To of a plain message) and answering.go:375 (the name in the agent's text). ran: a scratch test in core/inbox with secondFetch adding the line before the second fetch (sent, err nil; recipient has forged_message)
