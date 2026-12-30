@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:27Z
-updated-at: 2026-12-30T07:53:58Z
+updated-at: 2026-12-30T07:56:58Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -25,20 +25,18 @@ outcome-what: "m on a notification opens the ticket it names, in every section a
 outcome-why: "Only the ticket an entry is about could be opened, and on a question from a chat enter is taken by the answer."
 outcome-resolves: "internal/tui/notetickets.go, wired into keyComms and openChatRef. Checked: nothing is written but the seen mark as before; a ticket that cannot be read shows its error; input: no name, twice the same, whole ID, branch, more tickets than lines; text of others only leads to tickets that exist here."
 executed-by: opus-5-6 medium
-review-summary: "none"
-review-gaps: none
+review-summary: "Delta review from 39fd2b8cf. The change as a whole: m on a notification opens the ticket it names, or shows a list when it names several, also on questions from chats; esc returns to the same notification. New since 39fd2b8cf: when a ticket is filed away or rejected, the footer now takes the place from the file it has just read, no longer from the index of the last reload. A ticket archived elsewhere while Comms is open is therefore named as \"in the archive\" at once instead of \"not on this board\". This closes the one fix-now finding of the previous review; its test fails on the old code and passes now."
+review-gaps: "note: elsewhere: internal/tui/model.go:2034 - a key in the ticket detail that opens another ticket uses store.Load: a blocker in the logbook gives \"not found\", or its left-behind file opens; there before this change, new ticket"
 test-verdict: "pass: go test ./internal/tui -run 'TestM|Chosen|Mention|Comms|Inbox|Logbook|Enter|Missing' green after the last correction, earlier rounds as noted; item 6 left for the person; whole suite: not run (tests: affected)"
 hunt-verdict: "pass: closing hunt done at 39fd2b8cf; stop-after-fix, no hunt in round 3"
 round: 3
 back-from: review
 back-by: lane
 back-count: 1
-review-verdict: "accept: criteria 1 to 5 hold in the code, the tests and on the demo board, 6 is the person's; no blocker, one small edge goes back to be closed first"
-review-round: 2
-review-verdict-gaps: |-
-  note: edge: fix-now: internal/tui/notetickets.go:92 - the footer takes the place from the index of the last reload although LoadAnywhere just returned the file: archive a ticket elsewhere while Comms is open, and m and enter say "not on this board, nor filed away here" until the next reload (reproduced); fix: when err == nil take the place from t.Rejected and link.PlaceOf(path), the index only when nothing was found, plus a test that archives after the index is built
-  note: elsewhere: internal/tui/model.go:2034 - a key in the ticket detail that opens another ticket uses store.Load: a blocker in the logbook gives "not found", or its left-behind file opens; there before this change, new ticket
-review-check: "1. cd ~/code/X_General/jaira-GZ9QM1 && PATH=$HOME/.local/go/bin:$PATH go build -o ~/jaira-demo/jaira-e48 ./cmd/jaira && sed s/jaira-tui6/jaira-e48/ ~/jaira-demo/demo-tui6.sh > ~/jaira-demo/demo-e48.sh && bash ~/jaira-demo/demo-e48.sh  (a throwaway board; wait for 'enter opens the board', press enter)  2. press i, then arrow down 5 times - the cursor is on 'review comment on your pull request' under PR  3. press m - a list 'open which?' shows two tickets, Rate limit the login and Docs for the login  4. press arrow down, enter, then esc - Docs for the login opens, and esc brings you back to the same comment  5. press arrow down 3 times, then m - the cursor is on the chat question 'Which one first?' and the list shows three tickets  6. press enter, then esc - the first ticket opens, and esc brings you back to the same question"
+review-verdict: "accept: the fix-now finding is closed and criteria 1 to 5 hold in tests and on the demo board; 6 is the person's; no blocker. The whole suite has not run on this state yet (tests: affected)"
+review-round: 3
+review-verdict-gaps: "note: elsewhere: internal/tui/model.go:2034 - a key in the ticket detail that opens another ticket uses store.Load: a blocker in the logbook gives \"not found\", or its left-behind file opens; there before this change, new ticket"
+review-check: "1. cd ~/code/X_General/jaira-GZ9QM1 && PATH=$HOME/.local/go/bin:$PATH go build -o ~/jaira-demo/jaira-e48 ./cmd/jaira && sed s/jaira-tui6/jaira-e48/ ~/jaira-demo/demo-tui6.sh > ~/jaira-demo/demo-e48.sh && bash ~/jaira-demo/demo-e48.sh  (a throwaway board; wait for \"enter opens the board\", press enter)  2. press i, then arrow down 5 times - the cursor is on \"review comment on your pull request\" under PR  3. press m - a list \"open which?\" shows two tickets, Rate limit the login and Docs for the login  4. press arrow down, enter, then esc - Docs for the login opens, and esc brings you back to the same comment  5. press arrow down 3 times, then m - the cursor is on the chat question \"Which one first?\" and the list shows three tickets  6. press enter, then esc - the first ticket opens, and esc brings you back to the same question"
 stop-after-fix: "true"
 ---
 
