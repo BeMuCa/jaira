@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:15Z
-updated-at: 2026-12-30T05:38:10Z
+updated-at: 2026-12-30T05:38:12Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -29,6 +29,7 @@ outcome-why: "R opened one line at the bottom where enter rejected at once, and 
 outcome-resolves: "Window and keys in internal/tui/reject.go; confirmReject takes an empty reason. Checked: concurrency (a ticket changed meanwhile is refused as before), error paths (a failed ref write says nothing was written), input (paste, y and x as letters, long reason, low window), permissions unchanged."
 executed-by: opus-5-6 medium
 review-summary: none
+review-gaps: "strings.Join instead of lipgloss.JoinVertical in rejectWindow; left 'jaira reject --help' and docs/COMMANDS.md alone: 'R rejects with a one-line reason' is still true"
 ---
 
 # Beim Ablehnen mit R fragt ein Fenster nach und erklaert, was passiert
