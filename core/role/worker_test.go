@@ -798,13 +798,18 @@ func TestCloseTabStopsABackgroundSession(t *testing.T) {
 	}
 }
 
-// ls, logs and stop see the clone's workers however the path to it is spelled.
+// start, ls, logs and stop see the clone's workers however the path to it is spelled.
 // Through a link to a subdirectory, git's relative answer leads elsewhere when
 // joined onto the link.
 func TestWorkerCommandsThroughSymlinks(t *testing.T) {
 	t.Parallel()
 	r := newWorkerRig(t, "claude-bg")
 	repo, links := r.repo, t.TempDir()
+	// The links sit in a repository of their own: whoever walks up from the
+	// path as typed finds that one.
+	if b, err := exec.Command("git", "-C", links, "init", "-q").CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v\n%s", err, b)
+	}
 	sub, wt := filepath.Join(repo, "a", "b"), filepath.Join(filepath.Dir(repo), "side")
 	if err := os.MkdirAll(sub, 0o755); err != nil {
 		t.Fatal(err)
@@ -826,12 +831,15 @@ func TestWorkerCommandsThroughSymlinks(t *testing.T) {
 		dirs = append(dirs, link)
 	}
 	for _, dir := range dirs {
-		r.repo = repo
-		r.must(t, "worker", "start", r.handle, "--no-parent")
 		r.repo = dir
-		if got := r.ls(t); len(got) != 1 || got[0].State == "gone" {
-			t.Fatalf("ls in %s: %+v, want the one worker", dir, got)
+		r.must(t, "worker", "start", r.handle, "--no-parent")
+		for _, from := range []string{dir, repo} {
+			r.repo = from
+			if got := r.ls(t); len(got) != 1 || got[0].State == "gone" {
+				t.Fatalf("started in %s, ls in %s: %+v, want the one worker", dir, from, got)
+			}
 		}
+		r.repo = dir
 		if got := r.must(t, "worker", "logs", r.handle, "-n", "1"); got != "line three\n" {
 			t.Errorf("logs in %s: %q", dir, got)
 		}

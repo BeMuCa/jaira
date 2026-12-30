@@ -186,7 +186,7 @@ func startWorker(ctx context.Context, t *ticket.Ticket, o startOpts, stderr io.W
 	// The main checkout: from a worktree of another ticket the new one
 	// would be named after both. The ticket's own worktree is what
 	// spawn.sh works out from there anyway.
-	root, err := filepath.Abs(g.dir)
+	root, err := herePath()
 	if err != nil {
 		return none, err
 	}
@@ -470,6 +470,19 @@ func workerRecords(dir string) ([]worker.Record, error) {
 		return nil, err
 	}
 	return worker.Records(common)
+}
+
+// herePath is g.dir as git sees it, behind any symlink: gitwt walks a path's
+// parents, and a link's parents may be another repository's, or none's.
+func herePath() (string, error) {
+	abs, err := filepath.Abs(g.dir)
+	if err != nil {
+		return "", err
+	}
+	if real, err := filepath.EvalSymlinks(abs); err == nil {
+		return real, nil
+	}
+	return abs, nil
 }
 
 func gitCommonDir(dir string) (string, error) {

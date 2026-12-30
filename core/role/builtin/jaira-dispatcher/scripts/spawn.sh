@@ -184,7 +184,9 @@ root="${4:-$PWD}"
 # In the shell's own spelling, as the worktree beside it is: under Git Bash a
 # root handed in as C:\... would otherwise reach .jaira/worktree-setup next to
 # a /c/... worktree. Where root already is an absolute path, nothing changes.
-root="$(cd "$root" && pwd)" || { echo "no such directory: ${4:-$PWD}" >&2; exit 1; }
+# And behind any symlink, as git reads it: 'cd' takes '..' off the path as typed,
+# so git's relative --git-common-dir would lead elsewhere from a link.
+root="$(cd "$root" && pwd -P)" || { echo "no such directory: ${4:-$PWD}" >&2; exit 1; }
 if [ -n "$machine" ]; then
   [ "$lane" = worker ] && [ -z "$others" ] || {
     echo "--on starts whole tickets only: spawn.sh --on $machine $slug $ticket worker, with no other flag" >&2
