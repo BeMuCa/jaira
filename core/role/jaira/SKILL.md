@@ -81,7 +81,7 @@ When a criterion turns out to be wrong, do not tick it. Two commands exist so
 you never have to:
 
 ```bash
-jaira dod <handle> 2 --text "the wording it should have had"   # same state, same proof
+jaira dod <handle> 2 --text "the wording it should have had"   # unticks it, proof goes to a note; --keep for a typo
 jaira dod <handle> 2 --superseded                              # [-] it will not happen
 ```
 

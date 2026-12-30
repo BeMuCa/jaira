@@ -16,6 +16,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/BeMuCa/jaira/core/gate"
+	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
 
@@ -470,7 +471,7 @@ func newTasksCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			env, all, err := loadEnv(s)
+			_, all, err := loadEnv(s)
 			if err != nil {
 				return err
 			}
@@ -482,8 +483,9 @@ func newTasksCmd() *cobra.Command {
 				Metadata    map[string]string `json:"metadata"`
 			}
 			var out []outTask
+			lanesOf := lane.LanesOf(s.Root)
 			for _, t := range all {
-				if l, ok := env.Lanes.Get(t.Status); ok && l.Terminal {
+				if finished(lanesOf, t) {
 					continue
 				}
 				if laneFilter != "" && t.Status != laneFilter {

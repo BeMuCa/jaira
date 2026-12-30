@@ -371,8 +371,14 @@ func (s *Store) holdWhere(idOrPrefix string, rejected bool) (t, file *Ticket, un
 			release()
 		}
 	}()
+	// A new title renames the file, so a path found before the lock can be gone.
+	if path != "" {
+		if _, serr := os.Lstat(path); errors.Is(serr, fs.ErrNotExist) {
+			path = ""
+		}
+	}
 	if path == "" {
-		// Pulled or filed here while this waited for the lock.
+		// Pulled, filed or renamed here while this waited for the lock.
 		if path, err = s.resolve(id); errors.Is(err, ErrNotFound) {
 			if _, ok := s.fromSource(id); !ok {
 				return nil, nil, nil, err
@@ -2229,8 +2235,16 @@ func (s *Store) mutate(idOrPrefix string, fn func(*Ticket) error) (*Ticket, erro
 	raw := t.doc.Bytes()
 	from := t.Status
 	before, _, _ := t.doc.Scalar(FieldAssignee)
+	titled, _, _ := t.doc.Scalar(FieldTitle)
 	if err := fn(t); err != nil {
 		return nil, err
+	}
+	if t.doc.Written(FieldTitle) {
+		var past func() []string
+		if h, ok := s.Recorder.(TitleHistory); ok {
+			past = func() []string { return h.PastTitles(id) }
+		}
+		retitle(t.doc, titled, path, past)
 	}
 	// A change of assignee that wrote no handover fields ends the ones the last
 	// handover left: the note was for the previous assignee, and the branch and

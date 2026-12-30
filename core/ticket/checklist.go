@@ -2,6 +2,7 @@ package ticket
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -143,6 +144,22 @@ func SetItemProof(body string, sec Section, i int, proof string) (string, error)
 	out = append(out, proofLine)
 	out = append(out, lines[next:]...)
 	return strings.Join(out, "\n"), nil
+}
+
+// ItemProof is the evidence under the i-th checkbox of one section, and the
+// body without it. Both are untouched and "" where there is none.
+func ItemProof(body string, sec Section, i int) (without, proof string) {
+	lines := strings.Split(body, "\n")
+	idx := checklistLineIndexes(lines, sec)
+	if i < 0 || i >= len(idx) {
+		return body, ""
+	}
+	next := idx[i] + 1
+	if next >= len(lines) || !isProofLine(strings.TrimSpace(lines[next])) {
+		return body, ""
+	}
+	proof = proofText(strings.TrimSpace(lines[next]))
+	return strings.Join(slices.Delete(lines, next, next+1), "\n"), proof
 }
 
 // SetItemText rewrites the words of the i-th checkbox (0-based) of one section,
