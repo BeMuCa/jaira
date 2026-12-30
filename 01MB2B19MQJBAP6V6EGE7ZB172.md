@@ -1,7 +1,7 @@
 ---
 id: 01MB2B19MQJBAP6V6EGE7ZB172
 title: "Eine Settings-Seite zeigt alles, was jaira regelmaessig von selbst tut, und wie oft"
-status: testing
+status: in-progress
 ready: true
 creator: Berk
 assignee: Berk
@@ -37,6 +37,10 @@ review-gaps: |-
   note: the cockpits of several sessions write one record of the last runs; two that write in the same second can lose one time
 hunt-verdict: "fail: intervals without a ceiling let a feature stop working"
 test-verdict: "fail: see hunt-verdict; the tests themselves were green"
+round: 2
+back-from: testing
+back-by: lane
+back-count: 1
 ---
 
 # Eine Settings-Seite zeigt alles, was jaira regelmaessig von selbst tut, und wie oft
