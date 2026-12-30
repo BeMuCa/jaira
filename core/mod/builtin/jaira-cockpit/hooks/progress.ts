@@ -75,7 +75,8 @@ export function isAtWork(before: Cpu, now: Cpu): boolean {
 }
 
 // The background run a tool call of a subagent left behind, off its result. The
-// output's path stands in the words the model gets, not always beside them.
+// output's path stands in the words the model gets, not always beside them, and
+// after what the command itself printed: the run's own is named after it.
 export function runOf(tool: string, input: { command?: unknown; description?: unknown }, result: unknown, at: number, text = ''): Run | undefined {
   const r = (typeof result === 'object' && result !== null ? result : {}) as { backgroundTaskId?: unknown; backgroundOutputPath?: unknown; taskId?: unknown; timeoutMs?: unknown }
   const what = String(input.description || input.command || tool).replace(/\s+/g, ' ').trim().slice(0, 100)
@@ -83,7 +84,7 @@ export function runOf(tool: string, input: { command?: unknown; description?: un
     return { id: r.taskId, what, at, ...(typeof r.timeoutMs === 'number' && r.timeoutMs > 0 ? { until: at + r.timeoutMs } : {}) }
   }
   if (tool !== 'Bash' || typeof r.backgroundTaskId !== 'string') return undefined
-  const path = typeof r.backgroundOutputPath === 'string' ? r.backgroundOutputPath : / written to: (.+?\.output)(?=[.\s]|$)/.exec(text)?.[1]
+  const path = typeof r.backgroundOutputPath === 'string' ? r.backgroundOutputPath : [...text.matchAll(/ written to: (.+?\.output)(?=[.\s]|$)/g)].map(m => m[1]!).find(p => p.endsWith(`${r.backgroundTaskId}.output`))
   return { id: r.backgroundTaskId, what, at, ...(path === undefined ? {} : { path }) }
 }
 

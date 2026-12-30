@@ -515,6 +515,7 @@ f40970a1732ceb90ea58db5d2d741bce6bf814292e320d0ba88249c36cda4dde  core/mod/built
 9301f5173fb44ff95dfdcec15d3a81db639e7c2626dd67a2e9bddc233a08cf62  core/mod/builtin/jaira-cockpit/hooks/progress.ts
 a20a3ea15e07e54d6e450753de1bb8190ec2a69a389657c672a973de1c452e48  core/mod/builtin/jaira-cockpit/hooks/progress.ts
 cb2999d34c2c76a388659122631e4a2761edcddf5a3bf2459c43190049b1ea52  core/mod/builtin/jaira-cockpit/hooks/progress.ts
+dd08f8c5d0ad8a30e462bc21b22e471f46a90f3b19eeaf68a7288c36b3da6a60  core/mod/builtin/jaira-cockpit/hooks/progress.ts
 00a24903f666fdcbb3c74a86db7863c75f971c297a49292e8d1810e20fa03ff9  core/mod/builtin/jaira-cockpit/hooks/register.tsx
 00e8f9a11f6c26ff207f5cdad40046f3c260e2d44ea3224d87f279e04e38fed7  core/mod/builtin/jaira-cockpit/hooks/register.tsx
 00fc7e90c39682e08941f1004966f1f935529f97783caaa7da02b3bd05917e5d  core/mod/builtin/jaira-cockpit/hooks/register.tsx
@@ -717,6 +718,7 @@ cb2999d34c2c76a388659122631e4a2761edcddf5a3bf2459c43190049b1ea52  core/mod/built
 89569811fde4b01e34e907d76391c8bebe27f9cd72b376bcbc17e00520d83968  core/mod/builtin/jaira-cockpit/hooks/register.tsx
 89e03a5d0bcf92ea45d454db23e8514a98bb893aa846580575489530a48e4c96  core/mod/builtin/jaira-cockpit/hooks/register.tsx
 89eaa414d39624b2f96f98503236a4d5340f56e29d65a39ecdc4cec026881070  core/mod/builtin/jaira-cockpit/hooks/register.tsx
+8a0e0cf84ddc8145394e776ad9d4623c84bfe69bf2ba25c12dd74219e5272c47  core/mod/builtin/jaira-cockpit/hooks/register.tsx
 8a3daed1f0e24fedd60d5bbf43cb79a08d2d8f7700cb27634b90b43e7936161e  core/mod/builtin/jaira-cockpit/hooks/register.tsx
 8a687e7f3771ea62a559a06ba4efb7f9f66f4ab9756e609bbd5dbf1deebe03cf  core/mod/builtin/jaira-cockpit/hooks/register.tsx
 8c0eac99569cf8336166b6c817880a5fabefce9a151932b5170039b1879219a7  core/mod/builtin/jaira-cockpit/hooks/register.tsx

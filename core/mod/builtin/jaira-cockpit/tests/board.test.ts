@@ -1685,6 +1685,15 @@ describe('waiting for you', () => {
     expect(toAgent(w)[0]).toContain('Look now whether it still gets on')
   })
 
+  test('an older run whose output is unknown does not cover for a later one that hangs', { timeoutMs: 20_000 }, async ($, on) => {
+    const w = await background($, on, { pathless: true })
+    w.pathless = false
+    await $.tool.call({ tool: 'Bash', command: 'npm test', agentId: 'a1' } as never)
+    w.runsLook = paths => paths.map((_, i) => `f ${i} 0`).join('\n')
+    await minutes(w, 22)
+    expect(toAgent(w)).toHaveLength(1)
+  })
+
   // ZZAX2Y: on 2026-12-28 Linux ended workers and the teamlead, and nobody said so.
   const ended = (w: World) => w.submitted.filter(x => x.includes('has ended while'))
   const atWork = (w: World, label = 'T8QS1Y/worker') => {
