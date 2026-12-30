@@ -369,8 +369,11 @@ type roster struct {
 
 // isMe says whether name is one the user goes by on the list now. The list decides
 // that, so it is for showing only: what a key may do is up to owned.
-func (b *Box) isMe(l *people.List, name string) bool {
-	return slices.ContainsFunc(b.namesOn(l), func(m string) bool { return l.Same(m, name) })
+func (b *Box) isMe(l *people.List, name string) bool { return isOne(l, b.namesOn(l), name) }
+
+// isOne is isMe for more than one name: namesOn reads the names from the disk.
+func isOne(l *people.List, mine []string, name string) bool {
+	return slices.ContainsFunc(mine, func(m string) bool { return l.Same(m, name) })
 }
 
 // owned says whether p, a line of l, is the user's own: this computer itself holds the

@@ -262,7 +262,7 @@ func (a *Answering) Take(session string, isFresh bool) ([]string, error) {
 				all++
 			}
 		}
-		now := a.Box.now()
+		now, names := a.Box.now(), a.Box.namesOn(l)
 		waiting := slices.Clone(box.Entries)
 		slices.SortStableFunc(waiting, func(x, y Entry) int { return x.At.Compare(y.At) })
 		for _, e := range waiting {
@@ -270,7 +270,7 @@ func (a *Answering) Take(session string, isFresh bool) ([]string, error) {
 			// At is the sender's clock.
 			age := now.Sub(e.At)
 			if had || slices.Contains(st.Aside[a.Project], e.Key) || e.Kind != Message || e.Ask != AskQuestion && e.Ask != AskAnswer || isReplied[e.Key] ||
-				age > unreadFor || age < -24*time.Hour || a.Box.isMe(l, e.From) {
+				age > unreadFor || age < -24*time.Hour || isOne(l, names, e.From) {
 				continue
 			}
 			if unseen[e.From] >= MaxUnseen || all >= maxUnseenAll {

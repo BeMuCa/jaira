@@ -71,6 +71,10 @@ type Syncer struct {
 	// IsMine.
 	WhoIsMe func() func(assignee string) bool
 
+	// GitMe is identity.Me of this clone where the caller has read it already. nil
+	// reads it for each Mail.
+	GitMe func() people.Me
+
 	// Name is the name a person stored on a ref is reported under: the jaira
 	// name the board's people list gives them, so a refusal says "Robert has
 	// it" where 'jaira list' shows Robert. nil reports names as stored. A
@@ -1688,7 +1692,10 @@ func (y *Syncer) Mail() *inbox.Box {
 	if !ok {
 		return nil
 	}
-	me := sync.OnceValue(func() people.Me { return identity.Me(y.Store.Root) })
+	me := y.GitMe
+	if me == nil {
+		me = sync.OnceValue(func() people.Me { return identity.Me(y.Store.Root) })
+	}
 	return &inbox.Box{Repo: y.Repo, Home: home, Dir: y.RepoState(), Me: y.Me, Agent: identity.ByEnv(),
 		Names: func(l *people.List) []string { return identity.NamesOn(l, me()) },
 		Held:  func() []string { return identity.Held(y.Store.Root) },

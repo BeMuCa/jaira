@@ -8,12 +8,14 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/BeMuCa/jaira/core/gitref"
 	"github.com/BeMuCa/jaira/core/hook"
 	coreidentity "github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/milestone"
 	"github.com/BeMuCa/jaira/core/outbox"
+	"github.com/BeMuCa/jaira/core/people"
 	"github.com/BeMuCa/jaira/core/refsync"
 	"github.com/BeMuCa/jaira/core/settings"
 	"github.com/BeMuCa/jaira/core/ticket"
@@ -30,10 +32,14 @@ var refs *refsync.Syncer
 // ref. me is every name of this user in s, the first the one they act under.
 func attachRefs(s *ticket.Store, me []string) {
 	refs = newSyncer(s, me, shownName)
+	// Git's names stay the same for as long as one command runs.
+	gitMe := sync.OnceValue(func() people.Me { return coreidentity.Me(s.Root) })
+	refs.GitMe = gitMe
 	// Asked right after a fetch, which may have brought a new people list: the
 	// names shown from here on come from the same reading of it.
 	refs.WhoIsMe = func() func(string) bool {
-		list, git := coreidentity.Lookup(s.Root)
+		list, git := coreidentity.People(s.Root), gitMe()
+		git.ID = coreidentity.UserID() // the command may have made it since
 		peopleCache = list
 		return coreidentity.MatcherOf(coreidentity.AliasesIn(list, git))
 	}

@@ -3,6 +3,7 @@ package inbox
 import (
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/BeMuCa/jaira/core/gitref"
@@ -271,4 +272,62 @@ func TestNothingIsSentFromAMailboxSwitchedOffMeanwhile(t *testing.T) {
 	if pairs, _ := ada.Repo.ListInboxPairs(); len(pairs) > 0 {
 		t.Errorf("messages in %q", pairs)
 	}
+}
+
+// The list may be another one by the time the key of the first message is on it. The
+// message goes by that one: under the name it has for the sender, so that it arrives as
+// proven, to the keys it has for the recipient, and with the warnings that hold on it.
+func TestAMessageGoesByTheNewestList(t *testing.T) {
+	// start is ada's laptop, whose key is not on the list, and do the change that lands
+	// before it is.
+	start := func(t *testing.T, do func(ada, grace *Box)) *Box {
+		b, ada, grace := memPair(t)
+		laptop := b.computer("laptop", "ada")
+		laptop.Repo = &secondFetch{Repo: laptop.Repo, do: func() { do(ada, grace) }}
+		return laptop
+	}
+	t.Run("a new person stands there under another name", func(t *testing.T) {
+		b, ada, grace := memPair(t)
+		zed := b.computer("zed", "zed")
+		zed.Names = func(l *people.List) []string {
+			if p := l.ByID("z"); p != nil {
+				return []string{p.Name}
+			}
+			return zed.Me
+		}
+		zed.Held = func() []string { return []string{"zed", "Zed L"} }
+		if err := zed.want(); err != nil {
+			t.Fatal(err)
+		}
+		zed.Repo = &secondFetch{Repo: zed.Repo, do: func() {
+			if _, _, err := people.Update(ada.Repo, func(l *people.List) (bool, error) { return l.Claim(people.Me{ID: "z"}, "Zed L", people.Link) }); err != nil {
+				t.Error(err)
+			}
+		}}
+		send(t, zed, "grace", "hello")
+		es := receive(t, grace)
+		if i := slices.IndexFunc(es, func(e Entry) bool { return e.Kind == Message }); i < 0 || es[i].Text != "hello" || es[i].From != "Zed L" {
+			t.Errorf("grace has %+v, want a proven message from Zed L", es)
+		}
+	})
+	t.Run("the line is no longer known as hers", func(t *testing.T) {
+		laptop := start(t, func(ada, _ *Box) {
+			if _, _, err := people.Update(ada.Repo, func(l *people.List) (bool, error) { return true, l.Rename("ada", "Ada L") }); err != nil {
+				t.Error(err)
+			}
+		})
+		if sent := send(t, laptop, "grace", "hello"); !strings.Contains(sent.NoCopy, "jaira whoami --set 'Ada L'") {
+			t.Errorf("sent %+v, want it to say that her other computer gets no copy", sent)
+		}
+	})
+	t.Run("the recipient switched the mailbox off", func(t *testing.T) {
+		laptop := start(t, func(_, grace *Box) {
+			if err := grace.CloseMailbox(); err != nil {
+				t.Error(err)
+			}
+		})
+		if _, err := laptop.Send(mailTo("grace", "hello")); !errors.Is(err, ErrMailboxOff) {
+			t.Errorf("sent: %v", err)
+		}
+	})
 }

@@ -24,7 +24,7 @@ func (b *Box) Chats(l *people.List) (map[string][]ChatLine, error) {
 	if err != nil {
 		return nil, err
 	}
-	out := map[string][]ChatLine{}
+	out, names := map[string][]ChatLine{}, b.namesOn(l)
 	for _, s := range all {
 		if s.Unproven {
 			continue // it may not be theirs, and a chat is where one answers
@@ -33,7 +33,7 @@ func (b *Box) Chats(l *people.List) (map[string][]ChatLine, error) {
 		if s.Out {
 			me, other = s.From, s.To
 		}
-		if !b.isMe(l, me) {
+		if !isOne(l, names, me) {
 			continue // somebody else's, who uses this computer too
 		}
 		slug := Slug(l.Canonical(other))

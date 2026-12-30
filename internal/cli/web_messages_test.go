@@ -267,7 +267,7 @@ func TestAMessageNamesTicketsAndMilestones(t *testing.T) {
 // conversation opens; a slug nobody has opens none.
 func TestAMessageNamesAPerson(t *testing.T) {
 	ada, _ := writers(t)
-	if out, err := runAndSend(t, ada, "people", "alias", "Berk Can", "bemuca"); err != nil {
+	if out, err := runAndSend(t, on(t, ada), "people", "alias", "Berk Can", "bemuca"); err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
 	if out, err := runAndSend(t, ada, "msg", "grace", "ask @bemuca, not x@bemuca"); err != nil {

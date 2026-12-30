@@ -148,47 +148,39 @@ func (b *Box) Send(m Mail) (Sent, error) {
 		if err != nil {
 			return done, err
 		}
-		r, err := b.roster(l)
-		if err != nil {
+		// Before the key goes on the list: not for a message nobody can read.
+		if _, _, err := b.reach(l, m.To, &done); err != nil {
 			return done, err
 		}
-		if p := l.Find(m.To); p != nil && p.MailboxOff() {
-			return done, fmt.Errorf("%s %w", m.To, ErrMailboxOff)
-		}
-		theirs, fresh := r.keys(m.To)
-		done.Unconfirmed = nil
-		for _, k := range fresh {
-			done.Unconfirmed = append(done.Unconfirmed, k.Fingerprint())
-		}
-		if len(theirs) == 0 {
-			if len(fresh) > 0 {
-				return done, fmt.Errorf("%s %w", m.To, ErrUnconfirmed)
-			}
-			return done, fmt.Errorf("%s %w", m.To, ErrNoKey)
-		}
-		m.From = b.meOn(l) // the fetch may have brought another name for them
-		from := Slug(m.From)
 		how := joining
 		if stands := b.Mailbox(l); stands == MailboxWanted {
 			how = wantedBefore
 		} else if stands != MailboxOn {
 			return done, ErrNoMailbox
 		}
-		done.NoCopy = ""
-		if r.apart {
-			done.NoCopy = b.unheldText(r.unheld)
-		}
 		wrote, err := b.publishKey(l, how)
 		done.Published = done.Published || wrote
 		if err != nil {
 			return done, err
 		}
+		// Publishing may have fetched: all the message says and who can read it comes
+		// from this one list, the newest.
 		if l, err = people.Load(b.Repo); err != nil {
 			return done, err
 		}
 		if b.Mailbox(l) != MailboxOn {
 			return done, ErrNoMailbox // switched off on another computer just now
 		}
+		r, theirs, err := b.reach(l, m.To, &done)
+		if err != nil {
+			return done, err
+		}
+		done.NoCopy = ""
+		if r.apart {
+			done.NoCopy = b.unheldText(r.unheld)
+		}
+		m.From = b.meOn(l)
+		from := Slug(m.From)
 		me, err := loadMachine(b.Home)
 		if err != nil {
 			return done, err
@@ -236,6 +228,30 @@ func (b *Box) Send(m Mail) (Sent, error) {
 		return done, gitref.Refused(lost)
 	}
 	return done, fmt.Errorf("%w — run it again", ErrBusy)
+}
+
+// reach is the roster of l and the keys of to a message can be encrypted to, or why
+// there are none. It notes in done which keys of theirs nobody confirmed.
+func (b *Box) reach(l *people.List, to string, done *Sent) (*roster, []Key, error) {
+	r, err := b.roster(l)
+	if err != nil {
+		return nil, nil, err
+	}
+	if p := l.Find(to); p != nil && p.MailboxOff() {
+		return nil, nil, fmt.Errorf("%s %w", to, ErrMailboxOff)
+	}
+	theirs, fresh := r.keys(to)
+	done.Unconfirmed = nil
+	for _, k := range fresh {
+		done.Unconfirmed = append(done.Unconfirmed, k.Fingerprint())
+	}
+	switch {
+	case len(theirs) > 0:
+		return r, theirs, nil
+	case len(fresh) > 0:
+		return nil, nil, fmt.Errorf("%s %w", to, ErrUnconfirmed)
+	}
+	return nil, nil, fmt.Errorf("%s %w", to, ErrNoKey)
 }
 
 // tip is the commit an inbox ref is at, whatever it carries.
