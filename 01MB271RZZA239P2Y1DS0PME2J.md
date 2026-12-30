@@ -21,12 +21,12 @@ commits:
   - 683c90a3c462472f91fb07e73367124d25f4869f
   - 88c7ec8fe200308c1dac34bfe425a4e7470c72fa
 created-at: 2026-12-30T00:54:22Z
-updated-at: 2026-12-30T08:32:55Z
+updated-at: 2026-12-30T08:36:18Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
-claimed-by: 0PME2J-worker
-claimed-at: 2026-12-30T07:37:31Z
+claimed-by: 0PME2J-review
+claimed-at: 2026-12-30T08:36:18Z
 outcome-what: "The agent block, the roles jaira and jaira-role-brainstorm and the brainstorm lane say that a goal stands on its own, with a bad and a good example; jaira create and jaira set warn on stderr about a goal that points at another ticket and write it all the same."
 outcome-why: "A goal read 'the same as ticket 8 without Herdr'; ticket 8 was a number in a report on one computer, so nobody understood it."
 outcome-resolves: "All five criteria, see the proofs. Checked: empty goal, line breaks, German and English, words that look like a handle, --json; a warning writes nothing."
