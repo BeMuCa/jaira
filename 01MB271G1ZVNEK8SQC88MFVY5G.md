@@ -1,7 +1,7 @@
 ---
 id: 01MB271G1ZVNEK8SQC88MFVY5G
 title: Der Diff neben einem Ticket findet auch Commits auf einem Sammel-Branch
-status: critique
+status: optimize
 ready: true
 creator: Berk
 goal: "Wer ein Ticket oeffnet, das auf Abnahme wartet, sieht rechts immer dessen Code-Aenderungen, oder liest dort den wahren Grund, warum es keine gibt."
@@ -71,3 +71,4 @@ back-count: 1
 - **2026-12-30 01:06 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-30 01:09 · Berk** — Vorbestehend, nicht geaendert: CommitsForTicket gibt Commits derselben Sekunde auf HEAD in zufaelliger Reihenfolge zurueck (Go-Map vor rev-list). Der Diff kann dort nach einem Neuladen die Dateien anders ordnen.
 - **2026-12-30 01:09 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-30 01:09 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
