@@ -126,6 +126,11 @@ func fieldChange(s *ticket.Store, who *people.List, assignments []string, append
 				return fail(ExitUsage, "usage", "expected field=value, got %q", a)
 			}
 			k = strings.TrimSpace(k)
+			// The checks below compare the name asked for, so it has to be
+			// the name that gets written. A key the file holds already is one.
+			if !ticket.IsFieldName(k) && !t.Doc().Has(k) {
+				return fail(ExitUsage, "usage", "%q is no field name: letters, digits, '_', '-' and '.'", k)
+			}
 			if k == ticket.FieldID {
 				return fail(ExitUsage, "immutable", "id cannot be changed")
 			}

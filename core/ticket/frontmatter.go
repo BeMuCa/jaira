@@ -355,25 +355,19 @@ func repairCR(fm string) string {
 	return strings.Join(lines, "\n")
 }
 
-// fieldName is what a key may look like. A key is written as it is, so one
-// with a line break, a colon or a quote would write a line of its own, under
-// whatever name it chose, past every check made on the name asked for.
+// fieldName is what a key a caller types may look like. A key is written as it
+// is, so one with a line break, a colon or a quote would write a line of its
+// own, under whatever name it chose, past every check made on the name asked
+// for. A key read from a file is carried over as it stands, by a merge say.
 var fieldName = regexp.MustCompile(`^[\p{L}\p{N}_][\p{L}\p{N}_.-]*$`)
 
-func checkKey(key string) error {
-	if !fieldName.MatchString(key) {
-		return fmt.Errorf("ticket: %q is no field name", key)
-	}
-	return nil
-}
+// IsFieldName reports a name a new field may be given.
+func IsFieldName(key string) bool { return fieldName.MatchString(key) }
 
 // SetScalar sets a top-level scalar field. An existing value is spliced in
 // place, preserving the line's indentation, quoting style and trailing comment.
 // A missing key is appended at the end of the frontmatter.
 func (d *Doc) SetScalar(key, val string) error {
-	if err := checkKey(key); err != nil {
-		return err
-	}
 	d.mark(key)
 	val = toLF(val)
 	node, err := d.find(key)
@@ -529,9 +523,6 @@ func (d *Doc) Entry(key string) string {
 // the entry appended. A result that is no longer valid YAML is refused and
 // the document left as it was.
 func (d *Doc) SetEntry(key, entry string) error {
-	if err := checkKey(key); err != nil {
-		return err
-	}
 	d.mark(key)
 	if entry == "" {
 		return d.Remove(key)
@@ -795,9 +786,6 @@ func escapeDouble(v string) string {
 // are responsible for passing something valid; anything user-supplied should go
 // through SetScalar, which quotes defensively.
 func (d *Doc) SetRaw(key, literal string) error {
-	if err := checkKey(key); err != nil {
-		return err
-	}
 	d.mark(key)
 	node, err := d.find(key)
 	if err != nil {
@@ -838,9 +826,6 @@ func (d *Doc) SetRaw(key, literal string) error {
 // (it necessarily spans multiple lines), but no other key is disturbed. A
 // trailing comment on the key line is carried over.
 func (d *Doc) SetList(key string, items []string) error {
-	if err := checkKey(key); err != nil {
-		return err
-	}
 	d.mark(key)
 	node, err := d.find(key)
 	if err != nil {
