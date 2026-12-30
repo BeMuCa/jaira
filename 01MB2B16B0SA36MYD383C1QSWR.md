@@ -1,7 +1,7 @@
 ---
 id: 01MB2B16B0SA36MYD383C1QSWR
 title: "Alte Notifications verschwinden von selbst, die Fristen stehen in den Settings"
-status: review
+status: in-progress
 ready: true
 creator: Berk
 assignee: Berk
@@ -35,10 +35,10 @@ review-gaps: |-
   note: limit: an older jaira that writes the same inbox.json drops the new times and the remembered keys; the times then start again
 test-verdict: "pass: core/inbox, core/settings, core/release whole and go test ./internal/tui -run 'Settings|TheBoardDrops|Inbox|Comms|Notif|Section', ./internal/cli -run 'Inbox|WhatIsOver|Notices|Page' green at 4684f75b4; real board: the entry seen 4 days ago and the one arrived 31 days ago are gone, their neighbours stay, 0 keeps all; three commands at once leave one state; a read-only folder gives an error, exit 1 and an unchanged file. Item 8 left for the person"
 hunt-verdict: "pass: closing hunt done at 4684f75b4 and a secrets hunt before it; 5 blockers in 4 readings, 4 fixed (unreadable settings delete nothing; what the board asks never expires), the fifth a known limit by decision (teamlead 2026-12-30): a pull request closed twice within 30 days is announced once. Notes: a first-key notice nobody looked at leaves after 30 days; a control fault that is over stays until x; a dangling settings link counts as no file"
-round: 3
-back-from: testing
+round: 4
+back-from: review
 back-by: lane
-back-count: 2
+back-count: 1
 review-verdict: "accept: every criterion for the agent is met, no blocker; one small edge goes back to be closed first (settings.json as a dangling symlink)"
 review-round: 3
 review-check: "1. cd ~/code/X_General/jaira-GZ9QM1 && PATH=$HOME/.local/go/bin:$PATH go build -o ~/jaira-demo/jaira-tui6 ./cmd/jaira && ~/jaira-demo/demo-tui6.sh - wait for \"enter opens the board\", press enter  2. press i: under PR CLOSED only \"Arrived 29 days ago: stays\" is listed, not \"Arrived 31 days ago: goes away\"  3. go to the heading TAKEN OVER and press enter: \"Seen 1 day ago: stays\" shows, \"Seen 4 days ago: goes away\" is nowhere  4. press esc, then S, and go down to the last two rows: \"Seen notifications  3 days\" and \"All notifications  30 days\"  5. press enter on one and type x: it says \"a number of days, 0 or more\"; delete the number, type 0, press enter: the row says never  6. press esc, then i: the question from a chat is still listed"
@@ -130,3 +130,4 @@ review-verdict-gaps: |-
 - **2026-12-30 09:12 · Berk** — review: checked at 4684f75b4: tests of core/inbox, core/settings, core/remote, internal/wintrap, the shipped-files test and the affected ones of internal/cli and internal/tui green; core/refsync ran into go's 10 minute limit on a full machine, its inbox, fetch, message and pull request tests are green with a limit of 20 minutes
 - **2026-12-30 09:12 · Berk** — review: done at 4684f75b4
 - **2026-12-30 09:12 · Berk** — review: fix-now: core/settings/settings.go NotificationLimits - a settings.json that is a symlink with a missing target counts as no file, so the defaults delete for good; take the defaults only when os.Lstat finds nothing there either, and add the case to TestNotificationLimits
+- **2026-12-30 09:12 · Berk** — worked: review on opus-5-6 medium (by jaira move)
