@@ -25,7 +25,7 @@ commits:
   - e8aa38e78d8a22309c1d119ec3d2830803171415
   - b5df4364a7846a6eea63859ff9a88dc56e1c69a5
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T06:35:53Z
+updated-at: 2026-12-30T06:35:55Z
 updated-by: Berk
 claimed-by: 2E5HTK-worker
 claimed-at: 2026-12-30T05:26:41Z
@@ -134,3 +134,4 @@ question: ""
 - **2026-12-30 06:30 · Berk** — bughunt: done at b5df4364a - fix check, 2 findings (2 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/identity/identity.go core/inbox/mailbox.go core/inbox/trust.go core/people/keys_test.go core/people/people.go core/people/people_test.go core/release/notes/2E5HTK.md docs/COMMANDS.md docs/adr/0080-sync-messages-are-encrypted-and-signed.md internal/cli/fetch.go internal/cli/mailbox_test.go internal/cli/name.go internal/cli/people.go internal/cli/people_test.go internal/cli/whoami.go
 - **2026-12-30 06:31 · Berk** — Stopped, as the decision of 2026-12-30 says. Class: the yes on the page of 'jaira web' names no line, so jaira works out again which one was meant. Root proposal, options: 1. (Recommended) while this computer's key is on a line with only somebody else's id (people.Unsaid), the page's yes joins nothing at all, whatever it asks; it says to run 'jaira whoami' in a terminal, which shows the question and the commands. Without such a line the page only ever asks about the chosen name, as before this ticket, so there is nothing to mix up. One condition in internal/cli/name.go answerFromPage, one test, one reading. 2. The page sends the line it showed and jaira refuses another one: needs core/web. The second finding (a line with an invisible character in its name cannot be answered with yes) becomes a note: line: rare, nothing wrong is written, a rename gets out of it.
 - **2026-12-30 06:31 · Berk** — decision (teamlead 2026-12-30): hunt: root fix, option 1. While this computer's key stands on a line that is not provably its own, a yes on the jaira web page joins nothing and sends nothing; the page names the terminal command. back-count may be set to 0 once more for this. One reading of this fix, then the closing hunt and the secrets reading. A yes that works on the page (it sends the line it showed, jaira refuses any other) is a follow-up. Decided by the teamlead session, not by Berk.
+- **2026-12-30 06:35 · Berk** — back-count set to 0 once more for the root fix, citing 'decision (teamlead 2026-12-30): hunt: root fix, option 1'. Terminal and agents checked for the same class: they carried the line by its name only. Now every yes carries the line as it was shown (people.Person.Is: same id or key, or neither had any and the same name) and is refused with exit 3 line_changed where the name has another line by now.
