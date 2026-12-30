@@ -95,3 +95,37 @@ func TestADeletedAnswerStillAnswersTheQuestion(t *testing.T) {
 		t.Errorf("a second reply after the first was deleted: %v", err)
 	}
 }
+
+// A command to paste takes a name and a fingerprint as one argument each.
+func TestACommandToPasteTakesOneWordPerArgument(t *testing.T) {
+	if got, want := TrustCommand("Ada L", " ab12 cd34 "), "jaira people trust -- 'Ada L' ab12-cd34"; got != want {
+		t.Errorf("%q, want %q", got, want)
+	}
+	if got, want := UnaliasCommand("Ada L", "o'n"), `jaira people unalias -- 'Ada L' 'o'\''n'`; got != want {
+		t.Errorf("%q, want %q", got, want)
+	}
+}
+
+// The way the answer to 'trust --own' gives for a name with another's key: once the
+// name is off the line, the key counts.
+func TestTakingTheNameOffMakesTheOwnKeyCount(t *testing.T) {
+	b := newMemBoard(t)
+	eve, one, two := b.computer("eve", "eve"), b.computer("one", "ada"), b.computer("two", "ada")
+	for _, x := range []*Box{eve, one, two} {
+		publish(t, x)
+	}
+	receive(t, one)
+	editList(t, one, func(l *people.List) {
+		l.Find("ada").Aliases = []string{"eve"}
+		l.People = slices.DeleteFunc(l.People, func(p people.Person) bool { return p.Name == "eve" })
+	})
+	fp := fingerprintOf(t, two)
+	done, err := one.Confirm("ada", fp, true, nil)
+	if err != nil || !slices.Equal(done.Against, []string{"eve"}) {
+		t.Fatalf("against %v, %v; want eve", done.Against, err)
+	}
+	editList(t, one, func(l *people.List) { l.Find("ada").Aliases = nil })
+	if done, err = one.Confirm("ada", fp, true, nil); err != nil || len(done.Against) != 0 {
+		t.Errorf("after taking it off: %v, %v", done.Against, err)
+	}
+}

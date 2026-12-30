@@ -283,7 +283,7 @@ not count. This computer's own key is refused with exit 3.`,
 				return fail(ExitValidation, "own_key", "%v; nothing was confirmed for another person. If the line is yours too, %s. If the key is of no computer of yours, say so first: jaira people distrust <fingerprint>", err, tellName())
 			case errors.Is(err, inbox.ErrThisComputer) && own:
 				return fail(ExitValidation, "this_computer", "%v (%s); nothing was confirmed. Run the command on the other computer: %s",
-					err, inbox.Clean(hostName()), inbox.TrustOwnCommand(args[0], "<the fingerprint of this one>"))
+					err, inbox.Clean(hostName()), inbox.TrustOwnCommand(args[0], args[1]))
 			case errors.Is(err, inbox.ErrThisComputer):
 				return fail(ExitValidation, "this_computer", "%v (%s); nothing was confirmed for another person. If the line is yours too, %s", err, inbox.Clean(hostName()), tellName())
 			case errors.Is(err, inbox.ErrNotOwnLine):
@@ -302,16 +302,17 @@ not count. This computer's own key is refused with exit 3.`,
 				return emit(w, map[string]any{"person": name, "fingerprint": args[1], "confirmed": len(done.Against) == 0, "own": own, "signed": done.Signed, "against": done.Against})
 			}
 			if len(done.Against) > 0 {
-				var against []string
+				var against, off []string
 				for _, n := range done.Against {
+					off = append(off, inbox.UnaliasCommand(args[0], n))
 					against = append(against, inbox.Written(n))
 				}
 				fmt.Fprintf(w, "Key %s does not count for %s yet: their line on the people list also has the name %s, for which this key is not confirmed. "+
 					"If that is the same person, confirm the key for that name too. If not, somebody put the name there: do not write to %s before it is gone.\n",
 					args[1], inbox.Clean(args[0]), strings.Join(against, ", "), inbox.Clean(args[0]))
 				if own {
-					// --own adds no key to a name this computer does not hold.
-					fmt.Fprintf(w, "If that name is yours, add it to ~/.jaira/identity and run this again. If not, take it off: jaira people unalias %s <name>\n", inbox.Clean(args[0]))
+					// --own does not add a key to a name with somebody else's, held or not.
+					fmt.Fprintf(w, "To make this key count, take the name off your line: %s, and run this again.\n", strings.Join(off, "; "))
 				}
 				return nil
 			}

@@ -531,13 +531,21 @@ func nameOf(key string) string {
 // from a list others can edit, so it is quoted: a shell must take it as a name,
 // whatever it holds.
 func TrustCommand(name, fingerprint string) string {
-	return "jaira people trust -- " + quote(name) + " " + fingerprint
+	return "jaira people trust -- " + quote(name) + " " + oneWord(fingerprint)
 }
 
 // TrustOwnCommand is TrustCommand for the key of another computer of the user.
 func TrustOwnCommand(name, fingerprint string) string {
-	return "jaira people trust --own -- " + quote(name) + " " + fingerprint
+	return "jaira people trust --own -- " + quote(name) + " " + oneWord(fingerprint)
 }
+
+// UnaliasCommand takes a name off a person's line, ready to paste.
+func UnaliasCommand(person, name string) string {
+	return "jaira people unalias -- " + quote(person) + " " + quote(name)
+}
+
+// oneWord is a fingerprint as typed, which may have spaces, as one argument.
+func oneWord(fingerprint string) string { return strings.Join(strings.Fields(fingerprint), "-") }
 
 func quote(name string) string { return "'" + strings.ReplaceAll(Clean(name), "'", `'\''`) + "'" }
 
