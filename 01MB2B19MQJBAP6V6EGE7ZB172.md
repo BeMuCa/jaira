@@ -1,7 +1,7 @@
 ---
 id: 01MB2B19MQJBAP6V6EGE7ZB172
 title: "Eine Settings-Seite zeigt alles, was jaira regelmaessig von selbst tut, und wie oft"
-status: optimize
+status: testing
 ready: true
 creator: Berk
 assignee: Berk
@@ -145,3 +145,4 @@ stop-after-fix: ""
 - **2026-12-30 13:51 · Berk** — round 5: the blocker of the second review (a test that depended on the length of the temp folder's path) is closed at its cause: the problem line has a fixed height of one and no path. That closes the 60x16 edge too.
 - **2026-12-30 13:51 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
 - **2026-12-30 13:51 · Berk** — worked: critique on opus-5-6 low (by jaira move)
+- **2026-12-30 13:51 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
