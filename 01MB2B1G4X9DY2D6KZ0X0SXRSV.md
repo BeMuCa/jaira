@@ -16,7 +16,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:07Z
-updated-at: 2026-12-30T06:49:39Z
+updated-at: 2026-12-30T06:49:42Z
 updated-by: Berk
 claimed-by: 0SXRSV-worker
 claimed-at: 2026-12-30T06:18:41Z
@@ -27,7 +27,7 @@ executed-by: opus-5-6 medium
 review-summary: none
 review-gaps: none
 test-verdict: "pass: go test ./internal/tui -run 'Chat|Draft|Mention|Suggest|Comms|Inbox|Conversation|EveryScreen|Everybody|Resumed|List' and core/inbox -run 'Circle|Partner|Slug|Look' green; real board in tmux (build before the two corrections): draft shown dimmed, 'bob  draft' in the list, one enter into the line, the second enter says 'press enter again to send this'. A failed send puts its text back (TestEachConversationKeepsItsOwnDraft, chatSent). No file is written, so no two writers. Item 5 left for the person; whole suite: not run (tests: affected)"
-hunt-verdict: "fail: the people list changed its order with the cursor (blocker), two smaller ones"
+hunt-verdict: "pass: closing hunt done at 9b7672942, 4 readings, 2 blockers found and fixed; left as notes: 2000 invisible characters at the start of a draft, a column too wide under 40 columns, a failed send to somebody unlisted shows after the next key. The closing hunt read model.go, view.go and inbox_test.go only where the change touches them; the hunt of GZ9QM1 had read model.go whole. Nothing on permissions or secrets"
 round: 3
 back-from: testing
 back-by: lane
