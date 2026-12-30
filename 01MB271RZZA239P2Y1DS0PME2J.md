@@ -1,7 +1,7 @@
 ---
 id: 01MB271RZZA239P2Y1DS0PME2J
 title: "Ziel eines Tickets ist allein verstaendlich, ohne andere Tickets oder Berichte zu kennen"
-status: in-progress
+status: critique
 ready: true
 creator: Berk
 goal: "Ein Mensch, der nur Titel und Ziel eines Tickets liest, weiss, was am Ende anders ist und fuer wen."
@@ -90,3 +90,4 @@ blocker-rule: "a warning on a goal that says itself what is wanted, or a ticket 
 - **2026-12-30 07:12 · Berk** — hunt report: 1 finding, 1 change (blocker), a note on 0PME2J | read as a diff: internal/cli/tickets.go (the pattern, goalPointsAway, warnOfGoal), internal/cli/goal_test.go | missed pointing goals (e.g. 'Do it like ticket 8' is now silent) are not reported, the blocker rule never counts them; the reader was told the branch also carries 2E5HTK, nothing else about this ticket
 - **2026-12-30 07:12 · Berk** — bughunt: done at 7ec5d2d7a - fix check, 1 findings (1 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: .claude/skills/jaira/SKILL.md .jaira/lanes/brainstorm.md core/board/announce.go core/board/announce_test.go core/lane/builtin/05-brainstorm.md core/release/notes/0PME2J.md core/role/builtin/jaira-role-brainstorm/SKILL.md core/role/jaira/SKILL.md core/shipped/lanes/brainstorm.0d6a105f8d5178d8.md.gz core/shipped/shipped.sha256 internal/cli/goal_test.go internal/cli/tickets.go
 - **2026-12-30 07:37 · Berk** — Second false alarm of one kind, so the cause goes: class: the warning looked at how a goal begins and not at what it says after the reference. Rule now: it warns only where nothing of its own follows: the goal ends at the reference, or goes on with 'ohne/fuer/without/for' (also after nur, aber, but, only, just).
+- **2026-12-30 07:38 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
