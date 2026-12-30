@@ -16,7 +16,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:07Z
-updated-at: 2026-12-30T06:20:49Z
+updated-at: 2026-12-30T06:21:08Z
 updated-by: Berk
 claimed-by: 0SXRSV-worker
 claimed-at: 2026-12-30T06:18:41Z
@@ -61,3 +61,4 @@ review-gaps: none
 - **2026-12-30 06:20 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-30 06:20 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-30 06:20 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-30 06:21 · Berk** — waiting: bug hunt (subagent) since 07:21
