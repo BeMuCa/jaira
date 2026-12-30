@@ -22,7 +22,7 @@ commits:
   - ba6c5d38fca9f7ca029a81521b84dd2f26e3e301
   - c8649a014177e82a4c65a33cb05550a3819f9584
 created-at: 2026-12-30T00:54:13Z
-updated-at: 2026-12-30T01:39:27Z
+updated-at: 2026-12-30T01:39:30Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -127,3 +127,4 @@ question: ""
 - **2026-12-30 01:37 · Berk** — bughunt: done at c8649a014 - fix check, 4 findings (4 change, 2 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/gitrepo/anybranch.go core/gitrepo/anybranch_test.go core/gitrepo/derive.go core/gitrepo/derive_test.go core/release/notes/MFVY5G.md internal/tui/diffpane.go internal/tui/diffpane_test.go
 - **2026-12-30 01:38 · Berk** — needs you: Entscheidung zur Hunt-Grenze, siehe Frage am Ticket. Gebraucht wird die Notiz 'decision (teamlead 2026-12-30): hunt: ...'.
 - **2026-12-30 01:39 · Berk** — decision (teamlead 2026-12-30): hunt: 1. Both findings are accepted as known limits, no further correction. (a) needs several commits of one ticket with the same author, second, subject and identical patch; none found on this repository's branches. (b) only hits a board without a remote. Showing every rebased branch twice (option 2) would disturb daily use more. Decided by the teamlead session, not by Berk; both limits and the double display after a rebase with changed surrounding lines belong in review-gaps as note: lines, so that Berk sees them at acceptance.
+- **2026-12-30 01:39 · Berk** — waiting: Schluss-Hunt ueber die ganze Aenderung (frischer Agent) since 02:39
