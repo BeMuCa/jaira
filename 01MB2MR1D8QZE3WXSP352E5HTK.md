@@ -26,7 +26,7 @@ commits:
   - b5df4364a7846a6eea63859ff9a88dc56e1c69a5
   - 82392089771ad8b65d89408584d39966af9e7650
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T06:42:27Z
+updated-at: 2026-12-30T06:42:31Z
 updated-by: Berk
 claimed-by: 2E5HTK-worker
 claimed-at: 2026-12-30T05:26:41Z
@@ -40,6 +40,7 @@ review-gaps: |-
   note: limit: jaira web asks whether a shared line is yours, but its yes does not work there: the page answers with the two terminal commands. A yes on the page needs core/web to send which line it showed (internal/cli/name.go answerFromPage).
   note: limit: a line of the people list whose name has an invisible character cannot be answered with yes, as jaira refuses such a name; nothing wrong is written, 'jaira people rename' gets out of it (core/people/people.go Claim).
   note: limit: 'jaira whoami --join' carries only a name: where the person asked about gives it up, somebody else takes exactly it and a fetch runs before the answer, the yes joins the stranger's line with this computer's id, and with its key where that stood on a shared line (internal/cli/name.go joinName). Follow-up BBP583, due before EH2M43.
+  note: limit: the check of the shown line counts the asker's own key as a sign of it, so a line where only that key is left passes as the same one (core/people/people.go Is); BBP583.
 test-verdict: "fail: stopped for the hunt"
 hunt-verdict: "fail: whoami --join carries only a name, a fetch before the answer can put another line under it"
 round: 6
