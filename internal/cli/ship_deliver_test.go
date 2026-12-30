@@ -171,3 +171,26 @@ func TestShipBranchRunTwiceKeepsAMemberOnABranchNotNamedAfterIt(t *testing.T) {
 		t.Errorf("second run: %v", got)
 	}
 }
+
+// What is merged gets pushed, so nothing is guessed.
+func TestShipBranchPicksNoBranchByGuess(t *testing.T) {
+	dir, a, b, git := shipRig(t)
+	shipCommit(t, dir, git, a, "a.txt", "a\n")
+	shipCommit(t, dir, git, b, "b.txt", "b\n")
+	// Another remote's branch of that name is not read.
+	git("checkout", "-q", "-b", "junk", "main")
+	git("commit", "-q", "--allow-empty", "-m", "private")
+	git("update-ref", "refs/remotes/contrib/try/"+strings.ToLower(b), "HEAD")
+	git("checkout", "-q", "main")
+	git("branch", "-q", "-D", "junk")
+	jsonOf(t, dir, "ship", "branch", "s1", "--base", "main")
+	if log := git("log", "--format=%s", "main..jaira-ship-s1"); strings.Contains(log, "private") {
+		t.Errorf("another remote's commit was merged:\n%s", log)
+	}
+	// Two local branches named after one ticket: refused, both named.
+	git("branch", "backup/"+strings.ToLower(a), "feat/"+strings.ToLower(a))
+	out, err := runCLI(t, dir, "ship", "branch", "s1", "--base", "main")
+	if err == nil || !strings.Contains(err.Error(), "several branches") {
+		t.Errorf("picked one of two: %v %s", err, out)
+	}
+}

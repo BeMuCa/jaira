@@ -185,33 +185,59 @@ func (r *Repo) isAncestor(a, b string) bool {
 	return err == nil
 }
 
-// memberBranch is the branch a member's work is on: the one named after it,
-// else the one holding the newest commit that names it, its own before one it
-// shares a subject with. A local branch goes before a remote one of another
-// name; of one name, the newer copy. "" where the ticket has no commit
-// anywhere.
+// memberBranch is the branch a member's work is on: the local one named after
+// it, else the local one holding the newest commit that names it, else the
+// same two on origin. Nothing is guessed, since what is picked gets pushed:
+// two branches named after it are refused, and no other remote is read. ""
+// where the ticket has no commit anywhere.
 func (r *Repo) memberBranch(handle, base string) (string, error) {
-	named, err := r.branchesNamed(handle)
+	for _, where := range []string{"refs/heads/", "refs/remotes/origin/"} {
+		ref, err := r.namedUnder(where, handle)
+		if ref == "" && err == nil {
+			ref, err = r.holderUnder(where, handle, base)
+		}
+		if err != nil {
+			return "", err
+		}
+		if ref != "" {
+			if where == "refs/heads/" {
+				return r.newest(ref)
+			}
+			return ref, nil
+		}
+	}
+	return "", nil
+}
+
+// refsUnder lists the refs under where that are not a combined branch.
+func (r *Repo) refsUnder(where string, args ...string) ([]string, error) {
+	out, err := r.run(append(append([]string{"for-each-ref", "--format=%(refname)"}, args...), where)...)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(strings.Fields(out), func(ref string) bool {
+		return strings.HasSuffix(ref, "/HEAD") || strings.Contains(ref, "/"+CombinedPrefix) //wintrap:ok git refnames
+	}), nil
+}
+
+func (r *Repo) namedUnder(where, handle string) (string, error) {
+	refs, err := r.refsUnder(where)
 	if err != nil {
 		return "", err
 	}
-	full := func(name string) string {
-		if _, err := r.run("rev-parse", "--verify", "--quiet", "refs/heads/"+name); err == nil {
-			return "refs/heads/" + name
-		}
-		return "refs/remotes/" + name
+	named := slices.DeleteFunc(refs, func(ref string) bool { return !namesHandle(strings.TrimPrefix(ref, where), handle) })
+	if len(named) > 1 {
+		return "", severalBranches(handle, named)
 	}
-	for _, n := range named {
-		if ref := full(n); strings.HasPrefix(ref, "refs/heads/") {
-			return r.newest(ref)
-		}
-	}
-	if len(named) > 0 {
-		return full(named[0]), nil
-	}
-	// Without merges: the merge commits Combine writes name a member and sit
-	// on no branch of its own.
-	log, err := r.run("log", "--branches", "--remotes", "--no-merges", "--not", base, "--format=%H %s", "--")
+	return strings.Join(named, ""), nil
+}
+
+// holderUnder is the branch under where with the newest commit that names the
+// ticket, its own subject before a shared one. Where several hold it, the one
+// all the others are built on; without such a one, none is picked. Merges are
+// left out: the merge commits Combine writes sit on no branch of a member.
+func (r *Repo) holderUnder(where, handle, base string) (string, error) {
+	log, err := r.run("log", "--no-merges", "--format=%H %s", "--glob="+where+"*", "--not", base, "--")
 	if err != nil {
 		return "", err
 	}
@@ -228,54 +254,38 @@ func (r *Repo) memberBranch(handle, base string) (string, error) {
 			shared = append(shared, sha)
 		}
 	}
-	// The newest commit a branch of a member's holds: one that only a
-	// combined branch holds any more says nothing.
 	for _, sha := range append(alone, shared...) {
-		holders, err := r.run("for-each-ref", "--contains", sha, "--format=%(refname)", "refs/heads", "refs/remotes")
+		holders, err := r.refsUnder(where, "--contains", sha)
 		if err != nil {
 			return "", err
 		}
-		var local, remote []string
-		for _, ref := range strings.Fields(holders) {
-			switch {
-			case strings.HasSuffix(ref, "/HEAD") || strings.Contains(ref, "/"+CombinedPrefix): //wintrap:ok git refnames
-			case strings.HasPrefix(ref, "refs/heads/"):
-				local = append(local, ref)
-			default:
-				remote = append(remote, ref)
+		for _, h := range holders {
+			if !slices.ContainsFunc(holders, func(o string) bool { return !r.isAncestor(h, o) }) {
+				return h, nil
 			}
 		}
-		switch {
-		case len(local) > 1:
-			return "", fmt.Errorf("%s is on several branches, name one after it: %s", handle, strings.Join(local, ", "))
-		case len(local) == 1:
-			return r.newest(local[0])
-		case len(remote) > 0:
-			return remote[0], nil
+		if len(holders) > 0 {
+			return "", severalBranches(handle, holders)
 		}
 	}
 	return "", nil
 }
 
-// newest is the local branch ref, or a remote's copy of it that is ahead: a
-// worker on another machine pushed there. Two copies that went apart are
+func severalBranches(handle string, refs []string) error {
+	return fmt.Errorf("%s is on several branches, and jaira does not pick one: %s — name exactly one after it", handle, strings.Join(refs, ", "))
+}
+
+// newest is the local branch ref, or origin's copy of it where that is ahead:
+// a worker on another machine pushed there. Two copies that went apart are
 // refused, since either would leave commits out.
 func (r *Repo) newest(local string) (string, error) {
 	name := strings.TrimPrefix(local, "refs/heads/")
-	remotes, err := r.run("remote")
-	if err != nil {
-		return "", err
+	copyOf := "refs/remotes/origin/" + name
+	if _, err := r.run("rev-parse", "--verify", "--quiet", copyOf); err != nil || r.isAncestor(copyOf, local) {
+		return local, nil
 	}
-	ref := local
-	for _, remote := range strings.Fields(remotes) {
-		copyOf := "refs/remotes/" + remote + "/" + name
-		if _, err := r.run("rev-parse", "--verify", "--quiet", copyOf); err != nil || r.isAncestor(copyOf, ref) {
-			continue
-		}
-		if !r.isAncestor(ref, copyOf) {
-			return "", fmt.Errorf("%s and %s/%s went apart: bring them together first", name, remote, name)
-		}
-		ref = copyOf
+	if !r.isAncestor(local, copyOf) {
+		return "", fmt.Errorf("%s and origin/%s went apart: bring them together first", name, name)
 	}
-	return ref, nil
+	return copyOf, nil
 }
