@@ -23,7 +23,8 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-11-05T10:08:46Z
-updated-at: 2026-11-05T10:08:46Z
+updated-at: 2026-12-30T13:16:32Z
+updated-by: Sascha
 ---
 
 # jaira web zeigt die Seiten installierter Plugins und leitet ihre API-Aufrufe an das Plugin weiter
