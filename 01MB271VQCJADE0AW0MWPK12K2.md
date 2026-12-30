@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:25Z
-updated-at: 2026-12-30T10:24:17Z
+updated-at: 2026-12-30T10:47:08Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -27,7 +27,8 @@ claimed-at: 2026-12-30T10:24:07Z
 
 ## Definition of Done
 
-- [ ] Eine Taste im Ticket und auf der Karte oeffnet ein Fenster: Person aus der Personenliste waehlen, Nachricht (optional), uebergeben oder abbrechen; Test
+- [x] Eine Taste im Ticket und auf der Karte oeffnet ein Fenster: Person aus der Personenliste waehlen, Nachricht (optional), uebergeben oder abbrechen; Test
+  proof: internal/tui/hand_test.go TestHandingATicketOverOnTheBoard, TestHandingOverCanBeCancelled
 - [ ] Der Empfaenger sieht die Nachricht unter HANDED TO YOU und am Ticket; Test
 - [ ] Eine Uebergabe ohne Branch geht auch auf der Kommandozeile mit Nachricht; Test
 - [ ] Agenten kennen den Befehl: die Rolle jaira sagt, wann man uebergibt und dass eine Nachricht dazugehoert
