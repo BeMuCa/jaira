@@ -32,7 +32,7 @@ commits:
   - 9e66033a34b115d9fb40f23db3724624d8f87647
   - f59585f2d6ff57595f1fde3a14329a093a3c9049
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T08:56:28Z
+updated-at: 2026-12-30T08:56:31Z
 updated-by: Berk
 claimed-by: 2E5HTK-review
 claimed-at: 2026-12-30T08:52:52Z
@@ -40,11 +40,7 @@ executed-by: opus-5-6 low
 outcome-what: "A computer moves or removes only its own message key on the people list: whoami --join/--set/--here take only that key along and name the others, people alias takes no line of keys, people distrust and trust --own ask on the newest list whether this computer stands on the line."
 outcome-why: "Keys of two people can stand on one line since 0.8; join, alias and distrust went by the name alone, so one could take or remove the other's key."
 outcome-resolves: "One rule in core/people (Person.Has, List.leave) and Box.holds; tests per item. Checked: a lost race runs the change again on the newer list, offline changes nothing, a computer without a key, damaged key words, two lines of one name."
-review-summary: |-
-  Full review of e86fb847b..6d0be75f0, this ticket's files only. What ships: a computer moves only its own message key on the people list, and only when the person says who they are (whoami --set, --join, --here, or the answer at the terminal or page). Keys of others stay and are named. People alias refuses a line of keys (exit 3), people distrust and mailbox on/off touch a line only with this computer's id on it, or its key where no id stands. A key beside somebody else's id is an open question until the person answers. A key on a line only an old git name finds is told, not moved.
-  Shape: right and small enough. The rule sits in few places (Person.Has, List.leave, Box.decides), nothing found that is not needed. The two lines of 163183e3b do what the decision says.
-  The rule against the four people, each run on a throwaway board: one person with two computers, an agent under JAIRA_USER and a changed git name (with its way out) come out right. Two people on one line of 0.8 get their own keys, but the rule has two holes for them, see the blockers: it does not say in whose name an open person sends, and it takes an 'off' for the other one's as soon as that one signed in first.
-  Tests run: 13 single tests of internal/cli in a network namespace, core/inbox, core/identity, core/people, internal/wintrap and the shipped-files test of core/role, all green.
+review-summary: none
 review-gaps: |-
   blocker: a message under a wrong name: while Bob's key stands on the line that is about Anna by now and he has not answered yet, 'jaira msg' and the board's Chat tab send his message as Anna's (core/inbox/box.go Send). Run: Anna 'whoami --set Anna', Bob's name was set before on another board, 'bob msg grace ...' exits 0 and grace reads 'info from Anna'. The build before this ticket refuses the same step (exit 3, nothing sent). The decision of 06:24 has the web page hold messages back 'as terminal and agents do', but the terminal does not. Fix, tried by overlay: in Send, after otherLine, answer ErrOtherLine where the user's line is not theirs by Box.decides; that covers terminal, board and page. TestAKeyMovesOnlyWhenThePersonSaysWhoTheyAre wants the wrong behaviour (its two msg calls) and has to turn around; sendFailure in internal/cli/msg.go gets a case for ErrOtherLine with exit 3, else it exits 1.
   blocker: a mailbox is switched on without the person's yes: on the shared line of 0.8 without an id Bob runs 'mailbox off', then Anna 'whoami --set Anna', then Bob 'whoami --set Bob': his mailbox reads 'on', and nothing tells him (core/people/people.go leave). The decided rule for off cannot see this: Anna's sign-in puts her id on the line, so Bob's off passes for hers. These are the very steps the release note asks both to run, and before this ticket he had no mailbox afterwards. Fix, tried by overlay with all of core/people green: off also comes along where the line he goes to has no key yet (len(to.Keys) == 0), so a new line starts as the old one stood, and a line that is on by his own yes stays on.
