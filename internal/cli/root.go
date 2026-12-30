@@ -273,6 +273,7 @@ Exit codes:
 		newNextCmd(),
 		newLanesCmd(),
 		newRolesCmd(),
+		newGuideCmd(),
 		newJSONCmd(),
 		newBoardCmd(),
 		newMergeDriverCmd(),

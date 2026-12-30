@@ -1,0 +1,223 @@
+package board
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func blockOf(body string) string {
+	return jairaMarkerStart + "\n" + body + "\n" + jairaMarkerEnd + "\n"
+}
+
+// TestTheBlockStandsOnlyInTheIncludedFile: either file may include the other,
+// however the line is spelt, and a doubled block is cleaned up.
+func TestTheBlockStandsOnlyInTheIncludedFile(t *testing.T) {
+	for _, tc := range []struct{ name, includer, included, line string }{
+		{"claude includes agents", "CLAUDE.md", "AGENTS.md", "@AGENTS.md"},
+		{"relative spelling", "CLAUDE.md", "AGENTS.md", "@./AGENTS.md"},
+		{"inside a sentence", "CLAUDE.md", "AGENTS.md", "Read @AGENTS.md."},
+		{"agents includes claude", "AGENTS.md", "CLAUDE.md", "@CLAUDE.md"},
+	} {
+		for _, start := range []string{"both", "none", "includer only"} {
+			for _, nl := range []string{"\n", "\r\n"} {
+				root := t.TempDir()
+				own := tc.line + "\n\nOwn rules.\n"
+				in, out := own, "# Rules\n"
+				if start != "none" {
+					in += "\n" + blockOf("old") + "\nAfter.\n"
+				}
+				if start == "both" {
+					out += "\n" + blockOf("old")
+				}
+				writeFile(t, root, tc.includer, strings.ReplaceAll(in, "\n", nl))
+				writeFile(t, root, tc.included, out)
+				if _, err := AnnounceInAgentFiles(root, nil); err != nil {
+					t.Fatal(err)
+				}
+				got, _ := readFile(t, root, tc.includer)
+				want := in
+				if start != "none" {
+					want = own + "\nAfter.\n"
+				}
+				if want = strings.ReplaceAll(want, "\n", nl); got != want {
+					t.Errorf("%s, %s: %s =\n%q\nwant\n%q", tc.name, start, tc.includer, got, want)
+				}
+				if !hasBlock(t, root, tc.included) {
+					t.Errorf("%s, %s: %s has no block", tc.name, start, tc.included)
+				}
+				if again, err := AnnounceInAgentFiles(root, nil); err != nil || len(again) != 0 {
+					t.Errorf("%s, %s: a second run wrote %v, %v", tc.name, start, again, err)
+				}
+			}
+		}
+	}
+}
+
+// TestNoIncludeLeavesBothFiles: a mention is not an include.
+func TestNoIncludeLeavesBothFiles(t *testing.T) {
+	for _, text := range []string{
+		"See AGENTS.md.\n", "Write `@AGENTS.md` here.\n", "```\n@AGENTS.md\n```\n",
+		"<!-- @AGENTS.md -->\n", "mail@AGENTS.md\n", "@AGENTS.md.bak\n", "[x](AGENTS.md)\n",
+	} {
+		root := t.TempDir()
+		writeFile(t, root, "CLAUDE.md", text+"\n"+blockOf("old"))
+		writeFile(t, root, "AGENTS.md", blockOf("old"))
+		if _, err := AnnounceInAgentFiles(root, nil); err != nil {
+			t.Fatal(err)
+		}
+		if !hasBlock(t, root, "CLAUDE.md") || !hasBlock(t, root, "AGENTS.md") {
+			t.Errorf("%q counted as an include", text)
+		}
+	}
+}
+
+// TestTheSecondBlocksLocalAreaStays: what a person wrote behind jaira:local in
+// the block that goes stays as text, unless the other block says the same.
+func TestTheSecondBlocksLocalAreaStays(t *testing.T) {
+	for _, tc := range []struct{ name, kept, want string }{
+		{"different", "other", "@AGENTS.md\n\nBefore.\n\nmine\n\nAfter.\n"},
+		{"the same", "mine", "@AGENTS.md\n\nBefore.\n\nAfter.\n"},
+	} {
+		root := t.TempDir()
+		writeFile(t, root, "CLAUDE.md", "@AGENTS.md\n\nBefore.\n\n"+blockOf("old\n\n"+jairaMarkerLocal+"\n\nmine")+"\nAfter.\n")
+		writeFile(t, root, "AGENTS.md", "Top.\n\n"+blockOf("old\n"+jairaMarkerLocal+"\n"+tc.kept)+"End.\n")
+		if _, err := AnnounceInAgentFiles(root, nil); err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := readFile(t, root, "CLAUDE.md"); got != tc.want {
+			t.Errorf("%s: CLAUDE.md =\n%q\nwant\n%q", tc.name, got, tc.want)
+		}
+		got, _ := readFile(t, root, "AGENTS.md")
+		for _, keep := range []string{"Top.\n\n", jairaMarkerLocal + "\n" + tc.kept, "End.\n"} {
+			if !strings.Contains(got, keep) {
+				t.Errorf("%s: AGENTS.md lost %q:\n%s", tc.name, keep, got)
+			}
+		}
+	}
+}
+
+// TestNoClaudeFileIsMadeBesideAgents: a project that keeps every rule in
+// AGENTS.md gets no CLAUDE.md, which would hide AGENTS.md from Claude Code.
+func TestNoClaudeFileIsMadeBesideAgents(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, root, "AGENTS.md", blockOf("old"))
+	if _, err := AnnounceInAgentFiles(root, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := RenewInAgentFiles(root, []LaneFact{{ID: "todo"}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := readFile(t, root, "CLAUDE.md"); ok {
+		t.Error("CLAUDE.md was made beside an AGENTS.md carrying the block")
+	}
+}
+
+// TestRenewAndDryRunFollowTheInclude: the unasked refresh cleans up too, and a
+// preview names the same files without writing.
+func TestRenewAndDryRunFollowTheInclude(t *testing.T) {
+	root := t.TempDir()
+	in := "@AGENTS.md\n\n" + blockOf("old")
+	writeFile(t, root, "CLAUDE.md", in)
+	writeFile(t, root, "AGENTS.md", blockOf("old"))
+	dry, err := PreviewAgentFiles(root, "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := readFile(t, root, "CLAUDE.md"); got != in {
+		t.Error("the preview wrote")
+	}
+	written, _, err := RenewInAgentFiles(root, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(dry, ";") != strings.Join(written, ";") {
+		t.Errorf("preview %v, run %v", dry, written)
+	}
+	if hasBlock(t, root, "CLAUDE.md") {
+		t.Error("CLAUDE.md still carries the block")
+	}
+}
+
+// TestChoiceUnderAnInclude: no choice can double the block under an include
+// somebody wrote.
+func TestChoiceUnderAnInclude(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, root, "CLAUDE.md", "@AGENTS.md\n")
+	writeFile(t, root, "AGENTS.md", "# Rules\n")
+	if _, err := ChooseAgentFiles(root, AgentFileClaude, nil); err == nil {
+		t.Error("want a refusal for claude")
+	}
+	for _, choice := range []string{AgentFileBoth, AgentFileAgents} {
+		if _, err := ChooseAgentFiles(root, choice, nil); err != nil {
+			t.Fatal(err)
+		}
+		if hasBlock(t, root, "CLAUDE.md") || !hasBlock(t, root, "AGENTS.md") {
+			t.Errorf("%s: the block is not in AGENTS.md alone", choice)
+		}
+	}
+}
+
+// TestALinkedAgentFileKeepsItsBlock: one file under two names has one block,
+// and no choice takes it out.
+func TestALinkedAgentFileKeepsItsBlock(t *testing.T) {
+	for _, choice := range []string{"", AgentFileAgents, AgentFileClaude} {
+		root := t.TempDir()
+		writeFile(t, root, "AGENTS.md", "# Rules\n")
+		if err := os.Symlink("AGENTS.md", filepath.Join(root, "CLAUDE.md")); err != nil {
+			t.Skip(err)
+		}
+		var err error
+		if choice == "" {
+			_, err = AnnounceInAgentFiles(root, nil)
+		} else {
+			_, err = ChooseAgentFiles(root, choice, nil)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, _ := readFile(t, root, "AGENTS.md")
+		if strings.Count(got, jairaMarkerStart) != 1 {
+			t.Errorf("choice %q: AGENTS.md =\n%s", choice, got)
+		}
+	}
+}
+
+// TestTheBlockIsShort: it goes to every agent with every request. The count is
+// the whole block on a board with every kind of lane, however it arrives.
+func TestTheBlockIsShort(t *testing.T) {
+	var lanes []LaneFact
+	for _, id := range []string{"ideas", "backlog", "brainstorm", "todo", "pre-process", "in-progress",
+		"critique", "optimize", "testing", "human", "review", "signoff", "done", "blocked"} {
+		f := LaneFact{ID: id, Agentic: true, Description: strings.Repeat("word ", 40)}
+		switch id {
+		case "human":
+			f.Agentic, f.Question = false, true
+		case "signoff":
+			f.Agentic, f.HumanExit = false, true
+		case "review":
+			f.Fresh = true
+		}
+		lanes = append(lanes, f)
+	}
+	for _, mode := range []string{PRPerson, PRAgent, PRNone} {
+		root := t.TempDir()
+		if err := os.MkdirAll(filepath.Join(root, ".jaira"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		writeFile(t, root, filepath.Join(".jaira", PRFileName), mode+"\n")
+		block := blockOf(noteFor(root, lanes))
+		if n := len(strings.Fields(block)); n > 600 {
+			t.Errorf("%s: the block has %d words", mode, n)
+		}
+		for _, want := range []string{"`jaira guide`", "`fix(A3K9QP): ...`", "`.jaira/tickets/`", "pull request", "`signoff`", "`review`", "`human`"} {
+			if !strings.Contains(block, want) {
+				t.Errorf("%s: the block does not say %s", mode, want)
+			}
+		}
+		if mode == PRPerson {
+			t.Logf("block: %d words; guide: %d words", len(strings.Fields(block)), len(strings.Fields(Guide(root, lanes))))
+		}
+	}
+}

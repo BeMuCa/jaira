@@ -28,7 +28,7 @@ func TestAnnounceRegeneratesByteForByteWithNoLocalMarker(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := original + "\n" + jairaMarkerStart + "\n" + agentNote + "\n" + jairaMarkerEnd + "\n"
+	want := original + "\n" + jairaMarkerStart + "\n" + noteFor(t.TempDir(), nil) + "\n" + jairaMarkerEnd + "\n"
 	if string(got) != want {
 		t.Errorf("announceInAgentFile() produced:\n%s\nwant exactly:\n%s", got, want)
 	}
@@ -93,7 +93,7 @@ func TestAnnounceCreatesFreshFileWithoutLocalMarker(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := jairaMarkerStart + "\n" + agentNote + "\n" + jairaMarkerEnd + "\n"
+	want := jairaMarkerStart + "\n" + noteFor(t.TempDir(), nil) + "\n" + jairaMarkerEnd + "\n"
 	if string(got) != want {
 		t.Errorf("created file = %q, want exactly %q", got, want)
 	}
@@ -131,7 +131,7 @@ func TestAnnounceIgnoresLocalMarkerOutsideBlock(t *testing.T) {
 	}
 	// The block itself was rebuilt as if no local marker were present, since
 	// the two occurrences found are both outside [start, end).
-	want := jairaMarkerStart + "\n" + agentNote + "\n" + jairaMarkerEnd
+	want := jairaMarkerStart + "\n" + noteFor(t.TempDir(), nil) + "\n" + jairaMarkerEnd
 	if !strings.Contains(string(got), want) {
 		t.Errorf("regenerated file = %q, want the managed block rebuilt without a local area", got)
 	}
@@ -143,8 +143,8 @@ func TestAgentNoteExplainsTheLocalArea(t *testing.T) {
 	if !strings.Contains(agentNote, "jaira:local") {
 		t.Errorf("agentNote does not mention the jaira:local marker")
 	}
-	if !strings.Contains(agentNote, "jaira logbook") {
-		t.Errorf("agentNote does not mention 'jaira logbook'")
+	if !strings.Contains(agentGuide, "jaira logbook") {
+		t.Errorf("agentGuide does not mention 'jaira logbook'")
 	}
 }
 
@@ -154,11 +154,11 @@ func TestAgentNoteExplainsTheLocalArea(t *testing.T) {
 // named there — a `--for-lane` payload carrying a key nothing describes is a
 // key nobody reads.
 func TestAgentNoteNamesTheConversationalMode(t *testing.T) {
-	if !strings.Contains(agentNote, "`mode`") {
-		t.Errorf("agentNote does not name the mode key in the --for-lane payload")
+	if !strings.Contains(agentGuide, "`mode`") {
+		t.Errorf("agentGuide does not name the mode key in the --for-lane payload")
 	}
-	if !strings.Contains(agentNote, "conversational") {
-		t.Errorf("agentNote names mode but not the one value it takes")
+	if !strings.Contains(agentGuide, "conversational") {
+		t.Errorf("agentGuide names mode but not the one value it takes")
 	}
 }
 
@@ -178,8 +178,8 @@ func TestAgentNoteNamesTheMilestoneCommands(t *testing.T) {
 		"`jaira milestone create|set <name> --after <a,b>`",
 		"`jaira milestone set <name> --no-roadmap`",
 	} {
-		if !strings.Contains(agentNote, want) {
-			t.Errorf("agentNote does not contain %s", want)
+		if !strings.Contains(agentGuide, want) {
+			t.Errorf("agentGuide does not contain %s", want)
 		}
 	}
 }
@@ -193,8 +193,8 @@ func TestAgentNoteTellsAgentsToAskAboutANewerRelease(t *testing.T) {
 		"newer release", "`jaira self upgrade --check`", "`jaira update --roles --lanes --dry-run`", "show the user",
 		"ask the user", "Only on a yes", "`jaira self upgrade`", "`jaira update --roles --lanes`",
 	} {
-		if !strings.Contains(agentNote, want) {
-			t.Errorf("agentNote does not mention %q", want)
+		if !strings.Contains(agentGuide, want) {
+			t.Errorf("agentGuide does not mention %q", want)
 		}
 	}
 }
@@ -209,8 +209,8 @@ func TestAgentNoteNamesTheBoards(t *testing.T) {
 		"`--board <name>`",
 		"board=<name>`",
 	} {
-		if !strings.Contains(agentNote, want) {
-			t.Errorf("agentNote does not contain %s", want)
+		if !strings.Contains(agentGuide, want) {
+			t.Errorf("agentGuide does not contain %s", want)
 		}
 	}
 }
@@ -223,8 +223,8 @@ func TestAgentNoteNamesReject(t *testing.T) {
 		"exit 3",
 		"--question \"reject? reason:",
 	} {
-		if !strings.Contains(agentNote, want) {
-			t.Errorf("agentNote does not contain %s", want)
+		if !strings.Contains(agentGuide, want) {
+			t.Errorf("agentGuide does not contain %s", want)
 		}
 	}
 }
@@ -236,7 +236,7 @@ func TestAgentNoteNamesReject(t *testing.T) {
 // without this caveat the agent reads the rule as broken rather than as not
 // meant for its board.
 func TestAgentNoteNamesProofAndTheUnsharedBoardCaveat(t *testing.T) {
-	flat := strings.Join(strings.Fields(agentNote), " ")
+	flat := strings.Join(strings.Fields(agentGuide), " ")
 	for _, want := range []string{
 		"--done --proof",
 		"On a board not shared yet",
@@ -245,7 +245,7 @@ func TestAgentNoteNamesProofAndTheUnsharedBoardCaveat(t *testing.T) {
 		"`jaira export <id>` writes and stages the file",
 	} {
 		if !strings.Contains(flat, want) {
-			t.Errorf("agentNote does not contain %q", want)
+			t.Errorf("agentGuide does not contain %q", want)
 		}
 	}
 	// The jaira role states the same rule at greater length; a session that

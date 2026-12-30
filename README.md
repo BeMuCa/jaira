@@ -1270,6 +1270,7 @@ jaira worker               the agents jaira started here and how each is doing; 
 jaira queue                which heavy commands run on this machine, what they take and who waits; queue run --as <kind> <command> joins the line
 jaira pr [<branch>]        where the branch's pull request stands (threads, CI, reviews); --watch follows it line by line
 jaira init                 prepare a repository
+jaira guide                how to work this board: what an agent reads before it touches a ticket
 jaira update               re-apply setup after upgrading
 jaira self upgrade         replace the jaira binary with the latest release
 jaira create <title>       create a ticket
