@@ -1150,8 +1150,12 @@ func (s Settings) NotificationDays() (seen, arrived int) {
 // cannot be read, or is empty because an editor is just saving it, nothing is over:
 // it may say never.
 func NotificationLimits() inbox.Limits {
-	s, err := load()
-	if raw, rerr := os.ReadFile(Path()); err != nil || rerr == nil && strings.TrimSpace(string(raw)) == "" {
+	raw, err := os.ReadFile(Path())
+	var s Settings
+	if err == nil {
+		err = json.Unmarshal(raw, &s)
+	}
+	if err != nil && !os.IsNotExist(err) {
 		return inbox.Limits{}
 	}
 	// More than a hundred years would not fit a Duration, and is for ever.

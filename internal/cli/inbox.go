@@ -54,9 +54,8 @@ back only when its text changes.
 
 An entry leaves the list by itself 3 days after you looked at it on the board or
 in 'jaira web', or 30 days after it arrived; settings.json has both as
-notifications-seen-days and notifications-days (0 is never). A question, an
-acceptance and a step still owed stay until they are settled, and messages
-until you acknowledge them.
+notifications-seen-days and notifications-days (0 is never). What the board asks
+of you stays until it is settled, and messages until you acknowledge them.
 
 Messages arrive encrypted and signed. One that does not prove who wrote it is
 listed as forged or changed, without its text: do not answer it. A new key of a
@@ -145,8 +144,8 @@ func waiting(s *ticket.Store, warn io.Writer) ([]inbox.Entry, error) {
 	if err != nil {
 		fmt.Fprintf(warn, "jaira: warning: questions of the chats: %v\n", err)
 	}
-	current := func(derived []inbox.Entry, all []*ticket.Ticket, ms []*milestone.Milestone) []inbox.Entry {
-		entries, upkeep := inbox.Current(s, *st, derived, all, ms, settings.NotificationLimits(), time.Now())
+	current := func(derived []inbox.Entry) []inbox.Entry {
+		entries, upkeep := inbox.Current(*st, derived, settings.NotificationLimits(), time.Now())
 		if !upkeep.None() {
 			if err := inbox.Keep(s.RepoStateDir(), upkeep); err != nil {
 				fmt.Fprintf(warn, "jaira: warning: what is over in the inbox could not be written down: %v\n", err)
@@ -157,7 +156,7 @@ func waiting(s *ticket.Store, warn io.Writer) ([]inbox.Entry, error) {
 	_, all, err := loadEnv(s)
 	if err != nil {
 		fmt.Fprintf(warn, "jaira: warning: the board could not be read: %v\n", err)
-		return current(inbox.WithChat(nil, asked, nil), nil, nil), nil
+		return current(inbox.WithChat(nil, asked, nil)), nil
 	}
 	var ms []*milestone.Milestone
 	if loaded, err := milestone.LoadAll(s.Root); err == nil {
@@ -165,7 +164,7 @@ func waiting(s *ticket.Store, warn io.Writer) ([]inbox.Entry, error) {
 	}
 	mine := func(name string) bool { return coreidentity.IsMe(s.Root, name) }
 	derived := inbox.DeriveBoard(s, all, ms, mine, refsync.PRKnown(s.RepoStateDir()))
-	return current(inbox.WithChat(derived, question.Current(s, all, asked), all), all, ms), nil
+	return current(inbox.WithChat(derived, question.Current(s, all, asked), all)), nil
 }
 
 // inboxGroups names the milestone or epic each ticket belongs to, for the rows

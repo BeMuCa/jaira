@@ -311,8 +311,8 @@ func shortHash(s string) string {
 	return hex.EncodeToString(sum[:])[:8]
 }
 
-// Visible is the recorded entries, and the derived ones whose key is neither acked
-// nor expired, newest first (Current is what of them the reader sees). A derived entry whose key a recorded
+// Visible is what the reader sees: the recorded entries, and the derived ones
+// whose key is not acked, newest first. A derived entry whose key a recorded
 // entry already carries is shown once.
 func Visible(st State, derived []Entry) []Entry {
 	out := make([]Entry, 0, len(st.Entries)+len(derived))
@@ -322,8 +322,7 @@ func Visible(st State, derived []Entry) []Entry {
 		out = append(out, e)
 	}
 	for _, e := range derived {
-		_, acked := st.Acked[e.Key]
-		if _, expired := st.Expired[e.Key]; acked || expired || have[e.Key] {
+		if _, acked := st.Acked[e.Key]; acked || have[e.Key] {
 			continue
 		}
 		have[e.Key] = true

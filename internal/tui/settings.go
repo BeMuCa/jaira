@@ -149,7 +149,7 @@ var settingsEntries = []settingsEntry{
 	},
 	{
 		name:   "Seen notifications",
-		desc:   "days until a notification you looked at goes away by itself; 0 keeps it. An open question, an acceptance and a step still owed stay until they are settled, and no ticket or message is deleted. For you only (notifications-seen-days in settings.json on this machine)",
+		desc:   "days until a notification you looked at goes away by itself; 0 keeps it. What still waits for you (a question, an acceptance, a ticket without its pull request) stays until it is settled, and no ticket or message is deleted. For you only (notifications-seen-days in settings.json on this machine)",
 		action: settingsActionSeenDays,
 	},
 	{

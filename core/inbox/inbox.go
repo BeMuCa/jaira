@@ -446,8 +446,7 @@ func ackWhere(st *State, now time.Time, match func(Entry) bool) {
 }
 
 // pruneMarks forgets the marks and times nothing waits under any more. A derived
-// entry is not in the file: its key stays until it is acked or expired, or Keep
-// drops it.
+// entry is not in the file: its mark stays until it is acked, or Keep drops it.
 func pruneMarks(st *State) {
 	waiting := map[string]bool{}
 	for _, e := range st.Entries {
