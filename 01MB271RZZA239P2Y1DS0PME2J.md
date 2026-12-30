@@ -1,7 +1,7 @@
 ---
 id: 01MB271RZZA239P2Y1DS0PME2J
 title: "Ziel eines Tickets ist allein verstaendlich, ohne andere Tickets oder Berichte zu kennen"
-status: testing
+status: review
 ready: true
 creator: Berk
 goal: "Ein Mensch, der nur Titel und Ziel eines Tickets liest, weiss, was am Ende anders ist und fuer wen."
@@ -115,3 +115,4 @@ blocker-rule: ""
 - **2026-12-30 07:57 · Berk** — hunt report: 1 finding, change, not a blocker, note above | read whole: all 12 listed files (both SKILL.md copies and both brainstorm lane copies are byte-identical, the .gz matches the lane, manifest holds the current hashes); core/release, core/board, core/shipped tests and the two goal tests of internal/cli pass | not checked: the rest of the internal/cli suite (another run was going on); web and TUI goal writes give no warning, the release note promises it for create and set only
 - **2026-12-30 07:57 · Berk** — bughunt: done at 163183e3b - closing hunt, 1 findings (1 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: .claude/skills/jaira/SKILL.md .jaira/lanes/brainstorm.md core/board/announce.go core/board/announce_test.go core/lane/builtin/05-brainstorm.md core/release/notes/0PME2J.md core/role/builtin/jaira-role-brainstorm/SKILL.md core/role/jaira/SKILL.md core/shipped/lanes/brainstorm.0d6a105f8d5178d8.md.gz core/shipped/shipped.sha256 internal/cli/goal_test.go internal/cli/tickets.go
 - **2026-12-30 07:58 · Berk** — waiting: full run of the affected tests since 08:58
+- **2026-12-30 08:32 · Berk** — worked: testing on opus-5-6 low (by jaira move)
