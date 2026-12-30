@@ -1,7 +1,7 @@
 ---
 id: 01MB2B1G4X9DY2D6KZ0X0SXRSV
 title: Im Chat sieht man einen angefangenen Entwurf und schreibt mit einem Enter daran weiter
-status: in-progress
+status: critique
 ready: true
 creator: Berk
 assignee: Berk
@@ -16,7 +16,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:07Z
-updated-at: 2026-12-30T06:20:28Z
+updated-at: 2026-12-30T06:20:29Z
 updated-by: Berk
 claimed-by: 0SXRSV-worker
 claimed-at: 2026-12-30T06:18:41Z
@@ -56,3 +56,4 @@ executed-by: opus-5-6 medium
 ## Progress
 - **2026-12-30 06:19 · Berk** — decision (worker 2026-12-30): the enter right after the one that opened a draft from the people list does not send, the footer says 'press enter again to send this'. Until now two enters led into the line, so the old habit would send half a message, which cannot be taken back.
 - **2026-12-30 06:19 · Berk** — decision (worker 2026-12-30): the person being written to right now has no 'draft' mark, or the column would change its width with the first letter. A draft of blanks only is none. Drafts still live only while the board is open.
+- **2026-12-30 06:20 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
