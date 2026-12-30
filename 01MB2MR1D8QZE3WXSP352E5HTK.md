@@ -1,7 +1,7 @@
 ---
 id: 01MB2MR1D8QZE3WXSP352E5HTK
 title: Auf der Personenliste kann niemand den Schluessel einer anderen Person mitnehmen oder entfernen
-status: optimize
+status: testing
 ready: true
 creator: Berk
 assignee: Berk
@@ -113,3 +113,4 @@ back-count: 3
 - **2026-12-30 06:15 · Berk** — decision (worker 2026-12-30): class: a yes joins a line that was worked out again instead of the one the person named; found twice, so the cause goes: --join and the page's yes mean the chosen name and nothing else, as before this ticket. The question about a line that has this computer's key and somebody else's id is one of its own (askIfLine): only the keyboard, which shows the line and carries it into the answer, joins it; an agent is told --set <that name> and --join, or --here <name>; the page does not ask it (note for the person).
 - **2026-12-30 06:17 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
 - **2026-12-30 06:18 · Berk** — worked: critique on opus-5-6 low (by jaira move)
+- **2026-12-30 06:18 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
