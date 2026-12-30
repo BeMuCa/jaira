@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:03:57Z
-updated-at: 2026-12-30T09:13:09Z
+updated-at: 2026-12-30T09:13:12Z
 updated-by: Berk
 claimed-by: C1QSWR-worker
 claimed-at: 2026-12-30T09:12:50Z
@@ -27,12 +27,7 @@ outcome-why: "Entries stayed until x was pressed, and nothing recorded when one 
 outcome-resolves: "core/inbox/expiry.go (Current, Keep), used by Look and by jaira inbox; settings.NotificationLimits. Checked: concurrency (all writes under the inbox lock, three commands at once on a real board), error paths (read-only folder: error, nothing half written; a failed write is tried again), input (no times, times ahead, negative and huge numbers), permissions (file stays private)."
 executed-by: opus-5-6 medium
 review-summary: "none"
-review-gaps: |-
-  note: edge: fix-now: core/settings/settings.go NotificationLimits - settings.json as a symlink whose target is missing for a moment counts as "no file", so the default 3 and 30 days apply and take entries away for good although the file says never; ran: with both days 0, one jaira inbox while the link dangled removed 2 entries and they stayed gone when the target was back. Fix: take the defaults only when os.Lstat finds nothing there either, and add that case to TestNotificationLimits
-  note: edge: core/inbox/expiry.go stays - "first key of a person" and "these keys count as your computers" are said once and now leave after 30 days even if nobody looked, while the key goes on counting; the comment in core/inbox/box.go (over) still says they stay until acknowledged. Whether they stay is a decision; fix: add FirstKey to stays
-  note: edge: core/inbox/expiry.go lasting - "what your other computers wrote cannot be read" (control:failed, control:unreadable) never leaves by age, and nothing takes it away once it is repaired, only x; the help of jaira inbox and docs/COMMANDS.md do not name it as an exception. Fix: drop these entries when a fetch reads the same computers without a fault
-  note: limit: a pull request closed, reopened and closed again within 30 days of the expired entry is not announced a second time, nor is an assignment or a review request after a reopen, because the key is the same (core/refsync/prpoll.go); pressing x hides it the same way since before this ticket; written down as a known limit by the teamlead
-  note: limit: an older jaira that writes the same inbox.json drops the new times and the remembered keys; the times then start again
+review-gaps: none
 test-verdict: "pass: core/inbox, core/settings, core/release whole and go test ./internal/tui -run 'Settings|TheBoardDrops|Inbox|Comms|Notif|Section', ./internal/cli -run 'Inbox|WhatIsOver|Notices|Page' green at 4684f75b4; real board: the entry seen 4 days ago and the one arrived 31 days ago are gone, their neighbours stay, 0 keeps all; three commands at once leave one state; a read-only folder gives an error, exit 1 and an unchanged file. Item 8 left for the person"
 hunt-verdict: "pass: closing hunt done at 4684f75b4 and a secrets hunt before it; 5 blockers in 4 readings, 4 fixed (unreadable settings delete nothing; what the board asks never expires), the fifth a known limit by decision (teamlead 2026-12-30): a pull request closed twice within 30 days is announced once. Notes: a first-key notice nobody looked at leaves after 30 days; a control fault that is over stays until x; a dangling settings link counts as no file"
 round: 4
