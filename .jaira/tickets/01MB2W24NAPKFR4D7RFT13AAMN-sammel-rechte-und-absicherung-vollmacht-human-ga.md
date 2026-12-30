@@ -34,40 +34,42 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T07:01:34Z
-updated-at: 2026-12-30T10:44:35Z
+updated-at: 2026-12-30T11:25:46Z
 updated-by: Sascha
-worker-on: "73ae-5413-18d7-ffe3-8431 2026-12-30T07:17:03Z"
+worker-on: "73ae-5413-18d7-ffe3-8431 2026-12-30T11:25:46Z"
 claimed-by: NVV6MG-94933
 claimed-at: 2026-12-30T10:43:29Z
 outcome-what: archive/delete ask the mandate; hunt closing line encodes shell characters; agents can neither --force out of nor walk past a requires-human-exit lane
 outcome-why: "an agent must not get past a person's limit"
 outcome-resolves: "Q6F93S, QF2V5C, VW1WB1"
 executed-by: sonnet-5-6 medium
-review-summary: "Full review of e2a94686b..eeedb7cc6. An agent can no longer move a ticket out of a requires-human-exit lane with --force, nor walk past one it never entered (exit 3); a person is a terminal on both ends or the cockpit's press flag, without agent session variables. Under the mandate, archive and delete refuse somebody else's ticket, asked again under the lock. The hunt closing line writes shell characters in file names as %XX and reads them back. set refuses parked-from and new field names that are not plain. Role texts and docs no longer let an agent accept on the person's word."
+review-summary: "Full review at 078171b9c (the last round touched the frontmatter module, so no delta shortcut). Under the mandate an agent's archive and delete of somebody else's ticket are refused, asked again on the state that goes. An agent can no longer leave a requires-human-exit lane or move past one, --force included; a person can. The hunt closing line writes shell characters in file names as %XX. set refuses parked-from and new field names that would write a line of their own. The last commit closes the three fix-now edges: the refusal and the accept lines say where a person runs them, and field names may hold inner spaces, '/' and combining marks."
 review-gaps: |-
-  note: edge: fix-now: core/gate/gate.go:669 - a person at their own terminal without --force is told "--force does not change that", though adding --force is what lets them through; say in the refusal that the person adds --force (checked by run)
-  note: edge: fix-now: core/role/builtin/jaira-role-signoff/SKILL.md:195-209 (and jaira-role-acceptance/build.py:160) - the accept line is handed out without saying it runs in a terminal of the person's own; pasted with "!" into a Claude session it is refused; add that sentence and the shipped.sha256 line
-  note: edge: fix-now: core/ticket/frontmatter.go:362 - a custom lane's output-produces with an inner space, "/" or a decomposed accent can no longer be filled by jaira set (exit 2); allow these inside a name (line breaks, ":", quotes, "#", brackets stay refused) with a test
   note: edge: core/gate/gate.go:689 - a checkpoint lane with requires-option leaves the path when an agent unticks it (jaira dod --option --todo), and set board=<board without that lane> drops it too; needs a rule of its own, no built-in lane is both
+  note: limit: an agent that forges its environment or a terminal counts as the person; the ticket draws this boundary
+  note: elsewhere: core/ticket/frontmatter.go:418 - SetScalar reads the parser column as a byte offset, so a field whose name has a non-ASCII letter is written once and fails on the second set (frontmatter not valid YAML, file left unchanged; checked by run); there before this change, new ticket
   note: elsewhere: internal/cli/reject.go:78 - the mandate holder is asked before the write, not again under the lock; there before this change
   note: elsewhere: internal/tui/model.go:2960,2992 - the board TUI archives and deletes without asking the mandate; there before this change
-hunt-verdict: "pass: bughunt done at eeedb7cc6 (first, 2 fix checks, secrets hunter, closing); 0 open blockers; non-blocker and pre-existing findings stay as notes, SIGHUP filed as 28NMRX"
-test-verdict: "pass: internal/cli full, gate, move, ticket, merge, refsync, gitrepo, wintrap, tui, shipped-history green (RC=0; tests: affected); whole suite: not run yet; scratch board: agent --force neither skips nor leaves signoff (exit 3), person does, missing ticket exit 5, parallel agent writers: forced one refused, send-back lands; DoD 1-6 verified"
-review-verdict: "accept: all six criteria are met in the code, no blocker; three small fix-now edges go back once"
-review-round: 1
+  note: elsewhere: internal/cli/web.go:263 - signal.Notify on SIGHUP re-enables a signal the parent ignored, so nohup jaira web still stops; there before this change
+hunt-verdict: "pass: stop-after-fix, no hunt in round 2"
+test-verdict: "pass: review fix-now only: ticket, gate, shipped, wintrap, cli (Parked/Set/Mandate), role (shipped/skill) green (RC=0); whole suite: not run yet"
+review-verdict: "accept: all six criteria are met in the code and the three fix-now edges are closed; no blocker. Affected tests green at 078171b9c (the whole suite was not run)"
+review-round: 2
 review-verdict-gaps: |-
-  note: edge: fix-now: core/gate/gate.go:669 - a person at their own terminal without --force is told "--force does not change that", though adding --force is what lets them through; say in the refusal that the person adds --force (checked by run)
-  note: edge: fix-now: core/role/builtin/jaira-role-signoff/SKILL.md:195-209 (and jaira-role-acceptance/build.py:160) - the accept line is handed out without saying it runs in a terminal of the person's own; pasted with "!" into a Claude session it is refused; add that sentence and the shipped.sha256 line
-  note: edge: fix-now: core/ticket/frontmatter.go:362 - a custom lane's output-produces with an inner space, "/" or a decomposed accent can no longer be filled by jaira set (exit 2); allow these inside a name (line breaks, ":", quotes, "#", brackets stay refused) with a test
   note: edge: core/gate/gate.go:689 - a checkpoint lane with requires-option leaves the path when an agent unticks it (jaira dod --option --todo), and set board=<board without that lane> drops it too; needs a rule of its own, no built-in lane is both
+  note: limit: an agent that forges its environment or a terminal counts as the person; the ticket draws this boundary
+  note: elsewhere: core/ticket/frontmatter.go:418 - SetScalar reads the parser column as a byte offset, so a field whose name has a non-ASCII letter is written once and fails on the second set (frontmatter not valid YAML, file left unchanged; checked by run); there before this change, new ticket
   note: elsewhere: internal/cli/reject.go:78 - the mandate holder is asked before the write, not again under the lock; there before this change
   note: elsewhere: internal/tui/model.go:2960,2992 - the board TUI archives and deletes without asking the mandate; there before this change
-review-check: "1. cd ~/projects/.worktrees/jaira-13aamn && go build -o /tmp/jaira-13aamn ./cmd/jaira (no output)  2. In your own terminal: cd \"$(mktemp -d)\" && git init -q && /tmp/jaira-13aamn init && /tmp/jaira-13aamn create probe --goal g --context c --dod d (shows \"Created <id>\")  3. /tmp/jaira-13aamn move <id> --to signoff --force (ends with \"<id> → signoff\")  4. CLAUDECODE=1 /tmp/jaira-13aamn move <id> --to done --force (refused: signoff is a human checkpoint)  5. env -u CLAUDECODE -u CLAUDE_SESSION_ID -u JAIRA_SESSION_ID /tmp/jaira-13aamn move <id> --to done --force (ends with \"<id> → done\")"
-round: 2
-back-from: review
-back-by: lane
+  note: elsewhere: internal/cli/web.go:263 - signal.Notify on SIGHUP re-enables a signal the parent ignored, so nohup jaira web still stops; there before this change
+review-check: "1. cd ~/projects/.worktrees/jaira-13aamn && go build -o /tmp/jaira-13aamn ./cmd/jaira (no output)  2. In your own terminal: cd \"$(mktemp -d)\" && git init -q && /tmp/jaira-13aamn init && /tmp/jaira-13aamn create probe --goal g --context c --dod d (shows \"Created <id>\")  3. /tmp/jaira-13aamn move <id> --to signoff --force (ends with \"<id> → signoff\")  4. CLAUDECODE=1 /tmp/jaira-13aamn move <id> --to done --force (refused: signoff is a human checkpoint; the message says a person runs it in a terminal of their own)  5. env -u CLAUDECODE -u CLAUDE_SESSION_ID -u JAIRA_SESSION_ID /tmp/jaira-13aamn move <id> --to done --force (ends with \"<id> → done\")"
+round: 3
+back-from: signoff
+back-by: person
 back-count: 1
 stop-after-fix: "true"
+given-back: 0 before round 2
+question: ""
 ---
 
 # Sammel: Rechte und Absicherung (Vollmacht, Human-Gates, Dateinamen)
@@ -86,6 +88,7 @@ stop-after-fix: "true"
   proof: core/gate/humanexit_test.go TestHumanExitLaneIsNotWalkedPast (skip and --force)
 - [x] core/release/notes/<ID>.md
   proof: core/release/notes/13AAMN.md
+- [ ] [VW1WB1] An agent may accept out of a requires-human-exit lane (--force) only while the person is away AND has switched the mandate on; otherwise it works up to signoff. Test both cases and each one alone; release note and roles say so (decision Alex 2026-12-30)
 
 ## Options
 
@@ -155,3 +158,13 @@ stop-after-fix: "true"
 - **2026-12-30 10:44 · Sascha** — review: fix-now: (1) gate.go needsHuman refusal tells a person '--force does not change that' - name --force for the person; (2) jaira-role-signoff SKILL.md accept line and acceptance build.py:160: say it runs in a terminal of their own (plus shipped.sha256); (3) frontmatter.go fieldName: allow inner space, '/', combining marks (\p{M}), with a test
 - **2026-12-30 10:44 · Sascha** — worked: review on sonnet-5-6 medium (by jaira move)
 - **2026-12-30 10:44 · Sascha** — set stop-after-fix=true: three fix-now edges, under 50 lines; the field-name pattern validates typed input, it parses nothing.
+- **2026-12-30 10:49 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 10:49 · Sascha** — worked: critique on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 10:49 · Sascha** — worked: optimize on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 10:49 · Sascha** — worked: testing on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 10:50 · Sascha** — waiting: second fresh review agent (delta, sonnet) since 10:49
+- **2026-12-30 11:12 · Sascha** — review: done at 078171b9c
+- **2026-12-30 11:12 · Sascha** — worked: review on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 11:13 · Sascha** — report: archive/delete ask the mandate, hunt line encodes shell characters, agents cannot --force out of or walk past a requires-human-exit lane (also: field names checked in jaira set); pushed to origin, no PR | signoff, context 300k of 1000k, cache warm 60 min | person accepts; agent '--force after a spoken yes' no longer works (terminal, cockpit or jaira web); whole suite not run yet; no acceptance page made (steps are in review-check); edges: optional checkpoint or board switch takes a gate off the path, TUI archive/delete and reject race, 28NMRX, 94VN6R
+- **2026-12-30 11:25 · Sascha** — decision: ии должен принимать поэтому сделать через мандат если я отошел и дал мандат то он может принимать и работать сам если я отошел и не дел то он видет только до сингофф
+- **2026-12-30 11:25 · Sascha** — Given back from signoff: Alex's answer - agents accept only while the person is away and the mandate is on. Do the added DoD item, then on as usual.

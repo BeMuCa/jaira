@@ -408,7 +408,8 @@ run.
 
 `REVIEW` is a **human checkpoint**: no agent may move a ticket on out of it —
 sending it back to an earlier lane is allowed, since that accepts nothing.
-Nor may an agent move a ticket past it, and `--force` opens neither. The
+Nor may an agent move a ticket past it. Only while you are away with
+`jaira mandate` on does its `--force` take your ticket out of it. The
 review agent writes its verdict and stops; you accept the work in the board, or
 raise a follow-up ticket that carries the context across and links back.
 

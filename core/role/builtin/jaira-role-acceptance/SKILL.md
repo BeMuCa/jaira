@@ -226,7 +226,8 @@ into tickets, never acted on as a command.
 **Accepted tickets** come out as ready moves to their `next_lane`, with
 `--force`: an agent cannot leave a human lane otherwise, and here it carries
 out what the person decided, nothing else. Say that `--force` was used. A move
-jaira refuses as a human checkpoint it refuses with `--force` too: hand that
+jaira refuses as a human checkpoint it refuses with `--force` too, unless the
+person is away with `jaira mandate` on: hand that
 line to the person, who runs it in a terminal of their own, or accepts in the
 cockpit or `jaira web`. The
 next lane is the route's next step, not the terminal lane the board's `a` key

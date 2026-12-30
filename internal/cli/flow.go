@@ -162,7 +162,7 @@ one the real move would have returned.`,
 			// Apply the outcome and question fields first: a gate may require
 			// them, and requiring two commands to satisfy one move would be a
 			// poor contract for an agent.
-			byMandate := func() bool { return !force && actsForPerson(s) }
+			byMandate := func() bool { return actsForPerson(s) }
 			staged := func(t *ticket.Ticket) error {
 				set := func(field, val string) error {
 					if val == "" {
@@ -242,7 +242,7 @@ one the real move would have returned.`,
 					To:     to, Question: question, Reason: reason,
 					Actor: identity(), ActorAliases: identityAliases(),
 					ByPerson: atATerminal() || byPerson(), ForAgent: !byPerson(),
-					ByMandate: byMandate(), OwnNames: coreidentity.Own(g.dir),
+					ByMandate: !force && byMandate(), IsActing: byMandate(), OwnNames: coreidentity.Own(g.dir),
 				}
 				return reportDryRun(cmd, env, t, to, gate.CheckAdvance(env, t, req), force)
 			}

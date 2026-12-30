@@ -157,6 +157,47 @@ func TestSignoffOpensToTheMandateAlone(t *testing.T) {
 	}
 }
 
+// An agent's --force takes a ticket out of signoff only while the person is away
+// and has the mandate on; each alone leaves it there.
+func TestForceOpensSignoffOnlyUnderTheMandate(t *testing.T) {
+	for _, tc := range []struct {
+		name                       string
+		mandate, isAway, isPersons bool
+		isOpen                     bool
+	}{
+		{"neither", false, false, true, false},
+		{"away alone", false, true, true, false},
+		{"the mandate alone", true, false, true, false},
+		{"away set by an agent", true, true, false, false},
+		{"both", true, true, true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir, h := inSignoff(t)
+			leaves(t, dir, tc.mandate, tc.isAway, tc.isPersons)
+			callAs(t, "an agent")
+			for _, args := range [][]string{{"--dry-run"}, nil} {
+				out, err := runCLI(t, dir, append([]string{"move", h, "--to", "done", "--force"}, args...)...)
+				if (err == nil) != tc.isOpen {
+					t.Errorf("%v: %v\n%s", args, err, out)
+				}
+			}
+			if got := jsonCLI(t, dir, "show", h); (got["status"] == "done") != tc.isOpen {
+				t.Errorf("status %v", got["status"])
+			}
+		})
+	}
+	// Somebody else's ticket stays closed under the mandate too.
+	dir, h := inSignoff(t)
+	change(t, dir, h, func(d interface{ SetScalar(k, v string) error }) error {
+		return d.SetScalar(ticket.FieldAssignee, "somebody else")
+	})
+	leaves(t, dir, true, true, true)
+	callAs(t, "an agent")
+	if _, err := runCLI(t, dir, "move", h, "--to", "done", "--force"); err == nil {
+		t.Error("forced somebody else's ticket out of signoff")
+	}
+}
+
 // Whatever a person would still have to look at keeps the ticket where it is.
 // peopleSay puts lines on the board's people list, as anybody who may push can.
 func peopleSay(t *testing.T, dir, lines string) {
@@ -276,18 +317,14 @@ func TestOnlyTheMandateMarksATicket(t *testing.T) {
 				t.Errorf("set by hand: %v", err)
 			}
 			callAs(t, name)
-			// An agent's --force opens nothing: the ticket stays where it was.
-			want := "signoff"
-			if callers[name].isPerson {
-				want = "done"
-			}
-			if _, err := runCLI(t, dir, "move", h, "--to", "done", "--force"); (err == nil) != callers[name].isPerson {
-				t.Errorf("forced: %v", err)
-			}
-			if got := jsonCLI(t, dir, "show", h); got["status"] != want || got["accepted_while_away"] != nil {
+			// Under the mandate an agent's --force accepts for the person, and
+			// the ticket says so; the person's own does not.
+			mustCLI(t, dir, "move", h, "--to", "done", "--force")
+			isForPerson := !callers[name].isPerson
+			if got := jsonCLI(t, dir, "show", h); got["status"] != "done" || (got["accepted_while_away"] != nil) != isForPerson {
 				t.Errorf("status %v, accepted %v", got["status"], got["accepted_while_away"])
 			}
-			if out, err := runCLI(t, dir, "back"); err != nil || strings.Contains(out, "Accepted for you") {
+			if out, err := runCLI(t, dir, "back"); err != nil || strings.Contains(out, "Accepted for you") != isForPerson {
 				t.Errorf("the return: %v\n%s", err, out)
 			}
 		})

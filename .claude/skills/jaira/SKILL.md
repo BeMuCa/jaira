@@ -387,11 +387,12 @@ plus `blocked`.
   your own work complete, and you should not try to route around it.
 
   The human review lane cannot be left forward by an agent on its own judgement
-  (sending the work back to an earlier lane needs no override), and `--force`
-  does not change that: it neither takes a ticket out of a human checkpoint nor
-  moves it past one. When the user tells you the work passed, hand them the
-  line `jaira move <handle> --to done --force` for a terminal of their own, or
-  point them to the cockpit or `jaira web`.
+  (sending the work back to an earlier lane needs no override). `--force` takes a
+  ticket of theirs out of a human checkpoint only while they are away and have
+  the mandate on (`jaira mandate --json` says `"acts": true`), and never moves
+  one past it. Otherwise work up to the checkpoint and stop: when the user tells
+  you the work passed, hand them the line `jaira move <handle> --to done --force`
+  for a terminal of their own, or point them to the cockpit or `jaira web`.
 
 Some lanes are agentic: they carry a prompt and a model tier. To work one, ask the
 tool to assemble the bounded input rather than deciding for yourself what context
