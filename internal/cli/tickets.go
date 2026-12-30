@@ -1150,6 +1150,7 @@ func newLanesCmd() *cobra.Command {
 			if lanes.LacksFreshLane() {
 				warnings = append(warnings, lane.NoFreshLaneMessage)
 			}
+			warnings = append(warnings, lane.Shadowed()...)
 			// The lanes this binary carries that this board has not installed.
 			// Without this, a board only ever learns of critique, optimize and
 			// testing from someone who already knows they exist: the table

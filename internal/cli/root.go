@@ -186,6 +186,10 @@ func report(err error) int {
 				"message": err.Error(),
 			},
 		}
+		var warned *warnedError
+		if errors.As(err, &warned) {
+			payload["error"].(map[string]any)["warnings"] = warned.warnings
+		}
 		if ce != nil && len(ce.violations) > 0 {
 			payload["error"].(map[string]any)["violations"] = ce.violations
 		}

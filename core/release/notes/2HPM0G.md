@@ -1,0 +1,6 @@
+- Commit board updates from your main checkout: in a linked git worktree jaira no longer rewrites lanes or the jaira section by itself after an upgrade.
+- ! If you edited your own copy of a shipped lane in ~/.jaira/lanes, read what 'jaira lanes' now says about it: 'jaira lanes add' takes the built-in, 'jaira lanes use <id>' takes yours.
+- With --json, 'jaira self upgrade' and 'jaira lanes market' print no plain warnings on stderr: read them from the "warnings" field of the answer or of the error.
+- 'jaira self upgrade --json' names a release host taken from JAIRA_RELEASE_API or JAIRA_RELEASE_DOWNLOADS in "override".
+- 'jaira lanes market --json' prints lane addresses without user name and query.
+- A JAIRA_RELEASE_API, JAIRA_RELEASE_DOWNLOADS or JAIRA_MARKET_API address with a query of its own now works.

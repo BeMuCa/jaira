@@ -13,6 +13,7 @@ import (
 
 	"github.com/BeMuCa/jaira/core/board"
 	"github.com/BeMuCa/jaira/core/gitrepo"
+	"github.com/BeMuCa/jaira/core/gitwt"
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/release"
 	"github.com/BeMuCa/jaira/core/ticket"
@@ -67,7 +68,11 @@ func nudgeIfStale(s *ticket.Store, quiet bool) {
 	// The pointer at 'jaira update' is for people: shown once per board and
 	// binary version, and a --json call neither prints nor marks it.
 	point := !setUp && !quiet && release.Nudged(dir) != release.Current
-	if !g.dryRun && release.LanesRefreshed(dir) != release.Current {
+	// Not in a linked worktree: each one has its own state directory, so every
+	// new one would be rewritten, and a branch's worktree is left with
+	// uncommitted files nobody asked for (2HPM0G). The main checkout does the
+	// refresh, and its commit reaches the branches.
+	if !g.dryRun && gitwt.MainCheckout(s.Root) == "" && release.LanesRefreshed(dir) != release.Current {
 		line, err := refreshStaleBoard(s)
 		if err != nil {
 			// What was written before the failure is said all the same: the
@@ -214,7 +219,8 @@ skills directory that already holds the roles: this repository's and your
 personal one. Outside a board it does the personal one only. --lanes replaces
 every lane file of this repository's boards that is an older version of a lane
 jaira ships. The first command after an upgrade does the same by itself, and
-rewrites the jaira section where it stands, unless it was given --dry-run.
+rewrites the jaira section where it stands, unless it was given --dry-run or
+runs in a linked git worktree.
 A file you edited — one that is no version jaira ever shipped — is never
 replaced: it is named, and the command exits 3. An edited lane is named only
 when jaira ships a newer version than the one it was made from, with the

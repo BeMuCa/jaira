@@ -50,13 +50,14 @@ func fakeGitHub(t *testing.T) {
 	})
 }
 
-// wantNamedOnce checks one stderr line per skipped variable, no part of the
-// address anywhere, and with --json one JSON object on stdout.
+// wantNamedOnce checks one warning per skipped variable, no part of the address
+// anywhere, and with --json one JSON object on stdout that holds the warnings,
+// with nothing on stderr.
 func wantNamedOnce(t *testing.T, args []string, stdout, stderr string, names ...string) {
 	t.Helper()
 	for _, name := range names {
-		if n := strings.Count(stderr, "warning: "+name+" is set but not used: "); n != 1 {
-			t.Errorf("%v: %s named %d times on stderr: %s", args, name, n, stderr)
+		if n := strings.Count(stdout+stderr, "warning: "+name+" is set but not used: "); n != 1 {
+			t.Errorf("%v: %s named %d times: %s%s", args, name, n, stdout, stderr)
 		}
 	}
 	for _, part := range []string{"us3r", "s3cr", "mirror.invalid"} {
@@ -68,6 +69,9 @@ func wantNamedOnce(t *testing.T, args []string, stdout, stderr string, names ...
 		var v map[string]any
 		if a == "--json" && json.Unmarshal([]byte(stdout), &v) != nil {
 			t.Errorf("%v: stdout is not one JSON object: %s", args, stdout)
+		}
+		if a == "--json" && stderr != "" {
+			t.Errorf("%v: stderr = %q", args, stderr)
 		}
 	}
 }
