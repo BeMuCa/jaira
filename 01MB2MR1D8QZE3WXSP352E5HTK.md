@@ -26,7 +26,7 @@ commits:
   - b5df4364a7846a6eea63859ff9a88dc56e1c69a5
   - 82392089771ad8b65d89408584d39966af9e7650
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T07:36:20Z
+updated-at: 2026-12-30T07:36:24Z
 updated-by: Berk
 claimed-by: 2E5HTK-worker
 claimed-at: 2026-12-30T07:32:34Z
@@ -167,3 +167,4 @@ question: ""
 - **2026-12-30 07:10 · Berk** — bughunt: done at 7ec5d2d7a - fix check, 3 findings (3 change, 2 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/identity/identity.go core/inbox/mailbox.go core/inbox/trust.go core/people/keys_test.go core/people/people.go core/people/people_test.go core/release/notes/2E5HTK.md docs/COMMANDS.md docs/adr/0080-sync-messages-are-encrypted-and-signed.md internal/cli/fetch.go internal/cli/mailbox_test.go internal/cli/name.go internal/cli/people.go internal/cli/people_test.go internal/cli/whoami.go
 - **2026-12-30 07:10 · Berk** — Closing hunt, proposal: 1. people.List.Of also names every line that has this computer's key and somebody else beside it, whatever git calls the computer today; a line with that key alone stays out, it may be of an agent under JAIRA_USER. 2. writeName tells keys left behind only once the list was written. 3. leave takes mailbox=off along only from a line without another computer's id. Three places, a test each, one reading. The limit note about the changed git name goes then.
 - **2026-12-30 07:32 · Berk** — decision (teamlead 2026-12-30): hunt: option 1, all three corrected in one small commit with a test each: this computer's key is found on every line where somebody else stands too; success is told only after the list was written; 'off' is taken along only from a line without another computer's id. The first breaks criteria of this ticket. One reading of that commit, back-count may be set to 0 once for it, then the fresh review. Findings of that reading that are not a leak, lost data or a crash are notes. Decided by the teamlead session, not by Berk.
+- **2026-12-30 07:36 · Berk** — back-count set to 0 once for the three corrections, citing 'decision (teamlead 2026-12-30): hunt: option 1, all three corrected'.
