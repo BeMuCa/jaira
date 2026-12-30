@@ -1,7 +1,7 @@
 ---
 id: 01MB2MR1D8QZE3WXSP352E5HTK
 title: Auf der Personenliste kann niemand den Schluessel einer anderen Person mitnehmen oder entfernen
-status: critique
+status: optimize
 ready: true
 creator: Berk
 assignee: Berk
@@ -112,3 +112,4 @@ back-count: 3
 - **2026-12-30 06:14 · Berk** — bughunt: done at 4ee17805a - fix check, 2 findings (2 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/identity/identity.go core/inbox/mailbox.go core/inbox/trust.go core/people/keys_test.go core/people/people.go core/people/people_test.go core/release/notes/2E5HTK.md docs/COMMANDS.md docs/adr/0080-sync-messages-are-encrypted-and-signed.md internal/cli/fetch.go internal/cli/mailbox_test.go internal/cli/name.go internal/cli/people.go internal/cli/people_test.go internal/cli/whoami.go
 - **2026-12-30 06:15 · Berk** — decision (worker 2026-12-30): class: a yes joins a line that was worked out again instead of the one the person named; found twice, so the cause goes: --join and the page's yes mean the chosen name and nothing else, as before this ticket. The question about a line that has this computer's key and somebody else's id is one of its own (askIfLine): only the keyboard, which shows the line and carries it into the answer, joins it; an agent is told --set <that name> and --join, or --here <name>; the page does not ask it (note for the person).
 - **2026-12-30 06:17 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
+- **2026-12-30 06:18 · Berk** — worked: critique on opus-5-6 low (by jaira move)
