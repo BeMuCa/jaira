@@ -1,7 +1,7 @@
 ---
 id: 01MB271G1ZVNEK8SQC88MFVY5G
 title: Der Diff neben einem Ticket findet auch Commits auf einem Sammel-Branch
-status: critique
+status: in-progress
 ready: true
 creator: Berk
 goal: "Wer ein Ticket oeffnet, das auf Abnahme wartet, sieht rechts immer dessen Code-Aenderungen, oder liest dort den wahren Grund, warum es keine gibt."
@@ -17,7 +17,7 @@ related: []
 commits:
   - 1807b625a7631c7614686bfd6a03c8c23a105712
 created-at: 2026-12-30T00:54:13Z
-updated-at: 2026-12-30T01:06:21Z
+updated-at: 2026-12-30T01:06:22Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -28,6 +28,10 @@ outcome-why: "Gesucht wurde nur ein Branch mit dem Ticketnamen, sonst HEAD. Lage
 outcome-resolves: "R68J0X, 3ADC5S, BKHK32 und JAS3WT zeigen im echten Repo ihren Code. Geprueft: gleichzeitige Aenderung (nur lesend), Fehlerwege (git-Fehler erscheint als rote Meldung), ungewoehnliche Eingaben (HEAD ohne Commit, kaputte ID, fehlende und abgekuerzte Commits, Kopien), Rechte (nur gepruefte IDs gehen an git). Offen fuer die Person: der Punkt 'seen by a person'."
 executed-by: opus-5-6 medium
 review-summary: core/gitrepo/derive.go BranchesNamingTicket sucht auf fremden Branches noch nach der langen ID und nennt darum jaira/board als Ort der Arbeit (gemessen mit 01MAYSJ2YDZT2GK7RWE45AVTFV); wie CommitsOnAnyBranch nur das Kuerzel suchen
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
 ---
 
 # Der Diff neben einem Ticket findet auch Commits auf einem Sammel-Branch
@@ -63,3 +67,4 @@ review-summary: core/gitrepo/derive.go BranchesNamingTicket sucht auf fremden Br
 - **2026-12-30 01:05 · Berk** — Falle: jairas Sicherungsbranch jaira/board nennt in seinen Commits jedes Ticket mit der langen ID. Eine Suche nach der langen ID auf allen Branches zeigte darum bei fast jedem Ticket rund 50 fremde Dateien. Auf anderen Branches wird deshalb nur nach dem Kuerzel gesucht; ein Code-Commit mit nur der langen ID kommt in diesem Repo ausserhalb von HEAD nicht vor.
 - **2026-12-30 01:05 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-30 01:06 · Berk** — critique: core/gitrepo/derive.go BranchesNamingTicket sucht auf fremden Branches noch nach der langen ID und nennt darum jaira/board als Ort der Arbeit (gemessen mit 01MAYSJ2YDZT2GK7RWE45AVTFV); wie CommitsOnAnyBranch nur das Kuerzel suchen
+- **2026-12-30 01:06 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
