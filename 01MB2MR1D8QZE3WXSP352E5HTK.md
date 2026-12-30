@@ -1,7 +1,7 @@
 ---
 id: 01MB2MR1D8QZE3WXSP352E5HTK
 title: Auf der Personenliste kann niemand den Schluessel einer anderen Person mitnehmen oder entfernen
-status: testing
+status: review
 ready: true
 creator: Berk
 assignee: Berk
@@ -32,7 +32,7 @@ commits:
   - 9e66033a34b115d9fb40f23db3724624d8f87647
   - f59585f2d6ff57595f1fde3a14329a093a3c9049
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T09:14:11Z
+updated-at: 2026-12-30T09:14:12Z
 updated-by: Berk
 claimed-by: 2E5HTK-review
 claimed-at: 2026-12-30T08:52:52Z
@@ -260,3 +260,4 @@ review-verdict-gaps: |-
 - **2026-12-30 08:56 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
 - **2026-12-30 08:56 · Berk** — worked: critique on opus-5-6 low (by jaira move)
 - **2026-12-30 08:56 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
+- **2026-12-30 09:14 · Berk** — worked: testing on opus-5-6 low (by jaira move)
