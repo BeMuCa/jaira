@@ -2871,6 +2871,10 @@ func (y *Syncer) Reject(id, kind, why, duplicateOf string, now time.Time) (rejec
 		return t, "", fmt.Errorf("%s: %w (%s by %s)", ticket.Handle(id), ErrAlreadyRejected, t.Rejected.Kind, y.name(t.Rejected.By))
 	}
 	heldBy = y.name(strings.TrimSpace(t.Assignee))
+	// Asked of the ref just read: the caller's copy may be older.
+	if err := y.Store.MayReassign(t.Assignee, ""); err != nil {
+		return nil, "", err
+	}
 	if err := ticket.StampRejection(t, kind, why, y.Actor, duplicateOf, now); err != nil {
 		return nil, "", err
 	}

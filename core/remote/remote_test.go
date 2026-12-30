@@ -130,7 +130,7 @@ func (h *host) State(_ context.Context, id string) (State, error) {
 	if !ok {
 		at = State{Blob: h.blob, Stand: h.stand}
 	}
-	at.Tip = h.tip
+	at.Tip, at.Branch = h.tip, "feat/x"
 	return at, nil
 }
 func (h *host) Claim(ctx context.Context, id, blob string) (State, error) {
@@ -141,7 +141,7 @@ func (h *host) Claim(ctx context.Context, id, blob string) (State, error) {
 	if h.claimed == nil {
 		h.claimed = map[string]State{}
 	}
-	h.claimed[id] = State{Blob: fmt.Sprintf("%040x", h.claims), Stand: fmt.Sprintf("%016x", h.claims)}
+	h.claimed[id] = State{Blob: fmt.Sprintf("%040x", h.claims), Stand: fmt.Sprintf("%016x", h.claims), Claim: fmt.Sprintf("c%015x", h.claims)}
 	at, err := h.State(ctx, id)
 	return at, errors.Join(err, h.cutOff)
 }

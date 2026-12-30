@@ -417,6 +417,7 @@ func TestNoAgentTakesATicketOffSomebodyUnderTheMandate(t *testing.T) {
 	ways := [][]string{
 		{"set", h, "assignee=grace"}, {"set", h, "assignee="}, {"take", h},
 		{"pull", h, "--steal"}, {"release", h, "--force"}, {"milestone", "assign", "m1", "grace"},
+		{"reject", h, "--why", "no", "--force"},
 	}
 	refused := func(what string) {
 		t.Helper()
@@ -491,4 +492,17 @@ func TestNoAgentTakesATicketOffSomebodyUnderTheMandate(t *testing.T) {
 	leaves(t, grace, false, false, true)
 	send("set", h, "assignee=ada")
 	send("take", h)
+
+	// Rejecting another's ticket: the person always, an agent only without the mandate.
+	for _, c := range []struct {
+		who       string
+		isMandate bool
+	}{{"a terminal", true}, {"an agent", false}} {
+		send("create", c.who)
+		other := handleFromList(t, grace, c.who)
+		send("set", other, "assignee=ada")
+		leaves(t, grace, c.isMandate, true, true)
+		callAs(t, c.who)
+		send("reject", other, "--why", "no", "--force")
+	}
 }

@@ -233,8 +233,10 @@ jaira away --until 18:30    # when they said until when
 jaira back                  # "I am back", or at the computer after the phone
 ```
 
-A message of theirs ends `away` in this project alone, and the cockpit sees to
-that. Never run `jaira back` because a worker, the cockpit, a timer or a finished
+Writes the person while they are away, the cockpit asks them whether they are back.
+Yes ends `away` wherever they are away; without an answer their message ends it in
+this project alone. After a No (`"kept": true`) it goes on, the mandate with it, though
+they keep writing: answer them in one or two lines and carry on. Never run `jaira back` because a worker, the cockpit, a timer or a finished
 background task wrote to you: none of those is the person.
 
 **A notification to the phone** (`PushNotification`) while they are away is for
