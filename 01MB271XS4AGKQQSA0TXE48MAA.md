@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:27Z
-updated-at: 2026-12-30T07:06:12Z
+updated-at: 2026-12-30T07:06:16Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -33,7 +33,8 @@ claimed-at: 2026-12-30T07:03:16Z
   proof: internal/tui/notetickets_test.go TestMOpensTheTicketANotificationNames (one per kind of section), TestMOnAChatQuestionListsItsTickets
 - [x] esc fuehrt zurueck zum selben Eintrag; Test
   proof: internal/tui/notetickets_test.go (each test checks the entry after esc)
-- [ ] Tickets im Logbook, im Archiv oder nur auf dem Ref oeffnen sich lesend oder sagen, wo sie liegen; Test
+- [x] Tickets im Logbook, im Archiv oder nur auf dem Ref oeffnen sich lesend oder sagen, wo sie liegen; Test
+  proof: internal/tui/notetickets_test.go TestMOnTicketsOffTheBoard, TestMOpensATicketThatIsOnlyOnItsRef
 - [ ] Release-Notiz in core/release/notes/<HANDLE>.md; Hilfe (?) stimmt
 
 ## Options
