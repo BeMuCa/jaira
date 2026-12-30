@@ -32,7 +32,7 @@ commits:
   - 9e66033a34b115d9fb40f23db3724624d8f87647
   - f59585f2d6ff57595f1fde3a14329a093a3c9049
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T09:14:03Z
+updated-at: 2026-12-30T09:14:07Z
 updated-by: Berk
 claimed-by: 2E5HTK-review
 claimed-at: 2026-12-30T08:52:52Z
@@ -57,7 +57,7 @@ review-gaps: |-
   note: limit: until the person answers, they act under the other one's name everywhere, so a ticket Bob writes meanwhile has Anna as its creator (core/identity/identity.go currentIn); decided on 2026-12-30 05:57, whoami and the line for agents ask about it.
   note: limit: 'jaira mailbox' still says 'on' to somebody whose key stands on a line another computer has claimed; they can read there, and 'jaira msg' refuses until they said who they are (internal/cli/mailbox.go).
 test-verdict: "pass: at f59585f2d internal/cli green in 6 parts (exit 0 each), core/people, inbox, identity, remote, release, internal/wintrap ok, the inbox and chat tests of internal/tui ok. core/refsync (3 parts) at 163183e3b and core/role whole at 6d0be75f0 ok; 12 role tests need jq, which is missing here, so CI has to prove them. Criteria 1-7 checked against code and tests. By hand on a scratch board: join, two writers at once, an unreachable remote. The whole suite was not run"
-hunt-verdict: "pass: closing hunt at 7ec5d2d7a and secrets reading done, their findings corrected and read at 661811ddf; the last two lines (163183e3b) go to the fresh review instead of a hunt, by the teamlead decision of 2026-12-30 07:52; the rest are notes in review-gaps"
+hunt-verdict: "pass: closing hunt and secrets reading done and corrected; f59585f2d answers the two blockers of the fresh review and is read by that reviewer instead of a hunt, by the teamlead decision of 2026-12-30 08:53"
 round: 10
 back-from: review
 back-by: lane
