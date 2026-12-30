@@ -506,11 +506,13 @@ previous one's result; on a lane that only reads they run in parallel and their
 findings are united into one result and one verdict. jaira cannot tell the two
 apart and allows the key on every lane — whether it makes sense is yours to judge.
 
-Both agent files (`CLAUDE.md`, `AGENTS.md`) carry a generated block naming this
-board's lanes in order, any loop a lane declares, and for each lane whether an
-agent may work it at all. It also says the thing that is easy to assume wrong:
-nothing runs by itself. A lane's prompt fires because a session ran it, and
-`jaira next --per-lane` is how that session finds the lane with work waiting.
+Both agent files (`CLAUDE.md`, `AGENTS.md`) carry a short generated block: the
+rules that hold without board work, the few commands that carry a ticket, and
+this board's lanes in order with the ones that are a person's or a new agent's.
+The rest — every command, each lane's description, the loops, that nothing runs
+by itself — is printed by `jaira guide`, which the block tells an agent to run
+before it touches a ticket. Where one of the two files includes the other
+(`@AGENTS.md`), only the included one carries the block.
 
 That block follows the board rather than waiting to be refreshed: adding,
 adopting, removing or reordering a lane rewrites it, from the CLI and from the
@@ -1273,6 +1275,7 @@ jaira worker               the agents jaira started here and how each is doing; 
 jaira queue                which heavy commands run on this machine, what they take and who waits; queue run --as <kind> <command> joins the line
 jaira pr [<branch>]        where the branch's pull request stands (threads, CI, reviews); --watch follows it line by line
 jaira init                 prepare a repository
+jaira guide                how to work this board: what an agent reads before it touches a ticket
 jaira update               re-apply setup after upgrading
 jaira self upgrade         replace the jaira binary with the latest release
 jaira create <title>       create a ticket

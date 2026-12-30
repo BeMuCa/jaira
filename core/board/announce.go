@@ -20,12 +20,54 @@ const (
 	jairaMarkerLocal = agentfile.MarkerLocal
 )
 
-// agentNote is what an agent reads on entering the repository.
+// agentNote is what an agent reads on entering the repository, with every
+// request it makes: only what holds without board work, the few commands that
+// carry a ticket, and where the rest is (agentGuide, 'jaira guide'). Every word
+// here is paid for again and again; a new rule belongs in the guide unless an
+// agent that never opens the board can break it.
 //
 // The skill's own description already says to use it in a repository with a
 // .jaira directory, but that relies on the model noticing. A line in the file
 // the agent is given at the start of every session does not.
 const agentNote = "## Task tracking: jaira\n" +
+	"\n" +
+	"This repository has a jaira board (`.jaira/`). Multi-step work is tracked\n" +
+	"there as markdown tickets so it survives session boundaries.\n" +
+	"\n" +
+	"**Run `jaira guide` once before you create, claim, work, move, tag or group a\n" +
+	"ticket, or file one away.** It prints every command and rule, and what each\n" +
+	"lane of this board does. A session that touches no ticket needs only this block.\n" +
+	"\n" +
+	"Always, with or without board work:\n" +
+	"\n" +
+	"- every commit names the ticket id it belongs to: `fix(A3K9QP): ...`\n" +
+	"- never write, stage or repair a file under `.jaira/tickets/`; the CLI is the\n" +
+	"  write path, and jaira's git hook puts the ticket file into the commit\n" +
+	"- a lane that changed no code commits nothing\n" +
+	"- a person accepts work: never move a ticket on out of a person's lane, and\n" +
+	"  `jaira reject` is a person's call\n" +
+	"\n" +
+	"Working a ticket:\n" +
+	"\n" +
+	"- `jaira next --json` finds one, `jaira claim <id>` takes it before you work it\n" +
+	"- `jaira show <id> --for-lane <lane> --json` gives the lane's prompt and input,\n" +
+	"  `jaira move <id> --to <lane>` passes it on; drive it lane by lane until a\n" +
+	"  person's lane\n" +
+	"- `jaira dod <id> <n> --done --proof \"<file:line or test name>\"` ticks each\n" +
+	"  criterion, `jaira note <id> <text>` records what the repository does not say\n" +
+	"- `jaira create <title> --goal <...> --context <...> --dod <...>` files a ticket\n" +
+	"\n" +
+	"Text added by hand behind a `jaira:local` HTML comment inside this block\n" +
+	"survives its regeneration."
+
+// noPRRule is the block's line about pull requests on a board that says nothing
+// else; arrivalSection replaces it where .jaira/pr does.
+const noPRRule = "\n\nPush your branch and stop: open no pull request unless a person asks, and\n" +
+	"never merge or approve one."
+
+// agentGuide is everything else, printed by 'jaira guide' and not written into
+// any file.
+const agentGuide = "## Task tracking: jaira\n" +
 	"\n" +
 	"This repository has a jaira board (`.jaira/`). Multi-step work is tracked\n" +
 	"there as markdown tickets so it survives session boundaries.\n" +
@@ -172,10 +214,10 @@ const agentNote = "## Task tracking: jaira\n" +
 	"Sending it back to an earlier lane is not an acceptance and needs no --force.\n" +
 	"\n" +
 	"A `jaira:local` marker — an HTML comment of that name — added by hand anywhere\n" +
-	"inside this block makes everything between it and the end marker survive the\n" +
-	"next regeneration. Nothing writes it for you, and there is none here until\n" +
-	"somebody adds one; project-specific rules belong behind it rather than fighting\n" +
-	"this note from outside the block."
+	"inside the jaira block of AGENTS.md or CLAUDE.md makes everything between it and\n" +
+	"the end marker survive the next regeneration. Nothing writes it for you;\n" +
+	"project-specific rules belong behind it rather than fighting the block from\n" +
+	"outside."
 
 // LaneFact is what the generated note says about one lane of this board.
 //
@@ -341,6 +383,38 @@ func laneSection(facts []LaneFact) string {
 	return b.String()
 }
 
+// shortLaneSection is what the block itself says about this board's lanes: the
+// route and where an agent's part stops. The rest is laneSection, in the guide.
+func shortLaneSection(facts []LaneFact) string {
+	if len(facts) == 0 {
+		return ""
+	}
+	var names, people, asks, fresh []string
+	for _, f := range facts {
+		names = append(names, f.ID)
+		switch {
+		case f.Agentic && f.Fresh:
+			fresh = append(fresh, "`"+f.ID+"`")
+		case f.Agentic:
+		case f.HumanExit:
+			people = append(people, "`"+f.ID+"`")
+		case f.Question:
+			asks = append(asks, "`"+f.ID+"`")
+		}
+	}
+	s := "\n\n## This board's lanes\n\nOrder: " + strings.Join(names, " → ")
+	if len(people) > 0 {
+		s += "\n\nA person's lane (move in or send back, never on): " + strings.Join(people, ", ") + "."
+	}
+	if len(asks) > 0 {
+		s += "\n\nOnly with an open question (`--question`), a person answers: " + strings.Join(asks, ", ") + "."
+	}
+	if len(fresh) > 0 {
+		s += "\n\nHand to a new agent that did not carry the ticket: " + strings.Join(fresh, ", ") + "."
+	}
+	return s
+}
+
 // FirstSentence keeps a description to its opening claim, so an entry with a
 // paragraph of prose does not push the rest of the section off the screen.
 //
@@ -383,9 +457,20 @@ func NoteIsCurrent(root string, lanes []LaneFact) (current bool, stale []string)
 }
 
 // noteFor is the note as it would be written for these lanes on the board at
-// root: the commands, the lanes, and how work arrives there (.jaira/pr).
+// root: the rules, the route, and how work arrives there (.jaira/pr).
 func noteFor(root string, lanes []LaneFact) string {
-	return agentNote + laneSection(lanes) + arrivalSection(PRModeFor(root))
+	arrival := arrivalSection(PRModeFor(root))
+	note := agentNote
+	if arrival == "" {
+		note += noPRRule
+	}
+	return note + shortLaneSection(lanes) + arrival
+}
+
+// Guide is what 'jaira guide' prints: what the block leaves out, for the board
+// at root and these lanes.
+func Guide(root string, lanes []LaneFact) string {
+	return agentGuide + laneSection(lanes) + arrivalSection(PRModeFor(root))
 }
 
 // versionLine opens the block with the version of jaira that last changed its
@@ -491,6 +576,134 @@ var agentFileChoices = map[string][]string{
 // later choice take the import out again without touching one the user wrote.
 const claudeImport = "<!-- jaira: the jaira block lives in AGENTS.md -->\n@AGENTS.md\n"
 
+// includedFile is the agent file the other one includes with an '@' line of
+// its own ('@AGENTS.md' in CLAUDE.md), "" where neither does. A reader of the
+// including file gets the included one as well, so the block belongs there
+// alone, or every request carries it twice. Where both include each other,
+// AGENTS.md, which more tools read, is the one. An import of a file that is not
+// there counts only when this run is about to write it (planned).
+func includedFile(root string, planned []string) string {
+	for i, name := range agentFiles {
+		other := agentFiles[(i+1)%len(agentFiles)]
+		b, err := os.ReadFile(filepath.Join(root, other))
+		if err != nil || !includes(string(b), name) {
+			continue
+		}
+		if _, err := os.Stat(filepath.Join(root, name)); err != nil && !slices.Contains(planned, name) {
+			continue // an import of a file that is not there gives nothing
+		}
+		return name
+	}
+	return ""
+}
+
+// includes reports whether s imports the file name at its side.
+//
+// Not a markdown reader, on purpose. Taking an import that is none for one
+// removes the only block a reader gets; missing one leaves two blocks, which
+// costs words and nothing else. So one shape counts, the one that is an import
+// however the rest reads: '@name' alone on its line, starting a paragraph,
+// with no code fence anywhere above and no comment left open.
+func includes(s, name string) bool {
+	// The block's own text is jaira's and imports nothing; its local area is
+	// somebody's and does.
+	if start, end, ok := agentfile.Bounds(s); ok {
+		s = s[:start] + "\n" + agentfile.Local(s) + "\n" + s[end+len(jairaMarkerEnd):]
+	}
+	s = strings.ReplaceAll(s, "\r\n", "\n")
+	prev, at := "", 0
+	for _, line := range strings.Split(s, "\n") {
+		if t := strings.TrimRight(line, " \t"); t == "@"+name || t == "@./"+name {
+			above := s[:at]
+			if (prev == "" || strings.HasPrefix(prev, "<!--") && strings.HasSuffix(prev, "-->")) &&
+				!strings.Contains(above, "```") && !strings.Contains(above, "~~~") &&
+				strings.LastIndex(above, "<!--") <= strings.LastIndex(above, "-->") {
+				return true
+			}
+		}
+		prev, at = strings.TrimSpace(line), at+len(line)+1
+	}
+	return false
+}
+
+// sameFile reports whether a and b at root are one file, as a link from one to
+// the other makes them: taking the block out of one would take it out of both.
+func sameFile(root, a, b string) bool {
+	ia, errA := os.Stat(filepath.Join(root, a))
+	ib, errB := os.Stat(filepath.Join(root, b))
+	return errA == nil && errB == nil && os.SameFile(ia, ib)
+}
+
+// announceOnce writes the block into names, or, where one agent file includes
+// the other, into the included one alone, and takes the second copy out of the
+// including one. The write comes first: a failure in between leaves two blocks,
+// not none.
+func announceOnce(root string, names []string, lanes []LaneFact, dry bool) (written []string, err error) {
+	one := includedFile(root, names)
+	if one == "" || len(names) == 0 {
+		return announceIn(root, names, lanes, dry)
+	}
+	written, err = announceIn(root, []string{one}, lanes, dry)
+	if err != nil {
+		return written, err
+	}
+	for _, name := range agentFiles {
+		if name == one || sameFile(root, name, one) {
+			continue
+		}
+		action, rerr := dropSecondBlock(root, name, one, dry)
+		if rerr != nil {
+			return written, rerr
+		}
+		if action != "" {
+			written = append(written, name+" ("+action+")")
+		}
+	}
+	return written, nil
+}
+
+// dropSecondBlock takes the block out of name, whose reader gets the one in
+// keep. A local area written by hand stays in name as ordinary text, unless
+// the local area of keep says exactly the same.
+func dropSecondBlock(root, name, keep string, dry bool) (action string, err error) {
+	path := filepath.Join(root, name)
+	b, err := os.ReadFile(path)
+	if os.IsNotExist(err) {
+		return "", nil
+	} else if err != nil {
+		return "", err
+	}
+	s := string(b)
+	start, end, ok := agentfile.Bounds(s)
+	if !ok {
+		return "", nil
+	}
+	nl := lineEnding(s)
+	local := strings.Trim(strings.TrimPrefix(agentfile.Local(s), jairaMarkerLocal), "\r\n")
+	if local != "" {
+		kept, err := os.ReadFile(filepath.Join(root, keep))
+		if err != nil && !os.IsNotExist(err) {
+			return "", err
+		}
+		lf := func(t string) string { return strings.ReplaceAll(t, "\r\n", "\n") }
+		if lf(local) == lf(strings.Trim(strings.TrimPrefix(agentfile.Local(string(kept)), jairaMarkerLocal), "\r\n")) {
+			local = ""
+		}
+	}
+	var parts []string
+	for _, p := range []string{s[:start], local, s[end+len(jairaMarkerEnd):]} {
+		if p = strings.Trim(p, "\r\n"); p != "" {
+			parts = append(parts, p)
+		}
+	}
+	if !dry {
+		if err := os.WriteFile(path, []byte(strings.Join(parts, nl+nl)+nl), 0o644); err != nil {
+			return "", err
+		}
+	}
+	return "second block removed, " + keep + " carries it", nil
+}
+
 // chosenAgentFiles is where the block goes when nobody says: the files that
 // already carry it. The choice lives in the files themselves rather than in a
 // setting — a board whose CLAUDE.md has no block is a board somebody chose to
@@ -518,7 +731,7 @@ func filesWithBlock(root string) []string {
 // AnnounceInAgentFiles writes the note into the agent instruction files that
 // carry it — see chosenAgentFiles.
 func AnnounceInAgentFiles(root string, lanes []LaneFact) (written []string, err error) {
-	return announceIn(root, chosenAgentFiles(root), lanes, false)
+	return announceOnce(root, chosenAgentFiles(root), lanes, false)
 }
 
 // RenewInAgentFiles rewrites the block in the files that already carry it and
@@ -540,7 +753,12 @@ func RenewInAgentFiles(root string, lanes []LaneFact) (written, newer []string, 
 		}
 		names = append(names, name)
 	}
-	written, err = announceIn(root, names, lanes, false)
+	// Beside a newer block nothing is moved: that jaira says where it goes.
+	if len(newer) > 0 {
+		written, err = announceIn(root, names, lanes, false)
+	} else {
+		written, err = announceOnce(root, names, lanes, false)
+	}
 	return written, newer, err
 }
 
@@ -548,7 +766,7 @@ func RenewInAgentFiles(root string, lanes []LaneFact) (written, newer []string, 
 // would write, in the same words, and writes nothing.
 func PreviewAgentFiles(root, choice string, lanes []LaneFact) ([]string, error) {
 	if choice == "" {
-		return announceIn(root, chosenAgentFiles(root), lanes, true)
+		return announceOnce(root, chosenAgentFiles(root), lanes, true)
 	}
 	return chooseAgentFiles(root, choice, lanes, true)
 }
@@ -565,13 +783,22 @@ func chooseAgentFiles(root, choice string, lanes []LaneFact, dry bool) (written 
 		return nil, fmt.Errorf("unknown agent file %q: want %s, %s or %s",
 			choice, AgentFileAgents, AgentFileClaude, AgentFileBoth)
 	}
+	// Under an include somebody wrote, the choice cannot put a second block
+	// in, nor move the only one into the including file. jaira's own import
+	// does not count: this choice removes it.
+	if one := includedFile(root, keep); one != "" && !(one == "AGENTS.md" && choice != AgentFileAgents && jairaImportOnly(root)) {
+		if !slices.Contains(keep, one) {
+			return nil, fmt.Errorf("%s is included by the other agent file, so the block belongs in it; take that '@%s' line out first", one, one)
+		}
+		return announceOnce(root, keep, lanes, dry)
+	}
 	written, err = announceIn(root, keep, lanes, dry)
 	if err != nil {
 		return written, err
 	}
 	claudeGone := false
 	for _, name := range agentFiles {
-		if slices.Contains(keep, name) {
+		if slices.Contains(keep, name) || sameFile(root, name, keep[0]) {
 			continue
 		}
 		action, rerr := removeBlock(filepath.Join(root, name), dry)
@@ -587,7 +814,8 @@ func chooseAgentFiles(root, choice string, lanes []LaneFact, dry bool) (written 
 			claudeGone = true
 		}
 	}
-	if claudeGone {
+	// One file under two names: an import would be the file including itself.
+	if claudeGone || sameFile(root, "CLAUDE.md", "AGENTS.md") {
 		return written, nil
 	}
 	action, ierr := setClaudeImport(filepath.Join(root, "CLAUDE.md"), choice == AgentFileAgents, dry)
@@ -598,6 +826,18 @@ func chooseAgentFiles(root, choice string, lanes []LaneFact, dry bool) (written 
 		written = append(written, "CLAUDE.md ("+action+")")
 	}
 	return written, nil
+}
+
+// jairaImportOnly reports whether CLAUDE.md includes AGENTS.md through the
+// import jaira wrote and no other.
+func jairaImportOnly(root string) bool {
+	b, err := os.ReadFile(filepath.Join(root, "CLAUDE.md"))
+	if err != nil {
+		return false
+	}
+	// In LF: a CRLF checkout turns jaira's own lines into CRLF.
+	s := strings.ReplaceAll(string(b), "\r\n", "\n")
+	return strings.Contains(s, claudeImport) && !includes(strings.Replace(s, claudeImport, "", 1), "AGENTS.md")
 }
 
 // removeBlock takes the managed block out of a file and deletes the file when
@@ -662,13 +902,18 @@ func setClaudeImport(path string, want bool, dry bool) (action string, err error
 		return "", err
 	}
 	s := string(b)
-	has := strings.Contains(s, claudeImport)
+	nl := lineEnding(s)
+	ours := claudeImport
+	if crlf := strings.ReplaceAll(claudeImport, "\n", "\r\n"); strings.Contains(s, crlf) {
+		ours = crlf
+	}
+	has := strings.Contains(s, ours)
 	switch {
 	case want && !has && !hasLine(s, "@AGENTS.md"):
-		s = claudeImport + "\n" + s
+		s = strings.ReplaceAll(claudeImport+"\n", "\n", nl) + s
 		action = "imports AGENTS.md"
 	case !want && has:
-		s = strings.TrimLeft(strings.Replace(s, claudeImport, "", 1), "\n")
+		s = strings.TrimLeft(strings.Replace(s, ours, "", 1), "\r\n")
 		action = "import of AGENTS.md removed"
 	default:
 		return "", nil

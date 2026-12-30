@@ -64,7 +64,7 @@ func TestNoteWithoutPRFileIsUnchanged(t *testing.T) {
 		if value != "" {
 			writePR(t, root, value)
 		}
-		if got, want := noteFor(root, facts), agentNote+laneSection(facts); got != want {
+		if got, want := noteFor(root, facts), agentNote+noPRRule+shortLaneSection(facts); got != want {
 			t.Errorf(".jaira/pr %q: the note changed", value)
 		}
 	}
