@@ -21,7 +21,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:01Z
-updated-at: 2026-12-30T13:20:56Z
+updated-at: 2026-12-30T13:21:01Z
 updated-by: Berk
 claimed-by: 7ZB172-worker
 claimed-at: 2026-12-30T12:32:21Z
@@ -31,13 +31,12 @@ outcome-resolves: "Alle sieben Punkte, Nachweis je Punkt. Offen nur der Blick ei
 executed-by: opus-5-6 low
 review-summary: "Full review of de2ead851. The settings (S) have a new page that lists all 24 tasks jaira repeats by itself: in commands, on the board, in 'jaira web', for workers on other computers and in the cockpit. Each says in a sentence what it does, how often, when it last ran, what else starts it, and either its shortest (and sometimes longest) interval with the reason, or why it cannot be changed. 14 can be changed there. The value goes into settings.json; the open board and a running cockpit take it without a restart, 'jaira web' at its next start. Values outside the bounds are refused on the page and pulled to the nearest allowed one when written by hand; an entry that cannot be read is named and never written over. One test fails when somebody adds a timer that is not listed (tried with an added timer), another when cockpit and page disagree. Tried on a throwaway board. Green: core/settings, bgrun, refsync, selfupdate, shipped, web, mod, internal/tui, wintrap, the role check, internal/cli for fetch, web and worker tests, and the whole cockpit suite (1495). The whole Go suite was not run, as the board's rule says."
 review-gaps: |-
-  note: edge: the last run is noted where a timer fires. On a board without a usable remote the page says a fetch ran though none could; a look the system's own report of a change started is not noted, so the time shown can be too old. No task is started or left out by it
-  note: edge: the cockpit asks once a minute whether pull requests and cleaning up are due, so 1m can become 2, and 'jaira web' asks for the other projects only with its own fetch: late, never lost
-  note: 'jaira web' takes a changed interval only at its next start; the page says so
-  note: a fetch another command makes itself (pull, msg, ...) is not counted as the last run; the page names these commands beside it
-  note: the cockpits of several sessions write one record of the last runs; two that write in the same second can lose one time
-  note: edge: with an every entry that cannot be read the page is up to three lines too high on a terminal of 60x16
-  note: edge: rare spellings of a time in settings.json (0.5ns0.5ns, an invisible character in front) are read differently by page and cockpit, always inside the bounds
+  note: edge: fix-now: the "last run" on the page is wrong in some cases: internal/tui/refs.go:176 notes a fetch before it is known whether there is a remote, so a board without one says "Fetch the refs, last 6s ago" though nothing was fetched (seen on a throwaway board); internal/tui/model.go:1377 and :1391 note the look at the refs and the full read only on the timer, so after the board opened both say "last run not noted", and on a busy board the refs look older than they are. Fix: note the fetch inside the command once the remote is usable, note the refs where refsAt is set (model.go:619) and the full read where fullAt is set (:537, :573); in register.tsx:974 note the cleanup only once the script is found
+  note: edge: fix-now: core/mod/builtin/jaira-cockpit/hooks/register.tsx:2478 and :972 compare a minute timer with the full interval, so a tick a few ms short is skipped: pull requests set to 1m, the floor the page offers, run every 1 to 2 minutes, 5m often 6. Fix: take half a minute off in both comparisons, as refReadEvery on the board takes one tick off
+  note: edge: fix-now: core/settings/recurring.go, web-fetch: the page says the other projects are fetched every 10 minutes, but core/web/hub.go:176 asks for that only on the web-fetch ticker, so with 1h they wait an hour too. Fix: say in the sentence that they wait at least this interval
+  note: edge: with an "every" entry that cannot be read, the page is one to three lines too high on a terminal of 60x16 for some rows (internal/tui/recurring.go:181); from 80 columns on it fits
+  note: limit: durations like "0.5ns0.5ns" or with an invisible character in front, written by hand, are read differently by page and cockpit, always inside the bounds
+  note: limit: the look for a new pull request, the Workers tab, the watch of new folders, the reload of the web page, the overview message and the pull request watch keep no time and always say "last run not noted"
 hunt-verdict: "pass: closing hunt at de2ead851, 0 blockers, 2 smaller findings as notes; three readings before it, their 2 blockers fixed. No second hunter: the change touches no permissions, no secrets and nothing that leaves the computer. README, COMMANDS, register.tsx, board.test.ts and shipped.sha256 were read as diff, not whole"
 test-verdict: "pass: at de2ead851 internal/tui whole, internal/cli (web, worker, fetch, journal, snapshot, release, version, steer, pr, refs), core/settings, bgrun, mod, release, wintrap and the shipped manifest green; core/refsync, web, selfupdate, snapshot, boardwatch green on the first draft, unchanged since; cockpit 505 + 1070 pass, 0 fail - the big test file ran in three parts, because whole it passed the runner's fixed 10 minutes on the busy machine. Page driven in a real terminal: S, last entry, 3m typed, settings.json has it. Seven intervals set at once with the race detector: all arrived; a settings.json that does not parse: refused, file unchanged. DoD 1-7 checked, item 8 is left for the person. whole suite: not run yet"
 round: 3
