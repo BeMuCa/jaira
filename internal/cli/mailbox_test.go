@@ -215,21 +215,33 @@ func TestAKeptYesSaysWhyItWaits(t *testing.T) {
 	wantMailbox(t, ada, "on")
 }
 
-// The list that comes with a fetch can have the person under their git name while this
-// computer goes by a chosen one. The mailbox is on that line, not on a second one, and
+// The list that comes with a fetch can have the person under another name than this
+// computer went by: their git name, or one it knows by their email only. The mailbox is on that line, not on a second one, and
 // what others send there arrives.
 func TestTheMailboxIsOnTheLineTheListHasThePersonOn(t *testing.T) {
-	for _, first := range [][]string{{"mailbox", "on"}, {"fetch"}, {"inbox"}, {"mailbox"}} {
-		t.Run(strings.Join(first, " "), func(t *testing.T) {
+	for _, c := range []struct {
+		chosen, listed string // the name set here, "" for none, and the one on the list
+		first          string
+	}{
+		{"Igor", "ada", "mailbox on"}, {"Igor", "ada", "fetch"}, {"Igor", "ada", "inbox"}, {"Igor", "ada", "mailbox"},
+		{"", "Ada L", "mailbox on"}, {"", "Ada L", "fetch"}, {"", "Ada L", "inbox"}, {"", "Ada L", "mailbox"},
+	} {
+		first := strings.Fields(c.first)
+		t.Run(c.chosen+" "+c.first, func(t *testing.T) {
 			ada, grace := sharedBoard(t)
 			on(t, ada)
 			url := strings.TrimSpace(gitOut(t, ada, "remote", "get-url", "origin"))
 			gitRun(t, ada, "remote", "remove", "origin")
-			typed(t, ada, "", "whoami", "--set", "Igor")
+			if c.chosen != "" {
+				typed(t, ada, "", "whoami", "--set", c.chosen)
+			}
 			if len(first) == 1 {
 				typed(t, ada, "", "mailbox", "on") // kept
 			}
-			knowPerson(t, on(t, grace), "ada") // a line under the git name, nobody's id on it
+			// A line with nobody's id on it.
+			if out, err := runAndSend(t, on(t, grace), "people", "alias", c.listed, "ada@example.test"); err != nil {
+				t.Fatalf("%v\n%s", err, out)
+			}
 			typed(t, grace, "", "mailbox", "on")
 
 			on(t, ada)
@@ -242,7 +254,7 @@ func TestTheMailboxIsOnTheLineTheListHasThePersonOn(t *testing.T) {
 			on(t, grace)
 			gitRun(t, grace, "checkout", "--quiet", "-b", "talk")
 			gitRun(t, grace, "commit", "--quiet", "--allow-empty", "-m", "start")
-			if out, err := runAndSend(t, grace, "msg", "ada", "are you there?", "--about", "talk"); err != nil {
+			if out, err := runAndSend(t, grace, "msg", c.listed, "are you there?", "--about", "talk"); err != nil {
 				t.Fatalf("msg: %v\n%s", err, out)
 			}
 			if out := typed(t, on(t, ada), "", "inbox"); !strings.Contains(out, "are you there?") {

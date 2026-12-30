@@ -128,11 +128,11 @@ func LinkEntry(dir string, l *people.List) (bool, error) {
 	return changed, err
 }
 
-// NamesOn is AliasesIn for a person who chose a name on this computer: the name they
-// go by can be another one on a list that was fetched just now. nil for anybody else,
-// whom every list finds under the names they have already.
+// NamesOn is AliasesIn on a list that was fetched just now: it can know the person by
+// their id, git name or email under another name than the list before. nil under
+// JAIRA_USER, which every list finds as it stands.
 func NamesOn(l *people.List, me people.Me) []string {
-	if MachineName() == "" || ByEnv() {
+	if ByEnv() {
 		return nil
 	}
 	me.ID = UserID() // LinkEntry may have made it since
