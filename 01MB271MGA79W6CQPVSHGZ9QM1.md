@@ -1,7 +1,7 @@
 ---
 id: 01MB271MGA79W6CQPVSHGZ9QM1
 title: "Nach dem Filtern steht die Auswahl nie auf einer eingeklappten Lane, solange eine offene Treffer hat"
-status: critique
+status: optimize
 ready: true
 creator: Berk
 goal: "Wer das Board filtert und enter drueckt, steht auf einer Lane mit Treffern und kann sofort weiterarbeiten."
@@ -60,3 +60,4 @@ review-summary: none
 ## Progress
 - **2026-12-30 05:28 · Berk** — decision (worker 2026-12-30): esc in the filter line and the pickers (user, tag, milestone) leave the emptied lane too - they set the same filter. A plain reload never moves the cursor, or the arrows could not stay on an empty lane.
 - **2026-12-30 05:29 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-30 05:29 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
