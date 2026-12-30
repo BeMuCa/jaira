@@ -20,7 +20,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:30Z
-updated-at: 2026-12-30T04:53:40Z
+updated-at: 2026-12-30T04:53:56Z
 updated-by: Berk
 claimed-by: GFSJHW-460808
 claimed-at: 2026-12-30T03:20:28Z
@@ -41,7 +41,7 @@ round: 10
 back-from: testing
 back-by: lane
 back-count: 2
-question: "last reading at fcfc4fd82, stopped as ordered. Class: a line of the people list is changed for somebody by whoever shares a name with it or joins it. (1) of this ticket: 'jaira people alias' by anybody, joining a line whose mailbox is on, switches a mailbox that is off on again. (2) older: 'whoami --join' takes all keys of the old line along, also a stranger's, who then reads new messages. (3) older: 'people distrust' by somebody with the same git name removes the other person's key. Proposal: fix (1) here - a joined line is off when either line was off, one condition in takeMail - and put (2) and (3) into one follow-up ticket before the next release: join takes only this computer's own key along, distrust asks the same guard as the mailbox. Or all three here."
+question: ""
 review-verdict: "send-back: a key is published without the person's yes: who only shares a git name with a mailbox owner has their key put on that owner's line by 'jaira inbox' alone (core/inbox/mailbox.go:192)"
 review-round: 7
 review-verdict-gaps: |-
