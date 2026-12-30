@@ -21,7 +21,7 @@ related: []
 follows: 01MAVJYVV2K84W0D10DQCN3SY9
 commits: []
 created-at: 2026-12-30T01:14:04Z
-updated-at: 2026-12-30T06:03:20Z
+updated-at: 2026-12-30T06:03:23Z
 updated-by: Berk
 claimed-by: PZ2DQ5-worker
 claimed-at: 2026-12-30T05:59:11Z
@@ -30,6 +30,7 @@ outcome-why: "Entries stood as far left as headings, sections ran into each othe
 outcome-resolves: "layNotes and renderNotifications in internal/tui/inbox.go. Checked: no writes changed, so no concurrency or permission question; input: empty list, one row of height, all new, all seen."
 executed-by: opus-5-6 medium
 review-summary: none
+review-gaps: "noteRow.kind() went with the dimming; inbox.YourMove stays, the page of jaira web still reads it"
 ---
 
 # In den Notifications sieht man sofort, was zu welchem Abschnitt gehoert und ob er offen ist
