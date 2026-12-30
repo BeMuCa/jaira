@@ -16,6 +16,7 @@
     <span class="font-mono">{ticket.handle}</span>
     <span title={ticket.assignee}>{ticket.assignee ? shortAssignee(ticket.assignee) : 'nobody'}</span>
     {#if ticket.board}<span>board {ticket.board}</span>{/if}
+    {#if ticket.shipment}<span title="ships together with the other tickets of this shipment">ships {ticket.shipment.name} ({ticket.shipment.done} of {ticket.shipment.total})</span>{/if}
     {#if ticket.short_path}<strong class="text-look" title="not checked: {ticket.not_checked?.join(', ')}">{ticket.short_path}</strong>{/if}
     {#if ticket.accepted_while_away}<strong class="text-look" title="accepted by the teamlead, the person was away">teamlead</strong>{/if}
     {#if ticket.question}<strong class="text-look">question</strong>{/if}

@@ -14,16 +14,19 @@ import (
 // and in git diffs, so they are stable and referenced by name everywhere rather
 // than being spelled inline.
 const (
-	FieldID         = "id"
-	FieldTitle      = "title"
-	FieldStatus     = "status"
-	FieldReady      = "ready"
-	FieldCreator    = "creator"
-	FieldAssignee   = "assignee"
-	FieldGoal       = "goal"
-	FieldContext    = "context"
-	FieldDoD        = "definition-of-done"
-	FieldBlockedBy  = "blocked-by"
+	FieldID        = "id"
+	FieldTitle     = "title"
+	FieldStatus    = "status"
+	FieldReady     = "ready"
+	FieldCreator   = "creator"
+	FieldAssignee  = "assignee"
+	FieldGoal      = "goal"
+	FieldContext   = "context"
+	FieldDoD       = "definition-of-done"
+	FieldBlockedBy = "blocked-by"
+	// FieldShipsWith names the shipment a ticket goes out with: tickets that
+	// are tested, accepted and merged together carry the same name (core/ship).
+	FieldShipsWith  = "ships-with"
 	FieldCommits    = "commits"
 	FieldModelTier  = "model-tier"
 	FieldExecutedBy = "executed-by"
@@ -359,7 +362,7 @@ var canonicalOrder = []string{
 	FieldID, FieldTitle, FieldBoard, FieldStatus, FieldReady,
 	FieldCreator, FieldAssignee, FieldAssignedBy, FieldHandoverBranch, FieldHandoverCommit, FieldHandoverMessage, FieldExecutedBy,
 	FieldGoal, FieldContext, FieldDoD,
-	FieldTags, FieldBlockedBy, FieldBlockedReason, FieldParent, FieldRelated, FieldFollows, FieldCommits, FieldModelTier,
+	FieldTags, FieldBlockedBy, FieldBlockedReason, FieldShipsWith, FieldParent, FieldRelated, FieldFollows, FieldCommits, FieldModelTier,
 	FieldOutcomeWhat, FieldOutcomeWhy, FieldOutcomeResolves,
 	FieldQuestion, FieldMode, FieldShortPath, FieldShortPathWhy, FieldClaimedBy, FieldClaimedAt,
 	FieldCreatedAt, FieldUpdatedAt,
@@ -406,15 +409,17 @@ type Ticket struct {
 	Context    string
 	DoD        string
 	BlockedBy  []string
-	Commits    []string
-	ModelTier  string
-	Question   string
-	Mode       string
-	Board      string
-	ClaimedBy  string
-	ClaimedAt  time.Time
-	CreatedAt  time.Time
-	UpdatedAt  time.Time
+	// ShipsWith is FieldShipsWith, empty for a ticket that ships alone.
+	ShipsWith string
+	Commits   []string
+	ModelTier string
+	Question  string
+	Mode      string
+	Board     string
+	ClaimedBy string
+	ClaimedAt time.Time
+	CreatedAt time.Time
+	UpdatedAt time.Time
 	// UpdatedBy is who made that most recent change. Empty on a ticket last
 	// written by a version that did not record it, which reads as "unknown"
 	// rather than as anybody.
@@ -944,6 +949,7 @@ func decodeFields(d *Doc, f *Fields, path string) (*Ticket, error) {
 	t.Board = str(FieldBoard)
 	t.ClaimedBy = str(FieldClaimedBy)
 	t.BlockedBy = list(FieldBlockedBy)
+	t.ShipsWith = str(FieldShipsWith)
 	t.Tags = list(FieldTags)
 	t.AcceptedAway, _ = time.Parse(time.RFC3339, str(FieldAcceptedAway))
 	t.Approved = list(FieldApproved)

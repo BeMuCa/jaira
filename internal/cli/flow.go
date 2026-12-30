@@ -548,7 +548,7 @@ skipping this command.`,
 				fmt.Fprintln(cmd.OutOrStdout(), "Nothing is actionable. Either everything is done, blocked, or still needs a spec.")
 			}
 			for _, t := range ready {
-				printDetail(cmd.OutOrStdout(), t, env, 0)
+				printDetail(cmd.OutOrStdout(), t, env, 0, "")
 			}
 			if len(onPR) > 0 {
 				fmt.Fprintln(cmd.OutOrStdout(), "\nWaiting on a pull request:")

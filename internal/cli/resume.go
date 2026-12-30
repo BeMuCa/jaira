@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/BeMuCa/jaira/core/gate"
+	"github.com/BeMuCa/jaira/core/gitrepo"
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/ticket"
 	"github.com/spf13/cobra"
@@ -29,7 +30,10 @@ third and the reader has to re-derive a decision you already made.
 
 Write it as if the reader has mild ADHD and knows none of what you know — what
 you were doing first, short concrete lines with one point each, names and paths
-rather than adjectives, no jargon and no preamble.`,
+rather than adjectives, no jargon and no preamble.
+
+A bug hunt's notes ('bughunt: ...', 'secrets hunt: ...', 'decision (...): hunt:
+...') are written on every open ticket of the shipment as well ('jaira ship').`,
 		Args: minArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			s, err := openStore()
@@ -48,6 +52,23 @@ rather than adjectives, no jargon and no preamble.`,
 			if err != nil {
 				return err
 			}
+			// A bug hunt reads the change of a whole shipment, so what it says
+			// counts for every member: the gate reads each ticket's own notes.
+			var alsoNoted []string
+			if gitrepo.IsHuntNote(text) {
+				mates, err := shipMates(s, t)
+				if err != nil {
+					return err
+				}
+				for _, m := range mates {
+					if _, err := s.Mutate(m.ID, func(t *ticket.Ticket) error {
+						return ticket.AppendNote(t.Doc(), text, time.Now(), who)
+					}); err != nil {
+						return fail(ExitError, "note_shipment", "noted on %s, but not on %s of its shipment: %v", ticket.Handle(t.ID), ticket.Handle(m.ID), err)
+					}
+					alsoNoted = append(alsoNoted, ticket.Handle(m.ID))
+				}
+			}
 			if g.jsonOut {
 				env, err := envFor(s, t)
 				if err != nil {
@@ -56,6 +77,9 @@ rather than adjectives, no jargon and no preamble.`,
 				return emit(cmd.OutOrStdout(), ticketJSON(t, env.Lanes))
 			}
 			fmt.Fprintf(cmd.OutOrStdout(), "Noted on %s.\n", ticket.Handle(t.ID))
+			for _, h := range alsoNoted {
+				fmt.Fprintf(cmd.OutOrStdout(), "Noted on %s too: it ships with %s.\n", h, ticket.Handle(t.ID))
+			}
 			return nil
 		},
 	}

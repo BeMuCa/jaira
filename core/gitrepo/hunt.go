@@ -72,6 +72,13 @@ var (
 	decision = regexp.MustCompile(`(?i)^decision\s*\(([^)]+)\)\s*:\s*hunt:`)
 )
 
+// IsHuntNote reports a note the hunts are read from: a finding, a closing line,
+// the secrets hunter's last line or a decision about the hunts.
+func IsHuntNote(text string) bool {
+	text = strings.TrimSpace(text)
+	return strings.HasPrefix(text, "bughunt:") || secretsDone.MatchString(text) || decision.MatchString(text)
+}
+
 // MaxHuntReads is how often agents read a ticket's change before a blocker in
 // it goes to the teamlead instead of into another correction.
 const MaxHuntReads = 4
@@ -217,7 +224,7 @@ type Plan struct {
 // The change is the commits HuntCheck goes by, so a hunt the gate demands is
 // never one that is not due here. Only commits are read: a closing line names
 // a commit, and nothing would tell whether a hunter saw an edit made beside it.
-func (r *Repo) HuntPlan(t *ticket.Ticket) (Plan, error) {
+func (r *Repo) HuntPlan(t *ticket.Ticket, mates ...*ticket.Ticket) (Plan, error) {
 	p := Plan{Max: MaxHuntReads, Whole: []string{}, Diff: []string{}, Files: []string{}, Deleted: []string{}, Commits: []string{}, Uncommitted: []string{}}
 	head, err := r.HeadSHA()
 	if err != nil {
@@ -227,6 +234,18 @@ func (r *Repo) HuntPlan(t *ticket.Ticket) (Plan, error) {
 	commits, err := r.CommitsForTicket(t.Path, t.ID)
 	if err != nil {
 		return p, err
+	}
+	// One hunt reads the change of a whole shipment.
+	for _, m := range mates {
+		more, err := r.CommitsForTicket(m.Path, m.ID)
+		if err != nil {
+			return p, err
+		}
+		for _, c := range more {
+			if !slices.Contains(commits, c) {
+				commits = append(commits, c)
+			}
+		}
 	}
 	p.Commits = append(p.Commits, commits...)
 	all, err := r.codeOf(commits)
@@ -267,6 +286,17 @@ func (r *Repo) HuntPlan(t *ticket.Ticket) (Plan, error) {
 		}
 	}
 	due := log.found && !log.closed
+	// A member that joined after the last reading brings files no reading
+	// listed, committed before it: they are read whole.
+	var unlisted []string
+	if len(mates) > 0 && log.reads > 0 && len(log.files) > 0 {
+		for _, f := range p.Files {
+			if !slices.Contains(log.files, f) && !slices.Contains(since, f) {
+				unlisted = append(unlisted, f)
+			}
+		}
+		since = append(since, unlisted...)
+	}
 	switch {
 	case len(all) == 0:
 		p.Read = ReadMissing // never "nothing": the code may be elsewhere

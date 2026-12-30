@@ -40,6 +40,9 @@
   {#if ticket.accepted_while_away}
     <span class="text-look col-start-2 text-xs">accepted by the teamlead, the person was away</span>
   {/if}
+  {#if ticket.shipment}
+    <span class="text-muted-foreground col-start-2 text-xs">ships with {ticket.shipment.name}: {ticket.shipment.done} of {ticket.shipment.total} done</span>
+  {/if}
   {#if ticket.short_path}
     <span class="text-look col-start-2 text-xs">{ticket.short_path}: not checked: {ticket.not_checked?.join(', ')}</span>
   {/if}

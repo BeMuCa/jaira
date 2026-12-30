@@ -1,0 +1,226 @@
+package cli
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/BeMuCa/jaira/core/gitref"
+)
+
+func shipsWith(t *testing.T, dir, id string) string {
+	t.Helper()
+	return jsonOf(t, dir, "show", id)["ships_with"].(string)
+}
+
+func TestShipCommandsAndATicketIsInOneShipment(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("JAIRA_HOME", t.TempDir())
+	t.Setenv("JAIRA_USER", "ada")
+	mustCLI(t, dir, "init")
+	a := createTicket(t, dir, "first")
+	b := createTicket(t, dir, "second")
+	c := createTicket(t, dir, "third")
+
+	mustCLI(t, dir, "ship", "create", "Batch One", a, b)
+	if got := shipsWith(t, dir, a); got != "batch-one" {
+		t.Fatalf("ships_with = %q, want batch-one", got)
+	}
+	for args, want := range map[string]string{
+		"create batch-one " + c: "exists",
+		"add other " + c:        "no shipment",
+		"create other " + a:     "is in the shipment",
+		"rm other " + a:         "not in the shipment",
+	} {
+		out, err := runCLI(t, dir, append([]string{"ship"}, strings.Fields(args)...)...)
+		if err == nil || !strings.Contains(err.Error()+out, want) {
+			t.Errorf("ship %s: %v %s, want a refusal saying %q", args, err, out, want)
+		}
+	}
+	mustCLI(t, dir, "ship", "add", "batch-one", c)
+
+	got := jsonOf(t, dir, "ship", "show", "batch-one")
+	if got["total"].(float64) != 3 || got["done"].(float64) != 0 {
+		t.Errorf("show = %v, want 0 of 3", got)
+	}
+	out, err := runCLI(t, dir, "show", a)
+	if err != nil || !strings.Contains(out, "batch-one (0 of 3 done)") {
+		t.Errorf("show does not name the shipment: %v\n%s", err, out)
+	}
+	out, err = runCLI(t, dir, "list")
+	if err != nil || !strings.Contains(out, "[ships batch-one 0/3]") {
+		t.Errorf("list does not name the shipment: %v\n%s", err, out)
+	}
+	if out, err := runCLI(t, dir, "ship", "ls"); err != nil || !strings.Contains(out, "batch-one (0 of 3 done)") {
+		t.Errorf("ship ls: %v\n%s", err, out)
+	}
+	row := jsonOf(t, dir, "list")["tickets"].([]any)[0].(map[string]any)
+	if sh, _ := row["shipment"].(map[string]any); sh == nil || sh["total"].(float64) != 3 {
+		t.Errorf("list --json row has no shipment: %v", row)
+	}
+}
+
+func TestShipRmTakesOutWhatNeedsTheTicket(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("JAIRA_HOME", t.TempDir())
+	t.Setenv("JAIRA_USER", "ada")
+	mustCLI(t, dir, "init")
+	a := createTicket(t, dir, "hangs")
+	b := createTicket(t, dir, "needs it", "--blocked-by", a)
+	c := createTicket(t, dir, "needs that", "--blocked-by", b)
+	d := createTicket(t, dir, "free")
+	mustCLI(t, dir, "ship", "create", "batch", a, b, c, d)
+
+	got := jsonOf(t, dir, "ship", "rm", "batch", a)
+	if n := len(got["removed"].([]any)); n != 3 {
+		t.Errorf("removed %v, want the ticket and the two that need it", got["removed"])
+	}
+	for id, want := range map[string]string{a: "", b: "", c: "", d: "batch"} {
+		if got := shipsWith(t, dir, id); got != want {
+			t.Errorf("%s ships with %q, want %q", id, got, want)
+		}
+	}
+}
+
+func TestTwoClonesAddingToAShipmentLoseNone(t *testing.T) {
+	t.Setenv("JAIRA_USER", "ada")
+	t.Setenv("JAIRA_NO_SNAPSHOT", "1")
+	one := cloneWithRemotes(t, "")
+	mustCLI(t, one, "init")
+	first := createTicket(t, one, "first")
+	a := createTicket(t, one, "second")
+	b := createTicket(t, one, "third")
+	send := func(dir string, args ...string) {
+		t.Helper()
+		if out, err := runAndSend(t, dir, append([]string{"ship"}, args...)...); err != nil {
+			t.Fatalf("ship %v: %v\n%s", args, err, out)
+		}
+	}
+	send(one, "create", "batch", first)
+	mustCLI(t, one, "share")
+	gitRun(t, one, "add", "-A")
+	gitRun(t, one, "commit", "--quiet", "--allow-empty", "-m", "board")
+	gitRun(t, one, "push", "--quiet", "origin", "HEAD")
+	two := cloneOf(t, strings.TrimSpace(gitOut(t, one, "remote", "get-url", "origin")))
+	gitRun(t, two, "config", "user.name", "bob")
+	gitRun(t, two, "config", "user.email", "bob@example.test")
+	mustCLI(t, two, "fetch")
+
+	// Neither has seen what the other writes.
+	send(one, "add", "batch", a)
+	send(two, "add", "batch", b)
+	mustCLI(t, one, "fetch")
+	mustCLI(t, two, "fetch")
+
+	for _, dir := range []string{one, two} {
+		if got := jsonOf(t, dir, "ship", "show", "batch")["total"].(float64); got != 3 {
+			t.Errorf("%s sees %v tickets, want 3", dir, got)
+		}
+	}
+	if _, _, err := (&gitref.Repo{Dir: two}).ReadNewest(a); err != nil {
+		t.Errorf("clone two lost %s: %v", a, err)
+	}
+}
+
+// One bug hunt over a shipment reads every member's change, and what it says is
+// on every member, which is what the gate reads.
+func TestOneHuntOverAShipmentCountsForEveryMember(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("JAIRA_HOME", t.TempDir())
+	t.Setenv("JAIRA_USER", "ada")
+	git := func(args ...string) { gitRun(t, dir, args...) }
+	git("init", "-q")
+	git("config", "user.name", "ada")
+	git("config", "user.email", "ada@example.test")
+	git("commit", "-q", "--allow-empty", "-m", "init")
+	mustCLI(t, dir, "init")
+	a := createTicket(t, dir, "first")
+	b := createTicket(t, dir, "second")
+	mustCLI(t, dir, "ship", "create", "batch", a, b)
+	git("add", "-A")
+	git("commit", "-q", "-m", "chore: board")
+	ha, hb := a[len(a)-6:], b[len(b)-6:]
+	commit := func(file, msg string) {
+		if err := os.WriteFile(filepath.Join(dir, file), []byte("package a\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		git("add", file)
+		git("commit", "-q", "-m", msg)
+	}
+	commit("a.go", "feat("+ha+"): a")
+	commit("b.go", "feat("+hb+"): b")
+
+	read := func() (out struct {
+		Read        string   `json:"read"`
+		Whole       []string `json:"whole"`
+		ClosingLine string   `json:"closing_line"`
+	}) {
+		t.Helper()
+		raw, err := runCLI(t, dir, "hunt", ha, "--json")
+		if err != nil {
+			t.Fatalf("hunt: %v\n%s", err, raw)
+		}
+		if err := json.Unmarshal([]byte(raw), &out); err != nil {
+			t.Fatalf("%v\n%s", err, raw)
+		}
+		return out
+	}
+	plan := read()
+	if strings.Join(plan.Whole, " ") != "a.go b.go" {
+		t.Fatalf("the hunt reads %v, want both members' files", plan.Whole)
+	}
+	out, err := runCLI(t, dir, "note", ha, plan.ClosingLine)
+	if err != nil || !strings.Contains(out, "Noted on "+hb) {
+		t.Fatalf("the closing line did not reach %s: %v\n%s", hb, err, out)
+	}
+	for _, h := range []string{ha, hb} {
+		out, err := runCLI(t, dir, "hunt", h)
+		if err != nil || !strings.Contains(out, "read: nothing") {
+			t.Errorf("hunt %s after the closing line: %v\n%s", h, err, out)
+		}
+		hunt := jsonOf(t, dir, "show", h, "--brief")["bughunt"].(map[string]any)
+		if hunt["state"] != "ok" {
+			t.Errorf("the gate of %s reads %v, want ok", h, hunt)
+		}
+	}
+	// An ordinary note stays on the ticket it was written on.
+	mustCLI(t, dir, "note", ha, "just a note")
+	if out, _ := runCLI(t, dir, "show", hb); strings.Contains(out, "just a note") {
+		t.Errorf("an ordinary note reached %s", hb)
+	}
+}
+
+// A member that joins after the hunt brings files no reading listed.
+func TestAHuntReadsWhatAJoinedMemberCommittedBefore(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("JAIRA_HOME", t.TempDir())
+	t.Setenv("JAIRA_USER", "ada")
+	git := func(args ...string) { gitRun(t, dir, args...) }
+	git("init", "-q")
+	git("config", "user.name", "ada")
+	git("config", "user.email", "ada@example.test")
+	git("commit", "-q", "--allow-empty", "-m", "init")
+	mustCLI(t, dir, "init")
+	a := createTicket(t, dir, "first")
+	b := createTicket(t, dir, "second")
+	git("add", "-A")
+	git("commit", "-q", "-m", "chore: board")
+	ha, hb := a[len(a)-6:], b[len(b)-6:]
+	for file, h := range map[string]string{"b.go": hb, "a.go": ha} {
+		if err := os.WriteFile(filepath.Join(dir, file), []byte("package a\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		git("add", file)
+		git("commit", "-q", "-m", "feat("+h+"): x")
+	}
+	mustCLI(t, dir, "ship", "create", "batch", a)
+	raw := jsonOf(t, dir, "hunt", ha)
+	mustCLI(t, dir, "note", ha, raw["closing_line"].(string))
+	mustCLI(t, dir, "ship", "add", "batch", b)
+	got := jsonOf(t, dir, "hunt", ha)
+	if got["read"] != "fix" || len(got["whole"].([]any)) != 1 || got["whole"].([]any)[0] != "b.go" {
+		t.Errorf("hunt after b joined = %v, want b.go read whole", got)
+	}
+}

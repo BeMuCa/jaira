@@ -41,6 +41,7 @@ import (
 	"github.com/BeMuCa/jaira/core/road"
 	"github.com/BeMuCa/jaira/core/session"
 	"github.com/BeMuCa/jaira/core/settings"
+	"github.com/BeMuCa/jaira/core/ship"
 	"github.com/BeMuCa/jaira/core/shortpath"
 	"github.com/BeMuCa/jaira/core/tag"
 	"github.com/BeMuCa/jaira/core/ticket"
@@ -250,6 +251,8 @@ type Model struct {
 	// card on screen asks the gate whether it is blocked, and rebuilding
 	// this for each of them would list the logbook once per card.
 	index *link.Index
+	// shipments is this reload's, built on the first shipped ticket shown.
+	shipments map[string]ship.Shipment
 	// otherLanes keeps the lanes of the boards not on the screen until the
 	// next reload, for an open ticket of one of them (see lanesOf).
 	otherLanes map[string]*lane.Set
@@ -661,6 +664,7 @@ func (m *Model) rescan() error {
 	// The relation index is built from the tickets this reload is about to
 	// read, so it goes with them rather than outliving them.
 	m.index = nil
+	m.shipments = nil
 	m.otherLanes = nil
 	m.prCheck = nil
 
@@ -2470,6 +2474,18 @@ func (m *Model) linkIndex() *link.Index {
 		m.index = link.Build(m.store, m.lanes, m.allTickets)
 	}
 	return m.index
+}
+
+// shipment is the shipment t goes out with, false for none.
+func (m *Model) shipment(t *ticket.Ticket) (ship.Shipment, bool) {
+	if t.ShipsWith == "" {
+		return ship.Shipment{}, false
+	}
+	if m.shipments == nil {
+		m.shipments = ship.ByName(m.linkIndex())
+	}
+	sh, ok := m.shipments[t.ShipsWith]
+	return sh, ok
 }
 
 // gateEnv assembles the state gate.CheckAdvance needs, the same way the CLI's
