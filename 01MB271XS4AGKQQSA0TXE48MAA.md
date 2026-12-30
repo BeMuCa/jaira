@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:27Z
-updated-at: 2026-12-30T09:19:24Z
+updated-at: 2026-12-30T09:19:36Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -103,3 +103,4 @@ given-back: 0 before round 3
 - **2026-12-30 07:53 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-30 07:57 · Berk** — review: done at 59dde7fdd
 - **2026-12-30 07:57 · Berk** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-30 09:19 · Berk** — report: m opens the tickets a notification names | signoff, context unknown | open: seen by a person, notes in review-gaps
