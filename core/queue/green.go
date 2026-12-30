@@ -50,25 +50,24 @@ func Keep(dir, key string, r Record) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-	unlock, _, err := registry(dir)
-	if err != nil {
-		return err
-	}
-	defer unlock()
-	all := readRecords(dir)
-	all[key] = r
-	for len(all) > maxRecords {
-		oldest := ""
-		for k, v := range all {
-			if oldest == "" || v.At.Before(all[oldest].At) {
-				oldest = k
+	return rewrite(dir, func() func() error {
+		all := readRecords(dir)
+		all[key] = r
+		for len(all) > maxRecords {
+			oldest := ""
+			for k, v := range all {
+				if oldest == "" || v.At.Before(all[oldest].At) {
+					oldest = k
+				}
 			}
+			delete(all, oldest)
 		}
-		delete(all, oldest)
-	}
-	b, err := json.MarshalIndent(all, "", "  ")
-	if err != nil {
-		return err
-	}
-	return ticket.WriteAtomicPrivate(recordsPath(dir), append(b, '\n'))
+		return func() error {
+			b, err := json.MarshalIndent(all, "", "  ")
+			if err != nil {
+				return err
+			}
+			return ticket.WriteAtomicPrivate(recordsPath(dir), append(b, '\n'))
+		}
+	})
 }

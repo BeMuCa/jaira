@@ -66,13 +66,6 @@ func registry(dir string) (unlock func(), still func() bool, err error) {
 	}
 }
 
-// same says that path is still the file f has open.
-func same(f *os.File, path string) bool {
-	a, errA := f.Stat()
-	b, errB := os.Stat(path)
-	return errA == nil && errB == nil && os.SameFile(a, b)
-}
-
 // takeAway removes the lock file f that holder has had for too long, so that the
 // next look makes a new one. One at a time, or the second would remove the new
 // one of the first.

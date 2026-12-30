@@ -11,6 +11,18 @@ import (
 
 func TestTempDir(t *testing.T) {
 	queueDir := filepath.Join(t.TempDir(), "queue")
+	// A run's folder that is gone, as what such a run left running still has it,
+	// is nobody's choice.
+	root, err := tempRoot(queueDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("TMPDIR", filepath.Join(root, "run-gone"))
+	env, remove, err := TempDir(queueDir)
+	if err != nil || len(env) != 1 || env[0] == "TMPDIR="+filepath.Join(root, "run-gone") {
+		t.Errorf("of an ended run: %v %v", env, err)
+	}
+	remove()
 	for _, own := range []string{t.TempDir(), "/nonexistent/scratch"} {
 		t.Setenv("TMPDIR", own)
 		if env, remove, err := TempDir(queueDir); len(env) != 0 || err != nil {

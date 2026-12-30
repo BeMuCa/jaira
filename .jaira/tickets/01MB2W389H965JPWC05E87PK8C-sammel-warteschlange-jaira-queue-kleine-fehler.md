@@ -1,7 +1,7 @@
 ---
 id: 01MB2W389H965JPWC05E87PK8C
 title: "Sammel: Warteschlange (jaira queue) - kleine Fehler"
-status: optimize
+status: testing
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -43,7 +43,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T07:02:10Z
-updated-at: 2026-12-30T09:14:39Z
+updated-at: 2026-12-30T09:17:45Z
 updated-by: Sascha
 worker-on: "73ae-5413-18d7-ffe3-8431 2026-12-30T08:37:18Z"
 claimed-by: NVV6MG-572911
@@ -53,6 +53,7 @@ outcome-what: "bgrun/selfupdate claim a run under a lock, future stamp is due; q
 outcome-why: "fifth batch of queue faults: double background runs, /tmp filled, Windows peak counted for good, suspended runs falsifying plans and stopping the line"
 outcome-resolves: "items 1-5,7-9 with tests; item 6 (CI windows-latest) needs a PR and stays open"
 review-summary: none
+review-gaps: no duplicate found (selfupdate reuses bgrun.Hold; tmpfs list in memory_linux.go is a different question than inMemory); idle made a plain func; nothing else dead
 ---
 
 # Sammel: Warteschlange (jaira queue) - kleine Fehler
@@ -93,3 +94,9 @@ review-summary: none
 - **2026-12-30 08:56 · Sascha** — decisions: future stamp is due when more than Every ahead (same as selfupdate.Stale already had); temp folder /var/tmp/jaira-<uid>/run-*, else ~/.jaira/tmp, Windows %TEMP%/jaira-runs; registry.lock is taken away from the same holder after 5 s (poll, no pid check: covers SIGSTOP and frozen too); suspended time = all processes T, or a look late by >3 intervals without the work it would have done. DoD 6 (CI windows-latest) can only run on a PR: stays open.
 - **2026-12-30 09:14 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
 - **2026-12-30 09:14 · Sascha** — worked: critique on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 09:15 · Sascha** — worked: optimize on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 09:17 · Sascha** — bughunt: change: blocker: core/queue/green.go:53-73 - class: a write under registry.lock that never asks still(), so a holder whose lock was taken away (lock_unix.go takeAway) writes its old copy over newer data; also queue.go:540-551 learn (loads.json), queue.go:385-401 join (entry created but not yet locked is removed by the new holder's live(), run ends with '... is gone', exit 125), tmp.go:45-46; only try() checks. example: Keep(green) reads runs.json and is stopped (Ctrl-Z, or a swap stall over 5 s) before the write; another run takes the lock and records the check as red; the first one resumes and writes its map back, the red record is gone and an earlier green for that key makes the next run answer 'already green'. Trigger window is narrow (milliseconds inside the lock). Before the change waiters blocked, so no lost update. read
+- **2026-12-30 09:17 · Sascha** — bughunt: change: core/queue/tmp.go:24-28 - class: a TMPDIR that is an earlier run's own folder counts as the caller's choice; example: a server or shell left behind by a finished 'queue run' still has TMPDIR=/var/tmp/jaira-<uid>/run-N (removed), a later 'queue run' from it keeps that path and every mktemp/go test fails with 'No such file or directory' (aroundIt already guards the same leftover case for JAIRA_QUEUE_PID). ran: TMPDIR=/var/tmp/jaira-1001/run-0000gone jaira queue run -- sh -c 'mktemp' (mktemp exit 1)
+- **2026-12-30 09:17 · Sascha** — bughunt: change: core/queue/tmp.go:74-76 - class: tryLock's 'not mine' answer is ignored, and the registry lock that guards make-then-lock is per queue dir while the root /var/tmp/jaira-<uid> is per user; example: a run with another JAIRA_HOME (tests do this) sweeps between CreateTemp and tryLock, takes the lock, discards; makeRunDir gets ok=false, err=nil, still makes the folder and hands it out, now without a lock file (never swept) or removed under the command. Window is microseconds. read
+- **2026-12-30 09:17 · Sascha** — hunt report: 3 findings (3 change, 1 a blocker), notes on 87PK8C | read whole: core/queue (incl. learn, limit_linux, load*, memory*), core/bgrun non-test, core/selfupdate/cache.go, internal/cli/queue.go; tests of the change as a diff | not checked: Windows and macOS code was only read (no such machine), the suite was not run; secret/permission side: run folders 0700, lock files 0600, ownDir refuses a foreign /var/tmp/jaira-<uid>, nothing found there
+- **2026-12-30 09:17 · Sascha** — bughunt: done at 43c744d94 - first hunt, 3 findings (3 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/bgrun/bgrun.go core/bgrun/claim_test.go core/queue/green.go core/queue/lock_unix.go core/queue/lock_windows.go core/queue/queue.go core/queue/registry_unix_test.go core/queue/run_unix.go core/queue/run_unix_test.go core/queue/run_windows.go core/queue/run_windows_test.go core/queue/tmp.go core/queue/tmp_linux.go core/queue/tmp_other.go core/queue/tmp_test.go core/queue/tmp_unix.go core/queue/tmp_windows.go core/release/notes/87PK8C.md core/selfupdate/cache.go core/selfupdate/claim_test.go core/shipped/shipped.sha256 docs/COMMANDS.md internal/cli/queue.go internal/cli/queue_test.go internal/cli/queue_tmp_unix_test.go

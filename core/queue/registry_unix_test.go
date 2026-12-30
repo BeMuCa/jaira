@@ -82,3 +82,23 @@ func TestRegistryIsNotTakenFromHoldersThatChange(t *testing.T) {
 	f.Close()
 	<-got
 }
+
+// What was read before the lock was taken away is not written over what was
+// written since: the change is made again.
+func TestRewriteStartsAgainWhenTheLockWasTaken(t *testing.T) {
+	dir := t.TempDir()
+	rounds, written := 0, 0
+	err := rewrite(dir, func() func() error {
+		rounds++
+		if rounds == 1 {
+			if err := os.Remove(filepath.Join(dir, "registry.lock")); err != nil {
+				t.Fatal(err)
+			}
+		}
+		round := rounds
+		return func() error { written = round; return nil }
+	})
+	if err != nil || rounds != 2 || written != 2 {
+		t.Errorf("%d rounds, wrote that of round %d, %v", rounds, written, err)
+	}
+}

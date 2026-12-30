@@ -18,31 +18,19 @@ const lockSuffix = ".lock"
 // of their own. remove is never nil. queueDir is the folder of the line.
 func TempDir(queueDir string) (env []string, remove func(), err error) {
 	none := func() {}
+	root, rootErr := tempRoot(queueDir)
 	for _, name := range tempVars {
-		if v := os.Getenv(name); v != "" && !usualTemp(v) {
+		if v := os.Getenv(name); v != "" && !usualTemp(v) && !endedRun(v, root) {
 			return nil, none, nil
 		}
 	}
-	root, err := tempRoot(queueDir)
-	if err != nil {
-		return nil, none, err
+	if rootErr != nil {
+		return nil, none, rootErr
 	}
-	if err := os.MkdirAll(queueDir, 0o755); err != nil {
-		return nil, none, err
-	}
-	// Under the registry lock, so that nobody sweeps a folder between its
-	// making and its locking.
-	unlock, _, err := registry(queueDir)
-	if err != nil {
-		return nil, none, err
-	}
-	left := leftovers(root)
-	dir, held, err := makeRunDir(root)
-	unlock()
-	// Outside the lock: a big folder takes long to remove.
-	for _, l := range left {
+	for _, l := range leftovers(root) {
 		l()
 	}
+	dir, held, err := makeRunDir(root)
 	if err != nil {
 		return nil, none, err
 	}
@@ -52,21 +40,38 @@ func TempDir(queueDir string) (env []string, remove func(), err error) {
 	return env, func() { discard(dir, held) }, nil
 }
 
+// endedRun says that v is the folder of an earlier run, gone with it: what such
+// a run left running still has it, and nobody chose it.
+func endedRun(v, root string) bool {
+	v = filepath.Clean(v)
+	_, err := os.Stat(v)
+	return root != "" && os.IsNotExist(err) && filepath.Dir(v) == root && strings.HasPrefix(filepath.Base(v), "run-")
+}
+
+// makeRunDir makes a folder and locks its file first, so that nobody takes it
+// for a leftover. Another run may sweep the lock file before it is locked.
 func makeRunDir(root string) (string, *os.File, error) {
-	f, err := os.CreateTemp(root, "run-*"+lockSuffix)
-	if err != nil {
-		return "", nil, err
+	for {
+		f, err := os.CreateTemp(root, "run-*"+lockSuffix)
+		if err != nil {
+			return "", nil, err
+		}
+		ok, err := tryLock(f)
+		if err == nil && (!ok || !same(f, f.Name())) {
+			f.Close()
+			continue
+		}
+		dir := strings.TrimSuffix(f.Name(), lockSuffix)
+		if err == nil {
+			err = os.Mkdir(dir, 0o700)
+		}
+		if err != nil {
+			f.Close()
+			os.Remove(f.Name())
+			return "", nil, err
+		}
+		return dir, f, nil
 	}
-	dir := strings.TrimSuffix(f.Name(), lockSuffix)
-	if _, err = tryLock(f); err == nil {
-		err = os.Mkdir(dir, 0o700)
-	}
-	if err != nil {
-		f.Close()
-		os.Remove(f.Name())
-		return "", nil, err
-	}
-	return dir, f, nil
 }
 
 // leftovers takes the locks of the folders whose run is gone, and returns what
