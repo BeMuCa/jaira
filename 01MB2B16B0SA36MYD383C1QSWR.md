@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:03:57Z
-updated-at: 2026-12-30T09:12:00Z
+updated-at: 2026-12-30T09:12:03Z
 updated-by: Berk
 claimed-by: GFSJHW-2654088
 claimed-at: 2026-12-30T09:11:57Z
@@ -127,3 +127,4 @@ review-verdict-gaps: |-
 - **2026-12-30 08:34 · Berk** — bughunt: done at 4684f75b4 - closing hunt, 2 findings (2 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/inbox/derive.go core/inbox/expiry.go core/inbox/expiry_test.go core/inbox/inbox.go core/inbox/inbox_test.go core/inbox/look.go core/release/notes/C1QSWR.md core/settings/settings.go core/settings/settings_test.go docs/COMMANDS.md internal/cli/inbox.go internal/cli/web_messages.go internal/cli/web_messages_test.go internal/tui/inbox.go internal/tui/noteexpiry_test.go internal/tui/settings.go internal/tui/view.go
 - **2026-12-30 08:35 · Berk** — decision (teamlead 2026-12-30): hunt: known limit, written down by the worker on the standing decision in the teamlead's brief for this round (at the limit of readings only lost data, something written or sent without a yes, a leak, a crash or a broken criterion is still fixed; the rest is a known limit). It is: the same pull request closed, reopened and closed again within 30 days of the expired entry is not announced a second time (likewise assigned and review requested after a reopen), because its key does not tell the second time from the first; x hides it the same way since before this ticket.
 - **2026-12-30 08:35 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-30 09:12 · Berk** — review: checked at 4684f75b4: tests of core/inbox, core/settings, core/remote, internal/wintrap, the shipped-files test and the affected ones of internal/cli and internal/tui green; core/refsync ran into go's 10 minute limit on a full machine, its inbox, fetch, message and pull request tests are green with a limit of 20 minutes
