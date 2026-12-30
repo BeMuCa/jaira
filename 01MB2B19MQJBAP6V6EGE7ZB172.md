@@ -21,7 +21,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:01Z
-updated-at: 2026-12-30T13:21:06Z
+updated-at: 2026-12-30T13:21:10Z
 updated-by: Berk
 claimed-by: 7ZB172-worker
 claimed-at: 2026-12-30T12:32:21Z
@@ -52,6 +52,13 @@ review-verdict-gaps: |-
   note: edge: with an "every" entry that cannot be read, the page is one to three lines too high on a terminal of 60x16 for some rows (internal/tui/recurring.go:181); from 80 columns on it fits
   note: limit: durations like "0.5ns0.5ns" or with an invisible character in front, written by hand, are read differently by page and cockpit, always inside the bounds
   note: limit: the look for a new pull request, the Workers tab, the watch of new folders, the reload of the web page, the overview message and the pull request watch keep no time and always say "last run not noted"
+review-check: |-
+  1. Starten (eigenes Test-Board, deine Einstellungen bleiben unberuehrt): (cd ~/code/X_General/jaira-EH2M43 && ~/.local/go/bin/go build -o ~/.cache/jaira-7zb172/jaira ./cmd/jaira && export JAIRA_HOME=~/.cache/jaira-7zb172/home && mkdir -p ~/.cache/jaira-7zb172/board && cd ~/.cache/jaira-7zb172/board && git init -q && ../jaira init && ../jaira) - die Startseite zeigt ein Projekt "board"
+  2. Enter, dann S druecken - die Einstellungen gehen auf; der letzte Eintrag heisst "What jaira repeats by itself"
+  3. Auf diesen Eintrag gehen und Enter druecken - eine Liste geht auf; je Aufgabe stehen da Zweck, Abstand, letzter Lauf, was sie sonst ausloest und ob man sie aendern kann. Ist das gut lesbar?
+  4. Auf "Fetch the refs" Enter druecken, 10m loeschen, 5s tippen, Enter - es wird abgelehnt, in Rot steht "at least 1m" mit dem Grund
+  5. 5s loeschen, 3m tippen, Enter - die Zeile zeigt "every 3m (default 10m)", ohne Neustart
+  6. Pfeil runter auf "Journal of merges and releases", Enter - nichts oeffnet sich, und "Cannot be changed" nennt den Grund
 ---
 
 # Eine Settings-Seite zeigt alles, was jaira regelmaessig von selbst tut, und wie oft
