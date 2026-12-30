@@ -1,7 +1,7 @@
 ---
 id: 01MB0NCRHZQBMYH5JAW2F99985
 title: "Cockpit: die Knoepfe sagen in der Sprache der Person, was beim Druck passiert"
-status: in-progress
+status: optimize
 ready: true
 creator: Sascha
 goal: "Wer das Cockpit zum ersten Mal sieht, versteht jeden wichtigen Knopf und die Abnahme, ohne jemanden zu fragen."
@@ -20,8 +20,9 @@ related: []
 follows: 01MB0N2EDDK5354YX23Z1CKBK7
 commits:
   - 78e420878d156d9e01e0a14450776ccbf76fd2b6
+  - d41bfc82528453a682edeebc8533b67557ec4ae4
 created-at: 2026-12-29T10:26:33Z
-updated-at: 2026-12-30T02:04:09Z
+updated-at: 2026-12-30T04:49:42Z
 updated-by: Sascha
 assignee: Sascha
 assigned-by: Sascha
@@ -31,9 +32,7 @@ executed-by: sonnet-5-6 medium
 outcome-what: "Cockpit main buttons and the Acceptance pane name what a press does, in English, German or Russian from settings.json (new hooks/words.ts); button rows wrap in narrow windows"
 outcome-why: first-time users did not understand the buttons or the acceptance (Berk/Alex)
 outcome-resolves: "DoD 2-7 proven by tests; DoD 1: list on the ticket, not read by Alex before the build (teamlead: do not wait); DoD 8: a person"
-review-summary: |-
-  core/mod/builtin/jaira-cockpit/hooks/texts.ts: the move to words.ts left 44 keys of t nobody reads (acceptance, why, execute, update, setBack.., mandateOn..) - delete them and rebuild core/web/ui/dist
-  core/mod/builtin/jaira-cockpit/hooks/words.ts:19 langOf repeats return-words.ts:49-51 - export the mapping there and use it in both
+review-summary: none
 round: 2
 back-from: critique
 back-by: lane
@@ -106,3 +105,7 @@ Kept English on purpose: the page on the phone (jaira web), toasts after a press
 core/mod/builtin/jaira-cockpit/hooks/words.ts:19 langOf repeats return-words.ts:49-51 - export the mapping there and use it in both
 - **2026-12-30 01:53 · Sascha** — worked: critique on sonnet-5-6 medium (by jaira move)
 - **2026-12-30 02:04 · Sascha** — waiting: rerun of all covering tests after the critique cleanup (background shell) since 02:04
+- **2026-12-30 04:39 · Sascha** — tests after the cleanup: web npm test 204 pass; other cockpit files 471 pass; wintrap, shipped-version ok; board chunks 0,1 all pass (384); chunks 2,3,4 (597) only 'timed out after 5000 ms' failures at load 15 (15 tests, no assertion failure), all of which passed in the run before the cleanup - testing lane to rerun them
+- **2026-12-30 04:39 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 04:39 · Sascha** — worked: critique on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 04:49 · Sascha** — waiting: queued test run after the optimize edit (words.ts EN -> t.*) since 04:49
