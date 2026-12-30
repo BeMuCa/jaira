@@ -1,7 +1,7 @@
 ---
 id: 01MB2B19MQJBAP6V6EGE7ZB172
 title: "Eine Settings-Seite zeigt alles, was jaira regelmaessig von selbst tut, und wie oft"
-status: optimize
+status: testing
 ready: true
 creator: Berk
 assignee: Berk
@@ -21,7 +21,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:01Z
-updated-at: 2026-12-30T11:29:53Z
+updated-at: 2026-12-30T11:29:54Z
 updated-by: Berk
 claimed-by: 7ZB172-worker
 claimed-at: 2026-12-30T11:03:08Z
@@ -94,3 +94,4 @@ back-count: 1
 - **2026-12-30 11:29 · Berk** — round 2: all five findings fixed. Ceilings: ticket files 10 s (so it is never longer than the look at the refs), other computers and the phone 1 min, questions from an open page 10 s, messages 10 min. The first hunt read register.tsx, model.go and internal/cli as diff plus surroundings, not whole; that is enough here, as the change touches only their timers.
 - **2026-12-30 11:29 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
 - **2026-12-30 11:29 · Berk** — worked: critique on opus-5-6 low (by jaira move)
+- **2026-12-30 11:29 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
