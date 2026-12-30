@@ -1,7 +1,7 @@
 ---
 id: 01MB285TZFGRDW7HC5JPPZ2DQ5
 title: "In den Notifications sieht man sofort, was zu welchem Abschnitt gehoert und ob er offen ist"
-status: review
+status: signoff
 ready: true
 creator: Berk
 assignee: Berk
@@ -21,7 +21,7 @@ related: []
 follows: 01MAVJYVV2K84W0D10DQCN3SY9
 commits: []
 created-at: 2026-12-30T01:14:04Z
-updated-at: 2026-12-30T06:18:11Z
+updated-at: 2026-12-30T06:18:12Z
 updated-by: Berk
 claimed-by: PZ2DQ5-worker
 claimed-at: 2026-12-30T05:59:11Z
@@ -42,6 +42,7 @@ review-verdict: "accept: items 1, 2, 3, 5 and 6 are met by code and tests, item 
 review-round: 2
 review-verdict-gaps: "note: limit: a section where everything is hidden has only its heading with arrow right and the count, no grey line; the key stands in the footer and, once the heading is selected, on the right - decided in the note of 2026-12-30 06:01, a line below would contradict the arrow"
 review-check: "1. cd ~/code/X_General/jaira-GZ9QM1 && PATH=$HOME/.local/go/bin:$PATH go build -o ~/jaira-demo/jaira-pz2 ./cmd/jaira && sed s/jaira-tui6/jaira-pz2/ ~/jaira-demo/demo-tui6.sh > ~/jaira-demo/demo-pz2.sh && bash ~/jaira-demo/demo-pz2.sh  (a throwaway board; wait for 'enter opens the board', press enter)  2. press i - entries are indented under their headings, a blank line stands between sections, all sections are equally bright  3. look at the arrows - REJECTED points right and has nothing below, every other section points down and has entries below  4. press arrow down 6 times - the cursor is on the grey line '1 seen, enter shows' under PR  5. press enter - the grey line is gone and PR shows both entries  6. press arrow up twice to the heading PR, then enter - both were seen by now, so PR folds up: arrow right, nothing below"
+given-back: 0 before round 2
 ---
 
 # In den Notifications sieht man sofort, was zu welchem Abschnitt gehoert und ob er offen ist
@@ -93,3 +94,4 @@ review-check: "1. cd ~/code/X_General/jaira-GZ9QM1 && PATH=$HOME/.local/go/bin:$
 - **2026-12-30 06:11 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-30 06:11 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-30 06:18 · Berk** — review: done at bd4f182a2
+- **2026-12-30 06:18 · Berk** — worked: review on opus-5-6 medium (by jaira move)
