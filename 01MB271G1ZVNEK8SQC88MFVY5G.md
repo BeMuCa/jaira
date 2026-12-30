@@ -21,7 +21,7 @@ commits:
   - cf5a3b239d069069e03b1b7766b9e2896f41ea4d
   - ba6c5d38fca9f7ca029a81521b84dd2f26e3e301
 created-at: 2026-12-30T00:54:13Z
-updated-at: 2026-12-30T01:35:08Z
+updated-at: 2026-12-30T01:35:11Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -35,7 +35,7 @@ review-summary: none
 round: 5
 back-from: testing
 back-by: lane
-back-count: 3
+back-count: "0"
 review-gaps: "Entfernt: eine unnoetige Listenkopie in CommitsOnAnyBranch. Gelassen: CommitsForTicket als eigene erste Suche, damit das Stempeln auf Tickets unberuehrt bleibt; BranchesNamingTicket als eigene Funktion, sie nennt alle Branches fuer eine Ablehnung und keine Commits."
 test-verdict: "pass: core/gitrepo, internal/tui, core/release, internal/wintrap und der Manifest-Test gruen (RC=0) auf 8d8891b71, vet fuer Windows und macOS sauber; whole suite: not run yet. DoD 1-6 im Baum geprueft, 7 bleibt fuer die Person. Auf dem Demo-Board im Terminal (180 breit) gesehen: Code vom fremden Branch mit Branchname, eigener Branch wie bisher, 'No code found' ohne Commit. Fehlerweg: kaputte Branch-Refs und flacher Klon stoeren die Suche nicht; jaira move nach done stempelt keine Commits fremder Branches (exit 3). Schreibt nichts, daher keine zwei Schreiber."
 hunt-verdict: "fail: bughunt done at ba6c5d38f, 1 Blocker (sameLines)"
