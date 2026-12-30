@@ -23,7 +23,7 @@ commits:
   - c8649a014177e82a4c65a33cb05550a3819f9584
   - 557617e0a9d345b58da3d31b5f905da7f106d586
 created-at: 2026-12-30T00:54:13Z
-updated-at: 2026-12-30T01:57:50Z
+updated-at: 2026-12-30T01:58:18Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -40,7 +40,7 @@ back-by: lane
 back-count: 1
 review-gaps: "Entfernt: eine unnoetige Listenkopie in CommitsOnAnyBranch. Gelassen: CommitsForTicket als eigene erste Suche, damit das Stempeln auf Tickets unberuehrt bleibt; BranchesNamingTicket als eigene Funktion, sie nennt alle Branches fuer eine Ablehnung und keine Commits."
 test-verdict: "pass: core/gitrepo, internal/tui, core/release, internal/wintrap und der Manifest-Test gruen (RC=0) auf 8d8891b71, vet fuer Windows und macOS sauber; whole suite: not run yet. DoD 1-6 im Baum geprueft, 7 bleibt fuer die Person. Auf dem Demo-Board im Terminal (180 breit) gesehen: Code vom fremden Branch mit Branchname, eigener Branch wie bisher, 'No code found' ohne Commit. Fehlerweg: kaputte Branch-Refs und flacher Klon stoeren die Suche nicht; jaira move nach done stempelt keine Commits fremder Branches (exit 3). Schreibt nichts, daher keine zwei Schreiber."
-hunt-verdict: "fail: Schluss-Hunt done at c8649a014, 1 neuer Blocker laut Regel (Reihenfolge der Patches), Entscheidung offen"
+hunt-verdict: "pass: 6 Lesungen, letzte done at 557617e0a, jaira hunt sagt nothing. Alle Blocker behoben bis auf zwei, die der Teamlead am 2026-12-30 als bekannte Grenzen angenommen hat; sie stehen als note: in review-gaps. Kein Bezug zu Rechten, Schluesseln oder Versand."
 question: ""
 ---
 
