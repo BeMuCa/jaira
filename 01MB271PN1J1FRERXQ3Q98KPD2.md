@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:20Z
-updated-at: 2026-12-30T09:46:07Z
+updated-at: 2026-12-30T09:46:10Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -73,3 +73,4 @@ review-gaps: "none removed: the edit form, the lane contract and 'jaira set' all
 - **2026-12-30 09:39 · Berk** — waiting: bug hunt (subagent) since 10:39
 - **2026-12-30 09:46 · Berk** — bughunt: change: core/inbox/chatquestion.go:30 - class: a consumer that lists the kinds 'question' and 'reject_request' by hand was not told about the new kinds task and info; example: a chat question and a ticket's '--kind task' (or info) question with the same text are listed twice, and after the chat question is answered the task entry stays, where a kind 'question' one is dropped; ran: scratch test of WithChat in a copy (question: 1 entry open, 0 answered; task and info: 2 open, 1 answered)
 - **2026-12-30 09:46 · Berk** — bughunt: change: internal/cli/flow.go:150-156 - class: a kind with no question text is treated as a typed --kind, also when it came out of --from-lane JSON; example: lane output {"question":"","question_kind":"question"} moving a ticket that asks nothing exits 2 with '--kind says what --question is' though no --kind was passed (the field was ignored before), and on a ticket with a leftover question it re-kinds that old text; ran: echo '<that JSON>' | jaira move <id> --to todo --from-lane human (exit 2)
+- **2026-12-30 09:46 · Berk** — bughunt: change: core/mod/builtin/jaira-cockpit/hooks/board.ts:230,248,434 - class: readers of question in --json get the text without its kind and do not read question_kind (also jaira workers: internal/cli/workers.go:726); example: '--kind task --question "Test the login"' reaches the teamlead session as 'question: Test the login ... ask the person unless it is yours to decide' and the band says it waits for an answer to its question; read (no question_kind anywhere in core/mod/builtin/jaira-cockpit/hooks)
