@@ -1,7 +1,7 @@
 ---
 id: 01MAY4HAYJV7GVXY366WM0JSPY
 title: "Der Board-Benchmark liegt im Repo unter bench/, mit Anleitung, Bewertungsliste und Ergebnissen, und ein Kollege kann ihn starten"
-status: signoff
+status: done
 ready: true
 creator: Berk
 goal: "Ein Kollege klont das Repo, liest bench/README.md und faehrt damit einen eigenen Arm (ein Board) gegen die Baseline, ohne jemanden zu fragen."
@@ -18,9 +18,16 @@ tags:
   - lanes
 blocked-by: []
 related: []
-commits: []
+commits:
+  - c1bbb73ec6e83c7dca39c4a6fa529fb15b9a5c48
+  - c826abcb0955f6ade9114bc995e2941cbac29c94
+  - bf58a3ec7aaf4e112cc40bb691339075c004a8fa
+  - 8b7a4d9d5b29c864d077707d0055733003aa7a63
+  - f1b4b7726256d1d7d3818b4ffa4328222136488d
+  - cd53b8cda945946e7ffec32c529bc43cec71918a
+  - 8b5ed258b6e03aa4af8af7ba445aa3cd84ae327b
 created-at: 2026-12-28T10:53:28Z
-updated-at: 2026-12-30T02:10:21Z
+updated-at: 2026-12-30T02:10:23Z
 assignee: Berk
 assigned-by: Berk
 updated-by: BeMuCa
