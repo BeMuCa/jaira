@@ -21,7 +21,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:01Z
-updated-at: 2026-12-30T13:21:20Z
+updated-at: 2026-12-30T13:21:23Z
 updated-by: Berk
 claimed-by: 7ZB172-worker
 claimed-at: 2026-12-30T12:32:21Z
@@ -134,3 +134,4 @@ review-check: |-
 - **2026-12-30 13:00 · Berk** — For the hand check: ~/jaira-demo/demo-eh2.sh (built from de2ead851, also for EH2M43) opens a shell on a throwaway board; 'server board', then S, last entry 'What jaira repeats by itself'. The check is to be written in German, step by step.
 - **2026-12-30 13:00 · Berk** — worked: testing on opus-5-6 low (by jaira move)
 - **2026-12-30 13:21 · Berk** — review: done at de2ead851
+- **2026-12-30 13:21 · Berk** — review: fix-now: three edges, details in review-gaps. 1. Last run is noted where a timer fires, not where the task runs (internal/tui/refs.go:176, model.go:1377 and :1391, register.tsx:974). 2. The minute timer skips intervals by a few ms (register.tsx:2478 and :972). 3. The web-fetch sentence promises 10 minutes for the other projects also when the interval is longer (core/settings/recurring.go, core/web/hub.go:176).
