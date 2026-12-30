@@ -43,13 +43,19 @@ const RU: Words = {
   everywhere: 'Тебя нет во всех проектах',
 }
 
+export type Lang = 'en' | 'de' | 'ru'
+
 // language: a browser's tag ("de-AT") or what a person wrote into settings.json
 // ("Deutsch", "russian"). English for every other and for none.
-export function returnWords(language: string | undefined): Words {
+export function langOf(language: string | undefined): Lang {
   const l = (language ?? '').trim().toLowerCase()
-  if (/^(?:de(?![a-z])|deu|ger|нем)/.test(l)) return DE
-  if (/^(?:ru(?![a-z])|rus|рус)/.test(l)) return RU
-  return EN
+  if (/^(?:de(?![a-z])|deu|ger|нем)/.test(l)) return 'de'
+  if (/^(?:ru(?![a-z])|rus|рус)/.test(l)) return 'ru'
+  return 'en'
+}
+
+export function returnWords(language: string | undefined): Words {
+  return { en: EN, de: DE, ru: RU }[langOf(language)]
 }
 
 export const awayWhere = (w: Words, names: readonly string[], isEverywhere: boolean) => (isEverywhere ? w.everywhere : w.where(names.join(', ')))

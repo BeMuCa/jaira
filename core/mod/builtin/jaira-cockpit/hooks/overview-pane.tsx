@@ -190,6 +190,7 @@ type OverviewActions = {
   close: () => void
   tab: (tab: OverviewTab) => void
   theirs: () => void
+  discussLabel: string
   discuss: (w: Waiting) => void
   fold: (key: string) => void
   person: (name: string) => void
@@ -284,7 +285,7 @@ export function drawOverview({ Box, Button, Link, Text }: ElementTable, where: R
           <Box key={`their-${x.id}`} flexDirection="column">
             <Box flexDirection="row">
               <Text wrap="truncate-end"><Text bold>{x.id}</Text><Text dimColor>{SEP}{withBoard(x.lane, x.board)}{SEP}</Text>{person(x.assignee)}{x.verdict !== '' ? <Text dimColor>{SEP}{x.verdict}</Text> : null}{' '}</Text>
-              {x.question !== '' ? <Button key={`discuss-${x.id}`} label={t.discuss} onPress={() => act.discuss(x)} /> : null}
+              {x.question !== '' ? <Button key={`discuss-${x.id}`} label={act.discussLabel} onPress={() => act.discuss(x)} /> : null}
             </Box>
             {x.question !== '' ? <Text dimColor wrap="truncate-end">  ? {x.question}</Text> : null}
           </Box>

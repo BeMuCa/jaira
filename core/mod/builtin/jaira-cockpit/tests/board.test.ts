@@ -1076,11 +1076,11 @@ describe('waiting for you', () => {
     const w = world(on)
     w.bodies.MG677R = '## Progress\n\n- **2026-10-12 15:00 · Alex** — explain: The key leaves out the branch.'
     await startSession($)
-    for (const [surface, plain, text] of [['terminal', true, '[ Acceptance ]'], ['desktop', undefined, 'Acceptance']] as const) {
+    for (const [surface, plain, text] of [['terminal', true, '[ View acceptance ]'], ['desktop', undefined, 'View acceptance']] as const) {
       const ui = await $.ui.mount({ ...BAND, surface })
       const button = await ui.find({ key: 'acceptance-MG677R' })
       expect(button?.props.plain).toBe(plain)
-      expect(button?.props.label).toBe('Acceptance')
+      expect(button?.props.label).toBe('View acceptance')
       expect(button?.children).toEqual([{ type: 'Text', props: { color: 'claude', dimColor: false }, children: [text] }])
       await ui.unmount()
     }
@@ -1165,7 +1165,7 @@ describe('waiting for you', () => {
     w.stay = true
     await startSession($)
     const pane = await quietly($, await $.ui.mount(BAND), 'MG677R', w)
-    expect(await executeLabel(pane)).toEqual({ label: 'Execute', text: 'Execute', dim: false })
+    expect(await executeLabel(pane)).toEqual({ label: 'Accept → done', text: 'Accept → done', dim: false })
     void pane.press({ key: 'execute-MG677R' })
     await w.clock.settle()
     expect(await executeLabel(pane)).toEqual({ label: 'running…', text: 'running…', dim: true })
@@ -1200,7 +1200,7 @@ describe('waiting for you', () => {
     // The dry run refuses: nothing moves, and Execute takes a press again.
     await release(w)
     expect(ran(w, 'jaira', 'move', 'MG677R')).toHaveLength(1)
-    expect(await executeLabel(pane)).toEqual({ label: 'Execute', text: 'Execute', dim: false })
+    expect(await executeLabel(pane)).toEqual({ label: 'Accept → done', text: 'Accept → done', dim: false })
     expect((await pane.findAll({ type: 'Text' })).some(x => x.text.includes('no commit names MG677R'))).toBe(true)
   })
 
@@ -1216,8 +1216,8 @@ describe('waiting for you', () => {
     expect(w.toasts.filter(x => x.includes('still at work'))).toEqual([])
     await w.clock.advance(1)
     await w.clock.settle()
-    expect(await executeLabel(pane)).toEqual({ label: 'Execute', text: 'Execute', dim: false })
-    expect(w.toasts.filter(x => x.includes('still at work'))).toEqual(['MG677R: Execute still at work after 20 s - it takes a press again; look at the ticket before you press once more'])
+    expect(await executeLabel(pane)).toEqual({ label: 'Accept → done', text: 'Accept → done', dim: false })
+    expect(w.toasts.filter(x => x.includes('still at work'))).toEqual(['MG677R: the press is still at work after 20 s - the button takes a press again; look at the ticket before you press once more'])
     expect(await drawn($)).toContain('still at work')
     // The late end says nothing more, and takes the line off the band.
     await release(w)
@@ -1235,11 +1235,11 @@ describe('waiting for you', () => {
       void pane.press({ key: 'execute-MG677R' })
       await w.clock.advance(20_000)
       await w.clock.settle()
-      expect(await drawn($)).toContain('MG677R: Execute still at work')
+      expect(await drawn($)).toContain('MG677R: the press is still at work')
       // Still in signoff at the next look: it stays.
       await w.clock.advance(60_000)
       await w.clock.settle()
-      expect(await drawn($)).toContain('MG677R: Execute still at work')
+      expect(await drawn($)).toContain('MG677R: the press is still at work')
       w.tickets = [...after]
       await w.clock.advance(60_000)
       await w.clock.settle()
@@ -1263,7 +1263,7 @@ describe('waiting for you', () => {
     const ui = await $.ui.mount(BAND)
     expect(await ui.find({ key: 'acceptance-MG677R' })).toBeDefined()
     const pane = await quietly($, ui, 'K7P2QX', w)
-    expect((await pane.findAll({ type: 'Text' })).map(x => x.text)).toContain('Execute: accept → review')
+    expect((await pane.findAll({ type: 'Text' })).map(x => x.text)).toContain('Accepts it on to review')
     await pane.press({ key: 'execute-K7P2QX' })
     expect(ran(w, 'jaira', 'move', 'K7P2QX').map(r => r.slice(3, 6))).toEqual([['--to', 'review', '--dry-run'], ['--to', 'review', '--force']])
     expect(ran(w, 'jaira', 'note', 'K7P2QX').map(r => r[3])).toContain('cockpit: accepted by the person, human -> review; goes on with nobody (no worker started) - no Herdr in this session')
@@ -1288,10 +1288,10 @@ describe('waiting for you', () => {
     const ui = await $.ui.mount(BAND)
     expect(await ui.find({ key: 'discuss-K7P2QX' })).toBeDefined()
     const pane = await quietly($, ui, 'K7P2QX', w)
-    expect((await pane.findAll({ type: 'Text' })).map(x => x.text)).toContain('Execute: type your answer to the question first - or mark a note fix')
+    expect((await pane.findAll({ type: 'Text' })).map(x => x.text)).toContain("Type your answer to the question first - or mark a note 'fix now'")
     await pane.press({ key: 'execute-K7P2QX' })
     expect(ran(w, 'jaira', 'move')).toEqual([])
-    expect((await pane.findAll({ type: 'Text' })).map(x => x.text)).toContain('K7P2QX waits in human for the answer to its question: type it in the field, and Execute sends it back to the worker. Mark a note fix to give it back without one.')
+    expect((await pane.findAll({ type: 'Text' })).map(x => x.text)).toContain("K7P2QX waits in human for the answer to its question: type it in the field and send it. Mark a note 'fix now' to give it back without one.")
   })
 
   // PYR4JK: a worker's question in a person's lane is answered, not accepted -
@@ -1309,7 +1309,7 @@ describe('waiting for you', () => {
       const title = texts.indexOf('tags popup')
       expect(texts[title + 1]).toBe('┃ Question: Popup oder eigene Seite?')
       expect(texts.some(x => x.startsWith('Check yourself') || x.includes('the popup opens'))).toBe(false)
-      expect(texts).toContain('Execute: type your answer to the question first - or mark a note fix')
+      expect(texts).toContain("Type your answer to the question first - or mark a note 'fix now'")
       const field = await pane.find({ key: 'typed-K7P2QX' })
       expect(field?.props.label).toBe('Your answer')
       expect(field?.props.autoFocus).toBe(true)
@@ -1343,7 +1343,7 @@ describe('waiting for you', () => {
     const ui = await $.ui.mount(BAND)
     const pane = await pressAccept($, ui, 'K7P2QX', w)
     expect(ran(w, 'jaira', 'move')).toEqual([])
-    expect((await pane.findAll({ type: 'Text' })).map(x => x.text)).toContain('K7P2QX waits in human, and jaira names no lane after it: nothing to accept there. Mark a note fix, or type what is missing, to give it back.')
+    expect((await pane.findAll({ type: 'Text' })).map(x => x.text)).toContain("K7P2QX waits in human, and jaira names no lane after it: nothing to accept there. Mark a note 'fix now', or type what is missing, to give it back.")
   })
 
   // 2V50Y5 DoD 3: a gate that refuses done says so in the pane, changes
@@ -1367,7 +1367,7 @@ describe('waiting for you', () => {
     expect(w.closed).not.toContain('cockpit-acceptance')
     const texts = (await pane.findAll({ type: 'Text' })).map(x => x.text)
     expect(texts).toContain('MG677R was not accepted, nothing was changed:\nthe definition of done is not met: criterion 1 is still open')
-    expect((await pane.find({ key: 'later-MG677R-1' }))?.text).toBe('[•ticket]')
+    expect((await pane.find({ key: 'later-MG677R-1' }))?.text).toBe('[•new ticket]')
     // The next press, the gate satisfied, carries the same choices out.
     w.refusals = w.refusals.filter(r => r.code === 'needs_human')
     await pane.press({ key: 'execute-MG677R' })
@@ -1944,7 +1944,7 @@ describe('waiting for you', () => {
     await pressExplain($, ui, 'MG677R', w)
     expect(ran(w, 'bash')).toEqual([])
     expect(w.opened).toEqual([])
-    expect(w.toasts).toContain('MG677R: a subagent of this session explains the finding; read it under Read explanation')
+    expect(w.toasts).toContain('MG677R: a subagent of this session explains the finding; read it under Read the explanation')
     expect(w.submitted).toHaveLength(1)
     const asked = w.submitted[0]!
     expect(asked).toContain('start one subagent (Agent tool)')
@@ -3812,7 +3812,7 @@ describe('a newer jaira release', () => {
     await startSession($)
     const ui = await $.ui.mount(BAND)
     expect(await ui.find({ type: 'Text', text: /^jaira 0\.9\.6 is released \(this is 0\.9\.1\)/ })).toBeDefined()
-    expect((await ui.find({ key: 'release-update' }))?.text).toBe('[ Update ]')
+    expect((await ui.find({ key: 'release-update' }))?.text).toBe('[ Update jaira ]')
     expect(await ui.find({ key: 'release-dismiss' })).toBeDefined()
     // The cache is read, nothing more: no check of its own, nothing written.
     expect(writes(w)).toEqual([])
@@ -4111,10 +4111,12 @@ describe('give back with the review notes', () => {
     const w = withGaps(on, 'note: the size')
     await startSession($)
     const pane = await openPane($)
+    // The field never accepts, and its button does not say it would (F99985).
+    expect((await pane.find({ key: 'typed-MG677R' }))?.props.submitLabel).toBe('Give back → in-progress')
     await pane.input({ key: 'typed-MG677R', text: ' ' })
     expect(ran(w, 'jaira', 'move')).toEqual([])
     expect(w.closed).toEqual([])
-    expect(w.toasts.at(-1)).toBe('MG677R: no note is marked fix now and nothing is typed - mark one, type what is missing, or press Execute to accept')
+    expect(w.toasts.at(-1)).toBe("MG677R: no note is marked 'fix now' and nothing is typed - mark one, type what is missing, or press Accept")
     await pane.press({ key: 'execute-MG677R' })
     expect(ran(w, 'jaira', 'move', 'MG677R', '--to', 'done', '--force')).toHaveLength(1)
     expect(w.closed).toContain('cockpit-acceptance')
@@ -4221,7 +4223,7 @@ describe('give back with the review notes', () => {
       await pane.input({ key: 'typed-MG677R', text: empty })
       expect(ran(w, 'jaira', 'move')).toEqual([])
       expect(w.closed).toEqual([])
-      expect((await pane.findAll({ type: 'Text' })).map(x => x.text)).toContain('MG677R: a blocker is not marked fix - type why it is accepted anyway, or mark it fix')
+      expect((await pane.findAll({ type: 'Text' })).map(x => x.text)).toContain('MG677R: a blocker is not marked \'fix now\' - type why it is accepted anyway, or mark it')
     }
     await pane.input({ key: 'typed-MG677R', text: 'the header is\nharmless for now' })
     expect(ran(w, 'jaira', 'move', 'MG677R', '--to', 'done', '--force')).toHaveLength(1)
@@ -5666,7 +5668,7 @@ describe('conversation threads', () => {
     const list = await $.command.run(typed('threads'))
     expect(list.text).toContain('? #1 Tags als Popup ? Popup oder eigene Seite?')
     const ui = await $.ui.mount(BAND)
-    expect(await ui.find({ type: 'Text', text: /threads: 1 open question\(s\), 0 left lying/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /1 open question, 0 left/ })).toBeDefined()
     w.model = '{"thread": 1, "title": "Tags als Popup", "line": "Ticket K7P2QX angelegt", "ticket": "K7P2QX", "question": null, "answered": [1]}'
     await $.prompt.submit({ text: 'Popup.', origin: { kind: 'composer' }, wait: false })
     await answer($, 'Angelegt: K7P2QX')
@@ -7190,7 +7192,7 @@ describe('the overview', () => {
     const texts = (await pane.findAll({ type: 'Text' })).map(x => x.text)
     // Queue is the open tab: one section beneath the other, each heading a fold button with its count.
     const labels = (await pane.findAll({ type: 'Button' } as never)).map(b => (b.props as { label: string }).label)
-    expect(labels).toEqual(['Queue', 'Log', 'Workers', 'Reports', 'Close', 'Phone', 'Phone everywhere', 'Away', 'Away everywhere', 'Away: accept for me', '▾ In work (1)', '▾ Queue (1)', '▾ Put back (2)'])
+    expect(labels).toEqual(['Queue', 'Log', 'Workers', 'Reports', 'Close', "I'm on phone", 'Phone everywhere', "I'm away", 'Away everywhere', 'Away: accept for me', '▾ In work (1)', '▾ Queue (1)', '▾ Put back (2)'])
     expect((await pane.findAll({ type: 'Box' })).filter(b => 'width' in b.props)).toEqual([])
     expect(texts).not.toContain('Created and put back, last 7 days')
     expect(texts).toContain('T8QS1Y | in-progress | filter')
@@ -8916,6 +8918,28 @@ describe('review notes as a person reads them', () => {
   }
   const ORIGINAL = ['🔴 blocker: the header is written twice', '🟡 note: the size check is missing', '⚪ note: windows paths over 260 characters', '🔵 note: pre-existing: load.go:41 accepts an empty file']
 
+  // F99985: the main buttons and the pane in the language of settings.json,
+  // in a narrow window too. Russian is the longest of the three.
+  test('in Russian the band and the pane name what each press does, and their button rows wrap in a narrow window', async ($, on) => {
+    const w = withNotes(on, 'Russian')
+    await startSession($)
+    const band = await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns: 40 } })
+    expect((await band.find({ key: 'acceptance-MG677R' }))?.props.label).toBe('Посмотреть приёмку')
+    const wraps = async (ui: { findAll: (q: { type: 'Box' }) => Promise<unknown[]> }) => {
+      type Node = { type?: string; props?: { flexWrap?: string; key?: string }; children?: unknown[] }
+      const rows = (await ui.findAll({ type: 'Box' }) as Node[]).filter(b => (b.children ?? []).filter(c => (c as Node | null)?.type === 'Button').length > 1)
+      expect(rows.length).toBeGreaterThan(0)
+      expect(rows.filter(b => b.props?.flexWrap !== 'wrap')).toEqual([])
+    }
+    await wraps(band)
+    const pane = await acceptancePane($, band, 'MG677R')
+    await w.clock.settle()
+    expect(w.opened.at(-1)?.title).toBe('Приёмка MG677R')
+    expect((await pane.find({ key: 'execute-MG677R' }))?.props.label).toBe('Вернуть в in-progress')
+    expect((await pane.findAll({ type: 'Text' })).map(x => x.text)).toContain('Возвращает, замечаний на исправление: 1')
+    await wraps(pane)
+  })
+
   test('each class has its mark in the Acceptance pane; without a language there is no Translate and nothing is sent', async ($, on) => {
     const w = withNotes(on)
     await startSession($)
@@ -8941,7 +8965,7 @@ describe('review notes as a person reads them', () => {
     const pane = await acceptancePane($, await $.ui.mount(BAND), 'MG677R')
     const button = await pane.find({ key: 'translate-MG677R' })
     expect(button?.props.hotkey).toBe('t')
-    expect(button?.text).toContain('Translate')
+    expect(button?.text).toContain('Перевести тикет')
     expect(w.modelCalls).toBe(0)
   })
 
@@ -8973,8 +8997,8 @@ describe('review notes as a person reads them', () => {
     const asked = JSON.parse(w.prompts[0]!.slice(w.prompts[0]!.lastIndexOf('\n') + 1)) as string[]
     expect(asked.slice(0, 4)).toEqual(['cache key', 'a key per branch', 'the key names the branch', 'two branches shared one'])
     expect(asked.slice(-4)).toEqual(noteList)
-    for (const text of ['ключ кэша', '┃ Goal: ключ на ветку', '┃ Done: ключ называет ветку', '┃ Why: две ветки делили один', `🔴 ${ru[0]}`]) expect(all).toContain(text)
-    expect((await pane.find({ key: 'translate-MG677R' }))?.text).toContain('Original')
+    for (const text of ['ключ кэша', '┃ Цель: ключ на ветку', '┃ Сделано: ключ называет ветку', '┃ Зачем: две ветки делили один', `🔴 ${ru[0]}`]) expect(all).toContain(text)
+    expect((await pane.find({ key: 'translate-MG677R' }))?.text).toContain('Показать оригинал')
     await pane.press({ key: 'translate-MG677R' })
     const back = (await pane.findAll({ type: 'Text' })).map(x => x.text)
     expect(back).toContain('cache key')
@@ -8989,9 +9013,9 @@ describe('review notes as a person reads them', () => {
     w.translations = { ...dictionary(ru), 'a key per branch': 'ключ на ветку' }
     await startSession($)
     const pane = await acceptancePane($, await $.ui.mount(BAND), 'MG677R')
-    expect((await pane.findAll({ type: 'Text' })).map(x => x.text)).toContain('┃ Goal: a key per branch')
+    expect((await pane.findAll({ type: 'Text' })).map(x => x.text)).toContain('┃ Цель: a key per branch')
     await pane.press({ key: 'translate-MG677R' })
-    expect((await pane.findAll({ type: 'Text' })).map(x => x.text)).toContain('┃ Goal: ключ на ветку')
+    expect((await pane.findAll({ type: 'Text' })).map(x => x.text)).toContain('┃ Цель: ключ на ветку')
   })
 
   test('Give back shows the notes translated and writes the originals onto the ticket', async ($, on) => {
@@ -9042,7 +9066,7 @@ describe('review notes as a person reads them', () => {
     const pane = await acceptancePane($, await $.ui.mount(BAND), 'MG677R')
     await pane.press({ key: 'translate-MG677R' })
     expect((await pane.findAll({ type: 'Text' })).map(x => x.text)).toContain(ORIGINAL[1])
-    expect((await pane.find({ key: 'translate-MG677R' }))?.text).toContain('Translate')
+    expect((await pane.find({ key: 'translate-MG677R' }))?.text).toContain('Перевести тикет')
     w.modelDown = false
     await pane.press({ key: 'translate-MG677R' })
     expect((await pane.findAll({ type: 'Text' })).map(x => x.text)).toContain(`🟡 ${ru[1]}`)
@@ -9058,7 +9082,7 @@ describe('review notes as a person reads them', () => {
     void pane.press({ key: 'translate-MG677R' })
     await w.clock.settle()
     expect(w.modelHeld).toHaveLength(1)
-    expect((await pane.find({ key: 'translate-MG677R' }))?.text).toContain('translating…')
+    expect((await pane.find({ key: 'translate-MG677R' }))?.text).toContain('übersetzt…')
     // The second press while it waits: back to the original at once.
     await pane.press({ key: 'translate-MG677R' })
     w.modelHeld.shift()!()
@@ -9638,7 +9662,7 @@ describe('the Acceptance pane', () => {
     await cycle(pane, 'MG677R', 0)
     await pane.press({ key: 'execute-MG677R' })
     expect(w.closed).not.toContain('cockpit-acceptance')
-    expect((await pane.find({ key: 'now-MG677R-0' }))?.text).toBe('[•fix]')
+    expect((await pane.find({ key: 'now-MG677R-0' }))?.text).toBe('[•fix now]')
     expect(ran(w, 'jaira', 'note')).toEqual([])
     // Once the move goes through, the pane closes.
     w.moveFails = undefined
@@ -9774,7 +9798,7 @@ describe('what the person checks themselves', () => {
     expect(all.slice(heading + 1, item).every(x => /^\s*─+$/.test(x))).toBe(true)
     expect(all.indexOf('Review notes - choose for each')).toBeGreaterThan(item)
     expect(all.some(x => x.includes('already ticked') || x.includes('person: superseded'))).toBe(false)
-    expect(all).toContain('Execute: tick what you checked above first, then done')
+    expect(all).toContain('Tick what you checked above first, then accept into done')
   })
 
   test('a ticket without such items shows no section, and Execute accepts as before', async ($, on) => {
@@ -9784,7 +9808,7 @@ describe('what the person checks themselves', () => {
     const pane = await acceptancePane($, await $.ui.mount(BAND), 'MG677R')
     const all = await texts(pane)
     expect(all.some(x => x.startsWith('Check yourself'))).toBe(false)
-    expect(all).toContain('Execute: done')
+    expect(all).toContain('Accepts it: done')
     await pane.press({ key: 'execute-MG677R' })
     expect(ran(w, 'jaira', 'dod')).toEqual([])
     expect(ran(w, 'jaira', 'move', 'MG677R', '--to', 'done', '--force')).toHaveLength(1)
@@ -9807,7 +9831,7 @@ describe('what the person checks themselves', () => {
     const pane = await acceptancePane($, await $.ui.mount(BAND), 'MG677R')
     await pane.press({ key: 'seen-MG677R-2' })
     expect(await texts(pane)).toContain('[✓] 2. seen by a person: the band shows the branch')
-    expect(await texts(pane)).toContain('Execute: done')
+    expect(await texts(pane)).toContain('Accepts it: done')
     await pane.press({ key: 'execute-MG677R' })
     expect(ran(w, 'jaira', 'dod').map(r => r.slice(0, -1))).toEqual([['jaira', 'dod', 'MG677R', '2', '--done', '--proof', 'seen by Alex in the cockpit']])
     const order = w.ran.filter(r => r[0] === 'jaira' && ['dod', 'move'].includes(r[1]!) && r[2] === 'MG677R').map(r => (r[1] === 'dod' ? 'dod' : r.includes('--dry-run') ? 'dry-run' : 'move'))
@@ -10374,7 +10398,7 @@ describe('the buttons do and say what happened (J5PZMF)', () => {
       await pressed
       expect(ran(w, 'jaira', 'move', 'MG677R').filter(r => !r.includes('--dry-run'))).toHaveLength(1)
       expect(w.closed).not.toContain('cockpit-acceptance')
-      expect(marks).toBe('[•fix]')
+      expect(marks).toBe('[•fix now]')
       expect((await second.find({ key: 'now-T8QS1Y-0' }))?.text).toBe(marks)
       // The words are what Execute takes with it.
       w.held = undefined
