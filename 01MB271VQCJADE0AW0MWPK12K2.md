@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:25Z
-updated-at: 2026-12-30T11:07:25Z
+updated-at: 2026-12-30T11:08:00Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -77,3 +77,4 @@ back-count: 1
 - **2026-12-30 11:07 · Berk** — bughunt: pre-existing: core/refsync/refsync.go:2490 and internal/cli/handover.go:179 - class: a ticket somebody moved to done and filed with 'jaira logbook' keeps its ref and can be taken over without a word that it is filed; example: grace moves to done + logbook, ada 'jaira pull --steal <id>' or 'jaira take <id>': exit 0, assignee ada on the ref, grace's copy stays in the logbook naming grace. ran: scratch test, with and without ada's file and with take; same without a local file, so older than this change
 - **2026-12-30 11:07 · Berk** — hunt report: 5 findings (3 change, 1 blocker; 2 pre-existing), notes on PK12K2 | read whole: core/ticket/frontmatter.go, frontmatter_test.go; as diff with callers: handover.go, pull.go, handover_test.go, release note, plus refsync pull/refresh and Store.Mutate/TakeOver around them | not checked: did not run the ticket's own test suite; Windows/CRLF behaviour read only; the blank-name refusal was checked for ' ' and '' only
 - **2026-12-30 11:07 · Berk** — bughunt: done at 98aedd6df - fix check, 5 findings (3 change, 1 of them blockers, 2 pre-existing); concurrency, error paths, input, permissions checked; files: .claude/skills/jaira/SKILL.md core/refsync/refsync.go core/release/notes/PK12K2.md core/role/jaira/SKILL.md core/shipped/shipped.sha256 core/ticket/frontmatter.go core/ticket/frontmatter_test.go core/ticket/handover.go core/ticket/schema.go core/ticket/store.go docs/COMMANDS.md internal/cli/handover.go internal/cli/handover_test.go internal/cli/pull.go internal/cli/tickets.go internal/tui/diffpane_test.go internal/tui/hand.go internal/tui/hand_test.go internal/tui/helpmarks_test.go internal/tui/modal.go internal/tui/model.go internal/tui/settle.go internal/tui/signoff.go internal/tui/view.go
+- **2026-12-30 11:08 · Berk** — testing: the three findings of this change go back; root of the class: take and pull --steal each judged the holder from local state. One function for both now, which asks the ref as the remote has it. The two older ones (a tab is lost in a bare value; a ticket filed in a logbook can be taken without a word) stay notes.
