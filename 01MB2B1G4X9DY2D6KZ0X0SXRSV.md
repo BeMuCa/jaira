@@ -1,7 +1,7 @@
 ---
 id: 01MB2B1G4X9DY2D6KZ0X0SXRSV
 title: Im Chat sieht man einen angefangenen Entwurf und schreibt mit einem Enter daran weiter
-status: backlog
+status: todo
 ready: true
 creator: Berk
 assignee: Berk
