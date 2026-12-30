@@ -1,7 +1,7 @@
 ---
 id: 01MB2MR1D8QZE3WXSP352E5HTK
 title: Auf der Personenliste kann niemand den Schluessel einer anderen Person mitnehmen oder entfernen
-status: review
+status: signoff
 ready: true
 creator: Berk
 assignee: Berk
@@ -32,7 +32,7 @@ commits:
   - 9e66033a34b115d9fb40f23db3724624d8f87647
   - f59585f2d6ff57595f1fde3a14329a093a3c9049
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T09:28:59Z
+updated-at: 2026-12-30T09:29:00Z
 updated-by: Berk
 claimed-by: 2E5HTK-review
 claimed-at: 2026-12-30T09:16:50Z
@@ -90,6 +90,7 @@ review-verdict-gaps: |-
   note: limit: where this computer's id is on one line and its key was put on the line of its git name later, 'jaira whoami' does not say that the key stands there; the next 'jaira whoami --set' takes it along (core/people/people.go Elsewhere).
   note: limit: 'jaira whoami --set' without a reachable remote says jaira sees to it later; on a line another computer has claimed it does not, and whoami asks again (internal/cli/name.go).
   note: elsewhere: new ticket, a line with only this computer's key and no id stays behind when git's name is changed before 'jaira whoami --set': messages to the old name are sent and never seen, and whoami does not say it (core/people/people.go Entry, Claim); older than this ticket.
+given-back: 0 before round 10
 ---
 
 # Auf der Personenliste kann niemand den Schluessel einer anderen Person mitnehmen oder entfernen
@@ -286,3 +287,4 @@ review-verdict-gaps: |-
 - **2026-12-30 09:28 · Berk** — bughunt: pre-existing: core/people/people.go:424 (Entry, Claim) - class: a line with only this computer's key and no id is orphaned when git's name is changed before 'jaira whoami --set', and messages to it are sent and never seen; example: mailbox on as vscode, git user.name to ada, whoami --set 'Ada L': the key stands on both lines, whoami says nothing, 'jaira msg vscode' by somebody who knew that key answers Sent, and it does not arrive. The new Elsewhere (people.go:482) tells only of lines that other computers stand on too, so the known limit 'says so with the way out' does not hold here. Entry and Claim made the same second line before d51065173 (read, not run there); ran at f59585f2d: scratch test in internal/cli
 - **2026-12-30 09:28 · Berk** — hunt report: 3 findings, 2 of them change (both edges), 1 pre-existing, all as notes here; 0 blockers | read whole: core/people, core/identity, core/inbox trust.go box.go mailbox.go control.go, internal/cli name.go whoami.go people.go msg.go fetch.go mailbox_test.go people_test.go, ADR 0080 and the release note; docs/COMMANDS.md and core/people/people_test.go only as diff or by test name; other core/inbox files only where called. Ran 60000 random stories of people.Claim (no panic, no hang, no key or id lost, no other computer's key moved) and four tests of the change, all passing | left out by the teamlead's order although the files: list names them: 0PME2J (internal/cli/tickets.go, goal_test.go, core/board, core/lane, .jaira/lanes, core/role, core/shipped, .claude/skills, its release note) and the ZX93X2 commit in core/role/remoteworker_test.go. Of the ticket only the note: lines of review-gaps were read, after the code, as ordered
 - **2026-12-30 09:28 · Berk** — bughunt: done at f59585f2d - closing hunt, 3 findings (2 change, 0 of them blockers, 1 pre-existing); concurrency, error paths, input, permissions checked; files: .claude/skills/jaira/SKILL.md .jaira/lanes/brainstorm.md core/board/announce.go core/board/announce_test.go core/identity/identity.go core/inbox/box.go core/inbox/mailbox.go core/inbox/trust.go core/lane/builtin/05-brainstorm.md core/people/keys_test.go core/people/people.go core/people/people_test.go core/release/notes/0PME2J.md core/release/notes/2E5HTK.md core/role/builtin/jaira-role-brainstorm/SKILL.md core/role/jaira/SKILL.md core/shipped/lanes/brainstorm.0d6a105f8d5178d8.md.gz core/shipped/shipped.sha256 docs/COMMANDS.md docs/adr/0080-sync-messages-are-encrypted-and-signed.md internal/cli/fetch.go internal/cli/goal_test.go internal/cli/mailbox_test.go internal/cli/msg.go internal/cli/name.go internal/cli/people.go internal/cli/people_test.go internal/cli/tickets.go internal/cli/whoami.go
+- **2026-12-30 09:29 · Berk** — worked: review on opus-5-6 medium (by jaira move)
