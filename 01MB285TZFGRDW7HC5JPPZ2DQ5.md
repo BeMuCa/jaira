@@ -21,7 +21,7 @@ related: []
 follows: 01MAVJYVV2K84W0D10DQCN3SY9
 commits: []
 created-at: 2026-12-30T01:14:04Z
-updated-at: 2026-12-30T06:08:25Z
+updated-at: 2026-12-30T06:09:19Z
 updated-by: Berk
 claimed-by: PZ2DQ5-worker
 claimed-at: 2026-12-30T05:59:11Z
@@ -71,3 +71,4 @@ review-gaps: "noteRow.kind() went with the dimming; inbox.YourMove stays, the pa
 - **2026-12-30 06:03 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-30 06:03 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
 - **2026-12-30 06:08 · Berk** — waiting: bug hunt (subagent) and the internal/tui test run since 07:08
+- **2026-12-30 06:09 · Berk** — bughunt: change: internal/tui/inbox.go:184 - class: the row that counts the hidden entries exists only while the section shows another entry, but the selection can stand on it, so a reload that changes the entries around it takes the selected row away (same at loadInbox:115-124, which then treats it like an entry that left); example: section with one shown and one hidden entry, cursor on '1 seen, enter shows', the shown entry leaves by itself (acked in another worktree, ticket moved on): the detail says 'The selected entry is gone.' though no entry was selected and the hidden one is still there, and enter does nothing until an arrow is pressed; the heading, which now stands for the same hidden entries, would be the row to select; not a blocker, nothing is lost; ran: scratch test in internal/tui (oldAndNew, i, down, inbox.Ack fresh, reload): commsGone=hidden:TAKEN OVER, enter leaves the rows as they are
