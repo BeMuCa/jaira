@@ -20,7 +20,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:30Z
-updated-at: 2026-12-30T04:21:22Z
+updated-at: 2026-12-30T04:48:12Z
 updated-by: Berk
 claimed-by: GFSJHW-460808
 claimed-at: 2026-12-30T03:20:28Z
@@ -188,3 +188,4 @@ review-check: |-
 - **2026-12-30 04:18 · Berk** — hunt report: 2 findings, both change, 1 of them a blocker, as notes here | read as a diff 52a282e91..fe2b9e0b2 with what it touches: core/inbox/mailbox.go and core/people/people.go nearly whole, the send and trust paths of core/inbox, core/identity/name.go, the callers in core/refsync, internal/cli and internal/tui | not tried: the Chat tab and jaira web by hand, read only; jaira hunt said read: limit, the reading was ordered by the teamlead all the same, and whoever started the hunt said no more about the ticket than that
 - **2026-12-30 04:18 · Berk** — bughunt: done at fe2b9e0b2 - fix check, 2 findings (2 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/inbox/box.go core/inbox/mailbox.go core/people/people.go core/refsync/refsync.go internal/cli/mailbox.go internal/cli/mailbox_test.go
 - **2026-12-30 04:21 · Berk** — teamlead 2026-12-30: root fix in people.Entry accepted (a line with a key belongs to a computer only by its id or its own key), with its price: a second computer of the same person whose key is not listed yet needs 'jaira whoami --set <name>' and '--join' once. Berk is told. origin/master (PR 420) is merged before the last reading, because it conflicts in the same file.
+- **2026-12-30 04:48 · Berk** — Root of the finding at fe2b9e0b2: people.Entry took a line without an id for the user's on the git name alone, also with another computer's key on it. Now such a line is theirs only while it has no key, or this computer's own. New state 'unsure' of 'jaira mailbox': CLI, Chat tab, jaira init, jaira web and msg name 'jaira whoami --set' and '--join'. TestTwoComputersOfAnOlderJairaKeepTheMailbox: two computers whose keys 0.8 put on one line without an id both keep the mailbox, the list is not touched. origin/master (PR #420) is merged: takeMail carries keys and tokens, master's removal by place kept, page built from source. All of internal/cli, inbox, people, identity, remote, refsync, web, tui, wintrap, release, role manifest pass on the merge. One last reading follows under the teamlead decision of 2026-12-30.
