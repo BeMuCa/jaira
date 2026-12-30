@@ -1,7 +1,7 @@
 ---
 id: 01MB271RZZA239P2Y1DS0PME2J
 title: "Ziel eines Tickets ist allein verstaendlich, ohne andere Tickets oder Berichte zu kennen"
-status: backlog
+status: todo
 ready: true
 creator: Berk
 goal: "Ein Mensch, der nur Titel und Ziel eines Tickets liest, weiss, was am Ende anders ist und fuer wen."
