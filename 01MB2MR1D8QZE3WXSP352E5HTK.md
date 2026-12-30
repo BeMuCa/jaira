@@ -26,7 +26,7 @@ commits:
   - b5df4364a7846a6eea63859ff9a88dc56e1c69a5
   - 82392089771ad8b65d89408584d39966af9e7650
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T06:58:41Z
+updated-at: 2026-12-30T06:58:45Z
 updated-by: Berk
 claimed-by: 2E5HTK-worker
 claimed-at: 2026-12-30T05:26:41Z
@@ -156,3 +156,4 @@ question: ""
 - **2026-12-30 06:57 · Berk** — bughunt: pre-existing: internal/cli/people.go:507-512, internal/cli/whoami.go 'Acting as' - class: names from the shared people list reach the terminal with their control characters, as people.Parse does not check them and only some places quote them. Example: whoever may push names a line 'Ada<ESC>]0;pwn<BEL> L'; 'jaira people' and 'jaira whoami' print the escape sequence raw. This change adds one more place of the same class: lineAnswers (internal/cli/name.go:491) uses shellWord, which keeps control characters, in 'jaira whoami' and, by reading, in the stderr line of next/resume/claim. blame: 996c3e7354 (before the ticket) for the list; ran: overlay test with such a name, raw ESC in all three lines
 - **2026-12-30 06:57 · Berk** — hunt report: 3 findings, 1 change (no blocker), 2 pre-existing, all as notes here | secrets only: read core/people/people.go and store.go, core/inbox/trust.go, mailbox.go, keys.go, box.go and private.go, core/identity/identity.go and name.go, internal/cli/name.go, whoami.go, people.go and mailbox.go; fetch.go, refs.go, refsync.go, the docs only around the change; tickets.go and the other files of 0PME2J not hunted | not checked: Windows file rights, a real ssh remote, a real browser on the page; before starting I read the decision notes of this ticket, as the teamlead asked, and saw the class of BBP583, which is not reported again
 - **2026-12-30 06:57 · Berk** — secrets hunt: done at 7ec5d2d7a - 3 findings (1 change, 0 of them blockers, 2 pre-existing); all 12 questions answered
+- **2026-12-30 06:58 · Berk** — Criterion 7 was the worker's own and said 'on no other person's line any more'. The secrets reading showed a case where that does not hold (git name changed before 'whoami --set'), so it now names its condition; the case is a note: line in review-gaps.
