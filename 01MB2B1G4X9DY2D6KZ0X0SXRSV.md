@@ -16,7 +16,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:07Z
-updated-at: 2026-12-30T07:02:37Z
+updated-at: 2026-12-30T07:02:42Z
 updated-by: Berk
 claimed-by: 0SXRSV-worker
 claimed-at: 2026-12-30T06:57:10Z
@@ -25,7 +25,10 @@ outcome-why: "The draft was kept but invisible until the second enter, so it loo
 outcome-resolves: "draftTo, keyComms, chatComposer and chatLabel in internal/tui/inbox.go. Checked: a double enter does not send; input: blanks only, control characters cleaned for the screen; nothing is written to disk, permissions unchanged."
 executed-by: opus-5-6 medium
 review-summary: "A message begun in the Chat tab and not sent is now visible: it stands dimmed as 'draft: ...' under the conversation as soon as its person is selected, and the people list says 'draft' beside everybody who has one, where the column has room. Enter on such a person opens the line at the end of the text; the enter right after it only says 'press enter again to send this', so the old habit of two enters sends nothing. Whoever has a draft stays in the list, sorted like the others (core/inbox/look.go, Around.Kept), also after a send that failed. truncate in view.go no longer slows down on a long text. Full review: the last round is 59 changed lines. The three edges of the previous review are closed as asked, each with a test; two narrow leftovers are in the gaps."
-review-gaps: none
+review-gaps: |-
+  note: edge: internal/tui/inbox.go:518 - draftTo cleans the text in pieces of 2000 bytes, so what lies across a cut is read wrongly: 666 zero-width spaces and one Japanese letter count as no draft, an invisible escape sequence across the cut counts as one (reproduced); 300000 zero-width spaces draw in 0.8 s. Only pasted invisible text gets there and the text itself is kept. Fix: clean the whole text once when the draft is set and keep the result; add the two cases to TestADraftIsMarkedWhereverItCameFrom
+  note: edge: internal/tui/inbox.go:651 - a send that fails while a ticket opened from the chat is on the screen does not reload the people list, so back in the chat somebody listed only for that text is missing until the next reload or arrow key (reproduced); the text is kept. Fix: reload whenever the Chat tab is the one Comms returns to; add a test
+  note: limit: a draft lives only while the board is open, as before; in a very narrow window the word draft is left out of the list, the text under the conversation still shows it
 test-verdict: "pass: after the third correction go test ./internal/tui -run 'Chat|Draft|Mention|Suggest|Comms|Inbox|Conversation|EveryScreen|Everybody|Resumed|List' green; earlier rounds as noted, real board in tmux included. Item 5 left for the person; whole suite: not run (tests: affected)"
 hunt-verdict: "pass: bughunt done at 61b8aa116 (reading 5, no blocker, 2 small ones as notes); closing hunt done at 9b7672942; 2 blockers found and fixed in all"
 round: 4
