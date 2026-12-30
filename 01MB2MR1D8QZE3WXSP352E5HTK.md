@@ -28,7 +28,7 @@ commits:
   - afaf86764fcc8797427507ee9cd5ea8119bd0ea5
   - 661811ddf6ceb846b0b99a9ae842dc551fe98b14
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T07:51:02Z
+updated-at: 2026-12-30T07:51:07Z
 updated-by: Berk
 claimed-by: 2E5HTK-worker
 claimed-at: 2026-12-30T07:32:34Z
@@ -189,3 +189,4 @@ question: ""
 - **2026-12-30 07:46 · Berk** — worked: critique on opus-5-6 low (by jaira move)
 - **2026-12-30 07:46 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
 - **2026-12-30 07:51 · Berk** — bughunt: change: blocker: core/people/people.go:582-587 (leave) - class: a mailbox the person switched off is on again after --join, whenever the line they leave has their own id but not their own key: the off is carried only inside "if this computer's key stands on from", so theirs is never used there. That is the normal state of a computer that joined a line whose mailbox is off, as it puts no key there. The decision of 07:42 says off comes along when the left line had the own id. Example: "grace: id=mine, mailbox=off, key-of-another", then whoami --set Berk --join onto "Berk: id=x, key-X": the off is gone, the next fetch puts this computer's key on Berk, mailbox says on; nobody was told. Before the ticket (people.go of d51065173^) this line kept the off. Same loss with the other computer's id beside the own one, there already before the ticket. ran: go test -overlay with the commands mailbox off, whoami --set Berk --join, fetch, mailbox --json; and the lists on the people.go of 661811ddf, afaf86764, 7ec5d2d7a and d51065173^. A fix is to carry the off outside that if
+- **2026-12-30 07:51 · Berk** — bughunt: change: core/people/people.go:543 (Claim) - class: Link moves this computer's key although its comment says it moves none, whenever the list has the own id on one line and git's name finds another shared line with the own key; the guard how != Link was taken out in 661811ddf. fetch and mailbox on look for the id first (linkName, LinkEntry), so it is reached only where the list known here is older than the remote one: example: a second clone of the same computer that has not fetched, git name dev, the page of jaira web sets a name: Bob gets the key from dev. An edge, no blocker: the person had just chosen a name there and the inbox says what moved; for fetch only a race of two clones is left (read). ran: go test -overlay calling answerFromPage set in the stale clone; the same list on afaf86764 and d51065173^ does not move it
