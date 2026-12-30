@@ -21,7 +21,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:01Z
-updated-at: 2026-12-30T11:15:40Z
+updated-at: 2026-12-30T11:15:44Z
 updated-by: Berk
 claimed-by: 7ZB172-worker
 claimed-at: 2026-12-30T11:03:08Z
@@ -35,7 +35,8 @@ claimed-at: 2026-12-30T11:03:08Z
   proof: internal/tui/recurring.go renderRecurring; TestThePageTellsEveryTaskItsIntervalItsLastRunAndWhatStartsIt
 - [x] Abstaende sind dort aenderbar und gelten ohne Neustart des Boards; ein Untergrenze je Aufgabe schuetzt Rechner und Server und wird erklaert; Test
   proof: TestAnIntervalIsChangedOnThePageAndCountsInTheOpenBoard, TestTheBoardNeverSleepsLongerThanItNoticesAChange (internal/tui/recurring_test.go); TestAnIntervalIsWhatSettingsSayAboveItsFloor (core/settings/recurring_test.go)
-- [ ] Aufgaben, die sich nicht aendern lassen, stehen trotzdem da, mit dem Grund
+- [x] Aufgaben, die sich nicht aendern lassen, stehen trotzdem da, mit dem Grund
+  proof: Recurring.Fixed in core/settings/recurring.go; TestEveryRecurringTaskSaysWhatAPersonNeeds, and the page test looks for each reason
 - [ ] Die Aufgaben des Cockpits stehen mit auf der Seite und lesen dieselbe Einstellung; Test
 - [ ] Ein Test schlaegt an, wenn eine neue wiederkehrende Aufgabe in keiner Liste steht
 - [ ] Release-Notiz in core/release/notes/<HANDLE>.md
