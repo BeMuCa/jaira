@@ -1,7 +1,7 @@
 ---
 id: 01MB2B16B0SA36MYD383C1QSWR
 title: "Alte Notifications verschwinden von selbst, die Fristen stehen in den Settings"
-status: testing
+status: in-progress
 ready: true
 creator: Berk
 assignee: Berk
@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:03:57Z
-updated-at: 2026-12-30T08:07:50Z
+updated-at: 2026-12-30T08:07:51Z
 updated-by: Berk
 claimed-by: C1QSWR-worker
 claimed-at: 2026-12-30T07:57:31Z
@@ -30,6 +30,10 @@ review-summary: none
 review-gaps: "ForgetRead went into Keep, one write for all marks"
 test-verdict: "pass: see the next round"
 hunt-verdict: "fail: unreadable settings took entries away by the defaults, and the expiry of a state outlived it (2 blockers)"
+round: 2
+back-from: testing
+back-by: lane
+back-count: 1
 ---
 
 # Alte Notifications verschwinden von selbst, die Fristen stehen in den Settings
@@ -78,3 +82,4 @@ hunt-verdict: "fail: unreadable settings took entries away by the defaults, and 
 - **2026-12-30 08:06 · Berk** — bughunt: change: blocker: core/inbox/expiry.go:67 (gone), core/inbox/expiry.go:81 (Keep), internal/cli/inbox.go:149 - class: the times of an entry outlive the state it was about, so when the same state comes again under the same key it is over at once and never shown; keys without a version: pr_ready:<ticket>, milestone_done:<milestone>; also mail:unreadable:<error> and control:failed:<error>, where Expired now stops what Settle promises (box.go:645 'the same thing happening again is news again'). Two ways: (a) gone looks only at Since and Read, never at Expired, on every surface; (b) 'jaira inbox' never fills Upkeep.Gone, so Since stays too for whoever only uses the CLI. Example: ticket done, pr_ready expired after 3 days, ticket sent back to in-progress, looked at, done again: no pr_ready. Before the change it was listed again unless acknowledged; ran: scratch test done -> in-progress -> look -> done: 0 rows with Expired set (looked at through the CLI and through Look), 0 rows with a 40 day old Since through the CLI, 1 row with that Since through Look. The mail/control keys: read only
 - **2026-12-30 08:06 · Berk** — hunt report: 2 findings, both change and blockers, as notes here | read whole: core/inbox derive, expiry, inbox, look and their use in box, trust, answering; internal/cli inbox, web_messages; the inbox parts of core/refsync, core/remote, workers_remote; in core/settings, internal/tui settings, inbox and view only the changed parts and what they call | not a finding, for whoever knows the intent: pr_ready (no pull request yet) and unopened_message (still cannot be opened) are open until settled too, but are not in stays() and go after 3 days. Not fully blind: the session that started the hunt passed on the user's request for this feature, and a git show printed the commit subject and the start of the ticket's file name
 - **2026-12-30 08:06 · Berk** — bughunt: done at c96d3d096 - first hunt, 2 findings (2 change, 2 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/inbox/derive.go core/inbox/expiry.go core/inbox/expiry_test.go core/inbox/inbox.go core/inbox/inbox_test.go core/inbox/look.go core/release/notes/C1QSWR.md core/settings/settings.go docs/COMMANDS.md internal/cli/inbox.go internal/cli/web_messages.go internal/cli/web_messages_test.go internal/tui/inbox.go internal/tui/noteexpiry_test.go internal/tui/settings.go internal/tui/view.go
+- **2026-12-30 08:07 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
