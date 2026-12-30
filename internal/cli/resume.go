@@ -258,7 +258,7 @@ can carry on rather than starting by working out where things were left.`,
 				return emit(cmd.OutOrStdout(), map[string]any{"in_flight": items, "count": len(items)})
 			}
 
-			w := cmd.OutOrStdout()
+			w := printable(cmd.OutOrStdout())
 			if len(out) == 0 {
 				fmt.Fprintf(w, "Nothing was left in progress.\n")
 				return nil

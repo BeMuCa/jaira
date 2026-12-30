@@ -1,6 +1,7 @@
 package inbox
 
 import (
+	"cmp"
 	"crypto/ed25519"
 	"encoding/json"
 	"errors"
@@ -707,7 +708,7 @@ func TestAPlainMessageOfAnOldJairaIsKeptAsUnproven(t *testing.T) {
 	for range 2 {
 		es := receive(t, grace)
 		row := texts(es, Plain)
-		if len(es) != 2 || len(row) != 1 || strings.Contains(row[0], "written by 0.7.2") || !strings.Contains(row[0], "jaira messages --with 'ada'") || !strings.Contains(row[0], "about SA3BER") {
+		if len(es) != 2 || len(row) != 1 || strings.Contains(row[0], "written by 0.7.2") || !strings.Contains(row[0], "jaira messages --with \"ada\"") || !strings.Contains(row[0], "about SA3BER") {
 			t.Fatalf("entries %+v, want the sealed message and one row about the plain one without its text", es)
 		}
 	}
@@ -765,7 +766,7 @@ func TestALineThatIsNotSealedLeavesTheRefLikeAnyOther(t *testing.T) {
 					if len(es) != 1 || es[0].Kind != c.kind || !strings.HasPrefix(es[0].Text, "2 ") {
 						t.Fatalf("%s has %+v, want one row that counts both lines", x.Home, es)
 					}
-					if !c.kept && !strings.Contains(es[0].Text, "git show 'refs/jaira/inbox/") {
+					if !c.kept && !strings.Contains(es[0].Text, "git show \"refs/jaira/inbox/") {
 						t.Errorf("%q does not say where the text is", es[0].Text)
 					}
 					h, err := History(x.Home, x.Repo.Board())
@@ -1710,10 +1711,12 @@ func TestTheCommandToPasteRunsNothingFromAName(t *testing.T) {
 	if err != nil {
 		t.Skip("no sh")
 	}
+	// A name a double quoted word cannot hold in every shell is not put in.
+	given := map[string]string{"x$(echo RAN)": "NAME", "`echo RAN`": "NAME", `a"b\c`: "NAME"}
 	for _, name := range []string{"grace", "Grace Hopper", "x$(echo RAN)", "`echo RAN`", "a'; echo RAN; '", `a"b\c`, "-x"} {
 		cmd := TrustCommand(name, "ab12")
 		out, err := exec.Command(sh, "-c", `jaira() { printf '%s|' "$@"; }; `+cmd).Output()
-		if want := "people|trust|--|" + name + "|ab12|"; err != nil || string(out) != want {
+		if want := "people|trust|--|" + cmp.Or(given[name], name) + "|ab12|"; err != nil || string(out) != want {
 			t.Errorf("%s gives the shell %q (%v), want %q", cmd, out, err, want)
 		}
 	}

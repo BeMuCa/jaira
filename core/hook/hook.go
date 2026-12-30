@@ -16,6 +16,8 @@ import (
 	"os/exec"
 	"strings"
 	"time"
+
+	"github.com/BeMuCa/jaira/core/inbox"
 )
 
 // timeout caps the script. A hook is a courtesy on the end of a command the
@@ -47,6 +49,10 @@ type Event struct {
 // would push the user to remove the feature rather than fix the script. The
 // return value says whether it ran cleanly, for a caller that wants to say so
 // on request.
+//
+// The texts of the ticket are cleaned of control characters: anyone who may push
+// writes them, and a script is likely to print them to a terminal, as the example
+// does.
 func Run(script string, ev Event) bool {
 	script = strings.TrimSpace(script)
 	if script == "" {
@@ -57,10 +63,10 @@ func Run(script string, ev Event) bool {
 	cmd.Env = append(os.Environ(),
 		"JAIRA_EVENT="+ev.Name,
 		"JAIRA_TICKET="+ev.ID,
-		"JAIRA_TITLE="+ev.Title,
-		"JAIRA_STATUS="+ev.Status,
-		"JAIRA_ASSIGNEE="+ev.Assignee,
-		"JAIRA_ACTOR="+ev.Actor,
+		"JAIRA_TITLE="+inbox.Clean(ev.Title),
+		"JAIRA_STATUS="+inbox.Clean(ev.Status),
+		"JAIRA_ASSIGNEE="+inbox.Clean(ev.Assignee),
+		"JAIRA_ACTOR="+inbox.Clean(ev.Actor),
 		"JAIRA_ROOT="+ev.Root,
 	)
 	// The script's own output belongs to the script. Discarding it keeps a

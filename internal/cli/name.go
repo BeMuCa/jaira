@@ -14,6 +14,7 @@ import (
 
 	"github.com/BeMuCa/jaira/core/gitref"
 	coreidentity "github.com/BeMuCa/jaira/core/identity"
+	"github.com/BeMuCa/jaira/core/inbox"
 	"github.com/BeMuCa/jaira/core/people"
 	"github.com/BeMuCa/jaira/core/refsync"
 	"github.com/BeMuCa/jaira/core/settings"
@@ -354,7 +355,7 @@ func nudgeForName() {
 	case askIfYou:
 		line = fmt.Sprintf("%q is already on this board's people list%s - ask the person whether that is them; on yes run 'jaira whoami --join', on no ask for another name and run 'jaira whoami --here <name>'", q.Here, alsoCalled(g.dir, q.Here))
 	case askForRename:
-		line = fmt.Sprintf("the person is %q on this board and %q on this computer - ask them whether to rename them here; on yes run: jaira whoami --set=%s - on no: jaira whoami --here=%s", q.Here, q.Name, shellWord(q.Name), shellWord(q.Here))
+		line = fmt.Sprintf("the person is %q on this board and %q on this computer - ask them whether to rename them here; on yes run: jaira whoami --set %s - on no: jaira whoami --here %s", q.Here, q.Name, inbox.Arg(q.Name), inbox.Arg(q.Here))
 	default:
 		return
 	}

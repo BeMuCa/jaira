@@ -99,3 +99,18 @@ func TestEnvironmentIsNotReplaced(t *testing.T) {
 		t.Errorf("the script lost the ambient environment: %q", b)
 	}
 }
+
+func TestTheScriptGetsNoControlCharacters(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "out")
+	path := script(t, `printf '%s|%s' "$JAIRA_TITLE" "$JAIRA_ASSIGNEE" > "`+out+`"`)
+	if !hook.Run(path, hook.Event{Title: "a\x1b]0;x\x07b\u009bc", Assignee: "d\x1b[2Je"}) {
+		t.Fatal("hook did not run")
+	}
+	got, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != "abc|de" {
+		t.Errorf("the script got %q", got)
+	}
+}

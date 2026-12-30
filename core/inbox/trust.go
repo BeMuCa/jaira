@@ -460,7 +460,7 @@ func (b *Box) unheldText(p *people.Person) string {
 		return text + "The name has characters that may not show: if the line is yours, give it another one."
 	}
 	return text + fmt.Sprintf("If that is your name, run here: jaira whoami --set %s (or, to go by another one on other boards, add it as a line to ~/.jaira/identity). "+
-		"If it is not, run nothing: somebody put your name on their line, ask them.", quote(p.Name))
+		"If it is not, run nothing: somebody put your name on their line, ask them.", Arg(p.Name))
 }
 
 // unshown is the inbox's word about the keys that count as the user's own computers'

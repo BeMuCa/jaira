@@ -503,6 +503,19 @@ func update(dir string, fn func(st *State, now time.Time)) error {
 // bare ESC.
 var ansi = regexp.MustCompile(`\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(\x07|\x1b\\)|\x1b`)
 
+// Printable is Clean for text of more than one line: line breaks and tabs stay,
+// and every other control character goes, so a ticket's text cannot steer the
+// terminal that shows it. Format characters stay, emoji are joined with one, all
+// but those that reorder the line.
+func Printable(text string) string {
+	return strings.Map(func(r rune) rune {
+		if r != '\n' && r != '\t' && (unicode.IsControl(r) || unicode.Is(unicode.Bidi_Control, r)) {
+			return -1
+		}
+		return r
+	}, text)
+}
+
 // Clean makes text safe to print on one line: escape sequences go, line breaks
 // and tabs become spaces, and any other control or format character (a
 // right-to-left override, a zero-width space) is dropped. The stored text is not

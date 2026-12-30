@@ -553,7 +553,7 @@ skipping this command.`,
 			if len(onPR) > 0 {
 				fmt.Fprintln(cmd.OutOrStdout(), "\nWaiting on a pull request:")
 				for _, t := range onPR {
-					fmt.Fprintf(cmd.OutOrStdout(), "  %s  %s — %s\n", ticket.Handle(t.ID), t.Title,
+					fmt.Fprintf(printable(cmd.OutOrStdout()), "  %s  %s — %s\n", ticket.Handle(t.ID), t.Title,
 						strings.Join(gate.Waiting(env, t), "; "))
 				}
 			}
@@ -1020,7 +1020,7 @@ func showForLane(cmd *cobra.Command, s *ticket.Store, env gate.Env, t *ticket.Ti
 		return emit(cmd.OutOrStdout(), payload)
 	}
 
-	w := cmd.OutOrStdout()
+	w := printable(cmd.OutOrStdout())
 	// The mode rides in the header beside the tier, because a worker that
 	// reads the plain-text lane prompt rather than --json learns how to run
 	// the lane from this line and nowhere else.

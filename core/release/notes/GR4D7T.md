@@ -1,0 +1,1 @@
+- Ticket texts are printed without control characters by 'jaira show', 'next', 'list' and 'resume', and a notification hook gets them without too; nothing to do.

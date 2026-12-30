@@ -432,13 +432,13 @@ func TestALineUnderANameNotHeldIsSaid(t *testing.T) {
 
 	one.Held = func() []string { return []string{"Ada L"} }
 	es := notices(one)
-	if len(es) != 1 || !strings.Contains(es[0].Text, "jaira whoami --set 'ada'") {
+	if len(es) != 1 || !strings.Contains(es[0].Text, "jaira whoami --set \"ada\"") {
 		t.Fatalf("notices %+v, want one with the command", es)
 	}
 	if _, others, err := one.MyKeys(); err != nil || len(others) != 0 {
 		t.Errorf("other computers %v, %v; want none before the name is held", others, err)
 	}
-	if sent := send(t, one, "eve", "second"); !strings.Contains(sent.NoCopy, "jaira whoami --set 'ada'") {
+	if sent := send(t, one, "eve", "second"); !strings.Contains(sent.NoCopy, "jaira whoami --set \"ada\"") {
 		t.Errorf("sent %+v, want it to say that her other computers get no copy", sent)
 	}
 	if !has(eve, "second") || !has(one, "second") {
