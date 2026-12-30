@@ -659,11 +659,15 @@ func CheckAdvance(env Env, t *ticket.Ticket, req Request) Violations {
 	return vs
 }
 
+// asAPerson tells a person who is refused all the same what to change: a
+// command counts as theirs only with the terminal on both ends.
+const asAPerson = "A person runs it at a terminal, without a pipe or redirect"
+
 func needsHuman(cur *lane.Lane) Violation {
 	return Violation{
 		Code: CodeNeedsHuman,
 		Message: fmt.Sprintf(
-			"lane %q is a human checkpoint: open the board and sign this off, or accept it there. An agent cannot move a ticket on from it, only back to an earlier lane, and --force does not change that",
+			"lane %q is a human checkpoint: open the board and sign this off, or accept it there. An agent cannot move a ticket on from it, only back to an earlier lane, and --force does not change that. "+asAPerson,
 			cur.ID),
 	}
 }
@@ -687,7 +691,7 @@ func passedHumanLanes(lanes *lane.Set, t *ticket.Ticket, to int) Violations {
 		vs = append(vs, Violation{
 			Code: CodeNeedsHuman,
 			Message: fmt.Sprintf(
-				"this move goes past lane %q, a human checkpoint: move the ticket into it, and a person moves it on from there. --force does not change that",
+				"this move goes past lane %q, a human checkpoint: move the ticket into it, and a person moves it on from there. --force does not change that. "+asAPerson,
 				l.ID),
 		})
 	}

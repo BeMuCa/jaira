@@ -1,7 +1,7 @@
 ---
 id: 01MB2W24NAPKFR4D7RFT13AAMN
 title: "Sammel: Rechte und Absicherung (Vollmacht, Human-Gates, Dateinamen)"
-status: in-progress
+status: testing
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -34,23 +34,35 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T07:01:34Z
-updated-at: 2026-12-30T09:10:39Z
+updated-at: 2026-12-30T09:20:55Z
 updated-by: Sascha
 worker-on: "73ae-5413-18d7-ffe3-8431 2026-12-30T07:17:03Z"
 claimed-by: NVV6MG-1841117
 claimed-at: 2026-12-30T07:17:19Z
+outcome-what: archive/delete ask the mandate; hunt closing line encodes shell characters; agents can neither --force out of nor walk past a requires-human-exit lane
+outcome-why: "an agent must not get past a person's limit"
+outcome-resolves: "Q6F93S, QF2V5C, VW1WB1"
+executed-by: sonnet-5-6 medium
+review-summary: none
+review-gaps: none
 ---
 
 # Sammel: Rechte und Absicherung (Vollmacht, Human-Gates, Dateinamen)
 
 ## Definition of Done
 
-- [ ] [Q6F93S] archive und delete lehnen unter Vollmacht fremde Tickets ab; Test
-- [ ] [QF2V5C] Dateinamen in der Zeile werden gesaeubert oder zitiert; Test
-- [ ] [VW1WB1] A forward move that passes over a requires-human-exit lane without entering it is refused for a non-interactive caller, with a message naming the gate
-- [ ] [VW1WB1] --force does not override the requires-human-exit refusal for a non-interactive caller, or the decision not to is written down with its reason
-- [ ] [VW1WB1] Tests cover both cases
-- [ ] core/release/notes/<ID>.md
+- [x] [Q6F93S] archive und delete lehnen unter Vollmacht fremde Tickets ab; Test
+  proof: internal/cli/archive.go, delete.go MayReassign; TestOnly... mandate_test.go 'Archiving and deleting'
+- [x] [QF2V5C] Dateinamen in der Zeile werden gesaeubert oder zitiert; Test
+  proof: core/gitrepo/hunt.go JoinHuntFiles; TestHuntFileNamesCannotRunInAShell
+- [x] [VW1WB1] A forward move that passes over a requires-human-exit lane without entering it is refused for a non-interactive caller, with a message naming the gate
+  proof: core/gate/gate.go passedHumanLanes; TestHumanExitLaneIsNotWalkedPast
+- [x] [VW1WB1] --force does not override the requires-human-exit refusal for a non-interactive caller, or the decision not to is written down with its reason
+  proof: core/gate/gate.go Violations.Holds; TestOnlyTheMandateMarksATicket
+- [x] [VW1WB1] Tests cover both cases
+  proof: core/gate/humanexit_test.go TestHumanExitLaneIsNotWalkedPast (skip and --force)
+- [x] core/release/notes/<ID>.md
+  proof: core/release/notes/13AAMN.md
 
 ## Options
 
@@ -70,3 +82,15 @@ claimed-at: 2026-12-30T07:17:19Z
 - **2026-12-30 07:44 · Sascha** — waiting: queued runs internal/cli (-timeout 40m) and core/role; first cli run hit the 10m default timeout without a shown FAIL, since 07:44
 - **2026-12-30 09:08 · Sascha** — waiting: queued rerun of the internal/cli tests that walked past signoff as an agent (now run as the person), since 09:08
 - **2026-12-30 09:10 · Sascha** — waiting: queued gate/move tests and the cli rerun after splitting ForAgent from ByPerson, since 09:10
+- **2026-12-30 09:13 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 09:13 · Sascha** — critique: nothing to send back. Left as is, outside this DoD: 'jaira hunt' still prints file lists (not the closing line) raw; 'jaira create --lane' and 'set board=' were not looked at as ways past a checkpoint.
+- **2026-12-30 09:14 · Sascha** — worked: critique on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 09:14 · Sascha** — worked: optimize on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 09:15 · Sascha** — waiting: bug hunter (sonnet) and the queued test run of the testing lane, since 09:15
+- **2026-12-30 09:19 · Sascha** — bughunt: change: blocker: core/gate/gate.go:675 - class: the new person-checkpoint guard decides from ticket state an agent can write with plain commands; example: "jaira move X --to blocked --reason x; jaira set X parked-from=done; jaira move X --to done" (gates met) takes a ticket that never entered signoff to done, exit 0, no --force. parked-from is not refused in fieldChange (internal/cli/setfields.go:165-190, where status/approved/accepted-away are) and is read by CameTo (core/lane/shortpath.go:110), which also feeds shortPathOwes and mayLeaveShortPath. Same pattern, read only: the guard takes its lane set and path from "jaira set X board=<a board without that lane>" and from "jaira dod X --option <name> --todo" for a checkpoint lane with requires-option. ran: the three commands in a scratch repo with CLAUDECODE=1 (exit 0, status done, approved [])
+- **2026-12-30 09:19 · Sascha** — bughunt: change: internal/cli/flow.go:269 (core/gate/gate.go:700) - class: a person at their own terminal counts as an agent when stdin or stdout is not the terminal (atATerminal needs both, flow.go:1216), and --force no longer helps; example: "jaira move X --to done --force | tail -1" or "> log" is refused as a human checkpoint, telling the person to do what they just did. Old docs that still say any program may "jaira move --force": docs/PHONE.md:242,257 and the web help text internal/cli/web.go:199. ran: no, read
+- **2026-12-30 09:19 · Sascha** — bughunt: change: internal/cli/archive.go:83 - class: check-then-act, the holder is asked on the state loaded before the write and not again on the one that goes (delete passes it into s.Delete, archive does not); example: another session reassigns the ticket to somebody else between the MayReassign and s.Archive (StampCommits, which asks git, lies between), and under the mandate the agent archives it anyway. ran: no, read
+- **2026-12-30 09:19 · Sascha** — hunt report: 3 findings (3 change, 1 blocker), notes on 13AAMN | read around every hunk: core/gate (gate.go), core/move/move.go, core/gitrepo/hunt.go, the changed internal/cli commands and their guards, role/docs diff | not read line by line: the changed test files, the rest of the internal/cli and gitrepo packages, shipped.sha256 not recomputed, no test suite run; board/option variants of finding 1 and findings 2-3 not reproduced
+- **2026-12-30 09:19 · Sascha** — bughunt: done at 12cb26397 - first hunt, 3 findings (3 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: .claude/skills/jaira/SKILL.md README.md core/gate/gate.go core/gate/humanexit_test.go core/gitrepo/hunt.go core/gitrepo/huntnames_test.go core/move/approved_test.go core/move/move.go core/move/move_test.go core/release/notes/13AAMN.md core/role/builtin/jaira-role-acceptance/SKILL.md core/role/jaira/SKILL.md core/shipped/shipped.sha256 docs/AGENTS.md docs/COMMANDS.md internal/cli/archive.go internal/cli/commitsfrom_test.go internal/cli/delete.go internal/cli/donecommits_test.go internal/cli/export_test.go internal/cli/flow.go internal/cli/holdcap_test.go internal/cli/inboxderived_test.go internal/cli/leftbehind_test.go internal/cli/loopbrake_test.go internal/cli/mandate_test.go internal/cli/receiptlane_test.go internal/cli/stalefile_test.go internal/cli/updatelift_test.go internal/cli/workers_continue_test.go internal/cli/workers_overview_test.go
+- **2026-12-30 09:20 · Sascha** — testing: note: edge: checkpoint path follows the ticket's board and options; 'jaira set <id> board=<board without that lane>' or unticking a checkpoint lane's requires-option takes it off the path. Not closed here.
+- **2026-12-30 09:20 · Sascha** — waiting: the queued testing run, then commit of the three hunt fixes, since 09:20

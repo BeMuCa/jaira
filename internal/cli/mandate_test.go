@@ -548,3 +548,11 @@ func TestNoAgentTakesATicketOffSomebodyUnderTheMandate(t *testing.T) {
 		send("reject", other, "--why", "no", "--force")
 	}
 }
+
+// Where a parked ticket came from decides which checkpoints are ahead of it.
+func TestParkedFromCannotBeSet(t *testing.T) {
+	dir, h := inSignoff(t)
+	if _, err := runCLI(t, dir, "set", h, ticket.FieldParkedFrom+"=done"); exitCode(err) != ExitUsage {
+		t.Errorf("set parked-from: %v", err)
+	}
+}

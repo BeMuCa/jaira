@@ -80,7 +80,9 @@ should never have existed. It asks for the handle typed back first.`,
 			}
 			// An archived ticket leaves the board of whoever holds it, so under the
 			// mandate it is asked like 'reject'.
-			if err := s.MayReassign(t.Assignee, ""); err != nil {
+			// Asked again on the state that goes.
+			holder := func(t *ticket.Ticket) error { return s.MayReassign(t.Assignee, "") }
+			if err := holder(t); err != nil {
 				return err
 			}
 			// Stamp what git can find before the ticket leaves the board —
@@ -90,7 +92,7 @@ should never have existed. It asks for the handle typed back first.`,
 			if env, _, envErr := loadEnv(s); envErr == nil {
 				_, _ = s.StampCommits(t, env.DeriveCommits)
 			}
-			dst, err := s.Archive(args[0])
+			dst, err := s.Archive(args[0], holder)
 			if err != nil {
 				return err
 			}

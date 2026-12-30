@@ -622,14 +622,20 @@ func (s *Store) MilestonesDir() string { return filepath.Join(s.dir(), Milestone
 //
 // The file is moved, never removed. Restoring is moving it back, which is why
 // this returns the destination rather than swallowing it.
-func (s *Store) Archive(id string) (string, error) { return s.archive(id, false) }
+// Like Delete, it asks each of still about the state that goes.
+func (s *Store) Archive(id string, still ...func(*Ticket) error) (string, error) {
+	return s.archive(id, false, still...)
+}
 
-func (s *Store) archive(id string, rejected bool) (string, error) {
+func (s *Store) archive(id string, rejected bool, still ...func(*Ticket) error) (string, error) {
 	t, file, unlock, err := s.holdWhere(id, rejected)
 	if err != nil {
 		return "", err
 	}
 	defer unlock()
+	if err := ask(t, still); err != nil {
+		return "", err
+	}
 	if err := os.MkdirAll(s.ArchiveDir(), 0o755); err != nil {
 		return "", err
 	}

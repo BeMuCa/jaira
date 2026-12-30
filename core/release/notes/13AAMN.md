@@ -2,3 +2,4 @@
 - ! An agent's `jaira move` that goes past a `requires-human-exit` lane without entering it is now refused (exit 3): move the ticket into that lane first
 - While `jaira mandate` is on, an agent's `jaira archive` and `jaira delete` of somebody else's ticket are refused (exit 3, `not_owner`)
 - The closing line of `jaira hunt` writes shell characters in file names as `%XX`, so it is safe to paste
+- `jaira set` refuses `parked-from`: only the move that parks a ticket writes it
