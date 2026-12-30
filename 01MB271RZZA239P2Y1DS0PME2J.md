@@ -17,7 +17,7 @@ commits:
   - 92a7c2631236832fb12d10d7c08fe0da1e250f80
   - 2a838256d5d3e47783f6244f5ab69492949ff774
 created-at: 2026-12-30T00:54:22Z
-updated-at: 2026-12-30T06:40:39Z
+updated-at: 2026-12-30T06:40:45Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -32,6 +32,7 @@ round: 2
 back-from: critique
 back-by: lane
 back-count: 1
+review-gaps: "own lookup of a handle replaced by handlesOf (internal/cli/pr.go), which also knows filed tickets; left: the handle shape stands in four packages as its own pattern, that was so before (core/pr, core/gitrepo, core/validate)"
 ---
 
 # Ziel eines Tickets ist allein verstaendlich, ohne andere Tickets oder Berichte zu kennen
