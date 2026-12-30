@@ -1,0 +1,1 @@
+- `jaira web`: use the new "Assignee" filter to see what is on somebody; it reads the assignee only, while "Person" still matches creator, assignee or last changer.
