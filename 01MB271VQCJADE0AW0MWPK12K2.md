@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:25Z
-updated-at: 2026-12-30T11:24:37Z
+updated-at: 2026-12-30T11:26:37Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -84,3 +84,4 @@ back-count: 3
 - **2026-12-30 11:17 · Berk** — bughunt: done at 95ddb0d06 - fix check, 2 findings (2 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: .claude/skills/jaira/SKILL.md core/refsync/refsync.go core/release/notes/PK12K2.md core/role/jaira/SKILL.md core/shipped/shipped.sha256 core/ticket/frontmatter.go core/ticket/frontmatter_test.go core/ticket/handover.go core/ticket/schema.go core/ticket/store.go docs/COMMANDS.md internal/cli/handover.go internal/cli/handover_test.go internal/cli/pull.go internal/cli/tickets.go internal/tui/diffpane_test.go internal/tui/hand.go internal/tui/hand_test.go internal/tui/helpmarks_test.go internal/tui/modal.go internal/tui/model.go internal/tui/settle.go internal/tui/signoff.go internal/tui/view.go
 - **2026-12-30 11:18 · Berk** — testing: finding 1 of the third hunt is the same kind of fault as in the second: 'pull --steal' of a ticket whose file is here judges the holder from this clone's state while a write waits unsent. It goes back; the correction takes that path out instead of adding a check. The count of returns stays as it is.
 - **2026-12-30 11:24 · Berk** — waiting: closing hunt over the whole change (subagent) since 12:24. 'jaira hunt' says 0 readings so far although three were made (af9cc769d, 98aedd6df, 95ddb0d06); counted by hand this is the fourth and last.
+- **2026-12-30 11:26 · Berk** — bughunt: change: internal/cli/handover.go:177-179 (and :130-132) - class: take states a reason for dropping --message that it has not checked against the remote; example: ada's file holds a write made offline, grace took the ticket meanwhile, 'jaira take <id> --message "need it"' prints 'already yours' + 'the message was not written: there was nobody to tell', exit 0, while the remote names grace. Edge, not a blocker: the wrong 'already yours' itself is older (next note); ran: two scratch clones with a bare remote moved away for the offline 'set'
