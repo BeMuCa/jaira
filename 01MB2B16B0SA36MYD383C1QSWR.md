@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:03:57Z
-updated-at: 2026-12-30T08:01:45Z
+updated-at: 2026-12-30T08:01:48Z
 updated-by: Berk
 claimed-by: C1QSWR-worker
 claimed-at: 2026-12-30T07:57:31Z
@@ -46,7 +46,7 @@ claimed-at: 2026-12-30T07:57:31Z
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 - [x] write down when an entry came in and when it was looked at, and one rule in core/inbox for what is over
-- [ ] board, jaira inbox and jaira web through that rule; expired is remembered apart from acknowledged
+- [x] board, jaira inbox and jaira web through that rule; expired is remembered apart from acknowledged
 - [ ] both times in the settings, explained when wrong
 - [ ] tests with a set clock, over fetches, over all three
 - [ ] help, docs, release note
