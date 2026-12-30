@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:27Z
-updated-at: 2026-12-30T07:32:34Z
+updated-at: 2026-12-30T07:35:56Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -76,3 +76,4 @@ back-count: 1
 - **2026-12-30 07:12 · Berk** — hunt report: 2 findings, both change, 1 a blocker, notes on E48MAA | read whole: inbox.go, notetickets.go with its test, the release note; NOT read whole: inbox_test.go and view.go (only their hunks in the diff), and of the rest of internal/tui, core/ticket, core/link, core/refsync, core/remote only the functions these call; go test ./internal/tui passes | not checked: a real terminal, only the model driven by key presses
 - **2026-12-30 07:12 · Berk** — bughunt: done at 8d6c46827 - first hunt, 2 findings (2 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/release/notes/E48MAA.md internal/tui/inbox.go internal/tui/inbox_test.go internal/tui/notetickets.go internal/tui/notetickets_test.go internal/tui/view.go
 - **2026-12-30 07:32 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-30 07:35 · Berk** — fixed: a ticket is opened through LoadAnywhere, which knows a file left behind beside its filed copy; a handle ends at every letter no ID has
