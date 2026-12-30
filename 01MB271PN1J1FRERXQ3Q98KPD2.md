@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:20Z
-updated-at: 2026-12-30T09:37:11Z
+updated-at: 2026-12-30T09:37:13Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -41,7 +41,8 @@ claimed-at: 2026-12-30T09:26:11Z
   proof: core/ticket/question_test.go TestTheQuestionFieldIsReadableWithoutKinds
 - [x] Release-Notiz in core/release/notes/<HANDLE>.md
   proof: core/release/notes/98KPD2.md
-- [ ] Board, Notifications und --json zeigen Art und Text getrennt, ohne das Praefix; genau eine Stelle im Code liest und schreibt es; eine Frage, deren Text zufaellig mit 'task:' oder 'info:' anfaengt, bleibt eine Frage; Test
+- [x] Board, Notifications und --json zeigen Art und Text getrennt, ohne das Praefix; genau eine Stelle im Code liest und schreibt es; eine Frage, deren Text zufaellig mit 'task:' oder 'info:' anfaengt, bleibt eine Frage; Test
+  proof: core/ticket/question.go splitQuestion/JoinQuestion; core/ticket/question_test.go TestAQuestionKeepsItsKindAndItsText
 
 ## Options
 
