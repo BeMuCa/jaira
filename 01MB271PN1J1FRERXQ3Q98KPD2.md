@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:20Z
-updated-at: 2026-12-30T09:39:46Z
+updated-at: 2026-12-30T09:46:04Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -71,3 +71,4 @@ review-gaps: "none removed: the edit form, the lane contract and 'jaira set' all
 - **2026-12-30 09:37 · Berk** — critique: internal/tui/settle.go: seven switches over the kind, each with a word or two; one table of words per kind instead, read by a function askWords(t)
 - **2026-12-30 09:39 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
 - **2026-12-30 09:39 · Berk** — waiting: bug hunt (subagent) since 10:39
+- **2026-12-30 09:46 · Berk** — bughunt: change: core/inbox/chatquestion.go:30 - class: a consumer that lists the kinds 'question' and 'reject_request' by hand was not told about the new kinds task and info; example: a chat question and a ticket's '--kind task' (or info) question with the same text are listed twice, and after the chat question is answered the task entry stays, where a kind 'question' one is dropped; ran: scratch test of WithChat in a copy (question: 1 entry open, 0 answered; task and info: 2 open, 1 answered)
