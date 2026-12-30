@@ -18,7 +18,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:32Z
-updated-at: 2026-12-30T02:04:26Z
+updated-at: 2026-12-30T02:04:47Z
 updated-by: Berk
 claimed-by: CN3SY9-worker
 claimed-at: 2026-12-27T22:58:15Z
@@ -55,7 +55,8 @@ given-back: 0 before round 3
   proof: TestTheComposerIsUnderTheConversation at 45, 60 and 150 columns; TestALongNameDoesNotPushTheConversationOut
 - [x] Release-Notiz in core/release/notes/<HANDLE>.md
   proof: core/release/notes/BKHK32.md
-- [ ] seen by a person: Eingabe im Chat ansehen
+- [x] seen by a person: Eingabe im Chat ansehen
+  proof: Berk am 30.12.2026 nach der Demo demo-cn3.sh: 'ich mag den neuen chat layout'
 - [x] Eigene Nachrichten stehen rechtsbuendig, die der anderen Person linksbuendig, auch mehrzeilig; Test
   proof: chatMessages; TestOwnMessagesAreOnTheRightWithTheirTimes
 - [x] Ganz rechts steht je Nachricht der Zeitstempel in einer eigenen Spalte (heute Uhrzeit, sonst Datum und Uhrzeit); Test
