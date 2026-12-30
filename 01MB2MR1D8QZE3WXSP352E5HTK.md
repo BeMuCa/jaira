@@ -32,7 +32,7 @@ commits:
   - 9e66033a34b115d9fb40f23db3724624d8f87647
   - f59585f2d6ff57595f1fde3a14329a093a3c9049
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T09:17:00Z
+updated-at: 2026-12-30T09:17:10Z
 updated-by: Berk
 claimed-by: 2E5HTK-review
 claimed-at: 2026-12-30T09:16:50Z
@@ -264,3 +264,4 @@ review-verdict-gaps: |-
 - **2026-12-30 08:56 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
 - **2026-12-30 09:14 · Berk** — worked: testing on opus-5-6 low (by jaira move)
 - **2026-12-30 09:16 · Berk** — review: done at f59585f2d
+- **2026-12-30 09:17 · Berk** — review: accepted at f59585f2d, but the move to signoff was refused: the last hunt covers 661811ddf, and 163183e3b and f59585f2d changed hunted files since. The review did not pass --force and did not write a hunt line, as it was no hunt. Way on, by the teamlead's decision of 07:52: one hunter reads only the diff 661811ddf..f59585f2d and only a leak, lost data or a crash is fixed; or a person passes --force. Then: jaira move 2E5HTK --to signoff --executed-by 'opus-5-6 medium'.
