@@ -1,0 +1,45 @@
+---
+id: 01MB271J56NWN8B5ZP9QDNKCYF
+title: "Beim Ablehnen mit R fragt ein Fenster nach und erklaert, was passiert"
+status: backlog
+ready: false
+creator: Berk
+goal: "Wer auf dem Board R drueckt, sieht erst ein Fenster, das erklaert, was Ablehnen bewirkt, und lehnt nur mit einer zweiten, bewussten Taste ab."
+context: |-
+  Berk am 30.12.2026: traut sich nicht, R zu druecken, weil das Ticket sofort abgelehnt sein koennte.
+  Heute (internal/tui/model.go, startReject/confirmReject): R oeffnet nur eine Eingabezeile ganz unten, enter lehnt ab, eine Begruendung ist Pflicht. Was mit dem Ticket geschieht, steht nirgends.
+  Wunsch: Fenster mit optionaler Begruendung, y = ablehnen, x = abbrechen, dazu ein Satz wie 'Bist du sicher? Es landet dann in ...'.
+  Achtung: y und x sind auch Buchstaben der Begruendung. Vorschlag: erst die Begruendung tippen, enter geht zu den Knoepfen, dort gelten y und x; esc bricht immer ab.
+  Ziel des Tickets: mit Datei im Checkout wandert es nach .jaira/archive/, ohne Datei wird es auf seinem Ref als abgelehnt markiert. Es wird nichts geloescht.
+definition-of-done: "R oeffnet ein Fenster mit ID und Titel, einem Satz, wohin das Ticket geht und wie man es zurueckholt, einem Feld fuer die Begruendung und den Knoepfen ablehnen (y) und abbrechen (x); Test"
+tags:
+  - tui
+blocked-by: []
+related: []
+commits: []
+created-at: 2026-12-30T00:54:15Z
+updated-at: 2026-12-30T00:54:15Z
+---
+
+# Beim Ablehnen mit R fragt ein Fenster nach und erklaert, was passiert
+
+## Definition of Done
+
+- [ ] R oeffnet ein Fenster mit ID und Titel, einem Satz, wohin das Ticket geht und wie man es zurueckholt, einem Feld fuer die Begruendung und den Knoepfen ablehnen (y) und abbrechen (x); Test
+- [ ] y und x lassen sich in der Begruendung normal tippen und loesen dort nichts aus; esc bricht ueberall ab; Test
+- [ ] Ohne Begruendung geht es auch; das Archiv sagt dann, dass keine angegeben wurde; Test
+- [ ] Nichts wird vor der zweiten Taste geschrieben; Test, auch fuer ein Ticket nur auf seinem Ref
+- [ ] Bei 60 Spalten bleibt das Fenster lesbar
+- [ ] Release-Notiz in core/release/notes/<HANDLE>.md; Hilfe (?) stimmt
+
+## Options
+
+- [ ] brainstorm
+- [ ] planning
+
+## Plan
+
+<Steps, in order — filled in by the pre-process step, or by you.>
+
+## Progress
+
