@@ -56,7 +56,7 @@ anywhere else, and so inside an agent session.`,
 				return fail(ExitValidation, "person_only", "a person sets the worker limit, at a terminal on this computer: jaira worker max %d", n)
 			}
 			if err := setWorkerLimit(n); err != nil {
-				return fail(ExitError, "error", "%v", err)
+				return err
 			}
 			if g.jsonOut {
 				return emit(w, map[string]any{"max": n, "settings": settings.Path()})

@@ -65,3 +65,15 @@ func TestWorkerSetupIsPersonOnly(t *testing.T) {
 		t.Fatal("setup accepted a run inside an agent session")
 	}
 }
+
+// A limit below one is a wrong value (exit 2), not a failure.
+func TestWorkerMaxZeroIsAUsageError(t *testing.T) {
+	t.Setenv("JAIRA_HOME", t.TempDir())
+	typedAtTerminal(t, true)
+	for _, k := range []string{"JAIRA_SESSION_ID", "CLAUDE_SESSION_ID", "CLAUDECODE"} {
+		t.Setenv(k, "")
+	}
+	if _, err := runCLI(t, t.TempDir(), "worker", "max", "0"); exitCode(err) != ExitUsage {
+		t.Errorf("got %d: %v", exitCode(err), err)
+	}
+}

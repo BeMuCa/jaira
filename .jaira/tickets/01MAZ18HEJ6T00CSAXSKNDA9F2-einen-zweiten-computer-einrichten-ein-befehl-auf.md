@@ -1,7 +1,7 @@
 ---
 id: 01MAZ18HEJ6T00CSAXSKNDA9F2
 title: "Einen zweiten Computer einrichten: ein Befehl auf jeder Seite, keine Skripte"
-status: testing
+status: in-progress
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -19,23 +19,48 @@ related:
   - 01MAZ0W76FQQP7KTD9BZY1ZRXJ
 commits: []
 created-at: 2026-12-28T19:15:29Z
-updated-at: 2026-12-30T15:41:39Z
+updated-at: 2026-12-30T15:53:39Z
 updated-by: Sascha
-claimed-by: NX2CFP-59277
-claimed-at: 2026-12-30T13:30:10Z
+claimed-by: NX2CFP-1207031
+claimed-at: 2026-12-30T15:49:29Z
 outcome-what: "jaira worker setup [--send|--check|--autostart], jaira worker max, settings row for max-workers"
 outcome-why: a second computer took seven commands and a script
 outcome-resolves: "one command per side, code compared by the person, at most two questions; --check names what is missing"
 executed-by: sonnet-5-6 medium
-review-summary: none
-review-gaps: none
+review-summary: "Full review of 462600852 (7 commits). New 'jaira worker setup' (new computer) and 'setup --send' (computer in use): both settle the jaira name, publish this computer's key, show a two-half code over both fingerprints, and confirm only after y; only the new side also lets the other start workers, sets max-workers when unset and starts 'worker listen'. 'setup --check' lists what is missing, 'worker max [n]' and a TUI settings row set the worker limit; a mistyped max-workers no longer breaks the other settings. --autostart is gone (moved to FXNEPE)."
+review-gaps: |-
+  note: edge: fix-now: internal/cli/workers_pair.go:457 - setup --check shows "name unknown" with no next command when nobody is named (no git user.name, no USER); treat coreidentity.Unknown as missing, as setupName:246 does
+  note: edge: fix-now: internal/cli/workers_pair.go:472-480 - setup --check reports a failed read of the pairing state and then "key missing" as a second key point; add "missing" only when the read did not fail
+  note: edge: fix-now: internal/cli/workers_setup.go:58-59 - "jaira worker max 0" wraps the coded refusal and exits 1 reason=error instead of 2 bad_value; return the error as it is
+  note: edge: internal/cli/workers_pair.go:141 - on the new side a signature that does not reach the remote says "run this again", but a rerun there signs nothing; name the command that does (jaira people trust <name> <fp> --own)
+  note: edge: internal/cli/workers_pair.go:409-419 - setup --send signs again every computer counted as yours, also one counted only through another computer's signature, without showing it; disowning that other computer then leaves it signed by this one. Fix needs a choice: sign only what did not reach the remote, or show them first
+  note: limit: setup typed on the computer in use before any successful run is stopped only by the question, which names the computer
+  note: limit: two real computers not tried; the --send not_signed path has no test
 test-verdict: "pass: internal/cli, vet, windows vet, wintrap, role shipped green. DoD 10 left for the person, 8 moved to FXNEPE. whole suite: not run yet"
-hunt-verdict: "fail: third reading, 3 blockers: autostart service (kills workers on restart; lacks JAIRA_USER/branch prefix) and --send stopping on an old computer's Confirm error"
-round: 4
-back-from: testing
+hunt-verdict: "pass: closing hunt at 462600852 and secrets hunt (0 findings) ran; no data loss, no rights hole. Known limit by the teamlead answer of 15:30 ('only data loss or a rights hole still blocks'): --check shows the name 'unknown' instead of missing when neither git nor USER names anybody (the hunter rated it blocker), plus 2 smaller, see bughunt notes 15:48"
+round: 5
+back-from: review
 back-by: lane
 back-count: 1
 question: ""
+review-verdict: "accept: DoD 1-7 and 9 are met by the code, affected tests green; no blocker, three fix-now edges go back once"
+review-round: 4
+review-verdict-gaps: |-
+  note: edge: fix-now: internal/cli/workers_pair.go:457 - setup --check shows "name unknown" with no next command when nobody is named (no git user.name, no USER); treat coreidentity.Unknown as missing, as setupName:246 does
+  note: edge: fix-now: internal/cli/workers_pair.go:472-480 - setup --check reports a failed read of the pairing state and then "key missing" as a second key point; add "missing" only when the read did not fail
+  note: edge: fix-now: internal/cli/workers_setup.go:58-59 - "jaira worker max 0" wraps the coded refusal and exits 1 reason=error instead of 2 bad_value; return the error as it is
+  note: edge: internal/cli/workers_pair.go:141 - on the new side a signature that does not reach the remote says "run this again", but a rerun there signs nothing; name the command that does (jaira people trust <name> <fp> --own)
+  note: edge: internal/cli/workers_pair.go:409-419 - setup --send signs again every computer counted as yours, also one counted only through another computer's signature, without showing it; disowning that other computer then leaves it signed by this one. Fix needs a choice: sign only what did not reach the remote, or show them first
+  note: limit: setup typed on the computer in use before any successful run is stopped only by the question, which names the computer
+  note: limit: two real computers not tried; the --send not_signed path has no test
+review-check: |-
+  1. On the NEW computer, in a checkout of feat/nda9f2: cd ~/projects/.worktrees/jaira-nda9f2 && go build -o ~/jaira-nda9f2 ./cmd/jaira && ~/jaira-nda9f2 worker setup  -> it names this computer and shows a code, or says to run --send on the computer in use
+  2. On the computer in use, same build: ~/jaira-nda9f2 worker setup --send  -> a code; answer y only if it is the one the new computer shows (or will show in step 3)
+  3. New computer: ~/jaira-nda9f2 worker setup  -> the same code; after y it says the other may start workers here, max-workers is set, and listen starts
+  4. Computer in use: ~/jaira-nda9f2 worker ls --on <fingerprint of the new computer>  -> an answer arrives in jaira inbox
+  5. New computer: stop with Ctrl-C and run ~/jaira-nda9f2 worker setup again  -> no y/N question, listen starts again
+  6. New computer, second terminal: ~/jaira-nda9f2 worker setup --check  -> no line has "->"
+stop-after-fix: "true"
 ---
 
 # Einen zweiten Computer einrichten: ein Befehl auf jeder Seite, keine Skripte
@@ -124,3 +149,21 @@ Options: A (Recommended) take --autostart out of this ticket (DoD 8 moves to a f
 - **2026-12-30 15:41 · Sascha** — bughunt: change: internal/cli/workers_pair.go:431 - class: state is stored before the check that can still refuse the command; example: 'worker setup --send' with no waiting key where every already confirmed one fails Confirm (its key under another of your names, or signature not pushed) exits 1 (not_signed) but has already written worker-setup-side=send, so a later 'worker setup' there is refused as wrong_computer and --check says nothing to allow or run here; fix direction: keepSide after the done==0 && len(before)==0 check; read (not reproduced)
 - **2026-12-30 15:41 · Sascha** — hunt report: 1 finding, change, not a blocker, note on NDA9F2 | read as a diff: workers_autostart.go (deleted, no caller or doc left), workers_pair.go and its test, docs/COMMANDS.md, release note; around it: Confirm, PublishKey, Keys, Peers, Allow | the finding was not reproduced; go test ./internal/cli -run WorkerSetup passed in a copy, the full suite was not run; commit subjects were visible to me in the session's git status
 - **2026-12-30 15:41 · Sascha** — bughunt: done at 23bd34bdd - fix check, 1 findings (1 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/queue/suggest.go core/queue/suggest_test.go core/release/notes/NDA9F2.md core/settings/settings.go core/settings/settings_test.go docs/COMMANDS.md internal/cli/workers.go internal/cli/workers_pair.go internal/cli/workers_pair_test.go internal/cli/workers_setup.go internal/cli/workers_setup_test.go internal/tui/settings.go internal/tui/settings_workers_test.go
+- **2026-12-30 15:42 · Sascha** — waiting: secrets hunt (subagent) since 16:42, the closing hunt after it
+- **2026-12-30 15:43 · Sascha** — hunt report: secrets only, 0 findings | read: internal/cli/workers_pair.go (the diff since 23bd34bdd, the file around it, its WriteAtomic call and the state directory it writes to); the other files of the change were not read again, per 'read: fix' | not checked: nothing was run; commit subjects of the ticket were visible in the session's start context
+- **2026-12-30 15:43 · Sascha** — secrets hunt: done at 462600852 - 0 findings (0 change, 0 of them a blocker); all 12 questions answered
+- **2026-12-30 15:43 · Sascha** — waiting: closing bug hunt (subagent) since 16:43; secrets hunt: 0 findings
+- **2026-12-30 15:44 · Sascha** — hunt report: 0 findings | read as a diff since 23bd34bdd: internal/cli/workers_pair.go (also read the file around it, the other users of the side file, and core/inbox Confirm) | no test covers the not_signed path leaving no side file: checked by reading only; go test ./internal/cli -run 'Setup|Pair' passes
+- **2026-12-30 15:44 · Sascha** — bughunt: done at 462600852 - fix check, 0 findings (0 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/queue/suggest.go core/queue/suggest_test.go core/release/notes/NDA9F2.md core/settings/settings.go core/settings/settings_test.go docs/COMMANDS.md internal/cli/workers.go internal/cli/workers_pair.go internal/cli/workers_pair_test.go internal/cli/workers_setup.go internal/cli/workers_setup_test.go internal/tui/settings.go internal/tui/settings_workers_test.go
+- **2026-12-30 15:44 · Sascha** — waiting: closing hunt over the whole change (subagent) since 16:44; the reading before it was still a fix check
+- **2026-12-30 15:48 · Sascha** — bughunt: change: blocker: internal/cli/workers_pair.go:456-461 - class: setup --check does not treat the 'nobody named' answer as missing (identity() returns the word 'unknown', never '', so the missing branch is dead; setupName at :246 tests both); example: no git user.name and no USER/USERNAME/LOGNAME shows 'name unknown' with no next command instead of 'missing -> jaira whoami --set <name>'. Narrow trigger. ran: probe test calling 'jaira worker setup --check' in that environment (exit 0)
+- **2026-12-30 15:48 · Sascha** — bughunt: change: internal/cli/workers_pair.go:470-489 - class: after a failed read of the pairing state, setup --check goes on with the empty state and reports it as fact; example: a remote-allowed.json that does not parse prints 'key unknown: ... repair or delete it' and then a second point 'key missing -> jaira worker setup', 'pairing 0 confirmed' and 'no computer may start workers here', though the key exists (--check --json carries the point 'key' twice). Not a blocker: the true cause is printed first. ran: probe test with a corrupted remote-allowed.json (exit 0)
+- **2026-12-30 15:48 · Sascha** — bughunt: change: internal/cli/workers_setup.go:58-59 - class: an already coded error is wrapped into ExitError/'error', losing its exit code and reason; example: 'jaira worker max 0' at a terminal exits 1 reason=error, while 'jaira worker max abc' exits 2 reason=bad_value (setWorkerLimit at :16 returns ExitUsage). Not a blocker: it still refuses with the right message, and the command is person-only. ran: probe test of both calls
+- **2026-12-30 15:48 · Sascha** — hunt report: 3 findings, all change (1 blocker), as notes on NDA9F2 | read whole: the listed files, settings_test.go excepted (not read line by line); the called parts of core/remote, core/inbox/trust.go, core/identity and core/people read in part; the deleted workers_autostart.go: nothing left refers to it | not checked: the full test suite (only probe tests in a removed copy), a run on two real computers, macOS and Windows; the started caller said nothing beyond the ticket id, and no ticket text or commit message was read
+- **2026-12-30 15:48 · Sascha** — bughunt: done at 462600852 - closing hunt, 3 findings (3 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/queue/suggest.go core/queue/suggest_test.go core/release/notes/NDA9F2.md core/settings/settings.go core/settings/settings_test.go docs/COMMANDS.md internal/cli/workers.go internal/cli/workers_pair.go internal/cli/workers_pair_test.go internal/cli/workers_setup.go internal/cli/workers_setup_test.go internal/tui/settings.go internal/tui/settings_workers_test.go
+- **2026-12-30 15:49 · Sascha** — waiting: review agent (subagent, sonnet as the teamlead asked) since 16:49
+- **2026-12-30 15:52 · Sascha** — review: done at 462600852
+- **2026-12-30 15:53 · Sascha** — review: the closing hunt called the 'name unknown' finding of --check a blocker; rated fix-now edge here (needs no git user.name and no USER, --check writes no pairing) - it gets closed in the same round either way. Affected tests, wintrap, role test, vet for windows and darwin green; whole suite not run.
+- **2026-12-30 15:53 · Sascha** — review: fix-now: (1) workers_pair.go:457 --check: treat coreidentity.Unknown as missing name, with the next command; (2) workers_pair.go:472-480 --check: no second 'key missing' point after 'key unknown'; (3) workers_setup.go:58-59 'worker max 0' keeps ExitUsage/bad_value. Nothing else goes back.
+- **2026-12-30 15:53 · Sascha** — worked: review on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 15:53 · Sascha** — review: three fix-now edges, under 50 lines, no lock or parser: stop-after-fix set by the worker

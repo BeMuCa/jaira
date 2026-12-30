@@ -454,7 +454,7 @@ func setupCheck(cmd *cobra.Command) error {
 	var pts []point
 	add := func(p, status, next string) { pts = append(pts, point{p, status, next}) }
 	name := identity()
-	if name == "" {
+	if name == "" || name == coreidentity.Unknown {
 		add("name", "missing", "jaira whoami --set <name>")
 	} else {
 		add("name", name, "")
@@ -470,7 +470,9 @@ func setupCheck(cmd *cobra.Command) error {
 	if node != nil {
 		var err error
 		if st, err = readPairState(node, name); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			// Nothing else can be told from a state that was not read.
 			add("key", "unknown: "+err.Error(), "")
+			return printPoints(cmd, pts)
 		}
 	}
 	if st.here == "" {
