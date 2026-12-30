@@ -1,7 +1,7 @@
 ---
 id: 01MB271MGA79W6CQPVSHGZ9QM1
 title: "Nach dem Filtern steht die Auswahl nie auf einer eingeklappten Lane, solange eine offene Treffer hat"
-status: testing
+status: review
 ready: true
 creator: Berk
 goal: "Wer das Board filtert und enter drueckt, steht auf einer Lane mit Treffern und kann sofort weiterarbeiten."
@@ -70,3 +70,4 @@ hunt-verdict: "pass: bughunt done at 4ffbff383, 1 change (no blocker: esc or a p
 - **2026-12-30 05:31 · Berk** — hunt report: 2 findings, 1 change (no blocker), 1 pre-existing, both notes on GZ9QM1; correction to the pre-existing one: the failed-fetch call of notify is internal/tui/model.go:1423, not 1408 | read whole: internal/tui/filterlane_test.go, the release note, ticks.go; not whole: internal/tui/model.go (3134 lines: about 220-508, 545-712, 775-1160, 1326-2192 and 2195-2375 read, the rest only searched for filter and laneIdx) and the package internal/tui beyond every place that writes the filter or laneIdx | not checked: the move/delete/reject code at the end of model.go, the full test suite (only the filter tests ran, all pass), a real terminal; the boardwindow.go case is read, not run
 - **2026-12-30 05:31 · Berk** — bughunt: done at 4ffbff383 - first hunt, 2 findings (1 change, 0 of them blockers, 1 pre-existing); concurrency, error paths, input, permissions checked; files: core/release/notes/GZ9QM1.md internal/tui/filterlane_test.go internal/tui/model.go
 - **2026-12-30 05:31 · Berk** — hunt report, replaces the one before: internal/tui/model.go is now read whole (its rest was read after the closing line), no further finding; findings stay 2 (1 change, no blocker, 1 pre-existing) | read whole: model.go, filterlane_test.go, release note, ticks.go; the rest of internal/tui only where it writes the filter or laneIdx | not checked: the full test suite and a real terminal; the boardwindow.go case is read, not run; unconfirmed: keptFile (model.go:1267) writes the flash line without a lock, and I did not establish whether the background fetch or ref reject can reach it off the update loop
+- **2026-12-30 05:32 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
