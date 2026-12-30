@@ -1,7 +1,7 @@
 ---
 id: 01MB285TZFGRDW7HC5JPPZ2DQ5
 title: "In den Notifications sieht man sofort, was zu welchem Abschnitt gehoert und ob er offen ist"
-status: backlog
+status: todo
 ready: true
 creator: Berk
 assignee: Berk
