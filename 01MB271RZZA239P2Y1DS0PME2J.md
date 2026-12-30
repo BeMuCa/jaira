@@ -13,14 +13,19 @@ tags:
   - cli
 blocked-by: []
 related: []
-commits: []
+commits:
+  - 92a7c2631236832fb12d10d7c08fe0da1e250f80
 created-at: 2026-12-30T00:54:22Z
-updated-at: 2026-12-30T06:37:43Z
+updated-at: 2026-12-30T06:37:50Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
 claimed-by: 0PME2J-worker
 claimed-at: 2026-12-30T06:31:29Z
+outcome-what: "The agent block, the roles jaira and jaira-role-brainstorm and the brainstorm lane say that a goal stands on its own, with a bad and a good example; jaira create and jaira set warn on stderr about a goal that points at another ticket and write it all the same."
+outcome-why: "A goal read 'the same as ticket 8 without Herdr'; ticket 8 was a number in a report on one computer, so nobody understood it."
+outcome-resolves: "All five criteria, see the proofs. Checked: empty goal, line breaks, German and English, words that look like a handle, --json; a warning writes nothing."
+executed-by: opus-5-6 low
 ---
 
 # Ziel eines Tickets ist allein verstaendlich, ohne andere Tickets oder Berichte zu kennen
