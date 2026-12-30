@@ -222,6 +222,28 @@ func shipMates(s *ticket.Store, t *ticket.Ticket) ([]*ticket.Ticket, error) {
 	return slices.DeleteFunc(shipOpen(ix, t.ShipsWith), func(m *ticket.Ticket) bool { return m.ID == t.ID }), nil
 }
 
+// stillCarried is which of the further tickets of a worker, as its record names
+// them, the worker that takes over for t carries too: those still open in the
+// same shipment. One that is done, rejected, filed away or was taken out of the
+// shipment is left alone.
+func stillCarried(s *ticket.Store, t *ticket.Ticket, also string) ([]string, error) {
+	if also == "" {
+		return nil, nil
+	}
+	mates, err := shipMates(s, t)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, more := range strings.Split(also, ",") {
+		h := ticket.Handle(strings.ToUpper(more))
+		if slices.ContainsFunc(mates, func(m *ticket.Ticket) bool { return ticket.Handle(m.ID) == h }) {
+			out = append(out, h)
+		}
+	}
+	return out, nil
+}
+
 func idsOf(ts []*ticket.Ticket) []string {
 	out := []string{}
 	for _, t := range ts {

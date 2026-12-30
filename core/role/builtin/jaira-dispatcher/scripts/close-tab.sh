@@ -219,6 +219,7 @@ for more in $(sed -n 's/^also=//p' "$rec" 2>/dev/null | tr ',' ' '); do
   rc=0; other="$(jaira -C "$root" show "$more" --json 2>/dev/null)" || rc=$?
   [ "$rc" != 5 ] || continue # filed away
   [ "$rc" = 0 ] || kept "jaira show $more failed (exit $rc)"
+  [ -z "$(jaira json get rejected.kind --default "" <<<"$other")" ] || continue
   [ -z "$(jaira json get question --default "" <<<"$other")" ] || kept "$more has an open question"
   kind="$("$here/person-lane.sh" "$root" "$(jaira json get board --default "" <<<"$other")" \
     "$(jaira json get status --default "" <<<"$other")")" || kept "jaira lanes failed"

@@ -1,7 +1,7 @@
 ---
 id: 01MAYY5W8QY2FQPEAEN9M9JEDZ
 title: "Lieferung: Tickets, die zusammen getestet, abgenommen und gemergt werden, tragen ein Feld"
-status: in-progress
+status: testing
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -20,7 +20,7 @@ related:
   - 01MAY8X26VZYCYV52FXF52P4MZ
 commits: []
 created-at: 2026-12-28T18:21:36Z
-updated-at: 2026-12-30T09:44:36Z
+updated-at: 2026-12-30T10:05:40Z
 updated-by: Sascha
 worker-on: "73ae-5413-18d7-ffe3-8431 2026-12-30T07:11:12Z"
 claimed-by: NVV6MG-1678767
@@ -29,14 +29,14 @@ executed-by: sonnet-5-6 medium
 outcome-what: "Frontmatter field ships-with (one shipment per ticket), 'jaira ship create/add/rm/ls/show', shipment with 'done of total' on board, show, list --json and web; hunt over a shipment reads all members' commits and mirrors hunt notes; teamlead role says what goes together; COMMANDS.md, README, release note."
 outcome-why: "Tickets that are tested, accepted and merged together had no place on the board saying so, so each was hunted and accepted alone."
 outcome-resolves: "DoD 1-6 ticked with proofs: one scalar field means two clones lose nothing and a ticket is in one shipment by construction; 'ship rm' takes out blocked-by dependents. Checked concurrency (two clones), error paths (refusal other shipment, exit 3), unusual input (names normalised like tags, rejected tickets not counted), permissions (no new writes outside the ticket store). Whole suite: not run (tests: affected)."
-review-summary: "core/worker/worker.go Records: stable sort, the started ticket stays first"
+review-summary: "none"
 round: 4
 back-from: critique
 back-by: lane
 back-count: 1
-review-gaps: "optimize: the web reads shipments only when a ticket is in one (was a board index on every page load); dropped three redundant empty-name checks and one unused variable in HuntPlan. Left: shipmentsOf/idsOf/shortHandles have no existing twin; rest of the diff reuses tag.Normalize, link.Index.Satisfied and the hunt plan."
-test-verdict: "fail: bug hunt found 5 blockers in this change"
-hunt-verdict: "fail: bughunt done at 7d1447986, 7 change findings, 5 blockers"
+review-gaps: "second pass: nothing duplicated or dead in the correction; ship group command and Record.Covers removed with it. Left: startWorker keeps its own claim loop, spawn.sh delegates to it for several tickets."
+test-verdict: "fail: bug hunt found 3 blockers in the restart of a multi-ticket worker"
+hunt-verdict: "fail: bughunt done at 6545af835, 6 change findings, 3 blockers"
 ---
 
 # Lieferung: Tickets, die zusammen getestet, abgenommen und gemergt werden, tragen ein Feld
@@ -92,3 +92,16 @@ hunt-verdict: "fail: bughunt done at 7d1447986, 7 change findings, 5 blockers"
 - **2026-12-30 09:44 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
 - **2026-12-30 09:44 · Sascha** — critique: core/worker/worker.go Records sorts per-ticket copies with an unstable sort, so the record a pane is found under need not be the ticket it was started on - use SortStableFunc.
 - **2026-12-30 09:44 · Sascha** — worked: critique on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 09:45 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 09:45 · Sascha** — worked: critique on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 09:45 · Sascha** — worked: optimize on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 09:56 · Sascha** — waiting: bug hunt (background agent) since 09:56
+- **2026-12-30 10:04 · Sascha** — bughunt: change: blocker: internal/cli/workers_continue.go:691 + core/role/builtin/jaira-dispatcher/scripts/spawn.sh:201 - class: a restart of a multi-ticket worker passes --also into a path that refuses it; example: continue steered from another computer sets parent=ticket, p.o.also comes from last.Also, spawn.sh exits 2 ('--also ... not with --parent ticket'), already at --check, so remoteHost.MayContinue/Continue never restarts a worker of several tickets; ran: bash spawn.sh --also ABCDEF --parent ticket s GHJKLM worker <repo> (exit 2), Go path read
+- **2026-12-30 10:04 · Sascha** — bughunt: change: blocker: internal/cli/workers_continue.go:795 (+ workers.go groupForStart, startWorker) - class: a restart takes the old record's also= as it is, never checking what became of those tickets; examples: (1) a carried ticket was rejected or filed away: 'jaira worker continue <first>' exits 5 'not found', and only after --check passed, so an idle old worker is already stopped (--check returns before group()); (2) after 'jaira ship rm <name> <other>' continue puts it back into the shipment, undoing the person's decision; if it is in another shipment by then, two_ships refuses after the old worker was stopped; ran: scratch test in core/role with claude-bg, a1 stopped: reject -> continue exit 5 'ticket: not found'; ship rm -> continue exit 0 and ships_with of the removed one is set again
+- **2026-12-30 10:04 · Sascha** — bughunt: change: blocker: internal/cli/workers_remote.go:937,945 - class: a restart path that drops also=; example: 'jaira worker answer' from another computer when the worker's tab is gone or it is a claude-bg session (the normal path there) calls spawnRemote(startOpts{folder: rec.Worktree}) without rec.Also, the old worker is stopped, the new one carries only the asked ticket and the other carried tickets silently have no worker (and if the asked one is not the first, the new one sits in the first one's worktree alone); read
+- **2026-12-30 10:04 · Sascha** — bughunt: change: core/role/builtin/jaira-dispatcher/scripts/reap.sh:786-790 (also close-tab.sh:218-228, spawn.sh all_done) - class: 'carried ticket is finished' is read off status only, a rejected ticket keeps its old lane; example: one carried ticket is rejected, the first is done and merged: reap.sh says 'its worker carries X too, which is not done' for good, worktree and branch are never removed; ran: jaira reject then jaira show --json (exit 0, status=backlog, rejected and filed_away set); script path read
+- **2026-12-30 10:04 · Sascha** — bughunt: change: core/role/builtin/jaira-dispatcher/scripts/spawn.sh:217 - class: the delegation to 'jaira worker start' passes its exit code through, and jaira's 3 is any validation refusal; example: 'spawn.sh --also' for a ticket whose worker runs already (or two_ships, already_starting) exits 3, which this script defines as 'no room, nothing was made' (before: 1); read
+- **2026-12-30 10:04 · Sascha** — bughunt: change: internal/cli/resume.go:77 - class: a member is skipped when it already has a note with the same text, whatever round it is from; example: a later round writes the identical 'bughunt: change: blocker: ...' or 'decision (teamlead): hunt: ...' line again: the member does not get it, and its closing line with '0 of them blockers'-less count leaves it not open (blocker) or still overdue (decision); read
+- **2026-12-30 10:05 · Sascha** — hunt report: 6 findings, all change, 3 of them blockers, notes on M9JEDZ | read whole: reap.sh, worker_test.go, workers_continue.go; rest as diff since 7d1447986 with callers | not run: the two-computer paths (parent=ticket continue beyond spawn.sh, remote answer) and reap.sh/close-tab.sh with a rejected carried ticket, those are read only
+- **2026-12-30 10:05 · Sascha** — bughunt: done at 6545af835 - fix check, 6 findings (6 change, 3 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: README.md core/gitrepo/hunt.go core/release/notes/DQTME4.md core/release/notes/M9JEDZ.md core/role/builtin/jaira-dispatcher/scripts/close-tab.sh core/role/builtin/jaira-dispatcher/scripts/reap.sh core/role/builtin/jaira-dispatcher/scripts/spawn.sh core/role/builtin/jaira-role-bughunt/SKILL.md core/role/builtin/jaira-role-lane/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/closetab_test.go core/role/reap_test.go core/role/worker_test.go core/ship/ship.go core/shipped/shipped.sha256 core/ticket/schema.go core/web/ui/dist/assets/index-DC_02WGy.js core/web/ui/dist/index.html core/web/ui/src/entities/ticket/model/types.ts core/web/ui/src/entities/ticket/ui/BoardCard.svelte core/web/ui/src/entities/ticket/ui/TicketCard.svelte core/web/ui/src/widgets/ticket-details/ui/TicketDetails.svelte core/web/web.go core/worker/worker.go core/worker/worker_test.go docs/COMMANDS.md internal/cli/flow.go internal/cli/follows_test.go internal/cli/hunt.go internal/cli/resume.go internal/cli/root.go internal/cli/setfields.go internal/cli/ship.go internal/cli/ship_test.go internal/cli/tickets.go internal/cli/web_source.go internal/cli/workers.go internal/cli/workers_continue.go internal/tui/model.go internal/tui/view.go
+- **2026-12-30 10:05 · Sascha** — testing: bug hunt 6545af835, 6 change findings (see bughunt notes on M9JEDZ). Fix: one function says which tickets a restarted worker still carries (same shipment, not done, not rejected, loadable), used by every restart path; --also works with --parent ticket; a rejected carried ticket counts as finished in reap/close-tab/spawn; spawn.sh keeps exit 3 for 'no room' only; a note is skipped on a member only when the member is ahead of the asked ticket.

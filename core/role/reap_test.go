@@ -335,6 +335,26 @@ func TestReapClosesAMergedTicket(t *testing.T) {
 	}
 }
 
+// A rejected ticket keeps its lane and is finished all the same: it does not
+// hold the worker that carried it.
+func TestReapDoesNotWaitForARejectedCarriedTicket(t *testing.T) {
+	t.Parallel()
+	r := newReapRig(t)
+	r.mergedAt(t, r.git(t, r.repo, "rev-parse", "feat/ab12cd"))
+	r.write(t, r.shown, `{"status":"done"}`)
+	r.write(t, r.shown+".EF34GH", `{"status":"backlog","rejected":{"kind":"wontdo"}}`)
+	rec := r.records(t)[0]
+	b, err := os.ReadFile(rec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.write(t, rec, string(b)+"also=EF34GH\n")
+	out := r.run(t, r.repo, "reap.sh")
+	if _, err := os.Stat(r.wt); !os.IsNotExist(err) {
+		t.Errorf("worktree still there (%v):\n%s", err, out)
+	}
+}
+
 // Every person's cockpit and every teamlead run reap.sh: while one runs, a
 // second skips the round instead of asking the forge again and racing it over
 // 'git worktree remove'. The lock dies with the run that held it.

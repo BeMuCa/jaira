@@ -198,8 +198,8 @@ if [ -n "$machine" ]; then
   }
   exec "$(cd "$(dirname "$0")" && pwd)/server.sh" start "$machine" "$slug" "$ticket" "$root"
 fi
-if [ ${#also[@]} -gt 0 ] && { [ "$lane" != worker ] || [ "$parent" = ticket ]; }; then
-  echo "--also goes with the lane worker only, and not with --parent ticket" >&2; exit 2
+if [ ${#also[@]} -gt 0 ] && [ "$lane" != worker ]; then
+  echo "--also goes with the lane worker only" >&2; exit 2
 fi
 if [ "$parent" = ticket ] && [ "$lane" != worker ]; then
   echo "--parent ticket goes with the lane worker only" >&2; exit 2
@@ -214,7 +214,13 @@ if [ ${#also[@]} -gt 0 ] && [ -z "${JAIRA_SPAWN_FROM_BINARY:-}" ]; then
   [ -z "$no_parent" ] || flags+=(--no-parent)
   [ -z "$no_worktree" ] || flags+=(--no-worktree)
   [ -z "$force" ] || flags+=(--force)
-  said="$(jaira -C "$root" worker start --json "${flags[@]}" -- "$ticket" "${also[@]}" </dev/null)" || exit $?
+  errors="$(mktemp)"; rc=0
+  said="$(jaira -C "$root" worker start --json "${flags[@]}" -- "$ticket" "${also[@]}" </dev/null 2>"$errors")" || rc=$?
+  cat "$errors" >&2
+  # 3 is this script's "no room"; jaira says 3 to every refusal.
+  [ "$rc" != 3 ] || grep -q 'no room:' "$errors" || rc=1
+  rm -f "$errors"
+  [ "$rc" = 0 ] || exit "$rc"
   jaira json get worker <<<"$said"
   exit 0
 fi
@@ -526,6 +532,8 @@ take_place() {
     shown="$(jaira -C "$w" show "${2:-$(field ticket "$1")}" --json 2>/dev/null 7>&- 6>&- 8>&-)" || rc=$?
     [ "$rc" != 5 ] || return 0
     [ "$rc" = 0 ] || return 1
+    # A carried ticket that was rejected keeps its lane and is finished all the same.
+    [ -z "${2:-}" ] || [ -z "$(jaira json get rejected.kind --default "" <<<"$shown")" ] || return 0
     [ "$("$(cd "$(dirname "$0")" && pwd)/person-lane.sh" "$w" "$(jaira json get board --default "" <<<"$shown")" \
       "$(jaira json get status --default "" <<<"$shown")" 7>&- 6>&- 8>&-)" = terminal ]
   }
@@ -1054,7 +1062,7 @@ role_request() {
 # person has answered the trust dialog, so claude gets it on its command line.
 by_ticket=""
 if [ "$parent" = ticket ]; then
-  by_ticket="/jaira-worker $ticket --parent ticket - every question goes onto the ticket, never to AskUserQuestion; push the branch after every commit, never with force, a push that fails is a note and the work goes on"
+  by_ticket="/jaira-worker $ticket${also[*]+ ${also[*]}} --parent ticket - every question goes onto the ticket, never to AskUserQuestion; push the branch after every commit, never with force, a push that fails is a note and the work goes on"
   case "$on" in
     windows) start="$start \"$by_ticket\"" ;;
     wsl)     start="wsl.exe --cd '$wt' -- bash -lic \"$claude '$by_ticket'\"" ;;

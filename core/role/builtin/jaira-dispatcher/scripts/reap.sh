@@ -785,7 +785,8 @@ for t in $tickets; do
   open=""
   for more in $(for f in "${recs[@]+"${recs[@]}"}"; do field also "$f" | tr ',' ' '; done); do
     rc=0; shown="$(jaira -C "$root" show "$more" --json 2>/dev/null)" || rc=$?
-    [ "$rc" = 5 ] || { [ "$rc" = 0 ] && [ "$(jaira json get status --default "" <<<"$shown")" = done ]; } \
+    [ "$rc" = 5 ] || { [ "$rc" = 0 ] && { [ "$(jaira json get status --default "" <<<"$shown")" = done ] \
+      || [ -n "$(jaira json get rejected.kind --default "" <<<"$shown")" ]; }; } \
       || { open="$more"; break; }
   done
   if [ -n "$open" ]; then echo "kept $t: its worker carries $open too, which is not done"; continue; fi

@@ -14,7 +14,7 @@ related: []
 follows: 01MAYY5W8QY2FQPEAEN9M9JEDZ
 commits: []
 created-at: 2026-12-30T07:10:26Z
-updated-at: 2026-12-30T09:44:59Z
+updated-at: 2026-12-30T10:05:52Z
 updated-by: Sascha
 claimed-by: NVV6MG-2629813
 claimed-at: 2026-12-30T07:38:29Z
@@ -22,14 +22,14 @@ executed-by: sonnet-5-6 medium
 outcome-what: "'jaira worker start A B' and spawn.sh --also start one worker in one worktree for several tickets (one shipment, record line also=, one place); close-tab keeps the tab while any of them is unfinished; worker, role-lane, bughunt and teamlead roles say how a group is worked."
 outcome-why: "Related small tickets each cost a worker, a worktree, a hunt and a review of their own."
 outcome-resolves: "DoD 1-4 ticked: each ticket keeps its own checklist and lanes; hunt notes count for every member; one reviewer moves each ticket and passes each gate. Checked concurrency (already-running check over all tickets), error paths (two shipments refused), unusual input, permissions (no new ones)."
-review-summary: "core/worker/worker.go Records: stable sort, the started ticket stays first"
-round: 4
-back-from: critique
+review-summary: "none"
+round: 5
+back-from: testing
 back-by: lane
 back-count: 1
-review-gaps: "optimize: the web reads shipments only when a ticket is in one (was a board index on every page load); dropped three redundant empty-name checks and one unused variable in HuntPlan. Left: shipmentsOf/idsOf/shortHandles have no existing twin; rest of the diff reuses tag.Normalize, link.Index.Satisfied and the hunt plan."
-test-verdict: "fail: bug hunt found 5 blockers in this change"
-hunt-verdict: "fail: bughunt done at 7d1447986, 7 change findings, 5 blockers"
+review-gaps: "second pass: nothing duplicated or dead in the correction; ship group command and Record.Covers removed with it. Left: startWorker keeps its own claim loop, spawn.sh delegates to it for several tickets."
+test-verdict: "fail: bug hunt found 3 blockers in the restart of a multi-ticket worker"
+hunt-verdict: "fail: bughunt done at 6545af835, 6 change findings, 3 blockers"
 ---
 
 # Ein Worker fuehrt mehrere Tickets in einer Arbeitskopie
@@ -68,3 +68,8 @@ hunt-verdict: "fail: bughunt done at 7d1447986, 7 change findings, 5 blockers"
 - **2026-12-30 09:44 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
 - **2026-12-30 09:44 · Sascha** — critique: core/worker/worker.go Records sorts per-ticket copies with an unstable sort, so the record a pane is found under need not be the ticket it was started on - use SortStableFunc.
 - **2026-12-30 09:44 · Sascha** — worked: critique on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 09:45 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 09:45 · Sascha** — worked: critique on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 09:45 · Sascha** — worked: optimize on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 10:05 · Sascha** — testing: bug hunt 6545af835, 6 change findings (see bughunt notes on M9JEDZ). Fix: one function says which tickets a restarted worker still carries (same shipment, not done, not rejected, loadable), used by every restart path; --also works with --parent ticket; a rejected carried ticket counts as finished in reap/close-tab/spawn; spawn.sh keeps exit 3 for 'no room' only; a note is skipped on a member only when the member is ahead of the asked ticket.
+- **2026-12-30 10:05 · Sascha** — worked: testing on sonnet-5-6 medium (by jaira move)

@@ -934,7 +934,11 @@ func (remoteHost) Answer(ctx context.Context, id, question, text string) error {
 		if inMainCheckout(rec) {
 			return fmt.Errorf("the answer is on the ticket, but no worker was started to read it: %s", leftAlone(rec))
 		}
-		if _, err := spawnRemote(ctx, t, startOpts{folder: rec.Worktree, check: true}); err != nil {
+		also, err := stillCarried(s, t, rec.Also)
+		if err != nil {
+			return fmt.Errorf("the answer is on the ticket, but no worker was started to read it: %w", err)
+		}
+		if _, err := spawnRemote(ctx, t, startOpts{folder: rec.Worktree, also: also, check: true}); err != nil {
 			return fmt.Errorf("the answer is on the ticket, but no worker could be started to read it; start the ticket again: %w", err)
 		}
 		if tab != "" {
@@ -942,7 +946,7 @@ func (remoteHost) Answer(ctx context.Context, id, question, text string) error {
 				return fmt.Errorf("the answer is on the ticket, but its worker could not be ended to start one that reads it: %w", err)
 			}
 		}
-		if _, err := spawnRemote(ctx, t, startOpts{folder: rec.Worktree}); err != nil {
+		if _, err := spawnRemote(ctx, t, startOpts{folder: rec.Worktree, also: also}); err != nil {
 			return fmt.Errorf("the answer is on the ticket, but no worker could be started to read it; start the ticket again: %v", err)
 		}
 		return nil

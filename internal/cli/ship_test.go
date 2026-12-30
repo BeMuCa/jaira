@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -298,5 +299,38 @@ func TestANewGroupNeverTakesAnExistingName(t *testing.T) {
 	second, err := groupTickets(s, []string{a, c})
 	if err != nil || second == first {
 		t.Fatalf("the new group is %q, the old one %q: %v", second, first, err)
+	}
+}
+
+// A restarted worker carries only what is still open in its shipment: not what
+// the person rejected or took out.
+func TestARestartCarriesOnlyWhatIsStillOpenInTheShipment(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("JAIRA_HOME", t.TempDir())
+	t.Setenv("JAIRA_USER", "ada")
+	gitRun(t, dir, "init", "-q")
+	mustCLI(t, dir, "init")
+	var hs []string
+	for _, title := range []string{"a", "stays", "taken out", "rejected"} {
+		id := createTicket(t, dir, title)
+		hs = append(hs, id[len(id)-6:])
+	}
+	mustCLI(t, dir, append([]string{"ship", "create", "batch"}, hs...)...)
+	mustCLI(t, dir, "ship", "rm", "batch", hs[2])
+	mustCLI(t, dir, "reject", hs[3], "--why", "not wanted", "--force")
+	s, err := ticket.At(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := s.Load(hs[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	was := g.dir
+	g.dir = dir
+	defer func() { g.dir = was }()
+	got, err := stillCarried(s, a, strings.Join(append(hs[1:], "ZZZZZZ"), ","))
+	if err != nil || !slices.Equal(got, hs[1:2]) {
+		t.Errorf("carries %v, want %v: %v", got, hs[1:2], err)
 	}
 }

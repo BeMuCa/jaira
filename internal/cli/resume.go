@@ -2,7 +2,6 @@ package cli
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 	"time"
 
@@ -72,7 +71,9 @@ the closing line only on a ticket whose code it lists.`,
 						notRead = append(notRead, ticket.Handle(m.ID))
 						continue
 					}
-					if !slices.ContainsFunc(ticket.Notes(m.Body), func(n ticket.Note) bool { return strings.TrimSpace(n.Text) == text }) {
+					// A copy the member already has from a run that failed
+					// halfway: it is ahead of the ticket, which is written last.
+					if timesNoted(m, text) <= timesNoted(t, text) {
 						if _, err := s.Mutate(m.ID, add); err != nil {
 							return fail(ExitError, "note_shipment", "not noted on %s of its shipment, nor on %s: %v", ticket.Handle(m.ID), ticket.Handle(t.ID), err)
 						}
@@ -298,4 +299,14 @@ func progressNotes(body string) []string {
 		}
 	}
 	return out
+}
+
+// timesNoted is how often t carries a note with exactly this text.
+func timesNoted(t *ticket.Ticket, text string) (n int) {
+	for _, note := range ticket.Notes(t.Body) {
+		if strings.TrimSpace(note.Text) == text {
+			n++
+		}
+	}
+	return n
 }
