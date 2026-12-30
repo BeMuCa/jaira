@@ -20,7 +20,7 @@ related: []
 follows: 01MASMA07SK7MJ3G0NR74PGXHM
 commits: []
 created-at: 2026-12-27T11:07:30Z
-updated-at: 2026-12-30T04:19:05Z
+updated-at: 2026-12-30T04:21:22Z
 updated-by: Berk
 claimed-by: GFSJHW-460808
 claimed-at: 2026-12-30T03:20:28Z
@@ -187,3 +187,4 @@ review-check: |-
 - **2026-12-30 04:18 · Berk** — bughunt: change: core/refsync/refsync.go:1700 - class: under JAIRA_USER Box.ID is nil, so line() takes every line that name finds, and the check for another computer is off for joining and for off. Example: the line is "anna: dev, id, key" of another computer; on a second computer JAIRA_USER=dev "jaira inbox" puts the key of that computer on her line unasked, and JAIRA_USER=dev "jaira mailbox off" switches her mailbox off (exit 0); without JAIRA_USER both are refused. Not marked a blocker: the variable is a statement of who acts, and the comment on Box.ID says this is meant; but the help and docs/COMMANDS.md say a name alone is not enough and name no exception. blame: fe2b9e0b2. ran: two clones of a local bare remote, each with its own JAIRA_HOME
 - **2026-12-30 04:18 · Berk** — hunt report: 2 findings, both change, 1 of them a blocker, as notes here | read as a diff 52a282e91..fe2b9e0b2 with what it touches: core/inbox/mailbox.go and core/people/people.go nearly whole, the send and trust paths of core/inbox, core/identity/name.go, the callers in core/refsync, internal/cli and internal/tui | not tried: the Chat tab and jaira web by hand, read only; jaira hunt said read: limit, the reading was ordered by the teamlead all the same, and whoever started the hunt said no more about the ticket than that
 - **2026-12-30 04:18 · Berk** — bughunt: done at fe2b9e0b2 - fix check, 2 findings (2 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/inbox/box.go core/inbox/mailbox.go core/people/people.go core/refsync/refsync.go internal/cli/mailbox.go internal/cli/mailbox_test.go
+- **2026-12-30 04:21 · Berk** — teamlead 2026-12-30: root fix in people.Entry accepted (a line with a key belongs to a computer only by its id or its own key), with its price: a second computer of the same person whose key is not listed yet needs 'jaira whoami --set <name>' and '--join' once. Berk is told. origin/master (PR 420) is merged before the last reading, because it conflicts in the same file.
