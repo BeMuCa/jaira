@@ -21,7 +21,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:01Z
-updated-at: 2026-12-30T11:29:54Z
+updated-at: 2026-12-30T11:36:32Z
 updated-by: Berk
 claimed-by: 7ZB172-worker
 claimed-at: 2026-12-30T11:03:08Z
@@ -95,3 +95,4 @@ back-count: 1
 - **2026-12-30 11:29 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
 - **2026-12-30 11:29 · Berk** — worked: critique on opus-5-6 low (by jaira move)
 - **2026-12-30 11:29 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
+- **2026-12-30 11:36 · Berk** — bughunt: change: blocker: core/settings/recurring.go:267 - class: an "every" that is JSON null, for each interval kept under it (all but fetch and snapshot); json.Unmarshal of null into the made map (line 261) succeeds and sets it to nil, so the write into it panics; example: settings.json {"every":null}, then any time typed on the page (saveInterval -> SetInterval) crashes with "assignment to entry in nil map"; the Intervals type before this correction made its own map and did not; ran: go test with a scratch test calling SetInterval("board-refs","1m") on that file (panic at recurring.go:267)
