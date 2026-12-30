@@ -900,7 +900,7 @@ func showForLane(cmd *cobra.Command, s *ticket.Store, env gate.Env, t *ticket.Ti
 	var model settings.AgentModel
 	var modelSource string
 	if l.ModelTier != "" {
-		model, modelSource = settings.Load().ModelFor(s.Root, l.ModelTier)
+		model, modelSource = settings.Load().ModelForTicket(s.Root, l.ModelTier, t.Model)
 	}
 
 	if g.jsonOut {

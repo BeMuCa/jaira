@@ -119,7 +119,8 @@ and nothing else may.
 Every other lane name starts /jaira-role-lane <ticket-id> <lane>. Each agent
 starts on the model and effort the project's .jaira/models gives it, else
 "models" in ~/.jaira/settings.json, else the account's default: the dispatcher
-and worker on the worker model, a lane on its tier's.
+and worker on the worker model, a lane on its tier's. A ticket with a model of its own ('jaira set <id> model=...')
+goes before both, for the dispatcher, the worker and the cheap lanes.
 
 A new worktree is set up by the repository's own .jaira/worktree-setup when it
 is there and executable, called as
@@ -1000,7 +1001,7 @@ if [ "$lane" = explain ] || [ "$lane" = discuss ]; then
   fi
 fi
 # The model and effort the agent starts on. The dispatcher and a worker start on
-# the worker model 'jaira roles list' names; any other lane starts on the model
+# the ticket's own model, else the worker model 'jaira roles list' names; any other lane starts on the model
 # its tier has, which 'jaira show --for-lane' names (.jaira/models, else
 # settings.json "models"); where neither names one, no flag and the account
 # default. explain and discuss keep the chat model above, with no effort;
@@ -1012,7 +1013,12 @@ case "$lane" in
   explain|discuss) model="$chat_model" ;;
   pr) ;;
   dispatch|worker)
-    roles="$(jaira -C "$wt" roles list --json 2>/dev/null)" || roles=""
+    # The ticket's own model goes first, so the ticket is asked. A jaira that
+    # does not know that yet names no source: then the project's worker model.
+    roles="$(jaira -C "$wt" show "$ticket" --json 2>/dev/null)" || roles=""
+    if [ -z "$(jaira json get worker_model_source --default "" <<<"$roles" 2>/dev/null)" ]; then
+      roles="$(jaira -C "$wt" roles list --json 2>/dev/null)" || roles=""
+    fi
     model="$(jaira json get worker_model --default "" <<<"$roles" 2>/dev/null)" || model=""
     effort="$(jaira json get worker_effort --default "" <<<"$roles" 2>/dev/null)" || effort=""
     ;;

@@ -8,6 +8,7 @@ import (
 	"github.com/BeMuCa/jaira/core/gate"
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/people"
+	"github.com/BeMuCa/jaira/core/settings"
 	"github.com/BeMuCa/jaira/core/shortpath"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
@@ -231,6 +232,15 @@ func fieldChange(s *ticket.Store, who *people.List, assignments []string, append
 						"mode is %q or empty, got %q", ticket.ModeConversational, v)
 				}
 				v = canon
+			}
+			// The model goes onto a command line, so only what reads as one
+			// is stored, in one spelling.
+			if k == ticket.FieldModel {
+				m, err := settings.ParseModel(v)
+				if err != nil {
+					return fail(ExitUsage, "bad_model", "%v", err)
+				}
+				v = strings.TrimSpace(m.Model + " " + m.Effort)
 			}
 			// A shipment name is a tag's: typed two ways it is two shipments.
 			if k == ticket.FieldShipsWith && strings.TrimSpace(v) != "" {

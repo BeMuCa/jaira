@@ -9496,6 +9496,17 @@ describe('the Acceptance pane', () => {
     expect(all.some(x => x.includes('Light: ● red'))).toBe(false)
   })
 
+  test("the pane names the model a ticket's worker starts on", async ($, on) => {
+    const w = world(on, { herdr: true })
+    w.tickets = [{ ...SIGNOFF, dod_complete: true, model: 'sonnet high' }]
+    w.shows.MG677R = { title: 'cache key' }
+    await startSession($)
+    await w.clock.advance(60_000)
+    const pane = await acceptancePane($, await $.ui.mount(BAND), 'MG677R')
+    await w.clock.settle()
+    expect((await texts(pane)).some(x => x.includes('MG677R') && x.includes('Model sonnet high'))).toBe(true)
+  })
+
   test('the head says what the ticket is for, what was done and why; the history how it got here', async ($, on) => {
     const w = world(on, { herdr: true })
     w.tickets = [{ ...SIGNOFF, goal: 'Two branches never share a cache entry.', review: { verdict: 'accept', gaps: 'note: a test is missing' } }, HUMAN, WORKING]

@@ -518,7 +518,7 @@ the project, or `~/.claude/skills/...` when the roles were installed globally.
    <lane> of ticket <id>.")`, with `model` and `effort` from the lane's
    `--for-lane` payload (leave `effort` out when it is empty; for a full id
    pass its family, `sonnet` for `claude-sonnet-5-6`). Is `model` empty
-   there and you run on `worker_model` of `jaira roles list --json`? Then pass
+   there and your system prompt names a sonnet or haiku model? Then pass
    `model: opus`: without one the agent gets your model, and the review
    would run on the model it is there to check. It dies with
    you; say so.

@@ -22,6 +22,7 @@ import (
 	"github.com/BeMuCa/jaira/core/link"
 	"github.com/BeMuCa/jaira/core/project"
 	"github.com/BeMuCa/jaira/core/release"
+	"github.com/BeMuCa/jaira/core/settings"
 	"github.com/BeMuCa/jaira/core/ship"
 	"github.com/BeMuCa/jaira/core/tag"
 	"github.com/BeMuCa/jaira/core/ticket"
@@ -189,11 +190,11 @@ func followsAcrossBoards(s *ticket.Store, t *ticket.Ticket, chosen bool) string 
 
 func newCreateCmd() *cobra.Command {
 	var (
-		title, goalV, contextV, assignee, laneID, tier, body, follows, parent, board string
-		blockedBy, tags, related, dods                                               []string
-		shortPath, shortPathWhy                                                      string
-		ready                                                                        bool
-		mine                                                                         bool
+		title, goalV, contextV, assignee, laneID, tier, body, follows, parent, board, model string
+		blockedBy, tags, related, dods                                                      []string
+		shortPath, shortPathWhy                                                             string
+		ready                                                                               bool
+		mine                                                                                bool
 	)
 	cmd := &cobra.Command{
 		Use:   "create <title>",
@@ -251,7 +252,7 @@ follows is on another one.`,
 			}
 			c, err := makeTicket(s, peopleList(), newTicket{
 				Title: title, Goal: goalV, Context: contextV, Assignee: assignee, Mine: mine,
-				Lane: laneID, Board: board, BoardGiven: cmd.Flags().Changed("board"), Tier: tier, Body: body,
+				Lane: laneID, Board: board, BoardGiven: cmd.Flags().Changed("board"), Tier: tier, Model: model, Body: body,
 				Follows: follows, Parent: parent, DoD: dods, BlockedBy: blockedBy, Related: related, Tags: tags,
 				ShortPath: shortPath, ShortPathWhy: shortPathWhy,
 			}, time.Now())
@@ -365,6 +366,7 @@ follows is on another one.`,
 	f.StringVar(&laneID, "lane", "", "lane to create in; only lanes the board opened for new tickets (default: backlog)")
 	f.StringVar(&board, "board", "", boardFlagUsage)
 	f.StringVar(&tier, "tier", "", "model tier alias for agentic lanes")
+	f.StringVar(&model, "model", "", "model and optional effort this ticket's worker starts on, as \"sonnet high\"")
 	f.StringVar(&shortPath, "short-path", "", "bugfix: a small fix goes past the lanes that say bugfix-skips; needs --short-path-why")
 	f.StringVar(&shortPathWhy, "short-path-why", "", "one sentence: why the risk of the short path is acceptable")
 	f.StringVar(&body, "body", "", "markdown body")
@@ -761,6 +763,10 @@ there are as notes_total.`,
 			sh, shipped := shipments[t.ShipsWith]
 			if g.jsonOut {
 				j := showJSON(t, env.Lanes, path, shownName)
+				// What a worker of this ticket starts on, and why: spawn.sh
+				// reads it here.
+				m, source := settings.Load().ModelForTicket(s.Root, settings.ModelWorker, t.Model)
+				j["worker_model"], j["worker_effort"], j["worker_model_source"] = m.Model, m.Effort, source
 				if shipped {
 					j["shipment"] = sh
 				}
@@ -866,6 +872,14 @@ func printDetail(w io.Writer, t *ticket.Ticket, env gate.Env, notesLast int, shi
 	row("updated by", shownName(t.UpdatedBy))
 	row("executed", t.ExecutedBy)
 	row("tier", t.ModelTier)
+	// The ticket's own model, and only that: without one nothing changes.
+	if t.Model != "" {
+		if m, err := settings.ParseModel(t.Model); err != nil {
+			row("model", t.Model+" — no model, ignored")
+		} else {
+			row("model", m.String()+" (from the ticket)")
+		}
+	}
 	// Next to the tier because it is the same kind of statement: how this
 	// ticket is to be worked, not what it holds. Whoever set the mode has to
 	// be able to see it is still on — that is the whole point of it living on
@@ -1574,6 +1588,16 @@ func nextLaneIDs(t *ticket.Ticket, lanes *lane.Set) []string {
 	return ids
 }
 
+// usableModel is a ticket's model as an agent is started on it, "" for one no
+// agent is started on, so that no reader shows it as the model in use.
+func usableModel(v string) string {
+	m, err := settings.ParseModel(v)
+	if err != nil || m.Model == "" {
+		return ""
+	}
+	return strings.TrimSpace(m.Model + " " + m.Effort)
+}
+
 // backJSON is the last send-back as jaira recorded it, as show --json and
 // the --for-lane payload both print it.
 func backJSON(t *ticket.Ticket) map[string]any {
@@ -1618,6 +1642,7 @@ func ticketJSONAs(t *ticket.Ticket, lanes *lane.Set, name func(string) string) m
 		"assignee":           name(t.Assignee),
 		"executed_by":        t.ExecutedBy,
 		"mode":               t.Mode,
+		"model":              usableModel(t.Model),
 		"goal":               t.Goal,
 		"context":            t.Context,
 		"definition_of_done": t.DoD,

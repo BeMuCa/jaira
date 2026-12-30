@@ -172,10 +172,20 @@ func (r *workerRig) ls(t *testing.T, args ...string) []listed {
 // role, model and parent, listed with its state, read, and stopped.
 func TestWorkerStartsListsReadsAndStops(t *testing.T) {
 	t.Parallel()
-	for _, starter := range []string{"herdr", "claude-bg"} {
-		t.Run(starter, func(t *testing.T) {
+	for _, c := range []struct{ starter, own, want string }{
+		{"herdr", "", `--model '?sonnet'? --effort high`},
+		{"claude-bg", "", `--model '?sonnet'? --effort high`},
+		// The ticket's own model goes before the machine's.
+		{"herdr", "haiku", `--model '?haiku'?( |$)`},
+		{"claude-bg", "opus max", `--model '?opus'? --effort max`},
+	} {
+		starter := c.starter
+		t.Run(starter+" "+c.own, func(t *testing.T) {
 			t.Parallel()
 			r := newWorkerRig(t, starter)
+			if c.own != "" {
+				r.must(t, "set", r.handle, "model="+c.own)
+			}
 			if err := os.MkdirAll(filepath.Join(r.home, ".jaira"), 0o755); err != nil {
 				t.Fatal(err)
 			}
@@ -200,8 +210,8 @@ func TestWorkerStartsListsReadsAndStops(t *testing.T) {
 			if got, want := r.read("a1/request"), "/jaira-worker "+r.handle+" --parent uds:"+sock+" - every question goes to uds:"+sock; !strings.HasPrefix(got, want) {
 				t.Errorf("asked %q, want %q...", got, want)
 			}
-			if got := r.read("a1/started"); !regexp.MustCompile(`--model '?sonnet'? --effort high`).MatchString(got) || !strings.Contains(got, "claude") {
-				t.Errorf("started %q, want the worker model and effort", got)
+			if got := r.read("a1/started"); !regexp.MustCompile(c.want).MatchString(got) || !strings.Contains(got, "claude") {
+				t.Errorf("started %q, want %s", got, c.want)
 			}
 			if got := r.read("a1/label"); got != r.handle+"/worker" {
 				t.Errorf("labelled %q", got)

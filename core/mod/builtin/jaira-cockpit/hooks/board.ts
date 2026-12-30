@@ -72,6 +72,9 @@ export type Waiting = {
   // The short path the ticket is on (short-path: bugfix), why somebody took
   // it, and what nobody checked on it; undefined on the full path.
   shortPath?: { name: string; why: string; notChecked: string[] }
+  // The model and effort the ticket names for its worker (ticket field
+  // model); undefined where the project's choice counts.
+  model?: string
 }
 
 export type Counts = { worker: number; review: number; person: number }
@@ -109,6 +112,7 @@ type Ticket = {
   review_round?: number
   short_path?: string
   short_path_why?: string
+  model?: string
   not_checked?: string[]
   updated_at?: string
   // The tickets it waits for, by id or handle.
@@ -445,6 +449,7 @@ export function snapshotOf(
       findingsKnown: verdict === '' || sameRound(t) || reviewGaps(t) !== undefined,
       gaps: verdict === '' ? '' : reviewGaps(t) ?? '',
       ...(sameRound(t) ? {} : { reviewedIn: t.review_round }),
+      ...(t.model ? { model: oneLine(t.model) } : {}),
       ...(t.short_path ? { shortPath: { name: t.short_path, why: oneLine(t.short_path_why), notChecked: t.not_checked ?? [] } } : {}),
     })
   }
