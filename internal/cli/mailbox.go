@@ -29,7 +29,8 @@ person said so.
 The mailbox is yours, not the computer's: another computer of yours joins it by
 itself once 'jaira whoami' there knows that you are that person ('--join'), and
 'jaira people trust' confirms its key. A name alone is not enough: two people can
-have the same git name, and one could then read what is meant for the other.
+have the same git name, and one could then read what is meant for the other. Only
+JAIRA_USER, which says who is acting, is taken at its word.
 
 'jaira mailbox off' switches it off, on all your computers:
 - New messages to you are refused, and the sender is told. Nothing is kept for

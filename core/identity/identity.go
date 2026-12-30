@@ -30,9 +30,17 @@ func Lookup(dir string) (*people.List, people.Me) {
 	return People(dir), Me(dir)
 }
 
+// OwnKey reads the word of this computer's message key in the jaira home directory, ""
+// for none. core/inbox, which keeps the key and imports this package, sets it.
+var OwnKey = func(home string) string { return "" }
+
 // Me is what this computer knows of the person at dir without the people list.
 func Me(dir string) people.Me {
-	return people.Me{ID: UserID(), Git: gitConfig(dir, "user.name"), Email: gitConfig(dir, "user.email")}
+	me := people.Me{ID: UserID(), Git: gitConfig(dir, "user.name"), Email: gitConfig(dir, "user.email")}
+	if f := userFile("user-id"); f != "" {
+		me.Key = OwnKey(filepath.Dir(f))
+	}
+	return me
 }
 
 // currentIn is Current from what was already read, so Aliases asks git for

@@ -18,6 +18,7 @@ import (
 
 	"filippo.io/age"
 
+	"github.com/BeMuCa/jaira/core/identity"
 	"github.com/BeMuCa/jaira/core/people"
 	"github.com/BeMuCa/jaira/core/ticket"
 )
@@ -99,6 +100,16 @@ func (m *machine) key() Key { return newKey(m.box.Recipient(), m.sign.Public().(
 type machineFile struct {
 	Age  string `json:"age"`
 	Sign []byte `json:"sign"` // the ed25519 seed
+}
+
+func init() {
+	identity.OwnKey = func(home string) string {
+		m, err := loadMachine(home)
+		if err != nil {
+			return ""
+		}
+		return m.key().Word
+	}
 }
 
 // loadMachine reads this computer's keys. fs.ErrNotExist means it has none yet.

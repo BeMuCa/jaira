@@ -357,6 +357,25 @@ func TestAGitNameAloneIsNotThePerson(t *testing.T) {
 			}
 		})
 	}
+	// Jaira puts the id of a computer with a chosen name on a line by itself: not on hers.
+	t.Run("her line has no id, and he a name", func(t *testing.T) {
+		name = ""
+		bob := setup(t)
+		if err := os.WriteFile(filepath.Join(bob+"-home", "name"), []byte("bob\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		before := strings.Split(peopleOn(t, bob), "\ndev: ")[1]
+		typed(t, bob, "", "fetch")
+		if n := keys(t, bob); n != 1 {
+			t.Errorf("%d keys, want hers alone:\n%s", n, peopleOn(t, bob))
+		}
+		typed(t, bob, "", "whoami", "--set", "bob")
+		typed(t, bob, "", "mailbox", "on")
+		typed(t, bob, "", "mailbox", "off")
+		if after := peopleOn(t, bob); !strings.Contains(after, "\ndev: "+strings.SplitN(before, "\n", 2)[0]+"\n") || !strings.Contains(after, "\nbob: ") {
+			t.Errorf("her line was %q, now:\n%s", before, after)
+		}
+	})
 	name = "anna"
 	t.Run("it is them", func(t *testing.T) {
 		bob := setup(t)

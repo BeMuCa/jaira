@@ -389,8 +389,8 @@ func (l *List) Rename(old, to string) error {
 }
 
 // Me is what a computer knows of the person at it: their user id, and git's
-// names for them.
-type Me struct{ ID, Git, Email string }
+// names for them. Key is the word of the computer's own message key, "" while it has none.
+type Me struct{ ID, Git, Email, Key string }
 
 // ByID is the person whose entry carries the user id, or nil.
 func (l *List) ByID(id string) *Person {
@@ -406,13 +406,14 @@ func (l *List) ByID(id string) *Person {
 }
 
 // Entry is the person me is: the one carrying their id, else one git's names
-// find that carries nobody's id yet. An entry with other ids only is another
-// computer's, and whether that is the same human only they can say.
+// find that carries nobody's id yet. An entry with other ids or other keys only is
+// another computer's, and whether that is the same human only they can say: git names
+// can be shared, and who is on an entry with a key can get what is written to it.
 func (l *List) Entry(me Me) *Person {
 	if p := l.ByID(me.ID); p != nil {
 		return p
 	}
-	if p := l.ByGit(me); p != nil && !p.HasID() {
+	if p := l.ByGit(me); p != nil && !p.HasID() && (len(p.Keys) == 0 || slices.Contains(p.Keys, me.Key)) {
 		return p
 	}
 	return nil
