@@ -36,8 +36,8 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-11-26T10:47:18Z
-updated-at: 2026-11-26T10:47:43Z
-updated-by: Berk
+updated-at: 2026-12-30T02:30:19Z
+updated-by: BeMuCa
 ---
 
 # Marketplace: was es schon gibt, wie andere es machen, und eine Einschaetzung
@@ -56,4 +56,20 @@ updated-by: Berk
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 ## Progress
-
+- **2026-12-30 02:30 · BeMuCa** — jaira update found a ticket file in the checkout jAIra that says something else, and left this ticket as it is.
+  A copy of the file: ~/.jaira/state/jAIra-c2c87faa/outbox/refused/01M8BQF1BNAA3HVPZEXXNZJQ51-20261230T023019.321922075.md
+  '-' is only here, '+' only in the file; notes like this one that only stand here are left out:
+  > @@ -33,10 +33,11 @@ definition-of-done: Beim Diskussions-Ticket zum Marketplace gelesen und besproch
+  >  tags:
+  >    - docs
+  >  blocked-by: []
+  > -related: []
+  > +related:
+  > +  - 01M8BQFBMS778FE9WK6YDAW7WP
+  >  commits: []
+  >  created-at: 2026-11-26T10:47:18Z
+  > -updated-at: 2026-11-26T10:47:43Z
+  > +updated-at: 2026-11-26T10:47:45Z
+  >  updated-by: Berk
+  >  ---
+  >
