@@ -16,7 +16,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:17Z
-updated-at: 2026-12-30T05:28:44Z
+updated-at: 2026-12-30T05:28:47Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -45,7 +45,7 @@ claimed-at: 2026-12-30T05:26:44Z
 
 - [x] leaveEmptyLane beside setFilterTerm, called where a filter is set (enter, esc, pickers)
 - [x] test over the table: nearest, tie, no hit, single hit, no filter; pickers; arrows and reload
-- [ ] release note
+- [x] release note
 
 ## Progress
 
