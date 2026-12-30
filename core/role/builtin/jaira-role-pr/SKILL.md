@@ -284,6 +284,25 @@ apart by what they say, and a rung answered early answers wrong.
 Everything below takes that repository as `<owner/repo>`: every rung leaves you
 holding one, so every command below names it.
 
+## A shipment leaves on one branch
+
+`jaira show <id> --json` with a `shipment` of more than one ticket: they are
+accepted together and arrive in one pull request. Do not open one for a single
+member. Once every one of them is in done (or, where `pr_when` says signoff,
+that far), let jaira write the branch and work on that one, in a worktree of
+its own:
+
+```bash
+jaira ship branch <name> --base <remote>/<branch>    # prints the branch
+```
+
+It merges the members' branches without squash, so every commit keeps its
+author and its ticket id. Exit 3 `ship_conflict` names the two tickets: stop
+and hand it to the worker of the second, who merges the other side into its
+branch. A ticket that came back was taken out (`jaira ship rm`); the branch is
+written again without it, under the next name. The description gives each
+ticket a paragraph of its own.
+
 ## File the finished tickets away
 
 The pull request shows each ticket's file as the branch last committed it. The
@@ -495,7 +514,8 @@ jaira show <id> --json
   handle (the list from **File the finished tickets away**) gets Why, What and
   How to check for each of them, under its handle — the title names the ticket
   you were invoked with, the body all of them. `jaira show <ID> --json` reads a
-  filed ticket too, off its logbook file.
+  filed ticket too, off its logbook file. A shipment's pull request gives each
+  ticket its own paragraph.
 - **Why**: the ticket's context and goal, in the ticket's own words. A reviewer
   who was not in the session reads this first.
 - **What**: outcome-what and outcome-resolves.

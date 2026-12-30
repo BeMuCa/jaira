@@ -212,6 +212,12 @@ export const t = {
   staysInLane: (id: string, lane: string) => `${id} stays in ${lane}; nothing was moved.`,
   prStarted: (id: string, branch: string) => `${id}: opening the pull request for ${branch} in a Herdr tab`,
   acceptedNoPr: (id: string, hint: string) => `${id} accepted; ${hint}`,
+  shipWaits: (name: string, done: number, total: number, open: string[]) => `shipment ${name}: ${done} of ${total} accepted - no pull request until all are (${open.join(', ')})`,
+  shipConflict: (name: string, why: string) => `the branches of shipment ${name} do not merge: ${why}`,
+  shipConflictFor: (id: string, why: string) => `jaira-cockpit: ${id}: your shipment's branches do not merge - ${why}`,
+  shipLeft: (name: string, out: string[]) => `${out.join(', ')} taken out of shipment ${name}, the others go on ('jaira ship add ${name} <id>' puts one back)`,
+  shipNotReady: (name: string, why: string[]) => `Accept all ${name} moved nothing: ${why.join('; ')}`,
+  shipTitle: (name: string, n: number) => `Accept all of ${name}: ${n} tickets - press the button again to accept them`,
   prWaits: (branch: string, pending: string[]) => `no pull request for ${branch} yet: ${pending.join(', ')} not in done`,
   prUnchecked: (why: string) => `pull requests not checked (${why})`,
   // A ticket the branch names that no board lists and that is not filed away.

@@ -18,6 +18,9 @@ const EN = {
   // The band and the panes' main buttons.
   viewAcceptance: 'View acceptance',
   readExplanation: 'Read the explanation',
+  shipMark: (name: string, done: number, total: number) => `${name}: ${done} of ${total} accepted`,
+  acceptAll: (name: string) => `Accept all (${name})`,
+  confirmAll: (name: string, n: number) => `Confirm: accept ${n} of ${name}`,
   answer: 'Answer question',
   discuss: 'Talk it over',
   readDecision: 'Read the decision',
@@ -136,6 +139,9 @@ const s = (n: number, one: string, many: string) => (n === 1 ? one : many)
 const DE: Words = {
   viewAcceptance: 'Abnahme ansehen',
   readExplanation: 'Erklärung lesen',
+  shipMark: (name: string, done: number, total: number) => `${name}: ${done} von ${total} abgenommen`,
+  acceptAll: (name: string) => `Alle annehmen (${name})`,
+  confirmAll: (name: string, n: number) => `Bestätigen: ${n} aus ${name} annehmen`,
   answer: 'Frage beantworten',
   discuss: 'Im Chat besprechen',
   readDecision: 'Entscheidung lesen',
@@ -270,6 +276,9 @@ const r = (n: number, one: string, few: string, many: string) =>
 const RU: Words = {
   viewAcceptance: 'Посмотреть приёмку',
   readExplanation: 'Читать объяснение',
+  shipMark: (name: string, done: number, total: number) => `${name}: принято ${done} из ${total}`,
+  acceptAll: (name: string) => `Принять все (${name})`,
+  confirmAll: (name: string, n: number) => `Подтвердить: принять ${n} из ${name}`,
   answer: 'Ответить на вопрос',
   discuss: 'Обсудить в чате',
   readDecision: 'Читать решение',

@@ -222,7 +222,7 @@ func (r *Repo) memberBranch(m Member, base string) (string, error) {
 		var local, remote []string
 		for _, ref := range strings.Fields(holders) {
 			switch {
-			case strings.HasSuffix(ref, "/HEAD") || strings.HasPrefix(ref, "refs/heads/"+CombinedPrefix) || strings.Contains(ref, "/"+CombinedPrefix):
+			case strings.HasSuffix(ref, "/HEAD") || strings.HasPrefix(ref, "refs/heads/"+CombinedPrefix) || strings.Contains(ref, "/"+CombinedPrefix): //wintrap:ok git refnames
 			case strings.HasPrefix(ref, "refs/heads/"):
 				local = append(local, ref)
 			default:

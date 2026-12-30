@@ -18,7 +18,7 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-12-28T18:21:43Z
-updated-at: 2026-12-30T19:02:53Z
+updated-at: 2026-12-30T19:47:27Z
 updated-by: Sascha
 worker-on: "73ae-5413-18d7-ffe3-8431 2026-12-30T19:00:07Z"
 claimed-by: NVV6MG-1838849
@@ -49,3 +49,5 @@ claimed-at: 2026-12-30T19:00:23Z
 - **2026-12-30 18:59 · Sascha** — Teamlead 2026-12-30: subagents on sonnet/haiku; blockers only, edges as notes; touched tests through 'heavy'; push to origin, no PR.
 - **2026-12-30 19:00 · Sascha** — parent session: uds:/run/user/1001/cc-socks/2189739.sock
 - **2026-12-30 19:02 · Sascha** — plan: (1) core/gitrepo/combine.go + 'jaira ship branch <name> --base' merges member branches (merge commits, merge-tree, no checkout) into jaira-ship-<name>; conflict names both tickets. (2) 'jaira ship accept <name> [--yes]' lists title+open notes, moves each via move's own gates. (3) cockpit: decideStep uses the shipment's branch only when all members arrived, says 'N of M accepted'; Accept all button; give back takes the ticket out of the shipment (DoD 'come back, others go on'); conflict -> ticket's worker. (4) PR role text, docs, note, shipped.sha256. Web: Execute runs through the cockpit, so same behaviour; no Accept-all button on the web page (would need a new signed phone message) - reported as edge.
+- **2026-12-30 19:31 · Sascha** — waiting: claude plugin test of the cockpit (background shell) since 19:31
+- **2026-12-30 19:47 · Sascha** — waiting: cockpit test chunks (bezhgufhr) and core/role go tests (bhcl24mrz), background shells, since 19:47

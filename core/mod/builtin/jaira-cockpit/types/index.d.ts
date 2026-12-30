@@ -97,6 +97,8 @@ declare module 'claude-code' {
       noticeOf: { text: string; id: string; lane: string } | null
       // What the message pane shows: an error, or an explanation, whole.
       message: { title: string; text: string } | null
+      // The shipment whose Accept all was pressed once: the next press accepts it.
+      confirmShip: string | null
       // The explanation the explanation pane shows, with its ticket, and
       // the ticket the own-answer pane asks about.
       explaining: { id: string; text: string; decided?: string; question?: true } | null

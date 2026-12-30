@@ -172,6 +172,8 @@ type World = {
   // forge's answer for its pull requests (null: the tool failed), origin
   // (null: none), `git config jaira.forge`, and `jaira next --all`.
   ahead: number
+  // What 'jaira ship show' and 'ship branch' answer.
+  ship?: { show?: object; conflict?: string }
   prs: unknown[] | null
   origin: string | null
   forge: string
@@ -714,6 +716,9 @@ function world(on: On, opts: { board?: boolean; herdr?: boolean; store?: Record<
       w.tickets = w.tickets.map(x => ((x as { handle: string }).handle === args[1] ? { ...(x as object), status: args[3] } : x))
       return ok()
     }
+    if (cmd === 'jaira' && args[0] === 'ship' && args[1] === 'show') return ok(JSON.stringify(w.ship?.show ?? {}))
+    if (cmd === 'jaira' && args[0] === 'ship' && args[1] === 'branch') return w.ship?.conflict !== undefined ? failed(w.ship.conflict) : ok(JSON.stringify({ branch: 'jaira-ship-s1', merged: true }))
+    if (cmd === 'jaira' && args[0] === 'ship' && args[1] === 'rm') return ok(JSON.stringify({ removed: [args[3]] }))
     if (cmd === 'gh' || cmd === 'glab') return ok(JSON.stringify(w.prs))
     if (cmd === 'jaira' && (args[0] === 'away' || args[0] === 'back')) return whereabouts(w, args)
     if (cmd === 'jaira' && args[0] === 'mandate') return mandated(w, args)
@@ -12176,5 +12181,78 @@ describe('where the person is (E38458)', () => {
     w.hangs = /jaira away --until/
     await $.prompt.submit(says('ich bin weg bis 18:30'))
     expect(w.opened.at(-1)).toMatchObject({ id: 'cockpit-message', title: 'Where you are failed' })
+  })
+})
+
+// A shipment (0MTVN8): accepted as one, one pull request at the end.
+describe('a shipment', () => {
+  const TWO = { ...SIGNOFF, handle: 'AB12CD', title: 'second' }
+  const shipment = (done: number) => ({ name: 's1', done, total: 2, tickets: [
+    { handle: 'MG677R', lane: done > 0 ? 'done' : 'signoff', done: done > 0 },
+    { handle: 'AB12CD', lane: done > 1 ? 'done' : 'signoff', done: done > 1 },
+  ] })
+  const shipped = (w: World, done: number) => {
+    const sh = shipment(done)
+    w.tickets = [{ ...SIGNOFF, shipment: { name: 's1', done: 0, total: 2 } }, { ...TWO, shipment: { name: 's1', done: 0, total: 2 } }]
+    w.shows = { MG677R: { shipment: sh }, AB12CD: { shipment: sh } }
+    w.ship = { show: sh }
+    w.ahead = 1
+    w.subjects = ['feat(MG677R): cache key']
+  }
+  const prLane = (w: World) => ran(w, 'bash', SPAWN).filter(r => r.includes('pr'))
+
+  test('accepting one of two opens no pull request and says how many are in', async ($, on) => {
+    const w = world(on, { herdr: true })
+    shipped(w, 1)
+    await startSession($)
+    await pressAccept($, await $.ui.mount(BAND), 'MG677R', w)
+    expect(await drawn($)).toContain('1 of 2 accepted')
+    expect(prLane(w)).toEqual([])
+    expect(ran(w, 'jaira', 'ship', 'branch')).toEqual([])
+  })
+
+  test('with the last one accepted the shipment\'s branch is written and one pull request starts', async ($, on) => {
+    const w = world(on, { herdr: true })
+    shipped(w, 2)
+    w.subjects = ['feat(MG677R): cache key']
+    await startSession($)
+    await pressAccept($, await $.ui.mount(BAND), 'MG677R', w)
+    expect(ran(w, 'jaira', 'ship', 'branch')).toHaveLength(1)
+    expect(prLane(w)).toHaveLength(1)
+  })
+
+  test('branches that do not merge go to the worker and start no pull request', async ($, on) => {
+    const w = world(on, { herdr: true })
+    shipped(w, 2)
+    w.ship = { show: shipment(2), conflict: 'jaira: conflict between MG677R and AB12CD in same.go: feat/ab12cd does not merge' }
+    await startSession($)
+    await pressAccept($, await $.ui.mount(BAND), 'MG677R', w)
+    expect(prLane(w)).toEqual([])
+    const pane = await $.ui.mount(MESSAGE('Next step after MG677R failed'))
+    expect((await pane.findAll({ type: 'Text' })).map(x => x.text).join('\n')).toContain('conflict between MG677R and AB12CD')
+  })
+
+  test('Accept all names every ticket first and accepts on the second press', async ($, on) => {
+    const w = world(on, { herdr: true })
+    shipped(w, 0)
+    await startSession($)
+    const band = await $.ui.mount(BAND)
+    await band.press({ key: 'ship-s1' })
+    expect(w.ran.filter(r => r.includes('--force'))).toEqual([])
+    const pane = await $.ui.mount(MESSAGE('Accept all of s1: 2 tickets - press the button again to accept them'))
+    const named = (await pane.findAll({ type: 'Text' })).map(x => x.text).join('\n')
+    expect(named).toContain('MG677R  cache key')
+    expect(named).toContain('AB12CD  second')
+    await (await $.ui.mount(BAND)).press({ key: 'ship-s1' })
+    expect(w.ran.filter(r => r.includes('--force')).map(r => r[2])).toEqual(['MG677R', 'AB12CD'])
+  })
+
+  test('a ticket given back leaves the shipment so the others go on', async ($, on) => {
+    const w = world(on, { herdr: true })
+    shipped(w, 0)
+    await startSession($)
+    const pane = await quietly($, await $.ui.mount(BAND), 'MG677R', w)
+    await pane.input({ key: 'typed-MG677R', text: 'the key still ignores the branch' })
+    expect(ran(w, 'jaira', 'ship', 'rm').map(r => r.slice(0, 5))).toEqual([['jaira', 'ship', 'rm', 's1', 'MG677R']])
   })
 })

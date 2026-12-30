@@ -56,6 +56,9 @@ export type Waiting = {
   backTo: string
   // Whose it is; '' for nobody's.
   assignee: string
+  // The shipment it goes out with and how many of its tickets are accepted;
+  // undefined for a ticket that ships alone.
+  ships?: Ships
   // The review's findings, one per line: its blocker lines, and every other
   // one. The band counts them; the Verdict pane lists them whole.
   blockers: string[]
@@ -74,6 +77,8 @@ export type Waiting = {
   shortPath?: { name: string; why: string; notChecked: string[] }
 }
 
+export type Ships = { name: string; done: number; total: number }
+
 export type Counts = { worker: number; review: number; person: number }
 
 export type Lane = {
@@ -88,6 +93,7 @@ export type Lane = {
 }
 export type VerdictWay = 'accept' | 'sendBack' | 'other'
 type Ticket = {
+  shipment?: Ships
   handle: string
   title: string
   goal?: string
@@ -438,6 +444,7 @@ export function snapshotOf(
       backTo: backLaneOf(lanes, t.status),
       questionLanes: lanes.filter(isQuestionLane).map(l => l.id),
       assignee,
+      ...(t.shipment !== undefined && t.shipment.total > 1 ? { ships: t.shipment } : {}),
       // Before a review there are no review notes; after a later round's
       // optimize lane rewrote review-gaps they are in the copy jaira kept.
       blockers: verdict === '' ? [] : blockersOf(reviewGaps(t)),
@@ -978,7 +985,7 @@ export function acceptTreeFor(porcelain: string, id: string, carrier: Carrier | 
 // detached at <sha>)", which is no branch — or a branch that only wraps
 // another one listed, Herdr's review/<branch>.
 function holdersOf(holders: string, base: string): string[] {
-  const listed = holders.split('\n').map(l => l.trim()).filter(b => b && b !== base && !b.startsWith('('))
+  const listed = holders.split('\n').map(l => l.trim()).filter(b => b && b !== base && !b.startsWith('(') && !b.includes('jaira-ship-'))
   return listed.filter(b => !listed.some(o => b.endsWith(`/${o}`)))
 }
 
