@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:27Z
-updated-at: 2026-12-30T07:44:48Z
+updated-at: 2026-12-30T07:44:51Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -84,3 +84,4 @@ back-count: 1
 - **2026-12-30 07:38 · Berk** — hunt report: 1 finding, 0 change, 1 pre-existing, as a note here | read as a diff: internal/tui/notetickets.go and its test, plus the functions it touches: LoadAnywhere, Load, leftBehind and FiledAwayIDs in core/ticket/store.go, PlaceOf and Lookup in core/link/link.go, Extra in core/refsync/refsync.go, the Comms callers and what fills an entry's ID | not checked: the full suite, only the tests of m, enter and the mentions in internal/tui ran (pass)
 - **2026-12-30 07:38 · Berk** — bughunt: done at 39fd2b8cf - fix check, 1 findings (0 change, 0 of them blockers, 1 pre-existing); concurrency, error paths, input, permissions checked; files: core/release/notes/E48MAA.md internal/tui/inbox.go internal/tui/inbox_test.go internal/tui/notetickets.go internal/tui/notetickets_test.go internal/tui/view.go
 - **2026-12-30 07:44 · Berk** — bughunt: change: internal/tui/notetickets.go:92 - class: where a ticket is gets answered from two readings of different age: LoadAnywhere (line 75) reads the disk now, the footer's place comes from m.linkIndex() as of the last reload, and its path is thrown away; example: an agent logs or archives the ticket in another terminal while Comms is open, then m or enter within the 2 s until the next rescan says 'X is not on this board, nor filed away here', although LoadAnywhere has just returned its file in the logbook or archive; the same key after the reload is right. By reading, a rejection that only changed a ref can do the same for up to 30 s (refReadEvery). m.logged (line 84) is as old, so a freshly logged ticket does not open either. Not a blocker: only the footer text, nothing is written, and it corrects itself at the next reload; ran: scratch test in internal/tui, m.linkIndex() then store.Archive/Logbook/Reject then m and enter (wrong in 8 of 8, right after reload in 8 of 8)
+- **2026-12-30 07:44 · Berk** — hunt report: 1 finding (1 change, 0 blockers), a note on E48MAA | read whole: notetickets.go, notetickets_test.go, inbox.go, the release note; of inbox_test.go and view.go only the changed hunks and the helpers they use, of the rest of internal/tui, core/ticket, core/link, core/inbox, core/refsync and core/remote only the functions the change calls or is called by | not checked: the ref-only half of the finding (30 s) was read, not run; no real terminal, only rendered output at widths 10-200 and heights 4-29 (no crash); the touched tests pass with -race -count=3, the whole suite was not run
