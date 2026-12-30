@@ -21,7 +21,7 @@ commits:
   - cf5a3b239d069069e03b1b7766b9e2896f41ea4d
   - ba6c5d38fca9f7ca029a81521b84dd2f26e3e301
 created-at: 2026-12-30T00:54:13Z
-updated-at: 2026-12-30T01:30:47Z
+updated-at: 2026-12-30T01:35:08Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -112,3 +112,4 @@ hunt-verdict: "fail: bughunt done at ba6c5d38f, 1 Blocker (sameLines)"
 - **2026-12-30 01:30 · Berk** — hunt report: 2 findings, both change, 1 blocker, as notes on MFVY5G | read as a diff: anybranch.go and anybranch_test.go since cf5a3b239, with the functions they call in derive.go, named.go, git.go, branchdiff.go and the caller ticketDiff in diffpane.go; no module read whole (fix check) | not checked: the tui tests were not run, git other than the installed version was not tried
 - **2026-12-30 01:30 · Berk** — bughunt: done at ba6c5d38f - fix check, 2 findings (2 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/gitrepo/anybranch.go core/gitrepo/anybranch_test.go core/gitrepo/derive.go core/gitrepo/derive_test.go core/release/notes/MFVY5G.md internal/tui/diffpane.go internal/tui/diffpane_test.go
 - **2026-12-30 01:30 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
+- **2026-12-30 01:35 · Berk** — decision (worker 2026-12-30): Die Ursache aller Blocker war das Weglassen auf Verdacht. Das faellt weg: ein Commit fehlt im Diff nur noch, wenn derselbe Patch samt Umgebungszeilen schon dasteht und keiner auf dem anderen aufbaut, oder wenn der Betreff ein anderes Ticket nennt, das dieses Board nachweislich kennt. Im Zweifel wird gezeigt. Damit enden die Funde: was uebrig bleiben kann, zeigt zu viel und versteckt nichts; das ist eine Kante, kein Blocker.
