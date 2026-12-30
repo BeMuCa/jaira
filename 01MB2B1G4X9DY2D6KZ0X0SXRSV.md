@@ -16,7 +16,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:07Z
-updated-at: 2026-12-30T06:27:26Z
+updated-at: 2026-12-30T06:33:12Z
 updated-by: Berk
 claimed-by: 0SXRSV-worker
 claimed-at: 2026-12-30T06:18:41Z
@@ -78,3 +78,4 @@ back-count: 1
 - **2026-12-30 06:27 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
 - **2026-12-30 06:27 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
 - **2026-12-30 06:27 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-30 06:33 · Berk** — bughunt: change: blocker: internal/tui/inbox.go:903 - class: the order of the people list depends on where the cursor is, so moving the cursor reorders the rows it moves through. Whoever is listed only for a draft is appended at the end, but while the cursor is on them CircleOf (core/inbox/look.go:200-212) sorts them in by name. Example 1, one draft: amy, bob, xen, zoe have a mailbox, dan has none and has a draft: down goes xen, zoe, dan, xen, zoe, dan ... and never reaches amy or bob again; up goes bob, amy, dan, bob ... and never reaches xen or zoe. Example 2, three such drafts (dan, eve, fay): eve stands in the list with her draft but no arrow key ever selects her (0 of 4000 random up/down presses), so that draft can be neither continued nor cleared. ran: scratch test in internal/tui with pressKey up/down over loadChatPeople
