@@ -1,7 +1,7 @@
 ---
 id: 01MB271G1ZVNEK8SQC88MFVY5G
 title: Der Diff neben einem Ticket findet auch Commits auf einem Sammel-Branch
-status: testing
+status: in-progress
 ready: true
 creator: Berk
 goal: "Wer ein Ticket oeffnet, das auf Abnahme wartet, sieht rechts immer dessen Code-Aenderungen, oder liest dort den wahren Grund, warum es keine gibt."
@@ -31,10 +31,10 @@ outcome-why: "Gesucht wurde nur ein Branch mit dem Ticketnamen, sonst HEAD. Lage
 outcome-resolves: "R68J0X, 3ADC5S, BKHK32 und JAS3WT zeigen im echten Repo ihren Code. Geprueft: gleichzeitige Aenderung (nur lesend), Fehlerwege (git-Fehler erscheint als rote Meldung), ungewoehnliche Eingaben (HEAD ohne Commit, kaputte ID, fehlende und abgekuerzte Commits, Kopien), Rechte (nur gepruefte IDs gehen an git). Offen fuer die Person: der Punkt 'seen by a person'."
 executed-by: opus-5-6 medium
 review-summary: none
-round: 3
+round: 4
 back-from: testing
 back-by: lane
-back-count: 1
+back-count: 2
 review-gaps: "Entfernt: eine unnoetige Listenkopie in CommitsOnAnyBranch. Gelassen: CommitsForTicket als eigene erste Suche, damit das Stempeln auf Tickets unberuehrt bleibt; BranchesNamingTicket als eigene Funktion, sie nennt alle Branches fuer eine Ablehnung und keine Commits."
 test-verdict: "pass: core/gitrepo, internal/tui, core/release, internal/wintrap und der Manifest-Test gruen (RC=0) auf 8d8891b71, vet fuer Windows und macOS sauber; whole suite: not run yet. DoD 1-6 im Baum geprueft, 7 bleibt fuer die Person. Auf dem Demo-Board im Terminal (180 breit) gesehen: Code vom fremden Branch mit Branchname, eigener Branch wie bisher, 'No code found' ohne Commit. Fehlerweg: kaputte Branch-Refs und flacher Klon stoeren die Suche nicht; jaira move nach done stempelt keine Commits fremder Branches (exit 3). Schreibt nichts, daher keine zwei Schreiber."
 hunt-verdict: "fail: bughunt done at cf5a3b239, 3 Blocker in anybranch.go"
@@ -100,3 +100,4 @@ hunt-verdict: "fail: bughunt done at cf5a3b239, 3 Blocker in anybranch.go"
 - **2026-12-30 01:23 · Berk** — bughunt: change: blocker: core/gitrepo/anybranch.go:191 - class: a scope that names another ticket by its full id claims nothing: line 188 accepts this ticket's full id, line 191 looks only at six-character words (handleShape). Example: 'fix(01KZTT3XZ2YQBX93TTSRZZZZZ9): theirs', body 'like 7BVRCT', is shown as a commit of 7BVRCT although ZZZZZ9 is a known ticket; the same subject with the handle ZZZZZ9 is left out. Rare: no subject in this repository has a full id in its scope today; blocker by the rule (wrong result), not by frequency. ran: scratch test with both commits on one branch, only the full-id one returned
 - **2026-12-30 01:23 · Berk** — hunt report: 3 findings, all change and blockers by the rule, as notes on MFVY5G; the first is the one a normal board can meet, the other two are rare | read as a diff since 8d8891b71: anybranch.go, anybranch_test.go, derive.go, diffpane_test.go, with their callers and helpers (ticketDiff, MergeBase, BranchSegments, HandlesInSubjects, the snapshot message); CommitsOnAnyBranch run over all 382 ticket refs of this repository: no error, 76 ms on average, 168 ms at most; the core/gitrepo tests pass | not checked: the internal/tui tests were not run; Windows not tried. Probe files left in the scratchpad folder hunt2-mfv, as told by whoever started me
 - **2026-12-30 01:23 · Berk** — bughunt: done at cf5a3b239 - fix check, 3 findings (3 change, 3 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/gitrepo/anybranch.go core/gitrepo/anybranch_test.go core/gitrepo/derive.go core/gitrepo/derive_test.go core/release/notes/MFVY5G.md internal/tui/diffpane.go internal/tui/diffpane_test.go
+- **2026-12-30 01:24 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
