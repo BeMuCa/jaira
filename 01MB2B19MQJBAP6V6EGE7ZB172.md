@@ -21,7 +21,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:01Z
-updated-at: 2026-12-30T14:06:29Z
+updated-at: 2026-12-30T14:07:21Z
 updated-by: Berk
 claimed-by: GFSJHW-1878999
 claimed-at: 2026-12-30T13:32:57Z
@@ -161,3 +161,4 @@ given-back: 0 before round 5
 - **2026-12-30 14:06 · Berk** — review: ran at 7393457f1 with a TMPDIR of over 80 characters: internal/tui whole, core/settings, core/shipped, internal/wintrap, core/role (shipped version) green. Scratch probe of the page at 60x16, 80x16, 40x24, 80x24, 20x24, every row: as high with the unreadable entry as without. Not run: macOS and Windows themselves, the cockpit suite (unchanged since 753fc9f5f).
 - **2026-12-30 14:06 · Berk** — review: done at 7393457f1
 - **2026-12-30 14:06 · Berk** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-30 14:07 · Berk** — report: Seite 'What jaira repeats by itself' hinter S, 24 Aufgaben, 14 Abstaende aenderbar, Board und Cockpit ohne Neustart | signoff, context unknown | offen: Blick eines Menschen (Punkt 8), ganze Suite einmal vor der Annahme; Demo ~/jaira-demo/demo-eh2.sh
