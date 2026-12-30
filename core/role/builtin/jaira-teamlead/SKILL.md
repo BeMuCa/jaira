@@ -426,9 +426,9 @@ jaira ship ls; jaira ship show <name>       # how far each shipment is
 
 `spawn.sh` takes the same as `--also <id>` once per further ticket beside the
 first, with the lane `worker`. Each ticket stays its own, with its own checklist
-and lanes; you still get one report. A restart (`jaira worker continue`, an
-answer that starts a new one) is for one ticket and notes on it which others
-the old worker carried: `jaira worker start` them again, together.
+and lanes; you still get one report. A worker of several
+tickets that no longer runs is not restarted by `jaira worker continue` or an
+answer: the refusal names `jaira worker start <id>... --branch <branch>`.
 
 **One hangs or comes back: take it out, the others go on.**
 

@@ -924,6 +924,9 @@ func (remoteHost) Answer(ctx context.Context, id, question, text string) error {
 			}
 			return nil
 		}
+		if err := noRestartOfAGroup(ctx, rec); err != nil {
+			return fmt.Errorf("the answer is on the ticket, but no worker was started to read it: %w", err)
+		}
 		if err := ownClaim(id); err != nil {
 			return fmt.Errorf("the answer is on the ticket, but no worker was started to read it: %w", err)
 		}
@@ -944,10 +947,6 @@ func (remoteHost) Answer(ctx context.Context, id, question, text string) error {
 		}
 		if _, err := spawnRemote(ctx, t, startOpts{folder: rec.Worktree}); err != nil {
 			return fmt.Errorf("the answer is on the ticket, but no worker could be started to read it; start the ticket again: %v", err)
-		}
-		// Kept on the ticket: nobody reads this computer's output.
-		if err := nameOthers(s, t, &rec, io.Discard); err != nil {
-			return fmt.Errorf("its worker goes on, but the note naming its other tickets was not written: %w", err)
 		}
 		return nil
 	})

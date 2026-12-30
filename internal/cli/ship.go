@@ -1,8 +1,11 @@
 package cli
 
 import (
+	"cmp"
+	"context"
 	"fmt"
 	"io"
+	"os/exec"
 	"slices"
 	"strings"
 	"time"
@@ -224,32 +227,40 @@ func shipMates(s *ticket.Store, t *ticket.Ticket) ([]*ticket.Ticket, error) {
 	return slices.DeleteFunc(shipOpen(ix, t.ShipsWith), func(m *ticket.Ticket) bool { return m.ID == t.ID }), nil
 }
 
-// nameOthers says which tickets a restarted worker of t does not carry: a
-// restart is for one ticket. rec is the record of the worker before, nil where
-// this computer has none; the shipment of t is then all that is known. It is
-// noted on t and said.
-func nameOthers(s *ticket.Store, t *ticket.Ticket, rec *worker.Record, say io.Writer) error {
-	var others []string
-	why := "The worker before also carried"
-	if rec == nil {
-		mates, err := shipMates(s, t)
-		if err != nil {
-			return err
-		}
-		why = "No record of the worker before here; it ships with"
-		others = shortHandles(idsOf(mates))
-	} else if rec.Also != "" {
-		for _, h := range strings.Split(rec.Also, ",") {
-			others = append(others, ticket.Handle(strings.ToUpper(h)))
-		}
-	}
-	if len(others) == 0 {
+// noRestartOfAGroup refuses to restart a worker that carried several tickets:
+// a restart for one of them would leave the others with no worker in a folder
+// that is still theirs. It names the folder, the branch and the start that
+// takes all of them again, the ticket the folder is named after first.
+func noRestartOfAGroup(ctx context.Context, rec worker.Record) error {
+	if rec.Also == "" {
 		return nil
 	}
-	text := fmt.Sprintf("restarted for %s alone. %s %s: 'jaira worker start %s' gives a worker to what is left without one.",
-		ticket.Handle(t.ID), why, strings.Join(others, ", "), strings.Join(others, " "))
+	all := []string{ticket.Handle(strings.ToUpper(cmp.Or(rec.Started, rec.Ticket)))}
+	for _, h := range append([]string{rec.Ticket}, strings.Split(rec.Also, ",")...) {
+		if h = ticket.Handle(strings.ToUpper(h)); !slices.Contains(all, h) {
+			all = append(all, h)
+		}
+	}
+	branch := "<branch>"
+	if b, err := exec.CommandContext(ctx, "git", "-C", rec.Worktree, "symbolic-ref", "--short", "-q", "HEAD").Output(); err == nil {
+		branch = strings.TrimSpace(string(b))
+	}
+	return fail(ExitValidation, "group_worker", "its worker carried %s in %s on %s, and such a worker is not restarted for one of them: 'jaira worker start %s --branch %s' starts one for all, leaving out what is finished",
+		strings.Join(all, ", "), rec.Worktree, branch, strings.Join(all, " "), branch)
+}
+
+// nameOthers says, where this computer has no record of the worker before, which
+// tickets ship with t: one worker may have carried them, and the new one is for
+// t alone. It is noted on t and said.
+func nameOthers(s *ticket.Store, t *ticket.Ticket, say io.Writer) error {
+	mates, err := shipMates(s, t)
+	if err != nil || len(mates) == 0 {
+		return err
+	}
+	text := fmt.Sprintf("restarted for %s alone. No record of the worker before here; it ships with %s: if one worker carried them, they have none now.",
+		ticket.Handle(t.ID), strings.Join(shortHandles(idsOf(mates)), ", "))
 	fmt.Fprintln(say, "jaira: "+text)
-	_, err := s.Mutate(t.ID, func(t *ticket.Ticket) error {
+	_, err = s.Mutate(t.ID, func(t *ticket.Ticket) error {
 		return ticket.AppendNote(t.Doc(), text, time.Now(), identity())
 	})
 	return err

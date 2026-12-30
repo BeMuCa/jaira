@@ -846,6 +846,11 @@ func TestWorkerStartsOneForSeveralTickets(t *testing.T) {
 			if _, errOut, code := r.run("worker", "start", second.Handle, "--no-parent"); code != 3 || !strings.Contains(errOut, "runs already") {
 				t.Errorf("a second worker for the second ticket: exit %d\n%s", code, errOut)
 			}
+			r.must(t, "worker", "stop", r.handle)
+			out, errOut, code := r.run("worker", "continue", second.Handle)
+			if code == 0 || !strings.Contains(out+errOut, "jaira worker start "+r.handle+" "+second.Handle+" --branch") {
+				t.Errorf("continuing a stopped worker of two: exit %d\n%s%s", code, out, errOut)
+			}
 		})
 	}
 }

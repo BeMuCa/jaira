@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -302,50 +303,20 @@ func TestANewGroupNeverTakesAnExistingName(t *testing.T) {
 	}
 }
 
-// A restart is for one ticket, and says which others it leaves: those the
-// record of the worker before names, also after they left the shipment; with no
-// record here, those the ticket ships with.
-func TestARestartNamesTheTicketsItDoesNotCarry(t *testing.T) {
-	dir := t.TempDir()
-	t.Setenv("JAIRA_HOME", t.TempDir())
-	t.Setenv("JAIRA_USER", "ada")
-	gitRun(t, dir, "init", "-q")
-	mustCLI(t, dir, "init")
-	var hs []string
-	for _, title := range []string{"asked", "other", "third"} {
-		id := createTicket(t, dir, title)
-		hs = append(hs, id[len(id)-6:])
+// A worker of several tickets is not restarted for one of them: the refusal
+// names all of them, the folder's ticket first, and the start that takes them.
+func TestNoRestartOfAWorkerOfSeveralTickets(t *testing.T) {
+	ctx := context.Background()
+	if err := noRestartOfAGroup(ctx, worker.Record{Ticket: "AB12CD"}); err != nil {
+		t.Errorf("a worker of one ticket: %v", err)
 	}
-	mustCLI(t, dir, "ship", "create", "batch", hs[0], hs[1])
-	s, err := ticket.At(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	was := g.dir
-	g.dir = dir
-	defer func() { g.dir = was }()
-	for _, c := range []struct {
-		name string
-		rec  *worker.Record
-		want string // "" for nothing to say
-	}{
-		{"a worker of one ticket", &worker.Record{Ticket: hs[0]}, ""},
-		{"a worker of three", &worker.Record{Ticket: hs[0], Also: hs[1] + "," + strings.ToLower(hs[2])}, "carried " + hs[1] + ", " + hs[2]},
-		{"no record", nil, "ships with " + hs[1]},
+	for name, rec := range map[string]worker.Record{
+		"asked for the first":  {Ticket: "AB12CD", Also: "EF34GH", Worktree: t.TempDir()},
+		"asked for the second": {Ticket: "EF34GH", Also: "ab12cd", Started: "ab12cd", Worktree: t.TempDir()},
 	} {
-		tk, err := s.Load(hs[0])
-		if err != nil {
-			t.Fatal(err)
+		err := noRestartOfAGroup(ctx, rec)
+		if err == nil || !strings.Contains(err.Error(), "jaira worker start AB12CD EF34GH --branch") {
+			t.Errorf("%s: %v", name, err)
 		}
-		var said strings.Builder
-		if err := nameOthers(s, tk, c.rec, &said); err != nil {
-			t.Fatalf("%s: %v", c.name, err)
-		}
-		if got := said.String(); c.want == "" && got != "" || !strings.Contains(got, c.want) {
-			t.Errorf("%s: said %q, want %q", c.name, got, c.want)
-		}
-	}
-	if out, _ := runCLI(t, dir, "show", hs[0]); strings.Count(out, "restarted for "+hs[0]+" alone") != 2 {
-		t.Errorf("want the two notes on the asked ticket:\n%s", out)
 	}
 }

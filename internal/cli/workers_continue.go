@@ -784,6 +784,11 @@ func mayContinue(ctx context.Context, id string, tip *string, parent string, say
 	if p.how != "" {
 		return p, nil
 	}
+	if last != nil {
+		if err := noRestartOfAGroup(ctx, *last); err != nil {
+			return p, err
+		}
+	}
 
 	s, err := openStore()
 	if err != nil {
@@ -881,9 +886,12 @@ func continueHere(ctx context.Context, id string, tip *string, parent string, sa
 	how, err = p.start(ctx, false, say)
 	if err == nil {
 		// The worker runs: a note that fails is said, not an error of the start.
-		s, nerr := openStore()
-		if nerr == nil {
-			nerr = nameOthers(s, p.t, p.before, say)
+		var nerr error
+		if p.before == nil {
+			var s *ticket.Store
+			if s, nerr = openStore(); nerr == nil {
+				nerr = nameOthers(s, p.t, say)
+			}
 		}
 		if nerr != nil {
 			fmt.Fprintf(say, "jaira: the other tickets of the worker before were not noted: %v\n", nerr)

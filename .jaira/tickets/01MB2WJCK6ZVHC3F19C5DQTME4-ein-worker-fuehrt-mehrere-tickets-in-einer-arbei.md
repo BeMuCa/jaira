@@ -1,7 +1,7 @@
 ---
 id: 01MB2WJCK6ZVHC3F19C5DQTME4
 title: Ein Worker fuehrt mehrere Tickets in einer Arbeitskopie
-status: in-progress
+status: testing
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -14,7 +14,7 @@ related: []
 follows: 01MAYY5W8QY2FQPEAEN9M9JEDZ
 commits: []
 created-at: 2026-12-30T07:10:26Z
-updated-at: 2026-12-30T10:55:52Z
+updated-at: 2026-12-30T11:11:52Z
 updated-by: Sascha
 claimed-by: NVV6MG-2629813
 claimed-at: 2026-12-30T07:38:29Z
@@ -27,9 +27,9 @@ round: 7
 back-from: testing
 back-by: lane
 back-count: 3
-review-gaps: "fourth pass: only the shipment filter removed; nothing left to remove"
-test-verdict: "fail: hunt limit, 2 blockers open in the restart of a multi-ticket worker"
-hunt-verdict: "fail: bughunt done at 0060778c3, 3 change findings, 2 blockers; limit of four readings"
+review-gaps: "last pass: stillCarried removed, restart paths set no further tickets; nothing left to remove"
+test-verdict: "fail: 2 blockers open in restarting a multi-ticket worker (bughunt 2104f4a12)"
+hunt-verdict: "fail: bughunt done at 2104f4a12, 3 change findings, 2 blockers; hunt limit"
 question: ""
 ---
 
@@ -86,3 +86,8 @@ question: ""
 - **2026-12-30 10:46 · Sascha** — hunt limit of four readings reached (bughunt 0060778c3): 2 blockers, both in restarting a multi-ticket worker - (a) a restart carries B again although B has its own worker or branch by now, then 'worker continue A' is refused; (b) a restart from another computer (no local record) drops the further tickets silently. I would: (1, recommended) take the cause out - a restart carries only the asked ticket and prints which others the old worker carried, 'jaira worker start' regroups them; stillCarried goes away. (2) correct once more. (3) keep both as known limits.
 - **2026-12-30 10:46 · Sascha** — decision (teamlead 2026-12-30): hunt: option 1, take the cause out - a restart carries only the asked ticket and names the others the old worker carried ('jaira worker start' regroups them); stillCarried goes. One correction with a test, then on.
 - **2026-12-30 10:55 · Sascha** — worked: testing on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 10:56 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 10:56 · Sascha** — worked: critique on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 10:56 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 11:10 · Sascha** — narrow hunt after the decided correction (bughunt 2104f4a12): 2 blockers again in restarting a multi-ticket worker - (a) restart X alone, later restart Y: a second agent in the same worktree; (b) the noted 'jaira worker start Y' starts Y on feat/y without the group's commits. Fifth reading that finds something there. Options: (1, recommended) no restart for a group worker at all: 'worker continue' and an answer that would need a new worker refuse, name the folder, the branch and 'jaira worker start X Y --branch <b>'; a running worker is still told. (2) take DQTME4's worker code off this branch and ship M9JEDZ alone. (3) keep both as known limits.
+- **2026-12-30 11:10 · Sascha** — decision (teamlead 2026-12-30): hunt: option 1 - no restart for a group worker: 'worker continue' and an answer needing a new worker refuse and name folder, branch and 'jaira worker start X Y --branch <b>'. One test, one narrow check. This is the last round: what it still finds in restarting is a known limit unless it loses data or starts a second agent.

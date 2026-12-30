@@ -1,7 +1,7 @@
 ---
 id: 01MAYY5W8QY2FQPEAEN9M9JEDZ
 title: "Lieferung: Tickets, die zusammen getestet, abgenommen und gemergt werden, tragen ein Feld"
-status: in-progress
+status: testing
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -20,7 +20,7 @@ related:
   - 01MAY8X26VZYCYV52FXF52P4MZ
 commits: []
 created-at: 2026-12-28T18:21:36Z
-updated-at: 2026-12-30T10:55:44Z
+updated-at: 2026-12-30T11:11:37Z
 updated-by: Sascha
 worker-on: "73ae-5413-18d7-ffe3-8431 2026-12-30T07:11:12Z"
 claimed-by: NVV6MG-1678767
@@ -34,9 +34,9 @@ round: 7
 back-from: testing
 back-by: lane
 back-count: 3
-review-gaps: "fourth pass: only the shipment filter removed; nothing left to remove"
-test-verdict: "fail: hunt limit, 2 blockers open in the restart of a multi-ticket worker"
-hunt-verdict: "fail: bughunt done at 0060778c3, 3 change findings, 2 blockers; limit of four readings"
+review-gaps: "last pass: stillCarried removed, restart paths set no further tickets; nothing left to remove"
+test-verdict: "fail: 2 blockers open in restarting a multi-ticket worker (bughunt 2104f4a12)"
+hunt-verdict: "fail: bughunt done at 2104f4a12, 3 change findings, 2 blockers; hunt limit"
 question: ""
 ---
 
@@ -128,3 +128,14 @@ question: ""
 - **2026-12-30 10:46 · Sascha** — hunt limit of four readings reached (bughunt 0060778c3): 2 blockers, both in restarting a multi-ticket worker - (a) a restart carries B again although B has its own worker or branch by now, then 'worker continue A' is refused; (b) a restart from another computer (no local record) drops the further tickets silently. I would: (1, recommended) take the cause out - a restart carries only the asked ticket and prints which others the old worker carried, 'jaira worker start' regroups them; stillCarried goes away. (2) correct once more. (3) keep both as known limits.
 - **2026-12-30 10:46 · Sascha** — decision (teamlead 2026-12-30): hunt: option 1, take the cause out - a restart carries only the asked ticket and names the others the old worker carried ('jaira worker start' regroups them); stillCarried goes. One correction with a test, then on.
 - **2026-12-30 10:55 · Sascha** — worked: testing on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 10:56 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 10:56 · Sascha** — worked: critique on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 10:56 · Sascha** — worked: optimize on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 10:57 · Sascha** — waiting: narrow bug hunt on the correction (background agent) since 10:57
+- **2026-12-30 11:09 · Sascha** — bughunt: change: blocker: internal/cli/workers_continue.go:833 (also workers_remote.go:937,945) - class: the restart drops the further tickets from the start, so the check "no second worker in this worktree" (workers.go:294,325) looks only at the asked ticket, while the old joint record still points the others at the same folder; example: worker carries X+Y in folder F, "worker continue X" starts X alone in F, then "worker continue Y" (or an answer on Y): Y finds only the old record (pane closed, tab close leaves the record), X's new record has no also=Y, spawn.sh has no per-worktree guard, so a second agent starts in F beside X and both commit in one working tree. Before the correction also= carried X and the start was refused (already_running). read
+- **2026-12-30 11:09 · Sascha** — bughunt: change: blocker: internal/cli/ship.go:249 - class: the recovery command the restart note gives starts the other tickets away from their work; example: joint worker X+Y commits on feat/x, restart of X notes "jaira worker start Y"; spawn.sh:349,685 derives folder and branch from the first ticket named (feat/y, made from the main checkout HEAD when absent), so Y's worker lacks every commit and file Y's ticked items point to, and redoes them; neither the note, the teamlead/worker skills nor the release note name --branch, and Y's own ticket gets no note at all. read
+- **2026-12-30 11:09 · Sascha** — bughunt: change: internal/cli/ship.go:241-245 - class: names taken from the record are not filtered for finished tickets (stillCarried did that and is gone); example: X+Y+Z, Z rejected or filed away, restart of X suggests "jaira worker start Y Z", which fails as a whole on loading Z (workers.go:134) or, for Z merely in done, puts a worker on a finished ticket; "what is left without one" also names tickets nobody has to take up. read
+- **2026-12-30 11:09 · Sascha** — hunt report: 3 findings, all change (2 blockers), as notes above | read as a diff: internal/cli/ship.go, ship_test.go, workers.go, workers_continue.go, workers_remote.go, teamlead and worker SKILL.md, DQTME4.md, shipped.sha256 (hashes of the two skills match) | not run: no test or restart reproduction, the probe build waited in jaira queue and was stopped, findings rest on reading
+- **2026-12-30 11:09 · Sascha** — bughunt: done at 2104f4a12 - fix check, 3 findings (3 change, 2 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: README.md core/gitrepo/hunt.go core/release/notes/DQTME4.md core/release/notes/M9JEDZ.md core/role/builtin/jaira-dispatcher/scripts/close-tab.sh core/role/builtin/jaira-dispatcher/scripts/reap.sh core/role/builtin/jaira-dispatcher/scripts/spawn.sh core/role/builtin/jaira-role-bughunt/SKILL.md core/role/builtin/jaira-role-lane/SKILL.md core/role/builtin/jaira-teamlead/SKILL.md core/role/builtin/jaira-worker/SKILL.md core/role/closetab_test.go core/role/reap_test.go core/role/worker_test.go core/ship/ship.go core/shipped/shipped.sha256 core/ticket/schema.go core/web/ui/dist/assets/index-DC_02WGy.js core/web/ui/dist/index.html core/web/ui/src/entities/ticket/model/types.ts core/web/ui/src/entities/ticket/ui/BoardCard.svelte core/web/ui/src/entities/ticket/ui/TicketCard.svelte core/web/ui/src/widgets/ticket-details/ui/TicketDetails.svelte core/web/web.go core/worker/worker.go core/worker/worker_test.go docs/COMMANDS.md internal/cli/flow.go internal/cli/follows_test.go internal/cli/hunt.go internal/cli/resume.go internal/cli/root.go internal/cli/setfields.go internal/cli/ship.go internal/cli/ship_test.go internal/cli/tickets.go internal/cli/web_source.go internal/cli/workers.go internal/cli/workers_continue.go internal/cli/workers_remote.go internal/tui/model.go internal/tui/view.go
+- **2026-12-30 11:10 · Sascha** — narrow hunt after the decided correction (bughunt 2104f4a12): 2 blockers again in restarting a multi-ticket worker - (a) restart X alone, later restart Y: a second agent in the same worktree; (b) the noted 'jaira worker start Y' starts Y on feat/y without the group's commits. Fifth reading that finds something there. Options: (1, recommended) no restart for a group worker at all: 'worker continue' and an answer that would need a new worker refuse, name the folder, the branch and 'jaira worker start X Y --branch <b>'; a running worker is still told. (2) take DQTME4's worker code off this branch and ship M9JEDZ alone. (3) keep both as known limits.
+- **2026-12-30 11:10 · Sascha** — decision (teamlead 2026-12-30): hunt: option 1 - no restart for a group worker: 'worker continue' and an answer needing a new worker refuse and name folder, branch and 'jaira worker start X Y --branch <b>'. One test, one narrow check. This is the last round: what it still finds in restarting is a known limit unless it loses data or starts a second agent.
