@@ -24,7 +24,7 @@ commits:
   - 4ee17805ad0790d0885bb2832ce5d999e7318b2b
   - e8aa38e78d8a22309c1d119ec3d2830803171415
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T06:26:35Z
+updated-at: 2026-12-30T06:26:39Z
 updated-by: Berk
 claimed-by: 2E5HTK-worker
 claimed-at: 2026-12-30T05:26:41Z
@@ -35,7 +35,7 @@ outcome-resolves: "One rule in core/people (Person.Has, List.leave) and Box.hold
 review-summary: none
 review-gaps: "removed people.goesBy, whose last caller went with the joining in 'people alias'; merge and join are one path now (leave). Left: list.join as a function of its own, a test reads the mailbox rule through it."
 test-verdict: "fail: stopped for the hunt"
-hunt-verdict: "fail: --join guesses the line"
+hunt-verdict: "fail: the page takes the shared line for settled"
 round: 4
 back-from: testing
 back-by: lane
