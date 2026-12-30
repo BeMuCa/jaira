@@ -21,7 +21,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:01Z
-updated-at: 2026-12-30T13:51:04Z
+updated-at: 2026-12-30T13:51:22Z
 updated-by: Berk
 claimed-by: GFSJHW-1878999
 claimed-at: 2026-12-30T13:32:57Z
@@ -142,3 +142,4 @@ stop-after-fix: ""
 - **2026-12-30 13:49 · Berk** — review: done at 753fc9f5f
 - **2026-12-30 13:49 · Berk** — review: TestThePageSaysThatTheEntryCannotBeRead (internal/tui/recurring_test.go:137) fails where TMPDIR is longer than 10 characters, so on the macOS and Windows runners of the pull request. Repeat: TMPDIR=<folder with a long path> go test ./internal/tui -run TestThePageSaysThatTheEntryCannotBeRead. Cause: the path of settings.json in the problem line above the list wraps, the page grows past the terminal. Give that line a fixed height or a short path; that closes the 60x16 edge too.
 - **2026-12-30 13:49 · Berk** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-30 13:51 · Berk** — round 5: the blocker of the second review (a test that depended on the length of the temp folder's path) is closed at its cause: the problem line has a fixed height of one and no path. That closes the 60x16 edge too.
