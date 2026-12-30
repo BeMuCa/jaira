@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:15Z
-updated-at: 2026-12-30T05:58:01Z
+updated-at: 2026-12-30T05:58:05Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -29,7 +29,10 @@ outcome-why: "R opened one line at the bottom where enter rejected at once, and 
 outcome-resolves: "Window and keys in internal/tui/reject.go; confirmReject takes an empty reason. Checked: concurrency (a ticket changed meanwhile is refused as before), error paths (a failed ref write says nothing was written), input (paste, y and x as letters, long reason, low window), permissions unchanged."
 executed-by: opus-5-6 medium
 review-summary: "Delta review from ea30a99d1 (13 changed lines), on top of the full first review. R opens a window that names the ticket, says where it goes and how it comes back, and takes a reason; enter leads to the buttons, only y there rejects, x or esc cancels. New since the first review: where the window is too narrow for both buttons on one line they stand under each other, so cancel is no longer cut at 30 columns, and the window test has a 30x24 case. That answers the one fix-now finding."
-review-gaps: none
+review-gaps: |-
+  note: edge: internal/tui/reject.go:88 - in a terminal under 38 columns and at most 12 rows both buttons vanish: stacked they need 5 lines with the head and one reason line, the window has 4, and "…" stands in their place (run at 30x10, 36x12, 37x12; from 38 columns up both are there at every height tried). The keys still work and nothing is written wrongly; before the fix one cut button row was left there. Fix: drop the title line when the room is negative, and add 30x12 to TestTheRejectWindowSaysWhatHappens
+  note: limit: in a low window (60x14, 120x8) the explanation is shortened or left out so that the buttons and the end of the reason stay in view; the comment on rejectWindow says so
+  note: elsewhere: internal/tui/model.go:2367 (notify) - a background error message that arrives while a reason is typed closes the window and drops the text, and the next letters run as board keys (q closes the message, x archives the card under the cursor; jaira restore undoes it). The old prompt did the same; new ticket
 test-verdict: "pass: go test ./internal/tui -run 'Reject|EveryScreen|Unseen' green after the fix, 30x24 included; item 7 left for the person; whole suite: not run"
 hunt-verdict: "pass: stop-after-fix, no hunt in round 2"
 review-verdict: "accept: items 1 to 6 are met and tested, no blocker; one small edge to close now (buttons cut under 38 columns); item 7 waits for the person"
