@@ -22,7 +22,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:01Z
-updated-at: 2026-12-30T11:16:28Z
+updated-at: 2026-12-30T11:16:32Z
 updated-by: Berk
 claimed-by: 7ZB172-worker
 claimed-at: 2026-12-30T11:03:08Z
@@ -70,3 +70,4 @@ review-summary: none
 3. Completed from the code beside the first list: refs in the clone 30 s, journal of merges (goes with the fetch), sending what waits, watching new folders, 'jaira web' fetch 1 min and page reload, workers on other computers, telling the overview, 'jaira pr --watch', the cockpit's minute, the look for a new pull request, the Workers tab.
 4. The board looks every 10 s whether a fetch is due instead of sleeping the whole interval, so a shorter one counts at once. 'jaira web' takes a new interval at its next start.
 5. Last run: what keeps a stamp is read there; board, commands and cockpit note theirs. What nobody notes says 'last run not noted'.
+- **2026-12-30 11:16 · Berk** — critique, diff read first: the open board slept out an old, longer interval for the ticket files; corrected before the commit (tickEvery). Kept: the cockpit has its own copy of the small table, as it cannot import Go; a test holds both together. Kept: 'jaira web' takes a new interval at its next start - the page says so.
