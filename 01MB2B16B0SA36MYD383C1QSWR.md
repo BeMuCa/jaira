@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:03:57Z
-updated-at: 2026-12-30T08:02:33Z
+updated-at: 2026-12-30T08:02:36Z
 updated-by: Berk
 claimed-by: C1QSWR-worker
 claimed-at: 2026-12-30T07:57:31Z
@@ -38,7 +38,8 @@ claimed-at: 2026-12-30T07:57:31Z
   proof: core/inbox/expiry_test.go TestAnExpiredEntryDoesNotComeBack; internal/cli/web_messages_test.go TestWhatIsOverIsGoneEverywhere
 - [x] Board, jaira inbox und jaira web zeigen dasselbe; Test
   proof: internal/cli/web_messages_test.go TestWhatIsOverIsGoneEverywhere; internal/tui/noteexpiry_test.go TestTheBoardDropsWhatIsOver
-- [ ] Tickets und Nachrichten selbst werden nie geloescht; Test
+- [x] Tickets und Nachrichten selbst werden nie geloescht; Test
+  proof: internal/cli/web_messages_test.go TestWhatIsOverIsGoneEverywhere (ticket and message are still there)
 - [ ] Release-Notiz in core/release/notes/<HANDLE>.md
 
 ## Options
