@@ -21,7 +21,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:01Z
-updated-at: 2026-12-30T11:17:02Z
+updated-at: 2026-12-30T11:17:12Z
 updated-by: Berk
 claimed-by: 7ZB172-worker
 claimed-at: 2026-12-30T11:03:08Z
@@ -77,3 +77,4 @@ review-gaps: |-
 - **2026-12-30 11:16 · Berk** — critique, diff read first: the open board slept out an old, longer interval for the ticket files; corrected before the commit (tickEvery). Kept: the cockpit has its own copy of the small table, as it cannot import Go; a test holds both together. Kept: 'jaira web' takes a new interval at its next start - the page says so.
 - **2026-12-30 11:16 · Berk** — worked: critique on opus-5-6 low (by jaira move)
 - **2026-12-30 11:16 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
+- **2026-12-30 11:17 · Berk** — waiting: bug hunt (subagent) and the cockpit suite since 12:17
