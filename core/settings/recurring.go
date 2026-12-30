@@ -171,6 +171,27 @@ func RecurringByID(id string) Recurring {
 	return Recurring{}
 }
 
+// everyEntries is "every" by name, a map to write into. With an error it is empty.
+func (s Settings) everyEntries() (map[string]json.RawMessage, error) {
+	var all map[string]json.RawMessage
+	if len(s.Every) > 0 && json.Unmarshal(s.Every, &all) != nil {
+		return map[string]json.RawMessage{}, fmt.Errorf(`"every" in %s is no list of names and times, as in {"board-refs": "1m"}`, Path())
+	}
+	if all == nil { // null, too
+		all = map[string]json.RawMessage{}
+	}
+	return all, nil
+}
+
+// EveryProblem says that "every" cannot be read, so that all intervals under it have
+// their default; "" when it can.
+func (s Settings) EveryProblem() string {
+	if _, err := s.everyEntries(); err != nil {
+		return err.Error() + ": the defaults count. Repair it by hand"
+	}
+	return ""
+}
+
 // written is what settings.json has for the interval, "" for nothing. A value that is no
 // text comes as it stands there, which is no time either.
 func (s Settings) written(id string) string {
@@ -180,8 +201,7 @@ func (s Settings) written(id string) string {
 	case EverySnapshot:
 		return strings.TrimSpace(s.SnapshotEvery)
 	}
-	var all map[string]json.RawMessage
-	_ = json.Unmarshal(s.Every, &all)
+	all, _ := s.everyEntries() // EveryProblem says when it cannot be read
 	var text string
 	if raw := all[id]; json.Unmarshal(raw, &text) != nil {
 		return string(raw)
@@ -257,9 +277,9 @@ func SetInterval(id, value string) (Settings, error) {
 		case EverySnapshot:
 			s.SnapshotEvery = value
 		default:
-			all := map[string]json.RawMessage{}
-			if len(s.Every) > 0 && json.Unmarshal(s.Every, &all) != nil {
-				bad = fmt.Errorf(`"every" in %s is no list of names and times: repair it by hand, it was left as it is`, Path())
+			all, err := s.everyEntries()
+			if err != nil {
+				bad = fmt.Errorf("%w. Nothing was saved: repair it by hand", err)
 				return
 			}
 			delete(all, id)

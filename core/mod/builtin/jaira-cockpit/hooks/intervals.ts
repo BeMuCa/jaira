@@ -25,7 +25,8 @@ const PART = '(\\d+\\.?\\d*|\\.\\d+)(ns|us|µs|μs|ms|s|m|h)'
 export function durationOf(text: unknown): number | undefined {
   if (typeof text !== 'string' || !new RegExp(`^\\+?(?:${PART})+$`).test(text.trim())) return undefined
   const ms = [...text.matchAll(new RegExp(PART, 'g'))].reduce((sum, [, n, unit]) => sum + Number(n) * UNITS[unit!]!, 0)
-  return ms > 0 ? ms : undefined
+  // Go counts in whole nanoseconds, in 64 bits: what does not fit is no time there either.
+  return ms >= 1e-6 && ms * 1e6 < 2 ** 63 ? ms : undefined
 }
 
 // Every interval as settings.json has it, never outside of its bounds; the default where

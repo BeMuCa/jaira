@@ -123,11 +123,26 @@ func TestSettingAnIntervalKeepsTheOtherEntries(t *testing.T) {
 	}
 	has(`"newer":{"a":1}`)
 	has(`"board-refs":"1m"`)
-	write(`{"every":"often"}`)
-	if _, err := settings.SetInterval(settings.EveryBoardRefs, "1m"); err == nil {
-		t.Error("an entry that cannot be read was written over")
+	for _, none := range []string{`{}`, `{"every":null}`, `{"every":{}}`} {
+		write(none)
+		if p := settings.Load().EveryProblem(); p != "" {
+			t.Errorf("%s: %q", none, p)
+		}
+		if _, err := settings.SetInterval(settings.EveryBoardRefs, "1m"); err != nil {
+			t.Errorf("%s: %v", none, err)
+		}
+		has(`"every":{"board-refs":"1m"}`)
 	}
-	has(`"every":"often"`)
+	for _, bad := range []string{`"often"`, `["x"]`, `5`, `true`} {
+		write(`{"every":` + bad + `,"hook":"x"}`)
+		if s := settings.Load(); s.Hook != "x" || s.Interval(settings.EveryBoardRefs) != 30*time.Second || !strings.Contains(s.EveryProblem(), "the defaults count") {
+			t.Errorf("%s: hook %q, %v, %q", bad, s.Hook, s.Interval(settings.EveryBoardRefs), s.EveryProblem())
+		}
+		if _, err := settings.SetInterval(settings.EveryBoardRefs, "1m"); err == nil {
+			t.Errorf("%s was written over", bad)
+		}
+		has(`"every":` + bad)
+	}
 }
 
 // timers are the files with something that waits or repeats in them, and how often. The
