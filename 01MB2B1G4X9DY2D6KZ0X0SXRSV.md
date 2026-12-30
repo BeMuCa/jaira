@@ -1,7 +1,7 @@
 ---
 id: 01MB2B1G4X9DY2D6KZ0X0SXRSV
 title: Im Chat sieht man einen angefangenen Entwurf und schreibt mit einem Enter daran weiter
-status: critique
+status: optimize
 ready: true
 creator: Berk
 assignee: Berk
@@ -86,3 +86,4 @@ back-count: 2
 - **2026-12-30 06:37 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-30 06:38 · Berk** — fixed: whoever has a draft is given to inbox.CircleOf (Around.Kept) before it sorts, so the list has one order wherever the cursor is; the guard against the second enter outlasts a send under way; draftTo reads only the start of a long text
 - **2026-12-30 06:38 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-30 06:39 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
