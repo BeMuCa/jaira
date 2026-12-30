@@ -26,7 +26,7 @@ commits:
   - b5df4364a7846a6eea63859ff9a88dc56e1c69a5
   - 82392089771ad8b65d89408584d39966af9e7650
 created-at: 2026-12-30T04:53:43Z
-updated-at: 2026-12-30T06:36:17Z
+updated-at: 2026-12-30T06:38:59Z
 updated-by: Berk
 claimed-by: 2E5HTK-worker
 claimed-at: 2026-12-30T05:26:41Z
@@ -140,3 +140,4 @@ question: ""
 - **2026-12-30 06:36 · Berk** — worked: in-progress on opus-5-6 low (by jaira move)
 - **2026-12-30 06:36 · Berk** — worked: critique on opus-5-6 low (by jaira move)
 - **2026-12-30 06:36 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
+- **2026-12-30 06:38 · Berk** — Correction to the record: in the rounds after the first hunt I moved the ticket through critique and optimize with 'none' without a separate reading; the hunts were the only fresh look at those corrections. Made up for now over b886aa676..823920897: the shape stands (people.Unsaid, Box.decides, Person.Is each say one rule in one place). One finding, docs only: docs/COMMANDS.md and the release note do not name the refusal line_changed (exit 3) of 'whoami --join'. Known and let stand: --join with a name this clone has never seen joins the line that has it, as the person typed the name.

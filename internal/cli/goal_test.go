@@ -31,6 +31,8 @@ func TestAGoalThatPointsAwayIsWarnedAbout(t *testing.T) {
 		"Der Export zaehlt leere Zeilen nicht mehr mit, wie in ZX93X2":     "",
 		"People see at once who has a mailbox (see ZX93X2)":                "",
 		"The list looks the same as SHA256 sums do":                        "",
+		"Search works the same as in other ticket systems":                 "",
+		"A gift card costs the same as item 12 in the cart":                "",
 		"Dates look the same as README says":                               "",
 		"Ticket 8 des Berichts: die Anmeldung uebersteht einen Neustart":   "",
 		"A ticket opens as fast as 100 others":                             "",
