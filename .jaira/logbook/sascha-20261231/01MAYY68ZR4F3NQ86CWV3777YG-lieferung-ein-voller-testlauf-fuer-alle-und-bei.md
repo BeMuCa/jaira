@@ -1,7 +1,7 @@
 ---
 id: 01MAYY68ZR4F3NQ86CWV3777YG
 title: "Lieferung: ein voller Testlauf fuer alle, und bei Rot findet jaira den Schuldigen"
-status: in-progress
+status: done
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -17,9 +17,17 @@ blocked-by:
   - 01MAYY63GQRVDDQJKMTV0MTVN8
   - 01MAY96P52Z13MG9ZBH18TC0RA
 related: []
-commits: []
+commits:
+  - 03d7e92830a767623c66746cd015b5439fc8dfee
+  - 508120816ccb54f6d74f2b7196c3bb94b2a21f1d
+  - 0fad91b6d9186366a89dea2fabcc3a32aadb664f
+  - 9e2693914428d262dd564a73b8c649783e6ab5f6
+  - 06088eec1e0d4a6e20e7e589ffa611dd8d381f47
+  - 912b44e9188acc3e41f77ad167284887529f81c5
+  - cbf2d19f356c5586f87aad54131935b3930d65cb
+  - 43e4f61ff8d65599835d864403e6b9410642d78d
 created-at: 2026-12-28T18:21:49Z
-updated-at: 2026-12-31T07:18:48Z
+updated-at: 2026-12-31T07:33:40Z
 updated-by: Sascha
 worker-on: "73ae-5413-18d7-ffe3-8431 2026-12-31T04:19:32Z"
 claimed-by: NVV6MG-733765
@@ -29,35 +37,33 @@ outcome-what: "New 'jaira ship test <name> [--find]', opt-in via .jaira/ship-tes
 outcome-why: Five finished tickets cost one full suite run instead of five
 outcome-resolves: "DoD 1-4, 6 ticked with tests; 5 moved to JM3GTA; all hunt findings fixed"
 executed-by: sonnet-5-6 medium
-review-summary: "Adds 'jaira ship test <name> [--find]', off unless the base branch holds .jaira/ship-tests. It runs the full suite once over the shipment's combined branch in a fresh checkout and records the green commit (ticket note and a local ref). Unfinished tickets leave after the configured wait, with those blocked by them. With --find a red run is halved until one ticket is found and taken out. pr-gate --merge/--land then refuse a shipment with no green run over that code. Full review of the branch at 912b44e91."
+review-summary: "Delta review from 912b44e91 (17 lines). New: 'jaira ship test <name> [--find]' runs the full suite once per shipment and, when red, takes out the ticket that caused it; off unless .jaira/ship-tests is committed; pr-gate asks for the green run. This round: the advised command now carries --base and a normalized name, signals (also a closed terminal) are caught from before the checkout until it is removed, and the interrupt test no longer sleeps."
 round: 5
 back-from: review
 back-by: lane
 back-count: 1
 review-gaps: |-
-  note: edge: fix-now: internal/cli/ship_run.go:99 - the command pr-gate tells you to run omits --base, so ship test may judge another base than the gate did; add --base <the base> to the message
-  note: edge: fix-now: internal/cli/ship_run.go:101 - ships-with is printed unnormalized into a command to run; print it through ship.NormalizeName
-  note: edge: fix-now: internal/cli/ship_run.go:163 - a closed terminal (SIGHUP) or a signal during checkout or cleanup leaves the worktree behind; add syscall.SIGHUP and register NotifyContext before MkdirTemp so stop() runs after the removal
-  note: edge: fix-now: internal/cli/ship_run_test.go:312 - the interrupt test sleeps after kill, so the new wait in ship_run.go is untested; remove the sleep 1
-  note: edge: internal/cli/ship_run.go:165 - an interrupt kills only the direct child of the suite: its own cleanup never runs and grandchildren keep running (needs process groups per platform)
-  note: edge: internal/cli/ship_run.go:412 and :527 - a write over several tickets that stops halfway, or a later refusal, does not say what was already taken out
+  note: edge: internal/cli/ship_run.go:154 - catching SIGHUP un-ignores it, so a run started under nohup is now interrupted when the terminal closes; fix: add SIGHUP only if !signal.Ignored(syscall.SIGHUP)
+  note: edge: internal/cli/ship_run_test.go:317 - the interrupt test still passes with the 200 ms wait (ship_run.go:181-186) removed, so that wait has no regression test
+  note: edge: internal/cli/ship_run.go:172 - an interrupt kills only the direct child of the suite: its own cleanup never runs and grandchildren keep running (needs process groups per platform)
+  note: edge: internal/cli/ship_run.go shipRun.test/depart - a write over several tickets that stops halfway, or a later refusal, does not say what was already taken out
   note: limit: a green run counts for any commit with the same code outside .jaira, so a changed suite command alone starts no new run
   note: limit: DoD 5 (measure three real shipments) moved to JM3GTA
-test-verdict: "pass: tests of the change green (internal/cli ship+pr-gate, core/gitrepo, core/settings, core/ship, wintrap, shipped manifest, role text tests); scratch board: green once, second run starts nothing, suite that does not start takes nothing out, two writers one refused; whole suite: not run yet (core/role as a whole ran into go's 10m limit)"
-hunt-verdict: "pass: bughunt done at 912b44e91 (closing), 5 blockers found earlier and fixed; 7 edges left as notes, 0 blockers open, 0 pre-existing; secrets hunter ran"
-review-verdict: "accept: DoD 1-4 and 6 are met and tested, no blocker; affected tests green at 912b44e91; four small edges go back once"
-review-round: 4
+test-verdict: "pass: internal/cli ship and pr-gate tests and wintrap green after the four edge fixes, windows vet ok; whole suite: not run yet"
+hunt-verdict: "pass: stop-after-fix, no hunt in round 5"
+review-verdict: "accept: DoD 1-4 and 6 met and tested, no blocker; affected tests green at cbf2d19f3; whole suite: not run yet"
+review-round: 5
 review-verdict-gaps: |-
-  note: edge: fix-now: internal/cli/ship_run.go:99 - the command pr-gate tells you to run omits --base, so ship test may judge another base than the gate did; add --base <the base> to the message
-  note: edge: fix-now: internal/cli/ship_run.go:101 - ships-with is printed unnormalized into a command to run; print it through ship.NormalizeName
-  note: edge: fix-now: internal/cli/ship_run.go:163 - a closed terminal (SIGHUP) or a signal during checkout or cleanup leaves the worktree behind; add syscall.SIGHUP and register NotifyContext before MkdirTemp so stop() runs after the removal
-  note: edge: fix-now: internal/cli/ship_run_test.go:312 - the interrupt test sleeps after kill, so the new wait in ship_run.go is untested; remove the sleep 1
-  note: edge: internal/cli/ship_run.go:165 - an interrupt kills only the direct child of the suite: its own cleanup never runs and grandchildren keep running (needs process groups per platform)
-  note: edge: internal/cli/ship_run.go:412 and :527 - a write over several tickets that stops halfway, or a later refusal, does not say what was already taken out
+  note: edge: internal/cli/ship_run.go:154 - catching SIGHUP un-ignores it, so a run started under nohup is now interrupted when the terminal closes; fix: add SIGHUP only if !signal.Ignored(syscall.SIGHUP)
+  note: edge: internal/cli/ship_run_test.go:317 - the interrupt test still passes with the 200 ms wait (ship_run.go:181-186) removed, so that wait has no regression test
+  note: edge: internal/cli/ship_run.go:172 - an interrupt kills only the direct child of the suite: its own cleanup never runs and grandchildren keep running (needs process groups per platform)
+  note: edge: internal/cli/ship_run.go shipRun.test/depart - a write over several tickets that stops halfway, or a later refusal, does not say what was already taken out
   note: limit: a green run counts for any commit with the same code outside .jaira, so a changed suite command alone starts no new run
   note: limit: DoD 5 (measure three real shipments) moved to JM3GTA
 review-check: "1. cd ~/projects/.worktrees/jaira-3777yg && go run ./cmd/jaira ship test --help  (you see: the suite runs once per shipment, .jaira/ship-tests turns it on, --find halves)  2. go run ./cmd/jaira ship ls, take a name, then go run ./cmd/jaira ship test <name>  (you see: refusal saying the base holds no .jaira/ship-tests; with no shipment skip this)  3. jaira queue run -- go test -v ./internal/cli -run ShipTest  (you see: every ShipTest line PASS, including Find takes out the bad ticket and the wait running out)"
 stop-after-fix: "true"
+given-back: 0 before round 5
+accepted-while-away: "2026-12-31T07:33:24Z"
 ---
 
 # Lieferung: ein voller Testlauf fuer alle, und bei Rot findet jaira den Schuldigen
@@ -135,3 +141,10 @@ stop-after-fix: "true"
 - **2026-12-31 07:18 · Sascha** — review: fix-now: (1) ship_run.go:99 advice lacks --base; (2) ship_run.go:101 quote ships-with via ship.NormalizeName; (3) ship_run.go:163 add SIGHUP and register the signal handler before MkdirTemp; (4) ship_run_test.go:312 drop 'sleep 1' so the wait is tested. Verdict is accept; only these go back.
 - **2026-12-31 07:18 · Sascha** — worked: review on sonnet-5-6 medium (by jaira move)
 - **2026-12-31 07:18 · Sascha** — worker: stop-after-fix set - four fix-now edges, under 50 lines, no lock and no parser
+- **2026-12-31 07:26 · Sascha** — worked: testing on sonnet-5-6 medium (by jaira move)
+- **2026-12-31 07:26 · Sascha** — waiting: delta review, new agent (Herdr tab) since 07:26
+- **2026-12-31 07:31 · Sascha** — review: done at cbf2d19f3
+- **2026-12-31 07:31 · Sascha** — worked: review on sonnet-5-6 medium (by jaira move)
+- **2026-12-31 07:33 · Sascha** — report: new 'jaira ship test <name> [--find]' (opt-in .jaira/ship-tests), pr-gate asks for a green run; pushed to origin, no PR | signoff, context 274k of 1000k, cache warm 60 min after last answer | open: a person accepts; DoD 5 is JM3GTA; 6 review notes (4 edges, 2 limits); whole suite: not run yet; no acceptance page (mandate on, steps in review-check)
+- **2026-12-31 07:33 · Sascha** — accepted by the teamlead, the person was away
+- **2026-12-31 07:33 · Sascha** — teamlead 2026-12-31: accepted with the last hunt at 912b44e91; the small fix cbf2d19f3 after it (base in the advice, signals) was read by the review only.
