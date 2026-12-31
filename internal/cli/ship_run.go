@@ -301,6 +301,15 @@ func (r shipRun) test(find bool) (shipResult, error) {
 	return res, r.find(members, head)
 }
 
+// stillIn is asked under each ticket's lock: a run takes long enough for
+// somebody else to have moved one.
+func (r shipRun) stillIn(t *ticket.Ticket) error {
+	if t.ShipsWith != r.name {
+		return fail(ExitValidation, "not_in_ship", "%s is not in the shipment %q any more: run it again", ticket.Handle(t.ID), r.name)
+	}
+	return nil
+}
+
 // depart is what leaves now: all finished members, once the others have had
 // their wait. left are the handles taken out of the shipment.
 func (r shipRun) depart(members []*ticket.Ticket) (stay []*ticket.Ticket, left []string, err error) {
@@ -357,7 +366,7 @@ func (r shipRun) depart(members []*ticket.Ticket) (stay []*ticket.Ticket, left [
 		return nil, nil, fail(ExitValidation, "ship_waiting", "%s cannot leave without %s: their commits are on the same branch — %s",
 			r.name, strings.Join(left, ", "), strings.Join(mixed, "; "))
 	}
-	if err := writeShip(r.s, gone, "", nil); err != nil {
+	if err := writeShip(r.s, gone, "", r.stillIn); err != nil {
 		return nil, nil, err
 	}
 	for _, t := range members {
@@ -458,7 +467,7 @@ func (r shipRun) find(members []*ticket.Ticket, head string) error {
 	for _, d := range ship.Dependents(members, ids) {
 		ids = append(ids, d.ID)
 	}
-	if err := writeShip(r.s, ids, "", nil); err != nil {
+	if err := writeShip(r.s, ids, "", r.stillIn); err != nil {
 		return err
 	}
 	gone := shortHandles(ids)

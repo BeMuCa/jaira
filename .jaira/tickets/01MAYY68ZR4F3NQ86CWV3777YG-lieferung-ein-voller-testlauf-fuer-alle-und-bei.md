@@ -19,7 +19,7 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-12-28T18:21:49Z
-updated-at: 2026-12-31T04:42:39Z
+updated-at: 2026-12-31T05:34:02Z
 updated-by: Sascha
 worker-on: "73ae-5413-18d7-ffe3-8431 2026-12-31T04:19:32Z"
 claimed-by: NVV6MG-3148646
@@ -55,3 +55,4 @@ question: ""
 - **2026-12-31 04:22 · Sascha** — decisions settled by worker (disagree freely): (a) opt-in is a committed file .jaira/ship-tests, read off the base, holding the full-suite command and optional 'wait 30m'; no file = off. (b) 'jaira ship test <name>' runs it once per combined commit and writes 'whole suite: green at <sha>' (the note jaira-role-pr already honors). (c) search for the culprit only with --find (a person/agent who sees whose test failed uses ship rm instead). (d) halves are built by cherry-picking each ticket's commits onto base, so a shared worker branch can be split too.
 - **2026-12-31 04:22 · Sascha** — decision (teamlead 2026-12-31): DoD 5 becomes its own follow-up ticket (file it, assignee Sascha) and is superseded here with that id as proof; it needs three real shipments, which do not exist yet.
 - **2026-12-31 04:42 · Sascha** — waiting: go test ./internal/cli ship tests (background, heavy queue) since 04:42
+- **2026-12-31 05:34 · Sascha** — waiting: core/role text tests and ship tests (heavy queue) since 05:34
