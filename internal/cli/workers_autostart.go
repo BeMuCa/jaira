@@ -106,8 +106,7 @@ func installListen(cmd *cobra.Command, node *remote.Node) error {
 	// The one thing the unit cannot carry is this login's ssh agent, so ask the
 	// remotes the listener talks to from where it will stand.
 	probe := append(slices.Clone(env), "GIT_TERMINAL_PROMPT=0", "SSH_ASKPASS_REQUIRE=never")
-	remotes := []string{refs.Repo.RemoteName(), codeRemote()}
-	for _, r := range slices.Compact(remotes) {
+	for _, r := range slices.Compact([]string{refs.Repo.RemoteName(), codeRemote()}) {
 		if err := asService(probe, "git", "-C", root, "ls-remote", "--quiet", r, "HEAD"); err != nil {
 			return fail(ExitValidation, "service_no_remote", "nothing was set up: a service would not reach %q as this terminal does: %v. A service does not have this shell's SSH_AUTH_SOCK or other variables: give ssh a key it can use without them (IdentityFile in ~/.ssh/config), or make your agent's socket part of systemd --user, then run this again", r, err)
 		}
@@ -131,11 +130,8 @@ func installListen(cmd *cobra.Command, node *remote.Node) error {
 		}
 		release()
 	}
-	// 0600: GIT_SSH_COMMAND may name a key.
-	if err := ticket.WriteAtomic(filepath.Join(dir, name), []byte(listenUnit(exe, root, env))); err != nil {
-		return err
-	}
-	if err := os.Chmod(filepath.Join(dir, name), 0o600); err != nil {
+	// Private: GIT_SSH_COMMAND may name a key.
+	if err := ticket.WriteAtomicPrivate(filepath.Join(dir, name), []byte(listenUnit(exe, root, env))); err != nil {
 		return err
 	}
 	for _, args := range [][]string{{"daemon-reload"}, {"enable", name}, {"restart", name}} {
