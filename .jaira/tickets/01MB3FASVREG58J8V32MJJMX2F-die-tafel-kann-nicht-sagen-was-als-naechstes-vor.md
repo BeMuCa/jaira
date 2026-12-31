@@ -22,7 +22,7 @@ related: []
 follows: 01MB2W3TMA85KDKAKYQDFPR3Z9
 commits: []
 created-at: 2026-12-30T12:38:21Z
-updated-at: 2026-12-31T01:11:00Z
+updated-at: 2026-12-31T01:20:28Z
 question: ""
 updated-by: Sascha
 worker-on: "73ae-5413-18d7-ffe3-8431 2026-12-31T00:00:08Z"
@@ -33,13 +33,13 @@ outcome-what: "New ticket field suggest: 'jaira set <id> suggest=true'; next and
 outcome-why: Among fresh tickets only age decided what to propose next.
 outcome-resolves: "DoD 1-5: next/list use the mark, started work stays first, limit of 5 keeps it meaningful, release note written."
 review-summary: none
-review-gaps: "round 2: nothing to remove in the fix; suggestClosed replaces the inline terminal check; kept the terminal skip in the count for hand edits and merges"
-hunt-verdict: "fail: an archived marked ticket comes back by restore with its mark, 6 open marked"
+review-gaps: "round 3: fix is 2 small call sites and one helper, nothing to remove"
+hunt-verdict: "fail: a set call that changes board and suggest checks stale fields; restore looks the ticket up by file name"
 test-verdict: "pass: affected tests green, restore of a rejected ticket leaves 5 marked"
-round: 3
+round: 4
 back-from: testing
 back-by: lane
-back-count: 2
+back-count: "0"
 ---
 
 # Die Tafel kann nicht sagen, was als naechstes vorgeschlagen werden soll
@@ -95,3 +95,12 @@ back-count: 2
 - **2026-12-31 01:10 · Sascha** — hunt report: 1 finding, 1 change (blocker), note on JJMX2F | read whole: core/move/move.go, core/ticket/store.go (lines 100-520 and the filing/listing parts; header and lock code too); as diff since 23ff314d9: the other six files | not checked: two clones merging a finish against a concurrent mark (documented sync limit), only the Suggest tests of internal/cli were run
 - **2026-12-31 01:10 · Sascha** — bughunt: done at 607ef19ff - fix check, 1 findings (1 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/move/move.go core/release/notes/JJMX2F.md core/ticket/schema.go core/ticket/store.go core/validate/validate.go docs/COMMANDS.md internal/cli/flow.go internal/cli/setfields.go internal/cli/suggest.go internal/cli/suggest_test.go internal/cli/tickets.go
 - **2026-12-31 01:11 · Sascha** — worked: testing on sonnet-5-6 medium (by jaira move)
+- **2026-12-31 01:14 · Sascha** — second fix: the other ways back to open (restore from archive or logbook, board change landing in a terminal lane) take the mark off too. Ways into/out of 'open': move, reject, restore, board change, delete (no way back) - all covered; hand edits and merges stay.
+- **2026-12-31 01:14 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
+- **2026-12-31 01:14 · Sascha** — waiting: full cli test run (b99ghzls2) and bug hunt fix check (agent) since 01:14
+- **2026-12-31 01:19 · Sascha** — bughunt: change: blocker: internal/cli/setfields.go:289-294 (with 222-226 and suggest.go:40,83-89) - class: checks in one 'set' call read the decoded fields (t.Status, t.Board, t.Suggest) that an earlier assignment of the same call has already changed in the document; example: 'jaira set <id> board=short suggest=true', where board short ends in the ticket's lane, marks a finished ticket (exit 0, while the two calls apart are refused with exit 3); on an already marked ticket the board branch removes the mark and suggest=true puts it back without any room check (t.Suggest still true), five others can then be marked, and 'set <id> board=' gives 6 open marks; ran: probe repo with binary of 6bd3e0990 (6 tickets showing suggest true)
+- **2026-12-31 01:19 · Sascha** — bughunt: change: blocker: internal/cli/archive.go:162-165 (dropSuggest, suggest.go:99-101) - class: the restored file is looked up again by the id guessed from its file name instead of being read at dst, and every ticket is looked up, marked or not; example: an archived or logged ticket file renamed by hand (note.md) - 'jaira restore note.md' moves it back and then exits 5 'is back on the board, but its suggest mark could not be taken off: ticket: not found: note', also with no mark (exit 0 before this change); a name whose first part is a prefix or suffix of another ticket's id would take that ticket's mark instead (read); ran: jaira archive <id>; mv .jaira/archive/<file> .jaira/archive/note.md; jaira restore note.md (exit 5)
+- **2026-12-31 01:19 · Sascha** — hunt report: 2 findings, both change and blocker, notes on JJMX2F | read whole: internal/cli/archive.go; as a diff: suggest.go, setfields.go, suggest_test.go, COMMANDS.md, release note, plus restore/load/mutate in core/ticket/store.go | not checked: restore on a board shared over a remote (ref newer than file, push failing), by reading only; no test run, probes used a built binary; nothing of the ticket was read
+- **2026-12-31 01:19 · Sascha** — bughunt: done at 6bd3e0990 - fix check, 2 findings (2 change, 2 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/move/move.go core/release/notes/JJMX2F.md core/ticket/schema.go core/ticket/store.go core/validate/validate.go docs/COMMANDS.md internal/cli/archive.go internal/cli/flow.go internal/cli/setfields.go internal/cli/suggest.go internal/cli/suggest_test.go internal/cli/tickets.go
+- **2026-12-31 01:20 · Sascha** — decision (worker 2026-12-31): third send-back from testing. Both blockers are mistakes in how my code reads a ticket, not the limit design: (1) the suggest branch reads the decoded struct, stale after an earlier assignment of the same call (my optimize round introduced it) -> read the document as it now stands; (2) restore guesses the id from the file name -> read the restored file itself and act only when it carries the mark. The limit stays as the person decided (DoD 5 not weakened).
+- **2026-12-31 01:20 · Sascha** — worked: testing on sonnet-5-6 medium (by jaira move)

@@ -2,6 +2,7 @@ package cli
 
 import (
 	"errors"
+	"os"
 	"sort"
 	"strings"
 
@@ -94,12 +95,22 @@ func markedFirst(ts []*ticket.Ticket) {
 	}
 }
 
-// dropSuggest takes the mark off a ticket that comes back to the board. It was
-// not counted while it was away, so keeping it could exceed the limit.
-func dropSuggest(s *ticket.Store, id string) error {
-	t, err := s.Load(id)
-	if err != nil || !t.Suggest {
+// dropSuggest takes the mark off the ticket restored to path. It was not
+// counted while it was away, so keeping it could exceed the limit. The ticket
+// is the one the file says it is, whatever the file is named; a file that
+// cannot be read is restored as it is.
+func dropSuggest(s *ticket.Store, path string) error {
+	raw, err := os.ReadFile(path)
+	if err != nil {
 		return err
+	}
+	doc, err := ticket.ParseDoc(raw)
+	if err != nil {
+		return nil
+	}
+	t, err := ticket.Decode(doc, path)
+	if err != nil || !t.Suggest {
+		return nil
 	}
 	_, err = s.Mutate(t.ID, func(t *ticket.Ticket) error { return t.Doc().Remove(ticket.FieldSuggest) })
 	return err

@@ -286,8 +286,14 @@ func fieldChange(s *ticket.Store, who *people.List, assignments []string, append
 					}
 					continue
 				}
-				if !t.Suggest {
-					if err := checkSuggestRoom(s, t); err != nil {
+				// The document as it stands now: an earlier assignment of
+				// this call may have moved the ticket or taken the mark off.
+				now, err := ticket.Decode(t.Doc(), t.Path)
+				if err != nil {
+					return err
+				}
+				if !now.Suggest {
+					if err := checkSuggestRoom(s, now); err != nil {
 						return err
 					}
 				}

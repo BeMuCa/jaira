@@ -160,7 +160,7 @@ restore fails with it rather than reporting a milestone nobody can see.`,
 				return err
 			}
 			if filepath.Dir(dst) == s.TicketsDir() {
-				if err := dropSuggest(s, ticket.IDFromFilename(filepath.Base(dst))); err != nil {
+				if err := dropSuggest(s, dst); err != nil {
 					return fmt.Errorf("%s is back on the board, but its suggest mark could not be taken off: %w", filepath.Base(dst), err)
 				}
 			}

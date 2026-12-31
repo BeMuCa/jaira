@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -93,6 +94,12 @@ func TestSuggestMarkOrdersAndIsLimited(t *testing.T) {
 	if _, err := runCLI(t, dir, "set", ids[1], "suggest=true"); err == nil || !strings.Contains(err.Error(), "finished") {
 		t.Errorf("marking a finished ticket: %v", err)
 	}
+	// One call that changes board and mark is judged on what it has written so
+	// far: a finished ticket takes no mark that way either.
+	if _, err := runCLI(t, dir, "set", ids[1], "board=", "suggest=true"); err == nil {
+		t.Error("marking a finished ticket beside a board change was accepted")
+	}
+
 	// A ticket put away keeps no mark when it comes back.
 	ok("set", ids[2], "suggest=true")
 	ok("archive", ids[2])
@@ -100,7 +107,12 @@ func TestSuggestMarkOrdersAndIsLimited(t *testing.T) {
 	if err != nil || len(files) != 1 {
 		t.Fatalf("archived file: %v %v", files, err)
 	}
-	ok("restore", filepath.Base(files[0]))
+	// Under any file name: the file says which ticket it is.
+	renamed := filepath.Join(filepath.Dir(files[0]), "note.md")
+	if err := os.Rename(files[0], renamed); err != nil {
+		t.Fatal(err)
+	}
+	ok("restore", "note.md")
 	if m := jsonCLI(t, dir, "show", ids[2]); m["suggest"] != false {
 		t.Errorf("a restored ticket kept the mark: %v", m["suggest"])
 	}
