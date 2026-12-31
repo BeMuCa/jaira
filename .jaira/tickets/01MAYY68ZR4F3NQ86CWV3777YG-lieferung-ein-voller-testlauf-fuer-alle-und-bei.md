@@ -19,25 +19,39 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-12-28T18:21:49Z
-updated-at: 2026-12-31T05:34:02Z
+updated-at: 2026-12-31T05:43:20Z
 updated-by: Sascha
 worker-on: "73ae-5413-18d7-ffe3-8431 2026-12-31T04:19:32Z"
 claimed-by: NVV6MG-3148646
 claimed-at: 2026-12-31T04:19:52Z
 question: ""
+outcome-what: "New 'jaira ship test <name> [--find]', opt-in via .jaira/ship-tests in the base; pr-gate --merge/--land ask for a green run; role texts, docs, release note"
+outcome-why: Five finished tickets cost one full suite run instead of five
+outcome-resolves: "DoD 1-4 and 6 ticked with tests; DoD 5 moved to JM3GTA by teamlead decision. Checked: concurrency (ticket writes re-checked under lock), errors (suite that does not start or is killed blames nobody, red base blames nobody), unusual input (bad config refused, CRLF), permissions (suite command is read off the base, never off the branch)"
+executed-by: sonnet-5-6 medium
+review-summary: internal/cli/ship_run.go test() shells out to git rev-parse itself and core/gitrepo/trial.go Build does the same resolve inline - add one Repo.Resolve beside Scratch and use it in both
+round: 2
+back-from: critique
+back-by: lane
+back-count: 1
 ---
 
 # Lieferung: ein voller Testlauf fuer alle, und bei Rot findet jaira den Schuldigen
 
 ## Definition of Done
 
-- [~] Die volle Suite laeuft einmal je Lieferung ueber genau den Commit, der gemergt wird; Test
-- [ ] Ist sie rot und der Test keinem Ticket zuzuordnen, teilt jaira die Lieferung und prueft die Haelften, bis das Ticket feststeht; das kommt heraus, die anderen gehen weiter; Test
-- [ ] Ein Ticket wartet hoechstens eine einstellbare Zeit auf die anderen (Vorgabe 30 Minuten), dann geht los, was fertig ist, ausser es haengt per blocked-by daran; Test
-- [ ] Je Projekt einzuschalten, Vorgabe aus
+- [x] Die volle Suite laeuft einmal je Lieferung ueber genau den Commit, der gemergt wird; Test
+  proof: internal/cli/ship_run_test.go TestShipTestRunsOnceOverTheCommitThatIsMerged, TestShipTestedHoldsAMergeUntilTheSuiteRan
+- [x] Ist sie rot und der Test keinem Ticket zuzuordnen, teilt jaira die Lieferung und prueft die Haelften, bis das Ticket feststeht; das kommt heraus, die anderen gehen weiter; Test
+  proof: internal/cli/ship_run_test.go TestShipTestFindTakesOutTheTicketThatTurnsItRed, ...OnOneSharedBranch..., ...BlamesNoTicket...
+- [x] Ein Ticket wartet hoechstens eine einstellbare Zeit auf die anderen (Vorgabe 30 Minuten), dann geht los, was fertig ist, ausser es haengt per blocked-by daran; Test
+  proof: internal/cli/ship_run_test.go TestShipTestLeavesWithoutTheUnfinishedOnceTheWaitIsOver
+- [x] Je Projekt einzuschalten, Vorgabe aus
+  proof: internal/cli/ship_run_test.go TestShipTestIsOffWithoutTheFile
 - [-] Gemessen an drei echten Lieferungen: volle Laeufe und Wartezeit vorher und nachher, Zahlen in der Notiz
   proof: moved to JM3GTA (teamlead 2026-12-31): three real shipments do not exist yet
-- [ ] docs/COMMANDS.md, core/release/notes/<ID>.md
+- [x] docs/COMMANDS.md, core/release/notes/<ID>.md
+  proof: docs/COMMANDS.md 'jaira ship test', core/release/notes/3777YG.md
 
 ## Options
 
@@ -56,3 +70,5 @@ question: ""
 - **2026-12-31 04:22 · Sascha** — decision (teamlead 2026-12-31): DoD 5 becomes its own follow-up ticket (file it, assignee Sascha) and is superseded here with that id as proof; it needs three real shipments, which do not exist yet.
 - **2026-12-31 04:42 · Sascha** — waiting: go test ./internal/cli ship tests (background, heavy queue) since 04:42
 - **2026-12-31 05:34 · Sascha** — waiting: core/role text tests and ship tests (heavy queue) since 05:34
+- **2026-12-31 05:42 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
+- **2026-12-31 05:43 · Sascha** — critique: one finding - resolve a revision through core/gitrepo (Repo.Resolve), not exec.Command in ship_run.go. Shape otherwise stands: note-based 'once' beside the queue's tests-once cache is on purpose (it has to hold across machines and branches).

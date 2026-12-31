@@ -270,11 +270,10 @@ func (r shipRun) test(find bool) (shipResult, error) {
 		fmt.Fprintf(r.w, "%s holds the work already: nothing to test.\n", got.Branch)
 		return res, nil
 	}
-	out, err := exec.Command("git", "-C", r.repo.Dir, "rev-parse", "--verify", got.Branch+"^{commit}").Output()
+	head, err := r.repo.Resolve(got.Branch)
 	if err != nil {
 		return res, err
 	}
-	head := strings.TrimSpace(string(out))
 	if sha := shipGreenAt(r.repo, members, head); sha != "" {
 		res.Green = sha
 		fmt.Fprintf(r.w, "%s%s already, and %s holds the same code.\n", shipGreen, gitrepo.ShortSHA(sha), got.Branch)

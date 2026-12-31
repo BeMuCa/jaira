@@ -111,11 +111,10 @@ func (r *Repo) Trials(base, head string, members []string, after map[string][]st
 // ref and without touching a working tree. ok is false where they do not
 // apply without the later ones; then they cannot be tested on their own.
 func (t *Trials) Build(n int) (sha string, ok bool, err error) {
-	head, err := t.r.run("rev-parse", "--verify", t.base+"^{commit}")
+	head, err := t.r.Resolve(t.base)
 	if err != nil {
 		return "", false, err
 	}
-	head = strings.TrimSpace(head)
 	for i, c := range t.commits {
 		if t.unit[i] >= n {
 			continue
@@ -151,6 +150,15 @@ func (r *Repo) Added(base, head string, handles []string) ([]string, error) {
 		}
 	}
 	return found, nil
+}
+
+// Resolve is the commit rev names.
+func (r *Repo) Resolve(rev string) (string, error) {
+	if strings.HasPrefix(rev, "-") {
+		return "", ErrNoSuchRef
+	}
+	out, err := r.run("rev-parse", "--verify", rev+"^{commit}")
+	return strings.TrimSpace(out), err
 }
 
 // SameCode reports whether a and b differ in nothing but .jaira: a test result
