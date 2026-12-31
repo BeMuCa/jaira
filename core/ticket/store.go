@@ -759,6 +759,10 @@ func StampRejection(t *Ticket, kind, why, by, duplicateOf string, now time.Time)
 		return fmt.Errorf("%s cannot be a duplicate of itself", Handle(t.ID))
 	}
 	d := t.Doc()
+	// Like a finished ticket, a rejected one gives its suggest mark up for good.
+	if err := d.Remove(FieldSuggest); err != nil {
+		return err
+	}
 	for _, kv := range [][2]string{
 		{FieldRejectedKind, kind},
 		{FieldRejectedWhy, why},

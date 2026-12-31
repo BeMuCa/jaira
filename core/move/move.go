@@ -264,6 +264,13 @@ func judgeAndMove(s *ticket.Store, env gate.Env, id string, req Request) (*Resul
 		if err := t.Doc().SetScalar(ticket.FieldStatus, req.To); err != nil {
 			return err
 		}
+		// A finished ticket is suggested to nobody. The mark goes for good, so
+		// one brought back later cannot exceed the limit of marks unchecked.
+		if l, ok := env.Lanes.Get(req.To); ok && l.Terminal {
+			if err := t.Doc().Remove(ticket.FieldSuggest); err != nil {
+				return err
+			}
+		}
 		if err := recordEntry(t, env.Lanes, req.To); err != nil {
 			return err
 		}

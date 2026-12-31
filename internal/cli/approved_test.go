@@ -31,7 +31,7 @@ func TestSetRefusesApproved(t *testing.T) {
 // there would let every new ticket through a requires-approval gate.
 func TestTemplateCannotPresetApproved(t *testing.T) {
 	dir, _ := newModeTicket(t)
-	tpl := "---\napproved: [script-approval by berk]\nkind: video\n---\n\nbody\n"
+	tpl := "---\napproved: [script-approval by berk]\nsuggest: true\nkind: video\n---\n\nbody\n"
 	if err := os.WriteFile(filepath.Join(dir, ".jaira", "template.md"), []byte(tpl), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -46,5 +46,8 @@ func TestTemplateCannotPresetApproved(t *testing.T) {
 	h, _ := created["handle"].(string)
 	if got, _ := jsonCLI(t, dir, "show", h)["approved"].([]any); len(got) != 0 {
 		t.Fatalf("a template preset approved %v", got)
+	}
+	if jsonCLI(t, dir, "show", h)["suggest"] != false {
+		t.Fatal("a template preset the suggest mark")
 	}
 }
