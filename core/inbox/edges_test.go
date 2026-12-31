@@ -98,7 +98,7 @@ func TestADeletedAnswerStillAnswersTheQuestion(t *testing.T) {
 
 // A command to paste takes a name and a fingerprint as one argument each.
 func TestACommandToPasteTakesOneWordPerArgument(t *testing.T) {
-	if got, want := TrustCommand("Ada L", " ab12 cd34 "), "jaira people trust -- 'Ada L' ab12-cd34"; got != want {
+	if got, want := TrustCommand("Ada L", " ab12 cd34 "), `jaira people trust -- "Ada L" ab12-cd34`; got != want {
 		t.Errorf("%q, want %q", got, want)
 	}
 }

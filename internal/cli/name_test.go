@@ -214,10 +214,10 @@ func TestAnAgentIsToldToAskThePerson(t *testing.T) {
 	if err := coreidentity.SetMachineName("Berkan"); err != nil {
 		t.Fatal(err)
 	}
-	want(`"Berk A" on this board and "Berkan" on this computer`, "--set=Berkan ", "--here='Berk A'")
+	want(`"Berk A" on this board and "Berkan" on this computer`, `--set="Berkan" `, `--here="Berk A"`)
 	// A teammate can put anything into the list, and the agent runs the line.
 	typed(t, ada, "", "people", "rename", "Berk A", "x$(touch PWNED)`id`'")
-	want("--here='x$(touch PWNED)`id`'" + `\''` + "'")
+	want("--here=<name>")
 	typed(t, ada, "", "people", "rename", "Berk A", "Berk A")
 	typed(t, ada, "", "whoami", "--here", "Berk A")
 	if got := runNext(); got != "" {

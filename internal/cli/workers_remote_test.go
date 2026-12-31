@@ -146,7 +146,7 @@ func TestARefusedTrustOrDistrustSaysWhatHelps(t *testing.T) {
 	}{
 		{[]string{"people", "trust", "--own", "nobody", onLaptop}, "jaira people"},
 		{[]string{"people", "trust", "--own", "ada", "0000-0000-0000-0000-0000"}, "without a fingerprint"},
-		{[]string{"people", "trust", "--own", "ada", onServer}, "jaira people trust --own -- 'ada'"},
+		{[]string{"people", "trust", "--own", "ada", onServer}, `jaira people trust --own -- "ada"`},
 		{[]string{"people", "distrust", onServer}, "jaira people trust <your name>"},
 		{[]string{"people", "distrust", "0000-0000-0000-0000-0000"}, "jaira whoami --set <name>"},
 	} {
@@ -156,7 +156,7 @@ func TestARefusedTrustOrDistrustSaysWhatHelps(t *testing.T) {
 		}
 	}
 	t.Setenv("JAIRA_USER", "grace") // ada's line is somebody else's to her
-	if out, err := runAndSend(t, server, "people", "trust", "--own", "ada", onLaptop); err == nil || !strings.Contains(err.Error(), "jaira people trust -- 'ada'") || !strings.Contains(err.Error(), "whoami --set") {
+	if out, err := runAndSend(t, server, "people", "trust", "--own", "ada", onLaptop); err == nil || !strings.Contains(err.Error(), `jaira people trust -- "ada"`) || !strings.Contains(err.Error(), "whoami --set") {
 		t.Errorf("a line that is not hers: %v\n%s", err, out)
 	}
 }

@@ -18,6 +18,7 @@ import (
 	"github.com/BeMuCa/jaira/core/board"
 	"github.com/BeMuCa/jaira/core/gate"
 	"github.com/BeMuCa/jaira/core/gitrepo"
+	"github.com/BeMuCa/jaira/core/inbox"
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/link"
 	"github.com/BeMuCa/jaira/core/project"
@@ -654,6 +655,7 @@ func settledCount(items []ticket.DoDItem) (done, total int) {
 }
 
 func printTable(w io.Writer, ts []*ticket.Ticket, env gate.Env, shipments map[string]ship.Shipment) {
+	w = printable(w)
 	// Group by lane in board order so the text output reads like the board.
 	byLane := map[string][]*ticket.Ticket{}
 	for _, t := range ts {
@@ -866,6 +868,8 @@ func children(s *ticket.Store, env gate.Env, t *ticket.Ticket) []link.Entry {
 // printDetail renders one ticket. kids is what it contains, passed in because
 // it is derived from other tickets rather than read off this one.
 func printDetail(w io.Writer, t *ticket.Ticket, env gate.Env, notesLast int, shipment string, kids ...link.Entry) {
+	// Everything here is text somebody else may have written.
+	w = printable(w)
 	fmt.Fprintf(w, "%s  %s\n", ticket.Handle(t.ID), t.Title)
 	fmt.Fprintf(w, "%s\n", strings.Repeat("─", 64))
 	row := func(k, v string) {
@@ -1857,4 +1861,17 @@ func keepVerdictGaps(t *ticket.Ticket) error {
 	}
 	gaps, _, _ := d.Scalar(ticket.FieldReviewGaps)
 	return d.SetScalar(ticket.FieldReviewVerdictGaps, gaps)
+}
+
+// printable drops the control characters of everything written to w. It takes
+// each Write as a whole text, which is what one Fprintf hands it.
+func printable(w io.Writer) io.Writer { return printableWriter{w} }
+
+type printableWriter struct{ w io.Writer }
+
+func (p printableWriter) Write(b []byte) (int, error) {
+	if _, err := io.WriteString(p.w, inbox.Printable(string(b))); err != nil {
+		return 0, err
+	}
+	return len(b), nil
 }

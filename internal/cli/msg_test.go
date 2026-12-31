@@ -347,7 +347,7 @@ func TestInboxNamesTheCommandForALineUnderAnotherName(t *testing.T) {
 	if out, err := runAndSend(t, on(t, ada), "people", "rename", "ada", "lovelace"); err != nil {
 		t.Fatalf("rename: %v\n%s", err, out)
 	}
-	const command = "jaira whoami --set 'lovelace'"
+	const command = `jaira whoami --set "lovelace"`
 	if out, err := runAndSend(t, on(t, ada), "inbox"); err != nil || !strings.Contains(out, command) {
 		t.Fatalf("inbox: %v, want it to name %s\n%s", err, command, out)
 	}
