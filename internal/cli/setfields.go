@@ -192,7 +192,8 @@ func fieldChange(s *ticket.Store, who *people.List, assignments []string, append
 				}
 				v = full
 			}
-			if appendVal {
+			// suggest is a switch: there is nothing to append to.
+			if appendVal && k != ticket.FieldSuggest {
 				if old, _, oldErr := t.Doc().Scalar(k); oldErr == nil && strings.TrimSpace(old) != "" {
 					v = old + "\n" + v
 				}
@@ -213,6 +214,14 @@ func fieldChange(s *ticket.Store, who *people.List, assignments []string, append
 				if _, ok := lanes.Get(t.Status); !ok && len(lanes.Lanes) > 0 {
 					*landed = lanes.Lanes[0].ID
 					if err := t.Doc().SetScalar(ticket.FieldStatus, *landed); err != nil {
+						return err
+					}
+				}
+				// A lane this board ends in finishes the ticket like a
+				// move does: the mark goes.
+				status, _, _ := t.Doc().Scalar(ticket.FieldStatus)
+				if l, ok := lanes.Get(status); ok && l.Terminal {
+					if err := t.Doc().Remove(ticket.FieldSuggest); err != nil {
 						return err
 					}
 				}
@@ -261,6 +270,32 @@ func fieldChange(s *ticket.Store, who *people.List, assignments []string, append
 				if !ok {
 					return fail(ExitUsage, "bad_stop_after_fix",
 						"stop-after-fix is true, false or empty, got %q", v)
+				}
+				v = canon
+			}
+			// suggest is limited, and taken off by removing the field.
+			if k == ticket.FieldSuggest {
+				canon, ok := ticket.CanonicalSuggest(v)
+				if !ok {
+					return fail(ExitUsage, "bad_suggest",
+						"%s is true, false or empty, got %q", k, v)
+				}
+				if canon == "" {
+					if err := t.Doc().Remove(k); err != nil {
+						return err
+					}
+					continue
+				}
+				// The document as it stands now: an earlier assignment of
+				// this call may have moved the ticket or taken the mark off.
+				now, err := ticket.Decode(t.Doc(), t.Path)
+				if err != nil {
+					return err
+				}
+				if !now.Suggest {
+					if err := checkSuggestRoom(s, now); err != nil {
+						return err
+					}
 				}
 				v = canon
 			}

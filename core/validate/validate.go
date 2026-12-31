@@ -46,6 +46,8 @@ const (
 	// though somebody wrote something — "yes", "on". jaira set refuses it;
 	// a hand edit or a merge does not.
 	CodeBadStopAfterFix = "bad_stop_after_fix"
+	// CodeBadSuggest: suggest holds a value jaira reads as not marked.
+	CodeBadSuggest = "bad_suggest"
 	// CodeBadShortPath: short-path holds an unknown value or has no reason, so
 	// jaira reads the ticket as on the full path.
 	CodeBadShortPath = "bad_short_path"
@@ -241,6 +243,12 @@ func TicketsOnBoards(ts []*ticket.Ticket, lanesOf func(*ticket.Ticket) *lane.Set
 			add(CodeBadStopAfterFix, SeverityWarning, ticket.FieldStopAfterFix,
 				"stop-after-fix %q is not true or false: jaira reads it as off and runs the bug hunt after a fix; set it with 'jaira set %s stop-after-fix=true' or clear it with 'stop-after-fix='",
 				t.StopAfterFixRaw, handleOf(t.ID))
+		}
+
+		if _, ok := ticket.CanonicalSuggest(t.SuggestRaw); !ok {
+			add(CodeBadSuggest, SeverityWarning, ticket.FieldSuggest,
+				"suggest %q is not true or false: jaira reads it as not marked; set it with 'jaira set %s suggest=true' or clear it with 'suggest='",
+				t.SuggestRaw, handleOf(t.ID))
 		}
 
 		if err := ticket.CheckShortPath(t.ShortPath, t.ShortPathWhy); err != nil {
