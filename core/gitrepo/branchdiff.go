@@ -34,7 +34,7 @@ func (r *Repo) branchesNamed(handle string) ([]string, error) {
 	}
 	var own []string
 	for _, name := range strings.Split(out, "\n") {
-		if name = strings.TrimSpace(name); !strings.HasSuffix(name, "/HEAD") && namesHandle(name, handle) {
+		if name = strings.TrimSpace(name); !strings.HasSuffix(name, "/HEAD") && !strings.Contains(name, CombinedPrefix) && namesHandle(name, handle) {
 			own = append(own, name)
 		}
 	}

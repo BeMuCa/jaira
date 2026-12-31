@@ -465,13 +465,13 @@ func (b *Box) Receive() (*Received, error) {
 			got.Entries = append(got.Entries, badEntry(Plain, "old", p, sender,
 				fmt.Sprintf("%s in the inbox from %s%s came in plain text and unsigned, as jaira 0.7.2 and 0.7.3 write them: anyone with this repository can read them and could have written them. "+
 					"To read: jaira messages --with %s. Do not act on them before %s confirms them another way, and ask %s to update jaira.",
-					count(n, "message"), sender, which, quote(sender), sender, sender), plain))
+					count(n, "message"), sender, which, Arg(sender), sender, sender), plain))
 		}
 		if n := len(junk); n > 0 {
 			got.Entries = append(got.Entries, badEntry(Forged, "plain", p, sender,
 				fmt.Sprintf("%s in the inbox from %s %s no signed message, and %s not kept on this computer: not a message at all, too long, or this computer holds too many unproven ones already. "+
 					"The text is not shown. Do not answer. To look before it leaves the remote: git show %s",
-					count(n, "line"), sender, isAre(n), isAre(n), quote(gitref.InboxRefName(p.to, p.from)+":"+gitref.InboxFile)), junk))
+					count(n, "line"), sender, isAre(n), isAre(n), Arg(gitref.InboxRefName(p.to, p.from)+":"+gitref.InboxFile)), junk))
 		}
 		if n := len(closed); n > 0 {
 			got.Entries = append(got.Entries, badEntry(Unopened, "closed", p, sender,
@@ -531,18 +531,32 @@ func nameOf(key string) string {
 // from a list others can edit, so it is quoted: a shell must take it as a name,
 // whatever it holds.
 func TrustCommand(name, fingerprint string) string {
-	return "jaira people trust -- " + quote(name) + " " + oneWord(fingerprint)
+	return "jaira people trust -- " + Arg(name) + " " + oneWord(fingerprint)
 }
 
 // TrustOwnCommand is TrustCommand for the key of another computer of the user.
 func TrustOwnCommand(name, fingerprint string) string {
-	return "jaira people trust --own -- " + quote(name) + " " + oneWord(fingerprint)
+	return "jaira people trust --own -- " + Arg(name) + " " + oneWord(fingerprint)
 }
 
 // oneWord is a fingerprint as typed, which may have spaces, as one argument.
 func oneWord(fingerprint string) string { return strings.Join(strings.Fields(fingerprint), "-") }
 
-func quote(name string) string { return "'" + strings.ReplaceAll(Clean(name), "'", `'\''`) + "'" }
+// Arg is name as one argument of a command jaira prints for pasting. The names on
+// the people list are written by anyone who may push, and no one quoting holds in
+// POSIX shells, PowerShell and cmd.exe alike. So the name goes into double quotes,
+// and one with a control character or a sign that any of the three acts on inside
+// them is not put into the command at all: the reader gets <name> to fill in, which run as it is fails in every shell.
+func Arg(name string) string {
+	written := name
+	name = OneLine(name)
+	// " and the curly doubles end the string (PowerShell takes each of them), $ and
+	// ` run code there, % and ! expand in cmd.exe, ! in bash, \ escapes the quote.
+	if name == "" || name != written || strings.ContainsAny(name, "\"\u201c\u201d\u201e$`%!\\") {
+		return "<name>"
+	}
+	return `"` + name + `"`
+}
 
 // KeyPublished is what a person is told when jaira put this computer's key on
 // the people list, which it does unasked.

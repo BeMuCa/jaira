@@ -1,0 +1,2 @@
+- ! A shipment (`jaira ship`) is accepted as one and leaves in one pull request: the cockpit shows `N of M accepted` and opens none before the last ticket, has `Accept all`, and takes a ticket given back from acceptance out of the shipment; run `jaira update --roles --lanes` so the PR and teamlead roles know it.
+- `jaira ship branch <name>` merges the branches of a shipment into one without squash, and `jaira ship accept <name> [--yes]` lists its tickets with open notes and accepts them.

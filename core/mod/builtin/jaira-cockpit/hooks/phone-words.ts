@@ -104,6 +104,7 @@ export const NOTES = {
   sameWorker: tells('Same worker goes on'),
   onItsComputer: tells('Goes on on its own computer'),
   finishing: tells('Finishing the rest'),
+  leftShip: tells('Taken out of its shipment'),
 } satisfies Record<string, Line>
 export type NoteKind = keyof typeof NOTES
 

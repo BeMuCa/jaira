@@ -56,6 +56,9 @@ export type Waiting = {
   backTo: string
   // Whose it is; '' for nobody's.
   assignee: string
+  // The shipment it goes out with and how many of its tickets are accepted;
+  // undefined for a ticket that ships alone.
+  ships?: Ships
   // The review's findings, one per line: its blocker lines, and every other
   // one. The band counts them; the Verdict pane lists them whole.
   blockers: string[]
@@ -77,6 +80,8 @@ export type Waiting = {
   model?: string
 }
 
+export type Ships = { name: string; done: number; total: number }
+
 export type Counts = { worker: number; review: number; person: number }
 
 export type Lane = {
@@ -91,6 +96,7 @@ export type Lane = {
 }
 export type VerdictWay = 'accept' | 'sendBack' | 'other'
 type Ticket = {
+  shipment?: Ships
   handle: string
   title: string
   goal?: string
@@ -446,6 +452,7 @@ export function snapshotOf(
       backTo: backLaneOf(lanes, t.status),
       questionLanes: lanes.filter(isQuestionLane).map(l => l.id),
       assignee,
+      ...(t.shipment !== undefined && t.shipment.total > 1 ? { ships: t.shipment } : {}),
       // Before a review there are no review notes; after a later round's
       // optimize lane rewrote review-gaps they are in the copy jaira kept.
       blockers: verdict === '' ? [] : blockersOf(reviewGaps(t)),
@@ -917,6 +924,9 @@ function worktreesOf(porcelain: string): Worktree[] {
 
 function isTicketsTree(w: Worktree, id: string): boolean {
   const slug = id.toLowerCase()
+  // A shipment's combined branch is often named after its first ticket and is
+  // nobody's own.
+  if (w.branch.startsWith('jaira-ship-')) return false
   return w.branch.endsWith(`/${slug}`) || w.path.endsWith(`-${slug}`)
 }
 
@@ -987,7 +997,7 @@ export function acceptTreeFor(porcelain: string, id: string, carrier: Carrier | 
 // detached at <sha>)", which is no branch — or a branch that only wraps
 // another one listed, Herdr's review/<branch>.
 function holdersOf(holders: string, base: string): string[] {
-  const listed = holders.split('\n').map(l => l.trim()).filter(b => b && b !== base && !b.startsWith('('))
+  const listed = holders.split('\n').map(l => l.trim()).filter(b => b && b !== base && !b.startsWith('(') && !b.includes('jaira-ship-'))
   return listed.filter(b => !listed.some(o => b.endsWith(`/${o}`)))
 }
 
@@ -1784,4 +1794,20 @@ export function clipLines(text: string, n: number): string {
 export function reasonOf(answer: string): string | undefined {
   const line = oneLine(answer)
   return line === '' ? undefined : line.length <= 400 ? line : `${line.slice(0, 399).trimEnd()}…`
+}
+
+// A shipment is accepted in the order its members wait for each other: one
+// that blocks another goes first. A circle keeps the order it had.
+export function inBlockerOrder<T extends { id: string }>(items: readonly T[], blockedBy: ReadonlyMap<string, readonly string[]>): T[] {
+  const members = new Set(items.map(x => x.id))
+  const placed = new Set<string>()
+  const out: T[] = []
+  while (out.length < items.length) {
+    const ready = items.filter(x => !placed.has(x.id) && (blockedBy.get(x.id) ?? []).every(b => !members.has(b) || placed.has(b)))
+    for (const x of ready.length > 0 ? ready : items.filter(x => !placed.has(x.id))) {
+      placed.add(x.id)
+      out.push(x)
+    }
+  }
+  return out
 }
