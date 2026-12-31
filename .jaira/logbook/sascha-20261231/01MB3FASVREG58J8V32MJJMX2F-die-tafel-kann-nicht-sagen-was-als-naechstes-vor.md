@@ -1,7 +1,7 @@
 ---
 id: 01MB3FASVREG58J8V32MJJMX2F
 title: "Die Tafel kann nicht sagen, was als naechstes vorgeschlagen werden soll"
-status: in-progress
+status: done
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -20,9 +20,16 @@ tags:
 blocked-by: []
 related: []
 follows: 01MB2W3TMA85KDKAKYQDFPR3Z9
-commits: []
+commits:
+  - 8edacdcaa919d2e75235bc479f50a0f22657a8b2
+  - 23ff314d9782c480784161425471c17fb6d7cde3
+  - 607ef19ff2ca93b52cd34a89019ede29a3d17add
+  - 6bd3e0990742ff7bcb0e0a1454fec4873500ef2a
+  - 98c7e2fe3be5e9f7a5dd982cf7b594c08b7b08c7
+  - 81f271e2d59d499f231816243567d3b80393a00d
+  - c554868ac3df5773addf688bf0a1365f5bbee3aa
 created-at: 2026-12-30T12:38:21Z
-updated-at: 2026-12-31T01:59:42Z
+updated-at: 2026-12-31T02:33:01Z
 question: ""
 updated-by: Sascha
 worker-on: "73ae-5413-18d7-ffe3-8431 2026-12-31T00:00:08Z"
@@ -32,22 +39,20 @@ executed-by: sonnet-5-6 medium
 outcome-what: "New ticket field suggest: 'jaira set <id> suggest=true'; next and list put marked tickets ahead of those equally far along; a sixth mark is refused and names the five."
 outcome-why: Among fresh tickets only age decided what to propose next.
 outcome-resolves: "DoD 1-5: next/list use the mark, started work stays first, limit of 5 keeps it meaningful, release note written."
-review-summary: "'jaira set <id> suggest=true' marks a ticket to be worked on next ('suggest=' takes it off). 'jaira next' puts a marked ticket ahead of others in the same lane that are equally far along; 'jaira list' does the same inside each lane. At most 5 open tickets carry the mark: the sixth is refused and the five are named. Finishing, rejecting, restoring a ticket or moving it to a board where its lane is terminal removes the mark. show and JSON output show it; TUI and web do not. Full review of 8edacdcaa..98c7e2fe3; ran the touched tests and a probe board with a remote and two worktrees."
+review-summary: "Delta review from 98c7e2fe3 (7 lines): a ticket template can no longer preset the suggest mark, so new tickets cannot exceed the limit of 5. As a whole the change adds 'jaira set <id> suggest=true' for at most 5 open tickets; a sixth is refused and names the five; next and list put marked tickets first among those in the same lane; finishing, rejecting or restoring takes the mark off."
 review-gaps: |-
-  note: edge: fix-now: internal/cli/tickets.go:444 managedField lacks FieldSuggest, so a .jaira/template.md with "suggest: true" creates tickets already marked, past the limit of 5 (reproduced: 6 open marked); add ticket.FieldSuggest to that list and a test line
   note: limit: two clones that write the same ticket before a sync can exceed 5 (mark vs. finish/reject merge; restore judges the file, not a newer mark on the ref) - teamlead decision 2026-12-31: known limit
   note: limit: a status changed by hand edit or merge can leave a mark on a finished ticket
   note: limit: TUI and web neither show the mark nor order by it; the criteria ask for next and list only
-hunt-verdict: "pass: bughunt done at 98c7e2fe3; 2 closing findings are a known limit (decision teamlead 2026-12-31): both need two clones writing the same ticket before a sync"
-test-verdict: "pass: internal/cli (full package), core/move, core/ticket, core/validate, wintrap, role hashes green on the final code (RC=0); DoD 1-5 in the tree; scratch board: marked ticket first in next, sixth refused, two writers: one refused, broken ticket file blocks nothing. Whole suite: not run yet"
+hunt-verdict: "pass: stop-after-fix, no hunt in round after review; earlier hunts done at 98c7e2fe3"
+test-verdict: "pass: template and suggest tests green after the fix-now change (stop-after-fix)"
 round: 5
 back-from: review
 back-by: lane
 back-count: 1
-review-verdict: "accept: all five criteria are met by the code; no blocker; one fix-now edge (ticket template can preset the mark past the limit). Touched tests green; the whole suite was not run (tests: affected)."
-review-round: 4
+review-verdict: "accept: all five criteria are met; the fix-now edge is closed (managedField, with a test line); no blocker. Touched tests green; the whole suite was not run (tests: affected)."
+review-round: 5
 review-verdict-gaps: |-
-  note: edge: fix-now: internal/cli/tickets.go:444 managedField lacks FieldSuggest, so a .jaira/template.md with "suggest: true" creates tickets already marked, past the limit of 5 (reproduced: 6 open marked); add ticket.FieldSuggest to that list and a test line
   note: limit: two clones that write the same ticket before a sync can exceed 5 (mark vs. finish/reject merge; restore judges the file, not a newer mark on the ref) - teamlead decision 2026-12-31: known limit
   note: limit: a status changed by hand edit or merge can leave a mark on a finished ticket
   note: limit: TUI and web neither show the mark nor order by it; the criteria ask for next and list only
@@ -59,6 +64,8 @@ review-check: |-
   5. /tmp/jj set <handle of t5> suggest=true   (refused; the five marked tickets are named)
   6. /tmp/jj set <handle of t6> suggest=   then repeat step 5   (now it says Updated)
 stop-after-fix: "true"
+given-back: 0 before round 5
+accepted-while-away: "2026-12-31T02:04:21Z"
 ---
 
 # Die Tafel kann nicht sagen, was als naechstes vorgeschlagen werden soll
@@ -141,3 +148,12 @@ stop-after-fix: "true"
 - **2026-12-31 01:58 · Sascha** — review: fix-now: add ticket.FieldSuggest to managedField (internal/cli/tickets.go:444) and a test line: a .jaira/template.md with 'suggest: true' currently creates marked tickets past the limit of 5
 - **2026-12-31 01:58 · Sascha** — worked: review on sonnet-5-6 medium (by jaira move)
 - **2026-12-31 01:59 · Sascha** — review fix-now closed: template cannot preset suggest (managedField). Lean round: stop-after-fix set by the worker.
+- **2026-12-31 01:59 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
+- **2026-12-31 02:00 · Sascha** — waiting: second fresh review agent since 02:00
+- **2026-12-31 02:00 · Sascha** — waiting: second fresh review agent (tab JJMX2F jaira-role-lane, started despite hc send timeout) since 02:00
+- **2026-12-31 02:03 · Sascha** — review: done at 81f271e2d
+- **2026-12-31 02:03 · Sascha** — worked: review on sonnet-5-6 medium (by jaira move)
+- **2026-12-31 02:04 · Sascha** — report: 'jaira set <id> suggest=true' marks a ticket, next/list put it first among equally far ones, at most 5 | signoff, context 228k of 1000k, cache warm 60 min | open: acceptance; known limit (two clones can exceed 5, teamlead decision); whole suite: not run yet
+jaira: JJMX2F todo -> signoff · branch: feat/jjmx2f · commits: 8edacdcaa..81f271e2d (6) · gates: ok · notes: 3 · verdict: accept: all five criteria met, no blocker; whole suite not run
+- **2026-12-31 02:04 · Sascha** — accepted by the teamlead, the person was away
+- **2026-12-31 02:04 · Sascha** — teamlead 2026-12-31: accepted with the last hunt at 98c7e2fe3; the 4-line fix 81f271e2d after it (template cannot preset the mark) was read by the review only, not by a hunt.
