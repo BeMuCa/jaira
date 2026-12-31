@@ -1,7 +1,7 @@
 ---
 id: 01MB3JRJRTRFRSEXTAK1GR4D7T
 title: Ticket-Texte erreichen das Terminal mit ihren Steuerzeichen
-status: in-progress
+status: done
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -13,41 +13,43 @@ tags:
 blocked-by: []
 related: []
 follows: 01MB2W3TMA85KDKAKYQDFPR3Z9
-commits: []
+commits:
+  - 9898831981ef001e3d2a959d95c6af8535b08e7e
+  - c20e1a17d38d7156ee95231620ef2e6a67d11613
+  - 8d234eac141f42ecc2aa4818905a105f8573cc7d
+  - 4f203bfe44ca82d7ce0f098b7dcd3161ac82d860
 created-at: 2026-12-30T13:38:18Z
-updated-at: 2026-12-30T19:45:33Z
+updated-at: 2026-12-31T01:45:42Z
 updated-by: Sascha
 worker-on: "73ae-5413-18d7-ffe3-8431 2026-12-30T19:00:34Z"
-claimed-by: NVV6MG-2292372
-claimed-at: 2026-12-30T19:33:14Z
-outcome-what: "Ticket texts lose control characters where jaira prints them and in the hook's environment."
-outcome-why: "Anyone who may push could steer a teammate's terminal with a title"
-outcome-resolves: show/next/list/resume filter their writer; hook.Run cleans JAIRA_TITLE and friends; tests named on the DoD
+claimed-by: NVV6MG-3713470
+claimed-at: 2026-12-30T20:27:59Z
+outcome-what: "Ticket texts lose control characters where jaira prints them, in the hook's environment and in JSON; names keep their joiners."
+outcome-why: "Anyone who may push writes these texts"
+outcome-resolves: tests named on the DoD
 executed-by: sonnet-5-6 medium
-review-summary: "show, next, list, resume and the text form of show --for-lane now drop control and bidi characters where they print; commit diffs in for-lane are left raw on purpose; the notification hook gets title, status, assignee and actor cleaned. The same commits carry BKXBXJ (pasted commands put a name in double quotes or <name>). Full review of 989883198 and c20e1a17d; no blocker."
+review-summary: "Full review of 9898831..8d234eac (the change since c20e1a17d is over the delta limit). Ticket texts lose control and bidi characters before they are printed by show (plain and lane prompt), list, next and its warnings, and resume; the hook's environment values are cleaned the same way on one line, keeping joiners; --json and --brief write DEL, C1 and bidi marks as \\u escapes. Commit diffs in the lane prompt stay as they are. Commands to paste hold a name in double quotes or <name> (BKXBXJ). The three fix-now points of the last review are closed."
 review-gaps: |-
-  note: edge: fix-now: core/hook/hook.go:65 - JAIRA_TICKET=ev.ID stays raw; a frontmatter id holding ESC reaches the script (probed) and the example prints it when the title is empty - clean it too and add it to the test
-  note: edge: fix-now: core/hook/hook.go:66-69 - inbox.Clean also drops ZWJ, ZWNJ and soft hyphen, so a script comparing JAIRA_ASSIGNEE/ACTOR no longer matches and joined emoji fall apart - use inbox.Printable with line breaks turned into spaces and adjust the test
-  note: edge: fix-now: internal/cli/root.go:469 emit and jsonget.go:108 compactJSON - show --json and --brief (list --json too) write DEL, C1 such as U+009B, and bidi marks raw (probed; ESC is escaped) - write them as \u00XX, same parsed value
-  note: limit: show --for-lane passes commit diffs through unfiltered so the reviewer sees what a change adds
-  note: elsewhere: claim, dod, links, fetch and other commands, stderr warnings and file paths (claim.go:217, resume.go:200, root.go:420), TUI and web print ticket texts unfiltered - new ticket
+  note: edge: internal/cli/root.go:195 report() encodes --json errors without escapeControls, so a ticket title in a gate refusal reaches stderr with C1, DEL and bidi marks raw, and the release note says --json escapes them; there before this change, fix is to pass that output through escapeControls
+  note: limit: show --for-lane passes commit diffs (with their commit messages) through unfiltered so the reviewer sees what a change adds
+  note: elsewhere: create, claim, dod, links, fetch and other commands, stderr warnings and file paths (claim.go:217, resume.go:200, root.go:420, tickets.go:772), TUI and web print ticket texts unfiltered - new ticket
   note: elsewhere: a line break in a title or assignee forges extra output rows in list and show (tickets.go printTable/printDetail), there before this change
-test-verdict: "pass: core/inbox, core/hook, internal/wintrap, installed-files test, internal/cli subset (-run Show|Pasted|ControlCharacters|Inbox|Msg|People|Whoami|Name|Resume|List|Next|Lane|Hook|Web|Claim) rc=0; PowerShell/cmd.exe not tried (no such shell here); whole suite not run"
-hunt-verdict: "pass: bughunt done at c20e1a17d; first 3 change fixed, fix check 0 change, closing 1 change edge (hook drops ZWJ/ZWNJ), no blocker; 5 pre-existing/edge notes for the person; no secrets hunter: output filtering and quoting only"
+test-verdict: "pass: core/inbox, core/hook, internal/wintrap, installed-files test, internal/cli subset rc=0 at 8d234eac1; PowerShell/cmd.exe not tried; whole suite not run"
+hunt-verdict: "pass: bughunt done at 8d234eac1, 0 change; pre-existing notes for the person; no secrets hunter: output filtering and quoting only"
 round: 3
 back-from: review
 back-by: lane
 back-count: 1
-review-verdict: "accept: show and the example hook no longer pass escape sequences from ticket texts, tests named; no blocker, three small fix-now edges"
-review-round: 2
+review-verdict: "accept: show and the example hook no longer pass control characters from ticket fields, tests named and green, probed with a built binary; no blocker"
+review-round: 3
 review-verdict-gaps: |-
-  note: edge: fix-now: core/hook/hook.go:65 - JAIRA_TICKET=ev.ID stays raw; a frontmatter id holding ESC reaches the script (probed) and the example prints it when the title is empty - clean it too and add it to the test
-  note: edge: fix-now: core/hook/hook.go:66-69 - inbox.Clean also drops ZWJ, ZWNJ and soft hyphen, so a script comparing JAIRA_ASSIGNEE/ACTOR no longer matches and joined emoji fall apart - use inbox.Printable with line breaks turned into spaces and adjust the test
-  note: edge: fix-now: internal/cli/root.go:469 emit and jsonget.go:108 compactJSON - show --json and --brief (list --json too) write DEL, C1 such as U+009B, and bidi marks raw (probed; ESC is escaped) - write them as \u00XX, same parsed value
-  note: limit: show --for-lane passes commit diffs through unfiltered so the reviewer sees what a change adds
-  note: elsewhere: claim, dod, links, fetch and other commands, stderr warnings and file paths (claim.go:217, resume.go:200, root.go:420), TUI and web print ticket texts unfiltered - new ticket
+  note: edge: internal/cli/root.go:195 report() encodes --json errors without escapeControls, so a ticket title in a gate refusal reaches stderr with C1, DEL and bidi marks raw, and the release note says --json escapes them; there before this change, fix is to pass that output through escapeControls
+  note: limit: show --for-lane passes commit diffs (with their commit messages) through unfiltered so the reviewer sees what a change adds
+  note: elsewhere: create, claim, dod, links, fetch and other commands, stderr warnings and file paths (claim.go:217, resume.go:200, root.go:420, tickets.go:772), TUI and web print ticket texts unfiltered - new ticket
   note: elsewhere: a line break in a title or assignee forges extra output rows in list and show (tickets.go printTable/printDetail), there before this change
-review-check: "1. cd ~/projects/.worktrees/jaira-gr4d7t && go build -o /tmp/jgr ./cmd/jaira && h=$(mktemp -d) && j(){ HOME=$h JAIRA_USER=probe /tmp/jgr \"$@\"; } && cd $h && git init -q && j init && j create $'a\\e[31mRED\\e[0m' --goal g --context c --dod d  -> the ticket is created, note its short id  2. j list  -> the title reads a[31mRED[0m, nothing is red  3. j show <id>  -> the same plain text in the heading and the title line, nothing red  4. j move <id> --to todo && j next  -> the same plain text"
+review-check: "1. cd ~/projects/.worktrees/jaira-gr4d7t && go build -o /tmp/jgr ./cmd/jaira && h=$(mktemp -d) && j(){ HOME=$h JAIRA_USER=probe /tmp/jgr \"$@\"; } && cd $h && git init -q && j init && j create $'a\\e[31mRED\\e[0m' --goal g --context c --dod d  -> the ticket is created, note its short id (this one line may still show red: create is not part of this ticket)  2. j list  -> the title reads a[31mRED[0m, nothing is red  3. j show <id>  -> the same plain text in the heading, nothing red  4. j move <id> --to todo && j next  -> the same plain text"
+given-back: 0 before round 3
+accepted-while-away: "2026-12-30T20:37:22Z"
 ---
 
 # Ticket-Texte erreichen das Terminal mit ihren Steuerzeichen
@@ -99,3 +101,16 @@ review-check: "1. cd ~/projects/.worktrees/jaira-gr4d7t && go build -o /tmp/jgr 
 - **2026-12-30 19:45 · Sascha** — review: done at c20e1a17d
 - **2026-12-30 19:45 · Sascha** — review: fix-now: (1) core/hook/hook.go:65 clean JAIRA_TICKET; (2) hook.go:66-69 keep format characters (inbox.Printable, line breaks to spaces); (3) --json/--brief output (root.go emit, jsonget.go compactJSON): escape DEL, C1 and bidi marks as \u00XX. Verdict stays accept.
 - **2026-12-30 19:45 · Sascha** — worked: review on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 20:10 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 20:11 · Sascha** — worked: optimize on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 20:11 · Sascha** — waiting: bug hunt of the second correction, both tickets (subagent) since 20:11
+- **2026-12-30 20:25 · Sascha** — bughunt: pre-existing: internal/cli/root.go:195 - class: a JSON writer that skips escapeControls sends DEL, C1 and bidi marks of ticket texts raw to the terminal (report() on stderr under --json; also warnRef, internal/cli/refs.go:546); example: ticket A titled "x<U+009B>2J<U+202E><DEL>y" blocks B, "jaira move B --to in-progress --json" exits 4 and its stderr message and violations carry all three raw. The new release note line (core/release/notes/GR4D7T.md) says --json writes them as \u escapes, which is true of stdout only. blame: root.go:186-197 29a6fbb83a, before the ticket. ran: that command in a throwaway board with the installed jaira, then searched the stderr bytes (C1, RLO, DEL all present)
+- **2026-12-30 20:25 · Sascha** — hunt report: 1 finding, 0 change, 1 pre-existing, note on GR4D7T | read whole: internal/cli/jsonget.go, internal/cli/root.go; as a diff since c20e1a17d: core/hook, core/inbox/box.go and inbox.go, release note, printable_test.go | not checked: the repro used the installed jaira, not a build of this branch (report() is untouched by it, the build stayed in the job queue); no full suite run
+- **2026-12-30 20:25 · Sascha** — bughunt: done at 8d234eac1 - fix check, 1 findings (0 change, 0 of them blockers, 1 pre-existing); concurrency, error paths, input, permissions checked; files: core/hook/hook.go core/hook/hook_test.go core/inbox/box.go core/inbox/box_test.go core/inbox/inbox.go core/inbox/ownline_test.go core/inbox/trust.go core/release/notes/BKXBXJ.md core/release/notes/GR4D7T.md internal/cli/flow.go internal/cli/jsonget.go internal/cli/msg_test.go internal/cli/name.go internal/cli/printable_test.go internal/cli/resume.go internal/cli/root.go internal/cli/tickets.go
+- **2026-12-30 20:27 · Sascha** — worked: testing on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 20:27 · Sascha** — waiting: second review agents for both tickets since 20:27
+- **2026-12-30 20:34 · Sascha** — review: done at 8d234eac1
+- **2026-12-30 20:34 · Sascha** — worked: review on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 20:36 · Sascha** — parent session: uds:/run/user/1001/cc-socks/2189739.sock
+- **2026-12-30 20:36 · Sascha** — report: GR4D7T+BKXBXJ: control chars filtered in show/next/list/resume, hook env, JSON; pasted commands safe or <name>; pushed origin feat/gr4d7t at 8d234eac1 | signoff (both), context 189k of 1000k, cache 60 min | BKXBXJ DoD 2 (PowerShell/cmd.exe) by a person; whole suite not run; other commands, TUI, web still print raw (notes)
+- **2026-12-30 20:37 · Sascha** — accepted by the teamlead, the person was away
