@@ -44,6 +44,10 @@ import (
 
 // Syncer records ticket writes for the remote and sends them.
 type Syncer struct {
+	// Unreached is why the last Incoming did not get to the remote, nil when it
+	// did. Incoming itself calls that no error: offline is no reason to fail.
+	Unreached error
+
 	Repo *gitref.Repo
 	Box  *outbox.Box
 
@@ -1740,8 +1744,10 @@ func (y *Syncer) Incoming() ([]Arrival, error) {
 	if y == nil || y.Usable() != nil {
 		return nil, nil
 	}
+	y.Unreached = nil
 	if err := y.fetch(); err != nil {
 		if errors.Is(err, gitref.ErrOffline) || errors.Is(err, gitref.ErrNoGit) {
+			y.Unreached = err
 			return nil, nil
 		}
 		return nil, err
@@ -2586,65 +2592,104 @@ func (y *Syncer) Pull(id string, steal bool) (*Pulled, error) {
 	return &Pulled{ID: id, Title: title, Path: path, TakenFrom: stolenFrom, Unrejected: unrejected}, nil
 }
 
+// PastTitles is every title the ticket's ref has carried (ticket.TitleHistory).
+// Best effort: without a ref there is none to tell.
+func (y *Syncer) PastTitles(id string) (out []string) {
+	refs, err := y.Repo.Local(id)
+	if err != nil || refs.Newest() == "" {
+		return nil
+	}
+	chains, err := y.Repo.Chains(map[string]string{id: refs.Newest()}, nil)
+	if err != nil {
+		return nil
+	}
+	for _, content := range chains[id] {
+		if t := ticketOf(id, content); t != nil {
+			out = append(out, t.Title)
+		}
+	}
+	return out
+}
+
 // Export writes the ticket's file here as its ref has it, sent or not, for a commit
 // to carry, and returns its path. A file that holds something the ref never had is
 // kept first (Kept). gitref.ErrNoRef when there is nothing to write.
-func (y *Syncer) Export(id string) (string, error) {
+func (y *Syncer) Export(id string) (path, gone string, err error) {
 	if y == nil || y.Store == nil {
-		return "", errors.New("refsync: no board here")
+		return "", "", errors.New("refsync: no board here")
 	}
 	unlock, err := y.lockTicket(id)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	defer unlock()
 	if at := y.Store.FiledAwayIDs()[id]; at != "" {
-		return "", fmt.Errorf("the ticket is filed away here: %s", at)
+		return "", "", fmt.Errorf("the ticket is filed away here: %s", at)
 	}
 	content, _, err := y.Repo.ReadNewest(id)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	t := ticketOf(id, content)
 	if t == nil {
-		return "", fmt.Errorf("refsync: the ref for %s does not carry that ticket", id)
+		return "", "", fmt.Errorf("refsync: the ref for %s does not carry that ticket", id)
 	}
 	if t.Rejected.Kind != "" {
-		return "", ticket.ErrRejected
+		return "", "", ticket.ErrRejected
 	}
-	path, ok := y.localPath(id)
+	old, ok := y.localPath(id)
+	// Under the name its title gives it now, so a new title renames the file.
+	path = filepath.Join(y.Store.TicketsDir(), ticket.Filename(id, t.Title))
 	if !ok {
-		path = filepath.Join(y.Store.TicketsDir(), ticket.Filename(id, t.Title))
+		old = path
+	} else if old != path {
+		// A new name that is taken stays taken: it is a second file of this
+		// ticket with what somebody wrote in it, or, where case does not
+		// count, the file itself.
+		if _, err := os.Lstat(path); err == nil {
+			path = old
+		} else {
+			gone = old
+		}
 	}
-	if err := ticket.InBoard(y.Store.Root, path); err != nil {
-		return "", err
+	// The old name too: it is read and removed.
+	for _, p := range []string{old, path} {
+		if err := ticket.InBoard(y.Store.Root, p); err != nil {
+			return "", "", err
+		}
 	}
 	if ok {
-		have, err := os.ReadFile(path)
+		have, err := os.ReadFile(old)
 		if err != nil {
-			return "", err
+			return "", "", err
 		}
 		if sameText(have, content) {
-			return path, nil
-		}
-		if file, err := y.Store.LoadFile(id); err == nil {
+			if gone == "" {
+				return path, "", nil
+			}
+		} else if file, err := y.Store.LoadFile(id); err == nil {
 			_, err = y.Replacing(file)
 			if err != nil {
-				return "", err
+				return "", "", err
 			}
 		} else if kept, err := y.Box.Keep(id, have); err != nil { // no ticket any more
-			return "", err
+			return "", "", err
 		} else if y.Kept != nil {
 			y.Kept(id, kept)
 		}
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return "", err
+		return "", "", err
 	}
 	if err := ticket.WriteAtomic(path, content); err != nil {
-		return "", err
+		return "", "", err
 	}
-	return path, y.Box.Hold(id, content)
+	if gone != "" {
+		if err := os.Remove(gone); err != nil {
+			return "", "", err
+		}
+	}
+	return path, gone, y.Box.Hold(id, content)
 }
 
 // Released reports what a release did.

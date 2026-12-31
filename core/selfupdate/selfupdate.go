@@ -57,6 +57,15 @@ func downloadBase() string {
 	return "https://github.com/" + repo + "/releases/download"
 }
 
+// under appends path to base's own path: an override may carry a query, and a
+// path glued behind it would be read as part of that query.
+func under(base, path string) string {
+	if i := strings.IndexAny(base, "?#"); i >= 0 {
+		return base[:i] + path + base[i:]
+	}
+	return base + path
+}
+
 // OverrideOf reads a remote-host override from the environment, refusing any scheme that is
 // not https or a loopback http address.
 //
@@ -187,7 +196,7 @@ type Release struct {
 
 // Latest fetches the most recently published release from the API.
 func (c *Client) Latest(ctx context.Context) (Release, error) {
-	body, err := c.fetch(ctx, apiBase()+"/releases/latest")
+	body, err := c.fetch(ctx, under(apiBase(), "/releases/latest"))
 	if err != nil {
 		return Release{}, fmt.Errorf("fetching latest release: %w", err)
 	}
@@ -244,7 +253,7 @@ func AssetName(version, goos, goarch string) string {
 
 // DownloadURL returns the address of a named asset in a tagged release.
 func (c *Client) DownloadURL(tag, asset string) string {
-	return downloadBase() + "/" + tag + "/" + asset
+	return under(downloadBase(), "/"+tag+"/"+asset)
 }
 
 // Binary downloads, verifies and extracts the jaira executable for rel on

@@ -223,7 +223,9 @@ func (k *known) keysOf(p *people.Person, mine bool) (good, fresh []Key) {
 			all = append(all, key)
 		}
 	}
-	first := !mine && k.unseen(p, all)
+	// A line with this computer's key on it is the user's own whatever it is called:
+	// no other key counts there just for being the first one seen.
+	first := !mine && !slices.ContainsFunc(all, func(key Key) bool { return key.Word == k.own }) && k.unseen(p, all)
 	for _, key := range all {
 		counts := first || k.counts(p, key)
 		if mine {
@@ -459,7 +461,7 @@ func (b *Box) unheldText(p *people.Person) string {
 	case hidden(lower(p.Name)):
 		return text + "The name has characters that may not show: if the line is yours, give it another one."
 	}
-	return text + fmt.Sprintf("If that is your name, run here: jaira whoami --set %s (or, to go by another one on other boards, add it as a line to ~/.jaira/identity). "+
+	return text + fmt.Sprintf("If that is your name, run here: jaira whoami --set %s (for this board only: --here instead of --set). "+
 		"If it is not, run nothing: somebody put your name on their line, ask them.", quote(p.Name))
 }
 
@@ -705,6 +707,10 @@ type Confirmed struct {
 // that does not fit the line, nothing is confirmed. before, when not nil, is told
 // whose line the key is on, before anything is recorded or signed.
 func (b *Box) Confirm(name, fingerprint string, own bool, before func(person string)) (done Confirmed, err error) {
+	// Called another computer of the user's, this one's key is a slip of the terminal.
+	if m, err := loadMachine(b.Home); own && err == nil && sameFingerprint(m.key().Fingerprint(), fingerprint) {
+		return done, ErrThisComputer
+	}
 	l, err := people.Load(b.Repo)
 	if err != nil {
 		return done, err
@@ -801,21 +807,22 @@ func (b *Box) Confirm(name, fingerprint string, own bool, before func(person str
 // theirs: it stops counting as one here, whatever signed it, and goes off their lines
 // of the people list with the signatures of it. This computer's signature goes off every
 // line. With ErrNotSigned the list was not reached, and the rest is done. off says
-// whether the list changed, left are the people on whose lines the key still stands.
-func (b *Box) Disown(fingerprint string) (off bool, left []string, err error) {
+// whether the list changed, left are the people on whose lines the key still stands,
+// signed the fingerprints of the user's keys that carry a signature of this one.
+func (b *Box) Disown(fingerprint string) (off bool, left, signed []string, err error) {
 	l, err := people.Load(b.Repo)
 	if err != nil {
-		return false, nil, err
+		return false, nil, nil, err
 	}
 	m, err := loadMachine(b.Home)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return false, nil, err
+		return false, nil, nil, err
 	}
 	if m != nil && sameFingerprint(m.key().Fingerprint(), fingerprint) {
-		return false, nil, ErrThisComputer
+		return false, nil, nil, ErrThisComputer
 	}
 	if _, err := b.roster(l); err != nil {
-		return false, nil, err
+		return false, nil, nil, err
 	}
 	var key Key
 	lines := map[string]bool{}
@@ -830,10 +837,11 @@ func (b *Box) Disown(fingerprint string) (off bool, left []string, err error) {
 		if key = keyWith(&people.Person{Keys: words}, fingerprint); key.Word == "" {
 			return fmt.Errorf("%w: %s, among your computers", ErrNoSuchKey, fingerprint)
 		}
+		signed = signedBy(l, key, func(w string) bool { return w != k.own && slices.Contains(words, w) })
 		k.disown(key.Word)
 		return nil
 	}); err != nil {
-		return false, nil, err
+		return false, nil, nil, err
 	}
 	// goes says whether the word w has to go off the line p: on the user's own lines the
 	// key and every signature of it, and this computer's signature wherever it stands.
@@ -865,7 +873,7 @@ func (b *Box) Disown(fingerprint string) (off bool, left []string, err error) {
 	}
 	if off = clean(l); off {
 		if l, off, err = people.Update(b.Repo, func(l *people.List) (bool, error) { return clean(l), nil }); err != nil {
-			return false, nil, fmt.Errorf("%w: %w", ErrNotSigned, err)
+			return false, nil, signed, fmt.Errorf("%w: %w", ErrNotSigned, err)
 		}
 	}
 	for _, p := range l.People {
@@ -873,7 +881,27 @@ func (b *Box) Disown(fingerprint string) (off bool, left []string, err error) {
 			left = append(left, p.Name)
 		}
 	}
-	return off, left, nil
+	return off, left, signed, nil
+}
+
+// signedBy lists the fingerprints of the keys that key has signed on the list,
+// itself or through one it signed, and that are wanted.
+func signedBy(l *people.List, key Key, wanted func(word string) bool) (out []string) {
+	by, seen := []Key{key}, map[string]bool{key.Word: true}
+	for i := 0; i < len(by); i++ {
+		for _, p := range l.People {
+			for _, w := range p.Keys {
+				if k, ok := parseKey(w); ok && !seen[w] && endorsed(k, p.Keys, by[i:i+1]) {
+					seen[w] = true
+					by = append(by, k)
+					if wanted(w) {
+						out = append(out, k.Fingerprint())
+					}
+				}
+			}
+		}
+	}
+	return out
 }
 
 // keyWith is the key on p's line with this fingerprint, the zero Key for none.

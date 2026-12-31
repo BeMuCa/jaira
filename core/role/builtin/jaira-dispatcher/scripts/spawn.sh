@@ -119,7 +119,8 @@ and nothing else may.
 Every other lane name starts /jaira-role-lane <ticket-id> <lane>. Each agent
 starts on the model and effort the project's .jaira/models gives it, else
 "models" in ~/.jaira/settings.json, else the account's default: the dispatcher
-and worker on the worker model, a lane on its tier's.
+and worker on the worker model, a lane on its tier's. A ticket with a model of its own ('jaira set <id> model=...')
+goes before both, for the dispatcher, the worker and the cheap lanes.
 
 A new worktree is set up by the repository's own .jaira/worktree-setup when it
 is there and executable, called as
@@ -1000,7 +1001,7 @@ if [ "$lane" = explain ] || [ "$lane" = discuss ]; then
   fi
 fi
 # The model and effort the agent starts on. The dispatcher and a worker start on
-# the worker model 'jaira roles list' names; any other lane starts on the model
+# the ticket's own model, else the worker model 'jaira roles list' names; any other lane starts on the model
 # its tier has, which 'jaira show --for-lane' names (.jaira/models, else
 # settings.json "models"); where neither names one, no flag and the account
 # default. explain and discuss keep the chat model above, with no effort;
@@ -1012,7 +1013,12 @@ case "$lane" in
   explain|discuss) model="$chat_model" ;;
   pr) ;;
   dispatch|worker)
-    roles="$(jaira -C "$wt" roles list --json 2>/dev/null)" || roles=""
+    # The ticket's own model goes first, so the ticket is asked. A jaira that
+    # does not know that yet names no source: then the project's worker model.
+    roles="$(jaira -C "$wt" show "$ticket" --json 2>/dev/null)" || roles=""
+    if [ -z "$(jaira json get worker_model_source --default "" <<<"$roles" 2>/dev/null)" ]; then
+      roles="$(jaira -C "$wt" roles list --json 2>/dev/null)" || roles=""
+    fi
     model="$(jaira json get worker_model --default "" <<<"$roles" 2>/dev/null)" || model=""
     effort="$(jaira json get worker_effort --default "" <<<"$roles" 2>/dev/null)" || effort=""
     ;;
@@ -1196,7 +1202,24 @@ if [ -n "$chat_dir" ]; then
   prompt="Lies die Datei \"$chat_file\" ganz und tu, was darin steht."
 fi
 pane_is_ours || exit 1
-"$herdr" pane send-text "$pane" "$prompt" >/dev/null
+# A send that was cut off (137, herdr-hc.sh's deadline) may have arrived all
+# the same: then claude is at work and this start succeeded. A failed send must
+# not end the script without naming the tab, or somebody starts a second agent.
+sent=0
+"$herdr" pane send-text "$pane" "$prompt" >/dev/null || sent=$?
+if [ "$sent" != 0 ]; then
+  if [ "$sent" = 137 ]; then
+    for _ in 1 2 3; do
+      pj="$("$herdr" pane get "$pane" 2>/dev/null)" \
+        && [ "$(jaira json get result.pane.agent_status --default - <<<"$pj")" = working ] \
+        && { echo "$pane"; exit 0; }
+      sleep "${JAIRA_SPAWN_PAUSE:-2}"
+    done
+  fi
+  echo "the request may not have reached claude in $pane (tab ${tab:-unknown}, $ticket/$lane):" \
+    "that tab is open and claude in it is not seen at work - look at it before you start another" >&2
+  exit 1
+fi
 sleep "${JAIRA_SPAWN_PAUSE:-1}"
 "$herdr" pane send-keys "$pane" enter >/dev/null
 

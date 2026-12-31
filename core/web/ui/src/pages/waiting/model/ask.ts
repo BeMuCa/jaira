@@ -3,10 +3,10 @@
 // code, and the page shows the answer.
 import { messageOf, kindOf, type HeadKind, type Message, type Outcome } from './message.ts';
 import type { OverviewKind } from '../../../../../../mod/builtin/jaira-cockpit/hooks/phone-overview.ts';
-import { t } from '../../../../../../mod/builtin/jaira-cockpit/hooks/texts.ts';
+import type { PageWords } from '../../../shared/lang/words.ts';
 
 export type Kind = 'translate' | 'explain' | 'prepared' | 'questions' | 'answer' | 'explain-ticket' | 'discuss' | 'continue-here' | OverviewKind;
-export const LABELS = { translate: t.translate, translating: t.translating, original: t.original, explain: t.explain, explaining: t.explaining, explainAll: t.explainAll, discuss: t.discuss, goOnHere: t.goOnHere };
+export const labelsOf = (w: PageWords) => ({ translate: w.translate, translating: w.translating, original: w.original, explain: w.whyNote, explaining: w.explaining, explainAll: w.explainAll, discuss: w.discuss, goOnHere: w.goOnHere });
 // What an ask of these starts goes on whether or not the page hears of it.
 const ACTS: ReadonlySet<Kind> = new Set<Kind>(['answer', 'explain-ticket', 'discuss', 'continue-here']);
 
@@ -82,7 +82,7 @@ export function settled(a: Asked, answers: readonly Answer[] | string, now: numb
 
 // What a button says while its press is on the way, from the touch on: the page
 // knows each step without waiting for the next. doing is what the cockpit does.
-export const stepText = (a: Asked, doing: string) => (!a.isSent ? 'sending…' : a.isTaken ? doing : 'waiting for the cockpit…');
+export const stepText = (a: Asked, doing: string, w: PageWords) => (!a.isSent ? w.sending : a.isTaken ? doing : w.waitingCockpit);
 
 // A press answered on the spot, by what the page has already.
 export const answered = (kind: Kind, id: string, at: number, answer: string): Asked => ({ id, kind, at, isSent: true, state: 'done', answer });

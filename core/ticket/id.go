@@ -36,26 +36,12 @@ func ValidID(id string) bool {
 // slugMax is the most bytes a slug holds.
 const slugMax = 48
 
-// Slug renders a title into a filename-safe breadcrumb. It is a static hint for
-// humans running ls or grep, deliberately not kept in sync with later title
-// edits: renaming files on every title change would churn git history for no
-// benefit. The frontmatter title is the only field callers should trust.
+// Slug renders a title into a filename-safe breadcrumb, a hint for humans
+// running ls or grep. After a changed title, Syncer.Export writes a copy of a
+// ref under the new name; a file that is the ticket itself keeps its name. The
+// frontmatter title is the only field callers should trust.
 func Slug(title string) string {
-	var b strings.Builder
-	lastDash := true // suppress a leading dash
-	for _, r := range strings.ToLower(title) {
-		switch {
-		case unicode.IsLetter(r) || unicode.IsDigit(r):
-			b.WriteRune(r)
-			lastDash = false
-		default:
-			if !lastDash {
-				b.WriteByte('-')
-				lastDash = true
-			}
-		}
-	}
-	s := strings.Trim(b.String(), "-")
+	s := slugAll(title)
 	if len(s) > slugMax {
 		// Cut at a rune boundary: a cut through a multi-byte letter (ü, ß,
 		// Cyrillic) leaves a name that is not valid UTF-8, and APFS refuses to
@@ -70,6 +56,25 @@ func Slug(title string) string {
 		s = "untitled"
 	}
 	return s
+}
+
+// slugAll is the slug before it is cut to length.
+func slugAll(title string) string {
+	var b strings.Builder
+	lastDash := true // suppress a leading dash
+	for _, r := range strings.ToLower(title) {
+		switch {
+		case unicode.IsLetter(r) || unicode.IsDigit(r):
+			b.WriteRune(r)
+			lastDash = false
+		default:
+			if !lastDash {
+				b.WriteByte('-')
+				lastDash = true
+			}
+		}
+	}
+	return strings.Trim(b.String(), "-")
 }
 
 // Filename is the on-disk name for a ticket.

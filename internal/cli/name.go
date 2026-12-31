@@ -140,7 +140,18 @@ func nameHere(dir, name string) error {
 	if err := writeName(dir, strings.TrimSpace(name), people.Rename); err != nil {
 		return err
 	}
+	if err := coreidentity.SetHereName(dir, strings.TrimSpace(name)); err != nil {
+		return err
+	}
 	return keepName(dir)
+}
+
+// renameName gives the person the name of this computer on this board.
+func renameName(dir, name string) error {
+	if err := writeName(dir, name, people.Rename); err != nil {
+		return err
+	}
+	return coreidentity.SetHereName(dir, "")
 }
 
 // joinName puts the person on the entry that has the name of this computer.
@@ -313,7 +324,7 @@ func settleName(cmd *cobra.Command, dir string) {
 		case askForRename:
 			switch a.yesNo("On this board you are %q. Rename to %s? %q stays yours as an alias.", q.Here, q.Name, q.Here) {
 			case "y":
-				err = writeName(dir, q.Name, people.Rename)
+				err = renameName(dir, q.Name)
 			case "n":
 				err = keepName(dir)
 			default:
@@ -404,7 +415,7 @@ func (f nameFlags) run(cmd *cobra.Command) error {
 	case f.join:
 		err = joinName(g.dir)
 	default:
-		err = writeName(g.dir, name, people.Rename)
+		err = renameName(g.dir, name)
 	}
 	peopleCache = nil
 	if errors.Is(err, people.ErrTaken) && !cmd.Flags().Changed("here") {
@@ -467,7 +478,7 @@ func answerFromPage(dir string, a web.NameAnswer) error {
 	case "here":
 		err = nameHere(dir, a.Name)
 	case "rename":
-		err = writeName(dir, coreidentity.MachineName(), people.Rename)
+		err = renameName(dir, coreidentity.MachineName())
 	case "keep":
 		err = keepName(dir)
 	default:

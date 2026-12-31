@@ -410,21 +410,29 @@ func TestReleasedBuildHidesAMisreadUserPart(t *testing.T) {
 	}
 }
 
-// TestThePinIsTheFirstRef: whatever the query of the override holds, the tag of
-// this build is the ref a server reads.
-func TestThePinIsTheFirstRef(t *testing.T) {
+// TestThePinIsTheOnlyRef: whatever the query of the override holds, the request
+// names one ref, the tag of this build, and keeps the rest as typed.
+func TestThePinIsTheOnlyRef(t *testing.T) {
 	setVersion(t, "0.3.0")
-	for _, query := range []string{
-		"", "?t=1", "?ref=main", "?user=bob@corp.com", "?user=bob%40corp.com",
-		"?ref=main&user=bob@corp.com", "?ref=main&user=bob%40corp.com", "?user=bob%40corp.com&ref=main",
+	for query, rest := range map[string]string{
+		"":                              "",
+		"?t=1":                          "&t=1",
+		"?ref=main":                     "",
+		"?b=2&ref=main&a=%20&ref=other": "&b=2&a=%20",
+		"?r%65f=main":                   "",
+		"?user=bob@corp.com":            "&user=bob@corp.com",
+		"?ref=main&user=bob@corp.com":   "&user=bob@corp.com",
+		"?user=bob%40corp.com&ref=main": "&user=bob%40corp.com",
+		"?ref=s3cr@host":                "&x-ref=s3cr@host",
+		"?x;y&ref=main":                 "&x;y",
 	} {
 		t.Setenv("JAIRA_MARKET_API", "https://mirror.invalid/lanes"+query)
 		u, err := url.Parse(apiBase())
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := u.Query().Get("ref"); got != "v0.3.0" {
-			t.Errorf("%q: ref = %q in %s", query, got, u)
+		if want := "ref=v0.3.0" + rest; u.RawQuery != want {
+			t.Errorf("%q: query = %q, want %q", query, u.RawQuery, want)
 		}
 	}
 }

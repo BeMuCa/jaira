@@ -282,6 +282,41 @@ func SetBoardModel(root, key string, m AgentModel) error {
 	return ticket.WriteAtomic(path, []byte(text))
 }
 
+// ParseModel reads a ticket's own model, "sonnet" or "sonnet high". Both
+// words are checked, because they end up on a command line: what is no model
+// name or no effort level is refused whole, never cut down to what is left.
+// An empty v is no choice.
+func ParseModel(v string) (m AgentModel, err error) {
+	words := strings.Fields(v)
+	if len(words) == 0 {
+		return AgentModel{}, nil
+	}
+	if len(words) <= 2 {
+		m.Model = modelName(words[0])
+		if len(words) == 2 {
+			m.Effort = effortName(words[1])
+		}
+		if m.Model != "" && (len(words) == 1 || m.Effort != "") {
+			return m, nil
+		}
+	}
+	return AgentModel{}, fmt.Errorf("%q is no model: a model name and an optional effort (low, medium, high, xhigh, max), as in \"sonnet high\"", v)
+}
+
+// ModelForTicket is ModelFor for an agent of a ticket whose own model is own.
+// The ticket's goes first for its worker and its cheap lanes. The strong
+// lanes, the review among them, and the teamlead keep what the board names:
+// a review is worth nothing on the model it checks. An own that does not
+// parse counts as none.
+func (s Settings) ModelForTicket(root, key, own string) (AgentModel, string) {
+	if key == ModelWorker || key == ModelCheap {
+		if m, err := ParseModel(own); err == nil && m.Model != "" {
+			return m, "from the ticket"
+		}
+	}
+	return s.ModelFor(root, key)
+}
+
 // ModelFor returns the model an agent of kind key starts on, on the board at
 // root, and where it came from in words a person can read: the board's
 // .jaira/models first, then this machine's settings.json, else no model, the

@@ -72,6 +72,9 @@ export type Waiting = {
   // The short path the ticket is on (short-path: bugfix), why somebody took
   // it, and what nobody checked on it; undefined on the full path.
   shortPath?: { name: string; why: string; notChecked: string[] }
+  // The model and effort the ticket names for its worker (ticket field
+  // model); undefined where the project's choice counts.
+  model?: string
 }
 
 export type Counts = { worker: number; review: number; person: number }
@@ -109,6 +112,7 @@ type Ticket = {
   review_round?: number
   short_path?: string
   short_path_why?: string
+  model?: string
   not_checked?: string[]
   updated_at?: string
   // The tickets it waits for, by id or handle.
@@ -253,12 +257,16 @@ export const STALLED_MS = 5 * 60_000
 // The same where the newest note on the ticket says what the worker waits for.
 export const WAITS_MS = 20 * 60_000
 
+const newestNote = (showJson: string): string =>
+  (parse<{ body?: string }>(withoutWarnings(showJson))?.body ?? '').split('\n').filter(l => /^- \*\*\d{4}-\d\d-\d\d \d\d:\d\d · [^*]*\*\* — /.test(l)).at(-1) ?? ''
+
 // Whether the newest note on a ticket, off `jaira show --json`, starts with
 // 'waiting:', as a worker writes before it ends a turn to wait.
-export function isWaitingNoted(showJson: string): boolean {
-  const heads = (parse<{ body?: string }>(withoutWarnings(showJson))?.body ?? '').split('\n').filter(l => /^- \*\*\d{4}-\d\d-\d\d \d\d:\d\d · [^*]*\*\* — /.test(l))
-  return /\*\* — waiting:/.test(heads.at(-1) ?? '')
-}
+export const isWaitingNoted = (showJson: string): boolean => /\*\* — waiting:/.test(newestNote(showJson))
+
+// Whether it starts with 'halt:', as whoever stops a worker on purpose writes:
+// that standstill is nobody's news (as 'jaira worker watch' reads it).
+export const isHaltNoted = (showJson: string): boolean => /\*\* — halt:/.test(newestNote(showJson))
 
 export type Stalled = { id: string; lane: string; status: string; since: number }
 
@@ -445,6 +453,7 @@ export function snapshotOf(
       findingsKnown: verdict === '' || sameRound(t) || reviewGaps(t) !== undefined,
       gaps: verdict === '' ? '' : reviewGaps(t) ?? '',
       ...(sameRound(t) ? {} : { reviewedIn: t.review_round }),
+      ...(t.model ? { model: oneLine(t.model) } : {}),
       ...(t.short_path ? { shortPath: { name: t.short_path, why: oneLine(t.short_path_why), notChecked: t.not_checked ?? [] } } : {}),
     })
   }

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/BeMuCa/jaira/core/gate"
 	"github.com/BeMuCa/jaira/core/ticket"
@@ -19,6 +20,7 @@ func newDoDCmd() *cobra.Command {
 		plan       bool
 		afterDone  bool
 		option     string
+		keep       bool
 		add        []string
 		proof      string
 		text       string
@@ -43,9 +45,14 @@ A superseded item is retired, not achieved: it stops blocking completion, and
 nothing reports it as done. Use it when a criterion was replaced or dropped —
 ticking it instead leaves a [x] beside work nobody ever did.
 
-Reword an item with --text, which leaves its state and its proof alone:
+Reword an item with --text:
 
   jaira dod <id> 3 --text "the counter shows n of m, superseded items included"
+
+A criterion that now says something else has not been shown to hold, so on the
+definition of done and after-done rewording takes the tick and the proof away;
+--keep holds both, for a typo. --todo takes the proof away as well. A removed
+proof is written to the ticket as a note.
 
 Add items with --add, which may be repeated. An added item lands inside the
 right section — a checkbox only counts under its own heading, so appending to
@@ -164,8 +171,15 @@ line rather than stacking a second one.`,
 				}
 			}
 
+			// What a reword or --todo took away, to say so.
+			reopened := ""
 			t, err := s.Mutate(args[0], func(t *ticket.Ticket) error {
+				reopened = ""
 				body := t.Doc().Body()
+				var was ticket.DoDItem
+				if items := sectionItems(t, sec); n <= len(items) {
+					was = items[n-1]
+				}
 				if hasState {
 					next, err := ticket.SetItemState(body, sec, n-1, st)
 					if err != nil {
@@ -181,6 +195,33 @@ line rather than stacking a second one.`,
 						return &codedError{code: ExitValidation, reason: "no_such_item", message: err.Error()}
 					}
 					body = next
+				}
+				// A criterion that says something else has not been shown to
+				// hold: the tick and the proof belonged to the old words. The
+				// plan records the method and gates nothing by proof.
+				reworded := text != "" && !keep && sec != ticket.SectionPlan &&
+					strings.Join(strings.Fields(text), " ") != strings.Join(strings.Fields(was.Text), " ") &&
+					was.State != ticket.StateSuperseded && (was.State == ticket.StateDone || was.Proof != "")
+				if reworded || st == ticket.StateTodo && hasState && !keep {
+					without, old := ticket.ItemProof(body, sec, n-1)
+					body = without
+					if reworded && !hasState && was.State == ticket.StateDone {
+						next, err := ticket.SetItemState(body, sec, n-1, ticket.StateTodo)
+						if err != nil {
+							return &codedError{code: ExitValidation, reason: "no_such_item", message: err.Error()}
+						}
+						body = next
+						reopened = "unticked"
+					}
+					if old != "" {
+						reopened = strings.TrimPrefix(reopened+", proof removed (kept as a note)", ", ")
+						t.Doc().SetBody(body)
+						note := fmt.Sprintf("%s item %d lost its proof; it read %q, and the proof: %s", sec, n, was.Text, old)
+						if err := ticket.AppendNote(t.Doc(), note, time.Now(), s.Actor); err != nil {
+							return err
+						}
+						body = t.Doc().Body()
+					}
 				}
 				if proof != "" {
 					next, err := ticket.SetItemProof(body, sec, n-1, proof)
@@ -214,6 +255,9 @@ line rather than stacking a second one.`,
 			}
 			w := cmd.OutOrStdout()
 			fmt.Fprintf(w, "%s %s\n", ticket.Handle(t.ID), sec)
+			if reopened != "" {
+				fmt.Fprintf(cmd.ErrOrStderr(), "item %d: %s\n", n, reopened)
+			}
 			for i, it := range items {
 				marker := " "
 				if i == n-1 {
@@ -237,7 +281,8 @@ line rather than stacking a second one.`,
 	f.StringArrayVar(&add, "add", nil, "append a new item; repeat for several, in order")
 	f.StringVar(&option, "option", "", "tick a step option for this ticket, e.g. --option planning (with --todo to untick)")
 	f.StringVar(&proof, "proof", "", "record evidence for the item; combine with --done to tick and record in one call")
-	f.StringVar(&text, "text", "", "reword the item, leaving its state and its proof alone")
+	f.StringVar(&text, "text", "", "reword the item; a ticked one is unticked and loses its proof (see --keep)")
+	f.BoolVar(&keep, "keep", false, "with --text or --todo: keep the tick and the proof, for a mere typo")
 	return cmd
 }
 

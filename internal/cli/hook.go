@@ -127,8 +127,8 @@ Then arm it by adding the one line that is missing from ~/.jaira/settings.json:
 	"hook": "/home/<you>/.jaira/notify.sh"
 
 jaira calls the script on every move and every claim, handing it the ticket in
-JAIRA_EVENT, JAIRA_TICKET, JAIRA_TITLE, JAIRA_STATUS, JAIRA_ASSIGNEE,
-JAIRA_ACTOR and JAIRA_ROOT, and kills it after five seconds.
+JAIRA_EVENT, JAIRA_TICKET, JAIRA_TITLE, JAIRA_STATUS, JAIRA_STATUS_ROLE,
+JAIRA_ASSIGNEE, JAIRA_ACTOR and JAIRA_ROOT, and kills it after five seconds.
 
 As printed it rings the terminal bell, twice for a lane that belongs to a person
 and once for a finished ticket, and stays silent for everything else — because a

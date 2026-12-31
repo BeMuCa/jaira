@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addChip, countSet, emptyFilter, epicPasses, fromQuery, matches, narrows, openOnly, removeChip, toggleChip, toQuery, wantsFiled, whereOf } from './filter.ts';
+import { addChip, choices, countSet, emptyFilter, epicPasses, fromQuery, matches, narrows, openOnly, removeChip, toggleChip, toQuery, wantsFiled, whereOf } from './filter.ts';
 
 const ticket = (lane: string, tags: string[], assignee?: string) => ({
   id: lane + tags.join(),
@@ -129,4 +129,23 @@ test('among open tickets a place in the address filters nothing and is not count
   assert.ok(!narrows(openOnly(fromQuery('?where=logbook'))));
   assert.ok(matches(ticket('review', []), openOnly(fromQuery('?where=logbook'))));
   assert.equal(toQuery(f).includes('where=logbook'), true, 'the other tab still has it');
+});
+
+test('the assignee filter reads the assignee alone, beside the person filter', () => {
+  const tickets = [ticket('review', ['on-berk'], 'Berk'), ticket('review', ['on-alex'], 'Alex'), ticket('review', ['nobody'])];
+  const by = { ...ticket('review', ['changed-by-berk'], 'Alex'), updated_by: 'Berk' };
+  const shown = (q: string) => [...tickets, by].filter((t) => matches(t, fromQuery(q))).map((t) => t.tags[0]);
+  assert.deepEqual(shown('?assignee=Berk'), ['on-berk']);
+  assert.deepEqual(shown('?assignee=Alex'), ['on-alex', 'changed-by-berk'], 'creating it is not being on it');
+  assert.deepEqual(shown('?assignee=Alex&assignee=Berk'), ['on-berk', 'on-alex', 'changed-by-berk']);
+  assert.deepEqual(shown('?not-assignee=Alex'), ['on-berk', 'nobody']);
+  // The person filter, and a link saved with it, read all three roles as before.
+  assert.deepEqual(shown('?person=Berk'), ['on-berk', 'changed-by-berk']);
+  assert.deepEqual(shown('?person=Berk&assignee=Alex'), ['changed-by-berk']);
+
+  const f = fromQuery('?person=Berk&assignee=Alex&not-assignee=Berk');
+  assert.deepEqual(fromQuery(toQuery(f)), f);
+  assert.ok(narrows(fromQuery('?assignee=Alex')));
+  assert.equal(countSet(f), 3);
+  assert.deepEqual(choices([...tickets, by]).assignees, ['Alex', 'Berk']);
 });

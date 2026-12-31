@@ -1,8 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { carried, choicesOf, executeText, isCockpitGone, isLeftSilent, isMovedSince, marksOf, outcomeOf, payloadOf, planOf, type Choice } from './decide.ts';
+import { executeLabelOf, wordsFor } from '../../../../../../mod/builtin/jaira-cockpit/hooks/words.ts';
+import { labelsOf } from './ask.ts';
+import { carried, choiceWords, choicesOf, executeText, isCockpitGone, isLeftSilent, isMovedSince, marksOf, outcomeOf, payloadOf, planOf, type Choice } from './decide.ts';
 import type { Decided } from '../../../entities/phone/model/types.ts';
 import { normalCode } from '../../../entities/phone/model/passkey.ts';
+import { pageWords } from '../../../shared/lang/words.ts';
 import { cardsOf, type Answer } from './waiting.ts';
 
 const LANES = [
@@ -24,23 +27,24 @@ const ASKING = { status: 'human', question: 'A or B?', next_lane: 'review', next
 const SEEN = { dod_items: [{ n: 2, text: 'seen by a person: the page', state: 'todo', done: false }] };
 
 // The examples of the cockpit's own test of executionOf, through the page.
+const EN = pageWords('en');
 const EXAMPLES: [string, ReturnType<typeof card>, Choice[] | undefined, string, string, RegExp | undefined][] = [
-  ['nothing open', card(), undefined, '', 'Execute: done', undefined],
-  ['words typed beside no note', card(), undefined, 'no tests', 'Execute: give back with what you typed', undefined],
-  ['an edge as preselected', card({}, 'note: edge: a'), undefined, '', 'Execute: done', undefined],
-  ['a note to fix', card({}, 'note: edge: a'), ['now'], '', 'Execute: give back with 1 note to fix', undefined],
-  ['a note into a ticket', card({}, 'note: edge: a\nnote: elsewhere: b'), ['accept', 'later'], '', 'Execute: done + 1 follow-up ticket', undefined],
-  ['a blocker accepted without a word', card({}, 'blocker: a'), ['accept'], '', 'Execute: type why the blocker is accepted', /a blocker is not marked fix/],
-  ['a blocker accepted with a reason', card({}, 'blocker: a'), ['accept'], 'known', 'Execute: done', undefined],
-  ['a question without an answer', card(ASKING), undefined, '', 'Execute: type your answer to the question first - or mark a note fix', /for the answer to its question/],
-  ['a question answered', card(ASKING), undefined, 'A', 'Execute: send your answer back to the worker', undefined],
-  ['an item not ticked', card(SEEN), undefined, '', 'Execute: tick what you checked above first, then done', /- seen by a person: the page/],
-  ['no lane after this one', card({ next_lane: '', next_lanes: [] }), undefined, '', 'Execute: nothing to accept in this lane - mark a note fix, or type what is missing', /names no lane after it/],
+  ['nothing open', card(), undefined, '', 'Accepts it: done', undefined],
+  ['words typed beside no note', card(), undefined, 'no tests', 'Gives it back with what you typed', undefined],
+  ['an edge as preselected', card({}, 'note: edge: a'), undefined, '', 'Accepts it: done', undefined],
+  ['a note to fix', card({}, 'note: edge: a'), ['now'], '', 'Gives it back with 1 note to fix', undefined],
+  ['a note into a ticket', card({}, 'note: edge: a\nnote: elsewhere: b'), ['accept', 'later'], '', 'Accepts it: done + 1 follow-up ticket', undefined],
+  ['a blocker accepted without a word', card({}, 'blocker: a'), ['accept'], '', 'Type why the blocker is accepted', /a blocker is not marked 'fix now'/],
+  ['a blocker accepted with a reason', card({}, 'blocker: a'), ['accept'], 'known', 'Accepts it: done', undefined],
+  ['a question without an answer', card(ASKING), undefined, '', "Type your answer to the question first - or mark a note 'fix now'", /for the answer to its question/],
+  ['a question answered', card(ASKING), undefined, 'A', 'Sends your answer back to the worker', undefined],
+  ['an item not ticked', card(SEEN), undefined, '', 'Tick what you checked above first, then accept into done', /- seen by a person: the page/],
+  ['no lane after this one', card({ next_lane: '', next_lanes: [] }), undefined, '', "Nothing to accept in this lane - mark a note 'fix now', or type what is missing", /names no lane after it/],
 ];
 for (const [name, c, choices, typed, summary, refusal] of EXAMPLES) {
   test(`Execute: ${name}`, () => {
     const marks = marksOf(c);
-    const plan = planOf(c, { ...marks, choices: choices ?? marks.choices }, typed);
+    const plan = planOf(c, { ...marks, choices: choices ?? marks.choices }, typed, EN);
     assert.equal(plan.summary, summary);
     if (refusal === undefined) assert.equal(plan.refusal, undefined);
     else assert.match(plan.refusal?.text ?? '', refusal);
@@ -55,7 +59,7 @@ test('each class of note is preselected as in the cockpit', () => {
 
 test('a ticked item lets it through', () => {
   const c = card(SEEN);
-  assert.equal(planOf(c, { choices: [], seen: [2] }, '').refusal, undefined);
+  assert.equal(planOf(c, { choices: [], seen: [2] }, '', EN).refusal, undefined);
 });
 
 test('a ticket that changes under the marks: they stay with their notes, and nothing goes until the person looked', () => {
@@ -110,7 +114,7 @@ test('a preselection is not a mark: what changes it shows, unless the person cho
 });
 
 test('the field asks for what its words will be', () => {
-  const label = (c: ReturnType<typeof card>, choices: Choice[]) => planOf(c, { choices, seen: [] }, '').field.label;
+  const label = (c: ReturnType<typeof card>, choices: Choice[]) => planOf(c, { choices, seen: [] }, '', EN).field.label;
   assert.deepEqual(
     [label(card(), []), label(card({}, 'note: edge: a'), ['accept']), label(card({}, 'blocker: a'), ['accept']), label(card(ASKING), [])],
     ['What is missing?', 'Anything else?', 'Why accept it with the blocker?', 'Your answer'],
@@ -147,7 +151,7 @@ test('what was sent about a ticket is over once its own decision is, not an olde
 test('Execute names its step from the press on, and is not offered again while the list still shows the ticket', () => {
   const last = (over: Partial<Decided>): Decided => ({ ticket: 'A', state: 'waiting', received: '2026-12-24T12:00:10Z', moved: false, text: '', ...over });
   const at = Date.parse('2026-12-24T12:00:00Z') / 1000;
-  const label = (d: Decided | undefined, isSending = false, readAt = at) => executeText(isSending, d, isMovedSince(d, readAt));
+  const label = (d: Decided | undefined, isSending = false, readAt = at) => executeText(isSending, d, isMovedSince(d, readAt), 'Execute', EN);
   assert.equal(label(undefined), 'Execute');
   assert.equal(label(undefined, true), 'sending…');
   assert.match(label(last({})), /waiting for the cockpit/);
@@ -171,4 +175,23 @@ test('a give-back whose computer did not answer offers to go on here, until some
   assert.equal(isLeftSilent(d, d, true), false);
   const other: Decided = { ...d, outcome: { kind: 'givenBack', notes: [{ kind: 'sameWorker' }] } };
   assert.equal(isLeftSilent(other, other, false), false);
+});
+
+// Cockpit and page call one thing by one name, in every language.
+test('the page’s buttons and lines are the cockpit’s words', () => {
+  for (const language of ['English', 'Deutsch', 'Русский']) {
+    const w = pageWords(language);
+    const cockpit = wordsFor(language);
+    const c = card({}, 'note: edge: a');
+    const accepted = planOf(c, marksOf(c), '', w);
+    assert.equal(accepted.label, executeLabelOf(cockpit, 'accept', 'done', c.backTo));
+    assert.equal(accepted.summary, cockpit.summary('accept', 0, 0, 'done', true));
+    assert.equal(accepted.field.label, cockpit.moreLabel);
+    const back = planOf(c, { choices: ['now'], seen: [] }, '', w);
+    assert.equal(back.label, executeLabelOf(cockpit, 'giveBack', 'done', c.backTo));
+    const blocked = card({}, 'blocker: a');
+    assert.equal(planOf(blocked, { choices: ['accept'], seen: [] }, '', w).refusal?.text, cockpit.needWhy(blocked.id));
+    assert.deepEqual(choiceWords(w).map(([, label]) => label), [cockpit.choiceOk, cockpit.choiceFix, cockpit.choiceTicket]);
+    assert.deepEqual(Object.values(labelsOf(w)), [cockpit.translate, cockpit.translating, cockpit.original, cockpit.whyNote, cockpit.explaining, cockpit.explainAll, cockpit.discuss, w.goOnHere]);
+  }
 });

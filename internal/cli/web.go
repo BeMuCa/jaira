@@ -37,7 +37,7 @@ const webFetchEvery = time.Minute
 
 // webFetchArgs is the fetch 'jaira web' starts. It waits for its turn for as
 // long as one interval: after that the next one would be due.
-var webFetchArgs = []string{"fetch", "--background", "--wait", webFetchEvery.String()}
+var webFetchArgs = []string{"fetch", "--background", "--must-reach", "--wait", webFetchEvery.String()}
 
 func newWebCmd() *cobra.Command {
 	var port int
@@ -107,9 +107,9 @@ repository, say, the page shows why; the ticket stays as a file on this computer
 and goes out with the next change.
 
 The bar below the tabs filters All tickets and Epics: a search over title, goal and id, a
-lane, a tag, a person (who created it, is assigned it or changed it last), and
-a date range on created, last changed or filed away. Lane, tag and person take
-several values, any of which may match; click a value to turn it into 'not'
+lane, a tag, a person (who created it, is assigned it or changed it last), an
+assignee, and a date range on created, last changed or filed away. Lane, tag,
+person and assignee take several values, any of which may match; click a value to turn it into 'not'
 that value, so "not done" shows every lane but done. "Where", on Epics only,
 adds the tickets in no epic that left the board — filed in the logbook or the
 archive, or rejected — each saying where it lies; a filed ticket opens but
@@ -158,7 +158,7 @@ number beside it in the bar is how much is not read. "Notifications" lists the
 same entries in the same order, and before them the questions the cockpit holds
 open for you. Click one to open its ticket or its conversation, or to unfold it;
 the check mark takes it off the list, as x does in 'jaira board'. A question of a
-chat has "Close without an answer" instead, here and under Waiting: it settles
+chat has "Drop this question" instead, here and under Waiting: it settles
 the question everywhere, also in 'jaira inbox' and the cockpit, and no session
 gets an answer. "Close several questions..." ticks those older than a day and closes
 nothing before you confirm. A question says when the session that asked has
@@ -189,10 +189,10 @@ switcher; every change that comes through it is refused, unless a registered
 device signed it: a decision, an answer, a new ticket, an assignee, a message.
 
 A phone or a computer may decide there as well, once 'jaira web device add'
-registered it, for every project in the switcher: ok, fix or ticket on each
-note, a text, and Execute, as in the cockpit's Acceptance pane. The device
+registered it, for every project in the switcher: leave it, fix now or new
+ticket on each note, a text, and the button that decides, as in the cockpit's Acceptance pane. The device
 checks you (Face ID, Touch ID, Windows Hello, a security key's PIN) once and
-stays open for 12 hours or until "Lock", in all projects; every Execute is
+stays open for 12 hours or until "Lock", in all projects; every decision is
 signed on the device, for that ticket of that project as it was shown and once
 only. An open cockpit in that project checks the signature again, carries the
 decision out and answers on the page; without one the decision waits. Known limit: a program running as your user can still pass
@@ -321,8 +321,9 @@ func newWebHub(start, allowHost string, logger *log.Logger) *web.Hub {
 	roots := func() []string { return projectRoots(start) }
 	all := &overview{} // without a fetch: the hub fetches every project itself
 	return &web.Hub{
-		Roots: roots,
-		Start: start,
+		Language: func() string { return string(settings.Load().Language) },
+		Roots:    roots,
+		Start:    start,
 		Open: func(root string) (*web.Handle, error) {
 			h, err := openWebProject(root, allowHost, logger)
 			if err == nil {

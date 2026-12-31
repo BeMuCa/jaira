@@ -46,15 +46,26 @@ func SameOutsideBlock(a, b string) bool {
 	return okA && okB && beforeA == beforeB && localA == localB && afterA == afterB
 }
 
-// outside is what a regeneration of the block keeps of s. The line breaks
-// before the end marker are jaira's, not the local area's.
+// Local is the project's own area of s from its marker to the end marker, ""
+// when the block has none. The line breaks before the end marker are jaira's,
+// not the area's.
+func Local(s string) string {
+	start, end, ok := Bounds(s)
+	if !ok {
+		return ""
+	}
+	i := strings.Index(s[start:end], MarkerLocal)
+	if i < 0 {
+		return ""
+	}
+	return strings.TrimRight(s[start+i:end], "\r\n")
+}
+
+// outside is what a regeneration of the block keeps of s.
 func outside(s string) (before, local, after string, ok bool) {
 	start, end, ok := Bounds(s)
 	if !ok {
 		return "", "", "", false
 	}
-	if i := strings.Index(s[start:end], MarkerLocal); i >= 0 {
-		local = strings.TrimRight(s[start+i:end], "\r\n")
-	}
-	return s[:start], local, s[end+len(MarkerEnd):], true
+	return s[:start], Local(s), s[end+len(MarkerEnd):], true
 }

@@ -50,31 +50,11 @@ export const t = {
   huntOnHead: (state: string) => `bughunt ${state === 'ok' ? '✓ on HEAD' : state === 'fail' ? '✗ not on HEAD' : state === 'skipped' ? '– skipped' : '?'}`,
   review: (verdict: string) => `review: ${verdict || 'none yet'}`,
   commitsFiles: (commits: number, files: number) => `${commits} commit${commits === 1 ? '' : 's'}, ${files} file${files === 1 ? '' : 's'}`,
-  choiceOk: 'ok',
-  choiceFix: 'fix',
-  choiceTicket: 'ticket',
   explaining: 'explaining…',
   noReason: 'no explanation came back',
-  explainAll: 'Explain all',
   translate: 'Translate',
   translating: 'translating…',
   original: 'Original',
-  // What Execute will do, in the pane's last line before the button.
-  // ends: whether to is the terminal lane; elsewhere the line names the lane
-  // the ticket goes on to, so nobody reads it as done (M5JSE9).
-  summary: (step: 'giveBack' | 'answer' | 'accept' | 'needWhy' | 'noNext' | 'needAnswer' | 'needSeen', fix: number, followUps: number, to: string, ends: boolean) => {
-    const into = ends ? to : `accept → ${to}`
-    const tickets = followUps > 0 ? ` + ${followUps} follow-up ticket${followUps === 1 ? '' : 's'}` : ''
-    switch (step) {
-      case 'giveBack': return `Execute: give back${fix > 0 ? ` with ${fix} note${fix === 1 ? '' : 's'} to fix` : ' with what you typed'}${tickets}`
-      case 'answer': return 'Execute: send your answer back to the worker'
-      case 'accept': return `Execute: ${into}${tickets}`
-      case 'needWhy': return `Execute: type why the blocker is accepted${tickets}`
-      case 'noNext': return 'Execute: nothing to accept in this lane - mark a note fix, or type what is missing'
-      case 'needAnswer': return 'Execute: type your answer to the question first - or mark a note fix'
-      case 'needSeen': return `Execute: tick what you checked above first, then ${into}${tickets}`
-    }
-  },
   // DKMG91: the 'seen by a person' items of the definition of done, which
   // only the person ticks - listed above the review notes, ticked by Accept.
   checkYourself: 'Check yourself - tick what you have seen',
@@ -82,7 +62,7 @@ export const t = {
   noNext: (id: string, lane: string) => `${id} waits in ${lane}, and jaira names no lane after it: nothing to accept there. Mark a note fix, or type what is missing, to give it back.`,
   // PYR4JK: a ticket waiting on its question is answered, never accepted -
   // whether or not jaira names a lane after it.
-  needAnswer: (id: string, lane: string) => `${id} waits in ${lane} for the answer to its question: type it in the field, and Execute sends it back to the worker. Mark a note fix to give it back without one.`,
+  needAnswer: (id: string, lane: string) => `${id} waits in ${lane} for the answer to its question: type it in the field and send it, and it goes back to the worker. Mark a note fix to give it back without one.`,
   // Where the surface has no field to type into (mobile).
   needAnswerUntyped: (id: string, lane: string) => `${id} waits in ${lane} for the answer to its question: there is no field to type it here - answer it with Discuss, or an option marked [accept] under Explain. Mark a note fix to give it back without one.`,
   question: 'Question:',
@@ -111,7 +91,7 @@ export const t = {
   // KZ1CGZ: a decision a phone signed on the page of jaira web, as the page
   // and the band say what became of it.
   phoneGone: (id: string) => `${id} is not on the list of what waits for you in this cockpit; nothing was done`,
-  phoneBusy: (id: string) => `${id} is being decided in the cockpit right now; nothing was done, look at the ticket and press Execute again`,
+  phoneBusy: (id: string) => `${id} is being decided in the cockpit right now; nothing was done, look at the ticket before you press again`,
   phoneOther: (id: string) => `${id}: the page and this cockpit read the review's notes differently; nothing was done - decide in the cockpit, or restart jaira web and it`,
   phoneMoved: (id: string, lane: string) => `${id} left ${lane}; the cockpit is finishing the rest`,
   phoneSilent: (id: string) => `${id} did not move, and the cockpit has no reason to give; look at the ticket`,
@@ -527,12 +507,4 @@ export function executeRefusal(w: Pick<Waiting, 'id' | 'lane'>, e: Execution, un
     case 'needSeen': return { text: t.seenMissing(w.id, [...unticked]), reason: { kind: 'refused', what: (unticked[0] ?? '').replace(/^seen by a person:\s*/i, '') } }
   }
   return undefined
-}
-
-// The label and the placeholder of the field to type into, by what its words
-// would be: the answer, the reason a blocker is accepted, or what is missing.
-export function fieldTexts(isAsking: boolean, asksWhy: boolean, hasNotes: boolean): { label: string; placeholder: string } {
-  if (isAsking) return { label: t.answerLabel, placeholder: t.answerPlaceholder }
-  if (asksWhy) return { label: t.whyLabel, placeholder: t.whyPlaceholder }
-  return hasNotes ? { label: t.moreLabel, placeholder: t.morePlaceholder } : { label: t.reasonLabel, placeholder: t.reasonPlaceholder }
 }

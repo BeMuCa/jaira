@@ -48,7 +48,7 @@
         </Card.Root>
         {#if n.chat}
           <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 px-(--card-spacing,1rem)">
-            <Button variant="outline" size="sm" disabled={isClosing} aria-label="Close without an answer: {headOf(n)}" onclick={() => onclose(n)}>Close without an answer</Button>
+            <Button variant="outline" size="sm" disabled={isClosing} aria-label="Drop this question: {headOf(n)}" onclick={() => onclose(n)}>Drop this question</Button>
             <AskerNote question={n.chat} />
           </div>
         {/if}

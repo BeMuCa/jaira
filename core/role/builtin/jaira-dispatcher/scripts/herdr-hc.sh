@@ -41,7 +41,12 @@ js() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'; }
 # SECONDS counts whole seconds: an hc started late in one still gets that whole
 # second, so the call ends at most at secs+1. Now and then the budget is up to a
 # second short of secs instead.
-secs="${JAIRA_HC_TIMEOUT:-5}"
+# Sending a text has longer: hc send waits for the program to take it, which a
+# busy machine draws out, and a kill in the middle leaves nobody sure it came.
+case "${1:-} ${2:-}" in
+  "pane send-text"|"pane run") secs="${JAIRA_HC_TIMEOUT:-30}" ;;
+  *) secs="${JAIRA_HC_TIMEOUT:-5}" ;;
+esac
 case "$secs" in
   ''|*[!0-9]*) secs=0 ;;
   *) secs=$((10#$secs)) ;;

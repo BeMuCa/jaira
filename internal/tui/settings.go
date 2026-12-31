@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/BeMuCa/jaira/core/queue"
 	"github.com/BeMuCa/jaira/core/settings"
 )
 
@@ -46,6 +47,8 @@ const (
 	settingsActionIDE    = "ide"
 	// settingsActionFold switches fold-empty-lanes in place, like dispatch.
 	settingsActionFold = "fold-empty-lanes"
+	// settingsActionMaxWorkers opens max-workers for typing, like logbook-days.
+	settingsActionMaxWorkers = "max-workers"
 )
 
 // settingsEntry is one row in the menu: a name, what pressing enter on it
@@ -137,6 +140,11 @@ var settingsEntries = []settingsEntry{
 		name:   "Fold empty lanes",
 		desc:   "off (the default): every lane without tickets is a thin strip of its own; on: neighbouring ones share one strip, with their number (x3) on top and their names or initials below. For you only (fold-empty-lanes in settings.json on this machine). enter switches",
 		action: settingsActionFold,
+	},
+	{
+		name:   "Workers on this computer",
+		desc:   "how many workers may run here at once (max-workers in settings.json), as 'jaira worker max' sets it; needed by 'jaira worker listen'. enter types a number, 1 or more",
+		action: settingsActionMaxWorkers,
 	},
 }
 
@@ -382,6 +390,9 @@ func (s *settingsScreen) openKey(k string) string {
 		if s.open == settingsActionLogbookDays {
 			return s.saveDays()
 		}
+		if s.open == settingsActionMaxWorkers {
+			return s.saveMaxWorkers()
+		}
 		return s.saveText()
 	}
 	return settingsActionNone
@@ -393,7 +404,7 @@ func (s *settingsScreen) openKey(k string) string {
 func (s *settingsScreen) addText(text string) {
 	switch s.open {
 	case "":
-	case settingsActionLogbookDays:
+	case settingsActionLogbookDays, settingsActionMaxWorkers:
 		for _, c := range text {
 			if c >= '0' && c <= '9' && len(s.buf) < 4 {
 				s.buf += string(c)
@@ -442,6 +453,36 @@ func (s *settingsScreen) saveDays() string {
 	}
 	s.days, s.open, s.buf, s.err = n, "", "", ""
 	return settingsActionSaved
+}
+
+// saveMaxWorkers writes the open max-workers value, as saveDays does.
+func (s *settingsScreen) saveMaxWorkers() string {
+	n, err := strconv.Atoi(s.buf)
+	if err != nil || n < 1 {
+		s.err = "a number of workers, 1 or more"
+		return settingsActionNone
+	}
+	if _, err := settings.Update(func(cur *settings.Settings) { cur.MaxWorkers = settings.WorkerCount(n) }); err != nil {
+		s.err = err.Error()
+		return settingsActionNone
+	}
+	s.open, s.buf, s.err = "", "", ""
+	return settingsActionNone
+}
+
+// maxWorkersValue is the max-workers row's value.
+func (s *settingsScreen) maxWorkersValue() string {
+	if s.open == settingsActionMaxWorkers {
+		return stySelected.Render("[" + s.buf + "_]")
+	}
+	limit, why := settings.WorkerLimit()
+	switch {
+	case why != "":
+		return styMeta.Render("unreadable")
+	case limit == 0:
+		return styMeta.Render(fmt.Sprintf("not set - suggested %d", queue.SuggestedWorkers()))
+	}
+	return styMeta.Render(strconv.Itoa(limit))
 }
 
 // readChatModel takes the board's chat model and the one that applies from
@@ -682,6 +723,14 @@ func (s *settingsScreen) key(k string) string {
 			s.openText(a)
 			return settingsActionNone
 		}
+		if a == settingsActionMaxWorkers {
+			limit, _ := settings.WorkerLimit()
+			if limit == 0 {
+				limit = queue.SuggestedWorkers()
+			}
+			s.open, s.buf, s.err = a, strconv.Itoa(limit), ""
+			return settingsActionNone
+		}
 		if a != settingsActionLogbookDays {
 			return a
 		}
@@ -705,6 +754,8 @@ func (s *settingsScreen) render(width, height int) string {
 	case s.open == "":
 	case s.open == settingsActionLogbookDays:
 		hints = []string{"0-9 days", "enter save", "esc cancel"}
+	case s.open == settingsActionMaxWorkers:
+		hints = []string{"0-9 workers", "enter save", "esc cancel"}
 	default:
 		hints = []string{"type", "enter save", "esc cancel"}
 	}
@@ -721,6 +772,9 @@ func (s *settingsScreen) render(width, height int) string {
 		}
 		if e.action == settingsActionLogbookDays {
 			name += "  " + s.logbookValue()
+		}
+		if e.action == settingsActionMaxWorkers {
+			name += "  " + s.maxWorkersValue()
 		}
 		if e.action == settingsActionDispatch {
 			name += "  " + styMeta.Render(s.dispatch)

@@ -244,13 +244,9 @@ func (a *Answering) Take(session string, isFresh bool) ([]string, error) {
 		if err != nil {
 			return err
 		}
-		sent, err := History(a.Box.Home, a.Box.Repo.Board())
+		isReplied, err := repliedTo(a.Box.Home, a.Box.Repo.Board())
 		if err != nil {
 			return err
-		}
-		isReplied := map[string]bool{}
-		for _, s := range sent {
-			isReplied[s.Re] = isReplied[s.Re] || s.Out && s.Re != ""
 		}
 		unseen, all := map[string]int{}, 0
 		for _, e := range box.Entries {
@@ -366,11 +362,11 @@ func (a *Answering) Reply(key, text string) (Stored, Sent, error) {
 	if err := a.receive(); err != nil {
 		return q, Sent{}, err
 	}
-	all, err := History(a.Box.Home, a.Box.Repo.Board())
+	replied, err := repliedTo(a.Box.Home, a.Box.Repo.Board())
 	if err != nil {
 		return q, Sent{}, err
 	}
-	if slices.ContainsFunc(all, func(s Stored) bool { return s.Out && s.Re == key }) {
+	if replied[key] {
 		return q, Sent{}, ErrReplied
 	}
 	sent, err := a.Box.Send(Mail{To: q.From, Ask: AskAnswer, About: q.About, Ticket: q.Ticket, Lang: "en", Re: key,

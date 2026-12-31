@@ -10,4 +10,5 @@ export interface Project {
   error?: string;
 }
 // start is the key of the project an address without one opens, '' for none.
-export interface Projects { start: string; projects: Project[] }
+// language is the "language" of the computer's settings.json.
+export interface Projects { start: string; projects: Project[]; language?: string }

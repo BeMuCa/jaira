@@ -24,10 +24,6 @@ import (
 func (w *webSource) Form(board string) (web.Form, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	lanes, err := lane.Load(w.s.Root)
-	if err != nil {
-		return web.Form{}, err
-	}
 	all, err := w.s.List()
 	var pe *ticket.PartialError
 	if err != nil && !errors.As(err, &pe) {
@@ -47,7 +43,7 @@ func (w *webSource) Form(board string) (web.Form, error) {
 		return web.Form{}, webRefusal(err)
 	}
 	out := web.Form{Lane: target.NewTicketLane()}
-	for _, r := range countTags(all, lanes, reg) {
+	for _, r := range countTags(all, lane.LanesOf(w.s.Root), reg) {
 		out.Tags = append(out.Tags, r.name)
 	}
 	who := coreidentity.People(w.s.Root)

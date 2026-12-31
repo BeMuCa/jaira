@@ -64,18 +64,31 @@ func apiBase() string {
 	if err != nil {
 		return base
 	}
-	// An @ or %40 in the query may be the end of a password with an unescaped ? in
-	// it. Re-encoding can drop that part whole, and ShownAddress would then
-	// show the rest, so such a query is kept as it is. The pin goes in front:
-	// where the query names a ref of its own, a server reads the first one.
-	if strings.Contains(u.RawQuery, "@") || strings.Contains(u.RawQuery, "%40") {
-		u.RawQuery = "ref=" + url.QueryEscape(ref) + "&" + u.RawQuery
-		return u.String()
-	}
-	q := u.Query()
-	q.Set("ref", ref)
-	u.RawQuery = q.Encode()
+	u.RawQuery = pinQuery(u.RawQuery, ref)
 	return u.String()
+}
+
+// pinQuery puts ref in front of an address's own query and takes every other
+// ref out of it, so the request names one. The rest is not re-encoded: an @ or
+// %40 in it may be the end of a password with an unescaped ? in it, and
+// ShownAddress hides an address only while that is still there. So a ref
+// holding one is renamed, not dropped.
+func pinQuery(query, ref string) string {
+	out := []string{"ref=" + url.QueryEscape(ref)}
+	for _, part := range strings.Split(query, "&") {
+		if part == "" {
+			continue
+		}
+		key, _, _ := strings.Cut(part, "=")
+		if k, err := url.QueryUnescape(key); err == nil && k == "ref" {
+			if !strings.Contains(part, "@") && !strings.Contains(part, "%40") {
+				continue
+			}
+			part = "x-" + part
+		}
+		out = append(out, part)
+	}
+	return strings.Join(out, "&")
 }
 
 // pinnedRef is the tag whose catalogue this binary asks for, empty when it is

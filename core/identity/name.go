@@ -35,6 +35,39 @@ func SetMachineName(name string) error {
 		"# 'jaira whoami --set <name>' writes it.\n"+strings.TrimSpace(name)+"\n")
 }
 
+// hereFile keeps, in a repository's state directory, the name the person goes by
+// on that board only.
+const hereFile = "name-here"
+
+// HereName is the name chosen for the board at dir alone, or "".
+func HereName(dir string) string {
+	s, err := ticket.Discover(dir)
+	if err != nil {
+		return ""
+	}
+	name := firstLine(filepath.Join(s.RepoStateDir(), hereFile))
+	if people.Check(name) != nil {
+		return ""
+	}
+	return name
+}
+
+// SetHereName records name as the one chosen for the board at dir; "" forgets it.
+func SetHereName(dir, name string) error {
+	s, err := ticket.Discover(dir)
+	if err != nil {
+		return err
+	}
+	path := filepath.Join(s.RepoStateDir(), hereFile)
+	if name == "" {
+		if err := os.Remove(path); !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+		return nil
+	}
+	return write(path, name+"\n")
+}
+
 // UserID is the random id by which the people list knows this computer, or ""
 // while it has none. It is no secret and proves nothing: see people.Me.
 func UserID() string {

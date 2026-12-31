@@ -116,6 +116,51 @@ func TestListenNeedsALimitAndRunsOncePerClone(t *testing.T) {
 	}
 }
 
+// This computer's own key is called what it is, with the computer's name, by each
+// command that is given it.
+func TestTheOwnKeyIsSaidToBeThisComputers(t *testing.T) {
+	_, server, _, onServer := twoOfOnePerson(t)
+	on(t, server)
+	typedAtTerminal(t, true)
+	host := inbox.Clean(hostName())
+	for _, args := range [][]string{{"people", "trust", "--own", "ada", onServer}, {"worker", "allow", onServer}} {
+		out, err := runAndSend(t, server, args...)
+		if exitCode(err) != ExitValidation || !strings.Contains(err.Error(), "the key of this computer ("+host+")") || strings.Contains(out, "counts now") {
+			t.Errorf("%v: exit %d, %v\n%s", args[:2], exitCode(err), err, out)
+		}
+	}
+	for _, args := range [][]string{{"people", "trust", "ada"}, {"worker", "allow"}} {
+		if out, err := runAndSend(t, server, args...); err != nil || !strings.Contains(out, host) {
+			t.Errorf("%v does not name the computer: %v\n%s", args, err, out)
+		}
+	}
+}
+
+// A refusal of 'trust --own' and 'distrust' names the command that helps.
+func TestARefusedTrustOrDistrustSaysWhatHelps(t *testing.T) {
+	_, server, onLaptop, onServer := twoOfOnePerson(t)
+	on(t, server)
+	for _, c := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"people", "trust", "--own", "nobody", onLaptop}, "jaira people"},
+		{[]string{"people", "trust", "--own", "ada", "0000-0000-0000-0000-0000"}, "without a fingerprint"},
+		{[]string{"people", "trust", "--own", "ada", onServer}, "jaira people trust --own -- 'ada'"},
+		{[]string{"people", "distrust", onServer}, "jaira people trust <your name>"},
+		{[]string{"people", "distrust", "0000-0000-0000-0000-0000"}, "jaira whoami --set <name>"},
+	} {
+		out, err := runAndSend(t, server, c.args...)
+		if err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%v: %v, want %q\n%s", c.args, err, c.want, out)
+		}
+	}
+	t.Setenv("JAIRA_USER", "grace") // ada's line is somebody else's to her
+	if out, err := runAndSend(t, server, "people", "trust", "--own", "ada", onLaptop); err == nil || !strings.Contains(err.Error(), "jaira people trust -- 'ada'") || !strings.Contains(err.Error(), "whoami --set") {
+		t.Errorf("a line that is not hers: %v\n%s", err, out)
+	}
+}
+
 // What the laptop shows has to be what the server would read.
 func TestAStartOfATicketThatWasNotSentIsRefused(t *testing.T) {
 	laptop, _, _, onServer := twoOfOnePerson(t)
@@ -264,5 +309,55 @@ func TestTakeBranch(t *testing.T) {
 func TestAnAnswerIsOneCleanLine(t *testing.T) {
 	if got := inbox.Clean("yes\x1b[2J\r\n## Plan\x00\u202e"); got != "yes  ## Plan" {
 		t.Errorf("%q", got)
+	}
+}
+
+// Only the other computer is further: the start goes out. Commits that are only
+// here stay a refusal, also beside new ones there, and a git that fails is said
+// as that.
+func TestAStartAsksForAPushOnlyForCommitsThatAreOnlyHere(t *testing.T) {
+	laptop, server, _, onServer := twoOfOnePerson(t)
+	on(t, laptop)
+	id := createTicket(t, laptop, "Ask me")
+	flushRefs()
+	branch := workerBranch(id)
+	commit := func(dir, msg string) {
+		t.Helper()
+		gitRun(t, dir, "-c", "user.name=a", "-c", "user.email=a@x", "commit", "-q", "--allow-empty", "-m", msg)
+	}
+	gitRun(t, laptop, "checkout", "-q", "-b", branch)
+	commit(laptop, "first")
+	gitRun(t, laptop, "push", "-q", "origin", branch)
+	gitRun(t, server, "fetch", "-q", "origin")
+	gitRun(t, server, "checkout", "-q", "-b", branch, "origin/"+branch)
+	commit(server, "second, only there")
+	gitRun(t, server, "push", "-q", "origin", branch)
+
+	start := func() error {
+		on(t, laptop)
+		_, err := runAndSend(t, laptop, "worker", "start", id, "--on", onServer)
+		return err
+	}
+	if err := start(); err != nil && strings.Contains(err.Error(), "push it first") {
+		t.Errorf("origin is further, nothing is only here: %v", err)
+	}
+	commit(laptop, "only here, beside theirs")
+	if err := start(); err == nil || !strings.Contains(err.Error(), "push it first") {
+		t.Errorf("diverged: %v", err)
+	}
+	gitRun(t, laptop, "reset", "-q", "--hard", "origin/"+branch)
+	commit(laptop, "only here, on top")
+	if err := start(); err == nil || !strings.Contains(err.Error(), "push it first") {
+		t.Errorf("ahead: %v", err)
+	}
+	lock := filepath.Join(laptop, ".git", "refs", "remotes", "origin", filepath.FromSlash(branch)+".lock")
+	if err := os.WriteFile(lock, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gitRun(t, server, "pull", "-q", "origin", branch)
+	commit(server, "third")
+	gitRun(t, server, "push", "-q", "origin", branch)
+	if err := start(); err == nil || !strings.Contains(err.Error(), "git fetch") || strings.Contains(err.Error(), "push it first") {
+		t.Errorf("a git that fails: %v", err)
 	}
 }

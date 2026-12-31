@@ -133,6 +133,7 @@ that is what puts it on the board.`,
 				return err
 			}
 			refreshAgentNote(cmd, s)
+			warnings = append(warnings, lane.Shadowed(args[0])...)
 			w := cmd.OutOrStdout()
 			if g.jsonOut {
 				return emit(w, map[string]any{"id": args[0], "path": dst, "after": after, "warnings": warnings})

@@ -7,11 +7,12 @@
   import { WHERES, countSet, emptyFilter, narrows, openOnly, type Filter } from '../model/filter';
   import ChipSelect from './ChipSelect.svelte';
 
-  let { filter = $bindable(), lanes, tags, people, keys, isOpenOnly = false }: {
+  let { filter = $bindable(), lanes, tags, people, assignees, keys, isOpenOnly = false }: {
     filter: Filter;
     lanes: string[];
     tags: string[];
     people: string[];
+    assignees: string[];
     // The keys of tasks in other systems the epics carry.
     keys: string[];
     // Only open tickets are listed: nothing asks where a filed one lies.
@@ -38,6 +39,7 @@
     <ChipSelect label="Where" title="Board, logbook, archive (put away unfinished or finished) or rejected" any="board" options={WHERES} bind:chips={filter.where} />
   {/if}
   <ChipSelect label="Person" title="Created it, is assigned it, or changed it last" any="anyone" options={people} bind:chips={filter.person} />
+  <ChipSelect label="Assignee" title="Is assigned it" any="anyone" options={assignees} bind:chips={filter.assignee} />
   <div class="text-muted-foreground grid gap-1 text-sm" role="group" aria-label="Date">
     <span>Date</span>
     <div class="text-foreground flex flex-wrap items-center gap-1.5">

@@ -35,7 +35,7 @@
 <div class="text-muted-foreground grid gap-1 text-sm" role="group" aria-label={label} {title}>
   <span>{label}</span>
   <div class="text-foreground flex flex-wrap items-center gap-1.5">
-    <NativeSelect.Root class="max-w-full" bind:value={picked} onchange={pick} aria-label="Add a {label.toLowerCase()}">
+    <NativeSelect.Root class="max-w-full" bind:value={picked} onchange={pick} aria-label="Add {/^[aeiou]/i.test(label) ? 'an' : 'a'} {label.toLowerCase()}">
       <NativeSelect.Option value="">{chips.length ? '+ add' : any}</NativeSelect.Option>
       {#each left as o (o)}<NativeSelect.Option value={o} style={colour ? `color: ${colour(o)}` : undefined}>{colour ? '● ' : ''}{o}</NativeSelect.Option>{/each}
     </NativeSelect.Root>

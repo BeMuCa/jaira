@@ -183,7 +183,7 @@
   </Tabs.List>
   <SyncStatus sync={live.sync} />
 </header>
-{#if tab !== 'new'}<FilterBar bind:filter lanes={options.lanes} tags={options.tags} people={options.people} keys={keyOptions} isOpenOnly={tab === 'tickets'} />{/if}
+{#if tab !== 'new'}<FilterBar bind:filter lanes={options.lanes} tags={options.tags} people={options.people} assignees={options.assignees} keys={keyOptions} isOpenOnly={tab === 'tickets'} />{/if}
 {#if failure}<p class="text-destructive mt-3" role="alert">{failure}</p>{/if}
 {#if error}<p class="text-destructive mt-3" role="alert">{error}</p>{/if}
 <Tabs.Content tabindex={-1} value="tickets" class="mt-4 flex min-w-0 flex-col gap-2 text-[length:inherit]">

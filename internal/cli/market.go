@@ -16,6 +16,7 @@ import (
 
 	"github.com/BeMuCa/jaira/core/lane"
 	"github.com/BeMuCa/jaira/core/market"
+	"github.com/BeMuCa/jaira/core/selfupdate"
 )
 
 func newLanesMarketCmd() *cobra.Command {
@@ -34,8 +35,10 @@ one click away in the repository.
 
 Needs the network. Without it the command says so and nothing changes.`,
 		Args: noArgs(),
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			warnSkippedMarket(cmd)
+		RunE: func(cmd *cobra.Command, _ []string) (err error) {
+			warn := &warner{cmd: cmd}
+			defer warn.onError(&err)
+			warnSkippedMarket(warn)
 			entries, warnings, err := market.New().List(context.Background())
 			if err != nil {
 				return fail(ExitError, "market_unreachable", "%v", err)
@@ -48,10 +51,10 @@ Needs the network. Without it the command says so and nothing changes.`,
 						"id": e.Lane.ID, "name": e.Lane.Name, "description": e.Lane.Description,
 						"agentic": e.Lane.Agentic, "model_tier": e.Lane.ModelTier,
 						"after": e.Lane.After, "rejects_to": e.Lane.RejectsTo,
-						"path": e.Path, "url": e.URL,
+						"path": e.Path, "url": selfupdate.ShownAddress(e.URL),
 					})
 				}
-				return emit(w, map[string]any{"lanes": arr, "warnings": warnings,
+				return emit(w, map[string]any{"lanes": arr, "warnings": append(warn.list, warnings...),
 					"override": market.Overridden(), "unpinned": market.Unpinned()})
 			}
 			if o := market.Overridden(); o != "" {
@@ -69,8 +72,8 @@ Needs the network. Without it the command says so and nothing changes.`,
 				}
 				fmt.Fprintf(w, "\n%d lane(s). 'jaira lanes market adopt <id>' puts one in your catalogue.\n", len(entries))
 			}
-			for _, warn := range warnings {
-				fmt.Fprintf(os.Stderr, "jaira: warning: %s\n", warn)
+			for _, line := range warnings {
+				warn.add("jaira: warning: ", line)
 			}
 			return nil
 		},
@@ -80,9 +83,9 @@ Needs the network. Without it the command says so and nothing changes.`,
 }
 
 // warnSkippedMarket names a market address that is set but not used.
-func warnSkippedMarket(cmd *cobra.Command) {
+func warnSkippedMarket(warn *warner) {
 	if line := market.Skipped(); line != "" {
-		fmt.Fprintf(cmd.ErrOrStderr(), "warning: %s\n", line)
+		warn.add("warning: ", line)
 	}
 }
 
@@ -96,16 +99,18 @@ catalogue under its own id, the same move 'jaira lanes adopt <path>' makes for
 a teammate's file. Refuses to overwrite an existing catalogue entry unless
 --force is given. Then 'jaira lanes add <id>' puts it on a board.`,
 		Args: exactArgs(1),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			warnSkippedMarket(cmd)
+		RunE: func(cmd *cobra.Command, args []string) (err error) {
+			warn := &warner{cmd: cmd}
+			defer warn.onError(&err)
+			warnSkippedMarket(warn)
 			client := market.New()
 			entries, warnings, err := client.List(context.Background())
 			if err != nil {
 				return fail(ExitError, "market_unreachable", "%v", err)
 			}
 			// A skipped lane is missing below, and only its warning says why.
-			for _, warn := range warnings {
-				fmt.Fprintf(cmd.ErrOrStderr(), "jaira: warning: %s\n", warn)
+			for _, line := range warnings {
+				warn.add("jaira: warning: ", line)
 			}
 			var pick *market.Entry
 			var ids []string
@@ -141,7 +146,7 @@ a teammate's file. Refuses to overwrite an existing catalogue entry unless
 			}
 			w := cmd.OutOrStdout()
 			if g.jsonOut {
-				return emit(w, map[string]any{"id": l.ID, "path": dst, "url": pick.URL,
+				return emit(w, map[string]any{"id": l.ID, "path": dst, "url": selfupdate.ShownAddress(pick.URL), "warnings": warn.list,
 					"override": market.Overridden(), "unpinned": market.Unpinned()})
 			}
 			if o := market.Overridden(); o != "" {

@@ -75,7 +75,7 @@ mixes committed content with scratch state.
   `/messages` has the notifications and the chat of `jaira board`, and the open questions of your chats.
   `--allow-host <name>` lets a private proxy on the same machine, such as
   `tailscale serve`, pass it on, to read only — until you register the phone or
-  another computer with `jaira web device add`: then Face ID, Touch ID, Windows Hello or a security key opens Execute, Translate,
+  another computer with `jaira web device add`: then Face ID, Touch ID, Windows Hello or a security key opens deciding, Translate,
   Explain and the open questions of your chats there, and the open cockpit carries them out; a new ticket you write there needs no cockpit ([docs/PHONE.md](docs/PHONE.md)).
   - Use case: sort a backlog into features with the mouse, then see how far
     each feature is.
@@ -223,6 +223,9 @@ two copies: the install script writes `~/.local/bin`, `go install` writes
 A newer binary on an older board says so once per board and jaira version,
 on the first command after the upgrade:
 `this board was set up by an older version of jaira — run 'jaira update'`.
+That command also brings unedited lane files and the jaira section up to date by
+itself — except in a linked git worktree, where it writes neither: commit them
+from your main checkout.
 Run it in the repository:
 
 ```bash
@@ -503,11 +506,13 @@ previous one's result; on a lane that only reads they run in parallel and their
 findings are united into one result and one verdict. jaira cannot tell the two
 apart and allows the key on every lane — whether it makes sense is yours to judge.
 
-Both agent files (`CLAUDE.md`, `AGENTS.md`) carry a generated block naming this
-board's lanes in order, any loop a lane declares, and for each lane whether an
-agent may work it at all. It also says the thing that is easy to assume wrong:
-nothing runs by itself. A lane's prompt fires because a session ran it, and
-`jaira next --per-lane` is how that session finds the lane with work waiting.
+Both agent files (`CLAUDE.md`, `AGENTS.md`) carry a short generated block: the
+rules that hold without board work, the few commands that carry a ticket, and
+this board's lanes in order with the ones that are a person's or a new agent's.
+The rest — every command, each lane's description, the loops, that nothing runs
+by itself — is printed by `jaira guide`, which the block tells an agent to run
+before it touches a ticket. Where one of the two files includes the other
+(`@AGENTS.md`), only the included one carries the block.
 
 That block follows the board rather than waiting to be refreshed: adding,
 adopting, removing or reordering a lane rewrites it, from the CLI and from the
@@ -681,8 +686,8 @@ The order jaira resolves it in:
 The hook is called on `move` and `claim` for delivery that does not wait for
 the other side to fetch. jaira only calls it and brings no dependency of its
 own: the script gets `JAIRA_EVENT`, `JAIRA_TICKET`, `JAIRA_TITLE`,
-`JAIRA_STATUS`, `JAIRA_ASSIGNEE`, `JAIRA_ACTOR` and `JAIRA_ROOT` in its
-environment, and what it does with them — a Slack webhook, ntfy.sh, Telegram —
+`JAIRA_STATUS`, `JAIRA_STATUS_ROLE` (`person`, `done` or empty), `JAIRA_ASSIGNEE`,
+`JAIRA_ACTOR` and `JAIRA_ROOT` in its environment, and what it does with them — a Slack webhook, ntfy.sh, Telegram —
 is yours.
 
 `jaira hook example` prints a working script for that field, so the first one
@@ -1267,9 +1272,11 @@ jaira board                open the board here directly
 jaira web                  the page in the browser, for every project jaira knows: sort tickets into epics, read a ticket and its notes, write one and assign it; /waiting: what waits for you; /messages: notifications and chat
 jaira web device add       let a phone or a computer decide on /waiting (Face ID, Windows Hello, a security key) in every project; ls and rm list and remove phones
 jaira worker               the agents jaira started here and how each is doing; start <id>, logs <id>, stop <id> - in a Herdr tab, or as a background session of Claude Code
+jaira questions            the open questions to the person; answer <key|ticket> <their words> closes one answered in the chat
 jaira queue                which heavy commands run on this machine, what they take and who waits; queue run --as <kind> <command> joins the line
 jaira pr [<branch>]        where the branch's pull request stands (threads, CI, reviews); --watch follows it line by line
 jaira init                 prepare a repository
+jaira guide                how to work this board: what an agent reads before it touches a ticket
 jaira update               re-apply setup after upgrading
 jaira self upgrade         replace the jaira binary with the latest release
 jaira create <title>       create a ticket

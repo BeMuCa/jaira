@@ -1,6 +1,7 @@
 // What the cockpit made ready before anybody pressed (46EQD5): the page fetches
 // it once unlocked, and a press on Translate or Explain shows it at once.
-import { lightText, type Card } from './waiting.ts';
+import { t } from '../../../../../../mod/builtin/jaira-cockpit/hooks/texts.ts';
+import type { Card } from './waiting.ts';
 
 // By the ticket's handle: its texts in the person's language, and the sentence
 // on each review note.
@@ -16,7 +17,9 @@ export function translationOf(card: Card, prepared: Prepared): string | undefine
     return text;
   };
   [card.title, card.goal, card.what, card.why, ...card.notes.map((n) => n.text)].forEach(has);
-  lightText(card.light, has);
+  // The cockpit keys the light's reason by its English words, whatever language the page speaks.
+  const reason = card.light.reasons[0];
+  if (reason !== undefined) has(t.lightReason(reason));
   return isWhole ? JSON.stringify(texts) : undefined;
 }
 

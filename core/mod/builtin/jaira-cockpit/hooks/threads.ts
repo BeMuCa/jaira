@@ -24,6 +24,9 @@ export type Thread = {
   // settles the question (CSQXKR).
   askedAt?: number
   aboutLane?: string
+  // When the same open question was put again (ms): a closing on the board
+  // older than that was of the earlier asking.
+  againAt?: number
   // Set on a question kept word for word (2AYQY0): what stands under its
   // first line. Nothing the cheap model files replaces such a question.
   written?: true
@@ -157,7 +160,7 @@ export function parseFiling(text: string): Filing | undefined {
 // A thread whose question is answered: the question goes, and with it what
 // belonged to it.
 export function answered(t: Thread, turn: number): Thread {
-  const { question: _q, about: _a, aboutTitle: _t, options: _o, askedAt: _at, aboutLane: _l, askedBy: _s, written: _w, body: _b, ...rest } = t
+  const { question: _q, about: _a, aboutTitle: _t, options: _o, askedAt: _at, againAt: _ag, aboutLane: _l, askedBy: _s, written: _w, body: _b, ...rest } = t
   return { ...rest, lastTurn: turn }
 }
 
@@ -184,6 +187,7 @@ export function file(threads: readonly Thread[], f: Filing, turn: number, now?: 
       ...answered(base, turn),
       question: f.question,
       ...(askedAt !== undefined ? { askedAt } : {}),
+      ...(base.question === f.question && now !== undefined ? { againAt: now } : {}),
       ...(asker !== undefined ? { askedBy: asker } : {}),
       ...(f.about !== null ? { about: f.about } : {}),
       ...(f.options.length > 0 ? { options: f.options } : {}),
@@ -217,7 +221,7 @@ export function filed(threads: readonly Thread[], asks: readonly Written[], turn
     const old = next[at]
     const { body: _b, aboutTitle: _t, aboutLane: _l, ...kept } = old ?? {} as Partial<Thread>
     const thread: Thread = {
-      ...(old !== undefined ? kept as Thread : { id: Math.max(0, ...next.map(t => t.id)) + 1, title: clip(a.title, 80), lines: [], question: a.title, askedAt: now }),
+      ...(old !== undefined ? { ...kept as Thread, againAt: now } : { id: Math.max(0, ...next.map(t => t.id)) + 1, title: clip(a.title, 80), lines: [], question: a.title, askedAt: now }),
       written: true,
       ...(asker !== undefined ? { askedBy: asker } : {}),
       ...(a.ticket !== undefined ? { about: a.ticket } : {}),
@@ -271,6 +275,7 @@ export type Ask = {
   question: string
   options: string[]
   askedAt?: number
+  againAt?: number
   // What stands under a question kept word for word.
   body?: string
   written?: true
@@ -309,6 +314,7 @@ export function asksOf(threads: readonly Thread[]): Ask[] {
         question: t.question!,
         options: t.options ?? [],
         ...(t.askedAt !== undefined ? { askedAt: t.askedAt } : {}),
+        ...(t.againAt !== undefined ? { againAt: t.againAt } : {}),
         ...(t.written ? { written: true as const } : {}),
         ...(t.body !== undefined ? { body: t.body } : {}),
         ...(t.askedBy !== undefined ? { askedBy: t.askedBy } : {}),
@@ -369,9 +375,11 @@ export function moved(threads: readonly Thread[], lanes: ReadonlyMap<string, str
 // answered: its question settles nothing.
 export function settled(before: readonly Thread[], after: readonly Thread[], now: number, how?: Settled, answers?: ReadonlyMap<string, string>, isAsWritten = false): Ask[] {
   const kept = new Set(after.map(t => t.id))
-  const still = new Set(after.filter(t => t.question !== undefined).map(t => `${t.id}\n${t.question}`))
+  // With the moment it was asked: one answered and put again word for word in
+  // the same round is a new question, and the old one is settled.
+  const still = new Set(after.filter(t => t.question !== undefined).map(t => `${t.id}\n${t.question}\n${t.askedAt ?? ''}`))
   return asksOf(before)
-    .filter(a => kept.has(a.thread) && !still.has(`${a.thread}\n${a.question}`))
+    .filter(a => kept.has(a.thread) && !still.has(`${a.thread}\n${a.question}\n${a.askedAt ?? ''}`))
     .map(a => {
       const said = answers?.get(askKey(a))
       const by = said !== undefined ? 'answered' : how

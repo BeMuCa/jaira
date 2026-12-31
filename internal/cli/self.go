@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -78,7 +79,9 @@ it cannot write to, naming the right way to upgrade that install instead.
 --check reports what is available without installing anything; --version
 pins (or downgrades to) an exact release.`,
 		Args: noArgs(),
-		RunE: func(cmd *cobra.Command, _ []string) error {
+		RunE: func(cmd *cobra.Command, _ []string) (err error) {
+			warn := &warner{cmd: cmd}
+			defer warn.onError(&err)
 			if check && pinVersion != "" {
 				// Pinning a version and refusing to install one is a
 				// contradiction; silently honoring one over the other would
@@ -115,9 +118,9 @@ pins (or downgrades to) an exact release.`,
 
 			ctx := context.Background()
 			// Before the first request, so it also shows when GitHub then
-			// fails; on stderr, so it does not disturb --json.
+			// fails.
 			for _, line := range selfupdate.Skipped() {
-				fmt.Fprintf(cmd.ErrOrStderr(), "warning: %s\n", line)
+				warn.add("warning: ", line)
 			}
 			client := selfupdate.New()
 
@@ -150,6 +153,12 @@ pins (or downgrades to) an exact release.`,
 				}
 				if dev {
 					p["dev"] = true
+				}
+				if o := selfupdate.Overridden(); len(o) > 0 {
+					p["override"] = o
+				}
+				if len(warn.list) > 0 {
+					p["warnings"] = warn.list
 				}
 				return p
 			}
@@ -216,8 +225,19 @@ pins (or downgrades to) an exact release.`,
 					return emit(w, p)
 				}
 				var setupOut bytes.Buffer
-				code, err := runUpgraded(target, append(setupArgs, "--json"), &setupOut, cmd.ErrOrStderr())
-				warnSetupFailed(cmd.ErrOrStderr(), rel.Version, code, err)
+				// The child's stderr is held back too: its lines are no part
+				// of this command's error object.
+				var setupErr, failed bytes.Buffer
+				code, err := runUpgraded(target, append(setupArgs, "--json"), &setupOut, &setupErr)
+				warnSetupFailed(&failed, rel.Version, code, err)
+				for _, text := range []string{setupErr.String(), failed.String()} {
+					if strings.TrimSpace(text) != "" {
+						warn.add("", text)
+					}
+				}
+				if len(warn.list) > 0 {
+					p["warnings"] = warn.list
+				}
 				if json.Valid(setupOut.Bytes()) {
 					p["setup"] = json.RawMessage(bytes.TrimSpace(setupOut.Bytes()))
 				}

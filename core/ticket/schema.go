@@ -26,9 +26,13 @@ const (
 	FieldBlockedBy = "blocked-by"
 	// FieldShipsWith names the shipment a ticket goes out with: tickets that
 	// are tested, accepted and merged together carry the same name (core/ship).
-	FieldShipsWith  = "ships-with"
-	FieldCommits    = "commits"
-	FieldModelTier  = "model-tier"
+	FieldShipsWith = "ships-with"
+	FieldCommits   = "commits"
+	FieldModelTier = "model-tier"
+	// FieldModel names the model, and optionally the effort, this ticket's
+	// worker starts on: "sonnet" or "sonnet high". It goes before the
+	// project's and the machine's choice. Empty: they decide.
+	FieldModel      = "model"
 	FieldExecutedBy = "executed-by"
 	FieldCreatedAt  = "created-at"
 	FieldUpdatedAt  = "updated-at"
@@ -362,7 +366,7 @@ var canonicalOrder = []string{
 	FieldID, FieldTitle, FieldBoard, FieldStatus, FieldReady,
 	FieldCreator, FieldAssignee, FieldAssignedBy, FieldHandoverBranch, FieldHandoverCommit, FieldHandoverMessage, FieldExecutedBy,
 	FieldGoal, FieldContext, FieldDoD,
-	FieldTags, FieldBlockedBy, FieldBlockedReason, FieldShipsWith, FieldParent, FieldRelated, FieldFollows, FieldCommits, FieldModelTier,
+	FieldTags, FieldBlockedBy, FieldBlockedReason, FieldShipsWith, FieldParent, FieldRelated, FieldFollows, FieldCommits, FieldModelTier, FieldModel,
 	FieldOutcomeWhat, FieldOutcomeWhy, FieldOutcomeResolves,
 	FieldQuestion, FieldMode, FieldShortPath, FieldShortPathWhy, FieldClaimedBy, FieldClaimedAt,
 	FieldCreatedAt, FieldUpdatedAt,
@@ -413,6 +417,7 @@ type Ticket struct {
 	ShipsWith string
 	Commits   []string
 	ModelTier string
+	Model     string
 	Question  string
 	Mode      string
 	Board     string
@@ -944,6 +949,7 @@ func decodeFields(d *Doc, f *Fields, path string) (*Ticket, error) {
 	t.Options = checklistIn(lines, walk, SectionOptions)
 	t.AfterDoneItems = checklistIn(lines, walk, SectionAfterDone)
 	t.ModelTier = str(FieldModelTier)
+	t.Model = str(FieldModel)
 	t.Question = str(FieldQuestion)
 	t.Mode = str(FieldMode)
 	t.Board = str(FieldBoard)

@@ -330,7 +330,7 @@ func TestPeopleTrustSaysWhomItConfirms(t *testing.T) {
 		{[]string{"grace", theirs}, 0, "as a key of ANOTHER PERSON: grace."},
 		{[]string{"--own", "grace", theirs}, ExitValidation, ""},
 		{[]string{"ada", mine}, ExitValidation, ""},
-		{[]string{"--own", "ada", mine}, 0, "as ANOTHER COMPUTER OF YOUR OWN, on your line ada."},
+		{[]string{"--own", "ada", mine}, ExitValidation, ""},
 		{[]string{"--own", "ada"}, ExitUsage, ""},
 	} {
 		out, err := runCLI(t, on(t, ada), append([]string{"people", "trust"}, c.args...)...)

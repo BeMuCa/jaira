@@ -1,5 +1,6 @@
 <script lang="ts">
   import { register, registerChallenge, type PhoneInfo } from '@/entities/phone';
+  import { words } from '@/shared/lang';
   import { clock } from '@/shared/lib';
   import { Button } from '@/shared/ui/button';
   import { Input } from '@/shared/ui/input';
@@ -55,10 +56,10 @@
 {#if info.phones.length > 0}
   <section class="my-3 flex items-center justify-between gap-3">
     {#if until === undefined}
-      <Button size="lg" class="flex-1" disabled={busy || !isReady} onclick={() => press(onunlock)}>Unlock to decide</Button>
+      <Button size="lg" class="flex-1" disabled={busy || !isReady} onclick={() => press(onunlock)}>{words().unlock}</Button>
     {:else}
       <p>Open until {clock(new Date(until * 1000).toISOString())}</p>
-      <Button variant="outline" disabled={busy} onclick={() => press(onlock, 'keyKept')}>Lock</Button>
+      <Button variant="outline" disabled={busy} onclick={() => press(onlock, 'keyKept')}>{words().lock}</Button>
     {/if}
   </section>
   {#if until !== undefined && isCockpitGone(info)}
