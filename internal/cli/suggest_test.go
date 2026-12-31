@@ -9,6 +9,7 @@ import (
 )
 
 func TestSuggestMarkOrdersAndIsLimited(t *testing.T) {
+	pressed(t)
 	t.Setenv("JAIRA_USER", "berk")
 	dir := t.TempDir()
 	st, err := ticket.At(dir)
@@ -68,8 +69,40 @@ func TestSuggestMarkOrdersAndIsLimited(t *testing.T) {
 	ok("set", ids[6], "suggest=true")
 	// A rejected ticket frees its place too.
 	ok("reject", ids[6], "--why", "no", "--force")
+	if m := jsonCLI(t, dir, "show", ids[6]); m["suggest"] != false {
+		t.Errorf("a rejected ticket kept the mark: %v", m["suggest"])
+	}
 	ok("set", ids[1], "suggest=true")
 	if _, err := runCLI(t, dir, "set", ids[0], "suggest=yes"); err == nil {
 		t.Error("suggest=yes was accepted")
+	}
+	// --append appends nothing to a switch.
+	ok("set", ids[1], "suggest=true", "--append")
+	ok("set", ids[1], "suggest=", "--append")
+	if m := jsonCLI(t, dir, "show", ids[1]); m["suggest"] != false {
+		t.Errorf("suggest= --append left the mark: %v", m["suggest"])
+	}
+	// A finished ticket gives the mark up, so bringing it back adds none, and
+	// takes no new one.
+	ok("set", ids[1], "suggest=true")
+	ok("move", ids[1], "--to", "done", "--force")
+	if m := jsonCLI(t, dir, "show", ids[1]); m["suggest"] != false {
+		t.Errorf("a finished ticket kept the mark: %v", m["suggest"])
+	}
+	if _, err := runCLI(t, dir, "set", ids[1], "suggest=true"); err == nil || !strings.Contains(err.Error(), "finished") {
+		t.Errorf("marking a finished ticket: %v", err)
+	}
+	// The mark ranks within a lane and moves nothing across lanes: the done
+	// ticket keeps its place between the rows of the todo lane.
+	var rows []string
+	for _, r := range jsonCLI(t, dir, "list")["tickets"].([]any) {
+		m := r.(map[string]any)
+		rows = append(rows, m["handle"].(string))
+		if m["handle"] == ids[1] && len(rows) != 2 {
+			t.Errorf("the finished ticket moved to row %d: %v", len(rows), rows)
+		}
+	}
+	if rows[0] == ids[0] {
+		t.Errorf("a marked todo ticket does not come before the older unmarked one: %v", rows)
 	}
 }

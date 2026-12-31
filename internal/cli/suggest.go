@@ -2,6 +2,7 @@ package cli
 
 import (
 	"errors"
+	"sort"
 	"strings"
 
 	"github.com/BeMuCa/jaira/core/ticket"
@@ -28,9 +29,15 @@ func suggestLock(s *ticket.Store, assignments []string) (func(), error) {
 // the repository, over all its boards, carry one, and names them. A finished or
 // rejected ticket frees its place by itself.
 //
+// A finished ticket takes no mark: there is nothing left to work on.
+//
 // Two clones can each mark a fifth one before they sync; jaira has no server to
 // stop that, and the next mark is refused until the count is below the limit.
 func checkSuggestRoom(s *ticket.Store, t *ticket.Ticket) error {
+	if suggestClosed(s, t) {
+		return fail(ExitValidation, "suggest_finished",
+			"%s is finished; only an open ticket can be suggested next", ticket.Handle(t.ID))
+	}
 	// A ticket file that cannot be read stops no other write, here as on the
 	// board; rejected tickets are not listed at all.
 	all, err := s.List()
@@ -43,11 +50,8 @@ func checkSuggestRoom(s *ticket.Store, t *ticket.Ticket) error {
 		if o.ID == t.ID || !o.Suggest {
 			continue
 		}
-		// A board that cannot be read counts: the ticket may well be open.
-		if lanes, err := boardLanes(s, o.Board); err == nil {
-			if l, ok := lanes.Get(o.Status); ok && l.Terminal {
-				continue
-			}
+		if suggestClosed(s, o) {
+			continue
 		}
 		held = append(held, ticket.Handle(o.ID)+"  "+o.Title)
 	}
@@ -57,4 +61,35 @@ func checkSuggestRoom(s *ticket.Store, t *ticket.Ticket) error {
 	return fail(ExitValidation, "suggest_limit",
 		"at most %d open tickets can be suggested next, and %d are:\n  %s\ntake one off first: jaira set <id> %s=",
 		maxSuggested, len(held), strings.Join(held, "\n  "), ticket.FieldSuggest)
+}
+
+// suggestClosed reports whether t sits in a terminal lane of its board. A board that
+// cannot be read says no: the ticket may well be open.
+func suggestClosed(s *ticket.Store, t *ticket.Ticket) bool {
+	lanes, err := boardLanes(s, t.Board)
+	if err != nil {
+		return false
+	}
+	l, ok := lanes.Get(t.Status)
+	return ok && l.Terminal
+}
+
+// markedFirst puts the marked tickets ahead of the unmarked ones of the same
+// lane and moves nothing across lanes: the mark ranks only tickets equally far
+// along.
+func markedFirst(ts []*ticket.Ticket) {
+	slots := map[string][]int{}
+	for i, t := range ts {
+		slots[t.Status] = append(slots[t.Status], i)
+	}
+	for _, idx := range slots {
+		group := make([]*ticket.Ticket, len(idx))
+		for i, at := range idx {
+			group[i] = ts[at]
+		}
+		sort.SliceStable(group, func(i, j int) bool { return group[i].Suggest && !group[j].Suggest })
+		for i, at := range idx {
+			ts[at] = group[i]
+		}
+	}
 }

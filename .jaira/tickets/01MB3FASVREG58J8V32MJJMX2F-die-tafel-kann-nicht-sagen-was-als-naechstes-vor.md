@@ -1,7 +1,7 @@
 ---
 id: 01MB3FASVREG58J8V32MJJMX2F
 title: "Die Tafel kann nicht sagen, was als naechstes vorgeschlagen werden soll"
-status: optimize
+status: in-progress
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -22,7 +22,7 @@ related: []
 follows: 01MB2W3TMA85KDKAKYQDFPR3Z9
 commits: []
 created-at: 2026-12-30T12:38:21Z
-updated-at: 2026-12-31T00:30:43Z
+updated-at: 2026-12-31T00:43:47Z
 question: ""
 updated-by: Sascha
 worker-on: "73ae-5413-18d7-ffe3-8431 2026-12-31T00:00:08Z"
@@ -33,6 +33,13 @@ outcome-what: "New ticket field suggest: 'jaira set <id> suggest=true'; next and
 outcome-why: Among fresh tickets only age decided what to propose next.
 outcome-resolves: "DoD 1-5: next/list use the mark, started work stays first, limit of 5 keeps it meaningful, release note written."
 review-summary: none
+review-gaps: "removed: a dead Rejected check (List drops rejected tickets) and an extra ticket.Decode; kept: suggestLock as its own helper, the sort both of the list rows and of the printed table (two output paths)"
+hunt-verdict: "fail: the limit of 5 can be exceeded by bringing a finished or rejected ticket back; list honours the mark across lanes; --append breaks it"
+test-verdict: "pass: build, affected tests green, sixth refused, two writers: one refused (rc 3), broken ticket file does not block"
+round: 2
+back-from: testing
+back-by: lane
+back-count: 1
 ---
 
 # Die Tafel kann nicht sagen, was als naechstes vorgeschlagen werden soll
@@ -42,13 +49,13 @@ review-summary: none
 - [x] Ein Teamlead kann per CLI erfragen, welches Ticket als naechstes vorzuschlagen ist, und die Antwort beruht auf mehr als dem Alter
   proof: jaira next: internal/cli/flow.go:690; TestSuggestMarkOrdersAndIsLimited
 - [x] jaira next und jaira list beruecksichtigen das Ergebnis; Angefangenes wird weiterhin zuerst fertiggemacht
-  proof: internal/cli/flow.go sortByProgress (precedence, then unworked, then mark); internal/cli/tickets.go:678
+  proof: internal/cli/flow.go sortByProgress (precedence, unworked, mark); internal/cli/tickets.go:678
 - [x] die gewaehlte Mechanik macht sichtbar oder verhindert, dass sie durch Ueberbenutzung wertlos wird
   proof: internal/cli/suggest.go checkSuggestRoom: the sixth is refused; TestSuggestMarkOrdersAndIsLimited
 - [x] core/release/notes/<ID>.md
   proof: core/release/notes/JJMX2F.md
 - [x] A mark 'suggest next' on a ticket, at most 5 at once, the sixth is refused and names the five; next/list prefer marked ones among tickets equally far along (decision person 2026-12-30)
-  proof: internal/cli/suggest.go:50; TestSuggestMarkOrdersAndIsLimited
+  proof: internal/cli/suggest.go:54; TestSuggestMarkOrdersAndIsLimited
 
 ## Options
 
@@ -70,3 +77,11 @@ review-summary: none
 - **2026-12-31 00:30 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
 - **2026-12-31 00:30 · Sascha** — worked: critique on sonnet-5-6 medium (by jaira move)
 - **2026-12-31 00:30 · Sascha** — critique: none; the extra ticket.Decode in the suggest branch is left to optimize.
+- **2026-12-31 00:35 · Sascha** — worked: optimize on sonnet-5-6 medium (by jaira move)
+- **2026-12-31 00:36 · Sascha** — waiting: bug hunt (agent a3bbfe8ccee823469) since 00:36
+- **2026-12-31 00:43 · Sascha** — bughunt: change: blocker: internal/cli/suggest.go:44-55 - class: the limit of 5 is checked only by "jaira set suggest=true", while the count excludes finished and rejected tickets that keep the mark, so any way back to open exceeds it unchecked (move out of done; jaira restore of a rejected or filed ticket; checkSuggestRoom also ignores the lane of the ticket being marked, so marking a finished one is refused at 5); example: 5 marked, one set to done, a sixth marked, the done one moved to in-progress -> 6 open marked; reject, mark another, restore -> again above 5; ran: scratch board without remote (done set by hand in the file), jaira move <id> --to in-progress (exit 0) and jaira restore .jaira/archive/<file> (exit 0), 6 open marked each time
+- **2026-12-31 00:43 · Sascha** — bughunt: change: internal/cli/tickets.go:595 - class: the mark is honoured without regard to the lane of the ticket; example: "jaira list --json" sorts every marked ticket ahead of all others, a finished or backlog one before in-progress work, although the release note says "ahead of tickets equally far along"; a finished ticket also keeps "[suggest]" in the Done group of list (tickets.go:677, 694) and "suggested next" in show (tickets.go:912) after it has freed its place; ran: marked ticket with status done -> first element of list --json, listed with [suggest] under Done
+- **2026-12-31 00:43 · Sascha** — bughunt: change: internal/cli/setfields.go:268 - class: --append glues old value and new before the closed-set check; example: "jaira set <id> suggest= --append" on a marked ticket prints Updated, exit 0, and the mark stays; "suggest=true --append" on a marked ticket is refused with got "true\ntrue" (exit 2); ran: both commands on a scratch board
+- **2026-12-31 00:43 · Sascha** — hunt report: 3 findings, all change (1 blocker), notes on JJMX2F | read: the diff of all listed files, suggest.go and its test, and the paths around the hunks (fieldChange, set, list, next/sortByProgress, store list/mutate/lock); the large files were not read end to end | checked: 10 parallel marks on one tree and on two worktrees of a shared board gave exactly 5; not checked: the TUI and jaira web ordering, two clones syncing, the existing tests were not run
+- **2026-12-31 00:43 · Sascha** — bughunt: done at 23ff314d9 - first hunt, 3 findings (3 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/release/notes/JJMX2F.md core/ticket/schema.go core/validate/validate.go docs/COMMANDS.md internal/cli/flow.go internal/cli/setfields.go internal/cli/suggest.go internal/cli/suggest_test.go internal/cli/tickets.go
+- **2026-12-31 00:43 · Sascha** — worked: testing on sonnet-5-6 medium (by jaira move)

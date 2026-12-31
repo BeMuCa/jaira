@@ -592,7 +592,7 @@ ticket.`,
 				}
 				out = append(out, t)
 			}
-			sort.SliceStable(out, func(i, j int) bool { return out[i].Suggest && !out[j].Suggest })
+			markedFirst(out)
 			shipments, err := shipmentsOf(s, out)
 			if err != nil {
 				return err

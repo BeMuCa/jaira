@@ -192,7 +192,8 @@ func fieldChange(s *ticket.Store, who *people.List, assignments []string, append
 				}
 				v = full
 			}
-			if appendVal {
+			// suggest is a switch: there is nothing to append to.
+			if appendVal && k != ticket.FieldSuggest {
 				if old, _, oldErr := t.Doc().Scalar(k); oldErr == nil && strings.TrimSpace(old) != "" {
 					v = old + "\n" + v
 				}
