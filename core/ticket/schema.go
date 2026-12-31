@@ -173,6 +173,11 @@ const (
 	// purpose, a text-only one for instance.
 	FieldStopAfterFix = "stop-after-fix"
 
+	// FieldSuggest, "true", marks a ticket to be suggested next: 'jaira next'
+	// and 'jaira list' put it ahead of the tickets equally far along. jaira set
+	// refuses to mark more than a few open tickets at once.
+	FieldSuggest = "suggest"
+
 	// FieldShortPath, ShortPathBugfix, puts a small ticket on the short path:
 	// the lanes whose files say bugfix-skips leave it out. FieldShortPathWhy is
 	// the one sentence that says why the risk is acceptable; without it the
@@ -334,6 +339,18 @@ func CanonicalStopAfterFix(v string) (string, bool) {
 	return v, v == "" || v == "true" || v == "false"
 }
 
+// CanonicalSuggest reports whether v is a value FieldSuggest accepts — "true",
+// "false" or empty — and returns the form to store: "true", or empty for off.
+func CanonicalSuggest(v string) (string, bool) {
+	switch v = strings.ToLower(strings.TrimSpace(v)); v {
+	case "true":
+		return v, true
+	case "", "false":
+		return "", true
+	}
+	return v, false
+}
+
 // ShortPathBugfix is the one non-empty value FieldShortPath takes.
 const ShortPathBugfix = "bugfix"
 
@@ -368,7 +385,7 @@ var canonicalOrder = []string{
 	FieldGoal, FieldContext, FieldDoD,
 	FieldTags, FieldBlockedBy, FieldBlockedReason, FieldShipsWith, FieldParent, FieldRelated, FieldFollows, FieldCommits, FieldModelTier, FieldModel,
 	FieldOutcomeWhat, FieldOutcomeWhy, FieldOutcomeResolves,
-	FieldQuestion, FieldMode, FieldShortPath, FieldShortPathWhy, FieldClaimedBy, FieldClaimedAt,
+	FieldQuestion, FieldMode, FieldSuggest, FieldShortPath, FieldShortPathWhy, FieldClaimedBy, FieldClaimedAt,
 	FieldCreatedAt, FieldUpdatedAt,
 }
 
@@ -497,6 +514,10 @@ type Ticket struct {
 	// StopAfterFixRaw is stop-after-fix as written, for validate to name a
 	// value that reads as off without anybody meaning it ("yes").
 	StopAfterFixRaw string
+	// Suggest: a person or a teamlead marked the ticket to be suggested next.
+	Suggest bool
+	// SuggestRaw is suggest as written, for validate, like StopAfterFixRaw.
+	SuggestRaw string
 	// ShortPath and ShortPathWhy as written; Bugfix reads them together.
 	ShortPath, ShortPathWhy string
 	// RedTest is the test that fails without the change; see FieldRedTest.
@@ -932,6 +953,9 @@ func decodeFields(d *Doc, f *Fields, path string) (*Ticket, error) {
 	t.ReviewRound = count(str(FieldReviewRound))
 	t.ReviewVerdictGaps = str(FieldReviewVerdictGaps)
 	t.BlockerRule = str(FieldBlockerRule)
+	t.SuggestRaw = str(FieldSuggest)
+	suggest, _ := CanonicalSuggest(t.SuggestRaw)
+	t.Suggest = suggest == "true"
 	t.StopAfterFixRaw = str(FieldStopAfterFix)
 	stopAfterFix, _ := CanonicalStopAfterFix(t.StopAfterFixRaw)
 	t.StopAfterFix = stopAfterFix == "true"

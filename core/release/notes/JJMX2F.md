@@ -1,0 +1,1 @@
+- Mark a ticket to be worked on next with `jaira set <id> suggest=true` (`suggest=` takes it off): `jaira next` and `jaira list` put it ahead of tickets equally far along; at most 5 open tickets carry the mark, and a sixth is refused with the five named.

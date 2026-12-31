@@ -679,13 +679,16 @@ func sortByProgress(ts []*ticket.Ticket, env gate.Env) {
 		return ok && l.Agentic && len(gate.OutputOwed(l, t)) > 0
 	}
 	// Later keys only break ties in the earlier ones: lane precedence, then
-	// unworked before worked, then oldest first.
+	// unworked before worked, then marked 'suggest' before unmarked, then
+	// oldest first.
 	ahead := func(b, a *ticket.Ticket) bool {
 		switch {
 		case prec(b) != prec(a):
 			return prec(b) > prec(a)
 		case owes(b) != owes(a):
 			return owes(b)
+		case a.Suggest != b.Suggest:
+			return b.Suggest
 		default:
 			return b.ID < a.ID
 		}

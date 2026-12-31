@@ -264,6 +264,30 @@ func fieldChange(s *ticket.Store, who *people.List, assignments []string, append
 				}
 				v = canon
 			}
+			// suggest is limited, and taken off by removing the field.
+			if k == ticket.FieldSuggest {
+				canon, ok := ticket.CanonicalSuggest(v)
+				if !ok {
+					return fail(ExitUsage, "bad_suggest",
+						"%s is true, false or empty, got %q", k, v)
+				}
+				if canon == "" {
+					if err := t.Doc().Remove(k); err != nil {
+						return err
+					}
+					continue
+				}
+				now, err := ticket.Decode(t.Doc(), t.Path)
+				if err != nil {
+					return err
+				}
+				if !now.Suggest {
+					if err := checkSuggestRoom(s, now); err != nil {
+						return err
+					}
+				}
+				v = canon
+			}
 			if err := t.Doc().SetScalar(k, v); err != nil {
 				return err
 			}

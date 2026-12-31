@@ -592,6 +592,7 @@ ticket.`,
 				}
 				out = append(out, t)
 			}
+			sort.SliceStable(out, func(i, j int) bool { return out[i].Suggest && !out[j].Suggest })
 			shipments, err := shipmentsOf(s, out)
 			if err != nil {
 				return err
@@ -673,7 +674,12 @@ func printTable(w io.Writer, ts []*ticket.Ticket, env gate.Env, shipments map[st
 			label += "  (unrecognized lane)"
 		}
 		fmt.Fprintf(w, "\n%s\n", label)
-		sort.Slice(group, func(i, j int) bool { return group[i].ID < group[j].ID })
+		sort.Slice(group, func(i, j int) bool {
+			if group[i].Suggest != group[j].Suggest {
+				return group[i].Suggest
+			}
+			return group[i].ID < group[j].ID
+		})
 		for _, t := range group {
 			flags := ""
 			// How much of the definition of done is settled, which is the one
@@ -684,6 +690,9 @@ func printTable(w io.Writer, ts []*ticket.Ticket, env gate.Env, shipments map[st
 			}
 			if sh, ok := shipments[t.ShipsWith]; ok {
 				flags += fmt.Sprintf(" [ships %s %d/%d]", sh.Name, sh.Done, sh.Total)
+			}
+			if t.Suggest {
+				flags += " [suggest]"
 			}
 			if !gate.Ready(t) {
 				flags += " [needs spec]"
@@ -900,6 +909,9 @@ func printDetail(w io.Writer, t *ticket.Ticket, env gate.Env, notesLast int, shi
 	// the ticket rather than in a session. row() skips an empty value, so a
 	// ticket without a mode costs no line.
 	row("mode", t.Mode)
+	if t.Suggest {
+		row("suggest", "suggested next")
+	}
 	// Only what differs from the default costs a line: a ticket's own blocker
 	// rule, a skipped hunt, a recorded send-back.
 	row("blockers", t.BlockerRule)
@@ -1036,7 +1048,12 @@ List fields take a comma-separated value, for example blocked-by=01AAA,01BBB.
 
 --append keeps what is already there instead of overwriting it: a scalar gains
 the new value on its own line below the old one, a list gains the new items at
-its end. Review fields keep their history across loop rounds that way.`,
+its end. Review fields keep their history across loop rounds that way.
+
+suggest=true marks a ticket to be worked on next: 'jaira next' and 'jaira list'
+put it ahead of the tickets equally far along; work already under way still
+comes first. At most 5 open tickets carry the mark, and a sixth is refused.
+suggest= takes it off.`,
 		Args: minArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			s, err := openStore()
@@ -1070,7 +1087,12 @@ its end. Review fields keep their history across loop rounds that way.`,
 			// landed says where a board change put a ticket whose lane the new
 			// board does not have; empty when its lane came along.
 			landed := ""
+			unlock, err := suggestLock(s, assignments)
+			if err != nil {
+				return err
+			}
 			t, err := s.Mutate(id, fieldChange(s, peopleList(), assignments, appendVal, &landed))
+			unlock()
 			if err != nil {
 				return err
 			}
@@ -1696,6 +1718,8 @@ func ticketJSONAs(t *ticket.Ticket, lanes *lane.Set, name func(string) string) m
 		// and the bug hunter read one answer instead of each its own guess.
 		"blocker_rule":   ticket.BlockerRule(t),
 		"stop_after_fix": t.StopAfterFix,
+		// Marked to be suggested next ('jaira set <id> suggest=true').
+		"suggest": t.Suggest,
 		// The short path the ticket is on, "" for the full one, why the risk
 		// is acceptable, and what nobody checks on it.
 		"short_path":     shortPathJSON(t),
