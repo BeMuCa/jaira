@@ -33,7 +33,7 @@ members, and its notes are written on each of them.`,
 		Args: noArgs(),
 		RunE: func(cmd *cobra.Command, _ []string) error { return listShips(cmd) },
 	}
-	cmd.AddCommand(newShipCreateCmd(), newShipAddCmd(), newShipRmCmd(), newShipLsCmd(), newShipShowCmd(), newShipBranchCmd(), newShipAcceptCmd())
+	cmd.AddCommand(newShipCreateCmd(), newShipAddCmd(), newShipRmCmd(), newShipLsCmd(), newShipShowCmd(), newShipBranchCmd(), newShipTestCmd(), newShipAcceptCmd())
 	return cmd
 }
 
