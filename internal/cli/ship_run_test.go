@@ -2,6 +2,7 @@ package cli
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -131,7 +132,7 @@ func TestShipTestFindTakesOutTheTicketThatTurnsItRed(t *testing.T) {
 
 func TestShipTestBlamesNoTicketForARedBaseOrASuiteThatDoesNotStart(t *testing.T) {
 	for suite, want := range map[string]string{
-		"git rev-parse --verify --quiet nothing": "alone: no ticket",
+		"git rev-parse --verify --quiet nothing": "no ticket is blamed",
 		"no-such-command-jaira":                  "did not give a result",
 	} {
 		dir, a, b, _ := shipTestRig(t, suite, "a.txt", "b.txt")
@@ -161,7 +162,7 @@ func TestShipTestFindOnOneSharedBranchSaysWhatToRevert(t *testing.T) {
 	setTicket(t, dir, b, ticket.FieldStatus, "done")
 
 	out, err := runCLI(t, dir, "ship", "test", "s1", "--base", "main", "--find")
-	if err == nil || !strings.Contains(err.Error(), "took "+b+" out") || !strings.Contains(err.Error(), "revert them there first") {
+	if err == nil || !strings.Contains(err.Error(), "took "+b+" out") || !strings.Contains(err.Error(), "drop them from that branch first") {
 		t.Fatalf("%v\n%s", err, out)
 	}
 }
@@ -218,5 +219,85 @@ func TestShipTestedHoldsAMergeUntilTheSuiteRan(t *testing.T) {
 	mustCLI(t, dir, "ship", "test", "s1", "--base", "main")
 	if err := shipTested(s, repo, "main", []string{a}); err != nil {
 		t.Fatalf("tested: %v", err)
+	}
+}
+
+// What is in every probe is never a ticket's fault: a commit naming none, and a
+// branch cut from a base that was red then.
+func TestShipTestFindBlamesNoTicketForWhatNoTicketBrought(t *testing.T) {
+	dir, a, b, git := shipRig(t)
+	suiteOn(t, dir, git, suiteNoBad+"\n")
+	git("checkout", "-q", "-b", "feat/"+strings.ToLower(a), "main")
+	for _, c := range [][2]string{{"a.txt", "feat(" + a + "): work"}, {"b.txt", "feat(" + b + "): work"}, {"bad", "chore: unnamed"}} {
+		if err := os.WriteFile(filepath.Join(dir, c[0]), []byte("x\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		git("add", c[0])
+		git("commit", "-qm", c[1])
+	}
+	git("checkout", "-q", "main")
+	setTicket(t, dir, a, ticket.FieldStatus, "done")
+	setTicket(t, dir, b, ticket.FieldStatus, "done")
+	out, err := runCLI(t, dir, "ship", "test", "s1", "--base", "main", "--find")
+	if err == nil || !strings.Contains(err.Error(), "no ticket is blamed") || shipOf(t, dir, a) != "s1" || shipOf(t, dir, b) != "s1" {
+		t.Fatalf("%v\n%s", err, out)
+	}
+}
+
+func TestShipTestOverFiledTicketsIsRememberedAndAllowsTheMerge(t *testing.T) {
+	dir, a, b, git := shipTestRig(t, "git rev-parse HEAD", "a.txt", "b.txt")
+	mustCLI(t, dir, "logbook", a)
+	mustCLI(t, dir, "logbook", b)
+	mustCLI(t, dir, "ship", "test", "s1", "--base", "main")
+	if got := jsonOf(t, dir, "ship", "test", "s1", "--base", "main"); got["ran"] != false {
+		t.Errorf("ran again: %v", got)
+	}
+	git("checkout", "-q", "jaira-ship-s1")
+	if err := shipTested(ticketStore(t, dir), &gitrepo.Repo{Dir: dir}, "main", []string{a}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestShipTestedIgnoresTheTicketsOfABoardInASubdirectory(t *testing.T) {
+	dir := t.TempDir()
+	git := func(args ...string) string {
+		t.Helper()
+		out, err := exec.Command("git", append([]string{"-C", dir, "-c", "user.name=t", "-c", "user.email=t@t"}, args...)...).CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	write := func(file, text string) {
+		file = filepath.Join(dir, "proj", file)
+		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		git("add", "-f", file)
+		git("commit", "-qm", "chore: "+text)
+	}
+	git("init", "-q", "-b", "main")
+	write("code", "one")
+	before := git("rev-parse", "HEAD")
+	write(".jaira/tickets/x.md", "two")
+	repo := &gitrepo.Repo{Dir: filepath.Join(dir, "proj")}
+	if !repo.SameCode(before, "HEAD") {
+		t.Error("a ticket of the board counts as code")
+	}
+	write("code", "three")
+	if repo.SameCode(before, "HEAD") {
+		t.Error("a change of the code does not count")
+	}
+}
+
+func TestShipTestRefusesAnEmptyFile(t *testing.T) {
+	dir, _, _, git := shipRig(t)
+	suiteOn(t, dir, git, "")
+	out, err := runCLI(t, dir, "ship", "test", "s1", "--base", "main")
+	if err == nil || !strings.Contains(err.Error(), "no command") {
+		t.Fatalf("%v\n%s", err, out)
 	}
 }

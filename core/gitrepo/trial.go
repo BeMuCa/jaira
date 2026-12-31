@@ -15,12 +15,12 @@ type Unit struct {
 type pick struct{ sha, subject string }
 
 // Trials is what a search through a shipment is made of: the units of the
-// shipment and every commit of base..head in the order it was made.
+// shipment and the commits of base..head that are theirs.
 type Trials struct {
 	Units []Unit
 
 	r       *Repo
-	base    string
+	head    string
 	commits []pick
 	// unit is, per commit, the index into Units, -1 for one that names no member.
 	unit []int
@@ -34,7 +34,7 @@ func (r *Repo) Trials(base, head string, members []string, after map[string][]st
 	if err != nil {
 		return nil, err
 	}
-	t := &Trials{r: r, base: base}
+	t := &Trials{r: r, head: head}
 	root := map[string]string{} // union-find over handles
 	find := func(h string) string {
 		for root[h] != h {
@@ -107,19 +107,19 @@ func (r *Repo) Trials(base, head string, members []string, after map[string][]st
 	return t, nil
 }
 
-// Build writes the commit that holds base and the first n units, without a
-// ref and without touching a working tree. ok is false where they do not
-// apply without the later ones; then they cannot be tested on their own.
+// Build writes the commit that is head without the units after the first n,
+// their commits reverted newest first, without a ref and without touching a
+// working tree. Everything else stays as head has it - commits that name no
+// member, the base, what a merge resolved - so two builds differ in units
+// alone. ok is false where the later units do not come out without the first.
 func (t *Trials) Build(n int) (sha string, ok bool, err error) {
-	head, err := t.r.Resolve(t.base)
-	if err != nil {
-		return "", false, err
-	}
-	for i, c := range t.commits {
-		if t.unit[i] >= n {
+	head := t.head
+	for i := len(t.commits) - 1; i >= 0; i-- {
+		if t.unit[i] < n {
 			continue
 		}
-		tree, err := t.r.runTolerating(1, "merge-tree", "--write-tree", "--no-messages", "--name-only", "--merge-base="+c.sha+"^", head, c.sha)
+		c := t.commits[i]
+		tree, err := t.r.runTolerating(1, "merge-tree", "--write-tree", "--no-messages", "--name-only", "--merge-base="+c.sha, head, c.sha+"^")
 		if err != nil {
 			return "", false, err
 		}
@@ -127,7 +127,7 @@ func (t *Trials) Build(n int) (sha string, ok bool, err error) {
 		if len(lines) > 1 {
 			return "", false, nil
 		}
-		next, err := t.r.run("commit-tree", lines[0], "-p", head, "-m", c.subject)
+		next, err := t.r.run("commit-tree", lines[0], "-p", head, "-m", "without: "+c.subject)
 		if err != nil {
 			return "", false, err
 		}
@@ -161,14 +161,33 @@ func (r *Repo) Resolve(rev string) (string, error) {
 	return strings.TrimSpace(out), err
 }
 
-// SameCode reports whether a and b differ in nothing but .jaira: a test result
-// for one holds for the other.
+// SameCode reports whether a and b differ in nothing but the board's own
+// .jaira, the one in r.Dir: a test result for one holds for the other.
 func (r *Repo) SameCode(a, b string) bool {
 	if a == "" || strings.HasPrefix(a, "-") || !r.IsCommit(a) {
 		return false
 	}
-	_, err := r.run("diff", "--quiet", a, b, "--", ":/", ":(exclude,top).jaira")
+	_, err := r.run("diff", "--quiet", a, b, "--", ":/", ":(exclude).jaira")
 	return err == nil
+}
+
+// greenRefs is where this clone remembers the commits the full suite of a
+// shipment was green at.
+const greenRefs = "refs/jaira-green/"
+
+// MarkGreen remembers sha.
+func (r *Repo) MarkGreen(sha string) error {
+	_, err := r.run("update-ref", greenRefs+sha, sha)
+	return err
+}
+
+// Green is every commit MarkGreen remembered.
+func (r *Repo) Green() []string {
+	out, err := r.run("for-each-ref", "--format=%(objectname)", greenRefs)
+	if err != nil {
+		return nil
+	}
+	return strings.Fields(out)
 }
 
 // Scratch checks sha out into dir, detached, as a worktree of its own. remove
