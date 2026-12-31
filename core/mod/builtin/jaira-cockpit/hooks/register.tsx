@@ -3546,11 +3546,11 @@ async function leaveShip($: EngineInterface, id: string, dir: string): Promise<v
   if (!board) return
   const sh = await shipOf($, dir, id)
   if (sh === undefined) return
-  if ('unread' in sh) return fail($, `${t.giveBack} ${id}`, t.shipUnread(id, sh.unread))
+  if ('unread' in sh) return fail($, `${t.giveBack} ${id}`, t.shipUnread(id, sh.unread), { kind: 'failed' })
   const rm = await jaira($, dir, ['ship', 'rm', sh.name, id, '--json'])
-  if (!rm.ok) return fail($, `${t.giveBack} ${id}`, rm.why)
+  if (!rm.ok) return fail($, `${t.giveBack} ${id}`, rm.why, { kind: 'failed' })
   const out = parse<{ removed?: string[] }>(withoutWarnings(rm.out))?.removed ?? [id]
-  await say($, t.shipLeft(sh.name, out))
+  await say($, t.shipLeft(sh.name, out), { kind: 'leftShip' })
   const rest = sh.tickets.filter(m => !out.includes(m.handle))
   if (rest.length > 0 && rest.every(m => m.done)) await prAfterAccept($, board, rest[0]!.handle, ++acceptTurns)
 }

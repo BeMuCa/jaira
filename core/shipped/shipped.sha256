@@ -517,6 +517,7 @@ f3cfdf49985870ac211ef56df54ff4bf030acc5c9c4623fa63d8a0ef8deb9b7f  core/mod/built
 59db57bc22dbdce60a1e4caadfa45f748e8932b3b768f99260b2a96c6601f53d  core/mod/builtin/jaira-cockpit/hooks/phone-words.ts
 68c1f4b25e8704a25aa12bd176b96cde6aa1b4b9d3d90c8fee10406c4e66d588  core/mod/builtin/jaira-cockpit/hooks/phone-words.ts
 89127a766e40f3c2fa81113145b9b8c762157a8f26223ca367e771b2c88a6d20  core/mod/builtin/jaira-cockpit/hooks/phone-words.ts
+ae578335f8134b3599c50c7977352ff81b0e7a75f81b91af2461468554b688a3  core/mod/builtin/jaira-cockpit/hooks/phone-words.ts
 e26a7438f357887aa9d3eb5617d0ccb6de3fd8206f3267e74a9645746f0d4d76  core/mod/builtin/jaira-cockpit/hooks/phone-words.ts
 035e79ae6679aca81f1abc4382aea4fe14587bee93aef97797feee2027250521  core/mod/builtin/jaira-cockpit/hooks/presence.ts
 39425fdbff7a86eb8b99937db2165ea9e5d015116330557c6700b7db6640d01e  core/mod/builtin/jaira-cockpit/hooks/presence.ts
@@ -667,6 +668,7 @@ f40970a1732ceb90ea58db5d2d741bce6bf814292e320d0ba88249c36cda4dde  core/mod/built
 59d63e0ecfd5be3013c7fd77ce8700c8590a9e08f2ba3f4babfbe6bba507b3ac  core/mod/builtin/jaira-cockpit/hooks/register.tsx
 59fc22f2cc8a6e3b9d70f1c8383485607f31b2d66a09b9bad6dc76a6d0f7cd63  core/mod/builtin/jaira-cockpit/hooks/register.tsx
 5a8ff27b1e66fe596c1515ee0e5f51dd83e8a7ed11e8b0f82746b00d4185f61f  core/mod/builtin/jaira-cockpit/hooks/register.tsx
+5b1d9f01242e0d01290f754b9aafe1166badf622a5e487e9ff585caba48fcd6e  core/mod/builtin/jaira-cockpit/hooks/register.tsx
 5b3e75e769a2376c240f93e758b55a31b22985cc99060aa7e742de964132f6f4  core/mod/builtin/jaira-cockpit/hooks/register.tsx
 5c28e674dec3046e6492af2e91ad5d7fc939d76716ba368ef58f1b0758609805  core/mod/builtin/jaira-cockpit/hooks/register.tsx
 5cfb906a76b4cacdf5cde56a923853c08792948af2e942558cce774d152418bb  core/mod/builtin/jaira-cockpit/hooks/register.tsx
