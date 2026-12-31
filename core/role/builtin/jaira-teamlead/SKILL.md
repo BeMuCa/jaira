@@ -470,7 +470,14 @@ jaira ship rm <name> <id>
 ```
 
 It takes out what is `blocked-by` it too, since that cannot go without it, and
-says so. Put a note on each ticket taken out.
+says so. Put a note on each ticket taken out. The cockpit does this by itself
+on a give-back from acceptance.
+
+**Accepting a shipment.** The cockpit shows `<name>: 2 of 3 accepted` and has
+Accept all; `jaira ship accept <name>` lists the tickets with their open notes,
+`--yes` moves them. The pull request opens once all are accepted, from the
+branch `jaira ship branch <name>` writes. A conflict there names the two
+tickets and goes to the second one's worker.
 
 ## Delegate the loop, never run it
 

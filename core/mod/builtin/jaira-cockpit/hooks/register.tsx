@@ -3,7 +3,7 @@ import type { ElementTable, EngineInterface, PromptSubmitInput, PromptSubmitResu
 import type { BoardView, CacheState, Presence, ThreadTally } from '../types'
 import {
   acceptTreeFor, asksOfTicket, type Board, type Boards, boardArgs, errorOf, inLogbook, type Missing, withBoard, type Asks, questionsOf, runningOf, branchesFor, carrierFor, type Carrier, commitNaming, defaultBranchOf, remoteFor, type Forge, newWorktreeFor, worktreeOfBranch, pendingOf, ticketsNamed, originOf, hasPullRequest, onHost, repoViewCommand, targetRepoOf,
-  aliveIn, diedOf, explanationNotes, explanationOf, huntOf, isOlder, lightOf, lanesOf, MIN_JAIRA, otherBoardsOf, owedOf, STALLED_MS, stalledOf, isWaitingNoted, isHaltNoted, WAITS_MS, unblockedBy, pullRequestsCommand, stepAfterAccept, type StepAfterAccept, groupsOf, hasRunOut, KILLS_SCRIPT, killsOf, type Kills, noteOf, whoOf, mainRepoOf, otherRefusal, ownTreeFor, questionChoices, diskOf, snapshotOf, versionOf, withoutWarnings, upwards, worktreeFor,
+  aliveIn, diedOf, explanationNotes, explanationOf, huntOf, isOlder, lightOf, lanesOf, MIN_JAIRA, otherBoardsOf, owedOf, STALLED_MS, stalledOf, isWaitingNoted, isHaltNoted, WAITS_MS, inBlockerOrder, unblockedBy, pullRequestsCommand, stepAfterAccept, type StepAfterAccept, groupsOf, hasRunOut, KILLS_SCRIPT, killsOf, type Kills, noteOf, whoOf, mainRepoOf, otherRefusal, ownTreeFor, questionChoices, diskOf, snapshotOf, versionOf, withoutWarnings, upwards, worktreeFor,
   offeredRelease, parse, upgradeCheckOf, lanesBetween, prWhenOf, pullRequestsIn, pullRequestsOf, sameAddress,
   clipLines, commitsOf, titleOf, createdHandle, DIFF_LINES, notePaths, decisionLines, executionOf, chosenItems, decisionWaits, phoneAskOf, phoneDecisionOf, type PhoneAsk, type PhoneDecision, waitsForAnswer, oneLine, decisionsOf, followTitle, gapItems, answered, isSeenLimit, markNew, returnedOf, turnOf, languageOf, NOTE_MARK, reasonOf, reasonPrompt, releaseLines, rephrasedOf, seenItemsOf, seenProof, seenToTick, type SeenItem, standOf, storyOf, translatePrompt,
   IN_TURN, type Action, type Agent, type Reached, type GapItem, type Hunt, type HuntState, type Returned, type Story, type NoteClass, type Option, type Waiting,
@@ -71,6 +71,7 @@ const heldAtom = atom({ plugin: 'jaira-cockpit', key: 'held' } as const, [])
 const noticeAtom = atom({ plugin: 'jaira-cockpit', key: 'notice' } as const, null)
 const noticeOfAtom = atom({ plugin: 'jaira-cockpit', key: 'noticeOf' } as const, null)
 const messageAtom = atom({ plugin: 'jaira-cockpit', key: 'message' } as const, null)
+const confirmShipAtom = atom({ plugin: 'jaira-cockpit', key: 'confirmShip' } as const, null)
 const explainedAtom = atom({ plugin: 'jaira-cockpit', key: 'explained' } as const, {})
 const decidedAtom = atom({ plugin: 'jaira-cockpit', key: 'decided' } as const, {})
 const storyAtom = atom({ plugin: 'jaira-cockpit', key: 'story' } as const, null)
@@ -1803,9 +1804,23 @@ async function decideStep($: EngineInterface, b: { dir: string; repo: string }, 
   // Several branches that could each be the ticket's: Accept picks none, as
   // Give back picks none (Alex, QTQW15) — a pull request for a branch stacked
   // on the ticket's proposes another ticket's work. The press says which.
-  const carrier = await ticketBranch($, b, id, porcelain, base, found.base ?? '')
-  if (carrier !== undefined && 'ambiguous' in carrier) return { step: 'none', hint: t.branchAmbiguous(id, carrier.ambiguous), note: { kind: 'branchUnclear' } }
-  const branch = carrier?.branch
+  const ship = await shipOf($, b.dir, id)
+  if (ship !== undefined && 'unread' in ship) return { failed: t.shipUnread(id, ship.unread), note: { kind: 'prUnchecked' } }
+  let branch: string | undefined
+  if (ship !== undefined) {
+    // One pull request for all of it, so none before all of it arrived.
+    let open = ship.tickets.filter(m => !m.done).map(m => m.handle)
+    if (when === 'signoff' && open.length > 0) open = pendingOf((await readBoards($, b.dir, { timeoutMs: 30_000 })).boards, open, when).pending
+    if (open.length > 0) return { step: 'none', hint: t.shipWaits(ship.name, ship.done, ship.total, open), note: { kind: 'waitsFor', what: open.join(', ') }, pending: open }
+    if (base === undefined) return { step: 'none', hint: '' }
+    const combined = await combineShip($, b.dir, ship.name, base)
+    if ('failed' in combined) return combined
+    branch = combined.branch
+  } else {
+    const carrier = await ticketBranch($, b, id, porcelain, base, found.base ?? '')
+    if (carrier !== undefined && 'ambiguous' in carrier) return { step: 'none', hint: t.branchAmbiguous(id, carrier.ambiguous), note: { kind: 'branchUnclear' } }
+    branch = carrier?.branch
+  }
   if (branch === undefined || base === undefined || branch === found.base) return { step: 'none', hint: '' }
   // One subject per commit ahead: the count and the tickets in one walk.
   const subjects = await run($, ['git', 'log', '--format=%s', `${base}..${branch}`], b.repo)
@@ -1829,6 +1844,77 @@ async function decideStep($: EngineInterface, b: { dir: string; repo: string }, 
   const listed = await run($, cmd, b.repo, 30_000)
   const has = listed?.exitCode === 0 ? hasPullRequest(listed.stdout) : undefined
   return { step: stepAfterAccept(ahead, pending, has), branch, ...(has === undefined ? { hint: t.prUnchecked(`${cmd[0]}: ${output(listed)}`), note: { kind: 'prUnchecked' } } : { hint: '' }), has }
+}
+
+// The shipment the ticket goes out with, where it has other tickets in it.
+type Shipped = { name: string; done: number; total: number; tickets: { handle: string; lane: string; done: boolean }[] }
+// A read that failed is not a ticket that ships alone: it says so.
+async function shipOf($: EngineInterface, dir: string, id: string): Promise<Shipped | { unread: string } | undefined> {
+  const shown = await run($, ['jaira', 'show', id, '--json'], dir, 30_000)
+  if (shown?.exitCode !== 0) return { unread: output(shown) }
+  const sh = parse<{ shipment?: Shipped }>(withoutWarnings(shown.stdout))?.shipment
+  return sh !== undefined && sh.total > 1 ? sh : undefined
+}
+
+// The one branch a shipment's pull request is opened from ('jaira ship
+// branch'). Two branches that do not merge go to the worker of the second
+// ticket, both named.
+async function combineShip($: EngineInterface, dir: string, name: string, base: string): Promise<{ branch: string } | Failed> {
+  const r = await run($, ['jaira', 'ship', 'branch', name, '--base', base, '--json'], dir, 60_000)
+  const got = r?.exitCode === 0 ? parse<{ branch?: string; without?: string[] }>(withoutWarnings(r.stdout)) : undefined
+  // A member no branch holds would arrive accepted and without its work.
+  if (got?.without?.length) return { failed: t.shipWithout(name, got.without), note: { kind: 'noPr' } }
+  if (got?.branch) return { branch: got.branch }
+  const why = output(r)
+  const second = /conflict between [^\n]*? and ([0-9A-Z]{6}) in /.exec(why)?.[1]
+  if (second !== undefined) {
+    const to = await toWorker($, second, t.shipConflictFor(second, why), dir)
+    if (!('to' in to)) return { failed: `${t.shipConflict(name, why)}\n${second}: ${'none' in to ? to.none : to.held}`, note: { kind: 'prFailed' } }
+  }
+  return { failed: t.shipConflict(name, why), note: { kind: 'prFailed' } }
+}
+
+// Accept all of a shipment (0MTVN8): the first press names every ticket with
+// its title and open notes, the second accepts them one by one, each through
+// the gates its own Accept goes through. Only where every open ticket waits to
+// be accepted with nothing left to answer: a question or a blocker is read
+// one ticket at a time.
+async function acceptShip($: EngineInterface, name: string, share: number): Promise<void> {
+  if (!board) return
+  const view = await read($, boardAtom)
+  const mine = (view?.waiting ?? []).filter(w => w.ships?.name === name)
+  const shown = await run($, ['jaira', 'ship', 'show', name, '--json'], board.dir, 30_000)
+  const sh = shown?.exitCode === 0 ? parse<Shipped>(withoutWarnings(shown.stdout)) : undefined
+  if (sh === undefined) return fail($, t.accept, output(shown))
+  const why = sh.tickets.filter(m => !m.done).flatMap(m => {
+    const w = mine.find(x => x.id === m.handle)
+    if (w === undefined || !w.acceptEnds || w.acceptTo === null) return [`${m.handle} is in ${m.lane}, not waiting for you`]
+    if (w.question !== '') return [`${m.handle} asks a question (answered: 'jaira set ${m.handle} question=')`]
+    return w.blockers.length > 0 ? [`${m.handle} has a blocker`] : []
+  })
+  if (why.length > 0) return say($, t.shipNotReady(name, why), { kind: 'notYet' })
+  // The yes holds for exactly what was named: a ticket or a note that came
+  // since is named first.
+  const named = `${name} ${mine.map(w => `${w.id}:${w.notes.join('|')}`).join(' ')}`
+  if ((await read($, confirmShipAtom)) !== named) {
+    await update($, confirmShipAtom, () => named)
+    const list = mine.map(w => [`${w.id}  ${w.title}`, ...w.notes.map(n => `    ${n}`)].join('\n')).join('\n')
+    return show($, t.shipTitle(name, mine.length), list)
+  }
+  await update($, confirmShipAtom, () => null)
+  await $.ui.close({ id: MESSAGE })
+  const blockedBy = new Map<string, string[]>()
+  for (const w of mine) {
+    const r = await run($, ['jaira', 'show', w.id, '--json'], board.dir)
+    const ids = parse<{ blocked_by?: string[] }>(withoutWarnings(r?.stdout ?? ''))?.blocked_by ?? []
+    blockedBy.set(w.id, ids.map(b => b.slice(-6).toUpperCase()))
+  }
+  for (const w of inBlockerOrder(mine, blockedBy)) {
+    await once($, w.id, () => accept($, w, share))
+    // A refusal stops the run: it is on screen, and the rest stays waiting.
+    const now = await run($, ['jaira', 'show', w.id, '--json'], board.dir)
+    if (parse<{ status?: string }>(withoutWarnings(now?.stdout ?? ''))?.status !== w.acceptTo) return
+  }
 }
 
 // What the press starts once the ticket is in done, without a further word
@@ -3454,6 +3540,21 @@ async function readRecords($: EngineInterface): Promise<SessionRecord[]> {
   return out
 }
 
+// A ticket that came back from acceptance leaves its shipment, so the others
+// go on; with the others all accepted already, their pull request opens now.
+async function leaveShip($: EngineInterface, id: string, dir: string): Promise<void> {
+  if (!board) return
+  const sh = await shipOf($, dir, id)
+  if (sh === undefined) return
+  if ('unread' in sh) return fail($, `${t.giveBack} ${id}`, t.shipUnread(id, sh.unread))
+  const rm = await jaira($, dir, ['ship', 'rm', sh.name, id, '--json'])
+  if (!rm.ok) return fail($, `${t.giveBack} ${id}`, rm.why)
+  const out = parse<{ removed?: string[] }>(withoutWarnings(rm.out))?.removed ?? [id]
+  await say($, t.shipLeft(sh.name, out))
+  const rest = sh.tickets.filter(m => !out.includes(m.handle))
+  if (rest.length > 0 && rest.every(m => m.done)) await prAfterAccept($, board, rest[0]!.handle, ++acceptTurns)
+}
+
 // Give back: move, then note, then the work goes to the worker that
 // carried it while that is cheaper — its tab alive, its cache warm, its
 // context small, and always while it is at work — else its tab is closed
@@ -3486,6 +3587,9 @@ async function givingBack($: EngineInterface, id: string, lane: string, to: stri
     await fail($, `${t.giveBack} ${id}`, away.text, away.reason)
     return refreshBoard($)
   }
+  // Asked before the move: a refresh may rewrite the band while it runs.
+  const view = await read($, boardAtom)
+  const fromAcceptance = [...(view?.waiting ?? []), ...(view?.theirs ?? [])].some(w => w.id === id && w.lane === lane && w.acceptEnds)
   // Back to an earlier lane needs no --force since jaira 0.3.7,
   // so any other refusal of the move still stops it. The move goes first: a
   // note written before a refused move would say the ticket went back.
@@ -3496,6 +3600,7 @@ async function givingBack($: EngineInterface, id: string, lane: string, to: stri
   if (movedBefore(moved, id, to)) return movedFirst($, t.giveBack, id, to)
   if (!moved.ok) return fail($, `${t.giveBack} ${id}`, moved.why, moved.isUnknown ? { kind: 'unclear' } : { kind: 'refused', what: moved.why })
   await onMoved?.()
+  if (fromAcceptance) await leaveShip($, id, dir)
   // Decisions on the review's notes are written out only now: a follow-up
   // ticket is created for a ticket that really went back.
   const reason = typeof given === 'string' ? given : await given(dir)
@@ -4949,7 +5054,11 @@ export const register: Register = (on, options) => {
       // refusing review does not reach the person silent.
       ...(w.reviewedIn !== undefined ? [SEP, <Text key="old" color="warning">{t.markOldReview(w.reviewedIn)}</Text>] : []),
       ...(w.question !== '' ? [SEP, <Text key="question" color="warning">?</Text>] : []),
+      ...(w.ships !== undefined ? [SEP, <Text key="ship" dimColor>{m.shipMark(w.ships.name, w.ships.done, w.ships.total)}</Text>] : []),
     ]
+    const confirming = await read($, confirmShipAtom)
+    // Accept all stands on the first row of each shipment.
+    const leads = (w: Waiting) => w.ships !== undefined && waiting.find(x => x.ships?.name === w.ships!.name) === w
     // A frame of its own, so the band reads as the cockpit's and not as chat.
     return (
       <Box flexDirection="column" borderStyle="round" borderDimColor paddingX={1}>
@@ -4992,6 +5101,9 @@ export const register: Register = (on, options) => {
               {/* One button for Accept, Give back and the verdict: the
                   Acceptance pane shows the ticket and does what is chosen in it. */}
               <Button key={`acceptance-${w.id}`} label={m.viewAcceptance} plain={plain} onPress={() => void once($, w.id, () => openAcceptance($, w))}><Text color="claude" dimColor={busy[w.id] !== undefined}>{bracketed(m.viewAcceptance)}</Text></Button>
+              {leads(w)
+                ? <Button key={`ship-${w.ships!.name}`} label={confirming?.startsWith(`${w.ships!.name} `) === true ? m.confirmAll(w.ships!.name, waiting.filter(x => x.ships?.name === w.ships!.name).length) : m.acceptAll(w.ships!.name)} onPress={() => void acceptShip($, w.ships!.name, share)} />
+                : null}
               {explained[w.id] !== undefined
                 ? <Button key={`read-${w.id}`} label={m.readExplanation} onPress={() => void readExplanation($, w.id, explained[w.id]!)} />
                 : null}

@@ -59,7 +59,7 @@ describe('the cockpit\'s buttons in the person\'s language (F99985)', () => {
     const accepts = { en: /^Accept\b/, de: /^Abnehmen/, ru: /^Принять/ }
     for (const lang of LANGS) {
       const w = WORDS[lang]
-      expect(Object.entries(said(w)).filter(([k, x]) => k !== 'accept' && !k.startsWith('summary') && accepts[lang].test(x)).map(([k]) => k)).toEqual([])
+      expect(Object.entries(said(w)).filter(([k, x]) => k !== 'accept' && k !== 'acceptAll' && !k.startsWith('summary') && accepts[lang].test(x)).map(([k]) => k)).toEqual([])
       expect(STEPS.map(s => accepts[lang].test(executeLabelOf(w, s, 'done', LANE)))).toEqual([false, false, true, true, false, false, true])
       expect(executeLabelOf(w, 'accept', 'done', LANE).endsWith(' → done')).toBe(true)
       expect(executeLabelOf(w, 'giveBack', 'done', LANE).endsWith(` ${LANE}`)).toBe(true)
