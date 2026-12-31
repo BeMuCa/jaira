@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -284,6 +285,11 @@ func TestShipTestedIgnoresTheTicketsOfABoardInASubdirectory(t *testing.T) {
 	before := git("rev-parse", "HEAD")
 	write(".jaira/tickets/x.md", "two")
 	repo := &gitrepo.Repo{Dir: filepath.Join(dir, "proj")}
+	write(".jaira/ship-tests", "sh all.sh")
+	if !shipOn(repo, "main") {
+		t.Error("a board in a subdirectory reads as off")
+	}
+	before = git("rev-parse", "HEAD")
 	if !repo.SameCode(before, "HEAD") {
 		t.Error("a ticket of the board counts as code")
 	}
@@ -298,6 +304,22 @@ func TestShipTestRefusesAnEmptyFile(t *testing.T) {
 	suiteOn(t, dir, git, "")
 	out, err := runCLI(t, dir, "ship", "test", "s1", "--base", "main")
 	if err == nil || !strings.Contains(err.Error(), "no command") {
+		t.Fatalf("%v\n%s", err, out)
+	}
+}
+
+// A suite that ends by itself when interrupted is not a red one.
+func TestShipTestAnInterruptedRunBlamesNoTicket(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("signals")
+	}
+	script := filepath.Join(t.TempDir(), "suite.sh")
+	if err := os.WriteFile(script, []byte("kill -INT $PPID\nsleep 1\nexit 1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	dir, a, b, _ := shipTestRig(t, "sh "+script, "a.txt", "b.txt")
+	out, err := runCLI(t, dir, "ship", "test", "s1", "--base", "main", "--find")
+	if err == nil || !strings.Contains(err.Error(), "interrupted") || shipOf(t, dir, a) != "s1" || shipOf(t, dir, b) != "s1" {
 		t.Fatalf("%v\n%s", err, out)
 	}
 }

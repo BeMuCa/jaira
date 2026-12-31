@@ -168,6 +168,18 @@ func (s shipSuite) green(sha, what string) (bool, error) {
 	c.Dir = filepath.Join(tree, rel)
 	c.Stdout, c.Stderr = s.output, s.cmd.ErrOrStderr()
 	err = c.Run()
+	// An interrupted suite may still end with an exit code of its own: it says
+	// nothing about the code either way. The signal that ended it may reach
+	// jaira a moment after the suite is gone.
+	if err != nil {
+		select {
+		case <-ctx.Done():
+		case <-time.After(200 * time.Millisecond):
+		}
+	}
+	if ctx.Err() != nil {
+		return false, fail(ExitError, "ship_suite_failed", "the suite did not give a result: interrupted")
+	}
 	var ee *exec.ExitError
 	switch {
 	case err == nil:
