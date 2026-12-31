@@ -1,7 +1,7 @@
 ---
 id: 01MAYY68ZR4F3NQ86CWV3777YG
 title: "Lieferung: ein voller Testlauf fuer alle, und bei Rot findet jaira den Schuldigen"
-status: in-progress
+status: optimize
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -19,7 +19,7 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-12-28T18:21:49Z
-updated-at: 2026-12-31T05:43:20Z
+updated-at: 2026-12-31T05:48:12Z
 updated-by: Sascha
 worker-on: "73ae-5413-18d7-ffe3-8431 2026-12-31T04:19:32Z"
 claimed-by: NVV6MG-3148646
@@ -29,7 +29,7 @@ outcome-what: "New 'jaira ship test <name> [--find]', opt-in via .jaira/ship-tes
 outcome-why: Five finished tickets cost one full suite run instead of five
 outcome-resolves: "DoD 1-4 and 6 ticked with tests; DoD 5 moved to JM3GTA by teamlead decision. Checked: concurrency (ticket writes re-checked under lock), errors (suite that does not start or is killed blames nobody, red base blames nobody), unusual input (bad config refused, CRLF), permissions (suite command is read off the base, never off the branch)"
 executed-by: sonnet-5-6 medium
-review-summary: internal/cli/ship_run.go test() shells out to git rev-parse itself and core/gitrepo/trial.go Build does the same resolve inline - add one Repo.Resolve beside Scratch and use it in both
+review-summary: none
 round: 2
 back-from: critique
 back-by: lane

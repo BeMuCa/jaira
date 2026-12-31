@@ -27,10 +27,16 @@ const shipGreen = "whole suite: green at "
 
 var shipGreenNote = regexp.MustCompile(`(?m)^- .*? — ` + shipGreen + `([0-9a-f]{7,64})\b`)
 
+// shipFile is what base holds of .jaira/ship-tests, "" for a project that has
+// not turned 'ship test' on.
+func shipFile(repo *gitrepo.Repo, base string) string {
+	return repo.FileAt(base, filepath.Join(ticket.DirName, ship.ConfigName))
+}
+
 // shipConfig is .jaira/ship-tests as base holds it, never as the branch under
 // test does: a branch cannot name its own suite. on is false without the file.
 func shipConfig(repo *gitrepo.Repo, base string) (cfg ship.Config, on bool, err error) {
-	content := repo.FileAt(base, filepath.Join(ticket.DirName, ship.ConfigName))
+	content := shipFile(repo, base)
 	if content == "" {
 		return cfg, false, nil
 	}
@@ -69,14 +75,16 @@ func shipGreenAt(repo *gitrepo.Repo, members []*ticket.Ticket, head string) stri
 // shipTested refuses, where base has turned 'ship test' on, a branch with a
 // ticket of a shipment whose full suite has not run over the code here.
 func shipTested(s *ticket.Store, repo *gitrepo.Repo, base string, named []string) error {
-	if repo.FileAt(base, filepath.Join(ticket.DirName, ship.ConfigName)) == "" {
+	if shipFile(repo, base) == "" {
 		return nil
 	}
+	seen := map[string]bool{}
 	for _, h := range named {
 		t, _, err := s.LoadAnywhere(h)
-		if err != nil || t.ShipsWith == "" {
+		if err != nil || t.ShipsWith == "" || seen[t.ShipsWith] {
 			continue
 		}
+		seen[t.ShipsWith] = true
 		members, err := shipMembers(s, t.ShipsWith)
 		if err != nil {
 			return err
