@@ -277,12 +277,8 @@ func fieldChange(s *ticket.Store, who *people.List, assignments []string, append
 					}
 					continue
 				}
-				now, err := ticket.Decode(t.Doc(), t.Path)
-				if err != nil {
-					return err
-				}
-				if !now.Suggest {
-					if err := checkSuggestRoom(s, now); err != nil {
+				if !t.Suggest {
+					if err := checkSuggestRoom(s, t); err != nil {
 						return err
 					}
 				}

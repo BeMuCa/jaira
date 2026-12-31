@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"strings"
 
 	"github.com/BeMuCa/jaira/core/ticket"
@@ -30,13 +31,16 @@ func suggestLock(s *ticket.Store, assignments []string) (func(), error) {
 // Two clones can each mark a fifth one before they sync; jaira has no server to
 // stop that, and the next mark is refused until the count is below the limit.
 func checkSuggestRoom(s *ticket.Store, t *ticket.Ticket) error {
+	// A ticket file that cannot be read stops no other write, here as on the
+	// board; rejected tickets are not listed at all.
 	all, err := s.List()
-	if err != nil {
+	var partial *ticket.PartialError
+	if err != nil && !errors.As(err, &partial) {
 		return err
 	}
 	var held []string
 	for _, o := range all {
-		if o.ID == t.ID || !o.Suggest || o.Rejected.Kind != "" {
+		if o.ID == t.ID || !o.Suggest {
 			continue
 		}
 		// A board that cannot be read counts: the ticket may well be open.
