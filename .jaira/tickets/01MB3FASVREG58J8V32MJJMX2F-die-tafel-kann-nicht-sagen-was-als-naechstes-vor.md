@@ -22,24 +22,43 @@ related: []
 follows: 01MB2W3TMA85KDKAKYQDFPR3Z9
 commits: []
 created-at: 2026-12-30T12:38:21Z
-updated-at: 2026-12-31T01:20:28Z
+updated-at: 2026-12-31T01:59:42Z
 question: ""
 updated-by: Sascha
 worker-on: "73ae-5413-18d7-ffe3-8431 2026-12-31T00:00:08Z"
-claimed-by: NVV6MG-795709
-claimed-at: 2026-12-31T00:00:22Z
+claimed-by: NVV6MG-2436852
+claimed-at: 2026-12-31T01:58:06Z
 executed-by: sonnet-5-6 medium
 outcome-what: "New ticket field suggest: 'jaira set <id> suggest=true'; next and list put marked tickets ahead of those equally far along; a sixth mark is refused and names the five."
 outcome-why: Among fresh tickets only age decided what to propose next.
 outcome-resolves: "DoD 1-5: next/list use the mark, started work stays first, limit of 5 keeps it meaningful, release note written."
-review-summary: none
-review-gaps: "round 3: fix is 2 small call sites and one helper, nothing to remove"
-hunt-verdict: "fail: a set call that changes board and suggest checks stale fields; restore looks the ticket up by file name"
-test-verdict: "pass: affected tests green, restore of a rejected ticket leaves 5 marked"
-round: 4
-back-from: testing
+review-summary: "'jaira set <id> suggest=true' marks a ticket to be worked on next ('suggest=' takes it off). 'jaira next' puts a marked ticket ahead of others in the same lane that are equally far along; 'jaira list' does the same inside each lane. At most 5 open tickets carry the mark: the sixth is refused and the five are named. Finishing, rejecting, restoring a ticket or moving it to a board where its lane is terminal removes the mark. show and JSON output show it; TUI and web do not. Full review of 8edacdcaa..98c7e2fe3; ran the touched tests and a probe board with a remote and two worktrees."
+review-gaps: |-
+  note: edge: fix-now: internal/cli/tickets.go:444 managedField lacks FieldSuggest, so a .jaira/template.md with "suggest: true" creates tickets already marked, past the limit of 5 (reproduced: 6 open marked); add ticket.FieldSuggest to that list and a test line
+  note: limit: two clones that write the same ticket before a sync can exceed 5 (mark vs. finish/reject merge; restore judges the file, not a newer mark on the ref) - teamlead decision 2026-12-31: known limit
+  note: limit: a status changed by hand edit or merge can leave a mark on a finished ticket
+  note: limit: TUI and web neither show the mark nor order by it; the criteria ask for next and list only
+hunt-verdict: "pass: bughunt done at 98c7e2fe3; 2 closing findings are a known limit (decision teamlead 2026-12-31): both need two clones writing the same ticket before a sync"
+test-verdict: "pass: internal/cli (full package), core/move, core/ticket, core/validate, wintrap, role hashes green on the final code (RC=0); DoD 1-5 in the tree; scratch board: marked ticket first in next, sixth refused, two writers: one refused, broken ticket file blocks nothing. Whole suite: not run yet"
+round: 5
+back-from: review
 back-by: lane
-back-count: "0"
+back-count: 1
+review-verdict: "accept: all five criteria are met by the code; no blocker; one fix-now edge (ticket template can preset the mark past the limit). Touched tests green; the whole suite was not run (tests: affected)."
+review-round: 4
+review-verdict-gaps: |-
+  note: edge: fix-now: internal/cli/tickets.go:444 managedField lacks FieldSuggest, so a .jaira/template.md with "suggest: true" creates tickets already marked, past the limit of 5 (reproduced: 6 open marked); add ticket.FieldSuggest to that list and a test line
+  note: limit: two clones that write the same ticket before a sync can exceed 5 (mark vs. finish/reject merge; restore judges the file, not a newer mark on the ref) - teamlead decision 2026-12-31: known limit
+  note: limit: a status changed by hand edit or merge can leave a mark on a finished ticket
+  note: limit: TUI and web neither show the mark nor order by it; the criteria ask for next and list only
+review-check: |-
+  1. cd ~/projects/.worktrees/jaira-jjmx2f && go build -o /tmp/jj ./cmd/jaira && git init -q /tmp/jj-board && cd /tmp/jj-board && /tmp/jj init && for i in 1 2 3 4 5 6; do /tmp/jj create t$i --goal g --context c --dod d --assignee me; done && /tmp/jj list   (you see six tickets t1..t6)
+  2. /tmp/jj set <handle of t6> suggest=true && /tmp/jj list   (t6 is first and shows [suggest])
+  3. /tmp/jj next   (it names t6, not the oldest t1)
+  4. run "/tmp/jj set <handle> suggest=true" for t1, t2, t3, t4   (each says Updated)
+  5. /tmp/jj set <handle of t5> suggest=true   (refused; the five marked tickets are named)
+  6. /tmp/jj set <handle of t6> suggest=   then repeat step 5   (now it says Updated)
+stop-after-fix: "true"
 ---
 
 # Die Tafel kann nicht sagen, was als naechstes vorgeschlagen werden soll
@@ -104,3 +123,21 @@ back-count: "0"
 - **2026-12-31 01:19 · Sascha** — bughunt: done at 6bd3e0990 - fix check, 2 findings (2 change, 2 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/move/move.go core/release/notes/JJMX2F.md core/ticket/schema.go core/ticket/store.go core/validate/validate.go docs/COMMANDS.md internal/cli/archive.go internal/cli/flow.go internal/cli/setfields.go internal/cli/suggest.go internal/cli/suggest_test.go internal/cli/tickets.go
 - **2026-12-31 01:20 · Sascha** — decision (worker 2026-12-31): third send-back from testing. Both blockers are mistakes in how my code reads a ticket, not the limit design: (1) the suggest branch reads the decoded struct, stale after an earlier assignment of the same call (my optimize round introduced it) -> read the document as it now stands; (2) restore guesses the id from the file name -> read the restored file itself and act only when it carries the mark. The limit stays as the person decided (DoD 5 not weakened).
 - **2026-12-31 01:20 · Sascha** — worked: testing on sonnet-5-6 medium (by jaira move)
+- **2026-12-31 01:23 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
+- **2026-12-31 01:24 · Sascha** — waiting: fourth bug hunt reading (agent) and cli test run since 01:24
+- **2026-12-31 01:26 · Sascha** — hunt report: 0 findings | read as a diff since 6bd3e0990 (archive.go, setfields.go, suggest.go, suggest_test.go) with the functions around each hunk, RestoreFrom/unreject and Mutate; ran TestSuggest and a shared scratch board (limit, archive/restore, combined board and mark sets, mark on the ticket ref) | the view from a second clone not checked (scratch clone had no board); restore of a renamed file only by the test; I saw no ticket text, but the launcher context carried the worker start line with the id
+- **2026-12-31 01:26 · Sascha** — bughunt: done at 98c7e2fe3 - fix check, 0 findings (0 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/move/move.go core/release/notes/JJMX2F.md core/ticket/schema.go core/ticket/store.go core/validate/validate.go docs/COMMANDS.md internal/cli/archive.go internal/cli/flow.go internal/cli/setfields.go internal/cli/suggest.go internal/cli/suggest_test.go internal/cli/tickets.go
+- **2026-12-31 01:26 · Sascha** — waiting: closing bug hunt (agent) and cli test run since 01:26
+- **2026-12-31 01:30 · Sascha** — bughunt: change: blocker: core/move/move.go:269 - class: the mark is given up only by the write that finishes (or rejects) the ticket, so a mark made concurrently elsewhere survives the three-way merge (core/merge/merge.go mergeScalar; same for core/ticket/store.go:763 StampRejection and internal/cli/setfields.go:223); example: clone B moves T to done while offline, clone A sets suggest=true on T, B sends: T is done with suggest=true on both, shown as [suggest] under Done; A then marks 5 others (all accepted) and reopens T: 6 open marked tickets; ran: scratch build, two clones and a bare remote (done lane without its commit/DoD gates); limit: needs two writers on the same ticket before a sync
+- **2026-12-31 01:30 · Sascha** — bughunt: change: blocker: internal/cli/suggest.go:112 - class: restore judges the restored FILE, not the ticket's newest state, so a mark that is only on the ref stays; example: A archives T, B (T still on its board) sets suggest=true, A does not see it in list and marks 5 others, then 'jaira restore <file>' (exit 0): 6 open marked tickets, against the release note's 'a restored ticket gives its mark up'; ran: scratch build, two clones and a bare remote; limit: needs a second writer marking an archived ticket
+- **2026-12-31 01:30 · Sascha** — hunt report: 2 findings, both change and blocker, both reproduced; notes on JJMX2F | read: the whole diff of core and internal, suggest.go and suggest_test.go whole, the functions around each hunk and their callers (setfields fieldChange, Store.Mutate/RestoreFrom/List, move, next/list, web SetAssignee, merge scalar rule) rather than every large file line by line | not checked: the same restore case between two worktrees of one clone, and the merge case through the git merge driver (read only); no test suite run, only a scratch build
+- **2026-12-31 01:31 · Sascha** — bughunt: done at 98c7e2fe3 - closing hunt, 2 findings (2 change, 2 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/move/move.go core/release/notes/JJMX2F.md core/ticket/schema.go core/ticket/store.go core/validate/validate.go docs/COMMANDS.md internal/cli/archive.go internal/cli/flow.go internal/cli/setfields.go internal/cli/suggest.go internal/cli/suggest_test.go internal/cli/tickets.go
+- **2026-12-31 01:31 · Sascha** — limit of four readings. Open blockers (both from the closing hunt at 98c7e2fe3): (1) mark set in clone B while clone A finishes/rejects the ticket survives the merge; (2) 'restore' judges the restored file, so a mark that is only on the ref stays. Not a wrong DoD and not a loop on my own edits: both need two offline writers, which git-only sync cannot prevent. Options: 1 (recommended) keep as a known limit, nothing changes; 2 one more correction for (2) only (a few lines in internal/cli/suggest.go: ask the ticket's newest state, not the file), (1) stays a limit; 3 drop the limit of 5 (needs the person, DoD 5 is their decision).
+- **2026-12-31 01:31 · Sascha** — decision (teamlead 2026-12-31): hunt: known limit. More than 5 marks only when two clones write the same ticket before a sync; a git-synced board has no central count. No further reading; go on to review.
+- **2026-12-31 01:32 · Sascha** — waiting: cli test run on 98c7e2fe3 (bq4lsbu0b) since 01:32
+- **2026-12-31 01:52 · Sascha** — worked: testing on sonnet-5-6 medium (by jaira move)
+- **2026-12-31 01:52 · Sascha** — waiting: fresh review lane agent since 01:52
+- **2026-12-31 01:58 · Sascha** — review: done at 98c7e2fe3
+- **2026-12-31 01:58 · Sascha** — review: fix-now: add ticket.FieldSuggest to managedField (internal/cli/tickets.go:444) and a test line: a .jaira/template.md with 'suggest: true' currently creates marked tickets past the limit of 5
+- **2026-12-31 01:58 · Sascha** — worked: review on sonnet-5-6 medium (by jaira move)
+- **2026-12-31 01:59 · Sascha** — review fix-now closed: template cannot preset suggest (managedField). Lean round: stop-after-fix set by the worker.

@@ -448,7 +448,9 @@ func managedField(k string) bool {
 		ticket.FieldCreator, ticket.FieldClaimedBy, ticket.FieldClaimedAt,
 		// An approval preset by a template would let every new ticket
 		// through a requires-approval gate no person opened.
-		ticket.FieldApproved, ticket.FieldAcceptedAway:
+		ticket.FieldApproved, ticket.FieldAcceptedAway,
+		// A preset mark would put new tickets past the limit of marks.
+		ticket.FieldSuggest:
 		return true
 	}
 	return false
