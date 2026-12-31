@@ -299,6 +299,10 @@ merges. A repository without a CI for pull requests is not held; one with such a
 CI on a forge jaira cannot name is, reason no_forge, until git config
 jaira.forge names it.
 
+Where <base> holds .jaira/ship-tests, --merge and --land also want the full
+suite of a shipment run for the code checked out here ('jaira ship test'),
+reason ship_untested.
+
 While the person is away and has given the mandate ('jaira mandate --help'), an
 agent may open and merge where .jaira/pr says person and .jaira/land says nothing:
 every ticket on the branch has to be in done and to belong to that person (reason
@@ -492,6 +496,11 @@ terminal (reason accepted_away). --json says by_mandate.`,
 				}
 				return fail(ExitValidation, "pending",
 					"pr-gate: not every ticket on the branch is in %s — %s; %s", when, strings.Join(pending, ", "), then)
+			}
+			if merge || land {
+				if err := shipTested(s, repo, args[0], named); err != nil {
+					return err
+				}
 			}
 			w := cmd.OutOrStdout()
 			if merge {

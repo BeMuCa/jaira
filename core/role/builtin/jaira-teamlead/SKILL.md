@@ -473,6 +473,13 @@ It takes out what is `blocked-by` it too, since that cannot go without it, and
 says so. Put a note on each ticket taken out. The cockpit does this by itself
 on a give-back from acceptance.
 
+**Testing a shipment as one.** Where the default branch holds
+`.jaira/ship-tests`, run `jaira queue run --as suite -- jaira ship test <name>`
+once its tickets wait for acceptance. `ship_waiting`: run it again when the
+time it names is over; tickets not finished by then leave the shipment. Red:
+`jaira ship rm` for the ticket of the failed test, else `--find`; send that
+ticket back to its worker and run it again for the rest.
+
 **Accepting a shipment.** The cockpit shows `<name>: 2 of 3 accepted` and has
 Accept all; `jaira ship accept <name>` lists the tickets with their open notes,
 `--yes` moves them. The pull request opens once all are accepted, from the
