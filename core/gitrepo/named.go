@@ -166,7 +166,7 @@ func (r *Repo) FilesAt(rev, dir string) []string {
 	if rev == "" || strings.HasPrefix(rev, "-") {
 		return nil
 	}
-	out, err := r.run("ls-tree", "-z", "--name-only", rev+":./"+filepath.ToSlash(dir))
+	out, err := r.run("ls-tree", "-z", "--name-only", "--full-tree", rev+":./"+filepath.ToSlash(dir))
 	if err != nil {
 		return nil
 	}

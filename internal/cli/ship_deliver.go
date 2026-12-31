@@ -75,17 +75,8 @@ the default branch here.`,
 			for _, m := range sh.Tickets {
 				members = append(members, m.Handle)
 			}
-			got, err := repo.Combine(sh.Name, base, members)
-			var conflict *gitrepo.ErrConflict
-			var missing *gitrepo.ErrMissing
-			switch {
-			case errors.Is(err, gitrepo.ErrNoSuchRef):
-				return fail(ExitUsage, "no_such_ref", "ship branch: %q is no commit here — fetch the remote first", base)
-			case errors.As(err, &missing):
-				return fail(ExitValidation, "ship_missing", "%v", missing)
-			case errors.As(err, &conflict):
-				return fail(ExitValidation, "ship_conflict", "%v", conflict)
-			case err != nil:
+			got, err := combineShip(repo, "branch", sh.Name, base, members)
+			if err != nil {
 				return err
 			}
 			w := cmd.OutOrStdout()
@@ -104,6 +95,23 @@ the default branch here.`,
 	}
 	cmd.Flags().StringVar(&base, "base", "", "what the pull request goes into, as <remote>/<branch>")
 	return cmd
+}
+
+// combineShip is gitrepo's Combine with its refusals as 'jaira ship <verb>'
+// says them.
+func combineShip(repo *gitrepo.Repo, verb, name, base string, members []string) (gitrepo.Combined, error) {
+	got, err := repo.Combine(name, base, members)
+	var conflict *gitrepo.ErrConflict
+	var missing *gitrepo.ErrMissing
+	switch {
+	case errors.Is(err, gitrepo.ErrNoSuchRef):
+		return got, fail(ExitUsage, "no_such_ref", "ship %s: %q is no commit here — fetch the remote first", verb, base)
+	case errors.As(err, &missing):
+		return got, fail(ExitValidation, "ship_missing", "%v", missing)
+	case errors.As(err, &conflict):
+		return got, fail(ExitValidation, "ship_conflict", "%v", conflict)
+	}
+	return got, err
 }
 
 func newShipAcceptCmd() *cobra.Command {

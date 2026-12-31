@@ -296,6 +296,16 @@ its own:
 jaira ship branch <name> --base <remote>/<branch>    # prints the branch
 ```
 
+Where the default branch holds `.jaira/ship-tests`, the full suite of a
+shipment is `jaira queue run --as suite -- jaira ship test <name> --base
+<remote>/<branch>`: it stands for the suite of step 3, under every `tests:`
+value, runs once per commit and writes the `whole suite: green at` note. After
+step 2 merged the base in, run it again where the code changed. Exit 3
+`ship_waiting`: not every ticket is finished; stop and report until when.
+`ship_red`: push nothing; take the ticket of the failed test out with
+`jaira ship rm`, or where you cannot tell whose it is run it with `--find`, and
+run it again for the rest.
+
 It merges the members' branches without squash, so every commit keeps its
 author and its ticket id. Where it says the base holds the work already
 (`arrived`), there is nothing to open. Exit 3 `ship_conflict` names the two tickets: stop
