@@ -28,17 +28,43 @@ var systemctl = func(args ...string) error {
 }
 
 // asService runs a command once as the service would: with the user manager's
-// environment, not this shell's, plus env. A variable so that a test can stand in.
-var asService = func(env []string, args ...string) error {
+// environment, not this shell's, plus env; it returns what the command said. A
+// variable so that a test can stand in.
+var asService = func(env []string, args ...string) (string, error) {
 	run := []string{"--user", "--wait", "--collect", "--quiet", "--pipe", "-p", "RuntimeMaxSec=60"}
+	// By name only: a value on the command line is read by every user in /proc.
 	for _, e := range env {
-		run = append(run, "--setenv="+e)
+		k, _, _ := strings.Cut(e, "=")
+		run = append(run, "--setenv="+k)
 	}
-	out, err := exec.Command("systemd-run", append(append(run, "--"), args...)...).CombinedOutput()
+	run = append(run, "--", args[0])
+	// systemd-run puts variables into the arguments, though not into the program.
+	for _, a := range args[1:] {
+		run = append(run, strings.ReplaceAll(a, "$", "$$"))
+	}
+	c := exec.Command("systemd-run", run...)
+	c.Env = append(os.Environ(), env...)
+	out, err := c.CombinedOutput()
+	said := strings.TrimSuffix(string(out), "\n")
 	if err != nil {
-		return fmt.Errorf("%v %s", err, inbox.Clean(strings.TrimSpace(string(out))))
+		return "", fmt.Errorf("%v %s", err, inbox.Clean(said))
 	}
-	return nil
+	return said, nil
+}
+
+// unitDir is where the user manager looks for the units of this person: by its own
+// XDG_CONFIG_HOME, which need not be the shell's.
+func unitDir() (string, error) {
+	// printenv fails where the manager has none.
+	config, err := asService(nil, "printenv", "XDG_CONFIG_HOME")
+	if err != nil || !filepath.IsAbs(config) {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return "", err
+		}
+		config = filepath.Join(home, ".config")
+	}
+	return filepath.Join(config, "systemd", "user"), nil
 }
 
 // unitWord is s as one word of a unit file: quoted, with systemd's own signs doubled.
@@ -78,7 +104,8 @@ func listenUnit(exe, root string, env []string) string {
 		// $ means nothing in Environment=, so it is not doubled there.
 		out += "Environment=" + strings.ReplaceAll(unitWord(e), "$$", "$") + "\n"
 	}
-	return out + "ExecStart=" + unitWord(exe) + " -C " + unitWord(root) + " worker listen\n" +
+	// The program itself is taken as written too.
+	return out + "ExecStart=" + strings.ReplaceAll(unitWord(exe), "$$", "$") + " -C " + unitWord(root) + " worker listen\n" +
 		"KillMode=process\nOOMPolicy=continue\nRestart=on-failure\nRestartSec=30\n\n[Install]\nWantedBy=default.target\n"
 }
 
@@ -107,15 +134,14 @@ func installListen(cmd *cobra.Command, node *remote.Node) error {
 	// remotes the listener talks to from where it will stand.
 	probe := append(slices.Clone(env), "GIT_TERMINAL_PROMPT=0", "SSH_ASKPASS_REQUIRE=never")
 	for _, r := range slices.Compact([]string{refs.Repo.RemoteName(), codeRemote()}) {
-		if err := asService(probe, "git", "-C", root, "ls-remote", "--quiet", r, "HEAD"); err != nil {
+		if _, err := asService(probe, "git", "-C", root, "ls-remote", "--quiet", r, "HEAD"); err != nil {
 			return fail(ExitValidation, "service_no_remote", "nothing was set up: a service would not reach %q as this terminal does: %v. A service does not have this shell's SSH_AUTH_SOCK or other variables: give ssh a key it can use without them (IdentityFile in ~/.ssh/config), or make your agent's socket part of systemd --user, then run this again", r, err)
 		}
 	}
-	dir, err := os.UserConfigDir()
+	dir, err := unitDir()
 	if err != nil {
 		return err
 	}
-	dir = filepath.Join(dir, "systemd", "user")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}

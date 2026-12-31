@@ -4,15 +4,16 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
 )
 
 func TestListenUnit(t *testing.T) {
-	got := listenUnit("/opt/my tools/jaira", `/home/a/50% "done"`, []string{"PATH=/usr/bin", "JAIRA_HOME=/j$h"})
+	got := listenUnit("/opt/my $tools/jaira", `/home/a/50% "done"`, []string{"PATH=/usr/bin", "JAIRA_HOME=/j$h"})
 	for _, want := range []string{
-		`ExecStart="/opt/my tools/jaira" -C "/home/a/50%% \"done\"" worker listen`,
+		`ExecStart="/opt/my $tools/jaira" -C "/home/a/50%% \"done\"" worker listen`,
 		`Environment="PATH=/usr/bin"`, `Environment="JAIRA_HOME=/j$h"`,
 		// Neither a stop, a restart nor one worker out of memory ends the others.
 		"\nKillMode=process\n", "\nOOMPolicy=continue\n",
@@ -65,14 +66,19 @@ func TestWorkerSetupAutostart(t *testing.T) {
 		}
 		return nil
 	}
-	asService = func(env []string, args ...string) error {
+	// The manager's config directory, not the shell's, is where the unit belongs.
+	managers := t.TempDir()
+	asService = func(env []string, args ...string) (string, error) {
+		if args[0] == "printenv" {
+			return managers, nil
+		}
 		if !slices.Contains(env, "JAIRA_BRANCH_PREFIX=fix") || !slices.Contains(args, "ls-remote") {
 			t.Errorf("probe %q %q", env, args)
 		}
-		return noRemote
+		return "", noRemote
 	}
 	units := func() []string {
-		m, _ := filepath.Glob(filepath.Join(config, "systemd", "user", "*.service"))
+		m, _ := filepath.Glob(filepath.Join(managers, "systemd", "user", "*.service"))
 		return m
 	}
 	noSystemd = errors.New("no bus")
@@ -103,5 +109,28 @@ func TestWorkerSetupAutostart(t *testing.T) {
 	}
 	if !strings.Contains(out, name) {
 		t.Errorf("output names no unit:\n%s", out)
+	}
+}
+
+// The real asService against a systemd-run that only says what it was given: no
+// value on the command line, "$" doubled in the arguments.
+func TestAsServiceCommandLine(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("a shell script stands in for systemd-run")
+	}
+	dir := t.TempDir()
+	script := "#!/bin/sh\nprintf '%s\\n' \"$@\"\necho \"own:$GIT_SSH_COMMAND\"\n"
+	if err := os.WriteFile(filepath.Join(dir, "systemd-run"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	got, err := asService([]string{"GIT_SSH_COMMAND=sshpass -p secret ssh"}, "git", "-C", "/a/${HOME}")
+	if err != nil {
+		t.Fatal(err)
+	}
+	args, own, _ := strings.Cut(got, "own:")
+	if strings.Contains(args, "secret") || !strings.Contains(args, "--setenv=GIT_SSH_COMMAND\n") ||
+		!strings.Contains(args, "\n/a/$${HOME}\n") || own != "sshpass -p secret ssh" {
+		t.Errorf("got:\n%s", got)
 	}
 }
