@@ -1,0 +1,1 @@
+- Start 'jaira worker listen' by itself after login on Linux with `jaira worker setup --autostart`; stopping or restarting that service leaves running workers alone.
