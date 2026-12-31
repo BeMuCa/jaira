@@ -96,9 +96,14 @@ func shipTested(s *ticket.Store, repo *gitrepo.Repo, base string, named []string
 			return err
 		}
 		if shipGreenAt(repo, members, "HEAD") == "" {
+			// ships-with is read as anybody wrote it, and this line is one to run.
+			name, err := ship.NormalizeName(t.ShipsWith)
+			if err != nil {
+				name = "<name>"
+			}
 			return fail(ExitValidation, "ship_untested",
-				"pr-gate: .jaira/%s is on, and the full suite of the shipment %q has not run green over this code — 'jaira queue run --as suite -- jaira ship test %s'",
-				ship.ConfigName, t.ShipsWith, t.ShipsWith)
+				"pr-gate: .jaira/%s is on, and the full suite of the shipment %q has not run green over this code — 'jaira queue run --as suite -- jaira ship test %s --base %s'",
+				ship.ConfigName, t.ShipsWith, name, base)
 		}
 	}
 	return nil
@@ -144,6 +149,10 @@ type shipSuite struct {
 // code — it did not start, or a signal or the memory limit ended it — and so
 // is never counted as red.
 func (s shipSuite) green(sha, what string) (bool, error) {
+	// Caught from before the checkout is made until it is gone: a signal in
+	// between, or a closed terminal, would leave it behind.
+	ctx, stop := signal.NotifyContext(s.cmd.Context(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+	defer stop()
 	tmp, err := os.MkdirTemp("", "jaira-ship-test-")
 	if err != nil {
 		return false, err
@@ -160,8 +169,6 @@ func (s shipSuite) green(sha, what string) (bool, error) {
 		return false, err
 	}
 	fmt.Fprintf(s.cmd.ErrOrStderr(), "jaira: full suite over %s (%s): %s\n", gitrepo.ShortSHA(sha), what, strings.Join(s.words, " "))
-	ctx, stop := signal.NotifyContext(s.cmd.Context(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
 	c := exec.CommandContext(ctx, s.words[0], s.words[1:]...)
 	// A grandchild that holds the output open must not keep the checkout alive.
 	c.WaitDelay = 10 * time.Second

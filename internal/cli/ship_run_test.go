@@ -314,7 +314,7 @@ func TestShipTestAnInterruptedRunBlamesNoTicket(t *testing.T) {
 		t.Skip("signals")
 	}
 	script := filepath.Join(t.TempDir(), "suite.sh")
-	if err := os.WriteFile(script, []byte("kill -INT $PPID\nsleep 1\nexit 1\n"), 0o644); err != nil {
+	if err := os.WriteFile(script, []byte("kill -INT $PPID\nexit 1\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	dir, a, b, _ := shipTestRig(t, "sh "+script, "a.txt", "b.txt")
