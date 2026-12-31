@@ -20,7 +20,7 @@ follows: 01MAZ18HEJ6T00CSAXSKNDA9F2
 commits:
   - 364ab1d41c81e5ffb5187f418af07bb59d004a01
 created-at: 2026-12-30T15:30:51Z
-updated-at: 2026-12-31T00:42:50Z
+updated-at: 2026-12-31T00:50:01Z
 updated-by: Sascha
 worker-on: "73ae-5413-18d7-ffe3-8431 2026-12-31T00:00:37Z"
 claimed-by: NVV6MG-1350004
@@ -29,15 +29,10 @@ executed-by: sonnet-5-6 medium
 outcome-what: "'jaira worker setup --autostart' writes, enables and starts a systemd --user service for 'worker listen'; KillMode=process, OOMPolicy=continue; the shell's PATH/JAIRA_*/GIT_SSH*/Claude variables go into the unit; a ls-remote in the service environment must pass first"
 outcome-why: "listen had to run in an open terminal; the removed NDA9F2 version killed all workers on restart and lost name, branch prefix and ssh agent"
 outcome-resolves: "DoD 1-3 by tests; DoD 4 is the person's on a real box (also: ssh after a new login, a shared ControlMaster could make the probe pass falsely; checked: concurrency via the listen lock, error paths, line breaks and quoting, unit file 0600)"
-review-summary: "'jaira worker setup --autostart' writes a systemd --user service per clone that runs 'worker listen' after login and starts it. The unit keeps workers alive on stop/restart (KillMode=process, OOMPolicy=continue), carries PATH, JAIRA_*, git/ssh and Claude Code variables of the shell, and is refused without systemd --user, when 'git ls-remote' fails as the service would run it, or when a listener runs elsewhere. Full review of 23bd34b..96b7337f4; affected tests and go vet green."
-review-gaps: |-
-  note: edge: fix-now: internal/cli/workers_autostart.go:125 - XDG_CONFIG_HOME set only in the shell: the unit lands where the user manager does not look; setup fails, or an older unit in ~/.config is restarted and reported Done. Fix: take the directory from the manager (systemctl --user show-environment), else ~/.config
-  note: edge: fix-now: internal/cli/workers_autostart.go:86 - "$" is doubled in the ExecStart executable path, where systemd does not substitute, and not escaped in the systemd-run probe arguments (line 62), where it does. Fix: leave argv[0] undoubled, double "$" in the probe args
-  note: edge: fix-now: internal/cli/workers_autostart.go:30 - environment values go to systemd-run as --setenv=NAME=value, readable in /proc/<pid>/cmdline during the probe. Fix: pass --setenv=NAME and set the values in the command's own environment
-  note: limit: proxy and API-key variables are not copied into the unit; a remote that needs them is refused by the probe
-  note: limit: the unit points at the clone setup ran in, and after jaira self upgrade the service runs the old binary until restarted
+review-summary: "none"
+review-gaps: none in the fix round
 test-verdict: "pass: at 96b7337f4 ListenUnit/WorkerSetup tests green with -race, wintrap and the shipped-version test green; DoD 1-3 verified; binary: without a terminal exit 3, --autostart --send exit 2; unit passed systemd-analyze verify and KillMode=process kept children on a real stop; two runs at once: atomic write, not exercised for real; whole suite: not run yet; DoD 4 left for the person"
-hunt-verdict: "pass: bughunt done at 96b7337f4, 3 change findings, none a blocker (notes), 0 pre-existing"
+hunt-verdict: "fail: the probe's --setenv=NAME is refused by systemd-run older than ~250, --autostart always fails there"
 review-verdict: "accept: the three checkable criteria hold and are tested; no blocker found, three small edges to close in one round"
 review-round: 1
 review-check: "1. cd ~/projects/.worktrees/jaira-fxnepe && go build -o ~/jaira-fxnepe ./cmd/jaira (build of this change; keep the file, the service runs it)  2. in a paired board clone on the Linux box run ~/jaira-fxnepe worker setup --autostart: it ends with \"Done. ... runs as jaira-listen-....service\"  3. from your other computer run jaira worker start <ticket> --on <box>: jaira worker ls --on <box> lists it  4. on the box run systemctl --user restart <that service name>: the worker is still listed and running  5. log out and in again, then systemctl --user is-active <that service name>: it says active  6. afterwards systemctl --user disable --now <that service name>"
@@ -47,8 +42,8 @@ review-verdict-gaps: |-
   note: edge: fix-now: internal/cli/workers_autostart.go:30 - environment values go to systemd-run as --setenv=NAME=value, readable in /proc/<pid>/cmdline during the probe. Fix: pass --setenv=NAME and set the values in the command's own environment
   note: limit: proxy and API-key variables are not copied into the unit; a remote that needs them is refused by the probe
   note: limit: the unit points at the clone setup ran in, and after jaira self upgrade the service runs the old binary until restarted
-round: 2
-back-from: review
+round: 3
+back-from: testing
 back-by: lane
 back-count: 1
 ---
@@ -96,3 +91,14 @@ back-count: 1
 - **2026-12-31 00:42 · Sascha** — review: done at 96b7337f4
 - **2026-12-31 00:42 · Sascha** — review: fix-now: (1) unit directory from the user manager, not the shell's XDG_CONFIG_HOME, workers_autostart.go:125; (2) no $$ in the ExecStart executable path, $ escaped in the probe args, :86/:62; (3) --setenv=NAME without the value on the systemd-run command line, :30. Verdict stays accept.
 - **2026-12-31 00:42 · Sascha** — worked: review on sonnet-5-6 medium (by jaira move)
+- **2026-12-31 00:47 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
+- **2026-12-31 00:47 · Sascha** — critique+optimize in one pass over the fix (the three fix-now notes only): nothing to remove or send back
+- **2026-12-31 00:47 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
+- **2026-12-31 00:47 · Sascha** — worked: optimize on sonnet-5-6 medium (by jaira move)
+- **2026-12-31 00:47 · Sascha** — waiting: hunt fix check (background agent) since 00:47
+- **2026-12-31 00:49 · Sascha** — bughunt: change: blocker: internal/cli/workers_autostart.go:36-39 - class: relies on a systemd-run newer than what LTS distributions ship; example: systemd-run up to at least v249 (Ubuntu 22.04; also v247 Debian 11, v245 Ubuntu 20.04) has case E: strv_extend(arg_environment, optarg), so --setenv=PATH reaches the manager as the bare string PATH and is refused with "Invalid environment block". The probe always passes env, so --autostart always exits with service_no_remote there and blames ssh. v252 has strv_env_replace_strdup_passthrough and works. Introduced by 8d64d8453 (NAME=value worked before). The test fake systemd-run cannot see it. confirmed: read upstream run.c v245/v247/v249/v252; ran: systemd-run --user -p Environment=BARE -- true (exit 1, Invalid environment block, systemd 257 manager)
+- **2026-12-31 00:49 · Sascha** — bughunt: change: internal/cli/workers_autostart.go:56-67 - class: the unit directory is taken from the environment block of units, not from the search path of the manager; example: XDG_CONFIG_HOME set only by ~/.config/environment.d or systemctl --user set-environment/import-environment: printenv shows it, the manager looks up units by getenv in its own process (path-lookup.c) and still reads ~/.config, so the unit is written where it is not searched, enable fails and the file stays behind. systemctl --user show -p UnitPath names the searched directories. confirmed: read (not run: it would mean changing the live user manager)
+- **2026-12-31 00:49 · Sascha** — hunt report: 2 findings, both change, 1 blocker, notes on FXNEPE | read as a diff: internal/cli/workers_autostart.go (whole file, for callers of the hunks) and workers_autostart_test.go since 96b7337f4; nothing new to read whole | not checked: no systemd older than 257 here, so the old systemd-run path rests on upstream source; v250/v251 not looked at; tests not run
+- **2026-12-31 00:49 · Sascha** — bughunt: done at 8d64d8453 - fix check, 2 findings (2 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/release/notes/FXNEPE.md core/release/notes/NDA9F2.md docs/COMMANDS.md internal/cli/workers_autostart.go internal/cli/workers_autostart_test.go internal/cli/workers_pair.go internal/cli/workers_pair_test.go
+- **2026-12-31 00:49 · Sascha** — testing: class: probe relies on a newer systemd-run; example: Invalid environment block on v249; fix: values over stdin to sh, nothing version dependent; unit dir from the manager's UnitPath rides along
+- **2026-12-31 00:50 · Sascha** — worked: testing on sonnet-5-6 medium (by jaira move)

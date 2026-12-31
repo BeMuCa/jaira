@@ -28,43 +28,43 @@ var systemctl = func(args ...string) error {
 }
 
 // asService runs a command once as the service would: with the user manager's
-// environment, not this shell's, plus env; it returns what the command said. A
-// variable so that a test can stand in.
-var asService = func(env []string, args ...string) (string, error) {
-	run := []string{"--user", "--wait", "--collect", "--quiet", "--pipe", "-p", "RuntimeMaxSec=60"}
-	// By name only: a value on the command line is read by every user in /proc.
-	for _, e := range env {
-		k, _, _ := strings.Cut(e, "=")
-		run = append(run, "--setenv="+k)
-	}
-	run = append(run, "--", args[0])
-	// systemd-run puts variables into the arguments, though not into the program.
-	for _, a := range args[1:] {
+// environment, not this shell's, plus env. A variable so that a test can stand in.
+var asService = func(env []string, args ...string) error {
+	run := []string{"--user", "--wait", "--collect", "--quiet", "--pipe", "-p", "RuntimeMaxSec=60", "--", "sh", "-c"}
+	// The values go in over stdin: on the command line every user reads them in
+	// /proc, and '--setenv=NAME' alone is unknown to older systemd.
+	words := append([]string{`while IFS= read -r e; do export "$e"; done; exec "$@"`, "sh"}, args...)
+	// systemd puts variables into the arguments, though not into the program.
+	for _, a := range words {
 		run = append(run, strings.ReplaceAll(a, "$", "$$"))
 	}
 	c := exec.Command("systemd-run", run...)
-	c.Env = append(os.Environ(), env...)
+	c.Stdin = strings.NewReader(strings.Join(env, "\n") + "\n")
 	out, err := c.CombinedOutput()
-	said := strings.TrimSuffix(string(out), "\n")
 	if err != nil {
-		return "", fmt.Errorf("%v %s", err, inbox.Clean(said))
+		return fmt.Errorf("%v %s", err, inbox.Clean(strings.TrimSpace(string(out))))
 	}
-	return said, nil
+	return nil
 }
 
-// unitDir is where the user manager looks for the units of this person: by its own
-// XDG_CONFIG_HOME, which need not be the shell's.
+// unitPath is where the user manager looks for units; a variable so that a test can
+// stand in.
+var unitPath = func() (string, error) {
+	out, err := exec.Command("systemctl", "--user", "show", "-p", "UnitPath", "--value").Output()
+	return string(out), err
+}
+
+// unitDir is where this person's units belong by the manager's own XDG_CONFIG_HOME,
+// which need not be the shell's: the first directory it searches is user.control
+// beside them.
 func unitDir() (string, error) {
-	// printenv fails where the manager has none.
-	config, err := asService(nil, "printenv", "XDG_CONFIG_HOME")
-	if err != nil || !filepath.IsAbs(config) {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return "", err
-		}
-		config = filepath.Join(home, ".config")
+	out, err := unitPath()
+	first, _, _ := strings.Cut(strings.TrimSpace(out), " ")
+	if dir, ok := strings.CutSuffix(first, ".control"); err == nil && ok && filepath.IsAbs(dir) {
+		return dir, nil
 	}
-	return filepath.Join(config, "systemd", "user"), nil
+	home, err := os.UserHomeDir()
+	return filepath.Join(home, ".config", "systemd", "user"), err
 }
 
 // unitWord is s as one word of a unit file: quoted, with systemd's own signs doubled.
@@ -134,7 +134,7 @@ func installListen(cmd *cobra.Command, node *remote.Node) error {
 	// remotes the listener talks to from where it will stand.
 	probe := append(slices.Clone(env), "GIT_TERMINAL_PROMPT=0", "SSH_ASKPASS_REQUIRE=never")
 	for _, r := range slices.Compact([]string{refs.Repo.RemoteName(), codeRemote()}) {
-		if _, err := asService(probe, "git", "-C", root, "ls-remote", "--quiet", r, "HEAD"); err != nil {
+		if err := asService(probe, "git", "-C", root, "ls-remote", "--quiet", r, "HEAD"); err != nil {
 			return fail(ExitValidation, "service_no_remote", "nothing was set up: a service would not reach %q as this terminal does: %v. A service does not have this shell's SSH_AUTH_SOCK or other variables: give ssh a key it can use without them (IdentityFile in ~/.ssh/config), or make your agent's socket part of systemd --user, then run this again", r, err)
 		}
 	}
