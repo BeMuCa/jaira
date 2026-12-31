@@ -194,7 +194,7 @@ func requirePerson(what string) error {
 }
 
 func newWorkerSetupCmd() *cobra.Command {
-	var send, check bool
+	var send, check, autostart bool
 	cmd := &cobra.Command{
 		Use:   "setup",
 		Short: "Connect this computer to your others for workers: one command on each side",
@@ -206,12 +206,16 @@ screens; answer y on each side only when they match. Nothing is allowed before t
 The new side then lets the other start workers here and sets "max-workers" to the
 suggestion for this computer, unless it is set already. It asks only what is open.
 
+--autostart runs 'jaira worker listen' as a systemd --user service instead of in
+this terminal, so that it starts after login. Stopping or restarting it ends no
+worker. It is refused where a service would not reach the board's remote.
+
 --check changes nothing: it says for each point what is missing and the next command.
 A person runs these at a terminal; --check runs anywhere.`,
 		Args: noArgs(),
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			if send && check {
-				return fail(ExitUsage, "usage", "--send and --check do not go together")
+			if send && check || autostart && (send || check) {
+				return fail(ExitUsage, "usage", "--send, --check and --autostart do not go together")
 			}
 			if _, err := openStore(); err != nil {
 				return err
@@ -228,10 +232,11 @@ A person runs these at a terminal; --check runs anywhere.`,
 			if send {
 				return setupSend(cmd)
 			}
-			return setupRun(cmd)
+			return setupRun(cmd, autostart)
 		},
 	}
 	cmd.Flags().BoolVar(&send, "send", false, "on the computer you already use: confirm the new one from here")
+	cmd.Flags().BoolVar(&autostart, "autostart", false, "run 'jaira worker listen' by itself after login, as a systemd --user service, instead of here")
 	cmd.Flags().BoolVar(&check, "check", false, "say what is missing and the next command; changes nothing")
 	return cmd
 }
@@ -342,7 +347,7 @@ func setupState(cmd *cobra.Command, r *bufio.Reader, side string) (*remote.Node,
 	return node, st, nil
 }
 
-func setupRun(cmd *cobra.Command) error {
+func setupRun(cmd *cobra.Command, autostart bool) error {
 	w, r := cmd.OutOrStdout(), bufio.NewReader(cmd.InOrStdin())
 	node, st, err := setupState(cmd, r, sideRun)
 	if err != nil {
@@ -385,6 +390,9 @@ func setupRun(cmd *cobra.Command) error {
 		fmt.Fprintf(w, "max-workers set to %d, suggested for this computer; change it with: jaira worker max <n>\n", n)
 	}
 	fmt.Fprintln(w, "On the other computer run, if not done yet: jaira worker setup --send")
+	if autostart {
+		return installListen(cmd, node)
+	}
 	release := holdListen(node)
 	if release == nil {
 		fmt.Fprintln(w, "Done. 'jaira worker listen' runs here already.")
