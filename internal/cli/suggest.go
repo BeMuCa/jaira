@@ -93,3 +93,14 @@ func markedFirst(ts []*ticket.Ticket) {
 		}
 	}
 }
+
+// dropSuggest takes the mark off a ticket that comes back to the board. It was
+// not counted while it was away, so keeping it could exceed the limit.
+func dropSuggest(s *ticket.Store, id string) error {
+	t, err := s.Load(id)
+	if err != nil || !t.Suggest {
+		return err
+	}
+	_, err = s.Mutate(t.ID, func(t *ticket.Ticket) error { return t.Doc().Remove(ticket.FieldSuggest) })
+	return err
+}

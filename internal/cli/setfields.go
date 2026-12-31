@@ -217,6 +217,14 @@ func fieldChange(s *ticket.Store, who *people.List, assignments []string, append
 						return err
 					}
 				}
+				// A lane this board ends in finishes the ticket like a
+				// move does: the mark goes.
+				status, _, _ := t.Doc().Scalar(ticket.FieldStatus)
+				if l, ok := lanes.Get(status); ok && l.Terminal {
+					if err := t.Doc().Remove(ticket.FieldSuggest); err != nil {
+						return err
+					}
+				}
 				v = board
 			}
 			// mode is the one scalar with a closed set of values, and

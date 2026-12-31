@@ -22,7 +22,7 @@ related: []
 follows: 01MB2W3TMA85KDKAKYQDFPR3Z9
 commits: []
 created-at: 2026-12-30T12:38:21Z
-updated-at: 2026-12-31T00:43:47Z
+updated-at: 2026-12-31T01:11:00Z
 question: ""
 updated-by: Sascha
 worker-on: "73ae-5413-18d7-ffe3-8431 2026-12-31T00:00:08Z"
@@ -33,13 +33,13 @@ outcome-what: "New ticket field suggest: 'jaira set <id> suggest=true'; next and
 outcome-why: Among fresh tickets only age decided what to propose next.
 outcome-resolves: "DoD 1-5: next/list use the mark, started work stays first, limit of 5 keeps it meaningful, release note written."
 review-summary: none
-review-gaps: "removed: a dead Rejected check (List drops rejected tickets) and an extra ticket.Decode; kept: suggestLock as its own helper, the sort both of the list rows and of the printed table (two output paths)"
-hunt-verdict: "fail: the limit of 5 can be exceeded by bringing a finished or rejected ticket back; list honours the mark across lanes; --append breaks it"
-test-verdict: "pass: build, affected tests green, sixth refused, two writers: one refused (rc 3), broken ticket file does not block"
-round: 2
+review-gaps: "round 2: nothing to remove in the fix; suggestClosed replaces the inline terminal check; kept the terminal skip in the count for hand edits and merges"
+hunt-verdict: "fail: an archived marked ticket comes back by restore with its mark, 6 open marked"
+test-verdict: "pass: affected tests green, restore of a rejected ticket leaves 5 marked"
+round: 3
 back-from: testing
 back-by: lane
-back-count: 1
+back-count: 2
 ---
 
 # Die Tafel kann nicht sagen, was als naechstes vorgeschlagen werden soll
@@ -49,13 +49,13 @@ back-count: 1
 - [x] Ein Teamlead kann per CLI erfragen, welches Ticket als naechstes vorzuschlagen ist, und die Antwort beruht auf mehr als dem Alter
   proof: jaira next: internal/cli/flow.go:690; TestSuggestMarkOrdersAndIsLimited
 - [x] jaira next und jaira list beruecksichtigen das Ergebnis; Angefangenes wird weiterhin zuerst fertiggemacht
-  proof: internal/cli/flow.go sortByProgress (precedence, unworked, mark); internal/cli/tickets.go:678
+  proof: internal/cli/flow.go sortByProgress; internal/cli/suggest.go:80 markedFirst, internal/cli/tickets.go:678
 - [x] die gewaehlte Mechanik macht sichtbar oder verhindert, dass sie durch Ueberbenutzung wertlos wird
-  proof: internal/cli/suggest.go checkSuggestRoom: the sixth is refused; TestSuggestMarkOrdersAndIsLimited
+  proof: internal/cli/suggest.go:58; core/move/move.go:270 and core/ticket/store.go:763; TestSuggestMarkOrdersAndIsLimited
 - [x] core/release/notes/<ID>.md
   proof: core/release/notes/JJMX2F.md
 - [x] A mark 'suggest next' on a ticket, at most 5 at once, the sixth is refused and names the five; next/list prefer marked ones among tickets equally far along (decision person 2026-12-30)
-  proof: internal/cli/suggest.go:54; TestSuggestMarkOrdersAndIsLimited
+  proof: internal/cli/suggest.go:58; TestSuggestMarkOrdersAndIsLimited
 
 ## Options
 
@@ -85,3 +85,13 @@ back-count: 1
 - **2026-12-31 00:43 · Sascha** — hunt report: 3 findings, all change (1 blocker), notes on JJMX2F | read: the diff of all listed files, suggest.go and its test, and the paths around the hunks (fieldChange, set, list, next/sortByProgress, store list/mutate/lock); the large files were not read end to end | checked: 10 parallel marks on one tree and on two worktrees of a shared board gave exactly 5; not checked: the TUI and jaira web ordering, two clones syncing, the existing tests were not run
 - **2026-12-31 00:43 · Sascha** — bughunt: done at 23ff314d9 - first hunt, 3 findings (3 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/release/notes/JJMX2F.md core/ticket/schema.go core/validate/validate.go docs/COMMANDS.md internal/cli/flow.go internal/cli/setfields.go internal/cli/suggest.go internal/cli/suggest_test.go internal/cli/tickets.go
 - **2026-12-31 00:43 · Sascha** — worked: testing on sonnet-5-6 medium (by jaira move)
+- **2026-12-31 00:45 · Sascha** — fix after hunt: cause removed, not guarded: the mark is taken off when a ticket is finished (core/move) or rejected (StampRejection), so no way back can exceed 5; marking a finished ticket is refused; --append sets the value. Left: a hand-edited or merged status can still carry a mark.
+- **2026-12-31 00:45 · Sascha** — waiting: go test cli/move/ticket (background bbziq5pjb) since 00:45
+- **2026-12-31 01:07 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
+- **2026-12-31 01:08 · Sascha** — worked: critique on sonnet-5-6 medium (by jaira move)
+- **2026-12-31 01:08 · Sascha** — worked: optimize on sonnet-5-6 medium (by jaira move)
+- **2026-12-31 01:09 · Sascha** — waiting: bug hunt fix check (agent a3f311ffe1f952f05) since 01:09
+- **2026-12-31 01:10 · Sascha** — bughunt: change: blocker: core/ticket/store.go:1214 - class: a marked open ticket leaves the count without giving up the mark and comes back unchecked, so more than 5 open tickets carry it; restore (also internal/cli/suggest.go:55 is never asked) and, read only, 'set board=' into a board whose same lane is terminal and back (internal/cli/setfields.go:216); only finish and reject remove the mark; example: 5 marked, archive one, mark a sixth, restore the archived one - 'jaira list' shows 6 [suggest]; ran: jaira set x5 suggest=true, jaira archive, jaira set <6th> suggest=true, jaira restore <file>, jaira list (6 marks, exit 0)
+- **2026-12-31 01:10 · Sascha** — hunt report: 1 finding, 1 change (blocker), note on JJMX2F | read whole: core/move/move.go, core/ticket/store.go (lines 100-520 and the filing/listing parts; header and lock code too); as diff since 23ff314d9: the other six files | not checked: two clones merging a finish against a concurrent mark (documented sync limit), only the Suggest tests of internal/cli were run
+- **2026-12-31 01:10 · Sascha** — bughunt: done at 607ef19ff - fix check, 1 findings (1 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/move/move.go core/release/notes/JJMX2F.md core/ticket/schema.go core/ticket/store.go core/validate/validate.go docs/COMMANDS.md internal/cli/flow.go internal/cli/setfields.go internal/cli/suggest.go internal/cli/suggest_test.go internal/cli/tickets.go
+- **2026-12-31 01:11 · Sascha** — worked: testing on sonnet-5-6 medium (by jaira move)

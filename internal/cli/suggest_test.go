@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -92,6 +93,18 @@ func TestSuggestMarkOrdersAndIsLimited(t *testing.T) {
 	if _, err := runCLI(t, dir, "set", ids[1], "suggest=true"); err == nil || !strings.Contains(err.Error(), "finished") {
 		t.Errorf("marking a finished ticket: %v", err)
 	}
+	// A ticket put away keeps no mark when it comes back.
+	ok("set", ids[2], "suggest=true")
+	ok("archive", ids[2])
+	files, err := filepath.Glob(filepath.Join(dir, ".jaira", "archive", "*"+ids[2]+"-*.md"))
+	if err != nil || len(files) != 1 {
+		t.Fatalf("archived file: %v %v", files, err)
+	}
+	ok("restore", filepath.Base(files[0]))
+	if m := jsonCLI(t, dir, "show", ids[2]); m["suggest"] != false {
+		t.Errorf("a restored ticket kept the mark: %v", m["suggest"])
+	}
+
 	// The mark ranks within a lane and moves nothing across lanes: the done
 	// ticket keeps its place between the rows of the todo lane.
 	var rows []string
