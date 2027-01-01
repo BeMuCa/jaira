@@ -1,7 +1,7 @@
 ---
 id: 01MB4P9GTKE3RVH3EJZEJN9XCP
 title: Cockpit-Band für Sendungen von Hand ansehen
-status: backlog
+status: human
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -14,7 +14,7 @@ related: []
 follows: 01MAYY63GQRVDDQJKMTV0MTVN8
 commits: []
 created-at: 2026-12-30T23:59:13Z
-updated-at: 2027-01-01T22:06:52Z
+updated-at: 2027-01-01T22:06:53Z
 question: "Von Hand (braucht zwei Tickets einer Sendung): Cockpit-Marke und 'Accept all' ansehen: passt es?"
 updated-by: Alex
 ---
