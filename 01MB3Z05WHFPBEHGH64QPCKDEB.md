@@ -14,7 +14,7 @@ related: []
 follows: 01MAZ18HEJ6T00CSAXSKNDA9F2
 commits: []
 created-at: 2026-12-30T17:12:10Z
-updated-at: 2027-01-01T22:06:38Z
+updated-at: 2027-01-01T22:08:03Z
 question: "Von Hand: 'jaira worker setup' auf zwei echten Computern: klappt es?"
 updated-by: Alex
 ---
@@ -23,7 +23,8 @@ updated-by: Alex
 
 ## Definition of Done
 
-- [ ] seen by a person: on two real computers same code on both, listen starts
+- [x] seen by a person: on two real computers same code on both, listen starts
+  proof: the person ran it and said it works (2027-01-01)
 
 ## Options
 
