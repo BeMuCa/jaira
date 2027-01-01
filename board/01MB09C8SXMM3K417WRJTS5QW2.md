@@ -29,8 +29,10 @@ commits:
   - 5478a1a94db102a296b7ad2e7e4be1cd91ff4016
   - 71cfc4b3c3b7ac6cc20c3ae134d5017202aa24ff
   - 5954f89e32e20f99413b2509839c90dec97979a9
+  - c238e2ccb894508865deef41c2dce6701cf4f186
+  - 404d3cd8b6bab618afa56449c56f4f5d49fee027
 created-at: 2026-12-29T06:56:34Z
-updated-at: 2026-12-30T07:29:52Z
+updated-at: 2026-12-30T12:33:48Z
 updated-by: Sascha
 assignee: Sascha
 assigned-by: Sascha
@@ -220,3 +222,4 @@ angenommen:
 - note: elsewhere: core/queue/run_unix.go whole - time spent suspended counts as time worked, so such a run teaches too few cores; there before this change (c17cf60f3), new ticket
 - note: elsewhere: core/queue/queue.go registry - a process stopped in the moment it holds registry.lock stops the whole line until it is woken; rare (one hit in 729 stops, by the bug hunt), there before this change (805f91567), new ticket
 - **2026-12-30 07:29 · Sascha** — cockpit: accepted by the person, signoff -> done
+- **2026-12-30 08:38 · Sascha** — pr: no pull request of its own - teamlead (2026-12-30): goes into batch PR 3, whose CI runs the whole suite. Not pushed: origin/feat/ts5qw2 stays at 5954f89e3; the local branch has a clean merge of upstream/master (c238e2ccb). Own suite run stopped, no result.

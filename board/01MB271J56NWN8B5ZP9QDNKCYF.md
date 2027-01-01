@@ -18,7 +18,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:15Z
-updated-at: 2026-12-30T05:58:16Z
+updated-at: 2026-12-30T09:19:31Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -41,7 +41,7 @@ review-verdict-gaps: |-
   note: edge: internal/tui/reject.go:88 - in a terminal under 38 columns and at most 12 rows both buttons vanish: stacked they need 5 lines with the head and one reason line, the window has 4, and "…" stands in their place (run at 30x10, 36x12, 37x12; from 38 columns up both are there at every height tried). The keys still work and nothing is written wrongly; before the fix one cut button row was left there. Fix: drop the title line when the room is negative, and add 30x12 to TestTheRejectWindowSaysWhatHappens
   note: limit: in a low window (60x14, 120x8) the explanation is shortened or left out so that the buttons and the end of the reason stay in view; the comment on rejectWindow says so
   note: elsewhere: internal/tui/model.go:2367 (notify) - a background error message that arrives while a reason is typed closes the window and drops the text, and the next letters run as board keys (q closes the message, x archives the card under the cursor; jaira restore undoes it). The old prompt did the same; new ticket
-review-check: "1. cd ~/code/X_General/jaira-GZ9QM1 && D=$(mktemp -d) && PATH=$HOME/.local/go/bin:$PATH sh scripts/demoworld.sh \"$D\" && JAIRA_HOME=$D/home JAIRA_LANES_DIR=$D/home/lanes JAIRA_DEFAULT_BOARD=$D/home/default-board.md JAIRA_USER=Demo JAIRA_NO_UPDATE_CHECK=1 \"$D/bin/jaira\" -C \"$D/checkout-service\" board  (a throwaway demo board, none of your tickets)  2. press R - a window names the ticket, says it moves to .jaira/archive/ and how it comes back, and shows [ y reject ] and [ x cancel ]  3. type: yes, x and y are letters - all of it stands in the reason and the window stays open  4. press enter, then enter again - the buttons light up, nothing is rejected  5. press x - the window closes and the card is still in Backlog  6. press R, enter, y - a message says \"no reason given\" and names the file for jaira restore; the card is gone from the board"
+review-check: "1. im Terminal ~/jaira-demo/demo-tui6.sh starten, warten bis 'enter opens the board' da steht, enter - ein Wegwerf-Board mit vier Tickets, nichts davon ist echt; ein neuer Start stellt alles wieder her  2. R druecken - ein Fenster nennt das Ticket, sagt wohin es geht und wie man es zurueckholt  3. yx tippen - beide Buchstaben stehen in der Begruendung, sonst passiert nichts  4. zweimal enter - die Knoepfe leuchten, das Ticket ist noch da  5. x - das Fenster ist zu, das Ticket ist noch da  6. auf 'Reject me: a ticket with a file' gehen, R, enter, y - die Meldung sagt 'no reason given' und nennt die Datei fuer jaira restore; esc  7. auf 'Reject me: a ticket only on its ref' gehen, R - hier steht statt des Archivs der Ref und 'jaira pull'; esc"
 round: 2
 back-from: review
 back-by: lane
@@ -103,3 +103,4 @@ given-back: 0 before round 2
 - **2026-12-30 05:52 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-30 05:58 · Berk** — review: done at 9059d7cfa
 - **2026-12-30 05:58 · Berk** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-30 09:19 · Berk** — report: R asks in a window before it rejects | signoff, context unknown | open: seen by a person, notes in review-gaps

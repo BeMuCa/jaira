@@ -1,7 +1,7 @@
 ---
 id: 01MB271XS4AGKQQSA0TXE48MAA
 title: "Aus einer Notification zu jedem Ticket springen, das darin vorkommt"
-status: review
+status: signoff
 ready: true
 creator: Berk
 goal: "Wer in den Notifications eine Ticket-ID liest, kommt mit einer Taste zu diesem Ticket und mit esc zurueck."
@@ -15,7 +15,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T00:54:27Z
-updated-at: 2026-12-30T07:45:31Z
+updated-at: 2026-12-30T09:19:36Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
@@ -25,14 +25,20 @@ outcome-what: "m on a notification opens the ticket it names, in every section a
 outcome-why: "Only the ticket an entry is about could be opened, and on a question from a chat enter is taken by the answer."
 outcome-resolves: "internal/tui/notetickets.go, wired into keyComms and openChatRef. Checked: nothing is written but the seen mark as before; a ticket that cannot be read shows its error; input: no name, twice the same, whole ID, branch, more tickets than lines; text of others only leads to tickets that exist here."
 executed-by: opus-5-6 medium
-review-summary: none
-review-gaps: none
-test-verdict: "pass: go test ./internal/tui -run 'TestM|Chosen|Chat|Mention|Comms|Inbox|Logbook|Enter|Answer|Missing' green, the new tests fail without the corrections; real board in tmux: m on the entry naming two tickets lists both, enter opens the second, esc leads back to the entry; m on the question from a chat lists three. Failure path: an unknown or filed ticket is named in the footer, nothing opens. Writes nothing new. Item 6 left for the person; whole suite: not run (tests: affected)"
-hunt-verdict: "pass: closing hunt done at 39fd2b8cf, 3 readings, 1 blocker found and fixed, 1 small change finding as a note, 1 pre-existing (b on a blocker opens a file left behind); nothing on permissions or secrets"
-round: 2
-back-from: testing
+review-summary: "Delta review from 39fd2b8cf. The change as a whole: m on a notification opens the ticket it names, or shows a list when it names several, also on questions from chats; esc returns to the same notification. New since 39fd2b8cf: when a ticket is filed away or rejected, the footer now takes the place from the file it has just read, no longer from the index of the last reload. A ticket archived elsewhere while Comms is open is therefore named as \"in the archive\" at once instead of \"not on this board\". This closes the one fix-now finding of the previous review; its test fails on the old code and passes now."
+review-gaps: "note: elsewhere: internal/tui/model.go:2034 - a key in the ticket detail that opens another ticket uses store.Load: a blocker in the logbook gives \"not found\", or its left-behind file opens; there before this change, new ticket"
+test-verdict: "pass: go test ./internal/tui -run 'TestM|Chosen|Mention|Comms|Inbox|Logbook|Enter|Missing' green after the last correction, earlier rounds as noted; item 6 left for the person; whole suite: not run (tests: affected)"
+hunt-verdict: "pass: closing hunt done at 39fd2b8cf; stop-after-fix, no hunt in round 3"
+round: 3
+back-from: review
 back-by: lane
 back-count: 1
+review-verdict: "accept: the fix-now finding is closed and criteria 1 to 5 hold in tests and on the demo board; 6 is the person's; no blocker. The whole suite has not run on this state yet (tests: affected)"
+review-round: 3
+review-verdict-gaps: "note: elsewhere: internal/tui/model.go:2034 - a key in the ticket detail that opens another ticket uses store.Load: a blocker in the logbook gives \"not found\", or its left-behind file opens; there before this change, new ticket"
+review-check: "1. im Terminal ~/jaira-demo/demo-tui6.sh starten, warten bis 'enter opens the board' da steht, enter - ein Wegwerf-Board mit vier Tickets, nichts davon ist echt; ein neuer Start stellt alles wieder her  2. i, dann mit Pfeil runter auf '# review comment on your pull request' unter PR  3. m - eine Liste zeigt 'Rate limit the login' und 'Docs for the login'  4. Pfeil runter, enter - 'Docs for the login' geht auf; esc - du bist wieder auf derselben Meldung  5. mit Pfeil runter auf die Frage 'Which one first?' unter QUESTIONS FROM CHATS, m - die Liste zeigt drei Tickets  6. esc, dann enter - enter beantwortet die Frage wie bisher; esc"
+stop-after-fix: "true"
+given-back: 0 before round 3
 ---
 
 # Aus einer Notification zu jedem Ticket springen, das darin vorkommt
@@ -87,3 +93,14 @@ back-count: 1
 - **2026-12-30 07:44 · Berk** — hunt report: 1 finding (1 change, 0 blockers), a note on E48MAA | read whole: notetickets.go, notetickets_test.go, inbox.go, the release note; of inbox_test.go and view.go only the changed hunks and the helpers they use, of the rest of internal/tui, core/ticket, core/link, core/inbox, core/refsync and core/remote only the functions the change calls or is called by | not checked: the ref-only half of the finding (30 s) was read, not run; no real terminal, only rendered output at widths 10-200 and heights 4-29 (no crash); the touched tests pass with -race -count=3, the whole suite was not run
 - **2026-12-30 07:44 · Berk** — bughunt: done at 39fd2b8cf - closing hunt, 1 findings (1 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/release/notes/E48MAA.md internal/tui/inbox.go internal/tui/inbox_test.go internal/tui/notetickets.go internal/tui/notetickets_test.go internal/tui/view.go
 - **2026-12-30 07:45 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-30 07:51 · Berk** — review: done at 39fd2b8cf
+- **2026-12-30 07:51 · Berk** — review: fix-now: internal/tui/notetickets.go:92 - when LoadAnywhere found the ticket, take the place for the footer from t.Rejected and link.PlaceOf(path) instead of the index of the last reload; test: build the index, archive the ticket, then m and enter name the archive
+- **2026-12-30 07:51 · Berk** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-30 07:53 · Berk** — stop-after-fix set by the worker: the correction is under 50 lines and touches no lock and no parser. The place in the footer comes from the file just read.
+- **2026-12-30 07:53 · Berk** — worked: in-progress on opus-5-6 medium (by jaira move)
+- **2026-12-30 07:53 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-30 07:53 · Berk** — worked: optimize on opus-5-6 medium (by jaira move)
+- **2026-12-30 07:53 · Berk** — worked: critique on opus-5-6 medium (by jaira move)
+- **2026-12-30 07:57 · Berk** — review: done at 59dde7fdd
+- **2026-12-30 07:57 · Berk** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-30 09:19 · Berk** — report: m opens the tickets a notification names | signoff, context unknown | open: seen by a person, notes in review-gaps

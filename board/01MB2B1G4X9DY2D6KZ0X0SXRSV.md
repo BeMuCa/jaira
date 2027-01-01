@@ -16,7 +16,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-30T02:04:07Z
-updated-at: 2026-12-30T07:02:52Z
+updated-at: 2026-12-30T09:19:34Z
 updated-by: Berk
 claimed-by: 0SXRSV-worker
 claimed-at: 2026-12-30T06:57:10Z
@@ -41,7 +41,7 @@ review-verdict-gaps: |-
   note: edge: internal/tui/inbox.go:518 - draftTo cleans the text in pieces of 2000 bytes, so what lies across a cut is read wrongly: 666 zero-width spaces and one Japanese letter count as no draft, an invisible escape sequence across the cut counts as one (reproduced); 300000 zero-width spaces draw in 0.8 s. Only pasted invisible text gets there and the text itself is kept. Fix: clean the whole text once when the draft is set and keep the result; add the two cases to TestADraftIsMarkedWhereverItCameFrom
   note: edge: internal/tui/inbox.go:651 - a send that fails while a ticket opened from the chat is on the screen does not reload the people list, so back in the chat somebody listed only for that text is missing until the next reload or arrow key (reproduced); the text is kept. Fix: reload whenever the Chat tab is the one Comms returns to; add a test
   note: limit: a draft lives only while the board is open, as before; in a very narrow window the word draft is left out of the list, the text under the conversation still shows it
-review-check: "1. cd ~/code/X_General/jaira-GZ9QM1 && PATH=$HOME/.local/go/bin:$PATH go build -o ~/jaira-demo/jaira-0sx ./cmd/jaira && sed s/jaira-tui6/jaira-0sx/ ~/jaira-demo/demo-tui6.sh > ~/jaira-demo/demo-0sx.sh && bash ~/jaira-demo/demo-0sx.sh  (a throwaway board; wait for 'enter opens the board', press enter)  2. press i, then C (capital), enter, enter, type: half a thou - it stands in the line under the conversation with bob  3. press esc twice - under the conversation stands dimmed 'draft: half a thou', and the list says 'bob  draft'  4. press arrow down, then arrow up - on grace no draft is shown, back on bob it is there again  5. press enter once - the line is open with '> half a thou_', the cursor at its end  6. press enter - nothing is sent, above the line stands 'press enter again to send this'; type: ght and press enter - 'half a thought' stands in the conversation and the word draft is gone"
+review-check: "1. im Terminal ~/jaira-demo/demo-tui6.sh starten, warten bis 'enter opens the board' da steht, enter - ein Wegwerf-Board mit vier Tickets, nichts davon ist echt; ein neuer Start stellt alles wieder her  2. i, dann grosses C, enter, enter, 'half a thou' tippen - der Text steht in der Schreibzeile an bob  3. zweimal esc - unter der Unterhaltung steht grau 'draft: half a thou', in der Liste steht 'bob  draft'  4. Pfeil runter - bei grace steht kein Entwurf; Pfeil hoch - bei bob ist er wieder da  5. einmal enter - die Schreibzeile ist offen, der Cursor steht am Ende  6. noch einmal enter - es wird nichts gesendet, unten steht 'press enter again to send this'; weitertippen geht normal, esc laesst den Entwurf liegen"
 given-back: 0 before round 4
 ---
 
@@ -121,3 +121,4 @@ given-back: 0 before round 4
 - **2026-12-30 06:59 · Berk** — worked: testing on opus-5-6 medium (by jaira move)
 - **2026-12-30 07:02 · Berk** — review: done at 61b8aa116
 - **2026-12-30 07:02 · Berk** — worked: review on opus-5-6 medium (by jaira move)
+- **2026-12-30 09:19 · Berk** — report: drafts are seen and go on with one enter | signoff, context unknown | open: seen by a person, notes in review-gaps

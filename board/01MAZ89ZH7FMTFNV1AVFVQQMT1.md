@@ -1,7 +1,7 @@
 ---
 id: 01MAZ89ZH7FMTFNV1AVFVQQMT1
 title: "Checkliste: Reste aus 5AVTFV bei Ueberschriften ohne Leerzeichen und zitierten Ueberschriften"
-status: review
+status: done
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -16,12 +16,13 @@ blocked-by: []
 related: []
 follows: 01MAYSJ2YDZT2GK7RWE45AVTFV
 commits:
-  - 69370bed8db6152c812fab2b9b647c907f5205db
-  - afc0573fa59d52af9a81baa74bcb6fa10068e9cc
-  - 4cc572ea22f61a13bbc3a85d49333478ef1a27ed
   - a5f569f79cbf361ff2fdfac98fad8ecc3ee12524
+  - 4cc572ea22f61a13bbc3a85d49333478ef1a27ed
+  - afc0573fa59d52af9a81baa74bcb6fa10068e9cc
+  - 69370bed8db6152c812fab2b9b647c907f5205db
+  - c9eef2268e90155a623ef115b2db791bdc2a8f0c
 created-at: 2026-12-28T21:18:36Z
-updated-at: 2026-12-30T07:25:10Z
+updated-at: 2026-12-30T12:33:53Z
 updated-by: Sascha
 claimed-by: NVV6MG-2030702
 claimed-at: 2026-12-30T07:25:09Z
@@ -29,8 +30,13 @@ outcome-what: "quoted plan lines with more words stay text below Options; a quot
 outcome-why: "a quoted # line moved ticked options to the plan, or hid criteria from the move gate; list bullets were counted as notes"
 outcome-resolves: "rule commented above scanSections; cases in sections_test.go and noteslast_test.go; release note written"
 executed-by: sonnet-5-6 medium
-review-summary: none
-review-gaps: none
+review-summary: "One rule for which '#' line starts a checklist, written above scanSections. Below Options, a quoted (indented, fenced, commented) line starts a Plan only when it is a bare section name, so '## Plan the rollout' there stays text and ticked options stay options; a quoted name of Definition of Done or After done still counts. Below After done, a quoted '## Definition of Done' now starts criteria too, and the boxes below stay in After done, so the move into the last lane and the logbook both wait. 'jaira resume' and 'show --notes-last' count only dated notes and give each note whole."
+review-gaps: |-
+  note: edge: a box below a quoted Definition of Done under After done stands in both lists, so adding an after-done item there (AddItem in core/ticket/checklist.go) also adds a criterion; fix: insert after the last box that is in that one list only, with a test
+  note: limit: below Options a quoted plan heading with decoration (## Plan ##, Plan., **Plan**) is read as text; the rule counts bare names only, decided by the teamlead
+  note: limit: hand-written notes without a date are no longer counted by resume and show --notes-last
+  note: elsewhere: core/ticket/sections.go: a glued ##After done or ##Definition of Done below a Plan or DoD section opens nothing, so the logbook does not wait for its boxes; same before this change, new ticket
+  note: elsewhere: core/ticket/sections.go: #Plan or ##Plan: outside every section opens a plan that a glued ##Definition of Done below cannot leave; same before this change, new ticket
 test-verdict: "pass: at 69370bed8 core/ticket, core/gate, core/move, internal/wintrap, shipped-file check, internal/cli and internal/tui (selected -run), go vet ./core/ticket green. Whole suite not run yet."
 hunt-verdict: "pass: bughunt done at 69370bed8; 5 readings, the last finding (decorated quoted plan heading) is a known limit by teamlead decision; earlier blockers fixed; 1 pre-existing and 1 edge stay as notes"
 round: 4
@@ -38,6 +44,16 @@ back-from: testing
 back-by: lane
 back-count: "0"
 question: ""
+review-verdict: "accept: the five criteria are met and no blocker found; core/ticket, core/role shipped-files, wintrap and the covering internal/cli tests pass; the whole internal/cli package hit go test's 10-minute limit on a loaded machine and the whole suite was not run"
+review-round: 4
+review-check: "1. cd ~/projects/.worktrees/jaira-vqqmt1 && jaira queue run -- go test ./core/ticket -run TestSectionsOfHeadings -v  -> every case says PASS, ending in ok  2. jaira queue run -- go test ./internal/cli -run TestNotesAreReadPastALineThatIsNoSection -v  -> PASS: a list inside a note stays part of that note  3. go run ./cmd/jaira show VQQMT1 --notes-last 2  -> under Progress only the two newest dated notes are printed, the older ones are reported as hidden"
+review-verdict-gaps: |-
+  note: edge: a box below a quoted Definition of Done under After done stands in both lists, so adding an after-done item there (AddItem in core/ticket/checklist.go) also adds a criterion; fix: insert after the last box that is in that one list only, with a test
+  note: limit: below Options a quoted plan heading with decoration (## Plan ##, Plan., **Plan**) is read as text; the rule counts bare names only, decided by the teamlead
+  note: limit: hand-written notes without a date are no longer counted by resume and show --notes-last
+  note: elsewhere: core/ticket/sections.go: a glued ##After done or ##Definition of Done below a Plan or DoD section opens nothing, so the logbook does not wait for its boxes; same before this change, new ticket
+  note: elsewhere: core/ticket/sections.go: #Plan or ##Plan: outside every section opens a plan that a glued ##Definition of Done below cannot leave; same before this change, new ticket
+given-back: 0 before round 4
 ---
 
 # Checkliste: Reste aus 5AVTFV bei Ueberschriften ohne Leerzeichen und zitierten Ueberschriften
@@ -108,3 +124,8 @@ question: ""
 - **2026-12-30 07:23 · Sascha** — decision (teamlead 2026-12-30): hunt: known limit - the rule counts bare names only; a hand-written '## Plan ##' / '## Plan.' / '**Plan**' below Options is text. Go on to review.
 - **2026-12-30 07:24 · Sascha** — worked: testing on sonnet-5-6 medium (by jaira move)
 - **2026-12-30 07:24 · Sascha** — waiting: review (fresh agent) since 07:26
+- **2026-12-30 08:25 · Sascha** — review: done at 69370bed8
+- **2026-12-30 08:25 · Sascha** — worked: in-progress on sonnet-5-6 medium (by jaira move)
+- **2026-12-30 08:31 · Sascha** — waiting: review agent to finish its turn, then close its tab t1s7 (review-vqqmt1) since 08:31
+- **2026-12-30 08:36 · Sascha** — report: one rule for which '#' line opens a checklist (commented above scanSections), a quoted Definition of Done below After done counts in both lists, resume/show --notes-last count dated notes only; review accept, no fix-now | signoff, context ~90k of 1000k, cache warm 60 min after this answer | whole suite: not run yet; whole internal/cli hit go test's 10-minute limit on the loaded machine (covering tests pass); review-check step 3 (show --notes-last 2) not run by review; 5 review notes for acceptance
+- **2026-12-30 08:36 · Sascha** — Accepted from signoff: Alex 'можешь все принять' / 'ты сделаешь сам все' (2026-12-30).

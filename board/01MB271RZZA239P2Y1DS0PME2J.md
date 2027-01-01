@@ -1,7 +1,7 @@
 ---
 id: 01MB271RZZA239P2Y1DS0PME2J
 title: "Ziel eines Tickets ist allein verstaendlich, ohne andere Tickets oder Berichte zu kennen"
-status: testing
+status: signoff
 ready: true
 creator: Berk
 goal: "Ein Mensch, der nur Titel und Ziel eines Tickets liest, weiss, was am Ende anders ist und fuer wen."
@@ -21,25 +21,50 @@ commits:
   - 683c90a3c462472f91fb07e73367124d25f4869f
   - 88c7ec8fe200308c1dac34bfe425a4e7470c72fa
 created-at: 2026-12-30T00:54:22Z
-updated-at: 2026-12-30T07:48:18Z
+updated-at: 2026-12-30T08:36:54Z
 assignee: Berk
 assigned-by: Berk
 updated-by: Berk
-claimed-by: 0PME2J-worker
-claimed-at: 2026-12-30T07:37:31Z
+claimed-by: 0PME2J-review
+claimed-at: 2026-12-30T08:36:18Z
 outcome-what: "The agent block, the roles jaira and jaira-role-brainstorm and the brainstorm lane say that a goal stands on its own, with a bad and a good example; jaira create and jaira set warn on stderr about a goal that points at another ticket and write it all the same."
 outcome-why: "A goal read 'the same as ticket 8 without Herdr'; ticket 8 was a number in a report on one computer, so nobody understood it."
 outcome-resolves: "All five criteria, see the proofs. Checked: empty goal, line breaks, German and English, words that look like a handle, --json; a warning writes nothing."
-executed-by: opus-5-6 low
-review-summary: "none"
+executed-by: opus-5-6 medium
+review-summary: |-
+  Die Regel für das Ziel eines Tickets steht jetzt an vier Stellen, die ein Agent vor dem Anlegen liest: im Block, den jaira in AGENTS.md und CLAUDE.md schreibt, in den Rollen jaira und jaira-role-brainstorm und in der Lane brainstorm. Sie lautet: Wer nur Titel und Ziel liest, weiß, was am Ende anders ist und für wen; dazu je ein schlechtes und ein gutes Beispiel. Zusätzlich prüfen `jaira create` und `jaira set` das Ziel mit einem Suchmuster. Besteht es nur aus einem Verweis ("Dasselbe wie Ticket 8 ohne Herdr"), kommt ein Hinweis auf stderr mit dem Befehl zum Ändern. Geschrieben wird das Ziel immer, wie es getippt wurde, und der Exit-Code bleibt 0. Ein Ziel, das ein Ticket nur erwähnt und selbst etwas sagt, bleibt ohne Hinweis. Ein Handle wie ZX93X2 zählt nur, wenn es das Ticket gibt.
+  Volles Review, kein Delta. Selbst ausgeführt: die Ziel-Tests in internal/cli, core/board, core/lane, core/release, core/shipped, internal/wintrap und der Test der ausgelieferten Rollen, alle grün; dazu die Schritte unter review-check mit einem frischen Bau auf dem Wegwerf-Board. Die ganze Suite lief hier nicht.
 round: 5
 back-from: testing
 back-by: lane
 back-count: 3
-review-gaps: "own lookup of a handle replaced by handlesOf (internal/cli/pr.go), which also knows filed tickets; left: the handle shape stands in four packages as its own pattern, that was so before (core/pr, core/gitrepo, core/validate)"
-hunt-verdict: "fail: a narrowing word is taken for the end of the goal, whatever follows"
-test-verdict: "fail: criterion 3 is not met for such goals"
+review-gaps: |-
+  note: limit: some goals that say themselves what is wanted are still warned about: 'Wie Ticket 8, als Gast sieht man das Board nur lesend', 'Wie in Ticket 8, ohne Passwort kein Zugang', 'Everybody gets the same access to #12' (internal/cli/tickets.go pointer). Only a hint on stderr; the goal is written as typed.
+  note: limit: some goals that point away get no warning: 'Like ticket 8, but for Node.js', a handle in lower case, a second reference after an unknown one (internal/cli/tickets.go pointer).
+  note: pre-existing: 'jaira update' deletes a person's own text in CLAUDE.md or AGENTS.md when it quotes the start marker of jaira's block; filed as XVEA6R.
+  note: limit: häufige Verweise bleiben ohne Hinweis, sobald nach dem Ticket etwas anderes als ohne/für/without/for folgt: 'Dasselbe wie Ticket 8, aber auf Windows', 'Dasselbe wie Ticket 8 auf der Webseite', 'Same as ticket 8 on Windows' (ausprobiert, internal/cli/tickets.go pointer). Folgt aus der Regel "lieber keine Warnung als eine falsche".
+  note: limit: AGENTS.md und CLAUDE.md dieses Repositorys enthalten die Regel noch nicht; sie kommt mit dem nächsten 'jaira update' einer Version, die sie kennt. Board und Webseite warnen beim Schreiben eines Ziels nicht, verlangt waren create und set.
+  note: edge: docs/COMMANDS.md:204 nennt bei 'jaira create' die anderen Hinweise auf stderr, den neuen zum Ziel nicht, bei 'jaira set' ebenso; je ein Satz genügt.
+hunt-verdict: "pass: closing hunt at 163183e3b, 0 blockers; the open edges of the warning are notes in review-gaps, 1 pre-existing filed as XVEA6R"
+test-verdict: "pass: internal/cli green in 6 parts (exit 0 each), core/board, core/lane, core/release, core/shipped, internal/wintrap ok, shipped-history --check ok; criteria 1-5 checked in the tree; by hand on a scratch board: create and set warn on stderr and write (exit 0), a said goal is silent, an unknown ticket exits 5 and writes nothing, two parallel writers both land. Red and not from this change: 12 remote worker tests in core/role, red on the base e86fb847b too (one of them run there); their setup still expects 'jaira inbox' to publish a key. The whole suite was not run"
 blocker-rule: ""
+review-verdict: "accept: alle fünf Kriterien sind im Code erfüllt und ausprobiert; kein Blocker. Der Hinweis ist eine Hilfe und erkennt nicht jeden Verweis"
+review-round: 5
+review-verdict-gaps: |-
+  note: limit: some goals that say themselves what is wanted are still warned about: 'Wie Ticket 8, als Gast sieht man das Board nur lesend', 'Wie in Ticket 8, ohne Passwort kein Zugang', 'Everybody gets the same access to #12' (internal/cli/tickets.go pointer). Only a hint on stderr; the goal is written as typed.
+  note: limit: some goals that point away get no warning: 'Like ticket 8, but for Node.js', a handle in lower case, a second reference after an unknown one (internal/cli/tickets.go pointer).
+  note: pre-existing: 'jaira update' deletes a person's own text in CLAUDE.md or AGENTS.md when it quotes the start marker of jaira's block; filed as XVEA6R.
+  note: limit: häufige Verweise bleiben ohne Hinweis, sobald nach dem Ticket etwas anderes als ohne/für/without/for folgt: 'Dasselbe wie Ticket 8, aber auf Windows', 'Dasselbe wie Ticket 8 auf der Webseite', 'Same as ticket 8 on Windows' (ausprobiert, internal/cli/tickets.go pointer). Folgt aus der Regel "lieber keine Warnung als eine falsche".
+  note: limit: AGENTS.md und CLAUDE.md dieses Repositorys enthalten die Regel noch nicht; sie kommt mit dem nächsten 'jaira update' einer Version, die sie kennt. Board und Webseite warnen beim Schreiben eines Ziels nicht, verlangt waren create und set.
+  note: edge: docs/COMMANDS.md:204 nennt bei 'jaira create' die anderen Hinweise auf stderr, den neuen zum Ziel nicht, bei 'jaira set' ebenso; je ein Satz genügt.
+review-check: |-
+  1. Im Terminal: cd ~/code/X_General/jaira-2E5HTK && PATH=$HOME/.local/go/bin:$PATH go build -o ~/jaira-demo/jaira-2e5 ./cmd/jaira && ~/jaira-demo/demo-2e5.sh - das baut diesen Stand und öffnet ein Wegwerf-Board. Am Ende steht "Type the commands of the check". Der Befehl grace ist hier jaira für eine Testperson.
+  2. Ein Ziel, das nur auf ein anderes Ticket zeigt: grace create "Worker ohne Herdr" --goal "Dasselbe wie Ticket 8 ohne Herdr" - zuerst kommt ein Hinweis, der mit "jaira: the goal of" beginnt und "Ticket 8" nennt, danach trotzdem "Created" mit einer sechsstelligen ID.
+  3. Ein Ziel, das für sich allein verständlich ist: grace create "Worker im Fenster" --goal "Wer kein Herdr hat, kann trotzdem einen Worker starten" - es kommt "Created" und kein Hinweis "the goal of".
+  4. Dasselbe beim Ändern, <ID> ist die ID aus Schritt 3: grace set <ID> goal="Wie Ticket 8, nur fuer Windows" - der Hinweis kommt wieder, danach "Updated <ID>".
+  5. Ein Ticket nur erwähnen, mit derselben ID: grace set <ID> goal="Niemand verliert mehr Text, gefunden in <ID>" - es kommt "Updated <ID>" und kein Hinweis "the goal of".
+  6. Die Regel, die Agenten lesen: grep -A3 "stands on its own" $(dirname $(dirname $(which grace)))/grace/AGENTS.md - vier Zeilen mit einem schlechten Beispiel (Bad) und einem guten (Good). Danach exit: das Board wird gelöscht.
+given-back: 0 before round 5
 ---
 
 # Ziel eines Tickets ist allein verstaendlich, ohne andere Tickets oder Berichte zu kennen
@@ -103,3 +128,14 @@ blocker-rule: ""
 - **2026-12-30 07:48 · Berk** — critique and optimize in one pass over the third fix, diff read first: same pattern, a tighter end; nothing to shorten.
 - **2026-12-30 07:48 · Berk** — worked: critique on opus-5-6 low (by jaira move)
 - **2026-12-30 07:48 · Berk** — worked: optimize on opus-5-6 low (by jaira move)
+- **2026-12-30 07:52 · Berk** — bughunt: change: internal/cli/tickets.go:204 - class: a goal that goes on to say what is wanted is still warned about; (a) the tail ',\s+(?:als|as)\s' needs no narrowing before it and swallows any clause starting with as/als (new with 88c7ec8fe, contradicts the comment at :197-199); example: 'Wie Ticket 8, als Gast sieht man das Board nur lesend', 'Like ticket 8, as a guest you can only read the board'; (b) a full clause of up to three words after ohne/for passes as narrowing; example: 'Wie in Ticket 8, ohne Passwort kein Zugang', 'As in ticket 8, for guests read-only'. Effect: a wrong stderr hint, the goal is written as typed. Not a blocker. ran: go test -overlay probe of goalPointsAway (all four warn=true)
+- **2026-12-30 07:52 · Berk** — bughunt: change: internal/cli/tickets.go:204 - class: a pointer goal whose narrowing names something with . , : ; in it is no longer warned about, because narrowing words exclude those characters and must reach the end; example: 'Like ticket 8, but for Node.js', 'Wie Ticket 8, nur ohne .jaira/lanes' (both matched the pattern of 683c90a3c). Effect: a missing hint only. Not a blocker. ran: go test -overlay probe of goalPointsAway (warns=false)
+- **2026-12-30 07:52 · Berk** — hunt report: 2 findings, both change, 0 blockers, as bughunt notes on 0PME2J | read as a diff since 683c90a3c: internal/cli/tickets.go (pointer, goalPointsAway, warnOfGoal and its 2 callers), internal/cli/goal_test.go; the 2 goal tests pass | not checked: the rest of internal/cli (no suite run, another one was going on); no concurrency, error-path or permission surface in the correction
+- **2026-12-30 07:52 · Berk** — bughunt: done at 88c7ec8fe - fix check, 2 findings (2 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: .claude/skills/jaira/SKILL.md .jaira/lanes/brainstorm.md core/board/announce.go core/board/announce_test.go core/lane/builtin/05-brainstorm.md core/release/notes/0PME2J.md core/role/builtin/jaira-role-brainstorm/SKILL.md core/role/jaira/SKILL.md core/shipped/lanes/brainstorm.0d6a105f8d5178d8.md.gz core/shipped/shipped.sha256 internal/cli/goal_test.go internal/cli/tickets.go
+- **2026-12-30 07:57 · Berk** — bughunt: change: internal/cli/tickets.go:200 - class: the likeness branch takes "to" after "same", so a goal whose "to #N / to ticket N" only names where something goes or who gets it is warned about as pointing away, though it says itself what is wanted ("to" belongs to "identical to"); example: "Everybody gets the same access to #12", "Add the same label to ticket 8", "Move the same file as ticket 8" is the neighbouring "as" case; a hint on stderr only, the goal is written - not a blocker; ran: the regex copied from tickets.go in a probe program, and jaira create --goal "Everybody gets the same access to #12" (warns, exit 0)
+- **2026-12-30 07:57 · Berk** — hunt report: 1 finding, change, not a blocker, note above | read whole: all 12 listed files (both SKILL.md copies and both brainstorm lane copies are byte-identical, the .gz matches the lane, manifest holds the current hashes); core/release, core/board, core/shipped tests and the two goal tests of internal/cli pass | not checked: the rest of the internal/cli suite (another run was going on); web and TUI goal writes give no warning, the release note promises it for create and set only
+- **2026-12-30 07:57 · Berk** — bughunt: done at 163183e3b - closing hunt, 1 findings (1 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: .claude/skills/jaira/SKILL.md .jaira/lanes/brainstorm.md core/board/announce.go core/board/announce_test.go core/lane/builtin/05-brainstorm.md core/release/notes/0PME2J.md core/role/builtin/jaira-role-brainstorm/SKILL.md core/role/jaira/SKILL.md core/shipped/lanes/brainstorm.0d6a105f8d5178d8.md.gz core/shipped/shipped.sha256 internal/cli/goal_test.go internal/cli/tickets.go
+- **2026-12-30 07:58 · Berk** — waiting: full run of the affected tests since 08:58
+- **2026-12-30 08:32 · Berk** — worked: testing on opus-5-6 low (by jaira move)
+- **2026-12-30 08:36 · Berk** — review: done at 163183e3b
+- **2026-12-30 08:36 · Berk** — worked: review on opus-5-6 medium (by jaira move)

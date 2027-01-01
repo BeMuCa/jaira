@@ -18,7 +18,8 @@ related: []
 follows: 01MB271RZZA239P2Y1DS0PME2J
 commits: []
 created-at: 2026-12-30T06:53:01Z
-updated-at: 2026-12-30T06:53:01Z
+updated-at: 2026-12-30T19:15:01Z
+updated-by: Sascha
 ---
 
 # Eigener Text in CLAUDE.md und AGENTS.md bleibt stehen, auch wenn er die Marker von jaira zitiert
@@ -39,4 +40,4 @@ updated-at: 2026-12-30T06:53:01Z
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 ## Progress
-
+- **2026-12-30 19:15 · Sascha** — bughunt FPR3Z9 (pre-existing, 2026-12-30): core/board/announce.go:732-760 - Start-Marker ohne Ende-Marker (oder Marker im Text darueber zitiert): zweiter 'jaira update' loescht den Text des Nutzers dazwischen (im Wegwerf-Repo nachgestellt). Auch announce.go:627-672 nimmt nur LF an (CRLF: Import bleibt stehen).
