@@ -13,12 +13,11 @@ context: |-
 definition-of-done: "Karte und Ticket-Ansicht haben 'Move', das die moeglichen Lanes nennt; es gelten dieselben Regeln wie bei 'jaira move'; Test"
 tags:
   - web
-blocked-by:
-  - 01MAYVV43QR8P3GG72BXGZCHG4
+blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T17:40:58Z
-updated-at: 2027-01-01T22:08:43Z
+updated-at: 2027-01-01T22:08:48Z
 updated-by: Alex
 ---
 
