@@ -18,7 +18,7 @@ related: []
 follows: 01MAYY68ZR4F3NQ86CWV3777YG
 commits: []
 created-at: 2026-12-31T04:23:23Z
-updated-at: 2027-01-01T21:43:19Z
+updated-at: 2027-01-01T21:43:39Z
 updated-by: Alex
 ---
 
@@ -38,4 +38,4 @@ updated-by: Alex
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 ## Progress
-
+- **2027-01-01 21:43 · Alex** — 2027-01-01 teamlead: collecting started, from real work only, no extra runs. Baseline seen in another project of the same person: 2-3 full runs per shipment, longest part of one run 2.5-3 min warm, about 8 min cold; the shared run ('ship test') is not on there yet. Raw numbers stay on this computer (public board).
