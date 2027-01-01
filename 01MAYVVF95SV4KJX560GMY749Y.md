@@ -1,7 +1,7 @@
 ---
 id: 01MAYVVF95SV4KJX560GMY749Y
 title: "jaira web: ein Ticket in eine andere Lane bewegen, mit klarer Absage"
-status: backlog
+status: todo
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T17:40:58Z
-updated-at: 2027-01-01T22:08:55Z
+updated-at: 2027-01-01T22:08:56Z
 updated-by: Alex
 ---
 
