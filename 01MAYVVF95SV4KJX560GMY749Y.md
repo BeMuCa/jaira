@@ -1,7 +1,7 @@
 ---
 id: 01MAYVVF95SV4KJX560GMY749Y
 title: "jaira web: ein Ticket in eine andere Lane bewegen, mit klarer Absage"
-status: critique
+status: optimize
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T17:40:58Z
-updated-at: 2027-01-01T23:46:34Z
+updated-at: 2027-01-01T23:46:35Z
 updated-by: Alex
 worker-on: "73ae-5413-18d7-ffe3-8431 2027-01-01T22:09:04Z"
 claimed-by: NVV6MG-3447835
@@ -88,3 +88,4 @@ back-count: 1
 - **2027-01-01 23:35 · Alex** — testing: classes = the four bughunt notes of 2027-01-01; fix at cause: gates on the ticket's worktree; race as refusal like SetAssignee; fill only what the gate reads (plan = checklist); parking/question lanes offered.
 - **2027-01-01 23:35 · Alex** — worked: optimize on sonnet-5-6 medium (by jaira move)
 - **2027-01-01 23:46 · Alex** — worked: in-progress on sonnet-5-6 medium (by jaira move)
+- **2027-01-01 23:46 · Alex** — worked: critique on sonnet-5-6 medium (by jaira move)
