@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T17:40:58Z
-updated-at: 2027-01-01T23:08:29Z
+updated-at: 2027-01-01T23:08:33Z
 updated-by: Alex
 worker-on: "73ae-5413-18d7-ffe3-8431 2027-01-01T22:09:04Z"
 claimed-by: NVV6MG-3447835
@@ -51,7 +51,7 @@ executed-by: sonnet-5-6 medium
 
 <Steps, in order — filled in by the pre-process step, or by you.>
 
-- [ ] move.Request.Check + gateEnv herausziehen
+- [x] move.Request.Check + gateEnv herausziehen
 - [ ] webSource.Move + Source/TicketDetail + change kind move; Go-Tests
 - [ ] UI: Move-Panel in Ticket-Ansicht und Karte; dist neu bauen
 - [ ] Release-Note, Hilfetext jaira web
