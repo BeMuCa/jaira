@@ -1,7 +1,7 @@
 ---
 id: 01MAYVVF95SV4KJX560GMY749Y
 title: "jaira web: ein Ticket in eine andere Lane bewegen, mit klarer Absage"
-status: in-progress
+status: critique
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -87,3 +87,4 @@ back-count: 1
 - **2027-01-01 23:34 · Alex** — bughunt: done at 1e600f54b - first hunt, 4 findings (4 change, 3 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/move/move.go core/release/notes/MY749Y.md core/web/phone.go core/web/ui/dist/assets/index-BDwFyY9F.js core/web/ui/dist/index.html core/web/ui/src/entities/phone/api/change.ts core/web/ui/src/entities/ticket/index.ts core/web/ui/src/entities/ticket/model/types.ts core/web/ui/src/entities/ticket/ui/BoardCard.svelte core/web/ui/src/features/move-ticket/api/move.ts core/web/ui/src/features/move-ticket/index.ts core/web/ui/src/features/move-ticket/model/fields.ts core/web/ui/src/features/move-ticket/ui/MovePanel.svelte core/web/ui/src/features/write-ticket/index.ts core/web/ui/src/pages/review/ui/ReviewPage.svelte core/web/ui/src/shared/api/http.ts core/web/ui/src/shared/api/index.ts core/web/ui/src/widgets/board/ui/Board.svelte core/web/ui/src/widgets/ticket-details/ui/TicketDetails.svelte core/web/web.go core/web/web_test.go core/web/write.go docs/COMMANDS.md internal/cli/checklist.go internal/cli/root.go internal/cli/web.go internal/cli/web_move.go internal/cli/web_move_test.go internal/cli/web_source.go
 - **2027-01-01 23:35 · Alex** — testing: classes = the four bughunt notes of 2027-01-01; fix at cause: gates on the ticket's worktree; race as refusal like SetAssignee; fill only what the gate reads (plan = checklist); parking/question lanes offered.
 - **2027-01-01 23:35 · Alex** — worked: optimize on sonnet-5-6 medium (by jaira move)
+- **2027-01-01 23:46 · Alex** — worked: in-progress on sonnet-5-6 medium (by jaira move)
