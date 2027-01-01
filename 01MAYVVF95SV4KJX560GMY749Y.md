@@ -1,7 +1,7 @@
 ---
 id: 01MAYVVF95SV4KJX560GMY749Y
 title: "jaira web: ein Ticket in eine andere Lane bewegen, mit klarer Absage"
-status: testing
+status: in-progress
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T17:40:58Z
-updated-at: 2027-01-01T23:35:57Z
+updated-at: 2027-01-01T23:35:58Z
 updated-by: Alex
 worker-on: "73ae-5413-18d7-ffe3-8431 2027-01-01T22:09:04Z"
 claimed-by: NVV6MG-3447835
@@ -30,6 +30,10 @@ review-summary: none
 review-gaps: "removed a redundant RefusedMove special case and two unreachable conditions; shared appendItems with 'jaira dod --add'. Left: MoveTicket's push block mirrors SetAssignee's (which has its own ref-only path)"
 hunt-verdict: "fail: bughunt at 1e600f54b: 3 change blockers (git gates read the wrong checkout; lost push race reported as moved; plan fill writes a junk key) and blocked/human never offered"
 test-verdict: "fail: hunt blockers; own passes green (tests, two concurrent moves: one 200 one 409, replay 409)"
+round: 2
+back-from: testing
+back-by: lane
+back-count: 1
 ---
 
 # jaira web: ein Ticket in eine andere Lane bewegen, mit klarer Absage
@@ -82,3 +86,4 @@ test-verdict: "fail: hunt blockers; own passes green (tests, two concurrent move
 - **2027-01-01 23:34 · Alex** — hunt report: 4 findings, all change, 3 blockers, notes on MY749Y; concurrency, error paths, input, permissions checked | read: web_move.go and move.go whole, write.go, phone.go and the move UI sources; other listed files as the diff; dist bundle only string-checked | not checked: bundle rebuilt from source, UI in a real browser; I saw the ticket file name (title) in a git diff --stat, no ticket content
 - **2027-01-01 23:34 · Alex** — bughunt: done at 1e600f54b - first hunt, 4 findings (4 change, 3 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/move/move.go core/release/notes/MY749Y.md core/web/phone.go core/web/ui/dist/assets/index-BDwFyY9F.js core/web/ui/dist/index.html core/web/ui/src/entities/phone/api/change.ts core/web/ui/src/entities/ticket/index.ts core/web/ui/src/entities/ticket/model/types.ts core/web/ui/src/entities/ticket/ui/BoardCard.svelte core/web/ui/src/features/move-ticket/api/move.ts core/web/ui/src/features/move-ticket/index.ts core/web/ui/src/features/move-ticket/model/fields.ts core/web/ui/src/features/move-ticket/ui/MovePanel.svelte core/web/ui/src/features/write-ticket/index.ts core/web/ui/src/pages/review/ui/ReviewPage.svelte core/web/ui/src/shared/api/http.ts core/web/ui/src/shared/api/index.ts core/web/ui/src/widgets/board/ui/Board.svelte core/web/ui/src/widgets/ticket-details/ui/TicketDetails.svelte core/web/web.go core/web/web_test.go core/web/write.go docs/COMMANDS.md internal/cli/checklist.go internal/cli/root.go internal/cli/web.go internal/cli/web_move.go internal/cli/web_move_test.go internal/cli/web_source.go
 - **2027-01-01 23:35 · Alex** — testing: classes = the four bughunt notes of 2027-01-01; fix at cause: gates on the ticket's worktree; race as refusal like SetAssignee; fill only what the gate reads (plan = checklist); parking/question lanes offered.
+- **2027-01-01 23:35 · Alex** — worked: optimize on sonnet-5-6 medium (by jaira move)
