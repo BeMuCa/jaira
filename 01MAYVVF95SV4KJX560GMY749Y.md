@@ -1,7 +1,7 @@
 ---
 id: 01MAYVVF95SV4KJX560GMY749Y
 title: "jaira web: ein Ticket in eine andere Lane bewegen, mit klarer Absage"
-status: in-progress
+status: critique
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T17:40:58Z
-updated-at: 2027-01-01T23:08:57Z
+updated-at: 2027-01-01T23:08:58Z
 updated-by: Alex
 worker-on: "73ae-5413-18d7-ffe3-8431 2027-01-01T22:09:04Z"
 claimed-by: NVV6MG-3447835
@@ -66,3 +66,4 @@ outcome-resolves: "All six DoD items, tests in internal/cli/web_move_test.go, di
 - **2027-01-01 22:11 · Alex** — decision (worker 2027-01-01): Move geht nur signiert ueber POST /api/changes kind=move (keine unsignierte Route, also auch auf 127.0.0.1 nichts ohne Geraet); move.Move + gleiche Gates, ByPerson; aus Lanes mit requires-human-exit/requires-question kein Move; Lanes = alle des Boards auf dem Pfad des Tickets; nur LEERE fehlende Felder nachtragbar; Stand per Hash, geprueft im Schreibvorgang.
 - **2027-01-01 22:37 · Alex** — waiting: npm ci/check/test/build in jaira queue (background task b2k8s803m) since 22:37
 - **2027-01-01 23:02 · Alex** — waiting: go test ./internal/cli (subset) in jaira queue (background bh9wvayz3) since 23:02
+- **2027-01-01 23:08 · Alex** — worked: in-progress on sonnet-5-6 medium (by jaira move)
