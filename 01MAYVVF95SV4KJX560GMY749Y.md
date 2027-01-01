@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T17:40:58Z
-updated-at: 2027-01-01T23:08:24Z
+updated-at: 2027-01-01T23:08:29Z
 updated-by: Alex
 worker-on: "73ae-5413-18d7-ffe3-8431 2027-01-01T22:09:04Z"
 claimed-by: NVV6MG-3447835
@@ -39,7 +39,8 @@ executed-by: sonnet-5-6 medium
   proof: TestATicketAPersonDecidesOnIsNotMovedFromTheTicketView
 - [x] Hat sich das Ticket inzwischen geaendert, wird nichts bewegt und die Seite zeigt den neuen Stand; Test
   proof: TestAMoveOnAnOlderStateMovesNothing (core/move Request.Check)
-- [ ] dist neu gebaut; core/release/notes/<ID>.md
+- [x] dist neu gebaut; core/release/notes/<ID>.md
+  proof: core/web/ui/dist/assets/index-BDwFyY9F.js; core/release/notes/MY749Y.md
 
 ## Options
 
