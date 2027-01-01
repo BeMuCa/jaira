@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T17:40:58Z
-updated-at: 2027-01-01T23:34:55Z
+updated-at: 2027-01-01T23:35:45Z
 updated-by: Alex
 worker-on: "73ae-5413-18d7-ffe3-8431 2027-01-01T22:09:04Z"
 claimed-by: NVV6MG-3447835
@@ -28,6 +28,8 @@ outcome-why: Ticket could not be moved from phone or browser without a terminal
 outcome-resolves: "All six DoD items, tests in internal/cli/web_move_test.go, dist rebuilt, release note"
 review-summary: none
 review-gaps: "removed a redundant RefusedMove special case and two unreachable conditions; shared appendItems with 'jaira dod --add'. Left: MoveTicket's push block mirrors SetAssignee's (which has its own ref-only path)"
+hunt-verdict: "fail: bughunt at 1e600f54b: 3 change blockers (git gates read the wrong checkout; lost push race reported as moved; plan fill writes a junk key) and blocked/human never offered"
+test-verdict: "fail: hunt blockers; own passes green (tests, two concurrent moves: one 200 one 409, replay 409)"
 ---
 
 # jaira web: ein Ticket in eine andere Lane bewegen, mit klarer Absage
