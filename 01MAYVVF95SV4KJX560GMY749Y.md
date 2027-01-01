@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T17:40:58Z
-updated-at: 2027-01-01T23:08:58Z
+updated-at: 2027-01-01T23:09:28Z
 updated-by: Alex
 worker-on: "73ae-5413-18d7-ffe3-8431 2027-01-01T22:09:04Z"
 claimed-by: NVV6MG-3447835
@@ -67,3 +67,4 @@ outcome-resolves: "All six DoD items, tests in internal/cli/web_move_test.go, di
 - **2027-01-01 22:37 · Alex** — waiting: npm ci/check/test/build in jaira queue (background task b2k8s803m) since 22:37
 - **2027-01-01 23:02 · Alex** — waiting: go test ./internal/cli (subset) in jaira queue (background bh9wvayz3) since 23:02
 - **2027-01-01 23:08 · Alex** — worked: in-progress on sonnet-5-6 medium (by jaira move)
+- **2027-01-01 23:09 · Alex** — critique: nichts Blockierendes. Stehen gelassen: MovePanel holt read_only ueber features/write-ticket (Feature-auf-Feature-Import); ein signiertes Geraet gilt wie ein Mensch am Terminal (ByPerson), kann also wie 'jaira move' dort ueber signoff springen; Kurzweg-Umleitung wird nur als 'Moved to <lane>' gemeldet.
