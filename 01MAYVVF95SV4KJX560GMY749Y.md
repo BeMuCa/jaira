@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T17:40:58Z
-updated-at: 2027-01-01T23:46:35Z
+updated-at: 2027-01-01T23:56:33Z
 updated-by: Alex
 worker-on: "73ae-5413-18d7-ffe3-8431 2027-01-01T22:09:04Z"
 claimed-by: NVV6MG-3447835
@@ -89,3 +89,4 @@ back-count: 1
 - **2027-01-01 23:35 · Alex** — worked: optimize on sonnet-5-6 medium (by jaira move)
 - **2027-01-01 23:46 · Alex** — worked: in-progress on sonnet-5-6 medium (by jaira move)
 - **2027-01-01 23:46 · Alex** — worked: critique on sonnet-5-6 medium (by jaira move)
+- **2027-01-01 23:56 · Alex** — waiting: go test core/gate core/move core/web in jaira queue (background bqcg4bkt0) since 23:56
