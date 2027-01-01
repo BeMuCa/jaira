@@ -1,7 +1,7 @@
 ---
 id: 01MAYVVF95SV4KJX560GMY749Y
 title: "jaira web: ein Ticket in eine andere Lane bewegen, mit klarer Absage"
-status: optimize
+status: testing
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T17:40:58Z
-updated-at: 2027-01-01T23:11:28Z
+updated-at: 2027-01-01T23:11:29Z
 updated-by: Alex
 worker-on: "73ae-5413-18d7-ffe3-8431 2027-01-01T22:09:04Z"
 claimed-by: NVV6MG-3447835
@@ -71,3 +71,4 @@ review-gaps: "removed a redundant RefusedMove special case and two unreachable c
 - **2027-01-01 23:08 · Alex** — worked: in-progress on sonnet-5-6 medium (by jaira move)
 - **2027-01-01 23:09 · Alex** — critique: nichts Blockierendes. Stehen gelassen: MovePanel holt read_only ueber features/write-ticket (Feature-auf-Feature-Import); ein signiertes Geraet gilt wie ein Mensch am Terminal (ByPerson), kann also wie 'jaira move' dort ueber signoff springen; Kurzweg-Umleitung wird nur als 'Moved to <lane>' gemeldet.
 - **2027-01-01 23:09 · Alex** — worked: critique on sonnet-5-6 medium (by jaira move)
+- **2027-01-01 23:11 · Alex** — worked: optimize on sonnet-5-6 medium (by jaira move)
