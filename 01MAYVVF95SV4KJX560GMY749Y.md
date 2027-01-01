@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T17:40:58Z
-updated-at: 2027-01-01T23:08:09Z
+updated-at: 2027-01-01T23:08:12Z
 updated-by: Alex
 worker-on: "73ae-5413-18d7-ffe3-8431 2027-01-01T22:09:04Z"
 claimed-by: NVV6MG-3447835
@@ -31,7 +31,8 @@ executed-by: sonnet-5-6 medium
 
 - [x] Karte und Ticket-Ansicht haben 'Move', das die moeglichen Lanes nennt; es gelten dieselben Regeln wie bei 'jaira move'; Test
   proof: internal/cli/web_move_test.go TestTheTicketViewNamesItsLanesAndASignedMoveMakesOne; card button core/web/ui/src/entities/ticket/ui/BoardCard.svelte
-- [ ] Eine Absage nennt jeden Grund in einfachen Worten und laesst das fehlende Feld gleich eintragen; Test
+- [x] Eine Absage nennt jeden Grund in einfachen Worten und laesst das fehlende Feld gleich eintragen; Test
+  proof: TestARefusedMoveNamesEveryReasonAndTakesTheMissingFields; internal/cli/web_move.go plainRefusals, features/move-ticket/ui/MovePanel.svelte
 - [ ] Jede Bewegung verlangt die Unterschrift eines angemeldeten Geraets, auch auf 127.0.0.1; ein lokales Programm ohne sie bewegt nichts; Test
 - [ ] Aus einer Lane, in der ein Mensch entscheidet, geht es nur ueber Accept und Give back wie heute; Test
 - [ ] Hat sich das Ticket inzwischen geaendert, wird nichts bewegt und die Seite zeigt den neuen Stand; Test
