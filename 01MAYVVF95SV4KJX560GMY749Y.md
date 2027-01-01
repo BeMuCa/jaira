@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T17:40:58Z
-updated-at: 2027-01-01T22:09:40Z
+updated-at: 2027-01-01T22:09:46Z
 updated-by: Alex
 worker-on: "73ae-5413-18d7-ffe3-8431 2027-01-01T22:09:04Z"
 claimed-by: NVV6MG-3447835
@@ -47,3 +47,4 @@ claimed-at: 2027-01-01T22:09:40Z
 ## Progress
 - **2026-12-28 17:42 · Sascha** — Alex 2026-12-28: bewegt Tickets nie selbst, die Felder dabei fuellt ein Agent aus. Damit fehlt der Grund fuer dieses Ticket; nicht bauen.
 - **2027-01-01 22:08 · Alex** — Person 2027-01-01: 'do MY749Y' - this replaces the 2026-12-28 'do not build' note. Teamlead: subagents on sonnet/haiku; blockers only, edges as notes; touched tests through 'heavy'; never open or take PR 392's page code; push to origin, no PR.
+- **2027-01-01 22:09 · Alex** — parent session: uds:/run/user/1001/cc-socks/2335185.sock
