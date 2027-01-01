@@ -1,7 +1,7 @@
 ---
 id: 01MB3Z05WHFPBEHGH64QPCKDEB
 title: "Nach dem Update: 'jaira worker setup' auf zwei echten Computern pruefen"
-status: backlog
+status: human
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -14,7 +14,7 @@ related: []
 follows: 01MAZ18HEJ6T00CSAXSKNDA9F2
 commits: []
 created-at: 2026-12-30T17:12:10Z
-updated-at: 2027-01-01T22:06:36Z
+updated-at: 2027-01-01T22:06:38Z
 question: "Von Hand: 'jaira worker setup' auf zwei echten Computern: klappt es?"
 updated-by: Alex
 ---
