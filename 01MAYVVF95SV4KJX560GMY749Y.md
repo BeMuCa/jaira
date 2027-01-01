@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T17:40:58Z
-updated-at: 2027-01-01T22:11:15Z
+updated-at: 2027-01-01T22:11:19Z
 updated-by: Alex
 worker-on: "73ae-5413-18d7-ffe3-8431 2027-01-01T22:09:04Z"
 claimed-by: NVV6MG-3447835
@@ -44,6 +44,8 @@ executed-by: sonnet-5-6 medium
 ## Plan
 
 <Steps, in order — filled in by the pre-process step, or by you.>
+
+- [ ] move.Request.Check + gateEnv herausziehen
 
 ## Progress
 - **2026-12-28 17:42 · Sascha** — Alex 2026-12-28: bewegt Tickets nie selbst, die Felder dabei fuellt ein Agent aus. Damit fehlt der Grund fuer dieses Ticket; nicht bauen.
