@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T17:40:58Z
-updated-at: 2027-01-01T22:11:32Z
+updated-at: 2027-01-01T22:37:05Z
 updated-by: Alex
 worker-on: "73ae-5413-18d7-ffe3-8431 2027-01-01T22:09:04Z"
 claimed-by: NVV6MG-3447835
@@ -55,3 +55,4 @@ executed-by: sonnet-5-6 medium
 - **2027-01-01 22:08 · Alex** — Person 2027-01-01: 'do MY749Y' - this replaces the 2026-12-28 'do not build' note. Teamlead: subagents on sonnet/haiku; blockers only, edges as notes; touched tests through 'heavy'; never open or take PR 392's page code; push to origin, no PR.
 - **2027-01-01 22:09 · Alex** — parent session: uds:/run/user/1001/cc-socks/2335185.sock
 - **2027-01-01 22:11 · Alex** — decision (worker 2027-01-01): Move geht nur signiert ueber POST /api/changes kind=move (keine unsignierte Route, also auch auf 127.0.0.1 nichts ohne Geraet); move.Move + gleiche Gates, ByPerson; aus Lanes mit requires-human-exit/requires-question kein Move; Lanes = alle des Boards auf dem Pfad des Tickets; nur LEERE fehlende Felder nachtragbar; Stand per Hash, geprueft im Schreibvorgang.
+- **2027-01-01 22:37 · Alex** — waiting: npm ci/check/test/build in jaira queue (background task b2k8s803m) since 22:37
