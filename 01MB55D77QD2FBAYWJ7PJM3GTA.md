@@ -18,7 +18,8 @@ related: []
 follows: 01MAYY68ZR4F3NQ86CWV3777YG
 commits: []
 created-at: 2026-12-31T04:23:23Z
-updated-at: 2026-12-31T04:23:23Z
+updated-at: 2027-01-01T21:43:18Z
+updated-by: Alex
 ---
 
 # Lieferungs-Testlauf an drei echten Lieferungen messen
