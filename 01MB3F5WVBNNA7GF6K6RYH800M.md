@@ -14,7 +14,9 @@ related: []
 follows: 01MB2W4Y7YTBS7F8EWHD2HPM0G
 commits: []
 created-at: 2026-12-30T12:35:40Z
-updated-at: 2026-12-30T12:35:40Z
+updated-at: 2027-01-01T22:06:58Z
+question: "Von Hand beim Kunden: meldet der Virenscanner noch?"
+updated-by: Alex
 ---
 
 # Windows-Release: beim Kunden pruefen, ob der Virenscanner noch meldet
