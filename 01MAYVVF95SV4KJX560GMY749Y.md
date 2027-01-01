@@ -17,12 +17,15 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T17:40:58Z
-updated-at: 2027-01-01T23:08:48Z
+updated-at: 2027-01-01T23:08:57Z
 updated-by: Alex
 worker-on: "73ae-5413-18d7-ffe3-8431 2027-01-01T22:09:04Z"
 claimed-by: NVV6MG-3447835
 claimed-at: 2027-01-01T22:09:40Z
 executed-by: sonnet-5-6 medium
+outcome-what: "jaira web: Move on card and ticket view, signed change kind move, same gates as jaira move, refusals with fillable fields, stale check"
+outcome-why: Ticket could not be moved from phone or browser without a terminal
+outcome-resolves: "All six DoD items, tests in internal/cli/web_move_test.go, dist rebuilt, release note"
 ---
 
 # jaira web: ein Ticket in eine andere Lane bewegen, mit klarer Absage
