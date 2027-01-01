@@ -17,11 +17,12 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T17:40:58Z
-updated-at: 2027-01-01T22:09:46Z
+updated-at: 2027-01-01T22:09:56Z
 updated-by: Alex
 worker-on: "73ae-5413-18d7-ffe3-8431 2027-01-01T22:09:04Z"
 claimed-by: NVV6MG-3447835
 claimed-at: 2027-01-01T22:09:40Z
+executed-by: sonnet-5-6 medium
 ---
 
 # jaira web: ein Ticket in eine andere Lane bewegen, mit klarer Absage
