@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T17:40:58Z
-updated-at: 2027-01-01T23:34:40Z
+updated-at: 2027-01-01T23:34:51Z
 updated-by: Alex
 worker-on: "73ae-5413-18d7-ffe3-8431 2027-01-01T22:09:04Z"
 claimed-by: NVV6MG-3447835
@@ -77,3 +77,4 @@ review-gaps: "removed a redundant RefusedMove special case and two unreachable c
 - **2027-01-01 23:34 · Alex** — bughunt: change: blocker: internal/cli/web_move.go:72 - class: a lost push race is reported as a successful move; sendFile returns ErrRaceLost and it goes into unsent(), while SetAssignee (web_write.go:190) turns the same error into a refusal; example: second clone moves the ticket to todo before the page moves it to in-progress: answer 200 {"lane":"in-progress","unsent":"the ticket moved since it was read..."}, the page says "Moved to in-progress. Saved on that computer, not sent yet", but the move is discarded (kept under outbox/refused), the ticket is in todo, and fireHook("move") at :78 still runs (read: the move.Moved plugin call in core/move has fired too). ran: scratch test with two clones
 - **2027-01-01 23:34 · Alex** — bughunt: change: blocker: internal/cli/web_move.go:199-208 and :260 - class: fill() writes every produced field as a frontmatter scalar, but some are satisfied elsewhere: plan is the ## Plan checklist (core/gate/gate.go fieldFilled; also diff = commits, reachable only with a custom lane); example: ticket in pre-process, move to in-progress: refusal offers field plan, typing it and "Fill in and move" writes junk key plan: onto the ticket, the gate still says plan is empty, the field is no longer offered and a second fill is refused as "plan is not empty any more". ran: scratch test (second refusal comes back without field)
 - **2027-01-01 23:34 · Alex** — bughunt: change: internal/cli/web_move.go:44,106 - class: Lane.OnPath (the rule for walking forward, core/lane/next.go:65) used as the list of allowed targets, so parking and question lanes are never offered and are rejected with 400; example: blocked and human are missing from Move although "jaira move --to blocked --reason" and "--to human --question" work, and the blocked-reason/question fill fields (fields.ts, fillable) can never appear. ran: scratch test (pre-process ticket offers backlog todo in-progress review signoff done)
+- **2027-01-01 23:34 · Alex** — hunt report: 4 findings, all change, 3 blockers, notes on MY749Y; concurrency, error paths, input, permissions checked | read: web_move.go and move.go whole, write.go, phone.go and the move UI sources; other listed files as the diff; dist bundle only string-checked | not checked: bundle rebuilt from source, UI in a real browser; I saw the ticket file name (title) in a git diff --stat, no ticket content
