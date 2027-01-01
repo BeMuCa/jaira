@@ -18,8 +18,8 @@ blocked-by:
 related: []
 commits: []
 created-at: 2026-12-28T17:40:58Z
-updated-at: 2026-12-28T17:42:31Z
-updated-by: Sascha
+updated-at: 2027-01-01T22:08:43Z
+updated-by: Alex
 ---
 
 # jaira web: ein Ticket in eine andere Lane bewegen, mit klarer Absage
@@ -44,3 +44,4 @@ updated-by: Sascha
 
 ## Progress
 - **2026-12-28 17:42 · Sascha** — Alex 2026-12-28: bewegt Tickets nie selbst, die Felder dabei fuellt ein Agent aus. Damit fehlt der Grund fuer dieses Ticket; nicht bauen.
+- **2027-01-01 22:08 · Alex** — Person 2027-01-01: 'do MY749Y' - this replaces the 2026-12-28 'do not build' note. Teamlead: subagents on sonnet/haiku; blockers only, edges as notes; touched tests through 'heavy'; never open or take PR 392's page code; push to origin, no PR.
