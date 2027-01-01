@@ -14,7 +14,9 @@ related: []
 follows: 01MB3J4Y4RK2K4TB2HTRBKXBXJ
 commits: []
 created-at: 2026-12-30T20:55:37Z
-updated-at: 2026-12-30T20:55:37Z
+updated-at: 2027-01-01T22:06:44Z
+question: "Von Hand: Befehl mit ' ; & im Namen in PowerShell und cmd.exe einfügen: läuft nur jaira?"
+updated-by: Alex
 ---
 
 # Paste-Test der jaira-Befehle unter Windows (von Hand)
