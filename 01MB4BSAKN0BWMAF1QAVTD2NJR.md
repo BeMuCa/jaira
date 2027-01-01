@@ -1,7 +1,7 @@
 ---
 id: 01MB4BSAKN0BWMAF1QAVTD2NJR
 title: Paste-Test der jaira-Befehle unter Windows (von Hand)
-status: backlog
+status: human
 ready: true
 creator: Sascha
 assignee: Sascha
