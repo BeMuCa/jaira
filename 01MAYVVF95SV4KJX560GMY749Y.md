@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T17:40:58Z
-updated-at: 2027-01-01T23:08:21Z
+updated-at: 2027-01-01T23:08:24Z
 updated-by: Alex
 worker-on: "73ae-5413-18d7-ffe3-8431 2027-01-01T22:09:04Z"
 claimed-by: NVV6MG-3447835
@@ -37,7 +37,8 @@ executed-by: sonnet-5-6 medium
   proof: TestNothingMovesWithoutADevicesSignature (core/web/phone.go case move)
 - [x] Aus einer Lane, in der ein Mensch entscheidet, geht es nur ueber Accept und Give back wie heute; Test
   proof: TestATicketAPersonDecidesOnIsNotMovedFromTheTicketView
-- [ ] Hat sich das Ticket inzwischen geaendert, wird nichts bewegt und die Seite zeigt den neuen Stand; Test
+- [x] Hat sich das Ticket inzwischen geaendert, wird nichts bewegt und die Seite zeigt den neuen Stand; Test
+  proof: TestAMoveOnAnOlderStateMovesNothing (core/move Request.Check)
 - [ ] dist neu gebaut; core/release/notes/<ID>.md
 
 ## Options
