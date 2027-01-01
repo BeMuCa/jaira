@@ -18,7 +18,7 @@ related: []
 follows: 01MAYY68ZR4F3NQ86CWV3777YG
 commits: []
 created-at: 2026-12-31T04:23:23Z
-updated-at: 2027-01-01T21:43:39Z
+updated-at: 2027-01-01T21:43:49Z
 updated-by: Alex
 ---
 
@@ -39,3 +39,4 @@ updated-by: Alex
 
 ## Progress
 - **2027-01-01 21:43 · Alex** — 2027-01-01 teamlead: collecting started, from real work only, no extra runs. Baseline seen in another project of the same person: 2-3 full runs per shipment, longest part of one run 2.5-3 min warm, about 8 min cold; the shared run ('ship test') is not on there yet. Raw numbers stay on this computer (public board).
+- **2027-01-01 21:43 · Alex** — Baseline in this repo, hand-built batches (PR 421-431, 30-31.12): one full CI run per batch takes 30-40 min (batch 2,6,7,8: one run each, merged 36-41 min after opening); batches 3-5 needed 2-3 runs (batch 3: 3 red runs, 2h26m open; batch 4: 4h43m open, 1 run). CI runs include pull request CI only, not worker runs.
