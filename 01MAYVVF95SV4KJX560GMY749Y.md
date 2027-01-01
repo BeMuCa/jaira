@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T17:40:58Z
-updated-at: 2027-01-01T23:34:33Z
+updated-at: 2027-01-01T23:34:36Z
 updated-by: Alex
 worker-on: "73ae-5413-18d7-ffe3-8431 2027-01-01T22:09:04Z"
 claimed-by: NVV6MG-3447835
@@ -75,3 +75,4 @@ review-gaps: "removed a redundant RefusedMove special case and two unreachable c
 - **2027-01-01 23:13 · Alex** — waiting: bug hunter (background agent) since 23:13
 - **2027-01-01 23:34 · Alex** — bughunt: change: blocker: internal/cli/web_move.go:131 with internal/cli/root.go:444,459,474 - class: the web move judges git-backed gates against the checkout jaira web serves, not the checkout or branch of the ticket; commit search is git log from HEAD only (core/gitrepo/derive.go:71), so work on an unmerged feat/<id> branch is invisible: hunt gate (needs_bughunt, open blocker, closing hunt) passes silently, and a requires-commits lane refuses with "No commit carries this change yet" and stamps from the wrong HEAD. Example: board with lane testing, code commit naming the id in a worktree, no hunt: "jaira move <id> --to signoff --dry-run" in that worktree refuses needs_bughunt, the signed web move answers 200 {"lane":"signoff"}. The Waiting page already picks the ticket worktree (ticketsTree, web_waiting.go:41). ran: scratch test in a copy of internal/cli
 - **2027-01-01 23:34 · Alex** — bughunt: change: blocker: internal/cli/web_move.go:72 - class: a lost push race is reported as a successful move; sendFile returns ErrRaceLost and it goes into unsent(), while SetAssignee (web_write.go:190) turns the same error into a refusal; example: second clone moves the ticket to todo before the page moves it to in-progress: answer 200 {"lane":"in-progress","unsent":"the ticket moved since it was read..."}, the page says "Moved to in-progress. Saved on that computer, not sent yet", but the move is discarded (kept under outbox/refused), the ticket is in todo, and fireHook("move") at :78 still runs (read: the move.Moved plugin call in core/move has fired too). ran: scratch test with two clones
+- **2027-01-01 23:34 · Alex** — bughunt: change: blocker: internal/cli/web_move.go:199-208 and :260 - class: fill() writes every produced field as a frontmatter scalar, but some are satisfied elsewhere: plan is the ## Plan checklist (core/gate/gate.go fieldFilled; also diff = commits, reachable only with a custom lane); example: ticket in pre-process, move to in-progress: refusal offers field plan, typing it and "Fill in and move" writes junk key plan: onto the ticket, the gate still says plan is empty, the field is no longer offered and a second fill is refused as "plan is not empty any more". ran: scratch test (second refusal comes back without field)
