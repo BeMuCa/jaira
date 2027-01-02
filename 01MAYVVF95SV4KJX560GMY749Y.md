@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T17:40:58Z
-updated-at: 2027-01-02T00:53:44Z
+updated-at: 2027-01-02T00:53:52Z
 updated-by: Alex
 worker-on: "73ae-5413-18d7-ffe3-8431 2027-01-01T22:09:04Z"
 claimed-by: NVV6MG-3447835
@@ -112,3 +112,4 @@ back-count: "0"
 - **2027-01-02 00:52 · Alex** — waiting: bug hunter secrets-only, before the closing hunt (background agent) since 00:52
 - **2027-01-02 00:53 · Alex** — hunt report: secrets only, 0 findings | read as diff since the ticket's first commit: web/phone.go web.go write.go, cli web_move.go web_source.go web_waiting.go web.go checklist.go root.go, gate.go, move.go, UI sources; followed into the signed-change handler, fieldChange, push and hook helpers, refsync.Usable | not checked: no test or probe run (read only); signature/replay code in core/phone is unchanged and was not re-read; the minified bundle was only searched for local paths
 - **2027-01-02 00:53 · Alex** — secrets hunt: done at f39148719 - 0 findings (0 change, 0 of them blockers); all 12 questions answered
+- **2027-01-02 00:53 · Alex** — waiting: closing bug hunt (background agent) since 00:53
