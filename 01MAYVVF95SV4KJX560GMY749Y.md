@@ -1,7 +1,7 @@
 ---
 id: 01MAYVVF95SV4KJX560GMY749Y
 title: "jaira web: ein Ticket in eine andere Lane bewegen, mit klarer Absage"
-status: in-progress
+status: critique
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T17:40:58Z
-updated-at: 2027-01-02T01:12:55Z
+updated-at: 2027-01-02T01:12:56Z
 updated-by: Alex
 worker-on: "73ae-5413-18d7-ffe3-8431 2027-01-01T22:09:04Z"
 claimed-by: NVV6MG-3447835
@@ -122,3 +122,4 @@ question: ""
 - **2027-01-02 01:09 · Alex** — limit (2027-01-02), question to teamlead. Blocker: web_move.go:139 / ticketsTree - a ticket whose code lies on a branch named after ANOTHER ticket (shipment member, follow-up on the parent's branch) is judged in the serving checkout: web move passes the hunt gate, or refuses for commits that exist. DoD is not wrong; the loop found one more case of one cause (choosing the checkout), each reading deeper. Options: 1) (recommended) take the worktree whose branch holds commits naming the ticket (BranchesNamingTicket), else the ticket's own; one more fix + one reading. 2) web refuses every move the gate judges by git (hunt, commits) unless the ticket has its own worktree. 3) keep as known limit, named in hunt-verdict, go on to review. Non-blockers left as notes: plugin.go:90 global people list under web move; TicketDetails unmounts MovePanel when the target lane files the ticket, so the result is not seen.
 - **2027-01-02 01:10 · Alex** — decision (teamlead 2027-01-02): hunt: option 2 - the web refuses a git-judged move when the ticket has no worktree of its own, and says to do it in a terminal. Fail closed and small; guessing the checkout by commits can be a later ticket if it ever hurts. One narrow reading of this fix only; anything beyond lost data or a gate passed wrongly is a known limit.
 - **2027-01-02 01:10 · Alex** — worked: testing on sonnet-5-6 medium (by jaira move)
+- **2027-01-02 01:12 · Alex** — worked: in-progress on sonnet-5-6 medium (by jaira move)
