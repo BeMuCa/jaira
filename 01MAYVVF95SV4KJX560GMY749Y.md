@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T17:40:58Z
-updated-at: 2027-01-02T01:56:56Z
+updated-at: 2027-01-02T01:57:01Z
 updated-by: Alex
 worker-on: "73ae-5413-18d7-ffe3-8431 2027-01-01T22:09:04Z"
 claimed-by: NVV6MG-1447933
@@ -52,6 +52,7 @@ review-verdict-gaps: |-
   note: limit: the ticket's checkout is chosen by branch or directory name, not by content; code on another ticket's branch means the move is refused and done in a terminal
   note: limit: the move works on this checkout's copy of the ticket; on a board without a remote, a newer same-lane state in another worktree is not seen by the stale check
   note: limit: a signed device counts as a person, so as with jaira move at a terminal it can move a ticket past signoff from an earlier lane
+review-check: "1. cd ~/projects/.worktrees/jaira-my749y && go run ./cmd/jaira web --port 7420 --allow-host \"$(hostname)\" ; erwartet: die Adresse wird ausgegeben, die Seite oeffnet.  2. Board > All tickets: \"Move\" auf einer Karte; erwartet: die Lanes werden genannt, auf 127.0.0.1 ohne Knopf zum Bewegen.  3. Dieselbe Seite ueber die eigene --allow-host-Adresse mit angemeldetem Geraet oeffnen (dafuer den Namen in Schritt 1 ersetzen), entsperren, Ticket aus backlog nach in-progress; erwartet: \"Moved to in-progress.\"  4. Dasselbe Ticket nach review; erwartet: Gruende in Worten und Eingabefelder, Ticket bleibt.  5. Ein Ticket in signoff oeffnen, \"Move\"; erwartet: Hinweis auf Accept / Give back, keine Lanes."
 ---
 
 # jaira web: ein Ticket in eine andere Lane bewegen, mit klarer Absage
