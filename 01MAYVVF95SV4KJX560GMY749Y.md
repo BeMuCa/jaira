@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T17:40:58Z
-updated-at: 2027-01-02T01:56:46Z
+updated-at: 2027-01-02T01:56:50Z
 updated-by: Alex
 worker-on: "73ae-5413-18d7-ffe3-8431 2027-01-01T22:09:04Z"
 claimed-by: NVV6MG-1447933
@@ -27,7 +27,14 @@ outcome-what: "jaira web: Move on card and ticket view, signed change kind move,
 outcome-why: Ticket could not be moved from phone or browser without a terminal
 outcome-resolves: "All six DoD items, tests in internal/cli/web_move_test.go, dist rebuilt, release note"
 review-summary: "Full review (no earlier one) at 63ad33b04. jaira web offers 'Move' on a card and in the ticket view. A move is a signed change of a registered device only (none on 127.0.0.1), runs core/move with the same gates as a person's 'jaira move', no --force; refuses out of a person's lane, on a changed ticket (stand hash, checked again inside the write) and on a lost push race (local file ends in the remote's state, probed); lists every gate reason in plain words and lets empty fields be typed in (DoD/plan as checklist). A move judged by git asks in the ticket's own worktree and is refused without one. Ran: internal/cli move tests, core/web, wintrap, role version test - all ok."
-review-gaps: "none"
+review-gaps: |-
+  note: edge: internal/cli/web_move.go asksGit returns early for question/blocked lanes, which gate.CheckAdvance does not: a custom lane with requires-question plus requires-human-exit or requires-commits is judged in the serving checkout and can pass without a hunt (no shipped lane combines them). Fix: keep that exclusion for the short-path clause only
+  note: edge: TicketDetails.svelte unmounts MovePanel when the move files the ticket (logbook): "Moved to ...", "not sent yet" and the trim warning are never seen. Fix: keep the panel mounted after a move
+  note: edge: internal/cli/plugin.go:90 a "move" plugin in the web server gets names from the start folder's cached people list (peopleCache, written without a lock across projects)
+  note: edge: asksGit refuses for lack of a worktree where git would decide nothing (short-path ticket sent back, board without git); refuses only
+  note: limit: the ticket's checkout is chosen by branch or directory name, not by content; code on another ticket's branch means the move is refused and done in a terminal
+  note: limit: the move works on this checkout's copy of the ticket; on a board without a remote, a newer same-lane state in another worktree is not seen by the stale check
+  note: limit: a signed device counts as a person, so as with jaira move at a terminal it can move a ticket past signoff from an earlier lane
 hunt-verdict: "pass: bughunt done at 63ad33b04, 0 blockers; earlier blockers fixed or closed by decision (teamlead 2027-01-02); 3 edges left as notes (custom lane combining question/blocked with git gates; some moves refused that need no git; a leftover checkout named after the ticket is trusted)"
 test-verdict: "pass: go vet clean; internal/cli web/move subset, core/{gate,move,web,release}, wintrap and role checks green; npm check + 220 tests + build green; concurrent moves gave one 200 one 409; whole suite: not run yet"
 round: 5
