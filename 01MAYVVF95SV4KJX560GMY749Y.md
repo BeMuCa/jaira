@@ -1,7 +1,7 @@
 ---
 id: 01MAYVVF95SV4KJX560GMY749Y
 title: "jaira web: ein Ticket in eine andere Lane bewegen, mit klarer Absage"
-status: review
+status: signoff
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T17:40:58Z
-updated-at: 2027-01-02T01:57:15Z
+updated-at: 2027-01-02T01:57:17Z
 updated-by: Alex
 worker-on: "73ae-5413-18d7-ffe3-8431 2027-01-01T22:09:04Z"
 claimed-by: NVV6MG-1447933
@@ -53,6 +53,7 @@ review-verdict-gaps: |-
   note: limit: the move works on this checkout's copy of the ticket; on a board without a remote, a newer same-lane state in another worktree is not seen by the stale check
   note: limit: a signed device counts as a person, so as with jaira move at a terminal it can move a ticket past signoff from an earlier lane
 review-check: "1. cd ~/projects/.worktrees/jaira-my749y && go run ./cmd/jaira web --port 7420 --allow-host \"$(hostname)\" ; erwartet: die Adresse wird ausgegeben, die Seite oeffnet.  2. Board > All tickets: \"Move\" auf einer Karte; erwartet: die Lanes werden genannt, auf 127.0.0.1 ohne Knopf zum Bewegen.  3. Dieselbe Seite ueber die eigene --allow-host-Adresse mit angemeldetem Geraet oeffnen (dafuer den Namen in Schritt 1 ersetzen), entsperren, Ticket aus backlog nach in-progress; erwartet: \"Moved to in-progress.\"  4. Dasselbe Ticket nach review; erwartet: Gruende in Worten und Eingabefelder, Ticket bleibt.  5. Ein Ticket in signoff oeffnen, \"Move\"; erwartet: Hinweis auf Accept / Give back, keine Lanes."
+given-back: 0 before round 5
 ---
 
 # jaira web: ein Ticket in eine andere Lane bewegen, mit klarer Absage
@@ -151,3 +152,4 @@ review-check: "1. cd ~/projects/.worktrees/jaira-my749y && go run ./cmd/jaira we
 - **2027-01-02 01:18 · Alex** — waiting: fresh review agent (run-lane.sh tab) since 01:18
 - **2027-01-02 01:57 · Alex** — review: fix-now not marked on purpose - the teamlead ordered blockers only, edges as notes (2027-01-01/02)
 - **2027-01-02 01:57 · Alex** — review: done at 63ad33b04
+- **2027-01-02 01:57 · Alex** — worked: review on sonnet-5-6 medium (by jaira move)
