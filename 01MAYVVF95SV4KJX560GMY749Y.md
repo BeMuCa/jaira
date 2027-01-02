@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T17:40:58Z
-updated-at: 2027-01-02T00:31:00Z
+updated-at: 2027-01-02T00:31:04Z
 updated-by: Alex
 worker-on: "73ae-5413-18d7-ffe3-8431 2027-01-01T22:09:04Z"
 claimed-by: NVV6MG-3447835
@@ -100,3 +100,4 @@ back-count: 2
 - **2027-01-02 00:29 · Alex** — worked: in-progress on sonnet-5-6 medium (by jaira move)
 - **2027-01-02 00:29 · Alex** — waiting: bug hunter, second fix check (background agent) since 00:29
 - **2027-01-02 00:31 · Alex** — bughunt: change: blocker: internal/cli/web_waiting.go:229-234 - class: a listed worktree that git can no longer answer in is still used for the gates, because only its directory's existence is checked (same filter serves web_move.go:139 and web_waiting.go:33); example: a ticket worktree outside any repository removed with rm -rf, its directory recreated by a leftover file or tool, not pruned: 'git worktree list --porcelain' marks it 'prunable', os.Stat succeeds, git there fails, CommitsForTicket returns nil with no error, so HuntCheck says no code changed and a web move passes the hunt gate for merged, unhunted code that 'jaira move' in the main checkout refuses (a requires-commits lane refuses it wrongly instead). The trigger is narrow. Direction: drop entries carrying a 'prunable' line or where git rev-parse fails; ran: scratch repo, rm -rf worktree + mkdir (porcelain says prunable, git -C there log exit 128); the gate consequence is read, not run
+- **2027-01-02 00:31 · Alex** — hunt report: 1 finding (change, blocker, narrow trigger), a note on MY749Y | read whole: internal/cli/web_waiting.go; read as diff: internal/cli/root.go, web_move.go, web_move_test.go, plus gitrepo derive/hunt and shortpath callers they reach | not checked: tests not re-run, the web move gate was not run end to end for the finding, Windows paths
