@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T17:40:58Z
-updated-at: 2027-01-02T01:09:16Z
+updated-at: 2027-01-02T01:09:37Z
 updated-by: Alex
 worker-on: "73ae-5413-18d7-ffe3-8431 2027-01-01T22:09:04Z"
 claimed-by: NVV6MG-3447835
@@ -28,7 +28,7 @@ outcome-why: Ticket could not be moved from phone or browser without a terminal
 outcome-resolves: "All six DoD items, tests in internal/cli/web_move_test.go, dist rebuilt, release note"
 review-summary: none
 review-gaps: "none"
-hunt-verdict: "pass: bughunt done at f39148719, 0 blockers; 1 edge left as a note for the person (a foreign repo 'git init'ed at a removed worktree path); no secrets-only closing hunt run"
+hunt-verdict: "fail: closing hunt at f39148719: 1 blocker open (web move picks the checkout by the ticket's own handle only), 2 non-blockers; 5 readings, limit reached"
 test-verdict: "pass: go vet clean; internal/cli web/move subsets, core/{gate,move,web,release}, wintrap and role checks green; npm check + 220 tests + build green; two concurrent moves gave one 200 and one 409, replay 409; whole suite: not run yet"
 round: 4
 back-from: testing
