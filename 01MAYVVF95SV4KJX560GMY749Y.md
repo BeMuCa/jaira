@@ -1,7 +1,7 @@
 ---
 id: 01MAYVVF95SV4KJX560GMY749Y
 title: "jaira web: ein Ticket in eine andere Lane bewegen, mit klarer Absage"
-status: testing
+status: review
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T17:40:58Z
-updated-at: 2027-01-02T01:18:41Z
+updated-at: 2027-01-02T01:18:42Z
 updated-by: Alex
 worker-on: "73ae-5413-18d7-ffe3-8431 2027-01-01T22:09:04Z"
 claimed-by: NVV6MG-3447835
@@ -129,3 +129,4 @@ question: ""
 - **2027-01-02 01:18 · Alex** — bughunt: change: internal/cli/web_move.go:124 with web_waiting.go ticketsTree - class: the ticket own checkout is chosen by branch or directory name alone, not by whether it holds the code; example: a directory ending -<id> switched to another branch, or a stale detached review checkout left after the author worktree was removed: HuntCheck finds no or old commits there and a move into signoff passes the hunt although feat/<id> has unhunted ones. Edge, not a blocker: needs such a leftover checkout, and jaira move run in it answers the same. read
 - **2027-01-02 01:18 · Alex** — hunt report: 3 findings, all change, none a blocker, noted on MY749Y | read as diff since f39148719 with asksGit, ticketsTree, gate.CheckAdvance and move.Move around it | not reproduced, all three by reading; web move tests pass (go test ./internal/cli -run Move|Fill|Signature)
 - **2027-01-02 01:18 · Alex** — bughunt: done at 63ad33b04 - fix check, 3 findings (3 change, 0 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/gate/gate.go core/move/move.go core/release/notes/MY749Y.md core/web/phone.go core/web/ui/dist/assets/index-Bb8TyhDj.js core/web/ui/dist/index.html core/web/ui/src/entities/phone/api/change.ts core/web/ui/src/entities/ticket/index.ts core/web/ui/src/entities/ticket/model/types.ts core/web/ui/src/entities/ticket/ui/BoardCard.svelte core/web/ui/src/features/move-ticket/api/move.ts core/web/ui/src/features/move-ticket/index.ts core/web/ui/src/features/move-ticket/model/fields.ts core/web/ui/src/features/move-ticket/ui/MovePanel.svelte core/web/ui/src/features/write-ticket/index.ts core/web/ui/src/pages/review/ui/ReviewPage.svelte core/web/ui/src/shared/api/http.ts core/web/ui/src/shared/api/index.ts core/web/ui/src/widgets/board/ui/Board.svelte core/web/ui/src/widgets/ticket-details/ui/TicketDetails.svelte core/web/web.go core/web/web_test.go core/web/write.go docs/COMMANDS.md internal/cli/checklist.go internal/cli/root.go internal/cli/web.go internal/cli/web_move.go internal/cli/web_move_test.go internal/cli/web_source.go internal/cli/web_waiting.go
+- **2027-01-02 01:18 · Alex** — worked: testing on sonnet-5-6 medium (by jaira move)
