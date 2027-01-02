@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T17:40:58Z
-updated-at: 2027-01-02T01:18:11Z
+updated-at: 2027-01-02T01:18:14Z
 updated-by: Alex
 worker-on: "73ae-5413-18d7-ffe3-8431 2027-01-01T22:09:04Z"
 claimed-by: NVV6MG-3447835
@@ -127,3 +127,4 @@ question: ""
 - **2027-01-02 01:18 · Alex** — bughunt: change: internal/cli/web_move.go asksGit - class: the web precheck exempts lanes that core/gate/gate.go does not exempt; example: a custom lane with requires-question (or requires-blocked-reason) that also has requires-commits or requires-human-exit: asksGit returns false, a ticket with no worktree is judged in the server checkout, HuntCheck finds no commits there and the move passes without a bug hunt. Edge, not a blocker: no shipped lane combines these. read
 - **2027-01-02 01:18 · Alex** — bughunt: change: internal/cli/web_move.go asksGit - class: refused for lack of a worktree although the gate would ask git nothing that counts; example 1: a short-path ticket sent back from review to testing (PastWork is true, but move.LeavesShortPath returns on SendsBack before Outgrown); example 2: a board in a folder without git, any move into signoff (worktrees() returns nil, RunsHunts is true, while gate HuntCheck would pass empty). jaira move does both. Edge, not a blocker: refuses only, nothing is written. read
 - **2027-01-02 01:18 · Alex** — bughunt: change: internal/cli/web_move.go:124 with web_waiting.go ticketsTree - class: the ticket own checkout is chosen by branch or directory name alone, not by whether it holds the code; example: a directory ending -<id> switched to another branch, or a stale detached review checkout left after the author worktree was removed: HuntCheck finds no or old commits there and a move into signoff passes the hunt although feat/<id> has unhunted ones. Edge, not a blocker: needs such a leftover checkout, and jaira move run in it answers the same. read
+- **2027-01-02 01:18 · Alex** — hunt report: 3 findings, all change, none a blocker, noted on MY749Y | read as diff since f39148719 with asksGit, ticketsTree, gate.CheckAdvance and move.Move around it | not reproduced, all three by reading; web move tests pass (go test ./internal/cli -run Move|Fill|Signature)
