@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T17:40:58Z
-updated-at: 2027-01-02T00:16:50Z
+updated-at: 2027-01-02T00:21:36Z
 updated-by: Alex
 worker-on: "73ae-5413-18d7-ffe3-8431 2027-01-01T22:09:04Z"
 claimed-by: NVV6MG-3447835
@@ -92,3 +92,4 @@ back-count: 1
 - **2027-01-01 23:56 · Alex** — waiting: go test core/gate core/move core/web in jaira queue (background bqcg4bkt0) since 23:56
 - **2027-01-02 00:16 · Alex** — worked: optimize on sonnet-5-6 medium (by jaira move)
 - **2027-01-02 00:16 · Alex** — waiting: bug hunter, fix check (background agent) since 00:16
+- **2027-01-02 00:21 · Alex** — bughunt: change: blocker: internal/cli/web_move.go:140-142 - class: a worktree git still lists is used without checking that its directory exists; every git question of the gate then fails, and HuntCheck reads a failure as "no code changed", so the hunt gate opens (fail-open); DeriveCommits (done refused with "no commits" although HEAD has them) and shortpath.Outgrown run in the same missing directory; example: branch merged here, directory of the feat/<id> worktree removed with rm -rf and not pruned, code changed and never hunted, page move review -> signoff answers 200, the same move without that worktree entry answers 409 needs_bughunt (before c3a78edf5 the hunt ran in this checkout); fix belongs where the tree is chosen (ticketsTree/worktrees skip a prunable or missing one); ran: probe test in a copy of the sources, testing lane added
