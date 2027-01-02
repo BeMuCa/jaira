@@ -1,7 +1,7 @@
 ---
 id: 01MB5P9YN6X2TEHK8X9G65E83A
 title: "worker setup: Autostart auf echtem Linux von Hand prüfen"
-status: backlog
+status: human
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -14,7 +14,9 @@ related: []
 follows: 01MB3S6NBWHDVH97S053FXNEPE
 commits: []
 created-at: 2026-12-31T09:18:42Z
-updated-at: 2026-12-31T09:18:42Z
+updated-at: 2027-01-01T21:38:12Z
+updated-by: Alex
+question: "Läuft jaira-listen nach Ab- und Anmelden von selbst? (systemctl --user list-units 'jaira*')"
 ---
 
 # worker setup: Autostart auf echtem Linux von Hand prüfen
@@ -33,4 +35,4 @@ updated-at: 2026-12-31T09:18:42Z
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 ## Progress
-
+- **2027-01-01 21:38 · Alex** — 2027-01-01: setup --autostart done, service jaira-listen-03dffbf9 running; the check after logging in again is still open, result from the person tomorrow.

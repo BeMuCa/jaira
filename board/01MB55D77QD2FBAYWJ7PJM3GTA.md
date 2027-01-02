@@ -1,7 +1,7 @@
 ---
 id: 01MB55D77QD2FBAYWJ7PJM3GTA
 title: Lieferungs-Testlauf an drei echten Lieferungen messen
-status: backlog
+status: in-progress
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -18,7 +18,8 @@ related: []
 follows: 01MAYY68ZR4F3NQ86CWV3777YG
 commits: []
 created-at: 2026-12-31T04:23:23Z
-updated-at: 2026-12-31T04:23:23Z
+updated-at: 2027-01-02T03:24:30Z
+updated-by: Alex
 ---
 
 # Lieferungs-Testlauf an drei echten Lieferungen messen
@@ -37,4 +38,6 @@ updated-at: 2026-12-31T04:23:23Z
 <Steps, in order — filled in by the pre-process step, or by you.>
 
 ## Progress
-
+- **2027-01-01 21:43 · Alex** — 2027-01-01 teamlead: collecting started, from real work only, no extra runs. Baseline seen in another project of the same person: 2-3 full runs per shipment, longest part of one run 2.5-3 min warm, about 8 min cold; the shared run ('ship test') is not on there yet. Raw numbers stay on this computer (public board).
+- **2027-01-01 21:43 · Alex** — Baseline in this repo, hand-built batches (PR 421-431, 30-31.12): one full CI run per batch takes 30-40 min (batch 2,6,7,8: one run each, merged 36-41 min after opening); batches 3-5 needed 2-3 runs (batch 3: 3 red runs, 2h26m open; batch 4: 4h43m open, 1 run). CI runs include pull request CI only, not worker runs.
+- **2027-01-02 03:24 · Alex** — Measurement 2027-01-02 from another project (reported by its teamlead, 3 runs each, median, queue wait excluded, other load on the machine): a shared ship test did not make one run faster. Cold: 1442 s before, 1212 s after, spread 1185-1461, so no real difference. Warm: 395 s before, 477 s after, a fresh copy reinstalls and rebuilds. The two medians 395 and 1212 come from red runs, so the series is weak. Estimate, not measured: the gain comes only from fewer full runs (2-3 per shipment before, 2 with ship-tests, 1 with .jaira/tests = affected). For jaira: say when ship-tests is switched on that it saves little without the tests setting; the command runs without a shell, so tools outside PATH need a wrapper script.
