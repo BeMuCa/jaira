@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T17:40:58Z
-updated-at: 2027-01-02T00:52:08Z
+updated-at: 2027-01-02T00:52:29Z
 updated-by: Alex
 worker-on: "73ae-5413-18d7-ffe3-8431 2027-01-01T22:09:04Z"
 claimed-by: NVV6MG-3447835
@@ -28,8 +28,8 @@ outcome-why: Ticket could not be moved from phone or browser without a terminal
 outcome-resolves: "All six DoD items, tests in internal/cli/web_move_test.go, dist rebuilt, release note"
 review-summary: none
 review-gaps: "none"
-hunt-verdict: "fail: fix check 2 at 6bd81d93f: 1 change blocker (a dead worktree whose directory exists again is still asked)"
-test-verdict: "fail: hunt blocker; own passes green"
+hunt-verdict: "pass: bughunt done at f39148719, 0 blockers; 1 edge left as a note for the person (a foreign repo 'git init'ed at a removed worktree path); no secrets-only closing hunt run"
+test-verdict: "pass: go vet clean; internal/cli web/move subsets, core/{gate,move,web,release}, wintrap and role checks green; npm check + 220 tests + build green; two concurrent moves gave one 200 and one 409, replay 409; whole suite: not run yet"
 round: 4
 back-from: testing
 back-by: lane
