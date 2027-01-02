@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T17:40:58Z
-updated-at: 2027-01-02T00:29:35Z
+updated-at: 2027-01-02T00:29:46Z
 updated-by: Alex
 worker-on: "73ae-5413-18d7-ffe3-8431 2027-01-01T22:09:04Z"
 claimed-by: NVV6MG-3447835
@@ -98,3 +98,4 @@ back-count: 2
 - **2027-01-02 00:21 · Alex** — bughunt: done at 7f81fe630 - fix check, 2 findings (2 change, 2 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/gate/gate.go core/move/move.go core/release/notes/MY749Y.md core/web/phone.go core/web/ui/dist/assets/index-Bb8TyhDj.js core/web/ui/dist/index.html core/web/ui/src/entities/phone/api/change.ts core/web/ui/src/entities/ticket/index.ts core/web/ui/src/entities/ticket/model/types.ts core/web/ui/src/entities/ticket/ui/BoardCard.svelte core/web/ui/src/features/move-ticket/api/move.ts core/web/ui/src/features/move-ticket/index.ts core/web/ui/src/features/move-ticket/model/fields.ts core/web/ui/src/features/move-ticket/ui/MovePanel.svelte core/web/ui/src/features/write-ticket/index.ts core/web/ui/src/pages/review/ui/ReviewPage.svelte core/web/ui/src/shared/api/http.ts core/web/ui/src/shared/api/index.ts core/web/ui/src/widgets/board/ui/Board.svelte core/web/ui/src/widgets/ticket-details/ui/TicketDetails.svelte core/web/web.go core/web/web_test.go core/web/write.go docs/COMMANDS.md internal/cli/checklist.go internal/cli/root.go internal/cli/web.go internal/cli/web_move.go internal/cli/web_move_test.go internal/cli/web_source.go
 - **2027-01-02 00:22 · Alex** — worked: testing on sonnet-5-6 medium (by jaira move)
 - **2027-01-02 00:29 · Alex** — worked: in-progress on sonnet-5-6 medium (by jaira move)
+- **2027-01-02 00:29 · Alex** — waiting: bug hunter, second fix check (background agent) since 00:29
