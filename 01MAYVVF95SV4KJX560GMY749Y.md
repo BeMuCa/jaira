@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T17:40:58Z
-updated-at: 2027-01-02T01:57:17Z
+updated-at: 2027-01-02T01:58:49Z
 updated-by: Alex
 worker-on: "73ae-5413-18d7-ffe3-8431 2027-01-01T22:09:04Z"
 claimed-by: NVV6MG-1447933
@@ -153,3 +153,4 @@ given-back: 0 before round 5
 - **2027-01-02 01:57 · Alex** — review: fix-now not marked on purpose - the teamlead ordered blockers only, edges as notes (2027-01-01/02)
 - **2027-01-02 01:57 · Alex** — review: done at 63ad33b04
 - **2027-01-02 01:57 · Alex** — worked: review on sonnet-5-6 medium (by jaira move)
+- **2027-01-02 01:58 · Alex** — report: jaira web got Move (card and ticket view), signed by a registered device, git-judged moves only with an own worktree | signoff, context 117k of 1000k, cache warm 60 min | person accepts: https://claude.ai/artifact/FQrYE4fAUcK3Dv1Ai4TJQa ; 7 review notes to weigh; whole suite: not run yet
