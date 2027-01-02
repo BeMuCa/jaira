@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T17:40:58Z
-updated-at: 2027-01-02T00:29:27Z
+updated-at: 2027-01-02T00:29:30Z
 updated-by: Alex
 worker-on: "73ae-5413-18d7-ffe3-8431 2027-01-01T22:09:04Z"
 claimed-by: NVV6MG-3447835
@@ -27,7 +27,7 @@ outcome-what: "jaira web: Move on card and ticket view, signed change kind move,
 outcome-why: Ticket could not be moved from phone or browser without a terminal
 outcome-resolves: "All six DoD items, tests in internal/cli/web_move_test.go, dist rebuilt, release note"
 review-summary: none
-review-gaps: "merged two identical checks in fill; left the rest"
+review-gaps: "none"
 hunt-verdict: "fail: fix check at 7f81fe630: 2 change blockers (stale worktree entry opens the hunt gate; ticket path of this checkout handed to git in the other)"
 test-verdict: "fail: hunt blockers; own passes green"
 round: 3
