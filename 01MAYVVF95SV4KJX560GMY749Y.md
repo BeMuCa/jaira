@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T17:40:58Z
-updated-at: 2027-01-02T01:13:15Z
+updated-at: 2027-01-02T01:13:36Z
 updated-by: Alex
 worker-on: "73ae-5413-18d7-ffe3-8431 2027-01-01T22:09:04Z"
 claimed-by: NVV6MG-3447835
@@ -123,3 +123,4 @@ question: ""
 - **2027-01-02 01:10 · Alex** — decision (teamlead 2027-01-02): hunt: option 2 - the web refuses a git-judged move when the ticket has no worktree of its own, and says to do it in a terminal. Fail closed and small; guessing the checkout by commits can be a later ticket if it ever hurts. One narrow reading of this fix only; anything beyond lost data or a gate passed wrongly is a known limit.
 - **2027-01-02 01:10 · Alex** — worked: testing on sonnet-5-6 medium (by jaira move)
 - **2027-01-02 01:12 · Alex** — worked: in-progress on sonnet-5-6 medium (by jaira move)
+- **2027-01-02 01:13 · Alex** — waiting: narrow hunt reading of the option-2 fix (background agent) since 01:13
