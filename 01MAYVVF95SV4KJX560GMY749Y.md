@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T17:40:58Z
-updated-at: 2027-01-02T01:13:36Z
+updated-at: 2027-01-02T01:18:03Z
 updated-by: Alex
 worker-on: "73ae-5413-18d7-ffe3-8431 2027-01-01T22:09:04Z"
 claimed-by: NVV6MG-3447835
@@ -124,3 +124,4 @@ question: ""
 - **2027-01-02 01:10 · Alex** — worked: testing on sonnet-5-6 medium (by jaira move)
 - **2027-01-02 01:12 · Alex** — worked: in-progress on sonnet-5-6 medium (by jaira move)
 - **2027-01-02 01:13 · Alex** — waiting: narrow hunt reading of the option-2 fix (background agent) since 01:13
+- **2027-01-02 01:18 · Alex** — bughunt: change: internal/cli/web_move.go asksGit - class: the web precheck exempts lanes that core/gate/gate.go does not exempt; example: a custom lane with requires-question (or requires-blocked-reason) that also has requires-commits or requires-human-exit: asksGit returns false, a ticket with no worktree is judged in the server checkout, HuntCheck finds no commits there and the move passes without a bug hunt. Edge, not a blocker: no shipped lane combines these. read
