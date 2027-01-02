@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T17:40:58Z
-updated-at: 2027-01-02T00:36:02Z
+updated-at: 2027-01-02T00:52:01Z
 updated-by: Alex
 worker-on: "73ae-5413-18d7-ffe3-8431 2027-01-01T22:09:04Z"
 claimed-by: NVV6MG-3447835
@@ -106,3 +106,4 @@ back-count: "0"
 - **2027-01-02 00:31 · Alex** — decision (worker 2027-01-02): third testing send-back. Cause = the filter asks for a directory instead of a checkout; one rule replaces it: a worktree counts only if <top>/.git and the board dir exist. No new guard on top, no DoD change.
 - **2027-01-02 00:35 · Alex** — worked: in-progress on sonnet-5-6 medium (by jaira move)
 - **2027-01-02 00:36 · Alex** — waiting: bug hunter, third fix check (background agent) since 00:36
+- **2027-01-02 00:52 · Alex** — bughunt: change: internal/cli/web_waiting.go:233 - class: a listed worktree counts once anything named .git is at its path, without asking whether it is still this repository's checkout; example: worktree removed without prune, then 'git init' (or a clone) at the same path - it stays listed with its old branch and the move's gates ask the unrelated repository; not a blocker (needs a deliberate, unlikely setup); ran: git worktree add, rm -rf, git init there, git worktree list --porcelain (still listed, git-common-dir is the new repo's own)
