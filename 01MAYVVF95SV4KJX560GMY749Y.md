@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T17:40:58Z
-updated-at: 2027-01-02T01:56:50Z
+updated-at: 2027-01-02T01:56:55Z
 updated-by: Alex
 worker-on: "73ae-5413-18d7-ffe3-8431 2027-01-01T22:09:04Z"
 claimed-by: NVV6MG-1447933
@@ -42,6 +42,16 @@ back-from: testing
 back-by: lane
 back-count: 1
 question: ""
+review-verdict: "accept: all six DoD items hold in the code; no blocker; edges noted, none sent back (teamlead: blockers only)"
+review-round: 5
+review-verdict-gaps: |-
+  note: edge: internal/cli/web_move.go asksGit returns early for question/blocked lanes, which gate.CheckAdvance does not: a custom lane with requires-question plus requires-human-exit or requires-commits is judged in the serving checkout and can pass without a hunt (no shipped lane combines them). Fix: keep that exclusion for the short-path clause only
+  note: edge: TicketDetails.svelte unmounts MovePanel when the move files the ticket (logbook): "Moved to ...", "not sent yet" and the trim warning are never seen. Fix: keep the panel mounted after a move
+  note: edge: internal/cli/plugin.go:90 a "move" plugin in the web server gets names from the start folder's cached people list (peopleCache, written without a lock across projects)
+  note: edge: asksGit refuses for lack of a worktree where git would decide nothing (short-path ticket sent back, board without git); refuses only
+  note: limit: the ticket's checkout is chosen by branch or directory name, not by content; code on another ticket's branch means the move is refused and done in a terminal
+  note: limit: the move works on this checkout's copy of the ticket; on a board without a remote, a newer same-lane state in another worktree is not seen by the stale check
+  note: limit: a signed device counts as a person, so as with jaira move at a terminal it can move a ticket past signoff from an earlier lane
 ---
 
 # jaira web: ein Ticket in eine andere Lane bewegen, mit klarer Absage
