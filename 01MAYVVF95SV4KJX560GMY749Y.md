@@ -17,11 +17,11 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T17:40:58Z
-updated-at: 2027-01-02T01:18:53Z
+updated-at: 2027-01-02T01:56:40Z
 updated-by: Alex
 worker-on: "73ae-5413-18d7-ffe3-8431 2027-01-01T22:09:04Z"
-claimed-by: NVV6MG-3447835
-claimed-at: 2027-01-01T22:09:40Z
+claimed-by: NVV6MG-1447933
+claimed-at: 2027-01-02T01:56:40Z
 executed-by: sonnet-5-6 medium
 outcome-what: "jaira web: Move on card and ticket view, signed change kind move, same gates as jaira move, refusals with fillable fields, stale check"
 outcome-why: Ticket could not be moved from phone or browser without a terminal
