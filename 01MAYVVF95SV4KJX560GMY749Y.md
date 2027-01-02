@@ -1,7 +1,7 @@
 ---
 id: 01MAYVVF95SV4KJX560GMY749Y
 title: "jaira web: ein Ticket in eine andere Lane bewegen, mit klarer Absage"
-status: testing
+status: in-progress
 ready: true
 creator: Sascha
 assignee: Sascha
@@ -30,10 +30,10 @@ review-summary: none
 review-gaps: "none"
 hunt-verdict: "fail: closing hunt at f39148719: 1 blocker open (web move picks the checkout by the ticket's own handle only), 2 non-blockers; 5 readings, limit reached"
 test-verdict: "pass: go vet clean; internal/cli web/move subsets, core/{gate,move,web,release}, wintrap and role checks green; npm check + 220 tests + build green; two concurrent moves gave one 200 and one 409, replay 409; whole suite: not run yet"
-round: 4
+round: 5
 back-from: testing
 back-by: lane
-back-count: "0"
+back-count: 1
 question: ""
 ---
 
@@ -121,3 +121,4 @@ question: ""
 - **2027-01-02 01:09 · Alex** — bughunt: done at f39148719 - closing hunt, 3 findings (3 change, 1 of them blockers, 0 pre-existing); concurrency, error paths, input, permissions checked; files: core/gate/gate.go core/move/move.go core/release/notes/MY749Y.md core/web/phone.go core/web/ui/dist/assets/index-Bb8TyhDj.js core/web/ui/dist/index.html core/web/ui/src/entities/phone/api/change.ts core/web/ui/src/entities/ticket/index.ts core/web/ui/src/entities/ticket/model/types.ts core/web/ui/src/entities/ticket/ui/BoardCard.svelte core/web/ui/src/features/move-ticket/api/move.ts core/web/ui/src/features/move-ticket/index.ts core/web/ui/src/features/move-ticket/model/fields.ts core/web/ui/src/features/move-ticket/ui/MovePanel.svelte core/web/ui/src/features/write-ticket/index.ts core/web/ui/src/pages/review/ui/ReviewPage.svelte core/web/ui/src/shared/api/http.ts core/web/ui/src/shared/api/index.ts core/web/ui/src/widgets/board/ui/Board.svelte core/web/ui/src/widgets/ticket-details/ui/TicketDetails.svelte core/web/web.go core/web/web_test.go core/web/write.go docs/COMMANDS.md internal/cli/checklist.go internal/cli/root.go internal/cli/web.go internal/cli/web_move.go internal/cli/web_move_test.go internal/cli/web_source.go internal/cli/web_waiting.go
 - **2027-01-02 01:09 · Alex** — limit (2027-01-02), question to teamlead. Blocker: web_move.go:139 / ticketsTree - a ticket whose code lies on a branch named after ANOTHER ticket (shipment member, follow-up on the parent's branch) is judged in the serving checkout: web move passes the hunt gate, or refuses for commits that exist. DoD is not wrong; the loop found one more case of one cause (choosing the checkout), each reading deeper. Options: 1) (recommended) take the worktree whose branch holds commits naming the ticket (BranchesNamingTicket), else the ticket's own; one more fix + one reading. 2) web refuses every move the gate judges by git (hunt, commits) unless the ticket has its own worktree. 3) keep as known limit, named in hunt-verdict, go on to review. Non-blockers left as notes: plugin.go:90 global people list under web move; TicketDetails unmounts MovePanel when the target lane files the ticket, so the result is not seen.
 - **2027-01-02 01:10 · Alex** — decision (teamlead 2027-01-02): hunt: option 2 - the web refuses a git-judged move when the ticket has no worktree of its own, and says to do it in a terminal. Fail closed and small; guessing the checkout by commits can be a later ticket if it ever hurts. One narrow reading of this fix only; anything beyond lost data or a gate passed wrongly is a known limit.
+- **2027-01-02 01:10 · Alex** — worked: testing on sonnet-5-6 medium (by jaira move)
