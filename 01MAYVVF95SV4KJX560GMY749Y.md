@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T17:40:58Z
-updated-at: 2027-01-02T01:08:56Z
+updated-at: 2027-01-02T01:09:09Z
 updated-by: Alex
 worker-on: "73ae-5413-18d7-ffe3-8431 2027-01-01T22:09:04Z"
 claimed-by: NVV6MG-3447835
@@ -115,3 +115,4 @@ back-count: "0"
 - **2027-01-02 00:53 · Alex** — waiting: closing bug hunt (background agent) since 00:53
 - **2027-01-02 01:08 · Alex** — bughunt: change: blocker: internal/cli/web_move.go:139 (with internal/cli/web_waiting.go:244 ticketsTree) - class: the gates of a web move find the checkout only by the moved ticket's own handle, so a ticket whose code lies in a branch/worktree named after another ticket (shipment member from "jaira worker start a b", follow-up committed on the parent's branch) is judged in the serving checkout, where its commits are not reachable: the bug-hunt gate sees no code change and passes, a requires-commits lane refuses commits that exist. Example: ship A+B, worktree feat/<A>, commit "feat(<B>): code", testing lane on the board, web move B to signoff -> 200, while "jaira move B --to signoff" in that worktree refuses for the missing bug hunt; B to done from the web -> "No commit carries this change yet". ran: scratch go test in a copy of the repo (both confirmed)
 - **2027-01-02 01:08 · Alex** — bughunt: change: internal/cli/plugin.go:90 - class: a hook of core/move uses the command's global people list (shownName -> peopleList(), keyed on g.dir, cached for the process), and the web move now runs it in a server that serves several projects: a plugin subscribed to "move" gets names canonicalised by the start folder's people list, stale after a rename, and two projects moving at once write peopleCache unlocked (SetAssignee passes who.Canonical for exactly this reason). The plugin also runs synchronously under w.mu. read
+- **2027-01-02 01:09 · Alex** — bughunt: change: core/web/ui/src/widgets/ticket-details/ui/TicketDetails.svelte:65 - class: the result of a move lives in a panel that is removed by the move's own re-read: when the target lane files the ticket on entry, move is absent, MovePanel unmounts and "Moved to ...", "not sent yet: ..." and the settle warning are never seen. read
