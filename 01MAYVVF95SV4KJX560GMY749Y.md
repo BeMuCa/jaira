@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T17:40:58Z
-updated-at: 2027-01-02T00:53:52Z
+updated-at: 2027-01-02T01:08:52Z
 updated-by: Alex
 worker-on: "73ae-5413-18d7-ffe3-8431 2027-01-01T22:09:04Z"
 claimed-by: NVV6MG-3447835
@@ -113,3 +113,4 @@ back-count: "0"
 - **2027-01-02 00:53 · Alex** — hunt report: secrets only, 0 findings | read as diff since the ticket's first commit: web/phone.go web.go write.go, cli web_move.go web_source.go web_waiting.go web.go checklist.go root.go, gate.go, move.go, UI sources; followed into the signed-change handler, fieldChange, push and hook helpers, refsync.Usable | not checked: no test or probe run (read only); signature/replay code in core/phone is unchanged and was not re-read; the minified bundle was only searched for local paths
 - **2027-01-02 00:53 · Alex** — secrets hunt: done at f39148719 - 0 findings (0 change, 0 of them blockers); all 12 questions answered
 - **2027-01-02 00:53 · Alex** — waiting: closing bug hunt (background agent) since 00:53
+- **2027-01-02 01:08 · Alex** — bughunt: change: blocker: internal/cli/web_move.go:139 (with internal/cli/web_waiting.go:244 ticketsTree) - class: the gates of a web move find the checkout only by the moved ticket's own handle, so a ticket whose code lies in a branch/worktree named after another ticket (shipment member from "jaira worker start a b", follow-up committed on the parent's branch) is judged in the serving checkout, where its commits are not reachable: the bug-hunt gate sees no code change and passes, a requires-commits lane refuses commits that exist. Example: ship A+B, worktree feat/<A>, commit "feat(<B>): code", testing lane on the board, web move B to signoff -> 200, while "jaira move B --to signoff" in that worktree refuses for the missing bug hunt; B to done from the web -> "No commit carries this change yet". ran: scratch go test in a copy of the repo (both confirmed)
