@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T17:40:58Z
-updated-at: 2027-01-02T01:56:40Z
+updated-at: 2027-01-02T01:56:45Z
 updated-by: Alex
 worker-on: "73ae-5413-18d7-ffe3-8431 2027-01-01T22:09:04Z"
 claimed-by: NVV6MG-1447933
@@ -26,7 +26,7 @@ executed-by: sonnet-5-6 medium
 outcome-what: "jaira web: Move on card and ticket view, signed change kind move, same gates as jaira move, refusals with fillable fields, stale check"
 outcome-why: Ticket could not be moved from phone or browser without a terminal
 outcome-resolves: "All six DoD items, tests in internal/cli/web_move_test.go, dist rebuilt, release note"
-review-summary: none
+review-summary: "Full review (no earlier one) at 63ad33b04. jaira web offers 'Move' on a card and in the ticket view. A move is a signed change of a registered device only (none on 127.0.0.1), runs core/move with the same gates as a person's 'jaira move', no --force; refuses out of a person's lane, on a changed ticket (stand hash, checked again inside the write) and on a lost push race (local file ends in the remote's state, probed); lists every gate reason in plain words and lets empty fields be typed in (DoD/plan as checklist). A move judged by git asks in the ticket's own worktree and is refused without one. Ran: internal/cli move tests, core/web, wintrap, role version test - all ok."
 review-gaps: "none"
 hunt-verdict: "pass: bughunt done at 63ad33b04, 0 blockers; earlier blockers fixed or closed by decision (teamlead 2027-01-02); 3 edges left as notes (custom lane combining question/blocked with git gates; some moves refused that need no git; a leftover checkout named after the ticket is trusted)"
 test-verdict: "pass: go vet clean; internal/cli web/move subset, core/{gate,move,web,release}, wintrap and role checks green; npm check + 220 tests + build green; concurrent moves gave one 200 one 409; whole suite: not run yet"
