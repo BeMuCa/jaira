@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T17:40:58Z
-updated-at: 2027-01-02T01:10:01Z
+updated-at: 2027-01-02T01:10:05Z
 updated-by: Alex
 worker-on: "73ae-5413-18d7-ffe3-8431 2027-01-01T22:09:04Z"
 claimed-by: NVV6MG-3447835
@@ -34,7 +34,7 @@ round: 4
 back-from: testing
 back-by: lane
 back-count: "0"
-question: "limit of five readings: web move judges git gates in the wrong checkout when the ticket's code is on another ticket's branch. 1) fix via branches naming the ticket + one reading (recommended) 2) web refuses git-judged moves without own worktree 3) accept as known limit"
+question: ""
 ---
 
 # jaira web: ein Ticket in eine andere Lane bewegen, mit klarer Absage
