@@ -17,7 +17,7 @@ blocked-by: []
 related: []
 commits: []
 created-at: 2026-12-28T17:40:58Z
-updated-at: 2027-01-02T00:31:46Z
+updated-at: 2027-01-02T00:31:51Z
 updated-by: Alex
 worker-on: "73ae-5413-18d7-ffe3-8431 2027-01-01T22:09:04Z"
 claimed-by: NVV6MG-3447835
@@ -33,7 +33,7 @@ test-verdict: "fail: hunt blocker; own passes green"
 round: 4
 back-from: testing
 back-by: lane
-back-count: 3
+back-count: "0"
 ---
 
 # jaira web: ein Ticket in eine andere Lane bewegen, mit klarer Absage
